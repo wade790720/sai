@@ -4,6 +4,8 @@ export type VisualKind = 'domain' | 'concept' | 'claim' | 'principle' | 'hypothe
 
 export type NavLevel = 'universe' | 'galaxy' | 'concept'
 
+export type EvidenceStance = 'SUPPORTS' | 'CHALLENGES' | 'QUALIFIES' | 'NEUTRAL'
+
 export interface KnowledgeNavState {
   level: NavLevel
   domainId: string | null
@@ -39,6 +41,8 @@ export interface KnowledgeVisualEdge {
   weak: boolean
   strength: number
   label: string
+  aggregated?: boolean
+  memberCount?: number
 }
 
 export interface KnowledgeSceneViewModel {
@@ -48,6 +52,77 @@ export interface KnowledgeSceneViewModel {
   edges: KnowledgeVisualEdge[]
   camera: { position: number[]; target: number[] }
   placementMethod: string
+}
+
+export interface BundleSource {
+  id: string
+  title?: string
+  source_kind?: string
+  citation?: string | null
+  notes?: string | null
+}
+
+export interface BundleContext {
+  id: string
+  label?: string | null
+  domain?: string | null
+  conditions?: string[]
+}
+
+export interface BundleEvidence {
+  id: string
+  claim_ref: string
+  source_ref: string
+  stance: EvidenceStance | string
+  summary?: string
+  evidence_type?: string
+  context_refs?: string[]
+}
+
+export interface BundleClaim {
+  id: string
+  statement?: string
+  subject_ref?: string | null
+  predicate?: string | null
+  object_ref?: string | null
+  object_value?: string | null
+  context_refs?: string[]
+  evidence_refs?: string[]
+  status?: string | null
+}
+
+export interface BundleBelief {
+  id: string
+  claim_ref: string
+  judgment?: string | null
+  confidence?: number | null
+}
+
+export interface EvidenceGroup {
+  stance: EvidenceStance
+  items: Array<{
+    evidence: BundleEvidence
+    source: BundleSource | null
+  }>
+}
+
+export interface ClaimDetailView {
+  claim: BundleClaim
+  belief: BundleBelief | null
+  contexts: BundleContext[]
+  evidenceGroups: EvidenceGroup[]
+}
+
+export interface ConceptDetailView {
+  conceptId: string
+  name: string
+  description?: string
+  domains: string[]
+  prototype: boolean
+  claimCount: number
+  sourceCount: number
+  evidenceCount: number
+  claims: ClaimDetailView[]
 }
 
 export interface KnowledgeExportPayload {
@@ -64,9 +139,11 @@ export interface KnowledgeExportPayload {
       status?: string | null
       metadata?: Record<string, unknown>
     }>
-    claims: Array<{ id: string; subject_ref?: string | null; object_ref?: string | null }>
-    evidence: Array<{ id: string; claim_ref: string }>
-    sources: Array<{ id: string }>
+    claims: BundleClaim[]
+    evidence: BundleEvidence[]
+    sources: BundleSource[]
+    contexts?: BundleContext[]
+    beliefs?: BundleBelief[]
     relations: Array<{
       id: string
       source_ref: string

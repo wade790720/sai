@@ -1,10 +1,20 @@
 {
-  "last_updated": "2026-09-13T16:20:00+08:00",
-  "spec_version": "0.2",
-  "phase": "Sai v0.2 — Knowledge Data Model verified + 3D Knowledge Lens prototype",
+  "last_updated": "2026-09-13T17:55:00+08:00",
+  "spec_version": "0.3",
+  "phase": "Sai v0.3 — Kernel / Workspace boundary specified (K-002.2)",
   "label": "IMPLEMENTATION STATE (not live runtime telemetry)",
+  "status_vocabulary": {
+    "DESIGNED": "Architecture/spec intent without claiming runtime maturity",
+    "IMPLEMENTED": "Code exists (may be prototype)",
+    "VERIFIED": "Verified against tests/build/manual acceptance for stated scope",
+    "PROTOTYPE": "Demonstrates direction; not production-complete",
+    "PARTIAL": "Incomplete relative to full SPEC capability",
+    "PLANNED": "Roadmap future work",
+    "OPEN": "Unresolved design question (see OPEN_QUESTIONS.json)",
+    "NOT_IMPLEMENTED": "Specified or imagined but no runtime"
+  },
   "systems": {
-    "identity": { "status": "verified", "note": "SaiIdentity load from config" },
+    "identity": { "status": "verified", "note": "SaiIdentity load from config — currently single global identity (implicit Workspace)" },
     "perception": { "status": "partial", "note": "Windows window/process/screen exist; continuous sensing not UI-bound" },
     "world-state": { "status": "verified", "note": "Pydantic WorldState schema + tests" },
     "context-manager": { "status": "exists-unverified", "note": "Code present; not recently re-tested this session" },
@@ -12,26 +22,62 @@
     "event-bus": { "status": "verified", "note": "In-process pub/sub + tests" },
     "decision-orchestrator": { "status": "partial", "note": "E2E previously run; UI not wired to live loop" },
     "interrupt-manager": { "status": "verified", "note": "L0–L3 scoring + tests" },
-    "memory-manager": { "status": "partial", "note": "SQLite episodic + files; depth thin" },
+    "memory-manager": { "status": "partial", "note": "Single global data/memory store; no Workspace scoping" },
     "learning-engine": { "status": "partial", "note": "DecisionRecord + stats; no auto outcome inference" },
     "model-router": { "status": "partial", "note": "Adapters exist; mock fallback; local endpoint optional" },
     "permission-layer": { "status": "verified", "note": "Policy file + Guardian restrictions" },
     "guardian-engine": { "status": "partial", "note": "Conservative defaults; no proactive guardian behaviors" },
     "ui-cognitive-map": { "status": "partial", "note": "Map UI exists; data MOCK — Architecture Lens" },
-    "ui-docs-portal": { "status": "verified", "note": "Living docs /docs portal builds; data from docs.bundle.json" },
-    "ui-semantic-zoom": { "status": "prototype", "note": "Hierarchical semantic zoom at /map; Architecture Lens, not Knowledge Lens" },
+    "ui-docs-portal": { "status": "verified", "note": "Living docs /docs portal builds; data from docs.bundle.json; route lazy-loaded" },
+    "ui-semantic-zoom": { "status": "prototype", "note": "Hierarchical semantic zoom at /map; Architecture Lens, not Knowledge Lens; route lazy-loaded" },
     "continuity-docs": { "status": "verified", "note": "AGENTS + docs/source + validate + build_docs_bundle + devlog" },
-    "knowledge-universe": { "status": "planned", "note": "Architecture in SPEC; typed file model exists (K-001); no runtime Knowledge Lens yet" },
-    "knowledge-data-model": { "status": "verified", "note": "sai/knowledge Pydantic models + YAML loader/validator + psych_marketing example; pytest 15 passed (K-001)" },
-    "knowledge-3d-prototype": { "status": "verified", "note": "K-002 /knowledge R3F prototype; curated placement; Galaxy→Concept drill-down; npm build PASS" },
-    "knowledge-lens-3d": { "status": "partial", "note": "Prototype exists; not production semantic embeddings / spatial algorithm (OQ-002 OPEN)" },
-    "knowledge-ingestion": { "status": "planned", "note": "Batch 3" },
-    "triggered-discovery": { "status": "planned", "note": "Batch 4" },
-    "epistemic-engine": { "status": "planned", "note": "Batch 5" },
+    "sai-kernel": {
+      "status": "planned",
+      "maturity": "DESIGNED / SPECIFIED (not a separate runtime package yet)",
+      "note": "K-002.2 ADR-021 — Kernel as user-independent reusable cognitive contracts"
+    },
+    "sai-workspace": {
+      "status": "not-implemented",
+      "maturity": "DESIGNED boundary; runtime NOT_IMPLEMENTED",
+      "note": "Current install is conceptually Kernel + one implicit Workspace. No workspace_id, no multi-workspace, no auth."
+    },
+    "knowledge-pack": {
+      "status": "not-implemented",
+      "maturity": "DESIGNED; runtime NOT_IMPLEMENTED",
+      "note": "Portable curated knowledge package concept only"
+    },
+    "sai-template": {
+      "status": "not-implemented",
+      "maturity": "DESIGNED; export NOT_IMPLEMENTED",
+      "note": "Non-personal reusable configuration concept only"
+    },
+    "knowledge-universe": {
+      "status": "partial",
+      "maturity": "DESIGNED + PROTOTYPE Lens; content currently global single-bundle",
+      "note": "Ownership: Workspace/Pack (K-002.2). Runtime still single example YAML + layout."
+    },
+    "knowledge-data-model": {
+      "status": "verified",
+      "maturity": "VERIFIED",
+      "note": "K-001 unchanged by K-002.2; no ownership fields added yet"
+    },
+    "knowledge-3d-prototype": {
+      "status": "verified",
+      "maturity": "VERIFIED PROTOTYPE",
+      "note": "K-002 + K-002.1A + K-002.1B"
+    },
+    "knowledge-lens-3d": {
+      "status": "partial",
+      "maturity": "PROTOTYPE",
+      "note": "OQ-002 OPEN"
+    },
+    "knowledge-ingestion": { "status": "planned", "note": "Batch 3 — blocked pending K-002.3 scoping recommendation" },
+    "triggered-discovery": { "status": "planned", "note": "Batch 4 — NOT started" },
+    "epistemic-engine": { "status": "planned", "note": "Batch 5 — NOT started" },
     "prediction-ledger": { "status": "planned", "note": "Future requirement; not implemented" },
     "disagreement-ledger": { "status": "planned", "note": "Future requirement; not implemented" },
-    "self-model": { "status": "planned", "note": "Observed/declared/aspirational — designed only" },
-    "goal-model": { "status": "planned", "note": "Four-model direction; not a runtime module yet" },
+    "self-model": { "status": "planned", "note": "Workspace-owned when implemented; designed only" },
+    "goal-model": { "status": "planned", "note": "Workspace content + Kernel schema when implemented" },
     "gamified-growth": { "status": "planned", "note": "Batch 7 research; metrics OPEN" },
     "ui-i18n": { "status": "planned", "note": "zh-TW + en first; not implemented" }
   },
@@ -45,7 +91,8 @@
     "status": "partial",
     "stack": ["React", "TypeScript", "Vite", "@xyflow/react", "motion", "Lucide", "three", "@react-three/fiber", "@react-three/drei"],
     "data_mode": "mock",
-    "routes": ["/", "/docs", "/map", "/knowledge"]
+    "routes": ["/", "/docs", "/map", "/knowledge"],
+    "code_splitting": "lazy routes for /knowledge /map /docs (K-002.1B)"
   },
   "models": {
     "status": "partial",
@@ -58,24 +105,17 @@
     "WorldState schema",
     "Interrupt Manager L0–L3",
     "CLI python -m sai",
-    "pytest suite previously 14 passed",
-    "UI npm run build previously SUCCESS after Cognitive Map",
-    "docs/source/scenes/*.yaml hierarchical scene graph + validator + bundler + /map semantic-zoom UI",
-    "SPEC v0.2 Knowledge Universe architecture documentation (SAI-SPEC-001)",
-    "Knowledge Data Model v0.1 (sai/knowledge + example YAML + tests) — K-001",
-    "3D Knowledge Lens prototype at /knowledge (K-002) — curated placement",
-    "GitHub remote https://github.com/wade790720/sai.git",
-    "Continuity protocol + historical LOG backfill"
+    "docs/source Living Documentation system",
+    "SPEC v0.3 Kernel/Workspace boundary (K-002.2) DESIGNED",
+    "Knowledge Data Model v0.1 — K-001 VERIFIED",
+    "Knowledge Lens prototype — K-002…1B VERIFIED PROTOTYPE",
+    "GitHub remote https://github.com/wade790720/sai.git"
   ],
   "partial": [
+    "Current runtime assumes one global install / one memory DB / one knowledge example bundle",
     "LOL Live Client depends on in-game availability",
-    "Local model endpoint optional",
-    "Universe content thin",
-    "Learning without auto outcome inference",
     "UI not bound to live Sai WorldState",
-    "Living docs portal first version",
-    "UI package inventory is build-time snapshot, not lockfile audit",
-    "Knowledge 3D camera transitions are OrbitControls retarget (not cinematic tween)"
+    "Knowledge Lens label collision remains heuristic"
   ],
   "mock": [
     "UI src/lib/api.ts",
@@ -86,29 +126,23 @@
   ],
   "broken": [],
   "not_implemented": [
-    "Real-time UI subscription to Event Bus",
-    "Overlay / Voice",
-    "Automatic outcome inference",
-    "Guardian proactive actions",
-    "Knowledge Universe runtime / production Knowledge Lens",
-    "Semantic embedding spatial algorithm (OQ-002)",
+    "Workspace runtime / workspace_id",
+    "Knowledge Pack runtime",
+    "Template export runtime",
+    "Authentication / multi-tenant SaaS",
     "Knowledge ingestion + automatic concept resolution",
     "Triggered discovery engine",
-    "Evidence weighting / confidence formulas",
-    "Principle promotion rules",
-    "Prediction ledger / Disagreement ledger",
     "Self Model runtime",
-    "Evidence-backed gamified growth",
+    "Goal Model runtime content",
+    "Prediction ledger / Disagreement ledger",
+    "Production semantic spatial algorithm (OQ-002)",
     "UI i18n layer",
-    "Trading Universe",
-    "Electron / Tauri",
-    "Authentication"
+    "Electron / Tauri"
   ],
   "next_priorities": [
-    "Batch 3 — Knowledge Ingestion (or UX polish on Knowledge Lens if needed)",
+    "K-002.3 — Minimal Workspace Scoping (recommended before K-003)",
+    "Then Batch 3 Knowledge Ingestion with explicit destination scope",
     "Keep Living Docs + LOG as mandatory handoff surface",
-    "Wire UI API to real Sai status/world/events (label until verified)",
-    "Harden perception → decision E2E under Guardian Mode",
-    "Expand Coding / LOL Universe value without Core pollution"
+    "Do not build auth/SaaS to satisfy Kernel/Workspace abstraction"
   ]
 }

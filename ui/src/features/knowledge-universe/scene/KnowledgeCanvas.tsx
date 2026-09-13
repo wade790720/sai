@@ -1,33 +1,8 @@
-import { Canvas, useThree } from '@react-three/fiber'
-import { OrbitControls } from '@react-three/drei'
-import { useEffect, useMemo } from 'react'
+import { Canvas } from '@react-three/fiber'
+import { useMemo } from 'react'
 import type { KnowledgeSceneViewModel } from '../adapter/types'
+import { CameraRig } from './CameraRig'
 import { ConceptMesh, DomainMesh, RelationLine } from './Meshes'
-
-function CameraRig({
-  position,
-  target,
-}: {
-  position: number[]
-  target: number[]
-}) {
-  const { camera } = useThree()
-  useEffect(() => {
-    camera.position.set(position[0], position[1], position[2])
-    camera.lookAt(target[0], target[1], target[2])
-  }, [camera, position, target])
-  return (
-    <OrbitControls
-      makeDefault
-      enablePan
-      enableZoom
-      target={[target[0], target[1], target[2]]}
-      maxPolarAngle={Math.PI * 0.49}
-      minDistance={4}
-      maxDistance={40}
-    />
-  )
-}
 
 export function KnowledgeCanvas({
   scene,
@@ -35,12 +10,14 @@ export function KnowledgeCanvas({
   onSelect,
   onEnter,
   onClear,
+  compact = false,
 }: {
   scene: KnowledgeSceneViewModel
   selectedId: string | null
   onSelect: (id: string) => void
   onEnter: (id: string) => void
   onClear: () => void
+  compact?: boolean
 }) {
   const related = useMemo(() => {
     if (!selectedId) return new Set<string>()
@@ -56,10 +33,16 @@ export function KnowledgeCanvas({
 
   return (
     <Canvas
-      className="ku-canvas"
-      dpr={[1, 1.75]}
-      camera={{ fov: 42, near: 0.1, far: 200, position: scene.camera.position as [number, number, number] }}
+      className={`ku-canvas ${compact ? 'ku-canvas--compact' : ''}`}
+      dpr={compact ? [1, 1.25] : [1, 1.75]}
+      camera={{
+        fov: compact ? 48 : 42,
+        near: 0.1,
+        far: 200,
+        position: scene.camera.position as [number, number, number],
+      }}
       onPointerMissed={onClear}
+      aria-hidden
     >
       <color attach="background" args={['#020404']} />
       <ambientLight intensity={0.55} />
@@ -67,19 +50,41 @@ export function KnowledgeCanvas({
       <directionalLight position={[-6, 4, -8]} intensity={0.2} />
       <CameraRig position={scene.camera.position} target={scene.camera.target} />
 
-      {scene.edges.map((edge) => (
-        <RelationLine
-          key={edge.id}
-          edge={edge}
-          nodes={scene.nodes}
-          emphasize={!selectedId || related.has(edge.sourceVisualId) || related.has(edge.targetVisualId)}
-        />
-      ))}
+      {scene.edges.map((edge) => {
+        const touches =
+          !selectedId ||
+          related.has(edge.sourceVisualId) ||
+          related.has(edge.targetVisualId)
+        // Prefer not stacking edge labels on top of node labels when focused
+        const showLabel =
+          (Boolean(edge.aggregated) && !selectedId) ||
+          (Boolean(selectedId) &&
+            touches &&
+            (edge.sourceVisualId === selectedId || edge.targetVisualId === selectedId) &&
+            !edge.weak)
+        return (
+          <RelationLine
+            key={edge.id}
+            edge={edge}
+            nodes={scene.nodes}
+            emphasize={touches}
+            showLabel={showLabel}
+          />
+        )
+      })}
 
       {scene.nodes.map((node) => {
         const selected = selectedId === node.id
         const isRelated = related.has(node.id)
         const dimmed = Boolean(selectedId) && !selected && !isRelated
+        const showLabel =
+          !dimmed &&
+          (selected ||
+            isRelated ||
+            !selectedId ||
+            node.importance >= 0.85 ||
+            scene.nodes.length <= 8)
+
         if (node.kind === 'domain') {
           return (
             <DomainMesh
@@ -99,6 +104,7 @@ export function KnowledgeCanvas({
             selected={selected}
             related={isRelated}
             dimmed={dimmed}
+            showLabel={showLabel}
             onSelect={onSelect}
             onEnter={onEnter}
           />

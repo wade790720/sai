@@ -6,6 +6,8 @@ import type {
   KnowledgeVisualNode,
 } from './types'
 
+export { enterConcept, enterGalaxy, enterSelection, goBack } from './epistemics'
+
 const DOMAIN_NAME: Record<string, string> = {
   'domain.marketing': 'Marketing',
   'domain.psychology': 'Psychology',
@@ -38,32 +40,6 @@ function conceptLabel(id: string): string {
   return id.replace(/^concept\./, '').replaceAll('_', ' ').toUpperCase()
 }
 
-export function goBack(nav: KnowledgeNavState): KnowledgeNavState {
-  if (nav.level === 'concept') {
-    return { ...nav, level: 'galaxy', conceptId: null, selectedId: nav.domainId }
-  }
-  if (nav.level === 'galaxy') {
-    return { level: 'universe', domainId: null, conceptId: null, selectedId: null }
-  }
-  return nav
-}
-
-export function enterSelection(nav: KnowledgeNavState): KnowledgeNavState {
-  const id = nav.selectedId
-  if (!id) return nav
-  if (id.startsWith('domain.')) {
-    return { level: 'galaxy', domainId: id, conceptId: null, selectedId: id }
-  }
-  if (id.startsWith('concept.') && nav.domainId) {
-    return { level: 'concept', domainId: nav.domainId, conceptId: id, selectedId: id }
-  }
-  if (id.startsWith('concept.') && !nav.domainId) {
-    // infer domain from layout via caller — keep selected only
-    return nav
-  }
-  return nav
-}
-
 export function validateLayoutAgainstBundle(payload: KnowledgeExportPayload): string[] {
   const errors: string[] = []
   const conceptIds = new Set(payload.bundle.concepts.map((c) => c.id))
@@ -89,12 +65,47 @@ export function validateLayoutAgainstBundle(payload: KnowledgeExportPayload): st
   return errors
 }
 
+/** Aggregate concept-level cross-domain edges into one Domain↔Domain bridge. */
+export function aggregateUniverseDomainEdges(edges: KnowledgeVisualEdge[]): KnowledgeVisualEdge[] {
+  const map = new Map<string, KnowledgeVisualEdge & { members: string[] }>()
+  for (const e of edges) {
+    if (!e.crossDomain) continue
+    const a = e.sourceVisualId
+    const b = e.targetVisualId
+    const key = [a, b].sort().join('::')
+    const existing = map.get(key)
+    if (!existing) {
+      map.set(key, {
+        ...e,
+        id: `bridge.${key}`,
+        knowledgeRef: e.knowledgeRef,
+        sourceVisualId: a < b ? a : b,
+        targetVisualId: a < b ? b : a,
+        relationType: 'CROSS_DOMAIN',
+        label: 'Relationships',
+        aggregated: true,
+        memberCount: 1,
+        weak: e.weak,
+        members: [e.knowledgeRef],
+      })
+    } else {
+      existing.memberCount = (existing.memberCount || 1) + 1
+      existing.members.push(e.knowledgeRef)
+      existing.weak = existing.weak && e.weak
+      existing.label = `Relationships: ${existing.memberCount}`
+    }
+  }
+  return [...map.values()].map(({ members: _m, ...edge }) => ({
+    ...edge,
+    label: `Relationships: ${edge.memberCount || 1}`,
+  }))
+}
+
 export function buildScene(payload: KnowledgeExportPayload, nav: KnowledgeNavState): KnowledgeSceneViewModel {
   const placementMethod = payload.layout.placement_method || payload.placement_method || 'CURATED'
   const conceptById = new Map(payload.bundle.concepts.map((c) => [c.id, c]))
   const claims = payload.bundle.claims
   const evidence = payload.bundle.evidence
-  const sources = payload.bundle.sources
   const relations = payload.bundle.relations
   const layoutConcepts = payload.layout.concepts
   const layoutDomains = payload.layout.domains
@@ -168,7 +179,6 @@ export function buildScene(payload: KnowledgeExportPayload, nav: KnowledgeNavSta
     if (!rel) return null
     const a = conceptVisualByKnowledge.get(rel.source_ref)
     const b = conceptVisualByKnowledge.get(rel.target_ref)
-    // only concept–concept edges in 3D prototype
     if (!a || !b) return null
     const crossDomain = a.cluster !== b.cluster
     const weak =
@@ -190,22 +200,19 @@ export function buildScene(payload: KnowledgeExportPayload, nav: KnowledgeNavSta
 
   if (nav.level === 'universe') {
     const nodes = layoutDomains.map(makeDomainNode)
-    // root: only a few cross-domain bridges (ghost endpoints as dim concepts? skip — show edges between domain centers via mapped concept positions but hide concept nodes)
-    // Spec: at universe show very few cross-domain relations — show edges between domain centroids for bridges that exist
     const cross = payload.layout.visible_relations
       .map(makeEdge)
       .filter((e): e is KnowledgeVisualEdge => !!e && e.crossDomain)
-    // Map edges to domain endpoints for universe overview
-    const domainEdges: KnowledgeVisualEdge[] = cross.map((e) => {
-      const a = conceptVisualByKnowledge.get(e.sourceVisualId)!
-      const b = conceptVisualByKnowledge.get(e.targetVisualId)!
-      return {
-        ...e,
-        sourceVisualId: a.cluster,
-        targetVisualId: b.cluster,
-        id: `${e.id}__domain`,
-      }
-    })
+      .map((e) => {
+        const a = conceptVisualByKnowledge.get(e.sourceVisualId)!
+        const b = conceptVisualByKnowledge.get(e.targetVisualId)!
+        return {
+          ...e,
+          sourceVisualId: a.cluster,
+          targetVisualId: b.cluster,
+        }
+      })
+    const domainEdges = aggregateUniverseDomainEdges(cross)
     const cam = payload.layout.cameras.universe
     return {
       level: 'universe',
@@ -230,7 +237,6 @@ export function buildScene(payload: KnowledgeExportPayload, nav: KnowledgeNavSta
         const b = domainOfConcept(e.targetVisualId)
         return a === nav.domainId || b === nav.domainId
       })
-      // include external endpoint concepts dimly
     const externalIds = new Set<string>()
     for (const e of edges) {
       if (domainOfConcept(e.sourceVisualId) !== nav.domainId) externalIds.add(e.sourceVisualId)
@@ -238,10 +244,9 @@ export function buildScene(payload: KnowledgeExportPayload, nav: KnowledgeNavSta
     }
     for (const eid of externalIds) {
       const lc = conceptVisualByKnowledge.get(eid)
-      if (lc) nodes.push({ ...makeConceptNode(lc), importance: 0.35 })
+      if (lc) nodes.push({ ...makeConceptNode(lc), importance: Math.min(lc.importance, 0.45) })
     }
-    const camKey = nav.domainId
-    const cam = payload.layout.cameras[camKey] || payload.layout.cameras.universe
+    const cam = payload.layout.cameras[nav.domainId] || payload.layout.cameras.universe
     return {
       level: 'galaxy',
       title: domainNode?.label || nav.domainId,
@@ -252,7 +257,7 @@ export function buildScene(payload: KnowledgeExportPayload, nav: KnowledgeNavSta
     }
   }
 
-  // concept level
+  // Concept neighborhood only — Claims/Evidence live in 2D detail panel
   const focus = nav.conceptId!
   const focusLayout = conceptVisualByKnowledge.get(focus)
   const neighborIds = new Set<string>([focus])
@@ -266,35 +271,13 @@ export function buildScene(payload: KnowledgeExportPayload, nav: KnowledgeNavSta
       neighborIds.add(e.targetVisualId)
     }
   }
-  // also related claims as secondary nodes near focus
-  const focusConcept = conceptById.get(focus)
-  const claimNodes: KnowledgeVisualNode[] = []
-  const claimRefs = focusConcept?.claim_refs || []
-  claimRefs.slice(0, 3).forEach((cid, i) => {
-    const claim = claims.find((c) => c.id === cid)
-    if (!claim || !focusLayout) return
-    const [x, y, z] = focusLayout.position
-    claimNodes.push({
-      id: cid,
-      knowledgeRef: cid,
-      kind: 'claim',
-      label: cid.replace(/^claim\./, '').replaceAll('_', ' '),
-      position: [x + 1.4 + i * 0.2, y - 1.2, z + 0.8 - i * 0.3],
-      importance: 0.4,
-      domains: focusConcept?.domains || [],
-      relationCount: 0,
-      claimCount: 0,
-      sourceCount: sources.length ? 0 : 0,
-      evidenceCount: evidence.filter((e) => e.claim_ref === cid).length,
-    })
-  })
 
+  const focusConcept = conceptById.get(focus)
   const nodes: KnowledgeVisualNode[] = []
   for (const nid of neighborIds) {
     const lc = conceptVisualByKnowledge.get(nid)
     if (lc) nodes.push(makeConceptNode(lc))
   }
-  nodes.push(...claimNodes)
 
   const [fx, fy, fz] = focusLayout?.position || [0, 0, 0]
   return {

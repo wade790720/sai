@@ -1,0 +1,42 @@
+{
+  "id": "kernel-workspace-boundary",
+  "title": "Sai Kernel / Workspace / Knowledge Pack boundary",
+  "note": "Documentation diagram IR only — architecture concept from K-002.2. Not a runtime graph. Not SaaS multi-tenant design.",
+  "nodes": [
+    { "id": "KERNEL", "label": "SAI KERNEL", "layer": 0, "kind": "kernel" },
+    { "id": "WORKSPACE_A", "label": "WORKSPACE A", "layer": 1, "kind": "workspace" },
+    { "id": "WORKSPACE_B", "label": "WORKSPACE B", "layer": 1, "kind": "workspace" },
+    { "id": "WS_A_KNOWLEDGE", "label": "Knowledge", "layer": 2, "kind": "workspace_content" },
+    { "id": "WS_A_SELF", "label": "Self Model", "layer": 2, "kind": "workspace_content" },
+    { "id": "WS_A_GOALS", "label": "Goals", "layer": 2, "kind": "workspace_content" },
+    { "id": "WS_A_MEMORY", "label": "Memory", "layer": 2, "kind": "workspace_content" },
+    { "id": "WS_A_PACKS", "label": "Installed Packs", "layer": 2, "kind": "workspace_content" },
+    { "id": "WS_B_KNOWLEDGE", "label": "Knowledge", "layer": 2, "kind": "workspace_content" },
+    { "id": "WS_B_SELF", "label": "Self Model", "layer": 2, "kind": "workspace_content" },
+    { "id": "WS_B_GOALS", "label": "Goals", "layer": 2, "kind": "workspace_content" },
+    { "id": "WS_B_MEMORY", "label": "Memory", "layer": 2, "kind": "workspace_content" },
+    { "id": "KNOWLEDGE_PACK", "label": "Knowledge Pack", "layer": 0, "kind": "pack" },
+    { "id": "TEMPLATE", "label": "Template (non-personal)", "layer": 0, "kind": "template" }
+  ],
+  "edges": [
+    { "from": "KERNEL", "to": "WORKSPACE_A", "type": "instantiates" },
+    { "from": "KERNEL", "to": "WORKSPACE_B", "type": "instantiates" },
+    { "from": "WORKSPACE_A", "to": "WS_A_KNOWLEDGE", "type": "owns" },
+    { "from": "WORKSPACE_A", "to": "WS_A_SELF", "type": "owns" },
+    { "from": "WORKSPACE_A", "to": "WS_A_GOALS", "type": "owns" },
+    { "from": "WORKSPACE_A", "to": "WS_A_MEMORY", "type": "owns" },
+    { "from": "WORKSPACE_A", "to": "WS_A_PACKS", "type": "owns_install_record" },
+    { "from": "WORKSPACE_B", "to": "WS_B_KNOWLEDGE", "type": "owns" },
+    { "from": "WORKSPACE_B", "to": "WS_B_SELF", "type": "owns" },
+    { "from": "WORKSPACE_B", "to": "WS_B_GOALS", "type": "owns" },
+    { "from": "WORKSPACE_B", "to": "WS_B_MEMORY", "type": "owns" },
+    { "from": "KNOWLEDGE_PACK", "to": "WS_A_PACKS", "type": "install_import_or_reference" },
+    { "from": "TEMPLATE", "to": "WORKSPACE_A", "type": "may_configure_non_personal" },
+    { "from": "TEMPLATE", "to": "WORKSPACE_B", "type": "may_configure_non_personal" }
+  ],
+  "hard_rules": [
+    "PERSONAL_DATA_MUST_NEVER_BECOME_KERNEL_LOGIC",
+    "DISCOVERY_IN_ONE_WORKSPACE_IS_NOT_KERNEL_TRUTH",
+    "NO_SILENT_CROSS_WORKSPACE_KNOWLEDGE_FLOW"
+  ]
+}

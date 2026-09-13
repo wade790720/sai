@@ -1,0 +1,62 @@
+{
+  "task": "K-002.2",
+  "agent": "Cursor",
+  "model": "Composer",
+  "objective": "Specify Sai Kernel / Workspace / Knowledge Pack / Template architectural boundary before Knowledge Ingestion. No runtime workspace implementation.",
+  "starting_state": "SPEC v0.2; Knowledge Lens prototype verified; single global install assumptions in code/data; no Kernel/Workspace ADR",
+  "changes": [
+    "SPEC.yaml → v0.3 kernel_workspace_boundary + personal-data-never-kernel-logic principle",
+    "ADR-021 Kernel/Workspace/Pack/Template separation",
+    "OPEN_QUESTIONS OQ-013..OQ-020",
+    "ROADMAP K-002.2 done; K-002.3 planned before K-003",
+    "diagram kernel-workspace-boundary.json; validate_docs requires it",
+    "CURRENT_STATE maturity vocabulary for kernel/workspace/pack/template",
+    "AGENTS.md Kernel/Workspace guidance for future agents"
+  ],
+  "files_inspected": [
+    "AGENTS.md",
+    "docs/source/{SPEC.yaml,CURRENT_STATE.json,DECISIONS.json,ROADMAP.yaml,OPEN_QUESTIONS.json,LOG.jsonl}",
+    "sai/core/identity, sai/memory, sai/paths, config/sai.yaml",
+    "sai/knowledge models (unchanged)",
+    "data/knowledge/examples, ui knowledge lens (inspected only)"
+  ],
+  "hidden_single_user_assumptions": [
+    "Single project root + data/ paths via get_sai_root()",
+    "One SaiIdentity from config/sai.yaml",
+    "One SQLite memory DB data/memory/sai_memory.db + personal/model.json",
+    "One KnowledgeBundle example + one layout driving /knowledge",
+    "No workspace_id / pack_id / origin_scope fields in K-001"
+  ],
+  "verification": [
+    {"command": "python scripts/validate_docs.py", "result": "PASS"},
+    {"command": "python scripts/build_docs_bundle.py", "result": "PASS"},
+    {"command": "git diff --name-only — confirm no sai/ ui/src runtime product code except docs tooling", "result": "REPORTED"}
+  ],
+  "result": "SUCCESS",
+  "successes": [
+    "Kernel vs Workspace vs Pack vs Template specified",
+    "K-002.3 recommended YES before K-003",
+    "K-001 schemas unmodified"
+  ],
+  "failures": [],
+  "lessons": [
+    "Personal OS product intent and reusable Kernel platform are compatible if personalization stays in Workspace",
+    "Do not invent auth/SaaS to satisfy ownership boundaries"
+  ],
+  "technical_debt": [
+    "Runtime still single-global; scoping fields deferred to K-002.3",
+    "Pack install copy/reference/overlay unresolved (OQ-015)"
+  ],
+  "next_action": "K-002.3 Minimal Workspace Scoping — do not start in this task. Do not start K-003.",
+  "spec_impact": "SPEC 0.2 → 0.3 (approved via K-002.2 task)",
+  "files_changed": [
+    "docs/source/SPEC.yaml",
+    "docs/source/DECISIONS.json",
+    "docs/source/OPEN_QUESTIONS.json",
+    "docs/source/ROADMAP.yaml",
+    "docs/source/CURRENT_STATE.json",
+    "docs/diagrams/kernel-workspace-boundary.json",
+    "scripts/validate_docs.py",
+    "AGENTS.md"
+  ]
+}

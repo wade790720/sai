@@ -57,6 +57,25 @@ Never treat the visual portal or Markdown prose as the sole source of truth.
 
 ---
 
+## Kernel / Workspace (ADR-021 / SPEC v0.3)
+
+Conceptual architecture only until implemented:
+
+- **Sai Kernel** — reusable cognitive contracts/schemas (user-independent).
+- **Sai Workspace** — one person's evolving cognitive environment (architectural data boundary; **not** a cloud account).
+- **Knowledge Pack** — portable curated domain knowledge installable into a Workspace.
+- **Template** — non-personal reusable configuration (never credentials / Self Model / private memory by default).
+
+Hard rule: **PERSONAL DATA MUST NEVER BECOME KERNEL LOGIC.**
+
+Current repository ≈ Kernel + one **implicit** Workspace. Do not assume Workspace runtime, multi-tenant SaaS, or Knowledge Pack runtime exists.
+
+Discovery in one Workspace ≠ universal Kernel knowledge.
+
+Before Knowledge Ingestion (K-003): prefer **K-002.3 Minimal Workspace Scoping** so writes declare destination scope (Workspace / Pack authoring / staging).
+
+---
+
 ## Semantic navigation (`/map`)
 
 - Sai's architecture is presented at three routes over the **same** canonical data: `/` (live shell), `/docs` (Living Documentation), `/map` (Hierarchical Semantic Zoom). Do not build a fourth parallel world — extend one of these.

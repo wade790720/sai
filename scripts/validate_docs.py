@@ -232,7 +232,13 @@ def main() -> int:
     except Exception as exc:  # noqa: BLE001
         errors.append(f"LOG.jsonl read error: {exc}")
 
-    for diagram in ("sai-core.json", "universe-map.json", "learning-loop.json", "knowledge-universe-layers.json"):
+    for diagram in (
+        "sai-core.json",
+        "universe-map.json",
+        "learning-loop.json",
+        "knowledge-universe-layers.json",
+        "kernel-workspace-boundary.json",
+    ):
         path = DIAGRAMS / diagram
         if not path.exists():
             errors.append(f"Missing diagram: {path}")

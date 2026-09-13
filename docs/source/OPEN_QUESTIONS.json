@@ -1,7 +1,7 @@
 {
-  "spec_version": "0.2",
+  "spec_version": "0.3",
   "last_updated": "2026-09-13",
-  "source_task": "SAI-SPEC-001",
+  "source_task": "K-002.2",
   "note": "Future agents must distinguish AGREED (see SPEC/DECISIONS) from OPEN (here). Do not invent answers.",
   "open": [
     {
@@ -22,7 +22,8 @@
     {
       "id": "OQ-004",
       "topic": "Principle promotion criteria",
-      "status": "OPEN"
+      "status": "OPEN",
+      "note": "Includes promotion from Workspace discovery to Pack/shared knowledge — not automatic Kernel truth (ADR-021)."
     },
     {
       "id": "OQ-005",
@@ -64,11 +65,62 @@
       "topic": "relationship between Universe isolation and Knowledge domain galaxies",
       "status": "OPEN",
       "note": "Universes remain specialist runtime domains; Knowledge domains are navigation galaxies. Integration details TBD."
+    },
+    {
+      "id": "OQ-013",
+      "topic": "exact Workspace identity scheme",
+      "status": "OPEN",
+      "source_task": "K-002.2"
+    },
+    {
+      "id": "OQ-014",
+      "topic": "whether one human can own multiple Workspaces",
+      "status": "OPEN",
+      "source_task": "K-002.2",
+      "note": "Forking for experiments/personas/projects remains a future possibility; terminology stays flexible."
+    },
+    {
+      "id": "OQ-015",
+      "topic": "Knowledge Pack install model: copy vs reference vs overlay / hybrid",
+      "status": "OPEN",
+      "source_task": "K-002.2"
+    },
+    {
+      "id": "OQ-016",
+      "topic": "public/shared Knowledge Pack trust model",
+      "status": "OPEN",
+      "source_task": "K-002.2"
+    },
+    {
+      "id": "OQ-017",
+      "topic": "cross-workspace knowledge promotion and Pack versioning / conflict resolution",
+      "status": "OPEN",
+      "source_task": "K-002.2"
+    },
+    {
+      "id": "OQ-018",
+      "topic": "full-workspace export security and privacy controls",
+      "status": "OPEN",
+      "source_task": "K-002.2"
+    },
+    {
+      "id": "OQ-019",
+      "topic": "shared concepts vs workspace-local concepts (identity and merge rules)",
+      "status": "OPEN",
+      "source_task": "K-002.2"
+    },
+    {
+      "id": "OQ-020",
+      "topic": "exact scoping fields required by K-003 ingestion",
+      "status": "OPEN",
+      "source_task": "K-002.2",
+      "note": "Candidates include workspace_id, pack_id, origin_scope, visibility, namespace — not added to K-001 yet."
     }
   ],
   "agreed_pointers": [
     "docs/source/SPEC.yaml",
     "docs/source/DECISIONS.json",
-    "docs/source/ROADMAP.yaml"
+    "docs/source/ROADMAP.yaml",
+    "ADR-021 Kernel / Workspace / Knowledge Pack separation"
   ]
 }

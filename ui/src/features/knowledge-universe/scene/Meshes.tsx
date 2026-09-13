@@ -1,6 +1,15 @@
 import { Html, Line } from '@react-three/drei'
 import type { KnowledgeVisualEdge, KnowledgeVisualNode } from '../adapter/types'
 
+/** Deterministic tiny label offset to reduce overlap (not a physics engine). */
+function labelOffset(id: string): [number, number] {
+  let h = 0
+  for (let i = 0; i < id.length; i++) h = (h * 31 + id.charCodeAt(i)) >>> 0
+  const ox = ((h % 7) - 3) * 6
+  const oy = (((h >> 3) % 5) - 2) * 8
+  return [ox, oy]
+}
+
 export function DomainMesh({
   node,
   selected,
@@ -56,6 +65,7 @@ export function ConceptMesh({
   selected,
   related,
   dimmed,
+  showLabel,
   onSelect,
   onEnter,
 }: {
@@ -63,12 +73,15 @@ export function ConceptMesh({
   selected: boolean
   related: boolean
   dimmed: boolean
+  showLabel: boolean
   onSelect: (id: string) => void
   onEnter: (id: string) => void
 }) {
   const size = 0.28 + node.importance * 0.35
-  const opacity = dimmed ? 0.12 : selected ? 1 : related ? 0.85 : 0.55
-  const color = node.kind === 'claim' ? '#a89878' : selected ? '#c5d8d3' : '#8faaa5'
+  const opacity = dimmed ? 0.12 : selected ? 1 : related ? 0.85 : 0.7
+  const color = selected ? '#c5d8d3' : related ? '#9fb8b2' : '#8faaa5'
+  const [ox, oy] = labelOffset(node.id)
+
   return (
     <group position={node.position as [number, number, number]}>
       <mesh
@@ -90,9 +103,15 @@ export function ConceptMesh({
           metalness={0.08}
         />
       </mesh>
-      {!dimmed && (
-        <Html center distanceFactor={18} style={{ pointerEvents: 'none' }}>
-          <div className={`ku-label ku-label--sm ${selected ? 'is-selected' : ''}`}>
+      {showLabel && (
+        <Html
+          center
+          distanceFactor={16}
+          style={{ pointerEvents: 'none', transform: `translate(${ox}px, ${oy}px)` }}
+        >
+          <div
+            className={`ku-label ku-label--sm ${selected ? 'is-selected' : ''} ${related && !selected ? 'is-related' : ''}`}
+          >
             {node.label}
             {node.prototype ? <em> proto</em> : null}
           </div>
@@ -106,26 +125,30 @@ export function RelationLine({
   edge,
   nodes,
   emphasize,
+  showLabel,
 }: {
   edge: KnowledgeVisualEdge
   nodes: KnowledgeVisualNode[]
   emphasize: boolean
+  showLabel: boolean
 }) {
   const a = nodes.find((n) => n.id === edge.sourceVisualId)
   const b = nodes.find((n) => n.id === edge.targetVisualId)
   if (!a || !b) return null
 
+  const isBridge = Boolean(edge.aggregated)
   const opacity = emphasize
     ? edge.weak
       ? 0.55
-      : 0.85
-    : edge.crossDomain
-      ? 0.28
-      : edge.weak
-        ? 0.22
+      : 0.9
+    : edge.weak
+      ? 0.22
+      : isBridge
+        ? 0.4
         : 0.35
 
-  const color = edge.weak ? '#a89878' : edge.crossDomain ? '#8a849c' : '#6f8380'
+  const color = edge.weak ? '#a89878' : isBridge ? '#9aa8b8' : '#6f8380'
+  const dashed = edge.weak || (edge.crossDomain && !isBridge)
   const mid: [number, number, number] = [
     (a.position[0] + b.position[0]) / 2,
     (a.position[1] + b.position[1]) / 2 + 0.35,
@@ -142,14 +165,14 @@ export function RelationLine({
         color={color}
         transparent
         opacity={opacity}
-        dashed={edge.weak || edge.crossDomain}
+        dashed={dashed}
         dashSize={edge.weak ? 0.25 : 0.18}
         gapSize={edge.weak ? 0.2 : 0.12}
-        lineWidth={emphasize ? 1.5 : 1}
+        lineWidth={emphasize || isBridge ? 1.6 : 1}
       />
-      {emphasize && (
+      {showLabel && (
         <Html position={mid} center style={{ pointerEvents: 'none' }}>
-          <div className={`ku-edge-label ${edge.weak ? 'is-weak' : ''}`}>
+          <div className={`ku-edge-label ${edge.weak ? 'is-weak' : ''} ${isBridge ? 'is-bridge' : ''}`}>
             {edge.weak ? '· · · ' : ''}
             {edge.label}
             {edge.weak ? ' · · ·' : ''}

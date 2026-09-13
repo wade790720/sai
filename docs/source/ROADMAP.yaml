@@ -1,9 +1,9 @@
 # Sai product roadmap (canonical planning file)
 # Implementation status of batches is tracked in CURRENT_STATE.json — do not treat this as done work.
 
-spec_version: "0.2"
+spec_version: "0.3"
 last_updated: "2026-09-13"
-source_task: SAI-SPEC-001
+source_task: K-002.2
 
 batches:
   - id: batch-0
@@ -34,13 +34,35 @@ batches:
       - Cross-domain link visualization
       - Not a 3D force-graph clone
       - CURATED_SEMANTIC_PLACEMENT (OQ-002 remains OPEN)
+    follow_ons:
+      - task_id: K-002.1A
+        title: Knowledge Lens Semantic UX Correction
+        status: done
+      - task_id: K-002.1B
+        title: Knowledge Lens Usability & Engineering Stabilization
+        status: done
+      - task_id: K-002.2
+        title: Sai Kernel / Workspace Boundary Specification
+        status: done
+        note: Architecture/spec only — no workspace runtime
+      - task_id: K-002.3
+        title: Minimal Workspace Scoping
+        status: planned
+        note: >
+          Recommended BEFORE K-003. Define minimal destination/provenance scoping
+          conventions (not multi-workspace runtime, not auth, not DB).
 
   - id: batch-3
     title: Knowledge Ingestion
     status: planned
+    note: >
+      Do not start until K-002.3 Minimal Workspace Scoping is tasked/complete
+      (or architect explicitly waives). Ingestion must declare Workspace / Pack /
+      staging destination scope (ADR-021).
     scope:
       - Source → claims → concepts → evidence
       - Concept resolution with provenance
+      - Respect Kernel/Workspace/Pack ownership boundaries
 
   - id: batch-4
     title: Triggered Discovery Engine
@@ -70,6 +92,7 @@ batches:
       - Constructive dissent UX
       - Disagreement ledger
       - Exemplar system
+      - Workspace-owned personal data (never Kernel)
 
   - id: batch-7
     title: Evidence-backed gamified growth
