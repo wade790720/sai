@@ -1,29 +1,31 @@
+import { useTranslation } from 'react-i18next'
+
 export function KnowledgeLegend() {
+  const { t } = useTranslation('knowledge')
   return (
     <details className="ku-legend">
-      <summary>Visual semantics</summary>
+      <summary>{t('visualSemantics')}</summary>
       <ul>
         <li>
-          <strong>Cluster</strong> = Domain / Galaxy
+          <strong>{t('legend.cluster')}</strong>
         </li>
         <li>
-          <strong>Distance</strong> = curated conceptual proximity (not embeddings)
+          <strong>{t('legend.distance')}</strong>
         </li>
         <li>
-          <strong>Node size</strong> = presentation importance (not evidence strength)
+          <strong>{t('legend.nodeSize')}</strong>
         </li>
         <li>
-          <strong>Solid edge</strong> = direct relationship
+          <strong>{t('legend.solidEdge')}</strong>
         </li>
         <li>
-          <strong>Dashed / weak</strong> = weak, inferred, or ANALOGOUS_TO
+          <strong>{t('legend.dashed')}</strong>
         </li>
         <li>
-          <strong>Dimmed</strong> = outside current focus
+          <strong>{t('legend.dimmed')}</strong>
         </li>
         <li>
-          <strong>3D</strong> = Universe / Galaxy / Concept neighborhood ·{' '}
-          <strong>2D</strong> = Claims / Evidence / Sources
+          <strong>{t('legend.hybrid')}</strong>
         </li>
       </ul>
     </details>

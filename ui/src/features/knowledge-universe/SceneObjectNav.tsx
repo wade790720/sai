@@ -1,4 +1,7 @@
+import { useTranslation } from 'react-i18next'
 import type { KnowledgeSceneViewModel, KnowledgeVisualNode } from './adapter/types'
+import { displayKnowledgeName } from '../../i18n/knowledgeDisplay'
+import { formatKnowledgeType } from '../../i18n/formatters'
 
 /**
  * HTML semantic equivalent of the current 3D scene objects.
@@ -21,17 +24,17 @@ export function SceneObjectNav({
   onBack: () => void
   canGoBack: boolean
 }) {
+  const { t } = useTranslation(['knowledge', 'common'])
   const nodes = scene.nodes.filter((n) => n.kind === 'domain' || n.kind === 'concept')
-  // Prefer primary cluster nodes first (higher importance)
   const ordered = [...nodes].sort((a, b) => b.importance - a.importance)
 
   return (
-    <nav className="ku-scene-nav" aria-label="Knowledge scene objects">
+    <nav className="ku-scene-nav" aria-label={t('sceneObjectsAria')}>
       <div className="ku-scene-nav__head">
-        <span>Scene objects</span>
+        <span>{t('sceneObjects')}</span>
         {canGoBack && (
           <button type="button" className="ku-scene-nav__back" onClick={onBack}>
-            Back
+            {t('common:actions.back')}
           </button>
         )}
       </div>
@@ -64,6 +67,10 @@ function SceneNavItem({
   onSelect: (id: string) => void
   onEnter: (id?: string) => void
 }) {
+  const { t } = useTranslation(['knowledge', 'common'])
+  const label = displayKnowledgeName(node.id, node.label, t)
+  const kind = formatKnowledgeType(node.kind, t)
+
   return (
     <li>
       <button
@@ -78,8 +85,8 @@ function SceneNavItem({
           }
         }}
       >
-        <em>{node.kind}</em>
-        <strong>{node.label}</strong>
+        <em>{kind}</em>
+        <strong>{label}</strong>
       </button>
       {canEnter && (
         <button
@@ -87,7 +94,7 @@ function SceneNavItem({
           className="ku-scene-nav__enter"
           onClick={() => onEnter(node.id)}
         >
-          Enter
+          {t('common:actions.enter')}
         </button>
       )}
     </li>

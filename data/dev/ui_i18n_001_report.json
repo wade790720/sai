@@ -1,0 +1,44 @@
+{
+  "task_id": "UI-I18N-001",
+  "agent": "Cursor",
+  "model": "Composer",
+  "objective": "Add human UI localization foundation (zh-TW + en) with i18next; presentation-only Knowledge ID overlay; no Core/Knowledge YAML multilingual fields.",
+  "starting_state": "ADR-009 accepted; ui-i18n planned; English-only UI chrome; K-003A staging verified",
+  "changes": [
+    "Installed i18next + react-i18next",
+    "ui/src/i18n/* (locales detect/persist, formatters, knowledgeDisplay, LanguageSwitcher)",
+    "ui/src/locales/{zh-TW,en}/{common,knowledge,architecture,docs,knowledgeEntities}.json",
+    "Wired SystemHUD / AppShell / Knowledge* / SceneExplorer / DocsShell / StatusBadge",
+    "tests/ui/test_ui_i18n.py; updated K-002.1B a11y aria assertion for i18n key",
+    "SPEC i18n verified_foundation; ROADMAP UI-I18N-001 done; CURRENT_STATE ui-i18n VERIFIED"
+  ],
+  "verification": [
+    {"command": "pytest tests/ui/test_ui_i18n.py -q", "result": "PASS (12)"},
+    {"command": "pytest tests -q", "result": "PASS (102)"},
+    {"command": "npm run build", "result": "PASS"},
+    {"command": "python scripts/validate_docs.py", "result": "PASS"},
+    {"command": "manual browser zh-TW Knowledge Universe + Marketing galaxy", "result": "PASS labels 知識宇宙/行銷/稀缺性"}
+  ],
+  "result": "SUCCESS",
+  "successes": [
+    "Locale switch 中文/EN without reload; localStorage sai.ui.locale",
+    "Knowledge overlay by stable ID with canonical fallback",
+    "Lazy routes preserved; Knowledge still separate chunk",
+    "No name_zh fields in Python Knowledge models"
+  ],
+  "failures": [],
+  "learned": [
+    "CSS text-transform:uppercase affects zh display of short labels (acceptable for prototype)",
+    "Canonical claim/evidence prose remains English by design"
+  ],
+  "technical_debt": [
+    "Docs long-form Markdown / scene YAML descriptions not translated",
+    "Cognitive map node labels / command layer mostly English",
+    "No ja/ko/es translation files (by design)",
+    "No dynamic Knowledge auto-translation"
+  ],
+  "next_action": "K-003B — AI Semantic Extraction Vertical Slice (do not start in this task)",
+  "spec_impact": "Clarified i18n foundation + knowledge overlay under UI section; ADR-009 unchanged",
+  "verified": true,
+  "spec_version": "0.3"
+}

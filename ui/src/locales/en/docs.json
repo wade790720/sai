@@ -1,0 +1,16 @@
+{
+  "title": "Sai Knowledge",
+  "subtitle": "Living Documentation · structured source + visual portal",
+  "implementationState": "IMPLEMENTATION STATE",
+  "nav": {
+    "overview": "Overview",
+    "architecture": "Architecture",
+    "spec": "Specification",
+    "development": "Development",
+    "learning": "Learning",
+    "decisions": "Decisions",
+    "state": "Current State",
+    "packages": "Packages"
+  },
+  "semanticZoom": "Semantic Zoom →"
+}

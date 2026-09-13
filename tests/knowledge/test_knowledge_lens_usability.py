@@ -80,7 +80,11 @@ def test_a11y_nav_ids_are_valid_scene_objects():
     assert "concept.scarcity" in marketing
     assert marketing <= valid
     src = SCENE_NAV_TS.read_text(encoding="utf-8")
-    assert "aria-label=\"Knowledge scene objects\"" in src or "Knowledge scene objects" in src
+    assert (
+        'aria-label="Knowledge scene objects"' in src
+        or "Knowledge scene objects" in src
+        or "sceneObjectsAria" in src
+    )
     assert "aria-pressed" in src
     assert "onEnter" in src and "onSelect" in src
 

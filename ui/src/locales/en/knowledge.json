@@ -1,0 +1,78 @@
+{
+  "title": "Knowledge Universe",
+  "subtitle": "Knowledge Lens · curated semantic placement · not embeddings",
+  "breadcrumbAria": "Knowledge path",
+  "sceneObjectsAria": "Knowledge scene objects",
+  "sceneObjects": "Scene objects",
+  "selectPrompt": "Select a domain or concept.",
+  "quickLook": "{{kind}} · quick look",
+  "structuredDetail": "Concept · structured detail",
+  "conceptDetailAria": "Concept epistemic detail",
+  "conceptUnavailable": "Concept detail unavailable.",
+  "domains": "Domains",
+  "claims": "Claims",
+  "sources": "Sources",
+  "evidence": "Evidence",
+  "relationsLabel": "Relations",
+  "context": "Context",
+  "prototypeData": "PROTOTYPE DATA",
+  "enter": "ENTER",
+  "epistemicHint": "Epistemic detail → structured panel below / beside.",
+  "noClaims": "No claims linked to this concept.",
+  "noEvidence": "No evidence linked.",
+  "claim": "CLAIM",
+  "source": "Source",
+  "layoutFailed": "Layout validation failed: {{errors}}",
+  "spatialPreview": "Spatial preview (optional)",
+  "visualSemantics": "Visual semantics",
+  "legend": {
+    "cluster": "Cluster = Domain / Galaxy",
+    "distance": "Distance = curated conceptual proximity (not embeddings)",
+    "nodeSize": "Node size = presentation importance (not evidence strength)",
+    "solidEdge": "Solid edge = direct relationship",
+    "dashed": "Dashed / weak = weak, inferred, or ANALOGOUS_TO",
+    "dimmed": "Dimmed = outside current focus",
+    "hybrid": "3D = Universe / Galaxy / Concept neighborhood · 2D = Claims / Evidence / Sources"
+  },
+  "types": {
+    "domain": "Domain",
+    "concept": "Concept",
+    "claim": "Claim",
+    "evidence": "Evidence",
+    "source": "Source",
+    "context": "Context",
+    "belief": "Belief",
+    "principle": "Principle",
+    "hypothesis": "Hypothesis",
+    "pattern": "Pattern",
+    "galaxy": "Galaxy"
+  },
+  "stance": {
+    "SUPPORTS": "+ Supporting",
+    "CHALLENGES": "− Challenging",
+    "QUALIFIES": "± Qualifying",
+    "NEUTRAL": "○ Neutral"
+  },
+  "relationTypes": {
+    "RELATED_TO": "Related",
+    "ANALOGOUS_TO": "Analogous",
+    "SUPPORTS": "Supports",
+    "CHALLENGES": "Challenges",
+    "QUALIFIES": "Qualifies",
+    "MENTIONS": "Mentions",
+    "DEFINES": "Defines",
+    "ABOUT": "About",
+    "CROSS_DOMAIN": "Relationships",
+    "relationshipsCount": "Relationships: {{count}}"
+  },
+  "crumb": {
+    "sai": "SAI",
+    "knowledge": "KNOWLEDGE"
+  },
+  "metaphors": {
+    "knowledgeUniverse": "Knowledge Universe",
+    "galaxy": "Knowledge Galaxy",
+    "architectureLens": "Architecture Lens",
+    "knowledgeLens": "Knowledge Lens"
+  }
+}

@@ -3,7 +3,7 @@
 
 spec_version: "0.3"
 last_updated: "2026-09-13"
-source_task: K-003A
+source_task: UI-I18N-001
 
 batches:
   - id: batch-0
@@ -69,13 +69,25 @@ batches:
       - task_id: K-003B
         title: AI Semantic Extraction Vertical Slice
         status: planned
-        note: Next — extract Claims/Concepts from staged segments via Model Router
+        note: Next Knowledge task — extract Claims/Concepts from staged segments via Model Router
     scope:
       - Source → claims → concepts → evidence
       - Concept resolution with provenance
       - Respect Kernel/Workspace/Pack ownership boundaries
       - Explicit destination_scope on ingest
       - Staging-first intake (K-003A done)
+
+  - id: ui-i18n-001
+    title: Human Interface Localization Foundation
+    status: done
+    task_id: UI-I18N-001
+    note: >
+      Parallel to Knowledge roadmap. i18next zh-TW+en; presentation overlay for
+      curated Knowledge IDs. Does not unblock or replace K-003B.
+    scope:
+      - Human UI chrome localization
+      - Knowledge ID presentation overlay (not canonical YAML)
+      - Extensible locale registration without Core changes
 
   - id: batch-4
     title: Triggered Discovery Engine

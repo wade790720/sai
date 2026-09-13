@@ -1,5 +1,8 @@
 import { Html, Line } from '@react-three/drei'
+import { useTranslation } from 'react-i18next'
 import type { KnowledgeVisualEdge, KnowledgeVisualNode } from '../adapter/types'
+import { displayKnowledgeName } from '../../../i18n/knowledgeDisplay'
+import { formatEdgeLabel } from '../../../i18n/formatters'
 
 /** Deterministic tiny label offset to reduce overlap (not a physics engine). */
 function labelOffset(id: string): [number, number] {
@@ -23,6 +26,8 @@ export function DomainMesh({
   onSelect: (id: string) => void
   onEnter: (id: string) => void
 }) {
+  const { t } = useTranslation('knowledgeEntities')
+  const label = displayKnowledgeName(node.id, node.label, t)
   const r = node.radius ?? 3.5
   const opacity = dimmed ? 0.08 : selected ? 0.22 : 0.14
   return (
@@ -53,7 +58,7 @@ export function DomainMesh({
       </mesh>
       {!dimmed && (
         <Html center distanceFactor={28} style={{ pointerEvents: 'none' }}>
-          <div className={`ku-label ${selected ? 'is-selected' : ''}`}>{node.label}</div>
+          <div className={`ku-label ${selected ? 'is-selected' : ''}`}>{label}</div>
         </Html>
       )}
     </group>
@@ -77,6 +82,8 @@ export function ConceptMesh({
   onSelect: (id: string) => void
   onEnter: (id: string) => void
 }) {
+  const { t } = useTranslation(['knowledgeEntities', 'knowledge'])
+  const label = displayKnowledgeName(node.id, node.label, t)
   const size = 0.28 + node.importance * 0.35
   const opacity = dimmed ? 0.12 : selected ? 1 : related ? 0.85 : 0.7
   const color = selected ? '#c5d8d3' : related ? '#9fb8b2' : '#8faaa5'
@@ -112,7 +119,7 @@ export function ConceptMesh({
           <div
             className={`ku-label ku-label--sm ${selected ? 'is-selected' : ''} ${related && !selected ? 'is-related' : ''}`}
           >
-            {node.label}
+            {label}
             {node.prototype ? <em> proto</em> : null}
           </div>
         </Html>
@@ -132,6 +139,7 @@ export function RelationLine({
   emphasize: boolean
   showLabel: boolean
 }) {
+  const { t } = useTranslation('knowledge')
   const a = nodes.find((n) => n.id === edge.sourceVisualId)
   const b = nodes.find((n) => n.id === edge.targetVisualId)
   if (!a || !b) return null
@@ -154,6 +162,7 @@ export function RelationLine({
     (a.position[1] + b.position[1]) / 2 + 0.35,
     (a.position[2] + b.position[2]) / 2,
   ]
+  const label = formatEdgeLabel(edge, t)
 
   return (
     <group>
@@ -174,7 +183,7 @@ export function RelationLine({
         <Html position={mid} center style={{ pointerEvents: 'none' }}>
           <div className={`ku-edge-label ${edge.weak ? 'is-weak' : ''} ${isBridge ? 'is-bridge' : ''}`}>
             {edge.weak ? '· · · ' : ''}
-            {edge.label}
+            {label}
             {edge.weak ? ' · · ·' : ''}
           </div>
         </Html>

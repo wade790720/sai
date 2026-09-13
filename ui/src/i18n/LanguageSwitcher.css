@@ -1,0 +1,39 @@
+.sai-lang {
+  display: inline-flex;
+  gap: 2px;
+  align-items: center;
+  border: 1px solid color-mix(in srgb, var(--sai-border, #2a3534) 80%, transparent);
+  border-radius: 4px;
+  padding: 1px;
+  background: color-mix(in srgb, var(--sai-panel, #0c1212) 70%, transparent);
+}
+
+.sai-lang button {
+  appearance: none;
+  border: 0;
+  background: transparent;
+  color: var(--sai-muted, #8a9a98);
+  font: inherit;
+  font-size: 11px;
+  letter-spacing: 0.04em;
+  padding: 3px 7px;
+  border-radius: 3px;
+  cursor: pointer;
+  line-height: 1.2;
+}
+
+.sai-lang button.is-active {
+  color: var(--sai-fg, #e8f0ee);
+  background: color-mix(in srgb, var(--sai-accent, #6a8f88) 35%, transparent);
+}
+
+.sai-lang button:focus-visible {
+  outline: 2px solid color-mix(in srgb, var(--sai-accent, #6a8f88) 70%, white);
+  outline-offset: 1px;
+}
+
+.ku-header .sai-lang,
+.scene-explorer__brand .sai-lang,
+.docs-shell__meta .sai-lang {
+  margin-left: 8px;
+}

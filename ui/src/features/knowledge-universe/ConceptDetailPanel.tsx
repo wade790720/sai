@@ -1,13 +1,9 @@
 import { useState } from 'react'
+import { useTranslation } from 'react-i18next'
 import { buildConceptDetail, claimStatement } from './adapter/epistemics'
 import type { KnowledgeExportPayload } from './adapter/types'
-
-const STANCE_LABEL: Record<string, string> = {
-  SUPPORTS: '+ Supporting',
-  CHALLENGES: '− Challenging',
-  QUALIFIES: '± Qualifying',
-  NEUTRAL: '○ Neutral',
-}
+import { displayKnowledgeName } from '../../i18n/knowledgeDisplay'
+import { formatStance } from '../../i18n/formatters'
 
 export function ConceptDetailPanel({
   payload,
@@ -16,6 +12,7 @@ export function ConceptDetailPanel({
   payload: KnowledgeExportPayload
   conceptId: string
 }) {
+  const { t } = useTranslation('knowledge')
   const detail = buildConceptDetail(payload, conceptId)
   const [openClaim, setOpenClaim] = useState<string | null>(null)
   const [openStance, setOpenStance] = useState<string | null>(null)
@@ -23,43 +20,50 @@ export function ConceptDetailPanel({
   if (!detail) {
     return (
       <section className="ku-detail">
-        <p className="ku-muted">Concept detail unavailable.</p>
+        <p className="ku-muted">{t('conceptUnavailable')}</p>
       </section>
     )
   }
 
+  const title = displayKnowledgeName(conceptId, detail.name, t)
+  const domainLabels = detail.domains.map((d) =>
+    d.startsWith('domain.') ? displayKnowledgeName(d, d, t) : d,
+  )
+
   return (
-    <section className="ku-detail" aria-label="Concept epistemic detail">
+    <section className="ku-detail" aria-label={t('conceptDetailAria')}>
       <header className="ku-detail__head">
         <div>
-          <div className="ku-inspector__type">Concept · structured detail</div>
-          <h2>{detail.name}</h2>
+          <div className="ku-inspector__type">{t('structuredDetail')}</div>
+          <h2>{title}</h2>
           {detail.description && <p>{detail.description}</p>}
-          {detail.domains.length > 0 && (
-            <p className="ku-muted">Domains · {detail.domains.join(' · ')}</p>
+          {domainLabels.length > 0 && (
+            <p className="ku-muted">
+              {t('domains')} · {domainLabels.join(' · ')}
+            </p>
           )}
         </div>
         <div className="ku-stats ku-stats--inline">
           <div>
-            <em>Claims</em>
+            <em>{t('claims')}</em>
             <strong>{detail.claimCount}</strong>
           </div>
           <div>
-            <em>Sources</em>
+            <em>{t('sources')}</em>
             <strong>{detail.sourceCount}</strong>
           </div>
           <div>
-            <em>Evidence</em>
+            <em>{t('evidence')}</em>
             <strong>{detail.evidenceCount}</strong>
           </div>
         </div>
       </header>
 
-      {detail.prototype && <p className="ku-chip">PROTOTYPE DATA</p>}
+      {detail.prototype && <p className="ku-chip">{t('prototypeData')}</p>}
 
       <div className="ku-detail__claims">
         {detail.claims.length === 0 ? (
-          <p className="ku-muted">No claims linked to this concept.</p>
+          <p className="ku-muted">{t('noClaims')}</p>
         ) : (
           detail.claims.map((item) => {
             const cid = item.claim.id
@@ -74,7 +78,7 @@ export function ConceptDetailPanel({
                     setOpenStance(null)
                   }}
                 >
-                  <span className="ku-claim__kicker">CLAIM</span>
+                  <span className="ku-claim__kicker">{t('claim')}</span>
                   <strong>{claimStatement(item.claim)}</strong>
                   {(item.belief?.judgment || item.claim.status) && (
                     <em>{item.belief?.judgment || item.claim.status}</em>
@@ -93,7 +97,7 @@ export function ConceptDetailPanel({
 
                     {item.contexts.length > 0 && (
                       <div className="ku-claim__block">
-                        <h4>Context</h4>
+                        <h4>{t('context')}</h4>
                         <ul>
                           {item.contexts.map((ctx) => (
                             <li key={ctx.id}>
@@ -108,9 +112,9 @@ export function ConceptDetailPanel({
                     )}
 
                     <div className="ku-claim__block">
-                      <h4>Evidence</h4>
+                      <h4>{t('evidence')}</h4>
                       {item.evidenceGroups.length === 0 ? (
-                        <p className="ku-muted">No evidence linked.</p>
+                        <p className="ku-muted">{t('noEvidence')}</p>
                       ) : (
                         item.evidenceGroups.map((group) => {
                           const key = `${cid}:${group.stance}`
@@ -121,7 +125,7 @@ export function ConceptDetailPanel({
                                 type="button"
                                 onClick={() => setOpenStance(open ? null : key)}
                               >
-                                {STANCE_LABEL[group.stance] || group.stance}
+                                {formatStance(group.stance, t)}
                                 <strong>{group.items.length}</strong>
                               </button>
                               {open && (
@@ -130,7 +134,7 @@ export function ConceptDetailPanel({
                                     <li key={evidence.id}>
                                       <p>{evidence.summary || evidence.id}</p>
                                       <p className="ku-muted">
-                                        Source ·{' '}
+                                        {t('source')} ·{' '}
                                         {source
                                           ? `${source.title || source.id}${source.source_kind ? ` (${source.source_kind})` : ''}`
                                           : evidence.source_ref}

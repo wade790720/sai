@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
+import { useTranslation } from 'react-i18next'
 import knowledgePayload from '../../generated/knowledge.bundle.json'
 import {
   buildScene,
@@ -18,6 +19,8 @@ import { KnowledgeLegend } from './KnowledgeLegend'
 import { SceneObjectNav } from './SceneObjectNav'
 import { KnowledgeCanvas } from './scene/KnowledgeCanvas'
 import { useViewportMode } from './useViewportMode'
+import { LanguageSwitcher } from '../../i18n/LanguageSwitcher'
+import { displayKnowledgeName } from '../../i18n/knowledgeDisplay'
 import './knowledge-universe.css'
 
 const payload = knowledgePayload as KnowledgeExportPayload
@@ -31,6 +34,7 @@ function isTextEditingTarget(el: EventTarget | null): boolean {
 }
 
 export function KnowledgeUniverseApp() {
+  const { t } = useTranslation(['knowledge', 'common'])
   const [nav, setNav] = useState<KnowledgeNavState>(initialNav)
   const viewport = useViewportMode()
   const layoutErrors = useMemo(() => validateLayoutAgainstBundle(payload), [])
@@ -140,6 +144,15 @@ export function KnowledgeUniverseApp() {
     />
   )
 
+  const sceneTitle =
+    nav.level === 'universe'
+      ? t('title')
+      : displayKnowledgeName(
+          (nav.level === 'galaxy' ? nav.domainId : nav.conceptId) || '',
+          scene.title,
+          t,
+        )
+
   return (
     <div
       className={`ku-shell ${atConcept ? 'ku-shell--concept' : ''} ku-shell--${viewport}`}
@@ -147,13 +160,13 @@ export function KnowledgeUniverseApp() {
       <header className="ku-header">
         <div className="ku-header__main">
           <KnowledgeBreadcrumb nav={nav} onJump={onJump} />
-          <h1>{scene.title}</h1>
+          <h1>{sceneTitle}</h1>
           <p className="ku-muted">
-            Knowledge Lens · curated semantic placement · not embeddings ·{' '}
-            <Link to="/map">Architecture Zoom</Link>
+            {t('subtitle')} · <Link to="/map">{t('common:nav.architectureZoom')}</Link>
           </p>
         </div>
         <div className="ku-header__meta">
+          <LanguageSwitcher />
           <span className="ku-chip">K-002.1B</span>
           <span className="ku-chip">{scene.placementMethod}</span>
           {!mobile && <KnowledgeLegend />}
@@ -162,7 +175,7 @@ export function KnowledgeUniverseApp() {
 
       {layoutErrors.length > 0 && (
         <div className="ku-error" role="alert">
-          Layout validation failed: {layoutErrors.join('; ')}
+          {t('layoutFailed', { errors: layoutErrors.join('; ') })}
         </div>
       )}
 
@@ -171,7 +184,7 @@ export function KnowledgeUniverseApp() {
           <div className="ku-mobile-primary">
             {sceneNav}
             <details className="ku-mobile-preview">
-              <summary>Spatial preview (optional)</summary>
+              <summary>{t('spatialPreview')}</summary>
               <div className="ku-stage ku-stage--compact">
                 <KnowledgeCanvas
                   scene={scene}

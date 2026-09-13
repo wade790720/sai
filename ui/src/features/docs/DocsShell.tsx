@@ -1,38 +1,42 @@
 import { Link, NavLink, Outlet } from 'react-router-dom'
+import { useTranslation } from 'react-i18next'
 import docsBundle from '../../generated/docs.bundle.json'
+import { LanguageSwitcher } from '../../i18n/LanguageSwitcher'
 import type { DocsBundle } from './types'
 
-const NAV = [
-  ['', 'Overview'],
-  ['architecture', 'Architecture'],
-  ['spec', 'Specification'],
-  ['development', 'Development'],
-  ['learning', 'Learning'],
-  ['decisions', 'Decisions'],
-  ['state', 'Current State'],
-  ['packages', 'Packages'],
-] as const
-
 export function DocsShell() {
+  const { t } = useTranslation(['docs', 'common'])
   const bundle = docsBundle as DocsBundle
+
+  const NAV = [
+    ['', t('nav.overview')],
+    ['architecture', t('nav.architecture')],
+    ['spec', t('nav.spec')],
+    ['development', t('nav.development')],
+    ['learning', t('nav.learning')],
+    ['decisions', t('nav.decisions')],
+    ['state', t('nav.state')],
+    ['packages', t('nav.packages')],
+  ] as const
 
   return (
     <div className="docs-shell">
       <header className="docs-shell__header">
         <div>
           <Link to="/" className="docs-shell__back">
-            ← Live shell
+            ← {t('common:nav.liveShell')}
           </Link>{' '}
           <Link to="/map" className="docs-shell__back">
-            Semantic Zoom →
+            {t('semanticZoom')}
           </Link>
-          <h1>Sai Knowledge</h1>
-          <p>Living Documentation · structured source + visual portal</p>
+          <h1>{t('title')}</h1>
+          <p>{t('subtitle')}</p>
         </div>
         <div className="docs-shell__meta">
+          <LanguageSwitcher />
           <span>v{bundle.spec.system.version}</span>
           <span>{bundle.state.phase}</span>
-          <span className="docs-chip">IMPLEMENTATION STATE</span>
+          <span className="docs-chip">{t('implementationState')}</span>
         </div>
       </header>
 

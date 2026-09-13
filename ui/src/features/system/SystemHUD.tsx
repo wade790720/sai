@@ -1,5 +1,7 @@
 import { Pause, Play } from 'lucide-react'
+import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router-dom'
+import { LanguageSwitcher } from '../../i18n/LanguageSwitcher'
 import type { ObservationState, UniverseId } from '../../types/sai'
 
 interface SystemHUDProps {
@@ -21,29 +23,38 @@ export function SystemHUD({
   onView,
   onPause,
 }: SystemHUDProps) {
+  const { t } = useTranslation('common')
   const universe = activeUniverse.charAt(0).toUpperCase() + activeUniverse.slice(1)
+  const pauseLabel = observation === 'paused' ? t('hud.resume') : t('hud.pause')
+
+  const viewLabels = {
+    map: t('hud.viewMap'),
+    activity: t('hud.viewActivity'),
+    memory: t('hud.viewMemory'),
+  } as const
 
   return (
     <>
       <div className="sai-hud sai-hud--tl">
         <div className="sai-hud__brand">
-          <span className="sai-hud__name">SAI</span>
+          <span className="sai-hud__name">{t('app.name')}</span>
           <span className="sai-hud__status">
             <span className={`sai-hud__dot ${online ? 'on' : 'off'}`} />
-            {online ? 'ONLINE' : 'OFFLINE'}
-            <span className="sai-hud__demo">DEMO</span>
+            {online ? t('hud.online') : t('hud.offline')}
+            <span className="sai-hud__demo">{t('hud.demo')}</span>
           </span>
-          <Link to="/docs" className="sai-hud__docs" title="Living Documentation">
-            DOCS
+          <Link to="/docs" className="sai-hud__docs" title={t('nav.docsTitle')}>
+            {t('nav.docs')}
           </Link>
-          <Link to="/map" className="sai-hud__docs" title="Semantic zoom architecture explorer">
-            ZOOM
+          <Link to="/map" className="sai-hud__docs" title={t('nav.zoomTitle')}>
+            {t('nav.zoom')}
           </Link>
-          <Link to="/knowledge" className="sai-hud__docs" title="3D Knowledge Universe">
-            KNOW
+          <Link to="/knowledge" className="sai-hud__docs" title={t('nav.knowTitle')}>
+            {t('nav.know')}
           </Link>
+          <LanguageSwitcher />
         </div>
-        <div className="sai-hud__views" role="tablist" aria-label="View">
+        <div className="sai-hud__views" role="tablist" aria-label={t('hud.view')}>
           {(['map', 'activity', 'memory'] as const).map((v) => (
             <button
               key={v}
@@ -53,25 +64,25 @@ export function SystemHUD({
               className={view === v ? 'is-active' : ''}
               onClick={() => onView(v)}
               disabled={v !== 'map'}
-              title={v !== 'map' ? '尚未開放' : v}
+              title={v !== 'map' ? t('hud.notOpen') : viewLabels[v]}
             >
-              {v}
-              {v !== 'map' && <em>soon</em>}
+              {viewLabels[v]}
+              {v !== 'map' && <em>{t('hud.soon')}</em>}
             </button>
           ))}
         </div>
       </div>
 
       <div className="sai-hud sai-hud--tr">
-        <Instrument label="Active Universe" value={universe} />
-        <Instrument label="Status" value={observation} accent />
-        <Instrument label="Model" value={`${modelName} · Demo`} />
+        <Instrument label={t('hud.activeUniverse')} value={universe} />
+        <Instrument label={t('hud.status')} value={observation} accent />
+        <Instrument label={t('hud.model')} value={t('hud.modelDemo', { name: modelName })} />
         <button
           type="button"
           className="sai-hud__icon"
           onClick={onPause}
-          title={observation === 'paused' ? 'Resume' : 'Pause'}
-          aria-label={observation === 'paused' ? 'Resume' : 'Pause'}
+          title={pauseLabel}
+          aria-label={pauseLabel}
         >
           {observation === 'paused' ? <Play size={14} /> : <Pause size={14} />}
         </button>

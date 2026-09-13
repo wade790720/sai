@@ -1,7 +1,7 @@
 {
-  "last_updated": "2026-09-13T18:30:00+08:00",
+  "last_updated": "2026-09-13T19:00:00+08:00",
   "spec_version": "0.3",
-  "phase": "Sai v0.3 — Knowledge Intake Pipeline verified (K-003A); extraction not started",
+  "phase": "Sai v0.3 — Human UI i18n foundation verified (UI-I18N-001); K-003B next for Knowledge",
   "label": "IMPLEMENTATION STATE (not live runtime telemetry)",
   "status_vocabulary": {
     "DESIGNED": "Architecture/spec intent without claiming runtime maturity",
@@ -108,7 +108,11 @@
     "self-model": { "status": "planned", "note": "Workspace-owned when implemented; designed only" },
     "goal-model": { "status": "planned", "note": "Workspace content + Kernel schema when implemented" },
     "gamified-growth": { "status": "planned", "note": "Batch 7 research; metrics OPEN" },
-    "ui-i18n": { "status": "planned", "note": "zh-TW + en first; not implemented" }
+    "ui-i18n": {
+      "status": "verified",
+      "maturity": "VERIFIED",
+      "note": "UI-I18N-001 i18next; zh-TW+en; Knowledge ID presentation overlay; ja/ko/es architecture-ready NOT_TRANSLATED; no auto AI translation"
+    }
   },
   "universes": {
     "general": { "status": "partial", "note": "Thin fallback universe" },
@@ -118,10 +122,12 @@
   },
   "ui": {
     "status": "partial",
-    "stack": ["React", "TypeScript", "Vite", "@xyflow/react", "motion", "Lucide", "three", "@react-three/fiber", "@react-three/drei"],
+    "stack": ["React", "TypeScript", "Vite", "@xyflow/react", "motion", "Lucide", "three", "@react-three/fiber", "@react-three/drei", "i18next", "react-i18next"],
     "data_mode": "mock",
+    "locales": ["zh-TW", "en"],
+    "locale_default": "zh-TW (prototype fallback after saved/browser)",
     "routes": ["/", "/docs", "/map", "/knowledge"],
-    "code_splitting": "lazy routes for /knowledge /map /docs (K-002.1B)"
+    "code_splitting": "lazy routes for /knowledge /map /docs (K-002.1B); i18n resources in main bundle (lightweight)"
   },
   "models": {
     "status": "partial",
@@ -140,6 +146,7 @@
     "Knowledge Data Model v0.1 — K-001 VERIFIED",
     "Knowledge Lens prototype — K-002…1B VERIFIED PROTOTYPE",
     "Knowledge Intake Pipeline — K-003A VERIFIED (staging-first; Source-only bundle)",
+    "Human UI localization — UI-I18N-001 VERIFIED (zh-TW + en; Knowledge presentation overlay)",
     "GitHub remote https://github.com/wade790720/sai.git"
   ],
   "partial": [
@@ -171,7 +178,8 @@
     "Goal Model runtime content",
     "Prediction ledger / Disagreement ledger",
     "Production semantic spatial algorithm (OQ-002)",
-    "UI i18n layer",
+    "ja / ko / es UI translations (architecture ready; not translated)",
+    "Dynamic Knowledge automatic / on-demand localization",
     "Electron / Tauri"
   ],
   "next_priorities": [

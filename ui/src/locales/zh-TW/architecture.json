@@ -1,0 +1,22 @@
+{
+  "title": "架構視角",
+  "subtitle": "語意縮放 · 結構場景",
+  "lensAria": "視角",
+  "lens": {
+    "map": "地圖",
+    "flow": "流程",
+    "status": "狀態",
+    "history": "歷史"
+  },
+  "breadcrumbAria": "場景路徑",
+  "inspectorAria": "場景檢視器",
+  "purpose": "用途",
+  "status": "狀態",
+  "relations": "關係",
+  "enter": "進入 →",
+  "noDeeper": "尚無更深層場景。",
+  "emptyScene": "此場景尚無結構定義。",
+  "viewSource": "查看原始資料",
+  "sourceTitle": "原始資料",
+  "close": "關閉"
+}

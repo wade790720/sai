@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
+import { useTranslation } from 'react-i18next'
 import {
   getSnapshot,
   sendCommand,
@@ -22,6 +23,7 @@ const UNIVERSE_NODE: Record<UniverseId, GraphNodeId> = {
 }
 
 export function AppShell() {
+  const { t } = useTranslation('common')
   const [snap, setSnap] = useState<SaiSnapshot | null>(null)
   const [selectedId, setSelectedId] = useState<string | null>('universe-coding')
   const [drilledUniverse, setDrilledUniverse] = useState<GraphNodeId | null>(null)
@@ -43,7 +45,7 @@ export function AppShell() {
   if (!snap) {
     return (
       <div className="sai-shell" style={{ display: 'grid', placeItems: 'center' }}>
-        <span style={{ color: 'var(--sai-muted)', fontSize: 13 }}>Initializing Sai map… · Demo</span>
+        <span style={{ color: 'var(--sai-muted)', fontSize: 13 }}>{t('app.initializing')}</span>
       </div>
     )
   }

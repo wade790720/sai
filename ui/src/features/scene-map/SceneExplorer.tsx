@@ -1,9 +1,11 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { AnimatePresence, motion } from 'motion/react'
+import { useTranslation } from 'react-i18next'
 import { motionSlow } from '../../design/motion'
 import { breadcrumbFor, getScene, ROOT_SCENE_PATH } from '../../lib/sai-docs/scene-registry'
 import type { SceneLenses } from '../../lib/sai-docs/types'
+import { LanguageSwitcher } from '../../i18n/LanguageSwitcher'
 import { SceneMapLens } from './SceneMapLens'
 import { SceneFlowLens } from './SceneFlowLens'
 import { SceneStatusLens } from './SceneStatusLens'
@@ -13,7 +15,6 @@ import { SourceViewer } from './SourceViewer'
 import { StatusBadge } from '../docs/components/StatusBadge'
 
 type LensId = keyof SceneLenses
-const LENS_LABELS: Record<LensId, string> = { map: 'MAP', flow: 'FLOW', status: 'STATUS', history: 'HISTORY' }
 const LENS_ORDER: LensId[] = ['map', 'flow', 'status', 'history']
 
 function toUrl(path: string): string {
@@ -26,6 +27,7 @@ function parentOf(path: string): string | null {
 }
 
 export function SceneExplorer() {
+  const { t } = useTranslation(['architecture', 'common'])
   const params = useParams()
   const navigate = useNavigate()
   const splat = params['*'] ?? ''
@@ -71,19 +73,27 @@ export function SceneExplorer() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [currentPath, selectedId, sourceOpen])
 
+  const lensLabels: Record<LensId, string> = {
+    map: t('lens.map'),
+    flow: t('lens.flow'),
+    status: t('lens.status'),
+    history: t('lens.history'),
+  }
+
   return (
     <div className="scene-explorer">
       <header className="scene-explorer__header">
         <div className="scene-explorer__brand">
-          <Link to="/" className="scene-explorer__back" title="Live shell">
-            ← SAI
+          <Link to="/" className="scene-explorer__back" title={t('common:nav.liveShell')}>
+            {t('common:nav.backToSai')}
           </Link>
-          <Link to="/docs" className="scene-explorer__back" title="Living documentation">
-            DOCS
+          <Link to="/docs" className="scene-explorer__back" title={t('common:nav.docsTitle')}>
+            {t('common:nav.docs')}
           </Link>
+          <LanguageSwitcher />
         </div>
 
-        <nav className="scene-breadcrumb" aria-label="Scene breadcrumb">
+        <nav className="scene-breadcrumb" aria-label={t('breadcrumbAria')}>
           {breadcrumb.map((crumb, i) => (
             <span key={crumb.path} className="scene-breadcrumb__segment">
               {i > 0 && <span className="scene-breadcrumb__sep">/</span>}
@@ -99,7 +109,7 @@ export function SceneExplorer() {
         </nav>
 
         {scene && (
-          <div className="scene-explorer__lenses" role="tablist" aria-label="Lens">
+          <div className="scene-explorer__lenses" role="tablist" aria-label={t('lensAria')}>
             {LENS_ORDER.filter((l) => scene.lenses[l]).map((l) => (
               <button
                 key={l}
@@ -109,11 +119,11 @@ export function SceneExplorer() {
                 className={lens === l ? 'is-active' : ''}
                 onClick={() => setLens(l)}
               >
-                {LENS_LABELS[l]}
+                {lensLabels[l]}
               </button>
             ))}
             <button type="button" className="scene-explorer__source-btn" onClick={() => setSourceOpen(true)}>
-              VIEW SOURCE
+              {t('viewSource')}
             </button>
           </div>
         )}
@@ -150,10 +160,10 @@ export function SceneExplorer() {
             exit={{ opacity: 0 }}
             transition={motionSlow}
           >
-            <p>This scene has no structural definition yet.</p>
+            <p>{t('emptyScene')}</p>
             <StatusBadge status="planned" />
             <button type="button" onClick={goUp}>
-              ← Back
+              ← {t('common:actions.back')}
             </button>
           </motion.main>
         )}

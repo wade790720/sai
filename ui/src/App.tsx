@@ -1,4 +1,5 @@
 import { Suspense, lazy } from 'react'
+import { useTranslation } from 'react-i18next'
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
 
 const AppShell = lazy(() =>
@@ -41,6 +42,7 @@ const PackagesView = lazy(() =>
 )
 
 function RouteFallback() {
+  const { t } = useTranslation('common')
   return (
     <div
       style={{
@@ -51,7 +53,7 @@ function RouteFallback() {
         fontFamily: 'system-ui, sans-serif',
       }}
     >
-      Loading…
+      {t('app.loading')}
     </div>
   )
 }

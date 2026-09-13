@@ -1,4 +1,6 @@
+import { useTranslation } from 'react-i18next'
 import type { DocStatus } from '../types'
+import { formatStatus } from '../../../i18n/formatters'
 
 const COLORS: Record<string, string> = {
   verified: '#8faaa5',
@@ -19,18 +21,27 @@ const COLORS: Record<string, string> = {
   deprecated: '#7f8178',
   superseded: '#7f8178',
   'non-negotiable': '#8faaa5',
+  VERIFIED: '#8faaa5',
+  PLANNED: '#7f8178',
+  MOCK: '#8a849c',
+  BROKEN: '#a8898d',
+  NOT_IMPLEMENTED: '#4a5452',
+  PROTOTYPE: '#a89878',
 }
 
 export function StatusBadge({ status }: { status: DocStatus }) {
+  const { t } = useTranslation('common')
   const key = String(status)
   const color = COLORS[key] ?? '#9ca3a3'
+  const label = formatStatus(key, t)
   return (
     <span
       className="docs-badge"
       style={{ color, borderColor: `${color}55` }}
       title={key}
+      data-status={key}
     >
-      {key}
+      {label}
     </span>
   )
 }
