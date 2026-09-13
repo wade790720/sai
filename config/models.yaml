@@ -1,9 +1,10 @@
-# Model routing configuration for Sai v0.1
+# Model routing configuration for Sai (RUNTIME-001)
 
 providers:
   mock:
     type: mock
     enabled: true
+
   local_openai_compatible:
     type: openai_compatible
     enabled: true
@@ -11,10 +12,30 @@ providers:
     model: "qwen2.5:7b"
     api_key_env: "SAI_LOCAL_API_KEY"
     timeout_seconds: 30
+
   hermes:
     type: hermes
-    enabled: false  # v0.1: out of scope / ignored
+    enabled: false  # out of scope / ignored
     command: "hermes"
+
+  # First-class cloud providers (keys via env only — never in this file)
+  anthropic:
+    type: anthropic
+    enabled: true
+    model: "claude-sonnet-4-20250514"  # override with ANTHROPIC_MODEL
+    api_key_env: "ANTHROPIC_API_KEY"
+    timeout_seconds: 60
+
+  openai:
+    type: openai
+    enabled: true
+    model: "gpt-4o-mini"  # override with OPENAI_MODEL
+    api_key_env: "OPENAI_API_KEY"
+    base_url: "https://api.openai.com/v1"
+    timeout_seconds: 60
+    # Uses OpenAI Responses API (not Chat Completions)
+
+  # Legacy Chat Completions cloud path (optional compatibility)
   cloud_openai_compatible:
     type: openai_compatible
     enabled: false
@@ -26,37 +47,46 @@ providers:
 routing_rules:
   # task_type → preferred providers (fallback order)
   classification:
-    - mock
+    - openai
+    - anthropic
     - local_openai_compatible
+    - mock
   vision_extraction:
+    - openai
+    - anthropic
     - mock
-    - local_openai_compatible
   simple_summary:
+    - openai
+    - anthropic
+    - local_openai_compatible
     - mock
-    - local_openai_compatible
-    - hermes
   complex_reasoning:
-    - cloud_openai_compatible
+    - anthropic
+    - openai
     - local_openai_compatible
-    - hermes
+    - mock
+  knowledge_extraction:
+    - anthropic
+    - openai
     - mock
   default:
-    - mock
+    - anthropic
+    - openai
     - local_openai_compatible
-    - hermes
+    - mock
 
 latency_preference:
   low:
-    prefer: [mock, local_openai_compatible]
+    prefer: [openai, local_openai_compatible, mock]
   medium:
-    prefer: [local_openai_compatible, hermes, mock]
+    prefer: [anthropic, openai, local_openai_compatible, mock]
   high:
-    prefer: [cloud_openai_compatible, hermes, local_openai_compatible, mock]
+    prefer: [anthropic, openai, local_openai_compatible, mock]
 
 privacy_preference:
   local_only:
     allow: [mock, local_openai_compatible, hermes]
   balanced:
-    allow: [mock, local_openai_compatible, hermes, cloud_openai_compatible]
+    allow: [mock, local_openai_compatible, hermes, anthropic, openai, cloud_openai_compatible]
   any:
-    allow: [mock, local_openai_compatible, hermes, cloud_openai_compatible]
+    allow: [mock, local_openai_compatible, hermes, anthropic, openai, cloud_openai_compatible]

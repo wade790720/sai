@@ -1,0 +1,149 @@
+"""OpenAI-compatible HTTP provider (local Ollama / legacy Chat Completions).
+
+COMPATIBILITY NOTE (RUNTIME-001):
+  Local endpoints and the legacy `cloud_openai_compatible` config still use
+  `/chat/completions`. The first-class `openai` provider uses the Responses API.
+"""
+
+from __future__ import annotations
+
+from typing import Any, Optional
+
+import httpx
+
+from sai.models.base import ModelProvider
+from sai.models.schema import Capability, ModelResponse, ProviderErrorCode
+from sai.models.secrets import redact
+
+
+class OpenAICompatibleProvider(ModelProvider):
+    capabilities = {
+        Capability.GENERAL.value,
+        Capability.FAST.value,
+        Capability.CODING.value,
+    }
+
+    def __init__(
+        self,
+        name: str,
+        base_url: str,
+        model: str,
+        api_key: str = "ollama",
+        timeout: float = 30.0,
+        *,
+        enabled: bool = True,
+    ) -> None:
+        self.name = name
+        self.base_url = base_url.rstrip("/")
+        self.model = model
+        self.api_key = api_key
+        self.timeout = timeout
+        self._enabled = enabled
+
+    def enabled(self) -> bool:
+        return self._enabled
+
+    def configured(self) -> bool:
+        return bool(self.api_key)
+
+    def available(self) -> bool:
+        if not self._enabled or not self.configured():
+            return False
+        try:
+            with httpx.Client(timeout=2.0) as client:
+                for path in ("/models", ""):
+                    try:
+                        r = client.get(
+                            f"{self.base_url}{path}",
+                            headers={"Authorization": f"Bearer {self.api_key}"},
+                        )
+                        if r.status_code < 500:
+                            return True
+                    except Exception:
+                        continue
+            return False
+        except Exception:
+            return False
+
+    def generate(self, prompt: str, **kwargs: Any) -> ModelResponse:
+        import time
+
+        started = time.perf_counter()
+        try:
+            with httpx.Client(timeout=self.timeout) as client:
+                r = client.post(
+                    f"{self.base_url}/chat/completions",
+                    headers={
+                        "Authorization": f"Bearer {self.api_key}",
+                        "Content-Type": "application/json",
+                    },
+                    json={
+                        "model": kwargs.get("model", self.model),
+                        "messages": [{"role": "user", "content": prompt}],
+                        "temperature": kwargs.get("temperature", 0.2),
+                    },
+                )
+                latency = (time.perf_counter() - started) * 1000
+                if r.status_code in (401, 403):
+                    return ModelResponse(
+                        text="",
+                        provider=self.name,
+                        model=self.model,
+                        status="error",
+                        error="authentication failed",
+                        error_code=ProviderErrorCode.AUTH_FAILED.value,
+                        latency_ms=latency,
+                    )
+                if r.status_code == 404:
+                    return ModelResponse(
+                        text="",
+                        provider=self.name,
+                        model=self.model,
+                        status="error",
+                        error="invalid model or endpoint",
+                        error_code=ProviderErrorCode.INVALID_MODEL.value,
+                        latency_ms=latency,
+                    )
+                r.raise_for_status()
+                data = r.json()
+                text = data["choices"][0]["message"]["content"]
+                return ModelResponse(
+                    text=text,
+                    provider=self.name,
+                    model=self.model,
+                    mock=False,
+                    status="ok",
+                    latency_ms=latency,
+                    usage=data.get("usage"),
+                    metadata={"api": "chat.completions"},
+                )
+        except httpx.TimeoutException:
+            return ModelResponse(
+                text="",
+                provider=self.name,
+                model=self.model,
+                status="error",
+                error="request timed out",
+                error_code=ProviderErrorCode.TIMEOUT.value,
+                latency_ms=(time.perf_counter() - started) * 1000,
+            )
+        except httpx.HTTPError as exc:
+            return ModelResponse(
+                text="",
+                provider=self.name,
+                model=self.model,
+                status="error",
+                error=redact(str(exc)),
+                error_code=ProviderErrorCode.NETWORK.value,
+                latency_ms=(time.perf_counter() - started) * 1000,
+            )
+        except Exception as exc:  # noqa: BLE001
+            return ModelResponse(
+                text="",
+                provider=self.name,
+                model=self.model,
+                status="error",
+                error=redact(str(exc)),
+                error_code=ProviderErrorCode.UNKNOWN.value,
+                latency_ms=(time.perf_counter() - started) * 1000,
+            )

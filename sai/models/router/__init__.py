@@ -1,5 +1,5 @@
-"""Model router module export."""
+"""Model router package."""
 
-from sai.models import ModelRouter
+from sai.models.routing import CAPABILITY_ROUTES, ModelRouter
 
-__all__ = ["ModelRouter"]
+__all__ = ["CAPABILITY_ROUTES", "ModelRouter"]

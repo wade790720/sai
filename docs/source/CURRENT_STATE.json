@@ -1,7 +1,7 @@
 {
-  "last_updated": "2026-09-13T19:00:00+08:00",
+  "last_updated": "2026-09-13T20:50:00+08:00",
   "spec_version": "0.3",
-  "phase": "Sai v0.3 — Human UI i18n foundation verified (UI-I18N-001); K-003B next for Knowledge",
+  "phase": "Sai v0.3 — Model provider connectivity implemented (RUNTIME-001); Core conversation loop not started",
   "label": "IMPLEMENTATION STATE (not live runtime telemetry)",
   "status_vocabulary": {
     "DESIGNED": "Architecture/spec intent without claiming runtime maturity",
@@ -24,7 +24,31 @@
     "interrupt-manager": { "status": "verified", "note": "L0–L3 scoring + tests" },
     "memory-manager": { "status": "partial", "note": "Single global data/memory store; no Workspace scoping" },
     "learning-engine": { "status": "partial", "note": "DecisionRecord + stats; no auto outcome inference" },
-    "model-router": { "status": "partial", "note": "Adapters exist; mock fallback; local endpoint optional; unused by K-003A" },
+    "model-router": {
+      "status": "verified",
+      "maturity": "VERIFIED",
+      "note": "RUNTIME-001 provider-neutral ModelRouter + ModelRequest/Response; mocked tests PASS; fallback records final_provider"
+    },
+    "provider-anthropic": {
+      "status": "exists-unverified",
+      "maturity": "IMPLEMENTED / UNVERIFIED_EXTERNAL",
+      "note": "Messages API via httpx; keys from ANTHROPIC_API_KEY; no live smoke this session (key unset)"
+    },
+    "provider-openai": {
+      "status": "exists-unverified",
+      "maturity": "IMPLEMENTED / UNVERIFIED_EXTERNAL",
+      "note": "Responses API via httpx; keys from OPENAI_API_KEY; no live smoke this session (key unset)"
+    },
+    "sai-core-conversation-loop": {
+      "status": "not-implemented",
+      "maturity": "NOT_IMPLEMENTED",
+      "note": "RUNTIME-002 — not started"
+    },
+    "self-adjustment": {
+      "status": "not-implemented",
+      "maturity": "NOT_IMPLEMENTED",
+      "note": "Not part of RUNTIME-001"
+    },
     "permission-layer": { "status": "verified", "note": "Policy file + Guardian restrictions" },
     "guardian-engine": { "status": "partial", "note": "Conservative defaults; no proactive guardian behaviors" },
     "ui-cognitive-map": { "status": "partial", "note": "Map UI exists; data MOCK — Architecture Lens" },
@@ -131,8 +155,15 @@
   },
   "models": {
     "status": "partial",
-    "architecture": "Model Router + Provider adapters",
-    "providers": ["mock", "local_openai_compatible", "cloud_openai_compatible_optional"]
+    "architecture": "Model Router + provider-neutral adapters (RUNTIME-001)",
+    "providers": ["mock", "anthropic", "openai", "local_openai_compatible", "cloud_openai_compatible_optional", "hermes_disabled"],
+    "api_strategy": {
+      "anthropic": "Messages API (httpx)",
+      "openai": "Responses API (httpx)",
+      "local": "OpenAI-compatible Chat Completions"
+    },
+    "secrets": "OPENAI_API_KEY / ANTHROPIC_API_KEY via env/.env only — never in YAML/UI/LOG",
+    "check_script": "python scripts/check_models.py [--live]"
   },
   "working": [
     "Python package layout under sai/",
@@ -147,6 +178,7 @@
     "Knowledge Lens prototype — K-002…1B VERIFIED PROTOTYPE",
     "Knowledge Intake Pipeline — K-003A VERIFIED (staging-first; Source-only bundle)",
     "Human UI localization — UI-I18N-001 VERIFIED (zh-TW + en; Knowledge presentation overlay)",
+    "ModelRouter Anthropic+OpenAI adapters — RUNTIME-001 IMPLEMENTED (external smoke UNVERIFIED this session)",
     "GitHub remote https://github.com/wade790720/sai.git"
   ],
   "partial": [
@@ -183,8 +215,9 @@
     "Electron / Tauri"
   ],
   "next_priorities": [
-    "K-003B — AI Semantic Extraction Vertical Slice (from staged segments)",
-    "Do not mark K-003 / batch-3 complete until extraction + resolution land",
+    "RUNTIME-002 — Sai Core Conversation Loop (uses ModelRouter)",
+    "K-003B — AI Semantic Extraction Vertical Slice (can reuse providers)",
+    "Optional: run scripts/check_models.py --live when API keys are present",
     "Keep Living Docs + LOG as mandatory handoff surface",
     "Do not build auth/SaaS to satisfy Kernel/Workspace abstraction"
   ]

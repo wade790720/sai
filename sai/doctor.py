@@ -139,11 +139,28 @@ def run_doctor() -> dict[str, Any]:
     except Exception as exc:  # noqa: BLE001
         checks.append(_check("Local model endpoint", "warn", str(exc)))
 
-    # Env vars
+    # Env vars (presence only — never print values)
     env_notes = []
-    for key in ("SAI_ROOT", "SAI_LOCAL_BASE_URL", "OPENAI_API_KEY"):
+    for key in ("SAI_ROOT", "SAI_LOCAL_BASE_URL", "OPENAI_API_KEY", "ANTHROPIC_API_KEY"):
         env_notes.append(f"{key}={'set' if os.environ.get(key) else 'unset'}")
     checks.append(_check("Environment variables", "ok", "; ".join(env_notes)))
+
+    # Cloud provider configuration (no live smoke in doctor)
+    try:
+        from sai.models import ModelRouter
+
+        router = ModelRouter()
+        for name in ("anthropic", "openai"):
+            p = router.providers.get(name)
+            if p is None:
+                checks.append(_check(f"Provider {name}", "warn", "not registered"))
+                continue
+            if p.configured():
+                checks.append(_check(f"Provider {name}", "ok", f"configured model={getattr(p, 'model', '?')}"))
+            else:
+                checks.append(_check(f"Provider {name}", "warn", "NOT_CONFIGURED"))
+    except Exception as exc:  # noqa: BLE001
+        checks.append(_check("Cloud providers", "warn", str(exc)))
 
     # Config load
     try:

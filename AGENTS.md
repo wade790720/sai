@@ -76,6 +76,8 @@ Discovery in one Workspace ≠ universal Kernel knowledge.
 
 **Knowledge Intake (K-003A):** all ingestion MUST begin in STAGING (`data/knowledge/staging/<run_id>/`). `requested_destination_scope` is workspace|knowledge_pack only; runtime creates `staging.<run_id>`. No AI extraction / no Workspace commit in K-003A. Entry: `sai.knowledge.ingestion.run_ingestion` / `scripts/ingest_knowledge.py`.
 
+**Model providers (RUNTIME-001):** Anthropic (`ANTHROPIC_API_KEY`) and OpenAI (`OPENAI_API_KEY`) via `ModelRouter` adapters. Keys from env/`.env` only — never YAML, LOG, UI, or Knowledge. Smoke: `python scripts/check_models.py --live`. Conversation loop is RUNTIME-002 (not started).
+
 Knowledge Ingestion overall (K-003) remains PARTIAL until K-003B — do not invent an unscoped global Knowledge Universe.
 
 ---

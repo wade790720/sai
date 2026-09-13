@@ -168,6 +168,9 @@ core_modules:
     title: Learning Engine
   - id: model-router
     title: Model Router
+    note: >
+      RUNTIME-001 — provider-neutral ModelRequest/ModelResponse; Anthropic Messages
+      + OpenAI Responses adapters; credentials via env only; check_models.py smoke.
   - id: permission-layer
     title: Permission Layer
   - id: guardian-engine
