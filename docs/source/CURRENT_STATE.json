@@ -1,7 +1,7 @@
 {
-  "last_updated": "2026-09-13T12:35:00+08:00",
-  "spec_version": "0.1",
-  "phase": "Sai v0.1 Foundation — Core + Cognitive Map UI + Living Docs portal",
+  "last_updated": "2026-09-13T15:26:00+08:00",
+  "spec_version": "0.2",
+  "phase": "Sai v0.2 Spec — Knowledge Universe architecture documented; runtime still v0.1 foundation",
   "label": "IMPLEMENTATION STATE (not live runtime telemetry)",
   "systems": {
     "identity": { "status": "verified", "note": "SaiIdentity load from config" },
@@ -17,9 +17,22 @@
     "model-router": { "status": "partial", "note": "Adapters exist; mock fallback; local endpoint optional" },
     "permission-layer": { "status": "verified", "note": "Policy file + Guardian restrictions" },
     "guardian-engine": { "status": "partial", "note": "Conservative defaults; no proactive guardian behaviors" },
-    "ui-cognitive-map": { "status": "partial", "note": "Map UI exists; data MOCK" },
+    "ui-cognitive-map": { "status": "partial", "note": "Map UI exists; data MOCK — Architecture Lens" },
     "ui-docs-portal": { "status": "verified", "note": "Living docs /docs portal builds; data from docs.bundle.json" },
-    "continuity-docs": { "status": "verified", "note": "AGENTS + docs/source + validate + build_docs_bundle + devlog" }
+    "ui-semantic-zoom": { "status": "prototype", "note": "Hierarchical semantic zoom at /map; Architecture Lens, not Knowledge Lens" },
+    "continuity-docs": { "status": "verified", "note": "AGENTS + docs/source + validate + build_docs_bundle + devlog" },
+    "knowledge-universe": { "status": "planned", "note": "SPEC v0.2 documents typed layers; no typed knowledge runtime yet" },
+    "knowledge-data-model": { "status": "not-implemented", "note": "Batch 1" },
+    "knowledge-lens-3d": { "status": "planned", "note": "Batch 2 — semantic 3D; not started" },
+    "knowledge-ingestion": { "status": "planned", "note": "Batch 3" },
+    "triggered-discovery": { "status": "planned", "note": "Batch 4" },
+    "epistemic-engine": { "status": "planned", "note": "Batch 5" },
+    "prediction-ledger": { "status": "planned", "note": "Future requirement; not implemented" },
+    "disagreement-ledger": { "status": "planned", "note": "Future requirement; not implemented" },
+    "self-model": { "status": "planned", "note": "Observed/declared/aspirational — designed only" },
+    "goal-model": { "status": "planned", "note": "Four-model direction; not a runtime module yet" },
+    "gamified-growth": { "status": "planned", "note": "Batch 7 research; metrics OPEN" },
+    "ui-i18n": { "status": "planned", "note": "zh-TW + en first; not implemented" }
   },
   "universes": {
     "general": { "status": "partial", "note": "Thin fallback universe" },
@@ -31,7 +44,7 @@
     "status": "partial",
     "stack": ["React", "TypeScript", "Vite", "@xyflow/react", "motion", "Lucide"],
     "data_mode": "mock",
-    "routes": ["/", "/docs"]
+    "routes": ["/", "/docs", "/map"]
   },
   "models": {
     "status": "partial",
@@ -46,6 +59,8 @@
     "CLI python -m sai",
     "pytest suite previously 14 passed",
     "UI npm run build previously SUCCESS after Cognitive Map",
+    "docs/source/scenes/*.yaml hierarchical scene graph + validator + bundler + /map semantic-zoom UI",
+    "SPEC v0.2 Knowledge Universe architecture documentation (SAI-SPEC-001)",
     "GitHub remote https://github.com/wade790720/sai.git",
     "Continuity protocol + historical LOG backfill"
   ],
@@ -71,16 +86,23 @@
     "Overlay / Voice",
     "Automatic outcome inference",
     "Guardian proactive actions",
-    "Knowledge Graph / fine-tuning",
+    "Knowledge Universe typed runtime / Knowledge Graph",
+    "3D Knowledge Lens",
+    "Knowledge ingestion + concept resolution",
+    "Triggered discovery engine",
+    "Prediction ledger / Disagreement ledger",
+    "Self Model runtime",
+    "Evidence-backed gamified growth",
+    "UI i18n layer",
     "Trading Universe",
     "Electron / Tauri",
     "Authentication"
   ],
   "next_priorities": [
+    "Batch 1 — Knowledge Data Model v0.1 (typed schema + parser + validation, no 3D)",
     "Keep Living Docs + LOG as mandatory handoff surface",
     "Wire UI API to real Sai status/world/events (label until verified)",
     "Harden perception → decision E2E under Guardian Mode",
-    "Expand Coding / LOL Universe value without Core pollution",
-    "Outcome capture → Learning feedback usability"
+    "Expand Coding / LOL Universe value without Core pollution"
   ]
 }

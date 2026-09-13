@@ -47,10 +47,22 @@ Never treat the visual portal or Markdown prose as the sole source of truth.
 | `docs/source/CURRENT_STATE.json` | What Sai **currently** is |
 | `docs/source/LOG.jsonl` | What **happened** (append-only) |
 | `docs/source/DECISIONS.json` | **Why** important choices were made |
+| `docs/source/ROADMAP.yaml` | Planned batches (not implementation proof) |
+| `docs/source/OPEN_QUESTIONS.json` | Explicitly **OPEN** design questions (do not invent answers) |
 | `docs/content/*.md` | Long-form explanation only (not critical state) |
 | `docs/legacy/` | Migrated old Markdown — not canonical |
 | `data/dev/executions.jsonl` | Mirror of execution records |
-| `ui/src/generated/docs.bundle.json` | Generated — **DO NOT EDIT MANUALLY** |
+| `docs/source/scenes/*.yaml` | Hierarchical scene graph for the `/map` semantic-zoom UI (additive to SPEC.yaml — see ADR-008) |
+| `ui/src/generated/docs.bundle.json` | Generated — **DO NOT EDIT MANUALLY** (now also carries `scenes`) |
+
+---
+
+## Semantic navigation (`/map`)
+
+- Sai's architecture is presented at three routes over the **same** canonical data: `/` (live shell), `/docs` (Living Documentation), `/map` (Hierarchical Semantic Zoom). Do not build a fourth parallel world — extend one of these.
+- Structural truth for `/map` lives in `docs/source/scenes/*.yaml` (schema: id/name/type/scene.path/status/children/relations/flow/views), one file per navigable system. Add a system by adding a scene file, not by hardcoding it into a React component.
+- `/map` renders **one scene at a time** (MAP/FLOW/STATUS/HISTORY lenses). Never expand a child's children into the parent's canvas — entering a system is a navigation, not an accordion.
+- After editing `docs/source/scenes/*.yaml`, run `python scripts/validate_docs.py` (validates scene ids/paths/relations too) then `python scripts/build_docs_bundle.py`.
 
 ---
 

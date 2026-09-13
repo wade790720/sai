@@ -66,8 +66,8 @@ export function OverviewView() {
         <div>
           <h3>Recent development</h3>
           <ul className="docs-timeline-mini">
-            {recent.map((e) => (
-              <li key={`${e.timestamp}-${e.task_id}`}>
+            {recent.map((e, i) => (
+              <li key={`${e.timestamp}-${e.task_id}-${i}`}>
                 <strong>{e.task_id}</strong>
                 <StatusBadge status={e.result} />
                 <span>{e.objective}</span>

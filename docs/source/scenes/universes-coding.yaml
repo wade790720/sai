@@ -1,0 +1,58 @@
+id: coding
+name: Coding Universe
+type: universe
+
+description: >
+  Specialist coding-assistance universe. Currently a single thin analyzer
+  that reads active-window/git context — not yet split into dedicated
+  specialist agents.
+
+scene:
+  path: sai/universes/coding
+
+status: partial
+
+children:
+  - id: architect
+    name: Architect
+    type: specialist
+    status: planned
+    scene: null
+
+  - id: debugger
+    name: Debugger
+    type: specialist
+    status: planned
+    scene: null
+
+  - id: reviewer
+    name: Reviewer
+    type: specialist
+    status: planned
+    scene: null
+
+  - id: skills
+    name: Skills
+    type: capability
+    status: planned
+    scene: null
+
+  - id: current-context
+    name: Current Context
+    type: data
+    status: exists-unverified
+    scene: null
+
+relations:
+  - source: universes
+    target: coding
+    type: routes-to
+  - source: coding
+    target: current-context
+    type: reads
+
+views:
+  map: true
+  flow: false
+  status: true
+  history: true

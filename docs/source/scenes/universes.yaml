@@ -1,0 +1,49 @@
+id: universes
+name: Universes
+type: router
+
+description: >
+  Domain-isolated specialist systems Sai routes into based on world state.
+  Core stays free of domain-specific logic — new domains add Universes,
+  they do not rewrite Core.
+
+scene:
+  path: sai/universes
+
+status: partial
+
+children:
+  - id: general
+    name: General
+    type: universe
+    status: partial
+    scene: null
+
+  - id: coding
+    name: Coding
+    type: universe
+    status: partial
+    scene: sai/universes/coding
+
+  - id: lol
+    name: LOL
+    type: universe
+    status: partial
+    scene: null
+
+  - id: marketing
+    name: Marketing
+    type: universe
+    status: partial
+    scene: null
+
+relations:
+  - source: universes
+    target: coding
+    type: routes-to
+
+views:
+  map: true
+  flow: false
+  status: true
+  history: true

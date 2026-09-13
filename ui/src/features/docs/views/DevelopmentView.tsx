@@ -100,8 +100,8 @@ export function DevelopmentView() {
 
           <div className="docs-dev-split">
             <ul className="docs-timeline">
-              {entries.map((e) => (
-                <li key={`${e.timestamp}-${e.task_id}`}>
+              {entries.map((e, i) => (
+                <li key={`${e.timestamp}-${e.task_id}-${i}`}>
                   <button type="button" onClick={() => setSelected(e)} className={selected?.task_id === e.task_id && selected?.timestamp === e.timestamp ? 'is-active' : ''}>
                     <time>{e.timestamp?.slice(0, 16)}</time>
                     <strong>{e.task_id}</strong>

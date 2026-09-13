@@ -21,7 +21,29 @@ ROOT = Path(__file__).resolve().parent.parent
 SOURCE = ROOT / "docs" / "source"
 CONTENT = ROOT / "docs" / "content"
 DIAGRAMS = ROOT / "docs" / "diagrams"
+SCENES = ROOT / "docs" / "source" / "scenes"
 OUT = ROOT / "ui" / "src" / "generated" / "docs.bundle.json"
+
+
+def build_scenes() -> dict[str, dict]:
+    """Bundle docs/source/scenes/*.yaml keyed by scene path (e.g. 'sai/memory').
+
+    Each entry carries the parsed fields plus `raw` (original YAML source) so
+    the UI's Source View never needs a client-side YAML serializer.
+    """
+    scenes: dict[str, dict] = {}
+    if not SCENES.exists():
+        return scenes
+    for path in sorted(SCENES.glob("*.yaml")):
+        raw = path.read_text(encoding="utf-8")
+        data = yaml.safe_load(raw)
+        if not isinstance(data, dict):
+            continue
+        scene_path = str((data.get("scene") or {}).get("path") or "")
+        if not scene_path:
+            continue
+        scenes[scene_path] = {**data, "raw": raw, "file": path.name}
+    return scenes
 
 
 def read_jsonl(path: Path) -> list[dict]:
@@ -86,6 +108,16 @@ def main() -> int:
         "npm": parse_package_json(ROOT / "ui" / "package.json"),
     }
 
+    roadmap = None
+    roadmap_path = SOURCE / "ROADMAP.yaml"
+    if roadmap_path.exists():
+        roadmap = yaml.safe_load(roadmap_path.read_text(encoding="utf-8"))
+
+    open_questions = None
+    oq_path = SOURCE / "OPEN_QUESTIONS.json"
+    if oq_path.exists():
+        open_questions = json.loads(oq_path.read_text(encoding="utf-8"))
+
     # Aggregate lessons from log
     lessons = []
     for entry in log:
@@ -124,6 +156,9 @@ def main() -> int:
         "content": content,
         "diagrams": diagrams,
         "packages": packages,
+        "scenes": build_scenes(),
+        "roadmap": roadmap,
+        "open_questions": open_questions,
     }
 
     OUT.parent.mkdir(parents=True, exist_ok=True)

@@ -1,0 +1,77 @@
+# Sai product roadmap (canonical planning file)
+# Implementation status of batches is tracked in CURRENT_STATE.json — do not treat this as done work.
+
+spec_version: "0.2"
+last_updated: "2026-09-13"
+source_task: SAI-SPEC-001
+
+batches:
+  - id: batch-0
+    title: Specification consolidation
+    status: done
+    task_id: SAI-SPEC-001
+    scope:
+      - Canonical SPEC / DECISIONS / ROADMAP / OPEN_QUESTIONS
+      - No product runtime changes
+
+  - id: batch-1
+    title: Knowledge Data Model v0.1
+    status: planned
+    scope:
+      - Typed knowledge schemas (SOURCE…PRINCIPLE)
+      - Parser
+      - Validation
+      - No 3D
+
+  - id: batch-2
+    title: 3D Knowledge Universe Prototype
+    status: planned
+    scope:
+      - Tiny curated dataset
+      - Semantic spatial interaction
+      - Cross-domain link visualization
+      - Not a 3D force-graph clone
+
+  - id: batch-3
+    title: Knowledge Ingestion
+    status: planned
+    scope:
+      - Source → claims → concepts → evidence
+      - Concept resolution with provenance
+
+  - id: batch-4
+    title: Triggered Discovery Engine
+    status: planned
+    scope:
+      - Contextual activation
+      - Useful analogy
+      - Mechanism search
+      - Hypothesis generation
+      - No exhaustive A×B AI sweeps
+
+  - id: batch-5
+    title: Epistemic Engine
+    status: planned
+    scope:
+      - Belief vs evidence
+      - Context and temporal validity
+      - Contradiction handling
+      - Prediction ledger
+
+  - id: batch-6
+    title: Self Model + Guidance
+    status: planned
+    scope:
+      - Observed / declared / aspirational self
+      - Goal model
+      - Constructive dissent UX
+      - Disagreement ledger
+      - Exemplar system
+
+  - id: batch-7
+    title: Evidence-backed gamified growth
+    status: planned
+    scope:
+      - Positive-feedback growth visualization
+      - Evidence-backed progress (not shallow XP)
+      - Metrics remain OPEN until designed

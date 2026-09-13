@@ -97,5 +97,189 @@
       "Legacy Markdown moved to docs/legacy after migration"
     ],
     "area": "documentation"
+  },
+  {
+    "id": "ADR-008",
+    "title": "Hierarchical Semantic Zoom — scene graph as an additive YAML layer",
+    "status": "accepted",
+    "date": "2026-09-13",
+    "spec_version": "0.1",
+    "context": "The existing Cognitive Map (/) renders the whole graph on one canvas with progressive reveal, and SPEC.yaml is flat (lists, not a navigable hierarchy). Neither gives a 'enter a system, see only its internals' experience, and duplicating architecture into a second hand-written graph-data.ts would violate the single-source-of-truth rule.",
+    "decision": "Add docs/source/scenes/*.yaml as new, additive structural truth: one file per navigable system, each with children/relations/flow/views. SPEC.yaml is untouched. scripts/validate_docs.py validates the scene graph (duplicate ids/paths, unresolved child-scene references, unresolved relation endpoints); scripts/build_docs_bundle.py bundles it (plus each file's raw YAML text) into the existing docs.bundle.json under a 'scenes' key — no new generated artifact, no new npm YAML dependency. A new /map route (ui/src/features/scene-map + ui/src/lib/sai-docs) renders one scene at a time (MAP/FLOW/STATUS/HISTORY lenses) and never expands more than one level at once. STATUS lens badges and FLOW lens playback reuse the existing docs StatusBadge/AnimatedLoop components; HISTORY lens reuses LOG.jsonl via best-effort keyword tagging instead of inventing per-scene logs.",
+    "consequences": [
+      "New systems/universes are added by writing one scene YAML file, not by editing React components",
+      "/ (live shell) and /docs (living documentation) are unchanged; /map is a third lens over the same canonical data, not a second app",
+      "Status values in scene YAML must stay evidence-based (checked against actual sai/ code before writing), same evidence standard as CURRENT_STATE.json",
+      "Only 5 scenes exist today (sai, memory, memory/episodic, universes, universes/coding); deep-linking to an undefined scene path renders a graceful PLANNED fallback rather than erroring"
+    ],
+    "area": "ui"
+  },
+  {
+    "id": "ADR-009",
+    "title": "Human UI multilingual; machine representation canonical",
+    "status": "accepted",
+    "date": "2026-09-13",
+    "spec_version": "0.2",
+    "context": "Sai must support zh-TW/en (and later more) without duplicating every knowledge field into name_zh/name_en/name_ja.",
+    "decision": "Only human-facing interfaces require localization. Core and machine-readable structures use stable IDs and one canonical machine language. Architecture data and presentation language remain separate.",
+    "consequences": [
+      "UI gets an extensible i18n layer (zh-TW, en first)",
+      "Forbidden: multilingual fields inside every core knowledge object"
+    ],
+    "area": "i18n"
+  },
+  {
+    "id": "ADR-010",
+    "title": "Database deferred until justified",
+    "status": "accepted",
+    "date": "2026-09-13",
+    "spec_version": "0.2",
+    "context": "Premature DB/graph/vector stacks would add cost before Knowledge Model existence.",
+    "decision": "Continue YAML/JSON/JSONL/files as current architectural persistence. Do not introduce a database now. Future storage interfaces may include SQLite, graph, vector, or others when scale/query needs justify them.",
+    "consequences": [
+      "No SQLite/Postgres/Neo4j/embeddings infra in near-term Knowledge batches until justified",
+      "Architecture must not assume files are eternal — keep storage behind future interfaces"
+    ],
+    "area": "persistence"
+  },
+  {
+    "id": "ADR-011",
+    "title": "Retain 2D Architecture Lens; future 3D Knowledge Lens",
+    "status": "accepted",
+    "date": "2026-09-13",
+    "spec_version": "0.2",
+    "context": "Architecture diagrams and knowledge navigation have different jobs. A 3D force-graph clone would not encode semantic meaning.",
+    "decision": "Keep existing 2D Cognitive Map / scene map as Architecture Lens (systems, flows, status, timelines). Future Knowledge Lens may use 3D semantic space where distance/clusters/size/opacity convey meaning — design only until Batch 2.",
+    "consequences": [
+      "Do not replace Architecture Lens with 3D",
+      "Do not implement Three.js / 3D in documentation-only tasks"
+    ],
+    "area": "ui"
+  },
+  {
+    "id": "ADR-012",
+    "title": "Typed Knowledge Universe objects; Concept and Claim at different zoom levels",
+    "status": "accepted",
+    "date": "2026-09-13",
+    "spec_version": "0.2",
+    "context": "Treating all knowledge as generic graph nodes collapses important distinctions.",
+    "decision": "Knowledge Universe distinguishes SOURCE, EVIDENCE, CASE, CLAIM, CONCEPT, CONTEXT, BELIEF, PATTERN, HYPOTHESIS, PRINCIPLE. High-level view emphasizes Concepts/Domains/Principles; entering a Concept reveals Claims/Evidence/Cases/Sources. Progressive semantic disclosure is required.",
+    "consequences": [
+      "Future schemas must be typed, not a single Node type",
+      "Do not render every Claim at top-level universe"
+    ],
+    "area": "knowledge"
+  },
+  {
+    "id": "ADR-013",
+    "title": "Context is first-class; Evidence and Belief are separate",
+    "status": "accepted",
+    "date": "2026-09-13",
+    "spec_version": "0.2",
+    "context": "Knowledge is conditional; evidence existence is not the same as Sai's interpretation.",
+    "decision": "CONTEXT is a first-class knowledge component (only material moderators). EVIDENCE (what exists + provenance) is separate from BELIEF (Sai's revisable interpretation with history).",
+    "consequences": [
+      "Do not overwrite belief history conceptually",
+      "Personal observation is valid evidence with provenance"
+    ],
+    "area": "knowledge"
+  },
+  {
+    "id": "ADR-014",
+    "title": "Hypotheses may be stored immediately without treating them as truth",
+    "status": "accepted",
+    "date": "2026-09-13",
+    "spec_version": "0.2",
+    "context": "Useful ideas would be lost if Sai waited for certainty before storage.",
+    "decision": "Meaningful hypotheses may be stored immediately, remaining explicitly provisional (support, contradiction, confidence, verification). stored != believed as truth. Principles are higher-level stable models, still not absolute truth.",
+    "consequences": [
+      "Hypothesis store precedes epistemic promotion",
+      "Principle promotion criteria remain OPEN"
+    ],
+    "area": "knowledge"
+  },
+  {
+    "id": "ADR-015",
+    "title": "Cross-domain discovery is triggered, not exhaustive",
+    "status": "accepted",
+    "date": "2026-09-13",
+    "spec_version": "0.2",
+    "context": "Exhaustive A×B AI similarity sweeps create knowledge noise.",
+    "decision": "Cross-domain discovery is triggered by real tasks, anomalies, co-activation, questions, or practical need. Prefer structural/mechanism similarity. analogous_to starts weak. Clever links need utility toward understanding, prediction, decision, action, explanation, or mechanism discovery.",
+    "consequences": [
+      "Forbidden: for-every-concept AI similarity sweeps",
+      "Utility scoring method remains OPEN"
+    ],
+    "area": "knowledge"
+  },
+  {
+    "id": "ADR-016",
+    "title": "Explanation and prediction are distinct epistemic axes",
+    "status": "accepted",
+    "date": "2026-09-13",
+    "spec_version": "0.2",
+    "context": "A model that explains the past may fail to predict the future.",
+    "decision": "Distinguish explanatory power, predictive power, and causal support. Do not compress all epistemic quality into one generic confidence score. Future Prediction Ledger records falsifiable predictions before outcomes (planned, not implemented).",
+    "consequences": [
+      "Calibration depends on prediction ledger later",
+      "Final confidence formula remains OPEN"
+    ],
+    "area": "epistemics"
+  },
+  {
+    "id": "ADR-017",
+    "title": "Constructive dissent and decision assistance structure",
+    "status": "accepted",
+    "date": "2026-09-13",
+    "spec_version": "0.2",
+    "context": "Blind agreement and option-dumping both fail as strategic companionship.",
+    "decision": "Sai may disagree when another path improves expected outcome (constructive dissent). Prefer ACTION/WHY/RISK/FLIP_CONDITION/CONFIDENCE and one clear best recommendation unless exploration is the goal. Goal challenge is allowed for wrong-problem / blind-spot cases, collaboratively — not to sound smart. Future Disagreement Ledger is planned.",
+    "consequences": [
+      "UI/copy later should expose dissent + flip conditions",
+      "Disagreement ledger not implemented yet"
+    ],
+    "area": "decision"
+  },
+  {
+    "id": "ADR-018",
+    "title": "Self Model distinguishes observed / declared / aspirational identity",
+    "status": "accepted",
+    "date": "2026-09-13",
+    "spec_version": "0.2",
+    "context": "User statements, behaviors, and aspirations are often misaligned; collapsing them hides useful gaps.",
+    "decision": "Future Self Model separates OBSERVED_SELF, DECLARED_SELF, and ASPIRATIONAL_SELF. Exemplars may be user-selected or Sai-discovered; recommendation does not auto-adopt. Study decision patterns and transferable principles — forbid simplistic celebrity labels. User remains the final individual.",
+    "consequences": [
+      "Self Model privacy/retention remains OPEN",
+      "No Self Model runtime in this task"
+    ],
+    "area": "self"
+  },
+  {
+    "id": "ADR-019",
+    "title": "Four-model decision support direction",
+    "status": "accepted",
+    "date": "2026-09-13",
+    "spec_version": "0.2",
+    "context": "Sai is more than a chatbot or agent swarm; it needs coordinated models.",
+    "decision": "Future decision support combines Knowledge Model + World Model + Self Model + Goal Model → Decision/Recommendation. This is architecture direction, not current implementation truth.",
+    "consequences": [
+      "Roadmap batches sequence Knowledge → Epistemics → Self/Guidance",
+      "Do not mark four-model fusion as implemented"
+    ],
+    "area": "architecture"
+  },
+  {
+    "id": "ADR-020",
+    "title": "Evidence-backed gamified growth is future research",
+    "status": "accepted",
+    "date": "2026-09-13",
+    "spec_version": "0.2",
+    "context": "User wants positive-feedback progress visualization without shallow XP theater.",
+    "decision": "Gamified personal growth is a future research/design direction (Octalysis-inspired). Progress signals should be evidence-backed. Final metrics remain OPEN. Not implemented now.",
+    "consequences": [
+      "Batch 7 deferred",
+      "No XP system in Core"
+    ],
+    "area": "growth"
   }
 ]

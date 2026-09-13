@@ -2,6 +2,7 @@
 @import "./design/tokens.css";
 @import "./features/cognitive-map/map.css";
 @import "./features/docs/docs.css";
+@import "./features/scene-map/scene-map.css";
 
 * {
   box-sizing: border-box;

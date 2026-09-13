@@ -1,0 +1,60 @@
+id: memory
+name: Memory
+type: cognitive-system
+
+description: >
+  Sai-owned persistent memory system spanning five subsystems. Memory must
+  not live only in model conversation context — it survives model swaps.
+
+scene:
+  path: sai/memory
+
+status: partial
+
+children:
+  - id: working
+    name: Working Memory
+    type: memory-system
+    status: exists-unverified
+    scene: null
+
+  - id: episodic
+    name: Episodic Memory
+    type: memory-system
+    status: partial
+    scene: sai/memory/episodic
+
+  - id: semantic
+    name: Semantic Memory
+    type: memory-system
+    status: exists-unverified
+    scene: null
+
+  - id: procedural
+    name: Procedural Memory
+    type: memory-system
+    status: exists-unverified
+    scene: null
+
+  - id: personal
+    name: Personal Model
+    type: memory-system
+    status: exists-unverified
+    scene: null
+
+relations:
+  - source: memory
+    target: world-state
+    type: reads
+  - source: memory
+    target: learning
+    type: feeds
+  - source: episodic
+    target: working
+    type: feeds
+
+views:
+  map: true
+  flow: false
+  status: true
+  history: true

@@ -1,0 +1,74 @@
+{
+  "spec_version": "0.2",
+  "last_updated": "2026-09-13",
+  "source_task": "SAI-SPEC-001",
+  "note": "Future agents must distinguish AGREED (see SPEC/DECISIONS) from OPEN (here). Do not invent answers.",
+  "open": [
+    {
+      "id": "OQ-001",
+      "topic": "final persistence technology",
+      "status": "OPEN"
+    },
+    {
+      "id": "OQ-002",
+      "topic": "exact 3D spatial algorithm for Knowledge Lens",
+      "status": "OPEN"
+    },
+    {
+      "id": "OQ-003",
+      "topic": "final knowledge confidence formula",
+      "status": "OPEN"
+    },
+    {
+      "id": "OQ-004",
+      "topic": "Principle promotion criteria",
+      "status": "OPEN"
+    },
+    {
+      "id": "OQ-005",
+      "topic": "final evidence weighting method",
+      "status": "OPEN"
+    },
+    {
+      "id": "OQ-006",
+      "topic": "final growth / gamification metrics",
+      "status": "OPEN"
+    },
+    {
+      "id": "OQ-007",
+      "topic": "final ultimate objective of Sai",
+      "status": "OPEN"
+    },
+    {
+      "id": "OQ-008",
+      "topic": "exact Self Model privacy / retention policy",
+      "status": "OPEN"
+    },
+    {
+      "id": "OQ-009",
+      "topic": "exact large-scale Knowledge Graph storage",
+      "status": "OPEN"
+    },
+    {
+      "id": "OQ-010",
+      "topic": "exact automatic knowledge ingestion pipeline",
+      "status": "OPEN"
+    },
+    {
+      "id": "OQ-011",
+      "topic": "connection utility scoring method",
+      "status": "OPEN"
+    },
+    {
+      "id": "OQ-012",
+      "topic": "relationship between Universe isolation and Knowledge domain galaxies",
+      "status": "OPEN",
+      "note": "Universes remain specialist runtime domains; Knowledge domains are navigation galaxies. Integration details TBD."
+    }
+  ],
+  "agreed_pointers": [
+    "docs/source/SPEC.yaml",
+    "docs/source/DECISIONS.json",
+    "docs/source/ROADMAP.yaml"
+  ]
+}

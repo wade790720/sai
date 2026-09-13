@@ -1,0 +1,102 @@
+id: sai
+name: Sai
+type: root-system
+
+description: >
+  Sai's root cognitive architecture. The entry point into every subsystem
+  Sai owns. Enter a child system to see its internal architecture — this
+  scene shows only what exists at the root, not what is inside each system.
+
+scene:
+  path: sai
+
+status: partial
+
+children:
+  - id: perception
+    name: Perception
+    type: system
+    status: partial
+    scene: null
+
+  - id: memory
+    name: Memory
+    type: cognitive-system
+    status: partial
+    scene: sai/memory
+
+  - id: models
+    name: Models
+    type: system
+    status: partial
+    scene: null
+
+  - id: universes
+    name: Universes
+    type: router
+    status: partial
+    scene: sai/universes
+
+  - id: tools
+    name: Tools
+    type: system
+    status: not-implemented
+    scene: null
+
+  - id: guardian
+    name: Guardian
+    type: system
+    status: partial
+    scene: null
+
+  - id: learning
+    name: Learning
+    type: system
+    status: partial
+    scene: null
+
+relations:
+  - source: perception
+    target: memory
+    type: feeds
+  - source: memory
+    target: universes
+    type: reads
+  - source: universes
+    target: learning
+    type: invokes
+  - source: learning
+    target: memory
+    type: writes
+  - source: guardian
+    target: universes
+    type: evaluates
+
+flow:
+  - id: active-window
+    label: Active Window
+    status: partial
+  - id: perception
+    label: Perception
+    status: partial
+  - id: world-state
+    label: World State
+    status: verified
+  - id: universe-router
+    label: Universe Router
+    status: verified
+  - id: coding-universe
+    label: Coding Universe
+    status: partial
+  - id: decision
+    label: Decision
+    status: partial
+  - id: interrupt-manager
+    label: Interrupt Manager
+    status: verified
+
+views:
+  map: true
+  flow: true
+  status: true
+  history: true

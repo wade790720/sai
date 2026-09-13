@@ -1,0 +1,68 @@
+id: episodic
+name: Episodic Memory
+type: memory-system
+
+description: >
+  Captures and stores experience-based memories (SQLite + JSONL) so Sai can
+  recall specific past decisions and their outcomes, not just summaries.
+
+scene:
+  path: sai/memory/episodic
+
+status: partial
+
+children:
+  - id: capture
+    name: Capture
+    type: stage
+    status: partial
+    scene: null
+
+  - id: store
+    name: Store
+    type: stage
+    status: partial
+    scene: null
+
+  - id: retrieve
+    name: Retrieve
+    type: stage
+    status: exists-unverified
+    scene: null
+
+  - id: evaluation
+    name: Evaluation
+    type: stage
+    status: planned
+    scene: null
+
+relations:
+  - source: world-state
+    target: capture
+    type: writes
+  - source: store
+    target: learning
+    type: feeds
+  - source: evaluation
+    target: store
+    type: evaluates
+
+flow:
+  - id: observation
+    label: Observation
+  - id: capture
+    label: Capture
+  - id: normalize
+    label: Normalize
+  - id: persist
+    label: Persist
+  - id: retrieve
+    label: Retrieve
+  - id: evaluate
+    label: Evaluate
+
+views:
+  map: true
+  flow: true
+  status: true
+  history: true

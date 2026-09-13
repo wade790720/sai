@@ -21,7 +21,10 @@ export function DocsShell() {
       <header className="docs-shell__header">
         <div>
           <Link to="/" className="docs-shell__back">
-            ← Map
+            ← Live shell
+          </Link>{' '}
+          <Link to="/map" className="docs-shell__back">
+            Semantic Zoom →
           </Link>
           <h1>Sai Knowledge</h1>
           <p>Living Documentation · structured source + visual portal</p>

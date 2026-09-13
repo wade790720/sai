@@ -1,5 +1,6 @@
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
 import { AppShell } from './components/AppShell'
+import { SceneExplorer } from './features/scene-map/SceneExplorer'
 import { DocsShell } from './features/docs/DocsShell'
 import { OverviewView } from './features/docs/views/OverviewView'
 import { ArchitectureView } from './features/docs/views/ArchitectureView'
@@ -15,6 +16,7 @@ export default function App() {
     <BrowserRouter>
       <Routes>
         <Route path="/" element={<AppShell />} />
+        <Route path="/map/*" element={<SceneExplorer />} />
         <Route path="/docs" element={<DocsShell />}>
           <Route index element={<OverviewView />} />
           <Route path="architecture" element={<ArchitectureView />} />
