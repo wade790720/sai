@@ -1,0 +1,102 @@
+# Sai v0.1 core configuration
+# Project location: C:\Users\Wade_TPE\Documents\Sai
+
+project:
+  name: Sai
+  version: "0.1.0"
+  root: "C:/Users/Wade_TPE/Documents/Sai"
+
+paths:
+  data: "data"
+  memory: "data/memory"
+  logs: "data/logs"
+  events: "data/events"
+  outcomes: "data/outcomes"
+  cache: "data/cache"
+
+runtime:
+  poll_interval_seconds: 2.0
+  mode: guardian  # assistant | guardian
+  guardian_mode: true
+  guardian_restricted: true
+
+perception:
+  enable_active_window: true
+  enable_process_list: true
+  enable_screen_capture: true
+  screen_capture_on_loop: false
+
+routing:
+  # Deterministic universe routing rules (order matters; first match wins)
+  rules:
+    - universe: lol
+      match_process:
+        - LeagueClient.exe
+        - "League of Legends.exe"
+        - RiotClientServices.exe
+        - LeagueCrashHandler.exe
+      match_window:
+        - League of Legends
+        - Riot Client
+    - universe: coding
+      match_process:
+        - Code.exe
+        - Cursor.exe
+        - WindowsTerminal.exe
+        - powershell.exe
+        - pwsh.exe
+        - cmd.exe
+        - python.exe
+        - Trae.exe
+      match_window:
+        - Visual Studio Code
+        - Cursor
+        - Windows PowerShell
+        - PowerShell
+        - Terminal
+        - Command Prompt
+    - universe: marketing
+      match_process: []
+      match_window:
+        - Meta Ads Manager
+        - Facebook Ads
+        - Google Ads
+        - Google Analytics
+        - Ads Manager
+  default_universe: general
+
+interrupt:
+  weights:
+    urgency: 0.30
+    impact: 0.30
+    confidence: 0.25
+    novelty: 0.15
+  thresholds:
+    l3_interrupt: 0.75
+    l2_suggest: 0.50
+    l1_passive: 0.30
+  focus_penalty:
+    deep_focus: 0.25
+    focused: 0.15
+    available: 0.0
+    idle: -0.05
+
+lol:
+  live_client_url: "https://127.0.0.1:2999/liveclientdata/allgamedata"
+  timeout_seconds: 1.5
+  verify_ssl: false
+  use_mock_fallback: true
+
+logging:
+  system_log: "data/logs/system.log"
+  events_log: "data/logs/events.jsonl"
+  decisions_log: "data/logs/decisions.jsonl"
+  errors_log: "data/logs/errors.log"
+  redact_keys:
+    - password
+    - api_key
+    - api_secret
+    - token
+    - secret
+    - credit_card
+    - authorization

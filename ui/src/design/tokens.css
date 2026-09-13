@@ -1,0 +1,36 @@
+/* Sai Cognitive OS — design tokens */
+
+:root {
+  --sai-bg: #020404;
+  --sai-surface: #080b0b;
+  --sai-surface-2: #0d1010;
+  --sai-border: rgba(227, 232, 235, 0.07);
+  --sai-text: #e3e8eb;
+  --sai-text-secondary: #9ca3a3;
+  --sai-muted: #4a5452;
+  --sai-neutral: #7f8178;
+  --sai-accent: #8faaa5;
+  --sai-accent-soft: #a9bcb8;
+  --sai-accent-dim: rgba(143, 170, 165, 0.16);
+
+  --sai-system: #7f9a94;
+  --sai-universe: #8a849c;
+  --sai-alert: #a8898d;
+  --sai-memory: #a89878;
+
+  --sai-font: "Inter", ui-sans-serif, system-ui, sans-serif;
+  --sai-mono: "JetBrains Mono", ui-monospace, monospace;
+
+  --sai-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --sai-dur-fast: 200ms;
+  --sai-dur: 280ms;
+  --sai-dur-slow: 480ms;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --sai-dur-fast: 1ms;
+    --sai-dur: 1ms;
+    --sai-dur-slow: 1ms;
+  }
+}

@@ -1,0 +1,62 @@
+# Model routing configuration for Sai v0.1
+
+providers:
+  mock:
+    type: mock
+    enabled: true
+  local_openai_compatible:
+    type: openai_compatible
+    enabled: true
+    base_url: "http://127.0.0.1:11434/v1"  # Ollama / local OpenAI-compatible
+    model: "qwen2.5:7b"
+    api_key_env: "SAI_LOCAL_API_KEY"
+    timeout_seconds: 30
+  hermes:
+    type: hermes
+    enabled: false  # v0.1: out of scope / ignored
+    command: "hermes"
+  cloud_openai_compatible:
+    type: openai_compatible
+    enabled: false
+    base_url: "https://api.openai.com/v1"
+    model: "gpt-4o-mini"
+    api_key_env: "OPENAI_API_KEY"
+    timeout_seconds: 60
+
+routing_rules:
+  # task_type → preferred providers (fallback order)
+  classification:
+    - mock
+    - local_openai_compatible
+  vision_extraction:
+    - mock
+    - local_openai_compatible
+  simple_summary:
+    - mock
+    - local_openai_compatible
+    - hermes
+  complex_reasoning:
+    - cloud_openai_compatible
+    - local_openai_compatible
+    - hermes
+    - mock
+  default:
+    - mock
+    - local_openai_compatible
+    - hermes
+
+latency_preference:
+  low:
+    prefer: [mock, local_openai_compatible]
+  medium:
+    prefer: [local_openai_compatible, hermes, mock]
+  high:
+    prefer: [cloud_openai_compatible, hermes, local_openai_compatible, mock]
+
+privacy_preference:
+  local_only:
+    allow: [mock, local_openai_compatible, hermes]
+  balanced:
+    allow: [mock, local_openai_compatible, hermes, cloud_openai_compatible]
+  any:
+    allow: [mock, local_openai_compatible, hermes, cloud_openai_compatible]

@@ -1,0 +1,50 @@
+# Permission / Safety policy for Sai v0.1
+# Guardian Mode default: observe / analyze / suggest / record only
+
+modes:
+  assistant:
+    description: "Standard assistant mode"
+  guardian:
+    description: "Conservative guardian mode (default for v0.1)"
+
+default_mode: guardian
+
+permissions:
+  READ:
+    policy: allowed
+    description: "Read system state, files (when permitted), APIs"
+  SUGGEST:
+    policy: allowed
+    description: "Produce suggestions and coaching"
+  WRITE:
+    policy: ask
+    description: "Modify files or persistent user content"
+  EXECUTE:
+    policy: ask
+    description: "Run shell commands or automate actions"
+  EXTERNAL_ACTION:
+    policy: blocked
+    description: "Send messages, spend money, control games, click UI"
+
+guardian_restrictions:
+  auto_modify_files: false
+  auto_click: false
+  auto_control_games: false
+  auto_spend_money: false
+  auto_send_messages: false
+  auto_high_risk_actions: false
+
+allowed_by_default:
+  - observe
+  - analyze
+  - suggest
+  - record
+
+blocked_by_default:
+  - write_without_approval
+  - execute_without_approval
+  - external_action
+  - game_input
+  - mouse_control
+  - purchase
+  - message_send

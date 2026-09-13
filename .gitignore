@@ -1,0 +1,36 @@
+# Sai
+.env
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.eggs/
+dist/
+build/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+*.log
+data/cache/*
+!data/cache/.gitkeep
+data/logs/*
+!data/logs/.gitkeep
+data/events/*
+!data/events/.gitkeep
+data/outcomes/*
+!data/outcomes/.gitkeep
+# Keep memory schema but ignore runtime DB dumps if needed
+*.db
+*.db-journal
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.swp
+node_modules/
+ui/dist/
+sai.egg-info/
