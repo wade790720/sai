@@ -264,11 +264,16 @@ visualization_lenses:
 knowledge_universe:
   status: designed
   data_model_v0_1: implemented_in_sai_knowledge
+  knowledge_scope_contract: implemented_bundle_level_k002_3
   note: >
     Typed file-backed KnowledgeBundle exists (K-001). Knowledge Lens prototype
     at /knowledge (K-002 / K-002.1A / K-002.1B) uses hybrid 3D spatial + 2D
     epistemic detail with usability/a11y/code-split stabilization.
-    Ingestion, discovery, embeddings, and production runtime remain planned.
+    K-002.3: KnowledgeBundle.scope {kind, id} is required. Allowed content
+    scopes: workspace | knowledge_pack | staging. Not kernel | template.
+    Default example namespace: workspace.local-default. Object IDs are
+    scope-local. Cross-scope references remain OPEN. Ingestion, discovery,
+    embeddings, and production runtime remain planned.
     Status vocabulary: DESIGNED (architecture) ≠ IMPLEMENTED prototype ≠
     VERIFIED production maturity. Knowledge content ownership is Workspace /
     Knowledge Pack scoped (K-002.2); Kernel owns type contracts only.
@@ -752,27 +757,38 @@ kernel_workspace_boundary:
     Structurally closer to platform / cognitive workspace than one hard-coded
     personal assistant — but do NOT turn the current project into SaaS architecture now.
   ingestion_consequences_for_k003:
-    status: requirements_only
+    status: k003a_intake_staging_verified
     rule: >
-      Knowledge Ingestion must declare destination scope. Candidates include
-      Workspace Knowledge, Knowledge Pack authoring context, or temporary staging.
-      Ingestion must not write personal discoveries into Kernel schemas/content.
+      Knowledge Ingestion must declare destination_scope. KnowledgeBundle.scope
+      is the machine contract (kind + id). Allowed kinds: workspace,
+      knowledge_pack, staging. Kernel and Template cannot own Knowledge content.
+    always_begins_in_staging: true
+    staging_first_rule: >
+      All ingestion MUST begin in STAGING. Runtime creates staging.<run_id>.
+      requested_destination_scope is the intended final home (workspace |
+      knowledge_pack only) and is recorded separately. Never write a newly
+      ingested source directly into workspace.local-default or a Knowledge Pack.
+      Commit/promote from staging → destination is a later step (not K-003A).
     must_preserve:
       - provenance
       - origin scope distinction (pack vs workspace vs staging)
+      - source-segment traceability for future extraction (segments.jsonl)
     must_not:
       - silently update other Workspaces
       - promote Workspace discoveries to Kernel truth
-    scoping_fields_not_added_yet:
-      - workspace_id
-      - pack_id
-      - origin_scope
-      - visibility
-      - namespace
-    recommendation: >
-      K-002.3 Minimal Workspace Scoping is recommended BEFORE K-003 so ingestion
-      has an agreed destination/provenance convention. K-002.3 is specification /
-      minimal schema guidance — not multi-workspace runtime.
+      - silently invent a global unscoped Knowledge Universe
+      - invent Concept/Claim/Evidence during intake (K-003A)
+    conceptual_ingest: >
+      ingest(source, requested_destination_scope) → staging run artifacts +
+      staged KnowledgeBundle (Source only in K-003A). requested_destination_scope
+      examples: workspace.local-default | pack.<id>. Staging is runtime-created,
+      not the requested final destination.
+    scoping_fields_on_every_object: not_added
+    note: >
+      Object IDs are unique within a Scope/Bundle. Cross-scope refs remain OPEN.
+      Pack copy/reference/overlay remains OPEN. Default current Knowledge namespace:
+      workspace.local-default. Mention / SourceAnchor as canonical Knowledge types
+      remain undecided until after K-003B.
 
 roadmap_ref: docs/source/ROADMAP.yaml
 open_questions_ref: docs/source/OPEN_QUESTIONS.json

@@ -1,0 +1,330 @@
+"""Knowledge ingestion pipeline: SOURCE → STAGING (K-003A, no AI)."""
+
+from __future__ import annotations
+
+import json
+import re
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Any, Optional, Union
+
+import yaml
+
+from sai.knowledge.ingestion.intake import (
+    IngestionIntakeError,
+    load_source_text,
+    resolve_source_type,
+)
+from sai.knowledge.ingestion.models import (
+    NORMALIZATION_VERSION,
+    SEGMENTATION_VERSION,
+    ExtractorState,
+    IngestionRequest,
+    IngestionRun,
+    IngestionRunStatus,
+    IngestionSourceRecord,
+)
+from sai.knowledge.ingestion.normalize import content_sha256, normalize_text
+from sai.knowledge.ingestion.segment import segment_text
+from sai.knowledge.loader import dump_knowledge_bundle, parse_knowledge_dict
+from sai.knowledge.models import (
+    KnowledgeBundle,
+    KnowledgeObjectType,
+    KnowledgeScope,
+    KnowledgeScopeKind,
+    Source,
+    SourceKind,
+)
+from sai.paths import get_sai_root
+
+PathLike = Union[str, Path]
+
+
+class IngestionError(ValueError):
+    """Raised when an ingestion run cannot complete."""
+
+
+def default_staging_root() -> Path:
+    return get_sai_root() / "data" / "knowledge" / "staging"
+
+
+def _now_iso() -> str:
+    return datetime.now().astimezone().isoformat(timespec="seconds")
+
+
+def _slug_run_id(content_hash: str, explicit: Optional[str] = None) -> str:
+    if explicit:
+        rid = explicit.strip()
+        if not rid:
+            raise IngestionError("run_id must be non-empty when provided")
+        if not re.fullmatch(r"[A-Za-z0-9._-]+", rid):
+            raise IngestionError(
+                "run_id may only contain letters, digits, '.', '_' or '-'"
+            )
+        return rid
+    stamp = datetime.now(timezone.utc).strftime("%Y%m%d-%H%M%S")
+    return f"ingest-{stamp}-{content_hash[:8]}"
+
+
+def _source_kind_for_type(source_type) -> SourceKind:
+    # Markdown/articles map to ARTICLE; plain text to OTHER unless annotated.
+    from sai.knowledge.ingestion.models import IngestionSourceType
+
+    if source_type == IngestionSourceType.MARKDOWN:
+        return SourceKind.ARTICLE
+    return SourceKind.OTHER
+
+
+def _write_json(path: Path, data: Any) -> None:
+    path.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+
+
+def _write_jsonl(path: Path, rows: list[dict[str, Any]]) -> None:
+    lines = [json.dumps(row, ensure_ascii=False) for row in rows]
+    path.write_text("\n".join(lines) + ("\n" if lines else ""), encoding="utf-8")
+
+
+def run_ingestion(
+    request: IngestionRequest,
+    *,
+    staging_root: Optional[PathLike] = None,
+) -> IngestionRun:
+    """Run SOURCE → normalize → segment → staging KnowledgeBundle.
+
+    Never writes into the requested destination scope. Always stages first.
+    No AI / Concept / Claim extraction.
+    """
+    root = Path(staging_root) if staging_root else default_staging_root()
+    root.mkdir(parents=True, exist_ok=True)
+
+    created_at = _now_iso()
+    source_path = Path(request.source_path)
+    warnings: list[str] = []
+    errors: list[str] = []
+
+    # Placeholder run for failure reporting before run_id known
+    staging_scope_placeholder = KnowledgeScope(
+        kind=KnowledgeScopeKind.STAGING,
+        id="staging.pending",
+    )
+    run = IngestionRun(
+        run_id="pending",
+        created_at=created_at,
+        status=IngestionRunStatus.CREATED,
+        requested_destination_scope=request.requested_destination_scope,
+        staging_scope=staging_scope_placeholder,
+        warnings=warnings,
+        errors=errors,
+        extractor=ExtractorState(),
+    )
+
+    try:
+        source_type = resolve_source_type(source_path, request.source_type)
+        raw = load_source_text(source_path)
+    except (IngestionIntakeError, ValueError) as exc:
+        run.status = IngestionRunStatus.FAILED
+        run.errors.append(str(exc))
+        raise IngestionError(str(exc)) from exc
+
+    normalized = normalize_text(raw)
+    if not normalized.strip():
+        msg = f"normalized source is empty: {source_path}"
+        run.status = IngestionRunStatus.FAILED
+        run.errors.append(msg)
+        raise IngestionError(msg)
+
+    content_hash = content_sha256(normalized)
+    run_id = _slug_run_id(content_hash, request.run_id)
+    staging_scope = KnowledgeScope(
+        kind=KnowledgeScopeKind.STAGING,
+        id=f"staging.{run_id}",
+    )
+    run.run_id = run_id
+    run.staging_scope = staging_scope
+    run.content_hash = content_hash
+    run.status = IngestionRunStatus.NORMALIZED
+
+    artifact_dir = root / run_id
+    if artifact_dir.exists():
+        msg = f"ingestion run_id already exists: {run_id} ({artifact_dir})"
+        run.status = IngestionRunStatus.FAILED
+        run.errors.append(msg)
+        raise IngestionError(msg)
+
+    artifact_dir.mkdir(parents=True, exist_ok=False)
+    run.artifact_dir = str(artifact_dir)
+
+    knowledge_source_id = f"source.ingest.{run_id}"
+    title = request.title or source_path.stem.replace("_", " ").replace("-", " ").strip() or run_id
+    authors = list(request.authors)
+    ingested_at = created_at
+
+    source_record = IngestionSourceRecord(
+        knowledge_source_id=knowledge_source_id,
+        source_type=source_type,
+        title=title,
+        authors=authors,
+        original_path=str(source_path.resolve()),
+        uri=request.uri,
+        published_at=request.published_at,
+        ingested_at=ingested_at,
+        content_hash=content_hash,
+        byte_length=len(normalized.encode("utf-8")),
+        char_length=len(normalized),
+    )
+    run.source = source_record
+
+    # Persist normalized text
+    (artifact_dir / "normalized.txt").write_text(normalized, encoding="utf-8")
+    _write_json(artifact_dir / "source.json", source_record.model_dump(mode="json"))
+
+    segments = segment_text(normalized, source_ref=knowledge_source_id)
+    run.segment_count = len(segments)
+    run.status = IngestionRunStatus.SEGMENTED
+    if not segments:
+        warnings.append("segmentation produced zero segments")
+    _write_jsonl(
+        artifact_dir / "segments.jsonl",
+        [s.model_dump(mode="json") for s in segments],
+    )
+
+    # Staged KnowledgeBundle: Source only — no Concept/Claim/Evidence fabrication
+    notes = (
+        f"K-003A staged intake. run_id={run_id}; "
+        f"original_path={source_record.original_path}; "
+        f"content_hash={content_hash}; "
+        f"requested_destination={request.requested_destination_scope.kind.value}:"
+        f"{request.requested_destination_scope.id}; "
+        f"segments={len(segments)}"
+    )
+    staged_source = Source(
+        id=knowledge_source_id,
+        type=KnowledgeObjectType.SOURCE,
+        source_kind=_source_kind_for_type(source_type),
+        title=title,
+        authors=authors,
+        published_at=request.published_at,
+        retrieved_at=ingested_at,
+        uri=request.uri or source_record.original_path,
+        notes=notes,
+        metadata={
+            "ingestion_run_id": run_id,
+            "content_hash": content_hash,
+            "source_type": source_type.value,
+            "fixture": bool(request.metadata.get("fixture")),
+            **{k: v for k, v in request.metadata.items() if k != "fixture"},
+        },
+    )
+
+    bundle_dict = {
+        "id": f"bundle.staging.{run_id}",
+        "version": "0.1",
+        "title": f"Staging intake {run_id}",
+        "description": "K-003A staging KnowledgeBundle — Source only; no semantic extraction.",
+        "created_at": created_at,
+        "scope": staging_scope.model_dump(mode="json"),
+        "sources": [staged_source.model_dump(mode="json")],
+        "concepts": [],
+        "claims": [],
+        "evidence": [],
+        "cases": [],
+        "contexts": [],
+        "beliefs": [],
+        "patterns": [],
+        "hypotheses": [],
+        "principles": [],
+        "relations": [],
+    }
+
+    try:
+        bundle = parse_knowledge_dict(bundle_dict, validate=True, source=f"staging:{run_id}")
+    except Exception as exc:  # noqa: BLE001
+        msg = f"staged KnowledgeBundle validation failed: {exc}"
+        run.status = IngestionRunStatus.FAILED
+        run.errors.append(msg)
+        _write_failed_manifest(run, artifact_dir)
+        raise IngestionError(msg) from exc
+
+    # Hard guard: no fabricated epistemic objects
+    _assert_source_only_bundle(bundle)
+
+    staged_path = artifact_dir / "staged_bundle.yaml"
+    staged_path.write_text(
+        yaml.safe_dump(
+            dump_knowledge_bundle(bundle),
+            sort_keys=False,
+            allow_unicode=True,
+        ),
+        encoding="utf-8",
+    )
+    run.staged_bundle_path = str(staged_path)
+
+    # Reserve extraction/ for K-003B
+    (artifact_dir / "extraction").mkdir(exist_ok=True)
+    (artifact_dir / "extraction" / ".gitkeep").write_text("", encoding="utf-8")
+
+    run.status = IngestionRunStatus.STAGED
+    run.warnings = warnings
+    manifest_path = artifact_dir / "manifest.json"
+    manifest = _build_manifest(run)
+    _write_json(manifest_path, manifest)
+    run.manifest_path = str(manifest_path)
+    return run
+
+
+def _assert_source_only_bundle(bundle: KnowledgeBundle) -> None:
+    forbidden = []
+    for field in (
+        "concepts",
+        "claims",
+        "evidence",
+        "cases",
+        "contexts",
+        "beliefs",
+        "patterns",
+        "hypotheses",
+        "principles",
+        "relations",
+    ):
+        if getattr(bundle, field):
+            forbidden.append(field)
+    if forbidden:
+        raise IngestionError(
+            "K-003A staged bundle must not contain semantic objects: "
+            + ", ".join(forbidden)
+        )
+    if not bundle.sources:
+        raise IngestionError("K-003A staged bundle must include a Source")
+    if bundle.scope.kind != KnowledgeScopeKind.STAGING:
+        raise IngestionError("staged bundle scope.kind must be staging")
+
+
+def _build_manifest(run: IngestionRun) -> dict[str, Any]:
+    return {
+        "run_id": run.run_id,
+        "created_at": run.created_at,
+        "status": run.status.value,
+        "source": run.source.model_dump(mode="json") if run.source else None,
+        "requested_destination_scope": run.requested_destination_scope.model_dump(mode="json"),
+        "staging_scope": run.staging_scope.model_dump(mode="json"),
+        "content_hash": run.content_hash,
+        "normalization_version": NORMALIZATION_VERSION,
+        "segmentation_version": SEGMENTATION_VERSION,
+        "segment_count": run.segment_count,
+        "warnings": run.warnings,
+        "errors": run.errors,
+        "extractor": run.extractor.model_dump(mode="json"),
+        "artifact_dir": run.artifact_dir,
+        "staged_bundle_path": run.staged_bundle_path,
+        "pipeline": "K-003A",
+        "semantic_extraction": "not_run",
+    }
+
+
+def _write_failed_manifest(run: IngestionRun, artifact_dir: Path) -> None:
+    try:
+        path = artifact_dir / "manifest.json"
+        _write_json(path, _build_manifest(run))
+        run.manifest_path = str(path)
+    except OSError:
+        pass

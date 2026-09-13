@@ -53,7 +53,8 @@
     {
       "id": "OQ-010",
       "topic": "exact automatic knowledge ingestion pipeline",
-      "status": "OPEN"
+      "status": "PARTIAL",
+      "note": "K-003A intake→staging VERIFIED (no AI). K-003B extraction + concept resolution remain OPEN."
     },
     {
       "id": "OQ-011",
@@ -112,15 +113,30 @@
     {
       "id": "OQ-020",
       "topic": "exact scoping fields required by K-003 ingestion",
+      "status": "PARTIAL",
+      "source_task": "K-002.3",
+      "note": "Bundle-level KnowledgeScope {kind,id} is VERIFIED (ADR-022). Per-object fields and cross-scope refs remain OPEN; Pack install model remains OQ-015. K-003A records requested_destination_scope separately from staging_scope."
+    },
+    {
+      "id": "OQ-021",
+      "topic": "cross-scope knowledge object references (syntax and resolution)",
       "status": "OPEN",
-      "source_task": "K-002.2",
-      "note": "Candidates include workspace_id, pack_id, origin_scope, visibility, namespace — not added to K-001 yet."
+      "source_task": "K-002.3",
+      "note": "Relations currently resolve inside one Bundle/Scope only. No pack:// or workspace:// syntax yet."
+    },
+    {
+      "id": "OQ-022",
+      "topic": "whether canonical Knowledge needs Mention / SourceAnchor after K-003B",
+      "status": "OPEN",
+      "source_task": "K-003A",
+      "note": "K-003A keeps segment provenance in ingestion metadata (segments.jsonl). Do not decide Mention/SourceAnchor until extraction vertical slice is observed."
     }
   ],
   "agreed_pointers": [
     "docs/source/SPEC.yaml",
     "docs/source/DECISIONS.json",
     "docs/source/ROADMAP.yaml",
-    "ADR-021 Kernel / Workspace / Knowledge Pack separation"
+    "ADR-021 Kernel / Workspace / Knowledge Pack separation",
+    "ADR-022 Bundle-level KnowledgeScope"
   ]
 }

@@ -1,0 +1,44 @@
+{
+  "task_id": "K-003A",
+  "agent": "Cursor",
+  "model": "Composer",
+  "objective": "Implement Knowledge Source Intake & Staging Pipeline (SOURCE→normalize→segment→staging) with no AI extraction and no Workspace commit.",
+  "starting_state": "K-002.3 KnowledgeScope verified; knowledge-ingestion planned; no intake pipeline; staging kind existed without persistence",
+  "changes": [
+    "Added sai/knowledge/ingestion/ package (models, intake, normalize, segment, pipeline, ExtractionProvider seam)",
+    "CLI scripts/ingest_knowledge.py",
+    "Fixtures data/knowledge/fixtures/k003a_*.md|.txt (TEST FIXTURE)",
+    "Staging root data/knowledge/staging/ (+ gitignore runtime runs)",
+    "tests/knowledge/test_knowledge_ingestion.py",
+    "SPEC staging-first formalization; ROADMAP K-003A done / K-003B next; CURRENT_STATE intake VERIFIED; OQ-010 PARTIAL; OQ-022 Mention undecided"
+  ],
+  "verification": [
+    {"command": "pytest tests/knowledge/test_knowledge_ingestion.py -q", "result": "PASS (21)"},
+    {"command": "pytest tests/knowledge -q", "result": "PASS (76)"},
+    {"command": "pytest tests -q", "result": "PASS (90)"},
+    {"command": "python scripts/validate_docs.py", "result": "PASS"},
+    {"command": "python scripts/ingest_knowledge.py --source data/knowledge/fixtures/k003a_plain.txt --run-id cli-smoke-k003a", "result": "PASS STAGED"}
+  ],
+  "result": "SUCCESS",
+  "successes": [
+    "Deterministic normalize + SHA-256 + segment.NNNN provenance",
+    "Staging-first: requested destination preserved separately from staging scope",
+    "Staged KnowledgeBundle Source-only (no Concept/Claim fabrication)",
+    "Run ID collision rejected; unsupported/empty/missing sources fail cleanly"
+  ],
+  "failures": [],
+  "learned": [
+    "Segment provenance in ingestion metadata is enough for K-003A; Mention/SourceAnchor deferred (OQ-022)",
+    "Model Router (sai.models.ModelRouter / ModelProvider) exists; ExtractionProvider is a thin future seam only"
+  ],
+  "technical_debt": [
+    "No resume/retry for partial failed runs",
+    "No PDF/HTML/DOCX; no duplicate suppression",
+    "Char-range mapping may fall back if heading-only segment text duplicates",
+    "Staging commit/promote not implemented"
+  ],
+  "next_action": "K-003B — AI Semantic Extraction Vertical Slice (do not start in this task)",
+  "spec_impact": "Clarified ingestion always_begins_in_staging; conceptual_ingest staging-first; no version bump",
+  "verified": true,
+  "spec_version": "0.3"
+}

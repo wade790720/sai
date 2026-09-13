@@ -3,7 +3,7 @@
 
 spec_version: "0.3"
 last_updated: "2026-09-13"
-source_task: K-002.2
+source_task: K-003A
 
 batches:
   - id: batch-0
@@ -47,22 +47,35 @@ batches:
         note: Architecture/spec only — no workspace runtime
       - task_id: K-002.3
         title: Minimal Workspace Scoping
-        status: planned
+        status: done
         note: >
-          Recommended BEFORE K-003. Define minimal destination/provenance scoping
-          conventions (not multi-workspace runtime, not auth, not DB).
+          Bundle-level KnowledgeScope verified (ADR-022). Not multi-workspace
+          runtime. K-003 may proceed with explicit destination_scope.
 
   - id: batch-3
     title: Knowledge Ingestion
-    status: planned
+    status: partial
     note: >
-      Do not start until K-002.3 Minimal Workspace Scoping is tasked/complete
-      (or architect explicitly waives). Ingestion must declare Workspace / Pack /
-      staging destination scope (ADR-021).
+      K-003A intake/staging VERIFIED. K-003B semantic extraction next.
+      Do not mark batch-3 complete until extraction + concept resolution land.
+      Always stage first; never invent unscoped global Knowledge Universe.
+    follow_ons:
+      - task_id: K-003A
+        title: Knowledge Source Intake & Staging Pipeline
+        status: done
+        note: >
+          SOURCE → normalize → segment → staging run → Source-only staged
+          KnowledgeBundle. No AI. No Workspace commit.
+      - task_id: K-003B
+        title: AI Semantic Extraction Vertical Slice
+        status: planned
+        note: Next — extract Claims/Concepts from staged segments via Model Router
     scope:
       - Source → claims → concepts → evidence
       - Concept resolution with provenance
       - Respect Kernel/Workspace/Pack ownership boundaries
+      - Explicit destination_scope on ingest
+      - Staging-first intake (K-003A done)
 
   - id: batch-4
     title: Triggered Discovery Engine

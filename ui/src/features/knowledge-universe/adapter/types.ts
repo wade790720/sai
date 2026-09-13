@@ -129,6 +129,10 @@ export interface KnowledgeExportPayload {
   placement_method?: string
   bundle: {
     id: string
+    scope?: {
+      kind: 'workspace' | 'knowledge_pack' | 'staging' | string
+      id: string
+    }
     concepts: Array<{
       id: string
       canonical_name: string

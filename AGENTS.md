@@ -70,9 +70,13 @@ Hard rule: **PERSONAL DATA MUST NEVER BECOME KERNEL LOGIC.**
 
 Current repository ≈ Kernel + one **implicit** Workspace. Do not assume Workspace runtime, multi-tenant SaaS, or Knowledge Pack runtime exists.
 
+**KnowledgeBundle.scope (K-002.3 / ADR-022):** every canonical Knowledge bundle must declare `{kind, id}` with `kind ∈ {workspace, knowledge_pack, staging}`. Kernel/Template cannot own Knowledge content. Default example namespace: `workspace.local-default`. Object IDs are unique within a Scope/Bundle. Cross-scope refs remain OPEN.
+
 Discovery in one Workspace ≠ universal Kernel knowledge.
 
-Before Knowledge Ingestion (K-003): prefer **K-002.3 Minimal Workspace Scoping** so writes declare destination scope (Workspace / Pack authoring / staging).
+**Knowledge Intake (K-003A):** all ingestion MUST begin in STAGING (`data/knowledge/staging/<run_id>/`). `requested_destination_scope` is workspace|knowledge_pack only; runtime creates `staging.<run_id>`. No AI extraction / no Workspace commit in K-003A. Entry: `sai.knowledge.ingestion.run_ingestion` / `scripts/ingest_knowledge.py`.
+
+Knowledge Ingestion overall (K-003) remains PARTIAL until K-003B — do not invent an unscoped global Knowledge Universe.
 
 ---
 

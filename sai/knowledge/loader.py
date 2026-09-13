@@ -53,7 +53,27 @@ def parse_knowledge_dict(
     validate: bool = True,
     source: str = "<dict>",
 ) -> KnowledgeBundle:
-    """Parse an in-memory dict into KnowledgeBundle."""
+    """Parse an in-memory dict into KnowledgeBundle.
+
+    Canonical bundles MUST include an explicit ``scope`` (K-002.3).
+    Missing scope is rejected — no silent default assignment.
+    """
+    if "scope" not in data:
+        raise KnowledgeLoadError(
+            f"malformed knowledge objects in {source}: missing required field "
+            "'scope' (KnowledgeBundle must declare kind + id; no silent default)"
+        )
+
+    scope_raw = data.get("scope")
+    if isinstance(scope_raw, dict):
+        kind_val = str(scope_raw.get("kind", "")).strip().lower()
+        if kind_val in ("kernel", "template"):
+            raise KnowledgeLoadError(
+                f"malformed knowledge objects in {source}: invalid scope.kind "
+                f"'{scope_raw.get('kind')}': KERNEL and TEMPLATE cannot own "
+                "Knowledge Universe content"
+            )
+
     try:
         bundle = KnowledgeBundle.model_validate(data)
     except ValidationError as exc:

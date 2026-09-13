@@ -1,7 +1,7 @@
 {
-  "last_updated": "2026-09-13T17:55:00+08:00",
+  "last_updated": "2026-09-13T18:30:00+08:00",
   "spec_version": "0.3",
-  "phase": "Sai v0.3 — Kernel / Workspace boundary specified (K-002.2)",
+  "phase": "Sai v0.3 — Knowledge Intake Pipeline verified (K-003A); extraction not started",
   "label": "IMPLEMENTATION STATE (not live runtime telemetry)",
   "status_vocabulary": {
     "DESIGNED": "Architecture/spec intent without claiming runtime maturity",
@@ -24,7 +24,7 @@
     "interrupt-manager": { "status": "verified", "note": "L0–L3 scoring + tests" },
     "memory-manager": { "status": "partial", "note": "Single global data/memory store; no Workspace scoping" },
     "learning-engine": { "status": "partial", "note": "DecisionRecord + stats; no auto outcome inference" },
-    "model-router": { "status": "partial", "note": "Adapters exist; mock fallback; local endpoint optional" },
+    "model-router": { "status": "partial", "note": "Adapters exist; mock fallback; local endpoint optional; unused by K-003A" },
     "permission-layer": { "status": "verified", "note": "Policy file + Guardian restrictions" },
     "guardian-engine": { "status": "partial", "note": "Conservative defaults; no proactive guardian behaviors" },
     "ui-cognitive-map": { "status": "partial", "note": "Map UI exists; data MOCK — Architecture Lens" },
@@ -39,27 +39,52 @@
     "sai-workspace": {
       "status": "not-implemented",
       "maturity": "DESIGNED boundary; runtime NOT_IMPLEMENTED",
-      "note": "Current install is conceptually Kernel + one implicit Workspace. No workspace_id, no multi-workspace, no auth."
+      "note": "Default Knowledge namespace workspace.local-default is a string contract only — no Workspace registry/auth"
     },
     "knowledge-pack": {
       "status": "not-implemented",
       "maturity": "DESIGNED; runtime NOT_IMPLEMENTED",
-      "note": "Portable curated knowledge package concept only"
+      "note": "knowledge_pack is a valid Scope kind for authored Pack YAML; install/runtime not built"
     },
     "sai-template": {
       "status": "not-implemented",
       "maturity": "DESIGNED; export NOT_IMPLEMENTED",
       "note": "Non-personal reusable configuration concept only"
     },
+    "knowledge-staging": {
+      "status": "verified",
+      "maturity": "VERIFIED for intake artifacts (K-003A); promote/commit NOT_IMPLEMENTED",
+      "note": "data/knowledge/staging/<run_id>/ with manifest, segments, Source-only staged bundle"
+    },
+    "knowledge-intake-pipeline": {
+      "status": "verified",
+      "maturity": "VERIFIED",
+      "note": "K-003A SOURCE→normalize→segment→staging; .txt/.md only; no AI"
+    },
+    "knowledge-semantic-extraction": {
+      "status": "not-implemented",
+      "maturity": "NOT_IMPLEMENTED",
+      "note": "K-003B — ExtractionProvider protocol seam only"
+    },
+    "knowledge-staging-commit": {
+      "status": "not-implemented",
+      "maturity": "NOT_IMPLEMENTED",
+      "note": "Promote staging → workspace/pack not built"
+    },
     "knowledge-universe": {
       "status": "partial",
-      "maturity": "DESIGNED + PROTOTYPE Lens; content currently global single-bundle",
-      "note": "Ownership: Workspace/Pack (K-002.2). Runtime still single example YAML + layout."
+      "maturity": "DESIGNED + PROTOTYPE Lens; examples scoped to workspace.local-default",
+      "note": "Ownership via KnowledgeBundle.scope (K-002.3)"
     },
     "knowledge-data-model": {
       "status": "verified",
       "maturity": "VERIFIED",
-      "note": "K-001 unchanged by K-002.2; no ownership fields added yet"
+      "note": "K-001 + K-002.3 bundle-level KnowledgeScope; no per-object owner fields; no Mention type yet"
+    },
+    "knowledge-scope-contract": {
+      "status": "verified",
+      "maturity": "VERIFIED",
+      "note": "ADR-022 KnowledgeBundle.scope {kind,id}; kinds workspace|knowledge_pack|staging; kernel/template forbidden"
     },
     "knowledge-3d-prototype": {
       "status": "verified",
@@ -71,7 +96,11 @@
       "maturity": "PROTOTYPE",
       "note": "OQ-002 OPEN"
     },
-    "knowledge-ingestion": { "status": "planned", "note": "Batch 3 — blocked pending K-002.3 scoping recommendation" },
+    "knowledge-ingestion": {
+      "status": "partial",
+      "maturity": "PARTIAL",
+      "note": "K-003A intake/staging VERIFIED; semantic extraction + commit NOT_IMPLEMENTED"
+    },
     "triggered-discovery": { "status": "planned", "note": "Batch 4 — NOT started" },
     "epistemic-engine": { "status": "planned", "note": "Batch 5 — NOT started" },
     "prediction-ledger": { "status": "planned", "note": "Future requirement; not implemented" },
@@ -107,12 +136,15 @@
     "CLI python -m sai",
     "docs/source Living Documentation system",
     "SPEC v0.3 Kernel/Workspace boundary (K-002.2) DESIGNED",
+    "KnowledgeScope bundle contract (K-002.3 / ADR-022) VERIFIED",
     "Knowledge Data Model v0.1 — K-001 VERIFIED",
     "Knowledge Lens prototype — K-002…1B VERIFIED PROTOTYPE",
+    "Knowledge Intake Pipeline — K-003A VERIFIED (staging-first; Source-only bundle)",
     "GitHub remote https://github.com/wade790720/sai.git"
   ],
   "partial": [
-    "Current runtime assumes one global install / one memory DB / one knowledge example bundle",
+    "Knowledge Ingestion overall (K-003A done; K-003B extraction pending)",
+    "Current runtime has one local Knowledge namespace (workspace.local-default) without Workspace registry",
     "LOL Live Client depends on in-game availability",
     "UI not bound to live Sai WorldState",
     "Knowledge Lens label collision remains heuristic"
@@ -126,11 +158,14 @@
   ],
   "broken": [],
   "not_implemented": [
-    "Workspace runtime / workspace_id",
-    "Knowledge Pack runtime",
+    "Workspace runtime / Workspace registry",
+    "Knowledge Pack install runtime",
+    "Staging commit/promote to Workspace or Pack",
+    "Semantic extraction (Claims/Concepts) from staged segments",
+    "Cross-scope knowledge references",
     "Template export runtime",
     "Authentication / multi-tenant SaaS",
-    "Knowledge ingestion + automatic concept resolution",
+    "Automatic concept resolution",
     "Triggered discovery engine",
     "Self Model runtime",
     "Goal Model runtime content",
@@ -140,8 +175,8 @@
     "Electron / Tauri"
   ],
   "next_priorities": [
-    "K-002.3 — Minimal Workspace Scoping (recommended before K-003)",
-    "Then Batch 3 Knowledge Ingestion with explicit destination scope",
+    "K-003B — AI Semantic Extraction Vertical Slice (from staged segments)",
+    "Do not mark K-003 / batch-3 complete until extraction + resolution land",
     "Keep Living Docs + LOG as mandatory handoff surface",
     "Do not build auth/SaaS to satisfy Kernel/Workspace abstraction"
   ]

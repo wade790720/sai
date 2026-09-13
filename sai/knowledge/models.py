@@ -105,6 +105,42 @@ class RelationStatus(str, Enum):
     UNKNOWN = "UNKNOWN"
 
 
+class KnowledgeScopeKind(str, Enum):
+    """Ownership kind for a KnowledgeBundle (K-002.3).
+
+    KERNEL and TEMPLATE are deliberately absent — they must not own
+    mutable Knowledge Universe content.
+    """
+
+    WORKSPACE = "workspace"
+    KNOWLEDGE_PACK = "knowledge_pack"
+    STAGING = "staging"
+
+
+class KnowledgeScope(BaseModel):
+    """Bundle-level ownership namespace.
+
+    Object IDs are unique within this scope (conceptual identity: scope_id + object_id).
+    Cross-scope references are not implemented yet.
+    """
+
+    model_config = ConfigDict(extra="forbid")
+
+    kind: KnowledgeScopeKind
+    id: str
+
+    @field_validator("id")
+    @classmethod
+    def scope_id_nonempty(cls, v: str) -> str:
+        if not v or not str(v).strip():
+            raise ValueError("scope.id must be a non-empty string")
+        return str(v).strip()
+
+
+# Forbidden content-scope kinds (not members of KnowledgeScopeKind).
+FORBIDDEN_KNOWLEDGE_CONTENT_SCOPES = frozenset({"kernel", "template"})
+
+
 class KnowledgeBase(BaseModel):
     """Shared fields for all knowledge objects."""
 
@@ -256,6 +292,7 @@ class Principle(KnowledgeBase):
     type: KnowledgeObjectType = KnowledgeObjectType.PRINCIPLE
     name: str
     statement: str
+    # Applicability domain text — NOT KnowledgeScope ownership (see KnowledgeBundle.scope).
     scope: Optional[str] = None
     supporting_claim_refs: list[str] = Field(default_factory=list)
     challenging_claim_refs: list[str] = Field(default_factory=list)
@@ -281,7 +318,11 @@ class Relation(KnowledgeBase):
 
 
 class KnowledgeBundle(BaseModel):
-    """Top-level loadable knowledge unit."""
+    """Top-level loadable knowledge unit.
+
+    Ownership is bundle-level via ``scope`` (K-002.3). Objects inside inherit
+    that namespace; IDs are unique within the bundle/scope, not globally.
+    """
 
     model_config = ConfigDict(extra="forbid")
 
@@ -290,6 +331,7 @@ class KnowledgeBundle(BaseModel):
     title: Optional[str] = None
     description: Optional[str] = None
     created_at: Optional[str] = None
+    scope: KnowledgeScope
     sources: list[Source] = Field(default_factory=list)
     concepts: list[Concept] = Field(default_factory=list)
     claims: list[Claim] = Field(default_factory=list)

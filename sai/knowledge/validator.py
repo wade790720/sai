@@ -8,9 +8,11 @@ from sai.knowledge.models import (
     Belief,
     Context,
     Evidence,
+    FORBIDDEN_KNOWLEDGE_CONTENT_SCOPES,
     Hypothesis,
     HypothesisStatus,
     KnowledgeBundle,
+    KnowledgeScopeKind,
     Relation,
     RelationType,
     parse_iso_date,
@@ -53,6 +55,7 @@ def validate_knowledge_bundle(bundle: KnowledgeBundle) -> None:
     Raises KnowledgeValidationError with all detected issues.
     """
     errors: list[str] = []
+    errors.extend(_validate_scope(bundle))
 
     id_owners: dict[str, str] = {}
     for field in COLLECTION_FIELDS:
@@ -130,6 +133,35 @@ def validate_knowledge_bundle(bundle: KnowledgeBundle) -> None:
 
     if errors:
         raise KnowledgeValidationError(errors)
+
+
+def _validate_scope(bundle: KnowledgeBundle) -> list[str]:
+    """Bundle-level KnowledgeScope checks (K-002.3).
+
+    Missing scope is rejected by Pydantic before this runs. Forbidden kinds
+    (kernel/template) are not enum members; we still reject if raw values leak.
+    """
+    errors: list[str] = []
+    scope = bundle.scope
+    if scope is None:  # pragma: no cover — required field
+        errors.append("missing scope: KnowledgeBundle.scope is required")
+        return errors
+
+    kind_raw = scope.kind.value if isinstance(scope.kind, KnowledgeScopeKind) else str(scope.kind)
+    kind_norm = str(kind_raw).strip().lower()
+    if kind_norm in FORBIDDEN_KNOWLEDGE_CONTENT_SCOPES:
+        errors.append(
+            f"invalid scope.kind '{kind_raw}': KERNEL and TEMPLATE cannot own "
+            "Knowledge Universe content"
+        )
+    if kind_norm not in {k.value for k in KnowledgeScopeKind}:
+        errors.append(
+            f"invalid scope.kind '{kind_raw}': must be one of "
+            f"{sorted(k.value for k in KnowledgeScopeKind)}"
+        )
+    if not scope.id or not str(scope.id).strip():
+        errors.append("scope.id must be a non-empty string")
+    return errors
 
 
 def _validate_evidence(ev: Evidence, known: set[str], errors: list[str]) -> None:

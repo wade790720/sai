@@ -1,0 +1,7 @@
+TEST FIXTURE plain text for K-003A.
+
+Paragraph one explains that this file is synthetic.
+
+Paragraph two exists so segmentation can split on blank lines.
+
+Paragraph three reminds agents: no Concept or Claim extraction in K-003A.

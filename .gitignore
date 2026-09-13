@@ -23,6 +23,8 @@ data/events/*
 !data/events/.gitkeep
 data/outcomes/*
 !data/outcomes/.gitkeep
+data/knowledge/staging/**
+!data/knowledge/staging/.gitkeep
 # Keep memory schema but ignore runtime DB dumps if needed
 *.db
 *.db-journal
