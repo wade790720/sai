@@ -726,3 +726,58 @@ Update CURRENT_STATE to mention historical backfill completed
 NONE
 
 ---
+
+## [2026-09-13T12:02:33+08:00] OPS-003-GIT-PUSH
+
+### Agent
+
+Cursor
+
+### Objective
+
+Initialize git repository and push Sai v0.1 to GitHub origin main
+
+### Starting State
+
+Local Sai project existed without .git; empty remote https://github.com/wade790720/sai.git
+
+### Changes
+
+- git init; remote origin; first commit 3a71b81; push main
+- .gitignore: ignore *.db and sai.egg-info/
+
+### Verification
+
+- git status clean
+- git push -u origin main succeeded
+
+### Result
+
+SUCCESS
+
+### Successful Findings
+
+- https://github.com/wade790720/sai.git main published
+- 124 files committed; .env/node_modules/db ignored
+
+### Failed Attempts
+
+- (none)
+
+### Learned
+
+- First publish after continuity docs; subsequent sessions should commit+log
+
+### Technical Debt
+
+(none)
+
+### Next Recommended Action
+
+Commit OPS-003 log entry in a follow-up commit if desired
+
+### Spec Impact
+
+NONE
+
+---
