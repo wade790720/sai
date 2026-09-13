@@ -1,0 +1,97 @@
+"""Canonical Runtime Event contract (RUNTIME-003).
+
+Observable execution facts — not hidden chain-of-thought.
+Published through the existing EventBus (EventType.RUNTIME_EVENT).
+"""
+
+from __future__ import annotations
+
+from dataclasses import asdict, dataclass, field
+from datetime import datetime, timezone
+from enum import Enum
+from typing import Any, Optional
+from uuid import uuid4
+
+
+def _utcnow() -> str:
+    return datetime.now(timezone.utc).isoformat(timespec="seconds")
+
+
+class RuntimeEventType(str, Enum):
+    CORE_REQUEST_RECEIVED = "core.request.received"
+    CORE_CONTEXT_ASSEMBLED = "core.context.assembled"
+    CORE_CAPABILITY_SELECTED = "core.capability.selected"
+    MODEL_ROUTING_STARTED = "model.routing.started"
+    MODEL_PROVIDER_SELECTED = "model.provider.selected"
+    MODEL_REQUEST_STARTED = "model.request.started"
+    MODEL_REQUEST_COMPLETED = "model.request.completed"
+    MODEL_REQUEST_FAILED = "model.request.failed"
+    CORE_RESPONSE_STARTED = "core.response.started"
+    CORE_RESPONSE_COMPLETED = "core.response.completed"
+    CORE_RUN_DEGRADED = "core.run.degraded"
+    CORE_RUN_FAILED = "core.run.failed"
+    CORE_RUN_COMPLETED = "core.run.completed"
+
+
+@dataclass
+class EntityRef:
+    """Future Architecture Graph node reference."""
+
+    type: str  # core_module | model_provider | universe | agent | skill | tool
+    id: str
+
+    def to_safe_dict(self) -> dict[str, str]:
+        return {"type": self.type, "id": self.id}
+
+
+@dataclass
+class RuntimeEvent:
+    event_id: str
+    run_id: str
+    event_type: str
+    timestamp: str
+    source: str
+    sequence: int
+    request_id: Optional[str] = None
+    status: Optional[str] = None
+    entity_ref: Optional[EntityRef] = None
+    safe_metadata: dict[str, Any] = field(default_factory=dict)
+
+    def to_safe_dict(self) -> dict[str, Any]:
+        from sai.models.secrets import scrub_secrets
+
+        data = {
+            "event_id": self.event_id,
+            "run_id": self.run_id,
+            "request_id": self.request_id,
+            "event_type": self.event_type,
+            "timestamp": self.timestamp,
+            "source": self.source,
+            "status": self.status,
+            "entity_ref": self.entity_ref.to_safe_dict() if self.entity_ref else None,
+            "safe_metadata": dict(self.safe_metadata),
+            "sequence": self.sequence,
+        }
+        return scrub_secrets(data)
+
+
+def new_event_id() -> str:
+    return f"evt_{uuid4().hex[:12]}"
+
+
+# Map domain events → observable RuntimeState (single truth direction: events → views)
+EVENT_TO_STATE: dict[str, str] = {
+    RuntimeEventType.CORE_REQUEST_RECEIVED.value: "RECEIVING",
+    RuntimeEventType.CORE_CONTEXT_ASSEMBLED.value: "UNDERSTANDING",
+    RuntimeEventType.CORE_CAPABILITY_SELECTED.value: "UNDERSTANDING",
+    RuntimeEventType.MODEL_ROUTING_STARTED.value: "ROUTING",
+    RuntimeEventType.MODEL_PROVIDER_SELECTED.value: "ROUTING",
+    RuntimeEventType.MODEL_REQUEST_STARTED.value: "WAITING_MODEL",
+    RuntimeEventType.MODEL_REQUEST_COMPLETED.value: "WAITING_MODEL",
+    RuntimeEventType.MODEL_REQUEST_FAILED.value: "WAITING_MODEL",
+    RuntimeEventType.CORE_RESPONSE_STARTED.value: "RESPONDING",
+    RuntimeEventType.CORE_RESPONSE_COMPLETED.value: "RESPONDING",
+    RuntimeEventType.CORE_RUN_DEGRADED.value: "DEGRADED",
+    RuntimeEventType.CORE_RUN_FAILED.value: "ERROR",
+    RuntimeEventType.CORE_RUN_COMPLETED.value: "COMPLETED",
+}

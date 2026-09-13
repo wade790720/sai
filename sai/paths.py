@@ -53,4 +53,5 @@ def ensure_data_dirs() -> None:
     root = get_sai_root()
     for sub in ("memory", "logs", "events", "outcomes", "cache"):
         (root / "data" / sub).mkdir(parents=True, exist_ok=True)
+    (root / "data" / "events" / "runtime").mkdir(parents=True, exist_ok=True)
     (root / "data" / "knowledge" / "staging").mkdir(parents=True, exist_ok=True)

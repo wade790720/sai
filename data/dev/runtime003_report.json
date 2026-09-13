@@ -1,0 +1,22 @@
+{
+  "task_id": "RUNTIME-003",
+  "agent": "Cursor",
+  "model": "Composer",
+  "objective": "Canonical Runtime Event Stream on existing EventBus for observable SaiCore execution.",
+  "starting_state": "RUNTIME-002 SaiCore with on_state_change; EventBus without runtime domain events",
+  "changes": [
+    "EventType.RUNTIME_EVENT + subscribe_all on EventBus",
+    "sai/runtime/events.py + stream.py (RuntimeEventPublisher/Store, run_summary, entity_is_active)",
+    "SaiCore emits ordered domain events; ModelRouter on_attempt hook",
+    "GET /v1/events + run summary on chat response; runtimeApi.runtimeEvents",
+    "optional JSONL under data/events/runtime/; tests/test_runtime003.py; ADR-024"
+  ],
+  "verification": [
+    {"command": "pytest tests/test_runtime003.py tests/test_runtime002.py tests/test_event_bus.py tests/test_model_router.py -q", "result": "PASS (24)"},
+    {"command": "pytest tests -q", "result": "PASS (147)"},
+    {"command": "manual Hello Sai event timeline", "result": "11 ordered events including core.run.degraded + completed"},
+    {"command": "python scripts/validate_docs.py", "result": "PASS"}
+  ],
+  "result": "SUCCESS",
+  "notes": "SSE not implemented (polling GET /v1/events). No Architecture UI / Self Review / Universe events. CORE-UI-001 not started."
+}

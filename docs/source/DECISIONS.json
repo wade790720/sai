@@ -332,5 +332,37 @@
       "Do not present mock output as Claude/OpenAI"
     ],
     "area": "runtime"
+  },
+  {
+    "id": "ADR-024",
+    "title": "One EventBus carries RuntimeEvents; UI must not invent activity",
+    "status": "accepted",
+    "date": "2026-09-13",
+    "spec_version": "0.3",
+    "context": "RUNTIME-002 exposed on_state_change. Need observable execution facts for future Core UI, Architecture Graph, Self Review, and replay without a second competing bus.",
+    "decision": "Extend existing EventBus with EventType.RUNTIME_EVENT. SaiCore emits ordered RuntimeEvent domain facts (sequence per run) through RuntimeEventPublisher, which stores in-memory (+ optional data/events/runtime JSONL) and publishes to the bus. RuntimeState remains phase labels; events are occurrence facts. No universe/agent events until those systems activate. SSE deferred; GET /v1/events polling first.",
+    "consequences": [
+      "Observers subscribe to EventBus or RuntimeEventPublisher",
+      "safe_status may derive from recent events",
+      "run_summary supports future SELF-001",
+      "entity_is_active is the Architecture Graph seam only"
+    ],
+    "area": "runtime"
+  },
+  {
+    "id": "ADR-025",
+    "title": "Home route is Sai Core live runtime UI; legacy mock shell is secondary",
+    "status": "superseded",
+    "date": "2026-09-13",
+    "spec_version": "0.3",
+    "context": "RUNTIME-002/003 delivered local HTTP + events. AppShell home was still mock Cognitive Map.",
+    "decision": "Replace `/` with SaiCorePage consuming runtimeApi (default http://127.0.0.1:8787). Keep mock AppShell at `/shell` under Developer. CoreOrb is a restrained CSS/SVG state visual preserving the contract for a future liquid orb. No browser→provider calls. SelectedContext seam retained unused.",
+    "consequences": [
+      "UI must run python -m sai.runtime.server for live Core",
+      "Vite /__sai/ensure loop is not the chat backend",
+      "zh-TW/en required for Core strings",
+      "2026-09-14: visually rejected — home rolled back to AppShell; ADR superseded pending design-led CORE-UI retry"
+    ],
+    "area": "ui"
   }
 ]

@@ -236,6 +236,7 @@ class ModelRouter:
         provider: Optional[str] = None,
         allow_fallback: bool = True,
         model: Optional[str] = None,
+        on_attempt: Optional[Any] = None,
     ) -> ModelResponse:
         chain = self._fallback_chain(
             provider=provider,
@@ -255,6 +256,20 @@ class ModelRouter:
             if p is None:
                 continue
             attempted.append(name)
+            model_name = model or getattr(p, "model", name)
+            if on_attempt is not None:
+                try:
+                    on_attempt(
+                        {
+                            "phase": "start",
+                            "provider": name,
+                            "model": model_name,
+                            "preferred_provider": preferred,
+                            "attempted_providers": list(attempted),
+                        }
+                    )
+                except Exception:  # noqa: BLE001
+                    pass
             try:
                 gen_kwargs = {}
                 if model:
@@ -291,6 +306,22 @@ class ModelRouter:
                 else:
                     meta["degraded"] = False
                 result.metadata = meta
+                if on_attempt is not None:
+                    try:
+                        on_attempt(
+                            {
+                                "phase": "end",
+                                "provider": name,
+                                "model": result.model,
+                                "ok": True,
+                                "error_code": None,
+                                "latency_ms": result.latency_ms,
+                                "preferred_provider": preferred,
+                                "attempted_providers": list(attempted),
+                            }
+                        )
+                    except Exception:  # noqa: BLE001
+                        pass
                 return result
 
             meta["degraded"] = bool(config_failure)
@@ -298,6 +329,24 @@ class ModelRouter:
                 meta["failure_code"] = config_failure[1]
                 meta["failed_provider"] = config_failure[0]
             result.metadata = meta
+
+            if on_attempt is not None:
+                try:
+                    on_attempt(
+                        {
+                            "phase": "end",
+                            "provider": name,
+                            "model": result.model,
+                            "ok": False,
+                            "error_code": result.error_code,
+                            "error": result.error,
+                            "latency_ms": result.latency_ms,
+                            "preferred_provider": preferred,
+                            "attempted_providers": list(attempted),
+                        }
+                    )
+                except Exception:  # noqa: BLE001
+                    pass
 
             last = result
             if not allow_fallback:

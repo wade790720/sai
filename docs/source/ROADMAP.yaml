@@ -127,9 +127,25 @@ batches:
 
   - id: runtime-003
     title: Runtime Event Stream
-    status: planned
+    status: done
     task_id: RUNTIME-003
-    note: Next after RUNTIME-002 — consume SaiCore state transition seam
+    note: >
+      Canonical RuntimeEvent via existing EventBus (RUNTIME_EVENT).
+      In-memory + optional JSONL. GET /v1/events. No Architecture UI yet.
+
+  - id: core-ui-001
+    title: Sai Core Live Runtime UI
+    status: rolled_back
+    task_id: CORE-UI-001
+    note: >
+      Functional live wiring was built then rolled back from home after
+      visual rejection. `/` restored to mock AppShell. Retry with design pass.
+
+  - id: self-001
+    title: Safe Self Review & Adjustment Proposal
+    status: planned
+    task_id: SELF-001
+    note: After Core UI is acceptable
 
   - id: batch-4
     title: Triggered Discovery Engine

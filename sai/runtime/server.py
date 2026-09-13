@@ -1,11 +1,9 @@
-"""Minimal local HTTP seam for Sai Core UI (RUNTIME-002).
+"""Minimal local HTTP seam for Sai Core UI (RUNTIME-002 / RUNTIME-003).
 
 Browser → local Sai backend → SaiCore → ModelRouter
+Events: GET /v1/events  GET /v1/events?run_id=…  GET /v1/runs/{id}/summary
 
 Never exposes API keys. Stdlib only (no FastAPI dependency).
-
-  python -m sai.runtime.server
-  python -m sai.runtime.server --port 8787 --mock
 """
 
 from __future__ import annotations
@@ -14,11 +12,12 @@ import argparse
 import json
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from typing import Any, Optional
-from urllib.parse import urlparse
+from urllib.parse import parse_qs, urlparse
 
 from sai.models.secrets import scrub_secrets
 from sai.runtime.core import SaiCore
 from sai.runtime.schema import SaiRequest, SelectedContext
+from sai.runtime.stream import get_default_publisher
 
 _CORE: Optional[SaiCore] = None
 
@@ -26,7 +25,8 @@ _CORE: Optional[SaiCore] = None
 def get_core() -> SaiCore:
     global _CORE
     if _CORE is None:
-        _CORE = SaiCore(prefer_mock=True, development_mode=True)
+        pub = get_default_publisher(persist=True)
+        _CORE = SaiCore(prefer_mock=True, development_mode=True, events=pub, persist_events=True)
     return _CORE
 
 
@@ -34,7 +34,6 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
     server_version = "SaiRuntime/0.1"
 
     def log_message(self, format: str, *args: Any) -> None:  # noqa: A003
-        # Keep quiet — avoid dumping request lines with user text in CI noise
         return
 
     def _cors(self) -> None:
@@ -68,11 +67,37 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
         self.end_headers()
 
     def do_GET(self) -> None:  # noqa: N802
-        path = urlparse(self.path).path
+        parsed = urlparse(self.path)
+        path = parsed.path
+        qs = parse_qs(parsed.query)
         core = get_core()
+
         if path in ("/v1/status", "/status", "/health"):
             self._json(200, {"ok": True, **core.safe_status()})
             return
+
+        if path in ("/v1/events", "/events"):
+            limit = int((qs.get("limit") or ["100"])[0])
+            run_id = (qs.get("run_id") or [None])[0]
+            if run_id:
+                events = core.get_events_for_run(run_id)
+            else:
+                events = [e.to_safe_dict() for e in core.events.recent(limit)]
+            self._json(
+                200,
+                {
+                    "ok": True,
+                    "count": len(events),
+                    "events": events,
+                },
+            )
+            return
+
+        if path.startswith("/v1/runs/") and path.endswith("/summary"):
+            run_id = path[len("/v1/runs/") : -len("/summary")]
+            self._json(200, {"ok": True, "summary": core.run_summary(run_id)})
+            return
+
         self._json(404, {"ok": False, "error": "not_found"})
 
     def do_POST(self) -> None:  # noqa: N802
@@ -99,7 +124,15 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
                 locale=data.get("locale"),
             )
             resp = core.handle(req)
-            self._json(200, {"ok": resp.status != "error", "response": resp.to_safe_dict()})
+            self._json(
+                200,
+                {
+                    "ok": resp.status != "error",
+                    "response": resp.to_safe_dict(),
+                    "run_summary": core.run_summary(resp.run_id),
+                    "events": core.get_events_for_run(resp.run_id),
+                },
+            )
             return
 
         if path in ("/v1/session/clear", "/session/clear"):
@@ -112,10 +145,16 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
 
 def serve(host: str = "127.0.0.1", port: int = 8787, *, prefer_mock: bool = True) -> None:
     global _CORE
-    _CORE = SaiCore(prefer_mock=prefer_mock, development_mode=True)
+    pub = get_default_publisher(persist=True)
+    _CORE = SaiCore(
+        prefer_mock=prefer_mock,
+        development_mode=True,
+        events=pub,
+        persist_events=True,
+    )
     httpd = ThreadingHTTPServer((host, port), SaiRuntimeHandler)
     print(f"Sai Core runtime listening on http://{host}:{port}")
-    print("Endpoints: GET /v1/status  POST /v1/chat  POST /v1/session/clear")
+    print("Endpoints: GET /v1/status  GET /v1/events  POST /v1/chat  POST /v1/session/clear")
     try:
         httpd.serve_forever()
     except KeyboardInterrupt:

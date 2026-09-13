@@ -1,7 +1,7 @@
 {
-  "last_updated": "2026-09-13T22:00:00+08:00",
+  "last_updated": "2026-09-14T00:10:00+08:00",
   "spec_version": "0.3",
-  "phase": "Sai v0.3 — RUNTIME-002 Sai Core conversation loop VERIFIED (mock/dev); cloud UNVERIFIED_EXTERNAL (credits)",
+  "phase": "Sai v0.3 — RUNTIME-003 Event Stream kept; CORE-UI-001 home UI rolled back to mock AppShell (visual rejection)",
   "label": "IMPLEMENTATION STATE (not live runtime telemetry)",
   "status_vocabulary": {
     "DESIGNED": "Architecture/spec intent without claiming runtime maturity",
@@ -19,7 +19,11 @@
     "world-state": { "status": "verified", "note": "Pydantic WorldState schema + tests" },
     "context-manager": { "status": "exists-unverified", "note": "Code present; not recently re-tested this session" },
     "universe-router": { "status": "verified", "note": "Config-driven deterministic routing + tests" },
-    "event-bus": { "status": "verified", "note": "In-process pub/sub + tests" },
+    "event-bus": {
+      "status": "verified",
+      "maturity": "VERIFIED",
+      "note": "In-process pub/sub; RUNTIME_EVENT + subscribe_all for RUNTIME-003"
+    },
     "decision-orchestrator": { "status": "partial", "note": "E2E previously run; UI not wired to live loop" },
     "interrupt-manager": { "status": "verified", "note": "L0–L3 scoring + tests" },
     "memory-manager": { "status": "partial", "note": "Single global data/memory store; no Workspace scoping" },
@@ -47,7 +51,42 @@
     "sai-core-runtime-state": {
       "status": "verified",
       "maturity": "VERIFIED",
-      "note": "RuntimeState IDLE→…→COMPLETED|DEGRADED|ERROR with on_state_change seam for RUNTIME-003"
+      "note": "RuntimeState + RuntimeEvents; status derivable from event stream"
+    },
+    "runtime-event-stream": {
+      "status": "verified",
+      "maturity": "VERIFIED",
+      "note": "RUNTIME-003 RuntimeEventPublisher → EventBus; ordered per-run sequence; GET /v1/events"
+    },
+    "runtime-event-history": {
+      "status": "prototype",
+      "maturity": "PROTOTYPE",
+      "note": "In-memory buffer + optional data/events/runtime/YYYY-MM-DD.jsonl; no rotation yet"
+    },
+    "architecture-live-visualization": {
+      "status": "not-implemented",
+      "maturity": "NOT_IMPLEMENTED",
+      "note": "entity_is_active seam only — no React Flow work"
+    },
+    "universe-agent-runtime-events": {
+      "status": "not-implemented",
+      "maturity": "NOT_IMPLEMENTED",
+      "note": "No fake universe.activated / agent.activated events"
+    },
+    "self-review": {
+      "status": "not-implemented",
+      "maturity": "NOT_IMPLEMENTED",
+      "note": "run_summary seam ready for SELF-001"
+    },
+    "sai-core-runtime-ui": {
+      "status": "not-implemented",
+      "maturity": "ROLLED_BACK",
+      "note": "CORE-UI-001 SaiCorePage removed from home after visual rejection; `/` restored to mock AppShell. Backend runtime server unchanged. Retry UI later with design pass."
+    },
+    "sai-core-final-visual": {
+      "status": "not-implemented",
+      "maturity": "NOT_IMPLEMENTED",
+      "note": "Liquid voice-reactive orb deferred"
     },
     "sai-core-persistent-conversation-memory": {
       "status": "not-implemented",
@@ -171,7 +210,8 @@
     "locales": ["zh-TW", "en"],
     "locale_default": "zh-TW (prototype fallback after saved/browser)",
     "routes": ["/", "/docs", "/map", "/knowledge"],
-    "code_splitting": "lazy routes for /knowledge /map /docs (K-002.1B); i18n resources in main bundle (lightweight)"
+    "home": "AppShell Cognitive Map (MOCK) — CORE-UI-001 live home rolled back",
+    "code_splitting": "lazy routes for /knowledge /map /docs; i18n resources in main bundle"
   },
   "models": {
     "status": "partial",
@@ -213,6 +253,8 @@
     "Human UI localization — UI-I18N-001 VERIFIED (zh-TW + en; Knowledge presentation overlay)",
     "ModelRouter Anthropic+OpenAI adapters — RUNTIME-001 PARTIAL (real API reached; billing blocks SAI_OK on both)",
     "Sai Core conversation loop — RUNTIME-002 VERIFIED with MockProvider development fallback (CLI + HTTP seam)",
+    "Runtime Event Stream — RUNTIME-003 VERIFIED (EventBus RUNTIME_EVENT + JSONL prototype)",
+    "Sai Core live runtime UI — CORE-UI-001 ROLLED_BACK (home restored to mock AppShell)",
     "GitHub remote https://github.com/wade790720/sai.git"
   ],
   "partial": [
@@ -249,11 +291,11 @@
     "Electron / Tauri"
   ],
   "next_priorities": [
-    "RUNTIME-003 — Runtime Event Stream (consume SaiCore on_state_change)",
-    "Add Anthropic + OpenAI API credits, then same SaiCore loop for live VERIFIED",
-    "Wire React AppShell to VITE_SAI_API local runtime (optional)",
+    "CORE-UI-001 retry — Sai Core live UI with design-led visual (previous functional pass rejected)",
+    "SELF-001 — Safe Self Review & Adjustment Proposal",
+    "Add Anthropic + OpenAI API credits for live VERIFIED cloud conversation",
+    "Optional: SSE for /v1/events/stream",
     "K-003B — AI Semantic Extraction Vertical Slice",
-    "Keep Living Docs + LOG as mandatory handoff surface",
-    "Do not build auth/SaaS to satisfy Kernel/Workspace abstraction"
+    "Keep Living Docs + LOG as mandatory handoff surface"
   ]
 }

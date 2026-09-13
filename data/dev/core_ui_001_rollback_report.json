@@ -1,0 +1,19 @@
+{
+  "task_id": "CORE-UI-001",
+  "agent": "Cursor",
+  "model": "Composer",
+  "objective": "Roll back CORE-UI-001 home UI after visual rejection; restore mock AppShell as `/`.",
+  "starting_state": "SaiCorePage was home; user rejected visual quality",
+  "changes": [
+    "Restored ui/src/App.tsx, locales, runtimeApi.ts, test_ui_i18n.py from last pushed commit",
+    "Removed ui/src/features/sai-core/ and tests/ui/test_core_ui_001.py",
+    "CURRENT_STATE/ROADMAP/ADR-025 marked rolled_back/superseded",
+    "RUNTIME-003 backend (events/stream/server) retained"
+  ],
+  "verification": [
+    {"command": "git checkout HEAD -- ui/src/App.tsx (and locales/runtimeApi)", "result": "home is AppShell again"},
+    {"command": "python scripts/validate_docs.py", "result": "PASS"}
+  ],
+  "result": "ROLLED_BACK",
+  "notes": "Functional live Core UI attempt rejected on aesthetics. Retry later with design-led pass. Do not present SaiCorePage as current home."
+}

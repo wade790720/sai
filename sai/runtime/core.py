@@ -11,6 +11,7 @@ from sai.models.schema import ModelRequest, ModelResponse
 from sai.models.secrets import scrub_secrets
 from sai.runtime.classify import classify_capability
 from sai.runtime.context import ContextAssembler
+from sai.runtime.events import EntityRef, RuntimeEventType
 from sai.runtime.schema import (
     RuntimeState,
     SaiRequest,
@@ -19,6 +20,7 @@ from sai.runtime.schema import (
     _utcnow,
 )
 from sai.runtime.session import ConversationSession
+from sai.runtime.stream import RuntimeEventPublisher
 
 StateCallback = Callable[[RuntimeState, dict[str, Any]], None]
 
@@ -39,6 +41,8 @@ class SaiCore:
         prefer_mock: bool = False,
         on_state_change: Optional[StateCallback] = None,
         allow_fallback: bool = True,
+        events: Optional[RuntimeEventPublisher] = None,
+        persist_events: bool = False,
     ) -> None:
         if development_mode is None:
             development_mode = os.environ.get("SAI_DEV_MODE", "1").strip() not in {
@@ -54,33 +58,67 @@ class SaiCore:
         self.prefer_mock = prefer_mock
         self.allow_fallback = allow_fallback
         self._on_state_change = on_state_change
+        self.events = events if events is not None else RuntimeEventPublisher(persist=persist_events)
         self.state = RuntimeState.IDLE
         self.last_run: Optional[SaiRun] = None
 
-    def _emit(self, state: RuntimeState, **metadata: Any) -> None:
+    def _emit_state(self, state: RuntimeState, **metadata: Any) -> None:
         self.state = state
         if self._on_state_change is not None:
             self._on_state_change(state, scrub_secrets(metadata))
 
+    def _emit_event(
+        self,
+        run: SaiRun,
+        event_type: RuntimeEventType,
+        *,
+        status: Optional[str] = None,
+        entity_ref: Optional[EntityRef] = None,
+        **safe_metadata: Any,
+    ) -> None:
+        self.events.emit(
+            run_id=run.run_id,
+            event_type=event_type,
+            request_id=run.request_id,
+            status=status,
+            entity_ref=entity_ref,
+            safe_metadata=safe_metadata,
+            source="sai.runtime.SaiCore",
+        )
+
     def clear_session(self) -> None:
         self.session.clear()
-        self._emit(RuntimeState.IDLE, event="session_cleared")
+        self._emit_state(RuntimeState.IDLE, event="session_cleared")
 
     def handle(self, request: SaiRequest) -> SaiResponse:
-        """Execute one Sai Core turn."""
+        """Execute one Sai Core turn and emit ordered RuntimeEvents."""
         run = SaiRun(request_id=request.request_id, status=RuntimeState.RECEIVING.value)
         started = time.perf_counter()
         self.last_run = run
 
         try:
-            self._emit(RuntimeState.RECEIVING, request_id=request.request_id)
+            self._emit_state(RuntimeState.RECEIVING, request_id=request.request_id)
             run.state_trace.append(RuntimeState.RECEIVING.value)
+            self._emit_event(
+                run,
+                RuntimeEventType.CORE_REQUEST_RECEIVED,
+                status="ok",
+                entity_ref=EntityRef(type="core_module", id="core.sai"),
+                input_chars=len(request.input or ""),
+                has_selected_context=request.selected_context is not None,
+            )
 
             if not (request.input or "").strip():
                 run.status = RuntimeState.ERROR.value
                 run.completed_at = _utcnow()
                 run.errors.append("empty input")
-                self._emit(RuntimeState.ERROR, run_id=run.run_id)
+                self._emit_event(
+                    run,
+                    RuntimeEventType.CORE_RUN_FAILED,
+                    status="error",
+                    error="empty input",
+                )
+                self._emit_state(RuntimeState.ERROR, run_id=run.run_id)
                 return SaiResponse(
                     run_id=run.run_id,
                     text="",
@@ -89,15 +127,32 @@ class SaiCore:
                     run=run,
                 )
 
-            self._emit(RuntimeState.UNDERSTANDING, request_id=request.request_id)
+            self._emit_state(RuntimeState.UNDERSTANDING, request_id=request.request_id)
             run.state_trace.append(RuntimeState.UNDERSTANDING.value)
 
             capability = classify_capability(request.input, explicit=request.capability)
             run.selected_capability = capability
+            self._emit_event(
+                run,
+                RuntimeEventType.CORE_CAPABILITY_SELECTED,
+                status="ok",
+                entity_ref=EntityRef(type="core_module", id="core.sai"),
+                capability=capability,
+                explicit=bool(request.capability),
+            )
 
             assembled = self.assembler.assemble(request, self.session)
+            self._emit_event(
+                run,
+                RuntimeEventType.CORE_CONTEXT_ASSEMBLED,
+                status="ok",
+                entity_ref=EntityRef(type="core_module", id="core.sai"),
+                recent_turn_count=assembled.recent_turn_count,
+                selected_context_included=assembled.selected_context_included,
+                prompt_chars=len(assembled.prompt),
+            )
 
-            self._emit(
+            self._emit_state(
                 RuntimeState.ROUTING,
                 capability=capability,
                 prefer_mock=self.prefer_mock or self.development_mode,
@@ -109,6 +164,15 @@ class SaiCore:
                 provider_hint = "mock"
             elif request.metadata.get("provider"):
                 provider_hint = str(request.metadata["provider"])
+
+            self._emit_event(
+                run,
+                RuntimeEventType.MODEL_ROUTING_STARTED,
+                status="ok",
+                entity_ref=EntityRef(type="core_module", id="models.router"),
+                capability=capability,
+                preferred_hint=provider_hint or "auto",
+            )
 
             model_req = ModelRequest(
                 prompt=assembled.prompt,
@@ -122,13 +186,63 @@ class SaiCore:
                 },
             )
 
-            self._emit(RuntimeState.WAITING_MODEL, provider=provider_hint or "auto")
+            self._emit_state(RuntimeState.WAITING_MODEL, provider=provider_hint or "auto")
             run.state_trace.append(RuntimeState.WAITING_MODEL.value)
+
+            def on_attempt(info: dict[str, Any]) -> None:
+                phase = info.get("phase")
+                pname = str(info.get("provider") or "unknown")
+                pref = EntityRef(type="model_provider", id=f"provider.{pname}")
+                if phase == "start":
+                    self._emit_event(
+                        run,
+                        RuntimeEventType.MODEL_PROVIDER_SELECTED,
+                        status="ok",
+                        entity_ref=pref,
+                        provider=pname,
+                        model=info.get("model"),
+                        preferred_provider=info.get("preferred_provider"),
+                        capability=capability,
+                    )
+                    self._emit_event(
+                        run,
+                        RuntimeEventType.MODEL_REQUEST_STARTED,
+                        status="ok",
+                        entity_ref=pref,
+                        provider=pname,
+                        model=info.get("model"),
+                        capability=capability,
+                    )
+                elif phase == "end":
+                    if info.get("ok"):
+                        self._emit_event(
+                            run,
+                            RuntimeEventType.MODEL_REQUEST_COMPLETED,
+                            status="ok",
+                            entity_ref=pref,
+                            provider=pname,
+                            model=info.get("model"),
+                            latency_ms=info.get("latency_ms"),
+                            capability=capability,
+                        )
+                    else:
+                        self._emit_event(
+                            run,
+                            RuntimeEventType.MODEL_REQUEST_FAILED,
+                            status="error",
+                            entity_ref=pref,
+                            provider=pname,
+                            model=info.get("model"),
+                            error_code=info.get("error_code"),
+                            latency_ms=info.get("latency_ms"),
+                            capability=capability,
+                        )
 
             model_resp = self.router.generate_request(
                 model_req,
                 provider=provider_hint,
                 allow_fallback=self.allow_fallback,
+                on_attempt=on_attempt,
             )
             return self._finalize(request, run, model_resp, started)
 
@@ -140,7 +254,13 @@ class SaiCore:
             run.timing_ms = (time.perf_counter() - started) * 1000
             run.errors.append(redact(str(exc)))
             run.state_trace.append(RuntimeState.ERROR.value)
-            self._emit(RuntimeState.ERROR, run_id=run.run_id, error=run.errors[-1])
+            self._emit_event(
+                run,
+                RuntimeEventType.CORE_RUN_FAILED,
+                status="error",
+                error=run.errors[-1],
+            )
+            self._emit_state(RuntimeState.ERROR, run_id=run.run_id, error=run.errors[-1])
             return SaiResponse(
                 run_id=run.run_id,
                 text="",
@@ -177,10 +297,28 @@ class SaiCore:
             )
 
         if model_resp.status != "ok" or model_resp.error:
-            # Last-resort: in development mode, force mock if cloud path failed hard
             if self.development_mode and final not in DEV_FALLBACK_PROVIDERS:
                 mock = self.router.providers.get("mock")
                 if mock is not None:
+                    # Emit explicit fallback attempt
+                    self._emit_event(
+                        run,
+                        RuntimeEventType.MODEL_PROVIDER_SELECTED,
+                        status="ok",
+                        entity_ref=EntityRef(type="model_provider", id="provider.mock"),
+                        provider="mock",
+                        model="mock-v0",
+                        development_fallback=True,
+                        capability=run.selected_capability,
+                    )
+                    self._emit_event(
+                        run,
+                        RuntimeEventType.MODEL_REQUEST_STARTED,
+                        status="ok",
+                        entity_ref=EntityRef(type="model_provider", id="provider.mock"),
+                        provider="mock",
+                        development_fallback=True,
+                    )
                     model_resp = mock.generate_request(
                         ModelRequest(
                             prompt=request.input,
@@ -203,6 +341,15 @@ class SaiCore:
                     meta["degraded"] = True
                     meta["development_fallback"] = True
                     model_resp.metadata = meta
+                    self._emit_event(
+                        run,
+                        RuntimeEventType.MODEL_REQUEST_COMPLETED,
+                        status="ok",
+                        entity_ref=EntityRef(type="model_provider", id="provider.mock"),
+                        provider="mock",
+                        model=model_resp.model,
+                        development_fallback=True,
+                    )
 
         run.preferred_provider = preferred or final
         run.selected_provider = model_resp.provider
@@ -226,7 +373,17 @@ class SaiCore:
             run.status = RuntimeState.ERROR.value
             if model_resp.error:
                 run.errors.append(model_resp.error)
-            self._emit(RuntimeState.ERROR, run_id=run.run_id)
+            self._emit_event(
+                run,
+                RuntimeEventType.CORE_RUN_FAILED,
+                status="error",
+                entity_ref=EntityRef(type="core_module", id="core.sai"),
+                provider=model_resp.provider,
+                model=model_resp.model,
+                error_code=model_resp.error_code,
+                error=model_resp.error,
+            )
+            self._emit_state(RuntimeState.ERROR, run_id=run.run_id)
             return SaiResponse(
                 run_id=run.run_id,
                 text="",
@@ -242,22 +399,65 @@ class SaiCore:
                 run=run,
             )
 
-        self._emit(RuntimeState.RESPONDING, provider=model_resp.provider)
+        self._emit_state(RuntimeState.RESPONDING, provider=model_resp.provider)
         run.state_trace.append(RuntimeState.RESPONDING.value)
+        self._emit_event(
+            run,
+            RuntimeEventType.CORE_RESPONSE_STARTED,
+            status="ok",
+            entity_ref=EntityRef(type="core_module", id="core.sai"),
+            provider=model_resp.provider,
+            model=model_resp.model,
+            development_fallback=development_fallback,
+        )
 
         text = model_resp.text or ""
-        if development_fallback and not text.startswith("[mock]") and model_resp.mock:
-            # Keep mock marker visible if provider already includes it
-            pass
-
-        # Record conversational continuity (not long-term Memory)
         self.session.append("user", request.input, run_id=run.run_id)
         self.session.append("assistant", text, run_id=run.run_id)
+
+        self._emit_event(
+            run,
+            RuntimeEventType.CORE_RESPONSE_COMPLETED,
+            status="ok",
+            entity_ref=EntityRef(type="core_module", id="core.sai"),
+            provider=model_resp.provider,
+            model=model_resp.model,
+            response_chars=len(text),
+            development_fallback=development_fallback,
+            degraded=degraded,
+        )
+
+        if degraded:
+            self._emit_event(
+                run,
+                RuntimeEventType.CORE_RUN_DEGRADED,
+                status="degraded",
+                entity_ref=EntityRef(type="core_module", id="core.sai"),
+                provider=model_resp.provider,
+                model=model_resp.model,
+                development_fallback=development_fallback,
+                preferred_provider=run.preferred_provider,
+                failure_code=meta.get("failure_code"),
+                degraded=True,
+            )
+
+        self._emit_event(
+            run,
+            RuntimeEventType.CORE_RUN_COMPLETED,
+            status="degraded" if degraded else "ok",
+            entity_ref=EntityRef(type="core_module", id="core.sai"),
+            provider=model_resp.provider,
+            model=model_resp.model,
+            capability=run.selected_capability,
+            development_fallback=development_fallback,
+            degraded=degraded,
+            timing_ms=run.timing_ms,
+        )
 
         final_state = RuntimeState.DEGRADED if degraded else RuntimeState.COMPLETED
         run.status = final_state.value
         run.state_trace.append(final_state.value)
-        self._emit(final_state, run_id=run.run_id, development_fallback=development_fallback)
+        self._emit_state(final_state, run_id=run.run_id, development_fallback=development_fallback)
 
         status_label = "degraded" if degraded else "ok"
         return SaiResponse(
@@ -284,7 +484,7 @@ class SaiCore:
         )
 
     def safe_status(self) -> dict[str, Any]:
-        """Safe runtime status for CLI / UI — never includes API keys."""
+        """Safe runtime status — prefer derivation from RuntimeEvents when available."""
         providers = {}
         for name, p in self.router.providers.items():
             try:
@@ -303,19 +503,42 @@ class SaiCore:
                 entry["note"] = "configured_but_may_be_unavailable"
             providers[name] = entry
 
-        core_status = "DEGRADED" if self.development_mode or self.state == RuntimeState.DEGRADED else "READY"
-        # If any cloud configured, surface DEGRADED when last run used mock
+        derived = self.events.derive_core_status(
+            run_id=self.last_run.run_id if self.last_run else None
+        )
+        core_status = derived.get("sai_core") or "READY"
+        state = derived.get("state") or self.state.value
         if self.last_run and self.last_run.development_fallback:
             core_status = "DEGRADED"
+        if not derived.get("from_events"):
+            core_status = (
+                "DEGRADED"
+                if self.development_mode or self.state == RuntimeState.DEGRADED
+                else "READY"
+            )
+            if self.last_run and self.last_run.development_fallback:
+                core_status = "DEGRADED"
+            state = self.state.value
 
         return scrub_secrets(
             {
                 "sai_core": core_status,
-                "state": self.state.value,
+                "state": state,
                 "development_mode": self.development_mode,
                 "prefer_mock": self.prefer_mock,
                 "conversation_turns": self.session.turn_count(),
                 "providers": providers,
                 "last_run": self.last_run.to_safe_dict() if self.last_run else None,
+                "derived_from_events": bool(derived.get("from_events")),
+                "last_event_type": derived.get("last_event_type"),
             }
         )
+
+    def get_events_for_run(self, run_id: str) -> list[dict[str, Any]]:
+        return [e.to_safe_dict() for e in self.events.get_events_for_run(run_id)]
+
+    def run_summary(self, run_id: Optional[str] = None) -> dict[str, Any]:
+        rid = run_id or (self.last_run.run_id if self.last_run else None)
+        if not rid:
+            return {}
+        return self.events.run_summary(rid)

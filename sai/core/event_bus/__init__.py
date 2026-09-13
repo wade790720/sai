@@ -27,6 +27,8 @@ class EventType(str, Enum):
     SYSTEM_STARTED = "SYSTEM_STARTED"
     SYSTEM_STOPPED = "SYSTEM_STOPPED"
     ERROR = "ERROR"
+    # RUNTIME-003 — domain runtime facts (payload carries RuntimeEvent fields)
+    RUNTIME_EVENT = "RUNTIME_EVENT"
 
 
 @dataclass
@@ -47,6 +49,7 @@ class EventBus:
 
     def __init__(self) -> None:
         self._listeners: DefaultDict[EventType, List[Listener]] = defaultdict(list)
+        self._any_listeners: List[Listener] = []
         self._history: List[Event] = []
         self._lock = threading.Lock()
         self._max_history = 500
@@ -56,10 +59,20 @@ class EventBus:
         with self._lock:
             self._listeners[event_type].append(listener)
 
+    def subscribe_all(self, listener: Listener) -> None:
+        """Receive every published Event (used by runtime observers / SSE later)."""
+        with self._lock:
+            self._any_listeners.append(listener)
+
     def unsubscribe(self, event_type: EventType, listener: Listener) -> None:
         with self._lock:
             if listener in self._listeners[event_type]:
                 self._listeners[event_type].remove(listener)
+
+    def unsubscribe_all(self, listener: Listener) -> None:
+        with self._lock:
+            if listener in self._any_listeners:
+                self._any_listeners.remove(listener)
 
     def publish(self, event_type: EventType, payload: Optional[dict[str, Any]] = None) -> Event:
         event = Event(type=event_type, payload=payload or {})
@@ -68,7 +81,8 @@ class EventBus:
             if len(self._history) > self._max_history:
                 self._history = self._history[-self._max_history :]
             listeners = list(self._listeners.get(event_type, []))
-        for listener in listeners:
+            any_listeners = list(self._any_listeners)
+        for listener in listeners + any_listeners:
             try:
                 listener(event)
             except Exception as exc:  # noqa: BLE001 — never crash bus
