@@ -1,0 +1,402 @@
+# Knowledge Universe v0.1 — curated visual prototype dataset (K-002)
+# Extends K-001 psychology×marketing seed with Anthropology + additional Concepts.
+# PROTOTYPE DATA — not verified research claims. Presentation layout is separate.
+
+id: bundle.knowledge_universe_v01
+version: "0.1"
+title: Knowledge Universe prototype seed
+description: >
+  Curated prototype dataset for 3D Knowledge Lens (K-002). Reuses K-001 objects
+  and adds Marketing/Psychology/Anthropology concepts for Domain Galaxies.
+created_at: "2026-09-13T16:00:00+08:00"
+
+sources:
+  - id: source.kahneman_tversky_1979
+    type: SOURCE
+    source_kind: PAPER
+    title: Prospect Theory — An Analysis of Decision under Risk
+    authors: ["Daniel Kahneman", "Amos Tversky"]
+    published_at: "1979"
+    citation: Kahneman & Tversky (1979)
+
+  - id: source.cialdini_influence
+    type: SOURCE
+    source_kind: BOOK
+    title: Influence — The Psychology of Persuasion
+    authors: ["Robert Cialdini"]
+    published_at: "1984"
+    citation: Cialdini (1984)
+
+  - id: source.blog_loss_fear_copy
+    type: SOURCE
+    source_kind: ARTICLE
+    title: Why people fear losing things more than they like gaining
+    authors: ["Unknown marketing blog"]
+    published_at: "2020"
+    notes: Popularization wording of loss aversion.
+
+  - id: source.scarcity_skeptics_review
+    type: SOURCE
+    source_kind: PAPER
+    title: When scarcity backfires — manipulation cues and reactance
+    authors: ["Example Review Authors"]
+    published_at: "2018"
+
+  - id: source.personal_flash_sale_obs
+    type: SOURCE
+    source_kind: PERSONAL_OBSERVATION
+    title: Observed flash-sale urgency vs distrust
+    authors: ["Wade"]
+    notes: Prototype personal observation.
+
+  - id: source.prototype_anthro_notes
+    type: SOURCE
+    source_kind: OTHER
+    title: Curated anthropology concept notes (prototype)
+    authors: ["Sai prototype curator"]
+    notes: Non-verified scaffolding for Domain Galaxy demo.
+
+concepts:
+  - id: concept.loss_aversion
+    type: CONCEPT
+    canonical_name: Loss Aversion
+    description: Losses loom larger than equivalent gains in decision evaluation.
+    aliases: ["people fear losing things", "losses loom larger than gains"]
+    domains: [Psychology, Marketing]
+    source_refs: [source.kahneman_tversky_1979, source.blog_loss_fear_copy]
+    claim_refs: [claim.loss_aversion_decision_weight]
+    status: active
+
+  - id: concept.scarcity
+    type: CONCEPT
+    canonical_name: Scarcity
+    description: Perceived limited availability can increase desire or urgency.
+    aliases: [limited availability, running out soon]
+    domains: [Marketing, Psychology]
+    source_refs: [source.cialdini_influence]
+    claim_refs: [claim.scarcity_purchase_intention]
+    status: active
+
+  - id: concept.purchase_intention
+    type: CONCEPT
+    canonical_name: Purchase Intention
+    description: Stated or inferred likelihood of buying.
+    domains: [Marketing]
+    status: active
+
+  - id: concept.psychological_reactance
+    type: CONCEPT
+    canonical_name: Psychological Reactance
+    description: Resistance when freedom of choice feels threatened or manipulated.
+    domains: [Psychology, Marketing]
+    source_refs: [source.scarcity_skeptics_review]
+    claim_refs: [claim.manipulation_reduces_trust]
+    status: active
+
+  - id: concept.positioning
+    type: CONCEPT
+    canonical_name: Positioning
+    description: Occupying a distinct place in the mind of the market relative to alternatives.
+    domains: [Marketing]
+    status: prototype
+    metadata: { prototype: true }
+
+  - id: concept.social_proof
+    type: CONCEPT
+    canonical_name: Social Proof
+    description: People use others' behavior as a cue for correct action.
+    domains: [Marketing, Psychology]
+    status: prototype
+    metadata: { prototype: true }
+
+  - id: concept.pricing
+    type: CONCEPT
+    canonical_name: Pricing
+    description: How price communicates value, status, and constraints.
+    domains: [Marketing]
+    status: prototype
+    metadata: { prototype: true }
+
+  - id: concept.persuasion
+    type: CONCEPT
+    canonical_name: Persuasion
+    description: Structured attempts to influence attitudes or actions.
+    domains: [Marketing, Psychology]
+    status: prototype
+    metadata: { prototype: true }
+
+  - id: concept.motivation
+    type: CONCEPT
+    canonical_name: Motivation
+    description: Forces that initiate, direct, and sustain goal-directed behavior.
+    domains: [Psychology]
+    status: prototype
+    metadata: { prototype: true }
+
+  - id: concept.cognitive_bias
+    type: CONCEPT
+    canonical_name: Cognitive Bias
+    description: Systematic deviations from normative judgment or decision patterns.
+    domains: [Psychology]
+    status: prototype
+    metadata: { prototype: true }
+
+  - id: concept.social_signaling
+    type: CONCEPT
+    canonical_name: Social Signaling
+    description: Behaviors and markers that communicate status, belonging, or intent.
+    domains: [Anthropology, Marketing]
+    source_refs: [source.prototype_anthro_notes]
+    status: prototype
+    metadata: { prototype: true }
+
+  - id: concept.status
+    type: CONCEPT
+    canonical_name: Status
+    description: Relative rank within a social hierarchy.
+    domains: [Anthropology, Psychology]
+    source_refs: [source.prototype_anthro_notes]
+    status: prototype
+    metadata: { prototype: true }
+
+  - id: concept.norms
+    type: CONCEPT
+    canonical_name: Norms
+    description: Shared expectations that guide acceptable behavior in a group.
+    domains: [Anthropology]
+    source_refs: [source.prototype_anthro_notes]
+    status: prototype
+    metadata: { prototype: true }
+
+  - id: concept.group_identity
+    type: CONCEPT
+    canonical_name: Group Identity
+    description: Sense of belonging and differentiation through group membership.
+    domains: [Anthropology, Psychology]
+    source_refs: [source.prototype_anthro_notes]
+    status: prototype
+    metadata: { prototype: true }
+
+claims:
+  - id: claim.loss_aversion_decision_weight
+    type: CLAIM
+    statement: Losses tend to weigh more heavily than equivalent gains in decisions.
+    subject_ref: concept.loss_aversion
+    predicate: weighs_more_than
+    object_value: equivalent_gains
+    evidence_refs: [evidence.kahneman_supports_loss_aversion, evidence.blog_mentions_loss_fear]
+    status: active
+
+  - id: claim.scarcity_purchase_intention
+    type: CLAIM
+    statement: Scarcity may increase purchase intention under supportive conditions.
+    subject_ref: concept.scarcity
+    predicate: may_increase
+    object_ref: concept.purchase_intention
+    context_refs: [context.credible_existing_demand]
+    evidence_refs:
+      - evidence.cialdini_supports_scarcity
+      - evidence.review_challenges_broad_scarcity
+      - evidence.personal_flash_sale_mixed
+    status: active
+
+  - id: claim.manipulation_reduces_trust
+    type: CLAIM
+    statement: High manipulation perception may reduce trust and reverse scarcity effects.
+    subject_ref: concept.psychological_reactance
+    predicate: may_reduce
+    object_value: trust_and_scarcity_effect
+    context_refs: [context.high_manipulation_perception]
+    evidence_refs: [evidence.review_challenges_broad_scarcity, evidence.personal_flash_sale_mixed]
+    status: active
+
+contexts:
+  - id: context.credible_existing_demand
+    type: CONTEXT
+    label: Credible seller with existing demand
+    domain: Marketing
+    environment: ecommerce
+    conditions: [seller_perceived_credible, product_has_existing_demand]
+    moderators:
+      - { variable: seller_credibility, effect: STRENGTHENS }
+      - { variable: existing_demand, effect: ENABLES }
+    valid_from: "2010-01-01"
+    valid_until: "2030-12-31"
+
+  - id: context.high_manipulation_perception
+    type: CONTEXT
+    label: High manipulation perception
+    domain: Marketing
+    environment: ecommerce
+    conditions: [countdown_timer_feels_fake, scarcity_claims_unverified]
+    moderators:
+      - { variable: manipulation_perception, effect: REVERSES }
+      - { variable: trust, effect: WEAKENS }
+    valid_from: "2015-01-01"
+
+evidence:
+  - id: evidence.kahneman_supports_loss_aversion
+    type: EVIDENCE
+    claim_ref: claim.loss_aversion_decision_weight
+    source_ref: source.kahneman_tversky_1979
+    stance: SUPPORTS
+    evidence_type: theoretical_empirical_foundation
+    summary: Prospect theory documents asymmetric valuation of losses vs gains.
+
+  - id: evidence.blog_mentions_loss_fear
+    type: EVIDENCE
+    claim_ref: claim.loss_aversion_decision_weight
+    source_ref: source.blog_loss_fear_copy
+    stance: SUPPORTS
+    evidence_type: secondary_popularization
+    summary: Blog restates that people fear losing things more than gaining.
+
+  - id: evidence.cialdini_supports_scarcity
+    type: EVIDENCE
+    claim_ref: claim.scarcity_purchase_intention
+    source_ref: source.cialdini_influence
+    stance: SUPPORTS
+    evidence_type: persuasion_principle_account
+    summary: Scarcity described as increasing perceived value and urgency.
+    context_refs: [context.credible_existing_demand]
+
+  - id: evidence.review_challenges_broad_scarcity
+    type: EVIDENCE
+    claim_ref: claim.scarcity_purchase_intention
+    source_ref: source.scarcity_skeptics_review
+    stance: CHALLENGES
+    evidence_type: critical_review
+    summary: Overly broad scarcity claims fail when manipulation cues are salient.
+    context_refs: [context.high_manipulation_perception]
+
+  - id: evidence.personal_flash_sale_mixed
+    type: EVIDENCE
+    claim_ref: claim.manipulation_reduces_trust
+    source_ref: source.personal_flash_sale_obs
+    stance: QUALIFIES
+    evidence_type: personal_observation
+    summary: Fake-feeling countdown reduced trust and aborted checkout.
+    observed_at: "2024-11-02"
+    context_refs: [context.high_manipulation_perception]
+
+cases:
+  - id: case.limited_edition_drop
+    type: CASE
+    title: Limited-edition product drop
+    summary: Announced limited stock increased early interest among fans.
+    source_refs: [source.cialdini_influence]
+    concept_refs: [concept.scarcity, concept.purchase_intention]
+    claim_refs: [claim.scarcity_purchase_intention]
+    context_refs: [context.credible_existing_demand]
+
+beliefs:
+  - id: belief.scarcity_context_dependent
+    type: BELIEF
+    claim_ref: claim.scarcity_purchase_intention
+    judgment: CONTEXT_DEPENDENT
+    confidence: 0.62
+    assessed_at: "2026-09-13T15:00:00+08:00"
+    context_refs: [context.credible_existing_demand, context.high_manipulation_perception]
+    supporting_evidence_refs: [evidence.cialdini_supports_scarcity]
+    challenging_evidence_refs: [evidence.review_challenges_broad_scarcity, evidence.personal_flash_sale_mixed]
+
+patterns:
+  - id: pattern.persuasion_cue_backfire
+    type: PATTERN
+    name: Persuasion cue backfire under distrust
+    description: Persuasion devices can reverse when perceived as manipulative.
+    observed_in_refs: [claim.manipulation_reduces_trust, evidence.personal_flash_sale_mixed]
+    context_refs: [context.high_manipulation_perception]
+    confidence: 0.55
+
+hypotheses:
+  - id: hypothesis.differentiation_under_constraint
+    type: HYPOTHESIS
+    statement: >
+      Marketing positioning and ecological niche / social differentiation may share
+      a deeper mechanism of differentiation under constrained competition.
+    origin: SAI_INFERENCE
+    derived_from_refs: [concept.positioning, concept.social_signaling]
+    status: PROVISIONAL
+    needs_verification: true
+    confidence: 0.28
+    metadata: { prototype: true }
+
+principles:
+  - id: principle.context_gated_persuasion
+    type: PRINCIPLE
+    name: Context-gated persuasion effects
+    statement: >
+      Persuasion effects such as scarcity are not unconditional; moderators including
+      credibility and manipulation perception can enable, weaken, or reverse outcomes.
+    supporting_claim_refs: [claim.scarcity_purchase_intention, claim.manipulation_reduces_trust]
+    context_refs: [context.credible_existing_demand, context.high_manipulation_perception]
+    explanatory_power: 0.6
+    predictive_power: 0.4
+    causal_support: 0.35
+    status: provisional_principle_not_absolute_truth
+
+relations:
+  - id: relation.blog_mentions_loss_aversion
+    type: RELATION
+    source_ref: source.blog_loss_fear_copy
+    target_ref: concept.loss_aversion
+    relation_type: MENTIONS
+    status: SUPPORTED
+
+  - id: relation.kahneman_defines_loss_aversion
+    type: RELATION
+    source_ref: source.kahneman_tversky_1979
+    target_ref: concept.loss_aversion
+    relation_type: DEFINES
+    status: VERIFIED
+
+  - id: relation.claim_about_scarcity
+    type: RELATION
+    source_ref: claim.scarcity_purchase_intention
+    target_ref: concept.scarcity
+    relation_type: ABOUT
+    status: VERIFIED
+
+  - id: relation.scarcity_related_loss_aversion
+    type: RELATION
+    source_ref: concept.scarcity
+    target_ref: concept.loss_aversion
+    relation_type: RELATED_TO
+    status: SUPPORTED
+    strength: 0.7
+    notes: Cross-domain bridge Marketing↔Psychology (curated for K-002).
+
+  - id: relation.scarcity_related_reactance
+    type: RELATION
+    source_ref: concept.scarcity
+    target_ref: concept.psychological_reactance
+    relation_type: RELATED_TO
+    status: SUPPORTED
+    strength: 0.65
+    notes: Scarcity tactics can trigger reactance under manipulation cues.
+
+  - id: relation.positioning_analogous_signaling
+    type: RELATION
+    source_ref: concept.positioning
+    target_ref: concept.social_signaling
+    relation_type: ANALOGOUS_TO
+    status: WEAK
+    strength: 0.25
+    confidence: 0.3
+    notes: Weak provisional analogy — not equivalence. Prototype cross-domain bridge.
+
+  - id: relation.hypothesis_about_positioning
+    type: RELATION
+    source_ref: hypothesis.differentiation_under_constraint
+    target_ref: concept.positioning
+    relation_type: ABOUT
+    status: HYPOTHESIZED
+
+  - id: relation.scarcity_about_purchase
+    type: RELATION
+    source_ref: concept.scarcity
+    target_ref: concept.purchase_intention
+    relation_type: RELATED_TO
+    status: SUPPORTED
+    strength: 0.6

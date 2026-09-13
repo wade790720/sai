@@ -248,8 +248,11 @@ visualization_lenses:
     note: Design direction only. Do not implement 3D until Batch 2.
 
 knowledge_universe:
-  status: planned
-  note: Designed architecture. Not implemented as typed knowledge runtime.
+  status: designed
+  data_model_v0_1: implemented_in_sai_knowledge
+  note: >
+    Typed file-backed KnowledgeBundle exists (K-001). Full Knowledge Universe
+    runtime, ingestion, discovery, and 3D Knowledge Lens remain planned.
   object_types:
     - id: SOURCE
       role: provenance_material

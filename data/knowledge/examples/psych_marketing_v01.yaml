@@ -1,0 +1,349 @@
+# Knowledge Bundle v0.1 — Psychology + Marketing curated example (K-001)
+# Manual concept linking only — no automatic merging.
+# Internal language: English machine IDs. No name_zh / name_en fields.
+
+id: bundle.psych_marketing_v01
+version: "0.1"
+title: Psychology × Marketing seed knowledge
+description: >
+  Tiny curated dataset exercising typed Knowledge Universe objects.
+  Two differently worded Loss Aversion sources resolve manually to one Concept.
+created_at: "2026-09-13T15:00:00+08:00"
+
+sources:
+  - id: source.kahneman_tversky_1979
+    type: SOURCE
+    source_kind: PAPER
+    title: Prospect Theory — An Analysis of Decision under Risk
+    authors: ["Daniel Kahneman", "Amos Tversky"]
+    published_at: "1979"
+    citation: Kahneman & Tversky (1979)
+    notes: Foundational loss aversion framing.
+
+  - id: source.cialdini_influence
+    type: SOURCE
+    source_kind: BOOK
+    title: Influence — The Psychology of Persuasion
+    authors: ["Robert Cialdini"]
+    published_at: "1984"
+    citation: Cialdini (1984)
+    notes: Popularizes scarcity principle in persuasion.
+
+  - id: source.blog_loss_fear_copy
+    type: SOURCE
+    source_kind: ARTICLE
+    title: Why people fear losing things more than they like gaining
+    authors: ["Unknown marketing blog"]
+    published_at: "2020"
+    uri: "https://example.invalid/loss-fear"
+    notes: >
+      Different wording of loss aversion; must NOT count as independent evidence
+      lineage from academic source without DERIVED_FROM tracking.
+
+  - id: source.scarcity_skeptics_review
+    type: SOURCE
+    source_kind: PAPER
+    title: When scarcity backfires — manipulation cues and reactance
+    authors: ["Example Review Authors"]
+    published_at: "2018"
+    notes: Challenges overly broad scarcity → purchase claims.
+
+  - id: source.personal_flash_sale_obs
+    type: SOURCE
+    source_kind: PERSONAL_OBSERVATION
+    title: Observed flash-sale urgency vs distrust
+    authors: ["Wade"]
+    notes: Personal observation of checkout abandonment when countdown felt fake.
+    metadata:
+      setting: ecommerce_checkout
+      observed_at: "2024-11-02"
+concepts:
+  - id: concept.loss_aversion
+    type: CONCEPT
+    canonical_name: Loss Aversion
+    description: Losses loom larger than equivalent gains in decision evaluation.
+    aliases:
+      - people fear losing things
+      - losses loom larger than gains
+    domains: [Psychology, Marketing]
+    source_refs:
+      - source.kahneman_tversky_1979
+      - source.blog_loss_fear_copy
+    claim_refs:
+      - claim.loss_aversion_decision_weight
+    status: active
+
+  - id: concept.scarcity
+    type: CONCEPT
+    canonical_name: Scarcity
+    description: Perceived limited availability can increase desire or urgency.
+    aliases: [limited availability, running out soon]
+    domains: [Marketing, Psychology]
+    source_refs: [source.cialdini_influence]
+    claim_refs: [claim.scarcity_purchase_intention]
+    status: active
+
+  - id: concept.purchase_intention
+    type: CONCEPT
+    canonical_name: Purchase Intention
+    description: Stated or inferred likelihood of buying.
+    domains: [Marketing]
+    status: active
+
+  - id: concept.psychological_reactance
+    type: CONCEPT
+    canonical_name: Psychological Reactance
+    description: Resistance when freedom of choice feels threatened or manipulated.
+    domains: [Psychology, Marketing]
+    source_refs: [source.scarcity_skeptics_review]
+    claim_refs: [claim.manipulation_reduces_trust]
+    status: active
+
+claims:
+  - id: claim.loss_aversion_decision_weight
+    type: CLAIM
+    statement: Losses tend to weigh more heavily than equivalent gains in decisions.
+    subject_ref: concept.loss_aversion
+    predicate: weighs_more_than
+    object_value: equivalent_gains
+    evidence_refs:
+      - evidence.kahneman_supports_loss_aversion
+      - evidence.blog_mentions_loss_fear
+    status: active
+
+  - id: claim.scarcity_purchase_intention
+    type: CLAIM
+    statement: Scarcity may increase purchase intention under supportive conditions.
+    subject_ref: concept.scarcity
+    predicate: may_increase
+    object_ref: concept.purchase_intention
+    context_refs:
+      - context.credible_existing_demand
+    evidence_refs:
+      - evidence.cialdini_supports_scarcity
+      - evidence.review_challenges_broad_scarcity
+      - evidence.personal_flash_sale_mixed
+    status: active
+
+  - id: claim.manipulation_reduces_trust
+    type: CLAIM
+    statement: High manipulation perception may reduce trust and reverse scarcity effects.
+    subject_ref: concept.psychological_reactance
+    predicate: may_reduce
+    object_value: trust_and_scarcity_effect
+    context_refs:
+      - context.high_manipulation_perception
+    evidence_refs:
+      - evidence.review_challenges_broad_scarcity
+      - evidence.personal_flash_sale_mixed
+    status: active
+
+contexts:
+  - id: context.credible_existing_demand
+    type: CONTEXT
+    label: Credible seller with existing demand
+    domain: Marketing
+    environment: ecommerce
+    population: consumers_with_prior_interest
+    platform: web_storefront
+    conditions:
+      - seller_perceived_credible
+      - product_has_existing_demand
+    moderators:
+      - variable: seller_credibility
+        effect: STRENGTHENS
+      - variable: existing_demand
+        effect: ENABLES
+    valid_from: "2010-01-01"
+    valid_until: "2030-12-31"
+
+  - id: context.high_manipulation_perception
+    type: CONTEXT
+    label: High manipulation perception
+    domain: Marketing
+    environment: ecommerce
+    conditions:
+      - countdown_timer_feels_fake
+      - scarcity_claims_unverified
+    moderators:
+      - variable: manipulation_perception
+        effect: REVERSES
+      - variable: trust
+        effect: WEAKENS
+    valid_from: "2015-01-01"
+
+evidence:
+  - id: evidence.kahneman_supports_loss_aversion
+    type: EVIDENCE
+    claim_ref: claim.loss_aversion_decision_weight
+    source_ref: source.kahneman_tversky_1979
+    stance: SUPPORTS
+    evidence_type: theoretical_empirical_foundation
+    summary: Prospect theory documents asymmetric valuation of losses vs gains.
+    independence_group: academic_origin_loss_aversion
+
+  - id: evidence.blog_mentions_loss_fear
+    type: EVIDENCE
+    claim_ref: claim.loss_aversion_decision_weight
+    source_ref: source.blog_loss_fear_copy
+    stance: SUPPORTS
+    evidence_type: secondary_popularization
+    summary: Blog restates that people fear losing things more than gaining.
+    independence_group: popularization_copy
+    notes: >
+      Mentions/support from derivative popularization — not independent of
+      academic lineage; independence_group separates it.
+
+  - id: evidence.cialdini_supports_scarcity
+    type: EVIDENCE
+    claim_ref: claim.scarcity_purchase_intention
+    source_ref: source.cialdini_influence
+    stance: SUPPORTS
+    evidence_type: persuasion_principle_account
+    summary: Scarcity described as increasing perceived value and urgency.
+    context_refs: [context.credible_existing_demand]
+
+  - id: evidence.review_challenges_broad_scarcity
+    type: EVIDENCE
+    claim_ref: claim.scarcity_purchase_intention
+    source_ref: source.scarcity_skeptics_review
+    stance: CHALLENGES
+    evidence_type: critical_review
+    summary: Overly broad scarcity claims fail when manipulation cues are salient.
+    context_refs: [context.high_manipulation_perception]
+
+  - id: evidence.personal_flash_sale_mixed
+    type: EVIDENCE
+    claim_ref: claim.manipulation_reduces_trust
+    source_ref: source.personal_flash_sale_obs
+    stance: QUALIFIES
+    evidence_type: personal_observation
+    summary: Fake-feeling countdown reduced trust and aborted checkout.
+    observed_at: "2024-11-02"
+    context_refs: [context.high_manipulation_perception]
+
+cases:
+  - id: case.limited_edition_drop
+    type: CASE
+    title: Limited-edition product drop
+    summary: Announced limited stock increased early interest among fans.
+    source_refs: [source.cialdini_influence]
+    concept_refs: [concept.scarcity, concept.purchase_intention]
+    claim_refs: [claim.scarcity_purchase_intention]
+    context_refs: [context.credible_existing_demand]
+    why_representative: Classic scarcity with credibility and demand.
+
+beliefs:
+  - id: belief.scarcity_context_dependent
+    type: BELIEF
+    claim_ref: claim.scarcity_purchase_intention
+    judgment: CONTEXT_DEPENDENT
+    confidence: 0.62
+    assessed_at: "2026-09-13T15:00:00+08:00"
+    context_refs:
+      - context.credible_existing_demand
+      - context.high_manipulation_perception
+    uncertainty_flags: [moderator_sensitivity, sample_not_calibrated]
+    reason_summary: >
+      Supportive evidence under credibility; challenging evidence and personal
+      observation under manipulation perception.
+    supporting_evidence_refs: [evidence.cialdini_supports_scarcity]
+    challenging_evidence_refs:
+      - evidence.review_challenges_broad_scarcity
+      - evidence.personal_flash_sale_mixed
+
+patterns:
+  - id: pattern.persuasion_cue_backfire
+    type: PATTERN
+    name: Persuasion cue backfire under distrust
+    description: >
+      Persuasion devices (scarcity, urgency) can reverse when perceived as
+      manipulative rather than informative.
+    observed_in_refs:
+      - claim.manipulation_reduces_trust
+      - evidence.personal_flash_sale_mixed
+    context_refs: [context.high_manipulation_perception]
+    confidence: 0.55
+    status: observed
+
+hypotheses:
+  - id: hypothesis.differentiation_under_constraint
+    type: HYPOTHESIS
+    statement: >
+      Marketing positioning and ecological niche differentiation may share a
+      deeper mechanism of differentiation under constrained competition.
+    origin: SAI_INFERENCE
+    derived_from_refs:
+      - concept.scarcity
+      - pattern.persuasion_cue_backfire
+    supporting_refs: []
+    challenging_refs: []
+    confidence: 0.28
+    status: PROVISIONAL
+    needs_verification: true
+    metadata:
+      analogy_seed: weak_cross_domain
+      notes: Cross-domain mechanism hypothesis for later verification.
+principles:
+  - id: principle.context_gated_persuasion
+    type: PRINCIPLE
+    name: Context-gated persuasion effects
+    statement: >
+      Persuasion effects such as scarcity are not unconditional; moderators
+      including credibility and manipulation perception can enable, weaken,
+      or reverse outcomes.
+    scope: marketing_persuasion_under_consumer_trust_conditions
+    supporting_claim_refs:
+      - claim.scarcity_purchase_intention
+      - claim.manipulation_reduces_trust
+    challenging_claim_refs: []
+    known_exceptions:
+      - Habitual brand loyalty may dampen scarcity sensitivity.
+    context_refs:
+      - context.credible_existing_demand
+      - context.high_manipulation_perception
+    explanatory_power: 0.6
+    predictive_power: 0.4
+    causal_support: 0.35
+    status: provisional_principle_not_absolute_truth
+
+relations:
+  - id: relation.blog_mentions_loss_aversion
+    type: RELATION
+    source_ref: source.blog_loss_fear_copy
+    target_ref: concept.loss_aversion
+    relation_type: MENTIONS
+    status: SUPPORTED
+    notes: Mention of concept; not automatic independent SUPPORTS for claims.
+
+  - id: relation.blog_derived_from_kahneman_lineage
+    type: RELATION
+    source_ref: source.blog_loss_fear_copy
+    target_ref: source.kahneman_tversky_1979
+    relation_type: DERIVED_FROM
+    status: HYPOTHESIZED
+    notes: Suspected popularization lineage — provenance, not double-counting.
+
+  - id: relation.kahneman_defines_loss_aversion
+    type: RELATION
+    source_ref: source.kahneman_tversky_1979
+    target_ref: concept.loss_aversion
+    relation_type: DEFINES
+    status: VERIFIED
+
+  - id: relation.claim_about_scarcity
+    type: RELATION
+    source_ref: claim.scarcity_purchase_intention
+    target_ref: concept.scarcity
+    relation_type: ABOUT
+    status: VERIFIED
+
+  - id: relation.weak_analog_positioning_niche
+    type: RELATION
+    source_ref: concept.scarcity
+    target_ref: hypothesis.differentiation_under_constraint
+    relation_type: ANALOGOUS_TO
+    strength: 0.2
+    confidence: 0.25
+    status: WEAK
+    notes: Weak provisional analogy seed — not equivalence.

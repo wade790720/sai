@@ -1,7 +1,7 @@
 {
-  "last_updated": "2026-09-13T15:26:00+08:00",
+  "last_updated": "2026-09-13T16:20:00+08:00",
   "spec_version": "0.2",
-  "phase": "Sai v0.2 Spec — Knowledge Universe architecture documented; runtime still v0.1 foundation",
+  "phase": "Sai v0.2 — Knowledge Data Model verified + 3D Knowledge Lens prototype",
   "label": "IMPLEMENTATION STATE (not live runtime telemetry)",
   "systems": {
     "identity": { "status": "verified", "note": "SaiIdentity load from config" },
@@ -21,9 +21,10 @@
     "ui-docs-portal": { "status": "verified", "note": "Living docs /docs portal builds; data from docs.bundle.json" },
     "ui-semantic-zoom": { "status": "prototype", "note": "Hierarchical semantic zoom at /map; Architecture Lens, not Knowledge Lens" },
     "continuity-docs": { "status": "verified", "note": "AGENTS + docs/source + validate + build_docs_bundle + devlog" },
-    "knowledge-universe": { "status": "planned", "note": "SPEC v0.2 documents typed layers; no typed knowledge runtime yet" },
-    "knowledge-data-model": { "status": "not-implemented", "note": "Batch 1" },
-    "knowledge-lens-3d": { "status": "planned", "note": "Batch 2 — semantic 3D; not started" },
+    "knowledge-universe": { "status": "planned", "note": "Architecture in SPEC; typed file model exists (K-001); no runtime Knowledge Lens yet" },
+    "knowledge-data-model": { "status": "verified", "note": "sai/knowledge Pydantic models + YAML loader/validator + psych_marketing example; pytest 15 passed (K-001)" },
+    "knowledge-3d-prototype": { "status": "verified", "note": "K-002 /knowledge R3F prototype; curated placement; Galaxy→Concept drill-down; npm build PASS" },
+    "knowledge-lens-3d": { "status": "partial", "note": "Prototype exists; not production semantic embeddings / spatial algorithm (OQ-002 OPEN)" },
     "knowledge-ingestion": { "status": "planned", "note": "Batch 3" },
     "triggered-discovery": { "status": "planned", "note": "Batch 4" },
     "epistemic-engine": { "status": "planned", "note": "Batch 5" },
@@ -42,9 +43,9 @@
   },
   "ui": {
     "status": "partial",
-    "stack": ["React", "TypeScript", "Vite", "@xyflow/react", "motion", "Lucide"],
+    "stack": ["React", "TypeScript", "Vite", "@xyflow/react", "motion", "Lucide", "three", "@react-three/fiber", "@react-three/drei"],
     "data_mode": "mock",
-    "routes": ["/", "/docs", "/map"]
+    "routes": ["/", "/docs", "/map", "/knowledge"]
   },
   "models": {
     "status": "partial",
@@ -61,6 +62,8 @@
     "UI npm run build previously SUCCESS after Cognitive Map",
     "docs/source/scenes/*.yaml hierarchical scene graph + validator + bundler + /map semantic-zoom UI",
     "SPEC v0.2 Knowledge Universe architecture documentation (SAI-SPEC-001)",
+    "Knowledge Data Model v0.1 (sai/knowledge + example YAML + tests) — K-001",
+    "3D Knowledge Lens prototype at /knowledge (K-002) — curated placement",
     "GitHub remote https://github.com/wade790720/sai.git",
     "Continuity protocol + historical LOG backfill"
   ],
@@ -71,7 +74,8 @@
     "Learning without auto outcome inference",
     "UI not bound to live Sai WorldState",
     "Living docs portal first version",
-    "UI package inventory is build-time snapshot, not lockfile audit"
+    "UI package inventory is build-time snapshot, not lockfile audit",
+    "Knowledge 3D camera transitions are OrbitControls retarget (not cinematic tween)"
   ],
   "mock": [
     "UI src/lib/api.ts",
@@ -86,10 +90,12 @@
     "Overlay / Voice",
     "Automatic outcome inference",
     "Guardian proactive actions",
-    "Knowledge Universe typed runtime / Knowledge Graph",
-    "3D Knowledge Lens",
-    "Knowledge ingestion + concept resolution",
+    "Knowledge Universe runtime / production Knowledge Lens",
+    "Semantic embedding spatial algorithm (OQ-002)",
+    "Knowledge ingestion + automatic concept resolution",
     "Triggered discovery engine",
+    "Evidence weighting / confidence formulas",
+    "Principle promotion rules",
     "Prediction ledger / Disagreement ledger",
     "Self Model runtime",
     "Evidence-backed gamified growth",
@@ -99,7 +105,7 @@
     "Authentication"
   ],
   "next_priorities": [
-    "Batch 1 — Knowledge Data Model v0.1 (typed schema + parser + validation, no 3D)",
+    "Batch 3 — Knowledge Ingestion (or UX polish on Knowledge Lens if needed)",
     "Keep Living Docs + LOG as mandatory handoff surface",
     "Wire UI API to real Sai status/world/events (label until verified)",
     "Harden perception → decision E2E under Guardian Mode",

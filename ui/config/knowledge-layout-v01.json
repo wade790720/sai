@@ -1,0 +1,66 @@
+{
+  "_comment": "PRESENTATION ONLY — curated semantic placement for K-002. Not epistemic truth. Not embeddings.",
+  "id": "layout.knowledge_universe_v01",
+  "version": "0.1",
+  "bundle_ref": "bundle.knowledge_universe_v01",
+  "placement_method": "CURATED_SEMANTIC_PLACEMENT",
+  "domains": [
+    {
+      "id": "visual.domain.marketing",
+      "knowledge_ref": "domain.marketing",
+      "label": "Marketing",
+      "kind": "domain",
+      "position": [-9, 0.2, -1],
+      "radius": 4.2,
+      "importance": 1
+    },
+    {
+      "id": "visual.domain.psychology",
+      "knowledge_ref": "domain.psychology",
+      "label": "Psychology",
+      "kind": "domain",
+      "position": [8.5, 1.2, -2],
+      "radius": 4.0,
+      "importance": 1
+    },
+    {
+      "id": "visual.domain.anthropology",
+      "knowledge_ref": "domain.anthropology",
+      "label": "Anthropology",
+      "kind": "domain",
+      "position": [0.5, -0.8, 9],
+      "radius": 3.8,
+      "importance": 0.9
+    }
+  ],
+  "concepts": [
+    { "id": "visual.concept.scarcity", "knowledge_ref": "concept.scarcity", "kind": "concept", "cluster": "domain.marketing", "position": [-9.2, 0.4, 0.8], "importance": 0.95 },
+    { "id": "visual.concept.positioning", "knowledge_ref": "concept.positioning", "kind": "concept", "cluster": "domain.marketing", "position": [-10.5, 0.8, -2.2], "importance": 0.9 },
+    { "id": "visual.concept.social_proof", "knowledge_ref": "concept.social_proof", "kind": "concept", "cluster": "domain.marketing", "position": [-7.6, -0.6, -1.8], "importance": 0.75 },
+    { "id": "visual.concept.pricing", "knowledge_ref": "concept.pricing", "kind": "concept", "cluster": "domain.marketing", "position": [-8.0, 1.4, -2.8], "importance": 0.7 },
+    { "id": "visual.concept.persuasion", "knowledge_ref": "concept.persuasion", "kind": "concept", "cluster": "domain.marketing", "position": [-10.8, -0.5, 0.2], "importance": 0.8 },
+    { "id": "visual.concept.purchase_intention", "knowledge_ref": "concept.purchase_intention", "kind": "concept", "cluster": "domain.marketing", "position": [-7.4, 0.9, 1.5], "importance": 0.72 },
+
+    { "id": "visual.concept.loss_aversion", "knowledge_ref": "concept.loss_aversion", "kind": "concept", "cluster": "domain.psychology", "position": [7.4, 1.0, -0.6], "importance": 0.95 },
+    { "id": "visual.concept.psychological_reactance", "knowledge_ref": "concept.psychological_reactance", "kind": "concept", "cluster": "domain.psychology", "position": [9.6, 0.3, -0.8], "importance": 0.9 },
+    { "id": "visual.concept.motivation", "knowledge_ref": "concept.motivation", "kind": "concept", "cluster": "domain.psychology", "position": [8.0, 2.2, -3.4], "importance": 0.7 },
+    { "id": "visual.concept.cognitive_bias", "knowledge_ref": "concept.cognitive_bias", "kind": "concept", "cluster": "domain.psychology", "position": [10.2, 1.8, -3.0], "importance": 0.75 },
+
+    { "id": "visual.concept.social_signaling", "knowledge_ref": "concept.social_signaling", "kind": "concept", "cluster": "domain.anthropology", "position": [-0.8, -0.2, 8.2], "importance": 0.9 },
+    { "id": "visual.concept.status", "knowledge_ref": "concept.status", "kind": "concept", "cluster": "domain.anthropology", "position": [1.6, -1.2, 8.0], "importance": 0.8 },
+    { "id": "visual.concept.norms", "knowledge_ref": "concept.norms", "kind": "concept", "cluster": "domain.anthropology", "position": [0.2, 0.6, 10.2], "importance": 0.7 },
+    { "id": "visual.concept.group_identity", "knowledge_ref": "concept.group_identity", "kind": "concept", "cluster": "domain.anthropology", "position": [1.8, 0.2, 10.0], "importance": 0.75 }
+  ],
+  "visible_relations": [
+    "relation.scarcity_related_loss_aversion",
+    "relation.scarcity_related_reactance",
+    "relation.positioning_analogous_signaling",
+    "relation.scarcity_about_purchase"
+  ],
+  "cameras": {
+    "universe": { "position": [0, 12, 22], "target": [0, 0, 2] },
+    "domain.marketing": { "position": [-9, 6, 10], "target": [-9, 0, -1] },
+    "domain.psychology": { "position": [8.5, 6.5, 9], "target": [8.5, 1, -2] },
+    "domain.anthropology": { "position": [0.5, 6, 20], "target": [0.5, -0.5, 9] }
+  }
+}

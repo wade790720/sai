@@ -16,7 +16,8 @@ batches:
 
   - id: batch-1
     title: Knowledge Data Model v0.1
-    status: planned
+    status: done
+    task_id: K-001
     scope:
       - Typed knowledge schemas (SOURCE…PRINCIPLE)
       - Parser
@@ -25,12 +26,14 @@ batches:
 
   - id: batch-2
     title: 3D Knowledge Universe Prototype
-    status: planned
+    status: done
+    task_id: K-002
     scope:
       - Tiny curated dataset
       - Semantic spatial interaction
       - Cross-domain link visualization
       - Not a 3D force-graph clone
+      - CURATED_SEMANTIC_PLACEMENT (OQ-002 remains OPEN)
 
   - id: batch-3
     title: Knowledge Ingestion

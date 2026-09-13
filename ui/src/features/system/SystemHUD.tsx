@@ -39,6 +39,9 @@ export function SystemHUD({
           <Link to="/map" className="sai-hud__docs" title="Semantic zoom architecture explorer">
             ZOOM
           </Link>
+          <Link to="/knowledge" className="sai-hud__docs" title="3D Knowledge Universe">
+            KNOW
+          </Link>
         </div>
         <div className="sai-hud__views" role="tablist" aria-label="View">
           {(['map', 'activity', 'memory'] as const).map((v) => (
