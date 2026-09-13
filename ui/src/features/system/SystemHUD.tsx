@@ -1,4 +1,5 @@
 import { Pause, Play } from 'lucide-react'
+import { Link } from 'react-router-dom'
 import type { ObservationState, UniverseId } from '../../types/sai'
 
 interface SystemHUDProps {
@@ -32,6 +33,9 @@ export function SystemHUD({
             {online ? 'ONLINE' : 'OFFLINE'}
             <span className="sai-hud__demo">DEMO</span>
           </span>
+          <Link to="/docs" className="sai-hud__docs" title="Living Documentation">
+            DOCS
+          </Link>
         </div>
         <div className="sai-hud__views" role="tablist" aria-label="View">
           {(['map', 'activity', 'memory'] as const).map((v) => (

@@ -97,3 +97,8 @@ v0.1 defaults to Guardian-style conservative autonomy: observe / analyze / sugge
 **Consequences:**  
 - Interrupt Manager gates interventions  
 - No automatic game control, spending, or messaging in v0.1  
+
+
+---
+
+Legacy format. Canonical data moved to `docs/source/`.

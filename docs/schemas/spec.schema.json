@@ -1,0 +1,28 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "SaiSpec",
+  "type": "object",
+  "required": ["system", "cognitive_loop", "principles", "core_modules"],
+  "properties": {
+    "system": {
+      "type": "object",
+      "required": ["name", "version"]
+    },
+    "cognitive_loop": {
+      "type": "array",
+      "items": { "type": "string" },
+      "minItems": 1
+    },
+    "principles": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "title", "status"]
+      }
+    },
+    "core_modules": {
+      "type": "array",
+      "minItems": 1
+    }
+  }
+}

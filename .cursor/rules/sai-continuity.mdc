@@ -8,22 +8,25 @@ alwaysApply: true
 Before editing Sai:
 
 1. Read `AGENTS.md`
-2. Read `docs/SPEC.md`
-3. Read `docs/CURRENT_STATE.md`
-4. Skim recent `docs/LOG.md` entries relevant to the task
-5. Read `docs/DECISIONS.md` if architecture is involved
+2. Read `docs/source/SPEC.yaml`
+3. Read `docs/source/CURRENT_STATE.json`
+4. Skim recent `docs/source/LOG.jsonl` entries relevant to the task
+5. Read `docs/source/DECISIONS.json` if architecture is involved
+6. Inspect actual code
 
 Do not invent a competing architecture. Inspect existing code first.
 
-`docs/SPEC.md` is authoritative. If a request conflicts with SPEC, stop and report.
+`docs/source/SPEC.yaml` is authoritative. If a request conflicts with SPEC, stop and report `SPEC CONFLICT`.
 
 After completing meaningful work:
 
 1. Verify (tests / build / runtime / filesystem as applicable)
-2. Update `docs/CURRENT_STATE.md` if state changed
-3. Append history with `python scripts/devlog.py add ...` (never rewrite `docs/LOG.md`)
-4. Then report to the user
+2. Update `docs/source/CURRENT_STATE.json` if state changed
+3. Append history with `python scripts/devlog.py add ...` (never rewrite LOG)
+4. Run `python scripts/validate_docs.py`
+5. Then report to the user
 
-Completion sequence: IMPLEMENT → VERIFY → UPDATE STATE → APPEND LOG → REPORT
+Completion sequence: IMPLEMENT → VERIFY → UPDATE STATE → APPEND LOG → VALIDATE DOCS → REPORT
 
 Mock work must be labeled MOCK. Failures must be logged.
+Do not silently modify SPEC. Do not erase failed experiments.

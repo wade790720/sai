@@ -90,3 +90,8 @@ No hard vendor lock-in in Core.
 3. Harden perception → WorldState → decision E2E under Guardian Mode
 4. Expand Coding / LOL Universe value without polluting Core
 5. Outcome capture CLI → Learning Engine feedback loop usability
+
+
+---
+
+Legacy format. Canonical data moved to `docs/source/`.

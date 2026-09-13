@@ -9,13 +9,17 @@
 Before changing Sai, read:
 
 1. `AGENTS.md`
-2. `docs/SPEC.md`
-3. `docs/CURRENT_STATE.md`
-4. recent `docs/LOG.md`
+2. `docs/source/SPEC.yaml`
+3. `docs/source/CURRENT_STATE.json`
+4. recent `docs/source/LOG.jsonl`
 
 Append session history with:
 
 `python scripts/devlog.py add ...`
+
+Human Living Documentation portal (same React app): `/docs`
+
+Canonical machine sources stay under `docs/source/`. Generated UI bundle: `ui/src/generated/docs.bundle.json` (do not edit).
 
 ---
 

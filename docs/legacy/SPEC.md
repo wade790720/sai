@@ -332,3 +332,8 @@ After approval:
 
 - increment Spec Version (example: `0.1` → `0.2`)
 - record the decision in `docs/DECISIONS.md`
+
+
+---
+
+Legacy format. Canonical data moved to `docs/source/`.

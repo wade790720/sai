@@ -1,0 +1,86 @@
+{
+  "last_updated": "2026-09-13T12:35:00+08:00",
+  "spec_version": "0.1",
+  "phase": "Sai v0.1 Foundation — Core + Cognitive Map UI + Living Docs portal",
+  "label": "IMPLEMENTATION STATE (not live runtime telemetry)",
+  "systems": {
+    "identity": { "status": "verified", "note": "SaiIdentity load from config" },
+    "perception": { "status": "partial", "note": "Windows window/process/screen exist; continuous sensing not UI-bound" },
+    "world-state": { "status": "verified", "note": "Pydantic WorldState schema + tests" },
+    "context-manager": { "status": "exists-unverified", "note": "Code present; not recently re-tested this session" },
+    "universe-router": { "status": "verified", "note": "Config-driven deterministic routing + tests" },
+    "event-bus": { "status": "verified", "note": "In-process pub/sub + tests" },
+    "decision-orchestrator": { "status": "partial", "note": "E2E previously run; UI not wired to live loop" },
+    "interrupt-manager": { "status": "verified", "note": "L0–L3 scoring + tests" },
+    "memory-manager": { "status": "partial", "note": "SQLite episodic + files; depth thin" },
+    "learning-engine": { "status": "partial", "note": "DecisionRecord + stats; no auto outcome inference" },
+    "model-router": { "status": "partial", "note": "Adapters exist; mock fallback; local endpoint optional" },
+    "permission-layer": { "status": "verified", "note": "Policy file + Guardian restrictions" },
+    "guardian-engine": { "status": "partial", "note": "Conservative defaults; no proactive guardian behaviors" },
+    "ui-cognitive-map": { "status": "partial", "note": "Map UI exists; data MOCK" },
+    "ui-docs-portal": { "status": "verified", "note": "Living docs /docs portal builds; data from docs.bundle.json" },
+    "continuity-docs": { "status": "verified", "note": "AGENTS + docs/source + validate + build_docs_bundle + devlog" }
+  },
+  "universes": {
+    "general": { "status": "partial", "note": "Thin fallback universe" },
+    "coding": { "status": "partial", "note": "Thin; router validation" },
+    "lol": { "status": "partial", "note": "API + MOCK fallback; read-only coaching" },
+    "marketing": { "status": "partial", "note": "Thin placeholder" }
+  },
+  "ui": {
+    "status": "partial",
+    "stack": ["React", "TypeScript", "Vite", "@xyflow/react", "motion", "Lucide"],
+    "data_mode": "mock",
+    "routes": ["/", "/docs"]
+  },
+  "models": {
+    "status": "partial",
+    "architecture": "Model Router + Provider adapters",
+    "providers": ["mock", "local_openai_compatible", "cloud_openai_compatible_optional"]
+  },
+  "working": [
+    "Python package layout under sai/",
+    "Universe Router config in config/sai.yaml",
+    "WorldState schema",
+    "Interrupt Manager L0–L3",
+    "CLI python -m sai",
+    "pytest suite previously 14 passed",
+    "UI npm run build previously SUCCESS after Cognitive Map",
+    "GitHub remote https://github.com/wade790720/sai.git",
+    "Continuity protocol + historical LOG backfill"
+  ],
+  "partial": [
+    "LOL Live Client depends on in-game availability",
+    "Local model endpoint optional",
+    "Universe content thin",
+    "Learning without auto outcome inference",
+    "UI not bound to live Sai WorldState",
+    "Living docs portal first version",
+    "UI package inventory is build-time snapshot, not lockfile audit"
+  ],
+  "mock": [
+    "UI src/lib/api.ts",
+    "UI Cognitive Map dataset",
+    "UI timeline scrub history",
+    "LOL API unavailable fallback",
+    "Model mock provider"
+  ],
+  "broken": [],
+  "not_implemented": [
+    "Real-time UI subscription to Event Bus",
+    "Overlay / Voice",
+    "Automatic outcome inference",
+    "Guardian proactive actions",
+    "Knowledge Graph / fine-tuning",
+    "Trading Universe",
+    "Electron / Tauri",
+    "Authentication"
+  ],
+  "next_priorities": [
+    "Keep Living Docs + LOG as mandatory handoff surface",
+    "Wire UI API to real Sai status/world/events (label until verified)",
+    "Harden perception → decision E2E under Guardian Mode",
+    "Expand Coding / LOL Universe value without Core pollution",
+    "Outcome capture → Learning feedback usability"
+  ]
+}

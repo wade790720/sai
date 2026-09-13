@@ -1,0 +1,17 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "SaiDecision",
+  "type": "object",
+  "required": ["id", "title", "status", "decision"],
+  "properties": {
+    "id": { "type": "string", "pattern": "^ADR-[0-9]+$" },
+    "title": { "type": "string" },
+    "status": { "type": "string", "enum": ["accepted", "proposed", "deprecated", "superseded"] },
+    "date": { "type": "string" },
+    "spec_version": { "type": "string" },
+    "context": { "type": "string" },
+    "decision": { "type": "string" },
+    "consequences": { "type": "array", "items": { "type": "string" } },
+    "area": { "type": "string" }
+  }
+}

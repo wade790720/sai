@@ -1,0 +1,32 @@
+{
+  "id": "sai-core-flow",
+  "title": "Sai Cognitive Loop",
+  "format": "react-flow + archify-compatible conceptual IR",
+  "archify_note": "Use Archify skill (https://github.com/tt-a1i/archify) to render polished HTML exports from similar IR if needed. In-app interactive graph uses @xyflow/react.",
+  "nodes": [
+    { "id": "perception", "label": "Perception", "module": "perception" },
+    { "id": "world-state", "label": "World State", "module": "world-state" },
+    { "id": "router", "label": "Universe Router", "module": "universe-router" },
+    { "id": "universes", "label": "Universes", "module": "universes" },
+    { "id": "reason", "label": "Reason / Analyze", "module": "decision-orchestrator" },
+    { "id": "decision", "label": "Decision", "module": "decision-orchestrator" },
+    { "id": "interrupt", "label": "Interrupt Manager", "module": "interrupt-manager" },
+    { "id": "user", "label": "User", "module": null },
+    { "id": "outcome", "label": "Outcome", "module": "learning-engine" },
+    { "id": "learning", "label": "Learning", "module": "learning-engine" },
+    { "id": "memory", "label": "Memory", "module": "memory-manager" }
+  ],
+  "edges": [
+    ["perception", "world-state"],
+    ["world-state", "router"],
+    ["router", "universes"],
+    ["universes", "reason"],
+    ["reason", "decision"],
+    ["decision", "interrupt"],
+    ["interrupt", "user"],
+    ["user", "outcome"],
+    ["outcome", "learning"],
+    ["learning", "memory"],
+    ["memory", "reason"]
+  ]
+}

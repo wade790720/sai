@@ -781,3 +781,8 @@ Commit OPS-003 log entry in a follow-up commit if desired
 NONE
 
 ---
+
+
+---
+
+Legacy format. Canonical data moved to `docs/source/`.

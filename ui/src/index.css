@@ -1,6 +1,7 @@
 @import "tailwindcss";
 @import "./design/tokens.css";
 @import "./features/cognitive-map/map.css";
+@import "./features/docs/docs.css";
 
 * {
   box-sizing: border-box;

@@ -1,0 +1,164 @@
+system:
+  name: Sai
+  version: "0.1"
+  type: Personal Cognitive Operating System
+  project_root: "C:\\Users\\Wade_TPE\\Documents\\Sai"
+  status: Active
+  authority: Wade + Sai Architecture Review
+
+identity:
+  mission: >
+    Persistent cognitive system that senses, understands, routes, reasons,
+    decides, intervenes, observes outcomes, evaluates, and learns.
+  not:
+    - chatbot
+    - llm-wrapper
+    - dashboard
+    - single-agent
+    - single-model
+    - game-assistant-only
+    - coding-assistant-only
+
+cognitive_loop:
+  - sense
+  - understand
+  - route
+  - reason
+  - decide
+  - intervene
+  - observe_outcome
+  - evaluate
+  - learn
+
+principles:
+  - id: model-independence
+    title: Model Independence
+    status: non-negotiable
+    summary: Sai must never depend on one model vendor. Models are replaceable engines.
+  - id: universe-isolation
+    title: Universe Isolation
+    status: non-negotiable
+    summary: Domain expertise lives in Universes; Core routes and orchestrates.
+  - id: structured-world-state
+    title: Structured World State
+    status: non-negotiable
+    summary: Perception normalizes into typed WorldState before routing.
+  - id: sai-owned-memory
+    title: Sai-owned Memory
+    status: non-negotiable
+    summary: Memory must not live only in model conversation context.
+  - id: evidence-based-learning
+    title: Evidence-Based Learning
+    status: non-negotiable
+    summary: Learn via memory, evaluation, rules, skills, and outcomes — not automatic weight training in v0.1.
+  - id: controlled-intervention
+    title: Controlled Intervention
+    status: non-negotiable
+    summary: Every recommendation passes Interrupt Manager before interrupting the user.
+  - id: progressive-autonomy
+    title: Progressive Autonomy
+    status: non-negotiable
+    summary: Start conservative; WRITE/EXECUTE/EXTERNAL_ACTION are restricted.
+
+core_modules:
+  - id: identity
+    title: Identity
+  - id: perception
+    title: Perception
+  - id: world-state
+    title: World State
+  - id: context-manager
+    title: Context Manager
+  - id: universe-router
+    title: Universe Router
+  - id: event-bus
+    title: Event Bus
+  - id: decision-orchestrator
+    title: Decision Orchestrator
+  - id: interrupt-manager
+    title: Interrupt Manager
+  - id: memory-manager
+    title: Memory Manager
+  - id: learning-engine
+    title: Learning Engine
+  - id: model-router
+    title: Model Router
+  - id: permission-layer
+    title: Permission Layer
+  - id: guardian-engine
+    title: Guardian Engine
+
+universes:
+  - id: general
+    title: General
+  - id: coding
+    title: Coding
+  - id: lol
+    title: LOL
+  - id: marketing
+    title: Marketing
+
+memory:
+  - id: working
+    title: Working Memory
+  - id: episodic
+    title: Episodic Memory
+  - id: semantic
+    title: Semantic Memory
+  - id: procedural
+    title: Procedural Memory
+  - id: personal-model
+    title: Personal Model
+
+intervention_levels:
+  - L0_IGNORE
+  - L1_PASSIVE
+  - L2_SUGGEST
+  - L3_INTERRUPT
+
+permissions:
+  READ: allowed
+  SUGGEST: allowed
+  WRITE: restricted
+  EXECUTE: restricted
+  EXTERNAL_ACTION: restricted
+
+ui:
+  philosophy: Window into Sai's mind
+  primary_concept: Sai Cognitive Map
+  stack_current:
+    - React
+    - TypeScript
+    - Vite
+    - "@xyflow/react"
+    - motion/react
+    - Lucide
+  stack_note: Implementation choices, not eternal requirements.
+
+development:
+  prefer:
+    - simple
+    - observable
+    - testable
+    - modular
+    - replaceable
+  avoid_unless_required:
+    - microservices
+    - kafka
+    - kubernetes
+    - large-distributed-architecture
+
+spec_change_policy:
+  silent_changes: forbidden
+  requires:
+    - proposed_change
+    - reason
+    - impact
+    - migration
+    - user_approval
+  after_approval:
+    - increment_spec_version
+    - update_SPEC_yaml
+    - append_decision
+    - append_log
+    - update_CURRENT_STATE

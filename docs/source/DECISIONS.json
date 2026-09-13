@@ -1,0 +1,101 @@
+[
+  {
+    "id": "ADR-001",
+    "title": "Python-first Sai Core",
+    "status": "accepted",
+    "date": "2026-09-13",
+    "spec_version": "0.1",
+    "context": "Sai needs a durable Core for local cognitive OS, Windows perception, memory, and orchestration.",
+    "decision": "Sai Core is Python-first, not Python-only. UI and adapters may use other stacks.",
+    "consequences": [
+      "Shared schemas and CLI are Python-native",
+      "Non-Python surfaces integrate via APIs/adapters, not by forking Core"
+    ],
+    "area": "architecture"
+  },
+  {
+    "id": "ADR-002",
+    "title": "Replaceable models via Model Router / Provider abstraction",
+    "status": "accepted",
+    "date": "2026-09-13",
+    "spec_version": "0.1",
+    "context": "Sai must not collapse into a single vendor wrapper.",
+    "decision": "All model access goes through Model Router → Provider Adapter with capability-based routing and MOCK fallbacks.",
+    "consequences": [
+      "Core must not hardcode vendor SDKs",
+      "Missing keys/endpoints must not prevent Sai from starting"
+    ],
+    "area": "models"
+  },
+  {
+    "id": "ADR-003",
+    "title": "Universe isolation for domain expertise",
+    "status": "accepted",
+    "date": "2026-09-13",
+    "spec_version": "0.1",
+    "context": "Domain knowledge would otherwise pollute Core.",
+    "decision": "Specialist expertise lives inside Universes. Core routes, orchestrates, interrupts, remembers, and learns.",
+    "consequences": [
+      "New domains add Universes, not rewrite Core",
+      "Router rules remain config-driven where possible"
+    ],
+    "area": "architecture"
+  },
+  {
+    "id": "ADR-004",
+    "title": "Sai owns memory independently of the active model",
+    "status": "accepted",
+    "date": "2026-09-13",
+    "spec_version": "0.1",
+    "context": "Conversation-context-only memory would be erased when models change.",
+    "decision": "Sai memory is Sai-owned storage under project data/.",
+    "consequences": [
+      "Model swap must not erase Sai continuity",
+      "Transparent stores preferred in v0.1"
+    ],
+    "area": "memory"
+  },
+  {
+    "id": "ADR-005",
+    "title": "UI is a window into the cognitive system",
+    "status": "accepted",
+    "date": "2026-09-13",
+    "spec_version": "0.1",
+    "context": "Generic SaaS dashboards obscure Sai cognitive structure.",
+    "decision": "Human Interface philosophy is Window into Sai's mind, centered on Cognitive Map.",
+    "consequences": [
+      "Graph-first UI; progressive disclosure",
+      "React/Vite/@xyflow/react is an implementation choice, not eternal SPEC law"
+    ],
+    "area": "ui"
+  },
+  {
+    "id": "ADR-006",
+    "title": "Conservative autonomy in v0.1",
+    "status": "accepted",
+    "date": "2026-09-13",
+    "spec_version": "0.1",
+    "context": "Early Sai must not take high-risk actions autonomously.",
+    "decision": "v0.1 defaults to Guardian-style conservative autonomy: observe / analyze / suggest / record.",
+    "consequences": [
+      "Interrupt Manager gates interventions",
+      "No automatic game control, spending, or messaging in v0.1"
+    ],
+    "area": "safety"
+  },
+  {
+    "id": "ADR-007",
+    "title": "Living Documentation — structured source + visual portal",
+    "status": "accepted",
+    "date": "2026-09-13",
+    "spec_version": "0.1",
+    "context": "Markdown-only continuity is hard for humans and still insufficient for agents without structure.",
+    "decision": "Canonical truth lives in docs/source (YAML/JSON/JSONL). Humans explore via /docs Living Documentation portal. Visual UI is never source of truth.",
+    "consequences": [
+      "Agents read SPEC.yaml / CURRENT_STATE.json / LOG.jsonl / DECISIONS.json",
+      "UI consumes generated docs.bundle.json",
+      "Legacy Markdown moved to docs/legacy after migration"
+    ],
+    "area": "documentation"
+  }
+]

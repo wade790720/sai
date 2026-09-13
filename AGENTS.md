@@ -4,65 +4,60 @@
 
 This is the first document any future agent, coding model, or human engineer must read before changing Sai.
 
+Sai documentation is a **Living Documentation System**:
+- **Canonical (machine):** `docs/source/*`
+- **Human portal:** existing React UI at `/docs` (bundle from `scripts/build_docs_bundle.py`)
+
+Never treat the visual portal or Markdown prose as the sole source of truth.
+
 ---
 
 ## Before ANY implementation task
 
 1. Read:
    - `AGENTS.md` (this file)
-   - `docs/SPEC.md`
-   - `docs/CURRENT_STATE.md`
-   - the most recent relevant entries in `docs/LOG.md`
-   - `docs/DECISIONS.md` if the task touches architecture
-
+   - `docs/source/SPEC.yaml`
+   - `docs/source/CURRENT_STATE.json`
+   - recent relevant entries in `docs/source/LOG.jsonl`
+   - `docs/source/DECISIONS.json` if the task touches architecture
 2. Inspect the existing code before proposing replacement architecture.
-
 3. Never assume previous implementation succeeded simply because another model said so.
-
 4. Verify through filesystem, source code, tests, runtime output, and/or build output where applicable.
-
-5. **`docs/SPEC.md` is authoritative.**
-
-6. A task prompt may extend SPEC.md, but may **not** silently contradict it.
-
-7. If a requested task conflicts with SPEC.md: **STOP** and report the conflict.
-
-8. Never modify SPEC.md merely because implementation is inconvenient.
-
-9. Architectural changes require **explicit user approval**.
-
-10. Every completed engineering session **MUST** append a new entry to `docs/LOG.md`.
-
-11. Never rewrite old LOG entries. **`docs/LOG.md` is append-only.**
-
-12. Update `docs/CURRENT_STATE.md` after meaningful implementation changes.
-
-13. Record major architectural decisions in `docs/DECISIONS.md`.
-
+5. **`docs/source/SPEC.yaml` is authoritative.**
+6. A task prompt may extend SPEC, but may **not** silently contradict it.
+7. If a requested task conflicts with SPEC: **STOP** and report `SPEC CONFLICT`.
+8. Never modify SPEC merely because implementation is inconvenient.
+9. Architectural changes require **explicit user approval**, then: bump spec version → update SPEC → append decision → append log → update CURRENT_STATE.
+10. Every completed engineering session **MUST** append to `docs/source/LOG.jsonl` via `scripts/devlog.py`.
+11. Never rewrite old LOG entries. **Append-only.**
+12. Update `docs/source/CURRENT_STATE.json` after meaningful implementation changes.
+13. Record major architectural decisions in `docs/source/DECISIONS.json`.
 14. Failures must be logged, not hidden.
-
 15. Mock implementations must be explicitly labeled **MOCK**.
-
 16. Never report something as complete unless it was actually verified.
+17. After docs/source changes: run `python scripts/validate_docs.py` (and UI `prebuild` regenerates the docs bundle).
 
 ---
 
 ## Document roles (do not mix)
 
-| Document | Role |
-|----------|------|
-| `docs/SPEC.md` | What Sai **should** be (constitution) |
-| `docs/CURRENT_STATE.md` | What Sai **currently** is (snapshot) |
-| `docs/LOG.md` | What **happened** (append-only diary) |
-| `docs/DECISIONS.md` | **Why** important choices were made |
-| `data/dev/executions.jsonl` | Machine-readable append-only execution records |
+| Source | Role |
+|--------|------|
+| `docs/source/SPEC.yaml` | What Sai **should** be |
+| `docs/source/CURRENT_STATE.json` | What Sai **currently** is |
+| `docs/source/LOG.jsonl` | What **happened** (append-only) |
+| `docs/source/DECISIONS.json` | **Why** important choices were made |
+| `docs/content/*.md` | Long-form explanation only (not critical state) |
+| `docs/legacy/` | Migrated old Markdown — not canonical |
+| `data/dev/executions.jsonl` | Mirror of execution records |
+| `ui/src/generated/docs.bundle.json` | Generated — **DO NOT EDIT MANUALLY** |
 
 ---
 
 ## Completion sequence (mandatory)
 
 ```
-IMPLEMENT → VERIFY → UPDATE STATE → APPEND LOG → REPORT
+IMPLEMENT → VERIFY → UPDATE CURRENT_STATE → APPEND LOG → VALIDATE DOCS → REPORT
 ```
 
 Never:
@@ -74,9 +69,10 @@ IMPLEMENT → CLAIM SUCCESS
 At the end of every meaningful implementation task:
 
 1. Run relevant verification.
-2. Update `docs/CURRENT_STATE.md` if system state changed.
-3. Append an execution record using `scripts/devlog.py` (writes `docs/LOG.md` and `data/dev/executions.jsonl`).
-4. Only then report task completion to the user.
+2. Update `docs/source/CURRENT_STATE.json` if system state changed.
+3. Append an execution record using `scripts/devlog.py`.
+4. Run `python scripts/validate_docs.py`.
+5. Only then report task completion to the user.
 
 ### Logging helper
 
@@ -94,14 +90,17 @@ python scripts/devlog.py add --from-json path\to\report.json
 
 ## Evidence standard
 
-- Prefer **EXISTS — NOT VERIFIED** over false SUCCESS claims.
+- Prefer **exists-unverified** over false SUCCESS claims.
 - Prefer **MOCK** labels over implying live backend connectivity.
 - Prefer filesystem / build / test evidence over chat history.
+- CURRENT_STATE is **IMPLEMENTATION STATE**, not live runtime telemetry, until wired.
 
 A new model with no prior chat must be able to understand Sai by reading:
 
 1. `AGENTS.md`
-2. `docs/SPEC.md`
-3. `docs/CURRENT_STATE.md`
-4. recent `docs/LOG.md`
-5. `docs/DECISIONS.md` when necessary
+2. `docs/source/SPEC.yaml`
+3. `docs/source/CURRENT_STATE.json`
+4. recent `docs/source/LOG.jsonl`
+5. `docs/source/DECISIONS.json` when necessary
+
+Humans explore the same system visually at `/docs`.
