@@ -1,4 +1,6 @@
-# Model routing configuration for Sai (RUNTIME-001)
+# Model routing configuration for Sai (RUNTIME-001 / RUNTIME-001V)
+# Model IDs are configuration — not Sai identity. Override via env or this file.
+# API keys MUST NOT live in this YAML.
 
 providers:
   mock:
@@ -18,18 +20,21 @@ providers:
     enabled: false  # out of scope / ignored
     command: "hermes"
 
-  # First-class cloud providers (keys via env only — never in this file)
+  # First-class cloud providers (keys via env / .env.local only)
   anthropic:
     type: anthropic
     enabled: true
-    model: "claude-sonnet-4-20250514"  # override with ANTHROPIC_MODEL
+    model: "claude-sonnet-5"  # override: ANTHROPIC_MODEL
+    health_model: "claude-haiku-4-5-20251001"  # override: ANTHROPIC_HEALTH_MODEL
     api_key_env: "ANTHROPIC_API_KEY"
     timeout_seconds: 60
 
   openai:
     type: openai
     enabled: true
-    model: "gpt-4o-mini"  # override with OPENAI_MODEL
+    model: "gpt-5.6-terra"  # override: OPENAI_MODEL
+    # optional high-capability alias for future routing: gpt-5.6-sol
+    health_model: "gpt-5.6-luna"  # override: OPENAI_HEALTH_MODEL
     api_key_env: "OPENAI_API_KEY"
     base_url: "https://api.openai.com/v1"
     timeout_seconds: 60
@@ -40,7 +45,7 @@ providers:
     type: openai_compatible
     enabled: false
     base_url: "https://api.openai.com/v1"
-    model: "gpt-4o-mini"
+    model: "gpt-5.6-terra"
     api_key_env: "OPENAI_API_KEY"
     timeout_seconds: 60
 

@@ -1,0 +1,23 @@
+{
+  "task_id": "RUNTIME-002",
+  "agent": "Cursor",
+  "model": "Composer",
+  "objective": "Create Sai Core conversation/task loop via ModelRouter with mock/dev acceptance while cloud credits unavailable.",
+  "starting_state": "RUNTIME-001 adapters present; cloud live blocked by billing; sai-core-conversation-loop NOT_IMPLEMENTED",
+  "changes": [
+    "sai/runtime/* — schema, session, context, classify, SaiCore, chat CLI, stdlib HTTP server",
+    "scripts/sai_chat.py; python -m sai chat",
+    "ui/src/lib/runtimeApi.ts + i18n runtime.* strings",
+    "MockProvider labels development fallback explicitly",
+    "tests/test_runtime002.py; ADR-023"
+  ],
+  "verification": [
+    {"command": "pytest tests/test_runtime002.py -q", "result": "PASS (12)"},
+    {"command": "pytest tests -q", "result": "PASS (138)"},
+    {"command": "python scripts/sai_chat.py --once \"Hello Sai.\"", "result": "PASS mock development_fallback"},
+    {"command": "manual multi-turn Alpha continuity + /clear", "result": "PASS"},
+    {"command": "python scripts/validate_docs.py", "result": "PASS"}
+  ],
+  "result": "SUCCESS",
+  "notes": "Cloud Anthropic/OpenAI remain UNVERIFIED_EXTERNAL (credits). Same SaiCore path will use them when available. RUNTIME-003 not started."
+}

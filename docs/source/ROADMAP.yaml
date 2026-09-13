@@ -91,12 +91,25 @@ batches:
 
   - id: runtime-001
     title: OpenAI + Anthropic Provider Connectivity
-    status: done
+    status: partial
     task_id: RUNTIME-001
     note: >
-      ModelRouter adapters + check_models.py. External live smoke depends on
-      local API keys (UNVERIFIED_EXTERNAL if keys absent). RUNTIME-002 next
-      for conversation loop — do not mark Core chat complete.
+      Adapters implemented. RUNTIME-001V corrected retired defaults + degraded
+      fallback + secret precedence. RUNTIME-001V.1 moved NOT_CONFIGURED into
+      CONFIGURATION (degraded fallback). Live VERIFIED only after keys + --live smoke.
+    follow_ons:
+      - task_id: RUNTIME-001V
+        title: Live Provider Verification & Model Lifecycle Correction
+        status: done
+        note: >
+          Defaults updated; health_model; secret precedence; degraded metadata.
+          External live smoke still requires local API keys.
+      - task_id: RUNTIME-001V.1
+        title: Close Live Provider Verification Gate
+        status: partial
+        note: >
+          Keys load; real Anthropic+OpenAI HTTP reached. Both fail on
+          billing/credits (PROVIDER_ERROR). SAI_OK gate still open.
     scope:
       - Anthropic Messages API adapter
       - OpenAI Responses API adapter
@@ -105,9 +118,18 @@ batches:
 
   - id: runtime-002
     title: Sai Core Conversation Loop
-    status: planned
+    status: done
     task_id: RUNTIME-002
-    note: Next runtime milestone after RUNTIME-001
+    note: >
+      SaiCore interaction runtime VERIFIED with mock/dev fallback.
+      Cloud conversation remains UNVERIFIED_EXTERNAL (billing).
+      Same loop uses ModelRouter for Anthropic/OpenAI when credits return.
+
+  - id: runtime-003
+    title: Runtime Event Stream
+    status: planned
+    task_id: RUNTIME-003
+    note: Next after RUNTIME-002 — consume SaiCore state transition seam
 
   - id: batch-4
     title: Triggered Discovery Engine

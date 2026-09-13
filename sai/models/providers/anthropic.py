@@ -13,7 +13,8 @@ from sai.models.secrets import get_api_key, redact
 
 ANTHROPIC_API_URL = "https://api.anthropic.com/v1/messages"
 ANTHROPIC_VERSION = "2023-06-01"
-DEFAULT_MODEL = "claude-sonnet-4-20250514"
+DEFAULT_MODEL = "claude-sonnet-5"
+DEFAULT_HEALTH_MODEL = "claude-haiku-4-5-20251001"
 SMOKE_PROMPT = "Reply with exactly: SAI_OK"
 
 
@@ -31,6 +32,7 @@ class AnthropicProvider(ModelProvider):
         self,
         model: str = DEFAULT_MODEL,
         *,
+        health_model: Optional[str] = None,
         api_key_env: str = "ANTHROPIC_API_KEY",
         timeout: float = 60.0,
         enabled: bool = True,
@@ -38,6 +40,7 @@ class AnthropicProvider(ModelProvider):
         transport: Optional[httpx.BaseTransport] = None,
     ) -> None:
         self.model = model
+        self.health_model = health_model or DEFAULT_HEALTH_MODEL
         self.api_key_env = api_key_env
         self.timeout = timeout
         self._enabled = enabled
@@ -221,6 +224,8 @@ class AnthropicProvider(ModelProvider):
         )
 
     def smoke_check(self) -> ModelResponse:
+        """Minimal live health check using health_model (not main model)."""
         return self.generate_request(
-            ModelRequest(prompt=SMOKE_PROMPT, max_tokens=16, temperature=0),
+            ModelRequest(prompt=SMOKE_PROMPT, max_tokens=16),
+            model=self.health_model,
         )

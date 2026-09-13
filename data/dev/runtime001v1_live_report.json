@@ -1,0 +1,20 @@
+{
+  "task_id": "RUNTIME-001V.1",
+  "agent": "Cursor",
+  "model": "Composer",
+  "objective": "Close live provider verification gate after .env.local keys available.",
+  "starting_state": "Keys saved in .env.local; prior attempt was NOT_CONFIGURED",
+  "changes": [
+    "openai smoke_check / check_models router smoke: omit temperature (gpt-5.6-luna rejects it)",
+    "openai: classify insufficient_quota / credit exhaustion as PROVIDER_ERROR (not RATE_LIMITED)",
+    "openai: unsupported-parameter errors stay PROVIDER_ERROR not INVALID_MODEL"
+  ],
+  "verification": [
+    {"command": "pytest tests/test_runtime001v.py tests/test_providers_runtime001.py tests/test_model_router.py -q", "result": "PASS (26)"},
+    {"command": "pytest tests -q", "result": "PASS (126)"},
+    {"command": "python scripts/check_models.py --live --router", "result": "FAIL both: Anthropic credit_balance_too_low; OpenAI insufficient_quota/credits — real HTTP reached, SAI_OK not obtained"},
+    {"command": "python scripts/validate_docs.py", "result": "PASS"}
+  ],
+  "result": "PARTIAL",
+  "notes": "Credentials load correctly. External APIs authenticate and respond. Neither provider returns SAI_OK due to billing. Anthropic/OpenAI remain UNVERIFIED_EXTERNAL. RUNTIME-001 remains PARTIAL. RUNTIME-002 not started."
+}

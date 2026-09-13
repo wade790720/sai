@@ -31,13 +31,27 @@ class ProviderErrorCode(str, Enum):
     UNKNOWN = "UNKNOWN"
 
 
-# Failures that may safely try another provider
-FALLBACKABLE_ERRORS = {
+# Failures that may safely try another provider without marking degraded
+TRANSIENT_ERRORS = {
     ProviderErrorCode.TIMEOUT,
     ProviderErrorCode.NETWORK,
     ProviderErrorCode.RATE_LIMITED,
     ProviderErrorCode.PROVIDER_ERROR,
+}
+
+# Configuration / availability faults — fallback may preserve availability but MUST set degraded
+CONFIGURATION_ERRORS = {
     ProviderErrorCode.NOT_CONFIGURED,
+    ProviderErrorCode.AUTH_FAILED,
+    ProviderErrorCode.INVALID_MODEL,
+}
+
+# Backward-compatible alias used by older imports/tests
+FALLBACKABLE_ERRORS = TRANSIENT_ERRORS | CONFIGURATION_ERRORS
+
+# Never fallback
+NO_FALLBACK_ERRORS = {
+    ProviderErrorCode.MALFORMED,
 }
 
 

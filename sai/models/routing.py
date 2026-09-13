@@ -14,7 +14,8 @@ from sai.models.providers import (
     OpenAIProvider,
 )
 from sai.models.schema import (
-    FALLBACKABLE_ERRORS,
+    CONFIGURATION_ERRORS,
+    NO_FALLBACK_ERRORS,
     Capability,
     ModelRequest,
     ModelResponse,
@@ -83,7 +84,11 @@ class ModelRouter:
             self.providers["anthropic"] = AnthropicProvider(
                 model=os.environ.get(
                     "ANTHROPIC_MODEL",
-                    anthropic_cfg.get("model", "claude-sonnet-4-20250514"),
+                    anthropic_cfg.get("model", "claude-sonnet-5"),
+                ),
+                health_model=os.environ.get(
+                    "ANTHROPIC_HEALTH_MODEL",
+                    anthropic_cfg.get("health_model", "claude-haiku-4-5-20251001"),
                 ),
                 api_key_env=anthropic_cfg.get("api_key_env", "ANTHROPIC_API_KEY"),
                 timeout=float(anthropic_cfg.get("timeout_seconds", 60)),
@@ -93,7 +98,11 @@ class ModelRouter:
         openai_cfg = providers_cfg.get("openai", {})
         if openai_cfg.get("enabled", True):
             self.providers["openai"] = OpenAIProvider(
-                model=os.environ.get("OPENAI_MODEL", openai_cfg.get("model", "gpt-4o-mini")),
+                model=os.environ.get("OPENAI_MODEL", openai_cfg.get("model", "gpt-5.6-terra")),
+                health_model=os.environ.get(
+                    "OPENAI_HEALTH_MODEL",
+                    openai_cfg.get("health_model", "gpt-5.6-luna"),
+                ),
                 api_key_env=openai_cfg.get("api_key_env", "OPENAI_API_KEY"),
                 base_url=os.environ.get(
                     "OPENAI_BASE_URL",
@@ -226,6 +235,7 @@ class ModelRouter:
         complexity: str = "low",
         provider: Optional[str] = None,
         allow_fallback: bool = True,
+        model: Optional[str] = None,
     ) -> ModelResponse:
         chain = self._fallback_chain(
             provider=provider,
@@ -235,8 +245,10 @@ class ModelRouter:
             privacy_requirement=privacy_requirement,
             complexity=complexity,
         )
+        preferred = chain[0] if chain else "mock"
         last: Optional[ModelResponse] = None
         attempted: list[str] = []
+        config_failure: Optional[tuple[str, str]] = None  # (provider, code)
 
         for name in chain:
             p = self.providers.get(name)
@@ -244,10 +256,13 @@ class ModelRouter:
                 continue
             attempted.append(name)
             try:
+                gen_kwargs = {}
+                if model:
+                    gen_kwargs["model"] = model
                 if hasattr(p, "generate_request"):
-                    result = p.generate_request(request)
+                    result = p.generate_request(request, **gen_kwargs)
                 else:
-                    result = p.generate(request.prompt)
+                    result = p.generate(request.prompt, **gen_kwargs)
             except Exception as exc:  # noqa: BLE001
                 from sai.models.secrets import redact
 
@@ -260,27 +275,48 @@ class ModelRouter:
                     error_code=ProviderErrorCode.UNKNOWN.value,
                 )
 
+            code = result.error_code
+            if code and code in {e.value for e in CONFIGURATION_ERRORS} and config_failure is None:
+                config_failure = (name, code)
+
             meta = dict(result.metadata or {})
+            meta["preferred_provider"] = preferred
             meta["attempted_providers"] = list(attempted)
             meta["final_provider"] = result.provider
+            if result.status == "ok" and not result.error:
+                if config_failure is not None and result.provider != config_failure[0]:
+                    meta["degraded"] = True
+                    meta["failure_code"] = config_failure[1]
+                    meta["failed_provider"] = config_failure[0]
+                else:
+                    meta["degraded"] = False
+                result.metadata = meta
+                return result
+
+            meta["degraded"] = bool(config_failure)
+            if config_failure:
+                meta["failure_code"] = config_failure[1]
+                meta["failed_provider"] = config_failure[0]
             result.metadata = meta
 
-            if result.status == "ok" and not result.error:
-                return result
-
             last = result
-            code = result.error_code
             if not allow_fallback:
                 return result
-            # Do not fallback on auth failure or malformed request (not a transient outage)
-            if code in {
-                ProviderErrorCode.AUTH_FAILED.value,
-                ProviderErrorCode.MALFORMED.value,
-            }:
+            if code and code in {e.value for e in NO_FALLBACK_ERRORS}:
                 return result
-            # TIMEOUT / NETWORK / NOT_CONFIGURED / INVALID_MODEL / PROVIDER_ERROR → try next
+            # TRANSIENT + CONFIGURATION (+ UNKNOWN): try next when allow_fallback
+            # NOT_CONFIGURED / AUTH_FAILED / INVALID_MODEL still hop, but degraded metadata is set above
 
         if last is not None:
+            meta = dict(last.metadata or {})
+            meta["preferred_provider"] = preferred
+            meta["attempted_providers"] = list(attempted)
+            meta["final_provider"] = last.provider
+            if config_failure:
+                meta["degraded"] = True
+                meta["failure_code"] = config_failure[1]
+                meta["failed_provider"] = config_failure[0]
+            last.metadata = meta
             return last
         return self.providers["mock"].generate(request.prompt)
 

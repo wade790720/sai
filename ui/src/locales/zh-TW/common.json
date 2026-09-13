@@ -81,5 +81,12 @@
     "workspace": "工作區",
     "knowledge_pack": "知識包",
     "staging": "暫存區"
+  },
+  "runtime": {
+    "ready": "就緒",
+    "degraded": "降級",
+    "devFallback": "開發後備（Mock）— 非真實雲端模型回覆",
+    "cloudUnavailable": "已設定的雲端提供者目前不可用",
+    "sessionCleared": "對話工作階段已清除"
   }
 }

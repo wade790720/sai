@@ -81,5 +81,12 @@
     "workspace": "Workspace",
     "knowledge_pack": "Knowledge Pack",
     "staging": "Staging"
+  },
+  "runtime": {
+    "ready": "Ready",
+    "degraded": "Degraded",
+    "devFallback": "Development fallback (Mock) — not a real cloud model answer",
+    "cloudUnavailable": "Configured cloud providers are currently unavailable",
+    "sessionCleared": "Conversation session cleared"
   }
 }

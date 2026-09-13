@@ -90,6 +90,21 @@ def status() -> None:
     console.print(table)
 
 
+@cli.command("chat")
+@click.option("--live-prefer", is_flag=True, help="Prefer cloud providers first")
+@click.option("--once", default=None, help="Single message then exit")
+def chat(live_prefer: bool, once: Optional[str]) -> None:
+    """Sai Core conversation loop (RUNTIME-002)."""
+    from sai.runtime.chat import main as chat_main
+
+    argv: list[str] = []
+    if live_prefer:
+        argv.append("--live-prefer")
+    if once is not None:
+        argv.extend(["--once", once])
+    raise SystemExit(chat_main(argv))
+
+
 @cli.command()
 def doctor() -> None:
     """Run environment diagnostics."""

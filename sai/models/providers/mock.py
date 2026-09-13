@@ -26,10 +26,16 @@ class MockProvider(ModelProvider):
         return True
 
     def generate(self, prompt: str, **kwargs: Any) -> ModelResponse:
+        # Surface a short acknowledgment; include a snippet so multi-turn
+        # context tests can verify Alpha-style continuity through the prompt.
+        snippet = prompt.strip().replace("\n", " ")
+        if len(snippet) > 180:
+            snippet = snippet[:177] + "..."
         return ModelResponse(
-            text=f"[mock] Acknowledged: {prompt[:200]}",
+            text=f"[mock] Sai (development fallback). Acknowledged: {snippet}",
             provider=self.name,
             model="mock-v0",
             mock=True,
             status="ok",
+            metadata={"development_fallback": True},
         )

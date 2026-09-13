@@ -1,7 +1,7 @@
 {
-  "last_updated": "2026-09-13T20:50:00+08:00",
+  "last_updated": "2026-09-13T22:00:00+08:00",
   "spec_version": "0.3",
-  "phase": "Sai v0.3 — Model provider connectivity implemented (RUNTIME-001); Core conversation loop not started",
+  "phase": "Sai v0.3 — RUNTIME-002 Sai Core conversation loop VERIFIED (mock/dev); cloud UNVERIFIED_EXTERNAL (credits)",
   "label": "IMPLEMENTATION STATE (not live runtime telemetry)",
   "status_vocabulary": {
     "DESIGNED": "Architecture/spec intent without claiming runtime maturity",
@@ -27,27 +27,47 @@
     "model-router": {
       "status": "verified",
       "maturity": "VERIFIED",
-      "note": "RUNTIME-001 provider-neutral ModelRouter + ModelRequest/Response; mocked tests PASS; fallback records final_provider"
+      "note": "RUNTIME-001/001V/001V.1; NOT_CONFIGURED|AUTH_FAILED|INVALID_MODEL → CONFIGURATION with degraded fallback metadata; mocked tests PASS"
     },
     "provider-anthropic": {
       "status": "exists-unverified",
       "maturity": "IMPLEMENTED / UNVERIFIED_EXTERNAL",
-      "note": "Messages API via httpx; keys from ANTHROPIC_API_KEY; no live smoke this session (key unset)"
+      "note": "Key configured; live smoke hit real Anthropic API but PROVIDER_ERROR (credit balance too low) — not VERIFIED"
     },
     "provider-openai": {
       "status": "exists-unverified",
       "maturity": "IMPLEMENTED / UNVERIFIED_EXTERNAL",
-      "note": "Responses API via httpx; keys from OPENAI_API_KEY; no live smoke this session (key unset)"
+      "note": "Key configured; live smoke hit real OpenAI API but PROVIDER_ERROR (no credits / insufficient_quota) — not VERIFIED; smoke omits temperature"
     },
     "sai-core-conversation-loop": {
+      "status": "verified",
+      "maturity": "VERIFIED (mock/local development fallback)",
+      "note": "RUNTIME-002 SaiCore: SaiRequest→ContextAssembler→ModelRouter→SaiResponse; CLI + stdlib HTTP /v1; cloud path same code — UNVERIFIED_EXTERNAL while credits exhausted"
+    },
+    "sai-core-runtime-state": {
+      "status": "verified",
+      "maturity": "VERIFIED",
+      "note": "RuntimeState IDLE→…→COMPLETED|DEGRADED|ERROR with on_state_change seam for RUNTIME-003"
+    },
+    "sai-core-persistent-conversation-memory": {
       "status": "not-implemented",
       "maturity": "NOT_IMPLEMENTED",
-      "note": "RUNTIME-002 — not started"
+      "note": "Only bounded in-memory ConversationSession — not Sai Memory"
+    },
+    "universe-activation-from-chat": {
+      "status": "not-implemented",
+      "maturity": "NOT_IMPLEMENTED",
+      "note": "RUNTIME-002 records capability only — no fake Universe/Agent activation"
+    },
+    "agent-activation-from-chat": {
+      "status": "not-implemented",
+      "maturity": "NOT_IMPLEMENTED",
+      "note": "Out of RUNTIME-002 scope"
     },
     "self-adjustment": {
       "status": "not-implemented",
       "maturity": "NOT_IMPLEMENTED",
-      "note": "Not part of RUNTIME-001"
+      "note": "Not part of RUNTIME-002"
     },
     "permission-layer": { "status": "verified", "note": "Policy file + Guardian restrictions" },
     "guardian-engine": { "status": "partial", "note": "Conservative defaults; no proactive guardian behaviors" },
@@ -156,14 +176,27 @@
   "models": {
     "status": "partial",
     "architecture": "Model Router + provider-neutral adapters (RUNTIME-001)",
+    "runtime_001": "PARTIAL — keys load; real external HTTP reached; SAI_OK not yet (billing/credits on both providers)",
+    "failure_classes": {
+      "TRANSIENT": ["TIMEOUT", "NETWORK", "RATE_LIMITED", "PROVIDER_ERROR"],
+      "CONFIGURATION": ["NOT_CONFIGURED", "AUTH_FAILED", "INVALID_MODEL"],
+      "MALFORMED": ["MALFORMED"]
+    },
     "providers": ["mock", "anthropic", "openai", "local_openai_compatible", "cloud_openai_compatible_optional", "hermes_disabled"],
     "api_strategy": {
-      "anthropic": "Messages API (httpx)",
-      "openai": "Responses API (httpx)",
+      "anthropic": "Messages API (httpx); health_model separate from main model",
+      "openai": "Responses API (httpx); health_model separate from main model; smoke omits temperature",
       "local": "OpenAI-compatible Chat Completions"
     },
-    "secrets": "OPENAI_API_KEY / ANTHROPIC_API_KEY via env/.env only — never in YAML/UI/LOG",
-    "check_script": "python scripts/check_models.py [--live]"
+    "secrets": "process env > .env.local > .env — never in YAML/UI/LOG; .env.local gitignored; keys present this session",
+    "check_script": "python scripts/check_models.py [--live] [--router]",
+    "default_models": {
+      "anthropic": "claude-sonnet-5",
+      "anthropic_health": "claude-haiku-4-5-20251001",
+      "openai": "gpt-5.6-terra",
+      "openai_health": "gpt-5.6-luna",
+      "openai_high_optional": "gpt-5.6-sol"
+    }
   },
   "working": [
     "Python package layout under sai/",
@@ -178,7 +211,8 @@
     "Knowledge Lens prototype — K-002…1B VERIFIED PROTOTYPE",
     "Knowledge Intake Pipeline — K-003A VERIFIED (staging-first; Source-only bundle)",
     "Human UI localization — UI-I18N-001 VERIFIED (zh-TW + en; Knowledge presentation overlay)",
-    "ModelRouter Anthropic+OpenAI adapters — RUNTIME-001 IMPLEMENTED (external smoke UNVERIFIED this session)",
+    "ModelRouter Anthropic+OpenAI adapters — RUNTIME-001 PARTIAL (real API reached; billing blocks SAI_OK on both)",
+    "Sai Core conversation loop — RUNTIME-002 VERIFIED with MockProvider development fallback (CLI + HTTP seam)",
     "GitHub remote https://github.com/wade790720/sai.git"
   ],
   "partial": [
@@ -215,9 +249,10 @@
     "Electron / Tauri"
   ],
   "next_priorities": [
-    "RUNTIME-002 — Sai Core Conversation Loop (uses ModelRouter)",
-    "K-003B — AI Semantic Extraction Vertical Slice (can reuse providers)",
-    "Optional: run scripts/check_models.py --live when API keys are present",
+    "RUNTIME-003 — Runtime Event Stream (consume SaiCore on_state_change)",
+    "Add Anthropic + OpenAI API credits, then same SaiCore loop for live VERIFIED",
+    "Wire React AppShell to VITE_SAI_API local runtime (optional)",
+    "K-003B — AI Semantic Extraction Vertical Slice",
     "Keep Living Docs + LOG as mandatory handoff surface",
     "Do not build auth/SaaS to satisfy Kernel/Workspace abstraction"
   ]

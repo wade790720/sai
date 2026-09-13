@@ -17,7 +17,9 @@ from sai.models.schema import Capability, ModelRequest, ModelResponse, ProviderE
 from sai.models.secrets import get_api_key, redact
 
 DEFAULT_BASE_URL = "https://api.openai.com/v1"
-DEFAULT_MODEL = "gpt-4o-mini"
+DEFAULT_MODEL = "gpt-5.6-terra"
+DEFAULT_HEALTH_MODEL = "gpt-5.6-luna"
+DEFAULT_HIGH_MODEL = "gpt-5.6-sol"  # documented optional alias — not auto-selected
 SMOKE_PROMPT = "Reply with exactly: SAI_OK"
 
 
@@ -36,6 +38,7 @@ class OpenAIProvider(ModelProvider):
         self,
         model: str = DEFAULT_MODEL,
         *,
+        health_model: Optional[str] = None,
         api_key_env: str = "OPENAI_API_KEY",
         base_url: str = DEFAULT_BASE_URL,
         timeout: float = 60.0,
@@ -44,6 +47,7 @@ class OpenAIProvider(ModelProvider):
         transport: Optional[httpx.BaseTransport] = None,
     ) -> None:
         self.model = model
+        self.health_model = health_model or DEFAULT_HEALTH_MODEL
         self.api_key_env = api_key_env
         self.base_url = base_url.rstrip("/")
         self.timeout = timeout
@@ -185,13 +189,31 @@ class OpenAIProvider(ModelProvider):
                 latency_ms=latency_ms,
             )
         if r.status_code == 429:
+            # Distinguish quota exhaustion from transient rate limits when possible
+            code = ProviderErrorCode.RATE_LIMITED
+            msg = "rate limited"
+            try:
+                payload = r.json()
+                err = payload.get("error") or {}
+                err_code = str(err.get("code") or err.get("type") or "").lower()
+                err_msg = str(err.get("message") or "").lower()
+                if (
+                    "insufficient_quota" in err_code
+                    or "credit_balance" in err_code
+                    or "quota" in err_msg
+                    or "credit" in err_msg
+                ):
+                    code = ProviderErrorCode.PROVIDER_ERROR
+                    msg = redact(str(err.get("message") or "insufficient quota / credits"))
+            except Exception:  # noqa: BLE001
+                pass
             return ModelResponse(
                 text="",
                 provider=self.name,
                 model=model,
                 status="error",
-                error="rate limited",
-                error_code=ProviderErrorCode.RATE_LIMITED.value,
+                error=msg,
+                error_code=code.value,
                 latency_ms=latency_ms,
             )
         if r.status_code >= 400:
@@ -202,7 +224,11 @@ class OpenAIProvider(ModelProvider):
                 err = payload.get("error") or {}
                 msg = redact(str(err.get("message") or msg))
                 err_type = str(err.get("type") or err.get("code") or "").lower()
-                if "model" in err_type or "model" in msg.lower():
+                lower = msg.lower()
+                # Parameter rejection is not an unknown model id
+                if "unsupported parameter" in lower or "not supported with this model" in lower:
+                    code = ProviderErrorCode.PROVIDER_ERROR
+                elif "model" in err_type or ("model" in lower and "not found" in lower):
                     code = ProviderErrorCode.INVALID_MODEL
             except Exception:  # noqa: BLE001
                 pass
@@ -231,8 +257,13 @@ class OpenAIProvider(ModelProvider):
         )
 
     def smoke_check(self) -> ModelResponse:
+        """Minimal live health check using health_model (not main model).
+
+        Omit temperature — some OpenAI models (e.g. gpt-5.6-luna) reject it.
+        """
         return self.generate_request(
-            ModelRequest(prompt=SMOKE_PROMPT, max_tokens=16, temperature=0),
+            ModelRequest(prompt=SMOKE_PROMPT, max_tokens=16),
+            model=self.health_model,
         )
 
 
