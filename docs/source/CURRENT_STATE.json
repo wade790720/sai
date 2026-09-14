@@ -1,7 +1,7 @@
 {
-  "last_updated": "2026-09-14T15:10:00+08:00",
+  "last_updated": "2026-09-14T17:40:00+08:00",
   "spec_version": "0.3",
-  "phase": "Sai v0.3 — MVP-001 Persistent Runtime History + Minimal Memory Foundation",
+  "phase": "Sai v0.3 — MVP-002 Persistent Personal Context wired into runtime",
   "label": "IMPLEMENTATION STATE (not live runtime telemetry)",
   "status_vocabulary": {
     "DESIGNED": "Architecture/spec intent without claiming runtime maturity",
@@ -114,6 +114,11 @@
       "status": "verified",
       "maturity": "VERIFIED (schema + store only — no auto-population)",
       "note": "MVP-001: sai.runtime.memory.MemoryRecord {id,kind,created_at,source_run_ids,title,content,metadata,status}; kinds CASE|PATTERN|PROCEDURE. MemoryStore is append-only JSONL at data/memory/records/records.jsonl, get/list_recent/list_by_kind, safe against malformed lines, survives restart. SaiCore.memory is wired but nothing auto-creates records from runs (deferred to MVP-004). ConversationSession remains bounded in-memory only — never auto-persisted as MemoryRecord (explicit test)."
+    },
+    "personal-context": {
+      "status": "verified",
+      "maturity": "VERIFIED (declared only — inference is schema-only)",
+      "note": "MVP-002: sai.runtime.personal_context.PersonalContextItem {id, workspace_id, category∈PROFILE|PREFERENCE|VALUE|GOAL|PROJECT|CONSTRAINT|LANGUAGE, title, content, origin∈DECLARED|INFERRED, created_at, updated_at, status∈active|archived, provenance, confidence, supersedes, source_run_ids, metadata}. PersonalContextStore is append-only JSONL at data/context/items.jsonl (last-row-per-id replay = current state; edit/delete both append, never rewrite). GET/POST /v1/context, PATCH|DELETE /v1/context/{id}. Wired into ContextAssembler via a deterministic bounded selector (no embeddings, <=8 items / 1200 chars, LANGUAGE always-relevant, CONSTRAINT high baseline, PROJECT overlap-weighted) — selected item IDs+categories recorded on CORE_CONTEXT_ASSEMBLED RuntimeEvent and in run_summary() (personal_context_used), never full content. Proven with a real process kill+restart and a real Qwen A/B: identical question answered generically without context, explicitly cited the declared CONSTRAINT/PREFERENCE/GOAL and refused a large redesign with context present. INFERRED origin accepted by the schema but nothing auto-creates one."
     },
     "architecture-live-visualization": {
       "status": "not-implemented",
@@ -414,7 +419,8 @@
     "Provider Keys Settings — RUNTIME-KEYS-001 VERIFIED local seam (/settings → .env.local)",
     "Kimi K3 + Llama 4 Scout adapters — IMPLEMENTED (keys required; free-tier friendly hosts)",
     "GitHub remote https://github.com/wade790720/sai.git",
-    "Persistent Runtime History + Minimal Memory Foundation — MVP-001 VERIFIED (startup restoration, GET /v1/runs, MemoryRecord CASE/PATTERN/PROCEDURE store, real kill+restart acceptance incl. live Qwen)"
+    "Persistent Runtime History + Minimal Memory Foundation — MVP-001 VERIFIED (startup restoration, GET /v1/runs, MemoryRecord CASE/PATTERN/PROCEDURE store, real kill+restart acceptance incl. live Qwen)",
+    "Persistent Personal Context — MVP-002 VERIFIED (declared PersonalContextItem store, /v1/context CRUD, bounded deterministic selector wired into ContextAssembler, context trace on RuntimeEvent + run_summary, real kill+restart and real Qwen A/B acceptance both passed)"
   ],
   "partial": [
     "Knowledge Ingestion overall (K-003A done; K-003B extraction pending)",
@@ -450,7 +456,7 @@
     "Electron / Tauri"
   ],
   "next_priorities": [
-    "MVP-002 — Personal Context (explicitly NOT started by MVP-001; do not begin without direction)",
+    "MVP-003 — Knowledge → Runtime Retrieval (explicitly NOT started by MVP-002; do not begin without direction)",
     "CORE-UI-001 retry — Sai Core live UI with design-led visual (previous functional pass rejected)",
     "SELF-001 — Safe Self Review & Adjustment Proposal",
     "Add Anthropic + OpenAI API credits for live VERIFIED cloud conversation",

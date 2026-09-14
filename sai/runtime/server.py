@@ -40,6 +40,7 @@ def get_core() -> SaiCore:
             events=pub,
             persist_events=True,
             persist_memory=True,
+            persist_personal_context=True,
         )
     return _CORE
 
@@ -58,7 +59,7 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
 
     def _cors(self) -> None:
         self.send_header("Access-Control-Allow-Origin", "*")
-        self.send_header("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
+        self.send_header("Access-Control-Allow-Methods", "GET, POST, PATCH, DELETE, OPTIONS")
         self.send_header("Access-Control-Allow-Headers", "Content-Type")
 
     def _json(self, code: int, payload: dict[str, Any]) -> None:
@@ -129,6 +130,18 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
             self._json(200, {"ok": True, "count": len(runs), "runs": runs})
             return
 
+        if path in ("/v1/context", "/context"):
+            category = (qs.get("category") or [None])[0]
+            if category:
+                items = core.personal_context.list_by_category(category)
+            else:
+                items = core.personal_context.list_active()
+            self._json(
+                200,
+                {"ok": True, "count": len(items), "items": [i.to_safe_dict() for i in items]},
+            )
+            return
+
         self._json(404, {"ok": False, "error": "not_found"})
 
     def do_POST(self) -> None:  # noqa: N802
@@ -169,6 +182,20 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
             )
             return
 
+        if path in ("/v1/context", "/context"):
+            item = core.personal_context.create(
+                category=str(data.get("category") or "PREFERENCE"),
+                title=str(data.get("title") or ""),
+                content=str(data.get("content") or ""),
+                origin=str(data.get("origin") or "DECLARED"),
+                provenance=str(data.get("provenance") or "manual"),
+                workspace_id=str(data.get("workspace_id") or "workspace.local-default"),
+                confidence=data.get("confidence"),
+                metadata=dict(data.get("metadata") or {}),
+            )
+            self._json(200, {"ok": True, "item": item.to_safe_dict()})
+            return
+
         if path in ("/v1/session/clear", "/session/clear"):
             core.clear_session()
             self._json(200, {"ok": True, "conversation_turns": 0})
@@ -192,6 +219,45 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
 
         self._json(404, {"ok": False, "error": "not_found"})
 
+    def do_PATCH(self) -> None:  # noqa: N802
+        path = urlparse(self.path).path
+        core = get_core()
+        data = self._read_json()
+
+        if path.startswith("/v1/context/") or path.startswith("/context/"):
+            prefix = "/v1/context/" if path.startswith("/v1/context/") else "/context/"
+            item_id = path[len(prefix):]
+            try:
+                item = core.personal_context.update_supersede(
+                    item_id,
+                    title=data.get("title"),
+                    content=data.get("content"),
+                    category=data.get("category"),
+                    metadata=data.get("metadata"),
+                )
+                self._json(200, {"ok": True, "item": item.to_safe_dict()})
+            except KeyError:
+                self._json(404, {"ok": False, "error": "not_found"})
+            return
+
+        self._json(404, {"ok": False, "error": "not_found"})
+
+    def do_DELETE(self) -> None:  # noqa: N802
+        path = urlparse(self.path).path
+        core = get_core()
+
+        if path.startswith("/v1/context/") or path.startswith("/context/"):
+            prefix = "/v1/context/" if path.startswith("/v1/context/") else "/context/"
+            item_id = path[len(prefix):]
+            item = core.personal_context.deactivate(item_id)
+            if item is None:
+                self._json(404, {"ok": False, "error": "not_found"})
+            else:
+                self._json(200, {"ok": True, "item": item.to_safe_dict()})
+            return
+
+        self._json(404, {"ok": False, "error": "not_found"})
+
 
 def serve(host: str = "127.0.0.1", port: int = 8787, *, prefer_mock: bool = False) -> None:
     global _CORE
@@ -202,13 +268,15 @@ def serve(host: str = "127.0.0.1", port: int = 8787, *, prefer_mock: bool = Fals
         events=pub,
         persist_events=True,
         persist_memory=True,
+        persist_personal_context=True,
     )
     httpd = ThreadingHTTPServer((host, port), SaiRuntimeHandler)
     print(f"Sai Core runtime listening on http://{host}:{port}")
     print(f"prefer_mock={prefer_mock}  (set provider via POST /v1/chat body)")
     print(
         "Endpoints: GET /v1/status  GET|POST /v1/providers/keys  GET /v1/events  "
-        "GET /v1/runs  GET /v1/runs/{id}/summary  POST /v1/chat"
+        "GET /v1/runs  GET /v1/runs/{id}/summary  POST /v1/chat  "
+        "GET|POST /v1/context  PATCH|DELETE /v1/context/{id}"
     )
     try:
         httpd.serve_forever()

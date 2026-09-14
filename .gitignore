@@ -27,6 +27,10 @@ data/outcomes/*
 !data/outcomes/.gitkeep
 data/knowledge/staging/**
 !data/knowledge/staging/.gitkeep
+data/memory/records/*
+!data/memory/records/.gitkeep
+data/context/*
+!data/context/.gitkeep
 # Keep memory schema but ignore runtime DB dumps if needed
 *.db
 *.db-journal

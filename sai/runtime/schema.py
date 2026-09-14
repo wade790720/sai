@@ -92,6 +92,7 @@ class SaiRun:
     timing_ms: Optional[float] = None
     state_trace: list[str] = field(default_factory=list)
     metadata: dict[str, Any] = field(default_factory=dict)
+    personal_context_used: list[str] = field(default_factory=list)
 
     def to_safe_dict(self) -> dict[str, Any]:
         from sai.models.secrets import scrub_secrets

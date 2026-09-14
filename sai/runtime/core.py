@@ -13,6 +13,7 @@ from sai.runtime.classify import classify_capability
 from sai.runtime.context import ContextAssembler
 from sai.runtime.events import EntityRef, RuntimeEventType
 from sai.runtime.memory import MemoryStore
+from sai.runtime.personal_context import PersonalContextStore
 from sai.runtime.schema import (
     RuntimeState,
     SaiRequest,
@@ -46,6 +47,8 @@ class SaiCore:
         persist_events: bool = False,
         memory: Optional[MemoryStore] = None,
         persist_memory: bool = False,
+        personal_context: Optional[PersonalContextStore] = None,
+        persist_personal_context: bool = False,
     ) -> None:
         if development_mode is None:
             development_mode = os.environ.get("SAI_DEV_MODE", "1").strip() not in {
@@ -56,7 +59,12 @@ class SaiCore:
             }
         self.router = router or ModelRouter()
         self.session = session or ConversationSession()
-        self.assembler = assembler or ContextAssembler()
+        self.personal_context = (
+            personal_context
+            if personal_context is not None
+            else PersonalContextStore(persist=persist_personal_context)
+        )
+        self.assembler = assembler or ContextAssembler(personal_context=self.personal_context)
         self.development_mode = bool(development_mode)
         self.prefer_mock = prefer_mock
         self.allow_fallback = allow_fallback
@@ -146,6 +154,7 @@ class SaiCore:
             )
 
             assembled = self.assembler.assemble(request, self.session)
+            run.personal_context_used = list(assembled.personal_context_ids)
             self._emit_event(
                 run,
                 RuntimeEventType.CORE_CONTEXT_ASSEMBLED,
@@ -154,6 +163,8 @@ class SaiCore:
                 recent_turn_count=assembled.recent_turn_count,
                 selected_context_included=assembled.selected_context_included,
                 prompt_chars=len(assembled.prompt),
+                personal_context_ids=assembled.personal_context_ids,
+                personal_context_categories=assembled.personal_context_categories,
             )
 
             self._emit_state(
@@ -400,7 +411,12 @@ class SaiCore:
                 development_fallback=False,
                 errors=list(run.errors),
                 warnings=warnings,
-                metadata=scrub_secrets({"error_code": model_resp.error_code}),
+                metadata=scrub_secrets(
+                    {
+                        "error_code": model_resp.error_code,
+                        "personal_context_used": run.personal_context_used,
+                    }
+                ),
                 run=run,
             )
 
@@ -483,6 +499,7 @@ class SaiCore:
                     "latency_ms": model_resp.latency_ms,
                     "usage": model_resp.usage,
                     "development_fallback": development_fallback,
+                    "personal_context_used": run.personal_context_used,
                 }
             ),
             run=run,
@@ -538,6 +555,7 @@ class SaiCore:
                 "last_event_type": derived.get("last_event_type"),
                 "runtime_history": self.events.store.stats(),
                 "memory_store": self.memory.stats(),
+                "personal_context": self.personal_context.stats(),
             }
         )
 

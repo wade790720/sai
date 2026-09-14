@@ -381,5 +381,22 @@
       "MVP-002 (Personal Context), Knowledge retrieval, and SELF-001 remain out of scope and were not started"
     ],
     "area": "runtime"
+  },
+  {
+    "id": "ADR-027",
+    "title": "Personal Context is declared Workspace data, kept as its own append-only store, selected deterministically into ContextAssembler — never merged into SaiIdentity",
+    "status": "accepted",
+    "date": "2026-09-14",
+    "spec_version": "0.3",
+    "context": "MVP-002 needed Sai to answer differently once it knows declared facts about the user/Workspace (preferences, goals, active project, constraints, language) without hardcoding any of it into Kernel logic (SPEC.yaml kernel_workspace_boundary: PERSONAL DATA MUST NEVER BECOME KERNEL LOGIC). It also needed to avoid two failure modes: (a) silently inferring and persisting context from ordinary conversation, and (b) dumping every declared item into every prompt regardless of relevance or cost.",
+    "decision": "Introduce sai.runtime.personal_context.PersonalContextItem — typed, category-bounded (PROFILE/PREFERENCE/VALUE/GOAL/PROJECT/CONSTRAINT/LANGUAGE), origin-tracked (DECLARED fully supported; INFERRED accepted by schema but never auto-created), provenance-tracked — in its own append-only JSONL store (data/context/items.jsonl, current state = latest row per id; edit = archive old row + create a new item with supersedes; delete = tombstone via a new archived row — no line is ever rewritten). ContextAssembler gained a deterministic, explainable, embeddings-free selector (LANGUAGE always-relevant, CONSTRAINT high baseline, PROJECT overlap-weighted, everything else by keyword overlap; bounded to <=8 items / 1200 chars) and renders selected items as a separate prompt block, never concatenated into the SaiIdentity system prompt. Selected item IDs and categories (never content) are recorded on the existing CORE_CONTEXT_ASSEMBLED RuntimeEvent and surfaced in run_summary() as personal_context_used — extending existing runtime event semantics rather than creating a parallel trace mechanism.",
+    "consequences": [
+      "A live Sai runtime demonstrably answers differently with vs. without declared context — proven with a real Qwen A/B on the same question: without context Qwen asked what 'Sai' even was; with context it explicitly cited the declared CONSTRAINT/PREFERENCE/GOAL and refused a large UI redesign",
+      "PersonalContextStore mirrors MemoryStore's persist=False-by-default construction (mirrors persist_events/persist_memory) so bare SaiCore()/tests never silently touch real Workspace data; sai/runtime/server.py explicitly opts into persist_personal_context=True for the real runtime",
+      "safe_status() exposes personal_context.active_items as a count only — no titles, no content, no paths",
+      "Closed a real gap while implementing this: .gitignore did not cover data/memory/ or data/context/ at all — genuinely personal data could have been committed by a careless `git add -A`. Added data/memory/records/* and data/context/* ignore rules (with .gitkeep, matching the existing data/events/ pattern)",
+      "Knowledge retrieval, automatic inference, Self Model, and Learning remain out of scope and were not started"
+    ],
+    "area": "runtime"
   }
 ]

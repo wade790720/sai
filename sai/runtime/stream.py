@@ -256,6 +256,8 @@ class RuntimeEventPublisher:
         development_fallback = False
         errors: list[str] = []
         latency_ms = None
+        personal_context_used: list[str] = []
+        personal_context_categories: list[str] = []
         request_id = events[0].request_id if events else None
         started_at = events[0].timestamp if events else None
         completed_at = None
@@ -278,6 +280,9 @@ class RuntimeEventPublisher:
                 providers_attempted.append(str(m["provider"]))
             if ev.event_type == RuntimeEventType.CORE_CAPABILITY_SELECTED.value:
                 capability = m.get("capability")
+            if ev.event_type == RuntimeEventType.CORE_CONTEXT_ASSEMBLED.value:
+                personal_context_used = list(m.get("personal_context_ids") or [])
+                personal_context_categories = list(m.get("personal_context_categories") or [])
             if ev.event_type == RuntimeEventType.MODEL_REQUEST_COMPLETED.value:
                 final_provider = m.get("provider")
                 final_model = m.get("model")
@@ -312,6 +317,8 @@ class RuntimeEventPublisher:
                 "started_at": started_at,
                 "completed_at": completed_at,
                 "final_status": final_status,
+                "personal_context_used": personal_context_used,
+                "personal_context_categories": personal_context_categories,
                 "event_sequence": [e.event_type for e in events],
                 "event_count": len(events),
             }
