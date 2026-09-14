@@ -23,11 +23,20 @@ from sai.models.provider_keys import list_key_status, save_keys
 from sai.models.secrets import scrub_secrets
 from sai.runtime.core import SaiCore
 from sai.runtime.knowledge_retriever import KnowledgeRetriever
+from sai.runtime.personal_context import DEFAULT_WORKSPACE_ID
 from sai.runtime.schema import SaiRequest, SelectedContext
 from sai.runtime.stream import get_default_publisher
 
 _CORE: Optional[SaiCore] = None
 _BOUND_PORT: Optional[int] = None
+
+
+def _active_workspace_id() -> str:
+    """Which Workspace this runtime process serves — one runtime, one active
+    Workspace (FOUNDATION-CORR-001 §1 convention). Override for a dedicated
+    acceptance/demo run without touching workspace.local-default; defaults
+    unchanged for ordinary local use."""
+    return os.environ.get("SAI_WORKSPACE_ID", "").strip() or DEFAULT_WORKSPACE_ID
 
 # Localhost-only trust model (FOUNDATION-CORR-001 §18): this server binds to
 # 127.0.0.1 by default and is meant only for a local UI dev server talking to
@@ -63,6 +72,7 @@ def get_core() -> SaiCore:
             persist_proposals=True,
             persist_personal_context=True,
             persist_knowledge=True,
+            workspace_id=_active_workspace_id(),
         )
     return _CORE
 
@@ -543,6 +553,7 @@ def serve(host: str = "127.0.0.1", port: int = 8787, *, prefer_mock: bool = Fals
         persist_proposals=True,
         persist_personal_context=True,
         persist_knowledge=True,
+        workspace_id=_active_workspace_id(),
     )
     httpd = ThreadingHTTPServer((host, port), SaiRuntimeHandler)
     print(f"Sai Core runtime listening on http://{host}:{port}")
