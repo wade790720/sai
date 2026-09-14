@@ -346,6 +346,7 @@ class RuntimeEventPublisher:
         knowledge_used: list[str] = []
         knowledge_sources_used: list[str] = []
         knowledge_types_used: list[str] = []
+        memory_used: list[dict[str, Any]] = []
         request_id = events[0].request_id if events else None
         started_at = events[0].timestamp if events else None
         completed_at = None
@@ -374,6 +375,7 @@ class RuntimeEventPublisher:
                 knowledge_used = list(m.get("knowledge_used") or [])
                 knowledge_sources_used = list(m.get("knowledge_sources_used") or [])
                 knowledge_types_used = list(m.get("knowledge_types_used") or [])
+                memory_used = list(m.get("memory_used") or [])
             if ev.event_type == RuntimeEventType.MODEL_REQUEST_COMPLETED.value:
                 final_provider = m.get("provider")
                 final_model = m.get("model")
@@ -413,6 +415,7 @@ class RuntimeEventPublisher:
                 "knowledge_used": knowledge_used,
                 "knowledge_sources_used": knowledge_sources_used,
                 "knowledge_types_used": knowledge_types_used,
+                "memory_used": memory_used,
                 "event_sequence": [e.event_type for e in events],
                 "event_count": len(events),
                 "history_integrity": integrity,

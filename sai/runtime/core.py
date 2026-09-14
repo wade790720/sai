@@ -14,7 +14,9 @@ from sai.runtime.context import ContextAssembler
 from sai.knowledge.workspace_store import WorkspaceKnowledgeStore
 from sai.runtime.events import EntityRef, RuntimeEventType
 from sai.runtime.knowledge_retriever import KnowledgeRetriever
+from sai.runtime import learning
 from sai.runtime.memory import MemoryStore
+from sai.runtime.outcome import OutcomeRecord, OutcomeStore
 from sai.runtime.personal_context import DEFAULT_WORKSPACE_ID, PersonalContextStore
 from sai.runtime.schema import (
     RuntimeState,
@@ -79,6 +81,8 @@ class SaiCore:
         persist_events: bool = False,
         memory: Optional[MemoryStore] = None,
         persist_memory: bool = False,
+        outcomes: Optional[OutcomeStore] = None,
+        persist_outcomes: bool = False,
         personal_context: Optional[PersonalContextStore] = None,
         persist_personal_context: bool = False,
         knowledge: Optional[WorkspaceKnowledgeStore] = None,
@@ -101,9 +105,11 @@ class SaiCore:
         )
         self.knowledge = knowledge if knowledge is not None else WorkspaceKnowledgeStore(persist=persist_knowledge)
         self.workspace_id = workspace_id
+        self.memory = memory if memory is not None else MemoryStore(persist=persist_memory)
         self.assembler = assembler or ContextAssembler(
             personal_context=self.personal_context,
             knowledge_retriever=KnowledgeRetriever(self.knowledge),
+            memory=self.memory,
             workspace_id=self.workspace_id,
         )
         self.development_mode = bool(development_mode)
@@ -111,7 +117,7 @@ class SaiCore:
         self.allow_fallback = allow_fallback
         self._on_state_change = on_state_change
         self.events = events if events is not None else RuntimeEventPublisher(persist=persist_events)
-        self.memory = memory if memory is not None else MemoryStore(persist=persist_memory)
+        self.outcomes = outcomes if outcomes is not None else OutcomeStore(persist=persist_outcomes)
         self.state = RuntimeState.IDLE
         self.last_run: Optional[SaiRun] = None
         # Runtime identity (FOUNDATION-CORR-001 §19) — lets a reviewer tell
@@ -206,6 +212,7 @@ class SaiCore:
             run.knowledge_sources_used = list(assembled.knowledge_sources_used)
             run.knowledge_types_used = list(assembled.knowledge_types_used)
             run.knowledge_basis = list(assembled.knowledge_basis)
+            run.memory_used = list(assembled.memory_used)
             self._emit_event(
                 run,
                 RuntimeEventType.CORE_CONTEXT_ASSEMBLED,
@@ -219,6 +226,7 @@ class SaiCore:
                 knowledge_used=assembled.knowledge_used,
                 knowledge_sources_used=assembled.knowledge_sources_used,
                 knowledge_types_used=assembled.knowledge_types_used,
+                memory_used=assembled.memory_used,
             )
 
             self._emit_state(
@@ -470,6 +478,7 @@ class SaiCore:
                         "error_code": model_resp.error_code,
                         "personal_context_used": run.personal_context_used,
                         "knowledge_basis": run.knowledge_basis,
+                        "memory_used": run.memory_used,
                     }
                 ),
                 run=run,
@@ -556,6 +565,7 @@ class SaiCore:
                     "development_fallback": development_fallback,
                     "personal_context_used": run.personal_context_used,
                     "knowledge_basis": run.knowledge_basis,
+                    "memory_used": run.memory_used,
                 }
             ),
             run=run,
@@ -611,6 +621,7 @@ class SaiCore:
                 "last_event_type": derived.get("last_event_type"),
                 "runtime_history": {**self.events.store.stats(), **self.events.integrity_summary()},
                 "memory_store": self.memory.stats(),
+                "outcomes": self.outcomes.stats(),
                 "personal_context": self.personal_context.stats(),
                 "workspace_knowledge": self.knowledge.stats(),
                 "runtime_identity": {
@@ -635,3 +646,80 @@ class SaiCore:
     def list_runs(self, limit: int = 20) -> list[dict[str, Any]]:
         """Compact, safe summaries of recent runs — history drill-down stays at run_summary()."""
         return self.events.list_runs(limit)
+
+    # --- MVP-004: Outcome capture -> trust-gated Case/Pattern learning -----
+
+    def record_outcome(
+        self,
+        run_id: str,
+        *,
+        outcome_type: str,
+        feedback: str = "",
+        result: Optional[str] = None,
+        rating: Optional[float] = None,
+        user_confirmed: bool = False,
+        metadata: Optional[dict[str, Any]] = None,
+    ) -> dict[str, Any]:
+        """Persist an Outcome for `run_id`, then attempt trust-gated learning.
+
+        The Outcome is always stored, even when the run's history turns out
+        to be untrustworthy — only learning generation (CASE/PATTERN) stops
+        in that case (MVP-004 §4/§21).
+        """
+        outcome_type = str(outcome_type).strip().upper() or "SUCCESS"
+        record = OutcomeRecord(
+            run_id=run_id,
+            workspace_id=self.workspace_id,
+            outcome_type=outcome_type,
+            result=result if result is not None else outcome_type,
+            feedback=feedback or "",
+            rating=rating,
+            user_confirmed=bool(user_confirmed),
+            metadata=dict(metadata or {}),
+        )
+        self.outcomes.append(record)  # PersistenceError propagates — caller must not report false success
+
+        history = self.events.history_integrity(run_id)
+        trustworthy = history["status"] == "COMPLETE"
+        run_summary = self.events.run_summary(run_id) if trustworthy else {}
+        result_payload = learning.generate_learning_from_outcome(
+            outcome=record,
+            trustworthy=trustworthy,
+            history_status=history["status"],
+            run_summary=run_summary,
+            memory=self.memory,
+        )
+        return {"outcome": record.to_safe_dict(), **result_payload}
+
+    def get_outcome(self, run_id: str) -> Optional[dict[str, Any]]:
+        record = self.outcomes.get_latest_for_run(run_id)
+        return record.to_safe_dict() if record else None
+
+    def list_outcomes(self, limit: int = 20) -> list[dict[str, Any]]:
+        return [o.to_safe_dict() for o in self.outcomes.list_recent(limit)]
+
+    def confirm_memory(self, record_id: str, status: str) -> dict[str, Any]:
+        """MVP-004 §16 — the only allowed status transition seam. Raises
+        KeyError (not found) / ValueError (bad status or kind); caller maps
+        those to 404/400."""
+        record = learning.confirm_or_reject_memory(self.memory, record_id, status)
+        return record.to_safe_dict()
+
+    def create_procedure_candidate(
+        self,
+        *,
+        title: str,
+        content: str,
+        evidence_case_ids: list[str],
+        metadata: Optional[dict[str, Any]] = None,
+    ) -> dict[str, Any]:
+        """MVP-004 §10 — explicit, minimal seam. Never invoked automatically."""
+        record = learning.create_procedure_candidate(
+            memory=self.memory,
+            workspace_id=self.workspace_id,
+            title=title,
+            content=content,
+            evidence_case_ids=evidence_case_ids,
+            metadata=metadata,
+        )
+        return record.to_safe_dict()

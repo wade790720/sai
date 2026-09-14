@@ -99,6 +99,8 @@ class SaiRun:
     knowledge_sources_used: list[str] = field(default_factory=list)
     knowledge_types_used: list[str] = field(default_factory=list)
     knowledge_basis: list[dict[str, Any]] = field(default_factory=list)
+    # Learned Experience refs — {id, kind, status} only (MVP-004 §17).
+    memory_used: list[dict[str, Any]] = field(default_factory=list)
 
     def to_safe_dict(self) -> dict[str, Any]:
         from sai.models.secrets import scrub_secrets

@@ -58,6 +58,7 @@ def get_core() -> SaiCore:
             events=pub,
             persist_events=True,
             persist_memory=True,
+            persist_outcomes=True,
             persist_personal_context=True,
             persist_knowledge=True,
         )
@@ -150,6 +151,21 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
         if path.startswith("/v1/runs/") and path.endswith("/summary"):
             run_id = path[len("/v1/runs/") : -len("/summary")]
             self._json(200, {"ok": True, "summary": core.run_summary(run_id)})
+            return
+
+        if path.startswith("/v1/runs/") and path.endswith("/outcome"):
+            run_id = path[len("/v1/runs/") : -len("/outcome")]
+            outcome = core.get_outcome(run_id)
+            if outcome is None:
+                self._json(404, {"ok": False, "error": "not_found"})
+            else:
+                self._json(200, {"ok": True, "outcome": outcome})
+            return
+
+        if path in ("/v1/outcomes", "/outcomes"):
+            limit = int((qs.get("limit") or ["20"])[0])
+            items = core.list_outcomes(limit)
+            self._json(200, {"ok": True, "count": len(items), "outcomes": items})
             return
 
         if path in ("/v1/runs", "/runs"):
@@ -340,6 +356,41 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
             )
             return
 
+        if path.startswith("/v1/runs/") and path.endswith("/outcome"):
+            run_id = path[len("/v1/runs/") : -len("/outcome")]
+            try:
+                result = core.record_outcome(
+                    run_id,
+                    outcome_type=str(data.get("outcome_type") or "SUCCESS"),
+                    feedback=str(data.get("feedback") or ""),
+                    result=data.get("result"),
+                    rating=data.get("rating"),
+                    user_confirmed=bool(data.get("user_confirmed")),
+                    metadata=dict(data.get("metadata") or {}),
+                )
+            except PersistenceError as exc:
+                self._json(500, {"ok": False, "error": str(exc), "durable": False})
+                return
+            self._json(200, {"ok": True, **result})
+            return
+
+        if path in ("/v1/memory/procedure", "/memory/procedure"):
+            try:
+                item = core.create_procedure_candidate(
+                    title=str(data.get("title") or ""),
+                    content=str(data.get("content") or ""),
+                    evidence_case_ids=list(data.get("evidence_case_ids") or []),
+                    metadata=dict(data.get("metadata") or {}),
+                )
+            except (ValueError, KeyError) as exc:
+                self._json(400, {"ok": False, "error": str(exc)})
+                return
+            except PersistenceError as exc:
+                self._json(500, {"ok": False, "error": str(exc), "durable": False})
+                return
+            self._json(200, {"ok": True, "item": item})
+            return
+
         if path in ("/v1/session/clear", "/session/clear"):
             core.clear_session()
             self._json(200, {"ok": True, "conversation_turns": 0})
@@ -386,6 +437,18 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
                 self._json(500, {"ok": False, "error": str(exc), "durable": False})
             return
 
+        if path.startswith("/v1/memory/") or path.startswith("/memory/"):
+            prefix = "/v1/memory/" if path.startswith("/v1/memory/") else "/memory/"
+            item_id = path[len(prefix):]
+            try:
+                item = core.confirm_memory(item_id, str(data.get("status") or ""))
+                self._json(200, {"ok": True, "item": item})
+            except KeyError:
+                self._json(404, {"ok": False, "error": "not_found"})
+            except ValueError as exc:
+                self._json(400, {"ok": False, "error": str(exc)})
+            return
+
         self._json(404, {"ok": False, "error": "not_found"})
 
     def do_DELETE(self) -> None:  # noqa: N802
@@ -419,6 +482,7 @@ def serve(host: str = "127.0.0.1", port: int = 8787, *, prefer_mock: bool = Fals
         events=pub,
         persist_events=True,
         persist_memory=True,
+        persist_outcomes=True,
         persist_personal_context=True,
         persist_knowledge=True,
     )
@@ -430,7 +494,9 @@ def serve(host: str = "127.0.0.1", port: int = 8787, *, prefer_mock: bool = Fals
         "GET /v1/runs  GET /v1/runs/{id}/summary  POST /v1/chat  "
         "GET|POST /v1/context  PATCH|DELETE /v1/context/{id}  "
         "GET /v1/knowledge  GET /v1/knowledge/search  POST /v1/knowledge/import  "
-        "POST /v1/knowledge/{run_id}/activate"
+        "POST /v1/knowledge/{run_id}/activate  "
+        "GET|POST /v1/runs/{run_id}/outcome  GET /v1/outcomes  "
+        "PATCH /v1/memory/{id}  POST /v1/memory/procedure"
     )
     try:
         httpd.serve_forever()

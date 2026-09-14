@@ -14,7 +14,7 @@ from __future__ import annotations
 
 import json
 import threading
-from dataclasses import asdict, dataclass, field
+from dataclasses import asdict, dataclass, field, replace
 from datetime import datetime, timezone
 from enum import Enum
 from pathlib import Path
@@ -25,6 +25,7 @@ from sai.errors import PersistenceError
 from sai.models.secrets import scrub_secrets
 from sai.paths import get_sai_root
 from sai.jsonl_store import read_jsonl_safe
+from sai.runtime.personal_context import DEFAULT_WORKSPACE_ID
 
 
 def _utcnow() -> str:
@@ -46,6 +47,11 @@ class MemoryRecord:
     id: str = field(default_factory=new_memory_id)
     kind: str = MemoryRecordKind.CASE.value
     created_at: str = field(default_factory=_utcnow)
+    # MVP-004 §12: learning must be workspace-safe — a CASE/PATTERN/PROCEDURE
+    # from one Workspace must never participate in another's retrieval or
+    # pattern grouping. First-class field (not metadata-only) so every call
+    # site is forced to reason about it, same discipline as PersonalContextItem.
+    workspace_id: str = DEFAULT_WORKSPACE_ID
     source_run_ids: list[str] = field(default_factory=list)
     title: str = ""
     content: str = ""
@@ -67,6 +73,7 @@ def _row_to_record(row: dict[str, Any]) -> Optional[MemoryRecord]:
             id=str(row["id"]),
             kind=str(row["kind"]),
             created_at=str(row["created_at"]),
+            workspace_id=str(row.get("workspace_id") or DEFAULT_WORKSPACE_ID),
             source_run_ids=list(row.get("source_run_ids") or []),
             title=str(row["title"]),
             content=str(row["content"]),
@@ -148,15 +155,28 @@ class MemoryStore:
         with self._lock:
             return self._by_id.get(record_id)
 
-    def list_recent(self, limit: int = 20) -> list[MemoryRecord]:
+    def list_recent(self, limit: int = 20, *, workspace_id: Optional[str] = None) -> list[MemoryRecord]:
         with self._lock:
-            ids = self._order[-limit:]
-            return [self._by_id[i] for i in reversed(ids)]
+            records = [self._by_id[i] for i in reversed(self._order)]
+        if workspace_id:
+            records = [r for r in records if r.workspace_id == workspace_id]
+        return records[:limit]
 
-    def list_by_kind(self, kind: str, limit: int = 20) -> list[MemoryRecord]:
+    def list_by_kind(self, kind: str, *, workspace_id: Optional[str] = None, limit: int = 20) -> list[MemoryRecord]:
         with self._lock:
             matches = [self._by_id[i] for i in reversed(self._order) if self._by_id[i].kind == kind]
-            return matches[:limit]
+        if workspace_id:
+            matches = [r for r in matches if r.workspace_id == workspace_id]
+        return matches[:limit]
+
+    def update_status(self, record_id: str, new_status: str) -> MemoryRecord:
+        """Status transition = a new row for the same id (last write wins on
+        replay) — never rewrites a previous line, same discipline as
+        PersonalContextStore.update_supersede()."""
+        old = self.get(record_id)
+        if old is None:
+            raise KeyError(record_id)
+        return self.append(replace(old, status=new_status))
 
     def count(self) -> int:
         with self._lock:

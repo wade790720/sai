@@ -1,7 +1,7 @@
 {
-  "last_updated": "2026-09-14T22:30:00+08:00",
+  "last_updated": "2026-09-14T19:20:00+08:00",
   "spec_version": "0.3",
-  "phase": "Sai v0.3 — FOUNDATION-CORR-002: durable Runtime History integrity now survives restart, independent of execution status",
+  "phase": "Sai v0.3 — MVP-004: Outcome Capture -> trust-gated Case/Pattern learning, retrieved back into the runtime as Learned Experience",
   "label": "IMPLEMENTATION STATE (not live runtime telemetry)",
   "status_vocabulary": {
     "DESIGNED": "Architecture/spec intent without claiming runtime maturity",
@@ -53,7 +53,7 @@
     },
     "learning-engine": {
       "status": "partial",
-      "note": "DecisionRecord + stats; no auto outcome inference"
+      "note": "LEGACY, not the SaiCore pipeline: sai.core.learning_engine.LearningEngine + sai.core.memory_manager.MemoryManager (DecisionRecord/episodic SQLite+JSONL under data/memory/sai_memory.db + data/events/episodes.jsonl) predate RUNTIME-002/003 and are not wired into SaiCore. MVP-004's actual Outcome->Case->Pattern/Procedure learning path is sai.runtime.outcome + sai.runtime.learning (see outcome-capture/case-learning/pattern-candidate/learned-memory-runtime) — deliberately did not reuse or extend this legacy module."
     },
     "model-router": {
       "status": "verified",
@@ -117,8 +117,33 @@
     },
     "memory-record-store": {
       "status": "verified",
-      "maturity": "VERIFIED (schema + store only — no auto-population)",
-      "note": "MVP-001: sai.runtime.memory.MemoryRecord {id,kind,created_at,source_run_ids,title,content,metadata,status}; kinds CASE|PATTERN|PROCEDURE. MemoryStore is append-only JSONL at data/memory/records/records.jsonl, get/list_recent/list_by_kind, safe against malformed lines, survives restart. SaiCore.memory is wired but nothing auto-creates records from runs (deferred to MVP-004). ConversationSession remains bounded in-memory only — never auto-persisted as MemoryRecord (explicit test). FOUNDATION-CORR-001: append() now raises PersistenceError on a genuine durable-write failure instead of swallowing it."
+      "maturity": "VERIFIED (schema + store, now workspace-scoped and auto-populated by MVP-004)",
+      "note": "MVP-001: sai.runtime.memory.MemoryRecord {id,kind,created_at,source_run_ids,title,content,metadata,status}; kinds CASE|PATTERN|PROCEDURE. MemoryStore is append-only JSONL at data/memory/records/records.jsonl, get/list_recent/list_by_kind, safe against malformed lines, survives restart. FOUNDATION-CORR-001: append() raises PersistenceError on a genuine durable-write failure instead of swallowing it. MVP-004 added a first-class workspace_id field (was implicit), list_recent()/list_by_kind() now accept an optional workspace_id filter, and MemoryStore.update_status() (append a new row for the same id — same last-write-wins discipline as PersonalContextStore.update_supersede) backs the confirm/reject seam. ConversationSession remains bounded in-memory only — never auto-persisted as MemoryRecord."
+    },
+    "outcome-capture": {
+      "status": "verified",
+      "maturity": "VERIFIED",
+      "note": "MVP-004: sai.runtime.outcome.OutcomeRecord {id,run_id,created_at,workspace_id,outcome_type∈SUCCESS|FAILURE|PARTIAL|REJECTED|ACCEPTED|CORRECTED,result,feedback,rating,user_confirmed,metadata} in its own append-only JSONL store (data/outcomes/outcomes.jsonl, malformed-line-safe, survives restart) — deliberately separate from Runtime History (what execution did) and MemoryRecord (what Sai chose to keep). POST/GET /v1/runs/{run_id}/outcome, GET /v1/outcomes?limit=. An Outcome is always persisted, even against a run whose history later proves untrustworthy — see runtime-history-integrity for the gate that then stops only learning generation."
+    },
+    "case-learning": {
+      "status": "verified",
+      "maturity": "VERIFIED",
+      "note": "MVP-004: SaiCore.record_outcome() calls run_history_is_trustworthy(run_id) (FOUNDATION-CORR-002 seam, now actually wired) before generating anything. COMPLETE history -> sai.runtime.learning.generate_learning_from_outcome() creates exactly one MemoryRecord(kind=CASE, status=OBSERVED) per Outcome, built only from bounded run_summary() fields (capability/provider/model/personal_context_used/knowledge_used) plus the Outcome's own result/feedback (truncated) — never the raw prompt/response or hidden chain-of-thought (verified: raw request text never appears in a CASE). INCOMPLETE/UNKNOWN history -> Outcome still stored, learning_status=SKIPPED with reason INCOMPLETE_RUNTIME_HISTORY or UNTRUSTED_RUNTIME_HISTORY, no CASE/PATTERN created — mandatory trust-gate test passes."
+    },
+    "pattern-candidate": {
+      "status": "verified",
+      "maturity": "VERIFIED (deterministic MVP heuristic — not a full Learning Engine)",
+      "note": "MVP-004: deterministic grouping only (workspace_id, outcome_type, capability) — no embeddings, no LLM pattern mining. >=2 similar trusted CASEs (documented MVP threshold, PATTERN_MIN_EVIDENCE) create one MemoryRecord(kind=PATTERN, status=CANDIDATE) with metadata.evidence_case_ids + a simple bounded confidence (2->0.55, 3->0.70, 4+->0.80 cap, explicitly not a statistical claim); one CASE alone never creates a Pattern; at most one live (non-REJECTED) Pattern Candidate per group signature — never spammed on every further matching CASE. Nothing here or anywhere in MVP-004 auto-sets CONFIRMED. PATCH /v1/memory/{id} {status: CONFIRMED|REJECTED} is the only status-transition seam, and only for PATTERN/PROCEDURE (a CASE stays OBSERVED forever); a REJECTED record is provably excluded from later retrieval."
+    },
+    "procedure-candidate": {
+      "status": "verified",
+      "maturity": "VERIFIED (explicit seam only — no automatic synthesis)",
+      "note": "MVP-004: sai.runtime.learning.create_procedure_candidate() / POST /v1/memory/procedure — the only way a PROCEDURE MemoryRecord (status=CANDIDATE) is ever created; requires an explicit evidence_case_ids list of real CASE ids already in the same workspace, rejects anything else. Never invoked automatically from an Outcome or a Pattern, matching the spec's 'automatic CASE, automatic Pattern Candidate, manual Procedure Candidate' hierarchy."
+    },
+    "learned-memory-runtime": {
+      "status": "verified",
+      "maturity": "VERIFIED",
+      "note": "MVP-004: sai.runtime.learning.retrieve_learned_experience() — same deterministic lexical discipline as Personal Context/Knowledge (token overlap + the existing sai.runtime.lexical_bridge cross-language bridge, no embeddings, no extra model call), bounded to <=3 CASE/<=2 PATTERN/<=1 PROCEDURE and a 1200-char budget with truncation, workspace-scoped, REJECTED PATTERN/PROCEDURE never returned. ContextAssembler renders it as its own 'Learned Experience' prompt block — separate from SaiIdentity/Conversation/Personal Context/Workspace Knowledge, explicitly framed as candidate evidence, not confirmed truth. Refs only ({id,kind,status}) are recorded on CORE_CONTEXT_ASSEMBLED/run_summary()/SaiResponse.metadata as memory_used — never the memory body. Real Qwen acceptance: after two REJECTED 'broad UI redesign' outcomes formed a Pattern Candidate, a live Qwen answer to 根據你過去跟我合作的經驗... explicitly cited both CASE feedback quotes and derived '拒絕 broad、擁抱 incremental' — provider=qwen, development_fallback=false, memory_used populated with both CASEs and the Pattern."
     },
     "personal-context": {
       "status": "verified",
@@ -443,7 +468,8 @@
     "Persistent Personal Context — MVP-002 VERIFIED (declared PersonalContextItem store, /v1/context CRUD, bounded deterministic selector wired into ContextAssembler, context trace on RuntimeEvent + run_summary, real kill+restart and real Qwen A/B acceptance both passed)",
     "Workspace Knowledge Runtime Retrieval — MVP-003 VERIFIED (explicit STAGING->workspace promotion, deterministic lexical KnowledgeRetriever bounded and scope-respecting, wired into ContextAssembler as its own block alongside Personal Context, provenance trace on RuntimeEvent + run_summary + response metadata, /v1/knowledge import/search/activate, real kill+restart and real Qwen A/B acceptance both passed, one request live-demonstrated Personal Context + Workspace Knowledge coexisting)",
     "Foundation correction — FOUNDATION-CORR-001 VERIFIED (workspace isolation, DECLARED/INFERRED semantics, hard context/knowledge budgets, scope-safe Knowledge identity + ambiguous-ref rejection, persistence failure now surfaces/is observable instead of swallowed, a real pre-existing RuntimeEventStore directory bug found and fixed, duplicate-event dedup on reload, small generic cross-language bridge, CORS hardened + runtime version visibility, legacy tracked-but-empty data/memory/personal/model.json untracked; real Qwen dual-source A/B + real kill+restart both passed)",
-    "Runtime History integrity — FOUNDATION-CORR-002 VERIFIED (HistoryIntegrityStatus COMPLETE/INCOMPLETE/UNKNOWN as a dimension independent of final_status, durable RunIntegrityRecord finalized per-run and reloaded across restart, sequence-gap detection needs no manifest, legacy runs correctly stay UNKNOWN not falsely COMPLETE, run_summary + /v1/status extended, run_history_is_trustworthy() Learning safety seam added for future MVP-004 use; two real process-restart acceptances passed — a clean run and a genuinely separate-process reload of a synthetically corrupted run)"
+    "Runtime History integrity — FOUNDATION-CORR-002 VERIFIED (HistoryIntegrityStatus COMPLETE/INCOMPLETE/UNKNOWN as a dimension independent of final_status, durable RunIntegrityRecord finalized per-run and reloaded across restart, sequence-gap detection needs no manifest, legacy runs correctly stay UNKNOWN not falsely COMPLETE, run_summary + /v1/status extended, run_history_is_trustworthy() Learning safety seam added for future MVP-004 use; two real process-restart acceptances passed — a clean run and a genuinely separate-process reload of a synthetically corrupted run)",
+    "Outcome Capture -> Case Learning -> Pattern/Procedure Candidates — MVP-004 VERIFIED (OutcomeRecord own append-only store; run_history_is_trustworthy() now actually wired as a mandatory trust gate before any learning; trusted Outcome -> automatic CASE(OBSERVED); >=2 similar trusted CASEs -> automatic PATTERN CANDIDATE with evidence_case_ids + bounded confidence, never auto-CONFIRMED; PROCEDURE CANDIDATE only via an explicit seam; MemoryRecord gained a first-class workspace_id and learning is workspace-isolated; deterministic bounded lexical retrieve_learned_experience() feeds a new, separate 'Learned Experience' ContextAssembler block; RuntimeEvent/run_summary/SaiResponse carry memory_used refs {id,kind,status} only, never memory bodies; PATCH /v1/memory/{id} confirm/reject seam; restart-survival and workspace-isolation both proven; real Qwen acceptance passed — a live answer explicitly cited two learned CASE feedback quotes and derived an incremental-over-broad-redesign recommendation, provider=qwen, development_fallback=false)"
   ],
   "partial": [
     "Knowledge Ingestion overall (K-003A done; K-003B extraction pending)",
@@ -479,7 +505,7 @@
     "Electron / Tauri"
   ],
   "next_priorities": [
-    "MVP-004 — Outcome → Learning (explicitly NOT started by FOUNDATION-CORR-002; run_history_is_trustworthy() seam is ready for it to use, but is not wired in — do not begin without direction)",
+    "MVP-005 — Self Review / Adjustment Proposal (explicitly NOT started by MVP-004 — do not begin without direction; run_summary()/memory_used and the confirm/reject seam are ready for it to build on)",
     "CORE-UI-001 retry — Sai Core live UI with design-led visual (previous functional pass rejected)",
     "SELF-001 — Safe Self Review & Adjustment Proposal",
     "Add Anthropic + OpenAI API credits for live VERIFIED cloud conversation",

@@ -7,6 +7,8 @@ from typing import Optional
 
 from sai.core.identity import SaiIdentity
 from sai.runtime.knowledge_retriever import KnowledgeRetriever, RetrievedKnowledgeItem
+from sai.runtime.learning import LearnedMemoryItem, retrieve_learned_experience
+from sai.runtime.memory import MemoryStore
 from sai.runtime.personal_context import DEFAULT_WORKSPACE_ID, PersonalContextStore, select_relevant_context
 from sai.runtime.schema import SaiRequest, SelectedContext
 from sai.runtime.session import ConversationSession
@@ -35,6 +37,10 @@ class AssembledContext:
     knowledge_sources_used: list[str] = field(default_factory=list)
     knowledge_types_used: list[str] = field(default_factory=list)
     knowledge_basis: list[dict] = field(default_factory=list)
+    # Learned Experience refs — {id, kind, status} only, never full memory
+    # body (MVP-004 §17). Kept as its own field, same discipline as
+    # knowledge_used, never merged into personal_context_ids/knowledge_used.
+    memory_used: list[dict] = field(default_factory=list)
 
 
 class ContextAssembler:
@@ -53,12 +59,17 @@ class ContextAssembler:
         max_recent_turns: int = 8,
         personal_context: Optional[PersonalContextStore] = None,
         knowledge_retriever: Optional[KnowledgeRetriever] = None,
+        memory: Optional[MemoryStore] = None,
         workspace_id: str = DEFAULT_WORKSPACE_ID,
     ) -> None:
         self.identity = identity or SaiIdentity.load()
         self.max_recent_turns = max_recent_turns
         self.personal_context = personal_context
         self.knowledge_retriever = knowledge_retriever
+        # Learned Experience (MVP-004) — separate block, own store; None means
+        # "no learning wired in yet" (bare ContextAssembler() stays behavior-
+        # identical to pre-MVP-004 for any existing caller).
+        self.memory = memory
         # Canonical active workspace for this runtime (FOUNDATION-CORR-001 §1) —
         # every scoped read (Personal Context, Knowledge) uses this explicitly.
         # No multi-tenant registry: one runtime, one active workspace, reusing
@@ -107,6 +118,17 @@ class ContextAssembler:
             lines.append(f"[{item.type} | {item.title}] {item.excerpt}")
         return "\n".join(lines)
 
+    def _format_learned_experience(self, items: list[LearnedMemoryItem]) -> str:
+        if not items:
+            return ""
+        lines = [
+            "Learned Experience (bounded evidence from past outcomes in this Workspace — "
+            "candidate observations from real history, not confirmed truth; weigh accordingly):"
+        ]
+        for item in items:
+            lines.append(f"[{item.kind} | {item.status} | {item.title}] {item.excerpt}")
+        return "\n".join(lines)
+
     def _format_recent(self, session: ConversationSession) -> str:
         recent = session.recent(self.max_recent_turns)
         if not recent:
@@ -150,6 +172,15 @@ class ContextAssembler:
         if kn_block:
             blocks.append(kn_block)
 
+        learned_items: list[LearnedMemoryItem] = []
+        if self.memory is not None:
+            learned_items = retrieve_learned_experience(
+                request_text=request.input, workspace_id=self.workspace_id, memory=self.memory
+            )
+        learned_block = self._format_learned_experience(learned_items)
+        if learned_block:
+            blocks.append(learned_block)
+
         blocks.append(f"USER: {request.input}")
         prompt = "\n\n".join(blocks)
         return AssembledContext(
@@ -166,4 +197,5 @@ class ContextAssembler:
                 {"object_id": i.object_id, "source_id": i.source_id, "type": i.type, "title": i.title}
                 for i in kn_items
             ],
+            memory_used=[i.to_ref() for i in learned_items],
         )
