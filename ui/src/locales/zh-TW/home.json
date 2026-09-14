@@ -1,0 +1,34 @@
+{
+  "greeting": {
+    "morning": "早安。",
+    "afternoon": "午安。",
+    "evening": "晚安。"
+  },
+  "idle": {
+    "line": "一切都很安靜。",
+    "quote": "「需要我的時候，我在這裡。」"
+  },
+  "reasoning": {
+    "title": "思考中…"
+  },
+  "phase": {
+    "understanding": "理解你的需求",
+    "routing": "決定怎麼回答",
+    "model": "正在推敲",
+    "responding": "準備回覆"
+  },
+  "input": {
+    "placeholder": "跟 Sai 說點什麼…",
+    "send": "送出"
+  },
+  "error": {
+    "unreachable": "目前連不上本機 runtime。"
+  },
+  "nav": {
+    "label": "Sai 區域",
+    "home": "首頁",
+    "knowledge": "知識",
+    "docs": "文件",
+    "settings": "設定"
+  }
+}

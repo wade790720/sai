@@ -2,6 +2,9 @@ import { Suspense, lazy } from 'react'
 import { useTranslation } from 'react-i18next'
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
 
+const SaiHome = lazy(() =>
+  import('./features/home/SaiHome').then((m) => ({ default: m.SaiHome })),
+)
 const AppShell = lazy(() =>
   import('./components/AppShell').then((m) => ({ default: m.AppShell })),
 )
@@ -71,7 +74,8 @@ export default function App() {
     <BrowserRouter>
       <Suspense fallback={<RouteFallback />}>
         <Routes>
-          <Route path="/" element={<AppShell />} />
+          <Route path="/" element={<SaiHome />} />
+          <Route path="/shell" element={<AppShell />} />
           <Route path="/settings" element={<ProviderKeysPage />} />
           <Route path="/map/*" element={<SceneExplorer />} />
           <Route path="/knowledge" element={<KnowledgeUniverseApp />} />

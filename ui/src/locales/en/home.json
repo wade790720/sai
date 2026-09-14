@@ -1,0 +1,34 @@
+{
+  "greeting": {
+    "morning": "Good morning.",
+    "afternoon": "Good afternoon.",
+    "evening": "Good evening."
+  },
+  "idle": {
+    "line": "Everything is quiet.",
+    "quote": "“I'm here when you need me.”"
+  },
+  "reasoning": {
+    "title": "Thinking…"
+  },
+  "phase": {
+    "understanding": "Understanding your request",
+    "routing": "Choosing how to answer",
+    "model": "Working through it",
+    "responding": "Preparing the response"
+  },
+  "input": {
+    "placeholder": "Message Sai…",
+    "send": "Send"
+  },
+  "error": {
+    "unreachable": "I can't reach the local runtime right now."
+  },
+  "nav": {
+    "label": "Sai sections",
+    "home": "Home",
+    "knowledge": "Knowledge",
+    "docs": "Docs",
+    "settings": "Settings"
+  }
+}

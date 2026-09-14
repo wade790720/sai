@@ -20,6 +20,28 @@
   --sai-alert: #a8898d;
   --sai-memory: #a89878;
 
+  /* Semantic colors (Sai Home / Ambient Cognitive Workspace) — ~90% neutral,
+     these are the ~10% deliberate exceptions. Never flood a full screen. */
+  --sai-sem-neutral: #7f8178; /* environment / dormant */
+  --sai-sem-knowledge: #7c93ff; /* context / knowledge */
+  --sai-sem-cognition: #9b8cff; /* reasoning / active thought */
+  --sai-sem-cognition-soft: #c3b8ff;
+  --sai-sem-confirmed: #6fae8f; /* confirmed / completed */
+  --sai-sem-attention: #c9a26a; /* inference / needs human attention */
+  --sai-sem-critical: #b46a6a; /* failure / destructive / critical only */
+
+  /* Typography scale — starting points, not immutable (Sai Home) */
+  --sai-fs-display: 30px;
+  --sai-fw-display: 430;
+  --sai-fs-primary: 17px;
+  --sai-fw-primary: 430;
+  --sai-fs-body: 14px;
+  --sai-fw-body: 400;
+  --sai-fs-label: 11.5px;
+  --sai-fw-label: 500;
+  --sai-fs-meta: 11.5px;
+  --sai-fw-meta: 400;
+
   --sai-surface-1: rgba(9, 12, 13, 0.7);
   --sai-surface-2: rgba(10, 14, 16, 0.88);
   --sai-hairline: rgba(255, 255, 255, 0.055);
