@@ -27,9 +27,11 @@ from pathlib import Path
 from typing import Any, Optional
 from uuid import uuid4
 
+from sai.errors import PersistenceError
 from sai.models.secrets import scrub_secrets
 from sai.paths import get_sai_root
 from sai.jsonl_store import read_jsonl_safe
+from sai.runtime.lexical_bridge import detect_category_hints, expand_tokens
 
 DEFAULT_WORKSPACE_ID = "workspace.local-default"
 
@@ -164,8 +166,17 @@ class PersonalContextStore:
                 line = json.dumps(item.to_safe_dict(), ensure_ascii=False, default=str)
                 with self._file().open("a", encoding="utf-8") as f:
                     f.write(line + "\n")
-            except Exception:  # noqa: BLE001 — persistence must not break the caller
-                pass
+            except Exception as exc:  # noqa: BLE001
+                # Durability was requested and failed — the caller must not be able
+                # to treat this as a success. The in-memory index stays mutated
+                # (so the running process can still see it this session) but the
+                # failure is surfaced, not swallowed.
+                raise PersistenceError(
+                    subsystem="personal_context_store",
+                    operation="append",
+                    path_category="context_items",
+                    cause=exc,
+                ) from exc
         return item
 
     # --- create / read -------------------------------------------------
@@ -214,12 +225,21 @@ class PersonalContextStore:
         items.sort(key=lambda i: i.updated_at, reverse=True)
         return items[:limit]
 
-    def list_by_category(self, category: str, *, active_only: bool = True, limit: int = 200) -> list[PersonalContextItem]:
+    def list_by_category(
+        self,
+        category: str,
+        *,
+        workspace_id: Optional[str] = None,
+        active_only: bool = True,
+        limit: int = 200,
+    ) -> list[PersonalContextItem]:
         cat = str(category).upper()
         with self._lock:
             items = list(self._current.values())
         if active_only:
             items = [i for i in items if i.status == "active"]
+        if workspace_id:
+            items = [i for i in items if i.workspace_id == workspace_id]
         items = [i for i in items if i.category == cat]
         items.sort(key=lambda i: i.updated_at, reverse=True)
         return items[:limit]
@@ -276,17 +296,51 @@ class PersonalContextStore:
 
 # --- bounded, deterministic, explainable selection --------------------------
 
-_ALWAYS_RELEVANT_CATEGORIES = {PersonalContextCategory.LANGUAGE.value}
-_CATEGORY_BASELINE = {PersonalContextCategory.CONSTRAINT.value: 3.0}
-_CATEGORY_OVERLAP_WEIGHT = {PersonalContextCategory.PROJECT.value: 2.0}
+# Relevance boost by category, applied only when the item already has some
+# signal (token overlap or an explicit category hint) — this is a *priority
+# tie-breaker*, never a blanket always-include. An unrelated CONSTRAINT still
+# scores 0 and is excluded (FOUNDATION-CORR-001 §4).
+_CATEGORY_PRIORITY_WEIGHT = {
+    PersonalContextCategory.CONSTRAINT.value: 1.6,
+    PersonalContextCategory.PROJECT.value: 1.4,
+    PersonalContextCategory.GOAL.value: 1.2,
+    PersonalContextCategory.PREFERENCE.value: 1.0,
+    PersonalContextCategory.VALUE.value: 0.9,
+    PersonalContextCategory.PROFILE.value: 0.8,
+}
+_CATEGORY_HINT_BONUS = 4.0
+_GLOBAL_PRIORITY_FLAG = "global_priority"  # item.metadata[_GLOBAL_PRIORITY_FLAG] is True
+
 _TOKEN_RE = re.compile(r"[\w一-鿿]+")
 
 DEFAULT_SELECTION_LIMIT = 8
 DEFAULT_CHAR_BUDGET = 1200
+_TRUNCATION_MARKER = "[truncated]"
 
 
 def _tokenize(text: str) -> set[str]:
     return {t.lower() for t in _TOKEN_RE.findall(text or "")}
+
+
+def _truncate_to_budget(title: str, content: str, remaining_budget: int) -> tuple[str, bool]:
+    """Fit (title + content) into remaining_budget chars. Budget measures
+    title + content only — the `[CATEGORY] ` wrapper and block separators
+    _format_personal_context() adds are small fixed per-item overhead, not
+    counted here (documented policy, FOUNDATION-CORR-001 §3).
+
+    Guarantees len(title) + len(result) <= remaining_budget in every case,
+    including when remaining_budget is smaller than the marker itself.
+    """
+    available = max(0, remaining_budget - len(title))
+    if available <= 0:
+        return "", True
+    if len(content) <= available:
+        return content, False
+    if available <= len(_TRUNCATION_MARKER):
+        return _TRUNCATION_MARKER[:available], True
+    cut = available - len(_TRUNCATION_MARKER)
+    head = content[:cut].rsplit(" ", 1)[0] if cut > 0 else ""
+    return head + _TRUNCATION_MARKER, True
 
 
 def select_relevant_context(
@@ -295,40 +349,89 @@ def select_relevant_context(
     request_text: str,
     limit: int = DEFAULT_SELECTION_LIMIT,
     char_budget: int = DEFAULT_CHAR_BUDGET,
+    include_inferred: bool = False,
 ) -> list[PersonalContextItem]:
     """No embeddings, no extra model call — deterministic keyword/category scoring.
 
-    Score sources (all explainable):
-      - LANGUAGE: always included (small, cheap, high-value)
-      - CONSTRAINT: high baseline score (usually included regardless of topic)
-      - PROJECT: overlap counts double (active-project relevance)
-      - everything else: pure token overlap with the request text
-    Zero-score, non-always-relevant items are dropped. Ties broken by recency.
-    Bounded by both `limit` items and `char_budget` characters.
+    Invariants (FOUNDATION-CORR-001):
+      - origin: only DECLARED items are eligible by default. INFERRED is an
+        accepted schema value but is never injected as declared truth unless
+        the caller explicitly opts in via include_inferred=True.
+      - LANGUAGE: one reserved slot, guaranteed ahead of everything else if
+        any eligible LANGUAGE item exists — cannot be evicted by CONSTRAINTs.
+      - CONSTRAINT: no blanket baseline. Gets a category priority weight
+        (tie-breaker) like PROJECT/GOAL/etc, PLUS an unconditional include
+        only if explicitly marked metadata["global_priority"]=True. An
+        unrelated constraint with no signal still scores 0 and is dropped.
+      - category hints: if the request names a category in Chinese or
+        English (目標/goal, 限制/constraint, 專案/project — see
+        sai.runtime.lexical_bridge), items of that category get a relevance
+        bonus even with zero literal token overlap against their content.
+      - hard budget: total selected (title + content) chars never exceeds
+        char_budget, including the first item and including truncation of
+        oversized items with a "[truncated]" marker. Truncation is applied
+        only to the returned copy — the store's persisted item is untouched.
     """
-    request_tokens = _tokenize(request_text)
-    scored: list[tuple[float, str, PersonalContextItem]] = []
-    for item in items:
-        if item.status != "active":
-            continue
-        always = item.category in _ALWAYS_RELEVANT_CATEGORIES
-        score = _CATEGORY_BASELINE.get(item.category, 0.0)
+    eligible = [i for i in items if i.status == "active" and (include_inferred or i.origin == "DECLARED")]
+
+    request_tokens = expand_tokens(_tokenize(request_text), request_text or "")
+    category_hints = detect_category_hints(request_text)
+
+    def _score(item: PersonalContextItem) -> float:
+        s = 0.0
+        if item.category in category_hints:
+            s += _CATEGORY_HINT_BONUS
         item_tokens = _tokenize(f"{item.title} {item.content}")
         overlap = len(request_tokens & item_tokens)
-        score += overlap * _CATEGORY_OVERLAP_WEIGHT.get(item.category, 1.0)
-        if always or score > 0:
-            scored.append((score, item.updated_at, item))
+        s += overlap * _CATEGORY_PRIORITY_WEIGHT.get(item.category, 1.0)
+        return s
+
+    scored: list[tuple[float, str, PersonalContextItem]] = []
+    for item in eligible:
+        is_global = item.category == PersonalContextCategory.CONSTRAINT.value and bool(
+            item.metadata.get(_GLOBAL_PRIORITY_FLAG)
+        )
+        s = _score(item)
+        if is_global or s > 0:
+            scored.append((s if not is_global else max(s, 999.0), item.updated_at, item))
 
     scored.sort(key=lambda t: (t[0], t[1]), reverse=True)
 
+    # Reserve one slot for the single best-scoring LANGUAGE item, guaranteed
+    # first regardless of how many CONSTRAINT/PROJECT items outscore it —
+    # LANGUAGE items aren't in `scored` unless they also have signal, so also
+    # separately pull in the most-recently-updated eligible LANGUAGE item if
+    # none scored (LANGUAGE is small and cheap enough to always include).
+    language_reserved: Optional[PersonalContextItem] = None
+    rest: list[tuple[float, str, PersonalContextItem]] = []
+    for s, u, item in scored:
+        if language_reserved is None and item.category == PersonalContextCategory.LANGUAGE.value:
+            language_reserved = item
+        else:
+            rest.append((s, u, item))
+    if language_reserved is None:
+        language_candidates = sorted(
+            (i for i in eligible if i.category == PersonalContextCategory.LANGUAGE.value),
+            key=lambda i: i.updated_at,
+            reverse=True,
+        )
+        if language_candidates:
+            language_reserved = language_candidates[0]
+
+    ordered = ([language_reserved] if language_reserved else []) + [item for _, __, item in rest]
+
     selected: list[PersonalContextItem] = []
     used_chars = 0
-    for _, __, item in scored:
-        item_len = len(item.title) + len(item.content)
-        if selected and used_chars + item_len > char_budget:
-            break
-        selected.append(item)
-        used_chars += item_len
+    for item in ordered:
         if len(selected) >= limit:
             break
+        remaining = char_budget - used_chars
+        if remaining <= 0:
+            break
+        # Clamp the title itself too — a pathological oversized title must
+        # not be the one exception to the hard budget invariant.
+        title = item.title if len(item.title) <= remaining else item.title[:remaining]
+        content, _truncated = _truncate_to_budget(title, item.content, remaining)
+        selected.append(replace(item, title=title, content=content))  # never persisted back — render copy only
+        used_chars += len(title) + len(content)
     return selected

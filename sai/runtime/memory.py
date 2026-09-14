@@ -21,6 +21,7 @@ from pathlib import Path
 from typing import Any, Optional
 from uuid import uuid4
 
+from sai.errors import PersistenceError
 from sai.models.secrets import scrub_secrets
 from sai.paths import get_sai_root
 from sai.jsonl_store import read_jsonl_safe
@@ -134,8 +135,13 @@ class MemoryStore:
             line = json.dumps(record.to_safe_dict(), ensure_ascii=False, default=str)
             with self._file().open("a", encoding="utf-8") as f:
                 f.write(line + "\n")
-        except Exception:  # noqa: BLE001 — persistence must not break the caller
-            pass
+        except Exception as exc:  # noqa: BLE001
+            raise PersistenceError(
+                subsystem="memory_store",
+                operation="append",
+                path_category="memory_records",
+                cause=exc,
+            ) from exc
         return record
 
     def get(self, record_id: str) -> Optional[MemoryRecord]:

@@ -7,7 +7,7 @@ from typing import Optional
 
 from sai.core.identity import SaiIdentity
 from sai.runtime.knowledge_retriever import KnowledgeRetriever, RetrievedKnowledgeItem
-from sai.runtime.personal_context import PersonalContextStore, select_relevant_context
+from sai.runtime.personal_context import DEFAULT_WORKSPACE_ID, PersonalContextStore, select_relevant_context
 from sai.runtime.schema import SaiRequest, SelectedContext
 from sai.runtime.session import ConversationSession
 
@@ -29,7 +29,9 @@ class AssembledContext:
     selected_context_included: bool = False
     personal_context_ids: list[str] = field(default_factory=list)
     personal_context_categories: list[str] = field(default_factory=list)
-    knowledge_used: list[str] = field(default_factory=list)
+    # Scope-safe structured refs: [{scope_id, bundle_id, object_id, source_id}].
+    # A bare object_id is not safe to use alone — see knowledge_retriever.py.
+    knowledge_used: list[dict] = field(default_factory=list)
     knowledge_sources_used: list[str] = field(default_factory=list)
     knowledge_types_used: list[str] = field(default_factory=list)
     knowledge_basis: list[dict] = field(default_factory=list)
@@ -51,11 +53,17 @@ class ContextAssembler:
         max_recent_turns: int = 8,
         personal_context: Optional[PersonalContextStore] = None,
         knowledge_retriever: Optional[KnowledgeRetriever] = None,
+        workspace_id: str = DEFAULT_WORKSPACE_ID,
     ) -> None:
         self.identity = identity or SaiIdentity.load()
         self.max_recent_turns = max_recent_turns
         self.personal_context = personal_context
         self.knowledge_retriever = knowledge_retriever
+        # Canonical active workspace for this runtime (FOUNDATION-CORR-001 §1) —
+        # every scoped read (Personal Context, Knowledge) uses this explicitly.
+        # No multi-tenant registry: one runtime, one active workspace, reusing
+        # the existing workspace.local-default convention (MVP-002/MVP-003).
+        self.workspace_id = workspace_id
 
     def _system_prompt(self) -> str:
         principles = "; ".join(self.identity.principles[:4])
@@ -120,7 +128,9 @@ class ContextAssembler:
 
         pc_items: list = []
         if self.personal_context is not None:
-            active = self.personal_context.list_active()
+            # Explicitly scoped — FOUNDATION-CORR-001 §1: a foreign-workspace
+            # item must never reach selection for this runtime's workspace.
+            active = self.personal_context.list_active(workspace_id=self.workspace_id)
             pc_items = select_relevant_context(active, request_text=request.input)
         pc_block = self._format_personal_context(pc_items)
         if pc_block:
@@ -129,8 +139,12 @@ class ContextAssembler:
         kn_items: list[RetrievedKnowledgeItem] = []
         if self.knowledge_retriever is not None:
             explicit_ids = list((request.metadata or {}).get("selected_knowledge_ids") or [])
+            explicit_refs = list((request.metadata or {}).get("selected_knowledge_refs") or [])
             kn_items = self.knowledge_retriever.retrieve(
-                request_text=request.input, explicit_ids=explicit_ids
+                request_text=request.input,
+                workspace_id=self.workspace_id,
+                explicit_ids=explicit_ids,
+                explicit_refs=explicit_refs,
             )
         kn_block = self._format_knowledge(kn_items)
         if kn_block:
@@ -145,7 +159,7 @@ class ContextAssembler:
             selected_context_included=request.selected_context is not None,
             personal_context_ids=[i.id for i in pc_items],
             personal_context_categories=[i.category for i in pc_items],
-            knowledge_used=[i.object_id for i in kn_items],
+            knowledge_used=[i.to_ref() for i in kn_items],
             knowledge_sources_used=sorted({i.source_id for i in kn_items if i.source_id}),
             knowledge_types_used=[i.type for i in kn_items],
             knowledge_basis=[

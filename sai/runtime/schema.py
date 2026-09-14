@@ -93,7 +93,9 @@ class SaiRun:
     state_trace: list[str] = field(default_factory=list)
     metadata: dict[str, Any] = field(default_factory=dict)
     personal_context_used: list[str] = field(default_factory=list)
-    knowledge_used: list[str] = field(default_factory=list)
+    # Scope-safe structured refs: [{scope_id, bundle_id, object_id, source_id}]
+    # — see sai.runtime.knowledge_retriever (FOUNDATION-CORR-001 §9).
+    knowledge_used: list[dict[str, Any]] = field(default_factory=list)
     knowledge_sources_used: list[str] = field(default_factory=list)
     knowledge_types_used: list[str] = field(default_factory=list)
     knowledge_basis: list[dict[str, Any]] = field(default_factory=list)

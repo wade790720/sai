@@ -15,7 +15,7 @@ from sai.knowledge.workspace_store import WorkspaceKnowledgeStore
 from sai.runtime.events import EntityRef, RuntimeEventType
 from sai.runtime.knowledge_retriever import KnowledgeRetriever
 from sai.runtime.memory import MemoryStore
-from sai.runtime.personal_context import PersonalContextStore
+from sai.runtime.personal_context import DEFAULT_WORKSPACE_ID, PersonalContextStore
 from sai.runtime.schema import (
     RuntimeState,
     SaiRequest,
@@ -30,6 +30,36 @@ StateCallback = Callable[[RuntimeState, dict[str, Any]], None]
 
 CLOUD_PROVIDERS = frozenset({"anthropic", "openai", "cloud_openai_compatible"})
 DEV_FALLBACK_PROVIDERS = frozenset({"mock"})
+
+
+def _detect_git_commit() -> Optional[str]:
+    """Best-effort, computed once per process — never blocks startup."""
+    try:
+        import subprocess
+
+        from sai.paths import get_sai_root
+
+        result = subprocess.run(
+            ["git", "rev-parse", "--short", "HEAD"],
+            cwd=str(get_sai_root()),
+            capture_output=True,
+            text=True,
+            timeout=1.5,
+        )
+        commit = result.stdout.strip()
+        return commit or None
+    except Exception:  # noqa: BLE001 — version visibility must never break startup
+        return None
+
+
+def _detect_spec_version() -> Optional[str]:
+    try:
+        from sai.paths import load_yaml
+
+        spec = load_yaml("docs/source/SPEC.yaml")
+        return spec.get("system", {}).get("version")
+    except Exception:  # noqa: BLE001
+        return None
 
 
 class SaiCore:
@@ -53,6 +83,7 @@ class SaiCore:
         persist_personal_context: bool = False,
         knowledge: Optional[WorkspaceKnowledgeStore] = None,
         persist_knowledge: bool = False,
+        workspace_id: str = DEFAULT_WORKSPACE_ID,
     ) -> None:
         if development_mode is None:
             development_mode = os.environ.get("SAI_DEV_MODE", "1").strip() not in {
@@ -69,9 +100,11 @@ class SaiCore:
             else PersonalContextStore(persist=persist_personal_context)
         )
         self.knowledge = knowledge if knowledge is not None else WorkspaceKnowledgeStore(persist=persist_knowledge)
+        self.workspace_id = workspace_id
         self.assembler = assembler or ContextAssembler(
             personal_context=self.personal_context,
             knowledge_retriever=KnowledgeRetriever(self.knowledge),
+            workspace_id=self.workspace_id,
         )
         self.development_mode = bool(development_mode)
         self.prefer_mock = prefer_mock
@@ -81,6 +114,12 @@ class SaiCore:
         self.memory = memory if memory is not None else MemoryStore(persist=persist_memory)
         self.state = RuntimeState.IDLE
         self.last_run: Optional[SaiRun] = None
+        # Runtime identity (FOUNDATION-CORR-001 §19) — lets a reviewer tell
+        # which process they're actually hitting when several are running.
+        self._pid = os.getpid()
+        self._started_at = _utcnow()
+        self._git_commit = _detect_git_commit()
+        self._spec_version = _detect_spec_version()
 
     def _emit_state(self, state: RuntimeState, **metadata: Any) -> None:
         self.state = state
@@ -570,10 +609,17 @@ class SaiCore:
                 "last_run": self.last_run.to_safe_dict() if self.last_run else None,
                 "derived_from_events": bool(derived.get("from_events")),
                 "last_event_type": derived.get("last_event_type"),
-                "runtime_history": self.events.store.stats(),
+                "runtime_history": {**self.events.store.stats(), **self.events.integrity_summary()},
                 "memory_store": self.memory.stats(),
                 "personal_context": self.personal_context.stats(),
                 "workspace_knowledge": self.knowledge.stats(),
+                "runtime_identity": {
+                    "pid": self._pid,
+                    "started_at": self._started_at,
+                    "git_commit": self._git_commit,
+                    "spec_version": self._spec_version,
+                    "workspace_id": self.workspace_id,
+                },
             }
         )
 

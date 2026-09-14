@@ -15,6 +15,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from typing import Any, Optional
 from urllib.parse import parse_qs, urlparse
 
+from sai.errors import AmbiguousReferenceError, PersistenceError
 from sai.knowledge.ingestion import IngestionError, IngestionRequest, run_ingestion
 from sai.knowledge.models import KnowledgeScope, KnowledgeScopeKind
 from sai.knowledge.workspace_store import WorkspaceKnowledgeError, promote_bundle
@@ -22,11 +23,23 @@ from sai.models.provider_keys import list_key_status, save_keys
 from sai.models.secrets import scrub_secrets
 from sai.runtime.core import SaiCore
 from sai.runtime.knowledge_retriever import KnowledgeRetriever
-from sai.runtime.personal_context import DEFAULT_WORKSPACE_ID
 from sai.runtime.schema import SaiRequest, SelectedContext
 from sai.runtime.stream import get_default_publisher
 
 _CORE: Optional[SaiCore] = None
+_BOUND_PORT: Optional[int] = None
+
+# Localhost-only trust model (FOUNDATION-CORR-001 §18): this server binds to
+# 127.0.0.1 by default and is meant only for a local UI dev server talking to
+# it from the browser. No accounts/auth — that boundary is enforced by never
+# binding beyond loopback, not by CORS. CORS here only controls which *browser
+# page origins* may read responses; it is not an authentication mechanism.
+_ALLOWED_ORIGINS = frozenset(
+    {
+        "http://localhost:5173",
+        "http://127.0.0.1:5173",
+    }
+)
 
 
 def get_core() -> SaiCore:
@@ -64,7 +77,14 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
         return
 
     def _cors(self) -> None:
-        self.send_header("Access-Control-Allow-Origin", "*")
+        origin = self.headers.get("Origin")
+        # Reject arbitrary Origin by default — only echo back an explicitly
+        # allowed local UI origin. A request with no Origin header (curl,
+        # server-to-server) is unaffected either way; CORS is enforced by
+        # browsers, not by this server refusing the request itself.
+        if origin in _ALLOWED_ORIGINS:
+            self.send_header("Access-Control-Allow-Origin", origin)
+            self.send_header("Vary", "Origin")
         self.send_header("Access-Control-Allow-Methods", "GET, POST, PATCH, DELETE, OPTIONS")
         self.send_header("Access-Control-Allow-Headers", "Content-Type")
 
@@ -100,7 +120,9 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
         core = get_core()
 
         if path in ("/v1/status", "/status", "/health"):
-            self._json(200, {"ok": True, **core.safe_status()})
+            status = core.safe_status()
+            status["runtime_identity"] = {**status.get("runtime_identity", {}), "port": _BOUND_PORT}
+            self._json(200, {"ok": True, **status})
             return
 
         if path in ("/v1/providers/keys", "/providers/keys"):
@@ -139,9 +161,9 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
         if path in ("/v1/context", "/context"):
             category = (qs.get("category") or [None])[0]
             if category:
-                items = core.personal_context.list_by_category(category)
+                items = core.personal_context.list_by_category(category, workspace_id=core.workspace_id)
             else:
-                items = core.personal_context.list_active()
+                items = core.personal_context.list_active(workspace_id=core.workspace_id)
             self._json(
                 200,
                 {"ok": True, "count": len(items), "items": [i.to_safe_dict() for i in items]},
@@ -151,7 +173,11 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
         if path in ("/v1/knowledge/search", "/knowledge/search"):
             q = (qs.get("q") or [""])[0]
             retriever = KnowledgeRetriever(core.knowledge)
-            items = retriever.retrieve(request_text=q, workspace_id=DEFAULT_WORKSPACE_ID)
+            try:
+                items = retriever.retrieve(request_text=q, workspace_id=core.workspace_id)
+            except AmbiguousReferenceError as exc:
+                self._json(400, {"ok": False, "error": str(exc)})
+                return
             self._json(
                 200,
                 {
@@ -159,6 +185,8 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
                     "count": len(items),
                     "items": [
                         {
+                            "scope_id": i.scope_id,
+                            "bundle_id": i.bundle_id,
                             "object_id": i.object_id,
                             "source_id": i.source_id,
                             "type": i.type,
@@ -173,7 +201,7 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
             return
 
         if path in ("/v1/knowledge", "/knowledge"):
-            sources = core.knowledge.list_sources(scope_id=DEFAULT_WORKSPACE_ID)
+            sources = core.knowledge.list_sources(scope_id=core.workspace_id)
             self._json(
                 200,
                 {
@@ -184,7 +212,7 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
                             "id": s.id,
                             "title": s.title,
                             "source_kind": s.source_kind.value,
-                            "segment_count": len(core.knowledge.get_segments(s.id)),
+                            "segment_count": len(core.knowledge.get_segments(s.id, scope_id=core.workspace_id)),
                         }
                         for s in sources
                     ],
@@ -233,16 +261,22 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
             return
 
         if path in ("/v1/context", "/context"):
-            item = core.personal_context.create(
-                category=str(data.get("category") or "PREFERENCE"),
-                title=str(data.get("title") or ""),
-                content=str(data.get("content") or ""),
-                origin=str(data.get("origin") or "DECLARED"),
-                provenance=str(data.get("provenance") or "manual"),
-                workspace_id=str(data.get("workspace_id") or "workspace.local-default"),
-                confidence=data.get("confidence"),
-                metadata=dict(data.get("metadata") or {}),
-            )
+            try:
+                item = core.personal_context.create(
+                    category=str(data.get("category") or "PREFERENCE"),
+                    title=str(data.get("title") or ""),
+                    content=str(data.get("content") or ""),
+                    origin=str(data.get("origin") or "DECLARED"),
+                    provenance=str(data.get("provenance") or "manual"),
+                    workspace_id=str(data.get("workspace_id") or core.workspace_id),
+                    confidence=data.get("confidence"),
+                    metadata=dict(data.get("metadata") or {}),
+                )
+            except PersistenceError as exc:
+                # Durable write actually failed — must not report 200/201 as
+                # if it succeeded (FOUNDATION-CORR-001 §11).
+                self._json(500, {"ok": False, "error": str(exc), "durable": False})
+                return
             self._json(200, {"ok": True, "item": item.to_safe_dict()})
             return
 
@@ -251,7 +285,7 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
             if isinstance(dest, dict) and dest.get("kind") and dest.get("id"):
                 scope = KnowledgeScope(kind=KnowledgeScopeKind(str(dest["kind"])), id=str(dest["id"]))
             else:
-                scope = KnowledgeScope(kind=KnowledgeScopeKind.WORKSPACE, id=DEFAULT_WORKSPACE_ID)
+                scope = KnowledgeScope(kind=KnowledgeScopeKind.WORKSPACE, id=core.workspace_id)
             try:
                 req = IngestionRequest(
                     source_path=str(data.get("source_path") or ""),
@@ -286,7 +320,7 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
             if isinstance(dest, dict) and dest.get("kind") and dest.get("id"):
                 scope = KnowledgeScope(kind=KnowledgeScopeKind(str(dest["kind"])), id=str(dest["id"]))
             else:
-                scope = KnowledgeScope(kind=KnowledgeScopeKind.WORKSPACE, id=DEFAULT_WORKSPACE_ID)
+                scope = KnowledgeScope(kind=KnowledgeScopeKind.WORKSPACE, id=core.workspace_id)
             try:
                 bundle = promote_bundle(
                     run_id, destination_scope=scope, workspace_root=core.knowledge.root
@@ -348,6 +382,8 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
                 self._json(200, {"ok": True, "item": item.to_safe_dict()})
             except KeyError:
                 self._json(404, {"ok": False, "error": "not_found"})
+            except PersistenceError as exc:
+                self._json(500, {"ok": False, "error": str(exc), "durable": False})
             return
 
         self._json(404, {"ok": False, "error": "not_found"})
@@ -359,7 +395,11 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
         if path.startswith("/v1/context/") or path.startswith("/context/"):
             prefix = "/v1/context/" if path.startswith("/v1/context/") else "/context/"
             item_id = path[len(prefix):]
-            item = core.personal_context.deactivate(item_id)
+            try:
+                item = core.personal_context.deactivate(item_id)
+            except PersistenceError as exc:
+                self._json(500, {"ok": False, "error": str(exc), "durable": False})
+                return
             if item is None:
                 self._json(404, {"ok": False, "error": "not_found"})
             else:
@@ -370,7 +410,8 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
 
 
 def serve(host: str = "127.0.0.1", port: int = 8787, *, prefer_mock: bool = False) -> None:
-    global _CORE
+    global _CORE, _BOUND_PORT
+    _BOUND_PORT = port
     pub = get_default_publisher(persist=True)
     _CORE = SaiCore(
         prefer_mock=prefer_mock,

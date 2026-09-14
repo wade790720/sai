@@ -108,7 +108,7 @@ def test_activated_knowledge_persists_in_process(tmp_path: Path):
     _, bundle, _, workspace = _ingest_and_promote(tmp_path)
     reloaded = WorkspaceKnowledgeStore(persist_dir=workspace)
     assert reloaded.list_sources()
-    assert reloaded.get_segments(bundle.sources[0].id)
+    assert reloaded.get_segments(bundle.sources[0].id, scope_id=DEFAULT_WORKSPACE_ID)
 
 
 # 7. lexical retriever returns relevant item.
@@ -158,14 +158,16 @@ def test_retrieval_obeys_bounds(tmp_path: Path):
     assert len(items) <= 1
     items2 = retriever.retrieve(request_text=text, char_budget=20)
     total = sum(len(i.title) + len(i.excerpt) for i in items2)
-    assert len(items2) <= 1 or total <= 20 + 2000  # first item may alone exceed a tiny budget, never a second one
+    # FOUNDATION-CORR-001 §8: hard budget — truncation applies even to the
+    # first item now, so total payload never exceeds the configured budget.
+    assert total <= 20
 
 
 # 11. explicit selection gets priority.
 def test_explicit_selection_gets_priority(tmp_path: Path):
     _, bundle, _, workspace = _ingest_and_promote(tmp_path)
     store = WorkspaceKnowledgeStore(persist_dir=workspace)
-    segs = store.get_segments(bundle.sources[0].id)
+    segs = store.get_segments(bundle.sources[0].id, scope_id=DEFAULT_WORKSPACE_ID)
     assert segs
     target = segs[-1]  # pick a segment unlikely to score highly on its own
     retriever = KnowledgeRetriever(store)
@@ -342,7 +344,7 @@ def test_restart_restores_workspace_knowledge(tmp_path: Path):
     _, bundle, _, workspace = _ingest_and_promote(tmp_path)
     # --- simulate restart: fresh store, same dir ---
     reloaded = WorkspaceKnowledgeStore(persist_dir=workspace)
-    assert reloaded.get_segments(bundle.sources[0].id)
+    assert reloaded.get_segments(bundle.sources[0].id, scope_id=DEFAULT_WORKSPACE_ID)
     retriever = KnowledgeRetriever(reloaded)
     text = FIXTURE_TXT.read_text(encoding="utf-8")
     word = text.split()[5]

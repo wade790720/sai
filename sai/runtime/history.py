@@ -51,17 +51,28 @@ def load_runtime_history(persist_dir: Path) -> tuple[list[RuntimeEvent], dict[st
     rows, dir_stats = read_jsonl_dir_safe(persist_dir)
     events: list[RuntimeEvent] = []
     parse_skipped = 0
+    seen_event_ids: set[str] = set()
+    duplicate_events = 0
     for row in rows:
         ev = _row_to_event(row)
         if ev is None:
             parse_skipped += 1
             continue
+        if ev.event_id in seen_event_ids:
+            # Idempotent reload (FOUNDATION-CORR-001 §13): the same event_id
+            # appearing twice on disk (retry, duplicate flush, etc.) must
+            # collapse to one logical event — first occurrence wins, history
+            # on disk is never rewritten.
+            duplicate_events += 1
+            continue
+        seen_event_ids.add(ev.event_id)
         events.append(ev)
 
     stats = {
         "files_scanned": dir_stats["files_scanned"],
         "total_lines": dir_stats["total_lines"],
         "skipped_lines": dir_stats["skipped_lines"] + parse_skipped,
+        "duplicate_events": duplicate_events,
         "loaded_events": len(events),
         "loaded_runs": len({e.run_id for e in events}),
     }

@@ -134,8 +134,17 @@ class WorkspaceKnowledgeStore:
     def __init__(self, *, persist: bool = True, persist_dir: Optional[PathLike] = None) -> None:
         self._persist = persist
         self._root = Path(persist_dir) if persist_dir else default_workspace_root()
-        self._bundles: dict[str, KnowledgeBundle] = {}
-        self._segments_by_source: dict[str, list[SourceSegment]] = {}
+        # Bundle identity (bundle.id) is only unique within its own scope
+        # (K-002.3) — keying bundles by bare id would let a second scope's
+        # bundle silently overwrite/merge with a same-id bundle from another
+        # scope. Canonical key is (scope_id, bundle_id) everywhere internally.
+        self._bundles: dict[tuple[str, str], KnowledgeBundle] = {}
+        # Segment/source identity (source_id, segment object_id) also repeats
+        # across scopes AND across bundles within one scope (K-003A restarts
+        # segment numbering per ingestion run) — keyed by (scope_id, source_id)
+        # so a same-named source in a different scope can never contaminate
+        # this scope's retrieval (FOUNDATION-CORR-001 §5/§6).
+        self._segments_by_key: dict[tuple[str, str], list[SourceSegment]] = {}
         self._load_stats = {"files_scanned": 0, "bundles_loaded": 0, "skipped_files": 0}
         if self._persist:
             self._load_existing()
@@ -147,6 +156,7 @@ class WorkspaceKnowledgeStore:
         loaded = 0
         skipped = 0
         for scope_dir in sorted(p for p in self._root.iterdir() if p.is_dir()):
+            scope_id = scope_dir.name
             for bundle_path in sorted(scope_dir.glob("*.yaml")):
                 scanned += 1
                 try:
@@ -154,7 +164,13 @@ class WorkspaceKnowledgeStore:
                 except Exception:  # noqa: BLE001 — one bad bundle must not break startup
                     skipped += 1
                     continue
-                self._bundles[bundle.id] = bundle
+                if bundle.scope.id != scope_id:
+                    # Directory placement must agree with the bundle's own declared
+                    # scope — a mismatch here would be exactly the kind of silent
+                    # cross-scope contamination this task exists to close.
+                    skipped += 1
+                    continue
+                self._bundles[(scope_id, bundle.id)] = bundle
                 loaded += 1
 
                 seg_path = _segments_path_for(bundle_path)
@@ -164,9 +180,9 @@ class WorkspaceKnowledgeStore:
                         seg = SourceSegment.model_validate(row)
                     except Exception:  # noqa: BLE001
                         continue
-                    self._segments_by_source.setdefault(seg.source_ref, []).append(seg)
+                    self._segments_by_key.setdefault((scope_id, seg.source_ref), []).append(seg)
 
-        for segs in self._segments_by_source.values():
+        for segs in self._segments_by_key.values():
             segs.sort(key=lambda s: s.ordinal)
 
         self._load_stats = {"files_scanned": scanned, "bundles_loaded": loaded, "skipped_files": skipped}
@@ -176,10 +192,9 @@ class WorkspaceKnowledgeStore:
         return self._root
 
     def list_bundles(self, *, scope_id: Optional[str] = None) -> list[KnowledgeBundle]:
-        bundles = list(self._bundles.values())
         if scope_id:
-            bundles = [b for b in bundles if b.scope.id == scope_id]
-        return bundles
+            return [b for (sid, _bid), b in self._bundles.items() if sid == scope_id]
+        return list(self._bundles.values())
 
     def list_sources(self, *, scope_id: Optional[str] = None) -> list[Source]:
         out: list[Source] = []
@@ -187,8 +202,11 @@ class WorkspaceKnowledgeStore:
             out.extend(bundle.sources)
         return out
 
-    def get_segments(self, source_id: str) -> list[SourceSegment]:
-        return list(self._segments_by_source.get(source_id, []))
+    def get_segments(self, source_id: str, *, scope_id: str) -> list[SourceSegment]:
+        """scope_id is required — a bare source_id is not a safe global key
+        (the same source_id can legitimately exist in two different scopes
+        with entirely different content; see FOUNDATION-CORR-001 §5/§6)."""
+        return list(self._segments_by_key.get((scope_id, source_id), []))
 
     def reload(self) -> None:
         """Re-scan disk — used right after an explicit promote_bundle() call
@@ -197,7 +215,7 @@ class WorkspaceKnowledgeStore:
         if not self._persist:
             return
         self._bundles.clear()
-        self._segments_by_source.clear()
+        self._segments_by_key.clear()
         self._load_existing()
 
     def stats(self) -> dict[str, int]:

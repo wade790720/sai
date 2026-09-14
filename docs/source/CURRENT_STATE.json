@@ -1,7 +1,7 @@
 {
-  "last_updated": "2026-09-14T19:20:00+08:00",
+  "last_updated": "2026-09-14T22:30:00+08:00",
   "spec_version": "0.3",
-  "phase": "Sai v0.3 — MVP-003 Workspace Knowledge retrieval wired into runtime",
+  "phase": "Sai v0.3 — FOUNDATION-CORR-002: durable Runtime History integrity now survives restart, independent of execution status",
   "label": "IMPLEMENTATION STATE (not live runtime telemetry)",
   "status_vocabulary": {
     "DESIGNED": "Architecture/spec intent without claiming runtime maturity",
@@ -102,8 +102,13 @@
     },
     "runtime-event-history": {
       "status": "verified",
+      "maturity": "VERIFIED (corrected — FOUNDATION-CORR-001)",
+      "note": "MVP-001: startup restoration from data/events/runtime/*.jsonl (RuntimeEventStore._load_existing → sai.runtime.history.load_runtime_history); malformed lines skipped+counted, never crash startup; per-run sequence preserved; bounded recent buffer (max_recent), full per-run index for reconstruction. FOUNDATION-CORR-001 fixed: (1) a real pre-existing bug found via the persistence-failure regression test itself — RuntimeEventStore._dir() returned a caller-supplied persist_dir WITHOUT ensuring it existed (only the default-path branch called mkdir), so any custom directory that didn't already exist silently failed every write, previously invisible because the failure was swallowed; (2) load_runtime_history() now dedupes by event_id on reload (first occurrence wins) — a duplicate persisted line no longer becomes two logical events; (3) a durable write failure no longer vanishes silently — RuntimeEventStore.stats() now exposes write_errors and history_persistence_degraded (a run still completes; history durability just becomes observably false instead of falsely implied). Proven via real process kill+restart (mock and live Qwen runs both survived). No rotation yet."
+    },
+    "runtime-history-integrity": {
+      "status": "verified",
       "maturity": "VERIFIED",
-      "note": "MVP-001: startup restoration from data/events/runtime/*.jsonl (RuntimeEventStore._load_existing → sai.runtime.history.load_runtime_history); malformed lines skipped+counted, never crash startup; per-run sequence preserved; bounded recent buffer (max_recent), full per-run index for reconstruction. Proven via real process kill+restart (mock and live Qwen runs both survived). No rotation yet."
+      "note": "FOUNDATION-CORR-002: closed the one remaining blocker from FOUNDATION-CORR-001 — degradation was only observable in the process that experienced it; after restart an incomplete history could read back as fine. sai.runtime.integrity.HistoryIntegrityStatus {COMPLETE, INCOMPLETE, UNKNOWN} is a dimension separate from final_status (ok|degraded|error) — a run can be final_status=degraded with history_integrity=COMPLETE, or final_status=ok with history_integrity=INCOMPLETE; verified both combinations coexist correctly. RunIntegrityRecord {run_id, finalized_at, expected_event_count, expected_max_sequence, persistence_write_errors, persistence_degraded, schema_version} — no prompts/responses/Personal Context bodies/Knowledge excerpts/secrets — written by RuntimeEventPublisher right after a run's terminal event (CORE_RUN_COMPLETED/CORE_RUN_FAILED), to data/events/runtime-integrity/YYYY-MM-DD.jsonl (day-sharded, same convention as runtime events; gitignored by the existing data/events/* rule). finalize() never raises — an otherwise-successful response is never crashed by a failed finalization write; a failed write means the record is not treated as durable evidence (RunIntegrityStore.is_durable()), which correctly degrades derivation to UNKNOWN rather than ever claiming COMPLETE. Reload derives status from (a) sequence-gap detection on whatever actually persisted (needs no manifest to notice an obvious gap) plus (b) the durable integrity record when one exists; a legacy run with no manifest and no detectable gap is UNKNOWN, never fabricated as COMPLETE — absence of evidence is not evidence of completeness. run_summary() gained history_integrity {status, durable, expected/persisted event_count, expected/persisted max_sequence, missing_sequence_ranges, write_errors, finalized} and provenance_complete (so an empty personal_context_used/knowledge_used during incomplete history is never silently read as authoritative absence). GET /v1/status's runtime_history gained integrity_supported/incomplete_runs/unknown_runs. New sai.runtime.stream.RuntimeEventPublisher.run_history_is_trustworthy(run_id) — Learning safety seam for MVP-004, True only when COMPLETE; MVP-004 not wired to it yet. Verified with two real process-restart acceptances: (A) a clean run stayed COMPLETE across a real kill+restart on the real HTTP server (also showed the real historical backlog — 21 pre-existing legacy runs — correctly reporting UNKNOWN, not falsely COMPLETE); (B) a synthetic run with a corrupted sequence-2 line, reloaded by a genuinely separate OS process from an isolated directory, correctly reported INCOMPLETE with missing_sequence_ranges=[[2,2]] and run_history_is_trustworthy=False."
     },
     "runtime-history-api": {
       "status": "verified",
@@ -113,12 +118,12 @@
     "memory-record-store": {
       "status": "verified",
       "maturity": "VERIFIED (schema + store only — no auto-population)",
-      "note": "MVP-001: sai.runtime.memory.MemoryRecord {id,kind,created_at,source_run_ids,title,content,metadata,status}; kinds CASE|PATTERN|PROCEDURE. MemoryStore is append-only JSONL at data/memory/records/records.jsonl, get/list_recent/list_by_kind, safe against malformed lines, survives restart. SaiCore.memory is wired but nothing auto-creates records from runs (deferred to MVP-004). ConversationSession remains bounded in-memory only — never auto-persisted as MemoryRecord (explicit test)."
+      "note": "MVP-001: sai.runtime.memory.MemoryRecord {id,kind,created_at,source_run_ids,title,content,metadata,status}; kinds CASE|PATTERN|PROCEDURE. MemoryStore is append-only JSONL at data/memory/records/records.jsonl, get/list_recent/list_by_kind, safe against malformed lines, survives restart. SaiCore.memory is wired but nothing auto-creates records from runs (deferred to MVP-004). ConversationSession remains bounded in-memory only — never auto-persisted as MemoryRecord (explicit test). FOUNDATION-CORR-001: append() now raises PersistenceError on a genuine durable-write failure instead of swallowing it."
     },
     "personal-context": {
       "status": "verified",
-      "maturity": "VERIFIED (declared only — inference is schema-only)",
-      "note": "MVP-002: sai.runtime.personal_context.PersonalContextItem {id, workspace_id, category∈PROFILE|PREFERENCE|VALUE|GOAL|PROJECT|CONSTRAINT|LANGUAGE, title, content, origin∈DECLARED|INFERRED, created_at, updated_at, status∈active|archived, provenance, confidence, supersedes, source_run_ids, metadata}. PersonalContextStore is append-only JSONL at data/context/items.jsonl (last-row-per-id replay = current state; edit/delete both append, never rewrite). GET/POST /v1/context, PATCH|DELETE /v1/context/{id}. Wired into ContextAssembler via a deterministic bounded selector (no embeddings, <=8 items / 1200 chars, LANGUAGE always-relevant, CONSTRAINT high baseline, PROJECT overlap-weighted) — selected item IDs+categories recorded on CORE_CONTEXT_ASSEMBLED RuntimeEvent and in run_summary() (personal_context_used), never full content. Proven with a real process kill+restart and a real Qwen A/B: identical question answered generically without context, explicitly cited the declared CONSTRAINT/PREFERENCE/GOAL and refused a large redesign with context present. INFERRED origin accepted by the schema but nothing auto-creates one."
+      "maturity": "VERIFIED (corrected — FOUNDATION-CORR-001)",
+      "note": "MVP-002 schema unchanged: sai.runtime.personal_context.PersonalContextItem {id, workspace_id, category∈PROFILE|PREFERENCE|VALUE|GOAL|PROJECT|CONSTRAINT|LANGUAGE, title, content, origin∈DECLARED|INFERRED, created_at, updated_at, status∈active|archived, provenance, confidence, supersedes, source_run_ids, metadata}. FOUNDATION-CORR-001 fixed four independently-reproduced bugs: (1) ContextAssembler now reads list_active(workspace_id=...) explicitly — a foreign-workspace item can no longer reach selection; (2) select_relevant_context() excludes INFERRED by default (include_inferred=True opt-in only) — INFERRED is schema-accepted, never auto-created; (3) hard char budget — every selected item (including the first) is truncated with a '[truncated]' marker if needed, total <=1200 chars, never persisted back to the store; (4) CONSTRAINT lost its unconditional +3.0 baseline — now relevance-scored like other categories (priority-weighted tie-break only) unless metadata.global_priority=True, while LANGUAGE keeps one guaranteed reserved slot so it survives any number of scored CONSTRAINTs. Also added: Chinese/English category-hint routing (目標→GOAL, 限制→CONSTRAINT, 專案→PROJECT via sai.runtime.lexical_bridge) and durable-write-failure now raises PersistenceError instead of being swallowed. list_by_category() also gained workspace_id scoping. Proven with a real process kill+restart and a real Qwen dual-source A/B (see run log)."
     },
     "architecture-live-visualization": {
       "status": "not-implemented",
@@ -231,8 +236,8 @@
     },
     "knowledge-runtime-retrieval": {
       "status": "verified",
-      "maturity": "VERIFIED",
-      "note": "MVP-003: sai.runtime.knowledge_retriever.KnowledgeRetriever — deterministic lexical scoring (token overlap + exact-phrase + title bonus; no embeddings, no vector DB, no extra model call) over activated Workspace KnowledgeBundles, bounded (<=8 objects/<=5 sources/1500 chars), scope-respecting, explicit-selection override via SaiRequest.metadata.selected_knowledge_ids. Wired into ContextAssembler as a block distinct from Personal Context and SaiIdentity. Retrieved object IDs/source IDs/types recorded on CORE_CONTEXT_ASSEMBLED RuntimeEvent + run_summary() (knowledge_used/knowledge_sources_used/knowledge_types_used); SaiResponse.metadata.knowledge_basis adds safe titles. Proven end-to-end with a real process kill+restart and a real Qwen A/B: identical question answered generically without Workspace Knowledge, explicitly cited the imported project document ('根據你提供的資料...') and gave the document-specific answer with it. GET /v1/knowledge, GET /v1/knowledge/search, POST /v1/knowledge/import."
+      "maturity": "VERIFIED (corrected — FOUNDATION-CORR-001)",
+      "note": "MVP-003 retrieval algorithm unchanged (deterministic lexical: token overlap + exact-phrase + title bonus; no embeddings, no vector DB, no extra model call). FOUNDATION-CORR-001 fixed three independently-reproduced bugs: (1) scope-safe identity — WorkspaceKnowledgeStore now indexes bundles by (scope_id, bundle_id) and segments by (scope_id, source_id) instead of bare ids, so the same source_id/segment id in two different scopes can never cross-contaminate; get_segments() now requires scope_id; (2) explicit selection ambiguity — a bare object_id (e.g. 'segment.0001', which legitimately recurs across bundles since K-003A restarts numbering per ingestion run) that matches more than one candidate now raises AmbiguousReferenceError instead of silently matching all of them; structured refs {scope_id, bundle_id, object_id} resolve unambiguously; (3) hard budget — every item (including the first, including explicit selections) is truncated to fit char_budget, so 8 huge explicit selections can no longer blow through the 1500-char limit. Runtime provenance changed shape: knowledge_used is now a list of structured refs {scope_id, bundle_id, object_id, source_id}, not bare id strings (run_summary() and SaiResponse.metadata.knowledge_basis both carry it). Also added: a small generic cross-language bridge (goal/constraint/project/knowledge/design/ui/mvp ↔ 目標/限制/專案/知識/設計/介面·界面/MVP, sai.runtime.lexical_bridge) plus a bounded knowledge-seeking-intent fallback for a purely Chinese query with zero lexical overlap. GET /v1/knowledge, GET /v1/knowledge/search, POST /v1/knowledge/import, POST /v1/knowledge/{run_id}/activate — all workspace-scoped via core.workspace_id. Proven end-to-end with a real process kill+restart and a real Qwen dual-source A/B (see run log)."
     },
     "knowledge-universe": {
       "status": "partial",
@@ -301,6 +306,16 @@
       "status": "prototype",
       "maturity": "IMPLEMENTED",
       "note": "OpenAI-compatible → DashScope · qwen-plus · DASHSCOPE_API_KEY"
+    },
+    "runtime-localhost-boundary": {
+      "status": "verified",
+      "maturity": "VERIFIED",
+      "note": "FOUNDATION-CORR-001 §18: server already bound loopback-only by default (127.0.0.1) — verified, unchanged. CORS hardened: Access-Control-Allow-Origin no longer '*' — only an explicit local UI origin (http://localhost:5173, http://127.0.0.1:5173) is echoed back; any other Origin gets no CORS header (browser blocks the read). No accounts/auth — trust model stays 'this machine only', documented in sai/runtime/server.py."
+    },
+    "runtime-version-visibility": {
+      "status": "verified",
+      "maturity": "VERIFIED",
+      "note": "FOUNDATION-CORR-001 §19: GET /v1/status now includes runtime_identity {pid, started_at, git_commit (best-effort, cached once), spec_version (from SPEC.yaml), workspace_id, port}. Lets a reviewer tell which of several running processes they're actually hitting. No process management added."
     }
   },
   "universes": {
@@ -426,7 +441,9 @@
     "GitHub remote https://github.com/wade790720/sai.git",
     "Persistent Runtime History + Minimal Memory Foundation — MVP-001 VERIFIED (startup restoration, GET /v1/runs, MemoryRecord CASE/PATTERN/PROCEDURE store, real kill+restart acceptance incl. live Qwen)",
     "Persistent Personal Context — MVP-002 VERIFIED (declared PersonalContextItem store, /v1/context CRUD, bounded deterministic selector wired into ContextAssembler, context trace on RuntimeEvent + run_summary, real kill+restart and real Qwen A/B acceptance both passed)",
-    "Workspace Knowledge Runtime Retrieval — MVP-003 VERIFIED (explicit STAGING->workspace promotion, deterministic lexical KnowledgeRetriever bounded and scope-respecting, wired into ContextAssembler as its own block alongside Personal Context, provenance trace on RuntimeEvent + run_summary + response metadata, /v1/knowledge import/search/activate, real kill+restart and real Qwen A/B acceptance both passed, one request live-demonstrated Personal Context + Workspace Knowledge coexisting)"
+    "Workspace Knowledge Runtime Retrieval — MVP-003 VERIFIED (explicit STAGING->workspace promotion, deterministic lexical KnowledgeRetriever bounded and scope-respecting, wired into ContextAssembler as its own block alongside Personal Context, provenance trace on RuntimeEvent + run_summary + response metadata, /v1/knowledge import/search/activate, real kill+restart and real Qwen A/B acceptance both passed, one request live-demonstrated Personal Context + Workspace Knowledge coexisting)",
+    "Foundation correction — FOUNDATION-CORR-001 VERIFIED (workspace isolation, DECLARED/INFERRED semantics, hard context/knowledge budgets, scope-safe Knowledge identity + ambiguous-ref rejection, persistence failure now surfaces/is observable instead of swallowed, a real pre-existing RuntimeEventStore directory bug found and fixed, duplicate-event dedup on reload, small generic cross-language bridge, CORS hardened + runtime version visibility, legacy tracked-but-empty data/memory/personal/model.json untracked; real Qwen dual-source A/B + real kill+restart both passed)",
+    "Runtime History integrity — FOUNDATION-CORR-002 VERIFIED (HistoryIntegrityStatus COMPLETE/INCOMPLETE/UNKNOWN as a dimension independent of final_status, durable RunIntegrityRecord finalized per-run and reloaded across restart, sequence-gap detection needs no manifest, legacy runs correctly stay UNKNOWN not falsely COMPLETE, run_summary + /v1/status extended, run_history_is_trustworthy() Learning safety seam added for future MVP-004 use; two real process-restart acceptances passed — a clean run and a genuinely separate-process reload of a synthetically corrupted run)"
   ],
   "partial": [
     "Knowledge Ingestion overall (K-003A done; K-003B extraction pending)",
@@ -462,7 +479,7 @@
     "Electron / Tauri"
   ],
   "next_priorities": [
-    "MVP-004 — Outcome → Learning (explicitly NOT started by MVP-003; do not begin without direction)",
+    "MVP-004 — Outcome → Learning (explicitly NOT started by FOUNDATION-CORR-002; run_history_is_trustworthy() seam is ready for it to use, but is not wired in — do not begin without direction)",
     "CORE-UI-001 retry — Sai Core live UI with design-led visual (previous functional pass rejected)",
     "SELF-001 — Safe Self Review & Adjustment Proposal",
     "Add Anthropic + OpenAI API credits for live VERIFIED cloud conversation",

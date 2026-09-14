@@ -31,6 +31,8 @@ data/knowledge/workspace/**
 !data/knowledge/workspace/.gitkeep
 data/memory/records/*
 !data/memory/records/.gitkeep
+data/memory/personal/*
+!data/memory/personal/.gitkeep
 data/context/*
 !data/context/.gitkeep
 # Keep memory schema but ignore runtime DB dumps if needed

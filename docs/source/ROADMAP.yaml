@@ -65,7 +65,8 @@ batches:
         status: done
         note: >
           SOURCE → normalize → segment → staging run → Source-only staged
-          KnowledgeBundle. No AI. No Workspace commit.
+          KnowledgeBundle. No AI. Explicit Workspace commit (promote_bundle)
+          landed separately in MVP-003 — see batch-8.
       - task_id: K-003B
         title: AI Semantic Extraction Vertical Slice
         status: planned
@@ -184,3 +185,29 @@ batches:
       - Positive-feedback growth visualization
       - Evidence-backed progress (not shallow XP)
       - Metrics remain OPEN until designed
+
+  - id: batch-8
+    title: Runtime cognitive context foundation (Personal Context + Workspace Knowledge)
+    status: done
+    note: >
+      MVP-001 persistent Runtime History + MemoryRecord store. MVP-002 declared
+      Personal Context wired into ContextAssembler. MVP-003 explicit K-003A
+      staging → Workspace Knowledge activation (promote_bundle) + deterministic
+      lexical retrieval wired into ContextAssembler. FOUNDATION-CORR-001
+      corrected workspace isolation, DECLARED/INFERRED semantics, hard context
+      budgets, scope-safe Knowledge identity, and persistence failure truth
+      found by independent review — all verified, see CURRENT_STATE.json for
+      per-system detail and DECISIONS.json ADR-026/027/028/029.
+    follow_ons:
+      - task_id: MVP-001
+        title: Persistent Runtime History & Minimal Memory Foundation
+        status: done
+      - task_id: MVP-002
+        title: Persistent Personal Context
+        status: done
+      - task_id: MVP-003
+        title: Workspace Knowledge → Runtime Retrieval with Provenance
+        status: done
+      - task_id: FOUNDATION-CORR-001
+        title: Correct Scope Isolation, Context Bounds, Origin Semantics, and Persistence Truth
+        status: done

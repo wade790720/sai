@@ -168,13 +168,19 @@ def test_unrelated_item_not_always_selected():
 
 
 # 12. LANGUAGE / explicit high-priority CONSTRAINT behavior.
+#
+# CORRECTED by FOUNDATION-CORR-001 §4: a plain CONSTRAINT is no longer a
+# blanket always-include (that was bug — see test_foundation_corr001.py for
+# the full regression). LANGUAGE keeps its guaranteed reserved slot; a
+# CONSTRAINT only survives a zero-overlap query if explicitly marked
+# metadata["global_priority"]=True.
 def test_language_and_constraint_always_relevant():
     items = _items()
     # a request with zero keyword overlap with any fixture item's title/content
     selected = select_relevant_context(items, request_text="banana spaceship weather forecast")
     titles = {i.title for i in selected}
     assert "Language" in titles  # LANGUAGE always included
-    assert "No big UI redesign" in titles  # CONSTRAINT baseline score keeps it in
+    assert "No big UI redesign" not in titles  # unrelated constraint, no global_priority flag
     assert "Unrelated goal" not in titles
 
 
@@ -198,10 +204,13 @@ def test_sai_core_still_uses_model_router(tmp_path: Path):
         development_mode=True,
         personal_context=PersonalContextStore(persist=True, persist_dir=tmp_path),
     )
-    core.personal_context.create(category="CONSTRAINT", title="c", content="x")
+    # LANGUAGE always gets its reserved slot (FOUNDATION-CORR-001 §4) — a plain
+    # CONSTRAINT with no relevance signal and no global_priority flag would
+    # correctly NOT be selected, which isn't what this test is checking.
+    core.personal_context.create(category="LANGUAGE", title="c", content="x")
     resp = core.handle(SaiRequest(input="hello"))
     assert resp.provider == "mock"  # came through router → mock provider, not bypassed
-    assert resp.run.personal_context_used  # constraint was selected
+    assert resp.run.personal_context_used  # personal context reached the run
 
 
 # 15. Runtime event records IDs, not full Personal Context content.
@@ -209,7 +218,10 @@ def test_runtime_event_records_ids_not_content(tmp_path: Path):
     store = RuntimeEventStore(persist=True, persist_dir=tmp_path)
     pub = RuntimeEventPublisher(bus=EventBus(), store=store, persist=True)
     pc = PersonalContextStore(persist=False)
-    pc.create(category="CONSTRAINT", title="secret-ish title", content="very private constraint body")
+    # LANGUAGE always gets its reserved slot (FOUNDATION-CORR-001 §4) — needed
+    # here so this trace-plumbing test doesn't depend on lexical/global-priority
+    # constraint behavior, which is exercised separately.
+    pc.create(category="LANGUAGE", title="secret-ish title", content="very private constraint body")
     core = SaiCore(prefer_mock=True, development_mode=True, events=pub, persist_events=True, personal_context=pc)
     resp = core.handle(SaiRequest(input="hello"))
 
@@ -223,7 +235,7 @@ def test_runtime_event_records_ids_not_content(tmp_path: Path):
     reloaded_pub = RuntimeEventPublisher(bus=EventBus(), store=RuntimeEventStore(persist=True, persist_dir=tmp_path), persist=True)
     summary = reloaded_pub.run_summary(resp.run_id)
     assert summary["personal_context_used"]
-    assert "CONSTRAINT" in summary["personal_context_categories"]
+    assert "LANGUAGE" in summary["personal_context_categories"]
 
 
 # 16. /v1/context CRUD works.

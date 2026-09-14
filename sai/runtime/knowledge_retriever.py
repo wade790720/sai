@@ -1,22 +1,31 @@
-"""Runtime Knowledge Retriever (MVP-003).
+"""Runtime Knowledge Retriever (MVP-003, corrected FOUNDATION-CORR-001).
 
 Bridges Workspace Knowledge (sai.knowledge) into ContextAssembler. Provider-
 neutral — this module has never heard of Qwen/OpenAI/Anthropic and must not:
 Knowledge -> KnowledgeRetriever -> ContextAssembler -> ModelRouter -> provider.
 
 No embeddings, no vector DB, no extra model call — deterministic lexical
-scoring only (token overlap + exact-phrase bonus + title match bonus),
-same discipline as sai.runtime.personal_context's selector.
+scoring only (token overlap + exact-phrase bonus + title match bonus), same
+discipline as sai.runtime.personal_context's selector.
+
+Scope-safe identity (FOUNDATION-CORR-001 §5/§6/§7): a bare object_id like
+"segment.0001" is never treated as globally unique — K-003A restarts segment
+numbering per ingestion run, so the same id legitimately recurs across
+bundles and across scopes. Every candidate carries (scope_id, bundle_id,
+object_id); explicit selection either supplies a scoped ref or is rejected
+outright if a bare id is ambiguous within the current retrieval scope.
 """
 
 from __future__ import annotations
 
 import re
 from dataclasses import dataclass, field
-from typing import Optional
+from typing import Any, Optional
 
+from sai.errors import AmbiguousReferenceError
 from sai.knowledge.models import KnowledgeBase, Source
 from sai.knowledge.workspace_store import WorkspaceKnowledgeStore
+from sai.runtime.lexical_bridge import expand_tokens, has_knowledge_seeking_intent
 from sai.runtime.personal_context import DEFAULT_WORKSPACE_ID
 
 _TOKEN_RE = re.compile(r"[\w一-鿿]+")
@@ -25,6 +34,8 @@ DEFAULT_MAX_OBJECTS = 8
 DEFAULT_MAX_SOURCES = 5
 DEFAULT_CHAR_BUDGET = 1500
 _MIN_PHRASE_LEN = 4  # substrings shorter than this are too generic to bonus
+_TRUNCATION_MARKER = "[truncated]"
+_KNOWLEDGE_SEEKING_FALLBACK_COUNT = 2
 
 
 def _tokenize(text: str) -> set[str]:
@@ -34,28 +45,39 @@ def _tokenize(text: str) -> set[str]:
 @dataclass
 class RetrievedKnowledgeItem:
     """One bounded, safe retrieval result — excerpt is bounded model input,
-    never the full document."""
+    never the full document. Identity is scope-safe: (scope_id, bundle_id,
+    object_id) together, never object_id alone."""
 
+    scope_id: str
+    bundle_id: Optional[str]
     object_id: str
     source_id: Optional[str]
     type: str
     title: str
     excerpt: str
     score: float
-    bundle_id: Optional[str] = None
+
+    def to_ref(self) -> dict[str, Any]:
+        return {
+            "scope_id": self.scope_id,
+            "bundle_id": self.bundle_id,
+            "object_id": self.object_id,
+            "source_id": self.source_id,
+        }
 
 
 @dataclass
 class _Candidate:
+    scope_id: str
+    bundle_id: Optional[str]
     object_id: str
     source_id: Optional[str]
     type: str
     title: str
     text: str
-    bundle_id: Optional[str]
 
 
-def _candidates_from_object(obj: KnowledgeBase, bundle_id: str) -> Optional[_Candidate]:
+def _candidates_from_object(obj: KnowledgeBase, *, scope_id: str, bundle_id: str) -> Optional[_Candidate]:
     """Build a scorable candidate from any KnowledgeBase object's text-bearing
     fields. Sources are handled separately (their text lives in segments)."""
     t = obj.type.value
@@ -83,7 +105,10 @@ def _candidates_from_object(obj: KnowledgeBase, bundle_id: str) -> Optional[_Can
         return None
     if not text.strip():
         return None
-    return _Candidate(object_id=obj.id, source_id=source_id, type=t, title=title, text=text, bundle_id=bundle_id)
+    return _Candidate(
+        scope_id=scope_id, bundle_id=bundle_id, object_id=obj.id, source_id=source_id,
+        type=t, title=title, text=text,
+    )
 
 
 def _score(candidate_text: str, candidate_title: str, request_text: str, request_tokens: set[str]) -> float:
@@ -102,6 +127,26 @@ def _score(candidate_text: str, candidate_title: str, request_text: str, request
     return score
 
 
+def _truncate_to_budget(title: str, text: str, remaining_budget: int) -> str:
+    """Budget measures title + excerpt only — the `[TYPE | title]` wrapper and
+    block separators _format_knowledge() adds are small fixed per-item
+    overhead, not counted here (documented policy, FOUNDATION-CORR-001 §8).
+
+    Guarantees len(title) + len(result) <= remaining_budget in every case,
+    including when remaining_budget is smaller than the marker itself.
+    """
+    available = max(0, remaining_budget - len(title))
+    if available <= 0:
+        return ""
+    if len(text) <= available:
+        return text
+    if available <= len(_TRUNCATION_MARKER):
+        return _TRUNCATION_MARKER[:available]
+    cut = available - len(_TRUNCATION_MARKER)
+    head = text[:cut].rsplit(" ", 1)[0] if cut > 0 else ""
+    return head + _TRUNCATION_MARKER
+
+
 class KnowledgeRetriever:
     """Deterministic, explainable, bounded retrieval over one Workspace scope."""
 
@@ -114,71 +159,116 @@ class KnowledgeRetriever:
         request_text: str,
         workspace_id: str = DEFAULT_WORKSPACE_ID,
         explicit_ids: Optional[list[str]] = None,
+        explicit_refs: Optional[list[dict[str, Any]]] = None,
         max_objects: int = DEFAULT_MAX_OBJECTS,
         max_sources: int = DEFAULT_MAX_SOURCES,
         char_budget: int = DEFAULT_CHAR_BUDGET,
     ) -> list[RetrievedKnowledgeItem]:
+        bundles = self.store.list_bundles(scope_id=workspace_id)
         candidates: list[_Candidate] = []
-        for bundle in self.store.list_bundles(scope_id=workspace_id):
+        for bundle in bundles:
             for source in bundle.sources:
-                for seg in self.store.get_segments(source.id):
+                for seg in self.store.get_segments(source.id, scope_id=workspace_id):
                     candidates.append(
                         _Candidate(
+                            scope_id=workspace_id,
+                            bundle_id=bundle.id,
                             object_id=seg.id,
                             source_id=source.id,
                             type="SOURCE",
                             title=seg.heading or source.title,
                             text=seg.text,
-                            bundle_id=bundle.id,
                         )
                     )
             for obj in bundle.all_objects():
                 if isinstance(obj, Source):
                     continue  # Sources are represented via their segments above
-                cand = _candidates_from_object(obj, bundle.id)
+                cand = _candidates_from_object(obj, scope_id=workspace_id, bundle_id=bundle.id)
                 if cand is not None:
                     candidates.append(cand)
 
-        if not candidates:
-            return []
+        request_tokens = expand_tokens(_tokenize(request_text), request_text or "")
 
-        request_tokens = _tokenize(request_text)
-        explicit = set(explicit_ids or [])
+        # --- resolve explicit selections: scope-safe, ambiguity is rejected,
+        # never silently widened to "all matches" (FOUNDATION-CORR-001 §7). ---
+        explicit_keys: set[tuple[Optional[str], str]] = set()  # (bundle_id, object_id)
+
+        for ref in explicit_refs or []:
+            oid = ref.get("object_id")
+            bid = ref.get("bundle_id")
+            sid = ref.get("scope_id")
+            if sid is not None and sid != workspace_id:
+                continue  # targets a different scope — not resolvable here, not an error
+            if bid is not None:
+                matches = [c for c in candidates if c.object_id == oid and c.bundle_id == bid]
+            else:
+                matches = [c for c in candidates if c.object_id == oid]
+                if len(matches) > 1:
+                    raise AmbiguousReferenceError(
+                        f"ambiguous knowledge ref object_id={oid!r} (no bundle_id given) matched "
+                        f"{len(matches)} candidates in scope {workspace_id!r} — supply bundle_id"
+                    )
+            explicit_keys.update((m.bundle_id, m.object_id) for m in matches)
+
+        for oid in explicit_ids or []:
+            matches = [c for c in candidates if c.object_id == oid]
+            if len(matches) > 1:
+                raise AmbiguousReferenceError(
+                    f"ambiguous bare knowledge id {oid!r} matched {len(matches)} candidates in "
+                    f"scope {workspace_id!r} — use a scoped ref {{bundle_id, object_id}} instead"
+                )
+            explicit_keys.update((m.bundle_id, m.object_id) for m in matches)
 
         scored: list[tuple[float, bool, _Candidate]] = []
         for c in candidates:
-            is_explicit = c.object_id in explicit
+            is_explicit = (c.bundle_id, c.object_id) in explicit_keys
             s = _score(c.text, c.title, request_text, request_tokens)
             if is_explicit or s > 0:
                 scored.append((s, is_explicit, c))
 
-        # Explicit selections first (guaranteed within budget), then by score desc.
+        # Explicit selections first (guaranteed priority — but not unlimited
+        # size, see budget loop below), then by score desc.
         scored.sort(key=lambda t: (t[1], t[0]), reverse=True)
+
+        if not scored and has_knowledge_seeking_intent(request_text) and candidates:
+            # Smallest deterministic cross-language bridge (§14): the request
+            # explicitly asks about workspace knowledge in general (any
+            # language) but shares no lexical signal with the stored text.
+            # Surface a small, bounded, recency-ordered slice rather than
+            # nothing — still fully generic, still subject to the same budget.
+            newest_bundle = max(bundles, key=lambda b: b.created_at or "", default=None)
+            if newest_bundle is not None:
+                fallback = [c for c in candidates if c.bundle_id == newest_bundle.id][
+                    :_KNOWLEDGE_SEEKING_FALLBACK_COUNT
+                ]
+                scored = [(0.0, False, c) for c in fallback]
 
         selected: list[RetrievedKnowledgeItem] = []
         used_chars = 0
         used_sources: set[str] = set()
-        for score, is_explicit, c in scored:
+        for score, _is_explicit, c in scored:
             if len(selected) >= max_objects:
                 break
             if c.source_id and c.source_id not in used_sources and len(used_sources) >= max_sources:
                 continue
-            excerpt = c.text if len(c.text) <= char_budget else c.text[: char_budget].rsplit(" ", 1)[0]
-            item_len = len(c.title) + len(excerpt)
-            if selected and used_chars + item_len > char_budget:
-                if is_explicit:
-                    pass  # explicit selections are still guaranteed inclusion within reason
-                else:
-                    continue
+            remaining = char_budget - used_chars
+            if remaining <= 0:
+                break  # hard stop — explicit or not, budget is a real ceiling
+            # Clamp the title itself too — a pathological oversized title must
+            # not be the one exception to the hard budget invariant.
+            title = c.title if len(c.title) <= remaining else c.title[:remaining]
+            excerpt = _truncate_to_budget(title, c.text, remaining)
+            item_len = len(title) + len(excerpt)
             selected.append(
                 RetrievedKnowledgeItem(
+                    scope_id=c.scope_id,
+                    bundle_id=c.bundle_id,
                     object_id=c.object_id,
                     source_id=c.source_id,
                     type=c.type,
-                    title=c.title,
+                    title=title,
                     excerpt=excerpt,
                     score=score,
-                    bundle_id=c.bundle_id,
                 )
             )
             used_chars += item_len
