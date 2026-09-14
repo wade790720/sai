@@ -39,9 +39,9 @@ const IDLE: SaiCoreParams = {
   deformation: 0.04,
   breathingSpeed: 0.1,
   rimIntensity: 0.34,
-  innerLight: 0.26,
-  specular: 0.5,
-  haloOpacity: 0.26,
+  innerLight: 0.34,
+  specular: 0.55,
+  haloOpacity: 0.36,
   orbitOpacity: 0,
   hueShift: 0.4,
 }
