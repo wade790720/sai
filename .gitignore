@@ -25,6 +25,10 @@ data/events/*
 !data/events/.gitkeep
 data/outcomes/*
 !data/outcomes/.gitkeep
+data/reviews/*
+!data/reviews/.gitkeep
+data/proposals/*
+!data/proposals/.gitkeep
 data/knowledge/staging/**
 !data/knowledge/staging/.gitkeep
 data/knowledge/workspace/**

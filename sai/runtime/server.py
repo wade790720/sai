@@ -59,6 +59,8 @@ def get_core() -> SaiCore:
             persist_events=True,
             persist_memory=True,
             persist_outcomes=True,
+            persist_reviews=True,
+            persist_proposals=True,
             persist_personal_context=True,
             persist_knowledge=True,
         )
@@ -166,6 +168,33 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
             limit = int((qs.get("limit") or ["20"])[0])
             items = core.list_outcomes(limit)
             self._json(200, {"ok": True, "count": len(items), "outcomes": items})
+            return
+
+        if path.startswith("/v1/reviews/") or path.startswith("/reviews/"):
+            prefix = "/v1/reviews/" if path.startswith("/v1/reviews/") else "/reviews/"
+            review_id = path[len(prefix):]
+            review = core.get_review(review_id)
+            if review is None:
+                self._json(404, {"ok": False, "error": "not_found"})
+            else:
+                self._json(200, {"ok": True, "review": review})
+            return
+
+        if path in ("/v1/proposals", "/proposals"):
+            limit = int((qs.get("limit") or ["20"])[0])
+            status = (qs.get("status") or [None])[0]
+            items = core.list_proposals(status=status, limit=limit)
+            self._json(200, {"ok": True, "count": len(items), "proposals": items})
+            return
+
+        if path.startswith("/v1/proposals/") or path.startswith("/proposals/"):
+            prefix = "/v1/proposals/" if path.startswith("/v1/proposals/") else "/proposals/"
+            proposal_id = path[len(prefix):]
+            proposal = core.get_proposal(proposal_id)
+            if proposal is None:
+                self._json(404, {"ok": False, "error": "not_found"})
+            else:
+                self._json(200, {"ok": True, "proposal": proposal})
             return
 
         if path in ("/v1/runs", "/runs"):
@@ -374,6 +403,21 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
             self._json(200, {"ok": True, **result})
             return
 
+        if path in ("/v1/reviews", "/reviews"):
+            try:
+                result = core.run_self_review(
+                    source_run_ids=list(data.get("source_run_ids") or []),
+                    outcome_ids=list(data.get("outcome_ids") or []),
+                )
+            except ValueError as exc:
+                self._json(400, {"ok": False, "error": str(exc)})
+                return
+            except PersistenceError as exc:
+                self._json(500, {"ok": False, "error": str(exc), "durable": False})
+                return
+            self._json(200, {"ok": True, **result})
+            return
+
         if path in ("/v1/memory/procedure", "/memory/procedure"):
             try:
                 item = core.create_procedure_candidate(
@@ -449,6 +493,18 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
                 self._json(400, {"ok": False, "error": str(exc)})
             return
 
+        if path.startswith("/v1/proposals/") or path.startswith("/proposals/"):
+            prefix = "/v1/proposals/" if path.startswith("/v1/proposals/") else "/proposals/"
+            proposal_id = path[len(prefix):]
+            try:
+                item = core.update_proposal_status(proposal_id, str(data.get("status") or ""))
+                self._json(200, {"ok": True, "item": item})
+            except KeyError:
+                self._json(404, {"ok": False, "error": "not_found"})
+            except ValueError as exc:
+                self._json(400, {"ok": False, "error": str(exc)})
+            return
+
         self._json(404, {"ok": False, "error": "not_found"})
 
     def do_DELETE(self) -> None:  # noqa: N802
@@ -483,6 +539,8 @@ def serve(host: str = "127.0.0.1", port: int = 8787, *, prefer_mock: bool = Fals
         persist_events=True,
         persist_memory=True,
         persist_outcomes=True,
+        persist_reviews=True,
+        persist_proposals=True,
         persist_personal_context=True,
         persist_knowledge=True,
     )
@@ -496,7 +554,9 @@ def serve(host: str = "127.0.0.1", port: int = 8787, *, prefer_mock: bool = Fals
         "GET /v1/knowledge  GET /v1/knowledge/search  POST /v1/knowledge/import  "
         "POST /v1/knowledge/{run_id}/activate  "
         "GET|POST /v1/runs/{run_id}/outcome  GET /v1/outcomes  "
-        "PATCH /v1/memory/{id}  POST /v1/memory/procedure"
+        "PATCH /v1/memory/{id}  POST /v1/memory/procedure  "
+        "POST /v1/reviews  GET /v1/reviews/{id}  "
+        "GET /v1/proposals  GET /v1/proposals/{id}  PATCH /v1/proposals/{id}"
     )
     try:
         httpd.serve_forever()

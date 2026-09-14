@@ -14,10 +14,12 @@ from sai.runtime.context import ContextAssembler
 from sai.knowledge.workspace_store import WorkspaceKnowledgeStore
 from sai.runtime.events import EntityRef, RuntimeEventType
 from sai.runtime.knowledge_retriever import KnowledgeRetriever
-from sai.runtime import learning
+from sai.runtime import learning, self_review
 from sai.runtime.memory import MemoryStore
 from sai.runtime.outcome import OutcomeRecord, OutcomeStore
 from sai.runtime.personal_context import DEFAULT_WORKSPACE_ID, PersonalContextStore
+from sai.runtime.proposal import ProposalStore
+from sai.runtime.review import SelfReviewStore
 from sai.runtime.schema import (
     RuntimeState,
     SaiRequest,
@@ -83,6 +85,10 @@ class SaiCore:
         persist_memory: bool = False,
         outcomes: Optional[OutcomeStore] = None,
         persist_outcomes: bool = False,
+        reviews: Optional[SelfReviewStore] = None,
+        persist_reviews: bool = False,
+        proposals: Optional[ProposalStore] = None,
+        persist_proposals: bool = False,
         personal_context: Optional[PersonalContextStore] = None,
         persist_personal_context: bool = False,
         knowledge: Optional[WorkspaceKnowledgeStore] = None,
@@ -118,6 +124,8 @@ class SaiCore:
         self._on_state_change = on_state_change
         self.events = events if events is not None else RuntimeEventPublisher(persist=persist_events)
         self.outcomes = outcomes if outcomes is not None else OutcomeStore(persist=persist_outcomes)
+        self.reviews = reviews if reviews is not None else SelfReviewStore(persist=persist_reviews)
+        self.proposals = proposals if proposals is not None else ProposalStore(persist=persist_proposals)
         self.state = RuntimeState.IDLE
         self.last_run: Optional[SaiRun] = None
         # Runtime identity (FOUNDATION-CORR-001 §19) — lets a reviewer tell
@@ -622,6 +630,8 @@ class SaiCore:
                 "runtime_history": {**self.events.store.stats(), **self.events.integrity_summary()},
                 "memory_store": self.memory.stats(),
                 "outcomes": self.outcomes.stats(),
+                "self_reviews": self.reviews.stats(),
+                "adjustment_proposals": self.proposals.stats(),
                 "personal_context": self.personal_context.stats(),
                 "workspace_knowledge": self.knowledge.stats(),
                 "runtime_identity": {
@@ -722,4 +732,58 @@ class SaiCore:
             evidence_case_ids=evidence_case_ids,
             metadata=metadata,
         )
+        return record.to_safe_dict()
+
+    # --- MVP-005: Self Review -> evidence-based Adjustment Proposal --------
+
+    def run_self_review(
+        self,
+        *,
+        source_run_ids: Optional[list[str]] = None,
+        outcome_ids: Optional[list[str]] = None,
+    ) -> dict[str, Any]:
+        """Deterministic, trust-gated Self Review. Never mutates source code,
+        config, ModelRouter, Personal Context, or Knowledge — see
+        sai.runtime.self_review module docstring. Proposal, not execution."""
+        run_ids: list[str] = list(source_run_ids or [])
+        for oid in outcome_ids or []:
+            outcome = self.outcomes.get(oid)
+            if outcome is not None and outcome.run_id not in run_ids:
+                run_ids.append(outcome.run_id)
+        if not run_ids:
+            raise ValueError("source_run_ids or outcome_ids is required")
+
+        review, proposal = self_review.generate_self_review(
+            run_ids=run_ids,
+            workspace_id=self.workspace_id,
+            events=self.events,
+            outcomes=self.outcomes,
+            reviews=self.reviews,
+            proposals=self.proposals,
+        )
+        return {
+            "review": review.to_safe_dict(),
+            "proposal": proposal.to_safe_dict() if proposal else None,
+        }
+
+    def get_review(self, review_id: str) -> Optional[dict[str, Any]]:
+        record = self.reviews.get(review_id)
+        return record.to_safe_dict() if record else None
+
+    def list_proposals(self, *, status: Optional[str] = None, limit: int = 20) -> list[dict[str, Any]]:
+        if status:
+            records = self.proposals.list_by_status(str(status).upper(), workspace_id=self.workspace_id, limit=limit)
+        else:
+            records = self.proposals.list_recent(limit, workspace_id=self.workspace_id)
+        return [p.to_safe_dict() for p in records]
+
+    def get_proposal(self, proposal_id: str) -> Optional[dict[str, Any]]:
+        record = self.proposals.get(proposal_id)
+        return record.to_safe_dict() if record else None
+
+    def update_proposal_status(self, proposal_id: str, status: str) -> dict[str, Any]:
+        """MVP-005 §14/§15 — the only allowed transition (APPROVED/REJECTED).
+        Raises KeyError (not found) / ValueError (bad status, including
+        APPLIED — that requires a future executor system, not this seam)."""
+        record = self_review.approve_or_reject_proposal(self.proposals, proposal_id, status)
         return record.to_safe_dict()
