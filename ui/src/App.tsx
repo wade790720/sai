@@ -45,6 +45,9 @@ const StateView = lazy(() =>
 const PackagesView = lazy(() =>
   import('./features/docs/views/PackagesView').then((m) => ({ default: m.PackagesView })),
 )
+const HandbookView = lazy(() =>
+  import('./features/docs/views/HandbookView').then((m) => ({ default: m.HandbookView })),
+)
 
 function RouteFallback() {
   const { t } = useTranslation('common')
@@ -74,6 +77,8 @@ export default function App() {
           <Route path="/knowledge" element={<KnowledgeUniverseApp />} />
           <Route path="/docs" element={<DocsShell />}>
             <Route index element={<OverviewView />} />
+            <Route path="handbook" element={<HandbookView />} />
+            <Route path="handbook/:pageId" element={<HandbookView />} />
             <Route path="architecture" element={<ArchitectureView />} />
             <Route path="spec" element={<SpecView />} />
             <Route path="development" element={<DevelopmentView />} />

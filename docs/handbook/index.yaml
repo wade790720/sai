@@ -1,0 +1,117 @@
+# Sai Handbook navigation (human narrative — NOT canonical state)
+
+# Canonical truth remains docs/source/*
+# This index only drives /docs handbook rendering.
+
+locale: zh-TW
+title: Sai 產品與架構手冊
+landing: what-is-sai
+
+sections:
+  - id: start
+    title: 從這裡開始
+    pages:
+      - id: what-is-sai
+        title: Sai 是什麼？
+        path: 00-start-here/what-is-sai.md
+      - id: why-sai-exists
+        title: 為什麼需要 Sai？
+        path: 00-start-here/why-sai-exists.md
+      - id: mvp-in-5-minutes
+        title: MVP 五分鐘
+        path: 00-start-here/mvp-in-5-minutes.md
+      - id: glossary
+        title: 詞彙表
+        path: 00-start-here/glossary.md
+
+  - id: vision
+    title: 願景
+    pages:
+      - id: vision
+        title: 願景總覽
+        path: 01-vision/vision.md
+      - id: beliefs
+        title: 信念與動機
+        path: 01-vision/beliefs.md
+      - id: product-principles
+        title: 產品原則
+        path: 01-vision/product-principles.md
+      - id: future-cognitive-economy
+        title: 未來 Cognitive Economy
+        path: 01-vision/future-cognitive-economy.md
+
+  - id: how
+    title: 如何運作
+    pages:
+      - id: overview
+        title: 運作總覽
+        path: 02-how-sai-works/overview.md
+      - id: cognitive-loop
+        title: 認知迴圈
+        path: 02-how-sai-works/cognitive-loop.md
+      - id: personal-context
+        title: Personal Context
+        path: 02-how-sai-works/personal-context.md
+      - id: knowledge
+        title: Knowledge
+        path: 02-how-sai-works/knowledge.md
+      - id: memory-learning
+        title: Memory / Learning
+        path: 02-how-sai-works/memory-learning.md
+      - id: model-router
+        title: Model Router
+        path: 02-how-sai-works/model-router.md
+      - id: self-review
+        title: Self Review
+        path: 02-how-sai-works/self-review.md
+
+  - id: architecture
+    title: 架構
+    pages:
+      - id: system-overview
+        title: 系統架構
+        path: 03-architecture/system-overview.md
+      - id: runtime-flow
+        title: Runtime 請求流
+        path: 03-architecture/runtime-flow.md
+      - id: data-boundaries
+        title: 資料邊界
+        path: 03-architecture/data-boundaries.md
+      - id: trust-integrity
+        title: 信任與完整性
+        path: 03-architecture/trust-integrity.md
+      - id: legacy
+        title: Legacy 路徑
+        path: 03-architecture/legacy.md
+
+  - id: mvp
+    title: MVP
+    pages:
+      - id: scope
+        title: MVP 範圍
+        path: 04-mvp/scope.md
+      - id: current-status
+        title: 現況摘要
+        path: 04-mvp/current-status.md
+      - id: e2e-flow
+        title: 端到端流程
+        path: 04-mvp/e2e-flow.md
+      - id: known-limitations
+        title: 已知限制
+        path: 04-mvp/known-limitations.md
+
+  - id: developer
+    title: 開發者
+    pages:
+      - id: getting-started
+        title: 上手
+        path: 05-developer/getting-started.md
+      - id: repository-map
+        title: 倉庫地圖
+        path: 05-developer/repository-map.md
+      - id: key-decisions
+        title: 關鍵決策
+        path: 05-developer/key-decisions.md
+      - id: working-with-docs
+        title: 如何改文件
+        path: 05-developer/working-with-docs.md

@@ -10,6 +10,7 @@ export function DocsShell() {
 
   const NAV = [
     ['', t('nav.overview')],
+    ['handbook', t('nav.handbook')],
     ['architecture', t('nav.architecture')],
     ['spec', t('nav.spec')],
     ['development', t('nav.development')],

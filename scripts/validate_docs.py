@@ -35,6 +35,45 @@ def load_json(path: Path) -> object:
 
 
 RELATION_TYPES = {"contains", "reads", "writes", "routes-to", "invokes", "feeds", "evaluates"}
+HANDBOOK = ROOT / "docs" / "handbook"
+
+
+def validate_handbook() -> list[str]:
+    """Optional narrative handbook — paths must exist when index.yaml is present."""
+    errors: list[str] = []
+    index_path = HANDBOOK / "index.yaml"
+    if not index_path.exists():
+        return errors
+    try:
+        index = yaml.safe_load(index_path.read_text(encoding="utf-8")) or {}
+    except Exception as exc:  # noqa: BLE001
+        return [f"handbook/index.yaml parse error: {exc}"]
+    if not isinstance(index, dict):
+        return ["handbook/index.yaml root must be object"]
+    seen_ids: set[str] = set()
+    for section in index.get("sections") or []:
+        if not isinstance(section, dict):
+            errors.append("handbook/index.yaml: section must be object")
+            continue
+        for page in section.get("pages") or []:
+            if not isinstance(page, dict):
+                errors.append("handbook/index.yaml: page must be object")
+                continue
+            page_id = str(page.get("id") or "")
+            rel = str(page.get("path") or "")
+            if not page_id or not rel:
+                errors.append("handbook/index.yaml: page needs id + path")
+                continue
+            if page_id in seen_ids:
+                errors.append(f"handbook/index.yaml: duplicate page id '{page_id}'")
+            seen_ids.add(page_id)
+            md_path = HANDBOOK / rel
+            if not md_path.is_file():
+                errors.append(f"handbook missing file for '{page_id}': {rel}")
+    landing = index.get("landing")
+    if landing and str(landing) not in seen_ids:
+        errors.append(f"handbook/index.yaml landing '{landing}' not in page ids")
+    return errors
 
 
 def validate_scenes() -> list[str]:
@@ -266,6 +305,7 @@ def main() -> int:
                 errors.append(f"{extra} parse error: {exc}")
 
     errors.extend(validate_scenes())
+    errors.extend(validate_handbook())
 
     if errors:
         print(f"validate_docs: FAIL ({len(errors)} issues)")

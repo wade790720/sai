@@ -20,6 +20,7 @@ import yaml
 ROOT = Path(__file__).resolve().parent.parent
 SOURCE = ROOT / "docs" / "source"
 CONTENT = ROOT / "docs" / "content"
+HANDBOOK = ROOT / "docs" / "handbook"
 DIAGRAMS = ROOT / "docs" / "diagrams"
 SCENES = ROOT / "docs" / "source" / "scenes"
 OUT = ROOT / "ui" / "src" / "generated" / "docs.bundle.json"
@@ -85,6 +86,55 @@ def parse_package_json(path: Path) -> list[dict]:
                 }
             )
     return out
+
+
+def build_handbook() -> dict:
+    """Bundle human handbook markdown + nav from docs/handbook/index.yaml.
+
+    Narrative only — does NOT replace docs/source canonical truth.
+    """
+    index_path = HANDBOOK / "index.yaml"
+    if not index_path.exists():
+        return {"title": None, "locale": None, "landing": None, "sections": [], "pages": {}}
+
+    index = yaml.safe_load(index_path.read_text(encoding="utf-8")) or {}
+    pages: dict[str, dict] = {}
+    sections_out: list[dict] = []
+
+    for section in index.get("sections") or []:
+        sec = {
+            "id": section.get("id"),
+            "title": section.get("title"),
+            "pages": [],
+        }
+        for page in section.get("pages") or []:
+            rel = str(page.get("path") or "")
+            page_id = str(page.get("id") or "")
+            if not rel or not page_id:
+                continue
+            md_path = HANDBOOK / rel
+            body = md_path.read_text(encoding="utf-8") if md_path.is_file() else ""
+            entry = {
+                "id": page_id,
+                "title": page.get("title") or page_id,
+                "path": rel.replace("\\", "/"),
+                "section_id": section.get("id"),
+                "body": body,
+                "missing": not md_path.is_file(),
+            }
+            pages[page_id] = entry
+            sec["pages"].append(
+                {"id": page_id, "title": entry["title"], "path": entry["path"]}
+            )
+        sections_out.append(sec)
+
+    return {
+        "title": index.get("title"),
+        "locale": index.get("locale"),
+        "landing": index.get("landing"),
+        "sections": sections_out,
+        "pages": pages,
+    }
 
 
 def main() -> int:
@@ -154,6 +204,7 @@ def main() -> int:
         "log_counts": counts,
         "lessons": lessons,
         "content": content,
+        "handbook": build_handbook(),
         "diagrams": diagrams,
         "packages": packages,
         "scenes": build_scenes(),

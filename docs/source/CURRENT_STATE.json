@@ -1,7 +1,7 @@
 {
-  "last_updated": "2026-09-14T20:12:00+08:00",
+  "last_updated": "2026-09-14T20:30:00+08:00",
   "spec_version": "0.3",
-  "phase": "Sai v0.3 — MVP-E2E: full cognitive loop (Know me -> Help me -> Remember -> Learn -> Improve -> Review -> Propose -> Approve) VERIFIED end-to-end against the real running server with real Qwen calls",
+  "phase": "Sai v0.3 — MVP-E2E: full cognitive loop (Know me -> Help me -> Remember -> Learn -> Improve -> Review -> Propose -> Approve) VERIFIED end-to-end against the real running server with real Qwen calls · DOCS-001 human handbook added (narrative; source remains canonical)",
   "label": "IMPLEMENTATION STATE (not live runtime telemetry)",
   "status_vocabulary": {
     "DESIGNED": "Architecture/spec intent without claiming runtime maturity",
@@ -146,9 +146,9 @@
       "note": "MVP-004: sai.runtime.learning.retrieve_learned_experience() — same deterministic lexical discipline as Personal Context/Knowledge (token overlap + the existing sai.runtime.lexical_bridge cross-language bridge, no embeddings, no extra model call), bounded to <=3 CASE/<=2 PATTERN/<=1 PROCEDURE and a 1200-char budget with truncation, workspace-scoped, REJECTED PATTERN/PROCEDURE never returned. ContextAssembler renders it as its own 'Learned Experience' prompt block — separate from SaiIdentity/Conversation/Personal Context/Workspace Knowledge, explicitly framed as candidate evidence, not confirmed truth. Refs only ({id,kind,status}) are recorded on CORE_CONTEXT_ASSEMBLED/run_summary()/SaiResponse.metadata as memory_used — never the memory body. Real Qwen acceptance: after two REJECTED 'broad UI redesign' outcomes formed a Pattern Candidate, a live Qwen answer to 根據你過去跟我合作的經驗... explicitly cited both CASE feedback quotes and derived '拒絕 broad、擁抱 incremental' — provider=qwen, development_fallback=false, memory_used populated with both CASEs and the Pattern."
     },
     "self-review": {
-      "status": "verified",
-      "maturity": "VERIFIED (deterministic evidence aggregation — no LLM judging another LLM by default)",
-      "note": "MVP-005: sai.runtime.self_review.generate_self_review() — Run(s) -> run_history_is_trustworthy() per run (untrustworthy runs are excluded from evidence, not treated as negative evidence) -> deterministic review-class detection over already-produced run_summary()/OutcomeRecord fields only (no hidden chain-of-thought, no guessed preferences). Four small review classes, checked in order: REPEATED_FAILURE (>=2 similar REJECTED/FAILURE outcomes for the same capability, OR a single outcome with an explicit user_confirmed correction/feedback), ROUTING_ISSUE (>=3 same-provider MODEL_REQUEST_FAILED-derived failures for a capability with a different provider succeeding), CONTEXT_ISSUE (>=2 rejected/failed outcomes where personal_context_used/knowledge_used/memory_used were all empty), WORKFLOW_PATTERN (>=2 accepted/successful outcomes sharing a capability). sai.runtime.review.SelfReviewRecord {id,workspace_id,created_at,source_run_ids,outcome_ids,review_type,observation,evidence,impact,confidence,review_status∈COMPLETED|SKIPPED|INSUFFICIENT_EVIDENCE,metadata} persists to its own append-only JSONL store (data/reviews/reviews.jsonl) — all runs untrustworthy -> SKIPPED and no evidence gathered; trustworthy evidence gathered but no class matched -> INSUFFICIENT_EVIDENCE; a review is always persisted, even when it proposes nothing. Confidence is conservative and explainable (single explicit correction 0.60, two consistent cases 0.65, three 0.75, four+ 0.80 cap for behavioral inference; objective runtime faults like ROUTING_ISSUE may score up to 0.85 — never near-certain). POST /v1/reviews {source_run_ids|outcome_ids}, GET /v1/reviews/{id}."
+      "status": "not-implemented",
+      "maturity": "NOT_IMPLEMENTED",
+      "note": "run_summary seam ready for SELF-001"
     },
     "adjustment-proposal": {
       "status": "verified",
@@ -169,11 +169,6 @@
       "status": "not-implemented",
       "maturity": "NOT_IMPLEMENTED",
       "note": "No fake universe.activated / agent.activated events"
-    },
-    "self-review": {
-      "status": "not-implemented",
-      "maturity": "NOT_IMPLEMENTED",
-      "note": "run_summary seam ready for SELF-001"
     },
     "sai-core-runtime-ui": {
       "status": "partial",
@@ -351,6 +346,11 @@
       "status": "verified",
       "maturity": "VERIFIED",
       "note": "FOUNDATION-CORR-001 §19: GET /v1/status now includes runtime_identity {pid, started_at, git_commit (best-effort, cached once), spec_version (from SPEC.yaml), workspace_id, port}. Lets a reviewer tell which of several running processes they're actually hitting. No process management added."
+    },
+    "docs-handbook": {
+      "status": "verified",
+      "maturity": "VERIFIED (narrative)",
+      "note": "DOCS-001: docs/handbook zh-TW product/vision/architecture guide + /docs/handbook portal; docs/source remains sole machine truth"
     }
   },
   "universes": {
@@ -396,7 +396,8 @@
       "/settings",
       "/docs",
       "/map",
-      "/knowledge"
+      "/knowledge",
+      "/docs/handbook"
     ],
     "home": "AppShell — provider picker OpenAI/Claude/Kimi/Llama4/Qwen; Keys at /settings",
     "data_mode": "hybrid (map/timeline mock; command → local Sai runtime)",
@@ -481,7 +482,8 @@
     "Runtime History integrity — FOUNDATION-CORR-002 VERIFIED (HistoryIntegrityStatus COMPLETE/INCOMPLETE/UNKNOWN as a dimension independent of final_status, durable RunIntegrityRecord finalized per-run and reloaded across restart, sequence-gap detection needs no manifest, legacy runs correctly stay UNKNOWN not falsely COMPLETE, run_summary + /v1/status extended, run_history_is_trustworthy() Learning safety seam added for future MVP-004 use; two real process-restart acceptances passed — a clean run and a genuinely separate-process reload of a synthetically corrupted run)",
     "Outcome Capture -> Case Learning -> Pattern/Procedure Candidates — MVP-004 VERIFIED (OutcomeRecord own append-only store; run_history_is_trustworthy() now actually wired as a mandatory trust gate before any learning; trusted Outcome -> automatic CASE(OBSERVED); >=2 similar trusted CASEs -> automatic PATTERN CANDIDATE with evidence_case_ids + bounded confidence, never auto-CONFIRMED; PROCEDURE CANDIDATE only via an explicit seam; MemoryRecord gained a first-class workspace_id and learning is workspace-isolated; deterministic bounded lexical retrieve_learned_experience() feeds a new, separate 'Learned Experience' ContextAssembler block; RuntimeEvent/run_summary/SaiResponse carry memory_used refs {id,kind,status} only, never memory bodies; PATCH /v1/memory/{id} confirm/reject seam; restart-survival and workspace-isolation both proven; real Qwen acceptance passed — a live answer explicitly cited two learned CASE feedback quotes and derived an incremental-over-broad-redesign recommendation, provider=qwen, development_fallback=false)",
     "Self Review -> Adjustment Proposal — MVP-005 VERIFIED (Run/Outcome evidence -> run_history_is_trustworthy() per-run gate -> four deterministic review classes REPEATED_FAILURE/ROUTING_ISSUE/CONTEXT_ISSUE/WORKFLOW_PATTERN, no LLM required -> SelfReviewRecord always persisted (COMPLETED/SKIPPED/INSUFFICIENT_EVIDENCE) -> automatic generation creates only status=PROPOSED, requires_approval=true AdjustmentProposal, never APPROVED/APPLIED; deterministic target_scope mapping and templated proposed_change/expected_benefit/risk text; proposal deduplication merges matching-signature evidence into one live proposal instead of spawning duplicates; PATCH /v1/proposals/{id} accepts only APPROVED/REJECTED and explicitly 400s an APPLIED attempt — proven live over HTTP; a live test asserted config/sai.yaml mtime and sai/runtime/self_review.py's sha256 were byte-identical before/after proposal generation AND approval, and Personal Context/Knowledge were unchanged — genuine proof of the Proposal != Execution boundary, not just code review; workspace isolation and restart-survival both proven)",
-    "Full Cognitive Loop Acceptance — MVP-E2E PASSED against the real running server (not synthetic/isolated): a dedicated workspace.mvp-e2e (SAI_WORKSPACE_ID env override) received 5 real DECLARED Personal Context items, one real STAGING->activation Knowledge import, and two real Qwen conversations plus three real Outcomes (ACCEPTED, REJECTED, REJECTED) that produced 3 CASEs and 1 Pattern Candidate (status=CANDIDATE, confidence=0.55, 2 evidence_case_ids); a real Self Review over those three trusted runs produced review_type=REPEATED_FAILURE and an AdjustmentProposal whose proposed_change text was 'reference -> confirm -> local test -> expand', which was then APPROVED; config/sai.yaml mtime and source sha256 were confirmed byte-identical before/after both proposal generation and approval; a full process kill+restart (genuinely new PID) verified Personal Context (5 items), Knowledge (1 source), both run histories (history_integrity=COMPLETE), all 3 OutcomeRecords, all 3 CASEs, the Pattern Candidate (still CANDIDATE, not auto-confirmed), the SelfReviewRecord, and the APPROVED AdjustmentProposal all survive, while ConversationSession correctly reset to 0 turns; git status confirmed the entire run touched zero tracked source/config files beyond the one deliberate SAI_WORKSPACE_ID wiring change made before the run started. One documented non-blocking finding: the exact RUN_B query phrasing retrieved only a CASE (not the Pattern) as Learned Experience — memory_used != [] was satisfied and the answer still substantively reflected deferred/incremental thinking, but the specific Pattern's evidence text shared no lexical token with that query under the current whitespace/punctuation-only CJK tokenizer (no word segmentation) — a pre-existing, architecture-wide characteristic of the deliberately-no-embeddings design (ADR-010), not a defect introduced by this task, and not fixed here per this task's explicit no-architecture-expansion constraint"
+    "Full Cognitive Loop Acceptance — MVP-E2E PASSED against the real running server (not synthetic/isolated): a dedicated workspace.mvp-e2e (SAI_WORKSPACE_ID env override) received 5 real DECLARED Personal Context items, one real STAGING->activation Knowledge import, and two real Qwen conversations plus three real Outcomes (ACCEPTED, REJECTED, REJECTED) that produced 3 CASEs and 1 Pattern Candidate (status=CANDIDATE, confidence=0.55, 2 evidence_case_ids); a real Self Review over those three trusted runs produced review_type=REPEATED_FAILURE and an AdjustmentProposal whose proposed_change text was 'reference -> confirm -> local test -> expand', which was then APPROVED; config/sai.yaml mtime and source sha256 were confirmed byte-identical before/after both proposal generation and approval; a full process kill+restart (genuinely new PID) verified Personal Context (5 items), Knowledge (1 source), both run histories (history_integrity=COMPLETE), all 3 OutcomeRecords, all 3 CASEs, the Pattern Candidate (still CANDIDATE, not auto-confirmed), the SelfReviewRecord, and the APPROVED AdjustmentProposal all survive, while ConversationSession correctly reset to 0 turns; git status confirmed the entire run touched zero tracked source/config files beyond the one deliberate SAI_WORKSPACE_ID wiring change made before the run started. One documented non-blocking finding: the exact RUN_B query phrasing retrieved only a CASE (not the Pattern) as Learned Experience — memory_used != [] was satisfied and the answer still substantively reflected deferred/incremental thinking, but the specific Pattern's evidence text shared no lexical token with that query under the current whitespace/punctuation-only CJK tokenizer (no word segmentation) — a pre-existing, architecture-wide characteristic of the deliberately-no-embeddings design (ADR-010), not a defect introduced by this task, and not fixed here per this task's explicit no-architecture-expansion constraint",
+    "Human-readable handbook — DOCS-001 VERIFIED (docs/handbook + /docs/handbook; canonical still docs/source)"
   ],
   "partial": [
     "Knowledge Ingestion overall (K-003A done; K-003B extraction pending)",

@@ -72,6 +72,7 @@ export interface DocsBundle {
   log_counts: Record<string, number>
   lessons: { text: string; task_id?: string; result?: string; timestamp?: string; area?: string }[]
   content: Record<string, string>
+  handbook?: HandbookBundle
   diagrams: Record<string, unknown>
   packages: {
     python: {
@@ -92,6 +93,28 @@ export interface DocsBundle {
       purpose?: string
     }[]
   }
+}
+
+export interface HandbookBundle {
+  title?: string | null
+  locale?: string | null
+  landing?: string | null
+  sections: {
+    id?: string
+    title?: string
+    pages: { id: string; title: string; path: string }[]
+  }[]
+  pages: Record<
+    string,
+    {
+      id: string
+      title: string
+      path: string
+      section_id?: string
+      body: string
+      missing?: boolean
+    }
+  >
 }
 
 export interface LogEntry {
