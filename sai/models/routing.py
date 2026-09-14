@@ -27,12 +27,44 @@ from sai.paths import load_models_config
 
 # Capability → preferred provider order (declared preferences, not learned scores)
 CAPABILITY_ROUTES: dict[str, list[str]] = {
-    Capability.GENERAL.value: ["anthropic", "openai", "local_openai_compatible", "mock"],
-    Capability.REASONING.value: ["anthropic", "openai", "local_openai_compatible", "mock"],
-    Capability.CODING.value: ["openai", "anthropic", "local_openai_compatible", "mock"],
-    Capability.KNOWLEDGE_EXTRACTION.value: ["anthropic", "openai", "mock"],
+    Capability.GENERAL.value: [
+        "anthropic",
+        "openai",
+        "kimi",
+        "llama4",
+        "qwen",
+        "local_openai_compatible",
+        "mock",
+    ],
+    Capability.REASONING.value: [
+        "anthropic",
+        "openai",
+        "kimi",
+        "llama4",
+        "qwen",
+        "local_openai_compatible",
+        "mock",
+    ],
+    Capability.CODING.value: [
+        "openai",
+        "anthropic",
+        "kimi",
+        "qwen",
+        "llama4",
+        "local_openai_compatible",
+        "mock",
+    ],
+    Capability.KNOWLEDGE_EXTRACTION.value: ["anthropic", "openai", "kimi", "qwen", "mock"],
     Capability.VISUAL_DESIGN.value: ["anthropic", "openai", "mock"],
-    Capability.FAST.value: ["openai", "local_openai_compatible", "mock", "anthropic"],
+    Capability.FAST.value: [
+        "llama4",
+        "openai",
+        "kimi",
+        "qwen",
+        "local_openai_compatible",
+        "mock",
+        "anthropic",
+    ],
 }
 
 
@@ -112,6 +144,44 @@ class ModelRouter:
                 enabled=True,
             )
 
+        # Named OpenAI-compatible cloud slots (Kimi K3, Llama 4 / Groq, Qwen / DashScope, …)
+        for name in ("kimi", "llama4", "qwen"):
+            cfg = providers_cfg.get(name) or {}
+            if not cfg.get("enabled", False):
+                continue
+            if cfg.get("type", "openai_compatible") != "openai_compatible":
+                continue
+            key_env = str(cfg.get("api_key_env") or "")
+            api_key = get_api_key(key_env) if key_env else None
+            # Aliases
+            if name == "kimi" and not api_key:
+                api_key = get_api_key("KIMI_API_KEY")
+            if name == "qwen" and not api_key:
+                api_key = get_api_key("QWEN_API_KEY")
+            defaults = {
+                "kimi": ("https://api.moonshot.ai/v1", "kimi-k3"),
+                "llama4": (
+                    "https://api.groq.com/openai/v1",
+                    "meta-llama/llama-4-scout-17b-16e-instruct",
+                ),
+                "qwen": (
+                    "https://dashscope-intl.aliyuncs.com/compatible-mode/v1",
+                    "qwen-plus",
+                ),
+            }
+            base_default, model_default = defaults[name]
+            self.providers[name] = OpenAICompatibleProvider(
+                name=name,
+                base_url=os.environ.get(
+                    f"{name.upper()}_BASE_URL",
+                    cfg.get("base_url", base_default),
+                ),
+                model=os.environ.get(f"{name.upper()}_MODEL", cfg.get("model", model_default)),
+                api_key=api_key or "",
+                timeout=float(cfg.get("timeout_seconds", 60)),
+                enabled=True,
+            )
+
     def route_model(
         self,
         task_type: str = "default",
@@ -182,7 +252,15 @@ class ModelRouter:
         )
         chain = [primary.name]
         # Ordered fallback candidates (preferred Anthropic → OpenAI for cloud)
-        for name in ("anthropic", "openai", "local_openai_compatible", "mock"):
+        for name in (
+            "anthropic",
+            "openai",
+            "kimi",
+            "llama4",
+            "qwen",
+            "local_openai_compatible",
+            "mock",
+        ):
             if name not in chain and name in self.providers:
                 chain.append(name)
         if provider and provider in self.providers:

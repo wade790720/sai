@@ -10,8 +10,20 @@ interface SaiCommandLayerProps {
   contextUniverse: string
   guardianOn: boolean
   confidence: number
+  liveProvider?: string | null
+  liveFallback?: boolean
+  preferredProvider?: string
+  onPreferredProvider?: (provider: string) => void
   onSend: (text: string) => Promise<void>
 }
+
+const PROVIDER_OPTIONS = [
+  { id: 'openai', label: 'OpenAI' },
+  { id: 'anthropic', label: 'Claude' },
+  { id: 'kimi', label: 'Kimi K3' },
+  { id: 'llama4', label: 'Llama 4' },
+  { id: 'qwen', label: 'Qwen' },
+] as const
 
 export function SaiCommandLayer({
   messages,
@@ -19,6 +31,10 @@ export function SaiCommandLayer({
   contextUniverse,
   guardianOn,
   confidence,
+  liveProvider = null,
+  liveFallback = false,
+  preferredProvider = 'openai',
+  onPreferredProvider,
   onSend,
 }: SaiCommandLayerProps) {
   const [expanded, setExpanded] = useState(false)
@@ -26,6 +42,12 @@ export function SaiCommandLayer({
   const [error, setError] = useState<string | null>(null)
   const composingRef = useRef(false)
   const lastSai = [...messages].reverse().find((m) => m.role === 'sai')
+
+  const routeLabel = liveProvider
+    ? liveFallback
+      ? `${liveProvider} · fallback`
+      : liveProvider
+    : 'Demo'
 
   async function submit() {
     const text = value.trim()
@@ -58,7 +80,11 @@ export function SaiCommandLayer({
               exit={{ opacity: 0, height: 0 }}
               transition={motionBase}
             >
-              {busy && <p className="sai-command__thinking">thinking… · Demo</p>}
+              {busy && (
+                <p className="sai-command__thinking">
+                  thinking… · {liveProvider ? `via ${liveProvider}` : 'OpenAI'}
+                </p>
+              )}
               {lastSai && !busy && (
                 <p className="sai-command__reply">
                   <span>Sai</span>
@@ -114,7 +140,24 @@ export function SaiCommandLayer({
         <div className="sai-command__meta">
           <span>Context: {contextUniverse}</span>
           <span>Guardian {guardianOn ? 'ON' : 'OFF'}</span>
-          <span>{Math.round(confidence * 100)}% · Demo</span>
+          <label className="sai-command__provider">
+            Route
+            <select
+              value={preferredProvider}
+              disabled={busy}
+              onChange={(e) => onPreferredProvider?.(e.target.value)}
+              aria-label="Preferred model provider"
+            >
+              {PROVIDER_OPTIONS.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.label}
+                </option>
+              ))}
+            </select>
+          </label>
+          <span>
+            {Math.round(confidence * 100)}% · {routeLabel}
+          </span>
         </div>
       </motion.div>
     </div>

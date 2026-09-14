@@ -10,10 +10,12 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from typing import Any, Optional
 from urllib.parse import parse_qs, urlparse
 
+from sai.models.provider_keys import list_key_status, save_keys
 from sai.models.secrets import scrub_secrets
 from sai.runtime.core import SaiCore
 from sai.runtime.schema import SaiRequest, SelectedContext
@@ -26,8 +28,25 @@ def get_core() -> SaiCore:
     global _CORE
     if _CORE is None:
         pub = get_default_publisher(persist=True)
-        _CORE = SaiCore(prefer_mock=True, development_mode=True, events=pub, persist_events=True)
+        # Prefer real providers; mock only as fallback when development_mode=True
+        prefer_mock = os.environ.get("SAI_PREFER_MOCK", "0").strip().lower() in {
+            "1",
+            "true",
+            "yes",
+        }
+        _CORE = SaiCore(
+            prefer_mock=prefer_mock,
+            development_mode=True,
+            events=pub,
+            persist_events=True,
+        )
     return _CORE
+
+
+def reset_core() -> None:
+    """Drop SaiCore so the next request rebuilds ModelRouter with fresh secrets."""
+    global _CORE
+    _CORE = None
 
 
 class SaiRuntimeHandler(BaseHTTPRequestHandler):
@@ -74,6 +93,11 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
 
         if path in ("/v1/status", "/status", "/health"):
             self._json(200, {"ok": True, **core.safe_status()})
+            return
+
+        if path in ("/v1/providers/keys", "/providers/keys"):
+            # Status only — never includes raw secrets
+            self._json(200, {"ok": True, "providers": list_key_status()})
             return
 
         if path in ("/v1/events", "/events"):
@@ -123,6 +147,9 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
                 metadata=dict(data.get("metadata") or {}),
                 locale=data.get("locale"),
             )
+            # Top-level provider field is a convenience for UI (maps into metadata)
+            if data.get("provider") and "provider" not in req.metadata:
+                req.metadata["provider"] = str(data["provider"])
             resp = core.handle(req)
             self._json(
                 200,
@@ -140,10 +167,26 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
             self._json(200, {"ok": True, "conversation_turns": 0})
             return
 
+        if path in ("/v1/providers/keys", "/providers/keys"):
+            # Accept { openai, anthropic, kimi, llama4 } or env-name keys
+            result = save_keys({str(k): str(v) for k, v in data.items() if v is not None})
+            reset_core()
+            # Confirm reload without leaking secrets
+            refreshed = get_core().safe_status()
+            self._json(
+                200,
+                {
+                    **result,
+                    "runtime_reloaded": True,
+                    "prefer_mock": refreshed.get("prefer_mock"),
+                },
+            )
+            return
+
         self._json(404, {"ok": False, "error": "not_found"})
 
 
-def serve(host: str = "127.0.0.1", port: int = 8787, *, prefer_mock: bool = True) -> None:
+def serve(host: str = "127.0.0.1", port: int = 8787, *, prefer_mock: bool = False) -> None:
     global _CORE
     pub = get_default_publisher(persist=True)
     _CORE = SaiCore(
@@ -154,7 +197,8 @@ def serve(host: str = "127.0.0.1", port: int = 8787, *, prefer_mock: bool = True
     )
     httpd = ThreadingHTTPServer((host, port), SaiRuntimeHandler)
     print(f"Sai Core runtime listening on http://{host}:{port}")
-    print("Endpoints: GET /v1/status  GET /v1/events  POST /v1/chat  POST /v1/session/clear")
+    print(f"prefer_mock={prefer_mock}  (set provider via POST /v1/chat body)")
+    print("Endpoints: GET /v1/status  GET|POST /v1/providers/keys  GET /v1/events  POST /v1/chat")
     try:
         httpd.serve_forever()
     except KeyboardInterrupt:
@@ -167,10 +211,19 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Sai Core local runtime HTTP seam")
     parser.add_argument("--host", default="127.0.0.1")
     parser.add_argument("--port", type=int, default=8787)
-    parser.add_argument("--mock", action="store_true", default=True, help="Prefer MockProvider (default)")
-    parser.add_argument("--live-prefer", action="store_true", help="Prefer cloud providers first")
+    parser.add_argument(
+        "--mock",
+        action="store_true",
+        help="Prefer MockProvider first (dev). Default is live-prefer.",
+    )
+    parser.add_argument(
+        "--live-prefer",
+        action="store_true",
+        help="Prefer cloud providers first (default behavior)",
+    )
     args = parser.parse_args(argv)
-    prefer_mock = not args.live_prefer
+    # Default: live providers; --mock forces mock preference
+    prefer_mock = bool(args.mock) and not args.live_prefer
     serve(args.host, args.port, prefer_mock=prefer_mock)
     return 0
 

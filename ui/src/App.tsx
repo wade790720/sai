@@ -16,6 +16,11 @@ const KnowledgeUniverseApp = lazy(() =>
 const DocsShell = lazy(() =>
   import('./features/docs/DocsShell').then((m) => ({ default: m.DocsShell })),
 )
+const ProviderKeysPage = lazy(() =>
+  import('./features/settings/ProviderKeysPage').then((m) => ({
+    default: m.ProviderKeysPage,
+  })),
+)
 const OverviewView = lazy(() =>
   import('./features/docs/views/OverviewView').then((m) => ({ default: m.OverviewView })),
 )
@@ -64,6 +69,7 @@ export default function App() {
       <Suspense fallback={<RouteFallback />}>
         <Routes>
           <Route path="/" element={<AppShell />} />
+          <Route path="/settings" element={<ProviderKeysPage />} />
           <Route path="/map/*" element={<SceneExplorer />} />
           <Route path="/knowledge" element={<KnowledgeUniverseApp />} />
           <Route path="/docs" element={<DocsShell />}>

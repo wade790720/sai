@@ -40,6 +40,33 @@ providers:
     timeout_seconds: 60
     # Uses OpenAI Responses API (not Chat Completions)
 
+  # Free-tier friendly OpenAI-compatible providers (keys via env / Settings UI → .env.local)
+  kimi:
+    type: openai_compatible
+    enabled: true
+    base_url: "https://api.moonshot.ai/v1"
+    model: "kimi-k3"
+    api_key_env: "MOONSHOT_API_KEY"
+    timeout_seconds: 90
+
+  llama4:
+    type: openai_compatible
+    enabled: true
+    base_url: "https://api.groq.com/openai/v1"
+    model: "meta-llama/llama-4-scout-17b-16e-instruct"
+    api_key_env: "GROQ_API_KEY"
+    timeout_seconds: 60
+
+  qwen:
+    type: openai_compatible
+    enabled: true
+    # Default: international Model Studio. China region:
+    #   QWEN_BASE_URL=https://dashscope.aliyuncs.com/compatible-mode/v1
+    base_url: "https://dashscope-intl.aliyuncs.com/compatible-mode/v1"
+    model: "qwen-plus"
+    api_key_env: "DASHSCOPE_API_KEY"
+    timeout_seconds: 60
+
   # Legacy Chat Completions cloud path (optional compatibility)
   cloud_openai_compatible:
     type: openai_compatible
@@ -54,6 +81,9 @@ routing_rules:
   classification:
     - openai
     - anthropic
+    - kimi
+    - llama4
+    - qwen
     - local_openai_compatible
     - mock
   vision_extraction:
@@ -63,35 +93,46 @@ routing_rules:
   simple_summary:
     - openai
     - anthropic
+    - kimi
+    - llama4
+    - qwen
     - local_openai_compatible
     - mock
   complex_reasoning:
     - anthropic
     - openai
+    - kimi
+    - llama4
+    - qwen
     - local_openai_compatible
     - mock
   knowledge_extraction:
     - anthropic
     - openai
+    - kimi
+    - qwen
     - mock
   default:
     - anthropic
     - openai
+    - kimi
+    - llama4
+    - qwen
     - local_openai_compatible
     - mock
 
 latency_preference:
   low:
-    prefer: [openai, local_openai_compatible, mock]
+    prefer: [llama4, openai, kimi, qwen, local_openai_compatible, mock]
   medium:
-    prefer: [anthropic, openai, local_openai_compatible, mock]
+    prefer: [anthropic, openai, kimi, llama4, qwen, local_openai_compatible, mock]
   high:
-    prefer: [anthropic, openai, local_openai_compatible, mock]
+    prefer: [anthropic, openai, kimi, llama4, qwen, local_openai_compatible, mock]
 
 privacy_preference:
   local_only:
     allow: [mock, local_openai_compatible, hermes]
   balanced:
-    allow: [mock, local_openai_compatible, hermes, anthropic, openai, cloud_openai_compatible]
+    allow: [mock, local_openai_compatible, hermes, anthropic, openai, kimi, llama4, qwen, cloud_openai_compatible]
   any:
-    allow: [mock, local_openai_compatible, hermes, anthropic, openai, cloud_openai_compatible]
+    allow: [mock, local_openai_compatible, hermes, anthropic, openai, kimi, llama4, qwen, cloud_openai_compatible]

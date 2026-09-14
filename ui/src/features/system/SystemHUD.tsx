@@ -43,6 +43,9 @@ export function SystemHUD({
             {online ? t('hud.online') : t('hud.offline')}
             <span className="sai-hud__demo">{t('hud.demo')}</span>
           </span>
+          <Link to="/settings" className="sai-hud__docs" title="Provider keys">
+            Keys
+          </Link>
           <Link to="/docs" className="sai-hud__docs" title={t('nav.docsTitle')}>
             {t('nav.docs')}
           </Link>

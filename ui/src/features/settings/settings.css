@@ -1,0 +1,236 @@
+.sai-settings {
+  min-height: 100vh;
+  padding: 48px 24px 80px;
+  background:
+    radial-gradient(ellipse 80% 50% at 10% -10%, rgba(87, 211, 196, 0.08), transparent 55%),
+    radial-gradient(ellipse 60% 40% at 90% 0%, rgba(124, 147, 255, 0.06), transparent 50%),
+    var(--sai-bg);
+  color: var(--sai-text);
+  font-family: var(--sai-font);
+}
+
+.sai-settings__header {
+  max-width: 640px;
+  margin: 0 auto 36px;
+  display: flex;
+  justify-content: space-between;
+  gap: 24px;
+  align-items: flex-start;
+}
+
+.sai-settings__eyebrow {
+  margin: 0 0 6px;
+  font-size: 11px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--sai-muted);
+}
+
+.sai-settings__header h1 {
+  margin: 0;
+  font-size: 28px;
+  font-weight: 550;
+  letter-spacing: -0.02em;
+}
+
+.sai-settings__lead {
+  margin: 10px 0 0;
+  max-width: 42ch;
+  color: var(--sai-text-secondary);
+  font-size: 14px;
+  line-height: 1.55;
+}
+
+.sai-settings__lead code {
+  font-family: var(--sai-mono);
+  font-size: 12px;
+  color: var(--sai-accent-soft);
+}
+
+.sai-settings__back {
+  color: var(--sai-accent);
+  text-decoration: none;
+  font-size: 13px;
+  white-space: nowrap;
+  padding-top: 8px;
+}
+
+.sai-settings__back:hover {
+  color: var(--sai-accent-soft);
+}
+
+.sai-settings__banner {
+  max-width: 640px;
+  margin: 0 auto 20px;
+  padding: 12px 14px;
+  border: 1px solid var(--sai-hairline-strong);
+  background: var(--sai-surface-2);
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  align-items: center;
+  font-size: 13px;
+}
+
+.sai-settings__banner.is-error {
+  border-color: rgba(168, 137, 141, 0.45);
+  color: #e8c9cd;
+}
+
+.sai-settings__banner button {
+  border: 0;
+  background: transparent;
+  color: var(--sai-accent);
+  cursor: pointer;
+  font-size: 13px;
+}
+
+.sai-settings__form {
+  max-width: 640px;
+  margin: 0 auto;
+  display: grid;
+  gap: 28px;
+}
+
+.sai-settings__section h2 {
+  margin: 0 0 6px;
+  font-size: 15px;
+  font-weight: 560;
+}
+
+.sai-settings__hint {
+  margin: 0 0 16px;
+  font-size: 12px;
+  color: var(--sai-muted);
+  line-height: 1.45;
+}
+
+.sai-settings__field {
+  display: grid;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+
+.sai-settings__field-top {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
+.sai-settings__label {
+  font-size: 14px;
+  font-weight: 520;
+}
+
+.sai-settings__tier {
+  font-size: 10px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  padding: 2px 6px;
+  border: 1px solid var(--sai-hairline);
+  color: var(--sai-text-secondary);
+}
+
+.sai-settings__tier.is-paid {
+  color: #d4c4a8;
+}
+
+.sai-settings__tier.is-free {
+  color: var(--sai-accent-soft);
+}
+
+.sai-settings__badge {
+  margin-left: auto;
+  font-size: 11px;
+  font-family: var(--sai-mono);
+}
+
+.sai-settings__badge.is-on {
+  color: var(--sai-accent);
+}
+
+.sai-settings__badge.is-off {
+  color: var(--sai-muted);
+}
+
+.sai-settings__field input {
+  width: 100%;
+  box-sizing: border-box;
+  border: 1px solid var(--sai-hairline-strong);
+  background: rgba(0, 0, 0, 0.35);
+  color: var(--sai-text);
+  padding: 12px 14px;
+  font-size: 14px;
+  font-family: var(--sai-mono);
+  outline: none;
+}
+
+.sai-settings__field input:focus {
+  border-color: rgba(87, 211, 196, 0.45);
+}
+
+.sai-settings__field input::placeholder {
+  color: var(--sai-muted);
+  font-family: var(--sai-font);
+}
+
+.sai-settings__meta {
+  font-size: 11px;
+  color: var(--sai-muted);
+}
+
+.sai-settings__meta code {
+  font-family: var(--sai-mono);
+  color: var(--sai-text-secondary);
+}
+
+.sai-settings__meta a {
+  color: var(--sai-accent);
+  text-decoration: none;
+}
+
+.sai-settings__actions {
+  display: flex;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.sai-settings__actions button {
+  border: 1px solid rgba(87, 211, 196, 0.35);
+  background: var(--sai-accent-dim);
+  color: var(--sai-accent-soft);
+  padding: 10px 18px;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.sai-settings__actions button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.sai-settings__actions button.is-ghost {
+  background: transparent;
+  border-color: var(--sai-hairline-strong);
+  color: var(--sai-text-secondary);
+}
+
+.sai-settings__msg {
+  margin: 0;
+  font-size: 13px;
+}
+
+.sai-settings__msg.is-error {
+  color: #e8c9cd;
+}
+
+.sai-settings__msg.is-ok {
+  color: var(--sai-accent-soft);
+}
+
+@media (max-width: 640px) {
+  .sai-settings__header {
+    flex-direction: column;
+  }
+}

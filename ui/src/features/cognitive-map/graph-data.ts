@@ -69,12 +69,19 @@ export const GRAPH_NODES: SaiNode[] = [
   n('tools-browser', 'data', 'Browser', { level: 1, parentId: 'tools', accent: 'system' }),
 ]
 
+const levelById = new Map(GRAPH_NODES.map((node) => [node.id, node.data.level]))
+
+/** Core/system/universe hub-to-hub edges read as the spine (tier 1); everything reaching a leaf is a thin capillary (tier 2). */
 const e = (id: string, source: GraphNodeId, target: GraphNodeId, flow = false): SaiEdge => ({
   id,
   source,
   target,
   type: 'cognitive',
-  data: { state: 'inactive', flow },
+  data: {
+    state: 'inactive',
+    flow,
+    tier: (levelById.get(source) ?? 0) === 0 && (levelById.get(target) ?? 0) === 0 ? 1 : 2,
+  },
 })
 
 export const GRAPH_EDGES: SaiEdge[] = [

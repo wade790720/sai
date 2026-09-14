@@ -768,13 +768,32 @@
 
 .sai-command__meta {
   display: flex;
+  flex-wrap: wrap;
   justify-content: space-between;
-  gap: 8px;
+  gap: 8px 14px;
+  align-items: center;
   padding: 0 14px 10px;
   font-family: var(--sai-mono);
   font-size: 10px;
   letter-spacing: 0.06em;
   color: var(--sai-muted);
+}
+
+.sai-command__provider {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--sai-text-secondary);
+  letter-spacing: 0.02em;
+}
+
+.sai-command__provider select {
+  border: 1px solid var(--sai-hairline-strong);
+  background: rgba(0, 0, 0, 0.35);
+  color: var(--sai-text);
+  font-size: 11px;
+  padding: 2px 6px;
+  max-width: 110px;
 }
 
 .sai-scrub-banner {

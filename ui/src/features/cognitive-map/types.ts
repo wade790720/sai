@@ -46,6 +46,7 @@ export interface CognitiveNodeData extends Record<string, unknown> {
 export interface CognitiveEdgeData extends Record<string, unknown> {
   state: GraphEdgeState
   flow?: boolean
+  tier?: 1 | 2
 }
 
 export interface InspectorModel {

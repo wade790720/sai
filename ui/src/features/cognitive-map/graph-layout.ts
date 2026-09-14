@@ -106,7 +106,12 @@ export function layoutGraph(
     const use = parent.startsWith('universe-') || parent === 'tools' || parent === 'models' || parent === 'memory' || parent === 'perception'
       ? fan
       : p
-    node.position = { x: use.x - 28, y: use.y - 12 }
+    // Deterministic per-node jitter — perfectly even fan-outs read as an org chart, not a living network.
+    let h = 0
+    for (let i = 0; i < node.id.length; i++) h = (h * 31 + node.id.charCodeAt(i)) >>> 0
+    const jx = ((h % 11) - 5) * 1.6
+    const jy = (((h >> 4) % 11) - 5) * 1.6
+    node.position = { x: use.x - 28 + jx, y: use.y - 12 + jy }
   }
 
   // Focus dimming via className / style opacity on nodes

@@ -85,12 +85,21 @@ class OpenAICompatibleProvider(ModelProvider):
                 )
                 latency = (time.perf_counter() - started) * 1000
                 if r.status_code in (401, 403):
+                    detail = "authentication failed"
+                    try:
+                        err = r.json().get("error") or {}
+                        if isinstance(err, dict) and err.get("message"):
+                            detail = redact(str(err["message"]))
+                        elif isinstance(err, str):
+                            detail = redact(err)
+                    except Exception:
+                        pass
                     return ModelResponse(
                         text="",
                         provider=self.name,
                         model=self.model,
                         status="error",
-                        error="authentication failed",
+                        error=detail,
                         error_code=ProviderErrorCode.AUTH_FAILED.value,
                         latency_ms=latency,
                     )

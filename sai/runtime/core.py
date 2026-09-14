@@ -160,10 +160,11 @@ class SaiCore:
             run.state_trace.append(RuntimeState.ROUTING.value)
 
             provider_hint: Optional[str] = None
-            if self.prefer_mock:
-                provider_hint = "mock"
-            elif request.metadata.get("provider"):
+            # Explicit request provider always wins (e.g. UI asks for openai)
+            if request.metadata.get("provider"):
                 provider_hint = str(request.metadata["provider"])
+            elif self.prefer_mock:
+                provider_hint = "mock"
 
             self._emit_event(
                 run,

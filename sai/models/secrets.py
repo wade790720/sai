@@ -6,7 +6,10 @@ Precedence (RUNTIME-001V):
   3. project `.env` (optional convention)
 
 Never log, serialize, or return raw key values.
-Never overwrite an existing user's secret file from code.
+
+Local Settings seam (RUNTIME-KEYS-001): the local runtime MAY upsert
+allowlisted keys into `.env.local` when the human submits them via localhost UI.
+Never write keys into YAML, LOG, Knowledge, Templates, or git-tracked files.
 """
 
 from __future__ import annotations
@@ -22,7 +25,20 @@ _SECRET_PATTERNS = [
     re.compile(r"sk-[A-Za-z0-9_\-]{8,}"),
     re.compile(r"sk-ant-[A-Za-z0-9_\-]{8,}"),
     re.compile(r"sk-proj-[A-Za-z0-9_\-]{8,}"),
+    re.compile(r"gsk_[A-Za-z0-9_\-]{8,}"),
 ]
+
+_REDACT_ENV_NAMES = (
+    "OPENAI_API_KEY",
+    "ANTHROPIC_API_KEY",
+    "SAI_LOCAL_API_KEY",
+    "MOONSHOT_API_KEY",
+    "KIMI_API_KEY",
+    "GROQ_API_KEY",
+    "OPENROUTER_API_KEY",
+    "DASHSCOPE_API_KEY",
+    "QWEN_API_KEY",
+)
 
 
 def _project_root() -> Path:
@@ -82,6 +98,46 @@ def is_configured(env_name: str) -> bool:
     return get_api_key(env_name) is not None
 
 
+def upsert_env_local(env_name: str, value: str) -> Path:
+    """Upsert a single KEY=value into project `.env.local` and current process env.
+
+    Does not print or return the secret value. Creates the file if missing.
+    """
+    if not env_name or not re.fullmatch(r"[A-Z][A-Z0-9_]*", env_name):
+        raise ValueError("invalid env name")
+    value = (value or "").strip()
+    if not value:
+        raise ValueError("empty secret rejected")
+
+    root = _project_root()
+    path = root / ".env.local"
+    lines: list[str] = []
+    if path.is_file():
+        lines = path.read_text(encoding="utf-8").splitlines()
+
+    key_eq = f"{env_name}="
+    replaced = False
+    new_lines: list[str] = []
+    for line in lines:
+        stripped = line.strip()
+        if stripped.startswith(key_eq) or stripped.startswith(f"export {key_eq}"):
+            new_lines.append(f"{env_name}={value}")
+            replaced = True
+        else:
+            new_lines.append(line)
+    if not replaced:
+        if new_lines and new_lines[-1].strip() != "":
+            new_lines.append("")
+        new_lines.append(f"{env_name}={value}")
+
+    path.write_text("\n".join(new_lines) + "\n", encoding="utf-8")
+    # Process env wins for subsequent get_api_key in this process
+    os.environ[env_name] = value
+    reset_dotenv_cache_for_tests()
+    load_dotenv_once(force=True)
+    return path
+
+
 def redact(text: str) -> str:
     """Remove plausible secret substrings from error / log text."""
     if not text:
@@ -89,7 +145,7 @@ def redact(text: str) -> str:
     out = text
     for pat in _SECRET_PATTERNS:
         out = pat.sub("[REDACTED]", out)
-    for env_name in ("OPENAI_API_KEY", "ANTHROPIC_API_KEY", "SAI_LOCAL_API_KEY"):
+    for env_name in _REDACT_ENV_NAMES:
         key = os.environ.get(env_name, "").strip()
         if key and len(key) >= 8 and key in out:
             out = out.replace(key, "[REDACTED]")
