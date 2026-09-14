@@ -2,18 +2,8 @@ import { useMemo } from 'react'
 import { Link, useOutletContext, useParams } from 'react-router-dom'
 import ReactMarkdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
+import { MermaidDiagram } from '../MermaidDiagram'
 import type { DocsBundle, HandbookBundle } from '../types'
-
-function MermaidSource({ source }: { source: string }) {
-  return (
-    <figure className="handbook-mermaid">
-      <figcaption>Mermaid 圖（語法供 GitHub / Mermaid 檢視器渲染）</figcaption>
-      <pre className="handbook-mermaid-fallback">
-        <code className="language-mermaid">{source}</code>
-      </pre>
-    </figure>
-  )
-}
 
 export function HandbookView() {
   const bundle = useOutletContext<DocsBundle>()
@@ -63,12 +53,16 @@ export function HandbookView() {
         <ReactMarkdown
           remarkPlugins={[remarkGfm]}
           components={{
+            // Avoid <pre><figure> nesting for Mermaid / our block code
+            pre({ children }) {
+              return <>{children}</>
+            },
             code(props) {
               const { className, children, ...rest } = props
               const text = String(children).replace(/\n$/, '')
               const isMermaid = (className || '').includes('language-mermaid')
               if (isMermaid) {
-                return <MermaidSource source={text} />
+                return <MermaidDiagram source={text} />
               }
               const inline = !text.includes('\n')
               if (inline) {

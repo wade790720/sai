@@ -591,16 +591,72 @@
 
 .handbook-mermaid {
   margin: 16px 0;
-  padding: 12px;
-  overflow: auto;
-  background: rgba(0, 0, 0, 0.25);
+  padding: 12px 14px;
+  overflow-x: auto;
+  max-width: 100%;
+  background: rgba(0, 0, 0, 0.22);
   border: 1px solid rgba(227, 232, 235, 0.08);
+}
+
+.handbook-mermaid__svg {
+  width: 100%;
+  overflow-x: auto;
+}
+
+.handbook-mermaid__svg svg {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  margin: 0 auto;
+}
+
+.handbook-mermaid__loading {
+  margin: 0;
+  font-size: 12px;
+  color: var(--sai-muted, #8aa0a8);
+}
+
+.handbook-mermaid__fail {
+  display: grid;
+  gap: 4px;
+  margin-bottom: 10px;
+  padding: 10px 12px;
+  border: 1px solid rgba(168, 137, 141, 0.4);
+  color: #e8c9cd;
+  font-size: 13px;
+}
+
+.handbook-mermaid__fail strong {
+  font-weight: 600;
+}
+
+.handbook-mermaid__source {
+  margin-top: 10px;
+  font-size: 12px;
+  color: var(--sai-muted, #8aa0a8);
+}
+
+.handbook-mermaid__source summary {
+  cursor: pointer;
+  user-select: none;
+  color: #9aa8ae;
+}
+
+.handbook-mermaid__source summary:hover {
+  color: var(--sai-accent-soft, #9be5da);
 }
 
 .handbook-mermaid-fallback {
   white-space: pre-wrap;
+  word-break: break-word;
   font-size: 12px;
   color: #9aa8ae;
+  margin: 8px 0 0;
+  padding: 10px 12px;
+  background: rgba(0, 0, 0, 0.28);
+  border: 1px solid rgba(227, 232, 235, 0.06);
+  max-width: 100%;
+  overflow-x: auto;
 }
 
 .handbook-mermaid-error {
