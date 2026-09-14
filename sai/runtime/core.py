@@ -12,6 +12,7 @@ from sai.models.secrets import scrub_secrets
 from sai.runtime.classify import classify_capability
 from sai.runtime.context import ContextAssembler
 from sai.runtime.events import EntityRef, RuntimeEventType
+from sai.runtime.memory import MemoryStore
 from sai.runtime.schema import (
     RuntimeState,
     SaiRequest,
@@ -43,6 +44,8 @@ class SaiCore:
         allow_fallback: bool = True,
         events: Optional[RuntimeEventPublisher] = None,
         persist_events: bool = False,
+        memory: Optional[MemoryStore] = None,
+        persist_memory: bool = False,
     ) -> None:
         if development_mode is None:
             development_mode = os.environ.get("SAI_DEV_MODE", "1").strip() not in {
@@ -59,6 +62,7 @@ class SaiCore:
         self.allow_fallback = allow_fallback
         self._on_state_change = on_state_change
         self.events = events if events is not None else RuntimeEventPublisher(persist=persist_events)
+        self.memory = memory if memory is not None else MemoryStore(persist=persist_memory)
         self.state = RuntimeState.IDLE
         self.last_run: Optional[SaiRun] = None
 
@@ -532,6 +536,8 @@ class SaiCore:
                 "last_run": self.last_run.to_safe_dict() if self.last_run else None,
                 "derived_from_events": bool(derived.get("from_events")),
                 "last_event_type": derived.get("last_event_type"),
+                "runtime_history": self.events.store.stats(),
+                "memory_store": self.memory.stats(),
             }
         )
 
@@ -543,3 +549,7 @@ class SaiCore:
         if not rid:
             return {}
         return self.events.run_summary(rid)
+
+    def list_runs(self, limit: int = 20) -> list[dict[str, Any]]:
+        """Compact, safe summaries of recent runs — history drill-down stays at run_summary()."""
+        return self.events.list_runs(limit)

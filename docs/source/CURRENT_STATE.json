@@ -1,7 +1,7 @@
 {
-  "last_updated": "2026-09-14T12:50:00+08:00",
+  "last_updated": "2026-09-14T15:10:00+08:00",
   "spec_version": "0.3",
-  "phase": "Sai v0.3 — Provider Keys include free Qwen (DashScope)",
+  "phase": "Sai v0.3 — MVP-001 Persistent Runtime History + Minimal Memory Foundation",
   "label": "IMPLEMENTATION STATE (not live runtime telemetry)",
   "status_vocabulary": {
     "DESIGNED": "Architecture/spec intent without claiming runtime maturity",
@@ -101,9 +101,19 @@
       "note": "RUNTIME-003 RuntimeEventPublisher → EventBus; ordered per-run sequence; GET /v1/events"
     },
     "runtime-event-history": {
-      "status": "prototype",
-      "maturity": "PROTOTYPE",
-      "note": "In-memory buffer + optional data/events/runtime/YYYY-MM-DD.jsonl; no rotation yet"
+      "status": "verified",
+      "maturity": "VERIFIED",
+      "note": "MVP-001: startup restoration from data/events/runtime/*.jsonl (RuntimeEventStore._load_existing → sai.runtime.history.load_runtime_history); malformed lines skipped+counted, never crash startup; per-run sequence preserved; bounded recent buffer (max_recent), full per-run index for reconstruction. Proven via real process kill+restart (mock and live Qwen runs both survived). No rotation yet."
+    },
+    "runtime-history-api": {
+      "status": "verified",
+      "maturity": "VERIFIED",
+      "note": "MVP-001: GET /v1/runs?limit=N returns compact run summaries (no raw event payloads) via RuntimeEventPublisher.list_runs → SaiCore.list_runs. run_summary() extended with request_id/started_at/completed_at/final_status (ok|degraded|error|in_progress), correct for both live and reloaded historical runs."
+    },
+    "memory-record-store": {
+      "status": "verified",
+      "maturity": "VERIFIED (schema + store only — no auto-population)",
+      "note": "MVP-001: sai.runtime.memory.MemoryRecord {id,kind,created_at,source_run_ids,title,content,metadata,status}; kinds CASE|PATTERN|PROCEDURE. MemoryStore is append-only JSONL at data/memory/records/records.jsonl, get/list_recent/list_by_kind, safe against malformed lines, survives restart. SaiCore.memory is wired but nothing auto-creates records from runs (deferred to MVP-004). ConversationSession remains bounded in-memory only — never auto-persisted as MemoryRecord (explicit test)."
     },
     "architecture-live-visualization": {
       "status": "not-implemented",
@@ -403,7 +413,8 @@
     "Sai Core live runtime UI — CORE-UI-001 SaiCorePage ROLLED_BACK; AppShell command now live→OpenAI (billing fallback)",
     "Provider Keys Settings — RUNTIME-KEYS-001 VERIFIED local seam (/settings → .env.local)",
     "Kimi K3 + Llama 4 Scout adapters — IMPLEMENTED (keys required; free-tier friendly hosts)",
-    "GitHub remote https://github.com/wade790720/sai.git"
+    "GitHub remote https://github.com/wade790720/sai.git",
+    "Persistent Runtime History + Minimal Memory Foundation — MVP-001 VERIFIED (startup restoration, GET /v1/runs, MemoryRecord CASE/PATTERN/PROCEDURE store, real kill+restart acceptance incl. live Qwen)"
   ],
   "partial": [
     "Knowledge Ingestion overall (K-003A done; K-003B extraction pending)",
@@ -439,6 +450,7 @@
     "Electron / Tauri"
   ],
   "next_priorities": [
+    "MVP-002 — Personal Context (explicitly NOT started by MVP-001; do not begin without direction)",
     "CORE-UI-001 retry — Sai Core live UI with design-led visual (previous functional pass rejected)",
     "SELF-001 — Safe Self Review & Adjustment Proposal",
     "Add Anthropic + OpenAI API credits for live VERIFIED cloud conversation",

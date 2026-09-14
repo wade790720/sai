@@ -39,6 +39,7 @@ def get_core() -> SaiCore:
             development_mode=True,
             events=pub,
             persist_events=True,
+            persist_memory=True,
         )
     return _CORE
 
@@ -122,6 +123,12 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
             self._json(200, {"ok": True, "summary": core.run_summary(run_id)})
             return
 
+        if path in ("/v1/runs", "/runs"):
+            limit = int((qs.get("limit") or ["20"])[0])
+            runs = core.list_runs(limit)
+            self._json(200, {"ok": True, "count": len(runs), "runs": runs})
+            return
+
         self._json(404, {"ok": False, "error": "not_found"})
 
     def do_POST(self) -> None:  # noqa: N802
@@ -194,11 +201,15 @@ def serve(host: str = "127.0.0.1", port: int = 8787, *, prefer_mock: bool = Fals
         development_mode=True,
         events=pub,
         persist_events=True,
+        persist_memory=True,
     )
     httpd = ThreadingHTTPServer((host, port), SaiRuntimeHandler)
     print(f"Sai Core runtime listening on http://{host}:{port}")
     print(f"prefer_mock={prefer_mock}  (set provider via POST /v1/chat body)")
-    print("Endpoints: GET /v1/status  GET|POST /v1/providers/keys  GET /v1/events  POST /v1/chat")
+    print(
+        "Endpoints: GET /v1/status  GET|POST /v1/providers/keys  GET /v1/events  "
+        "GET /v1/runs  GET /v1/runs/{id}/summary  POST /v1/chat"
+    )
     try:
         httpd.serve_forever()
     except KeyboardInterrupt:

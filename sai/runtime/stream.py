@@ -26,6 +26,7 @@ from sai.runtime.events import (
     _utcnow,
     new_event_id,
 )
+from sai.runtime.history import load_runtime_history
 
 RuntimeListener = Callable[[RuntimeEvent], None]
 
@@ -46,6 +47,51 @@ class RuntimeEventStore:
         self._max_recent = max_recent
         self._persist = persist
         self._persist_dir = persist_dir
+        self._load_stats = {
+            "files_scanned": 0,
+            "total_lines": 0,
+            "skipped_lines": 0,
+            "loaded_events": 0,
+            "loaded_runs": 0,
+        }
+        if self._persist:
+            self._load_existing()
+
+    def _load_existing(self) -> None:
+        """Startup restoration (MVP-001): replay persisted JSONL into memory.
+
+        Deterministic, safe against malformed lines, preserves canonical
+        per-run sequence order. Bounded RAM: the rolling `_recent` feed stays
+        capped at max_recent; full per-run history is kept so a specific
+        historical run can still be reconstructed after restart.
+        """
+        events, stats = load_runtime_history(self._dir())
+        with self._lock:
+            for event in events:
+                self._by_run[event.run_id].append(event)
+            for run_id, run_events in self._by_run.items():
+                run_events.sort(key=lambda e: e.sequence)
+            self._recent = events[-self._max_recent :]
+        self._load_stats = stats
+
+    def stats(self) -> dict[str, Any]:
+        with self._lock:
+            return {
+                "persistent": self._persist,
+                "recent_buffer": len(self._recent),
+                "runs_indexed": len(self._by_run),
+                **self._load_stats,
+            }
+
+    def list_run_ids(self, limit: int = 20) -> list[str]:
+        """Run ids ordered by most recent activity (last event timestamp) first."""
+        with self._lock:
+            items = [
+                (run_id, run_events[-1].timestamp if run_events else "")
+                for run_id, run_events in self._by_run.items()
+            ]
+        items.sort(key=lambda pair: pair[1], reverse=True)
+        return [run_id for run_id, _ in items[:limit]]
 
     def _dir(self) -> Path:
         if self._persist_dir is not None:
@@ -160,6 +206,10 @@ class RuntimeEventPublisher:
     def recent(self, limit: int = 100) -> list[RuntimeEvent]:
         return self.store.recent(limit)
 
+    def list_runs(self, limit: int = 20) -> list[dict[str, Any]]:
+        """Compact, safe summaries for recent runs — no full event payloads."""
+        return [self.run_summary(rid) for rid in self.store.list_run_ids(limit)]
+
     def derive_core_status(self, *, run_id: Optional[str] = None) -> dict[str, Any]:
         """Derive observable Core status from recent/runtime events."""
         events = self.get_events_for_run(run_id) if run_id else self.recent(50)
@@ -191,7 +241,12 @@ class RuntimeEventPublisher:
         )
 
     def run_summary(self, run_id: str) -> dict[str, Any]:
-        """Safe summary for future SELF-001 — no console-log scraping needed."""
+        """Safe summary for future SELF-001 — no console-log scraping needed.
+
+        Works identically for in-memory and reloaded (post-restart) runs,
+        since it only reads from get_events_for_run(). Fields absent from
+        history stay None/empty rather than being fabricated.
+        """
         events = self.get_events_for_run(run_id)
         providers_attempted: list[str] = []
         final_provider = None
@@ -201,6 +256,22 @@ class RuntimeEventPublisher:
         development_fallback = False
         errors: list[str] = []
         latency_ms = None
+        request_id = events[0].request_id if events else None
+        started_at = events[0].timestamp if events else None
+        completed_at = None
+        final_status = "in_progress" if events else "unknown"
+        if events:
+            last = events[-1]
+            if last.event_type == RuntimeEventType.CORE_RUN_FAILED.value:
+                # Failure is terminal on its own — no CORE_RUN_COMPLETED follows it.
+                completed_at = last.timestamp
+                final_status = "error"
+            elif last.event_type == RuntimeEventType.CORE_RUN_COMPLETED.value:
+                # Always the true last event for non-error runs; its own status
+                # field (set in core.py) already distinguishes ok vs degraded —
+                # CORE_RUN_DEGRADED fires *before* this, not instead of it.
+                completed_at = last.timestamp
+                final_status = last.status or "ok"
         for ev in events:
             m = ev.safe_metadata or {}
             if "provider" in m and m["provider"] not in providers_attempted:
@@ -229,6 +300,7 @@ class RuntimeEventPublisher:
         return scrub_secrets(
             {
                 "run_id": run_id,
+                "request_id": request_id,
                 "capability": capability,
                 "provider_attempts": providers_attempted,
                 "final_provider": final_provider,
@@ -237,6 +309,9 @@ class RuntimeEventPublisher:
                 "development_fallback": development_fallback,
                 "latency_ms": latency_ms,
                 "errors": errors,
+                "started_at": started_at,
+                "completed_at": completed_at,
+                "final_status": final_status,
                 "event_sequence": [e.event_type for e in events],
                 "event_count": len(events),
             }
