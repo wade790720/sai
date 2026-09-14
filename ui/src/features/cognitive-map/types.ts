@@ -37,7 +37,7 @@ export interface CognitiveNodeData extends Record<string, unknown> {
   label: string
   subtitle?: string
   accent?: 'system' | 'universe' | 'alert' | 'memory' | 'neutral'
-  activity?: 'idle' | 'active' | 'alert'
+  activity?: 'idle' | 'active' | 'alert' | 'thinking'
   parentId?: GraphNodeId
   level: 0 | 1 | 2
   meta?: Record<string, string | number>

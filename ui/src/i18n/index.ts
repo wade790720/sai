@@ -64,6 +64,13 @@ void i18n.use(initReactI18next).init({
   react: { useSuspense: false },
 })
 
+if (typeof document !== 'undefined') {
+  document.documentElement.lang = initial
+  i18n.on('languageChanged', (lng) => {
+    document.documentElement.lang = lng
+  })
+}
+
 export async function setAppLocale(locale: AppLocale): Promise<void> {
   persistLocale(locale)
   await i18n.changeLanguage(locale)

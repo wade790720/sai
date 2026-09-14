@@ -9,14 +9,21 @@
   --sai-text-secondary: #9ca3a3;
   --sai-muted: #4a5452;
   --sai-neutral: #7f8178;
-  --sai-accent: #8faaa5;
-  --sai-accent-soft: #a9bcb8;
-  --sai-accent-dim: rgba(143, 170, 165, 0.16);
+  --sai-accent: #57d3c4;
+  --sai-accent-soft: #9be5da;
+  --sai-accent-dim: rgba(87, 211, 196, 0.15);
+  --sai-signal: #7c93ff;
+  --sai-signal-soft: #b3c0ff;
 
   --sai-system: #7f9a94;
   --sai-universe: #8a849c;
   --sai-alert: #a8898d;
   --sai-memory: #a89878;
+
+  --sai-surface-1: rgba(9, 12, 13, 0.7);
+  --sai-surface-2: rgba(10, 14, 16, 0.88);
+  --sai-hairline: rgba(255, 255, 255, 0.055);
+  --sai-hairline-strong: rgba(255, 255, 255, 0.1);
 
   --sai-font: "Inter", ui-sans-serif, system-ui, sans-serif;
   --sai-mono: "JetBrains Mono", ui-monospace, monospace;

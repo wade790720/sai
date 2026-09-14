@@ -17,7 +17,7 @@ import { SystemNode } from './nodes/SystemNode'
 import { UniverseNode } from './nodes/UniverseNode'
 import { DataNode } from './nodes/DataNode'
 import type { CognitiveNodeData, GraphNodeId } from './types'
-import type { UniverseId } from '../../types/sai'
+import type { ObservationState, UniverseId } from '../../types/sai'
 
 const nodeTypes: NodeTypes = {
   core: SaiCoreNode,
@@ -37,6 +37,7 @@ interface CognitiveMapProps {
   onSelect: (id: string | null) => void
   onDrill: (id: GraphNodeId | null) => void
   decisionNear?: { nodeId: string; message: string; confidence: number; level: string } | null
+  observation?: ObservationState
 }
 
 function MapInner({
@@ -46,6 +47,7 @@ function MapInner({
   onSelect,
   onDrill,
   decisionNear,
+  observation,
 }: CognitiveMapProps) {
   const { setCenter, getNode, flowToScreenPosition } = useReactFlow()
 
@@ -55,8 +57,9 @@ function MapInner({
         selectedId,
         drilledUniverse,
         activeUniverse,
+        observation,
       }),
-    [selectedId, drilledUniverse, activeUniverse],
+    [selectedId, drilledUniverse, activeUniverse, observation],
   )
 
   useEffect(() => {

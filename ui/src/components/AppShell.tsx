@@ -109,6 +109,7 @@ export function AppShell() {
           void syncUniverseFromNode(id)
         }}
         onDrill={(id) => setDrilledUniverse(id)}
+        observation={snap.status.observation}
         decisionNear={{
           nodeId: UNIVERSE_NODE[displayWorld.activeUniverse],
           message: snap.decision.message,

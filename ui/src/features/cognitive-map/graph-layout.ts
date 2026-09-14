@@ -1,5 +1,6 @@
 import type { SaiEdge, SaiNode } from './graph-data'
 import type { GraphNodeId } from './types'
+import type { ObservationState } from '../../types/sai'
 
 const CX = 520
 const CY = 340
@@ -17,6 +18,7 @@ export function layoutGraph(
     selectedId: string | null
     drilledUniverse: GraphNodeId | null
     activeUniverse: string
+    observation?: ObservationState
   },
 ): { nodes: SaiNode[]; edges: SaiEdge[] } {
   const byId = new Map(nodes.map((n) => [n.id, { ...n, position: { ...n.position } }]))
@@ -39,7 +41,7 @@ export function layoutGraph(
   ]
 
   const core = byId.get('sai-core')
-  if (core) core.position = { x: CX - 44, y: CY - 44 }
+  if (core) core.position = { x: CX - 52, y: CY - 52 }
 
   for (const s of systemOrbit) {
     const node = byId.get(s.id)
@@ -137,9 +139,11 @@ export function layoutGraph(
       data: {
         ...node.data,
         activity:
-          isActiveUniverse && node.data.kind === 'universe'
-            ? 'active'
-            : node.data.activity,
+          node.id === 'sai-core' && opts.observation === 'thinking'
+            ? 'thinking'
+            : isActiveUniverse && node.data.kind === 'universe'
+              ? 'active'
+              : node.data.activity,
       },
       selected: isSelected,
     }
