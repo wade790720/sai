@@ -690,25 +690,161 @@
   border-bottom: 1px solid var(--sai-border);
 }
 
-.sai-command__reply {
+.sai-command__history {
+  max-height: min(46vh, 380px);
+  overflow-y: auto;
+  padding-right: 4px;
+}
+
+.sai-command__empty {
   margin: 0;
+  font-size: 12px;
+  color: var(--sai-muted);
+}
+
+.sai-msg {
+  margin-bottom: 14px;
+  padding-left: 8px;
+  border-left: 2px solid var(--sai-hairline);
+}
+
+.sai-msg--sai {
+  border-left-color: rgba(87, 211, 196, 0.35);
+}
+
+.sai-msg__head {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin-bottom: 3px;
+  font-family: var(--sai-mono);
+  font-size: 9px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--sai-muted);
+}
+
+.sai-msg--sai .sai-msg__head span {
+  color: var(--sai-accent-soft);
+}
+
+.sai-msg__head time {
+  font-family: var(--sai-mono);
+  letter-spacing: 0;
+  text-transform: none;
+  opacity: 0.7;
+}
+
+.sai-msg__body {
   font-size: 13px;
-  line-height: 1.45;
+  line-height: 1.5;
+  color: var(--sai-text-secondary);
+  word-break: break-word;
+}
+
+.sai-msg--sai .sai-msg__body {
+  color: var(--sai-text);
+}
+
+.sai-msg__body p {
+  margin: 0 0 8px;
+}
+
+.sai-msg__body p:last-child {
+  margin-bottom: 0;
+}
+
+.sai-msg__body strong {
+  color: var(--sai-text);
+  font-weight: 600;
+}
+
+.sai-msg__body a {
+  color: var(--sai-accent);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.sai-msg__body ul,
+.sai-msg__body ol {
+  margin: 2px 0 8px;
+  padding-left: 18px;
+}
+
+.sai-msg__body li {
+  margin: 2px 0;
+}
+
+.sai-msg__body h1,
+.sai-msg__body h2,
+.sai-msg__body h3 {
+  margin: 10px 0 4px;
+  font-family: var(--sai-mono);
+  font-size: 11px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--sai-accent-soft);
+}
+
+.sai-msg__body code {
+  font-family: var(--sai-mono);
+  font-size: 11.5px;
+  background: rgba(255, 255, 255, 0.06);
+  padding: 1px 4px;
+  border-radius: 4px;
+}
+
+.sai-msg__body pre {
+  background: rgba(0, 0, 0, 0.35);
+  border: 1px solid var(--sai-hairline);
+  border-radius: 8px;
+  padding: 10px 12px;
+  overflow-x: auto;
+  margin: 6px 0 10px;
+}
+
+.sai-msg__body pre code {
+  background: transparent;
+  padding: 0;
+  font-size: 11.5px;
+  line-height: 1.5;
+}
+
+.sai-msg__body hr {
+  border: 0;
+  border-top: 1px solid var(--sai-hairline);
+  margin: 10px 0;
+}
+
+.sai-msg__body table {
+  border-collapse: collapse;
+  width: 100%;
+  margin: 6px 0 10px;
+  font-size: 12px;
+}
+
+.sai-msg__body th,
+.sai-msg__body td {
+  border: 1px solid var(--sai-hairline);
+  padding: 4px 8px;
+  text-align: left;
+}
+
+.sai-msg__body th {
+  color: var(--sai-text);
+  font-weight: 600;
+  background: rgba(255, 255, 255, 0.03);
+}
+
+.sai-msg__body blockquote {
+  margin: 6px 0;
+  padding-left: 10px;
+  border-left: 2px solid var(--sai-hairline-strong);
   color: var(--sai-text-secondary);
 }
 
-.sai-command__reply span {
-  display: inline-block;
-  margin-right: 8px;
-  font-family: var(--sai-mono);
-  font-size: 10px;
-  letter-spacing: 0.1em;
-  color: var(--sai-muted);
-  text-transform: uppercase;
-}
-
 .sai-command__thinking {
-  margin: 0;
+  margin: 6px 0 0;
   font-size: 12px;
   color: var(--sai-accent);
 }

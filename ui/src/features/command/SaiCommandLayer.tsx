@@ -1,6 +1,8 @@
 import { AnimatePresence, motion } from 'motion/react'
 import { Send } from 'lucide-react'
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import ReactMarkdown from 'react-markdown'
+import remarkGfm from 'remark-gfm'
 import { motionBase } from '../../design/motion'
 import type { ChatMessage } from '../../types/sai'
 
@@ -41,7 +43,13 @@ export function SaiCommandLayer({
   const [value, setValue] = useState('')
   const [error, setError] = useState<string | null>(null)
   const composingRef = useRef(false)
-  const lastSai = [...messages].reverse().find((m) => m.role === 'sai')
+  const historyRef = useRef<HTMLDivElement>(null)
+
+  useEffect(() => {
+    if (!expanded) return
+    const el = historyRef.current
+    if (el) el.scrollTop = el.scrollHeight
+  }, [expanded, messages, busy])
 
   const routeLabel = liveProvider
     ? liveFallback
@@ -80,17 +88,31 @@ export function SaiCommandLayer({
               exit={{ opacity: 0, height: 0 }}
               transition={motionBase}
             >
-              {busy && (
-                <p className="sai-command__thinking">
-                  thinking… · {liveProvider ? `via ${liveProvider}` : 'OpenAI'}
-                </p>
-              )}
-              {lastSai && !busy && (
-                <p className="sai-command__reply">
-                  <span>Sai</span>
-                  {lastSai.text}
-                </p>
-              )}
+              <div className="sai-command__history" ref={historyRef}>
+                {messages.length === 0 && (
+                  <p className="sai-command__empty">No messages yet — ask Sai anything.</p>
+                )}
+                {messages.map((m) => (
+                  <div key={m.id} className={`sai-msg sai-msg--${m.role}`}>
+                    <div className="sai-msg__head">
+                      <span>{m.role === 'sai' ? 'SAI' : 'YOU'}</span>
+                      <time>{m.timestamp}</time>
+                    </div>
+                    <div className="sai-msg__body">
+                      {m.role === 'sai' ? (
+                        <ReactMarkdown remarkPlugins={[remarkGfm]}>{m.text}</ReactMarkdown>
+                      ) : (
+                        m.text
+                      )}
+                    </div>
+                  </div>
+                ))}
+                {busy && (
+                  <p className="sai-command__thinking">
+                    thinking… · {liveProvider ? `via ${liveProvider}` : 'OpenAI'}
+                  </p>
+                )}
+              </div>
               {error && <p className="sai-command__error">{error}</p>}
               <button
                 type="button"
