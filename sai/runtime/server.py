@@ -15,9 +15,14 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from typing import Any, Optional
 from urllib.parse import parse_qs, urlparse
 
+from sai.knowledge.ingestion import IngestionError, IngestionRequest, run_ingestion
+from sai.knowledge.models import KnowledgeScope, KnowledgeScopeKind
+from sai.knowledge.workspace_store import WorkspaceKnowledgeError, promote_bundle
 from sai.models.provider_keys import list_key_status, save_keys
 from sai.models.secrets import scrub_secrets
 from sai.runtime.core import SaiCore
+from sai.runtime.knowledge_retriever import KnowledgeRetriever
+from sai.runtime.personal_context import DEFAULT_WORKSPACE_ID
 from sai.runtime.schema import SaiRequest, SelectedContext
 from sai.runtime.stream import get_default_publisher
 
@@ -41,6 +46,7 @@ def get_core() -> SaiCore:
             persist_events=True,
             persist_memory=True,
             persist_personal_context=True,
+            persist_knowledge=True,
         )
     return _CORE
 
@@ -142,6 +148,50 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
             )
             return
 
+        if path in ("/v1/knowledge/search", "/knowledge/search"):
+            q = (qs.get("q") or [""])[0]
+            retriever = KnowledgeRetriever(core.knowledge)
+            items = retriever.retrieve(request_text=q, workspace_id=DEFAULT_WORKSPACE_ID)
+            self._json(
+                200,
+                {
+                    "ok": True,
+                    "count": len(items),
+                    "items": [
+                        {
+                            "object_id": i.object_id,
+                            "source_id": i.source_id,
+                            "type": i.type,
+                            "title": i.title,
+                            "excerpt": i.excerpt,
+                            "score": i.score,
+                        }
+                        for i in items
+                    ],
+                },
+            )
+            return
+
+        if path in ("/v1/knowledge", "/knowledge"):
+            sources = core.knowledge.list_sources(scope_id=DEFAULT_WORKSPACE_ID)
+            self._json(
+                200,
+                {
+                    "ok": True,
+                    "count": len(sources),
+                    "sources": [
+                        {
+                            "id": s.id,
+                            "title": s.title,
+                            "source_kind": s.source_kind.value,
+                            "segment_count": len(core.knowledge.get_segments(s.id)),
+                        }
+                        for s in sources
+                    ],
+                },
+            )
+            return
+
         self._json(404, {"ok": False, "error": "not_found"})
 
     def do_POST(self) -> None:  # noqa: N802
@@ -194,6 +244,66 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
                 metadata=dict(data.get("metadata") or {}),
             )
             self._json(200, {"ok": True, "item": item.to_safe_dict()})
+            return
+
+        if path in ("/v1/knowledge/import", "/knowledge/import"):
+            dest = data.get("requested_destination_scope")
+            if isinstance(dest, dict) and dest.get("kind") and dest.get("id"):
+                scope = KnowledgeScope(kind=KnowledgeScopeKind(str(dest["kind"])), id=str(dest["id"]))
+            else:
+                scope = KnowledgeScope(kind=KnowledgeScopeKind.WORKSPACE, id=DEFAULT_WORKSPACE_ID)
+            try:
+                req = IngestionRequest(
+                    source_path=str(data.get("source_path") or ""),
+                    requested_destination_scope=scope,
+                    run_id=data.get("run_id"),
+                    title=data.get("title"),
+                    authors=list(data.get("authors") or []),
+                    published_at=data.get("published_at"),
+                    uri=data.get("uri"),
+                    metadata=dict(data.get("metadata") or {}),
+                )
+                run = run_ingestion(req)
+            except (IngestionError, ValueError) as exc:
+                self._json(400, {"ok": False, "error": str(exc)})
+                return
+            self._json(
+                200,
+                {
+                    "ok": True,
+                    "run_id": run.run_id,
+                    "status": run.status.value,
+                    "segment_count": run.segment_count,
+                    "requested_destination_scope": run.requested_destination_scope.model_dump(mode="json"),
+                    "staged_bundle_path": run.staged_bundle_path,
+                },
+            )
+            return
+
+        if path.startswith("/v1/knowledge/") and path.endswith("/activate"):
+            run_id = path[len("/v1/knowledge/") : -len("/activate")]
+            dest = data.get("destination_scope")
+            if isinstance(dest, dict) and dest.get("kind") and dest.get("id"):
+                scope = KnowledgeScope(kind=KnowledgeScopeKind(str(dest["kind"])), id=str(dest["id"]))
+            else:
+                scope = KnowledgeScope(kind=KnowledgeScopeKind.WORKSPACE, id=DEFAULT_WORKSPACE_ID)
+            try:
+                bundle = promote_bundle(
+                    run_id, destination_scope=scope, workspace_root=core.knowledge.root
+                )
+            except WorkspaceKnowledgeError as exc:
+                self._json(400, {"ok": False, "error": str(exc)})
+                return
+            core.knowledge.reload()  # same process can retrieve it immediately, no restart required
+            self._json(
+                200,
+                {
+                    "ok": True,
+                    "bundle_id": bundle.id,
+                    "scope": bundle.scope.model_dump(mode="json"),
+                    "sources": [{"id": s.id, "title": s.title} for s in bundle.sources],
+                },
+            )
             return
 
         if path in ("/v1/session/clear", "/session/clear"):
@@ -269,6 +379,7 @@ def serve(host: str = "127.0.0.1", port: int = 8787, *, prefer_mock: bool = Fals
         persist_events=True,
         persist_memory=True,
         persist_personal_context=True,
+        persist_knowledge=True,
     )
     httpd = ThreadingHTTPServer((host, port), SaiRuntimeHandler)
     print(f"Sai Core runtime listening on http://{host}:{port}")
@@ -276,7 +387,9 @@ def serve(host: str = "127.0.0.1", port: int = 8787, *, prefer_mock: bool = Fals
     print(
         "Endpoints: GET /v1/status  GET|POST /v1/providers/keys  GET /v1/events  "
         "GET /v1/runs  GET /v1/runs/{id}/summary  POST /v1/chat  "
-        "GET|POST /v1/context  PATCH|DELETE /v1/context/{id}"
+        "GET|POST /v1/context  PATCH|DELETE /v1/context/{id}  "
+        "GET /v1/knowledge  GET /v1/knowledge/search  POST /v1/knowledge/import  "
+        "POST /v1/knowledge/{run_id}/activate"
     )
     try:
         httpd.serve_forever()

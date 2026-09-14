@@ -27,6 +27,8 @@ data/outcomes/*
 !data/outcomes/.gitkeep
 data/knowledge/staging/**
 !data/knowledge/staging/.gitkeep
+data/knowledge/workspace/**
+!data/knowledge/workspace/.gitkeep
 data/memory/records/*
 !data/memory/records/.gitkeep
 data/context/*

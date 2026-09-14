@@ -11,7 +11,9 @@ from sai.models.schema import ModelRequest, ModelResponse
 from sai.models.secrets import scrub_secrets
 from sai.runtime.classify import classify_capability
 from sai.runtime.context import ContextAssembler
+from sai.knowledge.workspace_store import WorkspaceKnowledgeStore
 from sai.runtime.events import EntityRef, RuntimeEventType
+from sai.runtime.knowledge_retriever import KnowledgeRetriever
 from sai.runtime.memory import MemoryStore
 from sai.runtime.personal_context import PersonalContextStore
 from sai.runtime.schema import (
@@ -49,6 +51,8 @@ class SaiCore:
         persist_memory: bool = False,
         personal_context: Optional[PersonalContextStore] = None,
         persist_personal_context: bool = False,
+        knowledge: Optional[WorkspaceKnowledgeStore] = None,
+        persist_knowledge: bool = False,
     ) -> None:
         if development_mode is None:
             development_mode = os.environ.get("SAI_DEV_MODE", "1").strip() not in {
@@ -64,7 +68,11 @@ class SaiCore:
             if personal_context is not None
             else PersonalContextStore(persist=persist_personal_context)
         )
-        self.assembler = assembler or ContextAssembler(personal_context=self.personal_context)
+        self.knowledge = knowledge if knowledge is not None else WorkspaceKnowledgeStore(persist=persist_knowledge)
+        self.assembler = assembler or ContextAssembler(
+            personal_context=self.personal_context,
+            knowledge_retriever=KnowledgeRetriever(self.knowledge),
+        )
         self.development_mode = bool(development_mode)
         self.prefer_mock = prefer_mock
         self.allow_fallback = allow_fallback
@@ -155,6 +163,10 @@ class SaiCore:
 
             assembled = self.assembler.assemble(request, self.session)
             run.personal_context_used = list(assembled.personal_context_ids)
+            run.knowledge_used = list(assembled.knowledge_used)
+            run.knowledge_sources_used = list(assembled.knowledge_sources_used)
+            run.knowledge_types_used = list(assembled.knowledge_types_used)
+            run.knowledge_basis = list(assembled.knowledge_basis)
             self._emit_event(
                 run,
                 RuntimeEventType.CORE_CONTEXT_ASSEMBLED,
@@ -165,6 +177,9 @@ class SaiCore:
                 prompt_chars=len(assembled.prompt),
                 personal_context_ids=assembled.personal_context_ids,
                 personal_context_categories=assembled.personal_context_categories,
+                knowledge_used=assembled.knowledge_used,
+                knowledge_sources_used=assembled.knowledge_sources_used,
+                knowledge_types_used=assembled.knowledge_types_used,
             )
 
             self._emit_state(
@@ -415,6 +430,7 @@ class SaiCore:
                     {
                         "error_code": model_resp.error_code,
                         "personal_context_used": run.personal_context_used,
+                        "knowledge_basis": run.knowledge_basis,
                     }
                 ),
                 run=run,
@@ -500,6 +516,7 @@ class SaiCore:
                     "usage": model_resp.usage,
                     "development_fallback": development_fallback,
                     "personal_context_used": run.personal_context_used,
+                    "knowledge_basis": run.knowledge_basis,
                 }
             ),
             run=run,
@@ -556,6 +573,7 @@ class SaiCore:
                 "runtime_history": self.events.store.stats(),
                 "memory_store": self.memory.stats(),
                 "personal_context": self.personal_context.stats(),
+                "workspace_knowledge": self.knowledge.stats(),
             }
         )
 

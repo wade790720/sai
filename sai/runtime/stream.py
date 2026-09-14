@@ -258,6 +258,9 @@ class RuntimeEventPublisher:
         latency_ms = None
         personal_context_used: list[str] = []
         personal_context_categories: list[str] = []
+        knowledge_used: list[str] = []
+        knowledge_sources_used: list[str] = []
+        knowledge_types_used: list[str] = []
         request_id = events[0].request_id if events else None
         started_at = events[0].timestamp if events else None
         completed_at = None
@@ -283,6 +286,9 @@ class RuntimeEventPublisher:
             if ev.event_type == RuntimeEventType.CORE_CONTEXT_ASSEMBLED.value:
                 personal_context_used = list(m.get("personal_context_ids") or [])
                 personal_context_categories = list(m.get("personal_context_categories") or [])
+                knowledge_used = list(m.get("knowledge_used") or [])
+                knowledge_sources_used = list(m.get("knowledge_sources_used") or [])
+                knowledge_types_used = list(m.get("knowledge_types_used") or [])
             if ev.event_type == RuntimeEventType.MODEL_REQUEST_COMPLETED.value:
                 final_provider = m.get("provider")
                 final_model = m.get("model")
@@ -319,6 +325,9 @@ class RuntimeEventPublisher:
                 "final_status": final_status,
                 "personal_context_used": personal_context_used,
                 "personal_context_categories": personal_context_categories,
+                "knowledge_used": knowledge_used,
+                "knowledge_sources_used": knowledge_sources_used,
+                "knowledge_types_used": knowledge_types_used,
                 "event_sequence": [e.event_type for e in events],
                 "event_count": len(events),
             }

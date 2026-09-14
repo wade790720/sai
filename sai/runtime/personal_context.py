@@ -29,7 +29,7 @@ from uuid import uuid4
 
 from sai.models.secrets import scrub_secrets
 from sai.paths import get_sai_root
-from sai.runtime.jsonl_store import read_jsonl_safe
+from sai.jsonl_store import read_jsonl_safe
 
 DEFAULT_WORKSPACE_ID = "workspace.local-default"
 

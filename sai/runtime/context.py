@@ -6,6 +6,7 @@ from dataclasses import dataclass, field
 from typing import Optional
 
 from sai.core.identity import SaiIdentity
+from sai.runtime.knowledge_retriever import KnowledgeRetriever, RetrievedKnowledgeItem
 from sai.runtime.personal_context import PersonalContextStore, select_relevant_context
 from sai.runtime.schema import SaiRequest, SelectedContext
 from sai.runtime.session import ConversationSession
@@ -28,6 +29,10 @@ class AssembledContext:
     selected_context_included: bool = False
     personal_context_ids: list[str] = field(default_factory=list)
     personal_context_categories: list[str] = field(default_factory=list)
+    knowledge_used: list[str] = field(default_factory=list)
+    knowledge_sources_used: list[str] = field(default_factory=list)
+    knowledge_types_used: list[str] = field(default_factory=list)
+    knowledge_basis: list[dict] = field(default_factory=list)
 
 
 class ContextAssembler:
@@ -45,10 +50,12 @@ class ContextAssembler:
         identity: Optional[SaiIdentity] = None,
         max_recent_turns: int = 8,
         personal_context: Optional[PersonalContextStore] = None,
+        knowledge_retriever: Optional[KnowledgeRetriever] = None,
     ) -> None:
         self.identity = identity or SaiIdentity.load()
         self.max_recent_turns = max_recent_turns
         self.personal_context = personal_context
+        self.knowledge_retriever = knowledge_retriever
 
     def _system_prompt(self) -> str:
         principles = "; ".join(self.identity.principles[:4])
@@ -80,6 +87,18 @@ class ContextAssembler:
             lines.append(f"[{item.category}] {item.title}: {item.content}")
         return "\n".join(lines)
 
+    def _format_knowledge(self, items: list[RetrievedKnowledgeItem]) -> str:
+        if not items:
+            return ""
+        lines = [
+            "Workspace Knowledge (bounded evidence you have access to — distinct from "
+            "your own general knowledge; when you use it, say things like "
+            '"根據你提供的資料..." rather than presenting it as something you already knew):'
+        ]
+        for item in items:
+            lines.append(f"[{item.type} | {item.title}] {item.excerpt}")
+        return "\n".join(lines)
+
     def _format_recent(self, session: ConversationSession) -> str:
         recent = session.recent(self.max_recent_turns)
         if not recent:
@@ -107,6 +126,16 @@ class ContextAssembler:
         if pc_block:
             blocks.append(pc_block)
 
+        kn_items: list[RetrievedKnowledgeItem] = []
+        if self.knowledge_retriever is not None:
+            explicit_ids = list((request.metadata or {}).get("selected_knowledge_ids") or [])
+            kn_items = self.knowledge_retriever.retrieve(
+                request_text=request.input, explicit_ids=explicit_ids
+            )
+        kn_block = self._format_knowledge(kn_items)
+        if kn_block:
+            blocks.append(kn_block)
+
         blocks.append(f"USER: {request.input}")
         prompt = "\n\n".join(blocks)
         return AssembledContext(
@@ -116,4 +145,11 @@ class ContextAssembler:
             selected_context_included=request.selected_context is not None,
             personal_context_ids=[i.id for i in pc_items],
             personal_context_categories=[i.category for i in pc_items],
+            knowledge_used=[i.object_id for i in kn_items],
+            knowledge_sources_used=sorted({i.source_id for i in kn_items if i.source_id}),
+            knowledge_types_used=[i.type for i in kn_items],
+            knowledge_basis=[
+                {"object_id": i.object_id, "source_id": i.source_id, "type": i.type, "title": i.title}
+                for i in kn_items
+            ],
         )

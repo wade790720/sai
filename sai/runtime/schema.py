@@ -93,6 +93,10 @@ class SaiRun:
     state_trace: list[str] = field(default_factory=list)
     metadata: dict[str, Any] = field(default_factory=dict)
     personal_context_used: list[str] = field(default_factory=list)
+    knowledge_used: list[str] = field(default_factory=list)
+    knowledge_sources_used: list[str] = field(default_factory=list)
+    knowledge_types_used: list[str] = field(default_factory=list)
+    knowledge_basis: list[dict[str, Any]] = field(default_factory=list)
 
     def to_safe_dict(self) -> dict[str, Any]:
         from sai.models.secrets import scrub_secrets

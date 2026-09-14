@@ -1,7 +1,7 @@
 {
-  "last_updated": "2026-09-14T17:40:00+08:00",
+  "last_updated": "2026-09-14T19:20:00+08:00",
   "spec_version": "0.3",
-  "phase": "Sai v0.3 — MVP-002 Persistent Personal Context wired into runtime",
+  "phase": "Sai v0.3 — MVP-003 Workspace Knowledge retrieval wired into runtime",
   "label": "IMPLEMENTATION STATE (not live runtime telemetry)",
   "status_vocabulary": {
     "DESIGNED": "Architecture/spec intent without claiming runtime maturity",
@@ -225,9 +225,14 @@
       "note": "K-003B — ExtractionProvider protocol seam only"
     },
     "knowledge-staging-commit": {
-      "status": "not-implemented",
-      "maturity": "NOT_IMPLEMENTED",
-      "note": "Promote staging → workspace/pack not built"
+      "status": "verified",
+      "maturity": "VERIFIED (explicit only — no approval workflow beyond one deliberate call)",
+      "note": "MVP-003: sai.knowledge.workspace_store.promote_bundle(run_id, destination_scope) explicitly activates a K-003A staged Source-only bundle into workspace/knowledge_pack scope — original Source id/content_hash/ingestion_run_id carried forward unchanged, rejects staging as a destination, never automatic. Persisted as one YAML bundle + one segments.jsonl per activation under data/knowledge/workspace/<scope_id>/ (reuses existing KnowledgeBundle YAML format, no new serialization). POST /v1/knowledge/{run_id}/activate."
+    },
+    "knowledge-runtime-retrieval": {
+      "status": "verified",
+      "maturity": "VERIFIED",
+      "note": "MVP-003: sai.runtime.knowledge_retriever.KnowledgeRetriever — deterministic lexical scoring (token overlap + exact-phrase + title bonus; no embeddings, no vector DB, no extra model call) over activated Workspace KnowledgeBundles, bounded (<=8 objects/<=5 sources/1500 chars), scope-respecting, explicit-selection override via SaiRequest.metadata.selected_knowledge_ids. Wired into ContextAssembler as a block distinct from Personal Context and SaiIdentity. Retrieved object IDs/source IDs/types recorded on CORE_CONTEXT_ASSEMBLED RuntimeEvent + run_summary() (knowledge_used/knowledge_sources_used/knowledge_types_used); SaiResponse.metadata.knowledge_basis adds safe titles. Proven end-to-end with a real process kill+restart and a real Qwen A/B: identical question answered generically without Workspace Knowledge, explicitly cited the imported project document ('根據你提供的資料...') and gave the document-specific answer with it. GET /v1/knowledge, GET /v1/knowledge/search, POST /v1/knowledge/import."
     },
     "knowledge-universe": {
       "status": "partial",
@@ -257,7 +262,7 @@
     "knowledge-ingestion": {
       "status": "partial",
       "maturity": "PARTIAL",
-      "note": "K-003A intake/staging VERIFIED; semantic extraction + commit NOT_IMPLEMENTED"
+      "note": "K-003A intake/staging VERIFIED; MVP-003 explicit promote_bundle() activation VERIFIED; semantic extraction (K-003B: Claims/Concepts from segments) still NOT_IMPLEMENTED"
     },
     "triggered-discovery": {
       "status": "planned",
@@ -420,7 +425,8 @@
     "Kimi K3 + Llama 4 Scout adapters — IMPLEMENTED (keys required; free-tier friendly hosts)",
     "GitHub remote https://github.com/wade790720/sai.git",
     "Persistent Runtime History + Minimal Memory Foundation — MVP-001 VERIFIED (startup restoration, GET /v1/runs, MemoryRecord CASE/PATTERN/PROCEDURE store, real kill+restart acceptance incl. live Qwen)",
-    "Persistent Personal Context — MVP-002 VERIFIED (declared PersonalContextItem store, /v1/context CRUD, bounded deterministic selector wired into ContextAssembler, context trace on RuntimeEvent + run_summary, real kill+restart and real Qwen A/B acceptance both passed)"
+    "Persistent Personal Context — MVP-002 VERIFIED (declared PersonalContextItem store, /v1/context CRUD, bounded deterministic selector wired into ContextAssembler, context trace on RuntimeEvent + run_summary, real kill+restart and real Qwen A/B acceptance both passed)",
+    "Workspace Knowledge Runtime Retrieval — MVP-003 VERIFIED (explicit STAGING->workspace promotion, deterministic lexical KnowledgeRetriever bounded and scope-respecting, wired into ContextAssembler as its own block alongside Personal Context, provenance trace on RuntimeEvent + run_summary + response metadata, /v1/knowledge import/search/activate, real kill+restart and real Qwen A/B acceptance both passed, one request live-demonstrated Personal Context + Workspace Knowledge coexisting)"
   ],
   "partial": [
     "Knowledge Ingestion overall (K-003A done; K-003B extraction pending)",
@@ -456,7 +462,7 @@
     "Electron / Tauri"
   ],
   "next_priorities": [
-    "MVP-003 — Knowledge → Runtime Retrieval (explicitly NOT started by MVP-002; do not begin without direction)",
+    "MVP-004 — Outcome → Learning (explicitly NOT started by MVP-003; do not begin without direction)",
     "CORE-UI-001 retry — Sai Core live UI with design-led visual (previous functional pass rejected)",
     "SELF-001 — Safe Self Review & Adjustment Proposal",
     "Add Anthropic + OpenAI API credits for live VERIFIED cloud conversation",

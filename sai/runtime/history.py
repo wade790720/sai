@@ -11,7 +11,7 @@ from pathlib import Path
 from typing import Any
 
 from sai.runtime.events import EntityRef, RuntimeEvent
-from sai.runtime.jsonl_store import read_jsonl_dir_safe
+from sai.jsonl_store import read_jsonl_dir_safe
 
 _REQUIRED_FIELDS = ("event_id", "run_id", "event_type", "timestamp", "source", "sequence")
 
