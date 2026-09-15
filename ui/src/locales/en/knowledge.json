@@ -48,10 +48,10 @@
     "galaxy": "Galaxy"
   },
   "stance": {
-    "SUPPORTS": "+ Supporting",
-    "CHALLENGES": "− Challenging",
-    "QUALIFIES": "± Qualifying",
-    "NEUTRAL": "○ Neutral"
+    "SUPPORTS": "Supporting evidence",
+    "CHALLENGES": "Challenging evidence",
+    "QUALIFIES": "Qualifying evidence",
+    "NEUTRAL": "Related evidence"
   },
   "relationTypes": {
     "RELATED_TO": "Related",
@@ -74,5 +74,58 @@
     "galaxy": "Knowledge Galaxy",
     "architectureLens": "Architecture Lens",
     "knowledgeLens": "Knowledge Lens"
-  }
+  },
+  "whatSaiBelieves": "What Sai believes",
+  "holdsWhen": "Holds when",
+  "uncertainty": "Uncertainty",
+  "cases": "Cases",
+  "noCases": "No cases linked to this concept.",
+  "casesTruncated": "Showing {{shown}} representative of {{total}}.",
+  "showAll": "Show all",
+  "showFewer": "Show fewer",
+  "noRelations": "No relations recorded for this concept.",
+  "whyConnected": "Why are these connected?",
+  "noExplanationRecorded": "No explanation recorded for this relation.",
+  "claimsBehind": "Claims behind this link",
+  "strength": "Strength",
+  "incoming": "incoming",
+  "relationNavHint": "Select a relation to see why Sai connected them.",
+  "inspect": "Inspect",
+  "hideDetail": "Hide",
+  "authors": "Authors",
+  "published": "Published",
+  "citation": "Citation",
+  "evidenceType": "Evidence type",
+  "observedAt": "Observed",
+  "independenceGroup": "Independence group",
+  "link": "Link",
+  "supportBalanceAria": "Evidence balance",
+  "backToGalaxy": "Back to {{domain}}",
+  "searchLabel": "Search knowledge",
+  "searchPlaceholder": "Find a concept, claim or source…",
+  "searchNoResults": "Nothing matches that.",
+  "stanceShort": {
+    "SUPPORTS": "support",
+    "CHALLENGES": "challenge",
+    "QUALIFIES": "qualify",
+    "NEUTRAL": "neutral"
+  },
+  "certainty": {
+    "established": "Established",
+    "supported": "Supported",
+    "contextual": "Context-dependent",
+    "hypothesis": "Hypothesis",
+    "weak": "Weak"
+  },
+  "provenance": {
+    "research": "Research source",
+    "secondary": "Secondary article",
+    "personal": "Personal observation",
+    "case": "Case",
+    "other": "Other",
+    "unknown": "Unknown origin"
+  },
+  "identifier": "Identifier",
+  "viewOptions": "View options",
+  "contextIn": "in"
 }

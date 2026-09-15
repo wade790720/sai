@@ -1,3 +1,4 @@
+import { fitCameraDistance, fitCameraPosition } from './camera'
 import type {
   KnowledgeExportPayload,
   KnowledgeNavState,
@@ -99,6 +100,17 @@ export function aggregateUniverseDomainEdges(edges: KnowledgeVisualEdge[]): Know
     ...edge,
     label: `Relationships: ${edge.memberCount || 1}`,
   }))
+}
+
+/** Canvas FOV for non-compact scenes; kept in step with KnowledgeCanvas. */
+const SCENE_FOV = 42
+
+function framed(
+  nodes: Array<{ position: number[]; radius?: number }>,
+  cam: { position: number[]; target: number[] },
+): { position: number[]; target: number[] } {
+  const distance = fitCameraDistance(nodes, cam.target, SCENE_FOV)
+  return { position: fitCameraPosition(cam.position, cam.target, distance), target: cam.target }
 }
 
 export function buildScene(payload: KnowledgeExportPayload, nav: KnowledgeNavState): KnowledgeSceneViewModel {
@@ -219,7 +231,7 @@ export function buildScene(payload: KnowledgeExportPayload, nav: KnowledgeNavSta
       title: 'Knowledge Universe',
       nodes,
       edges: domainEdges,
-      camera: { position: cam.position, target: cam.target },
+      camera: framed(nodes, cam),
       placementMethod,
     }
   }
@@ -247,12 +259,16 @@ export function buildScene(payload: KnowledgeExportPayload, nav: KnowledgeNavSta
       if (lc) nodes.push({ ...makeConceptNode(lc), importance: Math.min(lc.importance, 0.45) })
     }
     const cam = payload.layout.cameras[nav.domainId] || payload.layout.cameras.universe
+    // Frame this domain's own concepts only. External concepts are pulled in
+    // to give cross-domain edges an endpoint; including them in the fit would
+    // zoom out to cover the whole universe and shrink the galaxy to nothing.
+    const ownNodes = nodes.filter((n) => n.cluster === nav.domainId)
     return {
       level: 'galaxy',
       title: domainNode?.label || nav.domainId,
       nodes,
       edges,
-      camera: { position: cam.position, target: cam.target },
+      camera: framed(ownNodes.length > 0 ? ownNodes : nodes, cam),
       placementMethod,
     }
   }

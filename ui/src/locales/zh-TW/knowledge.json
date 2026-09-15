@@ -48,10 +48,10 @@
     "galaxy": "知識星系"
   },
   "stance": {
-    "SUPPORTS": "+ 支持",
-    "CHALLENGES": "− 反駁",
-    "QUALIFIES": "± 限定",
-    "NEUTRAL": "○ 中立"
+    "SUPPORTS": "支持的證據",
+    "CHALLENGES": "反對的證據",
+    "QUALIFIES": "限定條件的證據",
+    "NEUTRAL": "相關證據"
   },
   "relationTypes": {
     "RELATED_TO": "相關",
@@ -74,5 +74,58 @@
     "galaxy": "知識星系",
     "architectureLens": "架構視角",
     "knowledgeLens": "知識視角"
-  }
+  },
+  "whatSaiBelieves": "Sai 目前的判斷",
+  "holdsWhen": "成立條件",
+  "uncertainty": "不確定性",
+  "cases": "案例",
+  "noCases": "此概念尚未連結案例。",
+  "casesTruncated": "顯示 {{total}} 個中的 {{shown}} 個代表案例。",
+  "showAll": "顯示全部",
+  "showFewer": "收合",
+  "noRelations": "此概念尚未記錄關係。",
+  "whyConnected": "為什麼它們有關聯？",
+  "noExplanationRecorded": "這條關係沒有記錄說明。",
+  "claimsBehind": "支撐這條關係的主張",
+  "strength": "強度",
+  "incoming": "被指向",
+  "relationNavHint": "選擇一條關係，看 Sai 為什麼這樣連結。",
+  "inspect": "檢視細節",
+  "hideDetail": "收合",
+  "authors": "作者",
+  "published": "發表時間",
+  "citation": "引用",
+  "evidenceType": "證據類型",
+  "observedAt": "觀察時間",
+  "independenceGroup": "獨立性分組",
+  "link": "連結",
+  "supportBalanceAria": "證據平衡",
+  "backToGalaxy": "返回 {{domain}}",
+  "searchLabel": "搜尋知識",
+  "searchPlaceholder": "尋找概念、主張或來源…",
+  "searchNoResults": "沒有符合的結果。",
+  "stanceShort": {
+    "SUPPORTS": "支持",
+    "CHALLENGES": "反對",
+    "QUALIFIES": "限定",
+    "NEUTRAL": "中性"
+  },
+  "certainty": {
+    "established": "已確立",
+    "supported": "有支持",
+    "contextual": "視情境而定",
+    "hypothesis": "假說",
+    "weak": "薄弱"
+  },
+  "provenance": {
+    "research": "研究來源",
+    "secondary": "二手文章",
+    "personal": "個人觀察",
+    "case": "案例",
+    "other": "其他",
+    "unknown": "來源不明"
+  },
+  "identifier": "識別碼",
+  "viewOptions": "顯示選項",
+  "contextIn": "位於"
 }

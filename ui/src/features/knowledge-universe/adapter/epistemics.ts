@@ -1,9 +1,11 @@
+import { casesForConcept, claimCertainty, relationsForConcept } from './semantics'
 import type {
   BundleBelief,
   BundleClaim,
   BundleContext,
   BundleEvidence,
   BundleSource,
+  ClaimDetailView,
   ConceptDetailView,
   EvidenceGroup,
   EvidenceStance,
@@ -65,6 +67,44 @@ export function groupEvidenceByStance(
   return STANCE_ORDER.map((s) => map.get(s)!).filter((g) => g.items.length > 0)
 }
 
+/** Resolve a bundle ref to a human label; never leaks a raw id if avoidable. */
+function refLabel(payload: KnowledgeExportPayload, ref?: string | null): string | null {
+  if (!ref) return null
+  const concept = payload.bundle.concepts.find((c) => c.id === ref)
+  if (concept) return concept.canonical_name
+  const claim = payload.bundle.claims.find((c) => c.id === ref)
+  if (claim) return claim.statement || claim.id
+  return ref
+}
+
+/**
+ * `may_increase` → `may increase`. The ontology keeps its snake_case; only the
+ * display is humanised (K-003.1 TASK 07). Machine ids stay available at
+ * inspect depth.
+ */
+function humanise(token?: string | null): string | null {
+  if (!token) return null
+  return token.replace(/_/g, ' ').trim() || null
+}
+
+/**
+ * Subject / predicate / object as readable words.
+ *
+ * `object_value` is a free-text slot that in practice holds snake_case tokens
+ * like `equivalent_gains`, so it goes through the same humanising path as the
+ * predicate rather than being printed raw.
+ */
+function buildTriple(
+  payload: KnowledgeExportPayload,
+  claim: BundleClaim,
+): ClaimDetailView['triple'] {
+  const subject = refLabel(payload, claim.subject_ref)
+  const predicate = humanise(claim.predicate)
+  const object = refLabel(payload, claim.object_ref) || humanise(claim.object_value)
+  if (!subject || !predicate) return null
+  return { subject, predicate, object }
+}
+
 export function buildConceptDetail(
   payload: KnowledgeExportPayload,
   conceptId: string,
@@ -107,11 +147,14 @@ export function buildConceptDetail(
       })
     }
 
+    const belief = beliefByClaim.get(cid) || null
     claims.push({
       claim,
-      belief: beliefByClaim.get(cid) || null,
+      belief,
       contexts,
       evidenceGroups: groupEvidenceByStance(evItems),
+      certainty: claimCertainty(belief, claim),
+      triple: buildTriple(payload, claim),
     })
   }
 
@@ -120,16 +163,24 @@ export function buildConceptDetail(
     0,
   )
 
+  const { shown: cases, total: caseTotal } = casesForConcept(payload, conceptId)
+
   return {
     conceptId,
     name: concept.canonical_name,
     description: concept.description || undefined,
+    // Rendered only when present; the UI must not invent a synthesis.
+    synthesis:
+      typeof concept.metadata?.synthesis === 'string' ? concept.metadata.synthesis : null,
     domains: concept.domains || [],
     prototype: Boolean(concept.metadata?.prototype) || concept.status === 'prototype',
     claimCount: claims.length,
     sourceCount: concept.source_refs?.length || 0,
     evidenceCount,
     claims,
+    relations: relationsForConcept(payload, conceptId),
+    cases,
+    caseTotal,
   }
 }
 

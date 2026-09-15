@@ -1,4 +1,5 @@
 import { Html, Line } from '@react-three/drei'
+import * as THREE from 'three'
 import { useTranslation } from 'react-i18next'
 import type { KnowledgeVisualEdge, KnowledgeVisualNode } from '../adapter/types'
 import { displayKnowledgeName } from '../../../i18n/knowledgeDisplay'
@@ -52,9 +53,23 @@ export function DomainMesh({
           depthWrite={false}
         />
       </mesh>
+      {/* A low-frequency shell reads as a region with volume. The previous
+          24×24 wireframe rendered ~1100 segments per domain, which looked
+          like a node graph — the one thing the Universe must not look like. */}
       <mesh>
-        <sphereGeometry args={[r * 1.02, 24, 24]} />
-        <meshBasicMaterial color="#8faaa5" wireframe transparent opacity={dimmed ? 0.04 : 0.12} />
+        <sphereGeometry args={[r * 1.02, 10, 7]} />
+        <meshBasicMaterial color="#8faaa5" wireframe transparent opacity={dimmed ? 0.03 : 0.07} />
+      </mesh>
+      {/* Back-side shell gives the rim its edge without adding lines. */}
+      <mesh>
+        <sphereGeometry args={[r * 1.04, 32, 32]} />
+        <meshBasicMaterial
+          color={selected ? '#b9ccc7' : '#8faaa5'}
+          transparent
+          opacity={dimmed ? 0.03 : selected ? 0.12 : 0.07}
+          side={THREE.BackSide}
+          depthWrite={false}
+        />
       </mesh>
       {!dimmed && (
         <Html center distanceFactor={28} style={{ pointerEvents: 'none' }}>

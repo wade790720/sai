@@ -86,8 +86,6 @@
 .ku-scene-nav__item:focus-visible,
 .ku-scene-nav__enter:focus-visible,
 .ku-scene-nav__back:focus-visible,
-.ku-claim__toggle:focus-visible,
-.ku-stance > button:focus-visible,
 .ku-legend summary:focus-visible {
   outline: 2px solid #b7d0ca;
   outline-offset: 2px;
@@ -157,8 +155,16 @@
 
 .ku-body--mobile {
   grid-template-columns: 1fr;
-  grid-template-rows: auto;
+  /* Rows must hug their content: stretched rows left a dead gap under the
+     collapsed spatial preview. */
+  grid-template-rows: min-content;
+  align-content: start;
   overflow: auto;
+}
+
+.ku-body--mobile > .ku-mobile-preview {
+  padding: 10px 14px 0;
+  margin: 0;
 }
 
 .ku-mobile-primary {
@@ -439,132 +445,814 @@
   margin-top: 4px;
 }
 
-.ku-detail {
-  padding: 14px 16px 24px;
-  font-size: 13px;
-  line-height: 1.45;
+/* --- quieted chrome -------------------------------------------------------- */
+
+.ku-header__meta {
+  align-items: center;
 }
 
-.ku-detail__head {
+.ku-chrome-toggle {
+  padding: 4px 10px;
+  border: 1px solid var(--sai-hairline);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--sai-muted);
+  font-family: var(--sai-font);
+  font-size: var(--sai-fs-meta);
+  cursor: pointer;
+  transition: color var(--sai-dur-fast) var(--sai-ease);
+}
+
+.ku-chrome-toggle:hover,
+.ku-chrome-toggle:focus-visible {
+  color: var(--sai-text-secondary);
+}
+
+.ku-chrome {
   display: flex;
-  justify-content: space-between;
-  gap: 12px;
   flex-wrap: wrap;
-  margin-bottom: 12px;
+  align-items: center;
+  gap: 16px;
+  padding: 10px 16px;
+  border-bottom: 1px solid var(--sai-hairline);
 }
 
-.ku-detail__head h2 {
-  margin: 4px 0 8px;
-  font-size: 20px;
-  font-weight: 550;
+/* --- quiet search ---------------------------------------------------------- */
+
+.ku-search {
+  position: relative;
+  min-width: 0;
 }
 
-.ku-stats--inline {
-  grid-template-columns: repeat(3, minmax(64px, 1fr));
+.ku-search__input {
+  width: 210px;
+  max-width: 40vw;
+  padding: 5px 10px;
+  border: 1px solid var(--sai-hairline);
+  border-radius: 8px;
+  background: transparent;
+  color: var(--sai-text);
+  font-family: var(--sai-font);
+  font-size: var(--sai-fs-meta);
+  outline: none;
+  transition: border-color var(--sai-dur-fast) var(--sai-ease);
+}
+
+.ku-search__input:focus {
+  border-color: rgba(124, 147, 255, 0.4);
+}
+
+.ku-search__results {
+  position: absolute;
+  z-index: 20;
+  top: calc(100% + 6px);
+  right: 0;
+  width: min(360px, 80vw);
   margin: 0;
-  min-width: 180px;
+  padding: 4px;
+  list-style: none;
+  border: 1px solid var(--sai-hairline-strong);
+  border-radius: 10px;
+  background: var(--sai-surface-2, rgba(10, 14, 16, 0.96));
+  backdrop-filter: blur(14px);
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.5);
 }
 
-.ku-detail__claims {
+.ku-search__results button {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 2px;
+  width: 100%;
+  padding: 7px 9px;
+  border: none;
+  border-radius: 7px;
+  background: transparent;
+  text-align: left;
+  color: var(--sai-text);
+  font-family: var(--sai-font);
+  font-size: var(--sai-fs-meta);
+  cursor: pointer;
+}
+
+.ku-search__results button:hover:not(:disabled),
+.ku-search__results button:focus-visible:not(:disabled) {
+  background: rgba(255, 255, 255, 0.05);
+}
+
+.ku-search__results button:disabled {
+  cursor: default;
+  opacity: 0.55;
+}
+
+.ku-search__kind {
+  font-family: var(--sai-mono);
+  font-size: var(--sai-fs-label);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--sai-muted);
+}
+
+.ku-search__empty {
+  padding: 8px 10px;
+  color: var(--sai-muted);
+  font-size: var(--sai-fs-meta);
+}
+
+/* --- narrow viewports ------------------------------------------------------ */
+
+@media (max-width: 860px) {
+  .ku-reading {
+    padding: 16px 16px 48px;
+  }
+  .ku-workspace h2 {
+    font-size: 21px;
+  }
+  .ku-workspace__secondary {
+    grid-template-columns: 1fr;
+    gap: 20px;
+  }
+  .ku-ev__row {
+    flex-direction: column;
+    gap: 1px;
+  }
+  .ku-ev__row dt {
+    flex-basis: auto;
+  }
+  .ku-header__meta {
+    flex-wrap: wrap;
+  }
+  .ku-search__input {
+    width: 100%;
+    max-width: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ku-claimcard,
+  .ku-relation,
+  .ku-chrome-toggle,
+  .ku-search__input {
+    transition-duration: 1ms;
+  }
+}
+
+/* =========================================================================
+   K-003.1 — Concept Cognitive Workspace visual pass
+
+   Hierarchy from typography and spacing, not containers. Three surface
+   levels only: environment, a hover/active wash, and a temporary inspect
+   surface. Semantic colour is reserved for epistemic meaning; everything
+   else is neutral.
+   ========================================================================= */
+
+.ku-shell {
+  /* Lifted near-black rather than #020404: pure black reads as a developer
+     tool and is harsh over a long reading session. */
+  --ku-env: #0b0d0e;
+  --ku-ink: #e6eaea;
+  --ku-ink-2: #a8b0b0;
+  --ku-ink-3: #6f7878;
+  --ku-rule: rgba(255, 255, 255, 0.07);
+  --ku-rule-soft: rgba(255, 255, 255, 0.045);
+  --ku-wash: rgba(255, 255, 255, 0.028);
+
+  /* Restrained epistemic hues — desaturated cousins of the Sai semantics. */
+  --ku-cool: #8fa8b8;
+  --ku-sage: #8aa596;
+  --ku-clay: #b39187;
+  --ku-sand: #b8a481;
+
+  background: var(--ku-env);
+  color: var(--ku-ink);
+}
+
+.ku-body--reading {
+  /* The reading layer is one scrolling column. It must override .ku-body's
+     stage/rail grid, and it owns the scroller because .ku-shell is
+     overflow:hidden — without this the page is clipped at the fold. */
+  display: block;
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  background: var(--ku-env);
+}
+
+/* --- chrome recedes -------------------------------------------------------- */
+
+.ku-shell--concept .ku-header {
+  padding-top: 10px;
+  padding-bottom: 8px;
+  border-bottom-color: var(--ku-rule-soft);
+}
+
+.ku-chrome-toggle {
+  border-color: transparent;
+  color: var(--ku-ink-3);
+  font-size: var(--sai-fs-meta);
+}
+
+.ku-chrome-toggle:hover,
+.ku-chrome-toggle:focus-visible {
+  border-color: var(--ku-rule);
+  color: var(--ku-ink-2);
+}
+
+.ku-search__input {
+  border-color: var(--ku-rule-soft);
+  color: var(--ku-ink-2);
+}
+
+.ku-search__input:focus {
+  border-color: var(--ku-rule);
+  color: var(--ku-ink);
+}
+
+/* --- reading column -------------------------------------------------------- */
+
+.ku-reading {
+  max-width: 760px;
+  /* Left-weighted rather than dead-centre: an editorial column, not a slide. */
+  margin: 0 0 0 max(40px, min(11vw, 150px));
+  padding: 40px 28px 96px 0;
+}
+
+/* --- concept hero ---------------------------------------------------------- */
+
+.ku-hero {
+  margin-bottom: 52px;
+}
+
+.ku-hero__context {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 14px;
+  margin: 0 0 14px;
+  font-size: var(--sai-fs-meta);
+  color: var(--ku-ink-3);
+}
+
+.ku-hero__name {
+  margin: 0 0 16px;
+  font-size: clamp(30px, 4.2vw, 42px);
+  font-weight: 400;
+  letter-spacing: -0.02em;
+  line-height: 1.12;
+  color: var(--ku-ink);
+}
+
+.ku-hero__lede {
+  margin: 0;
+  max-width: 54ch;
+  font-size: 18px;
+  font-weight: 300;
+  line-height: 1.68;
+  color: var(--ku-ink-2);
+}
+
+.ku-hero__synthesis {
+  margin: 16px 0 0;
+  max-width: 58ch;
+  line-height: 1.8;
+  color: var(--ku-ink-2);
+}
+
+.ku-hero__note {
+  margin: 18px 0 0;
+  font-size: var(--sai-fs-meta);
+  letter-spacing: 0.06em;
+  color: var(--ku-ink-3);
+}
+
+/* --- sections -------------------------------------------------------------- */
+
+.ku-section {
+  margin-bottom: 52px;
+}
+
+.ku-section > h3 {
+  margin: 0 0 22px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--ku-rule-soft);
+  font-size: 13px;
+  font-weight: 500;
+  letter-spacing: 0.04em;
+  color: var(--ku-ink-3);
+}
+
+/* --- claims: statements, not cards ----------------------------------------- */
+
+.ku-claims {
+  display: flex;
+  flex-direction: column;
+  gap: 40px;
 }
 
 .ku-claim {
-  border: 1px solid rgba(227, 232, 235, 0.1);
-  border-radius: 10px;
-  overflow: hidden;
+  position: relative;
+  padding-left: 22px;
+  /* A hairline rail groups the claim; a bordered panel would make a record. */
+  border-left: 1px solid var(--ku-rule-soft);
 }
 
 .ku-claim.is-open {
-  border-color: rgba(143, 170, 165, 0.35);
+  border-left-color: var(--ku-rule);
 }
 
-.ku-claim__toggle {
-  width: 100%;
-  text-align: left;
-  background: rgba(12, 16, 16, 0.65);
-  border: none;
-  color: inherit;
-  padding: 10px 12px;
-  cursor: pointer;
-  display: grid;
-  gap: 4px;
-}
-
-.ku-claim__toggle:hover {
-  background: rgba(20, 26, 26, 0.85);
-}
-
-.ku-claim__kicker {
-  font-size: 10px;
-  letter-spacing: 0.08em;
-  color: #b7c4c9;
-}
-
-.ku-claim__toggle em {
-  font-style: normal;
+.ku-claim__ordinal {
+  margin: 0 0 6px;
+  font-family: var(--sai-mono);
   font-size: 11px;
-  color: #a89878;
-  letter-spacing: 0.04em;
+  letter-spacing: 0.1em;
+  color: var(--ku-ink-3);
+  opacity: 0.6;
+}
+
+.ku-claim__statement {
+  display: block;
+  width: 100%;
+  padding: 0;
+  border: none;
+  background: transparent;
+  text-align: left;
+  cursor: pointer;
+  font-family: var(--sai-font);
+  font-size: 21px;
+  font-weight: 300;
+  line-height: 1.5;
+  letter-spacing: -0.008em;
+  color: var(--ku-ink);
+  transition: color var(--sai-dur-fast) var(--sai-ease);
+}
+
+.ku-claim__statement:hover,
+.ku-claim__statement:focus-visible {
+  color: #fff;
+}
+
+.ku-claim__status {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 16px;
+  margin: 12px 0 0;
+  font-size: var(--sai-fs-meta);
+  color: var(--ku-ink-3);
 }
 
 .ku-claim__body {
-  padding: 10px 12px 12px;
-  border-top: 1px solid rgba(227, 232, 235, 0.08);
+  margin-top: 26px;
 }
 
-.ku-claim__block {
-  margin-top: 10px;
+.ku-claim__reason {
+  margin: 0 0 18px;
+  line-height: 1.8;
+  color: var(--ku-ink-2);
 }
 
-.ku-claim__block h4 {
-  margin: 0 0 6px;
-  font-size: 11px;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  color: #b7c4c9;
-  font-weight: 550;
-}
-
-.ku-claim__block ul {
-  margin: 0;
-  padding-left: 16px;
-}
-
-.ku-stance {
-  margin-bottom: 6px;
-}
-
-.ku-stance > button {
-  width: 100%;
+/* The claim's relation, in words. */
+.ku-claim__relation {
   display: flex;
-  justify-content: space-between;
-  align-items: center;
-  background: rgba(255, 255, 255, 0.03);
-  border: 1px solid rgba(227, 232, 235, 0.08);
-  border-radius: 8px;
-  color: inherit;
-  padding: 7px 10px;
-  cursor: pointer;
-  font-size: 12px;
-}
-
-.ku-stance > button:hover {
-  border-color: rgba(143, 170, 165, 0.35);
-}
-
-.ku-stance ul {
-  margin: 6px 0 0;
-  padding-left: 14px;
-}
-
-.ku-inspector--compact {
-  padding-bottom: 10px;
-}
-
-.ku-inspector--compact h2 {
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 9px;
+  margin: 0 0 22px;
   font-size: 15px;
-  margin-bottom: 4px;
+  line-height: 1.6;
+  color: var(--ku-ink-2);
+}
+
+.ku-claim__relation em {
+  font-style: normal;
+  color: var(--ku-ink-3);
+}
+
+.ku-sub {
+  margin-top: 24px;
+}
+
+.ku-sub > h4 {
+  margin: 0 0 10px;
+  font-size: 11.5px;
+  font-weight: 500;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--ku-ink-3);
+}
+
+.ku-conditions {
+  margin: 0;
+  padding-left: 1.1em;
+  line-height: 1.8;
+  color: var(--ku-ink-2);
+}
+
+/* --- evidence: citations, not rows ----------------------------------------- */
+
+.ku-ev-group {
+  padding-left: 14px;
+  border-left: 2px solid var(--ku-rule);
+}
+
+.ku-ev-group.is-supports {
+  border-left-color: color-mix(in srgb, var(--ku-sage) 55%, transparent);
+}
+.ku-ev-group.is-challenges {
+  border-left-color: color-mix(in srgb, var(--ku-clay) 55%, transparent);
+}
+.ku-ev-group.is-qualifies {
+  border-left-color: color-mix(in srgb, var(--ku-sand) 50%, transparent);
+}
+
+.ku-ev-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+}
+
+.ku-ev + .ku-ev {
+  border-top: 1px solid var(--ku-rule-soft);
+}
+
+.ku-ev__main {
+  display: block;
+  width: 100%;
+  padding: 12px 10px 12px 0;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  text-align: left;
+  cursor: pointer;
+  font-family: var(--sai-font);
+  transition: background var(--sai-dur-fast) var(--sai-ease);
+}
+
+.ku-ev__main:hover,
+.ku-ev__main:focus-visible {
+  background: var(--ku-wash);
+}
+
+.ku-ev__claim {
+  display: block;
+  font-size: 15.5px;
+  line-height: 1.68;
+  color: var(--ku-ink);
+}
+
+.ku-ev__cite {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 10px;
+  margin-top: 5px;
+  font-size: var(--sai-fs-meta);
+  color: var(--ku-ink-3);
+}
+
+/* Provenance is readable but never a chip. */
+.ku-prov {
+  color: var(--ku-ink-3);
+  letter-spacing: 0.02em;
+}
+
+.ku-prov.is-personal {
+  color: color-mix(in srgb, var(--ku-sand) 72%, var(--ku-ink-3));
+  font-style: italic;
+}
+
+.ku-prov.is-case {
+  color: color-mix(in srgb, var(--ku-cool) 60%, var(--ku-ink-3));
+}
+
+/* Inspect is the one temporary elevated surface. */
+.ku-ev__detail {
+  margin: 0 0 14px;
+  padding: 12px 14px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.035);
+  font-size: var(--sai-fs-meta);
+  color: var(--ku-ink-2);
+}
+
+.ku-ev__row {
+  display: flex;
+  gap: 12px;
+  padding: 3px 0;
+}
+
+.ku-ev__row dt {
+  flex: 0 0 128px;
+  color: var(--ku-ink-3);
+}
+
+.ku-ev__row dd {
+  margin: 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/* Machine identity is monospace — and only here, at inspect depth. */
+.ku-ev__row dd.is-mono {
+  font-family: var(--sai-mono);
+  font-size: 11px;
+  color: var(--ku-ink-3);
+}
+
+/* --- relations: connections, not rows -------------------------------------- */
+
+.ku-relations {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ku-rel + .ku-rel {
+  border-top: 1px solid var(--ku-rule-soft);
+}
+
+.ku-rel__head {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  width: 100%;
+  padding: 15px 10px 15px 0;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  text-align: left;
+  cursor: pointer;
+  font-family: var(--sai-font);
+  transition: background var(--sai-dur-fast) var(--sai-ease);
+}
+
+.ku-rel__head:hover,
+.ku-rel__head:focus-visible {
+  background: var(--ku-wash);
+}
+
+/* Line style still carries certainty, as it does in the spatial layers. */
+.ku-rel__line {
+  flex: 0 0 34px;
+  height: 0;
+  border-top-width: 1px;
+  border-top-color: var(--ku-ink-3);
+}
+.ku-rel__line.is-solid {
+  border-top-style: solid;
+}
+.ku-rel__line.is-dashed {
+  border-top-style: dashed;
+  opacity: 0.75;
+}
+.ku-rel__line.is-dotted {
+  border-top-style: dotted;
+  opacity: 0.55;
+}
+
+.ku-rel__body {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.ku-rel__target {
+  font-size: 16px;
+  font-weight: 400;
+  line-height: 1.4;
+  color: var(--ku-ink);
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ku-rel__type {
+  font-size: var(--sai-fs-meta);
+  color: var(--ku-ink-3);
+}
+
+.ku-rel__detail {
+  padding: 0 0 18px 50px;
+}
+
+.ku-rel__why {
+  margin: 0 0 12px;
+  max-width: 56ch;
+  line-height: 1.8;
+  color: var(--ku-ink-2);
+}
+
+.ku-rel__facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+  margin: 0;
+  font-size: var(--sai-fs-meta);
+  color: var(--ku-ink-3);
+}
+
+.ku-rel__claims {
+  margin: 14px 0 0;
+  padding-left: 1.1em;
+  line-height: 1.8;
+  color: var(--ku-ink-2);
+  font-size: 14px;
+}
+
+/* --- certainty: inline status, not a pill ---------------------------------- */
+
+.ku-mark {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+  font-size: var(--sai-fs-meta);
+  color: var(--ku-ink-3);
+  white-space: nowrap;
+}
+
+.ku-mark__value {
+  color: var(--ku-ink-3);
+  opacity: 0.85;
+}
+
+.ku-mark--certainty .ku-mark__glyph {
+  align-self: center;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  border: 1px solid currentColor;
+}
+
+.ku-mark--certainty.is-established {
+  color: color-mix(in srgb, var(--ku-sage) 70%, var(--ku-ink-2));
+}
+.ku-mark--certainty.is-established .ku-mark__glyph {
+  background: currentColor;
+}
+
+.ku-mark--certainty.is-supported {
+  color: color-mix(in srgb, var(--ku-cool) 62%, var(--ku-ink-2));
+}
+.ku-mark--certainty.is-supported .ku-mark__glyph {
+  background: color-mix(in srgb, currentColor 50%, transparent);
+}
+
+.ku-mark--certainty.is-contextual {
+  color: color-mix(in srgb, var(--ku-sand) 62%, var(--ku-ink-2));
+}
+.ku-mark--certainty.is-contextual .ku-mark__glyph {
+  background: color-mix(in srgb, currentColor 30%, transparent);
+}
+
+.ku-mark--certainty.is-hypothesis {
+  color: var(--ku-ink-3);
+}
+.ku-mark--certainty.is-hypothesis .ku-mark__glyph {
+  border-style: dashed;
+}
+
+.ku-mark--certainty.is-weak {
+  color: var(--ku-ink-3);
+}
+.ku-mark--certainty.is-weak .ku-mark__glyph {
+  border-style: dotted;
+}
+
+.ku-balance {
+  color: var(--ku-ink-3);
+}
+
+/* --- cases ----------------------------------------------------------------- */
+
+.ku-cases {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+}
+
+.ku-cases__title {
+  margin: 0 0 4px;
+  font-size: 15.5px;
+  color: var(--ku-ink);
+}
+
+.ku-cases__summary,
+.ku-cases__why {
+  margin: 0;
+  line-height: 1.75;
+  color: var(--ku-ink-2);
+  font-size: 14px;
+}
+
+.ku-cases__why {
+  color: var(--ku-ink-3);
+}
+
+/* --- orientation cue (2D, no WebGL) ---------------------------------------- */
+
+.ku-orient {
+  margin-top: 8px;
+  padding-top: 22px;
+  border-top: 1px solid var(--ku-rule-soft);
+}
+
+.ku-orient__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+  font-size: var(--sai-fs-meta);
+  color: var(--ku-ink-3);
+}
+
+.ku-orient__row--reach {
+  margin-top: 8px;
+  padding-left: 2px;
+}
+
+.ku-orient__domain {
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: var(--ku-ink-2);
+  font-family: var(--sai-font);
+  font-size: var(--sai-fs-meta);
+  cursor: pointer;
+}
+
+.ku-orient__domain:hover,
+.ku-orient__domain:focus-visible {
+  color: var(--ku-ink);
+  text-decoration: underline;
+}
+
+.ku-orient__domain.is-remote {
+  color: var(--ku-ink-3);
+}
+
+.ku-orient__dot {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--ku-ink-2);
+}
+
+.ku-orient__here {
+  color: var(--ku-ink);
+}
+
+.ku-orient__link {
+  width: 22px;
+  height: 0;
+  border-top: 1px dotted var(--ku-ink-3);
+  opacity: 0.7;
+}
+
+.ku-linkbtn {
+  color: var(--ku-ink-2);
+}
+
+/* --- narrow viewports ------------------------------------------------------ */
+
+@media (max-width: 860px) {
+  .ku-reading {
+    margin: 0;
+    padding: 24px 18px 64px;
+    max-width: none;
+  }
+  .ku-hero {
+    margin-bottom: 36px;
+  }
+  .ku-hero__lede {
+    font-size: 16px;
+  }
+  .ku-claim__statement {
+    font-size: 18px;
+  }
+  .ku-section {
+    margin-bottom: 38px;
+  }
+  .ku-rel__detail {
+    padding-left: 0;
+  }
+  .ku-ev__row {
+    flex-direction: column;
+    gap: 1px;
+  }
+  .ku-ev__row dt {
+    flex-basis: auto;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ku-claim__statement,
+  .ku-ev__main,
+  .ku-rel__head {
+    transition-duration: 1ms;
+  }
 }

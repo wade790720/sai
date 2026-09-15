@@ -60,6 +60,60 @@ export interface BundleSource {
   source_kind?: string
   citation?: string | null
   notes?: string | null
+  authors?: string[] | null
+  published_at?: string | null
+  uri?: string | null
+}
+
+/** Four visual tiers, deliberately fewer than the ontology has statuses. */
+export type CertaintyTier = 'established' | 'supported' | 'contextual' | 'hypothesis' | 'weak'
+
+export type ProvenanceClass = 'research' | 'secondary' | 'personal' | 'case' | 'other' | 'unknown'
+
+export interface BundleRelation {
+  id: string
+  source_ref: string
+  target_ref: string
+  relation_type: string
+  status?: string | null
+  strength?: number | null
+  confidence?: number | null
+  notes?: string | null
+}
+
+export interface BundleCase {
+  id: string
+  title?: string
+  summary?: string | null
+  concept_refs?: string[]
+  claim_refs?: string[]
+  source_refs?: string[]
+  context_refs?: string[]
+  why_representative?: string | null
+}
+
+export interface BundlePattern {
+  id: string
+  name?: string
+  description?: string | null
+  observed_in_refs?: string[]
+  confidence?: number | null
+  status?: string | null
+}
+
+/** Everything the UI needs to answer "why are these connected?". */
+export interface RelationExplanation {
+  relation: BundleRelation
+  sourceLabel: string
+  targetLabel: string
+  relationType: string
+  certainty: CertaintyTier
+  strength: number | null
+  confidence: number | null
+  /** The relation's own recorded note; null when the bundle has none. */
+  explanation: string | null
+  supportingClaims: BundleClaim[]
+  evidenceCount: number
 }
 
 export interface BundleContext {
@@ -77,6 +131,9 @@ export interface BundleEvidence {
   summary?: string
   evidence_type?: string
   context_refs?: string[]
+  observed_at?: string | null
+  independence_group?: string | null
+  notes?: string | null
 }
 
 export interface BundleClaim {
@@ -96,6 +153,11 @@ export interface BundleBelief {
   claim_ref: string
   judgment?: string | null
   confidence?: number | null
+  reason_summary?: string | null
+  uncertainty_flags?: string[]
+  supporting_evidence_refs?: string[]
+  challenging_evidence_refs?: string[]
+  assessed_at?: string | null
 }
 
 export interface EvidenceGroup {
@@ -111,18 +173,26 @@ export interface ClaimDetailView {
   belief: BundleBelief | null
   contexts: BundleContext[]
   evidenceGroups: EvidenceGroup[]
+  certainty: CertaintyTier
+  /** Readable subject/predicate/object — names and words, never raw ids. */
+  triple: { subject: string; predicate: string; object: string | null } | null
 }
 
 export interface ConceptDetailView {
   conceptId: string
   name: string
   description?: string
+  /** Sai's own synthesis, when the bundle carries one. Never generated. */
+  synthesis?: string | null
   domains: string[]
   prototype: boolean
   claimCount: number
   sourceCount: number
   evidenceCount: number
   claims: ClaimDetailView[]
+  relations: RelationExplanation[]
+  cases: BundleCase[]
+  caseTotal: number
 }
 
 export interface KnowledgeExportPayload {
@@ -148,16 +218,10 @@ export interface KnowledgeExportPayload {
     sources: BundleSource[]
     contexts?: BundleContext[]
     beliefs?: BundleBelief[]
-    relations: Array<{
-      id: string
-      source_ref: string
-      target_ref: string
-      relation_type: string
-      status?: string | null
-      strength?: number | null
-      notes?: string | null
-    }>
-    hypotheses: Array<{ id: string; statement: string }>
+    relations: BundleRelation[]
+    cases?: BundleCase[]
+    patterns?: BundlePattern[]
+    hypotheses: Array<{ id: string; statement?: string }>
     principles: Array<{ id: string; name: string; statement: string }>
   }
   layout: {

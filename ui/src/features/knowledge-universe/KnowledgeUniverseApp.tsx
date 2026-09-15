@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import knowledgePayload from '../../generated/knowledge.bundle.json'
@@ -12,10 +12,12 @@ import {
   validateLayoutAgainstBundle,
 } from './adapter/buildScene'
 import type { KnowledgeExportPayload, KnowledgeNavState } from './adapter/types'
-import { ConceptDetailPanel } from './ConceptDetailPanel'
+import { ConceptOrientation } from './ConceptOrientation'
+import { ConceptWorkspace } from './ConceptWorkspace'
 import { KnowledgeBreadcrumb } from './KnowledgeBreadcrumb'
 import { KnowledgeInspector } from './KnowledgeInspector'
 import { KnowledgeLegend } from './KnowledgeLegend'
+import { KnowledgeSearch } from './KnowledgeSearch'
 import { SceneObjectNav } from './SceneObjectNav'
 import { KnowledgeCanvas } from './scene/KnowledgeCanvas'
 import { useViewportMode } from './useViewportMode'
@@ -33,9 +35,25 @@ function isTextEditingTarget(el: EventTarget | null): boolean {
   return Boolean(el.closest('[contenteditable="true"]'))
 }
 
+/**
+ * Knowledge Observatory shell (K-003).
+ *
+ * The hierarchy is spatial at the top and structured at the bottom:
+ *
+ *   Universe  3D dominant — which domains exist
+ *   Galaxy    3D, but readability outranks spectacle — which concepts matter
+ *   Concept   no canvas at all — what Sai understands, as a reading task
+ *   Claim     structured reasoning inside the concept workspace
+ *   Evidence  progressive inspection inside a claim
+ *
+ * The canvas is deliberately unmounted at Concept level rather than hidden:
+ * depth is where 3D stops earning its place, and an idle WebGL context
+ * behind a reading view is pure cost.
+ */
 export function KnowledgeUniverseApp() {
   const { t } = useTranslation(['knowledge', 'common'])
   const [nav, setNav] = useState<KnowledgeNavState>(initialNav)
+  const [chromeOpen, setChromeOpen] = useState(false)
   const viewport = useViewportMode()
   const layoutErrors = useMemo(() => validateLayoutAgainstBundle(payload), [])
   const scene = useMemo(() => buildScene(payload, nav), [nav])
@@ -47,18 +65,23 @@ export function KnowledgeUniverseApp() {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (isTextEditingTarget(e.target)) return
-      if (e.key === 'Escape') {
-        e.preventDefault()
-        setNav((n) => goBack(n))
-        return
-      }
-      if (e.key === 'Backspace') {
+      if (e.key === 'Escape' || e.key === 'Backspace') {
         e.preventDefault()
         setNav((n) => goBack(n))
       }
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
+  }, [])
+
+  const openConcept = useCallback((conceptId: string) => {
+    const lc = payload.layout.concepts.find((c) => c.knowledge_ref === conceptId)
+    setNav({
+      level: 'concept',
+      domainId: lc?.cluster ?? null,
+      conceptId,
+      selectedId: conceptId,
+    })
   }, [])
 
   function onSelect(id: string) {
@@ -92,57 +115,15 @@ export function KnowledgeUniverseApp() {
       setNav(enterGalaxy(id))
       return
     }
-    if (level === 'concept' && id) {
-      const domainId =
-        nav.domainId ||
-        payload.layout.concepts.find((c) => c.knowledge_ref === id)?.cluster ||
-        null
-      if (domainId) {
-        setNav({ level: 'concept', domainId, conceptId: id, selectedId: id })
-      }
-    }
+    if (level === 'concept' && id) openConcept(id)
   }
 
-  function onBack() {
-    setNav((n) => goBack(n))
-  }
+  const onBack = () => setNav((n) => goBack(n))
 
   const canEnter =
     Boolean(selected) &&
     ((selected?.kind === 'domain' && nav.level === 'universe') ||
       (selected?.kind === 'concept' && nav.level === 'galaxy'))
-
-  const sceneNav = (
-    <SceneObjectNav
-      scene={scene}
-      selectedId={nav.selectedId}
-      canEnterSelected={canEnter}
-      onSelect={onSelect}
-      onEnter={onEnter}
-      onBack={onBack}
-      canGoBack={canGoBack}
-    />
-  )
-
-  const detail = atConcept && nav.conceptId ? (
-    <div className="ku-side">
-      <KnowledgeInspector
-        node={selected || null}
-        placementMethod={scene.placementMethod}
-        canEnter={false}
-        onEnter={() => undefined}
-        compact
-      />
-      <ConceptDetailPanel payload={payload} conceptId={nav.conceptId} />
-    </div>
-  ) : (
-    <KnowledgeInspector
-      node={selected || null}
-      placementMethod={scene.placementMethod}
-      canEnter={canEnter}
-      onEnter={() => onEnter()}
-    />
-  )
 
   const sceneTitle =
     nav.level === 'universe'
@@ -154,24 +135,41 @@ export function KnowledgeUniverseApp() {
         )
 
   return (
-    <div
-      className={`ku-shell ${atConcept ? 'ku-shell--concept' : ''} ku-shell--${viewport}`}
-    >
+    <div className={`ku-shell ku-shell--${nav.level} ku-shell--${viewport}`}>
       <header className="ku-header">
         <div className="ku-header__main">
           <KnowledgeBreadcrumb nav={nav} onJump={onJump} />
-          <h1>{sceneTitle}</h1>
-          <p className="ku-muted">
-            {t('subtitle')} · <Link to="/map">{t('common:nav.architectureZoom')}</Link>
-          </p>
+          {/* At Concept depth the breadcrumb already names the concept and the
+              hero states it properly — a second h1 here was duplicate chrome. */}
+          {!atConcept && <h1>{sceneTitle}</h1>}
         </div>
+
+        {/* Secondary chrome recedes: search stays quiet, provenance/legend
+            detail lives behind one disclosure instead of five chips. */}
         <div className="ku-header__meta">
+          <KnowledgeSearch payload={payload} onOpenConcept={openConcept} />
+          <button
+            type="button"
+            className="ku-chrome-toggle"
+            onClick={() => setChromeOpen((v) => !v)}
+            aria-expanded={chromeOpen}
+            title={t('visualSemantics')}
+          >
+            {t('viewOptions')}
+          </button>
           <LanguageSwitcher />
-          <span className="ku-chip">K-002.1B</span>
-          <span className="ku-chip">{scene.placementMethod}</span>
-          {!mobile && <KnowledgeLegend />}
         </div>
       </header>
+
+      {chromeOpen && (
+        <div className="ku-chrome">
+          <KnowledgeLegend />
+          <p className="ku-muted">
+            {t('subtitle')} · {scene.placementMethod} ·{' '}
+            <Link to="/map">{t('common:nav.architectureZoom')}</Link>
+          </p>
+        </div>
+      )}
 
       {layoutErrors.length > 0 && (
         <div className="ku-error" role="alert">
@@ -179,10 +177,24 @@ export function KnowledgeUniverseApp() {
         </div>
       )}
 
-      {mobile ? (
-        <div className="ku-body ku-body--mobile">
-          <div className="ku-mobile-primary">
-            {sceneNav}
+      {atConcept && nav.conceptId ? (
+        /* Depth = structure. No canvas here by design. */
+        <main className="ku-body ku-body--reading">
+          <div className="ku-reading">
+            <ConceptWorkspace payload={payload} conceptId={nav.conceptId} />
+            <ConceptOrientation
+              payload={payload}
+              conceptId={nav.conceptId}
+              domainId={nav.domainId}
+              onJumpDomain={(id) => setNav(enterGalaxy(id))}
+            />
+          </div>
+        </main>
+      ) : (
+        <main className={`ku-body ${mobile ? 'ku-body--mobile' : ''}`}>
+          {/* Spatial layers. On mobile the canvas is optional and the DOM
+              list leads, so knowledge is never locked behind WebGL. */}
+          {mobile ? (
             <details className="ku-mobile-preview">
               <summary>{t('spatialPreview')}</summary>
               <div className="ku-stage ku-stage--compact">
@@ -196,26 +208,36 @@ export function KnowledgeUniverseApp() {
                 />
               </div>
             </details>
-          </div>
-          {detail}
-          <KnowledgeLegend />
-        </div>
-      ) : (
-        <div className={`ku-body ${atConcept ? 'ku-body--concept' : ''}`}>
-          <div className="ku-stage">
-            <KnowledgeCanvas
+          ) : (
+            <div className="ku-stage">
+              <KnowledgeCanvas
+                scene={scene}
+                selectedId={nav.selectedId}
+                onSelect={onSelect}
+                onEnter={(id) => onEnter(id)}
+                onClear={() => setNav((n) => ({ ...n, selectedId: null }))}
+              />
+            </div>
+          )}
+
+          <aside className="ku-rail">
+            <SceneObjectNav
               scene={scene}
               selectedId={nav.selectedId}
+              canEnterSelected={canEnter}
               onSelect={onSelect}
-              onEnter={(id) => onEnter(id)}
-              onClear={() => setNav((n) => ({ ...n, selectedId: null }))}
+              onEnter={onEnter}
+              onBack={onBack}
+              canGoBack={canGoBack}
             />
-          </div>
-          <div className="ku-rail">
-            {sceneNav}
-            {detail}
-          </div>
-        </div>
+            <KnowledgeInspector
+              node={selected || null}
+              placementMethod={scene.placementMethod}
+              canEnter={canEnter}
+              onEnter={() => onEnter()}
+            />
+          </aside>
+        </main>
       )}
     </div>
   )
