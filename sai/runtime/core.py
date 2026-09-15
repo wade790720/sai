@@ -15,6 +15,13 @@ from sai.knowledge.workspace_store import WorkspaceKnowledgeStore
 from sai.runtime.events import EntityRef, RuntimeEventType
 from sai.runtime.knowledge_retriever import KnowledgeRetriever
 from sai.runtime import learning, self_review
+from sai.runtime.conversation import (
+    TITLE_MAX_CHARS,
+    ConversationStore,
+    MessageRole,
+    ThreadStatus,
+    derive_title,
+)
 from sai.runtime.memory import MemoryStore
 from sai.runtime.outcome import OutcomeRecord, OutcomeStore
 from sai.runtime.personal_context import DEFAULT_WORKSPACE_ID, PersonalContextStore
@@ -89,6 +96,8 @@ class SaiCore:
         persist_reviews: bool = False,
         proposals: Optional[ProposalStore] = None,
         persist_proposals: bool = False,
+        conversations: Optional[ConversationStore] = None,
+        persist_conversations: bool = False,
         personal_context: Optional[PersonalContextStore] = None,
         persist_personal_context: bool = False,
         knowledge: Optional[WorkspaceKnowledgeStore] = None,
@@ -126,6 +135,11 @@ class SaiCore:
         self.outcomes = outcomes if outcomes is not None else OutcomeStore(persist=persist_outcomes)
         self.reviews = reviews if reviews is not None else SelfReviewStore(persist=persist_reviews)
         self.proposals = proposals if proposals is not None else ProposalStore(persist=persist_proposals)
+        self.conversations = (
+            conversations if conversations is not None else ConversationStore(persist=persist_conversations)
+        )
+        # The thread the in-memory ConversationSession currently mirrors.
+        self.active_thread_id: Optional[str] = None
         self.state = RuntimeState.IDLE
         self.last_run: Optional[SaiRun] = None
         # Runtime identity (FOUNDATION-CORR-001 §19) — lets a reviewer tell
@@ -632,6 +646,7 @@ class SaiCore:
                 "outcomes": self.outcomes.stats(),
                 "self_reviews": self.reviews.stats(),
                 "adjustment_proposals": self.proposals.stats(),
+                "conversations": self.conversations.stats(),
                 "personal_context": self.personal_context.stats(),
                 "workspace_knowledge": self.knowledge.stats(),
                 "runtime_identity": {
@@ -714,6 +729,213 @@ class SaiCore:
         those to 404/400."""
         record = learning.confirm_or_reject_memory(self.memory, record_id, status)
         return record.to_safe_dict()
+
+    # --- PHASE2: persistent conversation transcript -----------------------
+
+    def _visible_thread(self, thread_id: str):
+        """A thread this workspace may act on, or None.
+
+        Foreign-workspace and deleted threads are both reported as simply
+        absent, so the API leaks no existence information either way.
+        """
+        thread = self.conversations.get_thread(thread_id)
+        if thread is None or thread.workspace_id != self.workspace_id:
+            return None
+        if thread.status == ThreadStatus.DELETED.value:
+            return None
+        return thread
+
+    def _sync_session_to_thread(self, thread_id: str) -> None:
+        """Rebuild the bounded ConversationSession from a thread's recent tail.
+
+        The visible transcript may be arbitrarily long; the model's active
+        context stays bounded by ConversationSession.max_turns. Only the tail
+        is replayed — never the whole lifetime of the thread.
+        """
+        if self.active_thread_id == thread_id:
+            return
+        self.session.clear()
+        recent = self.conversations.list_messages(
+            thread_id, workspace_id=self.workspace_id, limit=self.session.max_turns
+        )
+        for message in recent:
+            role = "user" if message.role == MessageRole.USER.value else "assistant"
+            self.session.append(role, message.content, run_id=message.run_id)
+        self.active_thread_id = thread_id
+
+    def chat(
+        self, request: SaiRequest, *, thread_id: Optional[str] = None
+    ) -> tuple[SaiResponse, dict[str, Any]]:
+        """Run one turn inside a persistent thread.
+
+        Without `thread_id` a new thread is started. With one, the thread is
+        reopened: its recent tail rebuilds the session, then the turn is
+        appended. Raises KeyError for an unknown or foreign-workspace thread
+        so the caller can 404 rather than silently starting a new one.
+        """
+        if thread_id:
+            thread = self._visible_thread(thread_id)
+            if thread is None:
+                raise KeyError(thread_id)
+        else:
+            thread = self.conversations.create_thread(
+                workspace_id=self.workspace_id, title=derive_title(request.input)
+            )
+
+        self._sync_session_to_thread(thread.id)
+        self.conversations.append_message(
+            thread_id=thread.id,
+            role=MessageRole.USER.value,
+            content=request.input,
+            workspace_id=self.workspace_id,
+        )
+
+        response = self.handle(request)
+
+        self.conversations.append_message(
+            thread_id=thread.id,
+            role=MessageRole.ASSISTANT.value,
+            content=response.text,
+            workspace_id=self.workspace_id,
+            run_id=response.run_id,
+            metadata={"status": response.status},
+        )
+        thread = self.conversations.update_thread(thread.id)
+        return response, thread.to_safe_dict()
+
+    def new_thread(self, *, title: str = "") -> dict[str, Any]:
+        """Start a fresh conversation. Clears the bounded session only —
+        Personal Context, Knowledge and long-term Memory are untouched."""
+        thread = self.conversations.create_thread(
+            workspace_id=self.workspace_id, title=title or "New conversation"
+        )
+        self.session.clear()
+        self.active_thread_id = thread.id
+        self._emit_state(RuntimeState.IDLE, event="thread_created")
+        return thread.to_safe_dict()
+
+    def list_threads(self, *, status: Optional[str] = None, limit: int = 50) -> list[dict[str, Any]]:
+        threads = self.conversations.list_threads(
+            workspace_id=self.workspace_id, status=status, limit=limit
+        )
+        return [
+            {**t.to_safe_dict(), "message_count": self.conversations.message_count(t.id)}
+            for t in threads
+        ]
+
+    def get_thread(self, thread_id: str, *, include_messages: bool = True) -> Optional[dict[str, Any]]:
+        thread = self._visible_thread(thread_id)
+        if thread is None:
+            return None
+        payload: dict[str, Any] = {
+            **thread.to_safe_dict(),
+            "message_count": self.conversations.message_count(thread_id),
+        }
+        if include_messages:
+            payload["messages"] = [
+                m.to_safe_dict()
+                for m in self.conversations.list_messages(thread_id, workspace_id=self.workspace_id)
+            ]
+        return payload
+
+    def list_thread_messages(
+        self, thread_id: str, *, limit: Optional[int] = None
+    ) -> Optional[list[dict[str, Any]]]:
+        thread = self._visible_thread(thread_id)
+        if thread is None:
+            return None
+        return [
+            m.to_safe_dict()
+            for m in self.conversations.list_messages(
+                thread_id, workspace_id=self.workspace_id, limit=limit
+            )
+        ]
+
+    def open_thread(self, thread_id: str) -> Optional[dict[str, Any]]:
+        """Reopen a thread: rebuild the bounded session from its tail."""
+        thread = self._visible_thread(thread_id)
+        if thread is None:
+            return None
+        self.active_thread_id = None  # force a rebuild even if ids match
+        self._sync_session_to_thread(thread_id)
+        return self.get_thread(thread_id)
+
+    def update_thread(
+        self, thread_id: str, *, title: Optional[str] = None, status: Optional[str] = None
+    ) -> dict[str, Any]:
+        if self._visible_thread(thread_id) is None:
+            raise KeyError(thread_id)
+        if title is not None:
+            title = " ".join(title.split())[:TITLE_MAX_CHARS]
+            if not title:
+                raise ValueError("title must not be empty")
+        updated = self.conversations.update_thread(
+            thread_id, title=title, status=status, touch=False
+        )
+        return updated.to_safe_dict()
+
+    def delete_thread(self, thread_id: str) -> dict[str, Any]:
+        """Tombstone a thread so nothing can reach it again.
+
+        The rows stay on disk (append-only store, and learned memory may still
+        cite this thread's run_ids), but every read path treats a DELETED
+        thread as absent. If it was the open thread, the bounded session is
+        cleared too — the model must not keep talking about a conversation the
+        user just deleted.
+        """
+        if self._visible_thread(thread_id) is None:
+            raise KeyError(thread_id)
+        updated = self.conversations.update_thread(
+            thread_id, status=ThreadStatus.DELETED.value, touch=False
+        )
+        if self.active_thread_id == thread_id:
+            self.session.clear()
+            self.active_thread_id = None
+        return updated.to_safe_dict()
+
+    # --- PHASE2: cognitive surfaces for the UI ----------------------------
+
+    def attention_summary(self) -> dict[str, Any]:
+        """Counts only — enough for a badge, not an attention centre."""
+        proposals = self.proposals.list_by_status(
+            "PROPOSED", workspace_id=self.workspace_id, limit=200
+        )
+        patterns = self.memory.list_by_kind("PATTERN", workspace_id=self.workspace_id, limit=200)
+        recent_learning = [p for p in patterns if p.status != "REJECTED"]
+        return {
+            "pending_proposals": len(proposals),
+            "recent_learning": len(recent_learning),
+            "attention_count": len(proposals),
+        }
+
+    def cognitive_home_state(self) -> dict[str, Any]:
+        """One neutral seam for future Home/Core UI, so it doesn't have to
+        fish across unrelated APIs. Counts and safe refs only."""
+        last_run_id = self.last_run.run_id if self.last_run else None
+        summary = self.events.run_summary(last_run_id) if last_run_id else {}
+        derived = self.events.derive_core_status(run_id=last_run_id)
+        return scrub_secrets(
+            {
+                "workspace_id": self.workspace_id,
+                "runtime_state": derived.get("state") or self.state.value,
+                "current_run": {
+                    "run_id": last_run_id,
+                    "provider": summary.get("final_provider"),
+                    "model": summary.get("final_model"),
+                    "final_status": summary.get("final_status"),
+                    "history_integrity": (summary.get("history_integrity") or {}).get("status"),
+                }
+                if last_run_id
+                else None,
+                "active_inputs": {
+                    "personal_context": len(summary.get("personal_context_used") or []),
+                    "knowledge": len(summary.get("knowledge_used") or []),
+                    "memory": len(summary.get("memory_used") or []),
+                },
+                "active_thread_id": self.active_thread_id,
+                **self.attention_summary(),
+            }
+        )
 
     def create_procedure_candidate(
         self,

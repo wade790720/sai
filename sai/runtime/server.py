@@ -70,6 +70,7 @@ def get_core() -> SaiCore:
             persist_outcomes=True,
             persist_reviews=True,
             persist_proposals=True,
+            persist_conversations=True,
             persist_personal_context=True,
             persist_knowledge=True,
             workspace_id=_active_workspace_id(),
@@ -117,7 +118,9 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
         raw = self.rfile.read(length)
         try:
             data = json.loads(raw.decode("utf-8"))
-        except json.JSONDecodeError:
+        except (json.JSONDecodeError, UnicodeDecodeError):
+            # A malformed or non-UTF-8 body is a bad request, not a reason to
+            # tear down the connection with a traceback.
             return {}
         return data if isinstance(data, dict) else {}
 
@@ -178,6 +181,38 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
             limit = int((qs.get("limit") or ["20"])[0])
             items = core.list_outcomes(limit)
             self._json(200, {"ok": True, "count": len(items), "outcomes": items})
+            return
+
+        if path in ("/v1/conversations", "/conversations"):
+            limit = int((qs.get("limit") or ["50"])[0])
+            status = (qs.get("status") or [None])[0]
+            threads = core.list_threads(status=status, limit=limit)
+            self._json(200, {"ok": True, "count": len(threads), "threads": threads})
+            return
+
+        if path.startswith("/v1/conversations/") and path.endswith("/messages"):
+            thread_id = path[len("/v1/conversations/") : -len("/messages")]
+            limit_raw = (qs.get("limit") or [None])[0]
+            messages = core.list_thread_messages(
+                thread_id, limit=int(limit_raw) if limit_raw else None
+            )
+            if messages is None:
+                self._json(404, {"ok": False, "error": "not_found"})
+            else:
+                self._json(200, {"ok": True, "count": len(messages), "messages": messages})
+            return
+
+        if path.startswith("/v1/conversations/"):
+            thread_id = path[len("/v1/conversations/") :]
+            detail = core.get_thread(thread_id)
+            if detail is None:
+                self._json(404, {"ok": False, "error": "not_found"})
+            else:
+                self._json(200, {"ok": True, "thread": detail})
+            return
+
+        if path in ("/v1/home", "/home"):
+            self._json(200, {"ok": True, "home": core.cognitive_home_state()})
             return
 
         if path.startswith("/v1/reviews/") or path.startswith("/reviews/"):
@@ -282,6 +317,24 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
         core = get_core()
         data = self._read_json()
 
+        if path in ("/v1/conversations", "/conversations"):
+            try:
+                thread = core.new_thread(title=str(data.get("title") or ""))
+            except PersistenceError as exc:
+                self._json(500, {"ok": False, "error": str(exc), "durable": False})
+                return
+            self._json(200, {"ok": True, "thread": thread})
+            return
+
+        if path.startswith("/v1/conversations/") and path.endswith("/open"):
+            thread_id = path[len("/v1/conversations/") : -len("/open")]
+            detail = core.open_thread(thread_id)
+            if detail is None:
+                self._json(404, {"ok": False, "error": "not_found"})
+            else:
+                self._json(200, {"ok": True, "thread": detail})
+            return
+
         if path in ("/v1/chat", "/chat"):
             selected = None
             sc = data.get("selected_context")
@@ -303,10 +356,22 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
             # Top-level provider field is a convenience for UI (maps into metadata)
             if data.get("provider") and "provider" not in req.metadata:
                 req.metadata["provider"] = str(data["provider"])
-            resp = core.handle(req)
+            thread_id = data.get("thread_id")
+            thread_payload = None
+            try:
+                resp, thread_payload = core.chat(
+                    req, thread_id=str(thread_id) if thread_id else None
+                )
+            except KeyError:
+                self._json(404, {"ok": False, "error": "thread_not_found"})
+                return
+            except PersistenceError as exc:
+                self._json(500, {"ok": False, "error": str(exc), "durable": False})
+                return
             self._json(
                 200,
                 {
+                    "thread": thread_payload,
                     "ok": resp.status != "error",
                     "response": resp.to_safe_dict(),
                     "run_summary": core.run_summary(resp.run_id),
@@ -503,6 +568,24 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
                 self._json(400, {"ok": False, "error": str(exc)})
             return
 
+        if path.startswith("/v1/conversations/") or path.startswith("/conversations/"):
+            prefix = "/v1/conversations/" if path.startswith("/v1/conversations/") else "/conversations/"
+            thread_id = path[len(prefix):]
+            try:
+                thread = core.update_thread(
+                    thread_id,
+                    title=data.get("title"),
+                    status=str(data["status"]).upper() if data.get("status") else None,
+                )
+                self._json(200, {"ok": True, "thread": thread})
+            except KeyError:
+                self._json(404, {"ok": False, "error": "not_found"})
+            except ValueError as exc:
+                self._json(400, {"ok": False, "error": str(exc)})
+            except PersistenceError as exc:
+                self._json(500, {"ok": False, "error": str(exc), "durable": False})
+            return
+
         if path.startswith("/v1/proposals/") or path.startswith("/proposals/"):
             prefix = "/v1/proposals/" if path.startswith("/v1/proposals/") else "/proposals/"
             proposal_id = path[len(prefix):]
@@ -535,6 +618,17 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
                 self._json(200, {"ok": True, "item": item.to_safe_dict()})
             return
 
+        if path.startswith("/v1/conversations/") or path.startswith("/conversations/"):
+            prefix = "/v1/conversations/" if path.startswith("/v1/conversations/") else "/conversations/"
+            thread_id = path[len(prefix):]
+            try:
+                self._json(200, {"ok": True, "thread": core.delete_thread(thread_id)})
+            except KeyError:
+                self._json(404, {"ok": False, "error": "not_found"})
+            except PersistenceError as exc:
+                self._json(500, {"ok": False, "error": str(exc), "durable": False})
+            return
+
         self._json(404, {"ok": False, "error": "not_found"})
 
 
@@ -551,6 +645,7 @@ def serve(host: str = "127.0.0.1", port: int = 8787, *, prefer_mock: bool = Fals
         persist_outcomes=True,
         persist_reviews=True,
         persist_proposals=True,
+        persist_conversations=True,
         persist_personal_context=True,
         persist_knowledge=True,
         workspace_id=_active_workspace_id(),
@@ -567,7 +662,10 @@ def serve(host: str = "127.0.0.1", port: int = 8787, *, prefer_mock: bool = Fals
         "GET|POST /v1/runs/{run_id}/outcome  GET /v1/outcomes  "
         "PATCH /v1/memory/{id}  POST /v1/memory/procedure  "
         "POST /v1/reviews  GET /v1/reviews/{id}  "
-        "GET /v1/proposals  GET /v1/proposals/{id}  PATCH /v1/proposals/{id}"
+        "GET /v1/proposals  GET /v1/proposals/{id}  PATCH /v1/proposals/{id}  "
+        "GET|POST /v1/conversations  GET|PATCH /v1/conversations/{id}  "
+        "GET /v1/conversations/{id}/messages  POST /v1/conversations/{id}/open  "
+        "DELETE /v1/conversations/{id}  GET /v1/home"
     )
     try:
         httpd.serve_forever()
