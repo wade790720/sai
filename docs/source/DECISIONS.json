@@ -486,5 +486,24 @@
       "MVP-E2E (full cognitive loop acceptance across MVP-001..005 as one continuous scenario), any UI work, and any executor/self-modification capability remain explicitly out of scope and were not started"
     ],
     "area": "runtime"
+  },
+  {
+    "id": "ADR-033",
+    "title": "Conversation transcript, ConversationSession, Runtime History and long-term Memory are four different things",
+    "status": "accepted",
+    "date": "2026-09-15",
+    "spec_version": "0.3",
+    "context": "Sai could answer but not remember out loud: each exchange replaced the last on screen, nothing could be scrolled back, and no earlier conversation could be reopened. The obvious shortcut — reconstructing the transcript from RuntimeEvent history — is not available by design, because Runtime History deliberately stores structural facts only and never prompt/response bodies (ADR-026, ADR-030). Meanwhile ConversationSession is a bounded in-memory window sized for the model, not a record for the user, and MemoryRecord holds what Sai chose to preserve as reusable experience, which is a different question again from what was said.",
+    "decision": "Introduce sai.runtime.conversation with ConversationThread and ConversationMessage in their own append-only JSONL store (data/conversations/), workspace-scoped, and treat the four layers as permanently distinct. Conversation transcript: what was said, user-visible, may grow without bound, survives restart. ConversationSession: the bounded tail handed to the model, in-memory only, never restored on restart, rebuilt from a thread's most recent messages when that thread is reopened (SaiCore._sync_session_to_thread, capped at session.max_turns). Runtime History: what execution did, structural only. MemoryRecord: what Sai preserved from experience, outliving any conversation. An assistant message stores the run_id of the run that produced it — that single field is the bridge from a visible message to its provenance, and is what lets the UI answer 'why this response' without the transcript ever holding prompts or hidden reasoning. SaiCore.chat() wraps handle() to own thread lifecycle; SaiRequest and the RuntimeEvent contract are unchanged. A thread whose workspace does not match the active runtime workspace raises KeyError rather than being silently adopted.",
+    "consequences": [
+      "Visible history and model context are now explicitly allowed to diverge: a thread may show dozens of turns while the model still receives only the bounded tail — covered by an explicit test asserting transcript length exceeds session turn count",
+      "The transcript can never be derived from Runtime History and vice versa; neither is a backup of the other, and both must be kept",
+      "'Why this response' is powered entirely by the existing run_summary provenance (personal_context_used / knowledge_used / memory_used + history_integrity), so it adds no new storage and cannot leak prompts or chain-of-thought",
+      "When history_integrity is not COMPLETE the UI says the provenance may be incomplete rather than showing an empty list as authoritative absence — the same non-authoritative-absence rule ADR-030 established, now surfaced to the user",
+      "One frontend adapter (cognitiveViewModel) owns the backend->product vocabulary mapping (Personal Context->You, Knowledge->Knowledge, CASE/PATTERN->experience/learning); components never read raw schemas, and canonical backend names are unchanged",
+      "GET /v1/home exposes a single neutral CognitiveHomeState seam (counts and safe refs only) so future Home/Core UI does not have to fish across unrelated APIs",
+      "MVP learning semantics, Personal Context semantics, Knowledge semantics, ModelRouter behaviour and the Sai Core visual were explicitly not touched"
+    ],
+    "area": "runtime"
   }
 ]
