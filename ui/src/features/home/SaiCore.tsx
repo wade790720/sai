@@ -2,7 +2,12 @@ import { Canvas, useFrame } from '@react-three/fiber'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import * as THREE from 'three'
 import './CoreMaterial'
-import { getCoreParams, type SaiCoreParams, type SaiCoreState } from './coreStateParams'
+import {
+  getCoreParams,
+  NUMERIC_PARAM_KEYS,
+  type SaiCoreParams,
+  type SaiCoreState,
+} from './coreStateParams'
 
 function usePrefersReducedMotion(): boolean {
   const [reduced, setReduced] = useState(() =>
@@ -28,26 +33,19 @@ function useDocumentVisible(): boolean {
   return visible
 }
 
-const PARAM_KEYS = [
-  'energy',
-  'turbulence',
-  'deformation',
-  'breathingSpeed',
-  'rimIntensity',
-  'innerLight',
-  'specular',
-  'haloOpacity',
-  'orbitOpacity',
-  'hueShift',
-] as const satisfies readonly (keyof SaiCoreParams)[]
-
 /** Two tilted rings with a few travelling points — the "thinking" field. */
 const RINGS = [
   { tilt: [Math.PI / 2.15, 0, 0.42] as const, radius: 1.52, points: [0, 2.3] },
   { tilt: [Math.PI / 1.72, 0.5, -0.3] as const, radius: 1.78, points: [1.1] },
 ]
 
-function OrbitField({ params }: { params: React.RefObject<SaiCoreParams> }) {
+function OrbitField({
+  params,
+  color,
+}: {
+  params: React.RefObject<SaiCoreParams>
+  color: React.RefObject<THREE.Color>
+}) {
   const group = useRef<THREE.Group>(null)
   const ringMats = useRef<THREE.MeshBasicMaterial[]>([])
   const pointMats = useRef<THREE.MeshBasicMaterial[]>([])
@@ -57,8 +55,16 @@ function OrbitField({ params }: { params: React.RefObject<SaiCoreParams> }) {
     const visible = opacity > 0.01
     if (group.current) group.current.visible = visible
     if (!visible) return
-    for (const m of ringMats.current) if (m) m.opacity = opacity * 0.22
-    for (const m of pointMats.current) if (m) m.opacity = opacity
+    for (const m of ringMats.current) {
+      if (!m) continue
+      m.opacity = opacity * 0.22
+      m.color.copy(color.current)
+    }
+    for (const m of pointMats.current) {
+      if (!m) continue
+      m.opacity = opacity
+      m.color.copy(color.current)
+    }
   })
 
   let pointIndex = 0
@@ -72,7 +78,6 @@ function OrbitField({ params }: { params: React.RefObject<SaiCoreParams> }) {
               ref={(m) => {
                 if (m) ringMats.current[ri] = m
               }}
-              color="#c9bcff"
               transparent
               opacity={0}
               depthWrite={false}
@@ -90,7 +95,6 @@ function OrbitField({ params }: { params: React.RefObject<SaiCoreParams> }) {
                   ref={(m) => {
                     if (m) pointMats.current[idx] = m
                   }}
-                  color="#e4dcff"
                   transparent
                   opacity={0}
                   depthWrite={false}
@@ -114,16 +118,22 @@ function CoreScene({ state, reducedMotion }: { state: SaiCoreState; reducedMotio
   const breathe = useRef<THREE.Group>(null)
   const orbitSpin = useRef<THREE.Group>(null)
   const elapsed = useRef(0)
-  const neutral = useMemo(() => new THREE.Color('#8e88b8'), [])
-  const cognition = useMemo(() => new THREE.Color('#9b8cff'), [])
-  const haloColor = useMemo(() => new THREE.Color(), [])
+
+  const deepColor = useRef(new THREE.Color(target.deep))
+  const lightColor = useRef(new THREE.Color(target.light))
+  const targetDeep = useMemo(() => new THREE.Color(), [])
+  const targetLight = useMemo(() => new THREE.Color(), [])
 
   useFrame((_, delta) => {
     const dt = Math.min(delta, 0.05)
     const damp = 1 - Math.exp(-dt * 1.6)
-    for (const key of PARAM_KEYS) {
+    for (const key of NUMERIC_PARAM_KEYS) {
       current.current[key] += (target[key] - current.current[key]) * damp
     }
+    targetDeep.set(target.deep)
+    targetLight.set(target.light)
+    deepColor.current.lerp(targetDeep, damp)
+    lightColor.current.lerp(targetLight, damp)
     if (!reducedMotion) elapsed.current += dt
 
     const p = current.current
@@ -137,15 +147,16 @@ function CoreScene({ state, reducedMotion }: { state: SaiCoreState; reducedMotio
       u.uRimIntensity.value = p.rimIntensity
       u.uInnerLight.value = p.innerLight
       u.uSpecular.value = p.specular
-      u.uHueShift.value = p.hueShift
+      u.uDeep.value = deepColor.current
+      u.uLight.value = lightColor.current
     }
     if (halo.current) {
-      haloColor.copy(neutral).lerp(cognition, p.hueShift)
       halo.current.uniforms.uOpacity.value = p.haloOpacity
-      halo.current.uniforms.uColor.value = haloColor
+      halo.current.uniforms.uColor.value = lightColor.current
+      halo.current.uniforms.uEdgeColor.value = lightColor.current
     }
     if (breathe.current) {
-      // 6s ambient rhythm at idle, quicker when reasoning.
+      // ~6s ambient rhythm at idle, quicker when active.
       const s = 1 + Math.sin(elapsed.current * (0.9 + p.energy * 1.6)) * (0.008 + p.energy * 0.012)
       breathe.current.scale.setScalar(s)
     }
@@ -157,9 +168,8 @@ function CoreScene({ state, reducedMotion }: { state: SaiCoreState; reducedMotio
 
   return (
     <>
-      {/* Wide ambient wash, then a tight glow hugging the silhouette. Both
-          must stay inside the camera frustum (~4.3 units tall here) or their
-          still-visible edge gets hard-clipped at the canvas border. */}
+      {/* Halo must stay inside the camera frustum (~4.3 units tall here) or
+          its still-visible edge gets hard-clipped at the canvas border. */}
       <mesh position={[0, 0, -0.45]} renderOrder={-1}>
         <planeGeometry args={[4.2, 4.2]} />
         <haloMaterial
@@ -175,11 +185,11 @@ function CoreScene({ state, reducedMotion }: { state: SaiCoreState; reducedMotio
       <group ref={breathe}>
         <mesh>
           <icosahedronGeometry args={[1.05, 8]} />
-          <coreMaterial ref={coreMat} transparent />
+          <coreMaterial ref={coreMat} transparent depthWrite={false} />
         </mesh>
 
         <group ref={orbitSpin}>
-          <OrbitField params={current} />
+          <OrbitField params={current} color={lightColor} />
         </group>
       </group>
     </>
@@ -197,7 +207,7 @@ export function SaiCore({ state, className }: { state: SaiCoreState; className?:
       dpr={dpr}
       frameloop={visible ? 'always' : 'never'}
       camera={{ fov: 38, near: 0.1, far: 50, position: [0, 0, 5.8] }}
-      // Colors here are hand-authored for a self-luminous object; ACES would
+      // Colours here are hand-authored for a self-luminous object; ACES would
       // desaturate and crush exactly the glow this depends on.
       gl={{ antialias: true, alpha: true, toneMapping: THREE.NoToneMapping }}
       aria-hidden

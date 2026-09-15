@@ -90,6 +90,8 @@ export async function runtimeChat(
     /** Force ModelRouter provider, e.g. "openai" | "anthropic" | "mock" */
     provider?: string
     metadata?: Record<string, unknown>
+    /** Append to an existing conversation thread; omit to start a new one. */
+    thread_id?: string
   },
 ): Promise<RuntimeChatResponse> {
   const metadata = { ...(opts?.metadata || {}) }
@@ -102,9 +104,106 @@ export async function runtimeChat(
       selected_context: opts?.selected_context,
       locale: opts?.locale,
       provider: opts?.provider,
+      thread_id: opts?.thread_id,
       metadata,
     }),
   })
+}
+
+/* --- conversations (PHASE2-FOUNDATION-001) ------------------------------- */
+
+export type ConversationThread = {
+  id: string
+  workspace_id: string
+  title: string
+  created_at: string
+  updated_at: string
+  status: 'ACTIVE' | 'ARCHIVED' | string
+  message_count?: number
+  metadata?: Record<string, unknown>
+}
+
+export type ConversationMessage = {
+  id: string
+  thread_id: string
+  workspace_id: string
+  role: 'USER' | 'ASSISTANT' | string
+  content: string
+  created_at: string
+  run_id?: string | null
+  metadata?: Record<string, unknown>
+}
+
+export type ConversationThreadDetail = ConversationThread & {
+  messages: ConversationMessage[]
+}
+
+export async function runtimeListThreads(limit = 50): Promise<ConversationThread[]> {
+  const data = await fetchJson<{ threads: ConversationThread[] }>(
+    `/v1/conversations?status=ACTIVE&limit=${limit}`,
+  )
+  return data.threads || []
+}
+
+export async function runtimeGetThread(threadId: string): Promise<ConversationThreadDetail> {
+  const data = await fetchJson<{ thread: ConversationThreadDetail }>(
+    `/v1/conversations/${encodeURIComponent(threadId)}`,
+  )
+  return data.thread
+}
+
+/** Reopen: rebuilds the runtime's bounded session from the thread's tail. */
+export async function runtimeOpenThread(threadId: string): Promise<ConversationThreadDetail> {
+  const data = await fetchJson<{ thread: ConversationThreadDetail }>(
+    `/v1/conversations/${encodeURIComponent(threadId)}/open`,
+    { method: 'POST', body: '{}' },
+  )
+  return data.thread
+}
+
+export async function runtimeNewThread(): Promise<ConversationThread> {
+  const data = await fetchJson<{ thread: ConversationThread }>('/v1/conversations', {
+    method: 'POST',
+    body: '{}',
+  })
+  return data.thread
+}
+
+export async function runtimeArchiveThread(threadId: string): Promise<ConversationThread> {
+  const data = await fetchJson<{ thread: ConversationThread }>(
+    `/v1/conversations/${encodeURIComponent(threadId)}`,
+    { method: 'PATCH', body: JSON.stringify({ status: 'ARCHIVED' }) },
+  )
+  return data.thread
+}
+
+export async function runtimeRenameThread(
+  threadId: string,
+  title: string,
+): Promise<ConversationThread> {
+  const data = await fetchJson<{ thread: ConversationThread }>(
+    `/v1/conversations/${encodeURIComponent(threadId)}`,
+    { method: 'PATCH', body: JSON.stringify({ title }) },
+  )
+  return data.thread
+}
+
+export async function runtimeDeleteThread(threadId: string): Promise<void> {
+  await fetchJson(`/v1/conversations/${encodeURIComponent(threadId)}`, { method: 'DELETE' })
+}
+
+export type RuntimeRunSummary = Record<string, unknown>
+
+export async function runtimeRunSummary(runId: string): Promise<RuntimeRunSummary> {
+  const data = await fetchJson<{ summary: RuntimeRunSummary }>(
+    `/v1/runs/${encodeURIComponent(runId)}/summary`,
+  )
+  return data.summary || {}
+}
+
+export async function runtimeHomeState(): Promise<Record<string, unknown>> {
+  const data = await fetchJson<{ home: Record<string, unknown> }>('/v1/home')
+  return data.home || {}
 }
 
 export async function runtimeClearSession(): Promise<void> {

@@ -30,5 +30,57 @@
     "knowledge": "知識",
     "docs": "文件",
     "settings": "設定"
+  },
+  "history": {
+    "title": "對話",
+    "toggle": "切換對話列表",
+    "new": "開新對話",
+    "empty": "還沒有任何對話。",
+    "rename": "重新命名",
+    "delete": "刪除",
+    "confirm": "刪除？",
+    "cancel": "取消",
+    "untitled": "未命名對話"
+  },
+  "why": {
+    "show": "為什麼這樣回答？",
+    "hide": "收合",
+    "loading": "載入中…",
+    "unavailable": "目前取不到追溯資料。",
+    "incompleteHistory": "這次的推理歷程可能不完整，以下列出的未必是全貌。",
+    "noneUsed": "沒有用到。",
+    "unknownUsed": "從已記錄的歷程無法判斷。",
+    "trace": "{{provider}} · {{model}} · 歷程 {{integrity}}",
+    "devFallback": "開發後備",
+    "group": {
+      "you": "關於你",
+      "knowledge": "知識",
+      "experience": "過往經驗"
+    },
+    "used": "用到",
+    "inspect": "看細節",
+    "less": "收合細節"
+  },
+  "state": {
+    "idle": "待機",
+    "reasoning": "思考中",
+    "using_context": "取用脈絡",
+    "outcome": "有結果",
+    "needs_approval": "等你決定"
+  },
+  "mode": {
+    "expand": "放大",
+    "collapse": "縮小",
+    "full": "全螢幕",
+    "backToWorkspace": "回到工作區"
+  },
+  "actions": {
+    "copy": "複製",
+    "copied": "已複製",
+    "copyResponse": "複製這則回覆",
+    "copyCode": "複製程式碼"
+  },
+  "code": {
+    "plain": "文字"
   }
 }

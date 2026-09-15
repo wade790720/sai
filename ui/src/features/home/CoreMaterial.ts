@@ -55,16 +55,19 @@ const SIMPLEX = /* glsl */ `
 `
 
 /**
- * Sai Core surface — a translucent pearl/glass volume rather than a lit ball.
+ * Sai Core surface — a backlit glass volume, not a lit ball.
  *
- * What makes it read as a material and not plastic, in order of impact:
- *   - wrapped diffuse, so the terminator is soft and the dark side never dies
- *   - fake subsurface scattering: light transmitted *through* the body
- *   - internal mist sampled in the fragment stage, parallaxed along the view
- *     ray so the structure sits inside the volume instead of on the surface
- *   - iridescent rim (violet body shifting cool at grazing angles)
- *   - a soft studio environment reflection driven by Fresnel
- *   - two-lobe specular: a broad sheen under a tight glass highlight
+ * The defining read is "dark centre, luminous rim": light collects at the
+ * silhouette where the view ray travels furthest through the body, while the
+ * core stays deep and partly transparent. Lighting the centre brightly (a
+ * conventional key-light + specular setup) is exactly what makes a sphere
+ * read as plastic.
+ *
+ *   - Fresnel is the primary light source, in two bands (broad + hot edge)
+ *   - the interior is dark and alpha-thin, so the background shows through
+ *   - suspended haze gives the volume something to catch light on
+ *   - a faint key-light term keeps it from being a symmetric ring
+ *   - one small glint for glassiness, deliberately not a highlight
  *
  * Geometry stays a plain icosahedron; all sophistication lives here.
  */
@@ -78,14 +81,9 @@ export const CoreMaterial = shaderMaterial(
     uRimIntensity: 0.4,
     uInnerLight: 0.3,
     uSpecular: 0.5,
-    uHueShift: 0.25,
-    uDeep: new THREE.Color('#1a1838'),
-    uLight: new THREE.Color('#ded5ff'),
-    uDeepCognition: new THREE.Color('#2b1f6e'),
-    uLightCognition: new THREE.Color('#ece5ff'),
+    uDeep: new THREE.Color('#14122a'),
+    uLight: new THREE.Color('#b9aaff'),
     uIridescent: new THREE.Color('#8ed0ff'),
-    uEnvTop: new THREE.Color('#5b5490'),
-    uEnvBottom: new THREE.Color('#14121d'),
   },
   /* glsl */ `
     uniform float uTime;
@@ -126,14 +124,9 @@ export const CoreMaterial = shaderMaterial(
     uniform float uRimIntensity;
     uniform float uInnerLight;
     uniform float uSpecular;
-    uniform float uHueShift;
     uniform vec3 uDeep;
     uniform vec3 uLight;
-    uniform vec3 uDeepCognition;
-    uniform vec3 uLightCognition;
     uniform vec3 uIridescent;
-    uniform vec3 uEnvTop;
-    uniform vec3 uEnvBottom;
     varying vec3 vNormal;
     varying vec3 vPosition;
     varying vec3 vObjectPos;
@@ -143,70 +136,51 @@ export const CoreMaterial = shaderMaterial(
     void main() {
       vec3 n = normalize(vNormal);
       vec3 viewDir = normalize(-vPosition);
-      vec3 keyDir = normalize(vec3(-0.42, 0.55, 0.78));
-      vec3 fillDir = normalize(vec3(0.68, -0.22, 0.42));
+      vec3 keyDir = normalize(vec3(-0.40, 0.52, 0.76));
+
+      // Fresnel is the light source here, not a finishing touch. Two bands:
+      // a broad shoulder reaching into the body, and a hot line at the edge.
+      float fres = 1.0 - max(dot(n, viewDir), 0.0);
+      float rimBroad = pow(fres, 2.1);
+      float rimEdge = pow(fres, 5.5);
 
       float ndl = dot(n, keyDir);
-      // Wrapped diffuse: soft terminator, dark side still carries light —
-      // but not so wrapped that the body flattens into one tone.
-      float wrapped = max((ndl + 0.34) / 1.34, 0.0);
-      float fresnel = pow(1.0 - max(dot(n, viewDir), 0.0), 2.8);
+      float wrapped = max((ndl + 0.5) / 1.5, 0.0);
 
-      // Fake subsurface: light coming through the body toward the eye.
-      float through = pow(max(dot(viewDir, -keyDir), 0.0), 2.6);
-      float sss = through * 0.7 + pow(max(ndl, 0.0), 0.45) * 0.2;
-
-      // Internal mist, offset along the view ray so it reads as volume
-      // inside the sphere rather than a pattern painted on the surface.
+      // Haze suspended in the volume, offset along the view ray so it reads
+      // as interior structure rather than surface texture. Low frequency on
+      // purpose — raising it turns the orb into a rock.
       float t = uTime * uBreathingSpeed;
       vec3 inner = vObjectPos - viewDir * 0.42;
-      // Low frequency on purpose: this is haze suspended in the volume, not
-      // surface texture. Raising the frequency turns the orb into a rock.
       float mist = snoise(inner * 1.25 + vec3(0.0, t * 0.5, t * 0.25)) * 0.72
                  + snoise(inner * 2.4 - vec3(t * 0.3, 0.0, 0.0)) * 0.28;
       mist = mist * 0.5 + 0.5;
 
-      vec3 deep = mix(uDeep, uDeepCognition, uHueShift);
-      vec3 light = mix(uLight, uLightCognition, uHueShift);
+      // Dark interior: deep body colour with the haze catching a little light.
+      vec3 color = uDeep * (0.5 + 0.5 * mist);
+      color += uLight * uInnerLight * mist * 0.3 * (0.4 + 0.6 * wrapped);
+      // Turbulence stirs the interior without touching the colour ramp.
+      color += uLight * (mist - 0.5) * uTurbulence * 0.3;
 
-      // Build one luminance field first, then map it through the colour ramp.
-      // Adding every term independently on top of a base colour is what makes
-      // this read as flat plastic.
-      float lit = pow(wrapped, 1.2);
-      float density = lit * 0.82 + sss * 0.5;
-      vec3 color = mix(deep, light, clamp(0.13 + density, 0.0, 1.0));
+      // The silhouette is where the view ray travels furthest through the
+      // body, so that is where the light collects.
+      color += uLight * rimBroad * uRimIntensity * 1.55;
+      color += mix(uLight, uIridescent, 0.4) * rimEdge * uRimIntensity * 1.8;
 
-      // Haze stays additive, centred on zero, and scaled by turbulence rather
-      // than inner light: at rest the body should read as smooth glass, and
-      // only visibly churn once there is actual internal activity. Feeding it
-      // through the deep->light ramp above, or scaling it by inner light,
-      // mottles the surface into something closer to rock.
-      color += light * (mist - 0.5) * uTurbulence * 0.34 * (0.35 + 0.65 * lit);
-      color += light * uInnerLight * 0.12;
+      // A faint key-light bias so the rim is not a perfectly even ring.
+      color += uLight * pow(wrapped, 2.2) * 0.1;
 
-      // Backlit rim: strongest where the surface turns away from the key
-      // light — the cue that sells a translucent body over a solid one.
-      float backRim = fresnel * (1.0 - wrapped * 0.72);
-      vec3 rimTint = mix(light, uIridescent, clamp(fresnel * 0.85, 0.0, 1.0));
-      color += rimTint * backRim * (uRimIntensity + 0.15) * 1.45;
-      color += rimTint * fresnel * uRimIntensity * 0.35;
-
-      // Soft studio environment, Fresnel-weighted.
-      vec3 refl = reflect(-viewDir, n);
-      color += mix(uEnvBottom, uEnvTop, refl.y * 0.5 + 0.5) * fresnel * 0.5;
-
-      // Two-lobe specular: broad sheen + tight glass highlight.
+      // One small glint. Deliberately not a highlight — a highlight is what
+      // makes it look like a lit solid.
       vec3 halfKey = normalize(keyDir + viewDir);
-      float ndh = max(dot(n, halfKey), 0.0);
-      color += light * pow(ndh, 6.0) * uSpecular * 0.3;
-      color += vec3(1.0, 0.985, 1.0) * pow(ndh, 52.0) * uSpecular * 0.66;
-      // Dim fill highlight keeps the shadow side from reading as dead.
-      vec3 halfFill = normalize(fillDir + viewDir);
-      color += light * pow(max(dot(n, halfFill), 0.0), 16.0) * uSpecular * 0.12;
+      color += vec3(1.0) * pow(max(dot(n, halfKey), 0.0), 62.0) * uSpecular * 0.3;
 
-      color += light * uEnergy * 0.12;
+      color += uLight * uEnergy * 0.07;
 
-      gl_FragColor = vec4(color, clamp(0.93 + fresnel * 0.07, 0.0, 1.0));
+      // Thin in the middle, solid at the rim — the background reads through
+      // the core, which is what makes it glass instead of a painted ball.
+      float alpha = clamp(0.26 + rimBroad * 0.9 + uEnergy * 0.12, 0.0, 1.0);
+      gl_FragColor = vec4(color, alpha);
     }
   `,
 )

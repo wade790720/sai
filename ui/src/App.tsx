@@ -5,6 +5,9 @@ import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
 const SaiHome = lazy(() =>
   import('./features/home/SaiHome').then((m) => ({ default: m.SaiHome })),
 )
+const CoreStatesPreview = lazy(() =>
+  import('./features/home/CoreStatesPreview').then((m) => ({ default: m.CoreStatesPreview })),
+)
 const AppShell = lazy(() =>
   import('./components/AppShell').then((m) => ({ default: m.AppShell })),
 )
@@ -75,6 +78,7 @@ export default function App() {
       <Suspense fallback={<RouteFallback />}>
         <Routes>
           <Route path="/" element={<SaiHome />} />
+          <Route path="/core-states" element={<CoreStatesPreview />} />
           <Route path="/shell" element={<AppShell />} />
           <Route path="/settings" element={<ProviderKeysPage />} />
           <Route path="/map/*" element={<SceneExplorer />} />

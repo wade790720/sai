@@ -1,30 +1,38 @@
-import { AnimatePresence, motion } from 'framer-motion'
-import { ArrowUp, BookOpen, Database, Home, Settings } from 'lucide-react'
+import { AnimatePresence } from 'framer-motion'
+import {
+  BookOpen,
+  Check,
+  Database,
+  Home,
+  PanelLeft,
+  Pencil,
+  Plus,
+  Settings,
+  Trash2,
+  X,
+} from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, useLocation } from 'react-router-dom'
-import { runtimeChat, runtimeStatus } from '../../lib/runtimeApi'
+import {
+  runtimeChat,
+  runtimeDeleteThread,
+  runtimeListThreads,
+  runtimeOpenThread,
+  runtimeRenameThread,
+  runtimeStatus,
+  type ConversationThread,
+} from '../../lib/runtimeApi'
 import { LanguageSwitcher } from '../../i18n/LanguageSwitcher'
-import { SaiCore } from './SaiCore'
+import { ConversationComposer } from './ConversationComposer'
+import { ConversationSurface } from './ConversationSurface'
+import type { ConversationMode } from './conversationMode'
+import { phaseIndexFor } from './phases'
+import { SaiPresence } from './SaiPresence'
 import type { SaiCoreState } from './coreStateParams'
+import type { StreamMessage } from './types'
 
-const REPLY_DISPLAY_MS = 9000
-const REPLY_MAX_CHARS = 180
 const PHASE_POLL_MS = 450
-
-/** Real backend RuntimeState values, grouped into the phases we surface. */
-const PHASES = [
-  { key: 'understanding', states: ['RECEIVING', 'UNDERSTANDING'] },
-  { key: 'routing', states: ['ROUTING'] },
-  { key: 'model', states: ['WAITING_MODEL'] },
-  { key: 'responding', states: ['RESPONDING', 'COMPLETED', 'DEGRADED'] },
-] as const
-
-function phaseIndexFor(runtimeState: string | null): number {
-  if (!runtimeState) return 0
-  const idx = PHASES.findIndex((p) => (p.states as readonly string[]).includes(runtimeState))
-  return idx < 0 ? 0 : idx
-}
 
 const NAV = [
   { to: '/', icon: Home, key: 'home' },
@@ -33,33 +41,108 @@ const NAV = [
   { to: '/settings', icon: Settings, key: 'settings' },
 ] as const
 
-function greetingKey(): 'morning' | 'afternoon' | 'evening' {
-  const h = new Date().getHours()
-  if (h >= 5 && h < 12) return 'morning'
-  if (h >= 12 && h < 18) return 'afternoon'
-  return 'evening'
+/** Which thread was last in front of the user. The transcript itself is
+ *  durable on the backend — this only remembers *where they were*, so a
+ *  reload (or a dev-server refresh) resumes instead of starting over. */
+const LAST_THREAD_KEY = 'sai.lastThreadId'
+
+function readLastThreadId(): string | null {
+  try {
+    return localStorage.getItem(LAST_THREAD_KEY)
+  } catch {
+    return null
+  }
 }
 
+function rememberThreadId(id: string | null): void {
+  try {
+    if (id) localStorage.setItem(LAST_THREAD_KEY, id)
+    else localStorage.removeItem(LAST_THREAD_KEY)
+  } catch {
+    // Private mode / blocked storage — continuity is a convenience here, not
+    // a guarantee, and the transcript is safe on disk either way.
+  }
+}
+
+/**
+ * Sai Home (UI-HCI-001).
+ *
+ * The stage owns one persistent Sai Core and one adaptive conversation
+ * surface. Conversation mode is presentation state: it resizes the surface and
+ * repositions the Core, and never touches the thread, the transcript, or the
+ * model's bounded session.
+ */
 export function SaiHome() {
   const { t, i18n } = useTranslation('home')
   const location = useLocation()
-  const [state, setState] = useState<SaiCoreState>('idle')
-  const [task, setTask] = useState('')
-  const [reply, setReply] = useState<string | null>(null)
+
+  const [messages, setMessages] = useState<StreamMessage[]>([])
+  const [threadId, setThreadId] = useState<string | null>(null)
+  const [threadTitle, setThreadTitle] = useState('')
+  const [threads, setThreads] = useState<ConversationThread[]>([])
+  const [mode, setMode] = useState<ConversationMode>('compact')
+  const [historyOpen, setHistoryOpen] = useState(false)
   const [input, setInput] = useState('')
+  const [reasoning, setReasoning] = useState(false)
   const [phase, setPhase] = useState(0)
+  const [error, setError] = useState<string | null>(null)
   const [clock, setClock] = useState(() => new Date())
-  const replyTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const [composerFocused, setComposerFocused] = useState(false)
+  const [whyOpen, setWhyOpen] = useState(false)
+  const [renamingId, setRenamingId] = useState<string | null>(null)
+  const [confirmingDeleteId, setConfirmingDeleteId] = useState<string | null>(null)
+  const [renameDraft, setRenameDraft] = useState('')
+  const scrollRef = useRef<HTMLDivElement>(null)
+
+  const hasConversation = messages.length > 0
+
+  // Only real states drive the Core. `using_context` is not a guess about what
+  // Sai is feeling — it is shown exactly while recorded provenance is on
+  // screen, which is the one moment we can honestly claim it.
+  const coreState: SaiCoreState = reasoning ? 'reasoning' : whyOpen ? 'using_context' : 'idle'
 
   useEffect(() => {
     const id = setInterval(() => setClock(new Date()), 30_000)
     return () => clearInterval(id)
   }, [])
 
+  const refreshThreads = useCallback(async () => {
+    try {
+      setThreads(await runtimeListThreads())
+    } catch {
+      // History is a convenience surface; a runtime that is down should not
+      // break the composer.
+    }
+  }, [])
+
+  useEffect(() => {
+    void refreshThreads()
+  }, [refreshThreads])
+
+  // A page reload must not lose the conversation. The transcript is already
+  // durable on the backend, so reopening the last thread also rebuilds the
+  // model's bounded session — the user and Sai resume from the same place.
+  useEffect(() => {
+    const last = readLastThreadId()
+    if (!last) return
+    void (async () => {
+      try {
+        const detail = await runtimeOpenThread(last)
+        setThreadId(detail.id)
+        setThreadTitle(detail.title ?? '')
+        setMessages(detail.messages ?? [])
+      } catch {
+        // Deleted, or a runtime that has moved on — start clean rather than
+        // showing an error for something the user never asked for.
+        rememberThreadId(null)
+      }
+    })()
+  }, [])
+
   // While reasoning, mirror the backend's real RuntimeState — never a
   // fabricated progress animation, and never internal chain-of-thought.
   useEffect(() => {
-    if (state !== 'reasoning') return
+    if (!reasoning) return
     let cancelled = false
     const id = setInterval(async () => {
       try {
@@ -67,45 +150,156 @@ export function SaiHome() {
         const runtimeState = typeof status.state === 'string' ? status.state : null
         if (!cancelled) setPhase(phaseIndexFor(runtimeState))
       } catch {
-        // Backend unreachable — leave the phase where it is rather than guessing.
+        // Backend unreachable — hold position rather than guessing.
       }
     }, PHASE_POLL_MS)
     return () => {
       cancelled = true
       clearInterval(id)
     }
-  }, [state])
-
-  useEffect(() => () => {
-    if (replyTimer.current) clearTimeout(replyTimer.current)
-  }, [])
+  }, [reasoning])
 
   const submit = useCallback(async () => {
     const text = input.trim()
-    if (!text || state === 'reasoning') return
+    if (!text || reasoning) return
     setInput('')
-    setTask(text)
-    setReply(null)
+    setError(null)
     setPhase(0)
-    setState('reasoning')
-    if (replyTimer.current) clearTimeout(replyTimer.current)
+    setReasoning(true)
+    const optimisticId = `pending-${Date.now()}`
+    setMessages((prev) => [
+      ...prev,
+      {
+        id: optimisticId,
+        thread_id: threadId ?? '',
+        workspace_id: '',
+        role: 'USER',
+        content: text,
+        created_at: new Date().toISOString(),
+        pending: true,
+      },
+    ])
+    // Sending is an explicit act: jump to your own message even if you had
+    // scrolled up to read. An *incoming* response never does this — that rule
+    // stays near-bottom-only, in ConversationStream.
+    requestAnimationFrame(() => {
+      const el = scrollRef.current
+      if (el) el.scrollTop = el.scrollHeight
+    })
 
     try {
-      const result = await runtimeChat(text)
-      const r = result.response
-      const raw = r.text || r.errors?.join('; ') || r.warnings?.join('; ') || ''
-      setReply(raw.length > REPLY_MAX_CHARS ? `${raw.slice(0, REPLY_MAX_CHARS)}…` : raw)
+      const result = await runtimeChat(text, { thread_id: threadId ?? undefined })
+      const response = result.response
+      const thread = (result as { thread?: ConversationThread }).thread
+      if (thread?.id) {
+        setThreadId(thread.id)
+        setThreadTitle(thread.title ?? '')
+        rememberThreadId(thread.id)
+      }
+      const replyText =
+        response.text || response.errors?.join('; ') || response.warnings?.join('; ') || ''
+      setMessages((prev) => [
+        ...prev.map((m) => (m.id === optimisticId ? { ...m, pending: false } : m)),
+        {
+          id: `assistant-${response.run_id}`,
+          thread_id: thread?.id ?? threadId ?? '',
+          workspace_id: '',
+          role: 'ASSISTANT',
+          content: replyText,
+          created_at: new Date().toISOString(),
+          run_id: response.run_id,
+        },
+      ])
+      void refreshThreads()
     } catch {
-      setReply(t('error.unreachable'))
+      // Keep the user's message on screen — losing it on failure is worse
+      // than showing an error beside it.
+      setError(t('error.unreachable'))
     } finally {
-      setState('idle')
-      replyTimer.current = setTimeout(() => setReply(null), REPLY_DISPLAY_MS)
+      setReasoning(false)
     }
-  }, [input, state, t])
+  }, [input, reasoning, threadId, refreshThreads, t])
 
-  const reasoning = state === 'reasoning'
-  const headline = reasoning ? t('reasoning.title') : t(`greeting.${greetingKey()}`)
-  const subline = reasoning ? task : reply || t('idle.line')
+  const openThread = useCallback(
+    async (id: string) => {
+      setError(null)
+      try {
+        const detail = await runtimeOpenThread(id)
+        setThreadId(detail.id)
+        setThreadTitle(detail.title ?? '')
+        rememberThreadId(detail.id)
+        setMessages(detail.messages ?? [])
+        setHistoryOpen(false)
+        // Mode is deliberately preserved — opening an old thread is not a
+        // reason to take over the screen.
+        requestAnimationFrame(() => {
+          const el = scrollRef.current
+          if (el) el.scrollTop = el.scrollHeight
+        })
+      } catch {
+        setError(t('error.unreachable'))
+      }
+    },
+    [t],
+  )
+
+  // No server call: the thread is created by the first message, so pressing
+  // "new" repeatedly cannot litter the history with empty conversations.
+  const startNewThread = useCallback(() => {
+    setError(null)
+    setThreadId(null)
+    setThreadTitle('')
+    rememberThreadId(null)
+    setMessages([])
+    setMode('compact')
+    setHistoryOpen(false)
+    void refreshThreads()
+  }, [refreshThreads])
+
+  const beginRename = useCallback((thread: ConversationThread) => {
+    setRenamingId(thread.id)
+    setRenameDraft(thread.title)
+  }, [])
+
+  const commitRename = useCallback(async () => {
+    const id = renamingId
+    const title = renameDraft.trim()
+    setRenamingId(null)
+    // An empty draft is how Escape cancels, so it is a no-op rather than an
+    // attempt to blank the title.
+    if (!id || !title) return
+    try {
+      const updated = await runtimeRenameThread(id, title)
+      if (id === threadId) setThreadTitle(updated.title)
+      await refreshThreads()
+    } catch {
+      setError(t('error.unreachable'))
+    }
+  }, [renamingId, renameDraft, threadId, refreshThreads, t])
+
+  const removeThread = useCallback(
+    async (thread: ConversationThread) => {
+      setConfirmingDeleteId(null)
+      try {
+        await runtimeDeleteThread(thread.id)
+      } catch {
+        setError(t('error.unreachable'))
+        return
+      }
+      if (thread.id === threadId) {
+        // Deleting the open conversation must clear the stream too — the
+        // backend has already dropped it from the model's context.
+        setThreadId(null)
+        setThreadTitle('')
+        setMessages([])
+        rememberThreadId(null)
+      }
+      await refreshThreads()
+    },
+    [threadId, refreshThreads, t],
+  )
+
+  const stageMode = hasConversation ? mode : 'idle'
 
   return (
     <div className="sai-home">
@@ -127,10 +321,141 @@ export function SaiHome() {
         })}
       </nav>
 
+      {historyOpen && (
+        <aside className="sai-home__history" aria-label={t('history.title')}>
+          <div className="sai-home__history-head">
+            <span>{t('history.title')}</span>
+            <button
+              type="button"
+              className="sai-home__icon-btn"
+              onClick={startNewThread}
+              aria-label={t('history.new')}
+              title={t('history.new')}
+            >
+              <Plus size={15} strokeWidth={1.8} />
+            </button>
+          </div>
+          <div className="sai-home__history-list">
+            {threads.length === 0 && <p className="sai-home__history-empty">{t('history.empty')}</p>}
+            {threads.map((thread) => (
+              <div
+                key={thread.id}
+                className={`sai-home__thread${thread.id === threadId ? ' is-active' : ''}`}
+              >
+                {renamingId === thread.id ? (
+                  <input
+                    className="sai-home__thread-rename"
+                    value={renameDraft}
+                    autoFocus
+                    onChange={(e) => setRenameDraft(e.target.value)}
+                    onBlur={() => void commitRename()}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' && !e.nativeEvent.isComposing) {
+                        e.preventDefault()
+                        void commitRename()
+                      }
+                      if (e.key === 'Escape') {
+                        setRenameDraft('')
+                        setRenamingId(null)
+                      }
+                    }}
+                    aria-label={t('history.rename')}
+                  />
+                ) : (
+                  <>
+                    <button
+                      type="button"
+                      className="sai-home__thread-open"
+                      onClick={() => void openThread(thread.id)}
+                    >
+                      <span className="sai-home__thread-title">{thread.title}</span>
+                      <span className="sai-home__thread-meta">
+                        {new Date(thread.updated_at).toLocaleDateString(i18n.language, {
+                          month: 'short',
+                          day: 'numeric',
+                        })}
+                      </span>
+                    </button>
+                    {confirmingDeleteId === thread.id ? (
+                      // Confirmed in-app rather than with window.confirm, which
+                      // embedded browsers suppress — the click would silently
+                      // do nothing.
+                      <span className="sai-home__thread-actions is-confirming">
+                        <span className="sai-home__thread-confirm">{t('history.confirm')}</span>
+                        <button
+                          type="button"
+                          className="sai-home__thread-action sai-home__thread-action--danger"
+                          onClick={() => void removeThread(thread)}
+                          aria-label={t('history.delete')}
+                          title={t('history.delete')}
+                        >
+                          <Check size={13} strokeWidth={2.1} />
+                        </button>
+                        <button
+                          type="button"
+                          className="sai-home__thread-action"
+                          onClick={() => setConfirmingDeleteId(null)}
+                          aria-label={t('history.cancel')}
+                          title={t('history.cancel')}
+                        >
+                          <X size={13} strokeWidth={2.1} />
+                        </button>
+                      </span>
+                    ) : (
+                      <span className="sai-home__thread-actions">
+                        <button
+                          type="button"
+                          className="sai-home__thread-action"
+                          onClick={() => beginRename(thread)}
+                          aria-label={t('history.rename')}
+                          title={t('history.rename')}
+                        >
+                          <Pencil size={13} strokeWidth={1.7} />
+                        </button>
+                        <button
+                          type="button"
+                          className="sai-home__thread-action sai-home__thread-action--danger"
+                          onClick={() => setConfirmingDeleteId(thread.id)}
+                          aria-label={t('history.delete')}
+                          title={t('history.delete')}
+                        >
+                          <Trash2 size={13} strokeWidth={1.7} />
+                        </button>
+                      </span>
+                    )}
+                  </>
+                )}
+              </div>
+            ))}
+          </div>
+        </aside>
+      )}
+
       <div className="sai-home__body">
         <header className="sai-home__topbar">
-          <span className="sai-home__brand">Sai</span>
+          <div className="sai-home__topbar-left">
+            <button
+              type="button"
+              className="sai-home__icon-btn"
+              onClick={() => setHistoryOpen((v) => !v)}
+              aria-label={t('history.toggle')}
+              aria-expanded={historyOpen}
+              title={t('history.toggle')}
+            >
+              <PanelLeft size={16} strokeWidth={1.7} />
+            </button>
+            <span className="sai-home__brand">Sai</span>
+          </div>
           <div className="sai-home__topbar-right">
+            <button
+              type="button"
+              className="sai-home__icon-btn"
+              onClick={startNewThread}
+              aria-label={t('history.new')}
+              title={t('history.new')}
+            >
+              <Plus size={16} strokeWidth={1.8} />
+            </button>
             <time className="sai-home__clock">
               {clock.toLocaleString(i18n.language, {
                 weekday: 'short',
@@ -144,94 +469,51 @@ export function SaiHome() {
           </div>
         </header>
 
-        <main className="sai-home__stage">
-          <div className="sai-home__orb">
-            <SaiCore state={state} className="sai-home__canvas" />
-          </div>
-
-          <div className="sai-home__text">
-            <AnimatePresence mode="wait">
-              <motion.h1
-                key={headline}
-                initial={{ opacity: 0, y: 6 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: -4 }}
-                transition={{ duration: 0.34, ease: [0.22, 1, 0.36, 1] }}
-                className="sai-home__headline"
-              >
-                {headline}
-              </motion.h1>
-            </AnimatePresence>
-
-            <AnimatePresence mode="wait">
-              <motion.p
-                key={subline}
-                initial={{ opacity: 0 }}
-                animate={{ opacity: 1 }}
-                exit={{ opacity: 0 }}
-                transition={{ duration: 0.4, ease: [0.22, 1, 0.36, 1] }}
-                className="sai-home__subline"
-              >
-                {subline}
-              </motion.p>
-            </AnimatePresence>
-          </div>
+        <main className={`sai-stage sai-stage--${stageMode}`}>
+          <SaiPresence
+            state={coreState}
+            attentive={composerFocused}
+            showGreeting={!hasConversation}
+          />
 
           <AnimatePresence>
-            {reasoning && (
-              <motion.ul
-                initial={{ opacity: 0, y: 8 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: 4 }}
-                transition={{ duration: 0.36, ease: [0.22, 1, 0.36, 1] }}
-                className="sai-home__phases"
-              >
-                {PHASES.map((p, i) => (
-                  <li
-                    key={p.key}
-                    className={`sai-home__phase${i < phase ? ' is-done' : ''}${i === phase ? ' is-active' : ''}`}
-                  >
-                    <span className="sai-home__phase-dot" aria-hidden />
-                    {t(`phase.${p.key}`)}
-                  </li>
-                ))}
-              </motion.ul>
+            {hasConversation && (
+              <ConversationSurface
+                key="surface"
+                mode={mode}
+                onMode={setMode}
+                title={threadTitle || t('history.untitled')}
+                messages={messages}
+                reasoning={reasoning}
+                phase={phase}
+                error={error}
+                scrollRef={scrollRef}
+                input={input}
+                onInput={setInput}
+                onSubmit={() => void submit()}
+                onToggleHistory={() => setHistoryOpen((v) => !v)}
+                onNewConversation={startNewThread}
+                onComposerFocusChange={setComposerFocused}
+                onWhyOpenChange={setWhyOpen}
+              />
             )}
           </AnimatePresence>
 
-          {!reasoning && <p className="sai-home__quote">{t('idle.quote')}</p>}
+          {!hasConversation && (
+            <>
+              <ConversationComposer
+                value={input}
+                onChange={setInput}
+                onSubmit={() => void submit()}
+                disabled={reasoning}
+                onFocusChange={setComposerFocused}
+                variant="center"
+              />
+              {error && <p className="sai-home__error sai-stage__error">{error}</p>}
+              <p className="sai-home__quote">{t('idle.quote')}</p>
+            </>
+          )}
         </main>
-
-        <footer className="sai-home__composer">
-          <div className="sai-home__composer-inner">
-            <span className="sai-home__composer-mark" aria-hidden />
-            <input
-              className="sai-home__input"
-              value={input}
-              onChange={(e) => setInput(e.target.value)}
-              onKeyDown={(e) => {
-                // Guard against IME composition (CJK input) confirming a
-                // candidate via Enter instead of submitting.
-                if (e.key === 'Enter' && !e.nativeEvent.isComposing) {
-                  e.preventDefault()
-                  void submit()
-                }
-              }}
-              placeholder={t('input.placeholder')}
-              disabled={reasoning}
-              aria-label={t('input.placeholder')}
-            />
-            <button
-              type="button"
-              className="sai-home__send"
-              onClick={() => void submit()}
-              disabled={!input.trim() || reasoning}
-              aria-label={t('input.send')}
-            >
-              <ArrowUp size={14} strokeWidth={2.4} />
-            </button>
-          </div>
-        </footer>
       </div>
     </div>
   )

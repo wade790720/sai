@@ -30,5 +30,57 @@
     "knowledge": "Knowledge",
     "docs": "Docs",
     "settings": "Settings"
+  },
+  "history": {
+    "title": "Conversations",
+    "toggle": "Toggle conversations",
+    "new": "New conversation",
+    "empty": "No conversations yet.",
+    "rename": "Rename",
+    "delete": "Delete",
+    "confirm": "Delete?",
+    "cancel": "Cancel",
+    "untitled": "Untitled conversation"
+  },
+  "why": {
+    "show": "Why this response?",
+    "hide": "Hide",
+    "loading": "Loading…",
+    "unavailable": "Trace unavailable right now.",
+    "incompleteHistory": "Some reasoning history may be incomplete, so this list may not be the whole picture.",
+    "noneUsed": "Nothing used.",
+    "unknownUsed": "Cannot be determined from the recorded history.",
+    "trace": "{{provider}} · {{model}} · history {{integrity}}",
+    "devFallback": "development fallback",
+    "group": {
+      "you": "You",
+      "knowledge": "Knowledge",
+      "experience": "Past experience"
+    },
+    "used": "Used",
+    "inspect": "Inspect",
+    "less": "Less"
+  },
+  "state": {
+    "idle": "Idle",
+    "reasoning": "Reasoning",
+    "using_context": "Using context",
+    "outcome": "Outcome",
+    "needs_approval": "Needs approval"
+  },
+  "mode": {
+    "expand": "Expand",
+    "collapse": "Collapse",
+    "full": "Full view",
+    "backToWorkspace": "Back to workspace"
+  },
+  "actions": {
+    "copy": "Copy",
+    "copied": "Copied",
+    "copyResponse": "Copy response",
+    "copyCode": "Copy code"
+  },
+  "code": {
+    "plain": "text"
   }
 }

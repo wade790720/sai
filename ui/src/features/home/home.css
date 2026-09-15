@@ -84,66 +84,6 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* --- stage ---------------------------------------------------------------- */
-
-.sai-home__stage {
-  position: relative;
-  flex: 1;
-  min-height: 0;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  padding: 16px 24px 0;
-}
-
-.sai-home__orb {
-  width: min(400px, 42vh);
-  height: min(400px, 42vh);
-  flex: 0 0 auto;
-  opacity: 0;
-  animation: sai-core-in 700ms var(--sai-ease) 60ms forwards;
-}
-
-.sai-home__canvas {
-  width: 100%;
-  height: 100%;
-  display: block;
-}
-
-@keyframes sai-core-in {
-  to {
-    opacity: 1;
-  }
-}
-
-.sai-home__text {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 8px;
-  margin-top: -12px;
-  text-align: center;
-  max-width: min(560px, 88vw);
-}
-
-.sai-home__headline {
-  margin: 0;
-  font-size: var(--sai-fs-display);
-  font-weight: var(--sai-fw-display);
-  letter-spacing: -0.012em;
-  line-height: 1.24;
-  color: var(--sai-text);
-}
-
-.sai-home__subline {
-  margin: 0;
-  font-size: var(--sai-fs-primary);
-  font-weight: var(--sai-fw-primary);
-  line-height: 1.5;
-  color: var(--sai-text-secondary);
-}
-
 /* --- reasoning phases (real backend RuntimeState, not fabricated steps) ---- */
 
 .sai-home__phases {
@@ -198,9 +138,523 @@
   box-shadow: 0 0 0 4px rgba(155, 140, 255, 0.14);
 }
 
+/* --- dev-only Core states preview ----------------------------------------- */
+
+.sai-core-preview {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  height: 100vh;
+  background: var(--sai-bg);
+}
+
+.sai-core-preview__cell:last-child {
+  border-right: none;
+}
+
+.sai-core-preview__cell {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 18px 8px;
+  min-width: 0;
+  border-right: 1px solid var(--sai-hairline);
+}
+
+.sai-core-preview__index {
+  font-family: var(--sai-mono);
+  font-size: var(--sai-fs-meta);
+  color: var(--sai-muted);
+  letter-spacing: 0.1em;
+}
+
+.sai-core-preview__label {
+  margin-top: 6px;
+  font-size: 17px;
+  font-weight: 450;
+  color: var(--sai-text);
+}
+
+.sai-core-preview__caption {
+  margin-top: 4px;
+  font-size: var(--sai-fs-meta);
+  color: var(--sai-muted);
+  text-align: center;
+}
+
+.sai-core-preview__orb {
+  width: 100%;
+  aspect-ratio: 1;
+  margin-top: 6px;
+}
+
+/* --- history drawer -------------------------------------------------------- */
+
+.sai-home__history {
+  width: 236px;
+  flex: 0 0 236px;
+  display: flex;
+  flex-direction: column;
+  border-right: 1px solid var(--sai-hairline);
+  background: rgba(255, 255, 255, 0.012);
+}
+
+.sai-home__history-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 52px;
+  flex: 0 0 52px;
+  padding: 0 10px 0 16px;
+  border-bottom: 1px solid var(--sai-hairline);
+  font-size: var(--sai-fs-label);
+  font-weight: var(--sai-fw-label);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--sai-muted);
+}
+
+.sai-home__history-list {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.sai-home__history-empty {
+  margin: 10px 8px;
+  font-size: var(--sai-fs-meta);
+  color: var(--sai-muted);
+}
+
+.sai-home__thread {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  border-radius: 9px;
+  color: var(--sai-text-secondary);
+  transition: background var(--sai-dur-fast) var(--sai-ease);
+}
+
+.sai-home__thread:hover {
+  background: rgba(255, 255, 255, 0.04);
+}
+
+.sai-home__thread.is-active {
+  background: rgba(155, 140, 255, 0.12);
+  color: var(--sai-text);
+}
+
+.sai-home__thread-open {
+  flex: 1;
+  min-width: 0; /* let the title ellipsis instead of stretching the row */
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 9px 10px;
+  border: none;
+  border-radius: inherit;
+  background: transparent;
+  text-align: left;
+  cursor: pointer;
+  color: inherit;
+}
+
+.sai-home__thread-actions {
+  display: flex;
+  gap: 2px;
+  padding-right: 6px;
+  opacity: 0;
+  transition: opacity var(--sai-dur-fast) var(--sai-ease);
+}
+
+/* Keyboard users never hover, so focus has to reveal the actions too. */
+.sai-home__thread:hover .sai-home__thread-actions,
+.sai-home__thread:focus-within .sai-home__thread-actions {
+  opacity: 1;
+}
+
+.sai-home__thread-action {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--sai-muted);
+  cursor: pointer;
+  transition:
+    background var(--sai-dur-fast) var(--sai-ease),
+    color var(--sai-dur-fast) var(--sai-ease);
+}
+
+.sai-home__thread-action:hover {
+  background: rgba(255, 255, 255, 0.07);
+  color: var(--sai-text);
+}
+
+.sai-home__thread-action--danger:hover {
+  background: rgba(255, 120, 120, 0.14);
+  color: #ffa9a9;
+}
+
+.sai-home__thread-rename {
+  flex: 1;
+  min-width: 0;
+  margin: 5px 6px;
+  padding: 5px 8px;
+  border: 1px solid rgba(155, 140, 255, 0.45);
+  border-radius: 7px;
+  background: rgba(10, 10, 20, 0.55);
+  color: var(--sai-text);
+  font: inherit;
+  font-size: var(--sai-fs-body);
+  outline: none;
+}
+
+.sai-home__thread-title {
+  font-size: var(--sai-fs-body);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sai-home__thread-meta {
+  font-size: var(--sai-fs-meta);
+  color: var(--sai-muted);
+}
+
+.sai-home__topbar-left {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.sai-home__icon-btn {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--sai-muted);
+  cursor: pointer;
+  transition:
+    color var(--sai-dur-fast) var(--sai-ease),
+    background var(--sai-dur-fast) var(--sai-ease);
+}
+
+.sai-home__icon-btn:hover,
+.sai-home__icon-btn:focus-visible {
+  color: var(--sai-text-secondary);
+  background: rgba(255, 255, 255, 0.05);
+}
+
+.sai-msg {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-width: 84%;
+}
+
+.sai-msg--user {
+  align-self: flex-end;
+  align-items: flex-end;
+}
+
+.sai-msg--sai {
+  align-self: flex-start;
+}
+
+.sai-msg__body {
+  font-size: var(--sai-fs-body);
+  line-height: 1.62;
+  color: var(--sai-text);
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.sai-msg--user .sai-msg__body {
+  padding: 9px 14px;
+  border-radius: 14px;
+  background: rgba(155, 140, 255, 0.11);
+  border: 1px solid rgba(155, 140, 255, 0.14);
+}
+
+.sai-msg.is-pending {
+  opacity: 0.6;
+}
+
+.sai-home__phases--inline {
+  margin: 0;
+}
+
+.sai-home__error {
+  margin: 4px 0 0;
+  font-size: var(--sai-fs-meta);
+  color: var(--sai-sem-critical);
+}
+
+/* --- why this response ----------------------------------------------------- */
+
+.sai-why {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.sai-why__toggle {
+  align-self: flex-start;
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: var(--sai-muted);
+  font-family: var(--sai-font);
+  font-size: var(--sai-fs-meta);
+  cursor: pointer;
+  transition: color var(--sai-dur-fast) var(--sai-ease);
+}
+
+.sai-why__toggle:hover,
+.sai-why__toggle:focus-visible {
+  color: var(--sai-sem-cognition-soft);
+}
+
+.sai-why__body {
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px 14px;
+  border: 1px solid var(--sai-hairline);
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.018);
+}
+
+.sai-why__note,
+.sai-why__empty {
+  margin: 0;
+  font-size: var(--sai-fs-meta);
+  color: var(--sai-muted);
+}
+
+.sai-why__warning {
+  margin: 0;
+  font-size: var(--sai-fs-meta);
+  color: var(--sai-sem-attention);
+}
+
+.sai-why__group {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.sai-why__group-head {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.sai-why__group-label {
+  font-size: var(--sai-fs-label);
+  font-weight: var(--sai-fw-label);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--sai-text-secondary);
+}
+
+.sai-why__group-count {
+  font-family: var(--sai-mono);
+  font-size: var(--sai-fs-meta);
+  color: var(--sai-muted);
+}
+
+.sai-why__list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.sai-why__item {
+  display: flex;
+  gap: 8px;
+  font-size: var(--sai-fs-meta);
+  color: var(--sai-text-secondary);
+}
+
+.sai-why__item-detail {
+  color: var(--sai-muted);
+  font-family: var(--sai-mono);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sai-why__trace {
+  padding-top: 8px;
+  border-top: 1px solid var(--sai-hairline);
+  font-size: var(--sai-fs-meta);
+  color: var(--sai-muted);
+}
+
+@media (max-width: 860px) {
+  .sai-home__history {
+    width: 200px;
+    flex-basis: 200px;
+  }
+}
+
+.sai-home__thread-actions.is-confirming {
+  opacity: 1;
+}
+
+.sai-home__thread-confirm {
+  font-size: var(--sai-fs-meta);
+  color: #ffa9a9;
+  white-space: nowrap;
+}
+
+/* =========================================================================
+   UI-HCI-001 — persistent presence + adaptive conversation surface
+
+   The stage is one positioned area. Sai Core is mounted once inside it and
+   never conditionally rendered; every mode change is a CSS transition on the
+   same elements, so the WebGL context, the breathing phase and the eased
+   state parameters all survive. Modes are discrete by design — no drag
+   resize, so the layout stays predictable.
+   ========================================================================= */
+
+.sai-stage {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+}
+
+/* --- persistent Sai Core -------------------------------------------------- */
+
+.sai-presence {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 16px 24px;
+  /* Padding is what moves the Core aside as the surface grows: the element
+     itself never moves in the tree, so nothing remounts. */
+  transition:
+    padding var(--sai-dur) var(--sai-ease),
+    opacity var(--sai-dur) var(--sai-ease);
+}
+
+.sai-presence__orb {
+  width: min(400px, 42vh);
+  height: min(400px, 42vh);
+  flex: 0 0 auto;
+  opacity: 0;
+  animation: sai-core-in 700ms var(--sai-ease) 60ms forwards;
+  transition:
+    width var(--sai-dur) var(--sai-ease),
+    height var(--sai-dur) var(--sai-ease),
+    transform var(--sai-dur) var(--sai-ease);
+}
+
+/* Composer focused: Sai steadies and draws a fraction closer. Deliberately
+   almost imperceptible — attentive, not animated at the user. */
+.sai-presence__orb.is-attentive {
+  transform: scale(1.022);
+}
+
+.sai-presence__canvas {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+@keyframes sai-core-in {
+  to {
+    opacity: 1;
+  }
+}
+
+.sai-presence__state {
+  font-family: var(--sai-mono);
+  font-size: var(--sai-fs-label);
+  font-weight: var(--sai-fw-label);
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--sai-muted);
+  transition: opacity var(--sai-dur) var(--sai-ease);
+}
+
+.sai-presence__text {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  text-align: center;
+  max-width: min(560px, 88vw);
+}
+
+.sai-presence__headline {
+  margin: 0;
+  font-size: var(--sai-fs-display);
+  font-weight: var(--sai-fw-display);
+  letter-spacing: -0.012em;
+  line-height: 1.24;
+  color: var(--sai-text);
+}
+
+.sai-presence__subline {
+  margin: 0;
+  font-size: var(--sai-fs-primary);
+  font-weight: var(--sai-fw-primary);
+  line-height: 1.5;
+  color: var(--sai-text-secondary);
+}
+
+/* --- Core presence per mode ----------------------------------------------- */
+
+.sai-stage--compact .sai-presence {
+  padding-right: 452px;
+}
+
+.sai-stage--compact .sai-presence__orb {
+  width: min(300px, 34vh);
+  height: min(300px, 34vh);
+}
+
+.sai-stage--expanded .sai-presence {
+  padding-right: 54%;
+}
+
+.sai-stage--expanded .sai-presence__orb {
+  width: min(190px, 24vh);
+  height: min(190px, 24vh);
+}
+
+/* Full conversation covers the Core but never unmounts it — returning to the
+   workspace resumes the same object rather than building a new one. */
+.sai-stage--full .sai-presence {
+  opacity: 0;
+  pointer-events: none;
+}
+
 .sai-home__quote {
   position: absolute;
   bottom: 18px;
+  left: 50%;
+  transform: translateX(-50%);
   margin: 0;
   font-size: var(--sai-fs-meta);
   font-style: italic;
@@ -208,41 +662,188 @@
   opacity: 0.72;
 }
 
-/* --- composer ------------------------------------------------------------- */
-
-.sai-home__composer {
-  flex: 0 0 auto;
-  display: flex;
-  justify-content: center;
-  padding: 18px 24px 26px;
+.sai-stage__error {
+  position: absolute;
+  bottom: 96px;
+  left: 50%;
+  transform: translateX(-50%);
 }
 
-.sai-home__composer-inner {
+/* --- conversation surface -------------------------------------------------- */
+
+.sai-surface {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  border: 1px solid var(--sai-hairline);
+  border-radius: 16px;
+  background: rgba(10, 10, 16, 0.82);
+  backdrop-filter: blur(18px);
+  box-shadow: 0 18px 48px rgba(0, 0, 0, 0.42);
+  overflow: hidden;
+  transition:
+    width var(--sai-dur) var(--sai-ease),
+    height var(--sai-dur) var(--sai-ease),
+    right var(--sai-dur) var(--sai-ease),
+    bottom var(--sai-dur) var(--sai-ease),
+    border-radius var(--sai-dur) var(--sai-ease);
+}
+
+.sai-surface--compact {
+  right: 22px;
+  bottom: 22px;
+  width: 404px;
+  height: 58%;
+  min-height: 320px;
+}
+
+.sai-surface--expanded {
+  right: 22px;
+  bottom: 22px;
+  width: 50%;
+  min-width: 460px;
+  height: calc(100% - 44px);
+}
+
+.sai-surface--full {
+  right: 0;
+  bottom: 0;
+  width: 100%;
+  height: 100%;
+  border-radius: 0;
+  border-width: 0;
+  background: var(--sai-bg);
+  backdrop-filter: none;
+  box-shadow: none;
+}
+
+.sai-surface__head {
   display: flex;
   align-items: center;
+  justify-content: space-between;
   gap: 10px;
-  width: min(620px, 94%);
-  padding: 9px 9px 9px 14px;
-  border: 1px solid var(--sai-hairline);
-  border-radius: 14px;
-  background: rgba(255, 255, 255, 0.022);
-  transition: border-color var(--sai-dur) var(--sai-ease);
+  flex: 0 0 auto;
+  padding: 10px 10px 10px 14px;
+  border-bottom: 1px solid var(--sai-hairline);
 }
 
-.sai-home__composer-inner:focus-within {
-  border-color: rgba(155, 140, 255, 0.34);
+.sai-surface__identity {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
 }
 
-.sai-home__composer-mark {
-  width: 15px;
-  height: 15px;
+.sai-surface__mark {
+  width: 13px;
+  height: 13px;
   flex: 0 0 auto;
   border-radius: 999px;
   background: radial-gradient(circle at 34% 30%, #d2c6ff, #7f6fd6 62%, #4a3f86);
   box-shadow: 0 0 9px rgba(155, 140, 255, 0.34);
 }
 
-.sai-home__input {
+.sai-surface__title {
+  font-size: var(--sai-fs-body);
+  color: var(--sai-text-secondary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sai-surface__actions {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  flex: 0 0 auto;
+}
+
+.sai-surface__divider {
+  width: 1px;
+  height: 16px;
+  margin: 0 5px;
+  background: var(--sai-hairline);
+}
+
+/* --- stream ---------------------------------------------------------------- */
+
+.sai-stream {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 14px 16px 6px;
+  scroll-behavior: smooth;
+}
+
+.sai-stream__inner {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  padding-bottom: 10px;
+  margin: 0 auto;
+  width: 100%;
+}
+
+.sai-stream__inner--compact {
+  max-width: 100%;
+}
+
+.sai-stream__inner--expanded {
+  max-width: 640px;
+}
+
+.sai-stream__inner--full {
+  max-width: 720px;
+}
+
+/* --- composer -------------------------------------------------------------- */
+
+.sai-composer {
+  flex: 0 0 auto;
+  display: flex;
+  justify-content: center;
+}
+
+.sai-composer--center {
+  position: absolute;
+  left: 50%;
+  bottom: 54px;
+  transform: translateX(-50%);
+  width: min(620px, calc(100% - 48px));
+}
+
+.sai-composer--panel {
+  padding: 10px 12px 12px;
+  border-top: 1px solid var(--sai-hairline);
+}
+
+.sai-composer__inner {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 8px 8px 8px 13px;
+  border: 1px solid var(--sai-hairline);
+  border-radius: 13px;
+  background: rgba(255, 255, 255, 0.022);
+  transition: border-color var(--sai-dur) var(--sai-ease);
+}
+
+.sai-composer__inner:focus-within {
+  border-color: rgba(155, 140, 255, 0.34);
+}
+
+.sai-composer__mark {
+  width: 14px;
+  height: 14px;
+  flex: 0 0 auto;
+  border-radius: 999px;
+  background: radial-gradient(circle at 34% 30%, #d2c6ff, #7f6fd6 62%, #4a3f86);
+  box-shadow: 0 0 9px rgba(155, 140, 255, 0.34);
+}
+
+.sai-composer__input {
   flex: 1;
   min-width: 0;
   background: transparent;
@@ -255,19 +856,19 @@
   padding: 4px 0;
 }
 
-.sai-home__input::placeholder {
+.sai-composer__input::placeholder {
   color: var(--sai-muted);
 }
 
-.sai-home__input:disabled {
+.sai-composer__input:disabled {
   opacity: 0.45;
 }
 
-.sai-home__send {
+.sai-composer__send {
   display: grid;
   place-items: center;
-  width: 28px;
-  height: 28px;
+  width: 27px;
+  height: 27px;
   flex: 0 0 auto;
   border: none;
   border-radius: 999px;
@@ -279,36 +880,413 @@
     transform var(--sai-dur-fast) var(--sai-ease);
 }
 
-.sai-home__send:hover:not(:disabled),
-.sai-home__send:focus-visible:not(:disabled) {
+.sai-composer__send:hover:not(:disabled),
+.sai-composer__send:focus-visible:not(:disabled) {
   transform: translateY(-1px);
 }
 
-.sai-home__send:disabled {
+.sai-composer__send:disabled {
   background: rgba(255, 255, 255, 0.07);
   color: var(--sai-muted);
   cursor: default;
 }
 
-/* --- responsive baseline + reduced motion --------------------------------- */
+/* --- why: compact summary line --------------------------------------------- */
+
+.sai-why__summary {
+  margin: 0;
+  font-size: var(--sai-fs-meta);
+  color: var(--sai-text-secondary);
+  line-height: 1.6;
+}
+
+.sai-why__summary-label {
+  color: var(--sai-muted);
+  margin-right: 6px;
+}
+
+.sai-why__summary-count {
+  color: var(--sai-sem-cognition-soft);
+  font-variant-numeric: tabular-nums;
+}
+
+.sai-why__summary-sep {
+  color: var(--sai-muted);
+}
+
+/* --- narrow widths: the surface becomes a sheet ----------------------------- */
+
+@media (max-width: 900px) {
+  .sai-stage--compact .sai-presence,
+  .sai-stage--expanded .sai-presence {
+    padding-right: 24px;
+    padding-bottom: 58%;
+  }
+  .sai-stage--compact .sai-presence__orb,
+  .sai-stage--expanded .sai-presence__orb {
+    width: min(200px, 22vh);
+    height: min(200px, 22vh);
+  }
+  .sai-surface--compact,
+  .sai-surface--expanded {
+    right: 0;
+    bottom: 0;
+    width: 100%;
+    min-width: 0;
+    border-radius: 16px 16px 0 0;
+  }
+  .sai-surface--compact {
+    height: 56%;
+  }
+  .sai-surface--expanded {
+    height: 88%;
+  }
+}
 
 @media (max-width: 640px) {
   .sai-home__rail {
     width: 48px;
     flex-basis: 48px;
   }
-  .sai-home__orb {
-    width: min(320px, 36vh);
-    height: min(320px, 36vh);
-  }
   .sai-home__clock {
     display: none;
+  }
+  .sai-stage--idle .sai-presence__orb {
+    width: min(300px, 34vh);
+    height: min(300px, 34vh);
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .sai-home__orb {
+  .sai-presence__orb {
     animation-duration: 1ms;
     animation-delay: 0ms;
   }
+  .sai-presence,
+  .sai-presence__orb,
+  .sai-surface {
+    transition-duration: 1ms;
+  }
+}
+
+/* =========================================================================
+   UI-HCI-002 — conversation reading + writing quality
+
+   Assistant Markdown is styled as conversational prose, not as a docs page:
+   headings are barely larger than body, spacing is rhythm rather than air.
+   ========================================================================= */
+
+/* --- message rhythm -------------------------------------------------------- */
+
+.sai-stream__inner {
+  gap: 26px;
+}
+
+.sai-msg {
+  /* Text in the conversation must always be selectable — the Core canvas and
+     the drag-free panel must never swallow a selection. */
+  user-select: text;
+  -webkit-user-select: text;
+  /* Flex items default to min-width:auto, which lets a wide table or code
+     block push the whole stream wider instead of scrolling inside itself. */
+  min-width: 0;
+  max-width: 100%;
+}
+
+.sai-msg--user .sai-msg__body {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.sai-msg__actions {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-top: 10px;
+}
+
+.sai-msg__action {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: var(--sai-muted);
+  font-family: var(--sai-font);
+  font-size: var(--sai-fs-meta);
+  cursor: pointer;
+  transition: color var(--sai-dur-fast) var(--sai-ease);
+}
+
+.sai-msg__action:hover,
+.sai-msg__action:focus-visible {
+  color: var(--sai-sem-cognition-soft);
+}
+
+/* --- assistant prose ------------------------------------------------------- */
+
+.sai-prose {
+  min-width: 0;
+  max-width: 100%;
+  font-size: var(--sai-fs-body);
+  /* CJK needs more leading than Latin at the same size; long Chinese answers
+     were the specific thing that read as a wall of text. */
+  line-height: 1.85;
+  color: var(--sai-text);
+  overflow-wrap: anywhere;
+}
+
+.sai-prose > *:first-child {
+  margin-top: 0;
+}
+
+.sai-prose > *:last-child {
+  margin-bottom: 0;
+}
+
+.sai-prose p {
+  margin: 0 0 14px;
+}
+
+/* Conversational headings: weight and colour carry the hierarchy, not size.
+   A model writing "### 1." should not produce a billboard mid-chat. */
+.sai-prose h1,
+.sai-prose h2,
+.sai-prose h3,
+.sai-prose h4,
+.sai-prose h5,
+.sai-prose h6 {
+  margin: 22px 0 8px;
+  font-weight: 600;
+  line-height: 1.45;
+  letter-spacing: -0.004em;
+  color: var(--sai-text);
+}
+
+.sai-prose h1 {
+  font-size: calc(var(--sai-fs-body) * 1.28);
+}
+
+.sai-prose h2 {
+  font-size: calc(var(--sai-fs-body) * 1.16);
+}
+
+.sai-prose h3 {
+  font-size: calc(var(--sai-fs-body) * 1.06);
+}
+
+.sai-prose h4,
+.sai-prose h5,
+.sai-prose h6 {
+  font-size: var(--sai-fs-body);
+  color: var(--sai-text-secondary);
+}
+
+.sai-prose strong {
+  font-weight: 600;
+  color: var(--sai-text);
+}
+
+.sai-prose em {
+  font-style: italic;
+  color: var(--sai-text-secondary);
+}
+
+.sai-prose del {
+  color: var(--sai-muted);
+}
+
+.sai-prose ul,
+.sai-prose ol {
+  margin: 0 0 14px;
+  padding-left: 1.35em;
+}
+
+.sai-prose li {
+  margin: 0 0 6px;
+}
+
+.sai-prose li > ul,
+.sai-prose li > ol {
+  margin: 6px 0 0;
+}
+
+.sai-prose li::marker {
+  color: var(--sai-muted);
+}
+
+/* GFM task lists */
+.sai-prose li input[type='checkbox'] {
+  margin-right: 8px;
+  accent-color: var(--sai-sem-cognition);
+}
+
+.sai-prose blockquote {
+  margin: 0 0 14px;
+  padding: 2px 0 2px 14px;
+  border-left: 2px solid rgba(155, 140, 255, 0.34);
+  color: var(--sai-text-secondary);
+}
+
+.sai-prose hr {
+  margin: 20px 0;
+  border: none;
+  border-top: 1px solid var(--sai-hairline);
+}
+
+.sai-prose a {
+  color: var(--sai-sem-cognition-soft);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  text-decoration-color: rgba(155, 140, 255, 0.4);
+}
+
+.sai-prose a:hover {
+  text-decoration-color: currentColor;
+}
+
+.sai-prose__code {
+  padding: 1px 5px;
+  border-radius: 5px;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid var(--sai-hairline);
+  font-family: var(--sai-mono);
+  font-size: 0.92em;
+  color: var(--sai-text);
+  overflow-wrap: anywhere;
+}
+
+/* A wide table scrolls in its own box; it must never widen the panel. */
+.sai-prose__table-scroll {
+  margin: 0 0 14px;
+  max-width: 100%;
+  overflow-x: auto;
+  border: 1px solid var(--sai-hairline);
+  border-radius: 9px;
+}
+
+.sai-prose table {
+  border-collapse: collapse;
+  /* Intrinsic width so nowrap cells scroll the wrapper rather than squashing. */
+  width: max-content;
+  min-width: 100%;
+  font-size: var(--sai-fs-meta);
+}
+
+.sai-prose th,
+.sai-prose td {
+  padding: 8px 11px;
+  text-align: left;
+  border-bottom: 1px solid var(--sai-hairline);
+  white-space: nowrap;
+}
+
+.sai-prose th {
+  color: var(--sai-text-secondary);
+  font-weight: 600;
+  background: rgba(255, 255, 255, 0.025);
+}
+
+.sai-prose tr:last-child td {
+  border-bottom: none;
+}
+
+/* --- code surface ---------------------------------------------------------- */
+
+.sai-code {
+  margin: 0 0 14px;
+  max-width: 100%;
+  min-width: 0;
+  border: 1px solid var(--sai-hairline);
+  border-radius: 10px;
+  background: rgba(0, 0, 0, 0.34);
+  overflow: hidden;
+}
+
+.sai-code__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 6px 8px 6px 12px;
+  border-bottom: 1px solid var(--sai-hairline);
+}
+
+.sai-code__lang {
+  font-family: var(--sai-mono);
+  font-size: var(--sai-fs-label);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--sai-muted);
+}
+
+.sai-code__copy {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 8px;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--sai-muted);
+  font-family: var(--sai-font);
+  font-size: var(--sai-fs-meta);
+  cursor: pointer;
+  transition:
+    color var(--sai-dur-fast) var(--sai-ease),
+    background var(--sai-dur-fast) var(--sai-ease);
+}
+
+.sai-code__copy:hover,
+.sai-code__copy:focus-visible {
+  color: var(--sai-text);
+  background: rgba(255, 255, 255, 0.06);
+}
+
+.sai-code__body {
+  margin: 0;
+  padding: 11px 12px;
+  overflow-x: auto;
+  font-family: var(--sai-mono);
+  font-size: calc(var(--sai-fs-body) * 0.92);
+  line-height: 1.62;
+  color: var(--sai-text);
+  white-space: pre;
+  tab-size: 2;
+}
+
+/* --- readable measure ------------------------------------------------------ */
+
+/* Compact is narrow enough to be its own measure. Expanded and Full get an
+   explicit limit so prose never runs the full width of a wide window. */
+.sai-stream__inner--expanded .sai-msg--sai,
+.sai-stream__inner--full .sai-msg--sai {
+  max-width: 68ch;
+}
+
+.sai-stream__inner--compact .sai-msg--sai {
+  max-width: 100%;
+}
+
+/* --- multi-line composer --------------------------------------------------- */
+
+.sai-composer__inner {
+  align-items: flex-end;
+}
+
+.sai-composer__mark,
+.sai-composer__send {
+  margin-bottom: 3px;
+}
+
+.sai-composer__input {
+  resize: none;
+  overflow-y: hidden;
+  max-height: 184px;
+  line-height: 1.6;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  /* No horizontal scrolling — long unbroken strings wrap instead. */
+  overflow-x: hidden;
 }

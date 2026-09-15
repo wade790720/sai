@@ -1,0 +1,85 @@
+import { AnimatePresence } from 'framer-motion'
+import { Check, Copy } from 'lucide-react'
+import { useCallback, useEffect, useState } from 'react'
+import { useTranslation } from 'react-i18next'
+import { MarkdownMessage } from './MarkdownMessage'
+import { copyText } from './copyText'
+import { WhyPanel } from './WhyPanel'
+import type { ConversationMode } from './conversationMode'
+import type { StreamMessage } from './types'
+
+/**
+ * One Sai turn (UI-HCI-002): editorial prose, then a restrained action row,
+ * then optional provenance. Why and Copy sit beneath the content and outside
+ * the Markdown, so rendered headings and lists cannot push them anywhere odd.
+ */
+export function AssistantMessage({
+  message,
+  mode,
+  onWhyOpenChange,
+}: {
+  message: StreamMessage
+  mode: ConversationMode
+  onWhyOpenChange: (open: boolean) => void
+}) {
+  const { t } = useTranslation('home')
+  const [whyOpen, setWhyOpen] = useState(false)
+  const [copied, setCopied] = useState(false)
+
+  // Tell the stage whether provenance is on screen, so Sai Core can enter its
+  // "using context" state exactly while the user is looking at what it used.
+  useEffect(() => {
+    onWhyOpenChange(whyOpen)
+    return () => onWhyOpenChange(false)
+  }, [whyOpen, onWhyOpenChange])
+
+  useEffect(() => {
+    if (!copied) return
+    const id = setTimeout(() => setCopied(false), 1600)
+    return () => clearTimeout(id)
+  }, [copied])
+
+  const copy = useCallback(async () => {
+    // The original raw text, not the rendered DOM — what Sai actually said.
+    if (await copyText(message.content)) setCopied(true)
+  }, [message.content])
+
+  return (
+    <div className="sai-msg sai-msg--sai">
+      <MarkdownMessage content={message.content} />
+
+      <div className="sai-msg__actions">
+        {message.run_id && (
+          <button
+            type="button"
+            className="sai-msg__action"
+            onClick={() => setWhyOpen((v) => !v)}
+            aria-expanded={whyOpen}
+          >
+            {whyOpen ? t('why.hide') : t('why.show')}
+          </button>
+        )}
+        <button
+          type="button"
+          className="sai-msg__action"
+          onClick={() => void copy()}
+          aria-label={t('actions.copyResponse')}
+        >
+          {copied ? <Check size={12} strokeWidth={2.2} /> : <Copy size={12} strokeWidth={1.7} />}
+          {copied ? t('actions.copied') : t('actions.copy')}
+        </button>
+      </div>
+
+      <AnimatePresence initial={false}>
+        {whyOpen && message.run_id && (
+          <WhyPanel
+            key="why"
+            runId={message.run_id}
+            dense={mode === 'compact'}
+            onClose={() => setWhyOpen(false)}
+          />
+        )}
+      </AnimatePresence>
+    </div>
+  )
+}
