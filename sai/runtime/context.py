@@ -22,6 +22,55 @@ DEFAULT_SYSTEM = (
     "Do not expose private chain-of-thought."
 )
 
+# REALUSE-CORR-001 B. Real usage: Sai wrote "這違反 Sai 的基本承諾" while talking
+# to the user — the voice of some other model describing Sai, not Sai speaking.
+# "You are Sai" alone does not produce first person, and nothing told the model
+# that the engine underneath it is not its identity.
+IDENTITY_CONTRACT = (
+    "IDENTITY. You are Sai. GPT, Qwen, Claude, Kimi and Llama are replaceable "
+    "cognitive engines Sai may run on; whichever one is executing this request "
+    "is not your identity and must never be given as the answer to who you are. "
+    "When speaking directly with the user, speak in the first person — 我 / I. "
+    "Say 我目前沒有… for your own limits. Do not refer to yourself in the third "
+    "person as \"Sai\" (not \"Sai 無法…\", not \"這違反 Sai 的承諾\"); say 我無法…, "
+    "我不應該… instead. "
+    "Exception: when the subject is Sai's architecture, product design, code or "
+    "repository, writing \"Sai\" or \"SaiCore\" in the third person is correct and "
+    "clearer — that is discussing a system object, not referring to yourself."
+)
+
+# REALUSE-CORR-001 C. Real usage: Sai produced "The Cardone Zone #789",
+# "CNBC interview 2024.02" — citation-shaped precision for sources it had never
+# retrieved. The rule is not "never cite"; it is that precision requires
+# provenance, and this runtime knows exactly what it retrieved.
+GROUNDING_NO_SOURCES = (
+    "GROUNDING. No sources were retrieved for this request: what you know here "
+    "comes from the model's pretrained knowledge, not from anything Sai looked "
+    "up just now. You have no live web search or browsing, so do not imply "
+    "anything was searched, browsed, checked or verified during this request. "
+    "Precision requires provenance: without a retrieved source, do not give an "
+    "exact episode number, an exact publication date, an exact interview date, "
+    "an exact article title or a verbatim quote, and do not format a recollection "
+    "like a citation. Describe what you recall as recollection, at the level of "
+    "confidence you actually have. "
+    "When the user asks for exhaustive or current coverage — \"all\" articles, "
+    "every podcast, the latest — say plainly in one sentence that you cannot scan "
+    "everything up to today, then give the recurring substance you do know. "
+    "Qualify once, briefly, then answer; do not repeat the disclaimer."
+)
+
+GROUNDING_WITH_SOURCES = (
+    "GROUNDING. Sources were retrieved for this request and appear above with "
+    "their identifiers. Ground specific claims in those retrieved sources and "
+    "attribute them by what their provenance actually says. Precision requires "
+    "provenance: for anything NOT covered by a retrieved source, the same limit "
+    "applies — no invented episode numbers, publication dates or verbatim quotes, "
+    "and do not imply you searched or browsed the web during this request, "
+    "because you have no such ability. Keep the two apart: make it clear which "
+    "claims come from the retrieved sources and which are your own recollection "
+    "or inference."
+)
+
 
 @dataclass
 class AssembledContext:
@@ -76,13 +125,23 @@ class ContextAssembler:
         # the existing workspace.local-default convention (MVP-002/MVP-003).
         self.workspace_id = workspace_id
 
-    def _system_prompt(self) -> str:
+    def _system_prompt(self, *, has_retrieved_sources: bool = False) -> str:
+        """The canonical system prompt.
+
+        `has_retrieved_sources` is what makes the grounding rule honest rather
+        than decorative: this runtime already knows whether anything was
+        actually retrieved for this request, so the instruction describes the
+        run instead of guessing (REALUSE-CORR-001 C).
+        """
         principles = "; ".join(self.identity.principles[:4])
+        grounding = GROUNDING_WITH_SOURCES if has_retrieved_sources else GROUNDING_NO_SOURCES
         return (
             f"{DEFAULT_SYSTEM}\n"
             f"Name: {self.identity.name}. Role: {self.identity.role}. "
             f"Mode: {self.identity.active_mode}. "
-            f"Principles: {principles}."
+            f"Principles: {principles}.\n"
+            f"{IDENTITY_CONTRACT}\n"
+            f"{grounding}"
         )
 
     def _format_selected(self, selected: Optional[SelectedContext]) -> str:
@@ -184,7 +243,11 @@ class ContextAssembler:
         blocks.append(f"USER: {request.input}")
         prompt = "\n\n".join(blocks)
         return AssembledContext(
-            system=self._system_prompt(),
+            # Knowledge retrieved in THIS run is what licenses specific
+            # attribution. Learned memory is Sai's own experience, not a
+            # retrieved source, so it does not unlock citation-level precision
+            # about the outside world (REALUSE-CORR-001 C).
+            system=self._system_prompt(has_retrieved_sources=bool(kn_items)),
             prompt=prompt,
             recent_turn_count=len(session.recent(self.max_recent_turns)),
             selected_context_included=request.selected_context is not None,

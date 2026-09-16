@@ -998,6 +998,16 @@
   overflow-wrap: anywhere;
 }
 
+/* REALUSE-CORR-001 A: a truncated answer says so, quietly. Same weight as the
+   action row beneath it — a notice, not an alarm. */
+.sai-msg__truncated {
+  margin: 10px 0 0;
+  font-size: 11.5px;
+  line-height: 1.4;
+  color: var(--sai-sem-attention);
+  opacity: 0.85;
+}
+
 .sai-msg__actions {
   display: flex;
   align-items: center;

@@ -7,7 +7,7 @@ import time
 from typing import Any, Callable, Optional
 
 from sai.models.routing import ModelRouter
-from sai.models.schema import ModelRequest, ModelResponse
+from sai.models.schema import DEFAULT_MAX_OUTPUT_TOKENS, ModelRequest, ModelResponse
 from sai.models.secrets import scrub_secrets
 from sai.runtime.classify import classify_capability
 from sai.runtime.context import ContextAssembler
@@ -288,7 +288,7 @@ class SaiCore:
                 prompt=assembled.prompt,
                 system=assembled.system,
                 capability=capability,
-                max_tokens=request.max_tokens or 512,
+                max_tokens=request.max_tokens or DEFAULT_MAX_OUTPUT_TOKENS,
                 metadata={
                     "sai_request_id": request.request_id,
                     "sai_run_id": run.run_id,
@@ -581,6 +581,15 @@ class SaiCore:
         run.state_trace.append(final_state.value)
         self._emit_state(final_state, run_id=run.run_id, development_fallback=development_fallback)
 
+        # REALUSE-CORR-001: an answer the provider cut off is not a normal
+        # completion. The runtime must not present an output-budget
+        # termination as a finished reply — the user asked for five sections
+        # and got one, with nothing on screen saying so.
+        if model_resp.truncated:
+            warnings.append(
+                "回答因長度限制中止 — the model reached its output budget before finishing."
+            )
+
         status_label = "degraded" if degraded else "ok"
         return SaiResponse(
             run_id=run.run_id,
@@ -599,6 +608,11 @@ class SaiCore:
                     "error_code": model_resp.error_code,
                     "latency_ms": model_resp.latency_ms,
                     "usage": model_resp.usage,
+                    # Enough to debug a future truncation report without
+                    # storing anything the user did not see.
+                    "finish_reason": model_resp.finish_reason,
+                    "truncated": bool(model_resp.truncated),
+                    "max_tokens": request.max_tokens or DEFAULT_MAX_OUTPUT_TOKENS,
                     "development_fallback": development_fallback,
                     "personal_context_used": run.personal_context_used,
                     "knowledge_basis": run.knowledge_basis,

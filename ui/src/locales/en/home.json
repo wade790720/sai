@@ -82,5 +82,8 @@
   },
   "code": {
     "plain": "text"
+  },
+  "response": {
+    "truncated": "Response stopped at the length limit"
   }
 }

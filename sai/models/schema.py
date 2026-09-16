@@ -55,6 +55,27 @@ NO_FALLBACK_ERRORS = {
 }
 
 
+# REALUSE-CORR-001: the output budget was a bare `or 512` inside SaiCore, and
+# the UI never sends one, so 512 tokens was the real ceiling on every answer —
+# a five-section reply stopped inside item one. Normalized here so one number
+# governs every provider instead of a magic value per call site. Conservative
+# on purpose: comfortably inside the output limit of every model Sai routes to.
+DEFAULT_MAX_OUTPUT_TOKENS = 4096
+
+# Provider-reported reasons that mean "the model was cut off", normalized
+# across the OpenAI (`length`) and Anthropic (`max_tokens`) vocabularies.
+TRUNCATION_FINISH_REASONS = frozenset({"length", "max_tokens", "MAX_TOKENS"})
+
+
+def is_truncated_finish(finish_reason: Optional[str]) -> bool:
+    """True when the provider stopped because it ran out of output budget.
+
+    An unknown or absent reason is NOT truncation: a provider that omits the
+    field must not make every answer look broken.
+    """
+    return bool(finish_reason) and str(finish_reason) in TRUNCATION_FINISH_REASONS
+
+
 @dataclass
 class ModelRequest:
     """Provider-neutral generation request."""
@@ -80,6 +101,13 @@ class ModelResponse:
     error_code: Optional[str] = None
     latency_ms: Optional[float] = None
     usage: Optional[dict[str, Any]] = None
+    # REALUSE-CORR-001: every adapter used to read only the message content, so
+    # an answer cut off by the output budget was indistinguishable from one
+    # that finished. The raw reason is kept as well as the normalized flag,
+    # because the vocabularies differ per provider and the raw value is what a
+    # future reader will need when a new provider behaves differently.
+    finish_reason: Optional[str] = None
+    truncated: bool = False
     metadata: Optional[dict[str, Any]] = None
 
     def to_safe_dict(self) -> dict[str, Any]:

@@ -230,6 +230,9 @@ export function SaiHome() {
           content: replyText,
           created_at: new Date().toISOString(),
           run_id: response.run_id,
+          // REALUSE-CORR-001 A: an answer the model was cut off mid-structure
+          // must not look like a finished one.
+          metadata: { truncated: Boolean(response.metadata?.truncated) },
         },
       ])
       void refreshThreads()

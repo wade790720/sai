@@ -1,6 +1,7 @@
 import ReactMarkdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 import { CodeBlock } from './CodeBlock'
+import { remarkLiteralBreaks } from './markdownBreaks'
 
 /**
  * Assistant prose (UI-HCI-002).
@@ -11,7 +12,9 @@ import { CodeBlock } from './CodeBlock'
  * strategy in the project rather than two.
  *
  * Security: raw HTML is NOT enabled (no rehype-raw), which is react-markdown's
- * safe default — model output cannot inject markup or script. Links are
+ * safe default — model output cannot inject markup or script. The one
+ * exception is a literal `<br>`, converted to a break NODE in markdownBreaks.ts
+ * rather than by letting HTML through. Links are
  * forced through noopener/noreferrer and limited to http(s)/mailto, so a
  * javascript: or data: URL in a response cannot become a live control.
  */
@@ -21,7 +24,7 @@ export function MarkdownMessage({ content }: { content: string }) {
   return (
     <div className="sai-prose">
       <ReactMarkdown
-        remarkPlugins={[remarkGfm]}
+        remarkPlugins={[remarkGfm, remarkLiteralBreaks]}
         components={{
           // remark hands block code to `code` inside a `pre`; CodeBlock brings
           // its own surface, so the default wrapper is dropped to avoid

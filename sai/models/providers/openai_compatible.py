@@ -12,7 +12,7 @@ from typing import Any, Optional
 import httpx
 
 from sai.models.base import ModelProvider
-from sai.models.schema import Capability, ModelResponse, ProviderErrorCode
+from sai.models.schema import Capability, ModelResponse, ProviderErrorCode, is_truncated_finish
 from sai.models.secrets import redact
 
 
@@ -136,7 +136,12 @@ class OpenAICompatibleProvider(ModelProvider):
                     )
                 r.raise_for_status()
                 data = r.json()
-                text = data["choices"][0]["message"]["content"]
+                choice = (data.get("choices") or [{}])[0]
+                text = choice.get("message", {}).get("content") or ""
+                # REALUSE-CORR-001: finish_reason sits right here and used to be
+                # discarded, so an answer the model was cut off mid-sentence
+                # reached the user looking exactly like a finished one.
+                finish_reason = choice.get("finish_reason")
                 return ModelResponse(
                     text=text,
                     provider=self.name,
@@ -145,6 +150,8 @@ class OpenAICompatibleProvider(ModelProvider):
                     status="ok",
                     latency_ms=latency,
                     usage=data.get("usage"),
+                    finish_reason=finish_reason,
+                    truncated=is_truncated_finish(finish_reason),
                     metadata={"api": "chat.completions"},
                 )
         except httpx.TimeoutException:

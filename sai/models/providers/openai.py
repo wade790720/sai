@@ -13,7 +13,13 @@ from typing import Any, Optional
 import httpx
 
 from sai.models.base import ModelProvider
-from sai.models.schema import Capability, ModelRequest, ModelResponse, ProviderErrorCode
+from sai.models.schema import (
+    Capability,
+    ModelRequest,
+    ModelResponse,
+    ProviderErrorCode,
+    is_truncated_finish,
+)
 from sai.models.secrets import get_api_key, redact
 
 DEFAULT_BASE_URL = "https://api.openai.com/v1"
@@ -245,6 +251,17 @@ class OpenAIProvider(ModelProvider):
         data = r.json()
         text = _extract_responses_text(data)
         usage = data.get("usage")
+        # REALUSE-CORR-001: the Responses API reports a cut-off as
+        # status="incomplete" with incomplete_details.reason="max_output_tokens",
+        # rather than a finish_reason. Normalize it to the same vocabulary so
+        # the runtime sees one concept regardless of provider.
+        finish_reason = None
+        if data.get("status") == "incomplete":
+            finish_reason = (data.get("incomplete_details") or {}).get("reason")
+            if finish_reason == "max_output_tokens":
+                finish_reason = "length"
+        elif data.get("status") == "completed":
+            finish_reason = "stop"
         return ModelResponse(
             text=text,
             provider=self.name,
@@ -253,6 +270,8 @@ class OpenAIProvider(ModelProvider):
             status="ok",
             latency_ms=latency_ms,
             usage=usage if isinstance(usage, dict) else None,
+            finish_reason=finish_reason,
+            truncated=is_truncated_finish(finish_reason),
             metadata={"api": "openai.responses", "id": data.get("id")},
         )
 

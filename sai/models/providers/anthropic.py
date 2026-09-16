@@ -8,7 +8,13 @@ from typing import Any, Optional
 import httpx
 
 from sai.models.base import ModelProvider
-from sai.models.schema import Capability, ModelRequest, ModelResponse, ProviderErrorCode
+from sai.models.schema import (
+    Capability,
+    ModelRequest,
+    ModelResponse,
+    ProviderErrorCode,
+    is_truncated_finish,
+)
 from sai.models.secrets import get_api_key, redact
 
 ANTHROPIC_API_URL = "https://api.anthropic.com/v1/messages"
@@ -212,6 +218,9 @@ class AnthropicProvider(ModelProvider):
                 text_parts.append(str(block.get("text") or ""))
         text = "".join(text_parts).strip()
         usage = data.get("usage")
+        # REALUSE-CORR-001: Anthropic names the same condition "max_tokens";
+        # is_truncated_finish normalizes both vocabularies.
+        finish_reason = data.get("stop_reason")
         return ModelResponse(
             text=text,
             provider=self.name,
@@ -220,6 +229,8 @@ class AnthropicProvider(ModelProvider):
             status="ok",
             latency_ms=latency_ms,
             usage=usage if isinstance(usage, dict) else None,
+            finish_reason=finish_reason,
+            truncated=is_truncated_finish(finish_reason),
             metadata={"api": "anthropic.messages", "id": data.get("id")},
         )
 

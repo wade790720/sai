@@ -82,5 +82,8 @@
   },
   "code": {
     "plain": "文字"
+  },
+  "response": {
+    "truncated": "回答因長度限制中止"
   }
 }

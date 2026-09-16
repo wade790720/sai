@@ -48,6 +48,13 @@ export function AssistantMessage({
     <div className="sai-msg sai-msg--sai">
       <MarkdownMessage content={message.content} />
 
+      {/* REALUSE-CORR-001 A: the model ran out of output budget mid-answer.
+          One quiet line — the reader needs to know the answer stopped rather
+          than finished, not be interrupted by a card about it. */}
+      {Boolean(message.metadata?.truncated) && (
+        <p className="sai-msg__truncated">{t('response.truncated')}</p>
+      )}
+
       <div className="sai-msg__actions">
         {message.run_id && (
           <button
