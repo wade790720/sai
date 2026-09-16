@@ -102,14 +102,35 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
         self.send_header("Access-Control-Allow-Methods", "GET, POST, PATCH, DELETE, OPTIONS")
         self.send_header("Access-Control-Allow-Headers", "Content-Type")
 
+    def log_error(self, format: str, *args: Any) -> None:  # noqa: A003
+        return
+
+    def handle_one_request(self) -> None:
+        """A client that goes away mid-request is routine, not an error.
+
+        The UI polls /v1/status several times a second while a run is in
+        flight and aborts those requests on navigation or reload, which
+        surfaced here as an unhandled ConnectionAbortedError (WinError 10053)
+        and took the whole runtime down with it.
+        """
+        try:
+            super().handle_one_request()
+        except (ConnectionAbortedError, ConnectionResetError, BrokenPipeError):
+            self.close_connection = True
+
     def _json(self, code: int, payload: dict[str, Any]) -> None:
         body = json.dumps(scrub_secrets(payload), ensure_ascii=False, default=str).encode("utf-8")
-        self.send_response(code)
-        self.send_header("Content-Type", "application/json; charset=utf-8")
-        self._cors()
-        self.send_header("Content-Length", str(len(body)))
-        self.end_headers()
-        self.wfile.write(body)
+        try:
+            self.send_response(code)
+            self.send_header("Content-Type", "application/json; charset=utf-8")
+            self._cors()
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+        except (ConnectionAbortedError, ConnectionResetError, BrokenPipeError):
+            # The caller hung up before we finished writing. Nothing to
+            # recover and nothing to report — just stop using this socket.
+            self.close_connection = True
 
     def _read_json(self) -> dict[str, Any]:
         length = int(self.headers.get("Content-Length") or 0)
