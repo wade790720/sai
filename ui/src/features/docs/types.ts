@@ -125,7 +125,9 @@ export interface LogEntry {
   objective: string
   starting_state?: string
   changes?: unknown[]
-  verification?: unknown[]
+  // Older entries record verification as a list of steps, newer ones as a
+  // single prose sentence. DevelopmentView normalises both on read.
+  verification?: unknown[] | string
   result: 'SUCCESS' | 'PARTIAL' | 'FAILED' | 'ROLLED_BACK' | string
   successes?: unknown[]
   failures?: unknown[]

@@ -14,6 +14,34 @@ import { StatusBadge } from '../components/StatusBadge'
 
 type Filter = 'ALL' | 'SUCCESS' | 'PARTIAL' | 'FAILED' | 'ROLLED_BACK'
 
+/**
+ * Log history is not uniformly shaped.
+ *
+ * `verification` is a list of steps in 36 entries and a single prose sentence
+ * in 17 others, while LogEntry declares it as an array. The panel trusted the
+ * type and called .map() on it, so selecting any of those entries threw and
+ * blanked the whole Development view — including every recent task, which sit
+ * at the top of the timeline.
+ *
+ * Normalising on read is the right place to absorb that: LOG.jsonl is an
+ * append-only record of what actually happened, and rewriting past entries to
+ * suit a renderer would be editing history to fix a display bug.
+ */
+function asList(value: unknown): string[] {
+  if (value === null || value === undefined) return []
+  const items = Array.isArray(value) ? value : [value]
+  return items
+    .map((item) => {
+      if (typeof item === 'string') return item
+      if (item && typeof item === 'object') {
+        const step = item as { command?: string; result?: string }
+        if (step.command) return [step.command, step.result].filter(Boolean).join(': ')
+      }
+      return JSON.stringify(item)
+    })
+    .filter((text) => text.length > 0)
+}
+
 export function DevelopmentView() {
   const bundle = useOutletContext<DocsBundle>()
   const [filter, setFilter] = useState<Filter>('ALL')
@@ -120,60 +148,56 @@ export function DevelopmentView() {
                   <p className="docs-muted">
                     {selected.agent} · {selected.model || '—'}
                   </p>
-                  {selected.changes?.length ? (
+                  {asList(selected.changes).length > 0 && (
                     <>
                       <h4>Changes</h4>
                       <ul>
-                        {selected.changes.map((c, i) => (
-                          <li key={i}>{typeof c === 'string' ? c : JSON.stringify(c)}</li>
+                        {asList(selected.changes).map((c, i) => (
+                          <li key={i}>{c}</li>
                         ))}
                       </ul>
                     </>
-                  ) : null}
-                  {selected.verification?.length ? (
+                  )}
+                  {asList(selected.verification).length > 0 && (
                     <>
                       <h4>Verification</h4>
                       <ul>
-                        {selected.verification.map((v, i) => (
-                          <li key={i}>
-                            {typeof v === 'string'
-                              ? v
-                              : `${(v as { command?: string }).command}: ${(v as { result?: string }).result}`}
-                          </li>
+                        {asList(selected.verification).map((v, i) => (
+                          <li key={i}>{v}</li>
                         ))}
                       </ul>
                     </>
-                  ) : null}
-                  {selected.failures?.length ? (
+                  )}
+                  {asList(selected.failures).length > 0 && (
                     <>
                       <h4>What failed</h4>
                       <ul>
-                        {selected.failures.map((f, i) => (
-                          <li key={i}>{typeof f === 'string' ? f : JSON.stringify(f)}</li>
+                        {asList(selected.failures).map((f, i) => (
+                          <li key={i}>{f}</li>
                         ))}
                       </ul>
                     </>
-                  ) : null}
-                  {selected.lessons?.length ? (
+                  )}
+                  {asList(selected.lessons).length > 0 && (
                     <>
                       <h4>Lessons</h4>
                       <ul>
-                        {selected.lessons.map((l, i) => (
-                          <li key={i}>{typeof l === 'string' ? l : JSON.stringify(l)}</li>
+                        {asList(selected.lessons).map((l, i) => (
+                          <li key={i}>{l}</li>
                         ))}
                       </ul>
                     </>
-                  ) : null}
-                  {selected.technical_debt?.length ? (
+                  )}
+                  {asList(selected.technical_debt).length > 0 && (
                     <>
                       <h4>Technical debt</h4>
                       <ul>
-                        {selected.technical_debt.map((t, i) => (
-                          <li key={i}>{typeof t === 'string' ? t : JSON.stringify(t)}</li>
+                        {asList(selected.technical_debt).map((t, i) => (
+                          <li key={i}>{t}</li>
                         ))}
                       </ul>
                     </>
-                  ) : null}
+                  )}
                   {selected.next_action && (
                     <>
                       <h4>Next</h4>
