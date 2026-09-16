@@ -1,5 +1,7 @@
 import {
   Background,
+  MarkerType,
+  Position,
   ReactFlow,
   ReactFlowProvider,
   type Edge,
@@ -10,17 +12,31 @@ import { useMemo, useState } from 'react'
 import type { DocsBundle } from '../types'
 import { StatusBadge } from './StatusBadge'
 
-const FLOW = [
-  'perception',
-  'world-state',
-  'universe-router',
-  'universes',
-  'decision-orchestrator',
-  'interrupt-manager',
-  'user',
-  'learning-engine',
-  'memory-manager',
-]
+/**
+ * The cognitive loop as a staged left-to-right flow (DOCS-003 visual pass).
+ *
+ * The previous version placed nodes on an `i % 3` grid and chained edges
+ * through that grid in array order, so the connections crossed the canvas as
+ * spaghetti and carried no meaning. Position now encodes which stage of the
+ * loop a module belongs to, and every edge is a real hand-off.
+ */
+const STAGES = [
+  { key: 'sense', x: 0, members: ['perception'] },
+  { key: 'model', x: 176, members: ['world-state'] },
+  { key: 'route', x: 352, members: ['universe-router', 'universes'] },
+  { key: 'decide', x: 528, members: ['decision-orchestrator', 'interrupt-manager'] },
+  { key: 'act', x: 704, members: ['user'] },
+  { key: 'learn', x: 880, members: ['learning-engine', 'memory-manager'] },
+] as const
+
+const STAGE_LABEL: Record<string, string> = {
+  sense: 'Sense',
+  model: 'Model',
+  route: 'Route',
+  decide: 'Decide',
+  act: 'Act',
+  learn: 'Learn',
+}
 
 const LABELS: Record<string, string> = {
   perception: 'Perception',
@@ -34,6 +50,35 @@ const LABELS: Record<string, string> = {
   'memory-manager': 'Memory',
 }
 
+/** Hand-offs between stages, plus the one feedback edge that closes the loop. */
+const LINKS: Array<[string, string, 'flow' | 'branch' | 'feedback']> = [
+  ['perception', 'world-state', 'flow'],
+  ['world-state', 'universe-router', 'flow'],
+  ['universe-router', 'universes', 'branch'],
+  ['universe-router', 'decision-orchestrator', 'flow'],
+  ['decision-orchestrator', 'interrupt-manager', 'branch'],
+  ['decision-orchestrator', 'user', 'flow'],
+  ['user', 'learning-engine', 'flow'],
+  ['learning-engine', 'memory-manager', 'branch'],
+  ['memory-manager', 'decision-orchestrator', 'feedback'],
+]
+
+/** Restrained status tints. The word always travels with the colour. */
+const STATUS_TINT: Record<string, string> = {
+  verified: '#8aa596',
+  partial: '#b8a481',
+  'exists-unverified': '#b8a481',
+  prototype: '#8fa8b8',
+  planned: '#6f7878',
+  'not-implemented': '#6f7878',
+}
+
+function statusTint(status?: string): string {
+  return STATUS_TINT[String(status || '').toLowerCase()] || '#6f7878'
+}
+
+const NODE_W = 146
+
 export function ArchitectureGraph({
   bundle,
   mode,
@@ -43,46 +88,108 @@ export function ArchitectureGraph({
 }) {
   const [selected, setSelected] = useState<string | null>('world-state')
 
+  const positions = useMemo(() => {
+    const map = new Map<string, { x: number; y: number }>()
+    for (const stage of STAGES) {
+      // Centre each stage vertically so the flow reads along one spine.
+      const span = (stage.members.length - 1) * 92
+      stage.members.forEach((id, i) => {
+        map.set(id, { x: stage.x, y: 108 - span / 2 + i * 92 })
+      })
+    }
+    return map
+  }, [])
+
   const { nodes, edges } = useMemo(() => {
-    const ns: Node[] = FLOW.map((id, i) => {
+    const ns: Node[] = []
+
+    // Stage captions, as unselectable nodes: they name the loop in place
+    // instead of forcing the reader to cross-reference a legend.
+    for (const stage of STAGES) {
+      ns.push({
+        id: `stage-${stage.key}`,
+        position: { x: stage.x, y: -10 },
+        selectable: false,
+        draggable: false,
+        data: { label: STAGE_LABEL[stage.key] },
+        className: 'docs-arch__stage',
+        style: { width: NODE_W },
+      })
+    }
+
+    for (const [id, pos] of positions) {
       const sys = bundle.state.systems[id]
-      const status = mode === 'live' ? sys?.status ?? (id === 'user' ? 'verified' : 'planned') : 'verified'
-      return {
+      const status =
+        mode === 'live' ? sys?.status ?? (id === 'user' ? 'verified' : 'planned') : 'verified'
+      const dimmed = Boolean(selected) && selected !== id
+      ns.push({
         id,
-        position: { x: 40 + (i % 3) * 180, y: 30 + Math.floor(i / 3) * 110 },
-        data: { label: LABELS[id] ?? id, status },
+        position: pos,
+        draggable: false,
+        sourcePosition: Position.Right,
+        targetPosition: Position.Left,
+        data: {
+          // A ReactNode label keeps name and status on separate lines. The
+          // old template string joined them with \n, which HTML collapses —
+          // hence the unreadable "Perception partial".
+          label: (
+            <span className="docs-archnode">
+              <span className="docs-archnode__name">{LABELS[id] ?? id}</span>
+              {mode === 'live' && status && (
+                <span className="docs-archnode__status">
+                  <span
+                    className="docs-archnode__dot"
+                    style={{ background: statusTint(status) }}
+                    aria-hidden
+                  />
+                  {status}
+                </span>
+              )}
+            </span>
+          ),
+        },
+        className: `docs-archnode-shell${selected === id ? ' is-selected' : ''}`,
         style: {
-          background: 'rgba(8,11,11,0.92)',
-          border: '1px solid rgba(227,232,235,0.1)',
-          borderRadius: 10,
-          padding: 10,
-          color: '#E3E8EB',
-          fontSize: 12,
-          width: 150,
-          opacity: selected && selected !== id ? 0.35 : 1,
+          width: NODE_W,
+          opacity: dimmed ? 0.42 : 1,
+          borderLeftColor: statusTint(status),
+        },
+      })
+    }
+
+    const es: Edge[] = LINKS.map(([source, target, kind]) => {
+      const active = selected === source || selected === target
+      const feedback = kind === 'feedback'
+      return {
+        id: `e-${source}-${target}`,
+        source,
+        target,
+        // The return path runs right-to-left across three stages. With the
+        // handles now on the sides, smoothstep routes it as a clean channel
+        // under the spine instead of a diagonal through the middle.
+        type: feedback ? 'smoothstep' : 'default',
+        pathOptions: feedback ? { borderRadius: 14, offset: 26 } : undefined,
+        zIndex: feedback ? 0 : 1,
+        style: {
+          stroke: active
+            ? 'rgba(200, 212, 212, 0.62)'
+            : feedback
+              ? 'rgba(184, 164, 129, 0.30)'
+              : 'rgba(227, 232, 235, 0.16)',
+          strokeWidth: active ? 1.6 : 1,
+          strokeDasharray: feedback ? '5 4' : undefined,
+        },
+        markerEnd: {
+          type: MarkerType.ArrowClosed,
+          width: 13,
+          height: 13,
+          color: active ? 'rgba(200,212,212,0.62)' : 'rgba(227,232,235,0.22)',
         },
       }
     })
-    const es: Edge[] = FLOW.slice(0, -1).map((id, i) => ({
-      id: `e-${id}-${FLOW[i + 1]}`,
-      source: id,
-      target: FLOW[i + 1],
-      style: {
-        stroke:
-          selected === id || selected === FLOW[i + 1]
-            ? 'rgba(143,170,165,0.7)'
-            : 'rgba(227,232,235,0.14)',
-      },
-    }))
-    // memory feedback edge
-    es.push({
-      id: 'e-memory-decision',
-      source: 'memory-manager',
-      target: 'decision-orchestrator',
-      style: { stroke: 'rgba(168,152,120,0.35)', strokeDasharray: '4 4' },
-    })
+
     return { nodes: ns, edges: es }
-  }, [bundle, mode, selected])
+  }, [bundle, mode, selected, positions])
 
   const detail = selected
     ? {
@@ -98,24 +205,21 @@ export function ArchitectureGraph({
       <div className="docs-arch__canvas">
         <ReactFlowProvider>
           <ReactFlow
-            nodes={nodes.map((n) => ({
-              ...n,
-              data: {
-                ...n.data,
-                label: `${String(n.data.label)}${mode === 'live' && n.data.status ? `\n${n.data.status}` : ''}`,
-              },
-            }))}
+            nodes={nodes}
             edges={edges}
             fitView
+            fitViewOptions={{ padding: 0.08 }}
             nodesDraggable={false}
             nodesConnectable={false}
             proOptions={{ hideAttribution: true }}
-            onNodeClick={(_, n) => setSelected(n.id)}
+            onNodeClick={(_, n) => {
+              if (!n.id.startsWith('stage-')) setSelected(n.id)
+            }}
             onPaneClick={() => setSelected(null)}
-            minZoom={0.5}
-            maxZoom={1.4}
+            minZoom={0.55}
+            maxZoom={1.3}
           >
-            <Background gap={24} color="rgba(227,232,235,0.04)" />
+            <Background gap={26} size={1} color="rgba(227,232,235,0.035)" />
           </ReactFlow>
         </ReactFlowProvider>
       </div>

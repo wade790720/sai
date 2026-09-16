@@ -303,9 +303,12 @@
 
 .docs-arch {
   display: grid;
-  grid-template-columns: 1fr 280px;
+  /* Full-width canvas with the detail beneath. Side-by-side forced a
+     six-stage flow into ~550px, which meant rendering it at half scale —
+     the labels became unreadable, which is the whole point of the diagram. */
+  grid-template-columns: minmax(0, 1fr);
   gap: 14px;
-  min-height: 420px;
+  min-height: 0;
 }
 
 @media (max-width: 900px) {
@@ -673,4 +676,456 @@
     position: static;
     max-height: none;
   }
+}
+
+/* =========================================================================
+   DOCS-003 visual pass — align the portal with the product's aesthetic.
+
+   Same restrained system as Home and Knowledge: a lifted near-black ground,
+   neutral inks, hairline rules, and semantic colour reserved for status.
+   ========================================================================= */
+
+.docs-shell {
+  --docs-env: #0b0d0e;
+  --docs-ink: #e6eaea;
+  --docs-ink-2: #a8b0b0;
+  --docs-ink-3: #6f7878;
+  --docs-rule: rgba(255, 255, 255, 0.07);
+  --docs-rule-soft: rgba(255, 255, 255, 0.045);
+  --docs-wash: rgba(255, 255, 255, 0.028);
+
+  --docs-sage: #8aa596;
+  --docs-sand: #b8a481;
+  --docs-cool: #8fa8b8;
+
+  background: var(--docs-env);
+  color: var(--docs-ink);
+}
+
+/* --- header: was cramped and competing with the content ------------------- */
+
+.docs-shell__header {
+  padding: 18px 28px 0;
+  border-bottom: none;
+}
+
+.docs-shell__header h1 {
+  margin: 10px 0 4px;
+  font-size: 22px;
+  font-weight: 450;
+  letter-spacing: -0.012em;
+  color: var(--docs-ink);
+}
+
+.docs-shell__header .docs-muted {
+  max-width: 68ch;
+  line-height: 1.65;
+  color: var(--docs-ink-3);
+}
+
+/* --- tabs: quieter, with a real active state ------------------------------ */
+
+.docs-shell__nav {
+  gap: 2px;
+  padding: 0 28px;
+  border-bottom: 1px solid var(--docs-rule-soft);
+}
+
+.docs-shell__nav a,
+.docs-shell__nav button {
+  padding: 9px 12px;
+  border: none;
+  border-bottom: 1px solid transparent;
+  border-radius: 0;
+  background: transparent;
+  color: var(--docs-ink-3);
+  font-size: 13px;
+  letter-spacing: 0.01em;
+  transition:
+    color var(--sai-dur-fast) var(--sai-ease),
+    border-color var(--sai-dur-fast) var(--sai-ease);
+}
+
+.docs-shell__nav a:hover,
+.docs-shell__nav button:hover {
+  color: var(--docs-ink-2);
+}
+
+.docs-shell__nav a.is-active,
+.docs-shell__nav a.active,
+.docs-shell__nav button.is-active {
+  color: var(--docs-ink);
+  border-bottom-color: rgba(200, 212, 212, 0.45);
+  background: transparent;
+}
+
+/* --- reading rhythm ------------------------------------------------------- */
+
+.docs-view {
+  padding: 30px 28px 72px;
+  max-width: 1180px;
+}
+
+.docs-view h2 {
+  margin: 0 0 6px;
+  font-size: 24px;
+  font-weight: 450;
+  letter-spacing: -0.014em;
+}
+
+.docs-view h3 {
+  font-size: 14px;
+  font-weight: 500;
+  letter-spacing: 0.02em;
+  color: var(--docs-ink-2);
+}
+
+.docs-panel > h3,
+.docs-view h4 {
+  font-size: 11.5px;
+  font-weight: 500;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--docs-ink-3);
+}
+
+.docs-muted {
+  color: var(--docs-ink-3);
+  line-height: 1.7;
+}
+
+.docs-mt {
+  margin-top: 22px;
+}
+
+/* --- rows: were reading as a database dump -------------------------------- */
+
+.docs-kv > div,
+.docs-list > li {
+  padding: 10px 2px;
+  border-bottom: 1px solid var(--docs-rule-soft);
+  font-size: 13.5px;
+}
+
+.docs-kv > div:last-child,
+.docs-list > li:last-child {
+  border-bottom: none;
+}
+
+/* --- status: inline mark, not a saturated console pill -------------------- */
+
+.docs-badge,
+.docs-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 1px 8px;
+  border: 1px solid var(--docs-rule);
+  border-radius: 999px;
+  background: transparent;
+  font-size: 11px;
+  letter-spacing: 0.02em;
+  color: var(--docs-ink-3);
+}
+
+.docs-badge.is-verified,
+.docs-status.is-verified {
+  color: color-mix(in srgb, var(--docs-sage) 78%, var(--docs-ink-2));
+  border-color: color-mix(in srgb, var(--docs-sage) 26%, transparent);
+}
+
+.docs-badge.is-partial,
+.docs-status.is-partial,
+.docs-badge.is-exists-unverified {
+  color: color-mix(in srgb, var(--docs-sand) 74%, var(--docs-ink-2));
+  border-color: color-mix(in srgb, var(--docs-sand) 24%, transparent);
+}
+
+.docs-badge.is-prototype {
+  color: color-mix(in srgb, var(--docs-cool) 72%, var(--docs-ink-2));
+  border-color: color-mix(in srgb, var(--docs-cool) 24%, transparent);
+}
+
+/* --- architecture canvas -------------------------------------------------- */
+
+.docs-arch__canvas {
+  height: clamp(280px, 34vh, 340px);
+  border: 1px solid var(--docs-rule-soft);
+  border-radius: 12px;
+  background: rgba(0, 0, 0, 0.22);
+  overflow: hidden;
+}
+
+/* Stage captions sit above the spine and must not look clickable. */
+.docs-arch__stage,
+.react-flow__node.docs-arch__stage {
+  background: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+  color: var(--docs-ink-3) !important;
+  font-size: 10.5px !important;
+  font-weight: 500;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  cursor: default !important;
+  pointer-events: none;
+}
+
+.react-flow__node.docs-archnode-shell {
+  padding: 0;
+  border: 1px solid var(--docs-rule);
+  /* Status also reads as a coloured edge on the leading border, so the
+     distinction survives even at a zoom where the label is unreadable. */
+  border-left-width: 2px;
+  border-radius: 9px;
+  background: rgba(14, 18, 20, 0.94);
+  box-shadow: none;
+  color: var(--docs-ink);
+  font-family: var(--sai-font);
+  transition:
+    border-color var(--sai-dur-fast) var(--sai-ease),
+    background var(--sai-dur-fast) var(--sai-ease);
+}
+
+.react-flow__node.docs-archnode-shell:hover {
+  background: rgba(20, 25, 27, 0.96);
+}
+
+.react-flow__node.docs-archnode-shell.is-selected {
+  border-color: rgba(200, 212, 212, 0.4);
+  background: rgba(22, 28, 30, 0.97);
+}
+
+.docs-archnode {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 9px 11px;
+  text-align: left;
+}
+
+.docs-archnode__name {
+  font-size: 13px;
+  font-weight: 450;
+  line-height: 1.3;
+  color: var(--docs-ink);
+}
+
+.docs-archnode__status {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 10.5px;
+  letter-spacing: 0.04em;
+  color: var(--docs-ink-3);
+}
+
+.docs-archnode__dot {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  flex: 0 0 auto;
+}
+
+/* xyflow draws connection handles by default; this graph is not editable. */
+.docs-arch .react-flow__handle {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.docs-arch__detail {
+  display: grid;
+  grid-template-columns: minmax(180px, 240px) minmax(0, 1fr);
+  align-items: start;
+  gap: 8px 22px;
+  padding: 14px 18px;
+  border: 1px solid var(--docs-rule-soft);
+  border-radius: 12px;
+  background: var(--docs-wash);
+}
+
+.docs-arch__detail > h3 {
+  grid-column: 1;
+  grid-row: 1;
+  margin: 0 0 6px;
+  font-size: 15px;
+  font-weight: 450;
+  color: var(--docs-ink);
+}
+
+.docs-arch__detail > .docs-badge,
+.docs-arch__detail > .docs-status,
+.docs-arch__detail > span {
+  grid-column: 1;
+  grid-row: 2;
+  justify-self: start;
+}
+
+.docs-arch__detail p {
+  grid-column: 2;
+  grid-row: auto;
+  margin: 0;
+  max-width: 78ch;
+  font-size: 13px;
+  line-height: 1.72;
+  color: var(--docs-ink-2);
+}
+
+.docs-arch__detail p + p {
+  margin-top: 8px;
+}
+
+@media (max-width: 720px) {
+  .docs-arch__detail {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .docs-arch__detail h3,
+  .docs-arch__detail p {
+    grid-column: 1;
+  }
+}
+
+/* --- toolbar / toggle ----------------------------------------------------- */
+
+.docs-toolbar {
+  margin-bottom: 4px;
+}
+
+.docs-toggle button {
+  padding: 4px 11px;
+  border: 1px solid var(--docs-rule-soft);
+  background: transparent;
+  color: var(--docs-ink-3);
+  font-size: 11px;
+  letter-spacing: 0.08em;
+}
+
+.docs-toggle button.is-active {
+  color: var(--docs-ink);
+  border-color: var(--docs-rule);
+  background: var(--docs-wash);
+}
+
+/* --- narrow viewports ----------------------------------------------------- */
+
+@media (max-width: 860px) {
+  .docs-header,
+  .docs-shell__nav {
+    padding-left: 16px;
+    padding-right: 16px;
+  }
+  .docs-view {
+    padding: 22px 16px 56px;
+  }
+  .docs-arch__canvas {
+    height: 320px;
+  }
+}
+
+/* --- handbook prose (DOCS-003 visual pass) --------------------------------
+   The article inherited a global list reset, so every handbook page rendered
+   ul/ol items as bare lines with no marker and no indent. Prose rhythm is
+   also set for CJK, which needs more leading than Latin at the same size. */
+
+.handbook__article {
+  font-size: 14.5px;
+  line-height: 1.85;
+  color: var(--docs-ink-2, #a8b0b0);
+}
+
+.handbook__article > * + * {
+  margin-top: 14px;
+}
+
+.handbook__article p {
+  margin: 0 0 14px;
+  max-width: 76ch;
+}
+
+.handbook__article strong {
+  font-weight: 600;
+  color: var(--docs-ink, #e6eaea);
+}
+
+.handbook__article ul,
+.handbook__article ol {
+  margin: 0 0 16px;
+  padding-left: 1.45em;
+  max-width: 76ch;
+}
+
+.handbook__article ul {
+  list-style: disc;
+}
+
+.handbook__article ol {
+  list-style: decimal;
+}
+
+.handbook__article li {
+  margin: 0 0 7px;
+  padding-left: 2px;
+}
+
+.handbook__article li::marker {
+  color: var(--docs-ink-3, #6f7878);
+}
+
+.handbook__article li > ul,
+.handbook__article li > ol {
+  margin: 7px 0 0;
+}
+
+.handbook__article h1 {
+  letter-spacing: -0.015em;
+}
+
+.handbook__article h2 {
+  margin-top: 40px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--docs-rule-soft, rgba(255, 255, 255, 0.045));
+  letter-spacing: -0.008em;
+}
+
+.handbook__article h3 {
+  margin-top: 26px;
+}
+
+.handbook__article hr {
+  margin: 30px 0;
+  border: none;
+  border-top: 1px solid var(--docs-rule-soft, rgba(255, 255, 255, 0.045));
+}
+
+.handbook__article a {
+  color: var(--docs-ink-2, #a8b0b0);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  text-decoration-color: rgba(255, 255, 255, 0.22);
+}
+
+.handbook__article a:hover {
+  color: var(--docs-ink, #e6eaea);
+  text-decoration-color: currentColor;
+}
+
+/* Inline code should read as a token, not as body text. */
+.handbook__article :not(pre) > code {
+  padding: 1px 5px;
+  border: 1px solid var(--docs-rule, rgba(255, 255, 255, 0.07));
+  border-radius: 5px;
+  background: rgba(255, 255, 255, 0.05);
+  font-family: var(--sai-mono);
+  font-size: 0.9em;
+  color: var(--docs-ink, #e6eaea);
+}
+
+.handbook__article blockquote {
+  max-width: 76ch;
+}
+
+.handbook__article table {
+  display: block;
+  max-width: 100%;
+  overflow-x: auto;
 }
