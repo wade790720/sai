@@ -290,3 +290,34 @@ def test_rename_thread_normalises_and_rejects_empty(tmp_path: Path) -> None:
     # Renaming must not disturb the transcript or its ordering.
     messages = core.list_thread_messages(thread["id"]) or []
     assert [m["role"] for m in messages] == ["USER", "ASSISTANT"]
+
+
+def test_empty_threads_never_appear_in_history(tmp_path: Path) -> None:
+    """A thread with no messages is not a conversation the user had.
+
+    Anything that calls create_thread — the API, a retry, a stress test —
+    must not be able to fill the history with identical "New conversation"
+    rows. Only a first message makes a thread real.
+    """
+    core = _build_core(_dirs(tmp_path))
+
+    for _ in range(5):
+        core.conversations.create_thread(workspace_id=core.workspace_id)
+    assert core.list_threads() == []
+
+    # Diagnostics can still see them; the UI path cannot.
+    assert len(core.list_threads(include_empty=True)) == 5
+
+    _, thread = core.chat(SaiRequest(input="now it is a real conversation"))
+    listed = core.list_threads()
+    assert [t["id"] for t in listed] == [thread["id"]]
+    assert listed[0]["message_count"] == 2
+
+    # Filtering must not shrink a requested page below what is available.
+    for i in range(4):
+        core.chat(SaiRequest(input=f"another conversation {i}"))
+    for _ in range(10):
+        core.conversations.create_thread(workspace_id=core.workspace_id)
+    page = core.list_threads(limit=3)
+    assert len(page) == 3
+    assert all(t["message_count"] > 0 for t in page)

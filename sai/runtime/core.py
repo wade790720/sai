@@ -814,14 +814,32 @@ class SaiCore:
         self._emit_state(RuntimeState.IDLE, event="thread_created")
         return thread.to_safe_dict()
 
-    def list_threads(self, *, status: Optional[str] = None, limit: int = 50) -> list[dict[str, Any]]:
+    def list_threads(
+        self, *, status: Optional[str] = None, limit: int = 50, include_empty: bool = False
+    ) -> list[dict[str, Any]]:
+        """Conversations that actually contain something.
+
+        A thread with no messages is not a conversation the user had — it is
+        an artifact of something having called create_thread. Listing those
+        turns the history into a pile of identical "New conversation" rows,
+        so an empty thread stays out of the list until it has a first message
+        (the behaviour people expect from every other chat product).
+
+        `include_empty` exists for diagnostics; the UI never asks for it.
+        """
+        # Over-fetch so filtering empties cannot silently shrink a full page.
         threads = self.conversations.list_threads(
-            workspace_id=self.workspace_id, status=status, limit=limit
+            workspace_id=self.workspace_id, status=status, limit=limit * 4 if limit else limit
         )
-        return [
-            {**t.to_safe_dict(), "message_count": self.conversations.message_count(t.id)}
-            for t in threads
-        ]
+        out: list[dict[str, Any]] = []
+        for t in threads:
+            count = self.conversations.message_count(t.id)
+            if count == 0 and not include_empty:
+                continue
+            out.append({**t.to_safe_dict(), "message_count": count})
+            if limit and len(out) >= limit:
+                break
+        return out
 
     def get_thread(self, thread_id: str, *, include_messages: bool = True) -> Optional[dict[str, Any]]:
         thread = self._visible_thread(thread_id)
