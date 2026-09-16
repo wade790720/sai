@@ -6,6 +6,10 @@
 > 人類可讀手冊：[`docs/handbook/`](./handbook/)  
 > 活文件系統 UI：Sai 應用程式 `/docs` → **手冊**
 
+> 🧭 **提出重大產品能力之前，先讀 [核心憲章 Core Charter](./handbook/01-vision/core-charter.md)。**
+> 它保存 Sai 為什麼存在、是什麼、以及什麼不該被做。
+> 一般的程式修正、重構與 bug fix 不需要。
+
 ---
 
 ## 從這裡開始（約 5 分鐘）
@@ -17,6 +21,7 @@
 
 ## 想看願景
 
+- [**核心憲章 Core Charter**](./handbook/01-vision/core-charter.md) ← 產品初衷、邊界與治理
 - [願景總覽](./handbook/01-vision/vision.md)
 - [信念與動機](./handbook/01-vision/beliefs.md)
 - [未來：Cognitive Economy（非 MVP）](./handbook/01-vision/future-cognitive-economy.md)

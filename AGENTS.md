@@ -10,6 +10,12 @@ Sai documentation is a **Living Documentation System**:
 
 Never treat the visual portal or Markdown prose as the sole source of truth.
 
+**Before proposing a major product capability**, read the
+[Core Charter](docs/handbook/01-vision/core-charter.md) — the product's
+purpose, boundaries, self-evolution limits and feature decision filter. It is
+narrative, not machine truth, and it does **not** apply to ordinary bug fixes,
+refactors or implementation work whose contracts are unchanged.
+
 ---
 
 ## Before ANY implementation task

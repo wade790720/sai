@@ -1,5 +1,7 @@
 # 願景總覽
 
+> 核心初衷、邊界與開發治理：[核心憲章 Core Charter](./core-charter.md)。
+
 **狀態標籤：** FUTURE / DESIGNED 與 CURRENT 必須分開讀
 
 ## 願景（意圖成為什麼）

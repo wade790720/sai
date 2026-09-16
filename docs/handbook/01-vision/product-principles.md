@@ -2,6 +2,9 @@
 
 來源：`docs/source/SPEC.yaml` principles + ADR。完整原文以 SPEC 為準。
 
+> 這些原則背後的「為什麼」，以及功能決策過濾器與反目標，見
+> [核心憲章 Core Charter](./core-charter.md)。
+
 | 原則 | 白話 |
 |------|------|
 | Model Independence | 不綁單一廠商模型 |
