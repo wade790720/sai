@@ -156,15 +156,18 @@
   color: var(--sai-text-secondary);
 }
 
-/* MAP lens */
+/* MAP lens — orbit diagram */
 .scene-map {
   position: relative;
   flex: 1;
-  min-height: 320px;
-  border: 1px solid var(--sai-border);
-  border-radius: 12px;
+  min-height: 340px;
+  border: 1px solid var(--sai-hairline);
+  border-radius: 14px;
   overflow: hidden;
-  background: radial-gradient(ellipse 60% 50% at 50% 45%, rgba(143, 170, 165, 0.05), transparent 70%);
+  background:
+    radial-gradient(ellipse 46% 42% at 50% 50%, rgba(124, 147, 255, 0.05), transparent 72%),
+    radial-gradient(ellipse 90% 80% at 50% 50%, rgba(143, 170, 165, 0.035), transparent 76%),
+    var(--sai-bg);
 }
 
 .scene-map .react-flow {
@@ -175,37 +178,100 @@
   font-family: var(--sai-font);
 }
 
-.scene-edge__label {
-  font-size: 9px;
-  fill: var(--sai-muted);
-  font-family: var(--sai-mono);
+/* React Flow draws a visible dot per handle by default; here the handles are
+   only routing anchors, so they stay invisible. */
+.scene-map .sai-handle {
+  opacity: 0;
+  width: 1px;
+  height: 1px;
+  min-width: 0;
+  min-height: 0;
+  border: 0;
+  background: transparent;
+  pointer-events: none;
 }
 
-.scene-node-center {
+/* --- edges --- */
+.scene-edge {
+  stroke: rgba(227, 232, 235, 0.26);
+  stroke-width: 1.1;
+  transition:
+    stroke var(--sai-dur) var(--sai-ease),
+    stroke-width var(--sai-dur) var(--sai-ease);
+}
+
+.scene-edge--spoke {
+  stroke: rgba(227, 232, 235, 0.09);
+  stroke-width: 1;
+  stroke-dasharray: 3 5;
+}
+
+.scene-edge.is-active {
+  stroke: rgba(155, 229, 218, 0.62);
+  stroke-width: 1.5;
+}
+
+.scene-edge--spoke.is-active {
+  stroke: rgba(155, 229, 218, 0.3);
+}
+
+.scene-edge__label {
+  position: absolute;
+  pointer-events: none;
+  font-family: var(--sai-mono);
+  font-size: 9px;
+  letter-spacing: 0.06em;
+  color: var(--sai-text-secondary);
+  /* A plate, so a label never has to compete with the line it sits on. */
+  background: rgba(6, 9, 10, 0.88);
+  border: 1px solid var(--sai-hairline);
+  border-radius: 4px;
+  padding: 2px 6px;
+  white-space: nowrap;
+  transition:
+    color var(--sai-dur) var(--sai-ease),
+    border-color var(--sai-dur) var(--sai-ease);
+}
+
+.scene-edge__label.is-active {
+  color: var(--sai-accent-soft);
+  border-color: rgba(155, 229, 218, 0.28);
+}
+
+/* --- the scene's own identity, at the centre --- */
+.scene-core {
   position: relative;
-  width: 120px;
-  height: 120px;
+  width: 128px;
+  height: 128px;
   display: grid;
   place-items: center;
 }
 
-.scene-node-center__ring {
+.scene-core__halo {
+  position: absolute;
+  inset: -34px;
+  border-radius: 999px;
+  background: radial-gradient(circle, rgba(124, 147, 255, 0.11), transparent 66%);
+  pointer-events: none;
+}
+
+.scene-core__ring {
   position: absolute;
   inset: 0;
   border-radius: 999px;
-  border: 1px solid rgba(143, 170, 165, 0.3);
+  border: 1px solid rgba(179, 192, 255, 0.16);
 }
 
-.scene-node-center__ring--inner {
-  inset: 16px;
-  border-color: rgba(143, 170, 165, 0.18);
+.scene-core__ring--inner {
+  inset: 15px;
+  border-color: rgba(179, 192, 255, 0.09);
 }
 
-.scene-node-center__body {
+.scene-core__body {
   position: relative;
   z-index: 1;
-  width: 84px;
-  height: 84px;
+  width: 94px;
+  height: 94px;
   border-radius: 999px;
   display: flex;
   flex-direction: column;
@@ -214,108 +280,162 @@
   gap: 3px;
   text-align: center;
   padding: 4px;
-  background: radial-gradient(circle at 40% 35%, #121616, #080b0b 70%);
-  border: 1px solid rgba(143, 170, 165, 0.45);
-  box-shadow: 0 0 26px rgba(143, 170, 165, 0.08);
+  /* Backlit glass, same read as the Home sphere: lit from above-left, sitting
+     in its own glow rather than outlined on flat black. */
+  background:
+    radial-gradient(circle at 38% 30%, rgba(200, 210, 235, 0.14), transparent 58%),
+    radial-gradient(circle at 50% 50%, #14181d, #070a0b 72%);
+  border: 1px solid rgba(179, 192, 255, 0.3);
+  box-shadow:
+    0 0 34px rgba(124, 147, 255, 0.1),
+    inset 0 1px 0 rgba(255, 255, 255, 0.05);
 }
 
-.scene-node-center__label {
+.scene-core__label {
   font-family: var(--sai-mono);
-  font-size: 10px;
+  font-size: 11px;
+  line-height: 1.3;
   letter-spacing: 0.08em;
   color: var(--sai-text);
+  /* Two-word scene names ("Coding Universe") wrap; keep them off the rim. */
+  max-width: 82px;
 }
 
-.scene-node-center__sub {
-  font-size: 8px;
+.scene-core__sub {
+  font-size: 8.5px;
+  letter-spacing: 0.04em;
   color: var(--sai-muted);
 }
 
-.scene-node-child {
+/* --- children on the ring --- */
+.scene-node {
+  --node-status: var(--sai-neutral);
+  --node-accent: var(--sai-system);
   position: relative;
+  box-sizing: border-box;
+  width: 182px;
+  height: 48px;
   display: flex;
   align-items: center;
-  gap: 8px;
-  min-width: 96px;
-  padding: 7px 12px;
+  gap: 9px;
+  padding: 0 11px 0 12px;
   border-radius: 10px;
-  background: rgba(10, 12, 14, 0.9);
-  border: 1px solid var(--sai-border);
   cursor: pointer;
+  background:
+    linear-gradient(180deg, rgba(20, 24, 27, 0.94), rgba(11, 14, 16, 0.94));
+  border: 1px solid var(--sai-hairline);
+  /* Status lives on the leading edge, where it survives any zoom that makes
+     the label itself unreadable. */
+  border-left: 2px solid var(--node-status);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45);
+  transition:
+    border-color var(--sai-dur) var(--sai-ease),
+    box-shadow var(--sai-dur) var(--sai-ease),
+    transform var(--sai-dur) var(--sai-ease);
 }
 
-.scene-node-child__dot {
+.scene-node.accent-memory {
+  --node-accent: var(--sai-memory);
+}
+.scene-node.accent-universe {
+  --node-accent: var(--sai-universe);
+}
+.scene-node.accent-cognition {
+  --node-accent: var(--sai-sem-cognition);
+}
+.scene-node.accent-neutral {
+  --node-accent: var(--sai-neutral);
+}
+
+.scene-node__dot {
   width: 6px;
   height: 6px;
   border-radius: 999px;
-  background: var(--sai-system);
   flex-shrink: 0;
+  background: var(--node-accent);
+  box-shadow: 0 0 8px color-mix(in srgb, var(--node-accent) 55%, transparent);
 }
 
-.scene-node-child.accent-memory .scene-node-child__dot {
-  background: var(--sai-memory);
-}
-.scene-node-child.accent-universe .scene-node-child__dot {
-  background: var(--sai-universe);
-}
-.scene-node-child.accent-alert .scene-node-child__dot {
-  background: var(--sai-alert);
-}
-
-.scene-node-child__text {
+.scene-node__text {
   display: flex;
   flex-direction: column;
-  line-height: 1.25;
+  gap: 2px;
+  min-width: 0;
+  line-height: 1.2;
 }
 
-.scene-node-child__label {
-  font-size: 12px;
+.scene-node__label {
+  font-size: 13px;
   color: var(--sai-text);
   white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
-.scene-node-child__type {
+.scene-node__type {
+  font-family: var(--sai-mono);
   font-size: 9px;
+  letter-spacing: 0.05em;
   color: var(--sai-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
-.scene-node-child__enter-hint {
-  position: absolute;
-  top: 4px;
-  right: 6px;
-  font-size: 9px;
+/* Enterable children get an affordance instead of a bare glyph in the corner. */
+.scene-node__enter {
+  margin-left: auto;
+  flex-shrink: 0;
+  font-size: 15px;
+  line-height: 1;
+  color: var(--sai-muted);
+  transition:
+    color var(--sai-dur) var(--sai-ease),
+    transform var(--sai-dur) var(--sai-ease);
+}
+
+.scene-node.is-enterable:hover {
+  border-color: rgba(155, 229, 218, 0.3);
+  box-shadow:
+    0 8px 24px rgba(0, 0, 0, 0.5),
+    0 0 0 1px rgba(155, 229, 218, 0.1);
+  transform: translateY(-1px);
+}
+
+.scene-node.is-enterable:hover .scene-node__enter {
   color: var(--sai-accent);
-  opacity: 0.6;
+  transform: translateX(2px);
 }
 
-.scene-node-child.is-selected {
-  border-color: rgba(169, 188, 184, 0.7);
-  box-shadow: 0 0 0 1px rgba(143, 170, 165, 0.18);
+.scene-node.is-selected {
+  border-color: rgba(155, 229, 218, 0.42);
+  box-shadow:
+    0 8px 26px rgba(0, 0, 0, 0.55),
+    0 0 0 1px rgba(155, 229, 218, 0.16);
 }
 
-.scene-node-child.is-enterable:hover {
-  border-color: rgba(143, 170, 165, 0.4);
-}
-
+/* --- relations that leave this scene --- */
 .scene-map__external {
   position: absolute;
-  left: 12px;
-  bottom: 12px;
+  left: 14px;
+  bottom: 14px;
   display: flex;
   flex-direction: column;
-  gap: 4px;
-  padding: 8px 10px;
-  border-radius: 8px;
-  background: rgba(8, 11, 11, 0.75);
-  border: 1px solid var(--sai-border);
+  gap: 5px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: rgba(8, 11, 12, 0.82);
+  backdrop-filter: blur(8px);
+  border: 1px solid var(--sai-hairline);
   max-width: 320px;
-  font-size: 11px;
+  font-size: 11.5px;
 }
 
 .scene-map__external-title {
   font-family: var(--sai-mono);
   font-size: 9px;
-  letter-spacing: 0.1em;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
   color: var(--sai-muted);
 }
 
@@ -325,8 +445,10 @@
 
 .scene-map__external-item em {
   font-style: normal;
+  font-family: var(--sai-mono);
+  font-size: 10px;
   color: var(--sai-accent-soft);
-  margin-left: 4px;
+  margin-left: 5px;
 }
 
 /* FLOW lens */

@@ -29,10 +29,16 @@ const COLORS: Record<string, string> = {
   PROTOTYPE: '#a89878',
 }
 
+/** Canonical status tint. Exported so graphs can colour a node without
+ * rendering a full badge next to it. */
+export function statusColor(status: string | undefined): string {
+  return COLORS[String(status ?? '')] ?? '#9ca3a3'
+}
+
 export function StatusBadge({ status }: { status: DocStatus }) {
   const { t } = useTranslation('common')
   const key = String(status)
-  const color = COLORS[key] ?? '#9ca3a3'
+  const color = statusColor(key)
   const label = formatStatus(key, t)
   return (
     <span
