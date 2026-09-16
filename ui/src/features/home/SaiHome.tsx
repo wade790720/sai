@@ -27,6 +27,7 @@ import { LanguageSwitcher } from '../../i18n/LanguageSwitcher'
 import { ConversationComposer } from './ConversationComposer'
 import { ConversationSurface } from './ConversationSurface'
 import type { ConversationMode } from './conversationMode'
+import { ConversationLifecycle } from './conversationOwnership'
 import { phaseIndexFor } from './phases'
 import { SaiPresence } from './SaiPresence'
 import type { SaiCoreState } from './coreStateParams'
@@ -93,6 +94,12 @@ export function SaiHome() {
   const [confirmingDeleteId, setConfirmingDeleteId] = useState<string | null>(null)
   const [renameDraft, setRenameDraft] = useState('')
   const scrollRef = useRef<HTMLDivElement>(null)
+  // AUDIT-CORR-001 F01 (frontend half): a response that arrives after the
+  // user has moved on must not be applied, and a response that is still ours
+  // must be. Both decisions live in one object rather than in loose refs the
+  // component has to recombine correctly — see conversationOwnership.ts.
+  // `reasoning` mirrors lifecycle.isReasoning() at every site that changes it.
+  const [lifecycle] = useState(() => new ConversationLifecycle())
 
   const hasConversation = messages.length > 0
 
@@ -128,6 +135,7 @@ export function SaiHome() {
     void (async () => {
       try {
         const detail = await runtimeOpenThread(last)
+        lifecycle.switchTo(detail.id)
         setThreadId(detail.id)
         setThreadTitle(detail.title ?? '')
         setMessages(detail.messages ?? [])
@@ -137,7 +145,9 @@ export function SaiHome() {
         rememberThreadId(null)
       }
     })()
-  }, [])
+    // `lifecycle` is created once by useState and never replaced, so listing
+    // it keeps the dependency honest without re-running the restore.
+  }, [lifecycle])
 
   // While reasoning, mirror the backend's real RuntimeState — never a
   // fabricated progress animation, and never internal chain-of-thought.
@@ -166,6 +176,10 @@ export function SaiHome() {
     setError(null)
     setPhase(0)
     setReasoning(true)
+    // Mutable on purpose: a first message sent from a blank conversation
+    // adopts the thread the backend creates for it, and that adoption is the
+    // same request continuing, not a conversation change.
+    let owned = lifecycle.beginRequest()
     const optimisticId = `pending-${Date.now()}`
     setMessages((prev) => [
       ...prev,
@@ -189,9 +203,17 @@ export function SaiHome() {
 
     try {
       const result = await runtimeChat(text, { thread_id: threadId ?? undefined })
+
+      // Superseded by a newer request, or the user left this conversation
+      // while it was in flight. The turn is already durable on the backend
+      // and will be there when they return to that thread — what must not
+      // happen is writing it into the conversation they are looking at now.
+      if (!lifecycle.owns(owned)) return
+
       const response = result.response
       const thread = (result as { thread?: ConversationThread }).thread
       if (thread?.id) {
+        owned = lifecycle.adopt(owned, thread.id)
         setThreadId(thread.id)
         setThreadTitle(thread.title ?? '')
         rememberThreadId(thread.id)
@@ -216,13 +238,21 @@ export function SaiHome() {
       // than showing an error beside it.
       setError(t('error.unreachable'))
     } finally {
-      setReasoning(false)
+      // Reasoning state is conversation state too: a late response must not
+      // clear the spinner of a conversation it no longer owns. Whoever took
+      // ownership already reset it synchronously.
+      if (lifecycle.settle(owned)) setReasoning(false)
     }
-  }, [input, reasoning, threadId, refreshThreads, t])
+  }, [input, reasoning, threadId, refreshThreads, lifecycle, t])
 
   const openThread = useCallback(
     async (id: string) => {
       setError(null)
+      // Synchronously, before the await: from this instant any in-flight
+      // request has lost ownership of the visible conversation, and the
+      // screen is no longer the one waiting for it.
+      lifecycle.switchTo(id)
+      setReasoning(false)
       try {
         const detail = await runtimeOpenThread(id)
         setThreadId(detail.id)
@@ -240,13 +270,19 @@ export function SaiHome() {
         setError(t('error.unreachable'))
       }
     },
-    [t],
+    [lifecycle, t],
   )
 
   // No server call: the thread is created by the first message, so pressing
   // "new" repeatedly cannot litter the history with empty conversations.
   const startNewThread = useCallback(() => {
     setError(null)
+    // The null -> null case: the blank conversation being abandoned and the
+    // blank conversation being created are indistinguishable by thread id,
+    // so the generation is what invalidates the in-flight request. It has to
+    // happen here, synchronously, not in an effect.
+    lifecycle.switchTo(null)
+    setReasoning(false)
     setThreadId(null)
     setThreadTitle('')
     rememberThreadId(null)
@@ -254,7 +290,7 @@ export function SaiHome() {
     setMode('compact')
     setHistoryOpen(false)
     void refreshThreads()
-  }, [refreshThreads])
+  }, [lifecycle, refreshThreads])
 
   const beginRename = useCallback((thread: ConversationThread) => {
     setRenamingId(thread.id)
@@ -288,7 +324,15 @@ export function SaiHome() {
       }
       if (thread.id === threadId) {
         // Deleting the open conversation must clear the stream too — the
-        // backend has already dropped it from the model's context.
+        // backend has already dropped it from the model's context, and an
+        // in-flight request for it no longer owns anything visible.
+        //
+        // AUDIT-CORR-001-E: the spinner has to be cleared here too. Bumping
+        // the generation without it left the deleted conversation's request
+        // unable to clear `reasoning` on its way out, stranding the composer
+        // disabled on a screen the request no longer owned.
+        lifecycle.switchTo(null)
+        setReasoning(false)
         setThreadId(null)
         setThreadTitle('')
         setMessages([])
@@ -296,7 +340,7 @@ export function SaiHome() {
       }
       await refreshThreads()
     },
-    [threadId, refreshThreads, t],
+    [threadId, refreshThreads, lifecycle, t],
   )
 
   const stageMode = hasConversation ? mode : 'idle'

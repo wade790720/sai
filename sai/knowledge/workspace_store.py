@@ -50,6 +50,29 @@ def _segments_path_for(bundle_path: Path) -> Path:
     return bundle_path.parent / f"{bundle_path.stem}.segments.jsonl"
 
 
+def safe_scope_dir(root: Path, scope_id: str) -> Path:
+    """Resolve a scope directory that is provably inside `root`.
+
+    AUDIT-CORR-001 F07: scope ids reached the filesystem by bare join, so an
+    id like `../escape` wrote outside the workspace root entirely. Validated
+    by resolved-path containment rather than by stripping "..", which string
+    filtering never gets right (separators, absolute paths, encodings).
+    """
+    raw = str(scope_id or "").strip()
+    if not raw:
+        raise WorkspaceKnowledgeError("scope id must not be empty")
+    if raw in {".", ".."} or "\\" in raw or "/" in raw or chr(0) in raw:
+        raise WorkspaceKnowledgeError(f"unsafe scope id (path separators): {scope_id!r}")
+    if Path(raw).is_absolute() or Path(raw).drive:
+        raise WorkspaceKnowledgeError(f"unsafe scope id (absolute path): {scope_id!r}")
+
+    root_resolved = root.resolve()
+    candidate = (root_resolved / raw).resolve()
+    if candidate != root_resolved and root_resolved not in candidate.parents:
+        raise WorkspaceKnowledgeError(f"scope id escapes the workspace root: {scope_id!r}")
+    return candidate
+
+
 def promote_bundle(
     run_id_or_dir: PathLike,
     *,
@@ -106,20 +129,98 @@ def promote_bundle(
     )
 
     ws_root = Path(workspace_root) if workspace_root else default_workspace_root()
-    scope_dir = ws_root / destination_scope.id
+    scope_dir = safe_scope_dir(ws_root, destination_scope.id)
     scope_dir.mkdir(parents=True, exist_ok=True)
 
     bundle_out = scope_dir / f"{promoted.id}.yaml"
-    bundle_out.write_text(
-        yaml.safe_dump(dump_knowledge_bundle(promoted), sort_keys=False, allow_unicode=True),
-        encoding="utf-8",
-    )
-
+    segments_out = _segments_path_for(bundle_out)
     segments_in = stage_dir / "segments.jsonl"
-    if segments_in.is_file():
-        segments_out = _segments_path_for(bundle_out)
-        segments_out.write_text(segments_in.read_text(encoding="utf-8"), encoding="utf-8")
 
+    # AUDIT-CORR-001 F15: activation is all-or-nothing from the user's point
+    # of view. Writing the bundle YAML first and the segments second meant a
+    # failed segment write left a Source that loaded as active with zero
+    # segments and no visible error. Stage both beside the destination, then
+    # publish by rename — a failure leaves nothing activated.
+    tmp_bundle = bundle_out.with_suffix(bundle_out.suffix + ".tmp")
+    tmp_segments = segments_out.with_suffix(segments_out.suffix + ".tmp")
+    backup_bundle = bundle_out.with_suffix(bundle_out.suffix + ".bak")
+    backup_segments = segments_out.with_suffix(segments_out.suffix + ".bak")
+    has_segments = segments_in.is_file()
+
+    def _discard(*paths: Path) -> None:
+        for path in paths:
+            try:
+                path.unlink(missing_ok=True)
+            except OSError:
+                pass
+
+    # Stage the complete new generation. Nothing here is visible to a reader:
+    # the store only discovers bundles by globbing *.yaml.
+    try:
+        tmp_bundle.write_text(
+            yaml.safe_dump(dump_knowledge_bundle(promoted), sort_keys=False, allow_unicode=True),
+            encoding="utf-8",
+        )
+        if has_segments:
+            tmp_segments.write_text(segments_in.read_text(encoding="utf-8"), encoding="utf-8")
+    except Exception:
+        _discard(tmp_bundle, tmp_segments)
+        raise
+
+    # AUDIT-CORR-001-D F15: publish as one semantic commit.
+    #
+    # Two live files cannot be renamed in a single syscall, and the previous
+    # version of this code simply issued two independent replace() calls. On a
+    # REPEAT activation — the same staging run id, so the same destination
+    # filenames — a failure between them left `old bundle metadata + NEW
+    # segments` live: a combination that was never activated and whose
+    # provenance is a lie. The previous generation is now moved aside first
+    # and put back on any failure, so the live pair is either entirely the new
+    # generation or entirely the old one.
+    #
+    # ponytail: this is a rollback, not a journal. A hard crash *between* the
+    # restore renames still needs the .bak files to be recovered by hand; a
+    # single-pointer generation directory would close that, at the cost of
+    # changing the on-disk layout every reader already understands.
+    had_bundle = bundle_out.exists()
+    had_segments = segments_out.exists()
+    try:
+        if had_bundle:
+            bundle_out.replace(backup_bundle)
+        # The live segments are moved aside even when the new generation has
+        # none: the pair must describe ONE generation, so "new bundle + the
+        # previous generation's segments" is as wrong as the reverse.
+        if had_segments:
+            segments_out.replace(backup_segments)
+        if has_segments:
+            tmp_segments.replace(segments_out)
+        tmp_bundle.replace(bundle_out)
+    except Exception:
+        unrestored: list[str] = []
+
+        def _restore(live: Path, backup: Path, existed: bool) -> None:
+            try:
+                if existed:
+                    backup.replace(live)
+                else:
+                    # Nothing was live here before, so anything the failed
+                    # publish left behind is orphan state, not a version.
+                    live.unlink(missing_ok=True)
+            except OSError:
+                unrestored.append(live.name)
+
+        _restore(bundle_out, backup_bundle, had_bundle)
+        _restore(segments_out, backup_segments, had_segments)
+        _discard(tmp_bundle, tmp_segments)
+        if unrestored:
+            raise WorkspaceKnowledgeError(
+                "activation failed AND the previous version could not be restored: "
+                + ", ".join(sorted(unrestored))
+                + " — the .bak files beside them hold the previous generation"
+            )
+        raise
+
+    _discard(backup_bundle, backup_segments)
     return promoted
 
 
@@ -144,7 +245,12 @@ class WorkspaceKnowledgeStore:
         # segment numbering per ingestion run) — keyed by (scope_id, source_id)
         # so a same-named source in a different scope can never contaminate
         # this scope's retrieval (FOUNDATION-CORR-001 §5/§6).
-        self._segments_by_key: dict[tuple[str, str], list[SourceSegment]] = {}
+        # AUDIT-CORR-001 F08: (scope_id, source_id) was not a unique key —
+        # K-003A restarts segment numbering per ingestion run, so two bundles
+        # in ONE scope can legitimately carry the same source_id. Keying
+        # without the bundle let the second activation overwrite the first
+        # and made retrieval report the wrong bundle as provenance.
+        self._segments_by_key: dict[tuple[str, str, str], list[SourceSegment]] = {}
         self._load_stats = {"files_scanned": 0, "bundles_loaded": 0, "skipped_files": 0}
         if self._persist:
             self._load_existing()
@@ -180,7 +286,9 @@ class WorkspaceKnowledgeStore:
                         seg = SourceSegment.model_validate(row)
                     except Exception:  # noqa: BLE001
                         continue
-                    self._segments_by_key.setdefault((scope_id, seg.source_ref), []).append(seg)
+                    self._segments_by_key.setdefault(
+                        (scope_id, bundle.id, seg.source_ref), []
+                    ).append(seg)
 
         for segs in self._segments_by_key.values():
             segs.sort(key=lambda s: s.ordinal)
@@ -202,11 +310,37 @@ class WorkspaceKnowledgeStore:
             out.extend(bundle.sources)
         return out
 
-    def get_segments(self, source_id: str, *, scope_id: str) -> list[SourceSegment]:
+    def get_segments(
+        self, source_id: str, *, scope_id: str, bundle_id: Optional[str] = None
+    ) -> list[SourceSegment]:
         """scope_id is required — a bare source_id is not a safe global key
         (the same source_id can legitimately exist in two different scopes
-        with entirely different content; see FOUNDATION-CORR-001 §5/§6)."""
-        return list(self._segments_by_key.get((scope_id, source_id), []))
+        with entirely different content; see FOUNDATION-CORR-001 §5/§6).
+
+        `bundle_id` narrows further (AUDIT-CORR-001 F08): the same source_id
+        also repeats across bundles inside one scope. Callers that know which
+        bundle they are describing must pass it, or provenance will name a
+        bundle the text did not come from. Omitting it returns every matching
+        source's segments across the scope, which is only correct for callers
+        that genuinely have no bundle context.
+        """
+        if bundle_id is not None:
+            return list(self._segments_by_key.get((scope_id, bundle_id, source_id), []))
+        merged: list[SourceSegment] = []
+        for (sid, _bid, src), segs in self._segments_by_key.items():
+            if sid == scope_id and src == source_id:
+                merged.extend(segs)
+        merged.sort(key=lambda s: s.ordinal)
+        return merged
+
+    def get_segments_for_bundle(self, bundle_id: str, *, scope_id: str) -> list[SourceSegment]:
+        """Every segment belonging to one activated bundle."""
+        out: list[SourceSegment] = []
+        for (sid, bid, _src), segs in self._segments_by_key.items():
+            if sid == scope_id and bid == bundle_id:
+                out.extend(segs)
+        out.sort(key=lambda s: s.ordinal)
+        return out
 
     def reload(self) -> None:
         """Re-scan disk — used right after an explicit promote_bundle() call

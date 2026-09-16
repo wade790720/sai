@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+import time
 from datetime import datetime, timezone
 from typing import Any, Optional
 
@@ -69,10 +70,17 @@ CAPABILITY_ROUTES: dict[str, list[str]] = {
 
 
 class ModelRouter:
+    # How long a provider availability probe is trusted. Short enough that a
+    # local endpoint coming up is noticed promptly, long enough that routing
+    # does not put an HTTP round trip in front of every request.
+    AVAILABILITY_TTL_S = 30.0
+
     def __init__(self, config: Optional[dict[str, Any]] = None) -> None:
         load_dotenv_once()
         self.config = config or load_models_config()
         self.providers: dict[str, Any] = {"mock": MockProvider()}
+        # name -> (monotonic stamp, provider object id, result)
+        self._availability_cache: dict[str, tuple[float, int, bool]] = {}
         self._init_providers()
 
     def _init_providers(self) -> None:
@@ -213,24 +221,107 @@ class ModelRouter:
         latency = self.config.get("latency_preference", {}).get(latency_requirement, {})
         prefer = list(latency.get("prefer") or [])
 
+        # AUDIT-CORR-001 F09: privacy is a HARD constraint. `candidates` was
+        # correctly filtered and then `candidates + order` appended the
+        # unfiltered order straight back, so local_only could select a cloud
+        # provider after all.
         candidates = [p for p in prefer + order if p in allow]
         seen: set[str] = set()
         ordered: list[str] = []
-        for c in candidates + order:
+        for c in candidates:
             if c not in seen:
                 seen.add(c)
                 ordered.append(c)
 
+        # Same availability predicate as the fallback chain — checking it in
+        # one path and forgetting the other is how F09 survived (AUDIT-CORR-001-D).
         for name in ordered:
-            provider_obj = self.providers.get(name)
-            if provider_obj is None:
-                continue
-            try:
-                if provider_obj.available():
-                    return provider_obj
-            except Exception:
-                continue
+            if self.provider_available(name):
+                return self.providers[name]
         return self.providers["mock"]
+
+    def privacy_allowed(self, privacy_requirement: str) -> Optional[set[str]]:
+        """Providers permitted under a privacy requirement, or None when the
+        configuration declares no constraint for it."""
+        privacy = self.config.get("privacy_preference", {}).get(privacy_requirement, {})
+        allow = privacy.get("allow")
+        return set(allow) if allow else None
+
+    def provider_available(self, name: str) -> bool:
+        """Is this provider actually able to accept work right now?
+
+        Cached for AVAILABILITY_TTL_S. Not an optimisation detail: for the
+        OpenAI-compatible providers `available()` is a live HTTP probe with a
+        2s timeout, so asking once per candidate per request would put several
+        seconds of network wait in front of every single model call when a
+        local endpoint is not listening. The cache is keyed by provider object
+        identity too, so swapping `router.providers` (as tests do) is a miss
+        rather than a stale hit.
+        """
+        provider = self.providers.get(name)
+        if provider is None:
+            return False
+        now = time.monotonic()
+        cached = self._availability_cache.get(name)
+        if cached is not None:
+            stamped, obj_id, result = cached
+            if obj_id == id(provider) and now - stamped < self.AVAILABILITY_TTL_S:
+                return result
+        try:
+            result = bool(provider.available())
+        except Exception:  # noqa: BLE001 — an exploding probe is not available
+            result = False
+        self._availability_cache[name] = (now, id(provider), result)
+        return result
+
+    def _no_eligible_provider(
+        self, privacy_requirement: str, allow: Optional[set[str]]
+    ) -> ModelResponse:
+        """The normalized failure for 'nothing may serve this request'.
+
+        One helper because there are two ways to get here — the privacy
+        allowlist emptied the chain, or every candidate turned out to be
+        unavailable — and both must fail identically rather than one of them
+        quietly falling through to mock.
+        """
+        return ModelResponse(
+            text="",
+            provider=None,
+            model=None,
+            status="error",
+            error=(
+                "no provider is both permitted by privacy_requirement="
+                f"{privacy_requirement!r} and currently available"
+            ),
+            # NOT_CONFIGURED is the existing normalized code for "no
+            # configured provider can serve this" and is already a member of
+            # CONFIGURATION_ERRORS.
+            error_code=ProviderErrorCode.NOT_CONFIGURED.value,
+            metadata={
+                "degraded": True,
+                "privacy_requirement": privacy_requirement,
+                # None when the configuration declares no constraint for this
+                # requirement — the chain was then empty purely because
+                # nothing is available.
+                "privacy_allowed": sorted(allow) if allow is not None else None,
+                "attempted_providers": [],
+            },
+        )
+
+    def provider_eligible(self, name: str, *, privacy_requirement: str) -> bool:
+        """The single place that decides whether a provider may be executed.
+
+        AUDIT-CORR-001-D F09: eligibility is privacy AND availability. Being
+        present in the registry is not the same as being able to serve a
+        request — a local provider that was privacy-allowed but whose
+        available() returned False stayed in the executable fallback chain and
+        generate_request() called it anyway. Both conditions are checked here
+        so no caller can satisfy one and forget the other.
+        """
+        allow = self.privacy_allowed(privacy_requirement)
+        if allow is not None and name not in allow:
+            return False
+        return self.provider_available(name)
 
     def _fallback_chain(
         self,
@@ -266,7 +357,24 @@ class ModelRouter:
         if provider and provider in self.providers:
             # Explicit preference first, then remaining fallbacks
             rest = [n for n in chain if n != provider]
-            return [provider] + rest
+            chain = [provider] + rest
+
+        # AUDIT-CORR-001 F09: this list was hardcoded and unfiltered, so a
+        # local_only request fell back to Anthropic/OpenAI. A provider excluded
+        # by privacy filtering must never be reintroduced — not as a fallback,
+        # not as an explicit preference. If nothing is eligible the caller gets
+        # an empty chain and must surface unavailability rather than leak.
+        #
+        # Availability is deliberately NOT checked here. For the
+        # OpenAI-compatible providers available() is a live HTTP probe, and
+        # filtering the whole chain up front pays that probe for candidates
+        # that will never be reached. The execution loop checks eligibility
+        # immediately before calling, which gives the same guarantee - no
+        # ineligible provider is ever invoked - at the cost of at most one
+        # probe per provider actually considered.
+        allow = self.privacy_allowed(privacy_requirement)
+        if allow is not None:
+            chain = [name for name in chain if name in allow]
         return chain
 
     def generate(
@@ -324,6 +432,13 @@ class ModelRouter:
             privacy_requirement=privacy_requirement,
             complexity=complexity,
         )
+        # AUDIT-CORR-001 F09: no eligible provider is an explicit
+        # unavailability, not a quiet hop to mock. Falling through here would
+        # defeat the constraint the caller asked for.
+        allow = self.privacy_allowed(privacy_requirement)
+        if not chain:
+            return self._no_eligible_provider(privacy_requirement, allow)
+
         preferred = chain[0] if chain else "mock"
         last: Optional[ModelResponse] = None
         attempted: list[str] = []
@@ -332,6 +447,20 @@ class ModelRouter:
         for name in chain:
             p = self.providers.get(name)
             if p is None:
+                continue
+            # AUDIT-CORR-001-D F09: privacy-allowed is not the same as able to
+            # serve a request. An unavailable provider used to stay in the
+            # chain and get called anyway; it is now skipped without a single
+            # generation call.
+            #
+            # Skipping is not silence (RUNTIME-002): the caller's preferred
+            # provider still did not serve this request, so the response stays
+            # degraded exactly as it would have if we had called it and got
+            # NOT_CONFIGURED back. Not being configured is precisely why it
+            # was skipped.
+            if not self.provider_eligible(name, privacy_requirement=privacy_requirement):
+                if config_failure is None:
+                    config_failure = (name, ProviderErrorCode.NOT_CONFIGURED.value)
                 continue
             attempted.append(name)
             model_name = model or getattr(p, "model", name)
@@ -445,6 +574,11 @@ class ModelRouter:
                 meta["failed_provider"] = config_failure[0]
             last.metadata = meta
             return last
+        # Every candidate was skipped as ineligible (AUDIT-CORR-001-D F09):
+        # that is the same unavailability as an empty chain, and must not
+        # become a silent hop to mock outside the allowlist.
+        if not attempted:
+            return self._no_eligible_provider(privacy_requirement, allow)
         return self.providers["mock"].generate(request.prompt)
 
     def provider_statuses(self, *, live: bool = False) -> dict[str, Any]:

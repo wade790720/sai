@@ -68,20 +68,41 @@ class OpenAICompatibleProvider(ModelProvider):
     def generate(self, prompt: str, **kwargs: Any) -> ModelResponse:
         import time
 
+        # AUDIT-CORR-001 F12: ModelRequest.system and .max_tokens arrive here
+        # as kwargs from base.generate_request, and this adapter used to drop
+        # both on the floor. Since it backs Qwen/Kimi/Llama/local, providers
+        # were not interchangeable: the same normalized request produced a
+        # systemless, unbounded call on those and a correct one on OpenAI.
+        system = kwargs.get("system")
+        messages: list[dict[str, Any]] = []
+        if system:
+            # A real system role — never folded into the user turn, which
+            # changes how every one of these models weights the instruction.
+            messages.append({"role": "system", "content": str(system)})
+        messages.append({"role": "user", "content": prompt})
+
+        payload: dict[str, Any] = {
+            "model": kwargs.get("model", self.model),
+            "messages": messages,
+            "temperature": kwargs.get("temperature", 0.2),
+        }
+        max_tokens = kwargs.get("max_tokens")
+        if max_tokens is not None:
+            payload["max_tokens"] = int(max_tokens)
+
+        # Injectable transport so the payload contract is testable offline.
+        client_factory = kwargs.get("http_client_factory") or httpx.Client
+
         started = time.perf_counter()
         try:
-            with httpx.Client(timeout=self.timeout) as client:
+            with client_factory(timeout=self.timeout) as client:
                 r = client.post(
                     f"{self.base_url}/chat/completions",
                     headers={
                         "Authorization": f"Bearer {self.api_key}",
                         "Content-Type": "application/json",
                     },
-                    json={
-                        "model": kwargs.get("model", self.model),
-                        "messages": [{"role": "user", "content": prompt}],
-                        "temperature": kwargs.get("temperature", 0.2),
-                    },
+                    json=payload,
                 )
                 latency = (time.perf_counter() - started) * 1000
                 if r.status_code in (401, 403):

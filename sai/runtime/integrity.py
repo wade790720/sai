@@ -194,6 +194,7 @@ def derive_history_integrity(
     events: list[RuntimeEvent],
     write_errors: int,
     integrity_record: Optional[RunIntegrityRecord],
+    persistence_enabled: bool = True,
 ) -> dict[str, Any]:
     """Works identically whether `events`/`write_errors`/`integrity_record`
     came from live in-process state or from a post-restart reload — same
@@ -229,9 +230,17 @@ def derive_history_integrity(
     else:
         status = HistoryIntegrityStatus.COMPLETE
 
+    # AUDIT-CORR-001 F13: durability is not the same claim as logical
+    # completeness. With persistence disabled there are no write errors —
+    # nothing is written at all — so the old derivation happily reported
+    # COMPLETE/durable for a run that would vanish on restart.
+    if not persistence_enabled:
+        status = HistoryIntegrityStatus.UNKNOWN
+
     return {
         "status": status.value,
-        "durable": status == HistoryIntegrityStatus.COMPLETE,
+        "durable": persistence_enabled and status == HistoryIntegrityStatus.COMPLETE,
+        "persistence_enabled": persistence_enabled,
         "expected_event_count": expected_count,
         "persisted_event_count": persisted_count,
         "expected_max_sequence": expected_max_seq,

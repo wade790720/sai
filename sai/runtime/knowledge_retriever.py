@@ -168,7 +168,13 @@ class KnowledgeRetriever:
         candidates: list[_Candidate] = []
         for bundle in bundles:
             for source in bundle.sources:
-                for seg in self.store.get_segments(source.id, scope_id=workspace_id):
+                # AUDIT-CORR-001 F08: the candidate below is stamped with
+                # this bundle's id, so the segments must come from THIS
+                # bundle. Fetching by (scope, source) alone attached another
+                # bundle's text and labelled it with this bundle's provenance.
+                for seg in self.store.get_segments(
+                    source.id, scope_id=workspace_id, bundle_id=bundle.id
+                ):
                     candidates.append(
                         _Candidate(
                             scope_id=workspace_id,

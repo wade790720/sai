@@ -24,15 +24,21 @@ def read_jsonl_safe(path: Path) -> tuple[list[dict[str, Any]], dict[str, int]]:
     if not path.exists():
         return rows, {"total_lines": 0, "valid_lines": 0, "skipped_lines": 0}
     try:
-        text = path.read_text(encoding="utf-8")
+        raw = path.read_bytes()
     except Exception:  # noqa: BLE001 — unreadable file must not crash startup
         return rows, {"total_lines": 0, "valid_lines": 0, "skipped_lines": 0}
-    for raw_line in text.splitlines():
-        line = raw_line.strip()
-        if not line:
+
+    # Decode per line, not per file (AUDIT-CORR-001 F05). Decoding the whole
+    # file meant a single truncated multibyte tail — the normal shape of a
+    # crash mid-append — raised UnicodeDecodeError for *everything*, so a
+    # history of valid rows loaded as zero rows with zero reported errors.
+    # Corruption must be partial and observable, never "there is no data".
+    for raw_line in raw.splitlines():
+        if not raw_line.strip():
             continue
         total += 1
         try:
+            line = raw_line.decode("utf-8").strip()
             obj = json.loads(line)
             if not isinstance(obj, dict):
                 raise ValueError("not a JSON object")

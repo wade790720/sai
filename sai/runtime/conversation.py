@@ -239,10 +239,11 @@ class ConversationStore:
             title=title or "New conversation",
             metadata=dict(metadata or {}),
         )
+        # AUDIT-CORR-001 F04: persist before publishing to the index.
+        self._append_line(self._threads_file(), thread.to_safe_dict(), operation="create_thread")
         with self._lock:
             self._thread_order.append(thread.id)
             self._threads[thread.id] = thread
-        self._append_line(self._threads_file(), thread.to_safe_dict(), operation="create_thread")
         return thread
 
     def get_thread(self, thread_id: str) -> Optional[ConversationThread]:
@@ -286,9 +287,9 @@ class ConversationStore:
             status=old.status if status is None else status,
             updated_at=_utcnow() if touch else old.updated_at,
         )
+        self._append_line(self._threads_file(), updated.to_safe_dict(), operation="update_thread")
         with self._lock:
             self._threads[thread_id] = updated
-        self._append_line(self._threads_file(), updated.to_safe_dict(), operation="update_thread")
         return updated
 
     # --- messages -------------------------------------------------------
@@ -311,10 +312,10 @@ class ConversationStore:
             run_id=run_id,
             metadata=dict(metadata or {}),
         )
+        self._append_line(self._messages_file(), message.to_safe_dict(), operation="append_message")
         with self._lock:
             self._messages[message.id] = message
             self._by_thread[thread_id].append(message.id)
-        self._append_line(self._messages_file(), message.to_safe_dict(), operation="append_message")
         return message
 
     def list_messages(

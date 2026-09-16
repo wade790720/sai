@@ -140,6 +140,11 @@ class SaiCore:
         )
         # The thread the in-memory ConversationSession currently mirrors.
         self.active_thread_id: Optional[str] = None
+        # AUDIT-CORR-001 F01: model context is owned by a thread, not by
+        # "whatever is active when a request happens to finish". One session
+        # object per thread means a late completion appends to the session it
+        # started with, even if the user has since opened another thread.
+        self._sessions: dict[str, ConversationSession] = {}
         self.state = RuntimeState.IDLE
         self.last_run: Optional[SaiRun] = None
         # Runtime identity (FOUNDATION-CORR-001 §19) — lets a reviewer tell
@@ -169,7 +174,10 @@ class SaiCore:
             request_id=run.request_id,
             status=status,
             entity_ref=entity_ref,
-            safe_metadata=safe_metadata,
+            # AUDIT-CORR-001 F03: a run had no owner of its own, so any
+            # workspace could claim any run_id. Stamping the workspace makes
+            # ownership derivable from history, including after a restart.
+            safe_metadata={**safe_metadata, "workspace_id": self.workspace_id},
             source="sai.runtime.SaiCore",
         )
 
@@ -179,6 +187,8 @@ class SaiCore:
 
     def handle(self, request: SaiRequest) -> SaiResponse:
         """Execute one Sai Core turn and emit ordered RuntimeEvents."""
+        # Ownership is captured up front, not resolved at completion time (F01).
+        owning_session = self.session
         run = SaiRun(request_id=request.request_id, status=RuntimeState.RECEIVING.value)
         started = time.perf_counter()
         self.last_run = run
@@ -344,7 +354,7 @@ class SaiCore:
                 allow_fallback=self.allow_fallback,
                 on_attempt=on_attempt,
             )
-            return self._finalize(request, run, model_resp, started)
+            return self._finalize(request, run, model_resp, started, owning_session)
 
         except Exception as exc:  # noqa: BLE001
             from sai.models.secrets import redact
@@ -375,6 +385,7 @@ class SaiCore:
         run: SaiRun,
         model_resp: ModelResponse,
         started: float,
+        owning_session: Optional[ConversationSession] = None,
     ) -> SaiResponse:
         meta = dict(model_resp.metadata or {})
         preferred = meta.get("preferred_provider")
@@ -519,8 +530,12 @@ class SaiCore:
         )
 
         text = model_resp.text or ""
-        self.session.append("user", request.input, run_id=run.run_id)
-        self.session.append("assistant", text, run_id=run.run_id)
+        # Append to the session captured when this run began (F01). Using
+        # self.session here would write into whichever thread the user has
+        # since opened, leaking one conversation's turns into another.
+        session = owning_session if owning_session is not None else self.session
+        session.append("user", request.input, run_id=run.run_id)
+        session.append("assistant", text, run_id=run.run_id)
 
         self._emit_event(
             run,
@@ -691,6 +706,7 @@ class SaiCore:
         to be untrustworthy — only learning generation (CASE/PATTERN) stops
         in that case (MVP-004 §4/§21).
         """
+        self._assert_run_owned(run_id)
         outcome_type = str(outcome_type).strip().upper() or "SUCCESS"
         record = OutcomeRecord(
             run_id=run_id,
@@ -718,7 +734,12 @@ class SaiCore:
 
     def get_outcome(self, run_id: str) -> Optional[dict[str, Any]]:
         record = self.outcomes.get_latest_for_run(run_id)
-        return record.to_safe_dict() if record else None
+        if record is None:
+            return None
+        # Reading across workspaces is a leak too — report as simply absent.
+        if getattr(record, "workspace_id", None) not in (None, self.workspace_id):
+            return None
+        return record.to_safe_dict()
 
     def list_outcomes(self, limit: int = 20) -> list[dict[str, Any]]:
         return [o.to_safe_dict() for o in self.outcomes.list_recent(limit)]
@@ -727,10 +748,40 @@ class SaiCore:
         """MVP-004 §16 — the only allowed status transition seam. Raises
         KeyError (not found) / ValueError (bad status or kind); caller maps
         those to 404/400."""
+        existing = self.memory.get(record_id)
+        if existing is not None:
+            self._assert_record_owned(existing, kind=f"memory record {record_id}")
         record = learning.confirm_or_reject_memory(self.memory, record_id, status)
         return record.to_safe_dict()
 
     # --- PHASE2: persistent conversation transcript -----------------------
+
+    # --- AUDIT-CORR-001 F03: ownership validation --------------------------
+
+    def run_workspace_id(self, run_id: str) -> Optional[str]:
+        """Which workspace a run belongs to, or None for a run that predates
+        ownership stamping (legacy data must keep loading)."""
+        for event in self.events.get_events_for_run(run_id):
+            metadata = event.get("safe_metadata") if isinstance(event, dict) else event.safe_metadata
+            owner = (metadata or {}).get("workspace_id")
+            if owner:
+                return str(owner)
+        return None
+
+    def _assert_run_owned(self, run_id: str) -> None:
+        owner = self.run_workspace_id(run_id)
+        if owner is not None and owner != self.workspace_id:
+            raise PermissionError(
+                f"run {run_id} belongs to workspace {owner}, not {self.workspace_id}"
+            )
+
+    def _assert_record_owned(self, record: Any, *, kind: str) -> None:
+        """An id existing globally is not proof of ownership."""
+        owner = getattr(record, "workspace_id", None)
+        if owner is not None and owner != self.workspace_id:
+            raise PermissionError(
+                f"{kind} belongs to workspace {owner}, not {self.workspace_id}"
+            )
 
     def _visible_thread(self, thread_id: str):
         """A thread this workspace may act on, or None.
@@ -754,13 +805,20 @@ class SaiCore:
         """
         if self.active_thread_id == thread_id:
             return
-        self.session.clear()
+        session = self._sessions.get(thread_id)
+        if session is None:
+            session = ConversationSession(max_turns=self.session.max_turns)
+            self._sessions[thread_id] = session
+        session.clear()
         recent = self.conversations.list_messages(
-            thread_id, workspace_id=self.workspace_id, limit=self.session.max_turns
+            thread_id, workspace_id=self.workspace_id, limit=session.max_turns
         )
         for message in recent:
             role = "user" if message.role == MessageRole.USER.value else "assistant"
-            self.session.append(role, message.content, run_id=message.run_id)
+            session.append(role, message.content, run_id=message.run_id)
+        # Rebinding (not mutating) is what keeps an in-flight request's own
+        # session reference intact.
+        self.session = session
         self.active_thread_id = thread_id
 
     def chat(
@@ -804,13 +862,23 @@ class SaiCore:
         return response, thread.to_safe_dict()
 
     def new_thread(self, *, title: str = "") -> dict[str, Any]:
-        """Start a fresh conversation. Clears the bounded session only —
-        Personal Context, Knowledge and long-term Memory are untouched."""
+        """Start a fresh conversation, with its own empty bounded session.
+
+        Personal Context, Knowledge and long-term Memory are untouched.
+        """
         thread = self.conversations.create_thread(
             workspace_id=self.workspace_id, title=title or "New conversation"
         )
-        self.session.clear()
-        self.active_thread_id = thread.id
+        # AUDIT-CORR-001-C F01: bind through the same canonical per-thread
+        # path every other entry point uses. This used to call
+        # `self.session.clear()` — mutating whichever thread's session was
+        # bound, i.e. the previous one — and then set active_thread_id
+        # without registering a session for the new thread. The next
+        # _sync_session_to_thread(new) therefore early-returned and left the
+        # PREVIOUS thread's session bound, so a request still in flight
+        # finalized into it and the new conversation's first prompt was
+        # assembled from another conversation's turns.
+        self._sync_session_to_thread(thread.id)
         self._emit_state(RuntimeState.IDLE, event="thread_created")
         return thread.to_safe_dict()
 
@@ -986,9 +1054,15 @@ class SaiCore:
         config, ModelRouter, Personal Context, or Knowledge — see
         sai.runtime.self_review module docstring. Proposal, not execution."""
         run_ids: list[str] = list(source_run_ids or [])
+        for rid in run_ids:
+            self._assert_run_owned(rid)
         for oid in outcome_ids or []:
             outcome = self.outcomes.get(oid)
-            if outcome is not None and outcome.run_id not in run_ids:
+            if outcome is None:
+                continue
+            self._assert_record_owned(outcome, kind=f"outcome {oid}")
+            if outcome.run_id not in run_ids:
+                self._assert_run_owned(outcome.run_id)
                 run_ids.append(outcome.run_id)
         if not run_ids:
             raise ValueError("source_run_ids or outcome_ids is required")
@@ -1025,5 +1099,8 @@ class SaiCore:
         """MVP-005 §14/§15 — the only allowed transition (APPROVED/REJECTED).
         Raises KeyError (not found) / ValueError (bad status, including
         APPLIED — that requires a future executor system, not this seam)."""
+        existing = self.proposals.get(proposal_id)
+        if existing is not None:
+            self._assert_record_owned(existing, kind=f"proposal {proposal_id}")
         record = self_review.approve_or_reject_proposal(self.proposals, proposal_id, status)
         return record.to_safe_dict()

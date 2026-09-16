@@ -152,7 +152,14 @@ def _maybe_create_pattern_candidate(
         for c in memory.list_by_kind(MemoryRecordKind.CASE.value, workspace_id=workspace_id, limit=1000)
         if _case_signature(c) == signature
     ]
-    if len(matching) < PATTERN_MIN_EVIDENCE:
+    # AUDIT-CORR-001 F02: evidence strength is the number of INDEPENDENT
+    # source runs, not the number of CASE rows. Two CASEs produced by the same
+    # run (a duplicate Outcome submission) are one observation, and counting
+    # them twice manufactured a Pattern from a single run.
+    independent_runs = {
+        run_id for case in matching for run_id in (case.source_run_ids or []) if run_id
+    }
+    if len(independent_runs) < PATTERN_MIN_EVIDENCE:
         return None
 
     signature_key = list(signature)
@@ -166,18 +173,33 @@ def _maybe_create_pattern_candidate(
         # on every additional matching CASE (§8 "candidate, not accepted truth").
         return None
 
-    evidence_ids = [c.id for c in matching]
+    # Keep one representative CASE per independent run so the recorded
+    # evidence matches the count that crossed the threshold.
+    seen_runs: set[str] = set()
+    independent_cases = []
+    for case in matching:
+        run_id = next((r for r in (case.source_run_ids or []) if r), None)
+        if run_id is None or run_id in seen_runs:
+            continue
+        seen_runs.add(run_id)
+        independent_cases.append(case)
+
+    evidence_ids = [c.id for c in independent_cases]
     record = MemoryRecord(
         kind=MemoryRecordKind.PATTERN.value,
         workspace_id=workspace_id,
-        title=_pattern_title(signature, len(matching)),
-        content=_pattern_content(matching),
+        # Every derived figure counts independent runs (F02) — otherwise a
+        # duplicate Outcome inflates the title, the evidence list and, worst
+        # of all, the confidence.
+        title=_pattern_title(signature, len(independent_cases)),
+        content=_pattern_content(independent_cases),
         status=CANDIDATE_STATUS,
-        source_run_ids=[c.source_run_ids[0] for c in matching if c.source_run_ids],
+        source_run_ids=[c.source_run_ids[0] for c in independent_cases if c.source_run_ids],
         metadata={
             "group_signature": signature_key,
             "evidence_case_ids": evidence_ids,
-            "confidence": _pattern_confidence(len(matching)),
+            "independent_run_count": len(independent_runs),
+            "confidence": _pattern_confidence(len(independent_cases)),
             "workspace_id": workspace_id,
         },
     )

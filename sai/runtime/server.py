@@ -145,6 +145,32 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
             return {}
         return data if isinstance(data, dict) else {}
 
+    # --- AUDIT-CORR-001 F11: local mutation boundary ----------------------
+    #
+    # Threat model is unchanged: local, single-user, loopback. The gap was
+    # that CORS response headers only stop a foreign page from READING a
+    # reply — the mutation still happened. A `text/plain` POST is a CORS
+    # "simple request", so any site the user visited could silently rewrite
+    # Personal Context. This is not auth; it is an origin boundary.
+    _SIMPLE_CONTENT_TYPES = ("text/plain", "application/x-www-form-urlencoded", "multipart/form-data")
+
+    def _reject_untrusted_mutation(self) -> bool:
+        """True (and the response already sent) when this write must not run."""
+        origin = self.headers.get("Origin")
+        if origin is not None and origin not in _ALLOWED_ORIGINS:
+            self._json(403, {"ok": False, "error": "forbidden_origin"})
+            return True
+
+        # A browser can only send these content types cross-origin without a
+        # preflight, so a mutation arriving as one is either a forged
+        # cross-site write or a malformed client. The Sai UI always sends
+        # application/json.
+        content_type = (self.headers.get("Content-Type") or "").split(";")[0].strip().lower()
+        if content_type in self._SIMPLE_CONTENT_TYPES:
+            self._json(403, {"ok": False, "error": "unsupported_content_type"})
+            return True
+        return False
+
     def do_OPTIONS(self) -> None:  # noqa: N802
         self.send_response(204)
         self._cors()
@@ -334,6 +360,8 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
         self._json(404, {"ok": False, "error": "not_found"})
 
     def do_POST(self) -> None:  # noqa: N802
+        if self._reject_untrusted_mutation():
+            return
         path = urlparse(self.path).path
         core = get_core()
         data = self._read_json()
@@ -555,6 +583,8 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
         self._json(404, {"ok": False, "error": "not_found"})
 
     def do_PATCH(self) -> None:  # noqa: N802
+        if self._reject_untrusted_mutation():
+            return
         path = urlparse(self.path).path
         core = get_core()
         data = self._read_json()
@@ -622,6 +652,8 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
         self._json(404, {"ok": False, "error": "not_found"})
 
     def do_DELETE(self) -> None:  # noqa: N802
+        if self._reject_untrusted_mutation():
+            return
         path = urlparse(self.path).path
         core = get_core()
 

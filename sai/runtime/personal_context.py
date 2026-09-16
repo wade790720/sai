@@ -157,29 +157,28 @@ class PersonalContextStore:
             }
 
     def _append_and_index(self, item: PersonalContextItem) -> PersonalContextItem:
-        with self._lock:
-            if item.id not in self._current:
-                self._order.append(item.id)
-            self._current[item.id] = item
+        # AUDIT-CORR-001-B F04: persist BEFORE publishing to the in-memory
+        # index. This previously mutated RAM first and deliberately kept the
+        # record visible 'for this session' after a failed durable write --
+        # which is the two-truths defect itself: readable now, gone after
+        # restart. A write that did not persist is not current state.
         if self._persist:
             try:
                 line = json.dumps(item.to_safe_dict(), ensure_ascii=False, default=str)
                 with self._file().open("a", encoding="utf-8") as f:
                     f.write(line + "\n")
             except Exception as exc:  # noqa: BLE001
-                # Durability was requested and failed — the caller must not be able
-                # to treat this as a success. The in-memory index stays mutated
-                # (so the running process can still see it this session) but the
-                # failure is surfaced, not swallowed.
                 raise PersistenceError(
                     subsystem="personal_context_store",
                     operation="append",
                     path_category="context_items",
                     cause=exc,
                 ) from exc
+        with self._lock:
+            if item.id not in self._current:
+                self._order.append(item.id)
+            self._current[item.id] = item
         return item
-
-    # --- create / read -------------------------------------------------
 
     def create(
         self,

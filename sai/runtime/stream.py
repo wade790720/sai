@@ -273,7 +273,18 @@ class RuntimeEventPublisher:
             # A record that failed its own durable write is not trustworthy
             # finalization evidence — treat exactly as if none existed.
             record = None
-        return derive_history_integrity(events=events, write_errors=write_errors, integrity_record=record)
+        return derive_history_integrity(
+            events=events,
+            write_errors=write_errors,
+            integrity_record=record,
+            # A run can only be durable if BOTH the event log and the
+            # integrity record are actually being persisted — the integrity
+            # record is the finalization evidence completeness relies on.
+            persistence_enabled=bool(
+                self.store.stats().get("persistent")
+                and self.integrity_store.stats().get("persistent")
+            ),
+        )
 
     def run_history_is_trustworthy(self, run_id: str) -> bool:
         """Learning safety seam for future MVP-004 — True only when history

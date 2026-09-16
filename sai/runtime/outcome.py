@@ -135,24 +135,26 @@ class OutcomeStore:
 
     def append(self, record: OutcomeRecord) -> OutcomeRecord:
         """Append a new Outcome. Never rewrites a previous line on disk."""
+        # AUDIT-CORR-001 F04: persist BEFORE publishing to the in-memory index.
+        # Mutating RAM first meant a failed durable write left the record
+        # readable until restart and gone afterwards - two truths at once.
+        if self._persist:
+            try:
+                line = json.dumps(record.to_safe_dict(), ensure_ascii=False, default=str)
+                with self._file().open("a", encoding="utf-8") as f:
+                    f.write(line + "\n")
+            except Exception as exc:  # noqa: BLE001
+                raise PersistenceError(
+                    subsystem="outcome_store",
+                    operation="append",
+                    path_category="outcomes",
+                    cause=exc,
+                ) from exc
         with self._lock:
             if record.id not in self._by_id:
                 self._order.append(record.id)
                 self._by_run[record.run_id].append(record.id)
             self._by_id[record.id] = record
-        if not self._persist:
-            return record
-        try:
-            line = json.dumps(record.to_safe_dict(), ensure_ascii=False, default=str)
-            with self._file().open("a", encoding="utf-8") as f:
-                f.write(line + "\n")
-        except Exception as exc:  # noqa: BLE001
-            raise PersistenceError(
-                subsystem="outcome_store",
-                operation="append",
-                path_category="outcomes",
-                cause=exc,
-            ) from exc
         return record
 
     def get(self, outcome_id: str) -> Optional[OutcomeRecord]:
