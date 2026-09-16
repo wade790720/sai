@@ -1,4 +1,5 @@
 import { Canvas } from '@react-three/fiber'
+import * as THREE from 'three'
 import { useMemo } from 'react'
 import type { KnowledgeSceneViewModel } from '../adapter/types'
 import { CameraRig } from './CameraRig'
@@ -31,6 +32,16 @@ export function KnowledgeCanvas({
     return set
   }, [scene.edges, selectedId])
 
+  // Haze has to scale with the scene: Universe frames its domains from ~38
+  // units out while a galaxy sits at ~13, so one hardcoded range either fogs
+  // the domains away entirely or does nothing at all.
+  const haze = useMemo(() => {
+    const [px, py, pz] = scene.camera.position
+    const [tx, ty, tz] = scene.camera.target
+    const dist = Math.hypot(px - tx, py - ty, pz - tz) || 20
+    return { near: dist * 0.55, far: dist * 2.4 }
+  }, [scene.camera])
+
   return (
     <Canvas
       className={`ku-canvas ${compact ? 'ku-canvas--compact' : ''}`}
@@ -42,12 +53,17 @@ export function KnowledgeCanvas({
         position: scene.camera.position as [number, number, number],
       }}
       onPointerMissed={onClear}
+      // Colours here are authored for self-luminous bodies; ACES would
+      // desaturate and crush exactly the rim light this depends on.
+      gl={{ antialias: true, alpha: true, toneMapping: THREE.NoToneMapping }}
       aria-hidden
     >
-      <color attach="background" args={['#020404']} />
-      <ambientLight intensity={0.55} />
-      <directionalLight position={[8, 14, 6]} intensity={0.55} />
-      <directionalLight position={[-6, 4, -8]} intensity={0.2} />
+      {/* Lifted near-black, matched to the Concept reading environment, and
+          also the colour the shaders' depth haze fades toward. Pure black
+          reads as a developer tool. */}
+      <color attach="background" args={['#0b0d0e']} />
+      {/* No lights: the bodies are self-luminous raw ShaderMaterials, so an
+          ambient + key rig only ever made them look like lit plastic. */}
       <CameraRig position={scene.camera.position} target={scene.camera.target} />
 
       {scene.edges.map((edge) => {
@@ -88,6 +104,7 @@ export function KnowledgeCanvas({
         if (node.kind === 'domain') {
           return (
             <DomainMesh
+            haze={haze}
               key={node.id}
               node={node}
               selected={selected}
@@ -99,6 +116,7 @@ export function KnowledgeCanvas({
         }
         return (
           <ConceptMesh
+            haze={haze}
             key={node.id}
             node={node}
             selected={selected}
