@@ -1285,9 +1285,22 @@
   align-items: flex-end;
 }
 
-.sai-composer__mark,
+/* The send button is an action: it belongs at the bottom as the box grows. */
 .sai-composer__send {
   margin-bottom: 3px;
+}
+
+/* The mark is presence, not an action, so it sits beside the FIRST line of
+   what is being written and stays there as the box grows downward — rather
+   than sliding to the middle of a tall, mostly-empty column. It shared the
+   send button's bottom alignment before, which left it 5px below centre on a
+   single-line composer.
+
+   Centre of the first line = the input's own 4px padding-top, plus half a
+   1.6 line, minus half the 14px mark. */
+.sai-composer__mark {
+  align-self: flex-start;
+  margin-top: calc(4px + (var(--sai-fs-body) * 1.6 - 14px) / 2);
 }
 
 .sai-composer__input {
