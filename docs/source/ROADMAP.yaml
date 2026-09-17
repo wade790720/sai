@@ -211,3 +211,19 @@ batches:
       - task_id: FOUNDATION-CORR-001
         title: Correct Scope Isolation, Context Bounds, Origin Semantics, and Persistence Truth
         status: done
+
+  - id: batch-9
+    title: Living Universe v0.1 — Personal Universe and external sources
+    status: in-progress
+    note: >
+      LIVING-001 established the Personal Universe, the six-verb cognitive
+      plane and the SourceEnvelope contract. LIVING-002A added the Notion
+      connector, LIVING-002C added YouTube and the NotebookLM bridge. Every
+      import still ends at STAGING; nothing grows Knowledge automatically yet.
+    follow_ons:
+      - LIVING-003 — connect ingestion to governed Universe growth
+      - >
+        LIVING-002B (Google Drive Source Connector) — DEFERRED by an explicit
+        roadmap decision in LIVING-002C. 延後 — 五階段完成後補. The provider slot
+        stays declared in SourceProvider so the deferral costs nothing later,
+        and no adapter, client or module exists for it today.

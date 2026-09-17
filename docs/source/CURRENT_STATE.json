@@ -1,7 +1,7 @@
 {
-  "last_updated": "2026-09-18T01:00:00+08:00",
+  "last_updated": "2026-09-18T07:00:00+08:00",
   "spec_version": "0.3",
-  "phase": "Sai v0.1 - RELIABILITY FREEZE PASSED, then LIVING-001. Mode: REAL-USAGE / CONTROLLED EXPANSION. All twelve AUDIT-001 P1 contracts cleared; three real-usage corrections applied (truncation visibility + first-person identity + honest sourcing, literal <br> rendering, CJK lexical retrieval). LIVING-001 establishes the first Living Universe foundation: a Personal Universe as the canonical top-level cognitive container, one SourceEnvelope contract every future external provider must become, and a six-verb cognitive plane through which Sai may grow knowledge - with NO capability that reaches source code, git, prompts, provider configuration, policy, deployment or runtime config. LIVING-002A then built the first real adapter against that foundation: a READ-ONLY Notion Source Connector (API 2026-03-11) that imports one explicitly chosen page at a time into Knowledge STAGING. Still absent by design: tool-calling loop, growth UI, SaaS, webhooks, sync, write-back, and any automatic Knowledge growth from an import.",
+  "phase": "Sai v0.1 - RELIABILITY FREEZE PASSED, then LIVING-001. Mode: REAL-USAGE / CONTROLLED EXPANSION. All twelve AUDIT-001 P1 contracts cleared; three real-usage corrections applied (truncation visibility + first-person identity + honest sourcing, literal <br> rendering, CJK lexical retrieval). LIVING-001 establishes the first Living Universe foundation: a Personal Universe as the canonical top-level cognitive container, one SourceEnvelope contract every future external provider must become, and a six-verb cognitive plane through which Sai may grow knowledge - with NO capability that reaches source code, git, prompts, provider configuration, policy, deployment or runtime config. LIVING-002A then built the first real adapter against that foundation: a READ-ONLY Notion Source Connector (API 2026-03-11) that imports one explicitly chosen page at a time into Knowledge STAGING. LIVING-002C adds YouTube as a first-class source (transcript-driven, with the platform's caption-download limitation stated rather than hidden) and a NotebookLM bridge that imports a notebook's curation as a SourceCollection without touching any private API. Google Drive is DEFERRED until the five-stage Living Universe plan is complete. Still absent by design: tool-calling loop, growth UI, SaaS, webhooks, sync, write-back, and any automatic Knowledge growth from an import.",
   "label": "IMPLEMENTATION STATE (not live runtime telemetry)",
   "status_vocabulary": {
     "DESIGNED": "Architecture/spec intent without claiming runtime maturity",
@@ -406,6 +406,21 @@
       "status": "verified",
       "maturity": "IMPLEMENTED",
       "note": "LIVING-002A. sai/connectors/notion/. READ-ONLY against Notion API 2026-03-11, enforced by an endpoint allow-list in the client rather than by absence of calls - a write method cannot reach the network. Understands the current model where a Database CONTAINS Data Sources and never reads database.properties as the schema. One page at a time: child pages are referenced in the text, never crawled. Depth cap 6, block cap 5000, cycle protection, full has_more/next_cursor pagination. Identity is provider + external_id, so a re-import is the same page updated; unchanged content stages nothing and reports UNCHANGED. Import ends at STAGING - activation stays manual, and no Concept, Relation or GrowthDelta is created. CLI: `sai notion status`, `sai notion import <page>`. LIVE-001/-002 (first real imports): app.notion.com added to the host allow-list by exact equality; Notion tables render as Markdown instead of [unsupported block: table]; child pages are importable behind an explicit --include-child-pages flag, each as its own Source with parent/root/depth lineage in metadata, bounded by depth 2 / 25 pages / visited-set, with per-page failure isolation and an ImportReport that never calls a partial traversal a success. Materialized files are UTF-8, no BOM, LF."
+    },
+    "youtube-connector": {
+      "status": "verified",
+      "maturity": "IMPLEMENTED",
+      "note": "LIVING-002C. sai/connectors/youtube/. Transcript-driven: YouTube's official API only permits caption download for videos the caller owns, so a transcript file is required and the limitation is reported as a platform fact rather than a Sai failure. Metadata comes from oEmbed (keyless, official) or the Data API with YOUTUBE_API_KEY; a lookup failure warns and the import continues. Metadata provenance and transcript provenance are kept separate so an unofficial transcript cannot inherit the credibility of an official title. Parses watch/youtu.be/shorts/live/embed into one stable video id. Collapses rolling auto-caption duplicates, emits a timestamp heading every ~2 minutes, preserves speaker labels only when present, and reports incompleteness when a duration is known. An optional yt-dlp provider exists behind the TranscriptProvider interface, import-guarded, labelled UNOFFICIAL, and not a declared dependency. LIVE-001: acquisition method and source authority are now separate. The single `official` boolean was removed rather than redefined — it derived from the acquisition method, so a user-supplied file read as official. TranscriptAuthority is PLATFORM_VERIFIED / USER_SUPPLIED / UNOFFICIAL / UNKNOWN; PLATFORM_VERIFIED is granted, never inferred, and cannot be constructed without verified_by naming what verified it. A user's claim about where a transcript came from is preserved as claimed_origin and never upgrades authority. LIVE-002 (content fidelity, found by the first real import): ideographic spacing from a transcript export is measured and repaired (965 -> 5009 tokens on the real file), an unbroken wall of speech is split at real sentence boundaries into ~400-character paragraphs so a 32-minute interview stages as 10 citable segments instead of 1, the cached file leads with an H1, and the envelope's content is what gets written and hashed. Every repair is reported as a warning rather than applied silently."
+    },
+    "notebooklm-bridge": {
+      "status": "verified",
+      "maturity": "IMPLEMENTED",
+      "note": "LIVING-002C. sai/connectors/notebooklm/. Consumer NotebookLM has no public API and none is reverse-engineered — the bridge reads a folder or manifest the person exports. Produces a SourceCollection plus a staged Source per text file; YouTube URLs in the export become PENDING members with real video ids, other URLs become UNRESOLVED, so a collection reports its own holes. NotebookLM-generated material must be marked with --note and is never guessed from a filename; the flag reaches the staged Source metadata so a summary can never be quoted as the interview it summarizes."
+    },
+    "source-collection": {
+      "status": "verified",
+      "maturity": "IMPLEMENTED",
+      "note": "LIVING-002C. sai/cognition/collection.py. Provider-neutral named group of sources, owned by one universe, append-only in data/cognition/. Membership is organization and provenance — explicitly NOT evidence that members agree or are true."
     }
   },
   "universes": {
@@ -560,10 +575,12 @@
   ],
   "broken": [],
   "not_implemented": [
+    "Google Drive Source Connector - DEFERRED by roadmap decision until the five-stage Living Universe plan is complete (LIVING-002C). The provider slot stays declared in SourceProvider; no adapter exists.",
+    "YouTube automatic transcript retrieval - no official path exists for a video the caller does not own. An optional unofficial yt-dlp provider sits behind TranscriptProvider but is not wired by default and is not a dependency.",
+    "NotebookLM Enterprise API, notebook auto-sync, playlist/channel bulk import - none built",
     "Notion child-page import beyond depth 2 or 25 pages in one run - bounded on purpose; raise with --max-child-depth / --max-pages when a real page needs it",
     "Notion Data Source (database row) import - the client understands the database/data-source split and the query endpoint is in the read allow-list, but row import is deferred to the next Notion sub-ticket",
     "Notion webhooks / auto-sync / write-back - deliberately not built (LIVING-002A §20, §3)",
-    "Google Drive / NotebookLM / YouTube / web connectors - SourceEnvelope contract ready, no adapters",
     "Workspace runtime / Workspace registry",
     "Knowledge Pack install runtime",
     "Staging commit/promote to Workspace or Pack",

@@ -30,6 +30,7 @@ from typing import Any, Optional
 from urllib.parse import urlparse
 
 from sai.cognition.source import SourceEnvelope, SourceProvider
+from sai.connectors.cache import ConnectorCache
 from sai.cognition.universe import UniverseRef
 from sai.connectors.notion.client import (
     NOTION_VERSION,
@@ -276,6 +277,7 @@ class NotionAdapter:
         self.client = client if client is not None else NotionClient()
         self.owner = owner or UniverseRef.default()
         self.cache_dir = Path(cache_dir) if cache_dir else default_cache_dir()
+        self._cache = ConnectorCache("notion", cache_dir=self.cache_dir)
         self.staging_root = Path(staging_root) if staging_root else None
         self.max_depth = max(1, int(max_depth))
         self.max_blocks = max(1, int(max_blocks))
@@ -416,12 +418,7 @@ class NotionAdapter:
     def materialize(self, envelope: SourceEnvelope) -> tuple[SourceEnvelope, Path]:
         """Write the fetched text to a stable path and hand back a
         `content_ref` envelope the pipeline can read."""
-        self.cache_dir.mkdir(parents=True, exist_ok=True)
-        path = self.cache_dir / f"{envelope.external_id}.md"
-        # UTF-8, no BOM, LF. Explicit rather than platform default so the same
-        # page produces the same bytes everywhere — a file whose bytes depend
-        # on which machine wrote it cannot be compared or hashed later.
-        path.write_text(envelope.content or "", encoding="utf-8", newline="\n")
+        path = self._cache.write(envelope.external_id or "unnamed", envelope.content or "")
         return (
             envelope.model_copy(update={"content": None, "content_ref": str(path)}),
             path,
@@ -569,45 +566,19 @@ class NotionAdapter:
         """What we recorded the last time this exact page was imported.
 
         A sidecar beside the cached text, not a scan of K-003's staging
-        artifacts. Identity is provider + external_id either way, but reading
-        the pipeline's manifests would couple re-import detection to a file
-        shape K-003 is free to change — and the failure mode of that coupling
-        is silent: every import starts looking like a first import again.
-
-        Losing the sidecar is harmless. It only costs the "unchanged" answer;
-        lineage still lives in the envelope's external_id.
+        artifacts — see sai/connectors/cache.py for why.
         """
-        if not external_id:
-            return None
-        path = self._ledger_path(external_id)
-        if not path.is_file():
-            return None
-        try:
-            data = json.loads(path.read_text(encoding="utf-8"))
-        except Exception:  # noqa: BLE001 — a corrupt sidecar is not an import failure
-            return None
-        return data if isinstance(data, dict) else None
-
-    def _ledger_path(self, external_id: str) -> Path:
-        return self.cache_dir / f"{external_id}.import.json"
+        return self._cache.previous(external_id)
 
     def _record_import(self, external_id: str, run: IngestionRun) -> None:
-        self.cache_dir.mkdir(parents=True, exist_ok=True)
-        self._ledger_path(external_id).write_text(
-            json.dumps(
-                {
-                    "provider": SourceProvider.NOTION.value,
-                    "external_id": external_id,
-                    "run_id": run.run_id,
-                    "content_hash": run.content_hash,
-                    "staging_scope": run.staging_scope.id,
-                    "staged_at": run.created_at,
-                },
-                ensure_ascii=False,
-                indent=2,
-            )
-            + "\n",
-            encoding="utf-8",
+        self._cache.record(
+            external_id,
+            {
+                "run_id": run.run_id,
+                "content_hash": run.content_hash,
+                "staging_scope": run.staging_scope.id,
+                "staged_at": run.created_at,
+            },
         )
 
 

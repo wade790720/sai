@@ -339,6 +339,181 @@ def notion_import(
         sys.exit(1)
 
 
+@cli.group("youtube")
+def youtube() -> None:
+    """YouTube Source Connector (LIVING-002C) — transcripts into STAGING."""
+
+
+@youtube.command("import")
+@click.argument("video")
+@click.option(
+    "--transcript",
+    type=click.Path(exists=True, dir_okay=False, path_type=Path),
+    default=None,
+    help="Transcript file (.txt, .md, .vtt or .srt). Required — see below.",
+)
+@click.option("--collection", default=None, help="Attach this video to a SourceCollection id")
+@click.option(
+    "--claimed-origin",
+    default=None,
+    help=(
+        "Where YOU say the transcript came from, e.g. youtube_transcript_panel. "
+        "Recorded as your claim — it never makes the transcript platform-verified."
+    ),
+)
+@click.option("--offline", is_flag=True, help="Skip the metadata lookup entirely")
+@click.option("--json", "as_json", is_flag=True, help="Print the machine-readable summary")
+def youtube_import(
+    video: str,
+    transcript: Optional[Path],
+    collection: Optional[str],
+    claimed_origin: Optional[str],
+    offline: bool,
+    as_json: bool,
+) -> None:
+    """Import a YouTube video's transcript into Knowledge STAGING.
+
+    VIDEO is a YouTube URL (watch, youtu.be, shorts, live) or a video id.
+
+    A TRANSCRIPT FILE IS REQUIRED. YouTube's official API only allows caption
+    download for videos the caller owns, so Sai cannot fetch one for you. Use
+    the transcript panel on YouTube, or any tool you already trust, and pass
+    the file. Nothing is activated.
+    """
+    from sai.connectors.youtube import (
+        TranscriptError,
+        TranscriptRequired,
+        YouTubeAdapter,
+        YouTubeClient,
+        YouTubeInputError,
+    )
+
+    adapter = YouTubeAdapter(YouTubeClient(offline=offline))
+    try:
+        result = adapter.import_video(
+            video,
+            transcript=transcript,
+            collection_id=collection,
+            claimed_origin=claimed_origin,
+        )
+    except TranscriptRequired as exc:
+        console.print(f"[yellow]{exc}[/yellow]")
+        console.print(f"[dim]{exc.hint}[/dim]")
+        sys.exit(1)
+    except (YouTubeInputError, TranscriptError) as exc:
+        console.print(f"[red]{exc}[/red]")
+        hint = getattr(exc, "hint", "")
+        if hint:
+            console.print(f"[dim]{hint}[/dim]")
+        sys.exit(1)
+
+    summary = result.summary()
+    if as_json:
+        _print_json(summary)
+        return
+
+    completeness = {True: "complete", False: "INCOMPLETE", None: "coverage unknown"}[
+        summary["transcript_complete"]
+    ]
+    authority = summary["transcript_authority"]
+    console.print(
+        Panel.fit(
+            f"[bold]{summary['title']}[/bold]\n"
+            f"video       {summary['video_id']}  ({summary['metadata_source']})\n"
+            f"channel     {summary['channel'] or '-'}\n"
+            f"transcript  {summary['transcript_method']} · {authority} · {completeness}\n"
+            f"run         {summary['run_id']} ({summary['status']})\n"
+            f"segments    {summary['segments'] or 0}  cues {summary['cues']}\n"
+            f"text        {summary['text']}",
+            title="Staged — NOT activated",
+        )
+    )
+    if summary["unchanged_since_last_import"]:
+        console.print(f"[dim]Transcript is identical to run {summary['previous_run_id']}.[/dim]")
+    if summary["duplicates_collapsed"]:
+        console.print(
+            f"[dim]{summary['duplicates_collapsed']} rolling-caption duplicate line(s) collapsed.[/dim]"
+        )
+    for warning in summary["warnings"]:
+        console.print(f"[yellow]{warning}[/yellow]")
+
+
+@cli.group("notebooklm")
+def notebooklm() -> None:
+    """NotebookLM bridge (LIVING-002C) — import a curated collection."""
+
+
+@notebooklm.command("import")
+@click.argument("path", type=click.Path(exists=True, path_type=Path))
+@click.option("--title", default=None, help="Name for the collection")
+@click.option(
+    "--note",
+    "notes",
+    multiple=True,
+    type=click.Path(exists=True, dir_okay=False, path_type=Path),
+    help="Mark a file as NotebookLM-GENERATED synthesis, not an original source. Repeatable.",
+)
+@click.option("--json", "as_json", is_flag=True, help="Print the machine-readable summary")
+def notebooklm_import(
+    path: Path, title: Optional[str], notes: tuple, as_json: bool
+) -> None:
+    """Import an exported NotebookLM notebook as a SourceCollection.
+
+    PATH is a folder of exported sources, or one manifest file listing them.
+    Consumer NotebookLM has no public API, so Sai reads what you export — it
+    does not log in, scrape, or automate a browser.
+
+    Use --note for anything NotebookLM WROTE (a summary, a study guide). Those
+    are kept distinguishable from the sources they were written about, so a
+    summary can never be quoted as if it were the interview.
+    """
+    from sai.connectors.notebooklm import NotebookLMBridge, NotebookLMError
+
+    try:
+        report = NotebookLMBridge().import_notebook(
+            path, title=title, notes=list(notes)
+        )
+    except NotebookLMError as exc:
+        console.print(f"[red]{exc}[/red]")
+        if exc.hint:
+            console.print(f"[dim]{exc.hint}[/dim]")
+        sys.exit(1)
+
+    summary = report.summary()
+    if as_json:
+        _print_json(summary)
+        sys.exit(0 if report.ok else 1)
+
+    for member in report.collection.members:
+        mark = "note" if member.origin.value == "SYNTHESIS" else "source"
+        console.print(
+            f"  [{member.state.value.lower()}] {member.title} [dim]({mark})[/dim]"
+        )
+
+    console.print(
+        Panel.fit(
+            f"collection  {summary['collection_id']}\n"
+            f"title       {summary['title']}\n"
+            f"members     {summary['members']}  "
+            f"(original {summary['original']}, synthesis {summary['synthesis']})\n"
+            f"imported    {summary['imported']}  unchanged {summary['unchanged']}\n"
+            f"pending     {summary['pending']}  unresolved {summary['unresolved']}\n"
+            f"failed      {summary['failed']}",
+            title="Staged — NOT activated",
+        )
+    )
+    for failure in report.failures:
+        console.print(f"[red]failed {failure['ref']}: {failure['error']}[/red]")
+    pending = [m for m in report.collection.members if m.state.value == "PENDING"]
+    if pending:
+        console.print(
+            f"[dim]{len(pending)} YouTube source(s) listed but not imported — "
+            "each needs its own transcript via `sai youtube import`.[/dim]"
+        )
+    if not report.ok:
+        sys.exit(1)
+
+
 def main() -> None:
     cli()
 
