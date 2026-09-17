@@ -1,7 +1,7 @@
 {
-  "last_updated": "2026-09-17T03:00:00+08:00",
+  "last_updated": "2026-09-18T01:00:00+08:00",
   "spec_version": "0.3",
-  "phase": "Sai v0.1 — RELIABILITY FREEZE PASSED. All twelve original AUDIT-001 P1 contracts (F01–F15) cleared by independent verification across AUDIT-CORR-001, -B, -C, -D and -E. Mode: REAL-USAGE / FEATURE-FREEZE. First real-usage correction applied (REALUSE-CORR-001: response truncation visibility, Sai first-person identity, precision-requires-provenance grounding) — feature expansion is frozen; engineering resumes only for a P0/P1 correctness or data-loss bug, a security or privacy boundary violation, a real daily-usage blocker, repeated friction with recorded evidence, or a missing capability that directly prevents a Core Charter goal.",
+  "phase": "Sai v0.1 - RELIABILITY FREEZE PASSED, then LIVING-001. Mode: REAL-USAGE / CONTROLLED EXPANSION. All twelve AUDIT-001 P1 contracts cleared; three real-usage corrections applied (truncation visibility + first-person identity + honest sourcing, literal <br> rendering, CJK lexical retrieval). LIVING-001 establishes the first Living Universe foundation: a Personal Universe as the canonical top-level cognitive container, one SourceEnvelope contract every future external provider must become, and a six-verb cognitive plane through which Sai may grow knowledge - with NO capability that reaches source code, git, prompts, provider configuration, policy, deployment or runtime config. LIVING-002A then built the first real adapter against that foundation: a READ-ONLY Notion Source Connector (API 2026-03-11) that imports one explicitly chosen page at a time into Knowledge STAGING. Still absent by design: tool-calling loop, growth UI, SaaS, webhooks, sync, write-back, and any automatic Knowledge growth from an import.",
   "label": "IMPLEMENTATION STATE (not live runtime telemetry)",
   "status_vocabulary": {
     "DESIGNED": "Architecture/spec intent without claiming runtime maturity",
@@ -381,6 +381,31 @@
       "status": "partial",
       "maturity": "PARTIAL (K-003 visual architecture; prototype seed dataset)",
       "note": "K-003: /knowledge is now a depth-graded Knowledge Observatory rather than a 3D graph at every level. Universe (3D dominant, domains) -> Galaxy (3D, readability over spectacle, concepts) -> Concept (NO canvas; a 2D cognitive workspace) -> Claim (structured reasoning) -> Evidence (progressive inspection). The canvas is unmounted, not hidden, at Concept depth (verified: 0 canvases), so WebGL stops costing anything where 3D stops earning its place. Certainty is four visual tiers derived from real fields (relation status/strength/confidence, belief judgment/confidence) rendered as line style + weight + an always-present word, so nothing is encoded by colour alone. Provenance (research / secondary / personal observation / case) appears only at inspect depth; the Universe stays monochrome. 'Why are these connected?' reads the relation's own notes field and renders an explicit 'no explanation recorded' state when the bundle has none — it never generates domain prose. Relationship semantics are preserved, not flattened: SUPPORTS/CHALLENGES/QUALIFIES on evidence stance, RELATED_TO/ANALOGOUS_TO/ABOUT/DEFINES/MENTIONS on relations. Cases are capped at 6 representative entries with the true total shown. Search is a quiet header control reusing the loaded bundle (no new backend). Universe camera is fitted outward-only so curated framing is kept but content can no longer clip. Backend, ontology, ingestion and Sai Home are untouched. Dataset is still the K-002 curated prototype seed (14 concepts, 3 claims, 5 evidence, 1 case, 8 relations), so breadth is limited by data, not by the UI. K-003.1 reworked the Concept layer's visual fidelity without touching that architecture: hierarchy now comes from typography and spacing rather than containers (the claim card became a statement on a hairline rail, evidence became citations rather than table rows, relations lead with the related concept instead of a mono enum). Chrome recedes — the duplicate page h1 and the duplicate 'back' control are gone, breadcrumb is the single return path, and 'Visual semantics' is demoted to 'View options'. Machine tokens no longer reach normal reading depth: predicates, object_value and context conditions are humanised, and monospace is reserved for the identifier row at inspect depth. Empty sections are not rendered at all (silence is a valid state). Semantic colour was desaturated to a restrained cool/sage/clay/sand set on a lifted near-black ground, certainty reads as inline status rather than a pill, and provenance is quiet text. A DOM-only orientation cue (home domain, this concept, domains reached by relation) restores a sense of place without reintroducing WebGL — still 0 canvases at Concept depth. The dead ConceptDetailPanel from the pre-K-003 layout and its CSS were removed. K-003.2 relit the spatial layers in Sai's own material language: domain and concept bodies are now Fresnel-driven backlit glass (scene/NodeMaterial.ts) rather than meshStandardMaterial under an ambient+key rig, which is the setup that made them read as plastic. All scene lights were removed as dead weight and tone mapping set to none, for the same reason it was on Sai Core. Concept brightness is earned from recorded reasoning (claims/evidence/relations), and depth haze lives in the shader because raw ShaderMaterials are outside three's fog plumbing — its range scales with camera distance, since Universe frames from ~38 units and a galaxy from ~13."
+    },
+    "personal-universe": {
+      "status": "verified",
+      "maturity": "IMPLEMENTED",
+      "note": "LIVING-001. sai/cognition/universe.py. Canonical top-level container; Marketing/Psychology/Anthropology become seed galaxies inside it instead of the only valid top-level domains (they previously existed only as hardcoded synthetic_domains in scripts/export_knowledge_ui.py). Identity triple owner_id/workspace_id/universe_id; universe_id is DERIVED from workspace_id, never stored, so no migration and no backfill were needed. Reuses the existing DEFAULT_WORKSPACE_ID."
+    },
+    "cognitive-plane": {
+      "status": "verified",
+      "maturity": "IMPLEMENTED",
+      "note": "LIVING-001. sai/cognition/capabilities.py. Six capabilities exist: knowledge.propose_concept / propose_relation / add_evidence / strengthen, universe.record_growth, galaxy.propose_promotion. Enforcement is structural, not prompt-based: invoke() resolves through a frozen allow-list, no capability accepts a path or shell string, ownership is bound at construction, everything written is a CANDIDATE, and human approval lives outside the class. The module imports no subprocess/shutil/os.system/git/eval/exec - asserted by test."
+    },
+    "knowledge-candidates": {
+      "status": "verified",
+      "maturity": "IMPLEMENTED",
+      "note": "LIVING-001. sai/cognition/candidates.py + growth.py, stored append-only under data/cognition/. VISIBLE != TRUE. Status vocabulary reused verbatim from sai/runtime/learning.py (CANDIDATE/OBSERVED/CONFIRMED/REJECTED); CONFIRMED and REJECTED are terminal. Kept out of the activated KnowledgeBundle store so 'what did I actually import?' stays answerable. GrowthDelta counts writes that actually succeeded - counts only, no invented maturity score."
+    },
+    "source-envelope": {
+      "status": "verified",
+      "maturity": "IMPLEMENTED",
+      "note": "LIVING-001. sai/cognition/source.py. One canonical contract every future provider (Notion, Google Drive, NotebookLM, YouTube, web, conversation) must normalize into, bridging to the existing K-003A IngestionRequest pipeline. CONTRACT ONLY - zero connectors implemented."
+    },
+    "notion-connector": {
+      "status": "verified",
+      "maturity": "IMPLEMENTED",
+      "note": "LIVING-002A. sai/connectors/notion/. READ-ONLY against Notion API 2026-03-11, enforced by an endpoint allow-list in the client rather than by absence of calls - a write method cannot reach the network. Understands the current model where a Database CONTAINS Data Sources and never reads database.properties as the schema. One page at a time: child pages are referenced in the text, never crawled. Depth cap 6, block cap 5000, cycle protection, full has_more/next_cursor pagination. Identity is provider + external_id, so a re-import is the same page updated; unchanged content stages nothing and reports UNCHANGED. Import ends at STAGING - activation stays manual, and no Concept, Relation or GrowthDelta is created. CLI: `sai notion status`, `sai notion import <page>`. LIVE-001/-002 (first real imports): app.notion.com added to the host allow-list by exact equality; Notion tables render as Markdown instead of [unsupported block: table]; child pages are importable behind an explicit --include-child-pages flag, each as its own Source with parent/root/depth lineage in metadata, bounded by depth 2 / 25 pages / visited-set, with per-page failure isolation and an ImportReport that never calls a partial traversal a success. Materialized files are UTF-8, no BOM, LF."
     }
   },
   "universes": {
@@ -535,6 +560,10 @@
   ],
   "broken": [],
   "not_implemented": [
+    "Notion child-page import beyond depth 2 or 25 pages in one run - bounded on purpose; raise with --max-child-depth / --max-pages when a real page needs it",
+    "Notion Data Source (database row) import - the client understands the database/data-source split and the query endpoint is in the read allow-list, but row import is deferred to the next Notion sub-ticket",
+    "Notion webhooks / auto-sync / write-back - deliberately not built (LIVING-002A §20, §3)",
+    "Google Drive / NotebookLM / YouTube / web connectors - SourceEnvelope contract ready, no adapters",
     "Workspace runtime / Workspace registry",
     "Knowledge Pack install runtime",
     "Staging commit/promote to Workspace or Pack",
@@ -550,7 +579,11 @@
     "Production semantic spatial algorithm (OQ-002)",
     "ja / ko / es UI translations (architecture ready; not translated)",
     "Dynamic Knowledge automatic / on-demand localization",
-    "Electron / Tauri"
+    "Electron / Tauri",
+    "Tool-calling / agency loop - CognitivePlane.describe() is the seam a future loop would build its tool list from; no loop exists",
+    "Growth UI - GrowthDelta and GrowthEvent exist and are queryable; no dashboard was built (LIVING-001 §8)",
+    "Multi-user / SaaS (OAuth, billing, tenant admin, multi-user UI) - identity triple prepared so it stays additive; deliberately NOT built",
+    "Automatic Galaxy promotion - proposal contract exists, promotion requires human approval"
   ],
   "next_priorities": [
     "A future Adjustment Proposal executor (turning APPROVED -> APPLIED with an actual source/config/routing change) is a deliberate, separate future decision — no MVP stage built any such seam; do not begin without explicit direction",

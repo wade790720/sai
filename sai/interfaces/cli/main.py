@@ -202,6 +202,143 @@ def record_outcome(episode_id: str, outcome: str, note: str) -> None:
         sys.exit(1)
 
 
+@cli.group("notion")
+def notion() -> None:
+    """Notion Source Connector (LIVING-002A) — read-only, manual import."""
+
+
+@notion.command("status")
+def notion_status() -> None:
+    """Check the Notion integration token and what it can see."""
+    from sai.connectors.notion import NotionClient, NotionError
+
+    client = NotionClient()
+    if not client.configured():
+        console.print("[yellow]NOTION_TOKEN is not set.[/yellow]")
+        console.print(
+            "Create an internal integration at https://www.notion.so/my-integrations, "
+            "then put the token in .env.local as NOTION_TOKEN=..."
+        )
+        sys.exit(1)
+    try:
+        me = client.whoami()
+    except NotionError as exc:
+        console.print(f"[red]{exc}[/red]")
+        if exc.hint:
+            console.print(f"[dim]{exc.hint}[/dim]")
+        sys.exit(1)
+    bot = me.get("bot") or {}
+    console.print(
+        Panel.fit(
+            f"[bold]Integration:[/bold] {me.get('name') or me.get('id')}\n"
+            f"[bold]Workspace:[/bold] {bot.get('workspace_name') or bot.get('workspace_id') or 'unknown'}\n"
+            f"[bold]API version:[/bold] {client.api_version}\n"
+            "[dim]Only pages explicitly shared with this integration are readable.[/dim]",
+            title="Notion connector",
+        )
+    )
+
+
+@notion.command("import")
+@click.argument("page")
+@click.option(
+    "--include-child-pages",
+    is_flag=True,
+    help="Also import pages nested inside this one (off by default).",
+)
+@click.option("--max-pages", default=None, type=int, help="Cap on pages in one tree import")
+@click.option("--max-child-depth", default=None, type=int, help="How deep to follow child pages")
+@click.option("--json", "as_json", is_flag=True, help="Print the machine-readable summary")
+def notion_import(
+    page: str,
+    include_child_pages: bool,
+    max_pages: Optional[int],
+    max_child_depth: Optional[int],
+    as_json: bool,
+) -> None:
+    """Import a Notion page into Knowledge STAGING.
+
+    PAGE is a Notion page URL or a page id. By default ONLY that page is read;
+    pages nested inside it stay as references. Pass --include-child-pages to
+    import the descendants too, each as its own Source.
+
+    Nothing is activated either way: run `/v1/knowledge/<run_id>/activate` or
+    use the Knowledge UI afterwards if you want it live.
+    """
+    from sai.connectors.notion import NotionAdapter, NotionError, NotionInputError
+
+    kwargs = {}
+    if max_pages is not None:
+        kwargs["max_pages"] = max_pages
+    if max_child_depth is not None:
+        kwargs["max_child_depth"] = max_child_depth
+
+    try:
+        report = NotionAdapter(**kwargs).import_tree(
+            page, include_child_pages=include_child_pages
+        )
+    except NotionInputError as exc:
+        console.print(f"[red]{exc}[/red]")
+        sys.exit(1)
+    except NotionError as exc:
+        console.print(f"[red]{exc}[/red]")
+        if exc.hint:
+            console.print(f"[dim]{exc.hint}[/dim]")
+        sys.exit(1)
+
+    summary = report.summary()
+    if as_json:
+        _print_json(summary)
+        sys.exit(0 if report.ok else 1)
+
+    for result in report.results:
+        page_summary = result.summary()
+        state = "unchanged" if result.unchanged else page_summary["status"]
+        depth = result.envelope.metadata.get("notion_depth") or 0
+        console.print(
+            f"{'  ' * int(depth)}[bold]{page_summary['title']}[/bold] "
+            f"[dim]{page_summary['notion_page_id']} · {state} · "
+            f"{page_summary['segments'] or 0} segments[/dim]"
+        )
+
+    console.print(
+        Panel.fit(
+            f"imported   {summary['imported']}\n"
+            f"unchanged  {summary['unchanged']}\n"
+            f"failed     {summary['failed']}\n"
+            f"skipped    {summary['skipped']}\n"
+            f"text       {report.results[0].content_path.parent if report.results else '-'}",
+            title="Staged — NOT activated",
+        )
+    )
+
+    for failure in report.failures:
+        console.print(f"[red]failed {failure['page_id']}: {failure['error']}[/red]")
+        if failure.get("hint"):
+            console.print(f"[dim]{failure['hint']}[/dim]")
+    for limit in summary["limit_reached"]:
+        console.print(f"[yellow]{limit}[/yellow]")
+    for result in report.results:
+        for warning in result.summary()["warnings"]:
+            console.print(f"[yellow]{result.fetched.page_id}: {warning}[/yellow]")
+        unsupported = result.summary()["unsupported_blocks"]
+        if unsupported:
+            console.print(
+                f"[dim]{result.fetched.page_id} kept as markers: {', '.join(unsupported)}[/dim]"
+            )
+
+    if not include_child_pages and report.results and report.results[0].fetched.child_page_ids:
+        console.print(
+            f"[dim]{len(report.results[0].fetched.child_page_ids)} child page(s) referenced but "
+            "not imported — pass --include-child-pages to bring them in.[/dim]"
+        )
+
+    # A partial traversal must not exit 0. A script that only checks the exit
+    # code would otherwise treat "three pages failed on permissions" as done.
+    if not report.ok:
+        sys.exit(1)
+
+
 def main() -> None:
     cli()
 

@@ -32,6 +32,8 @@ data/proposals/*
 data/conversations/*
 !data/conversations/.gitkeep
 data/knowledge/staging/**
+# Fetched connector content — the person's own material from Notion etc.
+data/connectors/**
 !data/knowledge/staging/.gitkeep
 data/knowledge/workspace/**
 !data/knowledge/workspace/.gitkeep
