@@ -20,13 +20,15 @@ text is exactly what the transcript said.
 
 from __future__ import annotations
 
+import hashlib
 from dataclasses import dataclass
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Optional
 
 from sai.cognition.source import SourceEnvelope, SourceProvider
 from sai.cognition.universe import UniverseRef
-from sai.connectors.cache import ConnectorCache
+from sai.connectors.cache import HASH_PREFIX_CHARS, ConnectorCache, variant_key
 from sai.connectors.youtube.client import (
     VideoMetadata,
     YouTubeClient,
@@ -45,6 +47,34 @@ from sai.knowledge.ingestion.pipeline import run_ingestion
 from sai.knowledge.models import SourceKind
 
 
+def _run_id(content_hash: str, variant: str) -> str:
+    """A staging run id that identifies THIS import.
+
+    K-003 derives its own id from a timestamp plus the content hash, which is
+    right until two variants of one video hold identical text — two models
+    agreeing, or a person's file matching what a model produced. Those are
+    different artifacts and must stage separately, so the variant is folded
+    in. The timestamp stays, so re-staging after a lost ledger does not
+    collide with the run already on disk.
+    """
+    stamp = datetime.now(timezone.utc).strftime("%Y%m%d-%H%M%S")
+    digest = hashlib.sha256(variant.encode("utf-8")).hexdigest()[:6]
+    return f"ingest-{stamp}-{content_hash[:8]}-{digest}"
+
+
+def transcript_variant(result: TranscriptResult) -> str:
+    """Which transcript of this video this is.
+
+    A video can legitimately have several: one the person typed, one from
+    YouTube's panel, one a model wrote down. They are different artifacts of
+    the same source, so they are named apart — by how the text was acquired
+    and, when a model produced it, by which model. The content hash is not
+    part of this: the variant is the lineage, and its successive versions are
+    artifacts within it.
+    """
+    return variant_key(result.method.value, result.generated_by)
+
+
 @dataclass
 class YouTubeImportResult:
     """One video, imported. `run` is None when nothing changed."""
@@ -57,6 +87,9 @@ class YouTubeImportResult:
     reimport_of: Optional[str] = None
     unchanged: bool = False
     content_hash: Optional[str] = None
+    #: Which transcript of this video, and which version of it.
+    variant: Optional[str] = None
+    artifact: Optional[str] = None
 
     def summary(self) -> dict[str, Any]:
         run = self.run
@@ -75,6 +108,9 @@ class YouTubeImportResult:
             "transcript_platform_verified": self.transcript.platform_verified,
             "transcript_claimed_origin": self.transcript.claimed_origin,
             "transcript_complete": self.transcript.complete,
+            "transcript_completeness": self.transcript.completeness,
+            "transcript_generated_by": self.transcript.generated_by,
+            "transcript_timestamp_policy": self.transcript.timestamp_policy,
             "transcript_language": self.transcript.language,
             "cues": len(self.transcript.cues),
             "duplicates_collapsed": self.transcript.duplicate_lines_collapsed,
@@ -83,6 +119,8 @@ class YouTubeImportResult:
             "staging_scope": run.staging_scope.id if run else None,
             "segments": run.segment_count if run else None,
             "content_hash": self.content_hash,
+            "transcript_variant": self.variant,
+            "transcript_artifact": self.artifact,
             "staged_bundle_path": run.staged_bundle_path if run else None,
             "unchanged_since_last_import": self.unchanged,
             "previous_run_id": self.reimport_of,
@@ -115,6 +153,7 @@ class YouTubeAdapter:
         transcript: TranscriptResult,
         *,
         collection_id: Optional[str] = None,
+        artifact: Optional[str] = None,
     ) -> SourceEnvelope:
         """Metadata provenance and transcript provenance are kept apart.
 
@@ -143,6 +182,11 @@ class YouTubeAdapter:
             metadata={
                 **metadata.to_metadata(),
                 **transcript.provenance(),
+                # Which transcript produced this run, exactly. Two
+                # variants of one video stage separately, and a staged
+                # bundle must be able to say which text it read.
+                "transcript_variant": transcript_variant(transcript),
+                "transcript_artifact": artifact,
                 "collection_id": collection_id,
             },
         )
@@ -177,24 +221,43 @@ class YouTubeAdapter:
         result = provider.fetch(video_id)
         metadata = self.client.metadata(video_id)
 
-        # Completeness can only be measured against a known duration.
+        # Completeness can only be measured against a known duration — and a
+        # provider that already knows it stopped early keeps that answer.
         result.coverage_ratio = coverage(result.cues, metadata.duration_seconds)
-        if result.complete is False:
+        # Only the COVERAGE finding is reported here. A provider that already
+        # knows it was cut off has said so in its own words, and `complete` is
+        # False for that reason too — describing it as a coverage shortfall
+        # would quote a percentage nothing measured.
+        if result.coverage_ratio is not None and result.complete is False:
             result.warnings.append(
                 f"transcript covers about {result.coverage_ratio:.0%} of the video's "
                 f"{metadata.duration_seconds:.0f}s — it is INCOMPLETE"
             )
 
-        envelope = self.to_envelope(metadata, result, collection_id=collection_id)
-        previous = self.cache.previous(video_id)
+        # The variant is decided before anything is written, so a
+        # model-derived transcript can never land on top of a file the person
+        # supplied. They are separate artifacts of one source.
+        variant = transcript_variant(result)
+        previous = self.cache.previous(video_id, variant=variant)
 
         # The envelope's own content is what gets written and what gets
         # hashed. Writing the raw transcript instead — which this did — meant
         # the file on disk and the envelope described different text, so the
         # title was recorded as present and was not in the file anyone opened.
+        envelope = self.to_envelope(metadata, result, collection_id=collection_id)
         body = envelope.content or ""
         content_hash = content_sha256(normalize_text(body))
-        path = self.cache.write(video_id, body)
+
+        # The artifact name needs the hash, and the hash comes from the
+        # content — so the name is stamped into metadata afterwards. It cannot
+        # change the hash: metadata is not part of what gets written.
+        artifact = f"{variant}.{content_hash[:HASH_PREFIX_CHARS]}"
+        envelope = envelope.model_copy(
+            update={"metadata": {**envelope.metadata, "transcript_artifact": artifact}}
+        )
+        path = self.cache.write(
+            video_id, body, variant=variant, content_hash=content_hash
+        )
         staged = envelope.model_copy(update={"content": None, "content_ref": str(path)})
 
         if previous and previous.get("content_hash") == content_hash:
@@ -207,10 +270,15 @@ class YouTubeAdapter:
                 reimport_of=previous.get("run_id"),
                 unchanged=True,
                 content_hash=content_hash,
+                variant=variant,
+                artifact=artifact,
             )
 
         run = run_ingestion(
-            staged.to_ingestion_request(source_type=IngestionSourceType.MARKDOWN),
+            staged.to_ingestion_request(
+                source_type=IngestionSourceType.MARKDOWN,
+                run_id=_run_id(content_hash, variant),
+            ),
             staging_root=self.staging_root,
         )
         self.cache.record(
@@ -220,7 +288,12 @@ class YouTubeAdapter:
                 "content_hash": run.content_hash,
                 "staged_at": run.created_at,
                 "transcript_method": result.method.value,
+                "transcript_authority": result.authority.value,
+                "transcript_generated_by": result.generated_by,
+                "artifact": artifact,
+                "artifact_path": str(path),
             },
+            variant=variant,
         )
         return YouTubeImportResult(
             envelope=staged,
@@ -231,6 +304,8 @@ class YouTubeAdapter:
             reimport_of=previous.get("run_id") if previous else None,
             unchanged=False,
             content_hash=run.content_hash,
+            variant=variant,
+            artifact=artifact,
         )
 
 
@@ -255,6 +330,7 @@ class TranscriptRequired(RuntimeError):
 
 __all__ = [
     "TranscriptRequired",
+    "transcript_variant",
     "YouTubeAdapter",
     "YouTubeImportResult",
 ]

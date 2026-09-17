@@ -27,7 +27,13 @@ afterwards. Sai cannot tell, and must not imply that it can.
     method                default authority   meaning
     USER_PROVIDED         USER_SUPPLIED       the person gave Sai this text
     LOCAL_SUBTITLE        USER_SUPPLIED       a file already on their disk
+    GEMINI_YOUTUBE        MODEL_DERIVED       a model wrote down what it heard
     UNOFFICIAL_AUTO       UNOFFICIAL          yt-dlp; unsupported by the platform
+
+An official API carrying the request does not make the text official:
+GEMINI_YOUTUBE travels over a documented, keyed Google endpoint and still
+produces MODEL_DERIVED, because what came back is a model's account of the
+audio rather than anybody's caption track. See sai/connectors/youtube/gemini.py.
 
 PLATFORM_VERIFIED is reserved for a transcript obtained through a verifiable
 official platform path — today, nothing. It cannot be inferred from a
@@ -79,6 +85,8 @@ class TranscriptMethod(str, Enum):
     USER_PROVIDED = "USER_PROVIDED"
     LOCAL_SUBTITLE = "LOCAL_SUBTITLE"
     UNOFFICIAL_AUTO = "UNOFFICIAL_AUTO"
+    #: A model listened to the media and wrote down what it heard.
+    GEMINI_YOUTUBE = "GEMINI_YOUTUBE"
 
 
 class TranscriptAuthority(str, Enum):
@@ -86,12 +94,24 @@ class TranscriptAuthority(str, Enum):
 
     PLATFORM_VERIFIED  came through a verifiable official platform path
     USER_SUPPLIED      the person provided it; its origin is their claim
+    MODEL_DERIVED      a model wrote it down from the media; no human checked it
     UNOFFICIAL         obtained through behaviour the platform does not support
     UNKNOWN            nothing can be said about where it came from
+
+    MODEL_DERIVED is not a weaker PLATFORM_VERIFIED, it is a different claim.
+    An official, documented, keyed API carried the request — and what came
+    back is still a model's account of what it heard, which can smooth
+    disfluencies, drop a passage, or produce a fluent sentence nobody said:
+
+        OFFICIAL API TRANSPORT != OFFICIAL TRANSCRIPT AUTHORITY
+
+    The name follows the others in this enum (VERIFIED, SUPPLIED, DERIVED):
+    what happened to the text, not who owns it.
     """
 
     PLATFORM_VERIFIED = "PLATFORM_VERIFIED"
     USER_SUPPLIED = "USER_SUPPLIED"
+    MODEL_DERIVED = "MODEL_DERIVED"
     UNOFFICIAL = "UNOFFICIAL"
     UNKNOWN = "UNKNOWN"
 
@@ -102,7 +122,20 @@ METHOD_DEFAULT_AUTHORITY: dict["TranscriptMethod", TranscriptAuthority] = {
     TranscriptMethod.USER_PROVIDED: TranscriptAuthority.USER_SUPPLIED,
     TranscriptMethod.LOCAL_SUBTITLE: TranscriptAuthority.USER_SUPPLIED,
     TranscriptMethod.UNOFFICIAL_AUTO: TranscriptAuthority.UNOFFICIAL,
+    TranscriptMethod.GEMINI_YOUTUBE: TranscriptAuthority.MODEL_DERIVED,
 }
+
+#: How much a transcript is worth trusting, strongest first. Published so a
+#: future chooser has one place to read rather than each caller inventing an
+#: order — nothing in Sai selects between transcripts today, and this does not
+#: make it do so.
+AUTHORITY_TRUST_ORDER: tuple[TranscriptAuthority, ...] = (
+    TranscriptAuthority.PLATFORM_VERIFIED,
+    TranscriptAuthority.USER_SUPPLIED,
+    TranscriptAuthority.MODEL_DERIVED,
+    TranscriptAuthority.UNOFFICIAL,
+    TranscriptAuthority.UNKNOWN,
+)
 
 
 class TranscriptError(ValueError):
@@ -151,6 +184,20 @@ class TranscriptResult:
     #: A claim, recorded as one. It never changes authority.
     claimed_origin: Optional[str] = None
 
+    #: Which model wrote this down, for MODEL_DERIVED transcripts. Recorded
+    #: because "a model transcribed it" is not one fact — models differ, and a
+    #: transcript that turns out to be wrong has to be attributable.
+    generated_by: Optional[str] = None
+    generated_at: Optional[str] = None
+    #: Why generation stopped, when the provider reports it.
+    finish_reason: Optional[str] = None
+    #: Known-incomplete, independently of coverage. A provider that hit an
+    #: output limit KNOWS the end is missing even when duration is unknown.
+    truncated: bool = False
+    #: SOURCE  — timings came from the file and are as good as it is
+    #: NONE    — no timings; nothing here is citable as a position
+    timestamp_policy: str = "SOURCE"
+
     def __post_init__(self) -> None:
         if self.authority is None:
             self.authority = METHOD_DEFAULT_AUTHORITY.get(
@@ -174,9 +221,22 @@ class TranscriptResult:
 
     @property
     def complete(self) -> Optional[bool]:
+        """COMPLETE / INCOMPLETE / UNKNOWN.
+
+        None is a real answer, not a missing one: without a duration to
+        measure against or a provider saying it stopped early, completeness
+        cannot be established, and claiming it would be a guess wearing the
+        costume of a fact.
+        """
+        if self.truncated:
+            return False
         if self.coverage_ratio is None:
             return None
         return self.coverage_ratio >= 0.9
+
+    @property
+    def completeness(self) -> str:
+        return {True: "COMPLETE", False: "INCOMPLETE", None: "UNKNOWN"}[self.complete]
 
     @property
     def has_timing(self) -> bool:
@@ -193,6 +253,12 @@ class TranscriptResult:
             "transcript_platform_verified": self.platform_verified,
             "transcript_verified_by": self.verified_by,
             "transcript_claimed_origin": self.claimed_origin,
+            "transcript_generated_by": self.generated_by,
+            "transcript_generated_at": self.generated_at,
+            "transcript_finish_reason": self.finish_reason,
+            "transcript_truncated": self.truncated,
+            "transcript_timestamp_policy": self.timestamp_policy,
+            "transcript_completeness": self.completeness,
             "transcript_language": self.language,
             "transcript_source_path": self.source_path,
             "transcript_cue_count": len(self.cues),

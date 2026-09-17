@@ -361,6 +361,14 @@ def youtube() -> None:
         "Recorded as your claim — it never makes the transcript platform-verified."
     ),
 )
+@click.option(
+    "--auto-transcript",
+    is_flag=True,
+    help=(
+        "Have Gemini transcribe the video (needs GEMINI_API_KEY, public videos "
+        "only). The result is MODEL_DERIVED and carries no usable timestamps."
+    ),
+)
 @click.option("--offline", is_flag=True, help="Skip the metadata lookup entirely")
 @click.option("--json", "as_json", is_flag=True, help="Print the machine-readable summary")
 def youtube_import(
@@ -368,6 +376,7 @@ def youtube_import(
     transcript: Optional[Path],
     collection: Optional[str],
     claimed_origin: Optional[str],
+    auto_transcript: bool,
     offline: bool,
     as_json: bool,
 ) -> None:
@@ -381,6 +390,7 @@ def youtube_import(
     the file. Nothing is activated.
     """
     from sai.connectors.youtube import (
+        GeminiTranscriptProvider,
         TranscriptError,
         TranscriptRequired,
         YouTubeAdapter,
@@ -388,11 +398,25 @@ def youtube_import(
         YouTubeInputError,
     )
 
+    provider = None
+    if auto_transcript:
+        if transcript is not None:
+            # A file the person chose outranks a machine transcription, and
+            # silently preferring one over the other would hide which text
+            # actually became the Source.
+            console.print(
+                "[red]--auto-transcript and --transcript are mutually exclusive[/red]"
+            )
+            console.print("[dim]drop one: a Source has exactly one transcript[/dim]")
+            sys.exit(1)
+        provider = GeminiTranscriptProvider()
+
     adapter = YouTubeAdapter(YouTubeClient(offline=offline))
     try:
         result = adapter.import_video(
             video,
             transcript=transcript,
+            provider=provider,
             collection_id=collection,
             claimed_origin=claimed_origin,
         )
@@ -412,9 +436,8 @@ def youtube_import(
         _print_json(summary)
         return
 
-    completeness = {True: "complete", False: "INCOMPLETE", None: "coverage unknown"}[
-        summary["transcript_complete"]
-    ]
+    completeness = summary["transcript_completeness"]
+    model = summary.get("transcript_generated_by")
     authority = summary["transcript_authority"]
     console.print(
         Panel.fit(
