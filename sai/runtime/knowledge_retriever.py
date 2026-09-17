@@ -25,10 +25,9 @@ from typing import Any, Optional
 from sai.errors import AmbiguousReferenceError
 from sai.knowledge.models import KnowledgeBase, Source
 from sai.knowledge.workspace_store import WorkspaceKnowledgeStore
-from sai.runtime.lexical_bridge import expand_tokens, has_knowledge_seeking_intent
+from sai.runtime.lexical_bridge import expand_tokens, has_knowledge_seeking_intent, tokenize as _tokenize
 from sai.runtime.personal_context import DEFAULT_WORKSPACE_ID
 
-_TOKEN_RE = re.compile(r"[\w一-鿿]+")
 
 DEFAULT_MAX_OBJECTS = 8
 DEFAULT_MAX_SOURCES = 5
@@ -38,8 +37,6 @@ _TRUNCATION_MARKER = "[truncated]"
 _KNOWLEDGE_SEEKING_FALLBACK_COUNT = 2
 
 
-def _tokenize(text: str) -> set[str]:
-    return {t.lower() for t in _TOKEN_RE.findall(text or "")}
 
 
 @dataclass

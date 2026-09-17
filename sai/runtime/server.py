@@ -349,6 +349,12 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
                             "id": s.id,
                             "title": s.title,
                             "source_kind": s.source_kind.value,
+                            # Where this came from. Stored at ingestion and
+                            # exposed here so "show me the original" is one
+                            # click rather than a trip through the YAML —
+                            # which is the whole reason imported knowledge
+                            # keeps a uri (REALUSE-CORR-003).
+                            "uri": s.uri,
                             "segment_count": len(core.knowledge.get_segments(s.id, scope_id=core.workspace_id)),
                         }
                         for s in sources

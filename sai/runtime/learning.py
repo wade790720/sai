@@ -28,7 +28,7 @@ import re
 from dataclasses import dataclass, replace
 from typing import Any, Optional
 
-from sai.runtime.lexical_bridge import expand_tokens
+from sai.runtime.lexical_bridge import expand_tokens, tokenize as _tokenize
 from sai.runtime.memory import MemoryRecord, MemoryRecordKind, MemoryStore
 from sai.runtime.outcome import OutcomeRecord
 
@@ -50,12 +50,9 @@ REJECTED_STATUS = "REJECTED"
 _CONFIRMABLE_KINDS = frozenset({MemoryRecordKind.PATTERN.value, MemoryRecordKind.PROCEDURE.value})
 _ALLOWED_TRANSITIONS = frozenset({CONFIRMED_STATUS, REJECTED_STATUS})
 
-_TOKEN_RE = re.compile(r"[\w一-鿿]+")
 _TRUNCATION_MARKER = "[truncated]"
 
 
-def _tokenize(text: str) -> set[str]:
-    return {t.lower() for t in _TOKEN_RE.findall(text or "")}
 
 
 def _truncate(text: str, limit: int) -> str:

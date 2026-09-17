@@ -31,7 +31,7 @@ from sai.errors import PersistenceError
 from sai.models.secrets import scrub_secrets
 from sai.paths import get_sai_root
 from sai.jsonl_store import read_jsonl_safe
-from sai.runtime.lexical_bridge import detect_category_hints, expand_tokens
+from sai.runtime.lexical_bridge import detect_category_hints, expand_tokens, tokenize as _tokenize
 
 DEFAULT_WORKSPACE_ID = "workspace.local-default"
 
@@ -310,15 +310,12 @@ _CATEGORY_PRIORITY_WEIGHT = {
 _CATEGORY_HINT_BONUS = 4.0
 _GLOBAL_PRIORITY_FLAG = "global_priority"  # item.metadata[_GLOBAL_PRIORITY_FLAG] is True
 
-_TOKEN_RE = re.compile(r"[\w一-鿿]+")
 
 DEFAULT_SELECTION_LIMIT = 8
 DEFAULT_CHAR_BUDGET = 1200
 _TRUNCATION_MARKER = "[truncated]"
 
 
-def _tokenize(text: str) -> set[str]:
-    return {t.lower() for t in _TOKEN_RE.findall(text or "")}
 
 
 def _truncate_to_budget(title: str, content: str, remaining_budget: int) -> tuple[str, bool]:
