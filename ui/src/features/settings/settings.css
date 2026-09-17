@@ -234,3 +234,62 @@
     flex-direction: column;
   }
 }
+
+/* Sits outside the form, so it carries the page's own column width. */
+.sai-settings__standalone {
+  max-width: 640px;
+  margin: 0 auto 28px;
+}
+
+.sai-runtime {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 14px;
+  border: 1px solid var(--sai-hairline-strong);
+  background: var(--sai-surface-2);
+}
+
+.sai-runtime__dot {
+  width: 6px;
+  height: 6px;
+  flex: none;
+  background: var(--sai-muted);
+}
+
+.sai-runtime__dot.is-up {
+  background: var(--sai-sem-confirmed);
+}
+
+.sai-runtime__dot.is-down {
+  background: var(--sai-sem-critical);
+}
+
+.sai-runtime__state {
+  font-size: 13px;
+  font-weight: 520;
+}
+
+.sai-runtime__port {
+  font-family: var(--sai-mono);
+  font-size: 11px;
+  color: var(--sai-muted);
+}
+
+.sai-runtime__action {
+  margin-left: auto;
+  border: 1px solid rgba(87, 211, 196, 0.35);
+  background: var(--sai-accent-dim);
+  color: var(--sai-accent-soft);
+  padding: 8px 16px;
+  font-size: 13px;
+  font-family: inherit;
+  cursor: pointer;
+}
+
+.sai-runtime__action:disabled {
+  border-color: var(--sai-hairline-strong);
+  background: transparent;
+  color: var(--sai-muted);
+  cursor: default;
+}

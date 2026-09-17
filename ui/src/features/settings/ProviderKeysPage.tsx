@@ -5,6 +5,7 @@ import {
   runtimeSaveProviderKeys,
   type ProviderKeyStatus,
 } from '../../lib/runtimeApi'
+import { RuntimeControl } from './RuntimeControl'
 import './settings.css'
 
 type DraftMap = Record<string, string>
@@ -96,6 +97,8 @@ export function ProviderKeysPage() {
           </button>
         </div>
       )}
+
+      <RuntimeControl onUp={() => void reload()} />
 
       <form className="sai-settings__form" onSubmit={(e) => void onSave(e)}>
         <section className="sai-settings__section">
