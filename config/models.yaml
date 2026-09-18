@@ -12,6 +12,7 @@ providers:
     enabled: true
     base_url: "http://127.0.0.1:11434/v1"  # Ollama / local OpenAI-compatible
     model: "qwen2.5:7b"
+    known_models: ["qwen2.5:7b"]
     api_key_env: "SAI_LOCAL_API_KEY"
     timeout_seconds: 30
 
@@ -25,6 +26,8 @@ providers:
     type: anthropic
     enabled: true
     model: "claude-sonnet-5"  # override: ANTHROPIC_MODEL
+    # Settings model picker suggestions — any other id can still be typed.
+    known_models: ["claude-sonnet-5", "claude-opus-5", "claude-fable-5-1", "claude-haiku-4-5-20251001"]
     health_model: "claude-haiku-4-5-20251001"  # override: ANTHROPIC_HEALTH_MODEL
     api_key_env: "ANTHROPIC_API_KEY"
     timeout_seconds: 60
@@ -33,6 +36,7 @@ providers:
     type: openai
     enabled: true
     model: "gpt-5.6-terra"  # override: OPENAI_MODEL
+    known_models: ["gpt-5.6-terra", "gpt-5.6-sol", "gpt-5.6-luna"]
     # optional high-capability alias for future routing: gpt-5.6-sol
     health_model: "gpt-5.6-luna"  # override: OPENAI_HEALTH_MODEL
     api_key_env: "OPENAI_API_KEY"
@@ -46,6 +50,7 @@ providers:
     enabled: true
     base_url: "https://api.moonshot.ai/v1"
     model: "kimi-k3"
+    known_models: ["kimi-k3"]
     api_key_env: "MOONSHOT_API_KEY"
     timeout_seconds: 90
 
@@ -54,6 +59,7 @@ providers:
     enabled: true
     base_url: "https://api.groq.com/openai/v1"
     model: "meta-llama/llama-4-scout-17b-16e-instruct"
+    known_models: ["meta-llama/llama-4-scout-17b-16e-instruct"]
     api_key_env: "GROQ_API_KEY"
     timeout_seconds: 60
 
@@ -64,6 +70,9 @@ providers:
     #   QWEN_BASE_URL=https://dashscope.aliyuncs.com/compatible-mode/v1
     base_url: "https://dashscope-intl.aliyuncs.com/compatible-mode/v1"
     model: "qwen-plus"
+    # Free allocation is per model code AND per snapshot: one exhausted
+    # does not touch the others (RUNTIME-SETTINGS-002).
+    known_models: ["qwen-plus-latest", "qwen-plus", "qwen-plus-2025-12-01", "qwen-plus-2025-09-11"]
     api_key_env: "DASHSCOPE_API_KEY"
     timeout_seconds: 60
 

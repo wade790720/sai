@@ -67,8 +67,8 @@ PROVIDER_KEY_SLOTS: tuple[ProviderKeySlot, ...] = (
         env="DASHSCOPE_API_KEY",
         tier="free",
         provider="qwen",
-        docs_url="https://bailian.console.aliyun.com/",
-        note="DashScope intl OpenAI-compatible · qwen-plus (CN: set QWEN_BASE_URL)",
+        docs_url="https://home.qwencloud.com/",
+        note="DashScope intl OpenAI-compatible (CN: set QWEN_BASE_URL)",
     ),
 )
 
@@ -105,6 +105,130 @@ def list_key_status() -> list[dict[str, Any]]:
             }
         )
     return out
+
+
+# --- Provider Control Center (RUNTIME-SETTINGS-002) -------------------------
+
+# What each provider's authoritative usage would need, and why Sai does not
+# show it. Stated rather than guessed: no bar is drawn without a denominator.
+_USAGE_CAPABILITY = {
+    "openai": "Organization Usage/Costs API requires an admin key; Sai holds an inference key only.",
+    "anthropic": "Usage & Cost Admin API requires an Admin API key; Sai holds an inference key only.",
+    "qwen": "No documented API returns remaining free-tier allocation per key/model; see the console.",
+    "kimi": "No usage API integrated.",
+    "llama4": "No usage API integrated.",
+    "local_openai_compatible": "Local model — no provider quota.",
+}
+
+_LOCAL = {"local_openai_compatible"}
+_ORDER = ("anthropic", "openai", "kimi", "llama4", "qwen", "local_openai_compatible")
+
+
+def control_view(router: Any) -> dict[str, Any]:
+    """Everything the Settings page shows, from one call. Never a key: the
+    credential appears as configured + the ···last4 hint that already existed."""
+    import time
+
+    from sai.models.route_health import _iso
+
+    now = time.time()
+    routes = router.health.snapshot()
+    usage = router.usage.summary()
+    cfg = router.config.get("providers", {})
+    slots = {s.provider: s for s in PROVIDER_KEY_SLOTS}
+
+    cards: list[dict[str, Any]] = []
+    for name in _ORDER:
+        p = router.providers.get(name)
+        if p is None:
+            continue
+        slot = slots.get(name)
+        model = getattr(p, "model", None)
+        src = router.model_sources.get(name) or {}
+        source = router.model_source(name)
+        configured = bool(p.configured()) if hasattr(p, "configured") else True
+        current = next((r for r in routes if r["provider"] == name and r["model"] == model), None)
+        health = current["health"] if current else "UNKNOWN"
+        if not configured:
+            health = "NOT_CONFIGURED"
+        model_s = str(model or "")
+        tracked_models: dict[str, Any] = {}
+        raw_quotas = (router.settings.get(name).get("quotas") or {})
+        if isinstance(raw_quotas, dict):
+            from sai.models.usage import estimate_sai_tracked
+
+            for qm, qcfg in raw_quotas.items():
+                if not isinstance(qcfg, dict) or int(qcfg.get("total") or 0) <= 0:
+                    continue
+                since = router.usage.tokens_since(name, str(qm), qcfg.get("baseline_at"))
+                tracked_models[str(qm)] = estimate_sai_tracked(
+                    total=int(qcfg["total"]),
+                    baseline_used=int(qcfg.get("baseline_used") or 0),
+                    observed_since_baseline=since,
+                    label=str(qcfg.get("label") or "免費額度"),
+                    baseline_at=qcfg.get("baseline_at"),
+                    expiration=qcfg.get("expiration"),
+                )
+        tracked = tracked_models.get(model_s)
+        cards.append(
+            {
+                "id": name,
+                "label": slot.label if slot else "Local model",
+                "kind": "local" if name in _LOCAL else "cloud",
+                "configured": configured,
+                "enabled": not router.route_disabled(name),
+                "credential": (
+                    {"env": slot.env, "hint": key_hint(slot.env), "docs_url": slot.docs_url}
+                    if slot
+                    else None
+                ),
+                "model": model,
+                "model_source": source,
+                "env_var": src.get("env_var"),
+                "env_model": src.get("env_model"),
+                "config_model": src.get("config_model"),
+                # Settings beat the environment; say so instead of hiding it.
+                "env_overridden": source == "settings"
+                and bool(src.get("env_model"))
+                and src.get("env_model") != model,
+                "endpoint": getattr(p, "base_url", None),
+                "known_models": list((cfg.get(name) or {}).get("known_models") or []),
+                "health": health,
+                "route": current,
+                "other_routes": [
+                    r for r in routes if r["provider"] == name and r["model"] != model
+                ],
+                "usage_observed": [u for u in usage if u["provider"] == name],
+                "usage_provider_reported": None,
+                "usage_tracked": tracked,
+                "usage_tracked_models": tracked_models,
+                "usage_capability": _USAGE_CAPABILITY.get(name, "No usage API integrated."),
+            }
+        )
+
+    # What the next ordinary request would try first: configured, on, and
+    # not cooling down. Predicted, not promised — a live call can still fail.
+    next_route = next(
+        (
+            {"provider": c["id"], "model": c["model"]}
+            for c in cards
+            if c["configured"] and c["enabled"] and c["health"] not in ("BLOCKED", "DEGRADED")
+        ),
+        None,
+    )
+    last = router.last_success
+    return {
+        "active": (
+            {**last, "at": _iso(last["at"])} if last else None
+        ),
+        "next_route": next_route,
+        "fallback_order": [c["id"] for c in cards],
+        "unavailable_routes": sum(
+            1 for c in cards if c["enabled"] and c["health"] in ("BLOCKED", "DEGRADED")
+        ),
+        "providers": cards,
+        "generated_at": _iso(now),
+    }
 
 
 def save_keys(updates: dict[str, str]) -> dict[str, Any]:

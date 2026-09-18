@@ -18,6 +18,7 @@ import { KnowledgeBreadcrumb } from './KnowledgeBreadcrumb'
 import { KnowledgeInspector } from './KnowledgeInspector'
 import { KnowledgeLegend } from './KnowledgeLegend'
 import { KnowledgeSearch } from './KnowledgeSearch'
+import { PersonalUniversePanel } from './PersonalUniversePanel'
 import { SceneObjectNav } from './SceneObjectNav'
 import { KnowledgeCanvas } from './scene/KnowledgeCanvas'
 import { useViewportMode } from './useViewportMode'
@@ -176,6 +177,11 @@ export function KnowledgeUniverseApp() {
           {t('layoutFailed', { errors: layoutErrors.join('; ') })}
         </div>
       )}
+
+      {/* LIVING-003. The 3D scene is built from a bundle generated at build
+          time, so it cannot show what Sai learned five minutes ago. This reads
+          the runtime — the same Personal Universe, the part of it that moves. */}
+      {!atConcept && <PersonalUniversePanel />}
 
       {atConcept && nav.conceptId ? (
         /* Depth = structure. No canvas here by design. */

@@ -25,6 +25,13 @@ def isolated_env(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
         "KIMI_API_KEY",
         "DASHSCOPE_API_KEY",
         "QWEN_API_KEY",
+        # Model overrides too: a real .env.local that sets QWEN_MODEL leaks
+        # into os.environ the first time anything loads dotenv.
+        "QWEN_MODEL",
+        "KIMI_MODEL",
+        "LLAMA4_MODEL",
+        "ANTHROPIC_MODEL",
+        "OPENAI_MODEL",
     ):
         monkeypatch.delenv(env, raising=False)
     yield tmp_path

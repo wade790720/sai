@@ -33,7 +33,10 @@ from sai.paths import get_sai_root
 from sai.jsonl_store import read_jsonl_safe
 from sai.runtime.lexical_bridge import detect_category_hints, expand_tokens, tokenize as _tokenize
 
-DEFAULT_WORKSPACE_ID = "workspace.local-default"
+# Canonical name, defined in sai/vocabulary.py so the cognitive plane can
+# share it without importing the runtime. Re-exported here because this is
+# where every existing caller looks for it.
+from sai.vocabulary import DEFAULT_WORKSPACE_ID  # noqa: E402,F401
 
 
 def _utcnow() -> str:

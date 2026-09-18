@@ -54,3 +54,8 @@ Thumbs.db
 node_modules/
 ui/dist/
 sai.egg-info/
+
+# RUNTIME-SETTINGS-002 / LIVING-003: local, personal, never committed
+data/settings/*
+data/usage/*
+data/cognition/*

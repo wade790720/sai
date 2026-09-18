@@ -2,10 +2,12 @@ import { AnimatePresence } from 'framer-motion'
 import { Check, Copy } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { GrowthReceipt } from './GrowthReceipt'
 import { MarkdownMessage } from './MarkdownMessage'
 import { copyText } from './copyText'
 import { WhyPanel } from './WhyPanel'
 import type { ConversationMode } from './conversationMode'
+import type { GrowthReceipt as Receipt } from '../../lib/runtimeApi'
 import type { StreamMessage } from './types'
 
 /**
@@ -54,6 +56,13 @@ export function AssistantMessage({
       {Boolean(message.metadata?.truncated) && (
         <p className="sai-msg__truncated">{t('response.truncated')}</p>
       )}
+
+      {/* LIVING-003: what this turn changed in the Personal Universe. Absent
+          from metadata whenever nothing durable happened, so an ordinary turn
+          renders nothing rather than a card saying "no change". */}
+      {message.metadata?.growth_receipt ? (
+        <GrowthReceipt receipt={message.metadata.growth_receipt as Receipt} />
+      ) : null}
 
       <div className="sai-msg__actions">
         {message.run_id && (

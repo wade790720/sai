@@ -1421,3 +1421,137 @@ transcript_variants:
     explicitly out of scope, and a silent choice is what caused this bug in
     the first place. AUTHORITY_TRUST_ORDER remains a published constant that
     the adapter does not import — asserted by test.
+
+# LIVING-003 — Live Knowledge Growth
+knowledge_growth:
+  status: implemented
+  source_task: LIVING-003
+  modules:
+    engine: sai/cognition/growth_engine.py
+    service: sai/runtime/growth_service.py
+    recall: sai/runtime/candidate_recall.py
+  flow: >
+    GrowthInput -> extraction (a model) -> GrowthProposal -> validation ->
+    CognitivePlane -> writes that actually succeeded -> GrowthDelta -> GrowthEvent
+  hard_rules:
+    - THE MODEL PROPOSES, IT DOES NOT WRITE. Only CognitivePlane touches storage.
+    - THE MODEL NEVER AUTHORS A COUNT. GrowthDelta is accumulated from writes that returned.
+    - STAGING NEVER GROWS. Import -> inspect -> ACTIVATE -> grow.
+    - NO RECEIPT FOR AN EMPTY DELTA. A turn that changed nothing shows nothing.
+    - THE MODEL CANNOT CONFIRM ITS OWN PROPOSAL. Confirm/reject are not capabilities.
+  inputs:
+    CONVERSATION: a completed turn (user message + Sai answer)
+    ACTIVATED_SOURCE: an ingestion run a human explicitly activated
+  durability: >
+    "No durable change" is the EXPECTED result of an ordinary turn, not a
+    failure. The likely failure of this feature is not learning wrong things,
+    it is learning constantly until the universe is noise nobody trusts. Every
+    proposed item must carry a rationale for why it outlives the exchange, and
+    an item without one is dropped.
+  bounds:
+    concepts: 5
+    relations: 8
+    evidence: 8
+    strengthen: 5
+    challenge: 5
+    input_chars: 12000
+    note: >
+      A model producing thirty concepts from one paragraph is a failure, not
+      growth. Exceeding a bound is recorded in `rejected` rather than silently
+      trimmed.
+  provenance:
+    values: [USER_STATEMENT, PERSONAL_OBSERVATION, ASSISTANT_INFERENCE, SOURCE_GROUNDED]
+    relationship: >
+      Refinements of the three coarse origins LIVING-001 shipped:
+      SOURCE <- SOURCE_GROUNDED; CONVERSATION <- USER_STATEMENT,
+      PERSONAL_OBSERVATION; INFERENCE <- ASSISTANT_INFERENCE.
+    hard_rule: >
+      ASSISTANT_INFERENCE may raise a Concept or a Relation. It may NOT become
+      Evidence — Sai saying something does not make it an observation about the
+      world.
+  independence: >
+    Evidence records `provider:external_id` as its source ref. Two transcript
+    variants of one video share it, so nothing can count them as two agreeing
+    witnesses. Same lesson as F02: duplicate paths must not inflate support.
+  deduplication:
+    layers: [exact object ref, normalized label, existing knowledge shown to the extractor, reference validation]
+    normalization: case and separators only — nothing semantic
+    no_merge: >
+      "Loss Aversion" and "People hate losing things" stay two candidates.
+      Deciding they are the same is a judgement this layer is not entitled to
+      make, and an autonomous merger that is 99% right still eventually
+      destroys something irreplaceable.
+    thresholds: >
+      Recall into a prompt uses a stricter score than dedup awareness does. The
+      two want opposite errors: one extra candidate costs a prompt line, one
+      missed near-match creates a duplicate node that lives forever.
+  lifecycle: CANDIDATE / OBSERVED / CONFIRMED / REJECTED (sai/vocabulary.py)
+  recall:
+    block: its own "Candidate Knowledge" prompt block, never merged into Workspace Knowledge
+    reason: >
+      A candidate silently mixed into imported material becomes something Sai
+      cites with the confidence of a document the person chose. It would be
+      quoting itself back and calling it a source.
+    rejected: never recalled, and never shown in the universe
+    citation: >
+      Recalling a candidate does NOT set has_retrieved_sources, so it cannot
+      unlock the precise-attribution mode that imported material does.
+  failure_isolation: >
+    A growth pass runs after the answer is persisted and its failure is a
+    footnote. The conversation stays valid; an activation that succeeded stays
+    succeeded. `GrowthOutcome.ok=False` carries the error for inspection.
+  kill_switch: config/sai.yaml growth.enabled (default true; off in development/mock mode)
+  api:
+    - GET  /v1/universe                              Personal Universe root, galaxies, candidates
+    - GET  /v1/growth                                totals + recent GrowthEvents
+    - GET  /v1/growth/candidates                     list, filterable by status/kind
+    - GET  /v1/growth/candidates/{id}                inspector payload
+    - POST /v1/growth/candidates/{id}/confirm        HUMAN only
+    - POST /v1/growth/candidates/{id}/reject         HUMAN only
+  ui:
+    growth_receipt: >
+      Rendered under a Sai answer only when the delta is non-empty. No XP, no
+      level, no streak, no percentage — the Universe communicates growth by
+      changing, not by scoring it.
+    personal_universe_panel: >
+      Reads the runtime, because the 3D scene is built from a bundle generated
+      at build time and cannot show what Sai learned five minutes ago. The root
+      is Personal Universe; Marketing/Psychology/Anthropology are seed galaxies
+      inside it and emerging knowledge may sit outside all three.
+    visual_semantics:
+      candidate: outlined dot
+      observed: outlined, knowledge hue
+      confirmed: filled
+      rejected: hidden from the emerging list entirely
+  galaxies: >
+    Untouched. No clustering engine, no automatic emergence, no canonical
+    galaxy from one conversation. The extractor is not even given the
+    vocabulary — "galaxy" does not appear in the extraction prompt.
+
+provider_control:
+  status: implemented
+  source_task: RUNTIME-SETTINGS-002
+  core_rule: "ACTIVE = LAST ROUTE THAT ANSWERED; NO BAR WITHOUT A DENOMINATOR"
+  route_identity: "(provider, model) — never provider alone"
+  error_classification:
+    module: sai/models/errors.py
+    order: [native code/type, message, HTTP status]
+    added_codes: [QUOTA_EXHAUSTED, BILLING_REQUIRED, INVALID_REQUEST]
+    display_categories: "schema.error_category maps INVALID_MODEL->MODEL_UNAVAILABLE, NETWORK/TIMEOUT->NETWORK_ERROR, PROVIDER_ERROR->PROVIDER_UNAVAILABLE"
+  attempt_chain:
+    outcomes: [SUCCESS, FAILED, SKIPPED_COOLDOWN, SKIPPED_UNAVAILABLE, SKIPPED_DISABLED]
+    root_cause: "first FAILED or SKIPPED_COOLDOWN hop; an unconfigured provider is a root cause only when it was the preferred one"
+  cooldown:
+    module: sai/models/route_health.py
+    persistence: memory
+    blocking_s: {AUTH_FAILED: 21600, QUOTA_EXHAUSTED: 1800, BILLING_REQUIRED: 1800, INVALID_MODEL: 3600}
+    transient: "exponential from 15-20s, capped 2-5 min; Retry-After wins for RATE_LIMITED"
+    cleared_by: [Test on that route, a settings change to that route, runtime restart]
+  model_preference:
+    store: data/settings/providers.json (gitignored)
+    precedence: [settings, environment, models.yaml]
+    applies: next request, no restart
+    secrets: never — keys stay in .env.local
+  usage:
+    sai_observed: data/usage/observed.jsonl (gitignored), requests and tokens per route
+    provider_reported: none — OpenAI and Anthropic need admin keys Sai does not hold; DashScope documents no per-key allocation API

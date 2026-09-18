@@ -29,6 +29,28 @@ class ProviderErrorCode(str, Enum):
     PROVIDER_ERROR = "PROVIDER_ERROR"
     MALFORMED = "MALFORMED"
     UNKNOWN = "UNKNOWN"
+    # RUNTIME-SETTINGS-002: an account out of allocation or money is neither a
+    # bad key nor a flaky network. Collapsing them into AUTH_FAILED /
+    # PROVIDER_ERROR sent people to rotate a key that was fine.
+    QUOTA_EXHAUSTED = "QUOTA_EXHAUSTED"
+    BILLING_REQUIRED = "BILLING_REQUIRED"
+    INVALID_REQUEST = "INVALID_REQUEST"
+
+
+# The ticket's canonical category names for the codes that predate it. One
+# vocabulary on the wire (events already carry the old names); the UI shows
+# the category.
+ERROR_CATEGORY = {
+    "INVALID_MODEL": "MODEL_UNAVAILABLE",
+    "NETWORK": "NETWORK_ERROR",
+    "TIMEOUT": "NETWORK_ERROR",
+    "PROVIDER_ERROR": "PROVIDER_UNAVAILABLE",
+    "MALFORMED": "INVALID_REQUEST",
+}
+
+
+def error_category(code: Optional[str]) -> Optional[str]:
+    return ERROR_CATEGORY.get(code or "", code) if code else None
 
 
 # Failures that may safely try another provider without marking degraded
@@ -37,6 +59,7 @@ TRANSIENT_ERRORS = {
     ProviderErrorCode.NETWORK,
     ProviderErrorCode.RATE_LIMITED,
     ProviderErrorCode.PROVIDER_ERROR,
+    ProviderErrorCode.INVALID_REQUEST,
 }
 
 # Configuration / availability faults — fallback may preserve availability but MUST set degraded
@@ -44,6 +67,8 @@ CONFIGURATION_ERRORS = {
     ProviderErrorCode.NOT_CONFIGURED,
     ProviderErrorCode.AUTH_FAILED,
     ProviderErrorCode.INVALID_MODEL,
+    ProviderErrorCode.QUOTA_EXHAUSTED,
+    ProviderErrorCode.BILLING_REQUIRED,
 }
 
 # Backward-compatible alias used by older imports/tests

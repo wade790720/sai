@@ -19,7 +19,9 @@ from sai.errors import AmbiguousReferenceError, PersistenceError
 from sai.knowledge.ingestion import IngestionError, IngestionRequest, run_ingestion
 from sai.knowledge.models import KnowledgeScope, KnowledgeScopeKind
 from sai.knowledge.workspace_store import WorkspaceKnowledgeError, promote_bundle
-from sai.models.provider_keys import list_key_status, save_keys
+from sai.models import provider_settings, usage
+from sai.models.provider_keys import control_view, list_key_status, save_keys
+from sai.models.routing import ModelRouter
 from sai.models.secrets import scrub_secrets
 from sai.runtime.core import SaiCore
 from sai.runtime.knowledge_retriever import KnowledgeRetriever
@@ -51,30 +53,44 @@ _ALLOWED_ORIGINS = frozenset(
 )
 
 
+def _build_core(prefer_mock: bool) -> SaiCore:
+    """The one place the live runtime's core is built. `serve()` and the
+    post-key-save rebuild used to each carry a copy, and the copies drifted:
+    provider settings were wired into one and not the other."""
+    pub = get_default_publisher(persist=True)
+    return SaiCore(
+        # The live runtime is the one router that reads and writes the
+        # person's provider settings and usage ledger; every other router
+        # (tests, CLI) keeps them in memory.
+        router=ModelRouter(
+            settings=provider_settings.ProviderSettingsStore(provider_settings.default_path()),
+            usage=usage.UsageLedger(usage.default_path()),
+        ),
+        prefer_mock=prefer_mock,
+        development_mode=True,
+        events=pub,
+        persist_events=True,
+        persist_memory=True,
+        persist_outcomes=True,
+        persist_reviews=True,
+        persist_proposals=True,
+        persist_conversations=True,
+        persist_personal_context=True,
+        persist_knowledge=True,
+        workspace_id=_active_workspace_id(),
+    )
+
+
 def get_core() -> SaiCore:
     global _CORE
     if _CORE is None:
-        pub = get_default_publisher(persist=True)
         # Prefer real providers; mock only as fallback when development_mode=True
         prefer_mock = os.environ.get("SAI_PREFER_MOCK", "0").strip().lower() in {
             "1",
             "true",
             "yes",
         }
-        _CORE = SaiCore(
-            prefer_mock=prefer_mock,
-            development_mode=True,
-            events=pub,
-            persist_events=True,
-            persist_memory=True,
-            persist_outcomes=True,
-            persist_reviews=True,
-            persist_proposals=True,
-            persist_conversations=True,
-            persist_personal_context=True,
-            persist_knowledge=True,
-            workspace_id=_active_workspace_id(),
-        )
+        _CORE = _build_core(prefer_mock)
     return _CORE
 
 
@@ -193,6 +209,10 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
             self._json(200, {"ok": True, "providers": list_key_status()})
             return
 
+        if path == "/v1/providers":
+            self._json(200, {"ok": True, **scrub_secrets(control_view(core.router))})
+            return
+
         if path in ("/v1/events", "/events"):
             limit = int((qs.get("limit") or ["100"])[0])
             run_id = (qs.get("run_id") or [None])[0]
@@ -307,6 +327,67 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
             )
             return
 
+        # --- Live Knowledge Growth (LIVING-003) ----------------------------
+
+        if path in ("/v1/universe", "/universe"):
+            # The Personal Universe is the top-level object. Marketing,
+            # Psychology and Anthropology are seed galaxies INSIDE it — the UI
+            # must not present the three of them as the whole thing.
+            universe = core.growth.universe()
+            self._json(
+                200,
+                {
+                    "ok": True,
+                    "universe": {
+                        "id": universe.id,
+                        "title": universe.title,
+                        "owner_id": universe.owner_id,
+                        "workspace_id": universe.workspace_id,
+                        "galaxies": [g.model_dump(mode="json") for g in universe.galaxies],
+                    },
+                    "growth_enabled": core.growth.enabled,
+                    "totals": core.growth.totals(),
+                    "candidates": core.growth.list_candidates(limit=200),
+                },
+            )
+            return
+
+        if path in ("/v1/growth", "/growth"):
+            limit = int((qs.get("limit") or ["20"])[0])
+            self._json(
+                200,
+                {
+                    "ok": True,
+                    "enabled": core.growth.enabled,
+                    "totals": core.growth.totals(),
+                    "events": core.growth.recent_events(limit=limit),
+                },
+            )
+            return
+
+        if path in ("/v1/growth/candidates", "/growth/candidates"):
+            self._json(
+                200,
+                {
+                    "ok": True,
+                    "candidates": core.growth.list_candidates(
+                        status=(qs.get("status") or [None])[0],
+                        kind=(qs.get("kind") or [None])[0],
+                        limit=int((qs.get("limit") or ["200"])[0]),
+                    ),
+                },
+            )
+            return
+
+        if path.startswith("/v1/growth/candidates/"):
+            candidate_id = path[len("/v1/growth/candidates/") :]
+            candidate = core.growth.get_candidate(candidate_id)
+            if candidate is None:
+                self._json(404, {"ok": False, "error": "candidate_not_found"})
+                return
+            self._json(200, {"ok": True, "candidate": candidate})
+            return
+
         if path in ("/v1/knowledge/search", "/knowledge/search"):
             q = (qs.get("q") or [""])[0]
             retriever = KnowledgeRetriever(core.knowledge)
@@ -371,6 +452,68 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
         path = urlparse(self.path).path
         core = get_core()
         data = self._read_json()
+
+        if path == "/v1/runtime/shutdown":
+            # Settings' restart button: this process ends, the dev server
+            # spawns a fresh one. Behind the same origin guard as every write.
+            import threading
+
+            self._json(200, {"ok": True, "shutting_down": True})
+            threading.Thread(target=self.server.shutdown, daemon=True).start()
+            return
+
+        if path.startswith("/v1/providers/") and path.rsplit("/", 1)[-1] in ("settings", "check"):
+            # RUNTIME-SETTINGS-002: change a route or test it, live — the
+            # next request uses the new model with no restart.
+            name, action = path[len("/v1/providers/") :].rsplit("/", 1)
+            router = core.router
+            if name not in router.providers or name == "mock":
+                self._json(404, {"ok": False, "error": "unknown_provider"})
+                return
+            model = data.get("model")
+            model = str(model).strip() if model else None
+            check = None
+            if action == "settings":
+                enabled = data.get("enabled")
+                quota = data.get("quota")
+                try:
+                    router.settings.update(
+                        name, model=model, enabled=None if enabled is None else bool(enabled)
+                    )
+                    if isinstance(quota, dict):
+                        q_model = model or getattr(router.providers[name], "model", None)
+                        if not q_model:
+                            raise ValueError("model required for quota")
+                        if quota.get("clear"):
+                            router.settings.update_quota(
+                                name, str(q_model), total=1, baseline_used=0, clear=True
+                            )
+                        else:
+                            router.settings.update_quota(
+                                name,
+                                str(q_model),
+                                total=int(quota["total"]),
+                                baseline_used=int(quota.get("baseline_used") or 0),
+                                label=str(quota.get("label") or "免費額度"),
+                                expiration=quota.get("expiration"),
+                            )
+                except (ValueError, KeyError, TypeError) as exc:
+                    self._json(400, {"ok": False, "error": str(exc)})
+                    return
+                router.apply_settings()
+                # A settings change rechecks the route it changed — not every
+                # model of the provider: switching away from an exhausted
+                # qwen-plus must leave qwen-plus blocked.
+                router.health.clear(name, router.providers[name].model)
+                router._availability_cache.pop(name, None)
+                if model:
+                    check = router.check_route(name, model)
+            else:
+                check = router.check_route(name, model)
+            self._json(
+                200, {"ok": True, **scrub_secrets({"check": check, **control_view(router)})}
+            )
+            return
 
         if path in ("/v1/conversations", "/conversations"):
             try:
@@ -455,6 +598,39 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
             self._json(200, {"ok": True, "item": item.to_safe_dict()})
             return
 
+        # Confirm / reject are HUMAN decisions. They live on the service the
+        # HTTP layer calls for a person, never on CognitivePlane — the model
+        # cannot confirm its own proposal (LIVING-003 §21).
+        if path.startswith("/v1/growth/candidates/") and path.endswith("/confirm"):
+            candidate_id = path[len("/v1/growth/candidates/") : -len("/confirm")]
+            try:
+                record = core.growth.confirm(candidate_id, by=str(data.get("by") or "user"))
+            except KeyError:
+                self._json(404, {"ok": False, "error": "candidate_not_found"})
+                return
+            except ValueError as exc:
+                self._json(400, {"ok": False, "error": str(exc)})
+                return
+            self._json(200, {"ok": True, "candidate": record})
+            return
+
+        if path.startswith("/v1/growth/candidates/") and path.endswith("/reject"):
+            candidate_id = path[len("/v1/growth/candidates/") : -len("/reject")]
+            try:
+                record = core.growth.reject(
+                    candidate_id,
+                    by=str(data.get("by") or "user"),
+                    reason=str(data.get("reason") or ""),
+                )
+            except KeyError:
+                self._json(404, {"ok": False, "error": "candidate_not_found"})
+                return
+            except ValueError as exc:
+                self._json(400, {"ok": False, "error": str(exc)})
+                return
+            self._json(200, {"ok": True, "candidate": record})
+            return
+
         if path in ("/v1/knowledge/import", "/knowledge/import"):
             dest = data.get("requested_destination_scope")
             if isinstance(dest, dict) and dest.get("kind") and dest.get("id"):
@@ -504,6 +680,13 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
                 self._json(400, {"ok": False, "error": str(exc)})
                 return
             core.knowledge.reload()  # same process can retrieve it immediately, no restart required
+
+            # LIVING-003 §29: activation is the governance gate. A connector
+            # import stages; a HUMAN activates; only then may Sai grow from
+            # it. Growth failing here is a footnote — the activation already
+            # succeeded and must not be reported as failed.
+            growth = _grow_from_activated_bundle(core, run_id, bundle)
+
             self._json(
                 200,
                 {
@@ -511,6 +694,7 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
                     "bundle_id": bundle.id,
                     "scope": bundle.scope.model_dump(mode="json"),
                     "sources": [{"id": s.id, "title": s.title} for s in bundle.sources],
+                    "growth": growth,
                 },
             )
             return
@@ -691,24 +875,42 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
         self._json(404, {"ok": False, "error": "not_found"})
 
 
+
+def _grow_from_activated_bundle(core: Any, run_id: str, bundle: Any) -> dict[str, Any]:
+    """Run a growth pass over a bundle a human just activated.
+
+    Reads the staged segments rather than the Source metadata, because the
+    segments are the words. `source_ref` comes from the envelope provenance
+    the connector recorded, which is `provider:external_id` — the INDEPENDENCE
+    boundary, so two transcript variants of one video can never be counted as
+    two agreeing sources.
+
+    Returns a report; never raises. An activation that succeeded stays
+    succeeded even when extraction falls over.
+    """
+    try:
+        scope_id = bundle.scope.id
+        segments = core.knowledge.get_segments_for_bundle(bundle.id, scope_id=scope_id)
+        text = "\n\n".join(seg.text for seg in segments if getattr(seg, "text", "").strip())
+        source = bundle.sources[0] if bundle.sources else None
+        envelope = dict((getattr(source, "metadata", None) or {}).get("source_envelope") or {})
+        outcome = core.growth.from_activated_source(
+            run_id=run_id,
+            text=text,
+            source_ref=envelope.get("external_ref"),
+            title=getattr(source, "title", None),
+            authority=(getattr(source, "metadata", None) or {}).get("transcript_authority"),
+            source_origin=envelope.get("provider"),
+        )
+        return outcome.to_dict()
+    except Exception as exc:  # noqa: BLE001 — activation already succeeded
+        return {"ok": False, "ran": False, "error": f"{type(exc).__name__}: {exc}"}
+
+
 def serve(host: str = "127.0.0.1", port: int = 8787, *, prefer_mock: bool = False) -> None:
     global _CORE, _BOUND_PORT
     _BOUND_PORT = port
-    pub = get_default_publisher(persist=True)
-    _CORE = SaiCore(
-        prefer_mock=prefer_mock,
-        development_mode=True,
-        events=pub,
-        persist_events=True,
-        persist_memory=True,
-        persist_outcomes=True,
-        persist_reviews=True,
-        persist_proposals=True,
-        persist_conversations=True,
-        persist_personal_context=True,
-        persist_knowledge=True,
-        workspace_id=_active_workspace_id(),
-    )
+    _CORE = _build_core(prefer_mock)
     httpd = ThreadingHTTPServer((host, port), SaiRuntimeHandler)
     print(f"Sai Core runtime listening on http://{host}:{port}")
     print(f"prefer_mock={prefer_mock}  (set provider via POST /v1/chat body)")

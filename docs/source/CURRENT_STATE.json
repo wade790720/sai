@@ -1,7 +1,7 @@
 {
-  "last_updated": "2026-09-18T10:30:00+08:00",
+  "last_updated": "2026-09-18T14:00:00+08:00",
   "spec_version": "0.3",
-  "phase": "Sai v0.1 - RELIABILITY FREEZE PASSED, then LIVING-001. Mode: REAL-USAGE / CONTROLLED EXPANSION. All twelve AUDIT-001 P1 contracts cleared; three real-usage corrections applied (truncation visibility + first-person identity + honest sourcing, literal <br> rendering, CJK lexical retrieval). LIVING-001 establishes the first Living Universe foundation: a Personal Universe as the canonical top-level cognitive container, one SourceEnvelope contract every future external provider must become, and a six-verb cognitive plane through which Sai may grow knowledge - with NO capability that reaches source code, git, prompts, provider configuration, policy, deployment or runtime config. LIVING-002A then built the first real adapter against that foundation: a READ-ONLY Notion Source Connector (API 2026-03-11) that imports one explicitly chosen page at a time into Knowledge STAGING. LIVING-002C adds YouTube as a first-class source (transcript-driven, with the platform's caption-download limitation stated rather than hidden) and a NotebookLM bridge that imports a notebook's curation as a SourceCollection without touching any private API. Google Drive is DEFERRED until the five-stage Living Universe plan is complete. Still absent by design: tool-calling loop, growth UI, SaaS, webhooks, sync, write-back, and any automatic Knowledge growth from an import.",
+  "phase": "Sai v0.1 — LIVING UNIVERSE v0.1. Mode: REAL-USAGE / CONTROLLED EXPANSION. LIVING-001 established the Personal Universe and a six-verb cognitive plane; LIVING-002A/002C connected Notion, YouTube and NotebookLM as sources, each ending at STAGING with honest provenance; LIVING-003 connects both ends. Sai now proposes Knowledge Candidates from completed conversations and from sources a human activated, writes them only through the plane, counts only what was actually written, recalls them in their own clearly-unconfirmed prompt block, and shows them in a live Personal Universe with human confirm/reject. Sai may evolve its cognitive state; it still has NO capability that reaches code, git, prompts, provider configuration, policy or deployment. Google Drive remains deferred.",
   "label": "IMPLEMENTATION STATE (not live runtime telemetry)",
   "status_vocabulary": {
     "DESIGNED": "Architecture/spec intent without claiming runtime maturity",
@@ -83,7 +83,7 @@
     "provider-keys-settings-ui": {
       "status": "verified",
       "maturity": "VERIFIED (local seam)",
-      "note": "RUNTIME-KEYS-001: /settings masked inputs → POST /v1/providers/keys → .env.local only; status returns hint last4; browser does not persist secrets"
+      "note": "RUNTIME-KEYS-001 + RUNTIME-SETTINGS-002.1: API keys only inside engine detail drawer (masked ···last4); POST /v1/providers/keys → .env.local; no duplicate key form on the page"
     },
     "sai-core-conversation-loop": {
       "status": "verified",
@@ -421,6 +421,31 @@
       "status": "verified",
       "maturity": "IMPLEMENTED",
       "note": "LIVING-002C. sai/cognition/collection.py. Provider-neutral named group of sources, owned by one universe, append-only in data/cognition/. Membership is organization and provenance — explicitly NOT evidence that members agree or are true."
+    },
+    "knowledge-growth": {
+      "status": "verified",
+      "maturity": "IMPLEMENTED",
+      "note": "LIVING-003. sai/cognition/growth_engine.py + sai/runtime/growth_service.py. The model proposes; CognitivePlane writes; GrowthDelta counts only writes that returned, so a refused or malformed proposal cannot inflate it. 'No durable change' is the expected result of an ordinary turn and shows no receipt. Bounds 5/8/8/5/5 per pass, 12k input characters. ASSISTANT_INFERENCE may raise a Concept but may never become Evidence. Two transcript variants of one video share one independence key, so they cannot corroborate each other. STAGING never grows — activation is the gate. A growth failure never breaks the conversation or undoes an activation. Kill switch: config/sai.yaml growth.enabled."
+    },
+    "candidate-recall": {
+      "status": "verified",
+      "maturity": "IMPLEMENTED",
+      "note": "LIVING-003. sai/runtime/candidate_recall.py. Candidates reach the prompt in their own block with status on every line, never merged into Workspace Knowledge — a candidate mixed into imported material becomes something Sai cites as a source, i.e. itself. REJECTED candidates are never recalled. Recalling a candidate does not unlock citation-level precision."
+    },
+    "personal-universe-ui": {
+      "status": "verified",
+      "maturity": "IMPLEMENTED",
+      "note": "LIVING-003. ui/src/features/knowledge-universe/PersonalUniversePanel.tsx plus a growth receipt under each Sai answer. Reads the runtime because the 3D scene is generated at build time. Root is Personal Universe; the three seed galaxies are inside it. Candidate = outlined dot, confirmed = filled, rejected = hidden. Human confirm/reject in the node inspector. No XP, levels, streaks or percentages."
+    },
+    "provider-control-center": {
+      "status": "verified",
+      "maturity": "IMPLEMENTED",
+      "note": "RUNTIME-SETTINGS-002 + 002.1–002.4.1. Calm AI Engines; process vs connection clarity; per-(provider,model) SAI_TRACKED quota progress. Tracked consumption prefers total_tokens else input+output (never +cached; cached kept for diagnostics). Qwen console → home.qwencloud.com."
+    },
+    "router-health": {
+      "status": "verified",
+      "maturity": "IMPLEMENTED",
+      "note": "RUNTIME-SETTINGS-002. sai/models/errors.py classifies every provider HTTP failure from the native code first, the message second, the status last (AllocationQuota.FreeTierOnly on 403 is QUOTA_EXHAUSTED, not AUTH_FAILED). The router records an attempt chain per request and names the first real failure as the root cause instead of the first unconfigured provider. Bounded per-route cooldowns (sai/models/route_health.py, in memory) skip known-failing routes with no network call: live, a turn went from 3161 ms to ~650 ms with Anthropic and OpenAI out of credit."
     }
   },
   "universes": {
@@ -469,7 +494,7 @@
       "/knowledge",
       "/docs/handbook"
     ],
-    "home": "AppShell — provider picker OpenAI/Claude/Kimi/Llama4/Qwen; Keys at /settings",
+    "home": "AppShell — provider picker OpenAI/Claude/Kimi/Llama4/Qwen; AI 引擎 at /settings",
     "data_mode": "hybrid (map/timeline mock; command → local Sai runtime)",
     "code_splitting": "lazy routes for /settings /knowledge /map /docs; i18n resources in main bundle"
   },
@@ -482,12 +507,15 @@
         "TIMEOUT",
         "NETWORK",
         "RATE_LIMITED",
-        "PROVIDER_ERROR"
+        "PROVIDER_ERROR",
+        "INVALID_REQUEST"
       ],
       "CONFIGURATION": [
         "NOT_CONFIGURED",
         "AUTH_FAILED",
-        "INVALID_MODEL"
+        "INVALID_MODEL",
+        "QUOTA_EXHAUSTED",
+        "BILLING_REQUIRED"
       ],
       "MALFORMED": [
         "MALFORMED"
@@ -523,7 +551,8 @@
       "kimi": "kimi-k3",
       "llama4": "meta-llama/llama-4-scout-17b-16e-instruct",
       "qwen": "qwen-plus"
-    }
+    },
+    "runtime_settings_002": "Live 2026-09-18: Anthropic BILLING_REQUIRED (credit balance), OpenAI BILLING_REQUIRED (credit_balance_exhausted), Qwen qwen-plus QUOTA_EXHAUSTED (AllocationQuota.FreeTierOnly), Qwen qwen-plus-latest AVAILABLE and answering."
   },
   "working": [
     "Python package layout under sai/",
@@ -575,6 +604,9 @@
   ],
   "broken": [],
   "not_implemented": [
+    "Automatic Galaxy emergence/clustering - LIVING-003 explicitly did not build it; the extractor is not even given the word 'galaxy'",
+    "Candidate merge tooling - two spellings of one idea stay two candidates on purpose; an autonomous merger is parked in 創意池",
+    "Live candidates in the 3D scene - the canvas is built from a build-time bundle; growth is shown in the Personal Universe panel beside it",
     "Google Drive Source Connector - DEFERRED by roadmap decision until the five-stage Living Universe plan is complete (LIVING-002C). The provider slot stays declared in SourceProvider; no adapter exists.",
     "YouTube automatic transcript retrieval - no official path exists for a video the caller does not own. An optional unofficial yt-dlp provider sits behind TranscriptProvider but is not wired by default and is not a dependency.",
     "NotebookLM Enterprise API, notebook auto-sync, playlist/channel bulk import - none built",

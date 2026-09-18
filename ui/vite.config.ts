@@ -144,6 +144,30 @@ function saiAutoStartPlugin(): Plugin {
           return
         }
 
+        // Restart works whoever started the runtime: it asks the runtime to
+        // exit (through its own origin-guarded endpoint), waits for the port
+        // to free, then spawns a fresh one exactly like /__sai/ensure.
+        if (req.url.startsWith('/__sai/restart')) {
+          void (async () => {
+            try {
+              await fetch(`http://127.0.0.1:${RUNTIME_PORT}/v1/runtime/shutdown`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', Origin: 'http://localhost:5173' },
+                body: '{}',
+              })
+            } catch {
+              // already down — fine, just start it
+            }
+            for (let i = 0; i < 25 && (await portInUse(RUNTIME_PORT)); i++) {
+              await new Promise((r) => setTimeout(r, 200))
+            }
+            const runtimeResult = await ensureRuntime()
+            res.setHeader('Content-Type', 'application/json')
+            res.end(JSON.stringify({ ok: runtimeResult.ok, runtime: runtimeResult, port: RUNTIME_PORT }))
+          })()
+          return
+        }
+
         if (req.url.startsWith('/__sai/status')) {
           void (async () => {
             res.setHeader('Content-Type', 'application/json')

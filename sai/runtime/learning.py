@@ -42,10 +42,15 @@ REASON_UNTRUSTED_HISTORY = "UNTRUSTED_RUNTIME_HISTORY"
 # CASEs are enough evidence for a Pattern Candidate — never for auto-CONFIRMED.
 PATTERN_MIN_EVIDENCE = 2
 
-CASE_STATUS = "OBSERVED"
-CANDIDATE_STATUS = "CANDIDATE"
-CONFIRMED_STATUS = "CONFIRMED"
-REJECTED_STATUS = "REJECTED"
+# Canonical lifecycle, defined in sai/vocabulary.py so Knowledge Candidates
+# can share it without importing the runtime. Re-exported here because this is
+# where MVP-004 put it and where callers look.
+from sai.vocabulary import (  # noqa: E402
+    CANDIDATE_STATUS,
+    CONFIRMED_STATUS,
+    OBSERVED_STATUS as CASE_STATUS,
+    REJECTED_STATUS,
+)
 
 _CONFIRMABLE_KINDS = frozenset({MemoryRecordKind.PATTERN.value, MemoryRecordKind.PROCEDURE.value})
 _ALLOWED_TRANSITIONS = frozenset({CONFIRMED_STATUS, REJECTED_STATUS})

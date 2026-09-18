@@ -1,109 +1,162 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useState, useSyncExternalStore } from 'react'
+import { runtimeStatus } from '../../lib/runtimeApi'
+import {
+  beginReconnect,
+  connectionLabel,
+  getRuntimeReachability,
+  noteProcessFromDevStatus,
+  processLabel,
+  subscribeRuntimeReachability,
+  type ConnectionState,
+  type ProcessState,
+} from '../../lib/runtimeConnection'
 
 /**
- * Start the Sai runtime from Settings.
- *
- * The button cannot go through the runtime's own API — when it is down there
- * is nothing there to ask. It calls the dev server instead, which is the
- * process that already spawns Sai's python children, so this works in exactly
- * the situation it exists for.
- *
- * `npm run dev` now starts the runtime too, so most of the time this should
- * already say connected. It is here for the case it stops mid-session.
+ * Sai Runtime process vs browser connection (RUNTIME-SETTINGS-002.3).
+ * Process comes from the dev-server port check; connection from real /v1 calls.
  */
-
-type Health = 'checking' | 'up' | 'down' | 'unavailable'
 
 const POLL_MS = 4000
 
+function useReachability() {
+  return useSyncExternalStore(subscribeRuntimeReachability, getRuntimeReachability, getRuntimeReachability)
+}
+
+function connectionTone(connection: ConnectionState): 'ok' | 'warn' | 'bad' | 'muted' {
+  if (connection === 'CONNECTED') return 'ok'
+  if (connection === 'DEGRADED' || connection === 'RECONNECTING') return 'warn'
+  if (connection === 'DISCONNECTED') return 'bad'
+  return 'muted'
+}
+
+function processTone(process: ProcessState): 'ok' | 'warn' | 'bad' | 'muted' {
+  if (process === 'RUNNING') return 'ok'
+  if (process === 'STOPPED') return 'bad'
+  return 'muted'
+}
+
 export function RuntimeControl({ onUp }: { onUp?: () => void }) {
-  const [health, setHealth] = useState<Health>('checking')
+  const reach = useReachability()
   const [starting, setStarting] = useState(false)
   const [detail, setDetail] = useState<string | null>(null)
+  const [devUnavailable, setDevUnavailable] = useState(false)
 
-  const check = useCallback(async () => {
+  const checkProcess = useCallback(async () => {
     try {
       const res = await fetch('/__sai/status', { cache: 'no-store' })
       if (!res.ok) throw new Error('no dev server')
       const data = (await res.json()) as { runtimeUp?: boolean }
-      setHealth(data.runtimeUp ? 'up' : 'down')
+      setDevUnavailable(false)
+      noteProcessFromDevStatus(Boolean(data.runtimeUp))
     } catch {
-      // A production build has no dev-server endpoint, so the control cannot
-      // act. Say so rather than showing a button that does nothing.
-      setHealth('unavailable')
+      setDevUnavailable(true)
+      noteProcessFromDevStatus(null)
+    }
+  }, [])
+
+  const checkConnection = useCallback(async () => {
+    try {
+      await runtimeStatus()
+    } catch {
+      // noteRuntimeUnreachable already recorded inside fetchJson
     }
   }, [])
 
   useEffect(() => {
-    void check()
-    const id = setInterval(() => void check(), POLL_MS)
+    void checkProcess()
+    void checkConnection()
+    const id = setInterval(() => {
+      void checkProcess()
+      void checkConnection()
+    }, POLL_MS)
     return () => clearInterval(id)
-  }, [check])
+  }, [checkProcess, checkConnection])
 
-  const start = useCallback(async () => {
-    setStarting(true)
-    setDetail(null)
-    try {
-      const res = await fetch('/__sai/ensure', { cache: 'no-store' })
-      const data = (await res.json()) as {
-        ok?: boolean
-        runtime?: { detail?: string }
+  const start = useCallback(
+    async (endpoint = '/__sai/ensure') => {
+      setStarting(true)
+      setDetail(null)
+      beginReconnect()
+      try {
+        const res = await fetch(endpoint, { cache: 'no-store' })
+        const data = (await res.json()) as {
+          ok?: boolean
+          runtime?: { detail?: string }
+        }
+        if (data.ok) {
+          noteProcessFromDevStatus(true)
+          onUp?.()
+          // Probe real browser→runtime reachability; do not fake 已連線.
+          await checkConnection()
+        } else {
+          noteProcessFromDevStatus(false)
+          setDetail(data.runtime?.detail ?? '啟動失敗')
+          await checkProcess()
+        }
+      } catch {
+        setDevUnavailable(true)
+        noteProcessFromDevStatus(null)
+        setDetail('開發伺服器沒有回應')
+      } finally {
+        setStarting(false)
       }
-      setHealth(data.ok ? 'up' : 'down')
-      if (data.ok) {
-        onUp?.()
-      } else {
-        // Only worth showing when it did not work — on success the dot says it.
-        setDetail(data.runtime?.detail ?? '啟動失敗，請看 dev server 的輸出')
-        await check()
-      }
-    } catch {
-      setHealth('unavailable')
-      setDetail('開發伺服器沒有回應')
-    } finally {
-      setStarting(false)
-    }
-  }, [check, onUp])
+    },
+    [checkConnection, checkProcess, onUp],
+  )
 
-  const label: Record<Health, string> = {
-    checking: '檢查中…',
-    up: '執行中',
-    down: '未執行',
-    unavailable: '無法從這裡控制',
-  }
+  const processRunning = reach.process === 'RUNNING'
+  const connTone = connectionTone(reach.connection)
+  const procTone = processTone(reach.process)
 
   return (
-    <section className="sai-settings__section sai-settings__standalone">
-      <h2>Sai 執行狀態</h2>
-      <p className="sai-settings__hint">
-        對話與知識都需要本機 runtime。<code>npm run dev</code> 會一併啟動它；
-        這裡是它中途停掉時用的。
-      </p>
+    <section className="sai-settings__standalone sai-runtime-wrap">
+      <div className="sai-runtime sai-runtime--split">
+        <div className="sai-runtime__copy">
+          <p className="sai-runtime__title">Sai Runtime</p>
+          <ul className="sai-runtime__lines">
+            <li className={`is-${procTone}`}>
+              <span className={`sai-runtime__mark is-${procTone}`} aria-hidden />
+              {processLabel(reach.process)}
+            </li>
+            <li className={`is-${connTone}`}>
+              <span className={`sai-runtime__mark is-${connTone}`} aria-hidden />
+              {connectionLabel(reach.connection)}
+            </li>
+          </ul>
+        </div>
 
-      <div className="sai-runtime">
-        <span className={`sai-runtime__dot is-${health}`} aria-hidden />
-        <span className="sai-runtime__state">{label[health]}</span>
-        <span className="sai-runtime__port">127.0.0.1:8787</span>
-
-        {health !== 'unavailable' && (
+        {!devUnavailable && (
           <button
             type="button"
             className="sai-runtime__action"
-            onClick={() => void start()}
-            disabled={starting || health === 'up'}
+            onClick={() => void start(processRunning ? '/__sai/restart' : '/__sai/ensure')}
+            disabled={starting}
+            title={processRunning ? '重新讀取金鑰與設定' : undefined}
           >
-            {starting ? '啟動中…' : health === 'up' ? '已連線' : '啟動 Sai'}
+            {starting
+              ? processRunning
+                ? '重啟中…'
+                : '啟動中…'
+              : processRunning
+                ? '重新啟動'
+                : '啟動'}
           </button>
         )}
       </div>
-
       {detail && <p className="sai-settings__hint">{detail}</p>}
-      {health === 'unavailable' && (
-        <p className="sai-settings__hint">
-          這個按鈕由開發伺服器提供。手動啟動：
-          <code>python -m sai.runtime.server --port 8787</code>
-        </p>
-      )}
+      <details className="sai-runtime__adv">
+        <summary>進階 · Runtime 診斷</summary>
+        <dl>
+          <dt>程序</dt>
+          <dd>{reach.process}</dd>
+          <dt>連線</dt>
+          <dd>{reach.connection}</dd>
+          <dt>上次成功連線</dt>
+          <dd>{reach.lastSuccessAt ? new Date(reach.lastSuccessAt).toLocaleString() : '—'}</dd>
+          <dt>上次連線失敗</dt>
+          <dd>{reach.lastFailureAt ? new Date(reach.lastFailureAt).toLocaleString() : '—'}</dd>
+        </dl>
+      </details>
     </section>
   )
 }

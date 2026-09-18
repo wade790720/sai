@@ -62,9 +62,33 @@ class CapabilityDenied(PermissionError):
 
 
 class ProvenanceOrigin(str, Enum):
+    """Where a proposed piece of knowledge came from.
+
+    The first three are the coarse origins LIVING-001 shipped with. The four
+    below refine them (LIVING-003 §11), because "a conversation" is not one
+    thing: the person stating a fact, the person reporting an observation, and
+    Sai reasoning out loud are three different claims, and only the last one is
+    barred from becoming Evidence.
+
+        SOURCE       ← SOURCE_GROUNDED
+        CONVERSATION ← USER_STATEMENT, PERSONAL_OBSERVATION
+        INFERENCE    ← ASSISTANT_INFERENCE
+    """
+
     SOURCE = "SOURCE"
     CONVERSATION = "CONVERSATION"
     INFERENCE = "INFERENCE"
+    USER_STATEMENT = "USER_STATEMENT"
+    PERSONAL_OBSERVATION = "PERSONAL_OBSERVATION"
+    ASSISTANT_INFERENCE = "ASSISTANT_INFERENCE"
+    SOURCE_GROUNDED = "SOURCE_GROUNDED"
+
+    def coarse(self) -> "ProvenanceOrigin":
+        """The original three-value origin this refines."""
+        return _COARSE_ORIGIN.get(self, self)
+
+
+_COARSE_ORIGIN: dict["ProvenanceOrigin", "ProvenanceOrigin"] = {}
 
 
 class CognitiveProvenance(BaseModel):
@@ -90,6 +114,16 @@ class CognitiveProvenance(BaseModel):
                 "provenance must name at least one of run_id, source_refs, envelope_id"
             )
         return self
+
+
+_COARSE_ORIGIN.update(
+    {
+        ProvenanceOrigin.SOURCE_GROUNDED: ProvenanceOrigin.SOURCE,
+        ProvenanceOrigin.USER_STATEMENT: ProvenanceOrigin.CONVERSATION,
+        ProvenanceOrigin.PERSONAL_OBSERVATION: ProvenanceOrigin.CONVERSATION,
+        ProvenanceOrigin.ASSISTANT_INFERENCE: ProvenanceOrigin.INFERENCE,
+    }
+)
 
 
 # ---------------------------------------------------------------------------

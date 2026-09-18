@@ -22,7 +22,8 @@
     "send": "送出"
   },
   "error": {
-    "unreachable": "目前連不上本機 runtime。"
+    "unreachable": "目前無法連線到 Sai Runtime",
+    "unreachableRunning": "Runtime 程序仍在執行，但目前無法連線。"
   },
   "nav": {
     "label": "Sai 區域",

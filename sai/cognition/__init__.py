@@ -26,6 +26,14 @@ from sai.cognition.capabilities import (
     ProvenanceOrigin,
 )
 from sai.cognition.growth import GrowthDelta, GrowthEvent, GrowthEventStore
+from sai.cognition.growth_engine import (
+    GrowthError,
+    GrowthInput,
+    GrowthOrigin,
+    GrowthOutcome,
+    KnowledgeGrowthEngine,
+    independence_key,
+)
 from sai.cognition.source import SourceEnvelope, SourceEnvelopeError, SourceProvider
 from sai.cognition.universe import (
     DEFAULT_OWNER_ID,
@@ -53,8 +61,13 @@ __all__ = [
     "Galaxy",
     "GalaxyStatus",
     "GrowthDelta",
+    "GrowthError",
     "GrowthEvent",
     "GrowthEventStore",
+    "GrowthInput",
+    "GrowthOrigin",
+    "GrowthOutcome",
+    "KnowledgeGrowthEngine",
     "KnowledgeCandidate",
     "KnowledgeCandidateStore",
     "PersonalUniverse",
@@ -66,6 +79,7 @@ __all__ = [
     "UniverseError",
     "UniverseRef",
     "approve_candidate",
+    "independence_key",
     "reject_candidate",
     "universe_id_for_workspace",
 ]

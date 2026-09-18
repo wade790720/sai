@@ -8,6 +8,7 @@ from typing import Any, Optional
 import httpx
 
 from sai.models.base import ModelProvider
+from sai.models.errors import http_error_response
 from sai.models.schema import (
     Capability,
     ModelRequest,
@@ -158,58 +159,8 @@ class AnthropicProvider(ModelProvider):
             )
 
     def _normalize_http(self, r: httpx.Response, *, model: str, latency_ms: float) -> ModelResponse:
-        if r.status_code in (401, 403):
-            return ModelResponse(
-                text="",
-                provider=self.name,
-                model=model,
-                status="error",
-                error="authentication failed",
-                error_code=ProviderErrorCode.AUTH_FAILED.value,
-                latency_ms=latency_ms,
-            )
-        if r.status_code == 404:
-            return ModelResponse(
-                text="",
-                provider=self.name,
-                model=model,
-                status="error",
-                error="invalid model or endpoint",
-                error_code=ProviderErrorCode.INVALID_MODEL.value,
-                latency_ms=latency_ms,
-            )
-        if r.status_code == 429:
-            return ModelResponse(
-                text="",
-                provider=self.name,
-                model=model,
-                status="error",
-                error="rate limited",
-                error_code=ProviderErrorCode.RATE_LIMITED.value,
-                latency_ms=latency_ms,
-            )
         if r.status_code >= 400:
-            # Anthropic often returns {"error":{"type":"not_found_error","message":"..."}}
-            err_type = ""
-            try:
-                payload = r.json()
-                err = payload.get("error") or {}
-                err_type = str(err.get("type") or "")
-                msg = redact(str(err.get("message") or r.text[:200]))
-            except Exception:  # noqa: BLE001
-                msg = redact(r.text[:200])
-            code = ProviderErrorCode.PROVIDER_ERROR
-            if "not_found" in err_type or "invalid_request" in err_type and "model" in msg.lower():
-                code = ProviderErrorCode.INVALID_MODEL
-            return ModelResponse(
-                text="",
-                provider=self.name,
-                model=model,
-                status="error",
-                error=msg or f"HTTP {r.status_code}",
-                error_code=code.value,
-                latency_ms=latency_ms,
-            )
+            return http_error_response(r, provider=self.name, model=model, latency_ms=latency_ms)
 
         data = r.json()
         text_parts: list[str] = []

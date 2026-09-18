@@ -9,6 +9,11 @@
  * Start: python -m sai.runtime.server --live-prefer
  */
 
+import {
+  noteRuntimeReachable,
+  noteRuntimeUnreachable,
+} from './runtimeConnection'
+
 const DEFAULT_BASE = 'http://127.0.0.1:8787'
 
 const BASE = (
@@ -64,17 +69,27 @@ export type RuntimeChatResponse = {
 }
 
 async function fetchJson<T>(path: string, init?: RequestInit): Promise<T> {
-  const res = await fetch(`${BASE}${path}`, {
-    ...init,
-    headers: {
-      'Content-Type': 'application/json',
-      ...(init?.headers || {}),
-    },
-  })
-  if (!res.ok) {
-    throw new Error(`runtime HTTP ${res.status}`)
+  try {
+    const res = await fetch(`${BASE}${path}`, {
+      ...init,
+      headers: {
+        'Content-Type': 'application/json',
+        ...(init?.headers || {}),
+      },
+    })
+    // Any HTTP response means the browser reached the runtime process.
+    noteRuntimeReachable()
+    if (!res.ok) {
+      throw new Error(`runtime HTTP ${res.status}`)
+    }
+    return res.json() as Promise<T>
+  } catch (err) {
+    if (err instanceof Error && err.message.startsWith('runtime HTTP ')) {
+      throw err
+    }
+    noteRuntimeUnreachable()
+    throw err
   }
-  return res.json() as Promise<T>
 }
 
 export async function runtimeStatus(): Promise<Record<string, unknown>> {
@@ -232,6 +247,134 @@ export async function runtimeProviderKeys(): Promise<ProviderKeyStatus[]> {
   return data.providers || []
 }
 
+// --- Provider Control Center (RUNTIME-SETTINGS-002) ---------------------------
+
+export type RouteHealthState = 'AVAILABLE' | 'DEGRADED' | 'BLOCKED' | 'UNKNOWN' | 'NOT_CONFIGURED'
+
+export type RouteState = {
+  provider: string
+  model: string
+  health: RouteHealthState
+  last_success_at: string | null
+  last_failure_at: string | null
+  last_checked_at: string | null
+  last_latency_ms: number | null
+  last_error_code: string | null
+  last_error_category: string | null
+  last_provider_error_code: string | null
+  last_safe_error_message: string | null
+  cooldown_until: string | null
+}
+
+export type ObservedUsage = {
+  provider: string
+  model: string
+  requests: number
+  input_tokens: number
+  output_tokens: number
+  cached_tokens: number
+  first_at: string
+  last_at: string
+}
+
+/** Only ever filled from an official API that returned both numbers. */
+export type ReportedUsage = { used: number; limit: number; unit: string } | null
+
+/** User-configured SAI_TRACKED estimate (RUNTIME-SETTINGS-002.4). */
+export type TrackedUsage = {
+  source: 'SAI_TRACKED' | 'PROVIDER_REPORTED' | string
+  label: string
+  total: number
+  baseline_used: number
+  baseline_at: string | null
+  expiration: string | null
+  observed_since_baseline: number
+  estimated_used: number
+  estimated_remaining: number
+  percent_remaining: number
+  exhausted: boolean
+}
+
+export type ProviderCard = {
+  id: string
+  label: string
+  kind: 'cloud' | 'local'
+  configured: boolean
+  enabled: boolean
+  credential: { env: string; hint: string | null; docs_url: string } | null
+  model: string
+  model_source: 'settings' | 'environment' | 'config'
+  env_var: string | null
+  env_model: string | null
+  config_model: string | null
+  env_overridden: boolean
+  endpoint: string | null
+  known_models: string[]
+  health: RouteHealthState
+  route: RouteState | null
+  other_routes: RouteState[]
+  usage_observed: ObservedUsage[]
+  usage_provider_reported: ReportedUsage
+  usage_tracked: TrackedUsage | null
+  usage_tracked_models?: Record<string, TrackedUsage>
+  usage_capability: string
+}
+
+export type ControlCenter = {
+  active: { provider: string; model: string; latency_ms: number | null; at: string } | null
+  next_route: { provider: string; model: string } | null
+  fallback_order: string[]
+  unavailable_routes: number
+  providers: ProviderCard[]
+}
+
+export type RouteCheck = {
+  ok: boolean
+  provider: string
+  model: string
+  latency_ms?: number | null
+  error_code: string | null
+  native_code?: string | null
+  http_status?: number | null
+  message: string | null
+}
+
+export async function runtimeProviders(): Promise<ControlCenter> {
+  return fetchJson('/v1/providers')
+}
+
+/** Change a route's model/enabled/quota. Applies on the next request; a model
+ *  change is tested right away with the smallest real request. */
+export async function runtimeProviderSettings(
+  id: string,
+  change: {
+    model?: string
+    enabled?: boolean
+    quota?: {
+      total: number
+      baseline_used: number
+      label?: string
+      expiration?: string | null
+      clear?: boolean
+    }
+  },
+): Promise<ControlCenter & { check: RouteCheck | null }> {
+  return fetchJson(`/v1/providers/${encodeURIComponent(id)}/settings`, {
+    method: 'POST',
+    body: JSON.stringify(change),
+  })
+}
+
+export async function runtimeProviderCheck(
+  id: string,
+  model?: string,
+): Promise<ControlCenter & { check: RouteCheck | null }> {
+  return fetchJson(`/v1/providers/${encodeURIComponent(id)}/check`, {
+    method: 'POST',
+    body: JSON.stringify(model ? { model } : {}),
+  })
+}
+
 /** Save allowlisted keys to local `.env.local` via Sai runtime. Never store in browser. */
 export async function runtimeSaveProviderKeys(
   keys: Partial<
@@ -247,4 +390,105 @@ export async function runtimeSaveProviderKeys(
     method: 'POST',
     body: JSON.stringify(keys),
   })
+}
+
+/* --- Live Knowledge Growth (LIVING-003) ---------------------------------- */
+
+export type GrowthDelta = {
+  concepts_added: number
+  relations_added: number
+  evidence_added: number
+  concepts_strengthened: number
+  concepts_challenged: number
+  galaxies_proposed: number
+}
+
+/** What a turn actually changed. Absent when nothing durable happened — the
+ *  UI must never render a receipt for an empty delta. */
+export type GrowthReceipt = {
+  delta: GrowthDelta
+  event_id: string | null
+  created: { id: string; kind: string; title: string; status: string }[]
+}
+
+export type KnowledgeCandidate = {
+  id: string
+  kind: string
+  status: string
+  title: string
+  created_at: string
+  payload?: Record<string, unknown>
+  provenance?: Record<string, unknown>
+  source_refs?: string[]
+  run_id?: string | null
+  confidence?: number | null
+  metadata?: Record<string, unknown>
+}
+
+export type GrowthEvent = {
+  id: string
+  recorded_at: string
+  delta: GrowthDelta
+  summary: string
+  candidate_ids: string[]
+  run_id?: string | null
+}
+
+export type Galaxy = {
+  id: string
+  label: string
+  status: string
+  knowledge_ref?: string | null
+  description?: string | null
+}
+
+export type PersonalUniverseView = {
+  universe: {
+    id: string
+    title: string
+    owner_id: string
+    workspace_id: string
+    galaxies: Galaxy[]
+  }
+  growth_enabled: boolean
+  totals: GrowthDelta
+  candidates: KnowledgeCandidate[]
+}
+
+export async function runtimeUniverse(): Promise<PersonalUniverseView> {
+  const data = await fetchJson<{ ok: boolean } & PersonalUniverseView>('/v1/universe')
+  return data
+}
+
+export async function runtimeGrowth(
+  limit = 20,
+): Promise<{ enabled: boolean; totals: GrowthDelta; events: GrowthEvent[] }> {
+  return fetchJson(`/v1/growth?limit=${limit}`)
+}
+
+export async function runtimeCandidate(id: string): Promise<KnowledgeCandidate> {
+  const data = await fetchJson<{ ok: boolean; candidate: KnowledgeCandidate }>(
+    `/v1/growth/candidates/${encodeURIComponent(id)}`,
+  )
+  return data.candidate
+}
+
+/** Confirm and reject are HUMAN decisions — Sai has no capability for either. */
+export async function runtimeConfirmCandidate(id: string): Promise<KnowledgeCandidate> {
+  const data = await fetchJson<{ ok: boolean; candidate: KnowledgeCandidate }>(
+    `/v1/growth/candidates/${encodeURIComponent(id)}/confirm`,
+    { method: 'POST', body: JSON.stringify({ by: 'user' }) },
+  )
+  return data.candidate
+}
+
+export async function runtimeRejectCandidate(
+  id: string,
+  reason = '',
+): Promise<KnowledgeCandidate> {
+  const data = await fetchJson<{ ok: boolean; candidate: KnowledgeCandidate }>(
+    `/v1/growth/candidates/${encodeURIComponent(id)}/reject`,
+    { method: 'POST', body: JSON.stringify({ by: 'user', reason }) },
+  )
+  return data.candidate
 }

@@ -1,0 +1,260 @@
+"""Where Live Knowledge Growth is switched on, and where it is contained.
+
+One object owns the candidate store, the growth store, the plane factory and
+the engine, so `SaiCore` gains a field rather than a subsystem. Every entry
+point goes through `run()`, which is the only place that decides whether a
+growth pass happens at all.
+
+FAILURE IS CONTAINED HERE
+-------------------------
+A growth pass runs after the person already has their answer. If extraction
+breaks, the answer is still correct and still theirs; losing it because
+cognition fell over would be the worst trade in the product. So `run()`
+catches everything and reports, and the two callers — a conversation turn and
+a source activation — treat a failed pass as a footnote rather than an error.
+
+THE SWITCH
+----------
+`growth.enabled` in config/sai.yaml. Real-usage quality is unknown until it
+has been used, and the person needs to be able to stop automatic growth
+without stopping Sai.
+"""
+
+from __future__ import annotations
+
+from typing import Any, Optional
+
+from sai.cognition.candidates import (
+    CandidateKind,
+    KnowledgeCandidateStore,
+    approve_candidate,
+    reject_candidate,
+)
+from sai.cognition.capabilities import CognitivePlane
+from sai.cognition.growth import GrowthEventStore
+from sai.cognition.growth_engine import (
+    GrowthInput,
+    GrowthOrigin,
+    GrowthOutcome,
+    KnowledgeGrowthEngine,
+)
+from sai.cognition.universe import PersonalUniverse, UniverseRef
+from sai.knowledge.workspace_store import WorkspaceKnowledgeStore
+from sai.paths import load_sai_config
+from sai.runtime.candidate_recall import (
+    DEDUP_MIN_SCORE,
+    RecalledCandidate,
+    retrieve_candidates,
+)
+
+#: How much existing material the extractor is shown so it can reuse an id
+#: instead of inventing a second spelling.
+MAX_EXISTING_CONTEXT = 24
+
+
+def growth_enabled_from_config() -> bool:
+    """Default ON for the current single-user mode, OFF the moment it is set.
+
+    A missing key means "not configured", and the product is in real-usage
+    mode where growth is the point — so the default is on. Turning it off is
+    one line in config/sai.yaml.
+    """
+    try:
+        config = load_sai_config() or {}
+    except Exception:  # noqa: BLE001 — an unreadable config must not break startup
+        return True
+    section = config.get("growth")
+    if not isinstance(section, dict):
+        return True
+    return bool(section.get("enabled", True))
+
+
+class GrowthService:
+    """Live Knowledge Growth, contained."""
+
+    def __init__(
+        self,
+        *,
+        workspace_id: str,
+        candidates: Optional[KnowledgeCandidateStore] = None,
+        growth: Optional[GrowthEventStore] = None,
+        knowledge: Optional[WorkspaceKnowledgeStore] = None,
+        router: Any = None,
+        enabled: Optional[bool] = None,
+        persist: bool = False,
+        model: Optional[str] = None,
+    ) -> None:
+        self.ref = UniverseRef.for_workspace(workspace_id)
+        self.candidates = (
+            candidates if candidates is not None else KnowledgeCandidateStore(persist=persist)
+        )
+        self.growth = growth if growth is not None else GrowthEventStore(persist=persist)
+        self.knowledge = knowledge
+        self.router = router
+        self.model = model
+        self.enabled = growth_enabled_from_config() if enabled is None else bool(enabled)
+
+    # -- passes -------------------------------------------------------------
+
+    def run(self, growth_input: GrowthInput) -> GrowthOutcome:
+        """The only way a growth pass happens. Never raises."""
+        if not self.enabled:
+            return GrowthOutcome(ran=False, no_change_reason="growth is switched off")
+        if self.router is None:
+            return GrowthOutcome(ran=False, no_change_reason="no model router available")
+        try:
+            plane = CognitivePlane(
+                self.ref,
+                candidates=self.candidates,
+                growth=self.growth,
+                knowledge=self.knowledge,
+                run_id=growth_input.run_id,
+            )
+            engine = KnowledgeGrowthEngine(plane, router=self.router, model=self.model)
+            return engine.grow(growth_input, existing=self.existing_context(growth_input.text))
+        except Exception as exc:  # noqa: BLE001 — the caller's flow must survive
+            return GrowthOutcome(ok=False, ran=False, error=f"{type(exc).__name__}: {exc}")
+
+    def from_conversation(
+        self,
+        *,
+        thread_id: str,
+        run_id: str,
+        user_text: str,
+        assistant_text: str,
+        knowledge_basis: Optional[list[dict[str, Any]]] = None,
+    ) -> GrowthOutcome:
+        """A completed turn.
+
+        Both halves are given to the extractor because a durable idea is
+        usually in the exchange rather than in either message: the person
+        states a constraint and Sai names the principle behind it.
+        """
+        basis = knowledge_basis or []
+        return self.run(
+            GrowthInput(
+                origin=GrowthOrigin.CONVERSATION,
+                reference=thread_id,
+                run_id=run_id,
+                text=f"USER: {user_text}\n\nSAI: {assistant_text}",
+                source_ref=None,
+                metadata={"knowledge_basis": basis},
+            )
+        )
+
+    def from_activated_source(
+        self,
+        *,
+        run_id: str,
+        text: str,
+        source_ref: Optional[str],
+        title: Optional[str] = None,
+        authority: Optional[str] = None,
+        source_origin: Optional[str] = None,
+    ) -> GrowthOutcome:
+        """A source a human explicitly activated.
+
+        `source_ref` is provider:external_id — the independence boundary. Two
+        transcript variants of one video share it, so nothing downstream can
+        count them as two agreeing witnesses.
+        """
+        return self.run(
+            GrowthInput(
+                origin=GrowthOrigin.ACTIVATED_SOURCE,
+                reference=run_id,
+                run_id=run_id,
+                text=text,
+                source_ref=source_ref,
+                source_authority=authority,
+                source_origin=source_origin,
+                title=title,
+            )
+        )
+
+    # -- reading ------------------------------------------------------------
+
+    def existing_context(self, request_text: str) -> list[dict[str, str]]:
+        """What the extractor is shown so it can say "already have this".
+
+        Candidates first because they are the things most likely to be
+        duplicated, then activated knowledge for the same reason.
+        """
+        rows: list[dict[str, str]] = []
+        for candidate in retrieve_candidates(
+            request_text=request_text,
+            owner=self.ref,
+            store=self.candidates,
+            limit=MAX_EXISTING_CONTEXT,
+            # Recall-biased: a near-match the extractor never sees becomes a
+            # second spelling of an idea it already had.
+            min_score=DEDUP_MIN_SCORE,
+        ):
+            payload_id = candidate.id
+            rows.append({"id": payload_id, "label": f"{candidate.title} ({candidate.status})"})
+
+        if self.knowledge is not None:
+            for bundle in self.knowledge.list_bundles(scope_id=self.ref.workspace_id):
+                for concept in bundle.concepts:
+                    rows.append({"id": concept.id, "label": concept.canonical_name})
+                    if len(rows) >= MAX_EXISTING_CONTEXT:
+                        return rows[:MAX_EXISTING_CONTEXT]
+        return rows[:MAX_EXISTING_CONTEXT]
+
+    def recall(self, request_text: str) -> list[RecalledCandidate]:
+        return retrieve_candidates(
+            request_text=request_text, owner=self.ref, store=self.candidates
+        )
+
+    def universe(self) -> PersonalUniverse:
+        return PersonalUniverse.resolve(self.ref)
+
+    def recent_events(self, limit: int = 20) -> list[dict[str, Any]]:
+        return [e.to_safe_dict() for e in self.growth.list(owner=self.ref, limit=limit)]
+
+    def totals(self) -> dict[str, int]:
+        return self.growth.total_for(self.ref).model_dump(mode="json")
+
+    def list_candidates(
+        self, *, status: Optional[str] = None, kind: Optional[str] = None, limit: int = 100
+    ) -> list[dict[str, Any]]:
+        kind_enum = CandidateKind(kind) if kind else None
+        return [
+            c.to_safe_dict()
+            for c in self.candidates.list(
+                owner=self.ref, kind=kind_enum, status=status, limit=limit
+            )
+        ]
+
+    def get_candidate(self, candidate_id: str) -> Optional[dict[str, Any]]:
+        candidate = self.candidates.get(candidate_id)
+        if candidate is None or not candidate.owner.matches(self.ref):
+            return None
+        return candidate.to_safe_dict()
+
+    # -- human decisions ----------------------------------------------------
+    #
+    # Confirm and reject are NOT capabilities. They live here, on the service
+    # the HTTP layer calls for a person, and `CognitivePlane` neither exposes
+    # nor can reach them — the model cannot confirm its own proposal.
+
+    def confirm(self, candidate_id: str, *, by: str = "user") -> dict[str, Any]:
+        self._assert_owned(candidate_id)
+        return approve_candidate(self.candidates, candidate_id, approved_by=by).to_safe_dict()
+
+    def reject(self, candidate_id: str, *, by: str = "user", reason: str = "") -> dict[str, Any]:
+        self._assert_owned(candidate_id)
+        return reject_candidate(
+            self.candidates, candidate_id, rejected_by=by, reason=reason
+        ).to_safe_dict()
+
+    def _assert_owned(self, candidate_id: str) -> None:
+        candidate = self.candidates.get(candidate_id)
+        if candidate is None:
+            raise KeyError(candidate_id)
+        if not candidate.owner.matches(self.ref):
+            # Same discipline as every other scoped read in the runtime: a
+            # foreign-universe object is invisible, not merely unauthorized.
+            raise KeyError(candidate_id)
+
+
+__all__ = ["GrowthService", "growth_enabled_from_config", "MAX_EXISTING_CONTEXT"]

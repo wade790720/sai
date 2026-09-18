@@ -21,7 +21,8 @@ performs it.
 
 STATUS VOCABULARY
 -----------------
-Reused verbatim from sai.runtime.learning rather than invented here —
+Reused verbatim from sai.vocabulary — the same names Learned Experience
+uses —
 CANDIDATE / OBSERVED / CONFIRMED / REJECTED already mean exactly the right
 things, and a second competing vocabulary for the same idea is how two parts
 of one system end up disagreeing about what "confirmed" is.
@@ -44,10 +45,10 @@ from sai.errors import PersistenceError
 from sai.jsonl_store import read_jsonl_safe
 from sai.models.secrets import scrub_secrets
 from sai.paths import get_sai_root
-from sai.runtime.learning import (
+from sai.vocabulary import (
     CANDIDATE_STATUS,
-    CASE_STATUS as OBSERVED_STATUS,
     CONFIRMED_STATUS,
+    OBSERVED_STATUS,
     REJECTED_STATUS,
 )
 

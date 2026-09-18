@@ -12,6 +12,7 @@ from typing import Any, Optional
 import httpx
 
 from sai.models.base import ModelProvider
+from sai.models.errors import http_error_response
 from sai.models.schema import Capability, ModelResponse, ProviderErrorCode, is_truncated_finish
 from sai.models.secrets import redact
 
@@ -81,8 +82,11 @@ class OpenAICompatibleProvider(ModelProvider):
             messages.append({"role": "system", "content": str(system)})
         messages.append({"role": "user", "content": prompt})
 
+        # The model actually sent, so a per-call override is reported (and
+        # cooled down) as itself rather than as the provider's default.
+        model = kwargs.get("model") or self.model
         payload: dict[str, Any] = {
-            "model": kwargs.get("model", self.model),
+            "model": model,
             "messages": messages,
             "temperature": kwargs.get("temperature", 0.2),
         }
@@ -105,36 +109,10 @@ class OpenAICompatibleProvider(ModelProvider):
                     json=payload,
                 )
                 latency = (time.perf_counter() - started) * 1000
-                if r.status_code in (401, 403):
-                    detail = "authentication failed"
-                    try:
-                        err = r.json().get("error") or {}
-                        if isinstance(err, dict) and err.get("message"):
-                            detail = redact(str(err["message"]))
-                        elif isinstance(err, str):
-                            detail = redact(err)
-                    except Exception:
-                        pass
-                    return ModelResponse(
-                        text="",
-                        provider=self.name,
-                        model=self.model,
-                        status="error",
-                        error=detail,
-                        error_code=ProviderErrorCode.AUTH_FAILED.value,
-                        latency_ms=latency,
+                if r.status_code >= 400:
+                    return http_error_response(
+                        r, provider=self.name, model=model, latency_ms=latency
                     )
-                if r.status_code == 404:
-                    return ModelResponse(
-                        text="",
-                        provider=self.name,
-                        model=self.model,
-                        status="error",
-                        error="invalid model or endpoint",
-                        error_code=ProviderErrorCode.INVALID_MODEL.value,
-                        latency_ms=latency,
-                    )
-                r.raise_for_status()
                 data = r.json()
                 choice = (data.get("choices") or [{}])[0]
                 text = choice.get("message", {}).get("content") or ""
@@ -145,7 +123,7 @@ class OpenAICompatibleProvider(ModelProvider):
                 return ModelResponse(
                     text=text,
                     provider=self.name,
-                    model=self.model,
+                    model=model,
                     mock=False,
                     status="ok",
                     latency_ms=latency,
@@ -158,7 +136,7 @@ class OpenAICompatibleProvider(ModelProvider):
             return ModelResponse(
                 text="",
                 provider=self.name,
-                model=self.model,
+                model=model,
                 status="error",
                 error="request timed out",
                 error_code=ProviderErrorCode.TIMEOUT.value,
@@ -168,7 +146,7 @@ class OpenAICompatibleProvider(ModelProvider):
             return ModelResponse(
                 text="",
                 provider=self.name,
-                model=self.model,
+                model=model,
                 status="error",
                 error=redact(str(exc)),
                 error_code=ProviderErrorCode.NETWORK.value,
@@ -178,7 +156,7 @@ class OpenAICompatibleProvider(ModelProvider):
             return ModelResponse(
                 text="",
                 provider=self.name,
-                model=self.model,
+                model=model,
                 status="error",
                 error=redact(str(exc)),
                 error_code=ProviderErrorCode.UNKNOWN.value,

@@ -100,3 +100,11 @@ logging:
     - secret
     - credit_card
     - authorization
+
+# Live Knowledge Growth (LIVING-003)
+# Sai proposes Knowledge Candidates from completed conversations and from
+# sources a human has activated. Everything it writes is a CANDIDATE — visible,
+# never confirmed, and never a Principle. Set enabled: false to stop automatic
+# growth without affecting chat; nothing else about Sai changes.
+growth:
+  enabled: true

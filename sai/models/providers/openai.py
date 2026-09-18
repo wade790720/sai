@@ -13,6 +13,7 @@ from typing import Any, Optional
 import httpx
 
 from sai.models.base import ModelProvider
+from sai.models.errors import http_error_response
 from sai.models.schema import (
     Capability,
     ModelRequest,
@@ -174,79 +175,8 @@ class OpenAIProvider(ModelProvider):
             )
 
     def _normalize_http(self, r: httpx.Response, *, model: str, latency_ms: float) -> ModelResponse:
-        if r.status_code in (401, 403):
-            return ModelResponse(
-                text="",
-                provider=self.name,
-                model=model,
-                status="error",
-                error="authentication failed",
-                error_code=ProviderErrorCode.AUTH_FAILED.value,
-                latency_ms=latency_ms,
-            )
-        if r.status_code == 404:
-            return ModelResponse(
-                text="",
-                provider=self.name,
-                model=model,
-                status="error",
-                error="invalid model or endpoint",
-                error_code=ProviderErrorCode.INVALID_MODEL.value,
-                latency_ms=latency_ms,
-            )
-        if r.status_code == 429:
-            # Distinguish quota exhaustion from transient rate limits when possible
-            code = ProviderErrorCode.RATE_LIMITED
-            msg = "rate limited"
-            try:
-                payload = r.json()
-                err = payload.get("error") or {}
-                err_code = str(err.get("code") or err.get("type") or "").lower()
-                err_msg = str(err.get("message") or "").lower()
-                if (
-                    "insufficient_quota" in err_code
-                    or "credit_balance" in err_code
-                    or "quota" in err_msg
-                    or "credit" in err_msg
-                ):
-                    code = ProviderErrorCode.PROVIDER_ERROR
-                    msg = redact(str(err.get("message") or "insufficient quota / credits"))
-            except Exception:  # noqa: BLE001
-                pass
-            return ModelResponse(
-                text="",
-                provider=self.name,
-                model=model,
-                status="error",
-                error=msg,
-                error_code=code.value,
-                latency_ms=latency_ms,
-            )
         if r.status_code >= 400:
-            code = ProviderErrorCode.PROVIDER_ERROR
-            msg = redact(r.text[:300])
-            try:
-                payload = r.json()
-                err = payload.get("error") or {}
-                msg = redact(str(err.get("message") or msg))
-                err_type = str(err.get("type") or err.get("code") or "").lower()
-                lower = msg.lower()
-                # Parameter rejection is not an unknown model id
-                if "unsupported parameter" in lower or "not supported with this model" in lower:
-                    code = ProviderErrorCode.PROVIDER_ERROR
-                elif "model" in err_type or ("model" in lower and "not found" in lower):
-                    code = ProviderErrorCode.INVALID_MODEL
-            except Exception:  # noqa: BLE001
-                pass
-            return ModelResponse(
-                text="",
-                provider=self.name,
-                model=model,
-                status="error",
-                error=msg or f"HTTP {r.status_code}",
-                error_code=code.value,
-                latency_ms=latency_ms,
-            )
+            return http_error_response(r, provider=self.name, model=model, latency_ms=latency_ms)
 
         data = r.json()
         text = _extract_responses_text(data)

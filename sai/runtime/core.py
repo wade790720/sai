@@ -15,6 +15,7 @@ from sai.knowledge.workspace_store import WorkspaceKnowledgeStore
 from sai.runtime.events import EntityRef, RuntimeEventType
 from sai.runtime.knowledge_retriever import KnowledgeRetriever
 from sai.runtime import learning, self_review
+from sai.runtime.growth_service import GrowthService
 from sai.runtime.conversation import (
     TITLE_MAX_CHARS,
     ConversationStore,
@@ -102,6 +103,8 @@ class SaiCore:
         persist_personal_context: bool = False,
         knowledge: Optional[WorkspaceKnowledgeStore] = None,
         persist_knowledge: bool = False,
+        growth: Optional[GrowthService] = None,
+        growth_enabled: Optional[bool] = None,
         workspace_id: str = DEFAULT_WORKSPACE_ID,
     ) -> None:
         if development_mode is None:
@@ -121,11 +124,35 @@ class SaiCore:
         self.knowledge = knowledge if knowledge is not None else WorkspaceKnowledgeStore(persist=persist_knowledge)
         self.workspace_id = workspace_id
         self.memory = memory if memory is not None else MemoryStore(persist=persist_memory)
+        # Live Knowledge Growth (LIVING-003). Owns its own candidate and growth
+        # stores and borrows this runtime's router, so a growth pass costs a
+        # model call on the same routing rules as everything else.
+        self.growth = (
+            growth
+            if growth is not None
+            else GrowthService(
+                workspace_id=self.workspace_id,
+                knowledge=self.knowledge,
+                router=self.router,
+                # Development mode answers with a canned mock, and a mock
+                # cannot produce a knowledge proposal — a growth pass there
+                # spends a model call to fail parsing. Off unless asked for
+                # explicitly, which keeps the test suite from paying for it
+                # on every single turn.
+                enabled=(
+                    growth_enabled
+                    if growth_enabled is not None
+                    else (None if not prefer_mock else False)
+                ),
+                persist=persist_knowledge,
+            )
+        )
         self.assembler = assembler or ContextAssembler(
             personal_context=self.personal_context,
             knowledge_retriever=KnowledgeRetriever(self.knowledge),
             memory=self.memory,
             workspace_id=self.workspace_id,
+            growth=self.growth,
         )
         self.development_mode = bool(development_mode)
         self.prefer_mock = prefer_mock
@@ -446,7 +473,15 @@ class SaiCore:
                         "Configured cloud providers are currently unavailable; "
                         "using development fallback."
                     )
-                    meta = dict(model_resp.metadata or {})
+                    # The router's account of why every real route failed
+                    # survives the hop to mock (RUNTIME-SETTINGS-002) — it is
+                    # the only thing that explains a mock answer.
+                    carried = {
+                        k: meta[k]
+                        for k in ("attempts", "attempted_providers", "failure_code", "failed_provider")
+                        if k in meta
+                    }
+                    meta = {**dict(model_resp.metadata or {}), **carried}
                     meta["preferred_provider"] = preferred
                     meta["final_provider"] = "mock"
                     meta["degraded"] = True
@@ -474,6 +509,7 @@ class SaiCore:
             {
                 "router_metadata": meta,
                 "attempted_providers": meta.get("attempted_providers"),
+                "attempts": meta.get("attempts"),
                 "failure_code": meta.get("failure_code"),
                 "failed_provider": meta.get("failed_provider"),
                 "mock": bool(model_resp.mock),
@@ -873,6 +909,24 @@ class SaiCore:
             metadata={"status": response.status},
         )
         thread = self.conversations.update_thread(thread.id)
+
+        # LIVING-003: growth runs AFTER the answer is persisted, and its
+        # failure is a footnote rather than an error. The person already has a
+        # correct reply; losing it because knowledge extraction fell over
+        # would be the worst trade this product could make.
+        if response.status != "error":
+            outcome = self.growth.from_conversation(
+                thread_id=thread.id,
+                run_id=response.run_id,
+                user_text=request.input,
+                assistant_text=response.text,
+                knowledge_basis=response.metadata.get("knowledge_basis") or [],
+            )
+            response.metadata["growth"] = outcome.to_dict()
+            receipt = outcome.receipt()
+            if receipt is not None:
+                response.metadata["growth_receipt"] = receipt
+
         return response, thread.to_safe_dict()
 
     def new_thread(self, *, title: str = "") -> dict[str, Any]:
@@ -909,19 +963,36 @@ class SaiCore:
 
         `include_empty` exists for diagnostics; the UI never asks for it.
         """
-        # Over-fetch so filtering empties cannot silently shrink a full page.
-        threads = self.conversations.list_threads(
-            workspace_id=self.workspace_id, status=status, limit=limit * 4 if limit else limit
-        )
-        out: list[dict[str, Any]] = []
-        for t in threads:
-            count = self.conversations.message_count(t.id)
-            if count == 0 and not include_empty:
-                continue
-            out.append({**t.to_safe_dict(), "message_count": count})
-            if limit and len(out) >= limit:
-                break
-        return out
+        # Widen until the page is full or the store is exhausted.
+        #
+        # This used to over-fetch by a fixed 4x, which is a guess about how
+        # many empty threads sit in front of the real ones. Clicking "new
+        # conversation" without typing leaves an empty thread every time, so
+        # the guess fails exactly when someone uses the product normally — and
+        # then history silently drops conversations that exist. A latent
+        # version of this passed only because a test created everything inside
+        # one timestamp second.
+        wanted = limit or 0
+        fetch = max(wanted * 4, 20) if wanted else 0
+        seen = 0
+        while True:
+            threads = self.conversations.list_threads(
+                workspace_id=self.workspace_id, status=status, limit=fetch
+            )
+            out: list[dict[str, Any]] = []
+            for t in threads:
+                count = self.conversations.message_count(t.id)
+                if count == 0 and not include_empty:
+                    continue
+                out.append({**t.to_safe_dict(), "message_count": count})
+                if wanted and len(out) >= wanted:
+                    return out
+            # Page is short: either there is genuinely nothing more, or the
+            # window was too narrow to see past the empties.
+            if not wanted or len(threads) <= seen or len(threads) < fetch:
+                return out
+            seen = len(threads)
+            fetch *= 4
 
     def get_thread(self, thread_id: str, *, include_messages: bool = True) -> Optional[dict[str, Any]]:
         thread = self._visible_thread(thread_id)

@@ -1,0 +1,158 @@
+"""Per-route health and cooldown (RUNTIME-SETTINGS-002).
+
+A route is (provider, model), never provider alone. The case that forced it:
+one DashScope key, `qwen-plus` out of free allocation, `qwen-plus-latest`
+answering fine. A provider-level cooldown would have switched off the one
+model that worked.
+
+In memory on purpose. A restart is a recheck of everything, which is the
+right answer for a local single-user runtime.
+# ponytail: in-memory; persist only if cooldowns must survive restarts.
+"""
+
+from __future__ import annotations
+
+import time
+from dataclasses import asdict, dataclass
+from datetime import datetime, timezone
+from typing import Any, Callable, Optional
+
+from sai.models.schema import ProviderErrorCode, error_category
+
+E = ProviderErrorCode
+
+# Seconds. Bounded everywhere: nothing here disables a route permanently.
+# An account problem will not fix itself in a minute, so those wait long
+# enough to stop costing every turn; Settings changes and Recheck clear them.
+_BLOCKING = {
+    E.AUTH_FAILED.value: 6 * 3600,
+    E.BILLING_REQUIRED.value: 30 * 60,
+    E.QUOTA_EXHAUSTED.value: 30 * 60,
+    E.INVALID_MODEL.value: 60 * 60,
+}
+# Transient: exponential from the base, capped.
+_TRANSIENT = {
+    E.RATE_LIMITED.value: (20, 300),
+    E.TIMEOUT.value: (15, 120),
+    E.NETWORK.value: (15, 120),
+    E.PROVIDER_ERROR.value: (15, 120),
+    E.UNKNOWN.value: (15, 120),
+}
+# INVALID_REQUEST, MALFORMED, NOT_CONFIGURED: no cooldown. The first two are
+# about one request, not the route; the last never made a network call.
+
+
+def _iso(ts: Optional[float]) -> Optional[str]:
+    if ts is None:
+        return None
+    return datetime.fromtimestamp(ts, timezone.utc).isoformat(timespec="seconds")
+
+
+@dataclass
+class RouteState:
+    provider: str
+    model: str
+    last_success_at: Optional[float] = None
+    last_failure_at: Optional[float] = None
+    last_checked_at: Optional[float] = None
+    last_latency_ms: Optional[float] = None
+    last_error_code: Optional[str] = None
+    last_provider_error_code: Optional[str] = None  # the provider's own code
+    last_safe_error_message: Optional[str] = None
+    cooldown_until: Optional[float] = None
+    consecutive_failures: int = 0
+
+    def health(self, now: float) -> str:
+        cooling = self.cooldown_until is not None and self.cooldown_until > now
+        if cooling and self.last_error_code in _BLOCKING:
+            return "BLOCKED"
+        if cooling:
+            return "DEGRADED"
+        if self.last_success_at is None and self.last_failure_at is None:
+            return "UNKNOWN"
+        if (self.last_success_at or 0) >= (self.last_failure_at or 0):
+            return "AVAILABLE"
+        return "DEGRADED"
+
+    def to_dict(self, now: float) -> dict[str, Any]:
+        d = asdict(self)
+        for k in ("last_success_at", "last_failure_at", "last_checked_at", "cooldown_until"):
+            d[k] = _iso(d[k])
+        if self.cooldown_until is None or self.cooldown_until <= now:
+            d["cooldown_until"] = None
+        d["health"] = self.health(now)
+        d["last_error_category"] = error_category(self.last_error_code)
+        return d
+
+
+class RouteHealth:
+    def __init__(self, clock: Callable[[], float] = time.time) -> None:
+        self._clock = clock
+        self._routes: dict[tuple[str, str], RouteState] = {}
+
+    def _get(self, provider: str, model: str) -> RouteState:
+        key = (provider, model)
+        if key not in self._routes:
+            self._routes[key] = RouteState(provider=provider, model=model)
+        return self._routes[key]
+
+    def get(self, provider: str, model: str) -> Optional[RouteState]:
+        return self._routes.get((provider, model))
+
+    def record_success(self, provider: str, model: str, latency_ms: Optional[float]) -> None:
+        s = self._get(provider, model)
+        now = self._clock()
+        s.last_success_at = s.last_checked_at = now
+        s.last_latency_ms = latency_ms
+        s.cooldown_until = None
+        s.consecutive_failures = 0
+
+    def record_failure(
+        self,
+        provider: str,
+        model: str,
+        *,
+        code: Optional[str],
+        native_code: Optional[str] = None,
+        message: Optional[str] = None,
+        latency_ms: Optional[float] = None,
+        retry_after_s: Optional[float] = None,
+    ) -> None:
+        if code == E.NOT_CONFIGURED.value:
+            return  # nothing was called; the route has no health to speak of
+        s = self._get(provider, model)
+        now = self._clock()
+        s.last_failure_at = s.last_checked_at = now
+        s.last_latency_ms = latency_ms
+        s.last_error_code = code
+        s.last_provider_error_code = native_code
+        s.last_safe_error_message = message
+        s.consecutive_failures += 1
+        wait: Optional[float] = None
+        if code in _BLOCKING:
+            wait = _BLOCKING[code]
+        elif code in _TRANSIENT:
+            base, cap = _TRANSIENT[code]
+            wait = min(cap, base * 2 ** (s.consecutive_failures - 1))
+        if code == E.RATE_LIMITED.value and retry_after_s is not None:
+            wait = retry_after_s
+        s.cooldown_until = now + wait if wait else None
+
+    def cooling(self, provider: str, model: str) -> Optional[RouteState]:
+        """The route's state when it is in cooldown right now, else None."""
+        s = self._routes.get((provider, model))
+        if s and s.cooldown_until is not None and s.cooldown_until > self._clock():
+            return s
+        return None
+
+    def clear(self, provider: Optional[str] = None, model: Optional[str] = None) -> None:
+        """Lift cooldowns — one route, one provider, or all. History stays, so
+        the page can still say what went wrong last time."""
+        for (p, m), s in self._routes.items():
+            if (provider is None or p == provider) and (model is None or m == model):
+                s.cooldown_until = None
+                s.consecutive_failures = 0
+
+    def snapshot(self) -> list[dict[str, Any]]:
+        now = self._clock()
+        return [s.to_dict(now) for s in self._routes.values()]

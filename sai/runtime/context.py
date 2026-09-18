@@ -3,10 +3,11 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from typing import Optional
+from typing import Any, Optional
 
 from sai.core.identity import SaiIdentity
 from sai.runtime.knowledge_retriever import KnowledgeRetriever, RetrievedKnowledgeItem
+from sai.runtime.candidate_recall import RecalledCandidate, format_candidates
 from sai.runtime.learning import LearnedMemoryItem, retrieve_learned_experience
 from sai.runtime.memory import MemoryStore
 from sai.runtime.personal_context import DEFAULT_WORKSPACE_ID, PersonalContextStore, select_relevant_context
@@ -90,6 +91,10 @@ class AssembledContext:
     # body (MVP-004 §17). Kept as its own field, same discipline as
     # knowledge_used, never merged into personal_context_ids/knowledge_used.
     memory_used: list[dict] = field(default_factory=list)
+    # Candidate Knowledge (LIVING-003) — Sai's own unconfirmed proposals.
+    # Its own field and its own prompt block: merged into knowledge_used it
+    # would become something Sai cites as a source, i.e. itself.
+    candidates_used: list[dict] = field(default_factory=list)
 
 
 class ContextAssembler:
@@ -110,6 +115,7 @@ class ContextAssembler:
         knowledge_retriever: Optional[KnowledgeRetriever] = None,
         memory: Optional[MemoryStore] = None,
         workspace_id: str = DEFAULT_WORKSPACE_ID,
+        growth: Optional[Any] = None,
     ) -> None:
         self.identity = identity or SaiIdentity.load()
         self.max_recent_turns = max_recent_turns
@@ -124,6 +130,9 @@ class ContextAssembler:
         # No multi-tenant registry: one runtime, one active workspace, reusing
         # the existing workspace.local-default convention (MVP-002/MVP-003).
         self.workspace_id = workspace_id
+        # GrowthService, when Live Knowledge Growth is wired in. None keeps
+        # this assembler behaviour-identical to pre-LIVING-003.
+        self.growth = growth
 
     def _system_prompt(self, *, has_retrieved_sources: bool = False) -> str:
         """The canonical system prompt.
@@ -240,6 +249,13 @@ class ContextAssembler:
         if learned_block:
             blocks.append(learned_block)
 
+        candidate_items: list[RecalledCandidate] = []
+        if self.growth is not None:
+            candidate_items = self.growth.recall(request.input)
+        candidate_block = format_candidates(candidate_items)
+        if candidate_block:
+            blocks.append(candidate_block)
+
         blocks.append(f"USER: {request.input}")
         prompt = "\n\n".join(blocks)
         return AssembledContext(
@@ -247,6 +263,9 @@ class ContextAssembler:
             # attribution. Learned memory is Sai's own experience, not a
             # retrieved source, so it does not unlock citation-level precision
             # about the outside world (REALUSE-CORR-001 C).
+            # Candidates are Sai's own proposals, so they do NOT count as
+            # retrieved sources — recalling one must not license the
+            # precise-attribution mode that imported material does.
             system=self._system_prompt(has_retrieved_sources=bool(kn_items)),
             prompt=prompt,
             recent_turn_count=len(session.recent(self.max_recent_turns)),
@@ -261,4 +280,5 @@ class ContextAssembler:
                 for i in kn_items
             ],
             memory_used=[i.to_ref() for i in learned_items],
+            candidates_used=[i.to_ref() for i in candidate_items],
         )

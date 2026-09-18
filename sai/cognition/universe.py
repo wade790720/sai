@@ -38,7 +38,7 @@ from typing import Optional
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
-from sai.runtime.personal_context import DEFAULT_WORKSPACE_ID
+from sai.vocabulary import DEFAULT_WORKSPACE_ID
 
 DEFAULT_OWNER_ID = "local-user"
 DEFAULT_UNIVERSE_ID = "universe.personal-default"

@@ -22,7 +22,8 @@
     "send": "Send"
   },
   "error": {
-    "unreachable": "I can't reach the local runtime right now."
+    "unreachable": "Cannot connect to Sai Runtime right now.",
+    "unreachableRunning": "The Runtime process is still running, but the connection is unavailable."
   },
   "nav": {
     "label": "Sai sections",

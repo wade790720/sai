@@ -23,6 +23,7 @@ import {
   runtimeStatus,
   type ConversationThread,
 } from '../../lib/runtimeApi'
+import { getRuntimeReachability } from '../../lib/runtimeConnection'
 import { LanguageSwitcher } from '../../i18n/LanguageSwitcher'
 import { ConversationComposer } from './ConversationComposer'
 import { ConversationSurface } from './ConversationSurface'
@@ -63,6 +64,12 @@ function rememberThreadId(id: string | null): void {
     // Private mode / blocked storage — continuity is a convenience here, not
     // a guarantee, and the transcript is safe on disk either way.
   }
+}
+
+function runtimeUnreachableCopy(t: (key: string) => string): string {
+  return getRuntimeReachability().process === 'RUNNING'
+    ? t('error.unreachableRunning')
+    : t('error.unreachable')
 }
 
 /**
@@ -239,7 +246,7 @@ export function SaiHome() {
     } catch {
       // Keep the user's message on screen — losing it on failure is worse
       // than showing an error beside it.
-      setError(t('error.unreachable'))
+      setError(runtimeUnreachableCopy(t))
     } finally {
       // Reasoning state is conversation state too: a late response must not
       // clear the spinner of a conversation it no longer owns. Whoever took
@@ -270,7 +277,7 @@ export function SaiHome() {
           if (el) el.scrollTop = el.scrollHeight
         })
       } catch {
-        setError(t('error.unreachable'))
+        setError(runtimeUnreachableCopy(t))
       }
     },
     [lifecycle, t],
@@ -312,7 +319,7 @@ export function SaiHome() {
       if (id === threadId) setThreadTitle(updated.title)
       await refreshThreads()
     } catch {
-      setError(t('error.unreachable'))
+      setError(runtimeUnreachableCopy(t))
     }
   }, [renamingId, renameDraft, threadId, refreshThreads, t])
 
@@ -322,7 +329,7 @@ export function SaiHome() {
       try {
         await runtimeDeleteThread(thread.id)
       } catch {
-        setError(t('error.unreachable'))
+        setError(runtimeUnreachableCopy(t))
         return
       }
       if (thread.id === threadId) {

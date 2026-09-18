@@ -1313,3 +1313,84 @@
   /* No horizontal scrolling — long unbroken strings wrap instead. */
   overflow-x: hidden;
 }
+
+/* --- Live Knowledge Growth receipt (LIVING-003) ------------------------- */
+/* Restrained on purpose: the Universe communicates growth, not a badge. */
+
+.sai-growth {
+  margin: 14px 0 4px;
+  padding: 12px 14px;
+  border: 1px solid var(--sai-hairline);
+  border-left: 2px solid var(--sai-sem-confirmed);
+  background: var(--sai-surface-1);
+}
+
+.sai-growth__title {
+  margin: 0 0 8px;
+  font-size: 12px;
+  font-weight: 560;
+  letter-spacing: 0.01em;
+  color: var(--sai-text-secondary);
+}
+
+.sai-growth__counts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+  margin: 0 0 8px;
+  padding: 0;
+  list-style: none;
+}
+
+.sai-growth__counts li {
+  display: flex;
+  align-items: baseline;
+  gap: 5px;
+  font-size: 12px;
+}
+
+.sai-growth__mark {
+  color: var(--sai-sem-confirmed);
+  font-family: var(--sai-mono);
+}
+
+.sai-growth__n {
+  font-family: var(--sai-mono);
+  font-size: 13px;
+  color: var(--sai-text);
+}
+
+.sai-growth__label {
+  color: var(--sai-muted);
+}
+
+.sai-growth__items {
+  margin: 0 0 8px;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 3px;
+}
+
+.sai-growth__items li {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 12.5px;
+  color: var(--sai-text-secondary);
+}
+
+/* Outline, not filled: a candidate is not confirmed knowledge. */
+.sai-growth__dot {
+  width: 5px;
+  height: 5px;
+  flex: none;
+  border: 1px solid var(--sai-sem-cognition);
+  border-radius: 50%;
+}
+
+.sai-growth__caveat {
+  margin: 0;
+  font-size: 11px;
+  color: var(--sai-muted);
+}

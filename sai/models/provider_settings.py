@@ -1,0 +1,124 @@
+"""Provider preferences — which model, whether the route is on (RUNTIME-SETTINGS-002).
+
+Not secrets, so not `.env.local`: choosing `qwen-plus-latest` should not mean
+hand-editing the file that holds the keys. Stored in the gitignored
+`data/settings/providers.json`; keys stay exactly where they were.
+
+Precedence, highest first, and shown in the UI as `model_source`:
+  settings (this file)  >  environment ({NAME}_MODEL)  >  config/models.yaml
+Settings win so that what the page shows is what runs. An environment value
+the page is overriding is shown beside it, not hidden.
+
+RUNTIME-SETTINGS-002.4: optional per-(provider, model) SAI_TRACKED quota
+baselines live under `quotas` in the same file — never credentials.
+"""
+
+from __future__ import annotations
+
+import json
+import re
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Any, Optional
+
+MODEL_ID = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._:/@-]{0,127}$")
+DATE_ID = re.compile(r"^\d{4}-\d{2}-\d{2}$")
+
+
+def default_path() -> Path:
+    from sai.paths import get_data_dir
+
+    return get_data_dir() / "settings" / "providers.json"
+
+
+def _now_iso() -> str:
+    return datetime.now(timezone.utc).isoformat(timespec="seconds")
+
+
+class ProviderSettingsStore:
+    """`path=None` keeps everything in memory (tests, throwaway routers)."""
+
+    def __init__(self, path: Optional[Path] = None) -> None:
+        self.path = path
+        self._data: dict[str, dict[str, Any]] = {}
+        if path is not None and path.is_file():
+            try:
+                raw = json.loads(path.read_text(encoding="utf-8"))
+                self._data = {k: dict(v) for k, v in (raw.get("providers") or {}).items()}
+            except (OSError, ValueError, AttributeError):
+                self._data = {}  # a corrupt preference file must not stop Sai
+
+    def get(self, provider: str) -> dict[str, Any]:
+        return dict(self._data.get(provider) or {})
+
+    def _persist(self) -> None:
+        if self.path is None:
+            return
+        self.path.parent.mkdir(parents=True, exist_ok=True)
+        tmp = self.path.with_suffix(".tmp")
+        tmp.write_text(json.dumps({"providers": self._data}, indent=2), encoding="utf-8")
+        tmp.replace(self.path)
+
+    def update(
+        self, provider: str, *, model: Optional[str] = None, enabled: Optional[bool] = None
+    ) -> dict[str, Any]:
+        entry = self._data.setdefault(provider, {})
+        if model is not None:
+            if not MODEL_ID.match(model):
+                raise ValueError("invalid model id")
+            entry["model"] = model
+        if enabled is not None:
+            entry["enabled"] = bool(enabled)
+        self._persist()
+        return dict(entry)
+
+    def get_quota(self, provider: str, model: str) -> Optional[dict[str, Any]]:
+        quotas = (self._data.get(provider) or {}).get("quotas") or {}
+        raw = quotas.get(model)
+        return dict(raw) if isinstance(raw, dict) else None
+
+    def update_quota(
+        self,
+        provider: str,
+        model: str,
+        *,
+        total: int,
+        baseline_used: int,
+        label: str = "免費額度",
+        expiration: Optional[str] = None,
+        clear: bool = False,
+    ) -> Optional[dict[str, Any]]:
+        """Set or clear SAI_TRACKED quota for one (provider, model). No secrets."""
+        if not MODEL_ID.match(model):
+            raise ValueError("invalid model id")
+        entry = self._data.setdefault(provider, {})
+        quotas: dict[str, Any] = dict(entry.get("quotas") or {})
+        if clear:
+            quotas.pop(model, None)
+            if quotas:
+                entry["quotas"] = quotas
+            else:
+                entry.pop("quotas", None)
+            self._persist()
+            return None
+        total_i = int(total)
+        baseline_i = int(baseline_used)
+        if total_i <= 0:
+            raise ValueError("quota total must be > 0")
+        if baseline_i < 0:
+            raise ValueError("baseline_used must be >= 0")
+        exp = (expiration or "").strip() or None
+        if exp is not None and not DATE_ID.match(exp):
+            raise ValueError("expiration must be YYYY-MM-DD")
+        record = {
+            "source": "SAI_TRACKED",
+            "label": (label or "免費額度").strip()[:64] or "免費額度",
+            "total": total_i,
+            "baseline_used": baseline_i,
+            "baseline_at": _now_iso(),
+            "expiration": exp,
+        }
+        quotas[model] = record
+        entry["quotas"] = quotas
+        self._persist()
+        return dict(record)

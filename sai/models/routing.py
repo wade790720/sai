@@ -23,7 +23,10 @@ from sai.models.schema import (
     ProviderErrorCode,
     ProviderStatus,
 )
+from sai.models.provider_settings import ProviderSettingsStore
+from sai.models.route_health import RouteHealth
 from sai.models.secrets import get_api_key, load_dotenv_once, scrub_secrets
+from sai.models.usage import UsageLedger
 from sai.paths import load_models_config
 
 # Capability → preferred provider order (declared preferences, not learned scores)
@@ -75,13 +78,59 @@ class ModelRouter:
     # does not put an HTTP round trip in front of every request.
     AVAILABILITY_TTL_S = 30.0
 
-    def __init__(self, config: Optional[dict[str, Any]] = None) -> None:
+    def __init__(
+        self,
+        config: Optional[dict[str, Any]] = None,
+        *,
+        settings: Optional[ProviderSettingsStore] = None,
+        usage: Optional[UsageLedger] = None,
+        health: Optional[RouteHealth] = None,
+    ) -> None:
         load_dotenv_once()
         self.config = config or load_models_config()
         self.providers: dict[str, Any] = {"mock": MockProvider()}
         # name -> (monotonic stamp, provider object id, result)
         self._availability_cache: dict[str, tuple[float, int, bool]] = {}
+        # RUNTIME-SETTINGS-002. All three default to memory-only, so a router
+        # built in a test never reads or writes the person's real settings.
+        self.settings = settings or ProviderSettingsStore()
+        self.usage = usage or UsageLedger()
+        self.health = health or RouteHealth()
+        # name -> where its model came from, for the Settings page
+        self.model_sources: dict[str, dict[str, Optional[str]]] = {}
+        # The last route that actually answered: what "active" means.
+        self.last_success: Optional[dict[str, Any]] = None
         self._init_providers()
+        self.apply_settings()
+
+    def _pick_model(self, name: str, env_var: str, config_model: str) -> str:
+        env_model = (os.environ.get(env_var) or "").strip() or None
+        self.model_sources[name] = {
+            "env_var": env_var,
+            "env_model": env_model,
+            "config_model": config_model,
+        }
+        return env_model or config_model
+
+    def apply_settings(self) -> None:
+        """Settings > environment > config. Called at start and after every
+        Settings change, so a model switch lands on the next request with no
+        restart: only `provider.model` changes, never a key."""
+        for name, provider in self.providers.items():
+            src = self.model_sources.get(name)
+            if src is None or not hasattr(provider, "model"):
+                continue
+            chosen = self.settings.get(name).get("model")
+            provider.model = chosen or src["env_model"] or src["config_model"]
+
+    def model_source(self, name: str) -> str:
+        if self.settings.get(name).get("model"):
+            return "settings"
+        src = self.model_sources.get(name) or {}
+        return "environment" if src.get("env_model") else "config"
+
+    def route_disabled(self, name: str) -> bool:
+        return self.settings.get(name).get("enabled") is False
 
     def _init_providers(self) -> None:
         providers_cfg = self.config.get("providers", {})
@@ -94,7 +143,9 @@ class ModelRouter:
                 base_url=os.environ.get(
                     "SAI_LOCAL_BASE_URL", local.get("base_url", "http://127.0.0.1:11434/v1")
                 ),
-                model=os.environ.get("SAI_LOCAL_MODEL", local.get("model", "qwen2.5:7b")),
+                model=self._pick_model(
+                    "local_openai_compatible", "SAI_LOCAL_MODEL", local.get("model", "qwen2.5:7b")
+                ),
                 api_key=os.environ.get(key_env, os.environ.get("SAI_LOCAL_API_KEY", "ollama")),
                 timeout=float(local.get("timeout_seconds", 30)),
                 enabled=True,
@@ -122,9 +173,8 @@ class ModelRouter:
         anthropic_cfg = providers_cfg.get("anthropic", {})
         if anthropic_cfg.get("enabled", True):
             self.providers["anthropic"] = AnthropicProvider(
-                model=os.environ.get(
-                    "ANTHROPIC_MODEL",
-                    anthropic_cfg.get("model", "claude-sonnet-5"),
+                model=self._pick_model(
+                    "anthropic", "ANTHROPIC_MODEL", anthropic_cfg.get("model", "claude-sonnet-5")
                 ),
                 health_model=os.environ.get(
                     "ANTHROPIC_HEALTH_MODEL",
@@ -138,7 +188,9 @@ class ModelRouter:
         openai_cfg = providers_cfg.get("openai", {})
         if openai_cfg.get("enabled", True):
             self.providers["openai"] = OpenAIProvider(
-                model=os.environ.get("OPENAI_MODEL", openai_cfg.get("model", "gpt-5.6-terra")),
+                model=self._pick_model(
+                    "openai", "OPENAI_MODEL", openai_cfg.get("model", "gpt-5.6-terra")
+                ),
                 health_model=os.environ.get(
                     "OPENAI_HEALTH_MODEL",
                     openai_cfg.get("health_model", "gpt-5.6-luna"),
@@ -184,7 +236,7 @@ class ModelRouter:
                     f"{name.upper()}_BASE_URL",
                     cfg.get("base_url", base_default),
                 ),
-                model=os.environ.get(f"{name.upper()}_MODEL", cfg.get("model", model_default)),
+                model=self._pick_model(name, f"{name.upper()}_MODEL", cfg.get("model", model_default)),
                 api_key=api_key or "",
                 timeout=float(cfg.get("timeout_seconds", 60)),
                 enabled=True,
@@ -259,7 +311,7 @@ class ModelRouter:
         rather than a stale hit.
         """
         provider = self.providers.get(name)
-        if provider is None:
+        if provider is None or self.route_disabled(name):
             return False
         now = time.monotonic()
         cached = self._availability_cache.get(name)
@@ -441,29 +493,98 @@ class ModelRouter:
 
         preferred = chain[0] if chain else "mock"
         last: Optional[ModelResponse] = None
-        attempted: list[str] = []
+        attempted: list[str] = []  # providers actually called over the network
         config_failure: Optional[tuple[str, str]] = None  # (provider, code)
+        # RUNTIME-SETTINGS-002: every hop, in order, with its own reason. The
+        # old metadata kept one (provider, code) pair — the first
+        # *configuration* failure — so a chain where Anthropic ran out of
+        # credit and Kimi merely had no key reported "NOT_CONFIGURED / kimi".
+        attempts: list[dict[str, Any]] = []
+        root: Optional[dict[str, Any]] = None  # first real reason the chain moved on
+        config_codes = {e.value for e in CONFIGURATION_ERRORS}
+
+        def finish(result: ModelResponse, *, ok: bool) -> ModelResponse:
+            meta = dict(result.metadata or {})
+            meta["preferred_provider"] = preferred
+            meta["attempted_providers"] = list(attempted)
+            meta["final_provider"] = result.provider
+            meta["attempts"] = [dict(a) for a in attempts]
+            degraded = config_failure is not None and (
+                not ok or result.provider != config_failure[0]
+            )
+            meta["degraded"] = degraded
+            if degraded:
+                cause = root or {"provider": config_failure[0], "error_code": config_failure[1]}
+                meta["failure_code"] = cause.get("error_code")
+                meta["failed_provider"] = cause.get("provider")
+            result.metadata = meta
+            return result
 
         for name in chain:
             p = self.providers.get(name)
             if p is None:
                 continue
+            model_name = model or getattr(p, "model", name)
+            hop: dict[str, Any] = {"provider": name, "model": model_name}
+            if self.route_disabled(name):
+                # Turned off by the person. Not a failure, not a root cause.
+                attempts.append({**hop, "outcome": "SKIPPED_DISABLED"})
+                continue
             # AUDIT-CORR-001-D F09: privacy-allowed is not the same as able to
-            # serve a request. An unavailable provider used to stay in the
-            # chain and get called anyway; it is now skipped without a single
-            # generation call.
-            #
-            # Skipping is not silence (RUNTIME-002): the caller's preferred
-            # provider still did not serve this request, so the response stays
-            # degraded exactly as it would have if we had called it and got
-            # NOT_CONFIGURED back. Not being configured is precisely why it
-            # was skipped.
+            # serve a request. An unavailable provider is skipped without a
+            # single generation call — and the skip is not silence
+            # (RUNTIME-002): it still marks the answer degraded.
             if not self.provider_eligible(name, privacy_requirement=privacy_requirement):
+                attempts.append(
+                    {
+                        **hop,
+                        "outcome": "SKIPPED_UNAVAILABLE",
+                        "error_code": ProviderErrorCode.NOT_CONFIGURED.value,
+                    }
+                )
                 if config_failure is None:
                     config_failure = (name, ProviderErrorCode.NOT_CONFIGURED.value)
+                # A missing key further down the chain is not why the
+                # preferred provider did not answer; only the preferred
+                # provider's own absence is a root cause.
+                if root is None and name == preferred:
+                    root = attempts[-1]
                 continue
+
+            # A route known to be failing is skipped with no network call.
+            # This is what stops two out-of-credit providers costing ~2.5s in
+            # front of every single answer.
+            cooling = self.health.cooling(name, model_name)
+            if cooling is not None:
+                code = cooling.last_error_code
+                attempts.append(
+                    {
+                        **hop,
+                        "outcome": "SKIPPED_COOLDOWN",
+                        "error_code": code,
+                        "native_code": cooling.last_provider_error_code,
+                        "message": cooling.last_safe_error_message,
+                        "cooldown_until": cooling.to_dict(time.time())["cooldown_until"],
+                    }
+                )
+                if root is None:
+                    root = attempts[-1]
+                if code in config_codes and config_failure is None:
+                    config_failure = (name, code)
+                last = ModelResponse(
+                    text="",
+                    provider=name,
+                    model=model_name,
+                    status="error",
+                    error=f"{name}:{model_name} is cooling down after {code}",
+                    error_code=code,
+                    metadata={"cooldown": True},
+                )
+                if not allow_fallback:
+                    return finish(last, ok=False)
+                continue
+
             attempted.append(name)
-            model_name = model or getattr(p, "model", name)
             if on_attempt is not None:
                 try:
                     on_attempt(
@@ -491,51 +612,42 @@ class ModelRouter:
                 result = ModelResponse(
                     text="",
                     provider=name,
-                    model=getattr(p, "model", name),
+                    model=model_name,
                     status="error",
                     error=redact(str(exc)),
                     error_code=ProviderErrorCode.UNKNOWN.value,
                 )
 
             code = result.error_code
-            if code and code in {e.value for e in CONFIGURATION_ERRORS} and config_failure is None:
-                config_failure = (name, code)
-
-            meta = dict(result.metadata or {})
-            meta["preferred_provider"] = preferred
-            meta["attempted_providers"] = list(attempted)
-            meta["final_provider"] = result.provider
-            if result.status == "ok" and not result.error:
-                if config_failure is not None and result.provider != config_failure[0]:
-                    meta["degraded"] = True
-                    meta["failure_code"] = config_failure[1]
-                    meta["failed_provider"] = config_failure[0]
-                else:
-                    meta["degraded"] = False
-                result.metadata = meta
-                if on_attempt is not None:
-                    try:
-                        on_attempt(
-                            {
-                                "phase": "end",
-                                "provider": name,
-                                "model": result.model,
-                                "ok": True,
-                                "error_code": None,
-                                "latency_ms": result.latency_ms,
-                                "preferred_provider": preferred,
-                                "attempted_providers": list(attempted),
-                            }
-                        )
-                    except Exception:  # noqa: BLE001
-                        pass
-                return result
-
-            meta["degraded"] = bool(config_failure)
-            if config_failure:
-                meta["failure_code"] = config_failure[1]
-                meta["failed_provider"] = config_failure[0]
-            result.metadata = meta
+            ok = result.status == "ok" and not result.error
+            rmeta = result.metadata or {}
+            if ok:
+                self._record_success(name, model_name, result)
+                # Real traffic only — a Settings "Test" is not an answer.
+                self.last_success = {
+                    "provider": name,
+                    "model": model_name,
+                    "latency_ms": result.latency_ms,
+                    "at": time.time(),
+                }
+                attempts.append({**hop, "outcome": "SUCCESS", "latency_ms": result.latency_ms})
+            else:
+                self._record_failure(name, model_name, result)
+                attempts.append(
+                    {
+                        **hop,
+                        "outcome": "FAILED",
+                        "error_code": code,
+                        "native_code": rmeta.get("native_code"),
+                        "http_status": rmeta.get("http_status"),
+                        "message": result.error,
+                        "latency_ms": result.latency_ms,
+                    }
+                )
+                if root is None:
+                    root = attempts[-1]
+                if code in config_codes and config_failure is None:
+                    config_failure = (name, code)
 
             if on_attempt is not None:
                 try:
@@ -544,9 +656,9 @@ class ModelRouter:
                             "phase": "end",
                             "provider": name,
                             "model": result.model,
-                            "ok": False,
-                            "error_code": result.error_code,
-                            "error": result.error,
+                            "ok": ok,
+                            "error_code": None if ok else code,
+                            "error": None if ok else result.error,
                             "latency_ms": result.latency_ms,
                             "preferred_provider": preferred,
                             "attempted_providers": list(attempted),
@@ -555,31 +667,89 @@ class ModelRouter:
                 except Exception:  # noqa: BLE001
                     pass
 
+            if ok:
+                return finish(result, ok=True)
             last = result
             if not allow_fallback:
-                return result
+                return finish(result, ok=False)
             if code and code in {e.value for e in NO_FALLBACK_ERRORS}:
-                return result
-            # TRANSIENT + CONFIGURATION (+ UNKNOWN): try next when allow_fallback
-            # NOT_CONFIGURED / AUTH_FAILED / INVALID_MODEL still hop, but degraded metadata is set above
+                return finish(result, ok=False)
+            # TRANSIENT + CONFIGURATION (+ UNKNOWN): try the next route.
 
         if last is not None:
-            meta = dict(last.metadata or {})
-            meta["preferred_provider"] = preferred
-            meta["attempted_providers"] = list(attempted)
-            meta["final_provider"] = last.provider
-            if config_failure:
-                meta["degraded"] = True
-                meta["failure_code"] = config_failure[1]
-                meta["failed_provider"] = config_failure[0]
-            last.metadata = meta
-            return last
+            return finish(last, ok=False)
         # Every candidate was skipped as ineligible (AUDIT-CORR-001-D F09):
         # that is the same unavailability as an empty chain, and must not
         # become a silent hop to mock outside the allowlist.
         if not attempted:
             return self._no_eligible_provider(privacy_requirement, allow)
         return self.providers["mock"].generate(request.prompt)
+
+    def _record_success(self, name: str, model_name: str, result: ModelResponse) -> None:
+        self.health.record_success(name, model_name, result.latency_ms)
+        if not result.mock:
+            self.usage.record(name, model_name, result.usage)
+
+    def _record_failure(self, name: str, model_name: str, result: ModelResponse) -> None:
+        meta = result.metadata or {}
+        self.health.record_failure(
+            name,
+            model_name,
+            code=result.error_code,
+            native_code=meta.get("native_code"),
+            message=result.error,
+            latency_ms=result.latency_ms,
+            retry_after_s=meta.get("retry_after_s"),
+        )
+
+    def check_route(self, name: str, model: Optional[str] = None) -> dict[str, Any]:
+        """Test one route with the smallest real request. Clears that route's
+        cooldown first — a person pressing Test is the manual recheck."""
+        p = self.providers.get(name)
+        if p is None:
+            raise KeyError(name)
+        model_name = model or getattr(p, "model", name)
+        result_base = {"provider": name, "model": model_name}
+        if hasattr(p, "configured") and not p.configured():
+            return {
+                **result_base,
+                "ok": False,
+                "error_code": ProviderErrorCode.NOT_CONFIGURED.value,
+                "message": "no credential configured",
+            }
+        state = self.health.get(name, model_name)
+        if state is not None:
+            state.cooldown_until = None
+        # 16 is the Responses API minimum; every other adapter accepts it.
+        req = ModelRequest(prompt="Reply with: ok", max_tokens=16)
+        try:
+            result = p.generate_request(req, model=model_name)
+        except Exception as exc:  # noqa: BLE001
+            from sai.models.secrets import redact
+
+            result = ModelResponse(
+                text="",
+                provider=name,
+                model=model_name,
+                status="error",
+                error=redact(str(exc)),
+                error_code=ProviderErrorCode.UNKNOWN.value,
+            )
+        ok = result.status == "ok" and not result.error
+        meta = result.metadata or {}
+        if ok:
+            self._record_success(name, model_name, result)
+        else:
+            self._record_failure(name, model_name, result)
+        return {
+            **result_base,
+            "ok": ok,
+            "latency_ms": result.latency_ms,
+            "error_code": None if ok else result.error_code,
+            "native_code": None if ok else meta.get("native_code"),
+            "http_status": meta.get("http_status"),
+            "message": None if ok else result.error,
+        }
 
     def provider_statuses(self, *, live: bool = False) -> dict[str, Any]:
         """Safe status map for CLI / future Settings. Never includes keys."""
