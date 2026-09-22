@@ -63,10 +63,13 @@ export function KnowledgeUniverseApp() {
   const baseScene = useMemo(() => buildScene(payload, nav), [nav])
   // LIVING-003-LIVE-002B: confirmed runtime Knowledge folded onto the static
   // scene — Universe level only (see mergeRuntime.ts for why), and it never
-  // needs a rebuild: the next `/v1/universe` read is enough.
+  // needs a rebuild: the next `/v1/universe` read is enough. WORLD-001C adds
+  // the Personal World graph (Domain Candidates + placements) to the same
+  // merge step — `graph` is null whenever world.enabled is off, which
+  // mergeRuntimeNodes already treats as "nothing to add."
   const scene = useMemo(
-    () => mergeRuntimeNodes(baseScene, nav, personalUniverse.view, payload),
-    [baseScene, nav, personalUniverse.view],
+    () => mergeRuntimeNodes(baseScene, nav, personalUniverse.view, payload, personalUniverse.graph),
+    [baseScene, nav, personalUniverse.view, personalUniverse.graph],
   )
   const selected = findNode(scene, nav.selectedId)
   const atConcept = nav.level === 'concept' && Boolean(nav.conceptId)

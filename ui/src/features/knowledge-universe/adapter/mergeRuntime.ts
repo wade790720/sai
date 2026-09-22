@@ -1,9 +1,16 @@
-import type { Galaxy, KnowledgeCandidate, PersonalUniverseView } from '../../../lib/runtimeApi'
+import type {
+  DomainCandidateView,
+  Galaxy,
+  KnowledgeCandidate,
+  PersonalUniverseView,
+  PersonalWorldGraph,
+} from '../../../lib/runtimeApi'
 import { SCENE_FOV, fitCameraDistance, fitCameraPosition } from './camera'
 import type {
   KnowledgeExportPayload,
   KnowledgeNavState,
   KnowledgeSceneViewModel,
+  KnowledgeVisualEdge,
   KnowledgeVisualNode,
 } from './types'
 
@@ -40,6 +47,17 @@ const ASSIGNED_RADIUS_PAD = 1.2
 const ASSIGNED_RADIUS_SPAN = 1.6
 const ASSIGNED_Y_SPREAD = 1.5
 
+// WORLD-001C. A DomainCandidate is not a static Galaxy and must never be
+// mistaken for one at a glance — its own region, on the opposite side of the
+// origin from UNASSIGNED_ANCHOR so the two neutral-ish clusters never read as
+// one blob, plus a visibly smaller radius and (in DomainMesh) a dimmer,
+// lower-rim material.
+const PROVISIONAL_DOMAIN_ANCHOR: [number, number, number] = [0, 4.5, -6.5]
+const PROVISIONAL_DOMAIN_RADIUS_MIN = 1.4
+const PROVISIONAL_DOMAIN_RADIUS_SPAN = 2.0
+const PROVISIONAL_DOMAIN_Y_SPREAD = 1.4
+const PROVISIONAL_DOMAIN_SPHERE_RADIUS = 1.1
+
 /** FNV-1a-ish — small, deterministic, no dependency. Same id -> same bytes,
  *  every time, on every machine; that is the whole requirement here. */
 function hash32(id: string, salt: number): number {
@@ -62,6 +80,17 @@ function neutralPosition(id: string): [number, number, number] {
     UNASSIGNED_ANCHOR[0] + radius * Math.cos(angle),
     UNASSIGNED_ANCHOR[1] + y,
     UNASSIGNED_ANCHOR[2] + radius * Math.sin(angle),
+  ]
+}
+
+function provisionalDomainPosition(id: string): [number, number, number] {
+  const angle = unit(id, 4) * Math.PI * 2
+  const radius = PROVISIONAL_DOMAIN_RADIUS_MIN + unit(id, 5) * PROVISIONAL_DOMAIN_RADIUS_SPAN
+  const y = (unit(id, 6) - 0.5) * PROVISIONAL_DOMAIN_Y_SPREAD
+  return [
+    PROVISIONAL_DOMAIN_ANCHOR[0] + radius * Math.cos(angle),
+    PROVISIONAL_DOMAIN_ANCHOR[1] + y,
+    PROVISIONAL_DOMAIN_ANCHOR[2] + radius * Math.sin(angle),
   ]
 }
 
@@ -154,11 +183,76 @@ function domainLookup(
   return out
 }
 
+/**
+ * WORLD-001C. Active DomainCandidates as their own small, dim, `provisional`
+ * nodes — `kind: 'domain'` so DomainMesh renders them (a region, not an
+ * object), but never confused with a static seed Galaxy: `provisional: true`
+ * drives DomainMesh's own dimmer/lower-rim treatment, and PROVISIONAL_DOMAIN_*
+ * gives them a visibly smaller radius and a wholly separate region from both
+ * the static galaxies and the unassigned-Knowledge neutral anchor.
+ *
+ * The backend already excludes REJECTED candidates (PersonalWorldGraphService)
+ * — nothing here re-checks lifecycle.
+ */
+function domainCandidateNodes(domains: DomainCandidateView[]): KnowledgeVisualNode[] {
+  return domains.map((d) => ({
+    id: d.id,
+    knowledgeRef: d.id,
+    kind: 'domain',
+    label: d.label,
+    description: d.formation_reason || undefined,
+    position: provisionalDomainPosition(d.id),
+    // Below every curated static domain's importance floor (0.28) — a
+    // forming candidate must never visually outrank a governed Galaxy.
+    importance: 0.22,
+    domains: [],
+    relationCount: 0,
+    claimCount: 0,
+    sourceCount: 0,
+    evidenceCount: 0,
+    radius: PROVISIONAL_DOMAIN_SPHERE_RADIUS,
+    provisional: true,
+  }))
+}
+
+/**
+ * One edge per active DomainPlacement — "one node, multiple relational
+ * edges" (WORLD-001C requirement #7) rather than duplicating the Knowledge
+ * node once per Domain it belongs to. `weak: true` reuses RelationLine's
+ * existing dashed/muted treatment (already the vocabulary for "tentative,
+ * not a confirmed Knowledge relation" — see Meshes.tsx), so a placement
+ * never LOOKS like a curated BundleRelation.
+ */
+function placementEdges(
+  graph: PersonalWorldGraph,
+  presentNodeIds: Set<string>,
+): KnowledgeVisualEdge[] {
+  const domainById = new Map(graph.domains.map((d) => [d.id, d]))
+  const edges: KnowledgeVisualEdge[] = []
+  for (const p of graph.placements) {
+    if (!presentNodeIds.has(p.knowledge_ref) || !presentNodeIds.has(p.domain_ref)) continue
+    const domain = domainById.get(p.domain_ref)
+    edges.push({
+      id: p.id,
+      knowledgeRef: p.id,
+      sourceVisualId: p.knowledge_ref,
+      targetVisualId: p.domain_ref,
+      relationType: 'PLACED_IN',
+      crossDomain: false,
+      weak: true,
+      strength: 0.4,
+      label: domain?.label ?? '',
+    })
+  }
+  return edges
+}
+
 export function mergeRuntimeNodes(
   scene: KnowledgeSceneViewModel,
   nav: KnowledgeNavState,
   universe: PersonalUniverseView | null,
   payload: KnowledgeExportPayload,
+  graph: PersonalWorldGraph | null = null,
 ): KnowledgeSceneViewModel {
   // Runtime Knowledge renders at the root only. It has no curated cluster
   // membership, so "inside a galaxy scene" is not a place it can honestly
@@ -182,9 +276,38 @@ export function mergeRuntimeNodes(
     runtimeNodes.push(toSceneNode(c, domainByGalaxyId))
   }
 
-  if (runtimeNodes.length === 0) return scene
+  const domainNodes = graph ? domainCandidateNodes(graph.domains) : []
 
-  const nodes = [...scene.nodes, ...runtimeNodes]
+  if (runtimeNodes.length === 0 && domainNodes.length === 0) return scene
+
+  let nodes = [...scene.nodes, ...runtimeNodes, ...domainNodes]
+  let edges = scene.edges
+
+  if (graph && (domainNodes.length > 0 || graph.placements.length > 0)) {
+    const presentIds = new Set(nodes.map((n) => n.id))
+    const newEdges = placementEdges(graph, presentIds)
+    if (newEdges.length > 0) {
+      // Fold placement-derived domain labels onto each placed Knowledge
+      // node's existing `domains` array — same node, richer membership,
+      // never a duplicated identity (requirement #6).
+      const labelsByKnowledge = new Map<string, string[]>()
+      const domainLabelById = new Map(graph.domains.map((d) => [d.id, d.label]))
+      for (const e of newEdges) {
+        const label = domainLabelById.get(e.targetVisualId)
+        if (!label) continue
+        const list = labelsByKnowledge.get(e.sourceVisualId) ?? []
+        list.push(label)
+        labelsByKnowledge.set(e.sourceVisualId, list)
+      }
+      nodes = nodes.map((n) => {
+        const extra = labelsByKnowledge.get(n.id)
+        if (!extra) return n
+        return { ...n, domains: Array.from(new Set([...n.domains, ...extra])) }
+      })
+      edges = [...edges, ...newEdges]
+    }
+  }
+
   // The static camera was framed for the domain spheres alone; a node in the
   // neutral region can sit further out than any of them. Re-frame the same
   // way `buildScene` does (same FOV, same margin) so it is not merely *in*
@@ -194,5 +317,5 @@ export function mergeRuntimeNodes(
     position: fitCameraPosition(scene.camera.position, scene.camera.target, distance),
     target: scene.camera.target,
   }
-  return { ...scene, nodes, camera }
+  return { ...scene, nodes, edges, camera }
 }

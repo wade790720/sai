@@ -43,10 +43,11 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Any, Optional
 
-from sai.cognition.candidates import CandidateKind, KnowledgeCandidateStore
+from sai.cognition.candidates import CandidateKind, KnowledgeCandidate, KnowledgeCandidateStore
 from sai.cognition.growth_engine import GrowthOutcome, independence_key
 from sai.cognition.universe import UniverseRef
 from sai.runtime.domain_candidate import DomainCandidate, DomainCandidateStore, DomainObservation, SupportKind
+from sai.runtime.domain_placement import DomainPlacement, DomainPlacementStore, PlacementObservation
 from sai.runtime.domain_signal import DomainSignal, DomainSignalStore
 from sai.runtime.domain_signal import USER_NAMED as SIGNAL_USER_NAMED
 from sai.runtime.lexical_bridge import tokenize
@@ -66,11 +67,17 @@ MAX_KNOWLEDGE_SCAN = 200
 class FormationResult:
     formed: list[DomainCandidate] = field(default_factory=list)
     skipped: list[dict[str, Any]] = field(default_factory=list)
+    #: WORLD-001C — placements written from the SAME evaluation pass.
+    placements: list[DomainPlacement] = field(default_factory=list)
 
     def to_dict(self) -> dict[str, Any]:
         return {
             "formed": [{"id": c.id, "label": c.label, "lifecycle": c.lifecycle} for c in self.formed],
             "skipped": list(self.skipped),
+            "placements": [
+                {"id": p.id, "knowledge_ref": p.knowledge_ref, "domain_ref": p.domain_ref, "lifecycle": p.lifecycle}
+                for p in self.placements
+            ],
         }
 
 
@@ -83,6 +90,7 @@ class DomainFormationService:
         domain_signals: DomainSignalStore,
         domain_candidates: DomainCandidateStore,
         knowledge_candidates: Optional[KnowledgeCandidateStore] = None,
+        domain_placements: Optional[DomainPlacementStore] = None,
         enabled: bool = False,
     ) -> None:
         self.workspace_id = workspace_id
@@ -90,14 +98,32 @@ class DomainFormationService:
         self.domain_signals = domain_signals
         self.domain_candidates = domain_candidates
         self.knowledge_candidates = knowledge_candidates
+        # WORLD-001C: None means "placement not wired in" — a no-op, same
+        # optionality discipline as knowledge_candidates above.
+        self.domain_placements = domain_placements
         self.enabled = enabled
 
     # -- conversation-turn entrypoint (WORLD-001A wiring) --------------------
 
-    def evaluate_turn(self, outcome: WorldRouterOutcome) -> FormationResult:
+    def evaluate_turn(
+        self,
+        outcome: WorldRouterOutcome,
+        *,
+        run_id: Optional[str] = None,
+        knowledge_created: Optional[list[KnowledgeCandidate]] = None,
+    ) -> FormationResult:
         """Never raises — same failure containment as GrowthService/
         PersonalWorldRouter. Called right after PersonalWorldRouter.route()
-        with THAT turn's outcome only — never a full history rescan."""
+        with THAT turn's outcome only — never a full history rescan.
+
+        `knowledge_created` (WORLD-001C) is this SAME turn's
+        GrowthOutcome.created — the shared-turn placement bridge (Path A):
+        Knowledge grown and Domain support observed in the same run_id are
+        each other's PRIMARY evidence, cheaper and more reliable than
+        comparing labels across two separately-generated pieces of text
+        (WORLD-001B found real-model domain labels and Knowledge concept
+        titles do not reliably share tokens even when they mean the same
+        thing)."""
         result = FormationResult()
         if not self.enabled or not outcome.domain_signals_written:
             return result
@@ -118,6 +144,19 @@ class DomainFormationService:
                     result.formed.append(candidate)
                 else:
                     result.skipped.append({"label": label, "reason": "does not yet qualify or was rejected"})
+
+            if run_id and result.formed and self.domain_placements is not None:
+                concepts = [c for c in (knowledge_created or []) if c.kind == CandidateKind.CONCEPT]
+                result.placements.extend(
+                    self._place_shared(
+                        concepts,
+                        result.formed,
+                        observation_ref=run_id,
+                        explicit=False,
+                        support_kind=SupportKind.INFERRED_CONVERSATION_SIGNAL,
+                        reason=f"Knowledge and Domain support both observed in conversation run {run_id}",
+                    )
+                )
         except Exception as exc:  # noqa: BLE001 — a chat turn must survive this
             result.skipped.append({"reason": f"formation error: {type(exc).__name__}: {exc}"})
         return result
@@ -127,7 +166,15 @@ class DomainFormationService:
     def evaluate_source_growth(self, outcome: GrowthOutcome, *, source_ref: Optional[str], run_id: Optional[str]) -> FormationResult:
         """Deterministic, zero-model-call domain signals from the CONCEPT
         candidates a growth pass just created — never a rescan of the raw
-        source text (see this module's own docstring for why)."""
+        source text (see this module's own docstring for why).
+
+        Placement (WORLD-001C, Path B): each concept's domain signal was
+        derived from THAT concept's own title, so the resulting domain (if
+        one forms/reinforces) is specifically about that concept — placed
+        one-to-one per concept, not a cross-product across the whole run
+        the way the conversation path is (there, concepts and domains come
+        from two separately-generated model reads with no such direct
+        correspondence)."""
         result = FormationResult()
         if not self.enabled or not outcome.changed:
             return result
@@ -152,11 +199,83 @@ class DomainFormationService:
                 )
                 if formed is not None:
                     result.formed.append(formed)
+                    if self.domain_placements is not None:
+                        result.placements.extend(
+                            self._place_shared(
+                                [candidate],
+                                [formed],
+                                observation_ref=run_id or f"source:{key}",
+                                explicit=False,
+                                support_kind=SupportKind.SOURCE_GROUNDED_SIGNAL,
+                                reason=f"Knowledge concept and its own domain support both grown from source run {run_id}",
+                                # Mirror the DOMAIN's own full independence
+                                # history, not just this call's key — the
+                                # first qualifying call already aggregated
+                                # every prior independence key onto `formed`.
+                                independence_keys=formed.independence_groups or ([key] if key else None),
+                            )
+                        )
                 else:
                     result.skipped.append({"label": label, "reason": "insufficient independent source support yet"})
         except Exception as exc:  # noqa: BLE001 — source activation must survive this
             result.skipped.append({"reason": f"formation error: {type(exc).__name__}: {exc}"})
         return result
+
+    def _place_shared(
+        self,
+        concepts: list[KnowledgeCandidate],
+        domains: list[DomainCandidate],
+        *,
+        observation_ref: str,
+        explicit: bool,
+        support_kind: SupportKind,
+        reason: str,
+        independence_keys: Optional[list[str]] = None,
+    ) -> list[DomainPlacement]:
+        """The many-to-many write: every concept created/strengthened this
+        turn/run x every domain touched this same turn/run. Idempotent —
+        DomainPlacementStore dedupes by (knowledge_ref, domain_ref) and by
+        observation_ref/independence_key within that pair, so replaying the
+        same run_id (or the same set of independence keys) never duplicates
+        an edge or double-counts an observation."""
+        if self.domain_placements is None:
+            return []
+        written: list[DomainPlacement] = []
+        for concept in concepts:
+            for domain in domains:
+                placement: Optional[DomainPlacement] = None
+                # Source-backed: one observation per distinct independence
+                # key (mirrors the DOMAIN's own independence_groups exactly)
+                # instead of one generic run-based observation — a run_id
+                # here is often synthetic/absent, but the independence keys
+                # are the real, meaningful distinct-observation identity.
+                for key in independence_keys or []:
+                    placement = self.domain_placements.record_or_reinforce(
+                        workspace_id=self.workspace_id,
+                        knowledge_ref=concept.id,
+                        domain_ref=domain.id,
+                        observation=PlacementObservation(
+                            support_kind=support_kind,
+                            observation_ref=f"source:{key}",
+                            reason=reason,
+                            explicit=explicit,
+                            independence_key=key,
+                        ),
+                    )
+                if placement is None:
+                    placement = self.domain_placements.record_or_reinforce(
+                        workspace_id=self.workspace_id,
+                        knowledge_ref=concept.id,
+                        domain_ref=domain.id,
+                        observation=PlacementObservation(
+                            support_kind=support_kind,
+                            observation_ref=observation_ref,
+                            reason=reason,
+                            explicit=explicit,
+                        ),
+                    )
+                written.append(placement)
+        return written
 
     # -- policy ---------------------------------------------------------
 

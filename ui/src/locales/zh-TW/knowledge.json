@@ -133,5 +133,9 @@
   "runtimeUnassigned": "尚未分類",
   "runtimeOrigin": "來源",
   "runtimeConfirmedAt": "確認於",
-  "runtimeChip": "來自即時知識成長 — 非策展靜態資料"
+  "runtimeChip": "來自即時知識成長 — 非策展靜態資料",
+  "runtimeDomainProvisional": "形成中",
+  "runtimeDomainFormationReason": "為什麼會出現這個領域",
+  "runtimeDomainObservationCount": "觀察次數",
+  "runtimeUnassignedKnowledge": "尚未歸入任何領域"
 }

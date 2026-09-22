@@ -41,9 +41,28 @@ export function DomainMesh({
   onEnter: (id: string) => void
 }) {
   const { t } = useTranslation('knowledgeEntities')
+  const { t: tk } = useTranslation('knowledge')
   const label = displayKnowledgeName(node.id, node.label, t)
   const r = node.radius ?? 3.5
-  const presence = dimmed ? 0.34 : selected ? 1 : 0.88
+  // WORLD-001C: a DomainCandidate is not a static/governed Galaxy — it must
+  // never read as equally solid. Presence and rim both drop further than
+  // ordinary `dimmed` ever goes (0.34 floor), so it stays visibly a forming
+  // shell even when selected, and the label carries the same distinction in
+  // text (no icon-only signal — WORLD-001C requirement #4).
+  const provisional = Boolean(node.provisional)
+  const presence = provisional
+    ? dimmed
+      ? 0.16
+      : selected
+        ? 0.5
+        : 0.32
+    : dimmed
+      ? 0.34
+      : selected
+        ? 1
+        : 0.88
+  const rim = provisional ? (selected ? 0.3 : 0.2) : selected ? 0.62 : 0.44
+  const glowStrength = provisional ? (selected ? 0.18 : 0.1) : selected ? 0.42 : 0.26
   return (
     <group position={node.position as [number, number, number]}>
       <mesh
@@ -63,7 +82,7 @@ export function DomainMesh({
           key={`${node.id}-${presence}-${haze.far.toFixed(1)}`}
           uDeep={DOMAIN_DEEP}
           uLight={DOMAIN_LIGHT}
-          uRim={selected ? 0.62 : 0.44}
+          uRim={rim}
           uEnergy={0}
           uPresence={presence}
           uFogNear={haze.near}
@@ -78,7 +97,7 @@ export function DomainMesh({
         <nodeGlowMaterial
           key={`${node.id}-glow-${presence}-${haze.far.toFixed(1)}`}
           uLight={DOMAIN_LIGHT}
-          uStrength={selected ? 0.42 : 0.26}
+          uStrength={glowStrength}
           uPresence={presence}
           uFogNear={haze.near}
           uFogFar={haze.far}
@@ -91,7 +110,10 @@ export function DomainMesh({
 
       {!dimmed && (
         <Html center distanceFactor={28} style={{ pointerEvents: 'none' }}>
-          <div className={`ku-label ${selected ? 'is-selected' : ''}`}>{label}</div>
+          <div className={`ku-label ${selected ? 'is-selected' : ''} ${provisional ? 'is-provisional' : ''}`}>
+            {label}
+            {provisional && <span className="ku-label-tag">{tk('runtimeDomainProvisional')}</span>}
+          </div>
         </Html>
       )}
     </group>

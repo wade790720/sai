@@ -459,6 +459,14 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
                 self._json(200, {"ok": True, "domain": domain.to_safe_dict()})
             return
 
+        # WORLD-001C — the one read a future UI should use instead of
+        # fishing across /v1/context, /v1/world/domains and /v1/universe
+        # separately: Self + Domains + Knowledge + Placements, already
+        # cross-referenced and REJECTED-filtered.
+        if path in ("/v1/world/graph", "/world/graph"):
+            self._json(200, {"ok": True, "graph": core.world_graph.build()})
+            return
+
         # --- Live Knowledge Growth (LIVING-003) ----------------------------
 
         if path in ("/v1/universe", "/universe"):
@@ -1083,7 +1091,8 @@ def serve(host: str = "127.0.0.1", port: int = 8787, *, prefer_mock: bool = Fals
         "GET /v1/conversations/{id}/messages  POST /v1/conversations/{id}/open  "
         "DELETE /v1/conversations/{id}  GET /v1/home  "
         "GET /v1/world  GET /v1/world/domain-signals  "
-        "GET /v1/world/domains  GET /v1/world/domains/{id}  PATCH /v1/world/domains/{id}"
+        "GET /v1/world/domains  GET /v1/world/domains/{id}  PATCH /v1/world/domains/{id}  "
+        "GET /v1/world/graph"
     )
     try:
         httpd.serve_forever()

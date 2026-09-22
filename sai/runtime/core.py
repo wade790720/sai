@@ -19,7 +19,9 @@ from sai.runtime import learning, self_review
 from sai.runtime.growth_service import GrowthService
 from sai.runtime.domain_signal import DomainSignalStore
 from sai.runtime.domain_candidate import DomainCandidateStore
+from sai.runtime.domain_placement import DomainPlacementStore
 from sai.runtime.domain_formation import DomainFormationService
+from sai.runtime.world_graph import PersonalWorldGraphService
 from sai.runtime.world_router import PersonalWorldRouter, WorldRouterInput, world_enabled_from_config
 from sai.runtime.conversation import (
     TITLE_MAX_CHARS,
@@ -181,6 +183,9 @@ class SaiCore:
         # sync. domain_candidates gets its own store (own JSONL file), same
         # persist_world flag as domain_signals above.
         self.domain_candidates = DomainCandidateStore(persist=persist_world)
+        # WORLD-001C: the many-to-many Knowledge<->Domain bridge. Its own
+        # store, same persist_world flag as its Personal-World siblings.
+        self.domain_placements = DomainPlacementStore(persist=persist_world)
         self.domain_formation = (
             domain_formation
             if domain_formation is not None
@@ -190,8 +195,19 @@ class SaiCore:
                 domain_signals=self.world.domain_signals,
                 domain_candidates=self.domain_candidates,
                 knowledge_candidates=self.growth.candidates,
+                domain_placements=self.domain_placements,
                 enabled=self.world.enabled,
             )
+        )
+        # WORLD-001C: read-only projection combining Self + Domains +
+        # Knowledge + Placements — the one thing a future UI should read
+        # instead of five raw stores.
+        self.world_graph = PersonalWorldGraphService(
+            workspace_id=self.workspace_id,
+            personal_context=self.personal_context,
+            domain_candidates=self.domain_candidates,
+            domain_placements=self.domain_placements,
+            knowledge_candidates=self.growth.candidates,
         )
         # Wire source-activated growth to domain formation too, unless the
         # caller already configured self.growth's own (e.g. a test wanting
@@ -1008,9 +1024,14 @@ class SaiCore:
             )
             response.metadata["world"] = world_outcome.to_dict()
 
-            # WORLD-001B: consumes only THIS turn's freshly-written signals —
-            # never a history rescan. Same failure containment as above.
-            formation_result = self.domain_formation.evaluate_turn(world_outcome)
+            # WORLD-001B/C: consumes only THIS turn's freshly-written signals
+            # — never a history rescan. Same failure containment as above.
+            # `outcome.created` (WORLD-001C) is this SAME turn's newly grown
+            # Knowledge — the shared-run placement bridge (see
+            # DomainFormationService.evaluate_turn's own docstring).
+            formation_result = self.domain_formation.evaluate_turn(
+                world_outcome, run_id=response.run_id, knowledge_created=outcome.created
+            )
             response.metadata["domain_formation"] = formation_result.to_dict()
 
         return response, thread.to_safe_dict()

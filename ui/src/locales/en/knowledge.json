@@ -133,5 +133,9 @@
   "runtimeUnassigned": "Unassigned",
   "runtimeOrigin": "Origin",
   "runtimeConfirmedAt": "Confirmed",
-  "runtimeChip": "From live Knowledge Growth — not curated static data"
+  "runtimeChip": "From live Knowledge Growth — not curated static data",
+  "runtimeDomainProvisional": "forming",
+  "runtimeDomainFormationReason": "Why this domain appeared",
+  "runtimeDomainObservationCount": "Observations",
+  "runtimeUnassignedKnowledge": "Not yet placed in any domain"
 }

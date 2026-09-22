@@ -503,6 +503,68 @@ export async function runtimeUniverse(): Promise<PersonalUniverseView> {
   return data
 }
 
+// -- Personal World Graph (WORLD-001C) --------------------------------------
+//
+// DomainCandidate/DomainPlacement are deliberately NOT Galaxy/KnowledgeCandidate
+// — a provisional, user-specific layer WORLD-001B/C built on top, read-only
+// here. See sai/cognition/projection.py's own docstring for why galaxy_id
+// was not reused for this (single-valued, static-galaxy-scoped only).
+
+export type SelfItemView = {
+  id: string
+  category: string
+  title: string
+  content: string
+  origin: string
+  lifecycle: string
+  supporting_domain_ids?: string[]
+}
+
+export type DomainCandidateView = {
+  id: string
+  label: string
+  lifecycle: string
+  observation_count: number
+  explicit_user_named: boolean
+  formation_reason: string
+  origin_mix: Record<string, number>
+  independence_groups: string[]
+}
+
+export type DomainPlacementView = {
+  id: string
+  knowledge_ref: string
+  domain_ref: string
+  lifecycle: string
+  observation_count: number
+  explicit: boolean
+  formation_reason: string
+  origin_mix: Record<string, number>
+  independence_groups: string[]
+}
+
+export type PersonalWorldGraph = {
+  owner_id: string
+  workspace_id: string
+  universe_id: string
+  self_items: SelfItemView[]
+  domains: DomainCandidateView[]
+  knowledge_nodes: (KnowledgeCandidate & { domain_placements?: DomainPlacementView[] })[]
+  placements: DomainPlacementView[]
+  metadata: {
+    self_item_count: number
+    domain_count: number
+    knowledge_node_count: number
+    placement_count: number
+    unassigned_knowledge_count: number
+  }
+}
+
+export async function runtimeWorldGraph(): Promise<PersonalWorldGraph> {
+  const data = await fetchJson<{ ok: boolean; graph: PersonalWorldGraph }>('/v1/world/graph')
+  return data.graph
+}
+
 export async function runtimeGrowth(
   limit = 20,
 ): Promise<{ enabled: boolean; totals: GrowthDelta; events: GrowthEvent[] }> {

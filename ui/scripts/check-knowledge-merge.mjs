@@ -88,6 +88,45 @@ const universeView = (candidates, galaxies = [{ id: 'galaxy.marketing', label: '
   candidates,
 })
 
+// WORLD-001C fixtures.
+
+const domainCandidate = (over = {}) => ({
+  id: 'dom_a1',
+  label: 'Design',
+  lifecycle: 'CANDIDATE',
+  observation_count: 2,
+  explicit_user_named: true,
+  formation_reason: 'explicitly user-named and tied to a durable Self item',
+  origin_mix: { EXPLICIT_USER_NAMED: 1 },
+  independence_groups: [],
+  ...over,
+})
+
+const placement = (over = {}) => ({
+  id: 'place_a1',
+  knowledge_ref: 'cand_a1',
+  domain_ref: 'dom_a1',
+  lifecycle: 'CANDIDATE',
+  observation_count: 1,
+  explicit: false,
+  formation_reason: 'Knowledge and Domain support both observed in conversation run run_1',
+  origin_mix: { INFERRED_CONVERSATION_SIGNAL: 1 },
+  independence_groups: [],
+  ...over,
+})
+
+const worldGraph = (over = {}) => ({
+  owner_id: 'local-user',
+  workspace_id: 'workspace.local-default',
+  universe_id: 'universe.personal-default',
+  self_items: [],
+  domains: [domainCandidate()],
+  knowledge_nodes: [],
+  placements: [placement()],
+  metadata: { self_item_count: 0, domain_count: 1, knowledge_node_count: 0, placement_count: 1, unassigned_knowledge_count: 0 },
+  ...over,
+})
+
 // ---- 1. static + runtime scene merge; static nodes preserved --------------
 
 {
@@ -243,6 +282,77 @@ const universeView = (candidates, galaxies = [{ id: 'galaxy.marketing', label: '
     'adding a node further out than the domains must push the camera back to fit it',
   )
   assert.deepStrictEqual(after.camera.target, before.camera.target, 'the curated look-at point is unchanged')
+}
+
+// ---- 14. WORLD-001C: DomainCandidate projects as its own provisional node -
+
+{
+  const scene = mergeRuntimeNodes(universeScene(), nav(), universeView([candidate()]), payload(), worldGraph())
+  const node = scene.nodes.find((n) => n.id === 'dom_a1')
+  assert.ok(node, 'active DomainCandidate becomes a scene node')
+  assert.strictEqual(node.kind, 'domain', 'renders via DomainMesh, not ConceptMesh')
+  assert.strictEqual(node.provisional, true, 'must be visually distinguishable from a static Galaxy')
+  assert.notDeepStrictEqual(node.position, domainNode.position, 'own region, not a static galaxy position')
+}
+
+// ---- 15. WORLD-001C: placement edge connects Knowledge <-> Domain, one node
+
+{
+  const scene = mergeRuntimeNodes(universeScene(), nav(), universeView([candidate()]), payload(), worldGraph())
+  const edge = scene.edges.find((e) => e.id === 'place_a1')
+  assert.ok(edge, 'a placement becomes a scene edge')
+  assert.strictEqual(edge.sourceVisualId, 'cand_a1')
+  assert.strictEqual(edge.targetVisualId, 'dom_a1')
+  assert.strictEqual(edge.weak, true, 'reuses the existing tentative/dashed edge treatment, never a solid curated relation')
+  const knowledgeNodes = scene.nodes.filter((n) => n.id === 'cand_a1')
+  assert.strictEqual(knowledgeNodes.length, 1, 'the Knowledge node is not duplicated for having a placement')
+  assert.ok(knowledgeNodes[0].domains.includes('Design'), 'placement label folded onto the existing domains[] array')
+}
+
+// ---- 16. WORLD-001C: multi-domain Knowledge renders once, two edges -------
+
+{
+  const secondDomain = domainCandidate({ id: 'dom_b2', label: 'Marketing' })
+  const secondPlacement = placement({ id: 'place_b2', domain_ref: 'dom_b2' })
+  const graph = worldGraph({ domains: [domainCandidate(), secondDomain], placements: [placement(), secondPlacement] })
+  const scene = mergeRuntimeNodes(universeScene(), nav(), universeView([candidate()]), payload(), graph)
+  assert.strictEqual(scene.nodes.filter((n) => n.id === 'cand_a1').length, 1, 'still one node')
+  const edges = scene.edges.filter((e) => e.sourceVisualId === 'cand_a1')
+  assert.strictEqual(edges.length, 2, 'two relational edges for two domains')
+  const node = scene.nodes.find((n) => n.id === 'cand_a1')
+  assert.deepStrictEqual(new Set(node.domains), new Set(['Design', 'Marketing']))
+}
+
+// ---- 17. WORLD-001C: no graph (world.enabled off) is a safe no-op ---------
+
+{
+  const withNullGraph = mergeRuntimeNodes(universeScene(), nav(), universeView([candidate()]), payload(), null)
+  const withoutGraphArg = mergeRuntimeNodes(universeScene(), nav(), universeView([candidate()]), payload())
+  assert.strictEqual(withNullGraph.nodes.some((n) => n.kind === 'domain' && n.provisional), false)
+  assert.deepStrictEqual(withNullGraph.nodes.map((n) => n.id).sort(), withoutGraphArg.nodes.map((n) => n.id).sort())
+}
+
+// ---- 18. WORLD-001C: unassigned Knowledge (no placement) stays neutral ----
+
+{
+  const graph = worldGraph({ placements: [] })
+  const scene = mergeRuntimeNodes(universeScene(), nav(), universeView([candidate()]), payload(), graph)
+  const node = scene.nodes.find((n) => n.id === 'cand_a1')
+  assert.strictEqual(node.domains.length, 0, 'no placement -> no domain label added')
+  assert.strictEqual(scene.edges.filter((e) => e.sourceVisualId === 'cand_a1').length, 0)
+  // the DomainCandidate itself still renders even with no placements yet
+  assert.ok(scene.nodes.some((n) => n.id === 'dom_a1'))
+}
+
+// ---- 19. WORLD-001C: reprojection is deterministic -------------------------
+
+{
+  const a = mergeRuntimeNodes(universeScene(), nav(), universeView([candidate()]), payload(), worldGraph())
+  const b = mergeRuntimeNodes(universeScene(), nav(), universeView([candidate()]), payload(), worldGraph())
+  const da = a.nodes.find((n) => n.id === 'dom_a1').position
+  const db = b.nodes.find((n) => n.id === 'dom_a1').position
+  assert.deepStrictEqual(da, db, 'DomainCandidate position must not depend on call order/time')
+  assert.strictEqual(a.edges.length, b.edges.length, 'reprocessing the same graph never duplicates edges')
 }
 
 console.log('knowledge-merge checks passed')

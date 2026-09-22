@@ -1,0 +1,251 @@
+"""Domain Placement — WORLD-001C.
+
+The many-to-many bridge between Knowledge and Domain Candidates. One
+Knowledge object may relate to zero, one, or several Domains; a placement
+means "meaningfully relevant to," never "verified," never "the one true
+folder." `KnowledgeCandidate.galaxy_id` (sai/cognition/projection.py
+`placement_for`) was audited and deliberately NOT reused here: it is
+single-valued and scoped to the STATIC seed/governed galaxy set — the
+docstring in projection.py itself says a Concept "sits" in at most one
+galaxy. Overloading it for a many-to-many, user-specific relation would
+have been exactly the conflation WORLD-001C's docs gate was told to check
+for and refuse.
+
+    PLACEMENT != TRUTH.
+    KNOWLEDGE_REF <-> DOMAIN_REF is many-to-many, not a folder.
+
+Same append-only JSONL discipline, same SupportKind vocabulary
+(sai.runtime.domain_candidate) as everything else in the Personal World
+layer, no numeric confidence score.
+"""
+
+from __future__ import annotations
+
+import json
+import threading
+from dataclasses import asdict, dataclass, field, replace
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Any, Optional
+from uuid import uuid4
+
+from sai.errors import PersistenceError
+from sai.jsonl_store import read_jsonl_safe
+from sai.models.secrets import scrub_secrets
+from sai.paths import get_sai_root
+from sai.runtime.domain_candidate import SupportKind
+from sai.vocabulary import CANDIDATE_STATUS, DEFAULT_WORKSPACE_ID
+
+
+def _utcnow() -> str:
+    return datetime.now(timezone.utc).isoformat(timespec="seconds")
+
+
+def new_placement_id() -> str:
+    return f"place_{uuid4().hex[:12]}"
+
+
+@dataclass
+class PlacementObservation:
+    support_kind: SupportKind
+    #: A distinct identity for this observation — a run_id, most commonly.
+    observation_ref: str
+    reason: str = ""
+    explicit: bool = False
+    independence_key: Optional[str] = None
+
+
+@dataclass
+class DomainPlacement:
+    id: str = field(default_factory=new_placement_id)
+    workspace_id: str = DEFAULT_WORKSPACE_ID
+    knowledge_ref: str = ""
+    domain_ref: str = ""
+    #: CANDIDATE(=PROVISIONAL)/CONFIRMED/REJECTED — WORLD-001D governs
+    #: transitions; nothing in this ticket ever writes CONFIRMED.
+    lifecycle: str = CANDIDATE_STATUS
+    created_at: str = field(default_factory=_utcnow)
+    updated_at: str = field(default_factory=_utcnow)
+    last_observed_at: str = field(default_factory=_utcnow)
+    observation_count: int = 0
+    explicit: bool = False
+    support_refs: list[str] = field(default_factory=list)
+    observation_refs: list[str] = field(default_factory=list)
+    independence_groups: list[str] = field(default_factory=list)
+    formation_reason: str = ""
+    origin_mix: dict[str, int] = field(default_factory=dict)
+    metadata: dict[str, Any] = field(default_factory=dict)
+
+    def to_safe_dict(self) -> dict[str, Any]:
+        return scrub_secrets(asdict(self))
+
+
+_REQUIRED_FIELDS = ("id", "knowledge_ref", "domain_ref", "created_at", "updated_at")
+
+
+def _row_to_placement(row: dict[str, Any]) -> Optional[DomainPlacement]:
+    if not all(k in row for k in _REQUIRED_FIELDS):
+        return None
+    try:
+        return DomainPlacement(
+            id=str(row["id"]),
+            workspace_id=str(row.get("workspace_id") or DEFAULT_WORKSPACE_ID),
+            knowledge_ref=str(row["knowledge_ref"]),
+            domain_ref=str(row["domain_ref"]),
+            lifecycle=str(row.get("lifecycle") or CANDIDATE_STATUS),
+            created_at=str(row["created_at"]),
+            updated_at=str(row["updated_at"]),
+            last_observed_at=str(row.get("last_observed_at") or row["updated_at"]),
+            observation_count=int(row.get("observation_count") or 0),
+            explicit=bool(row.get("explicit")),
+            support_refs=list(row.get("support_refs") or []),
+            observation_refs=list(row.get("observation_refs") or []),
+            independence_groups=list(row.get("independence_groups") or []),
+            formation_reason=str(row.get("formation_reason") or ""),
+            origin_mix=dict(row.get("origin_mix") or {}),
+            metadata=dict(row.get("metadata") or {}),
+        )
+    except Exception:  # noqa: BLE001 — a structurally-odd row is skipped, not fatal
+        return None
+
+
+class DomainPlacementStore:
+    """Append-only JSONL. Identity = (workspace_id, knowledge_ref, domain_ref)
+    — stable, idempotent, many rows possible over time but exactly one
+    CURRENT row per tuple (latest wins, same "last write wins" replay as
+    every other sai.runtime store)."""
+
+    def __init__(self, *, persist: bool = True, persist_dir: Optional[Path] = None) -> None:
+        self._lock = threading.Lock()
+        self._persist = persist
+        self._persist_dir = persist_dir
+        self._current: dict[str, DomainPlacement] = {}
+        self._order: list[str] = []
+        self._load_stats = {"total_lines": 0, "valid_lines": 0, "skipped_lines": 0}
+        if self._persist:
+            self._load_existing()
+
+    def _dir(self) -> Path:
+        path = self._persist_dir if self._persist_dir is not None else get_sai_root() / "data" / "world"
+        path.mkdir(parents=True, exist_ok=True)
+        return path
+
+    def _file(self) -> Path:
+        return self._dir() / "domain_placements.jsonl"
+
+    def _load_existing(self) -> None:
+        rows, stats = read_jsonl_safe(self._file())
+        parse_skipped = 0
+        with self._lock:
+            for row in rows:
+                placement = _row_to_placement(row)
+                if placement is None:
+                    parse_skipped += 1
+                    continue
+                if placement.id not in self._current:
+                    self._order.append(placement.id)
+                self._current[placement.id] = placement
+            self._load_stats = {
+                "total_lines": stats["total_lines"],
+                "valid_lines": stats["valid_lines"],
+                "skipped_lines": stats["skipped_lines"] + parse_skipped,
+            }
+
+    def _append_and_index(self, placement: DomainPlacement) -> DomainPlacement:
+        if self._persist:
+            try:
+                line = json.dumps(placement.to_safe_dict(), ensure_ascii=False, default=str)
+                with self._file().open("a", encoding="utf-8") as f:
+                    f.write(line + "\n")
+            except Exception as exc:  # noqa: BLE001
+                raise PersistenceError(
+                    subsystem="domain_placement_store",
+                    operation="append",
+                    path_category="world_domain_placements",
+                    cause=exc,
+                ) from exc
+        with self._lock:
+            if placement.id not in self._current:
+                self._order.append(placement.id)
+            self._current[placement.id] = placement
+        return placement
+
+    def _find(self, *, workspace_id: str, knowledge_ref: str, domain_ref: str) -> Optional[DomainPlacement]:
+        with self._lock:
+            for p in self._current.values():
+                if p.workspace_id == workspace_id and p.knowledge_ref == knowledge_ref and p.domain_ref == domain_ref:
+                    return p
+        return None
+
+    def record_or_reinforce(
+        self, *, workspace_id: str, knowledge_ref: str, domain_ref: str, observation: PlacementObservation
+    ) -> DomainPlacement:
+        """The one write path. Same (workspace, knowledge_ref, domain_ref)
+        tuple always resolves to the SAME row — repeated processing of one
+        shared turn/run reinforces observation history, never duplicates the
+        edge. No REJECTED-blocking here (unlike DomainCandidate): a
+        placement being hidden happens at READ time in the graph projection,
+        based on the CURRENT lifecycle of its two endpoints — see
+        world_graph.py. This keeps a rejected Domain's or Knowledge's
+        placement rows exactly as they were (audit-preserved), rather than
+        needing a write-time cascade."""
+        existing = self._find(workspace_id=workspace_id, knowledge_ref=knowledge_ref, domain_ref=domain_ref)
+        if existing is None:
+            existing = DomainPlacement(workspace_id=workspace_id, knowledge_ref=knowledge_ref, domain_ref=domain_ref)
+        return self._append_and_index(self._merge(existing, observation))
+
+    def _merge(self, placement: DomainPlacement, observation: PlacementObservation) -> DomainPlacement:
+        support_refs = list(placement.support_refs)
+        obs_refs = list(placement.observation_refs)
+        independence = list(placement.independence_groups)
+        origin_mix = dict(placement.origin_mix)
+
+        if observation.observation_ref not in obs_refs:
+            obs_refs.append(observation.observation_ref)
+        if observation.observation_ref not in support_refs:
+            support_refs.append(observation.observation_ref)
+        if observation.independence_key:
+            if observation.independence_key not in independence:
+                independence.append(observation.independence_key)
+            if observation.independence_key not in support_refs:
+                support_refs.append(observation.independence_key)
+
+        origin_mix[observation.support_kind.value] = origin_mix.get(observation.support_kind.value, 0) + 1
+
+        return replace(
+            placement,
+            updated_at=_utcnow(),
+            last_observed_at=_utcnow(),
+            explicit=placement.explicit or observation.explicit,
+            support_refs=support_refs,
+            observation_refs=obs_refs,
+            independence_groups=independence,
+            observation_count=len(obs_refs),
+            origin_mix=origin_mix,
+            formation_reason=observation.reason or placement.formation_reason,
+        )
+
+    def list_all(self, *, workspace_id: Optional[str] = None, limit: int = 2000) -> list[DomainPlacement]:
+        with self._lock:
+            items = list(self._current.values())
+        if workspace_id:
+            items = [p for p in items if p.workspace_id == workspace_id]
+        items.sort(key=lambda p: p.updated_at, reverse=True)
+        return items[:limit]
+
+    def for_knowledge(self, *, workspace_id: str, knowledge_ref: str) -> list[DomainPlacement]:
+        return [p for p in self.list_all(workspace_id=workspace_id) if p.knowledge_ref == knowledge_ref]
+
+    def for_domain(self, *, workspace_id: str, domain_ref: str) -> list[DomainPlacement]:
+        return [p for p in self.list_all(workspace_id=workspace_id) if p.domain_ref == domain_ref]
+
+    def stats(self) -> dict[str, Any]:
+        with self._lock:
+            return {
+                "persistent": self._persist,
+                "placements": len(self._current),
+                **self._load_stats,
+            }
+
+
+__all__ = ["DomainPlacement", "DomainPlacementStore", "PlacementObservation", "new_placement_id"]

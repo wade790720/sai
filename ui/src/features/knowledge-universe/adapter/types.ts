@@ -47,6 +47,12 @@ export interface KnowledgeVisualNode {
   prototype?: boolean
   radius?: number
   runtime?: RuntimeNodeInfo
+  /** WORLD-001C: true only for a runtime DomainCandidate node (kind:
+   *  'domain', but NOT a static/governed seed Galaxy). Drives a visibly
+   *  lesser/forming treatment so it can never be mistaken for a mature
+   *  Galaxy — see DomainMesh's own `provisional` handling. Absent (not
+   *  false) on every static-bundle and confirmed-Knowledge node. */
+  provisional?: boolean
 }
 
 export interface KnowledgeVisualEdge {
