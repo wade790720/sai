@@ -135,6 +135,29 @@ def test_rename_collision_refused_not_silently_merged() -> None:
     assert domains.get(b.id).label == "Marketing"
 
 
+def test_form_or_reinforce_under_old_alias_reinforces_not_duplicates() -> None:
+    """WORLD-001E — REQUIRED rename/alias regression.
+
+    A later signal arriving under a domain's pre-rename label must reinforce
+    the renamed candidate, not silently form a second, duplicate one.
+    """
+    domains = DomainCandidateStore(persist=False)
+    obs = DomainObservation(support_kind=SupportKind.EXPLICIT_USER_NAMED, observation_ref="run_1", explicit_user_named=True)
+    domain = domains.form_or_reinforce(workspace_id=WORKSPACE, label="Product Design", observation=obs)
+    domains.rename(domain.id, new_label="產品設計")
+
+    again = domains.form_or_reinforce(
+        workspace_id=WORKSPACE,
+        label="Product Design",
+        observation=DomainObservation(support_kind=SupportKind.EXPLICIT_USER_NAMED, observation_ref="run_2", explicit_user_named=True),
+    )
+
+    assert again.id == domain.id, "must reinforce the renamed candidate, not form a new one"
+    assert again.label == "產品設計", "the current label survives; the old label is only an alias"
+    assert again.observation_count == 2
+    assert len(domains.list_active(workspace_id=WORKSPACE)) == 1, "no duplicate domain under the old alias"
+
+
 # =====================================================================
 # 7-8. manual attach
 # =====================================================================

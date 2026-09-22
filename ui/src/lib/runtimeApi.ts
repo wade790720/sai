@@ -659,6 +659,53 @@ export async function runtimeDetachPlacement(id: string, reason = ''): Promise<D
   return data.placement
 }
 
+// --- Personal World reset & recovery (WORLD-001E.1) — human action only,
+// a governed backend action; the UI never deletes/rewrites these stores
+// directly. -------------------------------------------------------------
+
+export type WorldResetPreview = {
+  workspace_id: string
+  universe_id: string
+  reset: {
+    personal_context_self_items: number
+    domain_signals: number
+    domain_candidates: number
+    domain_placements: number
+  }
+  preserve: Record<string, number>
+  preserve_note: string
+}
+
+export type WorldResetResult = {
+  snapshot_id: string
+  counts: Record<string, number>
+}
+
+export async function runtimeWorldResetPreview(): Promise<WorldResetPreview> {
+  const data = await fetchJson<{ ok: boolean; preview: WorldResetPreview }>('/v1/world/reset/preview', {
+    method: 'POST',
+    body: JSON.stringify({}),
+  })
+  return data.preview
+}
+
+/** confirm must be the literal string "RESET" — enforced server-side too, this is not just a UI nicety. */
+export async function runtimeWorldReset(confirm: string): Promise<WorldResetResult> {
+  const data = await fetchJson<{ ok: boolean; snapshot_id: string; counts: Record<string, number> }>(
+    '/v1/world/reset',
+    { method: 'POST', body: JSON.stringify({ confirm }) },
+  )
+  return { snapshot_id: data.snapshot_id, counts: data.counts }
+}
+
+export async function runtimeWorldResetRestore(snapshotId: string): Promise<WorldResetResult> {
+  const data = await fetchJson<{ ok: boolean; snapshot_id: string; counts: Record<string, number> }>(
+    '/v1/world/reset/restore',
+    { method: 'POST', body: JSON.stringify({ snapshot_id: snapshotId }) },
+  )
+  return { snapshot_id: data.snapshot_id, counts: data.counts }
+}
+
 // --- Live board (3D /map) ---------------------------------------------------
 
 /** The most recent runtime events. Order is not guaranteed: sort by sequence within a run. */
@@ -695,4 +742,39 @@ export type SystemView = {
 
 export async function runtimeSystem(): Promise<SystemView> {
   return fetchJson('/v1/system')
+}
+
+// --- Post-turn cognition jobs (WORLD-001E.2) --------------------------------
+
+export type CognitionJobStatus = 'PENDING' | 'RUNNING' | 'SUCCEEDED' | 'FAILED'
+
+export type CognitionJobSummary = {
+  id: string
+  run_id: string
+  thread_id: string
+  workspace_id: string
+  status: CognitionJobStatus
+  attempt_count: number
+  current_phase: string | null
+  phases: Record<string, { status: string; summary: Record<string, unknown> | null }>
+  error_class?: string | null
+  error_message?: string | null
+  created_at: string
+  updated_at: string
+  completed_at?: string | null
+}
+
+export async function runtimeCognitionJob(jobId: string): Promise<CognitionJobSummary> {
+  const data = await fetchJson<{ ok: boolean; job: CognitionJobSummary }>(
+    `/v1/cognition/jobs/${encodeURIComponent(jobId)}`,
+  )
+  return data.job
+}
+
+export async function runtimeRetryCognitionJob(jobId: string): Promise<CognitionJobSummary> {
+  const data = await fetchJson<{ ok: boolean; job: CognitionJobSummary }>(
+    `/v1/cognition/jobs/${encodeURIComponent(jobId)}/retry`,
+    { method: 'POST', body: JSON.stringify({}) },
+  )
+  return data.job
 }

@@ -108,3 +108,15 @@ logging:
 # growth without affecting chat; nothing else about Sai changes.
 growth:
   enabled: true
+
+# WORLD-001E: Personal World live pass. From a completed conversation turn,
+# Sai may write PROVISIONAL Self items (sai.runtime.personal_context),
+# Domain Signals/Candidates (sai.runtime.domain_signal/domain_candidate) and
+# Knowledge Placements (sai.runtime.domain_placement) — never anything
+# CONFIRMED automatically, never a static Galaxy, never a mutation to system
+# config/code. Set enabled: false to stop new Self/Domain/Placement writing
+# immediately; existing durable data stays exactly as it is, fully readable
+# and governable via GET/PATCH /v1/world/* and GET/PATCH /v1/context.
+# Chat and Knowledge Growth are both fully independent of this flag.
+world:
+  enabled: true

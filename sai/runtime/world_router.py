@@ -155,12 +155,14 @@ SELF_ITEMS — durable facts ABOUT THE USER THEMSELVES (not external knowledge, 
 - origin is "USER_STATEMENT" only when the user directly said this about themselves; "ASSISTANT_INFERENCE" when you are inferring it from context rather than a direct statement.
 - Never invent a sensitive personal attribute (health/medical, religion, political ideology, sexual orientation, race/ethnicity, criminal history) as ASSISTANT_INFERENCE. Only record such a thing when the user stated it directly, with origin USER_STATEMENT.
 - Do not record a durable fact about the outside world here — that belongs to Knowledge, not Self.
+- If EXISTING SELF ITEMS are shown below and one of them already captures this same idea (even worded differently), do NOT report it again as a new self_item — the point is durable facts, not a fresh restatement of something already on record every time it comes up.
 
 DOMAIN_SIGNALS — a topic area the USER's own interests/work touch on, NOT a request to create anything permanent, and NOT just "what subject was this message about":
 - label is a short topic name (e.g. "Design", "Branding", "行銷").
 - origin is "USER_NAMED" when the user named the area themselves, "INFERRED" when you infer it from the topic.
 - reason is one short phrase for why this turn touches that area.
 - A one-off debugging/syntax/error question is TRANSIENT, not a domain signal — the fact that a message happens to contain Python or mentions "KeyError" does NOT make "Python Programming" or "Error Handling" a domain signal. Only report a domain signal when the turn reflects the user's own ongoing interest, work or project, not the incidental subject matter of a quick fix-it question.
+- If EXISTING DOMAINS are shown below and one of them already names the same area (even a close synonym — e.g. "人機互動設計" and "人機協作設計" are the same area), reuse that EXACT existing label verbatim instead of inventing a new, near-duplicate one. Only use a new label when the area is genuinely not covered by any existing one.
 
 WHAT IS NOT WORTH REPORTING (applies to BOTH lists — self_items AND domain_signals):
 Greetings. Debugging noise. Runtime status. One-off syntax questions (e.g. "why does this throw KeyError"). A fact about the external world (that is Knowledge's job, not this). Returning both lists empty is the NORMAL result for most turns, including most debugging turns.
@@ -173,9 +175,35 @@ def routing_system_prompt() -> str:
     return ROUTING_SYSTEM_PROMPT.replace("__BOUNDS__", bounds)
 
 
-def build_routing_prompt(user_text: str, assistant_text: str) -> str:
-    text = f"USER: {user_text}\n\nSAI: {assistant_text}"
-    return text[:MAX_INPUT_CHARS]
+#: WORLD-001E. How many already-active Self titles / Domain labels the
+#: extractor is shown so it can reuse rather than duplicate — the exact same
+#: "existing_context" discipline sai.runtime.growth_service already uses for
+#: Knowledge Concepts (see GrowthService.existing_context/MAX_EXISTING_SHOWN),
+#: applied here because sustained real use showed the same failure mode:
+#: near-duplicate Self items and Domain candidates from re-phrasing the same
+#: idea across turns, with no cross-turn dedup otherwise possible without
+#: embeddings (which this ticket's non-goals forbid).
+MAX_EXISTING_SELF_SHOWN = 20
+MAX_EXISTING_DOMAINS_SHOWN = 20
+
+
+def build_routing_prompt(
+    user_text: str,
+    assistant_text: str,
+    *,
+    existing_self_titles: Optional[list[str]] = None,
+    existing_domain_labels: Optional[list[str]] = None,
+) -> str:
+    # Conversation turn first — if the budget is ever tight, the existing-
+    # context hint is the part that may be trimmed, never the turn itself.
+    parts = [f"USER: {user_text}\n\nSAI: {assistant_text}"]
+    if existing_self_titles:
+        shown = existing_self_titles[:MAX_EXISTING_SELF_SHOWN]
+        parts.append("EXISTING SELF ITEMS (do not duplicate):\n" + "\n".join(f"- {t}" for t in shown))
+    if existing_domain_labels:
+        shown = existing_domain_labels[:MAX_EXISTING_DOMAINS_SHOWN]
+        parts.append("EXISTING DOMAINS (reuse an exact label below if it already fits):\n" + "\n".join(f"- {l}" for l in shown))
+    return "\n\n".join(parts)[:MAX_INPUT_CHARS]
 
 
 def parse_routing_response(raw: str) -> dict[str, Any]:
@@ -249,6 +277,7 @@ class PersonalWorldRouter:
         workspace_id: str,
         personal_context: PersonalContextStore,
         domain_signals: Optional[DomainSignalStore] = None,
+        domain_candidates: Any = None,
         router: Any = None,
         model: Optional[str] = None,
         enabled: bool = False,
@@ -256,6 +285,9 @@ class PersonalWorldRouter:
         self.workspace_id = workspace_id
         self.personal_context = personal_context
         self.domain_signals = domain_signals if domain_signals is not None else DomainSignalStore(persist=False)
+        # WORLD-001E: read-only reference, used only to show the extractor
+        # existing Domain labels for dedup — never written to from here.
+        self.domain_candidates = domain_candidates
         self.router = router
         self.model = model
         self.enabled = enabled
@@ -270,9 +302,22 @@ class PersonalWorldRouter:
         if self.router is None:
             return WorldRouterOutcome(ran=False, no_change_reason="no model router available")
         try:
+            existing_self_titles = [
+                item.title for item in self.personal_context.list_active(workspace_id=routed_input.workspace_id)
+            ]
+            existing_domain_labels = (
+                [c.label for c in self.domain_candidates.list_active(workspace_id=routed_input.workspace_id)]
+                if self.domain_candidates is not None
+                else []
+            )
             started = time.perf_counter()
             request = ModelRequest(
-                prompt=build_routing_prompt(routed_input.user_text, routed_input.assistant_text),
+                prompt=build_routing_prompt(
+                    routed_input.user_text,
+                    routed_input.assistant_text,
+                    existing_self_titles=existing_self_titles,
+                    existing_domain_labels=existing_domain_labels,
+                ),
                 system=routing_system_prompt(),
                 capability=Capability.KNOWLEDGE_EXTRACTION.value,
                 temperature=ROUTING_TEMPERATURE,

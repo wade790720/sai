@@ -133,6 +133,27 @@ class DomainPlacementStore:
     def _file(self) -> Path:
         return self._dir() / "domain_placements.jsonl"
 
+    def file_path(self) -> Path:
+        """WORLD-001E.1: on-disk file backing this store, for world_reset.py."""
+        return self._file()
+
+    @property
+    def is_persistent(self) -> bool:
+        """WORLD-001E.1: see PersonalContextStore.is_persistent's docstring."""
+        return self._persist
+
+    def raw_rows(self) -> list[dict[str, Any]]:
+        """WORLD-001E.1: unparsed JSONL rows exactly as persisted."""
+        rows, _ = read_jsonl_safe(self._file())
+        return rows
+
+    def reload_from_disk(self) -> None:
+        """WORLD-001E.1: re-sync in-memory state after an external rewrite."""
+        with self._lock:
+            self._current.clear()
+            self._order.clear()
+        self._load_existing()
+
     def _load_existing(self) -> None:
         rows, stats = read_jsonl_safe(self._file())
         parse_skipped = 0

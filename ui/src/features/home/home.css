@@ -1008,6 +1008,22 @@
   opacity: 0.85;
 }
 
+/* WORLD-001E.2 — quiet, non-blocking background-cognition state. Same
+   restrained register as .sai-msg__truncated above: a footnote, never a
+   card, never anything that could read as the answer itself failing. */
+.sai-msg__cognition-status {
+  margin: 8px 0 0;
+  font-size: 11px;
+  line-height: 1.4;
+  color: var(--sai-muted);
+  opacity: 0.75;
+}
+
+.sai-msg__cognition-status--failed {
+  color: var(--sai-sem-attention);
+  opacity: 0.85;
+}
+
 .sai-msg__actions {
   display: flex;
   align-items: center;

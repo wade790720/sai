@@ -11,6 +11,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+from collections import Counter
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from typing import Any, Optional
 from urllib.parse import parse_qs, urlparse
@@ -24,6 +25,7 @@ from sai.models.provider_keys import control_view, list_key_status, save_keys
 from sai.models.routing import ModelRouter
 from sai.models.secrets import scrub_secrets
 from sai.runtime.core import SaiCore
+from sai.runtime.world_reset import WorldResetError
 from sai.runtime.knowledge_retriever import KnowledgeRetriever
 from sai.runtime.personal_context import DEFAULT_WORKSPACE_ID
 from sai.runtime.schema import SaiRequest, SelectedContext
@@ -77,6 +79,18 @@ def _build_core(prefer_mock: bool) -> SaiCore:
         persist_conversations=True,
         persist_personal_context=True,
         persist_knowledge=True,
+        # WORLD-001E: found missing during heavy-use readiness testing —
+        # without this, Domain Signals/Candidates/Placements lived only in
+        # this process's memory and were silently destroyed on every
+        # restart, even though world.enabled=true implies they should
+        # survive like every other Personal World store does.
+        persist_world=True,
+        # WORLD-001E.2: same class of gap as persist_world above, caught
+        # before it shipped this time — without this, the cognition job
+        # ledger would exist only in memory and every job's phase-level
+        # recovery state (the whole point of this ticket) would vanish on
+        # every restart.
+        persist_cognition_jobs=True,
         workspace_id=_active_workspace_id(),
     )
 
@@ -91,6 +105,14 @@ def get_core() -> SaiCore:
             "yes",
         }
         _CORE = _build_core(prefer_mock)
+        # WORLD-001E.2: the live server is the ONLY caller that ever starts
+        # a CognitionWorker — a SaiCore built anywhere else (tests, CLI)
+        # never does, by design (see CognitionWorker's own docstring). This
+        # also runs the worker's crash-recovery pass (stale RUNNING -> PENDING)
+        # synchronously, before this function returns, so any job orphaned
+        # by a previous process is already visible as PENDING by the time
+        # the first request after a restart is served.
+        _CORE.cognition_worker.start()
     return _CORE
 
 
@@ -166,8 +188,21 @@ def _system_view(core: SaiCore) -> dict[str, Any]:
 
 
 def reset_core() -> None:
-    """Drop SaiCore so the next request rebuilds ModelRouter with fresh secrets."""
+    """Drop SaiCore so the next request rebuilds ModelRouter with fresh secrets.
+
+    WORLD-001E.2: stop the outgoing core's CognitionWorker first — its
+    background thread holds a reference to THIS core object specifically
+    (core.growth/core.world/core.domain_formation), so an orphaned worker
+    left running against a core that get_core() no longer returns would
+    keep processing jobs through stores the rest of the process has
+    already moved on from. In-flight job state is untouched: stopping the
+    worker just pauses polling, it never marks anything FAILED, and the
+    next get_core() call starts a fresh worker whose own recovery pass
+    picks up any job the old worker left RUNNING.
+    """
     global _CORE
+    if _CORE is not None:
+        _CORE.cognition_worker.stop()
     _CORE = None
 
 
@@ -467,6 +502,97 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
             self._json(200, {"ok": True, "graph": core.world_graph.build()})
             return
 
+        # WORLD-001E: heavy-use observability. Every count/list below already
+        # exists across /v1/world, /v1/world/placements and /v1/status
+        # separately — this is that same data in one read-only call, for
+        # debugging real usage without stitching four requests together by
+        # hand. It does NOT add new persistence: a per-turn SKIP decision
+        # (routing chose not to write anything) still isn't retrievable after
+        # the fact, since nothing about a skip is ever written anywhere —
+        # only the immediate /v1/chat response for that turn carries it.
+        if path in ("/v1/world/debug", "/world/debug"):
+            self_items = core.personal_context.list_active(workspace_id=core.workspace_id)
+            signals = core.world.domain_signals.list_recent(workspace_id=core.workspace_id)
+            domains_active = core.domain_candidates.list_active(workspace_id=core.workspace_id)
+            domains_all = core.domain_candidates.list_all(workspace_id=core.workspace_id)
+            placements = core.domain_placements.list_all(workspace_id=core.workspace_id)
+            last_run = core.last_run.to_safe_dict() if core.last_run else None
+            # WORLD-001E.2 — recent post-turn cognition jobs. This is the
+            # thing that closes the "current-state only" gap WORLD-001E's
+            # own report flagged: a turn's world/domain_formation/growth
+            # metadata used to be visible ONLY in that turn's own
+            # synchronous /v1/chat response; now the job itself is the
+            # durable, inspectable record of what happened on that turn,
+            # queryable well after the fact.
+            recent_jobs = core.cognition_jobs.list_recent(workspace_id=core.workspace_id, limit=10)
+            self._json(
+                200,
+                {
+                    "ok": True,
+                    "enabled": core.world.enabled,
+                    "counts": {
+                        "self_items_active": len(self_items),
+                        "self_items_by_category": dict(Counter(i.category for i in self_items)),
+                        "self_items_by_origin": dict(Counter(i.origin for i in self_items)),
+                        "domain_signals": len(signals),
+                        "domain_candidates_active": len(domains_active),
+                        "domain_candidates_by_lifecycle": dict(Counter(d.lifecycle for d in domains_all)),
+                        "domain_placements": len(placements),
+                        "cognition_jobs": dict(Counter(j.status for j in core.cognition_jobs.list_recent(workspace_id=core.workspace_id, limit=200))),
+                    },
+                    "recent_domain_signals": [s.to_safe_dict() for s in signals[:10]],
+                    "recent_cognition_jobs": [j.to_summary_dict() for j in recent_jobs],
+                    "last_run": (
+                        {
+                            "run_id": last_run.get("run_id"),
+                            "status": last_run.get("status"),
+                            "selected_provider": last_run.get("selected_provider"),
+                            "selected_model": last_run.get("selected_model"),
+                            "degraded": last_run.get("degraded"),
+                            "warnings": last_run.get("warnings"),
+                            "errors": last_run.get("errors"),
+                        }
+                        if last_run
+                        else None
+                    ),
+                },
+            )
+            return
+
+        # WORLD-001E.1 — read-only list of this workspace's reset/restore
+        # snapshots (dev/debug surface; a polished Restore UI is optional
+        # for v0.1). Never exposes a raw filesystem path — snapshot_id is
+        # an opaque identifier, resolved back to a path only internally by
+        # PersonalWorldResetService.
+        if path in ("/v1/world/reset/snapshots", "/world/reset/snapshots"):
+            limit = int((qs.get("limit") or ["20"])[0])
+            snapshots = core.world_reset.list_snapshots(limit=limit)
+            self._json(200, {"ok": True, "count": len(snapshots), "snapshots": snapshots})
+            return
+
+        # WORLD-001E.2 — read-only post-turn cognition job inspection. A UI
+        # polls GET /v1/cognition/jobs/{id} using the job_id every /v1/chat
+        # response already carries; the bounded list is the observability
+        # surface for "what has cognition been doing lately" GET /v1/world/debug
+        # also summarizes. to_summary_dict() never includes user_text/
+        # assistant_text — this stays a status/diagnostic view, not a
+        # transcript export.
+        if path.startswith("/v1/cognition/jobs/") or path.startswith("/cognition/jobs/"):
+            prefix = "/v1/cognition/jobs/" if path.startswith("/v1/cognition/jobs/") else "/cognition/jobs/"
+            job_id = path[len(prefix):]
+            job = core.cognition_jobs.get(job_id)
+            if job is None or job.workspace_id != core.workspace_id:
+                self._json(404, {"ok": False, "error": "not_found"})
+            else:
+                self._json(200, {"ok": True, "job": job.to_summary_dict()})
+            return
+
+        if path in ("/v1/cognition/jobs", "/cognition/jobs"):
+            limit = int((qs.get("limit") or ["20"])[0])
+            jobs = core.cognition_jobs.list_recent(workspace_id=core.workspace_id, limit=limit)
+            self._json(200, {"ok": True, "count": len(jobs), "jobs": [j.to_summary_dict() for j in jobs]})
+            return
+
         # --- Live Knowledge Growth (LIVING-003) ----------------------------
 
         if path in ("/v1/universe", "/universe"):
@@ -697,8 +823,13 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
             thread_id = data.get("thread_id")
             thread_payload = None
             try:
+                # WORLD-001E.2: the answer returns as soon as it exists —
+                # Growth/Personal World/Domain formation run as a durable
+                # background job instead of inline here (see ADR). resp
+                # carries metadata.cognition={job_id, status} in place of
+                # the old synchronous metadata.growth/.world/.domain_formation.
                 resp, thread_payload = core.chat(
-                    req, thread_id=str(thread_id) if thread_id else None
+                    req, thread_id=str(thread_id) if thread_id else None, async_cognition=True
                 )
             except KeyError:
                 self._json(404, {"ok": False, "error": "thread_not_found"})
@@ -928,6 +1059,78 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
             self._json(200, {"ok": True, "placement": placement.to_safe_dict()})
             return
 
+        # WORLD-001E.1 — Safe Personal World Reset & Recovery. Governed
+        # backend actions only: the UI never deletes/rewrites these files
+        # directly. Every route below is owner/workspace/universe-scoped —
+        # an explicit workspace_id that does not match this runtime's own
+        # core.workspace_id is refused (cross-workspace reset blocked),
+        # never silently redirected to "the caller must have meant this
+        # one." No model ever calls these; a human action only.
+        if path in ("/v1/world/reset/preview", "/world/reset/preview"):
+            requested_workspace = str(data.get("workspace_id") or core.workspace_id)
+            if requested_workspace != core.workspace_id:
+                self._json(400, {"ok": False, "error": "workspace_id does not match this runtime's active workspace"})
+                return
+            try:
+                preview = core.world_reset.preview()
+            except WorldResetError as exc:
+                self._json(409, {"ok": False, "error": str(exc)})
+                return
+            self._json(200, {"ok": True, "preview": preview.to_dict()})
+            return
+
+        if path in ("/v1/world/reset", "/world/reset"):
+            requested_workspace = str(data.get("workspace_id") or core.workspace_id)
+            if requested_workspace != core.workspace_id:
+                self._json(400, {"ok": False, "error": "workspace_id does not match this runtime's active workspace"})
+                return
+            confirm = str(data.get("confirm") or "")
+            actor = str(data.get("actor") or "user")
+            try:
+                result = core.world_reset.reset(actor=actor, confirm=confirm)
+            except WorldResetError as exc:
+                self._json(400, {"ok": False, "error": str(exc)})
+                return
+            self._json(200, {"ok": True, **result.to_dict()})
+            return
+
+        if path in ("/v1/world/reset/restore", "/world/reset/restore"):
+            requested_workspace = str(data.get("workspace_id") or core.workspace_id)
+            if requested_workspace != core.workspace_id:
+                self._json(400, {"ok": False, "error": "workspace_id does not match this runtime's active workspace"})
+                return
+            snapshot_id = str(data.get("snapshot_id") or "").strip()
+            if not snapshot_id:
+                self._json(400, {"ok": False, "error": "snapshot_id is required"})
+                return
+            actor = str(data.get("actor") or "user")
+            try:
+                result = core.world_reset.restore(snapshot_id=snapshot_id, actor=actor)
+            except WorldResetError as exc:
+                self._json(400, {"ok": False, "error": str(exc)})
+                return
+            self._json(200, {"ok": True, **result.to_dict()})
+            return
+
+        # WORLD-001E.2 — manual retry, only ever for a job already FAILED
+        # (attempts exhausted) — never a way to re-run a SUCCEEDED job or
+        # jump a PENDING one. Requeues to PENDING; the worker's own poll
+        # loop picks it up and resumes from whichever phase was not yet
+        # PHASE_SUCCEEDED, same as automatic recovery.
+        if path.startswith("/v1/cognition/jobs/") and path.endswith("/retry"):
+            prefix = "/v1/cognition/jobs/"
+            job_id = path[len(prefix):-len("/retry")]
+            job = core.cognition_jobs.get(job_id)
+            if job is None or job.workspace_id != core.workspace_id:
+                self._json(404, {"ok": False, "error": "not_found"})
+                return
+            if job.status != "FAILED":
+                self._json(400, {"ok": False, "error": f"only a FAILED job can be retried (current status: {job.status})"})
+                return
+            requeued = core.cognition_jobs.requeue_pending(job_id, reset_attempts=True)
+            self._json(200, {"ok": True, "job": requeued.to_summary_dict()})
+            return
+
         if path in ("/v1/providers/keys", "/providers/keys"):
             # Accept { openai, anthropic, kimi, llama4 } or env-name keys
             result = save_keys({str(k): str(v) for k, v in data.items() if v is not None})
@@ -1142,6 +1345,12 @@ def serve(host: str = "127.0.0.1", port: int = 8787, *, prefer_mock: bool = Fals
     global _CORE, _BOUND_PORT
     _BOUND_PORT = port
     _CORE = _build_core(prefer_mock)
+    # WORLD-001E.2: runs the crash-recovery pass (any job left RUNNING by a
+    # previous process becomes PENDING again) before this process accepts
+    # its first request, then starts polling. See get_core()'s matching
+    # comment — this is the OTHER core-construction path (serve() builds
+    # _CORE directly rather than through get_core()).
+    _CORE.cognition_worker.start()
     httpd = ThreadingHTTPServer((host, port), SaiRuntimeHandler)
     print(f"Sai Core runtime listening on http://{host}:{port}")
     print(f"prefer_mock={prefer_mock}  (set provider via POST /v1/chat body)")
@@ -1160,13 +1369,18 @@ def serve(host: str = "127.0.0.1", port: int = 8787, *, prefer_mock: bool = Fals
         "DELETE /v1/conversations/{id}  GET /v1/home  "
         "GET /v1/world  GET /v1/world/domain-signals  "
         "GET /v1/world/domains  GET /v1/world/domains/{id}  PATCH /v1/world/domains/{id}  "
-        "GET /v1/world/graph  POST /v1/world/placements  PATCH /v1/world/placements/{id}"
+        "GET /v1/world/graph  POST /v1/world/placements  PATCH /v1/world/placements/{id}  "
+        "POST /v1/world/reset/preview  POST /v1/world/reset  POST /v1/world/reset/restore  "
+        "GET /v1/world/reset/snapshots  "
+        "GET /v1/cognition/jobs  GET /v1/cognition/jobs/{id}  POST /v1/cognition/jobs/{id}/retry"
     )
     try:
         httpd.serve_forever()
     except KeyboardInterrupt:
         print("\nShutting down.")
     finally:
+        if _CORE is not None:
+            _CORE.cognition_worker.stop()
         httpd.server_close()
 
 

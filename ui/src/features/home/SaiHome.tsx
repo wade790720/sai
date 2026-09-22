@@ -243,6 +243,11 @@ export function SaiHome() {
               ? response.metadata.citations
               : [],
             growth_receipt: response.metadata?.growth_receipt,
+            // WORLD-001E.2: growth/world/domain_formation now run as a
+            // background job (response-first) instead of returning a
+            // synchronous growth_receipt — this is what AssistantMessage
+            // polls to show a quiet "world updating" state.
+            cognition: response.metadata?.cognition,
           },
         },
       ])

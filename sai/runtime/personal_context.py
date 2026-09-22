@@ -176,6 +176,40 @@ class PersonalContextStore:
     def _file(self) -> Path:
         return self._dir() / "items.jsonl"
 
+    def file_path(self) -> Path:
+        """WORLD-001E.1: the one on-disk file backing this store, for a
+        caller (world_reset.py) that needs to snapshot/replace it directly
+        rather than mutate through this store's own API."""
+        return self._file()
+
+    @property
+    def is_persistent(self) -> bool:
+        """WORLD-001E.1: file_path() always resolves to a real path even
+        when persist=False (the store just never writes there) — a caller
+        doing raw file I/O (world_reset.py) must check this first, or it
+        risks reading/corrupting a real file that this in-memory-only
+        store instance has nothing to do with."""
+        return self._persist
+
+    def raw_rows(self) -> list[dict[str, Any]]:
+        """WORLD-001E.1: unparsed JSONL rows exactly as persisted. Unlike
+        list_active()/get(), this preserves whether a row's `lifecycle` key
+        was literally present or absent on disk — the one durable signal
+        that distinguishes a row written before WORLD-001A's schema change
+        from one written by it or after (see _row_to_item's own comment)."""
+        rows, _ = read_jsonl_safe(self._file())
+        return rows
+
+    def reload_from_disk(self) -> None:
+        """WORLD-001E.1: re-sync in-memory state after an external rewrite
+        of this store's file (world_reset.py's staged replace). Clears the
+        index first — _load_existing() only ever adds, it was written
+        assuming it runs once at construction against an empty index."""
+        with self._lock:
+            self._current.clear()
+            self._order.clear()
+        self._load_existing()
+
     def _load_existing(self) -> None:
         rows, stats = read_jsonl_safe(self._file())
         parse_skipped = 0

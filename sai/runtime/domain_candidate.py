@@ -183,6 +183,27 @@ class DomainCandidateStore:
     def _file(self) -> Path:
         return self._dir() / "domain_candidates.jsonl"
 
+    def file_path(self) -> Path:
+        """WORLD-001E.1: on-disk file backing this store, for world_reset.py."""
+        return self._file()
+
+    @property
+    def is_persistent(self) -> bool:
+        """WORLD-001E.1: see PersonalContextStore.is_persistent's docstring."""
+        return self._persist
+
+    def raw_rows(self) -> list[dict[str, Any]]:
+        """WORLD-001E.1: unparsed JSONL rows exactly as persisted."""
+        rows, _ = read_jsonl_safe(self._file())
+        return rows
+
+    def reload_from_disk(self) -> None:
+        """WORLD-001E.1: re-sync in-memory state after an external rewrite."""
+        with self._lock:
+            self._current.clear()
+            self._order.clear()
+        self._load_existing()
+
     def _load_existing(self) -> None:
         rows, stats = read_jsonl_safe(self._file())
         parse_skipped = 0
@@ -243,11 +264,23 @@ class DomainCandidateStore:
     def _find_by_normalized_label(
         self, *, workspace_id: str, normalized_label: str, include_rejected: bool = True
     ) -> Optional[DomainCandidate]:
+        """WORLD-001E: matches the CURRENT normalized_label OR any normalized
+        alias — a domain's own rename history (rename() appends the old
+        label to `aliases`). Without this, a later signal arriving under a
+        domain's PRE-rename label would find no match and create a
+        duplicate candidate under the old name, silently undermining the
+        very rename a human just performed. Still exact-match only: no
+        embeddings, no fuzzy/semantic merge — only a label this exact
+        candidate is explicitly on record as having once been called."""
         with self._lock:
             candidates = [
                 c
                 for c in self._current.values()
-                if c.workspace_id == workspace_id and c.normalized_label == normalized_label
+                if c.workspace_id == workspace_id
+                and (
+                    c.normalized_label == normalized_label
+                    or any(normalize_label(a) == normalized_label for a in c.aliases)
+                )
             ]
         if not include_rejected:
             candidates = [c for c in candidates if c.lifecycle != REJECTED_STATUS]

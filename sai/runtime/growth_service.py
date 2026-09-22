@@ -162,18 +162,44 @@ class GrowthService:
         Both halves are given to the extractor because a durable idea is
         usually in the exchange rather than in either message: the person
         states a constraint and Sai names the principle behind it.
+
+        WORLD-001E.2: structurally idempotent per run_id, same discipline
+        from_activated_source() already had (LIVING-003-LIVE-003B) — a real
+        gap this ticket found: until now, only the source-activation path
+        checked "already grown for this run_id" before extracting again.
+        Under purely synchronous single-call operation that gap was inert
+        (each chat turn gets a fresh run_id), but WORLD-001E.2's background
+        job can legitimately retry/resume the SAME run_id after a crash or
+        a downstream phase failure, and without this check a retry would
+        re-run extraction and could create a second, duplicate Knowledge
+        concept for the same turn. Same per-run_id lock as the source path,
+        so two callers racing on the same run_id cannot both pass the check
+        before either has written (single-process only — see the lock's own
+        docstring in __init__).
         """
-        basis = knowledge_basis or []
-        return self.run(
-            GrowthInput(
-                origin=GrowthOrigin.CONVERSATION,
-                reference=thread_id,
-                run_id=run_id,
-                text=f"USER: {user_text}\n\nSAI: {assistant_text}",
-                source_ref=None,
-                metadata={"knowledge_basis": basis},
+        with self._lock_for_run(run_id):
+            existing = self.growth.for_run(self.ref, run_id)
+            if existing is not None:
+                return GrowthOutcome(
+                    ok=True,
+                    ran=False,
+                    delta=GrowthDelta(),
+                    event=existing,
+                    created=[],
+                    already_grown=True,
+                    no_change_reason=f"already grown for run_id={run_id} (event {existing.id})",
+                )
+            basis = knowledge_basis or []
+            return self.run(
+                GrowthInput(
+                    origin=GrowthOrigin.CONVERSATION,
+                    reference=thread_id,
+                    run_id=run_id,
+                    text=f"USER: {user_text}\n\nSAI: {assistant_text}",
+                    source_ref=None,
+                    metadata={"knowledge_basis": basis},
+                )
             )
-        )
 
     def from_activated_source(
         self,

@@ -6,8 +6,9 @@ import { GrowthReceipt } from './GrowthReceipt'
 import { MarkdownMessage } from './MarkdownMessage'
 import { copyText } from './copyText'
 import { WhyPanel } from './WhyPanel'
+import { useCognitionJobStatus } from './useCognitionJobStatus'
 import type { ConversationMode } from './conversationMode'
-import type { Citation, GrowthReceipt as Receipt } from '../../lib/runtimeApi'
+import type { Citation, CognitionJobStatus, GrowthReceipt as Receipt } from '../../lib/runtimeApi'
 import type { StreamMessage } from './types'
 
 /**
@@ -27,6 +28,14 @@ export function AssistantMessage({
   const { t } = useTranslation('home')
   const [whyOpen, setWhyOpen] = useState(false)
   const [copied, setCopied] = useState(false)
+
+  // WORLD-001E.2: response-first cognition. cognition is absent entirely
+  // for a turn where the answer itself errored (chat() never enqueues a
+  // job then) or for any message from before this ticket shipped.
+  const cognition = message.metadata?.cognition as
+    | { job_id?: string; status?: CognitionJobStatus }
+    | undefined
+  const cognitionStatus = useCognitionJobStatus(cognition?.job_id, cognition?.status)
 
   // Tell the stage whether provenance is on screen, so Sai Core can enter its
   // "using context" state exactly while the user is looking at what it used.
@@ -69,6 +78,19 @@ export function AssistantMessage({
           renders nothing rather than a card saying "no change". */}
       {message.metadata?.growth_receipt ? (
         <GrowthReceipt receipt={message.metadata.growth_receipt as Receipt} />
+      ) : null}
+
+      {/* WORLD-001E.2: response-first cognition — a quiet, non-blocking
+          state only, never a progress percentage, never anything that
+          could read as "the answer itself failed". Renders nothing once
+          SUCCEEDED (the growth_receipt above, or the Personal World page
+          on next visit, is where the actual result shows up). */}
+      {cognitionStatus === 'PENDING' || cognitionStatus === 'RUNNING' ? (
+        <p className="sai-msg__cognition-status">{t('cognition.updating')}</p>
+      ) : cognitionStatus === 'FAILED' ? (
+        <p className="sai-msg__cognition-status sai-msg__cognition-status--failed">
+          {t('cognition.failed')}
+        </p>
       ) : null}
 
       <div className="sai-msg__actions">

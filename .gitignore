@@ -60,3 +60,20 @@ data/settings/*
 data/usage/*
 data/cognition/*
 data/runtime/*
+
+# WORLD-001A/B/C: Personal World — Self items, Domain Signals/Candidates,
+# Placements. Real personal data about the user; never committed. Found
+# missing during WORLD-001E's pre-enable git-safety audit, before any real
+# write had ever landed here (data/world/ did not exist yet on disk).
+data/world/*
+
+# WORLD-001E.1: Personal World reset/restore snapshots — full copies of the
+# above real personal data plus manifest.json/audit.jsonl (actor, counts,
+# never secrets). Same reasoning as data/world/* above.
+data/world_snapshots/*
+
+# WORLD-001E.2: post-turn cognition job ledger — holds each turn's own
+# user_text/assistant_text (see sai/runtime/cognition_job.py's own docstring
+# for why), real personal conversation content. Same reasoning as
+# data/world/* above.
+data/cognition_jobs/*

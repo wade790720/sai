@@ -86,5 +86,9 @@
   },
   "response": {
     "truncated": "回答因長度限制中止"
+  },
+  "cognition": {
+    "updating": "世界更新中…",
+    "failed": "世界更新失敗，可稍後重試"
   }
 }

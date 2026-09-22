@@ -7,12 +7,16 @@ import {
   runtimeRejectDomain,
   runtimeRejectSelfItem,
   runtimeRenameDomain,
+  runtimeWorldReset,
+  runtimeWorldResetPreview,
   type DomainCandidateView,
   type DomainPlacementView,
   type GrowthHistoryItem,
   type KnowledgeCandidate,
   type PersonalUniverseView,
   type SelfItemView,
+  type WorldResetPreview,
+  type WorldResetResult,
 } from '../../lib/runtimeApi'
 import type { PersonalUniverseState } from './usePersonalUniverse'
 import { domainStatusLabel, domainWhyText, placementWhyText, selfOriginLabel, selfWhyText, unassignedText } from './worldExplain'
@@ -134,6 +138,44 @@ export function PersonalUniversePanel({
   const [selected, setSelected] = useState<Selection | null>(null)
   const [worldBusy, setWorldBusy] = useState(false)
   const [worldError, setWorldError] = useState<string | null>(null)
+
+  // WORLD-001E.1 — danger zone: collapsed by default, never a one-click
+  // action. previewing -> confirmText must exactly match RESET -> resetting.
+  const [dangerOpen, setDangerOpen] = useState(false)
+  const [resetPreview, setResetPreview] = useState<WorldResetPreview | null>(null)
+  const [resetPreviewBusy, setResetPreviewBusy] = useState(false)
+  const [resetConfirmText, setResetConfirmText] = useState('')
+  const [resetBusy, setResetBusy] = useState(false)
+  const [resetError, setResetError] = useState<string | null>(null)
+  const [resetResult, setResetResult] = useState<WorldResetResult | null>(null)
+
+  const loadResetPreview = async () => {
+    setResetPreviewBusy(true)
+    setResetError(null)
+    try {
+      setResetPreview(await runtimeWorldResetPreview())
+    } catch (err) {
+      setResetError(err instanceof Error ? err.message : '預覽失敗，請稍後再試')
+    } finally {
+      setResetPreviewBusy(false)
+    }
+  }
+
+  const runReset = async () => {
+    setResetBusy(true)
+    setResetError(null)
+    try {
+      const result = await runtimeWorldReset(resetConfirmText)
+      setResetResult(result)
+      setResetPreview(null)
+      setResetConfirmText('')
+      await reload()
+    } catch (err) {
+      setResetError(err instanceof Error ? err.message : '重置失敗，你的世界尚未變更')
+    } finally {
+      setResetBusy(false)
+    }
+  }
 
   const decide = async (id: string, action: 'confirm' | 'reject') => {
     const updated = action === 'confirm' ? await confirm(id) : await reject(id)
@@ -391,6 +433,98 @@ export function PersonalUniversePanel({
           </ul>
         )}
       </div>
+
+      {/* --- Danger zone (WORLD-001E.1) ---------------------------------
+          Deliberately the last thing in the panel, deliberately quiet, and
+          deliberately never a one-click action: preview -> typed "RESET"
+          -> execute. Only ever touches Self items/Domain Signals/Domain
+          Candidates/Placements written by Personal World's own automatic
+          extraction — Knowledge, Sources, chat history and settings are
+          never read or written by this action. */}
+      {graph && (
+        <div className="sai-pu__danger-zone">
+          <button type="button" className="sai-pu__danger-toggle" onClick={() => setDangerOpen((v) => !v)}>
+            {dangerOpen ? '︿ 進階 / 危險區域' : '﹀ 進階 / 危險區域'}
+          </button>
+          {dangerOpen && (
+            <div className="sai-pu__danger-body">
+              <h4>重置 Personal World</h4>
+              <p>
+                如果 Sai 最近記錄的「關於你」或「正在形成的領域」出現太多雜訊或錯誤，你可以在這裡重新開始
+                Personal World 的形成過程。
+              </p>
+              <p className="sai-pu__muted">
+                這不會刪除你的 Knowledge、來源或對話紀錄——只會重置 Sai 自動記錄的自我項目與領域資料，
+                且會先建立快照，之後仍可還原。
+              </p>
+
+              {resetError && <p className="sai-pu__error">{resetError}</p>}
+
+              {resetResult && (
+                <p className="sai-pu__muted">
+                  已重置。快照 ID：<span className="sai-pu__mono">{resetResult.snapshot_id}</span>
+                  ——如需還原，請保留這組 ID。
+                </p>
+              )}
+
+              {!resetPreview ? (
+                <div className="sai-pu__actions">
+                  <button type="button" disabled={resetPreviewBusy} onClick={loadResetPreview}>
+                    {resetPreviewBusy ? '讀取中…' : '預覽重置範圍'}
+                  </button>
+                </div>
+              ) : (
+                <>
+                  <dl className="sai-pu__danger-counts">
+                    <dt>將被重置</dt>
+                    <dd>
+                      自我項目 {resetPreview.reset.personal_context_self_items}・
+                      領域信號 {resetPreview.reset.domain_signals}・
+                      領域候選 {resetPreview.reset.domain_candidates}・
+                      知識連結 {resetPreview.reset.domain_placements}
+                    </dd>
+                    <dt>會保留</dt>
+                    <dd>
+                      {Object.entries(resetPreview.preserve)
+                        .map(([k, v]) => `${k}: ${v}`)
+                        .join('、')}
+                    </dd>
+                  </dl>
+                  <p className="sai-pu__caveat">{resetPreview.preserve_note}</p>
+                  <p>輸入「RESET」以確認：</p>
+                  <input
+                    type="text"
+                    value={resetConfirmText}
+                    onChange={(e) => setResetConfirmText(e.target.value)}
+                    placeholder="RESET"
+                    aria-label="輸入 RESET 以確認重置"
+                  />
+                  <div className="sai-pu__actions">
+                    <button
+                      type="button"
+                      className="is-danger"
+                      disabled={resetBusy || resetConfirmText !== 'RESET'}
+                      onClick={runReset}
+                    >
+                      {resetBusy ? '重置中…' : '確認重置'}
+                    </button>
+                    <button
+                      type="button"
+                      disabled={resetBusy}
+                      onClick={() => {
+                        setResetPreview(null)
+                        setResetConfirmText('')
+                      }}
+                    >
+                      取消
+                    </button>
+                  </div>
+                </>
+              )}
+            </div>
+          )}
+        </div>
+      )}
 
       {selected?.kind === 'knowledge' && (
         <CandidateInspector

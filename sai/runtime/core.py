@@ -6,6 +6,7 @@ import os
 import time
 from typing import Any, Callable, Optional
 
+from sai.cognition.universe import universe_id_for_workspace
 from sai.models.routing import ModelRouter
 from sai.models.schema import DEFAULT_MAX_OUTPUT_TOKENS, ModelRequest, ModelResponse
 from sai.models.secrets import scrub_secrets
@@ -21,7 +22,10 @@ from sai.runtime.domain_signal import DomainSignalStore
 from sai.runtime.domain_candidate import DomainCandidateStore
 from sai.runtime.domain_placement import DomainPlacementStore
 from sai.runtime.domain_formation import DomainFormationService
+from sai.runtime.cognition_job import CognitionJobStore
+from sai.runtime.cognition_worker import CognitionWorker
 from sai.runtime.world_graph import PersonalWorldGraphService
+from sai.runtime.world_reset import PersonalWorldResetService
 from sai.runtime.world_router import PersonalWorldRouter, WorldRouterInput, world_enabled_from_config
 from sai.runtime.conversation import (
     TITLE_MAX_CHARS,
@@ -115,7 +119,11 @@ class SaiCore:
         world: Optional[PersonalWorldRouter] = None,
         world_enabled: Optional[bool] = None,
         persist_world: bool = False,
+        domain_candidates: Optional[DomainCandidateStore] = None,
+        domain_placements: Optional[DomainPlacementStore] = None,
         domain_formation: Optional[DomainFormationService] = None,
+        cognition_jobs: Optional[CognitionJobStore] = None,
+        persist_cognition_jobs: bool = False,
         workspace_id: str = DEFAULT_WORKSPACE_ID,
     ) -> None:
         if development_mode is None:
@@ -158,6 +166,17 @@ class SaiCore:
                 persist=persist_knowledge,
             )
         )
+        # Domain Formation (WORLD-001B) — turns Domain Signals into
+        # conservative, PROVISIONAL DomainCandidates. Shares self.world's own
+        # enabled flag: one kill switch for the whole Personal World pipeline
+        # (world.enabled in config/sai.yaml), not a second one to keep in
+        # sync. domain_candidates gets its own store (own JSONL file), same
+        # persist_world flag as domain_signals below. Built before self.world
+        # so PersonalWorldRouter can hold a read-only reference to it
+        # (WORLD-001E: existing-label dedup in the routing prompt).
+        self.domain_candidates = (
+            domain_candidates if domain_candidates is not None else DomainCandidateStore(persist=persist_world)
+        )
         # Personal World Router (WORLD-001A) — Self items + Domain signals
         # from a completed turn, reusing this runtime's PersonalContextStore
         # and router exactly the way GrowthService reuses them above. Off by
@@ -170,22 +189,18 @@ class SaiCore:
                 workspace_id=self.workspace_id,
                 personal_context=self.personal_context,
                 domain_signals=DomainSignalStore(persist=persist_world),
+                domain_candidates=self.domain_candidates,
                 router=self.router,
                 enabled=(
                     world_enabled if world_enabled is not None else world_enabled_from_config()
                 ),
             )
         )
-        # Domain Formation (WORLD-001B) — turns Domain Signals into
-        # conservative, PROVISIONAL DomainCandidates. Shares self.world's own
-        # enabled flag: one kill switch for the whole Personal World pipeline
-        # (world.enabled in config/sai.yaml), not a second one to keep in
-        # sync. domain_candidates gets its own store (own JSONL file), same
-        # persist_world flag as domain_signals above.
-        self.domain_candidates = DomainCandidateStore(persist=persist_world)
         # WORLD-001C: the many-to-many Knowledge<->Domain bridge. Its own
         # store, same persist_world flag as its Personal-World siblings.
-        self.domain_placements = DomainPlacementStore(persist=persist_world)
+        self.domain_placements = (
+            domain_placements if domain_placements is not None else DomainPlacementStore(persist=persist_world)
+        )
         self.domain_formation = (
             domain_formation
             if domain_formation is not None
@@ -209,6 +224,37 @@ class SaiCore:
             domain_placements=self.domain_placements,
             knowledge_candidates=self.growth.candidates,
         )
+        # WORLD-001E.1: the one safe way to restart Personal World formation
+        # if early real-use data becomes polluted. Read-only construction —
+        # no filesystem write happens until an actual snapshot/reset/
+        # restore call, so building a SaiCore with persist_world=False
+        # (every test's default) never leaves a stray directory behind.
+        self.world_reset = PersonalWorldResetService(
+            workspace_id=self.workspace_id,
+            personal_context=self.personal_context,
+            domain_signals=self.world.domain_signals,
+            domain_candidates=self.domain_candidates,
+            domain_placements=self.domain_placements,
+            growth_candidates=self.growth.candidates,
+            growth_events=self.growth.growth,
+            knowledge=self.knowledge,
+        )
+        # WORLD-001E.2: durable post-turn cognition job ledger. Constructing
+        # this never starts a worker — see CognitionWorker's own docstring
+        # for why activation is a separate, explicit step the live server
+        # alone takes, same "construction != activation" discipline as
+        # world_reset above.
+        self.cognition_jobs = (
+            cognition_jobs
+            if cognition_jobs is not None
+            else CognitionJobStore(persist=persist_cognition_jobs)
+        )
+        # The worker itself — owns the background thread that actually
+        # processes cognition_jobs. Constructing it does nothing (no thread,
+        # no I/O); only the live server's own startup code ever calls
+        # .start(), matching cognition_jobs' own construction-vs-activation
+        # split above.
+        self.cognition_worker = CognitionWorker(core=self)
         # Wire source-activated growth to domain formation too, unless the
         # caller already configured self.growth's own (e.g. a test wanting
         # them kept apart) — never clobber an explicit choice.
@@ -952,7 +998,11 @@ class SaiCore:
         self.active_thread_id = thread_id
 
     def chat(
-        self, request: SaiRequest, *, thread_id: Optional[str] = None
+        self,
+        request: SaiRequest,
+        *,
+        thread_id: Optional[str] = None,
+        async_cognition: bool = False,
     ) -> tuple[SaiResponse, dict[str, Any]]:
         """Run one turn inside a persistent thread.
 
@@ -960,6 +1010,17 @@ class SaiCore:
         reopened: its recent tail rebuilds the session, then the turn is
         appended. Raises KeyError for an unknown or foreign-workspace thread
         so the caller can 404 rather than silently starting a new one.
+
+        WORLD-001E.2: `async_cognition` defaults to False, so every existing
+        caller (tests, the CLI) gets EXACTLY today's synchronous behavior —
+        this parameter changes nothing unless a caller explicitly opts in.
+        The live HTTP server is the one caller that passes True: instead of
+        running run_post_turn_cognition() inline (which is what made a real
+        turn take ~40s median — see ADR), it durably enqueues a
+        CognitionJob and returns immediately. response.metadata["cognition"]
+        then carries {job_id, status} instead of {growth, world,
+        domain_formation}; a background CognitionWorker (started once at
+        server startup, not per-request) processes the queue.
         """
         if thread_id:
             thread = self._visible_thread(thread_id)
@@ -994,47 +1055,96 @@ class SaiCore:
         )
         thread = self.conversations.update_thread(thread.id)
 
-        # LIVING-003: growth runs AFTER the answer is persisted, and its
-        # failure is a footnote rather than an error. The person already has a
-        # correct reply; losing it because knowledge extraction fell over
-        # would be the worst trade this product could make.
         if response.status != "error":
-            outcome = self.growth.from_conversation(
-                thread_id=thread.id,
-                run_id=response.run_id,
-                user_text=request.input,
-                assistant_text=response.text,
-                knowledge_basis=response.metadata.get("knowledge_basis") or [],
-            )
-            response.metadata["growth"] = outcome.to_dict()
-            receipt = outcome.receipt()
-            if receipt is not None:
-                response.metadata["growth_receipt"] = receipt
-
-            # WORLD-001A: same failure containment as growth above — the
-            # answer is already persisted, so a routing failure is a footnote.
-            world_outcome = self.world.route(
-                WorldRouterInput(
+            if async_cognition:
+                job = self.cognition_jobs.enqueue(
+                    run_id=response.run_id,
+                    thread_id=thread.id,
                     workspace_id=self.workspace_id,
+                    universe_id=universe_id_for_workspace(self.workspace_id),
+                    user_text=request.input,
+                    assistant_text=response.text,
+                    knowledge_basis=response.metadata.get("knowledge_basis") or [],
+                )
+                response.metadata["cognition"] = {"job_id": job.id, "status": job.status}
+            else:
+                cognition = self.run_post_turn_cognition(
                     thread_id=thread.id,
                     run_id=response.run_id,
                     user_text=request.input,
                     assistant_text=response.text,
+                    knowledge_basis=response.metadata.get("knowledge_basis") or [],
                 )
-            )
-            response.metadata["world"] = world_outcome.to_dict()
-
-            # WORLD-001B/C: consumes only THIS turn's freshly-written signals
-            # — never a history rescan. Same failure containment as above.
-            # `outcome.created` (WORLD-001C) is this SAME turn's newly grown
-            # Knowledge — the shared-run placement bridge (see
-            # DomainFormationService.evaluate_turn's own docstring).
-            formation_result = self.domain_formation.evaluate_turn(
-                world_outcome, run_id=response.run_id, knowledge_created=outcome.created
-            )
-            response.metadata["domain_formation"] = formation_result.to_dict()
+                response.metadata.update(cognition)
 
         return response, thread.to_safe_dict()
+
+    def run_post_turn_cognition(
+        self,
+        *,
+        thread_id: str,
+        run_id: str,
+        user_text: str,
+        assistant_text: str,
+        knowledge_basis: Optional[list[dict[str, Any]]] = None,
+    ) -> dict[str, Any]:
+        """Knowledge Growth -> Personal World routing -> Domain formation +
+        placement, in that order — an existing semantic dependency, not an
+        arbitrary one: DomainFormationService.evaluate_turn cross-products
+        THIS turn's freshly-written domain signals against THIS turn's
+        newly-grown Knowledge, so growth must finish first.
+
+        Extracted verbatim from chat()'s own former inline body (WORLD-001E.2)
+        so both the synchronous default path (chat(async_cognition=False),
+        every existing caller) and CognitionWorker's background path call
+        the exact same code — behavior is identical either way, only the
+        TIMING relative to the HTTP response differs. Never raises: each
+        phase already contains its own failures (LIVING-003 / WORLD-001A's
+        established discipline) — an exception escaping this method would be
+        a bug in one of those phases, not an expected outcome here.
+        """
+        result: dict[str, Any] = {}
+
+        # LIVING-003: growth runs AFTER the answer is persisted, and its
+        # failure is a footnote rather than an error. The person already has a
+        # correct reply; losing it because knowledge extraction fell over
+        # would be the worst trade this product could make.
+        outcome = self.growth.from_conversation(
+            thread_id=thread_id,
+            run_id=run_id,
+            user_text=user_text,
+            assistant_text=assistant_text,
+            knowledge_basis=knowledge_basis or [],
+        )
+        result["growth"] = outcome.to_dict()
+        receipt = outcome.receipt()
+        if receipt is not None:
+            result["growth_receipt"] = receipt
+
+        # WORLD-001A: same failure containment as growth above — the
+        # answer is already persisted, so a routing failure is a footnote.
+        world_outcome = self.world.route(
+            WorldRouterInput(
+                workspace_id=self.workspace_id,
+                thread_id=thread_id,
+                run_id=run_id,
+                user_text=user_text,
+                assistant_text=assistant_text,
+            )
+        )
+        result["world"] = world_outcome.to_dict()
+
+        # WORLD-001B/C: consumes only THIS turn's freshly-written signals
+        # — never a history rescan. Same failure containment as above.
+        # `outcome.created` (WORLD-001C) is this SAME turn's newly grown
+        # Knowledge — the shared-run placement bridge (see
+        # DomainFormationService.evaluate_turn's own docstring).
+        formation_result = self.domain_formation.evaluate_turn(
+            world_outcome, run_id=run_id, knowledge_created=outcome.created
+        )
+        result["domain_formation"] = formation_result.to_dict()
+
+        return result
 
     def new_thread(self, *, title: str = "") -> dict[str, Any]:
         """Start a fresh conversation, with its own empty bounded session.
