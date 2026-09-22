@@ -25,6 +25,7 @@ from typing import Optional
 
 from sai.cognition.candidates import CandidateKind, KnowledgeCandidateStore
 from sai.cognition.universe import UniverseRef
+from sai.runtime.epistemics import candidate_status_note
 from sai.vocabulary import CANDIDATE_STATUS, CONFIRMED_STATUS, OBSERVED_STATUS
 from sai.runtime.lexical_bridge import tokenize
 
@@ -142,18 +143,32 @@ def format_candidates(items: list[RecalledCandidate]) -> str:
     Stated as a warning rather than as a heading, because the model reads this
     next to genuinely imported material and the difference has to survive that
     proximity.
+
+    KNOWLEDGE-TRUST-001: the old header called every item here "NOT confirmed"
+    even when its own line said status=CONFIRMED — a real internal
+    contradiction. CONFIRMED means the user accepted the item into their
+    working model (user_acceptance), which is still not the same claim as
+    external verification, so it gets its own accurate note instead of being
+    lumped in with unconfirmed proposals.
     """
     if not items:
         return ""
     lines = [
         "Candidate Knowledge (things Sai itself proposed from earlier conversations or "
-        "sources — NOT confirmed, NOT verified by the user, and NOT a source you may "
-        "cite as evidence. Useful as a reminder of what you may already have noticed; "
-        "treat as unconfirmed. Do not paste these brackets into your answer, and never "
-        "cite them as [S1]/[S2] — those ids belong only to Workspace Knowledge above):"
+        "sources — not a source you may cite as evidence, and never [S1]/[S2]; those ids "
+        "belong only to Workspace Knowledge above. Status varies per item: CANDIDATE/"
+        "OBSERVED is NOT confirmed — an unconfirmed Sai proposal, useful only as a "
+        "reminder of what you may have already noticed. CONFIRMED means the user "
+        "explicitly accepted it into "
+        "their own personal working model — treat it as the user's adopted view, but it "
+        "is still not externally verified or scientifically proven. Do not paste these "
+        "brackets into your answer:"
     ]
     for item in items:
-        lines.append(f"[{item.kind} | status={item.status} | {item.title}] {item.excerpt}")
+        line = f"[{item.kind} | status={item.status} | {item.title}] {item.excerpt}"
+        if item.status == CONFIRMED_STATUS:
+            line += f" ({candidate_status_note(item.status)})"
+        lines.append(line)
     return "\n".join(lines)
 
 

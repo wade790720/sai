@@ -10,6 +10,8 @@ from __future__ import annotations
 import re
 from typing import Any, Optional
 
+from sai.runtime.epistemics import group_independence, profile_for_source
+
 # Model-facing ids: [S1], [S2], …
 CITE_TOKEN_RE = re.compile(r"\[S(\d+)\]", re.IGNORECASE)
 
@@ -52,13 +54,22 @@ def build_citation_catalog(
     *,
     uri_by_source: Optional[dict[str, Optional[str]]] = None,
     kind_by_source: Optional[dict[str, Optional[str]]] = None,
+    metadata_by_source: Optional[dict[str, Optional[dict[str, Any]]]] = None,
 ) -> list[dict[str, Any]]:
     """Stable [S1]… catalog from retrieved Knowledge items for one turn.
 
     Does not invent sources — only what retrieval already returned.
+
+    KNOWLEDGE-TRUST-001: each entry also carries an epistemic profile
+    (authority / verification_state / independence_key / source_label),
+    derived read-only from `metadata_by_source` (Source.metadata, which
+    already carries transcript_authority, NotebookLM's synthesis flag, and
+    the SourceEnvelope's provider:external_id). Citation presence itself is
+    never treated as evidence of authority.
     """
     uri_by_source = uri_by_source or {}
     kind_by_source = kind_by_source or {}
+    metadata_by_source = metadata_by_source or {}
     catalog: list[dict[str, Any]] = []
     for index, item in enumerate(items, start=1):
         source_id = getattr(item, "source_id", None) or (
@@ -72,6 +83,12 @@ def build_citation_catalog(
         )
         excerpt = getattr(item, "excerpt", None) or (
             item.get("excerpt") if isinstance(item, dict) else ""
+        )
+        source_kind = kind_by_source.get(str(source_id)) if source_id else None
+        profile = profile_for_source(
+            metadata=metadata_by_source.get(str(source_id)) if source_id else None,
+            source_kind=source_kind,
+            source_id=source_id,
         )
         entry = {
             "cite_id": f"S{index}",
@@ -89,8 +106,13 @@ def build_citation_catalog(
             "title": str(title or "").strip() or f"Source {index}",
             "snippet": str(excerpt or "").strip(),
             "url": uri_by_source.get(str(source_id)) if source_id else None,
-            "provider": _provider_from_kind(kind_by_source.get(str(source_id)) if source_id else None),
-            "source_kind": kind_by_source.get(str(source_id)) if source_id else None,
+            "provider": _provider_from_kind(source_kind),
+            "source_kind": source_kind,
+            # KNOWLEDGE-TRUST-001 — separate from relevance/citation presence.
+            "authority": profile.authority.value,
+            "verification_state": profile.verification_state.value,
+            "independence_key": profile.independence_key,
+            "source_label": profile.source_label,
         }
         catalog.append(entry)
     return catalog
@@ -112,23 +134,48 @@ def _provider_from_kind(kind: Optional[str]) -> Optional[str]:
 
 
 def format_knowledge_for_prompt(catalog: list[dict[str, Any]]) -> str:
-    """Workspace Knowledge block: stable ids, no [SOURCE | title] prose bait."""
+    """Workspace Knowledge block: stable ids, no [SOURCE | title] prose bait.
+
+    KNOWLEDGE-TRUST-001: retrieval put these items here because they are
+    RELEVANT, not because they are verified. "Evidence" was dropped from the
+    header — that word alone was licensing the model to treat a stored note
+    the same as a checked fact. Each item now carries its own compact
+    authority/verification tag, and items sharing one independence_key are
+    flagged as one source, not several.
+    """
     if not catalog:
         return ""
+    groups = group_independence(catalog)
+    cite_to_group = {cid: key for key, cids in groups.items() for cid in cids}
     lines = [
-        "Workspace Knowledge (bounded evidence retrieved for this request — "
-        "distinct from your own general knowledge). Each item has a citation id "
-        "like [S1]. When a specific claim is supported by an item, place that "
-        "id immediately after the claim (e.g. …路徑。 [S1]). "
-        "Never paste internal type-pipe brackets into your answer, do not invent "
-        "ids, do not cite material that is not listed here, and do not attach a "
-        "citation to your own inference merely because related sources are present:"
+        "Workspace Knowledge (bounded material retrieved for this request because it is "
+        "RELEVANT — retrieval relevance is not authority or verification). Each item has "
+        "a citation id like [S1] and a compact tag {authority=…, verification=…}. "
+        "authority=PLATFORM_VERIFIED means an official verified path; USER_SUPPLIED means "
+        "a person supplied or stored it, not externally checked; MODEL_DERIVED means a "
+        "model transcribed/extracted it, not a human; UNOFFICIAL/UNKNOWN mean weaker or no "
+        "authority signal. verification=VERIFIED requires that explicit authority — never "
+        "infer VERIFIED from a URL or from the citation itself existing. "
+        "When a specific claim is directly supported by an item, place its id immediately "
+        "after the claim (e.g. …路徑。 [S1]); phrase the claim according to its tag (e.g. an "
+        "UNVERIFIED item is 'this source says…', not established fact). "
+        "Items tagged with the same group=Gn are variants/copies of ONE source — do not "
+        "describe them as multiple independent sources or as cross-corroboration. "
+        "Never paste internal type-pipe brackets into your answer, do not invent ids, do "
+        "not cite material that is not listed here, and do not attach a citation to your "
+        "own inference merely because related sources are present:"
     ]
+    group_ids = {key: f"G{i}" for i, key in enumerate(groups, start=1)}
     for entry in catalog:
         cite = entry["cite_id"]
         title = entry["title"]
         snippet = entry.get("snippet") or ""
-        lines.append(f"[{cite}] {title}")
+        tag = f"{{authority={entry.get('authority')}, verification={entry.get('verification_state')}"
+        group_key = cite_to_group.get(cite)
+        if group_key:
+            tag += f", group={group_ids[group_key]}"
+        tag += "}"
+        lines.append(f"[{cite}] {title} {tag}")
         if snippet:
             lines.append(snippet)
     return "\n".join(lines)

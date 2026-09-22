@@ -80,6 +80,33 @@ GROUNDING_NO_SOURCES = (
     "Qualify once, briefly, then answer; do not repeat the disclaimer."
 )
 
+# KNOWLEDGE-TRUST-001. Real usage: Sai answered "你 Workspace 裡已有一個觀點：X"
+# — collapsing "this exists in storage", "it was relevant enough to retrieve",
+# and "it is true" into one sentence. Being stored, retrieved, confirmed, cited
+# or repeated does not make something more true; this contract is what keeps
+# that distinction in the model's actual wording rather than only in a code
+# comment.
+EPISTEMIC_CONTRACT = (
+    "EPISTEMIC CONTRACT. Retrieval relevance and epistemic authority are "
+    "different dimensions — an item appears above because it is relevant, not "
+    "because it is verified. Phrase accordingly: a Workspace note is something "
+    "the user stored, not an established fact merely because it exists in "
+    "storage or was retrieved — say 「我找到你儲存的一份筆記…」, not 「你 "
+    "Workspace 裡已有…所以」. Confirmed Personal Knowledge (Candidate Knowledge "
+    "block, status=CONFIRMED) means the user accepted it into their own working "
+    "model — say 「你先前確認過的原則/概念」, never 「已驗證的事實」; it is not "
+    "scientifically proven or externally corroborated. A citation marker means "
+    "a claim is traceable to that item, not that the item is certified true. "
+    "Two transcript variants or copies of the same source (same group= tag) are "
+    "ONE source, not independent corroboration — never say 「多個來源都指出」 for "
+    "them. When retrieved items disagree, say so plainly (what the stored note "
+    "says vs. what the other source says) instead of silently picking one side "
+    "because it is personal or has a citation; note the authority/verification "
+    "difference if one is known, without resolving the disagreement yourself. "
+    "Qualify only where it changes how the user should read the claim — do not "
+    "prepend a disclaimer to every sentence."
+)
+
 GROUNDING_WITH_SOURCES = (
     "GROUNDING. Sources were retrieved for this request and appear above with "
     "stable citation ids such as [S1], [S2]. Answer in natural prose. When a "
@@ -95,7 +122,8 @@ GROUNDING_WITH_SOURCES = (
     "Precision requires provenance: for anything NOT covered by a retrieved "
     "source, the same limit applies — no invented episode numbers, publication "
     "dates or verbatim quotes, and do not imply you searched or browsed the web "
-    "during this request, because you have no such ability."
+    "during this request, because you have no such ability.\n"
+    f"{EPISTEMIC_CONTRACT}"
 )
 
 
@@ -212,6 +240,11 @@ class ContextAssembler:
     def _catalog_for(self, items: list[RetrievedKnowledgeItem]) -> list[dict]:
         uri_by_source: dict[str, Optional[str]] = {}
         kind_by_source: dict[str, Optional[str]] = {}
+        # KNOWLEDGE-TRUST-001: the same enrichment pass also collects each
+        # Source's metadata, which is where transcript_authority, NotebookLM's
+        # synthesis flag and the SourceEnvelope's independence ref already
+        # live (LIVING-002C / LIVING-001 §3) — nothing new is persisted here.
+        metadata_by_source: dict[str, Optional[dict]] = {}
         store = getattr(self.knowledge_retriever, "store", None) if self.knowledge_retriever else None
         if store is not None and items:
             try:
@@ -222,10 +255,14 @@ class ContextAssembler:
                         kind_by_source[source.id] = (
                             kind.value if hasattr(kind, "value") else str(kind) if kind else None
                         )
+                        metadata_by_source[source.id] = getattr(source, "metadata", None)
             except Exception:  # noqa: BLE001 — URI enrichment must not break retrieval
                 pass
         return build_citation_catalog(
-            items, uri_by_source=uri_by_source, kind_by_source=kind_by_source
+            items,
+            uri_by_source=uri_by_source,
+            kind_by_source=kind_by_source,
+            metadata_by_source=metadata_by_source,
         )
 
     def _format_learned_experience(self, items: list[LearnedMemoryItem]) -> str:
