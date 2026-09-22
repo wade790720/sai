@@ -38,6 +38,11 @@ from sai.cognition.growth_engine import (
     GrowthOutcome,
     KnowledgeGrowthEngine,
 )
+from sai.cognition.projection import (
+    is_knowledge_node,
+    project_knowledge_node,
+    project_knowledge_nodes,
+)
 from sai.cognition.universe import PersonalUniverse, UniverseRef
 from sai.knowledge.workspace_store import WorkspaceKnowledgeStore
 from sai.paths import load_sai_config
@@ -217,6 +222,11 @@ class GrowthService:
     def list_candidates(
         self, *, status: Optional[str] = None, kind: Optional[str] = None, limit: int = 100
     ) -> list[dict[str, Any]]:
+        """Raw candidate rows (including REINFORCEMENT bookkeeping).
+
+        Prefer `list_knowledge_nodes` for anything a person sees as Emerging
+        Knowledge — reinforcement records are not Knowledge objects.
+        """
         kind_enum = CandidateKind(kind) if kind else None
         return [
             c.to_safe_dict()
@@ -225,11 +235,32 @@ class GrowthService:
             )
         ]
 
+    def list_knowledge_nodes(
+        self, *, status: Optional[str] = None, limit: int = 200
+    ) -> list[dict[str, Any]]:
+        """Projected Emerging Knowledge: durable objects only.
+
+        REINFORCEMENT (and any other growth-event record) stays in the store
+        and in GrowthDelta / GrowthEvent — it does not become a node.
+        """
+        rows = self.candidates.list(owner=self.ref, status=status, limit=limit)
+        return project_knowledge_nodes(list(rows))
+
     def get_candidate(self, candidate_id: str) -> Optional[dict[str, Any]]:
         candidate = self.candidates.get(candidate_id)
         if candidate is None or not candidate.owner.matches(self.ref):
             return None
-        return candidate.to_safe_dict()
+        peers = list(self.candidates.list(owner=self.ref, limit=2000))
+        if is_knowledge_node(candidate):
+            return project_knowledge_node(candidate, all_candidates=peers)
+        # Growth-event records remain readable for diagnostics, but carry
+        # governable=False so Confirm/Reject never attach to them in UI.
+        data = candidate.to_safe_dict()
+        data["title"] = project_knowledge_node(candidate, all_candidates=peers)["title"]
+        data["display_title"] = data["title"]
+        data["governable"] = False
+        data["growth_history"] = []
+        return data
 
     # -- human decisions ----------------------------------------------------
     #
@@ -239,13 +270,19 @@ class GrowthService:
 
     def confirm(self, candidate_id: str, *, by: str = "user") -> dict[str, Any]:
         self._assert_owned(candidate_id)
-        return approve_candidate(self.candidates, candidate_id, approved_by=by).to_safe_dict()
+        self._assert_governable(candidate_id)
+        updated = approve_candidate(self.candidates, candidate_id, approved_by=by)
+        peers = list(self.candidates.list(owner=self.ref, limit=2000))
+        return project_knowledge_node(updated, all_candidates=peers)
 
     def reject(self, candidate_id: str, *, by: str = "user", reason: str = "") -> dict[str, Any]:
         self._assert_owned(candidate_id)
-        return reject_candidate(
+        self._assert_governable(candidate_id)
+        updated = reject_candidate(
             self.candidates, candidate_id, rejected_by=by, reason=reason
-        ).to_safe_dict()
+        )
+        peers = list(self.candidates.list(owner=self.ref, limit=2000))
+        return project_knowledge_node(updated, all_candidates=peers)
 
     def _assert_owned(self, candidate_id: str) -> None:
         candidate = self.candidates.get(candidate_id)
@@ -254,6 +291,13 @@ class GrowthService:
         if not candidate.owner.matches(self.ref):
             # Same discipline as every other scoped read in the runtime: a
             # foreign-universe object is invisible, not merely unauthorized.
+            raise KeyError(candidate_id)
+
+    def _assert_governable(self, candidate_id: str) -> None:
+        """Confirm/Reject attach only to Knowledge objects, never to
+        reinforcement / growth-event records."""
+        candidate = self.candidates.get(candidate_id)
+        if candidate is None or not is_knowledge_node(candidate):
             raise KeyError(candidate_id)
 
 

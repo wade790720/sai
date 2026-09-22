@@ -3,6 +3,7 @@
   "subtitle": "語意縮放 · 結構場景",
   "lensAria": "視角",
   "lens": {
+    "board": "電路板",
     "map": "地圖",
     "flow": "流程",
     "status": "狀態",

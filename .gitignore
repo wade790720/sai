@@ -59,3 +59,4 @@ sai.egg-info/
 data/settings/*
 data/usage/*
 data/cognition/*
+data/runtime/*

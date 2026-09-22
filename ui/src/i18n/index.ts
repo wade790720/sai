@@ -7,6 +7,7 @@ import enArchitecture from '../locales/en/architecture.json'
 import enDocs from '../locales/en/docs.json'
 import enEntities from '../locales/en/knowledgeEntities.json'
 import enHome from '../locales/en/home.json'
+import enBoard from '../locales/en/board.json'
 
 import zhCommon from '../locales/zh-TW/common.json'
 import zhKnowledge from '../locales/zh-TW/knowledge.json'
@@ -14,6 +15,7 @@ import zhArchitecture from '../locales/zh-TW/architecture.json'
 import zhDocs from '../locales/zh-TW/docs.json'
 import zhEntities from '../locales/zh-TW/knowledgeEntities.json'
 import zhHome from '../locales/zh-TW/home.json'
+import zhBoard from '../locales/zh-TW/board.json'
 
 import {
   DEFAULT_LOCALE,
@@ -32,6 +34,7 @@ export const i18nNamespaces = [
   'docs',
   'knowledgeEntities',
   'home',
+  'board',
 ] as const
 
 const resources = {
@@ -42,6 +45,7 @@ const resources = {
     docs: enDocs,
     knowledgeEntities: enEntities,
     home: enHome,
+    board: enBoard,
   },
   'zh-TW': {
     common: zhCommon,
@@ -50,6 +54,7 @@ const resources = {
     docs: zhDocs,
     knowledgeEntities: zhEntities,
     home: zhHome,
+    board: zhBoard,
   },
 }
 

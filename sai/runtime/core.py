@@ -10,6 +10,7 @@ from sai.models.routing import ModelRouter
 from sai.models.schema import DEFAULT_MAX_OUTPUT_TOKENS, ModelRequest, ModelResponse
 from sai.models.secrets import scrub_secrets
 from sai.runtime.classify import classify_capability
+from sai.runtime.citations import finalize_citations
 from sai.runtime.context import ContextAssembler
 from sai.knowledge.workspace_store import WorkspaceKnowledgeStore
 from sai.runtime.events import EntityRef, RuntimeEventType
@@ -271,6 +272,7 @@ class SaiCore:
             run.knowledge_sources_used = list(assembled.knowledge_sources_used)
             run.knowledge_types_used = list(assembled.knowledge_types_used)
             run.knowledge_basis = list(assembled.knowledge_basis)
+            run.citation_catalog = list(assembled.citation_catalog)
             run.memory_used = list(assembled.memory_used)
             self._emit_event(
                 run,
@@ -566,6 +568,17 @@ class SaiCore:
         )
 
         text = model_resp.text or ""
+        # RUNTIME-CHAT-001: provenance stays on knowledge_basis; citations are
+        # presentation. Rewrite [S#] → [n], drop fabricated ids, strip leaked
+        # [SOURCE | …] so the stored transcript and the UI never show RAG syntax.
+        text, citations, rejected_cites = finalize_citations(
+            text, list(run.citation_catalog or [])
+        )
+        if rejected_cites:
+            warnings.append(
+                "dropped unknown citation marker(s): " + ", ".join(rejected_cites[:8])
+            )
+
         # Append to the session captured when this run began (F01). Using
         # self.session here would write into whichever thread the user has
         # since opened, leaking one conversation's turns into another.
@@ -653,6 +666,7 @@ class SaiCore:
                     "personal_context_used": run.personal_context_used,
                     "knowledge_basis": run.knowledge_basis,
                     "memory_used": run.memory_used,
+                    "citations": citations,
                 }
             ),
             run=run,
@@ -906,7 +920,11 @@ class SaiCore:
             content=response.text,
             workspace_id=self.workspace_id,
             run_id=response.run_id,
-            metadata={"status": response.status},
+            metadata={
+                "status": response.status,
+                "truncated": bool(response.metadata.get("truncated")),
+                "citations": list(response.metadata.get("citations") or []),
+            },
         )
         thread = self.conversations.update_thread(thread.id)
 

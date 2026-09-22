@@ -149,7 +149,8 @@ def format_candidates(items: list[RecalledCandidate]) -> str:
         "Candidate Knowledge (things Sai itself proposed from earlier conversations or "
         "sources — NOT confirmed, NOT verified by the user, and NOT a source you may "
         "cite as evidence. Useful as a reminder of what you may already have noticed; "
-        "treat as unconfirmed):"
+        "treat as unconfirmed. Do not paste these brackets into your answer, and never "
+        "cite them as [S1]/[S2] — those ids belong only to Workspace Knowledge above):"
     ]
     for item in items:
         lines.append(f"[{item.kind} | status={item.status} | {item.title}] {item.excerpt}")

@@ -99,6 +99,8 @@ class SaiRun:
     knowledge_sources_used: list[str] = field(default_factory=list)
     knowledge_types_used: list[str] = field(default_factory=list)
     knowledge_basis: list[dict[str, Any]] = field(default_factory=list)
+    # RUNTIME-CHAT-001: [S1] catalog for this turn (presentation over retrieval).
+    citation_catalog: list[dict[str, Any]] = field(default_factory=list)
     # Learned Experience refs — {id, kind, status} only (MVP-004 §17).
     memory_used: list[dict[str, Any]] = field(default_factory=list)
 

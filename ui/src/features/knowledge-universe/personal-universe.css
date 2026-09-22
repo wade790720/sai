@@ -286,6 +286,37 @@
   color: var(--sai-muted);
 }
 
+.sai-pu__history {
+  margin: 12px 0 4px;
+}
+
+.sai-pu__history h4 {
+  margin: 0 0 6px;
+  font-size: 12px;
+  font-weight: 560;
+  color: var(--sai-text-secondary);
+}
+
+.sai-pu__history ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.sai-pu__history li {
+  display: flex;
+  gap: 8px;
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+.sai-pu__history .sai-pu__desc {
+  margin: 2px 0 0;
+}
+
 @media (max-width: 720px) {
   .sai-pu__body {
     grid-template-columns: 1fr;

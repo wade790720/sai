@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import time
+from datetime import datetime, timezone
 from typing import Any, Optional
 
 from sai.core.context_manager import ContextManager
@@ -16,6 +17,7 @@ from sai.core.universe_router import UniverseRouter
 from sai.logging_util import SaiLogger, default_logger
 from sai.models import ModelRouter
 from sai.paths import ensure_data_dirs, load_sai_config
+from sai.runtime.heartbeat import write_loop_heartbeat
 from sai.perception.sense import build_world_state
 from sai.universes import Universe, discover_universes
 from sai.world.world_state import WorldState, infer_interruptibility
@@ -172,10 +174,28 @@ class DecisionOrchestrator:
 
         ticks = 0
         last: dict[str, Any] = {}
+        # Only a continuous loop reports a heartbeat: a one-shot `sai run` is
+        # not "the loop", and would overwrite the real loop's file with a
+        # stopped marker the moment it finished.
+        beat = not once
+        started_at = datetime.now(timezone.utc).isoformat(timespec="seconds")
+
+        def heartbeat(state: str) -> None:
+            if beat:
+                write_loop_heartbeat(
+                    state=state,
+                    ticks=ticks,
+                    interval_s=interval,
+                    started_at=started_at,
+                    active_universe=(last.get("world_state") or {}).get("active_universe"),
+                )
+
+        heartbeat("running")
         try:
             while self._running:
                 last = self.tick()
                 ticks += 1
+                heartbeat("running")
                 if once or (max_ticks is not None and ticks >= max_ticks):
                     break
                 time.sleep(interval)
@@ -183,6 +203,7 @@ class DecisionOrchestrator:
             self.logger.info("Sai stopped by keyboard interrupt")
         finally:
             self._running = False
+            heartbeat("stopped")
             self.bus.publish(EventType.SYSTEM_STOPPED, {"ticks": ticks})
             self.logger.info(f"Sai stopped after {ticks} tick(s)")
         return last

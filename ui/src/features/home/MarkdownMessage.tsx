@@ -1,71 +1,123 @@
+import type { Components } from 'react-markdown'
 import ReactMarkdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 import { CodeBlock } from './CodeBlock'
+import { CitationMark } from './CitationMark'
 import { remarkLiteralBreaks } from './markdownBreaks'
+import type { Citation } from '../../lib/runtimeApi'
 
 /**
- * Assistant prose (UI-HCI-002).
+ * Assistant prose with claim-level citations (RUNTIME-CHAT-001).
  *
- * Presentation only — ConversationMessage.content keeps the original raw
- * Markdown, and this component never writes back. Same stack the Docs portal
- * already uses (react-markdown + remark-gfm), so there is one Markdown
- * strategy in the project rather than two.
- *
- * Security: raw HTML is NOT enabled (no rehype-raw), which is react-markdown's
- * safe default — model output cannot inject markup or script. The one
- * exception is a literal `<br>`, converted to a break NODE in markdownBreaks.ts
- * rather than by letting HTML through. Links are
- * forced through noopener/noreferrer and limited to http(s)/mailto, so a
- * javascript: or data: URL in a response cannot become a live control.
+ * Presentation only — ConversationMessage.content keeps the stored text
+ * (already cleaned of [SOURCE | …] by the runtime). Citation markers [n]
+ * become quiet interactive marks that resolve against metadata.citations.
  */
-const SAFE_LINK = /^(https?:|mailto:)/i
 
-export function MarkdownMessage({ content }: { content: string }) {
+const SAFE_LINK = /^(https?:|mailto:)/i
+const CITE_HREF = /^#sai-cite-(\d+)$/
+/** Numeric citation not already a markdown link. */
+const BARE_CITE = /\[(\d+)\](?!\()/g
+/** Legacy / model leftovers the runtime should have stripped — belt and braces. */
+const INTERNAL_LEAK =
+  /\[(?:SOURCE|EVIDENCE|CLAIM|CONCEPT|CASE|PRINCIPLE)\s*\|\s*[^\]]*\]/gi
+
+function sanitizeLeaks(text: string): string {
+  return text.replace(INTERNAL_LEAK, '').replace(/[ \t]{2,}/g, ' ')
+}
+
+/** Turn bare [1] into markdown links the custom `a` renderer intercepts. */
+function injectCitationLinks(text: string): string {
+  return sanitizeLeaks(text).replace(BARE_CITE, '[$1](#sai-cite-$1)')
+}
+
+function byId(citations: Citation[] | undefined): Map<string, Citation> {
+  const map = new Map<string, Citation>()
+  for (const c of citations || []) {
+    const id = String(c.id || c.display_id || '')
+    if (id) map.set(id, c)
+  }
+  return map
+}
+
+export function MarkdownMessage({
+  content,
+  citations,
+}: {
+  content: string
+  citations?: Citation[]
+}) {
+  const catalog = byId(citations)
+  const prepared = injectCitationLinks(content || '')
+
+  const components: Components = {
+    pre({ children }) {
+      return <>{children}</>
+    },
+    code(props) {
+      const { className, children, ...rest } = props
+      const text = String(children).replace(/\n$/, '')
+      const match = /language-([\w+-]+)/.exec(className || '')
+      const isBlock = text.includes('\n') || Boolean(match)
+      if (!isBlock) {
+        return (
+          <code className="sai-prose__code" {...rest}>
+            {children}
+          </code>
+        )
+      }
+      return <CodeBlock code={text} language={match?.[1]} />
+    },
+    a({ href, children, ...rest }) {
+      const citeMatch = href ? CITE_HREF.exec(href) : null
+      if (citeMatch) {
+        const n = citeMatch[1]
+        return <CitationMark n={n} citation={catalog.get(n)} />
+      }
+      const safe = href && SAFE_LINK.test(href) ? href : undefined
+      return (
+        <a href={safe} target="_blank" rel="noopener noreferrer nofollow" {...rest}>
+          {children}
+        </a>
+      )
+    },
+    table({ children, ...rest }) {
+      return (
+        <div className="sai-prose__table-scroll">
+          <table {...rest}>{children}</table>
+        </div>
+      )
+    },
+  }
+
   return (
     <div className="sai-prose">
-      <ReactMarkdown
-        remarkPlugins={[remarkGfm, remarkLiteralBreaks]}
-        components={{
-          // remark hands block code to `code` inside a `pre`; CodeBlock brings
-          // its own surface, so the default wrapper is dropped to avoid
-          // <pre><div><pre> nesting.
-          pre({ children }) {
-            return <>{children}</>
-          },
-          code(props) {
-            const { className, children, ...rest } = props
-            const text = String(children).replace(/\n$/, '')
-            const match = /language-([\w+-]+)/.exec(className || '')
-            const isBlock = text.includes('\n') || Boolean(match)
-            if (!isBlock) {
-              return (
-                <code className="sai-prose__code" {...rest}>
-                  {children}
-                </code>
-              )
-            }
-            return <CodeBlock code={text} language={match?.[1]} />
-          },
-          a({ href, children, ...rest }) {
-            const safe = href && SAFE_LINK.test(href) ? href : undefined
-            return (
-              <a href={safe} target="_blank" rel="noopener noreferrer nofollow" {...rest}>
-                {children}
-              </a>
-            )
-          },
-          // A wide table scrolls inside itself; it must never widen the panel.
-          table({ children, ...rest }) {
-            return (
-              <div className="sai-prose__table-scroll">
-                <table {...rest}>{children}</table>
-              </div>
-            )
-          },
-        }}
-      >
-        {content}
+      <ReactMarkdown remarkPlugins={[remarkGfm, remarkLiteralBreaks]} components={components}>
+        {prepared}
       </ReactMarkdown>
+      {catalog.size > 0 ? (
+        <SourcesSummary citations={[...catalog.values()]} />
+      ) : null}
     </div>
+  )
+}
+
+/** Secondary end-of-answer list — does not replace claim-level marks. */
+function SourcesSummary({ citations }: { citations: Citation[] }) {
+  // Only show sources that were actually cited in the answer (catalog is
+  // already filtered to used citations by the runtime).
+  if (citations.length === 0) return null
+  return (
+    <aside className="sai-cite-summary" aria-label="Sources">
+      <p className="sai-cite-summary__label">Sources</p>
+      <ol>
+        {citations.map((c) => (
+          <li key={c.id || c.display_id}>
+            <span className="sai-cite-summary__n">[{c.id || c.display_id}]</span>{' '}
+            {c.title}
+          </li>
+        ))}
+      </ol>
+    </aside>
   )
 }

@@ -138,6 +138,21 @@ export type ConversationThread = {
   metadata?: Record<string, unknown>
 }
 
+export type Citation = {
+  id: string
+  display_id?: string
+  cite_id?: string
+  title: string
+  snippet?: string
+  source_type?: string
+  source_ref?: string | null
+  source_id?: string | null
+  url?: string | null
+  provider?: string | null
+  label?: string
+  object_id?: string | null
+}
+
 export type ConversationMessage = {
   id: string
   thread_id: string
@@ -146,7 +161,11 @@ export type ConversationMessage = {
   content: string
   created_at: string
   run_id?: string | null
-  metadata?: Record<string, unknown>
+  metadata?: Record<string, unknown> & {
+    truncated?: boolean
+    citations?: Citation[]
+    growth_receipt?: unknown
+  }
 }
 
 export type ConversationThreadDetail = ConversationThread & {
@@ -411,11 +430,24 @@ export type GrowthReceipt = {
   created: { id: string; kind: string; title: string; status: string }[]
 }
 
+export type GrowthHistoryItem = {
+  kind: 'strengthened' | 'challenged' | string
+  mark: string
+  summary: string
+  note?: string | null
+  rationale?: string | null
+  created_at?: string
+  origin?: string
+  run_id?: string | null
+  record_id?: string
+}
+
 export type KnowledgeCandidate = {
   id: string
   kind: string
   status: string
   title: string
+  display_title?: string
   created_at: string
   payload?: Record<string, unknown>
   provenance?: Record<string, unknown>
@@ -423,6 +455,11 @@ export type KnowledgeCandidate = {
   run_id?: string | null
   confidence?: number | null
   metadata?: Record<string, unknown>
+  /** Strengthen / challenge records attached to this Knowledge object. */
+  growth_history?: GrowthHistoryItem[]
+  recent_changes?: string
+  /** False for reinforcement / growth-event records — Confirm/Reject must not show. */
+  governable?: boolean
 }
 
 export type GrowthEvent = {
@@ -491,4 +528,42 @@ export async function runtimeRejectCandidate(
     { method: 'POST', body: JSON.stringify({ by: 'user', reason }) },
   )
   return data.candidate
+}
+
+// --- Live board (3D /map) ---------------------------------------------------
+
+/** The most recent runtime events. Order is not guaranteed: sort by sequence within a run. */
+export async function runtimeEvents(limit = 80): Promise<RuntimeEvent[]> {
+  const data = await fetchJson<{ ok: boolean; events: RuntimeEvent[] }>(`/v1/events?limit=${limit}`)
+  return data.events || []
+}
+
+export type LoopState = 'NOT_SEEN' | 'RUNNING' | 'STALE' | 'STOPPED'
+export type StoreState = 'OK' | 'DEGRADED' | 'OFF'
+
+export type SystemView = {
+  generated_at: string
+  runtime: {
+    state: 'UP'
+    pid: number | null
+    started_at: string | null
+    uptime_s: number | null
+    port: number | null
+    git_commit: string | null
+  }
+  loop: {
+    state: LoopState
+    pid?: number | null
+    ticks?: number | null
+    interval_s?: number
+    last_tick_at?: string
+    age_s?: number
+    active_universe?: string | null
+  }
+  stores: { id: string; state: StoreState; count: number }[]
+  growth: { enabled: boolean; last_event_at: string | null }
+}
+
+export async function runtimeSystem(): Promise<SystemView> {
+  return fetchJson('/v1/system')
 }

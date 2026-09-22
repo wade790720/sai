@@ -5,6 +5,7 @@ import {
   runtimeRejectCandidate,
   runtimeUniverse,
   type GrowthEvent,
+  type GrowthHistoryItem,
   type KnowledgeCandidate,
   type PersonalUniverseView,
 } from '../../lib/runtimeApi'
@@ -24,6 +25,10 @@ import './personal-universe.css'
  * - It does not make a candidate look like knowledge. Everything grown is
  *   outlined rather than filled, carries its status, and offers the two
  *   actions only a person may take.
+ *
+ * LIVING-003-LIVE-001 projection rule (defense in depth — API already filters):
+ *   Knowledge object ≠ Growth event ≠ Reinforcement record.
+ *   REINFORCEMENT / challenge-change rows never appear as Emerging nodes.
  */
 
 const COUNT_LABELS: [keyof PersonalUniverseView['totals'], string, string][] = [
@@ -33,6 +38,23 @@ const COUNT_LABELS: [keyof PersonalUniverseView['totals'], string, string][] = [
   ['concepts_strengthened', '↑', 'strengthened'],
   ['concepts_challenged', '↘', 'challenged'],
 ]
+
+/** Growth-event records must never render as Knowledge nodes. */
+function isEmergingKnowledgeNode(c: KnowledgeCandidate): boolean {
+  if (c.governable === false) return false
+  if (c.kind === 'REINFORCEMENT') return false
+  if (c.kind === 'EVIDENCE') {
+    const stance = String((c.payload || {}).stance || '').toUpperCase()
+    if (stance === 'CHALLENGES') return false
+  }
+  const title = (c.display_title || c.title || '').toLowerCase()
+  if (title.startsWith('reinforced:') || title.startsWith('challenged:')) return false
+  return c.status !== 'REJECTED'
+}
+
+function nodeLabel(c: KnowledgeCandidate): string {
+  return c.display_title || c.title
+}
 
 export function PersonalUniversePanel() {
   const [view, setView] = useState<PersonalUniverseView | null>(null)
@@ -79,13 +101,15 @@ export function PersonalUniversePanel() {
     [load],
   )
 
-  // Rejected candidates stay out of the emerging list: a thing the person
-  // turned down should not keep asking to be looked at.
+  // Rejected + growth-event records stay out of Emerging.
   const emerging = useMemo(
-    () => (view?.candidates || []).filter((c) => c.status !== 'REJECTED'),
+    () => (view?.candidates || []).filter(isEmergingKnowledgeNode),
     [view],
   )
-  const rejectedCount = (view?.candidates.length || 0) - emerging.length
+  const rejectedCount = useMemo(() => {
+    const all = view?.candidates || []
+    return all.filter((c) => c.status === 'REJECTED' && c.kind !== 'REINFORCEMENT').length
+  }, [view])
 
   if (error) {
     return (
@@ -147,7 +171,7 @@ export function PersonalUniversePanel() {
                     onClick={() => setSelected(c)}
                   >
                     <span className="sai-pu__node-dot" aria-hidden />
-                    <span className="sai-pu__node-title">{c.title}</span>
+                    <span className="sai-pu__node-title">{nodeLabel(c)}</span>
                     <span className="sai-pu__node-status">{c.status}</span>
                   </button>
                 </li>
@@ -218,13 +242,15 @@ function CandidateInspector({
   const provenance = (candidate.provenance || {}) as Record<string, unknown>
   const payload = (candidate.payload || {}) as Record<string, unknown>
   const terminal = candidate.status === 'CONFIRMED' || candidate.status === 'REJECTED'
+  const history = candidate.growth_history || []
+  const governable = candidate.governable !== false && candidate.kind !== 'REINFORCEMENT'
 
   return (
     <aside className="sai-pu__inspector">
       <header>
         <div>
           <p className="sai-pu__eyebrow">{candidate.kind}</p>
-          <h3>{candidate.title}</h3>
+          <h3>{nodeLabel(candidate)}</h3>
         </div>
         <button type="button" onClick={onClose} aria-label="關閉">
           ×
@@ -238,6 +264,12 @@ function CandidateInspector({
       <dl className="sai-pu__meta">
         <dt>狀態</dt>
         <dd>{candidate.status}</dd>
+        {candidate.recent_changes && (
+          <>
+            <dt>最近變化</dt>
+            <dd>{candidate.recent_changes}</dd>
+          </>
+        )}
         <dt>來源</dt>
         <dd>{String(provenance.origin || '—')}</dd>
         {candidate.run_id && (
@@ -262,7 +294,15 @@ function CandidateInspector({
         )}
       </dl>
 
-      {terminal ? (
+      {history.length > 0 && (
+        <GrowthHistoryList items={history} />
+      )}
+
+      {!governable ? (
+        <p className="sai-pu__muted">
+          這是既有知識的變化紀錄，不是獨立知識節點 — 無法確認或拒絕。
+        </p>
+      ) : terminal ? (
         <p className="sai-pu__muted">
           已由人決定，不能再改。修正請建立新的候選。
         </p>
@@ -290,5 +330,42 @@ function CandidateInspector({
         候選 ≠ 事實。Sai 提出了它，但沒有人確認過。
       </p>
     </aside>
+  )
+}
+
+function GrowthHistoryList({ items }: { items: GrowthHistoryItem[] }) {
+  return (
+    <div className="sai-pu__history">
+      <h4>成長歷程</h4>
+      <ul>
+        {items.map((item, i) => (
+          <li key={item.record_id || `${item.kind}-${i}`}>
+            <span className="sai-pu__mark">{item.mark}</span>
+            <div>
+              <p>
+                {item.kind === 'strengthened'
+                  ? '強化'
+                  : item.kind === 'challenged'
+                    ? '挑戰'
+                    : item.summary}
+                {item.created_at && (
+                  <span className="sai-pu__when">
+                    {' '}
+                    {item.created_at.slice(0, 16).replace('T', ' ')}
+                  </span>
+                )}
+              </p>
+              {item.note && <p className="sai-pu__desc">「{item.note}」</p>}
+              {item.rationale && !item.note && (
+                <p className="sai-pu__desc">{item.rationale}</p>
+              )}
+              {item.rationale && item.note && (
+                <p className="sai-pu__muted">強化理由：{item.rationale}</p>
+              )}
+            </div>
+          </li>
+        ))}
+      </ul>
+    </div>
   )
 }

@@ -54,6 +54,7 @@ from sai.cognition.capabilities import (
     ProvenanceOrigin,
 )
 from sai.cognition.growth import GrowthDelta, GrowthEvent
+from sai.cognition.projection import project_receipt_created
 from sai.models.schema import Capability, ModelRequest
 
 # Conservative per-pass bounds. A model producing thirty concepts from one
@@ -160,15 +161,9 @@ class GrowthOutcome:
         return {
             "delta": self.delta.model_dump(mode="json"),
             "event_id": self.event.id if self.event else None,
-            "created": [
-                {
-                    "id": c.id,
-                    "kind": c.kind.value,
-                    "title": c.title,
-                    "status": c.status,
-                }
-                for c in self.created
-            ],
+            # Knowledge nodes only — reinforcement/challenge records stay in
+            # the delta counts, never as duplicate "created" list items.
+            "created": project_receipt_created(list(self.created)),
         }
 
     def to_dict(self) -> dict[str, Any]:

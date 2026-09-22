@@ -7,6 +7,7 @@ import { breadcrumbFor, getScene, ROOT_SCENE_PATH } from '../../lib/sai-docs/sce
 import type { SceneLenses } from '../../lib/sai-docs/types'
 import { LanguageSwitcher } from '../../i18n/LanguageSwitcher'
 import { SceneMapLens } from './SceneMapLens'
+import { SceneBoardLens } from '../board3d/SceneBoardLens'
 import { SceneFlowLens } from './SceneFlowLens'
 import { SceneStatusLens } from './SceneStatusLens'
 import { SceneHistoryLens } from './SceneHistoryLens'
@@ -14,8 +15,14 @@ import { SceneInspector } from './SceneInspector'
 import { SourceViewer } from './SourceViewer'
 import { StatusBadge } from '../docs/components/StatusBadge'
 
-type LensId = keyof SceneLenses
-const LENS_ORDER: LensId[] = ['map', 'flow', 'status', 'history']
+// `board` is the 3D circuit board. It shows the live runtime, so it exists only
+// at the root scene - there is no runtime behind a child scene's docs.
+type LensId = keyof SceneLenses | 'board'
+const LENS_ORDER: LensId[] = ['board', 'map', 'flow', 'status', 'history']
+
+function hasLens(scene: { path: string; lenses: SceneLenses }, lens: LensId): boolean {
+  return lens === 'board' ? scene.path === ROOT_SCENE_PATH : Boolean(scene.lenses[lens])
+}
 
 function toUrl(path: string): string {
   return path === ROOT_SCENE_PATH ? '/map' : `/map/${path.slice(ROOT_SCENE_PATH.length + 1)}`
@@ -37,13 +44,13 @@ export function SceneExplorer() {
   const breadcrumb = useMemo(() => breadcrumbFor(currentPath), [currentPath])
 
   const [selectedId, setSelectedId] = useState<string | null>(null)
-  const [lens, setLens] = useState<LensId>('map')
+  const [lens, setLens] = useState<LensId>(currentPath === ROOT_SCENE_PATH ? 'board' : 'map')
   const [sourceOpen, setSourceOpen] = useState(false)
 
   useEffect(() => {
     setSelectedId(null)
     setSourceOpen(false)
-    if (scene && !scene.lenses[lens]) setLens('map')
+    if (scene && !hasLens(scene, lens)) setLens('map')
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [currentPath])
 
@@ -74,6 +81,7 @@ export function SceneExplorer() {
   }, [currentPath, selectedId, sourceOpen])
 
   const lensLabels: Record<LensId, string> = {
+    board: t('lens.board'),
     map: t('lens.map'),
     flow: t('lens.flow'),
     status: t('lens.status'),
@@ -110,7 +118,7 @@ export function SceneExplorer() {
 
         {scene && (
           <div className="scene-explorer__lenses" role="tablist" aria-label={t('lensAria')}>
-            {LENS_ORDER.filter((l) => scene.lenses[l]).map((l) => (
+            {LENS_ORDER.filter((l) => hasLens(scene, l)).map((l) => (
               <button
                 key={l}
                 type="button"
@@ -144,6 +152,9 @@ export function SceneExplorer() {
               <StatusBadge status={scene.status} />
             </div>
 
+            {lens === 'board' && (
+              <SceneBoardLens scene={scene} selectedId={selectedId} onSelect={setSelectedId} onEnter={goTo} />
+            )}
             {lens === 'map' && (
               <SceneMapLens scene={scene} selectedId={selectedId} onSelect={setSelectedId} onEnter={goTo} />
             )}

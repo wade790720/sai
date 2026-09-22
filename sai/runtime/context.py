@@ -6,6 +6,7 @@ from dataclasses import dataclass, field
 from typing import Any, Optional
 
 from sai.core.identity import SaiIdentity
+from sai.runtime.citations import build_citation_catalog, format_knowledge_for_prompt
 from sai.runtime.knowledge_retriever import KnowledgeRetriever, RetrievedKnowledgeItem
 from sai.runtime.candidate_recall import RecalledCandidate, format_candidates
 from sai.runtime.learning import LearnedMemoryItem, retrieve_learned_experience
@@ -21,6 +22,22 @@ DEFAULT_SYSTEM = (
     "State uncertainty when meaningful. "
     "Do not invent Universe or Agent activation. "
     "Do not expose private chain-of-thought."
+)
+
+# RUNTIME-CHAT-001.1: models often paste English em-dash cadence into zh-TW
+# ("這不是失敗——而是…"). Prefer natural Taiwanese punctuation; never rewrite
+# quoted source material.
+ZH_TW_PROSE_STYLE = (
+    "PROSE (zh-TW). When answering in Traditional Chinese, write natural "
+    "Taiwanese prose — concise, clear, not translated-English cadence. "
+    "Prefer commas、full stops、colons、semicolons、and parentheses as connectors. "
+    "Avoid habitual English em-dash / double-dash (——) constructions. "
+    "「——」is allowed only for genuine interruption, rhetorical pause, or "
+    "deliberate literary emphasis — not as a default clause joiner. "
+    "Prefer 「這不是失敗，而是……」 over 「這不是失敗——而是……」; "
+    "prefer 「真正重要的是：……」 over 「真正重要的事——……」. "
+    "Quoted source text must remain verbatim; do not rewrite quotations to "
+    "satisfy this style rule."
 )
 
 # REALUSE-CORR-001 B. Real usage: Sai wrote "這違反 Sai 的基本承諾" while talking
@@ -44,6 +61,9 @@ IDENTITY_CONTRACT = (
 # "CNBC interview 2024.02" — citation-shaped precision for sources it had never
 # retrieved. The rule is not "never cite"; it is that precision requires
 # provenance, and this runtime knows exactly what it retrieved.
+#
+# RUNTIME-CHAT-001: when sources ARE retrieved they carry stable [S1] ids.
+# Attribution is a marker after the claim — never [SOURCE | title] in prose.
 GROUNDING_NO_SOURCES = (
     "GROUNDING. No sources were retrieved for this request: what you know here "
     "comes from the model's pretrained knowledge, not from anything Sai looked "
@@ -62,14 +82,20 @@ GROUNDING_NO_SOURCES = (
 
 GROUNDING_WITH_SOURCES = (
     "GROUNDING. Sources were retrieved for this request and appear above with "
-    "their identifiers. Ground specific claims in those retrieved sources and "
-    "attribute them by what their provenance actually says. Precision requires "
-    "provenance: for anything NOT covered by a retrieved source, the same limit "
-    "applies — no invented episode numbers, publication dates or verbatim quotes, "
-    "and do not imply you searched or browsed the web during this request, "
-    "because you have no such ability. Keep the two apart: make it clear which "
-    "claims come from the retrieved sources and which are your own recollection "
-    "or inference."
+    "stable citation ids such as [S1], [S2]. Answer in natural prose. When a "
+    "specific claim is directly supported by a retrieved item, place that item's "
+    "id immediately after the claim (example: …成功路徑。 [S1]). Multiple sources "
+    "may support one claim: [S1][S3]. "
+    "Do NOT weave internal type-pipe source brackets or source titles into "
+    "sentence grammar (no 「根據 [type | title]」). Do not invent citation ids. "
+    "Do not cite Candidate Knowledge or Learned Experience as [S#] — those are "
+    "not retrieved sources. Do not attach a citation to your own synthesis or "
+    "inference merely because related sources are present; a citation means "
+    "that source supports that claim. "
+    "Precision requires provenance: for anything NOT covered by a retrieved "
+    "source, the same limit applies — no invented episode numbers, publication "
+    "dates or verbatim quotes, and do not imply you searched or browsed the web "
+    "during this request, because you have no such ability."
 )
 
 
@@ -87,6 +113,9 @@ class AssembledContext:
     knowledge_sources_used: list[str] = field(default_factory=list)
     knowledge_types_used: list[str] = field(default_factory=list)
     knowledge_basis: list[dict] = field(default_factory=list)
+    # RUNTIME-CHAT-001: stable [S1] catalog for this turn — presentation layer
+    # over the same retrieved items as knowledge_basis (not a second store).
+    citation_catalog: list[dict] = field(default_factory=list)
     # Learned Experience refs — {id, kind, status} only, never full memory
     # body (MVP-004 §17). Kept as its own field, same discipline as
     # knowledge_used, never merged into personal_context_ids/knowledge_used.
@@ -150,6 +179,7 @@ class ContextAssembler:
             f"Mode: {self.identity.active_mode}. "
             f"Principles: {principles}.\n"
             f"{IDENTITY_CONTRACT}\n"
+            f"{ZH_TW_PROSE_STYLE}\n"
             f"{grounding}"
         )
 
@@ -175,16 +205,28 @@ class ContextAssembler:
         return "\n".join(lines)
 
     def _format_knowledge(self, items: list[RetrievedKnowledgeItem]) -> str:
-        if not items:
-            return ""
-        lines = [
-            "Workspace Knowledge (bounded evidence you have access to — distinct from "
-            "your own general knowledge; when you use it, say things like "
-            '"根據你提供的資料..." rather than presenting it as something you already knew):'
-        ]
-        for item in items:
-            lines.append(f"[{item.type} | {item.title}] {item.excerpt}")
-        return "\n".join(lines)
+        """Deprecated shape kept for callers — prefer catalog formatting."""
+        catalog = self._catalog_for(items)
+        return format_knowledge_for_prompt(catalog)
+
+    def _catalog_for(self, items: list[RetrievedKnowledgeItem]) -> list[dict]:
+        uri_by_source: dict[str, Optional[str]] = {}
+        kind_by_source: dict[str, Optional[str]] = {}
+        store = getattr(self.knowledge_retriever, "store", None) if self.knowledge_retriever else None
+        if store is not None and items:
+            try:
+                for bundle in store.list_bundles(scope_id=self.workspace_id):
+                    for source in bundle.sources:
+                        uri_by_source[source.id] = getattr(source, "uri", None)
+                        kind = getattr(source, "source_kind", None)
+                        kind_by_source[source.id] = (
+                            kind.value if hasattr(kind, "value") else str(kind) if kind else None
+                        )
+            except Exception:  # noqa: BLE001 — URI enrichment must not break retrieval
+                pass
+        return build_citation_catalog(
+            items, uri_by_source=uri_by_source, kind_by_source=kind_by_source
+        )
 
     def _format_learned_experience(self, items: list[LearnedMemoryItem]) -> str:
         if not items:
@@ -236,7 +278,11 @@ class ContextAssembler:
                 explicit_ids=explicit_ids,
                 explicit_refs=explicit_refs,
             )
-        kn_block = self._format_knowledge(kn_items)
+        kn_block = ""
+        citation_catalog: list[dict] = []
+        if kn_items:
+            citation_catalog = self._catalog_for(kn_items)
+            kn_block = format_knowledge_for_prompt(citation_catalog)
         if kn_block:
             blocks.append(kn_block)
 
@@ -276,9 +322,20 @@ class ContextAssembler:
             knowledge_sources_used=sorted({i.source_id for i in kn_items if i.source_id}),
             knowledge_types_used=[i.type for i in kn_items],
             knowledge_basis=[
-                {"object_id": i.object_id, "source_id": i.source_id, "type": i.type, "title": i.title}
-                for i in kn_items
+                {
+                    "object_id": i.object_id,
+                    "source_id": i.source_id,
+                    "type": i.type,
+                    "title": i.title,
+                    "cite_id": citation_catalog[idx]["cite_id"] if idx < len(citation_catalog) else None,
+                    "display_id": citation_catalog[idx]["display_id"]
+                    if idx < len(citation_catalog)
+                    else None,
+                    "excerpt": i.excerpt,
+                }
+                for idx, i in enumerate(kn_items)
             ],
+            citation_catalog=citation_catalog,
             memory_used=[i.to_ref() for i in learned_items],
             candidates_used=[i.to_ref() for i in candidate_items],
         )

@@ -1,5 +1,5 @@
 {
-  "last_updated": "2026-09-18T14:00:00+08:00",
+  "last_updated": "2026-09-22T02:00:00+08:00",
   "spec_version": "0.3",
   "phase": "Sai v0.1 — LIVING UNIVERSE v0.1. Mode: REAL-USAGE / CONTROLLED EXPANSION. LIVING-001 established the Personal Universe and a six-verb cognitive plane; LIVING-002A/002C connected Notion, YouTube and NotebookLM as sources, each ending at STAGING with honest provenance; LIVING-003 connects both ends. Sai now proposes Knowledge Candidates from completed conversations and from sources a human activated, writes them only through the plane, counts only what was actually written, recalls them in their own clearly-unconfirmed prompt block, and shows them in a live Personal Universe with human confirm/reject. Sai may evolve its cognitive state; it still has NO capability that reaches code, git, prompts, provider configuration, policy or deployment. Google Drive remains deferred.",
   "label": "IMPLEMENTATION STATE (not live runtime telemetry)",
@@ -88,7 +88,7 @@
     "sai-core-conversation-loop": {
       "status": "verified",
       "maturity": "VERIFIED (mock/local development fallback)",
-      "note": "RUNTIME-002 SaiCore: SaiRequest→ContextAssembler→ModelRouter→SaiResponse; CLI + stdlib HTTP /v1; cloud path same code — UNVERIFIED_EXTERNAL while credits exhausted The HTTP seam now treats a client hanging up as routine rather than fatal: _json() and handle_one_request() swallow ConnectionAborted/Reset/BrokenPipe and close the socket quietly. The UI polls /v1/status several times a second while a run is in flight and aborts those on navigation, which previously surfaced as an unhandled ConnectionAbortedError (WinError 10053) that killed the whole runtime process."
+      "note": "RUNTIME-002 SaiCore: SaiRequest→ContextAssembler→ModelRouter→SaiResponse; CLI + stdlib HTTP /v1. RUNTIME-CHAT-001: retrieved Workspace Knowledge is labeled [S1]… in the prompt; answers use claim-level [n] markers; response.metadata.citations reuses knowledge_basis (no duplicate provenance store); leaked [SOURCE | title] is stripped before transcript/UI. Chat UI renders quiet line-aligned markers + source preview (001.1: baseline alignment, not math superscript). ZH_TW_PROSE_STYLE discourages habitual —— em-dash cadence without rewriting quoted sources. Cloud path UNVERIFIED_EXTERNAL while credits exhausted. HTTP seam swallows client hangups as routine."
     },
     "sai-core-runtime-state": {
       "status": "verified",
@@ -425,7 +425,7 @@
     "knowledge-growth": {
       "status": "verified",
       "maturity": "IMPLEMENTED",
-      "note": "LIVING-003. sai/cognition/growth_engine.py + sai/runtime/growth_service.py. The model proposes; CognitivePlane writes; GrowthDelta counts only writes that returned, so a refused or malformed proposal cannot inflate it. 'No durable change' is the expected result of an ordinary turn and shows no receipt. Bounds 5/8/8/5/5 per pass, 12k input characters. ASSISTANT_INFERENCE may raise a Concept but may never become Evidence. Two transcript variants of one video share one independence key, so they cannot corroborate each other. STAGING never grows — activation is the gate. A growth failure never breaks the conversation or undoes an activation. Kill switch: config/sai.yaml growth.enabled."
+      "note": "LIVING-003 + LIVING-003-LIVE-001. sai/cognition/growth_engine.py + sai/runtime/growth_service.py + sai/cognition/projection.py. The model proposes; CognitivePlane writes; GrowthDelta counts only writes that returned. LIVE-001 projection: Knowledge objects are nodes; Growth events describe changes; REINFORCEMENT/challenge-change records stay in the append-only store and in GrowthDelta/GrowthEvent but are never Emerging nodes — inspector attaches them as growth_history on the target. Bounds 5/8/8/5/5, 12k input chars. ASSISTANT_INFERENCE may raise a Concept but never Evidence. STAGING never grows. Kill switch: config/sai.yaml growth.enabled."
     },
     "candidate-recall": {
       "status": "verified",
@@ -435,7 +435,7 @@
     "personal-universe-ui": {
       "status": "verified",
       "maturity": "IMPLEMENTED",
-      "note": "LIVING-003. ui/src/features/knowledge-universe/PersonalUniversePanel.tsx plus a growth receipt under each Sai answer. Reads the runtime because the 3D scene is generated at build time. Root is Personal Universe; the three seed galaxies are inside it. Candidate = outlined dot, confirmed = filled, rejected = hidden. Human confirm/reject in the node inspector. No XP, levels, streaks or percentages."
+      "note": "LIVING-003 + LIVING-003-LIVE-001. ui/src/features/knowledge-universe/PersonalUniversePanel.tsx plus a growth receipt under each Sai answer. Reads the runtime because the 3D scene is generated at build time. Root is Personal Universe; the three seed galaxies are inside it. Candidate = outlined dot, confirmed = filled, rejected = hidden. Human confirm/reject in the node inspector. Projection rule (sai/cognition/projection.py): Knowledge objects are nodes; Growth events describe changes to nodes; REINFORCEMENT / challenge-change records must not be projected as independent Emerging nodes — they attach as growth_history on the target. No XP, levels, streaks or percentages."
     },
     "provider-control-center": {
       "status": "verified",
@@ -446,6 +446,16 @@
       "status": "verified",
       "maturity": "IMPLEMENTED",
       "note": "RUNTIME-SETTINGS-002. sai/models/errors.py classifies every provider HTTP failure from the native code first, the message second, the status last (AllocationQuota.FreeTierOnly on 403 is QUOTA_EXHAUSTED, not AUTH_FAILED). The router records an attempt chain per request and names the first real failure as the root cause instead of the first unconfigured provider. Bounded per-route cooldowns (sai/models/route_health.py, in memory) skip known-failing routes with no network call: live, a turn went from 3161 ms to ~650 ms with Anthropic and OpenAI out of credit."
+    },
+    "live-board": {
+      "status": "verified",
+      "maturity": "IMPLEMENTED",
+      "note": "MAP-3D-001. /map opens on a 3D circuit board (three.js via react-three-fiber). Left to right is one request: connector, request, context, capability, router, a column of model engines in fallback order, response, output. Chips light while a real run passes through them; packets ride the copper between stages. Order and outcome come from /v1/events; pacing is the board's, because a whole run is often under a second. A failed engine stays red, a fallback answer turns the response chip amber. Steady LEDs come from /v1/system (runtime, background loop, five stores) and /v1/providers (engine health). The docs architecture floats above as a separate glass layer (slider): it is the plan, coloured by implementation status, and never lights from runtime events - the runtime's real stages are not the docs' nodes and mapping them would be invented. 'Replay last run' plays the previous run again from its events. WebGL missing -> the 2D map."
+    },
+    "loop-heartbeat": {
+      "status": "verified",
+      "maturity": "IMPLEMENTED",
+      "note": "The background loop (sai run --loop) writes data/runtime/loop.json each tick; the runtime reads its age. RUNNING / STALE (3 missed ticks, 10 s floor) / STOPPED (clean exit) / NOT_SEEN. Never probes the pid: on Windows os.kill(pid, 0) terminates the process. Only a continuous loop reports - a one-shot 'sai run' must not overwrite it."
     }
   },
   "universes": {
@@ -632,7 +642,8 @@
     "Tool-calling / agency loop - CognitivePlane.describe() is the seam a future loop would build its tool list from; no loop exists",
     "Growth UI - GrowthDelta and GrowthEvent exist and are queryable; no dashboard was built (LIVING-001 §8)",
     "Multi-user / SaaS (OAuth, billing, tenant admin, multi-user UI) - identity triple prepared so it stays additive; deliberately NOT built",
-    "Automatic Galaxy promotion - proposal contract exists, promotion requires human approval"
+    "Automatic Galaxy promotion - proposal contract exists, promotion requires human approval",
+    "Live events for knowledge growth and source imports - the board shows the conversation flow only; growth flashes once when a pass completes (MAP-3D-001)"
   ],
   "next_priorities": [
     "A future Adjustment Proposal executor (turning APPROVED -> APPLIED with an actual source/config/routing change) is a deliberate, separate future decision — no MVP stage built any such seam; do not begin without explicit direction",

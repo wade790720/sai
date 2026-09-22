@@ -3,6 +3,7 @@
   "subtitle": "Semantic zoom · structural scenes",
   "lensAria": "Lens",
   "lens": {
+    "board": "BOARD",
     "map": "MAP",
     "flow": "FLOW",
     "status": "STATUS",

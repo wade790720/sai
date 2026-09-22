@@ -254,7 +254,12 @@ def test_response_metadata_exposes_knowledge_basis(tmp_path: Path):
     resp = core.handle(SaiRequest(input=f"what do you know about {word}"))
     basis = resp.metadata["knowledge_basis"]
     assert basis
-    assert set(basis[0].keys()) == {"object_id", "source_id", "type", "title"}
+    required = {"object_id", "source_id", "type", "title"}
+    assert required <= set(basis[0].keys())
+    # RUNTIME-CHAT-001: cite_id/display_id/excerpt are presentation overlays
+    # on the same basis — never a second provenance store.
+    assert "cite_id" in basis[0]
+    assert basis[0]["cite_id"].startswith("S")
 
 
 # 17. search/import/activation API or equivalent works.

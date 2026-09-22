@@ -94,6 +94,77 @@ def get_core() -> SaiCore:
     return _CORE
 
 
+def _store_state(stats: dict[str, Any], *, count_key: str) -> dict[str, Any]:
+    """One store's health from the stats it already reports. `OFF` = not
+    persisting, `DEGRADED` = it skipped lines or failed writes."""
+    persistent = bool(stats.get("persistent", True))
+    bad = int(stats.get("skipped_lines") or 0) + int(stats.get("write_errors") or 0)
+    state = "OFF" if not persistent else ("DEGRADED" if bad else "OK")
+    return {"state": state, "count": int(stats.get(count_key) or 0)}
+
+
+def _system_view(core: SaiCore) -> dict[str, Any]:
+    """What the 3D board shows about the processes and stores behind Sai.
+
+    Assembled from stats the runtime already keeps - it starts no work, so a
+    poll every few seconds costs a handful of dict reads.
+    """
+    from datetime import datetime, timezone
+
+    from sai.runtime.heartbeat import read_loop_status
+
+    st = core.safe_status()
+    ident = dict(st.get("runtime_identity") or {})
+    started = ident.get("started_at")
+    uptime = None
+    try:
+        uptime = round((datetime.now(timezone.utc) - datetime.fromisoformat(str(started))).total_seconds())
+    except (TypeError, ValueError):
+        pass
+
+    hist = dict(st.get("runtime_history") or {})
+    events_state = "DEGRADED" if hist.get("write_errors") or hist.get("history_persistence_degraded") else "OK"
+    stores = [
+        {"id": "conversations", **_store_state(st.get("conversations") or {}, count_key="messages")},
+        {"id": "memory", **_store_state(st.get("memory_store") or {}, count_key="records")},
+        {"id": "personal", **_store_state(st.get("personal_context") or {}, count_key="active_items")},
+        {"id": "knowledge", **_store_state(st.get("workspace_knowledge") or {}, count_key="bundles")},
+        {"id": "events", "state": events_state, "count": int(hist.get("runs_indexed") or 0)},
+    ]
+
+    growth = core.growth
+    candidates = 0
+    last_growth = None
+    try:
+        candidates = len(growth.list_candidates())
+        recent = growth.recent_events(1)
+        last_growth = (recent[0].get("recorded_at") if recent else None)
+    except Exception:  # noqa: BLE001 - a store hiccup must not blank the board
+        pass
+    stores.append(
+        {
+            "id": "candidates",
+            "state": "OK" if growth.enabled else "OFF",
+            "count": candidates,
+        }
+    )
+
+    return {
+        "generated_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+        "runtime": {
+            "state": "UP",
+            "pid": ident.get("pid"),
+            "started_at": started,
+            "uptime_s": uptime,
+            "port": _BOUND_PORT,
+            "git_commit": ident.get("git_commit"),
+        },
+        "loop": read_loop_status(),
+        "stores": stores,
+        "growth": {"enabled": bool(growth.enabled), "last_event_at": last_growth},
+    }
+
+
 def reset_core() -> None:
     """Drop SaiCore so the next request rebuilds ModelRouter with fresh secrets."""
     global _CORE
@@ -211,6 +282,10 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
 
         if path == "/v1/providers":
             self._json(200, {"ok": True, **scrub_secrets(control_view(core.router))})
+            return
+
+        if path == "/v1/system":
+            self._json(200, {"ok": True, **_system_view(core)})
             return
 
         if path in ("/v1/events", "/events"):
@@ -347,7 +422,7 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
                     },
                     "growth_enabled": core.growth.enabled,
                     "totals": core.growth.totals(),
-                    "candidates": core.growth.list_candidates(limit=200),
+                    "candidates": core.growth.list_knowledge_nodes(limit=200),
                 },
             )
             return

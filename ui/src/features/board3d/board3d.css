@@ -1,0 +1,495 @@
+/* 3D circuit board (/map). Colour carries runtime meaning and nothing else:
+   teal = passing through, green = steady ok, amber = fell back, red = failed. */
+
+.b3d {
+  position: relative;
+  flex: 1;
+  min-height: 460px;
+  border: 1px solid var(--sai-hairline);
+  border-radius: 14px;
+  overflow: hidden;
+  background: #050808;
+  font-family: var(--sai-font);
+  color: var(--sai-text);
+}
+
+.b3d__canvas {
+  position: absolute !important;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+}
+
+.b3d__fallback {
+  margin: 0 0 8px;
+  font-size: 12px;
+  color: var(--sai-sem-attention);
+}
+
+/* ---- panels ---------------------------------------------------------- */
+
+.b3d__panel {
+  position: absolute;
+  z-index: 30;
+  padding: 10px 12px;
+  border: 1px solid var(--sai-hairline-strong);
+  border-radius: 10px;
+  background: rgba(7, 10, 11, 0.78);
+  backdrop-filter: blur(8px);
+  font-size: 12px;
+}
+
+.b3d__muted {
+  color: var(--sai-muted);
+}
+
+.b3d__status {
+  top: 12px;
+  left: 12px;
+  right: 12px;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px 18px;
+}
+
+.b3d__status-main {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  min-width: 0;
+}
+
+.b3d__status strong {
+  font-size: 13px;
+  font-weight: 560;
+}
+
+.b3d__procs {
+  display: flex;
+  gap: 14px;
+  color: var(--sai-text-secondary);
+  font-size: 11.5px;
+}
+
+.b3d__procs span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.b3d__dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--sai-muted);
+}
+
+.b3d__dot.is-live {
+  background: var(--sai-accent);
+  box-shadow: 0 0 10px var(--sai-accent);
+  animation: b3d-pulse 1.1s ease-in-out infinite;
+}
+
+.b3d__dot.is-replay {
+  background: var(--sai-sem-cognition);
+  animation: b3d-pulse 1.1s ease-in-out infinite;
+}
+
+.b3d__dot.is-down {
+  background: var(--sai-sem-critical);
+}
+
+@keyframes b3d-pulse {
+  50% {
+    opacity: 0.35;
+  }
+}
+
+.b3d__btn {
+  padding: 4px 10px;
+  border: 1px solid var(--sai-hairline-strong);
+  border-radius: 6px;
+  background: transparent;
+  color: var(--sai-text-secondary);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.b3d__btn:hover:not(:disabled) {
+  border-color: rgba(87, 211, 196, 0.45);
+  color: var(--sai-accent-soft);
+}
+
+.b3d__btn:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+/* ---- LEDs ------------------------------------------------------------ */
+
+.b3d__led {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  flex: none;
+  border-radius: 2px;
+  background: #3a403f;
+}
+
+.b3d__led.is-ok {
+  background: #6fae8f;
+}
+.b3d__led.is-warn,
+.b3d__led.is-degraded {
+  background: #c9a26a;
+}
+.b3d__led.is-bad,
+.b3d__led.is-failed {
+  background: #b46a6a;
+}
+.b3d__led.is-active {
+  background: #bff5ec;
+  box-shadow: 0 0 8px #57d3c4;
+}
+.b3d__led.is-done {
+  background: #57d3c4;
+}
+.b3d__led.is-idle {
+  background: #2f5a55;
+}
+
+/* ---- stage list ------------------------------------------------------ */
+
+.b3d__stages {
+  top: 76px;
+  left: 12px;
+  width: 210px;
+  max-height: calc(100% - 190px);
+  overflow: auto;
+}
+
+.b3d__stages h3,
+.b3d__eyebrow {
+  margin: 0 0 6px;
+  font-family: var(--sai-mono);
+  font-size: 10px;
+  font-weight: 500;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--sai-muted);
+}
+
+.b3d__stages ol {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.b3d__row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 5px 6px;
+  border: 0;
+  border-left: 1px solid transparent;
+  background: transparent;
+  color: var(--sai-text-secondary);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.b3d__row:hover,
+.b3d__row.is-open {
+  background: rgba(255, 255, 255, 0.04);
+  border-left-color: var(--sai-accent);
+}
+
+.b3d__row span {
+  flex: 1;
+}
+
+.b3d__row em {
+  font-style: normal;
+  font-family: var(--sai-mono);
+  font-size: 10px;
+  color: var(--sai-muted);
+}
+
+.b3d__row.is-active {
+  color: var(--sai-text);
+}
+.b3d__row.is-active em {
+  color: var(--sai-accent-soft);
+}
+.b3d__row.is-failed em {
+  color: var(--sai-sem-critical);
+}
+.b3d__row.is-degraded em {
+  color: var(--sai-sem-attention);
+}
+
+.b3d__engines {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding: 2px 0 6px 21px;
+}
+
+.b3d__pill {
+  padding: 1px 7px;
+  border: 1px solid var(--sai-hairline-strong);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--sai-text-secondary);
+  font: inherit;
+  font-size: 10.5px;
+  cursor: pointer;
+}
+.b3d__pill.is-active {
+  border-color: var(--sai-accent);
+  color: var(--sai-accent-soft);
+}
+.b3d__pill.is-done {
+  border-color: rgba(87, 211, 196, 0.4);
+}
+.b3d__pill.is-failed {
+  border-color: rgba(180, 106, 106, 0.6);
+  color: #d9a3a3;
+}
+.b3d__pill.is-degraded {
+  border-color: rgba(201, 162, 106, 0.6);
+  color: var(--sai-sem-attention);
+}
+
+/* ---- detail ---------------------------------------------------------- */
+
+.b3d__detail {
+  top: 76px;
+  right: 12px;
+  width: 288px;
+  max-height: calc(100% - 190px);
+  overflow: auto;
+}
+
+.b3d__detail header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.b3d__detail h3 {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 520;
+}
+
+.b3d__detail header button {
+  border: 0;
+  background: transparent;
+  color: var(--sai-muted);
+  font-size: 18px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.b3d__desc {
+  margin: 8px 0 0;
+  line-height: 1.55;
+  color: var(--sai-text-secondary);
+}
+
+.b3d__meta {
+  margin: 10px 0 0;
+}
+
+.b3d__meta div {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 3px 0;
+  border-top: 1px solid var(--sai-hairline);
+}
+
+.b3d__meta dt {
+  color: var(--sai-muted);
+}
+
+.b3d__meta dd {
+  margin: 0;
+  font-family: var(--sai-mono);
+  font-size: 11px;
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+
+.b3d__native {
+  margin: 8px 0 0;
+  padding: 6px 8px;
+  border-left: 1px solid var(--sai-hairline-strong);
+  color: var(--sai-text-secondary);
+  font-size: 11px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.b3d__link {
+  display: inline-block;
+  margin-top: 10px;
+  color: var(--sai-accent);
+  text-decoration: none;
+}
+
+/* ---- bottom bar ------------------------------------------------------ */
+
+.b3d__bar {
+  left: 12px;
+  right: 12px;
+  bottom: 30px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 20px;
+}
+
+.b3d__group {
+  display: flex;
+  gap: 6px;
+}
+
+.b3d__slider,
+.b3d__check {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--sai-text-secondary);
+}
+
+.b3d__slider input {
+  width: 120px;
+  accent-color: var(--sai-accent);
+}
+
+.b3d__legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  margin-left: auto;
+  color: var(--sai-muted);
+  font-size: 11px;
+}
+
+.b3d__legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.b3d__foot {
+  position: absolute;
+  z-index: 30;
+  left: 16px;
+  right: 16px;
+  bottom: 8px;
+  margin: 0;
+  font-size: 10.5px;
+  color: var(--sai-muted);
+  pointer-events: none;
+}
+
+/* ---- in-scene labels (drei <Html>) ----------------------------------- */
+
+.b3d-tag {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 2px 7px 3px;
+  border: 1px solid rgba(87, 211, 196, 0.16);
+  border-radius: 4px;
+  background: rgba(5, 8, 8, 0.72);
+  color: var(--sai-text-secondary);
+  font-size: 11px;
+  line-height: 1.25;
+  white-space: nowrap;
+  user-select: none;
+  transition:
+    color 220ms,
+    border-color 220ms;
+}
+
+.b3d-tag.is-compact {
+  padding: 1px 5px;
+  border-color: transparent;
+  background: rgba(5, 8, 8, 0.55);
+  font-size: 10px;
+}
+
+.b3d-tag em {
+  font-style: normal;
+  font-family: var(--sai-mono);
+  font-size: 9.5px;
+  color: var(--sai-muted);
+}
+
+.b3d-tag.is-active {
+  color: #dffaf5;
+  border-color: var(--sai-accent);
+}
+.b3d-tag.is-done {
+  color: var(--sai-accent-soft);
+  border-color: rgba(87, 211, 196, 0.45);
+}
+.b3d-tag.is-failed {
+  color: #e4b0b0;
+  border-color: rgba(180, 106, 106, 0.7);
+}
+.b3d-tag.is-degraded {
+  color: var(--sai-sem-attention);
+  border-color: rgba(201, 162, 106, 0.7);
+}
+.b3d-tag.is-selected {
+  border-color: #fff;
+  color: #fff;
+}
+
+.b3d-tag.is-blueprint {
+  border-color: color-mix(in srgb, var(--tag-accent, #7c93ff) 55%, transparent);
+  background: rgba(8, 10, 22, 0.7);
+  color: var(--sai-text);
+}
+.b3d-tag.is-blueprint.is-planned {
+  border-style: dashed;
+  color: var(--sai-muted);
+}
+
+.b3d-cap {
+  font-family: var(--sai-mono);
+  font-size: 9.5px;
+  letter-spacing: 0.1em;
+  color: rgba(155, 229, 218, 0.38);
+  white-space: nowrap;
+  user-select: none;
+}
+
+@media (max-width: 900px) {
+  .b3d__stages {
+    display: none;
+  }
+  .b3d__legend {
+    margin-left: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .b3d__dot.is-live,
+  .b3d__dot.is-replay {
+    animation: none;
+  }
+}

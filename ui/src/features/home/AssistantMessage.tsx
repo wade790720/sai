@@ -7,7 +7,7 @@ import { MarkdownMessage } from './MarkdownMessage'
 import { copyText } from './copyText'
 import { WhyPanel } from './WhyPanel'
 import type { ConversationMode } from './conversationMode'
-import type { GrowthReceipt as Receipt } from '../../lib/runtimeApi'
+import type { Citation, GrowthReceipt as Receipt } from '../../lib/runtimeApi'
 import type { StreamMessage } from './types'
 
 /**
@@ -48,7 +48,14 @@ export function AssistantMessage({
 
   return (
     <div className="sai-msg sai-msg--sai">
-      <MarkdownMessage content={message.content} />
+      <MarkdownMessage
+        content={message.content}
+        citations={
+          Array.isArray(message.metadata?.citations)
+            ? (message.metadata.citations as Citation[])
+            : undefined
+        }
+      />
 
       {/* REALUSE-CORR-001 A: the model ran out of output budget mid-answer.
           One quiet line — the reader needs to know the answer stopped rather
