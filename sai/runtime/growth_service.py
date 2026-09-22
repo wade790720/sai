@@ -46,6 +46,7 @@ from sai.cognition.projection import (
 )
 from sai.cognition.universe import PersonalUniverse, UniverseRef
 from sai.knowledge.workspace_store import WorkspaceKnowledgeStore
+from sai.runtime.domain_formation import DomainFormationService
 from sai.paths import load_sai_config
 from sai.runtime.candidate_recall import (
     DEDUP_MIN_SCORE,
@@ -89,6 +90,7 @@ class GrowthService:
         enabled: Optional[bool] = None,
         persist: bool = False,
         model: Optional[str] = None,
+        domain_formation: Optional[DomainFormationService] = None,
     ) -> None:
         self.ref = UniverseRef.for_workspace(workspace_id)
         self.candidates = (
@@ -98,6 +100,11 @@ class GrowthService:
         self.knowledge = knowledge
         self.router = router
         self.model = model
+        # WORLD-001B: optional — None means "no domain formation wired in
+        # yet", identical in spirit to self.knowledge/self.growth being
+        # optional above (behaviour-identical to pre-WORLD-001B for any
+        # existing caller that does not pass one).
+        self.domain_formation = domain_formation
         self.enabled = growth_enabled_from_config() if enabled is None else bool(enabled)
         # LIVING-003-LIVE-003B: one lock per ingestion run_id, held across the
         # whole "already grown? -> maybe extract -> record" sequence in
@@ -214,7 +221,7 @@ class GrowthService:
                     already_grown=True,
                     no_change_reason=f"already grown for run_id={run_id} (event {existing.id})",
                 )
-            return self.run(
+            outcome = self.run(
                 GrowthInput(
                     origin=GrowthOrigin.ACTIVATED_SOURCE,
                     reference=run_id,
@@ -226,6 +233,14 @@ class GrowthService:
                     title=title,
                 )
             )
+            # WORLD-001B: deterministic, zero-extra-model-call domain signals
+            # from the CONCEPT candidates this pass just created — never a
+            # rescan of the raw source text (see domain_formation.py's own
+            # docstring). None means "not wired in" — a no-op, same as
+            # self.knowledge being None elsewhere in this class.
+            if self.domain_formation is not None:
+                self.domain_formation.evaluate_source_growth(outcome, source_ref=source_ref, run_id=run_id)
+            return outcome
 
     # -- reading ------------------------------------------------------------
 

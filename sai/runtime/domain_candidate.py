@@ -1,0 +1,362 @@
+"""Domain Candidate — WORLD-001B.
+
+A Domain Signal (WORLD-001A) says "this topic was relevant to one turn." A
+Domain Candidate says something stronger but still provisional: "this area
+has become meaningfully recurrent or explicitly important in THIS user's
+world" — never "objectively true category," never a permanent Galaxy.
+
+    DOMAIN CANDIDATE != GALAXY
+    FORMED           != CONFIRMED
+    PROVISIONAL       is the only lifecycle formation ever reaches automatically
+
+`sai.cognition.capabilities.CognitivePlane.propose_galaxy_promotion` already
+exists and is deliberately NOT reused here: it requires `concept_refs` that
+are already known Knowledge Concepts in the universe, and its payload shape
+(`proposed_galaxy_id`) is a later-stage, Knowledge-graph-specific promotion.
+A Domain Candidate is broader and earlier — it can be supported by Self
+items, Knowledge, Domain Signals or source-growth, alone or mixed, before
+any of that is Knowledge-graph material. WORLD-001C/D own the later question
+of whether a confirmed Domain ever becomes a Galaxy Promotion candidate.
+
+Same append-only JSONL discipline as every other store in sai.runtime.
+No numeric confidence score anywhere — signal strength is interpretable
+support-kind counts and distinct observation refs, never a fabricated
+percentage.
+"""
+
+from __future__ import annotations
+
+import json
+import threading
+import unicodedata
+from dataclasses import asdict, dataclass, field, replace
+from datetime import datetime, timezone
+from enum import Enum
+from pathlib import Path
+from typing import Any, Optional
+from uuid import uuid4
+
+from sai.cognition.universe import DEFAULT_OWNER_ID, universe_id_for_workspace
+from sai.errors import PersistenceError
+from sai.jsonl_store import read_jsonl_safe
+from sai.models.secrets import scrub_secrets
+from sai.paths import get_sai_root
+from sai.vocabulary import CANDIDATE_STATUS, DEFAULT_WORKSPACE_ID, REJECTED_STATUS
+
+
+def _utcnow() -> str:
+    return datetime.now(timezone.utc).isoformat(timespec="seconds")
+
+
+def new_domain_id() -> str:
+    return f"dom_{uuid4().hex[:12]}"
+
+
+def normalize_label(label: str) -> str:
+    """Conservative identity: Unicode NFKC, lowercase, whitespace/punctuation
+    collapsed. Exact match only — no embeddings, no fuzzy/semantic merge.
+    "Software Development" and "Development" normalize to two DIFFERENT
+    strings on purpose; only an explicit alias/governance relation (not built
+    in v0.1) may ever treat them as the same candidate."""
+    text = unicodedata.normalize("NFKC", str(label or ""))
+    return " ".join(text.strip().lower().split())
+
+
+class SupportKind(str, Enum):
+    """Interpretable signal-strength classes — never collapsed into a score."""
+
+    EXPLICIT_USER_NAMED = "EXPLICIT_USER_NAMED"
+    DURABLE_SELF_SUPPORT = "DURABLE_SELF_SUPPORT"
+    DURABLE_KNOWLEDGE_SUPPORT = "DURABLE_KNOWLEDGE_SUPPORT"
+    INFERRED_CONVERSATION_SIGNAL = "INFERRED_CONVERSATION_SIGNAL"
+    SOURCE_GROUNDED_SIGNAL = "SOURCE_GROUNDED_SIGNAL"
+
+
+@dataclass
+class DomainCandidate:
+    id: str = field(default_factory=new_domain_id)
+    workspace_id: str = DEFAULT_WORKSPACE_ID
+    label: str = ""
+    normalized_label: str = ""
+    aliases: list[str] = field(default_factory=list)
+    lifecycle: str = CANDIDATE_STATUS  # CANDIDATE(=PROVISIONAL)/CONFIRMED/REJECTED — governance is WORLD-001D
+    created_at: str = field(default_factory=_utcnow)
+    updated_at: str = field(default_factory=_utcnow)
+    last_observed_at: str = field(default_factory=_utcnow)
+    observation_count: int = 0
+    explicit_user_named: bool = False
+    supporting_signal_ids: list[str] = field(default_factory=list)
+    supporting_self_refs: list[str] = field(default_factory=list)
+    supporting_knowledge_refs: list[str] = field(default_factory=list)
+    supporting_source_refs: list[str] = field(default_factory=list)
+    #: Distinct provider:external_id keys — KNOWLEDGE-TRUST-001 independence
+    #: semantics: two transcript variants of one video are ONE group here.
+    independence_groups: list[str] = field(default_factory=list)
+    #: run_id / thread_id refs, deduplicated — "distinct observation" count.
+    observation_refs: list[str] = field(default_factory=list)
+    formation_reason: str = ""
+    #: {SupportKind.value: count} — inspectable "why does Sai think this is a domain".
+    origin_mix: dict[str, int] = field(default_factory=dict)
+    description: Optional[str] = None
+    suggested_parent_label: Optional[str] = None
+    related_domain_labels: list[str] = field(default_factory=list)
+    metadata: dict[str, Any] = field(default_factory=dict)
+
+    def to_safe_dict(self) -> dict[str, Any]:
+        data = asdict(self)
+        data["owner_id"] = DEFAULT_OWNER_ID
+        data["universe_id"] = universe_id_for_workspace(self.workspace_id)
+        return scrub_secrets(data)
+
+
+_REQUIRED_FIELDS = ("id", "label", "created_at", "updated_at")
+
+
+def _row_to_candidate(row: dict[str, Any]) -> Optional[DomainCandidate]:
+    if not all(k in row for k in _REQUIRED_FIELDS):
+        return None
+    try:
+        return DomainCandidate(
+            id=str(row["id"]),
+            workspace_id=str(row.get("workspace_id") or DEFAULT_WORKSPACE_ID),
+            label=str(row["label"]),
+            normalized_label=str(row.get("normalized_label") or normalize_label(row["label"])),
+            aliases=list(row.get("aliases") or []),
+            lifecycle=str(row.get("lifecycle") or CANDIDATE_STATUS),
+            created_at=str(row["created_at"]),
+            updated_at=str(row["updated_at"]),
+            last_observed_at=str(row.get("last_observed_at") or row["updated_at"]),
+            observation_count=int(row.get("observation_count") or 0),
+            explicit_user_named=bool(row.get("explicit_user_named")),
+            supporting_signal_ids=list(row.get("supporting_signal_ids") or []),
+            supporting_self_refs=list(row.get("supporting_self_refs") or []),
+            supporting_knowledge_refs=list(row.get("supporting_knowledge_refs") or []),
+            supporting_source_refs=list(row.get("supporting_source_refs") or []),
+            independence_groups=list(row.get("independence_groups") or []),
+            observation_refs=list(row.get("observation_refs") or []),
+            formation_reason=str(row.get("formation_reason") or ""),
+            origin_mix=dict(row.get("origin_mix") or {}),
+            description=row.get("description"),
+            suggested_parent_label=row.get("suggested_parent_label"),
+            related_domain_labels=list(row.get("related_domain_labels") or []),
+            metadata=dict(row.get("metadata") or {}),
+        )
+    except Exception:  # noqa: BLE001 — a structurally-odd row is skipped, not fatal
+        return None
+
+
+@dataclass
+class DomainObservation:
+    """One thing supporting a label becoming a Domain Candidate."""
+
+    support_kind: SupportKind
+    #: A distinct identity for THIS observation — a run_id/thread_id, a
+    #: PersonalContextItem id, a KnowledgeCandidate id, or an independence
+    #: key. Two observations with the same ref never count as two.
+    observation_ref: str
+    reason: str = ""
+    explicit_user_named: bool = False
+    self_ref: Optional[str] = None
+    knowledge_ref: Optional[str] = None
+    signal_id: Optional[str] = None
+    independence_key: Optional[str] = None
+
+
+class DomainCandidateStore:
+    """Append-only JSONL, same contract as every other sai.runtime store."""
+
+    def __init__(self, *, persist: bool = True, persist_dir: Optional[Path] = None) -> None:
+        self._lock = threading.Lock()
+        self._persist = persist
+        self._persist_dir = persist_dir
+        self._current: dict[str, DomainCandidate] = {}
+        self._order: list[str] = []
+        self._load_stats = {"total_lines": 0, "valid_lines": 0, "skipped_lines": 0}
+        if self._persist:
+            self._load_existing()
+
+    def _dir(self) -> Path:
+        path = self._persist_dir if self._persist_dir is not None else get_sai_root() / "data" / "world"
+        path.mkdir(parents=True, exist_ok=True)
+        return path
+
+    def _file(self) -> Path:
+        return self._dir() / "domain_candidates.jsonl"
+
+    def _load_existing(self) -> None:
+        rows, stats = read_jsonl_safe(self._file())
+        parse_skipped = 0
+        with self._lock:
+            for row in rows:
+                candidate = _row_to_candidate(row)
+                if candidate is None:
+                    parse_skipped += 1
+                    continue
+                if candidate.id not in self._current:
+                    self._order.append(candidate.id)
+                self._current[candidate.id] = candidate
+            self._load_stats = {
+                "total_lines": stats["total_lines"],
+                "valid_lines": stats["valid_lines"],
+                "skipped_lines": stats["skipped_lines"] + parse_skipped,
+            }
+
+    def _append_and_index(self, candidate: DomainCandidate) -> DomainCandidate:
+        if self._persist:
+            try:
+                line = json.dumps(candidate.to_safe_dict(), ensure_ascii=False, default=str)
+                with self._file().open("a", encoding="utf-8") as f:
+                    f.write(line + "\n")
+            except Exception as exc:  # noqa: BLE001
+                raise PersistenceError(
+                    subsystem="domain_candidate_store",
+                    operation="append",
+                    path_category="world_domain_candidates",
+                    cause=exc,
+                ) from exc
+        with self._lock:
+            if candidate.id not in self._current:
+                self._order.append(candidate.id)
+            self._current[candidate.id] = candidate
+        return candidate
+
+    def get(self, candidate_id: str) -> Optional[DomainCandidate]:
+        with self._lock:
+            return self._current.get(candidate_id)
+
+    def list_active(self, *, workspace_id: Optional[str] = None, limit: int = 200) -> list[DomainCandidate]:
+        with self._lock:
+            items = [c for c in self._current.values() if c.lifecycle != REJECTED_STATUS]
+        if workspace_id:
+            items = [c for c in items if c.workspace_id == workspace_id]
+        items.sort(key=lambda c: c.updated_at, reverse=True)
+        return items[:limit]
+
+    def list_all(self, *, workspace_id: Optional[str] = None, limit: int = 500) -> list[DomainCandidate]:
+        with self._lock:
+            items = list(self._current.values())
+        if workspace_id:
+            items = [c for c in items if c.workspace_id == workspace_id]
+        items.sort(key=lambda c: c.updated_at, reverse=True)
+        return items[:limit]
+
+    def _find_by_normalized_label(
+        self, *, workspace_id: str, normalized_label: str, include_rejected: bool = True
+    ) -> Optional[DomainCandidate]:
+        with self._lock:
+            candidates = [
+                c
+                for c in self._current.values()
+                if c.workspace_id == workspace_id and c.normalized_label == normalized_label
+            ]
+        if not include_rejected:
+            candidates = [c for c in candidates if c.lifecycle != REJECTED_STATUS]
+        return candidates[0] if candidates else None
+
+    def was_rejected(self, *, workspace_id: str, label: str) -> bool:
+        existing = self._find_by_normalized_label(
+            workspace_id=workspace_id, normalized_label=normalize_label(label)
+        )
+        return existing is not None and existing.lifecycle == REJECTED_STATUS
+
+    def form_or_reinforce(
+        self, *, workspace_id: str, label: str, observation: DomainObservation
+    ) -> Optional[DomainCandidate]:
+        """The one write path formation policy calls once it has decided a
+        label qualifies. Returns None when a REJECTED candidate already owns
+        this exact normalized label — WORLD-001B rule 5: a rejected Domain
+        Candidate is never silently recreated from the same evidence. No
+        re-propose seam exists in v0.1, so this is a hard, permanent block
+        per this normalized label, not a retry policy."""
+        norm = normalize_label(label)
+        existing = self._find_by_normalized_label(workspace_id=workspace_id, normalized_label=norm)
+        if existing is not None and existing.lifecycle == REJECTED_STATUS:
+            return None
+
+        if existing is not None:
+            return self._append_and_index(self._merge(existing, observation))
+
+        return self._append_and_index(self._new(workspace_id=workspace_id, label=label, observation=observation))
+
+    def _new(self, *, workspace_id: str, label: str, observation: DomainObservation) -> DomainCandidate:
+        now = _utcnow()
+        candidate = DomainCandidate(
+            workspace_id=workspace_id,
+            label=label,
+            normalized_label=normalize_label(label),
+            lifecycle=CANDIDATE_STATUS,
+            created_at=now,
+            updated_at=now,
+            last_observed_at=now,
+            explicit_user_named=observation.explicit_user_named,
+            formation_reason=observation.reason,
+        )
+        return self._merge(candidate, observation)
+
+    def _merge(self, candidate: DomainCandidate, observation: DomainObservation) -> DomainCandidate:
+        signal_ids = list(candidate.supporting_signal_ids)
+        self_refs = list(candidate.supporting_self_refs)
+        knowledge_refs = list(candidate.supporting_knowledge_refs)
+        source_refs = list(candidate.supporting_source_refs)
+        independence = list(candidate.independence_groups)
+        obs_refs = list(candidate.observation_refs)
+        origin_mix = dict(candidate.origin_mix)
+
+        if observation.signal_id and observation.signal_id not in signal_ids:
+            signal_ids.append(observation.signal_id)
+        if observation.self_ref and observation.self_ref not in self_refs:
+            self_refs.append(observation.self_ref)
+        if observation.knowledge_ref and observation.knowledge_ref not in knowledge_refs:
+            knowledge_refs.append(observation.knowledge_ref)
+        if observation.independence_key:
+            if observation.independence_key not in source_refs:
+                source_refs.append(observation.independence_key)
+            if observation.independence_key not in independence:
+                independence.append(observation.independence_key)
+        if observation.observation_ref not in obs_refs:
+            obs_refs.append(observation.observation_ref)
+
+        origin_mix[observation.support_kind.value] = origin_mix.get(observation.support_kind.value, 0) + 1
+
+        return replace(
+            candidate,
+            updated_at=_utcnow(),
+            last_observed_at=_utcnow(),
+            explicit_user_named=candidate.explicit_user_named or observation.explicit_user_named,
+            supporting_signal_ids=signal_ids,
+            supporting_self_refs=self_refs,
+            supporting_knowledge_refs=knowledge_refs,
+            supporting_source_refs=source_refs,
+            independence_groups=independence,
+            observation_refs=obs_refs,
+            observation_count=len(obs_refs),
+            origin_mix=origin_mix,
+            formation_reason=observation.reason or candidate.formation_reason,
+        )
+
+    def reject(self, candidate_id: str, *, reason: str = "") -> Optional[DomainCandidate]:
+        old = self.get(candidate_id)
+        if old is None:
+            return None
+        meta = dict(old.metadata)
+        if reason:
+            meta["rejection_reason"] = reason
+        return self._append_and_index(replace(old, lifecycle=REJECTED_STATUS, updated_at=_utcnow(), metadata=meta))
+
+    def stats(self) -> dict[str, Any]:
+        with self._lock:
+            return {
+                "persistent": self._persist,
+                "candidates": len(self._current),
+                **self._load_stats,
+            }
+
+
+__all__ = [
+    "DomainCandidate",
+    "DomainCandidateStore",
+    "DomainObservation",
+    "SupportKind",
+    "normalize_label",
+    "new_domain_id",
+]

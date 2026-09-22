@@ -64,6 +64,12 @@ class DomainSignal:
     #: How many turns have produced this same (workspace, normalized label)
     #: signal — repetition strengthens the signal without creating a Domain.
     observed_count: int = 1
+    #: WORLD-001B. Distinct provider:external_id keys backing this label —
+    #: empty for a conversation-only signal. KNOWLEDGE-TRUST-001 independence
+    #: semantics apply: two transcript variants of one video contribute the
+    #: SAME key here, so this list's length is the independent-source count,
+    #: never the mention count.
+    independence_keys: list[str] = field(default_factory=list)
     metadata: dict[str, Any] = field(default_factory=dict)
 
     def to_safe_dict(self) -> dict[str, Any]:
@@ -87,6 +93,7 @@ def _row_to_signal(row: dict[str, Any]) -> Optional[DomainSignal]:
             updated_at=str(row["updated_at"]),
             source_run_ids=list(row.get("source_run_ids") or []),
             observed_count=int(row.get("observed_count") or 1),
+            independence_keys=list(row.get("independence_keys") or []),
             metadata=dict(row.get("metadata") or {}),
         )
     except Exception:  # noqa: BLE001 — a structurally-odd row is skipped, not fatal
@@ -162,6 +169,16 @@ class DomainSignalStore:
                     return signal
         return None
 
+    def get(self, signal_id: str) -> Optional[DomainSignal]:
+        with self._lock:
+            return self._current.get(signal_id)
+
+    def find_by_label(self, *, workspace_id: str, label: str) -> Optional[DomainSignal]:
+        """WORLD-001B: re-fetch a signal's current (post-record) state by
+        label — used right after PersonalWorldRouter.route() to decide
+        formation from up-to-date observed_count/source_run_ids."""
+        return self._find(workspace_id=workspace_id, normalized_label=_normalize_label(label))
+
     def record(
         self,
         *,
@@ -170,17 +187,30 @@ class DomainSignalStore:
         origin: str = INFERRED,
         reason: str = "",
         run_id: Optional[str] = None,
+        independence_key: Optional[str] = None,
     ) -> DomainSignal:
         """Record one occurrence. A repeat of the same (workspace, label)
         strengthens the existing signal (observed_count, reason, run_ids)
-        rather than creating a second row for the same domain."""
+        rather than creating a second row for the same domain.
+
+        `independence_key` (WORLD-001B) is set only for source-grounded
+        signals — a provider:external_id key. Two transcript variants of one
+        video pass the SAME key, so independence_keys' length is always the
+        independent-source count, never the mention count. When set,
+        `run_id` is deliberately NOT added to source_run_ids: that field
+        stays a pure "distinct conversation turn" count, kept orthogonal to
+        source independence so formation policy can tell "two conversation
+        turns" apart from "one source activation" without conflating them."""
         label = str(label or "").strip()
         norm = _normalize_label(label)
         existing = self._find(workspace_id=workspace_id, normalized_label=norm) if norm else None
         if existing is not None:
             run_ids = list(existing.source_run_ids)
-            if run_id and run_id not in run_ids:
+            if run_id and not independence_key and run_id not in run_ids:
                 run_ids.append(run_id)
+            independence_keys = list(existing.independence_keys)
+            if independence_key and independence_key not in independence_keys:
+                independence_keys.append(independence_key)
             # USER_NAMED is stronger signal than INFERRED — an explicit naming
             # upgrades a previously-inferred signal, never the reverse.
             new_origin = USER_NAMED if USER_NAMED in (existing.origin, origin) else INFERRED
@@ -191,6 +221,7 @@ class DomainSignalStore:
                     reason=reason or existing.reason,
                     updated_at=_utcnow(),
                     source_run_ids=run_ids,
+                    independence_keys=independence_keys,
                     observed_count=existing.observed_count + 1,
                 )
             )
@@ -200,7 +231,8 @@ class DomainSignalStore:
                 label=label,
                 origin=origin,
                 reason=reason,
-                source_run_ids=[run_id] if run_id else [],
+                source_run_ids=[run_id] if (run_id and not independence_key) else [],
+                independence_keys=[independence_key] if independence_key else [],
             )
         )
 

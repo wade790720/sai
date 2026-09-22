@@ -66,7 +66,7 @@
       "id": "OQ-012",
       "topic": "relationship between Universe isolation and Knowledge domain galaxies",
       "status": "OPEN",
-      "note": "Universes remain specialist runtime domains; Knowledge domains are navigation galaxies. Integration details TBD."
+      "note": "Universes remain specialist runtime domains; Knowledge domains are navigation galaxies. Integration details TBD. WORLD-001B (ADR-035) added a THIRD, separate concept — DomainCandidate, a user-specific Personal World area formed from Self/Knowledge/DomainSignal/source support — deliberately not a Universe and not a Galaxy; whether/how a confirmed one ever becomes a Galaxy is left open, not decided by WORLD-001B."
     },
     {
       "id": "OQ-013",

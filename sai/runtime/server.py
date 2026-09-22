@@ -413,6 +413,7 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
         if path in ("/v1/world", "/world"):
             self_items = core.personal_context.list_active(workspace_id=core.workspace_id)
             signals = core.world.domain_signals.list_recent(workspace_id=core.workspace_id)
+            domains = core.domain_candidates.list_active(workspace_id=core.workspace_id)
             self._json(
                 200,
                 {
@@ -420,6 +421,7 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
                     "enabled": core.world.enabled,
                     "self_items": [i.to_safe_dict() for i in self_items],
                     "domain_signals": [s.to_safe_dict() for s in signals],
+                    "domain_candidates": [d.to_safe_dict() for d in domains],
                 },
             )
             return
@@ -430,6 +432,31 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
                 200,
                 {"ok": True, "count": len(signals), "signals": [s.to_safe_dict() for s in signals]},
             )
+            return
+
+        # WORLD-001B — DomainCandidates: PROVISIONAL, never a Galaxy, never
+        # auto-confirmed. ?all=1 includes REJECTED rows for audit.
+        if path in ("/v1/world/domains", "/world/domains"):
+            include_all = (qs.get("all") or ["0"])[0] == "1"
+            domains = (
+                core.domain_candidates.list_all(workspace_id=core.workspace_id)
+                if include_all
+                else core.domain_candidates.list_active(workspace_id=core.workspace_id)
+            )
+            self._json(
+                200,
+                {"ok": True, "count": len(domains), "domains": [d.to_safe_dict() for d in domains]},
+            )
+            return
+
+        if path.startswith("/v1/world/domains/") or path.startswith("/world/domains/"):
+            prefix = "/v1/world/domains/" if path.startswith("/v1/world/domains/") else "/world/domains/"
+            domain_id = path[len(prefix):]
+            domain = core.domain_candidates.get(domain_id)
+            if domain is None:
+                self._json(404, {"ok": False, "error": "not_found"})
+            else:
+                self._json(200, {"ok": True, "domain": domain.to_safe_dict()})
             return
 
         # --- Live Knowledge Growth (LIVING-003) ----------------------------
@@ -912,6 +939,19 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
                 self._json(500, {"ok": False, "error": str(exc), "durable": False})
             return
 
+        if path.startswith("/v1/world/domains/") or path.startswith("/world/domains/"):
+            prefix = "/v1/world/domains/" if path.startswith("/v1/world/domains/") else "/world/domains/"
+            domain_id = path[len(prefix):]
+            if not data.get("reject"):
+                self._json(400, {"ok": False, "error": "only {reject: true} is supported in WORLD-001B"})
+                return
+            domain = core.domain_candidates.reject(domain_id, reason=str(data.get("reason") or ""))
+            if domain is None:
+                self._json(404, {"ok": False, "error": "not_found"})
+            else:
+                self._json(200, {"ok": True, "domain": domain.to_safe_dict()})
+            return
+
         if path.startswith("/v1/memory/") or path.startswith("/memory/"):
             prefix = "/v1/memory/" if path.startswith("/v1/memory/") else "/memory/"
             item_id = path[len(prefix):]
@@ -1042,7 +1082,8 @@ def serve(host: str = "127.0.0.1", port: int = 8787, *, prefer_mock: bool = Fals
         "GET|POST /v1/conversations  GET|PATCH /v1/conversations/{id}  "
         "GET /v1/conversations/{id}/messages  POST /v1/conversations/{id}/open  "
         "DELETE /v1/conversations/{id}  GET /v1/home  "
-        "GET /v1/world  GET /v1/world/domain-signals"
+        "GET /v1/world  GET /v1/world/domain-signals  "
+        "GET /v1/world/domains  GET /v1/world/domains/{id}  PATCH /v1/world/domains/{id}"
     )
     try:
         httpd.serve_forever()
