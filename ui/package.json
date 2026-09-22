@@ -14,7 +14,8 @@
     "lint": "oxlint",
     "preview": "vite preview",
     "check:board": "node scripts/check-board-engine.mjs",
-    "check:knowledge-merge": "node scripts/check-knowledge-merge.mjs"
+    "check:knowledge-merge": "node scripts/check-knowledge-merge.mjs",
+    "check:world-explain": "node scripts/check-world-explain.mjs"
   },
   "dependencies": {
     "@react-three/drei": "^10.7.8",

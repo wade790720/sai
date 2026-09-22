@@ -598,6 +598,67 @@ export async function runtimeRejectCandidate(
   return data.candidate
 }
 
+// --- Personal World governance (WORLD-001D) — human actions only -----------
+
+export async function runtimeConfirmSelfItem(id: string): Promise<SelfItemView> {
+  const data = await fetchJson<{ ok: boolean; item: SelfItemView }>(
+    `/v1/context/${encodeURIComponent(id)}`,
+    { method: 'PATCH', body: JSON.stringify({ confirm: true }) },
+  )
+  return data.item
+}
+
+export async function runtimeRejectSelfItem(id: string, reason = ''): Promise<SelfItemView> {
+  const data = await fetchJson<{ ok: boolean; item: SelfItemView }>(
+    `/v1/context/${encodeURIComponent(id)}`,
+    { method: 'PATCH', body: JSON.stringify({ reject: true, reason }) },
+  )
+  return data.item
+}
+
+export async function runtimeConfirmDomain(id: string): Promise<DomainCandidateView> {
+  const data = await fetchJson<{ ok: boolean; domain: DomainCandidateView }>(
+    `/v1/world/domains/${encodeURIComponent(id)}`,
+    { method: 'PATCH', body: JSON.stringify({ confirm: true }) },
+  )
+  return data.domain
+}
+
+export async function runtimeRejectDomain(id: string, reason = ''): Promise<DomainCandidateView> {
+  const data = await fetchJson<{ ok: boolean; domain: DomainCandidateView }>(
+    `/v1/world/domains/${encodeURIComponent(id)}`,
+    { method: 'PATCH', body: JSON.stringify({ reject: true, reason }) },
+  )
+  return data.domain
+}
+
+export async function runtimeRenameDomain(id: string, label: string): Promise<DomainCandidateView> {
+  const data = await fetchJson<{ ok: boolean; domain: DomainCandidateView }>(
+    `/v1/world/domains/${encodeURIComponent(id)}`,
+    { method: 'PATCH', body: JSON.stringify({ rename: label }) },
+  )
+  return data.domain
+}
+
+export async function runtimeAttachPlacement(
+  knowledgeRef: string,
+  domainRef: string,
+): Promise<DomainPlacementView> {
+  const data = await fetchJson<{ ok: boolean; placement: DomainPlacementView }>('/v1/world/placements', {
+    method: 'POST',
+    body: JSON.stringify({ knowledge_ref: knowledgeRef, domain_ref: domainRef }),
+  })
+  return data.placement
+}
+
+export async function runtimeDetachPlacement(id: string, reason = ''): Promise<DomainPlacementView> {
+  const data = await fetchJson<{ ok: boolean; placement: DomainPlacementView }>(
+    `/v1/world/placements/${encodeURIComponent(id)}`,
+    { method: 'PATCH', body: JSON.stringify({ detach: true, reason }) },
+  )
+  return data.placement
+}
+
 // --- Live board (3D /map) ---------------------------------------------------
 
 /** The most recent runtime events. Order is not guaranteed: sort by sequence within a run. */

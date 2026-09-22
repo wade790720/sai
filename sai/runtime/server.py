@@ -894,6 +894,40 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
             self._json(200, {"ok": True, "conversation_turns": 0})
             return
 
+        # WORLD-001D — manual placement (attach). Human action only: both
+        # ends must already exist and be currently active/non-rejected in
+        # this workspace before a placement is written — no raw attach onto
+        # a dangling or rejected id.
+        if path in ("/v1/world/placements", "/world/placements"):
+            knowledge_ref = str(data.get("knowledge_ref") or "").strip()
+            domain_ref = str(data.get("domain_ref") or "").strip()
+            if not knowledge_ref or not domain_ref:
+                self._json(400, {"ok": False, "error": "knowledge_ref and domain_ref are required"})
+                return
+            domain = core.domain_candidates.get(domain_ref)
+            if domain is None or domain.workspace_id != core.workspace_id or domain.lifecycle == "REJECTED":
+                self._json(404, {"ok": False, "error": "domain_ref not found or not active"})
+                return
+            knowledge = core.growth.get_candidate(knowledge_ref)
+            if knowledge is None:
+                self._json(404, {"ok": False, "error": "knowledge_ref not found"})
+                return
+            if knowledge.get("status") == "REJECTED":
+                self._json(404, {"ok": False, "error": "knowledge_ref is rejected"})
+                return
+            try:
+                placement = core.domain_placements.attach(
+                    workspace_id=core.workspace_id,
+                    knowledge_ref=knowledge_ref,
+                    domain_ref=domain_ref,
+                    reason=str(data.get("reason") or ""),
+                )
+            except PersistenceError as exc:
+                self._json(500, {"ok": False, "error": str(exc), "durable": False})
+                return
+            self._json(200, {"ok": True, "placement": placement.to_safe_dict()})
+            return
+
         if path in ("/v1/providers/keys", "/providers/keys"):
             # Accept { openai, anthropic, kimi, llama4 } or env-name keys
             result = save_keys({str(k): str(v) for k, v in data.items() if v is not None})
@@ -923,11 +957,18 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
             prefix = "/v1/context/" if path.startswith("/v1/context/") else "/context/"
             item_id = path[len(prefix):]
             try:
-                # WORLD-001A: {"reject": true} is governance (a human said
-                # this Self item is wrong), a distinct operation from an edit
-                # — never routed through update_supersede.
+                # WORLD-001A/D: {"reject": true} / {"confirm": true} are
+                # governance (a human judged this Self item), distinct from
+                # an edit — never routed through update_supersede.
                 if data.get("reject"):
                     item = core.personal_context.reject(item_id, reason=str(data.get("reason") or ""))
+                    if item is None:
+                        self._json(404, {"ok": False, "error": "not_found"})
+                        return
+                    self._json(200, {"ok": True, "item": item.to_safe_dict()})
+                    return
+                if data.get("confirm"):
+                    item = core.personal_context.confirm(item_id)
                     if item is None:
                         self._json(404, {"ok": False, "error": "not_found"})
                         return
@@ -950,14 +991,41 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
         if path.startswith("/v1/world/domains/") or path.startswith("/world/domains/"):
             prefix = "/v1/world/domains/" if path.startswith("/v1/world/domains/") else "/world/domains/"
             domain_id = path[len(prefix):]
-            if not data.get("reject"):
-                self._json(400, {"ok": False, "error": "only {reject: true} is supported in WORLD-001B"})
+            # WORLD-001D: confirm/rename join WORLD-001B's reject. Exactly
+            # one action per call — no combined/implicit patching.
+            if data.get("reject"):
+                domain = core.domain_candidates.reject(domain_id, reason=str(data.get("reason") or ""))
+            elif data.get("confirm"):
+                domain = core.domain_candidates.confirm(domain_id)
+            elif data.get("rename"):
+                try:
+                    domain = core.domain_candidates.rename(domain_id, new_label=str(data.get("rename")))
+                except ValueError as exc:
+                    self._json(409, {"ok": False, "error": str(exc)})
+                    return
+            else:
+                self._json(400, {"ok": False, "error": "expected one of {reject: true}, {confirm: true}, {rename: '...'}"})
                 return
-            domain = core.domain_candidates.reject(domain_id, reason=str(data.get("reason") or ""))
             if domain is None:
                 self._json(404, {"ok": False, "error": "not_found"})
             else:
                 self._json(200, {"ok": True, "domain": domain.to_safe_dict()})
+            return
+
+        # WORLD-001D — placement detach. Hides it from the active graph
+        # (world_graph.py's REJECTED filter), never deletes the Knowledge or
+        # Domain, never erases the row's own observation history.
+        if path.startswith("/v1/world/placements/") or path.startswith("/world/placements/"):
+            prefix = "/v1/world/placements/" if path.startswith("/v1/world/placements/") else "/world/placements/"
+            placement_id = path[len(prefix):]
+            if not data.get("detach"):
+                self._json(400, {"ok": False, "error": "only {detach: true} is supported"})
+                return
+            placement = core.domain_placements.detach(placement_id, reason=str(data.get("reason") or ""))
+            if placement is None:
+                self._json(404, {"ok": False, "error": "not_found"})
+            else:
+                self._json(200, {"ok": True, "placement": placement.to_safe_dict()})
             return
 
         if path.startswith("/v1/memory/") or path.startswith("/memory/"):
@@ -1092,7 +1160,7 @@ def serve(host: str = "127.0.0.1", port: int = 8787, *, prefer_mock: bool = Fals
         "DELETE /v1/conversations/{id}  GET /v1/home  "
         "GET /v1/world  GET /v1/world/domain-signals  "
         "GET /v1/world/domains  GET /v1/world/domains/{id}  PATCH /v1/world/domains/{id}  "
-        "GET /v1/world/graph"
+        "GET /v1/world/graph  POST /v1/world/placements  PATCH /v1/world/placements/{id}"
     )
     try:
         httpd.serve_forever()

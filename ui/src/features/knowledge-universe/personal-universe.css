@@ -12,6 +12,13 @@
   background: var(--sai-surface-1);
   color: var(--sai-text);
   font-family: var(--sai-font);
+  /* WORLD-001D fix: .ku-shell is overflow:hidden by design (it owns the 3D
+     canvas's fixed viewport), so this panel — which now holds Self + Domain
+     + Knowledge sections and can genuinely outgrow the available height —
+     must scroll internally rather than getting silently clipped with no way
+     back. Bounded so .ku-body (the 3D canvas) always keeps real space. */
+  max-height: 46vh;
+  overflow-y: auto;
 }
 
 .sai-pu__eyebrow {
@@ -359,7 +366,159 @@
   margin: 2px 0 0;
 }
 
+/* --- WORLD-001D: Self / Domains / empty-world / placement UX ------------ */
+
+.sai-pu__galaxy.is-self {
+  border-color: rgba(199, 214, 218, 0.35);
+  color: var(--sai-text-secondary);
+}
+
+.sai-pu__empty-world {
+  margin: 4px 0 18px;
+  padding: 14px 16px;
+  border: 1px solid var(--sai-hairline);
+  background: var(--sai-surface-2);
+}
+
+.sai-pu__empty-world p {
+  margin: 0 0 6px;
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--sai-text-secondary);
+}
+
+.sai-pu__empty-world p:last-child {
+  margin-bottom: 0;
+}
+
+.sai-pu__section {
+  margin: 0 0 20px;
+}
+
+.sai-pu__section h3 {
+  margin: 0 0 8px;
+  font-size: 12.5px;
+  font-weight: 560;
+  color: var(--sai-text-secondary);
+}
+
+.sai-pu__list--chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.sai-pu__list--chips .sai-pu__node {
+  width: auto;
+  border: 1px solid var(--sai-hairline-strong);
+  padding: 5px 10px;
+}
+
+.sai-pu__self-category {
+  font-family: var(--sai-mono);
+  font-size: 10px;
+  color: var(--sai-muted);
+  text-transform: uppercase;
+}
+
+/* --- placements (attach/detach) ------------------------------------------ */
+
+.sai-pu__placements {
+  margin: 14px 0 0;
+}
+
+.sai-pu__placements h4 {
+  margin: 0 0 6px;
+  font-size: 12px;
+  font-weight: 560;
+  color: var(--sai-text-secondary);
+}
+
+.sai-pu__placements ul {
+  list-style: none;
+  margin: 0 0 8px;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.sai-pu__placements li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 6px 10px;
+  padding: 6px 8px;
+  border: 1px solid var(--sai-hairline);
+}
+
+.sai-pu__placement-label {
+  font-size: 12.5px;
+  font-weight: 560;
+}
+
+.sai-pu__placement-why {
+  flex: 1 1 100%;
+  margin: 0 !important;
+}
+
+.sai-pu__placements li button {
+  padding: 3px 10px;
+  border: 1px solid var(--sai-hairline-strong);
+  background: transparent;
+  color: var(--sai-muted);
+  font: inherit;
+  font-size: 11.5px;
+  cursor: pointer;
+}
+
+.sai-pu__attach {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.sai-pu__attach select {
+  flex: 1;
+  padding: 6px 8px;
+  border: 1px solid var(--sai-hairline-strong);
+  background: var(--sai-surface-1);
+  color: var(--sai-text);
+  font: inherit;
+  font-size: 12px;
+}
+
+.sai-pu__attach button {
+  padding: 6px 12px;
+  border: 1px solid var(--sai-hairline-strong);
+  background: transparent;
+  color: var(--sai-text-secondary);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.sai-pu__attach button:disabled,
+.sai-pu__placements li button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.sai-pu__rename-input {
+  width: 100%;
+  padding: 4px 6px;
+  border: 1px solid var(--sai-hairline-strong);
+  background: var(--sai-surface-1);
+  color: var(--sai-text);
+  font: inherit;
+  font-size: 15px;
+}
+
 @media (max-width: 720px) {
+  .sai-pu {
+    max-height: none;
+  }
+
   .sai-pu__body {
     grid-template-columns: 1fr;
   }

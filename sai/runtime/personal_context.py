@@ -324,6 +324,30 @@ class PersonalContextStore:
             return None
         return self._append_and_index(replace(old, status="archived", updated_at=_utcnow()))
 
+    def confirm(self, item_id: str, *, by: str = "user") -> Optional[PersonalContextItem]:
+        """WORLD-001D. A human said "對，這是我" to a CANDIDATE-lifecycle
+        (almost always INFERRED) Self item — the only way that lifecycle
+        ever becomes CONFIRMED besides the DECLARED-origin default set at
+        create() time. Same append-only discipline as reject(): a new row,
+        same id, prior rows untouched. Confirming an already-CONFIRMED item
+        (e.g. a DECLARED one) is a harmless idempotent no-op, not an error —
+        there is no "more confirmed" state to move it to.
+
+        CONFIRMED here means "the user accepted this into their working
+        model," never "externally verified" (KNOWLEDGE-TRUST-001 discipline,
+        carried over from WORLD-001A's own CANDIDATE_STATUS_NOTE)."""
+        old = self.get(item_id)
+        if old is None:
+            return None
+        if old.lifecycle == CONFIRMED_STATUS:
+            return old
+        meta = dict(old.metadata)
+        meta["confirmed_by"] = by
+        meta["confirmed_at"] = _utcnow()
+        return self._append_and_index(
+            replace(old, lifecycle=CONFIRMED_STATUS, updated_at=_utcnow(), metadata=meta)
+        )
+
     def reject(self, item_id: str, *, reason: str = "") -> Optional[PersonalContextItem]:
         """WORLD-001A. A human said this Self item is wrong — distinct from
         deactivate()/update_supersede()'s "no longer current" semantics. Same

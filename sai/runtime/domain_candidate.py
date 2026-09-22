@@ -41,7 +41,7 @@ from sai.errors import PersistenceError
 from sai.jsonl_store import read_jsonl_safe
 from sai.models.secrets import scrub_secrets
 from sai.paths import get_sai_root
-from sai.vocabulary import CANDIDATE_STATUS, DEFAULT_WORKSPACE_ID, REJECTED_STATUS
+from sai.vocabulary import CANDIDATE_STATUS, CONFIRMED_STATUS, DEFAULT_WORKSPACE_ID, REJECTED_STATUS
 
 
 def _utcnow() -> str:
@@ -342,6 +342,55 @@ class DomainCandidateStore:
         if reason:
             meta["rejection_reason"] = reason
         return self._append_and_index(replace(old, lifecycle=REJECTED_STATUS, updated_at=_utcnow(), metadata=meta))
+
+    def confirm(self, candidate_id: str, *, by: str = "user") -> Optional[DomainCandidate]:
+        """WORLD-001D. Lifecycle-only: the SAME DomainCandidate id survives —
+        never recreated, never becomes a static knowledge.bundle Galaxy, and
+        every existing DomainPlacement pointing at this id keeps working
+        unchanged (world_graph.py's REJECTED-only filter never excluded a
+        CONFIRMED domain in the first place)."""
+        old = self.get(candidate_id)
+        if old is None:
+            return None
+        if old.lifecycle == CONFIRMED_STATUS:
+            return old
+        meta = dict(old.metadata)
+        meta["confirmed_by"] = by
+        meta["confirmed_at"] = _utcnow()
+        return self._append_and_index(replace(old, lifecycle=CONFIRMED_STATUS, updated_at=_utcnow(), metadata=meta))
+
+    def rename(self, candidate_id: str, *, new_label: str, by: str = "user") -> Optional[DomainCandidate]:
+        """WORLD-001D. Same id, same normalized-label-identity discipline
+        DomainCandidateStore already uses elsewhere: the OLD label becomes an
+        alias (never dropped, so a future signal still arriving under the
+        old label can still be recognised — WORLD-001B's exact-match
+        find_by_normalized_label reads `label`, not `aliases`, today, so this
+        is forward-capability only, not yet a live re-linking path).
+        Refuses a rename that would collide with a DIFFERENT existing
+        candidate's normalized label in this workspace — renaming must never
+        silently merge two candidates into one identity."""
+        old = self.get(candidate_id)
+        if old is None:
+            return None
+        new_label = str(new_label or "").strip()
+        if not new_label:
+            raise ValueError("new_label must be non-empty")
+        norm = normalize_label(new_label)
+        collision = self._find_by_normalized_label(workspace_id=old.workspace_id, normalized_label=norm)
+        if collision is not None and collision.id != old.id:
+            raise ValueError(
+                f"rename target label {new_label!r} already belongs to a different domain "
+                f"({collision.id}) — rename refused rather than silently merged"
+            )
+        aliases = list(old.aliases)
+        if old.label and old.label not in aliases and normalize_label(old.label) != norm:
+            aliases.append(old.label)
+        meta = dict(old.metadata)
+        meta["renamed_by"] = by
+        meta["renamed_at"] = _utcnow()
+        return self._append_and_index(
+            replace(old, label=new_label, normalized_label=norm, aliases=aliases, updated_at=_utcnow(), metadata=meta)
+        )
 
     def stats(self) -> dict[str, Any]:
         with self._lock:

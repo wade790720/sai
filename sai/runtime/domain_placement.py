@@ -34,7 +34,7 @@ from sai.jsonl_store import read_jsonl_safe
 from sai.models.secrets import scrub_secrets
 from sai.paths import get_sai_root
 from sai.runtime.domain_candidate import SupportKind
-from sai.vocabulary import CANDIDATE_STATUS, DEFAULT_WORKSPACE_ID
+from sai.vocabulary import CANDIDATE_STATUS, DEFAULT_WORKSPACE_ID, REJECTED_STATUS
 
 
 def _utcnow() -> str:
@@ -180,19 +180,68 @@ class DomainPlacementStore:
     def record_or_reinforce(
         self, *, workspace_id: str, knowledge_ref: str, domain_ref: str, observation: PlacementObservation
     ) -> DomainPlacement:
-        """The one write path. Same (workspace, knowledge_ref, domain_ref)
-        tuple always resolves to the SAME row — repeated processing of one
-        shared turn/run reinforces observation history, never duplicates the
-        edge. No REJECTED-blocking here (unlike DomainCandidate): a
-        placement being hidden happens at READ time in the graph projection,
-        based on the CURRENT lifecycle of its two endpoints — see
-        world_graph.py. This keeps a rejected Domain's or Knowledge's
-        placement rows exactly as they were (audit-preserved), rather than
-        needing a write-time cascade."""
+        """The AUTOMATIC write path (DomainFormationService only). Same
+        (workspace, knowledge_ref, domain_ref) tuple always resolves to the
+        SAME row — repeated processing of one shared turn/run reinforces
+        observation history, never duplicates the edge.
+
+        A REJECTED row (WORLD-001D: a human explicitly detached this
+        placement) is returned UNCHANGED — never silently reinforced or
+        revived back to active. That would let ordinary conversation undo a
+        human's explicit correction; only `attach()` (the explicit human
+        governance path) may revive a detached placement. A Domain's or
+        Knowledge's OWN rejection is not checked here at all — that hides a
+        placement at READ time in the graph projection based on the CURRENT
+        lifecycle of its two endpoints (see world_graph.py), never a
+        write-time cascade, so a rejected Domain's placement rows stay
+        exactly as they were."""
         existing = self._find(workspace_id=workspace_id, knowledge_ref=knowledge_ref, domain_ref=domain_ref)
+        if existing is not None and existing.lifecycle == REJECTED_STATUS:
+            return existing
         if existing is None:
             existing = DomainPlacement(workspace_id=workspace_id, knowledge_ref=knowledge_ref, domain_ref=domain_ref)
         return self._append_and_index(self._merge(existing, observation))
+
+    def attach(
+        self, *, workspace_id: str, knowledge_ref: str, domain_ref: str, by: str = "user", reason: str = ""
+    ) -> DomainPlacement:
+        """WORLD-001D. The EXPLICIT human governance path — the only way a
+        previously-detached (REJECTED-lifecycle) placement can become active
+        again. Always explicit-user provenance, always ends CANDIDATE
+        (PROVISIONAL — this ticket never auto-confirms a placement either)."""
+        existing = self._find(workspace_id=workspace_id, knowledge_ref=knowledge_ref, domain_ref=domain_ref)
+        observation = PlacementObservation(
+            support_kind=SupportKind.EXPLICIT_USER_NAMED,
+            observation_ref=f"manual:{by}:{_utcnow()}",
+            reason=reason or "manually attached by the user",
+            explicit=True,
+        )
+        base = existing if existing is not None else DomainPlacement(
+            workspace_id=workspace_id, knowledge_ref=knowledge_ref, domain_ref=domain_ref
+        )
+        merged = self._merge(base, observation)
+        # A revived placement is explicitly reactivated — CANDIDATE, not
+        # whatever REJECTED state it was frozen in.
+        return self._append_and_index(replace(merged, lifecycle=CANDIDATE_STATUS))
+
+    def detach(self, placement_id: str, *, by: str = "user", reason: str = "") -> Optional[DomainPlacement]:
+        """WORLD-001D. Removes a placement from the active graph projection
+        without deleting the Knowledge or Domain, and without erasing the
+        row's own observation history — same REJECTED-lifecycle,
+        read-time-only-hiding discipline DomainCandidate/Knowledge already
+        use elsewhere in this codebase."""
+        old = self.get(placement_id)
+        if old is None:
+            return None
+        meta = dict(old.metadata)
+        meta["detached_by"] = by
+        if reason:
+            meta["detach_reason"] = reason
+        return self._append_and_index(replace(old, lifecycle=REJECTED_STATUS, updated_at=_utcnow(), metadata=meta))
+
+    def get(self, placement_id: str) -> Optional[DomainPlacement]:
+        with self._lock:
+            return self._current.get(placement_id)
 
     def _merge(self, placement: DomainPlacement, observation: PlacementObservation) -> DomainPlacement:
         support_refs = list(placement.support_refs)
