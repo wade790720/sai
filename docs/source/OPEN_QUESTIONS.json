@@ -43,7 +43,8 @@
     {
       "id": "OQ-008",
       "topic": "exact Self Model privacy / retention policy",
-      "status": "OPEN"
+      "status": "OPEN",
+      "note": "WORLD-001A (ADR-034) added a v0.1 keyword-heuristic guard refusing ASSISTANT_INFERENCE self_items about medical/religion/political ideology/sexual orientation/race/criminal history — a stopgap for the narrower Personal Context extension it built, not a resolution of this question and not a privacy platform."
     },
     {
       "id": "OQ-009",

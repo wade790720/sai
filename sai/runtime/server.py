@@ -402,6 +402,36 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
             )
             return
 
+        # --- Personal World (WORLD-001A) -----------------------------------
+        #
+        # Read-only debug surface: the current Self items (active, any
+        # lifecycle — including CANDIDATE inferences that select_relevant_context
+        # never puts in front of a model) and recent Domain signals, so a
+        # future UI/test can inspect provenance/lifecycle without reading
+        # data/context or data/world JSONL by hand.
+
+        if path in ("/v1/world", "/world"):
+            self_items = core.personal_context.list_active(workspace_id=core.workspace_id)
+            signals = core.world.domain_signals.list_recent(workspace_id=core.workspace_id)
+            self._json(
+                200,
+                {
+                    "ok": True,
+                    "enabled": core.world.enabled,
+                    "self_items": [i.to_safe_dict() for i in self_items],
+                    "domain_signals": [s.to_safe_dict() for s in signals],
+                },
+            )
+            return
+
+        if path in ("/v1/world/domain-signals", "/world/domain-signals"):
+            signals = core.world.domain_signals.list_recent(workspace_id=core.workspace_id)
+            self._json(
+                200,
+                {"ok": True, "count": len(signals), "signals": [s.to_safe_dict() for s in signals]},
+            )
+            return
+
         # --- Live Knowledge Growth (LIVING-003) ----------------------------
 
         if path in ("/v1/universe", "/universe"):
@@ -858,6 +888,16 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
             prefix = "/v1/context/" if path.startswith("/v1/context/") else "/context/"
             item_id = path[len(prefix):]
             try:
+                # WORLD-001A: {"reject": true} is governance (a human said
+                # this Self item is wrong), a distinct operation from an edit
+                # — never routed through update_supersede.
+                if data.get("reject"):
+                    item = core.personal_context.reject(item_id, reason=str(data.get("reason") or ""))
+                    if item is None:
+                        self._json(404, {"ok": False, "error": "not_found"})
+                        return
+                    self._json(200, {"ok": True, "item": item.to_safe_dict()})
+                    return
                 item = core.personal_context.update_supersede(
                     item_id,
                     title=data.get("title"),
@@ -1001,7 +1041,8 @@ def serve(host: str = "127.0.0.1", port: int = 8787, *, prefer_mock: bool = Fals
         "GET /v1/proposals  GET /v1/proposals/{id}  PATCH /v1/proposals/{id}  "
         "GET|POST /v1/conversations  GET|PATCH /v1/conversations/{id}  "
         "GET /v1/conversations/{id}/messages  POST /v1/conversations/{id}/open  "
-        "DELETE /v1/conversations/{id}  GET /v1/home"
+        "DELETE /v1/conversations/{id}  GET /v1/home  "
+        "GET /v1/world  GET /v1/world/domain-signals"
     )
     try:
         httpd.serve_forever()

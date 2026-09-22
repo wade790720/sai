@@ -1,0 +1,232 @@
+"""Domain Signal — WORLD-001A.
+
+One conversation about logo spacing means "Design" was relevant to this
+turn. It does not mean a durable "Design Galaxy" should exist — that
+decision (if it ever happens) belongs to WORLD-001B, which does not exist
+yet. This module only records that the signal occurred, durably enough for
+WORLD-001B to later replay it, and deliberately builds no promotion path.
+
+    DOMAIN SIGNAL  != DOMAIN
+    OBSERVED       != GOVERNED
+
+Same append-only JSONL discipline as every other store in sai.runtime /
+sai.cognition (PersonalContextStore, GrowthEventStore, KnowledgeCandidateStore):
+edits and repeats append a new row for the same id, nothing is rewritten in
+place, current state is "latest row per id" on reload.
+"""
+
+from __future__ import annotations
+
+import json
+import threading
+from dataclasses import asdict, dataclass, field, replace
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Any, Optional
+from uuid import uuid4
+
+from sai.errors import PersistenceError
+from sai.jsonl_store import read_jsonl_safe
+from sai.models.secrets import scrub_secrets
+from sai.paths import get_sai_root
+from sai.vocabulary import DEFAULT_WORKSPACE_ID
+
+
+def _utcnow() -> str:
+    return datetime.now(timezone.utc).isoformat(timespec="seconds")
+
+
+def new_signal_id() -> str:
+    return f"dsig_{uuid4().hex[:12]}"
+
+
+#: Whether the user named the domain themselves, or Sai inferred it from the
+#: turn's content — the same explicit-vs-inferred distinction WORLD-001A
+#: requires for Self items, kept here rather than reusing PersonalContextOrigin
+#: because a Domain Signal is not a Self item and must not import that module.
+USER_NAMED = "USER_NAMED"
+INFERRED = "INFERRED"
+
+
+@dataclass
+class DomainSignal:
+    id: str = field(default_factory=new_signal_id)
+    workspace_id: str = DEFAULT_WORKSPACE_ID
+    #: Proposed label only — not a governed Domain/Galaxy id. Free text,
+    #: normalized for dedup, never validated against a fixed taxonomy here.
+    label: str = ""
+    origin: str = INFERRED  # USER_NAMED | INFERRED
+    #: Short human-readable reason this label seemed relevant to the turn.
+    reason: str = ""
+    created_at: str = field(default_factory=_utcnow)
+    updated_at: str = field(default_factory=_utcnow)
+    source_run_ids: list[str] = field(default_factory=list)
+    #: How many turns have produced this same (workspace, normalized label)
+    #: signal — repetition strengthens the signal without creating a Domain.
+    observed_count: int = 1
+    metadata: dict[str, Any] = field(default_factory=dict)
+
+    def to_safe_dict(self) -> dict[str, Any]:
+        return scrub_secrets(asdict(self))
+
+
+_REQUIRED_FIELDS = ("id", "label", "created_at", "updated_at")
+
+
+def _row_to_signal(row: dict[str, Any]) -> Optional[DomainSignal]:
+    if not all(k in row for k in _REQUIRED_FIELDS):
+        return None
+    try:
+        return DomainSignal(
+            id=str(row["id"]),
+            workspace_id=str(row.get("workspace_id") or DEFAULT_WORKSPACE_ID),
+            label=str(row["label"]),
+            origin=str(row.get("origin") or INFERRED),
+            reason=str(row.get("reason") or ""),
+            created_at=str(row["created_at"]),
+            updated_at=str(row["updated_at"]),
+            source_run_ids=list(row.get("source_run_ids") or []),
+            observed_count=int(row.get("observed_count") or 1),
+            metadata=dict(row.get("metadata") or {}),
+        )
+    except Exception:  # noqa: BLE001 — a structurally-odd row is skipped, not fatal
+        return None
+
+
+def _normalize_label(label: str) -> str:
+    return " ".join(str(label or "").strip().lower().split())
+
+
+class DomainSignalStore:
+    """Append-only JSONL, same contract as PersonalContextStore/GrowthEventStore."""
+
+    def __init__(self, *, persist: bool = True, persist_dir: Optional[Path] = None) -> None:
+        self._lock = threading.Lock()
+        self._persist = persist
+        self._persist_dir = persist_dir
+        self._current: dict[str, DomainSignal] = {}
+        self._order: list[str] = []
+        self._load_stats = {"total_lines": 0, "valid_lines": 0, "skipped_lines": 0}
+        if self._persist:
+            self._load_existing()
+
+    def _dir(self) -> Path:
+        path = self._persist_dir if self._persist_dir is not None else get_sai_root() / "data" / "world"
+        path.mkdir(parents=True, exist_ok=True)
+        return path
+
+    def _file(self) -> Path:
+        return self._dir() / "domain_signals.jsonl"
+
+    def _load_existing(self) -> None:
+        rows, stats = read_jsonl_safe(self._file())
+        parse_skipped = 0
+        with self._lock:
+            for row in rows:
+                signal = _row_to_signal(row)
+                if signal is None:
+                    parse_skipped += 1
+                    continue
+                if signal.id not in self._current:
+                    self._order.append(signal.id)
+                self._current[signal.id] = signal
+            self._load_stats = {
+                "total_lines": stats["total_lines"],
+                "valid_lines": stats["valid_lines"],
+                "skipped_lines": stats["skipped_lines"] + parse_skipped,
+            }
+
+    def _append_and_index(self, signal: DomainSignal) -> DomainSignal:
+        if self._persist:
+            try:
+                line = json.dumps(signal.to_safe_dict(), ensure_ascii=False, default=str)
+                with self._file().open("a", encoding="utf-8") as f:
+                    f.write(line + "\n")
+            except Exception as exc:  # noqa: BLE001
+                raise PersistenceError(
+                    subsystem="domain_signal_store",
+                    operation="append",
+                    path_category="world_domain_signals",
+                    cause=exc,
+                ) from exc
+        with self._lock:
+            if signal.id not in self._current:
+                self._order.append(signal.id)
+            self._current[signal.id] = signal
+        return signal
+
+    def _find(self, *, workspace_id: str, normalized_label: str) -> Optional[DomainSignal]:
+        with self._lock:
+            for signal in self._current.values():
+                if signal.workspace_id == workspace_id and _normalize_label(signal.label) == normalized_label:
+                    return signal
+        return None
+
+    def record(
+        self,
+        *,
+        workspace_id: str = DEFAULT_WORKSPACE_ID,
+        label: str,
+        origin: str = INFERRED,
+        reason: str = "",
+        run_id: Optional[str] = None,
+    ) -> DomainSignal:
+        """Record one occurrence. A repeat of the same (workspace, label)
+        strengthens the existing signal (observed_count, reason, run_ids)
+        rather than creating a second row for the same domain."""
+        label = str(label or "").strip()
+        norm = _normalize_label(label)
+        existing = self._find(workspace_id=workspace_id, normalized_label=norm) if norm else None
+        if existing is not None:
+            run_ids = list(existing.source_run_ids)
+            if run_id and run_id not in run_ids:
+                run_ids.append(run_id)
+            # USER_NAMED is stronger signal than INFERRED — an explicit naming
+            # upgrades a previously-inferred signal, never the reverse.
+            new_origin = USER_NAMED if USER_NAMED in (existing.origin, origin) else INFERRED
+            return self._append_and_index(
+                replace(
+                    existing,
+                    origin=new_origin,
+                    reason=reason or existing.reason,
+                    updated_at=_utcnow(),
+                    source_run_ids=run_ids,
+                    observed_count=existing.observed_count + 1,
+                )
+            )
+        return self._append_and_index(
+            DomainSignal(
+                workspace_id=workspace_id,
+                label=label,
+                origin=origin,
+                reason=reason,
+                source_run_ids=[run_id] if run_id else [],
+            )
+        )
+
+    def list_recent(
+        self, *, workspace_id: Optional[str] = None, limit: int = 50
+    ) -> list[DomainSignal]:
+        with self._lock:
+            signals = list(self._current.values())
+        if workspace_id:
+            signals = [s for s in signals if s.workspace_id == workspace_id]
+        signals.sort(key=lambda s: s.updated_at, reverse=True)
+        return signals[:limit]
+
+    def stats(self) -> dict[str, Any]:
+        with self._lock:
+            return {
+                "persistent": self._persist,
+                "signals": len(self._current),
+                **self._load_stats,
+            }
+
+
+__all__ = [
+    "DomainSignal",
+    "DomainSignalStore",
+    "USER_NAMED",
+    "INFERRED",
+    "new_signal_id",
+]

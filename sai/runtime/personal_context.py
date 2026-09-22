@@ -36,7 +36,12 @@ from sai.runtime.lexical_bridge import detect_category_hints, expand_tokens, tok
 # Canonical name, defined in sai/vocabulary.py so the cognitive plane can
 # share it without importing the runtime. Re-exported here because this is
 # where every existing caller looks for it.
-from sai.vocabulary import DEFAULT_WORKSPACE_ID  # noqa: E402,F401
+from sai.vocabulary import (  # noqa: E402,F401
+    CANDIDATE_STATUS,
+    CONFIRMED_STATUS,
+    DEFAULT_WORKSPACE_ID,
+    REJECTED_STATUS,
+)
 
 
 def _utcnow() -> str:
@@ -55,6 +60,14 @@ class PersonalContextCategory(str, Enum):
     PROJECT = "PROJECT"
     CONSTRAINT = "CONSTRAINT"
     LANGUAGE = "LANGUAGE"
+    #: WORLD-001A. A topic the user has signaled interest in without it being
+    #: a PROJECT (something underway), a GOAL (something wanted) or a VALUE
+    #: (a standing principle) — none of the existing categories fit "我對管理
+    #: 與行銷有興趣" without stretching. Every other suggested WORLD-001A
+    #: category (PREFERENCE, GOAL, PROJECT, CONSTRAINT, VALUE) already existed
+    #: here; IDENTITY_OR_SELF_DESCRIPTION is PROFILE and WORKING_CONTEXT is
+    #: PROJECT under a different name, so neither was duplicated.
+    INTEREST = "INTEREST"
 
 
 class PersonalContextOrigin(str, Enum):
@@ -67,6 +80,15 @@ class PersonalContextProvenance(str, Enum):
     EXPLICIT_USER_STATEMENT = "explicit_user_statement"
     IMPORTED = "imported"
     FUTURE_INFERENCE_PROPOSAL = "future_inference_proposal"
+
+
+def _default_lifecycle(origin: str) -> str:
+    """WORLD-001A governance default: an explicit user statement is usable
+    immediately (CONFIRMED — 'user stated', never 'externally verified'); a
+    Sai inference about the user starts CANDIDATE and stays out of context
+    selection by default (select_relevant_context excludes non-DECLARED
+    items unless a caller explicitly opts in) until a human reviews it."""
+    return CONFIRMED_STATUS if origin == PersonalContextOrigin.DECLARED.value else CANDIDATE_STATUS
 
 
 @dataclass
@@ -85,6 +107,14 @@ class PersonalContextItem:
     supersedes: Optional[str] = None
     source_run_ids: list[str] = field(default_factory=list)
     metadata: dict[str, Any] = field(default_factory=dict)
+    #: WORLD-001A. CANDIDATE / OBSERVED / CONFIRMED / REJECTED — the same
+    #: vocabulary sai.vocabulary already shares with Knowledge Candidates and
+    #: Learned Experience, not a second competing lifecycle. REJECTED is
+    #: reached only via PersonalContextStore.reject(), which also archives
+    #: the item, so existing status=="active" filtering (list_active,
+    #: select_relevant_context) already excludes it — no separate lifecycle
+    #: filter was added to those paths.
+    lifecycle: str = CANDIDATE_STATUS
 
     def to_safe_dict(self) -> dict[str, Any]:
         return scrub_secrets(asdict(self))
@@ -97,13 +127,14 @@ def _row_to_item(row: dict[str, Any]) -> Optional[PersonalContextItem]:
     if not all(k in row for k in _REQUIRED_FIELDS):
         return None
     try:
+        origin = str(row.get("origin") or PersonalContextOrigin.DECLARED.value)
         return PersonalContextItem(
             id=str(row["id"]),
             workspace_id=str(row.get("workspace_id") or DEFAULT_WORKSPACE_ID),
             category=str(row["category"]),
             title=str(row["title"]),
             content=str(row["content"]),
-            origin=str(row.get("origin") or PersonalContextOrigin.DECLARED.value),
+            origin=origin,
             created_at=str(row["created_at"]),
             updated_at=str(row["updated_at"]),
             status=str(row.get("status") or "active"),
@@ -112,6 +143,10 @@ def _row_to_item(row: dict[str, Any]) -> Optional[PersonalContextItem]:
             supersedes=row.get("supersedes"),
             source_run_ids=list(row.get("source_run_ids") or []),
             metadata=dict(row.get("metadata") or {}),
+            # A row persisted before WORLD-001A has no lifecycle key — default
+            # it exactly as a fresh create() would, never invented as CONFIRMED
+            # for a pre-existing INFERRED row.
+            lifecycle=str(row.get("lifecycle") or _default_lifecycle(origin)),
         )
     except Exception:  # noqa: BLE001 — a structurally-odd row is skipped, not fatal
         return None
@@ -196,14 +231,16 @@ class PersonalContextStore:
         supersedes: Optional[str] = None,
         source_run_ids: Optional[list[str]] = None,
         metadata: Optional[dict[str, Any]] = None,
+        lifecycle: Optional[str] = None,
     ) -> PersonalContextItem:
         now = _utcnow()
+        origin_norm = str(origin).upper()
         item = PersonalContextItem(
             workspace_id=workspace_id,
             category=str(category).upper(),
             title=title,
             content=content,
-            origin=str(origin).upper(),
+            origin=origin_norm,
             created_at=now,
             updated_at=now,
             status="active",
@@ -212,6 +249,7 @@ class PersonalContextStore:
             supersedes=supersedes,
             source_run_ids=list(source_run_ids or []),
             metadata=dict(metadata or {}),
+            lifecycle=lifecycle or _default_lifecycle(origin_norm),
         )
         return self._append_and_index(item)
 
@@ -285,6 +323,99 @@ class PersonalContextStore:
         if old is None:
             return None
         return self._append_and_index(replace(old, status="archived", updated_at=_utcnow()))
+
+    def reject(self, item_id: str, *, reason: str = "") -> Optional[PersonalContextItem]:
+        """WORLD-001A. A human said this Self item is wrong — distinct from
+        deactivate()/update_supersede()'s "no longer current" semantics. Same
+        append-only discipline: a new REJECTED+archived row for the same id,
+        the prior rows untouched. REJECTED is terminal — nothing in this
+        module transitions a rejected item back to active."""
+        old = self.get(item_id)
+        if old is None:
+            return None
+        meta = dict(old.metadata)
+        if reason:
+            meta["rejection_reason"] = reason
+        return self._append_and_index(
+            replace(
+                old,
+                status="archived",
+                lifecycle=REJECTED_STATUS,
+                updated_at=_utcnow(),
+                metadata=meta,
+            )
+        )
+
+    def reinforce(self, item_id: str) -> Optional[PersonalContextItem]:
+        """WORLD-001A. The same Self item was observed again — bump an
+        observation count rather than create a duplicate row for the same
+        idea. Same id, same content; only metadata/updated_at change, so this
+        is never a second, competing "truth" about the user."""
+        old = self.get(item_id)
+        if old is None:
+            return None
+        meta = dict(old.metadata)
+        meta["observation_count"] = int(meta.get("observation_count") or 1) + 1
+        meta["last_observed_at"] = _utcnow()
+        return self._append_and_index(replace(old, updated_at=_utcnow(), metadata=meta))
+
+    @staticmethod
+    def _normalize(text: str) -> str:
+        return " ".join(str(text or "").strip().lower().split())
+
+    def find_similar_active(
+        self, *, workspace_id: str, category: str, content: str, title: str = ""
+    ) -> Optional[PersonalContextItem]:
+        """Conservative duplicate detection — normalized exact match only
+        (lowercase, whitespace-collapsed), never embeddings/semantic
+        similarity (WORLD-001A explicitly forbids adding either here)."""
+        norm_content = self._normalize(content)
+        norm_title = self._normalize(title)
+        cat = str(category).upper()
+        with self._lock:
+            candidates = [
+                i
+                for i in self._current.values()
+                if i.status == "active" and i.workspace_id == workspace_id and i.category == cat
+            ]
+        for item in candidates:
+            if self._normalize(item.content) == norm_content and norm_content:
+                return item
+            if norm_title and self._normalize(item.title) == norm_title:
+                return item
+        return None
+
+    def create_or_reinforce(
+        self,
+        *,
+        category: str,
+        title: str,
+        content: str,
+        origin: str = PersonalContextOrigin.DECLARED.value,
+        provenance: str = PersonalContextProvenance.MANUAL.value,
+        workspace_id: str = DEFAULT_WORKSPACE_ID,
+        source_run_ids: Optional[list[str]] = None,
+        metadata: Optional[dict[str, Any]] = None,
+    ) -> PersonalContextItem:
+        """WORLD-001A. The repeated-preference case from the ticket: the same
+        idea seen again strengthens observation history on the existing row
+        instead of creating an endless stream of near-identical items."""
+        existing = self.find_similar_active(
+            workspace_id=workspace_id, category=category, content=content, title=title
+        )
+        if existing is not None:
+            reinforced = self.reinforce(existing.id)
+            return reinforced if reinforced is not None else existing
+        return self.create(
+            category=category,
+            title=title,
+            content=content,
+            origin=origin,
+            provenance=provenance,
+            workspace_id=workspace_id,
+            source_run_ids=source_run_ids,
+            metadata=metadata,
+        )
 
     def stats(self) -> dict[str, Any]:
         with self._lock:

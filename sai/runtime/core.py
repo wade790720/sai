@@ -17,6 +17,8 @@ from sai.runtime.events import EntityRef, RuntimeEventType
 from sai.runtime.knowledge_retriever import KnowledgeRetriever
 from sai.runtime import learning, self_review
 from sai.runtime.growth_service import GrowthService
+from sai.runtime.domain_signal import DomainSignalStore
+from sai.runtime.world_router import PersonalWorldRouter, WorldRouterInput, world_enabled_from_config
 from sai.runtime.conversation import (
     TITLE_MAX_CHARS,
     ConversationStore,
@@ -106,6 +108,9 @@ class SaiCore:
         persist_knowledge: bool = False,
         growth: Optional[GrowthService] = None,
         growth_enabled: Optional[bool] = None,
+        world: Optional[PersonalWorldRouter] = None,
+        world_enabled: Optional[bool] = None,
+        persist_world: bool = False,
         workspace_id: str = DEFAULT_WORKSPACE_ID,
     ) -> None:
         if development_mode is None:
@@ -146,6 +151,24 @@ class SaiCore:
                     else (None if not prefer_mock else False)
                 ),
                 persist=persist_knowledge,
+            )
+        )
+        # Personal World Router (WORLD-001A) — Self items + Domain signals
+        # from a completed turn, reusing this runtime's PersonalContextStore
+        # and router exactly the way GrowthService reuses them above. Off by
+        # default (world.enabled in config/sai.yaml) — see
+        # world_enabled_from_config's own docstring for why.
+        self.world = (
+            world
+            if world is not None
+            else PersonalWorldRouter(
+                workspace_id=self.workspace_id,
+                personal_context=self.personal_context,
+                domain_signals=DomainSignalStore(persist=persist_world),
+                router=self.router,
+                enabled=(
+                    world_enabled if world_enabled is not None else world_enabled_from_config()
+                ),
             )
         )
         self.assembler = assembler or ContextAssembler(
@@ -944,6 +967,19 @@ class SaiCore:
             receipt = outcome.receipt()
             if receipt is not None:
                 response.metadata["growth_receipt"] = receipt
+
+            # WORLD-001A: same failure containment as growth above — the
+            # answer is already persisted, so a routing failure is a footnote.
+            world_outcome = self.world.route(
+                WorldRouterInput(
+                    workspace_id=self.workspace_id,
+                    thread_id=thread.id,
+                    run_id=response.run_id,
+                    user_text=request.input,
+                    assistant_text=response.text,
+                )
+            )
+            response.metadata["world"] = world_outcome.to_dict()
 
         return response, thread.to_safe_dict()
 
