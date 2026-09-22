@@ -127,5 +127,11 @@
   },
   "identifier": "識別碼",
   "viewOptions": "顯示選項",
-  "contextIn": "位於"
+  "contextIn": "位於",
+  "runtimeStatus": "狀態",
+  "runtimePlacement": "星系",
+  "runtimeUnassigned": "尚未分類",
+  "runtimeOrigin": "來源",
+  "runtimeConfirmedAt": "確認於",
+  "runtimeChip": "來自即時知識成長 — 非策展靜態資料"
 }

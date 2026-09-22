@@ -22,6 +22,7 @@ without stopping Sai.
 
 from __future__ import annotations
 
+import threading
 from typing import Any, Optional
 
 from sai.cognition.candidates import (
@@ -31,7 +32,7 @@ from sai.cognition.candidates import (
     reject_candidate,
 )
 from sai.cognition.capabilities import CognitivePlane
-from sai.cognition.growth import GrowthEventStore
+from sai.cognition.growth import GrowthDelta, GrowthEventStore
 from sai.cognition.growth_engine import (
     GrowthInput,
     GrowthOrigin,
@@ -98,6 +99,26 @@ class GrowthService:
         self.router = router
         self.model = model
         self.enabled = growth_enabled_from_config() if enabled is None else bool(enabled)
+        # LIVING-003-LIVE-003B: one lock per ingestion run_id, held across the
+        # whole "already grown? -> maybe extract -> record" sequence in
+        # `from_activated_source`, not just the final write. A per-run_id
+        # lock (rather than one lock for the whole service) means activating
+        # two different sources at once is not serialized against each
+        # other — only two requests for the SAME run_id ever wait on each
+        # other. This is a single-process guarantee: `ThreadingHTTPServer`
+        # runs every request in one process's threads, and `threading.Lock`
+        # only ever coordinates those. It says nothing about two separate
+        # `sai.runtime.server` processes sharing the same data directory.
+        self._run_locks: dict[str, threading.Lock] = {}
+        self._run_locks_guard = threading.Lock()
+
+    def _lock_for_run(self, run_id: str) -> threading.Lock:
+        with self._run_locks_guard:
+            lock = self._run_locks.get(run_id)
+            if lock is None:
+                lock = threading.Lock()
+                self._run_locks[run_id] = lock
+            return lock
 
     # -- passes -------------------------------------------------------------
 
@@ -161,20 +182,50 @@ class GrowthService:
 
         `source_ref` is provider:external_id — the independence boundary. Two
         transcript variants of one video share it, so nothing downstream can
-        count them as two agreeing witnesses.
+        count them as two agreeing witnesses. Two ingestion RUNS of the same
+        video (different `run_id`) are still legitimate, separately
+        activatable artifacts — that identity question is `source_ref`'s,
+        not this method's.
+
+        LIVING-003-LIVE-003B: structurally idempotent per run_id. One
+        successful pass durably writes a GrowthEvent (`record_growth` only
+        fires when the delta it closes is non-empty); every call after that
+        for the SAME run_id returns that event back — same run_id, model
+        or not, is skipped — without a second model call, second proposal,
+        or second write. The whole check-then-act sequence runs under a
+        per-run_id lock, so two activations racing on the same run_id cannot
+        both pass the check before either has written (single-process only —
+        see the lock's own docstring in `__init__`).
+
+        A run with NO event yet is genuinely "not grown" — whether it was
+        never activated, or a previous attempt failed before anything
+        durable landed — and that is exactly the state a retry should be
+        allowed to run again through this same, ordinary path.
         """
-        return self.run(
-            GrowthInput(
-                origin=GrowthOrigin.ACTIVATED_SOURCE,
-                reference=run_id,
-                run_id=run_id,
-                text=text,
-                source_ref=source_ref,
-                source_authority=authority,
-                source_origin=source_origin,
-                title=title,
+        with self._lock_for_run(run_id):
+            existing = self.growth.for_run(self.ref, run_id)
+            if existing is not None:
+                return GrowthOutcome(
+                    ok=True,
+                    ran=False,
+                    delta=GrowthDelta(),
+                    event=existing,
+                    created=[],
+                    already_grown=True,
+                    no_change_reason=f"already grown for run_id={run_id} (event {existing.id})",
+                )
+            return self.run(
+                GrowthInput(
+                    origin=GrowthOrigin.ACTIVATED_SOURCE,
+                    reference=run_id,
+                    run_id=run_id,
+                    text=text,
+                    source_ref=source_ref,
+                    source_authority=authority,
+                    source_origin=source_origin,
+                    title=title,
+                )
             )
-        )
 
     # -- reading ------------------------------------------------------------
 
@@ -213,6 +264,14 @@ class GrowthService:
     def universe(self) -> PersonalUniverse:
         return PersonalUniverse.resolve(self.ref)
 
+    def _galaxy_ids(self) -> frozenset[str]:
+        """Every galaxy this Universe actually has — seed and any future
+        governed one. A Concept's `galaxy_id` is only ever honoured as
+        placement (LIVING-003-LIVE-002) when it names one of these; anything
+        else (unset, or a string that doesn't match a real galaxy) resolves
+        to unassigned rather than being trusted at face value."""
+        return frozenset(g.id for g in self.universe().galaxies)
+
     def recent_events(self, limit: int = 20) -> list[dict[str, Any]]:
         return [e.to_safe_dict() for e in self.growth.list(owner=self.ref, limit=limit)]
 
@@ -238,13 +297,16 @@ class GrowthService:
     def list_knowledge_nodes(
         self, *, status: Optional[str] = None, limit: int = 200
     ) -> list[dict[str, Any]]:
-        """Projected Emerging Knowledge: durable objects only.
+        """Projected Personal Universe: durable objects only, REJECTED
+        excluded, each carrying its lifecycle (PROVISIONAL / CONFIRMED) and
+        placement — a confirmed object is the same row it always was, just
+        read back after `set_status` moved it forward (see projection.py).
 
         REINFORCEMENT (and any other growth-event record) stays in the store
         and in GrowthDelta / GrowthEvent — it does not become a node.
         """
         rows = self.candidates.list(owner=self.ref, status=status, limit=limit)
-        return project_knowledge_nodes(list(rows))
+        return project_knowledge_nodes(list(rows), galaxy_ids=self._galaxy_ids())
 
     def get_candidate(self, candidate_id: str) -> Optional[dict[str, Any]]:
         candidate = self.candidates.get(candidate_id)
@@ -252,7 +314,9 @@ class GrowthService:
             return None
         peers = list(self.candidates.list(owner=self.ref, limit=2000))
         if is_knowledge_node(candidate):
-            return project_knowledge_node(candidate, all_candidates=peers)
+            return project_knowledge_node(
+                candidate, all_candidates=peers, galaxy_ids=self._galaxy_ids()
+            )
         # Growth-event records remain readable for diagnostics, but carry
         # governable=False so Confirm/Reject never attach to them in UI.
         data = candidate.to_safe_dict()
@@ -269,11 +333,15 @@ class GrowthService:
     # nor can reach them — the model cannot confirm its own proposal.
 
     def confirm(self, candidate_id: str, *, by: str = "user") -> dict[str, Any]:
+        """Governance, not growth: `approve_candidate` is a `set_status` on
+        the existing row (LIVING-003-LIVE-002 rule 8) — it touches no
+        GrowthEvent and adds nothing to GrowthDelta. The returned dict is the
+        same identity the candidate always had, now with lifecycle CONFIRMED."""
         self._assert_owned(candidate_id)
         self._assert_governable(candidate_id)
         updated = approve_candidate(self.candidates, candidate_id, approved_by=by)
         peers = list(self.candidates.list(owner=self.ref, limit=2000))
-        return project_knowledge_node(updated, all_candidates=peers)
+        return project_knowledge_node(updated, all_candidates=peers, galaxy_ids=self._galaxy_ids())
 
     def reject(self, candidate_id: str, *, by: str = "user", reason: str = "") -> dict[str, Any]:
         self._assert_owned(candidate_id)
@@ -282,7 +350,7 @@ class GrowthService:
             self.candidates, candidate_id, rejected_by=by, reason=reason
         )
         peers = list(self.candidates.list(owner=self.ref, limit=2000))
-        return project_knowledge_node(updated, all_candidates=peers)
+        return project_knowledge_node(updated, all_candidates=peers, galaxy_ids=self._galaxy_ids())
 
     def _assert_owned(self, candidate_id: str) -> None:
         candidate = self.candidates.get(candidate_id)

@@ -1,14 +1,10 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
-import {
-  runtimeConfirmCandidate,
-  runtimeGrowth,
-  runtimeRejectCandidate,
-  runtimeUniverse,
-  type GrowthEvent,
-  type GrowthHistoryItem,
-  type KnowledgeCandidate,
-  type PersonalUniverseView,
+import { useMemo, useState } from 'react'
+import type {
+  GrowthHistoryItem,
+  KnowledgeCandidate,
+  PersonalUniverseView,
 } from '../../lib/runtimeApi'
+import type { PersonalUniverseState } from './usePersonalUniverse'
 import './personal-universe.css'
 
 /**
@@ -29,6 +25,11 @@ import './personal-universe.css'
  * LIVING-003-LIVE-001 projection rule (defense in depth — API already filters):
  *   Knowledge object ≠ Growth event ≠ Reinforcement record.
  *   REINFORCEMENT / challenge-change rows never appear as Emerging nodes.
+ *
+ * LIVING-003-LIVE-002: confirming a candidate is not deletion. It is the
+ * SAME object moving from Emerging (outline, provisional) into Confirmed
+ * (filled, stable) — two sections below, same node id, never recreated.
+ * REJECTED is excluded by the API now too (defense in depth stays true).
  */
 
 const COUNT_LABELS: [keyof PersonalUniverseView['totals'], string, string][] = [
@@ -40,7 +41,7 @@ const COUNT_LABELS: [keyof PersonalUniverseView['totals'], string, string][] = [
 ]
 
 /** Growth-event records must never render as Knowledge nodes. */
-function isEmergingKnowledgeNode(c: KnowledgeCandidate): boolean {
+function isUniverseNode(c: KnowledgeCandidate): boolean {
   if (c.governable === false) return false
   if (c.kind === 'REINFORCEMENT') return false
   if (c.kind === 'EVIDENCE') {
@@ -52,64 +53,53 @@ function isEmergingKnowledgeNode(c: KnowledgeCandidate): boolean {
   return c.status !== 'REJECTED'
 }
 
+/** `lifecycle` is the API's own answer; `status` is the fallback for a node
+ *  read from an older runtime that hasn't shipped the field yet. */
+function isConfirmed(c: KnowledgeCandidate): boolean {
+  return c.lifecycle ? c.lifecycle === 'CONFIRMED' : c.status === 'CONFIRMED'
+}
+
 function nodeLabel(c: KnowledgeCandidate): string {
   return c.display_title || c.title
 }
 
-export function PersonalUniversePanel() {
-  const [view, setView] = useState<PersonalUniverseView | null>(null)
-  const [events, setEvents] = useState<GrowthEvent[]>([])
+function placementLabel(c: KnowledgeCandidate, galaxies: PersonalUniverseView['universe']['galaxies']): string | null {
+  const placement = c.placement
+  if (!placement) return null
+  if (placement.method === 'assigned' && placement.galaxy_id) {
+    return galaxies.find((g) => g.id === placement.galaxy_id)?.label ?? placement.galaxy_id
+  }
+  return '尚未分類'
+}
+
+/**
+ * `view`/`events`/`error`/`busy`/`confirm`/`reject` come from
+ * `usePersonalUniverse()`, owned by `KnowledgeUniverseApp` and shared with
+ * the 3D canvas's runtime-node merge (LIVING-003-LIVE-002B) — this panel no
+ * longer fetches on its own, so there is exactly one `/v1/universe` read per
+ * page, not one per consumer.
+ */
+export function PersonalUniversePanel({
+  view,
+  events,
+  error,
+  busy,
+  confirm,
+  reject,
+}: PersonalUniverseState) {
   const [selected, setSelected] = useState<KnowledgeCandidate | null>(null)
-  const [error, setError] = useState<string | null>(null)
-  const [busy, setBusy] = useState(false)
 
-  const load = useCallback(async () => {
-    setError(null)
-    try {
-      const [universe, growth] = await Promise.all([runtimeUniverse(), runtimeGrowth(12)])
-      setView(universe)
-      setEvents(growth.events)
-    } catch (err) {
-      setError(
-        err instanceof Error
-          ? err.message
-          : '無法連線 runtime — 啟動後才看得到即時成長',
-      )
-    }
-  }, [])
+  const decide = async (id: string, action: 'confirm' | 'reject') => {
+    const updated = action === 'confirm' ? await confirm(id) : await reject(id)
+    if (updated) setSelected(updated)
+  }
 
-  useEffect(() => {
-    void load()
-  }, [load])
-
-  const decide = useCallback(
-    async (id: string, action: 'confirm' | 'reject') => {
-      setBusy(true)
-      try {
-        const updated =
-          action === 'confirm'
-            ? await runtimeConfirmCandidate(id)
-            : await runtimeRejectCandidate(id)
-        setSelected(updated)
-        await load()
-      } catch (err) {
-        setError(err instanceof Error ? err.message : '操作失敗')
-      } finally {
-        setBusy(false)
-      }
-    },
-    [load],
-  )
-
-  // Rejected + growth-event records stay out of Emerging.
-  const emerging = useMemo(
-    () => (view?.candidates || []).filter(isEmergingKnowledgeNode),
-    [view],
-  )
-  const rejectedCount = useMemo(() => {
-    const all = view?.candidates || []
-    return all.filter((c) => c.status === 'REJECTED' && c.kind !== 'REINFORCEMENT').length
-  }, [view])
+  // Rejected + growth-event records are already excluded by the API
+  // (LIVING-003-LIVE-002 rule 7); the kind/title checks here are defense in
+  // depth against an older runtime, not the primary filter.
+  const nodes = useMemo(() => (view?.candidates || []).filter(isUniverseNode), [view])
+  const emerging = useMemo(() => nodes.filter((c) => !isConfirmed(c)), [nodes])
+  const confirmed = useMemo(() => nodes.filter(isConfirmed), [nodes])
 
   if (error) {
     return (
@@ -150,8 +140,13 @@ export function PersonalUniversePanel() {
         <span className="sai-pu__galaxy is-emerging">
           Emerging · {emerging.length}
         </span>
+        <span className="sai-pu__galaxy is-confirmed">
+          Confirmed · {confirmed.length}
+        </span>
       </div>
 
+      {/* Confirming moves a node from here into "Confirmed Knowledge" below —
+          same id, filled dot, no more actions. It never just disappears. */}
       <div className="sai-pu__body">
         <div className="sai-pu__col">
           <h3>Emerging Knowledge</h3>
@@ -177,9 +172,6 @@ export function PersonalUniversePanel() {
                 </li>
               ))}
             </ul>
-          )}
-          {rejectedCount > 0 && (
-            <p className="sai-pu__muted">{rejectedCount} 個已拒絕（不再顯示）</p>
           )}
         </div>
 
@@ -211,9 +203,37 @@ export function PersonalUniversePanel() {
         </div>
       </div>
 
+      {/* SCOPE C: filled, stable, stronger presence than a candidate — the
+          same node id a person confirmed above, not a second object. */}
+      <div className="sai-pu__confirmed">
+        <h3>Confirmed Knowledge</h3>
+        {confirmed.length === 0 ? (
+          <p className="sai-pu__muted">還沒有確認過的知識。</p>
+        ) : (
+          <ul className="sai-pu__list sai-pu__list--confirmed">
+            {confirmed.map((c) => (
+              <li key={c.id}>
+                <button
+                  type="button"
+                  className={`sai-pu__node is-confirmed ${selected?.id === c.id ? 'is-open' : ''}`}
+                  onClick={() => setSelected(c)}
+                >
+                  <span className="sai-pu__node-dot" aria-hidden />
+                  <span className="sai-pu__node-title">{nodeLabel(c)}</span>
+                  <span className="sai-pu__node-status">
+                    {placementLabel(c, view.universe.galaxies)}
+                  </span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+
       {selected && (
         <CandidateInspector
           candidate={selected}
+          galaxies={view.universe.galaxies}
           busy={busy}
           onClose={() => setSelected(null)}
           onDecide={decide}
@@ -230,20 +250,24 @@ export function PersonalUniversePanel() {
  */
 function CandidateInspector({
   candidate,
+  galaxies,
   busy,
   onClose,
   onDecide,
 }: {
   candidate: KnowledgeCandidate
+  galaxies: PersonalUniverseView['universe']['galaxies']
   busy: boolean
   onClose: () => void
   onDecide: (id: string, action: 'confirm' | 'reject') => void
 }) {
   const provenance = (candidate.provenance || {}) as Record<string, unknown>
   const payload = (candidate.payload || {}) as Record<string, unknown>
+  const metadata = (candidate.metadata || {}) as Record<string, unknown>
   const terminal = candidate.status === 'CONFIRMED' || candidate.status === 'REJECTED'
   const history = candidate.growth_history || []
   const governable = candidate.governable !== false && candidate.kind !== 'REINFORCEMENT'
+  const placement = placementLabel(candidate, galaxies)
 
   return (
     <aside className="sai-pu__inspector">
@@ -264,6 +288,23 @@ function CandidateInspector({
       <dl className="sai-pu__meta">
         <dt>狀態</dt>
         <dd>{candidate.status}</dd>
+        {placement && (
+          <>
+            <dt>星系</dt>
+            <dd>{placement}</dd>
+          </>
+        )}
+        {candidate.status === 'CONFIRMED' && typeof metadata.approved_at === 'string' && (
+          <>
+            <dt>確認於</dt>
+            <dd>
+              {metadata.approved_at.slice(0, 16).replace('T', ' ')}
+              {typeof metadata.approved_by === 'string' && metadata.approved_by
+                ? ` · ${metadata.approved_by}`
+                : ''}
+            </dd>
+          </>
+        )}
         {candidate.recent_changes && (
           <>
             <dt>最近變化</dt>

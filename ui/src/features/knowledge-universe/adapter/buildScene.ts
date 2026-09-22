@@ -1,4 +1,4 @@
-import { fitCameraDistance, fitCameraPosition } from './camera'
+import { SCENE_FOV, fitCameraDistance, fitCameraPosition } from './camera'
 import type {
   KnowledgeExportPayload,
   KnowledgeNavState,
@@ -101,9 +101,6 @@ export function aggregateUniverseDomainEdges(edges: KnowledgeVisualEdge[]): Know
     label: `Relationships: ${edge.memberCount || 1}`,
   }))
 }
-
-/** Canvas FOV for non-compact scenes; kept in step with KnowledgeCanvas. */
-const SCENE_FOV = 42
 
 function framed(
   nodes: Array<{ position: number[]; radius?: number }>,

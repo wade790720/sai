@@ -11,7 +11,9 @@ import {
   initialNav,
   validateLayoutAgainstBundle,
 } from './adapter/buildScene'
+import { mergeRuntimeNodes } from './adapter/mergeRuntime'
 import type { KnowledgeExportPayload, KnowledgeNavState } from './adapter/types'
+import { usePersonalUniverse } from './usePersonalUniverse'
 import { ConceptOrientation } from './ConceptOrientation'
 import { ConceptWorkspace } from './ConceptWorkspace'
 import { KnowledgeBreadcrumb } from './KnowledgeBreadcrumb'
@@ -57,7 +59,15 @@ export function KnowledgeUniverseApp() {
   const [chromeOpen, setChromeOpen] = useState(false)
   const viewport = useViewportMode()
   const layoutErrors = useMemo(() => validateLayoutAgainstBundle(payload), [])
-  const scene = useMemo(() => buildScene(payload, nav), [nav])
+  const personalUniverse = usePersonalUniverse()
+  const baseScene = useMemo(() => buildScene(payload, nav), [nav])
+  // LIVING-003-LIVE-002B: confirmed runtime Knowledge folded onto the static
+  // scene — Universe level only (see mergeRuntime.ts for why), and it never
+  // needs a rebuild: the next `/v1/universe` read is enough.
+  const scene = useMemo(
+    () => mergeRuntimeNodes(baseScene, nav, personalUniverse.view, payload),
+    [baseScene, nav, personalUniverse.view],
+  )
   const selected = findNode(scene, nav.selectedId)
   const atConcept = nav.level === 'concept' && Boolean(nav.conceptId)
   const mobile = viewport === 'mobile'
@@ -181,7 +191,7 @@ export function KnowledgeUniverseApp() {
       {/* LIVING-003. The 3D scene is built from a bundle generated at build
           time, so it cannot show what Sai learned five minutes ago. This reads
           the runtime — the same Personal Universe, the part of it that moves. */}
-      {!atConcept && <PersonalUniversePanel />}
+      {!atConcept && <PersonalUniversePanel {...personalUniverse} />}
 
       {atConcept && nav.conceptId ? (
         /* Depth = structure. No canvas here by design. */

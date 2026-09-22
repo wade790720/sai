@@ -44,7 +44,7 @@ export function KnowledgeInspector({
           <strong>{domainLabels.join(' · ')}</strong>
         </div>
       )}
-      {node.kind === 'concept' && !compact && (
+      {node.kind === 'concept' && !node.runtime && !compact && (
         <div className="ku-stats">
           <div>
             <em>{t('relationsLabel')}</em>
@@ -64,6 +64,7 @@ export function KnowledgeInspector({
           </div>
         </div>
       )}
+      {node.runtime && !compact && <RuntimeNodeMeta runtime={node.runtime} />}
       {node.prototype && <p className="ku-chip">{t('prototypeData')}</p>}
       {canEnter && (
         <button type="button" className="ku-enter" onClick={onEnter}>
@@ -72,5 +73,58 @@ export function KnowledgeInspector({
       )}
       {compact && <p className="ku-muted">{t('epistemicHint')}</p>}
     </aside>
+  )
+}
+
+/**
+ * LIVING-003-LIVE-002B: the same facts the LIVING-003-LIVE-002 runtime
+ * inspector shows in the 2D panel (status, provenance, placement, growth
+ * history) — reused here rather than re-derived, so a node grown by Sai
+ * never dead-ends into a poorer inspector just because it was selected in 3D.
+ */
+function RuntimeNodeMeta({ runtime }: { runtime: NonNullable<KnowledgeVisualNode['runtime']> }) {
+  const { t } = useTranslation('knowledge')
+  const placementLabel =
+    runtime.placement.method === 'assigned' && runtime.placement.galaxyId
+      ? runtime.placement.galaxyId
+      : t('runtimeUnassigned')
+  return (
+    <div className="ku-runtime-meta">
+      <div className="ku-meta">
+        <span>{t('runtimeStatus')}</span>
+        <strong>{runtime.status}</strong>
+      </div>
+      <div className="ku-meta">
+        <span>{t('runtimePlacement')}</span>
+        <strong>{placementLabel}</strong>
+      </div>
+      {runtime.origin && (
+        <div className="ku-meta">
+          <span>{t('runtimeOrigin')}</span>
+          <strong>{runtime.origin}</strong>
+        </div>
+      )}
+      {runtime.confirmedAt && (
+        <div className="ku-meta">
+          <span>{t('runtimeConfirmedAt')}</span>
+          <strong>
+            {runtime.confirmedAt.slice(0, 16).replace('T', ' ')}
+            {runtime.confirmedBy ? ` · ${runtime.confirmedBy}` : ''}
+          </strong>
+        </div>
+      )}
+      {runtime.rationale && <p className="ku-runtime-meta__rationale">{runtime.rationale}</p>}
+      {runtime.growthHistory.length > 0 && (
+        <ul className="ku-runtime-meta__history">
+          {runtime.growthHistory.map((h, i) => (
+            <li key={`${h.kind}-${i}`}>
+              <span>{h.mark}</span>
+              {h.note || h.kind}
+            </li>
+          ))}
+        </ul>
+      )}
+      <p className="ku-chip">{t('runtimeChip')}</p>
+    </div>
   )
 }

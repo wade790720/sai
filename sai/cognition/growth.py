@@ -164,6 +164,30 @@ class GrowthEventStore:
             total = total + event.delta
         return total
 
+    def for_run(self, owner: UniverseRef, run_id: str) -> Optional[GrowthEvent]:
+        """The event recording a successful growth pass for this exact run,
+        if one exists (LIVING-003-LIVE-003B).
+
+        This is the durable "already grown" marker `GrowthService` checks
+        before invoking extraction again: `record_growth()` only ever writes
+        an event when the delta it is closing is non-empty, so a run with no
+        event here has never durably written anything — whether because it
+        was never activated, or because a previous attempt failed before any
+        write landed. Either way, that is a real "not yet grown" state, not
+        a false negative.
+
+        Newest first, matching `list()` — under the normal one-event-per-run
+        invariant there is only ever one match, but a store written before
+        this method existed could hold more than one for the same run_id,
+        and the most recent is the one that should win.
+        """
+        if not run_id:
+            return None
+        for event in self.list(owner=owner, limit=10_000):
+            if event.run_id == run_id:
+                return event
+        return None
+
     def stats(self) -> dict[str, Any]:
         with self._lock:
             return {

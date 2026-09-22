@@ -13,6 +13,23 @@ export interface KnowledgeNavState {
   selectedId: string | null
 }
 
+/** What the runtime Personal Universe adds to a node's identity
+ *  (LIVING-003-LIVE-002B). Present only on a node sourced from
+ *  `/v1/universe` rather than the static bundle — carries exactly what the
+ *  runtime inspector (LIVING-003-LIVE-002) already shows, so selecting one
+ *  in 3D never dead-ends into a second, poorer inspector. */
+export interface RuntimeNodeInfo {
+  candidateId: string
+  status: string
+  lifecycle: 'PROVISIONAL' | 'CONFIRMED'
+  origin?: string
+  rationale?: string
+  placement: { galaxyId: string | null; method: 'assigned' | 'unassigned' }
+  growthHistory: Array<{ kind: string; mark: string; created_at?: string; note?: string | null }>
+  confirmedAt?: string
+  confirmedBy?: string
+}
+
 export interface KnowledgeVisualNode {
   id: string
   knowledgeRef: string
@@ -29,6 +46,7 @@ export interface KnowledgeVisualNode {
   evidenceCount: number
   prototype?: boolean
   radius?: number
+  runtime?: RuntimeNodeInfo
 }
 
 export interface KnowledgeVisualEdge {

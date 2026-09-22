@@ -127,5 +127,11 @@
   },
   "identifier": "Identifier",
   "viewOptions": "View options",
-  "contextIn": "in"
+  "contextIn": "in",
+  "runtimeStatus": "Status",
+  "runtimePlacement": "Galaxy",
+  "runtimeUnassigned": "Unassigned",
+  "runtimeOrigin": "Origin",
+  "runtimeConfirmedAt": "Confirmed",
+  "runtimeChip": "From live Knowledge Growth — not curated static data"
 }

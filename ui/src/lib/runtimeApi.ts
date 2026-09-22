@@ -460,6 +460,12 @@ export type KnowledgeCandidate = {
   recent_changes?: string
   /** False for reinforcement / growth-event records — Confirm/Reject must not show. */
   governable?: boolean
+  /** Display grouping only (LIVING-003-LIVE-002). `status` stays the source of truth. */
+  lifecycle?: 'PROVISIONAL' | 'CONFIRMED'
+  /** Present only for Concepts. `assigned` = a real galaxy_id set at proposal
+   *  time; `unassigned` is the default for everything the growth engine
+   *  grows on its own — never guessed. */
+  placement?: { galaxy_id: string | null; method: 'assigned' | 'unassigned' }
 }
 
 export type GrowthEvent = {

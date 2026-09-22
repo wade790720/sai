@@ -1,5 +1,9 @@
 /** Camera presentation helpers — not epistemic truth. */
 
+/** Canvas FOV every scene is framed against. One constant so buildScene's
+ *  static framing and the runtime merge's re-framing can never drift. */
+export const SCENE_FOV = 42
+
 export const CAMERA_TWEEN_MS = 650
 export const CAMERA_REDUCED_MS = 0
 

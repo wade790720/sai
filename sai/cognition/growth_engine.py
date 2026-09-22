@@ -144,6 +144,13 @@ class GrowthOutcome:
     output_chars: int = 0
     provider: Optional[str] = None
     model: Optional[str] = None
+    #: True only for the structural idempotency short-circuit
+    #: (LIVING-003-LIVE-003B): a GrowthEvent already exists for this run_id,
+    #: so no extraction ran and nothing new was written. `delta` on this
+    #: outcome is empty by construction — it reports what THIS call
+    #: contributed, which is nothing; `event` still points at the original,
+    #: durable event for traceability.
+    already_grown: bool = False
 
     @property
     def changed(self) -> bool:
@@ -182,6 +189,7 @@ class GrowthOutcome:
             "output_chars": self.output_chars,
             "provider": self.provider,
             "model": self.model,
+            "already_grown": self.already_grown,
         }
 
 
