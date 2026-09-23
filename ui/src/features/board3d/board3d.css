@@ -406,16 +406,20 @@
 
 /* ---- in-scene labels (drei <Html>) ----------------------------------- */
 
+/* MAP-3D-002: a silkscreen-style legend in corner brackets — no pill, no
+   box. The brackets take the tag's border colour, so every state below
+   (active / done / failed / degraded / selected) still reads the same. */
 .b3d-tag {
+  position: relative;
   display: flex;
   flex-direction: column;
   align-items: center;
-  padding: 2px 7px 3px;
-  border: 1px solid rgba(87, 211, 196, 0.16);
-  border-radius: 4px;
-  background: rgba(5, 8, 8, 0.72);
+  padding: 2px 9px 3px;
+  border: 0 solid rgba(215, 230, 226, 0.34);
+  background: rgba(7, 10, 11, 0.5);
   color: var(--sai-text-secondary);
-  font-size: 11px;
+  font-size: 10.5px;
+  letter-spacing: 0.06em;
   line-height: 1.25;
   white-space: nowrap;
   user-select: none;
@@ -424,10 +428,30 @@
     border-color 220ms;
 }
 
+.b3d-tag::before,
+.b3d-tag::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 5px;
+  border: 1px solid;
+  border-color: inherit;
+}
+
+.b3d-tag::before {
+  left: 0;
+  border-right: 0;
+}
+
+.b3d-tag::after {
+  right: 0;
+  border-left: 0;
+}
+
 .b3d-tag.is-compact {
-  padding: 1px 5px;
-  border-color: transparent;
-  background: rgba(5, 8, 8, 0.55);
+  padding: 1px 7px;
+  background: rgba(7, 10, 11, 0.4);
   font-size: 10px;
 }
 
@@ -463,6 +487,10 @@
   border-color: color-mix(in srgb, var(--tag-accent, #7c93ff) 55%, transparent);
   background: rgba(8, 10, 22, 0.7);
   color: var(--sai-text);
+}
+.b3d-tag.is-blueprint.is-planned::before,
+.b3d-tag.is-blueprint.is-planned::after {
+  border-style: dashed;
 }
 .b3d-tag.is-blueprint.is-planned {
   border-style: dashed;

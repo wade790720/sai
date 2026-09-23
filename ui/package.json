@@ -16,7 +16,8 @@
     "check:board": "node scripts/check-board-engine.mjs",
     "check:knowledge-merge": "node scripts/check-knowledge-merge.mjs",
     "check:world-explain": "node scripts/check-world-explain.mjs",
-    "check:circuit-geometry": "node scripts/check-circuit-geometry.mjs"
+    "check:circuit-geometry": "node scripts/check-circuit-geometry.mjs",
+    "check:runtime-trace": "node scripts/check-runtime-trace.mjs"
   },
   "dependencies": {
     "@react-three/drei": "^10.7.8",

@@ -1,7 +1,7 @@
 import { Canvas, useFrame, useThree } from '@react-three/fiber'
-import { Edges, Grid, Html, Line, OrbitControls } from '@react-three/drei'
+import { ContactShadows, Html, OrbitControls } from '@react-three/drei'
 import * as THREE from 'three'
-import { memo, useEffect, useLayoutEffect, useMemo, useRef, type ReactNode } from 'react'
+import { memo, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import type { BoardEngine, ChipPhase, EngineSnapshot } from './boardEngine'
 import {
   BOARD,
@@ -13,18 +13,23 @@ import {
   type ChipDef,
   type TraceDef,
 } from './boardModel'
+import { Floor, PostFX, Pump, StaticShadows, StudioLight } from './boardFx'
+import { CopperTraces, Leads, Package, Passives, Plate, TraceGlow } from './boardParts'
 
 /**
  * The 3D board. Everything that moves is driven from `engine` inside
  * `useFrame`, by mutating materials directly: React re-renders only when a
- * chip's label or selection changes, never per frame.
+ * chip's label or selection changes, never per frame. MAP-3D-002: detailed
+ * procedural parts (boardParts), studio light + bloom that only catches what
+ * the engine lit (boardFx), and on-demand rendering — an idle board draws
+ * nothing.
  *
  * Colours mirror ui/src/design/tokens.css (--sai-accent, --sai-sem-*). three.js
  * cannot read CSS variables, so they are repeated here; keep them in step.
  */
 
 const C = {
-  bg: '#050808',
+  bg: '#070a0b',
   plate: '#0a1513',
   copper: '#1a3a36',
   copperLit: '#57d3c4',
@@ -64,107 +69,20 @@ export interface CameraGoal {
   nonce: number
 }
 
+/** Camera lens. A long lens from further back flattens the perspective into
+ *  the calm, near-isometric "diorama" read; presets are placed to match. */
+export const FOV = 26
+
 export const PRESETS = {
-  iso: { pos: [0, 17, 22], target: [0, 0, 0] },
-  top: { pos: [0, 28.5, 0.01], target: [0, 0, 0] },
-  side: { pos: [0, 5.5, 31], target: [0, 0, 0] },
-  layers: { pos: [0, 21, 25], target: [0, 4, 0] },
+  iso: { pos: [0, 29.5, 38], target: [0, 0, 0.8] },
+  top: { pos: [0, 54, 0.01], target: [0, 0, 0] },
+  side: { pos: [0, 9, 54], target: [0, 0, 0] },
+  layers: { pos: [0, 37, 44], target: [0, 4, 0] },
 } as const satisfies Record<string, Omit<CameraGoal, 'nonce'>>
 
 const ease = (u: number) => (u < 0.5 ? 2 * u * u : 1 - Math.pow(-2 * u + 2, 2) / 2)
 
-// ---------------------------------------------------------------- textures
-
-let haloTexture: THREE.CanvasTexture | null = null
-function halo(): THREE.CanvasTexture {
-  if (haloTexture) return haloTexture
-  const size = 128
-  const canvas = document.createElement('canvas')
-  canvas.width = canvas.height = size
-  const ctx = canvas.getContext('2d')!
-  const g = ctx.createRadialGradient(size / 2, size / 2, 0, size / 2, size / 2, size / 2)
-  g.addColorStop(0, 'rgba(255,255,255,1)')
-  g.addColorStop(0.35, 'rgba(255,255,255,0.45)')
-  g.addColorStop(1, 'rgba(255,255,255,0)')
-  ctx.fillStyle = g
-  ctx.fillRect(0, 0, size, size)
-  haloTexture = new THREE.CanvasTexture(canvas)
-  return haloTexture
-}
-
-// ------------------------------------------------------------------- board
-
-function Plate() {
-  return (
-    <group>
-      <mesh position={[0, PLATE_TOP - BOARD.thick / 2, 0]}>
-        <boxGeometry args={[BOARD.w, BOARD.thick, BOARD.d]} />
-        <meshStandardMaterial color={C.plate} roughness={0.85} metalness={0.15} />
-        <Edges color="#1f4a45" />
-      </mesh>
-      <Grid
-        position={[0, PLATE_TOP + 0.004, 0]}
-        args={[BOARD.w, BOARD.d]}
-        cellSize={1}
-        cellThickness={0.5}
-        cellColor="#0f2624"
-        sectionSize={5}
-        sectionThickness={0.9}
-        sectionColor="#17403b"
-        fadeDistance={70}
-        fadeStrength={1}
-      />
-      {/* mounting holes */}
-      {(
-        [
-          [-1, -1],
-          [1, -1],
-          [-1, 1],
-          [1, 1],
-        ] as const
-      ).map(([sx, sz]) => (
-        <mesh
-          key={`${sx}${sz}`}
-          position={[sx * (BOARD.w / 2 - 0.7), PLATE_TOP + 0.01, sz * (BOARD.d / 2 - 0.7)]}
-          rotation={[-Math.PI / 2, 0, 0]}
-        >
-          <ringGeometry args={[0.16, 0.3, 24]} />
-          <meshBasicMaterial color="#1f4a45" />
-        </mesh>
-      ))}
-    </group>
-  )
-}
-
 // ------------------------------------------------------------------- chips
-
-function Pins({ def }: { def: ChipDef }) {
-  const ref = useRef<THREE.InstancedMesh>(null)
-  const alongX = def.w >= def.d
-  useLayoutEffect(() => {
-    const mesh = ref.current
-    if (!mesh) return
-    const m = new THREE.Matrix4()
-    const span = (alongX ? def.w : def.d) - 0.5
-    let i = 0
-    for (const side of [-1, 1]) {
-      for (let k = 0; k < def.pins; k++) {
-        const t = def.pins === 1 ? 0 : k / (def.pins - 1) - 0.5
-        const along = t * span
-        const off = ((alongX ? def.d : def.w) / 2 + 0.09) * side
-        m.setPosition(alongX ? along : off, 0.05, alongX ? off : along)
-        mesh.setMatrixAt(i++, m)
-      }
-    }
-    mesh.instanceMatrix.needsUpdate = true
-  }, [def, alongX])
-  return (
-    <instancedMesh ref={ref} args={[undefined, undefined, def.pins * 2]}>
-      <boxGeometry args={alongX ? [0.13, 0.05, 0.3] : [0.3, 0.05, 0.13]} />
-      <meshStandardMaterial color={C.pin} roughness={0.4} metalness={0.7} />
-    </instancedMesh>
-  )
-}
 
 interface ChipProps {
   def: ChipDef
@@ -174,8 +92,17 @@ interface ChipProps {
   label: ChipLabel
   selected: boolean
   showLabel: boolean
+  /** Live overlay on: the engine may light this chip. Off: structure only. */
+  live: boolean
   onSelect: (id: string) => void
 }
+
+const IDLE_VISUAL = { phase: 'idle' as ChipPhase, glow: 0 }
+
+const LED_OFF = new THREE.Color(C.off)
+/** Core brightness per phase. Red/amber are kept lower: pushed as hard as
+ *  teal, ACES tone mapping washes them out to pink/cream. */
+const CORE_GAIN: Record<ChipPhase, number> = { idle: 0, active: 3.2, done: 3.2, failed: 1.3, degraded: 1.5 }
 
 const Chip = memo(function Chip({
   def,
@@ -185,34 +112,33 @@ const Chip = memo(function Chip({
   label,
   selected,
   showLabel,
+  live,
   onSelect,
 }: ChipProps) {
-  const body = useRef<THREE.MeshStandardMaterial>(null)
-  const glow = useRef<THREE.MeshBasicMaterial>(null)
-  const led = useRef<THREE.MeshBasicMaterial>(null)
-  const hover = useRef(false)
+  const core = useRef<THREE.MeshStandardMaterial | null>(null)
+  const led = useRef<THREE.MeshStandardMaterial | null>(null)
+  const [hovered, setHovered] = useState(false)
+  // On a phone-width canvas 23 labels bury the board; the stage list
+  // beside it already names every step.
+  const roomy = useThree((s) => s.size.width >= 560)
   const baseLed = useMemo(() => new THREE.Color(base.led), [base.led])
 
   useFrame(() => {
-    const v = engine.visual(def.id, performance.now())
-    const tone = TONE[v.phase]
-    const lift = hover.current ? 0.12 : 0
-    if (body.current) {
-      body.current.emissive.copy(tone)
-      body.current.emissiveIntensity = v.glow * 0.85 + lift
-      body.current.color.set(C.chip).multiplyScalar(0.55 + 0.45 * base.body)
-    }
-    if (glow.current) {
-      glow.current.color.copy(tone)
-      glow.current.opacity = v.glow * 0.8
+    const v = live ? engine.visual(def.id, performance.now()) : IDLE_VISUAL
+    if (core.current) {
+      // The glass core is the only chip surface the engine lights. Above
+      // ~0.35 glow it crosses 1.0 and the bloom pass picks it up; hover
+      // only ever adds a faint, sub-bloom tint.
+      core.current.emissive.copy(v.phase === 'idle' ? TONE.active : TONE[v.phase])
+      core.current.emissiveIntensity = v.phase === 'idle' ? (hovered ? 0.12 : 0) : v.glow * CORE_GAIN[v.phase]
     }
     if (led.current) {
-      if (v.phase === 'idle') led.current.color.copy(baseLed)
-      else led.current.color.copy(tone)
+      const off = v.phase === 'idle' && baseLed.equals(LED_OFF)
+      led.current.emissive.copy(v.phase === 'idle' ? baseLed : TONE[v.phase])
+      led.current.emissiveIntensity = off ? 0.25 : 1.8 * (0.55 + 0.45 * base.body)
     }
   })
 
-  const y = PLATE_TOP + def.h / 2
   const compact = def.kind === 'provider' || def.kind === 'store'
   return (
     <group position={[def.x, 0, def.z]}>
@@ -223,48 +149,25 @@ const Chip = memo(function Chip({
         }}
         onPointerOver={(e) => {
           e.stopPropagation()
-          hover.current = true
+          setHovered(true)
           document.body.style.cursor = 'pointer'
         }}
         onPointerOut={() => {
-          hover.current = false
+          setHovered(false)
           document.body.style.cursor = ''
         }}
       >
-        <mesh position={[0, y, 0]}>
-          <boxGeometry args={[def.w, def.h, def.d]} />
-          <meshStandardMaterial ref={body} color={C.chip} roughness={0.55} metalness={0.35} />
-          <Edges color={selected ? C.accentSoft : '#2c4d49'} />
-        </mesh>
-        <group position={[0, PLATE_TOP + def.h / 2, 0]}>
-          <Pins def={def} />
-        </group>
-        {/* status LED, top-left corner */}
-        <mesh position={[-def.w / 2 + 0.28, PLATE_TOP + def.h + 0.03, def.d / 2 - 0.28]}>
-          <boxGeometry args={[0.2, 0.06, 0.2]} />
-          <meshBasicMaterial ref={led} color={base.led} toneMapped={false} />
-        </mesh>
+        <Package def={def} coreRef={core} ledRef={led} />
       </group>
 
-      <mesh position={[0, PLATE_TOP + 0.02, 0]} rotation={[-Math.PI / 2, 0, 0]}>
-        <planeGeometry args={[def.w + 3, def.d + 3]} />
-        <meshBasicMaterial
-          ref={glow}
-          map={halo()}
-          transparent
-          opacity={0}
-          depthWrite={false}
-          blending={THREE.AdditiveBlending}
-          toneMapped={false}
-        />
-      </mesh>
+      {/* Hover: a dim frame says "this is a module you can open". */}
+      {(selected || hovered) && <SelectFrame def={def} dim={!selected} />}
 
-      {showLabel && (
+      {showLabel && roomy && (
         <Html
-          // Small chips sit close together (the engine column is 1.85 apart),
-          // so a label floating above each one lands on its neighbour's. They
-          // are labelled on their own top surface instead.
-          position={[0, PLATE_TOP + def.h + (compact ? 0.05 : 0.85), compact ? 0.05 : 0]}
+          // Screen-aligned (never skewed onto the board) and hung just in
+          // front of the chip on the plate, like a silkscreen legend.
+          position={[0, PLATE_TOP + 0.02, def.d / 2 + (compact ? 0.3 : 0.55)]}
           center
           zIndexRange={[20, 0]}
           style={{ pointerEvents: 'none' }}
@@ -279,74 +182,95 @@ const Chip = memo(function Chip({
   )
 })
 
+/** Selection: accent corner brackets on the plate, just outside the
+ *  footprint's own silkscreen brackets. Slightly HDR so it reads as lit. */
+function SelectFrame({ def, dim = false }: { def: ChipDef; dim?: boolean }) {
+  const geo = useMemo(() => {
+    const hx = def.w / 2 + 0.62
+    const hz = def.d / 2 + 0.62
+    const k = 0.45
+    const y = PLATE_TOP + 0.01
+    const pos: number[] = []
+    for (const [sx, sz] of [
+      [-1, -1],
+      [1, -1],
+      [-1, 1],
+      [1, 1],
+    ] as const) {
+      pos.push(sx * hx, y, sz * hz, sx * (hx - k), y, sz * hz)
+      pos.push(sx * hx, y, sz * hz, sx * hx, y, sz * (hz - k))
+    }
+    const g = new THREE.BufferGeometry()
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3))
+    return g
+  }, [def])
+  const color = useMemo(() => new THREE.Color(C.accentSoft).multiplyScalar(dim ? 0.5 : 1.6), [dim])
+  return (
+    <lineSegments geometry={geo} raycast={() => null}>
+      <lineBasicMaterial color={color} toneMapped={false} transparent={dim} opacity={dim ? 0.7 : 1} />
+    </lineSegments>
+  )
+}
+
 // ------------------------------------------------------------------ traces
 
-type GlowLine = { material: THREE.Material & { opacity: number } }
-
-const Trace = memo(function Trace({ def, engine }: { def: TraceDef; engine: BoardEngine }) {
-  const glow = useRef<GlowLine | null>(null)
-  const pts = useMemo(
-    () => def.points.map(([x, z]) => [x, PLATE_TOP + 0.035, z] as [number, number, number]),
-    [def],
-  )
+const Trace = memo(function Trace({ def, engine, live }: { def: TraceDef; engine: BoardEngine; live: boolean }) {
+  const glow = useRef<THREE.Mesh>(null)
   useFrame(() => {
-    if (glow.current) glow.current.material.opacity = engine.traceGlow(def.id, performance.now())
+    const m = glow.current
+    if (!m) return
+    const o = live ? engine.traceGlow(def.id, performance.now()) : 0
+    // Invisible (and so not drawn at all) unless a packet crossed it.
+    m.visible = o > 0.004
+    ;(m.material as THREE.MeshBasicMaterial).opacity = o
   })
-  const width = def.kind === 'flow' ? 2.2 : 1.6
-  return (
-    <group>
-      <Line points={pts} color={C.copper} lineWidth={width} />
-      <Line
-        ref={(o: unknown) => {
-          glow.current = o as GlowLine | null
-        }}
-        points={pts}
-        color={C.copperLit}
-        lineWidth={width + 1.2}
-        transparent
-        opacity={0}
-        depthWrite={false}
-        toneMapped={false}
-      />
-    </group>
-  )
+  return <TraceGlow ref={glow} def={def} />
 })
 
 const POOL = 24
+const TRAIL = 3
 
-/** Packets riding the copper. A fixed pool, so a busy run allocates nothing. */
+/** Packets riding the copper, each with a short fading trail. A fixed pool,
+ *  so a busy run allocates nothing. */
 function Packets({ engine, enabled }: { engine: BoardEngine; enabled: boolean }) {
-  const refs = useRef<(THREE.Mesh | null)[]>([])
+  const refs = useRef<(THREE.Group | null)[]>([])
+  const ok = useMemo(() => new THREE.Color('#dffaf5').multiplyScalar(4), [])
+  const bad = useMemo(() => new THREE.Color('#d05a5a').multiplyScalar(3), [])
   useFrame(() => {
     const list = enabled ? engine.packets(performance.now()) : []
     for (let i = 0; i < POOL; i++) {
-      const mesh = refs.current[i]
-      if (!mesh) continue
+      const g = refs.current[i]
+      if (!g) continue
       const p = list[i]
       const path = p ? tracePath(p.trace) : null
-      if (!p || !path) {
-        mesh.visible = false
-        continue
-      }
-      const [x, z] = pointOnPath(path, ease(p.u))
-      mesh.position.set(x, PLATE_TOP + 0.2, z)
-      mesh.visible = true
-      ;(mesh.material as THREE.MeshBasicMaterial).color.set(p.fail ? '#d05a5a' : '#dffaf5')
+      g.visible = Boolean(p && path)
+      if (!p || !path) continue
+      g.children.forEach((child, k) => {
+        const [x, z] = pointOnPath(path, ease(Math.max(0, p.u - k * 0.028)))
+        child.position.set(x, PLATE_TOP + 0.16, z)
+        const m = (child as THREE.Mesh).material as THREE.MeshBasicMaterial
+        m.color.copy(p.fail ? bad : ok)
+        m.opacity = 1 - k / (TRAIL + 1)
+      })
     }
   })
   return (
     <group>
       {Array.from({ length: POOL }, (_, i) => (
-        <mesh
+        <group
           key={i}
-          ref={(m) => {
-            refs.current[i] = m
+          ref={(g) => {
+            refs.current[i] = g
           }}
           visible={false}
         >
-          <sphereGeometry args={[0.17, 12, 12]} />
-          <meshBasicMaterial color="#dffaf5" toneMapped={false} />
-        </mesh>
+          {Array.from({ length: TRAIL + 1 }, (_, k) => (
+            <mesh key={k} scale={1 - k * 0.2} raycast={() => null}>
+              <sphereGeometry args={[0.13, 14, 14]} />
+              <meshBasicMaterial transparent toneMapped={false} depthWrite={false} />
+            </mesh>
+          ))}
+        </group>
       ))}
     </group>
   )
@@ -365,6 +289,7 @@ function CameraRig({ goal, reduced }: { goal: CameraGoal; reduced: boolean }) {
   const camera = useThree((s) => s.camera)
   const size = useThree((s) => s.size)
   const controls = useThree((s) => s.controls) as unknown as ControlsLike | null
+  const invalidate = useThree((s) => s.invalidate)
   const anim = useRef<{
     t0: number
     fromP: THREE.Vector3
@@ -388,6 +313,9 @@ function CameraRig({ goal, reduced }: { goal: CameraGoal; reduced: boolean }) {
     return () => controls.removeEventListener('start', cancel)
   }, [controls])
 
+  // frameloop="demand": a new goal has to ask for the first frame itself.
+  useEffect(() => invalidate(), [goal.nonce, controls, invalidate])
+
   useFrame(() => {
     if (!controls) return
 
@@ -395,7 +323,7 @@ function CameraRig({ goal, reduced }: { goal: CameraGoal; reduced: boolean }) {
       begun.current = goal.nonce
       // A narrow canvas has to stand further back to keep the whole board in
       // frame: scale the offset from the target by how far short of 16:9 it is.
-      const fit = Math.min(3.4, Math.max(1, 1.8 / (size.width / Math.max(size.height, 1))))
+      const fit = Math.min(3.4, Math.max(1, 1.55 / (size.width / Math.max(size.height, 1))))
       const target = new THREE.Vector3(...goal.target)
       const to = new THREE.Vector3(...goal.pos).sub(target).multiplyScalar(fit).add(target)
       if (reduced) {
@@ -421,11 +349,29 @@ function CameraRig({ goal, reduced }: { goal: CameraGoal; reduced: boolean }) {
     controls.target.lerpVectors(a.fromT, a.toT, k)
     controls.update()
     if (u >= 1) anim.current = null
+    else invalidate()
   })
   return null
 }
 
 // ------------------------------------------------------------------- canvas
+
+/** Section captions on the plate; like chip labels, left out when narrow. */
+function Captions({ captions }: { captions: BoardCanvasProps['captions'] }) {
+  const roomy = useThree((s) => s.size.width >= 560)
+  if (!roomy) return null
+  return captions.map((c) => (
+    <Html key={c.id} position={[c.x, PLATE_TOP + 0.05, c.z]} center zIndexRange={[5, 0]} style={{ pointerEvents: 'none' }}>
+      <span className="b3d-cap">{c.text}</span>
+    </Html>
+  ))
+}
+
+/** Bloom where there is room for it; a phone-width canvas renders plain. */
+function Lens() {
+  const wide = useThree((s) => s.size.width >= 700)
+  return wide ? <PostFX /> : null
+}
 
 export interface BoardCanvasProps {
   engine: BoardEngine
@@ -438,6 +384,8 @@ export interface BoardCanvasProps {
   goal: CameraGoal
   showLabels: boolean
   reduced: boolean
+  /** WORLD-UI-003: live overlay (opt-in). Off = the board is pure structure. */
+  live: boolean
   /** Blueprint layer, rendered inside the same scene. */
   children?: ReactNode
 }
@@ -453,37 +401,70 @@ export function BoardCanvas({
   goal,
   showLabels,
   reduced,
+  live,
   children,
 }: BoardCanvasProps) {
   return (
     <Canvas
       className="b3d__canvas"
+      frameloop="demand"
+      shadows="percentage"
       dpr={[1, 1.75]}
-      camera={{ fov: 38, near: 0.1, far: 300, position: [...PRESETS.iso.pos] }}
-      gl={{ antialias: true, alpha: false, toneMapping: THREE.NoToneMapping }}
+      camera={{ fov: FOV, near: 0.5, far: 400, position: [...PRESETS.iso.pos] }}
+      gl={{ antialias: true, alpha: false, toneMapping: THREE.ACESFilmicToneMapping, toneMappingExposure: 1.25 }}
       onPointerMissed={() => onSelect(null)}
       aria-hidden
     >
       <color attach="background" args={[C.bg]} />
-      <fog attach="fog" args={[C.bg, 70, 210]} />
-      <ambientLight intensity={0.6} />
-      <directionalLight position={[-8, 14, 9]} intensity={1.1} />
-      <directionalLight position={[10, 6, -8]} intensity={0.25} color="#57d3c4" />
+      <fog attach="fog" args={[C.bg, 90, 260]} />
+      <StudioLight />
+      <ambientLight intensity={0.12} />
+      <directionalLight
+        position={[-9, 18, 11]}
+        intensity={1.6}
+        castShadow
+        shadow-mapSize={[2048, 2048]}
+        shadow-bias={-0.0004}
+        shadow-normalBias={0.02}
+        shadow-camera-left={-18}
+        shadow-camera-right={18}
+        shadow-camera-top={11}
+        shadow-camera-bottom={-11}
+        shadow-camera-near={1}
+        shadow-camera-far={60}
+      />
+      <StaticShadows />
+      <Pump engine={engine} enabled={live} />
+      <Lens />
 
       <OrbitControls
         makeDefault
         enableDamping
         dampingFactor={0.08}
-        minDistance={7}
-        maxDistance={120}
+        minDistance={12}
+        maxDistance={190}
         maxPolarAngle={1.45}
         screenSpacePanning={false}
       />
       <CameraRig goal={goal} reduced={reduced} />
 
+      <Floor y={PLATE_TOP - BOARD.thick - 0.002} />
+      <ContactShadows
+        position={[0, PLATE_TOP - BOARD.thick - 0.001, 0]}
+        scale={[BOARD.w + 8, BOARD.d + 8]}
+        resolution={512}
+        frames={1}
+        far={3}
+        blur={2.4}
+        opacity={0.75}
+        color="#000000"
+      />
       <Plate />
+      <CopperTraces />
+      <Leads />
+      <Passives />
       {TRACES.map((t) => (
-        <Trace key={t.id} def={t} engine={engine} />
+        <Trace key={t.id} def={t} engine={engine} live={live} />
       ))}
       {CHIPS.map((c) => (
         <Chip
@@ -491,26 +472,17 @@ export function BoardCanvas({
           def={c}
           engine={engine}
           base={base[c.id] ?? { led: C.off, body: 0.6 }}
-          phase={snap.phases[c.id] ?? 'idle'}
+          phase={live ? (snap.phases[c.id] ?? 'idle') : 'idle'}
           label={labels[c.id] ?? { name: c.id, sub: '' }}
           selected={selected === c.id}
           showLabel={showLabels}
+          live={live}
           onSelect={onSelect}
         />
       ))}
-      <Packets engine={engine} enabled={!reduced} />
+      <Packets engine={engine} enabled={!reduced && live} />
 
-      {captions.map((c) => (
-        <Html
-          key={c.id}
-          position={[c.x, PLATE_TOP + 0.05, c.z]}
-          center
-          zIndexRange={[5, 0]}
-          style={{ pointerEvents: 'none' }}
-        >
-          <span className="b3d-cap">{c.text}</span>
-        </Html>
-      ))}
+      <Captions captions={captions} />
 
       {children}
     </Canvas>

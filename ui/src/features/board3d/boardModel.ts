@@ -87,6 +87,10 @@ export const CHIPS: ChipDef[] = [
   stage('response', 10.8),
   { id: 'out', kind: 'io', x: 14, z: 0, w: 1.1, d: 2.2, h: 0.35, pins: 5 },
   stage('growth', 10.8, 3.9),
+  // WORLD-UI-003: the rest of the post-answer cognition job, so the board
+  // (the STRUCTURE view) shows every part the Home runtime circuit can light.
+  { id: 'world', kind: 'stage', x: 10.8, z: 6.0, w: 2.4, d: 1.3, h: 0.45, pins: 5 },
+  { id: 'domain', kind: 'stage', x: 13.7, z: 6.0, w: 2.1, d: 1.3, h: 0.45, pins: 4 },
   { id: 'events', kind: 'store', x: 10.8, z: -3.9, w: 2.1, d: 1.1, h: 0.3, pins: 4 },
   ...STORE_IDS.map(
     (s, i): ChipDef => ({
@@ -182,6 +186,26 @@ export const TRACES: TraceDef[] = [
     points: [
       [10.8, at('response').d / 2],
       [10.8, at('growth').z - at('growth').d / 2],
+    ],
+  },
+  {
+    id: 'growth>world',
+    from: 'growth',
+    to: 'world',
+    kind: 'flow',
+    points: [
+      [10.8, at('growth').z + at('growth').d / 2],
+      [10.8, at('world').z - at('world').d / 2],
+    ],
+  },
+  {
+    id: 'world>domain',
+    from: 'world',
+    to: 'domain',
+    kind: 'flow',
+    points: [
+      [east(at('world')), at('world').z],
+      [west(at('domain')), at('domain').z],
     ],
   },
   {

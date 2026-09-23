@@ -588,6 +588,16 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
             return
 
         if path in ("/v1/cognition/jobs", "/cognition/jobs"):
+            # WORLD-UI-003: ?run_id= finds one turn's job without scanning a
+            # recent window — Home's runtime circuit replays an older turn
+            # (or rebuilds after a reload) from run_id, which every message
+            # already carries.
+            run_id = (qs.get("run_id") or [None])[0]
+            if run_id:
+                job = core.cognition_jobs.get_for_run(str(run_id), workspace_id=core.workspace_id)
+                jobs = [job] if job is not None else []
+                self._json(200, {"ok": True, "count": len(jobs), "jobs": [j.to_summary_dict() for j in jobs]})
+                return
             limit = int((qs.get("limit") or ["20"])[0])
             jobs = core.cognition_jobs.list_recent(workspace_id=core.workspace_id, limit=limit)
             self._json(200, {"ok": True, "count": len(jobs), "jobs": [j.to_summary_dict() for j in jobs]})

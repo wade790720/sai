@@ -20,6 +20,7 @@ export function ConversationStream({
   mode,
   scrollRef,
   onWhyOpenChange,
+  onTraceReplay,
 }: {
   messages: StreamMessage[]
   reasoning: boolean
@@ -28,6 +29,8 @@ export function ConversationStream({
   mode: ConversationMode
   scrollRef: RefObject<HTMLDivElement | null>
   onWhyOpenChange: (open: boolean) => void
+  /** WORLD-UI-003: replay a turn's execution path under Sai Core. */
+  onTraceReplay: (runId: string) => void
 }) {
   const { t } = useTranslation('home')
 
@@ -53,6 +56,7 @@ export function ConversationStream({
               message={message}
               mode={mode}
               onWhyOpenChange={onWhyOpenChange}
+              onTraceReplay={onTraceReplay}
             />
           ),
         )}

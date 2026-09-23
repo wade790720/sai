@@ -1,4 +1,5 @@
 import { AnimatePresence, motion } from 'framer-motion'
+import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { SaiCore } from './SaiCore'
 import type { SaiCoreState } from './coreStateParams'
@@ -15,11 +16,14 @@ export function SaiPresence({
   state,
   attentive,
   showGreeting,
+  circuit,
 }: {
   state: SaiCoreState
   /** Composer focused — Sai steadies slightly. Never a bounce. */
   attentive: boolean
   showGreeting: boolean
+  /** WORLD-UI-003: this turn's runtime circuit, grown from under the Core. */
+  circuit?: ReactNode
 }) {
   const { t } = useTranslation('home')
 
@@ -37,6 +41,8 @@ export function SaiPresence({
       </div>
 
       <span className="sai-presence__state">{t(`state.${state}`)}</span>
+
+      {circuit}
 
       <AnimatePresence initial={false}>
         {showGreeting && (

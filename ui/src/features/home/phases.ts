@@ -11,3 +11,29 @@ export function phaseIndexFor(runtimeState: string | null): number {
   const idx = PHASES.findIndex((p) => (p.states as readonly string[]).includes(runtimeState))
   return idx < 0 ? 0 : idx
 }
+
+/** Mirror of sai/runtime/events.py EVENT_TO_STATE (single truth direction:
+ *  events -> views). WORLD-UI-003 drives the phases from the run's own
+ *  events: /v1/status probes every provider over HTTP and takes seconds,
+ *  so its answer usually arrived after the turn it was meant to describe. */
+const EVENT_TO_STATE: Record<string, string> = {
+  'core.request.received': 'RECEIVING',
+  'core.context.assembled': 'UNDERSTANDING',
+  'core.capability.selected': 'UNDERSTANDING',
+  'model.routing.started': 'ROUTING',
+  'model.provider.selected': 'ROUTING',
+  'model.request.started': 'WAITING_MODEL',
+  'model.request.completed': 'WAITING_MODEL',
+  'model.request.failed': 'WAITING_MODEL',
+  'core.response.started': 'RESPONDING',
+  'core.response.completed': 'RESPONDING',
+  'core.run.degraded': 'DEGRADED',
+  'core.run.failed': 'ERROR',
+  'core.run.completed': 'COMPLETED',
+}
+
+export function stateForEvents(events: readonly { event_type: string; sequence: number }[]): string | null {
+  let last: { event_type: string; sequence: number } | undefined
+  for (const e of events) if (EVENT_TO_STATE[e.event_type] && (!last || e.sequence > last.sequence)) last = e
+  return last ? EVENT_TO_STATE[last.event_type] : null
+}

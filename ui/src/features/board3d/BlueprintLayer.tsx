@@ -95,14 +95,15 @@ export function BlueprintLayer({
           <meshBasicMaterial
             color="#7c93ff"
             transparent
-            opacity={0.05 * opacity}
+            // MAP-3D-002: a whisper of glass, not a blue sheet over the board
+            opacity={0.006 * opacity}
             side={THREE.DoubleSide}
             depthWrite={false}
           />
         </mesh>
         <lineSegments position={[0, 0.001, 0]} rotation={[-Math.PI / 2, 0, 0]}>
           <edgesGeometry args={[new THREE.PlaneGeometry(BOARD.w, BOARD.d)]} />
-          <lineBasicMaterial color="#7c93ff" transparent opacity={0.4 * opacity} />
+          <lineBasicMaterial color="#7c93ff" transparent opacity={0.28 * opacity} />
         </lineSegments>
 
         {/* relations */}
@@ -163,7 +164,7 @@ export function BlueprintLayer({
                 <meshBasicMaterial
                   color={color}
                   transparent
-                  opacity={(planned ? 0.04 : 0.13) * opacity}
+                  opacity={(planned ? 0.03 : 0.08) * opacity}
                   depthWrite={false}
                 />
                 <Edges color={selected ? '#ffffff' : color} transparent opacity={(planned ? 0.45 : 0.85) * opacity} />

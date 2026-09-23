@@ -656,5 +656,38 @@
       "Emerging (unconfirmed) Knowledge is still not drawn in 3D (mergeRuntime keeps CONFIRMED only), so the live scene currently shows no multi-placement fan-out; the fan-out path is verified with a labelled network FIXTURE only."
     ],
     "area": "ui"
+  },
+  {
+    "id": "ADR-042",
+    "title": "The /map live board gets production-grade 3D fidelity from procedural parts, studio reflections and bloom that only catches what a real event lit — and renders on demand, so an idle board draws nothing",
+    "status": "accepted",
+    "date": "2026-09-23",
+    "spec_version": "0.3",
+    "context": "The user asked for the /map 3D board to reach the fidelity of merodev.net (a Three.js Journey wall-of-fame portfolio: a glowing central chip with routed traces to detailed satellite models). Research: merodev's quality comes from 11 hand-modelled GLB assets, an HDRI studio environment, a dot-grid floor, selective bloom and a near-isometric camera. SPEC live_board's core rule is 'LIT = A REAL EVENT PASSED THROUGH IT; THE PLAN NEVER LIGHTS', so merodev's always-glowing centre chip cannot be copied: idle must stay dark. Baseline: flat boxes + box pins + Edges outlines + drei Grid on a green plate, camera cropping the plate, ~174 draw calls on every frame (default frameloop).",
+    "decision": "Presentation-only rebuild of the board's look, no change to layout, engine semantics, data sources or what lights: (1) procedural parts per chip kind instead of downloaded models (stage = nickel frame around a glass core; engine = glass core + black heatsink fins; store = flat memory package + glass status strip; io = metal connector shell whose mouth lights; process = module with capacitor cans), rounded packages, gull-wing gold leads for all chips in two instanced draws, deterministic non-semantic passives (boardDecor.passivesFor, checked in check-board-engine.mjs), copper traces as flat ribbons with gold vias, matte solder-mask plate with silkscreen and plated mounting holes, a dot-grid floor, baked contact + directional shadows (rendered once); (2) light: drei Environment built from Lightformers (no HDRI download) for reflections, low diffuse; ACES tone mapping; (3) lens: three's own EffectComposer + UnrealBloomPass + OutputPass on a half-float target with threshold 1.0 — only surfaces the engine drives above 1.0 (a lit chip's glass core, an active trace's glow ribbon, packets with trails) and status LEDs bloom; skipped on canvases < 700 px; (4) camera: FOV 26 from further back (near-isometric) with presets re-placed so the whole plate is framed; (5) frameloop='demand' with a Pump that invalidates only while engine.lit (new getter: busy, lit/fading chips, packets, flashes) — the per-second 'n 秒前' clock was moved into its own <Ago/> so it no longer re-renders the canvas; (6) screen-aligned HUD bracket labels in front of each chip (never skewed onto the plate — WORLD-UI-001.2 feedback), hidden with captions below 560 px.",
+    "consequences": [
+      "No new dependency: postprocessing comes from three/examples/jsm; the lazy /map chunk grows +86.6 kB raw / +26.5 kB gzip.",
+      "An idle board renders 0 frames; a frame is ~115 scene draws + ~13 post passes and happens only while something is lit or the camera moves (previously ~174 draws on every frame).",
+      "The SPEC rule is kept structurally: idle surfaces are authored below the bloom threshold, so nothing can glow without the engine driving it.",
+      "Procedural parts, not authored GLB models: detail is bounded by what code can model; swapping in modelled assets (with a licence review) is a possible later step, not assumed.",
+      "Under swiftshader (software GL) the half-float bloom does not appear; verified with a real GPU (ANGLE D3D11)."
+    ],
+    "area": "ui"
+  },
+  {
+    "id": "ADR-043",
+    "title": "Architecture Graph != Runtime Trace: one module registry drives /map (structure) and a Home runtime circuit (this turn's observable execution facts), and the circuit never exposes chain-of-thought",
+    "status": "accepted",
+    "date": "2026-09-23",
+    "spec_version": "0.3",
+    "context": "The circuit-board metaphor was meant to make Sai less of a black box during a conversation, but after MAP-3D-001/002 it lived only on /map, next to the architecture map, so both answered 'what is Sai made of' and the live part required leaving the conversation. WORLD-UI-003's docs gate found: RUNTIME-003 already emits 13 ordered, durable events per run (request, capability, context with Personal Context/Knowledge/source/memory/recent-turn counts, routing, every provider attempt incl. failures, response, run outcome) and WORLD-001E.2 records the post-answer job's phases (growth, world, domain_formation — placement runs inside domain_formation) with counts; tools and Research do not execute at all. /v1/status, which Home polled for its phase indicator, takes ~4.3 s because it probes every OpenAI-compatible provider over HTTP, so its answer usually arrived after the turn it described.",
+    "decision": "One registry (ui/src/features/runtime/moduleRegistry.ts): each module has an id, group, shared i18n label (board namespace), the /map board chip that draws it, and a runtime lane (answer / context / background / null). STRUCTURE projection = the /map board, which now shows every available module (Personal World and Domain formation chips added) and treats live lighting as an opt-in 'Live activity' overlay, off by default. RUNTIME projection = runtimeTrace.projectTrace(events, job): a pure, deterministic function that creates a step only when the event or job phase proving it exists, carrying only module, status, counts, provider/model and timings (checked: no ids, no text, no reasoning fields). Home renders it as a vertical PCB trunk under Sai Core (DOM + CSS, no WebGL): live during the answer (run found by its core.request.received event in /v1/events, then /v1/events?run_id — milliseconds, replacing the slow /v1/status poll for the phase indicator too), a lower-intensity background lane after the answer, then a one-line deterministic summary; any message's 'Execution path' replays its turn from the durable events + job. No new store: the only backend change is GET /v1/cognition/jobs?run_id=. One shared poller per cognition job (message + circuit no longer poll separately).",
+    "consequences": [
+      "A new user can tell the two apart: Home circuit = 'what Sai actually used this turn'; /map = 'what Sai is made of'.",
+      "Unsupported and never faked: tool invocation, Research, a separate placement phase, 'considered but not executed' states (OQ-023).",
+      "Home's existing phase indicator now advances during a turn (it previously waited on a 4.3 s /v1/status); /v1/status itself is unchanged and still slow (follow-up).",
+      "Home bundle: SaiHome chunk +4.2 kB gzip + 1.6 kB CSS; no three.js on Home; the circuit animates only while a step is active, and polling stops at terminal job states."
+    ],
+    "area": "ui"
   }
 ]

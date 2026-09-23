@@ -90,5 +90,44 @@
   "cognition": {
     "updating": "Updating your world…",
     "failed": "World update failed — will retry later"
+  },
+  "circuit": {
+    "title": "This turn",
+    "replayTitle": "Replaying a turn",
+    "replayAction": "Replay",
+    "aria": "What Sai actually used this turn",
+    "collapse": "Collapse",
+    "expand": "Show this turn's execution path",
+    "sending": "Sent",
+    "running": "running",
+    "failed": "did not finish",
+    "skipped": "skipped",
+    "fellBack": "fell back",
+    "seconds": "{{s}} s",
+    "addedKnowledge": "+{{n}} knowledge",
+    "nothingNew": "nothing new",
+    "worldCounts": "about you {{self}} · domain signals {{signals}}",
+    "domainCounts": "formed {{formed}} · placed {{placed}}",
+    "afterAnswer": "After the answer",
+    "queued": "queued",
+    "digesting": "digesting this conversation",
+    "bgDone": "done",
+    "bgFailed": "did not finish (the answer is unaffected)",
+    "srAnswered": "Answered",
+    "srDigesting": "Sai has answered and is digesting this conversation",
+    "srDone": "This turn's background work is done",
+    "traceAction": "Execution path",
+    "sum": {
+      "personal": "Context {{n}}",
+      "knowledge": "Knowledge {{n}}",
+      "sources": "Sources {{n}}",
+      "addedKnowledge": "+{{n}} knowledge",
+      "fellBack": "fell back",
+      "worldUpdated": "world updated",
+      "noWorldUpdate": "no world update",
+      "digesting": "digesting",
+      "backgroundFailed": "background did not finish",
+      "answerFailed": "answer failed"
+    }
   }
 }

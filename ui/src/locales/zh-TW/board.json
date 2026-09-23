@@ -71,7 +71,9 @@
     "store_knowledge": "知識庫",
     "store_candidates": "候選知識",
     "runtime": "Sai Runtime",
-    "loop": "背景迴圈"
+    "loop": "背景迴圈",
+    "world": "Personal World",
+    "domain": "領域形成"
   },
   "desc": {
     "in": "你送出的訊息從這裡進入。",
@@ -91,7 +93,9 @@
     "store_memory": "從對話與流程累積的記憶紀錄。",
     "store_personal": "你宣告的個人脈絡（偏好、事實）。",
     "store_knowledge": "已啟用的知識庫（匯入並啟用的來源）。",
-    "store_candidates": "Sai 提出、等你確認的候選知識。"
+    "store_candidates": "Sai 提出、等你確認的候選知識。",
+    "world": "回答送出之後，整理這輪對話中關於你的事與正在浮現的領域訊號。",
+    "domain": "把重複出現的領域訊號形成候選領域，並把新知識放進相關領域（placement 在這一步）。"
   },
   "health": {
     "AVAILABLE": "可用",
@@ -139,5 +143,16 @@
     "processes": "常駐程序"
   },
   "fallback": "此瀏覽器無法使用 WebGL，改顯示 2D 地圖。",
-  "footnote": "只顯示對話流程；匯入來源與知識成長目前沒有即時事件（成長只在完成時閃一下）。"
+  "footnote": "只顯示對話流程；匯入來源與知識成長目前沒有即時事件（成長只在完成時閃一下）。",
+  "module": {
+    "model": "模型",
+    "sources": "來源"
+  },
+  "structure": {
+    "title": "架構",
+    "sub": "Sai 由什麼組成 · {{n}} 個模組",
+    "live": "即時活動",
+    "liveHint": "讓正在發生的對話點亮這張結構圖（預設關閉；每一輪實際用了什麼，看首頁 Sai 下方的執行路徑）",
+    "foot": "這是 Sai 的結構：由哪些模組組成、怎麼接在一起。這一輪實際用了哪些，在首頁 Sai 下方。"
+  }
 }

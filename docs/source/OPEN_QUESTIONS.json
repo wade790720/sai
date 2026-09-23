@@ -131,6 +131,12 @@
       "status": "OPEN",
       "source_task": "K-003A",
       "note": "K-003A keeps segment provenance in ingestion metadata (segments.jsonl). Do not decide Mention/SourceAnchor until extraction vertical slice is observed."
+    },
+    {
+      "id": "OQ-023",
+      "topic": "which future runtime capabilities (tools, Research, source import) get RuntimeEvents, and whether the runtime circuit should ever show 'considered but not executed'",
+      "status": "OPEN",
+      "context": "WORLD-UI-003 shows executed steps only. Tools and Research do not execute yet; a 'considered' state would need an explicit event and deliberate product semantics, otherwise it reads as activity that never happened."
     }
   ],
   "agreed_pointers": [

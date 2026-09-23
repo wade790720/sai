@@ -90,5 +90,44 @@
   "cognition": {
     "updating": "世界更新中…",
     "failed": "世界更新失敗，可稍後重試"
+  },
+  "circuit": {
+    "title": "這一輪",
+    "replayTitle": "重播這一輪",
+    "replayAction": "重播",
+    "aria": "這一輪 Sai 實際用了什麼",
+    "collapse": "收合",
+    "expand": "展開這一輪的執行路徑",
+    "sending": "送出",
+    "running": "進行中",
+    "failed": "未完成",
+    "skipped": "略過",
+    "fellBack": "改用備援",
+    "seconds": "{{s}} 秒",
+    "addedKnowledge": "+{{n}} 知識",
+    "nothingNew": "沒有新增",
+    "worldCounts": "關於你 {{self}} · 領域訊號 {{signals}}",
+    "domainCounts": "形成 {{formed}} · 放置 {{placed}}",
+    "afterAnswer": "回答之後",
+    "queued": "排隊中",
+    "digesting": "正在消化這次對話",
+    "bgDone": "完成",
+    "bgFailed": "背景整理未完成（回答不受影響）",
+    "srAnswered": "已回答",
+    "srDigesting": "Sai 已經回答你，正在消化這次對話",
+    "srDone": "這一輪的背景整理完成",
+    "traceAction": "執行路徑",
+    "sum": {
+      "personal": "個人脈絡 {{n}}",
+      "knowledge": "知識 {{n}}",
+      "sources": "來源 {{n}}",
+      "addedKnowledge": "+{{n}} 知識",
+      "fellBack": "改用備援",
+      "worldUpdated": "世界已更新",
+      "noWorldUpdate": "世界無變化",
+      "digesting": "消化中",
+      "backgroundFailed": "背景整理未完成",
+      "answerFailed": "回答失敗"
+    }
   }
 }

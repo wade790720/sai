@@ -1,0 +1,513 @@
+/* =========================================================================
+   WORLD-UI-003 — Home runtime circuit
+
+   A thin PCB-style trunk growing down from Sai Core: one pad per module
+   this turn actually used, labels left, recorded facts right. Status is
+   shape + text (filled / pulsing / ✕ / dashed), never colour alone. All
+   motion is CSS and stops by itself: nothing animates on an idle page.
+   ========================================================================= */
+
+.sai-rc {
+  /* The trunk runs down the exact centre, straight out of Sai Core above:
+     labels hang left of it, recorded facts right. */
+  --rc-gap: 12px;
+  --rc-trunk: calc(50% - 0.75px);
+  --rc-line: rgba(227, 232, 235, 0.16);
+  --rc-done: var(--sai-text-secondary);
+  --rc-live: var(--sai-sem-cognition);
+  --rc-branch: var(--sai-sem-knowledge);
+  position: relative;
+  width: min(460px, 100%);
+  margin-top: 2px;
+  font-size: var(--sai-fs-meta);
+  line-height: 1.35;
+  color: var(--sai-text-secondary);
+  animation: sai-rc-in var(--sai-dur) var(--sai-ease) both;
+}
+
+/* the stub that ties the circuit to the orb above */
+.sai-rc::before {
+  content: '';
+  position: absolute;
+  top: -8px;
+  left: var(--rc-trunk);
+  width: 1.5px;
+  height: 28px;
+  background: var(--rc-line);
+}
+
+.sai-rc__head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  padding-left: calc(50% + var(--rc-gap) + 5px);
+  margin-bottom: 4px;
+  font-family: var(--sai-mono);
+  font-size: 10.5px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--sai-muted);
+}
+
+.sai-rc__close {
+  border: 0;
+  background: none;
+  padding: 0;
+  font: inherit;
+  letter-spacing: 0.08em;
+  color: var(--sai-muted);
+  cursor: pointer;
+}
+
+.sai-rc__actions {
+  display: inline-flex;
+  gap: 14px;
+}
+
+.sai-rc__close:hover,
+.sai-rc__close:focus-visible {
+  color: var(--sai-text);
+}
+
+.sai-rc__lane {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.sai-rc__row {
+  position: relative;
+  display: grid;
+  grid-template-columns: 1fr 10px 1fr;
+  column-gap: var(--rc-gap);
+  align-items: center;
+  min-height: 22px;
+  animation: sai-rc-in var(--sai-dur) var(--sai-ease) both;
+}
+
+/* the trunk through every pad */
+.sai-rc__row::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: var(--rc-trunk);
+  width: 1.5px;
+  background: var(--rc-line);
+}
+
+.sai-rc__label {
+  text-align: right;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--sai-text-secondary);
+}
+
+.sai-rc__pad {
+  position: relative;
+  z-index: 1;
+  width: 10px;
+  height: 10px;
+  border: 1.5px solid var(--rc-done);
+  border-radius: 2px;
+  background: var(--rc-done);
+}
+
+.sai-rc__detail {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 8px;
+  min-width: 0;
+  color: var(--sai-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.sai-rc__word {
+  font-style: normal;
+  color: var(--sai-text-secondary);
+}
+
+/* --- states --------------------------------------------------------------- */
+
+.sai-rc__row.is-active .sai-rc__label {
+  color: var(--sai-text);
+}
+
+.sai-rc__row.is-active .sai-rc__pad {
+  border-color: var(--rc-live);
+  background: var(--rc-live);
+  box-shadow: 0 0 0 0 color-mix(in srgb, var(--rc-live) 55%, transparent);
+  animation: sai-rc-pulse 1.6s ease-out infinite;
+}
+
+/* current flowing down the trunk into the working module */
+.sai-rc__row.is-active::before {
+  background: linear-gradient(to bottom, var(--rc-line) 0%, var(--rc-live) 50%, var(--rc-line) 100%);
+  background-size: 100% 220%;
+  animation: sai-rc-current 1.4s linear infinite;
+}
+
+.sai-rc__row.is-failed .sai-rc__pad {
+  background: transparent;
+  border-color: var(--sai-sem-critical);
+}
+
+.sai-rc__row.is-failed .sai-rc__pad::after {
+  content: '✕';
+  position: absolute;
+  inset: -3px 0 0;
+  font-size: 9px;
+  line-height: 1;
+  text-align: center;
+  color: var(--sai-sem-critical);
+}
+
+.sai-rc__row.is-skipped .sai-rc__pad {
+  background: transparent;
+  border-style: dashed;
+  border-color: var(--sai-muted);
+}
+
+.sai-rc__row.is-pending .sai-rc__pad {
+  background: transparent;
+}
+
+/* --- context branches + fallback ------------------------------------------ */
+
+.sai-rc__branches {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 2px 10px;
+  padding-left: 14px;
+  border-left: 0;
+  background: linear-gradient(var(--rc-line), var(--rc-line)) left center / 10px 1px no-repeat;
+}
+
+.sai-rc__branch {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--sai-text-secondary);
+}
+
+.sai-rc__branch b {
+  font-weight: 600;
+  color: var(--sai-text);
+}
+
+.sai-rc__branch-pad {
+  width: 6px;
+  height: 6px;
+  border-radius: 1px;
+  background: var(--rc-branch);
+}
+
+.sai-rc__fallback {
+  color: var(--sai-muted);
+}
+
+/* --- after the answer: lower-intensity lane ------------------------------- */
+
+.sai-rc__bg {
+  margin-top: 4px;
+}
+
+.sai-rc__bg-caption {
+  margin: 0 0 2px;
+  padding-left: calc(50% + var(--rc-gap) + 5px);
+  font-size: 10.5px;
+  color: var(--sai-muted);
+}
+
+.sai-rc__bg-caption em {
+  font-style: normal;
+  color: var(--sai-text-secondary);
+}
+
+.sai-rc__lane--bg .sai-rc__row::before {
+  background: repeating-linear-gradient(to bottom, var(--rc-line) 0 3px, transparent 3px 6px);
+}
+
+.sai-rc__lane--bg .sai-rc__label {
+  color: var(--sai-muted);
+}
+
+.sai-rc__lane--bg .sai-rc__row.is-active .sai-rc__pad {
+  animation-duration: 2.6s;
+  opacity: 0.85;
+}
+
+.sai-rc__lane--bg .sai-rc__row.is-active::before {
+  animation-duration: 2.4s;
+  opacity: 0.7;
+}
+
+/* --- collapsed summary ---------------------------------------------------- */
+
+.sai-rc__summary {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  max-width: min(560px, 100%);
+  padding: 4px 10px;
+  border: 1px solid var(--sai-hairline-strong);
+  border-radius: 999px;
+  background: transparent;
+  font: inherit;
+  font-size: var(--sai-fs-meta);
+  color: var(--sai-text-secondary);
+  text-align: left;
+  cursor: pointer;
+  animation: sai-rc-in var(--sai-dur) var(--sai-ease) both;
+}
+
+.sai-rc__summary:hover,
+.sai-rc__summary:focus-visible {
+  color: var(--sai-text);
+  border-color: rgba(255, 255, 255, 0.2);
+}
+
+/* a tiny pad + trace: "this is the turn's circuit" */
+.sai-rc__glyph {
+  position: relative;
+  flex: 0 0 auto;
+  width: 14px;
+  height: 8px;
+}
+
+.sai-rc__glyph::before,
+.sai-rc__glyph::after {
+  content: '';
+  position: absolute;
+  top: 1px;
+  width: 6px;
+  height: 6px;
+  border-radius: 1px;
+  background: currentColor;
+}
+
+.sai-rc__glyph::before {
+  left: 0;
+}
+
+.sai-rc__glyph::after {
+  right: 0;
+  box-shadow: -5px 2px 0 -2px currentColor;
+}
+
+.sai-rc__sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+/* --- motion ------------------------------------------------------------------ */
+
+@keyframes sai-rc-in {
+  from {
+    opacity: 0;
+    transform: translateY(-3px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes sai-rc-pulse {
+  0% {
+    box-shadow: 0 0 0 0 color-mix(in srgb, var(--rc-live) 55%, transparent);
+  }
+  100% {
+    box-shadow: 0 0 0 7px transparent;
+  }
+}
+
+@keyframes sai-rc-current {
+  from {
+    background-position: 0 100%;
+  }
+  to {
+    background-position: 0 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sai-rc,
+  .sai-rc__row,
+  .sai-rc__summary,
+  .sai-rc__row.is-active .sai-rc__pad,
+  .sai-rc__row.is-active::before {
+    animation: none;
+  }
+  .sai-rc__row.is-active::before {
+    background: var(--rc-live);
+  }
+}
+
+/* --- narrow: the chat sheet takes most of the height ------------------------ */
+
+@media (max-width: 900px) {
+  /* only what is happening now (or the last thing that happened) */
+  .sai-rc__row:not(.is-current) {
+    display: none;
+  }
+  .sai-rc__head,
+  .sai-rc::before {
+    display: none;
+  }
+  .sai-rc__branches {
+    display: none;
+  }
+}
+
+/* =========================================================================
+   WORLD-UI-003.1 — the 3D stage (wide screens)
+   ========================================================================= */
+
+.sai-rc--3d {
+  width: min(860px, 100%);
+}
+
+/* the 2D trunk stub is the 3D beam now */
+.sai-rc--3d::before {
+  display: none;
+}
+
+/* stage first, then a one-line header under it — nothing sits between the
+   beam and Sai Core */
+.sai-rc--3d {
+  display: flex;
+  flex-direction: column;
+}
+
+.sai-rc--3d .sai-rc__head {
+  order: 2;
+  /* the stage is interactive and positioned: keep the controls above it */
+  position: relative;
+  z-index: 2;
+  justify-content: center;
+  gap: 14px;
+  margin: -14px 0 0;
+  padding-left: 0;
+}
+
+.sai-rc__head-bg {
+  font-style: normal;
+  letter-spacing: 0.06em;
+  text-transform: none;
+  color: var(--sai-text-secondary);
+}
+
+/* reaches up under the state line toward the orb. Drag turns the camera,
+   scroll zooms, double-click resets; every edge dissolves into the page. */
+.sai-rc3__canvas {
+  display: block;
+  width: 100% !important;
+  height: 390px !important;
+  margin-top: -52px;
+  cursor: grab;
+  touch-action: none;
+  -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 14%, #000 84%, transparent 100%),
+    linear-gradient(to right, transparent 0, #000 6%, #000 94%, transparent 100%);
+  -webkit-mask-composite: source-in;
+  mask-image: linear-gradient(to bottom, transparent 0, #000 14%, #000 84%, transparent 100%),
+    linear-gradient(to right, transparent 0, #000 6%, #000 94%, transparent 100%);
+  mask-composite: intersect;
+}
+
+.sai-rc3__canvas:active {
+  cursor: grabbing;
+}
+
+/* numbered labels beside each pedestal: 01 = first module this turn used.
+   Right wing reads outward from the pedestal, left wing mirrors it. */
+.sai-rc3__card {
+  display: grid;
+  grid-template-columns: auto auto;
+  column-gap: 6px;
+  align-items: baseline;
+  width: max-content;
+  max-width: 170px;
+  white-space: nowrap;
+  transform: translateY(-50%);
+  transition: none;
+}
+
+.sai-rc3__card.is-left {
+  transform: translate(-100%, -50%);
+  text-align: right;
+}
+
+.sai-rc3__card b {
+  grid-row: span 2;
+  font-family: var(--sai-mono);
+  font-size: 10px;
+  font-weight: 500;
+  letter-spacing: 0.08em;
+  color: #e7b56a;
+}
+
+.sai-rc3__card strong,
+.sai-rc3__card span {
+  grid-column: 2;
+}
+
+.sai-rc3__card.is-left strong,
+.sai-rc3__card.is-left span {
+  grid-column: 1;
+}
+
+.sai-rc3__card.is-left b {
+  grid-column: 2;
+  grid-row: 1 / span 2;
+}
+
+.sai-rc3__card strong {
+  font-size: 11.5px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  color: var(--sai-text);
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.sai-rc3__card span {
+  font-size: 10px;
+  color: var(--sai-text-secondary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-variant-numeric: tabular-nums;
+}
+
+.sai-rc3__card em {
+  font-style: normal;
+  color: var(--sai-sem-cognition-soft);
+}
+
+.sai-rc3__card.is-failed em {
+  color: #e2a5aa;
+}
+
+.sai-rc3__card.is-bg strong {
+  color: var(--sai-text-secondary);
+}
+
+.sai-rc3__chip,
+.sai-rc3__via {
+  font-family: var(--sai-mono);
+  font-size: 9.5px;
+  letter-spacing: 0.12em;
+  color: var(--sai-sem-cognition-soft);
+  white-space: nowrap;
+}
+
+.sai-rc3__via {
+  color: var(--sai-muted);
+  letter-spacing: 0.06em;
+}

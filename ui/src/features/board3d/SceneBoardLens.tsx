@@ -46,6 +46,19 @@ function prefersReducedMotion(): boolean {
   return typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches
 }
 
+/** "12 秒前" that ticks by itself. Kept out of BoardView on purpose: a
+ *  per-second re-render of the view re-rendered the 3D canvas too, which
+ *  (frameloop="demand") meant a frame every second on an idle board. */
+function Ago({ iso }: { iso: string | null | undefined }) {
+  const { t } = useTranslation('board')
+  const now = useNow(1000)
+  if (!iso) return null
+  const s = Math.max(0, Math.round((now - Date.parse(iso)) / 1000))
+  const when =
+    s < 90 ? t('sec', { n: s }) : s < 5400 ? t('min', { n: Math.round(s / 60) }) : t('hour', { n: Math.round(s / 3600) })
+  return <>{t('ago', { when })}</>
+}
+
 function useNow(ms: number): number {
   const [now, setNow] = useState(() => Date.now())
   useEffect(() => {
@@ -75,11 +88,28 @@ function BoardView({ scene, selectedId, onSelect, onEnter }: Props) {
   const { t } = useTranslation('board')
   const live = useBoardLive()
   const { engine, snap, system, providers, connection } = live
-  const now = useNow(1000)
 
   const [chip, setChip] = useState<string | null>(null)
   const [layer, setLayer] = useState(0)
   const [showLabels, setShowLabels] = useState(true)
+  // WORLD-UI-003: /map answers "what is Sai made of?". Lighting the board
+  // from live runs is an opt-in overlay (per viewer); what THIS turn used
+  // lives under Sai Core on Home.
+  const [liveOverlay, setLiveState] = useState(() => {
+    try {
+      return localStorage.getItem('sai.map.live') === 'on'
+    } catch {
+      return false
+    }
+  })
+  const setLiveOverlay = (on: boolean) => {
+    setLiveState(on)
+    try {
+      localStorage.setItem('sai.map.live', on ? 'on' : 'off')
+    } catch {
+      /* storage unavailable: the toggle still works for this visit */
+    }
+  }
   const [goal, setGoal] = useState<CameraGoal>({ ...PRESETS.iso, nonce: 0 })
   const [reduced] = useState(prefersReducedMotion)
 
@@ -126,7 +156,8 @@ function BoardView({ scene, selectedId, onSelect, onEnter }: Props) {
       const c = chipById.get(id)
       if (c) {
         setGoal((g) => ({
-          pos: [c.x, 8.5, c.z + 10],
+          // long lens (MAP-3D-002): stand further back for the same framing
+          pos: [c.x, 12.5, c.z + 15],
           target: [c.x, 0, c.z],
           nonce: g.nonce + 1,
         }))
@@ -157,14 +188,6 @@ function BoardView({ scene, selectedId, onSelect, onEnter }: Props) {
   const last = snap.lastRun
   const cur = snap.current
 
-  const rel = (iso: string | null | undefined) => {
-    if (!iso) return ''
-    const s = Math.max(0, Math.round((now - Date.parse(iso)) / 1000))
-    const when =
-      s < 90 ? t('sec', { n: s }) : s < 5400 ? t('min', { n: Math.round(s / 60) }) : t('hour', { n: Math.round(s / 3600) })
-    return t('ago', { when })
-  }
-
   const engineName = (id?: string) => (id && PROVIDER_IDS.some((p) => p === id) ? t(`chip.provider_${id}`) : (id ?? ''))
 
   const activeEngines = PROVIDER_IDS.filter((p) => (snap.phases[`provider:${p}`] ?? 'idle') !== 'idle')
@@ -182,6 +205,7 @@ function BoardView({ scene, selectedId, onSelect, onEnter }: Props) {
         goal={goal}
         showLabels={showLabels}
         reduced={reduced}
+        live={liveOverlay}
       >
         <BlueprintLayer
           scene={scene}
@@ -195,6 +219,13 @@ function BoardView({ scene, selectedId, onSelect, onEnter }: Props) {
 
       {/* status strip */}
       <div className="b3d__panel b3d__status" aria-live="polite">
+        {!liveOverlay && (
+          <div className="b3d__status-main">
+            <strong>{t('structure.title')}</strong>
+            <span className="b3d__muted">{t('structure.sub', { n: CHIPS.length })}</span>
+          </div>
+        )}
+        {liveOverlay && (
         <div className="b3d__status-main">
           <span className={`b3d__dot is-${mode}`} aria-hidden />
           <strong>{t(`status.${mode}`)}</strong>
@@ -207,13 +238,17 @@ function BoardView({ scene, selectedId, onSelect, onEnter }: Props) {
           )}
           {mode === 'idle' && (
             <span className="b3d__muted">
-              {last
-                ? `${t('lastRun')} ${rel(last.endedAt ?? last.startedAt)}` +
-                  (last.provider ? ` · ${engineName(last.provider)}` : '') +
-                  (last.model ? ` ${last.model}` : '') +
-                  (last.latencyMs ? ` · ${Math.round(last.latencyMs)} ms` : '') +
-                  (last.failed ? ` · ${t('failedRun')}` : last.degraded ? ` · ${t('fellBack')}` : '')
-                : t('noRun')}
+              {last ? (
+                <>
+                  {t('lastRun')} <Ago iso={last.endedAt ?? last.startedAt} />
+                  {(last.provider ? ` · ${engineName(last.provider)}` : '') +
+                    (last.model ? ` ${last.model}` : '') +
+                    (last.latencyMs ? ` · ${Math.round(last.latencyMs)} ms` : '') +
+                    (last.failed ? ` · ${t('failedRun')}` : last.degraded ? ` · ${t('fellBack')}` : '')}
+                </>
+              ) : (
+                t('noRun')
+              )}
             </span>
           )}
           <button
@@ -226,6 +261,7 @@ function BoardView({ scene, selectedId, onSelect, onEnter }: Props) {
             ↻ {t('replay')}
           </button>
         </div>
+        )}
         <div className="b3d__procs">
           <span>
             <i className={`b3d__led is-${system ? 'ok' : connection === 'down' ? 'bad' : 'off'}`} />
@@ -242,7 +278,8 @@ function BoardView({ scene, selectedId, onSelect, onEnter }: Props) {
         </div>
       </div>
 
-      {/* stage list */}
+      {/* stage list — runtime, so only with the live overlay on */}
+      {liveOverlay && (
       <aside className="b3d__panel b3d__stages" aria-label={t('stages')}>
         <h3>{t('stages')}</h3>
         <ol>
@@ -281,6 +318,7 @@ function BoardView({ scene, selectedId, onSelect, onEnter }: Props) {
           })}
         </ol>
       </aside>
+      )}
 
       {chip && (
         <ChipDetail
@@ -290,7 +328,6 @@ function BoardView({ scene, selectedId, onSelect, onEnter }: Props) {
           engine={engine}
           system={system}
           card={chip.startsWith('provider:') ? cardOf(chip.slice(9)) : undefined}
-          now={now}
         />
       )}
 
@@ -317,6 +354,11 @@ function BoardView({ scene, selectedId, onSelect, onEnter }: Props) {
           <input type="checkbox" checked={showLabels} onChange={(e) => setShowLabels(e.target.checked)} />
           {t('labels')}
         </label>
+        <label className="b3d__check" title={t('structure.liveHint')}>
+          <input type="checkbox" checked={liveOverlay} onChange={(e) => setLiveOverlay(e.target.checked)} />
+          {t('structure.live')}
+        </label>
+        {liveOverlay && (
         <div className="b3d__legend" aria-hidden>
           {(['idle', 'active', 'done', 'failed', 'degraded'] as const).map((p) => (
             <span key={p}>
@@ -325,8 +367,9 @@ function BoardView({ scene, selectedId, onSelect, onEnter }: Props) {
             </span>
           ))}
         </div>
+        )}
       </div>
-      <p className="b3d__foot">{t('footnote')}</p>
+      <p className="b3d__foot">{liveOverlay ? t('footnote') : t('structure.foot')}</p>
     </div>
   )
 }
@@ -338,7 +381,6 @@ function ChipDetail({
   engine,
   system,
   card,
-  now,
 }: {
   chipId: string
   phase: ChipPhase
@@ -346,9 +388,9 @@ function ChipDetail({
   engine: ReturnType<typeof useBoardLive>['engine']
   system: ReturnType<typeof useBoardLive>['system']
   card: NonNullable<ReturnType<typeof useBoardLive>['providers']>['providers'][number] | undefined
-  now: number
 }) {
   const { t } = useTranslation('board')
+  const now = useNow(1000)
   const def = chipById.get(chipId)
   const meta = engine.metaOf(chipId)
   const rows: [string, string][] = []

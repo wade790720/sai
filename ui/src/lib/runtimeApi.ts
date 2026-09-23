@@ -714,6 +714,12 @@ export async function runtimeEvents(limit = 80): Promise<RuntimeEvent[]> {
   return data.events || []
 }
 
+/** WORLD-UI-003: every recorded event of one run (durable across restarts). */
+export async function runtimeRunEvents(runId: string): Promise<RuntimeEvent[]> {
+  const data = await fetchJson<{ ok: boolean; events: RuntimeEvent[] }>(`/v1/events?run_id=${encodeURIComponent(runId)}`)
+  return data.events || []
+}
+
 export type LoopState = 'NOT_SEEN' | 'RUNNING' | 'STALE' | 'STOPPED'
 export type StoreState = 'OK' | 'DEGRADED' | 'OFF'
 
@@ -762,6 +768,16 @@ export type CognitionJobSummary = {
   created_at: string
   updated_at: string
   completed_at?: string | null
+  elapsed_ms?: Record<string, number> | null
+}
+
+/** WORLD-UI-003: the cognition job for one turn, or null (transient turn,
+ *  failed answer, or a turn from before response-first cognition). */
+export async function runtimeCognitionJobForRun(runId: string): Promise<CognitionJobSummary | null> {
+  const data = await fetchJson<{ ok: boolean; jobs: CognitionJobSummary[] }>(
+    `/v1/cognition/jobs?run_id=${encodeURIComponent(runId)}`,
+  )
+  return data.jobs?.[0] ?? null
 }
 
 export async function runtimeCognitionJob(jobId: string): Promise<CognitionJobSummary> {

@@ -922,6 +922,14 @@
     padding-right: 24px;
     padding-bottom: 58%;
   }
+  /* WORLD-UI-003: stack from the top so the Core, its state line and the
+     runtime circuit's current step stay above the sheet. Centred, they sat
+     behind it (padding % is relative to width, not height). */
+  .sai-stage--compact .sai-presence {
+    justify-content: flex-start;
+    padding-top: 20px;
+    gap: 6px;
+  }
   .sai-stage--compact .sai-presence__orb,
   .sai-stage--expanded .sai-presence__orb {
     width: min(200px, 22vh);

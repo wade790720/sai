@@ -22,6 +22,7 @@ export function ConversationSurface({
   onNewConversation,
   onComposerFocusChange,
   onWhyOpenChange,
+  onTraceReplay,
 }: {
   mode: ConversationMode
   onMode: (next: ConversationMode) => void
@@ -38,6 +39,8 @@ export function ConversationSurface({
   onNewConversation: () => void
   onComposerFocusChange: (focused: boolean) => void
   onWhyOpenChange: (open: boolean) => void
+  /** WORLD-UI-003: replay a turn's execution path under Sai Core. */
+  onTraceReplay: (runId: string) => void
 }) {
   return (
     <motion.section
@@ -66,6 +69,7 @@ export function ConversationSurface({
         mode={mode}
         scrollRef={scrollRef}
         onWhyOpenChange={onWhyOpenChange}
+        onTraceReplay={onTraceReplay}
       />
 
       <ConversationComposer

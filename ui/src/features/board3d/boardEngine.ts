@@ -308,4 +308,11 @@ export class BoardEngine {
   get busy(): boolean {
     return this.mode !== 'idle' || this.queue.length > 0
   }
+
+  /** True while anything could still be drawn lit — a run, a lit or fading
+   *  chip, a packet/afterglow or a flash. The canvas renders on demand and
+   *  only asks for frames while this holds. */
+  get lit(): boolean {
+    return this.busy || this.chips.size > 0 || this.pulses.length > 0 || this.flashes.size > 0
+  }
 }

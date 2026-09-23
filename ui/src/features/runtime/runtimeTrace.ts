@@ -1,0 +1,258 @@
+/**
+ * RuntimeTrace — one turn's OBSERVABLE EXECUTION FACTS, projected from what
+ * the runtime already records (WORLD-UI-003):
+ *
+ *   - the run's RuntimeEvents (RUNTIME-003; durable per run_id), and
+ *   - its post-answer CognitionJob (WORLD-001E.2; durable, phases on the job).
+ *
+ * This is not chain-of-thought. Nothing here reads a prompt, an answer, a
+ * model's reasoning, or the text of any Personal Context / Knowledge item —
+ * only event types, statuses, counts, provider/model names and timings. A
+ * step exists only if the event (or job phase) that proves it exists; a
+ * field that was not recorded is left undefined, never guessed.
+ *
+ * Pure and deterministic: same events + job in, same trace out. No
+ * persistence of its own — replay re-derives it from the durable sources.
+ */
+
+export type StepStatus = 'pending' | 'active' | 'succeeded' | 'failed' | 'skipped'
+export type Lane = 'answer' | 'context' | 'background'
+
+export interface TraceStep {
+  /** Module id from moduleRegistry.ts. */
+  module: string
+  lane: Lane
+  status: StepStatus
+  /** A real count from the record (items included, items written…). */
+  count?: number
+  /** A recorded short value: capability name, provider · model. */
+  detail?: string
+  ms?: number
+}
+
+export interface ModelAttempt {
+  provider: string
+  model?: string
+  /** null while the request is still in flight. */
+  ok: boolean | null
+  errorCode?: string
+  ms?: number
+}
+
+export type AnswerStatus = 'running' | 'succeeded' | 'degraded' | 'failed'
+export type BackgroundStatus = 'none' | 'queued' | 'running' | 'succeeded' | 'failed'
+
+export interface WorldChanges {
+  knowledge?: number
+  selfItems?: number
+  signals?: number
+  domains?: number
+  placements?: number
+}
+
+export interface RuntimeTrace {
+  runId: string
+  answer: AnswerStatus
+  /** Real wall time of the answer (core.run.completed timing_ms). */
+  answerMs?: number
+  steps: TraceStep[]
+  attempts: ModelAttempt[]
+  /** Provider/model that produced the answer, if one did. */
+  final?: { provider: string; model?: string }
+  /** True only when an attempt actually failed before the one that answered. */
+  fellBack: boolean
+  background: BackgroundStatus
+  changes: WorldChanges
+  backgroundMs?: number
+}
+
+export interface EventLike {
+  run_id: string
+  event_type: string
+  status?: string | null
+  sequence: number
+  safe_metadata?: Record<string, unknown> | null
+}
+
+export interface JobLike {
+  status: string
+  current_phase?: string | null
+  phases?: Record<string, { status: string; summary: Record<string, unknown> | null } | undefined>
+  elapsed_ms?: Record<string, number> | null
+}
+
+const PHASES: [phase: string, module: string][] = [
+  ['growth', 'growth'],
+  ['world', 'world'],
+  ['domain_formation', 'domain'],
+]
+
+const len = (v: unknown): number | undefined => (Array.isArray(v) ? v.length : undefined)
+const num = (v: unknown): number | undefined => (typeof v === 'number' && Number.isFinite(v) ? v : undefined)
+const str = (v: unknown): string | undefined => (typeof v === 'string' && v ? v : undefined)
+
+export function projectTrace(runId: string, events: readonly EventLike[], job?: JobLike | null): RuntimeTrace {
+  const evs = events.filter((e) => e.run_id === runId).slice().sort((a, b) => a.sequence - b.sequence)
+  const has = (type: string) => evs.find((e) => e.event_type === type)
+  const md = (e: EventLike | undefined) => (e?.safe_metadata ?? {}) as Record<string, unknown>
+
+  const steps: TraceStep[] = []
+  const done = has('core.run.completed')
+  const failed = has('core.run.failed')
+
+  if (has('core.request.received')) steps.push({ module: 'request', lane: 'answer', status: 'succeeded' })
+
+  const cap = has('core.capability.selected')
+  if (cap) steps.push({ module: 'capability', lane: 'answer', status: 'succeeded', detail: str(md(cap).capability) })
+
+  const ctx = has('core.context.assembled')
+  if (ctx) {
+    const m = md(ctx)
+    steps.push({ module: 'context', lane: 'answer', status: 'succeeded' })
+    // Only what assembly actually included, each with its recorded count.
+    const branches: [string, number | undefined][] = [
+      ['personal', len(m.personal_context_ids)],
+      ['knowledge', len(m.knowledge_used)],
+      ['sources', len(m.knowledge_sources_used)],
+      ['memory', len(m.memory_used)],
+      ['conversation', num(m.recent_turn_count)],
+    ]
+    for (const [module, count] of branches) {
+      if (count && count > 0) steps.push({ module, lane: 'context', status: 'succeeded', count })
+    }
+  }
+
+  if (has('model.routing.started')) steps.push({ module: 'router', lane: 'answer', status: 'succeeded' })
+
+  // Every engine attempt, in order: selected -> completed | failed.
+  const attempts: ModelAttempt[] = []
+  for (const e of evs) {
+    const m = md(e)
+    const provider = str(m.provider)
+    if (!provider) continue
+    if (e.event_type === 'model.provider.selected') {
+      attempts.push({ provider, model: str(m.model), ok: null })
+    } else if (e.event_type === 'model.request.completed' || e.event_type === 'model.request.failed') {
+      const a = [...attempts].reverse().find((x) => x.provider === provider && x.ok === null)
+      if (!a) continue
+      a.ok = e.event_type === 'model.request.completed'
+      a.ms = num(m.latency_ms)
+      if (!a.ok) a.errorCode = str(m.error_code)
+      a.model = a.model ?? str(m.model)
+    }
+  }
+  const winner = attempts.find((a) => a.ok === true)
+  const final = winner ? { provider: winner.provider, model: winner.model } : undefined
+  const fellBack = Boolean(winner) && attempts.indexOf(winner!) > 0 && attempts.some((a) => a.ok === false)
+  if (attempts.length) {
+    const inFlight = attempts.some((a) => a.ok === null)
+    steps.push({
+      module: 'model',
+      lane: 'answer',
+      status: winner ? 'succeeded' : inFlight ? 'active' : 'failed',
+      detail: winner ? [winner.provider, winner.model].filter(Boolean).join(' · ') : undefined,
+      ms: winner?.ms,
+    })
+  }
+
+  const respDone = has('core.response.completed')
+  if (respDone) steps.push({ module: 'response', lane: 'answer', status: 'succeeded' })
+  else if (has('core.response.started')) steps.push({ module: 'response', lane: 'answer', status: 'active' })
+
+  // A step appears only once its own event is in — what the runtime is
+  // doing *between* two events is never guessed at.
+  let answer: AnswerStatus = 'running'
+  if (failed) answer = 'failed'
+  else if (done) answer = done.status === 'degraded' || md(done).degraded === true ? 'degraded' : 'succeeded'
+  if (failed) {
+    for (const s of steps) if (s.lane === 'answer' && s.status === 'active') s.status = 'failed'
+  }
+
+  // --- after the answer ---------------------------------------------------
+  const changes: WorldChanges = {}
+  let background: BackgroundStatus = 'none'
+  let backgroundMs: number | undefined
+  if (job) {
+    background =
+      job.status === 'SUCCEEDED' ? 'succeeded' : job.status === 'FAILED' ? 'failed' : job.status === 'RUNNING' ? 'running' : 'queued'
+    for (const [phase, module] of PHASES) {
+      const p = job.phases?.[phase]
+      if (!p || p.status === 'PENDING') continue // not started: not shown as used
+      const status: StepStatus =
+        p.status === 'SUCCEEDED' ? 'succeeded' : p.status === 'FAILED' ? 'failed' : p.status === 'SKIPPED' ? 'skipped' : 'active'
+      const s = p.summary ?? {}
+      let count: number | undefined
+      if (module === 'growth' && p.status === 'SUCCEEDED') count = changes.knowledge = len(s.created_ids) ?? 0
+      if (module === 'world' && p.status === 'SUCCEEDED') {
+        changes.selfItems = len(s.self_items_written) ?? 0
+        changes.signals = len(s.domain_signals_written) ?? 0
+        count = changes.selfItems + changes.signals
+      }
+      if (module === 'domain' && p.status === 'SUCCEEDED') {
+        changes.domains = len(s.formed) ?? 0
+        changes.placements = len(s.placements) ?? 0
+        count = changes.domains + changes.placements
+      }
+      steps.push({ module, lane: 'background', status, count, ms: num(job.elapsed_ms?.[phase]) })
+    }
+    const ms = Object.values(job.elapsed_ms ?? {}).filter((v) => typeof v === 'number')
+    if (background === 'succeeded' && ms.length) backgroundMs = ms.reduce((a, b) => a + b, 0)
+  }
+
+  return {
+    runId,
+    answer,
+    answerMs: num(md(done).timing_ms),
+    steps,
+    attempts,
+    final,
+    fellBack,
+    background,
+    changes,
+    backgroundMs,
+  }
+}
+
+/** Did the background job durably change anything this turn? */
+export function worldChanged(c: WorldChanges): boolean {
+  return Boolean((c.knowledge ?? 0) + (c.selfItems ?? 0) + (c.signals ?? 0) + (c.domains ?? 0) + (c.placements ?? 0))
+}
+
+/** Is anything about this turn still in motion (answer or background)? */
+export function traceBusy(t: RuntimeTrace): boolean {
+  return t.answer === 'running' || t.background === 'queued' || t.background === 'running'
+}
+
+export type SummaryToken =
+  | { key: 'personal' | 'knowledge' | 'sources' | 'addedKnowledge'; n: number }
+  | { key: 'model'; provider: string }
+  | { key: 'fellBack' }
+  | { key: 'worldUpdated' | 'noWorldUpdate' | 'digesting' | 'backgroundFailed' | 'answerFailed' }
+  | { key: 'seconds'; s: string }
+
+/**
+ * The collapsed one-line summary, as tokens the UI localises. Deterministic
+ * from the trace alone (no model call); a field the trace does not know is
+ * simply absent.
+ */
+export function summaryTokens(t: RuntimeTrace): SummaryToken[] {
+  const out: SummaryToken[] = []
+  const count = (m: string) => t.steps.find((s) => s.module === m)?.count
+  const personal = count('personal')
+  const knowledge = count('knowledge')
+  const sources = count('sources')
+  if (personal) out.push({ key: 'personal', n: personal })
+  if (knowledge) out.push({ key: 'knowledge', n: knowledge })
+  if (sources) out.push({ key: 'sources', n: sources })
+  if (t.answer === 'failed') out.push({ key: 'answerFailed' })
+  if (t.final) out.push({ key: 'model', provider: t.final.provider })
+  if (t.fellBack) out.push({ key: 'fellBack' })
+  if (t.background === 'queued' || t.background === 'running') out.push({ key: 'digesting' })
+  if (t.background === 'failed') out.push({ key: 'backgroundFailed' })
+  if (t.background === 'succeeded') {
+    if (t.changes.knowledge) out.push({ key: 'addedKnowledge', n: t.changes.knowledge })
+    out.push(worldChanged(t.changes) ? { key: 'worldUpdated' } : { key: 'noWorldUpdate' })
+  }
+  if (t.answerMs !== undefined) out.push({ key: 'seconds', s: (t.answerMs / 1000).toFixed(1) })
+  return out
+}

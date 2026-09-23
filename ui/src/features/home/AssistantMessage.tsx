@@ -20,10 +20,12 @@ export function AssistantMessage({
   message,
   mode,
   onWhyOpenChange,
+  onTraceReplay,
 }: {
   message: StreamMessage
   mode: ConversationMode
   onWhyOpenChange: (open: boolean) => void
+  onTraceReplay: (runId: string) => void
 }) {
   const { t } = useTranslation('home')
   const [whyOpen, setWhyOpen] = useState(false)
@@ -102,6 +104,13 @@ export function AssistantMessage({
             aria-expanded={whyOpen}
           >
             {whyOpen ? t('why.hide') : t('why.show')}
+          </button>
+        )}
+        {message.run_id && (
+          // WORLD-UI-003: the recorded execution path of this turn (modules,
+          // order, provider, counts) — replayed under Sai Core. Not reasoning.
+          <button type="button" className="sai-msg__action" onClick={() => onTraceReplay(message.run_id!)}>
+            {t('circuit.traceAction')}
           </button>
         )}
         <button

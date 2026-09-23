@@ -1585,6 +1585,7 @@ live_board:
   source_task: MAP-3D-001
   core_rule: "LIT = A REAL EVENT PASSED THROUGH IT; THE PLAN NEVER LIGHTS"
   route: /map (default lens at the root scene only)
+  role: "STRUCTURE — what Sai is made of (WORLD-UI-003). Live lighting is an opt-in 'Live activity' overlay, off by default; what a turn actually used is the Home runtime_circuit" 
   layers:
     live_board: "runtime stages, engines, stores, processes - driven by events and polls"
     architecture: "the docs scene as a separate glass layer; coloured by implementation status; never driven by runtime events"
@@ -1603,3 +1604,20 @@ live_board:
     never: "probe the pid - os.kill(pid, 0) terminates a process on Windows"
     privacy: "active universe name only, never the active app or window title"
   not_covered: "knowledge growth and source imports have no live events; growth flashes once on completion"
+
+runtime_circuit:
+  status: implemented
+  source_task: WORLD-UI-003
+  route: "/ (under Sai Core)"
+  question: "Sai 現在正在做什麼？ — what THIS turn actually used"
+  core_rules:
+    - "ARCHITECTURE GRAPH != RUNTIME TRACE: one module registry (ui/src/features/runtime/moduleRegistry.ts) projected two ways — /map shows every available module and its wiring; Home shows only modules a real turn touched, in order"
+    - "OBSERVABLE EXECUTION FACTS, NOT CHAIN-OF-THOUGHT: module, status, counts, provider/model, timings only; never prompts, answers, reasoning, or the text of any Personal Context / Knowledge item"
+    - "a step appears only when the event or job phase that proves it exists; unknown fields are omitted, never guessed"
+  sources:
+    before_answer: "the run's RuntimeEvents — found by its core.request.received (sent-time + input length) in GET /v1/events, then GET /v1/events?run_id; polled on Home's existing 450 ms beat while the answer is pending"
+    at_answer: "POST /v1/chat response: complete event list + metadata.cognition {job_id, status}"
+    after_answer: "the CognitionJob (phases growth -> world -> domain_formation; placement runs inside domain_formation), one shared poller per job, stops at SUCCEEDED/FAILED"
+    replay_and_reload: "re-read by run_id: GET /v1/events?run_id + GET /v1/cognition/jobs?run_id (both durable) — no separate trace store"
+  unsupported: "tool invocation and Research (neither executes in the runtime yet); a separate placement phase (it is part of domain_formation); 'considered but not executed' states"
+  summary: "deterministic tokens from the trace (no model call); a field the trace does not know is omitted" 

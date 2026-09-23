@@ -20,7 +20,7 @@ import {
   runtimeListThreads,
   runtimeOpenThread,
   runtimeRenameThread,
-  runtimeStatus,
+  type CognitionJobStatus,
   type ConversationThread,
 } from '../../lib/runtimeApi'
 import { getRuntimeReachability } from '../../lib/runtimeConnection'
@@ -31,6 +31,8 @@ import type { ConversationMode } from './conversationMode'
 import { ConversationLifecycle } from './conversationOwnership'
 import { phaseIndexFor } from './phases'
 import { SaiPresence } from './SaiPresence'
+import { RuntimeCircuit } from '../runtime/RuntimeCircuit'
+import { useRuntimeCircuit } from '../runtime/useRuntimeCircuit'
 import type { SaiCoreState } from './coreStateParams'
 import type { StreamMessage } from './types'
 
@@ -107,6 +109,19 @@ export function SaiHome() {
   // component has to recombine correctly — see conversationOwnership.ts.
   // `reasoning` mirrors lifecycle.isReasoning() at every site that changes it.
   const [lifecycle] = useState(() => new ConversationLifecycle())
+  // WORLD-UI-003: what THIS turn actually used, drawn under Sai Core.
+  const circuit = useRuntimeCircuit()
+  const { begin: beginCircuit, tick: circuitTick, complete: completeCircuit, load: loadCircuit, clear: clearCircuit } = circuit
+
+  /** The newest recorded turn of a thread, for the circuit to rebuild. */
+  const restoreLatestTurn = useCallback(
+    (msgs: StreamMessage[]) => {
+      const last = [...msgs].reverse().find((m) => m.role === 'ASSISTANT' && m.run_id)
+      if (last?.run_id) void loadCircuit(last.run_id, 'restored')
+      else clearCircuit()
+    },
+    [loadCircuit, clearCircuit],
+  )
 
   const hasConversation = messages.length > 0
 
@@ -146,6 +161,7 @@ export function SaiHome() {
         setThreadId(detail.id)
         setThreadTitle(detail.title ?? '')
         setMessages(detail.messages ?? [])
+        restoreLatestTurn(detail.messages ?? [])
       } catch {
         // Deleted, or a runtime that has moved on — start clean rather than
         // showing an error for something the user never asked for.
@@ -154,27 +170,24 @@ export function SaiHome() {
     })()
     // `lifecycle` is created once by useState and never replaced, so listing
     // it keeps the dependency honest without re-running the restore.
-  }, [lifecycle])
+  }, [lifecycle, restoreLatestTurn])
 
   // While reasoning, mirror the backend's real RuntimeState — never a
   // fabricated progress animation, and never internal chain-of-thought.
+  // WORLD-UI-003: read from this run's own events (milliseconds), which also
+  // feed the runtime circuit; /v1/status probes providers and took seconds.
   useEffect(() => {
     if (!reasoning) return
     let cancelled = false
     const id = setInterval(async () => {
-      try {
-        const status = await runtimeStatus()
-        const runtimeState = typeof status.state === 'string' ? status.state : null
-        if (!cancelled) setPhase(phaseIndexFor(runtimeState))
-      } catch {
-        // Backend unreachable — hold position rather than guessing.
-      }
+      const runtimeState = await circuitTick()
+      if (!cancelled && runtimeState) setPhase(phaseIndexFor(runtimeState))
     }, PHASE_POLL_MS)
     return () => {
       cancelled = true
       clearInterval(id)
     }
-  }, [reasoning])
+  }, [reasoning, circuitTick])
 
   const submit = useCallback(async () => {
     const text = input.trim()
@@ -183,6 +196,8 @@ export function SaiHome() {
     setError(null)
     setPhase(0)
     setReasoning(true)
+    // code points, like the runtime's own len(request.input)
+    beginCircuit([...text].length)
     // Mutable on purpose: a first message sent from a blank conversation
     // adopts the thread the backend creates for it, and that adoption is the
     // same request continuing, not a conversation change.
@@ -225,6 +240,11 @@ export function SaiHome() {
         setThreadTitle(thread.title ?? '')
         rememberThreadId(thread.id)
       }
+      completeCircuit(
+        response.run_id,
+        result.events,
+        response.metadata?.cognition as { job_id?: string; status?: CognitionJobStatus } | undefined,
+      )
       const replyText =
         response.text || response.errors?.join('; ') || response.warnings?.join('; ') || ''
       setMessages((prev) => [
@@ -256,13 +276,15 @@ export function SaiHome() {
       // Keep the user's message on screen — losing it on failure is worse
       // than showing an error beside it.
       setError(runtimeUnreachableCopy(t))
+      // Nothing was recorded we could show; never leave a circuit "sending".
+      if (lifecycle.owns(owned)) clearCircuit()
     } finally {
       // Reasoning state is conversation state too: a late response must not
       // clear the spinner of a conversation it no longer owns. Whoever took
       // ownership already reset it synchronously.
       if (lifecycle.settle(owned)) setReasoning(false)
     }
-  }, [input, reasoning, threadId, refreshThreads, lifecycle, t])
+  }, [input, reasoning, threadId, refreshThreads, lifecycle, t, beginCircuit, completeCircuit, clearCircuit])
 
   const openThread = useCallback(
     async (id: string) => {
@@ -278,6 +300,7 @@ export function SaiHome() {
         setThreadTitle(detail.title ?? '')
         rememberThreadId(detail.id)
         setMessages(detail.messages ?? [])
+        restoreLatestTurn(detail.messages ?? [])
         setHistoryOpen(false)
         // Mode is deliberately preserved — opening an old thread is not a
         // reason to take over the screen.
@@ -289,7 +312,7 @@ export function SaiHome() {
         setError(runtimeUnreachableCopy(t))
       }
     },
-    [lifecycle, t],
+    [lifecycle, t, restoreLatestTurn],
   )
 
   // No server call: the thread is created by the first message, so pressing
@@ -306,10 +329,11 @@ export function SaiHome() {
     setThreadTitle('')
     rememberThreadId(null)
     setMessages([])
+    clearCircuit()
     setMode('compact')
     setHistoryOpen(false)
     void refreshThreads()
-  }, [lifecycle, refreshThreads])
+  }, [lifecycle, refreshThreads, clearCircuit])
 
   const beginRename = useCallback((thread: ConversationThread) => {
     setRenamingId(thread.id)
@@ -355,14 +379,25 @@ export function SaiHome() {
         setThreadId(null)
         setThreadTitle('')
         setMessages([])
+        clearCircuit()
         rememberThreadId(null)
       }
       await refreshThreads()
     },
-    [threadId, refreshThreads, lifecycle, t],
+    [threadId, refreshThreads, lifecycle, t, clearCircuit],
   )
 
   const stageMode = hasConversation ? mode : 'idle'
+
+  // Replaying a past turn draws it under Sai Core — bring the Core into view
+  // if the conversation was covering it.
+  const replayTurn = useCallback(
+    (runId: string) => {
+      setMode((m) => (m === 'full' ? 'compact' : m))
+      void loadCircuit(runId, 'replay')
+    },
+    [loadCircuit],
+  )
 
   return (
     <div className="sai-home">
@@ -537,6 +572,7 @@ export function SaiHome() {
             state={coreState}
             attentive={composerFocused}
             showGreeting={!hasConversation}
+            circuit={hasConversation ? <RuntimeCircuit state={circuit.state} /> : null}
           />
 
           <AnimatePresence>
@@ -558,6 +594,7 @@ export function SaiHome() {
                 onNewConversation={startNewThread}
                 onComposerFocusChange={setComposerFocused}
                 onWhyOpenChange={setWhyOpen}
+                onTraceReplay={replayTurn}
               />
             )}
           </AnimatePresence>

@@ -16,7 +16,7 @@ import ts from 'typescript'
 
 const src = path.resolve(import.meta.dirname, '../src/features/board3d')
 const out = fs.mkdtempSync(path.join(os.tmpdir(), 'sai-board-'))
-for (const f of ['boardModel', 'runTimeline', 'boardEngine']) {
+for (const f of ['boardModel', 'runTimeline', 'boardEngine', 'boardDecor']) {
   const js = ts.transpileModule(fs.readFileSync(path.join(src, `${f}.ts`), 'utf8'), {
     compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
   }).outputText
@@ -25,7 +25,8 @@ for (const f of ['boardModel', 'runTimeline', 'boardEngine']) {
 const require = createRequire(import.meta.url)
 const { BoardEngine } = require(path.join(out, 'boardEngine.js'))
 const { stepsForRun } = require(path.join(out, 'runTimeline.js'))
-const { TRACES, CHIPS, traceById, chipById } = require(path.join(out, 'boardModel.js'))
+const { TRACES, CHIPS, BOARD, traceById, chipById } = require(path.join(out, 'boardModel.js'))
+const { leadsFor, passivesFor, PASSIVE } = require(path.join(out, 'boardDecor.js'))
 
 
 let seq = 0
@@ -145,6 +146,28 @@ e = new BoardEngine(); e.feed([], 0, 0, true); e.feed(run, 0, 0)
 n = 0; for (let x = 0; x < 20000; x += 50) { if (e.advance(x)) n++ }
 assert.strictEqual(once, n)
 
-console.log('engine checks passed;', CHIPS.length, 'chips,', TRACES.length, 'traces')
+// 10. `lit` (MAP-3D-002 demand rendering): dark board -> no frames asked
+e = new BoardEngine(); e.feed([], 0, 0, true)
+assert.strictEqual(e.lit, false, 'a fresh, idle board asks for no frames')
+e.feed(run, 0, 0); e.advance(0); e.advance(10)
+assert.strictEqual(e.lit, true, 'a run in flight keeps the canvas rendering')
+
+// 11. render-only detail (boardDecor): leads outside the body, passives
+//     deterministic and clear of every chip, trace and each other
+for (const c of CHIPS) {
+  const leads = leadsFor(c)
+  assert.strictEqual(leads.length, c.pins * 2)
+  for (const l of leads) assert.ok(Math.abs(l.x - c.x) > c.w / 2 || Math.abs(l.z - c.z) > c.d / 2, `${c.id} lead outside body`)
+}
+const pa = passivesFor(CHIPS, TRACES, BOARD)
+assert.deepStrictEqual(pa, passivesFor(CHIPS, TRACES, BOARD), 'passives are deterministic')
+assert.ok(pa.length >= 20, `enough passives for density (${pa.length})`)
+for (const p of pa) {
+  for (const c of CHIPS) assert.ok(!(Math.abs(p.x - c.x) < c.w / 2 + 0.3 && Math.abs(p.z - c.z) < c.d / 2 + 0.3), `passive clear of ${c.id}`)
+  assert.ok(Math.abs(p.x) < BOARD.w / 2 && Math.abs(p.z) < BOARD.d / 2, 'passive on the board')
+}
+for (let i = 0; i < pa.length; i++) for (let j = i + 1; j < pa.length; j++) assert.ok(Math.hypot(pa[i].x - pa[j].x, pa[i].z - pa[j].z) > PASSIVE.l, 'passives do not overlap')
+
+console.log('engine checks passed;', CHIPS.length, 'chips,', TRACES.length, 'traces,', pa.length, 'passives')
 
 fs.rmSync(out, { recursive: true, force: true })
