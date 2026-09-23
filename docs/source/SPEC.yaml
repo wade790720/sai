@@ -1684,3 +1684,24 @@ source_grounded_admission:
   adapter_neutral: "a material is (id, ref, title, authority, kind, text) — web, YouTube transcript, title-only metadata, Workspace excerpt, and future PDF text / OCR / vision interpretation arrive the same way with their own authority"
   recall: "Candidate Knowledge lines with origin ASSISTANT_INFERENCE carry 'Sai's own earlier inference — a hypothesis, never evidence or a source', CONFIRMED or not; candidates never enter the [S#] catalog; REJECTED never recalled"
   cost: "no extra model call; the growth prompt grows by up to 12,000 chars on turns that acquired a source; provenance gains a ≤300-char support quote per grounded item"
+
+# SEC-RUNTIME-INPUT-001 — bounded local HTTP request input
+http_input_bounds:
+  status: implemented
+  source_task: SEC-RUNTIME-INPUT-001
+  module: sai/runtime/http_input.py (used by server.SaiRuntimeHandler._read_json — the only request-body reader; POST and PATCH)
+  order: "origin + simple-content-type guard -> declared Content-Length check (nothing read) -> bounded read under one total deadline -> strict JSON object parse -> route"
+  limits:
+    json_body_bytes: 262144  # 256 KiB, any JSON endpoint
+    import_body_bytes: 16384  # /v1/knowledge/import metadata only
+    chat_input_chars: 20000  # product contract, CHARACTERS (a CJK char is 3 UTF-8 bytes)
+    body_read_timeout_s: 10  # total, not per recv — a trickling client still ends here
+  errors:
+    "413 body_too_large": "declared body over the endpoint's byte limit — refused before reading"
+    "413 input_too_long": "chat input over chat_input_chars — refused, never truncated, nothing stored"
+    "400 invalid_content_length / incomplete_body / invalid_json / body_must_be_object / body_required / unsupported_transfer_encoding": "malformed request; the body is never echoed"
+    "411 length_required": "a body-requiring endpoint (/v1/chat, /v1/knowledge/import, /v1/context, /v1/providers/keys) without Content-Length"
+    "408 body_timeout": "the announced body did not arrive within the deadline"
+  connection: "the handler speaks HTTP/1.0, so every response closes its connection; unread or extra bytes can never reach a later request"
+  deadline_scope: "the socket timeout is narrowed only while the body is read and restored after, so model/provider calls are never subject to it"
+  not_covered: "slow request LINES/HEADERS (read by the stdlib before any application code) have no deadline yet; raw attachment uploads are RUNTIME-CHAT-003A's resource class with their own limit (read_body is reusable for them)"

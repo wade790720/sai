@@ -13,6 +13,8 @@ import json
 import os
 from collections import Counter
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+from sai.runtime import http_input
 from typing import Any, Optional
 from urllib.parse import parse_qs, urlparse
 
@@ -256,18 +258,37 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
             # recover and nothing to report — just stop using this socket.
             self.close_connection = True
 
-    def _read_json(self) -> dict[str, Any]:
-        length = int(self.headers.get("Content-Length") or 0)
-        if length <= 0:
-            return {}
-        raw = self.rfile.read(length)
+    # SEC-RUNTIME-INPUT-001: every request body is read here, through the
+    # bounded reader, after the origin/content-type guard. Routes that need a
+    # body say so; routes that carry little (import metadata) get less room.
+    _BODY_REQUIRED = frozenset(
+        {"/v1/chat", "/chat", "/v1/knowledge/import", "/knowledge/import", "/v1/context", "/context",
+         "/v1/providers/keys", "/providers/keys"}
+    )
+    _SMALL_BODY = frozenset({"/v1/knowledge/import", "/knowledge/import"})
+
+    def _read_json(self, path: str) -> Optional[dict[str, Any]]:
+        """The parsed JSON object, or None when an error response was sent."""
+        limits = http_input.LIMITS
         try:
-            data = json.loads(raw.decode("utf-8"))
-        except (json.JSONDecodeError, UnicodeDecodeError):
-            # A malformed or non-UTF-8 body is a bad request, not a reason to
-            # tear down the connection with a traceback.
-            return {}
-        return data if isinstance(data, dict) else {}
+            body = http_input.read_body(
+                self.rfile,
+                self.headers,
+                self.connection,
+                max_bytes=limits.import_body_bytes if path in self._SMALL_BODY else limits.json_body_bytes,
+                deadline_s=limits.body_read_timeout_s,
+                required=path in self._BODY_REQUIRED,
+            )
+            return http_input.parse_json_object(body)
+        except http_input.BodyError as exc:
+            self._reject_body(exc)
+            return None
+
+    def _reject_body(self, exc: "http_input.BodyError") -> None:
+        # Whatever the client still sends is never read: the connection ends
+        # after this response (the handler speaks HTTP/1.0).
+        self.close_connection = True
+        self._json(exc.status, exc.payload())
 
     # --- AUDIT-CORR-001 F11: local mutation boundary ----------------------
     #
@@ -728,8 +749,10 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
         if self._reject_untrusted_mutation():
             return
         path = urlparse(self.path).path
+        data = self._read_json(path)
+        if data is None:
+            return
         core = get_core()
-        data = self._read_json()
 
         if path == "/v1/runtime/shutdown":
             # Settings' restart button: this process ends, the dev server
@@ -822,8 +845,15 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
                     summary=sc.get("summary"),
                     metadata=dict(sc.get("metadata") or {}),
                 )
+            text = str(data.get("input") or data.get("message") or "")
+            # Product contract: refused, never truncated (SEC-RUNTIME-INPUT-001).
+            try:
+                http_input.check_chat_input(text)
+            except http_input.BodyError as exc:
+                self._json(exc.status, exc.payload())
+                return
             req = SaiRequest(
-                input=str(data.get("input") or data.get("message") or ""),
+                input=text,
                 capability=data.get("capability"),
                 selected_context=selected,
                 metadata=dict(data.get("metadata") or {}),
@@ -1165,8 +1195,10 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
         if self._reject_untrusted_mutation():
             return
         path = urlparse(self.path).path
+        data = self._read_json(path)
+        if data is None:
+            return
         core = get_core()
-        data = self._read_json()
 
         if path.startswith("/v1/context/") or path.startswith("/context/"):
             prefix = "/v1/context/" if path.startswith("/v1/context/") else "/context/"
