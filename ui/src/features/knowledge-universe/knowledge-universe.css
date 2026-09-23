@@ -395,7 +395,7 @@
 }
 
 .ku-label--sm {
-  font-size: 10px;
+  font-size: 11px;
 }
 
 .ku-label.is-selected {
@@ -412,13 +412,44 @@
 .ku-edge-label {
   font-size: 10px;
   letter-spacing: 0.06em;
-  color: #d4c6a4;
+  color: #cdd2da;
   text-shadow: 0 1px 6px rgba(0, 0, 0, 0.95);
   white-space: nowrap;
 }
 
 .ku-edge-label.is-weak {
-  color: #cbb892;
+  color: #b4afc9;
+}
+
+/* WORLD-UI-001: a Domain's state tag rides next to its label as text —
+   never an icon-only signal. */
+.ku-label-tag {
+  margin-left: 6px;
+  font-size: 0.82em;
+  letter-spacing: 0.08em;
+  opacity: 0.6;
+}
+
+.ku-label-tag.is-mine {
+  color: #b9bef5;
+  opacity: 0.85;
+}
+
+/* Personal World panel fold (WORLD-UI-001). Folded, .ku-body (flex: 1)
+   takes the height back and the board becomes the main surface. */
+.ku-world-panel > summary {
+  padding: 6px 20px;
+  border-top: 1px solid rgba(227, 232, 235, 0.1);
+  font-size: 11px;
+  letter-spacing: 0.06em;
+  color: #9aa3ab;
+  cursor: pointer;
+  user-select: none;
+}
+
+.ku-world-panel > summary:hover,
+.ku-world-panel > summary:focus-visible {
+  color: #e3e8eb;
 }
 
 .ku-error {

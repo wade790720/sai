@@ -35,6 +35,18 @@ export function enterSelection(nav: KnowledgeNavState): KnowledgeNavState {
   return nav
 }
 
+/** Whether enterSelection would actually move for this id at this level —
+ *  the one rule behind the "enter" button and the in-scene hint, so neither
+ *  offers an entry that does nothing (runtime Domains / Knowledge have no
+ *  interior yet). */
+export function canEnterId(nav: KnowledgeNavState, id: string | null | undefined): boolean {
+  if (!id) return false
+  return (
+    (id.startsWith('domain.') && nav.level === 'universe') ||
+    (id.startsWith('concept.') && nav.level === 'galaxy')
+  )
+}
+
 export function goBack(nav: KnowledgeNavState): KnowledgeNavState {
   if (nav.level === 'concept') {
     return { level: 'galaxy', domainId: nav.domainId, conceptId: null, selectedId: null }

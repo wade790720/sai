@@ -49,6 +49,21 @@
   font-size: 11px;
   color: var(--sai-muted, #8aa0a8);
   align-items: center;
+  justify-content: flex-end;
+  min-width: 0;
+}
+
+/* The title column must never be squeezed by the meta row (it was once
+   crushed to one character per line by a long phase string). */
+.docs-shell__title {
+  flex: 0 0 auto;
+}
+
+.docs-shell__phase {
+  max-width: 48ch;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .docs-chip {

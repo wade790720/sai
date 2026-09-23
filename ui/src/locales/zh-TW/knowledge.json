@@ -137,5 +137,8 @@
   "runtimeDomainProvisional": "形成中",
   "runtimeDomainFormationReason": "為什麼會出現這個領域",
   "runtimeDomainObservationCount": "觀察次數",
-  "runtimeUnassignedKnowledge": "尚未歸入任何領域"
+  "runtimeUnassignedKnowledge": "尚未歸入任何領域",
+  "runtimeDomainConfirmed": "你的領域",
+  "worldPanelCollapse": "收合 Personal World",
+  "worldPanelExpand": "展開 Personal World"
 }

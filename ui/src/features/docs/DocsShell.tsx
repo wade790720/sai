@@ -7,6 +7,10 @@ import type { DocsBundle } from './types'
 export function DocsShell() {
   const { t } = useTranslation(['docs', 'common'])
   const bundle = docsBundle as DocsBundle
+  // CURRENT_STATE.phase is a long narrative paragraph that grows every ticket;
+  // the header only has room for its opening label. Full text stays on hover
+  // and on the 目前狀態 page.
+  const phaseLabel = bundle.state.phase.split('. ').slice(0, 2).join('. ')
 
   const NAV = [
     ['', t('nav.overview')],
@@ -23,7 +27,7 @@ export function DocsShell() {
   return (
     <div className="docs-shell">
       <header className="docs-shell__header">
-        <div>
+        <div className="docs-shell__title">
           <Link to="/" className="docs-shell__back">
             ← {t('common:nav.liveShell')}
           </Link>{' '}
@@ -36,7 +40,9 @@ export function DocsShell() {
         <div className="docs-shell__meta">
           <LanguageSwitcher />
           <span>v{bundle.spec.system.version}</span>
-          <span>{bundle.state.phase}</span>
+          <span className="docs-shell__phase" title={bundle.state.phase}>
+            {phaseLabel}
+          </span>
           <span className="docs-chip">{t('implementationState')}</span>
         </div>
       </header>

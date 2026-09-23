@@ -1,4 +1,5 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { prefersReducedMotion } from './adapter/camera'
 import {
   runtimeAttachPlacement,
   runtimeConfirmDomain,
@@ -177,11 +178,6 @@ export function PersonalUniversePanel({
     }
   }
 
-  const decide = async (id: string, action: 'confirm' | 'reject') => {
-    const updated = action === 'confirm' ? await confirm(id) : await reject(id)
-    if (updated) setSelected({ kind: 'knowledge', data: updated })
-  }
-
   const runWorldAction = async <T,>(fn: () => Promise<T>, onDone?: (result: T) => void) => {
     setWorldBusy(true)
     setWorldError(null)
@@ -203,6 +199,18 @@ export function PersonalUniversePanel({
   const emerging = useMemo(() => nodes.filter((c) => !isConfirmed(c)), [nodes])
   const confirmed = useMemo(() => nodes.filter(isConfirmed), [nodes])
 
+  const decide = async (id: string, action: 'confirm' | 'reject') => {
+    // Deciding on an Emerging item moves the card to the next one, so a
+    // review goes down the list without scrolling. Captured before the
+    // call: the decided item leaves the Emerging list afterwards.
+    const i = emerging.findIndex((c) => c.id === id)
+    const next = i >= 0 ? (emerging[i + 1] ?? emerging[i - 1] ?? null) : null
+    const updated = action === 'confirm' ? await confirm(id) : await reject(id)
+    if (!updated) return
+    if (i >= 0) setSelected(next ? { kind: 'knowledge', data: next } : null)
+    else setSelected({ kind: 'knowledge', data: updated })
+  }
+
   const selfItems = useMemo(() => graph?.self_items ?? [], [graph])
   const domains = useMemo(() => (graph?.domains ?? []).filter((d) => d.lifecycle !== 'REJECTED'), [graph])
   const domainsForming = useMemo(() => domains.filter((d) => d.lifecycle !== 'CONFIRMED'), [domains])
@@ -223,6 +231,53 @@ export function PersonalUniversePanel({
       </section>
     )
   }
+
+  // The review card opens where the person clicked (next to the row), not
+  // at the bottom of the panel — a long Emerging list used to push it far
+  // below the fold.
+  const detail = selected && (
+    <InlineDetail key={`${selected.kind}-${selected.data.id}`}>
+      {selected?.kind === 'knowledge' && (
+        <CandidateInspector
+          candidate={selected.data}
+          galaxies={view.universe.galaxies}
+          graph={graph}
+          busy={busy}
+          worldBusy={worldBusy}
+          onClose={() => setSelected(null)}
+          onDecide={decide}
+          onAttach={(domainRef) =>
+            runWorldAction(() => runtimeAttachPlacement(selected.data.id, domainRef))
+          }
+          onDetach={(placementId) =>
+            runWorldAction(() => runtimeDetachPlacement(placementId))
+          }
+        />
+      )}
+      {selected?.kind === 'self' && (
+        <SelfInspector
+          item={selected.data}
+          busy={worldBusy}
+          onClose={() => setSelected(null)}
+          onConfirm={() => runWorldAction(() => runtimeConfirmSelfItem(selected.data.id), (item) => setSelected({ kind: 'self', data: item }))}
+          onReject={() => runWorldAction(() => runtimeRejectSelfItem(selected.data.id), () => setSelected(null))}
+        />
+      )}
+      {selected?.kind === 'domain' && (
+        <DomainInspector
+          domain={selected.data}
+          graph={graph}
+          busy={worldBusy}
+          onClose={() => setSelected(null)}
+          onConfirm={() => runWorldAction(() => runtimeConfirmDomain(selected.data.id), (d) => setSelected({ kind: 'domain', data: d }))}
+          onReject={() => runWorldAction(() => runtimeRejectDomain(selected.data.id), () => setSelected(null))}
+          onRename={(label) => runWorldAction(() => runtimeRenameDomain(selected.data.id, label), (d) => setSelected({ kind: 'domain', data: d }))}
+        />
+      )}
+    </InlineDetail>
+  )
+  const selectedConfirmed =
+    selected?.kind === 'knowledge' && confirmed.some((c) => c.id === selected.data.id)
 
   const totals = view.totals
   const anyGrowth = COUNT_LABELS.some(([key]) => (totals[key] ?? 0) > 0)
@@ -301,6 +356,7 @@ export function PersonalUniversePanel({
               ))}
             </ul>
           )}
+          {selected?.kind === 'self' && detail}
         </div>
       )}
 
@@ -331,6 +387,7 @@ export function PersonalUniversePanel({
               ))}
             </ul>
           )}
+          {selected?.kind === 'domain' && detail}
         </div>
       )}
 
@@ -358,6 +415,7 @@ export function PersonalUniversePanel({
                     <span className="sai-pu__node-title">{nodeLabel(c)}</span>
                     <span className="sai-pu__node-status">{c.status}</span>
                   </button>
+                  {selected?.kind === 'knowledge' && selected.data.id === c.id && detail}
                 </li>
               ))}
             </ul>
@@ -432,6 +490,7 @@ export function PersonalUniversePanel({
             ))}
           </ul>
         )}
+        {selectedConfirmed && detail}
       </div>
 
       {/* --- Danger zone (WORLD-001E.1) ---------------------------------
@@ -526,44 +585,21 @@ export function PersonalUniversePanel({
         </div>
       )}
 
-      {selected?.kind === 'knowledge' && (
-        <CandidateInspector
-          candidate={selected.data}
-          galaxies={view.universe.galaxies}
-          graph={graph}
-          busy={busy}
-          worldBusy={worldBusy}
-          onClose={() => setSelected(null)}
-          onDecide={decide}
-          onAttach={(domainRef) =>
-            runWorldAction(() => runtimeAttachPlacement(selected.data.id, domainRef))
-          }
-          onDetach={(placementId) =>
-            runWorldAction(() => runtimeDetachPlacement(placementId))
-          }
-        />
-      )}
-      {selected?.kind === 'self' && (
-        <SelfInspector
-          item={selected.data}
-          busy={worldBusy}
-          onClose={() => setSelected(null)}
-          onConfirm={() => runWorldAction(() => runtimeConfirmSelfItem(selected.data.id), (item) => setSelected({ kind: 'self', data: item }))}
-          onReject={() => runWorldAction(() => runtimeRejectSelfItem(selected.data.id), () => setSelected(null))}
-        />
-      )}
-      {selected?.kind === 'domain' && (
-        <DomainInspector
-          domain={selected.data}
-          graph={graph}
-          busy={worldBusy}
-          onClose={() => setSelected(null)}
-          onConfirm={() => runWorldAction(() => runtimeConfirmDomain(selected.data.id), (d) => setSelected({ kind: 'domain', data: d }))}
-          onReject={() => runWorldAction(() => runtimeRejectDomain(selected.data.id), () => setSelected(null))}
-          onRename={(label) => runWorldAction(() => runtimeRenameDomain(selected.data.id, label), (d) => setSelected({ kind: 'domain', data: d }))}
-        />
-      )}
     </section>
+  )
+}
+
+/** Wraps the open card and brings it into view — only as far as needed —
+ *  the moment it opens. */
+function InlineDetail({ children }: { children: ReactNode }) {
+  const ref = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    ref.current?.scrollIntoView({ block: 'nearest', behavior: prefersReducedMotion() ? 'auto' : 'smooth' })
+  }, [])
+  return (
+    <div ref={ref} className="sai-pu__inline-detail">
+      {children}
+    </div>
   )
 }
 

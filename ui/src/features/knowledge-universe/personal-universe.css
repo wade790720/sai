@@ -620,3 +620,10 @@
     grid-template-columns: 1fr;
   }
 }
+
+/* The card opens under the row that was clicked (not at the bottom of the
+   panel), so it sits tight against that row. */
+.sai-pu__inline-detail > .sai-pu__inspector {
+  margin: 6px 0 12px;
+  scroll-margin: 12px;
+}

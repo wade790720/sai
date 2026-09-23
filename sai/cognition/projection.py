@@ -252,10 +252,13 @@ def growth_history_for(
     for row in all_candidates:
         kind = _kind_of(row)
         payload = _payload_of(row)
-        data = _as_dict(row)
-        provenance = dict(data.get("provenance") or {})
 
         if kind is CandidateKind.REINFORCEMENT and str(payload.get("target_ref") or "") == target_ref:
+            # Converted (and secret-scrubbed) only once a row matches: doing
+            # it for every row made the projection O(nodes x rows) scrubs,
+            # ~2.5 s of /v1/universe with 145 nodes.
+            data = _as_dict(row)
+            provenance = dict(data.get("provenance") or {})
             history.append(
                 {
                     "kind": "strengthened",
@@ -277,6 +280,8 @@ def growth_history_for(
                 stance == "CHALLENGES"
                 and str(payload.get("target_ref") or "") == target_ref
             ):
+                data = _as_dict(row)
+                provenance = dict(data.get("provenance") or {})
                 history.append(
                     {
                         "kind": "challenged",

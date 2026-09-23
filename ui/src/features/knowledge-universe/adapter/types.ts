@@ -53,6 +53,10 @@ export interface KnowledgeVisualNode {
    *  Galaxy — see DomainMesh's own `provisional` handling. Absent (not
    *  false) on every static-bundle and confirmed-Knowledge node. */
   provisional?: boolean
+  /** WORLD-UI-001: true for any runtime DomainCandidate (forming OR
+   *  confirmed) — lets the renderer tell a user's own confirmed Domain apart
+   *  from a static seed Galaxy without inferring it from `provisional`. */
+  dynamicDomain?: boolean
 }
 
 export interface KnowledgeVisualEdge {

@@ -211,16 +211,20 @@ function domainCandidateNodes(domains: DomainCandidateView[]): KnowledgeVisualNo
     sourceCount: 0,
     evidenceCount: 0,
     radius: PROVISIONAL_DOMAIN_SPHERE_RADIUS,
-    provisional: true,
+    // WORLD-UI-001: a human-confirmed DomainCandidate (WORLD-001D) is no
+    // longer "forming" — it used to be drawn with the 形成中 treatment anyway.
+    // Lifecycle itself is unchanged; only the render flag now follows it.
+    provisional: d.lifecycle !== 'CONFIRMED',
+    dynamicDomain: true,
   }))
 }
 
 /**
  * One edge per active DomainPlacement — "one node, multiple relational
  * edges" (WORLD-001C requirement #7) rather than duplicating the Knowledge
- * node once per Domain it belongs to. `weak: true` reuses RelationLine's
- * existing dashed/muted treatment (already the vocabulary for "tentative,
- * not a confirmed Knowledge relation" — see Meshes.tsx), so a placement
+ * node once per Domain it belongs to. `weak: true` reuses the existing
+ * dashed/muted edge treatment (already the vocabulary for "tentative,
+ * not a confirmed Knowledge relation" — CircuitTrace in scene/Circuit.tsx), so a placement
  * never LOOKS like a curated BundleRelation.
  */
 function placementEdges(

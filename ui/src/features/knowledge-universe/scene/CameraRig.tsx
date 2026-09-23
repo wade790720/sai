@@ -24,7 +24,8 @@ export function CameraRig({
   position: number[]
   target: number[]
 }) {
-  const { camera } = useThree()
+  // frameloop="demand": the tween must ask for its own frames.
+  const { camera, invalidate } = useThree()
   const controlsRef = useRef<ControlsHandle | null>(null)
   const fromPos = useRef(position.slice() as number[])
   const fromTarget = useRef(target.slice() as number[])
@@ -64,7 +65,8 @@ export function CameraRig({
     }
 
     animating.current = true
-  }, [camera, key, position, target])
+    invalidate()
+  }, [camera, invalidate, key, position, target])
 
   useFrame((_, delta) => {
     if (!animating.current) return
@@ -81,6 +83,7 @@ export function CameraRig({
       camera.lookAt(tg[0], tg[1], tg[2])
     }
     if (t >= 1) animating.current = false
+    else invalidate()
   })
 
   return (

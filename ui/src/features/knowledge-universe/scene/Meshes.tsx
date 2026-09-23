@@ -1,44 +1,55 @@
-import { Html, Line } from '@react-three/drei'
+import { Html } from '@react-three/drei'
+import type { ThreeEvent } from '@react-three/fiber'
 import * as THREE from 'three'
 import './NodeMaterial'
 import { useTranslation } from 'react-i18next'
-import type { KnowledgeVisualEdge, KnowledgeVisualNode } from '../adapter/types'
+import type { KnowledgeVisualNode } from '../adapter/types'
 import { displayKnowledgeName } from '../../../i18n/knowledgeDisplay'
-import { formatEdgeLabel } from '../../../i18n/formatters'
+import { conceptBodyRadius } from './circuitGeometry'
 
 /* One palette for the spatial layers, matched to the Concept reading
    environment so the two do not look like different products. */
 const DOMAIN_DEEP = new THREE.Color('#0e1316')
 const DOMAIN_LIGHT = new THREE.Color('#7e94a4')
+// WORLD-UI-001: the user's own confirmed Domain carries the one accent hue
+// (CIRCUIT.mine) so it reads as theirs, not as another seed Galaxy.
+const DOMAIN_LIGHT_MINE = new THREE.Color('#8e95e0')
 const CONCEPT_DEEP = new THREE.Color('#121a20')
 const CONCEPT_LIGHT = new THREE.Color('#9fb6c9')
 const CONCEPT_LIGHT_ON = new THREE.Color('#cfe0ea')
 
-/** Deterministic tiny label offset to reduce overlap (not a physics engine). */
-function labelOffset(id: string): [number, number] {
-  let h = 0
-  for (let i = 0; i < id.length; i++) h = (h * 31 + id.charCodeAt(i)) >>> 0
-  const ox = ((h % 7) - 3) * 6
-  const oy = (((h >> 3) % 5) - 2) * 8
-  return [ox, oy]
-}
-
 export type Haze = { near: number; far: number }
+
+/** Hover in/out for the cursor + socket highlight. Stops propagation so the
+ *  body in front wins over the one behind it. */
+function hoverHandlers(id: string, onHover: (id: string | null) => void) {
+  return {
+    onPointerOver: (e: ThreeEvent<PointerEvent>) => {
+      e.stopPropagation()
+      onHover(id)
+    },
+    onPointerOut: () => onHover(null),
+  }
+}
 
 export function DomainMesh({
   node,
   selected,
   dimmed,
+  hovered,
   haze,
   onSelect,
   onEnter,
+  onHover,
 }: {
   node: KnowledgeVisualNode
   selected: boolean
   dimmed: boolean
+  hovered: boolean
   haze: Haze
   onSelect: (id: string) => void
   onEnter: (id: string) => void
+  onHover: (id: string | null) => void
 }) {
   const { t } = useTranslation('knowledgeEntities')
   const { t: tk } = useTranslation('knowledge')
@@ -50,6 +61,7 @@ export function DomainMesh({
   // shell even when selected, and the label carries the same distinction in
   // text (no icon-only signal — WORLD-001C requirement #4).
   const provisional = Boolean(node.provisional)
+  const mine = Boolean(node.dynamicDomain) && !provisional
   const presence = provisional
     ? dimmed
       ? 0.16
@@ -61,8 +73,11 @@ export function DomainMesh({
       : selected
         ? 1
         : 0.88
-  const rim = provisional ? (selected ? 0.3 : 0.2) : selected ? 0.62 : 0.44
-  const glowStrength = provisional ? (selected ? 0.18 : 0.1) : selected ? 0.42 : 0.26
+  const rim = provisional ? (selected || hovered ? 0.3 : 0.2) : selected ? 0.62 : hovered ? 0.54 : 0.44
+  // Glow is earned by selection (WORLD-UI-001): idle bodies shed less light
+  // than they used to, so the selected one is the only bright thing.
+  const glowStrength = provisional ? (selected ? 0.18 : 0.08) : selected ? 0.42 : 0.14
+  const light = mine ? DOMAIN_LIGHT_MINE : DOMAIN_LIGHT
   return (
     <group position={node.position as [number, number, number]}>
       <mesh
@@ -74,6 +89,7 @@ export function DomainMesh({
           e.stopPropagation()
           onEnter(node.id)
         }}
+        {...hoverHandlers(node.id, onHover)}
       >
         <sphereGeometry args={[r, 48, 48]} />
         {/* A domain is a region, not an object: very low rim, no inner
@@ -81,7 +97,7 @@ export function DomainMesh({
         <nodeMaterial
           key={`${node.id}-${presence}-${haze.far.toFixed(1)}`}
           uDeep={DOMAIN_DEEP}
-          uLight={DOMAIN_LIGHT}
+          uLight={light}
           uRim={rim}
           uEnergy={0}
           uPresence={presence}
@@ -96,7 +112,7 @@ export function DomainMesh({
         <sphereGeometry args={[r, 32, 32]} />
         <nodeGlowMaterial
           key={`${node.id}-glow-${presence}-${haze.far.toFixed(1)}`}
-          uLight={DOMAIN_LIGHT}
+          uLight={light}
           uStrength={glowStrength}
           uPresence={presence}
           uFogNear={haze.near}
@@ -110,9 +126,13 @@ export function DomainMesh({
 
       {!dimmed && (
         <Html center distanceFactor={28} style={{ pointerEvents: 'none' }}>
-          <div className={`ku-label ${selected ? 'is-selected' : ''} ${provisional ? 'is-provisional' : ''}`}>
+          <div
+            className={`ku-label ${selected ? 'is-selected' : ''} ${provisional ? 'is-provisional' : ''}`}
+            data-label-priority={selected || hovered ? 9 : provisional ? 2 : 3}
+          >
             {label}
             {provisional && <span className="ku-label-tag">{tk('runtimeDomainProvisional')}</span>}
+            {mine && <span className="ku-label-tag is-mine">{tk('runtimeDomainConfirmed')}</span>}
           </div>
         </Html>
       )}
@@ -126,36 +146,39 @@ export function ConceptMesh({
   related,
   dimmed,
   showLabel,
+  hovered,
   haze,
   onSelect,
   onEnter,
+  onHover,
 }: {
   node: KnowledgeVisualNode
   selected: boolean
   related: boolean
   dimmed: boolean
   showLabel: boolean
+  hovered: boolean
   haze: Haze
   onSelect: (id: string) => void
   onEnter: (id: string) => void
+  onHover: (id: string | null) => void
 }) {
   const { t } = useTranslation(['knowledgeEntities', 'knowledge'])
   const label = displayKnowledgeName(node.id, node.label, t)
   // Importance drove a 0.28-0.63 range, too narrow to read as hierarchy.
   // Widened, but bounded by the curated layout spacing — larger and
   // neighbouring concepts start intersecting.
-  const size = 0.26 + node.importance * 0.42
+  const size = conceptBodyRadius(node.importance)
   // Brightness is earned: a concept with more recorded reasoning behind it
   // genuinely glows more. Derived from real counts, not decoration.
   const weight = Math.min(
     1,
     (node.claimCount * 1.5 + node.evidenceCount + node.relationCount * 0.5) / 8,
   )
-  const presence = dimmed ? 0.22 : selected ? 1 : related ? 0.9 : 0.62
-  const rim = selected ? 1.05 : related ? 0.72 : 0.5
+  const presence = dimmed ? 0.22 : selected ? 1 : related || hovered ? 0.9 : 0.62
+  const rim = selected ? 1.05 : related || hovered ? 0.72 : 0.5
   const light = selected ? CONCEPT_LIGHT_ON : CONCEPT_LIGHT
   const tag = `${node.id}-${presence}-${rim}-${selected}-${haze.far.toFixed(1)}`
-  const [ox, oy] = labelOffset(node.id)
 
   return (
     <group position={node.position as [number, number, number]}>
@@ -168,6 +191,7 @@ export function ConceptMesh({
           e.stopPropagation()
           if (node.kind === 'concept') onEnter(node.id)
         }}
+        {...hoverHandlers(node.id, onHover)}
       >
         <sphereGeometry args={[size, 40, 40]} />
         <nodeMaterial
@@ -190,7 +214,7 @@ export function ConceptMesh({
         <nodeGlowMaterial
           key={`${tag}-glow`}
           uLight={light}
-          uStrength={(selected ? 0.55 : 0.3) * (0.4 + weight * 0.6)}
+          uStrength={(selected ? 0.55 : 0.18) * (0.4 + weight * 0.6)}
           uPresence={presence}
           uFogNear={haze.near}
           uFogFar={haze.far}
@@ -201,81 +225,20 @@ export function ConceptMesh({
         />
       </mesh>
 
+      {/* Hung under the body, centred, at a constant pixel size: a label
+          on top of a translucent sphere read as off-centre, and a
+          distance-scaled one grew huge inside a galaxy. The prototype flag
+          lives in the inspector (原型資料), not on the label. */}
       {showLabel && (
         <Html
-          center
-          distanceFactor={16}
-          style={{ pointerEvents: 'none', transform: `translate(${ox}px, ${oy}px)` }}
+          position={[0, -size - 0.1, 0]}
+          style={{ pointerEvents: 'none', transform: 'translate(-50%, 0)' }}
         >
           <div
             className={`ku-label ku-label--sm ${selected ? 'is-selected' : ''} ${related && !selected ? 'is-related' : ''}`}
+            data-label-priority={selected || hovered ? 9 : related ? 4 : 1 + node.importance}
           >
             {label}
-            {node.prototype ? <em> proto</em> : null}
-          </div>
-        </Html>
-      )}
-    </group>
-  )
-}
-
-export function RelationLine({
-  edge,
-  nodes,
-  emphasize,
-  showLabel,
-}: {
-  edge: KnowledgeVisualEdge
-  nodes: KnowledgeVisualNode[]
-  emphasize: boolean
-  showLabel: boolean
-}) {
-  const { t } = useTranslation('knowledge')
-  const a = nodes.find((n) => n.id === edge.sourceVisualId)
-  const b = nodes.find((n) => n.id === edge.targetVisualId)
-  if (!a || !b) return null
-
-  const isBridge = Boolean(edge.aggregated)
-  const opacity = emphasize
-    ? edge.weak
-      ? 0.55
-      : 0.9
-    : edge.weak
-      ? 0.22
-      : isBridge
-        ? 0.4
-        : 0.35
-
-  const color = edge.weak ? '#a89878' : isBridge ? '#9aa8b8' : '#6f8380'
-  const dashed = edge.weak || (edge.crossDomain && !isBridge)
-  const mid: [number, number, number] = [
-    (a.position[0] + b.position[0]) / 2,
-    (a.position[1] + b.position[1]) / 2 + 0.35,
-    (a.position[2] + b.position[2]) / 2,
-  ]
-  const label = formatEdgeLabel(edge, t)
-
-  return (
-    <group>
-      <Line
-        points={[
-          a.position as [number, number, number],
-          b.position as [number, number, number],
-        ]}
-        color={color}
-        transparent
-        opacity={opacity}
-        dashed={dashed}
-        dashSize={edge.weak ? 0.25 : 0.18}
-        gapSize={edge.weak ? 0.2 : 0.12}
-        lineWidth={emphasize || isBridge ? 1.6 : 1}
-      />
-      {showLabel && (
-        <Html position={mid} center style={{ pointerEvents: 'none' }}>
-          <div className={`ku-edge-label ${edge.weak ? 'is-weak' : ''} ${isBridge ? 'is-bridge' : ''}`}>
-            {edge.weak ? '· · · ' : ''}
-            {label}
-            {edge.weak ? ' · · ·' : ''}
           </div>
         </Html>
       )}

@@ -11,6 +11,7 @@ import {
   initialNav,
   validateLayoutAgainstBundle,
 } from './adapter/buildScene'
+import { canEnterId } from './adapter/epistemics'
 import { mergeRuntimeNodes } from './adapter/mergeRuntime'
 import type { KnowledgeExportPayload, KnowledgeNavState } from './adapter/types'
 import { usePersonalUniverse } from './usePersonalUniverse'
@@ -57,6 +58,24 @@ export function KnowledgeUniverseApp() {
   const { t } = useTranslation(['knowledge', 'common'])
   const [nav, setNav] = useState<KnowledgeNavState>(initialNav)
   const [chromeOpen, setChromeOpen] = useState(false)
+  // WORLD-UI-001: the Personal World panel can fold away so the 3D board
+  // gets the full height. Default open; the choice is a per-viewer
+  // convenience, so localStorage (guarded) is enough.
+  const [worldPanelOpen, setWorldPanelOpen] = useState(() => {
+    try {
+      return localStorage.getItem('sai.knowledge.worldPanel') !== 'closed'
+    } catch {
+      return true
+    }
+  })
+  const toggleWorldPanel = (open: boolean) => {
+    setWorldPanelOpen(open)
+    try {
+      localStorage.setItem('sai.knowledge.worldPanel', open ? 'open' : 'closed')
+    } catch {
+      /* storage unavailable: the toggle still works for this visit */
+    }
+  }
   const viewport = useViewportMode()
   const layoutErrors = useMemo(() => validateLayoutAgainstBundle(payload), [])
   const personalUniverse = usePersonalUniverse()
@@ -134,10 +153,10 @@ export function KnowledgeUniverseApp() {
 
   const onBack = () => setNav((n) => goBack(n))
 
-  const canEnter =
-    Boolean(selected) &&
-    ((selected?.kind === 'domain' && nav.level === 'universe') ||
-      (selected?.kind === 'concept' && nav.level === 'galaxy'))
+  // Same rule enterSelection moves by — runtime Domains / Knowledge have no
+  // interior yet, so they never get an "enter" affordance that does nothing.
+  const canEnter = Boolean(selected) && canEnterId(nav, nav.selectedId)
+  const canEnterNode = (id: string) => canEnterId(nav, id)
 
   const sceneTitle =
     nav.level === 'universe'
@@ -194,7 +213,16 @@ export function KnowledgeUniverseApp() {
       {/* LIVING-003. The 3D scene is built from a bundle generated at build
           time, so it cannot show what Sai learned five minutes ago. This reads
           the runtime — the same Personal Universe, the part of it that moves. */}
-      {!atConcept && <PersonalUniversePanel {...personalUniverse} />}
+      {!atConcept && (
+        <details
+          className="ku-world-panel"
+          open={worldPanelOpen}
+          onToggle={(e) => toggleWorldPanel(e.currentTarget.open)}
+        >
+          <summary>{worldPanelOpen ? t('worldPanelCollapse') : t('worldPanelExpand')}</summary>
+          <PersonalUniversePanel {...personalUniverse} />
+        </details>
+      )}
 
       {atConcept && nav.conceptId ? (
         /* Depth = structure. No canvas here by design. */
@@ -223,6 +251,8 @@ export function KnowledgeUniverseApp() {
                   onSelect={onSelect}
                   onEnter={(id) => onEnter(id)}
                   onClear={() => setNav((n) => ({ ...n, selectedId: null }))}
+                  canEnter={canEnterNode}
+                  updating={personalUniverse.busy}
                   compact
                 />
               </div>
@@ -235,6 +265,8 @@ export function KnowledgeUniverseApp() {
                 onSelect={onSelect}
                 onEnter={(id) => onEnter(id)}
                 onClear={() => setNav((n) => ({ ...n, selectedId: null }))}
+                canEnter={canEnterNode}
+                updating={personalUniverse.busy}
               />
             </div>
           )}

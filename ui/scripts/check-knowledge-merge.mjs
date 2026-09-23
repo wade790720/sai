@@ -355,4 +355,18 @@ const worldGraph = (over = {}) => ({
   assert.strictEqual(a.edges.length, b.edges.length, 'reprocessing the same graph never duplicates edges')
 }
 
+// ---- 20. WORLD-UI-001: confirmed dynamic Domain is not drawn as forming ----
+
+{
+  const confirmed = domainCandidate({ id: 'dom_c3', label: 'Branding', lifecycle: 'CONFIRMED' })
+  const graph = worldGraph({ domains: [domainCandidate(), confirmed] })
+  const scene = mergeRuntimeNodes(universeScene(), nav(), universeView([candidate()]), payload(), graph)
+  const forming = scene.nodes.find((n) => n.id === 'dom_a1')
+  const mine = scene.nodes.find((n) => n.id === 'dom_c3')
+  assert.strictEqual(forming.provisional, true, 'a CANDIDATE domain still reads as forming')
+  assert.strictEqual(mine.provisional, false, 'a CONFIRMED domain must not carry the 形成中 treatment')
+  assert.strictEqual(mine.dynamicDomain, true, 'but it stays distinguishable from a static seed Galaxy')
+  assert.ok(!scene.nodes.find((n) => n.id === 'domain.marketing').dynamicDomain, 'seed Galaxy is never dynamic')
+}
+
 console.log('knowledge-merge checks passed')
