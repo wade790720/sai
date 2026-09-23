@@ -103,6 +103,8 @@ class SaiRun:
     citation_catalog: list[dict[str, Any]] = field(default_factory=list)
     # Learned Experience refs — {id, kind, status} only (MVP-004 §17).
     memory_used: list[dict[str, Any]] = field(default_factory=list)
+    # RUNTIME-CHAT-002: links read this turn — provenance summaries, no text.
+    read_sources: list[dict[str, Any]] = field(default_factory=list)
 
     def to_safe_dict(self) -> dict[str, Any]:
         from sai.models.secrets import scrub_secrets

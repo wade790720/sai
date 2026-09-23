@@ -30,6 +30,9 @@ const EVENT_TO_STATE: Record<string, string> = {
   'core.run.degraded': 'DEGRADED',
   'core.run.failed': 'ERROR',
   'core.run.completed': 'COMPLETED',
+  'source.read.started': 'UNDERSTANDING',
+  'source.read.completed': 'UNDERSTANDING',
+  'source.read.failed': 'UNDERSTANDING',
 }
 
 export function stateForEvents(events: readonly { event_type: string; sequence: number }[]): string | null {

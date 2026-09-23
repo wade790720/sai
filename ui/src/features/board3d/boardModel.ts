@@ -104,6 +104,8 @@ export const CHIPS: ChipDef[] = [
       pins: 4,
     }),
   ),
+  // RUNTIME-CHAT-002: Read-Now feeds what it read into context assembly.
+  { id: 'read', kind: 'stage', x: -8.6, z: 3.0, w: 2.1, d: 1.1, h: 0.4, pins: 4 },
   { id: 'runtime', kind: 'process', x: -10.6, z: 5.7, w: 2.6, d: 1.4, h: 0.45, pins: 6 },
   { id: 'loop', kind: 'process', x: -6.6, z: 5.7, w: 2.6, d: 1.4, h: 0.45, pins: 6 },
 ]
@@ -138,6 +140,21 @@ const BUS_STORE_Z = -3.4
 export const TRACES: TraceDef[] = [
   flow('in', 'request'),
   flow('request', 'context'),
+  (() => {
+    const r = at('read')
+    const c = at('context')
+    return {
+      id: 'read>context',
+      from: 'read',
+      to: 'context',
+      kind: 'flow' as const,
+      points: [
+        [east(r), r.z],
+        [c.x, r.z],
+        [c.x, c.z + c.d / 2],
+      ] as [number, number][],
+    }
+  })(),
   flow('context', 'capability'),
   flow('capability', 'router'),
 

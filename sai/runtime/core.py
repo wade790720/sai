@@ -38,6 +38,7 @@ from sai.runtime.memory import MemoryStore
 from sai.runtime.outcome import OutcomeRecord, OutcomeStore
 from sai.runtime.personal_context import DEFAULT_WORKSPACE_ID, PersonalContextStore
 from sai.runtime.proposal import ProposalStore
+from sai.runtime.read_now import ReadNowService, link_kind, read_now_config
 from sai.runtime.review import SelfReviewStore
 from sai.runtime.schema import (
     RuntimeState,
@@ -124,6 +125,8 @@ class SaiCore:
         domain_formation: Optional[DomainFormationService] = None,
         cognition_jobs: Optional[CognitionJobStore] = None,
         persist_cognition_jobs: bool = False,
+        read_now: Optional[ReadNowService] = None,
+        persist_read_now: bool = False,
         workspace_id: str = DEFAULT_WORKSPACE_ID,
     ) -> None:
         if development_mode is None:
@@ -267,6 +270,17 @@ class SaiCore:
             workspace_id=self.workspace_id,
             growth=self.growth,
         )
+        # RUNTIME-CHAT-002: Read-Now. Off under prefer_mock (the test
+        # default) so no test ever touches the network by accident; the live
+        # server reads config/sai.yaml read_now.
+        if read_now is None:
+            cfg = read_now_config()
+            read_now = ReadNowService(
+                enabled=bool(cfg.get("enabled", True)) and not prefer_mock,
+                model_transcript=bool(cfg.get("youtube_model_transcript", False)),
+                persist=persist_read_now,
+            )
+        self.read_now = read_now
         self.development_mode = bool(development_mode)
         self.prefer_mock = prefer_mock
         self.allow_fallback = allow_fallback
@@ -378,7 +392,9 @@ class SaiCore:
                 explicit=bool(request.capability),
             )
 
-            assembled = self.assembler.assemble(request, self.session)
+            read_sources = self._read_now(run, request)
+            assembled = self.assembler.assemble(request, self.session, read_sources=read_sources)
+            run.read_sources = list(assembled.read_sources)
             run.personal_context_used = list(assembled.personal_context_ids)
             run.knowledge_used = list(assembled.knowledge_used)
             run.knowledge_sources_used = list(assembled.knowledge_sources_used)
@@ -400,6 +416,9 @@ class SaiCore:
                 knowledge_sources_used=assembled.knowledge_sources_used,
                 knowledge_types_used=assembled.knowledge_types_used,
                 memory_used=assembled.memory_used,
+                read_sources=[
+                    {"kind": s["kind"], "status": s["status"], "host": s["host"]} for s in assembled.read_sources
+                ],
             )
 
             self._emit_state(
@@ -519,6 +538,51 @@ class SaiCore:
                 errors=list(run.errors),
                 run=run,
             )
+
+    def _read_now(self, run: SaiRun, request: SaiRequest) -> list:
+        """RUNTIME-CHAT-002: fetch the link(s) the user asked Sai to read.
+
+        Events are emitted only around a real fetch attempt, so the runtime
+        circuit lights "source reading" exactly when the network was touched
+        — a link merely mentioned emits nothing. Safe metadata only: host,
+        kind, status, sizes, timings; never the page text.
+        """
+        if self.read_now is None:
+            return []
+        intent = self.read_now.detect(request.input or "")
+        if not intent.should_read:
+            return []
+        sources = []
+        for url in intent.urls:
+            kind = link_kind(url)
+            ref = EntityRef(type="source", id=f"read.{kind}")
+            self._emit_event(
+                run,
+                RuntimeEventType.SOURCE_READ_STARTED,
+                status="ok",
+                entity_ref=ref,
+                kind=kind,
+                intent=intent.reason,
+            )
+            source = self.read_now.read(url, run_id=run.run_id, workspace_id=self.workspace_id)
+            failed = source.status == "FAILED"
+            self._emit_event(
+                run,
+                RuntimeEventType.SOURCE_READ_FAILED if failed else RuntimeEventType.SOURCE_READ_COMPLETED,
+                status="error" if failed else "ok",
+                entity_ref=ref,
+                kind=source.kind,
+                host=source.host,
+                read_status=source.status,
+                failure_code=source.failure_code,
+                chars=len(source.text),
+                truncated=source.truncated,
+                transcript=bool(source.transcript),
+                authority=source.authority,
+                elapsed_ms=source.elapsed_ms,
+            )
+            sources.append(source)
+        return sources
 
     def _finalize(
         self,
@@ -779,6 +843,7 @@ class SaiCore:
                     "knowledge_basis": run.knowledge_basis,
                     "memory_used": run.memory_used,
                     "citations": citations,
+                    "read_sources": run.read_sources,
                 }
             ),
             run=run,
@@ -1051,6 +1116,9 @@ class SaiCore:
                 "status": response.status,
                 "truncated": bool(response.metadata.get("truncated")),
                 "citations": list(response.metadata.get("citations") or []),
+                # RUNTIME-CHAT-002: what was (or could not be) read, so the
+                # message keeps its read receipt after a reload.
+                "read_sources": list(response.metadata.get("read_sources") or []),
             },
         )
         thread = self.conversations.update_thread(thread.id)

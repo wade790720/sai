@@ -73,7 +73,8 @@
     "runtime": "Sai Runtime",
     "loop": "背景迴圈",
     "world": "Personal World",
-    "domain": "領域形成"
+    "domain": "領域形成",
+    "read": "讀取連結"
   },
   "desc": {
     "in": "你送出的訊息從這裡進入。",
@@ -95,7 +96,8 @@
     "store_knowledge": "已啟用的知識庫（匯入並啟用的來源）。",
     "store_candidates": "Sai 提出、等你確認的候選知識。",
     "world": "回答送出之後，整理這輪對話中關於你的事與正在浮現的領域訊號。",
-    "domain": "把重複出現的領域訊號形成候選領域，並把新知識放進相關領域（placement 在這一步）。"
+    "domain": "把重複出現的領域訊號形成候選領域，並把新知識放進相關領域（placement 在這一步）。",
+    "read": "使用者要 Sai 讀的連結：只讀公開網址、單一頁面、不爬、不搜尋；讀到的內容是未驗證的來源資料，交給組裝上下文。"
   },
   "health": {
     "AVAILABLE": "可用",

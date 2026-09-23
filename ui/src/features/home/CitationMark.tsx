@@ -45,9 +45,14 @@ export function CitationMark({
   const title = citation?.title || t('citation.unknownSource', '來源')
   const snippet = citation?.snippet || ''
   const url = citation?.url
-  const origin =
+  const origin = [
     citation?.provider ||
-    (citation?.label ? String(citation.label) : t('citation.originKnowledge', 'Sai Knowledge'))
+      (citation?.label ? String(citation.label) : t('citation.originKnowledge', 'Sai Knowledge')),
+    // KNOWLEDGE-TRUST-001 / RUNTIME-CHAT-002: a fetched page is not a verified one.
+    citation?.source_label,
+  ]
+    .filter(Boolean)
+    .join(' · ')
 
   // YouTube without a verified timestamp: open the video URL as-is.
   // Never invent ?t= from absent provenance.

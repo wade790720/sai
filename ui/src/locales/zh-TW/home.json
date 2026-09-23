@@ -127,7 +127,40 @@
       "noWorldUpdate": "世界無變化",
       "digesting": "消化中",
       "backgroundFailed": "背景整理未完成",
-      "answerFailed": "回答失敗"
+      "answerFailed": "回答失敗",
+      "read": "讀取 {{n}} 個連結",
+      "readTitleOnly": "只有影片標題",
+      "readFailed": "連結讀不到"
+    }
+  },
+  "readNow": {
+    "aria": "讀取的連結",
+    "read": "已讀取：{{name}}",
+    "readPartial": "已讀取（只讀到前面一部分）：{{name}}",
+    "readTranscript": "已讀取影片逐字稿：{{name}}",
+    "titleOnly": "只取得影片標題與頻道，沒有逐字稿：{{name}}",
+    "failed": "無法讀取 {{host}}：{{reason}}",
+    "readShort": "已讀取",
+    "titleOnlyShort": "只有標題",
+    "failedShort": "讀不到",
+    "reason": {
+      "BLOCKED_ADDRESS": "這是內部或私人網路位址，Sai 不讀取",
+      "BLOCKED_PORT": "只讀取標準網頁連接埠",
+      "UNSUPPORTED_SCHEME": "只能讀取 http / https 連結",
+      "CREDENTIALS_IN_URL": "連結帶有帳號密碼，不讀取",
+      "INVALID_URL": "連結格式不正確",
+      "DNS_FAILED": "找不到這個網站",
+      "CONNECT_FAILED": "連不上這個網站",
+      "TLS_FAILED": "網站的安全連線驗證失敗",
+      "TIMEOUT": "網站回應太慢",
+      "TOO_LARGE": "頁面太大",
+      "TOO_MANY_REDIRECTS": "轉址次數太多",
+      "HTTP_ERROR": "網站拒絕或找不到這個頁面",
+      "UNSUPPORTED_CONTENT_TYPE": "不是可讀的網頁（例如 PDF 或圖片）",
+      "UNSUPPORTED_ENCODING": "頁面的壓縮格式無法讀取",
+      "NO_READABLE_TEXT": "頁面需要執行程式才會顯示內容",
+      "VIDEO_UNAVAILABLE": "影片不存在、已下架或不公開",
+      "OTHER": "讀取時發生錯誤"
     }
   }
 }

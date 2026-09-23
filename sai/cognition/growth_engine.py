@@ -492,10 +492,20 @@ class KnowledgeGrowthEngine:
             return None
 
         key = independence_key(growth_input.source_ref)
+        refs = [key] if key else []
+        # RUNTIME-CHAT-002: in a conversation where the user had Sai read a
+        # link, what is grounded in that source points back at it. Only
+        # SOURCE_GROUNDED items: Sai's own inference in the same turn did not
+        # come from the page and must not borrow its provenance.
+        if (
+            growth_input.origin is GrowthOrigin.CONVERSATION
+            and origin is ProvenanceOrigin.SOURCE_GROUNDED
+        ):
+            refs = [r["ref"] for r in growth_input.metadata.get("read_sources") or [] if r.get("ref")]
         return CognitiveProvenance(
             origin=origin,
             run_id=growth_input.run_id,
-            source_refs=[key] if key else [],
+            source_refs=refs,
             note=rationale[:400],
         )
 
@@ -524,6 +534,14 @@ def build_extraction_prompt(
         parts.append(f"  source: {growth_input.source_ref}")
     if growth_input.source_authority:
         parts.append(f"  transcript authority: {growth_input.source_authority}")
+    read = growth_input.metadata.get("read_sources") or []
+    if growth_input.origin is GrowthOrigin.CONVERSATION and read:
+        parts.append(
+            "  links Sai read in this turn (what they SAY, not established fact; anything that "
+            "restates them is SOURCE_GROUNDED):"
+        )
+        for r in read:
+            parts.append(f"    {r.get('ref')} — {r.get('title') or r.get('url')}")
     parts.append(growth_input.bounded_text())
     return "\n".join(parts)
 

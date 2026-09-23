@@ -238,6 +238,7 @@ function summaryText(tok: SummaryToken, t: (k: string, o?: Record<string, unknow
     case 'knowledge':
     case 'sources':
     case 'addedKnowledge':
+    case 'read':
       return t(`circuit.sum.${tok.key}`, { n: tok.n })
     case 'model':
       return t(`board:chip.provider_${tok.provider}`, { defaultValue: tok.provider })

@@ -8,7 +8,7 @@ import { copyText } from './copyText'
 import { WhyPanel } from './WhyPanel'
 import { useCognitionJobStatus } from './useCognitionJobStatus'
 import type { ConversationMode } from './conversationMode'
-import type { Citation, CognitionJobStatus, GrowthReceipt as Receipt } from '../../lib/runtimeApi'
+import type { Citation, CognitionJobStatus, GrowthReceipt as Receipt, ReadSourceSummary } from '../../lib/runtimeApi'
 import type { StreamMessage } from './types'
 
 /**
@@ -16,6 +16,34 @@ import type { StreamMessage } from './types'
  * then optional provenance. Why and Copy sit beneath the content and outside
  * the Markdown, so rendered headings and lists cannot push them anywhere odd.
  */
+function ReadReceipt({ reads }: { reads: ReadSourceSummary[] }) {
+  const { t } = useTranslation('home')
+  return (
+    <ul className="sai-read" aria-label={t('readNow.aria')}>
+      {reads.map((r, i) => {
+        const name = r.title || r.host || r.url
+        const line =
+          r.status === 'READ'
+            ? r.kind === 'youtube'
+              ? t('readNow.readTranscript', { name })
+              : t(r.truncated ? 'readNow.readPartial' : 'readNow.read', { name })
+            : r.status === 'METADATA_ONLY'
+              ? t('readNow.titleOnly', { name })
+              : t('readNow.failed', {
+                  host: r.host || r.url,
+                  reason: t(`readNow.reason.${r.failure_code}`, { defaultValue: t('readNow.reason.OTHER') }),
+                })
+        return (
+          <li key={`${r.url}-${i}`} className={`sai-read__item is-${r.status.toLowerCase()}`}>
+            <span className="sai-read__dot" aria-hidden />
+            {line}
+          </li>
+        )
+      })}
+    </ul>
+  )
+}
+
 export function AssistantMessage({
   message,
   mode,
@@ -57,8 +85,15 @@ export function AssistantMessage({
     if (await copyText(message.content)) setCopied(true)
   }, [message.content])
 
+  const reads = Array.isArray(message.metadata?.read_sources)
+    ? (message.metadata.read_sources as ReadSourceSummary[])
+    : []
+
   return (
     <div className="sai-msg sai-msg--sai">
+      {/* RUNTIME-CHAT-002: what happened to the link, stated by the runtime
+          itself — so "could not read it" never depends on the model saying so. */}
+      {reads.length > 0 && <ReadReceipt reads={reads} />}
       <MarkdownMessage
         content={message.content}
         citations={

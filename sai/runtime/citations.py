@@ -39,6 +39,26 @@ MALFORMED_LEAK_RE = re.compile(
     re.IGNORECASE | re.MULTILINE,
 )
 
+# RUNTIME-CHAT-002-VERIFY-001: Read-Now's internal vocabulary. The prompt no
+# longer contains it, but a thread can still hold older answers that do, and a
+# model copies them. Rewritten into plain words rather than deleted, so the
+# sentence around them still reads.
+READ_LABELS = (
+    (re.compile(r"\bstatus\s*=\s*METADATA_ONLY\b", re.I), "只取得標題與頻道"),
+    (re.compile(r"\bstatus\s*=\s*(?:READ|FAILED)\b", re.I), ""),
+    (re.compile(r"\bauthority\s*=\s*[A-Z_]+\b"), ""),
+    (re.compile(r"\bverification\s*=\s*[A-Z_]+\b"), ""),
+    (re.compile(r"\bMETADATA_ONLY\b"), "只取得標題與頻道"),
+    (re.compile(r"「?READ-NOW SOURCES」?"), "本次讀取的連結"),
+)
+
+
+def humanize_read_labels(text: str) -> str:
+    for pattern, words in READ_LABELS:
+        text = pattern.sub(words, text)
+    return text
+
+
 HUMAN_SOURCE_TYPES = {
     "SOURCE": "來源",
     "EVIDENCE": "證據",
@@ -55,8 +75,11 @@ def build_citation_catalog(
     uri_by_source: Optional[dict[str, Optional[str]]] = None,
     kind_by_source: Optional[dict[str, Optional[str]]] = None,
     metadata_by_source: Optional[dict[str, Optional[dict[str, Any]]]] = None,
+    start: int = 1,
 ) -> list[dict[str, Any]]:
     """Stable [S1]… catalog from retrieved Knowledge items for one turn.
+
+    `start` lets Read-Now sources (RUNTIME-CHAT-002) take [S1]… first.
 
     Does not invent sources — only what retrieval already returned.
 
@@ -71,7 +94,7 @@ def build_citation_catalog(
     kind_by_source = kind_by_source or {}
     metadata_by_source = metadata_by_source or {}
     catalog: list[dict[str, Any]] = []
-    for index, item in enumerate(items, start=1):
+    for index, item in enumerate(items, start=start):
         source_id = getattr(item, "source_id", None) or (
             item.get("source_id") if isinstance(item, dict) else None
         )
@@ -235,7 +258,7 @@ def finalize_citations(
         return f"[{num}]"
 
     rewritten = DISPLAY_CITE_RE.sub(_resolve_n, rewritten)
-    cleaned = strip_internal_syntax(rewritten)
+    cleaned = strip_internal_syntax(humanize_read_labels(rewritten))
 
     citations: list[dict[str, Any]] = []
     for key in used_keys:
@@ -265,6 +288,7 @@ __all__ = [
     "build_citation_catalog",
     "format_knowledge_for_prompt",
     "strip_internal_syntax",
+    "humanize_read_labels",
     "finalize_citations",
     "contains_internal_syntax",
 ]

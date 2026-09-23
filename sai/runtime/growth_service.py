@@ -190,6 +190,15 @@ class GrowthService:
                     no_change_reason=f"already grown for run_id={run_id} (event {existing.id})",
                 )
             basis = knowledge_basis or []
+            # RUNTIME-CHAT-002: links actually READ this turn. Growth still
+            # reads only the exchange, never the raw page (a page read in chat
+            # is not an activated source), but whatever it grounds in what
+            # the page said stays traceable to that page.
+            read = [
+                {"ref": b["source_id"], "title": b.get("title"), "url": b.get("url")}
+                for b in basis
+                if b.get("read_now") and b.get("read_status") == "READ" and b.get("source_id")
+            ]
             return self.run(
                 GrowthInput(
                     origin=GrowthOrigin.CONVERSATION,
@@ -197,7 +206,7 @@ class GrowthService:
                     run_id=run_id,
                     text=f"USER: {user_text}\n\nSAI: {assistant_text}",
                     source_ref=None,
-                    metadata={"knowledge_basis": basis},
+                    metadata={"knowledge_basis": basis, "read_sources": read},
                 )
             )
 

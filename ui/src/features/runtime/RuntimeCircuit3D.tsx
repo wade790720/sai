@@ -30,6 +30,7 @@ type V2 = [number, number]
 
 /** Where each module rises, on the board plane (x right, z toward you). */
 const SLOTS: Record<string, V2> = {
+  read: [-3.9, -2.4],
   request: [-6.9, 0.8],
   context: [-6.3, 3.5],
   personal: [-3.8, 5.3],
@@ -1067,6 +1068,17 @@ function cardDetail(step: TraceStep, trace: RuntimeTrace, t: (k: string, o?: Rec
   const count = (m: string) => trace.steps.find((s) => s.module === m)?.count
   const provider = (id: string) => t(`board:chip.provider_${id}`, { defaultValue: id })
   switch (step.module) {
+    case 'read': {
+      const outcome =
+        step.status === 'active'
+          ? null
+          : step.code === 'READ'
+            ? t('readNow.readShort')
+            : step.code === 'METADATA_ONLY'
+              ? t('readNow.titleOnlyShort')
+              : t('readNow.failedShort')
+      return [step.detail, outcome].filter(Boolean).join(' · ') || null
+    }
     case 'personal':
       return step.count ? String(step.count) : null
     case 'knowledge': {
@@ -1137,6 +1149,13 @@ function Glass({ args, position, color, geo = 'box' }: { args: number[]; positio
 
 function Icon({ module, color }: { module: string; color: THREE.Color }) {
   switch (module) {
+    case 'read': // a link read from the web: a globe
+      return (
+        <group>
+          <Glass geo="sphere" args={[0.36]} position={[0, 0, 0]} color={color} />
+          <Glass geo="cyl" args={[0.37, 0.015]} position={[0, 0, 0]} color={color} />
+        </group>
+      )
     case 'request': // incoming message: a small stack of sheets
       return (
         <group position-y={-0.2}>

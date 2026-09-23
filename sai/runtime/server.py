@@ -91,6 +91,8 @@ def _build_core(prefer_mock: bool) -> SaiCore:
         # recovery state (the whole point of this ticket) would vanish on
         # every restart.
         persist_cognition_jobs=True,
+        # RUNTIME-CHAT-002: provenance of every link read (data/connectors/read_now/).
+        persist_read_now=True,
         workspace_id=_active_workspace_id(),
     )
 

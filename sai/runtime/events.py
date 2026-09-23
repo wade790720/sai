@@ -31,6 +31,10 @@ class RuntimeEventType(str, Enum):
     CORE_RUN_DEGRADED = "core.run.degraded"
     CORE_RUN_FAILED = "core.run.failed"
     CORE_RUN_COMPLETED = "core.run.completed"
+    # RUNTIME-CHAT-002 — emitted only when a link was actually fetched.
+    SOURCE_READ_STARTED = "source.read.started"
+    SOURCE_READ_COMPLETED = "source.read.completed"
+    SOURCE_READ_FAILED = "source.read.failed"
 
 
 @dataclass
@@ -94,4 +98,7 @@ EVENT_TO_STATE: dict[str, str] = {
     RuntimeEventType.CORE_RUN_DEGRADED.value: "DEGRADED",
     RuntimeEventType.CORE_RUN_FAILED.value: "ERROR",
     RuntimeEventType.CORE_RUN_COMPLETED.value: "COMPLETED",
+    RuntimeEventType.SOURCE_READ_STARTED.value: "UNDERSTANDING",
+    RuntimeEventType.SOURCE_READ_COMPLETED.value: "UNDERSTANDING",
+    RuntimeEventType.SOURCE_READ_FAILED.value: "UNDERSTANDING",
 }

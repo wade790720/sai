@@ -142,6 +142,16 @@ export function stepsForRun(run: RuntimeEventLite[], scale = 1): Step[] {
           STORE_IDS.map((s) => ({ chip: `store:${s}`, trace: `store:${s}>context` })),
         )
         break
+      // RUNTIME-CHAT-002: only emitted around a real fetch.
+      case 'source.read.started':
+        push(e, 'read', 'enter', null, 300, meta)
+        break
+      case 'source.read.completed':
+        push(e, 'read', 'ok', 'read>context', 300, meta)
+        break
+      case 'source.read.failed':
+        push(e, 'read', 'fail', null, 320, meta)
+        break
       case 'core.capability.selected':
         push(e, 'capability', 'enter', 'context>capability', 300, meta)
         break

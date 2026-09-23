@@ -164,5 +164,32 @@ assert.deepStrictEqual(projectTrace('run_1', fallbackRun(), null), projectTrace(
 assert.strictEqual(projectTrace('run_other', fallbackRun(), null).steps.length, 0, "another run's events are ignored")
 assert.ok(!traceBusy(full))
 
+// --- RUNTIME-CHAT-002: a read lights only when a fetch really happened ------
+const withRead = (...reads) => {
+  const base = simpleRun()
+  const [first, ...rest] = base
+  const extra = reads.flatMap(([kind, host, end, md]) => [
+    { ...first, event_type: 'source.read.started', safe_metadata: { kind } },
+    { ...first, event_type: end, safe_metadata: { kind, host, ...md } },
+  ])
+  return [first, ...extra, ...rest].map((e, i) => ({ ...e, sequence: i + 1 }))
+}
+assert.ok(!step(projectTrace('run_1', simpleRun(), null), 'read'), 'no fetch -> no read step')
+const readOk = projectTrace('run_1', withRead(['web', 'shaanpuri.com', 'source.read.completed', { read_status: 'READ', elapsed_ms: 250 }]), null)
+assert.deepStrictEqual(
+  { status: step(readOk, 'read').status, count: step(readOk, 'read').count, code: step(readOk, 'read').code, detail: step(readOk, 'read').detail },
+  { status: 'succeeded', count: 1, code: 'READ', detail: 'shaanpuri.com' },
+)
+assert.ok(readOk.steps.findIndex((s) => s.module === 'read') < readOk.steps.findIndex((s) => s.module === 'context'), 'read comes before context')
+assert.deepStrictEqual(summaryTokens(readOk)[0], { key: 'read', n: 1 })
+const readTitle = projectTrace('run_1', withRead(['youtube', 'youtube.com', 'source.read.completed', { read_status: 'METADATA_ONLY', failure_code: 'NO_TRANSCRIPT' }]), null)
+assert.strictEqual(step(readTitle, 'read').status, 'failed', 'title only is not a read')
+assert.deepStrictEqual(summaryTokens(readTitle)[0], { key: 'readTitleOnly' })
+const readBlocked = projectTrace('run_1', withRead(['web', '10.0.0.1', 'source.read.failed', { read_status: 'FAILED', failure_code: 'BLOCKED_ADDRESS' }]), null)
+assert.strictEqual(step(readBlocked, 'read').code, 'BLOCKED_ADDRESS')
+assert.deepStrictEqual(summaryTokens(readBlocked)[0], { key: 'readFailed' })
+const inFlight = withRead(['web', 'slow.example', 'source.read.completed', {}]).filter((e) => e.event_type !== 'source.read.completed')
+assert.strictEqual(step(projectTrace('run_1', inFlight, null), 'read').status, 'active')
+
 console.log('runtime-trace checks passed;', MODULES.length, 'modules,', CHIPS.length, 'board chips')
 fs.rmSync(out, { recursive: true, force: true })

@@ -56,6 +56,10 @@ export const MODULES: readonly SaiModuleDefinition[] = [
   { id: 'response', group: 'core', labelKey: 'chip.response', chip: 'response', runtime: 'answer', order: 6, lifecycle: 'available' },
 
   // --- what context assembly actually drew on (branches off `context`) ---
+  // RUNTIME-CHAT-002: Read-Now — a link the user asked Sai to read. A real
+  // architectural part (public-only fetcher + extraction), so it has a /map
+  // chip; the runtime circuit shows it only when source.read.* events exist.
+  { id: 'read', group: 'knowledge', labelKey: 'chip.read', chip: 'read', runtime: 'context', order: 0, lifecycle: 'available' },
   { id: 'personal', group: 'context', labelKey: 'chip.store_personal', chip: 'store:personal', runtime: 'context', order: 1, lifecycle: 'available' },
   { id: 'knowledge', group: 'knowledge', labelKey: 'chip.store_knowledge', chip: 'store:knowledge', runtime: 'context', order: 2, lifecycle: 'available' },
   { id: 'sources', group: 'knowledge', labelKey: 'module.sources', chip: null, parent: 'knowledge', runtime: 'context', order: 3, lifecycle: 'available' },

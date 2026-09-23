@@ -151,6 +151,26 @@ export type Citation = {
   provider?: string | null
   label?: string
   object_id?: string | null
+  /** KNOWLEDGE-TRUST-001: 未驗證來源 / 模型轉錄 … — never implies truth. */
+  source_label?: string
+  /** RUNTIME-CHAT-002: a link Sai read in this turn. */
+  read_now?: boolean
+}
+
+/** RUNTIME-CHAT-002 — what Sai did with a link in one turn (no page text). */
+export type ReadSourceSummary = {
+  url: string
+  kind: 'web' | 'youtube'
+  status: 'READ' | 'METADATA_ONLY' | 'FAILED'
+  host: string
+  title?: string | null
+  channel?: string | null
+  failure_code?: string | null
+  truncated?: boolean
+  total_chars?: number
+  chars?: number
+  authority?: string
+  transcript?: { method?: string | null; authority?: string | null } | null
 }
 
 export type ConversationMessage = {

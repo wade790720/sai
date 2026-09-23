@@ -27,6 +27,8 @@ export interface TraceStep {
   count?: number
   /** A recorded short value: capability name, provider · model. */
   detail?: string
+  /** A recorded outcome code (read: READ | METADATA_ONLY | a failure code). */
+  code?: string
   ms?: number
 }
 
@@ -104,6 +106,24 @@ export function projectTrace(runId: string, events: readonly EventLike[], job?: 
 
   const cap = has('core.capability.selected')
   if (cap) steps.push({ module: 'capability', lane: 'answer', status: 'succeeded', detail: str(md(cap).capability) })
+
+  // RUNTIME-CHAT-002: only a fetch that really happened lights this — a link
+  // merely mentioned emits no event and so shows nothing.
+  const readStarts = evs.filter((e) => e.event_type === 'source.read.started')
+  if (readStarts.length) {
+    const ends = evs.filter((e) => e.event_type === 'source.read.completed' || e.event_type === 'source.read.failed')
+    const full = ends.filter((e) => md(e).read_status === 'READ')
+    const last = ends[ends.length - 1]
+    steps.push({
+      module: 'read',
+      lane: 'context',
+      status: ends.length < readStarts.length ? 'active' : full.length ? 'succeeded' : 'failed',
+      count: full.length,
+      detail: [...new Set(ends.map((e) => str(md(e).host)?.replace(/^www\./, '')).filter(Boolean))].join(' · ') || undefined,
+      code: full.length ? 'READ' : last ? str(md(last).read_status) === 'METADATA_ONLY' ? 'METADATA_ONLY' : str(md(last).failure_code) : undefined,
+      ms: ends.reduce((a, e) => a + (num(md(e).elapsed_ms) ?? 0), 0) || undefined,
+    })
+  }
 
   const ctx = has('core.context.assembled')
   if (ctx) {
@@ -224,7 +244,8 @@ export function traceBusy(t: RuntimeTrace): boolean {
 }
 
 export type SummaryToken =
-  | { key: 'personal' | 'knowledge' | 'sources' | 'addedKnowledge'; n: number }
+  | { key: 'personal' | 'knowledge' | 'sources' | 'addedKnowledge' | 'read'; n: number }
+  | { key: 'readTitleOnly' | 'readFailed' }
   | { key: 'model'; provider: string }
   | { key: 'fellBack' }
   | { key: 'worldUpdated' | 'noWorldUpdate' | 'digesting' | 'backgroundFailed' | 'answerFailed' }
@@ -241,6 +262,10 @@ export function summaryTokens(t: RuntimeTrace): SummaryToken[] {
   const personal = count('personal')
   const knowledge = count('knowledge')
   const sources = count('sources')
+  const read = t.steps.find((s) => s.module === 'read')
+  if (read?.count) out.push({ key: 'read', n: read.count })
+  else if (read?.code === 'METADATA_ONLY') out.push({ key: 'readTitleOnly' })
+  else if (read?.status === 'failed') out.push({ key: 'readFailed' })
   if (personal) out.push({ key: 'personal', n: personal })
   if (knowledge) out.push({ key: 'knowledge', n: knowledge })
   if (sources) out.push({ key: 'sources', n: sources })
