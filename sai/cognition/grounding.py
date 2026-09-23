@@ -1,0 +1,119 @@
+"""SOURCE_GROUNDED admission (KNOWLEDGE-TRUST-002).
+
+Source presence in a turn is not grounding. Citation presence is not
+grounding. Assistant output is not source evidence. A proposed item may keep
+origin SOURCE_GROUNDED only when it names the source material it came from
+AND quotes a short passage that is really in that material:
+
+  * the quote must occur in the material (normalized: case, width, spaces
+    and punctuation ignored — nothing semantic)
+  * every figure in the claim (a year, a count, an amount) must occur in the
+    quote, because a fabricated number is exactly what a real-but-irrelevant
+    quote would otherwise launder
+
+That is a deterministic check against what Sai actually acquired, not a
+judgement of truth: the source itself can still be wrong, and its authority
+(MODEL_DERIVED transcript, unverified web page…) travels unchanged. Anything
+that fails is not dropped by this module — the caller downgrades it to
+ASSISTANT_INFERENCE, which may still be a concept but never evidence.
+
+Adapter-neutral: a material is just (id, ref, title, authority, kind, text).
+Web pages, transcripts, title-only video metadata, retrieved Workspace
+excerpts, and later PDFs, OCR or vision output all arrive the same way, each
+with its own authority.
+"""
+
+from __future__ import annotations
+
+import re
+import unicodedata
+from dataclasses import dataclass
+from typing import Any, Optional
+
+#: How much source text one growth pass may be shown, across all materials.
+MATERIAL_BUDGET_CHARS = 12_000  # = the Read-Now prompt budget: growth sees what the answer saw
+MIN_QUOTE_CHARS = 4
+MAX_QUOTE_CHARS = 400
+
+_NUMBER = re.compile(r"\d+(?:[.,]\d+)*")
+
+
+@dataclass(frozen=True)
+class SourceMaterial:
+    """What a source actually contained, as shown to the extractor."""
+
+    id: str  # M1, M2… — the handle the extractor must cite
+    ref: str  # provider:external_id / source id — what provenance records
+    title: str
+    authority: str
+    kind: str  # web | youtube | youtube_metadata | workspace | file …
+    text: str
+
+    def to_dict(self) -> dict[str, Any]:
+        return {"id": self.id, "ref": self.ref, "title": self.title, "authority": self.authority,
+                "kind": self.kind, "text": self.text}
+
+    @staticmethod
+    def from_dict(d: dict[str, Any]) -> "SourceMaterial":
+        return SourceMaterial(id=str(d.get("id")), ref=str(d.get("ref")), title=str(d.get("title") or ""),
+                              authority=str(d.get("authority") or "UNKNOWN"), kind=str(d.get("kind") or ""),
+                              text=str(d.get("text") or ""))
+
+
+def normalize(text: str) -> str:
+    """Width/case folded, with whitespace, punctuation and symbols removed."""
+    folded = unicodedata.normalize("NFKC", text or "").casefold()
+    return "".join(ch for ch in folded if not unicodedata.category(ch)[0] in ("Z", "P", "S", "C"))
+
+
+def figures(text: str) -> set[str]:
+    return {m.group(0).replace(",", "") for m in _NUMBER.finditer(unicodedata.normalize("NFKC", text or ""))}
+
+
+def check_support(
+    claim: str,
+    source_id: Any,
+    quote: Any,
+    materials: list[SourceMaterial],
+) -> tuple[Optional[SourceMaterial], Optional[str]]:
+    """(the supporting material, None) or (None, why it is not supported)."""
+    if not materials:
+        return None, "no source material was acquired for this pass"
+    wanted = str(source_id or "").strip().strip("[]")
+    material = next((m for m in materials if wanted and wanted in (m.id, m.ref)), None)
+    if material is None:
+        return None, f"names no acquired source ({wanted or 'none given'})"
+    q = str(quote or "").strip()
+    nq = normalize(q)
+    if len(nq) < MIN_QUOTE_CHARS or len(q) > MAX_QUOTE_CHARS:
+        return None, "no usable supporting quote"
+    if nq not in normalize(material.text):
+        return None, f"the quote is not in {material.id}"
+    missing = sorted(figures(claim) - figures(q))
+    if missing:
+        return None, f"figures not in the quote: {', '.join(missing[:5])}"
+    return material, None
+
+
+def bounded_materials(materials: list[SourceMaterial], budget: int = MATERIAL_BUDGET_CHARS) -> list[SourceMaterial]:
+    """Share the budget evenly; short materials give their unused share back."""
+    if not materials:
+        return []
+    out: list[SourceMaterial] = []
+    remaining = budget
+    for i, m in enumerate(materials):
+        share = remaining // (len(materials) - i)
+        text = m.text[:share]
+        remaining -= len(text)
+        out.append(SourceMaterial(m.id, m.ref, m.title, m.authority, m.kind, text))
+    return out
+
+
+__all__ = [
+    "MATERIAL_BUDGET_CHARS",
+    "SourceMaterial",
+    "bounded_materials",
+    "check_support",
+    "figures",
+    "normalize",
+]

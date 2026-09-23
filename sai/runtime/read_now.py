@@ -255,12 +255,20 @@ class ReadNowStore:
         self.root = Path(root)
         self.rows: deque[dict[str, Any]] = deque(maxlen=LOG_KEEP_ROWS)
         self._transcripts: dict[str, dict[str, Any]] = {}
+        #: KNOWLEDGE-TRUST-002: recent texts by content hash, so the
+        #: background growth pass can see what was actually read even when
+        #: nothing is persisted (tests, isolated runs). Bounded.
+        self._texts: dict[str, str] = {}
         self._lock = threading.Lock()
 
     def record(self, source: ReadSource, *, run_id: str, workspace_id: str) -> None:
         row = {**source.summary(), "run_id": run_id, "workspace_id": workspace_id, "recorded_at": _now()}
         with self._lock:
             self.rows.append(row)
+            if source.status == READ and source.text and source.content_hash:
+                self._texts[source.content_hash] = source.text
+                while len(self._texts) > 50:
+                    self._texts.pop(next(iter(self._texts)))
             if not self.persist:
                 return
             self.root.mkdir(parents=True, exist_ok=True)
@@ -273,6 +281,20 @@ class ReadNowStore:
             if log.stat().st_size > LOG_MAX_BYTES:
                 lines = log.read_text(encoding="utf-8").splitlines()[-LOG_KEEP_ROWS:]
                 log.write_text("\n".join(lines) + "\n", encoding="utf-8", newline="\n")
+
+    def text_for(self, content_hash: Optional[str]) -> Optional[str]:
+        """The text that was read, by content hash — or None if it has aged
+        out of the bounded cache (then nothing can be grounded in it)."""
+        if not content_hash:
+            return None
+        hit = self._texts.get(content_hash)
+        if hit is not None or not self.persist:
+            return hit
+        path = self.root / "text" / f"{content_hash[:24]}.md"
+        try:
+            return path.read_text(encoding="utf-8") if path.is_file() else None
+        except OSError:
+            return None
 
     def model_transcript(self, video_id: str) -> Optional[dict[str, Any]]:
         """A transcript Read-Now already had a model make for this video."""
@@ -547,6 +569,7 @@ def catalog_entries(sources: list[ReadSource]) -> list[dict[str, Any]]:
             "independence_key": s.ref,
             "source_label": source_label_for(authority=authority, verification=verification),
             "read_now": True, "read_status": s.status, "fetched_at": s.fetched_at,
+            "content_hash": s.content_hash, "channel": s.channel,
         })
     return entries
 

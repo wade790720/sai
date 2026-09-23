@@ -463,6 +463,12 @@ class ContextAssembler:
                     "url": e["url"],
                     "read_now": True,
                     "read_status": e["read_status"],
+                    # KNOWLEDGE-TRUST-002: enough for background growth to
+                    # fetch exactly what was read, without copying it here.
+                    "content_hash": e.get("content_hash"),
+                    "channel": e.get("channel"),
+                    "authority": e.get("authority"),
+                    "source_kind": e.get("source_kind"),
                 }
                 for e in read_entries
             ]
@@ -477,6 +483,7 @@ class ContextAssembler:
                     if idx < len(kn_catalog)
                     else None,
                     "excerpt": i.excerpt,
+                    "authority": kn_catalog[idx].get("authority") if idx < len(kn_catalog) else None,
                 }
                 for idx, i in enumerate(kn_items)
             ],

@@ -150,6 +150,12 @@
       "topic": "how a page read in one turn is available to follow-up questions in later turns",
       "status": "OPEN",
       "context": "Today a later turn sees only Sai's previous answer about the page. Options: re-read on reference, reuse the recorded text for N turns within the thread, or offer 'save as Source' (stage + human activation). Each changes cost, freshness and the ingestion boundary differently."
+    },
+    {
+      "id": "OQ-026",
+      "topic": "what to do with SOURCE_GROUNDED candidates admitted before KNOWLEDGE-TRUST-002",
+      "status": "OPEN",
+      "context": "A read-only scan found 61 conversation-derived SOURCE_GROUNDED candidates (25 strong signals, e.g. cand_a93929d26307, cand_921f979febfd, cand_933bc2a2ff1a, cand_36e590003de5). The rule forbids auto-reject/rewrite; options are a review queue in Personal World, a visible 'grounding unverified' marker derived at read time, or leaving them to ordinary human governance."
     }
   ],
   "agreed_pointers": [

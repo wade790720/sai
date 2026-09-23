@@ -30,6 +30,8 @@ from sai.runtime.read_now import (
 from sai.runtime.schema import SaiRequest
 from tests.test_living_003 import concept, proposal, service
 
+PAGE_TEXT = 'Nobody cares about your product, they care about themselves. Tell customers how awesome they will be.'
+
 PAGE = """<html lang="en"><head><title>Tab title</title>
 <meta property="og:title" content="Big Mario Marketing">
 <meta name="description" content="Customers are little Mario.">
@@ -373,18 +375,22 @@ def test_j_read_now_is_off_under_mock_by_default() -> None:
 
 
 def test_i_source_grounded_growth_points_back_at_the_read_link(tmp_path: Path) -> None:
+    """KNOWLEDGE-TRUST-002: only a claim with a quote found in what was read
+    carries the link's ref; Sai's own take in the same turn does not."""
     svc = service(tmp_path, proposal(concepts=[
-        concept("Customer As Hero", origin="SOURCE_GROUNDED"),
+        concept("Customer As Hero", origin="SOURCE_GROUNDED", material="M1",
+                support="Nobody cares about your product, they care about themselves."),
         concept("My Own Take", origin="ASSISTANT_INFERENCE"),
     ]))
-    basis = [{"source_id": "web:abc123", "title": "Big Mario", "url": "https://p.example/m",
-              "read_now": True, "read_status": "READ", "type": "READ_NOW"}]
+    svc.material_resolver = lambda h: PAGE_TEXT if h == "h1" else None
+    basis = [{"source_id": "web:abc123", "title": "Big Mario", "url": "https://p.example/m", "content_hash": "h1",
+              "read_now": True, "read_status": "READ", "type": "READ_NOW", "authority": "UNKNOWN"}]
     svc.from_conversation(thread_id="thr", run_id="run_x", user_text="幫我看這篇",
                           assistant_text="這篇文章說顧客是主角 [1]", knowledge_basis=basis)
-    refs = {c["title"] if "title" in c else c.get("label"): c.get("source_refs") for c in svc.list_candidates()}
-    assert sorted(map(tuple, refs.values())) == [(), ("web:abc123",)]
+    refs = sorted(tuple(c.get("source_refs") or ()) for c in svc.list_candidates())
+    assert refs == [(), ("web:abc123",)]
     prompt = svc.router.requests[0].prompt
-    assert "web:abc123" in prompt and "SOURCE_GROUNDED" in prompt
+    assert "SOURCE MATERIAL" in prompt and "Nobody cares about your product" in prompt
 
 
 def test_i_metadata_only_read_grounds_nothing(tmp_path: Path) -> None:

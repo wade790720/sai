@@ -23,7 +23,7 @@ without stopping Sai.
 from __future__ import annotations
 
 import threading
-from typing import Any, Optional
+from typing import Any, Callable, Optional
 
 from sai.cognition.candidates import (
     CandidateKind,
@@ -33,6 +33,7 @@ from sai.cognition.candidates import (
 )
 from sai.cognition.capabilities import CognitivePlane
 from sai.cognition.growth import GrowthDelta, GrowthEventStore
+from sai.cognition.grounding import SourceMaterial, bounded_materials
 from sai.cognition.growth_engine import (
     GrowthInput,
     GrowthOrigin,
@@ -105,6 +106,9 @@ class GrowthService:
         # optional above (behaviour-identical to pre-WORLD-001B for any
         # existing caller that does not pass one).
         self.domain_formation = domain_formation
+        # KNOWLEDGE-TRUST-002: content_hash -> the text a turn actually read
+        # (Read-Now store). None: only excerpts in the basis are material.
+        self.material_resolver: Optional[Callable[[Optional[str]], Optional[str]]] = None
         self.enabled = growth_enabled_from_config() if enabled is None else bool(enabled)
         # LIVING-003-LIVE-003B: one lock per ingestion run_id, held across the
         # whole "already grown? -> maybe extract -> record" sequence in
@@ -190,15 +194,6 @@ class GrowthService:
                     no_change_reason=f"already grown for run_id={run_id} (event {existing.id})",
                 )
             basis = knowledge_basis or []
-            # RUNTIME-CHAT-002: links actually READ this turn. Growth still
-            # reads only the exchange, never the raw page (a page read in chat
-            # is not an activated source), but whatever it grounds in what
-            # the page said stays traceable to that page.
-            read = [
-                {"ref": b["source_id"], "title": b.get("title"), "url": b.get("url")}
-                for b in basis
-                if b.get("read_now") and b.get("read_status") == "READ" and b.get("source_id")
-            ]
             return self.run(
                 GrowthInput(
                     origin=GrowthOrigin.CONVERSATION,
@@ -206,9 +201,42 @@ class GrowthService:
                     run_id=run_id,
                     text=f"USER: {user_text}\n\nSAI: {assistant_text}",
                     source_ref=None,
-                    metadata={"knowledge_basis": basis, "read_sources": read},
+                    metadata={
+                        "knowledge_basis": basis,
+                        "source_material": [m.to_dict() for m in self.source_material(basis)],
+                    },
                 )
             )
+
+    def source_material(self, basis: list[dict[str, Any]]) -> list[SourceMaterial]:
+        """KNOWLEDGE-TRUST-002: what this turn's sources actually contained.
+
+        A link read in the chat is given by its text (resolved by content
+        hash through `material_resolver`); a title-only video by its title and
+        channel and nothing else; retrieved Workspace Knowledge by the excerpt
+        retrieval returned. Growth still never reads a page as an activated
+        source — the material is only what claims are checked against.
+        """
+        out: list[SourceMaterial] = []
+        for b in basis:
+            ref = b.get("source_id")
+            if not ref:
+                continue
+            if b.get("read_now"):
+                if b.get("read_status") == "READ":
+                    text = (self.material_resolver(b.get("content_hash")) if self.material_resolver else None) or ""
+                    kind = "youtube" if str(ref).startswith("youtube:") else "web"
+                elif b.get("read_status") == "METADATA_ONLY":
+                    text = f"title: {b.get('title') or ''}\nchannel: {b.get('channel') or ''}"
+                    kind = "youtube_metadata"
+                else:
+                    continue
+            else:
+                text, kind = str(b.get("excerpt") or ""), "workspace"
+            if text.strip():
+                out.append(SourceMaterial(id=f"M{len(out) + 1}", ref=str(ref), title=str(b.get("title") or ""),
+                                          authority=str(b.get("authority") or "UNKNOWN"), kind=kind, text=text))
+        return bounded_materials(out)
 
     def from_activated_source(
         self,

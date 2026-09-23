@@ -396,6 +396,13 @@ def test_p_each_provenance_kind_is_preserved(
         tmp_path, proposal(concepts=[concept("Thing", origin=declared)])
     )
     outcome = engine.grow(conversation())
+    # KNOWLEDGE-TRUST-002: in an exchange, SOURCE_GROUNDED is admitted only
+    # with support found in acquired material; this exchange has none, so the
+    # model's label becomes ASSISTANT_INFERENCE (the supported case is covered
+    # in tests/test_knowledge_trust_002.py).
+    if expected is ProvenanceOrigin.SOURCE_GROUNDED:
+        expected = ProvenanceOrigin.ASSISTANT_INFERENCE
+        assert outcome.downgraded and "no source material" in outcome.downgraded[0]["reason"]
     assert outcome.created[0].provenance["origin"] == expected.value
 
 

@@ -106,6 +106,10 @@ class CognitiveProvenance(BaseModel):
     source_refs: list[str] = Field(default_factory=list)
     envelope_id: Optional[str] = None
     note: Optional[str] = None
+    #: KNOWLEDGE-TRUST-002: for a conversation item admitted as
+    #: SOURCE_GROUNDED, the verbatim passage of the acquired material that
+    #: supports it ("M1: …"), checked by sai.cognition.grounding.
+    support: Optional[str] = None
 
     @model_validator(mode="after")
     def _must_point_somewhere(self) -> "CognitiveProvenance":

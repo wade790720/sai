@@ -166,6 +166,10 @@ def format_candidates(items: list[RecalledCandidate]) -> str:
     ]
     for item in items:
         line = f"[{item.kind} | status={item.status} | {item.title}] {item.excerpt}"
+        # KNOWLEDGE-TRUST-002: Sai's own inference stays a hypothesis however
+        # often it is recalled or whether the user confirmed it.
+        if item.provenance_origin == "ASSISTANT_INFERENCE":
+            line += " (Sai's own earlier inference — a hypothesis, never evidence or a source)"
         if item.status == CONFIRMED_STATUS:
             line += f" ({candidate_status_note(item.status)})"
         lines.append(line)

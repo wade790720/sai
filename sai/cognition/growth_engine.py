@@ -47,6 +47,7 @@ from enum import Enum
 from typing import Any, Optional
 
 from sai.cognition.candidates import CandidateError, CandidateKind, KnowledgeCandidate
+from sai.cognition.grounding import SourceMaterial, check_support
 from sai.cognition.capabilities import (
     CapabilityDenied,
     CognitivePlane,
@@ -138,6 +139,10 @@ class GrowthOutcome:
     created: list[KnowledgeCandidate] = field(default_factory=list)
     no_change_reason: Optional[str] = None
     rejected: list[dict[str, Any]] = field(default_factory=list)
+    #: KNOWLEDGE-TRUST-002: items the model labelled SOURCE_GROUNDED whose
+    #: support could not be found in the acquired material — kept as
+    #: ASSISTANT_INFERENCE (or refused, for evidence), with the reason.
+    downgraded: list[dict[str, Any]] = field(default_factory=list)
     error: Optional[str] = None
     latency_ms: Optional[float] = None
     input_chars: int = 0
@@ -183,6 +188,7 @@ class GrowthOutcome:
             "created_ids": [c.id for c in self.created],
             "no_change_reason": self.no_change_reason,
             "rejected": list(self.rejected),
+            "downgraded": list(self.downgraded),
             "error": self.error,
             "latency_ms": self.latency_ms,
             "input_chars": self.input_chars,
@@ -230,11 +236,11 @@ Return ONLY a JSON object. No prose, no code fence, no explanation outside it.
 
 {
   "no_change_reason": "why nothing durable emerged, or null",
-  "concepts":   [{"canonical_name": "", "description": "", "use_existing": null, "origin": "", "rationale": ""}],
-  "relations":  [{"source": "", "target": "", "relation_type": "RELATED_TO", "notes": "", "origin": "", "rationale": ""}],
-  "evidence":   [{"target": "", "summary": "", "stance": "SUPPORTS", "origin": "", "rationale": ""}],
-  "strengthen": [{"target": "", "note": "", "origin": "", "rationale": ""}],
-  "challenge":  [{"target": "", "summary": "", "origin": "", "rationale": ""}]
+  "concepts":   [{"canonical_name": "", "description": "", "use_existing": null, "origin": "", "rationale": "", "material": "", "support": ""}],
+  "relations":  [{"source": "", "target": "", "relation_type": "RELATED_TO", "notes": "", "origin": "", "rationale": "", "material": "", "support": ""}],
+  "evidence":   [{"target": "", "summary": "", "stance": "SUPPORTS", "origin": "", "rationale": "", "material": "", "support": ""}],
+  "strengthen": [{"target": "", "note": "", "origin": "", "rationale": "", "material": "", "support": ""}],
+  "challenge":  [{"target": "", "summary": "", "origin": "", "rationale": "", "material": "", "support": ""}]
 }
 
 WHAT IS WORTH KEEPING
@@ -250,6 +256,7 @@ RULES
 - "source" and "target" must be an id from EXISTING KNOWLEDGE or a canonical_name you are creating in this same response.
 - "origin" is one of: USER_STATEMENT, PERSONAL_OBSERVATION, ASSISTANT_INFERENCE, SOURCE_GROUNDED.
 - ASSISTANT_INFERENCE may propose a concept or relation. It may NOT produce evidence — your own reasoning is not an observation.
+- In an EXCHANGE, SOURCE_GROUNDED is allowed ONLY for what the SOURCE MATERIAL itself says: set "material" to its id (M1…) and "support" to a short verbatim quote copied from that material (under 300 characters) that states the claim, including any number in it. What only SAI's answer says — even with a citation like [1] — is ASSISTANT_INFERENCE. Without an exact quote, use ASSISTANT_INFERENCE.
 - "rationale" says why this is durable beyond this exchange. An item without one is dropped.
 - Keep to the language of the material.
 - Maximums: __BOUNDS__.
@@ -479,6 +486,29 @@ class KnowledgeGrowthEngine:
                 else ProvenanceOrigin.ASSISTANT_INFERENCE
             )
 
+        key = independence_key(growth_input.source_ref)
+        refs = [key] if key else []
+        support: Optional[str] = None
+        # KNOWLEDGE-TRUST-002: in an exchange, the model's SOURCE_GROUNDED
+        # label is a claim, checked here against the material Sai actually
+        # acquired. A source being present in the turn, or the answer citing
+        # [1], proves nothing — only a verbatim quote that is in the material
+        # (with the claim's figures in it) does. Failing that, the item is
+        # Sai's inference, and the evidence rule below applies to it.
+        if (
+            growth_input.origin is GrowthOrigin.CONVERSATION
+            and origin is ProvenanceOrigin.SOURCE_GROUNDED
+        ):
+            materials = [SourceMaterial.from_dict(m) for m in growth_input.metadata.get("source_material") or []]
+            claim = _claim_text(item, kind)
+            material, why = check_support(claim, item.get("material"), item.get("support"), materials)
+            if material is None:
+                origin = ProvenanceOrigin.ASSISTANT_INFERENCE
+                outcome.downgraded.append({"kind": kind, "claim": claim[:160], "reason": why})
+            else:
+                refs = [material.ref]
+                support = f"{material.id} {material.ref}: {_text(item.get('support'))[:300]}"
+
         if kind == "evidence" and origin in NON_EVIDENTIAL_ORIGINS:
             outcome.rejected.append(
                 {
@@ -491,22 +521,12 @@ class KnowledgeGrowthEngine:
             )
             return None
 
-        key = independence_key(growth_input.source_ref)
-        refs = [key] if key else []
-        # RUNTIME-CHAT-002: in a conversation where the user had Sai read a
-        # link, what is grounded in that source points back at it. Only
-        # SOURCE_GROUNDED items: Sai's own inference in the same turn did not
-        # come from the page and must not borrow its provenance.
-        if (
-            growth_input.origin is GrowthOrigin.CONVERSATION
-            and origin is ProvenanceOrigin.SOURCE_GROUNDED
-        ):
-            refs = [r["ref"] for r in growth_input.metadata.get("read_sources") or [] if r.get("ref")]
         return CognitiveProvenance(
             origin=origin,
             run_id=growth_input.run_id,
             source_refs=refs,
             note=rationale[:400],
+            support=support,
         )
 
 
@@ -534,16 +554,34 @@ def build_extraction_prompt(
         parts.append(f"  source: {growth_input.source_ref}")
     if growth_input.source_authority:
         parts.append(f"  transcript authority: {growth_input.source_authority}")
-    read = growth_input.metadata.get("read_sources") or []
-    if growth_input.origin is GrowthOrigin.CONVERSATION and read:
+    materials = growth_input.metadata.get("source_material") or []
+    if growth_input.origin is GrowthOrigin.CONVERSATION and materials:
+        # KNOWLEDGE-TRUST-002: what the sources actually contained, kept apart
+        # from what the user and Sai said about them.
         parts.append(
-            "  links Sai read in this turn (what they SAY, not established fact; anything that "
-            "restates them is SOURCE_GROUNDED):"
+            "SOURCE MATERIAL (what Sai actually acquired this turn — the ONLY basis for "
+            "SOURCE_GROUNDED; what it says is not established fact):"
         )
-        for r in read:
-            parts.append(f"    {r.get('ref')} — {r.get('title') or r.get('url')}")
+        for m in materials:
+            parts.append(f"[{m.get('id')}] {m.get('title')} ({m.get('kind')}, authority {m.get('authority')})")
+            parts.append(str(m.get("text") or ""))
+        parts.append(
+            "EXCHANGE — USER is the person; SAI is Sai's own answer (not evidence, even where it "
+            "cites [1]):"
+        )
     parts.append(growth_input.bounded_text())
     return "\n".join(parts)
+
+
+def _claim_text(item: dict[str, Any], kind: str) -> str:
+    """The words of an item that make a claim about the world."""
+    fields = {
+        "concept": ("canonical_name", "description"),
+        "relation": ("notes",),
+        "evidence": ("summary",),
+        "strengthen": ("note",),
+    }.get(kind, ("summary", "note", "description"))
+    return " ".join(_text(item.get(f)) for f in fields if _text(item.get(f)))
 
 
 def parse_proposal(raw: str) -> dict[str, Any]:

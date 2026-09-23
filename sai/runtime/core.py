@@ -281,6 +281,10 @@ class SaiCore:
                 persist=persist_read_now,
             )
         self.read_now = read_now
+        # KNOWLEDGE-TRUST-002: background growth checks SOURCE_GROUNDED claims
+        # against the text Read-Now actually acquired.
+        if self.growth.material_resolver is None:
+            self.growth.material_resolver = self.read_now.store.text_for
         self.development_mode = bool(development_mode)
         self.prefer_mock = prefer_mock
         self.allow_fallback = allow_fallback
