@@ -34,6 +34,7 @@ from sai.runtime.core import SaiCore
 from sai.runtime.world_reset import WorldResetError
 from sai.runtime.knowledge_retriever import KnowledgeRetriever
 from sai.runtime.personal_context import DEFAULT_WORKSPACE_ID
+from sai.runtime.safe_source import outward, safe_url
 from sai.runtime.schema import SaiRequest, SelectedContext
 from sai.runtime.stream import get_default_publisher
 
@@ -259,7 +260,10 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
             self.close_connection = True
 
     def _json(self, code: int, payload: dict[str, Any]) -> None:
-        body = json.dumps(scrub_secrets(payload), ensure_ascii=False, default=str).encode("utf-8")
+        # SEC-SOURCE-PATH-001: the one outward boundary — any url/uri that is
+        # not an http(s) link (a local path, file:, javascript:…) leaves as null,
+        # including records stored before the catalog stopped carrying paths.
+        body = json.dumps(outward(scrub_secrets(payload)), ensure_ascii=False, default=str).encode("utf-8")
         try:
             self.send_response(code)
             self.send_header("Content-Type", "application/json; charset=utf-8")
@@ -814,6 +818,9 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
                             # which is the whole reason imported knowledge
                             # keeps a uri (REALUSE-CORR-003).
                             "uri": s.uri,
+                            # SEC-SOURCE-PATH-001: the uri itself goes out only
+                            # as a web link; a local file is named as one.
+                            "location": ("WEB" if safe_url(s.uri) else "LOCAL_FILE") if s.uri else None,
                             "segment_count": len(core.knowledge.get_segments(s.id, scope_id=core.workspace_id)),
                         }
                         for s in sources

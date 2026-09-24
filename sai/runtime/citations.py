@@ -11,6 +11,7 @@ import re
 from typing import Any, Optional
 
 from sai.runtime.epistemics import group_independence, profile_for_source
+from sai.runtime.safe_source import safe_title, safe_url
 
 # Model-facing ids: [S1], [S2], …
 CITE_TOKEN_RE = re.compile(r"\[S(\d+)\]", re.IGNORECASE)
@@ -22,6 +23,16 @@ DISPLAY_CITE_RE = re.compile(r"\[(\d+)\](?!\()")
 INTERNAL_BRACKET_RE = re.compile(
     r"\[(?:SOURCE|EVIDENCE|CLAIM|CONCEPT|CASE|PRINCIPLE|RELATION)\s*\|\s*[^\]]*\]",
     re.IGNORECASE,
+)
+
+# Bare or pipe-tagged internal type labels (live leak: "…尚未經你確認）[CONCEPT]" —
+# the model shortened the Candidate block's "[CONCEPT | status=… | title]" into
+# a citation). Upper case only, and only Sai's own knowledge / candidate /
+# memory vocabulary, so "[Concept]" or "[GOAL]" a person writes are left alone.
+BARE_TYPE_RE = re.compile(
+    # the spaces before it go too; never an index like a[CASE] in code
+    r"[ \t]*(?<![\w\]])\[\s*(?:SOURCE|EVIDENCE|CLAIM|CONCEPT|CASE|PRINCIPLE|RELATION|REINFORCEMENT|GALAXY_PROMOTION|"
+    r"PATTERN|PROCEDURE|CANDIDATE|status=[A-Z_]+)(?:\s*[|,:]\s*[^\]\n]{0,160})?\s*\]"
 )
 
 # Prose wrappers models invent around the old syntax.
@@ -126,9 +137,11 @@ def build_citation_catalog(
             "source_ref": source_id,
             "source_id": source_id,
             "source_type": str(obj_type or "SOURCE"),
-            "title": str(title or "").strip() or f"Source {index}",
+            "title": safe_title(title) or f"Source {index}",
             "snippet": str(excerpt or "").strip(),
-            "url": uri_by_source.get(str(source_id)) if source_id else None,
+            # SEC-SOURCE-PATH-001: a locally ingested Source's uri is its
+            # absolute path — provenance, kept on the Source; never a link.
+            "url": safe_url(uri_by_source.get(str(source_id))) if source_id else None,
             "provider": _provider_from_kind(source_kind),
             "source_kind": source_kind,
             # KNOWLEDGE-TRUST-001 — separate from relevance/citation presence.
@@ -210,6 +223,7 @@ def strip_internal_syntax(text: str) -> str:
         return text
     cleaned = LEGACY_ATTRIBUTION_RE.sub("", text)
     cleaned = INTERNAL_BRACKET_RE.sub("", cleaned)
+    cleaned = BARE_TYPE_RE.sub("", cleaned)
     cleaned = MALFORMED_LEAK_RE.sub("", cleaned)
     # Collapse awkward double spaces left by removals; keep newlines.
     cleaned = re.sub(r"[ \t]{2,}", " ", cleaned)
@@ -275,7 +289,7 @@ def finalize_citations(
 def contains_internal_syntax(text: str) -> bool:
     if not text:
         return False
-    if INTERNAL_BRACKET_RE.search(text):
+    if INTERNAL_BRACKET_RE.search(text) or BARE_TYPE_RE.search(text):
         return True
     if LEGACY_ATTRIBUTION_RE.search(text):
         return True

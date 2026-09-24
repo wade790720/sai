@@ -7,6 +7,8 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
+import pytest
+
 from sai.runtime.citations import (
     build_citation_catalog,
     contains_internal_syntax,
@@ -187,3 +189,26 @@ def test_context_assembler_emits_catalog_not_source_pipe() -> None:
     )
     assert assembled.citation_catalog == []
     assert "[SOURCE |" not in assembled.prompt
+
+
+# Live leak (003B smoke): the model shortened the Candidate block's
+# "[CONCEPT | status=… | title]" into a bare "[CONCEPT]" citation.
+@pytest.mark.parametrize("dirty,clean", [
+    ("尚未經你確認）[CONCEPT]。若你需要", "尚未經你確認）。若你需要"),
+    ("步驟 [PATTERN]。", "步驟。"),
+    ("[status=CANDIDATE] 這是提案", "這是提案"),
+    ("見 [CONCEPT | status=CANDIDATE | 風險等級] 的說明", "見 的說明"),
+    ("關聯 [RELATION, 雲端] 成立 [S1]", "關聯 成立 [S1]"),
+    ("我的 [GOAL] 是跑馬拉松", "我的 [GOAL] 是跑馬拉松"),       # a person's word, not Sai's vocabulary
+    ("[Concept] 是概念", "[Concept] 是概念"),                   # not upper case
+    ("陣列 a[CASE] 與 b[SOURCE]", "陣列 a[CASE] 與 b[SOURCE]"),  # code indexing
+    ("預算 486 萬元 [3]。", "預算 486 萬元 [3]。"),
+])
+def test_bare_internal_labels_are_stripped(dirty: str, clean: str) -> None:
+    assert strip_internal_syntax(dirty) == clean
+
+
+def test_bare_label_never_reaches_the_answer() -> None:
+    text, cites, rejected = finalize_citations("風險屬中高等級 [CONCEPT]。預算 486 萬元 [S1]。",
+                                               [{"cite_id": "S1", "display_id": "1", "source_type": "SOURCE"}])
+    assert text == "風險屬中高等級。預算 486 萬元 [1]。" and len(cites) == 1

@@ -151,7 +151,8 @@ function EvidenceItem({
           {evidence.independence_group && (
             <Row label={t('independenceGroup')} value={evidence.independence_group} />
           )}
-          {source?.uri && (
+          {/* SEC-SOURCE-PATH-001: only a web link is a link — never a local path. */}
+          {source?.uri && /^https?:\/\//i.test(source.uri) && (
             <div className="ku-ev__row">
               <dt>{t('link')}</dt>
               <dd>
