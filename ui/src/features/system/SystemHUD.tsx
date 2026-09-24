@@ -1,7 +1,6 @@
 import { Pause, Play } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router-dom'
-import { LanguageSwitcher } from '../../i18n/LanguageSwitcher'
 import type { ObservationState, UniverseId } from '../../types/sai'
 
 interface SystemHUDProps {
@@ -55,7 +54,6 @@ export function SystemHUD({
           <Link to="/knowledge" className="sai-hud__docs" title={t('nav.knowTitle')}>
             {t('nav.know')}
           </Link>
-          <LanguageSwitcher />
         </div>
         <div className="sai-hud__views" role="tablist" aria-label={t('hud.view')}>
           {(['map', 'activity', 'memory'] as const).map((v) => (

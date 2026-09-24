@@ -7,6 +7,36 @@
     "langZh": "中文",
     "langEn": "EN"
   },
+  "settings": {
+    "title": "設定",
+    "lead": "管理介面語言、執行環境與 AI 引擎。",
+    "back": "回主畫面",
+    "categories": "設定類別",
+    "personal": "個人化",
+    "system": "AI 與系統",
+    "general": "一般",
+    "engines": "AI 引擎",
+    "runtime": "執行環境",
+    "generalLead": "調整 Sai 的介面偏好。",
+    "enginesLead": "查看目前使用的模型，管理各個 AI 引擎。",
+    "runtimeLead": "檢查 Sai 的運作與連線狀態。",
+    "languageHint": "選擇 Sai 介面的顯示語言；選擇會保留在這台裝置。"
+  },
+  "search": {
+    "title": "快速搜尋",
+    "placeholder": "搜尋頁面、知識或提案…",
+    "scope": "Ctrl/⌘ + K 隨時開啟 · 搜尋頁面、知識概念、主張與目前提案",
+    "home": "主畫面",
+    "knowledge": "知識宇宙",
+    "map": "架構地圖",
+    "page": "頁面",
+    "concept": "概念",
+    "claim": "主張",
+    "candidate": "提案",
+    "empty": "沒有符合的結果",
+    "choose": "選擇",
+    "open": "開啟"
+  },
   "nav": {
     "docs": "文件",
     "docsTitle": "活文件系統",

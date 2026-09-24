@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useTranslation } from 'react-i18next'
 import { prefersReducedMotion } from './adapter/camera'
 import {
   runtimeAttachPlacement,
@@ -21,6 +22,7 @@ import {
 } from '../../lib/runtimeApi'
 import type { PersonalUniverseState } from './usePersonalUniverse'
 import { domainStatusLabel, domainWhyText, placementWhyText, selfOriginLabel, selfWhyText, unassignedText } from './worldExplain'
+import { candidateLabel, candidateNames, groupReviewCandidates, type ReviewGroup } from './candidateReview'
 import './personal-universe.css'
 
 /**
@@ -76,10 +78,6 @@ function isConfirmed(c: KnowledgeCandidate): boolean {
   return c.lifecycle ? c.lifecycle === 'CONFIRMED' : c.status === 'CONFIRMED'
 }
 
-function nodeLabel(c: KnowledgeCandidate): string {
-  return c.display_title || c.title
-}
-
 function placementLabel(c: KnowledgeCandidate, galaxies: PersonalUniverseView['universe']['galaxies']): string | null {
   const placement = c.placement
   if (!placement) return null
@@ -89,12 +87,23 @@ function placementLabel(c: KnowledgeCandidate, galaxies: PersonalUniverseView['u
   return '尚未分類'
 }
 
+function selfCategoryLabel(category: string): string {
+  return ({ PROJECT: '專案', VALUE: '重視', GOAL: '目標', PREFERENCE: '偏好', INTEREST: '興趣', CONSTRAINT: '限制', LANGUAGE: '語言' } as Record<string, string>)[category] || category
+}
+
 type Selection =
   | { kind: 'knowledge'; data: KnowledgeCandidate }
   | { kind: 'self'; data: SelfItemView }
   | { kind: 'domain'; data: DomainCandidateView }
 
 type RecentChange = { at: string; text: string }
+
+function previewReviewGroups(groups: ReviewGroup[], selectedId: string | null, expanded: boolean): ReviewGroup[] {
+  if (expanded || groups.length <= 5) return groups
+  const preview = groups.slice(0, 5)
+  const selectedGroup = groups.find((group) => group.candidates.some((candidate) => candidate.id === selectedId))
+  return selectedGroup && !preview.includes(selectedGroup) ? [...preview, selectedGroup] : preview
+}
 
 /** Bounded, latest-timestamp aggregation across data WORLD-001A/B/C already
  *  produce — never a new event-sourcing system (the ticket's own
@@ -135,8 +144,17 @@ export function PersonalUniversePanel({
   confirm,
   reject,
   reload,
-}: PersonalUniverseState) {
+  focusCandidateId,
+  onDismissFocus,
+}: PersonalUniverseState & { focusCandidateId?: string | null; onDismissFocus?: () => void }) {
+  const { i18n } = useTranslation()
+  const english = i18n.language.startsWith('en')
   const [selected, setSelected] = useState<Selection | null>(null)
+  const lastFocusId = useRef<string | null>(null)
+  const [reviewExpanded, setReviewExpanded] = useState(false)
+  const [contextExpanded, setContextExpanded] = useState(false)
+  const [selfExpanded, setSelfExpanded] = useState(false)
+  const [contextOpen, setContextOpen] = useState(false)
   const [worldBusy, setWorldBusy] = useState(false)
   const [worldError, setWorldError] = useState<string | null>(null)
 
@@ -198,6 +216,24 @@ export function PersonalUniversePanel({
   const nodes = useMemo(() => (view?.candidates || []).filter(isUniverseNode), [view])
   const emerging = useMemo(() => nodes.filter((c) => !isConfirmed(c)), [nodes])
   const confirmed = useMemo(() => nodes.filter(isConfirmed), [nodes])
+  const names = useMemo(() => candidateNames(nodes), [nodes])
+  const reviewGroups = useMemo(() => groupReviewCandidates(emerging, english, names), [emerging, english, names])
+  const readyGroups = useMemo(() => reviewGroups.filter((group) => !group.needsContext), [reviewGroups])
+  const contextGroups = useMemo(() => reviewGroups.filter((group) => group.needsContext), [reviewGroups])
+
+  useEffect(() => {
+    if (!focusCandidateId) {
+      lastFocusId.current = null
+      return
+    }
+    if (lastFocusId.current === focusCandidateId) return
+    const candidate = nodes.find((item) => item.id === focusCandidateId)
+    if (candidate) {
+      lastFocusId.current = focusCandidateId
+      setSelected({ kind: 'knowledge', data: candidate })
+      if (contextGroups.some((group) => group.candidates.some((item) => item.id === candidate.id))) setContextOpen(true)
+    }
+  }, [focusCandidateId, nodes, contextGroups])
 
   const decide = async (id: string, action: 'confirm' | 'reject') => {
     // Deciding on an Emerging item moves the card to the next one, so a
@@ -240,11 +276,16 @@ export function PersonalUniversePanel({
       {selected?.kind === 'knowledge' && (
         <CandidateInspector
           candidate={selected.data}
+          label={candidateLabel(selected.data, names, english)}
+          english={english}
           galaxies={view.universe.galaxies}
           graph={graph}
           busy={busy}
           worldBusy={worldBusy}
-          onClose={() => setSelected(null)}
+          onClose={() => {
+            setSelected(null)
+            if (focusCandidateId === selected.data.id) onDismissFocus?.()
+          }}
           onDecide={decide}
           onAttach={(domainRef) =>
             runWorldAction(() => runtimeAttachPlacement(selected.data.id, domainRef))
@@ -311,8 +352,8 @@ export function PersonalUniversePanel({
             )}
           </>
         )}
-        <span className="sai-pu__galaxy is-emerging">Emerging · {emerging.length}</span>
-        <span className="sai-pu__galaxy is-confirmed">Confirmed · {confirmed.length}</span>
+        <span className="sai-pu__galaxy is-emerging">{english ? 'To review' : '待你確認'} · {emerging.length}</span>
+        <span className="sai-pu__galaxy is-confirmed">{english ? 'Confirmed' : '已確認'} · {confirmed.length}</span>
       </div>
 
       {worldCompletelyEmpty && (
@@ -337,7 +378,7 @@ export function PersonalUniversePanel({
             <p className="sai-pu__muted">Sai 正在認識你 — 多聊幾次之後，這裡會開始出現你提過的偏好、專案或目標。</p>
           ) : (
             <ul className="sai-pu__list sai-pu__list--chips">
-              {selfItems.map((s) => (
+              {(selfExpanded ? selfItems : selfItems.slice(0, 5)).map((s) => (
                 <li key={s.id}>
                   <button
                     type="button"
@@ -348,13 +389,18 @@ export function PersonalUniversePanel({
                   >
                     <span className="sai-pu__node-dot" aria-hidden />
                     <span className="sai-pu__node-title">
-                      <span className="sai-pu__self-category">{s.category}</span> {s.title}
+                      <span className="sai-pu__self-category">{english ? s.category : selfCategoryLabel(s.category)}</span> {s.title}
                     </span>
                     <span className="sai-pu__node-status">{selfOriginLabel(s.origin)}</span>
                   </button>
                 </li>
               ))}
             </ul>
+          )}
+          {selfItems.length > 5 && (
+            <button type="button" className="sai-pu__review-more" onClick={() => setSelfExpanded((value) => !value)}>
+              {selfExpanded ? (english ? 'Show fewer' : '收起') : (english ? `Show all ${selfItems.length} items about you` : `查看全部 ${selfItems.length} 筆關於你的項目`)}
+            </button>
           )}
           {selected?.kind === 'self' && detail}
         </div>
@@ -395,30 +441,36 @@ export function PersonalUniversePanel({
           same id, filled dot, no more actions. It never just disappears. */}
       <div className="sai-pu__body">
         <div className="sai-pu__col">
-          <h3>Emerging Knowledge</h3>
+          <h3>{english ? 'Clearer proposals' : '脈絡較清楚的提案'}</h3>
+          <p className="sai-pu__muted sai-pu__review-hint">
+            {english ? 'These are proposals, not tasks or facts. Open one to see its basis; leave it untouched if unsure.' : '這些是提案，不是待辦，也不是事實。不確定時可以先不處理。'}
+          </p>
           {emerging.length === 0 ? (
             <p className="sai-pu__muted">
               還沒有長出東西。對話或啟用一個來源之後才會出現。
             </p>
           ) : (
-            <ul className="sai-pu__list">
-              {emerging.map((c) => (
-                <li key={c.id}>
-                  <button
-                    type="button"
-                    className={`sai-pu__node is-${c.status.toLowerCase()} ${
-                      selected?.kind === 'knowledge' && selected.data.id === c.id ? 'is-open' : ''
-                    }`}
-                    onClick={() => setSelected({ kind: 'knowledge', data: c })}
-                  >
-                    <span className="sai-pu__node-dot" aria-hidden />
-                    <span className="sai-pu__node-title">{nodeLabel(c)}</span>
-                    <span className="sai-pu__node-status">{c.status}</span>
-                  </button>
-                  {selected?.kind === 'knowledge' && selected.data.id === c.id && detail}
-                </li>
-              ))}
-            </ul>
+            <>
+              {readyGroups.length === 0 && <p className="sai-pu__muted">{english ? 'No proposals with clear enough context yet.' : '目前沒有脈絡足夠清楚的提案。'}</p>}
+              <ReviewList groups={previewReviewGroups(readyGroups, selected?.kind === 'knowledge' ? selected.data.id : null, reviewExpanded)} names={names} selected={selected} onSelect={setSelected} detail={detail} english={english} />
+              {readyGroups.length > 5 && (
+                <button type="button" className="sai-pu__review-more" onClick={() => setReviewExpanded((value) => !value)}>
+                  {reviewExpanded ? (english ? 'Show fewer' : '收起') : (english ? `Show all ${readyGroups.length} proposals` : `查看全部 ${readyGroups.length} 組提案`)}
+                </button>
+              )}
+              {contextGroups.length > 0 && (
+                <details className="sai-pu__review-context" open={contextOpen} onToggle={(event) => setContextOpen(event.currentTarget.open)}>
+                  <summary>{english ? `Need more context (${contextGroups.length})` : `資訊不足，先不急著確認（${contextGroups.length} 組）`}</summary>
+                  <p className="sai-pu__muted">{english ? 'These may be Sai inferences or relationships without readable names. Grouping does not approve or merge anything.' : '這裡可能是 Sai 的推論，或尚無可讀名稱的關聯。分組不會自動確認或合併任何紀錄。'}</p>
+                  <ReviewList groups={previewReviewGroups(contextGroups, selected?.kind === 'knowledge' ? selected.data.id : null, contextExpanded)} names={names} selected={selected} onSelect={setSelected} detail={detail} english={english} />
+                  {contextGroups.length > 5 && (
+                    <button type="button" className="sai-pu__review-more" onClick={() => setContextExpanded((value) => !value)}>
+                      {contextExpanded ? (english ? 'Show fewer' : '收起') : (english ? `Show all ${contextGroups.length} groups` : `查看全部 ${contextGroups.length} 組`)}
+                    </button>
+                  )}
+                </details>
+              )}
+            </>
           )}
         </div>
 
@@ -468,7 +520,7 @@ export function PersonalUniversePanel({
       {/* SCOPE C: filled, stable, stronger presence than a candidate — the
           same node id a person confirmed above, not a second object. */}
       <div className="sai-pu__confirmed">
-        <h3>Confirmed Knowledge</h3>
+          <h3>{english ? 'Confirmed knowledge' : '已確認的知識'}</h3>
         {confirmed.length === 0 ? (
           <p className="sai-pu__muted">還沒有確認過的知識。</p>
         ) : (
@@ -481,7 +533,7 @@ export function PersonalUniversePanel({
                   onClick={() => setSelected({ kind: 'knowledge', data: c })}
                 >
                   <span className="sai-pu__node-dot" aria-hidden />
-                  <span className="sai-pu__node-title">{nodeLabel(c)}</span>
+                  <span className="sai-pu__node-title">{candidateLabel(c, names, english)}</span>
                   <span className="sai-pu__node-status">
                     {placementLabel(c, view.universe.galaxies)}
                   </span>
@@ -603,6 +655,63 @@ function InlineDetail({ children }: { children: ReactNode }) {
   )
 }
 
+function ReviewList({ groups, names, selected, onSelect, detail, english }: {
+  groups: ReviewGroup[]
+  names: Map<string, string>
+  selected: Selection | null
+  onSelect: (selection: Selection) => void
+  detail: ReactNode
+  english: boolean
+}) {
+  return (
+    <ul className="sai-pu__list">
+      {groups.map((group) => (
+        <li key={group.key}>
+          <ReviewRow candidate={group.candidates[0]} label={group.label} selected={selected} onSelect={onSelect} detail={detail} english={english} />
+          {group.candidates.length > 1 && (
+            <details className="sai-pu__duplicates" key={selected?.kind === 'knowledge' ? selected.data.id : 'closed'} open={selected?.kind === 'knowledge' && group.candidates.slice(1).some((candidate) => candidate.id === selected.data.id)}>
+              <summary>{english ? `${group.candidates.length - 1} similar proposals` : `另有 ${group.candidates.length - 1} 筆相似提案`}</summary>
+              <ul className="sai-pu__list">
+                {group.candidates.slice(1).map((candidate) => (
+                  <li key={candidate.id}>
+                    <ReviewRow candidate={candidate} label={candidateLabel(candidate, names, english)} selected={selected} onSelect={onSelect} detail={detail} english={english} />
+                  </li>
+                ))}
+              </ul>
+            </details>
+          )}
+        </li>
+      ))}
+    </ul>
+  )
+}
+
+function ReviewRow({ candidate, label, selected, onSelect, detail, english }: {
+  candidate: KnowledgeCandidate
+  label: string
+  selected: Selection | null
+  onSelect: (selection: Selection) => void
+  detail: ReactNode
+  english: boolean
+}) {
+  const open = selected?.kind === 'knowledge' && selected.data.id === candidate.id
+  return (
+    <>
+      <button
+        type="button"
+        className={`sai-pu__node is-${candidate.status.toLowerCase()} ${open ? 'is-open' : ''}`}
+        onClick={() => onSelect({ kind: 'knowledge', data: candidate })}
+        aria-expanded={open}
+      >
+        <span className="sai-pu__node-dot" aria-hidden />
+        <span className="sai-pu__node-title">{label}</span>
+        <span className="sai-pu__node-status">{english ? 'Proposal' : '提案'}</span>
+      </button>
+      {open && detail}
+    </>
+  )
+}
+
 /**
  * What is this, where did it come from, why is it here, and what may I do
  * about it. No editor — the actions are the only ones a person needs and
@@ -610,6 +719,8 @@ function InlineDetail({ children }: { children: ReactNode }) {
  */
 function CandidateInspector({
   candidate,
+  label,
+  english,
   galaxies,
   graph,
   busy,
@@ -620,6 +731,8 @@ function CandidateInspector({
   onDetach,
 }: {
   candidate: KnowledgeCandidate
+  label: string
+  english: boolean
   galaxies: PersonalUniverseView['universe']['galaxies']
   graph: PersonalUniverseState['graph']
   busy: boolean
@@ -633,6 +746,16 @@ function CandidateInspector({
   const provenance = (candidate.provenance || {}) as Record<string, unknown>
   const payload = (candidate.payload || {}) as Record<string, unknown>
   const metadata = (candidate.metadata || {}) as Record<string, unknown>
+  const origin = String(provenance.origin || '')
+  const originLabel = ({
+    USER_STATEMENT: english ? 'You said this' : '你直接說過',
+    PERSONAL_OBSERVATION: english ? 'Your observation' : '你的觀察',
+    SOURCE_GROUNDED: english ? 'From a source' : '來自來源內容',
+    SOURCE: english ? 'From a source' : '來自來源內容',
+    ASSISTANT_INFERENCE: english ? 'Sai inference' : 'Sai 的推論',
+    INFERENCE: english ? 'Sai inference' : 'Sai 的推論',
+  } as Record<string, string>)[origin] || (english ? 'Origin unclear' : '來源類型不明')
+  const youtubeRefs = (candidate.source_refs || []).filter((ref) => /^youtube:[A-Za-z0-9_-]{11}$/.test(ref))
   const terminal = candidate.status === 'CONFIRMED' || candidate.status === 'REJECTED'
   const history = candidate.growth_history || []
   const governable = candidate.governable !== false && candidate.kind !== 'REINFORCEMENT'
@@ -650,8 +773,8 @@ function CandidateInspector({
     <aside className="sai-pu__inspector">
       <header>
         <div>
-          <p className="sai-pu__eyebrow">{candidate.kind}</p>
-          <h3>{nodeLabel(candidate)}</h3>
+          <p className="sai-pu__eyebrow">{candidate.kind === 'RELATION' ? (english ? 'Relationship' : '關聯') : candidate.kind === 'CONCEPT' ? (english ? 'Concept' : '概念') : (english ? 'Knowledge proposal' : '知識提案')}</p>
+          <h3>{label}</h3>
         </div>
         <button type="button" onClick={onClose} aria-label="關閉">
           ×
@@ -661,10 +784,25 @@ function CandidateInspector({
       {typeof payload.description === 'string' && payload.description && (
         <p className="sai-pu__desc">{payload.description}</p>
       )}
+      {typeof payload.notes === 'string' && payload.notes && (
+        <p className="sai-pu__desc">{payload.notes}</p>
+      )}
+
+      {!terminal && (
+        <p className="sai-pu__review-guidance">
+          {english ? 'Confirm only if the meaning and basis are clear to you. Otherwise, leave it for later or reject an incorrect proposal.' : '只有在意思與依據都清楚時才確認；看不懂可以先保留，確定有誤再拒絕。'}
+        </p>
+      )}
 
       <dl className="sai-pu__meta">
         <dt>狀態</dt>
-        <dd>{candidate.status}</dd>
+        <dd>
+          {candidate.status === 'CONFIRMED'
+            ? (english ? 'Confirmed' : '已確認')
+            : candidate.status === 'REJECTED'
+              ? (english ? 'Rejected' : '已拒絕')
+              : (english ? 'Proposed' : '待確認')}
+        </dd>
         {placement && (
           <>
             <dt>星系</dt>
@@ -688,20 +826,10 @@ function CandidateInspector({
             <dd>{candidate.recent_changes}</dd>
           </>
         )}
-        <dt>來源</dt>
-        <dd>{String(provenance.origin || '—')}</dd>
-        {candidate.run_id && (
-          <>
-            <dt>run</dt>
-            <dd className="sai-pu__mono">{candidate.run_id}</dd>
-          </>
-        )}
-        {(candidate.source_refs || []).length > 0 && (
-          <>
-            <dt>依據</dt>
-            <dd className="sai-pu__mono">{(candidate.source_refs || []).join(', ')}</dd>
-          </>
-        )}
+        <dt>{english ? 'Origin' : '來自'}</dt>
+        <dd>{originLabel}</dd>
+        <dt>{english ? 'Source records' : '來源紀錄'}</dt>
+        <dd>{(candidate.source_refs || []).length > 0 ? (english ? `${candidate.source_refs?.length} linked` : `連結 ${candidate.source_refs?.length} 筆`) : (english ? 'No linked source' : '尚無連結來源')}</dd>
         <dt>建立</dt>
         <dd>{candidate.created_at.slice(0, 16).replace('T', ' ')}</dd>
         {typeof provenance.note === 'string' && provenance.note && (
@@ -710,7 +838,35 @@ function CandidateInspector({
             <dd>{provenance.note}</dd>
           </>
         )}
+        {typeof provenance.support === 'string' && provenance.support && (
+          <><dt>{english ? 'Supporting passage' : '原文依據'}</dt><dd>{provenance.support}</dd></>
+        )}
       </dl>
+
+      {youtubeRefs.length > 0 && (
+        <p className="sai-pu__source-links">
+          {youtubeRefs.map((ref, index) => (
+            <a key={ref} href={`https://www.youtube.com/watch?v=${ref.slice(8)}`} target="_blank" rel="noopener noreferrer">
+              {english ? `Open source video ${index + 1}` : `查看來源影片 ${index + 1}`} ↗
+            </a>
+          ))}
+        </p>
+      )}
+      {(candidate.source_refs || []).length > 0 && typeof provenance.support !== 'string' && (
+        <p className="sai-pu__muted">{english ? 'A linked source is not proof by itself; check the source before confirming.' : '有來源連結不代表內容已獲證實；確認前仍請核對原文。'}</p>
+      )}
+
+      <details className="sai-pu__technical">
+        <summary>{english ? 'Technical details' : '技術詳細資訊'}</summary>
+        <dl className="sai-pu__meta">
+          <dt>ID</dt><dd className="sai-pu__mono">{candidate.id}</dd>
+          <dt>{english ? 'Type' : '類型'}</dt><dd className="sai-pu__mono">{candidate.kind}</dd>
+          <dt>{english ? 'Origin code' : '來源代碼'}</dt><dd className="sai-pu__mono">{origin || '—'}</dd>
+          {candidate.kind === 'RELATION' && <><dt>{english ? 'Endpoints' : '關聯端點'}</dt><dd className="sai-pu__mono">{String(payload.source_ref || '')} → {String(payload.target_ref || '')}</dd></>}
+          {candidate.run_id && <><dt>run</dt><dd className="sai-pu__mono">{candidate.run_id}</dd></>}
+          {(candidate.source_refs || []).length > 0 && <><dt>{english ? 'Source IDs' : '來源 ID'}</dt><dd className="sai-pu__mono">{candidate.source_refs?.join(', ')}</dd></>}
+        </dl>
+      </details>
 
       {/* WORLD-001D: many-to-many placement — "位於：" list, each with a
           detach action, plus attach-to-another-Domain below. */}
@@ -779,15 +935,16 @@ function CandidateInspector({
             disabled={busy}
             onClick={() => onDecide(candidate.id, 'confirm')}
           >
-            確認
+            {english ? 'Confirm' : '確認'}
           </button>
           <button
             type="button"
             disabled={busy}
             onClick={() => onDecide(candidate.id, 'reject')}
           >
-            拒絕
+            {english ? 'Reject' : '拒絕'}
           </button>
+          <button type="button" disabled={busy} onClick={onClose}>{english ? 'Later' : '稍後再看'}</button>
         </div>
       )}
 

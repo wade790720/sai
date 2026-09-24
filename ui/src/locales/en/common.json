@@ -7,6 +7,36 @@
     "langZh": "中文",
     "langEn": "EN"
   },
+  "settings": {
+    "title": "Settings",
+    "lead": "Manage interface language, runtime and AI engines.",
+    "back": "Back to home",
+    "categories": "Settings categories",
+    "personal": "Personalization",
+    "system": "AI and system",
+    "general": "General",
+    "engines": "AI Engines",
+    "runtime": "Runtime",
+    "generalLead": "Adjust how Sai looks and feels for you.",
+    "enginesLead": "See the active model and manage AI engines.",
+    "runtimeLead": "Check Sai's process and connection status.",
+    "languageHint": "Choose the interface language. This preference stays on this device."
+  },
+  "search": {
+    "title": "Quick search",
+    "placeholder": "Search pages, knowledge or proposals…",
+    "scope": "Ctrl/⌘ + K anywhere · Pages, concepts, claims and current proposals",
+    "home": "Home",
+    "knowledge": "Knowledge Universe",
+    "map": "Architecture map",
+    "page": "Page",
+    "concept": "Concept",
+    "claim": "Claim",
+    "candidate": "Proposal",
+    "empty": "No matching results",
+    "choose": "select",
+    "open": "open"
+  },
   "nav": {
     "docs": "DOCS",
     "docsTitle": "Living Documentation",

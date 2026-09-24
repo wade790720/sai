@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import knowledgePayload from '../../generated/knowledge.bundle.json'
 import {
@@ -20,12 +20,11 @@ import { ConceptWorkspace } from './ConceptWorkspace'
 import { KnowledgeBreadcrumb } from './KnowledgeBreadcrumb'
 import { KnowledgeInspector } from './KnowledgeInspector'
 import { KnowledgeLegend } from './KnowledgeLegend'
-import { KnowledgeSearch } from './KnowledgeSearch'
+import { openGlobalSearch } from '../search/openGlobalSearch'
 import { PersonalUniversePanel } from './PersonalUniversePanel'
 import { SceneObjectNav } from './SceneObjectNav'
 import { KnowledgeCanvas } from './scene/KnowledgeCanvas'
 import { useViewportMode } from './useViewportMode'
-import { LanguageSwitcher } from '../../i18n/LanguageSwitcher'
 import { displayKnowledgeName } from '../../i18n/knowledgeDisplay'
 import './knowledge-universe.css'
 
@@ -56,6 +55,8 @@ function isTextEditingTarget(el: EventTarget | null): boolean {
  */
 export function KnowledgeUniverseApp() {
   const { t } = useTranslation(['knowledge', 'common'])
+  const location = useLocation()
+  const navigate = useNavigate()
   const [nav, setNav] = useState<KnowledgeNavState>(initialNav)
   const [chromeOpen, setChromeOpen] = useState(false)
   // WORLD-UI-001: the Personal World panel can fold away so the 3D board
@@ -79,6 +80,9 @@ export function KnowledgeUniverseApp() {
   const viewport = useViewportMode()
   const layoutErrors = useMemo(() => validateLayoutAgainstBundle(payload), [])
   const personalUniverse = usePersonalUniverse()
+  const query = new URLSearchParams(location.search)
+  const requestedConcept = query.get('concept')
+  const requestedCandidate = query.get('candidate')
   const baseScene = useMemo(() => buildScene(payload, nav), [nav])
   // LIVING-003-LIVE-002B: confirmed runtime Knowledge folded onto the static
   // scene — Universe level only (see mergeRuntime.ts for why), and it never
@@ -97,7 +101,7 @@ export function KnowledgeUniverseApp() {
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (isTextEditingTarget(e.target)) return
+      if (e.defaultPrevented || (e.target instanceof HTMLElement && e.target.closest('[role="dialog"]')) || isTextEditingTarget(e.target)) return
       if (e.key === 'Escape' || e.key === 'Backspace') {
         e.preventDefault()
         setNav((n) => goBack(n))
@@ -116,6 +120,14 @@ export function KnowledgeUniverseApp() {
       selectedId: conceptId,
     })
   }, [])
+
+  useEffect(() => {
+    if (requestedConcept && payload.bundle.concepts.some((concept) => concept.id === requestedConcept)) openConcept(requestedConcept)
+    if (requestedCandidate) {
+      setNav(initialNav())
+      setWorldPanelOpen(true)
+    }
+  }, [requestedConcept, requestedCandidate, openConcept])
 
   function onSelect(id: string) {
     setNav((n) => ({ ...n, selectedId: id }))
@@ -180,7 +192,9 @@ export function KnowledgeUniverseApp() {
         {/* Secondary chrome recedes: search stays quiet, provenance/legend
             detail lives behind one disclosure instead of five chips. */}
         <div className="ku-header__meta">
-          <KnowledgeSearch payload={payload} onOpenConcept={openConcept} />
+          <button type="button" className="ku-search__input" onClick={openGlobalSearch} title={t('common:search.title')}>
+            ⌕ {t('common:search.title')} <kbd>Ctrl/⌘ K</kbd>
+          </button>
           <button
             type="button"
             className="ku-chrome-toggle"
@@ -190,7 +204,6 @@ export function KnowledgeUniverseApp() {
           >
             {t('viewOptions')}
           </button>
-          <LanguageSwitcher />
         </div>
       </header>
 
@@ -220,7 +233,7 @@ export function KnowledgeUniverseApp() {
           onToggle={(e) => toggleWorldPanel(e.currentTarget.open)}
         >
           <summary>{worldPanelOpen ? t('worldPanelCollapse') : t('worldPanelExpand')}</summary>
-          <PersonalUniversePanel {...personalUniverse} />
+          <PersonalUniversePanel {...personalUniverse} focusCandidateId={requestedCandidate} onDismissFocus={() => navigate('/knowledge', { replace: true })} />
         </details>
       )}
 

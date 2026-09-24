@@ -1,6 +1,7 @@
 import { Suspense, lazy } from 'react'
 import { useTranslation } from 'react-i18next'
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
+import { SearchShortcut } from './features/search/SearchShortcut'
 
 const SaiHome = lazy(() =>
   import('./features/home/SaiHome').then((m) => ({ default: m.SaiHome })),
@@ -75,6 +76,7 @@ function RouteFallback() {
 export default function App() {
   return (
     <BrowserRouter>
+      <SearchShortcut />
       <Suspense fallback={<RouteFallback />}>
         <Routes>
           <Route path="/" element={<SaiHome />} />

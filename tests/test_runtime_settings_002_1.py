@@ -20,7 +20,9 @@ def _read(name: str) -> str:
 
 def test_page_title_is_ai_engines_not_providers():
     page = _read("ProviderKeysPage.tsx")
-    assert "AI 引擎" in page
+    assert "settings.engines" in page
+    assert "<ProviderControl refreshToken={epoch} />" in page
+    assert 'to={`/settings?section=${section.id}`}' in page
     assert "<h1>Providers</h1>" not in page
     assert "金鑰 · 付費" not in page
     assert "runtimeProviderKeys" not in page  # no duplicate credential section

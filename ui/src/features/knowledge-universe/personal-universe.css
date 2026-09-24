@@ -104,6 +104,70 @@
   line-height: 1.5;
 }
 
+.sai-pu__review-hint {
+  margin-bottom: 10px;
+}
+
+.sai-pu__review-more,
+.sai-pu__review-context summary,
+.sai-pu__duplicates summary,
+.sai-pu__technical summary {
+  color: var(--sai-text-secondary);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.sai-pu__review-more {
+  margin-top: 8px;
+  padding: 6px 8px;
+  border: 1px solid var(--sai-hairline);
+  background: transparent;
+}
+
+.sai-pu__review-context {
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px solid var(--sai-hairline);
+}
+
+.sai-pu__review-context > .sai-pu__list {
+  margin-top: 8px;
+}
+
+.sai-pu__duplicates {
+  margin: 2px 0 6px 23px;
+}
+
+.sai-pu__duplicates .sai-pu__node {
+  padding-left: 12px;
+}
+
+.sai-pu__technical {
+  margin-top: 12px;
+}
+
+.sai-pu__source-links {
+  display: flex;
+  gap: 12px;
+  margin: 10px 0;
+  font-size: 12px;
+}
+
+.sai-pu__source-links a {
+  color: var(--sai-accent);
+}
+
+.sai-pu__review-guidance {
+  margin: 10px 0;
+  padding: 10px 12px;
+  border-left: 2px solid var(--sai-sem-cognition);
+  background: var(--sai-surface-1);
+  color: var(--sai-text-secondary);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
 .sai-pu__error {
   margin: 0;
   font-size: 12.5px;

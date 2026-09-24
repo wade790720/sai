@@ -81,9 +81,11 @@ def test_locale_switcher_and_i18n_wired():
     main = MAIN.read_text(encoding="utf-8")
     assert "I18nextProvider" in main
     assert "./i18n" in main
+    settings = (UI / "features" / "settings" / "ProviderKeysPage.tsx").read_text(encoding="utf-8")
+    assert "LanguageSwitcher" in settings
+    assert "useTranslation" in settings
     hud = (UI / "features" / "system" / "SystemHUD.tsx").read_text(encoding="utf-8")
-    assert "LanguageSwitcher" in hud
-    assert "useTranslation" in hud
+    assert "LanguageSwitcher" not in hud
     # No inline language ternaries for Knowledge labels in HUD
     assert 'language === "zh"' not in hud
 

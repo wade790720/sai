@@ -5,7 +5,6 @@ import { useTranslation } from 'react-i18next'
 import { motionSlow } from '../../design/motion'
 import { breadcrumbFor, getScene, ROOT_SCENE_PATH } from '../../lib/sai-docs/scene-registry'
 import type { SceneLenses } from '../../lib/sai-docs/types'
-import { LanguageSwitcher } from '../../i18n/LanguageSwitcher'
 import { SceneMapLens } from './SceneMapLens'
 import { SceneBoardLens } from '../board3d/SceneBoardLens'
 import { SceneFlowLens } from './SceneFlowLens'
@@ -98,7 +97,6 @@ export function SceneExplorer() {
           <Link to="/docs" className="scene-explorer__back" title={t('common:nav.docsTitle')}>
             {t('common:nav.docs')}
           </Link>
-          <LanguageSwitcher />
         </div>
 
         <nav className="scene-breadcrumb" aria-label={t('breadcrumbAria')}>

@@ -7,6 +7,7 @@ import {
   PanelLeft,
   Pencil,
   Plus,
+  Search,
   Settings,
   Trash2,
   X,
@@ -24,7 +25,6 @@ import {
   type ConversationThread,
 } from '../../lib/runtimeApi'
 import { getRuntimeReachability } from '../../lib/runtimeConnection'
-import { LanguageSwitcher } from '../../i18n/LanguageSwitcher'
 import { ConversationComposer } from './ConversationComposer'
 import { ConversationSurface } from './ConversationSurface'
 import type { ConversationMode } from './conversationMode'
@@ -32,6 +32,7 @@ import { ConversationLifecycle } from './conversationOwnership'
 import { phaseIndexFor } from './phases'
 import { SaiPresence } from './SaiPresence'
 import { RuntimeCircuit } from '../runtime/RuntimeCircuit'
+import { openGlobalSearch } from '../search/openGlobalSearch'
 import { useRuntimeCircuit } from '../runtime/useRuntimeCircuit'
 import type { SaiCoreState } from './coreStateParams'
 import type { StreamMessage } from './types'
@@ -546,6 +547,9 @@ export function SaiHome() {
             <span className="sai-home__brand">Sai</span>
           </div>
           <div className="sai-home__topbar-right">
+            <button type="button" className="sai-home__icon-btn" onClick={openGlobalSearch} aria-label={t('common:search.title')} title={`${t('common:search.title')} · Ctrl/⌘ K`}>
+              <Search size={16} strokeWidth={1.8} />
+            </button>
             <button
               type="button"
               className="sai-home__icon-btn"
@@ -564,7 +568,6 @@ export function SaiHome() {
                 minute: '2-digit',
               })}
             </time>
-            <LanguageSwitcher />
           </div>
         </header>
 

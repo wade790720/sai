@@ -1,0 +1,105 @@
+.sai-search__backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 10000;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  padding: min(12vh, 90px) 16px 16px;
+  background: rgba(0, 0, 0, 0.7);
+}
+
+.sai-search {
+  width: min(680px, 100%);
+  max-height: min(72vh, 700px);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border: 1px solid var(--sai-hairline-strong);
+  border-radius: 14px;
+  background: var(--sai-surface-2);
+  color: var(--sai-text);
+  box-shadow: 0 24px 70px rgba(0, 0, 0, 0.5);
+  font-family: var(--sai-font);
+}
+
+.sai-search__top {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 18px;
+  border-bottom: 1px solid var(--sai-hairline);
+}
+
+.sai-search__top input {
+  min-width: 0;
+  flex: 1;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 16px;
+}
+
+.sai-search__top > button {
+  padding: 3px 7px;
+  border: 1px solid var(--sai-hairline-strong);
+  border-radius: 5px;
+  background: transparent;
+  color: var(--sai-muted);
+  cursor: pointer;
+}
+
+.sai-search__hint,
+.sai-search__footer {
+  margin: 0;
+  padding: 9px 18px;
+  color: var(--sai-muted);
+  font-size: 11px;
+}
+
+.sai-search__footer {
+  border-top: 1px solid var(--sai-hairline);
+}
+
+.sai-search__results {
+  margin: 0;
+  padding: 0 10px 10px;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.sai-search__results button {
+  width: 100%;
+  display: flex;
+  gap: 14px;
+  align-items: baseline;
+  padding: 10px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--sai-text);
+  text-align: left;
+  cursor: pointer;
+}
+
+.sai-search__results button:hover,
+.sai-search__results button.is-active,
+.sai-search__results button:focus-visible {
+  background: var(--sai-surface-1);
+  outline: 2px solid var(--sai-sem-cognition);
+  outline-offset: -2px;
+}
+
+.sai-search__kind {
+  min-width: 54px;
+  color: var(--sai-muted);
+  font-size: 11px;
+}
+
+.sai-search__empty {
+  padding: 18px 10px;
+  color: var(--sai-muted);
+  font-size: 13px;
+}

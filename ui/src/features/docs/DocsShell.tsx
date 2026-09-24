@@ -1,7 +1,6 @@
 import { Link, NavLink, Outlet } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import docsBundle from '../../generated/docs.bundle.json'
-import { LanguageSwitcher } from '../../i18n/LanguageSwitcher'
 import type { DocsBundle } from './types'
 
 export function DocsShell() {
@@ -38,7 +37,6 @@ export function DocsShell() {
           <p>{t('subtitle')}</p>
         </div>
         <div className="docs-shell__meta">
-          <LanguageSwitcher />
           <span>v{bundle.spec.system.version}</span>
           <span className="docs-shell__phase" title={bundle.state.phase}>
             {phaseLabel}
