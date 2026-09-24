@@ -11,6 +11,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import time
 from collections import Counter
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
@@ -225,6 +226,16 @@ def reset_core() -> None:
 
 class SaiRuntimeHandler(BaseHTTPRequestHandler):
     server_version = "SaiRuntime/0.1"
+    # RUNTIME-NET-001 / ADR-052: HTTP/1.1 + Content-Length keep-alive is the
+    # supported loopback contract on Windows. Keep-alive is allowed ONLY when
+    # this request's body boundary is known and fully consumed — otherwise
+    # unread body bytes are parsed as the next request (request smuggling).
+    protocol_version = "HTTP/1.1"
+    # Idle wait for the next request on a keep-alive socket (and for the first
+    # request line). Prevents orphaned worker threads when a peer goes quiet.
+    timeout = 30
+    _DRAIN_MAX_BYTES = 64 * 1024
+    _DRAIN_DEADLINE_S = 0.2
 
     def log_message(self, format: str, *args: Any) -> None:  # noqa: A003
         return
@@ -247,17 +258,128 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
         return
 
     def handle_one_request(self) -> None:
-        """A client that goes away mid-request is routine, not an error.
+        """Serve one request; keep the socket only after a safe body boundary.
 
-        The UI polls /v1/status several times a second while a run is in
-        flight and aborts those requests on navigation or reload, which
-        surfaced here as an unhandled ConnectionAbortedError (WinError 10053)
-        and took the whole runtime down with it.
+        RUNTIME-NET-001: on this Windows loopback, HTTP/1.0 close-per-request
+        races as WinError 10054. Keep-alive with Content-Length is the supported
+        path — but ONLY when this request's body was fully consumed (or there
+        was no body). Refusing before/during a body read and then keeping the
+        socket open lets unread bytes become the next request (smuggling /
+        CSRF bypass of the F11 Origin guard).
+
+        Empty raw_requestline (client EOF / idle timeout) must terminate —
+        restoring keep-alive there busy-loops the worker (003E).
         """
+        # Clear so a prior keep-alive request line cannot mask EOF/timeout.
+        self.raw_requestline = b""
+        self._force_close = False
+        self._body_fully_consumed = False
         try:
             super().handle_one_request()
         except (ConnectionAbortedError, ConnectionResetError, BrokenPipeError):
             self.close_connection = True
+            return
+
+        # Peer closed (FIN / SHUT_WR) or idle TimeoutError inside the base
+        # handler left raw_requestline empty — terminate this connection.
+        if not self.raw_requestline:
+            self.close_connection = True
+            return
+
+        if not self._want_keepalive():
+            self.close_connection = True
+            return
+
+        if self.protocol_version >= "HTTP/1.1":
+            self.close_connection = False
+
+    def _client_wants_close(self) -> bool:
+        try:
+            return (self.headers.get("Connection") or "").lower() == "close"
+        except Exception:
+            return False
+
+    def _body_boundary_safe(self) -> bool:
+        """True only when nothing remains unread for this request's body.
+
+        Keep-alive requires either no body (no Content-Length / length 0, and
+        no Transfer-Encoding) or a valid Content-Length whose bytes were all
+        read into the application. Invalid / duplicate / conflicting length
+        headers and any Transfer-Encoding are unsafe.
+        """
+        if getattr(self, "_body_fully_consumed", False):
+            return True
+        try:
+            headers = self.headers
+        except Exception:
+            return False
+        if headers.get("Transfer-Encoding"):
+            return False
+        values = headers.get_all("Content-Length") if hasattr(headers, "get_all") else None
+        if values is not None and len(values) > 1:
+            return False
+        raw = headers.get("Content-Length")
+        if raw is None:
+            return True
+        stripped = raw.strip()
+        if stripped == "":
+            return False
+        if not stripped.isdigit():
+            return False
+        return int(stripped) == 0
+
+    def _want_keepalive(self) -> bool:
+        if getattr(self, "_force_close", False):
+            return False
+        if self._client_wants_close():
+            return False
+        return self._body_boundary_safe()
+
+    def _send_connection_header(self) -> None:
+        if self._want_keepalive():
+            self.send_header("Connection", "keep-alive")
+        else:
+            self.send_header("Connection", "close")
+            self.close_connection = True
+
+    def _drain_unread_body(self) -> None:
+        """Discard a bounded amount of leftover request bytes. Never parse them.
+
+        Softens Windows RST races when we must close with unread data still in
+        the socket buffer after an early refusal. Correctness (no smuggling)
+        wins over delivering the error body.
+        """
+        try:
+            sock = self.connection
+            previous = sock.gettimeout()
+        except Exception:
+            return
+        try:
+            sock.settimeout(self._DRAIN_DEADLINE_S)
+            deadline = time.monotonic() + self._DRAIN_DEADLINE_S
+            total = 0
+            while total < self._DRAIN_MAX_BYTES and time.monotonic() < deadline:
+                chunk = self.rfile.read1(min(65536, self._DRAIN_MAX_BYTES - total))
+                if not chunk:
+                    break
+                total += len(chunk)
+        except Exception:
+            pass
+        finally:
+            try:
+                sock.settimeout(previous)
+            except Exception:
+                pass
+
+    def _finish_response_lifecycle(self) -> None:
+        """After writing a response: drain+close when keep-alive is not safe."""
+        if self._want_keepalive():
+            return
+        self._drain_unread_body()
+        self.close_connection = True
+
+    def _mark_body_consumed(self) -> None:
+        self._body_fully_consumed = True
 
     def _json(self, code: int, payload: dict[str, Any]) -> None:
         # SEC-SOURCE-PATH-001: the one outward boundary — any url/uri that is
@@ -269,11 +391,14 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
             self.send_header("Content-Type", "application/json; charset=utf-8")
             self._cors()
             self.send_header("Content-Length", str(len(body)))
+            self._send_connection_header()
             self.end_headers()
             self.wfile.write(body)
+            self._finish_response_lifecycle()
         except (ConnectionAbortedError, ConnectionResetError, BrokenPipeError):
             # The caller hung up before we finished writing. Nothing to
             # recover and nothing to report — just stop using this socket.
+            self._force_close = True
             self.close_connection = True
 
     # SEC-RUNTIME-INPUT-001: every request body is read here, through the
@@ -297,6 +422,7 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
                 deadline_s=limits.body_read_timeout_s,
                 required=path in self._BODY_REQUIRED,
             )
+            self._mark_body_consumed()
             return http_input.parse_json_object(body)
         except http_input.BodyError as exc:
             self._reject_body(exc)
@@ -334,8 +460,10 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
         self.send_header("Content-Security-Policy", "default-src 'none'")
         self._cors()
         self.send_header("Content-Length", str(len(image.data)))
+        self._send_connection_header()
         self.end_headers()
         self.wfile.write(image.data)
+        self._finish_response_lifecycle()
 
     def _upload_attachment(self) -> None:
         """POST /v1/attachments — raw bytes, application/octet-stream, the
@@ -344,7 +472,6 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
         length is. The response carries an attachment_id, never a path."""
         ctype = (self.headers.get("Content-Type") or "").split(";")[0].strip().lower()
         if ctype != "application/octet-stream":
-            self.close_connection = True
             self._json(415, {"ok": False, "error": "upload_content_type_required",
                              "message": "upload the raw file as application/octet-stream"})
             return
@@ -356,8 +483,12 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
             filename = ""
 
         def stream(sink):
-            return http_input.stream_body(self.rfile, self.headers, self.connection, max_bytes=limits.upload_bytes,
-                                          deadline_s=limits.upload_deadline_s, required=True, sink=sink)
+            n = http_input.stream_body(
+                self.rfile, self.headers, self.connection, max_bytes=limits.upload_bytes,
+                deadline_s=limits.upload_deadline_s, required=True, sink=sink,
+            )
+            self._mark_body_consumed()
+            return n
 
         try:
             declared = http_input.declared_length(self.headers)
@@ -367,19 +498,29 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
                                           workspace_id=core.workspace_id)
         except http_input.BodyError as exc:
             if exc.code == "body_too_large":
-                exc = AttachmentError(413, "attachment_too_large", "the file is larger than any accepted type",
-                                      limit=limits.upload_bytes)
+                self._json(
+                    413,
+                    AttachmentError(
+                        413,
+                        "attachment_too_large",
+                        "the file is larger than any accepted type",
+                        limit=limits.upload_bytes,
+                    ).payload(),
+                )
+                return
             self._reject_body(exc)
             return
         except AttachmentError as exc:
-            self._reject_body(exc)
+            # After a full stream the body is consumed (stream() marks it).
+            # Before any byte (e.g. storage full on declared length) it is not —
+            # _want_keepalive decides from _body_fully_consumed.
+            self._json(exc.status, exc.payload())
             return
         self._json(201, {"ok": True, "attachment": core.attachments.receipt(rec)})
 
     def _reject_body(self, exc: "http_input.BodyError") -> None:
-        # Whatever the client still sends is never read: the connection ends
-        # after this response (the handler speaks HTTP/1.0).
-        self.close_connection = True
+        # Any body-reader failure that left unread bytes (or never started a
+        # declared body) must close — keep-alive is decided centrally.
         self._json(exc.status, exc.payload())
 
     # --- AUDIT-CORR-001 F11: local mutation boundary ----------------------
@@ -411,7 +552,9 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
     def do_OPTIONS(self) -> None:  # noqa: N802
         self.send_response(204)
         self._cors()
+        self._send_connection_header()
         self.end_headers()
+        self._finish_response_lifecycle()
 
     def do_GET(self) -> None:  # noqa: N802
         parsed = urlparse(self.path)

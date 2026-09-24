@@ -108,6 +108,10 @@ def stream_body(
         # The stdlib handler does not decode chunked bodies; reading one would
         # mean trusting a length we cannot see in advance.
         raise BodyError(400, "unsupported_transfer_encoding", "chunked request bodies are not accepted")
+    if hasattr(headers, "get_all"):
+        all_cl = headers.get_all("Content-Length") or []
+        if len(all_cl) > 1:
+            raise BodyError(400, "invalid_content_length", "Content-Length must be a non-negative integer")
     declared = headers.get("Content-Length")
     if declared is None:
         if required:

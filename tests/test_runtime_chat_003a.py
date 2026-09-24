@@ -293,9 +293,8 @@ def test_23_24_origin_and_simple_types_refused_before_reading(server) -> None:
         with socket.create_connection(("127.0.0.1", port), timeout=5) as s:
             s.sendall((f"POST /v1/attachments HTTP/1.1\r\nHost: x\r\nOrigin: {origin}\r\nContent-Type: {ctype}\r\n"
                        f"Content-Length: 20000000\r\n\r\n").encode())
-            data = b""
-            while chunk := s.recv(4096):
-                data += chunk
+            from tests.http_raw import read_one_response
+            data = read_one_response(s, timeout=5)
         assert b" 403 " in data.split(b"\r\n")[0] and want.encode() in data and time.monotonic() - started < 2
 
 

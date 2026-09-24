@@ -14,6 +14,7 @@ from pathlib import Path
 import pytest
 
 from sai.runtime import http_input
+from tests.http_raw import read_one_response
 from tests.test_audit_corr_001 import _serve
 
 ORIGIN = "http://localhost:5173"
@@ -35,12 +36,7 @@ def send(port: int, head: str, body: bytes = b"", *, half_close: bool = False, p
             time.sleep(pause)
         if half_close:
             s.shutdown(socket.SHUT_WR)
-        data = b""
-        try:
-            while chunk := s.recv(65536):
-                data += chunk
-        except (ConnectionResetError, ConnectionAbortedError):
-            pass
+        data = read_one_response(s, timeout=timeout)
     elapsed = time.monotonic() - started
     status = int(data.split(b" ", 2)[1]) if data.startswith(b"HTTP/") else 0
     raw_body = data.split(b"\r\n\r\n", 1)[1] if b"\r\n\r\n" in data else b""
@@ -49,6 +45,18 @@ def send(port: int, head: str, body: bytes = b"", *, half_close: bool = False, p
     except ValueError:
         payload = {"_raw": raw_body[:200].decode("latin-1")}
     return status, payload, elapsed
+
+
+def assert_sai_error(status: int, payload: dict, *, code: str, expect_status: int) -> None:
+    """Fail with an explicit diagnosis when AdGuard ate the request (RUNTIME-NET-001)."""
+    raw = payload.get("_raw", "") if isinstance(payload, dict) else ""
+    if isinstance(raw, str) and ("AdGuard" in raw or "blocking-pages" in raw):
+        raise AssertionError(
+            "AdGuard intercepted this malformed/incomplete localhost request before Sai; "
+            "exclude 127.0.0.1 from AdGuard HTTP filtering to verify Sai's "
+            f"{expect_status}/{code} response (RUNTIME-NET-001 environment gate)."
+        )
+    assert status == expect_status and payload.get("error") == code, (status, payload)
 
 
 def post(path: str, *, length: object = None, content_type: str = "application/json", origin: str | None = ORIGIN,
@@ -101,7 +109,7 @@ def test_2_3_limit_is_exact(server) -> None:
 def test_4_5_invalid_content_length(server, value: str) -> None:
     _, _, port = server
     status, payload, _ = send(port, post("/v1/session/clear", length=value), b"{}")
-    assert status == 400 and payload["error"] == "invalid_content_length"
+    assert_sai_error(status, payload, code="invalid_content_length", expect_status=400)
 
 
 # 6. a body-requiring endpoint without Content-Length, or with chunked encoding
@@ -177,7 +185,7 @@ def test_16_slow_and_truncated_bodies(server, monkeypatch) -> None:
     status, payload, elapsed = send(port, post("/v1/chat", length=100), b'{"input": "part', timeout=5)
     assert status == 408 and payload["error"] == "body_timeout" and 0.5 < elapsed < 3
     status, payload, _ = send(port, post("/v1/chat", length=100), b'{"input": "part', half_close=True)
-    assert status == 400 and payload["error"] == "incomplete_body"
+    assert_sai_error(status, payload, code="incomplete_body", expect_status=400)
     assert healthy(port)
 
 

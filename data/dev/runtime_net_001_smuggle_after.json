@@ -1,0 +1,53 @@
+{
+  "task": "RUNTIME-NET-001",
+  "phase": "SECURITY BLOCKER — keep-alive request smuggling",
+  "before": [
+    {
+      "case": "POST /v1/attachments evil Origin text/plain",
+      "visible": "403",
+      "connection": "keep-alive",
+      "inner_executed": true,
+      "note": "CSRF bypass of F11 via CORS simple request; forged Origin on pipelined POST /v1/context"
+    },
+    {
+      "case": "POST /v1/attachments octet-stream Content-Length 999999999",
+      "visible": "507/413",
+      "connection": "keep-alive",
+      "inner_executed": true
+    },
+    {
+      "case": "POST /v1/chat Content-Length: abc",
+      "visible": "400",
+      "connection": "keep-alive",
+      "inner_executed": true
+    }
+  ],
+  "after_pytest": {
+    "command": "python -m pytest tests/test_runtime_net_001.py::test_unread_body_refusal_does_not_smuggle -v",
+    "result": "7 passed",
+    "assertion": "marker_count unchanged AND Connection: close in response headers",
+    "cases": [
+      "evil_origin_textplain_attachments",
+      "declared_too_large_attachments",
+      "invalid_content_length_chat",
+      "upload_415_wrong_content_type",
+      "forbidden_origin_context",
+      "transfer_encoding_chunked",
+      "duplicate_content_length"
+    ],
+    "inner_executed": false,
+    "connection_close": true
+  },
+  "full_suite": {
+    "command": "python -m pytest tests/ -q --ignore=tests/ui",
+    "result": "1385 passed, 1 skipped in 294.36s"
+  },
+  "focused_regression": {
+    "command": "python -m pytest tests/test_runtime_net_001.py tests/test_sec_runtime_input_001.py tests/test_runtime_durability_001.py tests/test_audit_corr_001.py tests/test_runtime_chat_003a.py -q",
+    "result": "143 passed in 49.87s"
+  },
+  "adguard": {
+    "this_run": "0 intercepts (SEC 18/18 green in full suite)",
+    "note": "tests/test_sec_runtime_input_001.py still diagnoses AdGuard blocking-page HTML if a malformed probe is intercepted; documented separately from Sai defects"
+  }
+}
