@@ -637,7 +637,7 @@ class SaiCore:
             snap = self.attachments.cached_snapshot(rec)
             reused = snap is not None
             if snap is None and self.attachments.is_image(rec):
-                reads.append(self._read_image(run, rec))
+                reads.append(self._read_image(run, rec, request))
                 continue
             if snap is None:
                 ref = EntityRef(type="source", id=f"extract.{rec.kind}")
@@ -662,7 +662,7 @@ class SaiCore:
             reads.append(file_reading.file_read(rec, snap, reused=reused))
         return reads
 
-    def _read_image(self, run: SaiRun, rec: Any) -> Any:
+    def _read_image(self, run: SaiRun, rec: Any, request: SaiRequest) -> Any:
         """RUNTIME-CHAT-003C: send one image to the declared vision route.
         No eligible route -> an honest unread image, and no event (nothing
         ran). Events name the provider, model and egress host that received
@@ -670,10 +670,20 @@ class SaiCore:
         egress = self.attachments.vision.disclosure()
         if egress is None:
             return file_reading.file_read(rec, None, reused=False, failure="VISION_PROVIDER_UNAVAILABLE")
+        # RUNTIME-CHAT-003D: the image leaves this machine only for a route the
+        # person approved for this message (provider + model + host). No
+        # approval, or one for a route that has since changed: nothing is
+        # sent, nothing runs, no event.
+        consent = (request.metadata or {}).get("vision_consent")
+        approved = self.attachments.vision.approved_routes(self.attachments.vision.eligible(), consent)
+        if not approved:
+            code = "VISION_ROUTE_CHANGED" if consent else "VISION_CONSENT_REQUIRED"
+            return file_reading.file_read(rec, None, reused=False, failure=code)
+        egress = approved[0]
         ref = EntityRef(type="source", id=f"vision.{rec.kind}")
         self._emit_event(run, RuntimeEventType.IMAGE_EXTRACT_STARTED, status="ok", entity_ref=ref,
                          kind=rec.kind, size=rec.size, **egress)
-        snap = self.attachments.extract(rec)
+        snap = self.attachments.extract(rec, approved=approved)
         ok = snap.status == "READY"
         v = snap.vision or {}
         self._emit_event(

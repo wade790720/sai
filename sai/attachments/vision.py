@@ -135,12 +135,28 @@ class VisionExtractor:
     def versions(self) -> list[str]:
         return [version_for_route(r) for r in self.routes()]
 
+    def eligible(self) -> list[dict[str, Any]]:
+        """Every route that could receive an image now, in order (the first,
+        then declared fallbacks when allow_fallback is on)."""
+        return [{k: r[k] for k in ("provider", "model", "egress_host")} for r in self.routes() if r["eligible"]]
+
     def disclosure(self) -> Optional[dict[str, Any]]:
         """Where an image WOULD go now — shown before anything is sent."""
-        route = next((r for r in self.routes() if r["eligible"]), None)
-        return {k: route[k] for k in ("provider", "model", "egress_host")} if route else None
+        routes = self.eligible()
+        return routes[0] if routes else None
 
-    def extract(self, blob: Path, sha: str, kind: str) -> Snapshot:
+    @staticmethod
+    def approved_routes(eligible: list[dict[str, Any]], consent: Any) -> list[dict[str, Any]]:
+        """RUNTIME-CHAT-003D: the eligible routes the person approved for THIS
+        message — matched on provider, model AND destination host, so a route
+        change is never covered by an older approval."""
+        if not isinstance(consent, list):
+            return []
+        keys = {(str(c.get("provider")), str(c.get("model")), str(c.get("egress_host")))
+                for c in consent if isinstance(c, dict)}
+        return [r for r in eligible if (r["provider"], r["model"], str(r["egress_host"])) in keys]
+
+    def extract(self, blob: Path, sha: str, kind: str, approved: Optional[list[dict[str, Any]]] = None) -> Snapshot:
         started = time.monotonic()
         routes = self.routes()
         first = routes[0] if routes else {"provider": "none", "model": "none"}
@@ -154,13 +170,19 @@ class VisionExtractor:
             return _finish(snap, started)
         snap.vision["sanitized"] = meta
         attempts = snap.vision["attempts"]
-        eligible = [r for r in routes if r["eligible"]]
+        ok_keys = {(a["provider"], a["model"], str(a["egress_host"])) for a in (approved or [])}
+        eligible = []
         for r in routes:
-            if not r["eligible"]:
+            reason = r["reason"] if not r["eligible"] else (
+                None if (r["provider"], r["model"], str(r["egress_host"])) in ok_keys else "NOT_APPROVED")
+            if reason:
                 attempts.append({"provider": r["provider"], "model": r["model"], "egress_host": r["egress_host"],
-                                 "sent": False, "outcome": "SKIPPED", "error_code": r["reason"]})
+                                 "sent": False, "outcome": "SKIPPED", "error_code": reason})
+            else:
+                eligible.append(r)
         if not eligible:
-            snap.failure_code = "VISION_PROVIDER_UNAVAILABLE"
+            any_route = any(r["eligible"] for r in routes)
+            snap.failure_code = "VISION_CONSENT_REQUIRED" if any_route else "VISION_PROVIDER_UNAVAILABLE"
             return _finish(snap, started)
         for r in eligible:
             res = self.router.generate_vision(

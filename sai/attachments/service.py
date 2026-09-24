@@ -230,13 +230,13 @@ class AttachmentService:
             return None
         return self.snapshots.get(rec.sha256, extract.version_for(rec.kind))
 
-    def extract(self, rec: AttachmentRecord) -> extract.Snapshot:
+    def extract(self, rec: AttachmentRecord, approved: Optional[list[dict[str, Any]]] = None) -> extract.Snapshot:
         """Extract now. Deterministic outcomes are cached; a timeout or a busy
         reader is not, so the next use simply tries again (same bytes, same
         snapshot — retries are idempotent)."""
         blob = self.store.blob_path(rec.sha256)
         if self.is_image(rec):
-            snap = self.vision.extract(blob, rec.sha256, rec.kind)
+            snap = self.vision.extract(blob, rec.sha256, rec.kind, approved=approved)
         elif KINDS[rec.kind][1] == "pdf":
             snap = extract.extract_pdf(blob, rec.sha256, self.limits, self._pdf_slots)
         else:
@@ -259,7 +259,13 @@ class AttachmentService:
         if self.is_image(rec) and self.vision is not None:
             # RUNTIME-CHAT-003C: BEFORE anything is sent — which provider,
             # model and host would receive this image (None: none can).
-            out["vision_egress"] = self.vision.disclosure()
+            routes = self.vision.eligible()
+            out["vision_egress"] = routes[0] if routes else None
+            # RUNTIME-CHAT-003D: declared fallbacks that would ALSO need the
+            # person's approval, and the engine that would receive the text
+            # derived from the image (a different company is possible).
+            out["vision_fallbacks"] = routes[1:]
+            out["answer_route"] = self.vision.router.predicted_answer_route()
         return out
 
     def material_for(self, basis: dict[str, Any], workspace_id: str) -> Optional[str]:

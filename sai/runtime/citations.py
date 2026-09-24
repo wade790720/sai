@@ -14,7 +14,9 @@ from sai.runtime.epistemics import group_independence, profile_for_source
 from sai.runtime.safe_source import safe_title, safe_url
 
 # Model-facing ids: [S1], [S2], …
-CITE_TOKEN_RE = re.compile(r"\[S(\d+)\]", re.IGNORECASE)
+# Models sometimes write the marker with full-width brackets (【S1】 / ［S1］) —
+# the same citation; left raw it would leak an internal id (RUNTIME-CHAT-003D smoke).
+CITE_TOKEN_RE = re.compile(r"[\[【［]S(\d+)[\]】］]", re.IGNORECASE)
 
 # Display / legacy numeric markers the UI also understands.
 DISPLAY_CITE_RE = re.compile(r"\[(\d+)\](?!\()")

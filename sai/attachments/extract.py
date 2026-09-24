@@ -61,6 +61,9 @@ REASONS = {
     "VISION_TIMEOUT": "the vision model did not answer in time",
     "VISION_MALFORMED": "the vision model's answer could not be understood",
     "IMAGE_NOT_READ_YET": "images are not read in this setup",
+    # RUNTIME-CHAT-003D: the image was not sent anywhere
+    "VISION_CONSENT_REQUIRED": "the user did not approve sending this image to the vision provider, so it was not read",
+    "VISION_ROUTE_CHANGED": "the vision provider changed since the user approved it, so the image was not sent",
 }
 
 

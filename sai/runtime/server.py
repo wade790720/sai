@@ -302,6 +302,41 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
             self._reject_body(exc)
             return None
 
+    def _attachment_preview(self, core: Any, attachment_id: str) -> None:
+        """RUNTIME-CHAT-003D: a small thumbnail of an IMAGE attachment — the
+        003C sanitizer's pixel-only re-encode (no EXIF/GPS/ICC), never the
+        uploaded bytes. Only for the allowed UI origin (a page elsewhere
+        cannot embed it: an <img> carries no Origin), only in scope, never
+        cached by the browser."""
+        if self.headers.get("Origin") not in _ALLOWED_ORIGINS:
+            self._json(403, {"ok": False, "error": "forbidden_origin"})
+            return
+        try:
+            rec = core.attachments.resolve(attachment_id, core.workspace_id)
+        except AttachmentError as exc:
+            self._json(exc.status, exc.payload())
+            return
+        if not core.attachments.is_image(rec):
+            self._json(415, {"ok": False, "error": "preview_not_available", "message": "only images have a preview"})
+            return
+        from sai.attachments.vision import sanitize
+
+        try:
+            image, _ = sanitize(core.attachments.store.blob_path(rec.sha256), rec.kind,
+                                {"max_side_px": 480, "max_pixels": 480 * 480, "max_payload_bytes": 400_000})
+        except ValueError:
+            self._json(422, {"ok": False, "error": "image_unreadable"})
+            return
+        self.send_response(200)
+        self.send_header("Content-Type", image.mime)
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.send_header("Cache-Control", "private, no-store")
+        self.send_header("Content-Security-Policy", "default-src 'none'")
+        self._cors()
+        self.send_header("Content-Length", str(len(image.data)))
+        self.end_headers()
+        self.wfile.write(image.data)
+
     def _upload_attachment(self) -> None:
         """POST /v1/attachments — raw bytes, application/octet-stream, the
         display name in X-Sai-Filename (percent-encoded UTF-8). Origin and
@@ -383,6 +418,10 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
         path = parsed.path
         qs = parse_qs(parsed.query)
         core = get_core()
+
+        if path.startswith("/v1/attachments/") and path.endswith("/preview"):
+            self._attachment_preview(core, path[len("/v1/attachments/"):-len("/preview")])
+            return
 
         if path.startswith("/v1/attachments/"):
             # Metadata only: bytes are never served back in 003A.
@@ -962,6 +1001,14 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
                 req.metadata["provider"] = str(data["provider"])
             if attachments:
                 req.metadata["attachments"] = [a.summary() for a in attachments]
+            # RUNTIME-CHAT-003D: the image-egress routes the person approved
+            # for this message (enforced in core; anything else stays unsent).
+            consent = data.get("vision_consent")
+            if isinstance(consent, list):
+                req.metadata["vision_consent"] = [
+                    {k: str(c.get(k) or "")[:200] for k in ("provider", "model", "egress_host")}
+                    for c in consent[:4] if isinstance(c, dict)
+                ]
             thread_id = data.get("thread_id")
             thread_payload = None
             try:

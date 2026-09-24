@@ -50,7 +50,11 @@ def turn(core, text, recs, monkeypatch, answer=None):
         return resp
 
     monkeypatch.setattr(core.router, "generate_request", spy)
-    resp = core.handle(SaiRequest(input=text, metadata={"attachments": [r.summary() for r in recs]}))
+    meta = {"attachments": [r.summary() for r in recs]}
+    if core.attachments.vision is not None:
+        # RUNTIME-CHAT-003D: a person who approved every route disclosed to them
+        meta["vision_consent"] = core.attachments.vision.eligible()
+    resp = core.handle(SaiRequest(input=text, metadata=meta))
     monkeypatch.undo()
     return resp, (prompts[-1] if prompts else "")
 

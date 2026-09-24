@@ -793,6 +793,30 @@ class ModelRouter:
                         "reason": reason})
         return out
 
+    def predicted_answer_route(self) -> Optional[dict[str, Any]]:
+        """RUNTIME-CHAT-003D: the engine the next ordinary chat turn would try
+        first (configured, enabled, not cooling down) and the host that would
+        receive the prompt — including any text derived from an image. A
+        prediction: a failing engine hands the turn to the next one."""
+        from urllib.parse import urlsplit
+
+        # The declared order only: no availability probe — disclosing where
+        # text WOULD go must not itself reach out to any provider.
+        for name in CAPABILITY_ROUTES[Capability.GENERAL.value]:
+            p = self.providers.get(name)
+            if name == "mock" or p is None:
+                continue
+            if hasattr(p, "configured") and not p.configured():
+                continue
+            model = getattr(p, "model", None)
+            if self.route_disabled(name) or self.health.cooling(name, model):
+                continue
+            base = getattr(p, "base_url", None) or {"anthropic": "https://api.anthropic.com"}.get(name, "")
+            host = urlsplit(str(base)).hostname
+            return {"provider": name, "model": model, "egress_host": host,
+                    "external": host not in (None, "127.0.0.1", "localhost", "::1")}
+        return None
+
     def generate_vision(self, request: ModelRequest, *, provider: str, model: str) -> ModelResponse:
         """One call to one declared vision route — no fallback here; the caller
         walks the routes and records every attempt it makes."""
