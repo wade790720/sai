@@ -2,13 +2,14 @@ import { AnimatePresence } from 'framer-motion'
 import { Check, Copy } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { AttachmentReadReceipt } from './attachments/MessageAttachments'
 import { GrowthReceipt } from './GrowthReceipt'
 import { MarkdownMessage } from './MarkdownMessage'
 import { copyText } from './copyText'
 import { WhyPanel } from './WhyPanel'
 import { useCognitionJobStatus } from './useCognitionJobStatus'
 import type { ConversationMode } from './conversationMode'
-import type { Citation, CognitionJobStatus, GrowthReceipt as Receipt, ReadSourceSummary } from '../../lib/runtimeApi'
+import type { AttachmentRead, Citation, CognitionJobStatus, GrowthReceipt as Receipt, ReadSourceSummary } from '../../lib/runtimeApi'
 import type { StreamMessage } from './types'
 
 /**
@@ -88,12 +89,17 @@ export function AssistantMessage({
   const reads = Array.isArray(message.metadata?.read_sources)
     ? (message.metadata.read_sources as ReadSourceSummary[])
     : []
+  const fileReads = Array.isArray(message.metadata?.attachment_reads)
+    ? (message.metadata.attachment_reads as AttachmentRead[])
+    : []
 
   return (
     <div className="sai-msg sai-msg--sai">
       {/* RUNTIME-CHAT-002: what happened to the link, stated by the runtime
           itself — so "could not read it" never depends on the model saying so. */}
       {reads.length > 0 && <ReadReceipt reads={reads} />}
+      {/* RUNTIME-CHAT-003B/C/D: uploaded ≠ read — the runtime says which. */}
+      {fileReads.length > 0 && <AttachmentReadReceipt reads={fileReads} />}
       <MarkdownMessage
         content={message.content}
         citations={

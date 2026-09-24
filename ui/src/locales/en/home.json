@@ -162,5 +162,129 @@
       "VIDEO_UNAVAILABLE": "the video does not exist, was removed or is not public",
       "OTHER": "an error occurred while reading"
     }
+  },
+  "attachments": {
+    "add": "Attach files",
+    "addHint": "Attach files (images, PDF, TXT, MD — you can also drop or paste)",
+    "defaultPrompt": "Take a look at this attachment",
+    "waitUpload": "Wait for attachments to finish uploading",
+    "listLabel": "{{count}} attachments",
+    "sentLabel": "{{count}} files attached to this message",
+    "retryLabel": "Upload {{name}} again",
+    "removeLabel": "Remove {{name}}",
+    "reattach": "Attach again",
+    "reattachLabel": "Attach {{name}} to this message again",
+    "expired": "Expired — upload it again",
+    "kind": {
+      "text": "Text",
+      "pdf": "PDF",
+      "image": "Image",
+      "unknown": "File"
+    },
+    "status": {
+      "uploading": "Uploading…",
+      "uploaded": "Uploaded · read only after sending",
+      "uploadedImage": "Uploaded · recognised only after sending",
+      "removing": "Removing…"
+    },
+    "error": {
+      "type_unsupported": "This file type is not supported",
+      "empty": "The file is empty",
+      "too_large_text": "Text files can be at most 2 MB",
+      "too_large_pdf": "PDFs can be at most 20 MB",
+      "too_large_image": "Images can be at most 10 MB",
+      "too_many": "At most 4 attachments per message",
+      "total_too_large": "Attachments can total at most 40 MB",
+      "network": "Upload failed: Sai is unreachable",
+      "other": "Upload failed",
+      "attachment_empty": "The file is empty",
+      "attachment_expired": "The attachment has expired",
+      "attachment_invalid": "The file could not be recognised",
+      "attachment_limit_exceeded": "Too many uploads — try again shortly",
+      "attachment_not_found": "No such attachment",
+      "attachment_protected": "The attachment is still used by a message",
+      "attachment_scope_mismatch": "The attachment belongs to another workspace",
+      "attachment_storage_full": "Attachment storage is full",
+      "attachment_too_large": "The file is over the size limit",
+      "attachment_type_mismatch": "The content does not match the file extension",
+      "attachment_type_unsupported": "This file type is not supported",
+      "invalid_attachment_id": "Invalid attachment id",
+      "upload_content_type_required": "Malformed upload"
+    },
+    "egress": {
+      "title": "Where attachments go",
+      "none": "No vision model is available: images are only stored on this machine and will not be read.",
+      "image": "Image pixels (EXIF/GPS removed) go to {{route}} for text recognition and a visual description.",
+      "fallback": "If that fails, a fallback exists: {{routes}} (each needs its own approval).",
+      "text": "Recognised text goes to the answering model {{route}} (predicted — a fallback engine may answer instead).",
+      "textLocal": "Recognised text goes to the local answering model {{route}}.",
+      "textUnknown": "Recognised text goes to the answering model (which one cannot be predicted right now).",
+      "changed": "The vision route has changed — please confirm again.",
+      "approve": "Allow sending these images to the vision service above",
+      "notApproved": "Not approved: the images stay attached, but will not be read this time."
+    },
+    "delivery": {
+      "failed": "Not sent: {{reason}}. Your draft and attachments are still here.",
+      "unknown": "Delivery unconfirmed: it may or may not have been sent.",
+      "checking": "Checking with Sai whether this message was saved…",
+      "notDelivered": "Checked: this message was not sent. Your draft and attachments are still here.",
+      "check": "Check again",
+      "resend": "Send again"
+    },
+    "announce": {
+      "added": "Added {{count}} attachments, {{rejected}} rejected",
+      "uploaded": "{{name}} uploaded",
+      "failed": "{{name}} failed to upload",
+      "removed": "Removed {{name}}",
+      "reattached": "Attached {{name}} again",
+      "expired": "{{name}} has expired — upload it again",
+      "reattachFailed": "Could not reach Sai to attach {{name}} again — try once more"
+    },
+    "read": {
+      "aria": "What was read from the attachments",
+      "read": "Read {{name}}",
+      "reused": "Read {{name}} (reused an earlier reading)",
+      "pages": "cited page {{pages}} of {{total}}",
+      "via": "recognised by {{route}}",
+      "noText": "no readable text in the image",
+      "unread": "Did not read {{name}}: {{reason}}"
+    },
+    "reason": {
+      "SCANNED_NO_TEXT": "it is a scan with no extractable text",
+      "PDF_ENCRYPTED": "the PDF is password-protected",
+      "PDF_INVALID": "the PDF is damaged",
+      "PDF_TOO_MANY_PAGES": "the PDF has too many pages",
+      "PDF_TIMEOUT": "reading the PDF timed out",
+      "PDF_TOO_COMPLEX": "the PDF is too complex",
+      "WORKER_FAILED": "the reader process failed",
+      "EXTRACTOR_BUSY": "the reader is busy",
+      "PARSER_UNAVAILABLE": "a reader component is missing",
+      "ENCODING_UNSUPPORTED": "the text encoding is not supported",
+      "EMPTY_TEXT": "the file contains no text",
+      "IMAGE_UNREADABLE": "the image could not be opened",
+      "VISION_PROVIDER_UNAVAILABLE": "no vision model is available",
+      "VISION_PROVIDER_REJECTED": "the vision service rejected the image",
+      "VISION_PROVIDER_ERROR": "the vision service returned an error",
+      "VISION_TIMEOUT": "image recognition timed out",
+      "VISION_MALFORMED": "the vision service replied in an unexpected format",
+      "IMAGE_NOT_READ_YET": "the image has not been recognised yet",
+      "VISION_CONSENT_REQUIRED": "you have not approved sending the image for recognition",
+      "VISION_ROUTE_CHANGED": "the vision route changed and needs a new approval",
+      "ATTACHMENT_UNAVAILABLE": "the attachment is no longer available",
+      "OTHER": "an error occurred while reading"
+    }
+  },
+  "citation": {
+    "unknownSource": "Source",
+    "originKnowledge": "Sai Knowledge",
+    "origin": "Source",
+    "openSource": "Open source",
+    "markLabel": "Source {{n}}: {{title}}",
+    "page": "Page {{page}}",
+    "modelDerived": "model-derived, not the original",
+    "rep": {
+      "ocr": "Model text recognition",
+      "vision_description": "Model visual description"
+    }
   }
 }

@@ -20,7 +20,19 @@ export function CitationMark({
   const { t } = useTranslation('home')
   const [open, setOpen] = useState(false)
   const rootRef = useRef<HTMLSpanElement>(null)
+  const markRef = useRef<HTMLButtonElement>(null)
+  const panelRef = useRef<HTMLSpanElement>(null)
   const panelId = useId()
+
+  // RUNTIME-CHAT-003D a11y: focus enters the preview, Tab stays inside it,
+  // Esc closes it and returns focus to the mark that opened it.
+  const close = useCallback((refocus: boolean) => {
+    setOpen(false)
+    if (refocus) markRef.current?.focus()
+  }, [])
+  useEffect(() => {
+    if (open) panelRef.current?.focus()
+  }, [open])
 
   useEffect(() => {
     if (!open) return
@@ -30,7 +42,12 @@ export function CitationMark({
       }
     }
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setOpen(false)
+      if (e.key === 'Escape') close(true)
+      if (e.key !== 'Tab' || !panelRef.current) return
+      const items = [panelRef.current, ...panelRef.current.querySelectorAll<HTMLElement>('a[href], button')]
+      const i = items.indexOf(document.activeElement as HTMLElement)
+      e.preventDefault()
+      items[(i + (e.shiftKey ? -1 : 1) + items.length) % items.length].focus()
     }
     document.addEventListener('mousedown', onDoc)
     document.addEventListener('keydown', onKey)
@@ -38,7 +55,7 @@ export function CitationMark({
       document.removeEventListener('mousedown', onDoc)
       document.removeEventListener('keydown', onKey)
     }
-  }, [open])
+  }, [open, close])
 
   const toggle = useCallback(() => setOpen((v) => !v), [])
 
@@ -49,7 +66,11 @@ export function CitationMark({
     citation?.provider ||
       (citation?.label ? String(citation.label) : t('citation.originKnowledge', 'Sai Knowledge')),
     // KNOWLEDGE-TRUST-001 / RUNTIME-CHAT-002: a fetched page is not a verified one.
-    citation?.source_label,
+    citation?.representation === 'ocr' || citation?.representation === 'vision_description'
+      ? t(`citation.rep.${citation.representation}`)
+      : citation?.source_label,
+    // RUNTIME-CHAT-003C/D: an image's text or description is a model's reading of it.
+    citation?.authority === 'MODEL_DERIVED' ? t('citation.modelDerived') : null,
   ]
     .filter(Boolean)
     .join(' · ')
@@ -63,6 +84,7 @@ export function CitationMark({
     <span className="sai-cite" ref={rootRef}>
       <button
         type="button"
+        ref={markRef}
         className={`sai-cite__mark${open ? ' is-open' : ''}`}
         aria-expanded={open}
         aria-controls={panelId}
@@ -77,8 +99,14 @@ export function CitationMark({
           id={panelId}
           role="dialog"
           aria-label={title}
+          ref={panelRef}
+          tabIndex={-1}
         >
           <span className="sai-cite__title">{title}</span>
+          {/* The runtime's title may already name the page (zh); never say it twice. */}
+          {citation?.attachment && citation.page && !title.includes(`第 ${citation.page} 頁`) ? (
+            <span className="sai-cite__meta">{t('citation.page', { page: citation.page })}</span>
+          ) : null}
           {snippet ? <span className="sai-cite__snippet">「{snippet}」</span> : null}
           <span className="sai-cite__meta">
             {t('citation.origin', '來源')}：{origin}

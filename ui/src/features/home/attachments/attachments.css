@@ -1,0 +1,272 @@
+/* RUNTIME-CHAT-003D — composer attachments. Calm: hairlines, no glow, states in words. */
+
+/* The composer is a row for its input; with a tray it stacks tray over input. */
+.sai-composer:has(> .sai-att > :not(.sai-att__sr)) {
+  flex-direction: column;
+  gap: 8px;
+}
+
+.sai-att {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 100%;
+  min-width: 0;
+  /* 4 chips + the egress notice must never push the input off a phone screen */
+  max-height: 45vh;
+  overflow-y: auto;
+}
+
+.sai-att:empty {
+  display: none;
+}
+
+.sai-att__sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+.sai-att__list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  min-width: 0;
+}
+
+.sai-att__chip {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  max-width: min(100%, 260px);
+  padding: 5px 5px 5px 7px;
+  border: 1px solid var(--sai-hairline-strong);
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.025);
+  transition: border-color var(--sai-dur-fast) var(--sai-ease);
+}
+
+.sai-att__chip.is-ok {
+  border-color: rgba(111, 174, 143, 0.32);
+}
+
+.sai-att__chip.is-bad {
+  border-color: rgba(180, 106, 106, 0.45);
+}
+
+.sai-att__thumb,
+.sai-att__icon {
+  width: 30px;
+  height: 30px;
+  flex: none;
+  border-radius: 6px;
+  object-fit: cover;
+}
+
+.sai-att__icon {
+  display: grid;
+  place-items: center;
+  color: var(--sai-text-secondary);
+  background: rgba(255, 255, 255, 0.04);
+}
+
+.sai-att__text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.sai-att__name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--sai-text);
+  font-size: 12.5px;
+}
+
+.sai-att__meta {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--sai-text-secondary);
+  font-size: 11px;
+}
+
+.sai-att__chip.is-bad .sai-att__status {
+  color: #d89a9a;
+}
+
+.sai-att__btn {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  flex: none;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--sai-text-secondary);
+  cursor: pointer;
+}
+
+.sai-att__btn:hover,
+.sai-att__btn:focus-visible {
+  background: rgba(255, 255, 255, 0.07);
+  color: var(--sai-text);
+  outline: none;
+}
+
+.sai-att__btn:focus-visible {
+  box-shadow: 0 0 0 2px var(--sai-accent-dim);
+}
+
+.sai-att__notice,
+.sai-att__delivery {
+  margin: 0;
+  padding: 8px 10px;
+  border: 1px solid var(--sai-hairline);
+  border-radius: 10px;
+  color: var(--sai-text-secondary);
+  font-size: 12px;
+  line-height: 1.55;
+}
+
+.sai-att__notice p {
+  margin: 0 0 3px;
+}
+
+.sai-att__warn {
+  color: var(--sai-sem-attention) !important;
+}
+
+.sai-att__muted {
+  color: var(--sai-muted) !important;
+}
+
+.sai-att__consent {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin-top: 6px;
+  color: var(--sai-text);
+  cursor: pointer;
+}
+
+.sai-att__consent input {
+  margin-top: 3px;
+  accent-color: var(--sai-accent);
+}
+
+.sai-att__delivery {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  border-color: rgba(201, 162, 106, 0.4);
+  color: var(--sai-text);
+}
+
+.sai-att__link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--sai-accent);
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.sai-att__attach {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  flex: none;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--sai-text-secondary);
+  cursor: pointer;
+}
+
+.sai-att__attach:hover,
+.sai-att__attach:focus-visible {
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--sai-text);
+  outline: none;
+}
+
+.sai-att__attach:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.sai-att__file {
+  display: none;
+}
+
+.sai-composer.is-dragging .sai-composer__inner {
+  outline: 1px dashed rgba(87, 211, 196, 0.55);
+  outline-offset: 3px;
+}
+
+/* A sent message's attachments and what the turn did with them. */
+.sai-msg-att {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 6px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.sai-msg-att__item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+  padding: 3px 8px;
+  border: 1px solid var(--sai-hairline);
+  border-radius: 8px;
+  color: var(--sai-text-secondary);
+  font-size: 11.5px;
+}
+
+.sai-msg-att__item span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sai-att-read {
+  margin: 0 0 10px;
+  padding: 0;
+  list-style: none;
+  color: var(--sai-text-secondary);
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+.sai-att-read li.is-bad {
+  color: #d89a9a;
+}
+
+@media (max-width: 520px) {
+  .sai-att__chip {
+    max-width: 100%;
+    flex: 1 1 100%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sai-att__chip {
+    transition: none;
+  }
+}

@@ -162,5 +162,129 @@
       "VIDEO_UNAVAILABLE": "影片不存在、已下架或不公開",
       "OTHER": "讀取時發生錯誤"
     }
+  },
+  "attachments": {
+    "add": "附加檔案",
+    "addHint": "附加檔案（圖片、PDF、TXT、MD；也可拖放或貼上）",
+    "defaultPrompt": "幫我看看這份附件",
+    "waitUpload": "等附件上傳完成",
+    "listLabel": "{{count}} 個附件",
+    "sentLabel": "這則訊息附了 {{count}} 個檔案",
+    "retryLabel": "重新上傳 {{name}}",
+    "removeLabel": "移除 {{name}}",
+    "reattach": "再附加",
+    "reattachLabel": "把 {{name}} 再附加到這次的訊息",
+    "expired": "已過期，請重新上傳",
+    "kind": {
+      "text": "文字檔",
+      "pdf": "PDF",
+      "image": "圖片",
+      "unknown": "檔案"
+    },
+    "status": {
+      "uploading": "上傳中…",
+      "uploaded": "已上傳・傳送後才會讀取",
+      "uploadedImage": "已上傳・傳送後才會辨識",
+      "removing": "移除中…"
+    },
+    "error": {
+      "type_unsupported": "不支援這種檔案",
+      "empty": "檔案是空的",
+      "too_large_text": "文字檔最大 2 MB",
+      "too_large_pdf": "PDF 最大 20 MB",
+      "too_large_image": "圖片最大 10 MB",
+      "too_many": "一則訊息最多 4 個附件",
+      "total_too_large": "附件合計最多 40 MB",
+      "network": "上傳失敗：連不到 Sai",
+      "other": "上傳失敗",
+      "attachment_empty": "檔案是空的",
+      "attachment_expired": "附件已過期",
+      "attachment_invalid": "檔案無法辨識",
+      "attachment_limit_exceeded": "上傳太多了，稍後再試",
+      "attachment_not_found": "找不到這個附件",
+      "attachment_protected": "附件仍被訊息使用",
+      "attachment_scope_mismatch": "附件屬於別的工作區",
+      "attachment_storage_full": "附件空間已滿",
+      "attachment_too_large": "檔案超過大小上限",
+      "attachment_type_mismatch": "檔案內容和副檔名不符",
+      "attachment_type_unsupported": "不支援這種檔案",
+      "invalid_attachment_id": "附件編號無效",
+      "upload_content_type_required": "上傳格式錯誤"
+    },
+    "egress": {
+      "title": "附件會送到哪裡",
+      "none": "目前沒有可用的影像辨識模型，圖片只會上傳到本機，不會被讀取。",
+      "image": "圖片像素（已移除 EXIF/GPS）會送到 {{route}} 做文字辨識與視覺解析。",
+      "fallback": "若失敗，另有備援：{{routes}}（需各自同意）。",
+      "text": "辨識出的文字會送到回答模型 {{route}}（預估，實際可能改用備援引擎）。",
+      "textLocal": "辨識出的文字交給本機的回答模型 {{route}}。",
+      "textUnknown": "辨識出的文字會交給回答模型（目前無法預估是哪一個）。",
+      "changed": "影像辨識路線變了，請重新確認。",
+      "approve": "同意把這些圖片送到上面的影像辨識服務",
+      "notApproved": "未同意：圖片仍會附上，但這次不會被讀取。"
+    },
+    "delivery": {
+      "failed": "沒有送出：{{reason}}。草稿和附件都還在。",
+      "unknown": "傳送結果待確認：可能已送出，也可能沒有。",
+      "checking": "正在向 Sai 確認這則訊息是否已送出…",
+      "notDelivered": "確認過了：這則訊息沒有送出。草稿和附件都還在。",
+      "check": "再確認一次",
+      "resend": "重新傳送"
+    },
+    "announce": {
+      "added": "已加入 {{count}} 個附件，{{rejected}} 個被拒",
+      "uploaded": "{{name}} 已上傳",
+      "failed": "{{name}} 上傳失敗",
+      "removed": "已移除 {{name}}",
+      "reattached": "已再附加 {{name}}",
+      "expired": "{{name}} 已過期，請重新上傳",
+      "reattachFailed": "{{name}} 暫時連不到 Sai，沒有再附加，可以再按一次"
+    },
+    "read": {
+      "aria": "附件讀取結果",
+      "read": "已讀取 {{name}}",
+      "reused": "已讀取 {{name}}（沿用先前的讀取結果）",
+      "pages": "引用第 {{pages}} 頁（共 {{total}} 頁）",
+      "via": "由 {{route}} 辨識",
+      "noText": "圖中沒有可辨識的文字",
+      "unread": "沒有讀取 {{name}}：{{reason}}"
+    },
+    "reason": {
+      "SCANNED_NO_TEXT": "這是掃描檔，沒有可擷取的文字",
+      "PDF_ENCRYPTED": "PDF 有密碼保護",
+      "PDF_INVALID": "PDF 已損壞",
+      "PDF_TOO_MANY_PAGES": "PDF 頁數太多",
+      "PDF_TIMEOUT": "讀取 PDF 逾時",
+      "PDF_TOO_COMPLEX": "PDF 太複雜",
+      "WORKER_FAILED": "讀取程序失敗",
+      "EXTRACTOR_BUSY": "讀取程序忙碌中",
+      "PARSER_UNAVAILABLE": "缺少讀取元件",
+      "ENCODING_UNSUPPORTED": "文字編碼不支援",
+      "EMPTY_TEXT": "檔案裡沒有文字",
+      "IMAGE_UNREADABLE": "圖片無法開啟",
+      "VISION_PROVIDER_UNAVAILABLE": "目前沒有可用的影像辨識模型",
+      "VISION_PROVIDER_REJECTED": "影像辨識服務拒絕了這張圖",
+      "VISION_PROVIDER_ERROR": "影像辨識服務出錯",
+      "VISION_TIMEOUT": "影像辨識逾時",
+      "VISION_MALFORMED": "影像辨識回傳格式錯誤",
+      "IMAGE_NOT_READ_YET": "圖片尚未辨識",
+      "VISION_CONSENT_REQUIRED": "你還沒同意把圖片送去辨識",
+      "VISION_ROUTE_CHANGED": "影像辨識路線變了，需要重新同意",
+      "ATTACHMENT_UNAVAILABLE": "附件已無法取得",
+      "OTHER": "讀取時發生錯誤"
+    }
+  },
+  "citation": {
+    "unknownSource": "來源",
+    "originKnowledge": "Sai Knowledge",
+    "origin": "來源",
+    "openSource": "查看來源",
+    "markLabel": "來源 {{n}}：{{title}}",
+    "page": "第 {{page}} 頁",
+    "modelDerived": "模型推得，非原文",
+    "rep": {
+      "ocr": "模型文字辨識",
+      "vision_description": "模型視覺解析"
+    }
   }
 }

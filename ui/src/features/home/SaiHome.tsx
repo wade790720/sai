@@ -18,7 +18,9 @@ import { Link, useLocation } from 'react-router-dom'
 import {
   runtimeChat,
   runtimeDeleteThread,
+  runtimeGetThread,
   runtimeListThreads,
+  RuntimeHttpError,
   runtimeOpenThread,
   runtimeRenameThread,
   type CognitionJobStatus,
@@ -26,6 +28,8 @@ import {
 } from '../../lib/runtimeApi'
 import { getRuntimeReachability } from '../../lib/runtimeConnection'
 import { ConversationComposer } from './ConversationComposer'
+import { classifySendFailure } from './attachments/model'
+import { AttachmentsProvider, useAttachmentsState } from './attachments/useAttachments'
 import { ConversationSurface } from './ConversationSurface'
 import type { ConversationMode } from './conversationMode'
 import { ConversationLifecycle } from './conversationOwnership'
@@ -114,6 +118,23 @@ export function SaiHome() {
   const circuit = useRuntimeCircuit()
   const { begin: beginCircuit, tick: circuitTick, complete: completeCircuit, load: loadCircuit, clear: clearCircuit } = circuit
 
+  // RUNTIME-CHAT-003D: composer attachments. The last send is remembered only
+  // in memory, to reconcile an outcome the network left unknown.
+  // Synchronous: two Enters in one tick both see reasoning === false.
+  const inFlight = useRef(false)
+  const lastSend = useRef<{ text: string; threadId: string | null; at: number } | null>(null)
+  const submitRef = useRef<() => void>(() => undefined)
+  const reconcileRef = useRef<() => void>(() => undefined)
+  const announce = useCallback((key: string, vars?: Record<string, unknown>) => t(key, vars ?? {}), [t])
+  const attachments = useAttachmentsState({
+    announce,
+    // Attachment-only is allowed, but never with an invisible message: an
+    // editable default prompt appears in the box itself.
+    onFirstAttach: () => setInput((prev) => (prev.trim() ? prev : t('attachments.defaultPrompt'))),
+    onReconcile: () => reconcileRef.current(),
+    onResend: () => submitRef.current(),
+  })
+
   /** The newest recorded turn of a thread, for the circuit to rebuild. */
   const restoreLatestTurn = useCallback(
     (msgs: StreamMessage[]) => {
@@ -191,8 +212,17 @@ export function SaiHome() {
   }, [reasoning, circuitTick])
 
   const submit = useCallback(async () => {
-    const text = input.trim()
-    if (!text || reasoning) return
+    let text = input.trim()
+    if (reasoning || attachments.busy || inFlight.current) return
+    if (!text && attachments.ids.length) text = t('attachments.defaultPrompt')
+    if (!text) return
+    inFlight.current = true
+    const attachmentIds = attachments.ids
+    const consent = attachments.consentPayload()
+    const sentAttachments = attachments.chips
+      .filter((c) => c.status === 'uploaded' && c.receipt)
+      .map((c) => ({ attachment_id: c.receipt!.attachment_id, display_name: c.receipt!.display_name, kind: c.receipt!.kind, size: c.receipt!.size }))
+    attachments.setDelivery(null)
     setInput('')
     setError(null)
     setPhase(0)
@@ -214,6 +244,7 @@ export function SaiHome() {
         content: text,
         created_at: new Date().toISOString(),
         pending: true,
+        metadata: sentAttachments.length ? { attachments: sentAttachments } : undefined,
       },
     ])
     // Sending is an explicit act: jump to your own message even if you had
@@ -225,7 +256,16 @@ export function SaiHome() {
     })
 
     try {
-      const result = await runtimeChat(text, { thread_id: threadId ?? undefined })
+      lastSend.current = { text, threadId, at: Date.now() - 5000 }
+      const result = await runtimeChat(text, {
+        thread_id: threadId ?? undefined,
+        attachment_ids: attachmentIds,
+        vision_consent: consent,
+      })
+      // Sent: the uploads now belong to the message (the runtime marks them
+      // REFERENCED), so they leave the composer.
+      attachments.markSent()
+      lastSend.current = null
 
       // Superseded by a newer request, or the user left this conversation
       // while it was in flight. The turn is already durable on the backend
@@ -265,6 +305,8 @@ export function SaiHome() {
               : [],
             growth_receipt: response.metadata?.growth_receipt,
             read_sources: Array.isArray(response.metadata?.read_sources) ? response.metadata.read_sources : [],
+            // RUNTIME-CHAT-003B/C: what the runtime did with each attachment.
+            attachment_reads: Array.isArray(response.metadata?.attachment_reads) ? response.metadata.attachment_reads : [],
             // WORLD-001E.2: growth/world/domain_formation now run as a
             // background job (response-first) instead of returning a
             // synchronous growth_receipt — this is what AssistantMessage
@@ -274,19 +316,72 @@ export function SaiHome() {
         },
       ])
       void refreshThreads()
-    } catch {
-      // Keep the user's message on screen — losing it on failure is worse
-      // than showing an error beside it.
-      setError(runtimeUnreachableCopy(t))
+    } catch (err) {
+      // RUNTIME-CHAT-003D: a 4xx is a definite refusal — nothing was recorded,
+      // the draft and uploads come back as they were. Anything else (no answer,
+      // a 5xx) is UNKNOWN: the turn may already be saved, so it is reconciled
+      // against the thread, never blindly resent (no idempotent turn key yet —
+      // RUNTIME-DURABILITY-001).
+      setInput((prev) => prev || text)
+      setMessages((prev) => prev.filter((m) => m.id !== optimisticId))
+      if (classifySendFailure(err) === 'definite') {
+        attachments.setDelivery({ kind: 'failed', code: err instanceof RuntimeHttpError ? err.code : null })
+        lastSend.current = null
+      } else {
+        if (!(err instanceof RuntimeHttpError)) setError(runtimeUnreachableCopy(t))
+        attachments.setDelivery({ kind: 'unknown' })
+        void reconcileRef.current()
+      }
       // Nothing was recorded we could show; never leave a circuit "sending".
       if (lifecycle.owns(owned)) clearCircuit()
     } finally {
+      inFlight.current = false
       // Reasoning state is conversation state too: a late response must not
       // clear the spinner of a conversation it no longer owns. Whoever took
       // ownership already reset it synchronously.
       if (lifecycle.settle(owned)) setReasoning(false)
     }
-  }, [input, reasoning, threadId, refreshThreads, lifecycle, t, beginCircuit, completeCircuit, clearCircuit])
+  }, [input, reasoning, threadId, refreshThreads, lifecycle, t, beginCircuit, completeCircuit, clearCircuit, attachments])
+  useEffect(() => {
+    submitRef.current = () => void submit()
+  }, [submit])
+
+  /** RUNTIME-CHAT-003D: after an unknown outcome, look at what the runtime
+   *  actually saved before offering to send again. */
+  const reconcile = useCallback(async () => {
+    const sent = lastSend.current
+    if (!sent) return
+    attachments.setDelivery({ kind: 'checking' })
+    try {
+      let tid = sent.threadId
+      if (!tid) tid = (await runtimeListThreads(5))[0]?.id ?? null
+      const detail = tid ? await runtimeGetThread(tid) : null
+      const msgs = (detail?.messages ?? []) as StreamMessage[]
+      const saved = [...msgs].reverse().find(
+        (m) => m.role === 'USER' && m.content === sent.text && Date.parse(m.created_at) >= sent.at - 60_000,
+      )
+      if (detail && saved) {
+        // It was delivered: show the saved turn, drop the draft, keep nothing pending.
+        setThreadId(detail.id)
+        setThreadTitle(detail.title ?? '')
+        rememberThreadId(detail.id)
+        setMessages(msgs)
+        setInput((prev) => (prev === sent.text ? '' : prev))
+        setError(null)
+        attachments.markSent()
+        attachments.setDelivery(null)
+        lastSend.current = null
+        void refreshThreads()
+        return
+      }
+      attachments.setDelivery({ kind: 'not_delivered' })
+    } catch {
+      attachments.setDelivery({ kind: 'unknown' })
+    }
+  }, [attachments, refreshThreads])
+  useEffect(() => {
+    reconcileRef.current = () => void reconcile()
+  }, [reconcile])
 
   const openThread = useCallback(
     async (id: string) => {
@@ -402,6 +497,7 @@ export function SaiHome() {
   )
 
   return (
+    <AttachmentsProvider value={attachments}>
     <div className="sai-home">
       <nav className="sai-home__rail" aria-label={t('nav.label')}>
         {NAV.map(({ to, icon: Icon, key }) => {
@@ -620,5 +716,6 @@ export function SaiHome() {
         </main>
       </div>
     </div>
+    </AttachmentsProvider>
   )
 }

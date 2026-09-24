@@ -14,6 +14,9 @@ import {
   noteRuntimeUnreachable,
 } from './runtimeConnection'
 
+import { filenameHeader, type AttachmentReceipt, type EgressRoute } from '../features/home/attachments/model'
+export type { AttachmentReceipt, EgressRoute } from '../features/home/attachments/model'
+
 const DEFAULT_BASE = 'http://127.0.0.1:8787'
 
 const BASE = (
@@ -68,6 +71,29 @@ export type RuntimeChatResponse = {
   run_summary?: Record<string, unknown>
 }
 
+/** A runtime answer that was not 2xx. `status` and the runtime's stable
+ *  `code` let callers tell a definite refusal (4xx) from an unknown outcome. */
+export class RuntimeHttpError extends Error {
+  status: number
+  code: string | null
+
+  constructor(status: number, code: string | null) {
+    super(`runtime HTTP ${status}`)
+    this.status = status
+    this.code = code
+  }
+}
+
+async function httpError(res: Response): Promise<RuntimeHttpError> {
+  let code: string | null = null
+  try {
+    code = ((await res.json()) as { error?: string }).error ?? null
+  } catch {
+    /* not JSON */
+  }
+  return new RuntimeHttpError(res.status, code)
+}
+
 async function fetchJson<T>(path: string, init?: RequestInit): Promise<T> {
   try {
     const res = await fetch(`${BASE}${path}`, {
@@ -80,7 +106,7 @@ async function fetchJson<T>(path: string, init?: RequestInit): Promise<T> {
     // Any HTTP response means the browser reached the runtime process.
     noteRuntimeReachable()
     if (!res.ok) {
-      throw new Error(`runtime HTTP ${res.status}`)
+      throw await httpError(res)
     }
     return res.json() as Promise<T>
   } catch (err) {
@@ -107,6 +133,10 @@ export async function runtimeChat(
     metadata?: Record<string, unknown>
     /** Append to an existing conversation thread; omit to start a new one. */
     thread_id?: string
+    /** RUNTIME-CHAT-003A: scoped handles of uploads to read with this turn. */
+    attachment_ids?: string[]
+    /** RUNTIME-CHAT-003D: the image routes the person approved for this turn. */
+    vision_consent?: EgressRoute[]
   },
 ): Promise<RuntimeChatResponse> {
   const metadata = { ...(opts?.metadata || {}) }
@@ -120,9 +150,47 @@ export async function runtimeChat(
       locale: opts?.locale,
       provider: opts?.provider,
       thread_id: opts?.thread_id,
+      attachment_ids: opts?.attachment_ids?.length ? opts.attachment_ids : undefined,
+      vision_consent: opts?.vision_consent,
       metadata,
     }),
   })
+}
+
+/* --- attachments (RUNTIME-CHAT-003A/003D) -------------------------------- */
+
+/** Raw bytes to the local runtime: stored, not read (reading is the chat turn). */
+export async function runtimeUploadAttachment(file: Blob, name: string, signal?: AbortSignal): Promise<AttachmentReceipt> {
+  let res: Response
+  try {
+    res = await fetch(`${BASE}/v1/attachments`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/octet-stream', 'X-Sai-Filename': filenameHeader(name) },
+      body: file,
+      signal,
+    })
+  } catch (err) {
+    noteRuntimeUnreachable()
+    throw err
+  }
+  noteRuntimeReachable()
+  if (!res.ok) throw await httpError(res)
+  return ((await res.json()) as { attachment: AttachmentReceipt }).attachment
+}
+
+export async function runtimeAttachment(id: string): Promise<AttachmentReceipt> {
+  return (await fetchJson<{ attachment: AttachmentReceipt }>(`/v1/attachments/${encodeURIComponent(id)}`)).attachment
+}
+
+export async function runtimeDeleteAttachment(id: string): Promise<void> {
+  await fetchJson(`/v1/attachments/${encodeURIComponent(id)}`, { method: 'DELETE' })
+}
+
+/** A sanitized server thumbnail (never the uploaded bytes) as a Blob. */
+export async function runtimeAttachmentPreview(id: string, signal?: AbortSignal): Promise<Blob> {
+  const res = await fetch(`${BASE}/v1/attachments/${encodeURIComponent(id)}/preview`, { signal })
+  if (!res.ok) throw await httpError(res)
+  return res.blob()
 }
 
 /* --- conversations (PHASE2-FOUNDATION-001) ------------------------------- */
@@ -155,6 +223,34 @@ export type Citation = {
   source_label?: string
   /** RUNTIME-CHAT-002: a link Sai read in this turn. */
   read_now?: boolean
+  /** RUNTIME-CHAT-003B/C: an attached file's entry — page (PDFs only, real), and
+   *  for an image which model-derived representation this is. */
+  attachment?: boolean
+  page?: number | null
+  representation?: 'text' | 'ocr' | 'vision_description' | null
+  authority?: string | null
+}
+
+/** RUNTIME-CHAT-003B/C: what the runtime did with one attachment in one turn. */
+export type AttachmentRead = {
+  attachment_id: string
+  display_name: string
+  kind: string
+  status: 'READ' | 'UNREAD' | 'IMAGE'
+  failure_code?: string | null
+  reused?: boolean
+  page_count?: number | null
+  pages_shown?: number[]
+  truncated?: boolean
+  representations?: string[]
+  vision?: {
+    provider?: string | null
+    model?: string | null
+    egress_host?: string | null
+    image_kind?: string | null
+    ocr_state?: string | null
+    attempts?: { provider: string; model: string; egress_host: string | null; sent: boolean; outcome: string; error_code?: string | null }[]
+  }
 }
 
 /** RUNTIME-CHAT-002 — what Sai did with a link in one turn (no page text). */

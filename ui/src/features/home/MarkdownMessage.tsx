@@ -72,7 +72,10 @@ export function MarkdownMessage({
       const citeMatch = href ? CITE_HREF.exec(href) : null
       if (citeMatch) {
         const n = citeMatch[1]
-        return <CitationMark n={n} citation={catalog.get(n)} />
+        // RUNTIME-CHAT-003D: a marker this message's catalog does not know is
+        // plain text — never a clickable guess at some other source.
+        const citation = catalog.get(n)
+        return citation ? <CitationMark n={n} citation={citation} /> : <>[{n}]</>
       }
       const safe = href && SAFE_LINK.test(href) ? href : undefined
       return (
