@@ -577,6 +577,11 @@
       "maturity": "IMPLEMENTED + TDD matrix (32 cases) + live isolated smoke with real providers; clears the RUNTIME-CHAT-003D final product gate",
       "note": "RUNTIME-CHAT-001.2 (ADR-051, SPEC citation_scope). Root cause: history carried [n] into the prompt and the finalizer bound bare [n] to the CURRENT catalog. Fix: only this turn's [S#] cite; bare [n] removed outside code; history stripped of markers with a not-available note; re-read cues (讀取/重新讀/再讀/這一頁…) and a per-turn NOT READ notice for mentioned links; epistemic contract forbids 「可查證的史實」 from citation. Tests: tests/test_runtime_chat_001_2.py 32/32 (mutant without the bare-marker rule fails 7). Live (isolated SAI_ROOT, Groq gpt-oss-120b + qwen3-vl-plus; 38 of 50 connections reset — every step completed via same-key replay): A web read cited [1] 未驗證來源 -> follow-up no citation, 「我上一則回答提到…」; E same-key replay identical catalog, 0 events; B explicit 「請重新讀取」 read the page again and cited [1]; C PDF page 3 USER_SUPPLIED -> follow-up none -> re-attach cites page 3 again; D image OCR [1] MODEL_DERIVED 模型文字辨識, 'may be misread' -> follow-up none, declines to vouch. No overstatement phrase in any answer. Full suite 1319 passed; 33 failures all loopback transport (RUNTIME-NET-001) — 181 HTTP tests incl. those pass through the real handler in memory; server/http_input unchanged by this ticket."
     },
+    "loopback-transport": {
+      "status": "verified",
+      "maturity": "IMPLEMENTED + EOF lifecycle + keep-alive body-boundary VERIFIED; smuggling regression green; full suite green",
+      "note": "RUNTIME-NET-001 / ADR-052. HTTP/1.1 keep-alive on 127.0.0.1. SECURITY FIX: keep-alive ONLY when the request body is fully consumed (or there is no body); early refusals send Connection: close and may drain ≤64KiB/200ms unread bytes. Before: evil-origin text/plain attachments, declared-oversize upload, and Content-Length:abc chat all answered keep-alive and executed a pipelined forged POST /v1/context (CSRF bypass of F11). After: all three Connection: close, inner not executed. Also fixed EOF busy-loop (empty raw_requestline). Focused: NET+SEC+durability+F11+003A = 143 passed. Full suite (ignore ui): 1385 passed, 1 skipped. AdGuard: no intercepts in this run (SEC helper still diagnoses AdGuard HTML if present)."
+    },
     "multimodal-knowledge": {
       "status": "verified",
       "maturity": "IMPLEMENTED + TDD (18 cases) + live isolated smoke (real Groq answer/Growth/World, real qwen3-vl-plus); ready for 003F final acceptance",
@@ -771,7 +776,8 @@
     "Live events for knowledge growth and source imports - the board shows the conversation flow only; growth flashes once when a pass completes (MAP-3D-001)"
   ],
   "next_priorities": [
-    "RUNTIME-NET-001 (P1): on this machine 10-90% of new loopback connections that close after one response are reset (stdlib http.server and a node close-per-request server alike; keep-alive unaffected). Sai's HTTP/1.0 runtime is exposed: 20-32 loopback-HTTP tests fail per full run on transport only (same on HEAD); the UI's first thread-list load can show 'no conversations'. Durability no longer depends on it",
+    "RUNTIME-CHAT-003F final acceptance (NETWORK gate cleared by RUNTIME-NET-001 EOF + body-boundary keep-alive; smuggling closed)",
+    "RUNTIME-CHAT-003E follow-ups if any remain after product review",
     "Follow-up: GET /v1/status takes ~4.3 s because OpenAI-compatible providers are probed over HTTP on every call — cache availability (Home no longer depends on it during a turn)",
     "A future Adjustment Proposal executor (turning APPROVED -> APPLIED with an actual source/config/routing change) is a deliberate, separate future decision — no MVP stage built any such seam; do not begin without explicit direction",
     "Optional/non-blocking: the deterministic CJK tokenizer (whitespace/punctuation-delimited only, no word segmentation) can miss lexical overlap between differently-phrased-but-semantically-similar Chinese queries and stored CASE/Pattern text — observed once during MVP-E2E's RUN_B; a lightweight character n-gram or bigram overlap (still no embeddings) is a plausible small future improvement, not an MVP-E2E blocker",
@@ -780,7 +786,6 @@
     "Optional: SSE for /v1/events/stream",
     "K-003B — AI Semantic Extraction Vertical Slice",
     "Keep Living Docs + LOG as mandatory handoff surface",
-    "RUNTIME-CHAT-002 follow-ups: OQ-024 (YouTube model transcription default), OQ-025 (follow-up turns about a read page), 'save as Source' from a read, a /map chip for Read-Now",
-    "RUNTIME-CHAT-003E (Knowledge provenance pinning, image-derived items) — 003A–003D, RUNTIME-DURABILITY-001 and RUNTIME-CHAT-001.2 done; 003D awaiting product review"
+    "RUNTIME-CHAT-002 follow-ups: OQ-024 (YouTube model transcription default), OQ-025 (follow-up turns about a read page), 'save as Source' from a read, a /map chip for Read-Now"
   ]
 }

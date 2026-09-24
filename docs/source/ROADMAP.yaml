@@ -259,4 +259,4 @@ batches:
         status: done  # TDD matrix + live isolated smoke; clears the 003D final product gate
       - task_id: RUNTIME-NET-001
         title: Loopback connection resets on this machine (HTTP/1.0 close-per-request exposed)
-        status: planned
+        status: done  # keep-alive body-boundary (no smuggling) + EOF fix; ADR-052

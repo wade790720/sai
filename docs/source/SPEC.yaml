@@ -1702,7 +1702,7 @@ http_input_bounds:
     "400 invalid_content_length / incomplete_body / invalid_json / body_must_be_object / body_required / unsupported_transfer_encoding": "malformed request; the body is never echoed"
     "411 length_required": "a body-requiring endpoint (/v1/chat, /v1/knowledge/import, /v1/context, /v1/providers/keys) without Content-Length"
     "408 body_timeout": "the announced body did not arrive within the deadline"
-  connection: "the handler speaks HTTP/1.0, so every response closes its connection; unread or extra bytes can never reach a later request"
+  connection: "HTTP/1.1 keep-alive is the supported loopback contract (ADR-052 / RUNTIME-NET-001): responses carry Content-Length. Keep-alive ONLY when this request's body boundary is known and fully consumed — no body (no Content-Length / Content-Length: 0, and no Transfer-Encoding), or a valid Content-Length whose bytes were all read. Any refusal before or during body read (invalid/duplicate Content-Length, Transfer-Encoding, declared-oversize, origin/content-type refusal with an unread body, mid-body timeout/incomplete) sends Connection: close. An empty raw_requestline MUST terminate the connection (never restore keep-alive — that busy-loops the worker). HTTP/1.0 / close-per-request is not the supported path on Windows hosts where short-lived loopback closes are reset."
   deadline_scope: "the socket timeout is narrowed only while the body is read and restored after, so model/provider calls are never subject to it"
   not_covered: "slow request LINES/HEADERS (read by the stdlib before any application code) have no deadline yet; raw attachment uploads are their own resource class (attachment_intake) streamed through the same reader (stream_body) with their own limit"
 
@@ -1983,3 +1983,4 @@ multimodal_admission:
     fail_safe: "no protector registered yet (the AttachmentService restart sweep runs before the core registers), a protector error, or persistent attachments judged by in-memory candidate/job stores -> delete no snapshot"
     integrity: "a snapshot whose text OR description no longer matches its hash does not load; grounding then fails closed"
   not_in_scope: "scanned-PDF OCR, new formats, cross-turn semantic merging, a separate multimodal store"
+
