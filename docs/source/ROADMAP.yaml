@@ -246,8 +246,8 @@ batches:
         title: Vision extraction & provider capability routing
         status: done  # live-verified on qwen3-vl-plus (+ declared Groq fallback); awaiting product review
       - task_id: RUNTIME-CHAT-003D
-        title: Chat composer — attach, preview, remove
-        status: planned
+        title: Attachment composer UX, image-egress consent & source preview
+        status: done  # browser-verified on an isolated runtime; FINAL PRODUCT GATE HOLD (RUNTIME-DURABILITY-001, RUNTIME-CHAT-001.2)
       - task_id: RUNTIME-CHAT-003E
         title: Knowledge from attachments (staging, provenance, lifecycle protector)
         status: planned
