@@ -64,6 +64,10 @@ _READ_CUES = (
     "read it", "read the", "what does it say", "what is this about", "what's this about", "whats this about",
     "key points", "takeaways", "this article", "this post", "this video", "this link", "this page",
     "check this", "look at this", "go through this",
+    # RUNTIME-CHAT-001.2: explicit re-reading is how a source becomes citable
+    # again in a later turn (live miss: 「請重新讀取 <url> …這一頁」 read nothing).
+    "讀取", "读取", "重新讀", "重新读", "再讀", "再读", "重讀", "重读", "這一頁", "这一页", "這一篇", "这一篇",
+    "reread", "re-read", "read again",
 )
 _NEGATION = ("不用看", "不要看", "別看", "别看", "不用讀", "不要讀", "don't read", "do not read", "no need to read")
 

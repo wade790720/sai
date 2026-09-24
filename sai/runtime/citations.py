@@ -21,6 +21,32 @@ CITE_TOKEN_RE = re.compile(r"[\[【［]S(\d+)[\]】］]", re.IGNORECASE)
 # Display / legacy numeric markers the UI also understands.
 DISPLAY_CITE_RE = re.compile(r"\[(\d+)\](?!\()")
 
+# RUNTIME-CHAT-001.2: a bare [n] the MODEL writes is not a citation — only the
+# [S#] ids this turn handed it are. A bare [n] is an earlier answer's display
+# marker copied back from history (or a guess); binding it to whatever source
+# n is now would cite the wrong thing. 1-3 digits, so a year like [2024] stays.
+BARE_MARKER_RE = re.compile(r"[ \t]*\[(\d{1,3})\](?![(:])")
+
+# Code the model writes keeps its brackets: markers are only read outside it.
+_CODE_RE = re.compile(r"```[\s\S]*?```|`[^`\n]*`")
+
+
+def outside_code(text: str, fn) -> str:
+    """Apply `fn` to the prose between code fences / inline code only."""
+    out, last = [], 0
+    for m in _CODE_RE.finditer(text):
+        out.append(fn(text[last:m.start()]))
+        out.append(m.group(0))
+        last = m.end()
+    out.append(fn(text[last:]))
+    return "".join(out)
+
+
+def strip_display_markers(text: str) -> str:
+    """An earlier answer as conversation, without its [n] markers (those
+    pointed at that turn's sources, which this turn does not have)."""
+    return outside_code(text or "", lambda seg: BARE_MARKER_RE.sub("", seg))
+
 # Internal RAG vocabulary that must never reach the reader.
 INTERNAL_BRACKET_RE = re.compile(
     r"\[(?:SOURCE|EVIDENCE|CLAIM|CONCEPT|CASE|PRINCIPLE|RELATION)\s*\|\s*[^\]]*\]",
@@ -241,6 +267,10 @@ def finalize_citations(
 
     Returns (display_text, citations_used, rejected_ids).
     Citations reuse catalog entries — no duplicate provenance storage.
+
+    RUNTIME-CHAT-001.2: `catalog` is THIS turn's catalog only, and only the
+    [S#] ids it defines can become citations. A bare [n] from the model is
+    removed (reported in rejected as "[n]"), never bound to source n.
     """
     raw = text or ""
     by_cite = {str(e["cite_id"]).upper(): e for e in catalog}
@@ -259,21 +289,17 @@ def finalize_citations(
         display = by_cite[key]["display_id"]
         return f"[{display}]"
 
-    # First rewrite valid [S#] → [n]; drop unknown.
-    rewritten = CITE_TOKEN_RE.sub(_resolve_s, raw)
+    def _drop_bare(seg: str) -> str:
+        def rm(match: re.Match[str]) -> str:
+            rejected.append(f"[{match.group(1)}]")
+            return ""
+        return BARE_MARKER_RE.sub(rm, seg)
 
-    # Numeric [n] the model might emit directly: keep only catalog members as
-    # citations; leave other bracketed numbers alone (years, footnotes, etc.).
-    def _resolve_n(match: re.Match[str]) -> str:
-        num = match.group(1)
-        if num not in by_display:
-            return match.group(0)
-        key = f"S{num}".upper()
-        if key in by_cite and key not in used_keys:
-            used_keys.append(key)
-        return f"[{num}]"
+    # Bare [n] first (so none survives to look like a citation), then the
+    # valid [S#] → [n]; unknown [S#] dropped. Code is left untouched.
+    rewritten = outside_code(raw, _drop_bare)
+    rewritten = outside_code(rewritten, lambda seg: CITE_TOKEN_RE.sub(_resolve_s, seg))
 
-    rewritten = DISPLAY_CITE_RE.sub(_resolve_n, rewritten)
     cleaned = strip_internal_syntax(humanize_read_labels(rewritten))
 
     citations: list[dict[str, Any]] = []

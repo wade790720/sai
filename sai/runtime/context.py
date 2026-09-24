@@ -9,7 +9,7 @@ from typing import Any, Optional
 from sai.attachments import reading as file_reading
 
 from sai.core.identity import SaiIdentity
-from sai.runtime.citations import build_citation_catalog, format_knowledge_for_prompt
+from sai.runtime.citations import build_citation_catalog, format_knowledge_for_prompt, strip_display_markers
 from sai.runtime.knowledge_retriever import KnowledgeRetriever, RetrievedKnowledgeItem
 from sai.runtime.candidate_recall import RecalledCandidate, format_candidates
 from sai.runtime.learning import LearnedMemoryItem, retrieve_learned_experience
@@ -111,7 +111,11 @@ EPISTEMIC_CONTRACT = (
     "block, status=CONFIRMED) means the user accepted it into their own working "
     "model — say 「你先前確認過的原則/概念」, never 「已驗證的事實」; it is not "
     "scientifically proven or externally corroborated. A citation marker means "
-    "a claim is traceable to that item, not that the item is certified true. "
+    "a claim is traceable to that item, not that the item is certified true: "
+    "citing a web page, a file, a transcript or a model's reading of an image "
+    "never makes it 「可查證的史實」「已證實」「官方資料」 or verified — say what "
+    "the source says (「這篇維基百科條目寫道…」); only a source whose note says it "
+    "came through a verified platform path may be called verified. "
     "Two transcript variants or copies of the same source (same group= tag) are "
     "ONE source, not independent corroboration — never say 「多個來源都指出」 for "
     "them. When retrieved items disagree, say so plainly (what the stored note "
@@ -370,6 +374,7 @@ class ContextAssembler:
         lines = ["Recent conversation (bounded, not long-term memory):"]
         dropped = 0
         skip_answer = False
+        had_markers = False
         for turn in recent:
             role = turn.role.upper()
             if reread and role == "USER":
@@ -380,7 +385,20 @@ class ContextAssembler:
             elif skip_answer:
                 skip_answer = False
                 continue
-            lines.append(f"{role}: {turn.text}")
+            text = turn.text
+            if role == "ASSISTANT":
+                # RUNTIME-CHAT-001.2: an earlier answer's [n] pointed at THAT
+                # turn's sources; shown here it invites the model to reuse it.
+                text = strip_display_markers(text)
+                had_markers = had_markers or text != turn.text
+            lines.append(f"{role}: {text}")
+        if had_markers:
+            lines.append(
+                "(Earlier answers above cited sources from their own turns; those markers were removed and those "
+                "sources are NOT available to you now unless listed again below for this request. You may refer "
+                "to what you said before as your earlier answer — 「我上一則回答提到…」 — but do not cite it, do not "
+                "present it as something read just now, and cite only the [S#] ids given for this request.)"
+            )
         if dropped:
             lines.append(
                 f"({dropped} earlier exchange(s) about the link(s) read this turn were left out: "
@@ -414,6 +432,16 @@ class ContextAssembler:
         recent_block = self._format_recent(session, reread)
         if recent_block:
             blocks.append(recent_block)
+        # RUNTIME-CHAT-001.2: a link in this message that was NOT opened (only
+        # mentioned). Live: after 「請重新讀取 <url>」 read nothing, the model said
+        # 「根據剛才讀取的頁面」. Named here, per turn, so that cannot happen.
+        unread = [u for u in find_urls(request.input) if link_key(u) not in reread]
+        if unread:
+            blocks.append(
+                "LINKS MENTIONED BUT NOT READ THIS TURN: " + ", ".join(unread[:5]) + " — Sai did not open "
+                "these for this message. Never say or imply you read them (no 「根據剛才讀取的頁面」); if their "
+                "content matters, say you have not read them and offer to (the user can say 「幫我看這個連結」)."
+            )
 
         pc_items: list = []
         if self.personal_context is not None:
