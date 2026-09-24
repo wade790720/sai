@@ -77,3 +77,5 @@ data/world_snapshots/*
 # for why), real personal conversation content. Same reasoning as
 # data/world/* above.
 data/cognition_jobs/*
+# RUNTIME-CHAT-003A: uploaded attachments — raw bytes, registry, temp. Never committed.
+data/attachments/**

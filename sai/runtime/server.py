@@ -14,12 +14,14 @@ import os
 from collections import Counter
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
+from urllib.parse import unquote
+
+from sai.attachments import AttachmentError
 from sai.runtime import http_input
 from typing import Any, Optional
 from urllib.parse import parse_qs, urlparse
 
 from sai.errors import AmbiguousReferenceError, PersistenceError
-from sai.knowledge.ingestion import IngestionError, IngestionRequest, run_ingestion
 from sai.knowledge.models import KnowledgeScope, KnowledgeScopeKind
 from sai.knowledge.workspace_store import WorkspaceKnowledgeError, promote_bundle
 from sai.models import provider_settings, usage
@@ -95,6 +97,8 @@ def _build_core(prefer_mock: bool) -> SaiCore:
         persist_cognition_jobs=True,
         # RUNTIME-CHAT-002: provenance of every link read (data/connectors/read_now/).
         persist_read_now=True,
+        # RUNTIME-CHAT-003A: data/attachments/ (gitignored).
+        persist_attachments=True,
         workspace_id=_active_workspace_id(),
     )
 
@@ -226,7 +230,9 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
             self.send_header("Access-Control-Allow-Origin", origin)
             self.send_header("Vary", "Origin")
         self.send_header("Access-Control-Allow-Methods", "GET, POST, PATCH, DELETE, OPTIONS")
-        self.send_header("Access-Control-Allow-Headers", "Content-Type")
+        # X-Sai-Filename: the upload's display name (RUNTIME-CHAT-003A). Being
+        # a non-safelisted header, it also forces a CORS preflight.
+        self.send_header("Access-Control-Allow-Headers", "Content-Type, X-Sai-Filename")
 
     def log_error(self, format: str, *args: Any) -> None:  # noqa: A003
         return
@@ -284,6 +290,45 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
             self._reject_body(exc)
             return None
 
+    def _upload_attachment(self) -> None:
+        """POST /v1/attachments — raw bytes, application/octet-stream, the
+        display name in X-Sai-Filename (percent-encoded UTF-8). Origin and
+        content-type were already checked; nothing is read before the declared
+        length is. The response carries an attachment_id, never a path."""
+        ctype = (self.headers.get("Content-Type") or "").split(";")[0].strip().lower()
+        if ctype != "application/octet-stream":
+            self.close_connection = True
+            self._json(415, {"ok": False, "error": "upload_content_type_required",
+                             "message": "upload the raw file as application/octet-stream"})
+            return
+        core = get_core()
+        limits = core.attachments.limits
+        try:
+            filename = unquote(self.headers.get("X-Sai-Filename") or "", errors="strict")
+        except UnicodeDecodeError:
+            filename = ""
+
+        def stream(sink):
+            return http_input.stream_body(self.rfile, self.headers, self.connection, max_bytes=limits.upload_bytes,
+                                          deadline_s=limits.upload_deadline_s, required=True, sink=sink)
+
+        try:
+            declared = http_input.declared_length(self.headers)
+            if declared is None or self.headers.get("Transfer-Encoding"):
+                stream(lambda _chunk: None)  # raises the precise 411/400, reads nothing
+            rec = core.attachments.upload(stream, declared_length=declared or 0, filename=filename,
+                                          workspace_id=core.workspace_id)
+        except http_input.BodyError as exc:
+            if exc.code == "body_too_large":
+                exc = AttachmentError(413, "attachment_too_large", "the file is larger than any accepted type",
+                                      limit=limits.upload_bytes)
+            self._reject_body(exc)
+            return
+        except AttachmentError as exc:
+            self._reject_body(exc)
+            return
+        self._json(201, {"ok": True, "attachment": rec.summary()})
+
     def _reject_body(self, exc: "http_input.BodyError") -> None:
         # Whatever the client still sends is never read: the connection ends
         # after this response (the handler speaks HTTP/1.0).
@@ -326,6 +371,16 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
         path = parsed.path
         qs = parse_qs(parsed.query)
         core = get_core()
+
+        if path.startswith("/v1/attachments/"):
+            # Metadata only: bytes are never served back in 003A.
+            try:
+                rec = core.attachments.resolve(path[len("/v1/attachments/"):], core.workspace_id)
+            except AttachmentError as exc:
+                self._json(exc.status, exc.payload())
+                return
+            self._json(200, {"ok": True, "attachment": rec.summary()})
+            return
 
         if path in ("/v1/status", "/status", "/health"):
             status = core.safe_status()
@@ -749,6 +804,9 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
         if self._reject_untrusted_mutation():
             return
         path = urlparse(self.path).path
+        if path in ("/v1/attachments", "/attachments"):
+            self._upload_attachment()
+            return
         data = self._read_json(path)
         if data is None:
             return
@@ -852,6 +910,15 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
             except http_input.BodyError as exc:
                 self._json(exc.status, exc.payload())
                 return
+            # RUNTIME-CHAT-003A: attachments are resolved (scope, state, count,
+            # total size) before any model work; only their summaries travel on.
+            attachments = []
+            if data.get("attachment_ids") is not None:
+                try:
+                    attachments = core.attachments.resolve_for_message(data.get("attachment_ids"), core.workspace_id)
+                except AttachmentError as exc:
+                    self._json(exc.status, exc.payload())
+                    return
             req = SaiRequest(
                 input=text,
                 capability=data.get("capability"),
@@ -862,6 +929,8 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
             # Top-level provider field is a convenience for UI (maps into metadata)
             if data.get("provider") and "provider" not in req.metadata:
                 req.metadata["provider"] = str(data["provider"])
+            if attachments:
+                req.metadata["attachments"] = [a.summary() for a in attachments]
             thread_id = data.get("thread_id")
             thread_payload = None
             try:
@@ -873,6 +942,8 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
                 resp, thread_payload = core.chat(
                     req, thread_id=str(thread_id) if thread_id else None, async_cognition=True
                 )
+                if attachments:
+                    core.attachments.mark_referenced(attachments, thread_payload["id"])
             except KeyError:
                 self._json(404, {"ok": False, "error": "thread_not_found"})
                 return
@@ -945,37 +1016,13 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
             return
 
         if path in ("/v1/knowledge/import", "/knowledge/import"):
-            dest = data.get("requested_destination_scope")
-            if isinstance(dest, dict) and dest.get("kind") and dest.get("id"):
-                scope = KnowledgeScope(kind=KnowledgeScopeKind(str(dest["kind"])), id=str(dest["id"]))
-            else:
-                scope = KnowledgeScope(kind=KnowledgeScopeKind.WORKSPACE, id=core.workspace_id)
-            try:
-                req = IngestionRequest(
-                    source_path=str(data.get("source_path") or ""),
-                    requested_destination_scope=scope,
-                    run_id=data.get("run_id"),
-                    title=data.get("title"),
-                    authors=list(data.get("authors") or []),
-                    published_at=data.get("published_at"),
-                    uri=data.get("uri"),
-                    metadata=dict(data.get("metadata") or {}),
-                )
-                run = run_ingestion(req)
-            except (IngestionError, ValueError) as exc:
-                self._json(400, {"ok": False, "error": str(exc)})
-                return
-            self._json(
-                200,
-                {
-                    "ok": True,
-                    "run_id": run.run_id,
-                    "status": run.status.value,
-                    "segment_count": run.segment_count,
-                    "requested_destination_scope": run.requested_destination_scope.model_dump(mode="json"),
-                    "staged_bundle_path": run.staged_bundle_path,
-                },
-            )
+            # RUNTIME-CHAT-003A: an HTTP client can no longer name a file on
+            # this machine for Sai to read. Files arrive as uploads
+            # (POST /v1/attachments); local-path ingestion stays with the
+            # trusted CLI (scripts/ingest_knowledge.py) and the connectors.
+            self._json(403, {"ok": False, "error": "local_path_import_not_allowed",
+                             "message": "Sai does not read local file paths sent over HTTP; upload the file "
+                                        "or use the local CLI"})
             return
 
         if path.startswith("/v1/knowledge/") and path.endswith("/activate"):
@@ -1324,6 +1371,15 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
             return
         path = urlparse(self.path).path
         core = get_core()
+
+        if path.startswith("/v1/attachments/"):
+            try:
+                rec = core.attachments.remove(path[len("/v1/attachments/"):], core.workspace_id)
+            except AttachmentError as exc:
+                self._json(exc.status, exc.payload())
+                return
+            self._json(200, {"ok": True, "attachment": rec.summary()})
+            return
 
         if path.startswith("/v1/context/") or path.startswith("/context/"):
             prefix = "/v1/context/" if path.startswith("/v1/context/") else "/context/"

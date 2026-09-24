@@ -1,0 +1,87 @@
+"""Attachment lifecycle (RUNTIME-CHAT-003A).
+
+Baseline policy, applied in one deterministic pass:
+
+  * UPLOADED and never used for 24 h      -> EXPIRED (abandoned upload)
+  * REFERENCED, last used over 30 days ago -> EXPIRED
+  * unique blob bytes over the 500 MB budget -> expire the least recently
+    used unprotected attachments until under budget
+  * a blob is deleted only when NO live attachment still points at it
+    (dedup-aware), and stray temp files older than an hour are swept
+
+"Expired" is decided by policy, never by age alone: an attachment with a pin,
+or one any registered protector vouches for (003E will register "a Knowledge
+item is traced to this"), is never reclaimed — not by age, not by quota.
+"""
+
+from __future__ import annotations
+
+import time
+from typing import Callable, Iterable
+
+from sai.attachments.models import EXPIRED, LIVE, REFERENCED, UPLOADED, AttachmentLimits, AttachmentRecord, now_iso, parse_iso
+from sai.attachments.store import AttachmentStore
+
+Protector = Callable[[AttachmentRecord], bool]
+
+
+class Lifecycle:
+    def __init__(self, store: AttachmentStore, limits: AttachmentLimits) -> None:
+        self.store = store
+        self.limits = limits
+        self.protectors: list[Protector] = []
+
+    def protected(self, rec: AttachmentRecord) -> bool:
+        return bool(rec.pins) or any(p(rec) for p in self.protectors)
+
+    def live_blob_bytes(self) -> int:
+        live = {r.sha256: r.size for r in self.store.records.values() if r.state in LIVE}
+        return sum(live.values())
+
+    def _expire(self, rec: AttachmentRecord) -> None:
+        rec.state = EXPIRED
+        rec.ended_at = now_iso()
+        self.store.save(rec)
+
+    def run(self, now: float | None = None, *, reserve: int = 0) -> dict[str, int]:
+        """`reserve`: bytes an incoming upload needs; quota eviction makes room for them."""
+        now = time.time() if now is None else now
+        expired = 0
+        with self.store._lock:
+            for rec in list(self.store.records.values()):
+                if rec.state not in LIVE or self.protected(rec):
+                    continue
+                if rec.state == UPLOADED and now - parse_iso(rec.uploaded_at) > self.limits.unreferenced_ttl_s:
+                    self._expire(rec)
+                    expired += 1
+                elif rec.state == REFERENCED and now - parse_iso(rec.referenced_at) > self.limits.referenced_ttl_s:
+                    self._expire(rec)
+                    expired += 1
+            # quota: least recently used first, protected never
+            if self.live_blob_bytes() + reserve > self.limits.blob_budget_bytes:
+                candidates = sorted(
+                    (r for r in self.store.records.values() if r.state in LIVE and not self.protected(r)),
+                    key=lambda r: parse_iso(r.referenced_at or r.uploaded_at),
+                )
+                for rec in candidates:
+                    if self.live_blob_bytes() + reserve <= self.limits.blob_budget_bytes:
+                        break
+                    self._expire(rec)
+                    expired += 1
+            deleted = self.collect_blobs()
+            self.store.compact()
+        swept = self.store.sweep_temp(self.limits.temp_ttl_s)
+        return {"expired": expired, "blobs_deleted": deleted, "temp_swept": swept}
+
+    def collect_blobs(self, candidates: Iterable[str] | None = None) -> int:
+        """Delete blobs no live attachment points at."""
+        live = {r.sha256 for r in self.store.records.values() if r.state in LIVE}
+        n = 0
+        for sha in list(candidates if candidates is not None else self.store.blob_hashes()):
+            if sha not in live:
+                self.store.delete_blob(sha)
+                n += 1
+        return n
+
+
+__all__ = ["Lifecycle", "Protector"]

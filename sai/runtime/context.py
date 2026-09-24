@@ -430,6 +430,18 @@ class ContextAssembler:
         if candidate_block:
             blocks.append(candidate_block)
 
+        # RUNTIME-CHAT-003A: the user attached files, and Sai cannot read them
+        # yet. Saying so is better than a model either ignoring them or
+        # inventing what they contain.
+        attached = (request.metadata or {}).get("attachments") or []
+        if attached:
+            blocks.append(
+                "ATTACHMENTS — the user attached these files to this message. Sai received them but CANNOT "
+                "read attachment contents yet (file reading is not available in this version). If they "
+                "matter, say plainly that you received them but cannot open them yet; never describe, "
+                "summarise or guess what is inside them.\n"
+                + "\n".join(f"- {a.get('display_name')} ({a.get('kind')}, {a.get('size')} bytes)" for a in attached)
+            )
         blocks.append(f"USER: {request.input}")
         prompt = "\n\n".join(blocks)
         return AssembledContext(

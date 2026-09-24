@@ -227,3 +227,27 @@ batches:
         roadmap decision in LIVING-002C. 延後 — 五階段完成後補. The provider slot
         stays declared in SourceProvider so the deferral costs nothing later,
         and no adapter, client or module exists for it today.
+
+  - id: batch-10
+    title: Runtime Chat — files and photos (RUNTIME-CHAT-003)
+    status: in-progress
+    note: >
+      RUNTIME-CHAT-003 (architecture audit) split attachments into five
+      tickets. Each reader sits behind the same attachment handle; uploaded
+      is never the same as read.
+    follow_ons:
+      - task_id: RUNTIME-CHAT-003A
+        title: Controlled Attachment Intake & Security Boundary
+        status: done
+      - task_id: RUNTIME-CHAT-003B
+        title: Read TXT / MD / PDF attachments as untrusted source material
+        status: planned
+      - task_id: RUNTIME-CHAT-003C
+        title: Image attachments (vision) with provenance
+        status: planned
+      - task_id: RUNTIME-CHAT-003D
+        title: Chat composer — attach, preview, remove
+        status: planned
+      - task_id: RUNTIME-CHAT-003E
+        title: Knowledge from attachments (staging, provenance, lifecycle protector)
+        status: planned

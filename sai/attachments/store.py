@@ -1,0 +1,162 @@
+"""Blob and registry storage for attachments (RUNTIME-CHAT-003A).
+
+    data/attachments/            (gitignored)
+      temp/<random>.part         in-flight uploads, server-named
+      blobs/<ab>/<sha256>        immutable, content-addressed bytes
+      registry/attachments.jsonl append-only; last row per id wins
+
+No filename ever reaches a path: blob paths are built from a hex digest,
+temp paths from a random token, and every resolved path is checked to stay
+inside the root. Finalize is os.replace (atomic on one volume).
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import secrets
+import tempfile
+import threading
+import time
+from pathlib import Path
+from typing import BinaryIO, Iterable, Optional
+
+from sai.attachments.models import AttachmentRecord
+
+
+class AttachmentStore:
+    def __init__(self, *, persist: bool = False, root: Optional[Path] = None) -> None:
+        self.persist = persist
+        self._root = Path(root) if root else None
+        self._lock = threading.RLock()
+        self.records: dict[str, AttachmentRecord] = {}
+        if self._root is not None or persist:
+            self._load()
+
+    # -- layout -----------------------------------------------------------------
+
+    @property
+    def root(self) -> Path:
+        """Created on first use: constructing a store does no I/O."""
+        if self._root is None:
+            if self.persist:
+                from sai.paths import get_data_dir
+
+                self._root = get_data_dir() / "attachments"
+            else:
+                self._root = Path(tempfile.mkdtemp(prefix="sai-attachments-"))
+        return self._root
+
+    def _inside(self, path: Path) -> Path:
+        # Lexical, not resolve(): every component below the root is server-made
+        # hex, and resolve() races a concurrent os.replace on Windows.
+        root = os.path.normcase(os.path.abspath(self.root))
+        resolved = os.path.normcase(os.path.abspath(path))
+        if os.path.commonpath([root, resolved]) != root:
+            raise ValueError("attachment path escaped its root")
+        return path
+
+    def blob_path(self, sha256: str) -> Path:
+        if len(sha256) != 64 or any(c not in "0123456789abcdef" for c in sha256):
+            raise ValueError("not a sha256 hex digest")
+        return self._inside(self.root / "blobs" / sha256[:2] / sha256)
+
+    # -- temp + finalize --------------------------------------------------------------
+
+    def open_temp(self) -> tuple[Path, BinaryIO]:
+        folder = self.root / "temp"
+        folder.mkdir(parents=True, exist_ok=True)
+        path = self._inside(folder / f"{secrets.token_hex(16)}.part")
+        return path, open(path, "xb")  # exclusive create: never an existing file
+
+    def finalize(self, temp: Path, sha256: str) -> bool:
+        """Move a verified temp file to its content address. Returns True if
+        new bytes were stored, False if identical bytes already existed."""
+        target = self.blob_path(sha256)
+        with self._lock:
+            if target.exists():
+                temp.unlink(missing_ok=True)
+                return False
+            target.parent.mkdir(parents=True, exist_ok=True)
+            os.replace(temp, target)
+            return True
+
+    def discard_temp(self, temp: Optional[Path]) -> None:
+        if temp is not None:
+            try:
+                temp.unlink(missing_ok=True)
+            except OSError:
+                pass
+
+    def sweep_temp(self, older_than_s: float) -> int:
+        folder = self.root / "temp"
+        if not folder.is_dir():
+            return 0
+        cutoff = time.time() - older_than_s
+        n = 0
+        for p in folder.glob("*.part"):
+            try:
+                if p.stat().st_mtime < cutoff:
+                    p.unlink()
+                    n += 1
+            except OSError:
+                continue
+        return n
+
+    def delete_blob(self, sha256: str) -> None:
+        try:
+            self.blob_path(sha256).unlink(missing_ok=True)
+        except OSError:
+            pass
+
+    def blob_hashes(self) -> Iterable[str]:
+        folder = self.root / "blobs"
+        if not folder.is_dir():
+            return []
+        return [p.name for p in folder.glob("*/*") if p.is_file()]
+
+    def blob_size(self, sha256: str) -> int:
+        try:
+            return self.blob_path(sha256).stat().st_size
+        except OSError:
+            return 0
+
+    # -- registry ------------------------------------------------------------------
+
+    def _registry(self) -> Path:
+        return self.root / "registry" / "attachments.jsonl"
+
+    def _load(self) -> None:
+        path = self._registry()
+        if not path.is_file():
+            return
+        for line in path.read_text(encoding="utf-8").splitlines():
+            try:
+                rec = AttachmentRecord.from_row(json.loads(line))
+            except (ValueError, TypeError):
+                continue  # a torn or foreign line is skipped, never fatal
+            self.records[rec.attachment_id] = rec
+
+    def compact(self, max_bytes: int = 2_000_000) -> None:
+        """Rewrite the registry as one row per attachment once it grows."""
+        with self._lock:
+            path = self._registry()
+            if not path.is_file() or path.stat().st_size <= max_bytes:
+                return
+            tmp = path.with_suffix(".compact")
+            tmp.write_text("".join(json.dumps(r.to_row(), ensure_ascii=False) + "\n"
+                                   for r in self.records.values()), encoding="utf-8", newline="\n")
+            os.replace(tmp, path)
+
+    def save(self, rec: AttachmentRecord) -> None:
+        with self._lock:
+            self.records[rec.attachment_id] = rec
+            if not self.persist and self._root is None:
+                return
+            path = self._registry()
+            path.parent.mkdir(parents=True, exist_ok=True)
+            with path.open("a", encoding="utf-8", newline="\n") as fh:
+                fh.write(json.dumps(rec.to_row(), ensure_ascii=False) + "\n")
+
+
+__all__ = ["AttachmentStore"]

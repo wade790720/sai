@@ -20,7 +20,7 @@ from __future__ import annotations
 import json
 import time
 from dataclasses import dataclass
-from typing import Any, Mapping, Optional
+from typing import Any, Callable, Mapping, Optional
 
 KIB = 1024
 
@@ -74,7 +74,31 @@ def read_body(
     deadline_s: float,
     required: bool = False,
 ) -> bytes:
-    """Read exactly the declared body, or raise BodyError.
+    """Read exactly the declared body into memory, or raise BodyError."""
+    chunks: list[bytes] = []
+    stream_body(rfile, headers, sock, max_bytes=max_bytes, deadline_s=deadline_s, required=required,
+                sink=chunks.append)
+    return b"".join(chunks)
+
+
+def declared_length(headers: Mapping[str, str]) -> Optional[int]:
+    raw = headers.get("Content-Length")
+    return int(raw.strip()) if raw is not None and raw.strip().isdigit() else None
+
+
+def stream_body(
+    rfile: Any,
+    headers: Mapping[str, str],
+    sock: Any,
+    *,
+    max_bytes: int,
+    deadline_s: float,
+    required: bool = False,
+    sink: Callable[[bytes], None],
+) -> int:
+    """Deliver exactly the declared body to `sink` chunk by chunk (≤64 KiB
+    each), or raise BodyError. Returns the byte count. Errors raised by the
+    sink (an upload refusing its type mid-stream) propagate unchanged.
 
     `sock` is the connection whose timeout is narrowed for the body read and
     restored afterwards, so nothing after the read (a model call can take a
@@ -88,7 +112,7 @@ def read_body(
     if declared is None:
         if required:
             raise BodyError(411, "length_required", "this endpoint needs a request body with Content-Length")
-        return b""
+        return 0
     declared = declared.strip()
     if not declared.isdigit():
         raise BodyError(400, "invalid_content_length", "Content-Length must be a non-negative integer")
@@ -98,11 +122,10 @@ def read_body(
     if length == 0:
         if required:
             raise BodyError(400, "body_required", "this endpoint needs a request body")
-        return b""
+        return 0
 
     previous = sock.gettimeout()
     deadline = time.monotonic() + deadline_s
-    chunks: list[bytes] = []
     received = 0
     try:
         while received < length:
@@ -115,8 +138,8 @@ def read_body(
             chunk = rfile.read1(min(length - received, 64 * KIB))
             if not chunk:
                 raise BodyError(400, "incomplete_body", "the connection ended before the declared body arrived")
-            chunks.append(chunk)
             received += len(chunk)
+            sink(chunk)
     except TimeoutError as exc:  # socket.timeout is TimeoutError since 3.10
         raise BodyError(408, "body_timeout", "the request body did not arrive in time") from exc
     finally:
@@ -124,7 +147,7 @@ def read_body(
             sock.settimeout(previous)
         except OSError:
             pass
-    return b"".join(chunks)
+    return received
 
 
 def parse_json_object(body: bytes) -> dict[str, Any]:
@@ -148,4 +171,5 @@ def check_chat_input(text: str, limits: RuntimeInputLimits = LIMITS) -> None:
                         limit=limits.chat_input_chars)
 
 
-__all__ = ["BodyError", "LIMITS", "RuntimeInputLimits", "check_chat_input", "parse_json_object", "read_body"]
+__all__ = ["BodyError", "LIMITS", "RuntimeInputLimits", "check_chat_input", "declared_length", "parse_json_object",
+           "read_body", "stream_body"]

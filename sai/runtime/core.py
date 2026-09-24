@@ -38,6 +38,7 @@ from sai.runtime.memory import MemoryStore
 from sai.runtime.outcome import OutcomeRecord, OutcomeStore
 from sai.runtime.personal_context import DEFAULT_WORKSPACE_ID, PersonalContextStore
 from sai.runtime.proposal import ProposalStore
+from sai.attachments import AttachmentService
 from sai.runtime.read_now import ReadNowService, link_kind, read_now_config
 from sai.runtime.review import SelfReviewStore
 from sai.runtime.schema import (
@@ -127,6 +128,8 @@ class SaiCore:
         persist_cognition_jobs: bool = False,
         read_now: Optional[ReadNowService] = None,
         persist_read_now: bool = False,
+        attachments: Optional[AttachmentService] = None,
+        persist_attachments: bool = False,
         workspace_id: str = DEFAULT_WORKSPACE_ID,
     ) -> None:
         if development_mode is None:
@@ -281,6 +284,8 @@ class SaiCore:
                 persist=persist_read_now,
             )
         self.read_now = read_now
+        # RUNTIME-CHAT-003A: attachment intake (handles to stored bytes only).
+        self.attachments = attachments if attachments is not None else AttachmentService(persist=persist_attachments)
         # KNOWLEDGE-TRUST-002: background growth checks SOURCE_GROUNDED claims
         # against the text Read-Now actually acquired.
         if self.growth.material_resolver is None:
@@ -1101,11 +1106,14 @@ class SaiCore:
             )
 
         self._sync_session_to_thread(thread.id)
+        attachments = (request.metadata or {}).get("attachments") or []
         self.conversations.append_message(
             thread_id=thread.id,
             role=MessageRole.USER.value,
             content=request.input,
             workspace_id=self.workspace_id,
+            # RUNTIME-CHAT-003A: safe summaries only — no bytes, no paths.
+            metadata={"attachments": attachments} if attachments else None,
         )
 
         response = self.handle(request)

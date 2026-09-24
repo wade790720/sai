@@ -1,0 +1,212 @@
+"""Attachment intake (RUNTIME-CHAT-003A) — the use case between HTTP and disk.
+
+    bounded network stream -> server-named temp file (+ SHA-256 while it
+    streams) -> type from the bytes -> per-type byte / pixel limits ->
+    atomic, content-addressed finalize -> scoped attachment record
+
+Uploaded != read. Nothing here opens a document for its meaning, calls a
+model, or touches Knowledge: an attachment is a handle to bytes, nothing more.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import threading
+import time
+import unicodedata
+from pathlib import Path
+from typing import Any, Callable, Optional
+
+from sai.attachments import sniff
+from sai.attachments.lifecycle import Lifecycle
+from sai.attachments.models import (
+    EXPIRED,
+    KINDS,
+    LIMITS,
+    REFERENCED,
+    REMOVED,
+    AttachmentError,
+    AttachmentLimits,
+    AttachmentRecord,
+    byte_limit,
+    new_attachment_id,
+    now_iso,
+    valid_attachment_id,
+)
+from sai.attachments.store import AttachmentStore
+
+#: stream_fn(sink) reads the request body into sink(chunk) and returns the
+#: byte count. The HTTP layer supplies it (bounded reader); tests pass bytes.
+StreamFn = Callable[[Callable[[bytes], None]], int]
+
+_LIFECYCLE_EVERY_S = 60.0
+
+
+def display_name(raw: str) -> str:
+    """A filename for people. Never a path: only the last segment survives,
+    control characters (NUL included) are dropped, length is bounded."""
+    name = (raw or "").replace("\\", "/").rsplit("/", 1)[-1]
+    name = "".join(ch for ch in name if unicodedata.category(ch)[0] != "C").strip().strip(".")
+    return name[:120] or "attachment"
+
+
+class AttachmentService:
+    def __init__(
+        self,
+        *,
+        persist: bool = False,
+        root: Optional[Path] = None,
+        limits: AttachmentLimits = LIMITS,
+    ) -> None:
+        self.limits = limits
+        self.store = AttachmentStore(persist=persist, root=root)
+        self.lifecycle = Lifecycle(self.store, limits)
+        self._slots = threading.BoundedSemaphore(limits.concurrent_uploads)
+        self._last_lifecycle = 0.0
+        if persist or root is not None:
+            self._maybe_lifecycle(force=True)  # restart: sweep what a crash left
+
+    # -- upload -------------------------------------------------------------------
+
+    def upload(self, stream: StreamFn, *, declared_length: int, filename: str, workspace_id: str) -> AttachmentRecord:
+        if declared_length <= 0:
+            raise AttachmentError(400, "attachment_empty", "the file is empty")
+        if not self._slots.acquire(blocking=False):
+            raise AttachmentError(429, "attachment_limit_exceeded", "too many uploads in progress; try again")
+        temp: Optional[Path] = None
+        try:
+            self._maybe_lifecycle()
+            if self.lifecycle.live_blob_bytes() + declared_length > self.limits.blob_budget_bytes:
+                self._last_lifecycle = time.monotonic()
+                self.lifecycle.run(reserve=declared_length)  # LRU makes room; pins never go
+                if self.lifecycle.live_blob_bytes() + declared_length > self.limits.blob_budget_bytes:
+                    raise AttachmentError(507, "attachment_storage_full", "attachment storage is full")
+            name = display_name(filename)
+            temp, fh = self.store.open_temp()
+            hasher = hashlib.sha256()
+            head = bytearray()
+            state: dict[str, Any] = {"kind": None}
+
+            def early_check() -> None:
+                # Decide as soon as the first bytes arrive, so an oversized
+                # file of a smaller-limit type is refused mid-stream.
+                kind = sniff.detect_binary(bytes(head))
+                if kind is None:
+                    if declared_length > self.limits.text_bytes:
+                        raise AttachmentError(413, "attachment_too_large", "text files can be at most "
+                                              f"{self.limits.text_bytes // (1024 * 1024)} MB",
+                                              limit=self.limits.text_bytes)
+                    state["kind"] = "text?"
+                    return
+                if declared_length > byte_limit(kind, self.limits):
+                    raise AttachmentError(413, "attachment_too_large", f"{kind} files can be at most "
+                                          f"{byte_limit(kind, self.limits) // (1024 * 1024)} MB",
+                                          limit=byte_limit(kind, self.limits))
+                state["kind"] = kind
+
+            def sink(chunk: bytes) -> None:
+                fh.write(chunk)
+                hasher.update(chunk)
+                if state["kind"] is None:
+                    head.extend(chunk[: sniff.HEAD_BYTES - len(head)])
+                    if len(head) >= sniff.HEAD_BYTES:
+                        early_check()
+
+            try:
+                received = stream(sink)
+                if state["kind"] is None:
+                    early_check()
+            finally:
+                fh.close()
+            if received <= 0:
+                raise AttachmentError(400, "attachment_empty", "the file is empty")
+
+            detected = state["kind"]
+            if detected == "text?":
+                sniff.validate_text(temp)
+                detected = "txt"
+            kind = sniff.check_claim(detected, name)
+            width = height = None
+            if kind == "pdf":
+                sniff.validate_pdf(temp, received)
+            elif KINDS[kind][1] == "image":
+                width, height = sniff.validate_image(temp, kind, self.limits.image_pixels)
+
+            sha = hasher.hexdigest()
+            self.store.finalize(temp, sha)
+            temp = None
+            rec = AttachmentRecord(
+                attachment_id=new_attachment_id(), workspace_id=workspace_id, sha256=sha, size=received,
+                kind=kind, mime=KINDS[kind][0], original_filename=(filename or "")[:255], display_name=name,
+                uploaded_at=now_iso(), width=width, height=height,
+            )
+            self.store.save(rec)
+            return rec
+        finally:
+            self.store.discard_temp(temp)
+            self._slots.release()
+
+    # -- handles --------------------------------------------------------------------
+
+    def resolve(self, attachment_id: Any, workspace_id: str) -> AttachmentRecord:
+        if not valid_attachment_id(attachment_id):
+            raise AttachmentError(400, "invalid_attachment_id", "not a valid attachment id")
+        rec = self.store.records.get(attachment_id)
+        if rec is None:
+            raise AttachmentError(404, "attachment_not_found", "no such attachment", attachment_id=attachment_id)
+        if rec.workspace_id != workspace_id:
+            raise AttachmentError(403, "attachment_scope_mismatch", "the attachment belongs to another workspace",
+                                  attachment_id=attachment_id)
+        if rec.state in (EXPIRED, REMOVED):
+            raise AttachmentError(410, "attachment_expired", f"the attachment was {rec.state.lower()}",
+                                  attachment_id=attachment_id)
+        if not self.store.blob_path(rec.sha256).is_file():
+            raise AttachmentError(410, "attachment_expired", "the attachment's content is no longer stored",
+                                  attachment_id=attachment_id)
+        return rec
+
+    def resolve_for_message(self, ids: Any, workspace_id: str) -> list[AttachmentRecord]:
+        """Validate a chat message's attachment_ids — before any model work."""
+        if not isinstance(ids, list) or not all(isinstance(i, str) for i in ids):
+            raise AttachmentError(400, "invalid_attachment_id", "attachment_ids must be a list of ids")
+        if len(set(ids)) != len(ids):
+            raise AttachmentError(400, "invalid_attachment_id", "an attachment is listed twice")
+        if len(ids) > self.limits.max_per_message:
+            raise AttachmentError(400, "attachment_limit_exceeded",
+                                  f"a message can carry at most {self.limits.max_per_message} attachments",
+                                  limit=self.limits.max_per_message)
+        records = [self.resolve(i, workspace_id) for i in ids]
+        if sum(r.size for r in records) > self.limits.message_total_bytes:
+            raise AttachmentError(400, "attachment_limit_exceeded",
+                                  "the attachments of one message can total at most "
+                                  f"{self.limits.message_total_bytes // (1024 * 1024)} MB",
+                                  limit=self.limits.message_total_bytes)
+        return records
+
+    def mark_referenced(self, records: list[AttachmentRecord], thread_id: str) -> None:
+        for rec in records:
+            rec.state = REFERENCED
+            rec.referenced_at = now_iso()
+            if thread_id not in rec.thread_ids:
+                rec.thread_ids.append(thread_id)
+            self.store.save(rec)
+
+    def remove(self, attachment_id: Any, workspace_id: str) -> AttachmentRecord:
+        rec = self.resolve(attachment_id, workspace_id)
+        if self.lifecycle.protected(rec):
+            raise AttachmentError(409, "attachment_protected", "the attachment is still needed")
+        rec.state = REMOVED
+        rec.ended_at = now_iso()
+        self.store.save(rec)
+        self.lifecycle.collect_blobs([rec.sha256])
+        return rec
+
+    # -- housekeeping ------------------------------------------------------------------
+
+    def _maybe_lifecycle(self, *, force: bool = False) -> None:
+        if force or time.monotonic() - self._last_lifecycle > _LIFECYCLE_EVERY_S:
+            self._last_lifecycle = time.monotonic()
+            self.lifecycle.run()
+
+
+__all__ = ["AttachmentService", "StreamFn", "display_name"]

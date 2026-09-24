@@ -289,16 +289,33 @@ def test_http_knowledge_import_activate_search(tmp_path: Path):
 
     run_id = f"http-run-{uuid4().hex[:12]}"
     try:
+        # RUNTIME-CHAT-003A: an HTTP client can no longer name a local file
+        # for Sai to read — the import endpoint refuses a source_path outright.
+        import urllib.error
+
         import_req = urllib.request.Request(
             "http://127.0.0.1:8806/v1/knowledge/import",
             data=json.dumps({"source_path": str(FIXTURE_TXT), "run_id": run_id}).encode(),
             headers={"Content-Type": "application/json"},
             method="POST",
         )
-        with urllib.request.urlopen(import_req) as r:
-            imported = json.loads(r.read().decode())
-        assert imported["ok"] is True
-        assert imported["status"] == "STAGED"
+        with pytest.raises(urllib.error.HTTPError) as refused:
+            urllib.request.urlopen(import_req)
+        assert refused.value.code == 403
+        assert json.loads(refused.value.read().decode())["error"] == "local_path_import_not_allowed"
+
+        # Staging stays a trusted local operation (what the CLI does); the
+        # rest of the lifecycle — activate, search — is still HTTP.
+        imported = run_ingestion(
+            IngestionRequest(
+                source_path=str(FIXTURE_TXT),
+                run_id=run_id,
+                requested_destination_scope=KnowledgeScope(
+                    kind=KnowledgeScopeKind.WORKSPACE, id=DEFAULT_WORKSPACE_ID
+                ),
+            )
+        )
+        assert imported.status.value == "STAGED"
 
         with urllib.request.urlopen("http://127.0.0.1:8806/v1/knowledge") as r:
             before_activate = json.loads(r.read().decode())
