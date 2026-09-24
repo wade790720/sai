@@ -105,6 +105,8 @@ class SaiRun:
     memory_used: list[dict[str, Any]] = field(default_factory=list)
     # RUNTIME-CHAT-002: links read this turn — provenance summaries, no text.
     read_sources: list[dict[str, Any]] = field(default_factory=list)
+    # RUNTIME-CHAT-003B: attachments read this turn — receipts, no text.
+    attachment_reads: list[dict[str, Any]] = field(default_factory=list)
 
     def to_safe_dict(self) -> dict[str, Any]:
         from sai.models.secrets import scrub_secrets

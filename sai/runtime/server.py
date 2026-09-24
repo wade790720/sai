@@ -327,7 +327,7 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
         except AttachmentError as exc:
             self._reject_body(exc)
             return
-        self._json(201, {"ok": True, "attachment": rec.summary()})
+        self._json(201, {"ok": True, "attachment": core.attachments.receipt(rec)})
 
     def _reject_body(self, exc: "http_input.BodyError") -> None:
         # Whatever the client still sends is never read: the connection ends
@@ -379,7 +379,8 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
             except AttachmentError as exc:
                 self._json(exc.status, exc.payload())
                 return
-            self._json(200, {"ok": True, "attachment": rec.summary()})
+            # RUNTIME-CHAT-003B: plus where extraction stands (PENDING until first use).
+            self._json(200, {"ok": True, "attachment": core.attachments.receipt(rec)})
             return
 
         if path in ("/v1/status", "/status", "/health"):

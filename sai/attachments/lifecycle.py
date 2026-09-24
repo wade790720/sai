@@ -69,9 +69,31 @@ class Lifecycle:
                     self._expire(rec)
                     expired += 1
             deleted = self.collect_blobs()
+            snapshots = self.collect_snapshots(now)
             self.store.compact()
         swept = self.store.sweep_temp(self.limits.temp_ttl_s)
-        return {"expired": expired, "blobs_deleted": deleted, "temp_swept": swept}
+        return {"expired": expired, "blobs_deleted": deleted, "snapshots_deleted": snapshots, "temp_swept": swept}
+
+    def collect_snapshots(self, now: float) -> int:
+        """RUNTIME-CHAT-003B: a snapshot lives while a live attachment points
+        at its blob, then `snapshot_grace_s` longer — so a cognition job that
+        runs (or retries) after the blob went still grounds against exactly
+        what was read. 003E replaces the grace with protection by reference."""
+        folder = self.store.root / "snapshots"
+        if not folder.is_dir():
+            return 0
+        live = {r.sha256 for r in self.store.records.values() if r.state in LIVE}
+        n = 0
+        for path in folder.glob("*/*.json"):
+            if path.name.split(".", 1)[0] in live:
+                continue
+            try:
+                if now - path.stat().st_mtime > self.limits.snapshot_grace_s:
+                    path.unlink()
+                    n += 1
+            except OSError:
+                pass
+        return n
 
     def collect_blobs(self, candidates: Iterable[str] | None = None) -> int:
         """Delete blobs no live attachment points at."""

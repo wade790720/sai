@@ -109,6 +109,8 @@ class GrowthService:
         # KNOWLEDGE-TRUST-002: content_hash -> the text a turn actually read
         # (Read-Now store). None: only excerpts in the basis are material.
         self.material_resolver: Optional[Callable[[Optional[str]], Optional[str]]] = None
+        # RUNTIME-CHAT-003B: attachment basis row -> the excerpt text shown.
+        self.attachment_resolver: Optional[Callable[[dict[str, Any]], Optional[str]]] = None
         self.enabled = growth_enabled_from_config() if enabled is None else bool(enabled)
         # LIVING-003-LIVE-003B: one lock per ingestion run_id, held across the
         # whole "already grown? -> maybe extract -> record" sequence in
@@ -222,7 +224,12 @@ class GrowthService:
             ref = b.get("source_id")
             if not ref:
                 continue
-            if b.get("read_now"):
+            if b.get("attachment"):
+                # The exact excerpt the answer saw, re-read from the immutable
+                # snapshot. Gone (or tampered) -> no material -> nothing grounded.
+                text = (self.attachment_resolver(b) if self.attachment_resolver else None) or ""
+                kind = "file"
+            elif b.get("read_now"):
                 if b.get("read_status") == "READ":
                     text = (self.material_resolver(b.get("content_hash")) if self.material_resolver else None) or ""
                     kind = "youtube" if str(ref).startswith("youtube:") else "web"

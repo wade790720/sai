@@ -142,14 +142,18 @@ export function stepsForRun(run: RuntimeEventLite[], scale = 1): Step[] {
           STORE_IDS.map((s) => ({ chip: `store:${s}`, trace: `store:${s}>context` })),
         )
         break
-      // RUNTIME-CHAT-002: only emitted around a real fetch.
+      // RUNTIME-CHAT-002: only emitted around a real fetch; 003B: or a real
+      // attachment extraction in this run (never for a cached snapshot).
       case 'source.read.started':
+      case 'source.extract.started':
         push(e, 'read', 'enter', null, 300, meta)
         break
       case 'source.read.completed':
+      case 'source.extract.completed':
         push(e, 'read', 'ok', 'read>context', 300, meta)
         break
       case 'source.read.failed':
+      case 'source.extract.failed':
         push(e, 'read', 'fail', null, 320, meta)
         break
       case 'core.capability.selected':

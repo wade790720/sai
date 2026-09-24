@@ -38,7 +38,8 @@ from sai.runtime.memory import MemoryStore
 from sai.runtime.outcome import OutcomeRecord, OutcomeStore
 from sai.runtime.personal_context import DEFAULT_WORKSPACE_ID, PersonalContextStore
 from sai.runtime.proposal import ProposalStore
-from sai.attachments import AttachmentService
+from sai.attachments import AttachmentError, AttachmentService
+from sai.attachments import reading as file_reading
 from sai.runtime.read_now import ReadNowService, link_kind, read_now_config
 from sai.runtime.review import SelfReviewStore
 from sai.runtime.schema import (
@@ -290,6 +291,9 @@ class SaiCore:
         # against the text Read-Now actually acquired.
         if self.growth.material_resolver is None:
             self.growth.material_resolver = self.read_now.store.text_for
+        # RUNTIME-CHAT-003B: …and against the attachment excerpts a turn showed.
+        if self.growth.attachment_resolver is None:
+            self.growth.attachment_resolver = lambda b: self.attachments.material_for(b, self.workspace_id)
         self.development_mode = bool(development_mode)
         self.prefer_mock = prefer_mock
         self.allow_fallback = allow_fallback
@@ -402,8 +406,11 @@ class SaiCore:
             )
 
             read_sources = self._read_now(run, request)
-            assembled = self.assembler.assemble(request, self.session, read_sources=read_sources)
+            file_reads = self._read_attachments(run, request)
+            assembled = self.assembler.assemble(request, self.session, read_sources=read_sources,
+                                                file_reads=file_reads)
             run.read_sources = list(assembled.read_sources)
+            run.attachment_reads = list(assembled.attachment_reads)
             run.personal_context_used = list(assembled.personal_context_ids)
             run.knowledge_used = list(assembled.knowledge_used)
             run.knowledge_sources_used = list(assembled.knowledge_sources_used)
@@ -427,6 +434,11 @@ class SaiCore:
                 memory_used=assembled.memory_used,
                 read_sources=[
                     {"kind": s["kind"], "status": s["status"], "host": s["host"]} for s in assembled.read_sources
+                ],
+                attachment_reads=[
+                    {"kind": a["kind"], "status": a["status"], "reused": a["reused"],
+                     "pages_shown": len(a["pages_shown"]), "chars_shown": a["chars_shown"]}
+                    for a in assembled.attachment_reads
                 ],
             )
 
@@ -593,6 +605,51 @@ class SaiCore:
             sources.append(source)
         return sources
 
+    def _read_attachments(self, run: SaiRun, request: SaiRequest) -> list:
+        """RUNTIME-CHAT-003B: the attachments on this message, as sources.
+
+        Each id is resolved again here (scope, state), whoever called. Text
+        comes from the snapshot cache when these bytes were already
+        extracted; otherwise it is extracted now, and only then are
+        source.extract.* emitted — the circuit never shows work that did not
+        run in this turn. Events carry kind, status, sizes and timing; never
+        a file name or any of its text.
+        """
+        reads = []
+        for summary in (request.metadata or {}).get("attachments") or []:
+            try:
+                rec = self.attachments.resolve(summary.get("attachment_id"), self.workspace_id)
+            except AttachmentError as exc:
+                reads.append(file_reading.unavailable(summary, exc.code))
+                continue
+            if not self.attachments.readable(rec):
+                reads.append(file_reading.file_read(rec, None, reused=False, image=True))
+                continue
+            snap = self.attachments.cached_snapshot(rec)
+            reused = snap is not None
+            if snap is None:
+                ref = EntityRef(type="source", id=f"extract.{rec.kind}")
+                self._emit_event(run, RuntimeEventType.SOURCE_EXTRACT_STARTED, status="ok", entity_ref=ref,
+                                 kind=rec.kind, size=rec.size)
+                snap = self.attachments.extract(rec)
+                ok = snap.status == "READY"
+                self._emit_event(
+                    run,
+                    RuntimeEventType.SOURCE_EXTRACT_COMPLETED if ok else RuntimeEventType.SOURCE_EXTRACT_FAILED,
+                    status="ok" if ok else "error",
+                    entity_ref=ref,
+                    kind=rec.kind,
+                    extract_status=snap.status,
+                    failure_code=snap.failure_code,
+                    method=snap.method,
+                    chars=len(snap.text),
+                    page_count=snap.page_count,
+                    truncated=snap.truncated,
+                    elapsed_ms=snap.elapsed_ms,
+                )
+            reads.append(file_reading.file_read(rec, snap, reused=reused))
+        return reads
+
     def _finalize(
         self,
         request: SaiRequest,
@@ -756,6 +813,17 @@ class SaiCore:
         # RUNTIME-CHAT-001: provenance stays on knowledge_basis; citations are
         # presentation. Rewrite [S#] → [n], drop fabricated ids, strip leaked
         # [SOURCE | …] so the stored transcript and the UI never show RAG syntax.
+        # RUNTIME-CHAT-003B: a PDF page citation must name the page the
+        # claim's figures are on (conservative; see repoint_page_citations).
+        text, repointed = file_reading.repoint_page_citations(
+            text, list(run.citation_catalog or []),
+            lambda e: self.attachments.material_for(e, self.workspace_id),
+        )
+        if repointed:
+            warnings.append(
+                "re-pointed page citation(s): "
+                + ", ".join(f"{m['from']}(p.{m['page_from']})->{m['to']}(p.{m['page_to']})" for m in repointed[:8])
+            )
         text, citations, rejected_cites = finalize_citations(
             text, list(run.citation_catalog or [])
         )
@@ -853,6 +921,7 @@ class SaiCore:
                     "memory_used": run.memory_used,
                     "citations": citations,
                     "read_sources": run.read_sources,
+                    "attachment_reads": run.attachment_reads,
                 }
             ),
             run=run,
@@ -1131,6 +1200,8 @@ class SaiCore:
                 # RUNTIME-CHAT-002: what was (or could not be) read, so the
                 # message keeps its read receipt after a reload.
                 "read_sources": list(response.metadata.get("read_sources") or []),
+                # RUNTIME-CHAT-003B: the attachment read receipt, kept on reload.
+                "attachment_reads": list(response.metadata.get("attachment_reads") or []),
             },
         )
         thread = self.conversations.update_thread(thread.id)

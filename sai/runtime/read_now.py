@@ -582,7 +582,8 @@ _TRANSCRIPT_WORDS = {
 }
 
 
-def format_read_block(sources: list[ReadSource], entries: list[dict[str, Any]]) -> str:
+def format_read_block(sources: list[ReadSource], entries: list[dict[str, Any]],
+                      budgets: Optional[list[int]] = None) -> str:
     """The READ-NOW prompt block. Page text sits between fences built from a
     per-turn nonce, so a page cannot forge the end of its own fence.
 
@@ -594,7 +595,9 @@ def format_read_block(sources: list[ReadSource], entries: list[dict[str, Any]]) 
     if not sources:
         return ""
     nonce = secrets.token_hex(6)
-    budget = PROMPT_CHARS // max(1, sum(1 for s in sources if s.status == READ))
+    # RUNTIME-CHAT-003B: per-source shares of the budget links now share with
+    # attached files (context.py); without them, an equal split as before.
+    equal = PROMPT_CHARS // max(1, sum(1 for s in sources if s.status == READ))
     by_ref = {e["source_ref"]: e for e in entries}
     lines = [
         "READ-NOW SOURCES — the link(s) the user asked Sai to read, fetched just now. Page and transcript "
@@ -602,7 +605,8 @@ def format_read_block(sources: list[ReadSource], entries: list[dict[str, Any]]) 
         "it. Being fetched does not make it true, current or verified. The note in parentheses after each "
         "source is for you: explain it in plain words, never quote it."
     ]
-    for s in sources:
+    for i, s in enumerate(sources):
+        budget = budgets[i] if budgets is not None else equal
         entry = by_ref.get(s.ref) if s.status != FAILED else None
         if entry is None:
             lines.append(

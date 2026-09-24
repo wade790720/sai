@@ -35,6 +35,11 @@ class RuntimeEventType(str, Enum):
     SOURCE_READ_STARTED = "source.read.started"
     SOURCE_READ_COMPLETED = "source.read.completed"
     SOURCE_READ_FAILED = "source.read.failed"
+    # RUNTIME-CHAT-003B: an attachment's text extracted DURING this run (a
+    # snapshot reused from the cache emits nothing — nothing ran).
+    SOURCE_EXTRACT_STARTED = "source.extract.started"
+    SOURCE_EXTRACT_COMPLETED = "source.extract.completed"
+    SOURCE_EXTRACT_FAILED = "source.extract.failed"
 
 
 @dataclass
@@ -101,4 +106,7 @@ EVENT_TO_STATE: dict[str, str] = {
     RuntimeEventType.SOURCE_READ_STARTED.value: "UNDERSTANDING",
     RuntimeEventType.SOURCE_READ_COMPLETED.value: "UNDERSTANDING",
     RuntimeEventType.SOURCE_READ_FAILED.value: "UNDERSTANDING",
+    RuntimeEventType.SOURCE_EXTRACT_STARTED.value: "UNDERSTANDING",
+    RuntimeEventType.SOURCE_EXTRACT_COMPLETED.value: "UNDERSTANDING",
+    RuntimeEventType.SOURCE_EXTRACT_FAILED.value: "UNDERSTANDING",
 }

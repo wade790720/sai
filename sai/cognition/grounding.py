@@ -80,15 +80,18 @@ def check_support(
     if not materials:
         return None, "no source material was acquired for this pass"
     wanted = str(source_id or "").strip().strip("[]")
-    material = next((m for m in materials if wanted and wanted in (m.id, m.ref)), None)
-    if material is None:
+    # Several materials can share one ref (the pages of one PDF): the quote
+    # may be in any of them.
+    named = [m for m in materials if wanted and wanted in (m.id, m.ref)]
+    if not named:
         return None, f"names no acquired source ({wanted or 'none given'})"
     q = str(quote or "").strip()
     nq = normalize(q)
     if len(nq) < MIN_QUOTE_CHARS or len(q) > MAX_QUOTE_CHARS:
         return None, "no usable supporting quote"
-    if nq not in normalize(material.text):
-        return None, f"the quote is not in {material.id}"
+    material = next((m for m in named if nq in normalize(m.text)), None)
+    if material is None:
+        return None, f"the quote is not in {named[0].id}"
     missing = sorted(figures(claim) - figures(q))
     if missing:
         return None, f"figures not in the quote: {', '.join(missing[:5])}"

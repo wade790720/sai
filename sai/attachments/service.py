@@ -17,7 +17,7 @@ import unicodedata
 from pathlib import Path
 from typing import Any, Callable, Optional
 
-from sai.attachments import sniff
+from sai.attachments import extract, sniff
 from sai.attachments.lifecycle import Lifecycle
 from sai.attachments.models import (
     EXPIRED,
@@ -62,6 +62,9 @@ class AttachmentService:
         self.store = AttachmentStore(persist=persist, root=root)
         self.lifecycle = Lifecycle(self.store, limits)
         self._slots = threading.BoundedSemaphore(limits.concurrent_uploads)
+        # RUNTIME-CHAT-003B: extracted text, keyed by blob + extractor version.
+        self.snapshots = extract.SnapshotStore(lambda: self.store.root)
+        self._pdf_slots = threading.BoundedSemaphore(limits.pdf_workers)
         self._last_lifecycle = 0.0
         if persist or root is not None:
             self._maybe_lifecycle(force=True)  # restart: sweep what a crash left
@@ -200,6 +203,63 @@ class AttachmentService:
         self.store.save(rec)
         self.lifecycle.collect_blobs([rec.sha256])
         return rec
+
+    # -- extraction (RUNTIME-CHAT-003B) --------------------------------------------------
+
+    def readable(self, rec: AttachmentRecord) -> bool:
+        return KINDS[rec.kind][1] in ("text", "pdf")
+
+    def cached_snapshot(self, rec: AttachmentRecord) -> Optional[extract.Snapshot]:
+        """Callers resolve `rec` through resolve() first: scope is checked on
+        the attachment, never on the (shared) snapshot."""
+        return self.snapshots.get(rec.sha256, extract.version_for(rec.kind)) if self.readable(rec) else None
+
+    def extract(self, rec: AttachmentRecord) -> extract.Snapshot:
+        """Extract now. Deterministic outcomes are cached; a timeout or a busy
+        reader is not, so the next use simply tries again (same bytes, same
+        snapshot — retries are idempotent)."""
+        blob = self.store.blob_path(rec.sha256)
+        if KINDS[rec.kind][1] == "pdf":
+            snap = extract.extract_pdf(blob, rec.sha256, self.limits, self._pdf_slots)
+        else:
+            snap = extract.extract_text_file(blob, rec.sha256, rec.kind, self.limits)
+        if snap.status == extract.READY or snap.failure_code in extract.DETERMINISTIC:
+            try:
+                self.snapshots.put(snap)
+            except OSError:
+                pass  # still usable for this turn; extracted again next time
+        return snap
+
+    def receipt(self, rec: AttachmentRecord) -> dict[str, Any]:
+        """The upload/GET view: the handle plus where extraction stands."""
+        if not self.readable(rec):
+            state: dict[str, Any] = {"status": "NOT_APPLICABLE", "reason": "images are not read yet"}
+        else:
+            snap = self.cached_snapshot(rec)
+            state = snap.summary() if snap else {"status": "PENDING"}
+        return {**rec.summary(), "extraction": state}
+
+    def material_for(self, basis: dict[str, Any], workspace_id: str) -> Optional[str]:
+        """KNOWLEDGE-TRUST-002 resolver: exactly the excerpt a turn showed the
+        model, re-read from the immutable snapshot — or None (then nothing
+        can be grounded in it). Scope is checked on the attachment record;
+        an expired attachment's snapshot still resolves within its grace."""
+        rec = self.store.records.get(str(basis.get("attachment_id") or ""))
+        if rec is None or rec.workspace_id != workspace_id:
+            return None
+        snap = self.snapshots.get(rec.sha256, str(basis.get("snapshot_version") or ""))
+        if snap is None or snap.status != extract.READY or snap.text_hash != basis.get("text_hash"):
+            return None
+        parts = []
+        for span in basis.get("spans") or []:
+            try:
+                start, end = int(span[0]), int(span[1])
+            except (TypeError, ValueError, IndexError):
+                return None
+            if not 0 <= start <= end <= len(snap.text):
+                return None
+            parts.append(snap.text[start:end])
+        return "\n…\n".join(parts) or None
 
     # -- housekeeping ------------------------------------------------------------------
 

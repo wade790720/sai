@@ -37,6 +37,17 @@ class AttachmentLimits:
     referenced_ttl_s: int = 30 * 24 * 3600
     blob_budget_bytes: int = 500 * MB
     temp_ttl_s: int = 3600
+    #: RUNTIME-CHAT-003B extraction. The snapshot cap (what is kept of a
+    #: document) is not the prompt budget (what one turn may show a model).
+    pdf_max_pages: int = 200
+    extract_max_chars: int = 200_000
+    pdf_timeout_s: float = 30.0
+    pdf_worker_memory_bytes: int = 768 * MB
+    pdf_workers: int = 2
+    #: A snapshot outlives its blob this long, so a cognition job queued or
+    #: retried after the blob expired still sees exactly what was read.
+    #: ponytail: bounded grace, not reference counting — 003E pins what Knowledge cites.
+    snapshot_grace_s: int = 7 * 24 * 3600
 
 
 LIMITS = AttachmentLimits()
