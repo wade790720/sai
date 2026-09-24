@@ -101,6 +101,16 @@ class ConversationMessage:
     def to_safe_dict(self) -> dict[str, Any]:
         return scrub_secrets(asdict(self))
 
+    def to_public_dict(self) -> dict[str, Any]:
+        """What leaves the runtime: the stored row minus runtime-only keys."""
+        data = self.to_safe_dict()
+        data["metadata"] = {k: v for k, v in data["metadata"].items() if k not in PRIVATE_METADATA}
+        return data
+
+
+#: RUNTIME-DURABILITY-001: kept on the message for reconciliation, never served.
+PRIVATE_METADATA = frozenset({"turn_fingerprint", "post_turn_basis"})
+
 
 def derive_title(first_user_message: str) -> str:
     """Deterministic, no model call (PHASE2-FOUNDATION-001 A4)."""
@@ -167,6 +177,9 @@ class ConversationStore:
         self._thread_order: list[str] = []
         self._messages: dict[str, ConversationMessage] = {}
         self._by_thread: dict[str, list[str]] = defaultdict(list)
+        # RUNTIME-DURABILITY-001: (workspace, client_turn_id) -> the messages of
+        # that logical turn, rebuilt from the transcript itself on load.
+        self._by_turn: dict[tuple[str, str], list[str]] = defaultdict(list)
         self._load_stats = {"threads": 0, "messages": 0, "skipped_lines": 0}
         if self._persist:
             self._load_existing()
@@ -204,6 +217,7 @@ class ConversationStore:
                     continue  # idempotent reload
                 self._messages[message.id] = message
                 self._by_thread[message.thread_id].append(message.id)
+                self._index_turn(message)
             self._load_stats = {
                 "threads": len(self._threads),
                 "messages": len(self._messages),
@@ -316,7 +330,18 @@ class ConversationStore:
         with self._lock:
             self._messages[message.id] = message
             self._by_thread[thread_id].append(message.id)
+            self._index_turn(message)
         return message
+
+    def _index_turn(self, message: ConversationMessage) -> None:
+        key = message.metadata.get("client_turn_id")
+        if key:
+            self._by_turn[(message.workspace_id, str(key))].append(message.id)
+
+    def turn_messages(self, workspace_id: str, client_turn_id: str) -> list[ConversationMessage]:
+        """Every message stamped with this idempotency key in this workspace."""
+        with self._lock:
+            return [self._messages[i] for i in self._by_turn.get((workspace_id, client_turn_id), [])]
 
     def list_messages(
         self,

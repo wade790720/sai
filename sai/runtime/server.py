@@ -18,7 +18,7 @@ from urllib.parse import unquote
 
 from sai.attachments import AttachmentError
 from sai.models.model_catalog import ModelCatalog
-from sai.runtime import http_input
+from sai.runtime import http_input, turns
 from typing import Any, Optional
 from urllib.parse import parse_qs, urlparse
 
@@ -421,6 +421,19 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
 
         if path.startswith("/v1/attachments/") and path.endswith("/preview"):
             self._attachment_preview(core, path[len("/v1/attachments/"):-len("/preview")])
+            return
+
+        if path.startswith("/v1/turns/"):
+            # RUNTIME-DURABILITY-001: where one logical send stands — the
+            # authoritative answer to "did my message arrive?". Unknown, foreign
+            # or malformed keys are all simply not found.
+            key = path[len("/v1/turns/"):]
+            thread = (qs.get("thread_id") or [None])[0]
+            status = core.turn_status(key, thread) if turns.valid_client_turn_id(key) else None
+            if status is None:
+                self._json(404, {"ok": False, "error": "turn_not_found"})
+            else:
+                self._json(200, {"ok": True, "turn": status})
             return
 
         if path.startswith("/v1/attachments/"):
@@ -1011,6 +1024,12 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
                 ]
             thread_id = data.get("thread_id")
             thread_payload = None
+            # RUNTIME-DURABILITY-001: one key per intentional send, reused on retry.
+            client_turn_id = data.get("client_turn_id")
+            if client_turn_id is not None and not turns.valid_client_turn_id(client_turn_id):
+                self._json(400, {"ok": False, "error": "invalid_client_turn_id",
+                                 "message": "client_turn_id must be 8-64 characters of A-Z a-z 0-9 _ -"})
+                return
             try:
                 # WORLD-001E.2: the answer returns as soon as it exists —
                 # Growth/Personal World/Domain formation run as a durable
@@ -1018,16 +1037,20 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
                 # carries metadata.cognition={job_id, status} in place of
                 # the old synchronous metadata.growth/.world/.domain_formation.
                 resp, thread_payload = core.chat(
-                    req, thread_id=str(thread_id) if thread_id else None, async_cognition=True
+                    req, thread_id=str(thread_id) if thread_id else None, async_cognition=True,
+                    client_turn_id=client_turn_id, attachment_records=attachments or None,
                 )
-                if attachments:
-                    core.attachments.mark_referenced(attachments, thread_payload["id"])
             except KeyError:
                 self._json(404, {"ok": False, "error": "thread_not_found"})
+                return
+            except turns.TurnConflict as exc:
+                self._json(exc.status, exc.payload())
                 return
             except PersistenceError as exc:
                 self._json(500, {"ok": False, "error": str(exc), "durable": False})
                 return
+            turn = resp.metadata.get("turn")
+            replayed = bool(turn and turn.get("replayed"))
             self._json(
                 200,
                 {
@@ -1035,7 +1058,10 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
                     "ok": resp.status != "error",
                     "response": resp.to_safe_dict(),
                     "run_summary": core.run_summary(resp.run_id),
-                    "events": core.get_events_for_run(resp.run_id),
+                    # A replayed turn ran nothing now: its old events are not
+                    # handed back as if they had just happened.
+                    "events": [] if replayed else core.get_events_for_run(resp.run_id),
+                    "turn": turn,
                 },
             )
             return

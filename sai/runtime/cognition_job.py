@@ -170,6 +170,7 @@ class CognitionJobStore:
 
     def __init__(self, *, persist: bool = True, persist_dir: Optional[Path] = None) -> None:
         self._lock = threading.Lock()
+        self._enqueue_lock = threading.Lock()
         self._persist = persist
         self._persist_dir = persist_dir
         self._current: dict[str, CognitionJob] = {}
@@ -266,20 +267,23 @@ class CognitionJobStore:
         knowledge_basis: Optional[list[dict[str, Any]]] = None,
     ) -> CognitionJob:
         """Idempotent: a second enqueue() for the SAME run_id returns the
-        existing job untouched rather than creating a duplicate."""
-        existing = self.get_for_run(run_id, workspace_id=workspace_id)
-        if existing is not None:
-            return existing
-        job = CognitionJob(
-            run_id=run_id,
-            thread_id=thread_id,
-            workspace_id=workspace_id,
-            universe_id=universe_id,
-            user_text=user_text,
-            assistant_text=assistant_text,
-            knowledge_basis=list(knowledge_basis or []),
-        )
-        return self._append_and_index(job)
+        existing job untouched rather than creating a duplicate. The check and
+        the append are one step (RUNTIME-DURABILITY-001): two concurrent
+        retries of one turn cannot both see "no job" and write two."""
+        with self._enqueue_lock:
+            existing = self.get_for_run(run_id, workspace_id=workspace_id)
+            if existing is not None:
+                return existing
+            job = CognitionJob(
+                run_id=run_id,
+                thread_id=thread_id,
+                workspace_id=workspace_id,
+                universe_id=universe_id,
+                user_text=user_text,
+                assistant_text=assistant_text,
+                knowledge_basis=list(knowledge_basis or []),
+            )
+            return self._append_and_index(job)
 
     def list_recent(self, *, workspace_id: Optional[str] = None, limit: int = 20) -> list[CognitionJob]:
         with self._lock:

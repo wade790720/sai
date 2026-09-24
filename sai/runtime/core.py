@@ -6,6 +6,7 @@ import os
 import time
 from typing import Any, Callable, Optional
 
+from sai.errors import PersistenceError
 from sai.cognition.universe import universe_id_for_workspace
 from sai.models.routing import ModelRouter
 from sai.models.schema import DEFAULT_MAX_OUTPUT_TOKENS, ModelRequest, ModelResponse
@@ -22,6 +23,7 @@ from sai.runtime.domain_signal import DomainSignalStore
 from sai.runtime.domain_candidate import DomainCandidateStore
 from sai.runtime.domain_placement import DomainPlacementStore
 from sai.runtime.domain_formation import DomainFormationService
+from sai.runtime import turns
 from sai.runtime.cognition_job import CognitionJobStore
 from sai.runtime.cognition_worker import CognitionWorker
 from sai.runtime.world_graph import PersonalWorldGraphService
@@ -1170,14 +1172,16 @@ class SaiCore:
             return None
         return thread
 
-    def _sync_session_to_thread(self, thread_id: str) -> None:
+    def _sync_session_to_thread(self, thread_id: str, *, exclude_message_id: Optional[str] = None) -> None:
         """Rebuild the bounded ConversationSession from a thread's recent tail.
 
         The visible transcript may be arbitrarily long; the model's active
         context stays bounded by ConversationSession.max_turns. Only the tail
         is replayed — never the whole lifetime of the thread.
         """
-        if self.active_thread_id == thread_id:
+        # A resumed turn (RUNTIME-DURABILITY-001) rebuilds without its own
+        # already-saved user message, which handle() adds back exactly once.
+        if self.active_thread_id == thread_id and exclude_message_id is None:
             return
         session = self._sessions.get(thread_id)
         if session is None:
@@ -1188,6 +1192,8 @@ class SaiCore:
             thread_id, workspace_id=self.workspace_id, limit=session.max_turns
         )
         for message in recent:
+            if message.id == exclude_message_id:
+                continue
             role = "user" if message.role == MessageRole.USER.value else "assistant"
             session.append(role, message.content, run_id=message.run_id)
         # Rebinding (not mutating) is what keeps an in-flight request's own
@@ -1201,6 +1207,8 @@ class SaiCore:
         *,
         thread_id: Optional[str] = None,
         async_cognition: bool = False,
+        client_turn_id: Optional[str] = None,
+        attachment_records: Optional[list[Any]] = None,
     ) -> tuple[SaiResponse, dict[str, Any]]:
         """Run one turn inside a persistent thread.
 
@@ -1219,7 +1227,47 @@ class SaiCore:
         then carries {job_id, status} instead of {growth, world,
         domain_formation}; a background CognitionWorker (started once at
         server startup, not per-request) processes the queue.
+
+        RUNTIME-DURABILITY-001: with `client_turn_id`, every retry of the same
+        send converges on one logical turn (sai.runtime.turns): an answer
+        already saved is replayed with no model call and no new messages; a
+        saved user message without an answer is resumed, never re-appended; a
+        missing cognition job is enqueued once. A different payload under the
+        same key raises TurnConflict. Without a key: exactly the old behavior.
         """
+        if thread_id and self._visible_thread(thread_id) is None:
+            raise KeyError(thread_id)
+        if not client_turn_id:
+            return self._run_turn(request, thread_id=thread_id, async_cognition=async_cognition,
+                                  attachment_records=attachment_records)
+        fp = turns.fingerprint(request)
+        with turns.turn_lock(self.workspace_id, client_turn_id):
+            user, assistant = turns.find_turn(self.conversations, self.workspace_id, client_turn_id, thread_id)
+            if user is None:
+                key = {"client_turn_id": client_turn_id, "turn_id": turns.new_turn_id(),
+                       "turn_fingerprint": fp, "turn_new_thread": not thread_id}
+                return self._run_turn(request, thread_id=thread_id, async_cognition=async_cognition,
+                                      attachment_records=attachment_records, key=key)
+            if user.metadata.get("turn_fingerprint") != fp:
+                raise turns.TurnConflict()
+            if self._visible_thread(user.thread_id) is None:
+                raise KeyError(user.thread_id)  # the turn's thread was deleted since
+            if assistant is None:
+                return self._run_turn(request, thread_id=user.thread_id, async_cognition=async_cognition,
+                                      attachment_records=attachment_records, resume=user)
+            return self._replay_turn(user, assistant, async_cognition=async_cognition,
+                                     attachment_records=attachment_records)
+
+    def _run_turn(
+        self,
+        request: SaiRequest,
+        *,
+        thread_id: Optional[str],
+        async_cognition: bool,
+        attachment_records: Optional[list[Any]] = None,
+        key: Optional[dict[str, Any]] = None,
+        resume: Optional[Any] = None,
+    ) -> tuple[SaiResponse, dict[str, Any]]:
         if thread_id:
             thread = self._visible_thread(thread_id)
             if thread is None:
@@ -1229,20 +1277,29 @@ class SaiCore:
                 workspace_id=self.workspace_id, title=derive_title(request.input)
             )
 
-        self._sync_session_to_thread(thread.id)
-        attachments = (request.metadata or {}).get("attachments") or []
-        self.conversations.append_message(
-            thread_id=thread.id,
-            role=MessageRole.USER.value,
-            content=request.input,
-            workspace_id=self.workspace_id,
-            # RUNTIME-CHAT-003A: safe summaries only — no bytes, no paths.
-            metadata={"attachments": attachments} if attachments else None,
-        )
+        if resume is not None:
+            user = resume
+            key = {k: user.metadata.get(k) for k in ("client_turn_id", "turn_id")}
+            self._sync_session_to_thread(thread.id, exclude_message_id=user.id)
+        else:
+            self._sync_session_to_thread(thread.id)
+            attachments = (request.metadata or {}).get("attachments") or []
+            user = self.conversations.append_message(
+                thread_id=thread.id,
+                role=MessageRole.USER.value,
+                content=request.input,
+                workspace_id=self.workspace_id,
+                # RUNTIME-CHAT-003A: safe summaries only — no bytes, no paths.
+                metadata={**({"attachments": attachments} if attachments else {}), **(key or {})},
+            )
+        if attachment_records:
+            # The saved user message references them now; idempotent on resume/replay.
+            self.attachments.mark_referenced(attachment_records, thread.id)
 
         response = self.handle(request)
 
-        self.conversations.append_message(
+        async_post = async_cognition and response.status != "error"
+        assistant = self.conversations.append_message(
             thread_id=thread.id,
             role=MessageRole.ASSISTANT.value,
             content=response.text,
@@ -1257,22 +1314,39 @@ class SaiCore:
                 "read_sources": list(response.metadata.get("read_sources") or []),
                 # RUNTIME-CHAT-003B: the attachment read receipt, kept on reload.
                 "attachment_reads": list(response.metadata.get("attachment_reads") or []),
+                # RUNTIME-DURABILITY-001: the turn's key, and what a later retry
+                # needs to enqueue a missing job with the same inputs (never served).
+                **({"client_turn_id": key["client_turn_id"], "turn_id": key["turn_id"]} if key else {}),
+                "post_turn": "async" if async_post else "inline",
+                **({"post_turn_basis": list(response.metadata.get("knowledge_basis") or [])}
+                   if key and async_post else {}),
             },
         )
-        thread = self.conversations.update_thread(thread.id)
+        # From here on the answer is durable: nothing below may turn it into
+        # "the send failed" (audit H5).
+        try:
+            thread = self.conversations.update_thread(thread.id)
+        except PersistenceError:
+            pass  # only updated_at; the transcript itself is written
 
+        job = None
+        enqueue_failed = False
         if response.status != "error":
             if async_cognition:
-                job = self.cognition_jobs.enqueue(
-                    run_id=response.run_id,
-                    thread_id=thread.id,
-                    workspace_id=self.workspace_id,
-                    universe_id=universe_id_for_workspace(self.workspace_id),
-                    user_text=request.input,
-                    assistant_text=response.text,
-                    knowledge_basis=response.metadata.get("knowledge_basis") or [],
-                )
-                response.metadata["cognition"] = {"job_id": job.id, "status": job.status}
+                try:
+                    job = self.cognition_jobs.enqueue(
+                        run_id=response.run_id,
+                        thread_id=thread.id,
+                        workspace_id=self.workspace_id,
+                        universe_id=universe_id_for_workspace(self.workspace_id),
+                        user_text=request.input,
+                        assistant_text=response.text,
+                        knowledge_basis=response.metadata.get("knowledge_basis") or [],
+                    )
+                    response.metadata["cognition"] = {"job_id": job.id, "status": job.status}
+                except PersistenceError:
+                    enqueue_failed = True
+                    response.metadata["cognition"] = {"job_id": None, "status": "ENQUEUE_FAILED"}
             else:
                 cognition = self.run_post_turn_cognition(
                     thread_id=thread.id,
@@ -1283,7 +1357,66 @@ class SaiCore:
                 )
                 response.metadata.update(cognition)
 
+        if key:
+            response.metadata["turn"] = turns.turn_view(user, assistant, job, replayed=False,
+                                                        enqueue_failed=enqueue_failed)
         return response, thread.to_safe_dict()
+
+    def _replay_turn(
+        self, user: Any, assistant: Any, *, async_cognition: bool, attachment_records: Optional[list[Any]] = None
+    ) -> tuple[SaiResponse, dict[str, Any]]:
+        """The saved answer, as it was — no model call, no new message, no
+        runtime events (nothing ran). Only a missing cognition job is made up."""
+        thread = self._visible_thread(user.thread_id)
+        if attachment_records:
+            self.attachments.mark_referenced(attachment_records, thread.id)
+        md = assistant.metadata
+        tracked = md.get("post_turn") == "async" and md.get("status") != "error"
+        job = None
+        reused = False
+        enqueue_failed = False
+        if tracked:
+            job = self.cognition_jobs.get_for_run(assistant.run_id, workspace_id=self.workspace_id)
+            reused = job is not None
+            if job is None and async_cognition:
+                try:
+                    job = self.cognition_jobs.enqueue(
+                        run_id=assistant.run_id,
+                        thread_id=thread.id,
+                        workspace_id=self.workspace_id,
+                        universe_id=universe_id_for_workspace(self.workspace_id),
+                        user_text=user.content,
+                        assistant_text=assistant.content,
+                        knowledge_basis=list(md.get("post_turn_basis") or []),
+                    )
+                except PersistenceError:
+                    enqueue_failed = True
+        metadata: dict[str, Any] = {
+            "truncated": bool(md.get("truncated")),
+            "citations": list(md.get("citations") or []),
+            "read_sources": list(md.get("read_sources") or []),
+            "attachment_reads": list(md.get("attachment_reads") or []),
+            "turn": turns.turn_view(user, assistant, job, replayed=True, job_reused=reused,
+                                    enqueue_failed=enqueue_failed),
+        }
+        if tracked:
+            metadata["cognition"] = {"job_id": job.id if job else None,
+                                     "status": job.status if job else "ENQUEUE_FAILED"}
+        response = SaiResponse(run_id=assistant.run_id or "", text=assistant.content,
+                               status=str(md.get("status") or "ok"), metadata=metadata)
+        return response, thread.to_safe_dict()
+
+    def turn_status(self, client_turn_id: str, thread_id: Optional[str] = None) -> Optional[dict[str, Any]]:
+        """Read-only: where one logical turn stands (None if unknown here)."""
+        if thread_id and self._visible_thread(thread_id) is None:
+            return None
+        user, assistant = turns.find_turn(self.conversations, self.workspace_id, client_turn_id, thread_id)
+        if user is None or self._visible_thread(user.thread_id) is None:
+            return None
+        job = None
+        if assistant is not None and assistant.run_id:
+            job = self.cognition_jobs.get_for_run(assistant.run_id, workspace_id=self.workspace_id)
+        return turns.turn_view(user, assistant, job, replayed=False)
 
     def run_post_turn_cognition(
         self,
@@ -1427,7 +1560,7 @@ class SaiCore:
         }
         if include_messages:
             payload["messages"] = [
-                m.to_safe_dict()
+                m.to_public_dict()
                 for m in self.conversations.list_messages(thread_id, workspace_id=self.workspace_id)
             ]
         return payload
@@ -1439,7 +1572,7 @@ class SaiCore:
         if thread is None:
             return None
         return [
-            m.to_safe_dict()
+            m.to_public_dict()
             for m in self.conversations.list_messages(
                 thread_id, workspace_id=self.workspace_id, limit=limit
             )
