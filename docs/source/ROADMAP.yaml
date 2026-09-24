@@ -241,7 +241,7 @@ batches:
         status: done
       - task_id: RUNTIME-CHAT-003B
         title: Document extraction & attachment source snapshots (TXT / MD / text PDF)
-        status: done  # privacy gate (SEC-SOURCE-PATH-001) + test attribution + cross-page citation check verified; awaiting product review
+        status: done  # FINAL PASS: privacy gate, page attribution (page-specific support required, locator persisted) — awaiting product review
       - task_id: RUNTIME-CHAT-003C
         title: Vision extraction & provider capability routing
         status: done  # live-verified on qwen3-vl-plus (+ declared Groq fallback); awaiting product review
