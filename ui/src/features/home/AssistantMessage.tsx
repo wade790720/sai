@@ -130,6 +130,10 @@ export function AssistantMessage({
           on next visit, is where the actual result shows up). */}
       {cognitionStatus === 'PENDING' || cognitionStatus === 'RUNNING' ? (
         <p className="sai-msg__cognition-status">{t('cognition.updating')}</p>
+      ) : (cognitionStatus as string) === 'ENQUEUE_FAILED' ? (
+        // RUNTIME-DURABILITY-001: the answer is saved; only its background
+        // job is not queued yet (a same-id retry adds it).
+        <p className="sai-msg__cognition-status">{t('cognition.notQueued')}</p>
       ) : cognitionStatus === 'FAILED' ? (
         <p className="sai-msg__cognition-status sai-msg__cognition-status--failed">
           {t('cognition.failed')}

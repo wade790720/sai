@@ -109,12 +109,14 @@ function DeliveryBanner({ api }: { api: AttachmentsApi }) {
             ? t('attachments.delivery.checking')
             : d.kind === 'not_delivered'
               ? t('attachments.delivery.notDelivered')
-              : t('attachments.delivery.unknown')}
+              : d.kind === 'unanswered'
+                ? t('attachments.delivery.unanswered')
+                : t('attachments.delivery.unknown')}
       </span>
       {d.kind === 'unknown' && api.onReconcile && (
         <button type="button" className="sai-att__link" onClick={api.onReconcile}>{t('attachments.delivery.check')}</button>
       )}
-      {(d.kind === 'not_delivered' || d.kind === 'failed') && api.onResend && (
+      {(d.kind === 'not_delivered' || d.kind === 'failed' || d.kind === 'unanswered') && api.onResend && (
         <button type="button" className="sai-att__link" onClick={api.onResend}>{t('attachments.delivery.resend')}</button>
       )}
     </div>

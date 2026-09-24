@@ -69,6 +69,24 @@ export type RuntimeChatResponse = {
   }
   events?: RuntimeEvent[]
   run_summary?: Record<string, unknown>
+  /** RUNTIME-DURABILITY-001: present when the send carried a client_turn_id. */
+  turn?: TurnState
+}
+
+/** Where one logical send stands (RUNTIME-DURABILITY-001) — ids and states only. */
+export type TurnState = {
+  client_turn_id: string
+  turn_id: string
+  thread_id: string
+  user_message_id: string
+  assistant_message_id: string | null
+  run_id: string | null
+  state: 'USER_PERSISTED' | 'POST_TURN_PENDING' | 'POST_TURN_FAILED' | 'COMPLETE'
+  post_turn_status: 'not_started' | 'not_applicable' | 'queued' | 'running' | 'succeeded' | 'failed' | 'missing' | 'enqueue_failed'
+  reconciliation_needed: boolean
+  cognition_job_id: string | null
+  cognition_job_reused: boolean
+  replayed: boolean
 }
 
 /** A runtime answer that was not 2xx. `status` and the runtime's stable
@@ -137,6 +155,8 @@ export async function runtimeChat(
     attachment_ids?: string[]
     /** RUNTIME-CHAT-003D: the image routes the person approved for this turn. */
     vision_consent?: EgressRoute[]
+    /** RUNTIME-DURABILITY-001: one id per intentional send, reused only to retry that send. */
+    client_turn_id?: string
   },
 ): Promise<RuntimeChatResponse> {
   const metadata = { ...(opts?.metadata || {}) }
@@ -152,9 +172,17 @@ export async function runtimeChat(
       thread_id: opts?.thread_id,
       attachment_ids: opts?.attachment_ids?.length ? opts.attachment_ids : undefined,
       vision_consent: opts?.vision_consent,
+      client_turn_id: opts?.client_turn_id,
       metadata,
     }),
   })
+}
+
+/** RUNTIME-DURABILITY-001: the runtime's own answer to "did my send arrive?".
+ *  Throws RuntimeHttpError 404 when it did not (in this thread's scope). */
+export async function runtimeTurn(clientTurnId: string, threadId?: string | null): Promise<TurnState> {
+  const q = threadId ? `?thread_id=${encodeURIComponent(threadId)}` : ''
+  return (await fetchJson<{ turn: TurnState }>(`/v1/turns/${encodeURIComponent(clientTurnId)}${q}`)).turn
 }
 
 /* --- attachments (RUNTIME-CHAT-003A/003D) -------------------------------- */

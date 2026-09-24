@@ -89,7 +89,8 @@
   },
   "cognition": {
     "updating": "Updating your world…",
-    "failed": "World update failed — will retry later"
+    "failed": "World update failed — will retry later",
+    "notQueued": "The answer is saved; its background update is not queued yet and will be retried."
   },
   "circuit": {
     "title": "This turn",
@@ -227,9 +228,10 @@
       "failed": "Not sent: {{reason}}. Your draft and attachments are still here.",
       "unknown": "Delivery unconfirmed: it may or may not have been sent.",
       "checking": "Checking with Sai whether this message was saved…",
-      "notDelivered": "Checked: this message was not sent. Your draft and attachments are still here.",
+      "notDelivered": "Sai has not received this message yet. Sending again is safe — the same message is never saved twice. Your draft and attachments are still here.",
       "check": "Check again",
-      "resend": "Send again"
+      "resend": "Send again",
+      "unanswered": "Your message arrived but has no answer yet. Sending again continues it — nothing is duplicated."
     },
     "announce": {
       "added": "Added {{count}} attachments, {{rejected}} rejected",

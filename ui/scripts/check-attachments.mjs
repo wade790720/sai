@@ -78,4 +78,15 @@ assert.equal(m.uploadRetryable({ status: 415 }), false)
 assert.equal(m.uploadRetryable({ status: 429 }), true)
 assert.equal(m.uploadRetryable(new TypeError('Failed to fetch')), true)
 
+// RUNTIME-DURABILITY-001: a retry of the same send keeps its client_turn_id;
+// any change the person made is a new send with a new id.
+const base = { text: 'hi', threadId: 't1', attachmentIds: ['a', 'b'], consent: undefined }
+const s1 = m.pendingSend(null, base)
+assert.match(s1.key, /^[A-Za-z0-9][A-Za-z0-9_-]{7,63}$/)
+assert.equal(m.pendingSend(s1, { ...base, attachmentIds: ['b', 'a'] }).key, s1.key) // order is not a change
+for (const change of [{ text: 'hi!' }, { threadId: 't2' }, { attachmentIds: ['a'] }, { consent: [route('qwen', 'dash')] }]) {
+  assert.notEqual(m.pendingSend(s1, { ...base, ...change }).key, s1.key)
+}
+assert.notEqual(m.pendingSend(null, base).key, s1.key) // after success the slot is cleared: a new send
+
 console.log('attachment composer checks passed')

@@ -51,6 +51,8 @@ export type DeliveryState =
   | { kind: 'unknown' }
   | { kind: 'checking' }
   | { kind: 'not_delivered' }
+  /** RUNTIME-DURABILITY-001: the runtime has the message but no answer yet. */
+  | { kind: 'unanswered' }
 
 export type AttachmentsApi = {
   chips: Chip[]

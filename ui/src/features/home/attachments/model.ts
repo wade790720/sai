@@ -177,3 +177,26 @@ export function uploadRetryable(err: unknown): boolean {
   const status = (err as { status?: number } | null)?.status
   return typeof status !== 'number' || status === 429 || status >= 500
 }
+
+/** RUNTIME-DURABILITY-001: one unfinished send and the id that names it. */
+export type PendingSend = {
+  key: string
+  text: string
+  threadId: string | null
+  attachmentIds: string[]
+  consent: EgressRoute[] | undefined
+}
+
+/** The same send again keeps its id; anything the person changed is a new send. */
+export function pendingSend(
+  prev: PendingSend | null,
+  next: Omit<PendingSend, 'key'>,
+): PendingSend {
+  const same =
+    prev !== null &&
+    prev.text === next.text &&
+    prev.threadId === next.threadId &&
+    [...prev.attachmentIds].sort().join() === [...next.attachmentIds].sort().join() &&
+    JSON.stringify(prev.consent ?? null) === JSON.stringify(next.consent ?? null)
+  return { ...next, key: same ? prev.key : crypto.randomUUID() }
+}

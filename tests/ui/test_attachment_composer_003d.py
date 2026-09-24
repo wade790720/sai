@@ -143,3 +143,11 @@ def test_reattach_hides_only_when_the_runtime_says_gone():
     hook = _src(ATT / "useAttachments.tsx")
     body = hook[hook.index("const reattach = useCallback"):hook.index("const markSent")]
     assert "err instanceof RuntimeHttpError) break" in body and "return 'retry'" in body
+
+
+def test_reconcile_uses_the_runtime_turn_not_text_matching():
+    # RUNTIME-DURABILITY-001: the send's own client_turn_id decides, not "same text, recent"
+    home = _src(HOME / "SaiHome.tsx")
+    body = home[home.index("const reconcile = useCallback"):home.index("reconcileRef.current = () => void reconcile()")]
+    assert "runtimeTurn(sent.key, sent.threadId)" in body and "m.content === sent.text" not in body
+    assert "client_turn_id: sent.key" in home and "pendingSend(lastSend.current" in home

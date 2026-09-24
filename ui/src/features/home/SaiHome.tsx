@@ -20,6 +20,7 @@ import {
   runtimeDeleteThread,
   runtimeGetThread,
   runtimeListThreads,
+  runtimeTurn,
   RuntimeHttpError,
   runtimeOpenThread,
   runtimeRenameThread,
@@ -28,7 +29,7 @@ import {
 } from '../../lib/runtimeApi'
 import { getRuntimeReachability } from '../../lib/runtimeConnection'
 import { ConversationComposer } from './ConversationComposer'
-import { classifySendFailure } from './attachments/model'
+import { classifySendFailure, pendingSend, type PendingSend } from './attachments/model'
 import { AttachmentsProvider, useAttachmentsState } from './attachments/useAttachments'
 import { ConversationSurface } from './ConversationSurface'
 import type { ConversationMode } from './conversationMode'
@@ -87,6 +88,19 @@ function runtimeUnreachableCopy(t: (key: string) => string): string {
  * repositions the Core, and never touches the thread, the transcript, or the
  * model's bounded session.
  */
+const chatOpts = (sent: PendingSend) => ({
+  thread_id: sent.threadId ?? undefined,
+  attachment_ids: sent.attachmentIds,
+  vision_consent: sent.consent,
+  client_turn_id: sent.key,
+})
+
+/** Same id, same payload: the runtime can only replay the saved answer and
+ *  enqueue its missing background job. Best effort — the turn status says the rest. */
+function finishPostTurn(sent: PendingSend) {
+  void runtimeChat(sent.text, chatOpts(sent)).catch(() => undefined)
+}
+
 export function SaiHome() {
   const { t, i18n } = useTranslation('home')
   const location = useLocation()
@@ -122,7 +136,10 @@ export function SaiHome() {
   // in memory, to reconcile an outcome the network left unknown.
   // Synchronous: two Enters in one tick both see reasoning === false.
   const inFlight = useRef(false)
-  const lastSend = useRef<{ text: string; threadId: string | null; at: number } | null>(null)
+  // RUNTIME-DURABILITY-001: the unfinished send and its client_turn_id. A retry
+  // of exactly this send reuses the id, so the runtime returns what it already
+  // has instead of saving a second turn; any change makes it a new send.
+  const lastSend = useRef<PendingSend | null>(null)
   const submitRef = useRef<() => void>(() => undefined)
   const reconcileRef = useRef<() => void>(() => undefined)
   const announce = useCallback((key: string, vars?: Record<string, unknown>) => t(key, vars ?? {}), [t])
@@ -219,6 +236,8 @@ export function SaiHome() {
     inFlight.current = true
     const attachmentIds = attachments.ids
     const consent = attachments.consentPayload()
+    const sent = pendingSend(lastSend.current, { text, threadId, attachmentIds, consent })
+    lastSend.current = sent
     const sentAttachments = attachments.chips
       .filter((c) => c.status === 'uploaded' && c.receipt)
       .map((c) => ({ attachment_id: c.receipt!.attachment_id, display_name: c.receipt!.display_name, kind: c.receipt!.kind, size: c.receipt!.size }))
@@ -256,16 +275,14 @@ export function SaiHome() {
     })
 
     try {
-      lastSend.current = { text, threadId, at: Date.now() - 5000 }
-      const result = await runtimeChat(text, {
-        thread_id: threadId ?? undefined,
-        attachment_ids: attachmentIds,
-        vision_consent: consent,
-      })
+      const result = await runtimeChat(text, chatOpts(sent))
       // Sent: the uploads now belong to the message (the runtime marks them
       // REFERENCED), so they leave the composer.
       attachments.markSent()
       lastSend.current = null
+      // The answer is saved but its background job is not: one same-id call
+      // lets the runtime add just the job (it cannot answer or save twice).
+      if (result.turn?.reconciliation_needed && result.turn.assistant_message_id) finishPostTurn(sent)
 
       // Superseded by a newer request, or the user left this conversation
       // while it was in flight. The turn is already durable on the backend
@@ -319,9 +336,8 @@ export function SaiHome() {
     } catch (err) {
       // RUNTIME-CHAT-003D: a 4xx is a definite refusal — nothing was recorded,
       // the draft and uploads come back as they were. Anything else (no answer,
-      // a 5xx) is UNKNOWN: the turn may already be saved, so it is reconciled
-      // against the thread, never blindly resent (no idempotent turn key yet —
-      // RUNTIME-DURABILITY-001).
+      // a 5xx) is UNKNOWN: the turn may already be saved, so the runtime is
+      // asked (RUNTIME-DURABILITY-001: by client_turn_id), never resent on its own.
       setInput((prev) => prev || text)
       setMessages((prev) => prev.filter((m) => m.id !== optimisticId))
       if (classifySendFailure(err) === 'definite') {
@@ -346,37 +362,35 @@ export function SaiHome() {
     submitRef.current = () => void submit()
   }, [submit])
 
-  /** RUNTIME-CHAT-003D: after an unknown outcome, look at what the runtime
-   *  actually saved before offering to send again. */
+  /** After an unknown outcome, ask the runtime what it saved under this send's
+   *  client_turn_id (RUNTIME-DURABILITY-001) before offering to send again. */
   const reconcile = useCallback(async () => {
     const sent = lastSend.current
     if (!sent) return
     attachments.setDelivery({ kind: 'checking' })
     try {
-      let tid = sent.threadId
-      if (!tid) tid = (await runtimeListThreads(5))[0]?.id ?? null
-      const detail = tid ? await runtimeGetThread(tid) : null
-      const msgs = (detail?.messages ?? []) as StreamMessage[]
-      const saved = [...msgs].reverse().find(
-        (m) => m.role === 'USER' && m.content === sent.text && Date.parse(m.created_at) >= sent.at - 60_000,
-      )
-      if (detail && saved) {
-        // It was delivered: show the saved turn, drop the draft, keep nothing pending.
-        setThreadId(detail.id)
-        setThreadTitle(detail.title ?? '')
-        rememberThreadId(detail.id)
-        setMessages(msgs)
-        setInput((prev) => (prev === sent.text ? '' : prev))
-        setError(null)
-        attachments.markSent()
-        attachments.setDelivery(null)
-        lastSend.current = null
-        void refreshThreads()
+      const turn = await runtimeTurn(sent.key, sent.threadId)
+      if (turn.state === 'USER_PERSISTED') {
+        // Arrived, never answered: resending the same id resumes the answer.
+        attachments.setDelivery({ kind: 'unanswered' })
         return
       }
-      attachments.setDelivery({ kind: 'not_delivered' })
-    } catch {
-      attachments.setDelivery({ kind: 'unknown' })
+      const detail = await runtimeGetThread(turn.thread_id)
+      // It was delivered and answered: show the saved turn, drop the draft.
+      setThreadId(detail.id)
+      setThreadTitle(detail.title ?? '')
+      rememberThreadId(detail.id)
+      setMessages((detail.messages ?? []) as StreamMessage[])
+      setInput((prev) => (prev === sent.text ? '' : prev))
+      setError(null)
+      attachments.markSent()
+      attachments.setDelivery(null)
+      lastSend.current = null
+      if (turn.reconciliation_needed) finishPostTurn(sent)
+      void refreshThreads()
+    } catch (err) {
+      const notFound = err instanceof RuntimeHttpError && err.status === 404
+      attachments.setDelivery({ kind: notFound ? 'not_delivered' : 'unknown' })
     }
   }, [attachments, refreshThreads])
   useEffect(() => {
