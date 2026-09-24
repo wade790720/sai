@@ -1835,3 +1835,33 @@ internal_label_guard:
   rule: "finalize_citations -> strip_internal_syntax removes, besides the piped '[TYPE | …]' form, bare or tagged labels of Sai's own vocabulary: [SOURCE] [EVIDENCE] [CLAIM] [CONCEPT] [CASE] [PRINCIPLE] [RELATION] [REINFORCEMENT] [GALAXY_PROMOTION] [PATTERN] [PROCEDURE] [CANDIDATE] [status=…] (upper case, with the spaces before them). Found live: a model shortened the Candidate block's '[CONCEPT | status=… | title]' into a bare '[CONCEPT]' citation"
   kept: "a person's own bracket words ([GOAL], [Concept]), code indexing (a[CASE]) and [S#]/[n] citations"
 
+# RUNTIME-CHAT-003C — images read by a declared vision route (ADR-048)
+vision_acquisition:
+  status: implemented
+  source_task: RUNTIME-CHAT-003C
+  decision: ADR-048
+  authority:
+    original_image: "USER_SUPPLIED — the attachment itself; never shown to the answer model"
+    ocr: "MODEL_DERIVED transcription of visible text — label 模型文字辨識; may be cited; may support SOURCE_GROUNDED only by a verbatim quote found in the retained OCR text (with its figures), which proves faithfulness to the transcription, not to the pixels or the world"
+    vision_description: "MODEL_DERIVED interpretation — label 模型視覺解析; may be cited as the model's reading; NEVER support for SOURCE_GROUNDED (grounding.NON_GROUNDING_KINDS): quoting it back is self-corroboration"
+    assistant_synthesis: "ASSISTANT_INFERENCE"
+  capability:
+    declared: "per model, config providers.<p>.vision_models, from a live image probe — never from the brand. Router.can_see = adapter supports_images AND model listed"
+    probe_2026_09_24: "READ: qwen qwen3-vl-plus / qwen3-vl-flash / qwen-vl-plus / qwen-vl-max / qwen3.8-flash, groq qwen/qwen3.8-27b. NOT: qwen-plus (accepted the image and answered 'No image provided' — silent drop), groq openai/gpt-oss-120b (HTTP 400). Anthropic/OpenAI: adapters do not send images (refuse with VISION_UNSUPPORTED); accounts need billing, unverified. Kimi: not configured"
+    adapters: "OpenAICompatibleProvider sends images as Chat Completions content parts (data URI); every other adapter refuses a request with images (VISION_UNSUPPORTED) instead of dropping them"
+  routing:
+    config: "vision: {enabled, allow_fallback, routes: [{provider, model}, …], max_side_px 1600, max_pixels 2.4M, max_payload_bytes 3.5M}. Default: qwen/qwen3-vl-plus; declared fallback groq/qwen/qwen3.8-27b, OFF (allow_fallback false) because it sends the person's image to a second company"
+    eligibility: "declared vision model + configured credential + route enabled + not cooling down; the router never falls back on its own — the extractor walks the declared routes and records every attempt"
+    no_route: "VISION_PROVIDER_UNAVAILABLE: the image is named as unread, no provider call, no event, no content citation"
+    tests: "vision is not wired under prefer_mock (the test default); tests/conftest.py fails any test that hands image bytes to a real OpenAI-compatible adapter"
+  egress_disclosure: "GET/POST /v1/attachments -> attachment.vision_egress {provider, model, egress_host} BEFORE anything is sent (null = no route can read images). After extraction the receipt and image.extract.* events list every attempt: provider, model, egress_host, sent, outcome, error_code. v0.1 consent rule for 003D: the configured route is the person's standing choice; the composer shows vision_egress before send; a fallback happens only when allow_fallback is true, and every host that received the image is listed"
+  sanitation: "decode through Pillow (003A already capped 10 MB / 40 MP), JPEG decoded at reduced size (draft), EXIF orientation applied, then a fresh pixel-only image re-encoded (PNG stays PNG, others JPEG q88) — no EXIF, GPS, ICC, XMP or comments; bounded to 1600 px side / 2.4 MP / 3.5 MB; the output is re-opened and must carry no metadata or the call is refused. Decoder errors -> IMAGE_UNREADABLE"
+  extraction: "one call per image, prompt version 003c.1: JSON {image_kind, visible_text, description, uncertain}; charts: labels and numbers exactly as printed, nothing computed"
+  snapshot: "the 003B Snapshot: text = OCR, description = interpretation (own hashes), vision = {provider, model, egress_host, image_kind, ocr_state TEXT|NO_VISIBLE_TEXT, description_state, uncertain, sanitized size, attempts, usage}; version = sai-003b.1+vision-003c.1+prep1+<provider>:<model> — a different model is a different derivation; a declared route's snapshot is reused after the attachment passes scope"
+  receipts: "attachment_reads[].status READ | UNREAD | IMAGE with failure_code IMAGE_UNREADABLE | VISION_PROVIDER_UNAVAILABLE | VISION_PROVIDER_REJECTED | VISION_PROVIDER_ERROR | VISION_TIMEOUT | VISION_MALFORMED; vision {…attempts}; representations [ocr, vision_description]; reused"
+  events: "image.extract.started/completed/failed only when a vision call runs in this turn (mapped to the existing read module); safe metadata: provider, model, egress host(s), image kind, OCR/description char counts, sanitized bytes, elapsed — never bytes, EXIF or paths. A cached derivation emits nothing and shows reused=true"
+  citations: "an image gives up to two [S#] entries: 'name · 模型文字辨識' and 'name · 模型視覺解析', authority MODEL_DERIVED, url null; the prompt says the answer model did NOT see the image and must attribute both to the vision model"
+  growth: "basis rows carry representation; materials image_ocr / vision_description, authority MODEL_DERIVED; a grounded OCR item's support is tagged [image_ocr, MODEL_DERIVED]"
+  derived_text_egress: "the image bytes go only to the vision route; the derived OCR/description text then travels in the chat prompt to whichever chat model answers (the ordinary provider chain), like any acquired source"
+  not_in_scope: "composer/preview UI (003D), Knowledge/World activation of image-derived items (003E), PDF OCR, identifying people, verifying chart values"
+
