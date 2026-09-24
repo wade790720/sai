@@ -1271,7 +1271,8 @@
   width: min(280px, 70vw);
   padding: 10px 12px;
   border: 1px solid var(--sai-hairline-strong);
-  background: var(--sai-surface-1);
+  /* opaque: the answer text must not show through the preview (001.1) */
+  background: var(--sai-surface);
   color: var(--sai-text);
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.28);
   display: flex;
@@ -1281,6 +1282,11 @@
   line-height: 1.45;
   text-align: left;
   white-space: normal;
+}
+
+.sai-cite__panel.is-below {
+  bottom: auto;
+  top: calc(100% + 6px);
 }
 
 .sai-cite__title {

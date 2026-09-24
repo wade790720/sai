@@ -64,3 +64,23 @@ def test_i_have_adhd_skill_absent_from_repo() -> None:
     hits = list(ROOT.rglob("*adhd*")) + list(ROOT.rglob("*i-have-adhd*"))
     # Generated docs bundles may mention unrelated text; only filenames.
     assert hits == []
+
+
+def test_citation_mark_wraps_with_its_sentence() -> None:
+    """A <button> is an atomic inline, and CSS always allows a line break on
+    both sides of one, even after a no-break space. So measured in Chrome, a
+    mark could land alone at the start of the next line, or [1][3] could be
+    split. The mark is an inline span with button semantics, glued to the
+    preceding text by U+2060 WORD JOINER; a space before it becomes a
+    no-break space."""
+    home = ROOT / "ui" / "src" / "features" / "home"
+    cite = (home / "CitationMark.tsx").read_text(encoding="utf-8")
+    assert "<button" not in cite
+    assert 'role="button"' in cite and "tabIndex={0}" in cite
+    assert "e.key === 'Enter' || e.key === ' '" in cite
+    md = (home / "MarkdownMessage.tsx").read_text(encoding="utf-8")
+    assert r"`${sp ? '\u00a0' : ''}\u2060[${n}](#sai-cite-${n})`" in md
+    # nowrap on the mark re-opened a break at its edge (measured): keep it off
+    css = HOME_CSS.read_text(encoding="utf-8")
+    block = css[css.index(".sai-cite__mark {"):]
+    assert "white-space: nowrap" not in block[: block.index("}")]

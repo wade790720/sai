@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useId, useRef, useState } from 'react'
+import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { Citation } from '../../lib/runtimeApi'
 
@@ -20,9 +20,21 @@ export function CitationMark({
   const { t } = useTranslation('home')
   const [open, setOpen] = useState(false)
   const rootRef = useRef<HTMLSpanElement>(null)
-  const markRef = useRef<HTMLButtonElement>(null)
+  const markRef = useRef<HTMLSpanElement>(null)
   const panelRef = useRef<HTMLSpanElement>(null)
   const panelId = useId()
+  // RUNTIME-CHAT-001.1: keep the preview inside whatever clips it (the chat
+  // stream, or the viewport) — a mark near the right edge or the first line
+  // used to push the preview out of sight.
+  const [place, setPlace] = useState<{ dx: number; below: boolean } | null>(null)
+  useLayoutEffect(() => {
+    const panel = panelRef.current
+    if (!open || !panel) return setPlace(null)
+    const box = clipBox(panel)
+    const r = panel.getBoundingClientRect()
+    const dx = Math.max(box.left + 8 - r.left, Math.min(0, box.right - 8 - r.right))
+    setPlace({ dx, below: r.top < box.top + 8 })
+  }, [open])
 
   // RUNTIME-CHAT-003D a11y: focus enters the preview, Tab stays inside it,
   // Esc closes it and returns focus to the mark that opened it.
@@ -82,20 +94,31 @@ export function CitationMark({
 
   return (
     <span className="sai-cite" ref={rootRef}>
-      <button
-        type="button"
+      {/* Not a native button: that is an atomic inline, and CSS allows a line
+          break on both sides of one, so the mark could land alone on the next
+          line (001.1). */}
+      <span
+        role="button"
+        tabIndex={0}
         ref={markRef}
         className={`sai-cite__mark${open ? ' is-open' : ''}`}
         aria-expanded={open}
         aria-controls={panelId}
         aria-label={t('citation.markLabel', { n, title, defaultValue: `來源 ${n}：${title}` })}
         onClick={toggle}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault()
+            toggle()
+          }
+        }}
       >
         [{n}]
-      </button>
+      </span>
       {open && (
         <span
-          className="sai-cite__panel"
+          className={`sai-cite__panel${place?.below ? ' is-below' : ''}`}
+          style={place?.dx ? { left: place.dx } : undefined}
           id={panelId}
           role="dialog"
           aria-label={title}
@@ -125,4 +148,18 @@ export function CitationMark({
       )}
     </span>
   )
+}
+
+/** The visible box the preview must stay inside: the nearest clipping ancestor, within the viewport. */
+function clipBox(el: HTMLElement): { left: number; top: number; right: number } {
+  let r = { left: 0, top: 0, right: window.innerWidth }
+  for (let p = el.parentElement; p; p = p.parentElement) {
+    const s = getComputedStyle(p)
+    if (/auto|scroll|hidden|clip/.test(s.overflowX + s.overflowY)) {
+      const b = p.getBoundingClientRect()
+      r = { left: Math.max(b.left, 0), top: Math.max(b.top, 0), right: Math.min(b.right, window.innerWidth) }
+      break
+    }
+  }
+  return r
 }

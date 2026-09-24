@@ -41,11 +41,16 @@ DEFAULT_SYSTEM = (
 # quoted source material.
 ZH_TW_PROSE_STYLE = (
     "PROSE (zh-TW). When answering in Traditional Chinese, write natural "
-    "Taiwanese prose — concise, clear, not translated-English cadence. "
-    "Prefer commas、full stops、colons、semicolons、and parentheses as connectors. "
+    "Taiwanese prose: concise, clear, not translated-English cadence. "
+    "Prefer commas and full stops, with colons and parentheses where they fit; "
+    "use 「；」 sparingly, never to chain a whole answer. "
     "Avoid habitual English em-dash / double-dash (——) constructions. "
     "「——」is allowed only for genuine interruption, rhetorical pause, or "
-    "deliberate literary emphasis — not as a default clause joiner. "
+    "deliberate literary emphasis, not as a default clause joiner. "
+    # RUNTIME-CHAT-001.1: translation-ese beyond the dash, named once.
+    "Avoid translation-ese: filler openers (值得注意的是、總的來說、讓我們來…), "
+    "「作為一個…」, 「進行 + verb」 where the verb alone works, and long "
+    "modifier chains stacked before a noun; say it the way a Taiwanese writer would. "
     "Prefer 「這不是失敗，而是……」 over 「這不是失敗——而是……」; "
     "prefer 「真正重要的是：……」 over 「真正重要的事——……」. "
     "Quoted source text must remain verbatim; do not rewrite quotations to "
