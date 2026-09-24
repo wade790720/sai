@@ -47,7 +47,6 @@ class AttachmentLimits:
     #: A snapshot outlives its blob this long, so a cognition job queued or
     #: retried after the blob expired still sees exactly what was read.
     #: ponytail: bounded grace, not reference counting — 003E pins what Knowledge cites.
-    snapshot_grace_s: int = 7 * 24 * 3600
 
 
 LIMITS = AttachmentLimits()

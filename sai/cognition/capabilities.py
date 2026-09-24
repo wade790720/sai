@@ -113,6 +113,17 @@ class CognitiveProvenance(BaseModel):
     #: RUNTIME-CHAT-003B: where in the source that passage is ("page:2"), set
     #: only when the quote was verified on that page alone. None = file-level.
     locator: Optional[str] = None
+    #: RUNTIME-CHAT-003E, set only for a SOURCE_GROUNDED item: the authority
+    #: of the material it is grounded in (USER_SUPPLIED file text, MODEL_DERIVED
+    #: image transcription, UNKNOWN web page…) — carried, never upgraded by
+    #: confirmation or recall — and what that material was ("file", "image_ocr",
+    #: "web", …). A model's visual description can never be here: it grounds nothing.
+    source_authority: Optional[str] = None
+    representation: Optional[str] = None
+    #: The immutable snapshot the support quote was checked against
+    #: ({attachment_id, snapshot_version, text_hash, representation}); keeps
+    #: that snapshot from cleanup while this record exists. No text, no path.
+    source_snapshot: Optional[dict[str, Any]] = None
 
     @model_validator(mode="after")
     def _must_point_somewhere(self) -> "CognitiveProvenance":

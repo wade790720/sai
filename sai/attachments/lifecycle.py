@@ -10,8 +10,15 @@ Baseline policy, applied in one deterministic pass:
     (dedup-aware), and stray temp files older than an hour are swept
 
 "Expired" is decided by policy, never by age alone: an attachment with a pin,
-or one any registered protector vouches for (003E will register "a Knowledge
-item is traced to this"), is never reclaimed — not by age, not by quota.
+or one any registered protector vouches for, is never reclaimed — not by age,
+not by quota.
+
+RUNTIME-CHAT-003E — raw bytes and the normalized snapshot live by different
+rules. The blob may expire as above; a snapshot (a document's extracted text,
+an image's OCR/description) is kept while a live attachment points at its blob
+OR any snapshot protector names it: a durable Candidate whose provenance rests
+on it (every status, REJECTED included — it is an audit record), or a cognition
+job not yet finished. When nothing names it any more, it goes on the next pass.
 """
 
 from __future__ import annotations
@@ -23,6 +30,8 @@ from sai.attachments.models import EXPIRED, LIVE, REFERENCED, UPLOADED, Attachme
 from sai.attachments.store import AttachmentStore
 
 Protector = Callable[[AttachmentRecord], bool]
+#: Returns the (blob sha256, snapshot version) pairs something durable still needs.
+SnapshotProtector = Callable[[], Iterable[tuple[str, str]]]
 
 
 class Lifecycle:
@@ -30,6 +39,7 @@ class Lifecycle:
         self.store = store
         self.limits = limits
         self.protectors: list[Protector] = []
+        self.snapshot_protectors: list[SnapshotProtector] = []
 
     def protected(self, rec: AttachmentRecord) -> bool:
         return bool(rec.pins) or any(p(rec) for p in self.protectors)
@@ -74,23 +84,42 @@ class Lifecycle:
         swept = self.store.sweep_temp(self.limits.temp_ttl_s)
         return {"expired": expired, "blobs_deleted": deleted, "snapshots_deleted": snapshots, "temp_swept": swept}
 
+    def protected_snapshots(self) -> set[tuple[str, str]]:
+        """(sha256, version tag) of every snapshot a protector still needs.
+        A protector that fails protects everything this pass — cleanup must
+        never break a reference it could not check."""
+        from sai.attachments.extract import version_tag
+
+        keys: set[tuple[str, str]] = set()
+        for protector in self.snapshot_protectors:
+            try:
+                keys |= {(sha, version_tag(version)) for sha, version in protector() if sha and version}
+            except Exception:  # noqa: BLE001
+                return {("*", "*")}
+        return keys
+
     def collect_snapshots(self, now: float) -> int:
-        """RUNTIME-CHAT-003B: a snapshot lives while a live attachment points
-        at its blob, then `snapshot_grace_s` longer — so a cognition job that
-        runs (or retries) after the blob went still grounds against exactly
-        what was read. 003E replaces the grace with protection by reference."""
+        """Delete a snapshot only when no live attachment points at its blob
+        and no snapshot protector names it (RUNTIME-CHAT-003E; replaces 003B's
+        provisional 7-day grace)."""
         folder = self.store.root / "snapshots"
-        if not folder.is_dir():
+        if not folder.is_dir() or not self.snapshot_protectors:
+            # Nobody has said what is referenced yet (e.g. the restart sweep
+            # runs inside AttachmentService() before the core registers its
+            # protector): unknown is not "unreferenced" — keep everything.
             return 0
         live = {r.sha256 for r in self.store.records.values() if r.state in LIVE}
+        protected = self.protected_snapshots()
+        if ("*", "*") in protected:
+            return 0
         n = 0
         for path in folder.glob("*/*.json"):
-            if path.name.split(".", 1)[0] in live:
+            sha, _, rest = path.name.partition(".")
+            if sha in live or (sha, rest.split(".", 1)[0]) in protected:
                 continue
             try:
-                if now - path.stat().st_mtime > self.limits.snapshot_grace_s:
-                    path.unlink()
-                    n += 1
+                path.unlink()
+                n += 1
             except OSError:
                 pass
         return n
@@ -106,4 +135,4 @@ class Lifecycle:
         return n
 
 
-__all__ = ["Lifecycle", "Protector"]
+__all__ = ["Lifecycle", "Protector", "SnapshotProtector"]

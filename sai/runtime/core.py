@@ -24,7 +24,7 @@ from sai.runtime.domain_candidate import DomainCandidateStore
 from sai.runtime.domain_placement import DomainPlacementStore
 from sai.runtime.domain_formation import DomainFormationService
 from sai.runtime import turns
-from sai.runtime.cognition_job import CognitionJobStore
+from sai.runtime.cognition_job import JOB_PENDING, JOB_RUNNING, CognitionJobStore
 from sai.runtime.cognition_worker import CognitionWorker
 from sai.runtime.world_graph import PersonalWorldGraphService
 from sai.runtime.world_reset import PersonalWorldResetService
@@ -296,6 +296,9 @@ class SaiCore:
         # RUNTIME-CHAT-003B: …and against the attachment excerpts a turn showed.
         if self.growth.attachment_resolver is None:
             self.growth.attachment_resolver = lambda b: self.attachments.material_for(b, self.workspace_id)
+        # RUNTIME-CHAT-003E: snapshot cleanup asks what durable state still
+        # rests on a snapshot (Candidates of every status, unfinished jobs).
+        self.attachments.lifecycle.snapshot_protectors.append(self._referenced_snapshots)
         # RUNTIME-CHAT-003C: images are read through the router's declared
         # vision routes (config vision:); none declared -> images stay unread.
         # Off under prefer_mock (the test default), like Read-Now: no test may
@@ -1417,6 +1420,33 @@ class SaiCore:
         if assistant is not None and assistant.run_id:
             job = self.cognition_jobs.get_for_run(assistant.run_id, workspace_id=self.workspace_id)
         return turns.turn_view(user, assistant, job, replayed=False)
+
+    def _referenced_snapshots(self) -> set[tuple[str, str]]:
+        """(blob sha256, snapshot version) of every attachment snapshot that a
+        durable Candidate's provenance or an unfinished cognition job needs.
+        Computed from the stores themselves each pass — no second index."""
+        records = self.attachments.store.records
+        # Durable snapshots judged by a throwaway candidate/job store (a core
+        # built without persist_knowledge / persist_cognition_jobs) would all
+        # look unreferenced: refuse, and the lifecycle then keeps everything.
+        if self.attachments.store.persist and not (
+            getattr(self.growth.candidates, "_persist", True) and getattr(self.cognition_jobs, "_persist", True)
+        ):
+            raise RuntimeError("snapshot references cannot be judged from in-memory stores")
+        refs: list[tuple[Any, Any]] = []
+        for c in self.growth.candidates.list(limit=1_000_000):
+            snap = (c.provenance or {}).get("source_snapshot") or {}
+            refs.append((snap.get("attachment_id"), snap.get("snapshot_version")))
+        for job in self.cognition_jobs.list_recent(limit=1_000_000):
+            if job.status in (JOB_PENDING, JOB_RUNNING):
+                refs += [(b.get("attachment_id"), b.get("snapshot_version"))
+                         for b in job.knowledge_basis if b.get("attachment")]
+        out: set[tuple[str, str]] = set()
+        for attachment_id, version in refs:
+            rec = records.get(str(attachment_id or ""))
+            if rec is not None and version:
+                out.add((rec.sha256, str(version)))
+        return out
 
     def run_post_turn_cognition(
         self,

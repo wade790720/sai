@@ -147,6 +147,11 @@ def version_for(kind: str) -> str:
 # -- store ---------------------------------------------------------------------------------
 
 
+def version_tag(version: str) -> str:
+    """The snapshot file's version component: <sha256>.<tag>.json."""
+    return hashlib.sha256(version.encode()).hexdigest()[:12]
+
+
 class SnapshotStore:
     """data/attachments/snapshots/<ab>/<sha256>.<version tag>.json, written
     atomically; a small in-memory front."""
@@ -159,8 +164,7 @@ class SnapshotStore:
     def _path(self, sha: str, version: str) -> Path:
         if len(sha) != 64 or any(c not in "0123456789abcdef" for c in sha):
             raise ValueError("not a sha256 hex digest")
-        tag = hashlib.sha256(version.encode()).hexdigest()[:12]
-        return Path(self._root_fn()) / "snapshots" / sha[:2] / f"{sha}.{tag}.json"
+        return Path(self._root_fn()) / "snapshots" / sha[:2] / f"{sha}.{version_tag(version)}.json"
 
     def get(self, sha: str, version: str) -> Optional[Snapshot]:
         key = (sha, version)
@@ -178,6 +182,8 @@ class SnapshotStore:
             return None
         if snap.text_hash and hashlib.sha256(snap.text.encode("utf-8")).hexdigest() != snap.text_hash:
             return None  # immutable or nothing: a changed file is not the snapshot
+        if snap.description_hash and hashlib.sha256(snap.description.encode("utf-8")).hexdigest() != snap.description_hash:
+            return None  # RUNTIME-CHAT-003E: the same holds for an image's description
         self._remember(snap)
         return snap
 

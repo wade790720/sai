@@ -1,0 +1,386 @@
+"""RUNTIME-CHAT-003E — multimodal Knowledge admission, authority and retention.
+
+Attachment material travels the existing path only: turn -> knowledge_basis
+-> Growth -> KNOWLEDGE-TRUST-002 support check -> Candidate (-> Confirmed) ->
+recall / Personal World placement. What this suite pins down:
+
+  * a grounded Candidate records WHAT it rests on (source_authority,
+    representation, source_snapshot) — USER_SUPPLIED file text, MODEL_DERIVED
+    image transcription — and nothing upgrades that: not confirmation, not
+    recall, not World placement, not a restart;
+  * a model's visual description never grounds anything and never becomes
+    Evidence, however exactly it is quoted back;
+  * snapshots live by reference: a Candidate (any status) or an unfinished job
+    keeps one; raw bytes may expire; unreferenced snapshots still go.
+
+Isolated stores (TEST-ISOLATION-001); every model is a scripted fake.
+"""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+from typing import Any
+
+import pytest
+
+from sai.attachments import AttachmentService
+from sai.cognition.candidates import KnowledgeCandidateStore
+from sai.cognition.growth import GrowthEventStore
+from sai.vocabulary import CONFIRMED_STATUS, REJECTED_STATUS
+from sai.runtime.candidate_recall import format_candidates, retrieve_candidates
+from sai.runtime.cognition_worker import CognitionWorker
+from sai.runtime.conversation import ConversationStore
+from sai.runtime.growth_service import GrowthService
+from sai.runtime.schema import SaiRequest
+from tests.isolation import FakeVision, isolated_core
+from tests.test_living_003 import FakeRouter, concept, proposal
+from tests.test_runtime_chat_003b import make_pdf, up
+from tests.test_runtime_chat_003c import image
+
+WS = "workspace.local-default"
+DOC = b"Project Heron: the field survey starts on the north ridge and covers eleven plots."
+DOC_Q = "the field survey starts on the north ridge"
+PAGES = ["ALPHA_ONLY_PAGE_ONE. The harbour ferry leaves from pier north.",
+         "EVIDENCE_ONLY_PAGE_TWO. The observatory dome was repainted in cobalt blue.",
+         "PAGE_THREE_DIFFERENT. Lunch is served in the east wing cafeteria."]
+VISION = {"image_kind": "chart", "visible_text": "SALES BY QUARTER",
+          "description": "A bar chart whose bars rise steadily from left to right, suggesting growing sales.",
+          "uncertain": ""}
+
+
+# -- harness -------------------------------------------------------------------------------------
+
+
+def turn(core, text, recs, monkeypatch, answer="Answer. [S1]"):
+    real = core.router.generate_request
+
+    def scripted(request, **kw):
+        resp = real(request, **kw)
+        resp.text = answer
+        return resp
+
+    monkeypatch.setattr(core.router, "generate_request", scripted)
+    meta: dict[str, Any] = {"attachments": [r.summary() for r in recs]}
+    if core.attachments.vision is not None:
+        meta["vision_consent"] = core.attachments.vision.eligible()
+    resp = core.handle(SaiRequest(input=text, metadata=meta))
+    monkeypatch.undo()
+    return [b for b in resp.metadata["knowledge_basis"] if b.get("attachment")]
+
+
+def growth_for(tmp_path, core, *concepts, evidence=(), name="g") -> GrowthService:
+    g = GrowthService(workspace_id=WS,
+                      candidates=KnowledgeCandidateStore(persist=True, persist_dir=tmp_path / name / "cand"),
+                      growth=GrowthEventStore(persist=True, persist_dir=tmp_path / name / "grow"),
+                      router=FakeRouter(proposal(concepts=list(concepts), evidence=list(evidence))), enabled=True)
+    g.attachment_resolver = lambda b: core.attachments.material_for(b, core.workspace_id)
+    core.growth = g  # the core's snapshot protector reads core.growth.candidates
+    return g
+
+
+def grow(g, basis, run="run_1"):
+    return g.from_conversation(thread_id="t", run_id=run, user_text="q", assistant_text="a", knowledge_basis=basis)
+
+
+def prov_by_title(g) -> dict[str, dict]:
+    return {c["title"]: c["provenance"] for c in g.list_candidates()}
+
+
+def grounded(name, material, quote, **over):
+    return concept(name, origin="SOURCE_GROUNDED", material=material, support=quote, description=quote, **over)
+
+
+def snapshot_files(tmp_path) -> list[Path]:
+    return list((tmp_path / "att" / "snapshots").rglob("*.json"))
+
+
+# -- A. documents ---------------------------------------------------------------------------------
+
+
+def test_a_txt_claim_is_grounded_in_user_supplied_file_text(tmp_path, monkeypatch):
+    core = isolated_core(tmp_path)
+    rec = up(core.attachments, DOC, "heron.txt")
+    g = growth_for(tmp_path, core, grounded("Survey Start", "M1", DOC_Q),
+                   concept("Survey Is Well Planned", origin="SOURCE_GROUNDED", material="M1",
+                           support="a careful and well planned survey"))
+    grow(g, turn(core, "where does the survey start?", [rec], monkeypatch))
+    p = prov_by_title(g)
+    s = p["Survey Start"]
+    assert s["origin"] == "SOURCE_GROUNDED" and s["source_authority"] == "USER_SUPPLIED"
+    assert s["representation"] == "file" and s["locator"] is None
+    assert s["source_snapshot"]["attachment_id"] == rec.attachment_id
+    assert s["source_snapshot"]["representation"] == "text" and s["source_snapshot"]["text_hash"]
+    # synthesis the file does not say stays Sai's inference, with nothing to rest on
+    w = p["Survey Is Well Planned"]
+    assert w["origin"] == "ASSISTANT_INFERENCE" and w["source_authority"] is None and w["source_snapshot"] is None
+
+
+def test_a_pdf_page_claim_keeps_its_verified_page_and_snapshot(tmp_path, monkeypatch):
+    core = isolated_core(tmp_path)
+    rec = up(core.attachments, make_pdf(PAGES), "facts.pdf")
+    basis = turn(core, "observatory ferry lunch?", [rec], monkeypatch)
+    mid = {b["page"]: f"M{i + 1}" for i, b in enumerate(basis)}
+    g = growth_for(tmp_path, core, grounded("Dome Colour", mid[2], "The observatory dome was repainted in cobalt blue"),
+                   grounded("Wrong Page", mid[3], "The observatory dome was repainted in cobalt blue"))
+    grow(g, basis)
+    p = prov_by_title(g)
+    assert p["Dome Colour"]["locator"] == "page:2" and p["Dome Colour"]["source_authority"] == "USER_SUPPLIED"
+    assert p["Wrong Page"]["origin"] == "ASSISTANT_INFERENCE" and p["Wrong Page"]["locator"] is None
+
+
+# -- B. OCR ---------------------------------------------------------------------------------------
+
+
+@pytest.fixture
+def chart(tmp_path):
+    core = isolated_core(tmp_path, vision=FakeVision(reply=VISION))
+    rec = up(core.attachments, image(), "chart.png")
+    return core, rec
+
+
+def mats(basis):
+    return {b["representation"]: f"M{i + 1}" for i, b in enumerate(basis)}
+
+
+def test_b_ocr_grounds_only_relative_to_the_model_transcription(tmp_path, chart, monkeypatch):
+    core, rec = chart
+    basis = turn(core, "what does the chart say?", [rec], monkeypatch)
+    m = mats(basis)
+    g = growth_for(tmp_path, core, grounded("Chart Title", m["ocr"], "SALES BY QUARTER"))
+    grow(g, basis)
+    p = prov_by_title(g)["Chart Title"]
+    assert p["origin"] == "SOURCE_GROUNDED"
+    assert p["source_authority"] == "MODEL_DERIVED" and p["representation"] == "image_ocr"
+    assert p["source_snapshot"]["representation"] == "ocr"
+    assert "[image_ocr, MODEL_DERIVED]" in p["support"]
+
+
+def test_b_confirm_recall_and_restart_never_upgrade_ocr_authority(tmp_path, chart, monkeypatch):
+    core, rec = chart
+    basis = turn(core, "what does the chart say?", [rec], monkeypatch)
+    g = growth_for(tmp_path, core, grounded("Chart Title", mats(basis)["ocr"], "SALES BY QUARTER"))
+    grow(g, basis)
+    cid = g.list_candidates()[0]["id"]
+    before = dict(g.list_candidates()[0]["provenance"])
+    g.candidates.set_status(cid, CONFIRMED_STATUS)  # the person accepts it into their working model
+    restarted = KnowledgeCandidateStore(persist=True, persist_dir=tmp_path / "g" / "cand")
+    c = restarted.get(cid)
+    assert c.status == CONFIRMED_STATUS and c.provenance == before  # governance, not authority
+    items = retrieve_candidates(request_text="chart title sales quarter", owner=c.owner, store=restarted)
+    line = format_candidates(items)
+    assert "vision model's transcription" in line and "does not prove what the image shows" in line
+    assert "externally verified" in line  # the CONFIRMED note still says it is not
+
+
+# -- C. visual description -----------------------------------------------------------------------
+
+
+def test_c_visual_description_never_grounds_or_becomes_evidence(tmp_path, chart, monkeypatch):
+    core, rec = chart
+    basis = turn(core, "what does the chart show?", [rec], monkeypatch)
+    desc = mats(basis)["vision_description"]
+    quote = "bars rise steadily from left to right"
+    g = growth_for(tmp_path, core,
+                   grounded("Sales Are Growing", desc, quote),
+                   concept("Upward Trend", origin="ASSISTANT_INFERENCE", description="the chart may show growth"),
+                   evidence=[{"target": "Sales Are Growing", "summary": quote, "stance": "SUPPORTS",
+                              "origin": "SOURCE_GROUNDED", "material": desc, "support": quote,
+                              "rationale": "the description says so"}])
+    outcome = grow(g, basis)
+    p = prov_by_title(g)
+    assert p["Sales Are Growing"]["origin"] == "ASSISTANT_INFERENCE"
+    assert p["Sales Are Growing"]["source_authority"] is None and p["Sales Are Growing"]["source_snapshot"] is None
+    assert p["Upward Trend"]["origin"] == "ASSISTANT_INFERENCE"
+    assert not [c for c in g.list_candidates() if c["kind"] == "evidence"]  # no Evidence from a description
+    reasons = [d["reason"] for d in outcome.downgraded] + [r["reason"] for r in outcome.rejected]
+    assert any("interpretation, not a source" in r for r in reasons)
+    assert any("not evidence" in r for r in reasons)
+
+
+# -- D. reference-aware retention ------------------------------------------------------------------
+
+
+def expire_blob(core, rec):
+    core.attachments.remove(rec.attachment_id, WS) if core.attachments.store.records[rec.attachment_id].state == "UPLOADED" \
+        else core.attachments.lifecycle._expire(rec)
+    core.attachments.lifecycle.run()
+
+
+def test_d_candidate_keeps_its_snapshot_after_the_raw_bytes_go(tmp_path, monkeypatch):
+    core = isolated_core(tmp_path)
+    rec = up(core.attachments, DOC, "heron.txt")
+    basis = turn(core, "survey?", [rec], monkeypatch)
+    g = growth_for(tmp_path, core, grounded("Survey Start", "M1", DOC_Q))
+    grow(g, basis)
+    expire_blob(core, rec)
+    assert not core.attachments.store.blob_path(rec.sha256).exists()  # raw PDF/text may go
+    assert len(snapshot_files(tmp_path)) == 1  # the normalized text stays
+    fresh = AttachmentService(root=tmp_path / "att")  # and resolves after a restart
+    assert DOC_Q in (fresh.material_for(basis[0], WS) or "")
+    assert fresh.material_for(basis[0], "workspace.someone-else") is None  # protection is not access
+
+
+def test_d_unreferenced_snapshot_still_cleans_up(tmp_path, monkeypatch):
+    core = isolated_core(tmp_path)
+    rec = up(core.attachments, DOC, "heron.txt")
+    turn(core, "survey?", [rec], monkeypatch)
+    growth_for(tmp_path, core)  # a Growth with no candidates at all
+    expire_blob(core, rec)
+    assert snapshot_files(tmp_path) == []
+
+
+@pytest.mark.parametrize("status", [CONFIRMED_STATUS, REJECTED_STATUS])
+def test_d_confirmed_and_rejected_candidates_both_keep_provenance(tmp_path, monkeypatch, status):
+    # REJECTED is a terminal audit record in this store (append-only, no purge):
+    # its provenance must stay auditable, so it protects like any other.
+    core = isolated_core(tmp_path)
+    rec = up(core.attachments, DOC, "heron.txt")
+    g = growth_for(tmp_path, core, grounded("Survey Start", "M1", DOC_Q))
+    grow(g, turn(core, "survey?", [rec], monkeypatch))
+    g.candidates.set_status(g.list_candidates()[0]["id"], status)
+    expire_blob(core, rec)
+    assert len(snapshot_files(tmp_path)) == 1
+
+
+def test_d_unfinished_job_protects_then_releases(tmp_path, monkeypatch):
+    core = isolated_core(tmp_path)
+    rec = up(core.attachments, DOC, "heron.txt")
+    growth_for(tmp_path, core)
+    answer = "It starts on the north ridge. [S1]"
+    real = core.router.generate_request
+    monkeypatch.setattr(core.router, "generate_request",
+                        lambda request, **kw: (lambda r: (setattr(r, "text", answer), r)[1])(real(request, **kw)))
+    resp, _ = core.chat(SaiRequest(input="survey?", metadata={"attachments": [rec.summary()]}),
+                        async_cognition=True, attachment_records=[rec])
+    job = core.cognition_jobs.get(resp.metadata["cognition"]["job_id"])
+    expire_blob(core, rec)
+    assert len(snapshot_files(tmp_path)) == 1  # PENDING job: kept
+    core.cognition_jobs.mark_succeeded(job.id)  # job done and it grounded nothing (no candidate)
+    core.attachments.lifecycle.run()
+    assert snapshot_files(tmp_path) == []
+
+
+def test_d_shared_blob_snapshot_survives_while_another_handle_is_live(tmp_path, monkeypatch):
+    core = isolated_core(tmp_path)
+    a, b = up(core.attachments, DOC, "a.txt"), up(core.attachments, DOC, "b.txt")
+    turn(core, "survey?", [a], monkeypatch)
+    growth_for(tmp_path, core)
+    core.attachments.remove(a.attachment_id, WS)
+    core.attachments.lifecycle.run()
+    assert len(snapshot_files(tmp_path)) == 1 and core.attachments.store.blob_path(b.sha256).exists()
+
+
+def test_d_quota_eviction_respects_protected_snapshots(tmp_path, monkeypatch):
+    import dataclasses
+
+    core = isolated_core(tmp_path)
+    core.attachments.limits = dataclasses.replace(core.attachments.limits, blob_budget_bytes=len(DOC) + 10)
+    core.attachments.lifecycle.limits = core.attachments.limits
+    rec = up(core.attachments, DOC, "heron.txt")
+    g = growth_for(tmp_path, core, grounded("Survey Start", "M1", DOC_Q))
+    grow(g, turn(core, "survey?", [rec], monkeypatch))
+    up(core.attachments, b"x" * (len(DOC) - 5), "big.txt")  # LRU evicts heron's blob
+    core.attachments.lifecycle.run()
+    assert not core.attachments.store.blob_path(rec.sha256).exists()
+    assert any(p.name.startswith(rec.sha256) for p in snapshot_files(tmp_path))
+
+
+def test_d_protector_failure_deletes_nothing(tmp_path, monkeypatch):
+    core = isolated_core(tmp_path)
+    rec = up(core.attachments, DOC, "heron.txt")
+    turn(core, "survey?", [rec], monkeypatch)
+    growth_for(tmp_path, core)
+    monkeypatch.setattr(core.growth.candidates, "list", lambda **kw: (_ for _ in ()).throw(OSError("store down")))
+    expire_blob(core, rec)
+    assert len(snapshot_files(tmp_path)) == 1  # could not check -> did not delete
+
+
+def test_d_tampered_description_fails_closed(tmp_path, chart, monkeypatch):
+    core, rec = chart
+    basis = turn(core, "chart?", [rec], monkeypatch)
+    path = snapshot_files(tmp_path)[0]
+    data = json.loads(path.read_text(encoding="utf-8"))
+    data["description"] = "A photo of a cat."  # hash left as it was
+    path.write_text(json.dumps(data), encoding="utf-8")
+    fresh = AttachmentService(root=tmp_path / "att")
+    for b in basis:
+        assert fresh.material_for(b, WS) is None  # neither representation resolves from a changed file
+
+
+def test_d_deleting_the_conversation_does_not_release_knowledge_provenance(tmp_path, monkeypatch):
+    core = isolated_core(tmp_path)
+    core.conversations = ConversationStore(persist=True, persist_dir=tmp_path / "conv")
+    rec = up(core.attachments, DOC, "heron.txt")
+    g = growth_for(tmp_path, core, grounded("Survey Start", "M1", DOC_Q))
+    grow(g, turn(core, "survey?", [rec], monkeypatch))
+    thread = core.new_thread(title="t")
+    core.delete_thread(thread["id"])
+    expire_blob(core, rec)
+    assert len(snapshot_files(tmp_path)) == 1
+
+
+# -- G + J. Personal World and retries, through the real job path ---------------------------------
+
+
+def test_g_j_world_gets_the_candidate_by_reference_and_retries_add_nothing(tmp_path, monkeypatch):
+    from tests.test_world_001e2 import build_core
+
+    core, growth_router, world_router = build_core(
+        tmp_path, growth_payload=proposal(concepts=[grounded("Survey Start", "M1", DOC_Q)]))
+    core.conversations = ConversationStore(persist=True, persist_dir=tmp_path / "conv")
+    core.attachments = AttachmentService(root=tmp_path / "att")
+    core.growth.attachment_resolver = lambda b: core.attachments.material_for(b, core.workspace_id)
+    core.attachments.lifecycle.snapshot_protectors.append(core._referenced_snapshots)
+    rec = up(core.attachments, DOC, "heron.txt")
+    real = core.router.generate_request
+    monkeypatch.setattr(core.router, "generate_request",
+                        lambda request, **kw: (lambda r: (setattr(r, "text", "North ridge. [S1]"), r)[1])(real(request, **kw)))
+    req = SaiRequest(input="我正在規劃 Heron 田野調查，調查從哪裡開始？", metadata={"attachments": [rec.summary()]})
+    first, _ = core.chat(req, async_cognition=True, client_turn_id="ctid-003e-0001", attachment_records=[rec])
+    worker = CognitionWorker(core=core)
+    worker.process_job(core.cognition_jobs.get(first.metadata["cognition"]["job_id"]))
+    cands = core.growth.list_candidates()
+    placements = core.domain_placements.list_all(workspace_id=core.workspace_id)
+    survey = next(c for c in cands if c["title"] == "Survey Start")
+    assert survey["provenance"]["source_authority"] == "USER_SUPPLIED"
+    assert all(p.knowledge_ref != "" for p in placements)
+    # same client_turn_id retry, restart, and a re-run of the finished job: no new effects
+    for _ in range(2):
+        again, _ = core.chat(req, async_cognition=True, client_turn_id="ctid-003e-0001", attachment_records=[rec])
+        assert again.metadata["turn"]["replayed"]
+    worker.process_job(core.cognition_jobs.get(first.metadata["cognition"]["job_id"]))
+    assert len(core.growth.list_candidates()) == len(cands)
+    assert len(core.domain_placements.list_all(workspace_id=core.workspace_id)) == len(placements)
+    assert len(growth_router.requests) == 1 and len(world_router.requests) == 1
+    # placement never copies or relabels authority: the candidate is the one record of it
+    assert next(c for c in core.growth.list_candidates() if c["title"] == "Survey Start")["provenance"] == survey["provenance"]
+
+
+# -- N. what a durable record holds ---------------------------------------------------------------
+
+
+def test_n_provenance_holds_references_not_bytes_or_paths(tmp_path, chart, monkeypatch):
+    core, rec = chart
+    basis = turn(core, "chart?", [rec], monkeypatch)
+    g = growth_for(tmp_path, core, grounded("Chart Title", mats(basis)["ocr"], "SALES BY QUARTER"))
+    grow(g, basis)
+    blob = json.dumps(g.list_candidates(), ensure_ascii=False)
+    assert str(tmp_path) not in blob and ":\\\\" not in blob and "base64" not in blob and "\\\\x89PNG" not in blob
+    snap = g.list_candidates()[0]["provenance"]["source_snapshot"]
+    assert set(snap) == {"attachment_id", "snapshot_version", "text_hash", "representation"}
+    assert "vision-003c" in snap["snapshot_version"] and "fakevis:see-1" in snap["snapshot_version"]  # provider/model/prompt
+
+
+def test_d_a_core_with_in_memory_candidates_never_cleans_durable_snapshots(tmp_path, monkeypatch):
+    # found in the live smoke: persistent attachments judged by a throwaway
+    # candidate store looked unreferenced and were deleted
+    from sai.runtime.core import SaiCore
+
+    monkeypatch.setenv("SAI_ROOT", str(tmp_path / "root"))
+    core = SaiCore(prefer_mock=True, persist_attachments=True)  # no persist_knowledge
+    rec = up(core.attachments, DOC, "heron.txt")
+    core.attachments.extract(rec)
+    core.attachments.remove(rec.attachment_id, WS)
+    core.attachments.lifecycle.run()
+    assert list((tmp_path / "root" / "data" / "attachments" / "snapshots").rglob("*.json"))

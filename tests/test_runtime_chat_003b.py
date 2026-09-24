@@ -388,17 +388,21 @@ def test_g_missing_snapshot_downgrades_instead_of_grounding(tmp_path: Path, monk
     assert [c["provenance"]["origin"] for c in g.list_candidates()] == ["ASSISTANT_INFERENCE"]
 
 
-def test_g_snapshot_outlives_blob_for_in_flight_jobs(tmp_path: Path) -> None:
-    import time as _t
-
+def test_g_snapshot_outlives_blob_while_something_needs_it(tmp_path: Path) -> None:
+    # RUNTIME-CHAT-003E replaced the 7-day grace: a snapshot stays while a
+    # protector (a queued job, a Candidate) names it, and goes once none does.
     s = svc(tmp_path)
     rec = up(s, "kept for the job".encode(), "k.txt")
     snap = s.extract(rec)
+    needed = {(rec.sha256, snap.version)}
+    s.lifecycle.snapshot_protectors.append(lambda: needed)
     s.remove(rec.attachment_id, "workspace.local-default")
     assert not s.store.blob_path(rec.sha256).exists()
-    s.lifecycle.run(now=_t.time() + 60)
-    assert s.snapshots.get(rec.sha256, snap.version) is not None  # grace: a queued job still grounds
-    s.lifecycle.run(now=_t.time() + LIMITS.snapshot_grace_s + 60)
+    s.lifecycle.run()
+    s.snapshots._mem.clear()
+    assert s.snapshots.get(rec.sha256, snap.version) is not None  # a queued job still grounds
+    needed.clear()
+    s.lifecycle.run()
     assert not list((tmp_path / "att" / "snapshots").rglob("*.json"))
 
 

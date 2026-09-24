@@ -54,17 +54,22 @@ class SourceMaterial:
     #: file-level ref). None for anything without pages — or, on a returned
     #: support, when the quote is on several pages and no single one is proven.
     page: Optional[int] = None
+    #: RUNTIME-CHAT-003E: which immutable snapshot representation this text is
+    #: ({attachment_id, snapshot_version, text_hash, representation}) — what a
+    #: durable Candidate keeps so its provenance stays resolvable. Attachments only.
+    snapshot: Optional[dict[str, Any]] = None
 
     def to_dict(self) -> dict[str, Any]:
         return {"id": self.id, "ref": self.ref, "title": self.title, "authority": self.authority,
-                "kind": self.kind, "text": self.text, "page": self.page}
+                "kind": self.kind, "text": self.text, "page": self.page, "snapshot": self.snapshot}
 
     @staticmethod
     def from_dict(d: dict[str, Any]) -> "SourceMaterial":
         page = d.get("page")
         return SourceMaterial(id=str(d.get("id")), ref=str(d.get("ref")), title=str(d.get("title") or ""),
                               authority=str(d.get("authority") or "UNKNOWN"), kind=str(d.get("kind") or ""),
-                              text=str(d.get("text") or ""), page=int(page) if isinstance(page, int) else None)
+                              text=str(d.get("text") or ""), page=int(page) if isinstance(page, int) else None,
+                              snapshot=dict(d["snapshot"]) if isinstance(d.get("snapshot"), dict) else None)
 
 
 def normalize(text: str) -> str:

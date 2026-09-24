@@ -490,6 +490,7 @@ class KnowledgeGrowthEngine:
         refs = [key] if key else []
         support: Optional[str] = None
         locator: Optional[str] = None
+        grounded_in = None
         # KNOWLEDGE-TRUST-002: in an exchange, the model's SOURCE_GROUNDED
         # label is a claim, checked here against the material Sai actually
         # acquired. A source being present in the turn, or the answer citing
@@ -515,6 +516,7 @@ class KnowledgeGrowthEngine:
                 # RUNTIME-CHAT-003B: a page only when validation established
                 # it; file-level support never manufactures one.
                 locator = f"page:{material.page}" if material.page else None
+                grounded_in = material
 
         if kind == "evidence" and origin in NON_EVIDENTIAL_ORIGINS:
             outcome.rejected.append(
@@ -535,6 +537,10 @@ class KnowledgeGrowthEngine:
             note=rationale[:400],
             support=support,
             locator=locator,
+            # RUNTIME-CHAT-003E: what the grounding rests on, as a durable reference.
+            source_authority=grounded_in.authority if grounded_in else None,
+            representation=grounded_in.kind if grounded_in else None,
+            source_snapshot=grounded_in.snapshot if grounded_in else None,
         )
 
 

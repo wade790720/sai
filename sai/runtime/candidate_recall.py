@@ -64,6 +64,10 @@ class RecalledCandidate:
     excerpt: str
     score: float
     provenance_origin: Optional[str] = None
+    #: RUNTIME-CHAT-003E: authority / representation of what a SOURCE_GROUNDED
+    #: item rests on — recall says so instead of presenting it as plain fact.
+    source_authority: Optional[str] = None
+    representation: Optional[str] = None
 
     def to_ref(self) -> dict[str, str]:
         return {"id": self.id, "kind": self.kind, "status": self.status}
@@ -130,6 +134,8 @@ def retrieve_candidates(
                 excerpt=excerpt,
                 score=score,
                 provenance_origin=str((candidate.provenance or {}).get("origin") or "") or None,
+                source_authority=(candidate.provenance or {}).get("source_authority"),
+                representation=(candidate.provenance or {}).get("representation"),
             )
         )
 
@@ -170,6 +176,12 @@ def format_candidates(items: list[RecalledCandidate]) -> str:
         # often it is recalled or whether the user confirmed it.
         if item.provenance_origin == "ASSISTANT_INFERENCE":
             line += " (Sai's own earlier inference — a hypothesis, never evidence or a source)"
+        elif item.provenance_origin == "SOURCE_GROUNDED" and item.source_authority == "MODEL_DERIVED":
+            # RUNTIME-CHAT-003E: grounded in a model's reading of an image, not in the image.
+            line += (" (grounded only in a vision model's transcription of an image the user sent — "
+                     "the transcription may misread; it does not prove what the image shows)")
+        elif item.provenance_origin == "SOURCE_GROUNDED" and item.source_authority == "USER_SUPPLIED":
+            line += " (from a file the user supplied — what the file says, not externally verified)"
         if item.status == CONFIRMED_STATUS:
             line += f" ({candidate_status_note(item.status)})"
         lines.append(line)
