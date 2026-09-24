@@ -45,6 +45,11 @@ class ProviderSettingsStore:
             try:
                 raw = json.loads(path.read_text(encoding="utf-8"))
                 self._data = {k: dict(v) for k, v in (raw.get("providers") or {}).items()}
+                # RUNTIME-SETTINGS-GROQ-001: "llama4" became "groq". Only the
+                # on/off choice carries over — its model was the retired one.
+                old = self._data.pop("llama4", None)
+                if old and "groq" not in self._data and "enabled" in old:
+                    self._data["groq"] = {"enabled": old["enabled"]}
             except (OSError, ValueError, AttributeError):
                 self._data = {}  # a corrupt preference file must not stop Sai
 

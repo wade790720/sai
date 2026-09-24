@@ -242,7 +242,7 @@ def _spy_on_every_provider(router: ModelRouter) -> list[str]:
     return called
 
 
-CLOUD_PROVIDERS = {"anthropic", "openai", "kimi", "llama4", "qwen", "cloud_openai_compatible"}
+CLOUD_PROVIDERS = {"anthropic", "openai", "kimi", "groq", "qwen", "cloud_openai_compatible"}
 
 
 def test_f09_local_only_with_no_eligible_provider_returns_normalized_failure() -> None:

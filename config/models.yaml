@@ -54,12 +54,14 @@ providers:
     api_key_env: "MOONSHOT_API_KEY"
     timeout_seconds: 90
 
-  llama4:
+  # Groq (was "groq" — Groq retired Llama 4 Scout; RUNTIME-SETTINGS-GROQ-001).
+  # known_models is only the offline fallback: Settings lists Groq's live /models.
+  groq:
     type: openai_compatible
     enabled: true
     base_url: "https://api.groq.com/openai/v1"
-    model: "meta-llama/llama-4-scout-17b-16e-instruct"
-    known_models: ["meta-llama/llama-4-scout-17b-16e-instruct"]
+    model: "openai/gpt-oss-120b"
+    known_models: ["openai/gpt-oss-120b", "openai/gpt-oss-20b", "qwen/qwen3.8-27b"]
     api_key_env: "GROQ_API_KEY"
     timeout_seconds: 60
 
@@ -91,7 +93,7 @@ routing_rules:
     - openai
     - anthropic
     - kimi
-    - llama4
+    - groq
     - qwen
     - local_openai_compatible
     - mock
@@ -103,7 +105,7 @@ routing_rules:
     - openai
     - anthropic
     - kimi
-    - llama4
+    - groq
     - qwen
     - local_openai_compatible
     - mock
@@ -111,7 +113,7 @@ routing_rules:
     - anthropic
     - openai
     - kimi
-    - llama4
+    - groq
     - qwen
     - local_openai_compatible
     - mock
@@ -125,23 +127,23 @@ routing_rules:
     - anthropic
     - openai
     - kimi
-    - llama4
+    - groq
     - qwen
     - local_openai_compatible
     - mock
 
 latency_preference:
   low:
-    prefer: [llama4, openai, kimi, qwen, local_openai_compatible, mock]
+    prefer: [groq, openai, kimi, qwen, local_openai_compatible, mock]
   medium:
-    prefer: [anthropic, openai, kimi, llama4, qwen, local_openai_compatible, mock]
+    prefer: [anthropic, openai, kimi, groq, qwen, local_openai_compatible, mock]
   high:
-    prefer: [anthropic, openai, kimi, llama4, qwen, local_openai_compatible, mock]
+    prefer: [anthropic, openai, kimi, groq, qwen, local_openai_compatible, mock]
 
 privacy_preference:
   local_only:
     allow: [mock, local_openai_compatible, hermes]
   balanced:
-    allow: [mock, local_openai_compatible, hermes, anthropic, openai, kimi, llama4, qwen, cloud_openai_compatible]
+    allow: [mock, local_openai_compatible, hermes, anthropic, openai, kimi, groq, qwen, cloud_openai_compatible]
   any:
-    allow: [mock, local_openai_compatible, hermes, anthropic, openai, kimi, llama4, qwen, cloud_openai_compatible]
+    allow: [mock, local_openai_compatible, hermes, anthropic, openai, kimi, groq, qwen, cloud_openai_compatible]

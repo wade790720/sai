@@ -57,6 +57,7 @@
     "provider_anthropic": "Claude",
     "provider_openai": "OpenAI",
     "provider_kimi": "Kimi",
+    "provider_groq": "Groq",
     "provider_llama4": "Llama 4",
     "provider_qwen": "Qwen",
     "provider_local_openai_compatible": "Local model",

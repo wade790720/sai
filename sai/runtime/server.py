@@ -17,6 +17,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import unquote
 
 from sai.attachments import AttachmentError
+from sai.models.model_catalog import ModelCatalog
 from sai.runtime import http_input
 from typing import Any, Optional
 from urllib.parse import parse_qs, urlparse
@@ -26,6 +27,7 @@ from sai.knowledge.models import KnowledgeScope, KnowledgeScopeKind
 from sai.knowledge.workspace_store import WorkspaceKnowledgeError, promote_bundle
 from sai.models import provider_settings, usage
 from sai.models.provider_keys import control_view, list_key_status, save_keys
+from sai.models.route_health import RouteHealth
 from sai.models.routing import ModelRouter
 from sai.models.secrets import scrub_secrets
 from sai.runtime.core import SaiCore
@@ -71,6 +73,9 @@ def _build_core(prefer_mock: bool) -> SaiCore:
         router=ModelRouter(
             settings=provider_settings.ProviderSettingsStore(provider_settings.default_path()),
             usage=usage.UsageLedger(usage.default_path()),
+            # RUNTIME-SETTINGS-MODELS-002: what each model last did survives a
+            # restart, so the model picker can say which ones work.
+            health=RouteHealth(path=provider_settings.default_path().with_name("route_health.json")),
         ),
         prefer_mock=prefer_mock,
         development_mode=True,
@@ -101,6 +106,9 @@ def _build_core(prefer_mock: bool) -> SaiCore:
         persist_attachments=True,
         workspace_id=_active_workspace_id(),
     )
+
+
+_MODEL_CATALOG = ModelCatalog()
 
 
 def get_core() -> SaiCore:
@@ -396,6 +404,21 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
 
         if path == "/v1/providers":
             self._json(200, {"ok": True, **scrub_secrets(control_view(core.router))})
+            return
+
+        if path.startswith("/v1/providers/") and path.endswith("/models"):
+            # RUNTIME-SETTINGS-GROQ-001: the model picker, from the provider's
+            # own /models (cached), or the config list when that fails.
+            name = path[len("/v1/providers/") : -len("/models")]
+            provider = core.router.providers.get(name)
+            if provider is None or name == "mock":
+                self._json(404, {"ok": False, "error": "unknown_provider"})
+                return
+            from sai.paths import load_models_config
+
+            config_models = list(((load_models_config().get("providers") or {}).get(name) or {}).get("known_models") or [])
+            view = _MODEL_CATALOG.view(name, provider, config_models, refresh=(qs.get("refresh") or ["0"])[0] == "1")
+            self._json(200, {"ok": True, **view})
             return
 
         if path == "/v1/system":
@@ -1222,7 +1245,7 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
             return
 
         if path in ("/v1/providers/keys", "/providers/keys"):
-            # Accept { openai, anthropic, kimi, llama4 } or env-name keys
+            # Accept { openai, anthropic, kimi, groq } or env-name keys
             result = save_keys({str(k): str(v) for k, v in data.items() if v is not None})
             reset_core()
             # Confirm reload without leaking secrets

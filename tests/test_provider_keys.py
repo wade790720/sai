@@ -29,7 +29,7 @@ def isolated_env(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
         # into os.environ the first time anything loads dotenv.
         "QWEN_MODEL",
         "KIMI_MODEL",
-        "LLAMA4_MODEL",
+        "GROQ_MODEL",
         "ANTHROPIC_MODEL",
         "OPENAI_MODEL",
     ):
@@ -71,7 +71,7 @@ def test_save_keys_allowlist_and_status_hint(isolated_env: Path, monkeypatch: py
     assert "ms-kimi-test-key-zzzz" not in dumped
 
 
-def test_router_loads_kimi_llama4_qwen(isolated_env: Path, monkeypatch: pytest.MonkeyPatch):
+def test_router_loads_kimi_groq_qwen(isolated_env: Path, monkeypatch: pytest.MonkeyPatch):
     upsert_env_local("MOONSHOT_API_KEY", "ms-kimi-router-test-aaaa")
     upsert_env_local("GROQ_API_KEY", "gsk_llama_router_test_bbbb")
     upsert_env_local("DASHSCOPE_API_KEY", "sk-qwen-router-test-cccc")
@@ -79,10 +79,10 @@ def test_router_loads_kimi_llama4_qwen(isolated_env: Path, monkeypatch: pytest.M
 
     router = ModelRouter()
     assert "kimi" in router.providers
-    assert "llama4" in router.providers
+    assert "groq" in router.providers
     assert "qwen" in router.providers
     assert router.providers["kimi"].configured() is True
-    assert router.providers["llama4"].configured() is True
+    assert router.providers["groq"].configured() is True
     assert router.providers["qwen"].configured() is True
     assert router.providers["kimi"].model == "kimi-k3"
     assert router.providers["qwen"].model == "qwen-plus"

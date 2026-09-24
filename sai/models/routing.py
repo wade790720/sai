@@ -35,7 +35,7 @@ CAPABILITY_ROUTES: dict[str, list[str]] = {
         "anthropic",
         "openai",
         "kimi",
-        "llama4",
+        "groq",
         "qwen",
         "local_openai_compatible",
         "mock",
@@ -44,7 +44,7 @@ CAPABILITY_ROUTES: dict[str, list[str]] = {
         "anthropic",
         "openai",
         "kimi",
-        "llama4",
+        "groq",
         "qwen",
         "local_openai_compatible",
         "mock",
@@ -54,14 +54,14 @@ CAPABILITY_ROUTES: dict[str, list[str]] = {
         "anthropic",
         "kimi",
         "qwen",
-        "llama4",
+        "groq",
         "local_openai_compatible",
         "mock",
     ],
     Capability.KNOWLEDGE_EXTRACTION.value: ["anthropic", "openai", "kimi", "qwen", "mock"],
     Capability.VISUAL_DESIGN.value: ["anthropic", "openai", "mock"],
     Capability.FAST.value: [
-        "llama4",
+        "groq",
         "openai",
         "kimi",
         "qwen",
@@ -204,8 +204,8 @@ class ModelRouter:
                 enabled=True,
             )
 
-        # Named OpenAI-compatible cloud slots (Kimi K3, Llama 4 / Groq, Qwen / DashScope, …)
-        for name in ("kimi", "llama4", "qwen"):
+        # Named OpenAI-compatible cloud slots (Kimi K3, Groq, Qwen / DashScope, …)
+        for name in ("kimi", "groq", "qwen"):
             cfg = providers_cfg.get(name) or {}
             if not cfg.get("enabled", False):
                 continue
@@ -220,10 +220,10 @@ class ModelRouter:
                 api_key = get_api_key("QWEN_API_KEY")
             defaults = {
                 "kimi": ("https://api.moonshot.ai/v1", "kimi-k3"),
-                "llama4": (
-                    "https://api.groq.com/openai/v1",
-                    "meta-llama/llama-4-scout-17b-16e-instruct",
-                ),
+                # RUNTIME-SETTINGS-GROQ-001: was the llama4 slot pinned to Llama 4
+                # Scout, which Groq retired. The slot is the provider now; the
+                # model is whatever Groq serves (the picker lists it live).
+                "groq": ("https://api.groq.com/openai/v1", "openai/gpt-oss-120b"),
                 "qwen": (
                     "https://dashscope-intl.aliyuncs.com/compatible-mode/v1",
                     "qwen-plus",
@@ -399,7 +399,7 @@ class ModelRouter:
             "anthropic",
             "openai",
             "kimi",
-            "llama4",
+            "groq",
             "qwen",
             "local_openai_compatible",
             "mock",

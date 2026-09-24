@@ -53,13 +53,13 @@ PROVIDER_KEY_SLOTS: tuple[ProviderKeySlot, ...] = (
         note="Moonshot OpenAI-compatible · model kimi-k3",
     ),
     ProviderKeySlot(
-        id="llama4",
-        label="Llama 4",
+        id="groq",
+        label="Groq",
         env="GROQ_API_KEY",
         tier="free",
-        provider="llama4",
+        provider="groq",
         docs_url="https://console.groq.com/keys",
-        note="Groq free tier · Llama 4 Scout",
+        note="Groq free tier · open models (gpt-oss, Qwen …)",
     ),
     ProviderKeySlot(
         id="qwen",
@@ -116,12 +116,12 @@ _USAGE_CAPABILITY = {
     "anthropic": "Usage & Cost Admin API requires an Admin API key; Sai holds an inference key only.",
     "qwen": "No documented API returns remaining free-tier allocation per key/model; see the console.",
     "kimi": "No usage API integrated.",
-    "llama4": "No usage API integrated.",
+    "groq": "No usage API integrated.",
     "local_openai_compatible": "Local model — no provider quota.",
 }
 
 _LOCAL = {"local_openai_compatible"}
-_ORDER = ("anthropic", "openai", "kimi", "llama4", "qwen", "local_openai_compatible")
+_ORDER = ("anthropic", "openai", "kimi", "groq", "qwen", "local_openai_compatible")
 
 
 def control_view(router: Any) -> dict[str, Any]:

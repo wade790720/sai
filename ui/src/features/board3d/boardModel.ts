@@ -45,7 +45,7 @@ export const PROVIDER_IDS = [
   'anthropic',
   'openai',
   'kimi',
-  'llama4',
+  'groq',
   'qwen',
   'local_openai_compatible',
   'mock',

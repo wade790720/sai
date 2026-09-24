@@ -1,20 +1,24 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import {
   runtimeProviderCheck,
+  runtimeProviderModels,
   runtimeProviderSettings,
   runtimeProviders,
   runtimeSaveProviderKeys,
   type ControlCenter,
   type ProviderCard,
+  type ProviderModelCatalog,
   type ReportedUsage,
   type RouteCheck,
+  type RouteState,
   type TrackedUsage,
 } from '../../lib/runtimeApi'
 import { hasAuthoritativeQuota } from './calmUx'
+import { ModelPicker, describeModel } from './ModelPicker'
 import { formatTokens, humanStatus, statusTone } from './statusLanguage'
 import { connectionErrorMessage } from '../../lib/runtimeConnection'
 
-type KeyId = 'openai' | 'anthropic' | 'kimi' | 'llama4' | 'qwen'
+type KeyId = 'openai' | 'anthropic' | 'kimi' | 'groq' | 'qwen'
 
 function asKeyPayload(id: string, value: string): Partial<Record<KeyId, string>> {
   return { [id as KeyId]: value }
@@ -298,6 +302,22 @@ function EngineDrawer({
   onView: (v: ControlCenter & { check?: RouteCheck | null }) => void
 }) {
   const [model, setModel] = useState(card.model)
+  // RUNTIME-SETTINGS-GROQ-001: list what the provider serves NOW, not a
+  // config list that goes stale when a model is retired.
+  const [catalog, setCatalog] = useState<ProviderModelCatalog | null>(null)
+  useEffect(() => {
+    let alive = true
+    if (card.configured) {
+      runtimeProviderModels(card.id)
+        .then((c) => alive && setCatalog(c))
+        .catch(() => undefined)
+    }
+    return () => {
+      alive = false
+    }
+  }, [card.id, card.configured])
+  const listed = catalog?.models ?? card.known_models
+  const live = catalog?.source === 'live'
   const [keyDraft, setKeyDraft] = useState('')
   const [busy, setBusy] = useState<'save' | 'test' | null>(null)
   const [msg, setMsg] = useState<string | null>(null)
@@ -421,16 +441,32 @@ function EngineDrawer({
 
           <label className="sai-drawer__field">
             <span>模型</span>
-            <select value={model} onChange={(e) => setModel(e.target.value)}>
-              {Array.from(new Set([card.model, ...card.known_models])).map((m) => (
-                <option key={m} value={m}>
-                  {m}
-                </option>
-              ))}
-              {!card.known_models.includes(model) && model && (
-                <option value={model}>{model}</option>
+            <ModelPicker
+              value={model}
+              onChange={setModel}
+              label={`${card.label} 模型`}
+              models={Array.from(new Set([...listed, card.model, model].filter(Boolean))).map((m) =>
+                describeModel(
+                  m,
+                  [card.route, ...card.other_routes].filter((r): r is RouteState => !!r),
+                  card.usage_tracked_models,
+                  live && !listed.includes(m),
+                ),
               )}
-            </select>
+            />
+            {live && (
+              <small className="sai-drawer__hint">
+                {`${card.label} 目前提供 ${listed.length} 個對話模型`}
+              </small>
+            )}
+            {!live && catalog?.error && (
+              <small className="sai-drawer__hint">無法取得即時清單，顯示預設清單</small>
+            )}
+            {live && catalog?.current_listed === false && (
+              <small className="sai-drawer__hint is-warn">
+                {`目前的模型 ${catalog.current_model} 已不在 ${card.label} 的可用清單中，請改選一個`}
+              </small>
+            )}
             <input
               className="sai-drawer__custom-model"
               value={model}
@@ -810,7 +846,7 @@ const ADD_PRESETS = [
   { id: 'anthropic', label: 'Claude' },
   { id: 'qwen', label: 'Qwen' },
   { id: 'kimi', label: 'Kimi' },
-  { id: 'llama4', label: 'Llama 4 (Groq)' },
+  { id: 'groq', label: 'Groq' },
   { id: 'custom', label: 'Custom（本機 / OpenAI Compatible）' },
 ] as const
 

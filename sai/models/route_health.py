@@ -5,15 +5,21 @@ one DashScope key, `qwen-plus` out of free allocation, `qwen-plus-latest`
 answering fine. A provider-level cooldown would have switched off the one
 model that worked.
 
-In memory on purpose. A restart is a recheck of everything, which is the
-right answer for a local single-user runtime.
-# ponytail: in-memory; persist only if cooldowns must survive restarts.
+Persisted when given a path (the live runtime: data/settings/route_health.json):
+the Settings model picker shows what each model last did — a free quota the
+console calls "Exhausted" is invisible to Sai until a call meets it, and
+forgetting it on every restart would make the picker lie
+(RUNTIME-SETTINGS-MODELS-002). Tests and throwaway routers stay in memory.
 """
 
 from __future__ import annotations
 
+import json
+import os
+import threading
 import time
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, fields
+from pathlib import Path
 from datetime import datetime, timezone
 from typing import Any, Callable, Optional
 
@@ -86,9 +92,31 @@ class RouteState:
 
 
 class RouteHealth:
-    def __init__(self, clock: Callable[[], float] = time.time) -> None:
+    def __init__(self, clock: Callable[[], float] = time.time, *, path: Optional[Path] = None) -> None:
         self._clock = clock
         self._routes: dict[tuple[str, str], RouteState] = {}
+        self.path = path
+        self._lock = threading.Lock()
+        if path is not None:
+            try:
+                names = {f.name for f in fields(RouteState)}
+                for row in json.loads(path.read_text(encoding="utf-8")).get("routes") or []:
+                    s = RouteState(**{k: v for k, v in row.items() if k in names})
+                    self._routes[(s.provider, s.model)] = s
+            except (OSError, ValueError, TypeError, AttributeError):
+                pass  # a missing or corrupt file only means "nothing observed yet"
+
+    def _save(self) -> None:
+        if self.path is None:
+            return
+        with self._lock:
+            try:
+                self.path.parent.mkdir(parents=True, exist_ok=True)
+                tmp = self.path.with_suffix(f".{os.getpid()}.tmp")
+                tmp.write_text(json.dumps({"routes": [asdict(s) for s in self._routes.values()]}), encoding="utf-8")
+                tmp.replace(self.path)
+            except OSError:
+                pass  # health is advisory; a failed write must never fail a turn
 
     def _get(self, provider: str, model: str) -> RouteState:
         key = (provider, model)
@@ -106,6 +134,7 @@ class RouteHealth:
         s.last_latency_ms = latency_ms
         s.cooldown_until = None
         s.consecutive_failures = 0
+        self._save()
 
     def record_failure(
         self,
@@ -137,6 +166,7 @@ class RouteHealth:
         if code == E.RATE_LIMITED.value and retry_after_s is not None:
             wait = retry_after_s
         s.cooldown_until = now + wait if wait else None
+        self._save()
 
     def cooling(self, provider: str, model: str) -> Optional[RouteState]:
         """The route's state when it is in cooldown right now, else None."""
@@ -152,6 +182,7 @@ class RouteHealth:
             if (provider is None or p == provider) and (model is None or m == model):
                 s.cooldown_until = None
                 s.consecutive_failures = 0
+        self._save()
 
     def snapshot(self) -> list[dict[str, Any]]:
         now = self._clock()

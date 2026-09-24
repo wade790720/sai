@@ -76,7 +76,8 @@ def test_model_selector_still_in_drawer():
     ctrl = _read_ui("ProviderControl.tsx")
     drawer = ctrl[ctrl.index("function EngineDrawer") : ctrl.index("function UsageBlock")]
     assert "模型" in drawer
-    assert "<select" in drawer
+    # RUNTIME-SETTINGS-MODELS-002: the OS-drawn <select> became ModelPicker.
+    assert "<ModelPicker" in drawer
     assert "runtimeProviderSettings" in ctrl
 
 

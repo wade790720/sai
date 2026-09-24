@@ -33,7 +33,7 @@ from sai.paths import get_sai_root
 # F09 — privacy-allowed but unavailable
 # =====================================================================
 
-CLOUD = {"anthropic", "openai", "kimi", "llama4", "qwen", "cloud_openai_compatible"}
+CLOUD = {"anthropic", "openai", "kimi", "groq", "qwen", "cloud_openai_compatible"}
 
 
 class _FakeProvider:

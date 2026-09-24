@@ -23,7 +23,7 @@ const PROVIDER_OPTIONS = [
   { id: 'openai', label: 'OpenAI' },
   { id: 'anthropic', label: 'Claude' },
   { id: 'kimi', label: 'Kimi K3' },
-  { id: 'llama4', label: 'Llama 4' },
+  { id: 'groq', label: 'Groq' },
   { id: 'qwen', label: 'Qwen' },
 ] as const
 

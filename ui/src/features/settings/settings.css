@@ -1328,3 +1328,15 @@
     width: 100%;
   }
 }
+
+/* RUNTIME-SETTINGS-GROQ-001: live model list note under the picker. */
+.sai-drawer__hint {
+  display: block;
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--sai-muted);
+}
+
+.sai-drawer__hint.is-warn {
+  color: var(--sai-sem-attention);
+}

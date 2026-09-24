@@ -404,6 +404,21 @@ export async function runtimeProviderSettings(
   })
 }
 
+/** RUNTIME-SETTINGS-GROQ-001: the models this key can use, from the
+ * provider's own /models (cached server-side), or the config fallback. */
+export type ProviderModelCatalog = {
+  provider: string
+  models: string[]
+  source: 'live' | 'config'
+  current_model: string
+  current_listed: boolean | null
+  error: string | null
+}
+
+export async function runtimeProviderModels(id: string, refresh = false): Promise<ProviderModelCatalog> {
+  return fetchJson(`/v1/providers/${encodeURIComponent(id)}/models${refresh ? '?refresh=1' : ''}`)
+}
+
 export async function runtimeProviderCheck(
   id: string,
   model?: string,
@@ -417,7 +432,7 @@ export async function runtimeProviderCheck(
 /** Save allowlisted keys to local `.env.local` via Sai runtime. Never store in browser. */
 export async function runtimeSaveProviderKeys(
   keys: Partial<
-    Record<'openai' | 'anthropic' | 'kimi' | 'llama4' | 'qwen', string>
+    Record<'openai' | 'anthropic' | 'kimi' | 'groq' | 'qwen', string>
   >,
 ): Promise<{
   ok: boolean
