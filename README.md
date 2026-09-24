@@ -64,7 +64,7 @@ npm install
 npm run dev
 ```
 
-開啟網頁後，Vite 會自動啟動 `python -m sai run --loop`（取代舊的 `start_sai.bat`）。UI 資料仍為 Demo／模擬，尚未串接 Python backend。詳見 `ui\UI_IMPLEMENTATION.md`。
+開啟網頁後，Vite 會自動啟動 runtime（:8787）。背景感知迴圈 `python -m sai run --loop` 自 2026-09-25 起不再自動啟動（早期構想，紀錄目前沒有功能使用）。UI 資料仍為 Demo／模擬，尚未串接 Python backend。詳見 `ui\UI_IMPLEMENTATION.md`。
 
 ## 如何啟動
 

@@ -27,11 +27,10 @@ function portInUse(port: number): Promise<boolean> {
 /**
  * Bring Sai up alongside the dev server.
  *
- * Two processes, and for a long time this started only one of them. The
- * cognitive loop (`sai run --loop`) ticks world state; the runtime server on
- * 8787 is what the UI actually talks to. `npm run dev` spawned the loop and
- * left the server down, so every session began with the UI unable to reach a
- * backend and someone starting it by hand.
+ * Only the runtime server on 8787, which is what the UI talks to. The
+ * cognitive loop (`sai run --loop`, a 2 s perception tick) is no longer
+ * started here: turned off by the owner on 2026-09-25 as an early idea whose
+ * records nothing reads yet. It still runs by hand if ever needed.
  *
  * The runtime is only spawned when nothing is already on the port, so a server
  * started in a terminal — with its own logs, or a debugger attached — is left
@@ -39,41 +38,10 @@ function portInUse(port: number): Promise<boolean> {
  * this plugin actually started.
  */
 function saiAutoStartPlugin(): Plugin {
-  let loop: ChildProcess | null = null
   let runtime: ChildProcess | null = null
-  let loopStarting = false
   let runtimeStarting = false
 
   type Result = { ok: boolean; detail: string }
-
-  function ensureLoop(): Result {
-    if (loop && !loop.killed && loop.exitCode === null) {
-      return { ok: true, detail: 'already running' }
-    }
-    if (loopStarting) return { ok: true, detail: 'starting' }
-    loopStarting = true
-    try {
-      loop = spawn('python', ['-m', 'sai', 'run', '--loop'], {
-        cwd: SAI_ROOT,
-        env: { ...process.env, SAI_ROOT },
-        stdio: 'ignore',
-        windowsHide: true,
-      })
-      loop.on('exit', () => {
-        loop = null
-        loopStarting = false
-      })
-      loop.on('error', () => {
-        loop = null
-        loopStarting = false
-      })
-      loopStarting = false
-      return { ok: true, detail: 'spawned' }
-    } catch (err) {
-      loopStarting = false
-      return { ok: false, detail: err instanceof Error ? err.message : 'spawn failed' }
-    }
-  }
 
   async function ensureRuntime(): Promise<Result> {
     if (await portInUse(RUNTIME_PORT)) {
@@ -111,10 +79,7 @@ function saiAutoStartPlugin(): Plugin {
   function stopSai() {
     // Only what this plugin started. A runtime someone launched in their own
     // terminal is theirs to stop.
-    for (const child of [loop, runtime]) {
-      if (child && !child.killed) child.kill()
-    }
-    loop = null
+    if (runtime && !runtime.killed) runtime.kill()
     runtime = null
   }
 
@@ -122,7 +87,6 @@ function saiAutoStartPlugin(): Plugin {
     name: 'sai-auto-start',
     configureServer(server) {
       // Opening the UI should be enough to have a working Sai.
-      ensureLoop()
       void ensureRuntime()
 
       server.middlewares.use((req, res, next) => {
@@ -130,13 +94,12 @@ function saiAutoStartPlugin(): Plugin {
 
         if (req.url.startsWith('/__sai/ensure')) {
           void (async () => {
-            const [loopResult, runtimeResult] = [ensureLoop(), await ensureRuntime()]
+            const runtimeResult = await ensureRuntime()
             res.setHeader('Content-Type', 'application/json')
             res.end(
               JSON.stringify({
                 ok: runtimeResult.ok,
                 runtime: runtimeResult,
-                loop: loopResult,
                 port: RUNTIME_PORT,
               }),
             )
@@ -174,7 +137,6 @@ function saiAutoStartPlugin(): Plugin {
             res.end(
               JSON.stringify({
                 runtimeUp: await portInUse(RUNTIME_PORT),
-                loopUp: Boolean(loop && !loop.killed && loop.exitCode === null),
                 port: RUNTIME_PORT,
               }),
             )

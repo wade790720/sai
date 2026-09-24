@@ -10,7 +10,7 @@ npm install
 npm run dev
 ```
 
-`npm run dev` also starts `python -m sai run --loop` (replaces old `start_sai.bat`).
+`npm run dev` also starts the runtime on :8787 if nothing is on that port. The 2 s perception loop (`python -m sai run --loop`) is no longer auto-started (owner decision, 2026-09-25).
 
 ## Build
 
