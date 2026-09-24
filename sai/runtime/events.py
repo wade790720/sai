@@ -40,6 +40,10 @@ class RuntimeEventType(str, Enum):
     SOURCE_EXTRACT_STARTED = "source.extract.started"
     SOURCE_EXTRACT_COMPLETED = "source.extract.completed"
     SOURCE_EXTRACT_FAILED = "source.extract.failed"
+    # RUNTIME-CHAT-003C: an image sent to a vision model DURING this run.
+    IMAGE_EXTRACT_STARTED = "image.extract.started"
+    IMAGE_EXTRACT_COMPLETED = "image.extract.completed"
+    IMAGE_EXTRACT_FAILED = "image.extract.failed"
 
 
 @dataclass
@@ -109,4 +113,7 @@ EVENT_TO_STATE: dict[str, str] = {
     RuntimeEventType.SOURCE_EXTRACT_STARTED.value: "UNDERSTANDING",
     RuntimeEventType.SOURCE_EXTRACT_COMPLETED.value: "UNDERSTANDING",
     RuntimeEventType.SOURCE_EXTRACT_FAILED.value: "UNDERSTANDING",
+    RuntimeEventType.IMAGE_EXTRACT_STARTED.value: "UNDERSTANDING",
+    RuntimeEventType.IMAGE_EXTRACT_COMPLETED.value: "UNDERSTANDING",
+    RuntimeEventType.IMAGE_EXTRACT_FAILED.value: "UNDERSTANDING",
 }

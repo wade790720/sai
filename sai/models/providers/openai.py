@@ -92,6 +92,12 @@ class OpenAIProvider(ModelProvider):
     def generate_request(self, request: ModelRequest, **kwargs: Any) -> ModelResponse:
         key = self._resolve_key()
         model = kwargs.get("model") or self.model
+        if request.images:
+            # RUNTIME-CHAT-003C: this adapter does not send images (yet); refuse
+            # rather than answer as if it had seen them.
+            return ModelResponse(text="", provider=self.name, model=model, status="error",
+                                 error="this adapter cannot send images",
+                                 error_code=ProviderErrorCode.VISION_UNSUPPORTED.value)
         if not self._enabled:
             return ModelResponse(
                 text="",

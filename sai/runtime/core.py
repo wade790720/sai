@@ -294,6 +294,15 @@ class SaiCore:
         # RUNTIME-CHAT-003B: …and against the attachment excerpts a turn showed.
         if self.growth.attachment_resolver is None:
             self.growth.attachment_resolver = lambda b: self.attachments.material_for(b, self.workspace_id)
+        # RUNTIME-CHAT-003C: images are read through the router's declared
+        # vision routes (config vision:); none declared -> images stay unread.
+        # Off under prefer_mock (the test default), like Read-Now: no test may
+        # send an image to a real provider by accident.
+        if (self.attachments.vision is None and not prefer_mock
+                and (self.router.config.get("vision") or {}).get("enabled")):
+            from sai.attachments.vision import VisionExtractor
+
+            self.attachments.vision = VisionExtractor(self.router)
         self.development_mode = bool(development_mode)
         self.prefer_mock = prefer_mock
         self.allow_fallback = allow_fallback
@@ -627,6 +636,9 @@ class SaiCore:
                 continue
             snap = self.attachments.cached_snapshot(rec)
             reused = snap is not None
+            if snap is None and self.attachments.is_image(rec):
+                reads.append(self._read_image(run, rec))
+                continue
             if snap is None:
                 ref = EntityRef(type="source", id=f"extract.{rec.kind}")
                 self._emit_event(run, RuntimeEventType.SOURCE_EXTRACT_STARTED, status="ok", entity_ref=ref,
@@ -649,6 +661,39 @@ class SaiCore:
                 )
             reads.append(file_reading.file_read(rec, snap, reused=reused))
         return reads
+
+    def _read_image(self, run: SaiRun, rec: Any) -> Any:
+        """RUNTIME-CHAT-003C: send one image to the declared vision route.
+        No eligible route -> an honest unread image, and no event (nothing
+        ran). Events name the provider, model and egress host that received
+        the image — never its bytes, EXIF or a path."""
+        egress = self.attachments.vision.disclosure()
+        if egress is None:
+            return file_reading.file_read(rec, None, reused=False, failure="VISION_PROVIDER_UNAVAILABLE")
+        ref = EntityRef(type="source", id=f"vision.{rec.kind}")
+        self._emit_event(run, RuntimeEventType.IMAGE_EXTRACT_STARTED, status="ok", entity_ref=ref,
+                         kind=rec.kind, size=rec.size, **egress)
+        snap = self.attachments.extract(rec)
+        ok = snap.status == "READY"
+        v = snap.vision or {}
+        self._emit_event(
+            run,
+            RuntimeEventType.IMAGE_EXTRACT_COMPLETED if ok else RuntimeEventType.IMAGE_EXTRACT_FAILED,
+            status="ok" if ok else "error",
+            entity_ref=ref,
+            kind=rec.kind,
+            provider=v.get("provider") or egress["provider"],
+            model=v.get("model") or egress["model"],
+            egress_hosts=sorted({a["egress_host"] for a in v.get("attempts") or [] if a.get("sent")}),
+            failure_code=snap.failure_code,
+            image_kind=v.get("image_kind"),
+            ocr_state=v.get("ocr_state"),
+            ocr_chars=len(snap.text),
+            description_chars=len(snap.description),
+            sanitized_bytes=(v.get("sanitized") or {}).get("bytes"),
+            elapsed_ms=snap.elapsed_ms,
+        )
+        return file_reading.file_read(rec, snap, reused=False)
 
     def _finalize(
         self,

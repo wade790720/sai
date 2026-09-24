@@ -18,6 +18,10 @@ from sai.models.secrets import redact
 
 
 class OpenAICompatibleProvider(ModelProvider):
+    # Chat Completions content parts (image_url data URIs). Whether a given
+    # MODEL can see them is declared per model (config vision_models), never
+    # assumed from this flag.
+    supports_images = True
     capabilities = {
         Capability.GENERAL.value,
         Capability.FAST.value,
@@ -80,7 +84,17 @@ class OpenAICompatibleProvider(ModelProvider):
             # A real system role — never folded into the user turn, which
             # changes how every one of these models weights the instruction.
             messages.append({"role": "system", "content": str(system)})
-        messages.append({"role": "user", "content": prompt})
+        images = kwargs.get("images") or []
+        if images:
+            import base64
+
+            parts: list[dict[str, Any]] = [{"type": "text", "text": prompt}]
+            for img in images:
+                url = f"data:{img.mime};base64," + base64.b64encode(img.data).decode("ascii")
+                parts.append({"type": "image_url", "image_url": {"url": url}})
+            messages.append({"role": "user", "content": parts})
+        else:
+            messages.append({"role": "user", "content": prompt})
 
         # The model actually sent, so a per-call override is reported (and
         # cooled down) as itself rather than as the provider's default.

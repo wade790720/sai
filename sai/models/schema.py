@@ -35,6 +35,10 @@ class ProviderErrorCode(str, Enum):
     QUOTA_EXHAUSTED = "QUOTA_EXHAUSTED"
     BILLING_REQUIRED = "BILLING_REQUIRED"
     INVALID_REQUEST = "INVALID_REQUEST"
+    # RUNTIME-CHAT-003C: images were sent to a route that cannot see them. Never
+    # a network call — refused before it (a text model may otherwise accept the
+    # request and silently answer without the image; seen live on qwen-plus).
+    VISION_UNSUPPORTED = "VISION_UNSUPPORTED"
 
 
 # The ticket's canonical category names for the codes that predate it. One
@@ -101,6 +105,18 @@ def is_truncated_finish(finish_reason: Optional[str]) -> bool:
     return bool(finish_reason) and str(finish_reason) in TRUNCATION_FINISH_REASONS
 
 
+@dataclass(frozen=True)
+class ImageInput:
+    """A sanitized, bounded image for a vision-capable route (RUNTIME-CHAT-003C).
+    Bytes only travel inside the provider call — never into metadata, events,
+    logs or responses (repr hides them)."""
+
+    mime: str
+    data: bytes = field(repr=False)
+    width: int = 0
+    height: int = 0
+
+
 @dataclass
 class ModelRequest:
     """Provider-neutral generation request."""
@@ -111,6 +127,8 @@ class ModelRequest:
     temperature: Optional[float] = None
     max_tokens: Optional[int] = None
     metadata: dict[str, Any] = field(default_factory=dict)
+    #: RUNTIME-CHAT-003C: only for a route declared vision-capable.
+    images: list[ImageInput] = field(default_factory=list, repr=False)
 
 
 @dataclass

@@ -146,14 +146,17 @@ export function stepsForRun(run: RuntimeEventLite[], scale = 1): Step[] {
       // attachment extraction in this run (never for a cached snapshot).
       case 'source.read.started':
       case 'source.extract.started':
+      case 'image.extract.started':
         push(e, 'read', 'enter', null, 300, meta)
         break
       case 'source.read.completed':
       case 'source.extract.completed':
+      case 'image.extract.completed':
         push(e, 'read', 'ok', 'read>context', 300, meta)
         break
       case 'source.read.failed':
       case 'source.extract.failed':
+      case 'image.extract.failed':
         push(e, 'read', 'fail', null, 320, meta)
         break
       case 'core.capability.selected':

@@ -65,6 +65,9 @@ class AttachmentService:
         # RUNTIME-CHAT-003B: extracted text, keyed by blob + extractor version.
         self.snapshots = extract.SnapshotStore(lambda: self.store.root)
         self._pdf_slots = threading.BoundedSemaphore(limits.pdf_workers)
+        # RUNTIME-CHAT-003C: set by SaiCore (it owns the ModelRouter). None =
+        # images are not read at all.
+        self.vision: Any = None
         self._last_lifecycle = 0.0
         if persist or root is not None:
             self._maybe_lifecycle(force=True)  # restart: sweep what a crash left
@@ -206,20 +209,35 @@ class AttachmentService:
 
     # -- extraction (RUNTIME-CHAT-003B) --------------------------------------------------
 
+    def is_image(self, rec: AttachmentRecord) -> bool:
+        return KINDS[rec.kind][1] == "image"
+
     def readable(self, rec: AttachmentRecord) -> bool:
-        return KINDS[rec.kind][1] in ("text", "pdf")
+        return KINDS[rec.kind][1] in ("text", "pdf") or (self.is_image(rec) and self.vision is not None)
 
     def cached_snapshot(self, rec: AttachmentRecord) -> Optional[extract.Snapshot]:
         """Callers resolve `rec` through resolve() first: scope is checked on
-        the attachment, never on the (shared) snapshot."""
-        return self.snapshots.get(rec.sha256, extract.version_for(rec.kind)) if self.readable(rec) else None
+        the attachment, never on the (shared) snapshot. An image's snapshot is
+        per vision route (a different model is a different derivation); any
+        declared route's snapshot is reused."""
+        if not self.readable(rec):
+            return None
+        if self.is_image(rec):
+            for version in self.vision.versions():
+                hit = self.snapshots.get(rec.sha256, version)
+                if hit is not None:
+                    return hit
+            return None
+        return self.snapshots.get(rec.sha256, extract.version_for(rec.kind))
 
     def extract(self, rec: AttachmentRecord) -> extract.Snapshot:
         """Extract now. Deterministic outcomes are cached; a timeout or a busy
         reader is not, so the next use simply tries again (same bytes, same
         snapshot — retries are idempotent)."""
         blob = self.store.blob_path(rec.sha256)
-        if KINDS[rec.kind][1] == "pdf":
+        if self.is_image(rec):
+            snap = self.vision.extract(blob, rec.sha256, rec.kind)
+        elif KINDS[rec.kind][1] == "pdf":
             snap = extract.extract_pdf(blob, rec.sha256, self.limits, self._pdf_slots)
         else:
             snap = extract.extract_text_file(blob, rec.sha256, rec.kind, self.limits)
@@ -233,11 +251,16 @@ class AttachmentService:
     def receipt(self, rec: AttachmentRecord) -> dict[str, Any]:
         """The upload/GET view: the handle plus where extraction stands."""
         if not self.readable(rec):
-            state: dict[str, Any] = {"status": "NOT_APPLICABLE", "reason": "images are not read yet"}
+            state: dict[str, Any] = {"status": "NOT_APPLICABLE", "reason": "images are not read in this setup"}
         else:
             snap = self.cached_snapshot(rec)
             state = snap.summary() if snap else {"status": "PENDING"}
-        return {**rec.summary(), "extraction": state}
+        out = {**rec.summary(), "extraction": state}
+        if self.is_image(rec) and self.vision is not None:
+            # RUNTIME-CHAT-003C: BEFORE anything is sent — which provider,
+            # model and host would receive this image (None: none can).
+            out["vision_egress"] = self.vision.disclosure()
+        return out
 
     def material_for(self, basis: dict[str, Any], workspace_id: str) -> Optional[str]:
         """KNOWLEDGE-TRUST-002 resolver: exactly the excerpt a turn showed the
@@ -248,7 +271,15 @@ class AttachmentService:
         if rec is None or rec.workspace_id != workspace_id:
             return None
         snap = self.snapshots.get(rec.sha256, str(basis.get("snapshot_version") or ""))
-        if snap is None or snap.status != extract.READY or snap.text_hash != basis.get("text_hash"):
+        if snap is None or snap.status != extract.READY:
+            return None
+        # RUNTIME-CHAT-003C: an image has two representations; the basis row
+        # says which one was shown, and its hash must still match.
+        if basis.get("representation") == "vision_description":
+            body, digest = snap.description, snap.description_hash
+        else:
+            body, digest = snap.text, snap.text_hash
+        if digest != basis.get("text_hash"):
             return None
         parts = []
         for span in basis.get("spans") or []:
@@ -256,9 +287,9 @@ class AttachmentService:
                 start, end = int(span[0]), int(span[1])
             except (TypeError, ValueError, IndexError):
                 return None
-            if not 0 <= start <= end <= len(snap.text):
+            if not 0 <= start <= end <= len(body):
                 return None
-            parts.append(snap.text[start:end])
+            parts.append(body[start:end])
         return "\n…\n".join(parts) or None
 
     # -- housekeeping ------------------------------------------------------------------

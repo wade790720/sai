@@ -507,7 +507,10 @@ class KnowledgeGrowthEngine:
                 outcome.downgraded.append({"kind": kind, "claim": claim[:160], "reason": why})
             else:
                 refs = [material.ref]
-                support = f"{material.id} {material.ref}: {_text(item.get('support'))[:300]}"
+                # A model-derived material (an image's OCR) says so in the
+                # support line, so recall never presents it as the pixels.
+                tag = f" [{material.kind}, {material.authority}]" if material.authority == "MODEL_DERIVED" else ""
+                support = f"{material.id} {material.ref}{tag}: {_text(item.get('support'))[:300]}"
 
         if kind == "evidence" and origin in NON_EVIDENTIAL_ORIGINS:
             outcome.rejected.append(

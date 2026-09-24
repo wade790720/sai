@@ -228,7 +228,10 @@ class GrowthService:
                 # The exact excerpt the answer saw, re-read from the immutable
                 # snapshot. Gone (or tampered) -> no material -> nothing grounded.
                 text = (self.attachment_resolver(b) if self.attachment_resolver else None) or ""
-                kind = "file"
+                # RUNTIME-CHAT-003C: an image's OCR stays MODEL_DERIVED text; its
+                # description is an interpretation that grounds nothing.
+                kind = {"ocr": "image_ocr", "vision_description": "vision_description"}.get(
+                    str(b.get("representation") or ""), "file")
             elif b.get("read_now"):
                 if b.get("read_status") == "READ":
                     text = (self.material_resolver(b.get("content_hash")) if self.material_resolver else None) or ""

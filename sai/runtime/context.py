@@ -191,7 +191,11 @@ GROUNDING_FILES = (
     "not shown. If the answer is not in what you were shown, say it is not in "
     "the part you saw (name the pages or say the file was shown only in part) "
     "instead of guessing. A file listed as NOT READ, or an image, was not read: "
-    "say so plainly and why, never guess its content from its name."
+    "say so plainly and why, never guess its content from its name. For an "
+    "image read by a vision model, 模型文字辨識 is that model's transcription "
+    "and 模型視覺解析 its interpretation: attribute them to the model "
+    "(「模型辨識出的文字是…」), not to yourself, say they may be wrong, and "
+    "never present numbers it read (e.g. from a chart) as verified figures."
 )
 
 

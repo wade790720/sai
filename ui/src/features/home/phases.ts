@@ -36,6 +36,9 @@ const EVENT_TO_STATE: Record<string, string> = {
   'source.extract.started': 'UNDERSTANDING',
   'source.extract.completed': 'UNDERSTANDING',
   'source.extract.failed': 'UNDERSTANDING',
+  'image.extract.started': 'UNDERSTANDING',
+  'image.extract.completed': 'UNDERSTANDING',
+  'image.extract.failed': 'UNDERSTANDING',
 }
 
 export function stateForEvents(events: readonly { event_type: string; sequence: number }[]): string | null {

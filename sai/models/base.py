@@ -30,9 +30,21 @@ class ModelProvider(ABC):
     def generate(self, prompt: str, **kwargs: Any) -> ModelResponse:
         ...
 
+    #: RUNTIME-CHAT-003C: True only for adapters that put images on the wire.
+    supports_images: bool = False
+
     def generate_request(self, request: ModelRequest, **kwargs: Any) -> ModelResponse:
         """Preferred entry — adapters may override for system/max_tokens mapping."""
+        if request.images and not self.supports_images:
+            # Never drop an image silently: the caller would believe it was seen.
+            from sai.models.schema import ModelResponse, ProviderErrorCode
+
+            return ModelResponse(text="", provider=self.name, model=str(kwargs.get("model") or getattr(self, "model", "")),
+                                 status="error", error="this adapter cannot send images",
+                                 error_code=ProviderErrorCode.VISION_UNSUPPORTED.value)
         merged = {**kwargs}
+        if request.images:
+            merged["images"] = request.images
         if request.temperature is not None:
             merged.setdefault("temperature", request.temperature)
         if request.max_tokens is not None:

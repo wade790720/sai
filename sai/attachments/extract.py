@@ -38,7 +38,7 @@ FAILED = "FAILED"
 #: Outcomes that the same bytes would reproduce: cached. Anything else
 #: (timeout, busy, worker crash) is retried on the next use.
 DETERMINISTIC = frozenset({"PDF_ENCRYPTED", "PDF_INVALID", "PDF_TOO_MANY_PAGES", "SCANNED_NO_TEXT",
-                           "ENCODING_UNSUPPORTED", "EMPTY_TEXT"})
+                           "ENCODING_UNSUPPORTED", "EMPTY_TEXT", "IMAGE_UNREADABLE"})
 
 #: Plain-language reasons (prompt, receipt). Never contain file content.
 REASONS = {
@@ -53,6 +53,14 @@ REASONS = {
     "PARSER_UNAVAILABLE": "the PDF reader is not installed",
     "ENCODING_UNSUPPORTED": "the text file is not UTF-8",
     "EMPTY_TEXT": "the file contains no text",
+    # RUNTIME-CHAT-003C
+    "IMAGE_UNREADABLE": "the image could not be decoded",
+    "VISION_PROVIDER_UNAVAILABLE": "no vision-capable model is configured and available, so the image was not read",
+    "VISION_PROVIDER_REJECTED": "the vision model's provider refused the request (key, quota or billing)",
+    "VISION_PROVIDER_ERROR": "the vision model failed",
+    "VISION_TIMEOUT": "the vision model did not answer in time",
+    "VISION_MALFORMED": "the vision model's answer could not be understood",
+    "IMAGE_NOT_READ_YET": "images are not read in this setup",
 }
 
 
@@ -77,6 +85,13 @@ class Snapshot:
     elapsed_ms: int = 0
     #: What the isolation actually enforced (honest on every platform).
     isolation: dict[str, Any] = field(default_factory=dict)
+    #: RUNTIME-CHAT-003C, images only: `text` is the model's transcription of
+    #: visible text (模型文字辨識); `description` its interpretation (模型視覺解析).
+    #: Both MODEL_DERIVED, kept apart; `vision` records route, egress host,
+    #: every attempt, sanitized size — never image bytes.
+    description: str = ""
+    description_hash: Optional[str] = None
+    vision: dict[str, Any] = field(default_factory=dict)
 
     def summary(self) -> dict[str, Any]:
         """Receipt / event view — no text."""
@@ -84,7 +99,11 @@ class Snapshot:
                 "chars": len(self.text), "page_count": self.page_count,
                 "pages_read": len(self.pages) if self.pages is not None else None,
                 "empty_pages": self.empty_pages[:50], "truncated": self.truncated,
-                "extracted_at": self.extracted_at, "elapsed_ms": self.elapsed_ms}
+                "extracted_at": self.extracted_at, "elapsed_ms": self.elapsed_ms,
+                **({"vision": {k: self.vision.get(k) for k in ("provider", "model", "egress_host", "image_kind",
+                                                              "ocr_state", "description_state", "attempts",
+                                                              "sanitized")},
+                    "description_chars": len(self.description)} if self.vision else {})}
 
 
 def normalize(text: str) -> str:
@@ -182,6 +201,8 @@ def _finish(snap: Snapshot, started: float) -> Snapshot:
     snap.extracted_at = now_iso()
     if snap.text:
         snap.text_hash = hashlib.sha256(snap.text.encode("utf-8")).hexdigest()
+    if snap.description:
+        snap.description_hash = hashlib.sha256(snap.description.encode("utf-8")).hexdigest()
     return snap
 
 

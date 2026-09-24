@@ -1,0 +1,119 @@
+"""Test isolation guard (TEST-ISOLATION-001 is open; used by RUNTIME-CHAT-003C).
+
+`isolated_core()` builds a SaiCore whose writable stores all live under the
+test's tmp_path, swaps the vision routes for a fake provider (a real key would
+otherwise send test images to a real company), and `assert_isolated()` fails
+fast if any persisting store, or the Knowledge root (promote_bundle writes
+there even when the store itself does not persist), resolves inside the
+production data directory.
+"""
+
+from __future__ import annotations
+
+import copy
+import json
+from pathlib import Path
+from typing import Any, Iterator, Optional
+
+from sai.models.base import ModelProvider
+from sai.models.schema import ModelResponse
+from sai.paths import get_data_dir
+
+_PATH_ATTRS = ("root", "_root", "persist_dir", "path", "base_dir", "dir")
+
+
+class IsolationError(AssertionError):
+    pass
+
+
+def _paths(obj: Any, seen: set[int], depth: int = 0) -> Iterator[tuple[str, Path, bool]]:
+    if depth > 2 or id(obj) in seen or obj is None or isinstance(obj, (str, bytes, int, float, bool, Path)):
+        return
+    seen.add(id(obj))
+    persists = bool(getattr(obj, "persist", True))
+    for attr in _PATH_ATTRS:
+        try:
+            value = object.__getattribute__(obj, attr) if attr.startswith("_") else getattr(obj, attr, None)
+        except (AttributeError, TypeError):
+            value = None
+        if isinstance(value, (str, Path)) and str(value):
+            yield f"{type(obj).__name__}.{attr}", Path(value), persists
+    for name, value in list(getattr(obj, "__dict__", {}).items()):
+        if not name.startswith("__") and hasattr(value, "__dict__"):
+            yield from _paths(value, seen, depth + 1)
+
+
+def assert_isolated(core: Any, tmp_path: Path) -> None:
+    prod = get_data_dir().resolve()
+    bad = []
+    for where, path, persists in _paths(core, set()):
+        resolved = path.resolve()
+        inside_prod = resolved == prod or prod in resolved.parents
+        knowledge_root = where.startswith("WorkspaceKnowledgeStore")
+        if inside_prod and (persists or knowledge_root):
+            bad.append(f"{where} -> {resolved}")
+    if bad:
+        raise IsolationError("store(s) point at production data: " + "; ".join(sorted(set(bad))))
+    assert str(core.knowledge.root).startswith(str(tmp_path)), "Knowledge root must be the test's tmp dir"
+
+
+class FakeVision(ModelProvider):
+    """A vision-capable adapter that records exactly what it was sent."""
+
+    supports_images = True
+
+    def __init__(self, name: str = "fakevis", reply: Optional[dict] = None, fail: Optional[str] = None,
+                 configured: bool = True) -> None:
+        self.name = name
+        self.model = "see-1"
+        self.base_url = f"https://{name}.vision.example/v1"
+        self.reply = reply if reply is not None else {"image_kind": "screenshot", "visible_text": "範例文字 42",
+                                                      "description": "A white page with one line of text.",
+                                                      "uncertain": ""}
+        self.fail = fail
+        self._configured = configured
+        self.calls: list[dict[str, Any]] = []
+
+    def available(self) -> bool:
+        return self._configured
+
+    def configured(self) -> bool:
+        return self._configured
+
+    def generate(self, prompt: str, **kwargs: Any) -> ModelResponse:
+        model = kwargs.get("model") or self.model
+        self.calls.append({"prompt": prompt, "images": kwargs.get("images") or [], "model": model})
+        if self.fail:
+            return ModelResponse(text="", provider=self.name, model=model, status="error", error="refused",
+                                 error_code=self.fail, latency_ms=5)
+        return ModelResponse(text=json.dumps(self.reply, ensure_ascii=False), provider=self.name, model=model,
+                             latency_ms=12, usage={"total_tokens": 50})
+
+
+def use_vision(core: Any, *providers: FakeVision, allow_fallback: bool = False) -> None:
+    """Point the core's vision routes at fake providers only."""
+    cfg = copy.deepcopy(core.router.config)
+    cfg.setdefault("providers", {})
+    for p in providers:
+        core.router.providers[p.name] = p
+        cfg["providers"][p.name] = {"type": "fake", "enabled": True, "vision_models": [p.model]}
+    cfg["vision"] = {"enabled": True, "allow_fallback": allow_fallback,
+                     "routes": [{"provider": p.name, "model": p.model} for p in providers]}
+    core.router.config = cfg
+    if core.attachments.vision is None:
+        from sai.attachments.vision import VisionExtractor
+
+        core.attachments.vision = VisionExtractor(core.router)
+
+
+def isolated_core(tmp_path: Path, *, vision: Optional[FakeVision] = None, **kwargs: Any):
+    from sai.attachments import AttachmentService
+    from sai.knowledge.workspace_store import WorkspaceKnowledgeStore
+    from sai.runtime.core import SaiCore
+
+    core = SaiCore(prefer_mock=True, development_mode=True,
+                   knowledge=WorkspaceKnowledgeStore(persist_dir=tmp_path / "workspace"),
+                   attachments=AttachmentService(root=tmp_path / "att"), **kwargs)
+    use_vision(core, vision or FakeVision())
+    assert_isolated(core, tmp_path)
+    return core

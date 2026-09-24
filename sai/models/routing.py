@@ -751,6 +751,68 @@ class ModelRouter:
             "message": None if ok else result.error,
         }
 
+    # -- vision (RUNTIME-CHAT-003C) ---------------------------------------------------
+
+    def vision_models(self, provider: str) -> list[str]:
+        """Models of `provider` VERIFIED to read images (config vision_models).
+        Declared per model from a live probe, never inferred from the brand."""
+        return list(((self.config.get("providers") or {}).get(provider) or {}).get("vision_models") or [])
+
+    def can_see(self, provider: str, model: Optional[str]) -> bool:
+        p = self.providers.get(provider)
+        return bool(p is not None and getattr(p, "supports_images", False) and model in self.vision_models(provider))
+
+    def vision_routes(self) -> list[dict[str, Any]]:
+        """The declared vision routes, in order, each with whether it may be
+        used now and the host an image would be sent to. Fallback routes are
+        listed only when the config explicitly allows them (a fallback sends
+        the person's image to a second company)."""
+        from urllib.parse import urlsplit
+
+        cfg = self.config.get("vision") or {}
+        if not cfg.get("enabled", False):
+            return []
+        routes = list(cfg.get("routes") or [])
+        if not cfg.get("allow_fallback", False):
+            routes = routes[:1]
+        out: list[dict[str, Any]] = []
+        for r in routes:
+            name, model = str(r.get("provider") or ""), str(r.get("model") or "")
+            p = self.providers.get(name)
+            reason: Optional[str] = None
+            if p is None or (hasattr(p, "configured") and not p.configured()):
+                reason = ProviderErrorCode.NOT_CONFIGURED.value
+            elif not self.can_see(name, model):
+                reason = ProviderErrorCode.VISION_UNSUPPORTED.value
+            elif self.route_disabled(name):
+                reason = "DISABLED"
+            elif self.health.cooling(name, model):
+                reason = "COOLING_DOWN"
+            host = urlsplit(str(getattr(p, "base_url", "") or "")).hostname if p is not None else None
+            out.append({"provider": name, "model": model, "egress_host": host, "eligible": reason is None,
+                        "reason": reason})
+        return out
+
+    def generate_vision(self, request: ModelRequest, *, provider: str, model: str) -> ModelResponse:
+        """One call to one declared vision route — no fallback here; the caller
+        walks the routes and records every attempt it makes."""
+        if not request.images or not self.can_see(provider, model):
+            return ModelResponse(text="", provider=provider, model=model, status="error",
+                                 error="route is not declared vision-capable",
+                                 error_code=ProviderErrorCode.VISION_UNSUPPORTED.value)
+        try:
+            result = self.providers[provider].generate_request(request, model=model)
+        except Exception as exc:  # noqa: BLE001
+            from sai.models.secrets import redact
+
+            result = ModelResponse(text="", provider=provider, model=model, status="error",
+                                   error=redact(str(exc)), error_code=ProviderErrorCode.UNKNOWN.value)
+        if result.status == "ok" and not result.error:
+            self._record_success(provider, model, result)
+        else:
+            self._record_failure(provider, model, result)
+        return result
+
     def provider_statuses(self, *, live: bool = False) -> dict[str, Any]:
         """Safe status map for CLI / future Settings. Never includes keys."""
         now = datetime.now(timezone.utc).isoformat(timespec="seconds")

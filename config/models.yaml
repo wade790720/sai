@@ -62,6 +62,8 @@ providers:
     base_url: "https://api.groq.com/openai/v1"
     model: "openai/gpt-oss-120b"
     known_models: ["openai/gpt-oss-120b", "openai/gpt-oss-20b", "qwen/qwen3.8-27b"]
+    # RUNTIME-CHAT-003C: verified by a live image probe (2026-09-24). gpt-oss-* reject images.
+    vision_models: ["qwen/qwen3.8-27b"]
     api_key_env: "GROQ_API_KEY"
     timeout_seconds: 60
 
@@ -75,6 +77,9 @@ providers:
     # Free allocation is per model code AND per snapshot: one exhausted
     # does not touch the others (RUNTIME-SETTINGS-002).
     known_models: ["qwen-plus-latest", "qwen-plus", "qwen-plus-2025-12-01", "qwen-plus-2025-09-11"]
+    # RUNTIME-CHAT-003C: models that READ an image in a live probe (2026-09-24).
+    # qwen-plus is NOT here: it accepts an image and silently answers without it.
+    vision_models: ["qwen3-vl-plus", "qwen3-vl-flash", "qwen-vl-plus", "qwen-vl-max", "qwen3.8-flash"]
     api_key_env: "DASHSCOPE_API_KEY"
     timeout_seconds: 60
 
@@ -86,6 +91,21 @@ providers:
     model: "gpt-5.6-terra"
     api_key_env: "OPENAI_API_KEY"
     timeout_seconds: 60
+
+# RUNTIME-CHAT-003C — who may see an attached image. The first route is the one
+# used; the image goes to its egress host (disclosed on the attachment receipt
+# before sending). A fallback sends the person's image to another company, so
+# it is off unless allow_fallback is true. Only models listed under the
+# provider's vision_models are eligible.
+vision:
+  enabled: true
+  allow_fallback: false
+  routes:
+    - {provider: qwen, model: qwen3-vl-plus}
+    - {provider: groq, model: qwen/qwen3.8-27b}
+  max_side_px: 1600
+  max_pixels: 2400000
+  max_payload_bytes: 3500000
 
 routing_rules:
   # task_type → preferred providers (fallback order)

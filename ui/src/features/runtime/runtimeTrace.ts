@@ -111,10 +111,10 @@ export function projectTrace(runId: string, events: readonly EventLike[], job?: 
   // merely mentioned emits no event and so shows nothing. RUNTIME-CHAT-003B:
   // an attachment extracted in this run lights the same module; a snapshot
   // reused from the cache emits nothing, so it does not.
-  const readStarts = evs.filter((e) => e.event_type === 'source.read.started' || e.event_type === 'source.extract.started')
+  const readStarts = evs.filter((e) => ['source.read.started', 'source.extract.started', 'image.extract.started'].includes(e.event_type))
   if (readStarts.length) {
-    const ends = evs.filter((e) => ['source.read.completed', 'source.read.failed', 'source.extract.completed', 'source.extract.failed'].includes(e.event_type))
-    const full = ends.filter((e) => md(e).read_status === 'READ' || e.event_type === 'source.extract.completed')
+    const ends = evs.filter((e) => ['source.read.completed', 'source.read.failed', 'source.extract.completed', 'source.extract.failed', 'image.extract.completed', 'image.extract.failed'].includes(e.event_type))
+    const full = ends.filter((e) => md(e).read_status === 'READ' || e.event_type === 'source.extract.completed' || e.event_type === 'image.extract.completed')
     const last = ends[ends.length - 1]
     steps.push({
       module: 'read',

@@ -33,6 +33,8 @@ from typing import Any, Optional
 #: How much source text one growth pass may be shown, across all materials.
 MATERIAL_BUDGET_CHARS = 12_000  # = the Read-Now prompt budget: growth sees what the answer saw
 MIN_QUOTE_CHARS = 4
+#: Material kinds that may inform growth but can never support SOURCE_GROUNDED.
+NON_GROUNDING_KINDS = frozenset({"vision_description"})
 MAX_QUOTE_CHARS = 400
 
 _NUMBER = re.compile(r"\d+(?:[.,]\d+)*")
@@ -85,6 +87,11 @@ def check_support(
     named = [m for m in materials if wanted and wanted in (m.id, m.ref)]
     if not named:
         return None, f"names no acquired source ({wanted or 'none given'})"
+    # RUNTIME-CHAT-003C: a model's description of an image is its own
+    # interpretation. Quoting it back is self-corroboration, never support.
+    named = [m for m in named if m.kind not in NON_GROUNDING_KINDS]
+    if not named:
+        return None, "a model's visual description is an interpretation, not a source"
     q = str(quote or "").strip()
     nq = normalize(q)
     if len(nq) < MIN_QUOTE_CHARS or len(q) > MAX_QUOTE_CHARS:
