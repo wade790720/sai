@@ -470,10 +470,17 @@ def test_v_read_now_storage_is_gitignored() -> None:
 
     from sai.connectors.cache import connector_cache_dir
 
-    root = connector_cache_dir("read_now")
+    from pathlib import Path
+
+    from sai.paths import get_sai_root
+
+    # Where the cache lives relative to a Sai root (tests run in a sandboxed
+    # root, TEST-ISOLATION-001) — checked against the real repository's .gitignore.
+    repo = Path(__file__).resolve().parent.parent
+    root = connector_cache_dir("read_now").relative_to(get_sai_root())
     for rel in ("sources.jsonl", "text/abc.md"):
-        path = (root / rel).relative_to(root.parents[2])
-        out = subprocess.run(["git", "check-ignore", "-q", str(path).replace("\\", "/")], cwd=root.parents[2])
+        path = root / rel
+        out = subprocess.run(["git", "check-ignore", "-q", str(path).replace("\\", "/")], cwd=repo)
         assert out.returncode == 0, f"{path} is not gitignored"
 
 

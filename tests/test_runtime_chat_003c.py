@@ -307,11 +307,16 @@ def test_19_20_no_bytes_exif_or_paths_outward_and_text_chat_unchanged(tmp_path: 
 
 
 def test_isolation_guard_rejects_the_real_workspace(tmp_path: Path) -> None:
-    from sai.runtime.core import SaiCore
-    from tests.isolation import IsolationError, assert_isolated
+    from types import SimpleNamespace
 
+    from tests.isolation import IsolationError, assert_isolated
+    from tests.sandbox import REPO
+
+    # A core whose Knowledge store would write into the real workspace (built
+    # as a plain object: constructing the real store is itself refused now).
+    fake = SimpleNamespace(knowledge=SimpleNamespace(root=REPO / "data" / "knowledge" / "workspace", persist=True))
     with pytest.raises(IsolationError):
-        assert_isolated(SaiCore(prefer_mock=True), tmp_path)
+        assert_isolated(fake, tmp_path)
 
 
 def test_7_wire_format_of_the_real_adapter(tmp_path: Path) -> None:

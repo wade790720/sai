@@ -5,7 +5,9 @@ test's tmp_path, swaps the vision routes for a fake provider (a real key would
 otherwise send test images to a real company), and `assert_isolated()` fails
 fast if any persisting store, or the Knowledge root (promote_bundle writes
 there even when the store itself does not persist), resolves inside the
-production data directory.
+person's REAL data (tests/sandbox.py real_roots: canonical paths, not string
+prefixes). The suite-wide sandbox (tests/conftest.py) is the backstop; this
+is the explicit check a fixture runs before it serves anything.
 """
 
 from __future__ import annotations
@@ -17,9 +19,10 @@ from typing import Any, Iterator, Optional
 
 from sai.models.base import ModelProvider
 from sai.models.schema import ModelResponse
-from sai.paths import get_data_dir
+from tests.sandbox import SANDBOX, canonical, inside
 
-_PATH_ATTRS = ("root", "_root", "persist_dir", "path", "base_dir", "dir")
+_PATH_ATTRS = ("root", "_root", "persist_dir", "_persist_dir", "path", "_path", "base_dir", "dir",
+               "db_path", "jsonl_path", "_snapshot_root", "_dir")
 
 
 class IsolationError(AssertionError):
@@ -44,17 +47,17 @@ def _paths(obj: Any, seen: set[int], depth: int = 0) -> Iterator[tuple[str, Path
 
 
 def assert_isolated(core: Any, tmp_path: Path) -> None:
-    prod = get_data_dir().resolve()
+    protected = SANDBOX.protected  # computed once, before any test set SAI_ROOT
     bad = []
     for where, path, persists in _paths(core, set()):
-        resolved = path.resolve()
-        inside_prod = resolved == prod or prod in resolved.parents
+        c = canonical(path)
         knowledge_root = where.startswith("WorkspaceKnowledgeStore")
-        if inside_prod and (persists or knowledge_root):
-            bad.append(f"{where} -> {resolved}")
+        if any(inside(c, root) for root in protected) and (persists or knowledge_root):
+            bad.append(where)  # the path itself is not printed: it may be personal
     if bad:
-        raise IsolationError("store(s) point at production data: " + "; ".join(sorted(set(bad))))
-    assert str(core.knowledge.root).startswith(str(tmp_path)), "Knowledge root must be the test's tmp dir"
+        raise IsolationError("store(s) point at the real data directory: " + "; ".join(sorted(set(bad))))
+    if not inside(canonical(core.knowledge.root), canonical(tmp_path)):
+        raise IsolationError("Knowledge root must be inside the test's tmp dir")
 
 
 class FakeVision(ModelProvider):

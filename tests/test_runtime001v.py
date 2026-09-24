@@ -256,6 +256,6 @@ def test_secret_redaction_still_works():
 
 
 def test_gitignore_covers_env_local():
-    text = (get_sai_root() / ".gitignore").read_text(encoding="utf-8")
+    text = (Path(__file__).resolve().parent.parent / ".gitignore").read_text(encoding="utf-8")  # repo file
     assert ".env" in text
     assert ".env.local" in text

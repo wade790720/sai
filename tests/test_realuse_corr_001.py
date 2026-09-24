@@ -28,6 +28,8 @@ import pytest
 from sai.models.providers.openai_compatible import OpenAICompatibleProvider
 from sai.models.schema import DEFAULT_MAX_OUTPUT_TOKENS, ModelRequest, ModelResponse
 from sai.paths import get_sai_root
+
+REPO = Path(__file__).resolve().parent.parent
 from sai.runtime.context import ContextAssembler
 from sai.runtime.conversation import ConversationStore, MessageRole
 from sai.runtime.personal_context import DEFAULT_WORKSPACE_ID
@@ -397,7 +399,7 @@ def test_d1_literal_br_becomes_a_line_break_without_enabling_raw_html(tmp_path: 
     import subprocess
     import textwrap
 
-    ui = get_sai_root() / "ui"
+    ui = REPO / "ui"  # repo files, not the (sandboxed) data root
     typescript = ui / "node_modules" / "typescript" / "lib" / "typescript.js"
     if not typescript.is_file():
         pytest.skip("ui/node_modules/typescript is not installed")
@@ -416,7 +418,7 @@ def test_d1_literal_br_becomes_a_line_break_without_enabling_raw_html(tmp_path: 
 
 def test_d2_raw_html_is_still_disabled_in_the_renderer() -> None:
     """The fix must not have quietly enabled rehype-raw."""
-    source = (get_sai_root() / "ui" / "src" / "features" / "home" / "MarkdownMessage.tsx").read_text(
+    source = (REPO / "ui" / "src" / "features" / "home" / "MarkdownMessage.tsx").read_text(
         encoding="utf-8")
     # The comment explaining that raw HTML is off legitimately says the word,
     # so assert on the import and the plugin list rather than the mention.

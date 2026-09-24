@@ -52,6 +52,10 @@ def _dirs(tmp_path: Path) -> dict:
         "reviews": tmp_path / "reviews",
         "proposals": tmp_path / "proposals",
         "conversations": tmp_path / "conversations",
+        # TEST-ISOLATION-001: Knowledge and attachments were left to their
+        # defaults, and the Knowledge default is the real workspace directory.
+        "knowledge": tmp_path / "knowledge-workspace",
+        "attachments": tmp_path / "attachments",
     }
 
 
@@ -81,6 +85,12 @@ def _build_core(
             "proposals": ProposalStore(persist=True, persist_dir=dirs["proposals"]),
             "conversations": ConversationStore(persist=True, persist_dir=dirs["conversations"]),
         }
+    if "knowledge" not in shared:
+        from sai.attachments import AttachmentService
+        from sai.knowledge.workspace_store import WorkspaceKnowledgeStore
+
+        shared["knowledge"] = WorkspaceKnowledgeStore(persist_dir=dirs["knowledge"])
+        shared["attachments"] = AttachmentService(root=dirs["attachments"])
     return SaiCore(
         prefer_mock=True,
         development_mode=True,
@@ -96,6 +106,8 @@ def _build_core(
         persist_proposals=True,
         conversations=shared["conversations"],
         persist_conversations=True,
+        knowledge=shared["knowledge"],
+        attachments=shared["attachments"],
         workspace_id=workspace_id,
     ), shared
 
@@ -643,8 +655,11 @@ def _serve(tmp_path: Path):
 
     from sai.runtime import server as server_module
 
+    from tests.isolation import assert_isolated
+
     dirs = _dirs(tmp_path)
     core, _ = _build_core(dirs)
+    assert_isolated(core, tmp_path)  # TEST-ISOLATION-001: before the server accepts a single write
     server_module._CORE = core
     httpd = ThreadingHTTPServer(("127.0.0.1", 0), server_module.SaiRuntimeHandler)
     thread = threading.Thread(target=httpd.serve_forever, daemon=True)
