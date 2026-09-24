@@ -1732,6 +1732,9 @@ def serve(host: str = "127.0.0.1", port: int = 8787, *, prefer_mock: bool = Fals
 
 
 def main(argv: list[str] | None = None) -> int:
+    from sai.paths import assert_isolated_root
+
+    assert_isolated_root()  # TEST-ISOLATION-002: before any store is opened
     parser = argparse.ArgumentParser(description="Sai Core local runtime HTTP seam")
     parser.add_argument("--host", default="127.0.0.1")
     parser.add_argument("--port", type=int, default=8787)

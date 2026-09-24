@@ -10,7 +10,7 @@ npm install
 npm run dev
 ```
 
-`npm run dev` also starts the runtime on :8787 if nothing is on that port. The 2 s perception loop (`python -m sai run --loop`) is no longer auto-started (owner decision, 2026-09-25).
+`npm run dev` also starts the runtime on :8787 if nothing is on that port; it is the only launcher that opts in (`SAI_AUTOSTART=real`). Running vite any other way starts nothing (TEST-ISOLATION-002; see AGENTS.md for the isolated smoke setup). The 2 s perception loop (`python -m sai run --loop`) is no longer auto-started (owner decision, 2026-09-25).
 
 ## Build
 

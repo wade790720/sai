@@ -28,6 +28,52 @@ def get_data_dir() -> Path:
     return get_sai_root() / "data"
 
 
+def _canonical(path: Path) -> str:
+    # realpath follows junctions/symlinks; normcase makes C:\SAI == c:\sai
+    return os.path.normcase(os.path.realpath(path))
+
+
+def _inside(target: str, root: str) -> bool:
+    try:
+        return os.path.commonpath([target, root]) == root
+    except ValueError:  # different drives
+        return False
+
+
+def real_data_dirs() -> list[str]:
+    """The person's real Sai data: this checkout, the default root, a root the
+    parent process vouches for (SAI_REAL_ROOT), and a SAI_ROOT from .env files."""
+    package_root = Path(__file__).resolve().parent.parent
+    roots = {package_root, DEFAULT_SAI_ROOT}
+    if os.environ.get("SAI_REAL_ROOT"):
+        roots.add(Path(os.environ["SAI_REAL_ROOT"]))
+    try:
+        from dotenv import dotenv_values
+
+        for name in (".env", ".env.local"):
+            value = dotenv_values(package_root / name).get("SAI_ROOT") if (package_root / name).is_file() else None
+            if value:
+                roots.add(Path(value))
+    except ImportError:
+        pass
+    return sorted({_canonical(r / "data") for r in roots})
+
+
+def assert_isolated_root() -> None:
+    """TEST-ISOLATION-002: a process started for an isolated smoke carries
+    SAI_REQUIRE_ISOLATED_ROOT=1 and must exit before touching any file when its
+    root is missing or resolves to the person's real data."""
+    if os.environ.get("SAI_REQUIRE_ISOLATED_ROOT") != "1":
+        return
+    raw = (os.environ.get("SAI_ROOT") or "").strip()
+    if not raw:
+        raise SystemExit("ISOLATION GUARD: SAI_REQUIRE_ISOLATED_ROOT=1 but SAI_ROOT is not set")
+    data = _canonical(Path(raw).expanduser() / "data")
+    for real in real_data_dirs():
+        if _inside(data, real) or _inside(real, data):
+            raise SystemExit("ISOLATION GUARD: SAI_ROOT resolves to the person's real Sai data; refusing to start")
+
+
 def load_yaml(relative_path: str) -> dict[str, Any]:
     path = get_sai_root() / relative_path
     if not path.exists():

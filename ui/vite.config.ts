@@ -1,14 +1,16 @@
-import { defineConfig, type Plugin } from 'vite'
+import { defineConfig, loadEnv, type Plugin } from 'vite'
 import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
 import { spawn, type ChildProcess } from 'node:child_process'
+import fs from 'node:fs'
+import type { ServerResponse } from 'node:http'
 import net from 'node:net'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
-const SAI_ROOT = path.resolve(__dirname, '..')
-const RUNTIME_PORT = 8787
+const REPO_ROOT = path.resolve(__dirname, '..')
+const REAL_PORT = 8787
 
 /** Is something already listening there? */
 function portInUse(port: number): Promise<boolean> {
@@ -24,35 +26,136 @@ function portInUse(port: number): Promise<boolean> {
   })
 }
 
+/** realpath (junctions/symlinks) of the deepest existing part, case-folded on Windows. */
+function canonical(p: string): string {
+  let head = path.resolve(p)
+  const tail: string[] = []
+  while (!fs.existsSync(head) && path.dirname(head) !== head) {
+    tail.unshift(path.basename(head))
+    head = path.dirname(head)
+  }
+  const full = path.join(fs.existsSync(head) ? fs.realpathSync.native(head) : head, ...tail)
+  return process.platform === 'win32' ? full.toLowerCase() : full
+}
+
+function inside(target: string, root: string): boolean {
+  const rel = path.relative(root, target)
+  return rel === '' || (!rel.startsWith('..') && !path.isAbsolute(rel))
+}
+
+/** The person's real Sai data: this checkout's, and any SAI_ROOT its .env files name. */
+function realDataDirs(): string[] {
+  const roots = [REPO_ROOT]
+  for (const name of ['.env', '.env.local']) {
+    try {
+      const m = /^\s*SAI_ROOT\s*=\s*["']?([^"'\r\n]+)/m.exec(fs.readFileSync(path.join(REPO_ROOT, name), 'utf8'))
+      if (m) roots.push(m[1].trim())
+    } catch {
+      // no such file
+    }
+  }
+  return roots.map((r) => canonical(path.join(r, 'data')))
+}
+
+type Autostart =
+  | { mode: 'off'; reason: string; port: number }
+  | { mode: 'real' | 'isolated'; root: string; port: number }
+
 /**
- * Bring Sai up alongside the dev server.
+ * TEST-ISOLATION-002: nothing is started unless the launcher asks, and a
+ * request that could land in the person's real data is refused.
  *
- * Only the runtime server on 8787, which is what the UI talks to. The
- * cognitive loop (`sai run --loop`, a 2 s perception tick) is no longer
- * started here: turned off by the owner on 2026-09-25 as an early idea whose
- * records nothing reads yet. It still runs by hand if ever needed.
+ * On 2026-09-25 a second vite, started for an isolated UI smoke, ran this
+ * plugin with a root hard-coded to the repository and wrote into the real
+ * data/ for ~13 minutes. So:
+ *   - SAI_AUTOSTART unset     -> off (any vite that is not `npm run dev`)
+ *   - SAI_AUTOSTART=real      -> the owner's Sai: this checkout on :8787,
+ *                                refused if SAI_ROOT or VITE_SAI_API points elsewhere
+ *   - SAI_AUTOSTART=isolated  -> a scratch SAI_ROOT that is not real data, on
+ *                                SAI_RUNTIME_PORT (not :8787), matching VITE_SAI_API
+ * An isolated child also gets SAI_REQUIRE_ISOLATED_ROOT=1, so Python re-checks
+ * the root itself before opening anything (sai.paths.assert_isolated_root).
+ */
+function autostartPolicy(env: NodeJS.ProcessEnv, api: string | undefined): Autostart {
+  let apiPort: number | null = null
+  let apiLocal = false
+  if (api?.trim()) {
+    try {
+      const u = new URL(api.trim())
+      apiLocal = ['localhost', '127.0.0.1', '[::1]'].includes(u.hostname)
+      apiPort = Number(u.port || (u.protocol === 'https:' ? 443 : 80))
+    } catch {
+      apiPort = -1
+    }
+  }
+  const off = (reason: string): Autostart => ({
+    mode: 'off',
+    reason,
+    port: apiPort && apiPort > 0 ? apiPort : REAL_PORT,
+  })
+  const want = env.SAI_AUTOSTART?.trim()
+  const rootEnv = env.SAI_ROOT?.trim()
+
+  if (!want) return off('SAI_AUTOSTART is not set (autostart is off unless `npm run dev` opts in)')
+  if (want === 'real') {
+    if (rootEnv && canonical(rootEnv) !== canonical(REPO_ROOT)) {
+      return off('SAI_ROOT does not match this checkout; refusing to start the real runtime')
+    }
+    if (apiPort !== null && !(apiLocal && apiPort === REAL_PORT)) {
+      return off(`VITE_SAI_API is not the real :${REAL_PORT} runtime; refusing to start it`)
+    }
+    return { mode: 'real', root: REPO_ROOT, port: REAL_PORT }
+  }
+  if (want === 'isolated') {
+    if (!rootEnv) return off('SAI_ROOT is not set for SAI_AUTOSTART=isolated')
+    const data = canonical(path.join(rootEnv, 'data'))
+    if (realDataDirs().some((real) => inside(data, real) || inside(real, data))) {
+      return off('SAI_ROOT resolves to the real Sai data; refusing an isolated start there')
+    }
+    const port = Number(env.SAI_RUNTIME_PORT)
+    if (!Number.isInteger(port) || port <= 0 || port === REAL_PORT) {
+      return off(`SAI_RUNTIME_PORT must be a port other than ${REAL_PORT} for SAI_AUTOSTART=isolated`)
+    }
+    if (!(apiLocal && apiPort === port)) {
+      return off(`VITE_SAI_API must be the isolated runtime on :${port}`)
+    }
+    return { mode: 'isolated', root: rootEnv, port }
+  }
+  return off(`SAI_AUTOSTART=${want} is not one of: real, isolated`)
+}
+
+/**
+ * Bring Sai's runtime up alongside the dev server, only when the policy
+ * allows it. The guardian loop (`sai run --loop`) is never started here
+ * (turned off by the owner on 2026-09-25).
  *
  * The runtime is only spawned when nothing is already on the port, so a server
- * started in a terminal — with its own logs, or a debugger attached — is left
- * alone rather than fought over. For the same reason shutdown only kills what
- * this plugin actually started.
+ * started in a terminal is left alone rather than fought over. For the same
+ * reason shutdown only kills what this plugin actually started.
  */
-function saiAutoStartPlugin(): Plugin {
+function saiAutoStartPlugin(policy: Autostart): Plugin {
   let runtime: ChildProcess | null = null
   let runtimeStarting = false
+  const port = policy.port
 
   type Result = { ok: boolean; detail: string }
 
   async function ensureRuntime(): Promise<Result> {
-    if (await portInUse(RUNTIME_PORT)) {
+    if (policy.mode === 'off') return { ok: false, detail: policy.reason }
+    if (await portInUse(port)) {
       return { ok: true, detail: 'already running' }
     }
     if (runtimeStarting) return { ok: true, detail: 'starting' }
     runtimeStarting = true
     try {
-      runtime = spawn('python', ['-m', 'sai.runtime.server', '--port', String(RUNTIME_PORT)], {
-        cwd: SAI_ROOT,
-        env: { ...process.env, SAI_ROOT },
+      const env: NodeJS.ProcessEnv = { ...process.env, SAI_ROOT: policy.root }
+      if (policy.mode === 'isolated') {
+        env.SAI_REQUIRE_ISOLATED_ROOT = '1'
+        env.SAI_REAL_ROOT = REPO_ROOT
+      }
+      runtime = spawn('python', ['-m', 'sai.runtime.server', '--port', String(port)], {
+        cwd: REPO_ROOT,
+        env,
         stdio: 'ignore',
         windowsHide: true,
       })
@@ -69,7 +172,7 @@ function saiAutoStartPlugin(): Plugin {
       // "still down" right after the user asked for it.
       await new Promise((r) => setTimeout(r, 900))
       runtimeStarting = false
-      return { ok: await portInUse(RUNTIME_PORT), detail: 'spawned' }
+      return { ok: await portInUse(port), detail: 'spawned' }
     } catch (err) {
       runtimeStarting = false
       return { ok: false, detail: err instanceof Error ? err.message : 'spawn failed' }
@@ -83,37 +186,40 @@ function saiAutoStartPlugin(): Plugin {
     runtime = null
   }
 
+  const refuse = (res: ServerResponse, reason: string) => {
+    res.statusCode = 409
+    res.setHeader('Content-Type', 'application/json')
+    res.end(JSON.stringify({ ok: false, disabled: true, runtime: { ok: false, detail: reason }, port }))
+  }
+
   return {
     name: 'sai-auto-start',
     configureServer(server) {
-      // Opening the UI should be enough to have a working Sai.
-      void ensureRuntime()
+      if (policy.mode === 'off') console.log(`[sai-auto-start] off: ${policy.reason}`)
+      else void ensureRuntime() // opening the UI is enough to have a working Sai
 
       server.middlewares.use((req, res, next) => {
         if (!req.url?.startsWith('/__sai/')) return next()
 
         if (req.url.startsWith('/__sai/ensure')) {
+          if (policy.mode === 'off') return refuse(res, policy.reason)
           void (async () => {
             const runtimeResult = await ensureRuntime()
             res.setHeader('Content-Type', 'application/json')
-            res.end(
-              JSON.stringify({
-                ok: runtimeResult.ok,
-                runtime: runtimeResult,
-                port: RUNTIME_PORT,
-              }),
-            )
+            res.end(JSON.stringify({ ok: runtimeResult.ok, runtime: runtimeResult, port }))
           })()
           return
         }
 
         // Restart works whoever started the runtime: it asks the runtime to
         // exit (through its own origin-guarded endpoint), waits for the port
-        // to free, then spawns a fresh one exactly like /__sai/ensure.
+        // to free, then spawns a fresh one exactly like /__sai/ensure. Off
+        // means off: a smoke's vite must never stop the owner's runtime.
         if (req.url.startsWith('/__sai/restart')) {
+          if (policy.mode === 'off') return refuse(res, policy.reason)
           void (async () => {
             try {
-              await fetch(`http://127.0.0.1:${RUNTIME_PORT}/v1/runtime/shutdown`, {
+              await fetch(`http://127.0.0.1:${port}/v1/runtime/shutdown`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json', Origin: 'http://localhost:5173' },
                 body: '{}',
@@ -121,12 +227,12 @@ function saiAutoStartPlugin(): Plugin {
             } catch {
               // already down — fine, just start it
             }
-            for (let i = 0; i < 25 && (await portInUse(RUNTIME_PORT)); i++) {
+            for (let i = 0; i < 25 && (await portInUse(port)); i++) {
               await new Promise((r) => setTimeout(r, 200))
             }
             const runtimeResult = await ensureRuntime()
             res.setHeader('Content-Type', 'application/json')
-            res.end(JSON.stringify({ ok: runtimeResult.ok, runtime: runtimeResult, port: RUNTIME_PORT }))
+            res.end(JSON.stringify({ ok: runtimeResult.ok, runtime: runtimeResult, port }))
           })()
           return
         }
@@ -136,8 +242,10 @@ function saiAutoStartPlugin(): Plugin {
             res.setHeader('Content-Type', 'application/json')
             res.end(
               JSON.stringify({
-                runtimeUp: await portInUse(RUNTIME_PORT),
-                port: RUNTIME_PORT,
+                runtimeUp: await portInUse(port),
+                port,
+                autostart: policy.mode,
+                reason: policy.mode === 'off' ? policy.reason : null,
               }),
             )
           })()
@@ -156,10 +264,14 @@ function saiAutoStartPlugin(): Plugin {
   }
 }
 
-export default defineConfig({
-  plugins: [react(), tailwindcss(), saiAutoStartPlugin()],
+export default defineConfig(({ mode }) => ({
+  plugins: [
+    react(),
+    tailwindcss(),
+    saiAutoStartPlugin(autostartPolicy(process.env, loadEnv(mode, __dirname, 'VITE_').VITE_SAI_API)),
+  ],
   server: {
     port: 5173,
     strictPort: false,
   },
-})
+}))

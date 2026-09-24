@@ -9,7 +9,7 @@
     "knowledge:export": "python ../scripts/export_knowledge_ui.py",
     "predev": "npm run docs:bundle && npm run knowledge:export",
     "prebuild": "npm run docs:validate && npm run docs:bundle && npm run knowledge:export",
-    "dev": "vite",
+    "dev": "node scripts/dev.mjs",
     "build": "tsc -b && vite build",
     "lint": "oxlint",
     "preview": "vite preview",

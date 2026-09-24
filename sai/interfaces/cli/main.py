@@ -28,6 +28,9 @@ def _print_json(data: Any) -> None:
 @click.version_option(version="0.1.0", prog_name="sai")
 def cli() -> None:
     """Sai — Personal Cognitive OS (v0.1)"""
+    from sai.paths import assert_isolated_root
+
+    assert_isolated_root()  # TEST-ISOLATION-002: before ensure_data_dirs creates anything
     ensure_data_dirs()
 
 
