@@ -249,8 +249,8 @@ batches:
         title: Attachment composer UX, image-egress consent & source preview
         status: done  # browser-verified on an isolated runtime; durability + citation-scope gates cleared — awaiting product review
       - task_id: RUNTIME-CHAT-003E
-        title: Knowledge from attachments (staging, provenance, lifecycle protector)
-        status: planned
+        title: Multimodal Knowledge & Personal World admission (provenance, reference-aware retention)
+        status: done  # TDD + live isolated smoke; ready for 003F final acceptance
       - task_id: RUNTIME-DURABILITY-001
         title: Turn idempotency (client_turn_id) & partial-success reconciliation
         status: done  # in-process failure-injection suite + live isolated smoke; clears the 003D durability gate (RUNTIME-CHAT-001.2 still holds the product gate)
