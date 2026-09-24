@@ -88,6 +88,12 @@ Knowledge Ingestion overall (K-003) remains PARTIAL until K-003B — do not inve
 
 ---
 
+## Tests never touch real data (TEST-ISOLATION-001)
+
+`tests/conftest.py` sandboxes every pytest test: its own temp `SAI_ROOT`, writes into the real `data/`, `.env*` or `config/` refused, provider keys removed, non-loopback network refused. Do not work around it. A test that must call a real model provider is marked `@pytest.mark.real_provider` and only runs with `SAI_TEST_REAL_PROVIDERS=1`. Live smoke against a running runtime uses a separately launched runtime whose `SAI_ROOT` is a scratch directory, never the person's data.
+
+---
+
 ## Semantic navigation (`/map`)
 
 - Sai's architecture is presented at three routes over the **same** canonical data: `/` (live shell), `/docs` (Living Documentation), `/map` (Hierarchical Semantic Zoom). Do not build a fourth parallel world — extend one of these.

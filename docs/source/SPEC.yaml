@@ -1865,3 +1865,21 @@ vision_acquisition:
   derived_text_egress: "the image bytes go only to the vision route; the derived OCR/description text then travels in the chat prompt to whichever chat model answers (the ordinary provider chain), like any acquired source"
   not_in_scope: "composer/preview UI (003D), Knowledge/World activation of image-derived items (003E), PDF OCR, identifying people, verifying chart values"
 
+# TEST-ISOLATION-001 — automated tests cannot touch the person's real data
+test_isolation:
+  status: implemented
+  source_task: TEST-ISOLATION-001
+  modules: "tests/sandbox.py (Sandbox, per-test root, guards), tests/conftest.py (installs it for every test), tests/isolation.py (explicit fixture check + fake vision provider)"
+  invariant: "a normal pytest run cannot write the real data directory, .env / .env.local or config/, and cannot reach a non-loopback host; if it tries, it fails closed before the write or the connection"
+  layers:
+    per_test_root: "each test runs with SAI_ROOT = its own temp root (config/ and read-only fixtures copied in, empty data/); every store that derives its path from the Sai root lands there without any fixture overriding it. The sandbox holds its own MonkeyPatch, so a test's monkeypatch.undo() cannot put SAI_ROOT back on the real root"
+    write_boundary: "open for writing, os.open with write flags, replace/rename/remove/unlink/mkdir/makedirs/rmdir/symlink/link/utime, shutil copy/move/rmtree destinations, pathlib's accessor (Python <= 3.10) and sqlite3.connect refuse a target inside a protected root. Comparison: realpath (symlinks, junctions, '..', relative paths) + normcase + os.path.commonpath — never a string prefix; removals check the link itself, not its target. The refusal is a BaseException (a store's `except Exception` cannot swallow it) and is also recorded and failed at teardown"
+    protected_roots: "discovered at session start: <repo>/data, .env, .env.local, config/, the same under the default Sai root and under any SAI_ROOT the shell already set"
+    credentials: "every variable named in the real .env / .env.local (names only) plus known provider key names is removed for each normal test and the dotenv cache is reset; the sandbox root has no .env to reload"
+    egress_boundary: "socket connect / connect_ex and DNS lookups to anything but loopback are refused"
+  explicit_fixture_check: "tests/isolation.assert_isolated(core, tmp): every persisting store path and the Knowledge root outside the protected roots and the Knowledge root inside tmp — the shared _serve helper runs it before its server accepts a request"
+  real_provider_tests: "mark the test @pytest.mark.real_provider and run with SAI_TEST_REAL_PROVIDERS=1; otherwise it is skipped. Opted-in tests still run inside the per-test root and the write boundary; only the egress boundary is lifted"
+  detect_mode: "SAI_TEST_GUARD=detect records violations instead of refusing them and prints a summary (audit aid only)"
+  read_only_real_data: "tests.sandbox.read_real(path) is the one sanctioned read of real data; writes stay refused"
+  production: "unchanged — nothing in sai/ imports the sandbox"
+
