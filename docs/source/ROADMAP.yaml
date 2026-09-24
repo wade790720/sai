@@ -247,13 +247,16 @@ batches:
         status: done  # live-verified on qwen3-vl-plus (+ declared Groq fallback); awaiting product review
       - task_id: RUNTIME-CHAT-003D
         title: Attachment composer UX, image-egress consent & source preview
-        status: done  # browser-verified on an isolated runtime; FINAL PRODUCT GATE HOLD (RUNTIME-DURABILITY-001, RUNTIME-CHAT-001.2)
+        status: done  # browser-verified on an isolated runtime; durability + citation-scope gates cleared — awaiting product review
       - task_id: RUNTIME-CHAT-003E
         title: Knowledge from attachments (staging, provenance, lifecycle protector)
         status: planned
       - task_id: RUNTIME-DURABILITY-001
         title: Turn idempotency (client_turn_id) & partial-success reconciliation
         status: done  # in-process failure-injection suite + live isolated smoke; clears the 003D durability gate (RUNTIME-CHAT-001.2 still holds the product gate)
+      - task_id: RUNTIME-CHAT-001.2
+        title: Citation scope & epistemic carryover guard
+        status: done  # TDD matrix + live isolated smoke; clears the 003D final product gate
       - task_id: RUNTIME-NET-001
         title: Loopback connection resets on this machine (HTTP/1.0 close-per-request exposed)
         status: planned
