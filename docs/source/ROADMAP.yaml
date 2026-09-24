@@ -240,8 +240,8 @@ batches:
         title: Controlled Attachment Intake & Security Boundary
         status: done
       - task_id: RUNTIME-CHAT-003B
-        title: Read TXT / MD / PDF attachments as untrusted source material
-        status: planned
+        title: Document extraction & attachment source snapshots (TXT / MD / text PDF)
+        status: done  # privacy gate (SEC-SOURCE-PATH-001) + test attribution + cross-page citation check verified; awaiting product review
       - task_id: RUNTIME-CHAT-003C
         title: Image attachments (vision) with provenance
         status: planned

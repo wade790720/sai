@@ -82,7 +82,7 @@ Discovery in one Workspace ≠ universal Kernel knowledge.
 
 **Knowledge Intake (K-003A):** all ingestion MUST begin in STAGING (`data/knowledge/staging/<run_id>/`). `requested_destination_scope` is workspace|knowledge_pack only; runtime creates `staging.<run_id>`. No AI extraction / no Workspace commit in K-003A. Entry: `sai.knowledge.ingestion.run_ingestion` / `scripts/ingest_knowledge.py`.
 
-**Model providers (RUNTIME-001):** Anthropic (`ANTHROPIC_API_KEY`), OpenAI (`OPENAI_API_KEY`), Kimi, Llama 4, and Qwen via `ModelRouter` adapters. Keys from env/`.env`/`.env.local` only — never YAML, LOG, UI, or Knowledge. Smoke: `python scripts/check_models.py --live`. Conversation loop is RUNTIME-002 (VERIFIED — `sai.runtime.SaiCore`, CLI + local HTTP seam on `:8787`). RUNTIME-003 (Runtime Event Stream), MVP-001–003, and FOUNDATION-CORR-001 (persistent history/memory, Personal Context, Workspace Knowledge retrieval) are also VERIFIED — see `docs/source/CURRENT_STATE.json`.
+**Model providers (RUNTIME-001):** Anthropic (`ANTHROPIC_API_KEY`), OpenAI (`OPENAI_API_KEY`), Kimi, Groq (`GROQ_API_KEY`; was the "Llama 4" slot), and Qwen via `ModelRouter` adapters. Keys from env/`.env`/`.env.local` only — never YAML, LOG, UI, or Knowledge. Smoke: `python scripts/check_models.py --live`. Conversation loop is RUNTIME-002 (VERIFIED — `sai.runtime.SaiCore`, CLI + local HTTP seam on `:8787`). RUNTIME-003 (Runtime Event Stream), MVP-001–003, and FOUNDATION-CORR-001 (persistent history/memory, Personal Context, Workspace Knowledge retrieval) are also VERIFIED — see `docs/source/CURRENT_STATE.json`.
 
 Knowledge Ingestion overall (K-003) remains PARTIAL until K-003B — do not invent an unscoped global Knowledge Universe.
 

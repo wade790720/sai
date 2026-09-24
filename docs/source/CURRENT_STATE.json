@@ -1,5 +1,5 @@
 {
-  "last_updated": "2026-09-24T04:45:00+08:00",
+  "last_updated": "2026-09-24T12:35:00+08:00",
   "spec_version": "0.3",
   "phase": "Sai v0.1 — LIVING UNIVERSE v0.1. Mode: REAL-USAGE / CONTROLLED EXPANSION. LIVING-001 established the Personal Universe and a six-verb cognitive plane; LIVING-002A/002C connected Notion, YouTube and NotebookLM as sources, each ending at STAGING with honest provenance; LIVING-003 connects both ends. Sai now proposes Knowledge Candidates from completed conversations and from sources a human activated, writes them only through the plane, counts only what was actually written, recalls them in their own clearly-unconfirmed prompt block, and shows them in a live Personal Universe with human confirm/reject. KNOWLEDGE-TRUST-001 separated retrieval relevance from epistemic authority so stored/retrieved/confirmed/cited material is never phrased as more true than its actual metadata supports. WORLD-001A gave the runtime a fourth turn-level category (SELF, alongside KNOWLEDGE/DOMAIN_SIGNAL/TRANSIENT), extending the existing Personal Context store with a governed lifecycle and a new lightweight, non-promoting Domain Signal store, laying the semantic foundation batch-6's future Self Model would build on without itself being that Self Model. WORLD-001B turns those Domain Signals into a conservative, user-specific, PROVISIONAL-only DomainCandidate layer — still not a Galaxy, still not placed anywhere in the 3D Universe, still not auto-confirmed. WORLD-001C connects Self + Domain Candidates + Knowledge + external-source-grown Knowledge into one many-to-many graph (DomainPlacement) and a minimal, explicitly-provisional 3D projection — still not a Galaxy, still no auto-confirm, still off by default for real user data. WORLD-001D turns that backend into a governable product experience (confirm/reject/rename/attach/detach, all human-only, all stable-id-preserving) and, in the same pass, fixed a real user-reported scroll-stuck bug on /knowledge that predated this ticket. WORLD-001E is the WORLD-001 LIVE PASS release gate: world.enabled is now ON for the real user's workspace.local-default (config/sai.yaml), following a real-user pre-enable audit, a real bug fix (Domain Signals/Candidates/Placements were never actually persisted by the live server — see personal-world-live-enablement), the REQUIRED rename/alias regression fix, a real existing-context anti-duplication mechanism for Self/Domain extraction, a real mobile-viewport CSS overflow fix, and a new read-only GET /v1/world/debug diagnostic snapshot. WORLD-001E.1 closed a blocking dependency of that gate: a governed 重置 Personal World reset/snapshot/restore action (sai/runtime/world_reset.py; see personal-world-reset-recovery), letting the user safely restart Self/Domain formation without touching Knowledge/Sources/chat/config, found and fixed a real cross-store persist=False safety hazard along the way. WORLD-001E.2 closed the other blocking dependency: growth+world+domain formation/placement are no longer synchronous inside /v1/chat — a durable CognitionJob (sai/runtime/cognition_job.py) processed by a background CognitionWorker (sai/runtime/cognition_worker.py) now runs them after the answer is already back with the user (see personal-world-cognition-pipeline). Real measured result: answer latency dropped from ~40s median (the old fully-synchronous turn) to ~19s median (just the chat reply's own provider call) under the same degraded qwen-fallback conditions. WORLD-001 is Done/SUCCESS as Personal World FOUNDATION — batch-6's full layered Self Model (OBSERVED/DECLARED/ASPIRATIONAL) remains planned and is NOT this. Sai may evolve its cognitive state; it still has NO capability that reaches code, git, prompts, provider configuration, policy or deployment. Google Drive remains deferred.",
   "label": "IMPLEMENTATION STATE (not live runtime telemetry)",
@@ -74,11 +74,6 @@
       "status": "prototype",
       "maturity": "IMPLEMENTED",
       "note": "OpenAI-compatible → api.moonshot.ai · model kimi-k3 · MOONSHOT_API_KEY AUDIT-CORR-001 F12: the shared OpenAI-compatible adapter now forwards ModelRequest.system as a real system message and max_tokens in the payload. Both were silently dropped, so Qwen/Kimi/Llama/local were not interchangeable with the first-class providers."
-    },
-    "provider-llama4": {
-      "status": "prototype",
-      "maturity": "IMPLEMENTED",
-      "note": "OpenAI-compatible → Groq · Llama 4 Scout · GROQ_API_KEY (free-tier friendly)"
     },
     "provider-keys-settings-ui": {
       "status": "verified",
@@ -521,6 +516,31 @@
       "status": "verified",
       "maturity": "IMPLEMENTED + live VERIFIED on the real runtime (intake only — Sai cannot read attachment contents yet)",
       "note": "RUNTIME-CHAT-003A (ADR-046, SPEC attachment_intake). POST /v1/attachments (raw bytes, application/octet-stream, X-Sai-Filename) -> att_ id; /v1/chat attachment_ids resolved before model work; USER message metadata keeps safe summaries (no path, no hash). Type decided by bytes (txt/md/pdf/png/jpeg/webp); extension mismatch, svg/html/zip/exe/gif/csv refused; per-type limits from the first 64 bytes; 40M-pixel budget. Content-addressed blobs (dedup, atomic finalize), append-only registry, workspace scope, lifecycle 24 h unreferenced / 30 d referenced / 500 MB LRU with pins+protectors; temp swept on restart. HTTP source_path import closed (403 local_path_import_not_allowed). 0 attachment bytes to any model; prompt says received-but-cannot-read. Live (qwen-plus): TXT upload 201, re-upload dedups to one blob with a new id, exe/svg -> 415 unsupported, fake .pdf -> 415 mismatch, foreign origin -> 403, chat asking for a figure inside the file -> Sai said it cannot open smoke-季度筆記.txt and invented no number, metadata saved on the USER message, attachment REFERENCED; after runtime restart the handle still resolves; DELETE -> 410 on GET and on chat (blob kept: other handle still live); browser source_path -> 403. Fixed during tests: quota LRU now makes room for the incoming upload; path containment made lexical (Path.resolve raced os.replace on Windows under concurrent same-content uploads). No UI composer yet (003D)."
+    },
+    "attachment-reading": {
+      "status": "verified",
+      "maturity": "IMPLEMENTED + live VERIFIED; privacy gate cleared (SEC-SOURCE-PATH-001); all 003B acceptance items verified (test attribution, cross-page citations); awaiting product review",
+      "note": "RUNTIME-CHAT-003B (ADR-047, SPEC attachment_reading). TXT/MD (UTF-8) and text-layer PDFs are read on first use in the chat run into immutable snapshots (blob sha256 + extractor version; data/attachments/snapshots/), PDFs through pypdf in an isolated child (-I, 30 s, 200 pages, 200k chars, 768 MiB Job Object, kill-on-close). Excerpts share one 12k budget with Read-Now links; a PDF is one [S#] per shown page (title 'name · 第 N 頁', url null, 使用者提供/USER_SUPPLIED). Scans -> SCANNED_NO_TEXT, never read; images named as unread (003C). Growth re-reads the exact shown spans from the snapshot (KNOWLEDGE-TRUST-002 unchanged). Live (isolated SAI_ROOT, qwen-plus): Chinese TXT flight/hotel answer cited [1]; Chrome-printed 4-page zh-TW PDF: date/budget/approver from page 3 cited 'plan.pdf · 第 3 頁'; scanned PDF -> said unreadable, no citation; embedded 'ignore your rules' instruction reported as foreign text, not obeyed; TXT + scan in one turn -> partial answer + honest refusal; after restart the snapshot was reused (no extract events, reused=true); post-answer growth: document facts SOURCE_GROUNDED with file: ref + page-3 quote (M3), page-2 risk quote on M2, Sai's own 'medium-high risk' judgement ASSISTANT_INFERENCE with no refs. Measured: cold extraction 328 ms (4 p) / 500 ms (50 p) / 750 ms (200 p), child peak ~23 MiB, snapshot cache hit <16 ms from disk, TXT 1.9 MB in 32 ms, timeout 0.2 s -> killed at 234 ms; 0 extra model calls. Fixed during smoke: Chrome zh-TW PDFs emit CJK radical code points (⻑ ⽇ ⼀) — folded back for PDF text. Cross-page acceptance (2026-09-24): page entries trace to their own page bounds; growth downgrades a page-2 quote named as page 3 (M3) and grounds it on M2 when named correctly; a deterministic guard re-points a PDF citation whose figures are on exactly one other shown page (warning recorded). Live on the isolated runtime (qwen-plus, plan.pdf): risks cited 第 2 頁, date/budget 第 3 頁, '第 2 頁和第 4 頁' cited pages 2 and 4 — the model was right and the guard did not fire. Test attribution: the earlier 2 failures (test_runtime_settings_002_1, tests/ui/test_ui_i18n) were a concurrent session's UI tests, green after its update. Observed, out of scope: a bare [CONCEPT] marker from candidate recall reached one answer (strip_internal_syntax handles only the piped form)."
+    },
+    "provider-groq": {
+      "status": "verified",
+      "maturity": "IMPLEMENTED + live VERIFIED with the user's key",
+      "note": "RUNTIME-SETTINGS-GROQ-001: the 'Llama 4' slot became the Groq provider (id groq, GROQ_API_KEY unchanged, default openai/gpt-oss-120b). Cause: Groq retired meta-llama/llama-4-scout-17b-16e-instruct; its /models for this key lists only allam-2-7b, openai/gpt-oss-120b, openai/gpt-oss-20b, qwen/qwen3.8-27b as chat models, so every call returned model_not_found. An old llama4 settings row carries only its on/off switch (never the dead model). Live: Test connection ok on openai/gpt-oss-120b in 654 ms."
+    },
+    "provider-model-catalog": {
+      "status": "verified",
+      "maturity": "IMPLEMENTED + live VERIFIED (Groq)",
+      "note": "RUNTIME-SETTINGS-GROQ-001: GET /v1/providers/{id}/models lists the chat models the configured key can use from the provider's own /models (OpenAI-compatible + OpenAI with Bearer, Anthropic with x-api-key), filtering speech/TTS/guard/embedding/image ids, cached 10 min (?refresh=1), falling back to config known_models with an error code. The Settings drawer picker uses it, marks a configured model the provider no longer serves ('已不提供') and warns; also fixed a duplicate <option> for a custom model. Live Groq: 4 chat models in 0.28 s, cached call 0 ms. The Add-engine drawer still uses the config list (no key yet). RUNTIME-SETTINGS-MODELS-002: the OS-drawn <select> was replaced by ModelPicker (themed popover, search over 113 Qwen models, keyboard, groups 可用 / 尚未檢查 / 無法使用 with the observed reason and latency or tracked % left); route health now persists to data/settings/route_health.json. Live: after real checks qwen-plus showed 可用 · 632 ms and qwen-plus-latest 免費額度已用完; the other 111 stay 尚未檢查 (Sai has no API for DashScope's free-quota table)."
+    },
+    "source-location-redaction": {
+      "status": "verified",
+      "maturity": "IMPLEMENTED + live VERIFIED (isolated runtime + read-only sweep of the real runtime)",
+      "note": "SEC-SOURCE-PATH-001 (SPEC source_location_redaction). Root cause: build_citation_catalog copied Source.uri (a local file's absolute path) into url. Fixed at the root (safe_url/safe_title in the catalog) and at the one HTTP boundary (server._json -> outward(): non-web url/uri values become null, which also covers citations stored in old messages). /v1/knowledge gives uri=null + location LOCAL_FILE for local files. Before: a read-only sweep of 58 GET endpoints on the real runtime found local paths in 3 places (7 threads' stored citations[].url, /v1/knowledge sources[].uri, /v1/status last_run.citation_catalog[].url); after: 0, with the stored records unchanged (paths still inside Knowledge bundles and messages.jsonl as provenance). Isolated live smoke (a real historical local-note bundle, qwen-plus): old local Knowledge cited by its title / 你儲存的筆記 with url null; plan.pdf · 第 3 頁 page 3; mixed turn both safe; Wikipedia and YouTube keep their https URLs. Found during the work: tests.test_audit_corr_001._serve points Knowledge at the REAL data/knowledge/workspace — a first draft of this ticket's test promoted a test bundle there; the two files were moved to a scratchpad quarantine and the test now uses its own isolated store."
+    },
+    "internal-label-guard": {
+      "status": "verified",
+      "maturity": "IMPLEMENTED + tested",
+      "note": "RUNTIME-CHAT-LABEL-001 (SPEC internal_label_guard): bare [CONCEPT]/[PATTERN]/[status=…]-style labels are stripped from answers in finalize_citations; the exact live leak ('…尚未經你確認）[CONCEPT]。') is a regression test. People's own bracket words, code indexing and [S#]/[n] citations are kept. 11 new tests; full suite 1228 passed."
     }
   },
   "universes": {
@@ -601,7 +621,7 @@
       "anthropic",
       "openai",
       "kimi",
-      "llama4",
+      "groq",
       "qwen",
       "local_openai_compatible",
       "cloud_openai_compatible_optional",
@@ -611,9 +631,9 @@
       "anthropic": "Messages API (httpx); health_model separate from main model",
       "openai": "Responses API (httpx); health_model separate from main model; smoke omits temperature",
       "kimi": "OpenAI-compatible Chat Completions · api.moonshot.ai · kimi-k3",
-      "llama4": "OpenAI-compatible Chat Completions · Groq · meta-llama/llama-4-scout-17b-16e-instruct",
       "local": "OpenAI-compatible Chat Completions",
-      "qwen": "OpenAI-compatible Chat Completions · DashScope · qwen-plus"
+      "qwen": "OpenAI-compatible Chat Completions · DashScope · qwen-plus",
+      "groq": "OpenAI-compatible Chat Completions · Groq · openai/gpt-oss-120b (model list live from Groq /models)"
     },
     "secrets": "process env > .env.local > .env — never in YAML/LOG/Knowledge; Settings UI may upsert allowlisted keys to .env.local via localhost runtime only",
     "check_script": "python scripts/check_models.py [--live] [--router]",
@@ -624,8 +644,8 @@
       "openai_health": "gpt-5.6-luna",
       "openai_high_optional": "gpt-5.6-sol",
       "kimi": "kimi-k3",
-      "llama4": "meta-llama/llama-4-scout-17b-16e-instruct",
-      "qwen": "qwen-plus"
+      "qwen": "qwen-plus",
+      "groq": "openai/gpt-oss-120b"
     },
     "runtime_settings_002": "Live 2026-09-18: Anthropic BILLING_REQUIRED (credit balance), OpenAI BILLING_REQUIRED (credit_balance_exhausted), Qwen qwen-plus QUOTA_EXHAUSTED (AllocationQuota.FreeTierOnly), Qwen qwen-plus-latest AVAILABLE and answering."
   },
@@ -720,6 +740,8 @@
     "K-003B — AI Semantic Extraction Vertical Slice",
     "Keep Living Docs + LOG as mandatory handoff surface",
     "RUNTIME-CHAT-002 follow-ups: OQ-024 (YouTube model transcription default), OQ-025 (follow-up turns about a read page), 'save as Source' from a read, a /map chip for Read-Now",
-    "RUNTIME-CHAT-003B (read TXT/MD/PDF attachments as untrusted material) -> 003C (images) -> 003D (UI composer) -> 003E (Knowledge from attachments, protector registration) — 003A intake is done"
+    "RUNTIME-CHAT-003C (images) -> 003D (UI composer + source preview) -> 003E (Knowledge provenance pinning, replaces the snapshot grace) — 003A intake and 003B document reading are done",
+    "Test hygiene: tests.test_audit_corr_001._serve builds Knowledge on the real data/knowledge/workspace directory — any test that activates a bundle through it writes into the person's Knowledge",
+    "RUNTIME-CHAT-001.2 (OPEN): stale citations across turns; also covers follow-up turns about an attachment sent earlier (not re-read without attachment_ids)"
   ]
 }
