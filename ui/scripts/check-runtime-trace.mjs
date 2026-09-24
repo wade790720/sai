@@ -81,6 +81,11 @@ for (const m of MODULES) {
   assert.ok(onBoard, `available module ${m.id} is on the /map board`)
 }
 for (const m of MODULES) if (m.parent) assert.ok(moduleById.get(m.parent), `${m.id} parent exists`)
+// WORLD-UI-003-VERIFY-001: the /map "N 個模組" is unique registry modules on the
+// board (engine variants are one module), never the raw chip count.
+const boardModules = new Set(CHIPS.map((c) => moduleForChip(c.id).id))
+assert.strictEqual(boardModules.size, MODULES.filter((m) => m.lifecycle === 'available' && m.chip).length)
+assert.ok(boardModules.size < CHIPS.length, 'engine chips are not counted as separate modules')
 assert.ok(!MODULES.some((m) => /tool|research/i.test(m.id)), 'no tool/research module: none executes yet')
 
 const full = projectTrace('run_1', fallbackRun(), job('SUCCEEDED', {
@@ -191,5 +196,5 @@ assert.deepStrictEqual(summaryTokens(readBlocked)[0], { key: 'readFailed' })
 const inFlight = withRead(['web', 'slow.example', 'source.read.completed', {}]).filter((e) => e.event_type !== 'source.read.completed')
 assert.strictEqual(step(projectTrace('run_1', inFlight, null), 'read').status, 'active')
 
-console.log('runtime-trace checks passed;', MODULES.length, 'modules,', CHIPS.length, 'board chips')
+console.log('runtime-trace checks passed;', MODULES.length, 'modules,', boardModules.size, 'on the board,', CHIPS.length, 'board chips')
 fs.rmSync(out, { recursive: true, force: true })
