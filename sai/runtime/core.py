@@ -1406,7 +1406,8 @@ class SaiCore:
             metadata["cognition"] = {"job_id": job.id if job else None,
                                      "status": job.status if job else "ENQUEUE_FAILED"}
         response = SaiResponse(run_id=assistant.run_id or "", text=assistant.content,
-                               status=str(md.get("status") or "ok"), metadata=metadata)
+                               status=str(md.get("status") or "ok"), metadata=metadata,
+                               degraded=md.get("status") in ("degraded", "error"))
         return response, thread.to_safe_dict()
 
     def turn_status(self, client_turn_id: str, thread_id: Optional[str] = None) -> Optional[dict[str, Any]]:

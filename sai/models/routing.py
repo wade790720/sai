@@ -491,7 +491,25 @@ class ModelRouter:
         if not chain:
             return self._no_eligible_provider(privacy_requirement, allow)
 
-        preferred = chain[0] if chain else "mock"
+        # RUNTIME-SETTINGS-002.5: the turn is judged against the first route it
+        # can actually try. A route still cooling down from an EARLIER turn gets
+        # no call on this one (and Settings already shows the next route), so
+        # answering past it is not this turn's fallback — unless the caller
+        # asked for that provider by name. Same predicate as the loop below.
+        preferred = chain[0]
+        if not provider:
+            preferred = next(
+                (
+                    n
+                    for n in chain
+                    if n in self.providers
+                    and n != "mock"  # a development answer is never the route itself
+                    and not self.route_disabled(n)
+                    and self.provider_eligible(n, privacy_requirement=privacy_requirement)
+                    and self.health.cooling(n, model or getattr(self.providers[n], "model", n)) is None
+                ),
+                chain[0],
+            )
         last: Optional[ModelResponse] = None
         attempted: list[str] = []  # providers actually called over the network
         config_failure: Optional[tuple[str, str]] = None  # (provider, code)
@@ -512,6 +530,8 @@ class ModelRouter:
             degraded = config_failure is not None and (
                 not ok or result.provider != config_failure[0]
             )
+            if ok and result.provider == preferred:
+                degraded = False  # answered first try; skipped routes stay in `attempts`
             meta["degraded"] = degraded
             if degraded:
                 cause = root or {"provider": config_failure[0], "error_code": config_failure[1]}
