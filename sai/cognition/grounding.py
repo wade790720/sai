@@ -27,7 +27,7 @@ from __future__ import annotations
 
 import re
 import unicodedata
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Any, Optional
 
 #: How much source text one growth pass may be shown, across all materials.
@@ -50,16 +50,21 @@ class SourceMaterial:
     authority: str
     kind: str  # web | youtube | youtube_metadata | workspace | file …
     text: str
+    #: RUNTIME-CHAT-003B: the PDF page this material IS (all pages share one
+    #: file-level ref). None for anything without pages — or, on a returned
+    #: support, when the quote is on several pages and no single one is proven.
+    page: Optional[int] = None
 
     def to_dict(self) -> dict[str, Any]:
         return {"id": self.id, "ref": self.ref, "title": self.title, "authority": self.authority,
-                "kind": self.kind, "text": self.text}
+                "kind": self.kind, "text": self.text, "page": self.page}
 
     @staticmethod
     def from_dict(d: dict[str, Any]) -> "SourceMaterial":
+        page = d.get("page")
         return SourceMaterial(id=str(d.get("id")), ref=str(d.get("ref")), title=str(d.get("title") or ""),
                               authority=str(d.get("authority") or "UNKNOWN"), kind=str(d.get("kind") or ""),
-                              text=str(d.get("text") or ""))
+                              text=str(d.get("text") or ""), page=int(page) if isinstance(page, int) else None)
 
 
 def normalize(text: str) -> str:
@@ -78,13 +83,18 @@ def check_support(
     quote: Any,
     materials: list[SourceMaterial],
 ) -> tuple[Optional[SourceMaterial], Optional[str]]:
-    """(the supporting material, None) or (None, why it is not supported)."""
+    """(the supporting material, None) or (None, why it is not supported).
+
+    Page-specific provenance requires page-specific support (RUNTIME-CHAT-003B):
+    naming one page's material (M2) searches that page only; naming the file
+    ref searches every page, and the returned material keeps a page only when
+    the quote is on exactly one of them — otherwise page is None (file-level).
+    """
     if not materials:
         return None, "no source material was acquired for this pass"
     wanted = str(source_id or "").strip().strip("[]")
-    # Several materials can share one ref (the pages of one PDF): the quote
-    # may be in any of them.
-    named = [m for m in materials if wanted and wanted in (m.id, m.ref)]
+    named = [m for m in materials if wanted and wanted == m.id] or \
+        [m for m in materials if wanted and wanted == m.ref]
     if not named:
         return None, f"names no acquired source ({wanted or 'none given'})"
     # RUNTIME-CHAT-003C: a model's description of an image is its own
@@ -96,13 +106,17 @@ def check_support(
     nq = normalize(q)
     if len(nq) < MIN_QUOTE_CHARS or len(q) > MAX_QUOTE_CHARS:
         return None, "no usable supporting quote"
-    material = next((m for m in named if nq in normalize(m.text)), None)
-    if material is None:
+    found = [m for m in named if nq in normalize(m.text)]
+    if not found:
         return None, f"the quote is not in {named[0].id}"
     missing = sorted(figures(claim) - figures(q))
     if missing:
         return None, f"figures not in the quote: {', '.join(missing[:5])}"
-    return material, None
+    if len({m.page for m in found}) > 1:
+        # The same words on several pages: the file supports it, no page does
+        # uniquely. Never let the first match stand in for a page.
+        return replace(found[0], id="|".join(m.id for m in found), page=None), None
+    return found[0], None
 
 
 def bounded_materials(materials: list[SourceMaterial], budget: int = MATERIAL_BUDGET_CHARS) -> list[SourceMaterial]:
@@ -115,7 +129,7 @@ def bounded_materials(materials: list[SourceMaterial], budget: int = MATERIAL_BU
         share = remaining // (len(materials) - i)
         text = m.text[:share]
         remaining -= len(text)
-        out.append(SourceMaterial(m.id, m.ref, m.title, m.authority, m.kind, text))
+        out.append(replace(m, text=text))
     return out
 
 

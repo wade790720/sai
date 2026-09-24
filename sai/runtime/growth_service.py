@@ -244,8 +244,10 @@ class GrowthService:
             else:
                 text, kind = str(b.get("excerpt") or ""), "workspace"
             if text.strip():
+                page = b.get("page") if b.get("attachment") else None
                 out.append(SourceMaterial(id=f"M{len(out) + 1}", ref=str(ref), title=str(b.get("title") or ""),
-                                          authority=str(b.get("authority") or "UNKNOWN"), kind=kind, text=text))
+                                          authority=str(b.get("authority") or "UNKNOWN"), kind=kind, text=text,
+                                          page=page if isinstance(page, int) else None))
         return bounded_materials(out)
 
     def from_activated_source(

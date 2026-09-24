@@ -489,6 +489,7 @@ class KnowledgeGrowthEngine:
         key = independence_key(growth_input.source_ref)
         refs = [key] if key else []
         support: Optional[str] = None
+        locator: Optional[str] = None
         # KNOWLEDGE-TRUST-002: in an exchange, the model's SOURCE_GROUNDED
         # label is a claim, checked here against the material Sai actually
         # acquired. A source being present in the turn, or the answer citing
@@ -511,6 +512,9 @@ class KnowledgeGrowthEngine:
                 # support line, so recall never presents it as the pixels.
                 tag = f" [{material.kind}, {material.authority}]" if material.authority == "MODEL_DERIVED" else ""
                 support = f"{material.id} {material.ref}{tag}: {_text(item.get('support'))[:300]}"
+                # RUNTIME-CHAT-003B: a page only when validation established
+                # it; file-level support never manufactures one.
+                locator = f"page:{material.page}" if material.page else None
 
         if kind == "evidence" and origin in NON_EVIDENTIAL_ORIGINS:
             outcome.rejected.append(
@@ -530,6 +534,7 @@ class KnowledgeGrowthEngine:
             source_refs=refs,
             note=rationale[:400],
             support=support,
+            locator=locator,
         )
 
 

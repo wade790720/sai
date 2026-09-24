@@ -110,6 +110,9 @@ class CognitiveProvenance(BaseModel):
     #: SOURCE_GROUNDED, the verbatim passage of the acquired material that
     #: supports it ("M1: …"), checked by sai.cognition.grounding.
     support: Optional[str] = None
+    #: RUNTIME-CHAT-003B: where in the source that passage is ("page:2"), set
+    #: only when the quote was verified on that page alone. None = file-level.
+    locator: Optional[str] = None
 
     @model_validator(mode="after")
     def _must_point_somewhere(self) -> "CognitiveProvenance":
