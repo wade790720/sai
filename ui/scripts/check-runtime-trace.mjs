@@ -22,7 +22,7 @@ load('../src/features/runtime/moduleRegistry.ts', 'moduleRegistry')
 load('../src/features/runtime/runtimeTrace.ts', 'runtimeTrace')
 load('../src/features/board3d/boardModel.ts', 'boardModel')
 const require = createRequire(import.meta.url)
-const { MODULES, moduleById, moduleForChip } = require(path.join(out, 'moduleRegistry.js'))
+const { MODULES, moduleById, moduleForChip, moduleCounts } = require(path.join(out, 'moduleRegistry.js'))
 const { projectTrace, summaryTokens, traceBusy, worldChanged } = require(path.join(out, 'runtimeTrace.js'))
 const { CHIPS } = require(path.join(out, 'boardModel.js'))
 
@@ -83,9 +83,20 @@ for (const m of MODULES) {
 for (const m of MODULES) if (m.parent) assert.ok(moduleById.get(m.parent), `${m.id} parent exists`)
 // WORLD-UI-003-VERIFY-001: the /map "N 個模組" is unique registry modules on the
 // board (engine variants are one module), never the raw chip count.
+// WORLD-UI-003-VERIFY-001: /map says "{total} 個模組 · {standalone} 個獨立晶片" from moduleCounts.
+const counts = moduleCounts(CHIPS.map((c) => c.id))
 const boardModules = new Set(CHIPS.map((c) => moduleForChip(c.id).id))
-assert.strictEqual(boardModules.size, MODULES.filter((m) => m.lifecycle === 'available' && m.chip).length)
-assert.ok(boardModules.size < CHIPS.length, 'engine chips are not counted as separate modules')
+assert.strictEqual(counts.total, MODULES.filter((m) => m.lifecycle === 'available').length, 'total = every available module')
+assert.strictEqual(counts.standalone, boardModules.size, 'standalone = unique registry modules with a chip')
+assert.strictEqual(counts.standalone, MODULES.filter((m) => m.lifecycle === 'available' && m.chip).length)
+assert.strictEqual(counts.total, counts.standalone + counts.nested.length, 'every module is standalone or nested')
+assert.ok(counts.standalone < CHIPS.length, 'engine chips are not counted as separate modules')
+for (const m of counts.nested) {
+  assert.ok(m.chip === null && moduleById.get(m.parent), `${m.id} is drawn inside a real parent`)
+  assert.ok(!boardModules.has(m.id), `${m.id} has no chip of its own`)
+  assert.ok(boardModules.has(m.parent), `${m.id}'s parent ${m.parent} is on the board`)
+}
+assert.deepStrictEqual(counts.nested.map((m) => [m.id, m.parent]), [['sources', 'knowledge']], 'Sources is nested in Knowledge')
 assert.ok(!MODULES.some((m) => /tool|research/i.test(m.id)), 'no tool/research module: none executes yet')
 
 const full = projectTrace('run_1', fallbackRun(), job('SUCCEEDED', {
@@ -196,5 +207,5 @@ assert.deepStrictEqual(summaryTokens(readBlocked)[0], { key: 'readFailed' })
 const inFlight = withRead(['web', 'slow.example', 'source.read.completed', {}]).filter((e) => e.event_type !== 'source.read.completed')
 assert.strictEqual(step(projectTrace('run_1', inFlight, null), 'read').status, 'active')
 
-console.log('runtime-trace checks passed;', MODULES.length, 'modules,', boardModules.size, 'on the board,', CHIPS.length, 'board chips')
+console.log('runtime-trace checks passed;', counts.total, 'modules,', counts.standalone, 'standalone chips,', counts.nested.length, 'nested,', CHIPS.length, 'board chips')
 fs.rmSync(out, { recursive: true, force: true })

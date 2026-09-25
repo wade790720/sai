@@ -153,7 +153,8 @@
   },
   "structure": {
     "title": "Architecture",
-    "sub": "What Sai is made of · {{n}} modules",
+    "sub": "What Sai is made of · {{total}} modules · {{standalone}} standalone chips",
+    "nested": "{{module}} is drawn inside the {{parent}} chip rather than as its own; the engine chips are all one module, Model.",
     "live": "Live activity",
     "liveHint": "Let conversations light this structure as they run (off by default; what each turn actually used is on Home, under Sai)",
     "foot": "Sai's structure: which modules it has and how they connect. What a turn actually used is on Home, under Sai."

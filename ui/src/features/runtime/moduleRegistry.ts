@@ -83,6 +83,19 @@ export const MODULES: readonly SaiModuleDefinition[] = [
 
 export const moduleById = new Map(MODULES.map((m) => [m.id, m]))
 
+/**
+ * WORLD-UI-003-VERIFY-001: what the /map heading counts, derived here so it
+ * never goes stale. `total` = every available module; `standalone` = modules
+ * drawn as their own chip (the engine chips are one module, `model`);
+ * `nested` = real modules drawn inside their parent's chip.
+ */
+export function moduleCounts(chipIds: readonly string[]) {
+  const available = MODULES.filter((m) => m.lifecycle === 'available')
+  const standalone = new Set(chipIds.map((id) => moduleForChip(id)?.id).filter(Boolean))
+  const nested = available.filter((m) => m.chip === null && m.parent)
+  return { total: available.length, standalone: standalone.size, nested }
+}
+
 /** The registry module a /map board chip draws (every chip has exactly one). */
 export function moduleForChip(chipId: string): SaiModuleDefinition | undefined {
   if (chipId.startsWith('provider:')) return moduleById.get('model')

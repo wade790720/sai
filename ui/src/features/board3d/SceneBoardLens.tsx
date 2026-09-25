@@ -14,12 +14,11 @@ import { computeBase } from './boardBase'
 import { CHIPS, chipById, PROVIDER_IDS } from './boardModel'
 import type { ChipPhase } from './boardEngine'
 import { useBoardLive } from './useBoardLive'
-import { moduleForChip } from '../runtime/moduleRegistry'
+import { moduleById, moduleCounts } from '../runtime/moduleRegistry'
 import './board3d.css'
 
-// WORLD-UI-003-VERIFY-001: "N 個模組" counts registry modules, not chips —
-// the seven engine chips are one module (`model`).
-const BOARD_MODULES = new Set(CHIPS.map((c) => moduleForChip(c.id)?.id)).size
+// WORLD-UI-003-VERIFY-001: counts come from the registry, not the chip list.
+const COUNTS = moduleCounts(CHIPS.map((c) => c.id))
 
 /**
  * `/map` as a 3D circuit board.
@@ -227,7 +226,9 @@ function BoardView({ scene, selectedId, onSelect, onEnter }: Props) {
         {!liveOverlay && (
           <div className="b3d__status-main">
             <strong>{t('structure.title')}</strong>
-            <span className="b3d__muted">{t('structure.sub', { n: BOARD_MODULES })}</span>
+            <span className="b3d__muted">
+              {t('structure.sub', { total: COUNTS.total, standalone: COUNTS.standalone })}
+            </span>
           </div>
         )}
         {liveOverlay && (
@@ -374,7 +375,19 @@ function BoardView({ scene, selectedId, onSelect, onEnter }: Props) {
         </div>
         )}
       </div>
-      <p className="b3d__foot">{liveOverlay ? t('footnote') : t('structure.foot')}</p>
+      <p className="b3d__foot">
+        {liveOverlay
+          ? t('footnote')
+          : [
+              t('structure.foot'),
+              ...COUNTS.nested.map((m) =>
+                t('structure.nested', {
+                  module: t(m.labelKey),
+                  parent: t(moduleById.get(m.parent!)?.labelKey ?? m.parent!),
+                }),
+              ),
+            ].join(' ')}
+      </p>
     </div>
   )
 }
