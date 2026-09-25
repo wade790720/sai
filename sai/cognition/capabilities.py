@@ -384,6 +384,8 @@ class CognitivePlane:
             provenance=prov,
             confidence=confidence,
             galaxy_id=galaxy_id,
+            # LIVING-004R: a capability's aliases come from the model; say so.
+            metadata={"aliases_origin": "MODEL_DERIVED"} if concept.aliases else None,
         )
         self._delta = self._delta + GrowthDelta(concepts_added=1)
         return cand

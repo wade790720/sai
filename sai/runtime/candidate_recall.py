@@ -20,14 +20,14 @@ must not come back as support for the idea they rejected.
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Optional
 
-from sai.cognition.candidates import CandidateKind, KnowledgeCandidateStore
+from sai.cognition.candidates import CandidateKind, KnowledgeCandidateStore, grounding_status
 from sai.cognition.universe import UniverseRef
 from sai.runtime.epistemics import candidate_status_note
 from sai.vocabulary import CANDIDATE_STATUS, CONFIRMED_STATUS, OBSERVED_STATUS
-from sai.runtime.lexical_bridge import tokenize
+from sai.runtime.lexical_bridge import scoring_tokens
 
 #: How many candidates may reach one prompt. Small: candidates are unconfirmed
 #: by definition, and flooding a turn with them would drown the material the
@@ -54,6 +54,11 @@ RECALLABLE_KINDS = frozenset({CandidateKind.CONCEPT, CandidateKind.RELATION})
 #: is the point of the set existing.
 RECALLABLE_STATUSES = frozenset({CANDIDATE_STATUS, OBSERVED_STATUS, CONFIRMED_STATUS})
 
+#: LIVING-004R: among items that already passed the relevance threshold, a
+#: person-accepted item wins a tie — and only a tie: half a matching term, so
+#: one more real match always outranks it. CONFIRMED is acceptance, not truth.
+CONFIRMED_PREFERENCE = 0.5
+
 
 @dataclass
 class RecalledCandidate:
@@ -68,6 +73,12 @@ class RecalledCandidate:
     #: item rests on — recall says so instead of presenting it as plain fact.
     source_authority: Optional[str] = None
     representation: Optional[str] = None
+    #: LIVING-004R: grounding_status() — UNVERIFIED reads 「來源尚未核驗」.
+    grounding: Optional[str] = None
+    #: Linked CHALLENGES evidence by how it is supported (only non-zero keys):
+    #: source_supported / user_raised / source_unverified / sai_inference.
+    challenges: dict[str, int] = field(default_factory=dict)
+    challenge_authorities: list[str] = field(default_factory=list)
 
     def to_ref(self) -> dict[str, str]:
         return {"id": self.id, "kind": self.kind, "status": self.status}
@@ -88,14 +99,16 @@ def retrieve_candidates(
     only a vector search could find is not one this layer should be surfacing
     unasked.
     """
-    query = tokenize(request_text or "")
+    query = scoring_tokens(request_text or "")
     if not query:
         return []
 
     picked: list[RecalledCandidate] = []
     seen_titles: set[str] = set()
+    rows = store.list(owner=owner, limit=2000)
+    challenges = _challenges_by_target(rows)
 
-    for candidate in store.list(owner=owner, limit=2000):
+    for candidate in rows:
         if candidate.kind not in RECALLABLE_KINDS:
             continue
         if candidate.status not in RECALLABLE_STATUSES:
@@ -107,14 +120,18 @@ def retrieve_candidates(
             for v in (
                 candidate.title,
                 payload.get("canonical_name"),
+                # LIVING-004R: aliases (e.g. the Chinese name of an English
+                # concept) are how a question in another language finds it.
+                *[a for a in (payload.get("aliases") or []) if isinstance(a, str)],
                 payload.get("description"),
                 payload.get("notes"),
             )
             if v
         )
-        score = float(len(query & tokenize(body)))
-        if score < min_score:
+        relevance = float(len(query & scoring_tokens(body)))
+        if relevance < min_score:
             continue
+        score = relevance + (CONFIRMED_PREFERENCE if candidate.status == CONFIRMED_STATUS else 0.0)
 
         # The store is append-only, so a status change leaves earlier rows for
         # the same id. `list` already collapses by id, but two DIFFERENT
@@ -125,6 +142,7 @@ def retrieve_candidates(
         seen_titles.add(key)
 
         excerpt = str(payload.get("description") or candidate.title)[:CANDIDATE_EXCERPT_CHARS]
+        linked = challenges.get(str(payload.get("id") or ""), {}) if candidate.kind is CandidateKind.CONCEPT else {}
         picked.append(
             RecalledCandidate(
                 id=candidate.id,
@@ -136,11 +154,60 @@ def retrieve_candidates(
                 provenance_origin=str((candidate.provenance or {}).get("origin") or "") or None,
                 source_authority=(candidate.provenance or {}).get("source_authority"),
                 representation=(candidate.provenance or {}).get("representation"),
+                grounding=grounding_status(candidate),
+                challenges=dict(linked.get("counts") or {}),
+                challenge_authorities=sorted(linked.get("authorities") or []),
             )
         )
 
     picked.sort(key=lambda c: c.score, reverse=True)
     return picked[:limit]
+
+
+def _challenges_by_target(rows: list) -> dict[str, dict]:
+    """LIVING-004R: CHALLENGES evidence per target, sorted by how each one is
+    supported — never a bare count. REJECTED evidence is gone; an edited
+    grounded record is the person's statement now (KNOWLEDGE-GOV-001)."""
+    out: dict[str, dict] = {}
+    for ev in rows:
+        payload = ev.payload or {}
+        if ev.kind is not CandidateKind.EVIDENCE or ev.status not in RECALLABLE_STATUSES:
+            continue
+        if payload.get("stance") != "CHALLENGES" or not payload.get("target_ref"):
+            continue
+        origin = (ev.provenance or {}).get("origin")
+        state = grounding_status(ev)
+        if state in ("QUOTE_CHECKED", "ACTIVATED_SOURCE"):
+            bucket = "source_supported"
+        elif state == "UNVERIFIED":
+            bucket = "source_unverified"
+        elif origin in ("USER_STATEMENT", "PERSONAL_OBSERVATION"):
+            bucket = "user_raised"
+        else:
+            bucket = "sai_inference"
+        entry = out.setdefault(str(payload["target_ref"]), {"counts": {}, "authorities": set()})
+        entry["counts"][bucket] = entry["counts"].get(bucket, 0) + 1
+        if bucket == "source_supported":
+            entry["authorities"].add((ev.provenance or {}).get("source_authority") or "imported source")
+    return out
+
+
+def _challenge_note(item: RecalledCandidate) -> str:
+    c = item.challenges
+    if not c:
+        return ""
+    parts = []
+    if c.get("source_supported"):
+        n = c["source_supported"]
+        parts.append(f"{n} record{'s' if n > 1 else ''} with a checked source quote "
+                     f"({', '.join(item.challenge_authorities)})")
+    if c.get("user_raised"):
+        parts.append(f"{c['user_raised']} raised in conversation, not source-checked")
+    if c.get("source_unverified"):
+        parts.append(f"{c['source_unverified']} whose source was never verified")
+    if c.get("sai_inference"):
+        parts.append(f"{c['sai_inference']} from Sai's own earlier inference")
+    return " (challenged by " + "; ".join(parts) + " — open questions, not settled either way)"
 
 
 def format_candidates(items: list[RecalledCandidate]) -> str:
@@ -182,6 +249,11 @@ def format_candidates(items: list[RecalledCandidate]) -> str:
                      "the transcription may misread; it does not prove what the image shows)")
         elif item.provenance_origin == "SOURCE_GROUNDED" and item.source_authority == "USER_SUPPLIED":
             line += " (from a file the user supplied — what the file says, not externally verified)"
+        elif item.grounding == "UNVERIFIED":
+            # LIVING-004R / I4: 「來源尚未核驗」 — read time only, the row is untouched.
+            line += (" (its source was never verified — treat it as an unchecked note, not as what "
+                     "a source says)")
+        line += _challenge_note(item)
         if item.status == CONFIRMED_STATUS:
             line += f" ({candidate_status_note(item.status)})"
         lines.append(line)

@@ -236,7 +236,7 @@ Return ONLY a JSON object. No prose, no code fence, no explanation outside it.
 
 {
   "no_change_reason": "why nothing durable emerged, or null",
-  "concepts":   [{"canonical_name": "", "description": "", "use_existing": null, "origin": "", "rationale": "", "material": "", "support": ""}],
+  "concepts":   [{"canonical_name": "", "aliases": [], "description": "", "use_existing": null, "origin": "", "rationale": "", "material": "", "support": ""}],
   "relations":  [{"source": "", "target": "", "relation_type": "RELATED_TO", "notes": "", "origin": "", "rationale": "", "material": "", "support": ""}],
   "evidence":   [{"target": "", "summary": "", "stance": "SUPPORTS", "origin": "", "rationale": "", "material": "", "support": ""}],
   "strengthen": [{"target": "", "note": "", "origin": "", "rationale": "", "material": "", "support": ""}],
@@ -259,6 +259,7 @@ RULES
 - In an EXCHANGE, SOURCE_GROUNDED is allowed ONLY for what the SOURCE MATERIAL itself says: set "material" to its id (M1…) and "support" to a short verbatim quote copied from that material (under 300 characters) that states the claim, including any number in it. What only SAI's answer says — even with a citation like [1] — is ASSISTANT_INFERENCE. Without an exact quote, use ASSISTANT_INFERENCE.
 - "rationale" says why this is durable beyond this exchange. An item without one is dropped.
 - Keep to the language of the material.
+- "aliases": up to 3 other names for the SAME concept, e.g. its name in the language the user wrote in when the material is in another language. Names only — never a description, a claim or a translation of one.
 - Maximums: __BOUNDS__.
 - Do not include any reasoning outside the JSON."""
 
@@ -386,6 +387,7 @@ class KnowledgeGrowthEngine:
                 candidate = self.plane.propose_concept(
                     canonical_name=name,
                     description=_text(item.get("description")) or None,
+                    aliases=_aliases(item.get("aliases"), name),
                     provenance=prov,
                 )
             except (CandidateError, CapabilityDenied) as exc:
@@ -547,6 +549,25 @@ class KnowledgeGrowthEngine:
 # ---------------------------------------------------------------------------
 # helpers
 # ---------------------------------------------------------------------------
+
+
+MAX_ALIASES = 3
+MAX_ALIAS_CHARS = 60
+
+
+def _aliases(raw: Any, name: str) -> list[str]:
+    """LIVING-004R: the extractor's other names for a concept — bounded, text
+    only, never the canonical name again. Model-derived (the capability says so
+    in the candidate's metadata) and governed like the rest of the candidate."""
+    out: list[str] = []
+    for a in raw if isinstance(raw, list) else []:
+        text = a.strip() if isinstance(a, str) else ""
+        if not text or len(text) > MAX_ALIAS_CHARS or _norm(text) == _norm(name) or text in out:
+            continue
+        out.append(text)
+        if len(out) == MAX_ALIASES:
+            break
+    return out
 
 
 def build_extraction_prompt(

@@ -95,6 +95,22 @@ def tokenize(text: str) -> set[str]:
     return out
 
 
+#: LIVING-004R: English function words that say nothing about a topic. Scoring
+#: only — stored text, quotes, identifiers and what the user sees keep them.
+#: Deliberately small: words that double as names or terms (go, it, us, no,
+#: can, will) are NOT here, so "Go concurrency" or "IT security" still match.
+EN_STOPWORDS = frozenset(
+    "a an the of on in at to for from by with and or but is are was were be been being "
+    "this that these those what which who whom how why when where do does did as into "
+    "about than then so if i you he she we they my your our their me him her them its".split()
+)
+
+
+def scoring_tokens(text: str) -> set[str]:
+    """`tokenize` minus English stopwords — for relevance scores only."""
+    return tokenize(text) - EN_STOPWORDS
+
+
 def expand_tokens(tokens: set[str], text: str) -> set[str]:
     """Add canonical aliases for any generic vocabulary word present in text."""
     expanded = set(tokens)

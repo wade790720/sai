@@ -793,6 +793,8 @@ function CandidateInspector({
     ASSISTANT_INFERENCE: english ? 'Sai inference' : 'Sai 的推論',
     INFERENCE: english ? 'Sai inference' : 'Sai 的推論',
   } as Record<string, string>)[origin] || (english ? 'Origin unclear' : '來源類型不明')
+  // LIVING-004R / I4: a source-grounded item whose quote was never checked.
+  const shownOrigin = candidate.grounding === 'UNVERIFIED' ? (english ? 'Source not yet verified' : '來源尚未核驗') : originLabel
   const youtubeRefs = (candidate.source_refs || []).filter((ref) => /^youtube:[A-Za-z0-9_-]{11}$/.test(ref))
   const terminal = candidate.status === 'CONFIRMED' || candidate.status === 'REJECTED'
   const history = candidate.growth_history || []
@@ -890,7 +892,7 @@ function CandidateInspector({
           </>
         )}
         <dt>{english ? 'Origin' : '來自'}</dt>
-        <dd>{originLabel}</dd>
+        <dd>{shownOrigin}</dd>
         <dt>{english ? 'Source records' : '來源紀錄'}</dt>
         <dd>{(candidate.source_refs || []).length > 0 ? (english ? `${candidate.source_refs?.length} linked` : `連結 ${candidate.source_refs?.length} 筆`) : (english ? 'No linked source' : '尚無連結來源')}</dd>
         <dt>建立</dt>

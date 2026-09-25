@@ -634,6 +634,8 @@ export type KnowledgeCandidate = {
   recent_changes?: string
   /** False for reinforcement / growth-event records — Confirm/Reject must not show. */
   governable?: boolean
+  /** LIVING-004R, read time only: QUOTE_CHECKED | ACTIVATED_SOURCE | UNVERIFIED (「來源尚未核驗」) | null. */
+  grounding?: 'QUOTE_CHECKED' | 'ACTIVATED_SOURCE' | 'UNVERIFIED' | null
   /** Display grouping only (LIVING-003-LIVE-002). `status` stays the source of truth. */
   lifecycle?: 'PROVISIONAL' | 'CONFIRMED'
   /** Present only for Concepts. `assigned` = a real galaxy_id set at proposal

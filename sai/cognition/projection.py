@@ -33,7 +33,7 @@ from __future__ import annotations
 
 from typing import Any, Optional, Union
 
-from sai.cognition.candidates import CandidateKind, KnowledgeCandidate
+from sai.cognition.candidates import CandidateKind, KnowledgeCandidate, grounding_status
 from sai.vocabulary import CONFIRMED_STATUS, REJECTED_STATUS
 
 #: Durable Knowledge objects the person sees as nodes.
@@ -343,6 +343,8 @@ def project_knowledge_node(
         data["recent_changes"] = summary
     # Governance belongs only to Knowledge nodes (never REINFORCEMENT).
     data["governable"] = is_knowledge_node(candidate)
+    # LIVING-004R / I4: read-time only — UNVERIFIED shows 「來源尚未核驗」.
+    data["grounding"] = grounding_status(candidate)
     return data
 
 

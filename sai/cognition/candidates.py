@@ -31,6 +31,7 @@ of one system end up disagreeing about what "confirmed" is.
 from __future__ import annotations
 
 import json
+import re
 import threading
 from datetime import datetime, timezone
 from enum import Enum
@@ -383,6 +384,38 @@ class KnowledgeCandidateStore:
                 "candidates": len(self._by_id),
                 **self._load_stats,
             }
+
+
+_CONVERSATION_RUN = re.compile(r"^run_[0-9a-f]{12}$")
+
+
+def grounding_status(candidate: Any) -> Optional[str]:
+    """LIVING-004R / OQ-026 (I4): how a SOURCE_GROUNDED item's grounding stands,
+    derived at read time — never written back.
+
+    QUOTE_CHECKED     a verbatim quote was checked against acquired material
+                      (KNOWLEDGE-TRUST-002 sets `support` only then)
+    ACTIVATED_SOURCE  grown from a source a person imported and activated
+    UNVERIFIED        conversation-derived with no checked quote — the items
+                      admitted before KNOWLEDGE-TRUST-002: 「來源尚未核驗」
+    None              not a SOURCE_GROUNDED item
+    """
+    if isinstance(candidate, KnowledgeCandidate):
+        prov, run_id = candidate.provenance or {}, candidate.run_id
+    else:
+        prov = dict((candidate or {}).get("provenance") or {})
+        run_id = (candidate or {}).get("run_id")
+    if prov.get("origin") != "SOURCE_GROUNDED":
+        return None
+    if prov.get("support"):
+        return "QUOTE_CHECKED"
+    # A conversation turn's grounding is a checked quote or nothing: before
+    # KNOWLEDGE-TRUST-002 a Read-Now turn attached the link's ref (youtube:…,
+    # web:…) without one, and a ref is not a checked quote. Activated-source
+    # growth runs under an ingestion run id, never a conversation run.
+    if _CONVERSATION_RUN.match(str(prov.get("run_id") or run_id or "")):
+        return "UNVERIFIED"
+    return "ACTIVATED_SOURCE"
 
 
 def revision_of(candidate: KnowledgeCandidate) -> int:
