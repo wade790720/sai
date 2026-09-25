@@ -2018,3 +2018,21 @@ multimodal_admission:
     integrity: "a snapshot whose text OR description no longer matches its hash does not load; grounding then fails closed"
   not_in_scope: "scanned-PDF OCR, new formats, cross-turn semantic merging, a separate multimodal store"
 
+workspace_knowledge_retrieval:
+  status: implemented
+  source_task: LIVING-004R.1
+  module: sai/runtime/knowledge_retriever.py
+  scope: activated Workspace Knowledge (bundles + segments) -> the current-turn [S#] catalog; separate from Candidate Recall
+  scoring: >
+    lexical_bridge.scoring_tokens (LIVING-004R's shared English stopword list; scoring only —
+    segment text, excerpts, quotes, hashes, ids and provenance unchanged; CJK bigrams unchanged)
+    + exact-phrase bonus + title/names bonus. A Concept's existing `aliases` field counts as text
+    and as names; Source has no alias field and none is inferred.
+  threshold: >
+    relevant = two matching terms, OR a matching term that names the item (title, heading,
+    Concept alias) or the whole request as a phrase, OR a single term that is at least half of
+    the question's content words. Not Candidate Recall's MIN_SCORE 2 (it would drop "Kubernetes").
+    Explicit selections and the knowledge-seeking fallback are unchanged; limits unchanged
+    (8 objects / 5 sources / 1500 chars).
+  trust: retrieval changes relevance only — authority, verification state, independence groups, workspace scope and catalog rules are untouched
+
