@@ -30,6 +30,7 @@ from sai.cognition.candidates import (
     KnowledgeCandidateStore,
     approve_candidate,
     reject_candidate,
+    revise_candidate,
 )
 from sai.cognition.capabilities import CognitivePlane
 from sai.cognition.growth import GrowthDelta, GrowthEventStore
@@ -426,16 +427,42 @@ class GrowthService:
     # the HTTP layer calls for a person, and `CognitivePlane` neither exposes
     # nor can reach them — the model cannot confirm its own proposal.
 
-    def confirm(self, candidate_id: str, *, by: str = "user") -> dict[str, Any]:
+    def confirm(
+        self, candidate_id: str, *, by: str = "user", expected_revision: Optional[int] = None
+    ) -> dict[str, Any]:
         """Governance, not growth: `approve_candidate` is a `set_status` on
         the existing row (LIVING-003-LIVE-002 rule 8) — it touches no
         GrowthEvent and adds nothing to GrowthDelta. The returned dict is the
         same identity the candidate always had, now with lifecycle CONFIRMED."""
         self._assert_owned(candidate_id)
         self._assert_governable(candidate_id)
-        updated = approve_candidate(self.candidates, candidate_id, approved_by=by)
+        # KNOWLEDGE-GOV-001: with expected_revision the person confirms exactly
+        # the wording they were shown, not a newer edit from another tab.
+        updated = approve_candidate(
+            self.candidates, candidate_id, approved_by=by, expected_revision=expected_revision
+        )
         peers = list(self.candidates.list(owner=self.ref, limit=2000))
         return project_knowledge_node(updated, all_candidates=peers, galaxy_ids=self._galaxy_ids())
+
+    def revise(
+        self,
+        candidate_id: str,
+        *,
+        fields: dict[str, Any],
+        expected_revision: int,
+        by: str = "user",
+    ) -> dict[str, Any]:
+        """KNOWLEDGE-GOV-001 Edit Before Confirm. A human rewording of an
+        undecided candidate; never a confirmation and never a growth event."""
+        self._assert_owned(candidate_id)
+        self._assert_governable(candidate_id)
+        updated, changed = revise_candidate(
+            self.candidates, candidate_id, fields=fields, expected_revision=expected_revision, revised_by=by
+        )
+        peers = list(self.candidates.list(owner=self.ref, limit=2000))
+        view = project_knowledge_node(updated, all_candidates=peers, galaxy_ids=self._galaxy_ids())
+        view["changed"] = changed
+        return view
 
     def reject(self, candidate_id: str, *, by: str = "user", reason: str = "") -> dict[str, Any]:
         self._assert_owned(candidate_id)

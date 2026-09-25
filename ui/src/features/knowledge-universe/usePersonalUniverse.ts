@@ -3,7 +3,9 @@ import {
   runtimeConfirmCandidate,
   runtimeGrowth,
   runtimeRejectCandidate,
+  runtimeReviseCandidate,
   runtimeUniverse,
+  RuntimeHttpError,
   runtimeWorldGraph,
   type GrowthEvent,
   type KnowledgeCandidate,
@@ -31,7 +33,9 @@ export interface PersonalUniverseState {
   error: string | null
   busy: boolean
   reload: () => Promise<void>
-  confirm: (id: string) => Promise<KnowledgeCandidate | null>
+  confirm: (id: string, expectedRevision?: number) => Promise<KnowledgeCandidate | null>
+  /** KNOWLEDGE-GOV-001: throws (e.g. RuntimeHttpError 409) to the editor that asked. */
+  revise: (id: string, fields: Record<string, string>, expectedRevision: number) => Promise<KnowledgeCandidate>
   reject: (id: string, reason?: string) => Promise<KnowledgeCandidate | null>
 }
 
@@ -68,13 +72,19 @@ export function usePersonalUniverse(): PersonalUniverseState {
   }, [reload])
 
   const confirm = useCallback(
-    async (id: string) => {
+    async (id: string, expectedRevision?: number) => {
       setBusy(true)
       try {
-        const updated = await runtimeConfirmCandidate(id)
+        const updated = await runtimeConfirmCandidate(id, expectedRevision)
         await reload()
         return updated
       } catch (err) {
+        // A newer edit than the one shown: not a failure of the panel — reload
+        // and let the person look again before confirming.
+        if (err instanceof RuntimeHttpError && err.status === 409) {
+          await reload()
+          return null
+        }
         setError(err instanceof Error ? err.message : '操作失敗')
         return null
       } finally {
@@ -101,5 +111,19 @@ export function usePersonalUniverse(): PersonalUniverseState {
     [reload],
   )
 
-  return { view, graph, events, error, busy, reload, confirm, reject }
+  const revise = useCallback(
+    async (id: string, fields: Record<string, string>, expectedRevision: number) => {
+      setBusy(true)
+      try {
+        const { candidate } = await runtimeReviseCandidate(id, fields, expectedRevision)
+        await reload()
+        return candidate
+      } finally {
+        setBusy(false)
+      }
+    },
+    [reload],
+  )
+
+  return { view, graph, events, error, busy, reload, confirm, reject, revise }
 }

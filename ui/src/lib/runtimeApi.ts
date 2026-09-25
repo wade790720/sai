@@ -752,13 +752,32 @@ export async function runtimeCandidate(id: string): Promise<KnowledgeCandidate> 
   return data.candidate
 }
 
-/** Confirm and reject are HUMAN decisions — Sai has no capability for either. */
-export async function runtimeConfirmCandidate(id: string): Promise<KnowledgeCandidate> {
+/** Confirm and reject are HUMAN decisions — Sai has no capability for either.
+ *  KNOWLEDGE-GOV-001: `expectedRevision` confirms exactly the wording shown;
+ *  a newer edit answers 409 instead of being confirmed unseen. */
+export async function runtimeConfirmCandidate(id: string, expectedRevision?: number): Promise<KnowledgeCandidate> {
   const data = await fetchJson<{ ok: boolean; candidate: KnowledgeCandidate }>(
     `/v1/growth/candidates/${encodeURIComponent(id)}/confirm`,
-    { method: 'POST', body: JSON.stringify({ by: 'user' }) },
+    {
+      method: 'POST',
+      body: JSON.stringify({ by: 'user', ...(expectedRevision === undefined ? {} : { expected_revision: expectedRevision }) }),
+    },
   )
   return data.candidate
+}
+
+/** KNOWLEDGE-GOV-001 Edit Before Confirm: reword an undecided candidate. Not a
+ *  confirmation; the candidate stays proposed until the person confirms it. */
+export async function runtimeReviseCandidate(
+  id: string,
+  fields: Record<string, string>,
+  expectedRevision: number,
+): Promise<{ candidate: KnowledgeCandidate; changed: boolean }> {
+  const data = await fetchJson<{ ok: boolean; candidate: KnowledgeCandidate; changed: boolean }>(
+    `/v1/growth/candidates/${encodeURIComponent(id)}/revise`,
+    { method: 'POST', body: JSON.stringify({ by: 'user', fields, expected_revision: expectedRevision }) },
+  )
+  return { candidate: data.candidate, changed: data.changed }
 }
 
 export async function runtimeRejectCandidate(

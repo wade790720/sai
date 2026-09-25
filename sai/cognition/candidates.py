@@ -90,6 +90,12 @@ AUTO_CREATABLE_KINDS = frozenset(
     }
 )
 
+EDITABLE_FIELDS: dict[CandidateKind, dict[str, int]] = {
+    CandidateKind.CONCEPT: {"canonical_name": 120, "description": 2000},
+    CandidateKind.RELATION: {"notes": 1000},
+    CandidateKind.EVIDENCE: {"summary": 2000},
+}
+
 # Which end states a candidate may reach, and from where. CANDIDATE is the
 # only legal start; a confirmed or rejected candidate is final, because
 # re-opening a decision a human made is a governance change, not a write.
@@ -103,6 +109,23 @@ ALLOWED_TRANSITIONS: dict[str, frozenset[str]] = {
 
 class CandidateError(ValueError):
     """Raised when a candidate is malformed, misowned, or illegally transitioned."""
+
+
+class RevisionConflict(CandidateError):
+    """KNOWLEDGE-GOV-001: the person acted on a version that is no longer current."""
+
+    def __init__(self, candidate_id: str, current_revision: int) -> None:
+        super().__init__(f"{candidate_id} is at revision {current_revision}; reload before editing or confirming")
+        self.current_revision = current_revision
+
+
+# KNOWLEDGE-GOV-001: what a person may reword before confirming — user-facing
+# text only, with a length bound. Identity (payload ids, relation endpoints,
+# stance, kind) is not editable: a different claim is a different candidate.
+REQUIRED_TEXT = frozenset({"canonical_name", "summary"})
+EDITABLE_STATUSES = frozenset({CANDIDATE_STATUS, OBSERVED_STATUS})
+# The support a SOURCE_GROUNDED item carried. Reworded text no longer has it.
+_GROUNDING_KEYS = ("origin", "support", "locator", "source_authority", "representation")
 
 
 class KnowledgeCandidate(BaseModel):
@@ -170,6 +193,9 @@ class KnowledgeCandidateStore:
 
     def __init__(self, *, persist: bool = True, persist_dir: Optional[Path] = None) -> None:
         self._lock = threading.Lock()
+        # Check-then-append for governed writes (status, revision): two people
+        # (or two tabs) must not both act on the same version.
+        self._write = threading.RLock()
         self._persist = persist
         self._persist_dir = persist_dir
         self._by_id: dict[str, KnowledgeCandidate] = {}
@@ -255,6 +281,7 @@ class KnowledgeCandidateStore:
         new_status: str,
         *,
         extra_metadata: Optional[dict[str, Any]] = None,
+        expected_revision: Optional[int] = None,
     ) -> KnowledgeCandidate:
         """Governed transition. Appends ONE new row; never rewrites history.
 
@@ -262,19 +289,92 @@ class KnowledgeCandidateStore:
         rows has a moment where the candidate is confirmed by nobody, and
         that row is the one a crash leaves behind.
         """
-        current = self.get(candidate_id)
-        if current is None:
-            raise CandidateError(f"unknown candidate: {candidate_id}")
-        allowed = ALLOWED_TRANSITIONS.get(current.status, frozenset())
-        if new_status not in allowed:
-            raise CandidateError(
-                f"illegal transition {current.status} -> {new_status} "
-                f"for {candidate_id} (allowed: {sorted(allowed) or 'none — terminal'})"
+        with self._write:
+            current = self.get(candidate_id)
+            if current is None:
+                raise CandidateError(f"unknown candidate: {candidate_id}")
+            if expected_revision is not None and expected_revision != revision_of(current):
+                raise RevisionConflict(candidate_id, revision_of(current))
+            allowed = ALLOWED_TRANSITIONS.get(current.status, frozenset())
+            if new_status not in allowed:
+                raise CandidateError(
+                    f"illegal transition {current.status} -> {new_status} "
+                    f"for {candidate_id} (allowed: {sorted(allowed) or 'none — terminal'})"
+                )
+            update: dict[str, Any] = {"status": new_status}
+            if extra_metadata:
+                update["metadata"] = {**dict(current.metadata), **extra_metadata}
+            return self.append(current.model_copy(update=update))
+
+    def revise(
+        self,
+        candidate_id: str,
+        fields: dict[str, Any],
+        *,
+        expected_revision: int,
+        revised_by: str,
+    ) -> tuple[KnowledgeCandidate, bool]:
+        """KNOWLEDGE-GOV-001. One new row with the reworded text, or none.
+
+        Returns (candidate, changed). Never changes status. A retried send of
+        the edit that already landed returns it unchanged instead of a
+        conflict; any other stale `expected_revision` is a RevisionConflict.
+        """
+        with self._write:
+            current = self.get(candidate_id)
+            if current is None:
+                raise CandidateError(f"unknown candidate: {candidate_id}")
+            if current.status not in EDITABLE_STATUSES:
+                raise CandidateError(f"{candidate_id} is {current.status}; only an undecided candidate can be edited")
+            clean = _clean_edit(current.kind, fields)
+            rev = revision_of(current)
+            revisions = list(current.metadata.get("revisions") or [])
+            now = {k: current.payload.get(k) for k in clean}
+            if expected_revision != rev:
+                last = revisions[-1] if revisions else None
+                replay = (last is not None and expected_revision == rev - 1 and last.get("by") == revised_by
+                          and all(now[k] == v for k, v in clean.items()))
+                if replay:
+                    return current, False
+                raise RevisionConflict(candidate_id, rev)
+            changed = {k: v for k, v in clean.items() if now[k] != v}
+            if not changed:
+                return current, False
+
+            payload = {**current.payload, **changed}
+            if current.kind is CandidateKind.CONCEPT:
+                from sai.knowledge.models import Concept
+
+                payload = Concept.model_validate(payload).model_dump(mode="json")
+            title = current.title
+            if "canonical_name" in changed:
+                title = str(changed["canonical_name"])
+            elif "summary" in changed:
+                title = str(changed["summary"])[:80]
+
+            provenance = dict(current.provenance)
+            grounding = "UNCHANGED"
+            if provenance.get("origin") == "SOURCE_GROUNDED":
+                # The person's wording is theirs, not the source's: keep where it
+                # came from (source_refs, source_snapshot, revised_from) but stop
+                # claiming the old quote supports the new text.
+                provenance["revised_from"] = {k: provenance[k] for k in _GROUNDING_KEYS if provenance.get(k) is not None}
+                provenance.update(origin="USER_STATEMENT", support=None, locator=None,
+                                  source_authority=None, representation=None)
+                grounding = "SUPERSEDED"
+            entry = {
+                "revision": rev + 1,
+                "by": revised_by,
+                "at": _utcnow(),
+                "before": {k: now[k] for k in changed},
+                "after": changed,
+                "grounding": grounding,
+            }
+            metadata = {**current.metadata, "revision": rev + 1, "revisions": revisions + [entry], "user_edited": True}
+            updated = current.model_copy(
+                update={"title": title, "payload": payload, "provenance": provenance, "metadata": metadata}
             )
-        update: dict[str, Any] = {"status": new_status}
-        if extra_metadata:
-            update["metadata"] = {**dict(current.metadata), **extra_metadata}
-        return self.append(current.model_copy(update=update))
+            return self.append(KnowledgeCandidate.model_validate(updated.model_dump())), True
 
     def stats(self) -> dict[str, Any]:
         with self._lock:
@@ -285,8 +385,56 @@ class KnowledgeCandidateStore:
             }
 
 
+def revision_of(candidate: KnowledgeCandidate) -> int:
+    return int(candidate.metadata.get("revision") or 0)
+
+
+def _clean_edit(kind: CandidateKind, fields: Any) -> dict[str, Optional[str]]:
+    limits = EDITABLE_FIELDS.get(kind)
+    if not limits:
+        raise CandidateError(f"a {kind.value} candidate has no editable text")
+    if not isinstance(fields, dict) or not fields:
+        raise CandidateError("fields must name at least one editable field")
+    out: dict[str, Optional[str]] = {}
+    for key, value in fields.items():
+        if key not in limits:
+            raise CandidateError(f"{key} is not editable for {kind.value} (editable: {', '.join(sorted(limits))})")
+        if value is not None and not isinstance(value, str):
+            raise CandidateError(f"{key} must be text")
+        text = (value or "").strip()
+        if len(text) > limits[key]:
+            raise CandidateError(f"{key} is longer than {limits[key]} characters")
+        if key in REQUIRED_TEXT and not text:
+            raise CandidateError(f"{key} must not be empty")
+        out[key] = text or None
+    return out
+
+
+def revise_candidate(
+    store: KnowledgeCandidateStore,
+    candidate_id: str,
+    *,
+    fields: dict[str, Any],
+    expected_revision: int,
+    revised_by: str,
+) -> tuple[KnowledgeCandidate, bool]:
+    """Human rewording before a decision — the same governance seam as
+    approve_candidate (a module function the CognitivePlane cannot reach), and
+    never a decision itself: the status stays CANDIDATE/OBSERVED."""
+    who = str(revised_by or "").strip()
+    if not who:
+        raise CandidateError("an edit requires revised_by")
+    if isinstance(expected_revision, bool) or not isinstance(expected_revision, int):
+        raise CandidateError("expected_revision must be the revision the person was looking at")
+    return store.revise(candidate_id, fields, expected_revision=expected_revision, revised_by=who)
+
+
 def approve_candidate(
-    store: KnowledgeCandidateStore, candidate_id: str, *, approved_by: str
+    store: KnowledgeCandidateStore,
+    candidate_id: str,
+    *,
+    approved_by: str,
+    expected_revision: Optional[int] = None,
 ) -> KnowledgeCandidate:
     """Human approval. Deliberately a module function, not a plane method.
 
@@ -304,6 +452,7 @@ def approve_candidate(
         candidate_id,
         CONFIRMED_STATUS,
         extra_metadata={"approved_by": who, "approved_at": _utcnow()},
+        expected_revision=expected_revision,
     )
 
 

@@ -402,6 +402,47 @@
   cursor: default;
 }
 
+/* KNOWLEDGE-GOV-001 Edit Before Confirm */
+.sai-pu__edit {
+  display: grid;
+  gap: 10px;
+  margin-top: 12px;
+}
+
+.sai-pu__edit label {
+  display: grid;
+  gap: 4px;
+  font-size: 12px;
+  color: var(--sai-muted);
+}
+
+.sai-pu__edit input,
+.sai-pu__edit textarea {
+  padding: 7px 9px;
+  border: 1px solid var(--sai-hairline-strong);
+  background: var(--sai-surface);
+  color: var(--sai-text);
+  font-family: inherit;
+  font-size: 13px;
+  line-height: 1.5;
+  resize: vertical;
+}
+
+.sai-pu__edit input:focus-visible,
+.sai-pu__edit textarea:focus-visible {
+  outline: 1px solid var(--sai-text-secondary);
+}
+
+.sai-pu__preview {
+  padding: 8px 10px;
+  border-left: 2px solid var(--sai-hairline-strong);
+}
+
+.sai-pu__revisions {
+  margin: 6px 0 0;
+  padding-left: 18px;
+}
+
 .sai-pu__caveat {
   margin: 12px 0 0;
   font-size: 11px;

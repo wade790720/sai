@@ -31,6 +31,7 @@ from sai.models.provider_keys import control_view, list_key_status, save_keys
 from sai.models.route_health import RouteHealth
 from sai.models.routing import ModelRouter
 from sai.models.secrets import scrub_secrets
+from sai.cognition.candidates import RevisionConflict
 from sai.runtime.core import SaiCore
 from sai.runtime.read_now import youtube_transcript_setting
 from sai.runtime.world_reset import WorldResetError
@@ -1259,14 +1260,47 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
         if path.startswith("/v1/growth/candidates/") and path.endswith("/confirm"):
             candidate_id = path[len("/v1/growth/candidates/") : -len("/confirm")]
             try:
-                record = core.growth.confirm(candidate_id, by=str(data.get("by") or "user"))
+                expected = data.get("expected_revision")
+                if expected is not None and (isinstance(expected, bool) or not isinstance(expected, int)):
+                    raise ValueError("expected_revision must be an integer")
+                record = core.growth.confirm(candidate_id, by=str(data.get("by") or "user"),
+                                             expected_revision=expected)
             except KeyError:
                 self._json(404, {"ok": False, "error": "candidate_not_found"})
+                return
+            except RevisionConflict as exc:
+                self._json(409, {"ok": False, "error": "revision_conflict",
+                                 "current_revision": exc.current_revision})
                 return
             except ValueError as exc:
                 self._json(400, {"ok": False, "error": str(exc)})
                 return
             self._json(200, {"ok": True, "candidate": record})
+            return
+
+        if path.startswith("/v1/growth/candidates/") and path.endswith("/revise"):
+            # KNOWLEDGE-GOV-001: Edit Before Confirm — the person's rewording of
+            # an undecided candidate, checked against the version they saw.
+            candidate_id = path[len("/v1/growth/candidates/") : -len("/revise")]
+            try:
+                record = core.growth.revise(
+                    candidate_id,
+                    fields=data.get("fields"),
+                    expected_revision=data.get("expected_revision"),
+                    by=str(data.get("by") or "user"),
+                )
+            except KeyError:
+                self._json(404, {"ok": False, "error": "candidate_not_found"})
+                return
+            except RevisionConflict as exc:
+                self._json(409, {"ok": False, "error": "revision_conflict",
+                                 "current_revision": exc.current_revision})
+                return
+            except ValueError as exc:
+                self._json(400, {"ok": False, "error": str(exc)})
+                return
+            changed = bool(record.pop("changed", False))
+            self._json(200, {"ok": True, "candidate": record, "changed": changed})
             return
 
         if path.startswith("/v1/growth/candidates/") and path.endswith("/reject"):

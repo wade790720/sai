@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { prefersReducedMotion } from './adapter/camera'
 import {
   runtimeAttachPlacement,
+  runtimeCandidate,
   runtimeConfirmDomain,
   runtimeConfirmSelfItem,
   runtimeDetachPlacement,
@@ -11,6 +12,7 @@ import {
   runtimeRenameDomain,
   runtimeWorldReset,
   runtimeWorldResetPreview,
+  RuntimeHttpError,
   type DomainCandidateView,
   type DomainPlacementView,
   type GrowthHistoryItem,
@@ -143,6 +145,7 @@ export function PersonalUniversePanel({
   busy,
   confirm,
   reject,
+  revise,
   reload,
   focusCandidateId,
   onDismissFocus,
@@ -235,16 +238,29 @@ export function PersonalUniversePanel({
     }
   }, [focusCandidateId, nodes, contextGroups])
 
-  const decide = async (id: string, action: 'confirm' | 'reject') => {
+  const decide = async (id: string, action: 'confirm' | 'reject', revision?: number) => {
     // Deciding on an Emerging item moves the card to the next one, so a
     // review goes down the list without scrolling. Captured before the
     // call: the decided item leaves the Emerging list afterwards.
     const i = emerging.findIndex((c) => c.id === id)
     const next = i >= 0 ? (emerging[i + 1] ?? emerging[i - 1] ?? null) : null
-    const updated = action === 'confirm' ? await confirm(id) : await reject(id)
-    if (!updated) return
+    const updated = action === 'confirm' ? await confirm(id, revision) : await reject(id)
+    if (!updated) {
+      // KNOWLEDGE-GOV-001: the candidate changed since it was shown; show the
+      // current version instead of confirming something unseen.
+      const fresh = action === 'confirm' ? await runtimeCandidate(id).catch(() => null) : null
+      if (fresh) setSelected({ kind: 'knowledge', data: fresh })
+      return false
+    }
     if (i >= 0) setSelected(next ? { kind: 'knowledge', data: next } : null)
     else setSelected({ kind: 'knowledge', data: updated })
+    return true
+  }
+
+  const reviseCandidate = async (id: string, fields: Record<string, string>, revision: number) => {
+    const updated = await revise(id, fields, revision)
+    setSelected({ kind: 'knowledge', data: updated })
+    return updated
   }
 
   const selfItems = useMemo(() => graph?.self_items ?? [], [graph])
@@ -287,6 +303,7 @@ export function PersonalUniversePanel({
             if (focusCandidateId === selected.data.id) onDismissFocus?.()
           }}
           onDecide={decide}
+          onRevise={reviseCandidate}
           onAttach={(domainRef) =>
             runWorldAction(() => runtimeAttachPlacement(selected.data.id, domainRef))
           }
@@ -717,6 +734,23 @@ function ReviewRow({ candidate, label, selected, onSelect, detail, english }: {
  * about it. No editor — the actions are the only ones a person needs and
  * the only ones Sai is not allowed to take.
  */
+type RevisionEntry = {
+  revision: number
+  before?: Record<string, unknown>
+  after?: Record<string, unknown>
+  grounding?: string
+}
+
+/** KNOWLEDGE-GOV-001: mirrors sai.cognition.candidates.EDITABLE_FIELDS. */
+const EDITABLE: Record<string, { key: string; zh: string; en: string; max: number; multiline: boolean }[]> = {
+  CONCEPT: [
+    { key: 'canonical_name', zh: '名稱', en: 'Name', max: 120, multiline: false },
+    { key: 'description', zh: '說明', en: 'Description', max: 2000, multiline: true },
+  ],
+  RELATION: [{ key: 'notes', zh: '說明', en: 'Notes', max: 1000, multiline: true }],
+  EVIDENCE: [{ key: 'summary', zh: '內容', en: 'Summary', max: 2000, multiline: true }],
+}
+
 function CandidateInspector({
   candidate,
   label,
@@ -727,6 +761,7 @@ function CandidateInspector({
   worldBusy,
   onClose,
   onDecide,
+  onRevise,
   onAttach,
   onDetach,
 }: {
@@ -738,11 +773,14 @@ function CandidateInspector({
   busy: boolean
   worldBusy: boolean
   onClose: () => void
-  onDecide: (id: string, action: 'confirm' | 'reject') => void
+  onDecide: (id: string, action: 'confirm' | 'reject', revision?: number) => Promise<boolean>
+  onRevise: (id: string, fields: Record<string, string>, revision: number) => Promise<KnowledgeCandidate>
   onAttach: (domainRef: string) => void
   onDetach: (placementId: string) => void
 }) {
   const [attachTarget, setAttachTarget] = useState('')
+  const [draft, setDraft] = useState<Record<string, string> | null>(null)
+  const [editNote, setEditNote] = useState<string | null>(null)
   const provenance = (candidate.provenance || {}) as Record<string, unknown>
   const payload = (candidate.payload || {}) as Record<string, unknown>
   const metadata = (candidate.metadata || {}) as Record<string, unknown>
@@ -760,6 +798,31 @@ function CandidateInspector({
   const history = candidate.growth_history || []
   const governable = candidate.governable !== false && candidate.kind !== 'REINFORCEMENT'
   const placement = placementLabel(candidate, galaxies)
+  // KNOWLEDGE-GOV-001 Edit Before Confirm: user-facing text only (the runtime
+  // enforces the same list); identity and endpoints are not editable.
+  const editable = EDITABLE[candidate.kind] ?? []
+  const revision = typeof metadata.revision === 'number' ? metadata.revision : 0
+  const revisions = Array.isArray(metadata.revisions) ? (metadata.revisions as RevisionEntry[]) : []
+  const revisedFrom = (provenance.revised_from || null) as Record<string, unknown> | null
+  const draftChanged = draft !== null && editable.some((f) => (draft[f.key] ?? '') !== String(payload[f.key] ?? ''))
+  const saveEdit = async () => {
+    if (!draft) return
+    const fields = Object.fromEntries(editable.filter((f) => (draft[f.key] ?? '') !== String(payload[f.key] ?? '')).map((f) => [f.key, draft[f.key] ?? '']))
+    try {
+      await onRevise(candidate.id, fields, revision)
+      setDraft(null)
+      setEditNote(english ? 'Saved. It is still a proposal until you confirm it.' : '已儲存。確認之前，它仍然只是提案。')
+    } catch (err) {
+      const conflict = err instanceof RuntimeHttpError && err.status === 409
+      setEditNote(conflict
+        ? (english ? 'This proposal changed in the meantime. Close and reopen it to see the latest wording.' : '這個提案剛被修改過，請關閉後重新開啟，看最新的內容。')
+        : (english ? 'The edit was not saved. Check the length and try again.' : '沒有儲存成功；請確認內容長度後再試一次。'))
+    }
+  }
+  const confirmShown = async () => {
+    const ok = await onDecide(candidate.id, 'confirm', revision)
+    if (!ok) setEditNote(english ? 'This proposal changed since you opened it; the latest version is shown. Review it before confirming.' : '這個提案在你開啟後被修改過，已顯示最新版本；請看過再確認。')
+  }
 
   const graphNode = graph?.knowledge_nodes.find((n) => n.id === candidate.id)
   const activePlacements: DomainPlacementView[] = graphNode?.domain_placements ?? []
@@ -919,6 +982,75 @@ function CandidateInspector({
         <GrowthHistoryList items={history} />
       )}
 
+      {revisions.length > 0 && (
+        <details className="sai-pu__technical">
+          <summary>{english ? `Edited by you (${revisions.length})` : `你修改過的文字（${revisions.length} 次）`}</summary>
+          <ol className="sai-pu__revisions">
+            {revisions.map((r) => (
+              <li key={r.revision}>
+                {Object.keys(r.after || {}).map((k) => (
+                  <p key={k} className="sai-pu__desc">
+                    <span className="sai-pu__mono">{k}</span>：「{String(r.before?.[k] ?? '')}」→「{String(r.after?.[k] ?? '')}」
+                  </p>
+                ))}
+                {r.grounding === 'SUPERSEDED' && (
+                  <p className="sai-pu__muted">{english ? 'Now your own wording; the original source is kept for reference but no longer counted as support.' : '已改為你的說法；原來源仍保留供參考，但不再算是這段文字的原文依據。'}</p>
+                )}
+              </li>
+            ))}
+          </ol>
+          {revisedFrom && typeof revisedFrom.support === 'string' && (
+            <p className="sai-pu__muted">{english ? 'Original supporting passage' : '原本的原文依據'}：{revisedFrom.support}</p>
+          )}
+        </details>
+      )}
+
+      {draft !== null && (
+        <div className="sai-pu__edit" role="group" aria-label={english ? 'Edit before confirming' : '編輯後確認'}>
+          {editable.map((f) => (
+            <label key={f.key}>
+              <span>{english ? f.en : f.zh}</span>
+              {f.multiline ? (
+                <textarea
+                  aria-label={english ? f.en : f.zh}
+                  value={draft[f.key] ?? ''}
+                  maxLength={f.max}
+                  rows={3}
+                  onChange={(e) => setDraft({ ...draft, [f.key]: e.target.value })}
+                />
+              ) : (
+                <input
+                  aria-label={english ? f.en : f.zh}
+                  value={draft[f.key] ?? ''}
+                  maxLength={f.max}
+                  onChange={(e) => setDraft({ ...draft, [f.key]: e.target.value })}
+                />
+              )}
+            </label>
+          ))}
+          {draftChanged && (
+            <div className="sai-pu__preview" aria-live="polite">
+              <p className="sai-pu__eyebrow">{english ? 'Preview of your revision' : '預覽你的修改'}</p>
+              {editable.filter((f) => (draft[f.key] ?? '') !== String(payload[f.key] ?? '')).map((f) => (
+                <p key={f.key} className="sai-pu__desc">「{String(payload[f.key] ?? '')}」→「{draft[f.key]}」</p>
+              ))}
+              {origin === 'SOURCE_GROUNDED' && (
+                <p className="sai-pu__muted">{english ? 'After this edit the text counts as your own statement, not as what the source says. The source stays linked.' : '修改後，這段文字會記為你自己的說法，不再算是來源原文的內容；來源連結仍會保留。'}</p>
+              )}
+            </div>
+          )}
+          <div className="sai-pu__actions">
+            <button type="button" className="is-confirm" disabled={busy || !draftChanged} onClick={() => void saveEdit()}>
+              {english ? 'Save edit' : '儲存修改'}
+            </button>
+            <button type="button" disabled={busy} onClick={() => { setDraft(null); setEditNote(null) }}>
+              {english ? 'Cancel' : '取消'}
+            </button>
+          </div>
+        </div>
+      )}
+      {editNote && <p className="sai-pu__muted" role="status">{editNote}</p>}
+
       {!governable ? (
         <p className="sai-pu__muted">
           這是既有知識的變化紀錄，不是獨立知識節點 — 無法確認或拒絕。
@@ -932,15 +1064,27 @@ function CandidateInspector({
           <button
             type="button"
             className="is-confirm"
-            disabled={busy}
-            onClick={() => onDecide(candidate.id, 'confirm')}
+            disabled={busy || draft !== null}
+            onClick={() => void confirmShown()}
           >
             {english ? 'Confirm' : '確認'}
           </button>
+          {editable.length > 0 && draft === null && (
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => {
+                setEditNote(null)
+                setDraft(Object.fromEntries(editable.map((f) => [f.key, String(payload[f.key] ?? '')])))
+              }}
+            >
+              {english ? 'Edit before confirming' : '編輯後確認'}
+            </button>
+          )}
           <button
             type="button"
             disabled={busy}
-            onClick={() => onDecide(candidate.id, 'reject')}
+            onClick={() => void onDecide(candidate.id, 'reject')}
           >
             {english ? 'Reject' : '拒絕'}
           </button>
