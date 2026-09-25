@@ -155,7 +155,7 @@
       "id": "OQ-026",
       "topic": "what to do with SOURCE_GROUNDED candidates admitted before KNOWLEDGE-TRUST-002",
       "status": "OPEN",
-      "context": "A read-only scan found 61 conversation-derived SOURCE_GROUNDED candidates (25 strong signals, e.g. cand_a93929d26307, cand_921f979febfd, cand_933bc2a2ff1a, cand_36e590003de5). The rule forbids auto-reject/rewrite; options are a review queue in Personal World, a visible 'grounding unverified' marker derived at read time, or leaving them to ordinary human governance."
+      "context": "A read-only scan found 61 conversation-derived SOURCE_GROUNDED candidates (25 strong signals, e.g. cand_a93929d26307, cand_921f979febfd, cand_933bc2a2ff1a, cand_36e590003de5). The rule forbids auto-reject/rewrite; options are a review queue in Personal World, a visible 'grounding unverified' marker derived at read time, or leaving them to ordinary human governance. 2026-09-25 LIVING-004R (owner decision I4): these rows now read 「來源尚未核驗」 / 'Source not yet verified' at read time via grounding_status (a read-only recount classifies exactly 61 real rows UNVERIFIED and 7 ACTIVATED_SOURCE); no row was rewritten. Historical remediation (review queue, re-grounding) stays open."
     }
   ],
   "agreed_pointers": [

@@ -1520,6 +1520,25 @@ knowledge_growth:
     citation: >
       Recalling a candidate does NOT set has_retrieved_sources, so it cannot
       unlock the precise-attribution mode that imported material does.
+    living_004r: >
+      Scoring: lexical_bridge.scoring_tokens (tokenize minus a small English
+      stopword set — scoring only; stored text, quotes and ids unchanged; CJK
+      bigrams unchanged). A concept's payload.aliases count (a Chinese alias finds
+      an English concept); Growth may write up to 3 aliases, marked
+      metadata.aliases_origin = MODEL_DERIVED, governed like the candidate. The
+      MIN_SCORE threshold applies to raw relevance; among relevant items CONFIRMED
+      gets +0.5 (a tie-breaker, less than one matching term); limit stays
+      MAX_CANDIDATES = 4. A concept line says it is challenged only from linked,
+      non-rejected CHALLENGES evidence, split by support (checked source quote with
+      its authority / raised in conversation / source never verified / Sai's
+      inference) — never a bare count. Recall reads the current payload and
+      provenance only; provenance.revised_from is lineage and never support.
+    grounding_status: >
+      Read time only (never written back), sai.cognition.candidates.grounding_status:
+      SOURCE_GROUNDED with a checked quote -> QUOTE_CHECKED; conversation run
+      (run_ + 12 hex) without one -> UNVERIFIED, shown as 「來源尚未核驗」 /
+      "Source not yet verified" in the Inspector and as an unchecked note in recall
+      (I4); otherwise ACTIVATED_SOURCE. The projection carries it as `grounding`.
   failure_isolation: >
     A growth pass runs after the answer is persisted and its failure is a
     footnote. The conversation stays valid; an activation that succeeded stays

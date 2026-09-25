@@ -470,7 +470,7 @@
     "candidate-recall": {
       "status": "verified",
       "maturity": "IMPLEMENTED",
-      "note": "LIVING-003. sai/runtime/candidate_recall.py. Candidates reach the prompt in their own block with status on every line, never merged into Workspace Knowledge — a candidate mixed into imported material becomes something Sai cites as a source, i.e. itself. REJECTED candidates are never recalled. Recalling a candidate does not unlock citation-level precision."
+      "note": "LIVING-003. sai/runtime/candidate_recall.py. Candidates reach the prompt in their own block with status on every line, never merged into Workspace Knowledge — a candidate mixed into imported material becomes something Sai cites as a source, i.e. itself. REJECTED candidates are never recalled. Recalling a candidate does not unlock citation-level precision. LIVING-004R (2026-09-25): stopword-free scoring, alias recall (zh question -> English concept), relevance-first ranking with a +0.5 CONFIRMED tie-breaker, support-typed challenge markers from linked CHALLENGES evidence, edited-candidate lineage (revised_from never support; no [S#]; recall/assembly write nothing), read-time 「來源尚未核驗」 for conversation-derived SOURCE_GROUNDED rows without a checked quote. Growth writes up to 3 MODEL_DERIVED aliases. Not changed: Workspace Knowledge retriever scoring (same stopword/alias gap, follow-up)."
     },
     "personal-universe-ui": {
       "status": "verified",
