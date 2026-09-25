@@ -1530,8 +1530,22 @@ knowledge_growth:
     - GET  /v1/growth                                totals + recent GrowthEvents
     - GET  /v1/growth/candidates                     list, filterable by status/kind
     - GET  /v1/growth/candidates/{id}                inspector payload
-    - POST /v1/growth/candidates/{id}/confirm        HUMAN only
+    - POST /v1/growth/candidates/{id}/confirm        HUMAN only (optional expected_revision -> 409 when newer)
     - POST /v1/growth/candidates/{id}/reject         HUMAN only
+    - POST /v1/growth/candidates/{id}/revise         HUMAN only — KNOWLEDGE-GOV-001 Edit Before Confirm
+  edit_before_confirm: >
+    KNOWLEDGE-GOV-001. A person may reword an undecided (CANDIDATE/OBSERVED) candidate
+    before deciding: CONCEPT canonical_name/description, RELATION notes, EVIDENCE summary
+    (bounded length; ids, endpoints, stance and kind are not editable). revise_candidate is a
+    module function beside approve/reject — not a capability the CognitivePlane can reach —
+    and appends ONE row for the same id with metadata.revision/revisions (before/after, by,
+    at); it never changes status, never adds a GrowthEvent, and never confirms. Optimistic
+    concurrency: expected_revision on revise and confirm (409 revision_conflict); a retried
+    identical edit is a replay, not a second row. Evidence contract: reworded SOURCE_GROUNDED
+    text becomes the person's statement (origin USER_STATEMENT; support/locator/
+    source_authority/representation move to provenance.revised_from; source_refs and
+    source_snapshot stay); ASSISTANT_INFERENCE stays ASSISTANT_INFERENCE. CONFIRMED still
+    means human acceptance, not verification.
   ui:
     growth_receipt: >
       Rendered under a Sai answer only when the delta is non-empty. No XP, no
@@ -1572,7 +1586,7 @@ provider_control:
     transient: "exponential from 15-20s, capped 2-5 min; Retry-After wins for RATE_LIMITED"
     cleared_by: [Test on that route, a settings change to that route, runtime restart]
   model_preference:
-    store: data/settings/providers.json (gitignored)
+    store: data/settings/providers.json (gitignored; also holds the read_now preference, RUNTIME-SETTINGS-003)
     precedence: [settings, environment, models.yaml]
     applies: next request, no restart
     secrets: never — keys stay in .env.local
@@ -1668,6 +1682,7 @@ read_now:
   no_search_offer: "Sai has no search: when more is needed it asks the user for a link, transcript or text, never offers to search or research"
   errors: "stable codes (BLOCKED_ADDRESS, BLOCKED_PORT, UNSUPPORTED_SCHEME, CREDENTIALS_IN_URL, INVALID_URL, DNS_FAILED, CONNECT_FAILED, TLS_FAILED, TIMEOUT, TOO_LARGE, TOO_MANY_REDIRECTS, HTTP_ERROR, UNSUPPORTED_CONTENT_TYPE, UNSUPPORTED_ENCODING, NO_READABLE_TEXT, VIDEO_UNAVAILABLE, NO_TRANSCRIPT); the UI states the outcome itself (read receipt above the answer), so 'could not read it' never depends on the model"
   config: "config/sai.yaml read_now.enabled (default true; forced off under prefer_mock so tests never touch the network), read_now.youtube_model_transcript (true since 2026-09-24 by user decision)"
+  youtube_transcript_setting: "RUNTIME-SETTINGS-003: Settings > General > YouTube auto-transcript. Precedence Settings (data/settings/providers.json read_now section) > config/sai.yaml > default ON; GET/POST /v1/settings/read-now (origin-guarded, bool only) applies to the live ReadNowService with no restart and survives restart. It only gates model transcription of a video with no transcript; imported/cached transcripts stay usable when OFF, otherwise METADATA_ONLY. Not blanket egress: which links are read is still the deterministic read-intent rule, credentials and provider routes are untouched"
   not_in_scope: "search, Research, crawling, PDF/file/photo reading (RUNTIME-CHAT-003), importing a read page as a Workspace Source (explicit follow-up)"
 
 # KNOWLEDGE-TRUST-002 — Conversation-to-Knowledge self-contamination guard
