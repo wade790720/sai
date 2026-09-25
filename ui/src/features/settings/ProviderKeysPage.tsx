@@ -1,8 +1,9 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { Activity, ArrowLeft, Cpu, Globe2 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { LanguageSwitcher } from '../../i18n/LanguageSwitcher'
+import { runtimeReadNowSettings, runtimeSetReadNowSettings } from '../../lib/runtimeApi'
 import { ProviderControl } from './ProviderControl'
 import { RuntimeControl } from './RuntimeControl'
 import './settings.css'
@@ -17,6 +18,64 @@ const sections = [
 
 function selectedSection(value: string | null): SettingsSection {
   return sections.find((section) => section.id === value)?.id ?? 'general'
+}
+
+/**
+ * RUNTIME-SETTINGS-003: the Read-Now YouTube auto-transcript toggle. It only
+ * decides whether a video with no transcript may be transcribed by a model;
+ * which links are read at all, credentials and routes are untouched.
+ */
+function YoutubeTranscriptSetting() {
+  const { t } = useTranslation('common')
+  const [on, setOn] = useState<boolean | null>(null)
+  const [busy, setBusy] = useState(false)
+  const [err, setErr] = useState<string | null>(null)
+
+  useEffect(() => {
+    runtimeReadNowSettings()
+      .then((s) => setOn(s.youtube_model_transcript))
+      .catch(() => setErr(t('settings.youtubeTranscript.unavailable')))
+  }, [t])
+
+  const toggle = async () => {
+    if (on === null) return
+    setBusy(true)
+    setErr(null)
+    try {
+      setOn((await runtimeSetReadNowSettings(!on)).youtube_model_transcript)
+    } catch {
+      setErr(t('settings.youtubeTranscript.saveFailed'))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <section className="sai-settings__language" aria-labelledby="sai-settings-youtube-title">
+      <div>
+        <h2 id="sai-settings-youtube-title">{t('settings.youtubeTranscript.title')}</h2>
+        <p>{t('settings.youtubeTranscript.hint')}</p>
+        <p>{t(on === false ? 'settings.youtubeTranscript.offDetail' : 'settings.youtubeTranscript.onDetail')}</p>
+        {err && <p role="alert">{err}</p>}
+      </div>
+      <button
+        type="button"
+        className={`sai-engine-switch ${on ? 'is-on' : 'is-off'}`}
+        role="switch"
+        aria-checked={Boolean(on)}
+        aria-labelledby="sai-settings-youtube-title"
+        disabled={busy || on === null}
+        onClick={() => void toggle()}
+      >
+        <span className="sai-engine-switch__track" aria-hidden>
+          <span className="sai-engine-switch__thumb" />
+        </span>
+        <span className="sai-engine-switch__label">
+          {on === null ? '…' : t(on ? 'settings.youtubeTranscript.on' : 'settings.youtubeTranscript.off')}
+        </span>
+      </button>
+    </section>
+  )
 }
 
 /** Local settings navigation; provider keys remain inside their engine drawer. */
@@ -78,6 +137,7 @@ export function ProviderKeysPage() {
               <LanguageSwitcher />
             </section>
           )}
+          {active === 'general' && <YoutubeTranscriptSetting />}
 
           {active === 'engines' && <ProviderControl refreshToken={epoch} />}
           {active === 'runtime' && (

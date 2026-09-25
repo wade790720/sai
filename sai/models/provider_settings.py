@@ -41,10 +41,14 @@ class ProviderSettingsStore:
     def __init__(self, path: Optional[Path] = None) -> None:
         self.path = path
         self._data: dict[str, dict[str, Any]] = {}
+        # RUNTIME-SETTINGS-003: Read-Now preferences share this file (not
+        # secrets, same persistence contract); providers never see them.
+        self._read_now: dict[str, Any] = {}
         if path is not None and path.is_file():
             try:
                 raw = json.loads(path.read_text(encoding="utf-8"))
                 self._data = {k: dict(v) for k, v in (raw.get("providers") or {}).items()}
+                self._read_now = dict(raw.get("read_now") or {})
                 # RUNTIME-SETTINGS-GROQ-001: "llama4" became "groq". Only the
                 # on/off choice carries over — its model was the retired one.
                 old = self._data.pop("llama4", None)
@@ -61,7 +65,10 @@ class ProviderSettingsStore:
             return
         self.path.parent.mkdir(parents=True, exist_ok=True)
         tmp = self.path.with_suffix(".tmp")
-        tmp.write_text(json.dumps({"providers": self._data}, indent=2), encoding="utf-8")
+        body: dict[str, Any] = {"providers": self._data}
+        if self._read_now:
+            body["read_now"] = self._read_now
+        tmp.write_text(json.dumps(body, indent=2), encoding="utf-8")
         tmp.replace(self.path)
 
     def update(
@@ -76,6 +83,16 @@ class ProviderSettingsStore:
             entry["enabled"] = bool(enabled)
         self._persist()
         return dict(entry)
+
+    def get_read_now(self) -> dict[str, Any]:
+        return dict(self._read_now)
+
+    def update_read_now(self, *, youtube_model_transcript: bool) -> dict[str, Any]:
+        if not isinstance(youtube_model_transcript, bool):
+            raise ValueError("youtube_model_transcript must be true or false")
+        self._read_now["youtube_model_transcript"] = youtube_model_transcript
+        self._persist()
+        return dict(self._read_now)
 
     def get_quota(self, provider: str, model: str) -> Optional[dict[str, Any]]:
         quotas = (self._data.get(provider) or {}).get("quotas") or {}

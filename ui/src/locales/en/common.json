@@ -20,7 +20,17 @@
     "generalLead": "Adjust how Sai looks and feels for you.",
     "enginesLead": "See the active model and manage AI engines.",
     "runtimeLead": "Check Sai's process and connection status.",
-    "languageHint": "Choose the interface language. This preference stays on this device."
+    "languageHint": "Choose the interface language. This preference stays on this device.",
+    "youtubeTranscript": {
+      "title": "YouTube auto-transcript",
+      "hint": "When you ask Sai to look at a YouTube video that has no transcript, let an AI model turn the video into text.",
+      "onDetail": "On: the first transcription takes about 1–3 minutes and uses your Gemini quota. The text is a model's hearing of the video, not an official or verified transcript; Sai reuses it for the same video later.",
+      "offDetail": "Off: no new model transcription. Transcripts already imported or made stay usable; for other videos Sai only knows the title and channel and won't guess what the video says.",
+      "on": "On",
+      "off": "Off",
+      "unavailable": "Can't reach Sai right now, so this setting can't be read.",
+      "saveFailed": "That didn't save. Please try again."
+    }
   },
   "search": {
     "title": "Quick search",

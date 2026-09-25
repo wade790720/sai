@@ -32,6 +32,7 @@ from sai.models.route_health import RouteHealth
 from sai.models.routing import ModelRouter
 from sai.models.secrets import scrub_secrets
 from sai.runtime.core import SaiCore
+from sai.runtime.read_now import youtube_transcript_setting
 from sai.runtime.world_reset import WorldResetError
 from sai.runtime.knowledge_retriever import KnowledgeRetriever
 from sai.runtime.personal_context import DEFAULT_WORKSPACE_ID
@@ -61,6 +62,12 @@ _ALLOWED_ORIGINS = frozenset(
         "http://127.0.0.1:5173",
     }
 )
+
+
+def _read_now_view(core: SaiCore) -> dict[str, Any]:
+    on, source = youtube_transcript_setting(core.router.settings)
+    return {"ok": True, "youtube_model_transcript": on, "source": source,
+            "active": bool(core.read_now.model_transcript)}
 
 
 def _build_core(prefer_mock: bool) -> SaiCore:
@@ -406,7 +413,7 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
     # body say so; routes that carry little (import metadata) get less room.
     _BODY_REQUIRED = frozenset(
         {"/v1/chat", "/chat", "/v1/knowledge/import", "/knowledge/import", "/v1/context", "/context",
-         "/v1/providers/keys", "/providers/keys"}
+         "/v1/providers/keys", "/providers/keys", "/v1/settings/read-now"}
     )
     _SMALL_BODY = frozenset({"/v1/knowledge/import", "/knowledge/import"})
 
@@ -603,6 +610,10 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
 
         if path == "/v1/providers":
             self._json(200, {"ok": True, **scrub_secrets(control_view(core.router))})
+            return
+
+        if path == "/v1/settings/read-now":
+            self._json(200, _read_now_view(core))
             return
 
         if path.startswith("/v1/providers/") and path.endswith("/models"):
@@ -1045,6 +1056,19 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
 
             self._json(200, {"ok": True, "shutting_down": True})
             threading.Thread(target=self.server.shutdown, daemon=True).start()
+            return
+
+        if path == "/v1/settings/read-now":
+            # RUNTIME-SETTINGS-003: the YouTube auto-transcript toggle. Saved
+            # with the other preferences and applied to the live service; it
+            # never touches credentials or provider routes.
+            try:
+                core.router.settings.update_read_now(youtube_model_transcript=data.get("youtube_model_transcript"))
+            except ValueError as exc:
+                self._json(400, {"ok": False, "error": str(exc)})
+                return
+            core.read_now.model_transcript = youtube_transcript_setting(core.router.settings)[0]
+            self._json(200, _read_now_view(core))
             return
 
         if path.startswith("/v1/providers/") and path.rsplit("/", 1)[-1] in ("settings", "check"):

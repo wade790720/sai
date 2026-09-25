@@ -42,7 +42,7 @@ from sai.runtime.personal_context import DEFAULT_WORKSPACE_ID, PersonalContextSt
 from sai.runtime.proposal import ProposalStore
 from sai.attachments import AttachmentError, AttachmentService
 from sai.attachments import reading as file_reading
-from sai.runtime.read_now import ReadNowService, link_kind, read_now_config
+from sai.runtime.read_now import ReadNowService, link_kind, read_now_config, youtube_transcript_setting
 from sai.runtime.review import SelfReviewStore
 from sai.runtime.schema import (
     RuntimeState,
@@ -283,7 +283,8 @@ class SaiCore:
             cfg = read_now_config()
             read_now = ReadNowService(
                 enabled=bool(cfg.get("enabled", True)) and not prefer_mock,
-                model_transcript=bool(cfg.get("youtube_model_transcript", False)),
+                # RUNTIME-SETTINGS-003: Settings > config > default ON
+                model_transcript=youtube_transcript_setting(getattr(self.router, "settings", None), cfg)[0],
                 persist=persist_read_now,
             )
         self.read_now = read_now

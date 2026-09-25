@@ -502,6 +502,21 @@ export type RouteCheck = {
   message: string | null
 }
 
+/** RUNTIME-SETTINGS-003: may Read-Now have a model transcribe a YouTube video
+ *  that has no transcript? `source`: settings | config | default. */
+export type ReadNowSettings = { youtube_model_transcript: boolean; source: string; active: boolean }
+
+export async function runtimeReadNowSettings(): Promise<ReadNowSettings> {
+  return fetchJson('/v1/settings/read-now')
+}
+
+export async function runtimeSetReadNowSettings(on: boolean): Promise<ReadNowSettings> {
+  return fetchJson('/v1/settings/read-now', {
+    method: 'POST',
+    body: JSON.stringify({ youtube_model_transcript: on }),
+  })
+}
+
 export async function runtimeProviders(): Promise<ControlCenter> {
   return fetchJson('/v1/providers')
 }

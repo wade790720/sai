@@ -650,6 +650,19 @@ def format_read_block(sources: list[ReadSource], entries: list[dict[str, Any]],
     return "\n".join(lines)
 
 
+def youtube_transcript_setting(settings: Any, config: Optional[dict[str, Any]] = None) -> tuple[bool, str]:
+    """RUNTIME-SETTINGS-003: may Read-Now have a model transcribe a video that
+    has no transcript? Settings > config/sai.yaml > default ON (OQ-024). Only
+    this gate: which links are read at all is still the read-intent rule."""
+    saved = settings.get_read_now().get("youtube_model_transcript") if settings is not None else None
+    if isinstance(saved, bool):
+        return saved, "settings"
+    cfg = read_now_config() if config is None else config
+    if "youtube_model_transcript" in cfg:
+        return bool(cfg["youtube_model_transcript"]), "config"
+    return True, "default"
+
+
 def read_now_config() -> dict[str, Any]:
     try:
         from sai.paths import load_yaml

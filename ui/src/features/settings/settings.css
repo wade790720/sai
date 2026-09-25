@@ -117,6 +117,14 @@
   flex: none;
 }
 
+.sai-settings__language + .sai-settings__language {
+  margin-top: 12px;
+}
+
+.sai-settings__language .sai-engine-switch {
+  flex: none;
+}
+
 .sai-settings__eyebrow {
   margin: 0 0 6px;
   font-size: 11px;

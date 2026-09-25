@@ -20,7 +20,17 @@
     "generalLead": "調整 Sai 的介面偏好。",
     "enginesLead": "查看目前使用的模型，管理各個 AI 引擎。",
     "runtimeLead": "檢查 Sai 的運作與連線狀態。",
-    "languageHint": "選擇 Sai 介面的顯示語言；選擇會保留在這台裝置。"
+    "languageHint": "選擇 Sai 介面的顯示語言；選擇會保留在這台裝置。",
+    "youtubeTranscript": {
+      "title": "YouTube 自動轉錄",
+      "hint": "你請 Sai 看一支沒有字幕稿的 YouTube 影片時，是否讓 AI 模型把影片轉成文字。",
+      "onDetail": "開啟：第一次轉錄約需 1–3 分鐘，會用掉 Gemini 的額度。轉出的文字是模型聽寫的結果，不是官方或經過驗證的逐字稿；同一支影片之後會重用這份文字。",
+      "offDetail": "關閉：不會再請模型轉錄。已經匯入或轉錄過的文字仍可使用；其他影片 Sai 只知道標題和頻道，不會猜測影片內容。",
+      "on": "開啟",
+      "off": "關閉",
+      "unavailable": "暫時連不到 Sai，無法讀取這個設定。",
+      "saveFailed": "沒有儲存成功，請再試一次。"
+    }
   },
   "search": {
     "title": "快速搜尋",
