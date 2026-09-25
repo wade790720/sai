@@ -25,7 +25,8 @@ from typing import Any, Optional
 from sai.errors import AmbiguousReferenceError
 from sai.knowledge.models import KnowledgeBase, Source
 from sai.knowledge.workspace_store import WorkspaceKnowledgeStore
-from sai.runtime.lexical_bridge import expand_tokens, has_knowledge_seeking_intent, tokenize as _tokenize
+from sai.runtime.lexical_bridge import expand_tokens, has_knowledge_seeking_intent
+from sai.runtime.lexical_bridge import scoring_tokens as _scoring_tokens
 from sai.runtime.personal_context import DEFAULT_WORKSPACE_ID
 
 
@@ -35,6 +36,11 @@ DEFAULT_CHAR_BUDGET = 1500
 _MIN_PHRASE_LEN = 4  # substrings shorter than this are too generic to bonus
 _TRUNCATION_MARKER = "[truncated]"
 _KNOWLEDGE_SEEKING_FALLBACK_COUNT = 2
+#: LIVING-004R.1: a single matching term passes only when it IS the question
+#: (at least half of its content words) — or when it names the item (title,
+#: heading, a Concept's aliases); see _relevant(). One common word buried in
+#: unrelated text ("help", "change") no longer does.
+_SINGLE_TERM_COVERAGE = 0.5
 
 
 
@@ -72,14 +78,20 @@ class _Candidate:
     type: str
     title: str
     text: str
+    #: Other names that identify the item (a Concept's governed `aliases`).
+    names: str = ""
 
 
 def _candidates_from_object(obj: KnowledgeBase, *, scope_id: str, bundle_id: str) -> Optional[_Candidate]:
     """Build a scorable candidate from any KnowledgeBase object's text-bearing
     fields. Sources are handled separately (their text lives in segments)."""
     t = obj.type.value
+    names = ""
     if t == "CONCEPT":
-        text = f"{getattr(obj, 'canonical_name', '')} {getattr(obj, 'description', '') or ''}"
+        # LIVING-004R.1: the Concept model's own `aliases` (e.g. its Chinese
+        # name) — an existing, governed field; nothing is inferred or invented.
+        names = " ".join(a for a in (getattr(obj, "aliases", None) or []) if isinstance(a, str))
+        text = f"{getattr(obj, 'canonical_name', '')} {names} {getattr(obj, 'description', '') or ''}"
         title = getattr(obj, "canonical_name", obj.id)
         source_id = (getattr(obj, "source_refs", None) or [None])[0]
     elif t == "CLAIM":
@@ -104,24 +116,44 @@ def _candidates_from_object(obj: KnowledgeBase, *, scope_id: str, bundle_id: str
         return None
     return _Candidate(
         scope_id=scope_id, bundle_id=bundle_id, object_id=obj.id, source_id=source_id,
-        type=t, title=title, text=text,
+        type=t, title=title, text=text, names=names,
     )
 
 
-def _score(candidate_text: str, candidate_title: str, request_text: str, request_tokens: set[str]) -> float:
-    cand_tokens = _tokenize(f"{candidate_title} {candidate_text}")
-    score = float(len(request_tokens & cand_tokens))
+def _score(
+    candidate_text: str,
+    candidate_title: str,
+    request_text: str,
+    request_tokens: set[str],
+    names: str = "",
+    content_count: int = 0,
+) -> tuple[float, bool]:
+    """(score, relevant). Scoring tokens drop English stopwords (LIVING-004R's
+    shared list) — the stored text, quotes and ids are never touched."""
+    cand_tokens = _scoring_tokens(f"{candidate_title} {candidate_text}")
+    matched = request_tokens & cand_tokens
+    score = float(len(matched))
 
     req_norm = (request_text or "").strip().lower()
     cand_norm = candidate_text.lower()
-    if req_norm and len(req_norm) >= _MIN_PHRASE_LEN and req_norm in cand_norm:
+    phrase = bool(req_norm and len(req_norm) >= _MIN_PHRASE_LEN and req_norm in cand_norm)
+    if phrase:
         score += 5.0  # exact phrase bonus — the whole request appears verbatim
 
-    title_tokens = _tokenize(candidate_title)
-    if request_tokens & title_tokens:
+    title_hit = bool(request_tokens & _scoring_tokens(f"{candidate_title} {names}"))
+    if title_hit:
         score += 2.0  # title/concept match bonus
 
-    return score
+    return score, _relevant(len(matched), title_hit or phrase, content_count)
+
+
+def _relevant(matched: int, names_it: bool, content_count: int) -> bool:
+    """LIVING-004R.1 threshold — not Candidate Recall's MIN_SCORE 2, which would
+    drop a one-word technical question ("Kubernetes"). Two matching terms, or a
+    term that names the item, or a term that is most of the question."""
+    if matched >= 2 or (matched and names_it):
+        return True
+    return matched == 1 and content_count > 0 and 1 / content_count >= _SINGLE_TERM_COVERAGE
 
 
 def _truncate_to_budget(title: str, text: str, remaining_budget: int) -> str:
@@ -190,7 +222,8 @@ class KnowledgeRetriever:
                 if cand is not None:
                     candidates.append(cand)
 
-        request_tokens = expand_tokens(_tokenize(request_text), request_text or "")
+        base_tokens = _scoring_tokens(request_text or "")
+        request_tokens = expand_tokens(base_tokens, request_text or "")
 
         # --- resolve explicit selections: scope-safe, ambiguity is rejected,
         # never silently widened to "all matches" (FOUNDATION-CORR-001 §7). ---
@@ -225,8 +258,8 @@ class KnowledgeRetriever:
         scored: list[tuple[float, bool, _Candidate]] = []
         for c in candidates:
             is_explicit = (c.bundle_id, c.object_id) in explicit_keys
-            s = _score(c.text, c.title, request_text, request_tokens)
-            if is_explicit or s > 0:
+            s, relevant = _score(c.text, c.title, request_text, request_tokens, c.names, len(base_tokens))
+            if is_explicit or relevant:
                 scored.append((s, is_explicit, c))
 
         # Explicit selections first (guaranteed priority — but not unlimited
