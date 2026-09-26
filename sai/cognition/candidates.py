@@ -77,6 +77,10 @@ class CandidateKind(str, Enum):
     # "seen again" — no epistemic claim of its own, so it is not EVIDENCE.
     REINFORCEMENT = "REINFORCEMENT"
     GALAXY_PROMOTION = "GALAXY_PROMOTION"
+    # LIVING-004D / OQ-028: a research claim the person chose to keep. Only a
+    # person's explicit action creates one (never the model, never research
+    # completion); confirming it means the person adopted it, not verification.
+    CLAIM = "CLAIM"
 
 
 # Automatic creation is allowed only for low-risk cognitive objects
@@ -95,6 +99,7 @@ EDITABLE_FIELDS: dict[CandidateKind, dict[str, int]] = {
     CandidateKind.CONCEPT: {"canonical_name": 120, "description": 2000},
     CandidateKind.RELATION: {"notes": 1000},
     CandidateKind.EVIDENCE: {"summary": 2000},
+    CandidateKind.CLAIM: {"statement": 300},
 }
 
 # Which end states a candidate may reach, and from where. CANDIDATE is the
@@ -123,7 +128,7 @@ class RevisionConflict(CandidateError):
 # KNOWLEDGE-GOV-001: what a person may reword before confirming — user-facing
 # text only, with a length bound. Identity (payload ids, relation endpoints,
 # stance, kind) is not editable: a different claim is a different candidate.
-REQUIRED_TEXT = frozenset({"canonical_name", "summary"})
+REQUIRED_TEXT = frozenset({"canonical_name", "summary", "statement"})
 EDITABLE_STATUSES = frozenset({CANDIDATE_STATUS, OBSERVED_STATUS})
 # The support a SOURCE_GROUNDED item carried. Reworded text no longer has it.
 _GROUNDING_KEYS = ("origin", "support", "locator", "source_authority", "representation")
@@ -352,6 +357,8 @@ class KnowledgeCandidateStore:
                 title = str(changed["canonical_name"])
             elif "summary" in changed:
                 title = str(changed["summary"])[:80]
+            elif "statement" in changed:
+                title = str(changed["statement"])
 
             provenance = dict(current.provenance)
             grounding = "UNCHANGED"

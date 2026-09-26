@@ -921,8 +921,15 @@ class SaiCore:
             try:
                 got, why = session.search(self.search_adapter, query, origin)
             except search_mod.Abandoned:
+                # the request WAS sent; Sai stopped waiting (ABANDONED_NOT_TERMINATED)
                 coord.stop_reason = "TIME_BUDGET"
-                why, got = "TIME_BUDGET", []
+                s["calls"] = coord.run["usage"]["search_calls"] = session.calls
+                s["cost"] = round(sum(r.get("cost") or 0 for r in s["audit"]), 6)
+                s["unit"] = self.search_budget.unit
+                self._research_emit(run, RuntimeEventType.RESEARCH_SEARCH_FAILED, research_run_id=rid,
+                                    provider=consent.provider, reason="ABANDONED")
+                coord.save()
+                break
             s["calls"] = coord.run["usage"]["search_calls"] = session.calls
             s["cost"] = round(sum(r.get("cost") or 0 for r in s["audit"]), 6)
             s["unit"] = self.search_budget.unit
@@ -934,7 +941,7 @@ class SaiCore:
             elif why == "PROVIDER_FAILURE":
                 coord.fail("SEARCH_FAILURE", "a web search failed")
                 self._research_emit(run, RuntimeEventType.RESEARCH_SEARCH_FAILED, research_run_id=rid,
-                                    provider=consent.provider)
+                                    provider=consent.provider, reason="PROVIDER_ERROR")
             else:
                 self._research_emit(run, RuntimeEventType.RESEARCH_SEARCH_REFUSED, research_run_id=rid, reason=why)
                 if why == "MONTHLY_BUDGET":
@@ -1052,8 +1059,11 @@ class SaiCore:
         failures = [s for s in rec["sources"] if s["state"] in ("FAILED", "UNSUPPORTED")]
         srch = rec["search"]
         searched = bool(srch.get("consent")) and srch.get("calls", 0) > 0
+        blocked = bool(srch.get("consent")) and not srch.get("calls") and any(
+            r.get("status") == "REFUSED" for r in srch.get("audit") or [])
         limits = ["SEARCH_LEADS_ONLY" if searched else
-                  "SEARCH_NOT_AVAILABLE" if srch.get("requested") and srch.get("refused") else "NO_SEARCH"]
+                  "SEARCH_NOT_AVAILABLE" if srch.get("requested") and srch.get("refused") else
+                  "SEARCH_QUERIES_BLOCKED" if blocked else "NO_SEARCH"]
         if any(r.get("status") in ("ERROR", "ABANDONED") for r in srch.get("audit") or []):
             limits.append("SEARCH_FAILED")
         if any(s.get("failure_code") == "UNSUPPORTED_CONTENT_TYPE" or str(s.get("url") or "").lower().endswith(".pdf")
@@ -1064,6 +1074,8 @@ class SaiCore:
             limits.append("CACHE_REINCLUDED")
         rec["limitations"] = limits
         if catalog and coord.enter("ANALYZING"):
+            self._research_emit(run, RuntimeEventType.RESEARCH_EVIDENCE_STARTED, research_run_id=rec["research_run_id"],
+                                sources=len(catalog))
             texts = {s.content_hash: s.text for s in read_sources if getattr(s, "content_hash", None)}
             materials = bounded_materials([
                 SourceMaterial(id=e["cite_id"], ref=str(e.get("source_ref") or e["cite_id"]),
@@ -1110,6 +1122,7 @@ class SaiCore:
                 and coord.run["usage"]["model_calls"] >= research_mod.BUDGET["max_model_calls"]):
             coord.stop_reason = "MODEL_CALL_LIMIT"
         if coord.enter("SYNTHESIZING"):
+            coord.emit(RuntimeEventType.RESEARCH_SYNTHESIS_STARTED, research_run_id=coord.run["research_run_id"])
             try:
                 resp = coord.model("answer", generate)
                 coord.synthesized = True
@@ -1177,6 +1190,69 @@ class SaiCore:
                                             "workspace_id": self.workspace_id},
                              source="sai.runtime.SaiCore")
         return rec
+
+    def research_claim_preview(self, research_run_id: str, claim_index: int,
+                               wording: Optional[str] = None) -> Optional[dict]:
+        """LIVING-004D: what proposing this claim as Knowledge would mean — read-only.
+
+        Nothing is written here; research_claim_propose saves (OQ-028). An edited
+        wording is the person's own statement (USER_STATEMENT); the checked quote
+        and source stay as lineage (revised_from), never as support for the new
+        words. Confirming would mean the person adopted it — never external
+        verification."""
+        rec = self.research.store.get(research_run_id)
+        if rec is None or rec.get("workspace_id") != self.workspace_id:
+            return None
+        claims = rec.get("claims") or []
+        if not isinstance(claim_index, int) or not 0 <= claim_index < len(claims):
+            return None
+        c = claims[claim_index]
+        supporting = [e for e in c.get("supporting") or [] if e.get("quote_found") and e.get("cite_id")]
+        reasons = []
+        if rec.get("state") in ("CANCELLED", "FAILED"):
+            reasons.append("RUN_NOT_ELIGIBLE")
+        if not supporting:
+            reasons.append("NO_ELIGIBLE_EVIDENCE")
+        text = " ".join(str(wording).split())[:300] if isinstance(wording, str) and wording.strip() else c["claim"]
+        edited = text != c["claim"]
+        refs = [str(rec["sources"][rec["citations"][e["cite_id"]]].get("source_ref") or e["cite_id"])
+                for e in supporting if e["cite_id"] in (rec.get("citations") or {})]
+        support = supporting[0]["quote"] if supporting else None
+        if edited:
+            provenance = {"origin": "USER_STATEMENT", "research_run_id": research_run_id,
+                          "revised_from": {"claim": c["claim"], "support": support, "source_refs": refs}}
+        else:
+            provenance = {"origin": "SOURCE_GROUNDED" if supporting else "MODEL_INFERENCE",
+                          "research_run_id": research_run_id, "support": support, "source_refs": refs}
+        existing = self.growth.find_claim(research_run_id, claim_index, text) if self.growth is not None else None
+        can_save = not reasons and self.growth is not None
+        return {
+            "research_run_id": research_run_id, "claim_index": claim_index, "claim": c["claim"],
+            "wording": text, "edited": edited, "status": c.get("status"),
+            "supporting": c.get("supporting") or [], "challenging": c.get("challenging") or [],
+            "context": c.get("context") or [], "limitations": c.get("limitations") or [],
+            "unresolved": c.get("unresolved") or [], "relation_origin": "MODEL_DERIVED",
+            "external_verification": "NOT_PERFORMED", "confirmation_means": "USER_ADOPTION",
+            "provenance": provenance, "would_be": {"kind": "CLAIM", "status": "CANDIDATE"},
+            "eligible": not reasons, "reasons": reasons, "can_save": can_save,
+            "save_blocked": None if can_save or reasons else "KNOWLEDGE_UNAVAILABLE",
+            "proposed_candidate_id": existing.id if existing is not None else None,
+        }
+
+    def research_claim_propose(self, research_run_id: str, claim_index: int,
+                               wording: Optional[str] = None) -> Optional[dict]:
+        """LIVING-004D / OQ-028: save the previewed claim as a CLAIM Knowledge
+        Candidate — only ever called for the person's explicit action. None when
+        the run/claim is not this Workspace's; ValueError(reason) when it is not
+        eligible (cancelled/failed run, no checked current-run support)."""
+        p = self.research_claim_preview(research_run_id, claim_index, wording)
+        if p is None:
+            return None
+        if p["reasons"]:
+            raise ValueError(p["reasons"][0])
+        if self.growth is None:
+            raise ValueError("KNOWLEDGE_UNAVAILABLE")
+        return self.growth.propose_claim(p)
 
     def _read_now(self, run: SaiRun, request: SaiRequest) -> list:
         """RUNTIME-CHAT-002: fetch the link(s) the user asked Sai to read.
@@ -1910,7 +1986,10 @@ class SaiCore:
             request.metadata["_client_turn_id"] = key.get("client_turn_id")
         response = self.handle(request)
 
-        async_post = async_cognition and response.status != "error"
+        # LIVING-004D: research findings never flow into Knowledge on their own —
+        # a research turn runs no post-turn growth; proposing is an explicit act.
+        research_turn = bool(response.metadata.get("research"))
+        async_post = async_cognition and response.status != "error" and not research_turn
         assistant = self.conversations.append_message(
             thread_id=thread.id,
             role=MessageRole.ASSISTANT.value,
@@ -1931,7 +2010,7 @@ class SaiCore:
                 # RUNTIME-DURABILITY-001: the turn's key, and what a later retry
                 # needs to enqueue a missing job with the same inputs (never served).
                 **({"client_turn_id": key["client_turn_id"], "turn_id": key["turn_id"]} if key else {}),
-                "post_turn": "async" if async_post else "inline",
+                "post_turn": "async" if async_post else ("skipped_research" if research_turn else "inline"),
                 **({"post_turn_basis": list(response.metadata.get("knowledge_basis") or [])}
                    if key and async_post else {}),
             },
@@ -1945,7 +2024,7 @@ class SaiCore:
 
         job = None
         enqueue_failed = False
-        if response.status != "error":
+        if response.status != "error" and not research_turn:
             if async_cognition:
                 try:
                     job = self.cognition_jobs.enqueue(
@@ -2411,7 +2490,12 @@ def research_summary(rec: dict) -> dict:
         "request": str(rec.get("request") or "")[:300], "created_at": rec.get("created_at"),
         "terminal_at": rec.get("terminal_at"), "limitations": list(rec.get("limitations") or []),
         "sources": [{k: s.get(k) for k in keep if s.get(k) is not None} for s in rec.get("sources") or []],
-        "claims": [{k: c.get(k) for k in ("claim", "status", "cite_ids")} for c in rec.get("claims") or []],
+        # LIVING-004D: claim-level evidence (checked short quotes, groups, model-derived
+        # relations, limitations) — never page text.
+        "claims": [{k: c.get(k) for k in ("claim", "status", "cite_ids", "relation_origin", "external_verification",
+                                          "independent_sources", "supporting", "challenging", "context", "unmatched",
+                                          "limitations", "unresolved") if k in c}
+                   for c in rec.get("claims") or []],
         "usage": dict(rec.get("usage") or {}),
         "planned_sources": rec.get("planned_sources") or 0,
         "search": _search_summary(rec.get("search") or {}),

@@ -31,6 +31,9 @@ type V2 = [number, number]
 /** Where each module rises, on the board plane (x right, z toward you). */
 const SLOTS: Record<string, V2> = {
   read: [-3.9, -2.4],
+  // LIVING-004D: research coordinator (mirrors read) and external web search.
+  research: [3.9, -2.4],
+  search: [0, -3.9],
   request: [-6.9, 0.8],
   context: [-6.3, 3.5],
   personal: [-3.8, 5.3],
@@ -1081,6 +1084,11 @@ function cardDetail(step: TraceStep, trace: RuntimeTrace, t: (k: string, o?: Rec
     }
     case 'personal':
       return step.count ? String(step.count) : null
+    case 'research':
+      return [step.code ? t(`circuit.researchStage.${step.code}`, { defaultValue: step.code }) : null,
+        step.count ? t('circuit.researchSources', { n: step.count }) : null].filter(Boolean).join(' · ') || null
+    case 'search':
+      return [step.detail ? provider(step.detail) : null, step.count ? `× ${step.count}` : null].filter(Boolean).join(' ') || null
     case 'knowledge': {
       const src = count('sources')
       return [step.count, src ? `${t('board:module.sources')} ${src}` : null].filter(Boolean).join(' · ') || null
@@ -1149,6 +1157,16 @@ function Glass({ args, position, color, geo = 'box' }: { args: number[]; positio
 
 function Icon({ module, color }: { module: string; color: THREE.Color }) {
   switch (module) {
+    case 'research': // weighing evidence: a stack of lenses
+      return (
+        <group position-y={-0.15}>
+          <Glass geo="cyl" args={[0.34, 0.05]} position={[0, 0.05, 0]} color={color} />
+          <Glass geo="cyl" args={[0.26, 0.05]} position={[0, 0.25, 0]} color={color} />
+          <Glass geo="cyl" args={[0.18, 0.05]} position={[0, 0.45, 0]} color={color} />
+        </group>
+      )
+    case 'search': // an outbound web search: a small beacon
+      return <Glass geo="sphere" args={[0.26]} position={[0, 0, 0]} color={color} />
     case 'read': // a link read from the web: a globe
       return (
         <group>

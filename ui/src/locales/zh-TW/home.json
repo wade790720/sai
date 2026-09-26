@@ -131,8 +131,26 @@
       "answerFailed": "回答失敗",
       "read": "讀取 {{n}} 個連結",
       "readTitleOnly": "只有影片標題",
-      "readFailed": "連結讀不到"
-    }
+      "readFailed": "連結讀不到",
+      "research": "研究 {{stage}}",
+      "searched": "{{provider}} 搜尋 {{n}} 次"
+    },
+    "researchStage": {
+      "PLANNING": "規劃中",
+      "PLANNED": "已規劃",
+      "SEARCHING": "網路搜尋",
+      "ACQUIRING": "讀取來源",
+      "ASSESSING": "評估證據中",
+      "ASSESSED": "已評估證據",
+      "SYNTHESIZING": "撰寫回答",
+      "COMPLETED": "完成",
+      "PARTIAL": "部分完成",
+      "CANCELLED": "已取消",
+      "TIMED_OUT": "逾時",
+      "FAILED": "失敗"
+    },
+    "researchSources": "{{n}} 個來源",
+    "researchClaims": "{{n}} 項主張"
   },
   "readNow": {
     "aria": "讀取的連結",
@@ -342,13 +360,14 @@
     "confirmed": "你已採納（不代表已外部查證）",
     "recalled": "記憶中的知識，不是本次證據",
     "limit": {
-      "NO_SEARCH": "這個版本的 Sai 不會上網搜尋：只用了你附上的連結和已啟用的知識。",
+      "NO_SEARCH": "這次研究沒有使用網路搜尋：只用了你附上的連結和已啟用的知識。",
       "PDF_UNSUPPORTED": "目前還不能讀取 PDF 連結。",
       "CACHE_REINCLUDED": "部分內容是從先前研究保存的副本重新納入，沒有重新讀取。",
       "INFLIGHT_ABANDONED": "時限到時仍在執行的呼叫已被放棄，它的結果沒有被使用。",
       "SEARCH_LEADS_ONLY": "這次研究經你同意使用了網路搜尋；搜尋結果只是線索，只有 Sai 自己讀取成功的網頁才是來源。",
       "SEARCH_NOT_AVAILABLE": "你要求了網路搜尋，但這次無法使用；沒有送出任何查詢。",
-      "SEARCH_FAILED": "部分網路搜尋失敗；回答只根據成功讀取的內容。"
+      "SEARCH_FAILED": "部分網路搜尋失敗；回答只根據成功讀取的內容。",
+      "SEARCH_QUERIES_BLOCKED": "你允許了網路搜尋，但 Sai 的隱私檢查擋下了所有查詢，沒有送出任何搜尋。"
     },
     "failure": {
       "TIMEOUT": "逾時",
@@ -393,7 +412,8 @@
       "CONTESTED": "來源文字互相矛盾",
       "INSUFFICIENT": "來源只提到相關內容，不足以判斷",
       "QUOTE_MISMATCH": "引文在來源中找不到",
-      "MODEL_INFERENCE": "沒有來源，只是 Sai 的推論"
+      "MODEL_INFERENCE": "沒有來源，只是 Sai 的推論",
+      "DIFFERENT_PERIODS": "來源各自描述不同時期，不算互相矛盾"
     },
     "search": {
       "choiceLabel": "這次研究的來源範圍",
@@ -436,6 +456,72 @@
         "tavily": "Tavily",
         "brave": "Brave Search"
       }
+    },
+    "evidence": {
+      "title": "主張與證據",
+      "modelDerived": "關係由模型判斷",
+      "supporting": "支持",
+      "challenging": "質疑",
+      "context": "只是相關或不足以判斷",
+      "unmatched": "引文對不上",
+      "independent": "{{n}} 個獨立來源",
+      "notVerified": "引文存在 ≠ 支持主張 ≠ 事實已查證；Sai 沒有做外部查證。",
+      "quoteMissing": "在本次來源中找不到這段引文",
+      "sourceUnavailable": "（本次沒有可用的來源）",
+      "period": "時期 {{p}}",
+      "relation": {
+        "SUPPORTS": "支持（模型判斷）",
+        "CHALLENGES": "質疑（模型判斷）",
+        "CONTEXT_ONLY": "只是相關（模型判斷）",
+        "INSUFFICIENT": "不足以判斷",
+        "QUOTE_MISMATCH": "引文對不上"
+      },
+      "role": {
+        "PRIMARY": "原始資料（模型判斷）",
+        "SECONDARY": "轉述報導（模型判斷）",
+        "UNKNOWN": "來源類型不明"
+      }
+    },
+    "evidenceLimit": {
+      "NO_CORROBORATION": "只有一個獨立來源，沒有交叉印證",
+      "COPIED_REPORTING": "多個網站轉載同一篇報導，只算一個來源",
+      "SAME_PUBLISHER": "多筆證據來自同一發布者，只算一個來源",
+      "DIFFERENT_PERIODS": "來源描述的是不同時期",
+      "CLAIM_DETAIL_NOT_IN_QUOTE": "引文沒有包含主張裡的數字或細節",
+      "QUOTE_MISMATCH": "有引文在來源中找不到",
+      "NO_PRIMARY_SOURCE": "沒有辨識出原始資料來源",
+      "SOURCE_DATE_UNKNOWN": "來源沒有可確認的發布日期"
+    },
+    "unresolved": {
+      "SOURCES_DISAGREE": "來源之間互相矛盾，尚未解決",
+      "PERIODS_DIFFER": "資料時期不同，無法直接判斷趨勢"
+    },
+    "proposal": {
+      "button": "提議為知識候選",
+      "title": "知識候選提案預覽",
+      "readOnly": "按「存為知識候選」之前，不會寫入任何內容。",
+      "loading": "正在準備預覽…",
+      "wording": "主張內容（可修改）",
+      "update": "更新預覽",
+      "origin": {
+        "SOURCE_GROUNDED": "來源：本次研究中已核對引文的來源",
+        "USER_STATEMENT": "改寫後成為你的說法；原引文只保留為歷史脈絡，不再算支持",
+        "MODEL_INFERENCE": "沒有可用的來源，只是 Sai 的推論"
+      },
+      "lineage": "原始主張：{{claim}}",
+      "counts": "支持 {{s}} 則 · 質疑 {{c}} 則",
+      "confirmMeans": "之後「確認」代表你採納這個主張，不代表 Sai 已查證它是真的。",
+      "reason": {
+        "RUN_NOT_ELIGIBLE": "這次研究已取消或失敗，不能提議",
+        "NO_ELIGIBLE_EVIDENCE": "這個主張沒有本次研究中已核對的支持引文"
+      },
+      "blocked": {
+        "KNOWLEDGE_UNAVAILABLE": "知識庫目前無法使用，暫時不能儲存。"
+      },
+      "originalEvidence": "以下狀態與支持／質疑數是原始主張的，只保留為歷史脈絡，不算是你新說法的支持。",
+      "save": "存為知識候選",
+      "saved": "已存為知識候選（尚未確認）。可到知識宇宙確認、修改或拒絕。",
+      "savedExisting": "這個說法已經是知識候選了，不會重複建立。"
     }
   }
 }

@@ -106,6 +106,9 @@ export const CHIPS: ChipDef[] = [
   ),
   // RUNTIME-CHAT-002: Read-Now feeds what it read into context assembly.
   { id: 'read', kind: 'stage', x: -8.6, z: 3.0, w: 2.1, d: 1.1, h: 0.4, pins: 4 },
+  // LIVING-004D: research coordinator and the external search it may use.
+  { id: 'research', kind: 'stage', x: -5.0, z: 3.0, w: 2.3, d: 1.1, h: 0.4, pins: 4 },
+  { id: 'search', kind: 'stage', x: -1.6, z: 3.0, w: 2.1, d: 1.1, h: 0.4, pins: 4 },
   { id: 'runtime', kind: 'process', x: -10.6, z: 5.7, w: 2.6, d: 1.4, h: 0.45, pins: 6 },
   { id: 'loop', kind: 'process', x: -6.6, z: 5.7, w: 2.6, d: 1.4, h: 0.45, pins: 6 },
 ]
@@ -152,6 +155,35 @@ export const TRACES: TraceDef[] = [
         [east(r), r.z],
         [c.x, r.z],
         [c.x, c.z + c.d / 2],
+      ] as [number, number][],
+    }
+  })(),
+  (() => {
+    const r = at('research')
+    const c = at('context')
+    return {
+      id: 'research>context',
+      from: 'research',
+      to: 'context',
+      kind: 'flow' as const,
+      points: [
+        [west(r), r.z],
+        [c.x, r.z],
+        [c.x, c.z + c.d / 2],
+      ] as [number, number][],
+    }
+  })(),
+  (() => {
+    const s = at('search')
+    const r = at('research')
+    return {
+      id: 'search>research',
+      from: 'search',
+      to: 'research',
+      kind: 'flow' as const,
+      points: [
+        [west(s), s.z],
+        [east(r), r.z],
       ] as [number, number][],
     }
   })(),

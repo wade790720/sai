@@ -61,6 +61,9 @@ class RuntimeEventType(str, Enum):
     RESEARCH_SEARCH_COMPLETED = "research.search.completed"
     RESEARCH_SEARCH_FAILED = "research.search.failed"
     RESEARCH_SEARCH_REFUSED = "research.search.refused"
+    # LIVING-004D: a stage that really started (the Research circuit lights from these)
+    RESEARCH_EVIDENCE_STARTED = "research.evidence.started"
+    RESEARCH_SYNTHESIS_STARTED = "research.synthesis.started"
 
 
 @dataclass

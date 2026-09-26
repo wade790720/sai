@@ -27,6 +27,7 @@ from typing import Any, Callable, Optional
 
 from sai.cognition.candidates import (
     CandidateKind,
+    KnowledgeCandidate,
     KnowledgeCandidateStore,
     approve_candidate,
     reject_candidate,
@@ -50,6 +51,7 @@ from sai.cognition.universe import PersonalUniverse, UniverseRef
 from sai.knowledge.workspace_store import WorkspaceKnowledgeStore
 from sai.runtime.domain_formation import DomainFormationService
 from sai.paths import load_sai_config
+from sai.vocabulary import REJECTED_STATUS
 from sai.runtime.candidate_recall import (
     DEDUP_MIN_SCORE,
     RecalledCandidate,
@@ -125,6 +127,7 @@ class GrowthService:
         # `sai.runtime.server` processes sharing the same data directory.
         self._run_locks: dict[str, threading.Lock] = {}
         self._run_locks_guard = threading.Lock()
+        self._claims_lock = threading.Lock()  # OQ-028: one row per explicit proposal
 
     def _lock_for_run(self, run_id: str) -> threading.Lock:
         with self._run_locks_guard:
@@ -472,6 +475,45 @@ class GrowthService:
         )
         peers = list(self.candidates.list(owner=self.ref, limit=2000))
         return project_knowledge_node(updated, all_candidates=peers, galaxy_ids=self._galaxy_ids())
+
+    def find_claim(self, research_run_id: str, claim_index: int, statement: str) -> Optional[KnowledgeCandidate]:
+        """LIVING-004D / OQ-028: this exact proposal, unless it was rejected."""
+        for c in self.candidates.list(owner=self.ref, kind=CandidateKind.CLAIM, limit=10_000):
+            pay = c.payload
+            if (c.status != REJECTED_STATUS and pay.get("research_run_id") == research_run_id
+                    and pay.get("claim_index") == claim_index and pay.get("statement") == statement):
+                return c
+        return None
+
+    def propose_claim(self, preview: dict[str, Any], *, by: str = "user") -> dict[str, Any]:
+        """LIVING-004D / OQ-028. The person's explicit "Propose as Knowledge
+        Candidate" — like confirm/reject, a service method the HTTP layer calls
+        for a person; CognitivePlane cannot reach it, so the model never makes
+        one. One CANDIDATE row; the same proposal again returns that row.
+        The evidence is a snapshot of the run as proposed — a later run never
+        rewrites it (re-assessment would be a new proposal)."""
+        rid, idx, text = preview["research_run_id"], preview["claim_index"], preview["wording"]
+        with self._claims_lock:
+            found = self.find_claim(rid, idx, text)
+            if found is None:
+                prov = dict(preview["provenance"])
+                refs = list(prov.get("source_refs") or (prov.get("revised_from") or {}).get("source_refs") or [])
+                found = self.candidates.append(KnowledgeCandidate(
+                    kind=CandidateKind.CLAIM, owner=self.ref, title=text, source_refs=refs,
+                    provenance={**prov, "proposed_by": by},
+                    payload={
+                        "statement": text, "original_claim": preview["claim"], "research_run_id": rid,
+                        "claim_index": idx, "evidence_status": preview["status"],
+                        "supporting": preview["supporting"], "challenging": preview["challenging"],
+                        "context": preview["context"], "limitations": preview["limitations"],
+                        "unresolved": preview["unresolved"], "relation_origin": "MODEL_DERIVED",
+                        "external_verification": "NOT_PERFORMED", "confirmation_means": "USER_ADOPTION",
+                    },
+                ))
+                existing = False
+            else:
+                existing = True
+        return {"candidate": self.get_candidate(found.id), "existing": existing}
 
     def _assert_owned(self, candidate_id: str) -> None:
         candidate = self.candidates.get(candidate_id)

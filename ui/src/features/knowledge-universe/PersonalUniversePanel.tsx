@@ -741,6 +741,25 @@ type RevisionEntry = {
   grounding?: string
 }
 
+/** LIVING-004D / OQ-028: where a research claim came from, as it stood when proposed. */
+function ClaimLineage({ payload, english }: { payload: Record<string, unknown>; english: boolean }) {
+  const n = (k: string) => (Array.isArray(payload[k]) ? (payload[k] as unknown[]).length : 0)
+  const original = typeof payload.original_claim === 'string' ? payload.original_claim : ''
+  return (
+    <ul className="sai-pu__muted">
+      {original && original !== payload.statement && (
+        <li>{english ? `Original research claim: ${original}` : `原始研究主張：${original}`}</li>
+      )}
+      <li>
+        {english
+          ? `When proposed: ${n('supporting')} supporting · ${n('challenging')} challenging (the model's reading of the sources)`
+          : `提議當時：支持 ${n('supporting')} 則 · 質疑 ${n('challenging')} 則（模型對來源的判讀）`}
+      </li>
+      <li>{english ? 'Confirming means you adopt this claim — Sai did not verify it is true.' : '確認代表你採納這個主張，不代表 Sai 已查證它是真的。'}</li>
+    </ul>
+  )
+}
+
 /** KNOWLEDGE-GOV-001: mirrors sai.cognition.candidates.EDITABLE_FIELDS. */
 const EDITABLE: Record<string, { key: string; zh: string; en: string; max: number; multiline: boolean }[]> = {
   CONCEPT: [
@@ -749,6 +768,7 @@ const EDITABLE: Record<string, { key: string; zh: string; en: string; max: numbe
   ],
   RELATION: [{ key: 'notes', zh: '說明', en: 'Notes', max: 1000, multiline: true }],
   EVIDENCE: [{ key: 'summary', zh: '內容', en: 'Summary', max: 2000, multiline: true }],
+  CLAIM: [{ key: 'statement', zh: '主張', en: 'Claim', max: 300, multiline: true }],
 }
 
 function CandidateInspector({
@@ -838,13 +858,15 @@ function CandidateInspector({
     <aside className="sai-pu__inspector">
       <header>
         <div>
-          <p className="sai-pu__eyebrow">{candidate.kind === 'RELATION' ? (english ? 'Relationship' : '關聯') : candidate.kind === 'CONCEPT' ? (english ? 'Concept' : '概念') : (english ? 'Knowledge proposal' : '知識提案')}</p>
+          <p className="sai-pu__eyebrow">{candidate.kind === 'RELATION' ? (english ? 'Relationship' : '關聯') : candidate.kind === 'CONCEPT' ? (english ? 'Concept' : '概念') : candidate.kind === 'CLAIM' ? (english ? 'Research claim' : '研究主張') : (english ? 'Knowledge proposal' : '知識提案')}</p>
           <h3>{label}</h3>
         </div>
         <button type="button" onClick={onClose} aria-label="關閉">
           ×
         </button>
       </header>
+
+      {candidate.kind === 'CLAIM' && <ClaimLineage payload={payload} english={english} />}
 
       {typeof payload.description === 'string' && payload.description && (
         <p className="sai-pu__desc">{payload.description}</p>
@@ -1095,7 +1117,11 @@ function CandidateInspector({
       )}
 
       <p className="sai-pu__caveat">
-        候選 ≠ 事實。Sai 提出了它，但沒有人確認過。已確認 = 你接受它進入你的工作模型，不代表外部驗證。
+        {candidate.kind === 'CLAIM'
+          ? english
+            ? 'Candidate ≠ fact. You proposed it from a research run; it is not confirmed yet. Confirmed = you adopt it into your working model, not external verification.'
+            : '候選 ≠ 事實。這是你從研究中提議的，還沒有確認。已確認 = 你接受它進入你的工作模型，不代表外部驗證。'
+          : '候選 ≠ 事實。Sai 提出了它，但沒有人確認過。已確認 = 你接受它進入你的工作模型，不代表外部驗證。'}
       </p>
     </aside>
   )

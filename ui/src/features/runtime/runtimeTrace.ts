@@ -83,6 +83,15 @@ export interface JobLike {
   elapsed_ms?: Record<string, number> | null
 }
 
+/** research.* terminal event -> the run's terminal state (LIVING-004D). */
+const RESEARCH_TERMINAL: Record<string, string> = {
+  'research.completed': 'COMPLETED',
+  'research.partial': 'PARTIAL',
+  'research.cancelled': 'CANCELLED',
+  'research.timed_out': 'TIMED_OUT',
+  'research.failed': 'FAILED',
+}
+
 const PHASES: [phase: string, module: string][] = [
   ['growth', 'growth'],
   ['world', 'world'],
@@ -111,9 +120,10 @@ export function projectTrace(runId: string, events: readonly EventLike[], job?: 
   // merely mentioned emits no event and so shows nothing. RUNTIME-CHAT-003B:
   // an attachment extracted in this run lights the same module; a snapshot
   // reused from the cache emits nothing, so it does not.
-  const readStarts = evs.filter((e) => ['source.read.started', 'source.extract.started', 'image.extract.started'].includes(e.event_type))
+  // LIVING-004D: a research run's own fetches are the same fetcher.
+  const readStarts = evs.filter((e) => ['source.read.started', 'source.extract.started', 'image.extract.started', 'research.source.acquire.started'].includes(e.event_type))
   if (readStarts.length) {
-    const ends = evs.filter((e) => ['source.read.completed', 'source.read.failed', 'source.extract.completed', 'source.extract.failed', 'image.extract.completed', 'image.extract.failed'].includes(e.event_type))
+    const ends = evs.filter((e) => ['source.read.completed', 'source.read.failed', 'source.extract.completed', 'source.extract.failed', 'image.extract.completed', 'image.extract.failed', 'research.source.acquire.completed', 'research.source.acquire.failed'].includes(e.event_type))
     const full = ends.filter((e) => md(e).read_status === 'READ' || e.event_type === 'source.extract.completed' || e.event_type === 'image.extract.completed')
     const last = ends[ends.length - 1]
     steps.push({
@@ -124,6 +134,50 @@ export function projectTrace(runId: string, events: readonly EventLike[], job?: 
       detail: [...new Set(ends.map((e) => str(md(e).host)?.replace(/^www\./, '') ?? str(md(e).kind)).filter(Boolean))].join(' · ') || undefined,
       code: full.length ? 'READ' : last ? str(md(last).read_status) === 'METADATA_ONLY' ? 'METADATA_ONLY' : str(md(last).failure_code) : undefined,
       ms: ends.reduce((a, e) => a + (num(md(e).elapsed_ms) ?? 0), 0) || undefined,
+    })
+  }
+
+  // LIVING-004D: research — one step whose sub-stage is the last stage an event
+  // proves; external search appears only when a request was actually sent.
+  if (has('research.started')) {
+    const term = evs.find((e) => RESEARCH_TERMINAL[e.event_type])
+    const stage = term
+      ? RESEARCH_TERMINAL[term.event_type]
+      : has('research.synthesis.started')
+        ? 'SYNTHESIZING'
+        : has('research.ledger.completed')
+          ? 'ASSESSED'
+          : has('research.evidence.started')
+            ? 'ASSESSING'
+            : evs.some((e) => e.event_type.startsWith('research.source.acquire.'))
+              ? 'ACQUIRING'
+              : evs.some((e) => e.event_type === 'research.search.completed' || e.event_type === 'research.search.failed')
+                ? 'SEARCHING'
+                : has('research.plan.completed')
+                  ? 'PLANNED'
+                  : 'PLANNING'
+    const acquired = evs.filter((e) => e.event_type === 'research.source.acquire.completed' && md(e).read_status === 'READ').length
+    const status: StepStatus = !term
+      ? failed
+        ? 'failed'
+        : 'active'
+      : stage === 'COMPLETED' || stage === 'PARTIAL'
+        ? 'succeeded'
+        : stage === 'CANCELLED'
+          ? 'skipped'
+          : 'failed'
+    steps.push({ module: 'research', lane: 'answer', status, code: stage, count: acquired,
+      detail: num(md(has('research.ledger.completed')).claims) !== undefined ? String(num(md(has('research.ledger.completed')).claims)) : undefined })
+  }
+  const sent = evs.filter((e) => e.event_type === 'research.search.completed' || e.event_type === 'research.search.failed')
+  if (sent.length) {
+    steps.push({
+      module: 'search',
+      lane: 'context',
+      status: sent.some((e) => e.event_type === 'research.search.completed') ? 'succeeded' : 'failed',
+      count: sent.length,
+      detail: str(md(sent[0]).provider),
+      code: sent.some((e) => md(e).reason === 'ABANDONED') ? 'ABANDONED' : undefined,
     })
   }
 
@@ -249,6 +303,8 @@ export type SummaryToken =
   | { key: 'personal' | 'knowledge' | 'sources' | 'addedKnowledge' | 'read'; n: number }
   | { key: 'readTitleOnly' | 'readFailed' }
   | { key: 'model'; provider: string }
+  | { key: 'research'; stage: string }
+  | { key: 'searched'; n: number; provider: string }
   | { key: 'fellBack' }
   | { key: 'worldUpdated' | 'noWorldUpdate' | 'digesting' | 'backgroundFailed' | 'answerFailed' }
   | { key: 'seconds'; s: string }
@@ -265,6 +321,10 @@ export function summaryTokens(t: RuntimeTrace): SummaryToken[] {
   const knowledge = count('knowledge')
   const sources = count('sources')
   const read = t.steps.find((s) => s.module === 'read')
+  const research = t.steps.find((s) => s.module === 'research')
+  if (research?.code) out.push({ key: 'research', stage: research.code })
+  const search = t.steps.find((s) => s.module === 'search')
+  if (search?.count) out.push({ key: 'searched', n: search.count, provider: search.detail ?? '' })
   if (read?.count) out.push({ key: 'read', n: read.count })
   else if (read?.code === 'METADATA_ONLY') out.push({ key: 'readTitleOnly' })
   else if (read?.status === 'failed') out.push({ key: 'readFailed' })

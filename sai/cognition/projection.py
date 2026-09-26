@@ -43,6 +43,7 @@ KNOWLEDGE_NODE_KINDS = frozenset(
         CandidateKind.RELATION,
         CandidateKind.EVIDENCE,
         CandidateKind.GALAXY_PROMOTION,
+        CandidateKind.CLAIM,
     }
 )
 
@@ -152,6 +153,9 @@ def display_title(candidate: CandidateLike) -> str:
     if kind is CandidateKind.GALAXY_PROMOTION:
         label = str(payload.get("label") or "").strip()
         return label or raw_title
+
+    if kind is CandidateKind.CLAIM:
+        return str(payload.get("statement") or "").strip() or raw_title
 
     if kind is CandidateKind.REINFORCEMENT:
         # Not projected as a node; kept for defensive callers.

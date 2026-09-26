@@ -21,6 +21,7 @@ const load = (rel, name) => {
 load('../src/features/runtime/moduleRegistry.ts', 'moduleRegistry')
 load('../src/features/runtime/runtimeTrace.ts', 'runtimeTrace')
 load('../src/features/board3d/boardModel.ts', 'boardModel')
+load('../src/features/board3d/runTimeline.ts', 'runTimeline')
 const require = createRequire(import.meta.url)
 const { MODULES, moduleById, moduleForChip, moduleCounts } = require(path.join(out, 'moduleRegistry.js'))
 const { projectTrace, summaryTokens, traceBusy, worldChanged } = require(path.join(out, 'runtimeTrace.js'))
@@ -97,7 +98,11 @@ for (const m of counts.nested) {
   assert.ok(boardModules.has(m.parent), `${m.id}'s parent ${m.parent} is on the board`)
 }
 assert.deepStrictEqual(counts.nested.map((m) => [m.id, m.parent]), [['sources', 'knowledge']], 'Sources is nested in Knowledge')
-assert.ok(!MODULES.some((m) => /tool|research/i.test(m.id)), 'no tool/research module: none executes yet')
+// LIVING-004D: research now executes, so it is a real module; tool invocation still does not.
+assert.ok(!MODULES.some((m) => /tool/i.test(m.id)), 'no tool module: none executes yet')
+assert.strictEqual(moduleById.get('research')?.runtime, 'answer', 'research is an answer-path stage')
+assert.strictEqual(moduleById.get('search')?.runtime, 'context', 'web search feeds context like a read')
+assert.ok(CHIPS.some((c) => c.id === 'research') && CHIPS.some((c) => c.id === 'search'), 'both are on the /map board')
 
 const full = projectTrace('run_1', fallbackRun(), job('SUCCEEDED', {
   growth: P('SUCCEEDED', { created_ids: ['k9', 'k10'] }),
@@ -206,6 +211,62 @@ assert.strictEqual(step(readBlocked, 'read').code, 'BLOCKED_ADDRESS')
 assert.deepStrictEqual(summaryTokens(readBlocked)[0], { key: 'readFailed' })
 const inFlight = withRead(['web', 'slow.example', 'source.read.completed', {}]).filter((e) => e.event_type !== 'source.read.completed')
 assert.strictEqual(step(projectTrace('run_1', inFlight, null), 'read').status, 'active')
+
+const pick = (o, keys) => Object.fromEntries(keys.map((k) => [k, o?.[k]]))
+// --- LIVING-004D: research stages come only from real research.* events ------
+const researchRun = (extra = [], terminal = 'research.completed') => {
+  seq = 0
+  return [
+    ev('core.request.received'),
+    ev('core.capability.selected', { capability: 'GENERAL' }),
+    ev('research.started', { trigger_origin: 'UI_ONE_SHOT' }),
+    ev('research.plan.completed', { planned: true }),
+    ...extra,
+    ev('research.source.acquire.started', { host: 'uni-a.example' }),
+    ev('research.source.acquire.completed', { host: 'uni-a.example', read_status: 'READ' }),
+    ev('research.evidence.started', { sources: 1 }),
+    ev('research.ledger.completed', { entries: 2, claims: 2 }),
+    ev('core.context.assembled', { recent_turn_count: 0 }),
+    ev('research.synthesis.started'),
+    ev('model.routing.started'),
+    ev('model.provider.selected', { provider: 'qwen', model: 'qwen-plus-latest' }),
+    ev('model.request.completed', { provider: 'qwen', model: 'qwen-plus-latest', latency_ms: 900 }),
+    ...(terminal ? [ev(terminal)] : []),
+    ev('core.response.completed'),
+    ev('core.run.completed', { timing_ms: 2400 }),
+  ]
+}
+const rs = projectTrace('run_1', researchRun(), null)
+assert.deepStrictEqual(pick(step(rs, 'research'), ['status', 'code', 'count', 'detail']),
+  { status: 'succeeded', code: 'COMPLETED', count: 1, detail: '2' }, 'completed research with its real counts')
+assert.ok(mods(rs).indexOf('research') > mods(rs).indexOf('capability') && mods(rs).indexOf('research') < mods(rs).indexOf('context'))
+assert.strictEqual(step(rs, 'search'), undefined, 'no search step when no request was sent')
+assert.strictEqual(step(rs, 'read').count, 1, "a research fetch lights the reader")
+const refused = projectTrace('run_1', researchRun([ev('research.search.refused', { reason: 'GATEWAY_PRIVATE_TERM' })]), null)
+assert.strictEqual(step(refused, 'search'), undefined, 'a refused/blocked query never lights the provider')
+const searched = projectTrace('run_1', researchRun([ev('research.search.completed', { provider: 'tavily', leads: 1 })]), null)
+assert.deepStrictEqual(pick(step(searched, 'search'), ['status', 'count', 'detail']), { status: 'succeeded', count: 1, detail: 'tavily' })
+assert.ok(summaryTokens(searched).some((k) => k.key === 'searched' && k.n === 1 && k.provider === 'tavily'))
+assert.ok(summaryTokens(searched).some((k) => k.key === 'research' && k.stage === 'COMPLETED'))
+const abandoned = projectTrace('run_1', researchRun([ev('research.search.failed', { provider: 'tavily', reason: 'ABANDONED' })], 'research.timed_out'), null)
+assert.deepStrictEqual(pick(step(abandoned, 'search'), ['status', 'code']), { status: 'failed', code: 'ABANDONED' }, 'sent then abandoned')
+assert.deepStrictEqual(pick(step(abandoned, 'research'), ['status', 'code']), { status: 'failed', code: 'TIMED_OUT' })
+const cancelled = projectTrace('run_1', researchRun([], 'research.cancelled'), null)
+assert.deepStrictEqual(pick(step(cancelled, 'research'), ['status', 'code']), { status: 'skipped', code: 'CANCELLED' })
+const inResearch = researchRun([], null).filter((e) => !['research.ledger.completed', 'research.synthesis.started', 'model.routing.started',
+  'model.provider.selected', 'model.request.completed', 'core.response.completed', 'core.run.completed', 'core.context.assembled'].includes(e.event_type))
+assert.deepStrictEqual(pick(step(projectTrace('run_1', inResearch, null), 'research'), ['status', 'code']), { status: 'active', code: 'ASSESSING' },
+  'in flight: the last stage an event proves')
+assert.ok(!mods(simple).some((m) => m === 'research' || m === 'search'), 'an ordinary turn shows no research (no phantom activity)')
+const rsTerminal = researchRun().filter((e) => e.event_type.startsWith('research.') && ['research.completed', 'research.partial',
+  'research.cancelled', 'research.timed_out', 'research.failed'].includes(e.event_type))
+assert.strictEqual(rsTerminal.length, 1, 'exactly one terminal research event in the fixture')
+// /map live overlay: the same events light the same chips; a refused search lights nothing
+const { stepsForRun } = require(path.join(out, 'runTimeline.js'))
+const tl = (evs) => stepsForRun(evs.map((e, i) => ({ ...e, event_id: `e${i}`, timestamp: `2026-09-27T00:00:${String(i).padStart(2, '0')}Z` })), 0)
+assert.ok(tl(researchRun([ev('research.search.completed', { provider: 'tavily' })])).some((x) => x.chip === 'search' && x.phase === 'ok'))
+assert.ok(!tl(researchRun([ev('research.search.refused', { reason: 'X' })])).some((x) => x.chip === 'search'), '/map: refused search stays dark')
+assert.ok(tl(researchRun()).some((x) => x.chip === 'research' && x.phase === 'ok'))
 
 console.log('runtime-trace checks passed;', counts.total, 'modules,', counts.standalone, 'standalone chips,', counts.nested.length, 'nested,', CHIPS.length, 'board chips')
 fs.rmSync(out, { recursive: true, force: true })

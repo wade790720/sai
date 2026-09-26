@@ -1027,11 +1027,82 @@ export type ResearchSummary = {
   terminal_at?: string | null
   limitations: string[]
   sources: ResearchSourceSummary[]
-  claims: { claim: string; status: string; cite_ids: string[] }[]
+  claims: ResearchClaim[]
   /** Links / re-included items this run set out to read (for live progress). */
   planned_sources?: number
   /** LIVING-004C: consent, refusal and every executed query (refused ones never left). */
   search?: ResearchSearchSummary
+}
+
+/** LIVING-004D: one piece of evidence — a checked short quote from a current-run source. */
+export type ResearchEvidence = {
+  cite_id: string | null
+  quote: string
+  quote_found: boolean
+  /** SUPPORTS | CHALLENGES | CONTEXT_ONLY | INSUFFICIENT | QUOTE_MISMATCH — always model-derived */
+  relation: string
+  model_relation?: string
+  downgrade_reason?: string | null
+  group?: string | null
+  source_type?: string | null
+  source_role?: string | null
+  period?: string[]
+  source_date?: string | null
+  fetched_at?: string | null
+}
+
+export type ResearchClaim = {
+  claim: string
+  status: string
+  cite_ids: string[]
+  relation_origin?: string
+  external_verification?: string
+  independent_sources?: number
+  supporting?: ResearchEvidence[]
+  challenging?: ResearchEvidence[]
+  context?: ResearchEvidence[]
+  unmatched?: ResearchEvidence[]
+  limitations?: string[]
+  unresolved?: string[]
+}
+
+/** LIVING-004D: what proposing a claim as Knowledge WOULD be. Read-only: nothing is saved. */
+export type ResearchClaimPreview = {
+  claim: string
+  wording: string
+  edited: boolean
+  status: string
+  supporting: ResearchEvidence[]
+  challenging: ResearchEvidence[]
+  context: ResearchEvidence[]
+  limitations: string[]
+  unresolved: string[]
+  relation_origin: string
+  external_verification: string
+  confirmation_means: string
+  provenance: { origin: string; support?: string | null; source_refs?: string[]; revised_from?: { claim: string; support: string | null; source_refs: string[] } }
+  would_be: { kind: string; status: string }
+  eligible: boolean
+  reasons: string[]
+  can_save: boolean
+  save_blocked: string | null
+  proposed_candidate_id: string | null
+}
+
+export async function runtimeResearchClaimPreview(runId: string, index: number, wording?: string): Promise<ResearchClaimPreview> {
+  const data = await fetchJson<{ ok: boolean; preview: ResearchClaimPreview }>(
+    `/v1/research/${encodeURIComponent(runId)}/claims/${index}/preview`,
+    { method: 'POST', body: JSON.stringify(wording ? { wording } : {}) },
+  )
+  return data.preview
+}
+
+/** LIVING-004D / OQ-028: save the claim as a CLAIM Knowledge Candidate — the person's explicit click only. */
+export async function runtimeResearchClaimPropose(runId: string, index: number, wording?: string): Promise<{ candidate: { id: string }; existing: boolean }> {
+  return fetchJson<{ ok: boolean; candidate: { id: string }; existing: boolean }>(
+    `/v1/research/${encodeURIComponent(runId)}/claims/${index}/propose`,
+    { method: 'POST', body: JSON.stringify(wording ? { wording } : {}) },
+  )
 }
 
 export type ResearchSearchSummary = {

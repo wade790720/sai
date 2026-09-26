@@ -50,6 +50,10 @@ export const MODULES: readonly SaiModuleDefinition[] = [
   // --- the answer path, in the order a turn walks it ---------------------
   { id: 'request', group: 'core', labelKey: 'chip.request', chip: 'request', runtime: 'answer', order: 1, lifecycle: 'available' },
   { id: 'capability', group: 'routing', labelKey: 'chip.capability', chip: 'capability', runtime: 'answer', order: 2, lifecycle: 'available' },
+  // LIVING-004D: a research turn's coordinator (plan -> search -> acquire ->
+  // evidence -> synthesis). Lit only by real research.* events; its sub-stage
+  // is a state of this step, not a separate module.
+  { id: 'research', group: 'knowledge', labelKey: 'chip.research', chip: 'research', runtime: 'answer', order: 2.5, lifecycle: 'available' },
   { id: 'context', group: 'context', labelKey: 'chip.context', chip: 'context', runtime: 'answer', order: 3, lifecycle: 'available' },
   { id: 'router', group: 'routing', labelKey: 'chip.router', chip: 'router', runtime: 'answer', order: 4, lifecycle: 'available' },
   { id: 'model', group: 'models', labelKey: 'module.model', chip: 'provider:*', runtime: 'answer', order: 5, lifecycle: 'available' },
@@ -60,6 +64,9 @@ export const MODULES: readonly SaiModuleDefinition[] = [
   // architectural part (public-only fetcher + extraction), so it has a /map
   // chip; the runtime circuit shows it only when source.read.* events exist.
   { id: 'read', group: 'knowledge', labelKey: 'chip.read', chip: 'read', runtime: 'context', order: 0, lifecycle: 'available' },
+  // LIVING-004C/D: external web search (Tavily / Brave). Lit ONLY when a request
+  // was actually sent — never when search was off, declined, unneeded or blocked.
+  { id: 'search', group: 'knowledge', labelKey: 'chip.search', chip: 'search', runtime: 'context', order: -1, lifecycle: 'available' },
   { id: 'personal', group: 'context', labelKey: 'chip.store_personal', chip: 'store:personal', runtime: 'context', order: 1, lifecycle: 'available' },
   { id: 'knowledge', group: 'knowledge', labelKey: 'chip.store_knowledge', chip: 'store:knowledge', runtime: 'context', order: 2, lifecycle: 'available' },
   { id: 'sources', group: 'knowledge', labelKey: 'module.sources', chip: null, parent: 'knowledge', runtime: 'context', order: 3, lifecycle: 'available' },

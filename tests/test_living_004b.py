@@ -32,6 +32,10 @@ TEXTS = {
     "https://news.beta.example/jev": ("JEV report", "Officials say Japanese encephalitis virus is not spread person to person."),
     "https://gamma.example/doubt": ("JEV doubts", "Some researchers dispute that Culex mosquitoes are the only vector."),
     "https://www.beta.example/other": ("Beta again", "Japanese encephalitis virus spreads through Culex mosquitoes in rice fields."),
+    # LIVING-004D: a genuinely different text from a different publisher (identical text
+    # across sites is copied reporting and counts as one source)
+    "https://delta.example/jev": ("JEV field notes", "Field teams found that Culex mosquitoes spread Japanese "
+                                                     "encephalitis virus to pigs near irrigated farms."),
 }
 
 
@@ -269,9 +273,10 @@ def test_same_publisher_is_one_group_different_publishers_two(tmp_path: Path) ->
         {"claim": "Culex spreads JEV.", "source": "S2", "relation": "SUPPORTS", "quote": quote}])
     assert same["claims"][0]["status"] == "TEXTUALLY_SUPPORTED_SINGLE_SOURCE"
     assert {e["group"] for e in same["ledger"]} == {"web:beta.example"}
-    diff = _ledger_run(tmp_path / "b", ["https://alpha.example/jev", "https://www.beta.example/other"], [
+    diff = _ledger_run(tmp_path / "b", ["https://alpha.example/jev", "https://delta.example/jev"], [
         {"claim": "Culex spreads JEV.", "source": "S1", "relation": "SUPPORTS", "quote": quote},
-        {"claim": "Culex spreads JEV.", "source": "S2", "relation": "SUPPORTS", "quote": quote}])
+        {"claim": "Culex spreads JEV.", "source": "S2", "relation": "SUPPORTS",
+         "quote": "Culex mosquitoes spread Japanese encephalitis virus"}])
     assert diff["claims"][0]["status"] == "TEXTUALLY_SUPPORTED_MULTI_GROUP"
 
 

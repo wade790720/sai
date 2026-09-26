@@ -8,6 +8,7 @@ import {
   type ResearchSummary,
   type SearchStatus,
 } from '../../lib/runtimeApi'
+import { ClaimEvidence, sourceAnchor } from './ResearchEvidence'
 
 /**
  * LIVING-004B — the minimal Research UI.
@@ -142,7 +143,7 @@ export function ResearchLive() {
   }, [key])
 
   if (!key || !run || run.client_turn_id !== key || TERMINAL.has(run.state)) return null
-  const handled = run.sources.filter((s) => s.acquisition_mode === 'FRESH_FETCH' || s.acquisition_mode === 'CACHE_REINCLUSION').length
+  const handled = run.sources.filter((s) => ['FRESH_FETCH', 'CACHE_REINCLUSION', 'SEARCH_DISCOVERY'].includes(s.acquisition_mode ?? '')).length
   const total = run.planned_sources ?? 0
   return (
     <div className="sai-research__live" role="status">
@@ -170,7 +171,7 @@ function SourceList({ run }: { run: ResearchSummary }) {
   return (
     <ul className="sai-research__sources">
       {run.sources.map((s, i) => (
-        <li key={i}>
+        <li key={i} id={s.cite_id ? sourceAnchor(run.research_run_id, s.cite_id) : undefined} tabIndex={s.cite_id ? -1 : undefined}>
           {s.cite_id && <span className="sai-research__cite">[{s.cite_id}]</span>}{' '}
           <span>{s.title || s.host || s.url}</span>{' '}
           {s.acquisition_mode === 'SEARCH_DISCOVERY' && (
@@ -197,25 +198,6 @@ function SourceList({ run }: { run: ResearchSummary }) {
         </li>
       ))}
     </ul>
-  )
-}
-
-/** What the source text says about each claim — never a verdict on truth. */
-function ClaimList({ run }: { run: ResearchSummary }) {
-  const { t } = useTranslation('home')
-  if (!run.claims?.length) return null
-  return (
-    <>
-      <p className="sai-research__muted">{t('research.claimsTitle')}</p>
-      <ul className="sai-research__limits">
-        {run.claims.map((c) => (
-          <li key={c.claim}>
-            {c.claim} — {t(`research.claim.${c.status}`)}{' '}
-            {c.cite_ids.map((id) => <span key={id} className="sai-research__cite">[{id}]</span>)}
-          </li>
-        ))}
-      </ul>
-    </>
   )
 }
 
@@ -273,7 +255,7 @@ export function ResearchCard({ run }: { run: ResearchSummary }) {
       </summary>
       <SourceList run={run} />
       <SearchAudit run={run} />
-      <ClaimList run={run} />
+      <ClaimEvidence run={run} />
       <Limits run={run} />
       <p className="sai-research__muted">{t('research.textNotTruth')}</p>
     </details>
@@ -311,7 +293,7 @@ function ResearchHistory({ onClose }: { onClose: () => void }) {
           </p>
           <SourceList run={detail} />
           <SearchAudit run={{ ...detail, search: summarizeSearch(detail) }} />
-          <ClaimList run={detail} />
+          <ClaimEvidence run={detail} />
           <Limits run={detail} />
           <p className="sai-research__muted">{t('research.historyNotEvidence')}</p>
         </div>

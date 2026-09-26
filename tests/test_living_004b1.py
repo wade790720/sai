@@ -356,9 +356,10 @@ def test_edited_candidate_lineage_is_not_current_support(tmp_path: Path) -> None
 
 def test_ledger_keeps_quote_relation_independence_and_verification_apart(tmp_path: Path) -> None:
     entries = [{"claim": "Culex spreads JEV.", "source": "S1", "relation": "SUPPORTS", "quote": QUOTE},
-               {"claim": "Culex spreads JEV.", "source": "S2", "relation": "SUPPORTS", "quote": QUOTE}]
+               {"claim": "Culex spreads JEV.", "source": "S2", "relation": "SUPPORTS",
+                "quote": "Culex mosquitoes spread Japanese encephalitis virus"}]
     core = _core(tmp_path, router=Scripted(ledger={"entries": entries}))
-    _chat(core, "幫我研究 JEV https://alpha.example/jev https://www.beta.example/other", "k-layers-01")
+    _chat(core, "幫我研究 JEV https://alpha.example/jev https://delta.example/jev", "k-layers-01")
     [run] = _runs(core)
     for row in run["ledger"]:
         assert row["quote_found"] is True                      # 1. quote exists in acquired text

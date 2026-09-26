@@ -1741,3 +1741,130 @@
   color: var(--sai-muted);
 }
 
+/* LIVING-004D — claim-to-evidence view and read-only proposal preview */
+.sai-research__claims ul {
+  margin: 4px 0 0;
+  padding-left: 0;
+  list-style: none;
+}
+
+.sai-research__claim + .sai-research__claim {
+  border-top: 1px solid var(--sai-hairline);
+}
+
+.sai-research__claim-head,
+.sai-research__cite-link,
+.sai-research__propose,
+.sai-research__dialog button {
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  text-align: left;
+}
+
+.sai-research__claim-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  padding: 4px 0;
+}
+
+.sai-research__claim-head:focus-visible,
+.sai-research__cite-link:focus-visible,
+.sai-research__propose:focus-visible,
+.sai-research__dialog button:focus-visible,
+.sai-research__sources li:focus-visible {
+  outline: 1px solid var(--sai-text-secondary);
+  outline-offset: 2px;
+}
+
+.sai-research__verdict {
+  flex: none;
+  color: var(--sai-muted);
+}
+
+.sai-research__verdict.is-contested,
+.sai-research__verdict.is-textually_challenged,
+.sai-research__verdict.is-quote_mismatch {
+  color: var(--sai-sem-attention);
+}
+
+.sai-research__claim-body {
+  padding: 2px 0 6px 10px;
+}
+
+.sai-research__evidence-title {
+  margin: 6px 0 0;
+  color: var(--sai-text-secondary);
+}
+
+.sai-research__evidence {
+  padding-left: 12px !important;
+  list-style: disc !important;
+}
+
+.sai-research__cite-link {
+  font-family: var(--sai-mono);
+  text-decoration: underline;
+}
+
+.sai-research__propose {
+  margin-top: 6px;
+  padding: 2px 8px !important;
+  border: 1px solid var(--sai-hairline-strong) !important;
+}
+
+.sai-research__dialog {
+  position: fixed;
+  z-index: 60;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  width: min(460px, calc(100vw - 32px));
+  max-height: 80vh;
+  overflow: auto;
+  padding: 12px 14px;
+  border: 1px solid var(--sai-hairline-strong);
+  background: var(--sai-surface);
+  color: var(--sai-text-secondary);
+  font-size: 12px;
+  box-shadow: 0 12px 40px rgb(0 0 0 / 35%);
+}
+
+.sai-research__dialog header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.sai-research__proposal-label {
+  display: grid;
+  gap: 4px;
+  margin: 6px 0;
+}
+
+.sai-research__proposal-label textarea {
+  font: inherit;
+  color: var(--sai-text);
+  background: transparent;
+  border: 1px solid var(--sai-hairline-strong);
+  padding: 4px 6px;
+}
+
+.sai-research__blocked {
+  color: var(--sai-sem-attention);
+}
+
+
+/* LIVING-004D smoke: the search choice and research history float above the whole
+   composer — anchored to the tools row they covered the text box and ate its clicks. */
+.sai-composer__inner {
+  position: relative;
+}
+
+.sai-composer__inner .sai-research__tools {
+  position: static;
+}

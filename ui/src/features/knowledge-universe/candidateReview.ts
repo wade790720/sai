@@ -41,6 +41,7 @@ export function candidateLabel(candidate: KnowledgeCandidate, names: Map<string,
   }
   if (candidate.kind === 'CONCEPT') return text(payload.canonical_name) || text(candidate.display_title) || (english ? 'Unnamed concept' : '未命名概念')
   if (candidate.kind === 'EVIDENCE') return text(payload.summary) || (english ? 'Evidence proposal' : '證據提案')
+  if (candidate.kind === 'CLAIM') return text(payload.statement) || (english ? 'Research claim' : '研究主張')
   const label = text(candidate.display_title) || text(candidate.title)
   return opaqueRef.test(label) || !label ? (english ? 'Knowledge proposal' : '知識提案') : label
 }
@@ -65,6 +66,7 @@ function reviewKey(candidate: KnowledgeCandidate, names: Map<string, string>): s
     return opaqueRef.test(target) && !names.has(target) ? `relation:unresolved:${source}:${text(payload.relation_type)}` : `relation:${source}:${text(payload.relation_type)}:${target}`
   }
   if (candidate.kind === 'EVIDENCE') return `evidence:${text(payload.target_ref)}:${text(payload.summary).toLocaleLowerCase()}`
+  if (candidate.kind === 'CLAIM') return `claim:${text(payload.statement).toLocaleLowerCase()}`
   return `${candidate.kind}:${text(candidate.display_title || candidate.title).toLocaleLowerCase()}`
 }
 

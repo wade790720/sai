@@ -75,7 +75,11 @@
     "loop": "背景迴圈",
     "world": "Personal World",
     "domain": "領域形成",
-    "read": "讀取連結"
+    "read": "讀取連結",
+    "research": "研究",
+    "search": "網路搜尋",
+    "provider_tavily": "Tavily",
+    "provider_brave": "Brave Search"
   },
   "desc": {
     "in": "你送出的訊息從這裡進入。",

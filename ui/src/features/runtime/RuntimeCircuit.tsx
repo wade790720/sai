@@ -76,6 +76,12 @@ export function RuntimeCircuit({ state }: { state: RuntimeCircuitState }) {
   const detail = (s: TraceStep): string | null => {
     if (!trace) return null
     if (s.module === 'capability') return s.detail ?? null
+    if (s.module === 'research')
+      return [
+        s.code ? t(`circuit.researchStage.${s.code}`, { defaultValue: s.code }) : null,
+        s.count ? t('circuit.researchSources', { n: s.count }) : null,
+        s.detail ? t('circuit.researchClaims', { n: Number(s.detail) }) : null,
+      ].filter(Boolean).join(' · ') || null
     if (s.module === 'model' && trace.final) return [provider(trace.final.provider), trace.final.model].filter(Boolean).join(' · ')
     if (s.module === 'model' && s.status === 'active') {
       const a = trace.attempts[trace.attempts.length - 1]
@@ -242,6 +248,10 @@ function summaryText(tok: SummaryToken, t: (k: string, o?: Record<string, unknow
       return t(`circuit.sum.${tok.key}`, { n: tok.n })
     case 'model':
       return t(`board:chip.provider_${tok.provider}`, { defaultValue: tok.provider })
+    case 'research':
+      return t('circuit.sum.research', { stage: t(`circuit.researchStage.${tok.stage}`, { defaultValue: tok.stage }) })
+    case 'searched':
+      return t('circuit.sum.searched', { n: tok.n, provider: t(`board:chip.provider_${tok.provider}`, { defaultValue: tok.provider }) })
     case 'seconds':
       return t('circuit.seconds', { s: tok.s })
     default:

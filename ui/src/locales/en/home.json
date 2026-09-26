@@ -131,8 +131,26 @@
       "answerFailed": "answer failed",
       "read": "read {{n}} link(s)",
       "readTitleOnly": "video title only",
-      "readFailed": "link not read"
-    }
+      "readFailed": "link not read",
+      "research": "research {{stage}}",
+      "searched": "{{provider}} searched {{n}}×"
+    },
+    "researchStage": {
+      "PLANNING": "planning",
+      "PLANNED": "planned",
+      "SEARCHING": "searching the web",
+      "ACQUIRING": "reading sources",
+      "ASSESSING": "weighing evidence",
+      "ASSESSED": "evidence weighed",
+      "SYNTHESIZING": "writing the answer",
+      "COMPLETED": "completed",
+      "PARTIAL": "partly completed",
+      "CANCELLED": "cancelled",
+      "TIMED_OUT": "timed out",
+      "FAILED": "failed"
+    },
+    "researchSources": "{{n}} sources",
+    "researchClaims": "{{n}} claims"
   },
   "readNow": {
     "aria": "Links read",
@@ -342,13 +360,14 @@
     "confirmed": "You adopted this (not external verification)",
     "recalled": "Remembered knowledge, not evidence for this run",
     "limit": {
-      "NO_SEARCH": "This version of Sai does not search the web: only your links and your activated knowledge were used.",
+      "NO_SEARCH": "This research did not use web search: only your links and your activated knowledge were used.",
       "PDF_UNSUPPORTED": "PDF links can't be read yet.",
       "CACHE_REINCLUDED": "Some material was re-included from an earlier run's stored copy; it was not re-read.",
       "INFLIGHT_ABANDONED": "A call still running at the time limit was abandoned; its result was not used.",
       "SEARCH_LEADS_ONLY": "With your consent this research used web search; results were only leads — only pages Sai read itself are sources.",
       "SEARCH_NOT_AVAILABLE": "You asked for web search, but it couldn't be used this time; no query was sent.",
-      "SEARCH_FAILED": "Some web searches failed; the answer rests only on what was read."
+      "SEARCH_FAILED": "Some web searches failed; the answer rests only on what was read.",
+      "SEARCH_QUERIES_BLOCKED": "You allowed web search, but Sai's privacy checks blocked every query; nothing was sent."
     },
     "failure": {
       "TIMEOUT": "Timed out",
@@ -393,7 +412,8 @@
       "CONTESTED": "The sources' texts disagree",
       "INSUFFICIENT": "Sources only mention it; not enough to judge",
       "QUOTE_MISMATCH": "The quote was not found in the source",
-      "MODEL_INFERENCE": "No source; Sai's own inference"
+      "MODEL_INFERENCE": "No source; Sai's own inference",
+      "DIFFERENT_PERIODS": "Sources describe different periods, not a contradiction"
     },
     "search": {
       "choiceLabel": "Sources for this research",
@@ -436,6 +456,72 @@
         "tavily": "Tavily",
         "brave": "Brave Search"
       }
+    },
+    "evidence": {
+      "title": "Claims and evidence",
+      "modelDerived": "relations are the model's reading",
+      "supporting": "Supports",
+      "challenging": "Challenges",
+      "context": "Related only or not enough to judge",
+      "unmatched": "Quote not found",
+      "independent": "{{n}} independent sources",
+      "notVerified": "A quote existing ≠ supporting the claim ≠ the claim being true; Sai did no external verification.",
+      "quoteMissing": "this quote is not in this run's source",
+      "sourceUnavailable": "(no usable source in this run)",
+      "period": "period {{p}}",
+      "relation": {
+        "SUPPORTS": "supports (model's reading)",
+        "CHALLENGES": "challenges (model's reading)",
+        "CONTEXT_ONLY": "related only (model's reading)",
+        "INSUFFICIENT": "not enough to judge",
+        "QUOTE_MISMATCH": "quote not found"
+      },
+      "role": {
+        "PRIMARY": "primary source (model's reading)",
+        "SECONDARY": "secondary reporting (model's reading)",
+        "UNKNOWN": "source type unknown"
+      }
+    },
+    "evidenceLimit": {
+      "NO_CORROBORATION": "Only one independent source — no corroboration",
+      "COPIED_REPORTING": "Several sites copied the same report; counted as one source",
+      "SAME_PUBLISHER": "Several items from the same publisher; counted as one source",
+      "DIFFERENT_PERIODS": "The sources describe different periods",
+      "CLAIM_DETAIL_NOT_IN_QUOTE": "The quote lacks a number or detail the claim states",
+      "QUOTE_MISMATCH": "A quote was not found in its source",
+      "NO_PRIMARY_SOURCE": "No primary source was identified",
+      "SOURCE_DATE_UNKNOWN": "No confirmed publication date"
+    },
+    "unresolved": {
+      "SOURCES_DISAGREE": "The sources disagree; unresolved",
+      "PERIODS_DIFFER": "The data cover different periods; no trend can be read directly"
+    },
+    "proposal": {
+      "button": "Propose as Knowledge Candidate",
+      "title": "Knowledge Candidate proposal preview",
+      "readOnly": "Nothing is written until you press “Save as Knowledge Candidate”.",
+      "loading": "Preparing the preview…",
+      "wording": "Claim wording (editable)",
+      "update": "Update preview",
+      "origin": {
+        "SOURCE_GROUNDED": "Source: a checked quote from this research run",
+        "USER_STATEMENT": "Reworded, it becomes your statement; the original quote stays as history, not support",
+        "MODEL_INFERENCE": "No usable source — Sai's own inference"
+      },
+      "lineage": "Original claim: {{claim}}",
+      "counts": "{{s}} supporting · {{c}} challenging",
+      "confirmMeans": "Confirming later means you adopt this claim — not that Sai verified it is true.",
+      "reason": {
+        "RUN_NOT_ELIGIBLE": "This research was cancelled or failed; it cannot be proposed",
+        "NO_ELIGIBLE_EVIDENCE": "No checked supporting quote from this research run"
+      },
+      "blocked": {
+        "KNOWLEDGE_UNAVAILABLE": "Knowledge is unavailable right now; it cannot be saved."
+      },
+      "originalEvidence": "The status and counts below belong to the original claim — kept as history, not as support for your new wording.",
+      "save": "Save as Knowledge Candidate",
+      "saved": "Saved as a Knowledge Candidate (not confirmed). Confirm, edit or reject it in the Knowledge Universe.",
+      "savedExisting": "This wording is already a Knowledge Candidate; nothing new was created."
     }
   }
 }

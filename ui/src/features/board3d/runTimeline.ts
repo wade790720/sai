@@ -159,6 +159,37 @@ export function stepsForRun(run: RuntimeEventLite[], scale = 1): Step[] {
       case 'image.extract.failed':
         push(e, 'read', 'fail', null, 320, meta)
         break
+      // LIVING-004D: research stages that really ran; the search chip only for a
+      // request actually sent (completed, or failed/abandoned after sending).
+      case 'research.started':
+      case 'research.evidence.started':
+      case 'research.synthesis.started':
+        push(e, 'research', 'enter', null, 300, meta)
+        break
+      case 'research.search.completed':
+        push(e, 'search', 'ok', 'search>research', 320, meta)
+        break
+      case 'research.search.failed':
+        push(e, 'search', 'fail', null, 320, meta)
+        break
+      case 'research.source.acquire.started':
+        push(e, 'read', 'enter', null, 300, meta)
+        break
+      case 'research.source.acquire.completed':
+        push(e, 'read', 'ok', 'read>context', 300, meta)
+        break
+      case 'research.source.acquire.failed':
+        push(e, 'read', 'fail', null, 320, meta)
+        break
+      case 'research.completed':
+      case 'research.partial':
+        push(e, 'research', 'ok', 'research>context', 320, meta)
+        break
+      case 'research.cancelled':
+      case 'research.timed_out':
+      case 'research.failed':
+        push(e, 'research', 'fail', null, 320, meta)
+        break
       case 'core.capability.selected':
         push(e, 'capability', 'enter', 'context>capability', 300, meta)
         break

@@ -1319,6 +1319,34 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
             self._json(200, {"ok": True, **core.search_status()})
             return
 
+        if path.startswith("/v1/research/") and path.endswith(("/preview", "/propose")) and "/claims/" in path:
+            # LIVING-004D: /preview is read-only; /propose (OQ-028) saves ONE CLAIM
+            # Knowledge Candidate for the person's explicit click, idempotently.
+            parts = path.split("/")  # ['', 'v1', 'research', id, 'claims', n, 'preview'|'propose']
+            try:
+                idx = int(parts[5]) if len(parts) == 7 and parts[4] == "claims" else -1
+            except ValueError:
+                idx = -1
+            rid = parts[3] if len(parts) == 7 else ""
+            wording = data.get("wording") if isinstance(data.get("wording"), str) else None
+            if parts[-1] == "propose":
+                try:
+                    out = core.research_claim_propose(rid, idx, wording=wording)
+                except ValueError as exc:
+                    self._json(409, {"ok": False, "error": "research_claim_not_eligible", "reason": str(exc)})
+                    return
+                if out is None:
+                    self._json(404, {"ok": False, "error": "research_claim_not_found"})
+                    return
+                self._json(200, {"ok": True, **scrub_secrets(out)})
+                return
+            preview = core.research_claim_preview(rid, idx, wording=wording)
+            if preview is None:
+                self._json(404, {"ok": False, "error": "research_claim_not_found"})
+                return
+            self._json(200, {"ok": True, "preview": scrub_secrets(preview)})
+            return
+
         if path == "/v1/research/cancel":
             # LIVING-004B: cooperative, idempotent; a finished run is returned unchanged.
             rec = core.research_cancel(client_turn_id=str(data.get("client_turn_id") or "") or None,

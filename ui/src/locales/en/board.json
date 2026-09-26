@@ -75,7 +75,11 @@
     "loop": "Background loop",
     "world": "Personal World",
     "domain": "Domain formation",
-    "read": "Read link"
+    "read": "Read link",
+    "research": "Research",
+    "search": "Web search",
+    "provider_tavily": "Tavily",
+    "provider_brave": "Brave Search"
   },
   "desc": {
     "in": "Your message enters here.",
