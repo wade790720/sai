@@ -44,6 +44,7 @@ from sai.attachments import AttachmentError, AttachmentService
 from sai.attachments import reading as file_reading
 from sai.runtime.read_now import ReadNowService, find_urls, link_kind, read_now_config, youtube_transcript_setting
 from sai.runtime import research as research_mod
+from sai.runtime import search as search_mod
 from sai.runtime.review import SelfReviewStore
 from sai.runtime.schema import (
     RuntimeState,
@@ -136,6 +137,9 @@ class SaiCore:
         persist_attachments: bool = False,
         research_store: Optional["research_mod.ResearchStore"] = None,
         persist_research: bool = False,
+        search_adapter: Optional[Any] = None,
+        search_config: Optional[dict[str, Any]] = None,
+        search_budget: Optional["search_mod.SearchBudget"] = None,
         workspace_id: str = DEFAULT_WORKSPACE_ID,
     ) -> None:
         if development_mode is None:
@@ -296,6 +300,19 @@ class SaiCore:
         # LIVING-004B: ResearchRun history. Constructing it closes any run a
         # previous process left unfinished — research never resumes by itself.
         self.research = research_mod.ResearchService(research_store, persist=persist_research)
+        # LIVING-004C (ADR-054): governed web search. Off unless config enables it, the
+        # Workspace permits it, a key is configured AND the person consents per run.
+        self.search_config = dict(search_config) if search_config is not None else search_mod.search_config()
+        cfg = self.search_config
+        self.search_adapter = search_adapter if search_adapter is not None else search_mod.build_adapter(cfg)
+        if search_budget is None:
+            from sai.paths import get_data_dir
+
+            search_budget = search_mod.SearchBudget(
+                get_data_dir() / "research" / "search_budget.jsonl" if persist_research else None,
+                monthly_limit=float(cfg["monthly_budget"]), cost_per_search=float(cfg["cost_per_search"]),
+                unit=str(cfg["budget_unit"]), provider=str(cfg["provider"]))
+        self.search_budget = search_budget
         # KNOWLEDGE-TRUST-002: background growth checks SOURCE_GROUNDED claims
         # against the text Read-Now actually acquired.
         if self.growth.material_resolver is None:
@@ -430,10 +447,12 @@ class SaiCore:
             # up to 8 of the person's links instead of Read-Now's 2.
             research = self._research_begin(run, request)
             if research is not None:
-                read_sources = self._research_acquire(research, run, request)
+                # attachments first: their text feeds the search Gateway's private-term check
+                file_reads = self._read_attachments(run, request)
+                read_sources = self._research_acquire(research, run, request, file_reads)
             else:
                 read_sources = self._read_now(run, request)
-            file_reads = self._read_attachments(run, request)
+                file_reads = self._read_attachments(run, request)
             assembled = self.assembler.assemble(request, self.session, read_sources=read_sources,
                                                 file_reads=file_reads)
             run.read_sources = list(assembled.read_sources)
@@ -626,19 +645,26 @@ class SaiCore:
         coord.state("CREATED")
         self._research_emit(run, RuntimeEventType.RESEARCH_STARTED, research_run_id=rec["research_run_id"],
                             trigger_origin=origin)
+        self._search_gate(coord, md.get("_search_consent"), request)
         data, planned = None, False
         if coord.enter("PLANNING"):
             urls = find_urls(request.input or "")
             prompt = "REQUEST:\n" + (request.input or "") + "\n\nUSER-SUPPLIED LINKS (not yet read):\n" + (
                 "\n".join(urls[: research_mod.BUDGET["max_urls"]]) or "(none)")
+            system = research_mod.PLAN_SYSTEM
+            if coord.search_consent is not None:
+                n = coord.search_consent.max_searches
+                system = research_mod.PLAN_SYSTEM_WITH_SEARCH.format() + research_mod.PLAN_SEARCH.format(n=n)
             try:
-                data = coord.call("plan", research_mod.PLAN_SYSTEM, prompt, structured=True)
+                data = coord.call("plan", system, prompt, structured=True)
                 planned = True
                 if data is None:
                     coord.fail("MODEL_FAILURE", "plan: the model gave no usable plan")
             except research_mod.Stop as stop:
                 coord.stop_reason = stop.reason
         coord.run["plan"] = research_mod.clean_plan(data, request.input or "")
+        if coord.search_consent is not None:
+            coord.planned_queries = research_mod.plan_queries(data, coord.search_consent.max_searches)
         coord.save()
         if planned:  # events only for stages that actually ran
             self._research_emit(run, RuntimeEventType.RESEARCH_PLAN_COMPLETED,
@@ -651,7 +677,7 @@ class SaiCore:
         coord.run["sources"].append(entry)
         return entry
 
-    def _research_acquire(self, coord: Any, run: SaiRun, request: SaiRequest) -> list:
+    def _research_acquire(self, coord: Any, run: SaiRun, request: SaiRequest, file_reads: Optional[list] = None) -> list:
         from sai.runtime.read_now import READ, ReadSource, link_key
 
         md = request.metadata or {}
@@ -670,7 +696,9 @@ class SaiCore:
                 urls.append(u)
         items = [("reinclude", r) for r in (md.get("research_reinclude") or []) if isinstance(r, dict)]
         items += [("url", u) for u in urls]
-        coord.run["planned_sources"] = min(len(items), research_mod.BUDGET["max_urls"])
+        leads = self._research_search(coord, run, request, file_reads or [])
+        room = max(research_mod.BUDGET["max_urls"] - len(items), 0)
+        coord.run["planned_sources"] = min(len(items), research_mod.BUDGET["max_urls"]) + min(len(leads), room)
         out = []
         hard = research_mod.HARD_STOPS
         for i, (kind, item) in enumerate(items):
@@ -749,8 +777,233 @@ class SaiCore:
                                     research_run_id=coord.run["research_run_id"], host=base["host"],
                                     read_status=src.status)
             coord.save()
+        self._research_leads(coord, run, leads, room, seen, out)
         coord.save()
         return out
+
+    # -- LIVING-004C search --------------------------------------------------
+
+    def search_status(self) -> dict:
+        """What Settings and the consent card show. Never the key itself."""
+        cfg = self.search_config
+        settings = getattr(self.router, "settings", None)
+        allowed = bool(settings is not None and hasattr(settings, "research_search_allowed")
+                       and settings.research_search_allowed(self.workspace_id))
+        configured = bool(self.search_adapter is not None and self.search_adapter.configured())
+        reading = bool(getattr(self.read_now, "enabled", False))
+        return {
+            "available": bool(cfg.get("enabled")) and allowed and configured and reading,
+            "enabled": bool(cfg.get("enabled")), "workspace_allowed": allowed, "key_configured": configured,
+            "reading_enabled": reading, "provider": cfg["provider"], "egress_host": cfg["egress_host"],
+            "max_searches_per_run": int(cfg["max_searches_per_run"]),
+            # the provider's own unit (Tavily: credits); never mixed with model usage
+            "budget_unit": str(cfg["budget_unit"]), "cost_per_search": float(cfg["cost_per_search"]),
+            "monthly_budget": float(cfg["monthly_budget"]), "spent_this_month": self.search_budget.spent(),
+            "key_env": str(cfg["key_env"]),  # the variable NAME, never its value
+        }
+
+    def _search_gate(self, coord: Any, raw: Any, request: SaiRequest) -> None:
+        """Turn a per-run grant into a consent receipt, or record why not. Fail closed."""
+        s = coord.run["search"]
+        if raw is None:
+            return
+        s["requested"] = True
+        st = self.search_status()
+        why = ("SEARCH_DISABLED" if not st["enabled"] else "WORKSPACE_NOT_PERMITTED" if not st["workspace_allowed"]
+               else "READING_DISABLED" if not st["reading_enabled"] else "NOT_CONFIGURED" if not st["key_configured"]
+               else None)
+        consent = None if why else search_mod.consent_from_request(
+            raw, config=self.search_config, research_run_id=coord.run["research_run_id"],
+            client_turn_id=str(coord.run.get("client_turn_id") or ""), scope=request.input or "")
+        if why is None and consent is None:
+            why = "CONSENT_INVALID"
+        if (self.search_adapter.provider, self.search_adapter.egress_host) != (
+                self.search_config["provider"], self.search_config["egress_host"]):
+            consent, why = None, why or "CONSENT_INVALID"
+        s["refused"] = why
+        if consent is not None:
+            from dataclasses import asdict
+
+            s["consent"] = {k: v for k, v in asdict(consent).items() if k != "scope"}
+            coord.search_consent = consent
+        coord.save()
+
+    def _private_search_texts(self, request: SaiRequest, file_reads: list) -> list[str]:
+        """Everything a query term must NOT come from (unless the person wrote it now)."""
+        texts: list[str] = []
+        try:
+            texts += [f"{i.title} {i.content}" for i in self.personal_context.list_active(workspace_id=self.workspace_id)]
+        except Exception:  # noqa: BLE001
+            pass
+        try:
+            texts += [f"{m.title} {m.content}" for m in self.memory.list_recent(500, workspace_id=self.workspace_id)]
+        except Exception:  # noqa: BLE001
+            pass
+        try:
+            names = []
+            for b in self.knowledge.list_bundles():
+                stack = [b.model_dump()]
+                while stack:
+                    cur = stack.pop()
+                    if isinstance(cur, dict):
+                        for k, v in cur.items():
+                            if k in ("title", "name", "canonical_name", "label") and isinstance(v, str):
+                                names.append(v)
+                            elif k == "aliases" and isinstance(v, list):
+                                names += [str(x) for x in v]
+                            elif isinstance(v, (dict, list)):
+                                stack.append(v)
+                    elif isinstance(cur, list):
+                        stack.extend(cur)
+            texts += names
+        except Exception:  # noqa: BLE001
+            pass
+        if self.growth is not None:
+            try:
+                texts += [c.title for c in self.growth.candidates.list(owner=self.growth.ref, limit=2000)]
+            except Exception:  # noqa: BLE001
+                pass
+        texts += [str(r.get("request") or "") for r in self.research.store.list(workspace_id=self.workspace_id, limit=500)
+                  if r.get("client_turn_id") != (request.metadata or {}).get("_client_turn_id")]
+        for fr in file_reads:
+            snap = getattr(fr, "snapshot", None)
+            if snap is not None:
+                texts.append(f"{getattr(snap, 'text', '')} {getattr(snap, 'description', '')}")
+        return texts
+
+    def _research_search(self, coord: Any, run: SaiRun, request: SaiRequest, file_reads: list) -> list:
+        """Run the consented searches. Returns TRANSIENT (url, audit_row) leads."""
+        s = coord.run["search"]
+        consent = coord.search_consent
+        if consent is None or not coord.planned_queries or not coord.enter("SEARCHING"):
+            return []
+
+        def stop() -> Optional[str]:
+            try:
+                coord.check()
+                return None
+            except research_mod.Stop as exc:
+                coord.stop_reason = exc.reason
+                return exc.reason
+
+        def invoke(fn: Callable[[], Any]) -> Any:
+            try:
+                return coord.bounded("search", fn)
+            except research_mod.Stop:
+                raise search_mod.Abandoned() from None
+
+        denied = search_mod.private_terms(self._private_search_texts(request, file_reads), request.input or "")
+        session = search_mod.SearchSession(consent=consent, budget=self.search_budget, stop=stop, invoke=invoke,
+                                           audit=s["audit"], denied_terms=denied)
+        rid = coord.run["research_run_id"]
+        # 1) deterministic Gateway first, so nothing private reaches even the grounding check
+        candidates = []
+        for query, origin in coord.planned_queries:
+            out, why = search_mod.check_query(query, origin, denied_terms=denied, question=request.input or "")
+            if out is None:
+                session.refuse(origin, f"GATEWAY_{why}")
+                self._research_emit(run, RuntimeEventType.RESEARCH_SEARCH_REFUSED, research_run_id=rid,
+                                    reason=f"GATEWAY_{why}")
+            else:
+                candidates.append((out, origin))
+        # 2) NORMALIZED / RESEARCH_DERIVED must pass an independent grounding check (fail closed)
+        need = [i for i, (_, o) in enumerate(candidates) if o != "USER_ORIGIN"]
+        if need:
+            verdicts = self._search_grounding(coord, request.input or "", [candidates[i][0] for i in need])
+            drop = {i for k, i in enumerate(need) if verdicts is None or not verdicts[k]}
+            for i in sorted(drop):
+                reason = "GATEWAY_UNGROUNDED" if verdicts is not None else "GATEWAY_UNVERIFIED"
+                session.refuse(candidates[i][1], reason)
+                self._research_emit(run, RuntimeEventType.RESEARCH_SEARCH_REFUSED, research_run_id=rid, reason=reason)
+            candidates = [c for i, c in enumerate(candidates) if i not in drop]
+        leads: list = []
+        for query, origin in candidates:
+            try:
+                got, why = session.search(self.search_adapter, query, origin)
+            except search_mod.Abandoned:
+                coord.stop_reason = "TIME_BUDGET"
+                why, got = "TIME_BUDGET", []
+            s["calls"] = coord.run["usage"]["search_calls"] = session.calls
+            s["cost"] = round(sum(r.get("cost") or 0 for r in s["audit"]), 6)
+            s["unit"] = self.search_budget.unit
+            if why is None:
+                row = s["audit"][-1]
+                leads += [(lead.url, row) for lead in got]
+                self._research_emit(run, RuntimeEventType.RESEARCH_SEARCH_COMPLETED, research_run_id=rid,
+                                    provider=consent.provider, leads=len(got))
+            elif why == "PROVIDER_FAILURE":
+                coord.fail("SEARCH_FAILURE", "a web search failed")
+                self._research_emit(run, RuntimeEventType.RESEARCH_SEARCH_FAILED, research_run_id=rid,
+                                    provider=consent.provider)
+            else:
+                self._research_emit(run, RuntimeEventType.RESEARCH_SEARCH_REFUSED, research_run_id=rid, reason=why)
+                if why == "MONTHLY_BUDGET":
+                    s["refused"] = why
+                if not why.startswith("GATEWAY_"):
+                    break  # cancel, deadline, run cap or budget: no further search
+            coord.save()
+        return leads
+
+    def _search_grounding(self, coord: Any, question: str, queries: list[str]) -> Optional[list[bool]]:
+        """One model call that sees only the question and the candidate queries.
+        Any failure, stop or malformed answer returns None: the caller refuses."""
+        if coord.stop_reason in research_mod.HARD_STOPS:
+            return None
+        prompt = "QUESTION:\n" + question + "\n\nCANDIDATE QUERIES:\n" + "\n".join(
+            f"Q{i + 1}: {q}" for i, q in enumerate(queries))
+        try:
+            data = coord.call("query_check", research_mod.QUERY_CHECK_SYSTEM, prompt, structured=True, max_tokens=300)
+        except research_mod.Stop as stop:
+            coord.stop_reason = stop.reason
+            return None
+        return research_mod.parse_verdicts(data, len(queries))
+
+    def _research_leads(self, coord: Any, run: SaiRun, leads: list, room: int, seen: set, out: list) -> None:
+        """Search leads fill the link slots the person's own links left. A lead is
+        persisted ONLY as the Source Sai fetched itself; one that is skipped or
+        fails leaves no URL behind (Brave terms: results are transient)."""
+        from sai.runtime.read_now import link_key
+
+        s = coord.run["search"]
+        rid = coord.run["research_run_id"]
+        for url, row in leads:
+            key = link_key(url)
+            if key in seen:
+                continue
+            seen.add(key)
+            if room <= 0 or link_kind(url) != "web" or coord.stop_reason in research_mod.HARD_STOPS:
+                s["skipped_leads"] += 1  # no fetch: YouTube leads would mean model transcription
+                continue
+            try:
+                coord.check()
+            except research_mod.Stop as stop:
+                coord.stop_reason = stop.reason
+                s["skipped_leads"] += 1
+                continue
+            room -= 1
+            self._research_emit(run, RuntimeEventType.RESEARCH_SOURCE_ACQUIRE_STARTED, research_run_id=rid,
+                                via="search")
+            try:
+                src = coord.bounded("fetch", lambda u=url: self.read_now.read(
+                    u, run_id=run.run_id, workspace_id=self.workspace_id, record_failures=False))
+            except research_mod.Stop as stop:
+                coord.stop_reason = stop.reason
+                src = None
+            if src is None or src.status == "FAILED":
+                s["unfetched_leads"] += 1
+                self._research_emit(run, RuntimeEventType.RESEARCH_SOURCE_ACQUIRE_FAILED, research_run_id=rid,
+                                    via="search", failure_code=getattr(src, "failure_code", None) or "TIME_BUDGET")
+                continue
+            final = src.final_url or src.url
+            self._research_record(coord, url=final, host=_host_of(final), acquisition_mode="SEARCH_DISCOVERY",
+                                  state="ACQUIRED_CURRENT_RUN", kind=src.kind, title=src.title, source_ref=src.ref,
+                                  authority=src.authority, content_hash=src.content_hash, fetched_at=src.fetched_at,
+                                  included_at=research_mod._now(), read_status=src.status)
+            row["source_refs"].append(src.ref or src.content_hash)
+            out.append(src)
+            self._research_emit(run, RuntimeEventType.RESEARCH_SOURCE_ACQUIRE_COMPLETED, research_run_id=rid,
+                                via="search", host=_host_of(final), read_status=src.status)
+            coord.save()
 
     def _research_reinclude(self, item: dict) -> Optional[tuple[dict, str]]:
         """I2: an earlier run's source, re-registered in THIS run from its immutable
@@ -797,7 +1050,12 @@ class SaiCore:
                     trust=trust, candidate_status=getattr(cand.status, "value", cand.status),
                     state="UNVERIFIED_LEGACY" if trust == "UNVERIFIED_LEGACY" else "HISTORICAL_REFERENCE")
         failures = [s for s in rec["sources"] if s["state"] in ("FAILED", "UNSUPPORTED")]
-        limits = ["NO_SEARCH"]
+        srch = rec["search"]
+        searched = bool(srch.get("consent")) and srch.get("calls", 0) > 0
+        limits = ["SEARCH_LEADS_ONLY" if searched else
+                  "SEARCH_NOT_AVAILABLE" if srch.get("requested") and srch.get("refused") else "NO_SEARCH"]
+        if any(r.get("status") in ("ERROR", "ABANDONED") for r in srch.get("audit") or []):
+            limits.append("SEARCH_FAILED")
         if any(s.get("failure_code") == "UNSUPPORTED_CONTENT_TYPE" or str(s.get("url") or "").lower().endswith(".pdf")
                for s in failures):
             limits.append("PDF_UNSUPPORTED")
@@ -840,7 +1098,8 @@ class SaiCore:
         cut = assembled.prompt.rfind(marker)
         assembled.prompt = (assembled.prompt[:cut] + "\n\n" + block + assembled.prompt[cut:]) if cut >= 0 else (
             assembled.prompt + "\n\n" + block)
-        assembled.system = assembled.system + "\n\n" + research_mod.SYNTHESIS_RULES
+        assembled.system = assembled.system + "\n\n" + (
+            research_mod.SYNTHESIS_RULES_SEARCH if searched else research_mod.SYNTHESIS_RULES)
         coord.save()
 
     def _research_answer(self, coord: Any, request: SaiRequest, generate: Any) -> ModelResponse:
@@ -2155,4 +2414,21 @@ def research_summary(rec: dict) -> dict:
         "claims": [{k: c.get(k) for k in ("claim", "status", "cite_ids")} for c in rec.get("claims") or []],
         "usage": dict(rec.get("usage") or {}),
         "planned_sources": rec.get("planned_sources") or 0,
+        "search": _search_summary(rec.get("search") or {}),
+    }
+
+
+def _search_summary(srch: dict) -> dict:
+    """LIVING-004C: consent, refusal and every EXECUTED query (refused ones never left)."""
+    audit = srch.get("audit") or []
+    return {
+        "requested": bool(srch.get("requested")), "refused": srch.get("refused"),
+        "provider": (srch.get("consent") or {}).get("provider"),
+        "max_searches": (srch.get("consent") or {}).get("max_searches"),
+        "calls": srch.get("calls") or 0, "cost": srch.get("cost") or 0.0, "unit": srch.get("unit"),
+        "unfetched_leads": srch.get("unfetched_leads") or 0,
+        "queries": [{"query": r["query"], "origin": r.get("origin"), "status": r.get("status"),
+                     "billing_outcome": r.get("billing_outcome"), "sources": len(r.get("source_refs") or [])}
+                    for r in audit if r.get("query")],
+        "refused_queries": sum(1 for r in audit if r.get("status") == "REFUSED"),
     }

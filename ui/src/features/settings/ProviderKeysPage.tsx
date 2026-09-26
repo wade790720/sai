@@ -3,7 +3,13 @@ import { Link, useSearchParams } from 'react-router-dom'
 import { Activity, ArrowLeft, Cpu, Globe2 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { LanguageSwitcher } from '../../i18n/LanguageSwitcher'
-import { runtimeReadNowSettings, runtimeSetReadNowSettings } from '../../lib/runtimeApi'
+import {
+  runtimeReadNowSettings,
+  runtimeSearchStatus,
+  runtimeSetReadNowSettings,
+  runtimeSetSearchPermission,
+  type SearchStatus,
+} from '../../lib/runtimeApi'
 import { ProviderControl } from './ProviderControl'
 import { RuntimeControl } from './RuntimeControl'
 import './settings.css'
@@ -78,6 +84,85 @@ function YoutubeTranscriptSetting() {
   )
 }
 
+/**
+ * LIVING-004C: may this Workspace use web search at all? Permission only —
+ * each research run still needs its own explicit choice, and the key stays on
+ * the server. The switch never shows or accepts a credential.
+ */
+function WebSearchSetting() {
+  const { t } = useTranslation('common')
+  const [st, setSt] = useState<SearchStatus | null>(null)
+  const [busy, setBusy] = useState(false)
+  const [err, setErr] = useState<string | null>(null)
+
+  useEffect(() => {
+    runtimeSearchStatus()
+      .then(setSt)
+      .catch(() => setErr(t('settings.webSearch.unavailable')))
+  }, [t])
+
+  const toggle = async () => {
+    if (!st) return
+    setBusy(true)
+    setErr(null)
+    try {
+      setSt(await runtimeSetSearchPermission(!st.workspace_allowed))
+    } catch {
+      setErr(t('settings.webSearch.saveFailed'))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const on = st?.workspace_allowed ?? null
+  const unit = st ? t(`settings.webSearch.unit.${st.budget_unit}`, { defaultValue: st.budget_unit }) : ''
+  const blockers = st
+    ? [
+        !st.enabled && t('settings.webSearch.notEnabled'),
+        !st.key_configured && t('settings.webSearch.noKey', { keyEnv: st.key_env }),
+        !st.reading_enabled && t('settings.webSearch.noReading'),
+      ].filter(Boolean)
+    : []
+  return (
+    <section className="sai-settings__language" aria-labelledby="sai-settings-websearch-title">
+      <div>
+        <h2 id="sai-settings-websearch-title">{t('settings.webSearch.title')}</h2>
+        <p>{t('settings.webSearch.hint')}</p>
+        {st && (
+          <p>
+            {t('settings.webSearch.terms', {
+              provider: t(`settings.webSearch.providerName.${st.provider}`, { defaultValue: st.provider }),
+              n: st.max_searches_per_run,
+              budget: +st.monthly_budget.toFixed(3),
+              spent: +st.spent_this_month.toFixed(3),
+              unit,
+            })}
+          </p>
+        )}
+        {st?.provider === 'tavily' && <p>{t('settings.webSearch.retentionTavily')}</p>}
+        {blockers.map((b) => <p key={String(b)}>{b}</p>)}
+        {err && <p role="alert">{err}</p>}
+      </div>
+      <button
+        type="button"
+        className={`sai-engine-switch ${on ? 'is-on' : 'is-off'}`}
+        role="switch"
+        aria-checked={Boolean(on)}
+        aria-labelledby="sai-settings-websearch-title"
+        disabled={busy || on === null}
+        onClick={() => void toggle()}
+      >
+        <span className="sai-engine-switch__track" aria-hidden>
+          <span className="sai-engine-switch__thumb" />
+        </span>
+        <span className="sai-engine-switch__label">
+          {on === null ? '…' : t(on ? 'settings.webSearch.on' : 'settings.webSearch.off')}
+        </span>
+      </button>
+    </section>
+  )
+}
+
 /** Local settings navigation; provider keys remain inside their engine drawer. */
 export function ProviderKeysPage() {
   const { t } = useTranslation('common')
@@ -138,6 +223,7 @@ export function ProviderKeysPage() {
             </section>
           )}
           {active === 'general' && <YoutubeTranscriptSetting />}
+          {active === 'general' && <WebSearchSetting />}
 
           {active === 'engines' && <ProviderControl refreshToken={epoch} />}
           {active === 'runtime' && (

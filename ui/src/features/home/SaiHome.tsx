@@ -31,6 +31,7 @@ import { getRuntimeReachability } from '../../lib/runtimeConnection'
 import { ConversationComposer } from './ConversationComposer'
 import { classifySendFailure, pendingSend, type PendingSend } from './attachments/model'
 import { AttachmentsProvider, useAttachmentsState } from './attachments/useAttachments'
+import { runtimeSearchStatus, type SearchStatus } from '../../lib/runtimeApi'
 import { ResearchProvider } from './ResearchPanel'
 import { ConversationSurface } from './ConversationSurface'
 import type { ConversationMode } from './conversationMode'
@@ -95,6 +96,7 @@ const chatOpts = (sent: PendingSend) => ({
   vision_consent: sent.consent,
   client_turn_id: sent.key,
   research_mode: sent.research || undefined,
+  search_consent: sent.search ?? undefined,
 })
 
 /** Same id, same payload: the runtime can only replay the saved answer and
@@ -233,6 +235,19 @@ export function SaiHome() {
   // LIVING-004B (I3): the one-shot Research switch and the send it applies to.
   const [researchArmed, setResearchArmed] = useState(false)
   const [researchKey, setResearchKey] = useState<string | null>(null)
+  // LIVING-004C: the per-run web-search choice (separate from starting research).
+  const [searchChoice, setSearchChoice] = useState<'existing' | 'web'>('existing')
+  const [searchStatus, setSearchStatus] = useState<SearchStatus | null>(null)
+  useEffect(() => {
+    if (!researchArmed) return
+    let alive = true
+    runtimeSearchStatus()
+      .then((s) => alive && setSearchStatus(s))
+      .catch(() => alive && setSearchStatus(null))
+    return () => {
+      alive = false
+    }
+  }, [researchArmed])
 
   const submit = useCallback(async () => {
     let text = input.trim()
@@ -246,12 +261,21 @@ export function SaiHome() {
     // research turn (same client_turn_id), even though the switch is already OFF.
     const prev = lastSend.current
     const research = researchArmed || Boolean(prev?.research && prev.text === text && prev.threadId === threadId)
-    const sent = pendingSend(lastSend.current, { text, threadId, attachmentIds, consent, research })
+    // The grant is explicit and only for this send; a resend of the same text keeps it.
+    const search =
+      researchArmed && searchChoice === 'web' && searchStatus?.available
+        ? { granted: true as const, provider: searchStatus.provider, egress_host: searchStatus.egress_host,
+            max_searches: searchStatus.max_searches_per_run }
+        : !researchArmed && prev?.search && prev.text === text && prev.threadId === threadId
+          ? prev.search
+          : null
+    const sent = pendingSend(lastSend.current, { text, threadId, attachmentIds, consent, research, search })
     lastSend.current = sent
     setResearchKey(sent.key)
     // LIVING-004B.1: consumed by this send — the switch shows OFF at once, and a
     // retry keeps the flag through `sent.research`, not through the switch.
     setResearchArmed(false)
+    setSearchChoice('existing')
     const sentAttachments = attachments.chips
       .filter((c) => c.status === 'uploaded' && c.receipt)
       .map((c) => ({ attachment_id: c.receipt!.attachment_id, display_name: c.receipt!.display_name, kind: c.receipt!.kind, size: c.receipt!.size }))
@@ -377,7 +401,7 @@ export function SaiHome() {
       // ownership already reset it synchronously.
       if (lifecycle.settle(owned)) setReasoning(false)
     }
-  }, [input, reasoning, threadId, refreshThreads, lifecycle, t, beginCircuit, completeCircuit, clearCircuit, attachments, researchArmed])
+  }, [input, reasoning, threadId, refreshThreads, lifecycle, t, beginCircuit, completeCircuit, clearCircuit, attachments, researchArmed, searchChoice, searchStatus])
   useEffect(() => {
     submitRef.current = () => void submit()
   }, [submit])
@@ -532,7 +556,16 @@ export function SaiHome() {
 
   return (
     <AttachmentsProvider value={attachments}>
-    <ResearchProvider value={{ armed: researchArmed, setArmed: setResearchArmed, activeKey: researchKey }}>
+    <ResearchProvider
+      value={{
+        armed: researchArmed,
+        setArmed: setResearchArmed,
+        activeKey: researchKey,
+        searchChoice,
+        setSearchChoice,
+        searchStatus,
+      }}
+    >
     <div className="sai-home">
       <nav className="sai-home__rail" aria-label={t('nav.label')}>
         {NAV.map(({ to, icon: Icon, key }) => {

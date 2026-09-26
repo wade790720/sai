@@ -1,0 +1,418 @@
+"""LIVING-004C Phase B — governed search inside ResearchRun (MOCK provider only).
+
+The owner-approved rules (ADR-054), end to end through SaiCore: separate
+per-run consent, Workspace permission, the Query Gateway on exact outbound
+text, a total per-run cap, a local monthly search budget kept apart from model
+usage, transient Brave leads that become Sources only when Sai fetches them
+itself, and truthful audit. No network, no key, no paid call.
+"""
+
+from __future__ import annotations
+
+import json
+import threading
+import time
+from pathlib import Path
+from typing import Any
+
+import pytest
+
+from sai.connectors.web.fetch import FetchError
+from sai.runtime import research as R
+from sai.runtime import search as S
+from sai.runtime.core import SaiCore
+from sai.runtime.read_now import ReadNowService, ReadNowStore
+from sai.runtime.research import ResearchStore
+from sai.runtime.search import SearchBudget
+from sai.models.schema import ModelResponse
+from tests.test_living_004b import TEXTS, FakeFetcher, _chat, _runs
+from tests.test_living_004b import Scripted as _Scripted
+
+
+class Scripted(_Scripted):
+    """Also answers the privacy-gate grounding check: ALLOW every candidate."""
+
+    def generate_request(self, request, **kw):
+        if (request.metadata or {}).get("research_stage") == "query_check":
+            self.calls.append(("query_check", request.prompt, request.system))
+            n = sum(1 for line in request.prompt.splitlines() if line[:1] == "Q" and line[1:2].isdigit())
+            return ModelResponse(text=json.dumps({"verdicts": ["ALLOW"] * n}), provider="fake", model="fake-1")
+        return super().generate_request(request, **kw)
+
+WS = "workspace.local-default"
+CFG = S.config_for("brave", enabled=True)
+GRANT = {"granted": True, "provider": "brave", "egress_host": "api.search.brave.com", "max_searches": 5}
+LEAD_A, LEAD_B, LEAD_DEAD = "https://lead-a.example/jev", "https://lead-b.example/vector", "https://unfetched-sentinel.example/x"
+PAGES = {**TEXTS,
+         LEAD_A: ("Lead A", "Japanese encephalitis virus spreads through Culex mosquitoes in rice fields."),
+         LEAD_B: ("Lead B", "Pigs are amplifying hosts for Japanese encephalitis virus.")}
+Q1 = {"query": "Japanese encephalitis transmission", "origin": "NORMALIZED"}
+Q2 = {"query": "JEV Culex vector", "origin": "RESEARCH_DERIVED"}  # "vector" is not the person's word
+
+
+class FakeBrave(S.MockSearchAdapter):
+    provider, egress_host = "brave", "api.search.brave.com"
+
+
+def _plan(*queries: dict) -> dict:
+    return {"research_question": "q", "subquestions": [], "claims_to_examine": [], "search_queries": list(queries)}
+
+
+def _core(tmp_path: Path, *, router=None, brave=None, fetcher=None, permit: bool = True, config=None,
+          reading: bool = True, persist_readnow: bool = False, budget=None, **kw) -> SaiCore:
+    core = SaiCore(router=router or Scripted(plan=_plan(Q1, Q2), answer="Found [S1]."), prefer_mock=False,
+                   development_mode=False, growth_enabled=kw.pop("growth_enabled", False),
+                   research_store=ResearchStore(persist=True, persist_dir=tmp_path / "research"),
+                   read_now=ReadNowService(enabled=reading, fetcher=fetcher or FakeFetcher(PAGES),
+                                           store=ReadNowStore(persist=persist_readnow, root=tmp_path / "readnow")),
+                   search_adapter=brave if brave is not None else FakeBrave({Q1["query"]: [LEAD_A], Q2["query"]: [LEAD_B]}),
+                   search_config=config or CFG,
+                   search_budget=budget or SearchBudget(tmp_path / "budget.jsonl", monthly_limit=5.0,
+                                                        cost_per_search=0.005), **kw)
+    if permit:
+        core.router.settings.update_research_search(workspace_id=core.workspace_id, allowed=True)
+    return core
+
+
+def _go(core, text="幫我研究 日本腦炎 JEV Culex", key="k-srch-0001", consent=GRANT, **meta):
+    if consent is not None:
+        meta["_search_consent"] = consent
+    return _chat(core, text, key, **meta)
+
+
+def _run(core) -> dict:
+    [run] = _runs(core)
+    return run
+
+
+# ------------------------------------------------------------------ 1-3 consent and scope
+
+
+def test_1_research_without_search_consent_makes_zero_search_calls(tmp_path: Path) -> None:
+    brave, router = FakeBrave(), Scripted(plan=_plan(Q1))
+    core = _core(tmp_path, brave=brave, router=router)
+    _go(core, consent=None)
+    run = _run(core)
+    assert brave.queries == [] and run["usage"]["search_calls"] == 0 and run["search"]["requested"] is False
+    assert "search_queries" not in next(s for st, _, s in router.calls if st == "plan")  # never asked for queries
+    assert "NO_SEARCH" in run["limitations"]
+
+
+def test_2_consent_without_a_research_trigger_does_nothing(tmp_path: Path) -> None:
+    brave = FakeBrave()
+    core = _core(tmp_path, brave=brave)
+    _go(core, text="日本腦炎 JEV Culex", key="k-srch-noresearch")  # no instruction, no switch
+    assert _runs(core) == [] and brave.queries == []
+
+
+@pytest.mark.parametrize("setup,reason", [
+    (dict(config={**CFG, "enabled": False}), "SEARCH_DISABLED"),
+    (dict(permit=False), "WORKSPACE_NOT_PERMITTED"),
+    (dict(reading=False), "READING_DISABLED"),
+])
+def test_3a_search_needs_config_permission_and_reading(tmp_path: Path, setup: dict, reason: str) -> None:
+    brave = FakeBrave()
+    core = _core(tmp_path, brave=brave, **setup)
+    _go(core)
+    run = _run(core)
+    assert brave.queries == [] and run["search"]["refused"] == reason and run["search"]["consent"] is None
+    assert "SEARCH_NOT_AVAILABLE" in run["limitations"]
+
+
+def test_3b_missing_key_or_wrong_route_is_no_search(tmp_path: Path) -> None:
+    class NoKey(FakeBrave):
+        def configured(self) -> bool:
+            return False
+
+    core = _core(tmp_path, brave=NoKey())
+    _go(core, key="k-srch-nokey")
+    assert _run(core)["search"]["refused"] == "NOT_CONFIGURED"
+    core2 = _core(tmp_path / "b", brave=FakeBrave())
+    _go(core2, key="k-srch-route", consent={**GRANT, "egress_host": "evil.example"})
+    assert _run(core2)["search"]["refused"] == "CONSENT_INVALID"
+
+
+def test_3c_approved_search_runs_within_scope_and_run_budget(tmp_path: Path) -> None:
+    many = [{"query": f"JEV Culex study {i}", "origin": "RESEARCH_DERIVED"} for i in range(7)]
+    brave = FakeBrave({Q1["query"]: [LEAD_A]})
+    core = _core(tmp_path, brave=brave, router=Scripted(plan=_plan(Q1, *many), answer="Found [S1]."))
+    resp, _ = _go(core)
+    run = _run(core)
+    assert len(brave.queries) == 5 and run["usage"]["search_calls"] == 5 and run["search"]["calls"] == 5
+    assert run["search"]["consent"]["provider"] == "brave" and run["search"]["consent"]["max_searches"] == 5
+    [src] = [s for s in run["sources"] if s.get("acquisition_mode") == "SEARCH_DISCOVERY"]
+    assert src["state"] == "ACQUIRED_CURRENT_RUN" and src["cite_id"] == "S1" and src["url"] == LEAD_A
+    assert [c["cite_id"] for c in resp.metadata["citations"]] == ["S1"]
+    executed = [r for r in run["search"]["audit"] if r["query"]]
+    assert [r["query"] for r in executed][0] == Q1["query"] and executed[0]["source_refs"]
+    assert run["search"]["cost"] == pytest.approx(0.025)
+    assert run["usage"]["model_calls"] <= R.BUDGET["max_model_calls"]  # incl. one grounding check
+    assert "SEARCH_LEADS_ONLY" in run["limitations"] and "NO_SEARCH" not in run["limitations"]
+
+
+# ------------------------------------------------------------------ 4-6 replay, cancel, failure
+
+
+def test_4_same_turn_retry_repeats_no_search(tmp_path: Path) -> None:
+    brave = FakeBrave({Q1["query"]: [LEAD_A]})
+    core = _core(tmp_path, brave=brave)
+    _, thread = _go(core)
+    n = len(brave.queries)
+    again, _ = _go(core, thread=thread["id"])
+    assert again.metadata["turn"]["replayed"] and len(brave.queries) == n and len(_runs(core)) == 1
+    assert core.search_budget.spent() == pytest.approx(0.005 * n)
+
+
+def test_5a_cancel_during_search_starts_no_new_search(tmp_path: Path) -> None:
+    holder: dict[str, Any] = {}
+    brave = FakeBrave({Q1["query"]: [LEAD_A]}, on_search=lambda q: holder["core"].research_cancel(
+        client_turn_id="k-srch-cancel"))
+    core = _core(tmp_path, brave=brave)
+    holder["core"] = core
+    fetcher_calls_before = 0
+    _go(core, key="k-srch-cancel")
+    run = _run(core)
+    assert brave.queries == [Q1["query"]] and run["state"] == "CANCELLED"
+    assert not [s for s in run["sources"] if s.get("acquisition_mode") == "SEARCH_DISCOVERY"]
+    assert fetcher_calls_before == 0
+
+
+def test_5b_deadline_abandons_a_slow_search_and_bills_unknown(tmp_path: Path, monkeypatch) -> None:
+    monkeypatch.setitem(R.BUDGET, "max_seconds", 0.4)
+    gate = threading.Event()
+    brave = FakeBrave({Q1["query"]: [LEAD_A]}, on_search=lambda q: gate.wait(10))
+    core = _core(tmp_path, brave=brave)
+    try:
+        resp, _ = _go(core, key="k-srch-slow")
+        run = _run(core)
+        assert run["state"] == "TIMED_OUT" and len(brave.queries) == 1
+        [row] = [r for r in run["search"]["audit"] if r["query"]]
+        assert row["status"] == "ABANDONED" and row["billing_outcome"] == "UNKNOWN"
+        assert core.search_budget.spent() == pytest.approx(0.005)
+    finally:
+        gate.set()
+    time.sleep(0.3)
+    assert _run(core) == run  # the late result changes nothing
+    assert resp.metadata["citations"] == []
+
+
+def test_6_provider_failure_is_truthful_partial(tmp_path: Path) -> None:
+    core = _core(tmp_path, brave=FakeBrave(fail="unavailable"))
+    resp, _ = _go(core, text="幫我研究 日本腦炎 JEV Culex https://alpha.example/jev", key="k-srch-fail")
+    run = _run(core)
+    assert run["state"] == "PARTIAL" and run["stop_reason"] == "SEARCH_FAILURE"
+    assert {r["status"] for r in run["search"]["audit"] if r["query"]} == {"ERROR"}
+    assert [c["cite_id"] for c in resp.metadata["citations"]] == ["S1"]  # the person's own link still works
+    assert "SEARCH_FAILED" in run["limitations"]
+
+
+# ------------------------------------------------------------------ 7-8 leads are not evidence
+
+
+def test_7_search_results_cite_nothing_without_governed_inclusion(tmp_path: Path) -> None:
+    fetcher = FakeFetcher(PAGES, errors={LEAD_DEAD: FetchError("HTTP_ERROR", "404")})
+    brave = FakeBrave({Q1["query"]: [LEAD_DEAD]})
+    core = _core(tmp_path, brave=brave, fetcher=fetcher, router=Scripted(plan=_plan(Q1), answer="Claim [S1] [S2]."),
+                 persist_readnow=True)
+    resp, _ = _go(core, key="k-srch-dead")
+    run = _run(core)
+    assert resp.metadata["citations"] == [] and run["search"]["unfetched_leads"] == 1
+    assert not [s for s in run["sources"] if s.get("acquisition_mode") == "SEARCH_DISCOVERY"]
+
+
+def test_8_historical_ids_are_never_current_evidence(tmp_path: Path) -> None:
+    core = _core(tmp_path, router=Scripted(plan=_plan(Q1), answer="Old [S1]."))
+    _, thread = _go(core, key="k-srch-old")
+    old = _run(core)
+    core.search_adapter = FakeBrave()  # the second run finds nothing
+    resp, _ = _go(core, text="幫我研究 日本腦炎 再看一次", key="k-srch-new", thread=thread["id"],
+                  research_references=[old["research_run_id"]])
+    assert resp.metadata["citations"] == []
+
+
+# ------------------------------------------------------------------ 9 privacy boundary
+
+
+def test_9_private_or_sensitive_terms_never_leave(tmp_path: Path) -> None:
+    from tests.test_living_004b1 import CONV_RUN
+    from sai.cognition.candidates import KnowledgeCandidateStore
+    from sai.cognition.capabilities import CognitivePlane
+    from sai.cognition.growth import GrowthEventStore
+    from sai.cognition.universe import UniverseRef
+    from sai.runtime.growth_service import GrowthService
+
+    cands = KnowledgeCandidateStore(persist=True, persist_dir=tmp_path / "cand")
+    grow = GrowthEventStore(persist=True, persist_dir=tmp_path / "grow")
+    CognitivePlane(UniverseRef.for_workspace(WS), candidates=cands, growth=grow, run_id=CONV_RUN).propose_concept(
+        canonical_name="Nightjar protocol", provenance={"origin": "USER_STATEMENT", "run_id": CONV_RUN})
+    svc = GrowthService(workspace_id=WS, candidates=cands, growth=grow, enabled=True)
+    bad = [{"query": "JEV Kaohsiung marathon", "origin": "RESEARCH_DERIVED"},     # Personal Context
+           {"query": "JEV Heronfield clinic", "origin": "NORMALIZED"},            # Memory
+           {"query": "JEV Nightjar protocol", "origin": "RESEARCH_DERIVED"},      # saved Candidate
+           {"query": "JEV Tainan dengue", "origin": "RESEARCH_DERIVED"},          # a past ResearchRun
+           {"query": "JEV sk-ant-api03-" + "A" * 40, "origin": "USER_ORIGIN"},    # secret
+           {"query": "JEV wade@example.com", "origin": "USER_ORIGIN"},            # email
+           {"query": "JEV Culex", "origin": "SOMETHING"}]                         # no allowed origin
+    brave = FakeBrave()
+    core = _core(tmp_path, brave=brave, router=Scripted(plan=_plan(*bad, Q1)), growth=svc)
+    core.personal_context.create(category="GOAL", title="Kaohsiung marathon", content="Training for Kaohsiung marathon",
+                                 origin="DECLARED", workspace_id=WS)
+    from sai.runtime.memory import MemoryRecord
+
+    core.memory.append(MemoryRecord(kind="CASE", title="Heronfield clinic", content="Prefers Heronfield clinic",
+                                    workspace_id=WS))
+    core.research.store.save({"research_run_id": "rr_0000000000aa", "workspace_id": WS, "state": "COMPLETED",
+                              "request": "Tainan dengue outbreak 2024", "sources": []})
+    _go(core, key="k-srch-priv")
+    run = next(r for r in _runs(core) if r["client_turn_id"] == "k-srch-priv")
+    assert brave.queries == [Q1["query"]]  # only the clean translation left Sai
+    refused = [r["error_code"] for r in run["search"]["audit"] if r["status"] == "REFUSED"]
+    assert refused.count("GATEWAY_PRIVATE_TERM") >= 3 and "GATEWAY_SECRET" in refused
+    assert "GATEWAY_PERSONAL_DATA" in refused and "GATEWAY_BAD_ORIGIN" in refused
+    blob = json.dumps(run, ensure_ascii=False)
+    for word in ("Kaohsiung", "Nightjar", "Tainan", "wade@example.com", "sk-ant-api03"):
+        assert word not in blob.replace("Tainan dengue outbreak 2024", ""), word
+
+
+def test_9b_attachment_body_terms_never_leave(tmp_path: Path) -> None:
+    from tests.isolation import FakeVision, isolated_core, use_vision
+    from tests.test_runtime_chat_003b import up
+
+    brave = FakeBrave()
+    core = isolated_core(tmp_path, vision=FakeVision(), research_store=ResearchStore(persist=False),
+                         read_now=ReadNowService(fetcher=FakeFetcher(PAGES), store=ReadNowStore(persist=False)),
+                         search_adapter=brave, search_config=CFG,
+                         search_budget=SearchBudget(None, monthly_limit=5, cost_per_search=0.005))
+    core.router.settings.update_research_search(workspace_id=core.workspace_id, allowed=True)
+    core.router = Scripted(plan=_plan({"query": "JEV Zorblatt diagnosis", "origin": "RESEARCH_DERIVED"}, Q1))
+    use_vision(core, FakeVision())
+    core.router.settings.update_research_search(workspace_id=core.workspace_id, allowed=True)
+    rec = up(core.attachments, "Patient Zorblatt has fever and headache.".encode(), "notes.txt")
+    from sai.runtime.schema import SaiRequest
+
+    core.handle(SaiRequest(input="幫我研究 日本腦炎", metadata={"attachments": [rec.summary()], "_research_mode": True,
+                                                              "_client_turn_id": "k-srch-att",
+                                                              "_search_consent": GRANT}))
+    assert brave.queries == [Q1["query"]]
+
+
+# ------------------------------------------------------------------ 10-12 reading, ADR-049, accounting
+
+
+def test_10_reading_disabled_blocks_urls_and_search_regardless_of_consent(tmp_path: Path) -> None:
+    brave, fetcher = FakeBrave({Q1["query"]: [LEAD_A]}), FakeFetcher(PAGES)
+    core = _core(tmp_path, brave=brave, fetcher=fetcher, reading=False)
+    resp, _ = _go(core, text="幫我研究 JEV https://alpha.example/jev", key="k-srch-noread")
+    assert brave.queries == [] and fetcher.calls == [] and resp.metadata["citations"] == []
+
+
+def test_11_adr049_route_consent_still_holds_with_search(tmp_path: Path) -> None:
+    from tests.isolation import FakeVision, isolated_core
+    from tests.test_runtime_chat_003b import up
+    from tests.test_runtime_chat_003c import image
+    from sai.runtime.schema import SaiRequest
+
+    fake = FakeVision()
+    core = isolated_core(tmp_path, vision=fake, research_store=ResearchStore(persist=False),
+                         read_now=ReadNowService(fetcher=FakeFetcher(PAGES), store=ReadNowStore(persist=False)),
+                         search_adapter=FakeBrave(), search_config=CFG,
+                         search_budget=SearchBudget(None, monthly_limit=5, cost_per_search=0.005))
+    rec = up(core.attachments, image(), "s.png")
+    resp = core.handle(SaiRequest(input="幫我研究這張圖", metadata={"attachments": [rec.summary()],
+                                                                  "_search_consent": GRANT}))
+    assert resp.metadata["attachment_reads"][0]["failure_code"] == "VISION_CONSENT_REQUIRED" and fake.calls == []
+
+
+def test_12_search_spend_is_separate_from_model_usage(tmp_path: Path) -> None:
+    core = _core(tmp_path, brave=FakeBrave({Q1["query"]: [LEAD_A], Q2["query"]: [LEAD_B]}))
+    _go(core, key="k-srch-acct")
+    run = _run(core)
+    assert run["usage"]["search_calls"] == 2 and run["search"]["cost"] == pytest.approx(0.01)
+    assert "cost" not in json.dumps(run["model_usage_refs"])  # search spend never in model usage
+    assert core.search_budget.spent() == pytest.approx(0.01)
+    assert all(r.get("outcome") for r in run["model_usage_refs"])
+
+
+def test_monthly_ceiling_stops_search_before_sending(tmp_path: Path) -> None:
+    brave = FakeBrave({Q1["query"]: [LEAD_A]})
+    core = _core(tmp_path, brave=brave, budget=SearchBudget(tmp_path / "b.jsonl", monthly_limit=0.004,
+                                                             cost_per_search=0.005))
+    _go(core, key="k-srch-broke")
+    assert brave.queries == [] and _run(core)["search"]["refused"] == "MONTHLY_BUDGET"
+
+
+# ------------------------------------------------------------------ storage policy (Brave §3(b))
+
+
+def test_unfetched_leads_titles_and_ranks_are_never_persisted(tmp_path: Path) -> None:
+    import os
+
+    fetcher = FakeFetcher(PAGES, errors={LEAD_DEAD: FetchError("HTTP_ERROR", "404")})
+    brave = FakeBrave({Q1["query"]: [LEAD_DEAD, LEAD_A]})
+    core = _core(tmp_path, brave=brave, fetcher=fetcher, router=Scripted(plan=_plan(Q1)), persist_readnow=True,
+                 persist_events=True, persist_conversations=True)
+    _go(core, key="k-srch-store")
+    roots = [tmp_path, Path(os.environ["SAI_ROOT"])]
+    blob = "".join(f.read_text("utf-8", errors="ignore") for r in roots for f in r.rglob("*") if f.is_file())
+    assert "unfetched-sentinel" not in blob  # a Brave result URL Sai never fetched
+    assert LEAD_A in blob  # the page Sai fetched itself is a Source
+    assert '"rank"' not in blob
+
+
+# ------------------------------------------------------------------ HTTP
+
+
+def test_http_consent_sanitizing_and_settings(monkeypatch, tmp_path: Path) -> None:
+    from http.server import ThreadingHTTPServer
+    import urllib.request
+
+    from sai.runtime import server as server_module
+    from tests.test_runtime_settings_002 import _post
+
+    brave = FakeBrave({Q1["query"]: [LEAD_A]})
+    core = _core(tmp_path, brave=brave, permit=False)
+    monkeypatch.setattr(server_module, "_CORE", core)
+    httpd = ThreadingHTTPServer(("127.0.0.1", 0), server_module.SaiRuntimeHandler)
+    threading.Thread(target=httpd.serve_forever, daemon=True).start()
+    base = f"http://127.0.0.1:{httpd.server_address[1]}"
+    h = {"Origin": "http://localhost:5173"}
+    try:
+        view = json.loads(urllib.request.urlopen(urllib.request.Request(f"{base}/v1/settings/research-search",
+                                                                        headers=h), timeout=10).read())
+        assert view["workspace_allowed"] is False and view["available"] is False
+        # the variable NAME is shown so the owner knows where the key goes; no key value ever is
+        assert view["key_env"] == "BRAVE_SEARCH_API_KEY" and not any(
+            str(v).startswith(("tvly-", "sk-", "BSA")) for v in view.values())
+        assert _post(f"{base}/v1/settings/research-search", {"workspace_allowed": True}, origin="https://evil.example")[0] == 403
+        status, view = _post(f"{base}/v1/settings/research-search", {"workspace_allowed": True})
+        assert status == 200 and view["workspace_allowed"] is True and view["available"] is True
+        assert view["max_searches_per_run"] == 5 and view["monthly_budget"] == 5.0 and view["budget_unit"] == "usd"
+        # a client cannot smuggle an internal consent; only the top-level field counts
+        _post(f"{base}/v1/chat", {"input": "幫我研究 日本腦炎 JEV Culex", "client_turn_id": "k-http-srch-1",
+                                  "metadata": {"_search_consent": GRANT, "search_consent": GRANT}})
+        assert brave.queries == []
+        status, body = _post(f"{base}/v1/chat", {"input": "幫我研究 日本腦炎 JEV Culex", "client_turn_id": "k-http-srch-2",
+                                                 "search_consent": GRANT})
+        assert status == 200 and brave.queries and body["response"]["metadata"]["research"]["search"]["calls"] >= 1
+    finally:
+        httpd.shutdown()
+
+
+# ------------------------------------------------------------------ UI (static)
+
+
+def test_ui_offers_a_separate_per_run_search_choice_in_both_languages() -> None:
+    root = Path(__file__).resolve().parents[1] / "ui" / "src"
+    zh, en = (json.loads((root / "locales" / loc / "home.json").read_text("utf-8"))["research"] for loc in ("zh-TW", "en"))
+    for code in R.SEARCH_REFUSALS:
+        assert code in zh["search"]["refused"] and code in en["search"]["refused"], code
+    for block in ("consent", "status"):
+        assert set(zh["search"][block]) == set(en["search"][block])
+    assert zh["search"]["existing"] == "只用現有資料" and en["search"]["web"] == "Allow web search this run"
+    panel = (root / "features" / "home" / "ResearchPanel.tsx").read_text("utf-8")
+    assert 'role="radiogroup"' in panel and "searchStatus?.available" in panel
+    home = (root / "features" / "home" / "SaiHome.tsx").read_text("utf-8")
+    assert "search_consent: sent.search" in home and "setSearchChoice('existing')" in home  # consumed at send
+    common = [json.loads((root / "locales" / loc / "common.json").read_text("utf-8"))["settings"]["webSearch"]
+              for loc in ("zh-TW", "en")]
+    assert set(common[0]) == set(common[1])

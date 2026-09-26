@@ -44,7 +44,7 @@ class RuntimeEventType(str, Enum):
     IMAGE_EXTRACT_STARTED = "image.extract.started"
     IMAGE_EXTRACT_COMPLETED = "image.extract.completed"
     IMAGE_EXTRACT_FAILED = "image.extract.failed"
-    # LIVING-004B: a research run's REAL stages only (no search exists).
+    # LIVING-004B: a research run's REAL stages only.
     RESEARCH_STARTED = "research.started"
     RESEARCH_PLAN_COMPLETED = "research.plan.completed"
     RESEARCH_SOURCE_ACQUIRE_STARTED = "research.source.acquire.started"
@@ -57,6 +57,10 @@ class RuntimeEventType(str, Enum):
     RESEARCH_CANCELLED = "research.cancelled"
     RESEARCH_TIMED_OUT = "research.timed_out"
     RESEARCH_FAILED = "research.failed"
+    # LIVING-004C: counts, status and provider only — never the query text
+    RESEARCH_SEARCH_COMPLETED = "research.search.completed"
+    RESEARCH_SEARCH_FAILED = "research.search.failed"
+    RESEARCH_SEARCH_REFUSED = "research.search.refused"
 
 
 @dataclass

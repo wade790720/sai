@@ -314,7 +314,8 @@
       "PARTIAL": "Partly completed",
       "CANCELLED": "Cancelled",
       "TIMED_OUT": "Timed out",
-      "FAILED": "Failed"
+      "FAILED": "Failed",
+      "SEARCHING": "Searching the web"
     },
     "source": {
       "ACQUIRED_CURRENT_RUN": "Read in this run",
@@ -332,7 +333,8 @@
       "UNSUPPORTED_CONTENT": "Unsupported content",
       "MODEL_FAILURE": "The model gave no usable result",
       "RUNTIME_RESTART": "Stopped when Sai restarted",
-      "COMPLETED": "Completed"
+      "COMPLETED": "Completed",
+      "SEARCH_FAILURE": "Web search failed"
     },
     "progress": "{{done}} of {{total}} sources handled",
     "noSources": "No sources were read in this research.",
@@ -343,7 +345,10 @@
       "NO_SEARCH": "This version of Sai does not search the web: only your links and your activated knowledge were used.",
       "PDF_UNSUPPORTED": "PDF links can't be read yet.",
       "CACHE_REINCLUDED": "Some material was re-included from an earlier run's stored copy; it was not re-read.",
-      "INFLIGHT_ABANDONED": "A call still running at the time limit was abandoned; its result was not used."
+      "INFLIGHT_ABANDONED": "A call still running at the time limit was abandoned; its result was not used.",
+      "SEARCH_LEADS_ONLY": "With your consent this research used web search; results were only leads — only pages Sai read itself are sources.",
+      "SEARCH_NOT_AVAILABLE": "You asked for web search, but it couldn't be used this time; no query was sent.",
+      "SEARCH_FAILED": "Some web searches failed; the answer rests only on what was read."
     },
     "failure": {
       "TIMEOUT": "Timed out",
@@ -389,6 +394,48 @@
       "INSUFFICIENT": "Sources only mention it; not enough to judge",
       "QUOTE_MISMATCH": "The quote was not found in the source",
       "MODEL_INFERENCE": "No source; Sai's own inference"
+    },
+    "search": {
+      "choiceLabel": "Sources for this research",
+      "existing": "Existing sources only",
+      "web": "Allow web search this run",
+      "consent": {
+        "provider": "Search service: {{provider}}",
+        "scope": "Scope: only the question in this message",
+        "leaves": "Sent: search terms made from your question (possibly translated or split into sub-questions); the search service also sees Sai's network address",
+        "never": "Never sent: your personal context, memory, other knowledge, past research, attachment contents or any key",
+        "max": "At most {{n}} searches, about {{cost}} {{unit}} or less",
+        "duration": "This research only; you choose again for the next message",
+        "retentionTavily": "Tavily's terms let it keep and use queries to improve its models (Tavily Terms §6.5); Sai sends only queries that pass its checks"
+      },
+      "found": "Found by web search, read by Sai",
+      "summary": "Web search {{n}}× · {{cost}} {{unit}}",
+      "blocked": "{{n}} queries blocked before sending",
+      "unfetched": "{{n}} results could not be read (not kept)",
+      "sources": "{{n}} sources",
+      "status": {
+        "OK": "done",
+        "EMPTY": "no results",
+        "ERROR": "failed",
+        "ABANDONED": "abandoned at the time limit (may still be billed)"
+      },
+      "refused": {
+        "SEARCH_DISABLED": "Web search is not enabled, so nothing was searched.",
+        "WORKSPACE_NOT_PERMITTED": "This workspace doesn't allow web search yet, so nothing was searched.",
+        "READING_DISABLED": "Link reading is off, so nothing was searched.",
+        "NOT_CONFIGURED": "There's no search key on the server, so nothing was searched.",
+        "CONSENT_INVALID": "The search permission didn't match the current setup, so nothing was searched.",
+        "MONTHLY_BUDGET": "This month's search limit is reached, so nothing was searched.",
+        "OTHER": "Nothing was searched this time."
+      },
+      "unit": {
+        "credits": "credits",
+        "usd": "USD"
+      },
+      "providerName": {
+        "tavily": "Tavily",
+        "brave": "Brave Search"
+      }
     }
   }
 }

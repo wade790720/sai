@@ -1713,3 +1713,31 @@
   color: var(--sai-sem-attention);
 }
 
+/* LIVING-004C — per-run web-search choice and consent card */
+.sai-research__search {
+  position: absolute;
+  z-index: 29;
+  bottom: calc(100% + 8px);
+  right: 0;
+  width: min(300px, 80vw);
+  padding: 8px 10px;
+  border: 1px solid var(--sai-hairline);
+  background: var(--sai-surface);
+  font-size: 12px;
+  color: var(--sai-text-secondary);
+}
+
+.sai-research__search-option {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 0;
+  cursor: pointer;
+}
+
+.sai-research__consent {
+  margin: 6px 0 0;
+  padding-left: 16px;
+  color: var(--sai-muted);
+}
+

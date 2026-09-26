@@ -120,6 +120,32 @@ read_now:
   # (MODEL_DERIVED, uses GEMINI_API_KEY quota, can take a minute).
   youtube_model_transcript: true
 
+# LIVING-004C (ADR-054, provider ADR-055): governed web search inside a ResearchRun. OFF by default.
+# Search also needs: this Workspace's permission (Settings > General > Web search),
+# the provider's key in .env / .env.local (never here), link reading on, and the
+# person's explicit "Allow web search this run" choice for each research run.
+research:
+  search:
+    enabled: false
+    provider: tavily               # tavily | brave (the Brave adapter is kept)
+    max_searches_per_run: 5        # total per ResearchRun, retries included
+    results_per_query: 5
+    timeout_seconds: 10
+    providers:
+      tavily:                      # Tavily Researcher (free): 1,000 credits / month (verified 2026-09-27)
+        egress_host: api.tavily.com
+        key_env: TAVILY_API_KEY
+        budget_unit: credits
+        cost_per_search: 1         # basic depth = 1 credit; Sai never asks for advanced (2)
+        monthly_budget: 1000       # LOCAL ceiling in credits, separate from model usage
+        search_depth: basic
+      brave:                       # Brave Search plan: $5 / 1,000 requests (verified 2026-09-26)
+        egress_host: api.search.brave.com
+        key_env: BRAVE_SEARCH_API_KEY
+        budget_unit: usd
+        cost_per_search: 0.005
+        monthly_budget: 5
+
 # WORLD-001E: Personal World live pass. From a completed conversation turn,
 # Sai may write PROVISIONAL Self items (sai.runtime.personal_context),
 # Domain Signals/Candidates (sai.runtime.domain_signal/domain_candidate) and

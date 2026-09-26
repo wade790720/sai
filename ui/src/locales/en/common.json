@@ -30,6 +30,27 @@
       "off": "Off",
       "unavailable": "Can't reach Sai right now, so this setting can't be read.",
       "saveFailed": "That didn't save. Please try again."
+    },
+    "webSearch": {
+      "title": "Web search",
+      "hint": "Let this workspace use web search during research. This is permission only: every research run still needs you to choose \"Allow web search this run\", results are only leads, and Sai cites a page only after reading it itself.",
+      "terms": "Service: {{provider}}. Up to {{n}} searches per research run; monthly limit {{budget}} {{unit}} (counted locally — not a guarantee on the service's side); used this month {{spent}} {{unit}}.",
+      "notEnabled": "Web search is not enabled in the config file (config/sai.yaml research.search.enabled).",
+      "noKey": "There is no key for this service on the server ({{keyEnv}}, in .env.local), so search can't run.",
+      "noReading": "Link reading is off; without it found pages can't be read, so Sai won't search.",
+      "on": "Allowed",
+      "off": "Not allowed",
+      "unavailable": "Can't reach Sai right now, so this setting can't be read.",
+      "saveFailed": "That didn't save. Please try again.",
+      "retentionTavily": "Note: Tavily's terms let it keep and use queries to improve its models (Terms §6.5).",
+      "unit": {
+        "credits": "credits",
+        "usd": "USD"
+      },
+      "providerName": {
+        "tavily": "Tavily",
+        "brave": "Brave Search"
+      }
     }
   },
   "search": {

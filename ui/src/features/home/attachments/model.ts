@@ -187,6 +187,8 @@ export type PendingSend = {
   consent: EgressRoute[] | undefined
   /** LIVING-004B: this send armed the one-shot Research switch. A retry keeps it. */
   research?: boolean
+  /** LIVING-004C: the per-run web-search grant chosen for this send, if any. */
+  search?: { granted: true; provider: string; egress_host: string; max_searches: number } | null
 }
 
 /** The same send again keeps its id; anything the person changed is a new send. */
@@ -200,6 +202,7 @@ export function pendingSend(
     prev.threadId === next.threadId &&
     [...prev.attachmentIds].sort().join() === [...next.attachmentIds].sort().join() &&
     JSON.stringify(prev.consent ?? null) === JSON.stringify(next.consent ?? null) &&
-    Boolean(prev.research) === Boolean(next.research)
+    Boolean(prev.research) === Boolean(next.research) &&
+    JSON.stringify(prev.search ?? null) === JSON.stringify(next.search ?? null)
   return { ...next, key: same ? prev.key : crypto.randomUUID() }
 }

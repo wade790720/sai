@@ -415,7 +415,8 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
     # body say so; routes that carry little (import metadata) get less room.
     _BODY_REQUIRED = frozenset(
         {"/v1/chat", "/chat", "/v1/knowledge/import", "/knowledge/import", "/v1/context", "/context",
-         "/v1/providers/keys", "/providers/keys", "/v1/settings/read-now", "/v1/research/cancel"}
+         "/v1/providers/keys", "/providers/keys", "/v1/settings/read-now", "/v1/research/cancel",
+         "/v1/settings/research-search"}
     )
     _SMALL_BODY = frozenset({"/v1/knowledge/import", "/knowledge/import"})
 
@@ -616,6 +617,9 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
 
         if path == "/v1/settings/read-now":
             self._json(200, _read_now_view(core))
+            return
+        if path == "/v1/settings/research-search":
+            self._json(200, {"ok": True, **core.search_status()})
             return
 
         # LIVING-004B: read-only Research history (states, refs, short quotes — no page text).
@@ -1191,7 +1195,7 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
             # LIVING-004B: internal "_" keys and the research switch are the
             # runtime's, never the client's free-form metadata.
             client_md = {k: v for k, v in dict(data.get("metadata") or {}).items()
-                         if not str(k).startswith("_") and k not in ("research_mode",)}
+                         if not str(k).startswith("_") and k not in ("research_mode", "search_consent")}
             if "research_reinclude" in client_md:
                 client_md["research_reinclude"] = [
                     {"research_run_id": str(r["research_run_id"])[:64], "content_hash": str(r["content_hash"])[:128]}
@@ -1213,6 +1217,16 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
             # I3: the one-shot UI Research switch, for this send only.
             if data.get("research_mode") is True:
                 req.metadata["_research_mode"] = True
+            # LIVING-004C: the per-run web-search grant — top-level only, typed, never inferred.
+            grant = data.get("search_consent")
+            if isinstance(grant, dict):
+                req.metadata["_search_consent"] = {
+                    "granted": grant.get("granted") is True,
+                    "provider": str(grant.get("provider") or "")[:40],
+                    "egress_host": str(grant.get("egress_host") or "")[:120],
+                    "max_searches": grant.get("max_searches") if isinstance(grant.get("max_searches"), int)
+                    and not isinstance(grant.get("max_searches"), bool) else None,
+                }
             # Top-level provider field is a convenience for UI (maps into metadata)
             if data.get("provider") and "provider" not in req.metadata:
                 req.metadata["provider"] = str(data["provider"])
@@ -1293,6 +1307,18 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
         # Confirm / reject are HUMAN decisions. They live on the service the
         # HTTP layer calls for a person, never on CognitivePlane — the model
         # cannot confirm its own proposal (LIVING-003 §21).
+        if path == "/v1/settings/research-search":
+            # LIVING-004C: Workspace permission only (bool). Search also needs config,
+            # a server-side key and a per-run consent; this never touches credentials.
+            try:
+                core.router.settings.update_research_search(workspace_id=core.workspace_id,
+                                                            allowed=data.get("workspace_allowed"))
+            except (ValueError, AttributeError) as exc:
+                self._json(400, {"ok": False, "error": str(exc)})
+                return
+            self._json(200, {"ok": True, **core.search_status()})
+            return
+
         if path == "/v1/research/cancel":
             # LIVING-004B: cooperative, idempotent; a finished run is returned unchanged.
             rec = core.research_cancel(client_turn_id=str(data.get("client_turn_id") or "") or None,

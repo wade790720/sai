@@ -159,6 +159,8 @@ export async function runtimeChat(
     client_turn_id?: string
     /** LIVING-004B (I3): the one-shot Research switch, for this send only. */
     research_mode?: boolean
+    /** LIVING-004C: the per-run web-search grant (the person chose it for this send). */
+    search_consent?: SearchConsentGrant
   },
 ): Promise<RuntimeChatResponse> {
   const metadata = { ...(opts?.metadata || {}) }
@@ -176,6 +178,7 @@ export async function runtimeChat(
       vision_consent: opts?.vision_consent,
       client_turn_id: opts?.client_turn_id,
       research_mode: opts?.research_mode ? true : undefined,
+      search_consent: opts?.search_consent,
       metadata,
     }),
   })
@@ -1027,6 +1030,54 @@ export type ResearchSummary = {
   claims: { claim: string; status: string; cite_ids: string[] }[]
   /** Links / re-included items this run set out to read (for live progress). */
   planned_sources?: number
+  /** LIVING-004C: consent, refusal and every executed query (refused ones never left). */
+  search?: ResearchSearchSummary
+}
+
+export type ResearchSearchSummary = {
+  requested: boolean
+  refused: string | null
+  provider: string | null
+  max_searches: number | null
+  calls: number
+  /** In the provider's own unit (Tavily: credits). */
+  cost: number
+  unit: string | null
+  unfetched_leads: number
+  queries: { query: string; origin: string | null; status: string; billing_outcome: string | null; sources: number }[]
+  refused_queries: number
+}
+
+export type SearchConsentGrant = { granted: true; provider: string; egress_host: string; max_searches: number }
+
+/** LIVING-004C: whether web search can be offered, and on what terms. Never the key. */
+export type SearchStatus = {
+  available: boolean
+  enabled: boolean
+  workspace_allowed: boolean
+  key_configured: boolean
+  reading_enabled: boolean
+  provider: string
+  egress_host: string
+  max_searches_per_run: number
+  /** The provider's own unit — Tavily: 'credits', Brave: 'usd'. Never mixed with model usage. */
+  budget_unit: string
+  cost_per_search: number
+  monthly_budget: number
+  spent_this_month: number
+  /** The server-side variable NAME the key must be in (never the key). */
+  key_env: string
+}
+
+export async function runtimeSearchStatus(): Promise<SearchStatus> {
+  return fetchJson('/v1/settings/research-search')
+}
+
+export async function runtimeSetSearchPermission(allowed: boolean): Promise<SearchStatus> {
+  return fetchJson('/v1/settings/research-search', {
+    method: 'POST',
+    body: JSON.stringify({ workspace_allowed: allowed }),
+  })
 }
 
 export async function runtimeResearchList(limit = 20): Promise<ResearchSummary[]> {

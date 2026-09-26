@@ -44,11 +44,14 @@ class ProviderSettingsStore:
         # RUNTIME-SETTINGS-003: Read-Now preferences share this file (not
         # secrets, same persistence contract); providers never see them.
         self._read_now: dict[str, Any] = {}
+        # LIVING-004C: which Workspaces may use web search (off unless set).
+        self._research_search: dict[str, Any] = {}
         if path is not None and path.is_file():
             try:
                 raw = json.loads(path.read_text(encoding="utf-8"))
                 self._data = {k: dict(v) for k, v in (raw.get("providers") or {}).items()}
                 self._read_now = dict(raw.get("read_now") or {})
+                self._research_search = dict(raw.get("research_search") or {})
                 # RUNTIME-SETTINGS-GROQ-001: "llama4" became "groq". Only the
                 # on/off choice carries over — its model was the retired one.
                 old = self._data.pop("llama4", None)
@@ -68,6 +71,8 @@ class ProviderSettingsStore:
         body: dict[str, Any] = {"providers": self._data}
         if self._read_now:
             body["read_now"] = self._read_now
+        if self._research_search:
+            body["research_search"] = self._research_search
         tmp.write_text(json.dumps(body, indent=2), encoding="utf-8")
         tmp.replace(self.path)
 
@@ -93,6 +98,16 @@ class ProviderSettingsStore:
         self._read_now["youtube_model_transcript"] = youtube_model_transcript
         self._persist()
         return dict(self._read_now)
+
+    def research_search_allowed(self, workspace_id: str) -> bool:
+        return (self._research_search.get("workspaces") or {}).get(workspace_id) is True
+
+    def update_research_search(self, *, workspace_id: str, allowed: bool) -> bool:
+        if not isinstance(allowed, bool):
+            raise ValueError("workspace_allowed must be true or false")
+        self._research_search.setdefault("workspaces", {})[str(workspace_id)] = allowed
+        self._persist()
+        return allowed
 
     def get_quota(self, provider: str, model: str) -> Optional[dict[str, Any]]:
         quotas = (self._data.get(provider) or {}).get("quotas") or {}

@@ -314,7 +314,8 @@
       "PARTIAL": "部分完成",
       "CANCELLED": "已取消",
       "TIMED_OUT": "逾時",
-      "FAILED": "失敗"
+      "FAILED": "失敗",
+      "SEARCHING": "網路搜尋中"
     },
     "source": {
       "ACQUIRED_CURRENT_RUN": "本次已讀取",
@@ -332,7 +333,8 @@
       "UNSUPPORTED_CONTENT": "有不支援的內容",
       "MODEL_FAILURE": "模型未給出可用結果",
       "RUNTIME_RESTART": "Sai 重新啟動時中止",
-      "COMPLETED": "完成"
+      "COMPLETED": "完成",
+      "SEARCH_FAILURE": "網路搜尋失敗"
     },
     "progress": "已處理 {{done}} / {{total}} 個來源",
     "noSources": "這次研究沒有讀到任何來源。",
@@ -343,7 +345,10 @@
       "NO_SEARCH": "這個版本的 Sai 不會上網搜尋：只用了你附上的連結和已啟用的知識。",
       "PDF_UNSUPPORTED": "目前還不能讀取 PDF 連結。",
       "CACHE_REINCLUDED": "部分內容是從先前研究保存的副本重新納入，沒有重新讀取。",
-      "INFLIGHT_ABANDONED": "時限到時仍在執行的呼叫已被放棄，它的結果沒有被使用。"
+      "INFLIGHT_ABANDONED": "時限到時仍在執行的呼叫已被放棄，它的結果沒有被使用。",
+      "SEARCH_LEADS_ONLY": "這次研究經你同意使用了網路搜尋；搜尋結果只是線索，只有 Sai 自己讀取成功的網頁才是來源。",
+      "SEARCH_NOT_AVAILABLE": "你要求了網路搜尋，但這次無法使用；沒有送出任何查詢。",
+      "SEARCH_FAILED": "部分網路搜尋失敗；回答只根據成功讀取的內容。"
     },
     "failure": {
       "TIMEOUT": "逾時",
@@ -389,6 +394,48 @@
       "INSUFFICIENT": "來源只提到相關內容，不足以判斷",
       "QUOTE_MISMATCH": "引文在來源中找不到",
       "MODEL_INFERENCE": "沒有來源，只是 Sai 的推論"
+    },
+    "search": {
+      "choiceLabel": "這次研究的來源範圍",
+      "existing": "只用現有資料",
+      "web": "允許本次網路搜尋",
+      "consent": {
+        "provider": "搜尋服務：{{provider}}",
+        "scope": "範圍：只根據你這則訊息的問題",
+        "leaves": "會送出：由你的問題產生的搜尋字詞（可能含翻譯或拆出的子題）；搜尋服務也會看到 Sai 的連線位址",
+        "never": "不會送出：你的個人脈絡、記憶、其他知識、先前的研究、附件內容或任何金鑰",
+        "max": "最多 {{n}} 次搜尋，約 {{cost}} {{unit}} 以內",
+        "duration": "只限這次研究；下一則訊息要重新選擇",
+        "retentionTavily": "Tavily 的條款允許它保存並使用查詢來改進它的模型（Tavily 服務條款 §6.5）；Sai 只會送出通過把關的查詢"
+      },
+      "found": "經網路搜尋找到、由 Sai 讀取",
+      "summary": "網路搜尋 {{n}} 次 · {{cost}} {{unit}}",
+      "blocked": "{{n}} 條查詢被擋下未送出",
+      "unfetched": "{{n}} 個搜尋結果讀取失敗（未保存）",
+      "sources": "產生 {{n}} 個來源",
+      "status": {
+        "OK": "完成",
+        "EMPTY": "沒有結果",
+        "ERROR": "失敗",
+        "ABANDONED": "逾時放棄（可能仍會計費）"
+      },
+      "refused": {
+        "SEARCH_DISABLED": "網路搜尋未啟用，這次沒有搜尋。",
+        "WORKSPACE_NOT_PERMITTED": "這個工作區尚未允許網路搜尋，這次沒有搜尋。",
+        "READING_DISABLED": "讀取連結功能已關閉，所以沒有搜尋。",
+        "NOT_CONFIGURED": "伺服器沒有搜尋金鑰，這次沒有搜尋。",
+        "CONSENT_INVALID": "搜尋授權和目前設定不符，這次沒有搜尋。",
+        "MONTHLY_BUDGET": "已達本月搜尋上限，這次沒有搜尋。",
+        "OTHER": "這次沒有搜尋。"
+      },
+      "unit": {
+        "credits": "點（credits）",
+        "usd": "美元"
+      },
+      "providerName": {
+        "tavily": "Tavily",
+        "brave": "Brave Search"
+      }
     }
   }
 }

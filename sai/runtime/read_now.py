@@ -419,8 +419,12 @@ class ReadNowService:
             return ReadIntent(find_urls(text), "MENTION" if find_urls(text) else "NONE")
         return detect_read_intent(text)
 
-    def read(self, url: str, *, run_id: str = "", workspace_id: str = "") -> ReadSource:
-        """Never raises: every failure becomes a FAILED ReadSource."""
+    def read(self, url: str, *, run_id: str = "", workspace_id: str = "", record_failures: bool = True) -> ReadSource:
+        """Never raises: every failure becomes a FAILED ReadSource.
+
+        record_failures=False (LIVING-004C): a search lead that could not be
+        fetched leaves no trace — a Brave result URL is persisted only once Sai
+        has fetched the page itself."""
         import time
 
         started = time.monotonic()
@@ -430,6 +434,8 @@ class ReadNowService:
             source = ReadSource(url=redact_url(url), kind="web", status=FAILED, host=_host(url),
                                 failure_code="READ_ERROR", failure=type(exc).__name__)
         source.elapsed_ms = source.elapsed_ms or int((time.monotonic() - started) * 1000)
+        if source.status == FAILED and not record_failures:
+            return source
         try:
             self.store.record(source, run_id=run_id, workspace_id=workspace_id)
         except OSError:

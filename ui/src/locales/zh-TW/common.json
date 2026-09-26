@@ -30,6 +30,27 @@
       "off": "關閉",
       "unavailable": "暫時連不到 Sai，無法讀取這個設定。",
       "saveFailed": "沒有儲存成功，請再試一次。"
+    },
+    "webSearch": {
+      "title": "網路搜尋",
+      "hint": "允許這個工作區在研究時使用網路搜尋。這只是權限：每次研究仍要你明確選擇「允許本次網路搜尋」，搜尋結果只當線索，Sai 會自己讀取網頁後才引用。",
+      "terms": "服務：{{provider}}。每次研究最多 {{n}} 次搜尋；每月上限 {{budget}} {{unit}}（本機計算，不是服務端的扣款保證）；本月已用 {{spent}} {{unit}}。",
+      "notEnabled": "設定檔尚未啟用網路搜尋（config/sai.yaml research.search.enabled）。",
+      "noKey": "伺服器上沒有這個服務的金鑰（{{keyEnv}}，放在 .env.local），無法搜尋。",
+      "noReading": "讀取連結功能已關閉；沒有它，搜尋到的網頁無法被讀取，所以不會搜尋。",
+      "on": "允許",
+      "off": "不允許",
+      "unavailable": "暫時連不到 Sai，無法讀取這個設定。",
+      "saveFailed": "沒有儲存成功，請再試一次。",
+      "retentionTavily": "注意：Tavily 的條款允許它保存並使用查詢來改進它的模型（服務條款 §6.5）。",
+      "unit": {
+        "credits": "點（credits）",
+        "usd": "美元"
+      },
+      "providerName": {
+        "tavily": "Tavily",
+        "brave": "Brave Search"
+      }
     }
   },
   "search": {

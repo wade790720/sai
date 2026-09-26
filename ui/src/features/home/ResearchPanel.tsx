@@ -6,6 +6,7 @@ import {
   runtimeResearchList,
   runtimeResearchRun,
   type ResearchSummary,
+  type SearchStatus,
 } from '../../lib/runtimeApi'
 
 /**
@@ -23,6 +24,11 @@ export type ResearchUi = {
   setArmed: (on: boolean) => void
   /** client_turn_id of the send in flight, if any. */
   activeKey: string | null
+  /** LIVING-004C: this send's explicit web-search choice (default: existing sources only). */
+  searchChoice: 'existing' | 'web'
+  setSearchChoice: (c: 'existing' | 'web') => void
+  /** null until known; search is offered only when `available`. */
+  searchStatus: SearchStatus | null
 }
 
 const ResearchContext = createContext<ResearchUi | null>(null)
@@ -60,7 +66,49 @@ export function ResearchSwitch({ disabled }: { disabled: boolean }) {
         <History size={14} strokeWidth={1.8} aria-hidden />
       </button>
       {historyOpen && <ResearchHistory onClose={() => setHistoryOpen(false)} />}
+      {research.armed && research.searchStatus?.available && <SearchChoice />}
     </span>
+  )
+}
+
+/**
+ * LIVING-004C: starting research is not permission to search the web. When
+ * search is available, the person picks for THIS run; "web" shows exactly what
+ * the grant covers before anything is sent.
+ */
+function SearchChoice() {
+  const research = useResearch()
+  const { t } = useTranslation('home')
+  if (!research?.searchStatus) return null
+  const st = research.searchStatus
+  const web = research.searchChoice === 'web'
+  const unit = t(`research.search.unit.${st.budget_unit}`, { defaultValue: st.budget_unit })
+  return (
+    <div className="sai-research__search" role="radiogroup" aria-label={t('research.search.choiceLabel')}>
+      {(['existing', 'web'] as const).map((c) => (
+        <label key={c} className="sai-research__search-option">
+          <input
+            type="radio"
+            name="sai-research-search"
+            checked={research.searchChoice === c}
+            onChange={() => research.setSearchChoice(c)}
+          />
+          <span>{t(`research.search.${c}`)}</span>
+        </label>
+      ))}
+      {web && (
+        <ul className="sai-research__consent" aria-live="polite">
+          <li>{t('research.search.consent.provider', { provider: t(`research.search.providerName.${st.provider}`, { defaultValue: st.provider }) })}</li>
+          <li>{t('research.search.consent.scope')}</li>
+          <li>{t('research.search.consent.leaves')}</li>
+          <li>{t('research.search.consent.never')}</li>
+          {st.provider === 'tavily' && <li>{t('research.search.consent.retentionTavily')}</li>}
+          <li>{t('research.search.consent.max', { n: st.max_searches_per_run,
+            cost: +(st.max_searches_per_run * st.cost_per_search).toFixed(3), unit })}</li>
+          <li>{t('research.search.consent.duration')}</li>
+        </ul>
+      )}
+    </div>
   )
 }
 
@@ -125,6 +173,9 @@ function SourceList({ run }: { run: ResearchSummary }) {
         <li key={i}>
           {s.cite_id && <span className="sai-research__cite">[{s.cite_id}]</span>}{' '}
           <span>{s.title || s.host || s.url}</span>{' '}
+          {s.acquisition_mode === 'SEARCH_DISCOVERY' && (
+            <span className="sai-research__muted">{t('research.search.found')} · </span>
+          )}
           {s.acquisition_mode === 'CANDIDATE_RECALL' ? (
             // LIVING-004B.1: a recalled Candidate shows its own trust class, never "read in this run".
             <>
@@ -168,6 +219,37 @@ function ClaimList({ run }: { run: ResearchSummary }) {
   )
 }
 
+/** Every query that actually left Sai, after the run — plus why search did not run. */
+function SearchAudit({ run }: { run: ResearchSummary }) {
+  const { t } = useTranslation('home')
+  const s = run.search
+  if (!s?.requested) return null
+  if (s.refused && !s.calls) {
+    return <p className="sai-research__muted">{t(`research.search.refused.${s.refused}`, { defaultValue: t('research.search.refused.OTHER') })}</p>
+  }
+  return (
+    <>
+      <p className="sai-research__muted">
+        {t('research.search.summary', { n: s.calls, cost: +(s.cost || 0).toFixed(3),
+          unit: t(`research.search.unit.${s.unit ?? 'credits'}`, { defaultValue: s.unit ?? '' }) })}
+        {s.refused_queries > 0 && ` · ${t('research.search.blocked', { n: s.refused_queries })}`}
+        {s.unfetched_leads > 0 && ` · ${t('research.search.unfetched', { n: s.unfetched_leads })}`}
+      </p>
+      <ul className="sai-research__limits">
+        {s.queries.map((q, i) => (
+          <li key={i}>
+            <span className="sai-research__cite">{q.query}</span>{' '}
+            <span className="sai-research__muted">
+              · {t(`research.search.status.${q.status}`, { defaultValue: q.status })}
+              {q.sources > 0 && ` · ${t('research.search.sources', { n: q.sources })}`}
+            </span>
+          </li>
+        ))}
+      </ul>
+    </>
+  )
+}
+
 function Limits({ run }: { run: ResearchSummary }) {
   const { t } = useTranslation('home')
   if (run.limitations.length === 0) return null
@@ -190,6 +272,7 @@ export function ResearchCard({ run }: { run: ResearchSummary }) {
           : ''}
       </summary>
       <SourceList run={run} />
+      <SearchAudit run={run} />
       <ClaimList run={run} />
       <Limits run={run} />
       <p className="sai-research__muted">{t('research.textNotTruth')}</p>
@@ -227,6 +310,7 @@ function ResearchHistory({ onClose }: { onClose: () => void }) {
             {detail.stop_reason && detail.stop_reason !== detail.state ? ` · ${t(`research.stop.${detail.stop_reason}`)}` : ''}
           </p>
           <SourceList run={detail} />
+          <SearchAudit run={{ ...detail, search: summarizeSearch(detail) }} />
           <ClaimList run={detail} />
           <Limits run={detail} />
           <p className="sai-research__muted">{t('research.historyNotEvidence')}</p>
@@ -245,4 +329,21 @@ function ResearchHistory({ onClose }: { onClose: () => void }) {
       )}
     </div>
   )
+}
+
+/** The detail endpoint returns the raw record; shape its search part like the summary. */
+function summarizeSearch(run: ResearchSummary): ResearchSummary['search'] {
+  const raw = (run as unknown as { search?: Record<string, unknown> }).search
+  if (!raw || 'queries' in raw) return run.search
+  const audit = (raw.audit as { query: string | null; origin: string | null; status: string;
+    billing_outcome: string | null; source_refs?: unknown[] }[] | undefined) ?? []
+  return {
+    requested: Boolean(raw.requested), refused: (raw.refused as string | null) ?? null,
+    provider: null, max_searches: null, calls: Number(raw.calls ?? 0), cost: Number(raw.cost ?? 0),
+    unit: (raw.unit as string | null) ?? null,
+    unfetched_leads: Number(raw.unfetched_leads ?? 0),
+    queries: audit.filter((r) => r.query).map((r) => ({ query: r.query as string, origin: r.origin, status: r.status,
+      billing_outcome: r.billing_outcome, sources: (r.source_refs ?? []).length })),
+    refused_queries: audit.filter((r) => r.status === 'REFUSED').length,
+  }
 }
