@@ -1,6 +1,6 @@
 {
   "spec_version": "0.3",
-  "last_updated": "2026-09-13",
+  "last_updated": "2026-09-27",
   "source_task": "K-002.2",
   "note": "Future agents must distinguish AGREED (see SPEC/DECISIONS) from OPEN (here). Do not invent answers.",
   "open": [
@@ -156,6 +156,12 @@
       "topic": "what to do with SOURCE_GROUNDED candidates admitted before KNOWLEDGE-TRUST-002",
       "status": "OPEN",
       "context": "A read-only scan found 61 conversation-derived SOURCE_GROUNDED candidates (25 strong signals, e.g. cand_a93929d26307, cand_921f979febfd, cand_933bc2a2ff1a, cand_36e590003de5). The rule forbids auto-reject/rewrite; options are a review queue in Personal World, a visible 'grounding unverified' marker derived at read time, or leaving them to ordinary human governance. 2026-09-25 LIVING-004R (owner decision I4): these rows now read 「來源尚未核驗」 / 'Source not yet verified' at read time via grounding_status (a read-only recount classifies exactly 61 real rows UNVERIFIED and 7 ACTIVATED_SOURCE); no row was rewritten. Historical remediation (review queue, re-grounding) stays open."
+    },
+    {
+      "id": "OQ-027",
+      "topic": "LIVING-004C governed search: six owner decisions (provider, keys/permissions, cost ceiling, query preview, per-run outbound consent, privacy boundary)",
+      "status": "DECIDED",
+      "context": "Decided 2026-09-27 by the owner -> ADR-054. D1 Brave + Query Gateway; D2 key server-side, search off by default, separate Workspace permission; D3 5 searches per run, monthly_search_budget_usd 5, search spend separate from model usage; D4 one consent per run, executed queries listed afterwards; D5 research and search consent separate (I3 unchanged); D6 Controlled Semantic Expansion (not strict lexical scope) + transient Brave results. Still open: confirming with Brave that persisting independently fetched page URLs is within the Search plan terms; a live Brave smoke needs separate approval."
     }
   ],
   "agreed_pointers": [
