@@ -32,7 +32,7 @@ from sai.models.route_health import RouteHealth
 from sai.models.routing import ModelRouter
 from sai.models.secrets import scrub_secrets
 from sai.cognition.candidates import RevisionConflict
-from sai.runtime.core import SaiCore
+from sai.runtime.core import SaiCore, research_summary
 from sai.runtime.read_now import youtube_transcript_setting
 from sai.runtime.world_reset import WorldResetError
 from sai.runtime.knowledge_retriever import KnowledgeRetriever
@@ -114,6 +114,7 @@ def _build_core(prefer_mock: bool) -> SaiCore:
         persist_read_now=True,
         # RUNTIME-CHAT-003A: data/attachments/ (gitignored).
         persist_attachments=True,
+        persist_research=True,
         workspace_id=_active_workspace_id(),
     )
 
@@ -414,7 +415,7 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
     # body say so; routes that carry little (import metadata) get less room.
     _BODY_REQUIRED = frozenset(
         {"/v1/chat", "/chat", "/v1/knowledge/import", "/knowledge/import", "/v1/context", "/context",
-         "/v1/providers/keys", "/providers/keys", "/v1/settings/read-now"}
+         "/v1/providers/keys", "/providers/keys", "/v1/settings/read-now", "/v1/research/cancel"}
     )
     _SMALL_BODY = frozenset({"/v1/knowledge/import", "/knowledge/import"})
 
@@ -615,6 +616,23 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
 
         if path == "/v1/settings/read-now":
             self._json(200, _read_now_view(core))
+            return
+
+        # LIVING-004B: read-only Research history (states, refs, short quotes — no page text).
+        if path == "/v1/research":
+            try:
+                limit = max(1, min(int((qs.get("limit") or ["20"])[0]), 100))
+            except ValueError:
+                limit = 20
+            runs = core.research.store.list(workspace_id=core.workspace_id, limit=limit)
+            self._json(200, {"ok": True, "runs": [scrub_secrets(research_summary(r)) for r in runs]})
+            return
+        if path.startswith("/v1/research/"):
+            rec = core.research.store.get(path[len("/v1/research/"):])
+            if rec is None or rec.get("workspace_id") != core.workspace_id:
+                self._json(404, {"ok": False, "error": "research_run_not_found"})
+                return
+            self._json(200, {"ok": True, "run": scrub_secrets(rec)})
             return
 
         if path.startswith("/v1/providers/") and path.endswith("/models"):
@@ -1170,13 +1188,31 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
                 except AttachmentError as exc:
                     self._json(exc.status, exc.payload())
                     return
+            # LIVING-004B: internal "_" keys and the research switch are the
+            # runtime's, never the client's free-form metadata.
+            client_md = {k: v for k, v in dict(data.get("metadata") or {}).items()
+                         if not str(k).startswith("_") and k not in ("research_mode",)}
+            if "research_reinclude" in client_md:
+                client_md["research_reinclude"] = [
+                    {"research_run_id": str(r["research_run_id"])[:64], "content_hash": str(r["content_hash"])[:128]}
+                    for r in (client_md["research_reinclude"] if isinstance(client_md["research_reinclude"], list) else [])
+                    if isinstance(r, dict) and isinstance(r.get("research_run_id"), str)
+                    and isinstance(r.get("content_hash"), str)
+                ][:8]
+            if "research_references" in client_md:
+                refs = client_md["research_references"]
+                client_md["research_references"] = [str(r)[:64] for r in (refs if isinstance(refs, list) else [])
+                                                    if isinstance(r, str)][:8]
             req = SaiRequest(
                 input=text,
                 capability=data.get("capability"),
                 selected_context=selected,
-                metadata=dict(data.get("metadata") or {}),
+                metadata=client_md,
                 locale=data.get("locale"),
             )
+            # I3: the one-shot UI Research switch, for this send only.
+            if data.get("research_mode") is True:
+                req.metadata["_research_mode"] = True
             # Top-level provider field is a convenience for UI (maps into metadata)
             if data.get("provider") and "provider" not in req.metadata:
                 req.metadata["provider"] = str(data["provider"])
@@ -1257,6 +1293,16 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
         # Confirm / reject are HUMAN decisions. They live on the service the
         # HTTP layer calls for a person, never on CognitivePlane — the model
         # cannot confirm its own proposal (LIVING-003 §21).
+        if path == "/v1/research/cancel":
+            # LIVING-004B: cooperative, idempotent; a finished run is returned unchanged.
+            rec = core.research_cancel(client_turn_id=str(data.get("client_turn_id") or "") or None,
+                                       research_run_id=str(data.get("research_run_id") or "") or None)
+            if rec is None:
+                self._json(404, {"ok": False, "error": "research_run_not_found"})
+                return
+            self._json(200, {"ok": True, "run": scrub_secrets(research_summary(rec))})
+            return
+
         if path.startswith("/v1/growth/candidates/") and path.endswith("/confirm"):
             candidate_id = path[len("/v1/growth/candidates/") : -len("/confirm")]
             try:

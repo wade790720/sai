@@ -3,6 +3,8 @@ import { Check, Copy } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { AttachmentReadReceipt } from './attachments/MessageAttachments'
+import { ResearchCard } from './ResearchPanel'
+import type { ResearchSummary } from '../../lib/runtimeApi'
 import { GrowthReceipt } from './GrowthReceipt'
 import { MarkdownMessage } from './MarkdownMessage'
 import { copyText } from './copyText'
@@ -100,6 +102,7 @@ export function AssistantMessage({
       {reads.length > 0 && <ReadReceipt reads={reads} />}
       {/* RUNTIME-CHAT-003B/C/D: uploaded ≠ read — the runtime says which. */}
       {fileReads.length > 0 && <AttachmentReadReceipt reads={fileReads} />}
+      {message.metadata?.research ? <ResearchCard run={message.metadata.research as ResearchSummary} /> : null}
       <MarkdownMessage
         content={message.content}
         citations={

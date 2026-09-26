@@ -44,6 +44,19 @@ class RuntimeEventType(str, Enum):
     IMAGE_EXTRACT_STARTED = "image.extract.started"
     IMAGE_EXTRACT_COMPLETED = "image.extract.completed"
     IMAGE_EXTRACT_FAILED = "image.extract.failed"
+    # LIVING-004B: a research run's REAL stages only (no search exists).
+    RESEARCH_STARTED = "research.started"
+    RESEARCH_PLAN_COMPLETED = "research.plan.completed"
+    RESEARCH_SOURCE_ACQUIRE_STARTED = "research.source.acquire.started"
+    RESEARCH_SOURCE_ACQUIRE_COMPLETED = "research.source.acquire.completed"
+    RESEARCH_SOURCE_ACQUIRE_FAILED = "research.source.acquire.failed"
+    RESEARCH_LEDGER_COMPLETED = "research.ledger.completed"
+    RESEARCH_CANCEL_REQUESTED = "research.cancel.requested"
+    RESEARCH_COMPLETED = "research.completed"
+    RESEARCH_PARTIAL = "research.partial"
+    RESEARCH_CANCELLED = "research.cancelled"
+    RESEARCH_TIMED_OUT = "research.timed_out"
+    RESEARCH_FAILED = "research.failed"
 
 
 @dataclass
@@ -116,4 +129,5 @@ EVENT_TO_STATE: dict[str, str] = {
     RuntimeEventType.IMAGE_EXTRACT_STARTED.value: "UNDERSTANDING",
     RuntimeEventType.IMAGE_EXTRACT_COMPLETED.value: "UNDERSTANDING",
     RuntimeEventType.IMAGE_EXTRACT_FAILED.value: "UNDERSTANDING",
+    **{e.value: "UNDERSTANDING" for e in RuntimeEventType if e.value.startswith("research.")},
 }

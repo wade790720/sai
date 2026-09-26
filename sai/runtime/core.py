@@ -42,7 +42,8 @@ from sai.runtime.personal_context import DEFAULT_WORKSPACE_ID, PersonalContextSt
 from sai.runtime.proposal import ProposalStore
 from sai.attachments import AttachmentError, AttachmentService
 from sai.attachments import reading as file_reading
-from sai.runtime.read_now import ReadNowService, link_kind, read_now_config, youtube_transcript_setting
+from sai.runtime.read_now import ReadNowService, find_urls, link_kind, read_now_config, youtube_transcript_setting
+from sai.runtime import research as research_mod
 from sai.runtime.review import SelfReviewStore
 from sai.runtime.schema import (
     RuntimeState,
@@ -133,6 +134,8 @@ class SaiCore:
         persist_read_now: bool = False,
         attachments: Optional[AttachmentService] = None,
         persist_attachments: bool = False,
+        research_store: Optional["research_mod.ResearchStore"] = None,
+        persist_research: bool = False,
         workspace_id: str = DEFAULT_WORKSPACE_ID,
     ) -> None:
         if development_mode is None:
@@ -290,6 +293,9 @@ class SaiCore:
         self.read_now = read_now
         # RUNTIME-CHAT-003A: attachment intake (handles to stored bytes only).
         self.attachments = attachments if attachments is not None else AttachmentService(persist=persist_attachments)
+        # LIVING-004B: ResearchRun history. Constructing it closes any run a
+        # previous process left unfinished — research never resumes by itself.
+        self.research = research_mod.ResearchService(research_store, persist=persist_research)
         # KNOWLEDGE-TRUST-002: background growth checks SOURCE_GROUNDED claims
         # against the text Read-Now actually acquired.
         if self.growth.material_resolver is None:
@@ -420,7 +426,13 @@ class SaiCore:
                 explicit=bool(request.capability),
             )
 
-            read_sources = self._read_now(run, request)
+            # LIVING-004B: an explicitly requested research turn plans, then reads
+            # up to 8 of the person's links instead of Read-Now's 2.
+            research = self._research_begin(run, request)
+            if research is not None:
+                read_sources = self._research_acquire(research, run, request)
+            else:
+                read_sources = self._read_now(run, request)
             file_reads = self._read_attachments(run, request)
             assembled = self.assembler.assemble(request, self.session, read_sources=read_sources,
                                                 file_reads=file_reads)
@@ -433,6 +445,8 @@ class SaiCore:
             run.knowledge_basis = list(assembled.knowledge_basis)
             run.citation_catalog = list(assembled.citation_catalog)
             run.memory_used = list(assembled.memory_used)
+            if research is not None:
+                self._research_ledger(research, run, assembled, read_sources)
             self._emit_event(
                 run,
                 RuntimeEventType.CORE_CONTEXT_ASSEMBLED,
@@ -544,13 +558,26 @@ class SaiCore:
                             capability=capability,
                         )
 
-            model_resp = self.router.generate_request(
-                model_req,
-                provider=provider_hint,
-                allow_fallback=self.allow_fallback,
-                on_attempt=on_attempt,
-            )
-            return self._finalize(request, run, model_resp, started, owning_session)
+            if research is not None:
+                # LIVING-004B.1: synthesis is inside the research deadline too.
+                def live_attempt(info: dict[str, Any]) -> None:
+                    if not research.abandoned:  # an abandoned call reports nothing afterwards
+                        on_attempt(info)
+
+                model_resp = self._research_answer(research, request, lambda: self.router.generate_request(
+                    model_req, provider=provider_hint, allow_fallback=self.allow_fallback, on_attempt=live_attempt))
+                self._research_finish(research, request, model_resp)
+            else:
+                model_resp = self.router.generate_request(
+                    model_req,
+                    provider=provider_hint,
+                    allow_fallback=self.allow_fallback,
+                    on_attempt=on_attempt,
+                )
+            response = self._finalize(request, run, model_resp, started, owning_session)
+            if research is not None:
+                response.metadata["research"] = self._research_summary(research, response)
+            return response
 
         except Exception as exc:  # noqa: BLE001
             from sai.models.secrets import redact
@@ -574,6 +601,323 @@ class SaiCore:
                 errors=list(run.errors),
                 run=run,
             )
+
+    # -- LIVING-004B research -------------------------------------------------
+
+    def _research_emit(self, run: SaiRun, event: RuntimeEventType, **md: Any) -> None:
+        self._emit_event(run, event, status="ok", entity_ref=EntityRef(type="core_module", id="research"), **md)
+
+    def _research_begin(self, run: SaiRun, request: SaiRequest) -> Optional[Any]:
+        md = request.metadata or {}
+        trig = research_mod.research_trigger(request.input or "", md)
+        if trig is None:
+            return None
+        origin, ui = trig
+        hint = str(md["provider"]) if md.get("provider") else ("mock" if self.prefer_mock else None)
+        rec = research_mod.new_run(
+            workspace_id=self.workspace_id, thread_id=md.get("_thread_id"),
+            client_turn_id=md.get("_client_turn_id"), sai_run_id=run.run_id,
+            trigger_origin=origin, ui_mode=ui, request_text=request.input or "",
+        )
+        coord = research_mod.ResearchCoordinator(
+            self.research.store, rec, router=self.router, provider_hint=hint,
+            allow_fallback=self.allow_fallback, emit=lambda ev, **kw: self._research_emit(run, ev, **kw),
+        )
+        coord.state("CREATED")
+        self._research_emit(run, RuntimeEventType.RESEARCH_STARTED, research_run_id=rec["research_run_id"],
+                            trigger_origin=origin)
+        data, planned = None, False
+        if coord.enter("PLANNING"):
+            urls = find_urls(request.input or "")
+            prompt = "REQUEST:\n" + (request.input or "") + "\n\nUSER-SUPPLIED LINKS (not yet read):\n" + (
+                "\n".join(urls[: research_mod.BUDGET["max_urls"]]) or "(none)")
+            try:
+                data = coord.call("plan", research_mod.PLAN_SYSTEM, prompt, structured=True)
+                planned = True
+                if data is None:
+                    coord.fail("MODEL_FAILURE", "plan: the model gave no usable plan")
+            except research_mod.Stop as stop:
+                coord.stop_reason = stop.reason
+        coord.run["plan"] = research_mod.clean_plan(data, request.input or "")
+        coord.save()
+        if planned:  # events only for stages that actually ran
+            self._research_emit(run, RuntimeEventType.RESEARCH_PLAN_COMPLETED,
+                                research_run_id=rec["research_run_id"], planned=data is not None)
+        return coord
+
+    def _research_record(self, coord: Any, **fields: Any) -> dict:
+        entry = {"index": len(coord.run["sources"]), "state": "FAILED", "failure_code": None, "cite_id": None,
+                 "included_at": None, **fields}
+        coord.run["sources"].append(entry)
+        return entry
+
+    def _research_acquire(self, coord: Any, run: SaiRun, request: SaiRequest) -> list:
+        from sai.runtime.read_now import READ, ReadSource, link_key
+
+        md = request.metadata or {}
+        coord.enter("ACQUIRING")
+        for rid in [r for r in (md.get("research_references") or []) if isinstance(r, str)][:8]:
+            old = self.research.store.get(rid)
+            if old and old.get("workspace_id") == self.workspace_id:
+                coord.run["historical_references"].append({
+                    "research_run_id": rid, "request": old.get("request"), "terminal_at": old.get("terminal_at"),
+                    "state": "HISTORICAL_REFERENCE"})
+        seen: set[str] = set()
+        urls = []
+        for u in find_urls(request.input or ""):
+            if link_key(u) not in seen:
+                seen.add(link_key(u))
+                urls.append(u)
+        items = [("reinclude", r) for r in (md.get("research_reinclude") or []) if isinstance(r, dict)]
+        items += [("url", u) for u in urls]
+        coord.run["planned_sources"] = min(len(items), research_mod.BUDGET["max_urls"])
+        out = []
+        hard = research_mod.HARD_STOPS
+        for i, (kind, item) in enumerate(items):
+            base = {"url": item} if kind == "url" else {
+                "acquisition_mode": "CACHE_REINCLUSION", "original_research_run_id": item.get("research_run_id"),
+                "content_hash": item.get("content_hash")}
+            if kind == "url":
+                base.update(host=_host_of(item), acquisition_mode="FRESH_FETCH")
+            if i >= research_mod.BUDGET["max_urls"]:
+                self._research_record(coord, **base, failure_code="URL_LIMIT")
+                coord.fail("URL_LIMIT", f"more than {research_mod.BUDGET['max_urls']} links; the rest were not read")
+                continue
+            if coord.stop_reason in hard:
+                self._research_record(coord, **base, failure_code=coord.stop_reason)
+                continue
+            try:
+                coord.check()
+            except research_mod.Stop as stop:
+                coord.stop_reason = stop.reason
+                self._research_record(coord, **base, failure_code=stop.reason)
+                continue
+            now = research_mod._now()
+            if kind == "reinclude":
+                src = self._research_reinclude(item)
+                if src is None:
+                    self._research_record(coord, **base, failure_code="SNAPSHOT_UNAVAILABLE")
+                    coord.fail("SOURCE_FAILURE", "an earlier source's stored snapshot is no longer available")
+                    continue
+                old_src, text = src
+                rs = ReadSource(url=old_src.get("url") or "", kind=old_src.get("kind") or "web", status=READ,
+                                host=old_src.get("host") or "", ref=old_src.get("source_ref"),
+                                final_url=old_src.get("url"), title=old_src.get("title"), text=text,
+                                total_chars=len(text), fetched_at=old_src.get("fetched_at"),
+                                content_hash=item.get("content_hash"),
+                                authority=old_src.get("authority") or "UNKNOWN", extraction="cache")
+                self._research_record(coord, **base, state="ACQUIRED_CURRENT_RUN", url=rs.url, host=rs.host,
+                                      kind=rs.kind, title=rs.title, source_ref=rs.ref, authority=rs.authority,
+                                      fetched_at=rs.fetched_at, original_fetched_at=old_src.get("fetched_at"),
+                                      included_at=now)
+                out.append(rs)
+                continue
+            if not self.read_now.enabled:
+                # read_now.enabled off (or prefer_mock) means no link is fetched —
+                # research follows the same switch as ordinary Read-Now.
+                self._research_record(coord, **base, failure_code="READING_DISABLED")
+                coord.fail("SOURCE_FAILURE", f"{base['host']}: link reading is turned off")
+                continue
+            self._research_emit(run, RuntimeEventType.RESEARCH_SOURCE_ACQUIRE_STARTED,
+                                research_run_id=coord.run["research_run_id"], host=base["host"])
+            try:
+                src = coord.bounded("fetch", lambda: self.read_now.read(item, run_id=run.run_id,
+                                                                        workspace_id=self.workspace_id))
+            except research_mod.Stop as stop:
+                coord.stop_reason = stop.reason
+                self._research_record(coord, **base, failure_code=stop.reason, abandoned=True)
+                self._research_emit(run, RuntimeEventType.RESEARCH_SOURCE_ACQUIRE_FAILED,
+                                    research_run_id=coord.run["research_run_id"], host=base["host"],
+                                    failure_code=stop.reason)
+                coord.save()
+                continue
+            if src.status == "FAILED":
+                state = "UNSUPPORTED" if src.failure_code in research_mod._UNSUPPORTED_CODES else "FAILED"
+                self._research_record(coord, **base, state=state, failure_code=src.failure_code,
+                                      failure=(src.failure or "")[:200], kind=src.kind)
+                coord.fail("UNSUPPORTED_CONTENT" if state == "UNSUPPORTED" else "SOURCE_FAILURE",
+                           f"{base['host']}: {src.failure_code}")
+                self._research_emit(run, RuntimeEventType.RESEARCH_SOURCE_ACQUIRE_FAILED,
+                                    research_run_id=coord.run["research_run_id"], host=base["host"],
+                                    failure_code=src.failure_code)
+            else:
+                self._research_record(coord, **base, state="ACQUIRED_CURRENT_RUN", kind=src.kind, title=src.title,
+                                      source_ref=src.ref, authority=src.authority, content_hash=src.content_hash,
+                                      fetched_at=src.fetched_at, included_at=now, read_status=src.status)
+                out.append(src)
+                self._research_emit(run, RuntimeEventType.RESEARCH_SOURCE_ACQUIRE_COMPLETED,
+                                    research_run_id=coord.run["research_run_id"], host=base["host"],
+                                    read_status=src.status)
+            coord.save()
+        coord.save()
+        return out
+
+    def _research_reinclude(self, item: dict) -> Optional[tuple[dict, str]]:
+        """I2: an earlier run's source, re-registered in THIS run from its immutable
+        content-addressed snapshot — same stored material, not freshly verified."""
+        rid, content_hash = item.get("research_run_id"), item.get("content_hash")
+        old = self.research.store.get(rid) if isinstance(rid, str) else None
+        if not old or old.get("workspace_id") != self.workspace_id or not isinstance(content_hash, str):
+            return None
+        src = next((s for s in old.get("sources") or []
+                    if s.get("content_hash") == content_hash and s.get("state") == "ACQUIRED_CURRENT_RUN"), None)
+        text = self.read_now.store.text_for(content_hash) if src else None
+        return (src, text) if src and text else None
+
+    def _research_ledger(self, coord: Any, run: SaiRun, assembled: Any, read_sources: list) -> None:
+        from sai.cognition.grounding import SourceMaterial, bounded_materials
+
+        rec = coord.run
+        catalog = list(run.citation_catalog or [])
+        now = research_mod._now()
+        by_hash = {s.get("content_hash"): s for s in rec["sources"] if s.get("content_hash")}
+        included: dict[str, str] = {}
+        for entry in catalog:
+            cite = entry["cite_id"]
+            src = by_hash.get(entry.get("content_hash")) if entry.get("read_now") else None
+            if src is None:
+                mode = "WORKSPACE_KNOWLEDGE" if entry.get("source_type") != "ATTACHMENT" and not entry.get(
+                    "attachment") else "ATTACHMENT"
+                src = self._research_record(coord, state="ACQUIRED_CURRENT_RUN", acquisition_mode=mode,
+                                            title=entry.get("title"), source_ref=entry.get("source_ref"),
+                                            authority=entry.get("authority"), included_at=now)
+            src["cite_id"] = cite
+            src["verification_state"] = entry.get("verification_state")
+            src["group"] = research_mod.independence_group(entry)
+            rec["citations"][cite] = src["index"]
+            included[cite] = src.get("included_at") or now
+        for ref in getattr(assembled, "candidates_used", None) or []:
+            cand = self.growth.candidates.get(ref.get("id")) if self.growth is not None else None
+            if cand is not None:
+                # B4: its own trust class and governance status; never a cite id,
+                # never its revised_from quote or page (lineage, not support).
+                trust = research_mod.candidate_trust(cand)
+                self._research_record(
+                    coord, acquisition_mode="CANDIDATE_RECALL", title=cand.title, candidate_id=cand.id,
+                    trust=trust, candidate_status=getattr(cand.status, "value", cand.status),
+                    state="UNVERIFIED_LEGACY" if trust == "UNVERIFIED_LEGACY" else "HISTORICAL_REFERENCE")
+        failures = [s for s in rec["sources"] if s["state"] in ("FAILED", "UNSUPPORTED")]
+        limits = ["NO_SEARCH"]
+        if any(s.get("failure_code") == "UNSUPPORTED_CONTENT_TYPE" or str(s.get("url") or "").lower().endswith(".pdf")
+               for s in failures):
+            limits.append("PDF_UNSUPPORTED")
+        if any(s.get("acquisition_mode") == "CACHE_REINCLUSION" and s["state"] == "ACQUIRED_CURRENT_RUN"
+               for s in rec["sources"]):
+            limits.append("CACHE_REINCLUDED")
+        rec["limitations"] = limits
+        if catalog and coord.enter("ANALYZING"):
+            texts = {s.content_hash: s.text for s in read_sources if getattr(s, "content_hash", None)}
+            materials = bounded_materials([
+                SourceMaterial(id=e["cite_id"], ref=str(e.get("source_ref") or e["cite_id"]),
+                               title=str(e.get("title") or ""), authority=str(e.get("authority") or "UNKNOWN"),
+                               kind="web" if e.get("read_now") else "workspace",
+                               text=(texts.get(e.get("content_hash")) if e.get("read_now") else None)
+                               or str(e.get("snippet") or ""))
+                for e in catalog])
+            plan = rec.get("plan") or {}
+            prompt = ("RESEARCH QUESTION: " + str(plan.get("research_question") or "") +
+                      "\nCLAIMS TO EXAMINE: " + "; ".join(plan.get("claims_to_examine") or []) +
+                      "\n\nSOURCE MATERIAL:\n" + "\n\n".join(
+                          f"[{m.id}] {m.title} (authority={m.authority})\n<<<{m.id}\n{m.text}\n{m.id}>>>"
+                          for m in materials))
+            data, analysed = None, False
+            try:
+                data = coord.call("ledger", research_mod.LEDGER_SYSTEM, prompt, structured=True, max_tokens=1800)
+                analysed = True
+                if data is None:
+                    coord.fail("MODEL_FAILURE", "ledger: the model gave no usable ledger")
+            except research_mod.Stop as stop:
+                coord.stop_reason = stop.reason
+            rows, claims = research_mod.evaluate_ledger(data, catalog, materials, included)
+            rec["ledger"], rec["claims"] = rows, claims
+            if analysed:
+                self._research_emit(run, RuntimeEventType.RESEARCH_LEDGER_COMPLETED,
+                                    research_run_id=rec["research_run_id"], entries=len(rows), claims=len(claims))
+        block = research_mod.ledger_block(rec["claims"], [{"host": s.get("host"), "url": s.get("url"),
+                                                          "failure_code": s.get("failure_code")} for s in failures],
+                                          limits)
+        marker = "\n\nUSER: "
+        cut = assembled.prompt.rfind(marker)
+        assembled.prompt = (assembled.prompt[:cut] + "\n\n" + block + assembled.prompt[cut:]) if cut >= 0 else (
+            assembled.prompt + "\n\n" + block)
+        assembled.system = assembled.system + "\n\n" + research_mod.SYNTHESIS_RULES
+        coord.save()
+
+    def _research_answer(self, coord: Any, request: SaiRequest, generate: Any) -> ModelResponse:
+        """Synthesis only while the deadline, the call budget and no cancel allow
+        it; otherwise (or when the call outlives the deadline) a deterministic,
+        explicitly incomplete answer in the request's language."""
+        if (coord.stop_reason not in research_mod.HARD_STOPS
+                and coord.run["usage"]["model_calls"] >= research_mod.BUDGET["max_model_calls"]):
+            coord.stop_reason = "MODEL_CALL_LIMIT"
+        if coord.enter("SYNTHESIZING"):
+            try:
+                resp = coord.model("answer", generate)
+                coord.synthesized = True
+                return resp
+            except research_mod.Stop as stop:
+                coord.stop_reason = stop.reason
+        text = research_mod.early_answer_text(coord.run, coord.stop_reason,
+                                              research_mod.answer_is_zh(request.input or ""))
+        return ModelResponse(text=text, provider="sai-research", model=None)
+
+    def _research_finish(self, coord: Any, request: SaiRequest, model_resp: ModelResponse) -> None:
+        rec = coord.run
+        synthesized = coord.synthesized
+        if coord.abandoned and "INFLIGHT_ABANDONED" not in rec["limitations"]:
+            rec["limitations"].append("INFLIGHT_ABANDONED")
+        stop = coord.stop_reason
+        if stop == "CANCELLED":
+            terminal = "CANCELLED"
+            rec["cancellation_outcome"] = "HONORED_BETWEEN_STAGES"
+        elif stop == "TIME_BUDGET":
+            terminal = "TIMED_OUT"
+        elif synthesized and (model_resp.status != "ok" or model_resp.error):
+            terminal, stop = "FAILED", "MODEL_FAILURE"
+        elif stop:
+            terminal = "PARTIAL"
+        else:
+            terminal, stop = "COMPLETED", "COMPLETED"
+        rec["stop_reason"] = stop
+        rec["state"] = terminal
+        rec["terminal_at"] = research_mod._now()
+        if model_resp.status == "ok" and not model_resp.error:
+            # a deterministic answer already says why it stopped
+            model_resp.text = (model_resp.text or "") + research_mod.limitation_footer(
+                rec, research_mod.answer_is_zh(request.input or ""), include_stop=synthesized)
+        event = {"COMPLETED": RuntimeEventType.RESEARCH_COMPLETED, "PARTIAL": RuntimeEventType.RESEARCH_PARTIAL,
+                  "CANCELLED": RuntimeEventType.RESEARCH_CANCELLED, "TIMED_OUT": RuntimeEventType.RESEARCH_TIMED_OUT,
+                  "FAILED": RuntimeEventType.RESEARCH_FAILED}[terminal]
+        self.events.emit(run_id=rec["sai_run_id"], event_type=event, request_id=None, status="ok",
+                         entity_ref=EntityRef(type="core_module", id="research"),
+                         safe_metadata={"research_run_id": rec["research_run_id"], "stop_reason": stop,
+                                        "workspace_id": self.workspace_id},
+                         source="sai.runtime.SaiCore")
+        coord.save()
+
+    def _research_summary(self, coord: Any, response: SaiResponse) -> dict:
+        rec = coord.run
+        rec["citations_used"] = [c.get("cite_id") for c in response.metadata.get("citations") or [] if c.get("cite_id")]
+        coord.save()
+        return research_summary(rec)
+
+    def research_cancel(self, *, client_turn_id: Optional[str] = None,
+                        research_run_id: Optional[str] = None) -> Optional[dict]:
+        """Cooperative and idempotent. A terminal run is returned unchanged."""
+        store = self.research.store
+        rec = (store.get(research_run_id) if research_run_id
+               else store.by_turn(workspace_id=self.workspace_id, client_turn_id=client_turn_id or ""))
+        if rec is None or rec.get("workspace_id") != self.workspace_id:
+            return None
+        before = rec.get("cancellation_requested_at")
+        rec = store.request_cancel(rec["research_run_id"]) or rec
+        if not before and rec.get("cancellation_requested_at") and rec.get("sai_run_id"):
+            self.events.emit(run_id=rec["sai_run_id"], event_type=RuntimeEventType.RESEARCH_CANCEL_REQUESTED,
+                             request_id=None, status="ok", entity_ref=EntityRef(type="core_module", id="research"),
+                             safe_metadata={"research_run_id": rec["research_run_id"],
+                                            "workspace_id": self.workspace_id},
+                             source="sai.runtime.SaiCore")
+        return rec
 
     def _read_now(self, run: SaiRun, request: SaiRequest) -> list:
         """RUNTIME-CHAT-002: fetch the link(s) the user asked Sai to read.
@@ -1300,6 +1644,11 @@ class SaiCore:
             # The saved user message references them now; idempotent on resume/replay.
             self.attachments.mark_referenced(attachment_records, thread.id)
 
+        # LIVING-004B: which thread / send a research run belongs to (internal
+        # keys; the HTTP layer strips any client-supplied "_" key).
+        request.metadata["_thread_id"] = thread.id
+        if key:
+            request.metadata["_client_turn_id"] = key.get("client_turn_id")
         response = self.handle(request)
 
         async_post = async_cognition and response.status != "error"
@@ -1318,6 +1667,8 @@ class SaiCore:
                 "read_sources": list(response.metadata.get("read_sources") or []),
                 # RUNTIME-CHAT-003B: the attachment read receipt, kept on reload.
                 "attachment_reads": list(response.metadata.get("attachment_reads") or []),
+                # LIVING-004B: the research summary (states and refs, no page text).
+                **({"research": response.metadata["research"]} if response.metadata.get("research") else {}),
                 # RUNTIME-DURABILITY-001: the turn's key, and what a later retry
                 # needs to enqueue a missing job with the same inputs (never served).
                 **({"client_turn_id": key["client_turn_id"], "turn_id": key["turn_id"]} if key else {}),
@@ -1400,6 +1751,7 @@ class SaiCore:
             "citations": list(md.get("citations") or []),
             "read_sources": list(md.get("read_sources") or []),
             "attachment_reads": list(md.get("attachment_reads") or []),
+            **({"research": md["research"]} if md.get("research") else {}),
             "turn": turns.turn_view(user, assistant, job, replayed=True, job_reused=reused,
                                     enqueue_failed=enqueue_failed),
         }
@@ -1777,3 +2129,30 @@ class SaiCore:
             self._assert_record_owned(existing, kind=f"proposal {proposal_id}")
         record = self_review.approve_or_reject_proposal(self.proposals, proposal_id, status)
         return record.to_safe_dict()
+
+
+def _host_of(url: str) -> str:
+    from urllib.parse import urlsplit
+
+    try:
+        return (urlsplit(url).hostname or "").lower()
+    except ValueError:
+        return ""
+
+
+def research_summary(rec: dict) -> dict:
+    """LIVING-004B: what a message keeps about its research run — states,
+    refs and reasons; never page text."""
+    keep = ("url", "host", "title", "state", "failure_code", "acquisition_mode", "cite_id", "authority",
+            "verification_state", "group", "fetched_at", "original_fetched_at", "included_at",
+            "original_research_run_id", "content_hash", "trust", "candidate_status", "abandoned")
+    return {
+        "research_run_id": rec["research_run_id"], "state": rec["state"], "stop_reason": rec.get("stop_reason"),
+        "trigger_origin": rec.get("trigger_origin"), "client_turn_id": rec.get("client_turn_id"),
+        "request": str(rec.get("request") or "")[:300], "created_at": rec.get("created_at"),
+        "terminal_at": rec.get("terminal_at"), "limitations": list(rec.get("limitations") or []),
+        "sources": [{k: s.get(k) for k in keep if s.get(k) is not None} for s in rec.get("sources") or []],
+        "claims": [{k: c.get(k) for k in ("claim", "status", "cite_ids")} for c in rec.get("claims") or []],
+        "usage": dict(rec.get("usage") or {}),
+        "planned_sources": rec.get("planned_sources") or 0,
+    }

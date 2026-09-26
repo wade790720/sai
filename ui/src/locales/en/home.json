@@ -288,5 +288,107 @@
       "ocr": "Model text recognition",
       "vision_description": "Model visual description"
     }
+  },
+  "research": {
+    "mode": "Research mode",
+    "switchHint": "Handle the next message as research: plan, read the links you include (up to 8) and your activated knowledge, weigh the evidence, then answer. Applies once. Sai does not search the web.",
+    "history": "Research history",
+    "active": "Researching",
+    "cancel": "Cancel research",
+    "cancelRequested": "Cancel requested — research stops after the current step…",
+    "title": "Research",
+    "close": "Close",
+    "back": "Back",
+    "empty": "No research yet.",
+    "unavailable": "Can't reach Sai right now, so research history can't be read.",
+    "reincluded": "re-included from the copy stored on {{at}}",
+    "textNotTruth": "Statuses describe what source text says, not whether it is true.",
+    "historyNotEvidence": "Past research is for review; to use it as evidence, re-include it in a new research run.",
+    "state": {
+      "CREATED": "Starting",
+      "PLANNING": "Planning",
+      "ACQUIRING": "Reading sources",
+      "ANALYZING": "Weighing evidence",
+      "SYNTHESIZING": "Writing the answer",
+      "COMPLETED": "Completed",
+      "PARTIAL": "Partly completed",
+      "CANCELLED": "Cancelled",
+      "TIMED_OUT": "Timed out",
+      "FAILED": "Failed"
+    },
+    "source": {
+      "ACQUIRED_CURRENT_RUN": "Read in this run",
+      "HISTORICAL_REFERENCE": "Historical reference (not evidence now)",
+      "UNVERIFIED_LEGACY": "Source not yet verified",
+      "FAILED": "Could not read",
+      "UNSUPPORTED": "Not supported"
+    },
+    "stop": {
+      "URL_LIMIT": "Too many links",
+      "MODEL_CALL_LIMIT": "Model-call limit reached",
+      "TIME_BUDGET": "Time limit reached",
+      "CANCELLED": "Cancelled",
+      "SOURCE_FAILURE": "Some sources could not be read",
+      "UNSUPPORTED_CONTENT": "Unsupported content",
+      "MODEL_FAILURE": "The model gave no usable result",
+      "RUNTIME_RESTART": "Stopped when Sai restarted",
+      "COMPLETED": "Completed"
+    },
+    "progress": "{{done}} of {{total}} sources handled",
+    "noSources": "No sources were read in this research.",
+    "claimsTitle": "Quote checks",
+    "confirmed": "You adopted this (not external verification)",
+    "recalled": "Remembered knowledge, not evidence for this run",
+    "limit": {
+      "NO_SEARCH": "This version of Sai does not search the web: only your links and your activated knowledge were used.",
+      "PDF_UNSUPPORTED": "PDF links can't be read yet.",
+      "CACHE_REINCLUDED": "Some material was re-included from an earlier run's stored copy; it was not re-read.",
+      "INFLIGHT_ABANDONED": "A call still running at the time limit was abandoned; its result was not used."
+    },
+    "failure": {
+      "TIMEOUT": "Timed out",
+      "HTTP_ERROR": "The site returned an error",
+      "DNS_FAILED": "The site could not be found",
+      "CONNECT_FAILED": "Could not connect",
+      "TLS_FAILED": "The secure connection failed",
+      "TOO_LARGE": "Too large",
+      "TOO_MANY_REDIRECTS": "Too many redirects",
+      "BLOCKED_ADDRESS": "Address not allowed",
+      "BLOCKED_PORT": "Port not allowed",
+      "CREDENTIALS_IN_URL": "The link contains credentials; not read",
+      "INVALID_URL": "Invalid link",
+      "UNSUPPORTED_SCHEME": "Unsupported link type",
+      "UNSUPPORTED_CONTENT_TYPE": "Unsupported content type (such as PDF)",
+      "UNSUPPORTED_ENCODING": "Unreadable text encoding",
+      "NO_READABLE_TEXT": "No readable text",
+      "NO_TRANSCRIPT": "No transcript",
+      "VIDEO_UNAVAILABLE": "The video is unavailable",
+      "URL_ONLY": "A link with no content",
+      "READ_ERROR": "A read error",
+      "UNKNOWN": "Unknown reason",
+      "READING_DISABLED": "Link reading is turned off",
+      "URL_LIMIT": "Over the link limit; not read",
+      "TIME_BUDGET": "Time limit reached; not read",
+      "CANCELLED": "Research cancelled; not read",
+      "MODEL_CALL_LIMIT": "Model-call limit reached; not read",
+      "SNAPSHOT_UNAVAILABLE": "The stored copy is no longer available",
+      "OTHER": "Could not be read"
+    },
+    "trust": {
+      "SOURCE_GROUNDED": "From a source",
+      "USER_STATEMENT": "You said this",
+      "MODEL_INFERENCE": "Sai inference",
+      "UNVERIFIED_LEGACY": "Source not yet verified",
+      "UNKNOWN": "Origin unclear"
+    },
+    "claim": {
+      "TEXTUALLY_SUPPORTED_MULTI_GROUP": "Text from 2+ different publishers supports it",
+      "TEXTUALLY_SUPPORTED_SINGLE_SOURCE": "Only one source's text supports it",
+      "TEXTUALLY_CHALLENGED": "Source text challenges it",
+      "CONTESTED": "The sources' texts disagree",
+      "INSUFFICIENT": "Sources only mention it; not enough to judge",
+      "QUOTE_MISMATCH": "The quote was not found in the source",
+      "MODEL_INFERENCE": "No source; Sai's own inference"
+    }
   }
 }

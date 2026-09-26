@@ -288,5 +288,107 @@
       "ocr": "模型文字辨識",
       "vision_description": "模型視覺解析"
     }
+  },
+  "research": {
+    "mode": "研究模式",
+    "switchHint": "下一則訊息以研究方式處理：規劃、讀取你附上的連結（最多 8 個）與已啟用的知識，整理證據後回答。只套用一次，不會自動上網搜尋。",
+    "history": "研究紀錄",
+    "active": "研究中",
+    "cancel": "取消研究",
+    "cancelRequested": "已要求取消，目前這一步結束後就會停止…",
+    "title": "研究",
+    "close": "關閉",
+    "back": "返回",
+    "empty": "還沒有研究紀錄。",
+    "unavailable": "暫時連不到 Sai，無法讀取研究紀錄。",
+    "reincluded": "重新納入 {{at}} 儲存的內容",
+    "textNotTruth": "狀態描述的是來源文字怎麼說，不代表內容已被證實。",
+    "historyNotEvidence": "歷史研究只供查看；要當作本次證據，必須在新的研究中重新納入。",
+    "state": {
+      "CREATED": "準備中",
+      "PLANNING": "規劃中",
+      "ACQUIRING": "讀取來源中",
+      "ANALYZING": "整理證據中",
+      "SYNTHESIZING": "撰寫回答中",
+      "COMPLETED": "完成",
+      "PARTIAL": "部分完成",
+      "CANCELLED": "已取消",
+      "TIMED_OUT": "逾時",
+      "FAILED": "失敗"
+    },
+    "source": {
+      "ACQUIRED_CURRENT_RUN": "本次已讀取",
+      "HISTORICAL_REFERENCE": "歷史參考（非本次證據）",
+      "UNVERIFIED_LEGACY": "來源尚未核驗",
+      "FAILED": "讀取失敗",
+      "UNSUPPORTED": "不支援"
+    },
+    "stop": {
+      "URL_LIMIT": "連結超過上限",
+      "MODEL_CALL_LIMIT": "模型呼叫達上限",
+      "TIME_BUDGET": "時間達上限",
+      "CANCELLED": "已取消",
+      "SOURCE_FAILURE": "部分來源讀取失敗",
+      "UNSUPPORTED_CONTENT": "有不支援的內容",
+      "MODEL_FAILURE": "模型未給出可用結果",
+      "RUNTIME_RESTART": "Sai 重新啟動時中止",
+      "COMPLETED": "完成"
+    },
+    "progress": "已處理 {{done}} / {{total}} 個來源",
+    "noSources": "這次研究沒有讀到任何來源。",
+    "claimsTitle": "引文檢查",
+    "confirmed": "你已採納（不代表已外部查證）",
+    "recalled": "記憶中的知識，不是本次證據",
+    "limit": {
+      "NO_SEARCH": "這個版本的 Sai 不會上網搜尋：只用了你附上的連結和已啟用的知識。",
+      "PDF_UNSUPPORTED": "目前還不能讀取 PDF 連結。",
+      "CACHE_REINCLUDED": "部分內容是從先前研究保存的副本重新納入，沒有重新讀取。",
+      "INFLIGHT_ABANDONED": "時限到時仍在執行的呼叫已被放棄，它的結果沒有被使用。"
+    },
+    "failure": {
+      "TIMEOUT": "逾時",
+      "HTTP_ERROR": "網站回傳錯誤",
+      "DNS_FAILED": "找不到這個網站",
+      "CONNECT_FAILED": "無法連線",
+      "TLS_FAILED": "安全連線失敗",
+      "TOO_LARGE": "內容太大",
+      "TOO_MANY_REDIRECTS": "轉址次數太多",
+      "BLOCKED_ADDRESS": "不允許讀取的位址",
+      "BLOCKED_PORT": "不允許的連接埠",
+      "CREDENTIALS_IN_URL": "連結含帳號密碼，不讀取",
+      "INVALID_URL": "連結格式不正確",
+      "UNSUPPORTED_SCHEME": "不支援的連結類型",
+      "UNSUPPORTED_CONTENT_TYPE": "不支援的內容格式（例如 PDF）",
+      "UNSUPPORTED_ENCODING": "無法辨識文字編碼",
+      "NO_READABLE_TEXT": "沒有可讀的文字",
+      "NO_TRANSCRIPT": "沒有逐字稿",
+      "VIDEO_UNAVAILABLE": "影片無法取得",
+      "URL_ONLY": "只有連結、沒有內容",
+      "READ_ERROR": "讀取時發生錯誤",
+      "UNKNOWN": "原因不明",
+      "READING_DISABLED": "讀取連結功能已關閉",
+      "URL_LIMIT": "超過連結上限，未讀取",
+      "TIME_BUDGET": "已到時限，未讀取",
+      "CANCELLED": "研究已取消，未讀取",
+      "MODEL_CALL_LIMIT": "模型呼叫達上限，未讀取",
+      "SNAPSHOT_UNAVAILABLE": "先前保存的內容已不存在",
+      "OTHER": "讀取失敗"
+    },
+    "trust": {
+      "SOURCE_GROUNDED": "來自來源內容",
+      "USER_STATEMENT": "你直接說過",
+      "MODEL_INFERENCE": "Sai 的推論",
+      "UNVERIFIED_LEGACY": "來源尚未核驗",
+      "UNKNOWN": "來源類型不明"
+    },
+    "claim": {
+      "TEXTUALLY_SUPPORTED_MULTI_GROUP": "兩個以上不同發布者的來源文字支持",
+      "TEXTUALLY_SUPPORTED_SINGLE_SOURCE": "只有單一來源的文字支持",
+      "TEXTUALLY_CHALLENGED": "來源文字提出質疑",
+      "CONTESTED": "來源文字互相矛盾",
+      "INSUFFICIENT": "來源只提到相關內容，不足以判斷",
+      "QUOTE_MISMATCH": "引文在來源中找不到",
+      "MODEL_INFERENCE": "沒有來源，只是 Sai 的推論"
+    }
   }
 }

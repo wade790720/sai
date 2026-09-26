@@ -31,6 +31,7 @@ import { getRuntimeReachability } from '../../lib/runtimeConnection'
 import { ConversationComposer } from './ConversationComposer'
 import { classifySendFailure, pendingSend, type PendingSend } from './attachments/model'
 import { AttachmentsProvider, useAttachmentsState } from './attachments/useAttachments'
+import { ResearchProvider } from './ResearchPanel'
 import { ConversationSurface } from './ConversationSurface'
 import type { ConversationMode } from './conversationMode'
 import { ConversationLifecycle } from './conversationOwnership'
@@ -93,6 +94,7 @@ const chatOpts = (sent: PendingSend) => ({
   attachment_ids: sent.attachmentIds,
   vision_consent: sent.consent,
   client_turn_id: sent.key,
+  research_mode: sent.research || undefined,
 })
 
 /** Same id, same payload: the runtime can only replay the saved answer and
@@ -228,6 +230,10 @@ export function SaiHome() {
     }
   }, [reasoning, circuitTick])
 
+  // LIVING-004B (I3): the one-shot Research switch and the send it applies to.
+  const [researchArmed, setResearchArmed] = useState(false)
+  const [researchKey, setResearchKey] = useState<string | null>(null)
+
   const submit = useCallback(async () => {
     let text = input.trim()
     if (reasoning || attachments.busy || inFlight.current) return
@@ -236,8 +242,16 @@ export function SaiHome() {
     inFlight.current = true
     const attachmentIds = attachments.ids
     const consent = attachments.consentPayload()
-    const sent = pendingSend(lastSend.current, { text, threadId, attachmentIds, consent })
+    // Resending the same text after an unanswered research send is the same
+    // research turn (same client_turn_id), even though the switch is already OFF.
+    const prev = lastSend.current
+    const research = researchArmed || Boolean(prev?.research && prev.text === text && prev.threadId === threadId)
+    const sent = pendingSend(lastSend.current, { text, threadId, attachmentIds, consent, research })
     lastSend.current = sent
+    setResearchKey(sent.key)
+    // LIVING-004B.1: consumed by this send — the switch shows OFF at once, and a
+    // retry keeps the flag through `sent.research`, not through the switch.
+    setResearchArmed(false)
     const sentAttachments = attachments.chips
       .filter((c) => c.status === 'uploaded' && c.receipt)
       .map((c) => ({ attachment_id: c.receipt!.attachment_id, display_name: c.receipt!.display_name, kind: c.receipt!.kind, size: c.receipt!.size }))
@@ -329,6 +343,8 @@ export function SaiHome() {
             // synchronous growth_receipt — this is what AssistantMessage
             // polls to show a quiet "world updating" state.
             cognition: response.metadata?.cognition,
+            // LIVING-004B: the research run behind this answer, if any.
+            research: response.metadata?.research,
           },
         },
       ])
@@ -352,12 +368,16 @@ export function SaiHome() {
       if (lifecycle.owns(owned)) clearCircuit()
     } finally {
       inFlight.current = false
+      // LIVING-004B (I3): one-shot — the switch goes OFF once this send settles
+      // (completed, failed, timed out or cancelled); a retry reuses the send's own flag.
+      setResearchArmed(false)
+      setResearchKey(null)
       // Reasoning state is conversation state too: a late response must not
       // clear the spinner of a conversation it no longer owns. Whoever took
       // ownership already reset it synchronously.
       if (lifecycle.settle(owned)) setReasoning(false)
     }
-  }, [input, reasoning, threadId, refreshThreads, lifecycle, t, beginCircuit, completeCircuit, clearCircuit, attachments])
+  }, [input, reasoning, threadId, refreshThreads, lifecycle, t, beginCircuit, completeCircuit, clearCircuit, attachments, researchArmed])
   useEffect(() => {
     submitRef.current = () => void submit()
   }, [submit])
@@ -512,6 +532,7 @@ export function SaiHome() {
 
   return (
     <AttachmentsProvider value={attachments}>
+    <ResearchProvider value={{ armed: researchArmed, setArmed: setResearchArmed, activeKey: researchKey }}>
     <div className="sai-home">
       <nav className="sai-home__rail" aria-label={t('nav.label')}>
         {NAV.map(({ to, icon: Icon, key }) => {
@@ -730,6 +751,7 @@ export function SaiHome() {
         </main>
       </div>
     </div>
+    </ResearchProvider>
     </AttachmentsProvider>
   )
 }

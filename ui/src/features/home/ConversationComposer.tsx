@@ -1,4 +1,5 @@
 import { ArrowUp, Paperclip } from 'lucide-react'
+import { ResearchLive, ResearchSwitch } from './ResearchPanel'
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { AttachmentTray } from './attachments/AttachmentTray'
@@ -120,6 +121,7 @@ export function ConversationComposer({
 
   return (
     <div className={`sai-composer sai-composer--${variant}${dragging ? ' is-dragging' : ''}`} {...dropHandlers}>
+      <ResearchLive />
       {att && <AttachmentTray api={att} />}
       <div className="sai-composer__inner">
         <span className="sai-composer__mark" aria-hidden />
@@ -170,6 +172,7 @@ export function ConversationComposer({
             </button>
           </>
         )}
+        <ResearchSwitch disabled={disabled} />
         <button
           type="button"
           className="sai-composer__send"

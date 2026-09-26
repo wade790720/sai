@@ -157,6 +157,8 @@ export async function runtimeChat(
     vision_consent?: EgressRoute[]
     /** RUNTIME-DURABILITY-001: one id per intentional send, reused only to retry that send. */
     client_turn_id?: string
+    /** LIVING-004B (I3): the one-shot Research switch, for this send only. */
+    research_mode?: boolean
   },
 ): Promise<RuntimeChatResponse> {
   const metadata = { ...(opts?.metadata || {}) }
@@ -173,6 +175,7 @@ export async function runtimeChat(
       attachment_ids: opts?.attachment_ids?.length ? opts.attachment_ids : undefined,
       vision_consent: opts?.vision_consent,
       client_turn_id: opts?.client_turn_id,
+      research_mode: opts?.research_mode ? true : undefined,
       metadata,
     }),
   })
@@ -989,3 +992,59 @@ export async function runtimeRetryCognitionJob(jobId: string): Promise<Cognition
   )
   return data.job
 }
+
+// --- LIVING-004B Research runs (read-only history + cooperative cancel) ----
+
+export type ResearchSourceSummary = {
+  url?: string
+  host?: string
+  title?: string
+  state: 'ACQUIRED_CURRENT_RUN' | 'HISTORICAL_REFERENCE' | 'UNVERIFIED_LEGACY' | 'FAILED' | 'UNSUPPORTED'
+  failure_code?: string
+  acquisition_mode?: string
+  cite_id?: string
+  fetched_at?: string
+  original_fetched_at?: string
+  included_at?: string
+  /** LIVING-004B.1: a recalled Candidate's own trust class and governance status. */
+  trust?: 'SOURCE_GROUNDED' | 'USER_STATEMENT' | 'MODEL_INFERENCE' | 'UNVERIFIED_LEGACY' | 'UNKNOWN'
+  candidate_status?: string
+  /** The fetch was still running at the deadline and its result was dropped. */
+  abandoned?: boolean
+}
+
+export type ResearchSummary = {
+  research_run_id: string
+  state: string
+  stop_reason?: string | null
+  trigger_origin?: string
+  client_turn_id?: string | null
+  request?: string
+  created_at?: string
+  terminal_at?: string | null
+  limitations: string[]
+  sources: ResearchSourceSummary[]
+  claims: { claim: string; status: string; cite_ids: string[] }[]
+  /** Links / re-included items this run set out to read (for live progress). */
+  planned_sources?: number
+}
+
+export async function runtimeResearchList(limit = 20): Promise<ResearchSummary[]> {
+  const data = await fetchJson<{ ok: boolean; runs: ResearchSummary[] }>(`/v1/research?limit=${limit}`)
+  return data.runs
+}
+
+export async function runtimeResearchRun(id: string): Promise<ResearchSummary> {
+  const data = await fetchJson<{ ok: boolean; run: ResearchSummary }>(`/v1/research/${encodeURIComponent(id)}`)
+  return data.run
+}
+
+/** Cooperative: stops before the next stage; a stage already running finishes. */
+export async function runtimeResearchCancel(clientTurnId: string): Promise<ResearchSummary> {
+  const data = await fetchJson<{ ok: boolean; run: ResearchSummary }>('/v1/research/cancel', {
+    method: 'POST',
+    body: JSON.stringify({ client_turn_id: clientTurnId }),
+  })
+  return data.run
+}
+

@@ -1580,3 +1580,136 @@
   font-size: 11px;
   color: var(--sai-muted);
 }
+
+/* LIVING-004B — minimal Research UI */
+.sai-research__tools {
+  position: relative;
+  display: inline-flex;
+  gap: 4px;
+}
+
+.sai-research__tools {
+  position: relative;
+  display: inline-flex;
+  gap: 4px;
+  align-items: center;
+}
+
+.sai-research__switch,
+.sai-research__history-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 8px;
+  border: 1px solid var(--sai-hairline-strong);
+  background: transparent;
+  color: var(--sai-text-secondary);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.sai-research__switch.is-on {
+  border-color: var(--sai-sem-knowledge);
+  color: var(--sai-text);
+  background: color-mix(in srgb, var(--sai-sem-knowledge) 14%, transparent);
+}
+
+.sai-research__switch:focus-visible,
+.sai-research__history-btn:focus-visible,
+.sai-research__live button:focus-visible {
+  outline: 1px solid var(--sai-text-secondary);
+  outline-offset: 2px;
+}
+
+/* LIVING-004B.1: the banner sits above the input, like the attachment tray. */
+.sai-composer:has(> .sai-research__live) {
+  flex-direction: column;
+}
+
+.sai-research__live {
+  width: 100%;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 6px;
+  font-size: 12px;
+  color: var(--sai-text-secondary);
+}
+
+.sai-research__live button {
+  border: 1px solid var(--sai-hairline-strong);
+  background: transparent;
+  color: var(--sai-text-secondary);
+  font: inherit;
+  padding: 2px 8px;
+  cursor: pointer;
+}
+
+.sai-research__card,
+.sai-research__history {
+  margin-top: 8px;
+  padding: 8px 10px;
+  border: 1px solid var(--sai-hairline);
+  background: var(--sai-surface);
+  font-size: 12px;
+  color: var(--sai-text-secondary);
+}
+
+.sai-research__history {
+  position: absolute;
+  z-index: 30;
+  bottom: calc(100% + 8px);
+  right: 0;
+  width: min(300px, 80vw);
+  max-height: 60vh;
+  overflow: auto;
+}
+
+.sai-research__history header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.sai-research__history header button,
+.sai-research__back,
+.sai-research__runs button {
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  text-align: left;
+}
+
+.sai-research__runs,
+.sai-research__sources,
+.sai-research__limits {
+  margin: 6px 0 0;
+  padding-left: 16px;
+}
+
+.sai-research__runs button {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+}
+
+.sai-research__muted {
+  color: var(--sai-muted);
+}
+
+.sai-research__cite {
+  font-family: var(--sai-mono);
+}
+
+.sai-research__state.is-failed,
+.sai-research__state.is-unsupported,
+.sai-research__state.is-unverified_legacy {
+  color: var(--sai-sem-attention);
+}
+
