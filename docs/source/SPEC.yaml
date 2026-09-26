@@ -2036,3 +2036,48 @@ workspace_knowledge_retrieval:
     (8 objects / 5 sources / 1500 chars).
   trust: retrieval changes relevance only — authority, verification state, independence groups, workspace scope and catalog rules are untouched
 
+
+# LIVING-004B — bounded, user-directed Research Run (no search)
+research_run:
+  status: implemented
+  source_task: LIVING-004B
+  module: sai/runtime/research.py (ResearchStore, ResearchCoordinator, ledger helpers); wired in sai/runtime/core.py
+  trigger: >
+    Only the person starts a run, for one turn: an explicit instruction (zh 「幫我研究/查證/調查」「深入研究」,
+    en research / investigate / fact-check; quoted text ignored) -> EXPLICIT_INSTRUCTION, or the one-shot UI
+    switch (top-level research_mode:true on /v1/chat) -> UI_ONE_SHOT. Clients cannot set internal "_" metadata.
+    No autonomous, background or scheduled research.
+  acquisition: >
+    Only links the person included (Read-Now SafeFetcher, same egress rules), activated Workspace Knowledge,
+    the turn's attachments and cached re-inclusion of an earlier run's content (CACHE_REINCLUSION records
+    original_fetched_at, included_at, original_research_run_id). NO SEARCH: search_calls is always 0 and
+    every run states that limitation. Candidate Recall appears only as UNVERIFIED_LEGACY; earlier runs only
+    as HISTORICAL_REFERENCE unless re-included.
+  budget: "8 URLs, 6 model calls (1 JSON repair), 180 s, 0 search; the coordinator checks cancel and budget between stages"
+  deadline: >
+    LIVING-004B.1: one monotonic deadline (created -> terminal) over planning, fetches, repair retries,
+    ledger AND synthesis. Nothing starts once it has passed (no fetch, no model call, no repair, no
+    synthesis). A fetch or model call still running at the deadline is ABANDONED, not terminated
+    (deadline.preemption = ABANDONED_NOT_TERMINATED): the turn stops waiting, the late result is discarded,
+    its later events are suppressed, and the provider or site may still finish on its own. Adapters take no
+    timeout today, so none is passed. The run ends TIMED_OUT / TIME_BUDGET with a deterministic, explicitly
+    incomplete answer: quote-checked ledger items with this run's [S#], or a localized not-enough-evidence
+    message. Model calls are counted when they start; model_usage_refs record COMPLETED or ABANDONED_AT_DEADLINE.
+  reading_switch: "research reads links only when read_now.enabled is on (off under prefer_mock) — the same switch as Read-Now; otherwise READING_DISABLED"
+  states: "CREATED -> PLANNING -> ACQUIRING -> ANALYZING -> SYNTHESIZING -> COMPLETED | PARTIAL | CANCELLED | TIMED_OUT | FAILED"
+  stop_reasons: "URL_LIMIT, MODEL_CALL_LIMIT, TIME_BUDGET, CANCELLED, SOURCE_FAILURE, UNSUPPORTED_CONTENT, MODEL_FAILURE, RUNTIME_RESTART, COMPLETED"
+  ledger: >
+    Four layers kept apart: quote_found (check_support), relation (MODEL_DERIVED), independence group,
+    external_verification (always NOT_PERFORMED).
+    Model-proposed claims checked by check_support against this run's catalog: TEXTUALLY_SUPPORTED_MULTI_GROUP,
+    TEXTUALLY_SUPPORTED_SINGLE_SOURCE, TEXTUALLY_CHALLENGED, CONTESTED, INSUFFICIENT, QUOTE_MISMATCH,
+    MODEL_INFERENCE. relation_origin MODEL_DERIVED. There is no VERIFIED state — statuses describe source
+    text, not truth. Independence group = registrable publisher domain (approximate suffix list),
+    YouTube channel, or Workspace independence_key.
+  persistence: "data/research/runs.jsonl, append-only, last row per id wins; no page text; a run left open by a restart becomes FAILED/RUNTIME_RESTART"
+  http: "GET /v1/research?limit=, GET /v1/research/{id} (workspace-checked, scrub_secrets), POST /v1/research/cancel (cooperative, idempotent; a terminal run is returned unchanged)"
+  events: "research.started / plan.completed / source.acquire.* / ledger.completed / cancel.requested / completed|partial|cancelled|timed_out|failed; the research terminal event precedes core.run.completed"
+  ui: "composer switch (aria-pressed, armed for the next send only and shown OFF as soon as it is sent), live state + progress + cancel while the send is pending, a read-only card under the answer, a read-only history panel"
+  copy: "LIVING-004B.1: limitations are stored as codes; every state, stop reason, source state, failure code, limitation, claim status and Candidate trust class has zh-TW and en product copy; the answer's footer and deterministic answers follow the request's language with no raw codes. Source text stays in its own language"
+  candidate_recall: "a recalled Candidate is never current evidence and never gets a [S#]; its row keeps its own trust class (SOURCE_GROUNDED / USER_STATEMENT / MODEL_INFERENCE / UNVERIFIED_LEGACY only where grounding_status is UNVERIFIED / UNKNOWN) and candidate_status (CONFIRMED = the person adopted it, not external verification); an edited Candidate's revised_from quote and page are never copied"
+  not_in_scope: "SearchProvider / web discovery / search credentials (LIVING-004C, owner decisions open), Source.aliases (004R.2), PDF URL extraction, embeddings, Knowledge writes, re-inclusion UI"
