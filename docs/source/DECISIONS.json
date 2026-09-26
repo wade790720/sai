@@ -821,5 +821,27 @@
     "context": "Owner decision 2026-09-27 after ADR-054: use Tavily Researcher Free instead of Brave. Tavily Search is POST https://api.tavily.com/search with a Bearer key; basic depth costs 1 credit, advanced 2; the free plan gives 1,000 credits a month (verified 2026-09-27). Tavily's Terms (last updated 4 May 2026, §6.5) let Tavily retain and use Customer Input and Outputs to train models.",
     "decision": "TavilySearchAdapter behind the unchanged ADR-054 controls (Query Gateway, privacy gate, per-run consent, SafeFetcher-only citations, transient results). Key TAVILY_API_KEY server-side only (env / root .env.local via Sai's loader). Requests are minimal: basic depth only (advanced is coerced to basic), no LLM answer, no raw content, no images, no auto-parameters, include_usage for the actual credits. The local monthly ceiling is kept in the provider's own unit (Tavily credits: 1 per search, 1,000 per month by default), settled at the credits Tavily reports, per provider, never mixed with model usage. config research.search.provider selects tavily (default) or brave; search stays OFF by default. The Brave adapter is kept.",
     "consequences": "Queries sent to Tavily may be retained and used for model training under its terms; the consent card and Settings say so, and only Gateway- and grounding-checked queries leave. No live Tavily call has been made; a live smoke needs separate owner approval."
+  },
+  {
+    "id": "ADR-056",
+    "title": "Claim-level evidence assessment keeps quote, support, independence and truth apart; Knowledge handoff is a read-only preview",
+    "status": "accepted",
+    "date": "2026-09-27",
+    "spec_version": "0.3",
+    "area": "research",
+    "context": "LIVING-004D. The 004B ledger gave one status per claim; it could not show which source supports or challenges a claim, treated copied reports from different sites as independent, and read different periods as a contradiction. The Knowledge Candidate store has no CLAIM kind (CONCEPT, RELATION, EVIDENCE, REINFORCEMENT, GALAXY_PROMOTION) and cannot hold a claim's lineage.",
+    "decision": "Every ledger row keeps quote_found (deterministic), the model's relation (MODEL_DERIVED, downgraded to INSUFFICIENT when the quote lacks the claim's figures), and a source group; copied text (char-12-gram Jaccard >= 0.5) and one publisher each count once; periods come from the quotes. Claims carry supporting / challenging / context / unmatched evidence, independent_sources, limitations and unresolved codes; external_verification is always NOT_PERFORMED. 'Propose as Knowledge Candidate' is an explicit action that returns a read-only preview (SOURCE_GROUNDED, or USER_STATEMENT with revised_from when reworded) and cannot save until a CLAIM kind is approved (OQ-028). Research and search join the Runtime Circuit through ModuleRegistry, driven only by real research.* events.",
+    "consequences": "No automatic truth labels and no automatic Candidate. The copy-similarity threshold and year-based periods are heuristics (documented ceilings). Saving a proposed claim needs a Knowledge schema change approved by the owner."
+  },
+  {
+    "id": "ADR-057",
+    "title": "CLAIM Knowledge Candidate kind with research lineage, created only by the person's explicit action",
+    "status": "accepted",
+    "date": "2026-09-27",
+    "spec_version": "0.3",
+    "area": "knowledge",
+    "context": "OQ-028, approved by the owner 2026-09-27. LIVING-004D could only preview a research claim as Knowledge because the Candidate store had no kind for a claim with its lineage.",
+    "decision": "CandidateKind.CLAIM (payload: statement, original_claim, research_run_id, claim_index, evidence_status, supporting, challenging, context, limitations, unresolved, relation_origin MODEL_DERIVED, external_verification NOT_PERFORMED, confirmation_means USER_ADOPTION; editable field: statement, 300 chars). Written only by GrowthService.propose_claim for POST /v1/research/{id}/claims/{n}/propose — the person's click — never by CognitivePlane, the model or research completion; not in AUTO_CREATABLE_KINDS; one row per (run, claim, wording), a repeat returns it. Provenance SOURCE_GROUNDED with the checked quote, or USER_STATEMENT with revised_from when reworded (KNOWLEDGE-GOV-001 revise moves support to lineage the same way). Open sub-questions resolved by default: challenging evidence IS stored as a snapshot; a later run never re-assesses or rewrites a stored CLAIM (a new assessment is a new proposal). CLAIM is a Personal Universe node (governable) but not recalled into conversations.",
+    "consequences": "Confirmed CLAIMs mean the person adopted them, never external verification. Recall of CLAIMs into conversations and re-assessment by later runs need separate decisions. Additive kind: older rows and readers are unaffected; spec_version stays 0.3 as for ADR-054/055."
   }
 ]

@@ -2097,3 +2097,18 @@ research_search:
   storage: "Search results are transient (owner policy; Brave API terms §3(b)): no titles, snippets, rankings, raw payloads or unfetched result URLs are persisted; a lead becomes a Source only when Sai fetches it itself (Read-Now / SafeFetcher; YouTube leads skipped); audit keeps executed sanitized queries, origin, provider, time, status, reservation/charge and later SourceRefs"
   evidence: "search results are leads, never evidence and never an authority raise; only fetched current-run Sources get [S#]"
 
+# LIVING-004D — claim-level cross-source evidence assessment + research in the Runtime Circuit (ADR-056)
+research_evidence:
+  status: implemented
+  source_task: LIVING-004D
+  decision: "ADR-056; CLAIM Knowledge Candidate kind ADR-057 (OQ-028 approved)"
+  module: "sai/runtime/research.py (evaluate_ledger, EVIDENCE_* vocabularies); core.research_claim_preview; ui ResearchEvidence.tsx"
+  operations: "four checks kept apart: quote exists in this run's source (quote_found) / the source supports the claim (relation, MODEL_DERIVED) / independence (independent_sources) / truth (external_verification always NOT_PERFORMED). Never PLATFORM_VERIFIED"
+  relations: "SUPPORTS | CHALLENGES | CONTEXT_ONLY | INSUFFICIENT | QUOTE_MISMATCH (quote not found). model_relation is kept; a SUPPORTS whose quote lacks the claim's figures/details is downgraded to INSUFFICIENT (CLAIM_DETAIL_NOT_IN_QUOTE)"
+  independence: "copies of one report count as one (char-12-gram Jaccard >= 0.5 over quoted page text, union-find with publisher groups); same publisher counts as one; a single source is never corroboration (NO_CORROBORATION)"
+  periods: "years named in the quotes; supports and challenges from different periods are DIFFERENT_PERIODS (PERIODS_DIFFER), not a contradiction"
+  claim_fields: "status (CLAIM_STATUSES incl. DIFFERENT_PERIODS), independent_sources, supporting / challenging / context / unmatched, limitations (EVIDENCE_LIMITATIONS), unresolved (SOURCES_DISAGREE, PERIODS_DIFFER), cite_ids; source_role PRIMARY/SECONDARY/UNKNOWN is MODEL_DERIVED"
+  ui: "claim-to-evidence view under the answer and in history (aria-expanded claims; [S#] focuses the current-run source; a claim without an eligible current-run source shows no citation); zh-TW / en"
+  knowledge_handoff: "explicit 'Propose as Knowledge Candidate' opens a preview (POST /v1/research/{id}/claims/{n}/preview, writes nothing); only its Save button writes (POST .../propose, OQ-028 / ADR-057): ONE CLAIM Knowledge Candidate per (run, claim, wording), idempotent, 409 when the run is cancelled/failed or has no checked current-run support. SOURCE_GROUNDED with the checked quote + source_refs, or USER_STATEMENT with revised_from when reworded (in the preview or later via Edit Before Confirm). Payload snapshots both sides of the evidence as proposed (a later run never rewrites it), relation_origin MODEL_DERIVED, external_verification NOT_PERFORMED, confirmation_means USER_ADOPTION. Confirm / edit / reject in the Personal Universe (KNOWLEDGE-GOV-001). CLAIM is not auto-creatable (CognitivePlane cannot make one) and not recalled into conversations. Research completion never creates a Candidate; research turns skip post-turn cognition (post_turn skipped_research)"
+  circuit: "research and search are ModuleRegistry modules shown on Home (this turn) and /map (structure; live overlay opt-in). Steps come only from real research.* events (research.evidence.started, research.synthesis.started added); search lights only after research.search.completed / failed (ABANDONED / PROVIDER_ERROR) — a request actually sent; refused or unconsented search stays dark"
+

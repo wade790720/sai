@@ -162,6 +162,12 @@
       "topic": "LIVING-004C governed search: six owner decisions (provider, keys/permissions, cost ceiling, query preview, per-run outbound consent, privacy boundary)",
       "status": "DECIDED",
       "context": "Decided 2026-09-27 by the owner -> ADR-054. D1 Brave + Query Gateway; D2 key server-side, search off by default, separate Workspace permission; D3 5 searches per run, monthly_search_budget_usd 5, search spend separate from model usage; D4 one consent per run, executed queries listed afterwards; D5 research and search consent separate (I3 unchanged); D6 Controlled Semantic Expansion (not strict lexical scope) + transient Brave results. Still open: confirming with Brave that persisting independently fetched page URLs is within the Search plan terms; a live Brave smoke needs separate approval."
+    },
+    {
+      "id": "OQ-028",
+      "topic": "LIVING-004D: add a CLAIM Knowledge Candidate kind with research lineage?",
+      "status": "DECIDED",
+      "context": "Approved by the owner 2026-09-27 -> ADR-057. CLAIM Candidate kind with research lineage, written only on the person's explicit Save. Defaults taken for the open sub-questions: challenging evidence is stored as a snapshot; a later run never re-assesses a stored CLAIM (a new assessment is a new proposal). Still open: whether confirmed CLAIMs are ever recalled into conversations."
     }
   ],
   "agreed_pointers": [
