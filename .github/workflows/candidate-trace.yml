@@ -1,0 +1,32 @@
+name: Sai candidate trace checks
+
+on:
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: candidate-trace-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  candidate-trace:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    env:
+      PYTHONPATH: ${{ github.workspace }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.10'
+      - name: Install Python test dependencies
+        run: python -m pip install --disable-pip-version-check -e ".[dev]"
+      - name: Validate living docs
+        run: python scripts/validate_docs.py
+      - name: Candidate trace and related regressions
+        run: python -m pytest tests/test_knowledge_trust_001b.py tests/test_knowledge_trust_001.py tests/test_living_003.py tests/test_runtime_durability_001.py -q
