@@ -483,6 +483,7 @@ class SaiCore:
             run.knowledge_basis = list(assembled.knowledge_basis)
             run.citation_catalog = list(assembled.citation_catalog)
             run.memory_used = list(assembled.memory_used)
+            run.candidates_used = list(assembled.candidates_used)
             if research is not None:
                 self._research_ledger(research, run, assembled, read_sources)
             self._emit_event(
@@ -1578,6 +1579,7 @@ class SaiCore:
                         "personal_context_used": run.personal_context_used,
                         "knowledge_basis": run.knowledge_basis,
                         "memory_used": run.memory_used,
+                        "candidates_used": run.candidates_used,
                     }
                 ),
                 run=run,
@@ -1705,6 +1707,7 @@ class SaiCore:
                     "personal_context_used": run.personal_context_used,
                     "knowledge_basis": run.knowledge_basis,
                     "memory_used": run.memory_used,
+                    "candidates_used": run.candidates_used,
                     "citations": citations,
                     "read_sources": run.read_sources,
                     "attachment_reads": run.attachment_reads,
@@ -2046,6 +2049,7 @@ class SaiCore:
                 "status": response.status,
                 "truncated": bool(response.metadata.get("truncated")),
                 "citations": list(response.metadata.get("citations") or []),
+                "candidates_used": list(response.metadata.get("candidates_used") or []),
                 # RUNTIME-CHAT-002: what was (or could not be) read, so the
                 # message keeps its read receipt after a reload.
                 "read_sources": list(response.metadata.get("read_sources") or []),
@@ -2133,6 +2137,7 @@ class SaiCore:
         metadata: dict[str, Any] = {
             "truncated": bool(md.get("truncated")),
             "citations": list(md.get("citations") or []),
+            "candidates_used": list(md.get("candidates_used") or []),
             "read_sources": list(md.get("read_sources") or []),
             "attachment_reads": list(md.get("attachment_reads") or []),
             **({"research": md["research"]} if md.get("research") else {}),
