@@ -22,10 +22,13 @@ without stopping Sai.
 
 from __future__ import annotations
 
+import hashlib
 import threading
+from datetime import datetime, timezone
 from typing import Any, Callable, Optional
 
 from sai.cognition.candidates import (
+    CLAIM_SCHEMA_VERSION,
     CandidateKind,
     KnowledgeCandidate,
     KnowledgeCandidateStore,
@@ -78,6 +81,10 @@ def growth_enabled_from_config() -> bool:
     if not isinstance(section, dict):
         return True
     return bool(section.get("enabled", True))
+
+
+def _utcnow() -> str:
+    return datetime.now(timezone.utc).isoformat(timespec="seconds")
 
 
 class GrowthService:
@@ -476,43 +483,58 @@ class GrowthService:
         peers = list(self.candidates.list(owner=self.ref, limit=2000))
         return project_knowledge_node(updated, all_candidates=peers, galaxy_ids=self._galaxy_ids())
 
-    def find_claim(self, research_run_id: str, claim_index: int, statement: str) -> Optional[KnowledgeCandidate]:
+    @staticmethod
+    def claim_key(workspace_id: str, research_run_id: str, claim_index: int, statement: str) -> str:
+        """OQ-028 idempotency key: one proposal per Workspace, run, claim and
+        (materially) the same wording."""
+        from sai.cognition.candidates import claim_text_key
+
+        raw = f"{workspace_id}|{research_run_id}|{claim_index}|{claim_text_key(statement)}"
+        return hashlib.sha256(raw.encode("utf-8")).hexdigest()
+
+    def find_claim(self, workspace_id: str, research_run_id: str, claim_index: int,
+                   statement: str) -> Optional[KnowledgeCandidate]:
         """LIVING-004D / OQ-028: this exact proposal, unless it was rejected."""
-        for c in self.candidates.list(owner=self.ref, kind=CandidateKind.CLAIM, limit=10_000):
-            pay = c.payload
-            if (c.status != REJECTED_STATUS and pay.get("research_run_id") == research_run_id
-                    and pay.get("claim_index") == claim_index and pay.get("statement") == statement):
+        key = self.claim_key(workspace_id, research_run_id, claim_index, statement)
+        for c in self.candidates.list(owner=self.ref, kind=CandidateKind.CLAIM, limit=100_000):
+            if c.status != REJECTED_STATUS and (c.payload.get("proposal_receipt") or {}).get("idempotency_key") == key:
                 return c
         return None
 
-    def propose_claim(self, preview: dict[str, Any], *, by: str = "user") -> dict[str, Any]:
-        """LIVING-004D / OQ-028. The person's explicit "Propose as Knowledge
-        Candidate" — like confirm/reject, a service method the HTTP layer calls
-        for a person; CognitivePlane cannot reach it, so the model never makes
-        one. One CANDIDATE row; the same proposal again returns that row.
-        The evidence is a snapshot of the run as proposed — a later run never
-        rewrites it (re-assessment would be a new proposal)."""
+    def propose_claim(self, preview: dict[str, Any], *, workspace_id: str) -> dict[str, Any]:
+        """LIVING-004D / OQ-028 (ADR-057). The person's explicit "Save as
+        Knowledge Candidate" — like confirm/reject, a service method the HTTP
+        layer calls for a person; CognitivePlane cannot reach it, so the model
+        never makes one. `preview` is built server-side from the ResearchRun
+        record (core.research_claim_preview). One CANDIDATE row per idempotency
+        key, persisted before it is visible; a retry (also after a restart)
+        returns that row. The evidence is a snapshot of the run as proposed —
+        a later run never rewrites it (re-assessment would be a new proposal)."""
         rid, idx, text = preview["research_run_id"], preview["claim_index"], preview["wording"]
+        key = self.claim_key(workspace_id, rid, idx, text)
         with self._claims_lock:
-            found = self.find_claim(rid, idx, text)
+            found = self.find_claim(workspace_id, rid, idx, text)
+            existing = found is not None
             if found is None:
-                prov = dict(preview["provenance"])
-                refs = list(prov.get("source_refs") or (prov.get("revised_from") or {}).get("source_refs") or [])
+                sources = preview["sources"]
                 found = self.candidates.append(KnowledgeCandidate(
-                    kind=CandidateKind.CLAIM, owner=self.ref, title=text, source_refs=refs,
-                    provenance={**prov, "proposed_by": by},
+                    kind=CandidateKind.CLAIM, owner=self.ref, title=text, schema_version=CLAIM_SCHEMA_VERSION,
+                    source_refs=[s["source_ref"] or s["content_hash"] for s in sources],
+                    provenance=dict(preview["provenance"]),
                     payload={
                         "statement": text, "original_claim": preview["claim"], "research_run_id": rid,
                         "claim_index": idx, "evidence_status": preview["status"],
+                        "evidence_scope": preview["evidence_scope"], "sources": sources,
                         "supporting": preview["supporting"], "challenging": preview["challenging"],
                         "context": preview["context"], "limitations": preview["limitations"],
                         "unresolved": preview["unresolved"], "relation_origin": "MODEL_DERIVED",
                         "external_verification": "NOT_PERFORMED", "confirmation_means": "USER_ADOPTION",
+                        "consent": preview["consent"],
+                        "proposal_receipt": {"action": "EXPLICIT_USER_PROPOSAL", "actor": "user",
+                                             "actor_basis": "ALLOWED_ORIGIN_LOCAL_SEAM",
+                                             "at": _utcnow(), "idempotency_key": key},
                     },
                 ))
-                existing = False
-            else:
-                existing = True
         return {"candidate": self.get_candidate(found.id), "existing": existing}
 
     def _assert_owned(self, candidate_id: str) -> None:

@@ -133,6 +133,13 @@ function ProposalPreview({ run, index, onClose }: { run: ResearchSummary; index:
   const dialog = useRef<HTMLDivElement>(null)
   const opener = useRef<Element | null>(null)
 
+  // The parent re-renders while the dialog is open (polling); onClose is a new
+  // function each time. Keep it in a ref so the effect runs once per claim —
+  // otherwise every re-render refetched and yanked focus out of the dialog.
+  const close = useRef(onClose)
+  useEffect(() => {
+    close.current = onClose
+  })
   useEffect(() => {
     opener.current = document.activeElement
     let alive = true
@@ -140,14 +147,14 @@ function ProposalPreview({ run, index, onClose }: { run: ResearchSummary; index:
       .then((x) => alive && setP(x))
       .catch(() => alive && setFailed(true))
     dialog.current?.focus()
-    const onKey = (ev: KeyboardEvent) => ev.key === 'Escape' && onClose()
+    const onKey = (ev: KeyboardEvent) => ev.key === 'Escape' && close.current()
     window.addEventListener('keydown', onKey)
     return () => {
       alive = false
       window.removeEventListener('keydown', onKey)
       ;(opener.current as HTMLElement | null)?.focus?.()
     }
-  }, [run.research_run_id, index, onClose])
+  }, [run.research_run_id, index])
 
   const wording = () => (draft ?? '').trim() || undefined
   const update = () => {
@@ -184,7 +191,7 @@ function ProposalPreview({ run, index, onClose }: { run: ResearchSummary; index:
             {p.provenance.revised_from && <li>{t('research.proposal.lineage', { claim: p.provenance.revised_from.claim })}</li>}
             {p.edited && <li>{t('research.proposal.originalEvidence')}</li>}
             <li>{t('research.claim.' + p.status)}</li>
-            <li>{t('research.proposal.counts', { s: p.supporting.length, c: p.challenging.length })}</li>
+            <li>{t(p.edited ? 'research.proposal.countsOriginal' : 'research.proposal.counts', { s: p.supporting.length, c: p.challenging.length })}</li>
             <li>{t('research.proposal.confirmMeans')}</li>
             <li>{t('research.evidence.notVerified')}</li>
             {p.unresolved.map((u) => <li key={u}>{t(`research.unresolved.${u}`, { defaultValue: u })}</li>)}

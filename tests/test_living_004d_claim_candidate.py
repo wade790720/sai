@@ -175,3 +175,233 @@ def test_ui_saves_only_on_an_explicit_click() -> None:
         assert home["save"] and home["saved"] and home["savedExisting"] and home["reason"]["RUN_NOT_ELIGIBLE"]
         pu = (ui / "features" / "knowledge-universe" / "PersonalUniversePanel.tsx").read_text("utf-8")
         assert "CLAIM" in pu
+
+
+# ---------------------------------------------------------------------------
+# OQ-028 contract (owner ticket "Implement Approved OQ-028"): versioned schema,
+# trusted server-side provenance, COMPLETED-only persistence, eligible sources,
+# material edits, legacy reads, restart / partial write / retry / concurrency.
+# ---------------------------------------------------------------------------
+
+from sai.cognition.candidates import (  # noqa: E402
+    CLAIM_SCHEMA_VERSION,
+    KnowledgeCandidate,
+    KnowledgeCandidateStore,
+    RevisionConflict,
+)
+from sai.cognition.universe import UniverseRef  # noqa: E402
+
+
+def test_claim_schema_is_versioned_and_server_side_required(tmp_path: Path) -> None:
+    core, _, _ = _world(tmp_path)
+    rid = _run(core, "k-oq28-schema1")
+    c = core.research_claim_propose(rid, 0)["candidate"]
+    assert c["schema_version"] == CLAIM_SCHEMA_VERSION == 1 and c["created_at"]
+    pay = c["payload"]
+    rec = core.research.store.get(rid)
+    by_cite = {s["cite_id"]: s for s in rec["sources"] if s.get("cite_id")}
+    assert [s["cite_id"] for s in pay["sources"]] == ["S1", "S2"]
+    for s in pay["sources"]:  # immutable finalized refs, copied from the server-side run record
+        src = by_cite[s["cite_id"]]
+        assert s["source_ref"] == src["source_ref"] and s["content_hash"] == src["content_hash"]
+        assert s["acquisition_mode"] == "FRESH_FETCH" and s["included_at"] == src["included_at"]
+    assert c["source_refs"] == [s["source_ref"] for s in pay["sources"]]
+    receipt = pay["proposal_receipt"]
+    assert receipt["action"] == "EXPLICIT_USER_PROPOSAL" and receipt["actor"] == "user"
+    assert receipt["at"] and len(receipt["idempotency_key"]) == 64
+    assert pay["consent"] == {"search": "NOT_APPLICABLE", "knowledge_write": "EXPLICIT_USER_PROPOSAL"}
+    assert pay["evidence_scope"] == "CURRENT_WORDING"
+    owner = UniverseRef.for_workspace(WS)
+    with pytest.raises(ValueError):  # a CLAIM without its research provenance cannot exist
+        KnowledgeCandidate(kind=CandidateKind.CLAIM, owner=owner, title="x", payload={"statement": "x"})
+    with pytest.raises(ValueError):  # nor without its schema version
+        KnowledgeCandidate(kind=CandidateKind.CLAIM, owner=owner, title="x", payload=pay, provenance=c["provenance"])
+    ok = KnowledgeCandidate(kind=CandidateKind.CLAIM, owner=owner, title="x", payload=pay,
+                            provenance=c["provenance"], schema_version=1)
+    assert ok.schema_version == 1
+    assert KnowledgeCandidate(kind=CandidateKind.CONCEPT, owner=owner, title="legacy").schema_version is None
+
+
+@pytest.mark.parametrize("patch", [
+    {"state": "PARTIAL", "stop_reason": "MODEL_CALL_LIMIT"},
+    {"state": "CANCELLED", "stop_reason": "CANCELLED"},
+    {"state": "FAILED", "stop_reason": "MODEL_FAILURE"},
+    {"state": "TIMED_OUT", "stop_reason": "TIME_BUDGET"},
+    {"state": "SYNTHESIZING", "stop_reason": None, "terminal_at": None},
+    {"state": "COMPLETED", "stop_reason": "TIME_BUDGET"},  # ambiguous: fail closed
+    {"state": "COMPLETED", "terminal_at": None},  # not finalized
+    {"state": "MYSTERY"},
+])
+def test_only_a_cleanly_completed_run_can_be_saved(tmp_path: Path, patch: dict) -> None:
+    core, _, cands = _world(tmp_path)
+    rid = _run(core, "k-oq28-term01")
+    core.research.store.save({**core.research.store.get(rid), **patch})
+    p = core.research_claim_preview(rid, 0)
+    assert p["can_save"] is False and "RUN_NOT_ELIGIBLE" in p["reasons"]
+    with pytest.raises(ValueError, match="RUN_NOT_ELIGIBLE"):
+        core.research_claim_propose(rid, 0)
+    assert _all(cands) == []
+
+
+@pytest.mark.parametrize("tamper", ["historical", "recall", "unacquired", "no_ref", "forged_cite"])
+def test_ineligible_or_forged_sources_never_become_evidence(tmp_path: Path, tamper: str) -> None:
+    core, _, _ = _world(tmp_path)
+    rid = _run(core, "k-oq28-src001")
+    rec = json.loads(json.dumps(core.research.store.get(rid)))
+    s2 = rec["sources"][rec["citations"]["S2"]]
+    if tamper == "historical":
+        s2["state"] = "HISTORICAL_REFERENCE"
+    elif tamper == "recall":
+        s2["acquisition_mode"] = "CANDIDATE_RECALL"
+    elif tamper == "unacquired":
+        s2["state"] = "FAILED"
+    elif tamper == "no_ref":
+        s2["content_hash"] = s2["source_ref"] = None
+    else:  # the ledger row names a cite the run never issued
+        rec["claims"][0]["supporting"][1]["cite_id"] = "S9"
+    core.research.store.save(rec)
+    p = core.research_claim_preview(rid, 0)
+    assert [e["cite_id"] for e in p["supporting"]] == ["S1"]
+    pay = core.research_claim_propose(rid, 0)["candidate"]["payload"]
+    assert [s["cite_id"] for s in pay["sources"]] == ["S1"] and len(pay["supporting"]) == 1
+
+
+def test_no_eligible_source_left_means_no_save(tmp_path: Path) -> None:
+    core, _, cands = _world(tmp_path)
+    rid = _run(core, "k-oq28-src002")
+    rec = json.loads(json.dumps(core.research.store.get(rid)))
+    for s in rec["sources"]:
+        s["state"] = "HISTORICAL_REFERENCE"
+    core.research.store.save(rec)
+    assert "NO_ELIGIBLE_EVIDENCE" in core.research_claim_preview(rid, 0)["reasons"]
+    with pytest.raises(ValueError, match="NO_ELIGIBLE_EVIDENCE"):
+        core.research_claim_propose(rid, 0)
+    assert _all(cands) == []
+
+
+def test_search_consent_is_recorded_only_when_a_search_was_sent(tmp_path: Path) -> None:
+    core, _, _ = _world(tmp_path)
+    rid = _run(core, "k-oq28-cons01")
+    rec = json.loads(json.dumps(core.research.store.get(rid)))
+    grant = {"research_run_id": rid, "client_turn_id": "k-oq28-cons01", "provider": "tavily",
+             "egress_host": "api.tavily.com", "max_searches": 5, "granted_at": "2026-09-27T00:00:00+00:00",
+             "source": "UI_EXPLICIT"}
+    rec["search"].update(requested=True, consent=grant, calls=0)  # consented, but nothing was sent
+    core.research.store.save(rec)
+    pay = core.research_claim_propose(rid, 0)["candidate"]["payload"]
+    assert pay["consent"]["search"] == "NOT_APPLICABLE"
+    rec["search"]["calls"] = 1
+    core.research.store.save(rec)
+    pay = core.research_claim_propose(rid, 0, wording="Culex mosquitoes carry West Nile virus in cities.")[
+        "candidate"]["payload"]
+    assert pay["consent"]["search"] == grant  # the receipt of the search that happened
+    assert pay["consent"]["knowledge_write"] == "EXPLICIT_USER_PROPOSAL"  # never inferred from search consent
+
+
+def test_trivial_edits_keep_grounding_and_material_edits_become_statements(tmp_path: Path) -> None:
+    core, _, _ = _world(tmp_path)
+    rid = _run(core, "k-oq28-mat001")
+    p = core.research_claim_preview(rid, 0, wording="  culex mosquitoes carry West Nile virus  ")
+    assert p["edited"] is False and p["provenance"]["origin"] == "SOURCE_GROUNDED"
+    c = core.research_claim_propose(rid, 0)["candidate"]
+    same = core.research_claim_propose(rid, 0, wording="Culex mosquitoes carry West Nile virus!")
+    assert same["existing"] is True and same["candidate"]["id"] == c["id"]  # the same proposal
+    v1 = core.growth.revise(c["id"], fields={"statement": "Culex mosquitoes carry West Nile virus"},
+                            expected_revision=0)
+    assert v1["provenance"]["origin"] == "SOURCE_GROUNDED" and v1["payload"]["evidence_scope"] == "CURRENT_WORDING"
+    v2 = core.growth.revise(c["id"], fields={"statement": "Culex mosquitoes never carry West Nile virus."},
+                            expected_revision=1)
+    assert v2["provenance"]["origin"] == "USER_STATEMENT" and v2["provenance"].get("support") is None
+    assert v2["payload"]["evidence_scope"] == "ORIGINAL_CLAIM_ONLY" and v2["grounding"] is None
+    assert v2["payload"]["sources"] == c["payload"]["sources"]  # lineage is immutable
+    with pytest.raises(RevisionConflict):  # a stale tab cannot overwrite the newer wording
+        core.growth.revise(c["id"], fields={"statement": "stale"}, expected_revision=1)
+
+
+def test_restart_partial_write_and_retry_stay_idempotent(tmp_path: Path) -> None:
+    core, _, _ = _world(tmp_path)
+    rid = _run(core, "k-oq28-rest01")
+    first = core.research_claim_propose(rid, 0)["candidate"]["id"]
+    path = tmp_path / "cand" / "candidates.jsonl"
+    with path.open("a", encoding="utf-8") as f:
+        f.write('{"id": "cand_torn", "kind": "CLAIM", "owner":')  # a write torn by a crash
+    reloaded = KnowledgeCandidateStore(persist=True, persist_dir=tmp_path / "cand")
+    assert reloaded.get(first) is not None and reloaded.get("cand_torn") is None
+    assert reloaded.stats()["skipped_lines"] == 1
+    core.growth.candidates = reloaded  # the runtime after a restart
+    again = core.research_claim_propose(rid, 0)
+    assert again["existing"] is True and again["candidate"]["id"] == first
+    assert len([c for c in reloaded.list(limit=100) if c.kind is CandidateKind.CLAIM]) == 1
+
+
+def test_concurrent_proposals_write_one_row(tmp_path: Path) -> None:
+    core, _, cands = _world(tmp_path)
+    rid = _run(core, "k-oq28-conc01")
+    ids, errors = [], []
+
+    def go() -> None:
+        try:
+            ids.append(core.research_claim_propose(rid, 0)["candidate"]["id"])
+        except Exception as exc:  # noqa: BLE001
+            errors.append(exc)
+
+    threads = [threading.Thread(target=go) for _ in range(8)]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join()
+    assert not errors and len(set(ids)) == 1 and len(_all(cands)) == 1
+    assert len((tmp_path / "cand" / "candidates.jsonl").read_text("utf-8").splitlines()) == 1
+
+
+def test_legacy_rows_are_read_unchanged_and_unknown_kinds_skipped(tmp_path: Path) -> None:
+    owner = UniverseRef.for_workspace(WS).model_dump(mode="json")
+    rows = [
+        {"id": "cand_legacy00001", "kind": "CONCEPT", "owner": owner, "title": "Old concept",
+         "payload": {"canonical_name": "Old concept"}, "provenance": {"origin": "SOURCE_GROUNDED"}},
+        {"id": "cand_future00001", "kind": "FUTURE_KIND", "owner": owner, "title": "From a newer runtime"},
+        {"id": "cand_claimbad001", "kind": "CLAIM", "owner": owner, "title": "No provenance",
+         "payload": {"statement": "No provenance"}},
+    ]
+    d = tmp_path / "legacy"
+    d.mkdir()
+    (d / "candidates.jsonl").write_text("".join(json.dumps(r) + "\n" for r in rows), "utf-8")
+    before = (d / "candidates.jsonl").read_bytes()
+    store = KnowledgeCandidateStore(persist=True, persist_dir=d)
+    assert [c.id for c in store.list(limit=10)] == ["cand_legacy00001"]  # no backfill, no relabel
+    assert store.get("cand_legacy00001").schema_version is None
+    assert store.stats()["skipped_lines"] == 2  # unknown kind and an unprovenanced CLAIM fail closed
+    assert (d / "candidates.jsonl").read_bytes() == before  # loading never rewrites history
+
+
+def test_http_ignores_client_asserted_provenance(monkeypatch, tmp_path: Path) -> None:
+    from sai.runtime import server as server_module
+    from tests.test_runtime_settings_002 import _post
+
+    core, _, cands = _world(tmp_path)
+    rid = _run(core, "k-oq28-forge1")
+    monkeypatch.setattr(server_module, "_CORE", core)
+    httpd = ThreadingHTTPServer(("127.0.0.1", 0), server_module.SaiRuntimeHandler)
+    threading.Thread(target=httpd.serve_forever, daemon=True).start()
+    base = f"http://127.0.0.1:{httpd.server_address[1]}"
+    forged = {"research_run_id": "rr_other", "source_refs": ["web:forged"], "by": "attacker",
+              "actor": "attacker", "provenance": {"origin": "PLATFORM_VERIFIED"}, "created_at": "1999-01-01",
+              "sources": [{"cite_id": "S9", "source_ref": "web:forged"}], "workspace_id": "workspace.other",
+              "status": "CONFIRMED", "schema_version": 99}
+    try:
+        status, body = _post(f"{base}/v1/research/{rid}/claims/0/propose", forged)
+    finally:
+        httpd.shutdown()
+    assert status == 200
+    c = body["candidate"]
+    assert c["status"] == "CANDIDATE" and c["schema_version"] == 1 and c["owner"]["workspace_id"] == WS
+    assert c["payload"]["research_run_id"] == rid and c["payload"]["proposal_receipt"]["actor"] == "user"
+    assert "web:forged" not in json.dumps(c) and "attacker" not in json.dumps(c) and "1999" not in c["created_at"]
+    assert c["provenance"]["origin"] == "SOURCE_GROUNDED" and len(_all(cands)) == 1
+
+
+def test_ui_treats_unknown_kinds_as_read_only() -> None:
+    ui = Path(__file__).resolve().parents[1] / "ui" / "src" / "features" / "knowledge-universe"
+    pu = (ui / "PersonalUniversePanel.tsx").read_text("utf-8")
+    assert "SUPPORTED_KINDS" in pu and "!supported" in pu
+    assert "evidence_scope" in pu  # edited CLAIMs show old evidence only as the original claim's history

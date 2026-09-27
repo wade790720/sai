@@ -33,13 +33,14 @@ from __future__ import annotations
 import json
 import re
 import threading
+import unicodedata
 from datetime import datetime, timezone
 from enum import Enum
 from pathlib import Path
-from typing import Any, Optional
+from typing import Any, Literal, Optional, Union
 from uuid import uuid4
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from sai.cognition.universe import UniverseRef
 from sai.errors import PersistenceError
@@ -113,6 +114,103 @@ ALLOWED_TRANSITIONS: dict[str, frozenset[str]] = {
 }
 
 
+# LIVING-004D / OQ-028 (ADR-057): the CLAIM payload contract, versioned. Legacy
+# kinds carry no schema_version (None); a CLAIM row must carry this one, and a
+# row that does not validate is skipped on load (fail closed), never repaired.
+CLAIM_SCHEMA_VERSION = 1
+# Current-run acquisition modes a claim's evidence may come from (research.py).
+# CANDIDATE_RECALL / historical references are never current-run evidence.
+CLAIM_SOURCE_MODES = ("FRESH_FETCH", "SEARCH_DISCOVERY", "CACHE_REINCLUSION", "ATTACHMENT", "WORKSPACE_KNOWLEDGE")
+
+
+class ClaimSource(BaseModel):
+    """One immutable, finalized current-run source ref, copied from the run record."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    cite_id: str
+    source_ref: Optional[str] = None
+    content_hash: Optional[str] = None
+    url: Optional[str] = None
+    host: Optional[str] = None
+    acquisition_mode: Literal[CLAIM_SOURCE_MODES]  # type: ignore[valid-type]
+    fetched_at: Optional[str] = None
+    included_at: str
+
+    @model_validator(mode="after")
+    def _has_identity(self) -> "ClaimSource":
+        if not (self.source_ref or self.content_hash):
+            raise ValueError("a claim source needs a source_ref or content_hash")
+        return self
+
+
+class ClaimConsent(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    # the per-run search consent receipt only when a search was actually sent
+    search: Union[Literal["NOT_APPLICABLE"], dict[str, Any]]
+    # search consent is never Knowledge write consent: this is the person's click
+    knowledge_write: Literal["EXPLICIT_USER_PROPOSAL"]
+
+
+class ClaimReceipt(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    action: Literal["EXPLICIT_USER_PROPOSAL"]
+    actor: str = Field(min_length=1)  # server-assigned, never a client assertion
+    actor_basis: str = Field(min_length=1)
+    at: str = Field(min_length=1)
+    idempotency_key: str = Field(min_length=64, max_length=64)
+
+
+class ClaimPayload(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    statement: str = Field(min_length=1, max_length=300)
+    original_claim: str = Field(min_length=1)
+    research_run_id: str = Field(pattern=r"^rr_[0-9a-f]{12}$")
+    claim_index: int = Field(ge=0)
+    evidence_status: str = Field(min_length=1)
+    # CURRENT_WORDING: the evidence was assessed for this wording.
+    # ORIGINAL_CLAIM_ONLY: materially reworded — evidence is the original's history.
+    evidence_scope: Literal["CURRENT_WORDING", "ORIGINAL_CLAIM_ONLY"]
+    sources: list[ClaimSource] = Field(min_length=1)
+    supporting: list[dict[str, Any]] = Field(min_length=1)
+    challenging: list[dict[str, Any]] = Field(default_factory=list)
+    context: list[dict[str, Any]] = Field(default_factory=list)
+    limitations: list[str] = Field(default_factory=list)
+    unresolved: list[str] = Field(default_factory=list)
+    relation_origin: Literal["MODEL_DERIVED"]
+    external_verification: Literal["NOT_PERFORMED"]
+    confirmation_means: Literal["USER_ADOPTION"]
+    consent: ClaimConsent
+    proposal_receipt: ClaimReceipt
+
+
+def claim_text_key(text: Any) -> str:
+    """What makes two wordings the same claim: case, width, spacing and
+    punctuation do not; any other change is material."""
+    return re.sub(r"[\W_]+", "", unicodedata.normalize("NFKC", str(text or "")).casefold())
+
+
+def _check_claim(candidate: "KnowledgeCandidate") -> None:
+    if candidate.schema_version != CLAIM_SCHEMA_VERSION:
+        raise ValueError(f"a CLAIM candidate needs schema_version {CLAIM_SCHEMA_VERSION}")
+    pay = ClaimPayload.model_validate(candidate.payload)
+    prov = candidate.provenance or {}
+    if prov.get("research_run_id") != pay.research_run_id:
+        raise ValueError("CLAIM provenance must name its research run")
+    origin = prov.get("origin")
+    if origin == "SOURCE_GROUNDED":
+        if not prov.get("support") or pay.evidence_scope != "CURRENT_WORDING":
+            raise ValueError("a SOURCE_GROUNDED CLAIM needs its checked quote")
+    elif origin == "USER_STATEMENT":
+        if not prov.get("revised_from") or prov.get("support"):
+            raise ValueError("a reworded CLAIM keeps its old quote only as revised_from")
+    else:
+        raise ValueError("CLAIM provenance must be SOURCE_GROUNDED or USER_STATEMENT")
+
+
 class CandidateError(ValueError):
     """Raised when a candidate is malformed, misowned, or illegally transitioned."""
 
@@ -163,6 +261,14 @@ class KnowledgeCandidate(BaseModel):
 
     galaxy_id: Optional[str] = None
     metadata: dict[str, Any] = Field(default_factory=dict)
+    # OQ-028: additive and optional — legacy rows have none; CLAIM requires it.
+    schema_version: Optional[int] = None
+
+    @model_validator(mode="after")
+    def _kind_contract(self) -> "KnowledgeCandidate":
+        if self.kind is CandidateKind.CLAIM:
+            _check_claim(self)
+        return self
 
     @field_validator("title")
     @classmethod
@@ -362,7 +468,12 @@ class KnowledgeCandidateStore:
 
             provenance = dict(current.provenance)
             grounding = "UNCHANGED"
-            if provenance.get("origin") == "SOURCE_GROUNDED":
+            # OQ-028: a CLAIM's case/spacing/punctuation fix is not a new claim.
+            material = current.kind is not CandidateKind.CLAIM or claim_text_key(
+                changed.get("statement")) != claim_text_key(current.payload.get("statement"))
+            if current.kind is CandidateKind.CLAIM and material:
+                payload["evidence_scope"] = "ORIGINAL_CLAIM_ONLY"  # its evidence was for other words
+            if material and provenance.get("origin") == "SOURCE_GROUNDED":
                 # The person's wording is theirs, not the source's: keep where it
                 # came from (source_refs, source_snapshot, revised_from) but stop
                 # claiming the old quote supports the new text.

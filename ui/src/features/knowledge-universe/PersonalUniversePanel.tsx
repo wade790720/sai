@@ -750,15 +750,27 @@ function ClaimLineage({ payload, english }: { payload: Record<string, unknown>; 
       {original && original !== payload.statement && (
         <li>{english ? `Original research claim: ${original}` : `原始研究主張：${original}`}</li>
       )}
-      <li>
-        {english
-          ? `When proposed: ${n('supporting')} supporting · ${n('challenging')} challenging (the model's reading of the sources)`
-          : `提議當時：支持 ${n('supporting')} 則 · 質疑 ${n('challenging')} 則（模型對來源的判讀）`}
-      </li>
+      {payload.evidence_scope === 'ORIGINAL_CLAIM_ONLY' ? (
+        // materially reworded: the old evidence is the original claim's history, not support for these words
+        <li>
+          {english
+            ? `History of the original claim only: ${n('supporting')} supporting · ${n('challenging')} challenging — not support for this wording`
+            : `只是原始主張的歷史脈絡：支持 ${n('supporting')} 則 · 質疑 ${n('challenging')} 則，不是你這個說法的支持`}
+        </li>
+      ) : (
+        <li>
+          {english
+            ? `When proposed: ${n('supporting')} supporting · ${n('challenging')} challenging (the model's reading of the sources)`
+            : `提議當時：支持 ${n('supporting')} 則 · 質疑 ${n('challenging')} 則（模型對來源的判讀）`}
+        </li>
+      )}
       <li>{english ? 'Confirming means you adopt this claim — Sai did not verify it is true.' : '確認代表你採納這個主張，不代表 Sai 已查證它是真的。'}</li>
     </ul>
   )
 }
+
+/** Kinds this UI knows how to govern. A kind from a newer runtime is shown read-only. */
+const SUPPORTED_KINDS = new Set(['CONCEPT', 'RELATION', 'EVIDENCE', 'GALAXY_PROMOTION', 'CLAIM'])
 
 /** KNOWLEDGE-GOV-001: mirrors sai.cognition.candidates.EDITABLE_FIELDS. */
 const EDITABLE: Record<string, { key: string; zh: string; en: string; max: number; multiline: boolean }[]> = {
@@ -818,7 +830,8 @@ function CandidateInspector({
   const youtubeRefs = (candidate.source_refs || []).filter((ref) => /^youtube:[A-Za-z0-9_-]{11}$/.test(ref))
   const terminal = candidate.status === 'CONFIRMED' || candidate.status === 'REJECTED'
   const history = candidate.growth_history || []
-  const governable = candidate.governable !== false && candidate.kind !== 'REINFORCEMENT'
+  const supported = SUPPORTED_KINDS.has(candidate.kind)
+  const governable = supported && candidate.governable !== false && candidate.kind !== 'REINFORCEMENT'
   const placement = placementLabel(candidate, galaxies)
   // KNOWLEDGE-GOV-001 Edit Before Confirm: user-facing text only (the runtime
   // enforces the same list); identity and endpoints are not editable.
@@ -1075,7 +1088,11 @@ function CandidateInspector({
       )}
       {editNote && <p className="sai-pu__muted" role="status">{editNote}</p>}
 
-      {!governable ? (
+      {!supported ? (
+        <p className="sai-pu__muted">
+          {english ? 'This kind is not supported by this version of the interface; it is read-only here.' : '這個版本的介面還不支援這種知識類型，只能檢視。'}
+        </p>
+      ) : !governable ? (
         <p className="sai-pu__muted">
           這是既有知識的變化紀錄，不是獨立知識節點 — 無法確認或拒絕。
         </p>

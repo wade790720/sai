@@ -521,7 +521,8 @@
       "originalEvidence": "The status and counts below belong to the original claim — kept as history, not as support for your new wording.",
       "save": "Save as Knowledge Candidate",
       "saved": "Saved as a Knowledge Candidate (not confirmed). Confirm, edit or reject it in the Knowledge Universe.",
-      "savedExisting": "This wording is already a Knowledge Candidate; nothing new was created."
+      "savedExisting": "This wording is already a Knowledge Candidate; nothing new was created.",
+      "countsOriginal": "Original claim's history: {{s}} supporting · {{c}} challenging (not support for your wording)"
     }
   }
 }

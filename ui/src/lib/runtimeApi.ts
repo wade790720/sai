@@ -1087,6 +1087,7 @@ export type ResearchClaimPreview = {
   can_save: boolean
   save_blocked: string | null
   proposed_candidate_id: string | null
+  evidence_scope: 'CURRENT_WORDING' | 'ORIGINAL_CLAIM_ONLY'
 }
 
 export async function runtimeResearchClaimPreview(runId: string, index: number, wording?: string): Promise<ResearchClaimPreview> {

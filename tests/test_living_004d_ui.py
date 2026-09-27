@@ -80,3 +80,11 @@ def test_blocked_queries_are_not_reported_as_no_search(tmp_path) -> None:
     assert "SEARCH_QUERIES_BLOCKED" in R.LIMITATION_CODES
     zh = _loc("zh-TW")["research"]["limit"]
     assert "這個版本" not in zh["NO_SEARCH"] and zh["SEARCH_QUERIES_BLOCKED"]
+
+
+def test_proposal_dialog_keeps_focus_across_parent_rerenders() -> None:
+    """Found in the Epic smoke: the effect depended on the inline onClose, so every
+    parent re-render refetched the preview and pulled focus out of the dialog."""
+    src = (UI / "features" / "home" / "ResearchEvidence.tsx").read_text("utf-8")
+    assert "}, [run.research_run_id, index])" in src and "close.current()" in src
+    assert "}, [run.research_run_id, index, onClose])" not in src

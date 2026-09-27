@@ -7,7 +7,7 @@ import time
 from typing import Any, Callable, Optional
 
 from sai.errors import PersistenceError
-from sai.cognition.universe import universe_id_for_workspace
+from sai.cognition.universe import UniverseRef, universe_id_for_workspace
 from sai.models.routing import ModelRouter
 from sai.models.schema import DEFAULT_MAX_OUTPUT_TOKENS, ModelRequest, ModelResponse
 from sai.models.secrets import scrub_secrets
@@ -90,6 +90,25 @@ def _detect_spec_version() -> Optional[str]:
         return spec.get("system", {}).get("version")
     except Exception:  # noqa: BLE001
         return None
+
+
+def _claim_source(rec: dict, cite: Any) -> Optional[dict]:
+    """LIVING-004D / OQ-028: the immutable, finalized ref of an eligible
+    current-run source for this cite — or None (forged cite, historical /
+    recalled / unacquired source, or no stable identity)."""
+    from sai.cognition.candidates import CLAIM_SOURCE_MODES
+
+    idx = (rec.get("citations") or {}).get(cite) if isinstance(cite, str) else None
+    srcs = rec.get("sources") or []
+    if isinstance(idx, bool) or not isinstance(idx, int) or not 0 <= idx < len(srcs):
+        return None
+    s = srcs[idx]
+    if (s.get("cite_id") != cite or s.get("state") != "ACQUIRED_CURRENT_RUN"
+            or s.get("acquisition_mode") not in CLAIM_SOURCE_MODES
+            or not (s.get("source_ref") or s.get("content_hash")) or not s.get("included_at")):
+        return None
+    return {k: s.get(k) for k in ("cite_id", "source_ref", "content_hash", "url", "host", "acquisition_mode",
+                                  "fetched_at", "included_at")}
 
 
 class SaiCore:
@@ -1195,28 +1214,51 @@ class SaiCore:
                                wording: Optional[str] = None) -> Optional[dict]:
         """LIVING-004D: what proposing this claim as Knowledge would mean — read-only.
 
-        Nothing is written here; research_claim_propose saves (OQ-028). An edited
-        wording is the person's own statement (USER_STATEMENT); the checked quote
-        and source stay as lineage (revised_from), never as support for the new
-        words. Confirming would mean the person adopted it — never external
-        verification."""
+        Everything trusted is derived here from the server-side ResearchRun
+        record, never from the client (which sends only the wording): run
+        eligibility, which current-run sources count as evidence, the search
+        consent that applied. research_claim_propose saves (OQ-028 / ADR-057).
+        A materially edited wording is the person's own statement
+        (USER_STATEMENT); the checked quote and sources stay as lineage
+        (revised_from), never as support for the new words. Confirming would
+        mean the person adopted it — never external verification."""
+        from sai.cognition.candidates import claim_text_key
+
         rec = self.research.store.get(research_run_id)
         if rec is None or rec.get("workspace_id") != self.workspace_id:
             return None
         claims = rec.get("claims") or []
-        if not isinstance(claim_index, int) or not 0 <= claim_index < len(claims):
+        if isinstance(claim_index, bool) or not isinstance(claim_index, int) or not 0 <= claim_index < len(claims):
             return None
         c = claims[claim_index]
-        supporting = [e for e in c.get("supporting") or [] if e.get("quote_found") and e.get("cite_id")]
+        search = rec.get("search") or {}
+        consent = search.get("consent") if search.get("calls") else "NOT_APPLICABLE"
         reasons = []
-        if rec.get("state") in ("CANCELLED", "FAILED"):
+        # v0.1: only a cleanly COMPLETED, finalized run; anything else fails closed
+        # (PARTIAL / CANCELLED / FAILED / TIMED_OUT / running / ambiguous / a sent
+        # search without its consent receipt).
+        if (rec.get("state") != "COMPLETED" or rec.get("stop_reason") != "COMPLETED"
+                or not rec.get("terminal_at") or not consent):
             reasons.append("RUN_NOT_ELIGIBLE")
+        sources: dict[str, dict] = {}
+
+        def eligible(rows: Any) -> list[dict]:
+            out = []
+            for e in rows or []:
+                src = _claim_source(rec, e.get("cite_id")) if e.get("quote_found") else None
+                if src is not None:
+                    sources.setdefault(src["cite_id"], src)
+                    out.append(e)
+            return out
+
+        supporting = eligible(c.get("supporting"))
+        challenging, context = eligible(c.get("challenging")), eligible(c.get("context"))
         if not supporting:
             reasons.append("NO_ELIGIBLE_EVIDENCE")
         text = " ".join(str(wording).split())[:300] if isinstance(wording, str) and wording.strip() else c["claim"]
-        edited = text != c["claim"]
-        refs = [str(rec["sources"][rec["citations"][e["cite_id"]]].get("source_ref") or e["cite_id"])
-                for e in supporting if e["cite_id"] in (rec.get("citations") or {})]
+        edited = claim_text_key(text) != claim_text_key(c["claim"])
+        ordered = sorted(sources.values(), key=lambda x: rec["citations"][x["cite_id"]])
+        refs = [s["source_ref"] or s["content_hash"] for s in ordered]
         support = supporting[0]["quote"] if supporting else None
         if edited:
             provenance = {"origin": "USER_STATEMENT", "research_run_id": research_run_id,
@@ -1224,15 +1266,18 @@ class SaiCore:
         else:
             provenance = {"origin": "SOURCE_GROUNDED" if supporting else "MODEL_INFERENCE",
                           "research_run_id": research_run_id, "support": support, "source_refs": refs}
-        existing = self.growth.find_claim(research_run_id, claim_index, text) if self.growth is not None else None
+        existing = (self.growth.find_claim(self.workspace_id, research_run_id, claim_index, text)
+                    if self.growth is not None else None)
         can_save = not reasons and self.growth is not None
         return {
             "research_run_id": research_run_id, "claim_index": claim_index, "claim": c["claim"],
             "wording": text, "edited": edited, "status": c.get("status"),
-            "supporting": c.get("supporting") or [], "challenging": c.get("challenging") or [],
-            "context": c.get("context") or [], "limitations": c.get("limitations") or [],
-            "unresolved": c.get("unresolved") or [], "relation_origin": "MODEL_DERIVED",
-            "external_verification": "NOT_PERFORMED", "confirmation_means": "USER_ADOPTION",
+            "evidence_scope": "ORIGINAL_CLAIM_ONLY" if edited else "CURRENT_WORDING",
+            "supporting": supporting, "challenging": challenging, "context": context, "sources": ordered,
+            "limitations": c.get("limitations") or [], "unresolved": c.get("unresolved") or [],
+            "relation_origin": "MODEL_DERIVED", "external_verification": "NOT_PERFORMED",
+            "confirmation_means": "USER_ADOPTION", "consent": {"search": consent or "NOT_APPLICABLE",
+                                                               "knowledge_write": "EXPLICIT_USER_PROPOSAL"},
             "provenance": provenance, "would_be": {"kind": "CLAIM", "status": "CANDIDATE"},
             "eligible": not reasons, "reasons": reasons, "can_save": can_save,
             "save_blocked": None if can_save or reasons else "KNOWLEDGE_UNAVAILABLE",
@@ -1242,17 +1287,18 @@ class SaiCore:
     def research_claim_propose(self, research_run_id: str, claim_index: int,
                                wording: Optional[str] = None) -> Optional[dict]:
         """LIVING-004D / OQ-028: save the previewed claim as a CLAIM Knowledge
-        Candidate — only ever called for the person's explicit action. None when
-        the run/claim is not this Workspace's; ValueError(reason) when it is not
-        eligible (cancelled/failed run, no checked current-run support)."""
+        Candidate — only for the person's explicit action on the allowed-origin
+        local seam (the same authority KNOWLEDGE-GOV-001 confirm/revise use; the
+        actor is assigned here, never taken from the request). None when the
+        run/claim is not this Workspace's; ValueError(reason) when not eligible."""
         p = self.research_claim_preview(research_run_id, claim_index, wording)
         if p is None:
             return None
         if p["reasons"]:
             raise ValueError(p["reasons"][0])
-        if self.growth is None:
+        if self.growth is None or not self.growth.ref.matches(UniverseRef.for_workspace(self.workspace_id)):
             raise ValueError("KNOWLEDGE_UNAVAILABLE")
-        return self.growth.propose_claim(p)
+        return self.growth.propose_claim(p, workspace_id=self.workspace_id)
 
     def _read_now(self, run: SaiRun, request: SaiRequest) -> list:
         """RUNTIME-CHAT-002: fetch the link(s) the user asked Sai to read.
