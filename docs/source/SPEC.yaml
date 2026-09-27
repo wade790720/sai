@@ -1520,6 +1520,11 @@ knowledge_growth:
     citation: >
       Recalling a candidate does NOT set has_retrieved_sources, so it cannot
       unlock the precise-attribution mode that imported material does.
+    traceability: >
+      Recalled candidates are exposed as {id, kind, status} refs in SaiRun and
+      response.metadata.candidates_used, including the saved assistant turn and
+      same-key replay. They never enter knowledge_used, knowledge_basis or the
+      current-turn citation catalog; this is audit metadata, not evidence.
     living_004r: >
       Scoring: lexical_bridge.scoring_tokens (tokenize minus a small English
       stopword set — scoring only; stored text, quotes and ids unchanged; CJK

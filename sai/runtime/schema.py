@@ -103,6 +103,8 @@ class SaiRun:
     citation_catalog: list[dict[str, Any]] = field(default_factory=list)
     # Learned Experience refs — {id, kind, status} only (MVP-004 §17).
     memory_used: list[dict[str, Any]] = field(default_factory=list)
+    # Recalled proposals are traceable, but never part of source citations.
+    candidates_used: list[dict[str, Any]] = field(default_factory=list)
     # RUNTIME-CHAT-002: links read this turn — provenance summaries, no text.
     read_sources: list[dict[str, Any]] = field(default_factory=list)
     # RUNTIME-CHAT-003B: attachments read this turn — receipts, no text.
