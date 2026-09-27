@@ -167,7 +167,13 @@
       "id": "OQ-028",
       "topic": "LIVING-004D: add a CLAIM Knowledge Candidate kind with research lineage?",
       "status": "DECIDED",
-      "context": "Approved by the owner 2026-09-27 -> ADR-057. CLAIM Candidate kind with research lineage, written only on the person's explicit Save. Defaults taken for the open sub-questions: challenging evidence is stored as a snapshot; a later run never re-assesses a stored CLAIM (a new assessment is a new proposal). Still open: whether confirmed CLAIMs are ever recalled into conversations."
+      "context": "Approved by the owner 2026-09-27 (architecture contract: CLAIM Candidate type with mandatory ResearchRun provenance) -> ADR-057, implemented and verified: schema_version 1, server-derived provenance, COMPLETED-only persistence, eligible current-run sources only, explicit proposal receipt, search consent recorded only when a search was sent, material edits -> USER_STATEMENT with ORIGINAL_CLAIM_ONLY evidence, legacy rows unchanged. Defaults for the sub-questions: challenging evidence is stored as a snapshot; a later run never re-assesses a stored CLAIM. Still open: whether confirmed CLAIMs are ever recalled into conversations."
+    },
+    {
+      "id": "OQ-029",
+      "topic": "LIVING-004 Epic: should terms that exist only in saved CLAIM Candidates be private to the Query Gateway?",
+      "status": "OPEN",
+      "context": "Found in the Epic browser smoke (2026-09-27, scratch). After a research claim was saved as a CLAIM Candidate, a later consented search on the same topic was refused with GATEWAY_PRIVATE_TERM: the planner's English query used 'mosquitoes' / 'West Nile virus', which the person had not typed (they wrote 西尼羅病毒) but which appear in saved Candidates. This is the ADR-054 contract (no term from saved Candidates unless the person wrote it in this question) and it fails closed; the run said so (SEARCH_QUERIES_BLOCKED). Owner choice: keep it (strictest), exempt CLAIM text that came verbatim from public current-run sources, or let the grounding check decide. No change made."
     }
   ],
   "agreed_pointers": [
