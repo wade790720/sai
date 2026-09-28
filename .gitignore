@@ -79,3 +79,7 @@ data/world_snapshots/*
 data/cognition_jobs/*
 # RUNTIME-CHAT-003A: uploaded attachments — raw bytes, registry, temp. Never committed.
 data/attachments/**
+
+# Research runs (sai/runtime/research.py): each run's request, thread id,
+# sources and claims — real personal conversation content. Never committed.
+data/research/*
