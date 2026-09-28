@@ -118,3 +118,10 @@ sections:
       - id: working-with-docs
         title: 如何改文件
         path: 05-developer/working-with-docs.md
+
+  - id: strategy
+    title: 策略（內部）
+    pages:
+      - id: strategy-2026-09
+        title: 產品策略備忘 2026-09
+        path: 06-strategy/strategy-2026-09.md
