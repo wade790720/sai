@@ -154,8 +154,8 @@
     },
     {
       "path": "docs/reports/sai-ux-20261012/evidence/003-contrast-results.json",
-      "bytes": 4815,
-      "sha256": "559caccdea27688d18eedd9bebe1685587ef1417e530ed30ac2f7884c3377911"
+      "bytes": 4586,
+      "sha256": "3f2ac125cbca9ce0ae0897f155b61114274adf25e4f9a31d63a84b0b95bc40af"
     },
     {
       "path": "docs/reports/sai-ux-20261012/evidence/review-gallery-browser-result.json",
@@ -352,5 +352,6 @@
       "bytes": 39516,
       "sha256": "555f47f3bfd26a887f00caca7661f755c70c2179926b91418a432cbfa1678cd5"
     }
-  ]
+  ],
+  "hash_basis": "Committed Git blob bytes after text normalization; original working evidence preserved"
 }
