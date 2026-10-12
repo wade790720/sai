@@ -1,0 +1,17 @@
+{
+  "stage": "SAI-UX-001",
+  "checkout": "main@52f45eaafa20f6d20be1023e279a02242436477c + preserved local modifications",
+  "remote_main_read_only_verified": "52f45eaafa20f6d20be1023e279a02242436477c",
+  "checks": [
+    {"command": "npm run lint", "cwd": "ui", "exit_code": 0, "notes": "Existing warnings; no errors. No production UI changed at this stage."},
+    {"command": "npx tsc -b", "cwd": "ui", "exit_code": 0},
+    {"command": "node node_modules/vite/bin/vite.js build", "cwd": "ui", "exit_code": 0, "notes": "Baseline production build. Generated source prehooks intentionally not invoked; pre-existing large chunk warning retained."},
+    {"command": "python -m pytest tests/ui/test_ui_i18n.py tests/ui/test_attachment_composer_003d.py tests/test_world_ui_003.py tests/test_phase2_conversation.py -q", "exit_code": 1, "passed": 40, "failed": 1, "notes": "Existing OS sandbox WinError 10013 blocked loopback HTTP connection, not an isolation-guard refusal."},
+    {"command": "python -m pytest tests/test_world_ui_003.py -q", "exit_code": 0, "passed": 1, "notes": "Reran with approved execution outside OS sandbox; pytest data/network isolation guards remained enabled."},
+    {"command": "python scripts/validate_docs.py", "exit_code": 0},
+    {"command": "git ls-remote origin refs/heads/main", "exit_code": 0, "notes": "Read-only remote comparison; no fetch/pull/commit/push."}
+  ],
+  "browser": "baseline-browser-result.json",
+  "preservation": "baseline-preservation-manifest.json",
+  "provider": "MOCK during baseline; no cloud model calls"
+}

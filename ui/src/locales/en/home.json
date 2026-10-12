@@ -5,21 +5,27 @@
     "evening": "Good evening."
   },
   "idle": {
-    "line": "Everything is quiet.",
-    "quote": "“I'm here when you need me.”"
+    "invitation": "Give your thoughts some room.",
+    "line": "Start with a question, a thought, or a decision to clarify.",
+    "quote": "I'm here when you need me."
   },
+  "presence": { "answered": "Answered", "error": "Check delivery status", "unknown": "Execution records not confirmed", "failed": "This request did not complete" },
   "reasoning": {
     "title": "Thinking…"
   },
   "phase": {
     "understanding": "Understanding your request",
     "routing": "Choosing how to answer",
-    "model": "Working through it",
+    "model": "Waiting for the model response",
     "responding": "Preparing the response"
   },
   "input": {
-    "placeholder": "Message Sai…",
-    "send": "Send"
+    "placeholder": "What would you like to think through?",
+    "send": "Send",
+    "rejected": "Sai refused this request. Check the message and try again",
+    "sending": "Sending. Waiting for execution records…",
+    "keyboardHint": "Enter to send · Shift + Enter for a new line",
+    "touchHint": "Keep writing. Tap the arrow to send."
   },
   "error": {
     "unreachable": "Cannot connect to Sai Runtime right now.",
@@ -88,11 +94,60 @@
     "truncated": "Response stopped at the length limit"
   },
   "cognition": {
-    "updating": "Updating your world…",
-    "failed": "World update failed — will retry later",
+    "updating": "Background work is not complete yet…",
+    "failed": "Background work failed; the answer is unaffected",
     "notQueued": "The answer is saved; its background update is not queued yet and will be retried."
   },
   "circuit": {
+    "waiting": "Waiting for execution records",
+    "noDetailedRecords": "No detailed step records available",
+    "unavailable": "Latest execution records are temporarily unavailable",
+    "refresh": "Read again",
+    "noPersonalKnowledge": "No Personal Context or Knowledge used",
+    "noKnowledgeSources": "No Knowledge source input recorded",
+    "conversationCount": "Conversation {{n}}",
+    "memoryCount": "Experience {{n}}",
+    "sequence": "Recorded event sequence {{n}}",
+    "recordedStep": "This step was recorded by the Runtime.",
+    "factNotice": "Recorded execution facts. Prompts, private context and hidden reasoning are never shown here. Additions remain candidates or other background items, not verified Knowledge.",
+    "modelAttempts": "Recorded model attempts",
+    "showDiagnostic": "3D diagnostic view",
+    "hideDiagnostic": "Close 3D view",
+    "diagnosticNotice": "Optional view of the same recorded steps. The readable timeline stays above.",
+    "diagnosticLoading": "Loading diagnostic view…",
+    "diagnosticUnavailable": "3D is unavailable in this browser. The recorded timeline remains available.",
+    "answer": {
+      "unknown": "Execution outcome not recorded",
+      "running": "This turn is in progress",
+      "succeeded": "Answered",
+      "degraded": "Answered with a recorded degradation",
+      "failed": "The answer did not complete"
+    },
+    "background": {
+      "unknown": "Background outcome not recorded",
+      "queued": "Background work queued",
+      "running": "Background work in progress",
+      "succeeded": "Background work completed",
+      "failed": "Background work failed; the answer is unaffected"
+    },
+    "status": {
+      "unknown": "outcome not recorded",
+      "pending": "selected; request pending",
+      "active": "in progress",
+      "succeeded": "completed",
+      "failed": "failed",
+      "skipped": "skipped"
+    },
+    "count": {
+      "knowledgeAdded": "Recorded additions {{n}} (not verified Knowledge)",
+      "self": "About you {{n}}",
+      "signals": "Domain signals {{n}}",
+      "domains": "Domains formed {{n}}",
+      "placements": "Placements {{n}}",
+      "researchSources": "Sources acquired {{n}}",
+      "searches": "Search requests {{n}}",
+      "read": "Sources read {{n}}"
+    },
     "title": "This turn",
     "replayTitle": "Replaying a turn",
     "replayAction": "Replay",
@@ -105,7 +160,7 @@
     "skipped": "skipped",
     "fellBack": "fell back",
     "seconds": "{{s}} s",
-    "addedKnowledge": "+{{n}} knowledge",
+    "addedKnowledge": "+{{n}} recorded items (not verified Knowledge)",
     "nothingNew": "nothing new",
     "worldCounts": "about you {{self}} · domain signals {{signals}}",
     "domainCounts": "formed {{formed}} · placed {{placed}}",
@@ -122,10 +177,10 @@
       "personal": "Context {{n}}",
       "knowledge": "Knowledge {{n}}",
       "sources": "Sources {{n}}",
-      "addedKnowledge": "+{{n}} knowledge",
+      "addedKnowledge": "+{{n}} recorded items (not verified Knowledge)",
       "fellBack": "fell back",
-      "worldUpdated": "world updated",
-      "noWorldUpdate": "no world update",
+      "worldUpdated": "recorded additions",
+      "noWorldUpdate": "recorded additions: zero",
       "digesting": "digesting",
       "backgroundFailed": "background did not finish",
       "answerFailed": "answer failed",

@@ -8,6 +8,7 @@ import { PostFX } from '../board3d/boardFx'
 import { routeOctilinear } from '../knowledge-universe/scene/circuitGeometry'
 import { moduleById } from './moduleRegistry'
 import type { RuntimeTrace, TraceStep } from './runtimeTrace'
+import { stepDetail } from './hudPresentation'
 
 /**
  * The runtime circuit as a small 3D stage under Sai Core (WORLD-UI-003.1).
@@ -58,6 +59,7 @@ const VIOLET = new THREE.Color('#8f7dff')
 const CORE = new THREE.Color('#e4ddff')
 const AMBER = new THREE.Color('#ffb45a')
 const FAIL = new THREE.Color('#ff6474')
+const UNRESOLVED = new THREE.Color('#9496a6')
 
 const T_TRACE = 520
 const T_RIM = [300, 820] as const
@@ -424,8 +426,8 @@ function Stage({ trace, replay, openedAt, reduced }: { trace: RuntimeTrace | nul
   return (
     <group>
       <Board />
-      <Spark growth={growth} reduced={reduced} />
-      <ArcReactor growth={growth} reduced={reduced} lit={Boolean(trace)} capability={cap} />
+      {trace?.steps.length ? <Spark growth={growth} reduced={reduced} /> : null}
+      <ArcReactor growth={growth} reduced={reduced} lit={Boolean(trace?.steps.length)} capability={cap} />
       {cards.map((s, i) => (
         <Branch key={s.module} step={s} index={i + 1} trace={trace!} growth={growth} reduced={reduced} />
       ))}
@@ -815,8 +817,9 @@ function Branch({
   const glowPts = useMemo(() => pts.map((p) => p.clone().setY(0.034)), [pts])
   const failed = s.status === 'failed'
   const active = s.status === 'active'
+  const unresolved = s.status === 'unknown' || s.status === 'pending' || s.status === 'skipped'
   const k = lane === 'background' ? 0.6 : 1
-  const hue = failed ? FAIL : VIOLET
+  const hue = failed ? FAIL : unresolved ? UNRESOLVED : VIOLET
   const glow = useMemo(() => hue.clone().multiplyScalar(1.8 * k), [hue, k])
   const current = useMemo(() => hue.clone().multiplyScalar(1.5 * k), [hue, k])
   const holoInk = useMemo(() => hue.clone().multiplyScalar(1.25), [hue])
@@ -896,7 +899,7 @@ function Branch({
       body.current.scale.y = Math.max(pF, 1e-3)
     }
     if (topLine.current) topLine.current.material.opacity = ease(span(e, [950, 1250])) * beat
-    if (led.current) led.current.color.copy(failed ? FAIL : active ? VIOLET : AMBER).multiplyScalar(pF >= 1 ? 3 * beat : 0)
+    if (led.current) led.current.color.copy(failed ? FAIL : unresolved ? UNRESOLVED : active ? VIOLET : AMBER).multiplyScalar(pF >= 1 ? (unresolved ? 0.6 : 3 * beat) : 0)
     // the hologram projects up off the top
     if (holo.current) {
       const pH = ease(span(e, [1000, 1350]))
@@ -916,7 +919,7 @@ function Branch({
 
   const name = t(`board:${moduleById.get(s.module)?.labelKey ?? s.module}`)
   const detail = cardDetail(s, trace, t)
-  const statusWord = active ? t('circuit.running') : failed ? t('circuit.failed') : s.status === 'skipped' ? t('circuit.skipped') : null
+  const statusWord = t('circuit.status.' + s.status)
   const start = pts[0]
 
   return (
@@ -1072,15 +1075,7 @@ function cardDetail(step: TraceStep, trace: RuntimeTrace, t: (k: string, o?: Rec
   const provider = (id: string) => t(`board:chip.provider_${id}`, { defaultValue: id })
   switch (step.module) {
     case 'read': {
-      const outcome =
-        step.status === 'active'
-          ? null
-          : step.code === 'READ'
-            ? t('readNow.readShort')
-            : step.code === 'METADATA_ONLY'
-              ? t('readNow.titleOnlyShort')
-              : t('readNow.failedShort')
-      return [step.detail, outcome].filter(Boolean).join(' · ') || null
+      return stepDetail(step, trace, t) || null
     }
     case 'personal':
       return step.count ? String(step.count) : null
@@ -1110,11 +1105,9 @@ function cardDetail(step: TraceStep, trace: RuntimeTrace, t: (k: string, o?: Rec
     case 'response':
       return trace.answerMs !== undefined ? t('circuit.seconds', { s: (trace.answerMs / 1000).toFixed(1) }) : null
     case 'growth':
-      return step.status === 'succeeded' ? (trace.changes.knowledge ? t('circuit.addedKnowledge', { n: trace.changes.knowledge }) : t('circuit.nothingNew')) : null
     case 'world':
-      return step.status === 'succeeded' ? t('circuit.worldCounts', { self: trace.changes.selfItems ?? 0, signals: trace.changes.signals ?? 0 }) : null
     case 'domain':
-      return step.status === 'succeeded' ? t('circuit.domainCounts', { formed: trace.changes.domains ?? 0, placed: trace.changes.placements ?? 0 }) : null
+      return stepDetail(step, trace, t) || null
     default:
       return null
   }

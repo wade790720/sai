@@ -1,0 +1,30 @@
+[
+  {
+    "label": "keyboard Enter previews Working without network",
+    "pass": true
+  },
+  {
+    "label": "keyboard opens HUD disclosure",
+    "pass": true
+  },
+  {
+    "label": "optional spatial illustration opens with aria-expanded",
+    "pass": true
+  },
+  {
+    "label": "language toggle translates human view",
+    "pass": true
+  },
+  {
+    "label": "composition B retains the same controls",
+    "pass": true
+  },
+  {
+    "label": "Knowledge static scene reachable",
+    "pass": true
+  },
+  {
+    "label": "reduced motion remains active",
+    "pass": true
+  }
+]

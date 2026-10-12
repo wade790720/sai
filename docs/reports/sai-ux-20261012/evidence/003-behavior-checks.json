@@ -1,0 +1,72 @@
+{
+  "commands": [
+    "node scripts/check-contextual-hud.mjs",
+    "node scripts/check-runtime-trace.mjs",
+    "node scripts/check-presence-label.mjs",
+    "npm run check:attachments",
+    "npm run check:review-ux",
+    "npm run check:circuit-geometry"
+  ],
+  "results": [
+    {
+      "status": "fulfilled",
+      "value": {
+        "chunk_id": "6d2308",
+        "wall_time_seconds": 3.772861,
+        "exit_code": 0,
+        "original_token_count": 28,
+        "output": "Contextual HUD checks passed; 162 assertions including controlled stale-read races and shared-poller recovery\n"
+      }
+    },
+    {
+      "status": "fulfilled",
+      "value": {
+        "chunk_id": "89cc88",
+        "wall_time_seconds": 3.6772432,
+        "exit_code": 0,
+        "original_token_count": 22,
+        "output": "runtime-trace checks passed; 23 modules, 22 standalone chips, 1 nested, 28 board chips\n"
+      }
+    },
+    {
+      "status": "fulfilled",
+      "value": {
+        "chunk_id": "4f4d4c",
+        "wall_time_seconds": 3.3349286,
+        "exit_code": 0,
+        "original_token_count": 22,
+        "output": "Presence evidence labels: 10 cases PASS (failed/unknown/previous-run never Answered)\n"
+      }
+    },
+    {
+      "status": "fulfilled",
+      "value": {
+        "chunk_id": "d3264f",
+        "wall_time_seconds": 9.3915853,
+        "exit_code": 0,
+        "original_token_count": 27,
+        "output": "\n> sai-ui@0.1.0 check:attachments\n> node scripts/check-attachments.mjs\n\nattachment composer checks passed\n"
+      }
+    },
+    {
+      "status": "fulfilled",
+      "value": {
+        "chunk_id": "aa78a6",
+        "wall_time_seconds": 9.3695564,
+        "exit_code": 0,
+        "original_token_count": 28,
+        "output": "\n> sai-ui@0.1.0 check:review-ux\n> node scripts/check-review-ux.mjs\n\nPersonal Universe review UX checks passed\n"
+      }
+    },
+    {
+      "status": "fulfilled",
+      "value": {
+        "chunk_id": "e31ffd",
+        "wall_time_seconds": 9.5150381,
+        "exit_code": 0,
+        "original_token_count": 29,
+        "output": "\n> sai-ui@0.1.0 check:circuit-geometry\n> node scripts/check-circuit-geometry.mjs\n\ncircuit-geometry checks passed\n"
+      }
+    }
+  ]
+}

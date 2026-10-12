@@ -124,7 +124,6 @@ export function ConversationComposer({
       <ResearchLive />
       {att && <AttachmentTray api={att} />}
       <div className="sai-composer__inner">
-        <span className="sai-composer__mark" aria-hidden />
         <textarea
           ref={ref}
           className="sai-composer__input"
@@ -145,6 +144,9 @@ export function ConversationComposer({
           disabled={disabled}
           aria-label={t('input.placeholder')}
         />
+        <div className="sai-composer__controls">
+          <span className="sai-composer__hint">{t(softKeyboard ? 'input.touchHint' : 'input.keyboardHint')}</span>
+          <div className="sai-composer__tools">
         {att && (
           <>
             <input
@@ -180,8 +182,10 @@ export function ConversationComposer({
           disabled={!canSend}
           aria-label={att?.busy ? t('attachments.waitUpload') : t('input.send')}
         >
-          <ArrowUp size={14} strokeWidth={2.4} />
+          <ArrowUp size={18} strokeWidth={1.8} />
         </button>
+          </div>
+        </div>
       </div>
     </div>
   )

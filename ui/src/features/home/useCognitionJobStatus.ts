@@ -19,6 +19,8 @@ const POLL_INTERVAL_MS = 2500
 interface Snap {
   job?: CognitionJobSummary
   status?: CognitionJobStatus
+  /** Transport observation only; never a replacement job status. */
+  unavailable?: boolean
 }
 
 interface Entry {
@@ -58,7 +60,8 @@ function schedule(jobId: string, delay = POLL_INTERVAL_MS) {
       publish(e, { job, status: job.status })
     } catch {
       // A transient fetch failure (e.g. the runtime restarted mid-poll) is
-      // not itself a job failure — just try again next tick.
+      // not itself a job failure — retain facts, disclose the failed read.
+      if (!e.snap.unavailable) publish(e, { ...e.snap, unavailable: true })
     }
     schedule(jobId)
   }, delay)

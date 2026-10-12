@@ -209,8 +209,27 @@ assert.deepStrictEqual(summaryTokens(readTitle)[0], { key: 'readTitleOnly' })
 const readBlocked = projectTrace('run_1', withRead(['web', '10.0.0.1', 'source.read.failed', { read_status: 'FAILED', failure_code: 'BLOCKED_ADDRESS' }]), null)
 assert.strictEqual(step(readBlocked, 'read').code, 'BLOCKED_ADDRESS')
 assert.deepStrictEqual(summaryTokens(readBlocked)[0], { key: 'readFailed' })
-const inFlight = withRead(['web', 'slow.example', 'source.read.completed', {}]).filter((e) => e.event_type !== 'source.read.completed')
+const inFlight = withRead(['web', 'slow.example', 'source.read.completed', {}]).filter((e) => !['source.read.completed', 'core.run.completed'].includes(e.event_type))
 assert.strictEqual(step(projectTrace('run_1', inFlight, null), 'read').status, 'active')
+const endedWithoutReadOutcome = projectTrace('run_1', [...inFlight, { run_id: 'run_1', event_type: 'core.run.failed', sequence: 999 }], null)
+assert.strictEqual(step(endedWithoutReadOutcome, 'read').status, 'unknown', 'terminal failure stops activity without inventing a missing read outcome')
+
+// SAI-UX-003: unavailable counts are not zero, and first activation order is recorded.
+const unknownOutputs = projectTrace('run_1', simpleRun(), job('SUCCEEDED', {
+  growth: P('SUCCEEDED'), world: P('SUCCEEDED'), domain_formation: P('SUCCEEDED'),
+}))
+assert.ok(!summaryTokens(unknownOutputs).some((token) => token.key === 'noWorldUpdate'), 'missing summaries cannot prove no change')
+assert.strictEqual(step(unknownOutputs, 'growth').count, undefined)
+assert.strictEqual(unknownOutputs.changes.selfItems, undefined)
+assert.strictEqual(unknownOutputs.changes.placements, undefined)
+const emptyTrace = projectTrace('no_events', [], null)
+assert.strictEqual(emptyTrace.answer, 'unknown', 'no events cannot prove a running turn')
+assert.ok(!traceBusy(emptyTrace))
+assert.strictEqual(projectTrace('run_1', simpleRun(), job('UNRECOGNIZED', {})).background, 'unknown')
+const selection = projectTrace('run_1', simpleRun().filter((e) => e.sequence <= 5), null)
+assert.strictEqual(step(selection, 'model').status, 'pending', 'provider selection is not a started request')
+const outOfUsualOrder = simpleRun().map((e) => e.event_type === 'model.routing.started' ? { ...e, sequence: 1.5 } : e)
+assert.ok(mods(projectTrace('run_1', outOfUsualOrder, null)).indexOf('router') < mods(projectTrace('run_1', outOfUsualOrder, null)).indexOf('context'), 'recorded sequence wins over registry arrangement')
 
 const pick = (o, keys) => Object.fromEntries(keys.map((k) => [k, o?.[k]]))
 // --- LIVING-004D: research stages come only from real research.* events ------

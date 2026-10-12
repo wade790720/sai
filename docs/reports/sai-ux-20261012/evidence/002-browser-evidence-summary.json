@@ -1,0 +1,13 @@
+{
+  "stage": "SAI-UX-002",
+  "executor_gate": "PASS — Review only, not Owner acceptance or FINAL PASS",
+  "mock_matrix": {"checks_passed": 86, "checks_failed": 0, "actual_isolated_runtime_mock_sends": 4, "languages": ["zh-TW", "en"], "viewports": ["1440x1000", "390x844"], "reduced_core_static": true, "page_errors": 0, "console_errors": 0},
+  "live": {"checks_passed": 17, "checks_failed": 0, "generation_attempts": 2, "provider": "groq", "model": "openai/gpt-oss-120b", "run_ids": ["run_793390392f7f", "run_5963f9b46adb"], "same_core_canvas": true, "response_event_ids_match_persisted_runtime_events": true, "two_turn_resume": true},
+  "responsive_repair": {"viewport_locale_cases": 8, "all_pass": true, "viewports": ["1440x1000", "390x844", "375x667", "844x390"], "every_visible_button_at_least": "44x44", "no_negative_scroll_origin_content": true, "additional_generations": 0},
+  "error_smoke": {"definite_refusal": "Actual isolated Runtime HTTP400 from explicitly labeled MOCK invalid-turn fixture; draft retained, Check delivery status, never Answered", "unknown_offline": "Explicitly labeled MOCK transport abort for chat and delivery reconciliation; delivery unconfirmed, draft retained, Check delivery status, never Answered", "desktop_mobile": true, "additional_generations": 0},
+  "owner_runtime_8787_requests": 0,
+  "scratch_runtime_workspace_label": "workspace.sai-ux-20261012-isolated",
+  "workspace_boundary": "Existing runtime workspace ID override + filesystem scratch root; no Workspace registry or multi-tenant runtime added",
+  "failures_and_repairs": "qa-repair-history.json records sandbox launch, baseline composer, approval ambiguity, stale HMR shader callback, narrow hit areas and short viewport repairs",
+  "human_visual_acceptance": "Pending Owner and Chief Architect review"
+}

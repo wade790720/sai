@@ -1,0 +1,390 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="dark">
+  <title>Sai · SAI-UX-001 Static Design Comparison</title>
+  <style>
+    :root {
+      --bg: #0b0d12;
+      --surface: #181b20;
+      --ink: #ebeae6;
+      --secondary: #b2b4bd;
+      --muted: #9699a4;
+      --line: #343740;
+      --accent: #c3b8ff;
+      --blue: #b2c3f2;
+      --ease: cubic-bezier(.22, 1, .36, 1);
+      font-family: "Inter", "Noto Sans TC", "Microsoft JhengHei", ui-sans-serif, system-ui, sans-serif;
+      color: var(--ink);
+      background: var(--bg);
+      line-height: 1.6;
+      font-synthesis: none;
+      text-rendering: optimizeLegibility;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; }
+    button, input, textarea { font: inherit; }
+    button, summary { -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
+    button { color: inherit; cursor: pointer; }
+    button:focus-visible, summary:focus-visible, textarea:focus-visible, a:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; }
+    ::selection { background: #454064; color: #fff; }
+    * { scrollbar-width: thin; scrollbar-color: #515462 var(--surface); }
+    [hidden] { display: none !important; }
+    .review-bar { padding: 16px 20px 20px; background: #1a1c22; border-bottom: 1px solid var(--line); }
+    .review-title { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px 16px; margin-bottom: 14px; }
+    .review-title strong { font-size: 16px; font-weight: 550; }
+    .truth-note { margin: 0; color: var(--secondary); font-size: 12px; }
+    .truth-note b { color: #e9d4a7; font-weight: 500; }
+    .review-controls { display: flex; flex-wrap: wrap; gap: 12px 18px; align-items: center; }
+    .control-group { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+    .control-group > span { margin-right: 5px; font-size: 12px; color: var(--secondary); }
+    .control-group button, .review-controls > button { min-height: 44px; min-width: 44px; border: 1px solid transparent; background: transparent; padding: 8px 13px; border-radius: 7px; font-size: 13px; }
+    .control-group button:hover, .review-controls > button:hover { background: #2a2c34; }
+    .control-group button[aria-pressed="true"] { color: var(--ink); background: #2c2e38; border-color: #555165; }
+    .review-controls > button { border-color: var(--line); margin-left: auto; }
+    .app { min-height: 700px; }
+    .app-header { display: flex; align-items: center; justify-content: space-between; padding: 15px 22px; gap: 12px; }
+    .identity { font-size: 23px; font-weight: 500; letter-spacing: -.035em; }
+    .identity small { font-size: 12px; letter-spacing: 0; color: var(--muted); font-weight: 400; margin-left: 10px; }
+    .navigation { display: flex; gap: 4px; }
+    .navigation button { min-height: 44px; padding: 8px 11px; border: 0; background: transparent; color: var(--secondary); font-size: 13px; border-radius: 7px; }
+    .navigation button:hover { color: var(--ink); background: #24272d; }
+    .navigation button[aria-current] { color: var(--ink); }
+    .stage { width: min(1180px, 100%); margin: 0 auto; padding: 12px 22px 42px; min-height: 625px; display: flex; flex-direction: column; }
+    .presence { display: flex; align-items: center; flex-direction: column; }
+    .core-source { width: 252px; height: 252px; margin: 0; display: grid; place-items: center; position: relative; }
+    .core-source img { display: block; width: 100%; height: 100%; object-fit: contain; mix-blend-mode: screen; }
+    .core-source .asset-pending { color: var(--muted); text-align: center; font-size: 13px; border: 1px dashed var(--line); width: 200px; min-height: 180px; padding: 44px 22px; }
+    .state-line { display: flex; gap: 8px; align-items: center; justify-content: center; font-size: 12px; color: var(--secondary); margin: -15px 0 25px; }
+    .state-mark { width: 4px; height: 4px; border-radius: 50%; background: var(--accent); }
+    .greeting { margin-bottom: 27px; text-align: center; }
+    h1 { margin: 0 0 10px; font-weight: 450; font-size: clamp(26px, 4.5vw, 34px); letter-spacing: -.025em; line-height: 1.5; text-wrap: balance; }
+    .greeting p { margin: 0; color: var(--secondary); font-size: 16px; }
+    .composer { width: 100%; max-width: 600px; margin: 0 auto; }
+    .input-shell { border: 1px solid #42434f; border-radius: 13px; background: #1a1d23; padding: 15px 14px 11px; transition: border-color 180ms var(--ease); }
+    .input-shell:focus-within { border-color: var(--accent); }
+    textarea { width: 100%; border: 0; background: transparent; color: var(--ink); font-size: 16px; line-height: 1.65; min-height: 52px; max-height: 160px; resize: vertical; outline: none; caret-color: var(--accent); padding: 0 2px; }
+    textarea::placeholder { color: #a5a6b0; }
+    textarea:disabled { opacity: .65; cursor: not-allowed; }
+    .composer-tools { display: flex; align-items: center; justify-content: space-between; margin-top: 7px; gap: 12px; }
+    .composer-context { font-size: 12px; color: var(--muted); margin-left: 2px; }
+    .send { display: grid; place-items: center; width: 44px; height: 44px; border: 0; border-radius: 9px; background: #bbb0f2; color: #181525; }
+    .send:hover:not(:disabled) { background: #d1c8ff; }
+    .send:disabled { background: #32343e; color: #b2b4bd; cursor: not-allowed; }
+    .send svg { width: 19px; height: 19px; stroke: currentColor; stroke-width: 1.8; fill: none; }
+    .composer-hint { text-align: center; margin: 10px 0 0; color: var(--muted); font-size: 12px; }
+    .quiet-link { display: block; border: 0; background: transparent; margin: 19px auto 0; color: var(--secondary); min-height: 44px; padding: 8px 12px; font-size: 13px; text-decoration: underline; text-underline-offset: 5px; text-decoration-color: #555864; }
+    .quiet-link:hover { color: var(--ink); }
+    .context-note { margin: auto 0 0; padding-top: 30px; color: var(--muted); text-align: center; font-size: 12px; }
+    .workspace { width: 100%; display: flex; flex-direction: column; gap: 20px; }
+    .workspace .presence { min-width: 0; }
+    .workspace .core-source { width: 170px; height: 170px; }
+    .workspace .state-line { margin: -10px 0 14px; }
+    .hud { width: min(330px, 100%); margin: 0 auto; text-align: left; }
+    .hud > summary { display: flex; justify-content: space-between; align-items: center; gap: 12px; min-height: 48px; padding: 12px 0; border-top: 1px solid #3a3b46; font-size: 13px; color: var(--secondary); list-style: none; cursor: pointer; }
+    .hud > summary::-webkit-details-marker { display: none; }
+    .hud > summary .current-step { color: #d6d0ec; }
+    .hud > summary svg { width: 16px; height: 16px; fill: none; stroke: var(--secondary); stroke-width: 1.6; flex: 0 0 auto; transition: transform 180ms var(--ease); }
+    .hud[open] > summary svg { transform: rotate(180deg); }
+    .hud-body { padding-bottom: 10px; font-size: 12px; }
+    .hud-caption { color: #bcb6ca; margin: 0 0 12px; }
+    .timeline { list-style: none; margin: 0; padding: 0 0 0 3px; }
+    .timeline li { display: grid; grid-template-columns: 14px 1fr auto; gap: 7px; position: relative; padding-bottom: 15px; color: var(--secondary); align-items: baseline; }
+    .timeline li::before { content: ""; width: 5px; height: 5px; margin-top: 7px; border: 1px solid #c3b8ff; border-radius: 50%; }
+    .timeline li:not(:last-child)::after { content: ""; position: absolute; width: 1px; left: 2px; top: 13px; bottom: 2px; background: #43414f; }
+    .timeline .current { color: #dcd7ef; }
+    .timeline .current::before { background: #c3b8ff; }
+    .timeline small { color: var(--muted); font-size: 11px; }
+    .optional-3d { min-height: 44px; padding: 8px 0; border: 0; background: transparent; color: var(--blue); font-size: 12px; text-decoration: underline; text-underline-offset: 4px; }
+    .trace-diagram { padding: 10px 0; color: var(--secondary); font-size: 12px; }
+    .trace-diagram svg { width: 100%; height: 95px; stroke: #88829b; stroke-width: 1; fill: none; }
+    .trace-diagram p { margin: 0; }
+    .conversation { background: #191c21; border-radius: 15px; min-height: 320px; display: flex; flex-direction: column; overflow: hidden; }
+    .conversation-header { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 15px 16px 12px; border-bottom: 1px solid #30333b; }
+    .conversation-header strong { font-size: 14px; font-weight: 500; }
+    .conversation-header button { border: 0; background: transparent; color: var(--secondary); min-height: 44px; padding: 8px 10px; font-size: 12px; border-radius: 6px; }
+    .conversation-header button:hover { background: #2a2d35; }
+    .sample-line { font-size: 11px; margin: 0 0 10px; color: #b7aec9; }
+    .messages { flex: 1; padding: 19px 18px 14px; }
+    .user-message { margin: 0 0 25px auto; width: fit-content; max-width: 88%; color: #e2e0e7; padding: 9px 13px; background: #292b33; border-radius: 10px; font-size: 14px; }
+    .assistant-placeholder { display: flex; align-items: center; gap: 10px; color: var(--secondary); font-size: 14px; margin-bottom: 18px; }
+    .assistant-placeholder .state-mark { width: 5px; height: 5px; }
+    .messages p.explanation { margin: 0; color: var(--muted); font-size: 12px; max-width: 42ch; }
+    .conversation .composer { max-width: none; padding: 0 13px 13px; }
+    .conversation .input-shell { padding: 10px 12px; background: #20232a; border-color: #3b3e48; }
+    .conversation textarea { min-height: 32px; }
+    .conversation .composer-context { font-size: 11px; }
+    .knowledge-panel { min-height: 370px; border-radius: 14px; background: #171a1f; padding: 20px; }
+    .knowledge-panel h2 { font-size: 19px; font-weight: 450; margin: 0 0 4px; letter-spacing: -.015em; }
+    .knowledge-panel > p { font-size: 13px; color: var(--secondary); margin: 0; }
+    .knowledge-schematic { display: block; width: 100%; height: 220px; margin: 14px 0 8px; }
+    .knowledge-schematic .link { stroke: #777281; stroke-width: 1; fill: none; }
+    .knowledge-schematic .node { fill: #242a37; stroke: #b2c3f2; stroke-width: 1; }
+    .knowledge-schematic .neutral { fill: #22252c; stroke: #8f91a0; }
+    .knowledge-schematic text { fill: var(--secondary); font-size: 13px; font-family: inherit; text-anchor: middle; }
+    .knowledge-foot { display: flex; flex-wrap: wrap; gap: 8px 17px; border-top: 1px solid #333641; padding-top: 12px; font-size: 12px; color: var(--secondary); }
+    .knowledge-foot span:first-child { color: var(--blue); }
+    .comparison-notes { border-top: 1px solid var(--line); padding: 28px 22px 36px; max-width: 1224px; margin: 0 auto; }
+    .comparison-notes h2 { font-size: 18px; font-weight: 500; margin: 0 0 12px; }
+    .comparison-notes p { font-size: 13px; color: var(--secondary); max-width: 75ch; margin: 0 0 12px; }
+    .decision { color: #d7ccf5 !important; }
+    .notes-grid { display: grid; grid-template-columns: 1fr; gap: 22px; margin-top: 24px; }
+    .notes-grid article { border-top: 1px solid #3b3c48; padding-top: 17px; }
+    .notes-grid h3 { font-size: 15px; margin: 0 0 8px; font-weight: 500; }
+    .notes-grid ul { padding-left: 19px; margin: 0; color: var(--secondary); font-size: 13px; }
+    .notes-grid li { margin-bottom: 7px; }
+    .status-announcement { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+    body[data-variant="b"] .idle-stage { align-items: flex-start; }
+    body[data-variant="b"] .idle-stage .presence { width: 100%; }
+    body[data-variant="b"] .idle-stage .greeting { text-align: left; align-self: flex-start; }
+    body[data-variant="b"] .idle-stage .composer { margin-left: 0; }
+    body[data-variant="b"] .idle-stage .quiet-link { margin-left: 0; padding-left: 0; }
+    body[data-variant="b"] .idle-stage .context-note { text-align: left; }
+    @media (min-width: 700px) {
+      .review-bar { padding: 17px 32px 18px; }
+      .app-header { padding: 17px 34px; }
+      .stage { padding: 16px 34px 42px; min-height: 640px; }
+      .core-source { width: 318px; height: 318px; }
+      .idle-stage { padding-top: 6px; }
+      .idle-stage .state-line { margin-top: -22px; }
+      .workspace { display: grid; grid-template-columns: minmax(230px, .85fr) minmax(340px, 1fr); gap: 40px; align-items: center; margin-top: 40px; }
+      .workspace .core-source { width: 268px; height: 268px; }
+      .workspace .state-line { margin-top: -17px; }
+      .conversation { min-height: 430px; }
+      .knowledge-panel { min-height: 445px; padding: 25px; }
+      .knowledge-schematic { height: 270px; }
+      body[data-variant="b"] .idle-stage { display: grid; grid-template-columns: minmax(340px, 1.15fr) minmax(260px, .85fr); grid-template-rows: 1fr auto; column-gap: 40px; align-content: center; padding-top: 45px; }
+      body[data-variant="b"] .idle-stage .presence { display: contents; }
+      body[data-variant="b"] .idle-stage .core-source { grid-column: 2; grid-row: 1 / 3; width: min(350px, 100%); height: 350px; align-self: center; justify-self: center; }
+      body[data-variant="b"] .idle-stage .state-line { grid-column: 2; grid-row: 3; margin-top: -75px; margin-bottom: 0; }
+      body[data-variant="b"] .idle-stage .greeting { grid-column: 1; grid-row: 1; align-self: end; margin: 0 0 28px; }
+      body[data-variant="b"] .idle-stage .composer { grid-column: 1; grid-row: 2; align-self: start; }
+      body[data-variant="b"] .idle-stage .context-note { grid-column: 1 / 3; grid-row: 4; padding-top: 95px; text-align: center; }
+      body[data-variant="b"] .workspace { grid-template-columns: minmax(340px, 1.15fr) minmax(230px, .85fr); }
+      body[data-variant="b"] .workspace .presence { grid-column: 2; grid-row: 1; }
+      body[data-variant="b"] .workspace .conversation, body[data-variant="b"] .workspace .knowledge-panel { grid-column: 1; grid-row: 1; }
+      .notes-grid { grid-template-columns: 1fr 1fr; gap: 42px; }
+      .comparison-notes { padding: 28px 34px 36px; }
+    }
+    @media (min-width: 1060px) {
+      .stage { min-height: 680px; }
+      .idle-stage .core-source { width: 330px; height: 330px; }
+      .workspace { gap: 64px; margin-top: 56px; }
+      .workspace .core-source { width: 300px; height: 300px; }
+      .conversation { min-height: 455px; }
+      body[data-variant="b"] .idle-stage { padding-top: 64px; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { transition: none !important; animation: none !important; scroll-behavior: auto !important; }
+    }
+  </style>
+</head>
+<body data-variant="a" data-scene="idle">
+  <div class="review-bar">
+    <div class="review-title">
+      <strong data-copy="reportTitle">SAI-UX-001 · 設計比較</strong>
+      <p class="truth-note"><b>STATIC DESIGN</b><span data-copy="truth"> · 非執行狀態。所有對話、HUD 與知識位置皆為示意。</span></p>
+    </div>
+    <div class="review-controls">
+      <div class="control-group" role="group" aria-label="Composition">
+        <span data-copy="composition">構圖</span>
+        <button type="button" data-variant-control="a" aria-pressed="true" data-copy="optionA">A · 居中陪伴</button>
+        <button type="button" data-variant-control="b" aria-pressed="false" data-copy="optionB">B · 側置工作台</button>
+      </div>
+      <div class="control-group" role="group" aria-label="Static scene">
+        <span data-copy="scene">場景</span>
+        <button type="button" data-scene-control="idle" aria-pressed="true" data-copy="idle">待命</button>
+        <button type="button" data-scene-control="working" aria-pressed="false" data-copy="working">處理中</button>
+        <button type="button" data-scene-control="knowledge" aria-pressed="false" data-copy="exploring">探索知識</button>
+      </div>
+      <button type="button" id="language" lang="en" aria-label="Switch to English">English</button>
+    </div>
+  </div>
+
+  <div class="app">
+    <header class="app-header">
+      <div class="identity">Sai<small data-copy="workspaceName">你的認知空間</small></div>
+      <nav class="navigation" aria-label="Static design navigation">
+        <button type="button" data-nav="home" aria-current="page" data-copy="home">首頁</button>
+        <button type="button" data-nav="knowledge" data-copy="knowledge">知識</button>
+        <button type="button" data-nav="docs" data-copy="docs">文件</button>
+      </nav>
+    </header>
+
+    <main>
+      <section class="stage idle-stage" id="scene-idle" aria-label="Static idle composition">
+        <div class="presence">
+          <figure class="core-source">
+            <img src="evidence/before-core.png" alt="既有 Sai Core 的靜態截圖；不是第二個 Core 實例" data-alt="coreAlt" onerror="this.hidden=true;this.nextElementSibling.hidden=false">
+            <span class="asset-pending" hidden data-copy="corePending">既有 Sai Core 截圖待載入。此處不建立替代核心球。</span>
+          </figure>
+          <p class="state-line"><span class="state-mark" aria-hidden="true"></span><span data-copy="idleState">在這裡 · 靜態待命示意</span></p>
+          <div class="greeting">
+            <h1 data-copy="headline">把正在想的，放在這裡。</h1>
+            <p data-copy="subline">從一個問題、一段想法，或一個待釐清的決定開始。</p>
+          </div>
+        </div>
+        <div class="composer">
+          <form class="static-composer">
+            <div class="input-shell">
+              <textarea rows="2" aria-label="靜態設計輸入" data-label="inputLabel" data-placeholder="inputPlaceholder" placeholder="現在，有什麼想一起想想？"></textarea>
+              <div class="composer-tools">
+                <span class="composer-context" data-copy="inputContext">一段想法，就能開始</span>
+                <button class="send" type="submit" aria-label="預覽處理中設計" data-label="sendLabel">
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5m-6 6 6-6 6 6"/></svg>
+                </button>
+              </div>
+            </div>
+          </form>
+          <p class="composer-hint" data-copy="keyboardHint">Enter 預覽 · Shift + Enter 換行 · 這裡不送出資料</p>
+          <button class="quiet-link" type="button" data-scene-control="knowledge" data-copy="exploreLink">看看知識之間的連結</button>
+        </div>
+        <p class="context-note" data-copy="idleNote">安靜待命。必要的資訊，在需要時才出現。</p>
+      </section>
+
+      <section class="stage" id="scene-working" hidden aria-label="Static working composition">
+        <div class="workspace">
+          <div class="presence">
+            <figure class="core-source">
+              <img src="evidence/before-core.png" alt="既有 Sai Core 的靜態截圖；不是第二個 Core 實例" data-alt="coreAlt" onerror="this.hidden=true;this.nextElementSibling.hidden=false">
+              <span class="asset-pending" hidden data-copy="corePending">既有 Sai Core 截圖待載入。此處不建立替代核心球。</span>
+            </figure>
+            <p class="state-line"><span class="state-mark" aria-hidden="true"></span><span data-copy="workingState">處理中 · 靜態狀態示意</span></p>
+            <details class="hud">
+              <summary><span><span data-copy="hudPrefix">目前步驟</span><span aria-hidden="true"> · </span><span class="current-step" data-copy="hudStep">等待模型回應</span></span><svg viewBox="0 0 20 20" aria-hidden="true"><path d="m5 7 5 5 5-5"/></svg></summary>
+              <div class="hud-body">
+                <p class="hud-caption" data-copy="hudCaption">事件時序示意，非 Runtime 證據。</p>
+                <ol class="timeline">
+                  <li><span data-copy="received">收到輸入</span><small data-copy="sample">範例</small></li>
+                  <li><span data-copy="contextPrepared">準備脈絡</span><small data-copy="sample">範例</small></li>
+                  <li class="current"><span data-copy="hudStep">等待模型回應</span><small data-copy="sample">範例</small></li>
+                </ol>
+                <button type="button" class="optional-3d" aria-expanded="false" data-copy="diagramButton">查看選配空間路徑示意</button>
+                <div class="trace-diagram" hidden>
+                  <svg viewBox="0 0 300 95" aria-hidden="true"><path d="m35 60 48-28 68 8 64-20 50 39"/><path d="m35 60 0 8 48-27 68 8 64-20 50 39"/><path d="m25 60 10-6 10 6-10 6zm48-28 10-6 10 6-10 6zm68 8 10-6 10 6-10 6zm64-20 10-6 10 6-10 6zm50 39 10-6 10 6-10 6z"/></svg>
+                  <p data-copy="diagramNote">靜態幾何圖。正式 3D 僅是同一份事件的選配檢視。</p>
+                </div>
+              </div>
+            </details>
+          </div>
+          <section class="conversation" aria-label="Static sample conversation">
+            <header class="conversation-header"><strong data-copy="conversationTitle">釐清一個決定</strong><button type="button" id="focus-preview" aria-pressed="false" data-copy="focusButton">專注閱讀</button></header>
+            <div class="messages">
+              <p class="sample-line" data-copy="conversationSample">對話範例 · 非模型輸出</p>
+              <p class="user-message" data-copy="sampleQuestion">請幫我整理這個決定。</p>
+              <div class="assistant-placeholder"><span class="state-mark" aria-hidden="true"></span><span data-copy="waiting">等待回應</span></div>
+              <p class="explanation" data-copy="workingExplanation">正式 UI 只呈現事件能證明的步驟；尚未收到的資訊會留白。</p>
+            </div>
+            <div class="composer">
+              <div class="input-shell">
+                <textarea rows="1" disabled aria-label="靜態處理中輸入" data-label="workingInputLabel" data-placeholder="workingPlaceholder" placeholder="等待本輪回應…"></textarea>
+                <div class="composer-tools"><span class="composer-context" data-copy="workingInputHint">本輪回應後可繼續</span><button type="button" class="send" disabled aria-label="靜態等待狀態" data-label="waitingLabel"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5m-6 6 6-6 6 6"/></svg></button></div>
+              </div>
+            </div>
+          </section>
+        </div>
+        <p class="context-note" data-copy="workingNote">Core 持續存在。對話擴展的是空間，不是另一個 Sai。</p>
+      </section>
+
+      <section class="stage" id="scene-knowledge" hidden aria-label="Static knowledge exploration composition">
+        <div class="workspace">
+          <div class="presence">
+            <figure class="core-source">
+              <img src="evidence/before-core.png" alt="既有 Sai Core 的靜態截圖；不是第二個 Core 實例" data-alt="coreAlt" onerror="this.hidden=true;this.nextElementSibling.hidden=false">
+              <span class="asset-pending" hidden data-copy="corePending">既有 Sai Core 截圖待載入。此處不建立替代核心球。</span>
+            </figure>
+            <p class="state-line"><span class="state-mark" aria-hidden="true"></span><span data-copy="knowledgeState">探索知識 · 靜態構圖示意</span></p>
+            <button type="button" class="quiet-link" data-scene-control="idle" data-copy="returnInput">回到想法輸入</button>
+          </div>
+          <section class="knowledge-panel" aria-label="Static diagram only, not knowledge truth">
+            <h2 data-copy="knowledgeHeading">知識，有自己的脈絡。</h2>
+            <p data-copy="knowledgeExplanation">既有 Knowledge Lens 的入口與分層保留。</p>
+            <svg class="knowledge-schematic" viewBox="0 0 470 270" role="img" aria-labelledby="diagram-title diagram-desc">
+              <title id="diagram-title">STATIC DIAGRAM</title>
+              <desc id="diagram-desc" data-copy="knowledgeDiagramDesc">抽象導覽圖，不代表任何真實知識、關係強度或成長。</desc>
+              <path class="link" d="M225 120 98 67m127 53 140-48m-140 48L83 196m142-76 163 81"/>
+              <circle class="node neutral" cx="98" cy="67" r="21"/><circle class="node neutral" cx="365" cy="72" r="25"/><circle class="node neutral" cx="83" cy="196" r="18"/><circle class="node neutral" cx="388" cy="201" r="19"/><circle class="node" cx="225" cy="120" r="33"/>
+              <text x="98" y="106" data-copy="diagramDomain">領域</text><text x="365" y="116" data-copy="diagramConcept">概念</text><text x="83" y="231" data-copy="diagramEvidence">證據</text><text x="388" y="237" data-copy="diagramSource">來源</text><text x="225" y="177" data-copy="diagramFocus">正在探索的脈絡</text>
+            </svg>
+            <div class="knowledge-foot"><span>STATIC DIAGRAM</span><span data-copy="diagramScope">導覽示意 · 不是真實知識圖</span></div>
+          </section>
+        </div>
+        <p class="context-note" data-copy="knowledgeNote">此場景只驗證視覺方向。正式 /knowledge 的結構與資料契約不變。</p>
+      </section>
+    </main>
+  </div>
+
+  <section class="comparison-notes" aria-label="Design choice and equal density">
+    <h2 data-copy="decisionHeading">選擇 A：同一個 Sai，更靠近當下。</h2>
+    <p class="decision" data-copy="decisionReason">沿用既有單一 SaiPresence 與對話模式；主要改動是輸入距離、字級、留白及 DOM HUD。結構變更少，較容易回退。</p>
+    <p data-copy="equalDensity">公平比較：兩案在每個場景使用相同文字、相同控制、同一張既有 Core 截圖與相同預設 HUD 深度；只有構圖不同。</p>
+    <div class="notes-grid">
+      <article><h3 data-copy="aTitle">A · 居中陪伴</h3><ul><li data-copy="aIdle">待命：Core、一句邀請與輸入集中在同一視線。</li><li data-copy="aWorking">處理：既有 Core 在左，對話在右；HUD 預設只留一步摘要。</li><li data-copy="aRisk">風險：窄高度的輸入位置需實測；以正常排版及手機堆疊處理。</li></ul></article>
+      <article><h3 data-copy="bTitle">B · 側置工作台</h3><ul><li data-copy="bIdle">待命：左側思考區，右側保留 Core，空間更像桌面。</li><li data-copy="bWorking">處理：對話延續左側；Core 與 HUD 保持右側。</li><li data-copy="bRisk">風險：顛倒既有模式位置，行動版重排與焦點順序的回歸面積更大。</li></ul></article>
+    </div>
+  </section>
+  <p class="status-announcement" id="announcement" role="status" aria-live="polite"></p>
+
+  <script>
+    const copy = {
+      'zh-TW': {
+        reportTitle: 'SAI-UX-001 · 設計比較', truth: ' · 非執行狀態。所有對話、HUD 與知識位置皆為示意。', composition: '構圖', optionA: 'A · 居中陪伴', optionB: 'B · 側置工作台', scene: '場景', idle: '待命', working: '處理中', exploring: '探索知識', workspaceName: '你的認知空間', home: '首頁', knowledge: '知識', docs: '文件', coreAlt: '既有 Sai Core 的靜態截圖；不是第二個 Core 實例', corePending: '既有 Sai Core 截圖待載入。此處不建立替代核心球。', idleState: '在這裡 · 靜態待命示意', headline: '把正在想的，放在這裡。', subline: '從一個問題、一段想法，或一個待釐清的決定開始。', inputLabel: '靜態設計輸入', inputPlaceholder: '現在，有什麼想一起想想？', inputContext: '一段想法，就能開始', sendLabel: '預覽處理中設計', keyboardHint: 'Enter 預覽 · Shift + Enter 換行 · 這裡不送出資料', exploreLink: '看看知識之間的連結', idleNote: '安靜待命。必要的資訊，在需要時才出現。', workingState: '處理中 · 靜態狀態示意', hudPrefix: '目前步驟', hudStep: '等待模型回應', hudCaption: '事件時序示意，非 Runtime 證據。', received: '收到輸入', contextPrepared: '準備脈絡', sample: '範例', diagramButton: '查看選配空間路徑示意', diagramNote: '靜態幾何圖。正式 3D 僅是同一份事件的選配檢視。', conversationTitle: '釐清一個決定', focusButton: '專注閱讀', focusReturn: '回到認知空間', conversationSample: '對話範例 · 非模型輸出', sampleQuestion: '請幫我整理這個決定。', waiting: '等待回應', workingExplanation: '正式 UI 只呈現事件能證明的步驟；尚未收到的資訊會留白。', workingInputLabel: '靜態處理中輸入', workingPlaceholder: '等待本輪回應…', workingInputHint: '本輪回應後可繼續', waitingLabel: '靜態等待狀態', workingNote: 'Core 持續存在。對話擴展的是空間，不是另一個 Sai。', knowledgeState: '探索知識 · 靜態構圖示意', returnInput: '回到想法輸入', knowledgeHeading: '知識，有自己的脈絡。', knowledgeExplanation: '既有 Knowledge Lens 的入口與分層保留。', knowledgeDiagramDesc: '抽象導覽圖，不代表任何真實知識、關係強度或成長。', diagramDomain: '領域', diagramConcept: '概念', diagramEvidence: '證據', diagramSource: '來源', diagramFocus: '正在探索的脈絡', diagramScope: '導覽示意 · 不是真實知識圖', knowledgeNote: '此場景只驗證視覺方向。正式 /knowledge 的結構與資料契約不變。', decisionHeading: '選擇 A：同一個 Sai，更靠近當下。', decisionReason: '沿用既有單一 SaiPresence 與對話模式；主要改動是輸入距離、字級、留白及 DOM HUD。結構變更少，較容易回退。', equalDensity: '公平比較：兩案在每個場景使用相同文字、相同控制、同一張既有 Core 截圖與相同預設 HUD 深度；只有構圖不同。', aTitle: 'A · 居中陪伴', aIdle: '待命：Core、一句邀請與輸入集中在同一視線。', aWorking: '處理：既有 Core 在左，對話在右；HUD 預設只留一步摘要。', aRisk: '風險：窄高度的輸入位置需實測；以正常排版及手機堆疊處理。', bTitle: 'B · 側置工作台', bIdle: '待命：左側思考區，右側保留 Core，空間更像桌面。', bWorking: '處理：對話延續左側；Core 與 HUD 保持右側。', bRisk: '風險：顛倒既有模式位置，行動版重排與焦點順序的回歸面積更大。', docsNotice: '靜態設計不導覽到正式文件；正式文件仍是 /docs。', sceneAnnouncement: '靜態場景已切換：', variantAnnouncement: '構圖已切換：'
+      },
+      en: {
+        reportTitle: 'SAI-UX-001 · Design comparison', truth: ' · Not execution. Conversation, HUD and knowledge positions are illustrative.', composition: 'Composition', optionA: 'A · Centered presence', optionB: 'B · Offset workspace', scene: 'Scene', idle: 'Idle', working: 'Working', exploring: 'Exploring Knowledge', workspaceName: 'Your cognitive workspace', home: 'Home', knowledge: 'Knowledge', docs: 'Docs', coreAlt: 'Static screenshot of the existing Sai Core, not a second Core instance', corePending: 'Existing Sai Core screenshot pending. No replacement orb is created here.', idleState: 'Here with you · static idle illustration', headline: 'Give your thoughts some room.', subline: 'Start with a question, a thought, or a decision to clarify.', inputLabel: 'Static design input', inputPlaceholder: 'What would you like to think through?', inputContext: 'A thought is enough to begin', sendLabel: 'Preview the working design', keyboardHint: 'Enter to preview · Shift + Enter for a new line · No data is sent', exploreLink: 'Explore connections in your knowledge', idleNote: 'Quietly present. Relevant details appear when needed.', workingState: 'Working · static state illustration', hudPrefix: 'Current step', hudStep: 'Waiting for model response', hudCaption: 'Illustrative event sequence, not Runtime evidence.', received: 'Input received', contextPrepared: 'Context prepared', sample: 'Sample', diagramButton: 'View optional spatial path illustration', diagramNote: 'Static geometry. Production 3D is an optional view of the same events.', conversationTitle: 'Clarifying a decision', focusButton: 'Focus on reading', focusReturn: 'Back to workspace', conversationSample: 'Sample conversation · not model output', sampleQuestion: 'Help me organize this decision.', waiting: 'Waiting for response', workingExplanation: 'Production UI shows only steps supported by events. Information not received remains absent.', workingInputLabel: 'Static working input', workingPlaceholder: 'Waiting for this response…', workingInputHint: 'Continue after this response', waitingLabel: 'Static waiting state', workingNote: 'Core remains present. Conversation changes the space, not Sai’s identity.', knowledgeState: 'Exploring Knowledge · static composition', returnInput: 'Return to your thought', knowledgeHeading: 'Knowledge has its own context.', knowledgeExplanation: 'Preserve the existing Knowledge Lens entry and depth model.', knowledgeDiagramDesc: 'Abstract navigation diagram. It does not represent real knowledge, relationship strength or growth.', diagramDomain: 'Domain', diagramConcept: 'Concept', diagramEvidence: 'Evidence', diagramSource: 'Source', diagramFocus: 'Context in focus', diagramScope: 'Navigation illustration · not a real knowledge graph', knowledgeNote: 'This scene validates visual direction only. Production /knowledge structure and data contracts stay intact.', decisionHeading: 'Choose A: the same Sai, closer to the moment.', decisionReason: 'Retain the existing single SaiPresence and conversation modes. Change input proximity, typography, space and DOM HUD. Less structural change makes rollback simpler.', equalDensity: 'Equal density: each scene shares the same copy, controls, existing Core screenshot and default HUD depth. Only composition differs.', aTitle: 'A · Centered presence', aIdle: 'Idle: Core, a quiet invitation and input share one line of attention.', aWorking: 'Working: existing Core on the left, conversation on the right; HUD starts with one summary.', aRisk: 'Risk: short viewports need input-position testing; use normal flow and mobile stacking.', bTitle: 'B · Offset workspace', bIdle: 'Idle: a thought area on the left, Core on the right, with a desk-like composition.', bWorking: 'Working: conversation remains left; Core and HUD remain right.', bRisk: 'Risk: reversing existing mode positions expands mobile reflow and focus-order regressions.', docsNotice: 'This static design does not navigate to production docs. Production docs remain at /docs.', sceneAnnouncement: 'Static scene changed: ', variantAnnouncement: 'Composition changed: '
+      }
+    };
+    const query = new URLSearchParams(location.search);
+    let language = query.get('lang') === 'en' ? 'en' : 'zh-TW';
+    let variant = query.get('variant') === 'b' ? 'b' : 'a';
+    let scene = ['idle', 'working', 'knowledge'].includes(query.get('scene')) ? query.get('scene') : 'idle';
+    let focus = false;
+    const announce = (message) => { document.getElementById('announcement').textContent = message; };
+    function localize() {
+      document.documentElement.lang = language === 'en' ? 'en' : 'zh-Hant';
+      document.querySelectorAll('[data-copy]').forEach(node => { node.textContent = copy[language][node.dataset.copy]; });
+      document.querySelectorAll('[data-label]').forEach(node => { node.setAttribute('aria-label', copy[language][node.dataset.label]); });
+      document.querySelectorAll('[data-placeholder]').forEach(node => { node.placeholder = copy[language][node.dataset.placeholder]; });
+      document.querySelectorAll('[data-alt]').forEach(node => { node.alt = copy[language][node.dataset.alt]; });
+      document.getElementById('language').textContent = language === 'en' ? '繁體中文' : 'English';
+      document.getElementById('language').lang = language === 'en' ? 'zh-Hant' : 'en';
+      document.getElementById('language').setAttribute('aria-label', language === 'en' ? '切換繁體中文' : 'Switch to English');
+      updateFocus();
+    }
+    function updateFocus() {
+      const working = document.getElementById('scene-working');
+      working.querySelector('.presence').hidden = focus;
+      working.querySelector('.workspace').style.gridTemplateColumns = focus ? '1fr' : '';
+      working.querySelector('.conversation').style.gridColumn = focus ? '1' : '';
+      working.querySelector('.conversation').style.maxWidth = focus ? '760px' : '';
+      working.querySelector('.conversation').style.width = focus ? '100%' : '';
+      working.querySelector('.conversation').style.margin = focus ? '0 auto' : '';
+      document.getElementById('focus-preview').setAttribute('aria-pressed', String(focus));
+      document.getElementById('focus-preview').textContent = copy[language][focus ? 'focusReturn' : 'focusButton'];
+    }
+    function render() {
+      document.body.dataset.variant = variant;
+      document.body.dataset.scene = scene;
+      document.querySelectorAll('[data-variant-control]').forEach(button => { button.setAttribute('aria-pressed', String(button.dataset.variantControl === variant)); });
+      document.querySelectorAll('.review-controls [data-scene-control]').forEach(button => { button.setAttribute('aria-pressed', String(button.dataset.sceneControl === scene)); });
+      document.querySelectorAll('main > section').forEach(section => { section.hidden = section.id !== `scene-${scene}`; });
+      document.querySelectorAll('[data-nav]').forEach(button => { if (button.dataset.nav === (scene === 'knowledge' ? 'knowledge' : 'home')) button.setAttribute('aria-current', 'page'); else button.removeAttribute('aria-current'); });
+      const next = new URL(location.href);
+      next.searchParams.set('variant', variant); next.searchParams.set('scene', scene); next.searchParams.set('lang', language);
+      history.replaceState(null, '', next);
+      localize();
+    }
+    document.querySelectorAll('[data-variant-control]').forEach(button => button.addEventListener('click', () => { variant = button.dataset.variantControl; render(); announce(copy[language].variantAnnouncement + copy[language][variant === 'a' ? 'optionA' : 'optionB']); }));
+    document.querySelectorAll('[data-scene-control]').forEach(button => button.addEventListener('click', () => { scene = button.dataset.sceneControl; focus = false; render(); announce(copy[language].sceneAnnouncement + copy[language][scene === 'knowledge' ? 'exploring' : scene]); }));
+    document.getElementById('language').addEventListener('click', () => { language = language === 'en' ? 'zh-TW' : 'en'; render(); });
+    document.querySelectorAll('[data-nav]').forEach(button => button.addEventListener('click', () => { if (button.dataset.nav === 'docs') { announce(copy[language].docsNotice); return; } scene = button.dataset.nav === 'knowledge' ? 'knowledge' : 'idle'; focus = false; render(); }));
+    document.querySelector('.static-composer').addEventListener('submit', event => { event.preventDefault(); scene = 'working'; focus = false; render(); announce(copy[language].sceneAnnouncement + copy[language].working); });
+    document.querySelector('.static-composer textarea').addEventListener('keydown', event => { if (event.key === 'Enter' && !event.shiftKey && !event.isComposing) { event.preventDefault(); document.querySelector('.static-composer').requestSubmit(); } });
+    document.getElementById('focus-preview').addEventListener('click', () => { focus = !focus; updateFocus(); });
+    document.querySelector('.optional-3d').addEventListener('click', event => { const diagram = document.querySelector('.trace-diagram'); diagram.hidden = !diagram.hidden; event.currentTarget.setAttribute('aria-expanded', String(!diagram.hidden)); });
+    render();
+  </script>
+</body>
+</html>

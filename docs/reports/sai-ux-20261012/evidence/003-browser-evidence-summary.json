@@ -1,0 +1,202 @@
+{
+  "stage": "SAI-UX-003",
+  "executorGate": "PASS — eligible for Review only; Chief Architect and Owner acceptance pending",
+  "groups": [
+    {
+      "name": "HUD MOCK truth fixtures",
+      "file": "ux003-fixtures/hud-fixture-results.json",
+      "cases": 24,
+      "checks": 261,
+      "passed": 261,
+      "failed": []
+    },
+    {
+      "name": "HUD targeted review repairs",
+      "file": "ux003-fixtures/hud-targeted-results.json",
+      "cases": 10,
+      "checks": 111,
+      "passed": 111,
+      "failed": []
+    },
+    {
+      "name": "UI MOCK regression matrix",
+      "file": "ux003-mock/browser-qa-results.json",
+      "cases": 6,
+      "checks": 86,
+      "passed": 86,
+      "failed": []
+    },
+    {
+      "name": "Actual saved real HUD inspection",
+      "file": "ux003-live/real-hud-inspection-results.json",
+      "cases": 4,
+      "checks": 48,
+      "passed": 48,
+      "failed": []
+    },
+    {
+      "name": "Actual new Groq send",
+      "file": "ux003-live/live-browser-results.json",
+      "cases": 1,
+      "checks": 12,
+      "passed": 12,
+      "failed": []
+    }
+  ],
+  "terminalOnlyNoticeChecks": [
+    {
+      "case": "terminal-only-completed",
+      "locale": "en",
+      "knownOutcomeHasNoDetailedRecordNotice": true
+    },
+    {
+      "case": "terminal-only-failed",
+      "locale": "en",
+      "knownOutcomeHasNoDetailedRecordNotice": true
+    },
+    {
+      "case": "terminal-only-completed",
+      "locale": "zh-TW",
+      "knownOutcomeHasNoDetailedRecordNotice": true
+    },
+    {
+      "case": "terminal-only-failed",
+      "locale": "zh-TW",
+      "knownOutcomeHasNoDetailedRecordNotice": true
+    }
+  ],
+  "realRun": [
+    {
+      "run_id": "run_4e942678bf20",
+      "thread_id": "thr_2d0e6dcfc352",
+      "provider": "groq",
+      "model": "openai/gpt-oss-120b",
+      "status": "ok",
+      "persistedEventCount": 10,
+      "responseEventIdsMatchPersisted": true
+    }
+  ],
+  "totalActualGenerationAttempts": 3,
+  "authorizedGenerationLimit": 5,
+  "remainingAuthorizedGenerations": 2,
+  "errorSmoke": {
+    "definite": [
+      {
+        "name": "desktop-en",
+        "evidenceKind": "MOCK request-shape fixture / actual isolated runtime HTTP refusal / no provider call",
+        "httpStatus": 400,
+        "state": "Check delivery status",
+        "banner": "Not sent: Sai refused this request. Check the message and try again. Your draft and attachments are still here.\nSend again",
+        "draftRetained": true,
+        "notAnswered": true,
+        "checkStatusLabel": true,
+        "definiteRefusalCopyCorrect": true
+      },
+      {
+        "name": "mobile-zh-TW",
+        "evidenceKind": "MOCK request-shape fixture / actual isolated runtime HTTP refusal / no provider call",
+        "httpStatus": 400,
+        "state": "需要確認傳送狀態",
+        "banner": "沒有送出：Sai 拒絕了這次請求。請確認訊息後再試一次。草稿和附件都還在。\n重新傳送",
+        "draftRetained": true,
+        "notAnswered": true,
+        "checkStatusLabel": true,
+        "definiteRefusalCopyCorrect": true
+      }
+    ],
+    "unknownOffline": [
+      {
+        "name": "desktop-en",
+        "evidenceKind": "MOCK transport-offline fixture / chat and delivery reconciliation aborted / no provider call",
+        "httpStatus": "NETWORK_ABORT",
+        "state": "Check delivery status",
+        "banner": "Delivery unconfirmed: it may or may not have been sent.\nCheck again",
+        "draftRetained": true,
+        "notAnswered": true,
+        "checkStatusLabel": true,
+        "definiteRefusalCopyCorrect": true
+      },
+      {
+        "name": "mobile-zh-TW",
+        "evidenceKind": "MOCK transport-offline fixture / chat and delivery reconciliation aborted / no provider call",
+        "httpStatus": "NETWORK_ABORT",
+        "state": "需要確認傳送狀態",
+        "banner": "傳送結果待確認：可能已送出，也可能沒有。\n再確認一次",
+        "draftRetained": true,
+        "notAnswered": true,
+        "checkStatusLabel": true,
+        "definiteRefusalCopyCorrect": true
+      }
+    ]
+  },
+  "mapRegression": {
+    "expectedRegistry": {
+      "total": 23,
+      "standalone": 22,
+      "nested": [
+        {
+          "id": "sources",
+          "group": "knowledge",
+          "labelKey": "module.sources",
+          "chip": null,
+          "parent": "knowledge",
+          "runtime": "context",
+          "order": 3,
+          "lifecycle": "available"
+        }
+      ]
+    },
+    "cases": [
+      {
+        "name": "desktop",
+        "title": "Architecture\nWhat Sai is made of · 23 modules · 22 standalone chips",
+        "expectedCountsPresent": true,
+        "liveOverlayOff": true,
+        "structureFootExplainsDifference": true,
+        "pageErrors": []
+      },
+      {
+        "name": "mobile",
+        "title": "Architecture\nWhat Sai is made of · 23 modules · 22 standalone chips",
+        "expectedCountsPresent": true,
+        "liveOverlayOff": true,
+        "structureFootExplainsDifference": true,
+        "pageErrors": []
+      }
+    ]
+  },
+  "activeServers": {
+    "ui": "http://127.0.0.1:5173",
+    "uiExecSession": 12930,
+    "uiPid": 52736,
+    "runtime": "http://127.0.0.1:8791",
+    "runtimeExecSession": 89025,
+    "runtimePid": 54728,
+    "scratchRoot": "ui/node_modules/.cache/sai-ux-20261012-runtime",
+    "workspaceLabel": "workspace.sai-ux-20261012-isolated",
+    "guard": "SAI_REQUIRE_ISOLATED_ROOT=1; no Workspace registry added; filesystem isolated",
+    "worldGrowthReadNowVision": "disabled"
+  },
+  "ownerRuntime8787Requests": 0,
+  "namedVideos": [
+    {
+      "file": "003-live-interaction.webm",
+      "codec": "vp8",
+      "size": "1440x1000",
+      "fps": 25,
+      "durationSeconds": 20.76,
+      "source": "Actual one synthetic Groq send, no delay fixture"
+    },
+    {
+      "file": "003-hud-review-interaction.webm",
+      "codec": "vp8",
+      "size": "1440x1000",
+      "fps": 25,
+      "durationSeconds": 6.96,
+      "source": "Actual saved Groq run / HUD disclosure, model detail, optional 3D, recorded replay; zero new model calls"
+    }
+  ],
+  "finalScreenshotSet": "ux003-live/*-hud-default.png / *-hud-expanded.png / *-hud-model-detail.png / *-hud-optional-diagnostic.png / *-hud-recorded-replay.png",
+  "boundary": "No owner data reset/deletion; no backend/Knowledge/Source Trust/Personal World contract change; no commit/push; no later UX tickets executed",
+  "stop": "Stop after SAI-UX-003; wait for Chief Architect independent review and Owner visual/product acceptance"
+}

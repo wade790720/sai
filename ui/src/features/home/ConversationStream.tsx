@@ -66,12 +66,13 @@ export function ConversationStream({
         {reasoning && (
           <div className="sai-msg sai-msg--sai">
             <ul className="sai-home__phases sai-home__phases--inline">
-              {PHASES.map((p, i) => (
+              {phase === -2 && <li className="sai-home__phase" role="status">{t('presence.failed')}</li>}
+              {phase === -1 && <li className="sai-home__phase" role="status">{t('input.sending')}</li>}
+              {PHASES.slice(phase < 0 ? 0 : phase, phase < 0 ? 0 : phase + 1).map((p) => (
                 <li
                   key={p.key}
-                  className={`sai-home__phase${i < phase ? ' is-done' : ''}${
-                    i === phase ? ' is-active' : ''
-                  }`}
+                  className="sai-home__phase is-active"
+                  role="status"
                 >
                   <span className="sai-home__phase-dot" aria-hidden />
                   {t(`phase.${p.key}`)}

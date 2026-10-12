@@ -7,9 +7,12 @@ export const PHASES = [
 ] as const
 
 export function phaseIndexFor(runtimeState: string | null): number {
-  if (!runtimeState) return 0
+  // UI-only sentinels: -2 is an observed terminal failure, -1 is unknown.
+  // Neither is a fabricated return to the Understanding phase.
+  if (runtimeState === 'ERROR') return -2
+  if (!runtimeState) return -1
   const idx = PHASES.findIndex((p) => (p.states as readonly string[]).includes(runtimeState))
-  return idx < 0 ? 0 : idx
+  return idx < 0 ? -1 : idx
 }
 
 /** Mirror of sai/runtime/events.py EVENT_TO_STATE (single truth direction:

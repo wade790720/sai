@@ -1,0 +1,66 @@
+{
+  "evidenceKind": "MOCK terminal event ahead of held HTTP response; no provider call or durable fixture write",
+  "checks": [
+    {
+      "name": "desktop-en: terminal event labels failure while HTTP held",
+      "pass": true,
+      "details": {
+        "state": "This request did not complete",
+        "phase": "This request did not complete"
+      }
+    },
+    {
+      "name": "desktop-en: no understanding/active phase",
+      "pass": true
+    },
+    {
+      "name": "desktop-en: same Core retained",
+      "pass": true
+    },
+    {
+      "name": "desktop-en: no overflow",
+      "pass": true
+    },
+    {
+      "name": "mobile-zh-TW: terminal event labels failure while HTTP held",
+      "pass": true,
+      "details": {
+        "state": "這次請求未完成",
+        "phase": "這次請求未完成"
+      }
+    },
+    {
+      "name": "mobile-zh-TW: no understanding/active phase",
+      "pass": true
+    },
+    {
+      "name": "mobile-zh-TW: same Core retained",
+      "pass": true
+    },
+    {
+      "name": "mobile-zh-TW: no overflow",
+      "pass": true
+    },
+    {
+      "name": "no page exception",
+      "pass": true,
+      "details": []
+    }
+  ],
+  "cases": [
+    {
+      "name": "desktop-en",
+      "state": "This request did not complete",
+      "phase": "This request did not complete",
+      "evidenceKind": "MOCK terminal event ahead of held HTTP response; no provider call or durable fixture write"
+    },
+    {
+      "name": "mobile-zh-TW",
+      "state": "這次請求未完成",
+      "phase": "這次請求未完成",
+      "evidenceKind": "MOCK terminal event ahead of held HTTP response; no provider call or durable fixture write"
+    }
+  ],
+  "errors": [],
+  "pass": true
+}

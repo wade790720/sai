@@ -1,180 +1,159 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
-  runtimeCognitionJobForRun,
-  runtimeEvents,
-  runtimeRunEvents,
-  type CognitionJobStatus,
-  type RuntimeEvent,
+  runtimeCognitionJobForRun, runtimeEvents, runtimeRunEvents,
+  type CognitionJobStatus, type RuntimeEvent,
 } from '../../lib/runtimeApi'
 import { stateForEvents } from '../home/phases'
 import { primeCognitionJob, useCognitionJob } from '../home/useCognitionJobStatus'
-import { projectTrace, traceBusy, type RuntimeTrace } from './runtimeTrace'
-
-/**
- * Where Home's runtime circuit gets its facts (WORLD-UI-003). No new
- * transport and no new store:
- *
- *   during the answer  the run is found by its own core.request.received
- *                      event (recent events, sent-time + message length),
- *                      then /v1/events?run_id gives its real events — both
- *                      millisecond reads, polled on Home's existing beat;
- *   at the answer      /v1/chat returns the run's complete event list and
- *                      the background job id;
- *   after the answer   the job is watched through the shared poller
- *                      (useCognitionJob), which stops at a terminal state;
- *   replay / reload    both are re-read by run_id — events and jobs are
- *                      durable, so a past turn replays exactly as recorded.
- */
+import { projectTrace, type RuntimeTrace } from './runtimeTrace'
 
 type Mode = 'live' | 'replay' | 'restored'
-
 interface Source {
   mode: Mode
   runId: string | null
   events: RuntimeEvent[]
   jobId?: string
   jobStatus?: CognitionJobStatus
-  /** When the turn was sent and how long it was (live only): a run is
-   *  adopted only if its request event matches both. */
   since?: number
   inputChars?: number
   answered?: boolean
-  /** When this view was opened: every replay re-grows from here. */
   openedAt?: number
+  unavailable?: boolean
 }
 
 export interface RuntimeCircuitState {
   mode: Mode | null
   trace: RuntimeTrace | null
   openedAt?: number
-  /** Re-grow this turn's recorded path from the start. */
   replay: () => void
+  /** Re-read facts; an unavailable read never changes a recorded job outcome. */
+  refresh: () => void
+  unavailable: boolean
   expanded: boolean
-  setExpanded: (v: boolean) => void
+  setExpanded: (value: boolean) => void
 }
 
-/** How long a finished live turn stays open before settling into its
- *  summary — unless the viewer opened or touched it (then it stays). */
-const SETTLE_MS = 8000
-
+/** Same RuntimeEvents + shared CognitionJob source as WORLD-UI-003.
+ * SAI-UX-003 only changes disclosure and read ownership, never storage/transport.
+ */
 export function useRuntimeCircuit() {
   const [source, setSource] = useState<Source | null>(null)
-  const [expanded, setExpandedState] = useState(false)
-  // Opened (or handled) by the viewer: stays open until they close it.
-  const [pinned, setPinned] = useState(false)
-  const setExpanded = useCallback((v: boolean) => {
-    setPinned(v)
-    setExpandedState(v)
-  }, [])
-  // Async callbacks read the latest source through this, never a stale closure.
+  const [expanded, setExpanded] = useState(false)
   const current = useRef<Source | null>(null)
-  useLayoutEffect(() => {
-    current.current = source
-  }, [source])
-
-  const { job } = useCognitionJob(source?.jobId, source?.jobStatus)
-
-  const trace = useMemo(
-    () => (source?.runId ? projectTrace(source.runId, source.events, source.jobId ? (job ?? { status: source.jobStatus ?? 'PENDING', phases: {} }) : null) : null),
-    [source, job],
-  )
-
-  /** A new turn was sent: open an empty live circuit. */
-  const begin = useCallback((inputChars: number) => {
-    setSource({ mode: 'live', runId: null, events: [], since: Date.now(), inputChars })
-    setPinned(false)
-    setExpandedState(true)
+  // Invalidated synchronously by every send/load/complete/clear. Async reads
+  // cannot resurrect an abandoned turn, even before React next renders.
+  const generation = useRef(0)
+  const commit = useCallback((next: Source | null) => {
+    current.current = next
+    setSource(next)
   }, [])
+  useEffect(() => () => { generation.current++ }, [])
 
-  /**
-   * One tick of Home's poll while the answer is pending. Finds this turn's
-   * run the moment the runtime records it, then pulls its events. Returns
-   * the runtime state those events imply (for the phase indicator), or
-   * null while nothing is known yet — never a guess.
-   */
+  const { job, status: observedJobStatus, unavailable: jobUnavailable } = useCognitionJob(source?.jobId, source?.jobStatus)
+  const trace = useMemo(() => source?.runId ? projectTrace(
+    source.runId, source.events,
+    source.jobId ? job ?? { status: observedJobStatus ?? source.jobStatus ?? 'UNKNOWN', phases: {} } : null,
+    Boolean(source.answered),
+  ) : null, [source, job, observedJobStatus])
+
+  const begin = useCallback((inputChars: number) => {
+    generation.current++
+    commit({ mode: 'live', runId: null, events: [], since: Date.now(), inputChars })
+    setExpanded(false)
+  }, [commit])
+
   const tick = useCallback(async (): Promise<string | null> => {
     const src = current.current
+    const epoch = generation.current
     if (!src || src.mode !== 'live' || src.answered) return null
+    const owns = () => generation.current === epoch && current.current === src
     try {
       let runId = src.runId
       if (!runId) {
         const recent = await runtimeEvents(40)
+        if (!owns()) return null
         const req = recent
-          .filter((e) => e.event_type === 'core.request.received')
-          .filter((e) => Date.parse(e.timestamp) >= (src.since ?? 0) - 1500)
-          .filter((e) => src.inputChars === undefined || e.safe_metadata?.input_chars === src.inputChars)
+          .filter((event) => event.event_type === 'core.request.received')
+          .filter((event) => Date.parse(event.timestamp) >= (src.since ?? 0) - 1500)
+          .filter((event) => src.inputChars === undefined || event.safe_metadata?.input_chars === src.inputChars)
           .sort((a, b) => Date.parse(b.timestamp) - Date.parse(a.timestamp))[0]
-        if (!req) return null
+        if (!req) {
+          if (src.unavailable) commit({ ...src, unavailable: false })
+          return null
+        }
         runId = req.run_id
       }
       const events = await runtimeRunEvents(runId)
-      setSource((s) => (s === current.current && s && !s.answered ? { ...s, runId, events } : s))
+      if (!owns()) return null
+      commit({ ...src, runId, events, unavailable: false })
       return stateForEvents(events)
     } catch {
-      // Unreachable for a moment: keep what is on screen, never guess.
+      if (owns()) commit({ ...src, unavailable: true })
       return null
     }
-  }, [])
+  }, [commit])
 
-  /** The answer came back: the chat response is the complete record. */
-  const complete = useCallback(
-    (runId: string, events: RuntimeEvent[] | undefined, cognition?: { job_id?: string; status?: CognitionJobStatus }) => {
-      if (cognition?.job_id) primeCognitionJob(cognition.job_id, { status: cognition.status })
-      setSource((s) => ({
-        mode: 'live',
-        runId,
-        events: events && events.length ? events : (s?.runId === runId ? s.events : []),
-        jobId: cognition?.job_id,
-        jobStatus: cognition?.status,
-        since: s?.since,
-        answered: true,
-      }))
-    },
-    [],
-  )
+  const complete = useCallback((runId: string, events: RuntimeEvent[] | undefined,
+    cognition?: { job_id?: string; status?: CognitionJobStatus }) => {
+    generation.current++
+    const src = current.current
+    if (cognition?.job_id) primeCognitionJob(cognition.job_id, { status: cognition.status })
+    commit({
+      mode: 'live', runId,
+      events: events?.length ? events : src?.runId === runId ? src.events : [],
+      jobId: cognition?.job_id, jobStatus: cognition?.status, since: src?.since, answered: true,
+    })
+  }, [commit])
 
-  /** Re-read a recorded turn by run_id (replay from a message, or restore
-   *  the latest turn after a reload). */
-  const load = useCallback(async (runId: string, mode: 'replay' | 'restored') => {
-    try {
-      const [events, job] = await Promise.all([runtimeRunEvents(runId), runtimeCognitionJobForRun(runId)])
-      if (job) primeCognitionJob(job.id, { job })
-      setSource({ mode, runId, events, jobId: job?.id, jobStatus: job?.status, answered: true, openedAt: Date.now() })
-      const busy = job ? job.status === 'PENDING' || job.status === 'RUNNING' : false
-      // A replay opens; a restored turn opens only if it is still working.
-      setPinned(mode === 'replay')
-      setExpandedState(mode === 'replay' || busy)
-    } catch {
-      // Nothing recorded to show — leave the circuit as it was.
+  const load = useCallback(async (runId: string, mode: 'replay' | 'restored', preserveDisclosure = false) => {
+    const epoch = ++generation.current
+    // Clear the previous run immediately. A failed read of B must never
+    // present A as if it were B's recorded trace.
+    const prior = current.current
+    const initial: Source = {
+      mode, runId, events: prior?.runId === runId ? prior.events : [],
+      jobId: prior?.runId === runId ? prior.jobId : undefined,
+      jobStatus: prior?.runId === runId ? prior.jobStatus : undefined,
+      unavailable: prior?.runId === runId ? prior.unavailable : undefined,
+      answered: true, openedAt: Date.now(),
     }
-  }, [])
+    commit(initial)
+    // Refresh replaces facts in the open region. Keep its focused control
+    // mounted, and respect a close action made while the read is pending.
+    if (!preserveDisclosure) setExpanded(mode === 'replay')
+    const [eventRead, jobRead] = await Promise.allSettled([runtimeRunEvents(runId), runtimeCognitionJobForRun(runId)])
+    if (generation.current !== epoch || current.current !== initial) return
+    const fetchedJob = jobRead.status === 'fulfilled' ? jobRead.value : null
+    if (fetchedJob) primeCognitionJob(fetchedJob.id, { job: fetchedJob })
+    commit({
+      ...initial,
+      events: eventRead.status === 'fulfilled' ? eventRead.value : initial.events,
+      jobId: fetchedJob?.id ?? initial.jobId, jobStatus: fetchedJob?.status ?? initial.jobStatus,
+      unavailable: eventRead.status === 'rejected' || jobRead.status === 'rejected',
+    })
+  }, [commit])
 
   const replay = useCallback(() => {
     const runId = current.current?.runId
     if (runId) void load(runId, 'replay')
   }, [load])
-
+  const refresh = useCallback(() => {
+    const src = current.current
+    if (!src) return
+    if (src.mode === 'live' && !src.answered) void tick()
+    else if (src.runId) void load(src.runId, src.mode === 'replay' ? 'replay' : 'restored', true)
+  }, [load, tick])
   const clear = useCallback(() => {
-    setSource(null)
-    setPinned(false)
-    setExpandedState(false)
-  }, [])
-
-  // A live (or reload-restored) turn settles into its summary a moment after
-  // everything is done; a replay stays open until it is closed.
-  const busy = trace ? traceBusy(trace) : source?.mode === 'live'
-  useEffect(() => {
-    if (!source || pinned || busy || !expanded) return
-    const id = setTimeout(() => setExpandedState(false), SETTLE_MS)
-    return () => clearTimeout(id)
-  }, [source, busy, expanded, pinned])
+    generation.current++
+    commit(null)
+    setExpanded(false)
+  }, [commit])
 
   return {
-    state: { mode: source?.mode ?? null, trace, openedAt: source?.openedAt, replay, expanded, setExpanded } satisfies RuntimeCircuitState,
-    begin,
-    tick,
-    complete,
-    load,
-    clear,
+    state: {
+      mode: source?.mode ?? null, trace, openedAt: source?.openedAt,
+      replay, refresh, unavailable: Boolean(source?.unavailable || jobUnavailable), expanded, setExpanded,
+    } satisfies RuntimeCircuitState,
+    begin, tick, complete, load, clear,
   }
 }

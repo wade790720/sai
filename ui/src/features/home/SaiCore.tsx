@@ -1,4 +1,4 @@
-import { Canvas, useFrame } from '@react-three/fiber'
+import { Canvas, useFrame, useThree } from '@react-three/fiber'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import * as THREE from 'three'
 import './CoreMaterial'
@@ -108,8 +108,13 @@ function OrbitField({
   )
 }
 
-function CoreScene({ state, reducedMotion }: { state: SaiCoreState; reducedMotion: boolean }) {
-  const target = getCoreParams(state)
+function CoreScene({ state, reducedMotion, attentive }: { state: SaiCoreState; reducedMotion: boolean; attentive: boolean }) {
+  const invalidate = useThree((s) => s.invalidate)
+  const target = useMemo(() => {
+    const params = getCoreParams(state)
+    return attentive ? { ...params, specular: params.specular + 0.07, innerLight: params.innerLight + 0.025 } : params
+  }, [state, attentive])
+  useEffect(() => { invalidate() }, [target, reducedMotion, invalidate])
   // Displayed params ease toward the target on every state change — SaiCore
   // never cuts hard between states (Task 04: state -> parameters, smoothly).
   const current = useRef<SaiCoreParams>({ ...target })
@@ -126,15 +131,21 @@ function CoreScene({ state, reducedMotion }: { state: SaiCoreState; reducedMotio
 
   useFrame((_, delta) => {
     const dt = Math.min(delta, 0.05)
-    const damp = 1 - Math.exp(-dt * 1.6)
+    const damp = reducedMotion ? 1 : 1 - Math.exp(-dt * 5)
+    let settling = false
     for (const key of NUMERIC_PARAM_KEYS) {
       current.current[key] += (target[key] - current.current[key]) * damp
+      if (Math.abs(target[key] - current.current[key]) > 0.0005) settling = true
     }
     targetDeep.set(target.deep)
     targetLight.set(target.light)
     deepColor.current.lerp(targetDeep, damp)
     lightColor.current.lerp(targetLight, damp)
-    if (!reducedMotion) elapsed.current += dt
+    for (const [color, goal] of [[deepColor.current, targetDeep], [lightColor.current, targetLight]]) {
+      if (Math.abs(color.r - goal.r) + Math.abs(color.g - goal.g) + Math.abs(color.b - goal.b) > 0.001) settling = true
+    }
+    if (!reducedMotion && state !== 'idle') elapsed.current += dt
+    if (!reducedMotion && settling) invalidate()
 
     const p = current.current
     if (coreMat.current) {
@@ -196,23 +207,23 @@ function CoreScene({ state, reducedMotion }: { state: SaiCoreState; reducedMotio
   )
 }
 
-export function SaiCore({ state, className }: { state: SaiCoreState; className?: string }) {
+export function SaiCore({ state, className, attentive = false, enabled = true }: { state: SaiCoreState; className?: string; attentive?: boolean; enabled?: boolean }) {
   const reducedMotion = usePrefersReducedMotion()
   const visible = useDocumentVisible()
-  const dpr = useMemo<[number, number]>(() => [1, 2], [])
+  const dpr = useMemo<[number, number]>(() => [1, 1.5], [])
 
   return (
     <Canvas
       className={className}
       dpr={dpr}
-      frameloop={visible ? 'always' : 'never'}
+      frameloop={!visible || !enabled ? 'never' : reducedMotion || state === 'idle' ? 'demand' : 'always'}
       camera={{ fov: 38, near: 0.1, far: 50, position: [0, 0, 5.8] }}
       // Colours here are hand-authored for a self-luminous object; ACES would
       // desaturate and crush exactly the glow this depends on.
       gl={{ antialias: true, alpha: true, toneMapping: THREE.NoToneMapping }}
       aria-hidden
     >
-      <CoreScene state={state} reducedMotion={reducedMotion} />
+      <CoreScene state={state} reducedMotion={reducedMotion} attentive={attentive} />
     </Canvas>
   )
 }

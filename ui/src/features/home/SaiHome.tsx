@@ -28,6 +28,7 @@ import {
   type ConversationThread,
 } from '../../lib/runtimeApi'
 import { getRuntimeReachability } from '../../lib/runtimeConnection'
+import { LanguageSwitcher } from '../../i18n/LanguageSwitcher'
 import { ConversationComposer } from './ConversationComposer'
 import { classifySendFailure, pendingSend, type PendingSend } from './attachments/model'
 import { AttachmentsProvider, useAttachmentsState } from './attachments/useAttachments'
@@ -37,12 +38,14 @@ import { ConversationSurface } from './ConversationSurface'
 import type { ConversationMode } from './conversationMode'
 import { ConversationLifecycle } from './conversationOwnership'
 import { phaseIndexFor } from './phases'
+import { presenceLabel } from './presenceLabel'
 import { SaiPresence } from './SaiPresence'
 import { RuntimeCircuit } from '../runtime/RuntimeCircuit'
 import { openGlobalSearch } from '../search/openGlobalSearch'
 import { useRuntimeCircuit } from '../runtime/useRuntimeCircuit'
 import type { SaiCoreState } from './coreStateParams'
 import type { StreamMessage } from './types'
+import './homeUx.css'
 
 const PHASE_POLL_MS = 450
 
@@ -117,7 +120,7 @@ export function SaiHome() {
   const [historyOpen, setHistoryOpen] = useState(false)
   const [input, setInput] = useState('')
   const [reasoning, setReasoning] = useState(false)
-  const [phase, setPhase] = useState(0)
+  const [phase, setPhase] = useState(-1)
   const [error, setError] = useState<string | null>(null)
   const [clock, setClock] = useState(() => new Date())
   const [composerFocused, setComposerFocused] = useState(false)
@@ -171,7 +174,7 @@ export function SaiHome() {
   // Only real states drive the Core. `using_context` is not a guess about what
   // Sai is feeling — it is shown exactly while recorded provenance is on
   // screen, which is the one moment we can honestly claim it.
-  const coreState: SaiCoreState = reasoning ? 'reasoning' : whyOpen ? 'using_context' : 'idle'
+  const coreState: SaiCoreState = reasoning && phase !== -2 ? 'reasoning' : whyOpen ? 'using_context' : 'idle'
 
   useEffect(() => {
     const id = setInterval(() => setClock(new Date()), 30_000)
@@ -282,7 +285,7 @@ export function SaiHome() {
     attachments.setDelivery(null)
     setInput('')
     setError(null)
-    setPhase(0)
+    setPhase(-1)
     setReasoning(true)
     // code points, like the runtime's own len(request.input)
     beginCircuit([...text].length)
@@ -543,6 +546,8 @@ export function SaiHome() {
   )
 
   const stageMode = hasConversation ? mode : 'idle'
+  const observedPresence = presenceLabel({ pending: reasoning, phase, delivery: attachments.delivery, error: Boolean(error), inspecting: whyOpen,
+    latestRunId: [...messages].reverse().find((m) => m.role === 'ASSISTANT')?.run_id, trace: circuit.state.trace })
 
   // Replaying a past turn draws it under Sai Core — bring the Core into view
   // if the conversation was covering it.
@@ -579,7 +584,8 @@ export function SaiHome() {
               aria-current={active ? 'page' : undefined}
               title={t(`nav.${key}`)}
             >
-              <Icon size={17} strokeWidth={1.6} />
+              <Icon size={19} strokeWidth={1.6} />
+              <span className="sai-home__rail-label">{t(`nav.${key}`)}</span>
             </Link>
           )
         })}
@@ -711,6 +717,7 @@ export function SaiHome() {
             <span className="sai-home__brand">Sai</span>
           </div>
           <div className="sai-home__topbar-right">
+            <LanguageSwitcher className="sai-home__language" />
             <button type="button" className="sai-home__icon-btn" onClick={openGlobalSearch} aria-label={t('common:search.title')} title={`${t('common:search.title')} · Ctrl/⌘ K`}>
               <Search size={16} strokeWidth={1.8} />
             </button>
@@ -740,6 +747,8 @@ export function SaiHome() {
             state={coreState}
             attentive={composerFocused}
             showGreeting={!hasConversation}
+            concealed={mode === 'full' && hasConversation}
+            statusLabel={observedPresence ? t(observedPresence) : undefined}
             circuit={hasConversation ? <RuntimeCircuit state={circuit.state} /> : null}
           />
 
@@ -748,7 +757,10 @@ export function SaiHome() {
               <ConversationSurface
                 key="surface"
                 mode={mode}
-                onMode={setMode}
+                onMode={(next) => {
+                  setMode(next)
+                  if (next === 'full') circuit.state.setExpanded(false)
+                }}
                 title={threadTitle || t('history.untitled')}
                 messages={messages}
                 reasoning={reasoning}

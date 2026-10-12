@@ -103,7 +103,7 @@ function DeliveryBanner({ api }: { api: AttachmentsApi }) {
       <span>
         {d.kind === 'failed'
           ? t('attachments.delivery.failed', {
-              reason: d.code ? t(`attachments.error.${d.code}`, { defaultValue: t('attachments.error.other') }) : t('attachments.error.other'),
+              reason: d.code ? t(`attachments.error.${d.code}`, { defaultValue: t('input.rejected') }) : t('input.rejected'),
             })
           : d.kind === 'checking'
             ? t('attachments.delivery.checking')

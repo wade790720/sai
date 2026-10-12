@@ -1,0 +1,356 @@
+{
+  "scope": "Owner-authorized initial UX001-003 commit; Chief review pending",
+  "full_archive": "Retained locally; raw duplicate media and local launch/control scripts excluded",
+  "ui_files": [
+    "ui/scripts/check-runtime-trace.mjs",
+    "ui/scripts/check-contextual-hud.mjs",
+    "ui/scripts/check-presence-label.mjs",
+    "ui/src/features/home/ConversationComposer.tsx",
+    "ui/src/features/home/ConversationStream.tsx",
+    "ui/src/features/home/ConversationSurface.tsx",
+    "ui/src/features/home/SaiCore.tsx",
+    "ui/src/features/home/SaiHome.tsx",
+    "ui/src/features/home/SaiPresence.tsx",
+    "ui/src/features/home/attachments/AttachmentTray.tsx",
+    "ui/src/features/home/coreStateParams.ts",
+    "ui/src/features/home/homeUx.css",
+    "ui/src/features/home/presenceLabel.ts",
+    "ui/src/features/home/phases.ts",
+    "ui/src/features/home/useCognitionJobStatus.ts",
+    "ui/src/features/runtime/RuntimeCircuit.tsx",
+    "ui/src/features/runtime/RuntimeCircuit3D.tsx",
+    "ui/src/features/runtime/runtimeCircuit.css",
+    "ui/src/features/runtime/runtimeTrace.ts",
+    "ui/src/features/runtime/useRuntimeCircuit.ts",
+    "ui/src/features/runtime/hudPresentation.ts",
+    "ui/src/locales/en/home.json",
+    "ui/src/locales/zh-TW/home.json"
+  ],
+  "artifacts": [
+    {
+      "path": "docs/reports/sai-ux-20261012/001-executor-report.md",
+      "bytes": 6379,
+      "sha256": "1bb34f8eb96a6ad9d7f037ee1b583336ba2e11437e1234c47bd537d0e7100baf"
+    },
+    {
+      "path": "docs/reports/sai-ux-20261012/002-executor-report.md",
+      "bytes": 7792,
+      "sha256": "72c3dc79301fd1108f263eec3179b3c8b956b4a9c83391adfcca97cff00998c1"
+    },
+    {
+      "path": "docs/reports/sai-ux-20261012/003-executor-report.md",
+      "bytes": 11692,
+      "sha256": "ed58dd388831ea2b7a60b4d27fc9568352345749697428d10c9ca61501c76d4b"
+    },
+    {
+      "path": "docs/reports/sai-ux-20261012/003-technical-source-report.md",
+      "bytes": 5643,
+      "sha256": "62f9bda5db392ee129be1f5622ddcee29940e26a1358ba4a9aa193b273f5c168"
+    },
+    {
+      "path": "docs/reports/sai-ux-20261012/design-contract.md",
+      "bytes": 11287,
+      "sha256": "c0140111ea274a40335e8926ca389bcbb3bb8c81ad683632a51335824cd6f639"
+    },
+    {
+      "path": "docs/reports/sai-ux-20261012/PUBLISHED_REVIEW.md",
+      "bytes": 3820,
+      "sha256": "d9596a066997e8e31ad57b38fded9c016c8010ce1c5c61bc7da060190f13b014"
+    },
+    {
+      "path": "docs/reports/sai-ux-20261012/design-comparison.html",
+      "bytes": 39828,
+      "sha256": "5b2da14ae9de14ae71f3429bfdd08c35db00f6e6dec13ea8f8d4ae4b84bb3422"
+    },
+    {
+      "path": "docs/reports/sai-ux-20261012/evidence/before-core.png",
+      "bytes": 89595,
+      "sha256": "4b545c692ca92f4106264e9c9c621f3a02b8fa6686fe273baf41f548ba0f1cd3"
+    },
+    {
+      "path": "docs/reports/sai-ux-20261012/evidence/before-desktop-zh-TW.png",
+      "bytes": 249026,
+      "sha256": "9da80f0c15a52b82ebfad7c3fe6848768159ee4a84f0329a1ff6b1da5f422645"
+    },
+    {
+      "path": "docs/reports/sai-ux-20261012/evidence/before-mobile-zh-TW.png",
+      "bytes": 106219,
+      "sha256": "622f530ff31ed2d0293be8c41e4ff73b63465cef94dfc0144fb9bd9073c69e70"
+    },
+    {
+      "path": "docs/reports/sai-ux-20261012/evidence/before-desktop-en-reduced.png",
+      "bytes": 254103,
+      "sha256": "75b847db64028a8860f8ae634cca77feba011963f077760384d874b624d3ee38"
+    },
+    {
+      "path": "docs/reports/sai-ux-20261012/evidence/before-mobile-en-reduced.png",
+      "bytes": 109018,
+      "sha256": "eedc869601906f70bdcefda1d41cd779ece0e780d682a871135adb02e9ef6d8e"
+    },
+    {
+      "path": "docs/reports/sai-ux-20261012/evidence/gallery-desktop-before-after.png",
+      "bytes": 117486,
+      "sha256": "f2966e6b83864867bb09c92e7377472793e5581e7d1d43f3b900e124b16ae046"
+    },
+    {
+      "path": "docs/reports/sai-ux-20261012/evidence/gallery-mobile-before-after.png",
+      "bytes": 153301,
+      "sha256": "f9dabb18257eb95477e15f543998d166d01d5367d0d7605e377a0a1ded234ff5"
+    },
+    {
+      "path": "docs/reports/sai-ux-20261012/evidence/001-a-idle-desktop-zh-TW.png",
+      "bytes": 212951,
+      "sha256": "5a9935d5fab3d42ac9e59b46a4bee1e9bc2905845715f671053813934c1d4936"
+    },
+    {
+      "path": "docs/reports/sai-ux-20261012/evidence/001-b-idle-desktop-zh-TW.png",
+      "bytes": 221972,
+      "sha256": "587966ea899189c58da861d5c6cdc88f68090edc1deb14ca304ba757376ab774"
+    },
+    {
+      "path": "docs/reports/sai-ux-20261012/evidence/001-a-idle-mobile-zh-TW.png",
+      "bytes": 175433,
+      "sha256": "35a0d550cdbaa54dfb45f6593be046f9f82308c34de4763b414ed6529882e865"
+    },
+    {
+      "path": "docs/reports/sai-ux-20261012/evidence/001-b-idle-mobile-zh-TW.png",
+      "bytes": 175416,
+      "sha256": "01ae6d0e7483e46d565fafa94326d6610eab6f5ebb4db9b31ba0864577505803"
+    },
+    {
+      "path": "docs/reports/sai-ux-20261012/evidence/001-engineering.json",
+      "bytes": 1558,
+      "sha256": "bc61612d6f101e6d1a6ad33dd12151b23750b47c7e5a1afb0e5a97ae5a1a812e"
+    },
+    {
+      "path": "docs/reports/sai-ux-20261012/evidence/001-browser-gate.json",
+      "bytes": 12146,
+      "sha256": "9946a69f60f635405d3ab30dcf7515392fd599e5eafe75f9b982245cbadb6db3"
+    },
+    {
+      "path": "docs/reports/sai-ux-20261012/evidence/001-design-controls.json",
+      "bytes": 570,
+      "sha256": "4f82b3685fa7c45170f7d6915e101f464ca20e2b4ff2d89f6152112e1f82e62e"
+    },
+    {
+      "path": "docs/reports/sai-ux-20261012/evidence/002-browser-evidence-summary.json",
+      "bytes": 1808,
+      "sha256": "d2b5e9af50c34ee3d381410707367c01624222336f1de0bad94c6abf73eb1758"
+    },
+    {
+      "path": "docs/reports/sai-ux-20261012/evidence/003-browser-evidence-summary.json",
+      "bytes": 6530,
+      "sha256": "2a2acd8369c8775f92939de67721997ead8af56566726060135c58f10ed30d5d"
+    },
+    {
+      "path": "docs/reports/sai-ux-20261012/evidence/003-source-checks.json",
+      "bytes": 1154,
+      "sha256": "514468f63c55bc3787d072c995fb46428844c9c9252bec64d8c198ce2a4cbe25"
+    },
+    {
+      "path": "docs/reports/sai-ux-20261012/evidence/003-behavior-checks.json",
+      "bytes": 2214,
+      "sha256": "7027a2b8b6a360cc9ce8eb7806909d5ca84bc672d7ab6cdac452d57569915e11"
+    },
+    {
+      "path": "docs/reports/sai-ux-20261012/evidence/003-contrast-results.json",
+      "bytes": 4815,
+      "sha256": "559caccdea27688d18eedd9bebe1685587ef1417e530ed30ac2f7884c3377911"
+    },
+    {
+      "path": "docs/reports/sai-ux-20261012/evidence/review-gallery-browser-result.json",
+      "bytes": 5890,
+      "sha256": "f1fb5e752fd366db07de9279a0a199c81ef1ae1537d0b24b660795ccf20c751d"
+    },
+    {
+      "path": "docs/reports/sai-ux-20261012/evidence/qa-repair-history.json",
+      "bytes": 4656,
+      "sha256": "a2a28688f8865142c09859d433fe932c999a5e2442be7f981d9de12a12e3afd2"
+    },
+    {
+      "path": "docs/reports/sai-ux-20261012/evidence/002-live-interaction.webm",
+      "bytes": 2434629,
+      "sha256": "f93869c3aaae5f09c3310d8990a87b8dedc26ba85e6a1af65eb00c17de0f7b84"
+    },
+    {
+      "path": "docs/reports/sai-ux-20261012/evidence/003-live-interaction.webm",
+      "bytes": 1591384,
+      "sha256": "2771eb6d09ec96c05936764b545c21ca5beb3754ebcbe2808a63ca131d7204b0"
+    },
+    {
+      "path": "docs/reports/sai-ux-20261012/evidence/003-hud-review-interaction.webm",
+      "bytes": 536997,
+      "sha256": "87dec263bb5d032793109438304df2448a46739d2c5117f1bdfa6a00c20bb4a8"
+    },
+    {
+      "path": "docs/reports/sai-ux-20261012/evidence/ux003-live/desktop-en-hud-default.png",
+      "bytes": 95708,
+      "sha256": "e52243c286167047a1305d29ad3342ed5fad2d001579ea48abda52febc511617"
+    },
+    {
+      "path": "docs/reports/sai-ux-20261012/evidence/ux003-live/desktop-en-hud-expanded.png",
+      "bytes": 116367,
+      "sha256": "91f862436cee8f0e2f3d14cfe3c672ce0a4e5ecbd1d5a672bfbb49c716004a8a"
+    },
+    {
+      "path": "docs/reports/sai-ux-20261012/evidence/ux003-live/desktop-en-hud-model-detail.png",
+      "bytes": 113782,
+      "sha256": "1fbb00db4bb76d1762562139a56eb2c503945284695f0af21d0548214ce904b4"
+    },
+    {
+      "path": "docs/reports/sai-ux-20261012/evidence/ux003-live/desktop-en-hud-optional-diagnostic.png",
+      "bytes": 228490,
+      "sha256": "fbc3d49c01ad56ea3d4bf5a9367cc6e3efc534eddfdba58aadea67415b940ef1"
+    },
+    {
+      "path": "docs/reports/sai-ux-20261012/evidence/ux003-live/desktop-en-hud-recorded-replay.png",
+      "bytes": 117105,
+      "sha256": "f0c5919b5454b28d49671a3ab607b5c709def16c25eda2a31fa7899a40794db2"
+    },
+    {
+      "path": "docs/reports/sai-ux-20261012/evidence/ux003-live/desktop-en-real-thread.png",
+      "bytes": 95679,
+      "sha256": "4ac355b89dac2e56243ca11e9ddd1f8163e4558ba6874dcd2e7aff8a0e5b8ca8"
+    },
+    {
+      "path": "docs/reports/sai-ux-20261012/evidence/ux003-live/desktop-zh-TW-answered-1.png",
+      "bytes": 84939,
+      "sha256": "59e6bcc6a7d48e6b531c850942b637d5c8b567b9fbdcc33a535ba9e61e4be7b5"
+    },
+    {
+      "path": "docs/reports/sai-ux-20261012/evidence/ux003-live/desktop-zh-TW-hud-default.png",
+      "bytes": 86237,
+      "sha256": "6e65b31eb1e5e3f05ad601488f200df81a9ed68080cedc830bc470d40327337b"
+    },
+    {
+      "path": "docs/reports/sai-ux-20261012/evidence/ux003-live/desktop-zh-TW-hud-expanded.png",
+      "bytes": 104084,
+      "sha256": "e1eeded7ea85777f94e1f4ca4033b6f67fc62f5003732b810c340e4af4da88b4"
+    },
+    {
+      "path": "docs/reports/sai-ux-20261012/evidence/ux003-live/desktop-zh-TW-hud-model-detail.png",
+      "bytes": 101361,
+      "sha256": "5c44daa31f091c0a5cac3423736e80552b0551864e18f04382b8428bd99651ee"
+    },
+    {
+      "path": "docs/reports/sai-ux-20261012/evidence/ux003-live/desktop-zh-TW-hud-optional-diagnostic.png",
+      "bytes": 205046,
+      "sha256": "98a6dfaeca72de166cd3282ddf125bc4dd8f1eb3ae112b646243897785e5a30a"
+    },
+    {
+      "path": "docs/reports/sai-ux-20261012/evidence/ux003-live/desktop-zh-TW-hud-recorded-replay.png",
+      "bytes": 101618,
+      "sha256": "3f0d0a0349856ccf01a8916c38a85610c14f56f6ad76921dd2a56d072cbb8a11"
+    },
+    {
+      "path": "docs/reports/sai-ux-20261012/evidence/ux003-live/desktop-zh-TW-idle.png",
+      "bytes": 83425,
+      "sha256": "6d3d01768d14de2de3e2b345fbee45261475dcdcca04c97050a03d883205df13"
+    },
+    {
+      "path": "docs/reports/sai-ux-20261012/evidence/ux003-live/desktop-zh-TW-real-thread.png",
+      "bytes": 86178,
+      "sha256": "9e47873c9b65c3c2e1e7639feae0f6b3d3db89c8494fd802d94a18ccbcbcbfef"
+    },
+    {
+      "path": "docs/reports/sai-ux-20261012/evidence/ux003-live/desktop-zh-TW-working-1.png",
+      "bytes": 82182,
+      "sha256": "9c73b31f49a3c3f26dcb821788ccfac6111d0f605480a08022b5cc78235fc4cc"
+    },
+    {
+      "path": "docs/reports/sai-ux-20261012/evidence/ux003-live/mobile-en-hud-default.png",
+      "bytes": 58488,
+      "sha256": "ee791c91b8c64a095306805fc56041300d300800c06921057f0b2493aaa3b628"
+    },
+    {
+      "path": "docs/reports/sai-ux-20261012/evidence/ux003-live/mobile-en-hud-expanded.png",
+      "bytes": 50450,
+      "sha256": "dcd2528261a38d2aeb61b84b1c98e663d25d839e197da870c6864abb4cd23aa9"
+    },
+    {
+      "path": "docs/reports/sai-ux-20261012/evidence/ux003-live/mobile-en-hud-model-detail.png",
+      "bytes": 51204,
+      "sha256": "7bfc6633294816b22b5d79df87681aea400e15197cb701814740c65812aedc8e"
+    },
+    {
+      "path": "docs/reports/sai-ux-20261012/evidence/ux003-live/mobile-en-hud-recorded-replay.png",
+      "bytes": 49216,
+      "sha256": "ce5f7e6043a08f4cfbdae77e9e0f440fe7a52c30dbc3adf83b3c15d9a85733ec"
+    },
+    {
+      "path": "docs/reports/sai-ux-20261012/evidence/ux003-live/mobile-en-real-thread.png",
+      "bytes": 58285,
+      "sha256": "f261acaf59ff11d24b9beea83f2c0c4ab27bd80874772bf15a4aaa965b0e04a4"
+    },
+    {
+      "path": "docs/reports/sai-ux-20261012/evidence/ux003-live/mobile-zh-TW-hud-default.png",
+      "bytes": 50973,
+      "sha256": "301f464de945fa618e86ec5abd80d0828bbbe9a2ffdd1c252f96edf29b9cad53"
+    },
+    {
+      "path": "docs/reports/sai-ux-20261012/evidence/ux003-live/mobile-zh-TW-hud-expanded.png",
+      "bytes": 40253,
+      "sha256": "ee5cb1edf0acc672a830990e953eaa9d8e578c5a2f4da3bdbefc57a4c4b119d7"
+    },
+    {
+      "path": "docs/reports/sai-ux-20261012/evidence/ux003-live/mobile-zh-TW-hud-model-detail.png",
+      "bytes": 40849,
+      "sha256": "39197764745dfc0aaf158dda5169f3ba21ced850aaef00e52976dcf82e22d771"
+    },
+    {
+      "path": "docs/reports/sai-ux-20261012/evidence/ux003-live/mobile-zh-TW-hud-recorded-replay.png",
+      "bytes": 37330,
+      "sha256": "7c110fe937bd098fe02eb256f9ef93536a52d2fdf3af5845ec9eb934ecd97989"
+    },
+    {
+      "path": "docs/reports/sai-ux-20261012/evidence/ux003-live/mobile-zh-TW-real-thread.png",
+      "bytes": 50866,
+      "sha256": "500d575a378886091b40c7c94160316f777972bc90de079dbbbe9bc5323f126e"
+    },
+    {
+      "path": "docs/reports/sai-ux-20261012/evidence/ux003-live/live-browser-results.json",
+      "bytes": 9231,
+      "sha256": "faaca8b72d949f88754209922d059a27f7b26b251233e3c36bda1d0bb8e6f1c9"
+    },
+    {
+      "path": "docs/reports/sai-ux-20261012/evidence/ux003-live/real-hud-inspection-results.json",
+      "bytes": 13087,
+      "sha256": "135c4ec7c06b264966035547c6018218f88b787868d6ef98a4c6cb511d19ada3"
+    },
+    {
+      "path": "docs/reports/sai-ux-20261012/evidence/ux002-final/desktop-en-idle.png",
+      "bytes": 92917,
+      "sha256": "2c1528d7e3e35006bc61bd90f9fb177b0239cb073da8e8d5d650dff997ac2aac"
+    },
+    {
+      "path": "docs/reports/sai-ux-20261012/evidence/ux002-final/desktop-zh-TW-idle.png",
+      "bytes": 83496,
+      "sha256": "3f4573cdbca0f33695a1036e5b6eff94641a0b357b7f62d64cb1b9621497b607"
+    },
+    {
+      "path": "docs/reports/sai-ux-20261012/evidence/ux002-final/mobile-en-idle.png",
+      "bytes": 56028,
+      "sha256": "03f56d612f436db4bc253cf693c17b54c793e30b91d6988f2f75fb23acb26dab"
+    },
+    {
+      "path": "docs/reports/sai-ux-20261012/evidence/ux002-final/mobile-zh-TW-idle.png",
+      "bytes": 46598,
+      "sha256": "2574e7214a02ebcd217f258948f938f0e9909a4863da75ae176f05c9d6c9ae0c"
+    },
+    {
+      "path": "docs/reports/sai-ux-20261012/evidence/ux-publish-error-seam/desktop-en-failed-event-pending-http.png",
+      "bytes": 82857,
+      "sha256": "a4ce32d3970425bf4a10eeca4d4dd59de35008736267bdeb192d91bab7515fe1"
+    },
+    {
+      "path": "docs/reports/sai-ux-20261012/evidence/ux-publish-error-seam/error-seam-results.json",
+      "bytes": 1707,
+      "sha256": "2b7ec24801beef545fb0b50a2be63b2bd30b5a1f63584086a2c85cdde3218cf1"
+    },
+    {
+      "path": "docs/reports/sai-ux-20261012/evidence/ux-publish-error-seam/mobile-zh-TW-failed-event-pending-http.png",
+      "bytes": 39516,
+      "sha256": "555f47f3bfd26a887f00caca7661f755c70c2179926b91418a432cbfa1678cd5"
+    }
+  ]
+}

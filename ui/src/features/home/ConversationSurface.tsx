@@ -1,4 +1,4 @@
-import { motion } from 'framer-motion'
+import { motion, useReducedMotion } from 'framer-motion'
 import type { RefObject } from 'react'
 import { ConversationComposer } from './ConversationComposer'
 import { ConversationHeader } from './ConversationHeader'
@@ -42,15 +42,16 @@ export function ConversationSurface({
   /** WORLD-UI-003: replay a turn's execution path under Sai Core. */
   onTraceReplay: (runId: string) => void
 }) {
+  const reduced = useReducedMotion()
   return (
     <motion.section
       className={`sai-surface sai-surface--${mode}`}
       // The panel arrives from where it lives rather than fading in from
       // nowhere; mode changes after that are CSS transitions on the same
       // element, so nothing unmounts between modes.
-      initial={{ opacity: 0, y: 14, scale: 0.985 }}
-      animate={{ opacity: 1, y: 0, scale: 1 }}
-      transition={{ duration: 0.26, ease: [0.22, 1, 0.36, 1] }}
+      initial={{ opacity: 0, transform: reduced ? 'none' : 'translateY(10px)' }}
+      animate={{ opacity: 1, transform: 'none' }}
+      transition={{ duration: reduced ? 0 : 0.22, ease: [0.22, 1, 0.36, 1] }}
       aria-label={title}
     >
       <ConversationHeader
