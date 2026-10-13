@@ -1,0 +1,44 @@
+{
+  "task_id": "SAI-UX-006-PUBLICATION",
+  "agent": "Codex",
+  "objective": "Record Owner-authorized UI commit/push and verified GitHub branch SHA",
+  "starting_state": "Review visual prototype; Owner explicitly requested commit/push; unrelated dirty files inventoried",
+  "changes": [
+    "Scoped UI implementation779d840 committed and normally pushed to existing codex/sai-core-contextual-hud",
+    "WORLD002/UX005 UI dependencies,006visual UI/reports/evidence included; no reset/runtime change",
+    "Published canonical state/bundle exclude unrelated personal-context note only in Git index; working state preserved",
+    "Publication manifest and remote SHA proof recorded; Review retained"
+  ],
+  "verification": [
+    {
+      "command": "Exact staged snapshot npm --ignore-scripts run build",
+      "result": "TypeScript/VitePASS2.17s; original chunk warning"
+    },
+    {
+      "command": "Staged snapshot pure regressions + i18n",
+      "result": "relationship147PASS; knowledge merge/circuitPASS; i18n12PASSexit0"
+    },
+    {
+      "command": "git push + git ls-remote",
+      "result": "Normal fast-forward success; remote SHA779d840bbea996511c916a934e7117920aa4a212 matches HEAD"
+    },
+    {
+      "command": "Publication preservation audit",
+      "result": "Unrelated runtime/reset/Knowledge files and owner context note unchanged"
+    },
+    {
+      "command": "Selected canonical/source diff check",
+      "result": "validate_docsPASS; source diff checkPASS; original captured whitespace in report logs retained"
+    }
+  ],
+  "result": "SUCCESS",
+  "verified": true,
+  "spec_version": "0.3",
+  "spec_impact": "NONE",
+  "failures": [
+    "Windows quoted Chinese path and command-length errors occurred before index mutation; fixed with UTF8/unquoted paths and NUL pathspec stdin",
+    "Derived index JSON CRLF caused whitespace audit noise; normalized index-only JSON to LF; owner working bytes preserved",
+    "Existing pyreadline teardown warning after12PASSexit0"
+  ],
+  "next_action": "Push publication documentation follow-up, verify remote SHA; remain Review; no merge or further product work"
+}

@@ -37,19 +37,24 @@ if sys.argv[1] == 'prepare':
     manifest = {'branch': git('branch', '--show-current', text=True).strip(), 'starting_head': git('rev-parse', 'HEAD', text=True).strip(), 'excluded_hashes': {p: sha(root / p) for p in excluded}, 'owner_context_note': state['systems']['personal-context']['note']}
     (report / 'publication-manifest.json').write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + '\n', encoding='utf-8')
     print('Owner authorization recorded; unrelated files inventoried; Review retained')
-elif sys.argv[1] == 'stage':
+elif sys.argv[1] in {'stage', 'stage-publication-result'}:
     assert not git('diff', '--cached', '--name-only', text=True).strip(), 'Preserve any existing staging'
     manifest = json.loads((report / 'publication-manifest.json').read_text(encoding='utf-8'))
     assert git('branch', '--show-current', text=True).strip() == manifest['branch'] == 'codex/sai-core-contextual-hud'
-    assert git('rev-parse', 'HEAD', text=True).strip() == manifest['starting_head']
-    names = set(git('diff', '--name-only', '--', 'ui/package.json', 'ui/src/features/knowledge-universe', 'ui/src/locales', 'tests/knowledge/test_knowledge_universe_layout.py', text=True).splitlines())
-    names.update(git('ls-files', '--others', '--exclude-standard', '--', 'ui/src/features/knowledge-universe', 'ui/scripts/check-relationship-explorer.mjs', '.impeccable', text=True).splitlines())
+    is_result = sys.argv[1] == 'stage-publication-result'
+    expected_head = manifest['implementation_commit'] if is_result else manifest['starting_head']
+    assert git('rev-parse', 'HEAD', text=True).strip() == expected_head
+    names = set() if is_result else set(git('diff', '--name-only', '--', 'ui/package.json', 'ui/src/features/knowledge-universe', 'ui/src/locales', 'tests/knowledge/test_knowledge_universe_layout.py', text=True).splitlines())
+    if not is_result:
+        names.update(git('ls-files', '--others', '--exclude-standard', '--', 'ui/src/features/knowledge-universe', 'ui/scripts/check-relationship-explorer.mjs', '.impeccable', text=True).splitlines())
     names.update(['docs/source/LOG.jsonl', 'data/dev/executions.jsonl'])
-    for directory in ['sai-ux-round2-20261013', 'sai-ux006-20261013']:
+    for directory in ([] if is_result else ['sai-ux-round2-20261013', 'sai-ux006-20261013']):
         for p in (root / 'docs/reports' / directory).rglob('*'):
             if not p.is_file() or ('videos' in p.parts or 'raw' in p.parts):
                 continue
             names.add(p.relative_to(root).as_posix())
+    if is_result:
+        names.update('docs/reports/sai-ux006-20261013/' + p for p in ['prepare-publication.py', 'record-publication.py', 'publication-manifest.json', 'publication-result-devlog.json', 'executor-report.md', 'evidence/publication-remote-proof.json'])
     assert not set(manifest['excluded_hashes']).intersection(names)
     assert all((root / p).is_file() for p in names)
     for name in names:
@@ -99,7 +104,9 @@ elif sys.argv[1] == 'verify-preserved':
     manifest = json.loads((report / 'publication-manifest.json').read_text(encoding='utf-8'))
     assert all(sha(root / p) == value for p, value in manifest['excluded_hashes'].items())
     current = json.loads((root / 'docs/source/CURRENT_STATE.json').read_text(encoding='utf-8'))
-    assert current['systems']['personal-context']['note'] == manifest['owner_context_note']
+    note_hash = hashlib.sha256(current['systems']['personal-context']['note'].encode('utf-8')).hexdigest()
+    expected = manifest.get('owner_context_note_sha256') or hashlib.sha256(manifest['owner_context_note'].encode('utf-8')).hexdigest()
+    assert note_hash == expected
     print('Unrelated Runtime/reset/Knowledge files and owner state note byte/value preserved')
 else:
     raise SystemExit('Unknown mode')

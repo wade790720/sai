@@ -1,5 +1,5 @@
 {
-  "last_updated": "2026-10-13T09:04:16+08:00",
+  "last_updated": "2026-10-13T09:08:39+08:00",
   "spec_version": "0.3",
   "phase": "Sai v0.1 — LIVING UNIVERSE v0.1. Mode: REAL-USAGE / CONTROLLED EXPANSION. LIVING-001 established the Personal Universe and a six-verb cognitive plane; LIVING-002A/002C connected Notion, YouTube and NotebookLM as sources, each ending at STAGING with honest provenance; LIVING-003 connects both ends. Sai now proposes Knowledge Candidates from completed conversations and from sources a human activated, writes them only through the plane, counts only what was actually written, recalls them in their own clearly-unconfirmed prompt block, and shows them in a live Personal Universe with human confirm/reject. KNOWLEDGE-TRUST-001 separated retrieval relevance from epistemic authority so stored/retrieved/confirmed/cited material is never phrased as more true than its actual metadata supports. WORLD-001A gave the runtime a fourth turn-level category (SELF, alongside KNOWLEDGE/DOMAIN_SIGNAL/TRANSIENT), extending the existing Personal Context store with a governed lifecycle and a new lightweight, non-promoting Domain Signal store, laying the semantic foundation batch-6's future Self Model would build on without itself being that Self Model. WORLD-001B turns those Domain Signals into a conservative, user-specific, PROVISIONAL-only DomainCandidate layer — still not a Galaxy, still not placed anywhere in the 3D Universe, still not auto-confirmed. WORLD-001C connects Self + Domain Candidates + Knowledge + external-source-grown Knowledge into one many-to-many graph (DomainPlacement) and a minimal, explicitly-provisional 3D projection — still not a Galaxy, still no auto-confirm, still off by default for real user data. WORLD-001D turns that backend into a governable product experience (confirm/reject/rename/attach/detach, all human-only, all stable-id-preserving) and, in the same pass, fixed a real user-reported scroll-stuck bug on /knowledge that predated this ticket. WORLD-001E is the WORLD-001 LIVE PASS release gate: world.enabled is now ON for the real user's workspace.local-default (config/sai.yaml), following a real-user pre-enable audit, a real bug fix (Domain Signals/Candidates/Placements were never actually persisted by the live server — see personal-world-live-enablement), the REQUIRED rename/alias regression fix, a real existing-context anti-duplication mechanism for Self/Domain extraction, a real mobile-viewport CSS overflow fix, and a new read-only GET /v1/world/debug diagnostic snapshot. WORLD-001E.1 closed a blocking dependency of that gate: a governed 重置 Personal World reset/snapshot/restore action (sai/runtime/world_reset.py; see personal-world-reset-recovery), letting the user safely restart Self/Domain formation without touching Knowledge/Sources/chat/config, found and fixed a real cross-store persist=False safety hazard along the way. WORLD-001E.2 closed the other blocking dependency: growth+world+domain formation/placement are no longer synchronous inside /v1/chat — a durable CognitionJob (sai/runtime/cognition_job.py) processed by a background CognitionWorker (sai/runtime/cognition_worker.py) now runs them after the answer is already back with the user (see personal-world-cognition-pipeline). Real measured result: answer latency dropped from ~40s median (the old fully-synchronous turn) to ~19s median (just the chat reply's own provider call) under the same degraded qwen-fallback conditions. WORLD-001 is Done/SUCCESS as Personal World FOUNDATION — batch-6's full layered Self Model (OBSERVED/DECLARED/ASPIRATIONAL) remains planned and is NOT this. Sai may evolve its cognitive state; it still has NO capability that reaches code, git, prompts, provider configuration, policy or deployment. Google Drive remains deferred.",
   "label": "IMPLEMENTATION STATE (not live runtime telemetry)",
@@ -736,7 +736,7 @@
     },
     "knowledge_sphere006": {
       "task": "SAI-UX-006",
-      "status": "REVIEW - visual prototype internally verified; Owner acceptance pending",
+      "status": "REVIEW - visual implementation published; independent technical review remains separate",
       "scope": "Visual/UI UX only; genuine R3F spheres, same Home identity, on-demand inspector",
       "composition": "Owner chose concentrated initially; manually authored sparse alternative available; no automatic organizing/growth",
       "data": "Explicit isolated in-memory MOCK18/90 visual fixture; normal scene reuses recorded IDs/edges; no new authority store or inference",
@@ -759,19 +759,21 @@
       },
       "boundary": "No backend/API/schema/extraction/graph algorithm/governance/reset changes; Owner8787/data untouched; no provider calls; no merge/commit/push",
       "stop_after": "SAI-UX-006",
-      "next": "Wait for Owner visual/product acceptance; Claude may take functional work later under separate authorization; no SAI-UX-004",
+      "next": "Stop006; preserve Owner visual acceptance recorded separately in Notion; wait independent technical review; Claude functional scope remains a separate ticket; no004",
       "publication": {
         "authorization": "Owner explicitly requested commit/push on2026-10-13",
         "branch": "codex/sai-core-contextual-hud",
         "scope": "WORLD-UI-002/SAI-UX-005 UI dependencies plus SAI-UX-006 visual prototype and evidence",
-        "status": "Publication authorized; remote SHA verification recorded separately after push",
-        "acceptance": "Review; publication authorization is not Owner Product PASS or FINAL PASS",
+        "status": "Normal push succeeded; GitHub branch SHA independently read back",
+        "acceptance": "Review retained; existing Owner visual feedback in Notion preserved; independent technical review is separate",
         "excluded": [
           "sai/runtime/server.py",
           "tests/test_reset_context_workspace.py",
           "ui/src/generated/knowledge.bundle.json",
           "pre-existing personal-context state note"
-        ]
+        ],
+        "implementation_commit": "779d840bbea996511c916a934e7117920aa4a212",
+        "evidence": "docs/reports/sai-ux006-20261013/evidence/publication-remote-proof.json"
       }
     }
   },

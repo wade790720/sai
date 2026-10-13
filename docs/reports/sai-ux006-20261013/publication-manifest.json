@@ -6,8 +6,22 @@
     "tests/test_reset_context_workspace.py": "5f227c831f7e1ee619ddd405799cb96095ee02cc45983e03d1aec6e80a6f5873",
     "ui/src/generated/knowledge.bundle.json": "db08e26663e9fda8adcb92da061dabc681ce3d721ce26b2467661ae90dd67d29"
   },
-  "owner_context_note": "MVP-002 schema unchanged: sai.runtime.personal_context.PersonalContextItem {id, workspace_id, category∈PROFILE|PREFERENCE|VALUE|GOAL|PROJECT|CONSTRAINT|LANGUAGE, title, content, origin∈DECLARED|INFERRED, created_at, updated_at, status∈active|archived, provenance, confidence, supersedes, source_run_ids, metadata}. FOUNDATION-CORR-001 fixed four independently-reproduced bugs: (1) ContextAssembler now reads list_active(workspace_id=...) explicitly — a foreign-workspace item can no longer reach selection; (2) select_relevant_context() excludes INFERRED by default (include_inferred=True opt-in only) — INFERRED is schema-accepted, never auto-created; (3) hard char budget — every selected item (including the first) is truncated with a '[truncated]' marker if needed, total <=1200 chars, never persisted back to the store; (4) CONSTRAINT lost its unconditional +3.0 baseline — now relevance-scored like other categories (priority-weighted tie-break only) unless metadata.global_priority=True, while LANGUAGE keeps one guaranteed reserved slot so it survives any number of scored CONSTRAINTs. Also added: Chinese/English category-hint routing (目標→GOAL, 限制→CONSTRAINT, 專案→PROJECT via sai.runtime.lexical_bridge) and durable-write-failure now raises PersistenceError instead of being swallowed. list_by_category() also gained workspace_id scoping. Proven with a real process kill+restart and a real Qwen dual-source A/B (see run log). AUDIT-CORR-001-B F04: _append_and_index persists BEFORE publishing to the in-memory index. It previously mutated RAM first and deliberately kept a failed record visible 'for this session', which is the two-truths defect itself — readable in-process, absent after restart. A write that did not persist is no longer current state. Verified across all seven canonical stores by failure injection plus reload. SAI-RESET-001 (2026-10-04): POST /v1/context no longer trusts a client workspace_id — a mismatching one is refused (400), the runtime's own Workspace is always used (same contract as the WORLD-001E.1 reset routes); tests/test_reset_context_workspace.py. Clean-slate reset is PREPARED, not executed (owner typed confirmation pending).",
   "files": [
+    "data/dev/executions.jsonl",
+    "docs/reports/sai-ux006-20261013/evidence/publication-remote-proof.json",
+    "docs/reports/sai-ux006-20261013/executor-report.md",
+    "docs/reports/sai-ux006-20261013/prepare-publication.py",
+    "docs/reports/sai-ux006-20261013/publication-manifest.json",
+    "docs/reports/sai-ux006-20261013/publication-result-devlog.json",
+    "docs/reports/sai-ux006-20261013/record-publication.py",
+    "docs/source/CURRENT_STATE.json",
+    "docs/source/LOG.jsonl",
+    "ui/src/generated/docs.bundle.json"
+  ],
+  "selected_bytes": 950752,
+  "scope_note": "Source, reports and final artifacts selected; raw/redundant automatic videos retained locally. Owner reset/runtime files and Knowledge generated timestamp excluded. CURRENT_STATE and bundle synthesized only in index; owner working bytes retained.",
+  "implementation_commit": "779d840bbea996511c916a934e7117920aa4a212",
+  "committed_files": [
     ".impeccable/knowledge-round2-brief.md",
     ".impeccable/surfaces/owledge-universe-knowledgeuniverseapp-tsx-26988b38.md",
     "data/dev/executions.jsonl",
@@ -586,6 +600,7 @@
     "docs/reports/sai-ux006-20261013/evidence/operation/mobile-en-complete.webm",
     "docs/reports/sai-ux006-20261013/evidence/operation/mobile-en-returned.png",
     "docs/reports/sai-ux006-20261013/evidence/operation/results.json",
+    "docs/reports/sai-ux006-20261013/evidence/publication-verification.json",
     "docs/reports/sai-ux006-20261013/evidence/review-fixed/desktop-en-compact.png",
     "docs/reports/sai-ux006-20261013/evidence/review-fixed/desktop-en-concept-retained.png",
     "docs/reports/sai-ux006-20261013/evidence/review-fixed/desktop-en-constellation.png",
@@ -666,6 +681,5 @@
     "ui/src/locales/en/knowledge.json",
     "ui/src/locales/zh-TW/knowledge.json"
   ],
-  "selected_bytes": 93784610,
-  "scope_note": "Source, reports and final artifacts selected; raw/redundant automatic videos retained locally. Owner reset/runtime files and Knowledge generated timestamp excluded. CURRENT_STATE and bundle synthesized only in index; owner working bytes retained."
+  "owner_context_note_sha256": "c7b5bf6d21050bd577d5c94675e327229073afa2d27bdb86de3d9b1f465dea41"
 }
