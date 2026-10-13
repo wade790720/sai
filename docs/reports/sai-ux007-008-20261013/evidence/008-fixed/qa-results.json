@@ -1,0 +1,1931 @@
+{
+  "task": "SAI-UX-008",
+  "kind": "Actual Edge; API MOCK; mobile emulation; no provider request / Owner Runtime",
+  "pass": true,
+  "scenarios": [
+    {
+      "name": "desktop-zh-TW",
+      "checks": [
+        {
+          "label": "Task1 three categories / common controls found under 30 seconds (script, not user study)",
+          "pass": true
+        },
+        {
+          "label": "Initial confirmed permission is off",
+          "pass": true
+        },
+        {
+          "label": "Costs/privacy precede permission",
+          "pass": true
+        },
+        {
+          "label": "Home frame ground / row / rail",
+          "pass": true
+        },
+        {
+          "label": "No page overflow",
+          "pass": true
+        },
+        {
+          "label": "Alternative same-brand sidebar layout operational",
+          "pass": true
+        },
+        {
+          "label": "Visible keyboard focus",
+          "pass": true
+        },
+        {
+          "label": "Touch target meets 44px",
+          "pass": true
+        },
+        {
+          "label": "Task2 pending keeps confirmed value, disables repeat",
+          "pass": true
+        },
+        {
+          "label": "Acknowledged save has live status",
+          "pass": true
+        },
+        {
+          "label": "Saved setting survives reload via server response",
+          "pass": true
+        },
+        {
+          "label": "Failure retains confirmed value / no false saved",
+          "pass": true
+        },
+        {
+          "label": "Search only posts permission, no research run",
+          "pass": true
+        },
+        {
+          "label": "Task3 configured / missing-key / disabled cards",
+          "pass": true
+        },
+        {
+          "label": "No last answer is explicitly unknown, never AVAILABLE default",
+          "pass": true
+        },
+        {
+          "label": "Advanced diagnostics hidden by default",
+          "pass": true
+        },
+        {
+          "label": "Modal semantics and entry focus",
+          "pass": true
+        },
+        {
+          "label": "Key input stays password/autocomplete off",
+          "pass": true
+        },
+        {
+          "label": "Configured key stays masked",
+          "pass": true
+        },
+        {
+          "label": "Model chooser opens by keyboard",
+          "pass": true
+        },
+        {
+          "label": "Escape closes chooser while preserving drawer",
+          "pass": true
+        },
+        {
+          "label": "Keyboard selection stays in same drawer",
+          "pass": true
+        },
+        {
+          "label": "Secret absent from visible text, URL and local/session storage",
+          "pass": true
+        },
+        {
+          "label": "ACK clears draft via original key flow",
+          "pass": true
+        },
+        {
+          "label": "Existing key endpoint and payload field retained",
+          "pass": true
+        },
+        {
+          "label": "On-demand diagnostics expanded",
+          "pass": true
+        },
+        {
+          "label": "Failed connection check supplies next step",
+          "pass": true
+        },
+        {
+          "label": "Modal reverse Tab remains inside",
+          "pass": true
+        },
+        {
+          "label": "Escape returns focus to opener",
+          "pass": true
+        },
+        {
+          "label": "Add validation visible with next step",
+          "pass": true
+        },
+        {
+          "label": "Failed engine toggle rolls back original confirmed value",
+          "pass": true
+        },
+        {
+          "label": "Engine pending explicitly says saving",
+          "pass": true
+        },
+        {
+          "label": "Engine ACK saved, disabled remains distinct from health",
+          "pass": true
+        },
+        {
+          "label": "Task4 process and browser reachability separately visible",
+          "pass": true
+        },
+        {
+          "label": "Running process is not connected after API failure",
+          "pass": true
+        },
+        {
+          "label": "Start ACK never fakes connected",
+          "pass": true
+        },
+        {
+          "label": "Retry recovers observed connection",
+          "pass": true
+        },
+        {
+          "label": "Category Back preserves route",
+          "pass": true
+        },
+        {
+          "label": "Category Forward preserves route",
+          "pass": true
+        },
+        {
+          "label": "Task5 unavailable permission is UNKNOWN, never aria-checked=false",
+          "pass": true
+        },
+        {
+          "label": "Unknown state can be reread without mutation",
+          "pass": true
+        },
+        {
+          "label": "No untranslated interface text in en default engine surface",
+          "pass": true
+        },
+        {
+          "label": "Reduced motion all sampled transitions/animations disabled",
+          "pass": true
+        },
+        {
+          "label": "Final page overflow remains contained",
+          "pass": true
+        },
+        {
+          "label": "No browser exceptions",
+          "pass": true,
+          "evidence": []
+        }
+      ],
+      "exceptions": [],
+      "requests": [
+        {
+          "path": "/v1/settings/read-now",
+          "method": "GET",
+          "fields": []
+        },
+        {
+          "path": "/v1/settings/research-search",
+          "method": "GET",
+          "fields": []
+        },
+        {
+          "path": "/v1/settings/read-now",
+          "method": "GET",
+          "fields": []
+        },
+        {
+          "path": "/v1/settings/research-search",
+          "method": "GET",
+          "fields": []
+        },
+        {
+          "path": "/v1/settings/read-now",
+          "method": "GET",
+          "fields": []
+        },
+        {
+          "path": "/v1/settings/research-search",
+          "method": "GET",
+          "fields": []
+        },
+        {
+          "path": "/v1/settings/read-now",
+          "method": "GET",
+          "fields": []
+        },
+        {
+          "path": "/v1/settings/research-search",
+          "method": "GET",
+          "fields": []
+        },
+        {
+          "path": "/v1/settings/read-now",
+          "method": "GET",
+          "fields": []
+        },
+        {
+          "path": "/v1/settings/research-search",
+          "method": "GET",
+          "fields": []
+        },
+        {
+          "path": "/v1/settings/read-now",
+          "method": "GET",
+          "fields": []
+        },
+        {
+          "path": "/v1/settings/research-search",
+          "method": "GET",
+          "fields": []
+        },
+        {
+          "path": "/v1/settings/read-now",
+          "method": "POST",
+          "fields": [
+            "youtube_model_transcript"
+          ]
+        },
+        {
+          "path": "/v1/settings/read-now",
+          "method": "GET",
+          "fields": []
+        },
+        {
+          "path": "/v1/settings/research-search",
+          "method": "GET",
+          "fields": []
+        },
+        {
+          "path": "/v1/settings/read-now",
+          "method": "GET",
+          "fields": []
+        },
+        {
+          "path": "/v1/settings/research-search",
+          "method": "GET",
+          "fields": []
+        },
+        {
+          "path": "/v1/settings/read-now",
+          "method": "POST",
+          "fields": [
+            "youtube_model_transcript"
+          ]
+        },
+        {
+          "path": "/v1/settings/research-search",
+          "method": "POST",
+          "fields": [
+            "workspace_allowed"
+          ]
+        },
+        {
+          "path": "/v1/providers",
+          "method": "GET",
+          "fields": []
+        },
+        {
+          "path": "/v1/providers",
+          "method": "GET",
+          "fields": []
+        },
+        {
+          "path": "/v1/providers/qwen/models",
+          "method": "GET",
+          "fields": []
+        },
+        {
+          "path": "/v1/providers/qwen/models",
+          "method": "GET",
+          "fields": []
+        },
+        {
+          "path": "/v1/providers/keys",
+          "method": "POST",
+          "fields": [
+            "qwen"
+          ]
+        },
+        {
+          "path": "/v1/providers/qwen/settings",
+          "method": "POST",
+          "fields": [
+            "model"
+          ]
+        },
+        {
+          "path": "/v1/providers/qwen/check",
+          "method": "POST",
+          "fields": [
+            "model"
+          ]
+        },
+        {
+          "path": "/v1/providers/qwen/settings",
+          "method": "POST",
+          "fields": [
+            "enabled"
+          ]
+        },
+        {
+          "path": "/v1/providers/qwen/settings",
+          "method": "POST",
+          "fields": [
+            "enabled"
+          ]
+        },
+        {
+          "path": "/__sai/status",
+          "method": "GET",
+          "fields": []
+        },
+        {
+          "path": "/v1/status",
+          "method": "GET",
+          "fields": []
+        },
+        {
+          "path": "/__sai/status",
+          "method": "GET",
+          "fields": []
+        },
+        {
+          "path": "/v1/status",
+          "method": "GET",
+          "fields": []
+        },
+        {
+          "path": "/__sai/status",
+          "method": "GET",
+          "fields": []
+        },
+        {
+          "path": "/v1/status",
+          "method": "GET",
+          "fields": []
+        },
+        {
+          "path": "/__sai/status",
+          "method": "GET",
+          "fields": []
+        },
+        {
+          "path": "/v1/status",
+          "method": "GET",
+          "fields": []
+        },
+        {
+          "path": "/__sai/status",
+          "method": "GET",
+          "fields": []
+        },
+        {
+          "path": "/v1/status",
+          "method": "GET",
+          "fields": []
+        },
+        {
+          "path": "/__sai/restart",
+          "method": "GET",
+          "fields": []
+        },
+        {
+          "path": "/v1/status",
+          "method": "GET",
+          "fields": []
+        },
+        {
+          "path": "/__sai/status",
+          "method": "GET",
+          "fields": []
+        },
+        {
+          "path": "/v1/status",
+          "method": "GET",
+          "fields": []
+        },
+        {
+          "path": "/v1/providers",
+          "method": "GET",
+          "fields": []
+        },
+        {
+          "path": "/v1/providers",
+          "method": "GET",
+          "fields": []
+        },
+        {
+          "path": "/__sai/status",
+          "method": "GET",
+          "fields": []
+        },
+        {
+          "path": "/__sai/status",
+          "method": "GET",
+          "fields": []
+        },
+        {
+          "path": "/v1/status",
+          "method": "GET",
+          "fields": []
+        },
+        {
+          "path": "/v1/status",
+          "method": "GET",
+          "fields": []
+        },
+        {
+          "path": "/v1/settings/read-now",
+          "method": "GET",
+          "fields": []
+        },
+        {
+          "path": "/v1/settings/research-search",
+          "method": "GET",
+          "fields": []
+        },
+        {
+          "path": "/v1/settings/read-now",
+          "method": "GET",
+          "fields": []
+        },
+        {
+          "path": "/v1/settings/research-search",
+          "method": "GET",
+          "fields": []
+        },
+        {
+          "path": "/v1/settings/read-now",
+          "method": "GET",
+          "fields": []
+        },
+        {
+          "path": "/v1/providers",
+          "method": "GET",
+          "fields": []
+        },
+        {
+          "path": "/v1/providers",
+          "method": "GET",
+          "fields": []
+        }
+      ],
+      "video": "videos/desktop-zh-TW.webm"
+    },
+    {
+      "name": "mobile-zh-TW",
+      "checks": [
+        {
+          "label": "Task1 three categories / common controls found under 30 seconds (script, not user study)",
+          "pass": true
+        },
+        {
+          "label": "Initial confirmed permission is off",
+          "pass": true
+        },
+        {
+          "label": "Costs/privacy precede permission",
+          "pass": true
+        },
+        {
+          "label": "Home frame ground / row / rail",
+          "pass": true
+        },
+        {
+          "label": "No page overflow",
+          "pass": true
+        },
+        {
+          "label": "Alternative same-brand sidebar layout operational",
+          "pass": true
+        },
+        {
+          "label": "Visible keyboard focus",
+          "pass": true
+        },
+        {
+          "label": "Touch target meets 44px",
+          "pass": true
+        },
+        {
+          "label": "Task2 pending keeps confirmed value, disables repeat",
+          "pass": true
+        },
+        {
+          "label": "Acknowledged save has live status",
+          "pass": true
+        },
+        {
+          "label": "Saved setting survives reload via server response",
+          "pass": true
+        },
+        {
+          "label": "Failure retains confirmed value / no false saved",
+          "pass": true
+        },
+        {
+          "label": "Search only posts permission, no research run",
+          "pass": true
+        },
+        {
+          "label": "Task3 configured / missing-key / disabled cards",
+          "pass": true
+        },
+        {
+          "label": "No last answer is explicitly unknown, never AVAILABLE default",
+          "pass": true
+        },
+        {
+          "label": "Advanced diagnostics hidden by default",
+          "pass": true
+        },
+        {
+          "label": "Modal semantics and entry focus",
+          "pass": true
+        },
+        {
+          "label": "Key input stays password/autocomplete off",
+          "pass": true
+        },
+        {
+          "label": "Configured key stays masked",
+          "pass": true
+        },
+        {
+          "label": "Model chooser opens by keyboard",
+          "pass": true
+        },
+        {
+          "label": "Escape closes chooser while preserving drawer",
+          "pass": true
+        },
+        {
+          "label": "Keyboard selection stays in same drawer",
+          "pass": true
+        },
+        {
+          "label": "Secret absent from visible text, URL and local/session storage",
+          "pass": true
+        },
+        {
+          "label": "ACK clears draft via original key flow",
+          "pass": true
+        },
+        {
+          "label": "Existing key endpoint and payload field retained",
+          "pass": true
+        },
+        {
+          "label": "On-demand diagnostics expanded",
+          "pass": true
+        },
+        {
+          "label": "Failed connection check supplies next step",
+          "pass": true
+        },
+        {
+          "label": "Modal reverse Tab remains inside",
+          "pass": true
+        },
+        {
+          "label": "Escape returns focus to opener",
+          "pass": true
+        },
+        {
+          "label": "Add validation visible with next step",
+          "pass": true
+        },
+        {
+          "label": "Failed engine toggle rolls back original confirmed value",
+          "pass": true
+        },
+        {
+          "label": "Engine pending explicitly says saving",
+          "pass": true
+        },
+        {
+          "label": "Engine ACK saved, disabled remains distinct from health",
+          "pass": true
+        },
+        {
+          "label": "Task4 process and browser reachability separately visible",
+          "pass": true
+        },
+        {
+          "label": "Running process is not connected after API failure",
+          "pass": true
+        },
+        {
+          "label": "Start ACK never fakes connected",
+          "pass": true
+        },
+        {
+          "label": "Retry recovers observed connection",
+          "pass": true
+        },
+        {
+          "label": "Category Back preserves route",
+          "pass": true
+        },
+        {
+          "label": "Category Forward preserves route",
+          "pass": true
+        },
+        {
+          "label": "Task5 unavailable permission is UNKNOWN, never aria-checked=false",
+          "pass": true
+        },
+        {
+          "label": "Unknown state can be reread without mutation",
+          "pass": true
+        },
+        {
+          "label": "No untranslated interface text in en default engine surface",
+          "pass": true
+        },
+        {
+          "label": "Reduced motion all sampled transitions/animations disabled",
+          "pass": true
+        },
+        {
+          "label": "Final page overflow remains contained",
+          "pass": true
+        },
+        {
+          "label": "No browser exceptions",
+          "pass": true,
+          "evidence": []
+        }
+      ],
+      "exceptions": [],
+      "requests": [
+        {
+          "path": "/v1/settings/read-now",
+          "method": "GET",
+          "fields": []
+        },
+        {
+          "path": "/v1/settings/research-search",
+          "method": "GET",
+          "fields": []
+        },
+        {
+          "path": "/v1/settings/read-now",
+          "method": "GET",
+          "fields": []
+        },
+        {
+          "path": "/v1/settings/research-search",
+          "method": "GET",
+          "fields": []
+        },
+        {
+          "path": "/v1/settings/read-now",
+          "method": "GET",
+          "fields": []
+        },
+        {
+          "path": "/v1/settings/research-search",
+          "method": "GET",
+          "fields": []
+        },
+        {
+          "path": "/v1/settings/read-now",
+          "method": "GET",
+          "fields": []
+        },
+        {
+          "path": "/v1/settings/research-search",
+          "method": "GET",
+          "fields": []
+        },
+        {
+          "path": "/v1/settings/read-now",
+          "method": "GET",
+          "fields": []
+        },
+        {
+          "path": "/v1/settings/research-search",
+          "method": "GET",
+          "fields": []
+        },
+        {
+          "path": "/v1/settings/read-now",
+          "method": "GET",
+          "fields": []
+        },
+        {
+          "path": "/v1/settings/research-search",
+          "method": "GET",
+          "fields": []
+        },
+        {
+          "path": "/v1/settings/read-now",
+          "method": "POST",
+          "fields": [
+            "youtube_model_transcript"
+          ]
+        },
+        {
+          "path": "/v1/settings/read-now",
+          "method": "GET",
+          "fields": []
+        },
+        {
+          "path": "/v1/settings/research-search",
+          "method": "GET",
+          "fields": []
+        },
+        {
+          "path": "/v1/settings/read-now",
+          "method": "GET",
+          "fields": []
+        },
+        {
+          "path": "/v1/settings/research-search",
+          "method": "GET",
+          "fields": []
+        },
+        {
+          "path": "/v1/settings/read-now",
+          "method": "POST",
+          "fields": [
+            "youtube_model_transcript"
+          ]
+        },
+        {
+          "path": "/v1/settings/research-search",
+          "method": "POST",
+          "fields": [
+            "workspace_allowed"
+          ]
+        },
+        {
+          "path": "/v1/providers",
+          "method": "GET",
+          "fields": []
+        },
+        {
+          "path": "/v1/providers",
+          "method": "GET",
+          "fields": []
+        },
+        {
+          "path": "/v1/providers/qwen/models",
+          "method": "GET",
+          "fields": []
+        },
+        {
+          "path": "/v1/providers/qwen/models",
+          "method": "GET",
+          "fields": []
+        },
+        {
+          "path": "/v1/providers/keys",
+          "method": "POST",
+          "fields": [
+            "qwen"
+          ]
+        },
+        {
+          "path": "/v1/providers/qwen/settings",
+          "method": "POST",
+          "fields": [
+            "model"
+          ]
+        },
+        {
+          "path": "/v1/providers/qwen/check",
+          "method": "POST",
+          "fields": [
+            "model"
+          ]
+        },
+        {
+          "path": "/v1/providers/qwen/settings",
+          "method": "POST",
+          "fields": [
+            "enabled"
+          ]
+        },
+        {
+          "path": "/v1/providers/qwen/settings",
+          "method": "POST",
+          "fields": [
+            "enabled"
+          ]
+        },
+        {
+          "path": "/__sai/status",
+          "method": "GET",
+          "fields": []
+        },
+        {
+          "path": "/__sai/status",
+          "method": "GET",
+          "fields": []
+        },
+        {
+          "path": "/v1/status",
+          "method": "GET",
+          "fields": []
+        },
+        {
+          "path": "/v1/status",
+          "method": "GET",
+          "fields": []
+        },
+        {
+          "path": "/__sai/status",
+          "method": "GET",
+          "fields": []
+        },
+        {
+          "path": "/v1/status",
+          "method": "GET",
+          "fields": []
+        },
+        {
+          "path": "/__sai/status",
+          "method": "GET",
+          "fields": []
+        },
+        {
+          "path": "/v1/status",
+          "method": "GET",
+          "fields": []
+        },
+        {
+          "path": "/__sai/status",
+          "method": "GET",
+          "fields": []
+        },
+        {
+          "path": "/v1/status",
+          "method": "GET",
+          "fields": []
+        },
+        {
+          "path": "/__sai/restart",
+          "method": "GET",
+          "fields": []
+        },
+        {
+          "path": "/v1/status",
+          "method": "GET",
+          "fields": []
+        },
+        {
+          "path": "/__sai/status",
+          "method": "GET",
+          "fields": []
+        },
+        {
+          "path": "/v1/status",
+          "method": "GET",
+          "fields": []
+        },
+        {
+          "path": "/v1/providers",
+          "method": "GET",
+          "fields": []
+        },
+        {
+          "path": "/v1/providers",
+          "method": "GET",
+          "fields": []
+        },
+        {
+          "path": "/__sai/status",
+          "method": "GET",
+          "fields": []
+        },
+        {
+          "path": "/__sai/status",
+          "method": "GET",
+          "fields": []
+        },
+        {
+          "path": "/v1/status",
+          "method": "GET",
+          "fields": []
+        },
+        {
+          "path": "/v1/status",
+          "method": "GET",
+          "fields": []
+        },
+        {
+          "path": "/v1/settings/read-now",
+          "method": "GET",
+          "fields": []
+        },
+        {
+          "path": "/v1/settings/research-search",
+          "method": "GET",
+          "fields": []
+        },
+        {
+          "path": "/v1/settings/read-now",
+          "method": "GET",
+          "fields": []
+        },
+        {
+          "path": "/v1/settings/research-search",
+          "method": "GET",
+          "fields": []
+        },
+        {
+          "path": "/v1/settings/read-now",
+          "method": "GET",
+          "fields": []
+        },
+        {
+          "path": "/v1/providers",
+          "method": "GET",
+          "fields": []
+        },
+        {
+          "path": "/v1/providers",
+          "method": "GET",
+          "fields": []
+        }
+      ],
+      "video": "videos/mobile-zh-TW.webm"
+    },
+    {
+      "name": "desktop-en",
+      "checks": [
+        {
+          "label": "Task1 three categories / common controls found under 30 seconds (script, not user study)",
+          "pass": true
+        },
+        {
+          "label": "Initial confirmed permission is off",
+          "pass": true
+        },
+        {
+          "label": "Costs/privacy precede permission",
+          "pass": true
+        },
+        {
+          "label": "Home frame ground / row / rail",
+          "pass": true
+        },
+        {
+          "label": "No page overflow",
+          "pass": true
+        },
+        {
+          "label": "Alternative same-brand sidebar layout operational",
+          "pass": true
+        },
+        {
+          "label": "Visible keyboard focus",
+          "pass": true
+        },
+        {
+          "label": "Touch target meets 44px",
+          "pass": true
+        },
+        {
+          "label": "Task2 pending keeps confirmed value, disables repeat",
+          "pass": true
+        },
+        {
+          "label": "Acknowledged save has live status",
+          "pass": true
+        },
+        {
+          "label": "Saved setting survives reload via server response",
+          "pass": true
+        },
+        {
+          "label": "Failure retains confirmed value / no false saved",
+          "pass": true
+        },
+        {
+          "label": "Search only posts permission, no research run",
+          "pass": true
+        },
+        {
+          "label": "Task3 configured / missing-key / disabled cards",
+          "pass": true
+        },
+        {
+          "label": "No last answer is explicitly unknown, never AVAILABLE default",
+          "pass": true
+        },
+        {
+          "label": "Advanced diagnostics hidden by default",
+          "pass": true
+        },
+        {
+          "label": "Modal semantics and entry focus",
+          "pass": true
+        },
+        {
+          "label": "Key input stays password/autocomplete off",
+          "pass": true
+        },
+        {
+          "label": "Configured key stays masked",
+          "pass": true
+        },
+        {
+          "label": "Model chooser opens by keyboard",
+          "pass": true
+        },
+        {
+          "label": "Escape closes chooser while preserving drawer",
+          "pass": true
+        },
+        {
+          "label": "Keyboard selection stays in same drawer",
+          "pass": true
+        },
+        {
+          "label": "Secret absent from visible text, URL and local/session storage",
+          "pass": true
+        },
+        {
+          "label": "ACK clears draft via original key flow",
+          "pass": true
+        },
+        {
+          "label": "Existing key endpoint and payload field retained",
+          "pass": true
+        },
+        {
+          "label": "On-demand diagnostics expanded",
+          "pass": true
+        },
+        {
+          "label": "Failed connection check supplies next step",
+          "pass": true
+        },
+        {
+          "label": "Modal reverse Tab remains inside",
+          "pass": true
+        },
+        {
+          "label": "Escape returns focus to opener",
+          "pass": true
+        },
+        {
+          "label": "Add validation visible with next step",
+          "pass": true
+        },
+        {
+          "label": "Failed engine toggle rolls back original confirmed value",
+          "pass": true
+        },
+        {
+          "label": "Engine pending explicitly says saving",
+          "pass": true
+        },
+        {
+          "label": "Engine ACK saved, disabled remains distinct from health",
+          "pass": true
+        },
+        {
+          "label": "Task4 process and browser reachability separately visible",
+          "pass": true
+        },
+        {
+          "label": "Running process is not connected after API failure",
+          "pass": true
+        },
+        {
+          "label": "Start ACK never fakes connected",
+          "pass": true
+        },
+        {
+          "label": "Retry recovers observed connection",
+          "pass": true
+        },
+        {
+          "label": "Category Back preserves route",
+          "pass": true
+        },
+        {
+          "label": "Category Forward preserves route",
+          "pass": true
+        },
+        {
+          "label": "Task5 unavailable permission is UNKNOWN, never aria-checked=false",
+          "pass": true
+        },
+        {
+          "label": "Unknown state can be reread without mutation",
+          "pass": true
+        },
+        {
+          "label": "No untranslated interface text in en default engine surface",
+          "pass": true
+        },
+        {
+          "label": "Reduced motion all sampled transitions/animations disabled",
+          "pass": true
+        },
+        {
+          "label": "Final page overflow remains contained",
+          "pass": true
+        },
+        {
+          "label": "No browser exceptions",
+          "pass": true,
+          "evidence": []
+        }
+      ],
+      "exceptions": [],
+      "requests": [
+        {
+          "path": "/v1/settings/read-now",
+          "method": "GET",
+          "fields": []
+        },
+        {
+          "path": "/v1/settings/research-search",
+          "method": "GET",
+          "fields": []
+        },
+        {
+          "path": "/v1/settings/read-now",
+          "method": "GET",
+          "fields": []
+        },
+        {
+          "path": "/v1/settings/research-search",
+          "method": "GET",
+          "fields": []
+        },
+        {
+          "path": "/v1/settings/read-now",
+          "method": "GET",
+          "fields": []
+        },
+        {
+          "path": "/v1/settings/research-search",
+          "method": "GET",
+          "fields": []
+        },
+        {
+          "path": "/v1/settings/read-now",
+          "method": "GET",
+          "fields": []
+        },
+        {
+          "path": "/v1/settings/research-search",
+          "method": "GET",
+          "fields": []
+        },
+        {
+          "path": "/v1/settings/read-now",
+          "method": "GET",
+          "fields": []
+        },
+        {
+          "path": "/v1/settings/research-search",
+          "method": "GET",
+          "fields": []
+        },
+        {
+          "path": "/v1/settings/read-now",
+          "method": "GET",
+          "fields": []
+        },
+        {
+          "path": "/v1/settings/research-search",
+          "method": "GET",
+          "fields": []
+        },
+        {
+          "path": "/v1/settings/read-now",
+          "method": "POST",
+          "fields": [
+            "youtube_model_transcript"
+          ]
+        },
+        {
+          "path": "/v1/settings/read-now",
+          "method": "GET",
+          "fields": []
+        },
+        {
+          "path": "/v1/settings/research-search",
+          "method": "GET",
+          "fields": []
+        },
+        {
+          "path": "/v1/settings/read-now",
+          "method": "GET",
+          "fields": []
+        },
+        {
+          "path": "/v1/settings/research-search",
+          "method": "GET",
+          "fields": []
+        },
+        {
+          "path": "/v1/settings/read-now",
+          "method": "POST",
+          "fields": [
+            "youtube_model_transcript"
+          ]
+        },
+        {
+          "path": "/v1/settings/research-search",
+          "method": "POST",
+          "fields": [
+            "workspace_allowed"
+          ]
+        },
+        {
+          "path": "/v1/providers",
+          "method": "GET",
+          "fields": []
+        },
+        {
+          "path": "/v1/providers",
+          "method": "GET",
+          "fields": []
+        },
+        {
+          "path": "/v1/providers/qwen/models",
+          "method": "GET",
+          "fields": []
+        },
+        {
+          "path": "/v1/providers/qwen/models",
+          "method": "GET",
+          "fields": []
+        },
+        {
+          "path": "/v1/providers/keys",
+          "method": "POST",
+          "fields": [
+            "qwen"
+          ]
+        },
+        {
+          "path": "/v1/providers/qwen/settings",
+          "method": "POST",
+          "fields": [
+            "model"
+          ]
+        },
+        {
+          "path": "/v1/providers/qwen/check",
+          "method": "POST",
+          "fields": [
+            "model"
+          ]
+        },
+        {
+          "path": "/v1/providers/qwen/settings",
+          "method": "POST",
+          "fields": [
+            "enabled"
+          ]
+        },
+        {
+          "path": "/v1/providers/qwen/settings",
+          "method": "POST",
+          "fields": [
+            "enabled"
+          ]
+        },
+        {
+          "path": "/__sai/status",
+          "method": "GET",
+          "fields": []
+        },
+        {
+          "path": "/__sai/status",
+          "method": "GET",
+          "fields": []
+        },
+        {
+          "path": "/v1/status",
+          "method": "GET",
+          "fields": []
+        },
+        {
+          "path": "/v1/status",
+          "method": "GET",
+          "fields": []
+        },
+        {
+          "path": "/__sai/status",
+          "method": "GET",
+          "fields": []
+        },
+        {
+          "path": "/v1/status",
+          "method": "GET",
+          "fields": []
+        },
+        {
+          "path": "/__sai/status",
+          "method": "GET",
+          "fields": []
+        },
+        {
+          "path": "/v1/status",
+          "method": "GET",
+          "fields": []
+        },
+        {
+          "path": "/__sai/status",
+          "method": "GET",
+          "fields": []
+        },
+        {
+          "path": "/v1/status",
+          "method": "GET",
+          "fields": []
+        },
+        {
+          "path": "/__sai/restart",
+          "method": "GET",
+          "fields": []
+        },
+        {
+          "path": "/v1/status",
+          "method": "GET",
+          "fields": []
+        },
+        {
+          "path": "/__sai/status",
+          "method": "GET",
+          "fields": []
+        },
+        {
+          "path": "/v1/status",
+          "method": "GET",
+          "fields": []
+        },
+        {
+          "path": "/v1/providers",
+          "method": "GET",
+          "fields": []
+        },
+        {
+          "path": "/v1/providers",
+          "method": "GET",
+          "fields": []
+        },
+        {
+          "path": "/__sai/status",
+          "method": "GET",
+          "fields": []
+        },
+        {
+          "path": "/__sai/status",
+          "method": "GET",
+          "fields": []
+        },
+        {
+          "path": "/v1/status",
+          "method": "GET",
+          "fields": []
+        },
+        {
+          "path": "/v1/status",
+          "method": "GET",
+          "fields": []
+        },
+        {
+          "path": "/v1/settings/read-now",
+          "method": "GET",
+          "fields": []
+        },
+        {
+          "path": "/v1/settings/research-search",
+          "method": "GET",
+          "fields": []
+        },
+        {
+          "path": "/v1/settings/read-now",
+          "method": "GET",
+          "fields": []
+        },
+        {
+          "path": "/v1/settings/research-search",
+          "method": "GET",
+          "fields": []
+        },
+        {
+          "path": "/v1/settings/read-now",
+          "method": "GET",
+          "fields": []
+        },
+        {
+          "path": "/v1/providers",
+          "method": "GET",
+          "fields": []
+        },
+        {
+          "path": "/v1/providers",
+          "method": "GET",
+          "fields": []
+        }
+      ],
+      "video": "videos/desktop-en.webm"
+    },
+    {
+      "name": "mobile-en",
+      "checks": [
+        {
+          "label": "Task1 three categories / common controls found under 30 seconds (script, not user study)",
+          "pass": true
+        },
+        {
+          "label": "Initial confirmed permission is off",
+          "pass": true
+        },
+        {
+          "label": "Costs/privacy precede permission",
+          "pass": true
+        },
+        {
+          "label": "Home frame ground / row / rail",
+          "pass": true
+        },
+        {
+          "label": "No page overflow",
+          "pass": true
+        },
+        {
+          "label": "Alternative same-brand sidebar layout operational",
+          "pass": true
+        },
+        {
+          "label": "Visible keyboard focus",
+          "pass": true
+        },
+        {
+          "label": "Touch target meets 44px",
+          "pass": true
+        },
+        {
+          "label": "Task2 pending keeps confirmed value, disables repeat",
+          "pass": true
+        },
+        {
+          "label": "Acknowledged save has live status",
+          "pass": true
+        },
+        {
+          "label": "Saved setting survives reload via server response",
+          "pass": true
+        },
+        {
+          "label": "Failure retains confirmed value / no false saved",
+          "pass": true
+        },
+        {
+          "label": "Search only posts permission, no research run",
+          "pass": true
+        },
+        {
+          "label": "Task3 configured / missing-key / disabled cards",
+          "pass": true
+        },
+        {
+          "label": "No last answer is explicitly unknown, never AVAILABLE default",
+          "pass": true
+        },
+        {
+          "label": "Advanced diagnostics hidden by default",
+          "pass": true
+        },
+        {
+          "label": "Modal semantics and entry focus",
+          "pass": true
+        },
+        {
+          "label": "Key input stays password/autocomplete off",
+          "pass": true
+        },
+        {
+          "label": "Configured key stays masked",
+          "pass": true
+        },
+        {
+          "label": "Model chooser opens by keyboard",
+          "pass": true
+        },
+        {
+          "label": "Escape closes chooser while preserving drawer",
+          "pass": true
+        },
+        {
+          "label": "Keyboard selection stays in same drawer",
+          "pass": true
+        },
+        {
+          "label": "Secret absent from visible text, URL and local/session storage",
+          "pass": true
+        },
+        {
+          "label": "ACK clears draft via original key flow",
+          "pass": true
+        },
+        {
+          "label": "Existing key endpoint and payload field retained",
+          "pass": true
+        },
+        {
+          "label": "On-demand diagnostics expanded",
+          "pass": true
+        },
+        {
+          "label": "Failed connection check supplies next step",
+          "pass": true
+        },
+        {
+          "label": "Modal reverse Tab remains inside",
+          "pass": true
+        },
+        {
+          "label": "Escape returns focus to opener",
+          "pass": true
+        },
+        {
+          "label": "Add validation visible with next step",
+          "pass": true
+        },
+        {
+          "label": "Failed engine toggle rolls back original confirmed value",
+          "pass": true
+        },
+        {
+          "label": "Engine pending explicitly says saving",
+          "pass": true
+        },
+        {
+          "label": "Engine ACK saved, disabled remains distinct from health",
+          "pass": true
+        },
+        {
+          "label": "Task4 process and browser reachability separately visible",
+          "pass": true
+        },
+        {
+          "label": "Running process is not connected after API failure",
+          "pass": true
+        },
+        {
+          "label": "Start ACK never fakes connected",
+          "pass": true
+        },
+        {
+          "label": "Retry recovers observed connection",
+          "pass": true
+        },
+        {
+          "label": "Category Back preserves route",
+          "pass": true
+        },
+        {
+          "label": "Category Forward preserves route",
+          "pass": true
+        },
+        {
+          "label": "Task5 unavailable permission is UNKNOWN, never aria-checked=false",
+          "pass": true
+        },
+        {
+          "label": "Unknown state can be reread without mutation",
+          "pass": true
+        },
+        {
+          "label": "No untranslated interface text in en default engine surface",
+          "pass": true
+        },
+        {
+          "label": "Reduced motion all sampled transitions/animations disabled",
+          "pass": true
+        },
+        {
+          "label": "Final page overflow remains contained",
+          "pass": true
+        },
+        {
+          "label": "No browser exceptions",
+          "pass": true,
+          "evidence": []
+        }
+      ],
+      "exceptions": [],
+      "requests": [
+        {
+          "path": "/v1/settings/read-now",
+          "method": "GET",
+          "fields": []
+        },
+        {
+          "path": "/v1/settings/research-search",
+          "method": "GET",
+          "fields": []
+        },
+        {
+          "path": "/v1/settings/read-now",
+          "method": "GET",
+          "fields": []
+        },
+        {
+          "path": "/v1/settings/research-search",
+          "method": "GET",
+          "fields": []
+        },
+        {
+          "path": "/v1/settings/read-now",
+          "method": "GET",
+          "fields": []
+        },
+        {
+          "path": "/v1/settings/research-search",
+          "method": "GET",
+          "fields": []
+        },
+        {
+          "path": "/v1/settings/read-now",
+          "method": "GET",
+          "fields": []
+        },
+        {
+          "path": "/v1/settings/research-search",
+          "method": "GET",
+          "fields": []
+        },
+        {
+          "path": "/v1/settings/read-now",
+          "method": "GET",
+          "fields": []
+        },
+        {
+          "path": "/v1/settings/research-search",
+          "method": "GET",
+          "fields": []
+        },
+        {
+          "path": "/v1/settings/read-now",
+          "method": "GET",
+          "fields": []
+        },
+        {
+          "path": "/v1/settings/research-search",
+          "method": "GET",
+          "fields": []
+        },
+        {
+          "path": "/v1/settings/read-now",
+          "method": "POST",
+          "fields": [
+            "youtube_model_transcript"
+          ]
+        },
+        {
+          "path": "/v1/settings/read-now",
+          "method": "GET",
+          "fields": []
+        },
+        {
+          "path": "/v1/settings/research-search",
+          "method": "GET",
+          "fields": []
+        },
+        {
+          "path": "/v1/settings/read-now",
+          "method": "GET",
+          "fields": []
+        },
+        {
+          "path": "/v1/settings/research-search",
+          "method": "GET",
+          "fields": []
+        },
+        {
+          "path": "/v1/settings/read-now",
+          "method": "POST",
+          "fields": [
+            "youtube_model_transcript"
+          ]
+        },
+        {
+          "path": "/v1/settings/research-search",
+          "method": "POST",
+          "fields": [
+            "workspace_allowed"
+          ]
+        },
+        {
+          "path": "/v1/providers",
+          "method": "GET",
+          "fields": []
+        },
+        {
+          "path": "/v1/providers",
+          "method": "GET",
+          "fields": []
+        },
+        {
+          "path": "/v1/providers/qwen/models",
+          "method": "GET",
+          "fields": []
+        },
+        {
+          "path": "/v1/providers/qwen/models",
+          "method": "GET",
+          "fields": []
+        },
+        {
+          "path": "/v1/providers/keys",
+          "method": "POST",
+          "fields": [
+            "qwen"
+          ]
+        },
+        {
+          "path": "/v1/providers/qwen/settings",
+          "method": "POST",
+          "fields": [
+            "model"
+          ]
+        },
+        {
+          "path": "/v1/providers/qwen/check",
+          "method": "POST",
+          "fields": [
+            "model"
+          ]
+        },
+        {
+          "path": "/v1/providers/qwen/settings",
+          "method": "POST",
+          "fields": [
+            "enabled"
+          ]
+        },
+        {
+          "path": "/v1/providers/qwen/settings",
+          "method": "POST",
+          "fields": [
+            "enabled"
+          ]
+        },
+        {
+          "path": "/__sai/status",
+          "method": "GET",
+          "fields": []
+        },
+        {
+          "path": "/__sai/status",
+          "method": "GET",
+          "fields": []
+        },
+        {
+          "path": "/v1/status",
+          "method": "GET",
+          "fields": []
+        },
+        {
+          "path": "/v1/status",
+          "method": "GET",
+          "fields": []
+        },
+        {
+          "path": "/__sai/status",
+          "method": "GET",
+          "fields": []
+        },
+        {
+          "path": "/v1/status",
+          "method": "GET",
+          "fields": []
+        },
+        {
+          "path": "/__sai/status",
+          "method": "GET",
+          "fields": []
+        },
+        {
+          "path": "/v1/status",
+          "method": "GET",
+          "fields": []
+        },
+        {
+          "path": "/__sai/status",
+          "method": "GET",
+          "fields": []
+        },
+        {
+          "path": "/v1/status",
+          "method": "GET",
+          "fields": []
+        },
+        {
+          "path": "/__sai/restart",
+          "method": "GET",
+          "fields": []
+        },
+        {
+          "path": "/v1/status",
+          "method": "GET",
+          "fields": []
+        },
+        {
+          "path": "/__sai/status",
+          "method": "GET",
+          "fields": []
+        },
+        {
+          "path": "/v1/status",
+          "method": "GET",
+          "fields": []
+        },
+        {
+          "path": "/v1/providers",
+          "method": "GET",
+          "fields": []
+        },
+        {
+          "path": "/v1/providers",
+          "method": "GET",
+          "fields": []
+        },
+        {
+          "path": "/__sai/status",
+          "method": "GET",
+          "fields": []
+        },
+        {
+          "path": "/__sai/status",
+          "method": "GET",
+          "fields": []
+        },
+        {
+          "path": "/v1/status",
+          "method": "GET",
+          "fields": []
+        },
+        {
+          "path": "/v1/status",
+          "method": "GET",
+          "fields": []
+        },
+        {
+          "path": "/v1/settings/read-now",
+          "method": "GET",
+          "fields": []
+        },
+        {
+          "path": "/v1/settings/research-search",
+          "method": "GET",
+          "fields": []
+        },
+        {
+          "path": "/v1/settings/read-now",
+          "method": "GET",
+          "fields": []
+        },
+        {
+          "path": "/v1/settings/research-search",
+          "method": "GET",
+          "fields": []
+        },
+        {
+          "path": "/v1/settings/read-now",
+          "method": "GET",
+          "fields": []
+        },
+        {
+          "path": "/v1/providers",
+          "method": "GET",
+          "fields": []
+        },
+        {
+          "path": "/v1/providers",
+          "method": "GET",
+          "fields": []
+        }
+      ],
+      "video": "videos/mobile-en.webm"
+    }
+  ]
+}

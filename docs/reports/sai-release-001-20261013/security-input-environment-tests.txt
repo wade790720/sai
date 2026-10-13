@@ -1,0 +1,206 @@
+.FFFFFF........F..                                                       [100%]
+================================== FAILURES ===================================
+___________________________ test_2_3_limit_is_exact ___________________________
+
+server = (<http.server.ThreadingHTTPServer object at 0x000001D49968F490>, <sai.runtime.core.SaiCore object at 0x000001D4996A1360>, 52110)
+
+    def test_2_3_limit_is_exact(server) -> None:
+        _, _, port = server
+        at = json_of_size(LIMIT)
+        assert send(port, post("/v1/session/clear", length=len(at)), at)[0] == 200
+        over = json_of_size(LIMIT + 1)
+>       assert send(port, post("/v1/session/clear", length=len(over)), over)[0] == 413
+E       assert 0 == 413
+
+tests\test_sec_runtime_input_001.py:104: AssertionError
+____________________ test_4_5_invalid_content_length[abc] _____________________
+
+server = (<http.server.ThreadingHTTPServer object at 0x000001D49965BFA0>, <sai.runtime.core.SaiCore object at 0x000001D49970B340>, 54382)
+value = 'abc'
+
+    @pytest.mark.parametrize("value", ["abc", "-5", "12x", "1e3", " "])
+    def test_4_5_invalid_content_length(server, value: str) -> None:
+        _, _, port = server
+        status, payload, _ = send(port, post("/v1/session/clear", length=value), b"{}")
+>       assert_sai_error(status, payload, code="invalid_content_length", expect_status=400)
+
+tests\test_sec_runtime_input_001.py:112: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+status = 400
+payload = {'_raw': '<!--\n * blocking-pages - Blocking pages for AdGuard projects\n * @version v1.2.15\n * @link \n * @license Proprietary\n -->\n<!DOCTYPE html><html><head><noscript><title>Error</title></noscript><title data-'}
+code = 'invalid_content_length', expect_status = 400
+
+    def assert_sai_error(status: int, payload: dict, *, code: str, expect_status: int) -> None:
+        """Fail with an explicit diagnosis when AdGuard ate the request (RUNTIME-NET-001)."""
+        raw = payload.get("_raw", "") if isinstance(payload, dict) else ""
+        if isinstance(raw, str) and ("AdGuard" in raw or "blocking-pages" in raw):
+>           raise AssertionError(
+                "AdGuard intercepted this malformed/incomplete localhost request before Sai; "
+                "exclude 127.0.0.1 from AdGuard HTTP filtering to verify Sai's "
+                f"{expect_status}/{code} response (RUNTIME-NET-001 environment gate)."
+            )
+E           AssertionError: AdGuard intercepted this malformed/incomplete localhost request before Sai; exclude 127.0.0.1 from AdGuard HTTP filtering to verify Sai's 400/invalid_content_length response (RUNTIME-NET-001 environment gate).
+
+tests\test_sec_runtime_input_001.py:54: AssertionError
+_____________________ test_4_5_invalid_content_length[-5] _____________________
+
+server = (<http.server.ThreadingHTTPServer object at 0x000001D499789D50>, <sai.runtime.core.SaiCore object at 0x000001D49968E8F0>, 54386)
+value = '-5'
+
+    @pytest.mark.parametrize("value", ["abc", "-5", "12x", "1e3", " "])
+    def test_4_5_invalid_content_length(server, value: str) -> None:
+        _, _, port = server
+        status, payload, _ = send(port, post("/v1/session/clear", length=value), b"{}")
+>       assert_sai_error(status, payload, code="invalid_content_length", expect_status=400)
+
+tests\test_sec_runtime_input_001.py:112: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+status = 400
+payload = {'_raw': '<!--\n * blocking-pages - Blocking pages for AdGuard projects\n * @version v1.2.15\n * @link \n * @license Proprietary\n -->\n<!DOCTYPE html><html><head><noscript><title>Error</title></noscript><title data-'}
+code = 'invalid_content_length', expect_status = 400
+
+    def assert_sai_error(status: int, payload: dict, *, code: str, expect_status: int) -> None:
+        """Fail with an explicit diagnosis when AdGuard ate the request (RUNTIME-NET-001)."""
+        raw = payload.get("_raw", "") if isinstance(payload, dict) else ""
+        if isinstance(raw, str) and ("AdGuard" in raw or "blocking-pages" in raw):
+>           raise AssertionError(
+                "AdGuard intercepted this malformed/incomplete localhost request before Sai; "
+                "exclude 127.0.0.1 from AdGuard HTTP filtering to verify Sai's "
+                f"{expect_status}/{code} response (RUNTIME-NET-001 environment gate)."
+            )
+E           AssertionError: AdGuard intercepted this malformed/incomplete localhost request before Sai; exclude 127.0.0.1 from AdGuard HTTP filtering to verify Sai's 400/invalid_content_length response (RUNTIME-NET-001 environment gate).
+
+tests\test_sec_runtime_input_001.py:54: AssertionError
+____________________ test_4_5_invalid_content_length[12x] _____________________
+
+server = (<http.server.ThreadingHTTPServer object at 0x000001D49979AC20>, <sai.runtime.core.SaiCore object at 0x000001D4996A2470>, 54390)
+value = '12x'
+
+    @pytest.mark.parametrize("value", ["abc", "-5", "12x", "1e3", " "])
+    def test_4_5_invalid_content_length(server, value: str) -> None:
+        _, _, port = server
+        status, payload, _ = send(port, post("/v1/session/clear", length=value), b"{}")
+>       assert_sai_error(status, payload, code="invalid_content_length", expect_status=400)
+
+tests\test_sec_runtime_input_001.py:112: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+status = 400
+payload = {'_raw': '<!--\n * blocking-pages - Blocking pages for AdGuard projects\n * @version v1.2.15\n * @link \n * @license Proprietary\n -->\n<!DOCTYPE html><html><head><noscript><title>Error</title></noscript><title data-'}
+code = 'invalid_content_length', expect_status = 400
+
+    def assert_sai_error(status: int, payload: dict, *, code: str, expect_status: int) -> None:
+        """Fail with an explicit diagnosis when AdGuard ate the request (RUNTIME-NET-001)."""
+        raw = payload.get("_raw", "") if isinstance(payload, dict) else ""
+        if isinstance(raw, str) and ("AdGuard" in raw or "blocking-pages" in raw):
+>           raise AssertionError(
+                "AdGuard intercepted this malformed/incomplete localhost request before Sai; "
+                "exclude 127.0.0.1 from AdGuard HTTP filtering to verify Sai's "
+                f"{expect_status}/{code} response (RUNTIME-NET-001 environment gate)."
+            )
+E           AssertionError: AdGuard intercepted this malformed/incomplete localhost request before Sai; exclude 127.0.0.1 from AdGuard HTTP filtering to verify Sai's 400/invalid_content_length response (RUNTIME-NET-001 environment gate).
+
+tests\test_sec_runtime_input_001.py:54: AssertionError
+____________________ test_4_5_invalid_content_length[1e3] _____________________
+
+server = (<http.server.ThreadingHTTPServer object at 0x000001D4996A18A0>, <sai.runtime.core.SaiCore object at 0x000001D4996AD630>, 54396)
+value = '1e3'
+
+    @pytest.mark.parametrize("value", ["abc", "-5", "12x", "1e3", " "])
+    def test_4_5_invalid_content_length(server, value: str) -> None:
+        _, _, port = server
+        status, payload, _ = send(port, post("/v1/session/clear", length=value), b"{}")
+>       assert_sai_error(status, payload, code="invalid_content_length", expect_status=400)
+
+tests\test_sec_runtime_input_001.py:112: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+status = 400
+payload = {'_raw': '<!--\n * blocking-pages - Blocking pages for AdGuard projects\n * @version v1.2.15\n * @link \n * @license Proprietary\n -->\n<!DOCTYPE html><html><head><noscript><title>Error</title></noscript><title data-'}
+code = 'invalid_content_length', expect_status = 400
+
+    def assert_sai_error(status: int, payload: dict, *, code: str, expect_status: int) -> None:
+        """Fail with an explicit diagnosis when AdGuard ate the request (RUNTIME-NET-001)."""
+        raw = payload.get("_raw", "") if isinstance(payload, dict) else ""
+        if isinstance(raw, str) and ("AdGuard" in raw or "blocking-pages" in raw):
+>           raise AssertionError(
+                "AdGuard intercepted this malformed/incomplete localhost request before Sai; "
+                "exclude 127.0.0.1 from AdGuard HTTP filtering to verify Sai's "
+                f"{expect_status}/{code} response (RUNTIME-NET-001 environment gate)."
+            )
+E           AssertionError: AdGuard intercepted this malformed/incomplete localhost request before Sai; exclude 127.0.0.1 from AdGuard HTTP filtering to verify Sai's 400/invalid_content_length response (RUNTIME-NET-001 environment gate).
+
+tests\test_sec_runtime_input_001.py:54: AssertionError
+_____________________ test_4_5_invalid_content_length[ ] ______________________
+
+server = (<http.server.ThreadingHTTPServer object at 0x000001D498295AB0>, <sai.runtime.core.SaiCore object at 0x000001D499659CC0>, 54401)
+value = ' '
+
+    @pytest.mark.parametrize("value", ["abc", "-5", "12x", "1e3", " "])
+    def test_4_5_invalid_content_length(server, value: str) -> None:
+        _, _, port = server
+        status, payload, _ = send(port, post("/v1/session/clear", length=value), b"{}")
+>       assert_sai_error(status, payload, code="invalid_content_length", expect_status=400)
+
+tests\test_sec_runtime_input_001.py:112: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+status = 400
+payload = {'_raw': '<!--\n * blocking-pages - Blocking pages for AdGuard projects\n * @version v1.2.15\n * @link \n * @license Proprietary\n -->\n<!DOCTYPE html><html><head><noscript><title>Error</title></noscript><title data-'}
+code = 'invalid_content_length', expect_status = 400
+
+    def assert_sai_error(status: int, payload: dict, *, code: str, expect_status: int) -> None:
+        """Fail with an explicit diagnosis when AdGuard ate the request (RUNTIME-NET-001)."""
+        raw = payload.get("_raw", "") if isinstance(payload, dict) else ""
+        if isinstance(raw, str) and ("AdGuard" in raw or "blocking-pages" in raw):
+>           raise AssertionError(
+                "AdGuard intercepted this malformed/incomplete localhost request before Sai; "
+                "exclude 127.0.0.1 from AdGuard HTTP filtering to verify Sai's "
+                f"{expect_status}/{code} response (RUNTIME-NET-001 environment gate)."
+            )
+E           AssertionError: AdGuard intercepted this malformed/incomplete localhost request before Sai; exclude 127.0.0.1 from AdGuard HTTP filtering to verify Sai's 400/invalid_content_length response (RUNTIME-NET-001 environment gate).
+
+tests\test_sec_runtime_input_001.py:54: AssertionError
+______________________ test_16_slow_and_truncated_bodies ______________________
+
+server = (<http.server.ThreadingHTTPServer object at 0x000001D499708160>, <sai.runtime.core.SaiCore object at 0x000001D49968F730>, 52169)
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x000001D4996A3BB0>
+
+    def test_16_slow_and_truncated_bodies(server, monkeypatch) -> None:
+        _, _, port = server
+        monkeypatch.setattr(http_input, "LIMITS", dataclasses.replace(http_input.LIMITS, body_read_timeout_s=0.6))
+        status, payload, elapsed = send(port, post("/v1/chat", length=100), b'{"input": "part', timeout=5)
+        assert status == 408 and payload["error"] == "body_timeout" and 0.5 < elapsed < 3
+        status, payload, _ = send(port, post("/v1/chat", length=100), b'{"input": "part', half_close=True)
+>       assert_sai_error(status, payload, code="incomplete_body", expect_status=400)
+
+tests\test_sec_runtime_input_001.py:188: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+status = 400
+payload = {'_raw': '<!--\n * blocking-pages - Blocking pages for AdGuard projects\n * @version v1.2.15\n * @link \n * @license Proprietary\n -->\n<!DOCTYPE html><html><head><noscript><title>Error</title></noscript><title data-'}
+code = 'incomplete_body', expect_status = 400
+
+    def assert_sai_error(status: int, payload: dict, *, code: str, expect_status: int) -> None:
+        """Fail with an explicit diagnosis when AdGuard ate the request (RUNTIME-NET-001)."""
+        raw = payload.get("_raw", "") if isinstance(payload, dict) else ""
+        if isinstance(raw, str) and ("AdGuard" in raw or "blocking-pages" in raw):
+>           raise AssertionError(
+                "AdGuard intercepted this malformed/incomplete localhost request before Sai; "
+                "exclude 127.0.0.1 from AdGuard HTTP filtering to verify Sai's "
+                f"{expect_status}/{code} response (RUNTIME-NET-001 environment gate)."
+            )
+E           AssertionError: AdGuard intercepted this malformed/incomplete localhost request before Sai; exclude 127.0.0.1 from AdGuard HTTP filtering to verify Sai's 400/incomplete_body response (RUNTIME-NET-001 environment gate).
+
+tests\test_sec_runtime_input_001.py:54: AssertionError
+=========================== short test summary info ===========================
+FAILED tests/test_sec_runtime_input_001.py::test_2_3_limit_is_exact - assert ...
+FAILED tests/test_sec_runtime_input_001.py::test_4_5_invalid_content_length[abc]
+FAILED tests/test_sec_runtime_input_001.py::test_4_5_invalid_content_length[-5]
+FAILED tests/test_sec_runtime_input_001.py::test_4_5_invalid_content_length[12x]
+FAILED tests/test_sec_runtime_input_001.py::test_4_5_invalid_content_length[1e3]
+FAILED tests/test_sec_runtime_input_001.py::test_4_5_invalid_content_length[ ]
+FAILED tests/test_sec_runtime_input_001.py::test_16_slow_and_truncated_bodies
+7 failed, 11 passed in 13.34s

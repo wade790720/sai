@@ -1,0 +1,911 @@
+{
+  "role": "Independent Engineering and Security reviewer",
+  "task": "SAI-RELEASE-001",
+  "source_head": "9dd0e8ea14a981fe5299ffa3efbd3b8a2a7f39ef",
+  "main_before": "52f45eaafa20f6d20be1023e279a02242436477c",
+  "engineering_gate": "PASS",
+  "security_gate": "PASS_WITH_LIMITATIONS",
+  "blocking": false,
+  "blocking_findings": [],
+  "not_final_architect_pass": true,
+  "selected_source_count": 34,
+  "source_snapshot": [
+    {
+      "path": "ui/src/components/SaiSurfaceShell.tsx",
+      "sha256": "7807791ac306e8afd9e1b189ac736db006e4c77d1148e2431044929f7a323c44",
+      "baseline_existed": false
+    },
+    {
+      "path": "ui/src/components/surface-shell.css",
+      "sha256": "21a95feeaaa4a20631847b6ac737e232979fa318a6a66995d9b20cb2834ac452",
+      "baseline_existed": false
+    },
+    {
+      "path": "ui/src/features/docs/DocsShell.tsx",
+      "sha256": "1dc0878991e90c5a841bd237657471e2ede94e0f19d8b6be792c9efd0eb6eb99",
+      "baseline_existed": true
+    },
+    {
+      "path": "ui/src/features/docs/MermaidDiagram.tsx",
+      "sha256": "eb25bfa0c5a03640903e6f323f006b5b047a14aab23545ca8696fe9d5bf8c086",
+      "baseline_existed": true
+    },
+    {
+      "path": "ui/src/features/docs/ReadingOverview.tsx",
+      "sha256": "20f7e359e73938ddbbc5dd9b8728c3724ca9dae1036d4263ca5a5eb595cd3b4e",
+      "baseline_existed": false
+    },
+    {
+      "path": "ui/src/features/docs/components/ArchitectureGraph.tsx",
+      "sha256": "7095ca2fd77107cdb4053a52508968ff83565f81534a947c245180ff53705ee4",
+      "baseline_existed": true
+    },
+    {
+      "path": "ui/src/features/docs/headingIds.ts",
+      "sha256": "cde012e211330189ad50120131e15774644355d5b4fc9b0c8442b0322569bd6a",
+      "baseline_existed": false
+    },
+    {
+      "path": "ui/src/features/docs/reading.css",
+      "sha256": "f4b8feaa256ef390bd00fa67bfad15757ab0955e736b6c39eff2580ea3770490",
+      "baseline_existed": false
+    },
+    {
+      "path": "ui/src/features/docs/readingContext.ts",
+      "sha256": "a0167ccbd9c007ae97fd8313efb474ee40ae3b65935b77d735107fb06a2a4646",
+      "baseline_existed": false
+    },
+    {
+      "path": "ui/src/features/docs/useReadingChoice.ts",
+      "sha256": "84ef88d1af7e7071e9929f1f5f439d3a49fe2559d1662ed02fc6895d65552431",
+      "baseline_existed": false
+    },
+    {
+      "path": "ui/src/features/docs/views/ArchitectureView.tsx",
+      "sha256": "3a331e7cca855ede30b4161fdd881d61a708b790d8c35e02db02d783ae267875",
+      "baseline_existed": true
+    },
+    {
+      "path": "ui/src/features/docs/views/DecisionsView.tsx",
+      "sha256": "665ccea68f5aeadf19e0fb301f5da7bd577b82f8868a2b6d0ddf926f14de450d",
+      "baseline_existed": true
+    },
+    {
+      "path": "ui/src/features/docs/views/DevelopmentView.tsx",
+      "sha256": "fe65a545e09019be44e83701f96ea027054536723d44828285a0135872dd4f8d",
+      "baseline_existed": true
+    },
+    {
+      "path": "ui/src/features/docs/views/HandbookView.tsx",
+      "sha256": "96fac0d69bfc5bd0bdd293b90332113846fa5a0db9f0243031058ac94c36a271",
+      "baseline_existed": true
+    },
+    {
+      "path": "ui/src/features/docs/views/LearningView.tsx",
+      "sha256": "d41e84fb0be447698b2733212cf02a54f023f9458a7ffa415ff1c3132ea3ac93",
+      "baseline_existed": true
+    },
+    {
+      "path": "ui/src/features/docs/views/OverviewView.tsx",
+      "sha256": "0eef3e39546a4b68be6cf87d1d2a188f9f421c8d99a2fec9b382346412899bc7",
+      "baseline_existed": true
+    },
+    {
+      "path": "ui/src/features/docs/views/PackagesView.tsx",
+      "sha256": "a02d23f04835528779b66b4c5225c3e33323c4ac9fcdaecef8ad6f2e65943ed9",
+      "baseline_existed": true
+    },
+    {
+      "path": "ui/src/features/docs/views/SpecView.tsx",
+      "sha256": "5c57555d8935196edeb852f4cfdb61b4fc2025b8b1acba1a41d8cae7218bbce6",
+      "baseline_existed": true
+    },
+    {
+      "path": "ui/src/features/docs/views/StateView.tsx",
+      "sha256": "7cc24fac5cb747f502b6bc2ffd32dcd64936ba804e64902602e9d6041f54d647",
+      "baseline_existed": true
+    },
+    {
+      "path": "ui/src/features/home/SaiHome.tsx",
+      "sha256": "a70535ff2fc7f7f2ca701560aa1f4920eec251b69830dedbf0fc267937043dc3",
+      "baseline_existed": true
+    },
+    {
+      "path": "ui/src/features/home/homeUx.css",
+      "sha256": "b5f3ea12f5a3dc77a763e6e593b9a7ac816e14a47af7c8ad009e7cef7caa47b7",
+      "baseline_existed": true
+    },
+    {
+      "path": "ui/src/features/knowledge-universe/SphereNetworkView.tsx",
+      "sha256": "2ac116a42adccfb1692ce232a503f0e770cf6667043b65edfed682665aaeaf54",
+      "baseline_existed": true
+    },
+    {
+      "path": "ui/src/features/settings/ModelPicker.tsx",
+      "sha256": "c20791e560992c037c918d91edade6383d5b42c6e3356b3ead9969b4ba89bf1f",
+      "baseline_existed": true
+    },
+    {
+      "path": "ui/src/features/settings/ProviderControl.tsx",
+      "sha256": "99783460812a42bff8a7668d79d6bd448d7ca6061e2d9b83b0331e4406b67bbe",
+      "baseline_existed": true
+    },
+    {
+      "path": "ui/src/features/settings/ProviderKeysPage.tsx",
+      "sha256": "6af14956bd0e6f521f266098512b7e8681c3b39b3b867f77c19df675bbada90a",
+      "baseline_existed": true
+    },
+    {
+      "path": "ui/src/features/settings/RuntimeControl.tsx",
+      "sha256": "63aff5bcb5c258a7e63bbdc10a84df320862e8cffd25832f635c1f22bc31d061",
+      "baseline_existed": true
+    },
+    {
+      "path": "ui/src/features/settings/premium-settings.css",
+      "sha256": "5bba77cdd6ba607afb866460249b99ba9c720b8258323364c927b30e3ca398bd",
+      "baseline_existed": false
+    },
+    {
+      "path": "ui/src/features/settings/settingsCopy.ts",
+      "sha256": "45fb511d7dd7bbd53c1f8ea9b9cbbc2d9686f00d340ea0e26a3465a8a454cd9c",
+      "baseline_existed": false
+    },
+    {
+      "path": "ui/src/features/settings/useDialogFocus.ts",
+      "sha256": "a95facb8182e2515e59d74c5e90ebf4278e740c7707d83497b5f9320f429b31d",
+      "baseline_existed": false
+    },
+    {
+      "path": "ui/src/index.css",
+      "sha256": "d8f0dbc716b41af2c31b883e3082681322593178169abe1dd918e41bcb412c9f",
+      "baseline_existed": true
+    },
+    {
+      "path": "ui/src/locales/en/common.json",
+      "sha256": "60db2223d08a3c4eafe99b3a129f734b37f431d5276119a72920b1de9c00b0a1",
+      "baseline_existed": true
+    },
+    {
+      "path": "ui/src/locales/en/docs.json",
+      "sha256": "a65e259e5009e36638e59992605e4687f8eaf484e5c00c8b576fc66bc794e9ad",
+      "baseline_existed": true
+    },
+    {
+      "path": "ui/src/locales/zh-TW/common.json",
+      "sha256": "a599ca1f3a50d44197c99c058e3ba670bf4c8d5771554810c1df076df15a0ca7",
+      "baseline_existed": true
+    },
+    {
+      "path": "ui/src/locales/zh-TW/docs.json",
+      "sha256": "75c1304a69e985b8478ed0dcbb00b1fb5bca8542ad54fc2478cf02584a897a66",
+      "baseline_existed": true
+    }
+  ],
+  "unchanged_boundaries": {
+    "sai": true,
+    "config": true,
+    "docs/source/SPEC.yaml": true,
+    "docs/source/DECISIONS.json": true,
+    "ui/src/lib": true,
+    "ui/vite.config.ts": true
+  },
+  "test_runs": [
+    {
+      "evidence": "engineering-security-tests.xml",
+      "passed": 110,
+      "failed": 0,
+      "cases": [
+        {
+          "name": "tests.test_runtime_settings_002::test_free_tier_only_is_quota_not_auth",
+          "result": "PASS",
+          "failure": null
+        },
+        {
+          "name": "tests.test_runtime_settings_002::test_classification_reads_native_code_before_status[401-body0-AUTH_FAILED]",
+          "result": "PASS",
+          "failure": null
+        },
+        {
+          "name": "tests.test_runtime_settings_002::test_classification_reads_native_code_before_status[401-body1-AUTH_FAILED]",
+          "result": "PASS",
+          "failure": null
+        },
+        {
+          "name": "tests.test_runtime_settings_002::test_classification_reads_native_code_before_status[403-body2-AUTH_FAILED]",
+          "result": "PASS",
+          "failure": null
+        },
+        {
+          "name": "tests.test_runtime_settings_002::test_classification_reads_native_code_before_status[429-body3-RATE_LIMITED]",
+          "result": "PASS",
+          "failure": null
+        },
+        {
+          "name": "tests.test_runtime_settings_002::test_classification_reads_native_code_before_status[429-body4-QUOTA_EXHAUSTED]",
+          "result": "PASS",
+          "failure": null
+        },
+        {
+          "name": "tests.test_runtime_settings_002::test_classification_reads_native_code_before_status[400-body5-BILLING_REQUIRED]",
+          "result": "PASS",
+          "failure": null
+        },
+        {
+          "name": "tests.test_runtime_settings_002::test_classification_reads_native_code_before_status[404-body6-INVALID_MODEL]",
+          "result": "PASS",
+          "failure": null
+        },
+        {
+          "name": "tests.test_runtime_settings_002::test_classification_reads_native_code_before_status[400-body7-INVALID_REQUEST]",
+          "result": "PASS",
+          "failure": null
+        },
+        {
+          "name": "tests.test_runtime_settings_002::test_classification_reads_native_code_before_status[529-body8-PROVIDER_ERROR]",
+          "result": "PASS",
+          "failure": null
+        },
+        {
+          "name": "tests.test_runtime_settings_002::test_classify_billing_vs_quota_wording",
+          "result": "PASS",
+          "failure": null
+        },
+        {
+          "name": "tests.test_runtime_settings_002::test_retry_after_sets_rate_limit_cooldown",
+          "result": "PASS",
+          "failure": null
+        },
+        {
+          "name": "tests.test_runtime_settings_002::test_attempt_chain_names_every_hop_and_the_real_root_cause",
+          "result": "PASS",
+          "failure": null
+        },
+        {
+          "name": "tests.test_runtime_settings_002::test_total_failure_does_not_blame_kimi",
+          "result": "PASS",
+          "failure": null
+        },
+        {
+          "name": "tests.test_runtime_settings_002::test_cooldown_skips_the_network_call",
+          "result": "PASS",
+          "failure": null
+        },
+        {
+          "name": "tests.test_runtime_settings_002::test_cooldown_is_bounded",
+          "result": "PASS",
+          "failure": null
+        },
+        {
+          "name": "tests.test_runtime_settings_002::test_model_level_cooldown_does_not_disable_the_provider",
+          "result": "PASS",
+          "failure": null
+        },
+        {
+          "name": "tests.test_runtime_settings_002::test_check_route_is_a_manual_recheck",
+          "result": "PASS",
+          "failure": null
+        },
+        {
+          "name": "tests.test_runtime_settings_002::test_check_route_reports_raw_native_error",
+          "result": "PASS",
+          "failure": null
+        },
+        {
+          "name": "tests.test_runtime_settings_002::test_settings_change_clears_cooldown",
+          "result": "PASS",
+          "failure": null
+        },
+        {
+          "name": "tests.test_runtime_settings_002::test_disabled_route_is_skipped_and_not_blamed",
+          "result": "PASS",
+          "failure": null
+        },
+        {
+          "name": "tests.test_runtime_settings_002::test_model_persists_and_reloads",
+          "result": "PASS",
+          "failure": null
+        },
+        {
+          "name": "tests.test_runtime_settings_002::test_settings_file_holds_no_secret",
+          "result": "PASS",
+          "failure": null
+        },
+        {
+          "name": "tests.test_runtime_settings_002::test_precedence_settings_over_environment_is_shown",
+          "result": "PASS",
+          "failure": null
+        },
+        {
+          "name": "tests.test_runtime_settings_002::test_invalid_model_id_rejected",
+          "result": "PASS",
+          "failure": null
+        },
+        {
+          "name": "tests.test_runtime_settings_002::test_local_and_cloud_qwen_are_distinct",
+          "result": "PASS",
+          "failure": null
+        },
+        {
+          "name": "tests.test_runtime_settings_002::test_control_view_never_carries_a_key",
+          "result": "PASS",
+          "failure": null
+        },
+        {
+          "name": "tests.test_runtime_settings_002::test_observed_usage_recorded_per_route",
+          "result": "PASS",
+          "failure": null
+        },
+        {
+          "name": "tests.test_runtime_settings_002::test_mock_answers_are_not_counted_as_usage",
+          "result": "PASS",
+          "failure": null
+        },
+        {
+          "name": "tests.test_runtime_settings_002::test_usage_shapes_normalize[usage0-expected0]",
+          "result": "PASS",
+          "failure": null
+        },
+        {
+          "name": "tests.test_runtime_settings_002::test_usage_shapes_normalize[usage1-expected1]",
+          "result": "PASS",
+          "failure": null
+        },
+        {
+          "name": "tests.test_runtime_settings_002::test_usage_shapes_normalize[usage2-expected2]",
+          "result": "PASS",
+          "failure": null
+        },
+        {
+          "name": "tests.test_runtime_settings_002::test_usage_shapes_normalize[None-expected3]",
+          "result": "PASS",
+          "failure": null
+        },
+        {
+          "name": "tests.test_runtime_settings_002::test_no_provider_reported_quota_is_invented",
+          "result": "PASS",
+          "failure": null
+        },
+        {
+          "name": "tests.test_runtime_settings_002::test_openai_and_anthropic_usage_need_admin_keys",
+          "result": "PASS",
+          "failure": null
+        },
+        {
+          "name": "tests.test_runtime_settings_002::test_run_metadata_keeps_the_attempt_chain",
+          "result": "PASS",
+          "failure": null
+        },
+        {
+          "name": "tests.test_runtime_settings_002::test_active_is_the_last_route_that_answered",
+          "result": "PASS",
+          "failure": null
+        },
+        {
+          "name": "tests.test_runtime_settings_002::test_http_apply_model_switches_without_restart",
+          "result": "PASS",
+          "failure": null
+        },
+        {
+          "name": "tests.test_runtime_settings_002_1::test_page_title_is_ai_engines_not_providers",
+          "result": "PASS",
+          "failure": null
+        },
+        {
+          "name": "tests.test_runtime_settings_002_1::test_engine_cards_hide_engineering_noise",
+          "result": "PASS",
+          "failure": null
+        },
+        {
+          "name": "tests.test_runtime_settings_002_1::test_native_errors_live_in_advanced_only",
+          "result": "PASS",
+          "failure": null
+        },
+        {
+          "name": "tests.test_runtime_settings_002_1::test_human_status_language",
+          "result": "PASS",
+          "failure": null
+        },
+        {
+          "name": "tests.test_runtime_settings_002_1::test_fetch_error_is_human_readable",
+          "result": "PASS",
+          "failure": null
+        },
+        {
+          "name": "tests.test_runtime_settings_002_1::test_model_switch_and_test_in_drawer",
+          "result": "PASS",
+          "failure": null
+        },
+        {
+          "name": "tests.test_runtime_settings_002_1::test_add_engine_drawer_exists",
+          "result": "PASS",
+          "failure": null
+        },
+        {
+          "name": "tests.test_runtime_settings_002_1::test_local_model_visually_distinct",
+          "result": "PASS",
+          "failure": null
+        },
+        {
+          "name": "tests.test_runtime_settings_002_1::test_usage_bar_requires_authoritative_quota",
+          "result": "PASS",
+          "failure": null
+        },
+        {
+          "name": "tests.test_runtime_settings_002_1::test_router_diagnostics_collapsed",
+          "result": "PASS",
+          "failure": null
+        },
+        {
+          "name": "tests.test_runtime_settings_002_1::test_key_masked_not_raw_on_surface",
+          "result": "PASS",
+          "failure": null
+        },
+        {
+          "name": "tests.test_runtime_settings_002_2::test_qwen_console_url_is_qwencloud_home",
+          "result": "PASS",
+          "failure": null
+        },
+        {
+          "name": "tests.test_runtime_settings_002_2::test_model_select_arrow_css_centered",
+          "result": "PASS",
+          "failure": null
+        },
+        {
+          "name": "tests.test_runtime_settings_002_2::test_toggle_calls_existing_settings_endpoint",
+          "result": "PASS",
+          "failure": null
+        },
+        {
+          "name": "tests.test_runtime_settings_002_2::test_toggle_ui_reflects_saved_and_busy_state",
+          "result": "PASS",
+          "failure": null
+        },
+        {
+          "name": "tests.test_runtime_settings_002_2::test_engine_card_remains_keyboard_accessible",
+          "result": "PASS",
+          "failure": null
+        },
+        {
+          "name": "tests.test_runtime_settings_002_2::test_model_selector_still_in_drawer",
+          "result": "PASS",
+          "failure": null
+        },
+        {
+          "name": "tests.test_runtime_settings_002_2::test_settings_store_enable_disable_roundtrip",
+          "result": "PASS",
+          "failure": null
+        },
+        {
+          "name": "tests.test_runtime_settings_002_2::test_control_view_enabled_follows_settings",
+          "result": "PASS",
+          "failure": null
+        },
+        {
+          "name": "tests.test_runtime_settings_002_3::test_process_and_connection_labels",
+          "result": "PASS",
+          "failure": null
+        },
+        {
+          "name": "tests.test_runtime_settings_002_3::test_settings_shows_split_runtime_block",
+          "result": "PASS",
+          "failure": null
+        },
+        {
+          "name": "tests.test_runtime_settings_002_3::test_restart_does_not_fake_connected",
+          "result": "PASS",
+          "failure": null
+        },
+        {
+          "name": "tests.test_runtime_settings_002_3::test_chat_copy_aligned",
+          "result": "PASS",
+          "failure": null
+        },
+        {
+          "name": "tests.test_runtime_settings_002_3::test_fetch_json_updates_connection_on_network_failure",
+          "result": "PASS",
+          "failure": null
+        },
+        {
+          "name": "tests.test_runtime_settings_002_3::test_provider_health_vocabulary_untouched",
+          "result": "PASS",
+          "failure": null
+        },
+        {
+          "name": "tests.test_runtime_settings_002_3::test_derive_connection_state_helpers_exist",
+          "result": "PASS",
+          "failure": null
+        },
+        {
+          "name": "tests.test_runtime_settings_002_4::test_no_total_means_no_tracked_estimate",
+          "result": "PASS",
+          "failure": null
+        },
+        {
+          "name": "tests.test_runtime_settings_002_4::test_estimate_formula_and_clamp",
+          "result": "PASS",
+          "failure": null
+        },
+        {
+          "name": "tests.test_runtime_settings_002_4::test_observations_before_baseline_not_double_counted",
+          "result": "PASS",
+          "failure": null
+        },
+        {
+          "name": "tests.test_runtime_settings_002_4::test_row_consumption_prefers_total_and_does_not_double_count_cached",
+          "result": "PASS",
+          "failure": null
+        },
+        {
+          "name": "tests.test_runtime_settings_002_4::test_record_keeps_cached_and_stores_total_when_present",
+          "result": "PASS",
+          "failure": null
+        },
+        {
+          "name": "tests.test_runtime_settings_002_4::test_quota_per_model_and_recalibration",
+          "result": "PASS",
+          "failure": null
+        },
+        {
+          "name": "tests.test_runtime_settings_002_4::test_control_view_tracked_and_provider_reported_distinct",
+          "result": "PASS",
+          "failure": null
+        },
+        {
+          "name": "tests.test_runtime_settings_002_4::test_ui_marks_sai_tracked_and_no_bar_without_total",
+          "result": "PASS",
+          "failure": null
+        },
+        {
+          "name": "tests.test_runtime_settings_002_5::test_primary_succeeds_normally",
+          "result": "PASS",
+          "failure": null
+        },
+        {
+          "name": "tests.test_runtime_settings_002_5::test_live_fallback_is_degraded_then_stale_cooldown_is_not",
+          "result": "PASS",
+          "failure": null
+        },
+        {
+          "name": "tests.test_runtime_settings_002_5::test_all_providers_fail_is_an_error_not_success",
+          "result": "PASS",
+          "failure": null
+        },
+        {
+          "name": "tests.test_runtime_settings_002_5::test_development_mock_answer_is_never_success",
+          "result": "PASS",
+          "failure": null
+        },
+        {
+          "name": "tests.test_runtime_settings_002_5::test_explicitly_requested_route_cooling_is_still_degraded",
+          "result": "PASS",
+          "failure": null
+        },
+        {
+          "name": "tests.test_runtime_settings_002_5::test_replay_returns_the_recorded_outcome",
+          "result": "PASS",
+          "failure": null
+        },
+        {
+          "name": "tests.test_runtime_settings_003::test_default_is_on",
+          "result": "PASS",
+          "failure": null
+        },
+        {
+          "name": "tests.test_runtime_settings_003::test_config_off_stays_off_and_saved_setting_wins",
+          "result": "PASS",
+          "failure": null
+        },
+        {
+          "name": "tests.test_runtime_settings_003::test_saved_off_survives_restart_and_leaves_providers_alone",
+          "result": "PASS",
+          "failure": null
+        },
+        {
+          "name": "tests.test_runtime_settings_003::test_off_blocks_new_transcription_and_falls_back_to_metadata",
+          "result": "PASS",
+          "failure": null
+        },
+        {
+          "name": "tests.test_runtime_settings_003::test_on_uses_the_existing_path_once_then_reuses_the_cache",
+          "result": "PASS",
+          "failure": null
+        },
+        {
+          "name": "tests.test_runtime_settings_003::test_off_still_reuses_imported_and_cached_transcripts",
+          "result": "PASS",
+          "failure": null
+        },
+        {
+          "name": "tests.test_runtime_settings_003::test_on_is_not_blanket_egress_a_passing_mention_reads_nothing",
+          "result": "PASS",
+          "failure": null
+        },
+        {
+          "name": "tests.test_runtime_settings_003::test_http_toggle_persists_and_the_live_runtime_observes_it",
+          "result": "PASS",
+          "failure": null
+        },
+        {
+          "name": "tests.test_runtime_settings_003::test_bilingual_copy_says_what_the_setting_costs_and_means",
+          "result": "PASS",
+          "failure": null
+        },
+        {
+          "name": "tests.test_runtime_settings_groq_001::test_live_list_keeps_chat_models_only",
+          "result": "PASS",
+          "failure": null
+        },
+        {
+          "name": "tests.test_runtime_settings_groq_001::test_retired_model_is_flagged_and_list_is_cached",
+          "result": "PASS",
+          "failure": null
+        },
+        {
+          "name": "tests.test_runtime_settings_groq_001::test_failure_falls_back_to_config_and_says_so[401-AUTH_FAILED]",
+          "result": "PASS",
+          "failure": null
+        },
+        {
+          "name": "tests.test_runtime_settings_groq_001::test_failure_falls_back_to_config_and_says_so[503-HTTP_503]",
+          "result": "PASS",
+          "failure": null
+        },
+        {
+          "name": "tests.test_runtime_settings_groq_001::test_router_has_groq_not_llama4",
+          "result": "PASS",
+          "failure": null
+        },
+        {
+          "name": "tests.test_runtime_settings_groq_001::test_old_llama4_settings_carry_only_the_switch",
+          "result": "PASS",
+          "failure": null
+        },
+        {
+          "name": "tests.test_runtime_settings_groq_001::test_http_models_endpoint",
+          "result": "PASS",
+          "failure": null
+        },
+        {
+          "name": "tests.test_runtime_settings_groq_001::test_route_health_persists_across_restart",
+          "result": "PASS",
+          "failure": null
+        },
+        {
+          "name": "tests.test_provider_keys::test_upsert_env_local_writes_gitignore_file",
+          "result": "PASS",
+          "failure": null
+        },
+        {
+          "name": "tests.test_provider_keys::test_save_keys_allowlist_and_status_hint",
+          "result": "PASS",
+          "failure": null
+        },
+        {
+          "name": "tests.test_provider_keys::test_router_loads_kimi_groq_qwen",
+          "result": "PASS",
+          "failure": null
+        },
+        {
+          "name": "tests.ui.test_ui_i18n::test_locale_files_exist_for_supported_only",
+          "result": "PASS",
+          "failure": null
+        },
+        {
+          "name": "tests.ui.test_ui_i18n::test_zh_tw_and_en_translations_load_core_keys",
+          "result": "PASS",
+          "failure": null
+        },
+        {
+          "name": "tests.ui.test_ui_i18n::test_locale_switcher_and_i18n_wired",
+          "result": "PASS",
+          "failure": null
+        },
+        {
+          "name": "tests.ui.test_ui_i18n::test_persistence_key_and_detect_order",
+          "result": "PASS",
+          "failure": null
+        },
+        {
+          "name": "tests.ui.test_ui_i18n::test_status_machine_value_unchanged_human_label_localized",
+          "result": "PASS",
+          "failure": null
+        },
+        {
+          "name": "tests.ui.test_ui_i18n::test_knowledge_overlay_by_stable_id",
+          "result": "PASS",
+          "failure": null
+        },
+        {
+          "name": "tests.ui.test_ui_i18n::test_canonical_knowledge_yaml_unchanged_english",
+          "result": "PASS",
+          "failure": null
+        },
+        {
+          "name": "tests.ui.test_ui_i18n::test_relation_enum_keys_remain_canonical",
+          "result": "PASS",
+          "failure": null
+        },
+        {
+          "name": "tests.ui.test_ui_i18n::test_breadcrumb_ids_stable_in_build_scene",
+          "result": "PASS",
+          "failure": null
+        },
+        {
+          "name": "tests.ui.test_ui_i18n::test_lazy_routes_preserved",
+          "result": "PASS",
+          "failure": null
+        },
+        {
+          "name": "tests.ui.test_ui_i18n::test_no_multilingual_fields_in_python_knowledge_models",
+          "result": "PASS",
+          "failure": null
+        },
+        {
+          "name": "tests.ui.test_ui_i18n::test_entity_overlay_count_covers_curated_prototype",
+          "result": "PASS",
+          "failure": null
+        }
+      ]
+    },
+    {
+      "evidence": "security-input-environment-tests.xml",
+      "passed": 11,
+      "failed": 7,
+      "cases": [
+        {
+          "name": "tests.test_sec_runtime_input_001::test_1_declared_oversize_is_413_without_reading",
+          "result": "PASS",
+          "failure": null
+        },
+        {
+          "name": "tests.test_sec_runtime_input_001::test_2_3_limit_is_exact",
+          "result": "FAILED",
+          "failure": "assert 0 == 413"
+        },
+        {
+          "name": "tests.test_sec_runtime_input_001::test_4_5_invalid_content_length[abc]",
+          "result": "FAILED",
+          "failure": "AssertionError: AdGuard intercepted this malformed/incomplete localhost request before Sai; exclude 127.0.0.1 from AdGuard HTTP filtering to verify Sai's 400/invalid_content_length response (RUNTIME-NET-001 environment gate)."
+        },
+        {
+          "name": "tests.test_sec_runtime_input_001::test_4_5_invalid_content_length[-5]",
+          "result": "FAILED",
+          "failure": "AssertionError: AdGuard intercepted this malformed/incomplete localhost request before Sai; exclude 127.0.0.1 from AdGuard HTTP filtering to verify Sai's 400/invalid_content_length response (RUNTIME-NET-001 environment gate)."
+        },
+        {
+          "name": "tests.test_sec_runtime_input_001::test_4_5_invalid_content_length[12x]",
+          "result": "FAILED",
+          "failure": "AssertionError: AdGuard intercepted this malformed/incomplete localhost request before Sai; exclude 127.0.0.1 from AdGuard HTTP filtering to verify Sai's 400/invalid_content_length response (RUNTIME-NET-001 environment gate)."
+        },
+        {
+          "name": "tests.test_sec_runtime_input_001::test_4_5_invalid_content_length[1e3]",
+          "result": "FAILED",
+          "failure": "AssertionError: AdGuard intercepted this malformed/incomplete localhost request before Sai; exclude 127.0.0.1 from AdGuard HTTP filtering to verify Sai's 400/invalid_content_length response (RUNTIME-NET-001 environment gate)."
+        },
+        {
+          "name": "tests.test_sec_runtime_input_001::test_4_5_invalid_content_length[ ]",
+          "result": "FAILED",
+          "failure": "AssertionError: AdGuard intercepted this malformed/incomplete localhost request before Sai; exclude 127.0.0.1 from AdGuard HTTP filtering to verify Sai's 400/invalid_content_length response (RUNTIME-NET-001 environment gate)."
+        },
+        {
+          "name": "tests.test_sec_runtime_input_001::test_6_missing_length_and_chunked",
+          "result": "PASS",
+          "failure": null
+        },
+        {
+          "name": "tests.test_sec_runtime_input_001::test_7_10_malformed_json_is_400_without_echo[{\"input\": \"sk-SECRETsecretSECRET123]",
+          "result": "PASS",
+          "failure": null
+        },
+        {
+          "name": "tests.test_sec_runtime_input_001::test_7_10_malformed_json_is_400_without_echo[[\"a list\"]]",
+          "result": "PASS",
+          "failure": null
+        },
+        {
+          "name": "tests.test_sec_runtime_input_001::test_7_10_malformed_json_is_400_without_echo[\\xff\\xfe\\x00]",
+          "result": "PASS",
+          "failure": null
+        },
+        {
+          "name": "tests.test_sec_runtime_input_001::test_8_9_chat_input_contract",
+          "result": "PASS",
+          "failure": null
+        },
+        {
+          "name": "tests.test_sec_runtime_input_001::test_11_12_origin_and_simple_types_still_refused_first",
+          "result": "PASS",
+          "failure": null
+        },
+        {
+          "name": "tests.test_sec_runtime_input_001::test_13_import_metadata_is_bounded",
+          "result": "PASS",
+          "failure": null
+        },
+        {
+          "name": "tests.test_sec_runtime_input_001::test_14_15_recovery_after_each_failure",
+          "result": "PASS",
+          "failure": null
+        },
+        {
+          "name": "tests.test_sec_runtime_input_001::test_16_slow_and_truncated_bodies",
+          "result": "FAILED",
+          "failure": "AssertionError: AdGuard intercepted this malformed/incomplete localhost request before Sai; exclude 127.0.0.1 from AdGuard HTTP filtering to verify Sai's 400/incomplete_body response (RUNTIME-NET-001 environment gate)."
+        },
+        {
+          "name": "tests.test_sec_runtime_input_001::test_17_deadline_does_not_reach_the_model_phase",
+          "result": "PASS",
+          "failure": null
+        },
+        {
+          "name": "tests.test_sec_runtime_input_001::test_reader_never_asks_for_more_than_the_limit",
+          "result": "PASS",
+          "failure": null
+        }
+      ]
+    }
+  ],
+  "named_cases": [
+    {
+      "id": "ENG-01",
+      "result": "PASS",
+      "case": "34 selected UI source paths inspected including new untracked paths; saved exact source diff and hashes"
+    },
+    {
+      "id": "ENG-02",
+      "result": "PASS",
+      "case": "Published-to-release backend/config/SPEC/ADR/API/Vite unchanged; previous approved UI-only commits included"
+    },
+    {
+      "id": "SEC-01",
+      "result": "PASS",
+      "case": "Password inputs, ephemeral key draft, allowlisted existing runtimeSaveProviderKeys flow, masked four-character server hint; no browser key persistence or logging added"
+    },
+    {
+      "id": "SEC-02",
+      "result": "PASS",
+      "case": "Web search permission separate from per-run search consent; YouTube transcription potential upload/cost disclosed; no implicit API action introduced"
+    },
+    {
+      "id": "ENG-03",
+      "result": "PASS",
+      "case": "Unknown settings render unknown with retry; missing active provider health uses UNKNOWN; ModelPicker observed UNKNOWN stays unchecked"
+    },
+    {
+      "id": "ENG-04",
+      "result": "PASS",
+      "case": "Process state from dev status independent of real runtimeStatus connection; ensure/restart preserve existing guarded endpoints"
+    },
+    {
+      "id": "ENG-05",
+      "result": "PASS",
+      "case": "Saved feedback follows awaited server ACK; enable rollback on failure retained; stale error prevents saved display"
+    },
+    {
+      "id": "ENG-06",
+      "result": "PASS_SOURCE",
+      "case": "Drawer focus containment, Escape defaultPrevented guard, opener restoration, password masking; nested ModelPicker Escape respected. Browser execution belongs to separate reviewer gate"
+    },
+    {
+      "id": "SEC-03",
+      "result": "PASS",
+      "case": "Docs text rendered by React and default ReactMarkdown; Mermaid strict security and htmlLabels false retained; storage additions hold reading position/selection only"
+    },
+    {
+      "id": "ENG-07",
+      "result": "PASS",
+      "case": "Independent relevant settings/provider/i18n suite 110/110; no real_provider opt-in or Owner runtime used"
+    },
+    {
+      "id": "SEC-04",
+      "result": "LIMITED",
+      "case": "Supplemental unchanged HTTP malformed-input suite 11 passed, 7 failed; six explicit AdGuard responses, oversize actual body status 0 unresolved environment path. Not a UI-change blocker; no claim of successful HTTP input gate"
+    }
+  ],
+  "limitations": [
+    "No independent browser execution by this reviewer; native/browser reviewers own that gate.",
+    "Supplemental HTTP input gate remains unverified for seven cases; do not promote to global security PASS.",
+    "Oversize actual-body status 0 is not specifically attributable to AdGuard from payload; unchanged backend excludes release regression attribution.",
+    "Initial pytest scratch names were not git-ignored; relocated only test scratch into verified ignored .pytest_cache/release-engineering. No Owner data touched."
+  ]
+}

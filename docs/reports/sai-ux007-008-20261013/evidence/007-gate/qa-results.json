@@ -1,0 +1,837 @@
+{
+  "task": "SAI-UX-007",
+  "kind": "Actual Edge scripted browser tasks; not user research; API MOCK; documents from original local bundle; mobile emulation",
+  "pass": true,
+  "scenarios": [
+    {
+      "name": "desktop-zh-TW",
+      "checks": [
+        {
+          "label": "Task1 scripted primary Handbook entry found in under30s",
+          "pass": true,
+          "evidence": {
+            "milliseconds": 1808
+          }
+        },
+        {
+          "label": "Four primary reading areas, no nine equal tabs",
+          "pass": true
+        },
+        {
+          "label": "Source appendix collapsed on first visit",
+          "pass": true
+        },
+        {
+          "label": "Exact incumbent Home/006 effective tokens",
+          "pass": true,
+          "evidence": {
+            "ground": "#0b0d12",
+            "text": "#eeede9",
+            "font": "Inter, ui-sans-serif, system-ui, sans-serif",
+            "muted": "#9496a6"
+          }
+        },
+        {
+          "label": "Actual frame uses Home ground and row/rail geometry",
+          "pass": true,
+          "evidence": {
+            "background": "rgb(11, 13, 18)",
+            "direction": "row",
+            "topbar": 0
+          }
+        },
+        {
+          "label": "No horizontal page overflow",
+          "pass": true
+        },
+        {
+          "label": "Second same-brand working layout",
+          "pass": true
+        },
+        {
+          "label": "Task1 real entry reaches original What-is-Sai route",
+          "pass": true
+        },
+        {
+          "label": "Original document language explicitly distinguished",
+          "pass": true
+        },
+        {
+          "label": "Handbook exact original Markdown retained",
+          "pass": true,
+          "evidence": {
+            "characters": 1358
+          }
+        },
+        {
+          "label": "Task4 actual Mermaid SVG rendered from original source",
+          "pass": true
+        },
+        {
+          "label": "Task4 table overflow confined to wrapper",
+          "pass": true
+        },
+        {
+          "label": "Task2 chapter reached with menu plus one link",
+          "pass": true
+        },
+        {
+          "label": "Task2 full charter body retained",
+          "pass": true
+        },
+        {
+          "label": "Task5 Back restores long reading position",
+          "pass": true,
+          "evidence": {
+            "stored": 950,
+            "restored": 950
+          }
+        },
+        {
+          "label": "Task5 refresh restores long reading position",
+          "pass": true
+        },
+        {
+          "label": "Task5 Forward returns correct route",
+          "pass": true
+        },
+        {
+          "label": "Task3 complete SPEC.yaml within menu+link",
+          "pass": true
+        },
+        {
+          "label": "SPEC.yaml states snapshot rather than live",
+          "pass": true
+        },
+        {
+          "label": "SPEC.yaml raw block keyboard reachable",
+          "pass": true
+        },
+        {
+          "label": "Task3 complete DECISIONS.json within menu+link",
+          "pass": true
+        },
+        {
+          "label": "DECISIONS.json states snapshot rather than live",
+          "pass": true
+        },
+        {
+          "label": "DECISIONS.json raw block keyboard reachable",
+          "pass": true
+        },
+        {
+          "label": "Task3 complete CURRENT_STATE.json within menu+link",
+          "pass": true
+        },
+        {
+          "label": "CURRENT_STATE.json states snapshot rather than live",
+          "pass": true
+        },
+        {
+          "label": "CURRENT_STATE.json raw block keyboard reachable",
+          "pass": true
+        },
+        {
+          "label": "Task3 complete LOG.jsonl within menu+link",
+          "pass": true
+        },
+        {
+          "label": "LOG.jsonl states snapshot rather than live",
+          "pass": true
+        },
+        {
+          "label": "LOG.jsonl raw block keyboard reachable",
+          "pass": true
+        },
+        {
+          "label": "Task2 stable section URL anchor",
+          "pass": true
+        },
+        {
+          "label": "Task2 section anchor retained after refresh",
+          "pass": true
+        },
+        {
+          "label": "Task5 original detail selection retained",
+          "pass": true
+        },
+        {
+          "label": "Existing /docs/handbook route retained",
+          "pass": true
+        },
+        {
+          "label": "Existing /docs/architecture route retained",
+          "pass": true
+        },
+        {
+          "label": "Existing /docs/spec route retained",
+          "pass": true
+        },
+        {
+          "label": "Existing /docs/development route retained",
+          "pass": true
+        },
+        {
+          "label": "Existing /docs/learning route retained",
+          "pass": true
+        },
+        {
+          "label": "Existing /docs/decisions route retained",
+          "pass": true
+        },
+        {
+          "label": "Existing /docs/state route retained",
+          "pass": true
+        },
+        {
+          "label": "Existing /docs/packages route retained",
+          "pass": true
+        },
+        {
+          "label": "Original full system overview retained",
+          "pass": true
+        },
+        {
+          "label": "Keyboard focus visible on primary entry",
+          "pass": true
+        },
+        {
+          "label": "Reduced motion no forced animation",
+          "pass": true
+        },
+        {
+          "label": "No page exceptions",
+          "pass": true,
+          "evidence": []
+        }
+      ],
+      "exceptions": [],
+      "requests": []
+    },
+    {
+      "name": "mobile-zh-TW",
+      "checks": [
+        {
+          "label": "Task1 scripted primary Handbook entry found in under30s",
+          "pass": true,
+          "evidence": {
+            "milliseconds": 1324
+          }
+        },
+        {
+          "label": "Four primary reading areas, no nine equal tabs",
+          "pass": true
+        },
+        {
+          "label": "Source appendix collapsed on first visit",
+          "pass": true
+        },
+        {
+          "label": "Exact incumbent Home/006 effective tokens",
+          "pass": true,
+          "evidence": {
+            "ground": "#0b0d12",
+            "text": "#eeede9",
+            "font": "Inter, ui-sans-serif, system-ui, sans-serif",
+            "muted": "#9496a6"
+          }
+        },
+        {
+          "label": "Actual frame uses Home ground and row/rail geometry",
+          "pass": true,
+          "evidence": {
+            "background": "rgb(11, 13, 18)",
+            "direction": "row",
+            "topbar": 0
+          }
+        },
+        {
+          "label": "No horizontal page overflow",
+          "pass": true
+        },
+        {
+          "label": "Second same-brand working layout",
+          "pass": true
+        },
+        {
+          "label": "Task1 real entry reaches original What-is-Sai route",
+          "pass": true
+        },
+        {
+          "label": "Original document language explicitly distinguished",
+          "pass": true
+        },
+        {
+          "label": "Handbook exact original Markdown retained",
+          "pass": true,
+          "evidence": {
+            "characters": 1358
+          }
+        },
+        {
+          "label": "Task4 actual Mermaid SVG rendered from original source",
+          "pass": true
+        },
+        {
+          "label": "Task4 mobile table reachable by horizontal keyboard scroll",
+          "pass": true
+        },
+        {
+          "label": "Task4 table overflow confined to wrapper",
+          "pass": true
+        },
+        {
+          "label": "Task2 chapter reached with menu plus one link",
+          "pass": true
+        },
+        {
+          "label": "Task2 full charter body retained",
+          "pass": true
+        },
+        {
+          "label": "Task5 Back restores long reading position",
+          "pass": true,
+          "evidence": {
+            "stored": 950,
+            "restored": 950
+          }
+        },
+        {
+          "label": "Task5 refresh restores long reading position",
+          "pass": true
+        },
+        {
+          "label": "Task5 Forward returns correct route",
+          "pass": true
+        },
+        {
+          "label": "Task3 complete SPEC.yaml within menu+link",
+          "pass": true
+        },
+        {
+          "label": "SPEC.yaml states snapshot rather than live",
+          "pass": true
+        },
+        {
+          "label": "SPEC.yaml raw block keyboard reachable",
+          "pass": true
+        },
+        {
+          "label": "Task3 complete DECISIONS.json within menu+link",
+          "pass": true
+        },
+        {
+          "label": "DECISIONS.json states snapshot rather than live",
+          "pass": true
+        },
+        {
+          "label": "DECISIONS.json raw block keyboard reachable",
+          "pass": true
+        },
+        {
+          "label": "Task3 complete CURRENT_STATE.json within menu+link",
+          "pass": true
+        },
+        {
+          "label": "CURRENT_STATE.json states snapshot rather than live",
+          "pass": true
+        },
+        {
+          "label": "CURRENT_STATE.json raw block keyboard reachable",
+          "pass": true
+        },
+        {
+          "label": "Task3 complete LOG.jsonl within menu+link",
+          "pass": true
+        },
+        {
+          "label": "LOG.jsonl states snapshot rather than live",
+          "pass": true
+        },
+        {
+          "label": "LOG.jsonl raw block keyboard reachable",
+          "pass": true
+        },
+        {
+          "label": "Task2 stable section URL anchor",
+          "pass": true
+        },
+        {
+          "label": "Task2 section anchor retained after refresh",
+          "pass": true
+        },
+        {
+          "label": "Task5 original detail selection retained",
+          "pass": true
+        },
+        {
+          "label": "Existing /docs/handbook route retained",
+          "pass": true
+        },
+        {
+          "label": "Existing /docs/architecture route retained",
+          "pass": true
+        },
+        {
+          "label": "Existing /docs/spec route retained",
+          "pass": true
+        },
+        {
+          "label": "Existing /docs/development route retained",
+          "pass": true
+        },
+        {
+          "label": "Existing /docs/learning route retained",
+          "pass": true
+        },
+        {
+          "label": "Existing /docs/decisions route retained",
+          "pass": true
+        },
+        {
+          "label": "Existing /docs/state route retained",
+          "pass": true
+        },
+        {
+          "label": "Existing /docs/packages route retained",
+          "pass": true
+        },
+        {
+          "label": "Original full system overview retained",
+          "pass": true
+        },
+        {
+          "label": "Keyboard focus visible on primary entry",
+          "pass": true
+        },
+        {
+          "label": "Reduced motion no forced animation",
+          "pass": true
+        },
+        {
+          "label": "No page exceptions",
+          "pass": true,
+          "evidence": []
+        }
+      ],
+      "exceptions": [],
+      "requests": []
+    },
+    {
+      "name": "desktop-en",
+      "checks": [
+        {
+          "label": "Task1 scripted primary Handbook entry found in under30s",
+          "pass": true,
+          "evidence": {
+            "milliseconds": 2124
+          }
+        },
+        {
+          "label": "Four primary reading areas, no nine equal tabs",
+          "pass": true
+        },
+        {
+          "label": "Source appendix collapsed on first visit",
+          "pass": true
+        },
+        {
+          "label": "Exact incumbent Home/006 effective tokens",
+          "pass": true,
+          "evidence": {
+            "ground": "#0b0d12",
+            "text": "#eeede9",
+            "font": "Inter, ui-sans-serif, system-ui, sans-serif",
+            "muted": "#9496a6"
+          }
+        },
+        {
+          "label": "Actual frame uses Home ground and row/rail geometry",
+          "pass": true,
+          "evidence": {
+            "background": "rgb(11, 13, 18)",
+            "direction": "row",
+            "topbar": 0
+          }
+        },
+        {
+          "label": "No horizontal page overflow",
+          "pass": true
+        },
+        {
+          "label": "Second same-brand working layout",
+          "pass": true
+        },
+        {
+          "label": "Task1 real entry reaches original What-is-Sai route",
+          "pass": true
+        },
+        {
+          "label": "Original document language explicitly distinguished",
+          "pass": true
+        },
+        {
+          "label": "Handbook exact original Markdown retained",
+          "pass": true,
+          "evidence": {
+            "characters": 1358
+          }
+        },
+        {
+          "label": "Task4 actual Mermaid SVG rendered from original source",
+          "pass": true
+        },
+        {
+          "label": "Task4 table overflow confined to wrapper",
+          "pass": true
+        },
+        {
+          "label": "Task2 chapter reached with menu plus one link",
+          "pass": true
+        },
+        {
+          "label": "Task2 full charter body retained",
+          "pass": true
+        },
+        {
+          "label": "Task5 Back restores long reading position",
+          "pass": true,
+          "evidence": {
+            "stored": 950,
+            "restored": 950
+          }
+        },
+        {
+          "label": "Task5 refresh restores long reading position",
+          "pass": true
+        },
+        {
+          "label": "Task5 Forward returns correct route",
+          "pass": true
+        },
+        {
+          "label": "Task3 complete SPEC.yaml within menu+link",
+          "pass": true
+        },
+        {
+          "label": "SPEC.yaml states snapshot rather than live",
+          "pass": true
+        },
+        {
+          "label": "SPEC.yaml raw block keyboard reachable",
+          "pass": true
+        },
+        {
+          "label": "Task3 complete DECISIONS.json within menu+link",
+          "pass": true
+        },
+        {
+          "label": "DECISIONS.json states snapshot rather than live",
+          "pass": true
+        },
+        {
+          "label": "DECISIONS.json raw block keyboard reachable",
+          "pass": true
+        },
+        {
+          "label": "Task3 complete CURRENT_STATE.json within menu+link",
+          "pass": true
+        },
+        {
+          "label": "CURRENT_STATE.json states snapshot rather than live",
+          "pass": true
+        },
+        {
+          "label": "CURRENT_STATE.json raw block keyboard reachable",
+          "pass": true
+        },
+        {
+          "label": "Task3 complete LOG.jsonl within menu+link",
+          "pass": true
+        },
+        {
+          "label": "LOG.jsonl states snapshot rather than live",
+          "pass": true
+        },
+        {
+          "label": "LOG.jsonl raw block keyboard reachable",
+          "pass": true
+        },
+        {
+          "label": "Task2 stable section URL anchor",
+          "pass": true
+        },
+        {
+          "label": "Task2 section anchor retained after refresh",
+          "pass": true
+        },
+        {
+          "label": "Task5 original detail selection retained",
+          "pass": true
+        },
+        {
+          "label": "Existing /docs/handbook route retained",
+          "pass": true
+        },
+        {
+          "label": "Existing /docs/architecture route retained",
+          "pass": true
+        },
+        {
+          "label": "Existing /docs/spec route retained",
+          "pass": true
+        },
+        {
+          "label": "Existing /docs/development route retained",
+          "pass": true
+        },
+        {
+          "label": "Existing /docs/learning route retained",
+          "pass": true
+        },
+        {
+          "label": "Existing /docs/decisions route retained",
+          "pass": true
+        },
+        {
+          "label": "Existing /docs/state route retained",
+          "pass": true
+        },
+        {
+          "label": "Existing /docs/packages route retained",
+          "pass": true
+        },
+        {
+          "label": "Original full system overview retained",
+          "pass": true
+        },
+        {
+          "label": "Keyboard focus visible on primary entry",
+          "pass": true
+        },
+        {
+          "label": "Reduced motion no forced animation",
+          "pass": true
+        },
+        {
+          "label": "No page exceptions",
+          "pass": true,
+          "evidence": []
+        }
+      ],
+      "exceptions": [],
+      "requests": []
+    },
+    {
+      "name": "mobile-en",
+      "checks": [
+        {
+          "label": "Task1 scripted primary Handbook entry found in under30s",
+          "pass": true,
+          "evidence": {
+            "milliseconds": 1303
+          }
+        },
+        {
+          "label": "Four primary reading areas, no nine equal tabs",
+          "pass": true
+        },
+        {
+          "label": "Source appendix collapsed on first visit",
+          "pass": true
+        },
+        {
+          "label": "Exact incumbent Home/006 effective tokens",
+          "pass": true,
+          "evidence": {
+            "ground": "#0b0d12",
+            "text": "#eeede9",
+            "font": "Inter, ui-sans-serif, system-ui, sans-serif",
+            "muted": "#9496a6"
+          }
+        },
+        {
+          "label": "Actual frame uses Home ground and row/rail geometry",
+          "pass": true,
+          "evidence": {
+            "background": "rgb(11, 13, 18)",
+            "direction": "row",
+            "topbar": 0
+          }
+        },
+        {
+          "label": "No horizontal page overflow",
+          "pass": true
+        },
+        {
+          "label": "Second same-brand working layout",
+          "pass": true
+        },
+        {
+          "label": "Task1 real entry reaches original What-is-Sai route",
+          "pass": true
+        },
+        {
+          "label": "Original document language explicitly distinguished",
+          "pass": true
+        },
+        {
+          "label": "Handbook exact original Markdown retained",
+          "pass": true,
+          "evidence": {
+            "characters": 1358
+          }
+        },
+        {
+          "label": "Task4 actual Mermaid SVG rendered from original source",
+          "pass": true
+        },
+        {
+          "label": "Task4 mobile table reachable by horizontal keyboard scroll",
+          "pass": true
+        },
+        {
+          "label": "Task4 table overflow confined to wrapper",
+          "pass": true
+        },
+        {
+          "label": "Task2 chapter reached with menu plus one link",
+          "pass": true
+        },
+        {
+          "label": "Task2 full charter body retained",
+          "pass": true
+        },
+        {
+          "label": "Task5 Back restores long reading position",
+          "pass": true,
+          "evidence": {
+            "stored": 950,
+            "restored": 950
+          }
+        },
+        {
+          "label": "Task5 refresh restores long reading position",
+          "pass": true
+        },
+        {
+          "label": "Task5 Forward returns correct route",
+          "pass": true
+        },
+        {
+          "label": "Task3 complete SPEC.yaml within menu+link",
+          "pass": true
+        },
+        {
+          "label": "SPEC.yaml states snapshot rather than live",
+          "pass": true
+        },
+        {
+          "label": "SPEC.yaml raw block keyboard reachable",
+          "pass": true
+        },
+        {
+          "label": "Task3 complete DECISIONS.json within menu+link",
+          "pass": true
+        },
+        {
+          "label": "DECISIONS.json states snapshot rather than live",
+          "pass": true
+        },
+        {
+          "label": "DECISIONS.json raw block keyboard reachable",
+          "pass": true
+        },
+        {
+          "label": "Task3 complete CURRENT_STATE.json within menu+link",
+          "pass": true
+        },
+        {
+          "label": "CURRENT_STATE.json states snapshot rather than live",
+          "pass": true
+        },
+        {
+          "label": "CURRENT_STATE.json raw block keyboard reachable",
+          "pass": true
+        },
+        {
+          "label": "Task3 complete LOG.jsonl within menu+link",
+          "pass": true
+        },
+        {
+          "label": "LOG.jsonl states snapshot rather than live",
+          "pass": true
+        },
+        {
+          "label": "LOG.jsonl raw block keyboard reachable",
+          "pass": true
+        },
+        {
+          "label": "Task2 stable section URL anchor",
+          "pass": true
+        },
+        {
+          "label": "Task2 section anchor retained after refresh",
+          "pass": true
+        },
+        {
+          "label": "Task5 original detail selection retained",
+          "pass": true
+        },
+        {
+          "label": "Existing /docs/handbook route retained",
+          "pass": true
+        },
+        {
+          "label": "Existing /docs/architecture route retained",
+          "pass": true
+        },
+        {
+          "label": "Existing /docs/spec route retained",
+          "pass": true
+        },
+        {
+          "label": "Existing /docs/development route retained",
+          "pass": true
+        },
+        {
+          "label": "Existing /docs/learning route retained",
+          "pass": true
+        },
+        {
+          "label": "Existing /docs/decisions route retained",
+          "pass": true
+        },
+        {
+          "label": "Existing /docs/state route retained",
+          "pass": true
+        },
+        {
+          "label": "Existing /docs/packages route retained",
+          "pass": true
+        },
+        {
+          "label": "Original full system overview retained",
+          "pass": true
+        },
+        {
+          "label": "Keyboard focus visible on primary entry",
+          "pass": true
+        },
+        {
+          "label": "Reduced motion no forced animation",
+          "pass": true
+        },
+        {
+          "label": "No page exceptions",
+          "pass": true,
+          "evidence": []
+        }
+      ],
+      "exceptions": [],
+      "requests": []
+    }
+  ],
+  "checkCount": 178,
+  "failedChecks": 0
+}

@@ -1,0 +1,366 @@
+{
+  "task": "SAI-UX-008-VERIFY-001/SAI-RELEASE-001",
+  "kind": "Native Edge, actual unmocked browser HTTP persistence, isolated development MOCK router only",
+  "pass": false,
+  "scratch": "C:\\Users\\Wade_TPE\\AppData\\Local\\Temp\\sai-release-native-Lbd6ZK",
+  "checks": [
+    {
+      "label": "Safe IPv6 bind probe",
+      "pass": true
+    },
+    {
+      "label": "release vite dependency exists",
+      "pass": true
+    },
+    {
+      "label": "Isolated dev-server status identifies 8799 and isolated mode",
+      "pass": true,
+      "evidence": {
+        "runtimeUp": true,
+        "port": 8799,
+        "autostart": "isolated",
+        "reason": null
+      }
+    },
+    {
+      "label": "Native localhost browser reaches isolated IPv6 Vite",
+      "pass": true,
+      "evidence": {
+        "runtimeUp": true,
+        "port": 8799,
+        "autostart": "isolated",
+        "reason": null
+      }
+    },
+    {
+      "label": "Native browser CORS reads actual Runtime settings",
+      "pass": false
+    }
+  ],
+  "requests": [
+    {
+      "path": "/__sai/status",
+      "method": "GET",
+      "port": "5173"
+    },
+    {
+      "path": "/settings",
+      "method": "GET",
+      "port": "5173"
+    },
+    {
+      "path": "/@vite/client",
+      "method": "GET",
+      "port": "5173"
+    },
+    {
+      "path": "/src/main.tsx",
+      "method": "GET",
+      "port": "5173"
+    },
+    {
+      "path": "/",
+      "method": "GET",
+      "port": ""
+    },
+    {
+      "path": "/",
+      "method": "GET",
+      "port": ""
+    },
+    {
+      "path": "/css2",
+      "method": "GET",
+      "port": ""
+    },
+    {
+      "path": "/@react-refresh",
+      "method": "GET",
+      "port": "5173"
+    },
+    {
+      "path": "/node_modules/.vite/deps/react.js",
+      "method": "GET",
+      "port": "5173"
+    },
+    {
+      "path": "/node_modules/.vite/deps/react-dom_client.js",
+      "method": "GET",
+      "port": "5173"
+    },
+    {
+      "path": "/node_modules/.vite/deps/react-i18next.js",
+      "method": "GET",
+      "port": "5173"
+    },
+    {
+      "path": "/src/i18n/index.ts",
+      "method": "GET",
+      "port": "5173"
+    },
+    {
+      "path": "/src/index.css",
+      "method": "GET",
+      "port": "5173"
+    },
+    {
+      "path": "/src/App.tsx",
+      "method": "GET",
+      "port": "5173"
+    },
+    {
+      "path": "/node_modules/.vite/deps/react_jsx-dev-runtime.js",
+      "method": "GET",
+      "port": "5173"
+    },
+    {
+      "path": "/node_modules/.vite/deps/rolldown-runtime-DC62tzP2.js",
+      "method": "GET",
+      "port": "5173"
+    },
+    {
+      "path": "/node_modules/.vite/deps/shim-BX6a9SD7.js",
+      "method": "GET",
+      "port": "5173"
+    },
+    {
+      "path": "/node_modules/.vite/deps/i18next.js",
+      "method": "GET",
+      "port": "5173"
+    },
+    {
+      "path": "/node_modules/.vite/deps/react-dom.js",
+      "method": "GET",
+      "port": "5173"
+    },
+    {
+      "path": "/node_modules/.vite/deps/scheduler-kNtYHXIZ.js",
+      "method": "GET",
+      "port": "5173"
+    },
+    {
+      "path": "/src/locales/en/common.json",
+      "method": "GET",
+      "port": "5173"
+    },
+    {
+      "path": "/src/locales/en/knowledge.json",
+      "method": "GET",
+      "port": "5173"
+    },
+    {
+      "path": "/src/locales/en/architecture.json",
+      "method": "GET",
+      "port": "5173"
+    },
+    {
+      "path": "/src/locales/en/docs.json",
+      "method": "GET",
+      "port": "5173"
+    },
+    {
+      "path": "/src/locales/en/knowledgeEntities.json",
+      "method": "GET",
+      "port": "5173"
+    },
+    {
+      "path": "/src/locales/en/home.json",
+      "method": "GET",
+      "port": "5173"
+    },
+    {
+      "path": "/src/locales/en/board.json",
+      "method": "GET",
+      "port": "5173"
+    },
+    {
+      "path": "/src/locales/zh-TW/common.json",
+      "method": "GET",
+      "port": "5173"
+    },
+    {
+      "path": "/src/locales/zh-TW/knowledge.json",
+      "method": "GET",
+      "port": "5173"
+    },
+    {
+      "path": "/src/locales/zh-TW/architecture.json",
+      "method": "GET",
+      "port": "5173"
+    },
+    {
+      "path": "/src/locales/zh-TW/docs.json",
+      "method": "GET",
+      "port": "5173"
+    },
+    {
+      "path": "/src/locales/zh-TW/knowledgeEntities.json",
+      "method": "GET",
+      "port": "5173"
+    },
+    {
+      "path": "/src/locales/zh-TW/home.json",
+      "method": "GET",
+      "port": "5173"
+    },
+    {
+      "path": "/src/locales/zh-TW/board.json",
+      "method": "GET",
+      "port": "5173"
+    },
+    {
+      "path": "/src/i18n/locales.ts",
+      "method": "GET",
+      "port": "5173"
+    },
+    {
+      "path": "/node_modules/.vite/deps/react-router-dom.js",
+      "method": "GET",
+      "port": "5173"
+    },
+    {
+      "path": "/src/features/search/SearchShortcut.tsx",
+      "method": "GET",
+      "port": "5173"
+    },
+    {
+      "path": "/node_modules/vite/dist/client/env.mjs",
+      "method": "GET",
+      "port": "5173"
+    },
+    {
+      "path": "/src/features/settings/ProviderKeysPage.tsx",
+      "method": "GET",
+      "port": "5173"
+    },
+    {
+      "path": "/sai.svg",
+      "method": "GET",
+      "port": "5173"
+    },
+    {
+      "path": "/src/i18n/LanguageSwitcher.tsx",
+      "method": "GET",
+      "port": "5173"
+    },
+    {
+      "path": "/src/lib/runtimeApi.ts",
+      "method": "GET",
+      "port": "5173"
+    },
+    {
+      "path": "/src/features/settings/ProviderControl.tsx",
+      "method": "GET",
+      "port": "5173"
+    },
+    {
+      "path": "/src/features/settings/RuntimeControl.tsx",
+      "method": "GET",
+      "port": "5173"
+    },
+    {
+      "path": "/src/components/SaiSurfaceShell.tsx",
+      "method": "GET",
+      "port": "5173"
+    },
+    {
+      "path": "/src/features/settings/settingsCopy.ts",
+      "method": "GET",
+      "port": "5173"
+    },
+    {
+      "path": "/src/features/settings/settings.css",
+      "method": "GET",
+      "port": "5173"
+    },
+    {
+      "path": "/src/features/settings/premium-settings.css",
+      "method": "GET",
+      "port": "5173"
+    },
+    {
+      "path": "/src/i18n/LanguageSwitcher.css",
+      "method": "GET",
+      "port": "5173"
+    },
+    {
+      "path": "/src/features/settings/useDialogFocus.ts",
+      "method": "GET",
+      "port": "5173"
+    },
+    {
+      "path": "/src/features/settings/calmUx.ts",
+      "method": "GET",
+      "port": "5173"
+    },
+    {
+      "path": "/src/features/settings/ModelPicker.tsx",
+      "method": "GET",
+      "port": "5173"
+    },
+    {
+      "path": "/src/features/settings/statusLanguage.ts",
+      "method": "GET",
+      "port": "5173"
+    },
+    {
+      "path": "/src/lib/runtimeConnection.ts",
+      "method": "GET",
+      "port": "5173"
+    },
+    {
+      "path": "/node_modules/.vite/deps/lucide-react.js",
+      "method": "GET",
+      "port": "5173"
+    },
+    {
+      "path": "/src/design/tokens.css",
+      "method": "GET",
+      "port": "5173"
+    },
+    {
+      "path": "/src/components/surface-shell.css",
+      "method": "GET",
+      "port": "5173"
+    },
+    {
+      "path": "/src/features/settings/model-picker.css",
+      "method": "GET",
+      "port": "5173"
+    },
+    {
+      "path": "/src/features/home/attachments/model.ts",
+      "method": "GET",
+      "port": "5173"
+    },
+    {
+      "path": "/v1/settings/read-now",
+      "method": "GET",
+      "port": "8799"
+    },
+    {
+      "path": "/v1/settings/research-search",
+      "method": "GET",
+      "port": "8799"
+    },
+    {
+      "path": "/v1/settings/read-now",
+      "method": "GET",
+      "port": "8799"
+    },
+    {
+      "path": "/v1/settings/research-search",
+      "method": "GET",
+      "port": "8799"
+    }
+  ],
+  "errors": [],
+  "ownedVitePid": 59948,
+  "failure": "Error: Native browser CORS reads actual Runtime settings\n    at check (C:\\Users\\Wade_TPE\\.codex\\worktrees\\sai-approved-ui-release\\Sai\\docs\\reports\\sai-release-001-20261013\\qa-native-runtime.cjs:7:101)\n    at C:\\Users\\Wade_TPE\\.codex\\worktrees\\sai-approved-ui-release\\Sai\\docs\\reports\\sai-release-001-20261013\\qa-native-runtime.cjs:22:530\n    at runNextTicks (node:internal/process/task_queues:64:5)\n    at process.processImmediate (node:internal/timers:452:9)\n    at process.callbackTrampoline (node:internal/async_hooks:130:17)",
+  "finalStatus": {
+    "closed": true
+  },
+  "scratchFiles": [
+    "config\\models.yaml"
+  ]
+}

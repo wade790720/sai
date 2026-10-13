@@ -1,5 +1,5 @@
 {
-  "last_updated": "2026-10-13T09:08:39+08:00",
+  "last_updated": "2026-10-13T16:00:56+08:00",
   "spec_version": "0.3",
   "phase": "Sai v0.1 — LIVING UNIVERSE v0.1. Mode: REAL-USAGE / CONTROLLED EXPANSION. LIVING-001 established the Personal Universe and a six-verb cognitive plane; LIVING-002A/002C connected Notion, YouTube and NotebookLM as sources, each ending at STAGING with honest provenance; LIVING-003 connects both ends. Sai now proposes Knowledge Candidates from completed conversations and from sources a human activated, writes them only through the plane, counts only what was actually written, recalls them in their own clearly-unconfirmed prompt block, and shows them in a live Personal Universe with human confirm/reject. KNOWLEDGE-TRUST-001 separated retrieval relevance from epistemic authority so stored/retrieved/confirmed/cited material is never phrased as more true than its actual metadata supports. WORLD-001A gave the runtime a fourth turn-level category (SELF, alongside KNOWLEDGE/DOMAIN_SIGNAL/TRANSIENT), extending the existing Personal Context store with a governed lifecycle and a new lightweight, non-promoting Domain Signal store, laying the semantic foundation batch-6's future Self Model would build on without itself being that Self Model. WORLD-001B turns those Domain Signals into a conservative, user-specific, PROVISIONAL-only DomainCandidate layer — still not a Galaxy, still not placed anywhere in the 3D Universe, still not auto-confirmed. WORLD-001C connects Self + Domain Candidates + Knowledge + external-source-grown Knowledge into one many-to-many graph (DomainPlacement) and a minimal, explicitly-provisional 3D projection — still not a Galaxy, still no auto-confirm, still off by default for real user data. WORLD-001D turns that backend into a governable product experience (confirm/reject/rename/attach/detach, all human-only, all stable-id-preserving) and, in the same pass, fixed a real user-reported scroll-stuck bug on /knowledge that predated this ticket. WORLD-001E is the WORLD-001 LIVE PASS release gate: world.enabled is now ON for the real user's workspace.local-default (config/sai.yaml), following a real-user pre-enable audit, a real bug fix (Domain Signals/Candidates/Placements were never actually persisted by the live server — see personal-world-live-enablement), the REQUIRED rename/alias regression fix, a real existing-context anti-duplication mechanism for Self/Domain extraction, a real mobile-viewport CSS overflow fix, and a new read-only GET /v1/world/debug diagnostic snapshot. WORLD-001E.1 closed a blocking dependency of that gate: a governed 重置 Personal World reset/snapshot/restore action (sai/runtime/world_reset.py; see personal-world-reset-recovery), letting the user safely restart Self/Domain formation without touching Knowledge/Sources/chat/config, found and fixed a real cross-store persist=False safety hazard along the way. WORLD-001E.2 closed the other blocking dependency: growth+world+domain formation/placement are no longer synchronous inside /v1/chat — a durable CognitionJob (sai/runtime/cognition_job.py) processed by a background CognitionWorker (sai/runtime/cognition_worker.py) now runs them after the answer is already back with the user (see personal-world-cognition-pipeline). Real measured result: answer latency dropped from ~40s median (the old fully-synchronous turn) to ~19s median (just the chat reply's own provider call) under the same degraded qwen-fallback conditions. WORLD-001 is Done/SUCCESS as Personal World FOUNDATION — batch-6's full layered Self Model (OBSERVED/DECLARED/ASPIRATIONAL) remains planned and is NOT this. Sai may evolve its cognitive state; it still has NO capability that reaches code, git, prompts, provider configuration, policy or deployment. Google Drive remains deferred.",
   "label": "IMPLEMENTATION STATE (not live runtime telemetry)",
@@ -775,6 +775,77 @@
         "implementation_commit": "779d840bbea996511c916a934e7117920aa4a212",
         "evidence": "docs/reports/sai-ux006-20261013/evidence/publication-remote-proof.json"
       }
+    },
+    "premium_docs007": {
+      "status": "Review",
+      "implementation": "VERIFIED_UI_PRESENTATION",
+      "scope": "UI/navigation/ephemeral reading context only",
+      "internal_ux_score": 88.1,
+      "owner_product_pass": true,
+      "chief_final_pass": false,
+      "report": "docs/reports/sai-ux007-008-20261013/007-executor-report.md",
+      "evidence": "docs/reports/sai-ux007-008-20261013/evidence/007-gate/qa-results.json",
+      "limits": [
+        "API response scenarios are explicitly MOCK; mobile browser emulation; no physical-phone/screen-reader certification",
+        "Original Chinese canonical prose remains original language in English Docs UI"
+      ]
+    },
+    "docs_alignment_followup": {
+      "status": "Review",
+      "implementation": "VERIFIED_UI_FIX",
+      "change": "Remove redundant reading-guide context row; nested docs-view uses shell padding once so Architecture/Progress align with landing",
+      "verification": "44 targeted browser checks +178 reading regressions, zh-TW/en desktop/mobile, API MOCK",
+      "original_architecture_graph_and_statuses": "unchanged",
+      "owner_product_pass": true,
+      "evidence": "docs/reports/sai-ux007-008-20261013/evidence/docs-alignment/result.json"
+    },
+    "docs_settings_consistency_followup": {
+      "status": "Review",
+      "implementation": "VERIFIED_UI_FIX",
+      "change": "Settings adopts Docs frame, tabs and heading geometry; existing Sai semantic graph palette; redundant reading guide absent on architecture/state",
+      "verification": "192 actual SPA browser checks +178 Docs +180 Settings regressions; zh-TW/en,desktop/mobile emulation,keyboard,reduced-motion; API MOCK",
+      "independent_finish": "ship at corrective consistency scope",
+      "known_limit": "Inherited mobile architecture minZoom/fitView clipping unchanged",
+      "owner_product_pass": true,
+      "evidence": "docs/reports/sai-ux007-008-20261013/evidence/docs-settings-consistency/result.json"
+    },
+    "shared_frame_regression": {
+      "status": "Review",
+      "implementation": "VERIFIED_UI_FIX",
+      "trigger": "Owner screenshots: navigation compresses rail/dock",
+      "root_cause": "Lazy routes re-imported base home.css after cached homeUx.css",
+      "fix": "Global ordered stylesheet ownership; narrow language-selector specificity preserves existing values",
+      "verification": "Dev and production: 1790/1440/390, zh-TW/en, Home -> Knowledge -> Docs -> Settings -> Home;30 steps each PASS",
+      "evidence": "docs/reports/sai-ux007-008-20261013/evidence/route-frame-final-production/result.json",
+      "independent_review": "ship, named frame correction only",
+      "owner_product_pass": true,
+      "chief_final_pass": false
+    },
+    "premium_settings008": {
+      "status": "Review",
+      "implementation": "VERIFIED_UI_PRESENTATION",
+      "scope": "Settings UI only; original API/permission/key storage contracts retained",
+      "internal_ux_score": 90.0,
+      "owner_product_pass": true,
+      "chief_final_pass": false,
+      "report": "docs/reports/sai-ux007-008-20261013/008-executor-report.md",
+      "evidence": "docs/reports/sai-ux007-008-20261013/evidence/008-gate/qa-results.json",
+      "limits": [
+        "API response scenarios are explicitly MOCK; mobile browser emulation; no physical-phone/screen-reader certification",
+        "Real Runtime lifecycle separately checked in guarded scratch root; no real provider or Owner Runtime used"
+      ]
+    },
+    "release001": {
+      "status": "Blocked",
+      "result": "PARTIAL",
+      "owner_ui_integration_authorized": true,
+      "published": false,
+      "new_commits": 0,
+      "main_unchanged": "52f45eaafa20f6d20be1023e279a02242436477c",
+      "blocking": "B-DOCS-001: original Markdown .md link opens missing Handbook route in four independent browser contexts",
+      "native_runtime_gate": "PARTIAL: real browser CORS and two persisted settings saves passed; restart ACK false at900ms and remaining lifecycle unverified",
+      "report": "docs/reports/sai-release-001-20261013/EXECUTOR_REPORT.md",
+      "chief_architect_final_pass": false
     }
   },
   "models": {

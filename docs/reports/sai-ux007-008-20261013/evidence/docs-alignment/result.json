@@ -1,0 +1,207 @@
+{
+  "pass": true,
+  "checks": 44,
+  "scope": "Actual Edge, API MOCK, mobile emulation, reduced motion; original architecture data retained",
+  "scenarios": [
+    {
+      "width": 1191,
+      "locale": "zh-TW",
+      "checks": [
+        {
+          "name": "How it works heading shares Understand Sai left edge",
+          "pass": true
+        },
+        {
+          "name": "Inherited extra docs-view padding removed",
+          "pass": true
+        },
+        {
+          "name": "Redundant reading guide context row removed",
+          "pass": true
+        },
+        {
+          "name": "Tabs remain available",
+          "pass": true
+        },
+        {
+          "name": "Graph/source modes remain operable",
+          "pass": true
+        },
+        {
+          "name": "SPEC selected",
+          "pass": true
+        },
+        {
+          "name": "Recorded implementation mode retained",
+          "pass": true
+        },
+        {
+          "name": "No horizontal page overflow",
+          "pass": true
+        },
+        {
+          "name": "Keyboard top tab replaces redundant back navigation",
+          "pass": true
+        },
+        {
+          "name": "Progress also shares left edge",
+          "pass": true
+        },
+        {
+          "name": "Browser Back remains functional",
+          "pass": true
+        }
+      ]
+    },
+    {
+      "width": 1191,
+      "locale": "en",
+      "checks": [
+        {
+          "name": "How it works heading shares Understand Sai left edge",
+          "pass": true
+        },
+        {
+          "name": "Inherited extra docs-view padding removed",
+          "pass": true
+        },
+        {
+          "name": "Redundant reading guide context row removed",
+          "pass": true
+        },
+        {
+          "name": "Tabs remain available",
+          "pass": true
+        },
+        {
+          "name": "Graph/source modes remain operable",
+          "pass": true
+        },
+        {
+          "name": "SPEC selected",
+          "pass": true
+        },
+        {
+          "name": "Recorded implementation mode retained",
+          "pass": true
+        },
+        {
+          "name": "No horizontal page overflow",
+          "pass": true
+        },
+        {
+          "name": "Keyboard top tab replaces redundant back navigation",
+          "pass": true
+        },
+        {
+          "name": "Progress also shares left edge",
+          "pass": true
+        },
+        {
+          "name": "Browser Back remains functional",
+          "pass": true
+        }
+      ]
+    },
+    {
+      "width": 390,
+      "locale": "zh-TW",
+      "checks": [
+        {
+          "name": "How it works heading shares Understand Sai left edge",
+          "pass": true
+        },
+        {
+          "name": "Inherited extra docs-view padding removed",
+          "pass": true
+        },
+        {
+          "name": "Redundant reading guide context row removed",
+          "pass": true
+        },
+        {
+          "name": "Tabs remain available",
+          "pass": true
+        },
+        {
+          "name": "Graph/source modes remain operable",
+          "pass": true
+        },
+        {
+          "name": "SPEC selected",
+          "pass": true
+        },
+        {
+          "name": "Recorded implementation mode retained",
+          "pass": true
+        },
+        {
+          "name": "No horizontal page overflow",
+          "pass": true
+        },
+        {
+          "name": "Keyboard top tab replaces redundant back navigation",
+          "pass": true
+        },
+        {
+          "name": "Progress also shares left edge",
+          "pass": true
+        },
+        {
+          "name": "Browser Back remains functional",
+          "pass": true
+        }
+      ]
+    },
+    {
+      "width": 390,
+      "locale": "en",
+      "checks": [
+        {
+          "name": "How it works heading shares Understand Sai left edge",
+          "pass": true
+        },
+        {
+          "name": "Inherited extra docs-view padding removed",
+          "pass": true
+        },
+        {
+          "name": "Redundant reading guide context row removed",
+          "pass": true
+        },
+        {
+          "name": "Tabs remain available",
+          "pass": true
+        },
+        {
+          "name": "Graph/source modes remain operable",
+          "pass": true
+        },
+        {
+          "name": "SPEC selected",
+          "pass": true
+        },
+        {
+          "name": "Recorded implementation mode retained",
+          "pass": true
+        },
+        {
+          "name": "No horizontal page overflow",
+          "pass": true
+        },
+        {
+          "name": "Keyboard top tab replaces redundant back navigation",
+          "pass": true
+        },
+        {
+          "name": "Progress also shares left edge",
+          "pass": true
+        },
+        {
+          "name": "Browser Back remains functional",
+          "pass": true
+        }
+      ]
+    }
+  ]
+}

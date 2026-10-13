@@ -1,0 +1,11 @@
+{
+  "providers": {},
+  "read_now": {
+    "youtube_model_transcript": false
+  },
+  "research_search": {
+    "workspaces": {
+      "workspace.local-default": true
+    }
+  }
+}

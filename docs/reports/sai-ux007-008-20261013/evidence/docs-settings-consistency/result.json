@@ -1,0 +1,1579 @@
+{
+  "pass": true,
+  "checks": 192,
+  "scope": "Actual Edge SPA, API MOCK; mobile viewport emulation, zh-TW/en, keyboard, reduced-motion",
+  "scenarios": [
+    {
+      "width": 1191,
+      "locale": "zh-TW",
+      "checks": [
+        {
+          "name": "layout.x matches Docs",
+          "pass": true
+        },
+        {
+          "name": "layout.width matches Docs",
+          "pass": true
+        },
+        {
+          "name": "layout.padding matches Docs",
+          "pass": true
+        },
+        {
+          "name": "tabs.x matches Docs",
+          "pass": true
+        },
+        {
+          "name": "tabs.y matches Docs",
+          "pass": true
+        },
+        {
+          "name": "tabs.height matches Docs",
+          "pass": true
+        },
+        {
+          "name": "tab.y matches Docs",
+          "pass": true
+        },
+        {
+          "name": "tab.height matches Docs",
+          "pass": true
+        },
+        {
+          "name": "tab.font matches Docs",
+          "pass": true
+        },
+        {
+          "name": "tab.radius matches Docs",
+          "pass": true
+        },
+        {
+          "name": "tab.bg matches Docs",
+          "pass": true
+        },
+        {
+          "name": "tab.padding matches Docs",
+          "pass": true
+        },
+        {
+          "name": "h1.x matches Docs",
+          "pass": true
+        },
+        {
+          "name": "h1.y matches Docs",
+          "pass": true
+        },
+        {
+          "name": "h1.font matches Docs",
+          "pass": true
+        },
+        {
+          "name": "h1.line matches Docs",
+          "pass": true
+        },
+        {
+          "name": "h1.weight matches Docs",
+          "pass": true
+        },
+        {
+          "name": "rail.x matches Docs",
+          "pass": true
+        },
+        {
+          "name": "rail.width matches Docs",
+          "pass": true
+        },
+        {
+          "name": "No horizontal page overflow",
+          "pass": true
+        },
+        {
+          "name": "Settings keyboard navigation retained",
+          "pass": true
+        },
+        {
+          "name": "Settings section tab top stays fixed",
+          "pass": true
+        },
+        {
+          "name": "Return to Docs keeps tab geometry",
+          "pass": true
+        },
+        {
+          "name": "Architecture reading-guide row absent",
+          "pass": true
+        },
+        {
+          "name": "All original graph nodes retained",
+          "pass": true
+        },
+        {
+          "name": "All original graph relationships retained",
+          "pass": true
+        },
+        {
+          "name": "Unselected node labels fully visible",
+          "pass": true
+        },
+        {
+          "name": "Selected node uses Sai cognition color",
+          "pass": true
+        },
+        {
+          "name": "Source disclosure keyboard-operable",
+          "pass": true
+        },
+        {
+          "name": "Source disclosure escape closes",
+          "pass": true
+        },
+        {
+          "name": "Progress reading-guide row absent",
+          "pass": true
+        },
+        {
+          "name": "Reduced-motion transitions disabled",
+          "pass": true
+        }
+      ],
+      "measurements": [
+        {
+          "route": "docs",
+          "layout": {
+            "x": 72,
+            "y": 64,
+            "width": 1109,
+            "height": 907.234375,
+            "font": "15px",
+            "radius": "0px",
+            "bg": "rgba(0, 0, 0, 0)",
+            "padding": "26px 40px 56px",
+            "line": "25.5px",
+            "weight": "400"
+          },
+          "tabs": {
+            "x": 112,
+            "y": 90,
+            "width": 1029,
+            "height": 57,
+            "font": "15px",
+            "radius": "0px",
+            "bg": "rgba(0, 0, 0, 0)",
+            "padding": "0px 0px 12px",
+            "line": "25.5px",
+            "weight": "400"
+          },
+          "tab": {
+            "x": 112,
+            "y": 90,
+            "width": 71.171875,
+            "height": 44,
+            "font": "13px",
+            "radius": "8px",
+            "bg": "color(srgb 0.607843 0.54902 1 / 0.12)",
+            "padding": "10px 12px",
+            "line": "22.1px",
+            "weight": "400"
+          },
+          "h1": {
+            "x": 112,
+            "y": 185,
+            "width": 800,
+            "height": 44.796875,
+            "font": "32px",
+            "radius": "0px",
+            "bg": "rgba(0, 0, 0, 0)",
+            "padding": "0px",
+            "line": "44.8px",
+            "weight": "500"
+          },
+          "rail": {
+            "x": 0,
+            "y": 0,
+            "width": 72,
+            "height": 992,
+            "font": "16px",
+            "radius": "0px",
+            "bg": "rgba(0, 0, 0, 0)",
+            "padding": "22px 0px 14px",
+            "line": "24px",
+            "weight": "400"
+          }
+        },
+        {
+          "route": "settings",
+          "layout": {
+            "x": 72,
+            "y": 64,
+            "width": 1109,
+            "height": 928,
+            "font": "15px",
+            "radius": "0px",
+            "bg": "rgba(0, 0, 0, 0)",
+            "padding": "26px 40px 56px",
+            "line": "25.5px",
+            "weight": "400"
+          },
+          "tabs": {
+            "x": 112,
+            "y": 90,
+            "width": 1029,
+            "height": 57,
+            "font": "15px",
+            "radius": "0px",
+            "bg": "rgba(0, 0, 0, 0)",
+            "padding": "0px 0px 12px",
+            "line": "25.5px",
+            "weight": "400"
+          },
+          "tab": {
+            "x": 112,
+            "y": 90,
+            "width": 50,
+            "height": 44,
+            "font": "13px",
+            "radius": "8px",
+            "bg": "color(srgb 0.607843 0.54902 1 / 0.12)",
+            "padding": "10px 12px",
+            "line": "22.1px",
+            "weight": "400"
+          },
+          "h1": {
+            "x": 112,
+            "y": 185,
+            "width": 1029,
+            "height": 44.796875,
+            "font": "32px",
+            "radius": "0px",
+            "bg": "rgba(0, 0, 0, 0)",
+            "padding": "0px",
+            "line": "44.8px",
+            "weight": "500"
+          },
+          "rail": {
+            "x": 0,
+            "y": 0,
+            "width": 72,
+            "height": 992,
+            "font": "16px",
+            "radius": "0px",
+            "bg": "rgba(0, 0, 0, 0)",
+            "padding": "22px 0px 14px",
+            "line": "24px",
+            "weight": "400"
+          }
+        }
+      ]
+    },
+    {
+      "width": 1191,
+      "locale": "en",
+      "checks": [
+        {
+          "name": "layout.x matches Docs",
+          "pass": true
+        },
+        {
+          "name": "layout.width matches Docs",
+          "pass": true
+        },
+        {
+          "name": "layout.padding matches Docs",
+          "pass": true
+        },
+        {
+          "name": "tabs.x matches Docs",
+          "pass": true
+        },
+        {
+          "name": "tabs.y matches Docs",
+          "pass": true
+        },
+        {
+          "name": "tabs.height matches Docs",
+          "pass": true
+        },
+        {
+          "name": "tab.y matches Docs",
+          "pass": true
+        },
+        {
+          "name": "tab.height matches Docs",
+          "pass": true
+        },
+        {
+          "name": "tab.font matches Docs",
+          "pass": true
+        },
+        {
+          "name": "tab.radius matches Docs",
+          "pass": true
+        },
+        {
+          "name": "tab.bg matches Docs",
+          "pass": true
+        },
+        {
+          "name": "tab.padding matches Docs",
+          "pass": true
+        },
+        {
+          "name": "h1.x matches Docs",
+          "pass": true
+        },
+        {
+          "name": "h1.y matches Docs",
+          "pass": true
+        },
+        {
+          "name": "h1.font matches Docs",
+          "pass": true
+        },
+        {
+          "name": "h1.line matches Docs",
+          "pass": true
+        },
+        {
+          "name": "h1.weight matches Docs",
+          "pass": true
+        },
+        {
+          "name": "rail.x matches Docs",
+          "pass": true
+        },
+        {
+          "name": "rail.width matches Docs",
+          "pass": true
+        },
+        {
+          "name": "No horizontal page overflow",
+          "pass": true
+        },
+        {
+          "name": "Settings keyboard navigation retained",
+          "pass": true
+        },
+        {
+          "name": "Settings section tab top stays fixed",
+          "pass": true
+        },
+        {
+          "name": "Return to Docs keeps tab geometry",
+          "pass": true
+        },
+        {
+          "name": "Architecture reading-guide row absent",
+          "pass": true
+        },
+        {
+          "name": "All original graph nodes retained",
+          "pass": true
+        },
+        {
+          "name": "All original graph relationships retained",
+          "pass": true
+        },
+        {
+          "name": "Unselected node labels fully visible",
+          "pass": true
+        },
+        {
+          "name": "Selected node uses Sai cognition color",
+          "pass": true
+        },
+        {
+          "name": "Source disclosure keyboard-operable",
+          "pass": true
+        },
+        {
+          "name": "Source disclosure escape closes",
+          "pass": true
+        },
+        {
+          "name": "Progress reading-guide row absent",
+          "pass": true
+        },
+        {
+          "name": "Reduced-motion transitions disabled",
+          "pass": true
+        }
+      ],
+      "measurements": [
+        {
+          "route": "docs",
+          "layout": {
+            "x": 72,
+            "y": 64,
+            "width": 1109,
+            "height": 907.234375,
+            "font": "15px",
+            "radius": "0px",
+            "bg": "rgba(0, 0, 0, 0)",
+            "padding": "26px 40px 56px",
+            "line": "25.5px",
+            "weight": "400"
+          },
+          "tabs": {
+            "x": 112,
+            "y": 90,
+            "width": 1029,
+            "height": 57,
+            "font": "15px",
+            "radius": "0px",
+            "bg": "rgba(0, 0, 0, 0)",
+            "padding": "0px 0px 12px",
+            "line": "25.5px",
+            "weight": "400"
+          },
+          "tab": {
+            "x": 112,
+            "y": 90,
+            "width": 117.109375,
+            "height": 44,
+            "font": "13px",
+            "radius": "8px",
+            "bg": "color(srgb 0.607843 0.54902 1 / 0.12)",
+            "padding": "10px 12px",
+            "line": "22.1px",
+            "weight": "400"
+          },
+          "h1": {
+            "x": 112,
+            "y": 185,
+            "width": 800,
+            "height": 44.796875,
+            "font": "32px",
+            "radius": "0px",
+            "bg": "rgba(0, 0, 0, 0)",
+            "padding": "0px",
+            "line": "44.8px",
+            "weight": "500"
+          },
+          "rail": {
+            "x": 0,
+            "y": 0,
+            "width": 72,
+            "height": 992,
+            "font": "16px",
+            "radius": "0px",
+            "bg": "rgba(0, 0, 0, 0)",
+            "padding": "22px 0px 14px",
+            "line": "24px",
+            "weight": "400"
+          }
+        },
+        {
+          "route": "settings",
+          "layout": {
+            "x": 72,
+            "y": 64,
+            "width": 1109,
+            "height": 1033.34375,
+            "font": "15px",
+            "radius": "0px",
+            "bg": "rgba(0, 0, 0, 0)",
+            "padding": "26px 40px 56px",
+            "line": "25.5px",
+            "weight": "400"
+          },
+          "tabs": {
+            "x": 112,
+            "y": 90,
+            "width": 1029,
+            "height": 57,
+            "font": "15px",
+            "radius": "0px",
+            "bg": "rgba(0, 0, 0, 0)",
+            "padding": "0px 0px 12px",
+            "line": "25.5px",
+            "weight": "400"
+          },
+          "tab": {
+            "x": 112,
+            "y": 90,
+            "width": 71.5,
+            "height": 44,
+            "font": "13px",
+            "radius": "8px",
+            "bg": "color(srgb 0.607843 0.54902 1 / 0.12)",
+            "padding": "10px 12px",
+            "line": "22.1px",
+            "weight": "400"
+          },
+          "h1": {
+            "x": 112,
+            "y": 185,
+            "width": 1029,
+            "height": 44.796875,
+            "font": "32px",
+            "radius": "0px",
+            "bg": "rgba(0, 0, 0, 0)",
+            "padding": "0px",
+            "line": "44.8px",
+            "weight": "500"
+          },
+          "rail": {
+            "x": 0,
+            "y": 0,
+            "width": 72,
+            "height": 992,
+            "font": "16px",
+            "radius": "0px",
+            "bg": "rgba(0, 0, 0, 0)",
+            "padding": "22px 0px 14px",
+            "line": "24px",
+            "weight": "400"
+          }
+        }
+      ]
+    },
+    {
+      "width": 1440,
+      "locale": "zh-TW",
+      "checks": [
+        {
+          "name": "layout.x matches Docs",
+          "pass": true
+        },
+        {
+          "name": "layout.width matches Docs",
+          "pass": true
+        },
+        {
+          "name": "layout.padding matches Docs",
+          "pass": true
+        },
+        {
+          "name": "tabs.x matches Docs",
+          "pass": true
+        },
+        {
+          "name": "tabs.y matches Docs",
+          "pass": true
+        },
+        {
+          "name": "tabs.height matches Docs",
+          "pass": true
+        },
+        {
+          "name": "tab.y matches Docs",
+          "pass": true
+        },
+        {
+          "name": "tab.height matches Docs",
+          "pass": true
+        },
+        {
+          "name": "tab.font matches Docs",
+          "pass": true
+        },
+        {
+          "name": "tab.radius matches Docs",
+          "pass": true
+        },
+        {
+          "name": "tab.bg matches Docs",
+          "pass": true
+        },
+        {
+          "name": "tab.padding matches Docs",
+          "pass": true
+        },
+        {
+          "name": "h1.x matches Docs",
+          "pass": true
+        },
+        {
+          "name": "h1.y matches Docs",
+          "pass": true
+        },
+        {
+          "name": "h1.font matches Docs",
+          "pass": true
+        },
+        {
+          "name": "h1.line matches Docs",
+          "pass": true
+        },
+        {
+          "name": "h1.weight matches Docs",
+          "pass": true
+        },
+        {
+          "name": "rail.x matches Docs",
+          "pass": true
+        },
+        {
+          "name": "rail.width matches Docs",
+          "pass": true
+        },
+        {
+          "name": "No horizontal page overflow",
+          "pass": true
+        },
+        {
+          "name": "Settings keyboard navigation retained",
+          "pass": true
+        },
+        {
+          "name": "Settings section tab top stays fixed",
+          "pass": true
+        },
+        {
+          "name": "Return to Docs keeps tab geometry",
+          "pass": true
+        },
+        {
+          "name": "Architecture reading-guide row absent",
+          "pass": true
+        },
+        {
+          "name": "All original graph nodes retained",
+          "pass": true
+        },
+        {
+          "name": "All original graph relationships retained",
+          "pass": true
+        },
+        {
+          "name": "Unselected node labels fully visible",
+          "pass": true
+        },
+        {
+          "name": "Selected node uses Sai cognition color",
+          "pass": true
+        },
+        {
+          "name": "Source disclosure keyboard-operable",
+          "pass": true
+        },
+        {
+          "name": "Source disclosure escape closes",
+          "pass": true
+        },
+        {
+          "name": "Progress reading-guide row absent",
+          "pass": true
+        },
+        {
+          "name": "Reduced-motion transitions disabled",
+          "pass": true
+        }
+      ],
+      "measurements": [
+        {
+          "route": "docs",
+          "layout": {
+            "x": 171,
+            "y": 64,
+            "width": 1160,
+            "height": 907.234375,
+            "font": "15px",
+            "radius": "0px",
+            "bg": "rgba(0, 0, 0, 0)",
+            "padding": "26px 40px 56px",
+            "line": "25.5px",
+            "weight": "400"
+          },
+          "tabs": {
+            "x": 211,
+            "y": 90,
+            "width": 1080,
+            "height": 57,
+            "font": "15px",
+            "radius": "0px",
+            "bg": "rgba(0, 0, 0, 0)",
+            "padding": "0px 0px 12px",
+            "line": "25.5px",
+            "weight": "400"
+          },
+          "tab": {
+            "x": 211,
+            "y": 90,
+            "width": 71.171875,
+            "height": 44,
+            "font": "13px",
+            "radius": "8px",
+            "bg": "color(srgb 0.607843 0.54902 1 / 0.12)",
+            "padding": "10px 12px",
+            "line": "22.1px",
+            "weight": "400"
+          },
+          "h1": {
+            "x": 211,
+            "y": 185,
+            "width": 800,
+            "height": 44.796875,
+            "font": "32px",
+            "radius": "0px",
+            "bg": "rgba(0, 0, 0, 0)",
+            "padding": "0px",
+            "line": "44.8px",
+            "weight": "500"
+          },
+          "rail": {
+            "x": 0,
+            "y": 0,
+            "width": 72,
+            "height": 992,
+            "font": "16px",
+            "radius": "0px",
+            "bg": "rgba(0, 0, 0, 0)",
+            "padding": "22px 0px 14px",
+            "line": "24px",
+            "weight": "400"
+          }
+        },
+        {
+          "route": "settings",
+          "layout": {
+            "x": 171,
+            "y": 64,
+            "width": 1160,
+            "height": 928,
+            "font": "15px",
+            "radius": "0px",
+            "bg": "rgba(0, 0, 0, 0)",
+            "padding": "26px 40px 56px",
+            "line": "25.5px",
+            "weight": "400"
+          },
+          "tabs": {
+            "x": 211,
+            "y": 90,
+            "width": 1080,
+            "height": 57,
+            "font": "15px",
+            "radius": "0px",
+            "bg": "rgba(0, 0, 0, 0)",
+            "padding": "0px 0px 12px",
+            "line": "25.5px",
+            "weight": "400"
+          },
+          "tab": {
+            "x": 211,
+            "y": 90,
+            "width": 50,
+            "height": 44,
+            "font": "13px",
+            "radius": "8px",
+            "bg": "color(srgb 0.607843 0.54902 1 / 0.12)",
+            "padding": "10px 12px",
+            "line": "22.1px",
+            "weight": "400"
+          },
+          "h1": {
+            "x": 211,
+            "y": 185,
+            "width": 1080,
+            "height": 44.796875,
+            "font": "32px",
+            "radius": "0px",
+            "bg": "rgba(0, 0, 0, 0)",
+            "padding": "0px",
+            "line": "44.8px",
+            "weight": "500"
+          },
+          "rail": {
+            "x": 0,
+            "y": 0,
+            "width": 72,
+            "height": 992,
+            "font": "16px",
+            "radius": "0px",
+            "bg": "rgba(0, 0, 0, 0)",
+            "padding": "22px 0px 14px",
+            "line": "24px",
+            "weight": "400"
+          }
+        }
+      ]
+    },
+    {
+      "width": 1440,
+      "locale": "en",
+      "checks": [
+        {
+          "name": "layout.x matches Docs",
+          "pass": true
+        },
+        {
+          "name": "layout.width matches Docs",
+          "pass": true
+        },
+        {
+          "name": "layout.padding matches Docs",
+          "pass": true
+        },
+        {
+          "name": "tabs.x matches Docs",
+          "pass": true
+        },
+        {
+          "name": "tabs.y matches Docs",
+          "pass": true
+        },
+        {
+          "name": "tabs.height matches Docs",
+          "pass": true
+        },
+        {
+          "name": "tab.y matches Docs",
+          "pass": true
+        },
+        {
+          "name": "tab.height matches Docs",
+          "pass": true
+        },
+        {
+          "name": "tab.font matches Docs",
+          "pass": true
+        },
+        {
+          "name": "tab.radius matches Docs",
+          "pass": true
+        },
+        {
+          "name": "tab.bg matches Docs",
+          "pass": true
+        },
+        {
+          "name": "tab.padding matches Docs",
+          "pass": true
+        },
+        {
+          "name": "h1.x matches Docs",
+          "pass": true
+        },
+        {
+          "name": "h1.y matches Docs",
+          "pass": true
+        },
+        {
+          "name": "h1.font matches Docs",
+          "pass": true
+        },
+        {
+          "name": "h1.line matches Docs",
+          "pass": true
+        },
+        {
+          "name": "h1.weight matches Docs",
+          "pass": true
+        },
+        {
+          "name": "rail.x matches Docs",
+          "pass": true
+        },
+        {
+          "name": "rail.width matches Docs",
+          "pass": true
+        },
+        {
+          "name": "No horizontal page overflow",
+          "pass": true
+        },
+        {
+          "name": "Settings keyboard navigation retained",
+          "pass": true
+        },
+        {
+          "name": "Settings section tab top stays fixed",
+          "pass": true
+        },
+        {
+          "name": "Return to Docs keeps tab geometry",
+          "pass": true
+        },
+        {
+          "name": "Architecture reading-guide row absent",
+          "pass": true
+        },
+        {
+          "name": "All original graph nodes retained",
+          "pass": true
+        },
+        {
+          "name": "All original graph relationships retained",
+          "pass": true
+        },
+        {
+          "name": "Unselected node labels fully visible",
+          "pass": true
+        },
+        {
+          "name": "Selected node uses Sai cognition color",
+          "pass": true
+        },
+        {
+          "name": "Source disclosure keyboard-operable",
+          "pass": true
+        },
+        {
+          "name": "Source disclosure escape closes",
+          "pass": true
+        },
+        {
+          "name": "Progress reading-guide row absent",
+          "pass": true
+        },
+        {
+          "name": "Reduced-motion transitions disabled",
+          "pass": true
+        }
+      ],
+      "measurements": [
+        {
+          "route": "docs",
+          "layout": {
+            "x": 171,
+            "y": 64,
+            "width": 1160,
+            "height": 907.234375,
+            "font": "15px",
+            "radius": "0px",
+            "bg": "rgba(0, 0, 0, 0)",
+            "padding": "26px 40px 56px",
+            "line": "25.5px",
+            "weight": "400"
+          },
+          "tabs": {
+            "x": 211,
+            "y": 90,
+            "width": 1080,
+            "height": 57,
+            "font": "15px",
+            "radius": "0px",
+            "bg": "rgba(0, 0, 0, 0)",
+            "padding": "0px 0px 12px",
+            "line": "25.5px",
+            "weight": "400"
+          },
+          "tab": {
+            "x": 211,
+            "y": 90,
+            "width": 117.109375,
+            "height": 44,
+            "font": "13px",
+            "radius": "8px",
+            "bg": "color(srgb 0.607843 0.54902 1 / 0.12)",
+            "padding": "10px 12px",
+            "line": "22.1px",
+            "weight": "400"
+          },
+          "h1": {
+            "x": 211,
+            "y": 185,
+            "width": 800,
+            "height": 44.796875,
+            "font": "32px",
+            "radius": "0px",
+            "bg": "rgba(0, 0, 0, 0)",
+            "padding": "0px",
+            "line": "44.8px",
+            "weight": "500"
+          },
+          "rail": {
+            "x": 0,
+            "y": 0,
+            "width": 72,
+            "height": 992,
+            "font": "16px",
+            "radius": "0px",
+            "bg": "rgba(0, 0, 0, 0)",
+            "padding": "22px 0px 14px",
+            "line": "24px",
+            "weight": "400"
+          }
+        },
+        {
+          "route": "settings",
+          "layout": {
+            "x": 171,
+            "y": 64,
+            "width": 1160,
+            "height": 928,
+            "font": "15px",
+            "radius": "0px",
+            "bg": "rgba(0, 0, 0, 0)",
+            "padding": "26px 40px 56px",
+            "line": "25.5px",
+            "weight": "400"
+          },
+          "tabs": {
+            "x": 211,
+            "y": 90,
+            "width": 1080,
+            "height": 57,
+            "font": "15px",
+            "radius": "0px",
+            "bg": "rgba(0, 0, 0, 0)",
+            "padding": "0px 0px 12px",
+            "line": "25.5px",
+            "weight": "400"
+          },
+          "tab": {
+            "x": 211,
+            "y": 90,
+            "width": 71.5,
+            "height": 44,
+            "font": "13px",
+            "radius": "8px",
+            "bg": "color(srgb 0.607843 0.54902 1 / 0.12)",
+            "padding": "10px 12px",
+            "line": "22.1px",
+            "weight": "400"
+          },
+          "h1": {
+            "x": 211,
+            "y": 185,
+            "width": 1080,
+            "height": 44.796875,
+            "font": "32px",
+            "radius": "0px",
+            "bg": "rgba(0, 0, 0, 0)",
+            "padding": "0px",
+            "line": "44.8px",
+            "weight": "500"
+          },
+          "rail": {
+            "x": 0,
+            "y": 0,
+            "width": 72,
+            "height": 992,
+            "font": "16px",
+            "radius": "0px",
+            "bg": "rgba(0, 0, 0, 0)",
+            "padding": "22px 0px 14px",
+            "line": "24px",
+            "weight": "400"
+          }
+        }
+      ]
+    },
+    {
+      "width": 390,
+      "locale": "zh-TW",
+      "checks": [
+        {
+          "name": "layout.x matches Docs",
+          "pass": true
+        },
+        {
+          "name": "layout.width matches Docs",
+          "pass": true
+        },
+        {
+          "name": "layout.padding matches Docs",
+          "pass": true
+        },
+        {
+          "name": "tabs.x matches Docs",
+          "pass": true
+        },
+        {
+          "name": "tabs.y matches Docs",
+          "pass": true
+        },
+        {
+          "name": "tabs.height matches Docs",
+          "pass": true
+        },
+        {
+          "name": "tab.y matches Docs",
+          "pass": true
+        },
+        {
+          "name": "tab.height matches Docs",
+          "pass": true
+        },
+        {
+          "name": "tab.font matches Docs",
+          "pass": true
+        },
+        {
+          "name": "tab.radius matches Docs",
+          "pass": true
+        },
+        {
+          "name": "tab.bg matches Docs",
+          "pass": true
+        },
+        {
+          "name": "tab.padding matches Docs",
+          "pass": true
+        },
+        {
+          "name": "h1.x matches Docs",
+          "pass": true
+        },
+        {
+          "name": "h1.y matches Docs",
+          "pass": true
+        },
+        {
+          "name": "h1.font matches Docs",
+          "pass": true
+        },
+        {
+          "name": "h1.line matches Docs",
+          "pass": true
+        },
+        {
+          "name": "h1.weight matches Docs",
+          "pass": true
+        },
+        {
+          "name": "rail.x matches Docs",
+          "pass": true
+        },
+        {
+          "name": "rail.width matches Docs",
+          "pass": true
+        },
+        {
+          "name": "No horizontal page overflow",
+          "pass": true
+        },
+        {
+          "name": "Settings keyboard navigation retained",
+          "pass": true
+        },
+        {
+          "name": "Settings section tab top stays fixed",
+          "pass": true
+        },
+        {
+          "name": "Return to Docs keeps tab geometry",
+          "pass": true
+        },
+        {
+          "name": "Architecture reading-guide row absent",
+          "pass": true
+        },
+        {
+          "name": "All original graph nodes retained",
+          "pass": true
+        },
+        {
+          "name": "All original graph relationships retained",
+          "pass": true
+        },
+        {
+          "name": "Unselected node labels fully visible",
+          "pass": true
+        },
+        {
+          "name": "Selected node uses Sai cognition color",
+          "pass": true
+        },
+        {
+          "name": "Source disclosure keyboard-operable",
+          "pass": true
+        },
+        {
+          "name": "Source disclosure escape closes",
+          "pass": true
+        },
+        {
+          "name": "Progress reading-guide row absent",
+          "pass": true
+        },
+        {
+          "name": "Reduced-motion transitions disabled",
+          "pass": true
+        }
+      ],
+      "measurements": [
+        {
+          "route": "docs",
+          "layout": {
+            "x": 0,
+            "y": 60,
+            "width": 380,
+            "height": 879.390625,
+            "font": "15px",
+            "radius": "0px",
+            "bg": "rgba(0, 0, 0, 0)",
+            "padding": "18px 20px 40px",
+            "line": "25.5px",
+            "weight": "400"
+          },
+          "tabs": {
+            "x": 20,
+            "y": 78,
+            "width": 340,
+            "height": 57,
+            "font": "15px",
+            "radius": "0px",
+            "bg": "rgba(0, 0, 0, 0)",
+            "padding": "0px 0px 12px",
+            "line": "25.5px",
+            "weight": "400"
+          },
+          "tab": {
+            "x": 20,
+            "y": 78,
+            "width": 55.546875,
+            "height": 44,
+            "font": "12px",
+            "radius": "8px",
+            "bg": "color(srgb 0.607843 0.54902 1 / 0.12)",
+            "padding": "10px 6px",
+            "line": "20.4px",
+            "weight": "400"
+          },
+          "h1": {
+            "x": 20,
+            "y": 165,
+            "width": 340,
+            "height": 39.1875,
+            "font": "28px",
+            "radius": "0px",
+            "bg": "rgba(0, 0, 0, 0)",
+            "padding": "0px",
+            "line": "39.2px",
+            "weight": "500"
+          },
+          "rail": {
+            "x": 0,
+            "y": 926,
+            "width": 390,
+            "height": 66,
+            "font": "16px",
+            "radius": "0px",
+            "bg": "rgb(14, 17, 23)",
+            "padding": "4px 10px 0px",
+            "line": "24px",
+            "weight": "400"
+          }
+        },
+        {
+          "route": "settings",
+          "layout": {
+            "x": 0,
+            "y": 60,
+            "width": 380,
+            "height": 1173.734375,
+            "font": "15px",
+            "radius": "0px",
+            "bg": "rgba(0, 0, 0, 0)",
+            "padding": "18px 20px 40px",
+            "line": "25.5px",
+            "weight": "400"
+          },
+          "tabs": {
+            "x": 20,
+            "y": 78,
+            "width": 340,
+            "height": 57,
+            "font": "15px",
+            "radius": "0px",
+            "bg": "rgba(0, 0, 0, 0)",
+            "padding": "0px 0px 12px",
+            "line": "25.5px",
+            "weight": "400"
+          },
+          "tab": {
+            "x": 20,
+            "y": 78,
+            "width": 36,
+            "height": 44,
+            "font": "12px",
+            "radius": "8px",
+            "bg": "color(srgb 0.607843 0.54902 1 / 0.12)",
+            "padding": "10px 6px",
+            "line": "20.4px",
+            "weight": "400"
+          },
+          "h1": {
+            "x": 20,
+            "y": 165,
+            "width": 340,
+            "height": 39.1875,
+            "font": "28px",
+            "radius": "0px",
+            "bg": "rgba(0, 0, 0, 0)",
+            "padding": "0px",
+            "line": "39.2px",
+            "weight": "500"
+          },
+          "rail": {
+            "x": 0,
+            "y": 926,
+            "width": 390,
+            "height": 66,
+            "font": "16px",
+            "radius": "0px",
+            "bg": "rgb(14, 17, 23)",
+            "padding": "4px 10px 0px",
+            "line": "24px",
+            "weight": "400"
+          }
+        }
+      ]
+    },
+    {
+      "width": 390,
+      "locale": "en",
+      "checks": [
+        {
+          "name": "layout.x matches Docs",
+          "pass": true
+        },
+        {
+          "name": "layout.width matches Docs",
+          "pass": true
+        },
+        {
+          "name": "layout.padding matches Docs",
+          "pass": true
+        },
+        {
+          "name": "tabs.x matches Docs",
+          "pass": true
+        },
+        {
+          "name": "tabs.y matches Docs",
+          "pass": true
+        },
+        {
+          "name": "tabs.height matches Docs",
+          "pass": true
+        },
+        {
+          "name": "tab.y matches Docs",
+          "pass": true
+        },
+        {
+          "name": "tab.height matches Docs",
+          "pass": true
+        },
+        {
+          "name": "tab.font matches Docs",
+          "pass": true
+        },
+        {
+          "name": "tab.radius matches Docs",
+          "pass": true
+        },
+        {
+          "name": "tab.bg matches Docs",
+          "pass": true
+        },
+        {
+          "name": "tab.padding matches Docs",
+          "pass": true
+        },
+        {
+          "name": "h1.x matches Docs",
+          "pass": true
+        },
+        {
+          "name": "h1.y matches Docs",
+          "pass": true
+        },
+        {
+          "name": "h1.font matches Docs",
+          "pass": true
+        },
+        {
+          "name": "h1.line matches Docs",
+          "pass": true
+        },
+        {
+          "name": "h1.weight matches Docs",
+          "pass": true
+        },
+        {
+          "name": "rail.x matches Docs",
+          "pass": true
+        },
+        {
+          "name": "rail.width matches Docs",
+          "pass": true
+        },
+        {
+          "name": "No horizontal page overflow",
+          "pass": true
+        },
+        {
+          "name": "Settings keyboard navigation retained",
+          "pass": true
+        },
+        {
+          "name": "Settings section tab top stays fixed",
+          "pass": true
+        },
+        {
+          "name": "Return to Docs keeps tab geometry",
+          "pass": true
+        },
+        {
+          "name": "Architecture reading-guide row absent",
+          "pass": true
+        },
+        {
+          "name": "All original graph nodes retained",
+          "pass": true
+        },
+        {
+          "name": "All original graph relationships retained",
+          "pass": true
+        },
+        {
+          "name": "Unselected node labels fully visible",
+          "pass": true
+        },
+        {
+          "name": "Selected node uses Sai cognition color",
+          "pass": true
+        },
+        {
+          "name": "Source disclosure keyboard-operable",
+          "pass": true
+        },
+        {
+          "name": "Source disclosure escape closes",
+          "pass": true
+        },
+        {
+          "name": "Progress reading-guide row absent",
+          "pass": true
+        },
+        {
+          "name": "Reduced-motion transitions disabled",
+          "pass": true
+        }
+      ],
+      "measurements": [
+        {
+          "route": "docs",
+          "layout": {
+            "x": 0,
+            "y": 60,
+            "width": 380,
+            "height": 1046.34375,
+            "font": "15px",
+            "radius": "0px",
+            "bg": "rgba(0, 0, 0, 0)",
+            "padding": "18px 20px 40px",
+            "line": "25.5px",
+            "weight": "400"
+          },
+          "tabs": {
+            "x": 20,
+            "y": 78,
+            "width": 340,
+            "height": 57,
+            "font": "15px",
+            "radius": "0px",
+            "bg": "rgba(0, 0, 0, 0)",
+            "padding": "0px 0px 12px",
+            "line": "25.5px",
+            "weight": "400"
+          },
+          "tab": {
+            "x": 20,
+            "y": 78,
+            "width": 97.953125,
+            "height": 44,
+            "font": "12px",
+            "radius": "8px",
+            "bg": "color(srgb 0.607843 0.54902 1 / 0.12)",
+            "padding": "10px 6px",
+            "line": "20.4px",
+            "weight": "400"
+          },
+          "h1": {
+            "x": 20,
+            "y": 165,
+            "width": 340,
+            "height": 78.375,
+            "font": "28px",
+            "radius": "0px",
+            "bg": "rgba(0, 0, 0, 0)",
+            "padding": "0px",
+            "line": "39.2px",
+            "weight": "500"
+          },
+          "rail": {
+            "x": 0,
+            "y": 926,
+            "width": 390,
+            "height": 66,
+            "font": "16px",
+            "radius": "0px",
+            "bg": "rgb(14, 17, 23)",
+            "padding": "4px 10px 0px",
+            "line": "24px",
+            "weight": "400"
+          }
+        },
+        {
+          "route": "settings",
+          "layout": {
+            "x": 0,
+            "y": 60,
+            "width": 380,
+            "height": 1314.078125,
+            "font": "15px",
+            "radius": "0px",
+            "bg": "rgba(0, 0, 0, 0)",
+            "padding": "18px 20px 40px",
+            "line": "25.5px",
+            "weight": "400"
+          },
+          "tabs": {
+            "x": 20,
+            "y": 78,
+            "width": 340,
+            "height": 57,
+            "font": "15px",
+            "radius": "0px",
+            "bg": "rgba(0, 0, 0, 0)",
+            "padding": "0px 0px 12px",
+            "line": "25.5px",
+            "weight": "400"
+          },
+          "tab": {
+            "x": 20,
+            "y": 78,
+            "width": 55.84375,
+            "height": 44,
+            "font": "12px",
+            "radius": "8px",
+            "bg": "color(srgb 0.607843 0.54902 1 / 0.12)",
+            "padding": "10px 6px",
+            "line": "20.4px",
+            "weight": "400"
+          },
+          "h1": {
+            "x": 20,
+            "y": 165,
+            "width": 340,
+            "height": 39.1875,
+            "font": "28px",
+            "radius": "0px",
+            "bg": "rgba(0, 0, 0, 0)",
+            "padding": "0px",
+            "line": "39.2px",
+            "weight": "500"
+          },
+          "rail": {
+            "x": 0,
+            "y": 926,
+            "width": 390,
+            "height": 66,
+            "font": "16px",
+            "radius": "0px",
+            "bg": "rgb(14, 17, 23)",
+            "padding": "4px 10px 0px",
+            "line": "24px",
+            "weight": "400"
+          }
+        }
+      ]
+    }
+  ]
+}

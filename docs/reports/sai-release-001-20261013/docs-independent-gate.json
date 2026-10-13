@@ -1,0 +1,99 @@
+{
+  "task": "SAI-UX-008-VERIFY-001",
+  "parent_release": "SAI-RELEASE-001",
+  "role": "fresh independent documentation reviewer",
+  "verdict": "BLOCKED",
+  "pass": false,
+  "chief_architect_finalpass": false,
+  "owner_approved_presentation_accepted": true,
+  "source_preservation": {
+    "pass": true,
+    "checks": 57,
+    "log_records": 179,
+    "original_document_bodies": 34
+  },
+  "primary_browser_suite": {
+    "pass": true,
+    "checks": 178,
+    "failed_checks": 0,
+    "contexts": 4
+  },
+  "supplemental_browser_suite": {
+    "checks": 8,
+    "passed": 4,
+    "failed": 4,
+    "focus_pass_contexts": 4,
+    "prose_link_failed_contexts": 4
+  },
+  "api": "EXPLICIT MOCK interception",
+  "browser": "Actual Microsoft Edge headless; mobile emulation",
+  "tested_paths": [
+    "/docs",
+    "/docs?layout=reference",
+    "/docs?view=system",
+    "/docs/handbook",
+    "/docs/handbook/what-is-sai",
+    "/docs/handbook/core-charter",
+    "/docs/handbook/why-sai-exists.md",
+    "/docs/architecture",
+    "/docs/spec",
+    "/docs/spec?source=1",
+    "/docs/decisions",
+    "/docs/decisions?source=1",
+    "/docs/state",
+    "/docs/state?source=1",
+    "/docs/development",
+    "/docs/development?source=1",
+    "/docs/learning",
+    "/docs/packages"
+  ],
+  "blockers": [
+    {
+      "id": "B-DOCS-001",
+      "severity": "P1",
+      "source": "docs/handbook/00-start-here/what-is-sai.md:66",
+      "implementation": "ui/src/features/docs/views/HandbookView.tsx ReactMarkdown default anchor renderer",
+      "href": "./why-sai-exists.md",
+      "actual_url": "http://127.0.0.1:5175/docs/handbook/why-sai-exists.md",
+      "expected_path": "/docs/handbook/why-sai-exists",
+      "actual_result": "Unavailable-document article",
+      "contexts": [
+        "en desktop",
+        "en mobile",
+        "zh-TW desktop",
+        "zh-TW mobile"
+      ],
+      "inherited": true,
+      "minimal_remediation": "Resolve relative Markdown targets using active page.path and existing handbook.pages path-to-id metadata in a route-aware anchor renderer; retain hashes and external links; preserve canonical prose."
+    }
+  ],
+  "nonblocking_followups": [
+    {
+      "id": "F-DOCS-GRAPH-001",
+      "finding": "Inherited mobilegraph minZoom0.55clips initial viewport nodes",
+      "main_before": "52f45ea",
+      "scope": "Separate graph UX followup; no palette-scope expansion"
+    },
+    {
+      "id": "F-DOCS-LABEL-001",
+      "finding": "Inherited LIVE detail wording remains ambiguous but explicit CURRENT_STATE and snapshot/not-live labels prevent material runtime claim",
+      "blocking": false
+    }
+  ],
+  "evidence": {
+    "primary": "evidence/docs-fresh-gate/qa-results.json",
+    "videos": [
+      "evidence/docs-fresh-gate/videos/desktop-zh-TW.webm",
+      "evidence/docs-fresh-gate/videos/mobile-zh-TW.webm",
+      "evidence/docs-fresh-gate/videos/desktop-en.webm",
+      "evidence/docs-fresh-gate/videos/mobile-en.webm"
+    ],
+    "supplemental": "evidence/docs-independent-supplement/results.json",
+    "source": "docs-source-preservation-independent.json"
+  },
+  "source_changed": false,
+  "git_mutated": false,
+  "known_qa_harness_failures": [
+    "Supplemental first attempts failed because copied fixture allowed5173instead of5175; fixture corrected inside evidencefolder before successful4contexts. Reporting guards and heading selector were narrowed in QA only. No app mutation."
+  ]
+}

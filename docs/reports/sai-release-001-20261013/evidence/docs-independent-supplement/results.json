@@ -1,0 +1,482 @@
+{
+  "task": "SAI-UX-008-VERIFY-001",
+  "api": "MOCK",
+  "results": [
+    {
+      "locale": "en",
+      "width": 1440,
+      "checks": [
+        {
+          "name": "entry moves focus to reading heading",
+          "pass": true
+        },
+        {
+          "name": "original prose relative document link reaches real article",
+          "pass": false
+        }
+      ],
+      "originalLinkHref": "./why-sai-exists.md",
+      "linkUrl": "http://127.0.0.1:5175/docs/handbook/why-sai-exists.md",
+      "linkText": "This document is unavailable. Choose an existing chapter from the contents.",
+      "graph": {
+        "canvas": {
+          "left": 211,
+          "right": 1291,
+          "width": 1080
+        },
+        "transform": "translate(39px, 43.0848px) scale(0.974659)",
+        "nodes": [
+          {
+            "id": "stage-sense",
+            "left": 251,
+            "right": 393.3001708984375,
+            "clipped": false
+          },
+          {
+            "id": "stage-model",
+            "left": 422.53997802734375,
+            "right": 564.8401489257812,
+            "clipped": false
+          },
+          {
+            "id": "stage-route",
+            "left": 594.0799560546875,
+            "right": 736.380126953125,
+            "clipped": false
+          },
+          {
+            "id": "stage-decide",
+            "left": 765.619873046875,
+            "right": 907.9200439453125,
+            "clipped": false
+          },
+          {
+            "id": "stage-act",
+            "left": 937.1598510742188,
+            "right": 1079.4599609375,
+            "clipped": false
+          },
+          {
+            "id": "stage-learn",
+            "left": 1108.69970703125,
+            "right": 1251,
+            "clipped": false
+          },
+          {
+            "id": "perception",
+            "left": 251,
+            "right": 393.3001708984375,
+            "clipped": false
+          },
+          {
+            "id": "world-state",
+            "left": 422.53997802734375,
+            "right": 564.8401489257812,
+            "clipped": false
+          },
+          {
+            "id": "universe-router",
+            "left": 594.0799560546875,
+            "right": 736.380126953125,
+            "clipped": false
+          },
+          {
+            "id": "universes",
+            "left": 594.0799560546875,
+            "right": 736.380126953125,
+            "clipped": false
+          },
+          {
+            "id": "decision-orchestrator",
+            "left": 765.619873046875,
+            "right": 907.9200439453125,
+            "clipped": false
+          },
+          {
+            "id": "interrupt-manager",
+            "left": 765.619873046875,
+            "right": 907.9200439453125,
+            "clipped": false
+          },
+          {
+            "id": "user",
+            "left": 937.1598510742188,
+            "right": 1079.4599609375,
+            "clipped": false
+          },
+          {
+            "id": "learning-engine",
+            "left": 1108.69970703125,
+            "right": 1251,
+            "clipped": false
+          },
+          {
+            "id": "memory-manager",
+            "left": 1108.69970703125,
+            "right": 1251,
+            "clipped": false
+          }
+        ]
+      },
+      "graphDetail": "World State\nVERIFIED\n\nPydantic WorldState schema + tests\n\nLIVE view — IMPLEMENTATION STATE",
+      "snapshot": "v0.3 · snapshot 2026-10-13T14:34:07+08:00 · not live telemetry\nCanonical sources"
+    },
+    {
+      "locale": "en",
+      "width": 390,
+      "checks": [
+        {
+          "name": "entry moves focus to reading heading",
+          "pass": true
+        },
+        {
+          "name": "original prose relative document link reaches real article",
+          "pass": false
+        }
+      ],
+      "originalLinkHref": "./why-sai-exists.md",
+      "linkUrl": "http://127.0.0.1:5175/docs/handbook/why-sai-exists.md",
+      "linkText": "This document is unavailable. Choose an existing chapter from the contents.",
+      "graph": {
+        "canvas": {
+          "left": 20,
+          "right": 370,
+          "width": 350
+        },
+        "transform": "translate(-108.15px, 102.9px) scale(0.55)",
+        "nodes": [
+          {
+            "id": "stage-sense",
+            "left": -87.1500015258789,
+            "right": -6.849998474121094,
+            "clipped": true
+          },
+          {
+            "id": "stage-model",
+            "left": 9.650001525878906,
+            "right": 89.95000457763672,
+            "clipped": true
+          },
+          {
+            "id": "stage-route",
+            "left": 106.45000457763672,
+            "right": 186.75,
+            "clipped": false
+          },
+          {
+            "id": "stage-decide",
+            "left": 203.25,
+            "right": 283.5500183105469,
+            "clipped": false
+          },
+          {
+            "id": "stage-act",
+            "left": 300.0500183105469,
+            "right": 380.3500061035156,
+            "clipped": true
+          },
+          {
+            "id": "stage-learn",
+            "left": 396.8500061035156,
+            "right": 477.1499938964844,
+            "clipped": true
+          },
+          {
+            "id": "perception",
+            "left": -87.1500015258789,
+            "right": -6.849998474121094,
+            "clipped": true
+          },
+          {
+            "id": "world-state",
+            "left": 9.650001525878906,
+            "right": 89.95000457763672,
+            "clipped": true
+          },
+          {
+            "id": "universe-router",
+            "left": 106.45000457763672,
+            "right": 186.75,
+            "clipped": false
+          },
+          {
+            "id": "universes",
+            "left": 106.45000457763672,
+            "right": 186.75,
+            "clipped": false
+          },
+          {
+            "id": "decision-orchestrator",
+            "left": 203.25,
+            "right": 283.5500183105469,
+            "clipped": false
+          },
+          {
+            "id": "interrupt-manager",
+            "left": 203.25,
+            "right": 283.5500183105469,
+            "clipped": false
+          },
+          {
+            "id": "user",
+            "left": 300.0500183105469,
+            "right": 380.3500061035156,
+            "clipped": true
+          },
+          {
+            "id": "learning-engine",
+            "left": 396.8500061035156,
+            "right": 477.1499938964844,
+            "clipped": true
+          },
+          {
+            "id": "memory-manager",
+            "left": 396.8500061035156,
+            "right": 477.1499938964844,
+            "clipped": true
+          }
+        ]
+      },
+      "graphDetail": "World State\nVERIFIED\n\nPydantic WorldState schema + tests\n\nLIVE view — IMPLEMENTATION STATE",
+      "snapshot": "v0.3 · snapshot 2026-10-13T14:34:07+08:00 · not live telemetry\nCanonical sources"
+    },
+    {
+      "locale": "zh-TW",
+      "width": 1440,
+      "checks": [
+        {
+          "name": "entry moves focus to reading heading",
+          "pass": true
+        },
+        {
+          "name": "original prose relative document link reaches real article",
+          "pass": false
+        }
+      ],
+      "originalLinkHref": "./why-sai-exists.md",
+      "linkUrl": "http://127.0.0.1:5175/docs/handbook/why-sai-exists.md",
+      "linkText": "此文件尚不可用。請從目錄選擇已有章節。",
+      "graph": {
+        "canvas": {
+          "left": 211,
+          "right": 1291,
+          "width": 1080
+        },
+        "transform": "translate(39px, 43.0848px) scale(0.974659)",
+        "nodes": [
+          {
+            "id": "stage-sense",
+            "left": 251,
+            "right": 393.3001708984375,
+            "clipped": false
+          },
+          {
+            "id": "stage-model",
+            "left": 422.53997802734375,
+            "right": 564.8401489257812,
+            "clipped": false
+          },
+          {
+            "id": "stage-route",
+            "left": 594.0799560546875,
+            "right": 736.380126953125,
+            "clipped": false
+          },
+          {
+            "id": "stage-decide",
+            "left": 765.619873046875,
+            "right": 907.9200439453125,
+            "clipped": false
+          },
+          {
+            "id": "stage-act",
+            "left": 937.1598510742188,
+            "right": 1079.4599609375,
+            "clipped": false
+          },
+          {
+            "id": "stage-learn",
+            "left": 1108.69970703125,
+            "right": 1251,
+            "clipped": false
+          },
+          {
+            "id": "perception",
+            "left": 251,
+            "right": 393.3001708984375,
+            "clipped": false
+          },
+          {
+            "id": "world-state",
+            "left": 422.53997802734375,
+            "right": 564.8401489257812,
+            "clipped": false
+          },
+          {
+            "id": "universe-router",
+            "left": 594.0799560546875,
+            "right": 736.380126953125,
+            "clipped": false
+          },
+          {
+            "id": "universes",
+            "left": 594.0799560546875,
+            "right": 736.380126953125,
+            "clipped": false
+          },
+          {
+            "id": "decision-orchestrator",
+            "left": 765.619873046875,
+            "right": 907.9200439453125,
+            "clipped": false
+          },
+          {
+            "id": "interrupt-manager",
+            "left": 765.619873046875,
+            "right": 907.9200439453125,
+            "clipped": false
+          },
+          {
+            "id": "user",
+            "left": 937.1598510742188,
+            "right": 1079.4599609375,
+            "clipped": false
+          },
+          {
+            "id": "learning-engine",
+            "left": 1108.69970703125,
+            "right": 1251,
+            "clipped": false
+          },
+          {
+            "id": "memory-manager",
+            "left": 1108.69970703125,
+            "right": 1251,
+            "clipped": false
+          }
+        ]
+      },
+      "graphDetail": "World State\n已驗證\n\nPydantic WorldState schema + tests\n\nLIVE view — IMPLEMENTATION STATE",
+      "snapshot": "v0.3 · 快照 2026-10-13T14:34:07+08:00 · 非即時遙測\n權威原始資料"
+    },
+    {
+      "locale": "zh-TW",
+      "width": 390,
+      "checks": [
+        {
+          "name": "entry moves focus to reading heading",
+          "pass": true
+        },
+        {
+          "name": "original prose relative document link reaches real article",
+          "pass": false
+        }
+      ],
+      "originalLinkHref": "./why-sai-exists.md",
+      "linkUrl": "http://127.0.0.1:5175/docs/handbook/why-sai-exists.md",
+      "linkText": "此文件尚不可用。請從目錄選擇已有章節。",
+      "graph": {
+        "canvas": {
+          "left": 20,
+          "right": 370,
+          "width": 350
+        },
+        "transform": "translate(-108.15px, 102.9px) scale(0.55)",
+        "nodes": [
+          {
+            "id": "stage-sense",
+            "left": -87.1500015258789,
+            "right": -6.849998474121094,
+            "clipped": true
+          },
+          {
+            "id": "stage-model",
+            "left": 9.650001525878906,
+            "right": 89.95000457763672,
+            "clipped": true
+          },
+          {
+            "id": "stage-route",
+            "left": 106.45000457763672,
+            "right": 186.75,
+            "clipped": false
+          },
+          {
+            "id": "stage-decide",
+            "left": 203.25,
+            "right": 283.5500183105469,
+            "clipped": false
+          },
+          {
+            "id": "stage-act",
+            "left": 300.0500183105469,
+            "right": 380.3500061035156,
+            "clipped": true
+          },
+          {
+            "id": "stage-learn",
+            "left": 396.8500061035156,
+            "right": 477.1499938964844,
+            "clipped": true
+          },
+          {
+            "id": "perception",
+            "left": -87.1500015258789,
+            "right": -6.849998474121094,
+            "clipped": true
+          },
+          {
+            "id": "world-state",
+            "left": 9.650001525878906,
+            "right": 89.95000457763672,
+            "clipped": true
+          },
+          {
+            "id": "universe-router",
+            "left": 106.45000457763672,
+            "right": 186.75,
+            "clipped": false
+          },
+          {
+            "id": "universes",
+            "left": 106.45000457763672,
+            "right": 186.75,
+            "clipped": false
+          },
+          {
+            "id": "decision-orchestrator",
+            "left": 203.25,
+            "right": 283.5500183105469,
+            "clipped": false
+          },
+          {
+            "id": "interrupt-manager",
+            "left": 203.25,
+            "right": 283.5500183105469,
+            "clipped": false
+          },
+          {
+            "id": "user",
+            "left": 300.0500183105469,
+            "right": 380.3500061035156,
+            "clipped": true
+          },
+          {
+            "id": "learning-engine",
+            "left": 396.8500061035156,
+            "right": 477.1499938964844,
+            "clipped": true
+          },
+          {
+            "id": "memory-manager",
+            "left": 396.8500061035156,
+            "right": 477.1499938964844,
+            "clipped": true
+          }
+        ]
+      },
+      "graphDetail": "World State\n已驗證\n\nPydantic WorldState schema + tests\n\nLIVE view — IMPLEMENTATION STATE",
+      "snapshot": "v0.3 · 快照 2026-10-13T14:34:07+08:00 · 非即時遙測\n權威原始資料"
+    }
+  ]
+}

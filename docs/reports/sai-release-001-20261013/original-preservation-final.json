@@ -1,0 +1,13 @@
+{
+  "pass": true,
+  "original_tracked_and_untracked_hash_matches": 2389,
+  "original_personal_data_config_env_hash_matches": 273,
+  "original_head_unchanged": "9dd0e8ea14a981fe5299ffa3efbd3b8a2a7f39ef",
+  "original_status_unchanged_except_new_release_report_folder": true,
+  "original_staged_files": 0,
+  "new_commits": 0,
+  "merge": false,
+  "push": false,
+  "main_sha_unchanged": "52f45eaafa20f6d20be1023e279a02242436477c",
+  "feature_remote_sha_unchanged": "9dd0e8ea14a981fe5299ffa3efbd3b8a2a7f39ef"
+}
