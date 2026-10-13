@@ -41,6 +41,9 @@ def _free_port() -> int:
 def _env(**extra: str) -> dict[str, str]:
     env = {k: v for k, v in os.environ.items()
            if k not in ("SAI_AUTOSTART", "SAI_RUNTIME_PORT", "VITE_SAI_API", "SAI_REQUIRE_ISOLATED_ROOT")}
+    # Children run with cwd=tmp_path, so `-m sai` would resolve to whatever
+    # checkout is pip-installed, not this one (seen from a git worktree).
+    env["PYTHONPATH"] = os.pathsep.join(p for p in (str(REPO), env.get("PYTHONPATH")) if p)
     env.update(extra)
     return env
 
