@@ -29,4 +29,4 @@ jobs:
       - name: Validate living docs
         run: python scripts/validate_docs.py
       - name: Candidate trace and related regressions
-        run: python -m pytest tests/test_knowledge_trust_001b.py tests/test_knowledge_trust_001.py tests/test_living_003.py tests/test_runtime_durability_001.py -q
+        run: python -m pytest tests/test_knowledge_trust_001b.py tests/test_knowledge_trust_001.py tests/test_living_003.py tests/test_runtime_durability_001.py tests/test_log_correction_chain.py -q

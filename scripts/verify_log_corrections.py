@@ -4,7 +4,8 @@
   python scripts/verify_log_corrections.py              # working tree
   python scripts/verify_log_corrections.py --rev HEAD   # Git blobs
 
-A structured reference is a `verification` item that names a log row. It must carry
+A structured reference is a `verification` item that names a log row or claims a
+role (an incomplete supersession claim is still checked, never skipped). It must carry
 file, row, task_id, timestamp, sha256 and hash_method, all matching the referenced
 row; sha256 is taken over the row's line bytes without the line terminator (the
 Git blob content; a CRLF checkout's CR is part of the terminator).
@@ -68,7 +69,8 @@ def load_rev(rev: str, root: Path = ROOT) -> dict[str, list[bytes]]:
 
 
 def is_ref(item) -> bool:
-    return isinstance(item, dict) and any(k in item for k in ("file", "row", "sha256", "timestamp", "hash_method"))
+    """Any verification item that names a row or claims a role is checked in full."""
+    return isinstance(item, dict) and any(k in item for k in (*REQUIRED, "role"))
 
 
 def _ts(value):
@@ -79,29 +81,37 @@ def _ts(value):
 
 
 def ref_findings(ref: dict, rows: dict[str, list[bytes]], host: tuple[str, int]) -> list[tuple[str, str]]:
-    """(field, problem) for one reference; nothing is defaulted."""
+    """(field, problem) for one reference. Every check that can run, runs; nothing is defaulted.
+
+    A field that cannot be checked because the target row is unresolved is itself a finding."""
+    present = {k for k in REQUIRED if k in ref and ref[k] not in (None, "")}
     out = [(k, "missing") for k in REQUIRED if k not in ref]
-    out += [(k, "empty") for k in REQUIRED if k in ref and ref[k] in (None, "")]
-    if out:
-        return out
-    if ref["file"] not in rows:
-        return [("file", f"unknown file {ref['file']!r}")]
-    if not isinstance(ref["row"], int) or isinstance(ref["row"], bool) or ref["row"] < 1:
-        return [("row", f"bad row {ref['row']!r}")]
-    if ref["row"] > len(rows[ref["file"]]):
-        return [("row", f"row {ref['row']} does not exist")]
-    if ref["file"] == host[0] and ref["row"] >= host[1]:
-        out.append(("row", "self or forward reference"))
-    line = rows[ref["file"]][ref["row"] - 1]
-    target = json.loads(line)
-    if not re.fullmatch(r"[0-9a-f]{64}", str(ref["sha256"])) or sha(line) != ref["sha256"]:
-        out.append(("sha256", "does not match the row bytes"))
-    if target.get("task_id") != ref["task_id"]:
-        out.append(("task_id", f"{ref['task_id']!r} != {target.get('task_id')!r}"))
-    if target.get("timestamp") != ref["timestamp"]:
-        out.append(("timestamp", f"{ref['timestamp']!r} != {target.get('timestamp')!r}"))
-    if ref["hash_method"] != METHOD:
+    out += [(k, "empty") for k in REQUIRED if k in ref and k not in present]
+    line = None
+    if "file" in present and ref["file"] not in rows:
+        out.append(("file", f"unknown file {ref['file']!r}"))
+    elif "row" in present and (not isinstance(ref["row"], int) or isinstance(ref["row"], bool) or ref["row"] < 1):
+        out.append(("row", f"bad row {ref['row']!r}"))
+    elif {"file", "row"} <= present:
+        if ref["row"] > len(rows[ref["file"]]):
+            out.append(("row", f"row {ref['row']} does not exist"))
+        else:
+            line = rows[ref["file"]][ref["row"] - 1]
+            if ref["file"] == host[0] and ref["row"] >= host[1]:
+                out.append(("row", "self or forward reference"))
+    if "hash_method" in present and ref["hash_method"] != METHOD:
         out.append(("hash_method", "not the canonical method"))
+    for k in ("sha256", "task_id", "timestamp"):
+        if k not in present:
+            continue
+        if line is None:
+            out.append((k, "not verifiable: target row unresolved"))
+            continue
+        target = json.loads(line)
+        if k == "sha256" and (not re.fullmatch(r"[0-9a-f]{64}", str(ref[k])) or sha(line) != ref[k]):
+            out.append((k, "does not match the row bytes"))
+        elif k != "sha256" and target.get(k) != ref[k]:
+            out.append((k, f"{ref[k]!r} != {target.get(k)!r}"))
     return out
 
 

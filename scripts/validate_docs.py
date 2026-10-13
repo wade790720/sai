@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+import importlib.util
 import json
 import re
 import sys
@@ -11,6 +12,9 @@ from pathlib import Path
 import yaml
 
 ROOT = Path(__file__).resolve().parent.parent
+_vlc_spec = importlib.util.spec_from_file_location("verify_log_corrections", ROOT / "scripts" / "verify_log_corrections.py")
+log_corrections = importlib.util.module_from_spec(_vlc_spec)
+_vlc_spec.loader.exec_module(log_corrections)
 SOURCE = ROOT / "docs" / "source"
 SCHEMAS = ROOT / "docs" / "schemas"
 DIAGRAMS = ROOT / "docs" / "diagrams"
@@ -36,6 +40,18 @@ def load_json(path: Path) -> object:
 
 RELATION_TYPES = {"contains", "reads", "writes", "routes-to", "invokes", "feeds", "evaluates"}
 HANDBOOK = ROOT / "docs" / "handbook"
+
+
+def validate_log_corrections() -> list[str]:
+    """Release gate: structured references and supersession claims in LOG/executions."""
+    result = log_corrections.verify(log_corrections.load_tree(ROOT))
+    errors = []
+    for f in result["blocking"]:
+        where = f"{f['host'][0]} row {f['host'][1]} ref {f['ref']}" if f["host"] else "logs"
+        errors.append(f"log corrections: BLOCKING {where} -> {f['target']}: {f['field']} {f['problem']}")
+    if not errors:
+        print(f"log corrections: PASS ({len(result['findings'])} findings, all corrected by valid supersession)")
+    return errors
 
 
 def validate_handbook() -> list[str]:
@@ -306,6 +322,7 @@ def main() -> int:
 
     errors.extend(validate_scenes())
     errors.extend(validate_handbook())
+    errors.extend(validate_log_corrections())
 
     if errors:
         print(f"validate_docs: FAIL ({len(errors)} issues)")

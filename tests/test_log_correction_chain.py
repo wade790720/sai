@@ -130,6 +130,88 @@ def test_new_unfixed_sha_error_in_superseded_entry_stays_blocking(rows) -> None:
     assert sum(f["status"].startswith("CORRECTED") for f in r["findings"]) == 4
 
 
+# -- VALIDATOR-FIX02: the three defects found by the second independent review -------------------
+
+
+def rebind_fix02c(rs, new_b, target=None):
+    """Point FIX02C's claims at an edited FIX02B and re-key its declaration, so only the defect under test decides."""
+    new_c = edit(rs, FIX02C, lambda e: [r.__setitem__("sha256", vlc.sha(new_b)) for r in e["verification"]
+                                        if r.get("role") == vlc.SUPERSEDES])
+    decl = copy.deepcopy(next(iter(vlc.DECLARATIONS.values())))
+    if target:
+        decl["target"] = target
+    return {vlc.sha(new_c): decl}
+
+
+def test_incomplete_supersession_claim_fails_and_gains_no_power(rows) -> None:
+    rs = {p: list(v) for p, v in rows.items()}
+    bare = edit(rs, FIX, lambda e: e.setdefault("verification", []).append({"role": vlc.SUPERSEDES}))
+    decls = dict(vlc.DECLARATIONS)
+    decls[vlc.sha(bare)] = {"target": ("DOCS-STATE-SYNC-001-FIX02B", "2026-10-13T23:24:33+08:00"), "corrects": set()}
+    r = vlc.verify(rs, decls)
+    assert any(f["host"] == (LOG, FIX[LOG]) and f["field"] == "role" for f in r["blocking"])
+    assert any(f["host"] == (LOG, FIX[LOG]) and f["field"] == "file" and f["problem"] == "missing" for f in r["blocking"])
+    assert all(h != (LOG, FIX[LOG]) for h, _ in r["valid_supersessions"])
+
+
+def test_one_sided_log_claim_breaks_the_mirror(rows) -> None:
+    rs = {p: list(v) for p, v in rows.items()}
+    e = json.loads(rs[LOG][FIX[LOG] - 1])
+    e.setdefault("verification", []).append({"role": vlc.SUPERSEDES})
+    rs[LOG][FIX[LOG] - 1] = json.dumps(e, ensure_ascii=False).encode()  # LOG copy only
+    r = vlc.verify(rs)
+    assert any(f["field"] == "mirror" for f in r["blocking"])
+    assert any(f["host"] == (LOG, FIX[LOG]) and f["field"] == "role" for f in r["blocking"])
+
+
+def test_missing_timestamp_and_bad_sha_on_one_ref_are_two_findings(rows) -> None:
+    rs = {p: list(v) for p, v in rows.items()}
+    new_b = edit(rs, FIX02B, lambda e: ref_to(e, LOG, 189).__setitem__("sha256", "e" * 64))
+    r = vlc.verify(rs, rebind_fix02c(rs, new_b))
+    on_ref = [f for f in r["findings"] if f["host"] == (LOG, FIX02B[LOG]) and f["target"] == (LOG, 189)]
+    assert {f["field"] for f in on_ref} == {"timestamp", "sha256"}
+    by_field = {f["field"]: f["status"] for f in on_ref}
+    assert by_field["timestamp"].startswith("CORRECTED")  # declared and proven
+    assert by_field["sha256"] == "BLOCKING"  # not declared: the timestamp fix must not exempt it
+    assert r["blocking"]
+
+
+def test_declaration_with_wrong_target_fails(rows) -> None:
+    rs = {p: list(v) for p, v in rows.items()}
+    decls = {k: dict(v, target=("DOCS-STATE-SYNC-001-FIX", "2026-10-13T22:35:45+08:00")) for k, v in vlc.DECLARATIONS.items()}
+    r = vlc.verify(rs, decls)
+    assert r["valid_supersessions"] == []
+    assert any("different target" in f["problem"] for f in r["blocking"])
+    assert sum(f["field"] == "timestamp" for f in r["blocking"]) == 4
+
+
+# -- release gate: validate_docs and CI actually run the validator -------------------------------
+
+
+def _validate_docs():
+    spec = importlib.util.spec_from_file_location("validate_docs_gate", REPO / "scripts" / "validate_docs.py")
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def test_validate_docs_runs_the_log_correction_gate(rows, monkeypatch, capsys) -> None:
+    vd = _validate_docs()
+    assert vd.main() == 0
+    assert "log corrections: PASS" in capsys.readouterr().out
+    bad = {p: list(v) for p, v in rows.items()}
+    edit(bad, FIX02B, lambda e: ref_to(e, LOG, 187).__setitem__("sha256", "f" * 64))
+    monkeypatch.setattr(vd.log_corrections, "load_tree", lambda *a, **k: bad)
+    assert vd.main() == 1
+    assert "log corrections" in capsys.readouterr().out
+
+
+def test_ci_workflow_runs_validate_docs_and_this_test() -> None:
+    wf = (REPO / ".github" / "workflows" / "candidate-trace.yml").read_text(encoding="utf-8")
+    assert "python scripts/validate_docs.py" in wf
+    assert "tests/test_log_correction_chain.py" in wf
+
+
 # -- binding and per-field strictness -------------------------------------------------------------
 
 
