@@ -31,7 +31,10 @@ export function useReadingContext() {
         scroller.scrollTop = top
       }
       pending = false
-      if (location.state?.docsFocus) document.querySelector<HTMLElement>('[data-reading-heading]')?.focus({ preventScroll: true })
+      if (location.state?.docsFocus) {
+        const target = location.hash ? document.getElementById(decodeURIComponent(location.hash.slice(1))) : document.querySelector<HTMLElement>('[data-reading-heading]')
+        if (target) { target.setAttribute('tabindex', '-1'); target.focus({ preventScroll: true }) }
+      }
     }
     const save = () => {
       if (pending) return
@@ -49,3 +52,4 @@ export function useReadingContext() {
     return () => { cancelAnimationFrame(frame); observer.disconnect(); resize.disconnect(); scroller.removeEventListener('scroll', save) }
   }, [location.pathname, location.search, location.hash, location.state])
 }
+

@@ -59,6 +59,7 @@ export function RuntimeControl({ onUp }: { onUp?: () => void }) {
   const checkConnection = useCallback(async () => {
     try {
       await runtimeStatus()
+      setDetail(null)
     } catch {
       // noteRuntimeUnreachable already recorded inside fetchJson
     }

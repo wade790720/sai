@@ -6,6 +6,7 @@ import ReactMarkdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 import { MermaidDiagram } from '../MermaidDiagram'
 import { documentOutline, headingIds } from '../headingIds'
+import { resolveHandbookLink } from '../handbookLinks'
 import type { DocsBundle, HandbookBundle } from '../types'
 
 export function HandbookView() {
@@ -31,6 +32,12 @@ export function HandbookView() {
     <article className="handbook__article" lang="zh-TW" data-testid="handbook-article" data-source-path={page?.path}>
       {!page || page.missing ? <h1 tabIndex={-1} data-reading-heading>{t('reading.missing')}</h1> : <ReactMarkdown remarkPlugins={[remarkGfm]} rehypePlugins={[headingIds]} components={{
         h1({ children, id }) { return <><h1 id={id} tabIndex={-1} data-reading-heading>{children}</h1>{source}</> },
+        a({ href, children, node: _node, ...props }) {
+          const resolved = resolveHandbookLink(href, page?.path, handbook.pages)
+          if (resolved.kind === 'route') return <Link {...props} to={resolved.to} state={{ docsFocus: true }}>{children}</Link>
+          if (resolved.kind === 'unavailable') return <a {...props} role="link" tabIndex={0} aria-disabled="true" aria-description={t('reading.missing')} title={t('reading.missing')}>{children}</a>
+          return <a {...props} href={href}>{children}</a>
+        },
         table({ children }) { return <div className="reader-table" tabIndex={0} aria-label={t('reading.table')}><table>{children}</table></div> },
         pre({ children }) { return <>{children}</> },
         code(props) {
@@ -45,3 +52,5 @@ export function HandbookView() {
     </article>
   </div>
 }
+
+
