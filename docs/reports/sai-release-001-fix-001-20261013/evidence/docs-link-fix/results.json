@@ -1,0 +1,335 @@
+{
+  "task": "SAI-RELEASE-001-FIX-001",
+  "pass": true,
+  "checks": 72,
+  "results": [
+    {
+      "locale": "en",
+      "width": 1440,
+      "api": "MOCK",
+      "documentProbe": "original bundle with explicit MOCK appendix only in intercepted browser response",
+      "checks": [
+        {
+          "name": "real original sibling link keyboard resolves",
+          "pass": true
+        },
+        {
+          "name": "article heading gets focus",
+          "pass": true
+        },
+        {
+          "name": "real original parent-directory link resolves",
+          "pass": true
+        },
+        {
+          "name": "resolved route refresh retains article",
+          "pass": true
+        },
+        {
+          "name": "Back returns sibling",
+          "pass": true
+        },
+        {
+          "name": "Forward returns parent article",
+          "pass": true
+        },
+        {
+          "name": "original same-page hash resolves existing heading",
+          "pass": true
+        },
+        {
+          "name": "hash target gets keyboard focus",
+          "pass": true
+        },
+        {
+          "name": "hash scroll reaches section",
+          "pass": true
+        },
+        {
+          "name": "hash refresh retains section and URL",
+          "pass": true
+        },
+        {
+          "name": "external target unchanged",
+          "pass": true
+        },
+        {
+          "name": "MOCK missing honest disabled target",
+          "pass": true
+        },
+        {
+          "name": "MOCK escape honest disabled target",
+          "pass": true
+        },
+        {
+          "name": "mixed file/hash routes to actual target",
+          "pass": true
+        },
+        {
+          "name": "mixed target focuses section",
+          "pass": true
+        },
+        {
+          "name": "unknown route remains honest missing document",
+          "pass": true
+        },
+        {
+          "name": "no page exceptions",
+          "pass": true
+        },
+        {
+          "name": "no horizontal page overflow",
+          "pass": true
+        }
+      ],
+      "errors": [],
+      "video": "videos/1440-en.webm"
+    },
+    {
+      "locale": "en",
+      "width": 390,
+      "api": "MOCK",
+      "documentProbe": "original bundle with explicit MOCK appendix only in intercepted browser response",
+      "checks": [
+        {
+          "name": "real original sibling link keyboard resolves",
+          "pass": true
+        },
+        {
+          "name": "article heading gets focus",
+          "pass": true
+        },
+        {
+          "name": "real original parent-directory link resolves",
+          "pass": true
+        },
+        {
+          "name": "resolved route refresh retains article",
+          "pass": true
+        },
+        {
+          "name": "Back returns sibling",
+          "pass": true
+        },
+        {
+          "name": "Forward returns parent article",
+          "pass": true
+        },
+        {
+          "name": "original same-page hash resolves existing heading",
+          "pass": true
+        },
+        {
+          "name": "hash target gets keyboard focus",
+          "pass": true
+        },
+        {
+          "name": "hash scroll reaches section",
+          "pass": true
+        },
+        {
+          "name": "hash refresh retains section and URL",
+          "pass": true
+        },
+        {
+          "name": "external target unchanged",
+          "pass": true
+        },
+        {
+          "name": "MOCK missing honest disabled target",
+          "pass": true
+        },
+        {
+          "name": "MOCK escape honest disabled target",
+          "pass": true
+        },
+        {
+          "name": "mixed file/hash routes to actual target",
+          "pass": true
+        },
+        {
+          "name": "mixed target focuses section",
+          "pass": true
+        },
+        {
+          "name": "unknown route remains honest missing document",
+          "pass": true
+        },
+        {
+          "name": "no page exceptions",
+          "pass": true
+        },
+        {
+          "name": "no horizontal page overflow",
+          "pass": true
+        }
+      ],
+      "errors": [],
+      "video": "videos/390-en.webm"
+    },
+    {
+      "locale": "zh-TW",
+      "width": 1440,
+      "api": "MOCK",
+      "documentProbe": "original bundle with explicit MOCK appendix only in intercepted browser response",
+      "checks": [
+        {
+          "name": "real original sibling link keyboard resolves",
+          "pass": true
+        },
+        {
+          "name": "article heading gets focus",
+          "pass": true
+        },
+        {
+          "name": "real original parent-directory link resolves",
+          "pass": true
+        },
+        {
+          "name": "resolved route refresh retains article",
+          "pass": true
+        },
+        {
+          "name": "Back returns sibling",
+          "pass": true
+        },
+        {
+          "name": "Forward returns parent article",
+          "pass": true
+        },
+        {
+          "name": "original same-page hash resolves existing heading",
+          "pass": true
+        },
+        {
+          "name": "hash target gets keyboard focus",
+          "pass": true
+        },
+        {
+          "name": "hash scroll reaches section",
+          "pass": true
+        },
+        {
+          "name": "hash refresh retains section and URL",
+          "pass": true
+        },
+        {
+          "name": "external target unchanged",
+          "pass": true
+        },
+        {
+          "name": "MOCK missing honest disabled target",
+          "pass": true
+        },
+        {
+          "name": "MOCK escape honest disabled target",
+          "pass": true
+        },
+        {
+          "name": "mixed file/hash routes to actual target",
+          "pass": true
+        },
+        {
+          "name": "mixed target focuses section",
+          "pass": true
+        },
+        {
+          "name": "unknown route remains honest missing document",
+          "pass": true
+        },
+        {
+          "name": "no page exceptions",
+          "pass": true
+        },
+        {
+          "name": "no horizontal page overflow",
+          "pass": true
+        }
+      ],
+      "errors": [],
+      "video": "videos/1440-zh-TW.webm"
+    },
+    {
+      "locale": "zh-TW",
+      "width": 390,
+      "api": "MOCK",
+      "documentProbe": "original bundle with explicit MOCK appendix only in intercepted browser response",
+      "checks": [
+        {
+          "name": "real original sibling link keyboard resolves",
+          "pass": true
+        },
+        {
+          "name": "article heading gets focus",
+          "pass": true
+        },
+        {
+          "name": "real original parent-directory link resolves",
+          "pass": true
+        },
+        {
+          "name": "resolved route refresh retains article",
+          "pass": true
+        },
+        {
+          "name": "Back returns sibling",
+          "pass": true
+        },
+        {
+          "name": "Forward returns parent article",
+          "pass": true
+        },
+        {
+          "name": "original same-page hash resolves existing heading",
+          "pass": true
+        },
+        {
+          "name": "hash target gets keyboard focus",
+          "pass": true
+        },
+        {
+          "name": "hash scroll reaches section",
+          "pass": true
+        },
+        {
+          "name": "hash refresh retains section and URL",
+          "pass": true
+        },
+        {
+          "name": "external target unchanged",
+          "pass": true
+        },
+        {
+          "name": "MOCK missing honest disabled target",
+          "pass": true
+        },
+        {
+          "name": "MOCK escape honest disabled target",
+          "pass": true
+        },
+        {
+          "name": "mixed file/hash routes to actual target",
+          "pass": true
+        },
+        {
+          "name": "mixed target focuses section",
+          "pass": true
+        },
+        {
+          "name": "unknown route remains honest missing document",
+          "pass": true
+        },
+        {
+          "name": "no page exceptions",
+          "pass": true
+        },
+        {
+          "name": "no horizontal page overflow",
+          "pass": true
+        }
+      ],
+      "errors": [],
+      "video": "videos/390-zh-TW.webm"
+    }
+  ]
+}

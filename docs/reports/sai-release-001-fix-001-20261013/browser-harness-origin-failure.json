@@ -1,0 +1,55 @@
+{
+  "task": "SAI-RELEASE-001-FIX-001",
+  "pass": false,
+  "checks": 0,
+  "results": [
+    {
+      "locale": "en",
+      "width": 1440,
+      "api": "MOCK",
+      "documentProbe": "original bundle with explicit MOCK appendix only in intercepted browser response",
+      "checks": [],
+      "errors": [
+        "Failed to read the 'localStorage' property from 'Window': Access is denied for this document."
+      ],
+      "failure": "page.goto: net::ERR_FAILED at http://127.0.0.1:5175/docs/handbook/what-is-sai\nCall log:\n\u001b[2m  - navigating to \"http://127.0.0.1:5175/docs/handbook/what-is-sai\", waiting until \"load\"\u001b[22m\n",
+      "video": "videos/1440-en.webm"
+    },
+    {
+      "locale": "en",
+      "width": 390,
+      "api": "MOCK",
+      "documentProbe": "original bundle with explicit MOCK appendix only in intercepted browser response",
+      "checks": [],
+      "errors": [
+        "Failed to read the 'localStorage' property from 'Window': Access is denied for this document."
+      ],
+      "failure": "page.goto: net::ERR_FAILED at http://127.0.0.1:5175/docs/handbook/what-is-sai\nCall log:\n\u001b[2m  - navigating to \"http://127.0.0.1:5175/docs/handbook/what-is-sai\", waiting until \"load\"\u001b[22m\n",
+      "video": "videos/390-en.webm"
+    },
+    {
+      "locale": "zh-TW",
+      "width": 1440,
+      "api": "MOCK",
+      "documentProbe": "original bundle with explicit MOCK appendix only in intercepted browser response",
+      "checks": [],
+      "errors": [
+        "Failed to read the 'localStorage' property from 'Window': Access is denied for this document."
+      ],
+      "failure": "page.goto: net::ERR_FAILED at http://127.0.0.1:5175/docs/handbook/what-is-sai\nCall log:\n\u001b[2m  - navigating to \"http://127.0.0.1:5175/docs/handbook/what-is-sai\", waiting until \"load\"\u001b[22m\n",
+      "video": "videos/1440-zh-TW.webm"
+    },
+    {
+      "locale": "zh-TW",
+      "width": 390,
+      "api": "MOCK",
+      "documentProbe": "original bundle with explicit MOCK appendix only in intercepted browser response",
+      "checks": [],
+      "errors": [
+        "Failed to read the 'localStorage' property from 'Window': Access is denied for this document."
+      ],
+      "failure": "page.goto: net::ERR_FAILED at http://127.0.0.1:5175/docs/handbook/what-is-sai\nCall log:\n\u001b[2m  - navigating to \"http://127.0.0.1:5175/docs/handbook/what-is-sai\", waiting until \"load\"\u001b[22m\n",
+      "video": "videos/390-zh-TW.webm"
+    }
+  ]
+}

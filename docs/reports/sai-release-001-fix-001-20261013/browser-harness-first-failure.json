@@ -1,0 +1,47 @@
+{
+  "task": "SAI-RELEASE-001-FIX-001",
+  "pass": false,
+  "checks": 0,
+  "results": [
+    {
+      "locale": "en",
+      "width": 1440,
+      "api": "MOCK",
+      "documentProbe": "original bundle with explicit MOCK appendix only in intercepted browser response",
+      "checks": [],
+      "errors": [],
+      "failure": "locator.focus: Error: strict mode violation: getByTestId('handbook-article').locator('a[href=\"/docs/handbook/why-sai-exists\"]') resolved to 2 elements:\n    1) <a data-discover=\"true\" href=\"/docs/handbook/why-sai-exists\">why-sai-exists</a> aka getByRole('link', { name: 'why-sai-exists' })\n    2) <a data-discover=\"true\" href=\"/docs/handbook/why-sai-exists\">…</a> aka getByRole('link', { name: 'Next chapter · 為什麼需要 Sai？' })\n\nCall log:\n\u001b[2m  - waiting for getByTestId('handbook-article').locator('a[href=\"/docs/handbook/why-sai-exists\"]')\u001b[22m\n",
+      "video": "videos/1440-en.webm"
+    },
+    {
+      "locale": "en",
+      "width": 390,
+      "api": "MOCK",
+      "documentProbe": "original bundle with explicit MOCK appendix only in intercepted browser response",
+      "checks": [],
+      "errors": [],
+      "failure": "locator.focus: Error: strict mode violation: getByTestId('handbook-article').locator('a[href=\"/docs/handbook/why-sai-exists\"]') resolved to 2 elements:\n    1) <a data-discover=\"true\" href=\"/docs/handbook/why-sai-exists\">why-sai-exists</a> aka getByRole('link', { name: 'why-sai-exists' })\n    2) <a data-discover=\"true\" href=\"/docs/handbook/why-sai-exists\">…</a> aka getByRole('link', { name: 'Next chapter · 為什麼需要 Sai？' })\n\nCall log:\n\u001b[2m  - waiting for getByTestId('handbook-article').locator('a[href=\"/docs/handbook/why-sai-exists\"]')\u001b[22m\n",
+      "video": "videos/390-en.webm"
+    },
+    {
+      "locale": "zh-TW",
+      "width": 1440,
+      "api": "MOCK",
+      "documentProbe": "original bundle with explicit MOCK appendix only in intercepted browser response",
+      "checks": [],
+      "errors": [],
+      "failure": "locator.focus: Error: strict mode violation: getByTestId('handbook-article').locator('a[href=\"/docs/handbook/why-sai-exists\"]') resolved to 2 elements:\n    1) <a data-discover=\"true\" href=\"/docs/handbook/why-sai-exists\">why-sai-exists</a> aka getByRole('link', { name: 'why-sai-exists' })\n    2) <a data-discover=\"true\" href=\"/docs/handbook/why-sai-exists\">…</a> aka getByRole('link', { name: '下一章 · 為什麼需要 Sai？' })\n\nCall log:\n\u001b[2m  - waiting for getByTestId('handbook-article').locator('a[href=\"/docs/handbook/why-sai-exists\"]')\u001b[22m\n",
+      "video": "videos/1440-zh-TW.webm"
+    },
+    {
+      "locale": "zh-TW",
+      "width": 390,
+      "api": "MOCK",
+      "documentProbe": "original bundle with explicit MOCK appendix only in intercepted browser response",
+      "checks": [],
+      "errors": [],
+      "failure": "locator.focus: Error: strict mode violation: getByTestId('handbook-article').locator('a[href=\"/docs/handbook/why-sai-exists\"]') resolved to 2 elements:\n    1) <a data-discover=\"true\" href=\"/docs/handbook/why-sai-exists\">why-sai-exists</a> aka getByRole('link', { name: 'why-sai-exists' })\n    2) <a data-discover=\"true\" href=\"/docs/handbook/why-sai-exists\">…</a> aka getByRole('link', { name: '下一章 · 為什麼需要 Sai？' })\n\nCall log:\n\u001b[2m  - waiting for getByTestId('handbook-article').locator('a[href=\"/docs/handbook/why-sai-exists\"]')\u001b[22m\n",
+      "video": "videos/390-zh-TW.webm"
+    }
+  ]
+}

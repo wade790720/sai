@@ -1,0 +1,28 @@
+{
+  "task": "SAI-RELEASE-001-FIX-001",
+  "pass": true,
+  "checks": 20,
+  "original_links": 24,
+  "labels": [
+    "sibling metadata ID",
+    "parent metadata ID",
+    "dot normalization",
+    "mixed filename hash query",
+    "same page hash",
+    "encoded unicode hash",
+    "unchanged https://example.invalid/test.md#x",
+    "unchanged http://example.invalid/a",
+    "unchanged mailto:test@example.invalid",
+    "unchanged //example.invalid/a.md",
+    "unchanged /docs/state",
+    "unchanged file.pdf",
+    "unchanged ./image.png",
+    "unavailable ./unknown.md",
+    "unavailable ../../escape.md",
+    "unavailable ../vision/gone.md",
+    "unavailable ./%ZZ.md",
+    "unavailable ../%2e%2e/out.md",
+    "unavailable ./foo%5cbar.md",
+    "all 24 original Markdown file/hash links resolve via metadata"
+  ]
+}

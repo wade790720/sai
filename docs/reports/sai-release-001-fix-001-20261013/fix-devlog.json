@@ -1,0 +1,47 @@
+{
+  "task": "SAI-RELEASE-001-FIX-001",
+  "agent": "Codex",
+  "objective": "Repair blocking Handbook link routing and complete genuine isolated Runtime lifecycle before main publication",
+  "result": "SUCCESS",
+  "verified": true,
+  "spec_version": "0.3",
+  "files_changed": [
+    "ui/src/features/docs/handbookLinks.ts",
+    "ui/src/features/docs/views/HandbookView.tsx",
+    "ui/src/features/docs/readingContext.ts",
+    "ui/src/features/settings/RuntimeControl.tsx"
+  ],
+  "changes": [
+    "Resolve relative Markdown links against source path and existing metadata IDs, preserve hashes/external links/canonical prose",
+    "Focus actual hash targets following keyboard navigation",
+    "Clear stale startup hint only after real successful Runtime probe",
+    "34approved UI source files committedf6b3dca, historical evidence0a414418, bounded UI fix8e0d46f; original Owner files preserved"
+  ],
+  "verification": [
+    {
+      "command": "Independent engineering/security",
+      "result": "112PASS;UI SecurityPASS_WITH_LIMITATIONS;source hashes exact, no backend/API/SPEC/ADR/governance changes"
+    },
+    {
+      "command": "Fresh Docs UI+pure resolver",
+      "result": "72browser+20purePASS, all24originallinks,1440/390zh/en,keyboard/reload/Back/Forward/negative/external"
+    },
+    {
+      "command": "Actual browser to isolatedRuntime8799 viaexistingCORSlocalhostIPv6",
+      "result": "21PASS;Start/Restart/reachability/refresh/persistence/failure/retry;false900msACK diagnosed via bounded observedHTTP/process readiness"
+    },
+    {
+      "command": "Focused native hint recovery",
+      "result": "8PASS;failed probes preserve detail,success clears actual warning"
+    },
+    {
+      "command": "TypeScript/build/lint/docs+SPA",
+      "result": "PASS existingwarn;30SPAsteps6contexts;HUD162/presence25/explorer147PASS"
+    }
+  ],
+  "failures": [
+    "Previous supplemental malformedHTTP seven failures reproduced unchanged on clean main:6AdGuard interceptions,1oversize status0unresolved;global Security remainsLIMITED, not newUI regression",
+    "Initial browser harness strict selector/race/Unicode hash/fixture origin errors corrected, original failed runs preserved; no product failure hidden"
+  ],
+  "next_action": "Normal merge/push only after full final selected diff audit, then preserve original directory while switchingmain, ancestry-guarded branch cleanup and clean managed worktree archive"
+}

@@ -1,0 +1,487 @@
+{
+  "task": "SAI-RELEASE-001-FIX-001-native-focused",
+  "kind": "Actual native Edge + real isolated HTTP; development MOCK only",
+  "sourceSHA256": "00d0aa1a4a560482f65e9198d34d1750a9cda3f35668b0bbdb893f9c3bfa4ccc",
+  "pass": true,
+  "checks": [
+    {
+      "label": "Source success probe clears detail",
+      "pass": true
+    },
+    {
+      "label": "Native browser isolated8799",
+      "pass": true,
+      "evidence": {
+        "runtimeUp": true,
+        "port": 8799,
+        "autostart": "isolated",
+        "reason": null
+      }
+    },
+    {
+      "label": "Real Start reproduces false early ACK",
+      "pass": true,
+      "evidence": {
+        "ok": false,
+        "runtime": {
+          "ok": false,
+          "detail": "spawned"
+        },
+        "port": 8799
+      }
+    },
+    {
+      "label": "Failed actual probe does not erase spawned warning",
+      "pass": true,
+      "evidence": "spawned Check the Runtime process and connection, then retry this operation."
+    },
+    {
+      "label": "Unavailable actual probe retains disconnected state",
+      "pass": true
+    },
+    {
+      "label": "Recovery Start actual ACK is isolated8799",
+      "pass": true,
+      "evidence": {
+        "ok": false,
+        "runtime": {
+          "ok": false,
+          "detail": "spawned"
+        },
+        "port": 8799
+      }
+    },
+    {
+      "label": "Actual successful browser recovery clears stale warning",
+      "pass": true
+    },
+    {
+      "label": "Focused native has no page errors",
+      "pass": true
+    }
+  ],
+  "requests": [
+    {
+      "path": "/__sai/status",
+      "method": "GET",
+      "port": "5173"
+    },
+    {
+      "path": "/settings",
+      "method": "GET",
+      "port": "5173"
+    },
+    {
+      "path": "/@vite/client",
+      "method": "GET",
+      "port": "5173"
+    },
+    {
+      "path": "/",
+      "method": "GET",
+      "port": ""
+    },
+    {
+      "path": "/src/main.tsx",
+      "method": "GET",
+      "port": "5173"
+    },
+    {
+      "path": "/",
+      "method": "GET",
+      "port": ""
+    },
+    {
+      "path": "/css2",
+      "method": "GET",
+      "port": ""
+    },
+    {
+      "path": "/@react-refresh",
+      "method": "GET",
+      "port": "5173"
+    },
+    {
+      "path": "/node_modules/.vite/deps/react.js",
+      "method": "GET",
+      "port": "5173"
+    },
+    {
+      "path": "/node_modules/.vite/deps/react-dom_client.js",
+      "method": "GET",
+      "port": "5173"
+    },
+    {
+      "path": "/node_modules/.vite/deps/react-i18next.js",
+      "method": "GET",
+      "port": "5173"
+    },
+    {
+      "path": "/src/i18n/index.ts",
+      "method": "GET",
+      "port": "5173"
+    },
+    {
+      "path": "/src/index.css",
+      "method": "GET",
+      "port": "5173"
+    },
+    {
+      "path": "/src/App.tsx",
+      "method": "GET",
+      "port": "5173"
+    },
+    {
+      "path": "/node_modules/.vite/deps/react_jsx-dev-runtime.js",
+      "method": "GET",
+      "port": "5173"
+    },
+    {
+      "path": "/node_modules/.vite/deps/rolldown-runtime-DC62tzP2.js",
+      "method": "GET",
+      "port": "5173"
+    },
+    {
+      "path": "/node_modules/.vite/deps/shim-BX6a9SD7.js",
+      "method": "GET",
+      "port": "5173"
+    },
+    {
+      "path": "/node_modules/.vite/deps/i18next.js",
+      "method": "GET",
+      "port": "5173"
+    },
+    {
+      "path": "/node_modules/.vite/deps/react-dom.js",
+      "method": "GET",
+      "port": "5173"
+    },
+    {
+      "path": "/node_modules/.vite/deps/scheduler-kNtYHXIZ.js",
+      "method": "GET",
+      "port": "5173"
+    },
+    {
+      "path": "/src/locales/en/common.json",
+      "method": "GET",
+      "port": "5173"
+    },
+    {
+      "path": "/src/locales/en/knowledge.json",
+      "method": "GET",
+      "port": "5173"
+    },
+    {
+      "path": "/src/locales/en/architecture.json",
+      "method": "GET",
+      "port": "5173"
+    },
+    {
+      "path": "/src/locales/en/docs.json",
+      "method": "GET",
+      "port": "5173"
+    },
+    {
+      "path": "/src/locales/en/knowledgeEntities.json",
+      "method": "GET",
+      "port": "5173"
+    },
+    {
+      "path": "/src/locales/en/home.json",
+      "method": "GET",
+      "port": "5173"
+    },
+    {
+      "path": "/src/locales/en/board.json",
+      "method": "GET",
+      "port": "5173"
+    },
+    {
+      "path": "/src/locales/zh-TW/common.json",
+      "method": "GET",
+      "port": "5173"
+    },
+    {
+      "path": "/src/locales/zh-TW/knowledge.json",
+      "method": "GET",
+      "port": "5173"
+    },
+    {
+      "path": "/src/locales/zh-TW/architecture.json",
+      "method": "GET",
+      "port": "5173"
+    },
+    {
+      "path": "/src/locales/zh-TW/docs.json",
+      "method": "GET",
+      "port": "5173"
+    },
+    {
+      "path": "/src/locales/zh-TW/knowledgeEntities.json",
+      "method": "GET",
+      "port": "5173"
+    },
+    {
+      "path": "/src/locales/zh-TW/home.json",
+      "method": "GET",
+      "port": "5173"
+    },
+    {
+      "path": "/src/locales/zh-TW/board.json",
+      "method": "GET",
+      "port": "5173"
+    },
+    {
+      "path": "/src/i18n/locales.ts",
+      "method": "GET",
+      "port": "5173"
+    },
+    {
+      "path": "/node_modules/.vite/deps/react-router-dom.js",
+      "method": "GET",
+      "port": "5173"
+    },
+    {
+      "path": "/src/features/search/SearchShortcut.tsx",
+      "method": "GET",
+      "port": "5173"
+    },
+    {
+      "path": "/node_modules/vite/dist/client/env.mjs",
+      "method": "GET",
+      "port": "5173"
+    },
+    {
+      "path": "/src/features/settings/ProviderKeysPage.tsx",
+      "method": "GET",
+      "port": "5173"
+    },
+    {
+      "path": "/sai.svg",
+      "method": "GET",
+      "port": "5173"
+    },
+    {
+      "path": "/src/i18n/LanguageSwitcher.tsx",
+      "method": "GET",
+      "port": "5173"
+    },
+    {
+      "path": "/src/lib/runtimeApi.ts",
+      "method": "GET",
+      "port": "5173"
+    },
+    {
+      "path": "/src/features/settings/ProviderControl.tsx",
+      "method": "GET",
+      "port": "5173"
+    },
+    {
+      "path": "/src/features/settings/RuntimeControl.tsx",
+      "method": "GET",
+      "port": "5173"
+    },
+    {
+      "path": "/src/components/SaiSurfaceShell.tsx",
+      "method": "GET",
+      "port": "5173"
+    },
+    {
+      "path": "/src/features/settings/settingsCopy.ts",
+      "method": "GET",
+      "port": "5173"
+    },
+    {
+      "path": "/src/features/settings/settings.css",
+      "method": "GET",
+      "port": "5173"
+    },
+    {
+      "path": "/src/features/settings/premium-settings.css",
+      "method": "GET",
+      "port": "5173"
+    },
+    {
+      "path": "/src/i18n/LanguageSwitcher.css",
+      "method": "GET",
+      "port": "5173"
+    },
+    {
+      "path": "/src/lib/runtimeConnection.ts",
+      "method": "GET",
+      "port": "5173"
+    },
+    {
+      "path": "/src/features/home/attachments/model.ts",
+      "method": "GET",
+      "port": "5173"
+    },
+    {
+      "path": "/node_modules/.vite/deps/lucide-react.js",
+      "method": "GET",
+      "port": "5173"
+    },
+    {
+      "path": "/src/design/tokens.css",
+      "method": "GET",
+      "port": "5173"
+    },
+    {
+      "path": "/src/components/surface-shell.css",
+      "method": "GET",
+      "port": "5173"
+    },
+    {
+      "path": "/src/features/settings/useDialogFocus.ts",
+      "method": "GET",
+      "port": "5173"
+    },
+    {
+      "path": "/src/features/settings/calmUx.ts",
+      "method": "GET",
+      "port": "5173"
+    },
+    {
+      "path": "/src/features/settings/ModelPicker.tsx",
+      "method": "GET",
+      "port": "5173"
+    },
+    {
+      "path": "/src/features/settings/statusLanguage.ts",
+      "method": "GET",
+      "port": "5173"
+    },
+    {
+      "path": "/src/features/settings/model-picker.css",
+      "method": "GET",
+      "port": "5173"
+    },
+    {
+      "path": "/__sai/status",
+      "method": "GET",
+      "port": "5173"
+    },
+    {
+      "path": "/__sai/status",
+      "method": "GET",
+      "port": "5173"
+    },
+    {
+      "path": "/v1/status",
+      "method": "GET",
+      "port": "8799"
+    },
+    {
+      "path": "/v1/status",
+      "method": "GET",
+      "port": "8799"
+    },
+    {
+      "path": "/__sai/status",
+      "method": "GET",
+      "port": "5173"
+    },
+    {
+      "path": "/v1/status",
+      "method": "GET",
+      "port": "8799"
+    },
+    {
+      "path": "/__sai/status",
+      "method": "GET",
+      "port": "5173"
+    },
+    {
+      "path": "/v1/status",
+      "method": "GET",
+      "port": "8799"
+    },
+    {
+      "path": "/__sai/status",
+      "method": "GET",
+      "port": "5173"
+    },
+    {
+      "path": "/v1/status",
+      "method": "GET",
+      "port": "8799"
+    },
+    {
+      "path": "/__sai/ensure",
+      "method": "GET",
+      "port": "5173"
+    },
+    {
+      "path": "/__sai/status",
+      "method": "GET",
+      "port": "5173"
+    },
+    {
+      "path": "/__sai/status",
+      "method": "GET",
+      "port": "5173"
+    },
+    {
+      "path": "/v1/status",
+      "method": "GET",
+      "port": "8799"
+    },
+    {
+      "path": "/__sai/status",
+      "method": "GET",
+      "port": "5173"
+    },
+    {
+      "path": "/v1/status",
+      "method": "GET",
+      "port": "8799"
+    },
+    {
+      "path": "/__sai/ensure",
+      "method": "GET",
+      "port": "5173"
+    },
+    {
+      "path": "/__sai/status",
+      "method": "GET",
+      "port": "5173"
+    },
+    {
+      "path": "/v1/status",
+      "method": "GET",
+      "port": "8799"
+    },
+    {
+      "path": "/__sai/status",
+      "method": "GET",
+      "port": "5173"
+    },
+    {
+      "path": "/__sai/status",
+      "method": "GET",
+      "port": "5173"
+    },
+    {
+      "path": "/v1/status",
+      "method": "GET",
+      "port": "8799"
+    },
+    {
+      "path": "/__sai/status",
+      "method": "GET",
+      "port": "5173"
+    },
+    {
+      "path": "/v1/status",
+      "method": "GET",
+      "port": "8799"
+    }
+  ],
+  "errors": [],
+  "ownedVitePid": 46012,
+  "cleanupListeners": {
+    "runtime": false,
+    "vite": false
+  },
+  "scratchRemoved": true
+}
