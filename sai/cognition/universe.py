@@ -167,31 +167,10 @@ class Galaxy(BaseModel):
         return text
 
 
-# The three domains the product already ships. They are seeds, not the set of
-# valid top-level domains — that assumption is exactly what LIVING-001 removes.
-SEED_GALAXIES: tuple[Galaxy, ...] = (
-    Galaxy(
-        id="galaxy.marketing",
-        label="Marketing",
-        status=GalaxyStatus.SEED,
-        knowledge_ref="domain.marketing",
-        description="Seed domain shipped with Sai.",
-    ),
-    Galaxy(
-        id="galaxy.psychology",
-        label="Psychology",
-        status=GalaxyStatus.SEED,
-        knowledge_ref="domain.psychology",
-        description="Seed domain shipped with Sai.",
-    ),
-    Galaxy(
-        id="galaxy.anthropology",
-        label="Anthropology",
-        status=GalaxyStatus.SEED,
-        knowledge_ref="domain.anthropology",
-        description="Seed domain shipped with Sai.",
-    ),
-)
+# KNOWLEDGE-SEED-001 / ADR-058: a Universe starts empty. Galaxies come only
+# from the Owner's imported or governed domains. The K-002 prototype domains
+# (Marketing / Psychology / Anthropology) were design examples and now live
+# only in a test fixture (tests/prototype_galaxies.py).
 
 
 class PersonalUniverse(BaseModel):
@@ -210,7 +189,7 @@ class PersonalUniverse(BaseModel):
     owner_id: str
     workspace_id: str
     title: str = "Personal Universe"
-    galaxies: list[Galaxy] = Field(default_factory=lambda: list(SEED_GALAXIES))
+    galaxies: list[Galaxy] = Field(default_factory=list)
 
     @classmethod
     def resolve(cls, ref: Optional[UniverseRef] = None) -> "PersonalUniverse":

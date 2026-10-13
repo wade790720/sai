@@ -1,12 +1,15 @@
 system:
   name: Sai
-  version: "0.3"
+  version: "0.4"
   type: Personal Cognitive Operating System
   project_root: "C:\\Users\\Wade_TPE\\Documents\\Sai"
   status: Active
   authority: Wade + Sai Architecture Review
   change_note: >
-    K-002.2 — Sai Kernel / Workspace Boundary Specification.
+    0.4 (2026-10-14, KNOWLEDGE-SEED-001 / ADR-058, Owner-approved): a Personal
+    Universe starts empty; no galaxy ships with Sai. The K-002 prototype
+    domains (Marketing / Psychology / Anthropology) are test fixtures only.
+    0.3: K-002.2 — Sai Kernel / Workspace Boundary Specification.
     Defines Kernel vs Workspace vs Knowledge Pack vs Template.
     No runtime workspace support implemented.
 
@@ -833,12 +836,12 @@ personal_universe:
   status: implemented
   source_task: LIVING-001
   definition: >
-    The top-level cognitive container belonging to one owner/workspace.
-    Marketing, Psychology and Anthropology are seed galaxies INSIDE it, not
-    the set of valid top-level domains. Before LIVING-001 those three existed
-    only as hardcoded `synthetic_domains` in the UI export script, so there
-    was nowhere to record a fourth domain and nowhere to record whose
-    knowledge it was.
+    The top-level cognitive container belonging to one owner/workspace. It
+    starts EMPTY (ADR-058, v0.4): no galaxy ships with Sai. Galaxies and
+    domains come only from the Owner's imported, confirmed or governed
+    Knowledge. Marketing / Psychology / Anthropology were K-002 design
+    examples; they are test fixtures (tests/prototype_galaxies.py) and never
+    part of a real Universe.
   module: sai/cognition/universe.py
   identity:
     owner_id: local-user
@@ -853,12 +856,9 @@ personal_universe:
       correct universe on read, so LIVING-001 required no migration and no
       backfill.
   galaxies:
-    seed:
-      - galaxy.marketing -> domain.marketing
-      - galaxy.psychology -> domain.psychology
-      - galaxy.anthropology -> domain.anthropology
+    default: []  # ADR-058: none ship; the K-002 prototype galaxies are test fixtures only
     governance: >
-      A galaxy beyond the seeds is created by human approval of a
+      A galaxy is created by human approval of a
       GALAXY_PROMOTION candidate. Sai may propose; it may not promote. No
       maturity percentage is computed, because no measurement here would
       support one.
@@ -1576,10 +1576,10 @@ knowledge_growth:
       level, no streak, no percentage — the Universe communicates growth by
       changing, not by scoring it.
     personal_universe_panel: >
-      Reads the runtime, because the 3D scene is built from a bundle generated
-      at build time and cannot show what Sai learned five minutes ago. The root
-      is Personal Universe; Marketing/Psychology/Anthropology are seed galaxies
-      inside it and emerging knowledge may sit outside all three.
+      Reads the runtime. The root is Personal Universe and it starts empty
+      (ADR-058): the /knowledge scene ships no curated prototype content and
+      grows only from the Owner's runtime Knowledge, with an honest empty
+      state until then. The K-002 prototype bundle is a test fixture only.
     visual_semantics:
       candidate: outlined dot
       observed: outlined, knowledge hue

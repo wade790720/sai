@@ -30,10 +30,12 @@ from sai.cognition.projection import (
     placement_for,
     project_knowledge_nodes,
 )
-from sai.cognition.universe import PersonalUniverse
+from tests.prototype_galaxies import PROTOTYPE_GALAXY_IDS, universe_with_prototypes
 from tests.test_living_003 import concept, conversation, proposal, service
 
-SEED_GALAXY_IDS = frozenset(g.id for g in PersonalUniverse.resolve().galaxies)
+# KNOWLEDGE-SEED-001: no galaxy ships with Sai; placement tests use the
+# test-only K-002 prototype galaxies.
+SEED_GALAXY_IDS = PROTOTYPE_GALAXY_IDS
 
 
 def _grown_pair(tmp_path: Path):
@@ -163,11 +165,10 @@ def test_rejected_concept_absent_from_universe(tmp_path: Path) -> None:
 # --------------------------------------------------------------------- 8, 9
 
 
-def test_seed_galaxies_still_present_alongside_live_nodes(tmp_path: Path) -> None:
+def test_live_nodes_need_no_shipped_galaxy(tmp_path: Path) -> None:
     svc = _grown_pair(tmp_path)
-    universe = svc.universe()
-    assert {g.id for g in universe.galaxies} == SEED_GALAXY_IDS
-    assert {g.label for g in universe.galaxies} == {"Marketing", "Psychology", "Anthropology"}
+    assert svc.universe().galaxies == []  # KNOWLEDGE-SEED-001: nothing ships
+    assert svc.list_knowledge_nodes()  # real Knowledge still projects
     # merging galaxies + nodes in one API payload never collides on id —
     # different namespaces (galaxy.* vs concept.*), asserted rather than assumed.
     node_ids = {n["id"] for n in svc.list_knowledge_nodes()}
@@ -210,6 +211,7 @@ def test_placement_honours_a_real_governed_galaxy_id(tmp_path: Path) -> None:
     'use it' half of rule 5/6, exercised directly against CognitivePlane
     since growth-engine extraction never takes this path itself."""
     svc = _grown_pair(tmp_path)
+    svc.universe = lambda: universe_with_prototypes(svc.ref)  # a governed galaxy exists (fixture)
     plane = CognitivePlane(svc.ref, candidates=svc.candidates, growth=svc.growth, run_id="run_manual")
     prov = CognitiveProvenance(origin=ProvenanceOrigin.USER_STATEMENT, run_id="run_manual")
     cand = plane.propose_concept(

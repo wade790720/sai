@@ -99,7 +99,7 @@ Vite never starts Sai unless asked (TEST-ISOLATION-002). `npm run dev` is the ow
 ## Semantic navigation (`/map`)
 
 - Sai's architecture is presented at three routes over the **same** canonical data: `/` (live shell), `/docs` (Living Documentation), `/map` (Hierarchical Semantic Zoom). Do not build a fourth parallel world — extend one of these.
-- Knowledge Lens (3D) is a separate human view at `/knowledge`, driven by `sai/knowledge` + presentation layout `ui/config/knowledge-layout-v01.json` (CURATED placement — not embeddings). It must not replace the 2D Architecture Lens.
+- Knowledge Lens (3D) is a separate human view at `/knowledge`. Since ADR-058 (SPEC v0.4) it ships no curated prototype content: it shows only the Owner's runtime Knowledge, with an honest empty state until there is some. The K-002 prototype (Marketing/Psychology/Anthropology, `knowledge-layout-v01.json`, the generated `knowledge.bundle.json`) is a test fixture only. It must not replace the 2D Architecture Lens.
 - Structural truth for `/map` lives in `docs/source/scenes/*.yaml` (schema: id/name/type/scene.path/status/children/relations/flow/views), one file per navigable system. Add a system by adding a scene file, not by hardcoding it into a React component.
 - `/map` renders **one scene at a time** (MAP/FLOW/STATUS/HISTORY lenses). Never expand a child's children into the parent's canvas — entering a system is a navigation, not an accordion.
 - After editing `docs/source/scenes/*.yaml`, run `python scripts/validate_docs.py` (validates scene ids/paths/relations too) then `python scripts/build_docs_bundle.py`.

@@ -35,9 +35,9 @@ import './personal-universe.css'
  * the one panel.
  *
  * TWO THINGS THIS DELIBERATELY DOES NOT DO
- * - It does not present Marketing / Psychology / Anthropology as the universe.
- *   They are seed galaxies inside it, and emerging knowledge is allowed to sit
- *   outside all three rather than being forced into one.
+ * - It does not invent galaxies. Since ADR-058 no galaxy ships with Sai; the
+ *   list shows only governed ones, and emerging knowledge may sit outside any
+ *   galaxy rather than being forced into one.
  * - It does not make a candidate look like knowledge. Everything grown is
  *   outlined rather than filled, carries its status, and offers only the
  *   actions a person may take — Sai has none of these capabilities itself.
