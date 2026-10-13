@@ -272,6 +272,8 @@ export default defineConfig(({ mode }) => ({
   ],
   server: {
     port: 5173,
-    strictPort: false,
+    // RUNTIME-RESTORE-001: the runtime's CORS allows only :5173. Falling back
+    // to another port would load the UI but fail every API call, so stop instead.
+    strictPort: true,
   },
 }))
