@@ -76,6 +76,7 @@ function SceneNavItem({
       <button
         type="button"
         className={`ku-scene-nav__item ${selected ? 'is-selected' : ''}`}
+        data-knowledge-id={node.id}
         aria-pressed={selected}
         onClick={() => onSelect(node.id)}
         onKeyDown={(e) => {

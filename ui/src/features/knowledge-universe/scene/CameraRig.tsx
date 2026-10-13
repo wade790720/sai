@@ -7,6 +7,9 @@ import {
   lerp3,
   prefersReducedMotion,
 } from '../adapter/camera'
+import { Spherical, Vector3 } from 'three'
+
+export type CameraCommand = { serial: number; action: 'left' | 'right' | 'up' | 'down' | 'in' | 'out' | 'reset' }
 
 type ControlsHandle = {
   target: { x: number; y: number; z: number; set: (x: number, y: number, z: number) => void }
@@ -20,9 +23,13 @@ type ControlsHandle = {
 export function CameraRig({
   position,
   target,
+  fullOrbit = false,
+  command,
 }: {
   position: number[]
   target: number[]
+  fullOrbit?: boolean
+  command?: CameraCommand
 }) {
   // frameloop="demand": the tween must ask for its own frames.
   const { camera, invalidate } = useThree()
@@ -35,6 +42,29 @@ export function CameraRig({
   const duration = useRef(cameraTransitionMs(false))
   const animating = useRef(false)
   const key = `${position.join(',')}|${target.join(',')}`
+
+  useEffect(() => {
+    if (!command) return
+    const control = controlsRef.current
+    if (!control) return
+    animating.current = false
+    if (command.action === 'reset') {
+      camera.position.set(position[0], position[1], position[2])
+      control.target.set(target[0], target[1], target[2])
+    } else {
+      const origin = new Vector3(control.target.x, control.target.y, control.target.z)
+      const orbit = new Spherical().setFromVector3(camera.position.clone().sub(origin))
+      if (command.action === 'left') orbit.theta -= .18
+      if (command.action === 'right') orbit.theta += .18
+      if (command.action === 'up') orbit.phi = Math.max(.12, orbit.phi - .12)
+      if (command.action === 'down') orbit.phi = Math.min(Math.PI-.12, orbit.phi + .12)
+      if (command.action === 'in') orbit.radius = Math.max(fullOrbit ? .75 : 4, orbit.radius * .82)
+      if (command.action === 'out') orbit.radius = Math.min(fullOrbit ? 120 : 40, orbit.radius * 1.22)
+      camera.position.copy(new Vector3().setFromSpherical(orbit).add(origin))
+    }
+    control.update()
+    invalidate()
+  }, [command, camera, invalidate, fullOrbit, position, target])
 
   useEffect(() => {
     const reduced = prefersReducedMotion()
@@ -93,9 +123,12 @@ export function CameraRig({
       enablePan
       enableZoom
       enableRotate
-      maxPolarAngle={Math.PI * 0.49}
-      minDistance={4}
-      maxDistance={40}
+      maxPolarAngle={fullOrbit ? Math.PI-.08 : Math.PI * 0.49}
+      minPolarAngle={fullOrbit ? .08 : 0}
+      minDistance={fullOrbit ? .75 : 4}
+      maxDistance={fullOrbit ? 120 : 40}
+      enableDamping={fullOrbit && !prefersReducedMotion()}
+      dampingFactor={.08}
     />
   )
 }

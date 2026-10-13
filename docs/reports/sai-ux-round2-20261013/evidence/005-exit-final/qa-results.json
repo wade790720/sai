@@ -1,0 +1,156 @@
+{
+  "stage": "SAI-UX-005 deep-source exit confirmation",
+  "scenarios": [
+    {
+      "name": "desktop-zh-TW",
+      "checks": [
+        {
+          "label": "deep source Escape returns to original reader",
+          "pass": true
+        },
+        {
+          "label": "reading entry receives focus",
+          "pass": true
+        },
+        {
+          "label": "reading entry focus is visible after scroll restoration",
+          "pass": true,
+          "evidence": {
+            "x": 150,
+            "y": 148.609375,
+            "width": 133,
+            "height": 44
+          }
+        },
+        {
+          "label": "keyboard can reopen read-only existing-bundle explorer",
+          "pass": true
+        },
+        {
+          "label": "no exceptions or horizontal overflow",
+          "pass": true,
+          "evidence": []
+        }
+      ],
+      "pageErrors": []
+    },
+    {
+      "name": "mobile-zh-TW",
+      "checks": [
+        {
+          "label": "deep source Escape returns to original reader",
+          "pass": true
+        },
+        {
+          "label": "reading entry receives focus",
+          "pass": true
+        },
+        {
+          "label": "reading entry focus is visible after scroll restoration",
+          "pass": true,
+          "evidence": {
+            "x": 18,
+            "y": 213.703125,
+            "width": 133,
+            "height": 44
+          }
+        },
+        {
+          "label": "keyboard can reopen read-only existing-bundle explorer",
+          "pass": true
+        },
+        {
+          "label": "no exceptions or horizontal overflow",
+          "pass": true,
+          "evidence": []
+        }
+      ],
+      "pageErrors": []
+    },
+    {
+      "name": "desktop-en",
+      "checks": [
+        {
+          "label": "deep source Escape returns to original reader",
+          "pass": true
+        },
+        {
+          "label": "reading entry receives focus",
+          "pass": true
+        },
+        {
+          "label": "reading entry focus is visible after scroll restoration",
+          "pass": true,
+          "evidence": {
+            "x": 150,
+            "y": 126.203125,
+            "width": 181.484375,
+            "height": 44
+          }
+        },
+        {
+          "label": "keyboard can reopen read-only existing-bundle explorer",
+          "pass": true
+        },
+        {
+          "label": "no exceptions or horizontal overflow",
+          "pass": true,
+          "evidence": []
+        }
+      ],
+      "pageErrors": []
+    },
+    {
+      "name": "mobile-en",
+      "checks": [
+        {
+          "label": "deep source Escape returns to original reader",
+          "pass": true
+        },
+        {
+          "label": "reading entry receives focus",
+          "pass": true
+        },
+        {
+          "label": "reading entry focus is visible after scroll restoration",
+          "pass": true,
+          "evidence": {
+            "x": 18,
+            "y": 213.703125,
+            "width": 181.484375,
+            "height": 44
+          }
+        },
+        {
+          "label": "keyboard can reopen read-only existing-bundle explorer",
+          "pass": true
+        },
+        {
+          "label": "no exceptions or horizontal overflow",
+          "pass": true,
+          "evidence": []
+        }
+      ],
+      "pageErrors": []
+    }
+  ],
+  "forbiddenRequests": [],
+  "runtimeWrites": [],
+  "blockedExternalResources": [
+    "http://local.adguard.org/?ts=1791828266046&type=content-script&dmn=127.0.0.1:5173&url=http%3A%2F%2F127.0.0.1%3A5173%2Fknowledge%3Fconcept%3Dconcept.scarcity%26explorer%3Ddemo&app=msedge.exe&css=2&js=1&rel=1&rji=1&sbe=1",
+    "http://local.adguard.org/?ts=1791828266046&name=AdGuard%20Extra&name=AdGuard%20Popup%20Blocker&type=user-script",
+    "https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap",
+    "http://local.adguard.org/?ts=1791828266046&type=content-script&dmn=127.0.0.1:5173&url=http%3A%2F%2F127.0.0.1%3A5173%2Fknowledge%3Fconcept%3Dconcept.scarcity%26explorer%3Ddemo&app=msedge.exe&css=2&js=1&rel=1&rji=1&sbe=1",
+    "http://local.adguard.org/?ts=1791828266046&name=AdGuard%20Extra&name=AdGuard%20Popup%20Blocker&type=user-script",
+    "https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap",
+    "http://local.adguard.org/?ts=1791828266046&type=content-script&dmn=127.0.0.1:5173&url=http%3A%2F%2F127.0.0.1%3A5173%2Fknowledge%3Fconcept%3Dconcept.scarcity%26explorer%3Ddemo&app=msedge.exe&css=2&js=1&rel=1&rji=1&sbe=1",
+    "http://local.adguard.org/?ts=1791828266046&name=AdGuard%20Extra&name=AdGuard%20Popup%20Blocker&type=user-script",
+    "https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap",
+    "http://local.adguard.org/?ts=1791828266046&type=content-script&dmn=127.0.0.1:5173&url=http%3A%2F%2F127.0.0.1%3A5173%2Fknowledge%3Fconcept%3Dconcept.scarcity%26explorer%3Ddemo&app=msedge.exe&css=2&js=1&rel=1&rji=1&sbe=1",
+    "http://local.adguard.org/?ts=1791828266046&name=AdGuard%20Extra&name=AdGuard%20Popup%20Blocker&type=user-script",
+    "https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap"
+  ],
+  "findings": [],
+  "checkCount": 20,
+  "failedChecks": 0
+}

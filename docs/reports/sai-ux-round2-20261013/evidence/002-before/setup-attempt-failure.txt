@@ -1,0 +1,5 @@
+page.goto: net::ERR_CONNECTION_TIMED_OUT at http://127.0.0.1:5173/knowledge
+Call log:
+[2m  - navigating to "http://127.0.0.1:5173/knowledge", waiting until "domcontentloaded"[22m
+
+    at C:\Users\Wade_TPE\Documents\Sai\docs\reports\sai-ux-round2-20261013\capture-002-before.cjs:24:18

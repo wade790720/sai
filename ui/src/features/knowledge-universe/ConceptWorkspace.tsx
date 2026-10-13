@@ -1,5 +1,7 @@
-import { useMemo, useState } from 'react'
+import { useCallback, useMemo, useRef, useState } from 'react'
+import { useLocation, useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
+import { Network } from 'lucide-react'
 import { buildConceptDetail } from './adapter/epistemics'
 import { CASE_DISPLAY_LIMIT } from './adapter/semantics'
 import type { KnowledgeExportPayload } from './adapter/types'
@@ -7,6 +9,7 @@ import { ClaimStatement } from './ClaimStatement'
 import { RelationExplainer } from './RelationExplainer'
 import { CertaintyMark } from './marks'
 import { displayKnowledgeName } from '../../i18n/knowledgeDisplay'
+import { RelationshipExplorer } from './RelationshipExplorer'
 
 /**
  * Concept as a 2D cognitive workspace (K-003 TASK 04; visual pass K-003.1).
@@ -23,8 +26,32 @@ export function ConceptWorkspace({
   conceptId: string
 }) {
   const { t } = useTranslation('knowledge')
+  const location = useLocation()
+  const navigate = useNavigate()
+  const explorerReturnRequested = useRef(false)
+  const datasetFocusRequested = useRef(false)
+  const onDatasetReady = useCallback((select: HTMLSelectElement | null) => {
+    if (select && datasetFocusRequested.current) {
+      datasetFocusRequested.current = false
+      select.focus({ preventScroll: true })
+    }
+  }, [])
+  const onExplorerEntryReady = useCallback((button: HTMLButtonElement | null) => {
+    if (button && explorerReturnRequested.current) {
+      explorerReturnRequested.current = false
+      button.scrollIntoView({ block: 'nearest', behavior: 'auto' })
+      button.focus({ preventScroll: true })
+    }
+  }, [])
   const detail = useMemo(() => buildConceptDetail(payload, conceptId), [payload, conceptId])
   const [showAllCases, setShowAllCases] = useState(false)
+  const explorerMode = new URLSearchParams(location.search).get('explorer')
+  const exploring = explorerMode === 'bundle' || explorerMode === 'demo'
+  const openExplorer = () => navigate(`/knowledge?concept=${encodeURIComponent(conceptId)}&explorer=bundle`)
+  const closeExplorer = () => {
+    explorerReturnRequested.current = true
+    navigate(`/knowledge?concept=${encodeURIComponent(conceptId)}`, { replace: true })
+  }
 
   if (!detail) {
     return (
@@ -33,6 +60,10 @@ export function ConceptWorkspace({
       </section>
     )
   }
+
+  // The Explorer inspects raw records in a separate view. Existing reading
+  // heuristics never supply confidence, source authority or proof in this mode.
+  if (exploring) return <RelationshipExplorer key={`${conceptId}:${explorerMode}`} payload={payload} conceptId={conceptId} initialMode={explorerMode} onDatasetReady={onDatasetReady} onModeChange={(mode) => { datasetFocusRequested.current = true; navigate(`/knowledge?concept=${encodeURIComponent(conceptId)}&explorer=${mode}`) }} onExit={closeExplorer} />
 
   const title = displayKnowledgeName(conceptId, detail.name, t)
   const domainLabels = detail.domains.map((d) =>
@@ -59,6 +90,11 @@ export function ConceptWorkspace({
         {synthesis && <p className="ku-hero__synthesis">{synthesis}</p>}
         {detail.prototype && <p className="ku-hero__note">{t('prototypeData')}</p>}
       </header>
+
+      <div className="kre-reader-entry">
+        <button ref={onExplorerEntryReady} type="button" data-testid="explorer-open" onClick={openExplorer}><Network size={17} aria-hidden />{t('explorer.open')}</button>
+        <span className="ku-muted">{t('explorer.entryHint')}</span>
+      </div>
 
       {detail.claims.length > 0 && (
         <section className="ku-section">

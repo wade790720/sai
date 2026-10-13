@@ -1,0 +1,5 @@
+AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+
+3 !== 0
+
+    at C:\Users\Wade_TPE\Documents\Sai\docs\reports\sai-ux-round2-20261013\qa-002-confirm.cjs:96:60

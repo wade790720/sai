@@ -1,0 +1,39 @@
+{
+  "pass": true,
+  "tickets": [
+    {
+      "id": "3f756cf4ab038179ae3cdb08c4bc5b11",
+      "title": "🌐 Knowledge 3D Sphere Network — Home Visual Alignment & UX Recalibration",
+      "status": "Review",
+      "result": "SUCCESS",
+      "parent": [
+        "https://app.notion.com/p/3f756cf4ab0381f09720f98f472b307d"
+      ],
+      "truncated": false,
+      "unknownBlockCount": 0,
+      "nativeImages": 11,
+      "nativeFiles": 7,
+      "reportPresent": true,
+      "completedSequencePresent": true,
+      "capturesAndRecordingsPresent": true,
+      "ownerPending": true,
+      "parentUntouched": true
+    },
+    {
+      "id": "3f756cf4ab0381f09720f98f472b307d",
+      "title": "🧭 Sai Ambient Cognitive HUD — Fast-feedback UI/UX Sprint",
+      "status": "In Progress",
+      "result": "PARTIAL",
+      "truncated": false,
+      "unknownBlockCount": 0,
+      "nativeImages": 0,
+      "nativeFiles": 0,
+      "reportPresent": false,
+      "completedSequencePresent": false,
+      "capturesAndRecordingsPresent": false,
+      "ownerPending": false,
+      "parentUntouched": true
+    }
+  ],
+  "note": "Native Notion readback verified report, eleven images, seven files (two full videos and five verification artifacts), Review and preserved Parent. No Done or FINAL PASS."
+}

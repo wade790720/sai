@@ -29,24 +29,56 @@ function Ticker({ fps }: { fps: number }) {
  *  then Domains, then Knowledge by importance) and hide any that would sit
  *  on top of one already kept. Hidden labels come back on hover/select, and
  *  every name stays in the scene list beside the canvas. */
-function LabelDeclutter() {
+export function LabelDeclutter() {
   const gl = useThree((s) => s.gl)
   const pending = useRef(0)
   useEffect(() => () => window.clearTimeout(pending.current), [])
+  // Html portals can commit after a demand-rendered scene has become still
+  // (notably in side-by-side iframes). Observe their final DOM bounds too.
+  useEffect(() => {
+    const root = gl.domElement.closest('.ks-stage')
+    if (!root) return
+    let frame = 0
+    const measure = () => {
+      frame = 0
+      const labels = [...root.querySelectorAll<HTMLElement>('[data-label-priority]')]
+        .sort((a,b) => Number(b.dataset.labelPriority)-Number(a.dataset.labelPriority))
+      const kept = [...root.querySelectorAll<HTMLElement>('.ks-intro,.ks-browse,.ks-controls')]
+        .map(el => el.getBoundingClientRect())
+      for (const el of labels) {
+        const rect = el.getBoundingClientRect()
+        const hit = kept.some(k => rect.left < k.right+2 && rect.right > k.left-2 && rect.top < k.bottom+1 && rect.bottom > k.top-1)
+        const next = hit ? 'hidden' : ''
+        if (el.style.visibility !== next) el.style.visibility = next
+        if (!hit) kept.push(rect)
+      }
+    }
+    const schedule = () => { if (!frame) frame = requestAnimationFrame(measure) }
+    const observer = new MutationObserver(schedule)
+    observer.observe(root,{subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:['style','class']})
+    const resize = new ResizeObserver(schedule)
+    resize.observe(root)
+    document.fonts.ready.then(schedule)
+    schedule()
+    return () => { observer.disconnect();resize.disconnect();cancelAnimationFrame(frame) }
+  }, [gl])
   useFrame(() => {
     window.clearTimeout(pending.current)
     // After this frame: drei positions each label in its own useFrame.
     pending.current = window.setTimeout(() => {
-      const root = gl.domElement.parentElement?.parentElement
+      const root = gl.domElement.closest('.ks-stage') ?? gl.domElement.parentElement?.parentElement
       if (!root) return
       const labels = [...root.querySelectorAll<HTMLElement>('[data-label-priority]')].sort(
         (a, b) => Number(b.dataset.labelPriority) - Number(a.dataset.labelPriority),
       )
-      const kept: DOMRect[] = []
+      const kept: DOMRect[] = root.matches('.ks-stage')
+        ? [...root.querySelectorAll<HTMLElement>('.ks-intro, .ks-browse, .ks-controls')].map(el => el.getBoundingClientRect())
+        : []
       for (const el of labels) {
         const r = el.getBoundingClientRect()
         const hit = kept.some((k) => r.left < k.right + 2 && r.right > k.left - 2 && r.top < k.bottom + 1 && r.bottom > k.top - 1)
-        el.style.visibility = hit ? 'hidden' : ''
+        const next = hit ? 'hidden' : ''
+        if (el.style.visibility !== next) el.style.visibility = next
         if (!hit) kept.push(r)
       }
     }, 0)

@@ -1,0 +1,30 @@
+{
+  "checks": [
+    {
+      "command": "npm --ignore-scripts run check:knowledge-merge",
+      "exit": 0,
+      "output": "\n> sai-ui@0.1.0 check:knowledge-merge\n> node scripts/check-knowledge-merge.mjs\n\nknowledge-merge checks passed\n"
+    },
+    {
+      "command": "npm --ignore-scripts run check:circuit-geometry",
+      "exit": 0,
+      "output": "\n> sai-ui@0.1.0 check:circuit-geometry\n> node scripts/check-circuit-geometry.mjs\n\ncircuit-geometry checks passed\n"
+    },
+    {
+      "command": "npm --ignore-scripts run check:review-ux",
+      "exit": 0,
+      "output": "\n> sai-ui@0.1.0 check:review-ux\n> node scripts/check-review-ux.mjs\n\nPersonal Universe review UX checks passed\n"
+    },
+    {
+      "command": "npm --ignore-scripts run check:world-explain",
+      "exit": 0,
+      "output": "\n> sai-ui@0.1.0 check:world-explain\n> node scripts/check-world-explain.mjs\n\nworld-explain checks passed\n"
+    },
+    {
+      "command": "npm --ignore-scripts run check:relationship-explorer",
+      "exit": 0,
+      "output": "\n> sai-ui@0.1.0 check:relationship-explorer\n> node scripts/check-relationship-explorer.mjs\n\nRelationship Explorer: 147 checks PASS (pure adapter; explicit MOCK fixtures; seed read-only; no runtime/model calls).\n"
+    }
+  ],
+  "pass": true
+}

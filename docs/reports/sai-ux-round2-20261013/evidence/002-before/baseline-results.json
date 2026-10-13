@@ -1,0 +1,129 @@
+{
+  "stage": "WORLD-UI-002 before",
+  "data": "Tracked curated example bundle; Runtime requests blocked for baseline isolation",
+  "runtimeRequests": [
+    "http://127.0.0.1:8792/v1/universe",
+    "http://127.0.0.1:8792/v1/growth?limit=12",
+    "http://127.0.0.1:8792/v1/universe",
+    "http://127.0.0.1:8792/v1/growth?limit=12",
+    "http://127.0.0.1:8792/v1/world/graph",
+    "http://127.0.0.1:8792/v1/world/graph",
+    "http://127.0.0.1:8792/v1/universe",
+    "http://127.0.0.1:8792/v1/growth?limit=12",
+    "http://127.0.0.1:8792/v1/universe",
+    "http://127.0.0.1:8792/v1/growth?limit=12",
+    "http://127.0.0.1:8792/v1/world/graph",
+    "http://127.0.0.1:8792/v1/world/graph",
+    "http://127.0.0.1:8792/v1/universe",
+    "http://127.0.0.1:8792/v1/growth?limit=12",
+    "http://127.0.0.1:8792/v1/universe",
+    "http://127.0.0.1:8792/v1/growth?limit=12",
+    "http://127.0.0.1:8792/v1/world/graph",
+    "http://127.0.0.1:8792/v1/world/graph",
+    "http://127.0.0.1:8792/v1/universe",
+    "http://127.0.0.1:8792/v1/growth?limit=12",
+    "http://127.0.0.1:8792/v1/universe",
+    "http://127.0.0.1:8792/v1/growth?limit=12",
+    "http://127.0.0.1:8792/v1/world/graph",
+    "http://127.0.0.1:8792/v1/world/graph"
+  ],
+  "forbiddenOwnerRequests": [],
+  "scenarios": [
+    {
+      "name": "desktop-zh-TW",
+      "pageErrors": [],
+      "selected": "領域\n行銷",
+      "universe": {
+        "inspectorTop": 309,
+        "inspectorBottom": 520.0625,
+        "viewportHeight": 1000,
+        "inspectorVisibleInitially": true,
+        "railScrollTop": 0,
+        "railScrollHeight": 896,
+        "railHeight": 896,
+        "listHeight": 205,
+        "documentWidth": 1440,
+        "viewportWidth": 1440
+      },
+      "galaxy": {
+        "inspectorTop": 379.5,
+        "inspectorBottom": 723.9375,
+        "viewportHeight": 1000,
+        "visibleInitially": true,
+        "listHeight": 275.5
+      }
+    },
+    {
+      "name": "mobile-zh-TW",
+      "pageErrors": [],
+      "selected": "領域\n行銷",
+      "universe": {
+        "inspectorTop": 425.5,
+        "inspectorBottom": 636.5625,
+        "viewportHeight": 844,
+        "inspectorVisibleInitially": true,
+        "railScrollTop": 0,
+        "railScrollHeight": 416,
+        "railHeight": 416,
+        "listHeight": 205,
+        "documentWidth": 390,
+        "viewportWidth": 390
+      },
+      "galaxy": {
+        "inspectorTop": 767,
+        "inspectorBottom": 844,
+        "viewportHeight": 844,
+        "visibleInitially": true,
+        "listHeight": 546.5
+      }
+    },
+    {
+      "name": "desktop-en",
+      "pageErrors": [],
+      "selected": "DOMAIN\nMarketing",
+      "universe": {
+        "inspectorTop": 309,
+        "inspectorBottom": 520.0625,
+        "viewportHeight": 1000,
+        "inspectorVisibleInitially": true,
+        "railScrollTop": 0,
+        "railScrollHeight": 896,
+        "railHeight": 896,
+        "listHeight": 205,
+        "documentWidth": 1440,
+        "viewportWidth": 1440
+      },
+      "galaxy": {
+        "inspectorTop": 379.5,
+        "inspectorBottom": 723.9375,
+        "viewportHeight": 1000,
+        "visibleInitially": true,
+        "listHeight": 275.5
+      }
+    },
+    {
+      "name": "mobile-en",
+      "pageErrors": [],
+      "selected": "DOMAIN\nMarketing",
+      "universe": {
+        "inspectorTop": 425.5,
+        "inspectorBottom": 636.5625,
+        "viewportHeight": 844,
+        "inspectorVisibleInitially": true,
+        "railScrollTop": 0,
+        "railScrollHeight": 416,
+        "railHeight": 416,
+        "listHeight": 205,
+        "documentWidth": 390,
+        "viewportWidth": 390
+      },
+      "galaxy": {
+        "inspectorTop": 767,
+        "inspectorBottom": 844,
+        "viewportHeight": 844,
+        "visibleInitially": true,
+        "listHeight": 546.5
+      }
+    }
+  ]
+}

@@ -68,19 +68,21 @@ def test_weak_analogy_marked():
     assert rel.status and rel.status.value == "WEAK"
 
 
-def test_export_knowledge_ui_script():
-    import subprocess
-    import sys
+def test_export_knowledge_ui_script(tmp_path, monkeypatch):
+    import importlib.util
 
-    result = subprocess.run(
-        [sys.executable, str(ROOT / "scripts" / "export_knowledge_ui.py")],
-        cwd=str(ROOT),
-        capture_output=True,
-        text=True,
-        check=False,
-    )
-    assert result.returncode == 0, result.stderr
-    out = ROOT / "ui" / "src" / "generated" / "knowledge.bundle.json"
+    # The exporter defaults to the working UI bundle. A regression check must
+    # not overwrite an owner's uncommitted generated file, even its timestamp.
+    working = ROOT / "ui" / "src" / "generated" / "knowledge.bundle.json"
+    before = working.read_bytes()
+    spec = importlib.util.spec_from_file_location("knowledge_ui_export_test", ROOT / "scripts" / "export_knowledge_ui.py")
+    assert spec and spec.loader
+    exporter = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(exporter)
+    out = tmp_path / "knowledge.bundle.json"
+    monkeypatch.setattr(exporter, "OUT", out)
+    assert exporter.main() == 0
+    assert working.read_bytes() == before
     assert out.exists()
     data = json.loads(out.read_text(encoding="utf-8"))
     assert data["bundle"]["id"] == "bundle.knowledge_universe_v01"

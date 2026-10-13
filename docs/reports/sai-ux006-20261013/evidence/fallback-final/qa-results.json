@@ -1,0 +1,65 @@
+{
+  "stage": "SAI-UX-006",
+  "mode": "Explicit MOCK visual network and existing curated scene; all Runtime/external traffic blocked",
+  "browser": "Edge Chromium; desktop and mobile touch emulation; not physical hardware",
+  "scenarios": [
+    {
+      "name": "fallback-en",
+      "checks": [
+        {
+          "label": "Real WebGL-unavailable fallback retains selectable details",
+          "pass": true
+        },
+        {
+          "label": "Reviewer fix: unavailable camera Focus is disabled",
+          "pass": true
+        },
+        {
+          "label": "Reviewer fix: cold fallback has Home font and20px inset",
+          "pass": true,
+          "evidence": {
+            "font": "Inter, ui-sans-serif, system-ui, sans-serif",
+            "left": 20,
+            "right": 370
+          }
+        },
+        {
+          "label": "Fallback Details remains operational",
+          "pass": true
+        }
+      ],
+      "errors": []
+    },
+    {
+      "name": "fallback-zh-TW",
+      "checks": [
+        {
+          "label": "Real WebGL-unavailable fallback retains selectable details",
+          "pass": true
+        },
+        {
+          "label": "Reviewer fix: unavailable camera Focus is disabled",
+          "pass": true
+        },
+        {
+          "label": "Reviewer fix: cold fallback has Home font and20px inset",
+          "pass": true,
+          "evidence": {
+            "font": "Inter, ui-sans-serif, system-ui, sans-serif",
+            "left": 20,
+            "right": 370
+          }
+        },
+        {
+          "label": "Fallback Details remains operational",
+          "pass": true
+        }
+      ],
+      "errors": []
+    }
+  ],
+  "requests": [],
+  "findings": [],
+  "checkCount": 8,
+  "failedChecks": 0
+}

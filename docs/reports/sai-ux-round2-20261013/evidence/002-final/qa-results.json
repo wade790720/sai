@@ -1,0 +1,439 @@
+{
+  "stage": "WORLD-UI-002 final bounded confirmation",
+  "browser": "Edge Chromium; mobile emulation with actual touchscreen tap events; no physical handset",
+  "runtime": "http://127.0.0.1:8792",
+  "workspace": "workspace.sai-ux-round2-mock",
+  "scenarios": [
+    {
+      "name": "desktop-zh-TW",
+      "checks": [
+        {
+          "label": "dense last-node Inspector remains visible under normal motion",
+          "pass": true,
+          "evidence": {
+            "x": 1121,
+            "y": 128.59375,
+            "width": 319,
+            "height": 262.0625
+          }
+        },
+        {
+          "label": "selection does not steal focus",
+          "pass": true
+        },
+        {
+          "label": "normal motion preference active",
+          "pass": true
+        },
+        {
+          "label": "explicit Open operable with touch/mouse",
+          "pass": true
+        },
+        {
+          "label": "Escape returns focus while preserving selected object",
+          "pass": true
+        },
+        {
+          "label": "keyboard Open and reduced-motion usable together",
+          "pass": true
+        },
+        {
+          "label": "explicit handoff focuses existing review Close control",
+          "pass": true
+        },
+        {
+          "label": "explicit handoff reveals existing review without hidden traversal",
+          "pass": true,
+          "evidence": {
+            "x": 20,
+            "y": 141.09375,
+            "width": 1400,
+            "height": 442.5
+          }
+        },
+        {
+          "label": "closing own handoff restores exact Inspector and focus",
+          "pass": true
+        },
+        {
+          "label": "confirmed Candidate retains displayed MOCK origin and governance caveat",
+          "pass": true
+        },
+        {
+          "label": "actual scratch Domain rejection hides projection while retaining record",
+          "pass": true
+        },
+        {
+          "label": "mobile uses actual touchscreen pointer event",
+          "pass": true,
+          "evidence": [
+            "mouse",
+            "mouse",
+            "mouse",
+            "mouse",
+            "mouse",
+            "mouse",
+            "mouse",
+            "mouse"
+          ]
+        },
+        {
+          "label": "no page exceptions",
+          "pass": true,
+          "evidence": []
+        }
+      ],
+      "pageErrors": [],
+      "pointerTypes": [
+        "mouse",
+        "mouse",
+        "mouse",
+        "mouse",
+        "mouse",
+        "mouse",
+        "mouse",
+        "mouse"
+      ],
+      "clipStartSeconds": 1.7409999999999999,
+      "video": "evidence/002-final/videos/desktop-zh-TW-interaction.webm"
+    },
+    {
+      "name": "mobile-zh-TW",
+      "checks": [
+        {
+          "label": "dense last-node Inspector remains visible under normal motion",
+          "pass": true,
+          "evidence": {
+            "x": 1,
+            "y": 264.6875,
+            "width": 389,
+            "height": 106.875
+          }
+        },
+        {
+          "label": "selection does not steal focus",
+          "pass": true
+        },
+        {
+          "label": "normal motion preference active",
+          "pass": true
+        },
+        {
+          "label": "explicit Open operable with touch/mouse",
+          "pass": true
+        },
+        {
+          "label": "Escape returns focus while preserving selected object",
+          "pass": true
+        },
+        {
+          "label": "keyboard Open and reduced-motion usable together",
+          "pass": true
+        },
+        {
+          "label": "explicit handoff focuses existing review Close control",
+          "pass": true
+        },
+        {
+          "label": "explicit handoff reveals existing review without hidden traversal",
+          "pass": true,
+          "evidence": {
+            "x": 20,
+            "y": 334.1875,
+            "width": 350,
+            "height": 497.75
+          }
+        },
+        {
+          "label": "closing own handoff restores exact Inspector and focus",
+          "pass": true
+        },
+        {
+          "label": "confirmed Candidate retains displayed MOCK origin and governance caveat",
+          "pass": true
+        },
+        {
+          "label": "actual scratch Domain rejection hides projection while retaining record",
+          "pass": true
+        },
+        {
+          "label": "mobile uses actual touchscreen pointer event",
+          "pass": true,
+          "evidence": [
+            "touch",
+            "touch",
+            "mouse",
+            "touch",
+            "touch",
+            "touch",
+            "touch",
+            "touch"
+          ]
+        },
+        {
+          "label": "no page exceptions",
+          "pass": true,
+          "evidence": []
+        }
+      ],
+      "pageErrors": [],
+      "pointerTypes": [
+        "touch",
+        "touch",
+        "mouse",
+        "touch",
+        "touch",
+        "touch",
+        "touch",
+        "touch"
+      ],
+      "clipStartSeconds": 1.186,
+      "video": "evidence/002-final/videos/mobile-zh-TW-interaction.webm"
+    },
+    {
+      "name": "desktop-en",
+      "checks": [
+        {
+          "label": "dense last-node Inspector remains visible under normal motion",
+          "pass": true,
+          "evidence": {
+            "x": 1121,
+            "y": 147.1875,
+            "width": 319,
+            "height": 262.0625
+          }
+        },
+        {
+          "label": "selection does not steal focus",
+          "pass": true
+        },
+        {
+          "label": "normal motion preference active",
+          "pass": true
+        },
+        {
+          "label": "explicit Open operable with touch/mouse",
+          "pass": true
+        },
+        {
+          "label": "Escape returns focus while preserving selected object",
+          "pass": true
+        },
+        {
+          "label": "keyboard Open and reduced-motion usable together",
+          "pass": true
+        },
+        {
+          "label": "explicit handoff focuses existing review Close control",
+          "pass": true
+        },
+        {
+          "label": "explicit handoff reveals existing review without hidden traversal",
+          "pass": true,
+          "evidence": {
+            "x": 20,
+            "y": 160.4375,
+            "width": 1400,
+            "height": 442.5
+          }
+        },
+        {
+          "label": "closing own handoff restores exact Inspector and focus",
+          "pass": true
+        },
+        {
+          "label": "confirmed Candidate retains displayed MOCK origin and governance caveat",
+          "pass": true
+        },
+        {
+          "label": "English Candidate handoff copy has no untranslated Chinese terminal actions",
+          "pass": true
+        },
+        {
+          "label": "English Domain governance controls translated",
+          "pass": true
+        },
+        {
+          "label": "actual scratch Domain rejection hides projection while retaining record",
+          "pass": true
+        },
+        {
+          "label": "mobile uses actual touchscreen pointer event",
+          "pass": true,
+          "evidence": [
+            "mouse",
+            "mouse",
+            "mouse",
+            "mouse",
+            "mouse",
+            "mouse",
+            "mouse",
+            "mouse"
+          ]
+        },
+        {
+          "label": "no page exceptions",
+          "pass": true,
+          "evidence": []
+        }
+      ],
+      "pageErrors": [],
+      "pointerTypes": [
+        "mouse",
+        "mouse",
+        "mouse",
+        "mouse",
+        "mouse",
+        "mouse",
+        "mouse",
+        "mouse"
+      ],
+      "clipStartSeconds": 1.516,
+      "video": "evidence/002-final/videos/desktop-en-interaction.webm"
+    },
+    {
+      "name": "mobile-en",
+      "checks": [
+        {
+          "label": "dense last-node Inspector remains visible under normal motion",
+          "pass": true,
+          "evidence": {
+            "x": 1,
+            "y": 264.6875,
+            "width": 389,
+            "height": 106.875
+          }
+        },
+        {
+          "label": "selection does not steal focus",
+          "pass": true
+        },
+        {
+          "label": "normal motion preference active",
+          "pass": true
+        },
+        {
+          "label": "explicit Open operable with touch/mouse",
+          "pass": true
+        },
+        {
+          "label": "Escape returns focus while preserving selected object",
+          "pass": true
+        },
+        {
+          "label": "keyboard Open and reduced-motion usable together",
+          "pass": true
+        },
+        {
+          "label": "explicit handoff focuses existing review Close control",
+          "pass": true
+        },
+        {
+          "label": "explicit handoff reveals existing review without hidden traversal",
+          "pass": true,
+          "evidence": {
+            "x": 20,
+            "y": 281.4375,
+            "width": 350,
+            "height": 550.25
+          }
+        },
+        {
+          "label": "closing own handoff restores exact Inspector and focus",
+          "pass": true
+        },
+        {
+          "label": "confirmed Candidate retains displayed MOCK origin and governance caveat",
+          "pass": true
+        },
+        {
+          "label": "English Candidate handoff copy has no untranslated Chinese terminal actions",
+          "pass": true
+        },
+        {
+          "label": "English Domain governance controls translated",
+          "pass": true
+        },
+        {
+          "label": "actual scratch Domain rejection hides projection while retaining record",
+          "pass": true
+        },
+        {
+          "label": "mobile uses actual touchscreen pointer event",
+          "pass": true,
+          "evidence": [
+            "touch",
+            "touch",
+            "mouse",
+            "touch",
+            "touch",
+            "touch",
+            "touch",
+            "touch"
+          ]
+        },
+        {
+          "label": "no page exceptions",
+          "pass": true,
+          "evidence": []
+        }
+      ],
+      "pageErrors": [],
+      "pointerTypes": [
+        "touch",
+        "touch",
+        "mouse",
+        "touch",
+        "touch",
+        "touch",
+        "touch",
+        "touch"
+      ],
+      "clipStartSeconds": 1.4949999999999999,
+      "video": "evidence/002-final/videos/mobile-en-interaction.webm"
+    }
+  ],
+  "forbiddenRequests": [],
+  "blockedExternalResources": [
+    "http://local.adguard.org/?ts=1791828266046&type=content-script&dmn=127.0.0.1:5173&url=http%3A%2F%2F127.0.0.1%3A5173%2Fknowledge&app=msedge.exe&css=2&js=1&rel=1&rji=1&sbe=1",
+    "http://local.adguard.org/?ts=1791828266046&name=AdGuard%20Extra&name=AdGuard%20Popup%20Blocker&type=user-script",
+    "https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap",
+    "http://local.adguard.org/?ts=1791828266046&type=content-script&dmn=127.0.0.1:5173&url=http%3A%2F%2F127.0.0.1%3A5173%2Fknowledge%3Fcandidate%3Dcand_uxround2_desktop_zh_confirm&app=msedge.exe&css=2&js=1&rel=1&rji=1&sbe=1",
+    "http://local.adguard.org/?ts=1791828266046&name=AdGuard%20Extra&name=AdGuard%20Popup%20Blocker&type=user-script",
+    "https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap",
+    "http://local.adguard.org/?ts=1791828266046&type=content-script&dmn=127.0.0.1:5173&url=http%3A%2F%2F127.0.0.1%3A5173%2Fknowledge&app=msedge.exe&css=2&js=1&rel=1&rji=1&sbe=1",
+    "http://local.adguard.org/?ts=1791828266046&name=AdGuard%20Extra&name=AdGuard%20Popup%20Blocker&type=user-script",
+    "https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap",
+    "http://local.adguard.org/?ts=1791828266046&type=content-script&dmn=127.0.0.1:5173&url=http%3A%2F%2F127.0.0.1%3A5173%2Fknowledge&app=msedge.exe&css=2&js=1&rel=1&rji=1&sbe=1",
+    "http://local.adguard.org/?ts=1791828266046&name=AdGuard%20Extra&name=AdGuard%20Popup%20Blocker&type=user-script",
+    "https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap",
+    "http://local.adguard.org/?ts=1791828266046&type=content-script&dmn=127.0.0.1:5173&url=http%3A%2F%2F127.0.0.1%3A5173%2Fknowledge%3Fcandidate%3Dcand_uxround2_mobile_zh_confirm&app=msedge.exe&css=2&js=1&rel=1&rji=1&sbe=1",
+    "http://local.adguard.org/?ts=1791828266046&name=AdGuard%20Extra&name=AdGuard%20Popup%20Blocker&type=user-script",
+    "https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap",
+    "http://local.adguard.org/?ts=1791828266046&type=content-script&dmn=127.0.0.1:5173&url=http%3A%2F%2F127.0.0.1%3A5173%2Fknowledge&app=msedge.exe&css=2&js=1&rel=1&rji=1&sbe=1",
+    "http://local.adguard.org/?ts=1791828266046&name=AdGuard%20Extra&name=AdGuard%20Popup%20Blocker&type=user-script",
+    "https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap",
+    "http://local.adguard.org/?ts=1791828266046&type=content-script&dmn=127.0.0.1:5173&url=http%3A%2F%2F127.0.0.1%3A5173%2Fknowledge&app=msedge.exe&css=2&js=1&rel=1&rji=1&sbe=1",
+    "http://local.adguard.org/?ts=1791828266046&name=AdGuard%20Extra&name=AdGuard%20Popup%20Blocker&type=user-script",
+    "https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap",
+    "http://local.adguard.org/?ts=1791828266046&type=content-script&dmn=127.0.0.1:5173&url=http%3A%2F%2F127.0.0.1%3A5173%2Fknowledge%3Fcandidate%3Dcand_uxround2_desktop_en_confirm&app=msedge.exe&css=2&js=1&rel=1&rji=1&sbe=1",
+    "http://local.adguard.org/?ts=1791828266046&name=AdGuard%20Extra&name=AdGuard%20Popup%20Blocker&type=user-script",
+    "https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap",
+    "http://local.adguard.org/?ts=1791828266046&type=content-script&dmn=127.0.0.1:5173&url=http%3A%2F%2F127.0.0.1%3A5173%2Fknowledge&app=msedge.exe&css=2&js=1&rel=1&rji=1&sbe=1",
+    "http://local.adguard.org/?ts=1791828266046&name=AdGuard%20Extra&name=AdGuard%20Popup%20Blocker&type=user-script",
+    "https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap",
+    "http://local.adguard.org/?ts=1791828266046&type=content-script&dmn=127.0.0.1:5173&url=http%3A%2F%2F127.0.0.1%3A5173%2Fknowledge&app=msedge.exe&css=2&js=1&rel=1&rji=1&sbe=1",
+    "http://local.adguard.org/?ts=1791828266046&name=AdGuard%20Extra&name=AdGuard%20Popup%20Blocker&type=user-script",
+    "https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap",
+    "http://local.adguard.org/?ts=1791828266046&type=content-script&dmn=127.0.0.1:5173&url=http%3A%2F%2F127.0.0.1%3A5173%2Fknowledge%3Fcandidate%3Dcand_uxround2_mobile_en_confirm&app=msedge.exe&css=2&js=1&rel=1&rji=1&sbe=1",
+    "http://local.adguard.org/?ts=1791828266046&name=AdGuard%20Extra&name=AdGuard%20Popup%20Blocker&type=user-script",
+    "https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap",
+    "http://local.adguard.org/?ts=1791828266046&type=content-script&dmn=127.0.0.1:5173&url=http%3A%2F%2F127.0.0.1%3A5173%2Fknowledge&app=msedge.exe&css=2&js=1&rel=1&rji=1&sbe=1",
+    "http://local.adguard.org/?ts=1791828266046&name=AdGuard%20Extra&name=AdGuard%20Popup%20Blocker&type=user-script",
+    "https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap"
+  ],
+  "mutations": [],
+  "findings": [],
+  "checkCount": 56,
+  "failedChecks": 0
+}

@@ -1,0 +1,70 @@
+{
+  "task_id": "SAI-UX-006",
+  "agent": "Codex",
+  "objective": "Deliver Home-aligned interactive Knowledge3D Sphere Network visual prototype and stop for Owner acceptance",
+  "starting_state": "Existing Home/Knowledge visual mismatch; branch HEAD87986a08;793pre-existing uncommitted files backed up;006Notion spec and canonical docs read",
+  "changes": [
+    "Home tokens/classes and idle Core-derived material reused with existing R3F/Fresnel/camera seams",
+    "Concentrated default per Owner; sparse manual comparison; explicit MOCK18/90 nodes",
+    "On-demand near-node/mobile summary, accessible DOM picker, real orbit/zoom/pan/focus/reset and WebGL fallback",
+    "Original Concept2D,005 source/claim/evidence and candidate governance branches retained",
+    "Actual side-by-side multilingual/desktop/mobile captures, untrimmed interaction videos and source-boundary reports",
+    "CURRENT_STATE additive ui.knowledge_sphere006 entry; historical fields retained"
+  ],
+  "verification": [
+    {
+      "command": "npm --ignore-scripts run build",
+      "result": "PASS; TypeScript/Vite15.92s; existing chunk warning"
+    },
+    {
+      "command": "Scoped Oxlint including KnowledgeCanvas",
+      "result": "PASS zero errors/warnings"
+    },
+    {
+      "command": "Existing knowledge-merge/circuit-geometry/relationship-explorer suites",
+      "result": "PASS; relationship-explorer147 assertions"
+    },
+    {
+      "command": "pytest tests/ui/test_ui_i18n.py -q",
+      "result": "12PASS; exit0; existing pyreadline teardown warning"
+    },
+    {
+      "command": "evidence/final-qa.json",
+      "result": "110/110PASS six complete contexts; incomplete fallback excluded; mobile touch emulation"
+    },
+    {
+      "command": "Independent finish-review verdict2 and final design-adherence source readback",
+      "result": "Original five material fixes resolved; bounded ship; Owner pending"
+    },
+    {
+      "command": "ffprobe operation-final MP4 files",
+      "result": "H2641440x1000 26.12s and390x84416.88s; full clips below20MiB"
+    },
+    {
+      "command": "preserve.py and additive App/locale comparisons",
+      "result": "786unchanged files plus historical log prefixes/prior state fields/HEAD; old App lines retained and locale values unchanged"
+    }
+  ],
+  "result": "SUCCESS",
+  "verified": true,
+  "spec_version": "0.3",
+  "spec_impact": "NONE - presentation-only opt-in camera/declutter; canonical semantics unchanged",
+  "successes": [
+    "Operational 3D spheres match existing Home brand",
+    "Actual touch/pinch/mouse camera motion recorded",
+    "Prior local changes preserved; no commit/push/merge"
+  ],
+  "failures": [
+    "Initial JSX and translation-key issues repaired before valid gate",
+    "Early screenshots/remount settlement and mobile picker interception repaired; failed captures retained outside final evidence",
+    "Five independent visual findings repaired in two bounded passes; late iframe labels fixed after DOM/font/resize settlement",
+    "Fallback harness innerWidth ReferenceError after102 complete primary checks; corrected dedicated8-check fallback passed; incomplete run excluded",
+    "Windows pyreadline destructor warning after12PASS and exit0"
+  ],
+  "technical_debt": [
+    "Visual fixture supplies no new ingestion/extraction/semantic layout or graph runtime capability",
+    "Physical handset/iOS Safari/native60fps and unbounded graph scale unverified",
+    "Owner visual/product acceptance pending"
+  ],
+  "next_action": "STOP at SAI-UX-006Review. Complete Notion evidence readback; wait Owner. Real functionality may be handed to Claude later. Do not run SAI-UX-004."
+}

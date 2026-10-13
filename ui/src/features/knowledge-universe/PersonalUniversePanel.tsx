@@ -80,13 +80,13 @@ function isConfirmed(c: KnowledgeCandidate): boolean {
   return c.lifecycle ? c.lifecycle === 'CONFIRMED' : c.status === 'CONFIRMED'
 }
 
-function placementLabel(c: KnowledgeCandidate, galaxies: PersonalUniverseView['universe']['galaxies']): string | null {
+function placementLabel(c: KnowledgeCandidate, galaxies: PersonalUniverseView['universe']['galaxies'], english = false): string | null {
   const placement = c.placement
   if (!placement) return null
   if (placement.method === 'assigned' && placement.galaxy_id) {
     return galaxies.find((g) => g.id === placement.galaxy_id)?.label ?? placement.galaxy_id
   }
-  return '尚未分類'
+  return english ? 'Unassigned' : '尚未分類'
 }
 
 function selfCategoryLabel(category: string): string {
@@ -149,8 +149,13 @@ export function PersonalUniversePanel({
   reload,
   focusCandidateId,
   onDismissFocus,
-}: PersonalUniverseState & { focusCandidateId?: string | null; onDismissFocus?: () => void }) {
-  const { i18n } = useTranslation()
+  onFocusedCandidateReady,
+}: PersonalUniverseState & {
+  focusCandidateId?: string | null
+  onDismissFocus?: () => void
+  onFocusedCandidateReady?: (candidateId: string, closeButton: HTMLButtonElement) => void
+}) {
+  const { t, i18n } = useTranslation('knowledge')
   const english = i18n.language.startsWith('en')
   const [selected, setSelected] = useState<Selection | null>(null)
   const lastFocusId = useRef<string | null>(null)
@@ -298,6 +303,7 @@ export function PersonalUniversePanel({
           graph={graph}
           busy={busy}
           worldBusy={worldBusy}
+          onReady={onFocusedCandidateReady}
           onClose={() => {
             setSelected(null)
             if (focusCandidateId === selected.data.id) onDismissFocus?.()
@@ -349,7 +355,7 @@ export function PersonalUniversePanel({
         <h2>{view.universe.title}</h2>
         {!view.growth_enabled && (
           <p className="sai-pu__off">
-            Live Knowledge Growth 已關閉（config/sai.yaml · growth.enabled）
+            {t('worldReview.growthOff')}
           </p>
         )}
       </header>
@@ -362,10 +368,10 @@ export function PersonalUniversePanel({
         ))}
         {graph && (
           <>
-            <span className="sai-pu__galaxy is-self">你的世界 · {selfItems.length}</span>
-            <span className="sai-pu__galaxy is-emerging">領域形成中 · {domainsForming.length}</span>
+            <span className="sai-pu__galaxy is-self">{t('worldReview.yourWorld')} · {selfItems.length}</span>
+            <span className="sai-pu__galaxy is-emerging">{t('worldReview.domainsForming')} · {domainsForming.length}</span>
             {domainsConfirmed.length > 0 && (
-              <span className="sai-pu__galaxy is-confirmed">領域已確認 · {domainsConfirmed.length}</span>
+              <span className="sai-pu__galaxy is-confirmed">{t('worldReview.domainsConfirmed')} · {domainsConfirmed.length}</span>
             )}
           </>
         )}
@@ -426,10 +432,10 @@ export function PersonalUniversePanel({
       {/* --- Domains ----------------------------------------------------- */}
       {graph && (
         <div className="sai-pu__section">
-          <h3>正在形成的領域</h3>
+          <h3>{t('worldReview.domainsHeading')}</h3>
           {domains.length === 0 ? (
             <p className="sai-pu__muted">
-              領域需要重複或明確的訊號才會出現 — 例如你多次聊到同一個主題，或直接說「這是我關心的領域」。
+              {t('worldReview.domainsEmpty')}
             </p>
           ) : (
             <ul className="sai-pu__list sai-pu__list--chips">
@@ -444,7 +450,7 @@ export function PersonalUniversePanel({
                   >
                     <span className="sai-pu__node-dot" aria-hidden />
                     <span className="sai-pu__node-title">{d.label}</span>
-                    <span className="sai-pu__node-status">{domainStatusLabel(d.lifecycle)}</span>
+                    <span className="sai-pu__node-status">{english ? t(d.lifecycle === 'CONFIRMED' ? 'worldReview.statusConfirmed' : d.lifecycle === 'REJECTED' ? 'worldReview.statusRejected' : 'worldReview.statusForming') : domainStatusLabel(d.lifecycle)}</span>
                   </button>
                 </li>
               ))}
@@ -552,7 +558,7 @@ export function PersonalUniversePanel({
                   <span className="sai-pu__node-dot" aria-hidden />
                   <span className="sai-pu__node-title">{candidateLabel(c, names, english)}</span>
                   <span className="sai-pu__node-status">
-                    {placementLabel(c, view.universe.galaxies)}
+                    {placementLabel(c, view.universe.galaxies, english)}
                   </span>
                 </button>
               </li>
@@ -796,6 +802,7 @@ function CandidateInspector({
   onRevise,
   onAttach,
   onDetach,
+  onReady,
 }: {
   candidate: KnowledgeCandidate
   label: string
@@ -809,8 +816,14 @@ function CandidateInspector({
   onRevise: (id: string, fields: Record<string, string>, revision: number) => Promise<KnowledgeCandidate>
   onAttach: (domainRef: string) => void
   onDetach: (placementId: string) => void
+  onReady?: (candidateId: string, closeButton: HTMLButtonElement) => void
 }) {
   const [attachTarget, setAttachTarget] = useState('')
+  const { t } = useTranslation('knowledge')
+  const closeButtonRef = useRef<HTMLButtonElement>(null)
+  useEffect(() => {
+    if (closeButtonRef.current) onReady?.(candidate.id, closeButtonRef.current)
+  }, [candidate.id, onReady])
   const [draft, setDraft] = useState<Record<string, string> | null>(null)
   const [editNote, setEditNote] = useState<string | null>(null)
   const provenance = (candidate.provenance || {}) as Record<string, unknown>
@@ -832,7 +845,7 @@ function CandidateInspector({
   const history = candidate.growth_history || []
   const supported = SUPPORTED_KINDS.has(candidate.kind)
   const governable = supported && candidate.governable !== false && candidate.kind !== 'REINFORCEMENT'
-  const placement = placementLabel(candidate, galaxies)
+  const placement = placementLabel(candidate, galaxies, english)
   // KNOWLEDGE-GOV-001 Edit Before Confirm: user-facing text only (the runtime
   // enforces the same list); identity and endpoints are not editable.
   const editable = EDITABLE[candidate.kind] ?? []
@@ -868,13 +881,13 @@ function CandidateInspector({
   const domainLabel = (id: string) => graph?.domains.find((d) => d.id === id)?.label ?? id
 
   return (
-    <aside className="sai-pu__inspector">
+    <aside className="sai-pu__inspector" data-testid="candidate-review-inspector" data-candidate-id={candidate.id}>
       <header>
         <div>
           <p className="sai-pu__eyebrow">{candidate.kind === 'RELATION' ? (english ? 'Relationship' : '關聯') : candidate.kind === 'CONCEPT' ? (english ? 'Concept' : '概念') : candidate.kind === 'CLAIM' ? (english ? 'Research claim' : '研究主張') : (english ? 'Knowledge proposal' : '知識提案')}</p>
           <h3>{label}</h3>
         </div>
-        <button type="button" onClick={onClose} aria-label="關閉">
+        <button ref={closeButtonRef} type="button" onClick={onClose} aria-label={t('worldReview.close')}>
           ×
         </button>
       </header>
@@ -895,7 +908,7 @@ function CandidateInspector({
       )}
 
       <dl className="sai-pu__meta">
-        <dt>狀態</dt>
+        <dt>{t('worldReview.status')}</dt>
         <dd>
           {candidate.status === 'CONFIRMED'
             ? (english ? 'Confirmed' : '已確認')
@@ -905,13 +918,13 @@ function CandidateInspector({
         </dd>
         {placement && (
           <>
-            <dt>星系</dt>
+            <dt>{t('worldReview.galaxy')}</dt>
             <dd>{placement}</dd>
           </>
         )}
         {candidate.status === 'CONFIRMED' && typeof metadata.approved_at === 'string' && (
           <>
-            <dt>確認於</dt>
+            <dt>{t('worldReview.confirmedAt')}</dt>
             <dd>
               {metadata.approved_at.slice(0, 16).replace('T', ' ')}
               {typeof metadata.approved_by === 'string' && metadata.approved_by
@@ -922,7 +935,7 @@ function CandidateInspector({
         )}
         {candidate.recent_changes && (
           <>
-            <dt>最近變化</dt>
+            <dt>{t('worldReview.recentChanges')}</dt>
             <dd>{candidate.recent_changes}</dd>
           </>
         )}
@@ -930,11 +943,11 @@ function CandidateInspector({
         <dd>{shownOrigin}</dd>
         <dt>{english ? 'Source records' : '來源紀錄'}</dt>
         <dd>{(candidate.source_refs || []).length > 0 ? (english ? `${candidate.source_refs?.length} linked` : `連結 ${candidate.source_refs?.length} 筆`) : (english ? 'No linked source' : '尚無連結來源')}</dd>
-        <dt>建立</dt>
+        <dt>{t('worldReview.createdAt')}</dt>
         <dd>{candidate.created_at.slice(0, 16).replace('T', ' ')}</dd>
         {typeof provenance.note === 'string' && provenance.note && (
           <>
-            <dt>理由</dt>
+            <dt>{t('worldReview.reason')}</dt>
             <dd>{provenance.note}</dd>
           </>
         )}
@@ -972,17 +985,17 @@ function CandidateInspector({
           detach action, plus attach-to-another-Domain below. */}
       {graph && (
         <div className="sai-pu__placements">
-          <h4>位於</h4>
+          <h4>{t('worldReview.placedIn')}</h4>
           {activePlacements.length === 0 ? (
-            <p className="sai-pu__muted">{unassignedText()}</p>
+            <p className="sai-pu__muted">{english ? t('worldReview.unassigned') : unassignedText()}</p>
           ) : (
             <ul>
               {activePlacements.map((p) => (
                 <li key={p.id}>
                   <span className="sai-pu__placement-label">{domainLabel(p.domain_ref)}</span>
-                  <span className="sai-pu__desc sai-pu__placement-why">{placementWhyText(p, domainLabel(p.domain_ref))}</span>
+                  <span className="sai-pu__desc sai-pu__placement-why">{english ? t(p.explicit ? 'worldReview.placementExplicit' : p.origin_mix.SOURCE_GROUNDED_SIGNAL ? 'worldReview.placementSource' : 'worldReview.placementTurn', { domain: domainLabel(p.domain_ref) }) : placementWhyText(p, domainLabel(p.domain_ref))}</span>
                   <button type="button" disabled={worldBusy} onClick={() => onDetach(p.id)}>
-                    移除
+                    {t('worldReview.detach')}
                   </button>
                 </li>
               ))}
@@ -990,8 +1003,8 @@ function CandidateInspector({
           )}
           {attachableDomains.length > 0 && (
             <div className="sai-pu__attach">
-              <select value={attachTarget} onChange={(e) => setAttachTarget(e.target.value)} aria-label="加入其他領域">
-                <option value="">加入其他領域…</option>
+              <select value={attachTarget} onChange={(e) => setAttachTarget(e.target.value)} aria-label={t('worldReview.attachAria')}>
+                <option value="">{t('worldReview.attachPlaceholder')}</option>
                 {attachableDomains.map((d) => (
                   <option key={d.id} value={d.id}>
                     {d.label}
@@ -1008,7 +1021,7 @@ function CandidateInspector({
                   }
                 }}
               >
-                加入
+                {t('worldReview.attach')}
               </button>
             </div>
           )}
@@ -1094,11 +1107,11 @@ function CandidateInspector({
         </p>
       ) : !governable ? (
         <p className="sai-pu__muted">
-          這是既有知識的變化紀錄，不是獨立知識節點 — 無法確認或拒絕。
+          {t('worldReview.changeRecordBoundary')}
         </p>
       ) : terminal ? (
         <p className="sai-pu__muted">
-          已由人決定，不能再改。修正請建立新的候選。
+          {t('worldReview.terminalBoundary')}
         </p>
       ) : (
         <div className="sai-pu__actions">
@@ -1134,11 +1147,7 @@ function CandidateInspector({
       )}
 
       <p className="sai-pu__caveat">
-        {candidate.kind === 'CLAIM'
-          ? english
-            ? 'Candidate ≠ fact. You proposed it from a research run; it is not confirmed yet. Confirmed = you adopt it into your working model, not external verification.'
-            : '候選 ≠ 事實。這是你從研究中提議的，還沒有確認。已確認 = 你接受它進入你的工作模型，不代表外部驗證。'
-          : '候選 ≠ 事實。Sai 提出了它，但沒有人確認過。已確認 = 你接受它進入你的工作模型，不代表外部驗證。'}
+        {t('worldReview.adoptionBoundary')}
       </p>
     </aside>
   )
@@ -1221,56 +1230,64 @@ function DomainInspector({
   onReject: () => void
   onRename: (label: string) => void
 }) {
+  const { t, i18n } = useTranslation('knowledge')
+  const english = i18n.language.startsWith('en')
   const [renaming, setRenaming] = useState(false)
   const [renameValue, setRenameValue] = useState(domain.label)
   const relatedCount = graph?.placements.filter((p) => p.domain_ref === domain.id).length ?? 0
   const supportTypes = Object.keys(domain.origin_mix)
+  const whyParts: string[] = []
+  if (domain.explicit_user_named) whyParts.push(t('worldReview.domainExplicit'))
+  if (domain.independence_groups.length >= 2) whyParts.push(t('worldReview.domainSources', { count: domain.independence_groups.length }))
+  else if (domain.observation_count > 1) whyParts.push(t('worldReview.domainObservations', { count: domain.observation_count }))
+  else if (!domain.explicit_user_named) whyParts.push(t('worldReview.domainSingleObservation'))
+  if (whyParts.length === 0) whyParts.push(t('worldReview.domainStarting'))
 
   return (
     <aside className="sai-pu__inspector">
       <header>
         <div>
-          <p className="sai-pu__eyebrow">{domainStatusLabel(domain.lifecycle)}</p>
+          <p className="sai-pu__eyebrow">{english ? t(domain.lifecycle === 'CONFIRMED' ? 'worldReview.statusConfirmed' : domain.lifecycle === 'REJECTED' ? 'worldReview.statusRejected' : 'worldReview.statusForming') : domainStatusLabel(domain.lifecycle)}</p>
           {renaming ? (
             <input
               className="sai-pu__rename-input"
               value={renameValue}
               onChange={(e) => setRenameValue(e.target.value)}
-              aria-label="領域名稱"
+              aria-label={t('worldReview.domainName')}
             />
           ) : (
             <h3>{domain.label}</h3>
           )}
         </div>
-        <button type="button" onClick={onClose} aria-label="關閉">
+        <button type="button" onClick={onClose} aria-label={t('worldReview.close')}>
           ×
         </button>
       </header>
 
       <dl className="sai-pu__meta">
-        <dt>為什麼會出現</dt>
-        <dd>{domainWhyText(domain)}</dd>
-        <dt>觀察次數</dt>
+        <dt>{t('worldReview.domainWhy')}</dt>
+        <dd>{english ? whyParts.join(', ') + '.' : domainWhyText(domain)}</dd>
+        <dt>{t('worldReview.observations')}</dt>
         <dd>{domain.observation_count}</dd>
         {supportTypes.length > 0 && (
           <>
-            <dt>支持類型</dt>
-            <dd>{supportTypes.join('、')}</dd>
+            <dt>{t('worldReview.supportTypes')}</dt>
+            <dd>{supportTypes.map((kind) => t(`worldReview.support.${kind}`, { defaultValue: t('worldReview.unknownSupport') })).join(english ? ', ' : '、')}</dd>
           </>
         )}
-        <dt>相關知識</dt>
-        <dd>{relatedCount} 項</dd>
+        <dt>{t('worldReview.relatedKnowledge')}</dt>
+        <dd>{t('worldReview.relatedCount', { count: relatedCount })}</dd>
       </dl>
 
       {domain.lifecycle !== 'REJECTED' && (
         <div className="sai-pu__actions">
           {domain.lifecycle !== 'CONFIRMED' && (
             <button type="button" className="is-confirm" disabled={busy} onClick={onConfirm}>
-              確認這個領域
+              {t('worldReview.confirmDomain')}
             </button>
           )}
           <button type="button" disabled={busy} onClick={onReject}>
-            拒絕
+            {t('worldReview.reject')}
           </button>
           {renaming ? (
             <>
@@ -1282,31 +1299,32 @@ function DomainInspector({
                   setRenaming(false)
                 }}
               >
-                儲存名稱
+                {t('worldReview.saveName')}
               </button>
               <button type="button" disabled={busy} onClick={() => { setRenaming(false); setRenameValue(domain.label) }}>
-                取消
+                {t('worldReview.cancel')}
               </button>
             </>
           ) : (
             <button type="button" disabled={busy} onClick={() => setRenaming(true)}>
-              重新命名
+              {t('worldReview.rename')}
             </button>
           )}
         </div>
       )}
 
       <p className="sai-pu__caveat">
-        這個領域正在你的世界裡形成，不是客觀分類、也不是靜態星系。確認只代表你接受它，不代表外部驗證。
+        {t('worldReview.domainBoundary')}
       </p>
     </aside>
   )
 }
 
 function GrowthHistoryList({ items }: { items: GrowthHistoryItem[] }) {
+  const { t } = useTranslation('knowledge')
   return (
     <div className="sai-pu__history">
-      <h4>成長歷程</h4>
+      <h4>{t('worldReview.history')}</h4>
       <ul>
         {items.map((item, i) => (
           <li key={item.record_id || `${item.kind}-${i}`}>
@@ -1314,9 +1332,9 @@ function GrowthHistoryList({ items }: { items: GrowthHistoryItem[] }) {
             <div>
               <p>
                 {item.kind === 'strengthened'
-                  ? '強化'
+                  ? t('worldReview.strengthened')
                   : item.kind === 'challenged'
-                    ? '挑戰'
+                    ? t('worldReview.challenged')
                     : item.summary}
                 {item.created_at && (
                   <span className="sai-pu__when">
@@ -1330,7 +1348,7 @@ function GrowthHistoryList({ items }: { items: GrowthHistoryItem[] }) {
                 <p className="sai-pu__desc">{item.rationale}</p>
               )}
               {item.rationale && item.note && (
-                <p className="sai-pu__muted">強化理由：{item.rationale}</p>
+                <p className="sai-pu__muted">{t('worldReview.changeReason')} {item.rationale}</p>
               )}
             </div>
           </li>

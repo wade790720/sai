@@ -1,0 +1,2 @@
+ReferenceError: innerWidth is not defined
+    at C:\Users\Wade_TPE\Documents\Sai\docs\reports\sai-ux006-20261013\qa.cjs:75:325

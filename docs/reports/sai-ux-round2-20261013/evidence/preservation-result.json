@@ -1,0 +1,1501 @@
+{
+  "pass": true,
+  "checks": [
+    {
+      "path": "docs/reports/sai-ux-20261012/002-devlog.json",
+      "check": "original bytes unchanged",
+      "pass": true
+    },
+    {
+      "path": "docs/reports/sai-ux-20261012/003-devlog.json",
+      "check": "original bytes unchanged",
+      "pass": true
+    },
+    {
+      "path": "docs/reports/sai-ux-20261012/003-handoff-devlog.json",
+      "check": "original bytes unchanged",
+      "pass": true
+    },
+    {
+      "path": "docs/reports/sai-ux-20261012/README.md",
+      "check": "original bytes unchanged",
+      "pass": true
+    },
+    {
+      "path": "docs/reports/sai-ux-20261012/browser-qa.cjs",
+      "check": "original bytes unchanged",
+      "pass": true
+    },
+    {
+      "path": "docs/reports/sai-ux-20261012/build-review-index.py",
+      "check": "original bytes unchanged",
+      "pass": true
+    },
+    {
+      "path": "docs/reports/sai-ux-20261012/capture-baseline.cjs",
+      "check": "original bytes unchanged",
+      "pass": true
+    },
+    {
+      "path": "docs/reports/sai-ux-20261012/capture-design.cjs",
+      "check": "original bytes unchanged",
+      "pass": true
+    },
+    {
+      "path": "docs/reports/sai-ux-20261012/capture-review-gallery.cjs",
+      "check": "original bytes unchanged",
+      "pass": true
+    },
+    {
+      "path": "docs/reports/sai-ux-20261012/check-contrast.py",
+      "check": "original bytes unchanged",
+      "pass": true
+    },
+    {
+      "path": "docs/reports/sai-ux-20261012/check-error-seam.cjs",
+      "check": "original bytes unchanged",
+      "pass": true
+    },
+    {
+      "path": "docs/reports/sai-ux-20261012/check-preservation.py",
+      "check": "original bytes unchanged",
+      "pass": true
+    },
+    {
+      "path": "docs/reports/sai-ux-20261012/design-controls.cjs",
+      "check": "original bytes unchanged",
+      "pass": true
+    },
+    {
+      "path": "docs/reports/sai-ux-20261012/error-fixture.cjs",
+      "check": "original bytes unchanged",
+      "pass": true
+    },
+    {
+      "path": "docs/reports/sai-ux-20261012/evidence/001-a-idle-desktop-en.png",
+      "check": "original bytes unchanged",
+      "pass": true
+    },
+    {
+      "path": "docs/reports/sai-ux-20261012/evidence/001-a-idle-mobile-en.png",
+      "check": "original bytes unchanged",
+      "pass": true
+    },
+    {
+      "path": "docs/reports/sai-ux-20261012/evidence/001-a-knowledge-desktop-en.png",
+      "check": "original bytes unchanged",
+      "pass": true
+    },
+    {
+      "path": "docs/reports/sai-ux-20261012/evidence/001-a-knowledge-desktop-zh-TW.png",
+      "check": "original bytes unchanged",
+      "pass": true
+    },
+    {
+      "path": "docs/reports/sai-ux-20261012/evidence/001-a-knowledge-mobile-en.png",
+      "check": "original bytes unchanged",
+      "pass": true
+    },
+    {
+      "path": "docs/reports/sai-ux-20261012/evidence/001-a-knowledge-mobile-zh-TW.png",
+      "check": "original bytes unchanged",
+      "pass": true
+    },
+    {
+      "path": "docs/reports/sai-ux-20261012/evidence/001-a-working-desktop-en.png",
+      "check": "original bytes unchanged",
+      "pass": true
+    },
+    {
+      "path": "docs/reports/sai-ux-20261012/evidence/001-a-working-desktop-zh-TW.png",
+      "check": "original bytes unchanged",
+      "pass": true
+    },
+    {
+      "path": "docs/reports/sai-ux-20261012/evidence/001-a-working-hud-expanded-desktop-zh-TW.png",
+      "check": "original bytes unchanged",
+      "pass": true
+    },
+    {
+      "path": "docs/reports/sai-ux-20261012/evidence/001-a-working-mobile-en.png",
+      "check": "original bytes unchanged",
+      "pass": true
+    },
+    {
+      "path": "docs/reports/sai-ux-20261012/evidence/001-a-working-mobile-zh-TW.png",
+      "check": "original bytes unchanged",
+      "pass": true
+    },
+    {
+      "path": "docs/reports/sai-ux-20261012/evidence/001-b-idle-desktop-en.png",
+      "check": "original bytes unchanged",
+      "pass": true
+    },
+    {
+      "path": "docs/reports/sai-ux-20261012/evidence/001-b-idle-mobile-en.png",
+      "check": "original bytes unchanged",
+      "pass": true
+    },
+    {
+      "path": "docs/reports/sai-ux-20261012/evidence/001-b-knowledge-desktop-en.png",
+      "check": "original bytes unchanged",
+      "pass": true
+    },
+    {
+      "path": "docs/reports/sai-ux-20261012/evidence/001-b-knowledge-desktop-zh-TW.png",
+      "check": "original bytes unchanged",
+      "pass": true
+    },
+    {
+      "path": "docs/reports/sai-ux-20261012/evidence/001-b-knowledge-mobile-en.png",
+      "check": "original bytes unchanged",
+      "pass": true
+    },
+    {
+      "path": "docs/reports/sai-ux-20261012/evidence/001-b-knowledge-mobile-zh-TW.png",
+      "check": "original bytes unchanged",
+      "pass": true
+    },
+    {
+      "path": "docs/reports/sai-ux-20261012/evidence/001-b-working-desktop-en.png",
+      "check": "original bytes unchanged",
+      "pass": true
+    },
+    {
+      "path": "docs/reports/sai-ux-20261012/evidence/001-b-working-desktop-zh-TW.png",
+      "check": "original bytes unchanged",
+      "pass": true
+    },
+    {
+      "path": "docs/reports/sai-ux-20261012/evidence/001-b-working-mobile-en.png",
+      "check": "original bytes unchanged",
+      "pass": true
+    },
+    {
+      "path": "docs/reports/sai-ux-20261012/evidence/001-b-working-mobile-zh-TW.png",
+      "check": "original bytes unchanged",
+      "pass": true
+    },
+    {
+      "path": "docs/reports/sai-ux-20261012/evidence/001-browser-failure.txt",
+      "check": "original bytes unchanged",
+      "pass": true
+    },
+    {
+      "path": "docs/reports/sai-ux-20261012/evidence/001-design-videos/page@ee0abc3e0658bbb14e02dbdc2807d2ad.webm",
+      "check": "original bytes unchanged",
+      "pass": true
+    },
+    {
+      "path": "docs/reports/sai-ux-20261012/evidence/002-live-video-index.json",
+      "check": "original bytes unchanged",
+      "pass": true
+    },
+    {
+      "path": "docs/reports/sai-ux-20261012/evidence/003-build-handoff-result.json",
+      "check": "original bytes unchanged",
+      "pass": true
+    },
+    {
+      "path": "docs/reports/sai-ux-20261012/evidence/003-completion-gate.json",
+      "check": "original bytes unchanged",
+      "pass": true
+    },
+    {
+      "path": "docs/reports/sai-ux-20261012/evidence/003-root-checks.json",
+      "check": "original bytes unchanged",
+      "pass": true
+    },
+    {
+      "path": "docs/reports/sai-ux-20261012/evidence/003-static-checks.json",
+      "check": "original bytes unchanged",
+      "pass": true
+    },
+    {
+      "path": "docs/reports/sai-ux-20261012/evidence/baseline-browser-result.json",
+      "check": "original bytes unchanged",
+      "pass": true
+    },
+    {
+      "path": "docs/reports/sai-ux-20261012/evidence/baseline-git-status.txt",
+      "check": "original bytes unchanged",
+      "pass": true
+    },
+    {
+      "path": "docs/reports/sai-ux-20261012/evidence/baseline-preservation-manifest.json",
+      "check": "original bytes unchanged",
+      "pass": true
+    },
+    {
+      "path": "docs/reports/sai-ux-20261012/evidence/baseline-videos/page@9fe00c066cb8ad5a0b2c07bcbd637322.webm",
+      "check": "original bytes unchanged",
+      "pass": true
+    },
+    {
+      "path": "docs/reports/sai-ux-20261012/evidence/baseline-videos/page@a6a7eeacabfa93fe78616e9b178f884e.webm",
+      "check": "original bytes unchanged",
+      "pass": true
+    },
+    {
+      "path": "docs/reports/sai-ux-20261012/evidence/baseline-videos/page@da8c4db3bc4eb5e6e1635bf72b17d135.webm",
+      "check": "original bytes unchanged",
+      "pass": true
+    },
+    {
+      "path": "docs/reports/sai-ux-20261012/evidence/baseline-videos/page@effe8bf818b0d81fb0df7e46ad039a80.webm",
+      "check": "original bytes unchanged",
+      "pass": true
+    },
+    {
+      "path": "docs/reports/sai-ux-20261012/evidence/before-desktop-dom.txt",
+      "check": "original bytes unchanged",
+      "pass": true
+    },
+    {
+      "path": "docs/reports/sai-ux-20261012/evidence/before-desktop-zh-TW-reduced.png",
+      "check": "original bytes unchanged",
+      "pass": true
+    },
+    {
+      "path": "docs/reports/sai-ux-20261012/evidence/before-mobile-dom.txt",
+      "check": "original bytes unchanged",
+      "pass": true
+    },
+    {
+      "path": "docs/reports/sai-ux-20261012/evidence/before-mobile-zh-TW-reduced.png",
+      "check": "original bytes unchanged",
+      "pass": true
+    },
+    {
+      "path": "docs/reports/sai-ux-20261012/evidence/final-runtime-handoff.json",
+      "check": "original bytes unchanged",
+      "pass": true
+    },
+    {
+      "path": "docs/reports/sai-ux-20261012/evidence/gallery-desktop-overview.png",
+      "check": "original bytes unchanged",
+      "pass": true
+    },
+    {
+      "path": "docs/reports/sai-ux-20261012/evidence/gallery-mobile-overview.png",
+      "check": "original bytes unchanged",
+      "pass": true
+    },
+    {
+      "path": "docs/reports/sai-ux-20261012/evidence/preservation-result.json",
+      "check": "original bytes unchanged",
+      "pass": true
+    },
+    {
+      "path": "docs/reports/sai-ux-20261012/evidence/publication-index-audit.json",
+      "check": "original bytes unchanged",
+      "pass": true
+    },
+    {
+      "path": "docs/reports/sai-ux-20261012/evidence/publication-remote-proof.json",
+      "check": "original bytes unchanged",
+      "pass": true
+    },
+    {
+      "path": "docs/reports/sai-ux-20261012/evidence/review-gallery-blocked-injection-first-result.json",
+      "check": "original bytes unchanged",
+      "pass": true
+    },
+    {
+      "path": "docs/reports/sai-ux-20261012/evidence/review-gallery-initial-failure.json",
+      "check": "original bytes unchanged",
+      "pass": true
+    },
+    {
+      "path": "docs/reports/sai-ux-20261012/evidence/startup.json",
+      "check": "original bytes unchanged",
+      "pass": true
+    },
+    {
+      "path": "docs/reports/sai-ux-20261012/evidence/ux002-error-fixture/desktop-en-refused.png",
+      "check": "original bytes unchanged",
+      "pass": true
+    },
+    {
+      "path": "docs/reports/sai-ux-20261012/evidence/ux002-error-fixture/error-fixture-results.json",
+      "check": "original bytes unchanged",
+      "pass": true
+    },
+    {
+      "path": "docs/reports/sai-ux-20261012/evidence/ux002-error-fixture/mobile-zh-TW-refused.png",
+      "check": "original bytes unchanged",
+      "pass": true
+    },
+    {
+      "path": "docs/reports/sai-ux-20261012/evidence/ux002-final/desktop-en-focus.png",
+      "check": "original bytes unchanged",
+      "pass": true
+    },
+    {
+      "path": "docs/reports/sai-ux-20261012/evidence/ux002-final/desktop-en-real-thread.png",
+      "check": "original bytes unchanged",
+      "pass": true
+    },
+    {
+      "path": "docs/reports/sai-ux-20261012/evidence/ux002-final/desktop-zh-TW-focus.png",
+      "check": "original bytes unchanged",
+      "pass": true
+    },
+    {
+      "path": "docs/reports/sai-ux-20261012/evidence/ux002-final/desktop-zh-TW-real-thread.png",
+      "check": "original bytes unchanged",
+      "pass": true
+    },
+    {
+      "path": "docs/reports/sai-ux-20261012/evidence/ux002-final/landscape-en-focus.png",
+      "check": "original bytes unchanged",
+      "pass": true
+    },
+    {
+      "path": "docs/reports/sai-ux-20261012/evidence/ux002-final/landscape-en-idle.png",
+      "check": "original bytes unchanged",
+      "pass": true
+    },
+    {
+      "path": "docs/reports/sai-ux-20261012/evidence/ux002-final/landscape-en-real-thread.png",
+      "check": "original bytes unchanged",
+      "pass": true
+    },
+    {
+      "path": "docs/reports/sai-ux-20261012/evidence/ux002-final/landscape-zh-TW-focus.png",
+      "check": "original bytes unchanged",
+      "pass": true
+    },
+    {
+      "path": "docs/reports/sai-ux-20261012/evidence/ux002-final/landscape-zh-TW-idle.png",
+      "check": "original bytes unchanged",
+      "pass": true
+    },
+    {
+      "path": "docs/reports/sai-ux-20261012/evidence/ux002-final/landscape-zh-TW-real-thread.png",
+      "check": "original bytes unchanged",
+      "pass": true
+    },
+    {
+      "path": "docs/reports/sai-ux-20261012/evidence/ux002-final/mobile-en-focus.png",
+      "check": "original bytes unchanged",
+      "pass": true
+    },
+    {
+      "path": "docs/reports/sai-ux-20261012/evidence/ux002-final/mobile-en-real-thread.png",
+      "check": "original bytes unchanged",
+      "pass": true
+    },
+    {
+      "path": "docs/reports/sai-ux-20261012/evidence/ux002-final/mobile-zh-TW-focus.png",
+      "check": "original bytes unchanged",
+      "pass": true
+    },
+    {
+      "path": "docs/reports/sai-ux-20261012/evidence/ux002-final/mobile-zh-TW-real-thread.png",
+      "check": "original bytes unchanged",
+      "pass": true
+    },
+    {
+      "path": "docs/reports/sai-ux-20261012/evidence/ux002-final/responsive-accessibility-results.json",
+      "check": "original bytes unchanged",
+      "pass": true
+    },
+    {
+      "path": "docs/reports/sai-ux-20261012/evidence/ux002-final/short-mobile-en-focus.png",
+      "check": "original bytes unchanged",
+      "pass": true
+    },
+    {
+      "path": "docs/reports/sai-ux-20261012/evidence/ux002-final/short-mobile-en-idle.png",
+      "check": "original bytes unchanged",
+      "pass": true
+    },
+    {
+      "path": "docs/reports/sai-ux-20261012/evidence/ux002-final/short-mobile-en-real-thread.png",
+      "check": "original bytes unchanged",
+      "pass": true
+    },
+    {
+      "path": "docs/reports/sai-ux-20261012/evidence/ux002-final/short-mobile-zh-TW-focus.png",
+      "check": "original bytes unchanged",
+      "pass": true
+    },
+    {
+      "path": "docs/reports/sai-ux-20261012/evidence/ux002-final/short-mobile-zh-TW-idle.png",
+      "check": "original bytes unchanged",
+      "pass": true
+    },
+    {
+      "path": "docs/reports/sai-ux-20261012/evidence/ux002-final/short-mobile-zh-TW-real-thread.png",
+      "check": "original bytes unchanged",
+      "pass": true
+    },
+    {
+      "path": "docs/reports/sai-ux-20261012/evidence/ux002-live/desktop-en-real-thread.png",
+      "check": "original bytes unchanged",
+      "pass": true
+    },
+    {
+      "path": "docs/reports/sai-ux-20261012/evidence/ux002-live/desktop-zh-TW-answered-1.png",
+      "check": "original bytes unchanged",
+      "pass": true
+    },
+    {
+      "path": "docs/reports/sai-ux-20261012/evidence/ux002-live/desktop-zh-TW-answered-2.png",
+      "check": "original bytes unchanged",
+      "pass": true
+    },
+    {
+      "path": "docs/reports/sai-ux-20261012/evidence/ux002-live/desktop-zh-TW-idle.png",
+      "check": "original bytes unchanged",
+      "pass": true
+    },
+    {
+      "path": "docs/reports/sai-ux-20261012/evidence/ux002-live/desktop-zh-TW-real-thread.png",
+      "check": "original bytes unchanged",
+      "pass": true
+    },
+    {
+      "path": "docs/reports/sai-ux-20261012/evidence/ux002-live/desktop-zh-TW-working-1.png",
+      "check": "original bytes unchanged",
+      "pass": true
+    },
+    {
+      "path": "docs/reports/sai-ux-20261012/evidence/ux002-live/desktop-zh-TW-working-2.png",
+      "check": "original bytes unchanged",
+      "pass": true
+    },
+    {
+      "path": "docs/reports/sai-ux-20261012/evidence/ux002-live/live-browser-failure.txt",
+      "check": "original bytes unchanged",
+      "pass": true
+    },
+    {
+      "path": "docs/reports/sai-ux-20261012/evidence/ux002-live/live-browser-results.json",
+      "check": "original bytes unchanged",
+      "pass": true
+    },
+    {
+      "path": "docs/reports/sai-ux-20261012/evidence/ux002-live/mobile-en-real-thread.png",
+      "check": "original bytes unchanged",
+      "pass": true
+    },
+    {
+      "path": "docs/reports/sai-ux-20261012/evidence/ux002-live/mobile-zh-TW-real-thread.png",
+      "check": "original bytes unchanged",
+      "pass": true
+    },
+    {
+      "path": "docs/reports/sai-ux-20261012/evidence/ux002-live/videos/page@3879558169980a0c8cd2b89e948f0df2.webm",
+      "check": "original bytes unchanged",
+      "pass": true
+    },
+    {
+      "path": "docs/reports/sai-ux-20261012/evidence/ux002-live/videos/page@3e873299d6fc2a1462409c642c524b43.webm",
+      "check": "original bytes unchanged",
+      "pass": true
+    },
+    {
+      "path": "docs/reports/sai-ux-20261012/evidence/ux002-live/videos/page@db723d458bac0090bceb43ddad45e493.webm",
+      "check": "original bytes unchanged",
+      "pass": true
+    },
+    {
+      "path": "docs/reports/sai-ux-20261012/evidence/ux002-mock/browser-qa-failure.txt",
+      "check": "original bytes unchanged",
+      "pass": true
+    },
+    {
+      "path": "docs/reports/sai-ux-20261012/evidence/ux002-mock/browser-qa-results.json",
+      "check": "original bytes unchanged",
+      "pass": true
+    },
+    {
+      "path": "docs/reports/sai-ux-20261012/evidence/ux002-mock/desktop-en-answered.png",
+      "check": "original bytes unchanged",
+      "pass": true
+    },
+    {
+      "path": "docs/reports/sai-ux-20261012/evidence/ux002-mock/desktop-en-attachment.png",
+      "check": "original bytes unchanged",
+      "pass": true
+    },
+    {
+      "path": "docs/reports/sai-ux-20261012/evidence/ux002-mock/desktop-en-composer-multiline.png",
+      "check": "original bytes unchanged",
+      "pass": true
+    },
+    {
+      "path": "docs/reports/sai-ux-20261012/evidence/ux002-mock/desktop-en-expanded-conversation.png",
+      "check": "original bytes unchanged",
+      "pass": true
+    },
+    {
+      "path": "docs/reports/sai-ux-20261012/evidence/ux002-mock/desktop-en-full-conversation.png",
+      "check": "original bytes unchanged",
+      "pass": true
+    },
+    {
+      "path": "docs/reports/sai-ux-20261012/evidence/ux002-mock/desktop-en-idle.png",
+      "check": "original bytes unchanged",
+      "pass": true
+    },
+    {
+      "path": "docs/reports/sai-ux-20261012/evidence/ux002-mock/desktop-en-resumed.png",
+      "check": "original bytes unchanged",
+      "pass": true
+    },
+    {
+      "path": "docs/reports/sai-ux-20261012/evidence/ux002-mock/desktop-en-working.png",
+      "check": "original bytes unchanged",
+      "pass": true
+    },
+    {
+      "path": "docs/reports/sai-ux-20261012/evidence/ux002-mock/desktop-zh-TW-answered.png",
+      "check": "original bytes unchanged",
+      "pass": true
+    },
+    {
+      "path": "docs/reports/sai-ux-20261012/evidence/ux002-mock/desktop-zh-TW-attachment.png",
+      "check": "original bytes unchanged",
+      "pass": true
+    },
+    {
+      "path": "docs/reports/sai-ux-20261012/evidence/ux002-mock/desktop-zh-TW-composer-multiline.png",
+      "check": "original bytes unchanged",
+      "pass": true
+    },
+    {
+      "path": "docs/reports/sai-ux-20261012/evidence/ux002-mock/desktop-zh-TW-expanded-conversation.png",
+      "check": "original bytes unchanged",
+      "pass": true
+    },
+    {
+      "path": "docs/reports/sai-ux-20261012/evidence/ux002-mock/desktop-zh-TW-full-conversation.png",
+      "check": "original bytes unchanged",
+      "pass": true
+    },
+    {
+      "path": "docs/reports/sai-ux-20261012/evidence/ux002-mock/desktop-zh-TW-idle.png",
+      "check": "original bytes unchanged",
+      "pass": true
+    },
+    {
+      "path": "docs/reports/sai-ux-20261012/evidence/ux002-mock/desktop-zh-TW-resumed.png",
+      "check": "original bytes unchanged",
+      "pass": true
+    },
+    {
+      "path": "docs/reports/sai-ux-20261012/evidence/ux002-mock/desktop-zh-TW-working.png",
+      "check": "original bytes unchanged",
+      "pass": true
+    },
+    {
+      "path": "docs/reports/sai-ux-20261012/evidence/ux002-mock/keyboard-1440.json",
+      "check": "original bytes unchanged",
+      "pass": true
+    },
+    {
+      "path": "docs/reports/sai-ux-20261012/evidence/ux002-mock/keyboard-390.json",
+      "check": "original bytes unchanged",
+      "pass": true
+    },
+    {
+      "path": "docs/reports/sai-ux-20261012/evidence/ux002-mock/mobile-en-answered.png",
+      "check": "original bytes unchanged",
+      "pass": true
+    },
+    {
+      "path": "docs/reports/sai-ux-20261012/evidence/ux002-mock/mobile-en-attachment.png",
+      "check": "original bytes unchanged",
+      "pass": true
+    },
+    {
+      "path": "docs/reports/sai-ux-20261012/evidence/ux002-mock/mobile-en-composer-multiline.png",
+      "check": "original bytes unchanged",
+      "pass": true
+    },
+    {
+      "path": "docs/reports/sai-ux-20261012/evidence/ux002-mock/mobile-en-expanded-conversation.png",
+      "check": "original bytes unchanged",
+      "pass": true
+    },
+    {
+      "path": "docs/reports/sai-ux-20261012/evidence/ux002-mock/mobile-en-full-conversation.png",
+      "check": "original bytes unchanged",
+      "pass": true
+    },
+    {
+      "path": "docs/reports/sai-ux-20261012/evidence/ux002-mock/mobile-en-idle.png",
+      "check": "original bytes unchanged",
+      "pass": true
+    },
+    {
+      "path": "docs/reports/sai-ux-20261012/evidence/ux002-mock/mobile-en-resumed.png",
+      "check": "original bytes unchanged",
+      "pass": true
+    },
+    {
+      "path": "docs/reports/sai-ux-20261012/evidence/ux002-mock/mobile-en-working.png",
+      "check": "original bytes unchanged",
+      "pass": true
+    },
+    {
+      "path": "docs/reports/sai-ux-20261012/evidence/ux002-mock/mobile-zh-TW-answered.png",
+      "check": "original bytes unchanged",
+      "pass": true
+    },
+    {
+      "path": "docs/reports/sai-ux-20261012/evidence/ux002-mock/mobile-zh-TW-attachment.png",
+      "check": "original bytes unchanged",
+      "pass": true
+    },
+    {
+      "path": "docs/reports/sai-ux-20261012/evidence/ux002-mock/mobile-zh-TW-composer-multiline.png",
+      "check": "original bytes unchanged",
+      "pass": true
+    },
+    {
+      "path": "docs/reports/sai-ux-20261012/evidence/ux002-mock/mobile-zh-TW-expanded-conversation.png",
+      "check": "original bytes unchanged",
+      "pass": true
+    },
+    {
+      "path": "docs/reports/sai-ux-20261012/evidence/ux002-mock/mobile-zh-TW-full-conversation.png",
+      "check": "original bytes unchanged",
+      "pass": true
+    },
+    {
+      "path": "docs/reports/sai-ux-20261012/evidence/ux002-mock/mobile-zh-TW-idle.png",
+      "check": "original bytes unchanged",
+      "pass": true
+    },
+    {
+      "path": "docs/reports/sai-ux-20261012/evidence/ux002-mock/mobile-zh-TW-resumed.png",
+      "check": "original bytes unchanged",
+      "pass": true
+    },
+    {
+      "path": "docs/reports/sai-ux-20261012/evidence/ux002-mock/mobile-zh-TW-working.png",
+      "check": "original bytes unchanged",
+      "pass": true
+    },
+    {
+      "path": "docs/reports/sai-ux-20261012/evidence/ux002-mock/reduced-1440.png",
+      "check": "original bytes unchanged",
+      "pass": true
+    },
+    {
+      "path": "docs/reports/sai-ux-20261012/evidence/ux002-mock/reduced-390.png",
+      "check": "original bytes unchanged",
+      "pass": true
+    },
+    {
+      "path": "docs/reports/sai-ux-20261012/evidence/ux002-mock/videos/page@35a0c06d89b198c141b631a1fec3cd5b.webm",
+      "check": "original bytes unchanged",
+      "pass": true
+    },
+    {
+      "path": "docs/reports/sai-ux-20261012/evidence/ux002-mock/videos/page@39303510a5631edd4740f67e6b73fc18.webm",
+      "check": "original bytes unchanged",
+      "pass": true
+    },
+    {
+      "path": "docs/reports/sai-ux-20261012/evidence/ux002-mock/videos/page@537cbf2a2693d8592e52f3564817bb73.webm",
+      "check": "original bytes unchanged",
+      "pass": true
+    },
+    {
+      "path": "docs/reports/sai-ux-20261012/evidence/ux002-mock/videos/page@7d8e9636f9692824a9e2d3c99d025edc.webm",
+      "check": "original bytes unchanged",
+      "pass": true
+    },
+    {
+      "path": "docs/reports/sai-ux-20261012/evidence/ux002-mock/videos/page@bd819197bd304ded2744f2bdc1e71190.webm",
+      "check": "original bytes unchanged",
+      "pass": true
+    },
+    {
+      "path": "docs/reports/sai-ux-20261012/evidence/ux002-mock/videos/page@d3086ae4a38ab674fa3b8dc4e30d853a.webm",
+      "check": "original bytes unchanged",
+      "pass": true
+    },
+    {
+      "path": "docs/reports/sai-ux-20261012/evidence/ux002-offline-fixture/desktop-en-unknown-offline.png",
+      "check": "original bytes unchanged",
+      "pass": true
+    },
+    {
+      "path": "docs/reports/sai-ux-20261012/evidence/ux002-offline-fixture/mobile-zh-TW-unknown-offline.png",
+      "check": "original bytes unchanged",
+      "pass": true
+    },
+    {
+      "path": "docs/reports/sai-ux-20261012/evidence/ux002-offline-fixture/offline-fixture-results.json",
+      "check": "original bytes unchanged",
+      "pass": true
+    },
+    {
+      "path": "docs/reports/sai-ux-20261012/evidence/ux003-error-fixture/desktop-en-refused.png",
+      "check": "original bytes unchanged",
+      "pass": true
+    },
+    {
+      "path": "docs/reports/sai-ux-20261012/evidence/ux003-error-fixture/error-fixture-results.json",
+      "check": "original bytes unchanged",
+      "pass": true
+    },
+    {
+      "path": "docs/reports/sai-ux-20261012/evidence/ux003-error-fixture/mobile-zh-TW-refused.png",
+      "check": "original bytes unchanged",
+      "pass": true
+    },
+    {
+      "path": "docs/reports/sai-ux-20261012/evidence/ux003-fixtures/desktop-en-all-attempts-failed-default.png",
+      "check": "original bytes unchanged",
+      "pass": true
+    },
+    {
+      "path": "docs/reports/sai-ux-20261012/evidence/ux003-fixtures/desktop-en-all-attempts-failed-expanded.png",
+      "check": "original bytes unchanged",
+      "pass": true
+    },
+    {
+      "path": "docs/reports/sai-ux-20261012/evidence/ux003-fixtures/desktop-en-all-attempts-failed-model-detail.png",
+      "check": "original bytes unchanged",
+      "pass": true
+    },
+    {
+      "path": "docs/reports/sai-ux-20261012/evidence/ux003-fixtures/desktop-en-background-failed-default.png",
+      "check": "original bytes unchanged",
+      "pass": true
+    },
+    {
+      "path": "docs/reports/sai-ux-20261012/evidence/ux003-fixtures/desktop-en-background-failed-expanded.png",
+      "check": "original bytes unchanged",
+      "pass": true
+    },
+    {
+      "path": "docs/reports/sai-ux-20261012/evidence/ux003-fixtures/desktop-en-background-queued-default.png",
+      "check": "original bytes unchanged",
+      "pass": true
+    },
+    {
+      "path": "docs/reports/sai-ux-20261012/evidence/ux003-fixtures/desktop-en-background-queued-expanded.png",
+      "check": "original bytes unchanged",
+      "pass": true
+    },
+    {
+      "path": "docs/reports/sai-ux-20261012/evidence/ux003-fixtures/desktop-en-background-running-default.png",
+      "check": "original bytes unchanged",
+      "pass": true
+    },
+    {
+      "path": "docs/reports/sai-ux-20261012/evidence/ux003-fixtures/desktop-en-background-running-expanded.png",
+      "check": "original bytes unchanged",
+      "pass": true
+    },
+    {
+      "path": "docs/reports/sai-ux-20261012/evidence/ux003-fixtures/desktop-en-background-succeeded-unknown-default.png",
+      "check": "original bytes unchanged",
+      "pass": true
+    },
+    {
+      "path": "docs/reports/sai-ux-20261012/evidence/ux003-fixtures/desktop-en-background-succeeded-unknown-expanded.png",
+      "check": "original bytes unchanged",
+      "pass": true
+    },
+    {
+      "path": "docs/reports/sai-ux-20261012/evidence/ux003-fixtures/desktop-en-background-succeeded-unknown-optional-diagnostic.png",
+      "check": "original bytes unchanged",
+      "pass": true
+    },
+    {
+      "path": "docs/reports/sai-ux-20261012/evidence/ux003-fixtures/desktop-en-background-succeeded-zero-default.png",
+      "check": "original bytes unchanged",
+      "pass": true
+    },
+    {
+      "path": "docs/reports/sai-ux-20261012/evidence/ux003-fixtures/desktop-en-background-succeeded-zero-expanded.png",
+      "check": "original bytes unchanged",
+      "pass": true
+    },
+    {
+      "path": "docs/reports/sai-ux-20261012/evidence/ux003-fixtures/desktop-en-context-used-default.png",
+      "check": "original bytes unchanged",
+      "pass": true
+    },
+    {
+      "path": "docs/reports/sai-ux-20261012/evidence/ux003-fixtures/desktop-en-context-used-expanded.png",
+      "check": "original bytes unchanged",
+      "pass": true
+    },
+    {
+      "path": "docs/reports/sai-ux-20261012/evidence/ux003-fixtures/desktop-en-context-used-optional-diagnostic.png",
+      "check": "original bytes unchanged",
+      "pass": true
+    },
+    {
+      "path": "docs/reports/sai-ux-20261012/evidence/ux003-fixtures/desktop-en-failover-default.png",
+      "check": "original bytes unchanged",
+      "pass": true
+    },
+    {
+      "path": "docs/reports/sai-ux-20261012/evidence/ux003-fixtures/desktop-en-failover-expanded.png",
+      "check": "original bytes unchanged",
+      "pass": true
+    },
+    {
+      "path": "docs/reports/sai-ux-20261012/evidence/ux003-fixtures/desktop-en-failover-model-detail.png",
+      "check": "original bytes unchanged",
+      "pass": true
+    },
+    {
+      "path": "docs/reports/sai-ux-20261012/evidence/ux003-fixtures/desktop-en-refresh-unavailable-after-refresh.png",
+      "check": "original bytes unchanged",
+      "pass": true
+    },
+    {
+      "path": "docs/reports/sai-ux-20261012/evidence/ux003-fixtures/desktop-en-refresh-unavailable-default.png",
+      "check": "original bytes unchanged",
+      "pass": true
+    },
+    {
+      "path": "docs/reports/sai-ux-20261012/evidence/ux003-fixtures/desktop-en-refresh-unavailable-expanded.png",
+      "check": "original bytes unchanged",
+      "pass": true
+    },
+    {
+      "path": "docs/reports/sai-ux-20261012/evidence/ux003-fixtures/desktop-en-restored-partial-default.png",
+      "check": "original bytes unchanged",
+      "pass": true
+    },
+    {
+      "path": "docs/reports/sai-ux-20261012/evidence/ux003-fixtures/desktop-en-restored-partial-expanded.png",
+      "check": "original bytes unchanged",
+      "pass": true
+    },
+    {
+      "path": "docs/reports/sai-ux-20261012/evidence/ux003-fixtures/desktop-en-restored-partial-optional-diagnostic.png",
+      "check": "original bytes unchanged",
+      "pass": true
+    },
+    {
+      "path": "docs/reports/sai-ux-20261012/evidence/ux003-fixtures/desktop-en-success-transient-default.png",
+      "check": "original bytes unchanged",
+      "pass": true
+    },
+    {
+      "path": "docs/reports/sai-ux-20261012/evidence/ux003-fixtures/desktop-en-success-transient-expanded.png",
+      "check": "original bytes unchanged",
+      "pass": true
+    },
+    {
+      "path": "docs/reports/sai-ux-20261012/evidence/ux003-fixtures/desktop-en-terminal-missing-model-outcome-default.png",
+      "check": "original bytes unchanged",
+      "pass": true
+    },
+    {
+      "path": "docs/reports/sai-ux-20261012/evidence/ux003-fixtures/desktop-en-terminal-missing-model-outcome-expanded.png",
+      "check": "original bytes unchanged",
+      "pass": true
+    },
+    {
+      "path": "docs/reports/sai-ux-20261012/evidence/ux003-fixtures/desktop-en-terminal-missing-model-outcome-optional-diagnostic.png",
+      "check": "original bytes unchanged",
+      "pass": true
+    },
+    {
+      "path": "docs/reports/sai-ux-20261012/evidence/ux003-fixtures/desktop-en-terminal-only-completed-default.png",
+      "check": "original bytes unchanged",
+      "pass": true
+    },
+    {
+      "path": "docs/reports/sai-ux-20261012/evidence/ux003-fixtures/desktop-en-terminal-only-completed-expanded.png",
+      "check": "original bytes unchanged",
+      "pass": true
+    },
+    {
+      "path": "docs/reports/sai-ux-20261012/evidence/ux003-fixtures/desktop-en-terminal-only-failed-default.png",
+      "check": "original bytes unchanged",
+      "pass": true
+    },
+    {
+      "path": "docs/reports/sai-ux-20261012/evidence/ux003-fixtures/desktop-en-terminal-only-failed-expanded.png",
+      "check": "original bytes unchanged",
+      "pass": true
+    },
+    {
+      "path": "docs/reports/sai-ux-20261012/evidence/ux003-fixtures/desktop-en-unknown-counts-default.png",
+      "check": "original bytes unchanged",
+      "pass": true
+    },
+    {
+      "path": "docs/reports/sai-ux-20261012/evidence/ux003-fixtures/desktop-en-unknown-counts-expanded.png",
+      "check": "original bytes unchanged",
+      "pass": true
+    },
+    {
+      "path": "docs/reports/sai-ux-20261012/evidence/ux003-fixtures/hud-fixture-failure.txt",
+      "check": "original bytes unchanged",
+      "pass": true
+    },
+    {
+      "path": "docs/reports/sai-ux-20261012/evidence/ux003-fixtures/hud-fixture-results.json",
+      "check": "original bytes unchanged",
+      "pass": true
+    },
+    {
+      "path": "docs/reports/sai-ux-20261012/evidence/ux003-fixtures/hud-targeted-results.json",
+      "check": "original bytes unchanged",
+      "pass": true
+    },
+    {
+      "path": "docs/reports/sai-ux-20261012/evidence/ux003-fixtures/mobile-zh-TW-all-attempts-failed-default.png",
+      "check": "original bytes unchanged",
+      "pass": true
+    },
+    {
+      "path": "docs/reports/sai-ux-20261012/evidence/ux003-fixtures/mobile-zh-TW-all-attempts-failed-expanded.png",
+      "check": "original bytes unchanged",
+      "pass": true
+    },
+    {
+      "path": "docs/reports/sai-ux-20261012/evidence/ux003-fixtures/mobile-zh-TW-all-attempts-failed-model-detail.png",
+      "check": "original bytes unchanged",
+      "pass": true
+    },
+    {
+      "path": "docs/reports/sai-ux-20261012/evidence/ux003-fixtures/mobile-zh-TW-background-failed-default.png",
+      "check": "original bytes unchanged",
+      "pass": true
+    },
+    {
+      "path": "docs/reports/sai-ux-20261012/evidence/ux003-fixtures/mobile-zh-TW-background-failed-expanded.png",
+      "check": "original bytes unchanged",
+      "pass": true
+    },
+    {
+      "path": "docs/reports/sai-ux-20261012/evidence/ux003-fixtures/mobile-zh-TW-background-queued-default.png",
+      "check": "original bytes unchanged",
+      "pass": true
+    },
+    {
+      "path": "docs/reports/sai-ux-20261012/evidence/ux003-fixtures/mobile-zh-TW-background-queued-expanded.png",
+      "check": "original bytes unchanged",
+      "pass": true
+    },
+    {
+      "path": "docs/reports/sai-ux-20261012/evidence/ux003-fixtures/mobile-zh-TW-background-running-default.png",
+      "check": "original bytes unchanged",
+      "pass": true
+    },
+    {
+      "path": "docs/reports/sai-ux-20261012/evidence/ux003-fixtures/mobile-zh-TW-background-running-expanded.png",
+      "check": "original bytes unchanged",
+      "pass": true
+    },
+    {
+      "path": "docs/reports/sai-ux-20261012/evidence/ux003-fixtures/mobile-zh-TW-background-succeeded-unknown-default.png",
+      "check": "original bytes unchanged",
+      "pass": true
+    },
+    {
+      "path": "docs/reports/sai-ux-20261012/evidence/ux003-fixtures/mobile-zh-TW-background-succeeded-unknown-expanded.png",
+      "check": "original bytes unchanged",
+      "pass": true
+    },
+    {
+      "path": "docs/reports/sai-ux-20261012/evidence/ux003-fixtures/mobile-zh-TW-background-succeeded-zero-default.png",
+      "check": "original bytes unchanged",
+      "pass": true
+    },
+    {
+      "path": "docs/reports/sai-ux-20261012/evidence/ux003-fixtures/mobile-zh-TW-background-succeeded-zero-expanded.png",
+      "check": "original bytes unchanged",
+      "pass": true
+    },
+    {
+      "path": "docs/reports/sai-ux-20261012/evidence/ux003-fixtures/mobile-zh-TW-context-used-default.png",
+      "check": "original bytes unchanged",
+      "pass": true
+    },
+    {
+      "path": "docs/reports/sai-ux-20261012/evidence/ux003-fixtures/mobile-zh-TW-context-used-expanded.png",
+      "check": "original bytes unchanged",
+      "pass": true
+    },
+    {
+      "path": "docs/reports/sai-ux-20261012/evidence/ux003-fixtures/mobile-zh-TW-failover-default.png",
+      "check": "original bytes unchanged",
+      "pass": true
+    },
+    {
+      "path": "docs/reports/sai-ux-20261012/evidence/ux003-fixtures/mobile-zh-TW-failover-expanded.png",
+      "check": "original bytes unchanged",
+      "pass": true
+    },
+    {
+      "path": "docs/reports/sai-ux-20261012/evidence/ux003-fixtures/mobile-zh-TW-failover-model-detail.png",
+      "check": "original bytes unchanged",
+      "pass": true
+    },
+    {
+      "path": "docs/reports/sai-ux-20261012/evidence/ux003-fixtures/mobile-zh-TW-refresh-unavailable-after-refresh.png",
+      "check": "original bytes unchanged",
+      "pass": true
+    },
+    {
+      "path": "docs/reports/sai-ux-20261012/evidence/ux003-fixtures/mobile-zh-TW-refresh-unavailable-default.png",
+      "check": "original bytes unchanged",
+      "pass": true
+    },
+    {
+      "path": "docs/reports/sai-ux-20261012/evidence/ux003-fixtures/mobile-zh-TW-refresh-unavailable-expanded.png",
+      "check": "original bytes unchanged",
+      "pass": true
+    },
+    {
+      "path": "docs/reports/sai-ux-20261012/evidence/ux003-fixtures/mobile-zh-TW-restored-partial-default.png",
+      "check": "original bytes unchanged",
+      "pass": true
+    },
+    {
+      "path": "docs/reports/sai-ux-20261012/evidence/ux003-fixtures/mobile-zh-TW-restored-partial-expanded.png",
+      "check": "original bytes unchanged",
+      "pass": true
+    },
+    {
+      "path": "docs/reports/sai-ux-20261012/evidence/ux003-fixtures/mobile-zh-TW-success-transient-default.png",
+      "check": "original bytes unchanged",
+      "pass": true
+    },
+    {
+      "path": "docs/reports/sai-ux-20261012/evidence/ux003-fixtures/mobile-zh-TW-success-transient-expanded.png",
+      "check": "original bytes unchanged",
+      "pass": true
+    },
+    {
+      "path": "docs/reports/sai-ux-20261012/evidence/ux003-fixtures/mobile-zh-TW-terminal-missing-model-outcome-default.png",
+      "check": "original bytes unchanged",
+      "pass": true
+    },
+    {
+      "path": "docs/reports/sai-ux-20261012/evidence/ux003-fixtures/mobile-zh-TW-terminal-missing-model-outcome-expanded.png",
+      "check": "original bytes unchanged",
+      "pass": true
+    },
+    {
+      "path": "docs/reports/sai-ux-20261012/evidence/ux003-fixtures/mobile-zh-TW-terminal-only-completed-default.png",
+      "check": "original bytes unchanged",
+      "pass": true
+    },
+    {
+      "path": "docs/reports/sai-ux-20261012/evidence/ux003-fixtures/mobile-zh-TW-terminal-only-completed-expanded.png",
+      "check": "original bytes unchanged",
+      "pass": true
+    },
+    {
+      "path": "docs/reports/sai-ux-20261012/evidence/ux003-fixtures/mobile-zh-TW-terminal-only-failed-default.png",
+      "check": "original bytes unchanged",
+      "pass": true
+    },
+    {
+      "path": "docs/reports/sai-ux-20261012/evidence/ux003-fixtures/mobile-zh-TW-terminal-only-failed-expanded.png",
+      "check": "original bytes unchanged",
+      "pass": true
+    },
+    {
+      "path": "docs/reports/sai-ux-20261012/evidence/ux003-fixtures/mobile-zh-TW-unknown-counts-default.png",
+      "check": "original bytes unchanged",
+      "pass": true
+    },
+    {
+      "path": "docs/reports/sai-ux-20261012/evidence/ux003-fixtures/mobile-zh-TW-unknown-counts-expanded.png",
+      "check": "original bytes unchanged",
+      "pass": true
+    },
+    {
+      "path": "docs/reports/sai-ux-20261012/evidence/ux003-live/inspection-videos/page@186540b2b4b70f54fc6bd5a42160b85e.webm",
+      "check": "original bytes unchanged",
+      "pass": true
+    },
+    {
+      "path": "docs/reports/sai-ux-20261012/evidence/ux003-live/inspection-videos/page@315ddf3176de57781f409e3eccc67434.webm",
+      "check": "original bytes unchanged",
+      "pass": true
+    },
+    {
+      "path": "docs/reports/sai-ux-20261012/evidence/ux003-live/inspection-videos/page@49df468fa9fc22da18038b4868544009.webm",
+      "check": "original bytes unchanged",
+      "pass": true
+    },
+    {
+      "path": "docs/reports/sai-ux-20261012/evidence/ux003-live/inspection-videos/page@a371ddb867983cfd44f24b120a8747dc.webm",
+      "check": "original bytes unchanged",
+      "pass": true
+    },
+    {
+      "path": "docs/reports/sai-ux-20261012/evidence/ux003-live/videos/page@a5b3aa2adfeb5becbf10dafbb3f63be0.webm",
+      "check": "original bytes unchanged",
+      "pass": true
+    },
+    {
+      "path": "docs/reports/sai-ux-20261012/evidence/ux003-map-regression/map-desktop-2d.png",
+      "check": "original bytes unchanged",
+      "pass": true
+    },
+    {
+      "path": "docs/reports/sai-ux-20261012/evidence/ux003-map-regression/map-desktop-structure.png",
+      "check": "original bytes unchanged",
+      "pass": true
+    },
+    {
+      "path": "docs/reports/sai-ux-20261012/evidence/ux003-map-regression/map-mobile-2d.png",
+      "check": "original bytes unchanged",
+      "pass": true
+    },
+    {
+      "path": "docs/reports/sai-ux-20261012/evidence/ux003-map-regression/map-mobile-structure.png",
+      "check": "original bytes unchanged",
+      "pass": true
+    },
+    {
+      "path": "docs/reports/sai-ux-20261012/evidence/ux003-map-regression/map-regression-results.json",
+      "check": "original bytes unchanged",
+      "pass": true
+    },
+    {
+      "path": "docs/reports/sai-ux-20261012/evidence/ux003-mock/browser-qa-results.json",
+      "check": "original bytes unchanged",
+      "pass": true
+    },
+    {
+      "path": "docs/reports/sai-ux-20261012/evidence/ux003-mock/desktop-en-answered.png",
+      "check": "original bytes unchanged",
+      "pass": true
+    },
+    {
+      "path": "docs/reports/sai-ux-20261012/evidence/ux003-mock/desktop-en-attachment.png",
+      "check": "original bytes unchanged",
+      "pass": true
+    },
+    {
+      "path": "docs/reports/sai-ux-20261012/evidence/ux003-mock/desktop-en-composer-multiline.png",
+      "check": "original bytes unchanged",
+      "pass": true
+    },
+    {
+      "path": "docs/reports/sai-ux-20261012/evidence/ux003-mock/desktop-en-expanded-conversation.png",
+      "check": "original bytes unchanged",
+      "pass": true
+    },
+    {
+      "path": "docs/reports/sai-ux-20261012/evidence/ux003-mock/desktop-en-full-conversation.png",
+      "check": "original bytes unchanged",
+      "pass": true
+    },
+    {
+      "path": "docs/reports/sai-ux-20261012/evidence/ux003-mock/desktop-en-idle.png",
+      "check": "original bytes unchanged",
+      "pass": true
+    },
+    {
+      "path": "docs/reports/sai-ux-20261012/evidence/ux003-mock/desktop-en-resumed.png",
+      "check": "original bytes unchanged",
+      "pass": true
+    },
+    {
+      "path": "docs/reports/sai-ux-20261012/evidence/ux003-mock/desktop-en-working.png",
+      "check": "original bytes unchanged",
+      "pass": true
+    },
+    {
+      "path": "docs/reports/sai-ux-20261012/evidence/ux003-mock/desktop-zh-TW-answered.png",
+      "check": "original bytes unchanged",
+      "pass": true
+    },
+    {
+      "path": "docs/reports/sai-ux-20261012/evidence/ux003-mock/desktop-zh-TW-attachment.png",
+      "check": "original bytes unchanged",
+      "pass": true
+    },
+    {
+      "path": "docs/reports/sai-ux-20261012/evidence/ux003-mock/desktop-zh-TW-composer-multiline.png",
+      "check": "original bytes unchanged",
+      "pass": true
+    },
+    {
+      "path": "docs/reports/sai-ux-20261012/evidence/ux003-mock/desktop-zh-TW-expanded-conversation.png",
+      "check": "original bytes unchanged",
+      "pass": true
+    },
+    {
+      "path": "docs/reports/sai-ux-20261012/evidence/ux003-mock/desktop-zh-TW-full-conversation.png",
+      "check": "original bytes unchanged",
+      "pass": true
+    },
+    {
+      "path": "docs/reports/sai-ux-20261012/evidence/ux003-mock/desktop-zh-TW-idle.png",
+      "check": "original bytes unchanged",
+      "pass": true
+    },
+    {
+      "path": "docs/reports/sai-ux-20261012/evidence/ux003-mock/desktop-zh-TW-resumed.png",
+      "check": "original bytes unchanged",
+      "pass": true
+    },
+    {
+      "path": "docs/reports/sai-ux-20261012/evidence/ux003-mock/desktop-zh-TW-working.png",
+      "check": "original bytes unchanged",
+      "pass": true
+    },
+    {
+      "path": "docs/reports/sai-ux-20261012/evidence/ux003-mock/keyboard-1440.json",
+      "check": "original bytes unchanged",
+      "pass": true
+    },
+    {
+      "path": "docs/reports/sai-ux-20261012/evidence/ux003-mock/keyboard-390.json",
+      "check": "original bytes unchanged",
+      "pass": true
+    },
+    {
+      "path": "docs/reports/sai-ux-20261012/evidence/ux003-mock/mobile-en-answered.png",
+      "check": "original bytes unchanged",
+      "pass": true
+    },
+    {
+      "path": "docs/reports/sai-ux-20261012/evidence/ux003-mock/mobile-en-attachment.png",
+      "check": "original bytes unchanged",
+      "pass": true
+    },
+    {
+      "path": "docs/reports/sai-ux-20261012/evidence/ux003-mock/mobile-en-composer-multiline.png",
+      "check": "original bytes unchanged",
+      "pass": true
+    },
+    {
+      "path": "docs/reports/sai-ux-20261012/evidence/ux003-mock/mobile-en-expanded-conversation.png",
+      "check": "original bytes unchanged",
+      "pass": true
+    },
+    {
+      "path": "docs/reports/sai-ux-20261012/evidence/ux003-mock/mobile-en-full-conversation.png",
+      "check": "original bytes unchanged",
+      "pass": true
+    },
+    {
+      "path": "docs/reports/sai-ux-20261012/evidence/ux003-mock/mobile-en-idle.png",
+      "check": "original bytes unchanged",
+      "pass": true
+    },
+    {
+      "path": "docs/reports/sai-ux-20261012/evidence/ux003-mock/mobile-en-resumed.png",
+      "check": "original bytes unchanged",
+      "pass": true
+    },
+    {
+      "path": "docs/reports/sai-ux-20261012/evidence/ux003-mock/mobile-en-working.png",
+      "check": "original bytes unchanged",
+      "pass": true
+    },
+    {
+      "path": "docs/reports/sai-ux-20261012/evidence/ux003-mock/mobile-zh-TW-answered.png",
+      "check": "original bytes unchanged",
+      "pass": true
+    },
+    {
+      "path": "docs/reports/sai-ux-20261012/evidence/ux003-mock/mobile-zh-TW-attachment.png",
+      "check": "original bytes unchanged",
+      "pass": true
+    },
+    {
+      "path": "docs/reports/sai-ux-20261012/evidence/ux003-mock/mobile-zh-TW-composer-multiline.png",
+      "check": "original bytes unchanged",
+      "pass": true
+    },
+    {
+      "path": "docs/reports/sai-ux-20261012/evidence/ux003-mock/mobile-zh-TW-expanded-conversation.png",
+      "check": "original bytes unchanged",
+      "pass": true
+    },
+    {
+      "path": "docs/reports/sai-ux-20261012/evidence/ux003-mock/mobile-zh-TW-full-conversation.png",
+      "check": "original bytes unchanged",
+      "pass": true
+    },
+    {
+      "path": "docs/reports/sai-ux-20261012/evidence/ux003-mock/mobile-zh-TW-idle.png",
+      "check": "original bytes unchanged",
+      "pass": true
+    },
+    {
+      "path": "docs/reports/sai-ux-20261012/evidence/ux003-mock/mobile-zh-TW-resumed.png",
+      "check": "original bytes unchanged",
+      "pass": true
+    },
+    {
+      "path": "docs/reports/sai-ux-20261012/evidence/ux003-mock/mobile-zh-TW-working.png",
+      "check": "original bytes unchanged",
+      "pass": true
+    },
+    {
+      "path": "docs/reports/sai-ux-20261012/evidence/ux003-mock/reduced-1440.png",
+      "check": "original bytes unchanged",
+      "pass": true
+    },
+    {
+      "path": "docs/reports/sai-ux-20261012/evidence/ux003-mock/reduced-390.png",
+      "check": "original bytes unchanged",
+      "pass": true
+    },
+    {
+      "path": "docs/reports/sai-ux-20261012/evidence/ux003-mock/videos/page@327784e2e20faf50be581a58318ffa23.webm",
+      "check": "original bytes unchanged",
+      "pass": true
+    },
+    {
+      "path": "docs/reports/sai-ux-20261012/evidence/ux003-mock/videos/page@98f566e92e2ad878caa00d68f71d432b.webm",
+      "check": "original bytes unchanged",
+      "pass": true
+    },
+    {
+      "path": "docs/reports/sai-ux-20261012/evidence/ux003-mock/videos/page@ba5dceaf72b2fffea01a51efdb4f8fd8.webm",
+      "check": "original bytes unchanged",
+      "pass": true
+    },
+    {
+      "path": "docs/reports/sai-ux-20261012/evidence/ux003-mock/videos/page@dcfc3f7903554c26b133602474900db6.webm",
+      "check": "original bytes unchanged",
+      "pass": true
+    },
+    {
+      "path": "docs/reports/sai-ux-20261012/evidence/ux003-offline-fixture/desktop-en-unknown-offline.png",
+      "check": "original bytes unchanged",
+      "pass": true
+    },
+    {
+      "path": "docs/reports/sai-ux-20261012/evidence/ux003-offline-fixture/mobile-zh-TW-unknown-offline.png",
+      "check": "original bytes unchanged",
+      "pass": true
+    },
+    {
+      "path": "docs/reports/sai-ux-20261012/evidence/ux003-offline-fixture/offline-fixture-results.json",
+      "check": "original bytes unchanged",
+      "pass": true
+    },
+    {
+      "path": "docs/reports/sai-ux-20261012/hud-fixtures.cjs",
+      "check": "original bytes unchanged",
+      "pass": true
+    },
+    {
+      "path": "docs/reports/sai-ux-20261012/hud-live-inspection.cjs",
+      "check": "original bytes unchanged",
+      "pass": true
+    },
+    {
+      "path": "docs/reports/sai-ux-20261012/index.html",
+      "check": "original bytes unchanged",
+      "pass": true
+    },
+    {
+      "path": "docs/reports/sai-ux-20261012/launch-isolated-live.py",
+      "check": "original bytes unchanged",
+      "pass": true
+    },
+    {
+      "path": "docs/reports/sai-ux-20261012/live-qa.cjs",
+      "check": "original bytes unchanged",
+      "pass": true
+    },
+    {
+      "path": "docs/reports/sai-ux-20261012/map-regression.cjs",
+      "check": "original bytes unchanged",
+      "pass": true
+    },
+    {
+      "path": "docs/reports/sai-ux-20261012/publication-devlog.json",
+      "check": "original bytes unchanged",
+      "pass": true
+    },
+    {
+      "path": "docs/reports/sai-ux-20261012/publication-result-devlog.json",
+      "check": "original bytes unchanged",
+      "pass": true
+    },
+    {
+      "path": "docs/reports/sai-ux-20261012/record-owner-approval.py",
+      "check": "original bytes unchanged",
+      "pass": true
+    },
+    {
+      "path": "docs/reports/sai-ux-20261012/record-publication.py",
+      "check": "original bytes unchanged",
+      "pass": true
+    },
+    {
+      "path": "docs/reports/sai-ux-20261012/serve-review.cjs",
+      "check": "original bytes unchanged",
+      "pass": true
+    },
+    {
+      "path": "docs/reports/sai-ux-20261012/serve-review.py",
+      "check": "original bytes unchanged",
+      "pass": true
+    },
+    {
+      "path": "docs/reports/sai-ux-20261012/summarize-evidence.cjs",
+      "check": "original bytes unchanged",
+      "pass": true
+    },
+    {
+      "path": "docs/reports/sai-ux-20261012/supplement-002.cjs",
+      "check": "original bytes unchanged",
+      "pass": true
+    },
+    {
+      "path": "docs/reports/sai-ux-20261012/update-state.py",
+      "check": "original bytes unchanged",
+      "pass": true
+    },
+    {
+      "path": "docs/reports/sai-ux-20261012/verify-001.cjs",
+      "check": "original bytes unchanged",
+      "pass": true
+    },
+    {
+      "path": "sai/runtime/server.py",
+      "check": "original bytes unchanged",
+      "pass": true
+    },
+    {
+      "path": "tests/test_reset_context_workspace.py",
+      "check": "original bytes unchanged",
+      "pass": true
+    },
+    {
+      "path": "ui/src/generated/knowledge.bundle.json",
+      "check": "original bytes unchanged",
+      "pass": true
+    },
+    {
+      "path": "docs/source/LOG.jsonl",
+      "check": "original byte prefix retained",
+      "pass": true
+    },
+    {
+      "path": "data/dev/executions.jsonl",
+      "check": "original byte prefix retained",
+      "pass": true
+    },
+    {
+      "path": "docs/source/CURRENT_STATE.json",
+      "check": "all prior fields retained outside timestamp and added Round2 fields",
+      "pass": true
+    }
+  ],
+  "note": "Generated docs bundle intentionally rebuilt by the canonical script; Knowledge bundle byte-identical. No Git mutations or personal data reset."
+}

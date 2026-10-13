@@ -13,6 +13,206 @@
   overflow: auto;
 }
 
+/* WORLD-UI-002: a selection earns a visible, bounded inspector. The
+   underlying scene, IDs and governance remain the existing ones. */
+.ku-dataset-notice {
+  margin: 6px 0 2px;
+  max-width: 76ch;
+  color: #b7c4c9;
+  font-size: 12px;
+  line-height: 1.55;
+}
+
+.ku-selection-slot {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  flex: 0 0 auto;
+  background: var(--sai-surface, #080b0b);
+  border-bottom: 1px solid rgba(227, 232, 235, 0.16);
+}
+
+.ku-selection-slot .ku-inspector {
+  padding: 0;
+  overflow: visible;
+  background: transparent;
+}
+
+.ku-selection-slot .ku-inspector--empty {
+  padding: 16px;
+}
+
+.ku-inspector__empty-title {
+  margin: 0 0 6px;
+  color: #e3e8eb;
+  font-size: 15px;
+  font-weight: 550;
+}
+
+.ku-inspector__method {
+  margin: 8px 0 0;
+  color: #b7c4c9;
+  font-size: 10px;
+  overflow-wrap: anywhere;
+}
+
+.ku-inspector__head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 16px;
+  border-left: 1px solid var(--sai-signal-soft, #b3c0ff);
+}
+
+.ku-inspector__identity {
+  flex: 1;
+  min-width: 0;
+}
+
+.ku-inspector__head h2 {
+  margin: 4px 0 0;
+  font-size: 17px;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.ku-inspector__type {
+  margin: 0;
+}
+
+.ku-inspector__toggle,
+.ku-inspector__review {
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-height: 44px;
+  min-width: 44px;
+  border: 1px solid rgba(183, 208, 202, 0.46);
+  border-radius: 6px;
+  padding: 9px 12px;
+  background: rgba(143, 170, 165, 0.12);
+  color: #e3e8eb;
+  font: inherit;
+  font-size: 13px;
+  line-height: 1.45;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.ku-inspector__toggle {
+  flex: 0 0 auto;
+}
+
+.ku-inspector__detail {
+  max-height: min(42dvh, 380px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 0 16px 16px;
+  line-height: 1.65;
+  overflow-wrap: anywhere;
+}
+
+.ku-inspector__description {
+  margin: 0 0 14px;
+  color: #e3e8eb;
+}
+
+.ku-inspector__detail .ku-meta strong {
+  text-align: right;
+  min-width: 0;
+}
+
+.ku-inspector__detail .ku-chip {
+  border-radius: 4px;
+  white-space: normal;
+  letter-spacing: 0;
+  line-height: 1.55;
+}
+
+.ku-inspector__actions {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 14px;
+}
+
+.ku-inspector__actions:empty {
+  display: none;
+}
+
+.ku-inspector__actions .ku-enter {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 44px;
+  min-width: 44px;
+  margin: 0;
+  line-height: 1.45;
+  letter-spacing: 0;
+}
+
+.ku-inspector__note {
+  margin: 12px 0 0;
+  color: #b7c4c9;
+  font-size: 12px;
+  line-height: 1.65;
+}
+
+.ku-inspector__toggle:focus-visible,
+.ku-inspector__review:focus-visible,
+.ku-inspector__detail:focus-visible {
+  outline: 2px solid var(--sai-signal-soft, #b3c0ff);
+  outline-offset: -3px;
+}
+
+.ku-selection-announcement {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* Existing governed review controls remain the same actions. Make the
+   explicit inspector handoff equally usable by keyboard and touch. */
+.ku-world-panel .sai-pu__inspector button,
+.ku-world-panel .sai-pu__inspector select {
+  min-height: 44px;
+  min-width: 44px;
+}
+
+.ku-world-panel .sai-pu__inspector header button,
+.ku-world-panel .sai-pu__inspector .sai-pu__meta dt,
+.ku-world-panel .sai-pu__inspector .sai-pu__placements li button {
+  color: #b7c4c9;
+}
+
+.ku-world-panel .sai-pu__inspector .sai-pu__actions {
+  flex-wrap: wrap;
+}
+
+.ku-world-panel .sai-pu__inspector .sai-pu__attach select {
+  min-width: 0;
+}
+
+.ku-world-panel .sai-pu__inspector .sai-pu__technical > summary {
+  min-height: 44px;
+  padding-top: 12px;
+  padding-bottom: 12px;
+}
+
+.ku-world-panel .sai-pu__inspector button:focus-visible,
+.ku-world-panel .sai-pu__inspector select:focus-visible,
+.ku-world-panel .sai-pu__inspector summary:focus-visible {
+  outline: 2px solid var(--sai-signal-soft, #b3c0ff);
+  outline-offset: 2px;
+}
+
 .ku-header {
   display: flex;
   justify-content: space-between;
@@ -322,6 +522,8 @@
 
 .ku-scene-nav__back,
 .ku-scene-nav__enter {
+  min-height: 44px;
+  min-width: 44px;
   background: rgba(143, 170, 165, 0.12);
   border: 1px solid rgba(143, 170, 165, 0.45);
   color: #e3e8eb;
@@ -344,7 +546,22 @@
 }
 
 .ku-shell--mobile .ku-scene-nav__list {
-  max-height: none;
+  max-height: min(42dvh, 420px);
+  overscroll-behavior: contain;
+}
+
+.ku-shell--mobile .ku-rail {
+  overflow: visible;
+}
+
+.ku-shell--mobile .ku-inspector__detail {
+  font-size: 16px;
+}
+
+.ku-shell--mobile .sai-pu__inspector input,
+.ku-shell--mobile .sai-pu__inspector textarea,
+.ku-shell--mobile .sai-pu__inspector select {
+  font-size: 16px;
 }
 
 .ku-scene-nav__list > li {
@@ -355,6 +572,8 @@
 }
 
 .ku-scene-nav__item {
+  min-height: 44px;
+  min-width: 44px;
   text-align: left;
   background: rgba(255, 255, 255, 0.03);
   border: 1px solid rgba(227, 232, 235, 0.12);

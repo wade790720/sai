@@ -1,0 +1,69 @@
+{
+  "label": "Actual incumbent Home/Knowledge; curated examples; all Runtime/network blocked",
+  "results": [
+    {
+      "name": "desktop-en-home",
+      "viewport": {
+        "width": 1440,
+        "height": 1000
+      },
+      "body": "Home\nKnowledge\nDocs\nSettings\nSai\n中文\nEN\nTue, Oct 13, 7:38 AM\nIdle\nGive your thoughts some room.\n\nStart with a question, a thought, or a decision to clarify.\n\nEnter to send · Shift + Enter for a new line\nResearch mode\n\nI'm here when you need me."
+    },
+    {
+      "name": "desktop-en-knowledge",
+      "viewport": {
+        "width": 1440,
+        "height": 1000
+      },
+      "body": "← Map\nSAI\n/KNOWLEDGE\nKnowledge Universe\n\nThe bundled Knowledge layer uses prototype examples, not verified research. Runtime records keep their own provenance.\n\nRelationships · MOCK demo\n⌕ Quick search Ctrl/⌘ K\nView options\nExpand Personal World\nRelationships: 2\n· · · Relationships: 1 · · ·\nMarketing\nPsychology\nAnthropology\n\nSelect to explore\n\nSelect a domain or concept.\n\nCURATED_SEMANTIC_PLACEMENT\n\nSCENE OBJECTS\nDOMAIN\nMarketing\nDOMAIN\nPsychology\nDOMAIN\nAnthropology"
+    },
+    {
+      "name": "mobile-en-home",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "body": "Home\nKnowledge\nDocs\nSettings\nSai\n中文\nEN\nIdle\nGive your thoughts some room.\n\nStart with a question, a thought, or a decision to clarify.\n\nResearch mode\n\nI'm here when you need me."
+    },
+    {
+      "name": "mobile-en-knowledge",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "body": "← Map\nSAI\n/KNOWLEDGE\nKnowledge Universe\n\nThe bundled Knowledge layer uses prototype examples, not verified research. Runtime records keep their own provenance.\n\nRelationships · MOCK demo\n⌕ Quick search Ctrl/⌘ K\nView options\nExpand Personal World\nSpatial preview (optional)\n\nSelect to explore\n\nSelect a domain or concept.\n\nCURATED_SEMANTIC_PLACEMENT\n\nSCENE OBJECTS\nDOMAIN\nMarketing\nDOMAIN\nPsychology\nDOMAIN\nAnthropology"
+    },
+    {
+      "name": "desktop-zh-TW-home",
+      "viewport": {
+        "width": 1440,
+        "height": 1000
+      },
+      "body": "首頁\n知識\n文件\n設定\nSai\n中文\nEN\n10月13日週二 上午7:39\n待機\n把正在想的，放在這裡。\n\n從一個問題、一段想法，或一個待釐清的決定開始。\n\nEnter 送出 · Shift + Enter 換行\n研究模式\n\n需要我的時候，我在這裡。"
+    },
+    {
+      "name": "desktop-zh-TW-knowledge",
+      "viewport": {
+        "width": 1440,
+        "height": 1000
+      },
+      "body": "← 地圖\nSAI\n/知識\n知識宇宙\n\n內建知識層使用原型範例，不代表已查證的研究。Runtime 紀錄保留各自的來源脈絡。\n\n關係探索 · MOCK 示範\n⌕ 快速搜尋 Ctrl/⌘ K\n顯示選項\n展開 Personal World\n關係：2\n· · · 關係：1 · · ·\n行銷\n心理學\n人類學\n\n選一筆，開始探索\n\n請選擇領域或概念。\n\nCURATED_SEMANTIC_PLACEMENT\n\n場景物件\n領域\n行銷\n領域\n心理學\n領域\n人類學"
+    },
+    {
+      "name": "mobile-zh-TW-home",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "body": "首頁\n知識\n文件\n設定\nSai\n中文\nEN\n待機\n把正在想的，放在這裡。\n\n從一個問題、一段想法，或一個待釐清的決定開始。\n\n研究模式\n\n需要我的時候，我在這裡。"
+    },
+    {
+      "name": "mobile-zh-TW-knowledge",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "body": "← 地圖\nSAI\n/知識\n知識宇宙\n\n內建知識層使用原型範例，不代表已查證的研究。Runtime 紀錄保留各自的來源脈絡。\n\n關係探索 · MOCK 示範\n⌕ 快速搜尋 Ctrl/⌘ K\n顯示選項\n展開 Personal World\n空間預覽（選用）\n\n選一筆，開始探索\n\n請選擇領域或概念。\n\nCURATED_SEMANTIC_PLACEMENT\n\n場景物件\n領域\n行銷\n領域\n心理學\n領域\n人類學"
+    }
+  ]
+}

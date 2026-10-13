@@ -1,6 +1,7 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
+import { Network } from 'lucide-react'
 import knowledgePayload from '../../generated/knowledge.bundle.json'
 import {
   buildScene,
@@ -27,6 +28,7 @@ import { KnowledgeCanvas } from './scene/KnowledgeCanvas'
 import { useViewportMode } from './useViewportMode'
 import { displayKnowledgeName } from '../../i18n/knowledgeDisplay'
 import './knowledge-universe.css'
+import { SphereNetworkView } from './SphereNetworkView'
 
 const payload = knowledgePayload as KnowledgeExportPayload
 
@@ -59,6 +61,12 @@ export function KnowledgeUniverseApp() {
   const navigate = useNavigate()
   const [nav, setNav] = useState<KnowledgeNavState>(initialNav)
   const [chromeOpen, setChromeOpen] = useState(false)
+  const [inspectorExpanded, setInspectorExpanded] = useState(false)
+  const railRef = useRef<HTMLElement>(null)
+  const inspectorAnchorRef = useRef<HTMLDivElement>(null)
+  const worldPanelRef = useRef<HTMLDetailsElement>(null)
+  const reviewReturnRef = useRef<KnowledgeNavState | null>(null)
+  const reviewFocusRequested = useRef(false)
   // WORLD-UI-001: the Personal World panel can fold away so the 3D board
   // gets the full height. Default open; the choice is a per-viewer
   // convenience, so localStorage (guarded) is enough.
@@ -129,8 +137,49 @@ export function KnowledgeUniverseApp() {
     }
   }, [requestedConcept, requestedCandidate, openConcept])
 
+  // The existing review card selects its record in an effect. Readiness
+  // therefore comes from that card's actual DOM commit, not a guessed frame.
+  const onFocusedCandidateReady = useCallback((candidateId: string, closeButton: HTMLButtonElement) => {
+    if (candidateId !== requestedCandidate || !reviewFocusRequested.current) return
+    closeButton.closest('.sai-pu__inspector')?.scrollIntoView({ block: 'nearest', behavior: 'auto' })
+    closeButton.focus({ preventScroll: true })
+    reviewFocusRequested.current = false
+  }, [requestedCandidate])
+
   function onSelect(id: string) {
     setNav((n) => ({ ...n, selectedId: id }))
+    setInspectorExpanded(!mobile)
+    // Reveal the selected strip even when a long mobile object list was
+    // scrolled to its last item. Selection never moves keyboard focus.
+    window.requestAnimationFrame(() => {
+      if (mobile) inspectorAnchorRef.current?.scrollIntoView({ block: 'nearest', behavior: 'auto' })
+      else if (railRef.current) railRef.current.scrollTop = 0
+    })
+  }
+
+  function onReviewCandidate(candidateId: string) {
+    reviewReturnRef.current = { ...nav }
+    reviewFocusRequested.current = true
+    setWorldPanelOpen(true)
+    navigate(`/knowledge?candidate=${encodeURIComponent(candidateId)}`)
+    window.requestAnimationFrame(() => worldPanelRef.current?.scrollIntoView({ block: 'nearest', behavior: 'auto' }))
+  }
+
+  function onDismissFocusedCandidate() {
+    const returning = reviewReturnRef.current
+    reviewReturnRef.current = null
+    reviewFocusRequested.current = false
+    if (returning) {
+      setNav(returning)
+      setInspectorExpanded(true)
+    }
+    navigate('/knowledge', { replace: true })
+    if (returning) {
+      window.requestAnimationFrame(() => {
+        inspectorAnchorRef.current?.scrollIntoView({ block: 'nearest', behavior: 'auto' })
+        inspectorAnchorRef.current?.querySelector<HTMLButtonElement>('[data-testid="inspector-review"]')?.focus({ preventScroll: true })
+      })
+    }
   }
 
   function onEnter(id?: string) {
@@ -179,6 +228,22 @@ export function KnowledgeUniverseApp() {
           t,
         )
 
+  // SAI-UX-006 changes the spatial presentation only. Original Concept reader,
+  // candidate review route and its exact governance handoff remain available.
+  if (!atConcept && !requestedCandidate && query.get('view') !== 'legacy') {
+    return <SphereNetworkView
+      scene={scene} nav={nav} selectedId={nav.selectedId}
+      onSelect={onSelect} onClear={() => setNav(n => ({ ...n, selectedId: null }))}
+      onEnter={onEnter} onBack={onBack} onRoot={() => setNav(initialNav())}
+      canEnterNode={canEnterNode}
+      detail={node => <KnowledgeInspector node={node} placementMethod={scene.placementMethod}
+        canEnter={false} onEnter={() => {}} expanded={inspectorExpanded} onExpandedChange={setInspectorExpanded}
+        onReviewCandidate={onReviewCandidate} runtimeDomain={personalUniverse.graph?.domains.find(d => d.id === node.id)} />}
+      governance={<PersonalUniversePanel {...personalUniverse} focusCandidateId={requestedCandidate}
+        onDismissFocus={onDismissFocusedCandidate} onFocusedCandidateReady={onFocusedCandidateReady} />}
+    />
+  }
+
   return (
     <div className={`ku-shell ku-shell--${nav.level} ku-shell--${viewport}`}>
       <header className="ku-header">
@@ -187,11 +252,13 @@ export function KnowledgeUniverseApp() {
           {/* At Concept depth the breadcrumb already names the concept and the
               hero states it properly — a second h1 here was duplicate chrome. */}
           {!atConcept && <h1>{sceneTitle}</h1>}
+          <p className="ku-dataset-notice" data-testid="knowledge-dataset-notice">{t('dataset.prototypeNotice')}</p>
         </div>
 
         {/* Secondary chrome recedes: search stays quiet, provenance/legend
             detail lives behind one disclosure instead of five chips. */}
         <div className="ku-header__meta">
+          <Link className="ku-explorer-entry" data-testid="explorer-demo-entry" to="/knowledge?concept=concept.scarcity&explorer=demo"><Network size={16} aria-hidden />{t('explorer.demoEntry')}</Link>
           <button type="button" className="ku-search__input" onClick={openGlobalSearch} title={t('common:search.title')}>
             ⌕ {t('common:search.title')} <kbd>Ctrl/⌘ K</kbd>
           </button>
@@ -228,26 +295,27 @@ export function KnowledgeUniverseApp() {
           the runtime — the same Personal Universe, the part of it that moves. */}
       {!atConcept && (
         <details
+          ref={worldPanelRef}
           className="ku-world-panel"
           open={worldPanelOpen}
           onToggle={(e) => toggleWorldPanel(e.currentTarget.open)}
         >
           <summary>{worldPanelOpen ? t('worldPanelCollapse') : t('worldPanelExpand')}</summary>
-          <PersonalUniversePanel {...personalUniverse} focusCandidateId={requestedCandidate} onDismissFocus={() => navigate('/knowledge', { replace: true })} />
+          <PersonalUniversePanel {...personalUniverse} focusCandidateId={requestedCandidate} onDismissFocus={onDismissFocusedCandidate} onFocusedCandidateReady={onFocusedCandidateReady} />
         </details>
       )}
 
       {atConcept && nav.conceptId ? (
         /* Depth = structure. No canvas here by design. */
         <main className="ku-body ku-body--reading">
-          <div className="ku-reading">
+          <div className={`ku-reading ${['bundle', 'demo'].includes(query.get('explorer') || '') ? 'ku-reading--exploring' : ''}`}>
             <ConceptWorkspace payload={payload} conceptId={nav.conceptId} />
-            <ConceptOrientation
+            {!['bundle', 'demo'].includes(query.get('explorer') || '') && <ConceptOrientation
               payload={payload}
               conceptId={nav.conceptId}
               domainId={nav.domainId}
               onJumpDomain={(id) => setNav(enterGalaxy(id))}
-            />
+            />}
           </div>
         </main>
       ) : (
@@ -284,7 +352,22 @@ export function KnowledgeUniverseApp() {
             </div>
           )}
 
-          <aside className="ku-rail">
+          <aside ref={railRef} className="ku-rail">
+            <div ref={inspectorAnchorRef} className="ku-selection-slot">
+              <KnowledgeInspector
+                node={selected || null}
+                placementMethod={scene.placementMethod}
+                canEnter={canEnter}
+                onEnter={() => onEnter()}
+                expanded={inspectorExpanded}
+                onExpandedChange={setInspectorExpanded}
+                onReviewCandidate={onReviewCandidate}
+                runtimeDomain={personalUniverse.graph?.domains.find((domain) => domain.id === selected?.id)}
+              />
+            </div>
+            <p className="ku-selection-announcement" role="status" aria-live="polite">
+              {selected ? t('inspector.selected', { name: displayKnowledgeName(selected.id, selected.label, t) }) : ''}
+            </p>
             <SceneObjectNav
               scene={scene}
               selectedId={nav.selectedId}
@@ -293,12 +376,6 @@ export function KnowledgeUniverseApp() {
               onEnter={onEnter}
               onBack={onBack}
               canGoBack={canGoBack}
-            />
-            <KnowledgeInspector
-              node={selected || null}
-              placementMethod={scene.placementMethod}
-              canEnter={canEnter}
-              onEnter={() => onEnter()}
             />
           </aside>
         </main>

@@ -1,0 +1,104 @@
+{
+  "stage": "WORLD-UI-002 before",
+  "data": "Curated example plus actual isolated8792 Runtime MOCK synthetic dense fixture",
+  "runtimeRequests": [],
+  "forbiddenOwnerRequests": [],
+  "scenarios": [
+    {
+      "name": "desktop-zh-TW",
+      "pageErrors": [],
+      "selected": "領域\n行銷",
+      "universe": {
+        "inspectorTop": 368,
+        "inspectorBottom": 579.0625,
+        "viewportHeight": 1000,
+        "inspectorVisibleInitially": true,
+        "railScrollTop": 0,
+        "railScrollHeight": 896,
+        "railHeight": 896,
+        "listHeight": 264,
+        "documentWidth": 1440,
+        "viewportWidth": 1440
+      },
+      "galaxy": {
+        "inspectorTop": 379.5,
+        "inspectorBottom": 723.9375,
+        "viewportHeight": 1000,
+        "visibleInitially": true,
+        "listHeight": 275.5
+      }
+    },
+    {
+      "name": "mobile-zh-TW",
+      "pageErrors": [],
+      "selected": "領域\n行銷",
+      "universe": {
+        "inspectorTop": 4218,
+        "inspectorBottom": 4250,
+        "viewportHeight": 844,
+        "inspectorVisibleInitially": false,
+        "railScrollTop": 0,
+        "railScrollHeight": 4030,
+        "railHeight": 624,
+        "listHeight": 3997.5,
+        "documentWidth": 390,
+        "viewportWidth": 390
+      },
+      "galaxy": {
+        "inspectorTop": 767,
+        "inspectorBottom": 844,
+        "viewportHeight": 844,
+        "visibleInitially": true,
+        "listHeight": 546.5
+      }
+    },
+    {
+      "name": "desktop-en",
+      "pageErrors": [],
+      "selected": "DOMAIN\nMarketing",
+      "universe": {
+        "inspectorTop": 368,
+        "inspectorBottom": 579.0625,
+        "viewportHeight": 1000,
+        "inspectorVisibleInitially": true,
+        "railScrollTop": 0,
+        "railScrollHeight": 896,
+        "railHeight": 896,
+        "listHeight": 264,
+        "documentWidth": 1440,
+        "viewportWidth": 1440
+      },
+      "galaxy": {
+        "inspectorTop": 379.5,
+        "inspectorBottom": 723.9375,
+        "viewportHeight": 1000,
+        "visibleInitially": true,
+        "listHeight": 275.5
+      }
+    },
+    {
+      "name": "mobile-en",
+      "pageErrors": [],
+      "selected": "DOMAIN\nMarketing",
+      "universe": {
+        "inspectorTop": 4218,
+        "inspectorBottom": 4250,
+        "viewportHeight": 844,
+        "inspectorVisibleInitially": false,
+        "railScrollTop": 0,
+        "railScrollHeight": 4030,
+        "railHeight": 624,
+        "listHeight": 3997.5,
+        "documentWidth": 390,
+        "viewportWidth": 390
+      },
+      "galaxy": {
+        "inspectorTop": 767,
+        "inspectorBottom": 844,
+        "viewportHeight": 844,
+        "visibleInitially": true,
+        "listHeight": 546.5
+      }
+    }
+  ]
+}

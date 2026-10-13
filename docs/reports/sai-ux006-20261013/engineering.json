@@ -1,0 +1,45 @@
+{
+  "build": {
+    "command": "npm --ignore-scripts run build",
+    "pass": true,
+    "typescript": true,
+    "vite_seconds": 15.92,
+    "warnings": "Existing large-chunk notice; no dependency changes"
+  },
+  "lint": {
+    "command": "npm --ignore-scripts run lint -- SphereNetworkView SphereCanvas CameraRig sphereFixture --max-warnings 0",
+    "pass": true,
+    "warnings": 0,
+    "scope": [
+      "SphereNetworkView",
+      "SphereCanvas",
+      "sphereFixture",
+      "CameraRig",
+      "KnowledgeCanvas"
+    ]
+  },
+  "regression": {
+    "knowledge_merge": true,
+    "circuit_geometry": true,
+    "relationship_explorer": "147 PASS; existing005 pure adapter unchanged"
+  },
+  "i18n": {
+    "command": "python -m pytest tests/ui/test_ui_i18n.py -q",
+    "pass": true,
+    "count": 12,
+    "note": "pyreadline destructor emitted Windows invalid handle after passing; exit0"
+  },
+  "react_review": "Applied vercel:react-best-practices scoped checklist: hooks before conditional branch; stable record keys; no new fetch or persistence; demand/hidden rendering; DOM keyboard alternatives; real WebGL fallback; existing Home tokens reused. No framework/library migration.",
+  "browser_gate": "evidence/final-qa.json:110/110 assertions PASS from four complete primary contexts and two complete cold WebGL fallback contexts; mobile touch emulation, not physical hardware",
+  "failures": [
+    "Initial JSX expression missing closing brace; repaired before first valid build",
+    "Initial UI navigation keys did not match Home namespace; repaired",
+    "Initial remount screenshot captured before3Dpaint; discarded as final evidence, recaptured after actual camera settlement",
+    "Mobile node picker intercepted selection actions; selection now dismisses picker, keyboard mounts exact card and focuses close control",
+    "Transient wrong skill-file lookup corrected to listed plugin path",
+    "Independent review identified five bounded material gaps; repaired and recaptured without changing geometry or authority",
+    "First repair verdict retained late iframe label collision; DOM/font/resize settlement collision measurement repaired, all four comparisons recaptured",
+    "First fallback harness had Node innerWidth ReferenceError after102 complete primary checks; incomplete fallback excluded; corrected dedicated recovery8/8PASS"
+  ],
+  "boundary": "No backend/API/schema/graph algorithm/extraction change; all browser Runtime/external calls blocked; no commit/push/merge"
+}

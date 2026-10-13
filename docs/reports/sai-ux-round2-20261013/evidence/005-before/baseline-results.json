@@ -1,0 +1,36 @@
+{
+  "stage": "SAI-UX-005 before",
+  "data": "Tracked curated example, no real article/video content obtained",
+  "runtime": "blocked",
+  "scenarios": [
+    {
+      "name": "desktop-zh-TW",
+      "errors": [],
+      "hierarchy": "Marketing · Psychology\n視情境而定\n62%\n\n稀缺性\n\nPerceived limited availability can increase desire or urgency.\n\nSai 目前的判斷\nScarcity may increase purchase intention under supportive conditions.\n\n視情境而定\n62%\n1 支持 · 1 反對 · 1 限定\n\nScarcity\nmay increase\nPurchase Intention\n\n成立條件\nCredible seller with existing demand — seller perceived credible; product has existing demand\n支持的證據\nScarcity described as increasing perceived value and urgency.\nInfluence — The Psychology of Persuasion\n研究來源\n反對的證據\nOverly broad scarcity claims fail when manipulation cues are salient.\nWhen scarcity backfires — manipulation cues and reactance\n研究來源\n限定條件的證據\nFake-feeling countdown reduced trust and aborted checkout.\nObserved flash-sale urgency vs distrust\n個人觀察\n關係\nLoss Aversion\n相關\nPsychological Reactance\n相關\nPurchase Intention\n相關\nScarcity may increase purchase intention under supportive conditions.\n關於 · 被指向\n案例\n\nLimited-edition product drop\n\nAnnounced limited stock increased early interest among fans.",
+      "no3DAtConcept": true,
+      "evidence": "作者\nRobert Cialdini\n發表時間\n1984\n引用\nCialdini (1984)\n證據類型\npersuasion principle account\n識別碼\nevidence.cialdini_supports_scarcity"
+    },
+    {
+      "name": "mobile-zh-TW",
+      "errors": [],
+      "hierarchy": "Marketing · Psychology\n視情境而定\n62%\n\n稀缺性\n\nPerceived limited availability can increase desire or urgency.\n\nSai 目前的判斷\nScarcity may increase purchase intention under supportive conditions.\n\n視情境而定\n62%\n1 支持 · 1 反對 · 1 限定\n\nScarcity\nmay increase\nPurchase Intention\n\n成立條件\nCredible seller with existing demand — seller perceived credible; product has existing demand\n支持的證據\nScarcity described as increasing perceived value and urgency.\nInfluence — The Psychology of Persuasion\n研究來源\n反對的證據\nOverly broad scarcity claims fail when manipulation cues are salient.\nWhen scarcity backfires — manipulation cues and reactance\n研究來源\n限定條件的證據\nFake-feeling countdown reduced trust and aborted checkout.\nObserved flash-sale urgency vs distrust\n個人觀察\n關係\nLoss Aversion\n相關\nPsychological Reactance\n相關\nPurchase Intention\n相關\nScarcity may increase purchase intention under supportive conditions.\n關於 · 被指向\n案例\n\nLimited-edition product drop\n\nAnnounced limited stock increased early interest among fans.",
+      "no3DAtConcept": true,
+      "evidence": "作者\nRobert Cialdini\n發表時間\n1984\n引用\nCialdini (1984)\n證據類型\npersuasion principle account\n識別碼\nevidence.cialdini_supports_scarcity"
+    },
+    {
+      "name": "desktop-en",
+      "errors": [],
+      "hierarchy": "Marketing · Psychology\nContext-dependent\n62%\n\nScarcity\n\nPerceived limited availability can increase desire or urgency.\n\nWhat Sai believes\nScarcity may increase purchase intention under supportive conditions.\n\nContext-dependent\n62%\n1 support · 1 challenge · 1 qualify\n\nScarcity\nmay increase\nPurchase Intention\n\nHOLDS WHEN\nCredible seller with existing demand — seller perceived credible; product has existing demand\nSUPPORTING EVIDENCE\nScarcity described as increasing perceived value and urgency.\nInfluence — The Psychology of Persuasion\nResearch source\nCHALLENGING EVIDENCE\nOverly broad scarcity claims fail when manipulation cues are salient.\nWhen scarcity backfires — manipulation cues and reactance\nResearch source\nQUALIFYING EVIDENCE\nFake-feeling countdown reduced trust and aborted checkout.\nObserved flash-sale urgency vs distrust\nPersonal observation\nRelations\nLoss Aversion\nRelated\nPsychological Reactance\nRelated\nPurchase Intention\nRelated\nScarcity may increase purchase intention under supportive conditions.\nAbout · incoming\nCases\n\nLimited-edition product drop\n\nAnnounced limited stock increased early interest among fans.",
+      "no3DAtConcept": true,
+      "evidence": "Authors\nRobert Cialdini\nPublished\n1984\nCitation\nCialdini (1984)\nEvidence type\npersuasion principle account\nIdentifier\nevidence.cialdini_supports_scarcity"
+    },
+    {
+      "name": "mobile-en",
+      "errors": [],
+      "hierarchy": "Marketing · Psychology\nContext-dependent\n62%\n\nScarcity\n\nPerceived limited availability can increase desire or urgency.\n\nWhat Sai believes\nScarcity may increase purchase intention under supportive conditions.\n\nContext-dependent\n62%\n1 support · 1 challenge · 1 qualify\n\nScarcity\nmay increase\nPurchase Intention\n\nHOLDS WHEN\nCredible seller with existing demand — seller perceived credible; product has existing demand\nSUPPORTING EVIDENCE\nScarcity described as increasing perceived value and urgency.\nInfluence — The Psychology of Persuasion\nResearch source\nCHALLENGING EVIDENCE\nOverly broad scarcity claims fail when manipulation cues are salient.\nWhen scarcity backfires — manipulation cues and reactance\nResearch source\nQUALIFYING EVIDENCE\nFake-feeling countdown reduced trust and aborted checkout.\nObserved flash-sale urgency vs distrust\nPersonal observation\nRelations\nLoss Aversion\nRelated\nPsychological Reactance\nRelated\nPurchase Intention\nRelated\nScarcity may increase purchase intention under supportive conditions.\nAbout · incoming\nCases\n\nLimited-edition product drop\n\nAnnounced limited stock increased early interest among fans.",
+      "no3DAtConcept": true,
+      "evidence": "Authors\nRobert Cialdini\nPublished\n1984\nCitation\nCialdini (1984)\nEvidence type\npersuasion principle account\nIdentifier\nevidence.cialdini_supports_scarcity"
+    }
+  ],
+  "forbiddenRequests": []
+}

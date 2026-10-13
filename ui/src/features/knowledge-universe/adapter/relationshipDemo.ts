@@ -1,0 +1,120 @@
+import type { ExplorerLocale, RelationshipBundle, RelationshipConcept, RelationshipLabelsMap } from './relationshipExplorer'
+
+/** Explicit synthetic display fixture. Never imported/activated as Workspace Knowledge. */
+export const relationshipDemoBundle: RelationshipBundle = {
+  id: 'bundle.mock.ui005', scope: { kind: 'workspace', id: 'workspace.mock-ui005' },
+  concepts: [
+    { id: 'concept.mock.scarcity', canonical_name: 'MOCK — scarcity', description: 'Synthetic concept for exploring recorded relationships.',
+      aliases: ['limited availability', '稀缺', '稀缺性', '有限供應'], domains: ['MOCK Marketing'], source_refs: ['source.mock.video', 'source.mock.article'],
+      claim_refs: ['claim.mock.common', 'claim.mock.disputed', 'claim.mock.missing_source'], status: 'prototype', metadata: { mock: true, prototype: true } },
+    { id: 'concept.mock.purchase_intention', canonical_name: 'MOCK — purchase intention', description: 'Synthetic neighbor, not a finding.',
+      aliases: ['buying intention', '購買意願', '購買意圖'], domains: ['MOCK Marketing'], status: 'prototype', metadata: { mock: true, prototype: true } },
+    { id: 'concept.mock.trust', canonical_name: 'MOCK — trust', description: 'Synthetic second-hop neighbor.',
+      aliases: ['credibility', '信任', '可信度'], domains: ['MOCK Psychology'], status: 'prototype', metadata: { mock: true, prototype: true } },
+    { id: 'concept.mock.candidate', canonical_name: 'MOCK — unconfirmed idea', description: 'Synthetic proposal only; not adopted or verified.',
+      domains: ['MOCK Marketing'], status: 'CANDIDATE', metadata: { mock: true, prototype: true, candidate: true } },
+  ] as RelationshipConcept[],
+  sources: [
+    { id: 'source.mock.video', title: 'MOCK — 45-second scarcity video', source_kind: 'VIDEO', uri: null,
+      citation: 'MOCK synthetic video; no real creator or publication', notes: 'MOCK synthetic transcript available below. No external verification.',
+      metadata: { mock: true, authority: 'UNKNOWN', representation: 'SYNTHETIC_FIXTURE', transcriptAvailability: 'MOCK_AVAILABLE' } },
+    { id: 'source.mock.article', title: 'MOCK — short article about scarcity', source_kind: 'ARTICLE', uri: null,
+      citation: 'MOCK synthetic article; no real author or publication', notes: 'MOCK synthetic article available below. No external verification.',
+      metadata: { mock: true, authority: 'UNKNOWN', representation: 'SYNTHETIC_FIXTURE', transcriptAvailability: 'NOT_APPLICABLE' } },
+    { id: 'source.mock.unavailable_video', title: 'MOCK — unavailable video', source_kind: 'VIDEO', uri: null,
+      citation: 'MOCK unavailable source record only', notes: 'MOCK source unavailable; no transcript acquired and no concepts extracted.',
+      metadata: { mock: true, authority: 'UNKNOWN', representation: 'SYNTHETIC_FIXTURE', transcriptAvailability: 'UNAVAILABLE' } },
+  ],
+  claims: [
+    { id: 'claim.mock.common', statement: 'MOCK: credible scarcity may increase purchase intention.', subject_ref: 'concept.mock.scarcity',
+      predicate: 'may_increase', object_ref: 'concept.mock.purchase_intention', status: 'prototype',
+      evidence_refs: ['evidence.mock.common_video', 'evidence.mock.common_article'] },
+    { id: 'claim.mock.disputed', statement: 'MOCK: countdown timers improve trust.', subject_ref: 'concept.mock.scarcity',
+      predicate: 'may_improve', object_ref: 'concept.mock.trust', status: 'prototype',
+      evidence_refs: ['evidence.mock.disputed_video', 'evidence.mock.disputed_article'] },
+    { id: 'claim.mock.missing_source', statement: 'MOCK: a recorded attribution has a missing source.', subject_ref: 'concept.mock.scarcity',
+      predicate: 'has_unavailable_attribution', status: 'prototype', evidence_refs: ['evidence.mock.missing_source'] },
+  ],
+  evidence: [
+    { id: 'evidence.mock.common_video', claim_ref: 'claim.mock.common', source_ref: 'source.mock.video', stance: 'SUPPORTS',
+      summary: 'MOCK: credible scarcity can encourage purchase intention.', notes: 'MOCK transcript 00:12–00:20; synthetic passage.' },
+    { id: 'evidence.mock.common_article', claim_ref: 'claim.mock.common', source_ref: 'source.mock.article', stance: 'SUPPORTS',
+      summary: 'MOCK: credible scarcity can encourage purchase intention.', notes: 'MOCK article paragraph 1; synthetic passage.' },
+    { id: 'evidence.mock.disputed_video', claim_ref: 'claim.mock.disputed', source_ref: 'source.mock.video', stance: 'SUPPORTS',
+      summary: 'MOCK: this video says countdown timers improve trust.', notes: 'MOCK transcript 00:25–00:35; synthetic passage.' },
+    { id: 'evidence.mock.disputed_article', claim_ref: 'claim.mock.disputed', source_ref: 'source.mock.article', stance: 'CHALLENGES',
+      summary: 'MOCK: this article says countdown timers can reduce trust.', notes: 'MOCK article paragraph 2; synthetic passage.' },
+    { id: 'evidence.mock.missing_source', claim_ref: 'claim.mock.missing_source', source_ref: 'source.mock.missing', stance: 'SUPPORTS',
+      summary: 'MOCK: this recorded Evidence points to a source that is absent.', notes: 'MOCK broken source reference; exclude from complete attribution.' },
+  ],
+  relations: [
+    { id: 'relation.mock.first', source_ref: 'concept.mock.scarcity', target_ref: 'concept.mock.purchase_intention', relation_type: 'RELATED_TO',
+      status: 'HYPOTHESIZED', strength: 0.72, notes: 'MOCK recorded relation. Strength is not confidence or verification.', provenance_refs: ['source.mock.video', 'source.mock.article'] },
+    { id: 'relation.mock.second', source_ref: 'concept.mock.purchase_intention', target_ref: 'concept.mock.trust', relation_type: 'RELATED_TO',
+      status: 'UNKNOWN', strength: null, confidence: null, notes: null },
+    { id: 'relation.mock.candidate', source_ref: 'concept.mock.scarcity', target_ref: 'concept.mock.candidate', relation_type: 'RELATED_TO',
+      status: 'UNKNOWN', strength: null, confidence: null, notes: 'MOCK proposed link; not adopted or verified.' },
+  ],
+  hypotheses: [], principles: [],
+}
+
+const labels: Record<ExplorerLocale, RelationshipLabelsMap> = {
+  en: {
+    'concept.mock.scarcity': { name: 'MOCK — scarcity', description: 'Synthetic concept for exploring recorded relationships.', aliases: ['limited availability'] },
+    'concept.mock.purchase_intention': { name: 'MOCK — purchase intention', description: 'Synthetic neighbor, not a finding.', aliases: ['buying intention'] },
+    'concept.mock.trust': { name: 'MOCK — trust', description: 'Synthetic second-hop neighbor.', aliases: ['credibility'] },
+    'concept.mock.candidate': { name: 'MOCK — unconfirmed idea', description: 'Synthetic proposal only; not adopted or verified.' },
+    'source.mock.video': { title: 'MOCK — 45-second scarcity video', notes: 'MOCK synthetic transcript available below. No external verification.', locator: 'MOCK transcript 00:12–00:35' },
+    'source.mock.article': { title: 'MOCK — short article about scarcity', notes: 'MOCK synthetic article available below. No external verification.', locator: 'MOCK article paragraphs 1–2' },
+    'source.mock.unavailable_video': { title: 'MOCK — unavailable video', notes: 'MOCK source unavailable; no transcript acquired and no concepts extracted.', locator: 'Unavailable' },
+    'claim.mock.common': { statement: 'MOCK: credible scarcity may increase purchase intention.' },
+    'claim.mock.disputed': { statement: 'MOCK: countdown timers improve trust.' },
+    'claim.mock.missing_source': { statement: 'MOCK: a recorded attribution has a missing source.' },
+    'evidence.mock.common_video': { summary: 'MOCK: credible scarcity can encourage purchase intention.', notes: 'MOCK transcript 00:12–00:20; synthetic passage.' },
+    'evidence.mock.common_article': { summary: 'MOCK: credible scarcity can encourage purchase intention.', notes: 'MOCK article paragraph 1; synthetic passage.' },
+    'evidence.mock.disputed_video': { summary: 'MOCK: this video says countdown timers improve trust.', notes: 'MOCK transcript 00:25–00:35; synthetic passage.' },
+    'evidence.mock.disputed_article': { summary: 'MOCK: this article says countdown timers can reduce trust.', notes: 'MOCK article paragraph 2; synthetic passage.' },
+    'evidence.mock.missing_source': { summary: 'MOCK: this recorded Evidence points to a source that is absent.', notes: 'MOCK broken source reference; exclude from complete attribution.' },
+    'relation.mock.first': { notes: 'MOCK recorded relation. Strength is not confidence or verification.' },
+    'relation.mock.candidate': { notes: 'MOCK proposed link; not adopted or verified.' },
+  },
+  'zh-TW': {
+    'concept.mock.scarcity': { name: 'MOCK — 稀缺性', description: '用於探索既有關係的合成概念。', aliases: ['有限供應'] },
+    'concept.mock.purchase_intention': { name: 'MOCK — 購買意願', description: '合成的相鄰概念，並非研究結果。', aliases: ['購買意圖'] },
+    'concept.mock.trust': { name: 'MOCK — 信任', description: '合成的第二層相鄰概念。', aliases: ['可信度'] },
+    'concept.mock.candidate': { name: 'MOCK — 未確認的想法', description: '僅為合成提案，尚未採納或查證。' },
+    'source.mock.video': { title: 'MOCK — 45 秒稀缺性短影片', notes: '以下為 MOCK 合成逐字稿，未經外部查證。', locator: 'MOCK 逐字稿 00:12–00:35' },
+    'source.mock.article': { title: 'MOCK — 稀缺性短文章', notes: '以下為 MOCK 合成文章，未經外部查證。', locator: 'MOCK 文章第 1–2 段' },
+    'source.mock.unavailable_video': { title: 'MOCK — 無法取得的影片', notes: 'MOCK 來源無法取得；未取得逐字稿，亦未抽取概念。', locator: '無法取得' },
+    'claim.mock.common': { statement: 'MOCK：可信的稀缺性可能提高購買意願。' },
+    'claim.mock.disputed': { statement: 'MOCK：倒數計時器可提升信任。' },
+    'claim.mock.missing_source': { statement: 'MOCK：既有歸屬紀錄的來源無法取得。' },
+    'evidence.mock.common_video': { summary: 'MOCK：可信的稀缺性可能提高購買意願。', notes: 'MOCK 合成逐字稿 00:12–00:20。' },
+    'evidence.mock.common_article': { summary: 'MOCK：可信的稀缺性可能提高購買意願。', notes: 'MOCK 合成文章第 1 段。' },
+    'evidence.mock.disputed_video': { summary: 'MOCK：此影片聲稱倒數計時器可提升信任。', notes: 'MOCK 合成逐字稿 00:25–00:35。' },
+    'evidence.mock.disputed_article': { summary: 'MOCK：此文章指出倒數計時器可能降低信任。', notes: 'MOCK 合成文章第 2 段。' },
+    'evidence.mock.missing_source': { summary: 'MOCK：此既有 Evidence 指向不存在的來源。', notes: 'MOCK 來源引用已中斷，不可計入完整歸屬。' },
+    'relation.mock.first': { notes: 'MOCK 既有關係；強度不代表信心或已查證。' },
+    'relation.mock.candidate': { notes: 'MOCK 提案關係；尚未採納或查證。' },
+  },
+}
+/** Multilingual fields live only in this human-facing overlay, never canonical records. */
+export function relationshipDemoLabels(locale: ExplorerLocale): RelationshipLabelsMap { return labels[locale] }
+export interface RelationshipDemoDocument { kind: 'video' | 'article'; content: string; locator: string; available: boolean }
+const documents: Record<ExplorerLocale, Record<string, RelationshipDemoDocument>> = {
+  en: {
+    'source.mock.video': { kind: 'video', available: true, locator: 'MOCK synthetic transcript · 45 seconds',
+      content: 'MOCK synthetic transcript\n00:00 This is a synthetic short video for a UI demo.\n00:12 Credible scarcity can encourage purchase intention.\n00:25 In this fictional account, countdown timers improve trust.\n00:40 These sentences are MOCK viewpoints, not verified findings.' },
+    'source.mock.article': { kind: 'article', available: true, locator: 'MOCK synthetic article · paragraphs 1–2',
+      content: 'MOCK synthetic article\n1. Credible scarcity can encourage purchase intention.\n2. Countdown timers can reduce trust when they feel manipulative. This fictional article challenges the video’s timer viewpoint.\nAll content here is synthetic and unverified.' },
+    'source.mock.unavailable_video': { kind: 'video', available: false, locator: 'MOCK — no transcript acquired', content: '' },
+  },
+  'zh-TW': {
+    'source.mock.video': { kind: 'video', available: true, locator: 'MOCK 合成逐字稿 · 45 秒',
+      content: 'MOCK 合成逐字稿\n00:00 這是用於介面示範的合成短影片。\n00:12 可信的稀缺性可能提高購買意願。\n00:25 此虛構觀點認為倒數計時器可提升信任。\n00:40 這些句子都是 MOCK 觀點，並非已查證的研究結果。' },
+    'source.mock.article': { kind: 'article', available: true, locator: 'MOCK 合成文章 · 第 1–2 段',
+      content: 'MOCK 合成文章\n1. 可信的稀缺性可能提高購買意願。\n2. 倒數計時器若讓人感到被操控，可能降低信任。此虛構文章對影片的倒數計時觀點提出挑戰。\n所有內容皆為合成，未經查證。' },
+    'source.mock.unavailable_video': { kind: 'video', available: false, locator: 'MOCK — 未取得逐字稿', content: '' },
+  },
+}
+export function relationshipDemoDocuments(locale: ExplorerLocale): Record<string, RelationshipDemoDocument> { return documents[locale] }

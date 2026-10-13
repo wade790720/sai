@@ -91,6 +91,8 @@ export interface BundleSource {
   authors?: string[] | null
   published_at?: string | null
   uri?: string | null
+  /** Recorded source metadata; presentation never upgrades its authority. */
+  metadata?: Record<string, unknown>
 }
 
 /** Four visual tiers, deliberately fewer than the ontology has statuses. */
@@ -107,6 +109,8 @@ export interface BundleRelation {
   strength?: number | null
   confidence?: number | null
   notes?: string | null
+  provenance_refs?: string[]
+  context_refs?: string[]
 }
 
 export interface BundleCase {

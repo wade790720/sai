@@ -1,0 +1,41 @@
+{
+  "pass": true,
+  "pages": [
+    {
+      "id": "3e356cf4ab0381ca98cbdf34e2dcf92f",
+      "status": "Review",
+      "result": "SUCCESS",
+      "parent": [
+        "https://app.notion.com/p/3e356cf4ab0381d3b15dc5e7d4a92bc7"
+      ],
+      "images": 8,
+      "files": 2,
+      "report": true,
+      "truncated": false
+    },
+    {
+      "id": "3f756cf4ab03810ca90feb31e1fabecd",
+      "status": "Review",
+      "result": "SUCCESS",
+      "parent": [
+        "https://app.notion.com/p/3f756cf4ab0381f09720f98f472b307d"
+      ],
+      "images": 10,
+      "files": 3,
+      "report": true,
+      "truncated": false
+    },
+    {
+      "id": "3f756cf4ab0381f09720f98f472b307d",
+      "status": "In Progress",
+      "result": "PARTIAL",
+      "images": 0,
+      "files": 0,
+      "report": true,
+      "truncated": false
+    }
+  ],
+  "note": "Native images read back as Markdown notion-file-block references. First HTML-only image counter was a false negative; corrected without reupload/duplicate append.",
+  "head": "87986a08d6852bf934ab2b3b370434e51024d239",
+  "acceptance": "Chief Architect and Owner pending"
+}

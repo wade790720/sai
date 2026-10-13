@@ -1,0 +1,29 @@
+locator.tap: Timeout 30000ms exceeded.
+Call log:
+[2m  - waiting for getByTestId('sphere-detail')[22m
+[2m    - locator resolved to <button type="button" data-testid="sphere-detail">Read concept</button>[22m
+[2m  - attempting tap action[22m
+[2m    2 × waiting for element to be visible, enabled and stable[22m
+[2m      - element is visible, enabled and stable[22m
+[2m      - scrolling into view if needed[22m
+[2m      - done scrolling[22m
+[2m      - <button type="button" aria-pressed="false" data-testid="sphere-select" data-node-id="concept.loss_aversion">Loss Aversion</button> from <section class="ks-node-picker" aria-label="Find a node">…</section> subtree intercepts pointer events[22m
+[2m    - retrying tap action[22m
+[2m    - waiting 20ms[22m
+[2m    2 × waiting for element to be visible, enabled and stable[22m
+[2m      - element is visible, enabled and stable[22m
+[2m      - scrolling into view if needed[22m
+[2m      - done scrolling[22m
+[2m      - <button type="button" aria-pressed="false" data-testid="sphere-select" data-node-id="concept.loss_aversion">Loss Aversion</button> from <section class="ks-node-picker" aria-label="Find a node">…</section> subtree intercepts pointer events[22m
+[2m    - retrying tap action[22m
+[2m      - waiting 100ms[22m
+[2m    58 × waiting for element to be visible, enabled and stable[22m
+[2m       - element is visible, enabled and stable[22m
+[2m       - scrolling into view if needed[22m
+[2m       - done scrolling[22m
+[2m       - <button type="button" aria-pressed="false" data-testid="sphere-select" data-node-id="concept.loss_aversion">Loss Aversion</button> from <section class="ks-node-picker" aria-label="Find a node">…</section> subtree intercepts pointer events[22m
+[2m     - retrying tap action[22m
+[2m       - waiting 500ms[22m
+
+    at tap (C:\Users\Wade_TPE\Documents\Sai\docs\reports\sai-ux006-20261013\qa.cjs:14:319)
+    at C:\Users\Wade_TPE\Documents\Sai\docs\reports\sai-ux006-20261013\qa.cjs:58:152

@@ -1,0 +1,25 @@
+{
+  "label": "Second round QA setup; actual observed failures and recovery",
+  "owner_runtime_8787_accessed": false,
+  "paid_model_requests": 0,
+  "attempts": [
+    {"action": "Baseline Playwright launch in default sandbox", "result": "FAILED", "reason": "Edge exited while sandbox profile/pipe creation was denied"},
+    {"action": "Approved scoped Playwright retry", "result": "FAILED", "reason": "5173 connection refused; prior turn process no longer served"},
+    {"action": "Default-sandbox Vite/Runtime bound sockets", "result": "FAILED", "reason": "Local connections timed out despite listener; root restarted its explicitly configured Vite outside sandbox and QA restarted guarded scratch-only MOCK Runtime outside sandbox"},
+    {"action": "Static baseline", "result": "SUCCESS", "evidence": "002-before/baseline-results.json; four desktop/mobile zh-TW/en scenarios with Runtime requests intercepted/blocked"},
+    {"action": "Dense baseline with provisional Concept records", "result": "FAILED", "reason": "Wait for >50 scene objects timed out; existing adapter correctly projects only CONFIRMED Knowledge into 3D"},
+    {"action": "Explicit synthetic fixture confirmations through existing 8792 API", "result": "SUCCESS", "evidence": "45 MOCK dense Concept records became CONFIRMED in scratch only"},
+    {"action": "Dense baseline", "result": "SUCCESS", "evidence": "002-before-dense/baseline-results.json; mobile Inspector top 4218px while viewport is 844px"},
+    {"action": "urllib one-shot World graph reads", "result": "FAILED", "reason": "Connection-close WinError 10054 race; no backend patch", "recovery": "Existing HTTP/1.1 keep-alive via httpx.Client returned 200, 8 Domains /57 Knowledge/4 placements"}
+  ],
+  "runtime": {
+    "url": "http://127.0.0.1:8792",
+    "workspace_id": "workspace.sai-ux-round2-mock",
+    "root": "ui/node_modules/.cache/sai-ux-round2-runtime",
+    "guard": "SAI_REQUIRE_ISOLATED_ROOT=1; SAI_REAL_ROOT points to real repo",
+    "providers": "MOCK only; API_KEY/TOKEN/SECRET ambient variables removed; no .env copied or provider credentials loaded. The required isolation guard checks configured SAI_ROOT in real-root .env files without exposing values.",
+    "automatic_growth_world_readnow_search": "disabled; persisted explicitly synthetic records remain governable",
+    "guardian": "not started"
+  },
+  "limitation": "Mobile evidence is Chromium emulation, not a physical handset or iOS Safari. Scope/recorded facts are stated, never FINAL PASS."
+}

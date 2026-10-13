@@ -1,0 +1,5 @@
+locator.click: Timeout 30000ms exceeded.
+Call log:
+[2m  - waiting for locator('[data-testid="sphere-select"][data-node-id="concept.scarcity"]')[22m
+
+    at C:\Users\Wade_TPE\Documents\Sai\docs\reports\sai-ux006-20261013\qa.cjs:58:138
