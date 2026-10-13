@@ -1,5 +1,5 @@
 {
-  "last_updated": "2026-10-13T16:48:05+08:00",
+  "last_updated": "2026-10-13T22:35:21+08:00",
   "spec_version": "0.3",
   "phase": "Sai v0.1 — LIVING UNIVERSE v0.1. Mode: REAL-USAGE / CONTROLLED EXPANSION. LIVING-001 established the Personal Universe and a six-verb cognitive plane; LIVING-002A/002C connected Notion, YouTube and NotebookLM as sources, each ending at STAGING with honest provenance; LIVING-003 connects both ends. Sai now proposes Knowledge Candidates from completed conversations and from sources a human activated, writes them only through the plane, counts only what was actually written, recalls them in their own clearly-unconfirmed prompt block, and shows them in a live Personal Universe with human confirm/reject. KNOWLEDGE-TRUST-001 separated retrieval relevance from epistemic authority so stored/retrieved/confirmed/cited material is never phrased as more true than its actual metadata supports. WORLD-001A gave the runtime a fourth turn-level category (SELF, alongside KNOWLEDGE/DOMAIN_SIGNAL/TRANSIENT), extending the existing Personal Context store with a governed lifecycle and a new lightweight, non-promoting Domain Signal store, laying the semantic foundation batch-6's future Self Model would build on without itself being that Self Model. WORLD-001B turns those Domain Signals into a conservative, user-specific, PROVISIONAL-only DomainCandidate layer — still not a Galaxy, still not placed anywhere in the 3D Universe, still not auto-confirmed. WORLD-001C connects Self + Domain Candidates + Knowledge + external-source-grown Knowledge into one many-to-many graph (DomainPlacement) and a minimal, explicitly-provisional 3D projection — still not a Galaxy, still no auto-confirm, still off by default for real user data. WORLD-001D turns that backend into a governable product experience (confirm/reject/rename/attach/detach, all human-only, all stable-id-preserving) and, in the same pass, fixed a real user-reported scroll-stuck bug on /knowledge that predated this ticket. WORLD-001E is the WORLD-001 LIVE PASS release gate: world.enabled is now ON for the real user's workspace.local-default (config/sai.yaml), following a real-user pre-enable audit, a real bug fix (Domain Signals/Candidates/Placements were never actually persisted by the live server — see personal-world-live-enablement), the REQUIRED rename/alias regression fix, a real existing-context anti-duplication mechanism for Self/Domain extraction, a real mobile-viewport CSS overflow fix, and a new read-only GET /v1/world/debug diagnostic snapshot. WORLD-001E.1 closed a blocking dependency of that gate: a governed 重置 Personal World reset/snapshot/restore action (sai/runtime/world_reset.py; see personal-world-reset-recovery), letting the user safely restart Self/Domain formation without touching Knowledge/Sources/chat/config, found and fixed a real cross-store persist=False safety hazard along the way. WORLD-001E.2 closed the other blocking dependency: growth+world+domain formation/placement are no longer synchronous inside /v1/chat — a durable CognitionJob (sai/runtime/cognition_job.py) processed by a background CognitionWorker (sai/runtime/cognition_worker.py) now runs them after the answer is already back with the user (see personal-world-cognition-pipeline). Real measured result: answer latency dropped from ~40s median (the old fully-synchronous turn) to ~19s median (just the chat reply's own provider call) under the same degraded qwen-fallback conditions. WORLD-001 is Done/SUCCESS as Personal World FOUNDATION — batch-6's full layered Self Model (OBSERVED/DECLARED/ASPIRATIONAL) remains planned and is NOT this. Sai may evolve its cognitive state; it still has NO capability that reaches code, git, prompts, provider configuration, policy or deployment. Google Drive remains deferred.",
   "label": "IMPLEMENTATION STATE (not live runtime telemetry)",
@@ -158,7 +158,7 @@
     "personal-context": {
       "status": "verified",
       "maturity": "VERIFIED (corrected — FOUNDATION-CORR-001)",
-      "note": "MVP-002 schema unchanged: sai.runtime.personal_context.PersonalContextItem {id, workspace_id, category∈PROFILE|PREFERENCE|VALUE|GOAL|PROJECT|CONSTRAINT|LANGUAGE, title, content, origin∈DECLARED|INFERRED, created_at, updated_at, status∈active|archived, provenance, confidence, supersedes, source_run_ids, metadata}. FOUNDATION-CORR-001 fixed four independently-reproduced bugs: (1) ContextAssembler now reads list_active(workspace_id=...) explicitly — a foreign-workspace item can no longer reach selection; (2) select_relevant_context() excludes INFERRED by default (include_inferred=True opt-in only) — INFERRED is schema-accepted, never auto-created; (3) hard char budget — every selected item (including the first) is truncated with a '[truncated]' marker if needed, total <=1200 chars, never persisted back to the store; (4) CONSTRAINT lost its unconditional +3.0 baseline — now relevance-scored like other categories (priority-weighted tie-break only) unless metadata.global_priority=True, while LANGUAGE keeps one guaranteed reserved slot so it survives any number of scored CONSTRAINTs. Also added: Chinese/English category-hint routing (目標→GOAL, 限制→CONSTRAINT, 專案→PROJECT via sai.runtime.lexical_bridge) and durable-write-failure now raises PersistenceError instead of being swallowed. list_by_category() also gained workspace_id scoping. Proven with a real process kill+restart and a real Qwen dual-source A/B (see run log). AUDIT-CORR-001-B F04: _append_and_index persists BEFORE publishing to the in-memory index. It previously mutated RAM first and deliberately kept a failed record visible 'for this session', which is the two-truths defect itself — readable in-process, absent after restart. A write that did not persist is no longer current state. Verified across all seven canonical stores by failure injection plus reload. SAI-RESET-001 (2026-10-04): POST /v1/context no longer trusts a client workspace_id — a mismatching one is refused (400), the runtime's own Workspace is always used (same contract as the WORLD-001E.1 reset routes); tests/test_reset_context_workspace.py. Clean-slate reset is PREPARED, not executed (owner typed confirmation pending)."
+      "note": "MVP-002 schema unchanged: sai.runtime.personal_context.PersonalContextItem {id, workspace_id, category∈PROFILE|PREFERENCE|VALUE|GOAL|PROJECT|CONSTRAINT|LANGUAGE, title, content, origin∈DECLARED|INFERRED, created_at, updated_at, status∈active|archived, provenance, confidence, supersedes, source_run_ids, metadata}. FOUNDATION-CORR-001 fixed four independently-reproduced bugs: (1) ContextAssembler now reads list_active(workspace_id=...) explicitly — a foreign-workspace item can no longer reach selection; (2) select_relevant_context() excludes INFERRED by default (include_inferred=True opt-in only) — INFERRED is schema-accepted, never auto-created; (3) hard char budget — every selected item (including the first) is truncated with a '[truncated]' marker if needed, total <=1200 chars, never persisted back to the store; (4) CONSTRAINT lost its unconditional +3.0 baseline — now relevance-scored like other categories (priority-weighted tie-break only) unless metadata.global_priority=True, while LANGUAGE keeps one guaranteed reserved slot so it survives any number of scored CONSTRAINTs. Also added: Chinese/English category-hint routing (目標→GOAL, 限制→CONSTRAINT, 專案→PROJECT via sai.runtime.lexical_bridge) and durable-write-failure now raises PersistenceError instead of being swallowed. list_by_category() also gained workspace_id scoping. Proven with a real process kill+restart and a real Qwen dual-source A/B (see run log). AUDIT-CORR-001-B F04: _append_and_index persists BEFORE publishing to the in-memory index. It previously mutated RAM first and deliberately kept a failed record visible 'for this session', which is the two-truths defect itself — readable in-process, absent after restart. A write that did not persist is no longer current state. Verified across all seven canonical stores by failure injection plus reload. SAI-RESET-001 (2026-10-04): POST /v1/context no longer trusts a client workspace_id — a mismatching one is refused (400), the runtime's own Workspace is always used (same contract as the WORLD-001E.1 reset routes); tests/test_reset_context_workspace.py. Clean-slate reset: Executor preparation only, not executed; SAI-RESET-001 is Blocked/PENDING (independent safety checks open; no Owner reset authorization)."
     },
     "personal-world": {
       "status": "verified",
@@ -187,7 +187,7 @@
       "ux_round2": {
         "task": "WORLD-UI-002",
         "implementation": "implemented; internal engineering and browser gate passed",
-        "acceptance": "REVIEW — Chief Architect and Owner acceptance pending; not Done or FINAL PASS",
+        "acceptance": "DONE/SUCCESS 2026-10-13 via SAI-BOARD-CLOSEOUT-001 (executor closeout with independent rerun on main 6f0f959); NOT Chief Architect FINAL PASS; narrow governance re-verified in isolated MOCK runtime (Confirm->CONFIRMED, Reject->REJECTED)",
         "evidence": "docs/reports/sai-ux-round2-20261013/",
         "runtime": "guarded scratch MOCK :8792; synthetic fixtures; no provider calls or Owner :8787 requests",
         "data_boundary": "existing shared Personal Universe and curated example; no backend/schema/governance/Source Trust change",
@@ -227,7 +227,7 @@
           "SAI-UX-003"
         ],
         "implementation": "implemented; internal engineering/browser verification complete",
-        "acceptance": "REVIEW — Owner accepted initial UI and authorized push 2026-10-13; independent Chief Architect review pending; not FINAL PASS",
+        "acceptance": "Owner accepted initial UI 2026-10-13; DONE/SUCCESS 2026-10-13 via SAI-BOARD-CLOSEOUT-001 (executor closeout with independent rerun on main 6f0f959); NOT Chief Architect FINAL PASS (SAI-UX-001/002/003)",
         "evidence": "docs/reports/sai-ux-20261012/",
         "core": "one mounted SaiCore; idle/reduced-motion demand rendering; full/hidden rendering paused",
         "hud": "existing RuntimeCircuit: factual summary -> DOM timeline -> optional existing3D; unknown counts omitted; guarded async trace reads",
@@ -457,7 +457,7 @@
       "ux_round2": {
         "task": "SAI-UX-005",
         "implementation": "implemented; internal engineering and browser gate passed",
-        "acceptance": "REVIEW — Chief Architect and Owner acceptance pending; not Done or FINAL PASS",
+        "acceptance": "CANCELLED 2026-10-13 — superseded by SAI-UX-006 (Owner rejected the 2D React Flow direction); engineering assets retained, not rolled back",
         "evidence": "docs/reports/sai-ux-round2-20261013/",
         "runtime": "guarded scratch MOCK :8792; synthetic fixtures; no provider calls or Owner :8787 requests",
         "data_boundary": "existing shared Personal Universe and curated example; no backend/schema/governance/Source Trust change",
@@ -568,7 +568,66 @@
     "http-input-bounds": {
       "status": "verified",
       "maturity": "IMPLEMENTED + live VERIFIED on the real runtime",
-      "note": "SEC-RUNTIME-INPUT-001 (SPEC http_input_bounds). Before: _read_json read the client-declared Content-Length unbounded, with no deadline; malformed/negative/missing lengths and malformed JSON silently became {}; a non-numeric Content-Length raised an unhandled ValueError (no response). Now one bounded reader: 256 KiB JSON, 16 KiB import metadata, 20,000-char chat contract (refused, never truncated), 10 s total body deadline restored before the model phase, stable 413/411/408/400 JSON errors without body echo, origin/content-type guard still first. Live: normal chat 200 (qwen, 2.8 s); 50 MB declared -> 413 in 0.0 s; malformed JSON -> 400 without echo; foreign origin -> 403; 20,001 chars -> 413 input_too_long; half-sent body -> 408 at 10.0 s; a valid chat succeeded after every failure. Overhead ~5 us per typical request. Gap: request line/header phase has no deadline (stdlib)."
+      "note": "SEC-RUNTIME-INPUT-001 (SPEC http_input_bounds). Before: _read_json read the client-declared Content-Length unbounded, with no deadline; malformed/negative/missing lengths and malformed JSON silently became {}; a non-numeric Content-Length raised an unhandled ValueError (no response). Now one bounded reader: 256 KiB JSON, 16 KiB import metadata, 20,000-char chat contract (refused, never truncated), 10 s total body deadline restored before the model phase, stable 413/411/408/400 JSON errors without body echo, origin/content-type guard still first. Live: normal chat 200 (qwen, 2.8 s); 50 MB declared -> 413 in 0.0 s; malformed JSON -> 400 without echo; foreign origin -> 403; 20,001 chars -> 413 input_too_long; half-sent body -> 408 at 10.0 s; a valid chat succeeded after every failure. Overhead ~5 us per typical request. Gap: request line/header phase has no deadline (stdlib).",
+      "baseline_findings_2026_10_13": {
+        "task": "SEC-HTTP-BASELINE-001",
+        "environment": "AdGuard (AdguardSvc/Adguard.exe) proxies loopback HTTP on this host",
+        "malformed_content_length_and_half_close": "test_4_5 x5 and test_16 half-close: Sai answers 400 invalid_content_length / 400 incomplete_body when driven in-memory; over TCP the reply is AdGuard's own blocking-pages HTML (no SaiRuntime Server header). Environment, not Sai.",
+        "slow_body": "test_16 408 body_timeout is correct over TCP and in-memory",
+        "oversize_refusal_delivery": "DEFECT (non-security): declared-oversize 413 with the body still unread is lost over TCP 22-30/40 tries (status 0); 40/40 delivered when no body bytes are unread; 5/5 in-memory. Cause: Connection: close with unread request bytes resets the connection (SPEC http_input_bounds.connection). The body is never read or processed, so the refusal itself holds. Fix (bounded drain / lingering close) changes the SPEC connection contract and needs approval — proposal only, not implemented.",
+        "vite_autostart_tests": "test_vite_autostart_fails_closed: Vite refuses correctly (409 with the expected reason); random loopback resets (also against a plain stdlib Python server: 4-8/15) make the 3-request test flaky (6 or 7 of 7 cases fail per run). Environment.",
+        "smuggle_501_with_body": "tests/test_runtime_net_001.py::test_501_with_body_does_not_smuggle (501 with an unread NON-ZERO body): in the tested cases the pipelined inner POST did not run (marker count 0 after 40 TCP + 5 in-memory tries). In-memory Sai replies 501 with Connection: close; over TCP the reply is lost 40/40 (unread-bytes-at-close, SEC-HTTP-OVERSIZE-DELIVERY-001). This covers only this case; it does NOT show that request smuggling is excluded (see security_assessment).",
+        "summary": "15 full-suite failures on this host, classified per test (environment: AdGuard interception x6, loopback resets x7; reply-delivery defect: 413 and 501 with unread body). Classification is not a security clearance: see security_assessment.",
+        "security_assessment": {
+          "confirmed_behavior": [
+            "Refusals with an unread declared body (413 declared-oversize, 501 unsupported method with a body) send Connection: close in-memory; the refused body is not processed in the tested cases.",
+            "Malformed Content-Length is answered 400 invalid_content_length in-memory; over TCP on this host AdGuard answers first."
+          ],
+          "observed_limitation": [
+            "Over TCP the 413/501 reply can be lost when request bytes remain unread at close (reliability) — SEC-HTTP-OVERSIZE-DELIVERY-001.",
+            "Independent Work review reproduced, in-memory and over TCP: after a 501 that declares Connection: close, a following request on the same connection is still executed when the first request has Content-Length: 0 or no Content-Length. Pre-existing; not introduced by commits 1eb4cde/886df1d/c98a5f2."
+          ],
+          "security_impact_not_yet_established": "No Origin or authentication bypass has been shown. Request smuggling / desync is neither proven nor excluded. No statement that all security tests pass or that no vulnerability exists is made.",
+          "required_followup": {
+            "SEC-HTTP-CONNECTION-CLOSE-001": "P1 Todo — https://app.notion.com/p/3f856cf4ab038146b1b3cd9743309f31 — fail-closed connection lifecycle after an explicit close; plan and SPEC/ADR delta need approval",
+            "SEC-HTTP-OVERSIZE-DELIVERY-001": "P2 Todo — separate reliability fix (bounded lingering close); SPEC change needs approval"
+          }
+        }
+      },
+      "test_runs_2026_10_13": {
+        "rule": "Separate runs with different scope, base and host. Do not add them together. None of them is a fully passing suite.",
+        "claude_final_full_suite": {
+          "result": "1718 passed, 15 failed, 1 skipped",
+          "scope": "full pytest suite (tests/)",
+          "base": "branch claude/followups-20261013 working tree = 886df1d test code + uncommitted CURRENT_STATE edits (before c98a5f2 LOG/bundle commit)",
+          "environment": "Owner's Windows host with AdGuard running; git worktree Documents/Sai-wt-followups; SAI_REAL_ROOT set to the primary checkout",
+          "failed": "test_sec_runtime_input_001 x7; test_test_isolation_002::test_vite_autostart_fails_closed x7; test_runtime_net_001::test_501_with_body_does_not_smuggle x1",
+          "evidence": "C:/Users/Wade_TPE/Documents/Sai-QA-Archive/2026-10-13-followups/pytest_full_final.txt"
+        },
+        "work_independent_http_rerun": {
+          "result": "32 passed, 8 failed",
+          "scope": "HTTP-focused subset chosen by the independent Work reviewer (exact file list not stated in the review record)",
+          "base": "candidate HEAD c98a5f2",
+          "environment": "Work reviewer's run; host details not stated in the review record",
+          "evidence": "Notion DOCS-STATE-SYNC-001, section 'Independent Work Review — full Owner-provided report, 2026-10-13'"
+        },
+        "work_independent_knowledge_sandbox": {
+          "result": "94 passed, 1 skipped",
+          "scope": "Knowledge and sandbox-guard tests (TEST-ISOLATION-003 scope)",
+          "base": "candidate HEAD c98a5f2",
+          "environment": "Work reviewer's run; knowledge.bundle.json hash unchanged before/after",
+          "evidence": "Notion DOCS-STATE-SYNC-001, section 'Independent Work Review — full Owner-provided report, 2026-10-13'"
+        },
+        "historical_closeout_full_suite": {
+          "result": "1720 passed, 13 failed, 1 skipped",
+          "scope": "full pytest suite (tests/)",
+          "base": "main 6f0f959 (primary checkout), before the TEST-ISOLATION-003 / SEC-HTTP-BASELINE-001 changes",
+          "environment": "Owner's Windows host with AdGuard running; SAI-BOARD-CLOSEOUT-001 run",
+          "failed": "test_sec_runtime_input_001 x7; test_test_isolation_002::test_vite_autostart_fails_closed x6",
+          "evidence": "C:/Users/Wade_TPE/Documents/Sai-QA-Archive/2026-10-13-followups/pytest_full_main_6f0f959_baseline.txt"
+        },
+        "not_the_same_run": "SAI-RESET-001 (2026-10-04) also reported 1718 passed / 15 failed / 1 skipped on an earlier base; that run is separate from claude_final_full_suite."
+      }
     },
     "attachment-intake": {
       "status": "verified",
@@ -608,7 +667,11 @@
     "test-isolation": {
       "status": "verified",
       "maturity": "IMPLEMENTED + verified by focused tests and a full-suite before/after hash of the real data directory",
-      "note": "TEST-ISOLATION-001 (SPEC test_isolation). Incident: during SEC-SOURCE-PATH-001 a first-draft test used the shared _serve helper, whose Knowledge store defaulted to the real workspace; promote_bundle wrote two synthetic bundle files there (no growth ran, the runtime never reloaded them). They were moved to a scratch quarantine, not deleted, and are untouched by this ticket. Fix: every test gets its own SAI_ROOT (own MonkeyPatch, immune to a test's monkeypatch.undo()), a write boundary on low-level file operations (canonical realpath + commonpath, junction/symlink/relative/sibling-prefix safe, BaseException refusal), credential variables stripped per test, non-loopback egress refused, real-provider tests opt-in only; _serve now binds Knowledge/attachments to tmp and asserts isolation before serving. Audit found: 0 real-data writes once the per-test root existed, but 2 test files made real provider calls (status probes with keys from the environment) — now impossible; 3 tests read repo files through the data root — now read the repo directly; and 003B/003C helpers' monkeypatch.undo() reverted SAI_ROOT to the real root mid-test (caught by assert_isolated, nothing written). Proof: 253 real data files + 2 quarantined files hashed before/after two full runs — 0 added, removed or changed. TEST-ISOLATION-002 (2026-09-25): Vite autostart fails closed. Off unless SAI_AUTOSTART is set; `npm run dev` (ui/scripts/dev.mjs) opts in to real (this checkout, :8787, refused if SAI_ROOT/VITE_SAI_API point elsewhere); isolated needs a non-real SAI_ROOT, SAI_RUNTIME_PORT != 8787 and a matching VITE_SAI_API; ensure/restart refuse while off. Spawned isolated runtimes carry SAI_REQUIRE_ISOLATED_ROOT=1 and sai.paths.assert_isolated_root exits before any file access (case, trailing separator, dot segments, junction, inside-real-data all refused). tests/test_test_isolation_002.py 18 (real child processes: vite x8, python x7); real data 0 changed files across the run. 2026-09-25 operational gate (SAI-PRE-LIVING-004-001): the owner-approved `npm --prefix ui run dev` chain is the only Sai stack — one runtime on :8787 (pid-verified, runtime_identity.git_commit = HEAD 3646f60), autostart real, loop NOT_SEEN, Settings shows 已連線; 8 fail-closed/isolated vite runs beside it left :8787 (same pid/start time) and 255 real-data files unchanged; isolated smokes bind 127.0.0.1:5173 (the owner's vite is ::1:5173, and the runtime CORS allowlist is :5173 only)."
+      "note": "TEST-ISOLATION-001 (SPEC test_isolation). Incident: during SEC-SOURCE-PATH-001 a first-draft test used the shared _serve helper, whose Knowledge store defaulted to the real workspace; promote_bundle wrote two synthetic bundle files there (no growth ran, the runtime never reloaded them). They were moved to a scratch quarantine, not deleted, and are untouched by this ticket. Fix: every test gets its own SAI_ROOT (own MonkeyPatch, immune to a test's monkeypatch.undo()), a write boundary on low-level file operations (canonical realpath + commonpath, junction/symlink/relative/sibling-prefix safe, BaseException refusal), credential variables stripped per test, non-loopback egress refused, real-provider tests opt-in only; _serve now binds Knowledge/attachments to tmp and asserts isolation before serving. Audit found: 0 real-data writes once the per-test root existed, but 2 test files made real provider calls (status probes with keys from the environment) — now impossible; 3 tests read repo files through the data root — now read the repo directly; and 003B/003C helpers' monkeypatch.undo() reverted SAI_ROOT to the real root mid-test (caught by assert_isolated, nothing written). Proof: 253 real data files + 2 quarantined files hashed before/after two full runs — 0 added, removed or changed. TEST-ISOLATION-002 (2026-09-25): Vite autostart fails closed. Off unless SAI_AUTOSTART is set; `npm run dev` (ui/scripts/dev.mjs) opts in to real (this checkout, :8787, refused if SAI_ROOT/VITE_SAI_API point elsewhere); isolated needs a non-real SAI_ROOT, SAI_RUNTIME_PORT != 8787 and a matching VITE_SAI_API; ensure/restart refuse while off. Spawned isolated runtimes carry SAI_REQUIRE_ISOLATED_ROOT=1 and sai.paths.assert_isolated_root exits before any file access (case, trailing separator, dot segments, junction, inside-real-data all refused). tests/test_test_isolation_002.py 18 (real child processes: vite x8, python x7); real data 0 changed files across the run. 2026-09-25 operational gate (SAI-PRE-LIVING-004-001): the owner-approved `npm --prefix ui run dev` chain is the only Sai stack — one runtime on :8787 (pid-verified, runtime_identity.git_commit = HEAD 3646f60), autostart real, loop NOT_SEEN, Settings shows 已連線; 8 fail-closed/isolated vite runs beside it left :8787 (same pid/start time) and 255 real-data files unchanged; isolated smokes bind 127.0.0.1:5173 (the owner's vite is ::1:5173, and the runtime CORS allowlist is :5173 only).",
+      "followups_2026_10_13": {
+        "TEST-ISOLATION-003": "tests/knowledge/test_knowledge_scope.py export now writes to tmp_path with a byte-equality assertion on the working bundle; tests/sandbox.py protects <repo>/ui/src/generated; test_test_isolation_001 asserts the refusal. Full suite left ui/src/generated sha256 unchanged.",
+        "worktree_import_routing": "tests/test_test_isolation_002.py _env() now puts this checkout on PYTHONPATH: its children run with cwd=tmp_path and otherwise imported the pip-installed (editable) checkout, so a git worktree silently tested other code (7 false failures)."
+      }
     },
     "candidate-trace-pr-checks": {
       "status": "verified",
@@ -632,7 +695,7 @@
     },
     "loopback-transport": {
       "status": "verified",
-      "maturity": "IMPLEMENTED + EOF lifecycle + keep-alive body-boundary VERIFIED; smuggling regression green; full suite green",
+      "maturity": "IMPLEMENTED + EOF lifecycle + keep-alive body-boundary VERIFIED as of RUNTIME-NET-001 (2026-09-25; that run's smuggling regression and full suite were green). QUALIFIED 2026-10-13: an open P1 connection-close dispatch finding (SEC-HTTP-CONNECTION-CLOSE-001) and current-host suite failures — see http-input-bounds.baseline_findings_2026_10_13",
       "note": "RUNTIME-NET-001 / ADR-052. HTTP/1.1 keep-alive on 127.0.0.1. SECURITY FIX: keep-alive ONLY when the request body is fully consumed (or there is no body); early refusals send Connection: close and may drain ≤64KiB/200ms unread bytes. Before: evil-origin text/plain attachments, declared-oversize upload, and Content-Length:abc chat all answered keep-alive and executed a pipelined forged POST /v1/context (CSRF bypass of F11). After: all three Connection: close, inner not executed. Also fixed EOF busy-loop (empty raw_requestline). Focused: NET+SEC+durability+F11+003A = 143 passed. Full suite (ignore ui): 1385 passed, 1 skipped. AdGuard: no intercepts in this run (SEC helper still diagnoses AdGuard HTML if present)."
     },
     "multimodal-knowledge": {
@@ -712,13 +775,13 @@
       "/knowledge",
       "/docs/handbook"
     ],
-    "home": "SaiHome — calm persistent Core, full-width composer, compact/expanded/full, zh-TW/en; SAI-UX-002 internally verified; Owner accepted initial UI; independent Chief Architect review pending; SAI-UX-003 Contextual HUD from real RuntimeEvents, DOM timeline and optional3D; sprint stopped at Review",
+    "home": "SaiHome — calm persistent Core, full-width composer, compact/expanded/full, zh-TW/en; SAI-UX-002 internally verified; Owner accepted initial UI; board closeout Done 2026-10-13 (not Chief FINAL PASS); SAI-UX-003 Contextual HUD from real RuntimeEvents, DOM timeline and optional3D; sprint stopped at Review",
     "data_mode": "hybrid (map/timeline mock; command → local Sai runtime)",
     "code_splitting": "lazy routes for /settings /knowledge /map /docs; i18n resources in main bundle",
     "knowledge_round2": {
       "tasks": {
-        "WORLD-UI-002": "REVIEW — Chief Architect and Owner acceptance pending; not Done or FINAL PASS",
-        "SAI-UX-005": "REVIEW — Chief Architect and Owner acceptance pending; not Done or FINAL PASS"
+        "WORLD-UI-002": "DONE/SUCCESS 2026-10-13 via SAI-BOARD-CLOSEOUT-001 (executor closeout with independent rerun on main 6f0f959); NOT Chief Architect FINAL PASS",
+        "SAI-UX-005": "CANCELLED — superseded by SAI-UX-006"
       },
       "stop_after": "SAI-UX-005",
       "git": "No merge, commit or push",
@@ -736,7 +799,7 @@
     },
     "knowledge_sphere006": {
       "task": "SAI-UX-006",
-      "status": "REVIEW - visual implementation published; independent technical review remains separate",
+      "status": "DONE/SUCCESS 2026-10-13 (Owner Visual/Product PASS; executor closeout; not Chief FINAL PASS)",
       "scope": "Visual/UI UX only; genuine R3F spheres, same Home identity, on-demand inspector",
       "composition": "Owner chose concentrated initially; manually authored sparse alternative available; no automatic organizing/growth",
       "data": "Explicit isolated in-memory MOCK18/90 visual fixture; normal scene reuses recorded IDs/edges; no new authority store or inference",
@@ -777,7 +840,7 @@
       }
     },
     "premium_docs007": {
-      "status": "Review",
+      "status": "Done",
       "implementation": "VERIFIED_UI_PRESENTATION",
       "scope": "UI/navigation/ephemeral reading context only",
       "internal_ux_score": 88.1,
@@ -791,7 +854,7 @@
       ]
     },
     "docs_alignment_followup": {
-      "status": "Review",
+      "status": "Done",
       "implementation": "VERIFIED_UI_FIX",
       "change": "Remove redundant reading-guide context row; nested docs-view uses shell padding once so Architecture/Progress align with landing",
       "verification": "44 targeted browser checks +178 reading regressions, zh-TW/en desktop/mobile, API MOCK",
@@ -800,7 +863,7 @@
       "evidence": "docs/reports/sai-ux007-008-20261013/evidence/docs-alignment/result.json"
     },
     "docs_settings_consistency_followup": {
-      "status": "Review",
+      "status": "Done",
       "implementation": "VERIFIED_UI_FIX",
       "change": "Settings adopts Docs frame, tabs and heading geometry; existing Sai semantic graph palette; redundant reading guide absent on architecture/state",
       "verification": "192 actual SPA browser checks +178 Docs +180 Settings regressions; zh-TW/en,desktop/mobile emulation,keyboard,reduced-motion; API MOCK",
@@ -810,7 +873,7 @@
       "evidence": "docs/reports/sai-ux007-008-20261013/evidence/docs-settings-consistency/result.json"
     },
     "shared_frame_regression": {
-      "status": "Review",
+      "status": "Done",
       "implementation": "VERIFIED_UI_FIX",
       "trigger": "Owner screenshots: navigation compresses rail/dock",
       "root_cause": "Lazy routes re-imported base home.css after cached homeUx.css",
@@ -822,7 +885,7 @@
       "chief_final_pass": false
     },
     "premium_settings008": {
-      "status": "Review",
+      "status": "Done",
       "implementation": "VERIFIED_UI_PRESENTATION",
       "scope": "Settings UI only; original API/permission/key storage contracts retained",
       "internal_ux_score": 90.0,
@@ -833,10 +896,11 @@
       "limits": [
         "API response scenarios are explicitly MOCK; mobile browser emulation; no physical-phone/screen-reader certification",
         "Real Runtime lifecycle separately checked in guarded scratch root; no real provider or Owner Runtime used"
-      ]
+      ],
+      "evidence_note": "008-gate/qa-results.json is not in the repo; the raw file is in Sai-QA-Archive/2026-10-13/docs/reports/sai-ux007-008-20261013/evidence/008-gate/"
     },
     "release001": {
-      "status": "Review",
+      "status": "Done",
       "result": "SUCCESS",
       "owner_ui_integration_authorized": true,
       "published": true,
@@ -850,7 +914,7 @@
       "main_verified_at_publication": "d4d4d191081672d8bd3cc468db6f8cdfbebdbbad"
     },
     "release001_fix001": {
-      "status": "Review",
+      "status": "Done",
       "result": "SUCCESS",
       "verified": true,
       "scope": "Source-relative metadata-backed Markdown link mapping and runtime hint recovery UI only",
@@ -863,6 +927,44 @@
       "backend_and_authority_changes": false,
       "chief_final_pass": false,
       "report": "docs/reports/sai-release-001-fix-001-20261013/RELEASE_GATES.md"
+    },
+    "acceptance_ledger": {
+      "source": "Notion Sai Development Tickets, full-board SQL 2026-10-13 after SAI-BOARD-CLOSEOUT-001: In Progress 0, Review 0",
+      "meaning": "Done = executor closeout with ticket-scoped evidence (Executor SUCCESS). Chief Architect FINAL PASS is a separate, not-yet-granted signature for every ticket below.",
+      "done_success": [
+        "SAI-UX-001",
+        "SAI-UX-002",
+        "SAI-UX-003",
+        "SAI-UX-006",
+        "SAI-UX-007",
+        "SAI-UX-008",
+        "SAI-UX-008-VERIFY-001",
+        "WORLD-UI-002",
+        "SAI-UX-EPIC-001 (bounded UI sprint)",
+        "SAI-RELEASE-001",
+        "SAI-RELEASE-001-FIX-001",
+        "SAI-REPO-HYGIENE-001"
+      ],
+      "cancelled": [
+        "SAI-UX-005 (superseded by SAI-UX-006)"
+      ],
+      "blocked": {
+        "RUNTIME-CHAT-001": "live provider citation smoke needs Owner spend authorization; engineering verified (59 tests)",
+        "SAI-RESET-001": "Blocked / Result PENDING (Notion, 2026-10-13). Executor preparation and scratch rehearsal reported READY YES on 2026-10-04; that is NOT Chief Architect safety acceptance. Open independent checks (Chief review 2026-10-04): full-suite failures incl. TEST-ISOLATION-002 Vite tests, path-by-path RESET/ARCHIVE-ONLY/PRESERVE inventory, live before->after counts, PRESERVE data/dev devlog change, snapshot scope, code-level spend-safety proof, workspace_id fix diff. The Owner has NOT authorized a real reset. Real data must not be reset.",
+        "KNOWLEDGE-COUNCIL-001": "Knowledge Admission architecture decision pending"
+      },
+      "todo_followups": [
+        "SAI-UX-004",
+        "SAI-UX-003-DOC-001",
+        "SEC-HTTP-OVERSIZE-DELIVERY-001",
+        "SEC-HTTP-CONNECTION-CLOSE-001 (P1)"
+      ],
+      "chief_architect_final_pass": false,
+      "evidence": {
+        "repo": "docs/reports/** (curated reports and evidence, tracked)",
+        "archive": "C:/Users/Wade_TPE/Documents/Sai-QA-Archive/2026-10-13/docs/reports/** (950 raw QA files recovered from stash; outside the repo; manifest-sha256.json)"
+      },
+      "snapshot_scope": "Statuses as of the SAI-BOARD-CLOSEOUT-001 full-board query (2026-10-13). Later tickets change the board; TEST-ISOLATION-003, SEC-HTTP-BASELINE-001 and DOCS-STATE-SYNC-001 were in Review afterwards. This ledger is not live telemetry."
     }
   },
   "models": {
@@ -1003,7 +1105,8 @@
     "Live events for knowledge growth and source imports - the board shows the conversation flow only; growth flashes once when a pass completes (MAP-3D-001)"
   ],
   "next_priorities": [
-    "RUNTIME-CHAT-003F final acceptance (NETWORK gate cleared by RUNTIME-NET-001 EOF + body-boundary keep-alive; smuggling closed)",
+    "SEC-HTTP-CONNECTION-CLOSE-001 (P1) — review and fix plan for fail-closed dispatch after an explicit Connection: close; must be resolved or risk-accepted before declaring the HTTP transport safe",
+    "RUNTIME-CHAT-003F final acceptance (NETWORK gate cleared by RUNTIME-NET-001 EOF + body-boundary keep-alive; smuggling closed) — 2026-10-13: not fully closed; SEC-HTTP-CONNECTION-CLOSE-001 (P1) found that after a 501 with Connection: close a following request still runs when Content-Length is 0 or absent",
     "RUNTIME-CHAT-003E follow-ups if any remain after product review",
     "Follow-up: GET /v1/status takes ~4.3 s because OpenAI-compatible providers are probed over HTTP on every call — cache availability (Home no longer depends on it during a turn)",
     "A future Adjustment Proposal executor (turning APPROVED -> APPLIED with an actual source/config/routing change) is a deliberate, separate future decision — no MVP stage built any such seam; do not begin without explicit direction",
