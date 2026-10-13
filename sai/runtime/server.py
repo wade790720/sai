@@ -1285,6 +1285,12 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
             return
 
         if path in ("/v1/context", "/context"):
+            # SAI-RESET-001: the Workspace is this runtime's own, never a client
+            # choice (same contract as the WORLD-001E.1 reset routes). A body
+            # naming another Workspace is refused, not redirected.
+            if str(data.get("workspace_id") or core.workspace_id) != core.workspace_id:
+                self._json(400, {"ok": False, "error": "workspace_id does not match this runtime's active workspace"})
+                return
             try:
                 item = core.personal_context.create(
                     category=str(data.get("category") or "PREFERENCE"),
@@ -1292,7 +1298,7 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
                     content=str(data.get("content") or ""),
                     origin=str(data.get("origin") or "DECLARED"),
                     provenance=str(data.get("provenance") or "manual"),
-                    workspace_id=str(data.get("workspace_id") or core.workspace_id),
+                    workspace_id=core.workspace_id,
                     confidence=data.get("confidence"),
                     metadata=dict(data.get("metadata") or {}),
                 )
