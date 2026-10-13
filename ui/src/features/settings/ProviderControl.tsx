@@ -13,6 +13,8 @@ import {
   type RouteState,
   type TrackedUsage,
 } from '../../lib/runtimeApi'
+import { useDialogFocus } from './useDialogFocus'
+import { useSettingsCopy } from './settingsCopy'
 import { hasAuthoritativeQuota } from './calmUx'
 import { ModelPicker, describeModel } from './ModelPicker'
 import { formatTokens, humanStatus, statusTone } from './statusLanguage'
@@ -43,9 +45,12 @@ type DrawerMode =
   | null
 
 export function ProviderControl({ refreshToken = 0 }: { refreshToken?: number }) {
+  const copy = useSettingsCopy()
   const [view, setView] = useState<ControlCenter | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [drawer, setDrawer] = useState<DrawerMode>(null)
+  const closeDrawer = useCallback(() => setDrawer(null), [])
+  useDialogFocus(!!drawer, closeDrawer)
 
   const load = useCallback(async () => {
     try {
@@ -72,10 +77,10 @@ export function ProviderControl({ refreshToken = 0 }: { refreshToken?: number })
   if (error && !view) {
     return (
       <section className="sai-engines">
-        <div className="sai-engines__inline-err">
-          <span>暫時無法取得引擎狀態</span>
+        <div className="sai-engines__inline-err" role="alert">
+          <span>{copy("暫時無法取得引擎狀態")}</span>
           <button type="button" onClick={() => void load()}>
-            重試
+            {copy("重試")}
           </button>
         </div>
       </section>
@@ -85,7 +90,7 @@ export function ProviderControl({ refreshToken = 0 }: { refreshToken?: number })
   if (!view) {
     return (
       <section className="sai-engines">
-        <p className="sai-engines__muted">讀取中…</p>
+        <p role="status" className="sai-engines__muted">{copy("讀取中…")}</p>
       </section>
     )
   }
@@ -97,16 +102,16 @@ export function ProviderControl({ refreshToken = 0 }: { refreshToken?: number })
   return (
     <section className="sai-engines">
       {error && (
-        <div className="sai-engines__inline-err">
-          <span>暫時無法取得引擎狀態</span>
+        <div className="sai-engines__inline-err" role="alert">
+          <span>{copy("暫時無法取得引擎狀態")}</span>
           <button type="button" onClick={() => void load()}>
-            重試
+            {copy("重試")}
           </button>
         </div>
       )}
 
       <div className="sai-engines__now">
-        <p className="sai-engines__label">目前使用</p>
+        <p className="sai-engines__label">{copy("目前使用")}</p>
         {view.active ? (
           <div className="sai-engines__now-body">
             <div>
@@ -115,27 +120,27 @@ export function ProviderControl({ refreshToken = 0 }: { refreshToken?: number })
             </div>
             <span
               className={`sai-engines__pill is-${statusTone(
-                activeCard?.health ?? 'AVAILABLE',
+                activeCard?.health ?? 'UNKNOWN',
                 activeCard?.route,
                 activeCard?.configured,
               )}`}
             >
-              {humanStatus(
-                activeCard?.health ?? 'AVAILABLE',
+              {copy(humanStatus(
+                activeCard?.health ?? 'UNKNOWN',
                 activeCard?.route,
                 activeCard?.configured,
-              )}
+              ))}
             </span>
           </div>
         ) : (
-          <p className="sai-engines__muted">這次啟動後尚未回答 — 連線一個引擎後開始對話即可。</p>
+          <p className="sai-engines__muted">{copy("這次啟動後尚未回答 — 連線一個引擎後開始對話即可。")}</p>
         )}
       </div>
 
       <div className="sai-engines__section-head">
-        <h2>已連接</h2>
+        <h2>{copy("已連接")}</h2>
         <button type="button" className="sai-engines__add" onClick={() => setDrawer({ kind: 'add' })}>
-          ＋ 新增引擎
+          {copy("＋ 新增引擎")}
         </button>
       </div>
 
@@ -155,7 +160,7 @@ export function ProviderControl({ refreshToken = 0 }: { refreshToken?: number })
 
       {local.length > 0 && (
         <>
-          <h2 className="sai-engines__local-title">本機模型</h2>
+          <h2 className="sai-engines__local-title">{copy("本機模型")}</h2>
           <div className="sai-engines__grid">
             {local.map((card) => (
               <EngineCard
@@ -174,7 +179,7 @@ export function ProviderControl({ refreshToken = 0 }: { refreshToken?: number })
       )}
 
       <details className="sai-engines__advanced-root">
-        <summary>進階 · Router 診斷</summary>
+        <summary>{copy("進階 · Router 診斷")}</summary>
         <RouterDiagnostics view={view} />
       </details>
 
@@ -218,8 +223,10 @@ function EngineCard({
   /** Persist enable/disable via existing POST …/settings. Must throw on failure. */
   onToggle: (enabled: boolean) => Promise<void>
 }) {
+  const copy = useSettingsCopy()
   const [busy, setBusy] = useState(false)
   const [enabled, setEnabled] = useState(card.enabled)
+  const [saved, setSaved] = useState(false)
   const [toggleErr, setToggleErr] = useState<string | null>(null)
   const tone = statusTone(card.health, card.route, card.configured)
   const status = humanStatus(card.health, card.route, card.configured)
@@ -238,9 +245,11 @@ function EngineCard({
     const next = !previous
     setBusy(true)
     setToggleErr(null)
+    setSaved(false)
     setEnabled(next)
     try {
       await onToggle(next)
+      setSaved(true)
     } catch (e) {
       setEnabled(previous)
       setToggleErr(softError(e))
@@ -258,13 +267,13 @@ function EngineCard({
       <button type="button" className="sai-engine-card__main" onClick={onOpen}>
         <span className={`sai-engines__dot is-${tone}`} aria-hidden />
         <span className="sai-engine-card__name">
-          {local ? '本機模型' : card.label}
+          {local ? copy('本機模型') : card.label}
         </span>
         <span className="sai-engine-card__model">{card.model}</span>
-        <span className={`sai-engines__pill is-${tone}`}>{status}</span>
+        <span className={`sai-engines__pill is-${tone}`}>{copy(status)}</span>
         {trackedPct != null && (
           <span className="sai-engine-card__quota">
-            {card.usage_tracked!.exhausted ? '額度已用完' : `${trackedPct}% 剩餘`}
+            {card.usage_tracked!.exhausted ? copy('額度已用完') : `${trackedPct}% ${copy('剩餘')}`}
           </span>
         )}
       </button>
@@ -273,8 +282,8 @@ function EngineCard({
           type="button"
           className={`sai-engine-switch ${enabled ? 'is-on' : 'is-off'}`}
           role="switch"
-          aria-checked={enabled}
-          aria-label={`${local ? '本機模型' : card.label} ${enabled ? '啟用' : '停用'}`}
+          aria-checked={enabled} aria-busy={busy}
+          aria-label={`${local ? copy('本機模型') : card.label} ${enabled ? copy('啟用') : copy('停用')}`}
           disabled={busy}
           onClick={(e) => {
             e.stopPropagation()
@@ -284,9 +293,10 @@ function EngineCard({
           <span className="sai-engine-switch__track" aria-hidden>
             <span className="sai-engine-switch__thumb" />
           </span>
-          <span className="sai-engine-switch__label">{enabled ? 'ON' : 'OFF'}</span>
+          <span className="sai-engine-switch__label">{busy ? copy('儲存中…') : copy(enabled ? '啟用' : '停用')}</span>
         </button>
-        {toggleErr && <p className="sai-engine-card__err">{toggleErr}</p>}
+        <p role="status" className="sai-settings__feedback">{saved && !toggleErr && !busy ? copy('已儲存') : ''}</p>
+        {toggleErr && <p role="alert" className="sai-engine-card__err">{copy(toggleErr)} {copy('先檢查 Runtime 程序與連線，再重試目前操作。')}</p>}
       </div>
     </article>
   )
@@ -301,6 +311,7 @@ function EngineDrawer({
   onClose: () => void
   onView: (v: ControlCenter & { check?: RouteCheck | null }) => void
 }) {
+  const copy = useSettingsCopy()
   const [model, setModel] = useState(card.model)
   // RUNTIME-SETTINGS-GROQ-001: list what the provider serves NOW, not a
   // config list that goes stale when a model is retired.
@@ -358,11 +369,11 @@ function EngineDrawer({
           setErr(humanStatus(res.check.error_code || 'UNKNOWN', null, true))
           setMsg(null)
         } else {
-          setMsg('已儲存')
+          setMsg(copy('已儲存'))
         }
       } else {
         onView(await runtimeProviders())
-        setMsg('已儲存')
+        setMsg(copy('已儲存'))
       }
     } catch (e) {
       setErr(softError(e))
@@ -378,7 +389,7 @@ function EngineDrawer({
       const res = await runtimeProviderCheck(card.id, model.trim() || undefined)
       onView(res)
       setCheck(res.check)
-      if (res.check?.ok) setMsg(`連線成功 · ${Math.round(res.check.latency_ms ?? 0)} ms`)
+      if (res.check?.ok) setMsg(`${copy('連線成功')} · ${Math.round(res.check.latency_ms ?? 0)} ms`)
       else setErr(humanStatus(res.check?.error_code || 'UNKNOWN', null, true))
     } catch (e) {
       setErr(softError(e))
@@ -407,7 +418,7 @@ function EngineDrawer({
       })
       onView(res)
       setQuotaOpen(false)
-      setMsg('追蹤額度已儲存')
+      setMsg(copy('追蹤額度已儲存'))
     } catch (e) {
       setErr(softError(e))
     } finally {
@@ -419,32 +430,31 @@ function EngineDrawer({
     <div className="sai-drawer-backdrop" onClick={onClose} role="presentation">
       <aside
         className="sai-drawer"
-        role="dialog"
-        aria-label={`${card.label} 設定`}
+        role="dialog" aria-modal="true" tabIndex={-1}
+        aria-label={`${card.label} ${copy('設定')}`}
         onClick={(e) => e.stopPropagation()}
       >
         <header className="sai-drawer__head">
           <div>
-            <p className="sai-engines__label">{card.kind === 'local' ? '本機模型' : 'AI 引擎'}</p>
-            <h2>{card.kind === 'local' ? '本機模型' : card.label}</h2>
+            <h2>{card.kind === 'local' ? copy('本機模型') : card.label}</h2>
           </div>
-          <button type="button" className="sai-drawer__close" onClick={onClose} aria-label="關閉">
+          <button type="button" className="sai-drawer__close" onClick={onClose} aria-label={copy("關閉")}>
             ×
           </button>
         </header>
 
         <div className="sai-drawer__body">
           <div className="sai-drawer__row">
-            <span>狀態</span>
-            <span className={`sai-engines__pill is-${tone}`}>{status}</span>
+            <span>{copy("狀態")}</span>
+            <span className={`sai-engines__pill is-${tone}`}>{copy(status)}</span>
           </div>
 
           <label className="sai-drawer__field">
-            <span>模型</span>
+            <span>{copy("模型")}</span>
             <ModelPicker
               value={model}
               onChange={setModel}
-              label={`${card.label} 模型`}
+              label={`${card.label} ${copy('模型')}`}
               models={Array.from(new Set([...listed, card.model, model].filter(Boolean))).map((m) =>
                 describeModel(
                   m,
@@ -456,23 +466,23 @@ function EngineDrawer({
             />
             {live && (
               <small className="sai-drawer__hint">
-                {`${card.label} 目前提供 ${listed.length} 個對話模型`}
+                {`${card.label} ${copy('目前提供')} ${listed.length} ${copy('個對話模型')}`}
               </small>
             )}
             {!live && catalog?.error && (
-              <small className="sai-drawer__hint">無法取得即時清單，顯示預設清單</small>
+              <small className="sai-drawer__hint">{copy("無法取得即時清單，顯示預設清單")}</small>
             )}
             {live && catalog?.current_listed === false && (
               <small className="sai-drawer__hint is-warn">
-                {`目前的模型 ${catalog.current_model} 已不在 ${card.label} 的可用清單中，請改選一個`}
+                {`${copy('目前的模型')} ${catalog.current_model} ${copy('已不在')} ${card.label} ${copy('的可用清單中，請改選一個')}`}
               </small>
             )}
             <input
               className="sai-drawer__custom-model"
               value={model}
               spellCheck={false}
-              aria-label="自訂模型 id"
-              placeholder="或輸入自訂模型 id"
+              aria-label={copy("自訂模型 id")}
+              placeholder={copy("或輸入自訂模型 id")}
               onChange={(e) => setModel(e.target.value)}
             />
           </label>
@@ -481,7 +491,7 @@ function EngineDrawer({
             <label className="sai-drawer__field">
               <span>API Key</span>
               {card.configured && card.credential.hint && !keyDraft && (
-                <p className="sai-drawer__masked" aria-label="已設定的金鑰提示">
+                <p className="sai-drawer__masked" aria-label={copy("已設定的金鑰提示")}>
                   ••••••••••••{card.credential.hint.replace(/^···/, '')}
                 </p>
               )}
@@ -489,7 +499,7 @@ function EngineDrawer({
                 type="password"
                 autoComplete="off"
                 spellCheck={false}
-                placeholder={card.configured ? '更換 — 留空不變更' : '貼上 API Key'}
+                placeholder={card.configured ? copy('更換 — 留空不變更') : copy('貼上 API Key')}
                 value={keyDraft}
                 onChange={(e) => setKeyDraft(e.target.value)}
               />
@@ -497,7 +507,7 @@ function EngineDrawer({
           )}
 
           <div className="sai-drawer__usage">
-            <p className="sai-engines__label">帳戶用量</p>
+            <p className="sai-engines__label">{copy("帳戶用量")}</p>
             <UsageBlock
               card={card}
               selectedModel={model.trim() || card.model}
@@ -514,34 +524,35 @@ function EngineDrawer({
                 target="_blank"
                 rel="noopener noreferrer"
               >
-                查看主控台
+                {copy("查看主控台")}
               </a>
             )}
           </div>
 
-          {msg && <p className="sai-engines__ok">{msg}</p>}
-          {err && <p className="sai-engines__bad">{err}</p>}
+          {msg && <p role="status" className="sai-engines__ok">{copy(msg)}</p>}
+          {err && <p role="alert" className="sai-engines__bad">{copy(err)} {copy('先檢查 Runtime 程序與連線，再重試目前操作。')}</p>}
           {check?.ok && (
-            <p className="sai-engines__ok">
-              測試通過 · {check.model} · {Math.round(check.latency_ms ?? 0)} ms
+            <p role="status" className="sai-engines__ok">
+              {copy('測試通過')} · {check.model} · {Math.round(check.latency_ms ?? 0)} ms
             </p>
           )}
 
+          <p className="sai-settings__consequence">{copy('儲存模型或測試連線可能呼叫模型供應商並產生 API 費用。金鑰保持遮罩；留空不變更。')}</p>
           <div className="sai-drawer__actions">
             <button type="button" className="is-ghost" disabled={busy !== null} onClick={() => void test()}>
-              {busy === 'test' ? '測試中…' : '測試連線'}
+              {busy === 'test' ? copy('測試中…') : copy('測試連線')}
             </button>
             <button type="button" disabled={busy !== null} onClick={() => void save()}>
-              {busy === 'save' ? '儲存中…' : '儲存'}
+              {busy === 'save' ? copy('儲存中…') : copy('儲存')}
             </button>
           </div>
 
           <button
             type="button"
-            className="sai-drawer__adv-toggle"
+            className="sai-drawer__adv-toggle" aria-expanded={advanced}
             onClick={() => setAdvanced((v) => !v)}
           >
-            進階設定 {advanced ? '⌃' : '›'}
+            {copy('進階設定')} {advanced ? '⌃' : '›'}
           </button>
           {advanced && <AdvancedPanel card={card} />}
         </div>
@@ -574,6 +585,7 @@ function UsageBlock({
   }) => void
   busy: boolean
 }) {
+  const copy = useSettingsCopy()
   const reported = card.usage_provider_reported
   const tracked =
     card.usage_tracked_models?.[selectedModel] ??
@@ -582,7 +594,7 @@ function UsageBlock({
   if (hasAuthoritativeQuota(reported)) {
     return (
       <TrackedBar
-        label="帳戶額度"
+        label={copy("帳戶額度")}
         used={reported!.used}
         total={reported!.limit}
         percentRemaining={Math.max(0, 100 - (reported!.used / reported!.limit) * 100)}
@@ -618,7 +630,7 @@ function UsageBlock({
           source="SAI_TRACKED"
         />
         <button type="button" className="sai-drawer__quota-link" onClick={onConfigure}>
-          重新校準
+          {copy("重新校準")}
         </button>
       </>
     )
@@ -627,10 +639,10 @@ function UsageBlock({
   return (
     <>
       <p className="sai-drawer__obs">
-        Sai 已使用 <strong>{formatTokens(observedTokens)}</strong> tokens
+        {copy("Sai 已使用")} <strong>{formatTokens(observedTokens)}</strong> tokens
       </p>
       <button type="button" className="sai-drawer__quota-link" onClick={onConfigure}>
-        設定追蹤額度
+        {copy("設定追蹤額度")}
       </button>
     </>
   )
@@ -653,6 +665,7 @@ function TrackedBar({
   expiration?: string | null
   source: 'SAI_TRACKED' | 'PROVIDER_REPORTED'
 }) {
+  const copy = useSettingsCopy()
   const usedPct = total > 0 ? Math.min(100, Math.max(0, (used / total) * 100)) : 0
   const tone = exhausted ? 'exhausted' : percentRemaining <= 20 ? 'low' : 'ok'
   return (
@@ -672,15 +685,15 @@ function TrackedBar({
         </span>
       </p>
       <p className="sai-engines__track-pct">
-        {exhausted ? '0 remaining' : `剩餘約 ${percentRemaining}%`}
+        {exhausted ? '0 remaining' : `${copy('剩餘約')} ${percentRemaining}%`}
       </p>
-      {expiration && <p className="sai-engines__track-exp">到期 {expiration.replace(/-/g, '/')}</p>}
+      {expiration && <p className="sai-engines__track-exp">{copy('到期')} {expiration.replace(/-/g, '/')}</p>}
       {source === 'SAI_TRACKED' && (
         <p className="sai-engines__track-src">
-          Sai 追蹤
+          {copy("Sai 追蹤")}
           <span
             className="sai-engines__info"
-            title="依你設定的額度與 Sai 實際使用量估算；其他程式或平台使用同一 API Key 的用量不會自動包含。"
+            title={copy("依你設定的額度與 Sai 實際使用量估算；其他程式或平台使用同一 API Key 的用量不會自動包含。")}
           >
             ⓘ
           </span>
@@ -692,10 +705,11 @@ function TrackedBar({
 
 /** Authoritative provider bar — only with numerator + denominator. */
 export function UsageBar({ reported }: { reported: NonNullable<ReportedUsage> }) {
+  const copy = useSettingsCopy()
   if (!hasAuthoritativeQuota(reported)) return null
   return (
     <TrackedBar
-      label="帳戶額度"
+      label={copy("帳戶額度")}
       used={reported.used}
       total={reported.limit}
       percentRemaining={Math.max(0, 100 - (reported.used / reported.limit) * 100)}
@@ -723,6 +737,7 @@ function QuotaForm({
     expiration: string
   }) => void
 }) {
+  const copy = useSettingsCopy()
   const [label, setLabel] = useState(initial?.label || '免費額度')
   const [total, setTotal] = useState(initial ? String(initial.total) : '1000000')
   const [baseline, setBaseline] = useState(
@@ -733,19 +748,19 @@ function QuotaForm({
   return (
     <div className="sai-drawer__quota-form">
       <label className="sai-drawer__field">
-        <span>追蹤名稱</span>
+        <span>{copy("追蹤名稱")}</span>
         <input value={label} onChange={(e) => setLabel(e.target.value)} />
       </label>
       <label className="sai-drawer__field">
-        <span>總額度（tokens）</span>
+        <span>{copy("總額度（tokens）")}</span>
         <input inputMode="numeric" value={total} onChange={(e) => setTotal(e.target.value)} />
       </label>
       <label className="sai-drawer__field">
-        <span>目前已使用（tokens）</span>
+        <span>{copy("目前已使用（tokens）")}</span>
         <input inputMode="numeric" value={baseline} onChange={(e) => setBaseline(e.target.value)} />
       </label>
       <label className="sai-drawer__field">
-        <span>到期日</span>
+        <span>{copy("到期日")}</span>
         <input
           type="date"
           value={expiration}
@@ -754,14 +769,14 @@ function QuotaForm({
       </label>
       <div className="sai-drawer__actions">
         <button type="button" className="is-ghost" disabled={busy} onClick={onCancel}>
-          取消
+          {copy("取消")}
         </button>
         <button
           type="button"
           disabled={busy}
           onClick={() => onSave({ label, total, baseline_used: baseline, expiration })}
         >
-          {busy ? '儲存中…' : '儲存'}
+          {busy ? copy('儲存中…') : copy('儲存')}
         </button>
       </div>
     </div>
@@ -769,40 +784,41 @@ function QuotaForm({
 }
 
 function AdvancedPanel({ card }: { card: ProviderCard }) {
+  const copy = useSettingsCopy()
   const r = card.route
   return (
     <dl className="sai-drawer__adv">
       <dt>Endpoint</dt>
       <dd className="sai-engines__mono">{card.endpoint || '—'}</dd>
-      <dt>設定來源</dt>
+      <dt>{copy("設定來源")}</dt>
       <dd>
         {card.model_source}
         {card.env_overridden && ` · env override ${card.env_var}`}
       </dd>
-      <dt>環境變數</dt>
+      <dt>{copy("環境變數")}</dt>
       <dd className="sai-engines__mono">{card.credential?.env || card.env_var || '—'}</dd>
-      <dt>用量來源</dt>
+      <dt>{copy("用量來源")}</dt>
       <dd>{card.usage_tracked?.source || (card.usage_provider_reported ? 'PROVIDER_REPORTED' : '—')}</dd>
-      <dt>延遲</dt>
+      <dt>{copy("延遲")}</dt>
       <dd>{r?.last_latency_ms != null ? `${Math.round(r.last_latency_ms)} ms` : '—'}</dd>
-      <dt>上次檢查</dt>
+      <dt>{copy("上次檢查")}</dt>
       <dd>{r?.last_checked_at ? new Date(r.last_checked_at).toLocaleString() : '—'}</dd>
-      <dt>冷卻至</dt>
+      <dt>{copy("冷卻至")}</dt>
       <dd>{r?.cooldown_until ? new Date(r.cooldown_until).toLocaleString() : '—'}</dd>
-      <dt>錯誤類別</dt>
+      <dt>{copy("錯誤類別")}</dt>
       <dd>{r?.last_error_category || '—'}</dd>
-      <dt>原生錯誤碼</dt>
+      <dt>{copy("原生錯誤碼")}</dt>
       <dd className="sai-engines__mono">{r?.last_provider_error_code || '—'}</dd>
-      <dt>安全錯誤訊息</dt>
+      <dt>{copy("安全錯誤訊息")}</dt>
       <dd>{r?.last_safe_error_message || '—'}</dd>
       {card.other_routes.length > 0 && (
         <>
-          <dt>其他模型狀態</dt>
+          <dt>{copy("其他模型狀態")}</dt>
           <dd>
             <ul className="sai-drawer__other">
               {card.other_routes.map((o) => (
                 <li key={o.model}>
-                  <code>{o.model}</code> · {humanStatus(o.health, o, true)}
+                  <code>{o.model}</code> · {copy(humanStatus(o.health, o, true))}
                   {o.last_provider_error_code && (
                     <span className="sai-engines__mono"> · {o.last_provider_error_code}</span>
                   )}
@@ -817,11 +833,12 @@ function AdvancedPanel({ card }: { card: ProviderCard }) {
 }
 
 function RouterDiagnostics({ view }: { view: ControlCenter }) {
+  const copy = useSettingsCopy()
   return (
     <div className="sai-engines__diag">
       <p>
-        備援順序：{view.fallback_order.join(' → ') || '—'}
-        {view.unavailable_routes > 0 && ` · ${view.unavailable_routes} 條冷卻中`}
+        {copy('備援順序：')}{view.fallback_order.join(' → ') || '—'}
+        {view.unavailable_routes > 0 && ` · ${view.unavailable_routes} ${copy('條冷卻中')}`}
       </p>
       <ul>
         {view.providers
@@ -830,7 +847,7 @@ function RouterDiagnostics({ view }: { view: ControlCenter }) {
             <li key={p.id}>
               <strong>{p.label}</strong>
               {' → '}
-              {humanStatus(p.health, p.route, p.configured)}
+              {copy(humanStatus(p.health, p.route, p.configured))}
               {p.route?.last_provider_error_code && (
                 <span className="sai-engines__mono"> ({p.route.last_provider_error_code})</span>
               )}
@@ -859,6 +876,7 @@ function AddEngineDrawer({
   onClose: () => void
   onDone: () => Promise<void>
 }) {
+  const copy = useSettingsCopy()
   const [preset, setPreset] = useState<string>('qwen')
   const [key, setKey] = useState('')
   const [model, setModel] = useState('')
@@ -875,11 +893,11 @@ function AddEngineDrawer({
 
   async function submit() {
     if (!isCustom && !key.trim()) {
-      setErr('請貼上 API Key')
+      setErr(copy('請貼上 API Key'))
       return
     }
     if (isCustom && !model.trim()) {
-      setErr('請填寫模型 id')
+      setErr(copy('請填寫模型 id'))
       return
     }
     setBusy(true)
@@ -901,34 +919,33 @@ function AddEngineDrawer({
 
   return (
     <div className="sai-drawer-backdrop" onClick={onClose} role="presentation">
-      <aside className="sai-drawer" role="dialog" aria-label="新增引擎" onClick={(e) => e.stopPropagation()}>
+      <aside className="sai-drawer" role="dialog" aria-modal="true" tabIndex={-1} aria-label={copy("新增引擎")} onClick={(e) => e.stopPropagation()}>
         <header className="sai-drawer__head">
           <div>
-            <p className="sai-engines__label">新增</p>
-            <h2>新增引擎</h2>
+            <h2>{copy("新增引擎")}</h2>
           </div>
-          <button type="button" className="sai-drawer__close" onClick={onClose} aria-label="關閉">
+          <button type="button" className="sai-drawer__close" onClick={onClose} aria-label={copy("關閉")}>
             ×
           </button>
         </header>
         <div className="sai-drawer__body">
           <label className="sai-drawer__field">
-            <span>服務商</span>
+            <span>{copy("服務商")}</span>
             <select value={preset} onChange={(e) => setPreset(e.target.value)}>
               {ADD_PRESETS.map((p) => (
                 <option key={p.id} value={p.id}>
-                  {p.label}
+                  {copy(p.label)}
                 </option>
               ))}
             </select>
           </label>
           <label className="sai-drawer__field">
-            <span>模型</span>
+            <span>{copy("模型")}</span>
             {isCustom ? (
               <input
                 value={model}
                 spellCheck={false}
-                placeholder="例如 qwen2.5:7b"
+                placeholder={copy("例如 qwen2.5:7b")}
                 onChange={(e) => setModel(e.target.value)}
               />
             ) : (
@@ -949,21 +966,22 @@ function AddEngineDrawer({
                 autoComplete="off"
                 value={key}
                 onChange={(e) => setKey(e.target.value)}
-                placeholder="貼上 API Key"
+                placeholder={copy("貼上 API Key")}
               />
             </label>
           )}
           {isCustom ? (
             <p className="sai-engines__muted">
-              Custom 對應本機 OpenAI Compatible。Endpoint／金鑰請在環境變數設定；此處只設定模型 id。
+              {copy("Custom 對應本機 OpenAI Compatible。Endpoint／金鑰請在環境變數設定；此處只設定模型 id。")}
             </p>
           ) : (
-            <p className="sai-engines__muted">已知服務商的 endpoint 已內建，無需填寫。</p>
+            <p className="sai-engines__muted">{copy("已知服務商的 endpoint 已內建，無需填寫。")}</p>
           )}
-          {err && <p className="sai-engines__bad">{err}</p>}
+          <p className="sai-settings__consequence">{copy('金鑰只透過原有安全流程送到 Runtime。新增模型可能呼叫供應商並產生費用。')}</p>
+          {err && <p role="alert" className="sai-engines__bad">{copy(err)} {copy('先檢查 Runtime 程序與連線，再重試目前操作。')}</p>}
           <div className="sai-drawer__actions">
             <button type="button" disabled={busy} onClick={() => void submit()}>
-              {busy ? '新增中…' : '新增'}
+              {busy ? copy('新增中…') : copy('新增')}
             </button>
           </div>
         </div>

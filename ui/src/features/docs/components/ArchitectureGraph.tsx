@@ -65,16 +65,16 @@ const LINKS: Array<[string, string, 'flow' | 'branch' | 'feedback']> = [
 
 /** Restrained status tints. The word always travels with the colour. */
 const STATUS_TINT: Record<string, string> = {
-  verified: '#8aa596',
-  partial: '#b8a481',
-  'exists-unverified': '#b8a481',
-  prototype: '#8fa8b8',
-  planned: '#6f7878',
-  'not-implemented': '#6f7878',
+  verified: 'var(--sai-sem-confirmed)',
+  partial: 'var(--sai-sem-attention)',
+  'exists-unverified': 'var(--sai-sem-attention)',
+  prototype: 'var(--sai-sem-knowledge)',
+  planned: 'var(--sai-text-secondary)',
+  'not-implemented': 'var(--sai-text-secondary)',
 }
 
 function statusTint(status?: string): string {
-  return STATUS_TINT[String(status || '').toLowerCase()] || '#6f7878'
+  return STATUS_TINT[String(status || '').toLowerCase()] || 'var(--sai-text-secondary)'
 }
 
 const NODE_W = 146
@@ -121,7 +121,6 @@ export function ArchitectureGraph({
       const sys = bundle.state.systems[id]
       const status =
         mode === 'live' ? sys?.status ?? (id === 'user' ? 'verified' : 'planned') : 'verified'
-      const dimmed = Boolean(selected) && selected !== id
       ns.push({
         id,
         position: pos,
@@ -151,7 +150,7 @@ export function ArchitectureGraph({
         className: `docs-archnode-shell${selected === id ? ' is-selected' : ''}`,
         style: {
           width: NODE_W,
-          opacity: dimmed ? 0.42 : 1,
+          opacity: 1,
           borderLeftColor: statusTint(status),
         },
       })
@@ -172,10 +171,10 @@ export function ArchitectureGraph({
         zIndex: feedback ? 0 : 1,
         style: {
           stroke: active
-            ? 'rgba(200, 212, 212, 0.62)'
+            ? 'var(--sai-sem-cognition-soft)'
             : feedback
-              ? 'rgba(184, 164, 129, 0.30)'
-              : 'rgba(227, 232, 235, 0.16)',
+              ? 'var(--sai-sem-attention)'
+              : 'var(--sai-hairline-strong)',
           strokeWidth: active ? 1.6 : 1,
           strokeDasharray: feedback ? '5 4' : undefined,
         },
@@ -183,7 +182,7 @@ export function ArchitectureGraph({
           type: MarkerType.ArrowClosed,
           width: 13,
           height: 13,
-          color: active ? 'rgba(200,212,212,0.62)' : 'rgba(227,232,235,0.22)',
+          color: active ? 'var(--sai-sem-cognition-soft)' : 'var(--sai-text-secondary)',
         },
       }
     })

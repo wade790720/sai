@@ -1,0 +1,82 @@
+/* Inherit Home's ground, cognition accent, type and rail. No second theme. */
+.sai-product-surface .sai-settings--premium { --sai-accent-dim:color-mix(in srgb,var(--sai-sem-cognition) 12%,transparent); --sai-surface-1:transparent; height:auto; min-height:100%; display:block; background:none; max-width:var(--sai-page-width); margin:auto; padding:var(--sai-page-padding); box-sizing:border-box }
+.sai-product-surface .sai-settings__sidebar { padding:0; border:0; overflow:visible; background:none }
+.sai-product-surface .sai-settings__nav { display:flex; gap:var(--sai-tab-gap); align-items:center; border-bottom:1px solid var(--sai-hairline); padding-bottom:12px; margin:0 0 var(--sai-tabs-after) }
+.sai-product-surface .sai-settings__nav-group { display:flex; gap:4px; margin:0 }
+.sai-product-surface .sai-settings__nav-link { min-height:44px; font-size:var(--sai-tab-font); padding:var(--sai-tab-padding); border-radius:8px; position:relative; box-sizing:border-box; font-weight:400 }
+.sai-product-surface .sai-settings__nav-link.is-active { box-shadow:none; background:var(--sai-accent-dim); color:var(--sai-sem-cognition-soft) }
+.sai-product-surface .sai-settings__main { padding:0; overflow:visible }
+.sai-product-surface .sai-settings__content { max-width:none }
+.sai-product-surface .sai-settings__header { margin-bottom:40px }
+.sai-product-surface .sai-settings__lead { max-width:62ch; font-size:17px; line-height:1.9; margin:0 0 24px; color:var(--sai-text-secondary) }
+.sai-product-surface .sai-settings__language { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:start; gap:24px; padding:26px 0; border:0; border-top:1px solid var(--sai-hairline); margin:0 }
+.sai-product-surface .sai-settings__language h2 { font-size:16px; line-height:1.5; font-weight:550; margin:0 0 8px }
+.sai-product-surface .sai-settings__language p { max-width:68ch; font-size:13px; line-height:1.8; margin:6px 0; color:var(--sai-text-secondary) }
+.sai-product-surface .sai-settings__consequence { font-size:12px; line-height:1.8; color:var(--sai-text-secondary); padding-left:12px; border-left:2px solid var(--sai-hairline-strong); margin:16px 0 }
+.sai-product-surface .sai-settings__feedback { min-height:20px; color:var(--sai-sem-confirmed); font-size:12px; margin:6px 0 0 }
+.sai-product-surface .sai-settings__language .sai-settings__feedback:empty { display:none }
+.sai-product-surface .sai-settings__language [role=alert], .sai-product-surface .sai-engines__bad { color:var(--sai-sem-critical) }
+.sai-product-surface .sai-settings__retry { font:inherit; font-size:13px; border:1px solid var(--sai-hairline-strong); background:none; color:var(--sai-text-secondary); padding:10px 14px; border-radius:6px; cursor:pointer }
+.sai-product-surface .sai-engine-switch { min-width:92px; min-height:44px; align-items:center; justify-content:center; padding:8px; border-radius:6px }
+.sai-product-surface .sai-engine-switch__label { font-size:12px }
+.sai-product-surface .sai-settings :is(button, select, input, summary) { min-height:44px; box-sizing:border-box }
+.sai-product-surface .sai-settings :is(input, select) { font-size:16px }
+.sai-product-surface .sai-settings summary { display:flex; align-items:center; cursor:pointer; gap:8px }
+.sai-product-surface .sai-settings summary::before { content:'›'; font-size:18px }
+.sai-product-surface .sai-settings details[open]>summary::before { content:'⌄' }
+.sai-product-surface .sai-engines__now { background:none; border:0; border-left:2px solid var(--sai-hairline-strong); padding:0 0 0 16px; margin:0 0 40px }
+.sai-product-surface .sai-engines__section-head { margin-bottom:18px }
+.sai-product-surface .sai-engines__section-head h2 { font-size:16px; font-weight:550 }
+.sai-product-surface .sai-engines__grid { display:block }
+.sai-product-surface .sai-engine-card { display:grid; grid-template-columns:minmax(0,1fr) auto; border:0; border-top:1px solid var(--sai-hairline); border-radius:0; background:none; margin:0; opacity:1 }
+.sai-product-surface .sai-engine-card__main { display:grid; grid-template-columns:8px minmax(0,1fr) auto; align-items:center; gap:8px 14px; min-width:0; text-align:left; padding:22px 14px 22px 0; background:none; border:0; border-radius:0 }
+.sai-product-surface .sai-engine-card__name { font-size:15px }
+.sai-product-surface .sai-engine-card__model { grid-column:2; grid-row:2; overflow-wrap:anywhere; white-space:normal; color:var(--sai-text-secondary) }
+.sai-product-surface .sai-engine-card__main .sai-engines__pill { grid-column:3; grid-row:1 / span 2; justify-self:end; margin:0; max-width:130px; text-align:center }
+.sai-product-surface .sai-engine-card__foot { background:none; border:0; padding:18px 0 14px 14px; display:flex; flex-direction:column; justify-content:center; max-width:220px; align-items:flex-end }
+.sai-product-surface .sai-engine-card__foot .sai-settings__feedback { min-height:0 }
+.sai-product-surface .sai-engine-card__err { color:var(--sai-sem-critical); font-size:12px; line-height:1.6; margin:8px 0 }
+.sai-product-surface .sai-engines__advanced-root { border-top:1px solid var(--sai-hairline); margin-top:24px; padding-top:12px }
+.sai-product-surface .sai-drawer-backdrop { position:fixed; inset:0; z-index:50; background:rgba(0,0,0,.5) }
+.sai-product-surface .sai-drawer { background:var(--sai-bg); width:min(540px,100%); max-width:100%; height:100dvh; border-left:1px solid var(--sai-hairline-strong); box-shadow:-20px 0 60px rgba(0,0,0,.24) }
+.sai-product-surface .sai-drawer__head { padding:22px 28px; background:none }
+.sai-product-surface .sai-drawer__head h2 { font-size:24px; font-weight:520; letter-spacing:-.03em }
+.sai-product-surface .sai-drawer__close { min-width:44px; font-size:24px; border-radius:6px }
+.sai-product-surface .sai-drawer__body { padding:24px 28px 36px; overflow:auto; overscroll-behavior:contain; scrollbar-gutter:stable; line-height:1.7 }
+.sai-product-surface .sai-drawer__field { margin-top:22px }
+.sai-product-surface .sai-drawer__usage { display:flex; flex-wrap:wrap; gap:8px 16px; align-items:center }
+.sai-product-surface .sai-drawer__usage>:is(.sai-engines__label,.sai-drawer__obs,.sai-engines__track,.sai-drawer__quota-form) { flex-basis:100%; margin:0 }
+.sai-product-surface .sai-drawer__usage>:is(button,a) { display:inline-flex; align-items:center; min-height:44px; padding:0; margin:0 }
+.sai-product-surface .sai-drawer__field input, .sai-product-surface .sai-drawer__field select, .sai-product-surface .sai-picker__trigger { min-height:48px; border-radius:6px; background:var(--sai-surface-2); border-color:var(--sai-hairline-strong) }
+.sai-product-surface .sai-drawer__actions { margin:24px 0; gap:10px }
+.sai-product-surface .sai-drawer__actions button, .sai-product-surface .sai-runtime__action, .sai-product-surface .sai-engines__add { border-radius:6px; border-color:var(--sai-hairline-strong); background:var(--sai-accent-dim); color:var(--sai-accent-soft) }
+.sai-product-surface .sai-drawer__adv dd { overflow-wrap:anywhere; min-width:0 }
+.sai-product-surface .sai-picker__group-label { color:var(--sai-text-secondary) }
+.sai-product-surface .sai-picker__menu { background:var(--sai-bg); max-width:100%; border-color:var(--sai-hairline-strong) }
+.sai-product-surface .sai-picker__row { min-height:44px; flex-wrap:wrap; padding:10px 12px; gap:8px }
+.sai-product-surface .sai-picker__id { overflow-wrap:anywhere; min-width:0 }
+.sai-product-surface .sai-picker__tag { white-space:normal }
+.sai-product-surface .sai-picker__search input { font-size:16px }
+.sai-product-surface .sai-runtime { background:none; padding:24px 0; border:0; border-top:1px solid var(--sai-hairline) }
+.sai-product-surface .sai-runtime__lines { line-height:1.8; font-size:14px }
+.sai-product-surface .sai-runtime__adv { border-top:1px solid var(--sai-hairline); margin-top:28px; padding-top:8px }
+.sai-product-surface .sai-settings--premium.is-sidebar { display:grid; grid-template-columns:180px minmax(0,1fr); gap:40px }
+.sai-product-surface .is-sidebar .sai-settings__nav { display:block; border:0; position:sticky; top:24px; margin:0 }
+.sai-product-surface .is-sidebar .sai-settings__nav-group { display:block }
+@media(max-width:700px) {
+  .sai-product-surface .sai-settings--premium { padding:var(--sai-page-padding) }
+  .sai-product-surface .sai-settings__nav { gap:var(--sai-tab-gap); margin-bottom:var(--sai-tabs-after) }
+  .sai-product-surface .sai-settings__nav-group { gap:0 }
+  .sai-product-surface .sai-settings__nav-link { padding:var(--sai-tab-padding); font-size:var(--sai-tab-font); gap:6px }
+  .sai-product-surface .sai-settings__language { grid-template-columns:minmax(0,1fr); gap:14px }
+  .sai-product-surface .sai-settings__language>.sai-engine-switch, .sai-product-surface .sai-settings__language>.sai-settings__retry, .sai-product-surface .sai-settings__language>.sai-lang { justify-self:start }
+  .sai-product-surface .sai-engine-card { grid-template-columns:minmax(0,1fr) }
+  .sai-product-surface .sai-engine-card__main { padding:20px 0 8px; gap:6px 10px }
+  .sai-product-surface .sai-engine-card__foot { flex-direction:row; flex-wrap:wrap; justify-content:flex-start; align-items:center; padding:0 0 20px 18px; gap:8px; max-width:none }
+  .sai-product-surface .sai-drawer__head { padding:18px 20px }
+  .sai-product-surface .sai-drawer__body { padding:18px 20px 30px }
+  .sai-product-surface .sai-runtime { flex-wrap:wrap; gap:20px }
+  .sai-product-surface .sai-runtime__action { margin-left:0 }
+  .sai-product-surface .sai-settings--premium.is-sidebar { grid-template-columns:1fr; gap:24px }
+  .sai-product-surface .is-sidebar .sai-settings__nav, .sai-product-surface .is-sidebar .sai-settings__nav-group { display:flex }
+}

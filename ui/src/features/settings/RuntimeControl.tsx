@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState, useSyncExternalStore } from 'react'
 import { runtimeStatus } from '../../lib/runtimeApi'
+import { useSettingsCopy } from './settingsCopy'
 import {
   beginReconnect,
   connectionLabel,
@@ -36,6 +37,7 @@ function processTone(process: ProcessState): 'ok' | 'warn' | 'bad' | 'muted' {
 }
 
 export function RuntimeControl({ onUp }: { onUp?: () => void }) {
+  const copy = useSettingsCopy()
   const reach = useReachability()
   const [starting, setStarting] = useState(false)
   const [detail, setDetail] = useState<string | null>(null)
@@ -116,11 +118,11 @@ export function RuntimeControl({ onUp }: { onUp?: () => void }) {
           <ul className="sai-runtime__lines">
             <li className={`is-${procTone}`}>
               <span className={`sai-runtime__mark is-${procTone}`} aria-hidden />
-              {processLabel(reach.process)}
+              {copy(processLabel(reach.process))}
             </li>
             <li className={`is-${connTone}`}>
               <span className={`sai-runtime__mark is-${connTone}`} aria-hidden />
-              {connectionLabel(reach.connection)}
+              {copy(connectionLabel(reach.connection))}
             </li>
           </ul>
         </div>
@@ -131,29 +133,31 @@ export function RuntimeControl({ onUp }: { onUp?: () => void }) {
             className="sai-runtime__action"
             onClick={() => void start(processRunning ? '/__sai/restart' : '/__sai/ensure')}
             disabled={starting}
-            title={processRunning ? '重新讀取金鑰與設定' : undefined}
+            title={processRunning ? copy('重新讀取金鑰與設定') : undefined}
           >
-            {starting
+            {copy(starting
               ? processRunning
                 ? '重啟中…'
                 : '啟動中…'
               : processRunning
                 ? '重新啟動'
-                : '啟動'}
+                : '啟動')}
           </button>
         )}
       </div>
-      {detail && <p className="sai-settings__hint">{detail}</p>}
+      <p className="sai-settings__consequence">{copy('程序與服務連線分開檢查；程序啟動不代表瀏覽器已連線。')}</p>
+      {(devUnavailable || reach.connection === 'DISCONNECTED' || detail) && <p role="alert" className="sai-settings__hint">{detail && copy(detail)} {copy('先檢查 Runtime 程序與連線，再重試目前操作。')}</p>}
+      <button type="button" className="sai-settings__retry" onClick={() => { void checkProcess(); void checkConnection() }}>{copy('重新讀取')}</button>
       <details className="sai-runtime__adv">
-        <summary>進階 · Runtime 診斷</summary>
+        <summary>{copy('進階 · Runtime 診斷')}</summary>
         <dl>
-          <dt>程序</dt>
+          <dt>{copy('程序')}</dt>
           <dd>{reach.process}</dd>
-          <dt>連線</dt>
+          <dt>{copy('連線')}</dt>
           <dd>{reach.connection}</dd>
-          <dt>上次成功連線</dt>
+          <dt>{copy('上次成功連線')}</dt>
           <dd>{reach.lastSuccessAt ? new Date(reach.lastSuccessAt).toLocaleString() : '—'}</dd>
-          <dt>上次連線失敗</dt>
+          <dt>{copy('上次連線失敗')}</dt>
           <dd>{reach.lastFailureAt ? new Date(reach.lastFailureAt).toLocaleString() : '—'}</dd>
         </dl>
       </details>

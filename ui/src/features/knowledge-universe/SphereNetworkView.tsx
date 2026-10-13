@@ -10,8 +10,6 @@ import { SphereCanvas } from './scene/SphereCanvas'
 import { sphereFixture } from './scene/sphereFixture'
 import type { CameraCommand } from './scene/CameraRig'
 import '../../design/tokens.css'
-import '../home/home.css'
-import '../home/homeUx.css'
 import './sphere-network.css'
 
 function supportsGL(){

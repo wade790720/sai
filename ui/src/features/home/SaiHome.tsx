@@ -45,7 +45,6 @@ import { openGlobalSearch } from '../search/openGlobalSearch'
 import { useRuntimeCircuit } from '../runtime/useRuntimeCircuit'
 import type { SaiCoreState } from './coreStateParams'
 import type { StreamMessage } from './types'
-import './homeUx.css'
 
 const PHASE_POLL_MS = 450
 

@@ -1,3 +1,5 @@
+import { useTranslation } from 'react-i18next'
+import { useReducedMotion } from 'framer-motion'
 import { useMemo, useState } from 'react'
 import { useOutletContext } from 'react-router-dom'
 import {
@@ -43,6 +45,8 @@ function asList(value: unknown): string[] {
 }
 
 export function DevelopmentView() {
+  const { t } = useTranslation('docs')
+  const reduced = useReducedMotion()
   const bundle = useOutletContext<DocsBundle>()
   const [filter, setFilter] = useState<Filter>('ALL')
   const [selected, setSelected] = useState<LogEntry | null>(null)
@@ -71,7 +75,7 @@ export function DevelopmentView() {
   return (
     <div className="docs-view">
       <div className="docs-toolbar">
-        <h2>Development</h2>
+        <h1 tabIndex={-1} data-reading-heading>{t('reading.views.development')}</h1>
         <div className="docs-toggle">
           {(['ALL', 'SUCCESS', 'PARTIAL', 'FAILED'] as Filter[]).map((f) => (
             <button key={f} type="button" className={filter === f ? 'is-active' : ''} onClick={() => setFilter(f)}>
@@ -82,14 +86,14 @@ export function DevelopmentView() {
       </div>
 
       {!hasHistory ? (
-        <p className="docs-empty">Not enough history yet.</p>
+        <p className="docs-empty">{t('reading.views.noHistory')}</p>
       ) : (
         <>
           <section className="docs-grid-2">
             <div className="docs-chart">
-              <h3>Results</h3>
+              <h3>{t('reading.views.results')}</h3>
               {chartData.length === 0 ? (
-                <p className="docs-empty">Not enough history yet.</p>
+                <p className="docs-empty">{t('reading.views.noHistory')}</p>
               ) : (
                 <ResponsiveContainer width="100%" height={180}>
                   <BarChart data={chartData}>
@@ -102,13 +106,13 @@ export function DevelopmentView() {
                         border: '1px solid rgba(227,232,235,0.12)',
                       }}
                     />
-                    <Bar dataKey="value" fill="rgba(143,170,165,0.7)" />
+                    <Bar dataKey="value" fill="var(--sai-sem-cognition-soft)" isAnimationActive={!reduced} />
                   </BarChart>
                 </ResponsiveContainer>
               )}
             </div>
             <div className="docs-chart">
-              <h3>Tasks by area</h3>
+              <h3>{t('reading.views.tasksByArea')}</h3>
               <ResponsiveContainer width="100%" height={180}>
                 <BarChart data={byArea}>
                   <CartesianGrid stroke="rgba(227,232,235,0.06)" />
@@ -120,7 +124,7 @@ export function DevelopmentView() {
                       border: '1px solid rgba(227,232,235,0.12)',
                     }}
                   />
-                  <Bar dataKey="value" fill="rgba(168,152,120,0.65)" />
+                  <Bar dataKey="value" fill="var(--sai-sem-cognition-soft)" isAnimationActive={!reduced} />
                 </BarChart>
               </ResponsiveContainer>
             </div>
@@ -150,7 +154,7 @@ export function DevelopmentView() {
                   </p>
                   {asList(selected.changes).length > 0 && (
                     <>
-                      <h4>Changes</h4>
+                      <h4>{t('reading.views.changes')}</h4>
                       <ul>
                         {asList(selected.changes).map((c, i) => (
                           <li key={i}>{c}</li>
@@ -160,7 +164,7 @@ export function DevelopmentView() {
                   )}
                   {asList(selected.verification).length > 0 && (
                     <>
-                      <h4>Verification</h4>
+                      <h4>{t('reading.views.verification')}</h4>
                       <ul>
                         {asList(selected.verification).map((v, i) => (
                           <li key={i}>{v}</li>
@@ -170,7 +174,7 @@ export function DevelopmentView() {
                   )}
                   {asList(selected.failures).length > 0 && (
                     <>
-                      <h4>What failed</h4>
+                      <h4>{t('reading.views.failed')}</h4>
                       <ul>
                         {asList(selected.failures).map((f, i) => (
                           <li key={i}>{f}</li>
@@ -180,7 +184,7 @@ export function DevelopmentView() {
                   )}
                   {asList(selected.lessons).length > 0 && (
                     <>
-                      <h4>Lessons</h4>
+                      <h4>{t('reading.views.lessons')}</h4>
                       <ul>
                         {asList(selected.lessons).map((l, i) => (
                           <li key={i}>{l}</li>
@@ -190,7 +194,7 @@ export function DevelopmentView() {
                   )}
                   {asList(selected.technical_debt).length > 0 && (
                     <>
-                      <h4>Technical debt</h4>
+                      <h4>{t('reading.views.debt')}</h4>
                       <ul>
                         {asList(selected.technical_debt).map((t, i) => (
                           <li key={i}>{t}</li>
@@ -200,14 +204,14 @@ export function DevelopmentView() {
                   )}
                   {selected.next_action && (
                     <>
-                      <h4>Next</h4>
+                      <h4>{t('reading.views.next')}</h4>
                       <p>{selected.next_action}</p>
                     </>
                   )}
-                  <p className="docs-muted">Spec impact: {selected.spec_impact || 'NONE'}</p>
+                  <p className="docs-muted">{t('reading.views.specImpact')}: {selected.spec_impact || 'NONE'}</p>
                 </>
               ) : (
-                <p className="docs-muted">Select a log entry.</p>
+                <p className="docs-muted">{t('reading.views.selectLog')}</p>
               )}
             </aside>
           </div>

@@ -1,6 +1,5 @@
 import { useEffect, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
-import { Activity, ArrowLeft, Cpu, Globe2 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { LanguageSwitcher } from '../../i18n/LanguageSwitcher'
 import {
@@ -12,14 +11,17 @@ import {
 } from '../../lib/runtimeApi'
 import { ProviderControl } from './ProviderControl'
 import { RuntimeControl } from './RuntimeControl'
+import { SaiSurfaceShell } from '../../components/SaiSurfaceShell'
+import { useSettingsCopy } from './settingsCopy'
 import './settings.css'
+import './premium-settings.css'
 
 type SettingsSection = 'general' | 'engines' | 'runtime'
 
 const sections = [
-  { id: 'general', label: 'settings.general', icon: Globe2, group: 'personal' },
-  { id: 'engines', label: 'settings.engines', icon: Cpu, group: 'system' },
-  { id: 'runtime', label: 'settings.runtime', icon: Activity, group: 'system' },
+  { id: 'general', label: 'settings.general' },
+  { id: 'engines', label: 'settings.engines' },
+  { id: 'runtime', label: 'settings.runtime' },
 ] as const
 
 function selectedSection(value: string | null): SettingsSection {
@@ -33,9 +35,11 @@ function selectedSection(value: string | null): SettingsSection {
  */
 function YoutubeTranscriptSetting() {
   const { t } = useTranslation('common')
+  const copy = useSettingsCopy()
   const [on, setOn] = useState<boolean | null>(null)
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState<string | null>(null)
+  const [saved, setSaved] = useState(false)
 
   useEffect(() => {
     runtimeReadNowSettings()
@@ -47,8 +51,10 @@ function YoutubeTranscriptSetting() {
     if (on === null) return
     setBusy(true)
     setErr(null)
+    setSaved(false)
     try {
       setOn((await runtimeSetReadNowSettings(!on)).youtube_model_transcript)
+      setSaved(true)
     } catch {
       setErr(t('settings.youtubeTranscript.saveFailed'))
     } finally {
@@ -61,15 +67,19 @@ function YoutubeTranscriptSetting() {
       <div>
         <h2 id="sai-settings-youtube-title">{t('settings.youtubeTranscript.title')}</h2>
         <p>{t('settings.youtubeTranscript.hint')}</p>
-        <p>{t(on === false ? 'settings.youtubeTranscript.offDetail' : 'settings.youtubeTranscript.onDetail')}</p>
-        {err && <p role="alert">{err}</p>}
+        <p>{on === null ? copy('狀態未知，尚未讀取設定。') : t(on === false ? 'settings.youtubeTranscript.offDetail' : 'settings.youtubeTranscript.onDetail')}</p>
+        <p className="sai-settings__consequence">{copy('若啟用，缺少字幕的影片可能交由模型轉錄，傳送影片內容並產生 API 費用。')}</p>
+        <p role="status" className="sai-settings__feedback">{busy ? copy('儲存中…') : saved && !err ? copy('已儲存') : ''}</p>
+        {err && <p role="alert">{err} {copy('確認 Runtime 連線後重試，尚未確認的變更不會顯示為已儲存。')}</p>}
       </div>
+      {on === null ? <button className="sai-settings__retry" onClick={() => { setErr(null); void runtimeReadNowSettings().then(s => setOn(s.youtube_model_transcript)).catch(() => setErr(t('settings.youtubeTranscript.unavailable'))) }}>{copy('重新讀取')}</button> :
       <button
         type="button"
         className={`sai-engine-switch ${on ? 'is-on' : 'is-off'}`}
         role="switch"
         aria-checked={Boolean(on)}
         aria-labelledby="sai-settings-youtube-title"
+        aria-busy={busy}
         disabled={busy || on === null}
         onClick={() => void toggle()}
       >
@@ -79,7 +89,7 @@ function YoutubeTranscriptSetting() {
         <span className="sai-engine-switch__label">
           {on === null ? '…' : t(on ? 'settings.youtubeTranscript.on' : 'settings.youtubeTranscript.off')}
         </span>
-      </button>
+      </button>}
     </section>
   )
 }
@@ -91,9 +101,11 @@ function YoutubeTranscriptSetting() {
  */
 function WebSearchSetting() {
   const { t } = useTranslation('common')
+  const copy = useSettingsCopy()
   const [st, setSt] = useState<SearchStatus | null>(null)
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState<string | null>(null)
+  const [saved, setSaved] = useState(false)
 
   useEffect(() => {
     runtimeSearchStatus()
@@ -105,8 +117,10 @@ function WebSearchSetting() {
     if (!st) return
     setBusy(true)
     setErr(null)
+    setSaved(false)
     try {
       setSt(await runtimeSetSearchPermission(!st.workspace_allowed))
+      setSaved(true)
     } catch {
       setErr(t('settings.webSearch.saveFailed'))
     } finally {
@@ -140,15 +154,20 @@ function WebSearchSetting() {
           </p>
         )}
         {st?.provider === 'tavily' && <p>{t('settings.webSearch.retentionTavily')}</p>}
-        {blockers.map((b) => <p key={String(b)}>{b}</p>)}
-        {err && <p role="alert">{err}</p>}
+        <p className="sai-settings__consequence">{copy('允許權限不會立即搜尋；每次研究仍需明確選擇。')}</p>
+        {on === null && <p>{copy('狀態未知，尚未讀取設定。')}</p>}
+        {!!blockers.length && <details><summary>{copy('目前可用性')}</summary>{blockers.map((b) => <p key={String(b)}>{b}</p>)}</details>}
+        <p role="status" className="sai-settings__feedback">{busy ? copy('儲存中…') : saved && !err ? copy('已儲存') : ''}</p>
+        {err && <p role="alert">{err} {copy('確認 Runtime 連線後重試，尚未確認的變更不會顯示為已儲存。')}</p>}
       </div>
+      {on === null ? <button className="sai-settings__retry" onClick={() => { setErr(null); void runtimeSearchStatus().then(setSt).catch(() => setErr(t('settings.webSearch.unavailable'))) }}>{copy('重新讀取')}</button> :
       <button
         type="button"
         className={`sai-engine-switch ${on ? 'is-on' : 'is-off'}`}
         role="switch"
         aria-checked={Boolean(on)}
         aria-labelledby="sai-settings-websearch-title"
+        aria-busy={busy}
         disabled={busy || on === null}
         onClick={() => void toggle()}
       >
@@ -158,7 +177,7 @@ function WebSearchSetting() {
         <span className="sai-engine-switch__label">
           {on === null ? '…' : t(on ? 'settings.webSearch.on' : 'settings.webSearch.off')}
         </span>
-      </button>
+      </button>}
     </section>
   )
 }
@@ -172,43 +191,25 @@ export function ProviderKeysPage() {
   const activeSection = sections.find((section) => section.id === active) ?? sections[0]
 
   return (
-    <div className="sai-settings">
+    <SaiSurfaceShell active="settings"><div className={`sai-settings sai-settings--premium sai-surface-layout${params.get('layout') === 'sidebar' ? ' is-sidebar' : ''}`}>
       <aside className="sai-settings__sidebar" aria-label={t('settings.title')}>
-        <Link to="/" className="sai-settings__back">
-          <ArrowLeft size={16} aria-hidden="true" />
-          {t('settings.back')}
-        </Link>
-        <div className="sai-settings__brand">
-          <span className="sai-settings__brand-mark" aria-hidden="true">S</span>
-          <span>{t('settings.title')}</span>
-        </div>
         <nav className="sai-settings__nav" aria-label={t('settings.categories')}>
-          {(['personal', 'system'] as const).map((group) => (
-            <div className="sai-settings__nav-group" key={group}>
-              <p className="sai-settings__nav-heading">{t(`settings.${group}`)}</p>
-              {sections.filter((section) => section.group === group).map((section) => {
-                const Icon = section.icon
-                return (
-                  <Link
-                    key={section.id}
-                    to={`/settings?section=${section.id}`}
-                    className={`sai-settings__nav-link${active === section.id ? ' is-active' : ''}`}
-                    aria-current={active === section.id ? 'page' : undefined}
-                  >
-                    <Icon size={17} strokeWidth={1.8} aria-hidden="true" />
-                    <span>{t(section.label)}</span>
-                  </Link>
-                )
-              })}
-            </div>
+          {sections.map((section) => (
+            <Link
+              key={section.id}
+              to={`/settings?section=${section.id}`}
+              className={`sai-settings__nav-link${active === section.id ? ' is-active' : ''}`}
+              aria-current={active === section.id ? 'page' : undefined}
+            >
+              {t(section.label)}
+            </Link>
           ))}
         </nav>
       </aside>
 
-      <main className="sai-settings__main" id="settings-content">
+      <main className="sai-settings__main" id="sai-product-surface-content" tabIndex={-1}>
         <div className="sai-settings__content">
           <header className="sai-settings__header">
-            <p className="sai-settings__eyebrow">{t('settings.title')}</p>
             <h1>{t(activeSection.label)}</h1>
             <p className="sai-settings__lead">{t(`settings.${active}Lead`)}</p>
           </header>
@@ -231,6 +232,6 @@ export function ProviderKeysPage() {
           )}
         </div>
       </main>
-    </div>
+    </div></SaiSurfaceShell>
   )
 }

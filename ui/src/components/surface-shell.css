@@ -1,0 +1,19 @@
+.sai-product-surface { --sai-accent: var(--sai-sem-cognition-soft); --sai-accent-soft: var(--sai-sem-cognition-soft); --sai-product-surface-1: transparent; --sai-product-surface-2: var(--sai-bg); }
+.sai-product-surface__scroll { flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; scrollbar-gutter: stable; }
+.sai-product-surface__skip { position: fixed; top: 8px; left: 82px; z-index: 100; padding: 12px 16px; background: var(--sai-bg); color: var(--sai-text); transform: translateY(-150%); }
+.sai-product-surface__skip:focus { transform: none; }
+.sai-product-surface :where(a) { text-underline-offset: 4px; }
+.sai-product-surface :where(button, summary, select) { min-height: 44px; }
+.sai-product-surface :where(summary) { cursor: pointer; }
+.sai-product-surface :where(summary, select, textarea, pre, [tabindex]):focus-visible { outline: 2px solid var(--sai-sem-cognition-soft); outline-offset: 3px; }
+.sai-product-surface :where(button, a, summary) { transition: color var(--sai-dur-fast) var(--sai-ease), background-color var(--sai-dur-fast) var(--sai-ease); }
+.sai-product-surface :where(button):active { opacity: .8; }
+.sai-product-surface :where(input, textarea) { caret-color: var(--sai-sem-cognition-soft); }
+@media (max-width: 700px) { .sai-product-surface__scroll { padding-bottom: 72px; } .sai-product-surface__skip { left: 12px; } }
+@media (prefers-reduced-motion: reduce) { .sai-product-surface *, .sai-product-surface *::before, .sai-product-surface *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; } }
+
+/* Docs is the reference for both reading and settings route geometry. */
+.sai-product-surface { --sai-page-width:1160px; --sai-page-padding:26px 40px 56px; --sai-tab-gap:12px; --sai-tab-padding:10px 12px; --sai-tab-font:13px; --sai-tabs-after:38px; --sai-page-title:32px; }
+.sai-product-surface .sai-surface-layout { box-sizing:border-box; width:100%; max-width:var(--sai-page-width); padding:var(--sai-page-padding); margin:0 auto; font-size:15px; line-height:1.7; }
+.sai-product-surface .sai-surface-layout h1 { font-size:var(--sai-page-title); font-weight:500; letter-spacing:-.025em; line-height:1.4; margin:0 0 18px; }
+@media(max-width:700px) { .sai-product-surface { --sai-page-padding:18px 20px 40px; --sai-tab-gap:0px; --sai-tab-padding:10px 6px; --sai-tab-font:12px; --sai-tabs-after:30px; --sai-page-title:28px; } }

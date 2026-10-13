@@ -12,6 +12,7 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import type { RouteState, TrackedUsage } from '../../lib/runtimeApi'
 import { humanStatus, statusTone } from './statusLanguage'
+import { useSettingsCopy } from './settingsCopy'
 import './model-picker.css'
 
 type Tone = 'ok' | 'warn' | 'bad' | 'muted'
@@ -54,6 +55,7 @@ export function ModelPicker({
   onChange: (id: string) => void
   label?: string
 }) {
+  const copy = useSettingsCopy()
   const [open, setOpen] = useState(false)
   const [query, setQuery] = useState('')
   const [active, setActive] = useState(0)
@@ -133,9 +135,9 @@ export function ModelPicker({
         onClick={() => setOpen((o) => !o)}
       >
         <span className={`sai-picker__dot is-${current?.tone ?? 'muted'}`} aria-hidden />
-        <span className="sai-picker__id">{value || '選擇模型'}</span>
+        <span className="sai-picker__id">{value || copy('選擇模型')}</span>
         {current && current.tone !== 'ok' && (
-          <span className={`sai-picker__tag is-${current.tone}`}>{current.label}</span>
+          <span className={`sai-picker__tag is-${current.tone}`}>{copy(current.label)}</span>
         )}
         <svg className="sai-picker__chev" viewBox="0 0 16 16" aria-hidden>
           <path d="M4 6l4 4 4-4" fill="none" stroke="currentColor" strokeWidth="1.5" />
@@ -150,16 +152,16 @@ export function ModelPicker({
               autoFocus
               value={query}
               spellCheck={false}
-              placeholder={`搜尋 ${models.length} 個模型`}
-              aria-label="搜尋模型"
+              placeholder={`${copy('搜尋模型')} · ${models.length}`}
+              aria-label={copy("搜尋模型")}
               onChange={(e) => setQuery(e.target.value)}
             />
           )}
           <div className="sai-picker__list" role="listbox" id={listId} ref={list} aria-label={label}>
             {groups.map((g) => (
-              <div key={g.title} role="group" aria-label={g.title}>
+              <div key={copy(g.title)} role="group" aria-label={copy(g.title)}>
                 <div className="sai-picker__group">
-                  {g.title}
+                  {copy(g.title)}
                   <span>{g.items.length}</span>
                 </div>
                 {g.items.map((m) => {
@@ -178,17 +180,17 @@ export function ModelPicker({
                     >
                       <span className={`sai-picker__dot is-${m.tone}`} aria-hidden />
                       <span className="sai-picker__id">{m.id}</span>
-                      {m.note && <span className="sai-picker__note">{m.note}</span>}
-                      <span className={`sai-picker__tag is-${m.tone}`}>{m.label}</span>
+                      {m.note && <span className="sai-picker__note">{m.note?.replace(/剩 (\d+)%/, (_, n) => `${n}% ${copy('剩餘')}`)}</span>}
+                      <span className={`sai-picker__tag is-${m.tone}`}>{copy(m.label)}</span>
                     </div>
                   )
                 })}
               </div>
             ))}
-            {!flat.length && <div className="sai-picker__empty">沒有符合的模型</div>}
+            {!flat.length && <div className="sai-picker__empty">{copy("沒有符合的模型")}</div>}
           </div>
           <p className="sai-picker__foot">
-            狀態來自 Sai 實際呼叫的紀錄。「尚未檢查」的模型，選取後按「測試連線」確認。
+            {copy("狀態來自 Sai 實際呼叫的紀錄。「尚未檢查」的模型，選取後按「測試連線」確認。")}
           </p>
         </div>
       )}

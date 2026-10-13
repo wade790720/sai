@@ -1,7 +1,8 @@
-import { useState } from 'react'
+import { useReadingChoice } from '../useReadingChoice'
 import { useOutletContext } from 'react-router-dom'
 import type { DocsBundle } from '../types'
 import { StatusBadge } from '../components/StatusBadge'
+import { useTranslation } from 'react-i18next'
 
 type Decision = {
   id: string
@@ -23,17 +24,18 @@ function listDecisions(bundle: DocsBundle): Decision[] {
 }
 
 export function DecisionsView() {
+  const { t } = useTranslation('docs')
   const bundle = useOutletContext<DocsBundle>()
   const list = listDecisions(bundle)
-  const [selected, setSelected] = useState(list[0]?.id ?? '')
+  const [selected, setSelected] = useReadingChoice('decision', list[0]?.id ?? '')
 
   const decision = list.find((d) => d.id === selected)
 
   return (
     <div className="docs-view">
-      <h2>Decisions</h2>
+      <h1 tabIndex={-1} data-reading-heading>{t('reading.decisionsHeading')}</h1>
       {list.length === 0 ? (
-        <p className="docs-empty">No decisions recorded.</p>
+        <p className="docs-empty">{t('reading.emptyDecisions')}</p>
       ) : (
         <div className="docs-grid-2">
           <ul className="docs-list">
@@ -55,25 +57,25 @@ export function DecisionsView() {
                 <StatusBadge status={decision.status} />
                 {decision.context && (
                   <>
-                    <h4>Context</h4>
+                    <h4>{t('reading.context')}</h4>
                     <p>{decision.context}</p>
                   </>
                 )}
                 {decision.decision && (
                   <>
-                    <h4>Decision</h4>
+                    <h4>{t('reading.decision')}</h4>
                     <p>{decision.decision}</p>
                   </>
                 )}
                 {decision.reason && (
                   <>
-                    <h4>Reason</h4>
+                    <h4>{t('reading.reason')}</h4>
                     <p>{decision.reason}</p>
                   </>
                 )}
                 {decision.consequences && (
                   <>
-                    <h4>Consequences</h4>
+                    <h4>{t('reading.consequences')}</h4>
                     <p>
                       {Array.isArray(decision.consequences)
                         ? decision.consequences.join(' ')

@@ -5,7 +5,8 @@
     "initializing": "Initializing Sai map… · Demo",
     "language": "Language",
     "langZh": "中文",
-    "langEn": "EN"
+    "langEn": "EN",
+    "skipMain": "Skip to main content"
   },
   "settings": {
     "title": "Settings",
@@ -79,7 +80,8 @@
     "map": "Map",
     "backToMap": "← Map",
     "backToSai": "← SAI",
-    "architectureZoom": "Architecture Zoom"
+    "architectureZoom": "Architecture Zoom",
+    "main": "Sai navigation"
   },
   "hud": {
     "online": "ONLINE",

@@ -29,9 +29,9 @@
 .sai-home__brand { font-size: 21px; letter-spacing: -0.025em; }
 .sai-home__topbar-right { gap: 10px; }
 .sai-home__icon-btn { width: 44px; height: 44px; flex-shrink: 0; }
-.sai-home__language { border: 0; background: transparent; padding: 0; }
-.sai-home__language button { min-height: 44px; min-width: 44px; padding: 7px 10px; font-size: 12px; letter-spacing: 0; }
-.sai-home__language button.is-active { background: #242335; color: var(--sai-sem-cognition-soft); }
+.sai-home .sai-home__language { border: 0; background: transparent; padding: 0; }
+.sai-home .sai-home__language button { min-height: 44px; min-width: 44px; padding: 7px 10px; font-size: 12px; letter-spacing: 0; }
+.sai-home .sai-home__language button.is-active { background: #242335; color: var(--sai-sem-cognition-soft); }
 
 .sai-presence { pointer-events: none; gap: 12px; }
 .sai-presence > .sai-rc, .sai-presence > .sai-rc__summary { pointer-events: auto; }
@@ -103,7 +103,7 @@
   .sai-home__topbar { height: 60px; flex-basis: 60px; padding: 0 12px; }
   .sai-home__topbar-right { gap: 2px; }
   .sai-home__topbar-left { gap: 4px; }
-  .sai-home__language button { min-height: 44px; padding: 7px 8px; }
+  .sai-home .sai-home__language button { min-height: 44px; padding: 7px 8px; }
   .sai-stage--idle { justify-content: safe center; gap: 22px; padding: 14px 20px 30px; }
   .sai-stage--idle .sai-presence__orb { width: min(230px, 29dvh); height: min(230px, 29dvh); }
   .sai-presence__headline { font-size: 26px; }

@@ -1,8 +1,10 @@
+import { useTranslation } from 'react-i18next'
 import { useMemo, useState } from 'react'
 import { useOutletContext } from 'react-router-dom'
 import type { DocsBundle } from '../types'
 
 export function LearningView() {
+  const { t } = useTranslation('docs')
   const bundle = useOutletContext<DocsBundle>()
   const [selected, setSelected] = useState(0)
 
@@ -19,13 +21,13 @@ export function LearningView() {
 
   return (
     <div className="docs-view">
-      <h2>Learning</h2>
+      <h1 tabIndex={-1} data-reading-heading>{t('reading.views.learning')}</h1>
       {bundle.lessons.length === 0 ? (
-        <p className="docs-empty">Not enough history yet.</p>
+        <p className="docs-empty">{t('reading.views.noHistory')}</p>
       ) : (
         <div className="docs-grid-2">
           <div>
-            <h3>By area</h3>
+            <h3>{t('reading.views.byArea')}</h3>
             <ul className="docs-kv">
               {groups.map(([area, n]) => (
                 <li key={area}>
@@ -34,7 +36,7 @@ export function LearningView() {
                 </li>
               ))}
             </ul>
-            <h3 className="docs-mt">Lessons</h3>
+            <h3 className="docs-mt">{t('reading.views.lessons')}</h3>
             <ul className="docs-list">
               {bundle.lessons.map((l, i) => (
                 <li key={`${l.task_id}-${i}`}>
@@ -49,12 +51,12 @@ export function LearningView() {
           <aside className="docs-panel">
             {lesson && (
               <>
-                <h3>Lesson</h3>
+                <h3>{t('reading.views.lesson')}</h3>
                 <p>{lesson.text}</p>
                 <p className="docs-muted">
-                  Source: {lesson.task_id} · {lesson.result} · {lesson.timestamp?.slice(0, 10)}
+                  {t('reading.views.source')}: {lesson.task_id} · {lesson.result} · {lesson.timestamp?.slice(0, 10)}
                 </p>
-                {lesson.area && <p className="docs-muted">Area: {lesson.area}</p>}
+                {lesson.area && <p className="docs-muted">{t('reading.views.area')}: {lesson.area}</p>}
               </>
             )}
           </aside>

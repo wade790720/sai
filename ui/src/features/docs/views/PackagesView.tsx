@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next'
 import { useMemo, useState } from 'react'
 import { useOutletContext } from 'react-router-dom'
 import type { DocsBundle } from '../types'
@@ -13,6 +14,7 @@ type Pkg = {
 }
 
 export function PackagesView() {
+  const { t } = useTranslation('docs')
   const bundle = useOutletContext<DocsBundle>()
   const [tab, setTab] = useState<'npm' | 'python'>('npm')
 
@@ -31,24 +33,18 @@ export function PackagesView() {
   return (
     <div className="docs-view">
       <div className="docs-toolbar">
-        <h2>External packages</h2>
+        <h1 tabIndex={-1} data-reading-heading>{t('reading.views.packages')}</h1>
         <div className="docs-toggle">
-          <button type="button" className={tab === 'npm' ? 'is-active' : ''} onClick={() => setTab('npm')}>
-            UI (npm)
-          </button>
-          <button type="button" className={tab === 'python' ? 'is-active' : ''} onClick={() => setTab('python')}>
-            Core (Python)
-          </button>
+          <button type="button" className={tab === 'npm' ? 'is-active' : ''} onClick={() => setTab('npm')}>{t('reading.views.npm')}</button>
+          <button type="button" className={tab === 'python' ? 'is-active' : ''} onClick={() => setTab('python')}>{t('reading.views.python')}</button>
         </div>
       </div>
-      <p className="docs-muted">
-        Inventory derived from package.json / pyproject or requirements at bundle build time. Not a lockfile audit.
-      </p>
+      <p className="docs-muted">{t('reading.views.packageHint')}</p>
       {list.length === 0 ? (
-        <p className="docs-empty">No package inventory in bundle yet. Rebuild docs bundle.</p>
+        <p className="docs-empty">{t('reading.views.noPackages')}</p>
       ) : (
         <>
-          <h3>Direct ({grouped.direct.length})</h3>
+          <h3>{t('reading.views.direct')} ({grouped.direct.length})</h3>
           <ul className="docs-packages">
             {grouped.direct.map((p) => (
               <li key={p.name}>
@@ -60,7 +56,7 @@ export function PackagesView() {
           </ul>
           {grouped.optional.length > 0 && (
             <>
-              <h3 className="docs-mt">Dev / optional ({grouped.optional.length})</h3>
+              <h3 className="docs-mt">{t('reading.views.optional')} ({grouped.optional.length})</h3>
               <ul className="docs-packages">
                 {grouped.optional.map((p) => (
                   <li key={p.name}>
