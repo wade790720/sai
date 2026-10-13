@@ -145,20 +145,22 @@ def test_same_object_id_in_two_scopes_is_independent():
     assert a.scope.id != b.scope.id
 
 
-def test_export_knowledge_ui_preserves_scope():
+def test_export_knowledge_ui_preserves_scope(tmp_path, monkeypatch):
+    import importlib.util
     import json
-    import subprocess
-    import sys
 
-    result = subprocess.run(
-        [sys.executable, str(ROOT / "scripts" / "export_knowledge_ui.py")],
-        cwd=str(ROOT),
-        capture_output=True,
-        text=True,
-        check=False,
-    )
-    assert result.returncode == 0, result.stderr
-    out = ROOT / "ui" / "src" / "generated" / "knowledge.bundle.json"
+    # TEST-ISOLATION-003: export into tmp, never over the working generated
+    # bundle (a subprocess run rewrote its generated_at on every suite run).
+    working = ROOT / "ui" / "src" / "generated" / "knowledge.bundle.json"
+    before = working.read_bytes()
+    spec = importlib.util.spec_from_file_location("knowledge_ui_export_scope", ROOT / "scripts" / "export_knowledge_ui.py")
+    assert spec and spec.loader
+    exporter = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(exporter)
+    out = tmp_path / "knowledge.bundle.json"
+    monkeypatch.setattr(exporter, "OUT", out)
+    assert exporter.main() == 0
+    assert working.read_bytes() == before
     data = json.loads(out.read_text(encoding="utf-8"))
     scope = data["bundle"]["scope"]
     assert scope["kind"] == "workspace"

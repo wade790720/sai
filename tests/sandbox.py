@@ -78,6 +78,8 @@ def real_roots() -> list[str]:
     for r in roots:
         for rel in ("data", ".env", ".env.local", "config"):
             out.add(canonical(Path(r) / rel))
+    # TEST-ISOLATION-003: generated UI bundles are working files; tests export to tmp.
+    out.add(canonical(REPO / "ui" / "src" / "generated"))
     return sorted(out)
 
 

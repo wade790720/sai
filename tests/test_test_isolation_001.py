@@ -231,6 +231,9 @@ def test_20_read_only_access_to_real_data_cannot_mutate() -> None:
             pass
     with SANDBOX.expect("protected real data"):
         os.replace(REPO / "config" / "models.yaml", REPO / "config" / "models.yaml")
+    with SANDBOX.expect("protected real data"):  # TEST-ISOLATION-003
+        with open(REPO / "ui" / "src" / "generated" / "knowledge.bundle.json", "a"):
+            pass
 
 
 def test_violation_is_not_swallowable_by_except_exception() -> None:
