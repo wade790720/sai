@@ -38,7 +38,6 @@ from sai.cognition.source import SourceEnvelope, SourceEnvelopeError, SourceProv
 from sai.cognition.universe import (
     DEFAULT_OWNER_ID,
     DEFAULT_UNIVERSE_ID,
-    SEED_GALAXIES,
     Galaxy,
     GalaxyStatus,
     PersonalUniverse,
@@ -72,7 +71,6 @@ __all__ = [
     "KnowledgeCandidateStore",
     "PersonalUniverse",
     "ProvenanceOrigin",
-    "SEED_GALAXIES",
     "SourceEnvelope",
     "SourceEnvelopeError",
     "SourceProvider",

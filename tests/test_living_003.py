@@ -894,8 +894,7 @@ def test_au_growth_does_not_create_galaxies(tmp_path: Path) -> None:
     svc.run(conversation("interest rates and valuation"))
 
     universe = svc.universe()
-    assert [g.label for g in universe.galaxies] == ["Marketing", "Psychology", "Anthropology"]
-    assert all(g.status.value == "SEED" for g in universe.galaxies)
+    assert universe.galaxies == []  # KNOWLEDGE-SEED-001: nothing ships, and growth mints none
 
     # The extractor is not even offered the vocabulary.
     assert "galaxy" not in extraction_system_prompt().lower()

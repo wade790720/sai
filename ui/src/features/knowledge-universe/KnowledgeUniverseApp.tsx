@@ -1,8 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
-import { Network } from 'lucide-react'
-import knowledgePayload from '../../generated/knowledge.bundle.json'
 import {
   buildScene,
   enterGalaxy,
@@ -12,6 +10,7 @@ import {
   initialNav,
   validateLayoutAgainstBundle,
 } from './adapter/buildScene'
+import { EMPTY_KNOWLEDGE_PAYLOAD } from './adapter/emptyPayload'
 import { canEnterId } from './adapter/epistemics'
 import { mergeRuntimeNodes } from './adapter/mergeRuntime'
 import type { KnowledgeExportPayload, KnowledgeNavState } from './adapter/types'
@@ -30,7 +29,8 @@ import { displayKnowledgeName } from '../../i18n/knowledgeDisplay'
 import './knowledge-universe.css'
 import { SphereNetworkView } from './SphereNetworkView'
 
-const payload = knowledgePayload as KnowledgeExportPayload
+// KNOWLEDGE-SEED-001: no curated prototype content ships; the scene grows from runtime Knowledge only.
+const payload: KnowledgeExportPayload = EMPTY_KNOWLEDGE_PAYLOAD
 
 function isTextEditingTarget(el: EventTarget | null): boolean {
   if (!(el instanceof HTMLElement)) return false
@@ -252,13 +252,11 @@ export function KnowledgeUniverseApp() {
           {/* At Concept depth the breadcrumb already names the concept and the
               hero states it properly — a second h1 here was duplicate chrome. */}
           {!atConcept && <h1>{sceneTitle}</h1>}
-          <p className="ku-dataset-notice" data-testid="knowledge-dataset-notice">{t('dataset.prototypeNotice')}</p>
         </div>
 
         {/* Secondary chrome recedes: search stays quiet, provenance/legend
             detail lives behind one disclosure instead of five chips. */}
         <div className="ku-header__meta">
-          <Link className="ku-explorer-entry" data-testid="explorer-demo-entry" to="/knowledge?concept=concept.scarcity&explorer=demo"><Network size={16} aria-hidden />{t('explorer.demoEntry')}</Link>
           <button type="button" className="ku-search__input" onClick={openGlobalSearch} title={t('common:search.title')}>
             ⌕ {t('common:search.title')} <kbd>Ctrl/⌘ K</kbd>
           </button>

@@ -1,6 +1,6 @@
 {
   "last_updated": "2026-10-13T22:35:21+08:00",
-  "spec_version": "0.3",
+  "spec_version": "0.4",
   "phase": "Sai v0.1 — LIVING UNIVERSE v0.1. Mode: REAL-USAGE / CONTROLLED EXPANSION. LIVING-001 established the Personal Universe and a six-verb cognitive plane; LIVING-002A/002C connected Notion, YouTube and NotebookLM as sources, each ending at STAGING with honest provenance; LIVING-003 connects both ends. Sai now proposes Knowledge Candidates from completed conversations and from sources a human activated, writes them only through the plane, counts only what was actually written, recalls them in their own clearly-unconfirmed prompt block, and shows them in a live Personal Universe with human confirm/reject. KNOWLEDGE-TRUST-001 separated retrieval relevance from epistemic authority so stored/retrieved/confirmed/cited material is never phrased as more true than its actual metadata supports. WORLD-001A gave the runtime a fourth turn-level category (SELF, alongside KNOWLEDGE/DOMAIN_SIGNAL/TRANSIENT), extending the existing Personal Context store with a governed lifecycle and a new lightweight, non-promoting Domain Signal store, laying the semantic foundation batch-6's future Self Model would build on without itself being that Self Model. WORLD-001B turns those Domain Signals into a conservative, user-specific, PROVISIONAL-only DomainCandidate layer — still not a Galaxy, still not placed anywhere in the 3D Universe, still not auto-confirmed. WORLD-001C connects Self + Domain Candidates + Knowledge + external-source-grown Knowledge into one many-to-many graph (DomainPlacement) and a minimal, explicitly-provisional 3D projection — still not a Galaxy, still no auto-confirm, still off by default for real user data. WORLD-001D turns that backend into a governable product experience (confirm/reject/rename/attach/detach, all human-only, all stable-id-preserving) and, in the same pass, fixed a real user-reported scroll-stuck bug on /knowledge that predated this ticket. WORLD-001E is the WORLD-001 LIVE PASS release gate: world.enabled is now ON for the real user's workspace.local-default (config/sai.yaml), following a real-user pre-enable audit, a real bug fix (Domain Signals/Candidates/Placements were never actually persisted by the live server — see personal-world-live-enablement), the REQUIRED rename/alias regression fix, a real existing-context anti-duplication mechanism for Self/Domain extraction, a real mobile-viewport CSS overflow fix, and a new read-only GET /v1/world/debug diagnostic snapshot. WORLD-001E.1 closed a blocking dependency of that gate: a governed 重置 Personal World reset/snapshot/restore action (sai/runtime/world_reset.py; see personal-world-reset-recovery), letting the user safely restart Self/Domain formation without touching Knowledge/Sources/chat/config, found and fixed a real cross-store persist=False safety hazard along the way. WORLD-001E.2 closed the other blocking dependency: growth+world+domain formation/placement are no longer synchronous inside /v1/chat — a durable CognitionJob (sai/runtime/cognition_job.py) processed by a background CognitionWorker (sai/runtime/cognition_worker.py) now runs them after the answer is already back with the user (see personal-world-cognition-pipeline). Real measured result: answer latency dropped from ~40s median (the old fully-synchronous turn) to ~19s median (just the chat reply's own provider call) under the same degraded qwen-fallback conditions. WORLD-001 is Done/SUCCESS as Personal World FOUNDATION — batch-6's full layered Self Model (OBSERVED/DECLARED/ASPIRATIONAL) remains planned and is NOT this. Sai may evolve its cognitive state; it still has NO capability that reaches code, git, prompts, provider configuration, policy or deployment. Google Drive remains deferred.",
   "label": "IMPLEMENTATION STATE (not live runtime telemetry)",
   "status_vocabulary": {
@@ -468,12 +468,14 @@
           "Two seed Claim/Evidence attribution inconsistencies disclosed; mismatches excluded from support",
           "Physical mobile Safari keyboard/browser chrome not tested"
         ]
-      }
+      },
+      "seed_removal_2026_10_14": "KNOWLEDGE-SEED-001 / ADR-058 (SPEC v0.4): /knowledge and global search no longer load the K-002 prototype bundle. The scene starts empty, grows from runtime Knowledge (mergeRuntime), and shows an honest empty state (zh-TW/en). PersonalUniverse ships no galaxies; Marketing/Psychology/Anthropology live only in tests/prototype_galaxies.py and the tracked example bundle used by tests. Audit: real data had 0 references to the seeds; no record was deleted or migrated. ?network=mock (SAI-UX-006 generic MOCK) unchanged."
     },
     "personal-universe": {
       "status": "verified",
       "maturity": "IMPLEMENTED",
-      "note": "LIVING-001. sai/cognition/universe.py. Canonical top-level container; Marketing/Psychology/Anthropology become seed galaxies inside it instead of the only valid top-level domains (they previously existed only as hardcoded synthetic_domains in scripts/export_knowledge_ui.py). Identity triple owner_id/workspace_id/universe_id; universe_id is DERIVED from workspace_id, never stored, so no migration and no backfill were needed. Reuses the existing DEFAULT_WORKSPACE_ID."
+      "note": "LIVING-001. sai/cognition/universe.py. Canonical top-level container; Marketing/Psychology/Anthropology become seed galaxies inside it instead of the only valid top-level domains (they previously existed only as hardcoded synthetic_domains in scripts/export_knowledge_ui.py). Identity triple owner_id/workspace_id/universe_id; universe_id is DERIVED from workspace_id, never stored, so no migration and no backfill were needed. Reuses the existing DEFAULT_WORKSPACE_ID.",
+      "superseded_2026_10_14": "ADR-058 / SPEC v0.4: no galaxy ships any more; the Universe starts empty and the K-002 seed galaxies are test fixtures only (tests/prototype_galaxies.py). The note above is the LIVING-001 history."
     },
     "cognitive-plane": {
       "status": "verified",
@@ -965,7 +967,8 @@
         "archive": "C:/Users/Wade_TPE/Documents/Sai-QA-Archive/2026-10-13/docs/reports/** (950 raw QA files recovered from stash; outside the repo; manifest-sha256.json)"
       },
       "snapshot_scope": "Statuses as of the SAI-BOARD-CLOSEOUT-001 full-board query (2026-10-13). Later tickets change the board; TEST-ISOLATION-003, SEC-HTTP-BASELINE-001 and DOCS-STATE-SYNC-001 were in Review afterwards. This ledger is not live telemetry."
-    }
+    },
+    "dev_server": "RUNTIME-RESTORE-001 (2026-10-14): open Sai at http://localhost:5173 via `npm run dev` (Vite binds [::1]; the plugin starts the real runtime on 127.0.0.1:8787). server.strictPort is true: the runtime CORS allows only :5173, so a busy port now stops Vite instead of silently serving the UI on another port where every API call fails."
   },
   "models": {
     "status": "partial",

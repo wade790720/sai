@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router-dom'
-import knowledgePayload from '../../generated/knowledge.bundle.json'
 import { runtimeUniverse, type KnowledgeCandidate } from '../../lib/runtimeApi'
 import { candidateLabel, candidateNames } from '../knowledge-universe/candidateReview'
 import './global-search.css'
@@ -23,7 +22,7 @@ export function GlobalSearchDialog({ onClose }: { onClose: () => void }) {
     let mounted = true
     void runtimeUniverse().then((view) => {
       if (mounted) setCandidates(view.candidates.filter((candidate) => candidate.governable !== false && candidate.status !== 'REJECTED'))
-    }).catch(() => { /* Offline search still has pages and bundled knowledge. */ })
+    }).catch(() => { /* Offline search still has pages. */ })
     return () => {
       mounted = false
       previous?.focus()
@@ -41,28 +40,15 @@ export function GlobalSearchDialog({ onClose }: { onClose: () => void }) {
     const q = query.trim().toLocaleLowerCase()
     if (!q) return pages
     const names = candidateNames(candidates)
-    const conceptHits: Hit[] = knowledgePayload.bundle.concepts.map((concept) => ({
-      key: `concept:${concept.id}`,
-      label: concept.canonical_name,
-      kind: 'concept',
-      path: `/knowledge?concept=${encodeURIComponent(concept.id)}`,
-    }))
-    const claimHits: Hit[] = knowledgePayload.bundle.claims.flatMap((claim) => {
-      const ref = claim.subject_ref || claim.object_ref
-      return ref?.startsWith('concept.') && claim.statement ? [{
-        key: `claim:${claim.id}`,
-        label: claim.statement,
-        kind: 'claim' as const,
-        path: `/knowledge?concept=${encodeURIComponent(ref)}`,
-      }] : []
-    })
+    // KNOWLEDGE-SEED-001: search covers the Owner's runtime Knowledge only;
+    // the K-002 prototype bundle is a test fixture and is not indexed.
     const candidateHits: Hit[] = candidates.map((candidate) => ({
       key: `candidate:${candidate.id}`,
       label: candidateLabel(candidate, names, i18n.language.startsWith('en')),
       kind: 'candidate',
       path: `/knowledge?candidate=${encodeURIComponent(candidate.id)}`,
     }))
-    return [...pages, ...conceptHits, ...claimHits, ...candidateHits]
+    return [...pages, ...candidateHits]
       .filter((hit) => hit.label.toLocaleLowerCase().includes(q))
       .slice(0, 20)
   }, [query, candidates, i18n.language, t])
