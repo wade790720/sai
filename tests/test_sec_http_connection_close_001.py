@@ -1,0 +1,289 @@
+"""SEC-HTTP-CONNECTION-CLOSE-001 — a response that declares `Connection: close`
+ends the connection: no later pipelined request is parsed or dispatched.
+
+Root cause (before the fix): the stdlib `send_error` (501 unsupported method,
+400/505 bad request line, 414/431 oversize line/headers) sends
+`Connection: close` and sets `close_connection = True`. Sai's
+`handle_one_request` then re-decided keep-alive from the request's body
+boundary alone, and with no body (no Content-Length, or 0) it set
+`close_connection = False` again. The next buffered request ran.
+
+Dispatch is counted at the `do_*` entry (route + handler); persistence by a
+Personal Context marker an inner pipelined POST would create.
+"""
+
+from __future__ import annotations
+
+import io
+import json
+import re
+import socket
+import threading
+import time
+from pathlib import Path
+from typing import Any, Optional
+
+import pytest
+
+from sai.runtime import server as server_module
+from tests.test_audit_corr_001 import _build_core, _dirs, _serve
+
+MARKER = "CONNCLOSE001_MARKER"
+_STATUS = re.compile(rb"HTTP/1\.[01] (\d{3}) ")
+_GET = b"GET /v1/events?limit=1 HTTP/1.1\r\nHost: 127.0.0.1\r\n\r\n"
+
+
+def _inner_post() -> bytes:
+    body = json.dumps({"title": MARKER, "content": "pipelined"}).encode()
+    return (
+        b"POST /v1/context HTTP/1.1\r\nHost: 127.0.0.1\r\n"
+        b"Origin: http://localhost:5173\r\nContent-Type: application/json\r\n"
+        b"Content-Length: " + str(len(body)).encode() + b"\r\n\r\n" + body
+    )
+
+
+def _marker_count(core) -> int:
+    return sum(1 for i in core.personal_context.list_active() if getattr(i, "title", None) == MARKER)
+
+
+@pytest.fixture()
+def wire(monkeypatch) -> list[list[tuple[str, Any]]]:
+    """Server-side truth, one event list per accepted connection.
+
+    Events: ("code", status) for every status line written, ("dispatch",
+    "do_X path") for every routed request, ("closed", None) when the
+    handler's connection loop ends. Observed inside the server because on
+    this host a local filtering proxy (AdGuard) rewrites loopback traffic
+    from python.exe, so client-side bytes are not evidence.
+    """
+    conns: list[list[tuple[str, Any]]] = []
+    handler = server_module.SaiRuntimeHandler
+    original_handle = handler.handle
+    original_status = handler.send_response_only
+
+    def handle(self) -> None:
+        self._wire = []
+        conns.append(self._wire)
+        try:
+            original_handle(self)
+        finally:
+            self._wire.append(("closed", None))
+
+    def send_response_only(self, code, message=None) -> None:
+        self._wire.append(("code", int(code)))
+        original_status(self, code, message)
+
+    monkeypatch.setattr(handler, "handle", handle)
+    monkeypatch.setattr(handler, "send_response_only", send_response_only)
+    for name in ("do_GET", "do_POST", "do_PATCH", "do_DELETE", "do_OPTIONS"):
+        original = getattr(handler, name)
+
+        def wrapped(self, _original=original, _name=name) -> None:
+            self._wire.append(("dispatch", f"{_name} {self.path}"))
+            _original(self)
+
+        monkeypatch.setattr(handler, name, wrapped)
+    return conns
+
+
+def _dispatches(conns) -> list[str]:
+    return [v for events in conns for k, v in events if k == "dispatch"]
+
+
+@pytest.fixture()
+def server(tmp_path: Path):
+    httpd, core, _ = _serve(tmp_path)
+    yield core, httpd.server_address[1]
+    httpd.shutdown()
+
+
+def _tcp(port: int, raw: bytes, conns, *, hold: float = 1.5) -> list[list[tuple[str, Any]]]:
+    """Send raw bytes on one socket; snapshot the server log while it is open."""
+    with socket.create_connection(("127.0.0.1", port), timeout=5) as s:
+        s.sendall(raw)
+        s.settimeout(0.1)
+        deadline = time.monotonic() + hold
+        while time.monotonic() < deadline:
+            try:
+                if not s.recv(65536):
+                    break
+            except (TimeoutError, socket.timeout):
+                pass
+            except OSError:
+                break
+        time.sleep(0.1)
+        return [list(events) for events in conns]
+
+
+class _Sock:
+    def __init__(self, raw: bytes) -> None:
+        self._in = io.BytesIO(raw)
+        self.out = io.BytesIO()
+
+    def makefile(self, mode: str, *args: Any, **kwargs: Any):
+        return self._in if "r" in mode else self.out
+
+    def sendall(self, data: bytes) -> None:
+        self.out.write(data)
+
+    def gettimeout(self) -> Optional[float]:
+        return None
+
+    def settimeout(self, value: Optional[float]) -> None:
+        pass
+
+
+def _in_memory(monkeypatch, tmp_path: Path, raw: bytes):
+    core, _ = _build_core(_dirs(tmp_path))
+    monkeypatch.setattr(server_module, "_CORE", core)
+    sock = _Sock(raw)
+    done = threading.Event()
+
+    def run() -> None:
+        server_module.SaiRuntimeHandler(sock, ("127.0.0.1", 50000), None)
+        done.set()
+
+    threading.Thread(target=run, daemon=True).start()
+    assert done.wait(5.0), "handler did not return"
+    return core, sock.out.getvalue()
+
+
+def _codes(data: bytes) -> list[int]:
+    return [int(m.group(1)) for m in _STATUS.finditer(data)]
+
+
+def _closing_conn(conns, code: int) -> list[tuple[str, Any]]:
+    hits = [events for events in conns if ("code", code) in events]
+    assert len(hits) == 1, f"expected one connection that sent {code}: {conns}"
+    return hits[0]
+
+
+# First requests whose response is a stdlib send_error with Connection: close.
+CLOSING_FIRST = {
+    "501_content_length_0": b"PUT /v1/events HTTP/1.1\r\nHost: 127.0.0.1\r\nContent-Length: 0\r\n\r\n",
+    "501_no_content_length": b"PUT /v1/events HTTP/1.1\r\nHost: 127.0.0.1\r\n\r\n",
+    "501_head": b"HEAD /v1/events HTTP/1.1\r\nHost: 127.0.0.1\r\n\r\n",
+    "400_bad_version": b"GET /v1/events HTTP/x\r\nHost: 127.0.0.1\r\n\r\n",
+    "505_http2": b"GET /v1/events HTTP/2.0\r\nHost: 127.0.0.1\r\n\r\n",
+    "431_header_line_too_long": b"GET /v1/events HTTP/1.1\r\nX-Big: " + b"a" * 70000 + b"\r\n\r\n",
+}
+EXPECTED_CODE = {"501_content_length_0": 501, "501_no_content_length": 501, "501_head": 501,
+                 "400_bad_version": 400, "505_http2": 505, "431_header_line_too_long": 431}
+
+
+@pytest.mark.parametrize("name", sorted(CLOSING_FIRST))
+def test_tcp_close_declared_then_pipelined_get_not_dispatched(server, wire, name) -> None:
+    _, port = server
+    conns = _tcp(port, CLOSING_FIRST[name] + _GET, wire)
+    events = _closing_conn(conns, EXPECTED_CODE[name])
+    assert events == [("code", EXPECTED_CODE[name]), ("closed", None)], f"{name}: {events}"
+    assert _dispatches(conns) == [], f"{name}: dispatched after Connection: close: {conns}"
+
+
+@pytest.mark.parametrize("name", ["501_content_length_0", "501_no_content_length"])
+def test_tcp_close_declared_then_pipelined_post_no_side_effect(server, wire, name) -> None:
+    core, port = server
+    conns = _tcp(port, CLOSING_FIRST[name] + _inner_post(), wire)
+    assert _closing_conn(conns, 501) == [("code", 501), ("closed", None)]
+    assert _dispatches(conns) == []
+    assert _marker_count(core) == 0, f"{name}: pipelined POST persisted"
+
+
+@pytest.mark.parametrize("name", sorted(CLOSING_FIRST))
+def test_in_memory_close_declared_then_pipelined_requests(monkeypatch, tmp_path, wire, name) -> None:
+    core, out = _in_memory(monkeypatch, tmp_path, CLOSING_FIRST[name] + _GET + _inner_post())
+    assert wire == [[("code", EXPECTED_CODE[name]), ("closed", None)]], wire
+    if EXPECTED_CODE[name] in (501, 431):  # 400/505 on the request line reply HTTP/0.9-style: no status line
+        assert _codes(out) == [EXPECTED_CODE[name]]
+        assert b"Connection: close" in out.split(b"\r\n\r\n", 1)[0]
+    assert _marker_count(core) == 0
+
+
+_BAD_LINE = b"GET /v1/events HTTP/x\r\n\r\n"
+
+
+def test_in_memory_stale_headers_do_not_reopen_after_bad_request_line(monkeypatch, tmp_path, wire) -> None:
+    """A keep-alive GET, then a malformed line (400; its headers are never
+    parsed, so the handler still holds the previous request's), then a GET.
+    In-memory only: over TCP on this host the local proxy answers a
+    malformed request line itself and never forwards it."""
+    _in_memory(monkeypatch, tmp_path, _GET + _BAD_LINE + _GET)
+    get = ("dispatch", "do_GET /v1/events?limit=1")
+    assert wire == [[get, ("code", 200), ("code", 400), ("closed", None)]], wire
+
+
+def test_in_memory_uri_too_long_after_keepalive_does_not_desync(monkeypatch, tmp_path, wire) -> None:
+    """414 reads only the first 65537 bytes of the line. If the socket stayed
+    open, the rest of that line would be parsed as a new request line."""
+    long_line = b"GET /" + b"a" * 70000 + b" HTTP/1.1\r\nHost: 127.0.0.1\r\n\r\n"
+    _in_memory(monkeypatch, tmp_path, _GET + long_line + _GET)
+    get = ("dispatch", "do_GET /v1/events?limit=1")
+    assert wire == [[get, ("code", 200), ("code", 414), ("closed", None)]], wire
+
+
+def test_tcp_mixed_pipeline_stops_at_close(server, wire) -> None:
+    core, port = server
+    raw = _GET + _GET + CLOSING_FIRST["501_no_content_length"] + _GET + _inner_post()
+    conns = _tcp(port, raw, wire)
+    events = _closing_conn(conns, 501)
+    assert events[-2:] == [("code", 501), ("closed", None)], events
+    assert len(_dispatches(conns)) == 2, conns
+    assert _marker_count(core) == 0
+
+
+def test_in_memory_mixed_pipeline_stops_at_close(monkeypatch, tmp_path, wire) -> None:
+    raw = _GET + _GET + CLOSING_FIRST["501_content_length_0"] + _GET + _inner_post()
+    core, _ = _in_memory(monkeypatch, tmp_path, raw)
+    get = ("dispatch", "do_GET /v1/events?limit=1")
+    assert wire == [[get, ("code", 200), get, ("code", 200), ("code", 501), ("closed", None)]], wire
+    assert _marker_count(core) == 0
+
+
+# -- Unchanged behaviour ------------------------------------------------------
+
+
+def test_tcp_legit_keepalive_pipeline(server, wire) -> None:
+    core, port = server
+    conns = _tcp(port, _GET + _inner_post() + _GET, wire)
+    assert len(_dispatches(conns)) == 3, conns
+    assert _marker_count(core) == 1
+    assert all(("closed", None) not in events for events in conns), f"keep-alive closed: {conns}"
+
+
+def test_in_memory_legit_pipeline(monkeypatch, tmp_path, wire) -> None:
+    core, out = _in_memory(monkeypatch, tmp_path, _GET + _inner_post() + _GET)
+    assert _codes(out) in ([200, 200, 200], [200, 201, 200]), _codes(out)
+    assert out.count(b"Connection: keep-alive") == 3
+    assert len(_dispatches(wire)) == 3 and _marker_count(core) == 1
+
+
+def test_in_memory_blank_line_between_requests_still_tolerated(monkeypatch, tmp_path, wire) -> None:
+    """A bare CRLF between pipelined requests sends nothing and closes nothing."""
+    _, out = _in_memory(monkeypatch, tmp_path, _GET + b"\r\n" + _GET)
+    assert _codes(out) == [200, 200]
+    assert len(_dispatches(wire)) == 2
+
+
+def test_in_memory_client_connection_close_honored(monkeypatch, tmp_path, wire) -> None:
+    first = b"GET /v1/events?limit=1 HTTP/1.1\r\nHost: 127.0.0.1\r\nConnection: close\r\n\r\n"
+    _, out = _in_memory(monkeypatch, tmp_path, first + _GET)
+    assert _codes(out) == [200] and len(_dispatches(wire)) == 1
+
+
+def test_tcp_incomplete_body_then_eof_no_side_effect(server, wire) -> None:
+    core, port = server
+    head = (b"POST /v1/context HTTP/1.1\r\nHost: 127.0.0.1\r\n"
+            b"Origin: http://localhost:5173\r\nContent-Type: application/json\r\n"
+            b"Content-Length: 200\r\n\r\n{\"title\": \"" + MARKER.encode())
+    with socket.create_connection(("127.0.0.1", port), timeout=5) as s:
+        s.sendall(head)
+        s.shutdown(socket.SHUT_WR)
+        s.settimeout(5)
+        try:
+            while s.recv(65536):
+                pass
+        except OSError:
+            pass
+    time.sleep(0.2)
+    assert _marker_count(core) == 0
+    assert _dispatches(wire) == ["do_POST /v1/context"], wire
