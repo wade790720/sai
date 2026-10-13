@@ -1,0 +1,223 @@
+#!/usr/bin/env python3
+"""Verify structured references and supersession claims in the append-only logs.
+
+  python scripts/verify_log_corrections.py              # working tree
+  python scripts/verify_log_corrections.py --rev HEAD   # Git blobs
+
+A structured reference is a `verification` item that names a log row. It must carry
+file, row, task_id, timestamp, sha256 and hash_method, all matching the referenced
+row; sha256 is taken over the row's line bytes without the line terminator (the
+Git blob content; a CRLF checkout's CR is part of the terminator).
+
+Supersession never exempts a whole entry. A claim (role `supersedes_metadata_of`)
+is accepted only if the claiming entry is itself clean, the target identity is
+exact, history runs forward, and no self-reference or cycle exists. Even then it
+clears only the defects that a declaration names for that exact claiming row.
+Every other finding stays BLOCKING. Exit 1 when anything is blocking.
+"""
+
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import re
+import subprocess
+from datetime import datetime
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+FILES = ("docs/source/LOG.jsonl", "data/dev/executions.jsonl")
+REQUIRED = ("file", "row", "task_id", "timestamp", "sha256", "hash_method")
+METHOD = "sha256 of git blob line bytes, line feed excluded, no JSON re-serialization"
+SUPERSEDES = "supersedes_metadata_of"
+
+# Corrections declared by records written before a machine-readable declaration
+# field existed. Keyed by sha256 of the claiming row's exact bytes, so a forged or
+# edited record cannot use them. Source: that row's own `changes` text.
+DECLARATIONS = {
+    # DOCS-STATE-SYNC-001-FIX02C (LOG row 191 / executions row 154): "Adds the missing
+    # timestamp ... to the references of LOG row 189 / executions row 152".
+    "e5dcd5860c13db4ceb4b38bad2667ba2f81781ac58653b7746f4fc13de750947": {
+        "target": ("DOCS-STATE-SYNC-001-FIX02B", "2026-10-13T23:24:33+08:00"),
+        "corrects": {("docs/source/LOG.jsonl", 189, "timestamp"), ("data/dev/executions.jsonl", 152, "timestamp")},
+    },
+}
+
+
+def sha(b: bytes) -> str:
+    return hashlib.sha256(b).hexdigest()
+
+
+def load_tree(root: Path = ROOT) -> dict[str, list[bytes]]:
+    out = {}
+    for p in FILES:
+        lines = (root / p).read_bytes().split(b"\n")
+        if lines and lines[-1] == b"":
+            lines.pop()
+        out[p] = [ln[:-1] if ln.endswith(b"\r") else ln for ln in lines]
+    return out
+
+
+def load_rev(rev: str, root: Path = ROOT) -> dict[str, list[bytes]]:
+    out = {}
+    for p in FILES:
+        b = subprocess.run(["git", "-C", str(root), "show", f"{rev}:{p}"], capture_output=True, check=True).stdout
+        out[p] = b[:-1].split(b"\n") if b.endswith(b"\n") else b.split(b"\n")
+    return out
+
+
+def is_ref(item) -> bool:
+    return isinstance(item, dict) and any(k in item for k in ("file", "row", "sha256", "timestamp", "hash_method"))
+
+
+def _ts(value):
+    try:
+        return datetime.fromisoformat(value)
+    except (TypeError, ValueError):
+        return None
+
+
+def ref_findings(ref: dict, rows: dict[str, list[bytes]], host: tuple[str, int]) -> list[tuple[str, str]]:
+    """(field, problem) for one reference; nothing is defaulted."""
+    out = [(k, "missing") for k in REQUIRED if k not in ref]
+    out += [(k, "empty") for k in REQUIRED if k in ref and ref[k] in (None, "")]
+    if out:
+        return out
+    if ref["file"] not in rows:
+        return [("file", f"unknown file {ref['file']!r}")]
+    if not isinstance(ref["row"], int) or isinstance(ref["row"], bool) or ref["row"] < 1:
+        return [("row", f"bad row {ref['row']!r}")]
+    if ref["row"] > len(rows[ref["file"]]):
+        return [("row", f"row {ref['row']} does not exist")]
+    if ref["file"] == host[0] and ref["row"] >= host[1]:
+        out.append(("row", "self or forward reference"))
+    line = rows[ref["file"]][ref["row"] - 1]
+    target = json.loads(line)
+    if not re.fullmatch(r"[0-9a-f]{64}", str(ref["sha256"])) or sha(line) != ref["sha256"]:
+        out.append(("sha256", "does not match the row bytes"))
+    if target.get("task_id") != ref["task_id"]:
+        out.append(("task_id", f"{ref['task_id']!r} != {target.get('task_id')!r}"))
+    if target.get("timestamp") != ref["timestamp"]:
+        out.append(("timestamp", f"{ref['timestamp']!r} != {target.get('timestamp')!r}"))
+    if ref["hash_method"] != METHOD:
+        out.append(("hash_method", "not the canonical method"))
+    return out
+
+
+def _cycle_nodes(edges: dict) -> set:
+    """Nodes that lie on a directed cycle."""
+    on_cycle, state = set(), {}
+
+    def visit(n, stack):
+        state[n] = 1
+        stack.append(n)
+        for m in edges.get(n, ()):
+            if state.get(m) == 1:
+                on_cycle.update(stack[stack.index(m):])
+            elif m not in state:
+                visit(m, stack)
+        stack.pop()
+        state[n] = 2
+
+    for n in list(edges):
+        if n not in state:
+            visit(n, [])
+    return on_cycle
+
+
+def verify(rows: dict[str, list[bytes]], declarations: dict | None = None) -> dict:
+    declarations = DECLARATIONS if declarations is None else declarations
+    entries = {(p, i + 1): (line, json.loads(line)) for p in rows for i, line in enumerate(rows[p])}
+    findings, claims = [], []
+
+    # A. every reference, every field
+    for host, (line, e) in entries.items():
+        for idx, ref in enumerate(e.get("verification") or []):
+            if not is_ref(ref):
+                continue
+            for field, problem in ref_findings(ref, rows, host):
+                findings.append({"host": host, "host_task": e.get("task_id"), "ref": idx,
+                                 "target": (ref.get("file"), ref.get("row")), "field": field, "problem": problem})
+            if ref.get("role") == SUPERSEDES:
+                claims.append((host, idx, ref))
+
+    # B. supersession claims
+    bad_hosts = {f["host"] for f in findings}
+    edges = {}
+    for host, _, ref in claims:
+        edges.setdefault(host, set()).add((ref.get("file"), ref.get("row")))
+    cyclic = _cycle_nodes(edges)
+    valid = []  # (claiming host, target host)
+    for host, idx, ref in claims:
+        target = (ref.get("file"), ref.get("row"))
+        line, e = entries[host]
+        reasons = []
+        if host in bad_hosts:
+            reasons.append("claiming entry has its own findings")
+        if target not in entries:
+            reasons.append("target row does not exist")
+        else:
+            t = entries[target][1]
+            if target == host or t.get("task_id") == e.get("task_id"):
+                reasons.append("self-reference")
+            a, b = _ts(t.get("timestamp")), _ts(e.get("timestamp"))
+            if a is None or b is None or not a < b:
+                reasons.append("target is not strictly earlier in history")
+        if host in cyclic:
+            reasons.append("supersession cycle")
+        decl = declarations.get(sha(line))
+        if decl is None:
+            reasons.append("no declared corrections for this claiming row")
+        elif target in entries and decl["target"] != (entries[target][1].get("task_id"), entries[target][1].get("timestamp")):
+            reasons.append("declaration names a different target")
+        if reasons:
+            findings.append({"host": host, "host_task": e.get("task_id"), "ref": idx, "target": target,
+                             "field": "role", "problem": "invalid supersession: " + "; ".join(reasons)})
+        else:
+            valid.append((host, target))
+
+    # C. clear only declared, actually corrected defects
+    for f in findings:
+        f["status"] = "BLOCKING"
+        for host, target in valid:
+            if f["host"] != target or f["field"] == "role":
+                continue
+            decl = declarations[sha(entries[host][0])]
+            if (f["target"][0], f["target"][1], f["field"]) not in decl["corrects"]:
+                continue
+            fixed = [r for r in entries[host][1].get("verification") or []
+                     if is_ref(r) and (r.get("file"), r.get("row")) == f["target"]]
+            if fixed and not ref_findings(fixed[0], rows, host):
+                f["status"] = f"CORRECTED by {host[0]} row {host[1]}"
+                break
+
+    def chain(p):
+        return [line for (q, _), (line, e) in entries.items()
+                if q == p and any(is_ref(r) for r in e.get("verification") or [])]
+
+    if chain(FILES[0]) != chain(FILES[1]):
+        findings.append({"host": None, "host_task": None, "ref": None, "target": None, "field": "mirror",
+                         "problem": "LOG and executions reference-bearing rows differ", "status": "BLOCKING"})
+    blocking = [f for f in findings if f["status"] == "BLOCKING"]
+    return {"findings": findings, "blocking": blocking, "valid_supersessions": valid}
+
+
+def main(argv=None) -> int:
+    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    ap.add_argument("--rev", help="verify Git blobs at this revision instead of the working tree")
+    args = ap.parse_args(argv)
+    rows = load_rev(args.rev) if args.rev else load_tree()
+    r = verify(rows)
+    for f in r["findings"]:
+        where = f"{f['host'][0]} row {f['host'][1]} ({f['host_task']}) ref {f['ref']} -> {f['target']}" if f["host"] else "logs"
+        print(f"{f['status']}: {where}: {f['field']} {f['problem']}")
+    for host, target in r["valid_supersessions"]:
+        print(f"valid supersession: {host[0]} row {host[1]} -> {target[0]} row {target[1]}")
+    print(f"RESULT: {'FAIL' if r['blocking'] else 'PASS'} ({len(r['blocking'])} blocking, "
+          f"{len(r['findings']) - len(r['blocking'])} corrected)")
+    return 1 if r["blocking"] else 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
