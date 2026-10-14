@@ -348,9 +348,13 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
         # SEC-HTTP-CONNECTION-CLOSE-001: a response that says Connection: close
         # (stdlib send_error: 400/414/431/501/505) ends the connection —
         # handle_one_request must not reopen it from a body-less boundary or
-        # from the previous request's stale headers.
+        # from the previous request's stale headers. Any comma-separated token
+        # equal to "close" (optional SP/HTAB, any case) latches; nothing later
+        # in this request clears the latch.
         super().send_header(keyword, value)
-        if keyword.lower() == "connection" and value.lower() == "close":
+        if keyword.lower() == "connection" and any(
+            token.strip(" \t").lower() == "close" for token in str(value).split(",")
+        ):
             self._force_close = True
 
     def _send_connection_header(self) -> None:

@@ -287,3 +287,83 @@ def test_tcp_incomplete_body_then_eof_no_side_effect(server, wire) -> None:
     time.sleep(0.2)
     assert _marker_count(core) == 0
     assert _dispatches(wire) == ["do_POST /v1/context"], wire
+
+
+# -- Outgoing Connection header forms (Independent Work review, 2026-10-14) ---
+#
+# Today every response says exactly "close" or "keep-alive". These tests inject
+# other forms of the outgoing header to prove the latch is a token check, not
+# an exact-string check.
+
+CLOSE_FORMS = {
+    "trailing_space": ["close "],
+    "trailing_htab": ["close\t"],
+    "keep_alive_then_close_token": ["keep-alive, close"],
+    "close_then_keep_alive_token": ["close, keep-alive"],
+    "upper_case": ["CLOSE"],
+    "padded_mixed_case": [" \tClose \t"],
+    "close_header_then_keep_alive_header": ["close", "keep-alive"],
+    "keep_alive_header_then_close_header": ["keep-alive", "close"],
+}
+KEEP_FORMS = {
+    "keep_alive": ["keep-alive"],
+    "keep_alive_mixed_case": ["Keep-Alive"],
+    "substring_xclose": ["xclose"],
+    "substring_closed": ["closed"],
+    "unrelated_tokens": ["keep-alive, upgrade"],
+    "close_inside_token": ["keep-alive, close-later"],
+}
+
+
+def _emit(monkeypatch, values: list[str]) -> None:
+    """Every Sai response sends these Connection header values, in order."""
+    def send(self) -> None:
+        for value in values:
+            self.send_header("Connection", value)
+
+    monkeypatch.setattr(server_module.SaiRuntimeHandler, "_send_connection_header", send)
+
+
+@pytest.mark.parametrize("name", sorted(CLOSE_FORMS))
+def test_in_memory_close_token_forms_end_the_connection(monkeypatch, tmp_path, wire, name) -> None:
+    _emit(monkeypatch, CLOSE_FORMS[name])
+    core, _ = _in_memory(monkeypatch, tmp_path, _GET + _inner_post() + _GET)
+    get = ("dispatch", "do_GET /v1/events?limit=1")
+    assert wire == [[get, ("code", 200), ("closed", None)]], f"{name}: {wire}"
+    assert _marker_count(core) == 0
+
+
+@pytest.mark.parametrize("name", ["trailing_space", "trailing_htab", "keep_alive_then_close_token",
+                                  "close_then_keep_alive_token"])
+def test_tcp_close_token_forms_end_the_connection(monkeypatch, server, wire, name) -> None:
+    _emit(monkeypatch, CLOSE_FORMS[name])
+    core, port = server
+    conns = _tcp(port, _GET + _inner_post(), wire)
+    events = [e for e in conns if ("code", 200) in e]
+    assert len(events) == 1 and events[0][-2:] == [("code", 200), ("closed", None)], f"{name}: {conns}"
+    assert _dispatches(conns) == ["do_GET /v1/events?limit=1"], conns
+    assert _marker_count(core) == 0
+
+
+@pytest.mark.parametrize("name", sorted(KEEP_FORMS))
+def test_in_memory_non_close_forms_keep_the_connection(monkeypatch, tmp_path, wire, name) -> None:
+    _emit(monkeypatch, KEEP_FORMS[name])
+    core, _ = _in_memory(monkeypatch, tmp_path, _GET + _inner_post() + _GET)
+    assert len(_dispatches(wire)) == 3, f"{name}: {wire}"
+    assert _marker_count(core) == 1
+
+
+@pytest.mark.parametrize("keyword", ["Connection", "connection", "CONNECTION"])
+def test_header_name_is_case_insensitive_and_latch_is_sticky(keyword) -> None:
+    handler = object.__new__(server_module.SaiRuntimeHandler)
+    handler.request_version = "HTTP/1.1"
+    handler._force_close = False
+    handler.send_header(keyword, "close")
+    handler.send_header(keyword, "keep-alive")
+    assert handler._force_close is True
+    other = object.__new__(server_module.SaiRuntimeHandler)
+    other.request_version = "HTTP/1.1"
+    other._force_close = False
+    other.send_header("X-Connection", "close")
+    other.send_header("Keep-Alive", "close")
+    assert other._force_close is False
