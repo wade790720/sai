@@ -1,0 +1,19 @@
+{
+  "focus": "dialog",
+  "overflow": false,
+  "panel": [
+    {
+      "rect": {
+        "bottom": 550.90625,
+        "left": 108,
+        "right": 381,
+        "top": 440.78125
+      },
+      "text": "PR5 Synthetic source B「Second synthetic source.」來源：Smoke fixture查看來源 ↗"
+    }
+  ],
+  "viewport": {
+    "height": 844,
+    "width": 390
+  }
+}
