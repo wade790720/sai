@@ -22,6 +22,7 @@ from sai.runtime.personal_context import (
 )
 from sai.runtime.schema import SaiRequest
 from sai.runtime.session import ConversationSession
+from sai.vocabulary import CONFIRMED_STATUS
 from sai.runtime.stream import RuntimeEventPublisher, RuntimeEventStore
 
 
@@ -130,12 +131,13 @@ def test_malformed_line_skipped_safely(tmp_path: Path):
 
 
 def _items():
+    # hand-entered items, as create() stores them: DECLARED and CONFIRMED
     return [
-        PersonalContextItem(category="LANGUAGE", title="Language", content="Prefer Traditional Chinese."),
-        PersonalContextItem(category="CONSTRAINT", title="No big UI redesign", content="Do not redesign UI unless explicitly requested."),
-        PersonalContextItem(category="PREFERENCE", title="Incremental UI", content="Prefer incremental UI changes over large redesigns."),
-        PersonalContextItem(category="GOAL", title="Unrelated goal", content="Learn watercolor painting."),
-        PersonalContextItem(category="PROJECT", title="Sai", content="Sai is the active project."),
+        PersonalContextItem(category="LANGUAGE", title="Language", content="Prefer Traditional Chinese.", lifecycle=CONFIRMED_STATUS),
+        PersonalContextItem(category="CONSTRAINT", title="No big UI redesign", content="Do not redesign UI unless explicitly requested.", lifecycle=CONFIRMED_STATUS),
+        PersonalContextItem(category="PREFERENCE", title="Incremental UI", content="Prefer incremental UI changes over large redesigns.", lifecycle=CONFIRMED_STATUS),
+        PersonalContextItem(category="GOAL", title="Unrelated goal", content="Learn watercolor painting.", lifecycle=CONFIRMED_STATUS),
+        PersonalContextItem(category="PROJECT", title="Sai", content="Sai is the active project.", lifecycle=CONFIRMED_STATUS),
     ]
 
 

@@ -69,11 +69,14 @@ class FormationResult:
     skipped: list[dict[str, Any]] = field(default_factory=list)
     #: WORLD-001C — placements written from the SAME evaluation pass.
     placements: list[DomainPlacement] = field(default_factory=list)
+    #: TRACK-A A4: set when the broad except fired — the pass did not complete.
+    error: Optional[str] = None
 
     def to_dict(self) -> dict[str, Any]:
         return {
             "formed": [{"id": c.id, "label": c.label, "lifecycle": c.lifecycle} for c in self.formed],
             "skipped": list(self.skipped),
+            "error": self.error,
             "placements": [
                 {"id": p.id, "knowledge_ref": p.knowledge_ref, "domain_ref": p.domain_ref, "lifecycle": p.lifecycle}
                 for p in self.placements
@@ -158,7 +161,8 @@ class DomainFormationService:
                     )
                 )
         except Exception as exc:  # noqa: BLE001 — a chat turn must survive this
-            result.skipped.append({"reason": f"formation error: {type(exc).__name__}: {exc}"})
+            result.error = f"{type(exc).__name__}: {exc}"
+            result.skipped.append({"reason": f"formation error: {result.error}"})
         return result
 
     # -- source-growth entrypoint (LIVING-003 wiring) ------------------------
@@ -218,7 +222,8 @@ class DomainFormationService:
                 else:
                     result.skipped.append({"label": label, "reason": "insufficient independent source support yet"})
         except Exception as exc:  # noqa: BLE001 — source activation must survive this
-            result.skipped.append({"reason": f"formation error: {type(exc).__name__}: {exc}"})
+            result.error = f"{type(exc).__name__}: {exc}"
+            result.skipped.append({"reason": f"formation error: {result.error}"})
         return result
 
     def _place_shared(

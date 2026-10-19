@@ -130,7 +130,13 @@ def upsert_env_local(env_name: str, value: str) -> Path:
             new_lines.append("")
         new_lines.append(f"{env_name}={value}")
 
-    path.write_text("\n".join(new_lines) + "\n", encoding="utf-8")
+    # TRACK-A A7: same directory, then os.replace — a crash mid-write never
+    # leaves a truncated .env.local behind.
+    tmp = path.with_name(path.name + ".tmp")
+    tmp.write_text("\n".join(new_lines) + "\n", encoding="utf-8")
+    if os.name != "nt":
+        os.chmod(tmp, 0o600)  # a secrets file never inherits the umask
+    os.replace(tmp, path)
     # Process env wins for subsequent get_api_key in this process
     os.environ[env_name] = value
     reset_dotenv_cache_for_tests()

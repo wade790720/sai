@@ -17,7 +17,7 @@ from __future__ import annotations
 
 import json
 import threading
-from dataclasses import asdict, dataclass, field
+from dataclasses import asdict, dataclass, field, replace
 from datetime import date, datetime, timezone
 from enum import Enum
 from pathlib import Path
@@ -57,9 +57,16 @@ class RunIntegrityRecord:
     persistence_write_errors: int = 0
     persistence_degraded: bool = False
     schema_version: str = "1"
+    #: TRACK-A A8: False when the run completed but its answer never reached
+    #: the conversation transcript (append_message raised). None = not a chat
+    #: turn / nothing known — the event history itself is still accounted for.
+    transcript_persisted: Optional[bool] = None
 
     def to_safe_dict(self) -> dict[str, Any]:
-        return scrub_secrets(asdict(self))
+        row = asdict(self)
+        if row["transcript_persisted"] is None:
+            del row["transcript_persisted"]  # rows keep their pre-TRACK-A shape unless annotated
+        return scrub_secrets(row)
 
 
 _REQUIRED_FIELDS = ("run_id", "finalized_at", "expected_event_count", "expected_max_sequence")
@@ -77,6 +84,7 @@ def _row_to_record(row: dict[str, Any]) -> Optional[RunIntegrityRecord]:
             persistence_write_errors=int(row.get("persistence_write_errors") or 0),
             persistence_degraded=bool(row.get("persistence_degraded")),
             schema_version=str(row.get("schema_version") or "1"),
+            transcript_persisted=None if row.get("transcript_persisted") is None else bool(row["transcript_persisted"]),
         )
     except Exception:  # noqa: BLE001 — a structurally-odd row is skipped, not fatal
         return None
@@ -148,6 +156,16 @@ class RunIntegrityStore:
                 self._write_error_count += 1
                 self._failed_run_ids.add(record.run_id)
             return False
+
+    def annotate(self, run_id: str, **fields: Any) -> bool:
+        """TRACK-A A8: append one more row for an already-finalized run with
+        the SAME expected counts and the given fields changed (last row wins on
+        load), so derive_history_integrity stays consistent and no post-terminal
+        RuntimeEvent is needed. Returns False when the run has no record yet."""
+        record = self.get(run_id)
+        if record is None:
+            return False
+        return self.finalize(replace(record, **fields))
 
     def get(self, run_id: str) -> Optional[RunIntegrityRecord]:
         with self._lock:
@@ -252,4 +270,6 @@ def derive_history_integrity(
         # taking the max correctly covers both the live and post-restart case.
         "write_errors": max(write_errors, record_write_errors),
         "finalized": integrity_record is not None,
+        # TRACK-A A8: None unless a chat turn's answer failed to persist.
+        "transcript_persisted": integrity_record.transcript_persisted if integrity_record else None,
     }

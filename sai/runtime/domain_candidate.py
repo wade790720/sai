@@ -162,11 +162,23 @@ class DomainObservation:
     independence_key: Optional[str] = None
 
 
+#: TRACK-A A5: a re-observation is a real write only when one of these changes
+#: (the live path reuses `signal:<id>` as observation_ref across turns while
+#: adding a new self/knowledge/source ref).
+_SUPPORT_FIELDS = (
+    "supporting_signal_ids", "supporting_self_refs", "supporting_knowledge_refs",
+    "supporting_source_refs", "independence_groups", "observation_refs", "explicit_user_named",
+)
+
+
 class DomainCandidateStore:
     """Append-only JSONL, same contract as every other sai.runtime store."""
 
     def __init__(self, *, persist: bool = True, persist_dir: Optional[Path] = None) -> None:
         self._lock = threading.Lock()
+        # TRACK-A A5: one lock across find + merge + append, so two threads
+        # cannot both miss the find and form the same label twice.
+        self._write = threading.RLock()
         self._persist = persist
         self._persist_dir = persist_dir
         self._current: dict[str, DomainCandidate] = {}
@@ -199,10 +211,11 @@ class DomainCandidateStore:
 
     def reload_from_disk(self) -> None:
         """WORLD-001E.1: re-sync in-memory state after an external rewrite."""
-        with self._lock:
-            self._current.clear()
-            self._order.clear()
-        self._load_existing()
+        with self._write:  # Track A R7: one write lock with reset/restore
+            with self._lock:
+                self._current.clear()
+                self._order.clear()
+            self._load_existing()
 
     def _load_existing(self) -> None:
         rows, stats = read_jsonl_safe(self._file())
@@ -302,14 +315,18 @@ class DomainCandidateStore:
         re-propose seam exists in v0.1, so this is a hard, permanent block
         per this normalized label, not a retry policy."""
         norm = normalize_label(label)
-        existing = self._find_by_normalized_label(workspace_id=workspace_id, normalized_label=norm)
-        if existing is not None and existing.lifecycle == REJECTED_STATUS:
-            return None
+        with self._write:
+            existing = self._find_by_normalized_label(workspace_id=workspace_id, normalized_label=norm)
+            if existing is not None and existing.lifecycle == REJECTED_STATUS:
+                return None
 
-        if existing is not None:
-            return self._append_and_index(self._merge(existing, observation))
+            if existing is not None:
+                merged = self._merge(existing, observation)
+                if all(getattr(merged, f) == getattr(existing, f) for f in _SUPPORT_FIELDS):
+                    return existing  # TRACK-A A5: nothing new to support it — no row, no count change
+                return self._append_and_index(merged)
 
-        return self._append_and_index(self._new(workspace_id=workspace_id, label=label, observation=observation))
+            return self._append_and_index(self._new(workspace_id=workspace_id, label=label, observation=observation))
 
     def _new(self, *, workspace_id: str, label: str, observation: DomainObservation) -> DomainCandidate:
         now = _utcnow()
@@ -368,13 +385,14 @@ class DomainCandidateStore:
         )
 
     def reject(self, candidate_id: str, *, reason: str = "") -> Optional[DomainCandidate]:
-        old = self.get(candidate_id)
-        if old is None:
-            return None
-        meta = dict(old.metadata)
-        if reason:
-            meta["rejection_reason"] = reason
-        return self._append_and_index(replace(old, lifecycle=REJECTED_STATUS, updated_at=_utcnow(), metadata=meta))
+        with self._write:  # Track A R7: one write lock with reset/restore
+            old = self.get(candidate_id)
+            if old is None:
+                return None
+            meta = dict(old.metadata)
+            if reason:
+                meta["rejection_reason"] = reason
+            return self._append_and_index(replace(old, lifecycle=REJECTED_STATUS, updated_at=_utcnow(), metadata=meta))
 
     def confirm(self, candidate_id: str, *, by: str = "user") -> Optional[DomainCandidate]:
         """WORLD-001D. Lifecycle-only: the SAME DomainCandidate id survives —
@@ -382,15 +400,16 @@ class DomainCandidateStore:
         every existing DomainPlacement pointing at this id keeps working
         unchanged (world_graph.py's REJECTED-only filter never excluded a
         CONFIRMED domain in the first place)."""
-        old = self.get(candidate_id)
-        if old is None:
-            return None
-        if old.lifecycle == CONFIRMED_STATUS:
-            return old
-        meta = dict(old.metadata)
-        meta["confirmed_by"] = by
-        meta["confirmed_at"] = _utcnow()
-        return self._append_and_index(replace(old, lifecycle=CONFIRMED_STATUS, updated_at=_utcnow(), metadata=meta))
+        with self._write:  # Track A R7: one write lock with reset/restore
+            old = self.get(candidate_id)
+            if old is None:
+                return None
+            if old.lifecycle == CONFIRMED_STATUS:
+                return old
+            meta = dict(old.metadata)
+            meta["confirmed_by"] = by
+            meta["confirmed_at"] = _utcnow()
+            return self._append_and_index(replace(old, lifecycle=CONFIRMED_STATUS, updated_at=_utcnow(), metadata=meta))
 
     def rename(self, candidate_id: str, *, new_label: str, by: str = "user") -> Optional[DomainCandidate]:
         """WORLD-001D. Same id, same normalized-label-identity discipline
@@ -402,28 +421,29 @@ class DomainCandidateStore:
         Refuses a rename that would collide with a DIFFERENT existing
         candidate's normalized label in this workspace — renaming must never
         silently merge two candidates into one identity."""
-        old = self.get(candidate_id)
-        if old is None:
-            return None
-        new_label = str(new_label or "").strip()
-        if not new_label:
-            raise ValueError("new_label must be non-empty")
-        norm = normalize_label(new_label)
-        collision = self._find_by_normalized_label(workspace_id=old.workspace_id, normalized_label=norm)
-        if collision is not None and collision.id != old.id:
-            raise ValueError(
-                f"rename target label {new_label!r} already belongs to a different domain "
-                f"({collision.id}) — rename refused rather than silently merged"
+        with self._write:  # Track A R7: one write lock with reset/restore
+            old = self.get(candidate_id)
+            if old is None:
+                return None
+            new_label = str(new_label or "").strip()
+            if not new_label:
+                raise ValueError("new_label must be non-empty")
+            norm = normalize_label(new_label)
+            collision = self._find_by_normalized_label(workspace_id=old.workspace_id, normalized_label=norm)
+            if collision is not None and collision.id != old.id:
+                raise ValueError(
+                    f"rename target label {new_label!r} already belongs to a different domain "
+                    f"({collision.id}) — rename refused rather than silently merged"
+                )
+            aliases = list(old.aliases)
+            if old.label and old.label not in aliases and normalize_label(old.label) != norm:
+                aliases.append(old.label)
+            meta = dict(old.metadata)
+            meta["renamed_by"] = by
+            meta["renamed_at"] = _utcnow()
+            return self._append_and_index(
+                replace(old, label=new_label, normalized_label=norm, aliases=aliases, updated_at=_utcnow(), metadata=meta)
             )
-        aliases = list(old.aliases)
-        if old.label and old.label not in aliases and normalize_label(old.label) != norm:
-            aliases.append(old.label)
-        meta = dict(old.metadata)
-        meta["renamed_by"] = by
-        meta["renamed_at"] = _utcnow()
-        return self._append_and_index(
-            replace(old, label=new_label, normalized_label=norm, aliases=aliases, updated_at=_utcnow(), metadata=meta)
-        )
 
     def stats(self) -> dict[str, Any]:
         with self._lock:

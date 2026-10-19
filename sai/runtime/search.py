@@ -42,6 +42,8 @@ from pathlib import Path
 from typing import Any, Callable, Iterable, Optional, Protocol
 from uuid import uuid4
 
+from sai.jsonl_store import read_jsonl_safe
+
 MAX_QUERY_CHARS = 200
 ORIGINS = frozenset({"USER_ORIGIN", "NORMALIZED", "RESEARCH_DERIVED"})
 DEFAULTS: dict[str, Any] = {
@@ -213,10 +215,12 @@ class SearchBudget:
         self.unit, self.provider = unit, provider
         self._lock = threading.Lock()
         self._rows: dict[str, dict[str, Any]] = {}
-        if path is not None and path.exists():
-            for line in path.read_text(encoding="utf-8").splitlines():
-                if line.strip():
-                    row = json.loads(line)
+        self.load_stats = {"total_lines": 0, "valid_lines": 0, "skipped_lines": 0}
+        if path is not None:
+            # TRACK-A A6: a torn tail line is skipped and counted, never fatal.
+            rows, self.load_stats = read_jsonl_safe(path)
+            for row in rows:
+                if "id" in row:
                     self._rows[row["id"]] = row
 
     def _write(self, row: dict[str, Any]) -> None:

@@ -211,6 +211,10 @@ class CognitivePlane:
         self._run_id = run_id
         self._delta = GrowthDelta()
         self._created_ids: list[str] = []
+        # TRACK-A A3: what the engine knows about how this episode ended
+        # ({"partial": True, "error": …}) — plane state, never a model input,
+        # so record_growth's own signature stays (self, summary).
+        self.event_metadata: dict[str, Any] = {}
 
     # -- introspection ------------------------------------------------------
 
@@ -546,6 +550,7 @@ class CognitivePlane:
             run_id=self._run_id,
             summary=str(summary or ""),
             candidate_ids=list(self._created_ids),
+            metadata=dict(self.event_metadata),
         )
         return self._growth.append(event)
 

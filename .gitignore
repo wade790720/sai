@@ -37,6 +37,8 @@ data/connectors/**
 !data/knowledge/staging/.gitkeep
 data/knowledge/workspace/**
 !data/knowledge/workspace/.gitkeep
+# LIVING-004R.2: human-supplied Source aliases (the person's own labels).
+data/knowledge/source_aliases/**
 data/memory/records/*
 !data/memory/records/.gitkeep
 data/memory/personal/*

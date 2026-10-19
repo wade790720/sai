@@ -4,6 +4,7 @@ import remarkGfm from 'remark-gfm'
 import { CodeBlock } from './CodeBlock'
 import { CitationMark } from './CitationMark'
 import { remarkLiteralBreaks } from './markdownBreaks'
+import { injectCitationLinks } from './citationText'
 import type { Citation } from '../../lib/runtimeApi'
 
 /**
@@ -16,25 +17,6 @@ import type { Citation } from '../../lib/runtimeApi'
 
 const SAFE_LINK = /^(https?:|mailto:)/i
 const CITE_HREF = /^#sai-cite-(\d+)$/
-/** Numeric citation not already a markdown link (with the spaces before it). */
-const BARE_CITE = /([ \t]*)\[(\d+)\](?!\()/g
-/** Legacy / model leftovers the runtime should have stripped — belt and braces. */
-const INTERNAL_LEAK =
-  /\[(?:SOURCE|EVIDENCE|CLAIM|CONCEPT|CASE|PRINCIPLE)\s*\|\s*[^\]]*\]/gi
-
-function sanitizeLeaks(text: string): string {
-  return text.replace(INTERNAL_LEAK, '').replace(/[ \t]{2,}/g, ' ')
-}
-
-/** Turn bare [1] into markdown links the custom `a` renderer intercepts.
- *  A space before a mark becomes a no-break space and U+2060 WORD JOINER
- *  glues the mark on, so it never wraps away from the text it cites (001.1). */
-function injectCitationLinks(text: string): string {
-  return sanitizeLeaks(text).replace(
-    BARE_CITE,
-    (_, sp: string, n: string) => `${sp ? '\u00a0' : ''}\u2060[${n}](#sai-cite-${n})`,
-  )
-}
 
 function byId(citations: Citation[] | undefined): Map<string, Citation> {
   const map = new Map<string, Citation>()

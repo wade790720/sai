@@ -2,7 +2,11 @@
 
 from __future__ import annotations
 
+import shutil
+import subprocess
 from pathlib import Path
+
+import pytest
 
 from sai.runtime.citations import finalize_citations, strip_internal_syntax
 from sai.runtime.context import ZH_TW_PROSE_STYLE, ContextAssembler
@@ -78,9 +82,23 @@ def test_citation_mark_wraps_with_its_sentence() -> None:
     assert "<button" not in cite
     assert 'role="button"' in cite and "tabIndex={0}" in cite
     assert "e.key === 'Enter' || e.key === ' '" in cite
-    md = (home / "MarkdownMessage.tsx").read_text(encoding="utf-8")
+    assert "injectCitationLinks" in (home / "MarkdownMessage.tsx").read_text(encoding="utf-8")
+    md = (home / "citationText.ts").read_text(encoding="utf-8")
     assert r"`${sp ? '\u00a0' : ''}\u2060[${n}](#sai-cite-${n})`" in md
     # nowrap on the mark re-opened a break at its edge (measured): keep it off
     css = HOME_CSS.read_text(encoding="utf-8")
     block = css[css.index(".sai-cite__mark {"):]
     assert "white-space: nowrap" not in block[: block.index("}")]
+
+
+@pytest.mark.skipif(
+    shutil.which("node") is None or not (ROOT / "ui" / "node_modules" / "typescript").exists(),
+    reason="node or ui/node_modules not available",
+)
+def test_citation_text_checks_pass() -> None:
+    """Marker injection keeps code brackets (001.2) and the 001.1 glue."""
+    out = subprocess.run(
+        ["node", "scripts/check-citations.mjs"], cwd=ROOT / "ui", capture_output=True, text=True, timeout=120
+    )
+    assert out.returncode == 0, out.stdout + out.stderr
+    assert "citation text checks passed" in out.stdout

@@ -71,7 +71,11 @@ class CognitionWorker:
         caller's own thread, BEFORE the worker thread is spawned — so by
         the time start() returns, every stale-RUNNING job from a previous
         process is already back to PENDING and visible to any caller."""
-        if self.is_running:
+        if self._thread is not None and self._thread.is_alive():
+            # TRACK-A A10: never a second loop. A stop() whose join timed out
+            # left this thread alive with the stop flag set — cancel that stop
+            # so the existing loop keeps serving instead of exiting unwatched.
+            self._stop_event.clear()
             return
         self._started_at = _utcnow()
         self._recover_stale_running()
@@ -79,11 +83,18 @@ class CognitionWorker:
         self._thread = threading.Thread(target=self._run_loop, name="cognition-worker", daemon=True)
         self._thread.start()
 
-    def stop(self, *, timeout: float = 5.0) -> None:
+    def stop(self, *, timeout: Optional[float] = 5.0) -> bool:
+        """Returns True when the loop thread has actually exited. On a timed-out
+        join the thread stays referenced (is_running stays True), so start()
+        cannot spawn a second loop next to it (TRACK-A A10)."""
         self._stop_event.set()
-        if self._thread is not None:
-            self._thread.join(timeout=timeout)
-            self._thread = None
+        if self._thread is None:
+            return True
+        self._thread.join(timeout=timeout)
+        if self._thread.is_alive():
+            return False
+        self._thread = None
+        return True
 
     def _recover_stale_running(self) -> None:
         """A job still RUNNING with updated_at older than THIS process's own
@@ -198,10 +209,18 @@ class CognitionWorker:
                 domain_signals_written=list(world_summary.get("domain_signals_written") or []),
             )
             created_ids = list(growth_summary.get("created_ids") or [])
+            if not created_ids:
+                # TRACK-A A2: an already_grown retry checkpoints created_ids=[]
+                # — the durable GrowthEvent still names what that run created.
+                event = core.growth.growth.for_run(core.growth.ref, job.run_id)
+                created_ids = list(event.candidate_ids) if event is not None else []
             created = [c for c in (core.growth.candidates.get(cid) for cid in created_ids) if c is not None]
             formation_result = core.domain_formation.evaluate_turn(
                 world_outcome, run_id=job.run_id, knowledge_created=created
             )
+            if formation_result.error:
+                # TRACK-A A4: a swallowed formation exception is not a success.
+                raise RuntimeError(f"domain formation failed: {formation_result.error}")
             return formation_result.to_dict()
 
         raise ValueError(f"unknown phase: {phase}")

@@ -48,6 +48,7 @@ from typing import Any, Optional
 
 from sai.cognition.candidates import CandidateError, CandidateKind, KnowledgeCandidate
 from sai.cognition.grounding import SourceMaterial, check_support
+from sai.paths import load_sai_config
 from sai.cognition.capabilities import (
     CapabilityDenied,
     CognitivePlane,
@@ -336,9 +337,11 @@ class KnowledgeGrowthEngine:
             # up still grew by two.
             outcome.delta = self.plane.delta
             if not outcome.delta.is_empty():
-                outcome.event = self.plane.record_growth(
-                    summary=_summary_for(growth_input)
-                )
+                # TRACK-A A3: a pass that wrote some rows and then raised is
+                # recorded as partial, so GrowthService lets a retry re-run it.
+                if not outcome.ok:
+                    self.plane.event_metadata.update(partial=True, error=outcome.error)
+                outcome.event = self.plane.record_growth(summary=_summary_for(growth_input))
         return outcome
 
     # -- extraction ---------------------------------------------------------
@@ -519,6 +522,25 @@ class KnowledgeGrowthEngine:
                 # it; file-level support never manufactures one.
                 locator = f"page:{material.page}" if material.page else None
                 grounded_in = material
+        elif (
+            growth_input.origin is GrowthOrigin.ACTIVATED_SOURCE
+            and origin is ProvenanceOrigin.SOURCE_GROUNDED
+            and require_quote_for_activated_source()
+        ):
+            # TRACK-A B2 (flagged): the activated text the extractor read is the
+            # material; an item with no verbatim quote in it is Sai's inference.
+            source = SourceMaterial(
+                id="M1", ref=growth_input.source_ref or growth_input.reference, title=growth_input.title or "",
+                authority=growth_input.source_authority or "UNKNOWN", kind="activated_source",
+                text=growth_input.bounded_text(),
+            )
+            claim = _claim_text(item, kind)
+            material, why = check_support(claim, item.get("material") or source.id, item.get("support"), [source])
+            if material is None:
+                origin = ProvenanceOrigin.ASSISTANT_INFERENCE
+                outcome.downgraded.append({"kind": kind, "claim": claim[:160], "reason": why})
+            else:
+                support = f"{material.id} {material.ref}: {_text(item.get('support'))[:300]}"
 
         if kind == "evidence" and origin in NON_EVIDENTIAL_ORIGINS:
             outcome.rejected.append(
@@ -675,6 +697,15 @@ def _norm(text: str) -> str:
 
 def _text(value: Any) -> str:
     return str(value or "").strip()
+
+
+def require_quote_for_activated_source() -> bool:
+    """TRACK-A B2 flag `growth.require_quote_for_activated_source` — default OFF."""
+    try:
+        section = (load_sai_config() or {}).get("growth")
+    except Exception:  # noqa: BLE001 — an unreadable config never changes behaviour
+        return False
+    return isinstance(section, dict) and bool(section.get("require_quote_for_activated_source", False))
 
 
 def _summary_for(growth_input: GrowthInput) -> str:

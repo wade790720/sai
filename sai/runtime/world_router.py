@@ -40,6 +40,7 @@ from __future__ import annotations
 import json
 import re
 import time
+import unicodedata
 from dataclasses import dataclass, field
 from typing import Any, Optional
 
@@ -54,6 +55,45 @@ from sai.runtime.personal_context import (
     PersonalContextStore,
 )
 from sai.paths import load_sai_config
+from sai.vocabulary import CANDIDATE_STATUS
+
+
+def normalize(text: str) -> str:
+    """Same rule as sai.cognition.grounding.normalize (width/case folded, no
+    whitespace, punctuation or symbols). Copied, not imported: world routing
+    must never import the Knowledge pipeline (test_world_001a boundary)."""
+    folded = unicodedata.normalize("NFKC", text or "").casefold()
+    return "".join(ch for ch in folded if unicodedata.category(ch)[0] not in ("Z", "P", "S", "C"))
+
+
+#: TRACK-A B1: a verbatim match must be substantial — a one-character or
+#: common-word "match" launders a model-authored item into the person's words.
+MIN_QUOTE_CHARS = 8
+
+
+def _quote_span(user_text: str, content: str) -> Optional[str]:
+    """The person's own words for `content` (the span of the NFKC-folded user
+    text whose normalized form equals normalized `content`), or None when the
+    content is not in the text or is too short to count (< MIN_QUOTE_CHARS
+    normalized characters — unconditionally: "I am" or "我 喜歡" with an
+    inserted space must not count as a statement). Substring matching cannot
+    tell a quotation ("my boss says …") from the person's own view — the span
+    is stored so a reviewer can."""
+    needle = normalize(content)
+    if len(needle) < MIN_QUOTE_CHARS:
+        return None
+    raw = str(user_text or "")
+    hay: list[str] = []
+    index: list[int] = []  # hay position -> index of the raw character it came from
+    for i, ch in enumerate(raw):
+        for sub in unicodedata.normalize("NFKC", ch).casefold():
+            if unicodedata.category(sub)[0] not in ("Z", "P", "S", "C"):
+                hay.append(sub)
+                index.append(i)
+    k = "".join(hay).find(needle)
+    if k < 0:
+        return None
+    return raw[index[k]: index[k + len(needle) - 1] + 1]  # the person's exact characters
 
 
 def world_enabled_from_config() -> bool:
@@ -70,6 +110,15 @@ def world_enabled_from_config() -> bool:
     if not isinstance(section, dict):
         return False
     return bool(section.get("enabled", False))
+
+
+def require_verbatim_user_statement_from_config() -> bool:
+    """TRACK-A B1 flag `world.require_verbatim_user_statement` — default OFF."""
+    try:
+        section = (load_sai_config() or {}).get("world")
+    except Exception:  # noqa: BLE001 — an unreadable config never changes behaviour
+        return False
+    return isinstance(section, dict) and bool(section.get("require_verbatim_user_statement", False))
 
 # Reuses the same reading-task discipline as Growth's own extraction —
 # bounded JSON, low temperature, small output budget.
@@ -281,9 +330,16 @@ class PersonalWorldRouter:
         router: Any = None,
         model: Optional[str] = None,
         enabled: bool = False,
+        require_verbatim_user_statement: Optional[bool] = None,
     ) -> None:
         self.workspace_id = workspace_id
         self.personal_context = personal_context
+        # TRACK-A B1: None reads the config flag (default OFF).
+        self.require_verbatim_user_statement = (
+            require_verbatim_user_statement_from_config()
+            if require_verbatim_user_statement is None
+            else bool(require_verbatim_user_statement)
+        )
         self.domain_signals = domain_signals if domain_signals is not None else DomainSignalStore(persist=False)
         # WORLD-001E: read-only reference, used only to show the extractor
         # existing Domain labels for dedup — never written to from here.
@@ -360,7 +416,27 @@ class PersonalWorldRouter:
                 continue
 
             is_inference = declared_origin != "USER_STATEMENT"
-            if is_inference and looks_sensitive(f"{title} {content}"):
+            sensitive = looks_sensitive(f"{title} {content}")  # judged on the model's own title too
+            # Owner decision 2 (SELF governance): anything a model extracted
+            # enters CANDIDATE; only PersonalContextStore.confirm() (an explicit
+            # human action) moves it to CONFIRMED. Origin still says whose words.
+            lifecycle: str = CANDIDATE_STATUS
+            quote_span: Optional[str] = None
+            if self.require_verbatim_user_statement:
+                # TRACK-A B1 (flagged): the model's USER_STATEMENT label is a
+                # claim; words the person did not say are Sai's inference.
+                quote_span = _quote_span(routed_input.user_text, content)
+                if title and normalize(title) not in normalize(routed_input.user_text):
+                    title = ""  # a model-authored title is not the person's words: derive it from the content
+                if not is_inference and quote_span is None:
+                    is_inference = True
+                    outcome.skipped.append({"kind": "self_item", "reason": "user_statement_not_verbatim"})
+                if is_inference:
+                    quote_span = None
+                elif sensitive:
+                    # The person said it, in their words — still never auto-confirmed.
+                    outcome.skipped.append({"kind": "self_item", "reason": "sensitive_user_statement_needs_confirmation"})
+            if is_inference and sensitive:
                 # Privacy guard: an inferred sensitive attribute is dropped
                 # silently, not recorded even as a low-confidence candidate.
                 outcome.skipped.append({"kind": "self_item", "reason": "inferred sensitive attribute refused"})
@@ -384,7 +460,9 @@ class PersonalWorldRouter:
                 provenance=provenance,
                 workspace_id=routed_input.workspace_id,
                 source_run_ids=[routed_input.run_id] if routed_input.run_id else None,
-                metadata={"source_thread_id": routed_input.thread_id},
+                metadata={"source_thread_id": routed_input.thread_id,
+                          **({"quote_span": quote_span} if quote_span else {})},
+                lifecycle=lifecycle,
             )
             outcome.self_items_written.append(
                 {"id": written.id, "category": written.category, "origin": written.origin, "lifecycle": written.lifecycle}

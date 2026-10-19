@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import os
 import time
+from dataclasses import replace
 from typing import Any, Callable, Optional
 
 from sai.errors import PersistenceError
@@ -290,6 +291,8 @@ class SaiCore:
         # .start(), matching cognition_jobs' own construction-vs-activation
         # split above.
         self.cognition_worker = CognitionWorker(core=self)
+        # TRACK-A A10: a running worker is paused around a world reset/restore.
+        self.world_reset.worker = self.cognition_worker
         # Wire source-activated growth to domain formation too, unless the
         # caller already configured self.growth's own (e.g. a test wanting
         # them kept apart) — never clobber an explicit choice.
@@ -1831,13 +1834,23 @@ class SaiCore:
         history = self.events.history_integrity(run_id)
         trustworthy = history["status"] == "COMPLETE"
         run_summary = self.events.run_summary(run_id) if trustworthy else {}
-        result_payload = learning.generate_learning_from_outcome(
-            outcome=record,
-            trustworthy=trustworthy,
-            history_status=history["status"],
-            run_summary=run_summary,
-            memory=self.memory,
-        )
+        try:
+            result_payload = learning.generate_learning_from_outcome(
+                outcome=record,
+                trustworthy=trustworthy,
+                history_status=history["status"],
+                run_summary=run_summary,
+                memory=self.memory,
+            )
+        except PersistenceError as exc:
+            # TRACK-A A9: the outcome is stored; the learning it owes is
+            # recorded as pending on the same id, never silently dropped.
+            reason = f"learning persistence failed: {type(exc).__name__}"
+            try:
+                record = self.outcomes.append(replace(record, metadata={**record.metadata, "learning_pending": True}))
+            except PersistenceError:
+                reason = "outcome stored; pending flag not persisted"  # the same disk — still never a raise
+            result_payload = {"learning_status": "PENDING", "reason": reason, "case_id": None, "pattern_id": None}
         return {"outcome": record.to_safe_dict(), **result_payload}
 
     def get_outcome(self, run_id: str) -> Optional[dict[str, Any]]:
@@ -2039,32 +2052,40 @@ class SaiCore:
         # a research turn runs no post-turn growth; proposing is an explicit act.
         research_turn = bool(response.metadata.get("research"))
         async_post = async_cognition and response.status != "error" and not research_turn
-        assistant = self.conversations.append_message(
-            thread_id=thread.id,
-            role=MessageRole.ASSISTANT.value,
-            content=response.text,
-            workspace_id=self.workspace_id,
-            run_id=response.run_id,
-            metadata={
-                "status": response.status,
-                "truncated": bool(response.metadata.get("truncated")),
-                "citations": list(response.metadata.get("citations") or []),
-                "candidates_used": list(response.metadata.get("candidates_used") or []),
-                # RUNTIME-CHAT-002: what was (or could not be) read, so the
-                # message keeps its read receipt after a reload.
-                "read_sources": list(response.metadata.get("read_sources") or []),
-                # RUNTIME-CHAT-003B: the attachment read receipt, kept on reload.
-                "attachment_reads": list(response.metadata.get("attachment_reads") or []),
-                # LIVING-004B: the research summary (states and refs, no page text).
-                **({"research": response.metadata["research"]} if response.metadata.get("research") else {}),
-                # RUNTIME-DURABILITY-001: the turn's key, and what a later retry
-                # needs to enqueue a missing job with the same inputs (never served).
-                **({"client_turn_id": key["client_turn_id"], "turn_id": key["turn_id"]} if key else {}),
-                "post_turn": "async" if async_post else ("skipped_research" if research_turn else "inline"),
-                **({"post_turn_basis": list(response.metadata.get("knowledge_basis") or [])}
-                   if key and async_post else {}),
-            },
-        )
+        try:
+            assistant = self.conversations.append_message(
+                thread_id=thread.id,
+                role=MessageRole.ASSISTANT.value,
+                content=response.text,
+                workspace_id=self.workspace_id,
+                run_id=response.run_id,
+                metadata={
+                    "status": response.status,
+                    "truncated": bool(response.metadata.get("truncated")),
+                    "citations": list(response.metadata.get("citations") or []),
+                    "candidates_used": list(response.metadata.get("candidates_used") or []),
+                    # RUNTIME-CHAT-002: what was (or could not be) read, so the
+                    # message keeps its read receipt after a reload.
+                    "read_sources": list(response.metadata.get("read_sources") or []),
+                    # RUNTIME-CHAT-003B: the attachment read receipt, kept on reload.
+                    "attachment_reads": list(response.metadata.get("attachment_reads") or []),
+                    # LIVING-004B: the research summary (states and refs, no page text).
+                    **({"research": response.metadata["research"]} if response.metadata.get("research") else {}),
+                    # RUNTIME-DURABILITY-001: the turn's key, and what a later retry
+                    # needs to enqueue a missing job with the same inputs (never served).
+                    **({"client_turn_id": key["client_turn_id"], "turn_id": key["turn_id"]} if key else {}),
+                    "post_turn": "async" if async_post else ("skipped_research" if research_turn else "inline"),
+                    **({"post_turn_basis": list(response.metadata.get("knowledge_basis") or [])}
+                       if key and async_post else {}),
+                },
+            )
+        except PersistenceError as exc:
+            # TRACK-A A8: handle() already emitted core.run.completed, so no
+            # further RuntimeEvent (it would break the integrity counts);
+            # the finalized integrity record is annotated instead. The caller
+            # still gets the error (HTTP 500, durable False).
+            self.events.integrity_store.annotate(response.run_id, transcript_persisted=False)  # never raises
+            raise
         # From here on the answer is durable: nothing below may turn it into
         # "the send failed" (audit H5).
         try:

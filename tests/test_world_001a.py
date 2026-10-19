@@ -26,7 +26,6 @@ from sai.runtime.core import SaiCore
 from sai.runtime.domain_signal import DomainSignal, DomainSignalStore
 from sai.runtime.personal_context import (
     CANDIDATE_STATUS,
-    CONFIRMED_STATUS,
     PersonalContextOrigin,
     PersonalContextProvenance,
     PersonalContextStore,
@@ -78,7 +77,7 @@ def test_explicit_preference_becomes_self_item() -> None:
     assert len(items) == 1
     assert items[0].category == "PREFERENCE"
     assert items[0].origin == PersonalContextOrigin.DECLARED.value
-    assert items[0].lifecycle == CONFIRMED_STATUS
+    assert items[0].lifecycle == CANDIDATE_STATUS  # Owner decision 2: model-extracted SELF waits for a human
     assert items[0].provenance == PersonalContextProvenance.EXPLICIT_USER_STATEMENT.value
 
 
@@ -263,7 +262,9 @@ def test_declared_and_inferred_items_are_distinguishable() -> None:
     items = {i.category: i for i in context.list_active(workspace_id=WORKSPACE)}
     assert items["PREFERENCE"].origin == PersonalContextOrigin.DECLARED.value
     assert items["VALUE"].origin == PersonalContextOrigin.INFERRED.value
-    assert items["PREFERENCE"].lifecycle != items["VALUE"].lifecycle
+    # Owner decision 2: both wait for a human; origin and provenance still tell them apart
+    assert items["PREFERENCE"].lifecycle == items["VALUE"].lifecycle == CANDIDATE_STATUS
+    assert items["PREFERENCE"].provenance != items["VALUE"].provenance
 
 
 # =====================================================================
