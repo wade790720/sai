@@ -9,8 +9,10 @@ Never exposes API keys. Stdlib only (no FastAPI dependency).
 from __future__ import annotations
 
 import argparse
+import email.errors
 import json
 import os
+import re
 import time
 from collections import Counter
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -36,12 +38,50 @@ from sai.runtime.core import SaiCore, research_summary
 from sai.runtime.read_now import youtube_transcript_setting
 from sai.runtime.world_reset import WorldResetError
 from sai.runtime.knowledge_retriever import KnowledgeRetriever
-from sai.runtime.personal_context import DEFAULT_WORKSPACE_ID
+from sai.runtime.personal_context import DEFAULT_WORKSPACE_ID, PersonalContextProvenance
 from sai.runtime.safe_source import outward, safe_url
 from sai.runtime.schema import SaiRequest, SelectedContext
 from sai.runtime.stream import get_default_publisher
 
 _CORE: Optional[SaiCore] = None
+_HEADER_BLOCK_DEFECTS = (email.errors.MissingHeaderBodySeparatorDefect, email.errors.FirstHeaderLineIsContinuationDefect)
+_RAW_FIELD_NAME = re.compile(rb"[!#$%&'*+\-.^_`|~0-9A-Za-z]+")
+_BARE_CR = re.compile(rb"\r(?!\n)")
+
+
+class _LineTap:
+    """Records the header lines the stdlib reads (http.client.parse_headers
+    only calls readline), so the raw block can be checked after parsing."""
+
+    def __init__(self, fp: Any) -> None:
+        self.fp = fp
+        self.lines: list[bytes] = []
+
+    def readline(self, *args: Any) -> bytes:
+        line = self.fp.readline(*args)
+        self.lines.append(line)
+        return line
+
+    def __getattr__(self, name: str) -> Any:
+        return getattr(self.fp, name)
+
+
+def _raw_header_block_ok(request_line: bytes, lines: list[bytes]) -> bool:
+    """No NUL, no bare CR; every field line is token ':' value (obs-fold
+    continuation lines, which start with SP/HTAB, keep the stdlib handling)."""
+    for raw in [request_line, *lines]:
+        if b"\0" in raw or _BARE_CR.search(raw):
+            return False
+    for raw in lines:
+        if raw in (b"\r\n", b"\n", b"") or raw[:1] in (b" ", b"\t"):
+            continue
+        name, sep, _ = raw.partition(b":")
+        if not sep or not _RAW_FIELD_NAME.fullmatch(name):
+            return False
+    return True
+
+
+_HEADER_TOKEN = re.compile(r"[!#$%&'*+\-.^_`|~0-9A-Za-z]+")  # RFC 9110 field-name token
 _BOUND_PORT: Optional[int] = None
 
 
@@ -62,6 +102,13 @@ _ALLOWED_ORIGINS = frozenset(
         "http://localhost:5173",
         "http://127.0.0.1:5173",
     }
+)
+# SEC-HTTP-HOST-001: the only Host names this runtime answers to (bare, or
+# with the runtime's own port). Anything else is a DNS-rebinding name.
+_LOOPBACK_HOSTS = frozenset({"127.0.0.1", "localhost", "[::1]"})
+# uri-host [":" port] (RFC 3986 §3.2.2, RFC 9112 §3.2). An empty port is refused.
+_AUTHORITY = re.compile(
+    r"(?:\[[0-9A-Za-z:._~!$&'()*+,;=-]+\]|(?:[A-Za-z0-9._~!$&'()*+,;=-]|%[0-9A-Fa-f]{2})*)(?::[0-9]+)?"
 )
 
 
@@ -120,6 +167,8 @@ def _build_core(prefer_mock: bool) -> SaiCore:
 
 
 _MODEL_CATALOG = ModelCatalog()
+_MODEL_ONLY_PROVENANCE = frozenset({PersonalContextProvenance.EXPLICIT_USER_STATEMENT.value,
+                                    PersonalContextProvenance.FUTURE_INFERENCE_PROPOSAL.value})
 
 
 def get_core() -> SaiCore:
@@ -245,6 +294,19 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
     timeout = 30
     _DRAIN_MAX_BYTES = 64 * 1024
     _DRAIN_DEADLINE_S = 0.2
+    # SEC-HTTP-OVERSIZE-DELIVERY-001: bounded lingering close. ON by default since
+    # Owner decision 3 (ADR-052 amendment 2026-10-19); SAI_HTTP_LINGERING_CLOSE=0 turns it off.
+    # On: after a closing response, discard what the peer still sends until
+    # its EOF or a cap, so the stdlib's shutdown(SHUT_WR)+close() finds an
+    # empty receive buffer and Windows does not RST away the 413/501 reply.
+    # The drain runs BEFORE our FIN: a loopback filter on this host aborts
+    # the flow on our FIN while the client is still mid-sendall.
+    # Owner decision 3: default ON after the 40-run TCP, resource, close and smuggling gates passed
+    # (TASK02 verification round 3). Any value other than "1" (e.g. "0") turns it off.
+    LINGER_ON_REFUSAL = os.environ.get("SAI_HTTP_LINGERING_CLOSE", "1") == "1"
+    _LINGER_MAX_BYTES = 1024 * 1024  # 4x json_body_bytes: a blasted oversize JSON body fits
+    _LINGER_DEADLINE_S = 2.0
+    _LINGER_IDLE_S = 0.5  # per recv: a silent peer releases the thread here, not at the deadline
 
     def log_message(self, format: str, *args: Any) -> None:  # noqa: A003
         return
@@ -283,6 +345,7 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
         self.raw_requestline = b""
         self._force_close = False
         self._body_fully_consumed = False
+        self._response_started = False
         try:
             super().handle_one_request()
         except (ConnectionAbortedError, ConnectionResetError, BrokenPipeError):
@@ -301,6 +364,53 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
 
         if self.protocol_version >= "HTTP/1.1":
             self.close_connection = False
+
+    def handle_expect_100(self) -> bool:
+        # RC2 review D2: the stdlib calls this inside parse_request, before the
+        # header-block and Host checks. Send no 100 Continue for a request those
+        # checks will refuse; parse_request then sends the final error.
+        tap_lines = getattr(self.rfile, "lines", None)
+        header_bad = (
+            any(isinstance(d, _HEADER_BLOCK_DEFECTS) for d in self.headers.defects)
+            or not all(_HEADER_TOKEN.fullmatch(k) for k in self.headers.keys())
+            or (tap_lines is not None and not _raw_header_block_ok(self.raw_requestline, tap_lines))
+        )
+        if header_bad or self._host_refusal() is not None:
+            return True
+        return super().handle_expect_100()
+
+    def _host_refusal(self) -> Optional[tuple[int, str]]:
+        """(status, reason) when Host or the request target must be refused."""
+        # The stdlib parser joins a continuation line into the value, keeping its CRLF.
+        if any("\n" in value for value in self.headers.values()):
+            return 400, "Obsolete line folding"
+        hosts = self.headers.get_all("Host") or []
+        if len(hosts) > 1 or (not hosts and self.request_version >= "HTTP/1.1"):
+            return 400, "Missing or duplicate Host"
+        authorities = [host.strip(" \t") for host in hosts]
+        # RFC 9112 §3.2.2: an absolute-form target's authority is authoritative,
+        # so it must pass the same allow-list (Host is checked too). Only
+        # origin-form ("/...") and asterisk-form ("*") are served otherwise.
+        if not self.path.startswith("/") and self.path != "*":
+            try:
+                target = urlparse(self.path)
+            except ValueError:
+                return 400, "Invalid request target"
+            if target.scheme not in ("http", "https") or not target.netloc or "@" in target.netloc:
+                return 400, "Invalid request target"
+            authorities.append(target.netloc)
+        if not all(_AUTHORITY.fullmatch(authority) for authority in authorities):
+            return 400, "Invalid Host"
+        if not all(self._host_allowed(authority) for authority in authorities):
+            return 421, "Misdirected Request"
+        return None
+
+    def _host_allowed(self, value: str) -> bool:
+        host = value.strip().lower()
+        if host in _LOOPBACK_HOSTS:
+            return True
+        port = getattr(self.server, "server_address", (None, None))[1]
+        return port is not None and host in {f"{name}:{port}" for name in _LOOPBACK_HOSTS}
 
     def _client_wants_close(self) -> bool:
         try:
@@ -333,7 +443,7 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
         stripped = raw.strip()
         if stripped == "":
             return False
-        if not stripped.isdigit():
+        if not http_input._ascii_digits(stripped):
             return False
         return int(stripped) == 0
 
@@ -343,6 +453,48 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
         if self._client_wants_close():
             return False
         return self._body_boundary_safe()
+
+    def parse_request(self) -> bool:
+        # Request-smuggling guard. The stdlib email parser stops at a malformed
+        # header line (e.g. "X-Bad : y") and drops every later header,
+        # Content-Length included; it silently drops an empty name (": y"); and
+        # it splits a line at a bare CR, so "X-A: a\rContent-Length: 9" injects a
+        # header. So the raw bytes are checked: NUL or a bare CR anywhere in the
+        # request line or header block, or a field line whose name is not an
+        # RFC 9110 token (empty included) -> 400 + close, before dispatch.
+        tap = _LineTap(self.rfile)
+        self.rfile = tap
+        try:
+            if not super().parse_request():
+                return False
+        finally:
+            self.rfile = tap.fp
+        # Only header-structure defects: a multipart Content-Type with no body
+        # also records (harmless) multipart defects.
+        broken = any(isinstance(d, _HEADER_BLOCK_DEFECTS) for d in self.headers.defects)
+        if broken or not _raw_header_block_ok(self.raw_requestline, tap.lines) or not all(
+            _HEADER_TOKEN.fullmatch(k) for k in self.headers.keys()
+        ):
+            self.send_error(400, "Bad header block")
+            return False
+        # SEC-HTTP-HOST-001: refuse a bad Host / request target before any dispatch.
+        refusal = self._host_refusal()
+        if refusal is not None:
+            self.send_error(*refusal)
+            return False
+        return True
+
+    def send_response_only(self, code: int, message: Optional[str] = None) -> None:
+        self._response_started = True  # a reply went out: the lingering close may follow
+        super().send_response_only(code, message)
+
+    def send_error(self, code: int, message: Optional[str] = None, explain: Optional[str] = None) -> None:
+        # A request line the stdlib could not parse leaves request_version at
+        # HTTP/0.9, and the error then goes out with no status line or framing.
+        # Always answer as a framed HTTP/1.1 response (status, Content-Length).
+        if self.request_version == "HTTP/0.9":
+            self.request_version = "HTTP/1.1"
+        super().send_error(code, message, explain)
 
     def send_header(self, keyword: str, value: str) -> None:
         # SEC-HTTP-CONNECTION-CLOSE-001: a response that says Connection: close
@@ -392,6 +544,37 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
                 sock.settimeout(previous)
             except Exception:
                 pass
+
+    def finish(self) -> None:
+        super().finish()  # response flushed; rfile/wfile closed, socket still open
+        # Only after a response we sent on a connection we decided to close.
+        # Peer EOF / idle timeout (before or inside the headers) sent nothing:
+        # nothing to deliver, nothing to drain.
+        if (self.LINGER_ON_REFUSAL and self.raw_requestline and getattr(self, "_response_started", False)
+                and not self._want_keepalive()):
+            self._linger_close()
+
+    def _linger_close(self) -> int:
+        """Read-and-discard from the raw socket until peer EOF, _LINGER_MAX_BYTES,
+        _LINGER_DEADLINE_S in total or _LINGER_IDLE_S without a byte. rfile is
+        already closed, so the bytes cannot reach the request parser. Returns
+        the byte count."""
+        total = 0
+        try:
+            sock = self.connection
+            deadline = time.monotonic() + self._LINGER_DEADLINE_S
+            while total < self._LINGER_MAX_BYTES:
+                left = deadline - time.monotonic()
+                if left <= 0:
+                    break
+                sock.settimeout(min(left, self._LINGER_IDLE_S))
+                chunk = sock.recv(min(65536, self._LINGER_MAX_BYTES - total))
+                if not chunk:
+                    break
+                total += len(chunk)
+        except Exception:
+            pass
+        return total
 
     def _finish_response_lifecycle(self) -> None:
         """After writing a response: drain+close when keep-alive is not safe."""
@@ -1121,6 +1304,9 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
             if action == "settings":
                 enabled = data.get("enabled")
                 quota = data.get("quota")
+                if enabled is not None and not isinstance(enabled, bool):
+                    self._json(400, {"ok": False, "error": "enabled must be a JSON boolean"})  # "false" must not enable
+                    return
                 try:
                     router.settings.update(
                         name, model=model, enabled=None if enabled is None else bool(enabled)
@@ -1129,7 +1315,7 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
                         q_model = model or getattr(router.providers[name], "model", None)
                         if not q_model:
                             raise ValueError("model required for quota")
-                        if quota.get("clear"):
+                        if quota.get("clear") is True:
                             router.settings.update_quota(
                                 name, str(q_model), total=1, baseline_used=0, clear=True
                             )
@@ -1303,6 +1489,14 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
             # naming another Workspace is refused, not redirected.
             if str(data.get("workspace_id") or core.workspace_id) != core.workspace_id:
                 self._json(400, {"ok": False, "error": "workspace_id does not match this runtime's active workspace"})
+                return
+            if data.get("metadata") is not None and not isinstance(data.get("metadata"), dict):
+                self._json(400, {"ok": False, "error": "metadata must be an object"})
+                return
+            # Owner decision 2: model-only provenances are written by the world
+            # router, never by a client — a hand-entered row cannot pose as one.
+            if str(data.get("provenance") or "manual") in _MODEL_ONLY_PROVENANCE:
+                self._json(400, {"ok": False, "error": "provenance is reserved for model-extracted items"})
                 return
             try:
                 item = core.personal_context.create(
@@ -1492,7 +1686,7 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
                     feedback=str(data.get("feedback") or ""),
                     result=data.get("result"),
                     rating=data.get("rating"),
-                    user_confirmed=bool(data.get("user_confirmed")),
+                    user_confirmed=data.get("user_confirmed") is True,
                     metadata=dict(data.get("metadata") or {}),
                 )
             except PersistenceError as exc:
@@ -1678,19 +1872,26 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
                 # WORLD-001A/D: {"reject": true} / {"confirm": true} are
                 # governance (a human judged this Self item), distinct from
                 # an edit — never routed through update_supersede.
-                if data.get("reject"):
+                if data.get("reject") is True:  # JSON true only: "false" is not a decision
                     item = core.personal_context.reject(item_id, reason=str(data.get("reason") or ""))
                     if item is None:
                         self._json(404, {"ok": False, "error": "not_found"})
                         return
                     self._json(200, {"ok": True, "item": item.to_safe_dict()})
                     return
-                if data.get("confirm"):
+                if data.get("confirm") is True:
                     item = core.personal_context.confirm(item_id)
                     if item is None:
                         self._json(404, {"ok": False, "error": "not_found"})
                         return
                     self._json(200, {"ok": True, "item": item.to_safe_dict()})
+                    return
+                if all(data.get(k) is None for k in ("title", "content", "category", "metadata")):
+                    # a decision flag that is not JSON true must not fall through to an empty edit (new id)
+                    self._json(400, {"ok": False, "error": "nothing to edit"})
+                    return
+                if data.get("metadata") is not None and not isinstance(data.get("metadata"), dict):
+                    self._json(400, {"ok": False, "error": "metadata must be an object"})  # before anything is archived
                     return
                 item = core.personal_context.update_supersede(
                     item_id,
@@ -1711,9 +1912,9 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
             domain_id = path[len(prefix):]
             # WORLD-001D: confirm/rename join WORLD-001B's reject. Exactly
             # one action per call — no combined/implicit patching.
-            if data.get("reject"):
+            if data.get("reject") is True:
                 domain = core.domain_candidates.reject(domain_id, reason=str(data.get("reason") or ""))
-            elif data.get("confirm"):
+            elif data.get("confirm") is True:
                 domain = core.domain_candidates.confirm(domain_id)
             elif data.get("rename"):
                 try:
@@ -1736,7 +1937,7 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
         if path.startswith("/v1/world/placements/") or path.startswith("/world/placements/"):
             prefix = "/v1/world/placements/" if path.startswith("/v1/world/placements/") else "/world/placements/"
             placement_id = path[len(prefix):]
-            if not data.get("detach"):
+            if data.get("detach") is not True:
                 self._json(400, {"ok": False, "error": "only {detach: true} is supported"})
                 return
             placement = core.domain_placements.detach(placement_id, reason=str(data.get("reason") or ""))

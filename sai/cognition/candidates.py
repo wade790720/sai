@@ -341,23 +341,53 @@ class KnowledgeCandidateStore:
             }
 
     def append(self, candidate: KnowledgeCandidate) -> KnowledgeCandidate:
-        if self._persist:
-            try:
-                line = json.dumps(candidate.to_safe_dict(), ensure_ascii=False, default=str)
-                with self._file().open("a", encoding="utf-8") as f:
-                    f.write(line + "\n")
-            except Exception as exc:  # noqa: BLE001
-                raise PersistenceError(
-                    subsystem="knowledge_candidate_store",
-                    operation="append",
-                    path_category="cognition_candidates",
-                    cause=exc,
-                ) from exc
-        with self._lock:
-            if candidate.id not in self._by_id:
-                self._order.append(candidate.id)
-            self._by_id[candidate.id] = candidate
+        """TRACK-A A1: the whole check-then-write runs under `_write`, so two
+        threads cannot interleave lines, and a NEW run-derived candidate that
+        repeats (owner, run_id, kind, title) of one already stored — a growth
+        retry after a partial pass — returns that row instead of a duplicate.
+        A re-append of an existing id (status, revision) is never deduplicated;
+        CLAIM keeps its own idempotency key (GrowthService.claim_key)."""
+        with self._write:
+            if candidate.kind is not CandidateKind.CLAIM and candidate.run_id:
+                same = self._find_same_run_candidate(candidate)
+                if same is not None:
+                    return same
+            if self._persist:
+                try:
+                    line = json.dumps(candidate.to_safe_dict(), ensure_ascii=False, default=str)
+                    with self._file().open("a", encoding="utf-8") as f:
+                        f.write(line + "\n")
+                except Exception as exc:  # noqa: BLE001
+                    raise PersistenceError(
+                        subsystem="knowledge_candidate_store",
+                        operation="append",
+                        path_category="cognition_candidates",
+                        cause=exc,
+                    ) from exc
+            with self._lock:
+                if candidate.id not in self._by_id:
+                    self._order.append(candidate.id)
+                self._by_id[candidate.id] = candidate
         return candidate
+
+    def _find_same_run_candidate(self, candidate: KnowledgeCandidate) -> Optional[KnowledgeCandidate]:
+        key = claim_text_key(candidate.title)
+        with self._lock:
+            if candidate.id in self._by_id:
+                return None
+            for other in self._by_id.values():
+                if (
+                    other.kind == candidate.kind
+                    and other.run_id == candidate.run_id
+                    and other.owner.matches(candidate.owner)
+                    and claim_text_key(other.title) == key
+                    # an EVIDENCE title is text[:80]: the same wording about two
+                    # targets is two items (likewise a relation's endpoints)
+                    and other.payload.get("target_ref") == candidate.payload.get("target_ref")
+                    and other.payload.get("source_ref") == candidate.payload.get("source_ref")
+                ):
+                    return other
+        return None
 
     def get(self, candidate_id: str) -> Optional[KnowledgeCandidate]:
         with self._lock:

@@ -58,6 +58,7 @@ so anything created between reset and restore is discarded, not merged.
 
 from __future__ import annotations
 
+import contextlib
 import json
 import os
 import threading
@@ -83,6 +84,11 @@ _CONTEXT_FILE_KEY = "context_items"
 _SIGNAL_FILE_KEY = "domain_signals"
 _CANDIDATE_FILE_KEY = "domain_candidates"
 _PLACEMENT_FILE_KEY = "domain_placements"
+
+
+#: TRACK-A A10: how long reset()/restore() wait for a running CognitionWorker's
+#: current job to finish before aborting (live growth is ~40 s).
+WORKER_STOP_TIMEOUT_S = 60.0
 
 
 def _utcnow() -> str:
@@ -200,9 +206,13 @@ class PersonalWorldResetService:
         knowledge: Optional[Any] = None,
         snapshot_dir: Optional[Path] = None,
         audit_log_dir: Optional[Path] = None,
+        worker: Optional[Any] = None,
     ) -> None:
         self.workspace_id = workspace_id
         self.universe_id = universe_id_for_workspace(workspace_id)
+        # TRACK-A A10: the CognitionWorker (if any) is stopped around the file
+        # replace and started again after, so no phase writes a store mid-swap.
+        self.worker = worker
         self.personal_context = personal_context
         self.domain_signals = domain_signals
         self.domain_candidates = domain_candidates
@@ -451,51 +461,89 @@ class PersonalWorldResetService:
             )
 
         with self._lock:
-            manifest = self.snapshot(actor=actor, action="pre_reset")
-
-            world_owned_ids, _legacy_ids = self.identify_world_owned_context_ids()
-
-            # PersonalContext: keep every row NOT owned by WORLD-001 for
-            # this workspace (legacy rows here, plus any other workspace's
-            # rows untouched) — a partial filter, not a truncate.
-            context_rows = self.personal_context.raw_rows()
-            kept_context_rows = [r for r in context_rows if r.get("id") not in world_owned_ids]
-            context_text = "".join(
-                json.dumps(row, ensure_ascii=False) + "\n" for row in kept_context_rows
-            )
-
-            # Domain stores: entirely WORLD-001-owned, but still filtered by
-            # workspace_id defensively rather than a blind truncate, so a
-            # different workspace's rows (if this file ever held any) are
-            # never silently destroyed by a reset scoped to workspace A.
-            def _kept_other_workspace(store: Any) -> str:
-                rows = store.raw_rows()
-                kept = [r for r in rows if r.get("workspace_id") != self.workspace_id]
-                return "".join(json.dumps(row, ensure_ascii=False) + "\n" for row in kept)
-
-            signals_text = _kept_other_workspace(self.domain_signals)
-            candidates_text = _kept_other_workspace(self.domain_candidates)
-            placements_text = _kept_other_workspace(self.domain_placements)
-
+            # Track A R6: the worker stops first (it may need the store locks to finish),
+            # then no confirm/reject/reinforce may land between reading rows and reload.
+            paused = self._pause_worker()
             try:
-                _atomic_replace(self.personal_context.file_path(), context_text)
-                _atomic_replace(self.domain_signals.file_path(), signals_text)
-                _atomic_replace(self.domain_candidates.file_path(), candidates_text)
-                _atomic_replace(self.domain_placements.file_path(), placements_text)
-            except OSError as exc:
-                raise WorldResetError(
-                    f"reset mutation failed after a valid snapshot was taken "
-                    f"(snapshot_id={manifest.snapshot_id}); restore that snapshot "
-                    f"to return to a consistent pre-reset state: {exc}"
-                ) from exc
+                with self._hold_store_writes():
+                    manifest = self.snapshot(actor=actor, action="pre_reset")
 
-            self.personal_context.reload_from_disk()
-            self.domain_signals.reload_from_disk()
-            self.domain_candidates.reload_from_disk()
-            self.domain_placements.reload_from_disk()
+                    world_owned_ids, _legacy_ids = self.identify_world_owned_context_ids()
+
+                    # PersonalContext: keep every row NOT owned by WORLD-001 for
+                    # this workspace (legacy rows here, plus any other workspace's
+                    # rows untouched) — a partial filter, not a truncate.
+                    context_rows = self.personal_context.raw_rows()
+                    kept_context_rows = [r for r in context_rows if r.get("id") not in world_owned_ids]
+                    context_text = "".join(
+                        json.dumps(row, ensure_ascii=False) + "\n" for row in kept_context_rows
+                    )
+
+                    # Domain stores: entirely WORLD-001-owned, but still filtered by
+                    # workspace_id defensively rather than a blind truncate, so a
+                    # different workspace's rows (if this file ever held any) are
+                    # never silently destroyed by a reset scoped to workspace A.
+                    def _kept_other_workspace(store: Any) -> str:
+                        rows = store.raw_rows()
+                        kept = [r for r in rows if r.get("workspace_id") != self.workspace_id]
+                        return "".join(json.dumps(row, ensure_ascii=False) + "\n" for row in kept)
+
+                    signals_text = _kept_other_workspace(self.domain_signals)
+                    candidates_text = _kept_other_workspace(self.domain_candidates)
+                    placements_text = _kept_other_workspace(self.domain_placements)
+
+                    try:
+                        _atomic_replace(self.personal_context.file_path(), context_text)
+                        _atomic_replace(self.domain_signals.file_path(), signals_text)
+                        _atomic_replace(self.domain_candidates.file_path(), candidates_text)
+                        _atomic_replace(self.domain_placements.file_path(), placements_text)
+                    except OSError as exc:
+                        raise WorldResetError(
+                            f"reset mutation failed after a valid snapshot was taken "
+                            f"(snapshot_id={manifest.snapshot_id}); restore that snapshot "
+                            f"to return to a consistent pre-reset state: {exc}"
+                        ) from exc
+                    finally:
+                        # RC1 N1: memory follows disk even after a partial replace, so a
+                        # later write cannot re-append a row the disk no longer has.
+                        self._reload_all()
+            finally:
+                if paused:
+                    self.worker.start()
 
         result = ResetResult(snapshot_id=manifest.snapshot_id, counts=manifest.object_counts)
         return result
+
+    def _reload_all(self) -> None:
+        for store in (self.personal_context, self.domain_signals, self.domain_candidates, self.domain_placements):
+            store.reload_from_disk()
+
+    def _hold_store_writes(self) -> contextlib.ExitStack:
+        """Hold every store's write lock (stores without one are skipped)."""
+        stack = contextlib.ExitStack()
+        for store in (self.personal_context, self.domain_signals, self.domain_candidates, self.domain_placements):
+            lock = getattr(store, "_write", None)
+            if lock is not None:
+                stack.enter_context(lock)
+        return stack
+
+    def _pause_worker(self) -> bool:
+        """TRACK-A A10: stop a RUNNING worker before the files are swapped and
+        WAIT until its thread has exited — a job mid-phase must never write a
+        store during the replace. Returns whether it was running (and so must
+        be started again). If the worker is still alive after
+        WORKER_STOP_TIMEOUT_S the reset is ABORTED (nothing replaced) and the
+        worker's pending stop is cancelled by start()."""
+        worker = self.worker
+        if worker is None or not getattr(worker, "is_running", False):
+            return False
+        if not worker.stop(timeout=WORKER_STOP_TIMEOUT_S):
+            worker.start()  # cancels the timed-out stop; never a second loop
+            raise WorldResetError(
+                f"cognition worker did not stop within {WORKER_STOP_TIMEOUT_S:.0f}s "
+                f"(a job is still running); reset aborted, nothing was replaced"
+            )
+        return True
 
     # -- restore --------------------------------------------------------------
 
@@ -521,12 +569,23 @@ class PersonalWorldResetService:
         }
 
         with self._lock:
-            for key, store in stores.items():
-                captured_path = snap_dir / f"{key}.jsonl"
-                text = captured_path.read_text(encoding="utf-8") if captured_path.exists() else ""
-                _atomic_replace(store.file_path(), text)
-            for store in stores.values():
-                store.reload_from_disk()
+            paused = self._pause_worker()
+            try:
+                with self._hold_store_writes():
+                    try:
+                        for key, store in stores.items():
+                            captured_path = snap_dir / f"{key}.jsonl"
+                            text = captured_path.read_text(encoding="utf-8") if captured_path.exists() else ""
+                            _atomic_replace(store.file_path(), text)
+                    except OSError as exc:  # RC1 N2: a typed error; retrying restore is safe (full replace)
+                        raise WorldResetError(
+                            f"restore of snapshot {snapshot_id} failed part-way; run restore again: {exc}"
+                        ) from exc
+                    finally:
+                        self._reload_all()
+            finally:
+                if paused:
+                    self.worker.start()
 
         world_owned_ids, legacy_ids = self.identify_world_owned_context_ids()
         signal_ids = self._distinct_ids_for_workspace(self.domain_signals.raw_rows())

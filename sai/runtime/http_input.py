@@ -81,9 +81,15 @@ def read_body(
     return b"".join(chunks)
 
 
+def _ascii_digits(value: str) -> bool:
+    """RFC 9110 1*DIGIT. str.isdigit() also accepts '²' or Arabic-Indic digits,
+    which int() then rejects or reads as a different number."""
+    return value.isascii() and value.isdigit()
+
+
 def declared_length(headers: Mapping[str, str]) -> Optional[int]:
     raw = headers.get("Content-Length")
-    return int(raw.strip()) if raw is not None and raw.strip().isdigit() else None
+    return int(raw.strip()) if raw is not None and _ascii_digits(raw.strip()) else None
 
 
 def stream_body(
@@ -118,7 +124,7 @@ def stream_body(
             raise BodyError(411, "length_required", "this endpoint needs a request body with Content-Length")
         return 0
     declared = declared.strip()
-    if not declared.isdigit():
+    if not _ascii_digits(declared):
         raise BodyError(400, "invalid_content_length", "Content-Length must be a non-negative integer")
     length = int(declared)
     if length > max_bytes:

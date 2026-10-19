@@ -22,6 +22,7 @@ from pathlib import Path
 from typing import BinaryIO, Iterable, Optional
 
 from sai.attachments.models import AttachmentRecord
+from sai.jsonl_store import read_jsonl_safe
 
 
 class AttachmentStore:
@@ -127,14 +128,14 @@ class AttachmentStore:
         return self.root / "registry" / "attachments.jsonl"
 
     def _load(self) -> None:
-        path = self._registry()
-        if not path.is_file():
-            return
-        for line in path.read_text(encoding="utf-8").splitlines():
+        # TRACK-A A6: per-line decode — a torn multibyte tail (crash mid-append)
+        # skips that line only, never raises UnicodeDecodeError for the file.
+        rows, self.load_stats = read_jsonl_safe(self._registry())
+        for row in rows:
             try:
-                rec = AttachmentRecord.from_row(json.loads(line))
+                rec = AttachmentRecord.from_row(row)
             except (ValueError, TypeError):
-                continue  # a torn or foreign line is skipped, never fatal
+                continue  # a foreign row is skipped, never fatal
             self.records[rec.attachment_id] = rec
 
     def compact(self, max_bytes: int = 2_000_000) -> None:

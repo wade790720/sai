@@ -109,6 +109,7 @@ class DomainSignalStore:
 
     def __init__(self, *, persist: bool = True, persist_dir: Optional[Path] = None) -> None:
         self._lock = threading.Lock()
+        self._write = threading.RLock()  # Track A R7: reset/restore hold it across replace + reload
         self._persist = persist
         self._persist_dir = persist_dir
         self._current: dict[str, DomainSignal] = {}
@@ -141,10 +142,11 @@ class DomainSignalStore:
 
     def reload_from_disk(self) -> None:
         """WORLD-001E.1: re-sync in-memory state after an external rewrite."""
-        with self._lock:
-            self._current.clear()
-            self._order.clear()
-        self._load_existing()
+        with self._write:  # Track A R7: one write lock with reset/restore
+            with self._lock:
+                self._current.clear()
+                self._order.clear()
+            self._load_existing()
 
     def _load_existing(self) -> None:
         rows, stats = read_jsonl_safe(self._file())
@@ -222,40 +224,41 @@ class DomainSignalStore:
         stays a pure "distinct conversation turn" count, kept orthogonal to
         source independence so formation policy can tell "two conversation
         turns" apart from "one source activation" without conflating them."""
-        label = str(label or "").strip()
-        norm = _normalize_label(label)
-        existing = self._find(workspace_id=workspace_id, normalized_label=norm) if norm else None
-        if existing is not None:
-            run_ids = list(existing.source_run_ids)
-            if run_id and not independence_key and run_id not in run_ids:
-                run_ids.append(run_id)
-            independence_keys = list(existing.independence_keys)
-            if independence_key and independence_key not in independence_keys:
-                independence_keys.append(independence_key)
-            # USER_NAMED is stronger signal than INFERRED — an explicit naming
-            # upgrades a previously-inferred signal, never the reverse.
-            new_origin = USER_NAMED if USER_NAMED in (existing.origin, origin) else INFERRED
+        with self._write:  # Track A R7: one write lock with reset/restore
+            label = str(label or "").strip()
+            norm = _normalize_label(label)
+            existing = self._find(workspace_id=workspace_id, normalized_label=norm) if norm else None
+            if existing is not None:
+                run_ids = list(existing.source_run_ids)
+                if run_id and not independence_key and run_id not in run_ids:
+                    run_ids.append(run_id)
+                independence_keys = list(existing.independence_keys)
+                if independence_key and independence_key not in independence_keys:
+                    independence_keys.append(independence_key)
+                # USER_NAMED is stronger signal than INFERRED — an explicit naming
+                # upgrades a previously-inferred signal, never the reverse.
+                new_origin = USER_NAMED if USER_NAMED in (existing.origin, origin) else INFERRED
+                return self._append_and_index(
+                    replace(
+                        existing,
+                        origin=new_origin,
+                        reason=reason or existing.reason,
+                        updated_at=_utcnow(),
+                        source_run_ids=run_ids,
+                        independence_keys=independence_keys,
+                        observed_count=existing.observed_count + 1,
+                    )
+                )
             return self._append_and_index(
-                replace(
-                    existing,
-                    origin=new_origin,
-                    reason=reason or existing.reason,
-                    updated_at=_utcnow(),
-                    source_run_ids=run_ids,
-                    independence_keys=independence_keys,
-                    observed_count=existing.observed_count + 1,
+                DomainSignal(
+                    workspace_id=workspace_id,
+                    label=label,
+                    origin=origin,
+                    reason=reason,
+                    source_run_ids=[run_id] if (run_id and not independence_key) else [],
+                    independence_keys=[independence_key] if independence_key else [],
                 )
             )
-        return self._append_and_index(
-            DomainSignal(
-                workspace_id=workspace_id,
-                label=label,
-                origin=origin,
-                reason=reason,
-                source_run_ids=[run_id] if (run_id and not independence_key) else [],
-                independence_keys=[independence_key] if independence_key else [],
-            )
-        )
 
     def list_recent(
         self, *, workspace_id: Optional[str] = None, limit: int = 50

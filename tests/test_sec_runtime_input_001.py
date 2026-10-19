@@ -79,7 +79,7 @@ def json_of_size(n: int) -> bytes:
 
 def healthy(port: int) -> bool:
     with socket.create_connection(("127.0.0.1", port), timeout=5) as s:
-        s.sendall(b"GET /v1/events?limit=1 HTTP/1.1\r\nHost: x\r\n\r\n")
+        s.sendall(b"GET /v1/events?limit=1 HTTP/1.1\r\nHost: 127.0.0.1\r\n\r\n")
         data = s.recv(4096)
     return data.startswith(b"HTTP/1.0 200") or data.startswith(b"HTTP/1.1 200")
 

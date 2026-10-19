@@ -109,6 +109,11 @@ def _row_to_placement(row: dict[str, Any]) -> Optional[DomainPlacement]:
         return None
 
 
+#: TRACK-A A5: a re-observation is a real write only when one of these changes
+#: (see DomainCandidateStore._SUPPORT_FIELDS).
+_SUPPORT_FIELDS = ("support_refs", "observation_refs", "independence_groups", "explicit")
+
+
 class DomainPlacementStore:
     """Append-only JSONL. Identity = (workspace_id, knowledge_ref, domain_ref)
     — stable, idempotent, many rows possible over time but exactly one
@@ -117,6 +122,8 @@ class DomainPlacementStore:
 
     def __init__(self, *, persist: bool = True, persist_dir: Optional[Path] = None) -> None:
         self._lock = threading.Lock()
+        # TRACK-A A5: one lock across find + merge + append (see DomainCandidateStore).
+        self._write = threading.RLock()
         self._persist = persist
         self._persist_dir = persist_dir
         self._current: dict[str, DomainPlacement] = {}
@@ -149,10 +156,11 @@ class DomainPlacementStore:
 
     def reload_from_disk(self) -> None:
         """WORLD-001E.1: re-sync in-memory state after an external rewrite."""
-        with self._lock:
-            self._current.clear()
-            self._order.clear()
-        self._load_existing()
+        with self._write:  # Track A R7: one write lock with reset/restore
+            with self._lock:
+                self._current.clear()
+                self._order.clear()
+            self._load_existing()
 
     def _load_existing(self) -> None:
         rows, stats = read_jsonl_safe(self._file())
@@ -216,12 +224,18 @@ class DomainPlacementStore:
         lifecycle of its two endpoints (see world_graph.py), never a
         write-time cascade, so a rejected Domain's placement rows stay
         exactly as they were."""
-        existing = self._find(workspace_id=workspace_id, knowledge_ref=knowledge_ref, domain_ref=domain_ref)
-        if existing is not None and existing.lifecycle == REJECTED_STATUS:
-            return existing
-        if existing is None:
-            existing = DomainPlacement(workspace_id=workspace_id, knowledge_ref=knowledge_ref, domain_ref=domain_ref)
-        return self._append_and_index(self._merge(existing, observation))
+        with self._write:
+            existing = self._find(workspace_id=workspace_id, knowledge_ref=knowledge_ref, domain_ref=domain_ref)
+            if existing is not None and existing.lifecycle == REJECTED_STATUS:
+                return existing
+            if existing is not None:
+                merged = self._merge(existing, observation)
+                if all(getattr(merged, f) == getattr(existing, f) for f in _SUPPORT_FIELDS):
+                    return existing  # TRACK-A A5: nothing new to support it — no row, no count change
+                return self._append_and_index(merged)
+            return self._append_and_index(self._merge(
+                DomainPlacement(workspace_id=workspace_id, knowledge_ref=knowledge_ref, domain_ref=domain_ref), observation
+            ))
 
     def attach(
         self, *, workspace_id: str, knowledge_ref: str, domain_ref: str, by: str = "user", reason: str = ""
@@ -230,20 +244,21 @@ class DomainPlacementStore:
         previously-detached (REJECTED-lifecycle) placement can become active
         again. Always explicit-user provenance, always ends CANDIDATE
         (PROVISIONAL — this ticket never auto-confirms a placement either)."""
-        existing = self._find(workspace_id=workspace_id, knowledge_ref=knowledge_ref, domain_ref=domain_ref)
-        observation = PlacementObservation(
-            support_kind=SupportKind.EXPLICIT_USER_NAMED,
-            observation_ref=f"manual:{by}:{_utcnow()}",
-            reason=reason or "manually attached by the user",
-            explicit=True,
-        )
-        base = existing if existing is not None else DomainPlacement(
-            workspace_id=workspace_id, knowledge_ref=knowledge_ref, domain_ref=domain_ref
-        )
-        merged = self._merge(base, observation)
-        # A revived placement is explicitly reactivated — CANDIDATE, not
-        # whatever REJECTED state it was frozen in.
-        return self._append_and_index(replace(merged, lifecycle=CANDIDATE_STATUS))
+        with self._write:  # Track A R7: one write lock with reset/restore
+            existing = self._find(workspace_id=workspace_id, knowledge_ref=knowledge_ref, domain_ref=domain_ref)
+            observation = PlacementObservation(
+                support_kind=SupportKind.EXPLICIT_USER_NAMED,
+                observation_ref=f"manual:{by}:{_utcnow()}",
+                reason=reason or "manually attached by the user",
+                explicit=True,
+            )
+            base = existing if existing is not None else DomainPlacement(
+                workspace_id=workspace_id, knowledge_ref=knowledge_ref, domain_ref=domain_ref
+            )
+            merged = self._merge(base, observation)
+            # A revived placement is explicitly reactivated — CANDIDATE, not
+            # whatever REJECTED state it was frozen in.
+            return self._append_and_index(replace(merged, lifecycle=CANDIDATE_STATUS))
 
     def detach(self, placement_id: str, *, by: str = "user", reason: str = "") -> Optional[DomainPlacement]:
         """WORLD-001D. Removes a placement from the active graph projection
@@ -251,14 +266,15 @@ class DomainPlacementStore:
         row's own observation history — same REJECTED-lifecycle,
         read-time-only-hiding discipline DomainCandidate/Knowledge already
         use elsewhere in this codebase."""
-        old = self.get(placement_id)
-        if old is None:
-            return None
-        meta = dict(old.metadata)
-        meta["detached_by"] = by
-        if reason:
-            meta["detach_reason"] = reason
-        return self._append_and_index(replace(old, lifecycle=REJECTED_STATUS, updated_at=_utcnow(), metadata=meta))
+        with self._write:  # Track A R7: one write lock with reset/restore
+            old = self.get(placement_id)
+            if old is None:
+                return None
+            meta = dict(old.metadata)
+            meta["detached_by"] = by
+            if reason:
+                meta["detach_reason"] = reason
+            return self._append_and_index(replace(old, lifecycle=REJECTED_STATUS, updated_at=_utcnow(), metadata=meta))
 
     def get(self, placement_id: str) -> Optional[DomainPlacement]:
         with self._lock:

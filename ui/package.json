@@ -20,6 +20,7 @@
     "check:runtime-trace": "node scripts/check-runtime-trace.mjs",
     "check:review-ux": "node scripts/check-review-ux.mjs",
     "check:attachments": "node scripts/check-attachments.mjs",
+    "check:citations": "node scripts/check-citations.mjs",
     "check:relationship-explorer": "node scripts/check-relationship-explorer.mjs"
   },
   "dependencies": {

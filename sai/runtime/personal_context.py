@@ -116,10 +116,22 @@ class PersonalContextItem:
     #: filter was added to those paths.
     lifecycle: str = CANDIDATE_STATUS
 
+    @property
+    def legacy_auto_admitted(self) -> bool:
+        """Owner decision 2: a model-extracted row that became CONFIRMED with no
+        human confirm() — only possible before that policy. Read-time label;
+        the stored row is never rewritten."""
+        return (
+            self.provenance == PersonalContextProvenance.EXPLICIT_USER_STATEMENT.value
+            and self.lifecycle == CONFIRMED_STATUS
+            and "confirmed_by" not in self.metadata
+        )
+
     def to_safe_dict(self) -> dict[str, Any]:
-        return scrub_secrets(asdict(self))
+        return scrub_secrets({**asdict(self), "legacy_auto_admitted": self.legacy_auto_admitted})
 
 
+_CONFIRMATION_KEYS = ("confirmed_by", "confirmed_at")
 _REQUIRED_FIELDS = ("id", "category", "title", "content", "created_at", "updated_at")
 
 
@@ -160,6 +172,8 @@ class PersonalContextStore:
 
     def __init__(self, *, persist: bool = True, persist_dir: Optional[Path] = None) -> None:
         self._lock = threading.Lock()
+        # TRACK-A A5: one lock across find-similar + create/reinforce.
+        self._write = threading.RLock()
         self._persist = persist
         self._persist_dir = persist_dir
         self._current: dict[str, PersonalContextItem] = {}
@@ -205,10 +219,11 @@ class PersonalContextStore:
         of this store's file (world_reset.py's staged replace). Clears the
         index first — _load_existing() only ever adds, it was written
         assuming it runs once at construction against an empty index."""
-        with self._lock:
-            self._current.clear()
-            self._order.clear()
-        self._load_existing()
+        with self._write:  # no confirm/reinforce may interleave with the re-sync
+            with self._lock:
+                self._current.clear()
+                self._order.clear()
+            self._load_existing()
 
     def _load_existing(self) -> None:
         rows, stats = read_jsonl_safe(self._file())
@@ -236,7 +251,8 @@ class PersonalContextStore:
         # restart. A write that did not persist is not current state.
         if self._persist:
             try:
-                line = json.dumps(item.to_safe_dict(), ensure_ascii=False, default=str)
+                # the stored row, without read-time labels such as legacy_auto_admitted (RC2 review D3)
+                line = json.dumps(scrub_secrets(asdict(item)), ensure_ascii=False, default=str)
                 with self._file().open("a", encoding="utf-8") as f:
                     f.write(line + "\n")
             except Exception as exc:  # noqa: BLE001
@@ -333,30 +349,38 @@ class PersonalContextStore:
         supersedes it. The old line is never rewritten — a new archived row
         for the same id is appended, then a new item is appended for the new id.
         """
-        old = self.get(item_id)
-        if old is None:
-            raise KeyError(item_id)
-        self._append_and_index(replace(old, status="archived", updated_at=_utcnow()))
-        return self.create(
-            category=category or old.category,
-            title=title if title is not None else old.title,
-            content=content if content is not None else old.content,
-            origin=old.origin,
-            provenance=old.provenance,
-            workspace_id=old.workspace_id,
-            confidence=old.confidence,
-            supersedes=item_id,
-            source_run_ids=old.source_run_ids,
-            metadata=metadata if metadata is not None else dict(old.metadata),
-        )
+        if metadata is not None and not isinstance(metadata, dict):
+            raise ValueError("metadata must be a dict")  # checked before the old row is archived
+        with self._write:  # Track A R4 D1: one lock with reinforce/confirm/reject
+            old = self.get(item_id)
+            if old is None:
+                raise KeyError(item_id)
+            self._append_and_index(replace(old, status="archived", updated_at=_utcnow()))
+            return self.create(
+                category=category or old.category,
+                title=title if title is not None else old.title,
+                content=content if content is not None else old.content,
+                origin=old.origin,
+                provenance=old.provenance,
+                workspace_id=old.workspace_id,
+                confidence=old.confidence,
+                supersedes=item_id,
+                source_run_ids=old.source_run_ids,
+                # an edit is not a confirmation (decision 2): governance keys come only from confirm()
+                metadata={**{k: v for k, v in (metadata if metadata is not None else old.metadata).items()
+                             if k not in _CONFIRMATION_KEYS},
+                          **{k: old.metadata[k] for k in _CONFIRMATION_KEYS if k in old.metadata}},
+                lifecycle=old.lifecycle,
+            )
 
     def deactivate(self, item_id: str) -> Optional[PersonalContextItem]:
         """"Delete" = tombstone. Same id, new archived row appended — audit
         history stays inspectable, nothing is physically removed."""
-        old = self.get(item_id)
-        if old is None:
-            return None
-        return self._append_and_index(replace(old, status="archived", updated_at=_utcnow()))
+        with self._write:  # Track A R4 D1: one lock with reinforce/confirm/reject
+            old = self.get(item_id)
+            if old is None:
+                return None
+            return self._append_and_index(replace(old, status="archived", updated_at=_utcnow()))
 
     def confirm(self, item_id: str, *, by: str = "user") -> Optional[PersonalContextItem]:
         """WORLD-001D. A human said "對，這是我" to a CANDIDATE-lifecycle
@@ -370,17 +394,20 @@ class PersonalContextStore:
         CONFIRMED here means "the user accepted this into their working
         model," never "externally verified" (KNOWLEDGE-TRUST-001 discipline,
         carried over from WORLD-001A's own CANDIDATE_STATUS_NOTE)."""
-        old = self.get(item_id)
-        if old is None:
-            return None
-        if old.lifecycle == CONFIRMED_STATUS:
-            return old
-        meta = dict(old.metadata)
-        meta["confirmed_by"] = by
-        meta["confirmed_at"] = _utcnow()
-        return self._append_and_index(
-            replace(old, lifecycle=CONFIRMED_STATUS, updated_at=_utcnow(), metadata=meta)
-        )
+        with self._write:  # Track A R4 D1: one lock with reinforce/confirm/reject
+            old = self.get(item_id)
+            if old is None:
+                return None
+            if old.lifecycle == REJECTED_STATUS:
+                return old  # REJECTED is terminal
+            if old.lifecycle == CONFIRMED_STATUS and not old.legacy_auto_admitted:
+                return old  # a legacy auto-admitted row gets its human confirmation recorded
+            meta = dict(old.metadata)
+            meta["confirmed_by"] = by
+            meta["confirmed_at"] = _utcnow()
+            return self._append_and_index(
+                replace(old, lifecycle=CONFIRMED_STATUS, updated_at=_utcnow(), metadata=meta)
+            )
 
     def reject(self, item_id: str, *, reason: str = "") -> Optional[PersonalContextItem]:
         """WORLD-001A. A human said this Self item is wrong — distinct from
@@ -388,34 +415,43 @@ class PersonalContextStore:
         append-only discipline: a new REJECTED+archived row for the same id,
         the prior rows untouched. REJECTED is terminal — nothing in this
         module transitions a rejected item back to active."""
-        old = self.get(item_id)
-        if old is None:
-            return None
-        meta = dict(old.metadata)
-        if reason:
-            meta["rejection_reason"] = reason
-        return self._append_and_index(
-            replace(
-                old,
-                status="archived",
-                lifecycle=REJECTED_STATUS,
-                updated_at=_utcnow(),
-                metadata=meta,
+        with self._write:  # Track A R4 D1: one lock with reinforce/confirm/reject
+            old = self.get(item_id)
+            if old is None:
+                return None
+            meta = dict(old.metadata)
+            if reason:
+                meta["rejection_reason"] = reason
+            return self._append_and_index(
+                replace(
+                    old,
+                    status="archived",
+                    lifecycle=REJECTED_STATUS,
+                    updated_at=_utcnow(),
+                    metadata=meta,
+                )
             )
-        )
 
-    def reinforce(self, item_id: str) -> Optional[PersonalContextItem]:
+    def reinforce(
+        self, item_id: str, *, source_run_ids: Optional[list[str]] = None
+    ) -> Optional[PersonalContextItem]:
         """WORLD-001A. The same Self item was observed again — bump an
         observation count rather than create a duplicate row for the same
         idea. Same id, same content; only metadata/updated_at change, so this
-        is never a second, competing "truth" about the user."""
-        old = self.get(item_id)
-        if old is None:
-            return None
-        meta = dict(old.metadata)
-        meta["observation_count"] = int(meta.get("observation_count") or 1) + 1
-        meta["last_observed_at"] = _utcnow()
-        return self._append_and_index(replace(old, updated_at=_utcnow(), metadata=meta))
+        is never a second, competing "truth" about the user. TRACK-A A5: the
+        new observation's run ids are merged (deduplicated), not dropped."""
+        with self._write:  # Track A R4 D1: one lock with reinforce/confirm/reject
+            old = self.get(item_id)
+            if old is None:
+                return None
+            if old.status != "active":
+                return old  # never resurrect an archived/rejected item
+            meta = dict(old.metadata)
+            meta["observation_count"] = int(meta.get("observation_count") or 1) + 1
+            meta["last_observed_at"] = _utcnow()
+            runs = list(old.source_run_ids)
+            runs.extend(r for r in (source_run_ids or []) if r not in runs)
+            return self._append_and_index(replace(old, updated_at=_utcnow(), metadata=meta, source_run_ids=runs))
 
     @staticmethod
     def _normalize(text: str) -> str:
@@ -454,26 +490,29 @@ class PersonalContextStore:
         workspace_id: str = DEFAULT_WORKSPACE_ID,
         source_run_ids: Optional[list[str]] = None,
         metadata: Optional[dict[str, Any]] = None,
+        lifecycle: Optional[str] = None,
     ) -> PersonalContextItem:
         """WORLD-001A. The repeated-preference case from the ticket: the same
         idea seen again strengthens observation history on the existing row
         instead of creating an endless stream of near-identical items."""
-        existing = self.find_similar_active(
-            workspace_id=workspace_id, category=category, content=content, title=title
-        )
-        if existing is not None:
-            reinforced = self.reinforce(existing.id)
-            return reinforced if reinforced is not None else existing
-        return self.create(
-            category=category,
-            title=title,
-            content=content,
-            origin=origin,
-            provenance=provenance,
-            workspace_id=workspace_id,
-            source_run_ids=source_run_ids,
-            metadata=metadata,
-        )
+        with self._write:
+            existing = self.find_similar_active(
+                workspace_id=workspace_id, category=category, content=content, title=title
+            )
+            if existing is not None:
+                reinforced = self.reinforce(existing.id, source_run_ids=source_run_ids)
+                return reinforced if reinforced is not None else existing
+            return self.create(
+                category=category,
+                title=title,
+                content=content,
+                origin=origin,
+                provenance=provenance,
+                workspace_id=workspace_id,
+                source_run_ids=source_run_ids,
+                metadata=metadata,
+                lifecycle=lifecycle,
+            )
 
     def stats(self) -> dict[str, Any]:
         with self._lock:
@@ -560,7 +599,13 @@ def select_relevant_context(
         oversized items with a "[truncated]" marker. Truncation is applied
         only to the returned copy — the store's persisted item is untouched.
     """
-    eligible = [i for i in items if i.status == "active" and (include_inferred or i.origin == "DECLARED")]
+    # A DECLARED-origin CANDIDATE (model-extracted, awaiting confirm()) is not
+    # yet the person's accepted model of themselves (decision 2).
+    eligible = [
+        i for i in items
+        if i.status == "active"
+        and (include_inferred or (i.origin == "DECLARED" and i.lifecycle == CONFIRMED_STATUS))
+    ]
 
     request_tokens = expand_tokens(_tokenize(request_text), request_text or "")
     category_hints = detect_category_hints(request_text)

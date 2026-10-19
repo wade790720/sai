@@ -20,7 +20,7 @@ from typing import Any, Optional
 
 import pytest
 
-from sai.runtime.citations import finalize_citations, strip_display_markers
+from sai.runtime.citations import code_spans, finalize_citations, strip_display_markers, strip_internal_syntax
 from sai.runtime.context import EPISTEMIC_CONTRACT, GROUNDING_READ_NOW, GROUNDING_WITH_SOURCES
 from sai.runtime.conversation import ConversationStore
 from sai.runtime.read_now import READ, ReadSource, catalog_entries
@@ -148,6 +148,114 @@ def test_29_code_and_years_keep_their_brackets():
     assert text.count("[1]") == 3  # arr[1] and a[1] in code + the one S1 became
     assert "[1] 不算" not in text and "舊的 不算" in text  # the stale [1] is gone
     assert [c["cite_id"] for c in used] == ["S1"]
+
+
+CODE_CASES = json.loads((Path(__file__).parent / "fixtures" / "code_spans.json").read_text(encoding="utf-8"))["cases"]
+
+
+@pytest.mark.parametrize("case", CODE_CASES, ids=[c["name"] for c in CODE_CASES])
+def test_code_regions_match_the_shared_fixture(case):
+    """One code definition for runtime and UI (ui/scripts/check-citations.mjs reads the same file)."""
+    text = case["text"]
+    assert [text[s:e] for s, e in code_spans(text)] == case["code"]
+    # every code region survives finalize_citations byte for byte
+    shown, _, _ = finalize_citations(text, CATALOG)
+    at = 0
+    for code in case["code"]:
+        at = shown.index(code, at) + len(code)
+
+
+CLEANUP_CASES = json.loads((Path(__file__).parent / "fixtures" / "code_spans.json").read_text(encoding="utf-8"))["after_cleanup"]
+
+
+@pytest.mark.parametrize("case", CLEANUP_CASES, ids=[c["name"] for c in CLEANUP_CASES])
+def test_removing_a_leak_never_creates_code(case):
+    """Verifier round 2: a leak at a line start + 4 spaces turned the line into code."""
+    shown, _, _ = finalize_citations(case["text"], CATALOG)
+    assert [shown[s:e] for s, e in code_spans(shown)] == case["code"]
+    # verifier round 3: a leak of any length is stripped (no length cap)
+    for leak in case.get("absent", []) + case.get("runtime_absent", []):
+        assert leak not in shown, leak
+
+
+def _pathological(n: int = 200_000) -> dict[str, str]:
+    return {
+        "distinct unmatched tick runs": "".join("`" * k + "a" for k in range(1, int((2 * n) ** 0.5) + 2)),
+        "marks on one line": "[1]" * (n // 3),
+        "space run": " " * n + "x",
+        "unclosed tick per line": "`a\n" * (n // 3),
+        "fences": "```\n" * (n // 4),
+        "quoted lines": "> a [1]\n" * (n // 8),
+        "line-start leaks": "[SOURCE | x]    y\n" * (n // 18),
+        "unclosed leaks": "[SOURCE | x " * (n // 12),
+        "unclosed leaks holding [1]": "[SOURCE | a [1] " * (n // 16),
+        "one closer after many openers": "[SOURCE | a " * (n // 12) + "]",
+        "unclosed leaks with inner opens, one closer": "[SOURCE | a [x " * (n // 15) + "]",
+    }
+
+
+@pytest.mark.parametrize("name", list(_pathological()))
+def test_scanner_and_cleanup_are_linear(name):
+    """Verifier round 2: 80 KB took 5 s. RC2: a fixed wall-clock bound flaked
+    under full-suite load and, loosened, missed a real quadratic (base: 2.96 s
+    at 200 KB). So compare growth instead: 4x the input must cost well under
+    the 16x a quadratic scan costs (best of 3 runs each, which damps load)."""
+    import time
+
+    def best(fn, text):
+        runs = []
+        for _ in range(3):
+            t0 = time.perf_counter()
+            fn(text)
+            runs.append(time.perf_counter() - t0)
+        return min(runs)
+
+    small, large = _pathological(50_000)[name], _pathological(200_000)[name]
+    assert len(large) >= 190_000 and len(large) >= 3.5 * len(small)
+    for label, fn in (("code_spans", code_spans), ("finalize_citations", lambda t: finalize_citations(t, CATALOG))):
+        t_small, t_large = best(fn, small), best(fn, large)
+        ratio = t_large / max(t_small, 1e-3)  # sub-millisecond runs are noise, not growth
+        assert ratio < 9.0, f"{label}: {t_small:.3f}s -> {t_large:.3f}s (x{ratio:.1f})"
+        assert t_large < 20.0, f"{label} {t_large:.2f}s"  # backstop only
+
+
+def test_list_quote_indent_lines_terminate():
+    """RC2 review D1: these looped forever in code_spans (runtime and UI)."""
+    import threading
+
+    for text in ["- >     code [1]", "- >	x [1]", "1. >	quote [1]", "* >	- a [1]", "- >		deep [1]"]:
+        done: list[object] = []
+        worker = threading.Thread(target=lambda: done.append((code_spans(text), finalize_citations(text, CATALOG))),
+                                  daemon=True)
+        worker.start()
+        worker.join(5)
+        assert done, f"did not terminate: {text!r}"
+
+
+def test_one_megabyte_of_inline_spans_does_not_fail():
+    """RC1: the TS scanner threw RangeError at ~125k inline spans (push(...x)).
+    Same input on the runtime: 1 MB, 250k spans, linear and no error."""
+    import time
+
+    text = "`a` " * 250_000
+    t0 = time.perf_counter()
+    spans = code_spans(text)
+    t1 = time.perf_counter()
+    shown, _, _ = finalize_citations(text, CATALOG)
+    t2 = time.perf_counter()
+    assert len(text) == 1_000_000 and len(spans) == 250_000 and shown == text.strip()
+    assert t1 - t0 < 2.5, f"code_spans {t1 - t0:.2f}s"
+    assert t2 - t1 < 10.0, f"finalize_citations {t2 - t1:.2f}s"
+
+
+def test_internal_syntax_cleanup_never_touches_code():
+    """Verifier D1: strip_internal_syntax rewrote code in every answer."""
+    raw = "```python\nfor s in segs:\n    print(segment.start, source_ref::x)\n```"
+    assert finalize_citations(raw, [])[0] == raw
+    assert strip_internal_syntax("    x  =  segment.a\n\n後 segment.b") == "    x  =  segment.a\n\n後"
+    assert strip_internal_syntax("`[SOURCE | x]` 與 [SOURCE | y]") == "`[SOURCE | x]` 與"
+    # nested-list indent in prose is kept; only a removal's own double space collapses
+    assert strip_internal_syntax("- a\n    - b [SOURCE | t]  c") == "- a\n    - b c"
 
 
 def test_markdown_links_and_footnote_definitions_are_not_markers():

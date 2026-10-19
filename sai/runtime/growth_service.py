@@ -196,7 +196,9 @@ class GrowthService:
         """
         with self._lock_for_run(run_id):
             existing = self.growth.for_run(self.ref, run_id)
-            if existing is not None:
+            # TRACK-A A3: a partial event (the pass raised mid-apply) is not
+            # "already grown" — extraction runs again; A1 makes re-apply idempotent.
+            if existing is not None and not existing.metadata.get("partial"):
                 return GrowthOutcome(
                     ok=True,
                     ran=False,
@@ -301,7 +303,9 @@ class GrowthService:
         """
         with self._lock_for_run(run_id):
             existing = self.growth.for_run(self.ref, run_id)
-            if existing is not None:
+            # TRACK-A A3: a partial event (the pass raised mid-apply) is not
+            # "already grown" — extraction runs again; A1 makes re-apply idempotent.
+            if existing is not None and not existing.metadata.get("partial"):
                 return GrowthOutcome(
                     ok=True,
                     ran=False,
