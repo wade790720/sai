@@ -16,10 +16,13 @@ from __future__ import annotations
 
 import os
 import re
+import tempfile
+import threading
 from pathlib import Path
 from typing import Any, Optional
 
 _ENV_LOADED = False
+_ENV_WRITE_LOCK = threading.RLock()
 
 _SECRET_PATTERNS = [
     re.compile(r"sk-[A-Za-z0-9_\-]{8,}"),
@@ -103,6 +106,13 @@ def upsert_env_local(env_name: str, value: str) -> Path:
 
     Does not print or return the secret value. Creates the file if missing.
     """
+    # The runtime serves key-save requests on separate threads. Serialize the
+    # complete read/modify/replace transaction, including the process env update.
+    with _ENV_WRITE_LOCK:
+        return _upsert_env_local(env_name, value)
+
+
+def _upsert_env_local(env_name: str, value: str) -> Path:
     if not env_name or not re.fullmatch(r"[A-Z][A-Z0-9_]*", env_name):
         raise ValueError("invalid env name")
     value = (value or "").strip()
@@ -132,11 +142,16 @@ def upsert_env_local(env_name: str, value: str) -> Path:
 
     # TRACK-A A7: same directory, then os.replace — a crash mid-write never
     # leaves a truncated .env.local behind.
-    tmp = path.with_name(path.name + ".tmp")
-    tmp.write_text("\n".join(new_lines) + "\n", encoding="utf-8")
-    if os.name != "nt":
-        os.chmod(tmp, 0o600)  # a secrets file never inherits the umask
-    os.replace(tmp, path)
+    # mkstemp gives each attempt its own file, created with restrictive mode
+    # before any secret is written. Close it before replace (Windows).
+    fd, name = tempfile.mkstemp(prefix=path.name + ".", suffix=".tmp", dir=root)
+    tmp = Path(name)
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as stream:
+            stream.write("\n".join(new_lines) + "\n")
+        os.replace(tmp, path)
+    finally:
+        tmp.unlink(missing_ok=True)
     # Process env wins for subsequent get_api_key in this process
     os.environ[env_name] = value
     reset_dotenv_cache_for_tests()
