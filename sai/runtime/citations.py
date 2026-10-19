@@ -136,9 +136,8 @@ def code_spans(text: str) -> list[tuple[int, int]]:
     return spans
 
 
-def _cols(s: str) -> int:
-    """Width of `s` from column 0, a tab running to the next multiple of 4."""
-    col = 0
+def _cols(s: str, col: int = 0) -> int:
+    """Ending column of `s` from `col`, a tab running to the next multiple of 4."""
     for ch in s:
         col = col + 4 - col % 4 if ch == "\t" else col + 1
     return col
@@ -148,29 +147,52 @@ def _lead_cols(s: str) -> int:
     return _cols(s[: len(s) - len(s.lstrip(" \t"))])
 
 
+def _thematic_suffixes(raw: str) -> list[bool]:
+    """ok[i] == bool(_THEMATIC_RE.fullmatch(raw, i)), in one backward pass:
+    running the regex at every list marker rescanned the rest of the line
+    (quadratic on a run of "- " markers, PR #5 review)."""
+    n = len(raw)
+    ok = [False] * (n + 1)
+    mark, count, first = None, 0, n  # the one non-[ 	] char of raw[i:] ("" if mixed), its count, first non-space index
+    for i in range(n - 1, -1, -1):
+        c = raw[i]
+        if c not in " 	":
+            mark = c if mark in (None, c) else ""
+            count += 1
+        if c != " ":
+            first = i
+        ok[i] = mark in ("-", "*", "_") and count >= 3 and first - i <= 3 and raw[first] == mark
+    return ok
+
+
 def _prefix(raw: str, in_list: bool, item_col: int) -> tuple[int, int, int, Optional[int]]:
     """A line's container prefix: blockquote `>` and list markers in any order.
     Returns (quote depth, content offset, quote-content offset, content column
     of the list item this line opens or None). Columns are relative to the
     innermost quote's content."""
     depth, off, qstart, col = 0, 0, 0, None
+    scan_col = 0  # actual column at off; separate from the list content column
+    thematic = _thematic_suffixes(raw)
     while True:
         m = _QUOTE_RE.match(raw, off)
         if m:
             depth, off, qstart, col, in_list = depth + 1, m.end(), m.end(), None, False
+            scan_col = 0
             continue
-        if _THEMATIC_RE.fullmatch(raw, off):
+        if thematic[off]:
             break
         m = _MARKER_RE.match(raw, off)
         if not m:
             break
         limit = item_col + 3 if in_list and col is None else 3
-        if _cols(raw[qstart:m.start(2)]) - _cols(raw[qstart:off]) > limit:
+        marker_col = _cols(m.group(1), scan_col)
+        if marker_col - scan_col > limit:
             break
-        mark_end = _cols(raw[qstart:m.end(2)])
-        after = _cols(raw[qstart:m.end()])
+        mark_end = marker_col + len(m.group(2))  # markers are ASCII
+        after = _cols(m.group(3), mark_end)
         col = after if m.group(3) and after - mark_end <= 4 else mark_end + 1
         off, in_list, item_col = m.end(), True, col
+        scan_col = after
     return depth, off, qstart, col
 
 

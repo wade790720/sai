@@ -14,6 +14,27 @@ fs.writeFileSync(path.join(out, 'citationText.js'), ts.transpileModule(fs.readFi
 }).outputText)
 const { injectCitationLinks: inject, codeSpans } = createRequire(import.meta.url)(path.join(out, 'citationText.js'))
 
+// PR #5: count column-scanned characters, independent of machine timing.
+// The original prefix rescanned from qstart for every marker (quadratic).
+const instrumented = fs.readFileSync(src, 'utf8').replace(
+  'for (const ch of s)', 'globalThis.__columnWork += s.length; for (const ch of s)',
+)
+assert.notEqual(instrumented, fs.readFileSync(src, 'utf8'))
+fs.writeFileSync(path.join(out, 'measured.js'), ts.transpileModule(instrumented, {
+  compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
+}).outputText)
+const measured = createRequire(import.meta.url)(path.join(out, 'measured.js'))
+const columnWork = []
+for (const n of [500, 1000, 2000]) {
+  globalThis.__columnWork = 0
+  const text = '1. '.repeat(n) + '`x[1]`'
+  assert.deepEqual(measured.codeSpans(text).map(([s, e]) => text.slice(s, e)), ['`x[1]`'])
+  columnWork.push(globalThis.__columnWork)
+}
+assert.ok(columnWork.every((count) => count > 0), `missing prefix instrumentation: ${columnWork}`)
+assert.ok(columnWork[2] <= 5 * columnWork[0], `prefix work: ${columnWork}`)
+delete globalThis.__columnWork
+
 // Shared with the runtime (tests/test_runtime_chat_001_2.py): the same code regions.
 const fixture = JSON.parse(fs.readFileSync(path.resolve(import.meta.dirname, '../../tests/fixtures/code_spans.json'), 'utf8'))
 for (const c of fixture.cases) {
@@ -46,6 +67,9 @@ const N = 200_000
 const pathological = {
   'distinct unmatched tick runs': Array.from({ length: 629 }, (_, k) => '`'.repeat(k + 1) + 'a').join(''),
   'marks on one line': '[1]'.repeat(N / 3),
+  'repeated list markers': '1. '.repeat(N / 3) + '`x[1]`',
+  'repeated bullet markers': '- '.repeat(N / 2) + '`x[1]`', // PR #5 review: per-marker thematic-break scan
+  'mixed bullet markers': '- * '.repeat(N / 4) + '`x[1]`',
   'space run': ' '.repeat(N) + 'x',
   'unclosed tick per line': '`a\n'.repeat(N / 3),
   fences: '```\n'.repeat(N / 4),
