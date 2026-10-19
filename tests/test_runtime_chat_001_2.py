@@ -182,6 +182,9 @@ def _pathological(n: int = 200_000) -> dict[str, str]:
     return {
         "distinct unmatched tick runs": "".join("`" * k + "a" for k in range(1, int((2 * n) ** 0.5) + 2)),
         "marks on one line": "[1]" * (n // 3),
+        "repeated list markers": "1. " * (n // 3) + "`x[1]`",
+        "repeated bullet markers": "- " * (n // 2) + "`x[1]`",  # PR #5 review: per-marker thematic-break scan
+        "mixed bullet markers": "- * " * (n // 4) + "`x[1]`",
         "space run": " " * n + "x",
         "unclosed tick per line": "`a\n" * (n // 3),
         "fences": "```\n" * (n // 4),
@@ -378,3 +381,17 @@ def test_a_link_only_mentioned_is_named_as_not_read(tmp_path, monkeypatch):
     t = Turns(tmp_path, monkeypatch)
     t.send("我昨天看到 https://example.org/a 覺得很有趣", "好。")
     assert "LINKS MENTIONED BUT NOT READ THIS TURN: https://example.org/a" in t.prompts[-1]
+
+
+def test_thematic_suffix_table_matches_the_regex():
+    """PR #5 review: the one-pass table replaces a per-marker _THEMATIC_RE scan.
+    Exhaustive over a small alphabet: same answer at every offset."""
+    import itertools
+
+    from sai.runtime.citations import _THEMATIC_RE, _thematic_suffixes
+
+    for n in range(7):
+        for chars in itertools.product(" 	-*_x", repeat=n):
+            raw = "".join(chars)
+            ok = _thematic_suffixes(raw)
+            assert [bool(_THEMATIC_RE.fullmatch(raw, i)) for i in range(n + 1)] == ok[: n + 1], repr(raw)

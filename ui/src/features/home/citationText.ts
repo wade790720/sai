@@ -27,9 +27,8 @@ const body = (line: string) => line.replace(/\n$/, '').replace(/\r$/, '')
 const blank = (line: string) => /^[ \t]*$/.test(line)
 const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 
-/** Width of `s` from column 0, a tab running to the next multiple of 4. */
-function cols(s: string): number {
-  let col = 0
+/** Ending column of `s` from `col`, a tab running to the next multiple of 4. */
+function cols(s: string, col = 0): number {
   for (const ch of s) col = ch === '\t' ? col + 4 - (col % 4) : col + 1
   return col
 }
@@ -49,6 +48,27 @@ function quotes(line: string, limit: number | null): [number, number] {
   return [depth, off]
 }
 
+/** ok[i] === THEMATIC.test(raw.slice(i)), in one backward pass: testing the
+ *  regex at every list marker rescanned the rest of the line (quadratic on a
+ *  run of "- " markers, PR #5 review). Mirrors the runtime's _thematic_suffixes. */
+function thematicSuffixes(raw: string): boolean[] {
+  const n = raw.length
+  const ok: boolean[] = new Array(n + 1).fill(false)
+  let mark: string | null = null // the one non-[ 	] char of raw[i:] ('' if mixed)
+  let count = 0
+  let first = n // first non-space index at or after i
+  for (let i = n - 1; i >= 0; i--) {
+    const c = raw[i]
+    if (c !== ' ' && c !== '	') {
+      mark = mark === null || mark === c ? c : ''
+      count += 1
+    }
+    if (c !== ' ') first = i
+    ok[i] = (mark === '-' || mark === '*' || mark === '_') && count >= 3 && first - i <= 3 && raw[first] === mark
+  }
+  return ok
+}
+
 /** A line's container prefix: blockquote `>` and list markers in any order.
  *  Returns [quote depth, content offset, quote-content offset, content column
  *  of the list item this line opens or null]. Columns are relative to the
@@ -58,28 +78,31 @@ function prefix(raw: string, inList: boolean, itemCol: number): [number, number,
   let off = 0
   let qstart = 0
   let col: number | null = null
+  let scanCol = 0 // actual column at off, separate from the list content column
+  const thematic = thematicSuffixes(raw)
   for (;;) {
     QUOTE.lastIndex = off
     if (QUOTE.exec(raw)) {
       depth += 1
       off = QUOTE.lastIndex
       qstart = off
+      scanCol = 0
       col = null
       inList = false
       continue
     }
-    if (THEMATIC.test(raw.slice(off))) break
+    if (thematic[off]) break
     MARKER.lastIndex = off
     const m = MARKER.exec(raw)
     if (!m) break
-    const start2 = off + m[1].length
-    const end2 = start2 + m[2].length
     const limit = inList && col === null ? itemCol + 3 : 3
-    if (cols(raw.slice(qstart, start2)) - cols(raw.slice(qstart, off)) > limit) break
-    const markEnd = cols(raw.slice(qstart, end2))
-    const after = cols(raw.slice(qstart, MARKER.lastIndex))
+    const markerCol = cols(m[1], scanCol)
+    if (markerCol - scanCol > limit) break
+    const markEnd = markerCol + m[2].length // markers are ASCII
+    const after = cols(m[3], markEnd)
     col = m[3] && after - markEnd <= 4 ? after : markEnd + 1
     off = MARKER.lastIndex
+    scanCol = after
     inList = true
     itemCol = col
   }
