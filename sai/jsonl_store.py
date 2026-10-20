@@ -47,6 +47,10 @@ def append_jsonl_line(path: Path, line: Union[str, bytes]) -> bool:
       not publish the record to RAM; a partial write is a torn tail that the
       next append terminates and the reader skips.
     Not guaranteed:
+    - A failed write is indeterminate, not proven absent: if every byte except
+      the final newline reached the OS, the next append terminates that line and
+      the record loads after restart (at-least-once; callers must not rely on a
+      raised append meaning "never stored").
     - No fsync: data reaches the OS, not the disk. A process crash keeps it;
       power loss may not (Owner decision F1 "no fsync" is still open).
     - Multi-process writers on one file are not supported.
