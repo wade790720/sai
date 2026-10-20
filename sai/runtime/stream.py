@@ -98,7 +98,7 @@ class RuntimeEventStore:
                 **self._load_stats,
             }
 
-    def list_run_ids(self, limit: int = 20) -> list[str]:
+    def list_run_ids(self, limit: Optional[int] = 20) -> list[str]:
         """Run ids ordered by most recent activity (last event timestamp) first."""
         with self._lock:
             items = [
@@ -147,9 +147,9 @@ class RuntimeEventStore:
         with self._lock:
             return self._write_errors_by_run.get(run_id, 0)
 
-    def recent(self, limit: int = 100) -> list[RuntimeEvent]:
+    def recent(self, limit: Optional[int] = 100) -> list[RuntimeEvent]:
         with self._lock:
-            return list(self._recent[-limit:])
+            return list(self._recent[-limit:] if limit else self._recent)
 
     def get_events_for_run(self, run_id: str) -> list[RuntimeEvent]:
         with self._lock:
@@ -256,7 +256,7 @@ class RuntimeEventPublisher:
     def get_events_for_run(self, run_id: str) -> list[RuntimeEvent]:
         return self.store.get_events_for_run(run_id)
 
-    def recent(self, limit: int = 100) -> list[RuntimeEvent]:
+    def recent(self, limit: Optional[int] = 100) -> list[RuntimeEvent]:
         return self.store.recent(limit)
 
     def list_runs(self, limit: int = 20) -> list[dict[str, Any]]:

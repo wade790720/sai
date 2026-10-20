@@ -1739,9 +1739,7 @@ class SaiCore:
                 entry["note"] = "configured_but_may_be_unavailable"
             providers[name] = entry
 
-        derived = self.events.derive_core_status(
-            run_id=self.last_run.run_id if self.last_run else None
-        )
+        derived = self._derive_core_status(self.last_run.run_id if self.last_run else None)
         core_status = derived.get("sai_core") or "READY"
         state = derived.get("state") or self.state.value
         if self.last_run and self.last_run.development_fallback:
@@ -1786,17 +1784,27 @@ class SaiCore:
         )
 
     def get_events_for_run(self, run_id: str) -> list[dict[str, Any]]:
+        if not self._run_visible(run_id):
+            return []
         return [e.to_safe_dict() for e in self.events.get_events_for_run(run_id)]
+
+    def recent_events(self, limit: int = 100) -> list[dict[str, Any]]:
+        """The recent feed, this Workspace's runs only — filtered before the limit."""
+        return [e.to_safe_dict() for e in self._visible_recent_events()[-limit:]]
 
     def run_summary(self, run_id: Optional[str] = None) -> dict[str, Any]:
         rid = run_id or (self.last_run.run_id if self.last_run else None)
         if not rid:
             return {}
+        if not self._run_visible(rid):
+            # A foreign run reads exactly like one that never existed ("" has no events).
+            return {**self.events.run_summary(""), "run_id": rid}
         return self.events.run_summary(rid)
 
     def list_runs(self, limit: int = 20) -> list[dict[str, Any]]:
         """Compact, safe summaries of recent runs — history drill-down stays at run_summary()."""
-        return self.events.list_runs(limit)
+        run_ids = [r for r in self.events.store.list_run_ids(None) if self._run_visible(r)]
+        return [self.events.run_summary(r) for r in run_ids[:limit]]
 
     # --- MVP-004: Outcome capture -> trust-gated Case/Pattern learning -----
 
@@ -1854,16 +1862,12 @@ class SaiCore:
         return {"outcome": record.to_safe_dict(), **result_payload}
 
     def get_outcome(self, run_id: str) -> Optional[dict[str, Any]]:
-        record = self.outcomes.get_latest_for_run(run_id)
-        if record is None:
-            return None
         # Reading across workspaces is a leak too — report as simply absent.
-        if getattr(record, "workspace_id", None) not in (None, self.workspace_id):
-            return None
-        return record.to_safe_dict()
+        record = self.outcomes.get_latest_for_run(run_id, workspace_id=self.workspace_id)
+        return record.to_safe_dict() if record else None
 
     def list_outcomes(self, limit: int = 20) -> list[dict[str, Any]]:
-        return [o.to_safe_dict() for o in self.outcomes.list_recent(limit)]
+        return [o.to_safe_dict() for o in self.outcomes.list_recent(limit, workspace_id=self.workspace_id)]
 
     def confirm_memory(self, record_id: str, status: str) -> dict[str, Any]:
         """MVP-004 §16 — the only allowed status transition seam. Raises
@@ -1903,6 +1907,36 @@ class SaiCore:
             raise PermissionError(
                 f"{kind} belongs to workspace {owner}, not {self.workspace_id}"
             )
+
+    # --- CORE-WORKSPACE-READ-ISOLATION-001: read-side ownership ---------------
+
+    def _owns(self, owner: Optional[str]) -> bool:
+        """READ paths only. Unstamped legacy data belongs to the default
+        Workspace (conversation.py's row mapping), so any other one never sees it."""
+        return (owner or DEFAULT_WORKSPACE_ID) == self.workspace_id
+
+    def _run_visible(self, run_id: str) -> bool:
+        return self._owns(self.run_workspace_id(run_id))
+
+    def _visible_recent_events(self) -> list[Any]:
+        visible: dict[str, bool] = {}
+        out = []
+        for event in self.events.recent(None):
+            if event.run_id not in visible:
+                visible[event.run_id] = self._run_visible(event.run_id)
+            if visible[event.run_id]:
+                out.append(event)
+        return out
+
+    def _derive_core_status(self, run_id: Optional[str]) -> dict[str, Any]:
+        """derive_core_status without its global recent-feed fallback: with no
+        run of our own, read our latest visible run, never another Workspace's."""
+        if run_id is None:
+            own = self._visible_recent_events()
+            if not own:
+                return {"sai_core": "IDLE", "state": "IDLE", "from_events": False}
+            run_id = own[-1].run_id
+        return self.events.derive_core_status(run_id=run_id)
 
     def _visible_thread(self, thread_id: str):
         """A thread this workspace may act on, or None.
@@ -2434,7 +2468,7 @@ class SaiCore:
         fish across unrelated APIs. Counts and safe refs only."""
         last_run_id = self.last_run.run_id if self.last_run else None
         summary = self.events.run_summary(last_run_id) if last_run_id else {}
-        derived = self.events.derive_core_status(run_id=last_run_id)
+        derived = self._derive_core_status(last_run_id)
         return scrub_secrets(
             {
                 "workspace_id": self.workspace_id,
@@ -2517,7 +2551,7 @@ class SaiCore:
 
     def get_review(self, review_id: str) -> Optional[dict[str, Any]]:
         record = self.reviews.get(review_id)
-        return record.to_safe_dict() if record else None
+        return record.to_safe_dict() if record and record.workspace_id == self.workspace_id else None
 
     def list_proposals(self, *, status: Optional[str] = None, limit: int = 20) -> list[dict[str, Any]]:
         if status:
@@ -2528,7 +2562,7 @@ class SaiCore:
 
     def get_proposal(self, proposal_id: str) -> Optional[dict[str, Any]]:
         record = self.proposals.get(proposal_id)
-        return record.to_safe_dict() if record else None
+        return record.to_safe_dict() if record and record.workspace_id == self.workspace_id else None
 
     def update_proposal_status(self, proposal_id: str, status: str) -> dict[str, Any]:
         """MVP-005 §14/§15 — the only allowed transition (APPROVED/REJECTED).
