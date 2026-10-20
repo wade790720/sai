@@ -70,7 +70,7 @@ from uuid import uuid4
 
 from sai.cognition.universe import UniverseRef, universe_id_for_workspace
 from sai.errors import PersistenceError
-from sai.jsonl_store import read_jsonl_safe
+from sai.jsonl_store import append_jsonl_line, read_jsonl_safe
 from sai.models.secrets import scrub_secrets
 from sai.paths import get_sai_root
 
@@ -621,8 +621,7 @@ class PersonalWorldResetService:
     def _append_audit(self, manifest: SnapshotManifest) -> None:
         line = json.dumps(scrub_secrets(manifest.to_dict()), ensure_ascii=False) + "\n"
         try:
-            with self._audit_log_path().open("a", encoding="utf-8") as f:
-                f.write(line)
+            append_jsonl_line(self._audit_log_path(), line)
         except OSError as exc:
             raise PersistenceError(
                 subsystem="world_reset_audit",

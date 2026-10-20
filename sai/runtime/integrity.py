@@ -23,7 +23,7 @@ from enum import Enum
 from pathlib import Path
 from typing import Any, Optional, Union
 
-from sai.jsonl_store import read_jsonl_dir_safe
+from sai.jsonl_store import append_jsonl_line, read_jsonl_dir_safe
 from sai.models.secrets import scrub_secrets
 from sai.paths import get_sai_root
 from sai.runtime.events import RuntimeEvent, RuntimeEventType
@@ -146,8 +146,7 @@ class RunIntegrityStore:
             day = date.today().isoformat()
             path = self._dir() / f"{day}.jsonl"
             line = json.dumps(record.to_safe_dict(), ensure_ascii=False, default=str)
-            with path.open("a", encoding="utf-8") as f:
-                f.write(line + "\n")
+            append_jsonl_line(path, line)
             with self._lock:
                 self._failed_run_ids.discard(record.run_id)
             return True

@@ -30,7 +30,7 @@ from typing import Any, Optional
 from uuid import uuid4
 
 from sai.errors import PersistenceError
-from sai.jsonl_store import read_jsonl_safe
+from sai.jsonl_store import append_jsonl_line, read_jsonl_safe
 from sai.models.secrets import scrub_secrets
 from sai.paths import get_sai_root
 from sai.runtime.domain_candidate import SupportKind
@@ -184,8 +184,7 @@ class DomainPlacementStore:
         if self._persist:
             try:
                 line = json.dumps(placement.to_safe_dict(), ensure_ascii=False, default=str)
-                with self._file().open("a", encoding="utf-8") as f:
-                    f.write(line + "\n")
+                append_jsonl_line(self._file(), line)
             except Exception as exc:  # noqa: BLE001
                 raise PersistenceError(
                     subsystem="domain_placement_store",

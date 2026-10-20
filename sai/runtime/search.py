@@ -42,7 +42,7 @@ from pathlib import Path
 from typing import Any, Callable, Iterable, Optional, Protocol
 from uuid import uuid4
 
-from sai.jsonl_store import read_jsonl_safe
+from sai.jsonl_store import append_jsonl_line, read_jsonl_safe
 
 MAX_QUERY_CHARS = 200
 ORIGINS = frozenset({"USER_ORIGIN", "NORMALIZED", "RESEARCH_DERIVED"})
@@ -227,8 +227,7 @@ class SearchBudget:
         self._rows[row["id"]] = row
         if self.path is not None:
             self.path.parent.mkdir(parents=True, exist_ok=True)
-            with self.path.open("a", encoding="utf-8") as f:
-                f.write(json.dumps(row) + "\n")
+            append_jsonl_line(self.path, json.dumps(row))
 
     def spent(self, month: Optional[str] = None) -> float:
         month = month or _now().strftime("%Y-%m")

@@ -1,15 +1,79 @@
-"""Shared append-only JSONL read helper (MVP-001).
+"""Shared append-only JSONL helpers (MVP-001, CORE-APPEND-INTEGRITY-001).
 
 Used by both Runtime Event History (sai/runtime/history.py) and the
 Memory Record store (sai/runtime/memory.py) — same "skip malformed lines,
 never crash startup" contract, one implementation.
+
+`append_jsonl_line` is the one append seam for canonical JSONL stores.
 """
 
 from __future__ import annotations
 
 import json
+import logging
+import os
+import threading
 from pathlib import Path
-from typing import Any
+from typing import Any, Union
+
+_log = logging.getLogger(__name__)
+
+_append_locks: dict[str, threading.Lock] = {}
+_append_locks_guard = threading.Lock()
+
+
+def _append_lock(path: Path) -> threading.Lock:
+    key = os.path.normcase(str(Path(path).resolve()))
+    with _append_locks_guard:
+        lock = _append_locks.get(key)
+        if lock is None:
+            lock = _append_locks[key] = threading.Lock()
+        return lock
+
+
+def append_jsonl_line(path: Path, line: Union[str, bytes]) -> bool:
+    """Append one JSONL record to `path` (CORE-APPEND-INTEGRITY-001).
+
+    `line` is one serialized JSON value (str or UTF-8 bytes); a trailing
+    newline is optional and added when missing. Returns True when the file
+    ended in a torn (unterminated) last line, which is then terminated with
+    a single b"\\n" so this record cannot join it and be lost on reload.
+
+    Guarantees:
+    - Existing bytes are never rewritten; only that one b"\\n" may be added.
+    - Tail check + write are atomic between threads of this process (lock per
+      resolved path). The record goes to the OS in one unbuffered write call.
+    - Any OSError (open, write, short write; disk full) propagates. The caller must
+      not publish the record to RAM; a partial write is a torn tail that the
+      next append terminates and the reader skips.
+    Not guaranteed:
+    - No fsync: data reaches the OS, not the disk. A process crash keeps it;
+      power loss may not (Owner decision F1 "no fsync" is still open).
+    - Multi-process writers on one file are not supported.
+    """
+    data = line.encode("utf-8") if isinstance(line, str) else bytes(line)
+    if not data.endswith(b"\n"):
+        data += b"\n"
+    if b"\n" in data[:-1] or b"\r" in data:
+        raise ValueError("a JSONL record must be a single line")
+    repaired = False
+    with _append_lock(path):
+        # Unbuffered: no bytes wait in a Python buffer that a later close() could
+        # still write after we already reported failure to the caller.
+        with Path(path).open("ab+", buffering=0) as f:
+            f.seek(0, 2)
+            if f.tell():
+                f.seek(-1, 2)
+                if f.read(1) != b"\n":
+                    # A crash left a partial last line: end it, or this row would join it and be lost.
+                    data = b"\n" + data
+                    repaired = True
+            written = f.write(data)
+            if written != len(data):
+                raise OSError(f"short write: {written} of {len(data)} bytes")
+    if repaired:
+        _log.warning("jsonl append: terminated a torn last line in %s", Path(path).name)
+    return repaired
 
 
 def read_jsonl_safe(path: Path) -> tuple[list[dict[str, Any]], dict[str, int]]:

@@ -42,6 +42,7 @@ from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
 from sai.connectors.web.extract import extract_page
 from sai.connectors.web.fetch import FetchError, SafeFetcher, check_url
+from sai.jsonl_store import append_jsonl_line
 
 # -- intent -----------------------------------------------------------------------
 
@@ -280,8 +281,7 @@ class ReadNowStore:
             if source.status == READ and source.text and source.content_hash:
                 self._write_text(source)
             log = self.root / "sources.jsonl"
-            with log.open("a", encoding="utf-8", newline="\n") as fh:
-                fh.write(json.dumps(row, ensure_ascii=False) + "\n")
+            append_jsonl_line(log, json.dumps(row, ensure_ascii=False))
             if log.stat().st_size > LOG_MAX_BYTES:
                 lines = log.read_text(encoding="utf-8").splitlines()[-LOG_KEEP_ROWS:]
                 log.write_text("\n".join(lines) + "\n", encoding="utf-8", newline="\n")
