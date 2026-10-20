@@ -161,15 +161,20 @@ class OutcomeStore:
         with self._lock:
             return self._by_id.get(outcome_id)
 
-    def get_latest_for_run(self, run_id: str) -> Optional[OutcomeRecord]:
+    def get_latest_for_run(self, run_id: str, *, workspace_id: Optional[str] = None) -> Optional[OutcomeRecord]:
         with self._lock:
-            ids = self._by_run.get(run_id)
-            return self._by_id[ids[-1]] if ids else None
+            records = [self._by_id[i] for i in reversed(self._by_run.get(run_id) or [])]
+        if workspace_id:
+            records = [r for r in records if r.workspace_id == workspace_id]
+        return records[0] if records else None
 
-    def list_recent(self, limit: int = 20) -> list[OutcomeRecord]:
+    def list_recent(self, limit: int = 20, *, workspace_id: Optional[str] = None) -> list[OutcomeRecord]:
+        # Filter before the limit (ReviewStore/ProposalStore discipline).
         with self._lock:
-            ids = self._order[-limit:]
-            return [self._by_id[i] for i in reversed(ids)]
+            records = [self._by_id[i] for i in reversed(self._order)]
+        if workspace_id:
+            records = [r for r in records if r.workspace_id == workspace_id]
+        return records[:limit]
 
     def count(self) -> int:
         with self._lock:
