@@ -1,6 +1,6 @@
 {
   "spec_version": "0.3",
-  "last_updated": "2026-09-27",
+  "last_updated": "2026-10-21",
   "source_task": "K-002.2",
   "note": "Future agents must distinguish AGREED (see SPEC/DECISIONS) from OPEN (here). Do not invent answers.",
   "open": [
@@ -174,6 +174,24 @@
       "topic": "LIVING-004 Epic: should terms that exist only in saved CLAIM Candidates be private to the Query Gateway?",
       "status": "OPEN",
       "context": "Found in the Epic browser smoke (2026-09-27, scratch). After a research claim was saved as a CLAIM Candidate, a later consented search on the same topic was refused with GATEWAY_PRIVATE_TERM: the planner's English query used 'mosquitoes' / 'West Nile virus', which the person had not typed (they wrote 西尼羅病毒) but which appear in saved Candidates. This is the ADR-054 contract (no term from saved Candidates unless the person wrote it in this question) and it fails closed; the run said so (SEARCH_QUERIES_BLOCKED). Owner choice: keep it (strictest), exempt CLAIM text that came verbatim from public current-run sources, or let the grounding check decide. No change made."
+    },
+    {
+      "id": "OQ-030",
+      "topic": "Workspace ownership on WRITE paths for unstamped legacy runs and foreign-vs-missing parity",
+      "status": "OPEN",
+      "context": "Found in SAI-CORE-INTEGRITY-SPRINT-001 (W1 + independent verifier, 2026-10-21, synthetic SAI_ROOT). Reads now treat an unstamped run as local-default only. Writes still use _assert_run_owned, which accepts an unstamped run from any Workspace: record_outcome on a legacy run creates a CASE in workspace.a that carries local-default's run metadata (personal_context_refs, provider, model). Also: a missing run id gets 200 and stores an outcome/review, a foreign run id gets 404, so a write reveals that a foreign run exists; knowledge staging run ids are global. Owner choice: restrict unstamped writes to local-default; require the run to exist; scope staging runs. No change made beyond Self Review outcome scoping."
+    },
+    {
+      "id": "OQ-031",
+      "topic": "Should /v1/status, /v1/system counts and attachment errors be per Workspace?",
+      "status": "OPEN",
+      "context": "SAI-CORE-INTEGRITY-SPRINT-001 verifier: runs_indexed, integrity summary and store counts (memory, outcomes, reviews, proposals, conversations, personal context, knowledge) count every Workspace in the shared data/ dir - counts only, no ids or text. Attachments answer a foreign id with 403 attachment_scope_mismatch, a missing id with 404 (older than the sprint). Owner choice: process-level health view (keep) or per-Workspace view (scope every stats() and return 404 for foreign attachments)."
+    },
+    {
+      "id": "OQ-032",
+      "topic": "JSONL durability beyond torn-tail containment",
+      "status": "OPEN",
+      "context": "CORE-APPEND-INTEGRITY-001 guarantees torn-tail containment and honest in-process errors only. Open: fsync (power loss; MVP-EXIT F1), multi-process writers on one file (unsupported), a failed append whose bytes all but the newline reached the OS reloads after the next append (at-least-once), torn bytes stay in the file and whole-file text readers (world reset snapshot, read-now log rotation) still fail on a torn multibyte tail. ADR-059 Hybrid C is the target architecture; no cutover authorized."
     }
   ],
   "agreed_pointers": [
