@@ -367,7 +367,7 @@ def generate_self_review(
     outcome_by_run: dict[str, OutcomeRecord] = {}
     summaries: dict[str, dict[str, Any]] = {}
     for rid in trustworthy_ids:
-        o = outcomes.get_latest_for_run(rid)
+        o = outcomes.get_latest_for_run(rid, workspace_id=workspace_id)
         if o is not None:
             outcome_by_run[rid] = o
         summaries[rid] = events.run_summary(rid)

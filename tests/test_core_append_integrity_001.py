@@ -24,11 +24,13 @@ from sai.models.usage import UsageLedger
 from sai.runtime.cognition_job import CognitionJobStore
 from sai.runtime.conversation import ConversationStore, MessageRole
 from sai.runtime.memory import MemoryRecord, MemoryRecordKind, MemoryStore
+from sai.runtime.outcome import OutcomeRecord, OutcomeStore
 from sai.runtime.personal_context import DEFAULT_WORKSPACE_ID, PersonalContextStore
 from sai.runtime.proposal import AdjustmentProposal, ProposalStore
 from sai.runtime.research import ResearchStore
 from sai.runtime.review import SelfReviewRecord, SelfReviewStore
 from sai.runtime.search import SearchBudget
+from sai.runtime.stream import RuntimeEventStore
 
 REPO = Path(__file__).resolve().parents[1]
 A = b'{"id": "a", "v": 1}\n'
@@ -269,7 +271,25 @@ def _source_alias(d: Path):
             lambda s: {a.alias for a in s._history})
 
 
+def _outcome(d: Path):
+    return (lambda: OutcomeStore(persist=True, persist_dir=d),
+            lambda s, tag: s.append(OutcomeRecord(run_id=tag, feedback=tag)),
+            lambda s: {o.feedback for o in s.list_recent(1000)})
+
+
+def _runtime_events(d: Path):
+    from sai.runtime.events import RuntimeEvent
+
+    def write(s: RuntimeEventStore, tag: str) -> None:
+        s.append(RuntimeEvent(event_id=f"ev-{tag}", run_id=tag, event_type="core.request.received",
+                              timestamp="2026-01-01T00:00:00+00:00", source="test", sequence=1))
+    return (lambda: RuntimeEventStore(persist=True, persist_dir=d), write,
+            lambda s: set(s.all_run_ids()))
+
+
 STORE_CASES: dict[str, Callable[[Path], tuple]] = {
+    "outcome": _outcome,
+    "runtime_events": _runtime_events,
     "memory": _memory,
     "personal_context": _personal_context,
     "review": _review,
@@ -318,6 +338,7 @@ MIGRATED = [
     "sai/runtime/memory.py", "sai/runtime/personal_context.py", "sai/runtime/proposal.py",
     "sai/runtime/read_now.py", "sai/runtime/research.py", "sai/runtime/review.py",
     "sai/runtime/search.py", "sai/runtime/world_reset.py",
+    "sai/runtime/outcome.py", "sai/runtime/stream.py",  # Lead, after W1 (shared-file serialization)
 ]
 
 

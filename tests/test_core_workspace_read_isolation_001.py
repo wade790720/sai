@@ -331,3 +331,28 @@ def test_single_workspace_default_behaviour_unchanged(http):
     assert body["summary"]["event_count"] > 0
     status = core.safe_status()
     assert status["derived_from_events"] is True and status["last_event_type"]
+
+
+def test_self_review_never_pulls_another_workspace_outcome():
+    """Escalation 1 (Lead): an unstamped run passes the write-path owner
+    check, so Self Review must still read only its own Workspace's outcome."""
+    from sai.runtime import self_review
+
+    class _TrustedEvents:
+        def run_history_is_trustworthy(self, run_id: str) -> bool:
+            return True
+
+        def run_summary(self, run_id: str) -> dict:
+            return {}
+
+    outcomes = OutcomeStore(persist=False)
+    legacy = outcomes.append(OutcomeRecord(run_id=LEGACY_RUN, outcome_type="FAILURE", feedback="legacy-secret"))
+    review, _ = self_review.generate_self_review(
+        run_ids=[LEGACY_RUN], workspace_id=A, events=_TrustedEvents(), outcomes=outcomes,
+        reviews=SelfReviewStore(persist=False), proposals=ProposalStore(persist=False))
+    assert legacy.id not in review.outcome_ids
+    assert "legacy-secret" not in json.dumps(review.to_safe_dict(), ensure_ascii=False)
+    own, _ = self_review.generate_self_review(
+        run_ids=[LEGACY_RUN], workspace_id=D, events=_TrustedEvents(), outcomes=outcomes,
+        reviews=SelfReviewStore(persist=False), proposals=ProposalStore(persist=False))
+    assert legacy.id in own.outcome_ids
