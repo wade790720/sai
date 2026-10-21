@@ -129,9 +129,12 @@ def _own_text(text: str) -> tuple[str, bool, bool]:
 
     `>` lines, quoted spans (closed or not) and a pasted tail are removed; a
     link the person bracketed right after their own cue is kept."""
-    text, unclear, unpaired = _drop_unit_marks(_QUOTE_LINE.sub(" ", text or ""))
+    text, unclear, unpaired = _drop_unit_marks(text or "")
     if unclear:
         return "", False, True  # a unit mark or a quote? cannot tell: read nothing
+    # Quotes come out before `>` lines (a quote may open on a `>` line and run on);
+    # the cue is looked for with `>` lines blanked, same length so positions match.
+    cue_view = _QUOTE_LINE.sub(lambda q: " " * len(q.group(0)), text)
     bare = False
 
     def unquote(m: re.Match) -> str:
@@ -139,12 +142,12 @@ def _own_text(text: str) -> tuple[str, bool, bool]:
         inner = m.group(0)[1:-1].strip().rstrip(_TRAILING)
         if _URL.fullmatch(inner):
             # an unpaired " makes straight-quote nesting unclear: never the person's own bracket
-            if _TARGET_CUE.search(m.string, 0, m.start()) and not (unpaired and m.group(0)[0] == '"'):
+            if _TARGET_CUE.search(cue_view, 0, m.start()) and not (unpaired and m.group(0)[0] == '"'):
                 return f" {inner} "  # marks dropped, so _UNCLOSED cannot take it for an opener
             bare = True
         return " "
 
-    text = _UNCLOSED.sub(" ", _QUOTED.sub(unquote, text))
+    text = _QUOTE_LINE.sub(" ", _UNCLOSED.sub(" ", _QUOTED.sub(unquote, text)))
     paste = _PASTE_INTRO.search(text)
     return (text[: paste.start()] if paste else text), bare, False
 

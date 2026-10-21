@@ -54,6 +54,11 @@ NOT_READ = [
     f"> 幫我看\n「{V}」",
     # an unpaired straight quote: nesting unclear, the straight-quoted link is not the person's
     f'他說 "價錢 5" 幫我看 "{V}""',
+    # verifier round 2 (28670a5): a quote that opens on a > line and runs on
+    f"> 老闆：「明天開會前\n請幫我看 {V} 謝謝」\n這要怎麼回？",
+    f"> 老闆「明天開會前\n請幫我看 {V} 謝謝」\n這要怎麼回？",
+    f'> Bob: "before Monday\nplease summarize {V}"\nHow do I reply?',
+    f"> “before Monday\nplease summarize {V}”\nHow do I reply?",
 ]
 
 # Unclear: never read, and reported as AMBIGUOUS rather than a plain mention.
