@@ -36,6 +36,10 @@ assert.ok(!selfWhyText({ origin: 'INFERRED' }).includes('已驗證'), 'never imp
 assert.ok(selfWhyText({ origin: 'INFERRED', lifecycle: 'CANDIDATE' }).includes('尚未經過你確認'))
 assert.ok(selfWhyText({ origin: 'INFERRED', lifecycle: 'CONFIRMED' }).includes('你已確認'))
 assert.ok(!selfWhyText({ origin: 'INFERRED', lifecycle: 'CONFIRMED' }).includes('已驗證'))
+// F-B1: an edited inference waits for a new confirmation and says so.
+assert.ok(selfWhyText({ origin: 'INFERRED', lifecycle: 'CANDIDATE', supersedes: 'ctx_old' }).includes('修改過'))
+assert.ok(selfWhyText({ origin: 'INFERRED', lifecycle: 'CANDIDATE', supersedes: 'ctx_old' }).includes('尚未經過你確認'))
+assert.ok(selfWhyText({ origin: 'INFERRED', lifecycle: 'CONFIRMED', supersedes: 'ctx_old' }).includes('你已確認'))
 
 // ---- Domain status label ----------------------------------------------------
 

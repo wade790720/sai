@@ -699,6 +699,8 @@ export type SelfItemView = {
   content: string
   origin: string
   lifecycle: string
+  /** the earlier version this item replaced (an edit), if any */
+  supersedes?: string | null
   supporting_domain_ids?: string[]
 }
 

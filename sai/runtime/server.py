@@ -38,7 +38,7 @@ from sai.runtime.core import SaiCore, research_summary
 from sai.runtime.read_now import youtube_transcript_setting
 from sai.runtime.world_reset import WorldResetError
 from sai.runtime.knowledge_retriever import KnowledgeRetriever
-from sai.runtime.personal_context import DEFAULT_WORKSPACE_ID, PersonalContextProvenance
+from sai.runtime.personal_context import _CONFIRMATION_KEYS, DEFAULT_WORKSPACE_ID, PersonalContextProvenance
 from sai.runtime.safe_source import outward, safe_url
 from sai.runtime.schema import SaiRequest, SelectedContext
 from sai.runtime.stream import get_default_publisher
@@ -1513,7 +1513,8 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
                     provenance=str(data.get("provenance") or "manual"),
                     workspace_id=core.workspace_id,
                     confidence=data.get("confidence"),
-                    metadata=dict(data.get("metadata") or {}),
+                    # F-B1: confirmation fields are written only by confirm(), never taken from a client
+                    metadata={k: v for k, v in (data.get("metadata") or {}).items() if k not in _CONFIRMATION_KEYS},
                 )
             except PersistenceError as exc:
                 # Durable write actually failed — must not report 200/201 as

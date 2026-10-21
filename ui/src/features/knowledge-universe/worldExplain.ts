@@ -18,7 +18,9 @@ export function selfWhyText(item: SelfItemView): string {
     ? '你在對話中直接這麼說。'
     : item.lifecycle === 'CONFIRMED'
       ? 'Sai 從對話內容推測，你已確認，會用在相關回答中。'
-      : 'Sai 從對話內容推測，尚未經過你確認。'
+      : item.supersedes
+        ? 'Sai 推測的內容修改過，尚未經過你確認；確認前不會用在回答中。'
+        : 'Sai 從對話內容推測，尚未經過你確認。'
 }
 
 export function domainStatusLabel(lifecycle: string): string {
