@@ -34,7 +34,7 @@ from sai.runtime.integrity import RunIntegrityRecord, RunIntegrityStore
 from sai.runtime.memory import MemoryStore
 from sai.runtime.outcome import OutcomeStore
 from sai.runtime.personal_context import DEFAULT_WORKSPACE_ID
-from sai.runtime.proposal import ProposalStore
+from sai.runtime.proposal import AdjustmentProposal, ProposalStore
 from sai.runtime.review import SelfReviewStore
 from sai.runtime.schema import SaiRequest
 from sai.runtime.stream import RuntimeEventPublisher, RuntimeEventStore
@@ -128,10 +128,31 @@ def test_legacy_run_write_allowed_for_local_default_only(world, http):
     assert d.get_outcome(LEGACY_RUN)["feedback"] == "legacy ok" and a.get_outcome(LEGACY_RUN) is None
 
 
-def test_history_lost_run_keeps_the_mvp004_contract_for_its_owner(world):
+def test_run_whose_events_were_all_lost_fails_closed_for_everyone(world):
+    """A finalization record has no owner stamp, so no Workspace may write to such a run."""
     a, d = world["cores"][A], world["cores"][D]
-    assert d.record_outcome(LOST_RUN, outcome_type="FAILURE")["outcome"]["run_id"] == LOST_RUN
+    assert _raises(lambda: d.record_outcome(LOST_RUN, outcome_type="FAILURE")) == "run not found"
     assert _raises(lambda: a.record_outcome(LOST_RUN, outcome_type="FAILURE")) == "run not found"
+    # Verifier F1: A's own run loses every event line; after a restart local-default must not adopt it.
+    a_run = world["a_run"]
+    for path in (world["root"] / "events").glob("*.jsonl"):
+        lines = path.read_bytes().splitlines(keepends=True)
+        path.write_bytes(b"".join(ln for ln in lines if a_run.encode() not in ln))
+    cores = _cores(world["root"])
+    before = cores[D].outcomes.count()
+    for ws in (A, B, D):
+        assert _raises(lambda: cores[ws].record_outcome(a_run, outcome_type="SUCCESS")) == "run not found"
+    assert cores[D].outcomes.count() == before
+
+
+def test_patch_with_bad_status_answers_foreign_like_missing(world, http):
+    a, b = world["cores"][A], world["cores"][B]
+    proposal = a.proposals.append(AdjustmentProposal(workspace_id=A, observation="A-private"))
+    case_id = world["out_a"]["case_id"]
+    for kind, own_id in (("proposals", proposal.id), ("memory", case_id)):
+        got = http(b, "PATCH", f"/v1/{kind}/{own_id}", {"status": "BOGUS"})
+        want = http(b, "PATCH", f"/v1/{kind}/nope_{kind}", {"status": "BOGUS"})
+        assert got == want == (404, {"ok": False, "error": "not_found"}), kind
 
 
 def test_cross_workspace_run_writes_create_nothing(world):

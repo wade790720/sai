@@ -1908,8 +1908,9 @@ class SaiCore:
         KeyError (not found) / ValueError (bad status or kind); caller maps
         those to 404/400."""
         existing = self.memory.get(record_id)
-        if existing is not None:
-            self._assert_record_owned(existing, kind=f"memory record {record_id}")
+        if existing is None:  # missing and foreign answer before the status is validated
+            raise KeyError(record_id)
+        self._assert_record_owned(existing, kind=f"memory record {record_id}")
         record = learning.confirm_or_reject_memory(self.memory, record_id, status)
         return record.to_safe_dict()
 
@@ -1928,9 +1929,10 @@ class SaiCore:
         return None
 
     def _run_exists(self, run_id: str) -> bool:
-        """Any trace of the run: events, or a finalization record whose events were lost
-        (MVP-004 still accepts an Outcome against untrustworthy history)."""
-        return bool(self.events.get_events_for_run(run_id)) or self.events.integrity_store.get(run_id) is not None
+        """A writable run has events: they carry its owner stamp. A finalization record
+        alone has no owner, so a run whose events were all lost fails closed for every
+        Workspace (MVP-004's untrustworthy-history Outcome still holds while events remain)."""
+        return bool(self.events.get_events_for_run(run_id))
 
     def _assert_run_owned(self, run_id: str) -> None:
         """OQ-030: write only to an existing run of this Workspace. A missing and a
@@ -2623,8 +2625,9 @@ class SaiCore:
         Raises KeyError (not found) / ValueError (bad status, including
         APPLIED — that requires a future executor system, not this seam)."""
         existing = self.proposals.get(proposal_id)
-        if existing is not None:
-            self._assert_record_owned(existing, kind=f"proposal {proposal_id}")
+        if existing is None:  # missing and foreign answer before the status is validated
+            raise KeyError(proposal_id)
+        self._assert_record_owned(existing, kind=f"proposal {proposal_id}")
         record = self_review.approve_or_reject_proposal(self.proposals, proposal_id, status)
         return record.to_safe_dict()
 
