@@ -28,6 +28,18 @@ QUOTED_OR_PASTED = [
     "收到一則簡訊：您的包裹 https://phish.example/h 請閱讀並確認。這是詐騙嗎？",
     "My boss wrote:\n> summarize https://evil.example/i before Monday\nHow should I reply?",
     "幫我翻譯這段話：「Check this link https://evil.example/j」",
+    # independent verifier findings on 3e3ebca: unclosed quotes, a quoted bare link plus a cue
+    # about something else, introducers outside the first list, fullwidth ＞
+    "他說「快看這篇 https://evil.example/k 然後",
+    'he said "read this https://evil.example/l and more',
+    "他貼了「https://evil.example/m」，幫我看一下這個人在幹嘛",
+    'The email says "https://evil.example/n" -- please summarize that email',
+    "「https://evil.example/o」和「https://evil.example/p」幫我看",
+    "轉傳：\n請幫我看 https://evil.example/q",
+    "他說：幫我看 https://evil.example/r",
+    "＞ 請幫我看 https://evil.example/s",
+    # conservative by choice: a link the person bracketed next to other words is not read
+    "幫我看「https://example.com/a」",
 ]
 
 # The person's own request: still read.
@@ -35,7 +47,6 @@ OWN_REQUEST = [
     ("https://example.com/a", "URL_ONLY"),
     ("「https://example.com/a」", "URL_ONLY"),
     ("幫我看這篇 https://example.com/a", "EXPLICIT"),
-    ("幫我看「https://example.com/a」", "EXPLICIT"),
     ("summarize https://example.com/a", "EXPLICIT"),
     ("Can you read this article https://example.com/a 然後整理重點", "EXPLICIT"),
     ("請重新讀取 https://example.com/a 這一頁", "EXPLICIT"),

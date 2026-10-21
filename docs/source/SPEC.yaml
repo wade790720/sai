@@ -1671,7 +1671,7 @@ read_now:
   flow: "user message -> Read-Now intent (deterministic) -> safe fetch -> extraction -> ReadSource (provenance) -> [S#] grounded context -> cited answer -> response-first CognitionJob (growth -> world -> domain_formation)"
   intent:
     rule: "read ONLY links in this message, and only when the message is just the link(s) (URL_ONLY) or explicitly asks for a read (EXPLICIT: 幫我看 / 這篇 / 摘要 / summarize …); a link mentioned in passing (MENTION) is never fetched"
-    own_text: "R-001 (SAI-MVP-A-WAVE1): link and cue must both be in the person's own text. Quoted spans (「」『』“” \"\"), `>` lines and a pasted tail after an introducer (這封信： / this email: / wrote:) are someone else's words; a link only there is MENTION. A quote holding only a link is the person's own bracketing."
+    own_text: "R-001 (SAI-MVP-A-WAVE1): link and cue must both be in the person's own text. Quoted spans (「」『』“” \"\"), `>` lines and a pasted tail after an introducer (這封信： / this email: / wrote:) are someone else's words; a link only there is MENTION. An unclosed quote runs to the end of the message. A message that is only link(s), bracketed or not, is URL_ONLY; a quoted link next to other words is never read."
     decided_by: "deterministic cues in sai/runtime/read_now.py — never a model, so a page can never talk Sai into fetching"
     bounds: "at most 2 links per turn; one hop — no crawling, no following links inside a page, no search, no Research"
   network_safety:
