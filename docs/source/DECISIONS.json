@@ -907,5 +907,16 @@
       "Known P3 exception: for local-default only, an odd staging id ('...') or a staging folder with no bundle file answers 'staged_bundle.yaml not found in <path>' (older promote_bundle text); foreign and missing ids still answer identically. ui/src/locales/*/home.json keeps an unused attachment_scope_mismatch string (UI out of scope).",
       "B1 closed at 614d1b1: SaiCore._run_visible = surviving events AND owner match; _owns(None) unchanged. P3, owner-only: GET /v1/runs/{id}/outcome still returns the owner's own stamped Outcome for a run whose events were lost (other Workspaces 404). RuntimeEventPublisher.integrity_summary() is an unscoped aggregator with no caller."
     ]
+  },
+  {
+    "id": "ADR-063",
+    "title": "A model-inferred Self item confirmed by a human (confirm()) is eligible for context selection; amends ADR-060's selection clause",
+    "status": "accepted",
+    "date": "2026-10-21",
+    "spec_version": "0.4",
+    "area": "world",
+    "context": "SAI-CORE-MVP-EXIT-001 gap G1: ADR-060's decision admitted only DECLARED + CONFIRMED, and confirm() never changes origin, so an INFERRED item the person confirmed with 「對，這是我」 never shaped an answer — contradicting ADR-060's own consequence and the UI. The Owner's ticket SAI-MVP-A-WAVE1-CLAUDE-001 Task B requires confirmed INFERRED Self to be selectable within its authorized scope.",
+    "decision": "select_relevant_context admits, by default, active items with lifecycle CONFIRMED that are DECLARED, or INFERRED with a recorded human confirmation (metadata.confirmed_by, written only by PersonalContextStore.confirm()). CANDIDATE, OBSERVED, REJECTED, archived and INFERRED+CONFIRMED rows without confirmed_by stay out; other Workspaces stay out (list_active(workspace_id)). Rows are never rewritten: origin stays INFERRED, provenance unchanged, confirm/reject stay append-only. The prompt line of a confirmed inference is tagged as Sai's inference the person confirmed. include_inferred=True is unchanged.",
+    "consequences": "Confirming a Self item now has the effect the UI promises. The UI why-text says a confirmed inference is confirmed. Not changed: legacy auto-admitted DECLARED rows (ADR-060 open choice, G10), B1/B2 flags, Goal/Self Model scope. Evidence: tests/test_mvp_a_wave1_confirmed_inferred_self.py (4 fail on 8d2b1a3, 7 pass after)."
   }
 ]
