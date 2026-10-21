@@ -1937,7 +1937,7 @@ class SaiCore:
     def _assert_run_owned(self, run_id: str) -> None:
         """OQ-030: write only to an existing run of this Workspace. A missing and a
         foreign run raise the same error, so a write never reveals that a run exists."""
-        if not (self._run_exists(run_id) and self._run_visible(run_id)):
+        if not self._run_visible(run_id):
             raise PermissionError("run not found")
 
     def _assert_record_owned(self, record: Any, *, kind: str) -> None:
@@ -1953,7 +1953,9 @@ class SaiCore:
         return (owner or DEFAULT_WORKSPACE_ID) == self.workspace_id
 
     def _run_visible(self, run_id: str) -> bool:
-        return self._owns(self.run_workspace_id(run_id))
+        """Reads and writes. Only surviving events prove a run and its owner; a run with
+        none (an ownerless integrity record at most) is hidden from every Workspace (B1)."""
+        return self._run_exists(run_id) and self._owns(self.run_workspace_id(run_id))
 
     def staging_run_visible(self, run_id: str) -> bool:
         """OQ-030 for K-003A staging runs: the owner is the manifest's requested

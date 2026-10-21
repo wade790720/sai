@@ -284,3 +284,61 @@ def test_isolation_holds_after_restart(world):
     assert d.record_outcome(LEGACY_RUN, outcome_type="SUCCESS")["outcome"]["workspace_id"] == D
     assert [o["feedback"] for o in a.list_outcomes(50)] == ["A-secret-feedback"]
     assert a.safe_status()["outcomes"]["outcomes"] == 1
+
+
+# ------------------------------------------------- B1 (Codex PREMERGE-VERIFY-001)
+
+
+def _drop_event_lines(root: Path, run_id: str, *, keep_every_other: bool = False) -> None:
+    """Synthetic fixture surgery only: remove a run's event lines (all, or every other one)."""
+    for path in (root / "events").glob("*.jsonl"):
+        out, seen = [], 0
+        for ln in path.read_bytes().splitlines(keepends=True):
+            if run_id.encode() in ln:
+                seen += 1
+                if not (keep_every_other and seen % 2):
+                    continue
+            out.append(ln)
+        path.write_bytes(b"".join(out))
+
+
+def _neutral(summary: dict) -> str:
+    return json.dumps({**summary, "run_id": "*"}, sort_keys=True)
+
+
+def test_b1_lost_foreign_run_summary_reads_exactly_like_a_missing_run(world, http):
+    root, b_run = world["root"], world["b_run"]
+    _drop_event_lines(root, b_run)  # B's events gone; its integrity record stays
+    cores = _cores(root)  # restart
+    a, b, d = cores[A], cores[B], cores[D]
+    before = (d.outcomes.count(), d.memory.count())
+    missing = d.run_summary("run_definitely_missing")
+    assert missing["history_integrity"]["status"] == "UNKNOWN"
+    for core in (d, a, b):  # no surviving ownership evidence: hidden from every Workspace, its owner too
+        assert _neutral(core.run_summary(b_run)) == _neutral(missing)
+        got = http(core, "GET", f"/v1/runs/{b_run}/summary")
+        want = http(core, "GET", "/v1/runs/run_definitely_missing/summary")
+        assert got[0] == want[0] == 200
+        assert _neutral(got[1]["summary"]) == _neutral(want[1]["summary"])
+        override = http(core, "GET", f"/v1/runs/{b_run}/summary?workspace_id={B}")
+        assert _neutral(override[1]["summary"]) == _neutral(want[1]["summary"])
+        assert core.get_events_for_run(b_run) == [] and b_run not in {r["run_id"] for r in core.list_runs(50)}
+    assert (d.outcomes.count(), d.memory.count()) == before  # reading changed nothing
+
+
+def test_b1_keeps_legacy_and_owned_incomplete_runs_visible_to_their_owner(world, http):
+    root, a_run = world["root"], world["a_run"]
+    _drop_event_lines(root, a_run, keep_every_other=True)  # A's history incomplete, owner stamp survives
+    cores = _cores(root)
+    a, b, d = cores[A], cores[B], cores[D]
+    own = a.run_summary(a_run)
+    assert own["event_count"] > 0 and own["history_integrity"]["status"] == "INCOMPLETE"
+    missing = _neutral(b.run_summary("run_definitely_missing"))
+    assert _neutral(b.run_summary(a_run)) == missing and _neutral(d.run_summary(a_run)) == missing
+    # MVP-004: the owner may still record an Outcome; learning stays off.
+    assert a.record_outcome(a_run, outcome_type="FAILURE")["learning_status"] == "SKIPPED"
+    # Legacy run with surviving unstamped events: local-default only.
+    assert d.run_summary(LEGACY_RUN)["event_count"] == 2
+    assert _neutral(a.run_summary(LEGACY_RUN)) == _neutral(a.run_summary("run_definitely_missing"))
+    _, body = http(d, "GET", f"/v1/runs/{LEGACY_RUN}/summary")
+    assert body["summary"]["event_count"] == 2
