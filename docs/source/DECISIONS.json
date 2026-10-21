@@ -886,7 +886,7 @@
     "area": "knowledge",
     "context": "LIVING-004R.2. Owner decision 4 (2026-10-19).",
     "decision": "Aliases live in their own append-only store (sai/knowledge/source_alias.py; schema table source_alias), never in the evidence/hash path. Only supplier HUMAN_SUPPLIED is accepted; removal is a tombstone; every read filters by workspace. An active alias is unique per (workspace, match_key), match_key = NFKC(casefold(NFKC(trimmed alias with U+200C and U+200D removed))). Aliases never change source id, content hash, authority or citations, and no translation or historical backfill exists.",
-    "consequences": "Prototype only: no HTTP route or UI yet. A future route must set the supplier server-side from a human UI action, never be a model tool, record the session actor, and check that source_id exists in the workspace. Persian spellings that differ only by ZWNJ collide (UX note)."
+    "consequences": "Prototype only: no HTTP route or UI yet. A future route must set the supplier server-side from a human UI action, never be a model tool, record the session actor, and check that source_id exists in the workspace. Persian spellings that differ only by ZWNJ collide (UX note). SAI-MVP-A-KNOWLEDGE-CLOSEOUT-001 (2026-10-22, branch claude/mvp-a-knowledge-closeout, Chief review pending): the Knowledge Retriever reads active aliases for relevance scoring only (whole-alias match, same Workspace, SPEC workspace_knowledge_retrieval.source_aliases); citations, excerpts, hashes and authority still never read them. No route or UI was added."
   },
   {
     "id": "ADR-062",

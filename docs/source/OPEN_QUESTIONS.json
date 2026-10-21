@@ -194,6 +194,12 @@
       "topic": "JSONL durability beyond torn-tail containment",
       "status": "OPEN",
       "context": "CORE-APPEND-INTEGRITY-001 guarantees torn-tail containment and honest in-process errors only. Open: fsync (power loss; MVP-EXIT F1), multi-process writers on one file (unsupported), a failed append whose bytes all but the newline reached the OS reloads after the next append (at-least-once), torn bytes stay in the file and whole-file text readers (world reset snapshot, read-now log rotation) still fail on a torn multibyte tail. ADR-059 Hybrid C is the target architecture; no cutover authorized."
+    },
+    {
+      "id": "OQ-034",
+      "topic": "LIVING-004R.2 / RUNTIME-CHAT-001 policy left open by SAI-MVP-A-KNOWLEDGE-CLOSEOUT-001",
+      "status": "OPEN",
+      "context": "(1) Single-term 0.5 coverage: the value is unchanged, but the content-word count now excludes the retriever-local zh function tokens — confirm as contract or revert. (2) Alias rule: whole-alias token match, +2.0 — confirm. (3) Known remaining false positive: one content bigram of a Concept name or alias still passes the names rule (我想調查一下市場現金 -> concept.heron_field_research via 調查); not a function word, not changed. (4) Citation definition: L1 in-prompt vs L2 checked quote, see docs/reports/mvp-a-knowledge-closeout-20261022/CITATION_INTEGRITY_DESIGN.md. (5) Alias HTTP route/UI with server-set actor (ADR-061) is still missing, so real Workspaces have no aliases."
     }
   ],
   "agreed_pointers": [

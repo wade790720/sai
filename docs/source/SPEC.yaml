@@ -1499,6 +1499,12 @@ knowledge_growth:
     witnesses. Same lesson as F02: duplicate paths must not inflate support.
   deduplication:
     layers: [exact object ref, normalized label, existing knowledge shown to the extractor, reference validation]
+    use_existing: >
+      SAI-MVP-A-KNOWLEDGE-CLOSEOUT-001 (K-003B narrow): use_existing is reuse only when it names a Concept this
+      Workspace can use — a CONCEPT Candidate's store id, a CONCEPT Candidate's concept.* payload id,
+      or a Concept in the Workspace's activated knowledge; never REJECTED. Otherwise the item goes to
+      GrowthOutcome.rejected with reason use_existing_not_found / use_existing_not_a_concept /
+      use_existing_rejected, and nothing is created for it.
     normalization: case and separators only — nothing semantic
     no_merge: >
       "Loss Aversion" and "People hate losing things" stay two candidates.
@@ -2032,13 +2038,24 @@ workspace_knowledge_retrieval:
     lexical_bridge.scoring_tokens (LIVING-004R's shared English stopword list; scoring only —
     segment text, excerpts, quotes, hashes, ids and provenance unchanged; CJK bigrams unchanged)
     + exact-phrase bonus + title/names bonus. A Concept's existing `aliases` field counts as text
-    and as names; Source has no alias field and none is inferred.
+    and as names; Source has no alias field and none is inferred. SAI-MVP-A-KNOWLEDGE-CLOSEOUT-001: this retriever also
+    drops a fixed, retriever-local list of zh function tokens (什麼 / 怎麼 / 我們 / 們的 / 可以 / 一下 …
+    and single 的 / 了 / 是 …) on both sides; lexical_bridge.scoring_tokens itself is unchanged.
   threshold: >
     relevant = two matching terms, OR a matching term that names the item (title, heading,
     Concept alias) or the whole request as a phrase, OR a single term that is at least half of
     the question's content words. Not Candidate Recall's MIN_SCORE 2 (it would drop "Kubernetes").
     Explicit selections and the knowledge-seeking fallback are unchanged; limits unchanged
-    (8 objects / 5 sources / 1500 chars).
+    (8 objects / 5 sources / 1500 chars). The 0.5 value is unchanged; since SAI-MVP-A-KNOWLEDGE-CLOSEOUT-001 the
+    content-word count it divides by is taken after the zh function-token drop (OQ-034, Chief review).
+  source_aliases: >
+    SAI-MVP-A-KNOWLEDGE-CLOSEOUT-001 (LIVING-004R.2): an active HUMAN_SUPPLIED alias (sai/knowledge/source_alias.py) of a
+    Source in THIS Workspace is a names match for that Source's segments only when every content token
+    of the alias is in the request — the whole alias, not one shared bigram; an alias of only function
+    words never matches. Weight +2.0, the same as the title bonus. Scoring only: excerpt, title, [S#]
+    catalog, content hash and authority never contain or depend on the alias text. A Source without an
+    alias gains nothing (no translation, no model). The store is read when the retriever is built; no
+    UI or HTTP route writes aliases yet (ADR-061).
   trust: retrieval changes relevance only — authority, verification state, independence groups, workspace scope and catalog rules are untouched
 
 
