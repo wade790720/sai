@@ -239,7 +239,7 @@ def test_34_36_handles(tmp_path: Path) -> None:
     service = svc(tmp_path)
     rec = up(service, b"text", "a.txt")
     assert code_of(lambda: service.resolve("att_" + "x" * 24, "ws")) == "attachment_not_found"
-    assert code_of(lambda: service.resolve(rec.attachment_id, "other-ws")) == "attachment_scope_mismatch"
+    assert code_of(lambda: service.resolve(rec.attachment_id, "other-ws")) == "attachment_not_found"  # OQ-031: foreign = missing
     assert code_of(lambda: service.resolve("../../etc", "ws")) == "invalid_attachment_id"
     assert code_of(lambda: service.resolve(rec.sha256, "ws")) == "invalid_attachment_id"  # a hash is not a handle
     service.remove(rec.attachment_id, "ws")

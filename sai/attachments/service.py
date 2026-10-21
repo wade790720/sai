@@ -11,6 +11,7 @@ model, or touches Knowledge: an attachment is a handle to bytes, nothing more.
 from __future__ import annotations
 
 import hashlib
+import logging
 import threading
 import time
 import unicodedata
@@ -34,6 +35,8 @@ from sai.attachments.models import (
     valid_attachment_id,
 )
 from sai.attachments.store import AttachmentStore
+
+_log = logging.getLogger(__name__)
 
 #: stream_fn(sink) reads the request body into sink(chunk) and returns the
 #: byte count. The HTTP layer supplies it (bounded reader); tests pass bytes.
@@ -158,11 +161,13 @@ class AttachmentService:
         if not valid_attachment_id(attachment_id):
             raise AttachmentError(400, "invalid_attachment_id", "not a valid attachment id")
         rec = self.store.records.get(attachment_id)
+        if rec is not None and rec.workspace_id != workspace_id:
+            # OQ-031: a foreign attachment answers exactly like a missing one; the scope
+            # mismatch stays an internal-only audit line.
+            _log.info("attachment resolve: scope mismatch for %s", attachment_id)
+            rec = None
         if rec is None:
             raise AttachmentError(404, "attachment_not_found", "no such attachment", attachment_id=attachment_id)
-        if rec.workspace_id != workspace_id:
-            raise AttachmentError(403, "attachment_scope_mismatch", "the attachment belongs to another workspace",
-                                  attachment_id=attachment_id)
         if rec.state in (EXPIRED, REMOVED):
             raise AttachmentError(410, "attachment_expired", f"the attachment was {rec.state.lower()}",
                                   attachment_id=attachment_id)

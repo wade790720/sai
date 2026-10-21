@@ -162,7 +162,7 @@ def test_3_16_scope_before_egress_and_cache_reuse_without_fake_events(tmp_path: 
     a = up(core.attachments, data, "a.png")
     foreign = up(core.attachments, data, "b.png", ws="another-ws")
     resp, _ = turn(core, "看圖", [foreign], monkeypatch)
-    assert fake.calls == [] and resp.metadata["attachment_reads"][0]["failure_code"] == "attachment_scope_mismatch"
+    assert fake.calls == [] and resp.metadata["attachment_reads"][0]["failure_code"] == "attachment_not_found"  # OQ-031
     first, _ = turn(core, "看圖", [a], monkeypatch)
     kinds = [t for t, _ in events(core, first.run_id) if t.startswith("image.extract")]
     assert kinds == ["image.extract.started", "image.extract.completed"] and len(fake.calls) == 1

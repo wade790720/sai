@@ -196,8 +196,7 @@ def _store_state(stats: dict[str, Any], *, count_key: str) -> dict[str, Any]:
     """One store's health from the stats it already reports. `OFF` = not
     persisting, `DEGRADED` = it skipped lines or failed writes."""
     persistent = bool(stats.get("persistent", True))
-    bad = int(stats.get("skipped_lines") or 0) + int(stats.get("write_errors") or 0)
-    state = "OFF" if not persistent else ("DEGRADED" if bad else "OK")
+    state = "OFF" if not persistent else ("DEGRADED" if stats.get("degraded") else "OK")
     return {"state": state, "count": int(stats.get(count_key) or 0)}
 
 
@@ -228,7 +227,7 @@ def _system_view(core: SaiCore) -> dict[str, Any]:
         pass
 
     hist = dict(st.get("runtime_history") or {})
-    events_state = "DEGRADED" if hist.get("write_errors") or hist.get("history_persistence_degraded") else "OK"
+    events_state = "DEGRADED" if hist.get("degraded") or hist.get("history_persistence_degraded") else "OK"
     stores = [
         {"id": "conversations", **_store_state(st.get("conversations") or {}, count_key="messages")},
         {"id": "memory", **_store_state(st.get("memory_store") or {}, count_key="records")},
@@ -1660,6 +1659,10 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
                     return
             else:
                 scope = KnowledgeScope(kind=KnowledgeScopeKind.WORKSPACE, id=core.workspace_id)
+            if not core.staging_run_visible(run_id):
+                # OQ-030: another Workspace's staging run answers exactly like a missing one.
+                self._json(400, {"ok": False, "error": f"staging run not found: {run_id}"})
+                return
             try:
                 bundle = promote_bundle(
                     run_id, destination_scope=scope, workspace_root=core.knowledge.root

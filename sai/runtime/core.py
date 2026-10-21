@@ -1765,14 +1765,7 @@ class SaiCore:
                 "last_run": self.last_run.to_safe_dict() if self.last_run else None,
                 "derived_from_events": bool(derived.get("from_events")),
                 "last_event_type": derived.get("last_event_type"),
-                "runtime_history": {**self.events.store.stats(), **self.events.integrity_summary()},
-                "memory_store": self.memory.stats(),
-                "outcomes": self.outcomes.stats(),
-                "self_reviews": self.reviews.stats(),
-                "adjustment_proposals": self.proposals.stats(),
-                "conversations": self.conversations.stats(),
-                "personal_context": self.personal_context.stats(),
-                "workspace_knowledge": self.knowledge.stats(),
+                **self._workspace_store_status(),
                 "runtime_identity": {
                     "pid": self._pid,
                     "started_at": self._started_at,
@@ -1782,6 +1775,47 @@ class SaiCore:
                 },
             }
         )
+
+    def _workspace_store_status(self) -> dict[str, Any]:
+        """OQ-031: record counts of THIS Workspace only, filtered before counting.
+        The shared files' line/file counters span every Workspace, so they are
+        omitted; store health is the single `degraded` flag."""
+        ws, every = self.workspace_id, 10**9
+
+        def health(stats: dict[str, Any], **counts: Any) -> dict[str, Any]:
+            bad = any(int(stats.get(k) or 0) for k in ("skipped_lines", "write_errors", "skipped_files"))
+            return {"persistent": bool(stats.get("persistent", True)), "degraded": bad, **counts}
+
+        runs = [r for r in self.events.store.list_run_ids(None) if self._run_visible(r)]
+        integrity = [self.events.history_integrity(r)["status"] for r in runs]
+        proposals = self.proposals.list_recent(every, workspace_id=ws)
+        threads = self.conversations.list_threads(workspace_id=ws, limit=every)
+        bundles = self.knowledge.list_bundles(scope_id=ws)
+        history = self.events.store.stats()
+        return {
+            "runtime_history": {
+                **health(history, runs_indexed=len(runs)),
+                "history_persistence_degraded": bool(history.get("history_persistence_degraded")),
+                "integrity_supported": True,
+                "incomplete_runs": integrity.count("INCOMPLETE"),
+                "unknown_runs": integrity.count("UNKNOWN"),
+            },
+            "memory_store": health(self.memory.stats(), records=len(self.memory.list_recent(every, workspace_id=ws))),
+            "outcomes": health(self.outcomes.stats(), outcomes=len(self.outcomes.list_recent(every, workspace_id=ws))),
+            "self_reviews": health(self.reviews.stats(), total=len(self.reviews.list_recent(every, workspace_id=ws))),
+            "adjustment_proposals": health(
+                self.proposals.stats(), total=len(proposals),
+                **{s: sum(1 for p in proposals if p.status.lower() == s)
+                   for s in ("proposed", "approved", "rejected", "applied")}),
+            "conversations": health(
+                self.conversations.stats(), threads=len(threads),
+                messages=sum(len(self.conversations.list_messages(t.id, workspace_id=ws)) for t in threads)),
+            "personal_context": health(
+                self.personal_context.stats(),
+                active_items=len(self.personal_context.list_active(workspace_id=ws, limit=every))),
+            "workspace_knowledge": health(
+                self.knowledge.stats(), bundles=len(bundles), sources=sum(len(b.sources) for b in bundles)),
+        }
 
     def get_events_for_run(self, run_id: str) -> list[dict[str, Any]]:
         if not self._run_visible(run_id):
@@ -1893,30 +1927,50 @@ class SaiCore:
                 return str(owner)
         return None
 
+    def _run_exists(self, run_id: str) -> bool:
+        """Any trace of the run: events, or a finalization record whose events were lost
+        (MVP-004 still accepts an Outcome against untrustworthy history)."""
+        return bool(self.events.get_events_for_run(run_id)) or self.events.integrity_store.get(run_id) is not None
+
     def _assert_run_owned(self, run_id: str) -> None:
-        owner = self.run_workspace_id(run_id)
-        if owner is not None and owner != self.workspace_id:
-            raise PermissionError(
-                f"run {run_id} belongs to workspace {owner}, not {self.workspace_id}"
-            )
+        """OQ-030: write only to an existing run of this Workspace. A missing and a
+        foreign run raise the same error, so a write never reveals that a run exists."""
+        if not (self._run_exists(run_id) and self._run_visible(run_id)):
+            raise PermissionError("run not found")
 
     def _assert_record_owned(self, record: Any, *, kind: str) -> None:
         """An id existing globally is not proof of ownership."""
-        owner = getattr(record, "workspace_id", None)
-        if owner is not None and owner != self.workspace_id:
-            raise PermissionError(
-                f"{kind} belongs to workspace {owner}, not {self.workspace_id}"
-            )
+        if not self._owns(getattr(record, "workspace_id", None)):
+            raise PermissionError(f"{kind.split()[0]} not found")
 
     # --- CORE-WORKSPACE-READ-ISOLATION-001: read-side ownership ---------------
 
     def _owns(self, owner: Optional[str]) -> bool:
-        """READ paths only. Unstamped legacy data belongs to the default
+        """Read and write (OQ-030). Unstamped legacy data belongs to the default
         Workspace (conversation.py's row mapping), so any other one never sees it."""
         return (owner or DEFAULT_WORKSPACE_ID) == self.workspace_id
 
     def _run_visible(self, run_id: str) -> bool:
         return self._owns(self.run_workspace_id(run_id))
+
+    def staging_run_visible(self, run_id: str) -> bool:
+        """OQ-030 for K-003A staging runs: the owner is the manifest's requested
+        workspace destination; a pack destination or no manifest counts as unstamped."""
+        import json
+
+        from sai.knowledge.ingestion.pipeline import default_staging_root
+
+        if not run_id or run_id in (".", "..") or any(c in run_id for c in "/\\:"):
+            return False
+        owner = None
+        try:
+            manifest = json.loads((default_staging_root() / run_id / "manifest.json").read_text(encoding="utf-8"))
+            scope = manifest.get("requested_destination_scope") or {}
+            if scope.get("kind") == "workspace":
+                owner = scope.get("id")
+        except (OSError, ValueError, AttributeError):
+            pass
+        return self._owns(owner)
 
     def _visible_recent_events(self) -> list[Any]:
         visible: dict[str, bool] = {}
@@ -2528,7 +2582,7 @@ class SaiCore:
         for oid in outcome_ids or []:
             outcome = self.outcomes.get(oid)
             if outcome is None:
-                continue
+                raise PermissionError("outcome not found")  # same answer as a foreign one (OQ-030)
             self._assert_record_owned(outcome, kind=f"outcome {oid}")
             if outcome.run_id not in run_ids:
                 self._assert_run_owned(outcome.run_id)
