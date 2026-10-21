@@ -24,6 +24,7 @@ from typing import Any, Optional
 
 from sai.errors import AmbiguousReferenceError
 from sai.knowledge.models import KnowledgeBase, Source
+from sai.knowledge.source_alias import SourceAliasError, SourceAliasStore
 from sai.knowledge.workspace_store import WorkspaceKnowledgeStore
 from sai.runtime.lexical_bridge import expand_tokens, has_knowledge_seeking_intent
 from sai.runtime.lexical_bridge import scoring_tokens as _scoring_tokens
@@ -41,6 +42,19 @@ _KNOWLEDGE_SEEKING_FALLBACK_COUNT = 2
 #: heading, a Concept's aliases); see _relevant(). One common word buried in
 #: unrelated text ("help", "change") no longer does.
 _SINGLE_TERM_COVERAGE = 0.5
+#: LIVING-004R.2: zh function-word bigrams/characters — the CJK counterpart of
+#: EN_STOPWORDS, for this retriever's scoring only (shared scoring_tokens is
+#: unchanged). Without it "我們的預算" matched any text with 我們/們的.
+_CJK_FUNCTION_TOKENS = frozenset(
+    "什麼 為什 麼樣 怎麼 怎樣 哪裡 哪個 哪些 這個 那個 這些 那些 這樣 那樣 這是 那是 "
+    "我們 你們 他們 她們 們的 我的 你的 他的 她的 的是 是不 不是 是什 可以 應該 一下 一個 一些 "
+    "已經 還是 或是 就是 但是 因為 所以 如果 然後 還有 以及 有沒 沒有 是否 是多 多少 嗎 呢 吧 啊 "
+    "的 了 是 在 和 與 也 都 就 而 及 或 我 你 他 她 它".split()
+)
+
+
+def _retrieval_tokens(text: str) -> set[str]:
+    return _scoring_tokens(text) - _CJK_FUNCTION_TOKENS
 
 
 
@@ -80,6 +94,8 @@ class _Candidate:
     text: str
     #: Other names that identify the item (a Concept's governed `aliases`).
     names: str = ""
+    #: LIVING-004R.2: a human alias of this Source is wholly in the request.
+    alias_hit: bool = False
 
 
 def _candidates_from_object(obj: KnowledgeBase, *, scope_id: str, bundle_id: str) -> Optional[_Candidate]:
@@ -130,7 +146,7 @@ def _score(
 ) -> tuple[float, bool]:
     """(score, relevant). Scoring tokens drop English stopwords (LIVING-004R's
     shared list) — the stored text, quotes and ids are never touched."""
-    cand_tokens = _scoring_tokens(f"{candidate_title} {candidate_text}")
+    cand_tokens = _retrieval_tokens(f"{candidate_title} {candidate_text}")
     matched = request_tokens & cand_tokens
     score = float(len(matched))
 
@@ -140,7 +156,7 @@ def _score(
     if phrase:
         score += 5.0  # exact phrase bonus — the whole request appears verbatim
 
-    title_hit = bool(request_tokens & _scoring_tokens(f"{candidate_title} {names}"))
+    title_hit = bool(request_tokens & _retrieval_tokens(f"{candidate_title} {names}"))
     if title_hit:
         score += 2.0  # title/concept match bonus
 
@@ -179,8 +195,27 @@ def _truncate_to_budget(title: str, text: str, remaining_budget: int) -> str:
 class KnowledgeRetriever:
     """Deterministic, explainable, bounded retrieval over one Workspace scope."""
 
-    def __init__(self, store: Optional[WorkspaceKnowledgeStore] = None) -> None:
+    def __init__(
+        self,
+        store: Optional[WorkspaceKnowledgeStore] = None,
+        aliases: Optional[SourceAliasStore] = None,
+    ) -> None:
         self.store = store or WorkspaceKnowledgeStore()
+        self.aliases = aliases if aliases is not None else SourceAliasStore()
+
+    def _alias_hit(self, workspace_id: str, source_id: str, request_tokens: set[str]) -> bool:
+        """LIVING-004R.2: every content token of one active human alias is in the
+        request. One shared bigram of a longer alias is not a match, and an
+        alias of only function words never matches. Scoring only."""
+        try:
+            rows = self.aliases.list_for_source(workspace_id=workspace_id, source_id=source_id)
+        except SourceAliasError:
+            return False  # an id the alias store refuses cannot carry an alias
+        for row in rows:
+            tokens = _retrieval_tokens(row.alias)
+            if tokens and tokens <= request_tokens:
+                return True
+        return False
 
     def retrieve(
         self,
@@ -194,9 +229,12 @@ class KnowledgeRetriever:
         char_budget: int = DEFAULT_CHAR_BUDGET,
     ) -> list[RetrievedKnowledgeItem]:
         bundles = self.store.list_bundles(scope_id=workspace_id)
+        base_tokens = _retrieval_tokens(request_text or "")
+        request_tokens = expand_tokens(base_tokens, request_text or "")
         candidates: list[_Candidate] = []
         for bundle in bundles:
             for source in bundle.sources:
+                alias_hit = self._alias_hit(workspace_id, source.id, base_tokens)
                 # AUDIT-CORR-001 F08: the candidate below is stamped with
                 # this bundle's id, so the segments must come from THIS
                 # bundle. Fetching by (scope, source) alone attached another
@@ -213,6 +251,7 @@ class KnowledgeRetriever:
                             type="SOURCE",
                             title=seg.heading or source.title,
                             text=seg.text,
+                            alias_hit=alias_hit,
                         )
                     )
             for obj in bundle.all_objects():
@@ -221,9 +260,6 @@ class KnowledgeRetriever:
                 cand = _candidates_from_object(obj, scope_id=workspace_id, bundle_id=bundle.id)
                 if cand is not None:
                     candidates.append(cand)
-
-        base_tokens = _scoring_tokens(request_text or "")
-        request_tokens = expand_tokens(base_tokens, request_text or "")
 
         # --- resolve explicit selections: scope-safe, ambiguity is rejected,
         # never silently widened to "all matches" (FOUNDATION-CORR-001 §7). ---
@@ -259,6 +295,8 @@ class KnowledgeRetriever:
         for c in candidates:
             is_explicit = (c.bundle_id, c.object_id) in explicit_keys
             s, relevant = _score(c.text, c.title, request_text, request_tokens, c.names, len(base_tokens))
+            if c.alias_hit:
+                s, relevant = s + 2.0, True  # same weight as the title/names bonus
             if is_explicit or relevant:
                 scored.append((s, is_explicit, c))
 

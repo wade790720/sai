@@ -14,8 +14,10 @@ and the bundle/segment files (no field is added to `Source`; its
 first row is kept, so history is the file itself. Latest row per alias_id
 is current — the same replay rule as every other append-only Sai store.
 
-Retrieval (sai.runtime.knowledge_retriever), citations and trust do not
-read this store. `find_sources()` is a human lookup only.
+sai.runtime.knowledge_retriever reads active aliases for relevance scoring
+only (SAI-MVP-A-KNOWLEDGE-CLOSEOUT-001): the whole alias must be in the
+question. Citations, excerpts and trust never read this store.
+`find_sources()` is a human lookup only.
 """
 
 from __future__ import annotations
