@@ -21,7 +21,6 @@ import hashlib
 import json
 import re
 import threading
-import unicodedata
 from dataclasses import asdict, dataclass, field, replace
 from datetime import datetime, timezone
 from enum import Enum
@@ -137,9 +136,10 @@ _CONFIRMATION_KEYS = ("confirmed_by", "confirmed_at", "confirmed_claim")
 
 
 def _claim_key(item: "PersonalContextItem") -> str:
-    """F-B1: what a person confirms is this assertion. Whitespace and Unicode
-    width are not part of it; any other change to category, title or content is."""
-    norm = lambda s: " ".join(unicodedata.normalize("NFKC", s or "").split())  # noqa: E731
+    """F-B1: what a person confirms is this assertion. Runs of whitespace and
+    the category's letter case are not part of it; any other change to
+    category, title or content is (no Unicode folding: 10⁶ is not 106)."""
+    norm = lambda s: " ".join((s or "").split())  # noqa: E731
     text = "\x1f".join((norm(item.category).upper(), norm(item.title), norm(item.content)))
     return hashlib.sha256(text.encode("utf-8")).hexdigest()
 

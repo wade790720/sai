@@ -209,3 +209,13 @@ def test_rows_from_before_f_b1_are_read_not_rewritten(tmp_path: Path) -> None:
         assert pc.confirm(item_id).metadata["confirmed_claim"]
     assert "ctx_inherited" in _selected(pc, LIGHT)
     assert path.read_text("utf-8").startswith(before)  # append-only
+
+
+def test_unicode_folding_is_not_format_only() -> None:
+    """Verifier F-B1 note 1: NFKC would fold 10⁶ into 106. Only whitespace runs are format."""
+    pc = PersonalContextStore(persist=False)
+    item = pc.confirm(pc.create(category="CONSTRAINT", title="budget", content="budget under 10⁶ yen",
+                                origin="INFERRED", provenance="future_inference_proposal", workspace_id=WS).id)
+    assert pc.update_supersede(item.id, content="budget under 106 yen").lifecycle == CANDIDATE_STATUS
+    other = pc.confirm(_inferred(pc).id)
+    assert pc.update_supersede(other.id, content="likes dark themes in\tinterfaces").lifecycle == CONFIRMED_STATUS
