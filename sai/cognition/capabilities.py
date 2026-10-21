@@ -45,6 +45,7 @@ from sai.cognition.candidates import (
     CandidateKind,
     KnowledgeCandidate,
     KnowledgeCandidateStore,
+    REJECTED_STATUS,
 )
 from sai.cognition.growth import GrowthDelta, GrowthEvent, GrowthEventStore
 from sai.cognition.universe import PersonalUniverse, UniverseRef
@@ -314,6 +315,33 @@ class CognitivePlane:
             for bundle in self._knowledge.list_bundles(scope_id=self._ref.workspace_id):
                 known.update(bundle.index_by_id())
         return known
+
+    def use_existing_problem(self, ref: str) -> Optional[str]:
+        """K-003B: None when `ref` names a Concept this workspace can reuse, else
+        the rejected reason. Not a capability (absent from CAPABILITIES).
+
+        Two id spaces: a Candidate store id must be a CONCEPT candidate's own
+        id; a `concept.*` id must be a CONCEPT candidate's payload id or a
+        Concept in this workspace's activated knowledge. REJECTED is not reusable.
+        """
+        ref = str(ref)
+        problem = "use_existing_not_found"
+        for cand in self._candidates.list(owner=self._ref, limit=10_000):
+            if ref not in (cand.id, str((cand.payload or {}).get("id") or "")):
+                continue
+            if cand.kind != CandidateKind.CONCEPT:
+                problem = "use_existing_not_a_concept"
+            elif cand.status == REJECTED_STATUS:
+                problem = "use_existing_rejected"
+            else:
+                return None
+        if self._knowledge is not None:
+            for bundle in self._knowledge.list_bundles(scope_id=self._ref.workspace_id):
+                if any(c.id == ref for c in bundle.concepts):
+                    return None
+                if ref in bundle.index_by_id() and problem == "use_existing_not_found":
+                    problem = "use_existing_not_a_concept"
+        return problem
 
     def _require_known(self, label: str, ref: str, known: set[str]) -> None:
         if str(ref) not in known:
