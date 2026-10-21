@@ -97,37 +97,54 @@ _PASTE_INTRO = re.compile(
 _TARGET_CUE = re.compile(
     r"(?:幫我看|帮我看|看一下|看看|讀一下|读一下|讀讀|閱讀|阅读|摘要|總結|总结|整理|分析|翻譯|翻译|讀取|读取|"
     r"重新讀|重新读|再讀|再读|重讀|重读|summari[sz]e|read this|read it|check this|look at this|go through this|"
-    r"tl;?dr|re-?read|read again)(?:一下)?[ \t]*[：:]?[ \t]*$",
+    r"tl;?dr|re-?read|read again)(?:一下)?[ \t]*"
+    # a short object between cue and quote: 請幫我看這篇「URL」, summarize this: "URL"
+    r"(?:這篇|这篇|這個|这个|這則|这则|這頁|这页|以下|this(?:[ \t]+(?:article|post|link|page|video))?|the following)?"
+    r"[ \t]*[：:]?\s*\Z",  # \Z, not $: $ also matches before a final newline
     re.I,
 )
-# A standalone number then " (5" screen) is a unit mark, not an opening quote.
-_UNIT_MARK = re.compile(r'(?<![\w/.\-])(\d+(?:\.\d+)?)"(?=[\s,.;:!?)\]]|$)')
+# A standalone number then " (5" screen) can be a unit mark, not an opening quote.
+_UNIT_MARK = re.compile(r'(?<![\w/.\-])\d+(?:\.\d+)?"(?=[\s,.;:!?)\]]|$)')
+
+
+def _drop_unit_marks(text: str) -> tuple[str, bool, bool]:
+    """Blank each unit mark that sits outside an open straight quote ("iPhone 15"
+    still closes its quote). Returns (text, unclear: a quote left open after a
+    unit mark, a straight quote left unpaired)."""
+    marks = {m.end() - 1 for m in _UNIT_MARK.finditer(text)}
+    out, inside, used = [], False, False
+    for i, ch in enumerate(text):
+        if ch == '"':
+            if not inside and i in marks:
+                out.append(" ")
+                used = True
+                continue
+            inside = not inside
+        out.append(ch)
+    return "".join(out), used and inside, inside
 
 
 def _own_text(text: str) -> tuple[str, bool, bool]:
     """(the person's own words, a bare link was quoted away, unclear).
 
-    Quoted spans (closed or not), `>` lines and a pasted tail are removed; a
+    `>` lines, quoted spans (closed or not) and a pasted tail are removed; a
     link the person bracketed right after their own cue is kept."""
-    text = text or ""
-    units = len(_UNIT_MARK.findall(text))
-    if units:
-        if (text.count('"') - units) % 2:
-            return "", False, True  # a unit mark or a quote? cannot tell: read nothing
-        text = _UNIT_MARK.sub(r"\1 ", text)
+    text, unclear, unpaired = _drop_unit_marks(_QUOTE_LINE.sub(" ", text or ""))
+    if unclear:
+        return "", False, True  # a unit mark or a quote? cannot tell: read nothing
     bare = False
 
     def unquote(m: re.Match) -> str:
         nonlocal bare
-        inner = m.group(0)[1:-1].strip()
+        inner = m.group(0)[1:-1].strip().rstrip(_TRAILING)
         if _URL.fullmatch(inner):
-            if _TARGET_CUE.search(m.string, 0, m.start()):
+            # an unpaired " makes straight-quote nesting unclear: never the person's own bracket
+            if _TARGET_CUE.search(m.string, 0, m.start()) and not (unpaired and m.group(0)[0] == '"'):
                 return f" {inner} "  # marks dropped, so _UNCLOSED cannot take it for an opener
             bare = True
         return " "
 
     text = _UNCLOSED.sub(" ", _QUOTED.sub(unquote, text))
-    text = _QUOTE_LINE.sub(" ", text)
     paste = _PASTE_INTRO.search(text)
     return (text[: paste.start()] if paste else text), bare, False
 
