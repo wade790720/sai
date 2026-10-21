@@ -22,7 +22,7 @@ from pathlib import Path
 from typing import BinaryIO, Iterable, Optional
 
 from sai.attachments.models import AttachmentRecord
-from sai.jsonl_store import read_jsonl_safe
+from sai.jsonl_store import append_jsonl_line, read_jsonl_safe
 
 
 class AttachmentStore:
@@ -156,8 +156,7 @@ class AttachmentStore:
                 return
             path = self._registry()
             path.parent.mkdir(parents=True, exist_ok=True)
-            with path.open("a", encoding="utf-8", newline="\n") as fh:
-                fh.write(json.dumps(rec.to_row(), ensure_ascii=False) + "\n")
+            append_jsonl_line(path, json.dumps(rec.to_row(), ensure_ascii=False))
 
 
 __all__ = ["AttachmentStore"]

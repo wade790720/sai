@@ -30,7 +30,7 @@ from typing import Any, Optional, Union
 from uuid import uuid4
 
 from sai.errors import PersistenceError
-from sai.jsonl_store import read_jsonl_safe
+from sai.jsonl_store import append_jsonl_line, read_jsonl_safe
 from sai.paths import get_sai_root
 
 PathLike = Union[str, Path]
@@ -188,15 +188,7 @@ class SourceAliasStore:
         if self._persist:
             try:
                 self._dir.mkdir(parents=True, exist_ok=True)  # only on the first human write
-                line = (json.dumps(asdict(alias), ensure_ascii=False) + "\n").encode("utf-8")
-                with self.file_path().open("ab+") as f:
-                    f.seek(0, 2)
-                    if f.tell():
-                        f.seek(-1, 2)
-                        if f.read(1) != b"\n":
-                            # A crash left a partial last line: end it, or this row would join it and be lost.
-                            line = b"\n" + line
-                    f.write(line)
+                append_jsonl_line(self.file_path(), json.dumps(asdict(alias), ensure_ascii=False))
             except Exception as exc:  # noqa: BLE001
                 raise PersistenceError(subsystem="source_alias_store", operation="append",
                                        path_category="knowledge_source_aliases", cause=exc) from exc

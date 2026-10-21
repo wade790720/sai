@@ -26,7 +26,7 @@ from uuid import uuid4
 from sai.errors import PersistenceError
 from sai.models.secrets import scrub_secrets
 from sai.paths import get_sai_root
-from sai.jsonl_store import read_jsonl_safe
+from sai.jsonl_store import append_jsonl_line, read_jsonl_safe
 from sai.runtime.personal_context import DEFAULT_WORKSPACE_ID
 
 
@@ -141,8 +141,7 @@ class OutcomeStore:
         if self._persist:
             try:
                 line = json.dumps(record.to_safe_dict(), ensure_ascii=False, default=str)
-                with self._file().open("a", encoding="utf-8") as f:
-                    f.write(line + "\n")
+                append_jsonl_line(self._file(), line)
             except Exception as exc:  # noqa: BLE001
                 raise PersistenceError(
                     subsystem="outcome_store",
@@ -161,15 +160,20 @@ class OutcomeStore:
         with self._lock:
             return self._by_id.get(outcome_id)
 
-    def get_latest_for_run(self, run_id: str) -> Optional[OutcomeRecord]:
+    def get_latest_for_run(self, run_id: str, *, workspace_id: Optional[str] = None) -> Optional[OutcomeRecord]:
         with self._lock:
-            ids = self._by_run.get(run_id)
-            return self._by_id[ids[-1]] if ids else None
+            records = [self._by_id[i] for i in reversed(self._by_run.get(run_id) or [])]
+        if workspace_id:
+            records = [r for r in records if r.workspace_id == workspace_id]
+        return records[0] if records else None
 
-    def list_recent(self, limit: int = 20) -> list[OutcomeRecord]:
+    def list_recent(self, limit: int = 20, *, workspace_id: Optional[str] = None) -> list[OutcomeRecord]:
+        # Filter before the limit (ReviewStore/ProposalStore discipline).
         with self._lock:
-            ids = self._order[-limit:]
-            return [self._by_id[i] for i in reversed(ids)]
+            records = [self._by_id[i] for i in reversed(self._order)]
+        if workspace_id:
+            records = [r for r in records if r.workspace_id == workspace_id]
+        return records[:limit]
 
     def count(self) -> int:
         with self._lock:

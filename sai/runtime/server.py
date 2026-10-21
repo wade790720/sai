@@ -196,9 +196,15 @@ def _store_state(stats: dict[str, Any], *, count_key: str) -> dict[str, Any]:
     """One store's health from the stats it already reports. `OFF` = not
     persisting, `DEGRADED` = it skipped lines or failed writes."""
     persistent = bool(stats.get("persistent", True))
-    bad = int(stats.get("skipped_lines") or 0) + int(stats.get("write_errors") or 0)
-    state = "OFF" if not persistent else ("DEGRADED" if bad else "OK")
+    state = "OFF" if not persistent else ("DEGRADED" if stats.get("degraded") else "OK")
     return {"state": state, "count": int(stats.get(count_key) or 0)}
+
+
+def _own_id(core: SaiCore, store: Any, record_id: str) -> str:
+    """CORE-WORKSPACE-READ-ISOLATION-001: a foreign-workspace id is handled
+    exactly like an id that does not exist ("" never does)."""
+    record = store.get(record_id)
+    return record_id if record is not None and record.workspace_id == core.workspace_id else ""
 
 
 def _system_view(core: SaiCore) -> dict[str, Any]:
@@ -221,7 +227,7 @@ def _system_view(core: SaiCore) -> dict[str, Any]:
         pass
 
     hist = dict(st.get("runtime_history") or {})
-    events_state = "DEGRADED" if hist.get("write_errors") or hist.get("history_persistence_degraded") else "OK"
+    events_state = "DEGRADED" if hist.get("degraded") or hist.get("history_persistence_degraded") else "OK"
     stores = [
         {"id": "conversations", **_store_state(st.get("conversations") or {}, count_key="messages")},
         {"id": "memory", **_store_state(st.get("memory_store") or {}, count_key="records")},
@@ -860,7 +866,7 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
             if run_id:
                 events = core.get_events_for_run(run_id)
             else:
-                events = [e.to_safe_dict() for e in core.events.recent(limit)]
+                events = core.recent_events(limit)
             self._json(
                 200,
                 {
@@ -1019,7 +1025,7 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
             prefix = "/v1/world/domains/" if path.startswith("/v1/world/domains/") else "/world/domains/"
             domain_id = path[len(prefix):]
             domain = core.domain_candidates.get(domain_id)
-            if domain is None:
+            if domain is None or domain.workspace_id != core.workspace_id:
                 self._json(404, {"ok": False, "error": "not_found"})
             else:
                 self._json(200, {"ok": True, "domain": domain.to_safe_dict()})
@@ -1648,8 +1654,15 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
             dest = data.get("destination_scope")
             if isinstance(dest, dict) and dest.get("kind") and dest.get("id"):
                 scope = KnowledgeScope(kind=KnowledgeScopeKind(str(dest["kind"])), id=str(dest["id"]))
+                if scope.kind == KnowledgeScopeKind.WORKSPACE and scope.id != core.workspace_id:
+                    self._json(400, {"ok": False, "error": "workspace_id does not match this runtime's active workspace"})
+                    return
             else:
                 scope = KnowledgeScope(kind=KnowledgeScopeKind.WORKSPACE, id=core.workspace_id)
+            if not core.staging_run_visible(run_id):
+                # OQ-030: another Workspace's staging run answers exactly like a missing one.
+                self._json(400, {"ok": False, "error": f"staging run not found: {run_id}"})
+                return
             try:
                 bundle = promote_bundle(
                     run_id, destination_scope=scope, workspace_root=core.knowledge.root
@@ -1689,6 +1702,9 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
                     user_confirmed=data.get("user_confirmed") is True,
                     metadata=dict(data.get("metadata") or {}),
                 )
+            except PermissionError:  # a foreign run: no owner names leave the process
+                self._json(404, {"ok": False, "error": "not_found"})
+                return
             except PersistenceError as exc:
                 self._json(500, {"ok": False, "error": str(exc), "durable": False})
                 return
@@ -1701,6 +1717,9 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
                     source_run_ids=list(data.get("source_run_ids") or []),
                     outcome_ids=list(data.get("outcome_ids") or []),
                 )
+            except PermissionError:  # a foreign run/outcome: no owner names leave the process
+                self._json(404, {"ok": False, "error": "not_found"})
+                return
             except ValueError as exc:
                 self._json(400, {"ok": False, "error": str(exc)})
                 return
@@ -1867,7 +1886,7 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
 
         if path.startswith("/v1/context/") or path.startswith("/context/"):
             prefix = "/v1/context/" if path.startswith("/v1/context/") else "/context/"
-            item_id = path[len(prefix):]
+            item_id = _own_id(core, core.personal_context, path[len(prefix):])
             try:
                 # WORLD-001A/D: {"reject": true} / {"confirm": true} are
                 # governance (a human judged this Self item), distinct from
@@ -1909,7 +1928,7 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
 
         if path.startswith("/v1/world/domains/") or path.startswith("/world/domains/"):
             prefix = "/v1/world/domains/" if path.startswith("/v1/world/domains/") else "/world/domains/"
-            domain_id = path[len(prefix):]
+            domain_id = _own_id(core, core.domain_candidates, path[len(prefix):])
             # WORLD-001D: confirm/rename join WORLD-001B's reject. Exactly
             # one action per call — no combined/implicit patching.
             if data.get("reject") is True:
@@ -1936,7 +1955,7 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
         # Domain, never erases the row's own observation history.
         if path.startswith("/v1/world/placements/") or path.startswith("/world/placements/"):
             prefix = "/v1/world/placements/" if path.startswith("/v1/world/placements/") else "/world/placements/"
-            placement_id = path[len(prefix):]
+            placement_id = _own_id(core, core.domain_placements, path[len(prefix):])
             if data.get("detach") is not True:
                 self._json(400, {"ok": False, "error": "only {detach: true} is supported"})
                 return
@@ -1953,7 +1972,7 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
             try:
                 item = core.confirm_memory(item_id, str(data.get("status") or ""))
                 self._json(200, {"ok": True, "item": item})
-            except KeyError:
+            except (KeyError, PermissionError):  # foreign reads as missing
                 self._json(404, {"ok": False, "error": "not_found"})
             except ValueError as exc:
                 self._json(400, {"ok": False, "error": str(exc)})
@@ -1983,7 +2002,7 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
             try:
                 item = core.update_proposal_status(proposal_id, str(data.get("status") or ""))
                 self._json(200, {"ok": True, "item": item})
-            except KeyError:
+            except (KeyError, PermissionError):  # foreign reads as missing
                 self._json(404, {"ok": False, "error": "not_found"})
             except ValueError as exc:
                 self._json(400, {"ok": False, "error": str(exc)})
@@ -2008,7 +2027,7 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
 
         if path.startswith("/v1/context/") or path.startswith("/context/"):
             prefix = "/v1/context/" if path.startswith("/v1/context/") else "/context/"
-            item_id = path[len(prefix):]
+            item_id = _own_id(core, core.personal_context, path[len(prefix):])
             try:
                 item = core.personal_context.deactivate(item_id)
             except PersistenceError as exc:

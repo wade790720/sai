@@ -312,12 +312,11 @@ def test_status_exposes_count_only(tmp_path: Path):
     )
     core.personal_context.create(category="CONSTRAINT", title="secret title", content="secret body")
     status = core.safe_status()
+    # OQ-031: this Workspace's count and a health flag; the shared file's line counters are omitted.
     assert status["personal_context"] == {
         "persistent": True,
+        "degraded": False,
         "active_items": 1,
-        "total_lines": 0,
-        "valid_lines": 0,
-        "skipped_lines": 0,
     }
     blob = json.dumps(status)
     assert "secret title" not in blob

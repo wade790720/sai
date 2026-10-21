@@ -156,7 +156,7 @@ def test_24_preview_is_a_sanitized_scoped_derivative(tmp_path: Path) -> None:
         pdf = up(core.attachments, make_pdf(PAGES), "p.pdf")
         assert _http(base, f"/v1/attachments/{pdf.attachment_id}/preview")[0] == 415
         foreign = up(core.attachments, raw, "x.jpg", ws="another-ws")
-        assert _http(base, f"/v1/attachments/{foreign.attachment_id}/preview")[0] == 403
+        assert _http(base, f"/v1/attachments/{foreign.attachment_id}/preview")[0] == 404  # OQ-031: foreign = missing
         core.attachments.remove(rec.attachment_id, core.workspace_id)
         assert _http(base, f"/v1/attachments/{rec.attachment_id}/preview")[0] == 410
         assert _http(base, "/v1/attachments/..%2F..%2Fconfig/preview")[0] == 400

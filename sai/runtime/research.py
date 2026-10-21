@@ -38,7 +38,7 @@ from urllib.parse import urlsplit
 from uuid import uuid4
 
 from sai.errors import PersistenceError
-from sai.jsonl_store import read_jsonl_safe
+from sai.jsonl_store import append_jsonl_line, read_jsonl_safe
 
 #: Hard ceilings for Research v0.1. SafeFetcher's own limits (timeout, bytes,
 #: redirects, addresses, content types) still apply to every link.
@@ -292,8 +292,7 @@ class ResearchStore:
             row = json.loads(json.dumps(run, ensure_ascii=False, default=str))
             if self._persist:
                 try:
-                    with self._file().open("a", encoding="utf-8") as f:
-                        f.write(json.dumps(row, ensure_ascii=False) + "\n")
+                    append_jsonl_line(self._file(), json.dumps(row, ensure_ascii=False))
                 except OSError as exc:
                     raise PersistenceError(subsystem="research_store", operation="append",
                                            path_category="research", cause=exc) from exc

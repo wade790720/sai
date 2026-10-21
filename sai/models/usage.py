@@ -20,6 +20,8 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Optional
 
+from sai.jsonl_store import append_jsonl_line, read_jsonl_safe
+
 
 def default_path() -> Path:
     from sai.paths import get_data_dir
@@ -116,12 +118,9 @@ class UsageLedger:
     def __init__(self, path: Optional[Path] = None) -> None:
         self.path = path
         self._rows: list[dict[str, Any]] = []
-        if path is not None and path.is_file():
-            for line in path.read_text(encoding="utf-8").splitlines():
-                try:
-                    self._rows.append(json.loads(line))
-                except ValueError:
-                    continue
+        if path is not None:
+            # Per-line decode: a torn multibyte tail must not fail the whole load.
+            self._rows, _ = read_jsonl_safe(path)
 
     def record(self, provider: str, model: str, usage: Optional[dict[str, Any]]) -> None:
         inp, out, cached = normalize_usage(usage)
@@ -141,8 +140,7 @@ class UsageLedger:
         if self.path is not None:
             try:
                 self.path.parent.mkdir(parents=True, exist_ok=True)
-                with self.path.open("a", encoding="utf-8") as f:
-                    f.write(json.dumps(row) + "\n")
+                append_jsonl_line(self.path, json.dumps(row))
             except OSError:
                 pass  # accounting must never fail an answer
 

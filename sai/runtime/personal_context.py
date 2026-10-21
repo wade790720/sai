@@ -30,7 +30,7 @@ from uuid import uuid4
 from sai.errors import PersistenceError
 from sai.models.secrets import scrub_secrets
 from sai.paths import get_sai_root
-from sai.jsonl_store import read_jsonl_safe
+from sai.jsonl_store import append_jsonl_line, read_jsonl_safe
 from sai.runtime.lexical_bridge import detect_category_hints, expand_tokens, tokenize as _tokenize
 
 # Canonical name, defined in sai/vocabulary.py so the cognitive plane can
@@ -255,8 +255,7 @@ class PersonalContextStore:
                 try:
                     # the stored row, without read-time labels such as legacy_auto_admitted (RC2 review D3)
                     line = json.dumps(scrub_secrets(asdict(item)), ensure_ascii=False, default=str)
-                    with self._file().open("a", encoding="utf-8") as f:
-                        f.write(line + "\n")
+                    append_jsonl_line(self._file(), line)
                 except Exception as exc:  # noqa: BLE001
                     raise PersistenceError(
                         subsystem="personal_context_store",
