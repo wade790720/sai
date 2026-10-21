@@ -16,7 +16,9 @@ export function selfOriginLabel(origin: string): string {
 export function selfWhyText(item: SelfItemView): string {
   return item.origin === 'DECLARED'
     ? '你在對話中直接這麼說。'
-    : 'Sai 從對話內容推測，尚未經過你確認。'
+    : item.lifecycle === 'CONFIRMED'
+      ? 'Sai 從對話內容推測，你已確認，會用在相關回答中。'
+      : 'Sai 從對話內容推測，尚未經過你確認。'
 }
 
 export function domainStatusLabel(lifecycle: string): string {

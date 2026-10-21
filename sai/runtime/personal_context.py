@@ -582,9 +582,9 @@ def select_relevant_context(
     """No embeddings, no extra model call — deterministic keyword/category scoring.
 
     Invariants (FOUNDATION-CORR-001):
-      - origin: only DECLARED items are eligible by default. INFERRED is an
-        accepted schema value but is never injected as declared truth unless
-        the caller explicitly opts in via include_inferred=True.
+      - origin: by default only CONFIRMED items are eligible — DECLARED ones,
+        and INFERRED ones a human confirmed via confirm() (ADR-063). Any other
+        INFERRED item needs the caller's explicit include_inferred=True.
       - LANGUAGE: one reserved slot, guaranteed ahead of everything else if
         any eligible LANGUAGE item exists — cannot be evicted by CONSTRAINTs.
       - CONSTRAINT: no blanket baseline. Gets a category priority weight
@@ -601,11 +601,13 @@ def select_relevant_context(
         only to the returned copy — the store's persisted item is untouched.
     """
     # A DECLARED-origin CANDIDATE (model-extracted, awaiting confirm()) is not
-    # yet the person's accepted model of themselves (decision 2).
+    # yet the person's accepted model of themselves (decision 2). An INFERRED
+    # item counts only once a human confirm() is on record (MVP-A G1, ADR-063).
     eligible = [
         i for i in items
         if i.status == "active"
-        and (include_inferred or (i.origin == "DECLARED" and i.lifecycle == CONFIRMED_STATUS))
+        and (include_inferred or (i.lifecycle == CONFIRMED_STATUS and (
+            i.origin == "DECLARED" or (i.origin == "INFERRED" and "confirmed_by" in i.metadata))))
     ]
 
     request_tokens = expand_tokens(_tokenize(request_text), request_text or "")

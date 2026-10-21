@@ -32,6 +32,10 @@ assert.strictEqual(selfOriginLabel('INFERRED'), 'Sai 推測的')
 assert.ok(selfWhyText({ origin: 'DECLARED' }).includes('直接'))
 assert.ok(selfWhyText({ origin: 'INFERRED' }).includes('推測'))
 assert.ok(!selfWhyText({ origin: 'INFERRED' }).includes('已驗證'), 'never implies external verification')
+// ADR-063: a confirmed inference shapes answers; the copy must not say it is still unconfirmed.
+assert.ok(selfWhyText({ origin: 'INFERRED', lifecycle: 'CANDIDATE' }).includes('尚未經過你確認'))
+assert.ok(selfWhyText({ origin: 'INFERRED', lifecycle: 'CONFIRMED' }).includes('你已確認'))
+assert.ok(!selfWhyText({ origin: 'INFERRED', lifecycle: 'CONFIRMED' }).includes('已驗證'))
 
 // ---- Domain status label ----------------------------------------------------
 
