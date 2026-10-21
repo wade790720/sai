@@ -178,14 +178,16 @@
     {
       "id": "OQ-030",
       "topic": "Workspace ownership on WRITE paths for unstamped legacy runs and foreign-vs-missing parity",
-      "status": "OPEN",
-      "context": "Found in SAI-CORE-INTEGRITY-SPRINT-001 (W1 + independent verifier, 2026-10-21, synthetic SAI_ROOT). Reads now treat an unstamped run as local-default only. Writes still use _assert_run_owned, which accepts an unstamped run from any Workspace: record_outcome on a legacy run creates a CASE in workspace.a that carries local-default's run metadata (personal_context_refs, provider, model). Also: a missing run id gets 200 and stores an outcome/review, a foreign run id gets 404, so a write reveals that a foreign run exists; knowledge staging run ids are global. Owner choice: restrict unstamped writes to local-default; require the run to exist; scope staging runs. No change made beyond Self Review outcome scoping."
+      "status": "DECIDED",
+      "context": "Found in SAI-CORE-INTEGRITY-SPRINT-001 (W1 + independent verifier, 2026-10-21, synthetic SAI_ROOT). Reads now treat an unstamped run as local-default only. Writes still use _assert_run_owned, which accepts an unstamped run from any Workspace: record_outcome on a legacy run creates a CASE in workspace.a that carries local-default's run metadata (personal_context_refs, provider, model). Also: a missing run id gets 200 and stores an outcome/review, a foreign run id gets 404, so a write reveals that a foreign run exists; knowledge staging run ids are global. Owner choice: restrict unstamped writes to local-default; require the run to exist; scope staging runs. No change made beyond Self Review outcome scoping.",
+      "decision": "Owner 2026-10-21 (ADR-062): unstamped = local-default for reads and writes; writes need an existing own run (events); missing and foreign answer identically. Implemented on claude/core-integrity-integration (a5b4a31, 61c71c5)."
     },
     {
       "id": "OQ-031",
       "topic": "Should /v1/status, /v1/system counts and attachment errors be per Workspace?",
-      "status": "OPEN",
-      "context": "SAI-CORE-INTEGRITY-SPRINT-001 verifier: runs_indexed, integrity summary and store counts (memory, outcomes, reviews, proposals, conversations, personal context, knowledge) count every Workspace in the shared data/ dir - counts only, no ids or text. Attachments answer a foreign id with 403 attachment_scope_mismatch, a missing id with 404 (older than the sprint). Owner choice: process-level health view (keep) or per-Workspace view (scope every stats() and return 404 for foreign attachments)."
+      "status": "DECIDED",
+      "context": "SAI-CORE-INTEGRITY-SPRINT-001 verifier: runs_indexed, integrity summary and store counts (memory, outcomes, reviews, proposals, conversations, personal context, knowledge) count every Workspace in the shared data/ dir - counts only, no ids or text. Attachments answer a foreign id with 403 attachment_scope_mismatch, a missing id with 404 (older than the sprint). Owner choice: process-level health view (keep) or per-Workspace view (scope every stats() and return 404 for foreign attachments).",
+      "decision": "Owner 2026-10-21 (ADR-062): Workspace-facing counts are this Workspace's only (filtered before counting) or omitted; a foreign attachment id answers 404 like a missing one. Event-buffer crowd-out deferred. Implemented in a5b4a31."
     },
     {
       "id": "OQ-032",
