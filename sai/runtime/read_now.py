@@ -86,25 +86,56 @@ _PASTE_INTRO = re.compile(
     r"(?:文字|話|话|內容|内容|訊息|讯息|簡訊|短信|留言|郵件|邮件|信|對話|对话|回覆|回复|e-?mail|mail)"
     r"|\b(?:this|the|an?|following)\s+(?:e-?mail|message|text|paragraph|passage|comment|reply|dm|chat|conversation|note)"
     r"|說|说|寫道|写道|回覆|回复|引用|轉傳|转传|转发|轉貼|转贴"
-    r"|-{3,}\s*original message\s*-{3,}"
+    r"|-{3,}\s*(?:original|forwarded) message\s*-{3,}"
     r"|\b(?:wrote|said|says|replied|forwarded|fwd?|subject))[ \t]*(?:[：:]|\r?\n)",
     re.I,
 )
 
 
-def _own_text(text: str) -> str:
-    """The person's own words: quoted spans (closed or not), `>` lines and a
-    pasted tail removed."""
-    text = _UNCLOSED.sub(" ", _QUOTED.sub(" ", text or ""))
+# F-A1: a quoted span that is only one link, right after the person's own read
+# cue (「幫我看「URL」」, summarize "URL"), is the person bracketing their link.
+_TARGET_CUE = re.compile(
+    r"(?:幫我看|帮我看|看一下|看看|讀一下|读一下|讀讀|閱讀|阅读|摘要|總結|总结|整理|分析|翻譯|翻译|讀取|读取|"
+    r"重新讀|重新读|再讀|再读|重讀|重读|summari[sz]e|read this|read it|check this|look at this|go through this|"
+    r"tl;?dr|re-?read|read again)(?:一下)?[ \t]*[：:]?[ \t]*$",
+    re.I,
+)
+# A standalone number then " (5" screen) is a unit mark, not an opening quote.
+_UNIT_MARK = re.compile(r'(?<![\w/.\-])(\d+(?:\.\d+)?)"(?=[\s,.;:!?)\]]|$)')
+
+
+def _own_text(text: str) -> tuple[str, bool, bool]:
+    """(the person's own words, a bare link was quoted away, unclear).
+
+    Quoted spans (closed or not), `>` lines and a pasted tail are removed; a
+    link the person bracketed right after their own cue is kept."""
+    text = text or ""
+    units = len(_UNIT_MARK.findall(text))
+    if units:
+        if (text.count('"') - units) % 2:
+            return "", False, True  # a unit mark or a quote? cannot tell: read nothing
+        text = _UNIT_MARK.sub(r"\1 ", text)
+    bare = False
+
+    def unquote(m: re.Match) -> str:
+        nonlocal bare
+        inner = m.group(0)[1:-1].strip()
+        if _URL.fullmatch(inner):
+            if _TARGET_CUE.search(m.string, 0, m.start()):
+                return f" {inner} "  # marks dropped, so _UNCLOSED cannot take it for an opener
+            bare = True
+        return " "
+
+    text = _UNCLOSED.sub(" ", _QUOTED.sub(unquote, text))
     text = _QUOTE_LINE.sub(" ", text)
     paste = _PASTE_INTRO.search(text)
-    return text[: paste.start()] if paste else text
+    return (text[: paste.start()] if paste else text), bare, False
 
 
 @dataclass
 class ReadIntent:
     urls: list[str]
-    #: URL_ONLY | EXPLICIT | MENTION | NONE
+    #: URL_ONLY | EXPLICIT | MENTION | AMBIGUOUS (unclear: not read) | NONE
     reason: str
 
     @property
@@ -134,12 +165,16 @@ def detect_read_intent(text: str) -> ReadIntent:
     if not re.sub(r"[\s\W_]+", "", _URL.sub(" ", text or "")):
         # nothing but the link(s), bracketed or not (「https://…」): nobody else's words in it
         return ReadIntent(urls[:MAX_URLS], "URL_ONLY")
-    own = _own_text(text)
+    own, bare, unclear = _own_text(text)
+    if unclear:
+        return ReadIntent(urls, "AMBIGUOUS")
     own_urls = find_urls(own)
-    if not own_urls:
-        return ReadIntent(urls, "MENTION")
     rest = _URL.sub(" ", own)
-    if any(cue in rest.lower() for cue in _READ_CUES):
+    asked = any(cue in rest.lower() for cue in _READ_CUES)
+    if not own_urls:
+        # a cue of their own, but the only links are quoted ones it does not point at
+        return ReadIntent(urls, "AMBIGUOUS" if bare and asked else "MENTION")
+    if asked:
         return ReadIntent(own_urls[:MAX_URLS], "EXPLICIT")
     return ReadIntent(urls, "MENTION")
 

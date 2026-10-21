@@ -43,8 +43,6 @@ QUOTED_OR_PASTED = [
     "From: a\nSubject: hi\n\nplease summarize https://evil.example/v",
     "他寫道：幫我看 https://evil.example/w",
     "引用：請幫我看 https://evil.example/x",
-    # conservative by choice: a link the person bracketed next to other words is not read
-    "幫我看「https://example.com/a」",
 ]
 
 # The person's own request: still read.
@@ -64,7 +62,8 @@ OWN_REQUEST = [
 @pytest.mark.parametrize("text", QUOTED_OR_PASTED)
 def test_quoted_or_pasted_url_is_a_mention(text: str) -> None:
     intent = detect_read_intent(text)
-    assert intent.reason == "MENTION" and not intent.should_read
+    # F-A1: a quoted bare link next to the person's own cue is AMBIGUOUS — still not read
+    assert intent.reason in ("MENTION", "AMBIGUOUS") and not intent.should_read
 
 
 @pytest.mark.parametrize("text,reason", OWN_REQUEST)
