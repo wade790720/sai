@@ -85,8 +85,9 @@ _PASTE_INTRO = re.compile(
     r"(?:(?:這段|这段|這封|这封|這則|这则|一段|一封|一則|一则|以下|下面|底下|收到|傳來|传来|轉傳|转传|貼上|贴上)的?"
     r"(?:文字|話|话|內容|内容|訊息|讯息|簡訊|短信|留言|郵件|邮件|信|對話|对话|回覆|回复|e-?mail|mail)"
     r"|\b(?:this|the|an?|following)\s+(?:e-?mail|message|text|paragraph|passage|comment|reply|dm|chat|conversation|note)"
-    r"|說|说|轉傳|转传|转发|轉貼|转贴"
-    r"|\b(?:wrote|said|says|replied|forwarded))[ \t]*(?:[：:]|\r?\n)",
+    r"|說|说|寫道|写道|回覆|回复|引用|轉傳|转传|转发|轉貼|转贴"
+    r"|-{3,}\s*original message\s*-{3,}"
+    r"|\b(?:wrote|said|says|replied|forwarded|fwd?|subject))[ \t]*(?:[：:]|\r?\n)",
     re.I,
 )
 
