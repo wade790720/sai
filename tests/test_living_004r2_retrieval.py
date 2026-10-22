@@ -3,7 +3,8 @@
 sai.runtime.knowledge_retriever:
 - a CJK function word ("我們的", "是什麼") is not a topic match;
 - a human Source alias of the same Workspace takes part in scoring, but only
-  when the whole alias is in the question (one shared bigram is not enough);
+  when the question contains every content token of the alias, in any order
+  (one shared bigram is not enough);
 - an unmarked Source gains nothing; aliases never reach excerpts or citations.
 
 Synthetic data only, in the per-test SAI_ROOT sandbox (tests/conftest.py).
@@ -171,14 +172,15 @@ def test_a12c_saicore_default_knowledge_uses_an_in_memory_alias_store() -> None:
 # ------------------------------------------------------------------ F4 Source scope
 
 
-def _multi_segment_heron(tmp_path: Path) -> WorkspaceKnowledgeStore:
+def _multi_segment_heron(tmp_path: Path, *, headings: bool = False) -> WorkspaceKnowledgeStore:
     """source.heron gets two more segments that share nothing with the question."""
     root = build_workspace(tmp_path / "ws", sources=ZH_SOURCES)
     seg_file = root / WS / "bundle.eval.segments.jsonl"
     extra = ["Parking is free on weekends.", "The cafe closes at five."]
     with seg_file.open("a", encoding="utf-8") as f:
         for i, text in enumerate(extra, start=100):
-            f.write(json.dumps({"id": f"segment.{i:04d}", "ordinal": i, "text": text, "heading": None,
+            heading = text.split()[0] if headings else None
+            f.write(json.dumps({"id": f"segment.{i:04d}", "ordinal": i, "text": text, "heading": heading,
                                 "char_start": 0, "char_end": len(text), "source_ref": "source.heron",
                                 "content_hash": "0" * 64}) + "\n")
     return WorkspaceKnowledgeStore(persist_dir=root)
@@ -249,3 +251,18 @@ def test_a16_a_query_of_only_function_tokens_matches_nothing(tmp_path: Path, que
     r = _retriever(tmp_path, sources=WORD_SOURCES)
     assert _keys(r, query) == set()
     assert _keys(r, "朋友的歌") == {"source.song"}
+
+
+def test_a17_alias_scope_is_wider_than_title_scope_for_headed_segments(tmp_path: Path) -> None:
+    """Characterization of current behaviour, OQ-034 item (3) — a Chief decision, not a contract.
+    A headed segment is scored against its heading, so a Source-title term does not reach it;
+    an alias hit does, and when the alias is the only shared term the scores tie. Authority is
+    still unchanged (a13), so this is relevance breadth, not stronger evidence."""
+    store = _multi_segment_heron(tmp_path, headings=True)
+    no_alias = KnowledgeRetriever(store, aliases=SourceAliasStore(persist=False))
+    title = [i.object_id for i in no_alias.retrieve(request_text="heron", workspace_id=WS)
+             if i.type == "SOURCE" and i.source_id == "source.heron"]
+    assert title == ["segment.0006"]
+    hit = [i for i in KnowledgeRetriever(store, aliases=_aliases(("source.heron", "蒼鷺調查"))).retrieve(
+        request_text="蒼鷺調查", workspace_id=WS) if i.type == "SOURCE" and i.source_id == "source.heron"]
+    assert len(hit) == 3 and len({i.score for i in hit}) == 1

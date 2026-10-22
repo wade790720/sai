@@ -2062,10 +2062,15 @@ workspace_knowledge_retrieval:
     title, [S#] catalog, content hash and authority never contain or depend on the alias text. A Source
     without an alias gains nothing (no translation, no model).
   source_alias_scope: >
-    SAI-MVP-A-KNOWLEDGE-FINALIZATION-001: an alias hit, like a title hit, makes every segment of that Source a retrieval
-    CANDIDATE (each keeps its own text; segments that also share the question's terms rank first). It
-    does not say a segment supports the answer: catalog authority / verification are unchanged and the
-    prompt states relevance is not authority and to cite only directly supported claims.
+    SAI-MVP-A-KNOWLEDGE-FINALIZATION-001: an alias hit makes EVERY segment of that Source a retrieval
+    CANDIDATE (each keeps its own text; a segment that also shares the question's terms scores higher;
+    when the alias is the only shared term all segments tie and budget order decides). This is wider
+    than a title hit: a segment with a heading is scored against its heading, so a Source-title term
+    does not reach it, but an alias hit does (OQ-034 item 3, Chief decision open). An alias hit does
+    not say a segment supports the answer: catalog authority / verification are unchanged and the
+    prompt states relevance is not authority and to cite only directly supported claims. Such a
+    segment can still reach post-turn growth as workspace material, where check_support verifies only
+    that a quote is in that segment.
   source_alias_root: >
     SAI-MVP-A-KNOWLEDGE-FINALIZATION-001 (F1): with no alias store passed in, the retriever reads the SAI_ROOT alias file
     only when its knowledge store is persistent at the default root; an in-memory store (SaiCore's
