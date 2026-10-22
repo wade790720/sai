@@ -73,6 +73,9 @@ class RetrievedKnowledgeItem:
     title: str
     excerpt: str
     score: float
+    #: OQ-034.3: retrieved only because its Source's alias matched — no lexical
+    #: signal of its own. It may inform the answer; it is not growth material.
+    alias_only: bool = False
 
     def to_ref(self) -> dict[str, Any]:
         return {
@@ -300,10 +303,13 @@ class KnowledgeRetriever:
             explicit_keys.update((m.bundle_id, m.object_id) for m in matches)
 
         scored: list[tuple[float, bool, _Candidate]] = []
+        alias_only: set[tuple[Optional[str], str]] = set()
         for c in candidates:
             is_explicit = (c.bundle_id, c.object_id) in explicit_keys
             s, relevant = _score(c.text, c.title, request_text, request_tokens, c.names, len(base_tokens))
             if c.alias_hit:
+                if not (relevant or is_explicit):
+                    alias_only.add((c.bundle_id, c.object_id))
                 s, relevant = s + 2.0, True  # same weight as the title/names bonus
             if is_explicit or relevant:
                 scored.append((s, is_explicit, c))
@@ -351,6 +357,7 @@ class KnowledgeRetriever:
                     title=title,
                     excerpt=excerpt,
                     score=score,
+                    alias_only=(c.bundle_id, c.object_id) in alias_only,
                 )
             )
             used_chars += item_len
