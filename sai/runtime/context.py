@@ -574,7 +574,7 @@ class ContextAssembler:
                     "excerpt": i.excerpt,
                     "authority": kn_catalog[idx].get("authority") if idx < len(kn_catalog) else None,
                     # OQ-034.3: discovered by an alias only — never growth material.
-                    "alias_only": i.alias_only,
+                    "alias_only": bool(getattr(i, "alias_only", False)),
                 }
                 for idx, i in enumerate(kn_items)
             ],
