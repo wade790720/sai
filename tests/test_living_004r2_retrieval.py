@@ -18,7 +18,7 @@ from typing import Optional
 import pytest
 
 from sai.knowledge.source_alias import HUMAN_SUPPLIED, SourceAliasStore
-from sai.knowledge.workspace_store import WorkspaceKnowledgeStore
+from sai.knowledge.workspace_store import WorkspaceKnowledgeStore, default_workspace_root
 from sai.runtime.citations import build_citation_catalog
 from sai.runtime.knowledge_retriever import KnowledgeRetriever
 from tests.test_living_004r1 import CONCEPTS, EVAL, SOURCES, WS, build_workspace
@@ -133,9 +133,119 @@ def test_a11_alias_is_never_excerpt_title_or_citation(tmp_path: Path) -> None:
     assert "蒼鷺調查" not in json.dumps(catalog, ensure_ascii=False)
 
 
-def test_a12_default_retriever_reads_the_sandbox_alias_store(tmp_path: Path) -> None:
-    """core.py / server.py build KnowledgeRetriever(store) — the default alias store is the live one."""
-    SourceAliasStore().add(workspace_id=WS, source_id="source.heron", alias="蒼鷺調查",
+def _sandbox_alias(alias: str = "蒼鷺調查") -> None:
+    """A human alias in the sandbox SAI_ROOT's default alias file."""
+    SourceAliasStore().add(workspace_id=WS, source_id="source.heron", alias=alias,
                            actor="owner", supplied_by=HUMAN_SUPPLIED)
-    store = WorkspaceKnowledgeStore(persist_dir=build_workspace(tmp_path / "ws"))
-    assert "source.heron" in _keys(KnowledgeRetriever(store), "蒼鷺調查")
+
+
+def test_a12_default_retriever_reads_aliases_of_the_default_knowledge_root() -> None:
+    """core.py / server.py build KnowledgeRetriever(store); a persistent store at the
+    default root reads the alias file of the same SAI_ROOT."""
+    _sandbox_alias()
+    build_workspace(default_workspace_root())
+    assert "source.heron" in _keys(KnowledgeRetriever(WorkspaceKnowledgeStore()), "蒼鷺調查")
+
+
+def test_a12b_in_memory_or_custom_root_knowledge_reads_no_alias_file(tmp_path: Path) -> None:
+    """F1: the alias store follows the knowledge store's persist/root — an in-memory
+    store (SaiCore's default persist_knowledge=False) or another root never reads
+    the SAI_ROOT alias file."""
+    _sandbox_alias()
+    custom = KnowledgeRetriever(WorkspaceKnowledgeStore(persist_dir=build_workspace(tmp_path / "ws")))
+    memory = KnowledgeRetriever(WorkspaceKnowledgeStore(persist=False))
+    for r in (custom, memory):
+        assert r.aliases.stats()["persistent"] is False and r.aliases.stats()["rows"] == 0
+    assert "source.heron" not in _keys(custom, "蒼鷺調查")
+
+
+def test_a12c_saicore_default_knowledge_uses_an_in_memory_alias_store() -> None:
+    from sai.runtime.core import SaiCore
+
+    _sandbox_alias()
+    core = SaiCore(prefer_mock=True)
+    assert core.knowledge.stats()["persistent"] is False
+    assert core.assembler.knowledge_retriever.aliases.stats()["persistent"] is False
+
+
+# ------------------------------------------------------------------ F4 Source scope
+
+
+def _multi_segment_heron(tmp_path: Path) -> WorkspaceKnowledgeStore:
+    """source.heron gets two more segments that share nothing with the question."""
+    root = build_workspace(tmp_path / "ws", sources=ZH_SOURCES)
+    seg_file = root / WS / "bundle.eval.segments.jsonl"
+    extra = ["Parking is free on weekends.", "The cafe closes at five."]
+    with seg_file.open("a", encoding="utf-8") as f:
+        for i, text in enumerate(extra, start=100):
+            f.write(json.dumps({"id": f"segment.{i:04d}", "ordinal": i, "text": text, "heading": None,
+                                "char_start": 0, "char_end": len(text), "source_ref": "source.heron",
+                                "content_hash": "0" * 64}) + "\n")
+    return WorkspaceKnowledgeStore(persist_dir=root)
+
+
+def test_a13_alias_hit_marks_the_source_not_each_segment_as_support(tmp_path: Path) -> None:
+    """F4 boundary: an alias hit makes the Source a candidate. Every segment keeps its
+    own text and the same authority/verification it has without the alias; the
+    segment that shares the question's terms ranks first."""
+    store = _multi_segment_heron(tmp_path)
+    no_alias = KnowledgeRetriever(store, aliases=SourceAliasStore(persist=False))
+    # Same scope as an existing title match: "heron" names the Source, so all 3 segments come back.
+    title = [i for i in no_alias.retrieve(request_text="heron", workspace_id=WS) if i.type == "SOURCE"]
+    assert len(title) == 3
+    q = "蒼鷺調查 colonies"
+    plain = [i for i in no_alias.retrieve(request_text=q, workspace_id=WS) if i.type == "SOURCE"]
+    hit = KnowledgeRetriever(store, aliases=_aliases(("source.heron", "蒼鷺調查"))).retrieve(
+        request_text=q, workspace_id=WS)
+    heron = [i for i in hit if i.type == "SOURCE" and i.source_id == "source.heron"]
+    assert plain == []
+    assert len(heron) == 3 and heron[0].excerpt == SOURCES["source.heron"][1]
+    assert all(heron[0].score > i.score for i in heron[1:])
+    texts = {g.id: g.text for g in store.get_segments("source.heron", scope_id=WS, bundle_id="bundle.eval")}
+    assert all(i.excerpt == texts[i.object_id] for i in heron)
+    kinds = {"source.heron": "ARTICLE"}
+    trust = ("authority", "verification_state", "independence_key", "source_label")
+    base = {k: build_citation_catalog(title, kind_by_source=kinds)[0][k] for k in trust}
+    for entry in build_citation_catalog(heron, kind_by_source=kinds):
+        assert {k: entry[k] for k in trust} == base  # relevance never raises authority
+
+
+def test_a14_the_prompt_says_relevance_is_not_support(tmp_path: Path) -> None:
+    from sai.runtime.citations import format_knowledge_for_prompt
+
+    store = _multi_segment_heron(tmp_path)
+    hit = KnowledgeRetriever(store, aliases=_aliases(("source.heron", "蒼鷺調查"))).retrieve(
+        request_text="蒼鷺調查", workspace_id=WS)
+    block = format_knowledge_for_prompt(build_citation_catalog(hit, kind_by_source={"source.heron": "ARTICLE"}))
+    assert "retrieval relevance is not authority or verification" in block
+    assert "When a specific claim is directly supported by an item" in block
+    assert "蒼鷺調查" not in block
+
+
+# ------------------------------------------------------------------ OQ-034 single-term contract
+
+#: Content words that must survive the function-token filter, plus one title made of function words.
+WORD_SOURCES = {
+    **ZH_SOURCES,
+    "source.budget": ("家庭預算", "每月預算三萬元，房租佔一半。"),
+    "source.song": ("他們", "一首關於朋友的歌。"),
+}
+
+
+@pytest.mark.parametrize("query,expected", [
+    ("旅行", {"source.trip"}), ("花蓮", {"source.trip"}), ("澆水", {"source.quiz"}),
+    ("早上", {"source.quiz"}), ("預算", {"source.budget"}), ("朋友", {"source.song"}),
+    ("預算是多少", {"source.budget"}),     # 1 of 3 content tokens after filtering, but it names the Source
+    ("什麼時候澆水", {"source.quiz"}),
+])
+def test_a15_meaningful_single_zh_words_still_match(tmp_path: Path, query: str, expected: set) -> None:
+    assert _keys(_retriever(tmp_path, sources=WORD_SOURCES), query) == expected
+
+
+@pytest.mark.parametrize("query", ["他們", "他們是誰", "可以", "什麼"])
+def test_a16_a_query_of_only_function_tokens_matches_nothing(tmp_path: Path, query: str) -> None:
+    """Known, accepted recall loss (OQ-034): a title made only of function tokens
+    (他們) is not found by those tokens alone; it is still found by a content word."""
+    r = _retriever(tmp_path, sources=WORD_SOURCES)
+    assert _keys(r, query) == set()
+    assert _keys(r, "朋友的歌") == {"source.song"}

@@ -113,3 +113,15 @@ def test_b6_an_activated_bundle_concept_is_reusable_but_its_source_is_not(tmp_pa
     assert ok.rejected == [] and ok.delta.concepts_added == 0
     bad = _engine(tmp_path, _reuse("Cash", "source.cash"), store, knowledge=knowledge).grow(conversation())
     assert _reasons(bad) == ["use_existing_not_a_concept"]
+
+
+def test_b7_a_relation_naming_a_rejected_reuse_is_refused_not_created(tmp_path: Path) -> None:
+    """F7: the name of a rejected use_existing never resolves, so a relation that
+    names it is refused as dangling (before K-003B it pointed at the invented id)."""
+    store = _store(tmp_path)
+    other = _seed(tmp_path, store, "Scarcity")
+    outcome = _engine(tmp_path, _reuse("Loss Aversion", "concept.invented", relate_to=other.id),
+                      store).grow(conversation())
+    assert outcome.delta.relations_added == 0
+    assert [r["kind"] for r in outcome.rejected] == ["concept", "relation"]
+    assert outcome.rejected[0]["reason"] == "use_existing_not_found"

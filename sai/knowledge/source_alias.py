@@ -15,8 +15,9 @@ first row is kept, so history is the file itself. Latest row per alias_id
 is current — the same replay rule as every other append-only Sai store.
 
 sai.runtime.knowledge_retriever reads active aliases for relevance scoring
-only (SAI-MVP-A-KNOWLEDGE-CLOSEOUT-001): the whole alias must be in the
-question. Citations, excerpts and trust never read this store.
+only (SAI-MVP-A-KNOWLEDGE-CLOSEOUT-001): the question must contain every
+content token of the alias, in any order (not a phrase match). Citations,
+excerpts and trust never read this store.
 `find_sources()` is a human lookup only.
 """
 

@@ -25,7 +25,7 @@ from typing import Any, Optional
 from sai.errors import AmbiguousReferenceError
 from sai.knowledge.models import KnowledgeBase, Source
 from sai.knowledge.source_alias import SourceAliasError, SourceAliasStore
-from sai.knowledge.workspace_store import WorkspaceKnowledgeStore
+from sai.knowledge.workspace_store import WorkspaceKnowledgeStore, default_workspace_root
 from sai.runtime.lexical_bridge import expand_tokens, has_knowledge_seeking_intent
 from sai.runtime.lexical_bridge import scoring_tokens as _scoring_tokens
 from sai.runtime.personal_context import DEFAULT_WORKSPACE_ID
@@ -94,7 +94,8 @@ class _Candidate:
     text: str
     #: Other names that identify the item (a Concept's governed `aliases`).
     names: str = ""
-    #: LIVING-004R.2: a human alias of this Source is wholly in the request.
+    #: LIVING-004R.2: every content token of a human alias of this Source is in
+    #: the request (any order). Marks the Source as a candidate, not each segment as support.
     alias_hit: bool = False
 
 
@@ -201,12 +202,19 @@ class KnowledgeRetriever:
         aliases: Optional[SourceAliasStore] = None,
     ) -> None:
         self.store = store or WorkspaceKnowledgeStore()
-        self.aliases = aliases if aliases is not None else SourceAliasStore()
+        if aliases is None:
+            # F1: aliases come from the same SAI_ROOT as the Knowledge they name. An
+            # in-memory or custom-root knowledge store gets an empty, in-memory alias store.
+            same_root = bool(self.store.stats().get("persistent")) and (
+                self.store.root.resolve() == default_workspace_root().resolve())
+            aliases = SourceAliasStore(persist=same_root)
+        self.aliases = aliases
 
     def _alias_hit(self, workspace_id: str, source_id: str, request_tokens: set[str]) -> bool:
-        """LIVING-004R.2: every content token of one active human alias is in the
-        request. One shared bigram of a longer alias is not a match, and an
-        alias of only function words never matches. Scoring only."""
+        """LIVING-004R.2: the request contains every content token of one active
+        human alias, in any order (an unordered token-subset match, not a phrase
+        match). One shared bigram of a longer alias is not a match, and an alias
+        of only function words never matches. Scoring only."""
         try:
             rows = self.aliases.list_for_source(workspace_id=workspace_id, source_id=source_id)
         except SourceAliasError:
