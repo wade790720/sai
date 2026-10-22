@@ -40,6 +40,10 @@ assert.ok(!selfWhyText({ origin: 'INFERRED', lifecycle: 'CONFIRMED' }).includes(
 assert.ok(selfWhyText({ origin: 'INFERRED', lifecycle: 'CANDIDATE', supersedes: 'ctx_old' }).includes('修改過'))
 assert.ok(selfWhyText({ origin: 'INFERRED', lifecycle: 'CANDIDATE', supersedes: 'ctx_old' }).includes('尚未經過你確認'))
 assert.ok(selfWhyText({ origin: 'INFERRED', lifecycle: 'CONFIRMED', supersedes: 'ctx_old' }).includes('你已確認'))
+// F-B1 legacy gate: a confirmation that does not prove the current claim is asked again.
+const stale = selfWhyText({ origin: 'INFERRED', lifecycle: 'CONFIRMED', needs_reconfirmation: true })
+assert.ok(stale.includes('再確認一次') && stale.includes('不會用在回答中') && !stale.includes('你已確認'))
+assert.ok(selfWhyText({ origin: 'DECLARED', lifecycle: 'CONFIRMED', needs_reconfirmation: false }).includes('直接'))
 
 // ---- Domain status label ----------------------------------------------------
 

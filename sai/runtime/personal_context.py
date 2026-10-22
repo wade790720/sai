@@ -128,8 +128,16 @@ class PersonalContextItem:
             and "confirmed_by" not in self.metadata
         )
 
+    @property
+    def needs_reconfirmation(self) -> bool:
+        """A CONFIRMED inference whose recorded confirmation is not about its
+        current claim (ADR-063): kept out of context until confirm() again."""
+        return (self.origin == PersonalContextOrigin.INFERRED.value and self.lifecycle == CONFIRMED_STATUS
+                and not _confirmation_holds(self))
+
     def to_safe_dict(self) -> dict[str, Any]:
-        return scrub_secrets({**asdict(self), "legacy_auto_admitted": self.legacy_auto_admitted})
+        return scrub_secrets({**asdict(self), "legacy_auto_admitted": self.legacy_auto_admitted,
+                              "needs_reconfirmation": self.needs_reconfirmation})
 
 
 _CONFIRMATION_KEYS = ("confirmed_by", "confirmed_at", "confirmed_claim")
@@ -151,9 +159,11 @@ def _confirmation_holds(item: "PersonalContextItem") -> bool:
         return False
     if "confirmed_claim" in meta:
         return meta["confirmed_claim"] == _claim_key(item)
-    # Rows confirmed before F-B1 carry no claim. One that an edit copied the
-    # confirmation onto was created after that confirmation; never rewritten, only not trusted.
-    return str(meta.get("confirmed_at") or "") >= item.created_at
+    # Rows confirmed before F-B1 carry no claim. An edit then copied the confirmation
+    # onto the row it created, and only edits set `supersedes`; seconds cannot tell a
+    # same-second copy from a real confirm(). So an old confirmation holds only on a
+    # row no edit created; any other fails closed until confirmed again. Never rewritten.
+    return item.supersedes is None and str(meta.get("confirmed_at") or "") >= item.created_at
 _REQUIRED_FIELDS = ("id", "category", "title", "content", "created_at", "updated_at")
 
 

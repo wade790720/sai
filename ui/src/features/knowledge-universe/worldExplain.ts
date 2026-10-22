@@ -16,7 +16,9 @@ export function selfOriginLabel(origin: string): string {
 export function selfWhyText(item: SelfItemView): string {
   return item.origin === 'DECLARED'
     ? '你在對話中直接這麼說。'
-    : item.lifecycle === 'CONFIRMED'
+    : item.needs_reconfirmation
+      ? 'Sai 推測的內容，之前的確認紀錄對不上目前的內容；再確認一次之前，不會用在回答中。'
+      : item.lifecycle === 'CONFIRMED'
       ? 'Sai 從對話內容推測，你已確認，會用在相關回答中。'
       : item.supersedes
         ? 'Sai 推測的內容修改過，尚未經過你確認；確認前不會用在回答中。'
