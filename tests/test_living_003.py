@@ -785,8 +785,9 @@ def test_am_the_extractor_can_reuse_an_existing_id(tmp_path: Path) -> None:
     outcome = engine.grow(conversation())
 
     assert outcome.delta.concepts_added == 0, "nothing new was created"
-    # The name resolved to the existing id, so the relation pointed at it —
-    # and was refused only because that id is not in this temp universe.
+    # concept.loss_aversion is not in this temp universe, so use_existing is
+    # rejected (K-003B: use_existing_not_found) and the relation that names it
+    # is refused as dangling. Real reuse: tests/test_k003b_use_existing.py.
     assert outcome.delta.relations_added == 0
 
 

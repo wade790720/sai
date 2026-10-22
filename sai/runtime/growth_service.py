@@ -254,6 +254,10 @@ class GrowthService:
                     kind = "youtube_metadata"
                 else:
                     continue
+            elif b.get("alias_only"):
+                # OQ-034.3: an alias found the Source, not this segment's relevance;
+                # it may have informed the answer but grounds nothing.
+                continue
             else:
                 text, kind = str(b.get("excerpt") or ""), "workspace"
             if text.strip():

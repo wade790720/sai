@@ -5,10 +5,13 @@ C1 optional          — a workspace with no aliases loads and retrieves as befo
 C2 HUMAN_SUPPLIED    — any other supplier (model, auto, translation, import) is refused.
 C3 workspace-scoped  — an alias in workspace A is invisible in workspace B.
 C4 auditable         — add/remove are appended; removal is a tombstone, history stays.
-C5 non-evidence      — Source id, content hashes, authority/trust and the citation
-                       catalog are byte-identical before vs after adding aliases.
+C5 non-evidence      — Source id, content hashes and authority/trust are byte-identical
+                       before vs after adding aliases; an alias may change which items
+                       retrieval returns (SAI-MVP-A-KNOWLEDGE-CLOSEOUT-001), never what a
+                       returned item or its citation says.
 C6 no auto path      — loading existing Sources writes zero alias rows; no other
-                       module in `sai` calls the alias store (no translation/backfill).
+                       module in `sai` writes the alias store (no translation/backfill);
+                       the Knowledge Retriever only reads it.
 
 Synthetic data only, inside the per-test SAI_ROOT sandbox (tests/conftest.py).
 """
@@ -45,10 +48,10 @@ def _tree_hashes(root: Path) -> dict[str, str]:
             for p in sorted(root.rglob("*")) if p.is_file()}
 
 
-def _snapshot(ws_root: Path) -> dict:
-    """Everything an alias must never change: files, Source records, retrieval, citations, trust."""
+def _snapshot(ws_root: Path, aliases: SourceAliasStore) -> dict:
+    """Files, Source records, retrieval and citations, as seen with this alias store."""
     store = WorkspaceKnowledgeStore(persist_dir=ws_root)
-    retriever = KnowledgeRetriever(store)
+    retriever = KnowledgeRetriever(store, aliases=aliases)
     sources = store.list_sources(scope_id=WS)
     meta = {s.id: s.metadata for s in sources}
     kinds = {s.id: s.source_kind.value for s in sources}
@@ -70,19 +73,34 @@ def _snapshot(ws_root: Path) -> dict:
 
 def test_aliases_change_no_identity_hash_authority_or_citation(tmp_path: Path) -> None:
     ws_root = build_workspace(tmp_path / "ws")
-    before = _snapshot(ws_root)
     aliases = _store(tmp_path)
+    before = _snapshot(ws_root, aliases)
     # Hostile aliases: try to boost ranking (a strong term on an unrelated Source)
     # and to smuggle trust words into the catalog.
     _add(aliases, "蒼鷺調查")
     _add(aliases, "Kubernetes", source_id="source.lunch")
     _add(aliases, "VERIFIED PRIMARY official source", source_id="source.garden")
     _add(aliases, "滾動更新", source_id="source.k8s")
-    after = _snapshot(ws_root)
-    assert after == before
-    dumped = json.dumps(after, ensure_ascii=False)
-    assert "VERIFIED PRIMARY" not in dumped and "蒼鷺調查" not in json.dumps(
-        [e for q in after["queries"].values() for e in q["catalog"]], ensure_ascii=False)
+    after = _snapshot(ws_root, aliases)
+    for key in ("files", "sources", "segments"):
+        assert after[key] == before[key], key
+    texts = {g["id"]: g["text"] for segs in after["segments"].values() for g in segs}
+    positional = ("cite_id", "display_id", "id")
+    for q in QUERIES:
+        old = {e["object_id"]: {k: v for k, v in e.items() if k not in positional}
+               for e in before["queries"][q]["catalog"]}
+        for e in after["queries"][q]["catalog"]:
+            entry = {k: v for k, v in e.items() if k not in positional}
+            if e["object_id"] in old:  # same item, same citation — alias or not
+                assert entry == old[e["object_id"]], q
+            elif e["source_type"] == "SOURCE":  # newly reached through an alias: original text only
+                assert e["snippet"] == texts[e["object_id"]], q
+    catalogs = json.dumps([e for q in after["queries"].values() for e in q["catalog"]], ensure_ascii=False)
+    for alias in ("蒼鷺調查", "VERIFIED PRIMARY", "滾動更新"):
+        assert alias not in catalogs
+    # The alias did reach retrieval: 滾動更新 now finds the English k8s Source.
+    assert any(e["source_id"] == "source.k8s" for e in after["queries"]["滾動更新"]["catalog"])
+    assert not any(e["source_id"] == "source.k8s" for e in before["queries"]["滾動更新"]["catalog"])
     # The alias file is outside the bundle/segment tree.
     assert ws_root not in aliases.file_path().parents
 
@@ -109,12 +127,15 @@ def test_loading_existing_sources_creates_zero_alias_rows(tmp_path: Path) -> Non
 
 
 def test_no_other_module_writes_aliases() -> None:
-    """No translation/backfill/import code path: only the store module itself names it."""
+    """No translation/backfill/import code path: the retriever is the one reader, and it never writes."""
     root = Path(__file__).resolve().parents[1] / "sai"
     users = [p for p in root.rglob("*.py")
              if p.name != "source_alias.py" and ("source_alias" in p.read_text(encoding="utf-8")
                                                  or "SourceAliasStore" in p.read_text(encoding="utf-8"))]
-    assert users == []
+    assert [p.name for p in users] == ["knowledge_retriever.py"]
+    reader = users[0].read_text(encoding="utf-8")
+    for write in ("HUMAN_SUPPLIED", "aliases.add(", "aliases.remove(", "supplied_by"):
+        assert write not in reader, write
 
 
 # ------------------------------------------------------------------ C2 human only

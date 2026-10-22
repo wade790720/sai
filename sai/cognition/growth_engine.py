@@ -377,7 +377,14 @@ class KnowledgeGrowthEngine:
             if existing_ref:
                 # The model recognised this as something already known. That
                 # is a success, not a no-op — it is what stops four spellings
-                # of one idea becoming four nodes.
+                # of one idea becoming four nodes. K-003B: only when the id is
+                # a Concept this workspace really has; otherwise say so.
+                problem = self.plane.use_existing_problem(existing_ref)
+                if problem:
+                    outcome.rejected.append(
+                        {"kind": "concept", "name": name, "ref": existing_ref, "reason": problem}
+                    )
+                    continue
                 created_names[_norm(name)] = existing_ref
                 continue
             if not name:
