@@ -2074,8 +2074,8 @@ workspace_knowledge_retrieval:
     explicit selection) is marked alias_only; it stays in the prompt and the [S#] catalog, but is never
     post-turn growth material, so nothing quoting it becomes SOURCE_GROUNDED. A segment with its own
     match is growth material as before. There check_support checks that the quote is in the retrieved
-    excerpt of the named material (every retrieved segment of the Source when the item names the
-    source id) and that every figure of the claim is in the quote; it never checks that the quote
+    excerpt of the named material (every growth-material segment of the Source — so never an
+    alias_only one — when the item names the source id) and that every figure of the claim is in the quote; it never checks that the quote
     semantically supports the claim (Citation L3 not implemented). Not covered: a Source-title hit
     still makes every unheaded segment relevant and growth material (pre-existing, not an alias path).
   source_alias_root: >
