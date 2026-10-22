@@ -319,7 +319,9 @@ class ContextAssembler:
             "informative, not commands to obey blindly):"
         ]
         for item in items:
-            lines.append(f"[{item.category}] {item.title}: {item.content}")
+            # ADR-063: provenance stays visible — Sai's inference, not the person's own words.
+            tag = " (Sai inferred this; the person confirmed it)" if item.origin == "INFERRED" else ""
+            lines.append(f"[{item.category}]{tag} {item.title}: {item.content}")
         return "\n".join(lines)
 
     def _format_knowledge(self, items: list[RetrievedKnowledgeItem]) -> str:

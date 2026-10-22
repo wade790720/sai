@@ -32,6 +32,18 @@ assert.strictEqual(selfOriginLabel('INFERRED'), 'Sai 推測的')
 assert.ok(selfWhyText({ origin: 'DECLARED' }).includes('直接'))
 assert.ok(selfWhyText({ origin: 'INFERRED' }).includes('推測'))
 assert.ok(!selfWhyText({ origin: 'INFERRED' }).includes('已驗證'), 'never implies external verification')
+// ADR-063: a confirmed inference shapes answers; the copy must not say it is still unconfirmed.
+assert.ok(selfWhyText({ origin: 'INFERRED', lifecycle: 'CANDIDATE' }).includes('尚未經過你確認'))
+assert.ok(selfWhyText({ origin: 'INFERRED', lifecycle: 'CONFIRMED' }).includes('你已確認'))
+assert.ok(!selfWhyText({ origin: 'INFERRED', lifecycle: 'CONFIRMED' }).includes('已驗證'))
+// F-B1: an edited inference waits for a new confirmation and says so.
+assert.ok(selfWhyText({ origin: 'INFERRED', lifecycle: 'CANDIDATE', supersedes: 'ctx_old' }).includes('修改過'))
+assert.ok(selfWhyText({ origin: 'INFERRED', lifecycle: 'CANDIDATE', supersedes: 'ctx_old' }).includes('尚未經過你確認'))
+assert.ok(selfWhyText({ origin: 'INFERRED', lifecycle: 'CONFIRMED', supersedes: 'ctx_old' }).includes('你已確認'))
+// F-B1 legacy gate: a confirmation that does not prove the current claim is asked again.
+const stale = selfWhyText({ origin: 'INFERRED', lifecycle: 'CONFIRMED', needs_reconfirmation: true })
+assert.ok(stale.includes('再確認一次') && stale.includes('不會用在回答中') && !stale.includes('你已確認'))
+assert.ok(selfWhyText({ origin: 'DECLARED', lifecycle: 'CONFIRMED', needs_reconfirmation: false }).includes('直接'))
 
 // ---- Domain status label ----------------------------------------------------
 

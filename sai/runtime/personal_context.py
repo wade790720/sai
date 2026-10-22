@@ -17,6 +17,7 @@ nothing in this module ever creates one automatically.
 
 from __future__ import annotations
 
+import hashlib
 import json
 import re
 import threading
@@ -127,11 +128,42 @@ class PersonalContextItem:
             and "confirmed_by" not in self.metadata
         )
 
+    @property
+    def needs_reconfirmation(self) -> bool:
+        """A CONFIRMED inference whose recorded confirmation is not about its
+        current claim (ADR-063): kept out of context until confirm() again."""
+        return (self.origin == PersonalContextOrigin.INFERRED.value and self.lifecycle == CONFIRMED_STATUS
+                and not _confirmation_holds(self))
+
     def to_safe_dict(self) -> dict[str, Any]:
-        return scrub_secrets({**asdict(self), "legacy_auto_admitted": self.legacy_auto_admitted})
+        return scrub_secrets({**asdict(self), "legacy_auto_admitted": self.legacy_auto_admitted,
+                              "needs_reconfirmation": self.needs_reconfirmation})
 
 
-_CONFIRMATION_KEYS = ("confirmed_by", "confirmed_at")
+_CONFIRMATION_KEYS = ("confirmed_by", "confirmed_at", "confirmed_claim")
+
+
+def _claim_key(item: "PersonalContextItem") -> str:
+    """F-B1: what a person confirms is this assertion. Runs of whitespace and
+    the category's letter case are not part of it; any other change to
+    category, title or content is (no Unicode folding: 10⁶ is not 106)."""
+    norm = lambda s: " ".join((s or "").split())  # noqa: E731
+    text = "\x1f".join((norm(item.category).upper(), norm(item.title), norm(item.content)))
+    return hashlib.sha256(text.encode("utf-8")).hexdigest()
+
+
+def _confirmation_holds(item: "PersonalContextItem") -> bool:
+    """A recorded human confirm() that is about this item's current claim."""
+    meta = item.metadata
+    if "confirmed_by" not in meta:
+        return False
+    if "confirmed_claim" in meta:
+        return meta["confirmed_claim"] == _claim_key(item)
+    # Rows confirmed before F-B1 carry no claim. An edit then copied the confirmation
+    # onto the row it created, and only edits set `supersedes`; seconds cannot tell a
+    # same-second copy from a real confirm(). So an old confirmation holds only on a
+    # row no edit created; any other fails closed until confirmed again. Never rewritten.
+    return item.supersedes is None and str(meta.get("confirmed_at") or "") >= item.created_at
 _REQUIRED_FIELDS = ("id", "category", "title", "content", "created_at", "updated_at")
 
 
@@ -354,13 +386,21 @@ class PersonalContextStore:
             raise ValueError("metadata must be a dict")  # checked before the old row is archived
         with self._write:  # Track A R4 D1: one lock with reinforce/confirm/reject
             old = self.get(item_id)
-            if old is None:
-                raise KeyError(item_id)
+            if old is None or old.status != "active":
+                raise KeyError(item_id)  # F-B1: a superseded, deleted or rejected version is never revived
+            new = replace(old, category=str(category or old.category).upper(),
+                          title=title if title is not None else old.title,
+                          content=content if content is not None else old.content)
+            lifecycle = old.lifecycle
+            kept = {k: old.metadata[k] for k in _CONFIRMATION_KEYS if k in old.metadata}
+            if old.origin == PersonalContextOrigin.INFERRED.value and _claim_key(new) != _claim_key(old):
+                # F-B1 (ADR-063): the person confirmed the old claim, not this one.
+                lifecycle, kept = (CANDIDATE_STATUS if old.lifecycle == CONFIRMED_STATUS else old.lifecycle), {}
             self._append_and_index(replace(old, status="archived", updated_at=_utcnow()))
             return self.create(
-                category=category or old.category,
-                title=title if title is not None else old.title,
-                content=content if content is not None else old.content,
+                category=new.category,
+                title=new.title,
+                content=new.content,
                 origin=old.origin,
                 provenance=old.provenance,
                 workspace_id=old.workspace_id,
@@ -369,9 +409,8 @@ class PersonalContextStore:
                 source_run_ids=old.source_run_ids,
                 # an edit is not a confirmation (decision 2): governance keys come only from confirm()
                 metadata={**{k: v for k, v in (metadata if metadata is not None else old.metadata).items()
-                             if k not in _CONFIRMATION_KEYS},
-                          **{k: old.metadata[k] for k in _CONFIRMATION_KEYS if k in old.metadata}},
-                lifecycle=old.lifecycle,
+                             if k not in _CONFIRMATION_KEYS}, **kept},
+                lifecycle=lifecycle,
             )
 
     def deactivate(self, item_id: str) -> Optional[PersonalContextItem]:
@@ -401,11 +440,13 @@ class PersonalContextStore:
                 return None
             if old.lifecycle == REJECTED_STATUS:
                 return old  # REJECTED is terminal
-            if old.lifecycle == CONFIRMED_STATUS and not old.legacy_auto_admitted:
-                return old  # a legacy auto-admitted row gets its human confirmation recorded
+            if old.lifecycle == CONFIRMED_STATUS and not old.legacy_auto_admitted and not (
+                    old.origin == PersonalContextOrigin.INFERRED.value and not _confirmation_holds(old)):
+                return old  # a legacy auto-admitted row, or an inference with no valid confirmation, gets one recorded
             meta = dict(old.metadata)
             meta["confirmed_by"] = by
             meta["confirmed_at"] = _utcnow()
+            meta["confirmed_claim"] = _claim_key(old)  # F-B1: the confirmation is of this claim
             return self._append_and_index(
                 replace(old, lifecycle=CONFIRMED_STATUS, updated_at=_utcnow(), metadata=meta)
             )
@@ -582,9 +623,9 @@ def select_relevant_context(
     """No embeddings, no extra model call — deterministic keyword/category scoring.
 
     Invariants (FOUNDATION-CORR-001):
-      - origin: only DECLARED items are eligible by default. INFERRED is an
-        accepted schema value but is never injected as declared truth unless
-        the caller explicitly opts in via include_inferred=True.
+      - origin: by default only CONFIRMED items are eligible — DECLARED ones,
+        and INFERRED ones a human confirmed via confirm() (ADR-063). Any other
+        INFERRED item needs the caller's explicit include_inferred=True.
       - LANGUAGE: one reserved slot, guaranteed ahead of everything else if
         any eligible LANGUAGE item exists — cannot be evicted by CONSTRAINTs.
       - CONSTRAINT: no blanket baseline. Gets a category priority weight
@@ -601,11 +642,13 @@ def select_relevant_context(
         only to the returned copy — the store's persisted item is untouched.
     """
     # A DECLARED-origin CANDIDATE (model-extracted, awaiting confirm()) is not
-    # yet the person's accepted model of themselves (decision 2).
+    # yet the person's accepted model of themselves (decision 2). An INFERRED
+    # item counts only once a human confirm() is on record (MVP-A G1, ADR-063).
     eligible = [
         i for i in items
         if i.status == "active"
-        and (include_inferred or (i.origin == "DECLARED" and i.lifecycle == CONFIRMED_STATUS))
+        and (include_inferred or (i.lifecycle == CONFIRMED_STATUS and (
+            i.origin == "DECLARED" or (i.origin == "INFERRED" and _confirmation_holds(i)))))
     ]
 
     request_tokens = expand_tokens(_tokenize(request_text), request_text or "")
