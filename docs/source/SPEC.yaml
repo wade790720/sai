@@ -1502,9 +1502,11 @@ knowledge_growth:
     use_existing: >
       SAI-MVP-A-KNOWLEDGE-CLOSEOUT-001 (K-003B narrow): use_existing is reuse only when it names a Concept this
       Workspace can use — a CONCEPT Candidate's store id, a CONCEPT Candidate's concept.* payload id,
-      or a Concept in the Workspace's activated knowledge; never REJECTED. Otherwise the item goes to
+      or a Concept in the Workspace's activated knowledge; never a REJECTED candidate (an activated
+      bundle Concept with the same concept.* id is still reusable). Otherwise the item goes to
       GrowthOutcome.rejected with reason use_existing_not_found / use_existing_not_a_concept /
-      use_existing_rejected, and nothing is created for it.
+      use_existing_rejected, and nothing is created for it; a relation in the same pass that names it is
+      refused as dangling.
     normalization: case and separators only — nothing semantic
     no_merge: >
       "Loss Aversion" and "People hate losing things" stay two candidates.
@@ -2046,16 +2048,32 @@ workspace_knowledge_retrieval:
     Concept alias) or the whole request as a phrase, OR a single term that is at least half of
     the question's content words. Not Candidate Recall's MIN_SCORE 2 (it would drop "Kubernetes").
     Explicit selections and the knowledge-seeking fallback are unchanged; limits unchanged
-    (8 objects / 5 sources / 1500 chars). The 0.5 value is unchanged; since SAI-MVP-A-KNOWLEDGE-CLOSEOUT-001 the
-    content-word count it divides by is taken after the zh function-token drop (OQ-034, Chief review).
+    (8 objects / 5 sources / 1500 chars). The 0.5 value is unchanged. Since SAI-MVP-A-KNOWLEDGE-CLOSEOUT-001
+    (proposed, OQ-034 OPEN): single-term coverage = matched content tokens / query content tokens, both
+    counted AFTER the retriever-local function-token filter (the pre-004R.2 rule counted before it).
+    Measured effect (synthetic, 34 queries): only queries made of function tokens alone changed (他們 /
+    如果 / 可以 / 什麼 now find nothing); every meaningful single zh word kept its result.
   source_aliases: >
     SAI-MVP-A-KNOWLEDGE-CLOSEOUT-001 (LIVING-004R.2): an active HUMAN_SUPPLIED alias (sai/knowledge/source_alias.py) of a
-    Source in THIS Workspace is a names match for that Source's segments only when every content token
-    of the alias is in the request — the whole alias, not one shared bigram; an alias of only function
-    words never matches. Weight +2.0, the same as the title bonus. Scoring only: excerpt, title, [S#]
-    catalog, content hash and authority never contain or depend on the alias text. A Source without an
-    alias gains nothing (no translation, no model). The store is read when the retriever is built; no
-    UI or HTTP route writes aliases yet (ADR-061).
+    Source in THIS Workspace is a names match for that Source's segments only when the request contains
+    every content token of the alias, in any order (unordered all-content-token subset match, not a
+    phrase or whole-string match); one shared bigram of a longer alias is not enough; an alias of only
+    function words never matches. Weight +2.0, the same as the title bonus. Scoring only: excerpt,
+    title, [S#] catalog, content hash and authority never contain or depend on the alias text. A Source
+    without an alias gains nothing (no translation, no model).
+  source_alias_scope: >
+    SAI-MVP-A-KNOWLEDGE-FINALIZATION-001: an alias hit, like a title hit, makes every segment of that Source a retrieval
+    CANDIDATE (each keeps its own text; segments that also share the question's terms rank first). It
+    does not say a segment supports the answer: catalog authority / verification are unchanged and the
+    prompt states relevance is not authority and to cite only directly supported claims.
+  source_alias_root: >
+    SAI-MVP-A-KNOWLEDGE-FINALIZATION-001 (F1): with no alias store passed in, the retriever reads the SAI_ROOT alias file
+    only when its knowledge store is persistent at the default root; an in-memory store (SaiCore's
+    default persist_knowledge=False) or a custom root gets an empty in-memory alias store. Every read is
+    filtered by the server-side workspace_id. Refresh (F2): the chat retriever loads aliases once at
+    SaiCore start; /v1/knowledge/search builds a retriever per request. No product path writes aliases
+    while running (no route/UI, ADR-061), so the two cannot differ in normal use; the future route must
+    share one store or reload it.
   trust: retrieval changes relevance only — authority, verification state, independence groups, workspace scope and catalog rules are untouched
 
 

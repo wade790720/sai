@@ -7,8 +7,8 @@
 | 層次 | 名稱 | 問題 | 誰判定 | 現況 |
 |---|---|---|---|---|
 | L1 | Current-turn citation membership | 這個 `[S#]` 是不是本回合 catalog 內真的給過模型的來源？ | 程式（確定性） | **已實作**：`finalize_citations`（`sai/runtime/citations.py:552`）只接受本回合 catalog 的 `[S#]`；假 id 與裸 `[n]` 會被移除並列入 `rejected`（RUNTIME-CHAT-001.2）。 |
-| L2 | 逐字引文核對 | 回答附的引文，正規化後是否真的在被引用的來源裡？句中數字是否都在引文裡？ | 程式（確定性） | **聊天回答沒有**。只有 Growth（`growth_engine.py:518/545`）與 Research ledger（`research.py:530`）呼叫 `check_support`。聊天回答沒有「附引文」欄位，所以無法核對。 |
-| L3 | Claim support | 引文的意思是否真的支持這句話？是否有其他來源反駁？ | 需要語意判斷（模型或人） | **沒有**，系統也沒有宣稱有。Research 的 `external_verification` 一律是 `NOT_PERFORMED`。 |
+| L2 | Quote integrity（逐字引文核對） | 回答附的引文，正規化後是否真的在被引用的來源裡？句中數字是否都在引文裡？ | 程式（確定性） | **聊天回答沒有**。只有 Growth（`growth_engine.py:518/545`）與 Research ledger（`research.py:530`）呼叫 `check_support`。聊天回答沒有「附引文」欄位，所以無法核對。 |
+| L3 | Claim support / contradiction | 引文的意思是否真的支持這句話？是否有其他來源反駁？ | 需要語意判斷（模型或人） | **沒有**，系統也沒有宣稱有。Research 的 `external_verification` 一律是 `NOT_PERFORMED`。 |
 
 規則：L1 通過 ≠ L2 通過 ≠ L3 通過。UI 與文件不可把 `[n]` 說成「已驗證」或「有依據」。`[n]` 只代表 L1：這個來源在本回合的提示詞中。
 
@@ -16,7 +16,7 @@
 
 能檢查：
 - 被引用的 material id 或 ref 是本次取得的來源。
-- 引文長度在 4–400 字元。
+- 引文長度：正規化後（去掉空白、標點、符號）至少 4 字元；原始字串最多 400 字元。
 - 引文正規化後（NFKC、大小寫，忽略空白、標點、符號）是來源文字的子字串。
 - claim 中每個阿拉伯數字（年份、數量、金額）都出現在引文中。
 - 模型的圖片描述（`vision_description`）不能當作支持。
@@ -29,6 +29,9 @@
 - 否定：引文片段「X 是 Y」截自「沒有證據顯示 X 是 Y」，子字串核對仍通過。
 - 來源之間的矛盾：它只看被引用的那個來源。
 - 來源本身是否正確：權威性由 `authority` 另外標示，不在此函式。
+- 沒有數字的 claim：只要被引用的來源中真的有一段 ≥4 字元的引文，即使那段引文與 claim 無關，也會通過。
+
+結論：`check_support` 只證明「這段字真的在這個來源裡（且數字有出現）」。它永遠不能證明完整的語意支持，也不能發現矛盾。L3 需要另外的判斷。
 
 ## 3. 精簡測試矩陣（給後續工單，本輪不實作）
 
@@ -45,9 +48,10 @@
 | T9 | 來源矛盾 | S1 說 X，S2 說非 X，回答只引 S1 | 通過 | 通過 | **標示衝突**（Research 有 CHALLENGES，聊天沒有） |
 | T10 | 無引用的事實句 | 事實句沒有 `[n]` | — | — | 不可顯示成有來源 |
 
-## 4. 建議的後續最小工單
+## 4. 建議的後續最小工單（提案，尚未實作）
 
-**RUNTIME-CHAT-001-L2（建議 P1）— 聊天回答的逐字引文核對**
+**RUNTIME-CHAT-001-L2（提案，建議 P1）— 聊天回答的 Quote integrity**
+- 狀態：只有本設計，沒有任何程式碼。不可描述為已完成或已驗證。
 - 範圍：模型可為每個 `[S#]` 附一段短引文（結構化欄位，不進正文）。`finalize_citations` 之後用現有 `check_support` 核對。失敗時 `[n]` 保留 L1 意義，citation entry 標 `quote_check: FAILED` 與原因，UI 顯示「引文未在來源中找到」。沒附引文時標 `quote_check: NOT_PROVIDED`。
 - 不做：L3 語意判斷、自動刪句、新模型呼叫、新 schema 表。
 - 驗收：T1、T2、T3、T4、T7 有確定性測試；T5、T6、T8、T9 有測試證明系統**沒有**宣稱支持。
