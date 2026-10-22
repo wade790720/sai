@@ -1166,7 +1166,9 @@ function SelfInspector({
   onConfirm: () => void
   onReject: () => void
 }) {
-  const terminal = item.lifecycle === 'CONFIRMED' || item.lifecycle === 'REJECTED'
+  // ADR-063: a confirmation that is not about the current claim is asked again.
+  const reconfirm = Boolean(item.needs_reconfirmation)
+  const terminal = (item.lifecycle === 'CONFIRMED' && !reconfirm) || item.lifecycle === 'REJECTED'
   return (
     <aside className="sai-pu__inspector">
       <header>
@@ -1181,13 +1183,13 @@ function SelfInspector({
       <p className="sai-pu__desc">{item.content}</p>
       <dl className="sai-pu__meta">
         <dt>狀態</dt>
-        <dd>{item.lifecycle === 'CONFIRMED' ? '已確認' : item.lifecycle === 'REJECTED' ? '已拒絕' : '待確認'}</dd>
+        <dd>{reconfirm ? '待重新確認' : item.lifecycle === 'CONFIRMED' ? '已確認' : item.lifecycle === 'REJECTED' ? '已拒絕' : '待確認'}</dd>
         <dt>來源</dt>
         <dd>{selfOriginLabel(item.origin)}</dd>
         <dt>為什麼 Sai 覺得這是關於我的</dt>
         <dd>{selfWhyText(item)}</dd>
       </dl>
-      {item.lifecycle === 'CANDIDATE' && !terminal ? (
+      {(item.lifecycle === 'CANDIDATE' || reconfirm) && !terminal ? (
         <div className="sai-pu__actions">
           <button type="button" className="is-confirm" disabled={busy} onClick={onConfirm}>
             對，這是我

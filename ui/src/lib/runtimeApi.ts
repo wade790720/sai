@@ -699,6 +699,10 @@ export type SelfItemView = {
   content: string
   origin: string
   lifecycle: string
+  /** the earlier version this item replaced (an edit), if any */
+  supersedes?: string | null
+  /** a CONFIRMED inference whose confirmation is not about its current claim (ADR-063) */
+  needs_reconfirmation?: boolean
   supporting_domain_ids?: string[]
 }
 

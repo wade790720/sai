@@ -196,6 +196,12 @@
       "context": "CORE-APPEND-INTEGRITY-001 guarantees torn-tail containment and honest in-process errors only. Open: fsync (power loss; MVP-EXIT F1), multi-process writers on one file (unsupported), a failed append whose bytes all but the newline reached the OS reloads after the next append (at-least-once), torn bytes stay in the file and whole-file text readers (world reset snapshot, read-now log rotation) still fail on a torn multibyte tail. ADR-059 Hybrid C is the target architecture; no cutover authorized."
     },
     {
+      "id": "OQ-033",
+      "topic": "Research acquisition and URLs inside quoted or pasted text",
+      "status": "OPEN",
+      "context": "SAI-MVP-A-WAVE1 Task A fixed Read-Now (R-001): a URL that appears only in quoted or pasted text is a mention, never fetched. Research acquisition (core.py _research_acquire / plan prompt) still takes every URL in the message once the person explicitly triggers research (EXPLICIT_INSTRUCTION or UI one-shot). Filtering there could block a wanted check of a quoted source (「幫我查證這段話「… https://source」」); not filtering lets a pasted phishing link be fetched during research. Owner choice: (a) keep, (b) apply the Read-Now own-text rule, (c) list quoted URLs and ask before fetching."
+    },
+    {
       "id": "OQ-034",
       "topic": "LIVING-004R.2 / RUNTIME-CHAT-001 policy left open by SAI-MVP-A-KNOWLEDGE-CLOSEOUT-001",
       "status": "DECIDED",
