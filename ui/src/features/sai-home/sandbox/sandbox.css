@@ -1,0 +1,57 @@
+/* M7 sandbox (ADR-069). Every class starts with sn-sb-. */
+
+/* The page moves down under the banner, so nothing hides behind it. */
+.sn-root.is-sandbox { top: 36px; }
+
+.sn-sb-banner {
+  position: fixed;
+  z-index: 90;
+  top: 0;
+  left: 0;
+  right: 0;
+  min-height: 36px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 4px 16px;
+  background: #e6eaec;
+  color: #04060a;
+  font: 500 12.5px var(--sai-font, Inter, system-ui, sans-serif);
+}
+.sn-sb-banner b { font-weight: 600; }
+.sn-sb-acts, .sn-sb-confirm { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.sn-sb-banner button {
+  font: inherit;
+  padding: 3px 10px;
+  border-radius: 6px;
+  border: 1px solid rgba(4, 6, 10, 0.3);
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+.sn-sb-banner button:hover { background: rgba(4, 6, 10, 0.08); }
+.sn-sb-banner :focus-visible { outline: 2px solid #04060a; outline-offset: 2px; }
+.sn-sb-banner .is-failed { color: #9b1c1c; }
+
+.sn-sb-start { display: inline-flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.sn-sb-start [role='status'], .sn-sb-row [role='status'] { font-size: 12.5px; color: var(--sn-ink-2, rgba(230, 234, 236, 0.62)); }
+.sn-sb-start .is-failed, .sn-sb-row .is-failed { color: #f0a0a0; }
+.sn-sb-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.sn-sb-row .sn-sb-confirm { display: inline-flex; align-items: center; gap: 6px; }
+
+.sn-sb-demo {
+  margin: 4px 0 0;
+  font: 500 10.5px var(--sn-mono, ui-monospace, monospace);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--sn-ink-3, rgba(230, 234, 236, 0.38));
+}
+
+@media (max-width: 720px) {
+  .sn-root.is-sandbox { top: 64px; }
+  .sn-sb-banner { min-height: 64px; flex-direction: column; align-items: flex-start; justify-content: center; gap: 4px; }
+}
+
+.sn-sb-profile { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 10px 0 0; font-size: 12.5px; color: var(--sn-ink-2); }
+.sn-sb-profile button { font: inherit; padding: 4px 12px; border-radius: 8px; border: 1px solid rgba(230, 234, 236, 0.22); background: transparent; color: var(--sn-ink); cursor: pointer; }

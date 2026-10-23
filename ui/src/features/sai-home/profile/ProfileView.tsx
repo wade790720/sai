@@ -16,6 +16,8 @@ import { useDaily } from '../daily/DailyStore'
 import { currentStreak, gridLevel, inferenceMessage, longestStreak, parseLocal, pythonWeekdayDate, weekColumns } from '../daily/model'
 import { useHighlights } from '../highlight/HighlightStore'
 import { buildKnowledgeIndex } from '../knowledge/model'
+import { SandboxStart } from '../sandbox/Sandbox'
+import { inSandbox } from '../sandbox/mode'
 import { useToast } from '../shell/Toast'
 import '../daily/daily.css'
 import '../growth/growth.css'
@@ -28,6 +30,7 @@ const sourceCount = (i: ContextItem) => { const s = i.metadata?.sources; return 
 export function ProfileView({ onGrowth }: { onGrowth: () => void }) {
   const { t, i18n } = useTranslation('saiDaily')
   const { t: tg } = useTranslation('saiGrowth')
+  const { t: ts } = useTranslation('saiSandbox')
   const { today, days } = useDaily()
   const { items: highlights } = useHighlights()
   const toast = useToast()
@@ -113,6 +116,7 @@ export function ProfileView({ onGrowth }: { onGrowth: () => void }) {
         <h1>{t('profile.title')}</h1>
         <p>{t('profile.subtitle')}</p>
         <button type="button" className="sn-g-link" onClick={onGrowth}>{tg('open')} →</button>
+        {!inSandbox() && <p className="sn-sb-profile">{ts('profile.lead')} <SandboxStart /></p>}
       </header>
       <div className="sn-d-p-stats">
         <div><b>{highlights.length}</b><span>{t('profile.stats.highlights')}</span></div>

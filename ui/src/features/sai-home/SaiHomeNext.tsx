@@ -16,11 +16,15 @@ import { GrowthView } from './growth/GrowthView'
 import { FirstRun, needsFirstRun } from './onboarding/FirstRun'
 import { StartupGate } from './onboarding/StartupGate'
 import { ProfileView } from './profile/ProfileView'
+import { SandboxBanner } from './sandbox/Sandbox'
+import { inSandbox } from './sandbox/mode'
 import { SettingsView } from './settings/SettingsView'
 import { SkillsView } from './skills/SkillsView'
 import { Dock, type NextMode } from './shell/Dock'
 import { HomeComposer } from './shell/HomeComposer'
 import { HomeOrbit } from './shell/HomeOrbit'
+import { GuidedTour } from './tour/GuidedTour'
+import { loadTour, saveTour } from './tour/machine'
 import { ToastProvider } from './shell/Toast'
 import { isVideoId, parseT } from './video/model'
 import { VideoView } from './video/VideoView'
@@ -60,7 +64,12 @@ function HomeNextPage() {
     else if (mode === 'video') setMode('home')
   }
   const [focused, setFocused] = useState(false)
-  const [firstRun, setFirstRun] = useState(needsFirstRun)
+  const sandbox = inSandbox()
+  // The sandbox has no first run: it is the try-first path, and the person's own setup waits for their return.
+  const [firstRun, setFirstRun] = useState(() => !sandbox && needsFirstRun())
+  // The guided tour is offered only in the sandbox, until it is finished or skipped; the banner restarts it.
+  const [tour, setTour] = useState(() => (sandbox && !loadTour().done ? 1 : 0))
+  const restartTour = useCallback(() => { saveTour({ step: 0, done: false }); setTour((n) => n + 1) }, [])
   // A question typed on the orbit starts a new conversation. It is sent after
   // the blank thread has rendered, so submit() sees threadId === null.
   const [homeQuestion, setHomeQuestion] = useState<string | null>(null)
@@ -172,7 +181,7 @@ function HomeNextPage() {
     <HighlightProvider openThread={openThreadForHighlight}>
       <DailyProvider offerEvening={mode === 'home' && !firstRun}>
       <AttachmentsProvider value={conv.attachments}>
-        <div className={`sn-root mode-${mode} ${leaving ? 'leaving' : ''}`} style={leaving ? { ['--lx' as string]: `${leaving.x}px`, ['--ly' as string]: `${leaving.y}px` } : undefined}>
+        <div className={`sn-root mode-${mode} ${leaving ? 'leaving' : ''}${sandbox ? ' is-sandbox' : ''}`} style={leaving ? { ['--lx' as string]: `${leaving.x}px`, ['--ly' as string]: `${leaving.y}px` } : undefined}>
           <LinkedHighlight mode={mode} />
           {mode === 'home' && (
             <>
@@ -204,6 +213,10 @@ function HomeNextPage() {
           <HighlightInspector />
           <EveningJournal />
           {firstRun && <FirstRun onDone={() => setFirstRun(false)} />}
+          {sandbox && <SandboxBanner onRestartTour={restartTour} />}
+          {tour > 0 && (
+            <GuidedTour key={tour} onMode={onMode} onAsk={askFromHome} onVideo={(id) => setParams({ video: id })} onClose={() => setTour(0)} />
+          )}
         </div>
       </AttachmentsProvider>
       </DailyProvider>

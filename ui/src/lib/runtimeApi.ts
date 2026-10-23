@@ -23,8 +23,37 @@ const BASE = (
   (import.meta.env.VITE_SAI_API as string | undefined)?.trim() || DEFAULT_BASE
 ).replace(/\/$/, '')
 
+const SANDBOX_KEY = 'sai.sandbox'
+
+/** The sandbox runtime's port while this viewer is in sandbox mode (ADR-069), else null. */
+export function sandboxPort(): number | null {
+  try {
+    const n = Number(localStorage.getItem(SANDBOX_KEY))
+    return Number.isInteger(n) && n > 0 && n < 65536 ? n : null
+  } catch {
+    return null
+  }
+}
+
+/** Enter (port) or leave (null) sandbox mode for this viewer. The caller reloads the page. */
+export function setSandboxPort(port: number | null): void {
+  try {
+    if (port) localStorage.setItem(SANDBOX_KEY, String(port))
+    else localStorage.removeItem(SANDBOX_KEY)
+  } catch {
+    /* storage blocked: sandbox mode cannot be kept, the person's runtime stays */
+  }
+}
+
+/** A localStorage key for per-person UI state: sandbox mode keeps its own copy, so nothing crosses modes. */
+export function modeKey(key: string): string {
+  return sandboxPort() === null ? key : `sai.sandbox:${key}`
+}
+
+/** Every runtime call goes through this: the sandbox while sandbox mode is on, the person's runtime otherwise. */
 export function getRuntimeApiBase(): string {
-  return BASE
+  const port = sandboxPort()
+  return port ? `http://127.0.0.1:${port}` : BASE
 }
 
 export function isRuntimeApiConfigured(): boolean {
@@ -112,9 +141,9 @@ async function httpError(res: Response): Promise<RuntimeHttpError> {
   return new RuntimeHttpError(res.status, code)
 }
 
-async function fetchJson<T>(path: string, init?: RequestInit): Promise<T> {
+async function fetchJson<T>(path: string, init?: RequestInit, base = getRuntimeApiBase()): Promise<T> {
   try {
-    const res = await fetch(`${BASE}${path}`, {
+    const res = await fetch(`${base}${path}`, {
       ...init,
       headers: {
         'Content-Type': 'application/json',
@@ -197,7 +226,7 @@ export async function runtimeTurn(clientTurnId: string, threadId?: string | null
 export async function runtimeUploadAttachment(file: Blob, name: string, signal?: AbortSignal): Promise<AttachmentReceipt> {
   let res: Response
   try {
-    res = await fetch(`${BASE}/v1/attachments`, {
+    res = await fetch(`${getRuntimeApiBase()}/v1/attachments`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/octet-stream', 'X-Sai-Filename': filenameHeader(name) },
       body: file,
@@ -222,7 +251,7 @@ export async function runtimeDeleteAttachment(id: string): Promise<void> {
 
 /** A sanitized server thumbnail (never the uploaded bytes) as a Blob. */
 export async function runtimeAttachmentPreview(id: string, signal?: AbortSignal): Promise<Blob> {
-  const res = await fetch(`${BASE}/v1/attachments/${encodeURIComponent(id)}/preview`, { signal })
+  const res = await fetch(`${getRuntimeApiBase()}/v1/attachments/${encodeURIComponent(id)}/preview`, { signal })
   if (!res.ok) throw await httpError(res)
   return res.blob()
 }
@@ -1619,8 +1648,27 @@ export async function runtimeSkillTrial(id: string): Promise<SkillTrialCase[]> {
 
 /** The Claude-layout zip, as bytes. */
 export async function runtimeExportSkill(id: string): Promise<Blob> {
-  const res = await fetch(`${BASE}${skillPath(id)}/export`)
+  const res = await fetch(`${getRuntimeApiBase()}${skillPath(id)}/export`)
   noteRuntimeReachable()
   if (!res.ok) throw await httpError(res)
   return res.blob()
+}
+
+// ── M7 sandbox launcher (ADR-069): always on the person's runtime, never the sandbox ──
+
+/** `instance_id` is a non-secret id of the one sandbox process this runtime started (null when not running). */
+export type SandboxStatus = { running: boolean; port: number | null; seeded_at: string | null; instance_id?: string | null }
+export type SandboxIdentity = { sandbox?: boolean; workspace_id?: string; instance_id?: string }
+
+/** What the listener on a sandbox port says it is. Asked of that port directly, never of the person's runtime. */
+export function runtimeSandboxIdentity(port: number): Promise<SandboxIdentity> {
+  return fetchJson('/v1/sandbox/identity', undefined, `http://127.0.0.1:${port}`)
+}
+
+export function runtimeSandboxStatus(): Promise<SandboxStatus> {
+  return fetchJson('/v1/sandbox/status', undefined, BASE)
+}
+
+export async function runtimeSandboxAction(action: 'start' | 'reset' | 'stop'): Promise<void> {
+  await fetchJson(`/v1/sandbox/${action}`, { method: 'POST', body: '{}' }, BASE)
 }

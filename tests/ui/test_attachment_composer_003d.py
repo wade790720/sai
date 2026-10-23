@@ -81,7 +81,8 @@ def test_files_never_become_base64_or_persisted_bytes():
     for banned in ("readAsDataURL", "btoa(", "FileReader", "data:image"):
         assert banned not in code, banned
     # the only thing kept in localStorage is the per-route approval
-    assert re.findall(r"localStorage\.setItem\((\w+)", code) == ["CONSENT_KEY"]
+    # M7: the key may be wrapped by modeKey() so sandbox and real consent never mix.
+    assert re.findall(r"localStorage\.setItem\((?:modeKey\()?(\w+)", code) == ["CONSENT_KEY"]
 
 
 def test_thumbnails_come_only_from_the_server_preview():

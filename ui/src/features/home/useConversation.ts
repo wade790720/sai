@@ -13,6 +13,7 @@ import {
   type CognitionJobStatus,
   type ConversationThread,
   type SearchStatus,
+  modeKey,
 } from '../../lib/runtimeApi'
 import { getRuntimeReachability } from '../../lib/runtimeConnection'
 import { useRuntimeCircuit } from '../runtime/useRuntimeCircuit'
@@ -31,7 +32,7 @@ const LAST_THREAD_KEY = 'sai.lastThreadId'
 
 function readLastThreadId(): string | null {
   try {
-    return localStorage.getItem(LAST_THREAD_KEY)
+    return localStorage.getItem(modeKey(LAST_THREAD_KEY))
   } catch {
     return null
   }
@@ -39,8 +40,8 @@ function readLastThreadId(): string | null {
 
 function rememberThreadId(id: string | null): void {
   try {
-    if (id) localStorage.setItem(LAST_THREAD_KEY, id)
-    else localStorage.removeItem(LAST_THREAD_KEY)
+    if (id) localStorage.setItem(modeKey(LAST_THREAD_KEY), id)
+    else localStorage.removeItem(modeKey(LAST_THREAD_KEY))
   } catch {
     // Private mode / blocked storage — continuity is a convenience here, not
     // a guarantee, and the transcript is safe on disk either way.

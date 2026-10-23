@@ -8,6 +8,7 @@ import { PHASES } from '../../home/phases'
 import type { Conversation } from '../../home/useConversation'
 import { useChatHighlights } from '../highlight/useChatHighlights'
 import { useMessageIds } from '../highlight/useMessageIds'
+import { DemoReplyLabel } from '../sandbox/Sandbox'
 import { useToast } from '../shell/Toast'
 import { ThreadList } from './ThreadList'
 import { UsedLine } from './UsedLine'
@@ -84,6 +85,7 @@ export function ChatView({ conv, onComposerFocusChange }: { conv: Conversation; 
                   <AssistantMessage message={m} mode="full" onWhyOpenChange={noop} onTraceReplay={noop} minimal />
                   {sid && hl.pins(sid)}
                   <UsedLine message={m} />
+                  <DemoReplyLabel />
                 </div>
               )
             })}

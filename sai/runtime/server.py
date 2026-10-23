@@ -13,7 +13,9 @@ import email.errors
 import json
 import os
 import re
+import sys
 import time
+from pathlib import Path
 from collections import Counter
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
@@ -87,6 +89,10 @@ def _raw_header_block_ok(request_line: bytes, lines: list[bytes]) -> bool:
 
 _HEADER_TOKEN = re.compile(r"[!#$%&'*+\-.^_`|~0-9A-Za-z]+")  # RFC 9110 field-name token
 _BOUND_PORT: Optional[int] = None
+#: ADR-069: True in a `--sandbox` process (demo provider, workspace.sandbox, no keys).
+_SANDBOX = False
+_SANDBOX_LAUNCHER: Optional[Any] = None  # the person's runtime only; built on first use
+_SANDBOX_NONCE = ""  # a sandbox process: the launcher's secret, proves this listener is its child
 
 
 def _active_workspace_id() -> str:
@@ -127,17 +133,23 @@ def _build_core(prefer_mock: bool) -> SaiCore:
     post-key-save rebuild used to each carry a copy, and the copies drifted:
     provider settings were wired into one and not the other."""
     pub = get_default_publisher(persist=True)
-    return SaiCore(
+    if _SANDBOX:
+        from sai.sandbox.provider import demo_router
+
+        router, prefer_mock = demo_router(), True  # ADR-069: scripted replies, no model call
+    else:
         # The live runtime is the one router that reads and writes the
         # person's provider settings and usage ledger; every other router
         # (tests, CLI) keeps them in memory.
-        router=ModelRouter(
+        router = ModelRouter(
             settings=provider_settings.ProviderSettingsStore(provider_settings.default_path()),
             usage=usage.UsageLedger(usage.default_path()),
             # RUNTIME-SETTINGS-MODELS-002: what each model last did survives a
             # restart, so the model picker can say which ones work.
             health=RouteHealth(path=provider_settings.default_path().with_name("route_health.json")),
-        ),
+        )
+    return SaiCore(
+        router=router,
         prefer_mock=prefer_mock,
         development_mode=True,
         events=pub,
@@ -862,6 +874,37 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
     # Personal Context. This is not auth; it is an origin boundary.
     _SIMPLE_CONTENT_TYPES = ("text/plain", "application/x-www-form-urlencoded", "multipart/form-data")
 
+    def _sandbox_route(self, method: str, path: str) -> None:
+        """ADR-069: the person's runtime starts, resets and stops the sandbox
+        process. Writes only from the Sai UI origin (explicit person action)."""
+        global _SANDBOX_LAUNCHER
+        from sai.sandbox.launcher import SandboxError, SandboxLauncher
+
+        action = path[len("/v1/sandbox/"):]
+        if _SANDBOX and (method, action) == ("GET", "identity"):
+            from sai.sandbox import WORKSPACE_ID, instance_id
+
+            self._json(200, {"ok": True, "sandbox": True, "workspace_id": WORKSPACE_ID, "pid": os.getpid(),
+                             "nonce": _SANDBOX_NONCE, "instance_id": instance_id(_SANDBOX_NONCE)})
+            return
+        if _SANDBOX or (method, action) not in {("GET", "status"), ("POST", "start"), ("POST", "reset"),
+                                                ("POST", "stop")}:
+            self._json(404, {"ok": False, "error": "not_found"})
+            return
+        if method == "POST" and self.headers.get("Origin") not in _ALLOWED_ORIGINS:
+            self._json(403, {"ok": False, "error": "forbidden_origin"})
+            return
+        if _SANDBOX_LAUNCHER is None:
+            from sai.paths import get_sai_root
+
+            _SANDBOX_LAUNCHER = SandboxLauncher(get_sai_root())
+        try:
+            self._json(200, {"ok": True, **getattr(_SANDBOX_LAUNCHER, action)()})
+        except SandboxError as err:
+            self._json(err.status, {"ok": False, "error": err.code})
+        except OSError:
+            self._json(500, {"ok": False, "error": f"sandbox_{action}_failed"})
+
     def _reject_untrusted_mutation(self) -> bool:
         """True (and the response already sent) when this write must not run."""
         origin = self.headers.get("Origin")
@@ -1006,6 +1049,9 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
             self._json(403, {"ok": False, "error": "forbidden_origin"})
             return
         qs = parse_qs(parsed.query)
+        if path.startswith("/v1/sandbox/"):
+            self._sandbox_route("GET", path)
+            return
         core = get_core()
 
         if path.startswith("/v1/attachments/") and path.endswith("/preview"):
@@ -1570,6 +1616,9 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
             return
         data = self._read_json(path)
         if data is None:
+            return
+        if path.startswith("/v1/sandbox/"):
+            self._sandbox_route("POST", path)
             return
         core = get_core()
 
@@ -2208,6 +2257,10 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
             self._json(200, {"ok": True, "job": requeued.to_summary_dict()})
             return
 
+        if path in ("/v1/providers/keys", "/providers/keys") and _SANDBOX:
+            self._json(403, {"ok": False, "error": "sandbox_has_no_provider_keys"})
+            return
+
         if path in ("/v1/providers/keys", "/providers/keys"):
             # Accept { openai, anthropic, kimi, groq } or env-name keys
             result = save_keys({str(k): str(v) for k, v in data.items() if v is not None})
@@ -2488,6 +2541,11 @@ def serve(host: str = "127.0.0.1", port: int = 8787, *, prefer_mock: bool = Fals
     global _CORE, _BOUND_PORT
     _BOUND_PORT = port
     _CORE = _build_core(prefer_mock)
+    if _SANDBOX:
+        from sai.paths import get_sai_root
+        from sai.sandbox.seed import ensure_seeded
+
+        ensure_seeded(_CORE, get_sai_root())  # before the first request is served
     # WORLD-001E.2: runs the crash-recovery pass (any job left RUNNING by a
     # previous process becomes PENDING again) before this process accepts
     # its first request, then starts polling. See get_core()'s matching
@@ -2532,10 +2590,38 @@ def serve(host: str = "127.0.0.1", port: int = 8787, *, prefer_mock: bool = Fals
         httpd.server_close()
 
 
+def _enter_sandbox_mode() -> None:
+    """ADR-069: before any store is opened. Refuses a root that is or holds
+    the person's data, drops every key, cuts network egress."""
+    global _SANDBOX, _SANDBOX_NONCE
+    from sai.models import secrets
+    from sai.sandbox import WORKSPACE_ID, assert_sandbox_root, install_egress_guard, scrub_env
+    from sai.sandbox.seed import prepare_root
+
+    root = assert_sandbox_root(os.environ.get("SAI_ROOT"))
+    _SANDBOX_NONCE = os.environ.pop("SAI_SANDBOX_NONCE", "")
+    for name in set(os.environ) - set(scrub_env(os.environ)):
+        del os.environ[name]
+    os.environ["SAI_WORKSPACE_ID"] = WORKSPACE_ID
+    os.environ["SAI_PREFER_MOCK"] = "1"
+    secrets.reset_dotenv_cache_for_tests()
+    install_egress_guard()
+    prepare_root(Path(root))
+    if os.environ.get("SAI_SANDBOX_WATCH_STDIN") == "1":
+        import threading
+
+        # The launcher holds our stdin pipe; EOF means the person's runtime is gone.
+        threading.Thread(target=lambda: (sys.stdin.buffer.read(), os._exit(0)), daemon=True).start()
+    _SANDBOX = True
+
+
 def main(argv: list[str] | None = None) -> int:
     from sai.paths import assert_isolated_root
 
-    assert_isolated_root()  # TEST-ISOLATION-002: before any store is opened
+    if "--sandbox" in (sys.argv[1:] if argv is None else argv):
+        _enter_sandbox_mode()  # replaces TEST-ISOLATION-002: the sandbox root lives under data/sandbox/
+    else:
+        assert_isolated_root()  # TEST-ISOLATION-002: before any store is opened
     parser = argparse.ArgumentParser(description="Sai Core local runtime HTTP seam")
     parser.add_argument("--host", default="127.0.0.1")
     parser.add_argument("--port", type=int, default=8787)
@@ -2549,6 +2635,8 @@ def main(argv: list[str] | None = None) -> int:
         action="store_true",
         help="Prefer cloud providers first (default behavior)",
     )
+    parser.add_argument("--sandbox", action="store_true",
+                        help="ADR-069: demo runtime (workspace.sandbox, scripted replies, no keys, no network)")
     args = parser.parse_args(argv)
     # Default: live providers; --mock forces mock preference
     prefer_mock = bool(args.mock) and not args.live_prefer

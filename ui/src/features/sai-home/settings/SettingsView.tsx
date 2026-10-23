@@ -2,6 +2,8 @@ import { useCallback, useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { LanguageSwitcher } from '../../../i18n/LanguageSwitcher'
 import { runtimeProviders, type ProviderCard } from '../../../lib/runtimeApi'
+import { SandboxSettings } from '../sandbox/Sandbox'
+import { inSandbox } from '../sandbox/mode'
 import { useToast } from '../shell/Toast'
 import { isKeyId, saveModelKey, type KeyId } from './modelKeys'
 import { ExtensionPairing } from './ExtensionPairing'
@@ -12,6 +14,29 @@ type KeyCard = ProviderCard & { id: KeyId }
 
 /** Settings keeps only keys, language, outbound switches and the browser extension (plan §1; decision F: no runtime controls). */
 export function SettingsView({ onReplayFirstRun }: { onReplayFirstRun: () => void }) {
+  const { t } = useTranslation('saiSetup')
+  const { t: ts } = useTranslation('saiSandbox')
+  // ADR-069: the sandbox has no keys, and the person's own settings are not written from it.
+  if (inSandbox()) {
+    return (
+      <div className="sn-set-page">
+        <h1>{t('settings.title')}</h1>
+        <section aria-labelledby="sn-set-keys">
+          <h2 id="sn-set-keys">{t('keys.title')}</h2>
+          <p>{ts('personOnly')}</p>
+        </section>
+        <section aria-labelledby="sn-set-lang">
+          <h2 id="sn-set-lang">{t('language.title')}</h2>
+          <LanguageSwitcher className="sn-set-lang" />
+        </section>
+        <SandboxSettings />
+      </div>
+    )
+  }
+  return <PersonSettings onReplayFirstRun={onReplayFirstRun} />
+}
+
+function PersonSettings({ onReplayFirstRun }: { onReplayFirstRun: () => void }) {
   const { t } = useTranslation('saiSetup')
   const [cards, setCards] = useState<KeyCard[] | null>(null)
   const [loadFailed, setLoadFailed] = useState(false)
@@ -61,6 +86,8 @@ export function SettingsView({ onReplayFirstRun }: { onReplayFirstRun: () => voi
         <p>{t('extension.lead')}</p>
         <ExtensionPairing />
       </section>
+
+      <SandboxSettings />
 
       <button type="button" className="sn-set-link" onClick={onReplayFirstRun}>{t('settings.replay')}</button>
     </div>

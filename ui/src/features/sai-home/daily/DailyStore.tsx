@@ -15,13 +15,14 @@ import {
   type DailyPlanStatus,
   type DailyReview,
   type DailyReviewInput,
+  modeKey,
 } from '../../../lib/runtimeApi'
 import { useToast } from '../shell/Toast'
 import { dayWatcher, eveningOfferDue, localDate } from './model'
 
 const OFFERED_KEY = 'sai.daily.eveningOffered'
-const readOffered = () => { try { return localStorage.getItem(OFFERED_KEY) } catch { return null } }
-const writeOffered = (d: string) => { try { localStorage.setItem(OFFERED_KEY, d) } catch { /* private window: offer again next load */ } }
+const readOffered = () => { try { return localStorage.getItem(modeKey(OFFERED_KEY)) } catch { return null } }
+const writeOffered = (d: string) => { try { localStorage.setItem(modeKey(OFFERED_KEY), d) } catch { /* private window: offer again next load */ } }
 
 interface DailyStore {
   today: string

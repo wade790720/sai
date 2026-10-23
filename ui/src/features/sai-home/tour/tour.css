@@ -1,0 +1,55 @@
+/* M7 guided tour. Every class starts with sn-tour-. */
+
+.sn-tour-spot {
+  position: fixed;
+  z-index: 80;
+  border-radius: 14px;
+  border: 1.5px solid rgba(230, 234, 236, 0.85);
+  box-shadow: 0 0 0 9999px rgba(2, 3, 6, 0.55);
+  pointer-events: none; /* the page under it stays usable: the person does each step for real */
+  transition: top 0.24s var(--sn-ease), left 0.24s var(--sn-ease), width 0.24s var(--sn-ease), height 0.24s var(--sn-ease);
+}
+
+.sn-tour-card {
+  position: fixed;
+  z-index: 85;
+  box-sizing: border-box;
+  padding: 14px 16px 12px;
+  border-radius: 14px;
+  background: #0d1117;
+  border: 1px solid rgba(230, 234, 236, 0.22);
+  box-shadow: 0 18px 50px rgba(0, 0, 0, 0.5);
+  color: var(--sn-ink);
+  font-size: 13px;
+  line-height: 1.5;
+}
+.sn-root .sn-tour-card:focus { outline: none; }
+.sn-root .sn-tour-card :focus-visible { outline: 2px solid rgba(195, 184, 255, 0.9); outline-offset: 2px; }
+.sn-tour-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.sn-tour-kicker { font: 500 10.5px var(--sn-mono); letter-spacing: 0.04em; color: var(--sn-ink-3); text-transform: uppercase; }
+.sn-tour-card h2 { margin: 6px 0 4px; font-size: 15px; font-weight: 600; }
+.sn-tour-card p { margin: 0 0 8px; color: var(--sn-ink-2); }
+.sn-tour-card .sn-tour-note { font-size: 12px; color: var(--sn-ink-3); }
+.sn-tour-card button {
+  font: inherit;
+  font-size: 12.5px;
+  padding: 5px 12px;
+  border-radius: 8px;
+  border: 1px solid rgba(230, 234, 236, 0.22);
+  background: transparent;
+  color: var(--sn-ink);
+  cursor: pointer;
+}
+.sn-tour-card button:hover { background: rgba(255, 255, 255, 0.06); }
+.sn-tour-card button.is-primary { background: #e6eaec; border-color: #e6eaec; color: #04060a; }
+.sn-tour-card .sn-tour-skip { border: 0; padding: 2px 4px; color: var(--sn-ink-2); }
+.sn-tour-card .sn-tour-do { display: block; width: 100%; margin: 2px 0 8px; text-align: left; }
+.sn-tour-dots { display: flex; gap: 5px; margin: 6px 0 10px; }
+.sn-tour-dots i { width: 6px; height: 6px; border-radius: 50%; background: rgba(230, 234, 236, 0.18); }
+.sn-tour-dots i.is-past { background: rgba(230, 234, 236, 0.5); }
+.sn-tour-dots i.is-on { background: #e6eaec; }
+.sn-tour-acts { display: flex; justify-content: flex-end; gap: 6px; }
+
+@media (prefers-reduced-motion: reduce) {
+  .sn-tour-spot { transition: none; }
+}

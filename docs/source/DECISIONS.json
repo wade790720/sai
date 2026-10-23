@@ -973,5 +973,16 @@
     "context": "M6a found the Outcome -> Case -> Pattern -> Skill path broken in the UI. The Owner approved N1, N2, N3-prime, N4 and N5 on 2026-10-24 and wants Skills like Claude skills: installable, Claude-compatible, with grown skills made the way skill-creator works, and no script execution in phase 1. Charter sections 8 and 13 (learning semantics) apply.",
     "decision": "(N1) Read-only GET /v1/memory list. (N2) Reply feedback via the existing run Outcome route. (N3-prime) Skill = SKILL.md package (frontmatter name/description + body + reference files), sources INSTALLED and GROWN; import/export in the Claude layout; PENDING_REVIEW until the person installs; enable/disable/delete; progressive loading (descriptions always, at most 2 bodies on a deterministic match); skills_used shown under answers; scripts stored inert and never run. (N4) Amends ADR-065 (2): a review becomes a CASE only by the person's explicit action, independence by date; a REFLECTION Outcome alone still never enters learning. (N5) Manual Self Review button. North-star counts are derived locally.",
     "consequences": "SPEC 0.9 adds growth_loop and skills. Skill text is untrusted guidance that cannot change permissions, consent, keys, settings or Knowledge. Running scripts, loading reference files, a marketplace and automatic skill generation are out of scope."
+  },
+  {
+    "id": "ADR-069",
+    "title": "The sandbox is a separate runtime process with its own root and workspace.sandbox, seeded with labelled demo data, scripted replies and a guided tour",
+    "status": "accepted",
+    "date": "2026-10-24",
+    "spec_version": "0.10",
+    "area": "product",
+    "context": "Owner proposed and approved (decision O, 2026-10-24) a Stripe-test-mode-like sandbox so a new person can try every flow with guidance. ADR-058 forbids synthetic data in the person's universe; ADR-062 keeps Workspace ownership server-derived.",
+    "decision": "(1) A second runtime process with SAI_ROOT under data/sandbox/root and SAI_WORKSPACE_ID workspace.sandbox, a guard that refuses a root that is or contains the person's data, no provider keys. (2) The person's runtime starts, resets (deleting only the sandbox root) and stops it on explicit person actions. (3) Deterministic demo data through the normal stores, all labelled as demo. (4) A scripted demo provider; no model or network calls. (5) The UI switches its runtime base to the sandbox per viewer, shows a persistent sandbox banner with Exit and Reset, and offers a skippable guided tour.",
+    "consequences": "SPEC 0.10 adds `sandbox`. Synthetic data never enters the person's Workspace, so ADR-058 holds; each process keeps one server-derived Workspace, so ADR-062 holds. Real model replies in the sandbox and a hosted demo are out of scope."
   }
 ]
