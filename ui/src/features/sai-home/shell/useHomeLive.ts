@@ -45,7 +45,7 @@ export function describeEvents(events: RuntimeEvent[]): HomeEvent[] {
 }
 
 /** Growth-event records are not Knowledge (same rule as PersonalUniversePanel). */
-function isKnowledge(c: KnowledgeCandidate): boolean {
+export function isKnowledge(c: KnowledgeCandidate): boolean {
   if (c.governable === false || c.status === 'REJECTED') return false
   if (c.kind === 'REINFORCEMENT' || c.kind === 'GALAXY_PROMOTION') return false
   if (c.kind === 'EVIDENCE' && String((c.payload || {}).stance || '').toUpperCase() === 'CHALLENGES') return false

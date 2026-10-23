@@ -8,6 +8,7 @@ import {
   runtimeUpdateHighlight,
   type Excerpt,
 } from '../../../lib/runtimeApi'
+import { HIGHLIGHT_LIMIT } from '../knowledge/model'
 import { useToast } from '../shell/Toast'
 import { Flight, type FlightState } from './Flight'
 
@@ -35,8 +36,7 @@ interface HighlightStore {
 
 const Ctx = createContext<HighlightStore | null>(null)
 
-// shortcut: loads up to 500 highlights in one call; page through when a person keeps more.
-const LIMIT = 500
+// shortcut: loads up to HIGHLIGHT_LIMIT (500) highlights in one call; page through when a person keeps more.
 
 /**
  * The person's highlights for the whole V4 page: the chat marks, the
@@ -57,7 +57,7 @@ export function HighlightProvider({ children, openThread }: { children: ReactNod
 
   // Unreachable is already said by the page; marks simply do not draw.
   const refresh = useCallback(
-    () => runtimeHighlights({ limit: LIMIT }).then(setItems, () => undefined).finally(() => setLoaded(true)),
+    () => runtimeHighlights({ limit: HIGHLIGHT_LIMIT }).then(setItems, () => undefined).finally(() => setLoaded(true)),
     [],
   )
 

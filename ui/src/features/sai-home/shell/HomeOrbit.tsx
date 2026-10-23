@@ -266,7 +266,7 @@ export function HomeOrbit({ coreState, attentive, onOpenChat, onOpenKnowledge }:
               const isOpen = p.kind === 'item' && expanded.has(p.id)
               const actionable = p.kind !== 'leaf'
               return (
-                <g key={p.id} transform={`translate(${p.x},${p.y})`}
+                <g key={p.id} data-id={p.id} transform={`translate(${p.x},${p.y})`}
                   className={`sn-node k-${p.kind} ${dim(p.cluster) ? 'dim' : ''} ${selected === p.id ? 'sel' : ''} ${p.kind === 'cluster' && !p.cluster.total ? 'empty' : ''}`}
                   style={{ ['--c' as string]: colorOf(p), ['--d' as string]: `${p.kind === 'cluster' ? idx * 40 : 240 + (idx % 30) * 18}ms` }}
                   tabIndex={actionable ? 0 : undefined} role={actionable ? 'button' : undefined}

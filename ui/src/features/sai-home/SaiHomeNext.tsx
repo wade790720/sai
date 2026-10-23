@@ -8,6 +8,7 @@ import { openGlobalSearch } from '../search/openGlobalSearch'
 import { ChatView } from './chat/ChatView'
 import { HighlightProvider, useHighlights } from './highlight/HighlightStore'
 import { HighlightInspector } from './highlight/Inspector'
+import { KnowledgeView, type Crumb } from './knowledge/KnowledgeView'
 import { FirstRun, needsFirstRun } from './onboarding/FirstRun'
 import { StartupGate } from './onboarding/StartupGate'
 import { SettingsView } from './settings/SettingsView'
@@ -20,10 +21,10 @@ import './shell/sai-home-next.css'
 /**
  * The V4 home in production form (V4 production plan, M1).
  *
- * One page, three modes: the orbit, the conversation and settings. The
- * conversation is the same useConversation the old home uses, so durability
- * and ownership rules are not re-implemented here. Knowledge stays at
- * /knowledge until M3 makes it a zoom level of this page.
+ * One page, four modes: the orbit, Knowledge (a zoom level of the orbit, M3),
+ * the conversation and settings. The conversation is the same useConversation
+ * the old home uses, so durability and ownership rules are not re-implemented
+ * here. `/next?view=knowledge` opens Knowledge directly.
  */
 export function SaiHomeNext() {
   return (
@@ -38,13 +39,17 @@ export function SaiHomeNext() {
 function HomeNextPage() {
   const { t } = useTranslation('saiShell')
   const conv = useConversation()
-  const [mode, setMode] = useState<NextMode>('home')
+  const [params, setParams] = useSearchParams()
+  const [mode, setMode] = useState<NextMode>(() => (params.get('view') === 'knowledge' ? 'knowledge' : 'home'))
   const [focused, setFocused] = useState(false)
   const [firstRun, setFirstRun] = useState(needsFirstRun)
   // A question typed on the orbit starts a new conversation. It is sent after
   // the blank thread has rendered, so submit() sees threadId === null.
   const [homeQuestion, setHomeQuestion] = useState<string | null>(null)
-  const [params, setParams] = useSearchParams()
+  // Continuous zoom: the orbit flies toward its Knowledge part, then Knowledge starts from that point.
+  const [leaving, setLeaving] = useState<{ x: number; y: number } | null>(null)
+  const [morphFrom, setMorphFrom] = useState<{ x: number; y: number } | null>(null)
+  const [knowledgeCrumbs, setKnowledgeCrumbs] = useState<Crumb[]>([])
 
   const coreState: SaiCoreState = conv.reasoning && conv.phase !== -2 ? 'reasoning' : 'idle'
 
@@ -76,34 +81,79 @@ function HomeNextPage() {
     return true
   }, [conv])
 
-  const crumbs = [t('nav.home'), ...(mode === 'chat' ? [t('nav.chat')] : mode === 'settings' ? [t('nav.settings')] : [])]
+  // The zoom-out timer: one at a time, cleared by any other mode change and on unmount.
+  const leaveTimer = useRef<number | null>(null)
+  const cancelLeave = useCallback(() => {
+    if (leaveTimer.current !== null) window.clearTimeout(leaveTimer.current)
+    leaveTimer.current = null
+    setLeaving(null)
+  }, [])
+  useEffect(() => cancelLeave, [cancelLeave])
+  // Any other way out of Home (a question, Ctrl+K, a highlight link) also wins over a pending zoom.
+  const modeRef = useRef(mode)
+  useEffect(() => { modeRef.current = mode })
+  const openKnowledge = useCallback(() => {
+    if (leaveTimer.current !== null) return // a double click: the zoom is already running
+    const r = mode === 'home' ? document.querySelector('.sn-orbit [data-id="knowledge"]')?.getBoundingClientRect() : undefined
+    const at = r ? { x: r.left + r.width / 2, y: r.top + r.height / 2 } : null
+    if (!at || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
+      setMorphFrom(null)
+      setMode('knowledge')
+      return
+    }
+    setLeaving(at)
+    leaveTimer.current = window.setTimeout(() => {
+      leaveTimer.current = null
+      setLeaving(null)
+      if (modeRef.current !== 'home') return
+      setMorphFrom(at)
+      setMode('knowledge')
+    }, 420)
+  }, [mode])
+  const onMode = useCallback((next: NextMode) => {
+    if (next === 'knowledge') { openKnowledge(); return }
+    cancelLeave()
+    setMode(next)
+  }, [openKnowledge, cancelLeave])
+  const goHome = useCallback(() => { cancelLeave(); setMode('home') }, [cancelLeave])
+
+  // The deep link only opens Knowledge; leaving it drops the parameter, so a reload goes Home.
+  useEffect(() => {
+    if (mode !== 'knowledge' && params.has('view')) setParams((p) => { p.delete('view'); return p }, { replace: true })
+  }, [mode, params, setParams])
+
+  // A crumb without its own action goes Home.
+  const home = { label: t('nav.home') }
+  const crumbs: (Omit<Crumb, 'act'> & { act?: Crumb['act'] })[] = mode === 'knowledge' ? [home, ...knowledgeCrumbs]
+    : [home, ...(mode === 'chat' ? [{ label: t('nav.chat') }] : mode === 'settings' ? [{ label: t('nav.settings') }] : [])]
 
   return (
     <HighlightProvider openThread={openThreadForHighlight}>
       <AttachmentsProvider value={conv.attachments}>
-        <div className={`sn-root mode-${mode}`}>
+        <div className={`sn-root mode-${mode} ${leaving ? 'leaving' : ''}`} style={leaving ? { ['--lx' as string]: `${leaving.x}px`, ['--ly' as string]: `${leaving.y}px` } : undefined}>
           <LinkedHighlight mode={mode} />
           {mode === 'home' && (
             <>
-              <HomeOrbit coreState={coreState} attentive={focused} onOpenChat={() => setMode('chat')} onOpenKnowledge={() => { window.location.href = '/knowledge' }} />
+              <HomeOrbit coreState={coreState} attentive={focused} onOpenChat={() => setMode('chat')} onOpenKnowledge={openKnowledge} />
               <HomeComposer onSend={askFromHome} onFocusChange={setFocused} disabled={conv.reasoning} />
             </>
           )}
+          {mode === 'knowledge' && <KnowledgeView coreState={coreState} morphFrom={morphFrom} onHome={goHome} onCrumbs={setKnowledgeCrumbs} />}
           {mode === 'chat' && <ChatView conv={conv} onComposerFocusChange={setFocused} />}
           {mode === 'settings' && <SettingsView onReplayFirstRun={() => setFirstRun(true)} />}
 
           <header className="sn-top">
             <b className="sn-brand">Sai</b>
             <nav className="sn-crumbs" aria-label={t('nav.label')}>
-              {crumbs.map((label, i) => (
-                <span key={label}>
+              {crumbs.map((c, i) => (
+                <span key={`${i}:${c.label}`}>
                   {i > 0 && <i aria-hidden>›</i>}
-                  {i < crumbs.length - 1 ? <button type="button" onClick={() => setMode('home')}>{label}</button> : <b>{label}</b>}
+                  {i < crumbs.length - 1 ? <button type="button" onClick={c.act ?? goHome}>{c.label}</button> : <b>{c.label}</b>}
                 </span>
               ))}
             </nav>
           </header>
-          <Dock mode={mode} onMode={setMode} onSearch={openGlobalSearch} />
+          <Dock mode={mode} onMode={onMode} onSearch={openGlobalSearch} />
           <HighlightInspector />
           {firstRun && <FirstRun onDone={() => setFirstRun(false)} />}
         </div>
