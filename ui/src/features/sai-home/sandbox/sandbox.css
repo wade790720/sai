@@ -2,6 +2,8 @@
 
 /* The page moves down under the banner, so nothing hides behind it. */
 .sn-root.is-sandbox { top: 36px; }
+/* The conversation view is fixed to the viewport, so it moves down by itself. */
+.sn-root.is-sandbox .sn-chat { top: calc(var(--sn-top-h, 72px) + 36px); }
 
 .sn-sb-banner {
   position: fixed;
@@ -50,6 +52,7 @@
 
 @media (max-width: 720px) {
   .sn-root.is-sandbox { top: 64px; }
+  .sn-root.is-sandbox .sn-chat { top: calc(var(--sn-top-h, 72px) + 64px); }
   .sn-sb-banner { min-height: 64px; flex-direction: column; align-items: flex-start; justify-content: center; gap: 4px; }
 }
 

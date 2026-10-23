@@ -15,7 +15,8 @@ const PAD = 8
 const sameRect = (a: Rect | null, b: Rect | null) =>
   a === b || (!!a && !!b && a.top === b.top && a.left === b.left && a.width === b.width && a.height === b.height)
 
-/** Below the target, else above it, else at the bottom center (a target that fills the screen). */
+/** Below the target, else above it, else at the bottom center (a target that fills the screen).
+ * On a phone the bottom holds the composer and the dock, so the fallback is the top, under the banner. */
 function placeCard(r: Rect | null): React.CSSProperties {
   const vw = window.innerWidth
   const vh = window.innerHeight
@@ -23,6 +24,7 @@ function placeCard(r: Rect | null): React.CSSProperties {
   const left = r ? Math.min(Math.max(16, r.left), vw - w - 16) : (vw - w) / 2
   if (r && vh - (r.top + r.height + PAD) > CARD_H) return { width: w, left, top: r.top + r.height + PAD + 8 }
   if (r && r.top - PAD > CARD_H + 44) return { width: w, left, top: r.top - PAD - 8 - CARD_H }
+  if (vw <= 640) return { width: w, left: (vw - w) / 2, top: (document.querySelector('.sn-sb-banner')?.getBoundingClientRect().bottom ?? 0) + 12 }
   return { width: w, left: (vw - w) / 2, bottom: 24 }
 }
 

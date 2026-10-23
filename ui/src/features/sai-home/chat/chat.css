@@ -298,3 +298,8 @@
   .sn-chat-list { max-height: 32vh; border-right: 0; border-bottom: 1px solid var(--sai-hairline); }
   .sn-chat-scroll { padding: 0 16px; }
 }
+
+/* Matches the shell's 640px breakpoint, where the dock moves to the bottom (12px + 52px tall). */
+@media (max-width: 640px) {
+  .sn-chat { inset: var(--sn-top-h, 72px) 0 76px 0; }
+}
