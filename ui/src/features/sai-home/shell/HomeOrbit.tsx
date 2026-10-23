@@ -10,7 +10,7 @@ import { useHomeLive, type HomeLive, type PartId } from './useHomeLive'
 import { ViewPanel } from './ViewPanel'
 
 interface Item { id: string; label: string; count: number; leaves: string[]; open?: 'chat'; /** the person's highlights: amber */ hl?: boolean }
-export interface Cluster { id: PartId; label: string; total: number; items: Item[] }
+export interface Cluster { id: PartId; label: string; total: number; items: Item[]; /** a small count on the part: skills waiting for review */ badge?: number }
 
 const ORDER: PartId[] = ['knowledge', 'sources', 'memory', 'experience', 'projects', 'skills']
 const KNOWLEDGE_KINDS = ['CONCEPT', 'CLAIM', 'RELATION', 'EVIDENCE']
@@ -34,7 +34,7 @@ const curve = (r1: number, a1: number, r2: number, a2: number) => {
 }
 const depth = (n: number) => 14 + Math.ceil(Math.min(n, MAX_DOTS) / COLS) * DOT
 
-/** Real data only. Skills has no backend object yet, so it stays empty (M6b). */
+/** Real data only. Skills (M6b) counts enabled skills; pending reviews show as a badge, not in the total. */
 function buildClusters(live: HomeLive, highlights: string[], t: TFunction): Cluster[] {
   const title = (c: { display_title?: string; title: string }) => c.display_title || c.title
   const knowledge = KNOWLEDGE_KINDS.map((kind) => {
@@ -53,6 +53,12 @@ function buildClusters(live: HomeLive, highlights: string[], t: TFunction): Clus
     { id: 'exp-runs', label: t('parts.runOutcomes'), count: runs.length, leaves: runs.slice(0, 6).map((o) => clip(o.feedback || o.result)) },
     { id: 'exp-patterns', label: t('parts.patterns'), count: live.patterns, leaves: [] },
   ].filter((i) => i.count > 0)
+  const skillsOf = (status: string) => live.skills.filter((s) => s.status === status)
+  const skills = [
+    { id: 'sk-on', label: t('parts.skillsOn'), count: skillsOf('ENABLED').length, leaves: skillsOf('ENABLED').slice(0, 6).map((s) => s.name) },
+    { id: 'sk-pending', label: t('parts.skillsPending'), count: skillsOf('PENDING_REVIEW').length, leaves: skillsOf('PENDING_REVIEW').slice(0, 6).map((s) => s.name) },
+    { id: 'sk-off', label: t('parts.skillsOff'), count: skillsOf('DISABLED').length, leaves: skillsOf('DISABLED').slice(0, 6).map((s) => s.name) },
+  ].filter((i) => i.count > 0)
   const projects = live.selfItems.filter((s) => s.category === 'PROJECT').map((s) => ({ id: `p-${s.id}`, label: s.title, count: 0, leaves: [] }))
   const items: Record<PartId, Item[]> = {
     // Always shown, even at 0: highlights are not Knowledge objects (ADR-064), so they are not in the total.
@@ -61,7 +67,7 @@ function buildClusters(live: HomeLive, highlights: string[], t: TFunction): Clus
     memory,
     experience,
     projects,
-    skills: [],
+    skills,
   }
   const totals: Record<PartId, number> = {
     knowledge: live.knowledge.filter((c) => KNOWLEDGE_KINDS.includes(c.kind)).length,
@@ -69,20 +75,21 @@ function buildClusters(live: HomeLive, highlights: string[], t: TFunction): Clus
     memory: memory.reduce((n, i) => n + i.count, 0),
     experience: experience.reduce((n, i) => n + i.count, 0),
     projects: projects.length,
-    skills: 0,
+    skills: skillsOf('ENABLED').length,
   }
-  return ORDER.map((id) => ({ id, label: t(`parts.${id}`), total: totals[id], items: items[id] }))
+  return ORDER.map((id) => ({ id, label: t(`parts.${id}`), total: totals[id], items: items[id], badge: id === 'skills' ? skillsOf('PENDING_REVIEW').length : 0 }))
 }
 
 type Placed = { id: string; kind: 'cluster' | 'item' | 'leaf'; cluster: Cluster; item?: Item; label: string; x: number; y: number; a: number; r: number }
 
 /** The V4 orbit drawn from real runtime data. Clicking Sai Core shows or hides the View panel and Recent activity together. */
-export function HomeOrbit({ coreState, attentive, onOpenChat, onOpenKnowledge, onOpenGrowth }: {
+export function HomeOrbit({ coreState, attentive, onOpenChat, onOpenKnowledge, onOpenGrowth, onOpenSkills }: {
   coreState: SaiCoreState
   attentive: boolean
   onOpenChat: () => void
   onOpenKnowledge: () => void
   onOpenGrowth: () => void
+  onOpenSkills: () => void
 }) {
   const { t } = useTranslation('saiShell')
   const live = useHomeLive()
@@ -190,7 +197,8 @@ export function HomeOrbit({ coreState, attentive, onOpenChat, onOpenKnowledge, o
   const click = (p: Placed) => {
     if (suppress.current) return
     if (p.kind === 'cluster' && p.cluster.id === 'knowledge') { onOpenKnowledge(); return }
-    if (p.kind === 'cluster' && (p.cluster.id === 'experience' || p.cluster.id === 'skills')) { onOpenGrowth(); return }
+    if (p.kind === 'cluster' && p.cluster.id === 'experience') { onOpenGrowth(); return }
+    if (p.kind === 'cluster' && p.cluster.id === 'skills') { onOpenSkills(); return }
     if (p.kind === 'item' && p.item!.open) { open(p.item!.open); return }
     if (p.kind === 'item' && p.item!.leaves.length) toggle(p.id)
     setSelected(p.kind === 'leaf' ? p.item!.id : p.id)
@@ -281,7 +289,7 @@ export function HomeOrbit({ coreState, attentive, onOpenChat, onOpenKnowledge, o
                   style={{ ['--c' as string]: colorOf(p), ['--d' as string]: `${p.kind === 'cluster' ? idx * 40 : 240 + (idx % 30) * 18}ms` }}
                   tabIndex={actionable ? 0 : undefined} role={actionable ? 'button' : undefined}
                   // The highlights label already carries its count.
-                  aria-label={actionable ? (p.item?.hl ? p.label : `${p.label} · ${p.kind === 'cluster' ? p.cluster.total : p.item!.count}`) : undefined}
+                  aria-label={actionable ? (p.item?.hl ? p.label : `${p.label} · ${p.kind === 'cluster' ? p.cluster.total : p.item!.count}${p.cluster.badge && p.kind === 'cluster' ? ` · ${t('orbit.pending', { count: p.cluster.badge })}` : ''}`) : undefined}
                   onClick={(e) => { e.stopPropagation(); click(p) }}
                   onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); click(p) } }}
                   onPointerEnter={(e) => setHover({ id: p.id, sx: e.clientX, sy: e.clientY })}
@@ -290,6 +298,9 @@ export function HomeOrbit({ coreState, attentive, onOpenChat, onOpenKnowledge, o
                   <g className="pop">
                     {selected === p.id && <circle r={p.kind === 'cluster' ? 32 : p.kind === 'item' ? 16 : 10} className="sel-ring" />}
                     {p.kind === 'cluster' && (<><circle r={24} className="body" /><circle r={24} className="ring" /><text className="count" dy="0.35em">{p.cluster.total}</text></>)}
+                    {p.kind === 'cluster' && !!p.cluster.badge && (
+                      <g className="sn-badge" transform="translate(19,-19)"><title>{t('orbit.pending', { count: p.cluster.badge })}</title><circle r={9} /><text dy="0.35em">{p.cluster.badge}</text></g>
+                    )}
                     {p.kind === 'item' && (
                       <>
                         {!p.item!.open && p.item!.leaves.length > 0 && <circle r={11} className={`kids ${isOpen ? 'open' : ''}`} />}
@@ -346,7 +357,8 @@ export function HomeOrbit({ coreState, attentive, onOpenChat, onOpenKnowledge, o
               <div className="i-actions">
                 {sel.kind === 'cluster' && c.id === 'knowledge' && <button type="button" className="primary" onClick={onOpenKnowledge}>{t('orbit.openKnowledge')}</button>}
                 {sel.kind === 'cluster' && c.id === 'sources' && <button type="button" className="primary" onClick={onOpenChat}>{t('orbit.openChats')}</button>}
-                {(c.id === 'experience' || c.id === 'skills') && <button type="button" className="primary" onClick={onOpenGrowth}>{t('orbit.openGrowth')}</button>}
+                {c.id === 'experience' && <button type="button" className="primary" onClick={onOpenGrowth}>{t('orbit.openGrowth')}</button>}
+                {c.id === 'skills' && <button type="button" className="primary" onClick={onOpenSkills}>{t('orbit.openSkills')}</button>}
                 {sel.kind === 'item' && sel.item!.leaves.length > 0 && <button type="button" onClick={() => toggle(sel.id)}>{expanded.has(sel.id) ? t('orbit.collapse') : t('orbit.expand')}</button>}
               </div>
             </div>

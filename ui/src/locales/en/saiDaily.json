@@ -106,7 +106,11 @@
         "energy_by_weekday": "Your energy is highest on {{weekday}}: {{average}} on average over {{n}} reviews. Across all {{total}} reviews it is {{overall}}."
       }
     },
-    "editedBadge": "Edited by you"
+    "editedBadge": "Edited by you",
+    "makeCase": "Make this a case",
+    "caseAdded": "Added as a case",
+    "caseExisting": "Already a case",
+    "caseNote": "A case is one lesson Sai can learn from. Sai makes one only when you ask."
   },
   "error": {
     "conflict": "Today's plan changed somewhere else. Sai shows the latest version.",

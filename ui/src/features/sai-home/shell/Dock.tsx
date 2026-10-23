@@ -1,9 +1,9 @@
 import { useTranslation } from 'react-i18next'
 
-/** 'growth' has no dock button: it opens from the orbit and from Profile (M6a). 'video' opens from a link (M5). */
-export type NextMode = 'home' | 'knowledge' | 'chat' | 'profile' | 'settings' | 'growth' | 'video'
+/** 'growth' and 'skills' have no dock button: they open from the orbit, Profile and Growth (M6a/M6b). 'video' opens from a link (M5). */
+export type NextMode = 'home' | 'knowledge' | 'chat' | 'profile' | 'settings' | 'growth' | 'skills' | 'video'
 
-type DockKey = Exclude<NextMode, 'growth' | 'video'> | 'search'
+type DockKey = Exclude<NextMode, 'growth' | 'skills' | 'video'> | 'search'
 
 const ICONS: [DockKey, string][] = [
   ['home', 'M0,-8 L8,0 L5,0 L5,8 L-5,8 L-5,0 L-8,0 Z'],

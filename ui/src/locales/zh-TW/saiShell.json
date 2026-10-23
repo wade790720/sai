@@ -9,7 +9,8 @@
     "search": "搜尋",
     "settings": "設定",
     "growth": "成長",
-    "video": "影片"
+    "video": "影片",
+    "skills": "技能"
   },
   "common": {
     "close": "關閉"
@@ -29,7 +30,10 @@
     "openChats": "開啟對話",
     "expand": "展開",
     "collapse": "收合",
-    "openGrowth": "開啟成長"
+    "openGrowth": "開啟成長",
+    "openSkills": "開啟技能",
+    "pending_one": "{{count}} 個技能等你審閱",
+    "pending_other": "{{count}} 個技能等你審閱"
   },
   "parts": {
     "knowledge": "知識",
@@ -43,7 +47,10 @@
     "highlights_other": "你的重點 · {{count}}",
     "reflections": "覆盤心得",
     "runOutcomes": "回覆結果",
-    "patterns": "模式"
+    "patterns": "模式",
+    "skillsOn": "開啟",
+    "skillsPending": "等待審閱",
+    "skillsOff": "關閉"
   },
   "what": {
     "knowledge": "你記下並歸檔的東西，每一筆都能追回你在哪裡學到。",
@@ -51,7 +58,7 @@
     "memory": "Sai 對你的了解：你怎麼做事、喜歡什麼、想要什麼。",
     "experience": "你行動之後發生的事。結果會慢慢變成教訓。",
     "projects": "你的知識用在哪裡。",
-    "skills": "Sai 可以替你重複執行的做法，要先經過你核准。"
+    "skills": "符合你的請求時，Sai 會照著做的指引。每一個都由你安裝。Sai 從不執行腳本。"
   },
   "empty": {
     "knowledge": "還沒有知識。它會從你留下的東西長出來。",
@@ -59,7 +66,7 @@
     "memory": "Sai 還不認識你。可以在對話或設定裡告訴它。",
     "experience": "還沒有結果紀錄。",
     "projects": "還沒有專案。",
-    "skills": "還沒有技能。"
+    "skills": "還沒有技能。到技能頁加入一個。"
   },
   "kind": {
     "CONCEPT": "概念",

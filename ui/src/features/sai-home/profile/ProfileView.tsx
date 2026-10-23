@@ -6,6 +6,7 @@ import {
   runtimeDailyReviews,
   runtimeDeleteContext,
   runtimeEditContext,
+  runtimeReviewCase,
   runtimeUniverse,
   runtimeWorldGraph,
   type ContextItem,
@@ -34,6 +35,8 @@ export function ProfileView({ onGrowth }: { onGrowth: () => void }) {
   const [learned, setLearned] = useState<ContextItem[] | null>(null)
   const [attention, setAttention] = useState<{ label: string; n: number }[]>([])
   const [editing, setEditing] = useState<{ id: string; text: string } | null>(null)
+  // N4: which reviews the person turned into a Case in this visit, and whether it was new.
+  const [cased, setCased] = useState<Record<string, 'caseAdded' | 'caseExisting'>>({})
 
   const loadLearned = useCallback(
     () => runtimeContext('PROFILE').then((xs) => setLearned(xs.filter(isDailyInference)), () => setLearned([])),
@@ -66,6 +69,15 @@ export function ProfileView({ onGrowth }: { onGrowth: () => void }) {
     }
     setEditing(null)
     void loadLearned()
+  }
+
+  const makeCase = async (r: DailyReview) => {
+    try {
+      const { created } = await runtimeReviewCase(r.date)
+      setCased((c) => ({ ...c, [r.id]: created ? 'caseAdded' : 'caseExisting' }))
+    } catch {
+      toast(t('error.save'))
+    }
   }
 
   const weeks = useMemo(() => weekColumns(days), [days])
@@ -172,7 +184,16 @@ export function ProfileView({ onGrowth }: { onGrowth: () => void }) {
       <section className="sn-d-p-card">
         <h3>{t('profile.recent')}</h3>
         {reviews === null ? null : sentences.length === 0 ? <p className="sn-d-p-empty">{t('profile.recentEmpty')}</p>
-          : sentences.map((r) => <div key={r.id} className="sn-d-p-review"><b>{fmt(r.date, { month: 'short', day: 'numeric' })}</b><span>{r.learned}</span></div>)}
+          : sentences.map((r) => (
+            <div key={r.id} className="sn-d-p-review">
+              <b>{fmt(r.date, { month: 'short', day: 'numeric' })}</b>
+              <span>{r.learned}</span>
+              {cased[r.id]
+                ? <em className="sn-d-p-cased" role="status">{t(`profile.${cased[r.id]}`)}</em>
+                : <button type="button" className="sn-d-p-case" onClick={() => void makeCase(r)}>{t('profile.makeCase')}</button>}
+            </div>
+          ))}
+        {sentences.length > 0 && <p className="sn-d-p-note">{t('profile.caseNote')}</p>}
       </section>
     </div>
   )

@@ -325,6 +325,8 @@ export function useConversation() {
             research: response.metadata?.research,
             // ADR-064: the person's highlights recall put into this turn's prompt.
             excerpts_used: Array.isArray(response.metadata?.excerpts_used) ? response.metadata.excerpts_used : [],
+            // ADR-068: the skills whose full text this turn loaded ("Used skill" line).
+            skills_used: Array.isArray(response.metadata?.skills_used) ? response.metadata.skills_used : [],
           },
         },
       ])

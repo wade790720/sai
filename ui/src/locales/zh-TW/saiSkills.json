@@ -1,0 +1,115 @@
+{
+  "title": "技能",
+  "subtitle": "在符合你的請求時，Sai 會照著做的指引。每一個都由你選擇。",
+  "boundary": "技能只會引導 Sai 怎麼想、怎麼回答。它不是知識。它不能改動權限、設定、同意或你的資料。Sai 從不執行技能裡的腳本。",
+  "import": {
+    "title": "加入技能",
+    "hint": "選一個技能 .zip 檔，或拖進這裡。格式和 Claude 技能相同。",
+    "choose": "選擇 .zip",
+    "reading": "正在讀取檔案…",
+    "drop": "放開 .zip 來讀取",
+    "done": "已存放，等你審閱。讀完全文後，想要再安裝。"
+  },
+  "groups": {
+    "pending": "等你審閱",
+    "installed": "你加入的",
+    "grown": "從你的模式長出來的",
+    "empty": "還沒有技能。加入一個技能 .zip，或在成長頁把已確認的模式變成技能。"
+  },
+  "status": {
+    "PENDING_REVIEW": "等待審閱",
+    "ENABLED": "開啟",
+    "DISABLED": "關閉"
+  },
+  "source": {
+    "INSTALLED": "你加入的",
+    "GROWN": "從模式長出"
+  },
+  "scripts": {
+    "chip": "含腳本",
+    "notice": "含有腳本。Sai 不會執行它們。保留它們只是為了讓匯出內容完整。"
+  },
+  "detail": {
+    "pick": "選一個技能來閱讀全文。",
+    "files": "檔案",
+    "script": "腳本，不會執行",
+    "version": "第 {{n}} 版",
+    "rendered": "排版",
+    "raw": "SKILL.md 原文",
+    "view": "文字顯示方式",
+    "loading": "載入中…"
+  },
+  "actions": {
+    "install": "安裝",
+    "installConfirm": "你正在加入一份指引，Sai 會在符合你的請求時照著做。它不能改動權限、設定或知識。",
+    "installYes": "安裝這個技能",
+    "cancel": "取消",
+    "enable": "開啟",
+    "disable": "關閉",
+    "delete": "刪除",
+    "deleteConfirm": "要刪除這個技能嗎？Sai 會停止照著做。這個動作無法復原。",
+    "deleteYes": "刪除技能",
+    "export": "匯出 .zip",
+    "edit": "編輯",
+    "try": "用過去的案例試試"
+  },
+  "toast": {
+    "installed": "已安裝。符合你的請求時，Sai 會照著做。",
+    "enabled": "已開啟。",
+    "disabled": "已關閉。Sai 不再照著做。",
+    "deleted": "技能已刪除。",
+    "saved": "已存放，等你審閱。還沒有安裝。",
+    "exported": "匯出完成。"
+  },
+  "trial": {
+    "title": "符合的過去案例",
+    "none": "沒有過去的案例和這個技能有足夠的共同字詞。",
+    "note": "這只是字詞比對。Sai 沒有執行任何東西。",
+    "shared_one": "{{count}} 個共同字詞",
+    "shared_other": "{{count}} 個共同字詞"
+  },
+  "editor": {
+    "title": "長出一個技能",
+    "titleEdit": "{{name}} 的新版本",
+    "intro": "Sai 從你確認的模式和它的案例寫了這份草稿。改到它說出你要的內容為止。",
+    "loading": "正在從模式寫草稿…",
+    "unreadable": "Sai 無法把這份草稿拆成欄位。",
+    "name": "名稱",
+    "nameHint": "小寫英文字母、數字和連字號，最多 64 個。",
+    "description": "什麼時候用",
+    "descriptionHint": "Sai 讀這段來判斷技能是否適用。{{count}} / 1024",
+    "body": "指引",
+    "save": "存起來等審閱",
+    "cancel": "取消",
+    "trialAfter": "存好之後，你可以先用過去的案例試試，再安裝。",
+    "problems": {
+      "nameEmpty": "替技能取個名稱。",
+      "nameChars": "名稱只能用小寫英文字母、數字和連字號。",
+      "nameLong": "名稱最多 64 個字元。",
+      "descriptionEmpty": "說明什麼時候用這個技能。",
+      "descriptionLong": "說明最多 1024 個字元。",
+      "bodyLarge": "指引最多 50 KB。"
+    }
+  },
+  "errors": {
+    "invalid_frontmatter": "SKILL.md 開頭必須是一段 --- 區塊，裡面有 name 和 description。",
+    "invalid_name": "技能名稱必須是 1 到 64 個小寫英文字母、數字或連字號。",
+    "invalid_description": "說明必須有 1 到 1024 個字元。",
+    "body_too_large": "SKILL.md 的內容超過 50 KB。",
+    "package_too_large": "這個套件超過 2 MB。",
+    "invalid_zip": "Sai 無法把這個檔案當成 zip 打開。",
+    "not_a_zip": "請選擇 .zip 檔。",
+    "symlink_not_allowed": "這個 zip 含有指向其他檔案的連結。Sai 不接受連結。",
+    "unsafe_path": "這個 zip 含有指到技能資料夾外面的路徑。",
+    "too_many_files": "這個套件超過 100 個檔案。",
+    "skill_md_missing": "這個 zip 的技能資料夾最上層沒有 SKILL.md。",
+    "skill_md_not_utf8": "SKILL.md 必須是 UTF-8 文字。",
+    "skill_name_taken": "你已經有一個同名的技能。",
+    "invalid_base64": "Sai 無法讀取這個檔案。請再試一次。",
+    "pattern_not_found": "Sai 找不到那個模式。",
+    "pattern_not_confirmed": "請先確認這個模式。只有已確認的模式能變成技能。",
+    "skill_not_found": "這個技能已經不存在。",
+    "skill_not_installed": "請先安裝這個技能。",
+    "unknown": "Sai 無法完成這個動作。請再試一次。"
+  }
+}

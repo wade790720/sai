@@ -1,10 +1,13 @@
 import { AnimatePresence } from 'framer-motion'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { useSearchParams } from 'react-router-dom'
 import type { Citation, ReadSourceSummary } from '../../../lib/runtimeApi'
 import { WhyPanel } from '../../home/WhyPanel'
 import type { StreamMessage } from '../../home/types'
 import { useHighlights } from '../highlight/HighlightStore'
+import { PALETTES, readTheme } from '../shell/orbitTheme'
+import { Feedback } from './Feedback'
 
 /** Workspace Knowledge citations, one per note. A link Sai read this turn
  *  (`read_now`), an attached file (`attachment`) or a highlight (`excerpt`) is not one of the user's notes. */
@@ -45,15 +48,20 @@ function recalledHighlights(used: unknown, citations: readonly Citation[]): Reca
 export function UsedLine({ message }: { message: StreamMessage }) {
   const { t } = useTranslation('saiChat')
   const { items, inspect, openSource } = useHighlights()
-  const [open, setOpen] = useState<'highlights' | 'notes' | 'web' | null>(null)
+  const [, setParams] = useSearchParams()
+  const [open, setOpen] = useState<'highlights' | 'notes' | 'web' | 'skills' | null>(null)
   const [whyOpen, setWhyOpen] = useState(false)
   const citations = Array.isArray(message.metadata?.citations) ? message.metadata.citations : []
   const notes = knowledgeNotes(citations)
   const highlights = recalledHighlights(message.metadata?.excerpts_used, citations)
   const reads = Array.isArray(message.metadata?.read_sources) ? (message.metadata.read_sources as ReadSourceSummary[]) : []
   const readOk = reads.filter((r) => r.status !== 'FAILED').length
-  if (!highlights.length && !notes.length && !reads.length && !message.run_id) return null
-  const toggle = (which: 'highlights' | 'notes' | 'web') => setOpen((v) => (v === which ? null : which))
+  // ADR-068: the skills whose full text this turn loaded.
+  const skills = Array.isArray(message.metadata?.skills_used)
+    ? (message.metadata.skills_used as { skill_id?: string; name?: string }[]).filter((s) => s?.skill_id && s.name)
+    : []
+  if (!highlights.length && !notes.length && !reads.length && !skills.length && !message.run_id) return null
+  const toggle = (which: 'highlights' | 'notes' | 'web' | 'skills') => setOpen((v) => (v === which ? null : which))
 
   return (
     <div className="sn-chat-used">
@@ -126,6 +134,25 @@ export function UsedLine({ message }: { message: StreamMessage }) {
           )}
         </div>
       )}
+      {skills.length > 0 && (
+        <div className="sn-chat-used-row" style={{ ['--cs' as string]: PALETTES[readTheme()].skills }}>
+          <button type="button" className="sn-chat-used-toggle is-skill" aria-expanded={open === 'skills'} onClick={() => toggle('skills')}>
+            <i aria-hidden />
+            {t('used.skill', { count: skills.length, names: skills.map((s) => s.name).join(', ') })}
+          </button>
+          {open === 'skills' && (
+            <ul className="sn-chat-used-list is-skill">
+              {skills.map((s) => (
+                <li key={s.skill_id}>
+                  {/* SaiHomeNext opens the Skills page on ?skill=<id>, like ?highlight=. */}
+                  <button type="button" onClick={() => setParams((p) => { p.set('skill', s.skill_id!); return p })}>{s.name}</button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      )}
+      {message.run_id && <Feedback runId={message.run_id} />}
       {/* The one way into full provenance here: ChatView hides AssistantMessage's own Why toggle. */}
       {message.run_id && (
         <button type="button" className="sn-chat-used-why" aria-expanded={whyOpen} onClick={() => setWhyOpen((v) => !v)}>

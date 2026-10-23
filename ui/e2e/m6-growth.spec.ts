@@ -22,8 +22,8 @@ test('Growth from the orbit shows the honest state of the isolated Workspace', a
   await expect(page.getByRole('heading', { name: 'Growth', level: 1 })).toBeVisible()
   await expect(page.getByRole('note')).toContainText("Nothing on this page changes Sai's code")
 
-  // The Skills object does not exist yet (M6b): the part says so instead of inventing one.
-  await expect(page.getByRole('region', { name: 'Skills' })).toContainText('This step does not exist yet')
+  // M6b: the Skills card leads to the Skills page instead of inventing skills here.
+  await expect(page.getByRole('region', { name: 'Skills' }).getByRole('button', { name: /^Open Skills/ })).toBeVisible()
   const props = page.getByRole('region', { name: 'Adjustment proposals' })
   if (proposals.length === 0) await expect(props).toContainText('No proposals.')
   await expect(props).toContainText('Approving records your decision only')

@@ -42,3 +42,4 @@
 - 2026-10-24：Owner 對 Skill 的方向：**像 Claude skills，可接入他人寫好的 Skill、與 Claude 生態互通；自己長出來的 Skill 就像 skill-creator。** → 提案 N3′（Skill＝相容 Claude 的 SKILL.md 套件：安裝的＋長出來的；匯入／匯出 Claude 格式；分段載入；第一階段不執行腳本；不做線上市集）。N1、N2、N3′、N4、N5 與「不執行腳本」底線待 Owner 逐項確認。
 
 **最小可開工組合：** D＋J＋M 同意 → 可以開始 M1。A＋B（＋B2）同意 → 可以開始 M2。
+- 2026-10-24：**N1、N2、N3′、N4、N5 全部同意，第一階段不執行腳本，開始 M6b。**

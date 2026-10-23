@@ -38,6 +38,7 @@ from sai.runtime.capture import EXTENSION_ORIGIN, MAX_TRANSCRIPT_BYTES, CaptureE
 from sai.runtime.core import SaiCore, research_summary
 from sai.runtime.excerpts import ExcerptError
 from sai.runtime.daily import DailyError
+from sai.runtime.skills import SkillError
 from sai.runtime.read_now import youtube_transcript_setting
 from sai.runtime.world_reset import WorldResetError
 from sai.runtime.knowledge_retriever import KnowledgeRetriever
@@ -168,6 +169,7 @@ def _build_core(prefer_mock: bool) -> SaiCore:
         persist_excerpts=True,
         persist_capture=True,
         persist_daily=True,
+        persist_skills=True,
         workspace_id=_active_workspace_id(),
     )
 
@@ -644,8 +646,11 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
         {"/v1/chat", "/chat", "/v1/knowledge/import", "/knowledge/import", "/v1/context", "/context",
          "/v1/providers/keys", "/providers/keys", "/v1/settings/read-now", "/v1/research/cancel",
          "/v1/settings/research-search", "/v1/highlights", "/v1/highlights/suggest",
-         "/v1/capture/pair/complete", "/v1/capture/highlight", "/v1/capture/transcript"}
+         "/v1/capture/pair/complete", "/v1/capture/highlight", "/v1/capture/transcript",
+         "/v1/skills", "/v1/skills/import", "/v1/skills/draft"}
     )
+    #: ADR-068: a 2 MB skill package arrives base64-encoded inside JSON.
+    _SKILL_IMPORT_BODY_BYTES = 3 * 1024 * 1024
     _SMALL_BODY = frozenset({"/v1/knowledge/import", "/knowledge/import"})
 
     def _read_json(self, path: str) -> Optional[dict[str, Any]]:
@@ -657,7 +662,9 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
                 self.headers,
                 self.connection,
                 max_bytes=(limits.import_body_bytes if path in self._SMALL_BODY
-                           else MAX_TRANSCRIPT_BYTES if path == "/v1/capture/transcript" else limits.json_body_bytes),
+                           else MAX_TRANSCRIPT_BYTES if path == "/v1/capture/transcript"
+                           else self._SKILL_IMPORT_BODY_BYTES if path == "/v1/skills/import"
+                           else limits.json_body_bytes),
                 deadline_s=limits.body_read_timeout_s,
                 required=path in self._BODY_REQUIRED,
             )
@@ -787,6 +794,51 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
             self._json(500, {"ok": False, "error": str(err), "durable": False})
             return
         self._json(code, {"ok": True, **result})
+
+    def _skill(self, code: int, fn: Any) -> None:
+        """SAI-V4-PRODUCTION-M6b: one error mapping for every Skill route."""
+        try:
+            result = fn()
+        except SkillError as err:
+            self._json(err.status, {"ok": False, "error": err.code})
+            return
+        except PersistenceError as err:
+            self._json(500, {"ok": False, "error": str(err), "durable": False})
+            return
+        self._json(code, {"ok": True, **result})
+
+    def _skill_get(self, core: Any, path: str) -> None:
+        """GET /v1/skills/{id}[/export|/trial]."""
+        rest = path[len("/v1/skills/"):]
+        skill_id, _, action = rest.partition("/")
+        if action == "export":
+            try:
+                sk = core.skills.get(skill_id, core.workspace_id)
+                from sai.runtime.skills import export_zip
+
+                body = export_zip(sk.name, core.skills.files(skill_id, core.workspace_id))
+            except SkillError as err:
+                self._json(err.status, {"ok": False, "error": err.code})
+                return
+            self.send_response(200)
+            self.send_header("Content-Type", "application/zip")
+            self.send_header("Content-Disposition", f'attachment; filename="{sk.name}.zip"')
+            self.send_header("X-Content-Type-Options", "nosniff")
+            self.send_header("Cache-Control", "private, no-store")
+            self._cors()
+            self.send_header("Content-Length", str(len(body)))
+            self._send_connection_header()
+            self.end_headers()
+            self.wfile.write(body)
+            self._finish_response_lifecycle()
+            return
+        if action == "trial":
+            self._skill(200, lambda: {"skill_id": skill_id, "cases": core.skill_trial(skill_id)})
+            return
+        if action:
+            self._json(404, {"ok": False, "error": "not_found"})
+            return
+        self._skill(200, lambda: {"skill": core.skills.get(skill_id, core.workspace_id).view()})
 
     @staticmethod
     def _bounded_int(qs: dict[str, list[str]], name: str, default: int, low: int, high: int) -> Optional[int]:
@@ -1349,6 +1401,32 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
             )
             return
 
+        if path == "/v1/memory":
+            kind = (qs.get("kind") or [None])[0]
+            limit = self._bounded_int(qs, "limit", 50, 1, 200)
+            if kind is not None and kind not in ("CASE", "PATTERN", "PROCEDURE"):
+                self._json(400, {"ok": False, "error": "invalid_kind"})
+                return
+            if limit is None:
+                self._json(400, {"ok": False, "error": "invalid_limit"})
+                return
+            items = core.memory_list(kind=kind, status=(qs.get("status") or [None])[0], limit=limit)
+            self._json(200, {"ok": True, "count": len(items), "items": items})
+            return
+
+        if path == "/v1/metrics/north-star":
+            self._json(200, {"ok": True, **core.north_star()})
+            return
+
+        if path == "/v1/skills":
+            rows = core.skills.list(core.workspace_id)
+            self._json(200, {"ok": True, "count": len(rows), "skills": [s.summary() for s in rows]})
+            return
+
+        if path.startswith("/v1/skills/"):
+            self._skill_get(core, path)
+            return
+
         if path == "/v1/daily/reviews":
             limit = self._bounded_int(qs, "limit", 30, 1, 400)
             if limit is None:
@@ -1504,6 +1582,28 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
 
         if path == "/v1/highlights":
             self._excerpt_write(201, lambda: core.create_excerpt(data))
+            return
+
+        if path.startswith("/v1/daily/") and path.endswith("/review/case") and path.count("/") == 5:
+            self._daily(200, lambda: core.daily_review_case(path[len("/v1/daily/"):-len("/review/case")]))
+            return
+
+        if path == "/v1/skills/import":
+            self._skill(201, lambda: {"skill": core.skill_import(data).view()})
+            return
+
+        if path == "/v1/skills/draft":
+            self._skill(200, lambda: core.skill_draft(data.get("pattern_id")))
+            return
+
+        if path == "/v1/skills":
+            self._skill(201, lambda: {"skill": core.skill_create(data).view()})
+            return
+
+        if path.startswith("/v1/skills/") and path.endswith("/install") and path.count("/") == 4:
+            skill_id = path[len("/v1/skills/"):-len("/install")]
+            self._skill(200, lambda: {"skill": core.skills.set_status(
+                skill_id, core.workspace_id, "ENABLED", install=True).view()})
             return
 
         if path.startswith("/v1/daily/") and path.count("/") == 4:
@@ -2139,6 +2239,15 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
             self._excerpt_write(200, lambda: core.update_excerpt(path[len("/v1/highlights/"):], data))
             return
 
+        if path.startswith("/v1/skills/") and path.count("/") == 3:
+            enabled = data.get("enabled")
+            if not isinstance(enabled, bool):
+                self._json(400, {"ok": False, "error": "enabled_must_be_boolean"})
+                return
+            self._skill(200, lambda: {"skill": core.skills.set_status(
+                path[len("/v1/skills/"):], core.workspace_id, "ENABLED" if enabled else "DISABLED").view()})
+            return
+
         parts = path.split("/")  # /v1/daily/{date}/items/{item_id}
         if path.startswith("/v1/daily/") and len(parts) == 6 and parts[4] == "items":
             self._daily(200, lambda: core.set_daily_item_done(parts[3], parts[5], data))
@@ -2301,6 +2410,11 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
                 expected_revision=int(raw) if raw.isascii() and raw.isdecimal() else None))
             return
 
+        if path.startswith("/v1/skills/") and path.count("/") == 3:
+            self._skill(200, lambda: {"skill": core.skills.set_status(
+                path[len("/v1/skills/"):], core.workspace_id, "DELETED").summary()})
+            return
+
         if path.startswith("/v1/attachments/"):
             try:
                 rec = core.attachments.remove(path[len("/v1/attachments/"):], core.workspace_id)
@@ -2403,7 +2517,10 @@ def serve(host: str = "127.0.0.1", port: int = 8787, *, prefer_mock: bool = Fals
         "GET /v1/world/reset/snapshots  "
         "GET /v1/cognition/jobs  GET /v1/cognition/jobs/{id}  POST /v1/cognition/jobs/{id}/retry  "
         "GET|PUT /v1/daily/{date}  POST /v1/daily/{date}/draft|review  "
-        "PATCH /v1/daily/{date}/items/{id}  GET /v1/daily/reviews  GET /v1/activity/year"
+        "PATCH /v1/daily/{date}/items/{id}  GET /v1/daily/reviews  GET /v1/activity/year  "
+        "POST /v1/daily/{date}/review/case  GET /v1/memory  GET /v1/metrics/north-star  "
+        "GET /v1/skills[/{id}[/export|/trial]]  POST /v1/skills[/import|/draft|/{id}/install]  "
+        "PATCH|DELETE /v1/skills/{id}"
     )
     try:
         httpd.serve_forever()

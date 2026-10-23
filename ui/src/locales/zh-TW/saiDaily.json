@@ -106,7 +106,11 @@
         "energy_by_weekday": "你在{{weekday}}的精力平均最高：{{n}} 次回顧平均 {{average}} 分。全部 {{total}} 次回顧平均 {{overall}} 分。"
       }
     },
-    "editedBadge": "你改寫過"
+    "editedBadge": "你改寫過",
+    "makeCase": "把這篇變成案例",
+    "caseAdded": "已加入為案例",
+    "caseExisting": "已經是案例",
+    "caseNote": "案例是 Sai 可以學習的一次經驗。只有你要求時，Sai 才會做一個。"
   },
   "error": {
     "conflict": "今天的計畫在別處改過了。Sai 顯示最新版本。",

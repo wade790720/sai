@@ -57,9 +57,17 @@
     "detail": "Details",
     "hideDetail": "Hide details",
     "highlights_one": "Used {{count}} of your highlights",
-    "highlights_other": "Used {{count}} of your highlights"
+    "highlights_other": "Used {{count}} of your highlights",
+    "skill_one": "Used skill: {{names}}",
+    "skill_other": "Used skills: {{names}}"
   },
   "error": {
     "unreachable": "Sai can't be reached right now."
+  },
+  "feedback": {
+    "label": "Was this answer useful?",
+    "useful": "Useful",
+    "notUseful": "Not useful",
+    "error": "Sai could not record that. Try again."
   }
 }

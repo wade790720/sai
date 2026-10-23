@@ -219,6 +219,18 @@
 }
 .sn-chat-used-list .is-failed { color: var(--sai-muted); }
 .sn-chat-used .sai-why__body { flex-basis: 100%; }
+/* M6b: skills keep their own calm color (--cs, the orbit's Skills color); amber stays for highlights. */
+.sn-chat-used-toggle.is-skill, .sn-chat-used-toggle.is-skill:hover { color: var(--cs); }
+.sn-chat-used-list.is-skill { border-left-color: color-mix(in srgb, var(--cs) 55%, transparent); }
+.sn-chat-used-list.is-skill button { all: unset; cursor: pointer; font-family: var(--sn-mono); font-size: 12px; color: var(--sai-text); }
+.sn-chat-used-list.is-skill button:hover, .sn-chat-used-list.is-skill button:focus-visible { text-decoration: underline; }
+/* Useful / Not useful: quiet until chosen; the chosen one stays marked. */
+.sn-chat-fb { display: inline-flex; gap: 2px; }
+.sn-chat-fb button { min-height: 28px; padding: 0 9px; border: 1px solid transparent; border-radius: 999px; background: none; font-size: 12px; color: var(--sai-muted); cursor: pointer; }
+.sn-chat-fb button:hover:not(:disabled) { color: var(--sai-text); border-color: var(--sai-hairline-strong); }
+.sn-chat-fb button[aria-pressed='true'] { color: var(--sai-text); border-color: var(--sai-hairline-strong); background: rgba(255, 255, 255, 0.05); }
+.sn-chat-fb button[aria-pressed='true']::before { content: '\2713\00a0' / ''; }
+.sn-chat-fb button:focus-visible { outline: 2px solid var(--sai-sem-knowledge); outline-offset: 2px; }
 
 .sn-chat-phase { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--sai-muted); }
 .sn-chat-phase-dot {

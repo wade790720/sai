@@ -37,6 +37,8 @@ data/highlights/**
 data/daily/**
 # ADR-067: captured transcripts and the capture pairing are private data.
 data/capture/**
+# ADR-068: installed and grown skills are the person's data.
+data/skills/**
 data/knowledge/staging/**
 # Fetched connector content — the person's own material from Notion etc.
 data/connectors/**

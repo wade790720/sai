@@ -9,7 +9,8 @@
     "search": "Search",
     "settings": "Settings",
     "growth": "Growth",
-    "video": "Video"
+    "video": "Video",
+    "skills": "Skills"
   },
   "common": {
     "close": "Close"
@@ -29,7 +30,10 @@
     "openChats": "Open chats",
     "expand": "Expand",
     "collapse": "Collapse",
-    "openGrowth": "Open Growth"
+    "openGrowth": "Open Growth",
+    "openSkills": "Open Skills",
+    "pending_one": "{{count}} skill waiting for your review",
+    "pending_other": "{{count}} skills waiting for your review"
   },
   "parts": {
     "knowledge": "Knowledge",
@@ -43,7 +47,10 @@
     "highlights_other": "Your highlights · {{count}}",
     "reflections": "Review reflections",
     "runOutcomes": "Reply outcomes",
-    "patterns": "Patterns"
+    "patterns": "Patterns",
+    "skillsOn": "On",
+    "skillsPending": "Waiting for review",
+    "skillsOff": "Off"
   },
   "what": {
     "knowledge": "What you recorded and filed, traced back to where you learned it.",
@@ -51,7 +58,7 @@
     "memory": "What Sai knows about you: how you work, what you like, what you want.",
     "experience": "What happened when you acted. Outcomes become lessons over time.",
     "projects": "Where your knowledge is applied.",
-    "skills": "Repeatable procedures Sai can run for you, after you approve them."
+    "skills": "Guidance Sai follows when it fits your request. You install each one. Sai never runs scripts."
   },
   "empty": {
     "knowledge": "No knowledge yet. It grows from what you keep.",
@@ -59,7 +66,7 @@
     "memory": "Sai does not know anything about you yet. Tell it in a chat or in Settings.",
     "experience": "No outcomes yet.",
     "projects": "No projects yet.",
-    "skills": "No skills yet."
+    "skills": "No skills yet. Add one on the Skills page."
   },
   "kind": {
     "CONCEPT": "Concepts",

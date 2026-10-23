@@ -57,9 +57,17 @@
     "detail": "詳細",
     "hideDetail": "收起詳細",
     "highlights_one": "用了你 {{count}} 個重點",
-    "highlights_other": "用了你 {{count}} 個重點"
+    "highlights_other": "用了你 {{count}} 個重點",
+    "skill_one": "用了技能：{{names}}",
+    "skill_other": "用了技能：{{names}}"
   },
   "error": {
     "unreachable": "現在連不上 Sai。"
+  },
+  "feedback": {
+    "label": "這個回答有用嗎？",
+    "useful": "有用",
+    "notUseful": "沒用",
+    "error": "Sai 無法記下。請再試一次。"
   }
 }

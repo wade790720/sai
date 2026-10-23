@@ -17,6 +17,7 @@ import { FirstRun, needsFirstRun } from './onboarding/FirstRun'
 import { StartupGate } from './onboarding/StartupGate'
 import { ProfileView } from './profile/ProfileView'
 import { SettingsView } from './settings/SettingsView'
+import { SkillsView } from './skills/SkillsView'
 import { Dock, type NextMode } from './shell/Dock'
 import { HomeComposer } from './shell/HomeComposer'
 import { HomeOrbit } from './shell/HomeOrbit'
@@ -67,6 +68,12 @@ function HomeNextPage() {
   const [leaving, setLeaving] = useState<{ x: number; y: number } | null>(null)
   const [morphFrom, setMorphFrom] = useState<{ x: number; y: number } | null>(null)
   const [knowledgeCrumbs, setKnowledgeCrumbs] = useState<Crumb[]>([])
+  // What the Skills page opens on: one skill (a "Used skill" link), or a draft grown from a Pattern.
+  const [skillsTarget, setSkillsTarget] = useState<{ skill?: string; grow?: string; n: number }>({ n: 0 })
+  const openSkills = useCallback((target: { skill?: string; grow?: string } = {}) => {
+    setSkillsTarget((p) => ({ ...target, n: p.n + 1 }))
+    setMode('skills')
+  }, [])
 
   const coreState: SaiCoreState = conv.reasoning && conv.phase !== -2 ? 'reasoning' : 'idle'
 
@@ -90,6 +97,18 @@ function HomeNextPage() {
     setParams({}, { replace: true })
     void conv.openThread(linkedThread).then((ok) => ok && setMode('chat'))
   }, [linkedThread, conv, setParams])
+
+  // The "Used skill" line opens a skill through ?skill=<id>, in any mode.
+  // Opened during render (as ?video=); the effect only drops the parameter so a reload does not reopen it.
+  const linkedSkill = params.get('skill')
+  const [seenSkill, setSeenSkill] = useState<string | null>(null)
+  if (linkedSkill !== seenSkill) {
+    setSeenSkill(linkedSkill)
+    if (linkedSkill) openSkills({ skill: linkedSkill })
+  }
+  useEffect(() => {
+    if (linkedSkill) setParams((p) => { p.delete('skill'); return p }, { replace: true })
+  }, [linkedSkill, setParams])
 
   // "Open at source" and the recall line: the thread first (unless it is already open), then the chat view.
   const openThreadForHighlight = useCallback(async (id: string) => {
@@ -147,7 +166,7 @@ function HomeNextPage() {
   // A crumb without its own action goes Home.
   const home = { label: t('nav.home') }
   const crumbs: (Omit<Crumb, 'act'> & { act?: Crumb['act'] })[] = mode === 'knowledge' ? [home, ...knowledgeCrumbs]
-    : [home, ...(mode === 'chat' ? [{ label: t('nav.chat') }] : mode === 'settings' ? [{ label: t('nav.settings') }] : mode === 'profile' ? [{ label: t('nav.profile') }] : mode === 'growth' ? [{ label: t('nav.growth') }] : mode === 'video' ? [{ label: t('nav.video') }] : [])]
+    : [home, ...(mode === 'chat' ? [{ label: t('nav.chat') }] : mode === 'settings' ? [{ label: t('nav.settings') }] : mode === 'profile' ? [{ label: t('nav.profile') }] : mode === 'growth' ? [{ label: t('nav.growth') }] : mode === 'skills' ? [{ label: t('nav.skills') }] : mode === 'video' ? [{ label: t('nav.video') }] : [])]
 
   return (
     <HighlightProvider openThread={openThreadForHighlight}>
@@ -157,7 +176,7 @@ function HomeNextPage() {
           <LinkedHighlight mode={mode} />
           {mode === 'home' && (
             <>
-              <HomeOrbit coreState={coreState} attentive={focused} onOpenChat={() => setMode('chat')} onOpenKnowledge={openKnowledge} onOpenGrowth={() => onMode('growth')} />
+              <HomeOrbit coreState={coreState} attentive={focused} onOpenChat={() => setMode('chat')} onOpenKnowledge={openKnowledge} onOpenGrowth={() => onMode('growth')} onOpenSkills={() => openSkills()} />
               <HomeComposer onSend={askFromHome} onFocusChange={setFocused} disabled={conv.reasoning} />
               <DailyIsland onProfile={() => onMode('profile')} />
             </>
@@ -165,7 +184,8 @@ function HomeNextPage() {
           {mode === 'knowledge' && <KnowledgeView coreState={coreState} morphFrom={morphFrom} onHome={goHome} onCrumbs={setKnowledgeCrumbs} />}
           {mode === 'chat' && <ChatView conv={conv} onComposerFocusChange={setFocused} />}
           {mode === 'profile' && <ProfileView onGrowth={() => onMode('growth')} />}
-          {mode === 'growth' && <GrowthView />}
+          {mode === 'growth' && <GrowthView onOpenSkills={() => openSkills()} onGrowSkill={(pattern) => openSkills({ grow: pattern })} />}
+          {mode === 'skills' && <SkillsView key={skillsTarget.n} initialSkill={skillsTarget.skill} growFrom={skillsTarget.grow} />}
           {mode === 'video' && videoOk && <VideoView key={videoId} videoId={videoId} t={parseT(params.get('t'))} />}
           {mode === 'settings' && <SettingsView onReplayFirstRun={() => setFirstRun(true)} />}
 

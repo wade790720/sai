@@ -13,6 +13,7 @@ from sai.runtime.citations import build_citation_catalog, format_knowledge_for_p
 from sai.runtime.knowledge_retriever import KnowledgeRetriever, RetrievedKnowledgeItem
 from sai.runtime.candidate_recall import RecalledCandidate, format_candidates
 from sai.runtime import excerpts as excerpts_mod
+from sai.runtime import skills as skills_mod
 from sai.runtime.learning import LearnedMemoryItem, retrieve_learned_experience
 from sai.runtime.memory import MemoryStore
 from sai.runtime.personal_context import DEFAULT_WORKSPACE_ID, PersonalContextStore, select_relevant_context
@@ -236,6 +237,8 @@ class AssembledContext:
     candidates_used: list[dict] = field(default_factory=list)
     #: ADR-064: the highlights recall put into this prompt, cited or not.
     excerpts_used: list[dict] = field(default_factory=list)
+    #: ADR-068: skills whose body was loaded into this prompt - [{skill_id, name}].
+    skills_used: list[dict] = field(default_factory=list)
     #: RUNTIME-CHAT-002 — safe summaries of links read this turn (no text).
     read_sources: list[dict] = field(default_factory=list)
     #: RUNTIME-CHAT-003B — receipts of attachments this turn (no text).
@@ -262,6 +265,7 @@ class ContextAssembler:
         workspace_id: str = DEFAULT_WORKSPACE_ID,
         growth: Optional[Any] = None,
         excerpts: Optional[Any] = None,
+        skills: Optional[Any] = None,
     ) -> None:
         self.identity = identity or SaiIdentity.load()
         self.max_recent_turns = max_recent_turns
@@ -281,6 +285,8 @@ class ContextAssembler:
         self.growth = growth
         # SAI-V4-PRODUCTION-M2: the person's highlights (ExcerptStore) or None.
         self.excerpts = excerpts
+        # SAI-V4-PRODUCTION-M6b: the person's Skills (SkillStore) or None.
+        self.skills = skills
 
     def _system_prompt(self, *, has_retrieved_sources: bool = False, read_now: bool = False,
                        files: bool = False) -> str:
@@ -535,6 +541,15 @@ class ContextAssembler:
                 blocks.append(hl_block)
                 citation_catalog += hl_entries
 
+        # ADR-068: ENABLED skills' names always, at most 2 bodies on a match.
+        # Prompt only: never knowledge_basis, never growth material, never run.
+        loaded_skills: list = []
+        if self.skills is not None:
+            listed, loaded_skills = skills_mod.select_for_prompt(self.skills.enabled(self.workspace_id), request.input)
+            skill_block = skills_mod.format_prompt_block(listed, loaded_skills)
+            if skill_block:
+                blocks.append(skill_block)
+
         blocks.append(f"USER: {request.input}")
         prompt = "\n\n".join(blocks)
         return AssembledContext(
@@ -601,6 +616,7 @@ class ContextAssembler:
             candidates_used=[i.to_ref() for i in candidate_items],
             excerpts_used=[{"excerpt_id": e.id, **excerpts_mod.source_fields(e), "quote_origin": e.quote_origin}
                            for e in hl_items],
+            skills_used=[{"skill_id": sk.id, "name": sk.name} for sk in loaded_skills],
             read_sources=[s.summary() for s in read_sources],
             attachment_reads=[r.summary() for r in file_reads],
         )

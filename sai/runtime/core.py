@@ -44,6 +44,8 @@ from sai.runtime.capture import CaptureStore
 from sai.runtime.excerpts import ExcerptError, ExcerptStore
 from sai.runtime import daily as daily_mod
 from sai.runtime.daily import DailyStore
+from sai.runtime import skills as skills_mod
+from sai.runtime.skills import SkillError, SkillStore
 from sai.runtime.outcome import ORIGIN_DAILY_REVIEW, OutcomeRecord, OutcomeStore, OutcomeType
 from sai.runtime.personal_context import DEFAULT_WORKSPACE_ID, PersonalContextStore
 from sai.runtime.proposal import ProposalStore
@@ -120,6 +122,8 @@ def _claim_source(rec: dict, cite: Any) -> Optional[dict]:
 
 #: ADR-065: serialises check-then-create of Daily Sync observations.
 _INFERENCE_LOCK = threading.Lock()
+#: ADR-068 N4: serialises check-then-create of a review's Case.
+_REVIEW_CASE_LOCK = threading.Lock()
 
 
 class SaiCore:
@@ -176,6 +180,8 @@ class SaiCore:
         persist_capture: bool = False,
         daily: Optional[DailyStore] = None,
         persist_daily: bool = False,
+        skills: Optional[SkillStore] = None,
+        persist_skills: bool = False,
         workspace_id: str = DEFAULT_WORKSPACE_ID,
     ) -> None:
         if development_mode is None:
@@ -320,6 +326,8 @@ class SaiCore:
         self.capture = capture if capture is not None else CaptureStore(persist=persist_capture)
         # SAI-V4-PRODUCTION-M4 (ADR-065): Daily Sync plans and reviews.
         self.daily = daily if daily is not None else DailyStore(persist=persist_daily)
+        # SAI-V4-PRODUCTION-M6b (ADR-068): the person's Skills (instruction-only).
+        self.skills = skills if skills is not None else SkillStore(persist=persist_skills)
         self.assembler = assembler or ContextAssembler(
             personal_context=self.personal_context,
             knowledge_retriever=KnowledgeRetriever(self.knowledge),
@@ -327,6 +335,7 @@ class SaiCore:
             workspace_id=self.workspace_id,
             growth=self.growth,
             excerpts=self.excerpts,
+            skills=self.skills,
         )
         # RUNTIME-CHAT-002: Read-Now. Off under prefer_mock (the test
         # default) so no test ever touches the network by accident; the live
@@ -511,6 +520,7 @@ class SaiCore:
             run.memory_used = list(assembled.memory_used)
             run.candidates_used = list(assembled.candidates_used)
             run.excerpts_used = list(assembled.excerpts_used)
+            run.skills_used = list(getattr(assembled, "skills_used", None) or [])
             if research is not None:
                 self._research_ledger(research, run, assembled, read_sources)
             self._emit_event(
@@ -1802,6 +1812,7 @@ class SaiCore:
                     "memory_used": run.memory_used,
                     "candidates_used": run.candidates_used,
                     "excerpts_used": run.excerpts_used,
+                    "skills_used": run.skills_used,
                     "citations": citations,
                     "read_sources": run.read_sources,
                     "attachment_reads": run.attachment_reads,
@@ -2248,6 +2259,7 @@ class SaiCore:
                     "citations": list(response.metadata.get("citations") or []),
                     "candidates_used": list(response.metadata.get("candidates_used") or []),
                     "excerpts_used": list(response.metadata.get("excerpts_used") or []),
+                    "skills_used": list(response.metadata.get("skills_used") or []),
                     # RUNTIME-CHAT-002: what was (or could not be) read, so the
                     # message keeps its read receipt after a reload.
                     "read_sources": list(response.metadata.get("read_sources") or []),
@@ -2344,6 +2356,7 @@ class SaiCore:
             "citations": list(md.get("citations") or []),
             "candidates_used": list(md.get("candidates_used") or []),
             "excerpts_used": list(md.get("excerpts_used") or []),
+            "skills_used": list(md.get("skills_used") or []),
             "read_sources": list(md.get("read_sources") or []),
             "attachment_reads": list(md.get("attachment_reads") or []),
             **({"research": md["research"]} if md.get("research") else {}),
@@ -2786,6 +2799,112 @@ class SaiCore:
             today=today, days=days, offset_minutes=offset_minutes, plans=self.daily.list_plans(self.workspace_id),
             reviews=self.daily.list_reviews(self.workspace_id),
             capture_times=[e.created_at for e in self.excerpts.list(workspace_id=self.workspace_id, limit=100_000)])
+
+    # --- SAI-V4-PRODUCTION-M6b: growth loop (ADR-068) -----------------------
+
+    def memory_list(self, *, kind: Optional[str], status: Optional[str], limit: int) -> list[dict[str, Any]]:
+        """N1: read-only, this Workspace, newest first, bounded content."""
+        kinds = [kind] if kind else [k.value for k in learning.MemoryRecordKind]
+        rows = [r for k in kinds for r in self.memory.list_by_kind(k, workspace_id=self.workspace_id, limit=100_000)]
+        if status:
+            rows = [r for r in rows if r.status.upper() == status.upper()]
+        rows.sort(key=lambda r: r.created_at, reverse=True)
+        out = []
+        for r in rows[:limit]:
+            evidence = (r.metadata or {}).get("evidence_case_ids")
+            out.append({"id": r.id, "kind": r.kind, "status": r.status, "title": r.title[:200],
+                        "content": learning._truncate(r.content, 1000), "source_run_ids": list(r.source_run_ids),
+                        "independence_keys": learning.independence_keys(r),
+                        "evidence_count": len(evidence) if isinstance(evidence, list) else 1,
+                        "created_at": r.created_at})
+        return out
+
+    def daily_review_case(self, day: str) -> dict[str, Any]:
+        """N4: the person turns that day's review into one CASE. Idempotent per review revision."""
+        daily_mod.parse_date(day)
+        review = self.daily.get_review(self.workspace_id, day)
+        if review is None:
+            raise daily_mod.DailyError("review_not_found", 404)
+        if not (review.learned or review.blocked or review.done):
+            raise daily_mod.DailyError("review_has_no_content")
+        with _REVIEW_CASE_LOCK:
+            case = learning.review_case(self.memory, review)
+            if case is not None:
+                return {"case": case.to_safe_dict(), "created": False, "pattern_id": None}
+            made = learning.generate_case_from_review(review=review, memory=self.memory)
+        return {"case": made["case"].to_safe_dict(), "created": True, "pattern_id": made["pattern_id"]}
+
+    def north_star(self) -> dict[str, Any]:
+        """Counts only, over this Workspace's ACTIVE highlights."""
+        from datetime import datetime as _dt, timedelta as _td, timezone as _tz
+
+        active = {e.id: e for e in self.excerpts.list(workspace_id=self.workspace_id, limit=1_000_000)}
+        recalled: set[str] = set()
+        decided: set[str] = set()
+        for m in self.conversations.all_messages(self.workspace_id):
+            if str(m.role).upper() != MessageRole.ASSISTANT.value:
+                continue
+            ids = {u.get("excerpt_id") for u in (m.metadata or {}).get("excerpts_used") or []
+                   if isinstance(u, dict)} & active.keys()
+            if not ids:
+                continue
+            recalled |= ids
+            latest = self.outcomes.get_latest_for_run(m.run_id, workspace_id=self.workspace_id) if m.run_id else None
+            if latest is not None and latest.outcome_type == "ACCEPTED":
+                decided |= ids
+        cutoff = (_dt.now(_tz.utc) - _td(days=60)).isoformat(timespec="seconds")
+        stale = [e for i, e in active.items() if i not in recalled and e.created_at < cutoff]
+        return {"recalled": len(recalled), "used_in_decision": len(decided), "not_recalled_60d": len(stale)}
+
+    # --- SAI-V4-PRODUCTION-M6b: Skills (ADR-068) ---------------------------
+
+    def _confirmed_pattern(self, pattern_id: Any) -> Any:
+        rec = self.memory.get(pattern_id) if isinstance(pattern_id, str) else None
+        if rec is None or rec.kind != "PATTERN" or not self._owns(rec.workspace_id):
+            raise SkillError("pattern_not_found", 404)
+        if rec.status != learning.CONFIRMED_STATUS:
+            raise SkillError("pattern_not_confirmed", 409)
+        return rec
+
+    def skill_draft(self, pattern_id: Any) -> dict[str, Any]:
+        """A SKILL.md draft from a CONFIRMED Pattern and its Cases; writes nothing, no model call."""
+        pattern = self._confirmed_pattern(pattern_id)
+        cases = [c for c in (self.memory.get(i) for i in (pattern.metadata or {}).get("evidence_case_ids") or [])
+                 if c is not None and c.kind == "CASE" and self._owns(c.workspace_id)]
+        return {"skill_md": skills_mod.draft_from_pattern(pattern, cases),
+                "source": {"kind": "GROWN", "pattern_id": pattern.id}}
+
+    def skill_import(self, data: dict[str, Any]) -> Any:
+        import base64
+        import binascii
+
+        raw = data.get("zip_base64")
+        if not isinstance(raw, str) or not raw:
+            raise SkillError("zip_base64_required")
+        if len(raw) > skills_mod.MAX_PACKAGE_BYTES * 4 // 3 + 8:
+            raise SkillError("package_too_large", 413)
+        try:
+            blob = base64.b64decode(raw, validate=True)
+        except (binascii.Error, ValueError):
+            raise SkillError("invalid_base64") from None
+        return self.skills.save(self.workspace_id, skills_mod.read_package(blob), {"kind": "INSTALLED"},
+                                replaces=data.get("replaces"))
+
+    def skill_create(self, data: dict[str, Any]) -> Any:
+        source = data.get("source")
+        if not isinstance(source, dict) or source.get("kind") != "GROWN":
+            raise SkillError("invalid_source")
+        pattern = self._confirmed_pattern(source.get("pattern_id"))
+        text = data.get("skill_md")
+        if not isinstance(text, str):
+            raise SkillError("skill_md_must_be_text")
+        return self.skills.save(self.workspace_id, {"SKILL.md": text.encode("utf-8")},
+                                {"kind": "GROWN", "pattern_id": pattern.id}, replaces=data.get("replaces"))
+
+    def skill_trial(self, skill_id: str) -> list[dict[str, Any]]:
+        sk = self.skills.get(skill_id, self.workspace_id)
+        return skills_mod.trial_cases(sk, self.memory.list_by_kind("CASE", workspace_id=self.workspace_id,
+                                                                    limit=100_000))
 
     # --- PHASE2: cognitive surfaces for the UI ----------------------------
 

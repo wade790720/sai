@@ -962,5 +962,16 @@
     "context": "Decision G approved as the full version (video transcript sidebar + web highlighting) and G2 (in-Sai video page) approved by the Owner on 2026-10-24, so the person can stay in Sai and return to the exact second. Principle: borrow, do not build readers; store only short quotes and anchors.",
     "decision": "(1) Pairing by a one-time code shown in Settings; a per-Workspace capture token (hashed server-side, revocable) plus the paired chrome-extension origin is required on capture routes and grants nothing else. (2) MV3 with host permission for youtube.com/watch only; other pages only via activeTab after a person action; loopback runtime only; no remote code or analytics. (3) Excerpt anchors gain video (youtube:<id> + seconds, quote_origin TRANSCRIPT) and web (redacted url + TextQuoteSelector, quote_origin WEB_PAGE); quotes stay ≤500 chars and are never Evidence. (4) A timed transcript is stored only when the person sends it, authority UNOFFICIAL, not ingested into Knowledge. (5) The in-Sai video page embeds the official player from youtube-nocookie.com, shows the transcript panel and highlights, seeks on click, and falls back to youtube.com with &t= when embedding is refused.",
     "consequences": "SPEC 0.8 adds `capture_surface` and amends excerpt anchors/quote_origin. Opening the video page connects to YouTube (disclosed in Settings). PDF/Word, other browsers and store publishing are later steps."
+  },
+  {
+    "id": "ADR-068",
+    "title": "Skills are Claude-compatible SKILL.md packages (installed or grown, instruction-only in phase 1); the growth loop opens with a memory list, reply feedback, person-made review Cases and a manual Self Review",
+    "status": "accepted",
+    "date": "2026-10-24",
+    "spec_version": "0.9",
+    "area": "learning",
+    "context": "M6a found the Outcome -> Case -> Pattern -> Skill path broken in the UI. The Owner approved N1, N2, N3-prime, N4 and N5 on 2026-10-24 and wants Skills like Claude skills: installable, Claude-compatible, with grown skills made the way skill-creator works, and no script execution in phase 1. Charter sections 8 and 13 (learning semantics) apply.",
+    "decision": "(N1) Read-only GET /v1/memory list. (N2) Reply feedback via the existing run Outcome route. (N3-prime) Skill = SKILL.md package (frontmatter name/description + body + reference files), sources INSTALLED and GROWN; import/export in the Claude layout; PENDING_REVIEW until the person installs; enable/disable/delete; progressive loading (descriptions always, at most 2 bodies on a deterministic match); skills_used shown under answers; scripts stored inert and never run. (N4) Amends ADR-065 (2): a review becomes a CASE only by the person's explicit action, independence by date; a REFLECTION Outcome alone still never enters learning. (N5) Manual Self Review button. North-star counts are derived locally.",
+    "consequences": "SPEC 0.9 adds growth_loop and skills. Skill text is untrusted guidance that cannot change permissions, consent, keys, settings or Knowledge. Running scripts, loading reference files, a marketplace and automatic skill generation are out of scope."
   }
 ]

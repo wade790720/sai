@@ -1485,3 +1485,142 @@ export async function runtimeSetProposalStatus(id: string, status: 'APPROVED' | 
   })
   return data.item
 }
+
+// --- Growth loop and Skills (SAI-V4-PRODUCTION-M6b, ADR-068) -----------------
+
+export type MemoryKind = 'CASE' | 'PATTERN' | 'PROCEDURE'
+/** CASE stays OBSERVED; PATTERN and PROCEDURE are CANDIDATE until the person confirms or rejects them. */
+export type MemoryItem = {
+  id: string
+  kind: MemoryKind
+  status: 'OBSERVED' | 'CANDIDATE' | 'CONFIRMED' | 'REJECTED'
+  title: string
+  content: string
+  source_run_ids: string[]
+  independence_keys: string[]
+  evidence_count: number
+  created_at: string
+}
+export type NorthStar = { recalled: number; used_in_decision: number; not_recalled_60d: number }
+export type SkillStatus = 'PENDING_REVIEW' | 'ENABLED' | 'DISABLED'
+export type SkillSource = { kind: 'INSTALLED' | 'GROWN'; pattern_id?: string }
+export type SkillSummary = {
+  id: string
+  name: string
+  description: string
+  status: SkillStatus
+  source: SkillSource
+  has_scripts: boolean
+  file_count: number
+  revision: number
+  created_at: string
+  updated_at: string
+}
+export type SkillView = SkillSummary & {
+  skill_md: string
+  frontmatter: Record<string, unknown>
+  files: { path: string; size: number; script: boolean }[]
+  scripts_note: string | null
+}
+export type SkillTrialCase = { id: string; title: string; content: string; created_at: string; shared_tokens: number }
+
+/** Newest first. Read-only. */
+export async function runtimeMemory(kind?: MemoryKind, limit = 100): Promise<MemoryItem[]> {
+  const q = new URLSearchParams({ limit: String(limit), ...(kind ? { kind } : {}) })
+  const data = await fetchJson<{ ok: boolean; items: MemoryItem[] }>(`/v1/memory?${q}`)
+  return data.items || []
+}
+
+/** PATTERN / PROCEDURE only: the person's decision. */
+export async function runtimeSetMemoryStatus(id: string, status: 'CONFIRMED' | 'REJECTED'): Promise<void> {
+  await fetchJson(`/v1/memory/${encodeURIComponent(id)}`, { method: 'PATCH', body: JSON.stringify({ status }) })
+}
+
+/** The latest Outcome of a run, or null when it has none. */
+export async function runtimeRunOutcome(runId: string): Promise<GrowthOutcome | null> {
+  try {
+    return (await fetchJson<{ ok: boolean; outcome: GrowthOutcome }>(`/v1/runs/${encodeURIComponent(runId)}/outcome`)).outcome
+  } catch (err) {
+    if (err instanceof RuntimeHttpError && err.status === 404) return null
+    throw err
+  }
+}
+
+/** N2: "Useful" / "Not useful" on an answer, confirmed by the person. */
+export async function runtimeRecordFeedback(runId: string, useful: boolean): Promise<GrowthOutcome> {
+  const data = await fetchJson<{ ok: boolean; outcome: GrowthOutcome }>(`/v1/runs/${encodeURIComponent(runId)}/outcome`, {
+    method: 'POST',
+    body: JSON.stringify({ outcome_type: useful ? 'ACCEPTED' : 'REJECTED', user_confirmed: true }),
+  })
+  return data.outcome
+}
+
+/** N5: a Self Review over recent RUN outcomes. It can only write a proposal. */
+export async function runtimeSelfReview(outcomeIds: string[]): Promise<{ proposal: AdjustmentProposal | null }> {
+  const data = await fetchJson<{ ok: boolean; proposal: AdjustmentProposal | null }>('/v1/reviews', {
+    method: 'POST',
+    body: JSON.stringify({ outcome_ids: outcomeIds }),
+  })
+  return { proposal: data.proposal ?? null }
+}
+
+export async function runtimeNorthStar(): Promise<NorthStar> {
+  const d = await fetchJson<{ ok: boolean } & NorthStar>('/v1/metrics/north-star')
+  return { recalled: d.recalled, used_in_decision: d.used_in_decision, not_recalled_60d: d.not_recalled_60d }
+}
+
+/** N4: the person turns a saved review into one Case. Idempotent: `created` is false when it already was one. */
+export async function runtimeReviewCase(date: string): Promise<{ created: boolean }> {
+  const data = await fetchJson<{ ok: boolean; created: boolean }>(`${dayPath(date)}/review/case`, { method: 'POST', body: '{}' })
+  return { created: Boolean(data.created) }
+}
+
+const skillPath = (id: string) => `/v1/skills/${encodeURIComponent(id)}`
+
+export async function runtimeSkills(): Promise<SkillSummary[]> {
+  return (await fetchJson<{ ok: boolean; skills: SkillSummary[] }>('/v1/skills')).skills || []
+}
+
+export async function runtimeSkill(id: string): Promise<SkillView> {
+  return (await fetchJson<{ ok: boolean; skill: SkillView }>(skillPath(id))).skill
+}
+
+/** Stores the package as PENDING_REVIEW; nothing is installed. */
+export async function runtimeImportSkill(zipBase64: string): Promise<SkillView> {
+  return (await fetchJson<{ ok: boolean; skill: SkillView }>('/v1/skills/import', { method: 'POST', body: JSON.stringify({ zip_base64: zipBase64 }) })).skill
+}
+
+/** Writes nothing: a SKILL.md draft from a CONFIRMED Pattern. */
+export async function runtimeDraftSkill(patternId: string): Promise<string> {
+  return (await fetchJson<{ ok: boolean; skill_md: string }>('/v1/skills/draft', { method: 'POST', body: JSON.stringify({ pattern_id: patternId }) })).skill_md
+}
+
+/** A grown skill (or a new revision of one) as PENDING_REVIEW. */
+export async function runtimeSaveGrownSkill(skillMd: string, patternId: string, replaces?: string): Promise<SkillView> {
+  const body = { skill_md: skillMd, source: { kind: 'GROWN', pattern_id: patternId }, ...(replaces ? { replaces } : {}) }
+  return (await fetchJson<{ ok: boolean; skill: SkillView }>('/v1/skills', { method: 'POST', body: JSON.stringify(body) })).skill
+}
+
+export async function runtimeInstallSkill(id: string): Promise<SkillView> {
+  return (await fetchJson<{ ok: boolean; skill: SkillView }>(`${skillPath(id)}/install`, { method: 'POST', body: '{}' })).skill
+}
+
+export async function runtimeSetSkillEnabled(id: string, enabled: boolean): Promise<SkillView> {
+  return (await fetchJson<{ ok: boolean; skill: SkillView }>(skillPath(id), { method: 'PATCH', body: JSON.stringify({ enabled }) })).skill
+}
+
+export async function runtimeDeleteSkill(id: string): Promise<void> {
+  await fetchJson(skillPath(id), { method: 'DELETE' })
+}
+
+export async function runtimeSkillTrial(id: string): Promise<SkillTrialCase[]> {
+  return (await fetchJson<{ ok: boolean; cases: SkillTrialCase[] }>(`${skillPath(id)}/trial`)).cases || []
+}
+
+/** The Claude-layout zip, as bytes. */
+export async function runtimeExportSkill(id: string): Promise<Blob> {
+  const res = await fetch(`${BASE}${skillPath(id)}/export`)
+  noteRuntimeReachable()
+  if (!res.ok) throw await httpError(res)
+  return res.blob()
+}

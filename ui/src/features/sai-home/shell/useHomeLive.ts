@@ -5,6 +5,7 @@ import {
   runtimeListThreads,
   runtimeOutcomes,
   runtimeProviders,
+  runtimeSkills,
   runtimeUniverse,
   runtimeWorldGraph,
   type ConversationThread,
@@ -12,6 +13,7 @@ import {
   type KnowledgeCandidate,
   type RuntimeEvent,
   type SelfItemView,
+  type SkillSummary,
 } from '../../../lib/runtimeApi'
 import { currentOutcomes } from '../growth/model'
 
@@ -31,6 +33,8 @@ export interface HomeLive {
   /** Experience (M6a): current Outcomes, and non-rejected Pattern records from /v1/home `recent_learning`. */
   outcomes: { runs: GrowthOutcome[]; reflections: GrowthOutcome[] }
   patterns: number
+  /** Skills (M6b): every skill that is not deleted. */
+  skills: SkillSummary[]
 }
 
 const EVENT_TEXT: Record<string, { key: string; part: PartId }> = {
@@ -67,7 +71,7 @@ const POLL_MS = 15000
  * own startup gate, and a part with no data shows its empty state.
  */
 export function useHomeLive(): HomeLive {
-  const [live, setLive] = useState<HomeLive>({ knowledge: [], threads: [], selfItems: [], events: [], pulses: [], model: null, outcomes: { runs: [], reflections: [] }, patterns: 0 })
+  const [live, setLive] = useState<HomeLive>({ knowledge: [], threads: [], selfItems: [], events: [], pulses: [], model: null, outcomes: { runs: [], reflections: [] }, patterns: 0, skills: [] })
   const seen = useRef<Set<string> | null>(null)
 
   const loadCounts = useCallback(() => {
@@ -80,6 +84,7 @@ export function useHomeLive(): HomeLive {
     // shortcut: the newest 100 Outcomes only; page through when Experience shows exact totals.
     void runtimeOutcomes(100).then((o) => setLive((l) => ({ ...l, outcomes: currentOutcomes(o) }))).catch(() => undefined)
     void runtimeHomeState().then((h) => setLive((l) => ({ ...l, patterns: Number(h.recent_learning) || 0 }))).catch(() => undefined)
+    void runtimeSkills().then((skills) => setLive((l) => ({ ...l, skills }))).catch(() => undefined)
   }, [])
 
   useEffect(() => {
