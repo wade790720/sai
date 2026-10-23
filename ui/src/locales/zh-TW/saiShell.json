@@ -127,5 +127,15 @@
     "hintSearch": "搜尋",
     "hintHide": "隱藏",
     "summon": "問 Sai"
+  },
+  "guesses": {
+    "label_one": "Sai 猜的 · {{count}}",
+    "label_other": "Sai 猜的 · {{count}}",
+    "what": "這些是 Sai 從你的對話中注意到的。真的就確認。你確認之前，Sai 不會使用這些猜測。",
+    "whereProjects": "專案從哪裡來：你在對話或設定裡告訴 Sai，或 Sai 從你的對話中注意到。這裡只顯示你告訴過 Sai 或已確認的專案。",
+    "confirm": "確認",
+    "notProject": "不是專案",
+    "notTrue": "不對",
+    "failed": "無法儲存你的回答。請確認 Sai 正在執行，然後再試一次。"
   }
 }

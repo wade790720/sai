@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   runtimeEvents,
   runtimeHomeState,
@@ -64,13 +64,23 @@ export function isKnowledge(c: KnowledgeCandidate): boolean {
   return !title.startsWith('reinforced:') && !title.startsWith('challenged:')
 }
 
+/**
+ * A Self item the person stands behind: declared by them, or a guess they confirmed
+ * and whose confirmation still holds. Everything else is still Sai's guess.
+ */
+export const isSettled = (s: SelfItemView) => s.lifecycle === 'CONFIRMED' && !s.needs_reconfirmation
+
+export function splitSelf(items: SelfItemView[]): { settled: SelfItemView[]; guesses: SelfItemView[] } {
+  return { settled: items.filter(isSettled), guesses: items.filter((s) => !isSettled(s)) }
+}
+
 const POLL_MS = 15000
 
 /**
  * Real runtime data for the orbit. Every failure is silent: the page has its
  * own startup gate, and a part with no data shows its empty state.
  */
-export function useHomeLive(): HomeLive {
+export function useHomeLive(): HomeLive & { reload: () => void } {
   const [live, setLive] = useState<HomeLive>({ knowledge: [], threads: [], selfItems: [], events: [], pulses: [], model: null, outcomes: { runs: [], reflections: [] }, patterns: 0, skills: [] })
   const seen = useRef<Set<string> | null>(null)
 
@@ -126,5 +136,5 @@ export function useHomeLive(): HomeLive {
     }
   }, [loadCounts])
 
-  return live
+  return useMemo(() => ({ ...live, reload: loadCounts }), [live, loadCounts])
 }

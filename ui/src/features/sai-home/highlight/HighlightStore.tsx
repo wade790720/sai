@@ -7,14 +7,16 @@ import {
   runtimeHighlights,
   runtimeUniverse,
   runtimeUpdateHighlight,
+  runtimeWorldGraph,
   type Excerpt,
 } from '../../../lib/runtimeApi'
-import { HIGHLIGHT_LIMIT } from '../knowledge/model'
+import { buildKnowledgeIndex, HIGHLIGHT_LIMIT, UNPLACED } from '../knowledge/model'
 import { useToast } from '../shell/Toast'
 import { excerptSource, videoHref } from '../video/model'
 import { Flight, type FlightState } from './Flight'
+import { saveErrorKey, type ConceptOption } from './model'
 
-export interface ConceptOption { id: string; label: string }
+export type { ConceptOption } from './model'
 export interface SourceRef { thread_id: string; message_id: string; excerpt_id?: string }
 /** A request to bring one message (and one mark in it) into view; `seq` makes a repeat count. */
 export interface HighlightFocus { messageId: string; excerptId?: string; seq: number }
@@ -72,12 +74,15 @@ export function HighlightProvider({ children, openThread }: { children: ReactNod
 
   useEffect(() => {
     void refresh()
-    void runtimeUniverse()
-      .then((u) => setConcepts(
-        u.candidates
-          .filter((c) => c.kind === 'CONCEPT' && c.status !== 'REJECTED' && c.governable !== false)
-          .map((c) => ({ id: c.id, label: c.display_title || c.title })),
-      ))
+    // The same concepts and domains the Knowledge map draws; a missing world graph only drops the domain names.
+    void Promise.all([runtimeUniverse(), runtimeWorldGraph().catch(() => null)])
+      .then(([universe, graph]) => {
+        const index = buildKnowledgeIndex({ universe, graph, highlights: [], unplacedLabel: '' })
+        setConcepts([...index.concept.values()].map((k) => ({
+          id: k.id, label: k.label, confirmed: k.lifecycle === 'CONFIRMED',
+          domain: k.domainId === UNPLACED ? undefined : index.domain.get(k.domainId)?.label,
+        })))
+      })
       .catch(() => undefined)
   }, [refresh])
 
@@ -93,7 +98,8 @@ export function HighlightProvider({ children, openThread }: { children: ReactNod
   const failed = useCallback((err: unknown) => {
     const status = err instanceof RuntimeHttpError ? err.status : 0
     if (status === 409 || status === 404) void refresh()
-    toast(t(status === 409 ? 'error.conflict' : status === 404 ? 'error.gone' : 'error.save'))
+    // A 404 on one highlight means that highlight is gone; every other failure reads as on save.
+    toast(t(status === 404 ? 'error.gone' : saveErrorKey(err)))
   }, [refresh, toast, t])
 
   const patch = useCallback(async (ex: Excerpt, body: Patch) => {

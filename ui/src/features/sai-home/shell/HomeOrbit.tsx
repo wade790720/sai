@@ -1,15 +1,21 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { TFunction } from 'i18next'
+import { runtimeConfirmSelfItem, runtimeRejectSelfItem, type SelfItemView } from '../../../lib/runtimeApi'
 import { SaiCore } from '../../home/SaiCore'
 import type { SaiCoreState } from '../../home/coreStateParams'
 import { useHighlights } from '../highlight/HighlightStore'
 import { PALETTES, readTheme, writeTheme, type Theme } from './orbitTheme'
 import { RecentActivity } from './RecentActivity'
-import { useHomeLive, type HomeLive, type PartId } from './useHomeLive'
+import { splitSelf, useHomeLive, type HomeLive, type PartId } from './useHomeLive'
+import { useToast } from './Toast'
 import { ViewPanel } from './ViewPanel'
 
-interface Item { id: string; label: string; count: number; leaves: string[]; open?: 'chat'; /** the person's highlights: amber */ hl?: boolean }
+interface Item {
+  id: string; label: string; count: number; leaves: string[]; open?: 'chat'; /** the person's highlights: amber */ hl?: boolean
+  /** Self items Sai inferred and the person has not confirmed: one item, reviewed in the inspector. */
+  guesses?: SelfItemView[]
+}
 export interface Cluster { id: PartId; label: string; total: number; items: Item[]; /** a small count on the part: skills waiting for review */ badge?: number }
 
 const ORDER: PartId[] = ['knowledge', 'sources', 'memory', 'experience', 'projects', 'skills']
@@ -41,10 +47,15 @@ function buildClusters(live: HomeLive, highlights: string[], t: TFunction): Clus
     const of = live.knowledge.filter((c) => c.kind === kind)
     return { id: `k-${kind}`, label: t(`kind.${kind}`), count: of.length, leaves: of.slice(0, 6).map(title) }
   }).filter((i) => i.count > 0)
-  const memory = MEMORY_CATEGORIES.map((cat) => {
-    const of = live.selfItems.filter((s) => s.category === cat)
+  // Memory and Projects show only what the person declared or confirmed; Sai's guesses wait in one item.
+  const mem = splitSelf(live.selfItems.filter((s) => MEMORY_CATEGORIES.includes(s.category)))
+  const proj = splitSelf(live.selfItems.filter((s) => s.category === 'PROJECT'))
+  const guessItem = (part: 'memory' | 'projects', guesses: SelfItemView[]): Item[] =>
+    guesses.length ? [{ id: `${part}-guesses`, label: t('guesses.label', { count: guesses.length }), count: guesses.length, leaves: [], guesses }] : []
+  const memory: Item[] = [...MEMORY_CATEGORIES.map((cat) => {
+    const of = mem.settled.filter((s) => s.category === cat)
     return { id: `m-${cat}`, label: t(`category.${cat}`), count: of.length, leaves: of.slice(0, 6).map((s) => s.title) }
-  }).filter((i) => i.count > 0)
+  }).filter((i) => i.count > 0), ...guessItem('memory', mem.guesses)]
   const clip = (q: string) => (q.length > 40 ? `${q.slice(0, 39)}…` : q)
   const { runs, reflections } = live.outcomes
   // Cases are not listed by the runtime, so Experience counts Outcomes and Pattern records only.
@@ -59,7 +70,7 @@ function buildClusters(live: HomeLive, highlights: string[], t: TFunction): Clus
     { id: 'sk-pending', label: t('parts.skillsPending'), count: skillsOf('PENDING_REVIEW').length, leaves: skillsOf('PENDING_REVIEW').slice(0, 6).map((s) => s.name) },
     { id: 'sk-off', label: t('parts.skillsOff'), count: skillsOf('DISABLED').length, leaves: skillsOf('DISABLED').slice(0, 6).map((s) => s.name) },
   ].filter((i) => i.count > 0)
-  const projects = live.selfItems.filter((s) => s.category === 'PROJECT').map((s) => ({ id: `p-${s.id}`, label: s.title, count: 0, leaves: [] }))
+  const projects: Item[] = [...proj.settled.map((s) => ({ id: `p-${s.id}`, label: s.title, count: 0, leaves: [] })), ...guessItem('projects', proj.guesses)]
   const items: Record<PartId, Item[]> = {
     // Always shown, even at 0: highlights are not Knowledge objects (ADR-064), so they are not in the total.
     knowledge: [{ id: 'k-highlights', label: t('parts.highlights', { count: highlights.length }), count: highlights.length, leaves: highlights.slice(0, 6).map(clip), hl: true }, ...knowledge],
@@ -72,9 +83,9 @@ function buildClusters(live: HomeLive, highlights: string[], t: TFunction): Clus
   const totals: Record<PartId, number> = {
     knowledge: live.knowledge.filter((c) => KNOWLEDGE_KINDS.includes(c.kind)).length,
     sources: live.threads.length,
-    memory: memory.reduce((n, i) => n + i.count, 0),
+    memory: mem.settled.length,
     experience: experience.reduce((n, i) => n + i.count, 0),
-    projects: projects.length,
+    projects: proj.settled.length,
     skills: skillsOf('ENABLED').length,
   }
   return ORDER.map((id) => ({ id, label: t(`parts.${id}`), total: totals[id], items: items[id], badge: id === 'skills' ? skillsOf('PENDING_REVIEW').length : 0 }))
@@ -93,6 +104,8 @@ export function HomeOrbit({ coreState, attentive, onOpenChat, onOpenKnowledge, o
 }) {
   const { t } = useTranslation('saiShell')
   const live = useHomeLive()
+  const toast = useToast()
+  const [deciding, setDeciding] = useState<string | null>(null)
   const { items: highlightItems } = useHighlights()
   const highlightQuotes = useMemo(() => highlightItems.map((e) => e.quote), [highlightItems])
   const [size, setSize] = useState({ w: window.innerWidth, h: window.innerHeight })
@@ -210,6 +223,18 @@ export function HomeOrbit({ coreState, attentive, onOpenChat, onOpenKnowledge, o
     animateTo({ k, x: -p.x * k, y: -p.y * k - 30 })
   }
 
+  // Confirm / Not a project: the person's own decision on one of Sai's guesses (PATCH /v1/context/{id}).
+  const decide = async (item: SelfItemView, confirm: boolean) => {
+    setDeciding(item.id)
+    try {
+      await (confirm ? runtimeConfirmSelfItem(item.id) : runtimeRejectSelfItem(item.id))
+      live.reload()
+    } catch {
+      toast(t('guesses.failed'))
+    }
+    setDeciding(null)
+  }
+
   const sel = selected ? byId.get(selected) : undefined
   const cx = size.w / 2 + view.x, cy = size.h / 2 + view.y
   const hoverP = hover ? byId.get(hover.id) : undefined
@@ -288,8 +313,8 @@ export function HomeOrbit({ coreState, attentive, onOpenChat, onOpenKnowledge, o
                   className={`sn-node k-${p.kind} ${dim(p.cluster) ? 'dim' : ''} ${selected === p.id ? 'sel' : ''} ${p.kind === 'cluster' && !p.cluster.total ? 'empty' : ''}`}
                   style={{ ['--c' as string]: colorOf(p), ['--d' as string]: `${p.kind === 'cluster' ? idx * 40 : 240 + (idx % 30) * 18}ms` }}
                   tabIndex={actionable ? 0 : undefined} role={actionable ? 'button' : undefined}
-                  // The highlights label already carries its count.
-                  aria-label={actionable ? (p.item?.hl ? p.label : `${p.label} · ${p.kind === 'cluster' ? p.cluster.total : p.item!.count}${p.cluster.badge && p.kind === 'cluster' ? ` · ${t('orbit.pending', { count: p.cluster.badge })}` : ''}`) : undefined}
+                  // The highlights and guesses labels already carry their count.
+                  aria-label={actionable ? (p.item?.hl || p.item?.guesses ? p.label : `${p.label} · ${p.kind === 'cluster' ? p.cluster.total : p.item!.count}${p.cluster.badge && p.kind === 'cluster' ? ` · ${t('orbit.pending', { count: p.cluster.badge })}` : ''}`) : undefined}
                   onClick={(e) => { e.stopPropagation(); click(p) }}
                   onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); click(p) } }}
                   onPointerEnter={(e) => setHover({ id: p.id, sx: e.clientX, sy: e.clientY })}
@@ -346,13 +371,35 @@ export function HomeOrbit({ coreState, attentive, onOpenChat, onOpenKnowledge, o
       <aside className={`sn-insp ${sel ? 'open' : ''}`} onClick={(e) => e.stopPropagation()} aria-hidden={!sel}>
         {sel && (() => {
           const c = sel.cluster
-          const list = sel.kind === 'cluster' ? c.items.map((i) => (i.count ? `${i.label} · ${i.count}` : i.label)) : sel.item!.leaves
+          const list = sel.kind === 'cluster' ? c.items.map((i) => (i.count && !i.guesses ? `${i.label} · ${i.count}` : i.label)) : sel.item!.leaves
+          const guesses = sel.kind === 'item' ? sel.item!.guesses : undefined
+          if (guesses) return (
+            <div style={{ ['--c' as string]: pal[c.id] }}>
+              <div className="i-head"><span className="i-kind">{c.label}</span><button type="button" className="i-close" onClick={() => setSelected(null)} aria-label={t('common.close')}>×</button></div>
+              <h2>{sel.label}</h2>
+              <div className="i-sec">{t('guesses.what')}</div>
+              {c.id === 'projects' && <div className="i-sec">{t('guesses.whereProjects')}</div>}
+              <ul className="i-guesses">
+                {guesses.map((g) => (
+                  <li key={g.id}>
+                    <span className="g-title">{g.title}</span>
+                    {g.content && g.content !== g.title && <span className="g-text">{g.content}</span>}
+                    <span className="g-acts">
+                      <button type="button" className="primary" disabled={deciding === g.id} onClick={() => void decide(g, true)}>{t('guesses.confirm')}</button>
+                      <button type="button" disabled={deciding === g.id} onClick={() => void decide(g, false)}>{t(c.id === 'projects' ? 'guesses.notProject' : 'guesses.notTrue')}</button>
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )
           return (
             <div style={{ ['--c' as string]: pal[c.id] }}>
               <div className="i-head"><span className="i-kind">{sel.kind === 'cluster' ? t('orbit.partOfSai') : c.label}</span><button type="button" className="i-close" onClick={() => setSelected(null)} aria-label={t('common.close')}>×</button></div>
               <h2>{sel.kind === 'cluster' ? c.label : sel.label}</h2>
               <p className="i-meta">{t('orbit.count', { count: sel.kind === 'cluster' ? c.total : sel.item!.count })}</p>
               <div className="i-sec">{t(`what.${c.id}`)}</div>
+              {sel.kind === 'cluster' && c.id === 'projects' && <div className="i-sec">{t('guesses.whereProjects')}</div>}
               {list.length > 0 ? <ul className="i-list">{list.map((x) => <li key={x}>{x}</li>)}</ul> : <p className="i-empty">{t(`empty.${c.id}`)}</p>}
               <div className="i-actions">
                 {sel.kind === 'cluster' && c.id === 'knowledge' && <button type="button" className="primary" onClick={onOpenKnowledge}>{t('orbit.openKnowledge')}</button>}

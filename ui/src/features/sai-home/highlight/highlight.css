@@ -32,8 +32,9 @@
 .sn-hl-sticky { position: fixed; z-index: 50; width: 360px; box-sizing: border-box; padding: 12px 14px; border-radius: 14px; background: rgba(18, 16, 10, 0.97); border: 1px solid rgba(232, 194, 106, 0.38); box-shadow: 0 24px 70px -14px rgba(0, 0, 0, 0.85); color: var(--sn-ink); animation: sn-hl-in 240ms var(--sn-ease) both; user-select: text; }
 .sn-hl-sticky.view { width: 320px; }
 @keyframes sn-hl-in { from { opacity: 0; margin-top: 8px; } }
-.sn-hl-sticky .s-head { display: flex; align-items: center; gap: 8px; font: 500 10px var(--sn-mono); letter-spacing: 0.12em; text-transform: uppercase; color: var(--sn-hl); }
-.sn-hl-sticky .s-head em { min-width: 0; font: normal 11.5px var(--sai-font, Inter, sans-serif); letter-spacing: 0.04em; text-transform: none; color: var(--sn-ink-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sn-hl-sticky .s-head { display: flex; align-items: center; gap: 8px; white-space: nowrap; font: 500 10px var(--sn-mono); letter-spacing: 0.12em; text-transform: uppercase; color: var(--sn-hl); }
+/* nowrap: a CJK title ("畫重點") would otherwise shrink to one character per line; the source title truncates instead. */
+.sn-hl-sticky .s-head em { flex: 1 1 auto; min-width: 0; font: normal 11.5px var(--sai-font, Inter, sans-serif); letter-spacing: 0.04em; text-transform: none; color: var(--sn-ink-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sn-hl-sticky .s-head button { all: unset; cursor: pointer; margin-left: auto; padding: 0 4px; font: 16px var(--sai-font, Inter, sans-serif); color: var(--sn-ink-3); }
 .sn-hl-sticky .s-dot { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--m, var(--sn-hl)); }
 .sn-hl-sticky blockquote { margin: 8px 0; font-size: 12.5px; font-style: italic; line-height: 1.45; color: #f3e6c4; border-left: 2px solid var(--sn-hl); padding-left: 10px; overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; }
@@ -65,10 +66,27 @@
 .sn-hl-sticky .chip, .sn-hl-insp .chip { display: inline-block; font-size: 11.5px; padding: 3px 9px; border-radius: 999px; border: 1px solid color-mix(in srgb, var(--m, var(--sn-hl)) 50%, transparent); color: var(--m, var(--sn-hl)); }
 .sn-hl-sticky .s-file, .sn-hl-insp .i-sec { display: flex; flex-direction: column; gap: 5px; margin-top: 10px; font-size: 12.5px; }
 .sn-hl-sticky .s-file { gap: 4px; }
-.sn-hl-sticky .s-file span { font: 500 9px var(--sn-mono); letter-spacing: 0.14em; text-transform: uppercase; color: var(--sn-ink-3); }
+.sn-hl-sticky .s-file > span { font: 500 9px var(--sn-mono); letter-spacing: 0.14em; text-transform: uppercase; color: var(--sn-ink-3); }
 .sn-hl-insp .i-sec > span { font: 500 9.5px var(--sn-mono); letter-spacing: 0.14em; text-transform: uppercase; color: var(--sn-ink-3); }
-.sn-hl-sticky select, .sn-hl-insp select { font: inherit; font-size: 12.5px; color: var(--sn-ink); background: rgba(255, 255, 255, 0.04); border: 1px solid var(--sn-line); border-radius: 7px; padding: 6px 8px; }
-.sn-hl-sticky select option, .sn-hl-insp select option { background: #12100a; }
+/* File-under picker: a button, then (open) a search box and a short list in the flow of the note. */
+.sn-hl-pick { display: flex; flex-direction: column; gap: 6px; font-size: 12.5px; }
+.sn-hl-pick .p-trigger { all: unset; cursor: pointer; display: flex; align-items: center; gap: 6px; min-width: 0; padding: 6px 8px; border-radius: 7px; border: 1px solid var(--sn-line); background: rgba(255, 255, 255, 0.04); color: var(--sn-ink); }
+.sn-hl-pick .p-trigger:disabled { opacity: 0.55; cursor: default; }
+.sn-hl-pick .p-value, .sn-hl-pick .p-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sn-hl-pick .p-caret { margin-left: auto; color: var(--sn-ink-3); }
+.sn-hl-pick .p-sai, .sn-hl-pick .p-guess { flex: none; font: 500 9px var(--sn-mono); letter-spacing: 0.08em; text-transform: uppercase; white-space: nowrap; }
+.sn-hl-pick .p-sai { color: rgba(212, 169, 94, 0.9); }
+.sn-hl-pick .p-guess { color: var(--sn-ink-3); font-style: italic; text-transform: none; letter-spacing: 0.02em; font-size: 10.5px; font-family: inherit; }
+.sn-hl-pick .p-panel { display: flex; flex-direction: column; gap: 4px; padding: 6px; border-radius: 8px; border: 1px solid var(--sn-line); background: rgba(0, 0, 0, 0.25); }
+.sn-hl-pick input { all: unset; box-sizing: border-box; width: 100%; padding: 6px 8px; border-radius: 6px; background: rgba(255, 255, 255, 0.05); border: 1px solid rgba(255, 255, 255, 0.08); color: #fff; font-size: 12.5px; }
+.sn-hl-pick input:focus { border-color: rgba(232, 194, 106, 0.5); }
+.sn-hl-pick input::placeholder { color: var(--sn-ink-3); }
+.sn-hl-pick .p-list { display: flex; flex-direction: column; }
+.sn-hl-pick .p-head { padding: 6px 8px 2px; font: 500 9px var(--sn-mono); letter-spacing: 0.14em; text-transform: uppercase; color: var(--sn-ink-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sn-hl-pick .p-opt { cursor: pointer; display: flex; align-items: center; gap: 6px; padding: 5px 8px; border-radius: 6px; color: var(--sn-ink-2); }
+.sn-hl-pick .p-opt.on { background: rgba(232, 194, 106, 0.12); color: #fff; }
+.sn-hl-pick .p-opt.sel .p-label { color: var(--sn-hl); }
+.sn-hl-pick .p-none { margin: 2px 8px 4px; font-size: 11.5px; color: var(--sn-ink-3); }
 .sn-hl-sticky .s-why { margin: 4px 0 0; font-size: 11px; line-height: 1.4; color: var(--sn-ink-3); }
 .sn-hl-sticky .s-note { margin: 8px 0 4px; font-size: 13px; line-height: 1.5; white-space: pre-wrap; }
 .sn-hl-sticky .s-note.empty { color: var(--sn-ink-3); }
@@ -133,4 +151,4 @@
   .sn-hl-btn, .sn-hl-sticky, .sn-hl-insp { animation: none; }
 }
 /* `all: unset` on these buttons outranks .sn-root :focus-visible, so restore the ring. */
-.sn-hl-sticky button:focus-visible, .sn-hl-sticky select:focus-visible, .sn-hl-insp button:focus-visible, .sn-hl-insp select:focus-visible { outline: 1px dashed rgba(232, 194, 106, 0.8); outline-offset: 2px; }
+.sn-hl-sticky button:focus-visible, .sn-hl-insp button:focus-visible { outline: 1px dashed rgba(232, 194, 106, 0.8); outline-offset: 2px; }

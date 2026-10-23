@@ -1,7 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react'
 import { useTranslation } from 'react-i18next'
 import {
-  RuntimeHttpError,
   runtimeCreateHighlight,
   runtimeSuggestHighlight,
   type Excerpt,
@@ -10,7 +9,9 @@ import {
   type HighlightSuggestion,
 } from '../../../lib/runtimeApi'
 import { useToast } from '../shell/Toast'
-import { useHighlights, type ConceptOption } from './HighlightStore'
+import { ConceptPicker } from './ConceptPicker'
+import { useHighlights } from './HighlightStore'
+import { filedAs, saveErrorKey } from './model'
 
 const INTENTS: ExcerptIntent[] = ['INSIGHT', 'DISAGREE', 'QUESTION', 'APPLY']
 
@@ -40,11 +41,6 @@ function usePlacement(rect: DOMRect, w: number) {
     return () => ro.disconnect()
   }, [rect, w])
   return { ref, style }
-}
-
-/** The filing options: Unfiled, the person's Concepts, and Sai's suggestion if it is not one of them. */
-function conceptOptions(concepts: ConceptOption[], extra: { id: string; label: string } | null) {
-  return extra && !concepts.some((c) => c.id === extra.id) ? [extra, ...concepts] : concepts
 }
 
 /**
@@ -105,7 +101,8 @@ export function StickyEditor({ pending, anchor, source, refused, onSaved, onCanc
   const suggested = suggestion?.filing?.concept_ref ?? null
   const filing = chosen === undefined ? suggested : chosen
   const links = (suggestion?.links ?? []).filter((l) => !dropped.includes(l.excerpt_id))
-  const options = conceptOptions(concepts, suggestion?.filing ? { id: suggestion.filing.concept_ref, label: suggestion.filing.label } : null)
+  const saiFiling = suggestion?.filing
+  const saiOption = saiFiling ? { id: saiFiling.concept_ref, label: saiFiling.label, confirmed: concepts.find((c) => c.id === saiFiling.concept_ref)?.confirmed ?? false } : null
 
   const save = async () => {
     if (saving) return
@@ -123,8 +120,8 @@ export function StickyEditor({ pending, anchor, source, refused, onSaved, onCanc
       onSaved(ex, ref.current?.getBoundingClientRect() ?? null)
     } catch (err) {
       // The note stays open with what the person wrote; nothing is lost.
-      const isRefused = err instanceof RuntimeHttpError && err.status >= 400 && err.status < 500
-      toast(isRefused ? refused ?? t('error.refused') : t('error.save'))
+      const key = saveErrorKey(err)
+      toast(key === 'error.refused' && refused ? refused : t(key))
       setSaving(false)
     }
   }
@@ -175,15 +172,10 @@ export function StickyEditor({ pending, anchor, source, refused, onSaved, onCanc
         </div>
       )}
 
-      <label className="s-file">
+      <div className="s-file">
         <span>{t('filing.label')}</span>
-        <select value={filing ?? ''} onChange={(e) => setChosen(e.target.value || null)}>
-          <option value="">{t('filing.unfiledLater')}</option>
-          {options.map((c) => (
-            <option key={c.id} value={c.id}>{c.id === suggested ? t('filing.suggested', { label: c.label }) : c.label}</option>
-          ))}
-        </select>
-      </label>
+        <ConceptPicker value={filing} suggestion={saiOption} onChange={setChosen} />
+      </div>
       {suggested !== null && filing === suggested && <p className="s-why">{t('filing.saiNote')}</p>}
 
       <div className="s-actions">
@@ -222,13 +214,12 @@ export function StickyPeek({ ex, rect, onOpen, onEnter, onLeave }: {
  */
 export function StickyView({ ex, rect, onClose }: { ex: Excerpt; rect: DOMRect; onClose: () => void }) {
   const { t, i18n } = useTranslation('saiHighlight')
-  const { items, concepts, patch, remove, inspect, openSource } = useHighlights()
+  const { items, patch, remove, inspect, openSource } = useHighlights()
   const { ref, style } = usePlacement(rect, 320)
   const [note, setNote] = useState(ex.note)
   const [confirmDelete, setConfirmDelete] = useState(false)
   const [busy, setBusy] = useState(false)
   const links = ex.links.filter((l) => l.status !== 'REJECTED')
-  const options = conceptOptions(concepts, ex.filing.concept_ref ? { id: ex.filing.concept_ref, label: ex.filing.label || t('filing.unknown') } : null)
   // Opened from a mark, so it is usually on screen already; then "Open at source" has nothing to do.
   const offScreen = rect.bottom < 0 || rect.top > window.innerHeight
   const run = async (fn: () => Promise<boolean>) => {
@@ -308,13 +299,10 @@ export function StickyView({ ex, rect, onClose }: { ex: Excerpt; rect: DOMRect; 
         </div>
       )}
 
-      <label className="s-file">
+      <div className="s-file">
         <span>{t('filing.label')}</span>
-        <select value={ex.filing.concept_ref ?? ''} disabled={busy} onChange={(e) => void run(() => patch(ex, { filing_ref: e.target.value || null }))}>
-          <option value="">{t('filing.unfiledLater')}</option>
-          {options.map((c) => <option key={c.id} value={c.id}>{c.label}</option>)}
-        </select>
-      </label>
+        <ConceptPicker value={ex.filing.concept_ref} current={filedAs(ex)} disabled={busy} onChange={(id) => { if (id !== ex.filing.concept_ref) void run(() => patch(ex, { filing_ref: id })) }} />
+      </div>
 
       <div className="s-actions s-foot">
         {confirmDelete ? (

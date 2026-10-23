@@ -5,6 +5,8 @@ import type { Excerpt } from '../../../lib/runtimeApi'
 import { useToast } from '../shell/Toast'
 import { excerptSource, fmtTime, textFragmentUrl } from '../video/model'
 import { useHighlights } from './HighlightStore'
+import { ConceptPicker } from './ConceptPicker'
+import { filedAs } from './model'
 import { StickyView } from './Sticky'
 import './highlight.css'
 
@@ -62,7 +64,7 @@ export function HighlightInspector() {
 
 function InspectorBody({ ex }: { ex: Excerpt }) {
   const { t, i18n } = useTranslation('saiHighlight')
-  const { items, concepts, patch, remove, inspect, openSource } = useHighlights()
+  const { items, patch, remove, inspect, openSource } = useHighlights()
   const [note, setNote] = useState(ex.note)
   const [confirmDelete, setConfirmDelete] = useState(false)
   const [busy, setBusy] = useState(false)
@@ -70,9 +72,6 @@ function InspectorBody({ ex }: { ex: Excerpt }) {
   const src = excerptSource(ex)
   const web = ex.anchor.kind === 'web' ? ex.anchor : null
   const links = ex.links.filter((l) => l.status !== 'REJECTED')
-  const options = ex.filing.concept_ref && !concepts.some((c) => c.id === ex.filing.concept_ref)
-    ? [{ id: ex.filing.concept_ref, label: ex.filing.label || t('filing.unknown') }, ...concepts]
-    : concepts
   const run = async (fn: () => Promise<boolean>) => {
     setBusy(true)
     await fn()
@@ -126,13 +125,10 @@ function InspectorBody({ ex }: { ex: Excerpt }) {
         </button>
       )}
 
-      <label className="i-sec">
+      <div className="i-sec">
         <span>{t('filing.label')}</span>
-        <select value={ex.filing.concept_ref ?? ''} disabled={busy} onChange={(e) => void run(() => patch(ex, { filing_ref: e.target.value || null }))}>
-          <option value="">{t('filing.unfiled')}</option>
-          {options.map((c) => <option key={c.id} value={c.id}>{c.label}</option>)}
-        </select>
-      </label>
+        <ConceptPicker value={ex.filing.concept_ref} current={filedAs(ex)} disabled={busy} onChange={(id) => { if (id !== ex.filing.concept_ref) void run(() => patch(ex, { filing_ref: id })) }} />
+      </div>
 
       {links.length > 0 && (
         <div className="i-links">

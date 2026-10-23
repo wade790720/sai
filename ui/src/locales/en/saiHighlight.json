@@ -43,10 +43,15 @@
   "filing": {
     "label": "File under",
     "unfiled": "Unfiled",
-    "suggested": "{{label}} · Sai's suggestion",
     "saiNote": "Sai suggested this. Change it if it is wrong.",
     "unknown": "A concept",
-    "unfiledLater": "Unfiled (decide later)"
+    "unfiledLater": "Unfiled (decide later)",
+    "saiTag": "Sai's suggestion",
+    "guess": "Sai's guess",
+    "recent": "Recently used",
+    "matches": "Matches",
+    "search": "Search all concepts…",
+    "noMatch": "No concept matches. Keep it unfiled, or try another word."
   },
   "peek": {
     "noNote": "No note.",
@@ -74,10 +79,24 @@
     "onSite": "On {{domain}}"
   },
   "error": {
-    "save": "Could not save. Sai can't be reached right now.",
+    "save": "Could not save. Sai had a problem writing it. Try again.",
     "refused": "Sai could not save this selection. Select plain text inside one message.",
     "conflict": "This highlight changed in another place. The latest version is shown now.",
-    "gone": "This highlight no longer exists."
+    "gone": "This highlight no longer exists.",
+    "unreachable": "Could not save. Sai can't be reached right now. Your note stays open.",
+    "updateSai": "This Sai can't save highlights yet. Update Sai, then try again.",
+    "sourceGone": "Could not save. The message or video this came from is no longer in Sai.",
+    "invalid": "Could not save. Sai did not accept this highlight. Close the note and select the text again.",
+    "code": {
+      "quote_required": "Select some text first.",
+      "quote_too_long": "This selection is too long. Select a shorter passage.",
+      "note_too_long": "Your note is too long. Shorten it, then save.",
+      "note_must_be_text": "Your note must be plain text.",
+      "unknown_concept": "That concept is no longer in your knowledge. Choose another one, or keep it unfiled.",
+      "message_role_not_supported": "You can only highlight your messages and Sai's replies.",
+      "invalid_link_ids": "A linked highlight is no longer there. Remove the link, then save.",
+      "link_not_found": "A linked highlight is no longer there. Remove the link, then save."
+    }
   },
   "search": {
     "group": "Highlights"

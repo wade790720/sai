@@ -43,10 +43,15 @@
   "filing": {
     "label": "歸檔到",
     "unfiled": "未歸檔",
-    "suggested": "{{label}} · Sai 的建議",
     "saiNote": "這是 Sai 的建議。不對就改掉。",
     "unknown": "某個概念",
-    "unfiledLater": "未歸檔（之後再決定）"
+    "unfiledLater": "未歸檔（之後再決定）",
+    "saiTag": "Sai 的建議",
+    "guess": "Sai 猜的",
+    "recent": "最近用過",
+    "matches": "符合的概念",
+    "search": "搜尋所有概念…",
+    "noMatch": "沒有符合的概念。先不歸檔，或換個詞試試。"
   },
   "peek": {
     "noNote": "沒有筆記。",
@@ -74,10 +79,24 @@
     "onSite": "來自 {{domain}}"
   },
   "error": {
-    "save": "無法儲存。現在連不上 Sai。",
+    "save": "無法儲存。Sai 寫入時出了問題，請再試一次。",
     "refused": "Sai 無法儲存這段選取。請在同一則訊息內選取一般文字。",
     "conflict": "這個重點在別處被改過。現在顯示的是最新版本。",
-    "gone": "這個重點已經不存在。"
+    "gone": "這個重點已經不存在。",
+    "unreachable": "無法儲存。現在連不上 Sai。你的筆記還在。",
+    "updateSai": "這個版本的 Sai 還不能儲存重點。請更新 Sai 後再試。",
+    "sourceGone": "無法儲存。這段文字來自的訊息或影片已經不在 Sai 裡。",
+    "invalid": "無法儲存。Sai 不接受這個重點。請關掉筆記，重新選取文字。",
+    "code": {
+      "quote_required": "請先選取一段文字。",
+      "quote_too_long": "選取的文字太長。請選短一點的段落。",
+      "note_too_long": "筆記太長。請縮短後再儲存。",
+      "note_must_be_text": "筆記只能是純文字。",
+      "unknown_concept": "這個概念已經不在你的知識裡。請選別的，或先不歸檔。",
+      "message_role_not_supported": "只能在你的訊息和 Sai 的回覆裡畫重點。",
+      "invalid_link_ids": "有一個連結的重點已經不在了。移除那個連結後再儲存。",
+      "link_not_found": "有一個連結的重點已經不在了。移除那個連結後再儲存。"
+    }
   },
   "search": {
     "group": "重點"

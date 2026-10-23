@@ -127,5 +127,15 @@
     "hintSearch": "Search",
     "hintHide": "hide",
     "summon": "Ask Sai"
+  },
+  "guesses": {
+    "label_one": "Sai's guesses · {{count}}",
+    "label_other": "Sai's guesses · {{count}}",
+    "what": "Sai noticed these in your conversations. Confirm the ones that are real. Sai does not use a guess until you confirm it.",
+    "whereProjects": "Where projects come from: you tell Sai about one in a chat or in Settings, or Sai notices one in your conversations. Only the ones you told Sai or confirmed are shown here.",
+    "confirm": "Confirm",
+    "notProject": "Not a project",
+    "notTrue": "Not right",
+    "failed": "Could not save your answer. Check that Sai is running, then try again."
   }
 }
