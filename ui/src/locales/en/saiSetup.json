@@ -1,1 +1,51 @@
-{}
+{
+  "startup": {
+    "starting": "Sai is starting…",
+    "cantStart": "Sai can't start",
+    "cantStartBody": "Sai isn't answering on this computer. It may still be starting, or it may have stopped.",
+    "retry": "Try again"
+  },
+  "first": {
+    "title": "Welcome to Sai",
+    "steps": "Step {{n}} of 2",
+    "keyTitle": "Add one model key",
+    "outTitle": "What leaves your computer",
+    "skip": "Skip",
+    "start": "Start"
+  },
+  "keys": {
+    "title": "Model keys",
+    "lead": "Sai needs at least one key to talk. Keys go only to Sai on this computer.",
+    "provider": "Provider",
+    "placeholder": "Paste your {{provider}} API key",
+    "connected": "Connected",
+    "notSet": "Not set",
+    "replace": "Replace",
+    "cancel": "Cancel",
+    "save": "Save",
+    "saving": "Saving…",
+    "saved": "Key saved",
+    "saveFailed": "Couldn't save the key. Try again.",
+    "loadFailed": "Couldn't read your model keys.",
+    "retry": "Try again"
+  },
+  "language": {
+    "title": "Language"
+  },
+  "outbound": {
+    "title": "What leaves your computer",
+    "webSearch": "Web search",
+    "webSearchLead": "Lets Sai offer a web search. Sai still asks you before each search, and sends only your question.",
+    "yt": "Video transcripts",
+    "ytLead": "When a video has no transcript, a model may transcribe it. This sends the video's audio and can cost money.",
+    "unknown": "Couldn't read this setting.",
+    "saveFailed": "Couldn't change this setting. Try again.",
+    "notEnabled": "Web search is turned off in Sai's setup.",
+    "noKey": "No web search key is set on this computer.",
+    "noReading": "Web page reading is off, so search can't run."
+  },
+  "settings": {
+    "title": "Settings",
+    "replay": "Show first-run setup again"
+  }
+}

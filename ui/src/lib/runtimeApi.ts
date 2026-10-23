@@ -1175,3 +1175,24 @@ export async function runtimeResearchCancel(clientTurnId: string): Promise<Resea
   return data.run
 }
 
+
+/** One lexical match from the Workspace's Knowledge (`GET /v1/knowledge/search`). */
+export type KnowledgeSearchItem = {
+  scope_id: string
+  bundle_id: string | null
+  object_id: string
+  source_id: string | null
+  /** CONCEPT | CLAIM | EVIDENCE | CASE | PRINCIPLE | SOURCE … */
+  type: string
+  title: string
+  excerpt: string
+  score: number
+}
+
+export async function runtimeKnowledgeSearch(q: string, limit = 20): Promise<KnowledgeSearchItem[]> {
+  const data = await fetchJson<{ ok: boolean; items: KnowledgeSearchItem[] }>(
+    `/v1/knowledge/search?q=${encodeURIComponent(q)}`,
+  )
+  // The server takes no limit; it already returns a bounded selection.
+  return (data.items || []).slice(0, limit)
+}

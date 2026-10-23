@@ -1,6 +1,149 @@
+import { useEffect, useLayoutEffect, useState } from 'react'
+import { useTranslation } from 'react-i18next'
+import { AssistantMessage } from '../../home/AssistantMessage'
+import { ConversationComposer } from '../../home/ConversationComposer'
+import { UserMessage } from '../../home/UserMessage'
+import { AttachmentsProvider } from '../../home/attachments/useAttachments'
+import { PHASES } from '../../home/phases'
 import type { Conversation } from '../../home/useConversation'
+import { useToast } from '../shell/Toast'
+import { ThreadList } from './ThreadList'
+import { UsedLine } from './UsedLine'
+import './chat.css'
 
-/** STUB — worker W2 replaces this file. Contract: V4 chat column over the real conversation. */
-export function ChatView(_props: { conv: Conversation; onComposerFocusChange: (focused: boolean) => void }) {
-  return <div className="sn-chat" />
+const noop = () => undefined
+
+/**
+ * The V4 conversation (plan §2.2, M1): history on the left, the stream and a
+ * sticky composer on the right. All send, retry and ownership rules stay in
+ * useConversation; this file only decides what the person sees.
+ */
+export function ChatView({ conv, onComposerFocusChange }: { conv: Conversation; onComposerFocusChange: (focused: boolean) => void }) {
+  const { t } = useTranslation('saiChat')
+  const toast = useToast()
+  const [dragging, setDragging] = useState(false)
+  const { scrollRef, messages, reasoning, phase, error, attachments } = conv
+
+  // Transient (plan §1 principle 4): unreachable is a toast, in this view's own words —
+  // the shared copy names the runtime process, which the V4 screens never show.
+  useEffect(() => {
+    if (error) toast(t('error.unreachable'))
+  }, [error, toast, t])
+
+  // Follow the newest turn only when the reader is already near the bottom (as ConversationStream).
+  useLayoutEffect(() => {
+    const el = scrollRef.current
+    if (el && el.scrollHeight - el.scrollTop - el.clientHeight < 240) el.scrollTop = el.scrollHeight
+  }, [messages, reasoning, attachments.delivery, scrollRef])
+
+  // A drop on the composer is already handled there; one sent while a reply is
+  // pending would be marked sent with that reply, so it is refused like the '+' button.
+  const drop = {
+    onDragOver: (e: React.DragEvent) => {
+      if (reasoning || !Array.from(e.dataTransfer.types).includes('Files')) return
+      e.preventDefault()
+      setDragging(true)
+    },
+    onDragLeave: (e: React.DragEvent) => {
+      if (!e.currentTarget.contains(e.relatedTarget as Node)) setDragging(false)
+    },
+    onDrop: (e: React.DragEvent) => {
+      setDragging(false)
+      if (e.isDefaultPrevented() || reasoning) return
+      const files = Array.from(e.dataTransfer.files)
+      if (!files.length) return
+      e.preventDefault()
+      attachments.addFiles(files)
+    },
+  }
+
+  return (
+    <div className="sn-chat">
+      <ThreadList conv={conv} />
+      <section className={`sn-chat-main${dragging ? ' is-dragging' : ''}`} aria-label={t('main.label')} {...drop}>
+        <div className="sn-chat-scroll" ref={scrollRef}>
+          <header className="sn-chat-head">
+            <h2>{conv.threadTitle || t(messages.length ? 'untitled' : 'main.newTitle')}</h2>
+          </header>
+          <div className="sn-chat-stream">
+            {messages.length === 0 && !reasoning && !attachments.delivery && <p className="sn-chat-empty">{t('main.empty')}</p>}
+            {messages.map((m) =>
+              m.role === 'USER' ? (
+                <UserMessage key={m.id} message={m} />
+              ) : (
+                <div key={m.id} className="sn-chat-turn">
+                  <AssistantMessage message={m} mode="full" onWhyOpenChange={noop} onTraceReplay={noop} minimal />
+                  <UsedLine message={m} />
+                </div>
+              ),
+            )}
+            {reasoning && <PhaseLine phase={phase} />}
+            <UnsentMessage conv={conv} />
+          </div>
+          {/* Delivery state is drawn on the unsent message above, so the tray's own banner is turned off here. */}
+          <AttachmentsProvider value={{ ...attachments, delivery: null }}>
+            <div className="sn-chat-composer">
+              <ConversationComposer
+                value={conv.input}
+                onChange={conv.setInput}
+                onSubmit={() => void conv.submit()}
+                disabled={reasoning}
+                onFocusChange={onComposerFocusChange}
+                variant="panel"
+              />
+            </div>
+          </AttachmentsProvider>
+        </div>
+        {dragging && (
+          <div className="sn-chat-drop" aria-hidden>
+            <span>{t('main.dropHint')}</span>
+          </div>
+        )}
+      </section>
+    </div>
+  )
+}
+
+/** Truthful runtime state while waiting (no fabricated streaming). */
+function PhaseLine({ phase }: { phase: number }) {
+  const { t } = useTranslation('saiChat')
+  const label = phase === -2 ? t('phase.failed') : phase < 0 ? t('phase.sending') : t(`phase.${PHASES[phase].key}`)
+  return (
+    <div className="sai-msg sai-msg--sai sn-chat-phase" role="status">
+      <span className="sn-chat-phase-dot" aria-hidden />
+      {label}
+    </div>
+  )
+}
+
+/**
+ * A send that did not land stays on screen as the person's own message
+ * (plan §1 principle 3). Retry calls submit() with the same text, which reuses
+ * the same client_turn_id, so the runtime cannot save the turn twice.
+ */
+function UnsentMessage({ conv }: { conv: Conversation }) {
+  const { t } = useTranslation('saiChat')
+  const d = conv.attachments.delivery
+  if (!d) return null
+  // 'unknown' / 'checking': the turn may already be saved, so no resend until reconcile settles.
+  const canRetry = d.kind === 'failed' || d.kind === 'unanswered' || d.kind === 'not_delivered'
+  const busy = conv.reasoning || conv.attachments.busy
+  return (
+    <div className="sai-msg sai-msg--user sn-chat-unsent">
+      {conv.input.trim() && <div className="sai-msg__body">{conv.input}</div>}
+      <div className={`sn-chat-unsent-state is-${d.kind}`} role="status">
+        <span>{t(`unsent.${d.kind}`)}</span>
+        {canRetry && (
+          <button type="button" onClick={() => void conv.submit()} disabled={busy}>
+            {t('unsent.retry')}
+          </button>
+        )}
+        {d.kind === 'unknown' && (
+          <button type="button" onClick={() => void conv.reconcile()} disabled={busy}>
+            {t('unsent.check')}
+          </button>
+        )}
+      </div>
+    </div>
+  )
 }

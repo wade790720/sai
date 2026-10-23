@@ -21,7 +21,9 @@
     "check:review-ux": "node scripts/check-review-ux.mjs",
     "check:attachments": "node scripts/check-attachments.mjs",
     "check:citations": "node scripts/check-citations.mjs",
-    "check:relationship-explorer": "node scripts/check-relationship-explorer.mjs"
+    "check:relationship-explorer": "node scripts/check-relationship-explorer.mjs",
+    "test": "vitest run --dir src",
+    "test:e2e": "playwright test"
   },
   "dependencies": {
     "@react-three/drei": "^10.7.8",

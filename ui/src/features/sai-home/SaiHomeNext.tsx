@@ -55,7 +55,8 @@ function HomeNextPage() {
   useEffect(() => {
     if (homeQuestion === null || conv.threadId !== null || conv.reasoning) return
     setHomeQuestion(null)
-    void conv.submit(homeQuestion)
+    // Not sent (an earlier request is still settling): keep the words in the composer.
+    void conv.submit(homeQuestion).then((sent) => { if (!sent) conv.setInput(homeQuestion) })
   }, [homeQuestion, conv])
 
   // Ctrl+K opens a conversation through ?thread=<id> (see paths.threadHref).

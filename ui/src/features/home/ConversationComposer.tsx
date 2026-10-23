@@ -82,11 +82,12 @@ export function ConversationComposer({
   const onPaste = useCallback(
     (e: React.ClipboardEvent<HTMLTextAreaElement>) => {
       const files = Array.from(e.clipboardData?.files ?? [])
-      if (!att || !files.length) return
+      // While a reply is pending, markSent() would claim new uploads for it.
+      if (!att || disabled || !files.length) return
       e.preventDefault()
       att.addFiles(files)
     },
-    [att],
+    [att, disabled],
   )
   const dropHandlers = att
     ? {
@@ -101,7 +102,7 @@ export function ConversationComposer({
         onDrop: (e: React.DragEvent) => {
           const files = Array.from(e.dataTransfer.files)
           setDragging(false)
-          if (!files.length) return
+          if (disabled || !files.length) return
           e.preventDefault()
           att.addFiles(files)
         },

@@ -67,7 +67,10 @@
     "candidate": "Proposal",
     "empty": "No matching results",
     "choose": "select",
-    "open": "open"
+    "open": "open",
+    "placeholderAll": "Search pages, conversations or knowledge…",
+    "scopeAll": "Ctrl/⌘ + K anywhere · Pages, conversations, concepts, claims and current proposals",
+    "conversation": "Conversation"
   },
   "nav": {
     "docs": "DOCS",

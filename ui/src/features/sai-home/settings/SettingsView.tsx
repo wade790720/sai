@@ -1,4 +1,96 @@
-/** STUB — worker W3 replaces this file. Contract: keys, language, outbound switches; nothing else. */
-export function SettingsView(_props: { onReplayFirstRun: () => void }) {
-  return <div className="sn-settings" />
+import { useCallback, useEffect, useState } from 'react'
+import { useTranslation } from 'react-i18next'
+import { LanguageSwitcher } from '../../../i18n/LanguageSwitcher'
+import { runtimeProviders, type ProviderCard } from '../../../lib/runtimeApi'
+import { useToast } from '../shell/Toast'
+import { isKeyId, saveModelKey, type KeyId } from './modelKeys'
+import { OutboundSwitches } from './OutboundSwitches'
+import './sai-setup.css'
+
+type KeyCard = ProviderCard & { id: KeyId }
+
+/** Settings keeps only keys, language and outbound switches (plan §1; decision F: no runtime controls). */
+export function SettingsView({ onReplayFirstRun }: { onReplayFirstRun: () => void }) {
+  const { t } = useTranslation('saiSetup')
+  const [cards, setCards] = useState<KeyCard[] | null>(null)
+  const [loadFailed, setLoadFailed] = useState(false)
+
+  const load = useCallback(() => runtimeProviders().then(
+    (view) => setCards(view.providers.filter((c): c is KeyCard => isKeyId(c.id) && c.credential !== null)),
+    () => setLoadFailed(true),
+  ), [])
+
+  useEffect(() => { void load() }, [load])
+
+  return (
+    <div className="sn-set-page">
+      <h1>{t('settings.title')}</h1>
+
+      <section aria-labelledby="sn-set-keys">
+        <h2 id="sn-set-keys">{t('keys.title')}</h2>
+        <p>{t('keys.lead')}</p>
+        {loadFailed && (
+          <p className="sn-set-reason">
+            {t('keys.loadFailed')} <button type="button" className="sn-set-link" onClick={() => { setLoadFailed(false); void load() }}>{t('keys.retry')}</button>
+          </p>
+        )}
+        {/* Remount on a state change so a saved row closes its input. */}
+        {cards?.map((card) => <KeyRow key={`${card.id}:${card.configured}`} card={card} onSaved={load} />)}
+      </section>
+
+      <section aria-labelledby="sn-set-lang">
+        <h2 id="sn-set-lang">{t('language.title')}</h2>
+        <LanguageSwitcher className="sn-set-lang" />
+      </section>
+
+      <section aria-labelledby="sn-set-out">
+        <h2 id="sn-set-out">{t('outbound.title')}</h2>
+        <OutboundSwitches />
+      </section>
+
+      <button type="button" className="sn-set-link" onClick={onReplayFirstRun}>{t('settings.replay')}</button>
+    </div>
+  )
+}
+
+function KeyRow({ card, onSaved }: { card: KeyCard; onSaved: () => Promise<void> }) {
+  const { t } = useTranslation('saiSetup')
+  const toast = useToast()
+  const [editing, setEditing] = useState(!card.configured)
+  const [value, setValue] = useState('')
+  const [busy, setBusy] = useState(false)
+  const placeholder = t('keys.placeholder', { provider: card.label })
+
+  const save = async () => {
+    setBusy(true)
+    try {
+      const ok = await saveModelKey(card.id, value)
+      setValue('')
+      toast(t(ok ? 'keys.saved' : 'keys.saveFailed'))
+      if (ok) await onSaved()
+    } catch {
+      toast(t('keys.saveFailed'))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <div className="sn-set-key">
+      <span className="sn-set-key__name">{card.label}</span>
+      <span className={`sn-set-key__state${card.configured ? ' is-on' : ''}`}><i aria-hidden />{t(card.configured ? 'keys.connected' : 'keys.notSet')}</span>
+      {editing ? (
+        <form className="sn-set-key__form" onSubmit={(e) => { e.preventDefault(); if (value.trim()) void save() }}>
+          <input type="password" autoComplete="off" spellCheck={false} value={value} onChange={(e) => setValue(e.target.value)} placeholder={placeholder} aria-label={placeholder} />
+          {card.configured && <button type="button" onClick={() => { setValue(''); setEditing(false) }}>{t('keys.cancel')}</button>}
+          <button type="submit" className="is-primary" disabled={busy || !value.trim()}>{busy ? t('keys.saving') : t('keys.save')}</button>
+        </form>
+      ) : (
+        <span className="sn-set-key__form">
+          <span className="sn-set-key__mask" aria-hidden>••••••••</span>
+          <button type="button" onClick={() => setEditing(true)}>{t('keys.replace')}</button>
+        </span>
+      )}
+    </div>
+  )
 }

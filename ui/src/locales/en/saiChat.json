@@ -1,1 +1,61 @@
-{}
+{
+  "untitled": "Untitled chat",
+  "list": {
+    "label": "Conversations",
+    "new": "New chat",
+    "search": "Search chats",
+    "empty": "No conversations yet. Your chats will appear here.",
+    "noMatch": "No chat title matches this search.",
+    "more": "More actions for {{title}}",
+    "rename": "Rename",
+    "delete": "Delete",
+    "deleteAsk": "Delete this chat?",
+    "cancel": "Cancel",
+    "deleted": "Chat deleted"
+  },
+  "group": {
+    "today": "Today",
+    "yesterday": "Yesterday",
+    "week": "Previous 7 days",
+    "month": "Previous 30 days",
+    "older": "Older"
+  },
+  "main": {
+    "label": "Conversation",
+    "newTitle": "New chat",
+    "empty": "Ask anything to start this conversation.",
+    "dropHint": "Drop files to attach them"
+  },
+  "phase": {
+    "sending": "Sending…",
+    "understanding": "Reading your question…",
+    "routing": "Getting ready to answer…",
+    "model": "Thinking…",
+    "responding": "Writing the reply…",
+    "failed": "This reply did not finish."
+  },
+  "unsent": {
+    "failed": "Not sent. Sai did not accept this message.",
+    "unknown": "Not confirmed. It may or may not have arrived.",
+    "checking": "Checking whether it arrived…",
+    "unanswered": "It arrived, but there is no reply yet.",
+    "not_delivered": "It did not arrive.",
+    "retry": "Retry",
+    "check": "Check again"
+  },
+  "used": {
+    "notes_one": "Used {{count}} of your notes",
+    "notes_other": "Used {{count}} of your notes",
+    "web_one": "Read {{count}} web page",
+    "web_other": "Read {{count}} web pages",
+    "webFailed_one": "Could not open {{count}} web page",
+    "webFailed_other": "Could not open {{count}} web pages",
+    "couldNotOpen": "could not open",
+    "untitledNote": "Untitled note",
+    "detail": "Details",
+    "hideDetail": "Hide details"
+  },
+  "error": {
+    "unreachable": "Sai can't be reached right now."
+  }
+}

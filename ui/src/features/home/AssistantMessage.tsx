@@ -52,11 +52,15 @@ export function AssistantMessage({
   mode,
   onWhyOpenChange,
   onTraceReplay,
+  minimal = false,
 }: {
   message: StreamMessage
   mode: ConversationMode
   onWhyOpenChange: (open: boolean) => void
   onTraceReplay: (runId: string) => void
+  /** V4 home: the read receipt, Why and trace are summarised in one line
+   *  under the message instead (plan principle 4), so they are not drawn here. */
+  minimal?: boolean
 }) {
   const { t } = useTranslation('home')
   const [whyOpen, setWhyOpen] = useState(false)
@@ -99,7 +103,7 @@ export function AssistantMessage({
     <div className="sai-msg sai-msg--sai">
       {/* RUNTIME-CHAT-002: what happened to the link, stated by the runtime
           itself — so "could not read it" never depends on the model saying so. */}
-      {reads.length > 0 && <ReadReceipt reads={reads} />}
+      {!minimal && reads.length > 0 && <ReadReceipt reads={reads} />}
       {/* RUNTIME-CHAT-003B/C/D: uploaded ≠ read — the runtime says which. */}
       {fileReads.length > 0 && <AttachmentReadReceipt reads={fileReads} />}
       {message.metadata?.research ? <ResearchCard run={message.metadata.research as ResearchSummary} /> : null}
@@ -144,7 +148,7 @@ export function AssistantMessage({
       ) : null}
 
       <div className="sai-msg__actions">
-        {message.run_id && (
+        {!minimal && message.run_id && (
           <button
             type="button"
             className="sai-msg__action"
@@ -154,7 +158,7 @@ export function AssistantMessage({
             {whyOpen ? t('why.hide') : t('why.show')}
           </button>
         )}
-        {message.run_id && (
+        {!minimal && message.run_id && (
           // WORLD-UI-003: the recorded execution path of this turn (modules,
           // order, provider, counts) — replayed under Sai Core. Not reasoning.
           <button type="button" className="sai-msg__action" onClick={() => onTraceReplay(message.run_id!)}>

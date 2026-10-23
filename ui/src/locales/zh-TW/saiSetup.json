@@ -1,1 +1,51 @@
-{}
+{
+  "startup": {
+    "starting": "Sai 正在啟動…",
+    "cantStart": "Sai 無法啟動",
+    "cantStartBody": "這台電腦上的 Sai 沒有回應。它可能還在啟動，也可能已經停止。",
+    "retry": "再試一次"
+  },
+  "first": {
+    "title": "歡迎使用 Sai",
+    "steps": "第 {{n}} 步，共 2 步",
+    "keyTitle": "加入一把模型金鑰",
+    "outTitle": "哪些東西會離開你的電腦",
+    "skip": "略過",
+    "start": "開始"
+  },
+  "keys": {
+    "title": "模型金鑰",
+    "lead": "Sai 至少需要一把金鑰才能對話。金鑰只會送到這台電腦上的 Sai。",
+    "provider": "服務商",
+    "placeholder": "貼上你的 {{provider}} API 金鑰",
+    "connected": "已連線",
+    "notSet": "未設定",
+    "replace": "更換",
+    "cancel": "取消",
+    "save": "儲存",
+    "saving": "儲存中…",
+    "saved": "金鑰已儲存",
+    "saveFailed": "金鑰沒有存成功。請再試一次。",
+    "loadFailed": "讀不到你的模型金鑰。",
+    "retry": "再試一次"
+  },
+  "language": {
+    "title": "語言"
+  },
+  "outbound": {
+    "title": "哪些東西會離開你的電腦",
+    "webSearch": "網路搜尋",
+    "webSearchLead": "允許 Sai 提議上網搜尋。每次搜尋前 Sai 仍會先問你，而且只送出你的問題。",
+    "yt": "影片字幕",
+    "ytLead": "影片沒有字幕時，可以交給模型轉錄。這會送出影片的聲音，也可能產生費用。",
+    "unknown": "讀不到這個設定。",
+    "saveFailed": "這個設定沒有改成功。請再試一次。",
+    "notEnabled": "Sai 的設定裡關閉了網路搜尋。",
+    "noKey": "這台電腦沒有設定網路搜尋金鑰。",
+    "noReading": "網頁讀取已關閉，所以無法搜尋。"
+  },
+  "settings": {
+    "title": "設定",
+    "replay": "再顯示一次首次設定"
+  }
+}

@@ -1,0 +1,34 @@
+import { expect, test } from '@playwright/test'
+
+// M1 main flow (production plan §5): ask on the home → new conversation → reply → rename → delete.
+test('home question opens a new conversation that can be renamed and deleted', async ({ page }) => {
+  await page.addInitScript(() => {
+    localStorage.setItem('sai.firstRun.done', '1')
+    localStorage.setItem('sai.ui.locale', 'en')
+    localStorage.removeItem('sai.lastThreadId')
+  })
+  await page.goto('/next')
+
+  const question = `e2e pricing question ${Date.now()}`
+  const ask = page.getByRole('textbox', { name: 'Ask Sai…' })
+  await ask.fill(question)
+  await ask.press('Enter')
+
+  // The mock provider echoes the question, so its reply proves a real round trip.
+  await expect(page.locator('.sai-msg--sai').filter({ hasText: question })).toBeVisible({ timeout: 30_000 })
+
+  const list = page.getByRole('complementary', { name: 'Conversations' })
+  const title = `Renamed ${Date.now()}`
+  await list.getByRole('button', { name: /More actions for/ }).first().click()
+  await page.getByRole('menuitem', { name: 'Rename' }).click()
+  const rename = list.getByRole('textbox', { name: 'Rename' })
+  await rename.fill(title)
+  await rename.press('Enter')
+  await expect(list.getByText(title)).toBeVisible()
+
+  await list.getByRole('button', { name: `More actions for ${title}` }).click()
+  await page.getByRole('menuitem', { name: 'Delete' }).click()
+  await list.getByRole('group', { name: 'Delete this chat?' }).getByRole('button', { name: 'Delete' }).click()
+  await expect(list.getByText(title)).toHaveCount(0)
+  await expect(page.getByRole('status').filter({ hasText: 'Chat deleted' })).toBeVisible()
+})

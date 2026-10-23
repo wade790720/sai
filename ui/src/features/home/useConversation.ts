@@ -145,9 +145,13 @@ export function useConversation() {
   useEffect(() => {
     const last = readLastThreadId()
     if (!last) return
+    const before = lifecycle.current()
     void (async () => {
       try {
         const detail = await runtimeOpenThread(last)
+        // Something else took the screen meanwhile (a deep link, New, a send): it wins.
+        const now = lifecycle.current()
+        if (now.conversationEpoch !== before.conversationEpoch || now.requestSeq !== before.requestSeq) return
         lifecycle.switchTo(detail.id)
         setThreadId(detail.id)
         setThreadTitle(detail.title ?? '')
@@ -199,11 +203,11 @@ export function useConversation() {
 
   /** `textOverride` sends that text instead of the composer draft (a question
    *  typed on the new home goes straight to a new conversation). */
-  const submit = useCallback(async (textOverride?: string) => {
+  const submit = useCallback(async (textOverride?: string): Promise<boolean> => {
     let text = (textOverride ?? input).trim()
-    if (reasoning || attachments.busy || inFlight.current) return
+    if (reasoning || attachments.busy || inFlight.current) return false
     if (!text && attachments.ids.length) text = t('attachments.defaultPrompt')
-    if (!text) return
+    if (!text) return false
     inFlight.current = true
     const attachmentIds = attachments.ids
     const consent = attachments.consentPayload()
@@ -276,7 +280,7 @@ export function useConversation() {
       // while it was in flight. The turn is already durable on the backend
       // and will be there when they return to that thread — what must not
       // happen is writing it into the conversation they are looking at now.
-      if (!lifecycle.owns(owned)) return
+      if (!lifecycle.owns(owned)) return true
 
       const response = result.response
       const thread = (result as { thread?: ConversationThread }).thread
@@ -351,6 +355,7 @@ export function useConversation() {
       // ownership already reset it synchronously.
       if (lifecycle.settle(owned)) setReasoning(false)
     }
+    return true
   }, [input, reasoning, threadId, refreshThreads, lifecycle, t, beginCircuit, completeCircuit, clearCircuit, attachments, researchArmed, searchChoice, searchStatus])
   useEffect(() => {
     submitRef.current = () => void submit()
