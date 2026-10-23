@@ -17,14 +17,16 @@ import { useHighlights } from '../highlight/HighlightStore'
 import { buildKnowledgeIndex } from '../knowledge/model'
 import { useToast } from '../shell/Toast'
 import '../daily/daily.css'
+import '../growth/growth.css'
 
 /** Inferences Daily Sync wrote (ADR-065): INFERRED PROFILE items with their source review ids. */
 const isDailyInference = (i: ContextItem) => i.origin === 'INFERRED' && i.metadata?.inferred_by === 'daily_sync' && i.lifecycle !== 'REJECTED'
 const sourceCount = (i: ContextItem) => { const s = i.metadata?.sources; return Array.isArray(s) ? s.length : 0 }
 
 /** Profile: a year of activity, where attention went, and what Sai learned from the reviews. */
-export function ProfileView() {
+export function ProfileView({ onGrowth }: { onGrowth: () => void }) {
   const { t, i18n } = useTranslation('saiDaily')
+  const { t: tg } = useTranslation('saiGrowth')
   const { today, days } = useDaily()
   const { items: highlights } = useHighlights()
   const toast = useToast()
@@ -98,6 +100,7 @@ export function ProfileView() {
       <header className="sn-d-p-head">
         <h1>{t('profile.title')}</h1>
         <p>{t('profile.subtitle')}</p>
+        <button type="button" className="sn-g-link" onClick={onGrowth}>{tg('open')} →</button>
       </header>
       <div className="sn-d-p-stats">
         <div><b>{highlights.length}</b><span>{t('profile.stats.highlights')}</span></div>

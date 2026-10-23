@@ -7,7 +7,8 @@
     "chat": "對話",
     "profile": "個人檔案",
     "search": "搜尋",
-    "settings": "設定"
+    "settings": "設定",
+    "growth": "成長"
   },
   "common": {
     "close": "關閉"
@@ -26,7 +27,8 @@
     "openKnowledge": "開啟知識",
     "openChats": "開啟對話",
     "expand": "展開",
-    "collapse": "收合"
+    "collapse": "收合",
+    "openGrowth": "開啟成長"
   },
   "parts": {
     "knowledge": "知識",
@@ -37,7 +39,10 @@
     "skills": "技能",
     "chats": "對話",
     "highlights_one": "你的重點 · {{count}}",
-    "highlights_other": "你的重點 · {{count}}"
+    "highlights_other": "你的重點 · {{count}}",
+    "reflections": "覆盤心得",
+    "runOutcomes": "回覆結果",
+    "patterns": "模式"
   },
   "what": {
     "knowledge": "你記下並歸檔的東西，每一筆都能追回你在哪裡學到。",

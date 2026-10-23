@@ -1386,3 +1386,53 @@ export async function runtimeEditContext(id: string, content: string): Promise<C
 export async function runtimeDeleteContext(id: string): Promise<void> {
   await fetchJson(`/v1/context/${encodeURIComponent(id)}`, { method: 'DELETE' })
 }
+
+// --- Growth (SAI-V4-PRODUCTION-M6a): MVP-004 Outcomes and MVP-005 Proposals, existing contracts only ---
+
+/** An Outcome as GET /v1/outcomes returns it. DAILY_REVIEW outcomes are review reflections: no run, never learned from (ADR-065). */
+export type GrowthOutcome = {
+  id: string
+  run_id: string
+  created_at: string
+  outcome_type: string
+  result: string
+  feedback: string
+  user_confirmed: boolean
+  origin: 'RUN' | 'DAILY_REVIEW'
+  review_id: string | null
+}
+
+/** An Adjustment Proposal. APPLIED exists in the schema only: no executor writes it (MVP-005). */
+export type AdjustmentProposal = {
+  id: string
+  created_at: string
+  source_review_id: string
+  source_run_ids: string[]
+  observation: string
+  proposed_change: string
+  target_scope: string
+  expected_benefit: string
+  risk: string
+  confidence: number
+  status: 'PROPOSED' | 'APPROVED' | 'REJECTED' | 'APPLIED'
+}
+
+/** Newest first. */
+export async function runtimeOutcomes(limit = 50): Promise<GrowthOutcome[]> {
+  const data = await fetchJson<{ ok: boolean; outcomes: GrowthOutcome[] }>(`/v1/outcomes?limit=${limit}`)
+  return data.outcomes || []
+}
+
+export async function runtimeProposals(limit = 50): Promise<AdjustmentProposal[]> {
+  const data = await fetchJson<{ ok: boolean; proposals: AdjustmentProposal[] }>(`/v1/proposals?limit=${limit}`)
+  return data.proposals || []
+}
+
+/** Records the person's decision only. Nothing applies an approved proposal. */
+export async function runtimeSetProposalStatus(id: string, status: 'APPROVED' | 'REJECTED'): Promise<AdjustmentProposal> {
+  const data = await fetchJson<{ ok: boolean; item: AdjustmentProposal }>(`/v1/proposals/${encodeURIComponent(id)}`, {
+    method: 'PATCH',
+    body: JSON.stringify({ status }),
+  })
+  return data.item
+}

@@ -34,7 +34,7 @@ const curve = (r1: number, a1: number, r2: number, a2: number) => {
 }
 const depth = (n: number) => 14 + Math.ceil(Math.min(n, MAX_DOTS) / COLS) * DOT
 
-/** Real data only. Experience and Skills have no backend yet, so they stay empty. */
+/** Real data only. Skills has no backend object yet, so it stays empty (M6b). */
 function buildClusters(live: HomeLive, highlights: string[], t: TFunction): Cluster[] {
   const title = (c: { display_title?: string; title: string }) => c.display_title || c.title
   const knowledge = KNOWLEDGE_KINDS.map((kind) => {
@@ -45,13 +45,21 @@ function buildClusters(live: HomeLive, highlights: string[], t: TFunction): Clus
     const of = live.selfItems.filter((s) => s.category === cat)
     return { id: `m-${cat}`, label: t(`category.${cat}`), count: of.length, leaves: of.slice(0, 6).map((s) => s.title) }
   }).filter((i) => i.count > 0)
+  const clip = (q: string) => (q.length > 40 ? `${q.slice(0, 39)}…` : q)
+  const { runs, reflections } = live.outcomes
+  // Cases are not listed by the runtime, so Experience counts Outcomes and Pattern records only.
+  const experience = [
+    { id: 'exp-reflections', label: t('parts.reflections'), count: reflections.length, leaves: reflections.slice(0, 6).map((o) => clip(o.result)) },
+    { id: 'exp-runs', label: t('parts.runOutcomes'), count: runs.length, leaves: runs.slice(0, 6).map((o) => clip(o.feedback || o.result)) },
+    { id: 'exp-patterns', label: t('parts.patterns'), count: live.patterns, leaves: [] },
+  ].filter((i) => i.count > 0)
   const projects = live.selfItems.filter((s) => s.category === 'PROJECT').map((s) => ({ id: `p-${s.id}`, label: s.title, count: 0, leaves: [] }))
   const items: Record<PartId, Item[]> = {
     // Always shown, even at 0: highlights are not Knowledge objects (ADR-064), so they are not in the total.
-    knowledge: [{ id: 'k-highlights', label: t('parts.highlights', { count: highlights.length }), count: highlights.length, leaves: highlights.slice(0, 6).map((q) => (q.length > 40 ? `${q.slice(0, 39)}…` : q)), hl: true }, ...knowledge],
+    knowledge: [{ id: 'k-highlights', label: t('parts.highlights', { count: highlights.length }), count: highlights.length, leaves: highlights.slice(0, 6).map(clip), hl: true }, ...knowledge],
     sources: [{ id: 'src-chats', label: t('parts.chats'), count: live.threads.length, leaves: [], open: 'chat' }],
     memory,
-    experience: [],
+    experience,
     projects,
     skills: [],
   }
@@ -59,7 +67,7 @@ function buildClusters(live: HomeLive, highlights: string[], t: TFunction): Clus
     knowledge: live.knowledge.filter((c) => KNOWLEDGE_KINDS.includes(c.kind)).length,
     sources: live.threads.length,
     memory: memory.reduce((n, i) => n + i.count, 0),
-    experience: 0,
+    experience: experience.reduce((n, i) => n + i.count, 0),
     projects: projects.length,
     skills: 0,
   }
@@ -69,11 +77,12 @@ function buildClusters(live: HomeLive, highlights: string[], t: TFunction): Clus
 type Placed = { id: string; kind: 'cluster' | 'item' | 'leaf'; cluster: Cluster; item?: Item; label: string; x: number; y: number; a: number; r: number }
 
 /** The V4 orbit drawn from real runtime data. Clicking Sai Core shows or hides the View panel and Recent activity together. */
-export function HomeOrbit({ coreState, attentive, onOpenChat, onOpenKnowledge }: {
+export function HomeOrbit({ coreState, attentive, onOpenChat, onOpenKnowledge, onOpenGrowth }: {
   coreState: SaiCoreState
   attentive: boolean
   onOpenChat: () => void
   onOpenKnowledge: () => void
+  onOpenGrowth: () => void
 }) {
   const { t } = useTranslation('saiShell')
   const live = useHomeLive()
@@ -181,6 +190,7 @@ export function HomeOrbit({ coreState, attentive, onOpenChat, onOpenKnowledge }:
   const click = (p: Placed) => {
     if (suppress.current) return
     if (p.kind === 'cluster' && p.cluster.id === 'knowledge') { onOpenKnowledge(); return }
+    if (p.kind === 'cluster' && (p.cluster.id === 'experience' || p.cluster.id === 'skills')) { onOpenGrowth(); return }
     if (p.kind === 'item' && p.item!.open) { open(p.item!.open); return }
     if (p.kind === 'item' && p.item!.leaves.length) toggle(p.id)
     setSelected(p.kind === 'leaf' ? p.item!.id : p.id)
@@ -336,6 +346,7 @@ export function HomeOrbit({ coreState, attentive, onOpenChat, onOpenKnowledge }:
               <div className="i-actions">
                 {sel.kind === 'cluster' && c.id === 'knowledge' && <button type="button" className="primary" onClick={onOpenKnowledge}>{t('orbit.openKnowledge')}</button>}
                 {sel.kind === 'cluster' && c.id === 'sources' && <button type="button" className="primary" onClick={onOpenChat}>{t('orbit.openChats')}</button>}
+                {(c.id === 'experience' || c.id === 'skills') && <button type="button" className="primary" onClick={onOpenGrowth}>{t('orbit.openGrowth')}</button>}
                 {sel.kind === 'item' && sel.item!.leaves.length > 0 && <button type="button" onClick={() => toggle(sel.id)}>{expanded.has(sel.id) ? t('orbit.collapse') : t('orbit.expand')}</button>}
               </div>
             </div>

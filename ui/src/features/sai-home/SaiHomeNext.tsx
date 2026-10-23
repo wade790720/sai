@@ -12,6 +12,7 @@ import { ReviewJournal } from './daily/ReviewJournal'
 import { HighlightProvider, useHighlights } from './highlight/HighlightStore'
 import { HighlightInspector } from './highlight/Inspector'
 import { KnowledgeView, type Crumb } from './knowledge/KnowledgeView'
+import { GrowthView } from './growth/GrowthView'
 import { FirstRun, needsFirstRun } from './onboarding/FirstRun'
 import { StartupGate } from './onboarding/StartupGate'
 import { ProfileView } from './profile/ProfileView'
@@ -129,7 +130,7 @@ function HomeNextPage() {
   // A crumb without its own action goes Home.
   const home = { label: t('nav.home') }
   const crumbs: (Omit<Crumb, 'act'> & { act?: Crumb['act'] })[] = mode === 'knowledge' ? [home, ...knowledgeCrumbs]
-    : [home, ...(mode === 'chat' ? [{ label: t('nav.chat') }] : mode === 'settings' ? [{ label: t('nav.settings') }] : mode === 'profile' ? [{ label: t('nav.profile') }] : [])]
+    : [home, ...(mode === 'chat' ? [{ label: t('nav.chat') }] : mode === 'settings' ? [{ label: t('nav.settings') }] : mode === 'profile' ? [{ label: t('nav.profile') }] : mode === 'growth' ? [{ label: t('nav.growth') }] : [])]
 
   return (
     <HighlightProvider openThread={openThreadForHighlight}>
@@ -139,14 +140,15 @@ function HomeNextPage() {
           <LinkedHighlight mode={mode} />
           {mode === 'home' && (
             <>
-              <HomeOrbit coreState={coreState} attentive={focused} onOpenChat={() => setMode('chat')} onOpenKnowledge={openKnowledge} />
+              <HomeOrbit coreState={coreState} attentive={focused} onOpenChat={() => setMode('chat')} onOpenKnowledge={openKnowledge} onOpenGrowth={() => onMode('growth')} />
               <HomeComposer onSend={askFromHome} onFocusChange={setFocused} disabled={conv.reasoning} />
               <DailyIsland onProfile={() => onMode('profile')} />
             </>
           )}
           {mode === 'knowledge' && <KnowledgeView coreState={coreState} morphFrom={morphFrom} onHome={goHome} onCrumbs={setKnowledgeCrumbs} />}
           {mode === 'chat' && <ChatView conv={conv} onComposerFocusChange={setFocused} />}
-          {mode === 'profile' && <ProfileView />}
+          {mode === 'profile' && <ProfileView onGrowth={() => onMode('growth')} />}
+          {mode === 'growth' && <GrowthView />}
           {mode === 'settings' && <SettingsView onReplayFirstRun={() => setFirstRun(true)} />}
 
           <header className="sn-top">

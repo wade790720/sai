@@ -1,0 +1,53 @@
+{
+  "title": "成長",
+  "subtitle": "發生了什麼、Sai 注意到什麼、它建議什麼。每一步都由你決定。",
+  "open": "成長",
+  "boundary": "這一頁的任何東西都不會改動 Sai 的程式、設定、模型路由或權限。Sai 只能提出建議，由你核准或拒絕。",
+  "stats": {
+    "reflections": "覆盤心得",
+    "runs": "回覆結果",
+    "patterns": "模式",
+    "pending": "待你決定的提案"
+  },
+  "outcomes": {
+    "title": "結果紀錄",
+    "empty": "還沒有結果紀錄。晚上覆盤時寫下學到的事，就會多一筆。",
+    "reflection": "覆盤心得",
+    "run": "回覆結果 · {{type}}",
+    "note": "覆盤心得是你自己寫的句子，它只是心得：Sai 不會把它變成案例或模式。"
+  },
+  "patterns": {
+    "title": "案例與模式",
+    "empty": "還沒有模式候選。",
+    "count_one": "{{count}} 個模式候選或已確認的模式。",
+    "count_other": "{{count}} 個模式候選或已確認的模式。",
+    "how": "每筆歷程完整的回覆結果會變成一個案例。兩個來自不同回覆的案例相符時，Sai 會產生一個模式候選。候選在你確認之前不算事實。",
+    "notListed": "Sai 目前還不能逐筆列出案例和模式，所以這裡無法打開或確認它們。"
+  },
+  "proposals": {
+    "title": "調整提案",
+    "empty": "沒有提案。只有自我檢討找到改變的證據時，Sai 才會寫一份。",
+    "meta": "{{scope}} · 信心 {{confidence}}% · {{runs}} 次執行 · {{date}}",
+    "observation": "Sai 看到的",
+    "change": "Sai 建議的",
+    "risk": "風險",
+    "approve": "核准",
+    "reject": "拒絕",
+    "approvedToast": "已記下你的核准。沒有任何東西被改動。",
+    "rejectedToast": "已拒絕。",
+    "note": "核准只會記下你的決定。Sai 沒有任何部分會套用提案：不會執行任何東西，也不會改任何設定。"
+  },
+  "status": {
+    "PROPOSED": "等你決定",
+    "APPROVED": "已核准",
+    "REJECTED": "已拒絕",
+    "APPLIED": "已套用"
+  },
+  "skills": {
+    "title": "技能",
+    "empty": "還沒有技能。技能會來自你確認的模式和你核准的做法。這一步還不存在。"
+  },
+  "error": {
+    "save": "沒有存成功，請再試一次。"
+  }
+}

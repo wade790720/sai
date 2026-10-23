@@ -1,0 +1,53 @@
+{
+  "title": "Growth",
+  "subtitle": "What happened, what Sai noticed, and what it suggests. You decide each step.",
+  "open": "Growth",
+  "boundary": "Nothing on this page changes Sai's code, settings, model routing or permissions. Sai can only suggest. You approve or reject.",
+  "stats": {
+    "reflections": "Review reflections",
+    "runs": "Reply outcomes",
+    "patterns": "Patterns",
+    "pending": "Proposals to decide"
+  },
+  "outcomes": {
+    "title": "Outcomes",
+    "empty": "No outcomes yet. Your evening review adds one when you write what you learned.",
+    "reflection": "Review reflection",
+    "run": "Reply outcome · {{type}}",
+    "note": "A review reflection is your own sentence. It stays a reflection: Sai does not turn it into a Case or a Pattern."
+  },
+  "patterns": {
+    "title": "Cases and patterns",
+    "empty": "No pattern candidates yet.",
+    "count_one": "{{count}} pattern candidate or confirmed pattern.",
+    "count_other": "{{count}} pattern candidates or confirmed patterns.",
+    "how": "Each reply outcome with a complete history becomes one Case. When two Cases from different replies match, Sai makes a Pattern candidate. A candidate is not a fact until you confirm it.",
+    "notListed": "Sai does not list Cases and Patterns one by one yet, so you cannot open or confirm them here."
+  },
+  "proposals": {
+    "title": "Adjustment proposals",
+    "empty": "No proposals. Sai writes one only after a self review finds evidence for a change.",
+    "meta": "{{scope}} · confidence {{confidence}}% · {{runs}} runs · {{date}}",
+    "observation": "What Sai saw",
+    "change": "What Sai suggests",
+    "risk": "Risk",
+    "approve": "Approve",
+    "reject": "Reject",
+    "approvedToast": "Your approval is recorded. Nothing was changed.",
+    "rejectedToast": "Rejected.",
+    "note": "Approving records your decision only. No part of Sai applies a proposal: nothing runs and no setting changes."
+  },
+  "status": {
+    "PROPOSED": "Waiting for you",
+    "APPROVED": "Approved",
+    "REJECTED": "Rejected",
+    "APPLIED": "Applied"
+  },
+  "skills": {
+    "title": "Skills",
+    "empty": "No skills yet. A skill will come from a pattern you confirm and a procedure you approve. This step does not exist yet."
+  },
+  "error": {
+    "save": "Could not save. Try again."
+  }
+}

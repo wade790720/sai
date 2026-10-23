@@ -1,15 +1,19 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import {
   runtimeEvents,
+  runtimeHomeState,
   runtimeListThreads,
+  runtimeOutcomes,
   runtimeProviders,
   runtimeUniverse,
   runtimeWorldGraph,
   type ConversationThread,
+  type GrowthOutcome,
   type KnowledgeCandidate,
   type RuntimeEvent,
   type SelfItemView,
 } from '../../../lib/runtimeApi'
+import { currentOutcomes } from '../growth/model'
 
 export type PartId = 'knowledge' | 'sources' | 'memory' | 'experience' | 'projects' | 'skills'
 
@@ -24,6 +28,9 @@ export interface HomeLive {
   /** One per event that arrived while the page was open; removed after it plays. */
   pulses: { id: string; part: PartId }[]
   model: { provider: string; model: string } | null
+  /** Experience (M6a): current Outcomes, and non-rejected Pattern records from /v1/home `recent_learning`. */
+  outcomes: { runs: GrowthOutcome[]; reflections: GrowthOutcome[] }
+  patterns: number
 }
 
 const EVENT_TEXT: Record<string, { key: string; part: PartId }> = {
@@ -60,7 +67,7 @@ const POLL_MS = 15000
  * own startup gate, and a part with no data shows its empty state.
  */
 export function useHomeLive(): HomeLive {
-  const [live, setLive] = useState<HomeLive>({ knowledge: [], threads: [], selfItems: [], events: [], pulses: [], model: null })
+  const [live, setLive] = useState<HomeLive>({ knowledge: [], threads: [], selfItems: [], events: [], pulses: [], model: null, outcomes: { runs: [], reflections: [] }, patterns: 0 })
   const seen = useRef<Set<string> | null>(null)
 
   const loadCounts = useCallback(() => {
@@ -70,6 +77,9 @@ export function useHomeLive(): HomeLive {
     void runtimeWorldGraph()
       .then((g) => setLive((l) => ({ ...l, selfItems: g.self_items.filter((s) => s.lifecycle !== 'REJECTED') })))
       .catch(() => undefined)
+    // shortcut: the newest 100 Outcomes only; page through when Experience shows exact totals.
+    void runtimeOutcomes(100).then((o) => setLive((l) => ({ ...l, outcomes: currentOutcomes(o) }))).catch(() => undefined)
+    void runtimeHomeState().then((h) => setLive((l) => ({ ...l, patterns: Number(h.recent_learning) || 0 }))).catch(() => undefined)
   }, [])
 
   useEffect(() => {

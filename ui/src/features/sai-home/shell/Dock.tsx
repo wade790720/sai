@@ -1,8 +1,9 @@
 import { useTranslation } from 'react-i18next'
 
-export type NextMode = 'home' | 'knowledge' | 'chat' | 'profile' | 'settings'
+/** 'growth' has no dock button: it opens from the orbit and from Profile (M6a). */
+export type NextMode = 'home' | 'knowledge' | 'chat' | 'profile' | 'settings' | 'growth'
 
-type DockKey = NextMode | 'search'
+type DockKey = Exclude<NextMode, 'growth'> | 'search'
 
 const ICONS: [DockKey, string][] = [
   ['home', 'M0,-8 L8,0 L5,0 L5,8 L-5,8 L-5,0 L-8,0 Z'],

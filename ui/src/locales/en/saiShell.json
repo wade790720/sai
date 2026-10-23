@@ -7,7 +7,8 @@
     "chat": "Chat",
     "profile": "Profile",
     "search": "Search",
-    "settings": "Settings"
+    "settings": "Settings",
+    "growth": "Growth"
   },
   "common": {
     "close": "Close"
@@ -26,7 +27,8 @@
     "openKnowledge": "Open Knowledge",
     "openChats": "Open chats",
     "expand": "Expand",
-    "collapse": "Collapse"
+    "collapse": "Collapse",
+    "openGrowth": "Open Growth"
   },
   "parts": {
     "knowledge": "Knowledge",
@@ -37,7 +39,10 @@
     "skills": "Skills",
     "chats": "Chats",
     "highlights_one": "Your highlights · {{count}}",
-    "highlights_other": "Your highlights · {{count}}"
+    "highlights_other": "Your highlights · {{count}}",
+    "reflections": "Review reflections",
+    "runOutcomes": "Reply outcomes",
+    "patterns": "Patterns"
   },
   "what": {
     "knowledge": "What you recorded and filed, traced back to where you learned it.",
