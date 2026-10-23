@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+import threading
 import time
 from dataclasses import replace
 from typing import Any, Callable, Optional
@@ -40,7 +41,9 @@ from sai.runtime.conversation import (
 from sai.runtime.memory import MemoryStore
 from sai.runtime import excerpts as excerpts_mod
 from sai.runtime.excerpts import ExcerptError, ExcerptStore
-from sai.runtime.outcome import OutcomeRecord, OutcomeStore
+from sai.runtime import daily as daily_mod
+from sai.runtime.daily import DailyStore
+from sai.runtime.outcome import ORIGIN_DAILY_REVIEW, OutcomeRecord, OutcomeStore, OutcomeType
 from sai.runtime.personal_context import DEFAULT_WORKSPACE_ID, PersonalContextStore
 from sai.runtime.proposal import ProposalStore
 from sai.attachments import AttachmentError, AttachmentService
@@ -114,6 +117,10 @@ def _claim_source(rec: dict, cite: Any) -> Optional[dict]:
                                   "fetched_at", "included_at")}
 
 
+#: ADR-065: serialises check-then-create of Daily Sync observations.
+_INFERENCE_LOCK = threading.Lock()
+
+
 class SaiCore:
     """Reusable conversation/task loop foundation for Sai Core UI + CLI."""
 
@@ -164,6 +171,8 @@ class SaiCore:
         search_budget: Optional["search_mod.SearchBudget"] = None,
         excerpts: Optional[ExcerptStore] = None,
         persist_excerpts: bool = False,
+        daily: Optional[DailyStore] = None,
+        persist_daily: bool = False,
         workspace_id: str = DEFAULT_WORKSPACE_ID,
     ) -> None:
         if development_mode is None:
@@ -304,6 +313,8 @@ class SaiCore:
             self.growth.domain_formation = self.domain_formation
         # SAI-V4-PRODUCTION-M2 (ADR-064): the person's highlights.
         self.excerpts = excerpts if excerpts is not None else ExcerptStore(persist=persist_excerpts)
+        # SAI-V4-PRODUCTION-M4 (ADR-065): Daily Sync plans and reviews.
+        self.daily = daily if daily is not None else DailyStore(persist=persist_daily)
         self.assembler = assembler or ContextAssembler(
             personal_context=self.personal_context,
             knowledge_retriever=KnowledgeRetriever(self.knowledge),
@@ -659,7 +670,8 @@ class SaiCore:
 
     def _research_begin(self, run: SaiRun, request: SaiRequest) -> Optional[Any]:
         md = request.metadata or {}
-        trig = research_mod.research_trigger(request.input or "", md)
+        standing = self.standing_receipt()
+        trig = research_mod.research_trigger(request.input or "", md, standing=standing is not None)
         if trig is None:
             return None
         origin, ui = trig
@@ -676,7 +688,14 @@ class SaiCore:
         coord.state("CREATED")
         self._research_emit(run, RuntimeEventType.RESEARCH_STARTED, research_run_id=rec["research_run_id"],
                             trigger_origin=origin)
-        self._search_gate(coord, md.get("_search_consent"), request)
+        raw = md.get("_search_consent")
+        if origin == "AUTO_STANDING_CONSENT":
+            # ADR-066: the standing receipt stands in for the per-run grant, same route and cap
+            raw = {"granted": True, "provider": standing["provider"], "egress_host": standing["egress_host"],
+                   "max_searches": standing["max_searches_per_run"]}
+            coord.run["search"]["standing_receipt"] = {k: standing.get(k) for k in (
+                "granted_at", "provider", "egress_host", "max_searches_per_run")}
+        self._search_gate(coord, raw, request)
         data, planned = None, False
         if coord.enter("PLANNING"):
             urls = find_urls(request.input or "")
@@ -831,7 +850,63 @@ class SaiCore:
             "budget_unit": str(cfg["budget_unit"]), "cost_per_search": float(cfg["cost_per_search"]),
             "monthly_budget": float(cfg["monthly_budget"]), "spent_this_month": self.search_budget.spent(),
             "key_env": str(cfg["key_env"]),  # the variable NAME, never its value
+            "standing_consent": self._standing_view(),
         }
+
+    def _stored_receipt(self) -> Optional[dict]:
+        """The stored receipt; one for another route or without the Workspace
+        permission is revoked here (ADR-066), so it can never re-arm by itself."""
+        settings = getattr(self.router, "settings", None)
+        rec = settings.standing_consent(self.workspace_id) if hasattr(settings, "standing_consent") else None
+        if rec is None:
+            return None
+        cfg = self.search_config
+        if ((rec.get("provider"), rec.get("egress_host")) != (cfg.get("provider"), cfg.get("egress_host"))
+                or not settings.research_search_allowed(self.workspace_id)):
+            settings.set_standing_consent(workspace_id=self.workspace_id, receipt=None)
+            return None
+        return rec
+
+    def _standing_view(self) -> Optional[dict]:
+        rec = self._stored_receipt()
+        if rec is None:
+            return None
+        return {"active": self.standing_receipt() is not None,
+                **{k: rec.get(k) for k in ("granted_at", "provider", "egress_host", "max_searches_per_run")}}
+
+    def standing_receipt(self) -> Optional[dict]:
+        """ADR-066: the Workspace's standing web-search receipt, only while search is
+        available on the exact route it was granted for; otherwise None."""
+        rec = self._stored_receipt()
+        if rec is None or not self._search_available():
+            return None
+        cap = int(self.search_config.get("max_searches_per_run") or 0)
+        return {**rec, "max_searches_per_run": min(int(rec.get("max_searches_per_run") or 0), cap)}
+
+    def _search_available(self) -> bool:
+        settings = getattr(self.router, "settings", None)
+        allowed = bool(settings is not None and hasattr(settings, "research_search_allowed")
+                       and settings.research_search_allowed(self.workspace_id))
+        return (bool(self.search_config.get("enabled")) and allowed and bool(getattr(self.read_now, "enabled", False))
+                and self.search_adapter is not None and self.search_adapter.configured())
+
+    def set_standing_consent(self, grant: Any) -> tuple[Optional[str], dict]:
+        """The person's explicit Settings action only. (error_code or None, status view)."""
+        if not isinstance(grant, bool):
+            return "STANDING_CONSENT_NOT_BOOLEAN", self.search_status()
+        settings = self.router.settings
+        if not grant:
+            settings.set_standing_consent(workspace_id=self.workspace_id, receipt=None)  # revoking always works
+            return None, self.search_status()
+        st = self.search_status()
+        if not st["available"]:
+            why = ("SEARCH_DISABLED" if not st["enabled"] else "WORKSPACE_NOT_PERMITTED" if not st["workspace_allowed"]
+                   else "READING_DISABLED" if not st["reading_enabled"] else "NOT_CONFIGURED")
+            return why, st
+        settings.set_standing_consent(workspace_id=self.workspace_id, receipt={
+            "granted_at": search_mod._now().isoformat(timespec="seconds"), "provider": st["provider"],
+            "egress_host": st["egress_host"], "max_searches_per_run": st["max_searches_per_run"]})
+        return None, self.search_status()
 
     def _search_gate(self, coord: Any, raw: Any, request: SaiRequest) -> None:
         """Turn a per-run grant into a consent receipt, or record why not. Fail closed."""
@@ -2598,6 +2673,103 @@ class SaiCore:
             "links": [{"excerpt_id": e.id, "quote": e.quote[:120]} for _, e in links[: excerpts_mod.MAX_SUGGESTED_LINKS]],
         }
 
+    # --- SAI-V4-PRODUCTION-M4: Daily Sync (ADR-065) ------------------------
+
+    def _daily_projects(self) -> list[Any]:
+        """Active PROJECT items the person stands behind: DECLARED, or a
+        CONFIRMED inference whose confirmation still holds."""
+        return [i for i in self.personal_context.list_by_category("PROJECT", workspace_id=self.workspace_id,
+                                                                  limit=10_000)
+                if i.origin == "DECLARED" or (i.lifecycle == "CONFIRMED" and not i.needs_reconfirmation)]
+
+    def _daily_source_ok(self, kind: str, ref: str) -> bool:
+        if kind == "PROJECT":
+            return any(p.id == ref for p in self._daily_projects())
+        return self.excerpts.get_active(ref, self.workspace_id) is not None
+
+    def daily_view(self, day: str) -> dict[str, Any]:
+        daily_mod.parse_date(day)
+        plan, review = self.daily.get_plan(self.workspace_id, day), self.daily.get_review(self.workspace_id, day)
+        return {"plan": plan.to_dict() if plan else None, "review": review.to_dict() if review else None}
+
+    def daily_draft(self, day: str) -> dict[str, Any]:
+        """Deterministic proposal; writes nothing."""
+        daily_mod.parse_date(day)
+        apply = [e for e in self.excerpts.list(workspace_id=self.workspace_id, limit=10_000) if e.intent == "APPLY"]
+        items = daily_mod.draft_items(self._daily_projects(), apply)
+        return {"plan": {"items": items}} if items else {"plan": None, "reason": "NO_SOURCES"}
+
+    def save_daily_plan(self, day: str, data: dict[str, Any]) -> dict[str, Any]:
+        daily_mod.parse_date(day)
+        status = data.get("status")
+        items = daily_mod.clean_plan_items(data.get("items") if "items" in data else [], status, self._daily_source_ok)
+        plan = self.daily.save_plan(self.workspace_id, day, items=items, status=status,
+                                    expected_revision=data.get("expected_revision"))
+        return {"plan": plan.to_dict()}
+
+    def set_daily_item_done(self, day: str, item_id: str, data: dict[str, Any]) -> dict[str, Any]:
+        daily_mod.parse_date(day)
+        plan = self.daily.set_item_done(self.workspace_id, day, item_id, done=data.get("done"),
+                                        expected_revision=data.get("expected_revision"))
+        return {"plan": plan.to_dict()}
+
+    def record_review_outcome(self, review_id: str, learned: str) -> OutcomeRecord:
+        """ADR-065: a review's learned sentence as a REFLECTION Outcome. No run,
+        so no run ownership check and never run-based learning."""
+        return self.outcomes.append(OutcomeRecord(
+            run_id="", workspace_id=self.workspace_id, outcome_type=OutcomeType.REFLECTION.value,
+            result=learned, user_confirmed=True, origin=ORIGIN_DAILY_REVIEW, review_id=review_id))
+
+    def save_daily_review(self, day: str, data: dict[str, Any]) -> dict[str, Any]:
+        daily_mod.parse_date(day)
+        fields = daily_mod.clean_review(data)
+        review = self.daily.save_review(self.workspace_id, day, fields,
+                                        expected_revision=data.get("expected_revision"),
+                                        record_learned=lambda rid, text: self.record_review_outcome(rid, text).id)
+        try:
+            inferences, pending = self._recompute_daily_inferences(), False
+        except PersistenceError:
+            inferences, pending = [], True  # the review is stored; the observations wait for the next review
+        return {"review": review.to_dict(), "inferences": inferences, "inferences_pending": pending}
+
+    def _recompute_daily_inferences(self) -> list[dict[str, Any]]:
+        """Write or refresh at most two observations as INFERRED CANDIDATE
+        Personal Context items. One the person confirmed, edited, rejected or
+        deleted is never written again."""
+        ws, pc = self.workspace_id, self.personal_context
+        plans = {p.date: p for p in self.daily.list_plans(ws)}
+        out = []
+        for obs in daily_mod.observations(self.daily.list_reviews(ws), plans):
+            meta = {"inference_key": obs["inference_key"], "sources": obs["sources"], "counts": obs["counts"],
+                    "inferred_by": "daily_sync"}
+            # One lock: two review saves at once must not create two versions of one observation.
+            with _INFERENCE_LOCK:
+                versions = pc.with_inference_key(ws, obs["inference_key"])
+                if not versions:
+                    item = pc.create(category="PROFILE", title=obs["title"], content=obs["content"], origin="INFERRED",
+                                     provenance="future_inference_proposal", workspace_id=ws, metadata=meta)
+                elif len(versions) == 1 and (versions[0].content, versions[0].metadata) == (obs["content"], meta):
+                    # Unchanged: report it only while it is still live (a deleted or rejected one stays gone).
+                    live = versions[0].status == "active" and versions[0].lifecycle != "REJECTED"
+                    item = versions[0] if live else None
+                elif len(versions) == 1:
+                    item = pc.refresh_candidate(versions[0].id, content=obs["content"], metadata=meta)
+                else:
+                    item = None
+            if item is not None:
+                out.append(item.to_safe_dict())
+        return out
+
+    def activity_year(self, days: int, offset_minutes: int) -> list[dict[str, Any]]:
+        """Derived from stored timestamps; offset_minutes is local time minus UTC (Taipei = 480)."""
+        from datetime import datetime as _dt, timedelta as _td, timezone as _tz
+
+        today = (_dt.now(_tz.utc) + _td(minutes=offset_minutes)).date()
+        return daily_mod.activity(
+            today=today, days=days, offset_minutes=offset_minutes, plans=self.daily.list_plans(self.workspace_id),
+            reviews=self.daily.list_reviews(self.workspace_id),
+            capture_times=[e.created_at for e in self.excerpts.list(workspace_id=self.workspace_id, limit=100_000)])
+
     # --- PHASE2: cognitive surfaces for the UI ----------------------------
 
     def attention_summary(self) -> dict[str, Any]:
@@ -2680,6 +2852,8 @@ class SaiCore:
             if outcome is None:
                 raise PermissionError("outcome not found")  # same answer as a foreign one (OQ-030)
             self._assert_record_owned(outcome, kind=f"outcome {oid}")
+            if outcome.origin != "RUN":
+                raise ValueError("outcome has no run")  # ADR-065: a DAILY_REVIEW outcome is not run evidence
             if outcome.run_id not in run_ids:
                 self._assert_run_owned(outcome.run_id)
                 run_ids.append(outcome.run_id)
@@ -2768,6 +2942,7 @@ def _search_summary(srch: dict) -> dict:
         "max_searches": (srch.get("consent") or {}).get("max_searches"),
         "calls": srch.get("calls") or 0, "cost": srch.get("cost") or 0.0, "unit": srch.get("unit"),
         "unfetched_leads": srch.get("unfetched_leads") or 0,
+        "standing_receipt": srch.get("standing_receipt"),
         "queries": [{"query": r["query"], "origin": r.get("origin"), "status": r.get("status"),
                      "billing_outcome": r.get("billing_outcome"), "sources": len(r.get("source_refs") or [])}
                     for r in audit if r.get("query")],

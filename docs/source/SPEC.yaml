@@ -1,11 +1,21 @@
 system:
   name: Sai
-  version: "0.5"
+  version: "0.7"
   type: Personal Cognitive Operating System
   project_root: "C:\\Users\\Wade_TPE\\Documents\\Sai"
   status: Active
   authority: Wade + Sai Architecture Review
   change_note: >
+    0.7 (2026-10-23, SAI-V4-PRODUCTION-C / ADR-066, Owner-approved decision C):
+    a revocable standing web-search consent the person grants once in
+    Settings or first run; with it, Sai may start a governed ResearchRun for a
+    question that needs current outside facts (AUTO_STANDING_CONSENT). Every
+    ADR-054/055 control stays; search results still never enter Knowledge.
+    0.6 (2026-10-23, SAI-V4-PRODUCTION-M4 / ADR-065, Owner-approved decision E):
+    Daily Sync (a plan of at most 3 items drafted only from the person's
+    projects and highlights, confirmed by them), the evening review, a
+    REFLECTION Outcome from a review (origin DAILY_REVIEW, no run), a year of
+    activity derived from real timestamps, and visible, deletable inferences.
     0.5 (2026-10-23, SAI-V4-PRODUCTION-M2 / ADR-064, Owner-approved decisions
     A, B, B2): a new Excerpt record (the person's highlight + note + anchor),
     created CONFIRMED by its human author, kept apart from the KnowledgeBundle
@@ -2236,4 +2246,96 @@ excerpt:
     person's saved note on an earlier Sai answer, not as a source. Excerpt rows
     are excluded from the growth knowledge basis.
   not_in_scope: "Sai inference text, video/web/pdf anchors (M5), Excerpt -> Claim promotion, Frontier"
+
+# SAI-V4-PRODUCTION-M4 — Daily Sync, evening review, year of activity (ADR-065, decision E)
+daily_sync:
+  status: implemented
+  source_task: SAI-V4-PRODUCTION-M4
+  decision: ADR-065
+  module: sai/runtime/daily.py (DailyStore); HTTP in sai/runtime/server.py
+  purpose: >
+    Help the person act on what they already know, not a general to-do list
+    (charter §10). Every plan item points at one of the person's projects or
+    highlights; a day without such a source gets no draft.
+  plan: >
+    One record per local date (YYYY-MM-DD, sent by the client): items (at most
+    3) {id, text, source {kind PROJECT | EXCERPT, ref}, why, done}, status
+    DRAFT | CONFIRMED | REST, revision. Only the person confirms. REST marks a
+    rest day (no plan expected; streaks do not break).
+  draft: >
+    POST /v1/daily/{date}/draft returns a proposal and writes nothing. It is
+    deterministic: active PROJECT items of Personal Context (DECLARED, or
+    CONFIRMED INFERRED) and recent ACTIVE highlights with intent APPLY, newest
+    first, at most 3, each with its source and a one-line why. No model call.
+    No source -> {plan: null, reason: NO_SOURCES}.
+  review: >
+    POST /v1/daily/{date}/review {done[], deferred[], blocked, learned, energy 1-5}.
+    One review per date (a later save is a new revision). A non-empty learned
+    sentence records an Outcome: origin DAILY_REVIEW, review_id, outcome_type
+    REFLECTION, result = the sentence, user_confirmed true, run_id empty.
+  outcome_extension: >
+    OutcomeRecord gains origin (RUN default | DAILY_REVIEW) and review_id.
+    Only RUN outcomes enter run-based learning (CASE / PATTERN from a trusted
+    run history); DAILY_REVIEW outcomes never do, so source_run_ids
+    independence is unchanged. Turning reviews into Cases is M6 work.
+  activity: >
+    GET /v1/activity/year?days=&tz_offset_minutes= -> per local date
+    {captures (highlights created), plan_confirmed, reviewed, rest}. Derived
+    from stored timestamps; no separate check-in store.
+  streak: "computed by the client: weekdays only; weekends and REST days never break it; today not yet done does not break it; a break is never punished"
+  inferences: >
+    After a review, Sai may write at most two deterministic observations with
+    their counts (e.g. planned vs finished, the weekday with the highest
+    energy) once there are at least 4 reviews, as Personal Context items:
+    origin INFERRED, lifecycle CANDIDATE, metadata {inference_key, sources:
+    review ids}. They are visible, editable and deletable through the existing
+    /v1/context routes (ADR-060 / ADR-063); a confirmed or edited item is never
+    overwritten by a later recomputation. No model call.
+  storage: "data/daily/plans.jsonl and data/daily/reviews.jsonl, append-only, last row per id wins, workspace-scoped, gitignored"
+  http: >
+    GET /v1/daily/{date}; POST /v1/daily/{date}/draft; PUT /v1/daily/{date}
+    {items, status, expected_revision}; PATCH /v1/daily/{date}/items/{item_id}
+    {done, expected_revision}; POST /v1/daily/{date}/review; GET
+    /v1/daily/reviews?limit=; GET /v1/activity/year. Writes use the
+    allowed-origin guard; dates must be valid YYYY-MM-DD; a stale revision answers 409.
+  evening_prompt: "the client offers the review once after a configurable local time (default 22:30) when today has no review; no push notification"
+  not_in_scope: "model-drafted plan text, push notifications, reminders outside the app"
+
+# SAI-V4-PRODUCTION-C — standing consent and automatic governed web reading (ADR-066, decision C)
+research_auto:
+  status: implemented
+  source_task: SAI-V4-PRODUCTION-C
+  decision: ADR-066
+  amends: "research_run.trigger (adds AUTO_STANDING_CONSENT) and research_search.consent (a standing receipt may stand in for the per-run grant)"
+  standing_consent: >
+    A Workspace receipt {granted_at, provider, egress_host, max_searches_per_run,
+    revoked_at} written only by an explicit person action through
+    POST /v1/settings/research-search {standing_consent: true|false}
+    (allowed-origin guard; JSON true/false only). Default: none (OFF). It needs
+    the existing workspace permission, config research.search.enabled and the
+    provider key; it does not replace them. Revoking takes effect for the next
+    turn. No text, model, background or scheduled path can grant it.
+  trigger: >
+    AUTO_STANDING_CONSENT starts a ResearchRun only when ALL hold: an active
+    standing receipt; search available (config + permission + key + link
+    reading); the turn is not already a research turn; and a deterministic,
+    conservative cue says the question needs current outside facts (recency
+    words such as latest / today / this week / price / news / 最新 / 現在 / 今天 /
+    價格 / 新聞, or an explicit "look it up / 查一下 / 上網查"), outside quoted
+    text. When in doubt, normal chat wins. The model never decides to search.
+  cue_rules: >
+    Implemented (sai/runtime/research.py detect_auto_search_cue). Own words
+    only: code blocks, inline code, indented lines, `>` lines, closed and
+    unclosed quotes (incl. single quotes) and text after a paste introducer
+    are removed first (Read-Now R-001). Then either an explicit lookup phrase
+    (上網查 / 查一下 / look it up / search the web / google it …) or ALL of: an
+    outside-fact word (最新, 價格, 股價, 匯率, 新聞, latest, price, stock price,
+    exchange rate, news), a question form, and a single line of at most 80
+    characters. Generic words (今天, 現在, today, right now) never count alone.
+  revocation: "turning the workspace permission off, or a provider / egress route change, revokes the receipt (revoked_at); the person must grant again. A missing key, config off or link reading off only pauses it (shown as paused)."
+  controls_unchanged: "Query Gateway, privacy gate (planner sees only the question), ≤5 searches per run, the monthly ceiling, transient search results, SafeFetcher-only citations, deadline and budget of research_run"
+  receipt: "the ResearchRun records trigger_origin AUTO_STANDING_CONSENT and the standing receipt it used (granted_at, provider); replay never re-searches"
+  ui: "Settings and first run: one switch 'Let Sai search the web when needed' (default OFF; disabled with a reason when search is unavailable). An answer that used the web shows one line 'Read n web pages' with the hosts; web text can be highlighted (quote_origin stays SAI_REPLY for the answer text)."
+  knowledge: "search results and fetched pages never enter Knowledge automatically (unchanged); only the person's highlight records anything"
+  not_in_scope: "model-judged search need, background or scheduled research, search without a provider key"
 

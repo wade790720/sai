@@ -45,6 +45,12 @@ class OutcomeType(str, Enum):
     REJECTED = "REJECTED"
     ACCEPTED = "ACCEPTED"
     CORRECTED = "CORRECTED"
+    REFLECTION = "REFLECTION"  # ADR-065: a Daily Review's learned sentence; no run
+
+
+#: ADR-065. Only RUN outcomes enter run-based learning; DAILY_REVIEW ones have no run.
+ORIGIN_RUN = "RUN"
+ORIGIN_DAILY_REVIEW = "DAILY_REVIEW"
 
 
 @dataclass
@@ -59,6 +65,8 @@ class OutcomeRecord:
     rating: Optional[float] = None
     user_confirmed: bool = False
     metadata: dict[str, Any] = field(default_factory=dict)
+    origin: str = ORIGIN_RUN
+    review_id: Optional[str] = None
 
     def to_safe_dict(self) -> dict[str, Any]:
         return scrub_secrets(asdict(self))
@@ -82,6 +90,8 @@ def _row_to_record(row: dict[str, Any]) -> Optional[OutcomeRecord]:
             rating=row.get("rating"),
             user_confirmed=bool(row.get("user_confirmed")),
             metadata=dict(row.get("metadata") or {}),
+            origin=str(row.get("origin") or ORIGIN_RUN),  # rows before ADR-065 are RUN outcomes
+            review_id=row.get("review_id") or None,
         )
     except Exception:  # noqa: BLE001 — a structurally-odd row is skipped, not fatal
         return None
@@ -125,7 +135,8 @@ class OutcomeStore:
                     continue
                 if rec.id not in self._by_id:
                     self._order.append(rec.id)
-                    self._by_run[rec.run_id].append(rec.id)
+                    if rec.run_id:  # a DAILY_REVIEW outcome has no run to index
+                        self._by_run[rec.run_id].append(rec.id)
                 self._by_id[rec.id] = rec
             self._load_stats = {
                 "total_lines": stats["total_lines"],
@@ -152,7 +163,8 @@ class OutcomeStore:
         with self._lock:
             if record.id not in self._by_id:
                 self._order.append(record.id)
-                self._by_run[record.run_id].append(record.id)
+                if record.run_id:
+                    self._by_run[record.run_id].append(record.id)
             self._by_id[record.id] = record
         return record
 

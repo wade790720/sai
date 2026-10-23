@@ -6,6 +6,7 @@ test('Knowledge opens as a zoom level of the home, on real data', async ({ page,
   await page.addInitScript(() => {
     localStorage.setItem('sai.firstRun.done', '1')
     localStorage.setItem('sai.ui.locale', 'en')
+    localStorage.setItem('sai.daily.eveningOffered', new Date().toLocaleDateString('sv')) // no 22:30 review offer mid-test
   })
   await page.goto('/next')
 
@@ -35,6 +36,7 @@ test('/next?view=knowledge opens Knowledge directly', async ({ page }) => {
   await page.addInitScript(() => {
     localStorage.setItem('sai.firstRun.done', '1')
     localStorage.setItem('sai.ui.locale', 'en')
+    localStorage.setItem('sai.daily.eveningOffered', new Date().toLocaleDateString('sv')) // no 22:30 review offer mid-test
   })
   await page.goto('/next?view=knowledge')
   // The startup gate can take a few seconds on a cold runtime.

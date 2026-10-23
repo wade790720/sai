@@ -1,6 +1,6 @@
 import { useTranslation } from 'react-i18next'
 
-export type NextMode = 'home' | 'knowledge' | 'chat' | 'settings'
+export type NextMode = 'home' | 'knowledge' | 'chat' | 'profile' | 'settings'
 
 type DockKey = NextMode | 'search'
 
@@ -8,6 +8,7 @@ const ICONS: [DockKey, string][] = [
   ['home', 'M0,-8 L8,0 L5,0 L5,8 L-5,8 L-5,0 L-8,0 Z'],
   ['knowledge', 'M-6,-4 L0,0 L6,-6 M0,0 L5,6 M0,0 L-5,6'],
   ['chat', 'M-7,-6 h14 v9 h-8 l-4,4 v-4 h-2 z'],
+  ['profile', 'M0,-8 a3.5,3.5 0 1 1 0,7 a3.5,3.5 0 1 1 0,-7 M-6.5,8 a6.5,5.5 0 0 1 13,0'],
   ['search', 'M-7,-2 a5,5 0 1 0 10,0 a5,5 0 1 0 -10,0 M1.6,1.6 L7,7'],
   ['settings', 'M0,-3 a3,3 0 1 1 0,6 a3,3 0 1 1 0,-6 M0,-8 v2.6 M0,8 v-2.6 M-8,0 h2.6 M8,0 h-2.6 M-5.6,-5.6 l1.8,1.8 M5.6,5.6 l-1.8,-1.8 M-5.6,5.6 l1.8,-1.8 M5.6,-5.6 l-1.8,1.8'],
 ]

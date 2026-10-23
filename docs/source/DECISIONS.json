@@ -929,5 +929,27 @@
     "context": "V4 production plan (docs/reports/production-plan.md §3 A, B, B2). Product principle: the person decides what matters; Sai files, links and recalls. The current Knowledge proposed Candidates from every conversation turn, which the SPEC itself names as the likely failure (learning constantly until it is noise), and V4 removes the review inbox. Owner approved A, B and B2 on 2026-10-23 and kept Self extraction (ADR-060) out of B2.",
     "decision": "(A) A new Excerpt record (quote, note, intent, anchor, quote_origin, filing, links, revision) in its own append-only store, outside the KnowledgeBundle and outside Candidates; the Knowledge view may project it next to a Concept. quote_origin is derived server-side from the anchored message (USER_TEXT / SAI_REPLY) and the quote must occur there. (B) An Excerpt the person creates is CONFIRMED at creation (confirmation_means USER_AUTHORED); the concept they leave selected is their filing; Sai's links stay CANDIDATE and can be removed in place. CONFIRMED never raises authority. An Excerpt is never Evidence and never growth source material. (B2) CONVERSATION growth runs only when config growth.conversation is true (default false); growth.enabled, activated-source growth and the world/Self and domain phases are unchanged; existing Candidates are kept and readable.",
     "consequences": "SPEC 0.5 adds `excerpt` and `knowledge_growth.conversation_input`; core charter §6 now reads 'Sai saves from what you mark' and gains scenario G (capture). Sai no longer silently learns from turns; a later explicit 'highlight this?' suggestion is possible. Sai inference text and video/web/pdf anchors are out of scope until later milestones. Answers OQ-022 in part (a SourceAnchor for chat passages)."
+  },
+  {
+    "id": "ADR-065",
+    "title": "Daily Sync drafts only from the person's projects and highlights; a review's learned sentence is a REFLECTION Outcome with no run; activity is derived, inferences are visible and deletable",
+    "status": "accepted",
+    "date": "2026-10-23",
+    "spec_version": "0.6",
+    "area": "product",
+    "context": "V4 production plan decision E, approved by the Owner on 2026-10-23 (A–M approved, G pending). The prototype's Daily Sync, evening review and year grid must not become a generic to-do app (charter §10) and must not infer personal traits silently.",
+    "decision": "(1) A day's plan has at most 3 items, each tied to a PROJECT item or a highlight; the draft is deterministic, writes nothing and is empty without a source; only the person confirms; REST days exist. (2) The evening review is one record per local date; a non-empty learned sentence records an Outcome with origin DAILY_REVIEW, review_id, outcome_type REFLECTION and an empty run_id. Only RUN outcomes feed run-based learning, so CASE/PATTERN independence by source_run_ids is unchanged. (3) The year grid is derived from stored timestamps; streaks are computed by the client and never punish. (4) At most two deterministic observations with counts are written as INFERRED CANDIDATE Personal Context items, editable and deletable through the existing routes; a confirmed or edited one is never overwritten. No model call anywhere in M4.",
+    "consequences": "SPEC 0.6 adds `daily_sync` and the Outcome origin/review_id extension; OutcomeType gains REFLECTION. Touches OQ-006 (growth metrics: counts only, no score) and OQ-008 (Self Model privacy: visible, traceable, deletable). Model-drafted plans and reminders outside the app are out of scope."
+  },
+  {
+    "id": "ADR-066",
+    "title": "A revocable standing web-search consent, granted once by the person, lets Sai start a governed ResearchRun for questions that need current outside facts",
+    "status": "accepted",
+    "date": "2026-10-23",
+    "spec_version": "0.7",
+    "area": "research",
+    "context": "V4 production plan decision C (Owner-approved 2026-10-23 with A–M; G pending). The prototype has Sai read the web when needed after one consent at first run. SPEC research_run allowed only person-started research and research_search required a per-run consent (ADR-054).",
+    "decision": "(1) A standing consent receipt per Workspace, written only by an explicit person action in Settings or first run, default OFF, revocable at once; it requires and never replaces the workspace permission, config and provider key. (2) Trigger AUTO_STANDING_CONSENT only with an active receipt, available search, a non-research turn and a deterministic, conservative recency/explicit-lookup cue outside quoted text; the model never decides to search. (3) Every ADR-054/055 control is unchanged (Query Gateway, privacy gate, ≤5 searches, monthly ceiling, transient results, SafeFetcher-only citations). (4) The ResearchRun records the trigger and the receipt used. (5) Search results never enter Knowledge automatically.",
+    "consequences": "SPEC 0.7 adds `research_auto` and amends research_run.trigger and research_search.consent. Answers that used the web show 'Read n web pages'. Relates to OQ-025 (later turns) — unchanged. A model-judged search need stays out of scope."
   }
 ]

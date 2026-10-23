@@ -106,8 +106,27 @@ class ProviderSettingsStore:
         if not isinstance(allowed, bool):
             raise ValueError("workspace_allowed must be true or false")
         self._research_search.setdefault("workspaces", {})[str(workspace_id)] = allowed
+        if not allowed:  # ADR-066: re-allowing never silently re-arms automatic search
+            self.set_standing_consent(workspace_id=str(workspace_id), receipt=None)
         self._persist()
         return allowed
+
+    # ADR-066: the person's standing web-search consent, one receipt per Workspace.
+    def standing_consent(self, workspace_id: str) -> Optional[dict[str, Any]]:
+        """The active (not revoked) receipt, or None."""
+        rec = (self._research_search.get("standing") or {}).get(workspace_id)
+        return dict(rec) if isinstance(rec, dict) and not rec.get("revoked_at") else None
+
+    def set_standing_consent(self, *, workspace_id: str, receipt: Optional[dict[str, Any]]) -> None:
+        """Grant with a receipt, or revoke with None (the old receipt keeps its revoked_at)."""
+        if receipt is None and workspace_id not in (self._research_search.get("standing") or {}):
+            return  # nothing to revoke; keep the file unchanged
+        book = self._research_search.setdefault("standing", {})
+        if receipt is not None:
+            book[str(workspace_id)] = {**receipt, "revoked_at": None}
+        elif isinstance(book.get(workspace_id), dict) and not book[workspace_id].get("revoked_at"):
+            book[workspace_id] = {**book[workspace_id], "revoked_at": _now_iso()}
+        self._persist()
 
     def get_quota(self, provider: str, model: str) -> Optional[dict[str, Any]]:
         quotas = (self._data.get(provider) or {}).get("quotas") or {}

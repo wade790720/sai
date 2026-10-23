@@ -224,6 +224,8 @@ def generate_learning_from_outcome(
     Outcome persistence is the caller's responsibility and happens
     unconditionally — only *learning generation* is gated here.
     """
+    if getattr(outcome, "origin", "RUN") != "RUN":  # ADR-065: never learn from a run-less outcome
+        return {"learning_status": LEARNING_SKIPPED, "reason": "not a run outcome", "case_id": None, "pattern_id": None}
     if not trustworthy:
         reason = REASON_INCOMPLETE_HISTORY if history_status == "INCOMPLETE" else REASON_UNTRUSTED_HISTORY
         return {"learning_status": LEARNING_SKIPPED, "reason": reason, "case_id": None, "pattern_id": None}

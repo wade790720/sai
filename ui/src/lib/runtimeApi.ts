@@ -1149,6 +1149,16 @@ export type SearchStatus = {
   spent_this_month: number
   /** The server-side variable NAME the key must be in (never the key). */
   key_env: string
+  /** ADR-066: the person's standing consent; `active` is false while search is unavailable. */
+  standing_consent?: StandingSearchConsent | null
+}
+
+export type StandingSearchConsent = {
+  active: boolean
+  granted_at: string
+  provider: string
+  egress_host: string
+  max_searches_per_run: number
 }
 
 export async function runtimeSearchStatus(): Promise<SearchStatus> {
@@ -1159,6 +1169,14 @@ export async function runtimeSetSearchPermission(allowed: boolean): Promise<Sear
   return fetchJson('/v1/settings/research-search', {
     method: 'POST',
     body: JSON.stringify({ workspace_allowed: allowed }),
+  })
+}
+
+/** ADR-066: grant or revoke "Let Sai search the web when needed". */
+export async function runtimeSetStandingSearchConsent(on: boolean): Promise<SearchStatus> {
+  return fetchJson('/v1/settings/research-search', {
+    method: 'POST',
+    body: JSON.stringify({ standing_consent: on }),
   })
 }
 
@@ -1275,4 +1293,96 @@ export async function runtimeUpdateHighlight(
 
 export async function runtimeDeleteHighlight(id: string, expectedRevision: number): Promise<void> {
   await fetchJson(`/v1/highlights/${encodeURIComponent(id)}?expected_revision=${expectedRevision}`, { method: 'DELETE' })
+}
+
+// --- Daily Sync (SAI-V4-PRODUCTION-M4, ADR-065) -----------------------------
+
+export type DailySource = { kind: 'PROJECT' | 'EXCERPT'; ref: string }
+export type DailyItemDraft = { text: string; source: DailySource; why: string }
+export type DailyItem = DailyItemDraft & { id: string; done: boolean }
+export type DailyPlanStatus = 'DRAFT' | 'CONFIRMED' | 'REST'
+export type DailyPlan = { id: string; date: string; items: DailyItem[]; status: DailyPlanStatus; revision: number }
+export type DailyReview = {
+  id: string
+  date: string
+  done: string[]
+  deferred: string[]
+  blocked: string
+  learned: string
+  energy: number
+  outcome_id: string | null
+  revision: number
+}
+export type DailyReviewInput = Pick<DailyReview, 'done' | 'deferred' | 'blocked' | 'learned' | 'energy'> & { expected_revision?: number }
+export type ActivityDay = { date: string; captures: number; plan_confirmed: boolean; reviewed: boolean; rest: boolean }
+/** A Personal Context item as /v1/context returns it, with the metadata an inference carries. */
+export type ContextItem = SelfItemView & { metadata?: Record<string, unknown> }
+
+const dayPath = (date: string) => `/v1/daily/${encodeURIComponent(date)}`
+
+export async function runtimeDaily(date: string): Promise<{ plan: DailyPlan | null; review: DailyReview | null }> {
+  const data = await fetchJson<{ ok: boolean; plan: DailyPlan | null; review: DailyReview | null }>(dayPath(date))
+  return { plan: data.plan, review: data.review }
+}
+
+/** Writes nothing. `null` means NO_SOURCES: no project and no APPLY highlight to draft from. */
+export async function runtimeDailyDraft(date: string): Promise<DailyItemDraft[] | null> {
+  const data = await fetchJson<{ ok: boolean; plan: { items: DailyItemDraft[] } | null }>(`${dayPath(date)}/draft`, { method: 'POST', body: '{}' })
+  return data.plan?.items ?? null
+}
+
+/** A new day sends expected_revision 0; a stale one answers 409 (code 'revision_conflict'). */
+export async function runtimeSaveDailyPlan(
+  date: string,
+  body: { items: (DailyItemDraft & { id?: string })[]; status: DailyPlanStatus; expected_revision: number },
+): Promise<DailyPlan> {
+  const data = await fetchJson<{ ok: boolean; plan: DailyPlan }>(dayPath(date), { method: 'PUT', body: JSON.stringify(body) })
+  return data.plan
+}
+
+export async function runtimeSetDailyItemDone(date: string, itemId: string, done: boolean, expectedRevision: number): Promise<DailyPlan> {
+  const data = await fetchJson<{ ok: boolean; plan: DailyPlan }>(`${dayPath(date)}/items/${encodeURIComponent(itemId)}`, {
+    method: 'PATCH',
+    body: JSON.stringify({ done, expected_revision: expectedRevision }),
+  })
+  return data.plan
+}
+
+export async function runtimeSaveDailyReview(date: string, body: DailyReviewInput): Promise<{ review: DailyReview; inferences: ContextItem[] }> {
+  const data = await fetchJson<{ ok: boolean; review: DailyReview; inferences: ContextItem[] }>(`${dayPath(date)}/review`, {
+    method: 'POST',
+    body: JSON.stringify(body),
+  })
+  return { review: data.review, inferences: data.inferences || [] }
+}
+
+/** Newest first. */
+export async function runtimeDailyReviews(limit = 30): Promise<DailyReview[]> {
+  const data = await fetchJson<{ ok: boolean; reviews: DailyReview[] }>(`/v1/daily/reviews?limit=${limit}`)
+  return data.reviews || []
+}
+
+/** Oldest first, ending today in the person's local time. */
+export async function runtimeActivityYear(days = 371): Promise<ActivityDay[]> {
+  const offset = -new Date().getTimezoneOffset()
+  const data = await fetchJson<{ ok: boolean; days: ActivityDay[] }>(`/v1/activity/year?days=${days}&tz_offset_minutes=${offset}`)
+  return data.days || []
+}
+
+export async function runtimeContext(category: string): Promise<ContextItem[]> {
+  const data = await fetchJson<{ ok: boolean; items: ContextItem[] }>(`/v1/context?category=${encodeURIComponent(category)}`)
+  return data.items || []
+}
+
+/** An edit supersedes: the answer is a new item with a new id. */
+export async function runtimeEditContext(id: string, content: string): Promise<ContextItem> {
+  const data = await fetchJson<{ ok: boolean; item: ContextItem }>(`/v1/context/${encodeURIComponent(id)}`, {
+    method: 'PATCH',
+    body: JSON.stringify({ content }),
+  })
+  return data.item
+}
+
+export async function runtimeDeleteContext(id: string): Promise<void> {
+  await fetchJson(`/v1/context/${encodeURIComponent(id)}`, { method: 'DELETE' })
 }

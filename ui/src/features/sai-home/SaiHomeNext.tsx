@@ -6,11 +6,15 @@ import type { SaiCoreState } from '../home/coreStateParams'
 import { useConversation } from '../home/useConversation'
 import { openGlobalSearch } from '../search/openGlobalSearch'
 import { ChatView } from './chat/ChatView'
+import { DailyIsland } from './daily/DailyIsland'
+import { DailyProvider, useDaily } from './daily/DailyStore'
+import { ReviewJournal } from './daily/ReviewJournal'
 import { HighlightProvider, useHighlights } from './highlight/HighlightStore'
 import { HighlightInspector } from './highlight/Inspector'
 import { KnowledgeView, type Crumb } from './knowledge/KnowledgeView'
 import { FirstRun, needsFirstRun } from './onboarding/FirstRun'
 import { StartupGate } from './onboarding/StartupGate'
+import { ProfileView } from './profile/ProfileView'
 import { SettingsView } from './settings/SettingsView'
 import { Dock, type NextMode } from './shell/Dock'
 import { HomeComposer } from './shell/HomeComposer'
@@ -125,10 +129,11 @@ function HomeNextPage() {
   // A crumb without its own action goes Home.
   const home = { label: t('nav.home') }
   const crumbs: (Omit<Crumb, 'act'> & { act?: Crumb['act'] })[] = mode === 'knowledge' ? [home, ...knowledgeCrumbs]
-    : [home, ...(mode === 'chat' ? [{ label: t('nav.chat') }] : mode === 'settings' ? [{ label: t('nav.settings') }] : [])]
+    : [home, ...(mode === 'chat' ? [{ label: t('nav.chat') }] : mode === 'settings' ? [{ label: t('nav.settings') }] : mode === 'profile' ? [{ label: t('nav.profile') }] : [])]
 
   return (
     <HighlightProvider openThread={openThreadForHighlight}>
+      <DailyProvider offerEvening={mode === 'home' && !firstRun}>
       <AttachmentsProvider value={conv.attachments}>
         <div className={`sn-root mode-${mode} ${leaving ? 'leaving' : ''}`} style={leaving ? { ['--lx' as string]: `${leaving.x}px`, ['--ly' as string]: `${leaving.y}px` } : undefined}>
           <LinkedHighlight mode={mode} />
@@ -136,10 +141,12 @@ function HomeNextPage() {
             <>
               <HomeOrbit coreState={coreState} attentive={focused} onOpenChat={() => setMode('chat')} onOpenKnowledge={openKnowledge} />
               <HomeComposer onSend={askFromHome} onFocusChange={setFocused} disabled={conv.reasoning} />
+              <DailyIsland onProfile={() => onMode('profile')} />
             </>
           )}
           {mode === 'knowledge' && <KnowledgeView coreState={coreState} morphFrom={morphFrom} onHome={goHome} onCrumbs={setKnowledgeCrumbs} />}
           {mode === 'chat' && <ChatView conv={conv} onComposerFocusChange={setFocused} />}
+          {mode === 'profile' && <ProfileView />}
           {mode === 'settings' && <SettingsView onReplayFirstRun={() => setFirstRun(true)} />}
 
           <header className="sn-top">
@@ -155,9 +162,11 @@ function HomeNextPage() {
           </header>
           <Dock mode={mode} onMode={onMode} onSearch={openGlobalSearch} />
           <HighlightInspector />
+          <EveningJournal />
           {firstRun && <FirstRun onDone={() => setFirstRun(false)} />}
         </div>
       </AttachmentsProvider>
+      </DailyProvider>
     </HighlightProvider>
   )
 }
@@ -183,4 +192,10 @@ function LinkedHighlight({ mode }: { mode: NextMode }) {
     inspect(id)
   }, [id, inspect, setParams])
   return null
+}
+
+/** The evening review, opened from the island or offered once after 22:30. */
+function EveningJournal() {
+  const { journal } = useDaily()
+  return journal ? <ReviewJournal /> : null
 }

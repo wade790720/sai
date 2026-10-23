@@ -6,6 +6,7 @@ async function askAndHighlight(page: Page) {
   await page.addInitScript(() => {
     localStorage.setItem('sai.firstRun.done', '1')
     localStorage.setItem('sai.ui.locale', 'en')
+    localStorage.setItem('sai.daily.eveningOffered', new Date().toLocaleDateString('sv')) // no 22:30 review offer mid-test
     // A clean start on the first load only: the reload below must reopen this thread.
     if (!sessionStorage.getItem('e2e.m2')) {
       sessionStorage.setItem('e2e.m2', '1')

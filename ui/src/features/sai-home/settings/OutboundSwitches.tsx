@@ -1,11 +1,12 @@
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { runtimeReadNowSettings, runtimeSearchStatus, runtimeSetReadNowSettings, runtimeSetSearchPermission, type SearchStatus } from '../../../lib/runtimeApi'
+import { runtimeReadNowSettings, runtimeSearchStatus, runtimeSetReadNowSettings, runtimeSetSearchPermission, runtimeSetStandingSearchConsent, type SearchStatus } from '../../../lib/runtimeApi'
 import { useToast } from '../shell/Toast'
 
 /**
- * The two outbound switches. Web search only sets the Workspace permission
- * (LIVING-004C): it is OFF by default and every research run still asks.
+ * The outbound switches. Web search sets the Workspace permission (LIVING-004C):
+ * a research run asks before it searches. "Search when needed" is the person's
+ * standing consent (ADR-066); it needs web search on and only adds to it.
  */
 export function OutboundSwitches() {
   const { t } = useTranslation('saiSetup')
@@ -13,7 +14,7 @@ export function OutboundSwitches() {
   const [search, setSearch] = useState<SearchStatus | null>(null)
   const [youtube, setYoutube] = useState<boolean | null>(null)
   const [unread, setUnread] = useState({ search: false, youtube: false })
-  const [busy, setBusy] = useState<'search' | 'youtube' | null>(null)
+  const [busy, setBusy] = useState<'search' | 'auto' | 'youtube' | null>(null)
 
   useEffect(() => {
     let alive = true
@@ -26,7 +27,7 @@ export function OutboundSwitches() {
     return () => { alive = false }
   }, [])
 
-  const run = async (which: 'search' | 'youtube', change: () => Promise<void>) => {
+  const run = async (which: 'search' | 'auto' | 'youtube', change: () => Promise<void>) => {
     setBusy(which)
     try {
       await change()
@@ -41,6 +42,14 @@ export function OutboundSwitches() {
   const blocker = search && (!search.enabled ? 'notEnabled' : !search.key_configured ? 'noKey' : !search.reading_enabled ? 'noReading' : null)
   const allowed = search?.workspace_allowed ?? false
   const searchReason = unread.search ? t('outbound.unknown') : blocker && !allowed ? t(`outbound.${blocker}`) : null
+  // The server revokes the receipt when web search is turned off or its route changes,
+  // and every save returns the fresh status, so this switch shows off right away.
+  // A receipt that is only paused (no key, config off, reading off) stays visible and revocable.
+  const standing = search?.standing_consent ?? null
+  const autoOn = Boolean(standing)
+  const autoReason = unread.search ? null
+    : autoOn ? (standing?.active ? null : t('outbound.autoPaused'))
+      : search && !search.available ? t(blocker ? `outbound.${blocker}` : 'outbound.needsSearch') : null
 
   return (
     <div className="sn-set-switches">
@@ -51,6 +60,14 @@ export function OutboundSwitches() {
         on={allowed}
         disabled={!search || busy !== null || (Boolean(blocker) && !allowed)}
         onToggle={() => void run('search', async () => { setSearch(await runtimeSetSearchPermission(!allowed)) })}
+      />
+      <SwitchRow
+        label={t('outbound.auto')}
+        lead={t('outbound.autoLead')}
+        reason={autoReason}
+        on={autoOn}
+        disabled={!search || busy !== null || (!search.available && !autoOn)}
+        onToggle={() => void run('auto', async () => { setSearch(await runtimeSetStandingSearchConsent(!autoOn)) })}
       />
       <SwitchRow
         label={t('outbound.yt')}

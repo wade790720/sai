@@ -35,14 +35,18 @@
   "outbound": {
     "title": "What leaves your computer",
     "webSearch": "Web search",
-    "webSearchLead": "Lets Sai offer a web search. Sai still asks you before each search, and sends only your question.",
+    "webSearchLead": "Lets Sai offer a web search when you ask it to research. It asks before each search and sends only your question.",
     "yt": "Video transcripts",
     "ytLead": "When a video has no transcript, a model may transcribe it. This sends the video's audio and can cost money.",
     "unknown": "Couldn't read this setting.",
     "saveFailed": "Couldn't change this setting. Try again.",
     "notEnabled": "Web search is turned off in Sai's setup.",
     "noKey": "No web search key is set on this computer.",
-    "noReading": "Web page reading is off, so search can't run."
+    "noReading": "Web page reading is off, so search can't run.",
+    "auto": "Let Sai search the web when needed",
+    "autoLead": "For questions about current facts (latest, today, prices, news), Sai searches and reads a few pages without asking each time. It sends only your question. Search results are not saved.",
+    "needsSearch": "Turn on web search first.",
+    "autoPaused": "On, but paused: web search is not available now."
   },
   "settings": {
     "title": "Settings",

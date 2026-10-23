@@ -36,6 +36,7 @@ from sai.models.secrets import scrub_secrets
 from sai.cognition.candidates import RevisionConflict
 from sai.runtime.core import SaiCore, research_summary
 from sai.runtime.excerpts import ExcerptError
+from sai.runtime.daily import DailyError
 from sai.runtime.read_now import youtube_transcript_setting
 from sai.runtime.world_reset import WorldResetError
 from sai.runtime.knowledge_retriever import KnowledgeRetriever
@@ -164,6 +165,7 @@ def _build_core(prefer_mock: bool) -> SaiCore:
         persist_attachments=True,
         persist_research=True,
         persist_excerpts=True,
+        persist_daily=True,
         workspace_id=_active_workspace_id(),
     )
 
@@ -328,7 +330,7 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
         if origin in _ALLOWED_ORIGINS:
             self.send_header("Access-Control-Allow-Origin", origin)
             self.send_header("Vary", "Origin")
-        self.send_header("Access-Control-Allow-Methods", "GET, POST, PATCH, DELETE, OPTIONS")
+        self.send_header("Access-Control-Allow-Methods", "GET, POST, PUT, PATCH, DELETE, OPTIONS")
         # X-Sai-Filename: the upload's display name (RUNTIME-CHAT-003A). Being
         # a non-safelisted header, it also forces a CORS preflight.
         self.send_header("Access-Control-Allow-Headers", "Content-Type, X-Sai-Filename")
@@ -747,6 +749,29 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
             self._json(500, {"ok": False, "error": str(err), "durable": False})
             return
         self._json(code, {"ok": True, "excerpt": core.excerpt_view(exc)})
+
+    def _daily(self, code: int, fn: Any) -> None:
+        """SAI-V4-PRODUCTION-M4: one error mapping for every Daily Sync route."""
+        try:
+            result = fn()
+        except RevisionConflict as err:
+            self._json(409, {"ok": False, "error": "revision_conflict", "current_revision": err.current_revision})
+            return
+        except DailyError as err:
+            self._json(err.status, {"ok": False, "error": err.code})
+            return
+        except PersistenceError as err:
+            self._json(500, {"ok": False, "error": str(err), "durable": False})
+            return
+        self._json(code, {"ok": True, **result})
+
+    @staticmethod
+    def _bounded_int(qs: dict[str, list[str]], name: str, default: int, low: int, high: int) -> Optional[int]:
+        raw = (qs.get(name) or [str(default)])[0]
+        sign, digits = (-1, raw[1:]) if raw.startswith("-") else (1, raw)
+        if not (digits.isascii() and digits.isdecimal()) or not low <= sign * int(digits) <= high:
+            return None
+        return sign * int(digits)
 
     def _reject_body(self, exc: "http_input.BodyError") -> None:
         # Any body-reader failure that left unread bytes (or never started a
@@ -1185,6 +1210,28 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
             )
             return
 
+        if path == "/v1/daily/reviews":
+            limit = self._bounded_int(qs, "limit", 30, 1, 400)
+            if limit is None:
+                self._json(400, {"ok": False, "error": "invalid_limit"})
+                return
+            rows = core.daily.list_reviews(core.workspace_id, limit)
+            self._json(200, {"ok": True, "count": len(rows), "reviews": [r.to_dict() for r in rows]})
+            return
+
+        if path.startswith("/v1/daily/") and path.count("/") == 3:
+            self._daily(200, lambda: core.daily_view(path[len("/v1/daily/"):]))
+            return
+
+        if path == "/v1/activity/year":
+            days = self._bounded_int(qs, "days", 371, 1, 400)
+            offset = self._bounded_int(qs, "tz_offset_minutes", 0, -840, 840)
+            if days is None or offset is None:
+                self._json(400, {"ok": False, "error": "invalid_days" if days is None else "invalid_tz_offset"})
+                return
+            self._json(200, {"ok": True, "days": core.activity_year(days, offset)})
+            return
+
         if path == "/v1/highlights":
             raw = (qs.get("limit") or ["100"])[0]
             if not (raw.isascii() and raw.isdecimal()) or not 1 <= int(raw) <= 500:
@@ -1316,6 +1363,15 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
         if path == "/v1/highlights":
             self._excerpt_write(201, lambda: core.create_excerpt(data))
             return
+
+        if path.startswith("/v1/daily/") and path.count("/") == 4:
+            day, action = path[len("/v1/daily/"):].split("/")
+            if action == "draft":
+                self._daily(200, lambda: core.daily_draft(day))
+                return
+            if action == "review":
+                self._daily(200, lambda: core.save_daily_review(day, data))
+                return
 
         if path == "/v1/runtime/shutdown":
             # Settings' restart button: this process ends, the dev server
@@ -1573,6 +1629,15 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
         if path == "/v1/settings/research-search":
             # LIVING-004C: Workspace permission only (bool). Search also needs config,
             # a server-side key and a per-run consent; this never touches credentials.
+            # ADR-066: {standing_consent: true|false} is the person's standing receipt.
+            if "standing_consent" in data and "workspace_allowed" not in data:
+                why, view = core.set_standing_consent(data.get("standing_consent"))
+                if why is not None:
+                    status = 400 if why == "STANDING_CONSENT_NOT_BOOLEAN" else 409
+                    self._json(status, {"ok": False, "error": why, **view})
+                    return
+                self._json(200, {"ok": True, **view})
+                return
             try:
                 core.router.settings.update_research_search(workspace_id=core.workspace_id,
                                                             allowed=data.get("workspace_allowed"))
@@ -1932,6 +1997,11 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
             self._excerpt_write(200, lambda: core.update_excerpt(path[len("/v1/highlights/"):], data))
             return
 
+        parts = path.split("/")  # /v1/daily/{date}/items/{item_id}
+        if path.startswith("/v1/daily/") and len(parts) == 6 and parts[4] == "items":
+            self._daily(200, lambda: core.set_daily_item_done(parts[3], parts[5], data))
+            return
+
         if path.startswith("/v1/context/") or path.startswith("/context/"):
             prefix = "/v1/context/" if path.startswith("/v1/context/") else "/context/"
             item_id = _own_id(core, core.personal_context, path[len(prefix):])
@@ -2058,6 +2128,20 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
 
         self._json(404, {"ok": False, "error": "not_found"})
 
+    def do_PUT(self) -> None:  # noqa: N802
+        path = urlparse(self.path).path
+        if not (path.startswith("/v1/daily/") and path.count("/") == 3):
+            # Only the Daily Sync plan takes PUT; anywhere else stays the stdlib 501, body unread, connection closed.
+            self.send_error(501, f"Unsupported method ({self.command!r})")
+            return
+        if self._reject_untrusted_mutation():
+            return
+        data = self._read_json(path)
+        if data is None:
+            return
+        core = get_core()
+        self._daily(200, lambda: core.save_daily_plan(path[len("/v1/daily/"):], data))
+
     def do_DELETE(self) -> None:  # noqa: N802
         if self._reject_untrusted_mutation():
             return
@@ -2172,7 +2256,9 @@ def serve(host: str = "127.0.0.1", port: int = 8787, *, prefer_mock: bool = Fals
         "GET /v1/world/graph  POST /v1/world/placements  PATCH /v1/world/placements/{id}  "
         "POST /v1/world/reset/preview  POST /v1/world/reset  POST /v1/world/reset/restore  "
         "GET /v1/world/reset/snapshots  "
-        "GET /v1/cognition/jobs  GET /v1/cognition/jobs/{id}  POST /v1/cognition/jobs/{id}/retry"
+        "GET /v1/cognition/jobs  GET /v1/cognition/jobs/{id}  POST /v1/cognition/jobs/{id}/retry  "
+        "GET|PUT /v1/daily/{date}  POST /v1/daily/{date}/draft|review  "
+        "PATCH /v1/daily/{date}/items/{id}  GET /v1/daily/reviews  GET /v1/activity/year"
     )
     try:
         httpd.serve_forever()

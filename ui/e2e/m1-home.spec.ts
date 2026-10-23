@@ -5,6 +5,7 @@ test('home question opens a new conversation that can be renamed and deleted', a
   await page.addInitScript(() => {
     localStorage.setItem('sai.firstRun.done', '1')
     localStorage.setItem('sai.ui.locale', 'en')
+    localStorage.setItem('sai.daily.eveningOffered', new Date().toLocaleDateString('sv')) // no 22:30 review offer mid-test
     localStorage.removeItem('sai.lastThreadId')
   })
   await page.goto('/next')

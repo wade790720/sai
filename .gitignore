@@ -33,6 +33,8 @@ data/conversations/*
 !data/conversations/.gitkeep
 # ADR-064: the person's highlights and notes are private data.
 data/highlights/**
+# ADR-065: daily plans and reviews are private data.
+data/daily/**
 data/knowledge/staging/**
 # Fetched connector content — the person's own material from Notion etc.
 data/connectors/**
