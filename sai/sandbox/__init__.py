@@ -11,6 +11,8 @@ import os
 import re
 import socket
 import stat
+import sys
+import time
 from pathlib import Path
 from typing import Iterable, Mapping, Optional
 
@@ -140,3 +142,19 @@ def delete_sandbox_root(sai_root: Path) -> bool:
 
 __all__ = ["WORKSPACE_ID", "DEFAULT_PORT", "SEED_MARKER", "SandboxRootError", "assert_sandbox_root",
            "delete_sandbox_root", "install_egress_guard", "instance_id", "sandbox_root_for", "scrub_env"]
+
+
+def wait_for_process_exit(pid: int, poll_s: float = 2.0) -> None:
+    """Returns when process `pid` has exited (the launcher's runtime)."""
+    if sys.platform == "win32":
+        import ctypes
+
+        kernel32 = ctypes.windll.kernel32
+        handle = kernel32.OpenProcess(0x00100000, False, pid)  # SYNCHRONIZE
+        if not handle:
+            return  # already gone
+        kernel32.WaitForSingleObject(handle, 0xFFFFFFFF)  # INFINITE
+        kernel32.CloseHandle(handle)
+        return
+    while os.getppid() == pid:
+        time.sleep(poll_s)

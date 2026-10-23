@@ -68,9 +68,10 @@ class SandboxLauncher:
     def env(self) -> dict[str, str]:
         env = scrub_env(os.environ)
         env.pop("SAI_REQUIRE_ISOLATED_ROOT", None)  # the sandbox guard replaces it in the child
-        # SAI_SANDBOX_WATCH_STDIN: the child exits when this runtime (the pipe's writer) goes away.
+        # SAI_SANDBOX_PARENT_PID: the child exits when this runtime goes away.
         env.update(SAI_ROOT=str(self.root), SAI_WORKSPACE_ID=WORKSPACE_ID, SAI_REAL_ROOT=str(self.sai_root),
-                   SAI_SANDBOX_WATCH_STDIN="1", SAI_SANDBOX_NONCE=self._nonce or "",
+                   SAI_SANDBOX_PARENT_PID=str(os.getpid()), SAI_SANDBOX_NONCE=self._nonce or "",
+                   PYTHONUNBUFFERED="1",
                    PYTHONPATH=os.pathsep.join(p for p in (str(REPO), env.get("PYTHONPATH")) if p))
         return env
 
@@ -109,7 +110,7 @@ class SandboxLauncher:
         self._nonce = secrets.token_hex(16)
         log = open(self.root.parent / "sandbox.log", "ab")  # noqa: SIM115 — the child owns it
         try:
-            self._proc = self._spawn(self.command(), cwd=str(REPO), env=self.env(), stdin=subprocess.PIPE,
+            self._proc = self._spawn(self.command(), cwd=str(REPO), env=self.env(), stdin=subprocess.DEVNULL,
                                      stdout=log, stderr=subprocess.STDOUT)
         finally:
             log.close()

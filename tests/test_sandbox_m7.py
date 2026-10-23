@@ -557,3 +557,18 @@ def test_real_sandbox_process_start_status_reset_stop(_sai_sandbox):
     finally:
         launcher.stop()
     assert launcher.status()["running"] is False
+
+
+def test_sandbox_child_watches_the_parent_process_not_stdin():
+    """A stdin-pipe watch deadlocks every subprocess call (git) in the child on Windows."""
+    import subprocess
+    import sys
+
+    from sai.sandbox import wait_for_process_exit
+    from sai.sandbox.launcher import SandboxLauncher
+
+    env = SandboxLauncher(Path("unused")).env()
+    assert env["SAI_SANDBOX_PARENT_PID"].isdigit() and "SAI_SANDBOX_WATCH_STDIN" not in env
+    proc = subprocess.Popen([sys.executable, "-c", "pass"])
+    proc.wait()
+    wait_for_process_exit(proc.pid)  # returns for a process that has exited

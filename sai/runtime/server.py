@@ -2607,11 +2607,14 @@ def _enter_sandbox_mode() -> None:
     secrets.reset_dotenv_cache_for_tests()
     install_egress_guard()
     prepare_root(Path(root))
-    if os.environ.get("SAI_SANDBOX_WATCH_STDIN") == "1":
+    if os.environ.get("SAI_SANDBOX_PARENT_PID", "").isdigit():
         import threading
 
-        # The launcher holds our stdin pipe; EOF means the person's runtime is gone.
-        threading.Thread(target=lambda: (sys.stdin.buffer.read(), os._exit(0)), daemon=True).start()
+        from sai.sandbox import wait_for_process_exit
+
+        # Not a stdin-pipe watch: on Windows a pending stdin read blocks every subprocess call (git) in this process.
+        parent = int(os.environ["SAI_SANDBOX_PARENT_PID"])
+        threading.Thread(target=lambda: (wait_for_process_exit(parent), os._exit(0)), daemon=True).start()
     _SANDBOX = True
 
 
