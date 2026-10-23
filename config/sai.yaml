@@ -108,6 +108,10 @@ logging:
 # growth without affecting chat; nothing else about Sai changes.
 growth:
   enabled: true
+  # ADR-064 (B2): learning from every conversation turn is off by default.
+  # Knowledge comes from the person's highlights and activated sources;
+  # Self extraction (world) is unaffected.
+  conversation: false
 
 # RUNTIME-CHAT-002: Read-Now. Sai reads a link only when the user sends it
 # alone or asks for it (「幫我看這篇」); a link mentioned in passing is not

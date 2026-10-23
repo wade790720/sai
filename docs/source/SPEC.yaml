@@ -1,11 +1,16 @@
 system:
   name: Sai
-  version: "0.4"
+  version: "0.5"
   type: Personal Cognitive Operating System
   project_root: "C:\\Users\\Wade_TPE\\Documents\\Sai"
   status: Active
   authority: Wade + Sai Architecture Review
   change_note: >
+    0.5 (2026-10-23, SAI-V4-PRODUCTION-M2 / ADR-064, Owner-approved decisions
+    A, B, B2): a new Excerpt record (the person's highlight + note + anchor),
+    created CONFIRMED by its human author, kept apart from the KnowledgeBundle
+    and never Evidence; conversation-driven Knowledge growth is off by default
+    (growth.conversation), while Self extraction and activated-source growth stay.
     0.4 (2026-10-14, KNOWLEDGE-SEED-001 / ADR-058, Owner-approved): a Personal
     Universe starts empty; no galaxy ships with Sai. The K-002 prototype
     domains (Marketing / Psychology / Anthropology) are test fixtures only.
@@ -1466,6 +1471,11 @@ knowledge_growth:
   inputs:
     CONVERSATION: a completed turn (user message + Sai answer)
     ACTIVATED_SOURCE: an ingestion run a human explicitly activated
+  conversation_input: >
+    ADR-064 (B2): CONVERSATION growth runs only when config growth.conversation
+    is true; the default is false. growth.enabled still gates all growth, and
+    ACTIVATED_SOURCE growth and the post-turn world (Self) and domain phases are
+    unchanged. Existing Candidates are kept and stay readable; nothing is deleted.
   durability: >
     "No durable change" is the EXPECTED result of an ordinary turn, not a
     failure. The likely failure of this feature is not learning wrong things,
@@ -2164,4 +2174,66 @@ research_evidence:
   knowledge_handoff: "explicit 'Propose as Knowledge Candidate' opens a preview (POST /v1/research/{id}/claims/{n}/preview, writes nothing); only its Save button writes (POST .../propose, OQ-028 / ADR-057). Trusted fields are derived server-side from the ResearchRun record; the client sends only the wording. Persistence v0.1 only for a run that is COMPLETED with stop_reason COMPLETED and terminal_at set (PARTIAL / CANCELLED / FAILED / TIMED_OUT / running / ambiguous -> 409 RUN_NOT_ELIGIBLE), in the same Workspace, with at least one checked supporting quote from an eligible source (ACQUIRED_CURRENT_RUN, a cite the run issued, mode FRESH_FETCH | SEARCH_DISCOVERY | CACHE_REINCLUSION | ATTACHMENT | WORKSPACE_KNOWLEDGE, source_ref or content_hash, included_at); historical, recalled, unacquired or forged refs never become evidence. Authority = the allowed-origin local seam KNOWLEDGE-GOV-001 uses; actor assigned server-side. Idempotent: one row per sha256(workspace|run|claim|normalized wording), also across restart. Search consent is recorded only if a search was sent and is never Knowledge write consent. Research completion never creates a Candidate; research turns skip post-turn cognition (post_turn skipped_research)"
   claim_candidate: "CandidateKind.CLAIM, schema_version 1 (additive, optional for legacy kinds, required for CLAIM). Payload (validated, extra forbidden): statement, original_claim, research_run_id, claim_index, evidence_status, evidence_scope CURRENT_WORDING | ORIGINAL_CLAIM_ONLY, sources [immutable finalized refs], supporting / challenging / context snapshots, limitations, unresolved, relation_origin MODEL_DERIVED, external_verification NOT_PERFORMED, confirmation_means USER_ADOPTION, consent {search: receipt | NOT_APPLICABLE, knowledge_write: EXPLICIT_USER_PROPOSAL}, proposal_receipt {action, actor, actor_basis, at, idempotency_key}. Provenance SOURCE_GROUNDED (checked quote) or USER_STATEMENT (revised_from). Edit Before Confirm (append-only revisions, expected_revision): a material edit (normalized text differs) becomes USER_STATEMENT with evidence_scope ORIGINAL_CLAIM_ONLY; case/spacing/punctuation edits keep grounding. Never PLATFORM_VERIFIED; CONFIRMED = the person adopted it. Not auto-creatable, not recalled into conversations. Migration: none — legacy rows are read unchanged; a CLAIM row without a valid v1 contract and any unknown kind are skipped on load (fail closed, never rewritten); the UI shows kinds it does not know as read-only"
   circuit: "research and search are ModuleRegistry modules shown on Home (this turn) and /map (structure; live overlay opt-in). Steps come only from real research.* events (research.evidence.started, research.synthesis.started added); search lights only after research.search.completed / failed (ABANDONED / PROVIDER_ERROR) — a request actually sent; refused or unconsented search stays dark"
+
+# SAI-V4-PRODUCTION-M2 — the person's highlights (ADR-064, decisions A + B)
+excerpt:
+  status: approved (implementation in progress)
+  source_task: SAI-V4-PRODUCTION-M2
+  decision: ADR-064
+  module: sai/runtime/excerpts.py (ExcerptStore); HTTP in sai/runtime/server.py; recall in sai/runtime/context.py
+  meaning: >
+    An Excerpt records that the person marked a passage as important, with
+    their own note and intent. It is an act of attention, not a claim about the
+    world. It is NOT a KnowledgeBundle object and NOT a Candidate. The Knowledge
+    view may show it next to a Concept (a projection); it never becomes a Claim
+    or Evidence by itself.
+  fields: "id (exc_<12 hex>), workspace_id (server-derived, ADR-062), quote (1-500 chars, the short passage only), note (<= 2000), intent (INSIGHT | DISAGREE | QUESTION | APPLY), anchor, quote_origin, source_state (AVAILABLE | SOURCE_DELETED), filing {concept_ref | null, status, origin}, links [{excerpt_id, status}], created_at, updated_at, revision, status (ACTIVE | DELETED)"
+  anchor: >
+    chat: {kind: chat, thread_id, message_id, start, end, quote_hash}. start/end
+    are offsets in the RENDERED message text (a UI hint for re-highlighting);
+    quote_hash is sha256 of the whitespace-collapsed quote. Other kinds (video
+    seconds, web TextQuoteSelector, pdf page + range) are reserved for M5 and
+    refused until then.
+  quote_origin: >
+    Derived server-side from the anchored message, never from the client:
+    USER message -> USER_TEXT, ASSISTANT message -> SAI_REPLY. The quote must
+    occur in that message's text (whitespace-collapsed, markdown markers
+    ignored) or the write is refused. WEB_PAGE / TRANSCRIPT / DOCUMENT are
+    reserved for M5.
+  confirmation: >
+    Decision B: an Excerpt the person creates is CONFIRMED at creation
+    (confirmation_means USER_AUTHORED). This is not the model confirming its
+    own proposal; the author is the person. CONFIRMED means the person adopted
+    it, never external verification, and raises no authority.
+  filing: >
+    The concept the person leaves selected when saving is their decision
+    (status CONFIRMED, origin USER, or SAI_ACCEPTED when they kept Sai's
+    suggestion). Unfiled (null) is allowed. A later re-file is an edit.
+  links: >
+    Sai's links to earlier Excerpts are suggestions: status CANDIDATE until the
+    person removes one (REJECTED). Sai's inference text is reserved; M2 stores
+    none (no model call writes into an Excerpt).
+  never_evidence: >
+    An Excerpt is never Evidence and never source material for Knowledge
+    growth. A SAI_REPLY quote is model text the person found useful, so it can
+    never support anything (same rule as ASSISTANT_INFERENCE).
+  storage: "data/highlights/excerpts.jsonl, append-only, last row per id wins; an edit or delete is a new row with revision + 1; delete is a tombstone (status DELETED); malformed lines skipped and counted"
+  http: >
+    GET /v1/highlights?thread_id=&concept_ref=&limit= (this Workspace, ACTIVE only);
+    POST /v1/highlights/suggest {quote, note, intent, anchor} -> {filing, links}
+    (deterministic token overlap against Concepts and earlier Excerpts; writes nothing);
+    POST /v1/highlights {quote, note, intent, anchor, filing_ref, filing_origin, link_ids};
+    PATCH /v1/highlights/{id} {expected_revision, note?, intent?, filing_ref?, remove_link?};
+    DELETE /v1/highlights/{id}?expected_revision=. Writes use the allowed-origin
+    guard; a foreign or deleted id answers 404; a stale revision answers 409.
+  conversation_delete: "deleting a thread keeps its Excerpts and marks them SOURCE_DELETED (a new row each); the anchor stays for the record"
+  recall: >
+    Each turn may include up to 4 ACTIVE Excerpts whose quote, note or filed
+    concept label overlap the request (scoring_tokens, at least 2 shared tokens).
+    They form their own prompt block, labelled as the person's highlights with
+    their note, and are citable: the citation carries excerpt: true, excerpt_id,
+    thread_id, message_id, quote_origin. A SAI_REPLY excerpt is presented as the
+    person's saved note on an earlier Sai answer, not as a source. Excerpt rows
+    are excluded from the growth knowledge basis.
+  not_in_scope: "Sai inference text, video/web/pdf anchors (M5), Excerpt -> Claim promotion, Frontier"
 
