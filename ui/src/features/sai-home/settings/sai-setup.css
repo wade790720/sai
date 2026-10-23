@@ -311,16 +311,33 @@
   margin-left: auto;
 }
 
+.sn-set-page .sn-set-lang,
+.sn-set-first .sn-set-lang {
+  padding: 3px;
+  gap: 0;
+  border: 0;
+  border-radius: 9px;
+  background: rgba(255, 255, 255, 0.05);
+}
+
 .sn-set-page .sn-set-lang button,
 .sn-set-first .sn-set-lang button {
-  padding: 3px 7px;
+  padding: 6px 12px;
   border: 0;
+  border-radius: 7px;
+  font-size: 13px;
+  letter-spacing: 0;
+}
+
+.sn-set-first .sn-set-lang button {
+  padding: 3px 8px;
   font-size: 11px;
 }
 
 .sn-set-page .sn-set-lang button.is-active,
 .sn-set-first .sn-set-lang button.is-active {
   color: var(--sai-text);
+  background: rgba(169, 155, 255, 0.2);
 }
 
 .sn-set-steps {

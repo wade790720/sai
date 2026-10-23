@@ -14,7 +14,8 @@
     "button": "Try the sandbox",
     "firstRun": "Or try the sandbox first: demo data, no key needed",
     "starting": "Starting the sandbox…",
-    "failed": "The sandbox didn't start. Try again."
+    "failed": "The sandbox didn't start. Try again.",
+    "outdated": "Sai's runtime started before the sandbox existed. Restart Sai, then try again."
   },
   "settings": {
     "title": "Sandbox",

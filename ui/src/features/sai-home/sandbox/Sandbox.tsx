@@ -1,14 +1,19 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { RuntimeHttpError } from '../../../lib/runtimeApi'
 import { enterSandbox, exitSandbox, inSandbox } from './mode'
 import './sandbox.css'
 
 /** One launcher action with a calm progress line and an honest failure line. */
 function useSandboxAction() {
-  const [state, setState] = useState<'idle' | 'busy' | 'failed' | 'mismatch'>('idle')
+  const [state, setState] = useState<'idle' | 'busy' | 'failed' | 'mismatch' | 'outdated'>('idle')
   const run = (act: () => Promise<void>) => {
     setState('busy')
-    act().catch((e: unknown) => setState(e instanceof Error && e.message === 'sandbox_identity_mismatch' ? 'mismatch' : 'failed'))
+    act().catch((e: unknown) => setState(
+      e instanceof Error && e.message === 'sandbox_identity_mismatch' ? 'mismatch'
+        // A runtime started before the sandbox existed has no /v1/sandbox routes.
+        : e instanceof RuntimeHttpError && e.status === 404 ? 'outdated'
+          : 'failed'))
   }
   return { state, run }
 }
@@ -23,7 +28,7 @@ export function SandboxStart({ variant = 'button' }: { variant?: 'button' | 'lin
       <button type="button" className={variant === 'link' ? 'sn-set-link' : undefined} disabled={state === 'busy'} onClick={() => run(() => enterSandbox('start'))}>
         {variant === 'link' ? t('start.firstRun') : t('start.button')}
       </button>
-      {state !== 'idle' && <span role="status" className={state === 'busy' ? undefined : 'is-failed'}>{t(state === 'busy' ? 'start.starting' : state === 'mismatch' ? 'identityFailed' : 'start.failed')}</span>}
+      {state !== 'idle' && <span role="status" className={state === 'busy' ? undefined : 'is-failed'}>{t(state === 'busy' ? 'start.starting' : state === 'mismatch' ? 'identityFailed' : state === 'outdated' ? 'start.outdated' : 'start.failed')}</span>}
     </span>
   )
 }

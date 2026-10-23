@@ -14,7 +14,8 @@
     "button": "試用沙盒",
     "firstRun": "或先試用沙盒：示範資料，不需要金鑰",
     "starting": "沙盒啟動中…",
-    "failed": "沙盒沒有啟動，請再試一次。"
+    "failed": "沙盒沒有啟動，請再試一次。",
+    "outdated": "Sai 的 runtime 是沙盒推出前啟動的。請重新啟動 Sai，再試一次。"
   },
   "settings": {
     "title": "沙盒",
