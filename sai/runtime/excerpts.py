@@ -60,16 +60,25 @@ def collapse(text: str) -> str:
 
 
 _LINK_RE = re.compile(r"!?\[([^\]]*)\]\([^)]*\)")
-_CITE_RE = re.compile(r"\s*\[\d{1,3}\]")
-_MARKERS_RE = re.compile(r"[*_`#>|]")
-# A list item's "- " / "1. " is not in the rendered text either.
-_LIST_RE = re.compile(r"^\s*(?:[-*+]|\d+\.)\s+", re.MULTILINE)
+_BR_RE = re.compile(r"<br\s*/?>", re.IGNORECASE)
+# Every form a chip can take: the display [5], the model's [S5], full-width 【5】 / ［S5］.
+_CITE_RE = re.compile(r"[\[【［]S?\d{1,3}[\]】］]", re.IGNORECASE)
+# Line-start containers the rendered text does not show: blockquote ">", heading "#",
+# list markers ("-", "*", "+", "•", "1.", "1)"), nested in any order. Applied to the
+# quote too: a selection breaks lines at the same block boundaries, so a heading
+# "6. Title" loses its "6." on both sides.
+_LINE_PREFIX_RE = re.compile(r"^[ \t]*(?:(?:>|#{1,6}|[-*+•]|\d{1,9}[.)])[ \t]+)*", re.MULTILINE)
+_MARKERS_RE = re.compile(r"[*_~`#>|\\]")
+_WS_RE = re.compile(r"\s+")
 
 
 def match_text(text: str) -> str:
-    """What a quote is checked against: rendered text has no markdown markers,
-    no link syntax and no [n] citation chips, so neither side keeps them."""
-    return collapse(_MARKERS_RE.sub("", _CITE_RE.sub("", _LINK_RE.sub(r"\1", _LIST_RE.sub("", str(text or ""))))))
+    """What a quote is checked against. Rendered text has no markdown markers, no
+    link syntax and no citation chips, so neither side keeps them; whitespace is
+    dropped because a selection and the source break lines in different places."""
+    out = _LINE_PREFIX_RE.sub("", _BR_RE.sub(" ", str(text or "")))
+    out = _MARKERS_RE.sub("", _CITE_RE.sub("", _LINK_RE.sub(r"\1", out)))
+    return _WS_RE.sub("", out)
 
 
 def quote_hash(quote: str) -> str:

@@ -3,10 +3,10 @@ import { createPortal } from 'react-dom'
 import { useTranslation } from 'react-i18next'
 import type { StreamMessage } from '../../home/types'
 import type { ChatAnchor, Excerpt } from '../../../lib/runtimeApi'
-import { locateQuote, quoteHash, rangeFor, textOffset } from './anchor'
+import { locateQuote, quoteHash, quoteText, rangeFor, textOffset } from './anchor'
 import { MARK, paint, paintMarks, type HlName } from './paint'
 import { useHighlights } from './HighlightStore'
-import { StickyEditor, StickyPeek, type PendingHighlight } from './Sticky'
+import { StickyEditor, StickyPeek, type LiveAnchor, type PendingHighlight } from './Sticky'
 import './highlight.css'
 
 /** SPEC excerpt.fields: a quote is the short passage only. */
@@ -27,18 +27,27 @@ const wrapOf = (root: HTMLElement | null, messageId: string) => root?.querySelec
 
 type Selected = PendingHighlight & { range: Range }
 
+const elOf = (n: Node) => (n instanceof Element ? n : n.parentElement)
+/** A Range's rect now (its line `i` when given), or null once its text has left the page. */
+const rangeRect = (r: Range | undefined, i = -1) => (r && !r.collapsed && r.startContainer.isConnected ? (r.getClientRects()[i] ?? r.getBoundingClientRect()) : null)
+const rangeAnchor = (get: () => Range | undefined, i = -1): LiveAnchor => {
+  const r = get()
+  return { rect: () => rangeRect(get(), i), observe: r ? elOf(r.startContainer)?.closest('.sai-prose, .sai-msg__body') : null }
+}
+const elementAnchor = (el: Element): LiveAnchor => ({ rect: () => (el.isConnected ? el.getBoundingClientRect() : null), observe: el.closest('[data-message-id]') })
+
 /** A selection inside one message body that has a server id, or null. */
 function readSelection(): Selected | null {
   const sel = window.getSelection()
   if (!sel || sel.isCollapsed || !sel.rangeCount) return null
   const range = sel.getRangeAt(0)
-  const elOf = (n: Node) => (n instanceof Element ? n : n.parentElement)
   const wrap = elOf(range.startContainer)?.closest<HTMLElement>('[data-message-id]')
   const body = bodyIn(wrap)
   if (!wrap || !body || !body.contains(range.startContainer) || !body.contains(range.endContainer)) return null
   // The end-of-answer source list is drawn by the page, not part of what Sai said.
   if (elOf(range.startContainer)?.closest('.sai-cite-summary') || elOf(range.endContainer)?.closest('.sai-cite-summary')) return null
-  const quote = sel.toString().trim()
+  // Not sel.toString(): that keeps citation chips and joins blocks without the source's line breaks.
+  const quote = quoteText(range.cloneContents())
   if (quote.length < 2) return null
   const text = body.textContent ?? ''
   const at = locateQuote(text, quote, textOffset(body, range.startContainer, range.startOffset), textOffset(body, range.endContainer, range.endOffset))
@@ -57,7 +66,7 @@ export function useChatHighlights(rootRef: RefObject<HTMLDivElement | null>, thr
   const { items, focus, clearFocus, view, viewing, landed } = store
   const [pending, setPending] = useState<Selected | null>(null)
   const [editing, setEditing] = useState(false)
-  const [peek, setPeek] = useState<{ id: string; rect: DOMRect } | null>(null)
+  const [peek, setPeek] = useState<{ id: string; rect: DOMRect; live: LiveAnchor } | null>(null)
   const ranges = useRef(new Map<string, Range>())
   const closeTimer = useRef<number | undefined>(undefined)
   const flashTimers = useRef<number[]>([])
@@ -122,8 +131,10 @@ export function useChatHighlights(rootRef: RefObject<HTMLDivElement | null>, thr
 
   const hitTest = (x: number, y: number) => {
     for (const [id, r] of ranges.current) {
-      for (const rect of r.getClientRects()) {
-        if (x >= rect.left && x <= rect.right && y >= rect.top && y <= rect.bottom) return { id, rect }
+      const rects = r.getClientRects()
+      for (let i = 0; i < rects.length; i++) {
+        const rect = rects[i]
+        if (x >= rect.left && x <= rect.right && y >= rect.top && y <= rect.bottom) return { id, rect, live: rangeAnchor(() => ranges.current.get(id), i) }
       }
     }
     return null
@@ -134,9 +145,9 @@ export function useChatHighlights(rootRef: RefObject<HTMLDivElement | null>, thr
     // Long enough to move the pointer from the mark onto the note.
     closeTimer.current = window.setTimeout(() => setPeek(null), 260)
   }
-  const showPeek = (id: string, rect: DOMRect) => {
+  const showPeek = (id: string, rect: DOMRect, live: LiveAnchor) => {
     keepPeek()
-    if (peek?.id !== id) setPeek({ id, rect })
+    if (peek?.id !== id) setPeek({ id, rect, live })
   }
   const fromLayer = (e: React.SyntheticEvent) => Boolean((e.target as Element).closest?.('.sn-hl-btn, .sn-hl-sticky, .sn-hl-pins'))
 
@@ -156,7 +167,7 @@ export function useChatHighlights(rootRef: RefObject<HTMLDivElement | null>, thr
       if (fromLayer(e)) return
       const hit = hitTest(e.clientX, e.clientY)
       rootRef.current?.classList.toggle('is-over-mark', Boolean(hit))
-      if (hit && !editing && !viewing) showPeek(hit.id, hit.rect)
+      if (hit && !editing && !viewing) showPeek(hit.id, hit.rect, hit.live)
       else if (peek) dropPeek()
     },
     onClick: (e: React.MouseEvent) => {
@@ -164,7 +175,7 @@ export function useChatHighlights(rootRef: RefObject<HTMLDivElement | null>, thr
       const hit = hitTest(e.clientX, e.clientY)
       if (hit) {
         setPeek(null)
-        view({ id: hit.id, rect: hit.rect })
+        view(hit)
       }
     },
     onScroll: () => {
@@ -191,13 +202,13 @@ export function useChatHighlights(rootRef: RefObject<HTMLDivElement | null>, thr
             type="button"
             className={`pin i-${ex.intent.toLowerCase()}`}
             aria-label={t('pin.label', { quote: ex.quote.slice(0, 60) })}
-            onMouseEnter={(ev) => showPeek(ex.id, ev.currentTarget.getBoundingClientRect())}
+            onMouseEnter={(ev) => showPeek(ex.id, ev.currentTarget.getBoundingClientRect(), elementAnchor(ev.currentTarget))}
             onMouseLeave={dropPeek}
-            onFocus={(ev) => showPeek(ex.id, ev.currentTarget.getBoundingClientRect())}
+            onFocus={(ev) => showPeek(ex.id, ev.currentTarget.getBoundingClientRect(), elementAnchor(ev.currentTarget))}
             onBlur={dropPeek}
             onClick={(ev) => {
               setPeek(null)
-              view({ id: ex.id, rect: ev.currentTarget.getBoundingClientRect() })
+              view({ id: ex.id, rect: ev.currentTarget.getBoundingClientRect(), live: elementAnchor(ev.currentTarget) })
             }}
           />
         ))}
@@ -227,6 +238,7 @@ export function useChatHighlights(rootRef: RefObject<HTMLDivElement | null>, thr
       {pending && editing && threadId && (
         <StickyEditor
           pending={pending}
+          live={rangeAnchor(() => pending.range)}
           anchor={async (): Promise<ChatAnchor> => ({ kind: 'chat', thread_id: threadId, message_id: pending.messageId, start: pending.start, end: pending.end, quote_hash: await quoteHash(pending.quote) })}
           source={threadTitle}
           onCancel={cancel}
@@ -237,7 +249,7 @@ export function useChatHighlights(rootRef: RefObject<HTMLDivElement | null>, thr
         />
       )}
       {peekEx && peek && (
-        <StickyPeek key={peekEx.id} ex={peekEx} rect={peek.rect} onEnter={keepPeek} onLeave={dropPeek} onOpen={() => { setPeek(null); view({ id: peekEx.id, rect: peek.rect }) }} />
+        <StickyPeek key={peekEx.id} ex={peekEx} rect={peek.rect} live={peek.live} onEnter={keepPeek} onLeave={dropPeek} onGone={() => setPeek(null)} onOpen={() => { setPeek(null); view({ id: peekEx.id, rect: peek.live.rect() ?? peek.rect, live: peek.live }) }} />
       )}
     </>
   )

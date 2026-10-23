@@ -53,7 +53,7 @@ export function HighlightInspector() {
   // Portal to the page root: position:fixed inside a transformed ancestor would be trapped.
   const host = typeof document === 'undefined' ? null : document.querySelector('.sn-root')
   // Keyed by id only: after a 409 re-read the person's unsaved note draft stays.
-  const note = vex && viewing && <StickyView key={vex.id} ex={vex} rect={viewing.rect} onClose={() => view(null)} />
+  const note = vex && viewing && <StickyView key={vex.id} ex={vex} rect={viewing.rect} live={viewing.live} onClose={() => view(null)} />
   return (
     <>
       {ex && <InspectorBody key={ex.id} ex={ex} />}

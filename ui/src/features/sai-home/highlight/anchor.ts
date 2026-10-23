@@ -18,18 +18,31 @@ export async function quoteHash(quote: string): Promise<string> {
 
 const isWs = (ch: string) => /\s/.test(ch)
 
+/** The text a citation chip draws ("[5]"): not part of what was said, and the
+ *  runtime drops it too. Ignored when locating a quote, like whitespace. */
+const CHIP = /\[\d{1,3}\]/g
+
+/** For each code unit of text: is it whitespace or chip text? */
+function ignored(text: string): boolean[] {
+  const out = Array.from({ length: text.length }, (_, i) => isWs(text[i]))
+  for (const m of text.matchAll(CHIP)) out.fill(true, m.index, m.index + m[0].length)
+  return out
+}
+const squash = (text: string) => text.replace(CHIP, '').replace(/\s+/g, '')
+
 /**
- * Where a saved quote is in the rendered text now. Whitespace is ignored when
- * comparing: a selection's text breaks lines between blocks, raw text nodes do not.
+ * Where a saved quote is in the rendered text now. Whitespace and chip text are
+ * ignored when comparing: a selection's text breaks lines between blocks, raw
+ * text nodes do not, and a quote is saved without its chips.
  * 1. the stored offsets still hold the quote → those offsets, trimmed of edge whitespace;
  * 2. else the first occurrence of the quote;
  * 3. else null (the message changed; draw nothing).
  */
 export function locateQuote(text: string, quote: string, start?: number, end?: number): { start: number; end: number } | null {
-  const needle = [...quote].filter((ch) => !isWs(ch)).join('')
+  const needle = squash(quote)
   if (!needle) return null
   if (start !== undefined && end !== undefined && start >= 0 && start < end && end <= text.length) {
-    if ([...text.slice(start, end)].filter((ch) => !isWs(ch)).join('') === needle) {
+    if (squash(text.slice(start, end)) === needle) {
       let s = start, e = end
       while (isWs(text[s])) s++
       while (e > s && isWs(text[e - 1])) e--
@@ -37,15 +50,37 @@ export function locateQuote(text: string, quote: string, start?: number, end?: n
     }
   }
   // Code units, not code points: DOM offsets count UTF-16 units too.
+  const skip = ignored(text)
   const map: number[] = []
   let stripped = ''
   for (let i = 0; i < text.length; i++) {
-    if (isWs(text[i])) continue
+    if (skip[i]) continue
     stripped += text[i]
     map.push(i)
   }
   const at = stripped.indexOf(needle)
   return at < 0 ? null : { start: map[at], end: map[at + needle.length - 1] + 1 }
+}
+
+/** Page decorations inside a message body that are not what was said. */
+const DECORATION = '.sai-cite, button, [aria-hidden="true"]'
+const BLOCK = /^(P|LI|H[1-6]|BLOCKQUOTE|PRE|TR|TD|TH|DIV|UL|OL|TABLE|DT|DD)$/
+
+/**
+ * The quote for a selection: the selected nodes' text without citation chips
+ * (or an open chip preview) and other decorations. Each block or <br> starts a
+ * new line, as in the source, so the runtime can drop a line-start "6." on both
+ * sides; other whitespace is collapsed. Pass range.cloneContents().
+ */
+export function quoteText(node: Node): string {
+  const walk = (n: Node): string => {
+    if (n.nodeType === 3) return (n as Text).data
+    if (n.nodeName === 'BR') return '\n'
+    if (n.nodeType === 1 && (n as Element).matches(DECORATION)) return ''
+    const inner = Array.from(n.childNodes, walk).join('')
+    return n.nodeType === 1 && BLOCK.test(n.nodeName) ? `\n${inner}\n` : inner
+  }
+  return walk(node).replace(/[^\S\n]+/g, ' ').replace(/ *\n[\s]*/g, '\n').trim()
 }
 
 /** Which text node holds `offset`, given the node lengths in order. At a boundary a

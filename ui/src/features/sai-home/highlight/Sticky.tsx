@@ -17,28 +17,64 @@ const INTENTS: ExcerptIntent[] = ['INSIGHT', 'DISAGREE', 'QUESTION', 'APPLY']
 
 export interface PendingHighlight { messageId: string; start: number; end: number; quote: string; rect: DOMRect }
 
-/** Measure the note, then put it above or below the rect; if neither fits, beside it. Always fully on screen. */
-function usePlacement(rect: DOMRect, w: number) {
+/** Where a note's mark is now: its rect, or null once the mark has left the page;
+ *  `observe` is the message body whose reflow moves the mark. */
+export interface LiveAnchor { rect: () => DOMRect | null; observe?: Element | null }
+
+/**
+ * Measure the note, then put it above or below the mark; if neither fits, beside it.
+ * Always fully on screen. With a live anchor it follows the mark on window resize,
+ * any scroll and a reflow of the message body (once per frame); `onGone` runs when
+ * the mark has left the page.
+ */
+function usePlacement(rect: DOMRect, w: number, anchor?: LiveAnchor, onGone?: () => void) {
   const ref = useRef<HTMLDivElement>(null)
   // Hidden until measured, so it never flashes in the wrong place.
   const [style, setStyle] = useState<CSSProperties>({ left: rect.left, top: rect.bottom, visibility: 'hidden' })
+  // Callers build these every render; only a new rect starts over.
+  const live = useRef({ anchor, onGone })
+  useLayoutEffect(() => { live.current = { anchor, onGone } })
   useLayoutEffect(() => {
+    let at = live.current.anchor?.rect() ?? rect
     const fit = () => {
       const h = ref.current?.offsetHeight ?? 300
       const vw = window.innerWidth, vh = window.innerHeight, gap = 14
-      const cx = Math.min(Math.max(12, rect.left + rect.width / 2 - w / 2), vw - w - 12)
-      if (rect.top - gap - h >= 12) setStyle({ left: cx, top: rect.top - gap - h })
-      else if (rect.bottom + gap + h <= vh - 12) setStyle({ left: cx, top: rect.bottom + gap })
+      const cx = Math.min(Math.max(12, at.left + at.width / 2 - w / 2), vw - w - 12)
+      const keep = (top: number) => Math.min(Math.max(12, top), vh - h - 12)
+      if (at.top - gap - h >= 12) setStyle({ left: cx, top: keep(at.top - gap - h) })
+      else if (at.bottom + gap + h <= vh - 12) setStyle({ left: cx, top: keep(at.bottom + gap) })
       else {
-        const side = rect.left - gap - w >= 12 ? rect.left - gap - w : Math.min(rect.right + gap, vw - w - 12)
-        setStyle({ left: side, top: Math.min(Math.max(12, rect.top + rect.height / 2 - h / 2), vh - h - 12) })
+        const side = at.left - gap - w >= 12 ? at.left - gap - w : Math.min(at.right + gap, vw - w - 12)
+        setStyle({ left: side, top: keep(at.top + at.height / 2 - h / 2) })
       }
+    }
+    let frame = 0
+    const follow = () => {
+      if (frame) return
+      frame = requestAnimationFrame(() => {
+        frame = 0
+        const { anchor: a, onGone: gone } = live.current
+        const next = a?.rect()
+        if (a && !next && gone) return gone()
+        if (next) at = next
+        fit()
+      })
     }
     fit()
     // The note grows when Sai's suggestions arrive; re-fit so it never runs off screen.
-    const ro = new ResizeObserver(fit)
+    const ro = new ResizeObserver(follow)
     if (ref.current) ro.observe(ref.current)
-    return () => ro.disconnect()
+    const body = live.current.anchor?.observe
+    if (body) ro.observe(body)
+    const opts = { capture: true, passive: true }
+    window.addEventListener('resize', follow)
+    document.addEventListener('scroll', follow, opts)
+    return () => {
+      cancelAnimationFrame(frame)
+      ro.disconnect()
+      window.removeEventListener('resize', follow)
+      document.removeEventListener('scroll', follow, opts)
+    }
   }, [rect, w])
   return { ref, style }
 }
@@ -48,8 +84,10 @@ function usePlacement(rect: DOMRect, w: number) {
  * and the intent are the person's; the filing and the links are Sai's
  * suggestions, drawn dashed and removable. Without a strong link Sai shows nothing.
  */
-export function StickyEditor({ pending, anchor, source, refused, onSaved, onCancel }: {
+export function StickyEditor({ pending, anchor, live, source, refused, onSaved, onCancel }: {
   pending: PendingHighlight
+  /** Where the selection is now. The editor never closes on its own: the person's note stays. */
+  live?: LiveAnchor
   /** Builds the anchor for this selection: chat (M2) or video (M5). */
   anchor: () => Promise<HighlightDraft['anchor']>
   /** The conversation's title, shown in the header. */
@@ -69,7 +107,7 @@ export function StickyEditor({ pending, anchor, source, refused, onSaved, onCanc
   const [chosen, setChosen] = useState<string | null | undefined>(undefined)
   const [dropped, setDropped] = useState<string[]>([])
   const [saving, setSaving] = useState(false)
-  const { ref, style } = usePlacement(pending.rect, 360)
+  const { ref, style } = usePlacement(pending.rect, 360, live)
   const noteRef = useRef<HTMLTextAreaElement>(null)
   // The caller hands a new function every render; the suggestion must not re-ask for that.
   const anchorRef = useRef(anchor)
@@ -187,11 +225,11 @@ export function StickyEditor({ pending, anchor, source, refused, onSaved, onCanc
 }
 
 /** Read-only note over a saved highlight (hover on its mark or pin). */
-export function StickyPeek({ ex, rect, onOpen, onEnter, onLeave }: {
-  ex: Excerpt; rect: DOMRect; onOpen: () => void; onEnter: () => void; onLeave: () => void
+export function StickyPeek({ ex, rect, live, onOpen, onEnter, onLeave, onGone }: {
+  ex: Excerpt; rect: DOMRect; live?: LiveAnchor; onOpen: () => void; onEnter: () => void; onLeave: () => void; onGone?: () => void
 }) {
   const { t, i18n } = useTranslation('saiHighlight')
-  const { ref, style } = usePlacement(rect, 300)
+  const { ref, style } = usePlacement(rect, 300, live, onGone)
   return (
     <div ref={ref} className="sn-hl-sticky view" style={style} onMouseEnter={onEnter} onMouseLeave={onLeave} onMouseDown={(e) => e.stopPropagation()}>
       <div className="s-head">
@@ -212,10 +250,10 @@ export function StickyPeek({ ex, rect, onOpen, onEnter, onLeave }: {
  * A saved highlight, opened from its mark or pin: a sticky note next to the mark,
  * not a side panel. The note, filing, Sai's links and Delete work in place.
  */
-export function StickyView({ ex, rect, onClose }: { ex: Excerpt; rect: DOMRect; onClose: () => void }) {
+export function StickyView({ ex, rect, live, onClose }: { ex: Excerpt; rect: DOMRect; live?: LiveAnchor; onClose: () => void }) {
   const { t, i18n } = useTranslation('saiHighlight')
   const { items, patch, remove, inspect, openSource } = useHighlights()
-  const { ref, style } = usePlacement(rect, 320)
+  const { ref, style } = usePlacement(rect, 320, live, onClose)
   const [note, setNote] = useState(ex.note)
   const [confirmDelete, setConfirmDelete] = useState(false)
   const [busy, setBusy] = useState(false)

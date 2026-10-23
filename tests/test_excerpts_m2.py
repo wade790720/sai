@@ -217,8 +217,73 @@ def test_malformed_lines_are_skipped(tmp_path):
 def test_quote_across_list_items_and_table_cells_matches():
     from sai.runtime.excerpts import match_text
     # Rendered "A" / "B" bullets select as "A B"; list markers and table pipes are not in the rendered text.
-    assert match_text("- Alpha one\n- Beta two") == "Alpha one Beta two"
-    assert match_text("1. First\n2. Second | cell") == "First Second cell"
+    assert match_text("- Alpha one\n- Beta two") == "AlphaoneBetatwo"
+    assert match_text("1. First\n2. Second | cell") == "FirstSecondcell"
+
+
+# The Owner's case (bug: 400 quote_not_in_message). Quotes are what Chrome's
+# Selection.toString() returns for the rendered MarkdownMessage + CitationMark DOM:
+# a chip contributes "[5]", ordered-list numbers contribute nothing, blocks break with "\n".
+OWNER_HEADING = (
+    "前一段的結尾。\n\n"
+    "### 6. 損失厭惡（Loss Aversion）\n\n"
+    "**說明**：人對失去的痛苦感受遠大於獲得的快感。文字說「丟 100 塊的痛苦，是撿到 100 塊快樂的兩倍」[5]，"
+    "視覺則以哭泣與微笑的對比呈現 [6]。**行銷應用**：\n"
+    "- 使用「錯過即失」的語句，例如「最後 3 天」\n"
+    "  - 限時優惠倒數\n"
+    "- 第二點 [S7]\n"
+)
+OWNER_LIST = OWNER_HEADING.replace("### 6. 損失厭惡（Loss Aversion）", "6. **損失厭惡**（Loss Aversion）")
+
+
+@pytest.mark.parametrize("content", [OWNER_HEADING, OWNER_LIST])
+@pytest.mark.parametrize("quote", [
+    # heading + paragraph (a heading keeps its "6."; an <ol> item does not)
+    "6. 損失厭惡（Loss Aversion）\n說明：人對失去的痛苦感受遠大於獲得的快感。",
+    "損失厭惡（Loss Aversion）\n說明：人對失去的痛苦",
+    # from the previous section into the heading: "6." starts a line mid-quote
+    "前一段的結尾。\n6. 損失厭惡（Loss Aversion）\n說明：人",
+    # paragraph with chips, as Selection.toString() gives them and as the UI builder gives them
+    "兩倍」[5]，視覺則以哭泣與微笑的對比呈現 [6]。行銷應用：",
+    "兩倍」，視覺則以哭泣與微笑的對比呈現 。行銷應用：",
+    # across list items, nested list included
+    "行銷應用：\n\n使用「錯過即失」的語句，例如「最後 3 天」\n限時優惠倒數\n第二點",
+    "例如「最後 3 天」 限時優惠倒數 第二點 [7]",
+    # what the UI's quoteText() returned in Chrome for heading → into the nested list
+    "6. 損失厭惡（Loss Aversion）\n說明：人對失去的痛苦感受遠大於獲得的快感。文字說「丟 100 塊的痛苦，是撿到 100 塊快樂的兩倍」，"
+    "視覺則以哭泣與微笑的對比呈現 。行銷應用：\n使用「錯過即失」的語句，例如「最後 3 天」\n限時優惠",
+    # the whole block, joined without separators (Range.toString / textContent)
+    "6. 損失厭惡（Loss Aversion）說明：人對失去的痛苦感受遠大於獲得的快感。文字說「丟 100 塊的痛苦，是撿到 100 塊快樂的兩倍」[5]，"
+    "視覺則以哭泣與微笑的對比呈現 [6]。行銷應用：使用「錯過即失」的語句，例如「最後 3 天」限時優惠倒數",
+])
+def test_owner_selection_across_heading_paragraph_and_lists_matches(content, quote):
+    from sai.runtime.excerpts import quote_in_message
+    if content is OWNER_LIST and quote.startswith(("6.", "前一段的結尾。\n6.")):
+        quote = quote.replace("6. ", "")  # an <ol> number is not selectable text
+    assert quote_in_message(quote, content)
+
+
+@pytest.mark.parametrize("quote", [
+    "損失厭惡（Loss Aversion）說明：人對獲得的痛苦",  # changed word
+    "說明：人對失去的痛苦感受遠大於獲得的快感。視覺則以",  # text skipped in the middle
+    "限時優惠倒數 第三點",
+    "[5]",  # only a chip: nothing left to match
+    "6.",
+])
+def test_quote_not_in_owner_message_is_still_refused(quote):
+    from sai.runtime.excerpts import quote_in_message
+    assert not quote_in_message(quote, OWNER_HEADING)
+
+
+def test_owner_case_saves_through_create_excerpt(tmp_path):
+    core = _core(tmp_path)
+    t = core.conversations.create_thread(workspace_id=core.workspace_id, title="行銷心理")
+    a = core.conversations.append_message(thread_id=t.id, role="ASSISTANT", content=OWNER_HEADING,
+                                          workspace_id=core.workspace_id)
+    quote = "6. 損失厭惡（Loss Aversion） 說明：人對失去的痛苦感受遠大於獲得的快感。文字說「丟 100 塊的痛苦，是撿到 100 塊快樂的兩倍」，視覺"
+    assert core.create_excerpt(_body(t.id, a.id, quote=quote)).quote_origin == "SAI_REPLY"
+    with pytest.raises(Exception, match="quote_not_in_message"):
+        core.create_excerpt(_body(t.id, a.id, quote="損失厭惡 說明：人對獲得的痛苦"))
 
 
 def test_wrong_shape_row_is_skipped_not_fatal(tmp_path):
