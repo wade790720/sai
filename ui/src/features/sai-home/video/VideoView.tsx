@@ -2,7 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import { useTranslation } from 'react-i18next'
 import { useLocation } from 'react-router-dom'
 import { runtimeDeleteTranscript, runtimeTranscript, type Transcript, type VideoAnchor } from '../../../lib/runtimeApi'
-import { locateQuote, quoteHash, rangeFor, textOffset } from '../highlight/anchor'
+import { followElement, followRange, locateQuote, quoteHash, rangeFor, textOffset } from '../highlight/anchor'
 import { useHighlights } from '../highlight/HighlightStore'
 import { MARK, paint, paintMarks, type HlName } from '../highlight/paint'
 import { StickyEditor, type PendingHighlight } from '../highlight/Sticky'
@@ -16,6 +16,9 @@ import './video.css'
 const QUOTE_MAX = 500
 
 type Selected = PendingHighlight & { range: Range; line: number }
+
+/** The transcript list: its reflow (resize, wrap, new lines) moves a note's line. */
+const LIST = '.x-lines'
 
 /**
  * The in-Sai video page (decision G2, SPEC capture_surface.video_page):
@@ -188,7 +191,11 @@ export function VideoView({ videoId, t: startAt }: { videoId: string; t: number 
   }
   const hitTest = (x: number, y: number) => {
     for (const [id, r] of ranges.current) {
-      for (const rect of r.getClientRects()) if (x >= rect.left && x <= rect.right && y >= rect.top && y <= rect.bottom) return id
+      const rects = r.getClientRects()
+      for (let i = 0; i < rects.length; i++) {
+        const rect = rects[i]
+        if (x >= rect.left && x <= rect.right && y >= rect.top && y <= rect.bottom) return { id, rect, live: followRange(() => ranges.current.get(id), LIST, i) }
+      }
     }
     return null
   }
@@ -262,8 +269,8 @@ export function VideoView({ videoId, t: startAt }: { videoId: string; t: number 
               onKeyUp={(e) => { if (!editing && e.shiftKey) window.setTimeout(() => setPending(readSelection()), 0) }}
               onClick={(e) => {
                 if (!window.getSelection()?.isCollapsed) return
-                const id = hitTest(e.clientX, e.clientY)
-                if (id) view({ id, rect: (e.target as Element).closest('.x-line')?.getBoundingClientRect() ?? new DOMRect(e.clientX, e.clientY) })
+                const hit = hitTest(e.clientX, e.clientY)
+                if (hit) view(hit)
               }}
               onScroll={() => { if (pending && !editing) setPending(null) }}
             >
@@ -280,7 +287,7 @@ export function VideoView({ videoId, t: startAt }: { videoId: string; t: number 
                           type="button"
                           className={`pin i-${ex.intent.toLowerCase()}`}
                           aria-label={t('transcript.pin', { quote: ex.quote.slice(0, 60) })}
-                          onClick={(e) => { seek(startOf(ex)); view({ id: ex.id, rect: e.currentTarget.getBoundingClientRect() }) }}
+                          onClick={(e) => { seek(startOf(ex)); view({ id: ex.id, rect: e.currentTarget.getBoundingClientRect(), live: followElement(e.currentTarget, LIST) }) }}
                         />
                       ))}
                     </span>
@@ -323,6 +330,7 @@ export function VideoView({ videoId, t: startAt }: { videoId: string; t: number 
       {pending && editing && (
         <StickyEditor
           pending={pending}
+          live={followRange(() => pending.range, LIST)}
           source={title}
           refused={t('transcript.refused')}
           anchor={async (): Promise<VideoAnchor> => ({

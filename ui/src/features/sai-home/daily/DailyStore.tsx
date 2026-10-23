@@ -1,7 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import {
-  RuntimeHttpError,
   runtimeActivityYear,
   runtimeDaily,
   runtimeSaveDailyPlan,
@@ -18,7 +17,7 @@ import {
   modeKey,
 } from '../../../lib/runtimeApi'
 import { useToast } from '../shell/Toast'
-import { dayWatcher, eveningOfferDue, localDate } from './model'
+import { dayWatcher, eveningOfferDue, localDate, planErrorKey } from './model'
 
 const OFFERED_KEY = 'sai.daily.eveningOffered'
 const readOffered = () => { try { return localStorage.getItem(modeKey(OFFERED_KEY)) } catch { return null } }
@@ -32,7 +31,8 @@ interface DailyStore {
   days: ActivityDay[]
   loaded: boolean
   refresh: () => Promise<void>
-  savePlan: (items: (DailyItemDraft & { id?: string })[], status: DailyPlanStatus) => Promise<boolean>
+  /** null when saved; else the saiDaily i18n key that says why not (also shown as a toast). */
+  savePlan: (items: (DailyItemDraft & { id?: string })[], status: DailyPlanStatus) => Promise<string | null>
   tick: (item: DailyItem, done: boolean) => Promise<void>
   saveReview: (input: Omit<DailyReviewInput, 'expected_revision'>) => Promise<ContextItem[] | null>
   journal: boolean
@@ -94,20 +94,20 @@ export function DailyProvider({ children, offerEvening, now = () => new Date() }
 
   // A refused write never leaves a stale view: re-read, then say why.
   const failed = useCallback((err: unknown) => {
-    const conflict = err instanceof RuntimeHttpError && err.status === 409
+    const key = planErrorKey(err)
     void refresh()
-    toast(t(conflict ? 'error.conflict' : 'error.save'))
+    toast(t(key))
+    return key
   }, [refresh, toast, t])
 
   const savePlan = useCallback(async (items: (DailyItemDraft & { id?: string })[], status: DailyPlanStatus) => {
-    if (newDay()) return false
+    if (newDay()) return 'error.newDay'
     try {
       showPlan(await runtimeSaveDailyPlan(today, { items, status, expected_revision: revRef.current }))
       void runtimeActivityYear().then(setDays, () => undefined)
-      return true
+      return null
     } catch (err) {
-      failed(err)
-      return false
+      return failed(err)
     }
   }, [today, newDay, showPlan, failed])
 

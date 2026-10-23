@@ -21,7 +21,7 @@ export type { ConceptOption } from './model'
 export interface SourceRef { thread_id: string; message_id: string; excerpt_id?: string }
 /** A request to bring one message (and one mark in it) into view; `seq` makes a repeat count. */
 export interface HighlightFocus { messageId: string; excerptId?: string; seq: number }
-/** `live` lets the note follow its mark (chat); without it the note stays at `rect`. */
+/** `live` lets the note follow its mark (chat, video); without it the note stays at `rect`. */
 export interface HighlightView { id: string; rect: DOMRect; live?: LiveAnchor }
 type Patch = Omit<Parameters<typeof runtimeUpdateHighlight>[1], 'expected_revision'>
 

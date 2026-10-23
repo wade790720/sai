@@ -1,13 +1,10 @@
-import { useEffect, useState } from 'react'
+import { useEffect } from 'react'
 import { createPortal } from 'react-dom'
 import { useTranslation } from 'react-i18next'
 import type { Excerpt } from '../../../lib/runtimeApi'
 import { useToast } from '../shell/Toast'
-import { excerptSource, fmtTime, textFragmentUrl } from '../video/model'
 import { useHighlights } from './HighlightStore'
-import { ConceptPicker } from './ConceptPicker'
-import { filedAs } from './model'
-import { StickyView } from './Sticky'
+import { SavedHighlight, StickyView } from './Sticky'
 import './highlight.css'
 
 /**
@@ -35,7 +32,7 @@ export function HighlightInspector() {
     if (!inspecting) return
     // Focus moves into the panel on open and back to what opened it on close.
     const back = document.activeElement instanceof HTMLElement ? document.activeElement : null
-    const raf = requestAnimationFrame(() => document.querySelector<HTMLElement>('.sn-hl-insp .i-close')?.focus())
+    const raf = requestAnimationFrame(() => document.querySelector<HTMLElement>('.sn-hl-insp .s-close')?.focus())
     const close = (e: KeyboardEvent) => { if (e.key === 'Escape') inspect(null) }
     document.addEventListener('keydown', close)
     return () => {
@@ -62,100 +59,13 @@ export function HighlightInspector() {
   )
 }
 
+/** The side panel draws the same parts as the floating note (one look, one set of controls). */
 function InspectorBody({ ex }: { ex: Excerpt }) {
-  const { t, i18n } = useTranslation('saiHighlight')
-  const { items, patch, remove, inspect, openSource } = useHighlights()
-  const [note, setNote] = useState(ex.note)
-  const [confirmDelete, setConfirmDelete] = useState(false)
-  const [busy, setBusy] = useState(false)
-  const deleted = ex.source_state === 'SOURCE_DELETED'
-  const src = excerptSource(ex)
-  const web = ex.anchor.kind === 'web' ? ex.anchor : null
-  const links = ex.links.filter((l) => l.status !== 'REJECTED')
-  const run = async (fn: () => Promise<boolean>) => {
-    setBusy(true)
-    await fn()
-    setBusy(false)
-  }
-
+  const { t } = useTranslation('saiHighlight')
+  const { inspect } = useHighlights()
   return (
-    <aside className="sn-hl-insp" aria-label={t('inspector.label')}>
-      <div className="i-head">
-        <span className="i-kind">{t('inspector.kind')}</span>
-        <button type="button" className="i-close" onClick={() => inspect(null)} aria-label={t('inspector.close')}>×</button>
-      </div>
-      {/* A web highlight opens here as its card: the quote with the words around it on the page. */}
-      <blockquote>{web?.prefix && <span className="i-ctx">…{web.prefix} </span>}“{ex.quote}”{web?.suffix && <span className="i-ctx"> {web.suffix}…</span>}</blockquote>
-      <span className={`chip i-${ex.intent.toLowerCase()}`}>{t(`intent.${ex.intent}`)}</span>
-
-      <label className="i-sec">
-        <span>{t('inspector.note')}</span>
-        <textarea value={note} maxLength={2000} rows={3} onChange={(e) => setNote(e.target.value)} placeholder={t('editor.notePlaceholder')} />
-      </label>
-      {note.trim() !== ex.note && (
-        <div className="i-row">
-          <button type="button" onClick={() => setNote(ex.note)}>{t('editor.cancel')}</button>
-          <button type="button" className="primary" disabled={busy} onClick={() => void run(() => patch(ex, { note: note.trim() }))}>{t('inspector.saveNote')}</button>
-        </div>
-      )}
-
-      <div className="i-sec">
-        <span>{t('inspector.source')}</span>
-        {deleted ? t('inspector.sourceDeleted')
-          : src?.kind === 'video' ? t('inspector.inVideo', { time: fmtTime(src.t) })
-            : src?.kind === 'web' ? t('inspector.onSite', { domain: src.domain || src.url })
-              : t(ex.quote_origin === 'SAI_REPLY' ? 'inspector.fromSai' : 'inspector.fromYou')}
-        {' · '}
-        {new Date(ex.created_at).toLocaleDateString(i18n.language)}
-      </div>
-      {web?.title && <div className="i-title">{web.title}</div>}
-      {!deleted && src?.kind === 'web' && (
-        <a className="primary i-open" href={textFragmentUrl(src.url, src.exact)} target="_blank" rel="noopener noreferrer">{t('inspector.openSource')} ↗</a>
-      )}
-      {!deleted && src && src.kind !== 'web' && (
-        <button
-          type="button"
-          className="primary i-open"
-          onClick={() => {
-            inspect(null)
-            openSource(ex)
-          }}
-        >
-          {t('inspector.openSource')}
-        </button>
-      )}
-
-      <div className="i-sec">
-        <span>{t('filing.label')}</span>
-        <ConceptPicker value={ex.filing.concept_ref} current={filedAs(ex)} disabled={busy} onChange={(id) => { if (id !== ex.filing.concept_ref) void run(() => patch(ex, { filing_ref: id })) }} />
-      </div>
-
-      {links.length > 0 && (
-        <div className="i-links">
-          {links.map((l) => {
-            const quote = l.quote ?? items.find((e) => e.id === l.excerpt_id)?.quote
-            return (
-              <div key={l.excerpt_id} className="sn-hl-sai">
-                <span className="v-kind">{t('links.kind')}</span>
-                <button type="button" className="link" onClick={() => inspect(l.excerpt_id)}>“{quote ?? t('links.unknown')}”</button>
-                <button type="button" className="x" disabled={busy} aria-label={t('links.remove')} title={t('links.remove')} onClick={() => void run(() => patch(ex, { remove_link: l.excerpt_id }))}>×</button>
-              </div>
-            )
-          })}
-        </div>
-      )}
-
-      <div className="i-danger">
-        {confirmDelete ? (
-          <>
-            <span>{t('inspector.deleteAsk')}</span>
-            <button type="button" onClick={() => setConfirmDelete(false)}>{t('editor.cancel')}</button>
-            <button type="button" className="danger" disabled={busy} onClick={() => void run(() => remove(ex))}>{t('inspector.delete')}</button>
-          </>
-        ) : (
-          <button type="button" className="ghost" onClick={() => setConfirmDelete(true)}>{t('inspector.deleteHighlight')}</button>
-        )}
-      </div>
+    <aside className="sn-hl-sticky view sn-hl-insp" aria-label={t('inspector.label')}>
+      <SavedHighlight ex={ex} panel canOpen onClose={() => inspect(null)} />
     </aside>
   )
 }

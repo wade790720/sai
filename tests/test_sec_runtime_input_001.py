@@ -227,3 +227,10 @@ def test_reader_never_asks_for_more_than_the_limit() -> None:
     with pytest.raises(http_input.BodyError):
         http_input.read_body(R(), {"Content-Length": "101"}, S(), max_bytes=100, deadline_s=5)
     assert max(asked) <= 25  # the oversize call read nothing
+
+
+@pytest.mark.parametrize("body", [b"[" * 200_000, b'{"a":' * 100_000, b'{"a": NaN}x'], ids=["list", "obj", "tail"])
+def test_deep_or_odd_json_is_a_400_not_a_crash(body: bytes) -> None:
+    with pytest.raises(http_input.BodyError) as err:
+        http_input.parse_json_object(body)
+    assert err.value.status == 400 and err.value.code == "invalid_json"

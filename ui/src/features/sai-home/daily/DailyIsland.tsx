@@ -4,7 +4,8 @@ import { runtimeContext, runtimeDailyDraft, type DailyItemDraft, type DailySourc
 import { useHighlights } from '../highlight/HighlightStore'
 import { useToast } from '../shell/Toast'
 import { useDaily } from './DailyStore'
-import { currentStreak, dotKind, parseLocal } from './model'
+import { currentStreak, dotKind, MAX_ITEMS, parseLocal } from './model'
+import { AddItemForm, ItemTextEditor } from './PlanEdit'
 import './daily.css'
 
 const clip = (s: string, n: number) => (s.length > n ? `${s.slice(0, n - 1)}…` : s)
@@ -24,6 +25,9 @@ export function DailyIsland({ onProfile }: { onProfile: () => void }) {
   const [noSources, setNoSources] = useState(false)
   const [busy, setBusy] = useState(false)
   const [projects, setProjects] = useState<Map<string, string>>(new Map())
+  /** The item whose text is open for editing: a confirmed item's id, or `d<index>` in the draft. */
+  const [editing, setEditing] = useState<string | null>(null)
+  const [adding, setAdding] = useState(false)
   const root = useRef<HTMLDivElement>(null)
   const pill = useRef<HTMLButtonElement>(null)
 
@@ -58,23 +62,58 @@ export function DailyIsland({ onProfile }: { onProfile: () => void }) {
       setBusy(false)
     }
   }
-  const move = (i: number, d: number) => setProposal((p) => {
-    if (!p || i + d < 0 || i + d >= p.length) return p
-    const next = [...p]
-    ;[next[i], next[i + d]] = [next[i + d], next[i]]
-    return next
-  })
+  const move = (i: number, d: number) => {
+    setEditing(null)
+    setProposal((p) => {
+      if (!p || i + d < 0 || i + d >= p.length) return p
+      const next = [...p]
+      ;[next[i], next[i + d]] = [next[i + d], next[i]]
+      return next
+    })
+  }
   const confirm = async () => {
     if (!proposal?.length) return
     setBusy(true)
-    if (await savePlan(proposal, 'CONFIRMED')) setProposal(null)
+    if (!(await savePlan(proposal, 'CONFIRMED'))) { setProposal(null); setEditing(null); setAdding(false) }
     setBusy(false)
   }
   const restToday = async () => {
     setBusy(true)
-    if (await savePlan([], 'REST')) { setProposal(null); setNoSources(false) }
+    if (!(await savePlan([], 'REST'))) { setProposal(null); setNoSources(false) }
     setBusy(false)
   }
+  // Draft edits stay on this page until Confirm; edits to a confirmed plan save at once (a new revision).
+  const editDraft = (i: number, text: string) => {
+    setProposal((p) => p && p.map((it, j) => (j === i ? { ...it, text } : it)))
+    setEditing(null)
+    return Promise.resolve(null)
+  }
+  const editConfirmed = async (id: string, text: string) => {
+    if (!confirmed) return null
+    const err = await savePlan(confirmed.items.map((it) => (it.id === id ? { ...it, text } : it)), 'CONFIRMED')
+    if (!err) setEditing(null)
+    return err
+  }
+  // A person's own item: the runtime writes `why` from the source.
+  const add = async (text: string, source: DailySource) => {
+    const item = { text, source, why: '' }
+    if (!confirmed) {
+      setProposal((p) => [...(p ?? []), item])
+      setAdding(false)
+      return null
+    }
+    const err = await savePlan([...confirmed.items, item], 'CONFIRMED')
+    if (!err) setAdding(false)
+    return err
+  }
+  const addControl = (count: number) => (adding
+    ? <AddItemForm onAdd={add} onCancel={() => setAdding(false)} />
+    : count < MAX_ITEMS && (
+      <div className="sn-d-actions"><button type="button" onClick={() => { setEditing(null); setAdding(true) }}>{t('island.addItem')}</button></div>
+    ))
+  const editButton = (key: string, text: string) => (
+    <button type="button" onClick={() => { setAdding(false); setEditing(key) }} aria-label={t('island.edit', { text })}>✎</button>
+  )
 
   const doneN = confirmed?.items.filter((i) => i.done).length ?? 0
   const status = confirmed ? t('island.today', { done: doneN, total: confirmed.items.length }) : rest ? t('island.rest') : t('island.noPlan')
@@ -116,34 +155,48 @@ export function DailyIsland({ onProfile }: { onProfile: () => void }) {
                 {confirmed.items.map((it, i) => (
                   <li key={it.id} className={it.done ? 'done' : ''}>
                     <span className="pri">P{i + 1}</span>
-                    <label>
-                      <input type="checkbox" checked={it.done} onChange={(e) => void tick(it, e.target.checked)} aria-label={t('island.tick', { text: it.text })} />
-                      <span className="txt">{it.text}<small><b className="chip">{sourceLabel(it.source)}</b> {t(`why.${it.source.kind}`)}</small></span>
-                    </label>
+                    {editing === it.id ? (
+                      <ItemTextEditor initial={it.text} onSave={(text) => editConfirmed(it.id, text)} onCancel={() => setEditing(null)} />
+                    ) : (
+                      <>
+                        <label>
+                          <input type="checkbox" checked={it.done} onChange={(e) => void tick(it, e.target.checked)} aria-label={t('island.tick', { text: it.text })} />
+                          <span className="txt">{it.text}<small><b className="chip">{sourceLabel(it.source)}</b> {t(`why.${it.source.kind}`)}</small></span>
+                        </label>
+                        <span className="mv">{editButton(it.id, it.text)}</span>
+                      </>
+                    )}
                   </li>
                 ))}
               </ol>
+              {addControl(confirmed.items.length)}
             </>
           ) : proposal ? (
             <>
               <div className="sn-d-head"><span>{t('island.draftHead')}</span><em>{t('island.draftHint')}</em></div>
               <ol className="sn-d-plan">
                 {proposal.map((it, i) => (
-                  <li key={`${it.source.kind}:${it.source.ref}`}>
+                  <li key={`${it.source.kind}:${it.source.ref}:${i}`}>
                     <span className="pri">P{i + 1}</span>
-                    <span className="txt">{it.text}<small><b className="chip">{sourceLabel(it.source)}</b> {t(`why.${it.source.kind}`)}</small></span>
+                    {editing === `d${i}` ? (
+                      <ItemTextEditor initial={it.text} onSave={(text) => editDraft(i, text)} onCancel={() => setEditing(null)} />
+                    ) : (
+                      <span className="txt">{it.text}<small><b className="chip">{sourceLabel(it.source)}</b> {t(`why.${it.source.kind}`)}</small></span>
+                    )}
                     <span className="mv">
+                      {editButton(`d${i}`, it.text)}
                       <button type="button" onClick={() => move(i, -1)} disabled={i === 0} aria-label={t('island.up')}>↑</button>
                       <button type="button" onClick={() => move(i, 1)} disabled={i === proposal.length - 1} aria-label={t('island.down')}>↓</button>
-                      <button type="button" onClick={() => setProposal(proposal.filter((_, j) => j !== i))} aria-label={t('island.remove')}>×</button>
+                      <button type="button" onClick={() => { setEditing(null); setProposal(proposal.filter((_, j) => j !== i)) }} aria-label={t('island.remove')}>×</button>
                     </span>
                   </li>
                 ))}
               </ol>
-              {proposal.length === 0 && <p className="sn-d-line">{t('island.allRemoved')}</p>}
+              {proposal.length === 0 && !adding && <p className="sn-d-line">{t('island.allRemoved')}</p>}
+              {addControl(proposal.length)}
               <div className="sn-d-actions">
                 <button type="button" className="primary" onClick={() => void confirm()} disabled={busy || proposal.length === 0}>{t('island.confirm')}</button>
-                <button type="button" onClick={() => setProposal(null)}>{t('island.discard')}</button>
+                <button type="button" onClick={() => { setProposal(null); setEditing(null); setAdding(false) }}>{t('island.discard')}</button>
               </div>
             </>
           ) : (
@@ -151,6 +204,7 @@ export function DailyIsland({ onProfile }: { onProfile: () => void }) {
               <p className="sn-d-line">{noSources ? t('island.noSources') : rest ? t('island.restLine') : t('island.empty')}</p>
               <div className="sn-d-actions">
                 <button type="button" className="primary" onClick={() => void draft()} disabled={busy}>{busy ? t('island.drafting') : t('island.draft')}</button>
+                <button type="button" onClick={() => { setProposal([]); setAdding(true) }} disabled={busy}>{t('island.addOwn')}</button>
                 {!rest && <button type="button" onClick={() => void restToday()} disabled={busy}>{t('island.restToday')}</button>}
               </div>
             </>

@@ -11,6 +11,7 @@ import {
 import { useToast } from '../shell/Toast'
 import { ConceptPicker } from './ConceptPicker'
 import { useHighlights } from './HighlightStore'
+import { excerptSource, fmtTime, textFragmentUrl } from '../video/model'
 import { filedAs, saveErrorKey } from './model'
 
 const INTENTS: ExcerptIntent[] = ['INSIGHT', 'DISAGREE', 'QUESTION', 'APPLY']
@@ -184,7 +185,7 @@ export function StickyEditor({ pending, anchor, live, source, refused, onSaved, 
         <button type="button" onClick={onCancel} aria-label={t('editor.cancel')}>×</button>
       </div>
       <blockquote>{pending.quote}</blockquote>
-      <textarea ref={noteRef} value={note} maxLength={2000} rows={2} onChange={(e) => setNote(e.target.value)} placeholder={t('editor.notePlaceholder')} aria-label={t('editor.note')} />
+      <textarea ref={noteRef} value={note} maxLength={2000} rows={5} onChange={(e) => setNote(e.target.value)} placeholder={t('editor.notePlaceholder')} aria-label={t('editor.note')} />
       <div className="s-intents" role="radiogroup" aria-label={t('editor.intent')}>
         {INTENTS.map((i) => (
           <button key={i} type="button" role="radio" aria-checked={intent === i} className={`i-${i.toLowerCase()}${intent === i ? ' on' : ''}`} onClick={() => setIntent(i)}>
@@ -251,20 +252,10 @@ export function StickyPeek({ ex, rect, live, onOpen, onEnter, onLeave, onGone }:
  * not a side panel. The note, filing, Sai's links and Delete work in place.
  */
 export function StickyView({ ex, rect, live, onClose }: { ex: Excerpt; rect: DOMRect; live?: LiveAnchor; onClose: () => void }) {
-  const { t, i18n } = useTranslation('saiHighlight')
-  const { items, patch, remove, inspect, openSource } = useHighlights()
+  const { t } = useTranslation('saiHighlight')
   const { ref, style } = usePlacement(rect, 320, live, onClose)
-  const [note, setNote] = useState(ex.note)
-  const [confirmDelete, setConfirmDelete] = useState(false)
-  const [busy, setBusy] = useState(false)
-  const links = ex.links.filter((l) => l.status !== 'REJECTED')
   // Opened from a mark, so it is usually on screen already; then "Open at source" has nothing to do.
   const offScreen = rect.bottom < 0 || rect.top > window.innerHeight
-  const run = async (fn: () => Promise<boolean>) => {
-    setBusy(true)
-    await fn()
-    setBusy(false)
-  }
   const onCloseRef = useRef(onClose)
   useEffect(() => { onCloseRef.current = onClose })
   const back = useRef<HTMLElement | null>(null)
@@ -303,24 +294,81 @@ export function StickyView({ ex, rect, live, onClose }: { ex: Excerpt; rect: DOM
         dismiss()
       }}
     >
+      <SavedHighlight ex={ex} canOpen={offScreen} onClose={dismiss} />
+    </div>
+  )
+}
+
+/**
+ * The parts of a saved highlight. The floating note and the Knowledge side panel
+ * draw the same parts, so both read the same; the panel adds the source and,
+ * for a web highlight, the words around the quote.
+ */
+export function SavedHighlight({ ex, panel = false, canOpen, onClose }: { ex: Excerpt; panel?: boolean; canOpen: boolean; onClose: () => void }) {
+  const { t, i18n } = useTranslation('saiHighlight')
+  const { items, patch, remove, inspect, openSource } = useHighlights()
+  const [note, setNote] = useState(ex.note)
+  const [confirmDelete, setConfirmDelete] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const deleted = ex.source_state === 'SOURCE_DELETED'
+  const src = excerptSource(ex)
+  const web = ex.anchor.kind === 'web' ? ex.anchor : null
+  const links = ex.links.filter((l) => l.status !== 'REJECTED')
+  const run = async (fn: () => Promise<boolean>) => {
+    setBusy(true)
+    await fn()
+    setBusy(false)
+  }
+  const open = canOpen && !deleted && src && (src.kind === 'web'
+    ? <a className="primary" href={textFragmentUrl(src.url, src.exact)} target="_blank" rel="noopener noreferrer">{t('inspector.openSource')} ↗</a>
+    : <button type="button" className="primary" onClick={() => { onClose(); openSource(ex) }}>{t('inspector.openSource')}</button>)
+
+  return (
+    <>
       <div className="s-head">
         <span className={`s-dot i-${ex.intent.toLowerCase()}`} aria-hidden />
         {t('inspector.kind')}
         <em>{new Date(ex.created_at).toLocaleDateString(i18n.language)}</em>
-        <button type="button" className="s-close" onClick={dismiss} aria-label={t('inspector.close')}>×</button>
+        <button type="button" className="s-close" onClick={onClose} aria-label={t('inspector.close')}>×</button>
       </div>
-      <blockquote>{ex.quote}</blockquote>
+      {/* In the panel a web highlight opens as its card: the quote with the words around it on the page. */}
+      <blockquote>
+        {panel && web?.prefix && <span className="s-ctx">…{web.prefix} </span>}
+        {ex.quote}
+        {panel && web?.suffix && <span className="s-ctx"> {web.suffix}…</span>}
+      </blockquote>
       <div className="s-kind">
         <span className={`chip i-${ex.intent.toLowerCase()}`}>{t(`intent.${ex.intent}`)}</span>
         <span className="s-maps">{t('editor.becomes', { maps: t(`maps.${ex.intent}`) })}</span>
       </div>
-      <textarea value={note} maxLength={2000} rows={2} onChange={(e) => setNote(e.target.value)} placeholder={t('editor.notePlaceholder')} aria-label={t('inspector.note')} />
+      <label className="s-sec">
+        <span>{t('inspector.note')}</span>
+        <textarea value={note} maxLength={2000} rows={5} onChange={(e) => setNote(e.target.value)} placeholder={t('editor.notePlaceholder')} />
+      </label>
       {note.trim() !== ex.note && (
         <div className="s-actions">
           <button type="button" className="ghost" onClick={() => setNote(ex.note)}>{t('editor.cancel')}</button>
           <button type="button" className="primary" disabled={busy} onClick={() => void run(() => patch(ex, { note: note.trim() }))}>{t('inspector.saveNote')}</button>
         </div>
       )}
+
+      {panel && (
+        <div className="s-sec">
+          <span>{t('inspector.source')}</span>
+          <p>
+            {deleted ? t('inspector.sourceDeleted')
+              : src?.kind === 'video' ? t('inspector.inVideo', { time: fmtTime(src.t) })
+                : src?.kind === 'web' ? t('inspector.onSite', { domain: src.domain || src.url })
+                  : t(ex.quote_origin === 'SAI_REPLY' ? 'inspector.fromSai' : 'inspector.fromYou')}
+          </p>
+          {web?.title && <p className="s-title">{web.title}</p>}
+        </div>
+      )}
+
+      <div className="s-file">
+        <span>{t('filing.label')}</span>
+        <ConceptPicker value={ex.filing.concept_ref} current={filedAs(ex)} disabled={busy} onChange={(id) => { if (id !== ex.filing.concept_ref) void run(() => patch(ex, { filing_ref: id })) }} />
+      </div>
 
       {links.length > 0 && (
         <div className="s-voice">
@@ -337,11 +385,6 @@ export function StickyView({ ex, rect, live, onClose }: { ex: Excerpt; rect: DOM
         </div>
       )}
 
-      <div className="s-file">
-        <span>{t('filing.label')}</span>
-        <ConceptPicker value={ex.filing.concept_ref} current={filedAs(ex)} disabled={busy} onChange={(id) => { if (id !== ex.filing.concept_ref) void run(() => patch(ex, { filing_ref: id })) }} />
-      </div>
-
       <div className="s-actions s-foot">
         {confirmDelete ? (
           <>
@@ -352,10 +395,10 @@ export function StickyView({ ex, rect, live, onClose }: { ex: Excerpt; rect: DOM
         ) : (
           <>
             <button type="button" className="ghost" onClick={() => setConfirmDelete(true)}>{t('inspector.deleteHighlight')}</button>
-            {offScreen && <button type="button" className="primary" onClick={() => { onClose(); openSource(ex) }}>{t('inspector.openSource')}</button>}
+            {open}
           </>
         )}
       </div>
-    </div>
+    </>
   )
 }

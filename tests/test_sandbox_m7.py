@@ -22,7 +22,7 @@ from sai.runtime import server as srv
 from sai.runtime.stream import reset_default_publisher_for_tests
 from sai.runtime.schema import SaiRequest
 from sai.sandbox import (WORKSPACE_ID, SandboxRootError, assert_sandbox_root, delete_sandbox_root,
-                         instance_id, sandbox_root_for, scrub_env)
+                         identity_proof, instance_id, sandbox_root_for, scrub_env)
 from sai.sandbox import seed as seed_mod
 from sai.sandbox.launcher import SandboxError, SandboxLauncher
 from sai.sandbox.provider import DemoProvider
@@ -299,7 +299,8 @@ def test_sandbox_process_refuses_provider_keys(sandbox_core, monkeypatch):
 
 
 class _IdentityServer:
-    """Answers GET /v1/sandbox/identity on a port with whatever `ident` holds now."""
+    """Answers GET /v1/sandbox/identity on a port with whatever `ident` holds now.
+    `_nonce` in ident: the server adds proof = HMAC(_nonce, challenge) (unless ident fixes a proof)."""
 
     def __init__(self, port: int, ident: dict) -> None:
         import threading
@@ -310,7 +311,14 @@ class _IdentityServer:
 
         class H(BaseHTTPRequestHandler):
             def do_GET(self):  # noqa: N802
-                body = json.dumps(owner.ident).encode()
+                from urllib.parse import parse_qs, urlparse
+
+                ident = dict(owner.ident)
+                nonce = ident.pop("_nonce", None)
+                challenge = (parse_qs(urlparse(self.path).query).get("challenge") or [""])[0]
+                if nonce and challenge and "proof" not in ident:
+                    ident["proof"] = identity_proof(nonce, challenge)
+                body = json.dumps(ident).encode()
                 self.send_response(200)
                 self.send_header("Content-Length", str(len(body)))
                 self.end_headers()
@@ -336,7 +344,7 @@ class _FakeProc:
     def __init__(self, port: int, nonce: str) -> None:
         self.pid = next(_PIDS)
         self.server = _IdentityServer(port, {"ok": True, "sandbox": True, "workspace_id": WORKSPACE_ID,
-                                             "pid": self.pid, "nonce": nonce})
+                                             "pid": self.pid, "_nonce": nonce})
         self.alive = True
         self.terminated = 0
 
@@ -427,7 +435,7 @@ def test_launcher_readiness_refuses_a_foreign_listener(_sai_sandbox):
             self.pid, self.alive, self.terminated = next(_PIDS), True, 0
             # it claims to be a sandbox, but cannot know this launcher's nonce
             foreign.append(_IdentityServer(port, {"sandbox": True, "workspace_id": WORKSPACE_ID, "pid": self.pid,
-                                                  "nonce": "guess"}))
+                                                  "_nonce": "guess"}))
 
         def terminate(self):
             self.terminated += 1
@@ -449,7 +457,10 @@ def test_launcher_status_needs_the_identity_to_still_match(fake_launcher):
     assert launcher.start()["running"] is True
     child = launcher._proc
     good = dict(child.server.ident)
-    for bad in ({"pid": child.pid + 1}, {"nonce": "x" * 32}, {"sandbox": False}, {"workspace_id": "workspace.default"}):
+    nonce = good["_nonce"]
+    replayed = identity_proof(nonce, "0" * 32)  # a recorded answer to an old challenge
+    for bad in ({"pid": child.pid + 1}, {"_nonce": "x" * 32}, {"sandbox": False}, {"workspace_id": "workspace.default"},
+                {"proof": replayed}, {"_nonce": None, "nonce": nonce}):
         child.server.ident = {**good, **bad}
         status = launcher.status()
         assert status["running"] is False and status["instance_id"] is None, bad
@@ -487,9 +498,14 @@ def test_prepare_root_wipes_a_root_without_a_marker(tmp_path):
     assert not (root / "data").exists() and root.is_dir()
     (root / "data").mkdir()
     (root / "data" / "kept.jsonl").write_text("seeded")
-    (root / seed_mod.SEED_MARKER).write_text(json.dumps({"seeded_at": "2026-10-24T00:00:00+00:00"}))
+    (root / seed_mod.SEED_MARKER).write_text(json.dumps({"seeded_at": "2026-10-24T00:00:00+00:00",
+                                                         "version": seed_mod.SEED_VERSION}))
     seed_mod.prepare_root(root)
     assert (root / "data" / "kept.jsonl").read_text() == "seeded"
+    # a marker from another seed version: wiped, so the child reseeds
+    (root / seed_mod.SEED_MARKER).write_text(json.dumps({"seeded_at": "2026-10-24T00:00:00+00:00", "version": 0}))
+    seed_mod.prepare_root(root)
+    assert not (root / "data").exists() and seed_mod.read_marker(root) is None
 
 
 def test_egress_guard_treats_only_exact_loopback_as_local(monkeypatch):
@@ -572,3 +588,80 @@ def test_sandbox_child_watches_the_parent_process_not_stdin():
     proc = subprocess.Popen([sys.executable, "-c", "pass"])
     proc.wait()
     wait_for_process_exit(proc.pid)  # returns for a process that has exited
+
+
+def test_identity_route_proves_the_nonce_and_never_returns_it(monkeypatch):
+    from tests.test_reset_context_workspace import _serve
+
+    nonce = "ab" * 16
+    monkeypatch.setattr(srv, "_SANDBOX", True)
+    monkeypatch.setattr(srv, "_SANDBOX_NONCE", nonce)
+    httpd, base = _serve(monkeypatch, object())
+    try:
+        challenge = "c" * 32
+        code, ident = _call("GET", f"{base}/v1/sandbox/identity?challenge={challenge}", origin=None)
+        assert code == 200 and ident["proof"] == identity_proof(nonce, challenge)
+        assert ident["instance_id"] == instance_id(nonce) and ident["sandbox"] is True
+        code, plain = _call("GET", f"{base}/v1/sandbox/identity", origin=None)  # the UI's check: no proof
+        assert code == 200 and "proof" not in plain and plain["instance_id"] == instance_id(nonce)
+        assert nonce not in json.dumps(ident) + json.dumps(plain) and "nonce" not in ident
+        for bad in ("xyz", "C" * 32, "a" * 31, "a" * 129):
+            assert _call("GET", f"{base}/v1/sandbox/identity?challenge={bad}", origin=None)[0] == 400
+    finally:
+        httpd.shutdown()
+
+
+def test_read_identity_ignores_proxies_and_redirects(monkeypatch):
+    import threading
+    from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+    from sai.sandbox.launcher import read_identity
+
+    monkeypatch.setenv("HTTP_PROXY", "http://127.0.0.1:9")  # a proxy here would answer nothing
+    monkeypatch.setenv("NO_PROXY", "")
+
+    class Redirect(BaseHTTPRequestHandler):
+        def do_GET(self):  # noqa: N802
+            self.send_response(302)
+            self.send_header("Location", "http://127.0.0.1:9/v1/sandbox/identity")
+            self.send_header("Content-Length", "0")
+            self.end_headers()
+
+        def log_message(self, *a):
+            pass
+
+    httpd = ThreadingHTTPServer(("127.0.0.1", 0), Redirect)
+    threading.Thread(target=httpd.serve_forever, daemon=True).start()
+    try:
+        assert read_identity(httpd.server_address[1], "c" * 32) is None
+    finally:
+        httpd.shutdown()
+        httpd.server_close()
+    direct = _IdentityServer(_free_port(), {"sandbox": True})
+    try:
+        assert read_identity(direct.httpd.server_address[1], "c" * 32) == {"sandbox": True}  # proxy env ignored
+    finally:
+        direct.close()
+
+
+@pytest.mark.skipif(os.name != "nt", reason="SO_EXCLUSIVEADDRUSE is Windows-only")
+def test_runtime_port_cannot_be_bound_twice_on_windows():
+    first = srv._ExclusiveHTTPServer(("127.0.0.1", 0), srv.SaiRuntimeHandler)
+    try:
+        port = first.server_address[1]
+        with socket.socket() as s:
+            s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+            with pytest.raises(OSError):
+                s.bind(("127.0.0.1", port))
+    finally:
+        first.server_close()
+
+
+def test_launcher_caps_the_sandbox_log(fake_launcher):
+    launcher, _, _ = fake_launcher
+    log = launcher.root.parent / "sandbox.log"
+    log.parent.mkdir(parents=True, exist_ok=True)
+    log.write_bytes(b"x" * (2 * 1024 * 1024))
+    launcher.start()
+    launcher.stop()
+    assert log.stat().st_size == 0 and (log.parent / "sandbox.log.1").stat().st_size == 2 * 1024 * 1024

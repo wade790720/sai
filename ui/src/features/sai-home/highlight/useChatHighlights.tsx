@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom'
 import { useTranslation } from 'react-i18next'
 import type { StreamMessage } from '../../home/types'
 import type { ChatAnchor, Excerpt } from '../../../lib/runtimeApi'
-import { locateQuote, quoteHash, quoteText, rangeFor, textOffset } from './anchor'
+import { followElement, followRange, locateQuote, quoteHash, quoteText, rangeFor, textOffset } from './anchor'
 import { MARK, paint, paintMarks, type HlName } from './paint'
 import { useHighlights } from './HighlightStore'
 import { StickyEditor, StickyPeek, type LiveAnchor, type PendingHighlight } from './Sticky'
@@ -28,13 +28,8 @@ const wrapOf = (root: HTMLElement | null, messageId: string) => root?.querySelec
 type Selected = PendingHighlight & { range: Range }
 
 const elOf = (n: Node) => (n instanceof Element ? n : n.parentElement)
-/** A Range's rect now (its line `i` when given), or null once its text has left the page. */
-const rangeRect = (r: Range | undefined, i = -1) => (r && !r.collapsed && r.startContainer.isConnected ? (r.getClientRects()[i] ?? r.getBoundingClientRect()) : null)
-const rangeAnchor = (get: () => Range | undefined, i = -1): LiveAnchor => {
-  const r = get()
-  return { rect: () => rangeRect(get(), i), observe: r ? elOf(r.startContainer)?.closest('.sai-prose, .sai-msg__body') : null }
-}
-const elementAnchor = (el: Element): LiveAnchor => ({ rect: () => (el.isConnected ? el.getBoundingClientRect() : null), observe: el.closest('[data-message-id]') })
+const rangeAnchor = (get: () => Range | undefined, i = -1) => followRange(get, '.sai-prose, .sai-msg__body', i)
+const elementAnchor = (el: Element) => followElement(el, '[data-message-id]')
 
 /** A selection inside one message body that has a server id, or null. */
 function readSelection(): Selected | null {

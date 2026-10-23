@@ -38,7 +38,8 @@ MAX_FILES = 100
 MAX_BODY_BYTES = 50 * 1024
 MAX_DESCRIPTION = 1024
 NAME_RE = re.compile(r"[a-z0-9-]{1,64}")
-SCRIPT_SUFFIXES = frozenset({".py", ".sh", ".js", ".ps1", ".bat", ".exe", ".cmd"})
+SCRIPT_SUFFIXES = frozenset({".py", ".sh", ".js", ".ps1", ".bat", ".exe", ".cmd", ".vbs", ".wsf", ".hta", ".lnk",
+                             ".scr", ".msi", ".dll", ".jar", ".reg", ".com", ".url"})
 SCRIPTS_NOTE = "contains scripts - Sai does not run them"
 PENDING, ENABLED, DISABLED, DELETED = "PENDING_REVIEW", "ENABLED", "DISABLED", "DELETED"
 STATUSES = frozenset({PENDING, ENABLED, DISABLED, DELETED})
@@ -120,8 +121,8 @@ def parse_skill_md(text: Any) -> tuple[dict[str, Any], str]:
         raise SkillError("body_too_large", 413)
     # JSON-safe copy (YAML dates etc. become text) so the row always serialises.
     try:
-        return json.loads(json.dumps(front, default=str)), body
-    except (TypeError, ValueError, RecursionError):  # e.g. a non-string key such as a date
+        return json.loads(json.dumps(front, default=str, allow_nan=False)), body
+    except (TypeError, ValueError, RecursionError):  # e.g. a non-string key such as a date, or NaN
         raise SkillError("invalid_frontmatter") from None
 
 
@@ -329,6 +330,7 @@ class SkillStore:
     def _write_files(self, sk: Skill, files: dict[str, bytes]) -> None:
         folder = self._content_dir(sk.id, sk.content_hash)
         root = folder.resolve()
+        created = not folder.exists()  # an identical-hash replace writes into the live folder
         try:
             for path, data in files.items():
                 if path == "SKILL.md":
@@ -339,7 +341,8 @@ class SkillStore:
                 target.parent.mkdir(parents=True, exist_ok=True)
                 target.write_bytes(data)
         except BaseException:
-            shutil.rmtree(folder, ignore_errors=True)  # no half-written package left behind
+            if created:
+                shutil.rmtree(folder, ignore_errors=True)  # no half-written package left behind
             raise
 
     def _append_locked(self, sk: Skill, files: Optional[dict[str, bytes]] = None) -> Skill:

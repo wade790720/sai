@@ -34,6 +34,7 @@ MAX_LINE_CHARS = 500
 MAX_META_CHARS = 200
 EXTENSION_ORIGIN = re.compile(r"chrome-extension://[a-p]{32}")
 VIDEO_ID = re.compile(r"[A-Za-z0-9_-]{11}")
+CHALLENGE = re.compile(r"[0-9a-f]{32,128}")
 
 
 class CaptureError(ValueError):
@@ -72,6 +73,9 @@ class CaptureStore:
         self._dir = Path(persist_dir) if persist_dir else get_sai_root() / "data" / "capture"
         self._codes: dict[str, dict[str, Any]] = {}  # workspace_id -> {code, expires, attempts}
         self._pairings: dict[str, dict[str, Any]] = self._read(self._dir / "pairing.json") if persist else {}
+        # A pairing file that exists but does not parse reads as "not paired"; health reports it.
+        self._degraded = bool(persist and not self._pairings and (self._dir / "pairing.json").is_file()
+                              and (self._dir / "pairing.json").stat().st_size > 2)
         self._transcripts: dict[str, dict[str, Any]] = {}  # memory-only mode
 
     # -- files ---------------------------------------------------------------
@@ -93,6 +97,10 @@ class CaptureStore:
         except OSError as err:
             raise PersistenceError(subsystem="capture_store", operation="write", path_category="capture",
                                    cause=err) from err
+
+    def stats(self) -> dict[str, Any]:
+        return {"persistent": self._persist, "pairings": len(self._pairings), "skipped_files": int(self._degraded),
+                "degraded": self._degraded}
 
     def _save_pairings(self) -> None:
         if self._persist:
@@ -141,14 +149,28 @@ class CaptureStore:
 
     def revoke(self, workspace_id: str) -> bool:
         with self._lock:
-            had = self._pairings.pop(workspace_id, None) is not None
+            previous = self._pairings.pop(workspace_id, None)
             self._codes.pop(workspace_id, None)
-            if had:
-                self._save_pairings()
-        return had
+            if previous is not None:
+                try:
+                    self._save_pairings()
+                except PersistenceError:
+                    self._pairings[workspace_id] = previous  # memory keeps what the disk still says
+                    raise
+        return previous is not None
 
     def pairing(self, workspace_id: str) -> Optional[dict[str, Any]]:
         return self._pairings.get(workspace_id)
+
+    def hello_proof(self, workspace_id: str, origin: Optional[str], challenge: Any) -> Optional[str]:
+        """HMAC-SHA256(key=sha256(token) bytes, challenge) for the pairing of `origin`, else None.
+        The extension computes the same from its stored token, so it can tell this runtime from a squatter."""
+        pair = self._pairings.get(workspace_id)
+        if not (isinstance(challenge, str) and CHALLENGE.fullmatch(challenge)):
+            raise CaptureError("invalid_challenge")
+        if pair is None or origin != pair["extension_origin"]:
+            return None
+        return hmac.new(bytes.fromhex(pair["token_sha256"]), challenge.encode(), hashlib.sha256).hexdigest()
 
     def check(self, workspace_id: str, token: Optional[str], origin: Optional[str]) -> Optional[tuple[int, str]]:
         """None when the request may use a capture route, else (status, error)."""

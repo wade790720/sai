@@ -7,6 +7,7 @@ process egress guard and a delete that never leaves the sandbox root.
 from __future__ import annotations
 
 import hashlib
+import hmac
 import os
 import re
 import socket
@@ -60,6 +61,14 @@ def assert_sandbox_root(root: Optional[str | Path], extra_real: Iterable[str | P
 def instance_id(nonce: str) -> str:
     """A non-secret id of one sandbox process: the UI compares it on both runtimes."""
     return hashlib.sha256(nonce.encode()).hexdigest()[:16]
+
+
+CHALLENGE = re.compile(r"[0-9a-f]{32,128}")
+
+
+def identity_proof(nonce: str, challenge: str) -> str:
+    """HMAC-SHA256(nonce, challenge): proves the listener knows the launcher's nonce without revealing it."""
+    return hmac.new(nonce.encode(), challenge.encode(), hashlib.sha256).hexdigest()
 
 
 def scrub_env(env: Mapping[str, str]) -> dict[str, str]:
@@ -140,8 +149,9 @@ def delete_sandbox_root(sai_root: Path) -> bool:
     return True
 
 
-__all__ = ["WORKSPACE_ID", "DEFAULT_PORT", "SEED_MARKER", "SandboxRootError", "assert_sandbox_root",
-           "delete_sandbox_root", "install_egress_guard", "instance_id", "sandbox_root_for", "scrub_env"]
+__all__ = ["CHALLENGE", "WORKSPACE_ID", "DEFAULT_PORT", "SEED_MARKER", "SandboxRootError", "assert_sandbox_root",
+           "delete_sandbox_root", "identity_proof", "install_egress_guard", "instance_id", "sandbox_root_for",
+           "scrub_env"]
 
 
 def wait_for_process_exit(pid: int, poll_s: float = 2.0) -> None:

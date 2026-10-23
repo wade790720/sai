@@ -1,8 +1,9 @@
-import { callRuntime } from './lib/api.js';
+import { callRuntime, callVerified } from './lib/api.js';
 import { DEFAULT_RUNTIME } from './lib/address.js';
 
 const $ = (id) => document.getElementById(id);
 const say = (text) => { $('msg').textContent = text || ''; };
+const verified = new Set(); // runtimes that proved the pairing while this popup is open
 
 async function settings() {
   const s = await chrome.storage.local.get(['runtime', 'token']);
@@ -20,7 +21,7 @@ async function refresh() {
   $('runtime').textContent = runtime;
   if (!token) { show(false, 'Not connected'); $('code').focus(); return; }
   show(true, 'Checking…');
-  const res = await callRuntime({ runtime, path: '/v1/capture/status', token, timeoutMs: 4000 });
+  const res = await callVerified({ verified, runtime, path: '/v1/capture/status', token, timeoutMs: 4000 });
   if (res.ok) {
     const d = res.data || {};
     const ws = d.workspace_label || d.workspace?.label || d.label;
@@ -29,6 +30,11 @@ async function refresh() {
   } else if (res.code === 'repair') {
     await chrome.storage.local.remove('token');
     show(false, 'Not connected');
+    say(res.message);
+  } else if (res.code === 'unverified') {
+    // Keep the token: this may be another program on the port, not the Sai we paired with.
+    show(true, 'Not verified');
+    $('workspace').textContent = '';
     say(res.message);
   } else {
     show(true, 'Offline');

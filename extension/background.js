@@ -1,10 +1,14 @@
 // Service worker: the only place that sends captures to Sai. Content scripts ask it by message.
-import { callRuntime, highlightProblem } from './lib/api.js';
+import { callVerified, highlightProblem } from './lib/api.js';
 import { DEFAULT_RUNTIME } from './lib/address.js';
 import { buildTextQuoteSelector, pageUrl } from './lib/selector.js';
 import { transcriptProblem, MAX_META_CHARS } from './lib/captions.js';
 
 const NOT_PAIRED = 'Connect Sai first. Open the Sai extension popup and enter the code from Sai Settings.';
+const verified = new Set(); // runtimes that proved the pairing during this service-worker life
+
+// The token stays out of content scripts (Chrome 102+; older Chrome has no setAccessLevel).
+chrome.storage.local.setAccessLevel?.({ accessLevel: 'TRUSTED_CONTEXTS' })?.catch?.(() => {});
 
 async function settings() {
   const s = await chrome.storage.local.get(['runtime', 'token']);
@@ -17,7 +21,8 @@ async function post(path, body) {
     openConnectHint();
     return { ok: false, code: 'unpaired', message: NOT_PAIRED };
   }
-  const res = await callRuntime({ runtime, path, method: 'POST', token, body });
+  const res = await callVerified({ verified, runtime, path, method: 'POST', token, body });
+  // 'repair' comes back only after the runtime proved the pairing (see callVerified).
   if (res.code === 'repair') await chrome.storage.local.remove('token');
   return res;
 }

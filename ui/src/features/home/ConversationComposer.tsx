@@ -102,9 +102,9 @@ export function ConversationComposer({
         onDrop: (e: React.DragEvent) => {
           const files = Array.from(e.dataTransfer.files)
           setDragging(false)
-          if (disabled || !files.length) return
-          e.preventDefault()
-          att.addFiles(files)
+          if (!files.length) return
+          e.preventDefault() // always, or the browser opens the file and unloads the app
+          if (!disabled) att.addFiles(files)
         },
       }
     : {}

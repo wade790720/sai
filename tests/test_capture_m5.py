@@ -301,3 +301,45 @@ def test_cors_preflight_for_the_extension_only_on_capture_routes(served):
         "Access-Control-Allow-Origin") is None
     assert _req("GET", f"{base}/v1/highlights", origin=EXT, token=token, raw=True)[2].get(
         "Access-Control-Allow-Origin") is None
+
+
+def _hello(base: str, challenge: str, origin: Optional[str] = EXT):
+    return _req("GET", f"{base}/v1/capture/hello?challenge={challenge}", origin=origin)
+
+
+def test_hello_proves_the_pairing_without_a_token(served):
+    import hashlib
+    import hmac
+
+    _, base = served
+    challenge = "0f" * 16
+    assert _hello(base, challenge) == (401, {"ok": False, "error": "not_paired"})
+    token = _pair(base)
+    status, body, headers = _req("GET", f"{base}/v1/capture/hello?challenge={challenge}", origin=EXT, raw=True)
+    want = hmac.new(hashlib.sha256(token.encode()).digest(), challenge.encode(), hashlib.sha256).hexdigest()
+    assert status == 200 and body == {"ok": True, "proof": want}
+    assert headers["Access-Control-Allow-Origin"] == EXT
+    assert token not in json.dumps(body)
+    assert _hello(base, challenge, origin=OTHER_EXT) == (401, {"ok": False, "error": "not_paired"})
+    assert _hello(base, challenge, origin=UI)[0] == 403
+    assert _hello(base, challenge, origin=None)[0] == 403
+    for bad in ("", "xyz", "A" * 32, "a" * 31, "a" * 129):
+        assert _hello(base, bad) == (400, {"ok": False, "error": "invalid_challenge"}), bad
+
+
+def test_revoke_keeps_the_pairing_when_the_save_fails(tmp_path, monkeypatch):
+    from sai.errors import PersistenceError
+
+    store = CaptureStore(persist_dir=tmp_path / "capture")
+    store.new_code("ws")
+    code = store._codes["ws"]["code"]
+    token = store.complete("ws", code, EXT)
+
+    def fail(*_a, **_k):
+        raise PersistenceError(subsystem="capture_store", operation="write", path_category="capture",
+                               cause=OSError("disk full"))
+
+    monkeypatch.setattr(store, "_write", fail)
+    with pytest.raises(PersistenceError):
+        store.revoke("ws")
+    assert store.check("ws", token, EXT) is None  # memory still matches the disk

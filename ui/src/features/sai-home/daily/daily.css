@@ -47,6 +47,26 @@
 .sn-d-actions button:disabled { opacity: 0.5; cursor: default; }
 .sn-d-actions button.link { margin-left: auto; border: none; padding: 7px 0; }
 .sn-d-note { margin: 10px 0 0; font-size: 10.5px; color: var(--sn-ink-3); }
+.sn-d-line.err, .sn-d-edit small.err { color: #f0a0a0; }
+/* Item text edit and the add-item form: same field look as the review textareas. */
+.sn-d-edit input, .sn-d-add > input, .sn-d-pick input { all: unset; box-sizing: border-box; width: 100%; padding: 6px 8px; border-radius: 8px; background: rgba(255, 255, 255, 0.04); border: 1px solid rgba(255, 255, 255, 0.1); color: var(--sn-ink); font-size: 12.5px; }
+.sn-d-edit input:focus, .sn-d-add > input:focus, .sn-d-pick input:focus { border-color: rgba(232, 194, 106, 0.5); }
+.sn-d-add > input::placeholder, .sn-d-pick input::placeholder { color: var(--sn-ink-3); }
+.sn-d-add { display: flex; flex-direction: column; gap: 6px; margin-top: 8px; padding: 8px; border-radius: 10px; background: rgba(255, 255, 255, 0.025); }
+.sn-d-add .sn-d-actions { margin-top: 2px; }
+/* Source picker (pattern of the highlight filing picker). */
+.sn-d-pick { display: flex; flex-direction: column; gap: 6px; font-size: 12.5px; }
+.sn-d-pick .p-trigger { all: unset; cursor: pointer; display: flex; align-items: center; gap: 6px; min-width: 0; padding: 6px 8px; border-radius: 8px; border: 1px solid var(--sn-line); background: rgba(255, 255, 255, 0.04); color: var(--sn-ink); }
+.sn-d-pick .p-trigger .chip { flex: none; font-size: 10.5px; font-weight: 500; color: #f3e6c4; background: rgba(232, 194, 106, 0.1); border: 1px solid rgba(232, 194, 106, 0.28); border-radius: 6px; padding: 0 5px; }
+.sn-d-pick .p-value, .sn-d-pick .p-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sn-d-pick .p-caret { margin-left: auto; color: var(--sn-ink-3); }
+.sn-d-pick .p-panel { display: flex; flex-direction: column; gap: 4px; padding: 6px; border-radius: 8px; border: 1px solid var(--sn-line); background: rgba(0, 0, 0, 0.25); }
+.sn-d-pick .p-list { display: flex; flex-direction: column; max-height: 180px; overflow-y: auto; }
+.sn-d-pick .p-head { padding: 6px 8px 2px; font: 500 9px var(--sn-mono); letter-spacing: 0.14em; text-transform: uppercase; color: var(--sn-ink-3); }
+.sn-d-pick .p-opt { cursor: pointer; display: flex; align-items: center; gap: 6px; padding: 5px 8px; border-radius: 6px; color: var(--sn-ink-2); }
+.sn-d-pick .p-opt.on { background: rgba(232, 194, 106, 0.12); color: #fff; }
+.sn-d-pick .p-opt[aria-selected='true'] .p-label { color: var(--sn-hl); }
+.sn-d-pick .p-none { margin: 2px 8px 4px; font-size: 11.5px; color: var(--sn-ink-3); }
 
 /* ── Evening review ── */
 .sn-d-modal { position: absolute; inset: 0; z-index: 40; display: grid; place-items: center; background: rgba(2, 3, 6, 0.6); backdrop-filter: blur(6px); animation: sn-d-fade 300ms ease both; }

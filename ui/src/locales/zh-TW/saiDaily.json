@@ -12,7 +12,7 @@
     "head": "今天的計畫",
     "confirmed": "已確認",
     "draftHead": "Sai 擬的今日草稿",
-    "draftHint": "調整順序或移除，再確認",
+    "draftHint": "可編輯、調整順序或移除，再確認",
     "draft": "擬今天的計畫",
     "drafting": "擬稿中…",
     "confirm": "確認計畫",
@@ -29,7 +29,10 @@
     "writeReview": "寫今晚的回顧",
     "editReview": "修改今晚的回顧",
     "year": "看你的一年 →",
-    "note": "週末和休息日不會中斷連續紀錄。"
+    "note": "週末和休息日不會中斷連續紀錄。",
+    "edit": "編輯項目：{{text}}",
+    "addItem": "新增項目",
+    "addOwn": "自己新增項目"
   },
   "source": {
     "PROJECT": "專案",
@@ -38,7 +41,7 @@
   },
   "why": {
     "PROJECT": "來自你的一個專案",
-    "EXCERPT": "你標為「應用」的重點"
+    "EXCERPT": "來自你的一個重點"
   },
   "journal": {
     "title": "晚間回顧",
@@ -116,6 +119,34 @@
     "conflict": "今天的計畫在別處改過了。Sai 顯示最新版本。",
     "save": "Sai 無法儲存。請再試一次。",
     "load": "Sai 連不上執行環境。請再試一次。",
-    "newDay": "新的一天開始了。Sai 現在顯示今天。"
+    "newDay": "新的一天開始了。Sai 現在顯示今天。",
+    "code": {
+      "source_not_found": "那個來源已不存在。請選另一個。",
+      "invalid_source": "每個項目都要有專案或重點作為來源。",
+      "text_required": "項目需要文字。",
+      "text_must_be_text": "請用純文字輸入項目。",
+      "text_too_long": "項目最多 200 個字。",
+      "too_many_items": "計畫最多 3 個項目。"
+    }
+  },
+  "edit": {
+    "label": "項目文字",
+    "hint": "Enter 儲存，Esc 取消。",
+    "empty": "請先寫下項目。"
+  },
+  "add": {
+    "text": "你要做什麼？",
+    "source": "來源",
+    "pick": "選一個專案或重點",
+    "search": "搜尋專案和重點",
+    "projects": "專案",
+    "highlights": "重點",
+    "noMatch": "沒有符合的項目。",
+    "noSources": "你還沒有專案或重點。每個項目都要有一個來源。",
+    "loading": "正在載入你的來源…",
+    "loadFailed": "Sai 無法載入你的來源。請再試一次。",
+    "needSource": "請選一個來源。每個項目都要有來源。",
+    "save": "新增",
+    "cancel": "取消"
   }
 }

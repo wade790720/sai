@@ -6,6 +6,7 @@ sandbox store and never seeds against its own stores.
 
 from __future__ import annotations
 
+import hmac
 import json
 import os
 import secrets
@@ -19,10 +20,11 @@ from pathlib import Path
 from typing import Any, Callable, Optional
 
 from sai.sandbox import (DEFAULT_PORT, WORKSPACE_ID, SandboxRootError, assert_sandbox_root, delete_sandbox_root,
-                         instance_id, sandbox_root_for, scrub_env)
+                         identity_proof, instance_id, sandbox_root_for, scrub_env)
 from sai.sandbox.seed import read_marker
 
 REPO = Path(__file__).resolve().parents[2]
+LOG_CAP_BYTES = 1024 * 1024
 
 
 class SandboxError(Exception):
@@ -38,10 +40,20 @@ def _listening(port: int) -> bool:
         return s.connect_ex(("127.0.0.1", port)) == 0
 
 
-def read_identity(port: int, timeout: float = 1.0) -> Optional[dict[str, Any]]:
-    """What the listener on the port says it is, or None (not HTTP, no answer, not JSON)."""
+class _NoRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, *_a: Any, **_k: Any) -> None:
+        return None  # a 3xx becomes an HTTPError: the answer must come from this port itself
+
+
+_OPENER = urllib.request.build_opener(urllib.request.ProxyHandler({}), _NoRedirect)
+
+
+def read_identity(port: int, challenge: str, timeout: float = 1.0) -> Optional[dict[str, Any]]:
+    """What the listener on the port says it is, or None (not HTTP, no answer, not JSON).
+    Direct to 127.0.0.1: no proxy, no redirect."""
+    url = f"http://127.0.0.1:{port}/v1/sandbox/identity?challenge={challenge}"
     try:
-        with urllib.request.urlopen(f"http://127.0.0.1:{port}/v1/sandbox/identity", timeout=timeout) as resp:
+        with _OPENER.open(url, timeout=timeout) as resp:
             body = json.loads(resp.read())
         return body if isinstance(body, dict) else None
     except (OSError, ValueError):
@@ -59,7 +71,7 @@ class SandboxLauncher:
         self._spawn = spawn
         self._ready_timeout_s = ready_timeout_s
         self._proc: Any = None
-        self._nonce: Optional[str] = None  # this launcher's secret for the child it started; never returned
+        self._nonce: Optional[str] = None  # this launcher's secret for the child; only HMAC proofs of it go out
         self._lock = threading.Lock()
 
     def command(self) -> list[str]:
@@ -79,12 +91,16 @@ class SandboxLauncher:
         return self._proc is not None and self._proc.poll() is None
 
     def _identified(self) -> bool:
-        """The listener on the port is the child this launcher started (pid and nonce), not any program."""
+        """The listener on the port is the child this launcher started, not any program: same pid, and it
+        answers a fresh challenge with HMAC(nonce, challenge), so a recorded answer cannot be replayed."""
         if not self._alive() or not self._nonce:
             return False
-        ident = read_identity(self.port) or {}
+        challenge = secrets.token_hex(16)
+        ident = read_identity(self.port, challenge) or {}
+        proof = ident.get("proof")
         return (ident.get("sandbox") is True and ident.get("workspace_id") == WORKSPACE_ID
-                and ident.get("pid") == self._proc.pid and ident.get("nonce") == self._nonce)
+                and ident.get("pid") == self._proc.pid and isinstance(proof, str)
+                and hmac.compare_digest(proof, identity_proof(self._nonce, challenge)))
 
     def status(self) -> dict[str, Any]:
         marker = read_marker(self.root) or {}
@@ -108,7 +124,13 @@ class SandboxLauncher:
             raise SandboxError("port_in_use")
         self.root.mkdir(parents=True, exist_ok=True)
         self._nonce = secrets.token_hex(16)
-        log = open(self.root.parent / "sandbox.log", "ab")  # noqa: SIM115 — the child owns it
+        log_path = self.root.parent / "sandbox.log"
+        try:
+            if log_path.stat().st_size > LOG_CAP_BYTES:
+                os.replace(log_path, log_path.with_name("sandbox.log.1"))  # keep one old log, drop older ones
+        except OSError:
+            pass  # no log yet
+        log = open(log_path, "ab")  # noqa: SIM115 — the child owns it
         try:
             self._proc = self._spawn(self.command(), cwd=str(REPO), env=self.env(), stdin=subprocess.DEVNULL,
                                      stdout=log, stderr=subprocess.STDOUT)

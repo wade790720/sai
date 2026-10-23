@@ -12,7 +12,7 @@
     "head": "Today's plan",
     "confirmed": "Confirmed",
     "draftHead": "Sai's draft for today",
-    "draftHint": "Reorder or remove, then confirm",
+    "draftHint": "Edit, reorder or remove, then confirm",
     "draft": "Draft today's plan",
     "drafting": "Drafting…",
     "confirm": "Confirm plan",
@@ -29,7 +29,10 @@
     "writeReview": "Write tonight's review",
     "editReview": "Edit tonight's review",
     "year": "See your year →",
-    "note": "Weekends and rest days never break your streak."
+    "note": "Weekends and rest days never break your streak.",
+    "edit": "Edit item: {{text}}",
+    "addItem": "Add item",
+    "addOwn": "Add your own item"
   },
   "source": {
     "PROJECT": "Project",
@@ -38,7 +41,7 @@
   },
   "why": {
     "PROJECT": "from one of your projects",
-    "EXCERPT": "a highlight you marked Apply"
+    "EXCERPT": "from one of your highlights"
   },
   "journal": {
     "title": "Evening review",
@@ -116,6 +119,34 @@
     "conflict": "Today's plan changed somewhere else. Sai shows the latest version.",
     "save": "Sai could not save that. Try again.",
     "load": "Sai could not reach the runtime. Try again.",
-    "newDay": "A new day started. Sai shows today now."
+    "newDay": "A new day started. Sai shows today now.",
+    "code": {
+      "source_not_found": "That source is gone. Pick another one.",
+      "invalid_source": "Every item needs a project or highlight as its source.",
+      "text_required": "An item needs text.",
+      "text_must_be_text": "Type the item as plain text.",
+      "text_too_long": "Keep the item to 200 characters or fewer.",
+      "too_many_items": "A plan has at most 3 items."
+    }
+  },
+  "edit": {
+    "label": "Item text",
+    "hint": "Enter saves. Esc cancels.",
+    "empty": "Write the item first."
+  },
+  "add": {
+    "text": "What will you do?",
+    "source": "Source",
+    "pick": "Pick a project or highlight",
+    "search": "Search projects and highlights",
+    "projects": "Projects",
+    "highlights": "Highlights",
+    "noMatch": "No match.",
+    "noSources": "You have no projects or highlights yet. Each item needs one as its source.",
+    "loading": "Loading your sources…",
+    "loadFailed": "Sai could not load your sources. Try again.",
+    "needSource": "Pick a source. Every item needs one.",
+    "save": "Add",
+    "cancel": "Cancel"
   }
 }

@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import { buildTextQuoteSelector, pageUrl } from '../lib/selector.js';
 import { videoIdFromUrl, extractPlayerResponse, pickCaptionTrack, json3Url, parseJson3, currentLineIndex, fmtTime, transcriptProblem } from '../lib/captions.js';
 import { parseRuntimeAddress, DEFAULT_RUNTIME } from '../lib/address.js';
-import { callRuntime, highlightProblem } from '../lib/api.js';
+import { callRuntime, callVerified, helloProof, highlightProblem, verifyRuntime } from '../lib/api.js';
+import { createHash, createHmac } from 'node:crypto';
 
 test('TextQuoteSelector: collapses whitespace and cuts context to 64 chars', () => {
   const r = buildTextQuoteSelector('  the  quick\n brown ', 'x'.repeat(100) + ' before\n', ' after ' + 'y'.repeat(100));
@@ -158,4 +159,74 @@ test('highlightProblem', () => {
   assert.ok(highlightProblem({ quote: 'q', intent: 'INSIGHT', anchor: { ...web, url: 'javascript:alert(1)' } }));
   assert.ok(highlightProblem({ quote: 'q', intent: 'INSIGHT', anchor: { kind: 'chat' } }));
   assert.ok(highlightProblem({ quote: 'q', note: 'n'.repeat(2001), intent: 'INSIGHT', anchor: video }));
+});
+
+// A fake runtime: /v1/capture/hello answers with HMAC(sha256(pairedToken), challenge); other paths call `onCall`.
+function fakeRuntime({ pairedToken, onCall = () => jsonRes(200, { ok: true }) }) {
+  const calls = [];
+  const impl = (url, init) => {
+    const u = new URL(url);
+    calls.push({ path: u.pathname, token: init.headers['X-Sai-Capture-Token'] });
+    if (u.pathname === '/v1/capture/hello') {
+      if (!pairedToken) return jsonRes(401, { ok: false, error: 'not_paired' });
+      const key = createHash('sha256').update(pairedToken).digest();
+      return jsonRes(200, { ok: true, proof: createHmac('sha256', key).update(u.searchParams.get('challenge')).digest('hex') });
+    }
+    return onCall(u, init);
+  };
+  return { calls, fetchImpl: fakeFetch(impl) };
+}
+const RT = 'http://127.0.0.1:9';
+
+test('helloProof matches the server formula', async () => {
+  const want = createHmac('sha256', createHash('sha256').update('tok').digest()).update('ab'.repeat(16)).digest('hex');
+  assert.equal(await helloProof('tok', 'ab'.repeat(16)), want);
+});
+
+test('verifyRuntime: sends a fresh random challenge and no token', async () => {
+  const rt = fakeRuntime({ pairedToken: 'T' });
+  assert.deepEqual(await verifyRuntime({ runtime: RT, token: 'T', fetchImpl: rt.fetchImpl }), { ok: true });
+  assert.equal(rt.calls[0].token, undefined);
+  const seen = [];
+  const spy = fakeFetch((url) => { seen.push(new URL(url).searchParams.get('challenge')); return jsonRes(401, {}); });
+  await verifyRuntime({ runtime: RT, token: 'T', fetchImpl: spy });
+  await verifyRuntime({ runtime: RT, token: 'T', fetchImpl: spy });
+  assert.match(seen[0], /^[0-9a-f]{64}$/);
+  assert.notEqual(seen[0], seen[1]);
+});
+
+test('callVerified: a squatter never receives the token and never causes a repair', async () => {
+  // replays a proof it recorded earlier, then refuses like Sai would
+  const squatter = fakeRuntime({ pairedToken: 'OTHER', onCall: () => jsonRes(401, { error: 'capture_unauthorized' }) });
+  const r = await callVerified({ verified: new Set(), runtime: RT, token: 'T', path: '/v1/capture/highlight', method: 'POST', body: {}, fetchImpl: squatter.fetchImpl });
+  assert.equal(r.code, 'unverified');
+  assert.ok(squatter.calls.every((c) => c.token === undefined && c.path === '/v1/capture/hello'));
+  const unpaired = fakeRuntime({});
+  assert.equal((await callVerified({ verified: new Set(), runtime: RT, token: 'T', path: '/x', fetchImpl: unpaired.fetchImpl })).code, 'unverified');
+  const garbage = fakeFetch(() => jsonRes(200, { ok: true, proof: 'nope' }));
+  assert.equal((await callVerified({ verified: new Set(), runtime: RT, token: 'T', path: '/x', fetchImpl: garbage })).code, 'unverified');
+});
+
+test('callVerified: the paired runtime gets the token once proven; proof is cached', async () => {
+  const rt = fakeRuntime({ pairedToken: 'T', onCall: () => jsonRes(201, { id: 'exc_1' }) });
+  const verified = new Set();
+  const call = () => callVerified({ verified, runtime: RT, token: 'T', path: '/v1/capture/highlight', method: 'POST', body: {}, fetchImpl: rt.fetchImpl });
+  assert.equal((await call()).ok, true);
+  assert.equal((await call()).ok, true);
+  assert.deepEqual(rt.calls.map((c) => c.path), ['/v1/capture/hello', '/v1/capture/highlight', '/v1/capture/highlight']);
+  assert.equal(rt.calls[1].token, 'T');
+});
+
+test('callVerified: repair only when the runtime still proves the pairing after the refusal', async () => {
+  let swapped = false;
+  // proves, then a squatter takes the port: the refusal must not become a repair
+  const impl = fakeRuntime({ pairedToken: 'T', onCall: () => { swapped = true; return jsonRes(401, { error: 'capture_unauthorized' }); } });
+  const mixed = fakeFetch((url, init) => (swapped && new URL(url).pathname === '/v1/capture/hello' ? jsonRes(401, { error: 'not_paired' }) : impl.fetchImpl(url, init)));
+  const verified = new Set();
+  assert.equal((await callVerified({ verified, runtime: RT, token: 'T', path: '/x', fetchImpl: mixed })).code, 'unverified');
+  assert.equal(verified.size, 0);
+  const still = fakeRuntime({ pairedToken: 'T', onCall: () => jsonRes(403, { error: 'forbidden_origin' }) });
+  assert.equal((await callVerified({ verified: new Set(), runtime: RT, token: 'T', path: '/x', fetchImpl: still.fetchImpl })).code, 'repair');
+  const offline = fakeFetch(() => { throw new TypeError('Failed to fetch'); });
+  assert.equal((await callVerified({ verified: new Set(), runtime: RT, token: 'T', path: '/x', fetchImpl: offline })).code, 'offline');
 });

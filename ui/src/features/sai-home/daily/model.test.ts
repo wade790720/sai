@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import type { ActivityDay } from '../../../lib/runtimeApi'
-import { currentStreak, dayWatcher, dotKind, eveningOfferDue, gridLevel, inferenceMessage, localDate, longestStreak, pythonWeekdayDate, parseLocal, weekColumns } from './model'
+import { RuntimeHttpError, type ActivityDay, type DailyPickSource } from '../../../lib/runtimeApi'
+import { currentStreak, filterSources, itemText, planErrorKey, dayWatcher, dotKind, eveningOfferDue, gridLevel, inferenceMessage, localDate, longestStreak, pythonWeekdayDate, parseLocal, weekColumns } from './model'
 
 // 2026-10-19 is a Monday.
 const day = (date: string, o: Partial<ActivityDay> = {}): ActivityDay => ({ date, captures: 0, plan_confirmed: false, reviewed: false, rest: false, ...o })
@@ -118,5 +118,32 @@ describe('inferenceMessage', () => {
   it('maps the Python weekday (0 = Monday) to a date on that weekday', () => {
     expect(parseLocal(pythonWeekdayDate(0)).getDay()).toBe(1)
     expect(parseLocal(pythonWeekdayDate(6)).getDay()).toBe(0)
+  })
+})
+
+describe('plan editing', () => {
+  it('itemText trims and refuses empty or over 200 characters', () => {
+    expect(itemText('  ship it  ')).toBe('ship it')
+    expect(itemText('   ')).toBeNull()
+    expect(itemText('x'.repeat(200))).toBe('x'.repeat(200))
+    expect(itemText('x'.repeat(201))).toBeNull()
+  })
+  it('filterSources matches label or note and groups by kind', () => {
+    const src: DailyPickSource[] = [
+      { kind: 'PROJECT', ref: 'ctx_1', label: 'Studio launch' },
+      { kind: 'EXCERPT', ref: 'exc_1', label: 'keep six months of runway', note: 'check before hiring' },
+      { kind: 'EXCERPT', ref: 'exc_2', label: 'ship small' },
+    ]
+    expect(filterSources(src, '')).toEqual({ projects: [src[0]], highlights: [src[1], src[2]] })
+    expect(filterSources(src, 'HIRING')).toEqual({ projects: [], highlights: [src[1]] })
+    expect(filterSources(src, 'launch').projects).toEqual([src[0]])
+  })
+  it('planErrorKey says why a save failed', () => {
+    expect(planErrorKey(new RuntimeHttpError(400, 'source_not_found'))).toBe('error.code.source_not_found')
+    expect(planErrorKey(new RuntimeHttpError(400, 'text_too_long'))).toBe('error.code.text_too_long')
+    expect(planErrorKey(new RuntimeHttpError(400, 'text_must_be_text'))).toBe('error.code.text_must_be_text')
+    expect(planErrorKey(new RuntimeHttpError(409, 'revision_conflict'))).toBe('error.conflict')
+    expect(planErrorKey(new RuntimeHttpError(400, 'invalid_date'))).toBe('error.save')
+    expect(planErrorKey(new Error('offline'))).toBe('error.save')
   })
 })

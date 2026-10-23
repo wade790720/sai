@@ -1,4 +1,4 @@
-import type { ActivityDay } from '../../../lib/runtimeApi'
+import { RuntimeHttpError, type ActivityDay, type DailyPickSource } from '../../../lib/runtimeApi'
 
 /**
  * Pure Daily Sync rules (SPEC daily_sync, ADR-065). No clock is read here:
@@ -127,3 +127,30 @@ export function inferenceMessage(item: { supersedes?: string | null; metadata?: 
 
 /** Python weekday (0 = Monday) as a local date string of that weekday (2026-10-19 is a Monday). */
 export const pythonWeekdayDate = (wd: number) => `2026-10-${19 + wd}`
+
+/** SPEC daily_sync: at most 3 items, each text 1-200 characters (the server checks the same). */
+export const MAX_ITEMS = 3
+export const MAX_ITEM_TEXT = 200
+
+/** The text an item would be saved with, or null when the server would refuse it. */
+export const itemText = (raw: string) => {
+  const text = raw.trim()
+  return text && text.length <= MAX_ITEM_TEXT ? text : null
+}
+
+/** Picker rows that match the query (label or note, any case), split into projects and highlights. */
+export function filterSources(sources: DailyPickSource[], query: string) {
+  const q = query.trim().toLowerCase()
+  const hit = (s: DailyPickSource) => !q || `${s.label} ${s.note ?? ''}`.toLowerCase().includes(q)
+  const rows = sources.filter(hit)
+  return { projects: rows.filter((s) => s.kind === 'PROJECT'), highlights: rows.filter((s) => s.kind === 'EXCERPT') }
+}
+
+const PLAN_ERROR_CODES = new Set(['source_not_found', 'invalid_source', 'text_required', 'text_must_be_text', 'text_too_long', 'too_many_items'])
+
+/** The saiDaily i18n key that says why a plan save failed. */
+export function planErrorKey(err: unknown): string {
+  if (!(err instanceof RuntimeHttpError)) return 'error.save'
+  if (err.status === 409) return 'error.conflict'
+  return err.code && PLAN_ERROR_CODES.has(err.code) ? `error.code.${err.code}` : 'error.save'
+}

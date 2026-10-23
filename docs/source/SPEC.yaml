@@ -1,11 +1,15 @@
 system:
   name: Sai
-  version: "0.10"
+  version: "0.11"
   type: Personal Cognitive Operating System
   project_root: "C:\\Users\\Wade_TPE\\Documents\\Sai"
   status: Active
   authority: Wade + Sai Architecture Review
   change_note: >
+    0.11 (2026-10-24, SAI-V4-PRODUCTION / ADR-070, Owner-approved): Daily Sync
+    plan items can be edited and added by the person; every item still needs a
+    PROJECT or EXCERPT source that resolves in the caller's Workspace; `why` is
+    server-derived; new GET /v1/daily/sources.
     0.10 (2026-10-24, SAI-V4-PRODUCTION-M7 / ADR-069, Owner-approved decision
     O): a sandbox Workspace for trying every flow with demo data and a guided
     tour, run as a separate runtime process with its own root, never able to
@@ -2215,15 +2219,18 @@ excerpt:
   anchor: >
     chat: {kind: chat, thread_id, message_id, start, end, quote_hash}. start/end
     are offsets in the RENDERED message text (a UI hint for re-highlighting);
-    quote_hash is sha256 of the whitespace-collapsed quote. Other kinds (video
-    seconds, web TextQuoteSelector, pdf page + range) are reserved for M5 and
-    refused until then.
+    quote_hash is sha256 of the whitespace-collapsed quote. video and web
+    anchors: see capture_surface.excerpt_anchors (M5); pdf page + range is
+    still refused.
   quote_origin: >
     Derived server-side from the anchored message, never from the client:
     USER message -> USER_TEXT, ASSISTANT message -> SAI_REPLY. The quote must
-    occur in that message's text (whitespace-collapsed, markdown markers
-    ignored) or the write is refused. WEB_PAGE / TRANSCRIPT / DOCUMENT are
-    reserved for M5.
+    occur in that message's text or the write is refused. The comparison
+    removes, on both sides, line-start heading / blockquote / list markers
+    (including ordered and nested), bold / italic / strike / code markers,
+    citation chips ([5], [S5], 【5】), <br> tags, link syntax, table pipes and
+    ALL whitespace; a quote that is empty after this is refused. TRANSCRIPT and
+    WEB_PAGE: capture_surface.excerpt_anchors; DOCUMENT is still reserved.
   confirmation: >
     Decision B: an Excerpt the person creates is CONFIRMED at creation
     (confirmation_means USER_AUTHORED). This is not the model confirming its
@@ -2259,7 +2266,7 @@ excerpt:
     thread_id, message_id, quote_origin. A SAI_REPLY excerpt is presented as the
     person's saved note on an earlier Sai answer, not as a source. Excerpt rows
     are excluded from the growth knowledge basis.
-  not_in_scope: "Sai inference text, video/web/pdf anchors (M5), Excerpt -> Claim promotion, Frontier"
+  not_in_scope: "Sai inference text, pdf anchors, Excerpt -> Claim promotion, Frontier"
 
 # SAI-V4-PRODUCTION-M4 — Daily Sync, evening review, year of activity (ADR-065, decision E)
 daily_sync:
@@ -2276,6 +2283,27 @@ daily_sync:
     3) {id, text, source {kind PROJECT | EXCERPT, ref}, why, done}, status
     DRAFT | CONFIRMED | REST, revision. Only the person confirms. REST marks a
     rest day (no plan expected; streaks do not break).
+  editing: >
+    ADR-070. The person may edit an item's text and add their own items on a
+    DRAFT or CONFIRMED plan through PUT /v1/daily/{date} {items, status,
+    expected_revision}. Each item is checked: at most 3 (400 too_many_items);
+    source {kind PROJECT | EXCERPT, ref} present and well formed (400
+    invalid_source; an item with no source is refused); ref resolves in the
+    caller's Workspace - PROJECT an active project (DECLARED, or a CONFIRMED
+    inference in force), EXCERPT an ACTIVE highlight of any intent (400
+    source_not_found); text trimmed, non-empty (400 text_required), at most 200
+    characters (400 text_too_long); text is checked before the source; a
+    missing or null text is text_required, a non-text value text_must_be_text.
+    A PROJECT ref of an edited (superseded) project is rewritten to its live
+    id. An item equal to the stored item with the same id (kind, ref, text) is
+    kept even when its source is gone, so an old plan can still be confirmed;
+    a new or changed item must resolve. `why` is always derived by the server
+    from the source; a client value is ignored. Revisions, append-only storage and
+    409 on a stale revision are unchanged.
+  sources: >
+    GET /v1/daily/sources writes nothing -> {ok, sources: [{kind, ref, label,
+    note?}]}: eligible projects first, then the newest ACTIVE highlights, at
+    most 30 rows, labels cut to 120 characters. The add-item picker uses it.
   draft: >
     POST /v1/daily/{date}/draft returns a proposal and writes nothing. It is
     deterministic: active PROJECT items of Personal Context (DECLARED, or
@@ -2305,7 +2333,7 @@ daily_sync:
     review ids}. They are visible, editable and deletable through the existing
     /v1/context routes (ADR-060 / ADR-063); a confirmed or edited item is never
     overwritten by a later recomputation. No model call.
-  storage: "data/daily/plans.jsonl and data/daily/reviews.jsonl, append-only, last row per id wins, workspace-scoped, gitignored"
+  storage: "data/daily/plans.jsonl and data/daily/reviews.jsonl, append-only, keyed by (workspace_id, date): the last row per key wins; workspace-scoped, gitignored"
   http: >
     GET /v1/daily/{date}; POST /v1/daily/{date}/draft; PUT /v1/daily/{date}
     {items, status, expected_revision}; PATCH /v1/daily/{date}/items/{item_id}
@@ -2371,15 +2399,25 @@ capture_surface:
     per Workspace, revocable in Settings: DELETE /v1/capture/pair). Capture
     routes accept requests only with header X-Sai-Capture-Token and an
     Origin of chrome-extension://<the paired id>; the token never grants any
-    other route.
+    other route. Before any token-bearing call the extension proves the
+    listener is Sai: GET /v1/capture/hello?challenge=<hex 32-128> (no token;
+    Origin must be a chrome-extension:// origin, else 403 forbidden_origin;
+    400 invalid_challenge; 401 not_paired) -> {ok, proof = hex
+    HMAC-SHA256(key = the stored sha256(token) bytes, msg = challenge)}. The
+    extension sends its token only after the proof matches, and clears its
+    token on a 401 only when the listener still proves the pairing.
   extension_permissions: "Manifest V3; host permission youtube.com/watch only (transcript sidebar); any other page only through activeTab after the person clicks the extension or its context-menu item; host permission for the configured local runtime address. No 'all sites' permission, no remote code, no analytics."
   routes: >
     POST /v1/capture/highlight {quote, note, intent, anchor} (creates an
     Excerpt exactly like /v1/highlights, with the anchor kinds below);
     POST /v1/capture/transcript {video_id, title, channel, lines:[{t, text}]}
     (only after an explicit person action in the extension); GET
-    /v1/capture/status (paired?, Workspace label). Bounds: quote 1-500,
-    transcript ≤ 4000 lines, ≤ 400 KB.
+    /v1/capture/status (paired?, Workspace label; from the Sai UI origin it
+    also returns extension_origin and paired_at); GET and DELETE
+    /v1/capture/transcripts/{video_id} (Sai UI origin). The capture highlight
+    route ignores filing_ref, filing_origin and link_ids, and its Excerpt rows
+    record actor_basis CAPTURE_TOKEN. Bounds: quote 1-500, transcript ≤ 4000
+    lines, ≤ 400 KB.
   excerpt_anchors: >
     Amends excerpt.anchor and excerpt.quote_origin. video: {kind: video,
     source_ref: youtube:<video_id>, t_start (seconds), t_end?, quote_hash};
@@ -2486,7 +2524,10 @@ sandbox:
     the root on first start; POST /v1/sandbox/reset stops it, deletes only the
     sandbox root (path re-checked to be inside data/sandbox/), reseeds and
     restarts; POST /v1/sandbox/stop stops it; GET /v1/sandbox/status ->
-    {running, port, seeded_at}. One sandbox per machine. In tests the port is
+    {running, port, seeded_at, instance_id}. A marker whose seed version
+    differs from the current one is wiped and reseeded; sandbox.log rotates
+    past 1 MB. The child exits when the launcher's process exits (it watches
+    the parent pid, never a stdin pipe). One sandbox per machine. In tests the port is
     free-chosen.
   seed: >
     Deterministic demo data written through the normal stores (sai/sandbox/
@@ -2506,7 +2547,7 @@ sandbox:
     persistent banner "Sandbox - demo data, separate from yours" with Exit and
     Reset. A guided tour overlay walks the flows step by step (skippable,
     resumable, keyboard accessible). Exit returns to the person's runtime.
-  identity: "the launcher passes a fresh nonce to the child; readiness and status require GET /v1/sandbox/identity (sandbox, workspace.sandbox, child pid, nonce); the UI compares a non-secret instance_id with the person's runtime before switching and on every start, and drops sandbox mode on a mismatch"
+  identity: "the launcher passes a secret nonce to the child; readiness and status send a fresh challenge to GET /v1/sandbox/identity?challenge=<hex 32-128> and require {sandbox, workspace.sandbox, child pid, proof = HMAC-SHA256(nonce, challenge)} (400 invalid_challenge; the nonce is never returned). On Windows both runtimes bind their port exclusively (SO_EXCLUSIVEADDRUSE). The UI compares a non-secret instance_id with the person's runtime before switching and on every start, and drops sandbox mode on a mismatch"
   ui_scope: "in sandbox mode key forms, outbound switches and pairing are hidden; per-person browser keys (vision consent, evening offer, last thread, first run) are prefixed per mode"
   not_in_scope: "a hosted demo, real model replies in the sandbox, sharing sandbox data, importing sandbox data into the person's Workspace"
 

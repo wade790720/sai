@@ -1,4 +1,5 @@
 import type { ConversationMessage } from '../../../lib/runtimeApi'
+import type { LiveAnchor } from './Sticky'
 
 /**
  * Chat anchors (SPEC excerpt.anchor): start/end are offsets in the RENDERED
@@ -143,3 +144,16 @@ export function rangeFor(root: Node, start: number, end: number): Range | null {
   r.setEnd(nodes[b.index], b.offset)
   return r
 }
+
+// ── Live anchors: where a sticky note's mark is now (chat and video) ──
+
+const elOf = (n: Node) => (n instanceof Element ? n : n.parentElement)
+/** A Range's rect now (its line `i` when given), or null once its text has left the page. */
+const rangeRect = (r: Range | undefined, i = -1) => (r && !r.collapsed && r.startContainer.isConnected ? (r.getClientRects()[i] ?? r.getBoundingClientRect()) : null)
+/** Follows a Range; `get` is re-read each time, so a repainted mark keeps working. `body` selects the element whose reflow moves it. */
+export const followRange = (get: () => Range | undefined, body: string, i = -1): LiveAnchor => {
+  const r = get()
+  return { rect: () => rangeRect(get(), i), observe: r ? elOf(r.startContainer)?.closest(body) : null }
+}
+/** Follows an element (a pin) until it leaves the page. */
+export const followElement = (el: Element, body: string): LiveAnchor => ({ rect: () => (el.isConnected ? el.getBoundingClientRect() : null), observe: el.closest(body) })

@@ -984,5 +984,16 @@
     "context": "Owner proposed and approved (decision O, 2026-10-24) a Stripe-test-mode-like sandbox so a new person can try every flow with guidance. ADR-058 forbids synthetic data in the person's universe; ADR-062 keeps Workspace ownership server-derived.",
     "decision": "(1) A second runtime process with SAI_ROOT under data/sandbox/root and SAI_WORKSPACE_ID workspace.sandbox, a guard that refuses a root that is or contains the person's data, no provider keys. (2) The person's runtime starts, resets (deleting only the sandbox root) and stops it on explicit person actions. (3) Deterministic demo data through the normal stores, all labelled as demo. (4) A scripted demo provider; no model or network calls. (5) The UI switches its runtime base to the sandbox per viewer, shows a persistent sandbox banner with Exit and Reset, and offers a skippable guided tour.",
     "consequences": "SPEC 0.10 adds `sandbox`. Synthetic data never enters the person's Workspace, so ADR-058 holds; each process keeps one server-derived Workspace, so ADR-062 holds. Real model replies in the sandbox and a hosted demo are out of scope."
+  },
+  {
+    "id": "ADR-070",
+    "title": "Daily Sync items are editable and addable by the person, but every item keeps a resolvable PROJECT or EXCERPT source",
+    "status": "accepted",
+    "date": "2026-10-24",
+    "spec_version": "0.11",
+    "area": "product",
+    "context": "Owner trial (2026-10-24): the Daily plan could only be reordered or trimmed. ADR-065 keeps Daily Sync about acting on what the person already knows (charter §10), not a general to-do list. Owner chose the recommended option: edit text and add own items, source required, at most 3.",
+    "decision": "(1) PUT /v1/daily/{date} accepts person-edited text and person-added items. (2) Every item needs a source that resolves in the caller's Workspace: an active PROJECT or an ACTIVE highlight; free-form items are refused (400 invalid_source / source_not_found). (3) Text 1-200 characters after trim. (4) `why` is server-derived from the source. (5) GET /v1/daily/sources lists pickable sources, read-only.",
+    "consequences": "SPEC 0.11 daily_sync.editing and daily_sync.sources. An unresolvable ref now answers source_not_found instead of invalid_source. Stored items over 200 characters are refused when their plan is saved again. Duplicate sources are allowed."
   }
 ]

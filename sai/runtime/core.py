@@ -1917,6 +1917,12 @@ class SaiCore:
                 active_items=len(self.personal_context.list_active(workspace_id=ws, limit=every))),
             "workspace_knowledge": health(
                 self.knowledge.stats(), bundles=len(bundles), sources=sum(len(b.sources) for b in bundles)),
+            "highlights": health(self.excerpts.stats(),
+                                 active=len(self.excerpts.list(workspace_id=ws, limit=every))),
+            "daily": health(self.daily.stats(), plans=len(self.daily.list_plans(ws)),
+                            reviews=len(self.daily.list_reviews(ws))),
+            "skills": health(self.skills.stats(), skills=len(self.skills.list(ws))),
+            "capture": health(self.capture.stats(), paired=self.capture.pairing(ws) is not None),
         }
 
     def get_events_for_run(self, run_id: str) -> list[dict[str, Any]]:
@@ -2668,13 +2674,18 @@ class SaiCore:
                 raise ExcerptError("message_role_not_supported")
             if not excerpts_mod.quote_in_message(quote, message.content):
                 raise ExcerptError("quote_not_in_message")
-        link_ids = data.get("link_ids") or []
-        if not isinstance(link_ids, list) or not all(isinstance(i, str) for i in link_ids):
-            raise ExcerptError("invalid_link_ids")
+        if via_capture:
+            # A capture token proves the paired extension, not a person filing or linking in Sai.
+            filing, link_ids, basis = excerpts_mod.filing_for(None), [], "CAPTURE_TOKEN"
+        else:
+            link_ids = data.get("link_ids") or []
+            if not isinstance(link_ids, list) or not all(isinstance(i, str) for i in link_ids):
+                raise ExcerptError("invalid_link_ids")
+            filing = self._excerpt_filing(data.get("filing_ref"), data.get("filing_origin") or "USER")
+            basis = "ALLOWED_ORIGIN_LOCAL_SEAM"
         return self.excerpts.create(
             workspace_id=self.workspace_id, quote=quote, note=note, intent=intent, anchor=anchor,
-            quote_origin=origin, filing=self._excerpt_filing(data.get("filing_ref"), data.get("filing_origin") or "USER"),
-            link_ids=link_ids[:20],
+            quote_origin=origin, filing=filing, link_ids=link_ids[:20], actor_basis=basis,
         )
 
     def update_excerpt(self, excerpt_id: str, data: dict[str, Any]) -> Any:
@@ -2712,10 +2723,23 @@ class SaiCore:
                                                                   limit=10_000)
                 if i.origin == "DECLARED" or (i.lifecycle == "CONFIRMED" and not i.needs_reconfirmation)]
 
-    def _daily_source_ok(self, kind: str, ref: str) -> bool:
+    def _daily_source(self, kind: str, ref: str) -> Any:
+        """The eligible PROJECT item or ACTIVE highlight of this workspace, else None."""
         if kind == "PROJECT":
-            return any(p.id == ref for p in self._daily_projects())
-        return self.excerpts.get_active(ref, self.workspace_id) is not None
+            # An edit archives the item and creates a successor (`supersedes`): follow it to the live one.
+            succ = {i.supersedes: i.id for i in self.personal_context.list_by_category(
+                "PROJECT", workspace_id=self.workspace_id, active_only=False, limit=10**9) if i.supersedes}
+            seen = {ref}
+            while ref in succ and succ[ref] not in seen:
+                ref = succ[ref]
+                seen.add(ref)
+            return next((p for p in self._daily_projects() if p.id == ref), None)
+        return self.excerpts.get_active(ref, self.workspace_id)
+
+    def daily_sources(self) -> dict[str, Any]:
+        """Sources a person may pick for a plan item; writes nothing."""
+        return {"sources": daily_mod.pickable_sources(
+            self._daily_projects(), self.excerpts.list(workspace_id=self.workspace_id, limit=daily_mod.MAX_SOURCES))}
 
     def daily_view(self, day: str) -> dict[str, Any]:
         daily_mod.parse_date(day)
@@ -2732,7 +2756,9 @@ class SaiCore:
     def save_daily_plan(self, day: str, data: dict[str, Any]) -> dict[str, Any]:
         daily_mod.parse_date(day)
         status = data.get("status")
-        items = daily_mod.clean_plan_items(data.get("items") if "items" in data else [], status, self._daily_source_ok)
+        stored = self.daily.get_plan(self.workspace_id, day)
+        items = daily_mod.clean_plan_items(data.get("items") if "items" in data else [], status, self._daily_source,
+                                           stored.items if stored else ())
         plan = self.daily.save_plan(self.workspace_id, day, items=items, status=status,
                                     expected_revision=data.get("expected_revision"))
         return {"plan": plan.to_dict()}

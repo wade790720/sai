@@ -114,7 +114,7 @@ def test_forged_or_foreign_sources_are_refused(served, tmp_path):
     assert _confirm(base, DAY, "ctx_doesnotexist")[0] == 400
     assert _confirm(base, DAY, "exc_doesnotexist", kind="EXCERPT")[0] == 400
     goal = core.personal_context.create(category="GOAL", title="g", content="g", workspace_id=WS).id
-    assert _confirm(base, DAY, goal)[1]["error"] == "invalid_source"  # not a PROJECT
+    assert _confirm(base, DAY, goal)[1]["error"] == "source_not_found"  # not a PROJECT
     foreign = core.personal_context.create(category="PROJECT", title="f", content="f", workspace_id="ws.other").id
     assert _confirm(base, DAY, foreign)[0] == 400
     status, body = _call("PUT", f"{base}/v1/daily/{DAY}", {"status": "CONFIRMED", "expected_revision": 0,

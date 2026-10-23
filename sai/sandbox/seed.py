@@ -101,8 +101,10 @@ ENERGY = [4, 3, 5, 2, 4]
 
 def prepare_root(root: Path) -> None:
     """The sandbox root gets the repository's config (models, permissions, sai).
-    A root with content but no seed marker is half seeded or half deleted: it is wiped first."""
-    if Path(root).is_dir() and read_marker(root) is None and any(Path(root).iterdir()):
+    A root with content but no seed marker is half seeded or half deleted, and a marker of
+    another SEED_VERSION is stale demo data: either is wiped first, so the child reseeds."""
+    stale = (read_marker(root) or {}).get("version") != SEED_VERSION
+    if Path(root).is_dir() and stale and any(Path(root).iterdir()):
         _remove_tree(assert_sandbox_root(root))
     Path(root).mkdir(parents=True, exist_ok=True)
     if not (Path(root) / "config").exists() and (REPO / "config").is_dir():

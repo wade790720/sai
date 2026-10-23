@@ -25,24 +25,55 @@ const BASE = (
 
 const SANDBOX_KEY = 'sai.sandbox'
 
-/** The sandbox runtime's port while this viewer is in sandbox mode (ADR-069), else null. */
-export function sandboxPort(): number | null {
+/** The stored sandbox port, or null when storage is missing, blocked or holds no valid port. */
+export function readSandboxPort(storage: Pick<Storage, 'getItem'> | undefined): number | null {
   try {
-    const n = Number(localStorage.getItem(SANDBOX_KEY))
+    const raw = storage?.getItem(SANDBOX_KEY)
+    const n = raw ? Number(raw) : NaN
     return Number.isInteger(n) && n > 0 && n < 65536 ? n : null
   } catch {
     return null
   }
 }
 
+function pageStorage(): Storage | undefined {
+  try {
+    return globalThis.localStorage
+  } catch {
+    return undefined
+  }
+}
+
+// Read once per page load: another tab entering or leaving the sandbox must not move this tab's calls.
+let currentSandboxPort = readSandboxPort(pageStorage())
+
+/** The sandbox runtime's port while this tab is in sandbox mode (ADR-069), else null. Fixed for the page load. */
+export function sandboxPort(): number | null {
+  return currentSandboxPort
+}
+
 /** Enter (port) or leave (null) sandbox mode for this viewer. The caller reloads the page. */
 export function setSandboxPort(port: number | null): void {
+  currentSandboxPort = port
   try {
     if (port) localStorage.setItem(SANDBOX_KEY, String(port))
     else localStorage.removeItem(SANDBOX_KEY)
   } catch {
     /* storage blocked: sandbox mode cannot be kept, the person's runtime stays */
+    currentSandboxPort = null
   }
+}
+
+/** True when a `storage` event from another tab changed sandbox mode away from this tab's mode. */
+export function sandboxChangedElsewhere(key: string | null, storage: Pick<Storage, 'getItem'> | undefined): boolean {
+  return (key === SANDBOX_KEY || key === null) && readSandboxPort(storage) !== currentSandboxPort
+}
+
+// Another tab switched modes: reload so this tab follows instead of writing to the wrong runtime.
+if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+  window.addEventListener('storage', (e) => {
+    if (sandboxChangedElsewhere(e.key, pageStorage())) window.location.reload()
+  })
 }
 
 /** A localStorage key for per-person UI state: sandbox mode keeps its own copy, so nothing crosses modes. */
@@ -1409,7 +1440,20 @@ export async function runtimeDailyDraft(date: string): Promise<DailyItemDraft[] 
   return data.plan?.items ?? null
 }
 
-/** A new day sends expected_revision 0; a stale one answers 409 (code 'revision_conflict'). */
+/** A source the person may pick for a plan item: an eligible project, or an ACTIVE highlight. */
+export type DailyPickSource = DailySource & { label: string; note?: string }
+
+/** Writes nothing. Projects first, then the newest highlights; at most 30. */
+export async function runtimeDailySources(): Promise<DailyPickSource[]> {
+  const data = await fetchJson<{ ok: boolean; sources: DailyPickSource[] }>('/v1/daily/sources')
+  return data.sources || []
+}
+
+/**
+ * A new day sends expected_revision 0; a stale one answers 409 (code 'revision_conflict').
+ * Each item needs text (1-200 characters) and a source that exists (400 'source_not_found');
+ * the server writes `why` from the source and ignores the one sent.
+ */
 export async function runtimeSaveDailyPlan(
   date: string,
   body: { items: (DailyItemDraft & { id?: string })[]; status: DailyPlanStatus; expected_revision: number },

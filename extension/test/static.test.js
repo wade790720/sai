@@ -72,3 +72,14 @@ test('fetch is only called in the API module and the YouTube script', () => {
     if (/\bfetch\s*\(/.test(readFileSync(f, 'utf8'))) assert.ok(['youtube.js'].includes(name), `${name} calls fetch directly`);
   }
 });
+
+test('the service worker keeps storage away from content scripts', () => {
+  assert.match(readFileSync(join(ROOT, 'background.js'), 'utf8'), /setAccessLevel\?\.\(\{ accessLevel: 'TRUSTED_CONTEXTS' \}\)/);
+});
+
+test('token-bearing calls go through the server proof (callVerified), never straight to callRuntime', () => {
+  for (const name of ['background.js', 'popup.js']) {
+    const src = readFileSync(join(ROOT, name), 'utf8');
+    for (const m of src.matchAll(/callRuntime\(\{[^}]*\}/g)) assert.ok(!/token/.test(m[0]), `${name}: ${m[0]}`);
+  }
+});

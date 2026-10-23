@@ -81,7 +81,7 @@ node --test extension/test
 ```
 
 `test/lib.test.js` covers the pure logic in `lib/` (TextQuoteSelector, json3 parsing, current-line
-lookup, runtime-address rules, API error mapping, payload checks). `test/static.test.js` checks the
+lookup, runtime-address rules, API error mapping, the runtime proof before any token is sent, payload checks). `test/static.test.js` checks the
 manifest permissions, that no `eval`/`new Function`/remote script exists, and that shipped code names
 only loopback and youtube.com URLs.
 

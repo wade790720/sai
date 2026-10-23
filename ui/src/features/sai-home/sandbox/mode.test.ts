@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
-import { modeKey, sandboxPort } from '../../../lib/runtimeApi'
+import { modeKey, sandboxPort, setSandboxPort } from '../../../lib/runtimeApi'
 import { confirmSandboxOnStart, sandboxMatches } from './mode'
 
 const store = new Map<string, string>()
@@ -13,6 +13,7 @@ beforeEach(() => {
     setItem: (k: string, v: string) => void store.set(k, String(v)),
     removeItem: (k: string) => void store.delete(k),
   })
+  setSandboxPort(null)
   person = { running: true, port: 8788, seeded_at: null, instance_id: 'abc123' }
   identity = { ok: true, sandbox: true, workspace_id: 'workspace.sandbox', instance_id: 'abc123' }
   vi.stubGlobal('fetch', vi.fn(async (url: string) =>
@@ -22,7 +23,7 @@ afterEach(() => vi.unstubAllGlobals())
 
 it('keeps per-person UI state apart in sandbox mode', () => {
   expect(modeKey('sai.lastThreadId')).toBe('sai.lastThreadId')
-  store.set('sai.sandbox', '8788')
+  setSandboxPort(8788)
   expect(modeKey('sai.lastThreadId')).toBe('sai.sandbox:sai.lastThreadId')
   expect(modeKey('sai.visionConsent.v1')).not.toBe('sai.visionConsent.v1')
 })
@@ -40,7 +41,7 @@ it('accepts the sandbox only when its identity matches the person runtime status
 })
 
 it('drops sandbox mode on start when the port answers as something else', async () => {
-  store.set('sai.sandbox', '8788')
+  setSandboxPort(8788)
   expect(await confirmSandboxOnStart()).toBe(true)
   expect(sandboxPort()).toBe(8788)
   identity = { error: 'not_found' } // another program on the port
@@ -49,7 +50,7 @@ it('drops sandbox mode on start when the port answers as something else', async 
 })
 
 it('drops sandbox mode on start when the person runtime says it is not running', async () => {
-  store.set('sai.sandbox', '8788')
+  setSandboxPort(8788)
   person = { running: false, port: 8788, seeded_at: null, instance_id: null }
   expect(await confirmSandboxOnStart()).toBe(false)
   expect(sandboxPort()).toBeNull()

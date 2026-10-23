@@ -271,7 +271,8 @@ def review_case(memory: MemoryStore, review: Any) -> Optional[MemoryRecord]:
     """The Case already made from this review revision, if any."""
     for c in memory.list_by_kind(MemoryRecordKind.CASE.value, workspace_id=review.workspace_id, limit=100_000):
         md = c.metadata or {}
-        if md.get("origin") == ORIGIN_DAILY_REVIEW and md.get("review_id") == review.id                 and md.get("review_revision") == review.revision:
+        if (md.get("origin") == ORIGIN_DAILY_REVIEW and md.get("review_id") == review.id
+                and md.get("review_revision") == review.revision):
             return c
     return None
 

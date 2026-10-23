@@ -166,7 +166,7 @@ def parse_json_object(body: bytes) -> dict[str, Any]:
         return {}
     try:
         data = json.loads(body.decode("utf-8"))
-    except (UnicodeDecodeError, json.JSONDecodeError):
+    except (UnicodeDecodeError, ValueError, RecursionError):  # ValueError covers JSONDecodeError
         raise BodyError(400, "invalid_json", "the request body is not valid UTF-8 JSON") from None
     if not isinstance(data, dict):
         raise BodyError(400, "body_must_be_object", "the request body must be a JSON object")

@@ -59,7 +59,9 @@ def collapse(text: str) -> str:
     return " ".join(str(text or "").split())
 
 
-_LINK_RE = re.compile(r"!?\[([^\]]*)\]\([^)]*\)")
+# Neither part may cross a "[": each match attempt then stops at the next one, so a long
+# run of "[" or "[a](" is linear, not quadratic.
+_LINK_RE = re.compile(r"!?\[([^\[\]]*)\]\([^)\[]*\)")
 _BR_RE = re.compile(r"<br\s*/?>", re.IGNORECASE)
 # Every form a chip can take: the display [5], the model's [S5], full-width 【5】 / ［S5］.
 _CITE_RE = re.compile(r"[\[【［]S?\d{1,3}[\]】］]", re.IGNORECASE)
@@ -350,7 +352,8 @@ class ExcerptStore:
     # -- writing -------------------------------------------------------------
 
     def create(self, *, workspace_id: str, quote: str, note: str, intent: str, anchor: dict[str, Any],
-               quote_origin: str, filing: dict[str, Any], link_ids: list[str]) -> Excerpt:
+               quote_origin: str, filing: dict[str, Any], link_ids: list[str],
+               actor_basis: str = "ALLOWED_ORIGIN_LOCAL_SEAM") -> Excerpt:
         """Inputs already validated and server-derived by the caller."""
         with self._lock:
             links = []
@@ -360,7 +363,8 @@ class ExcerptStore:
                 if lid not in {lk["excerpt_id"] for lk in links}:
                     links.append({"excerpt_id": lid, "status": "CANDIDATE"})
             exc = Excerpt(id=f"exc_{uuid4().hex[:12]}", workspace_id=workspace_id, quote=quote, note=note,
-                          intent=intent, anchor=anchor, quote_origin=quote_origin, filing=filing, links=links)
+                          intent=intent, anchor=anchor, quote_origin=quote_origin, filing=filing, links=links,
+                          actor_basis=actor_basis)
             return self._append_locked(exc)
 
     def _bump_locked(self, excerpt_id: str, workspace_id: str, expected_revision: Any, **changes: Any) -> Excerpt:
@@ -454,9 +458,10 @@ def format_block(items: list[Excerpt], entries: list[dict[str, Any]], labels: di
     ]
     for e, entry in zip(items, entries):
         what = _WHAT.get(e.quote_origin, "the person's own words they highlighted")
-        line = f"[{entry['cite_id']}] ({what}; intent={e.intent}) \"{e.quote}\""
+        # One line per highlight: a newline in the person's text must not open a new prompt block.
+        line = f"[{entry['cite_id']}] ({what}; intent={e.intent}) \"{collapse(e.quote)}\""
         if e.note:
-            line += f" — their note: {e.note}"
+            line += f" — their note: {collapse(e.note)}"
         label = labels.get(str(e.filing.get("concept_ref")))
         if label:
             line += f" (filed under: {label})"

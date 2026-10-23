@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
-import { getRuntimeApiBase, runtimeSandboxStatus, runtimeStatus, sandboxPort, setSandboxPort } from './runtimeApi'
+import { getRuntimeApiBase, readSandboxPort, runtimeSandboxStatus, runtimeStatus, sandboxChangedElsewhere, sandboxPort, setSandboxPort } from './runtimeApi'
 
 const store = new Map<string, string>()
 const memory = {
@@ -15,6 +15,7 @@ beforeEach(() => {
   store.clear()
   urls.length = 0
   vi.stubGlobal('localStorage', memory)
+  setSandboxPort(null)
   vi.stubGlobal('fetch', vi.fn(async (url: string) => { urls.push(url); return new Response('{"ok":true,"running":true,"port":8788}') }))
 })
 afterEach(() => vi.unstubAllGlobals())
@@ -35,18 +36,36 @@ it('uses the sandbox port from storage while sandbox mode is on, and goes back o
 it('ignores a stored value that is not a port', () => {
   for (const bad of ['abc', '0', '70000', '87.5', '']) {
     store.set('sai.sandbox', bad)
-    expect(getRuntimeApiBase()).toBe(PERSON)
+    expect(readSandboxPort(memory)).toBeNull()
   }
+  expect(readSandboxPort(undefined)).toBeNull()
+  expect(readSandboxPort({ getItem: () => { throw new Error('blocked') } })).toBeNull()
+})
+
+it('keeps the mode of the page load when another tab changes storage', () => {
+  store.set('sai.sandbox', '8788') // another tab entered the sandbox
+  expect(sandboxPort()).toBeNull()
+  expect(getRuntimeApiBase()).toBe(PERSON)
+  expect(sandboxChangedElsewhere('sai.sandbox', memory)).toBe(true)
+  expect(sandboxChangedElsewhere(null, memory)).toBe(true) // storage.clear()
+  expect(sandboxChangedElsewhere('sai.lastThreadId', memory)).toBe(false)
+  setSandboxPort(8788)
+  store.delete('sai.sandbox') // another tab left the sandbox
+  expect(getRuntimeApiBase()).toBe('http://127.0.0.1:8788')
+  expect(sandboxChangedElsewhere('sai.sandbox', memory)).toBe(true)
+  store.set('sai.sandbox', '8788')
+  expect(sandboxChangedElsewhere('sai.sandbox', memory)).toBe(false)
 })
 
 it('sends normal calls to the sandbox but launcher calls to the person runtime', async () => {
-  vi.stubGlobal('localStorage', { getItem: () => '9001', setItem: () => undefined, removeItem: () => undefined })
+  setSandboxPort(9001)
   await runtimeStatus()
   await runtimeSandboxStatus()
   expect(urls).toEqual(['http://127.0.0.1:9001/v1/status', `${PERSON}/v1/sandbox/status`])
 })
 
-it('falls back to the person runtime when storage throws', () => {
-  vi.stubGlobal('localStorage', { getItem: () => { throw new Error('blocked') } })
+it('stays on the person runtime when storage blocks the switch', () => {
+  vi.stubGlobal('localStorage', { setItem: () => { throw new Error('blocked') } })
+  setSandboxPort(8788)
   expect(getRuntimeApiBase()).toBe(PERSON)
 })

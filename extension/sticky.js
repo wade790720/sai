@@ -129,7 +129,7 @@
       } else {
         // Keep the card open so the note is not lost.
         err.textContent = res?.message || 'Sai could not save this.';
-        if (res?.code === 'unpaired' || res?.code === 'repair') toast(res.message, 'error');
+        if (['unpaired', 'repair', 'unverified'].includes(res?.code)) toast(res.message, 'error');
       }
     });
     card.addEventListener('keydown', (e) => {

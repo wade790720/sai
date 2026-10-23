@@ -882,10 +882,18 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
 
         action = path[len("/v1/sandbox/"):]
         if _SANDBOX and (method, action) == ("GET", "identity"):
-            from sai.sandbox import WORKSPACE_ID, instance_id
+            from sai.sandbox import CHALLENGE, WORKSPACE_ID, identity_proof, instance_id
 
-            self._json(200, {"ok": True, "sandbox": True, "workspace_id": WORKSPACE_ID, "pid": os.getpid(),
-                             "nonce": _SANDBOX_NONCE, "instance_id": instance_id(_SANDBOX_NONCE)})
+            # Never the nonce: only HMAC(nonce, challenge), so an answer cannot be replayed by another listener.
+            challenge = (parse_qs(urlparse(self.path).query).get("challenge") or [None])[0]
+            if challenge is not None and not CHALLENGE.fullmatch(challenge):
+                self._json(400, {"ok": False, "error": "invalid_challenge"})
+                return
+            body = {"ok": True, "sandbox": True, "workspace_id": WORKSPACE_ID, "pid": os.getpid(),
+                    "instance_id": instance_id(_SANDBOX_NONCE)}
+            if challenge is not None:
+                body["proof"] = identity_proof(_SANDBOX_NONCE, challenge)
+            self._json(200, body)
             return
         if _SANDBOX or (method, action) not in {("GET", "status"), ("POST", "start"), ("POST", "reset"),
                                                 ("POST", "stop")}:
@@ -932,6 +940,24 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
         content_type = (self.headers.get("Content-Type") or "").split(";")[0].strip().lower()
         if method != "GET" and content_type in self._SIMPLE_CONTENT_TYPES:
             self._json(403, {"ok": False, "error": "unsupported_content_type"})
+            return
+
+        if path == "/v1/capture/hello" and method == "GET":
+            # No token goes out here: the runtime proves it holds this pairing before the extension sends one.
+            challenge = (parse_qs(urlparse(self.path).query).get("challenge") or [None])[0]
+            if not (origin and EXTENSION_ORIGIN.fullmatch(origin)):
+                self._json(403, {"ok": False, "error": "forbidden_origin"})
+                return
+            try:
+                proof = store.hello_proof(ws, origin, challenge)
+            except CaptureError as err:
+                self._json(err.status, {"ok": False, "error": err.code})
+                return
+            if proof is None:
+                self._json(401, {"ok": False, "error": "not_paired"})
+                return
+            self._capture_cors = True
+            self._json(200, {"ok": True, "proof": proof})
             return
 
         if path == "/v1/capture/pair/complete" and method == "POST":
@@ -1480,6 +1506,10 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
                 return
             rows = core.daily.list_reviews(core.workspace_id, limit)
             self._json(200, {"ok": True, "count": len(rows), "reviews": [r.to_dict() for r in rows]})
+            return
+
+        if path == "/v1/daily/sources":
+            self._daily(200, core.daily_sources)
             return
 
         if path.startswith("/v1/daily/") and path.count("/") == 3:
@@ -2537,6 +2567,20 @@ def _grow_from_activated_bundle(core: Any, run_id: str, bundle: Any) -> dict[str
         return {"ok": False, "ran": False, "error": f"{type(exc).__name__}: {exc}"}
 
 
+class _ExclusiveHTTPServer(ThreadingHTTPServer):
+    """On Windows, SO_REUSEADDR lets a second process bind the same port and take requests;
+    SO_EXCLUSIVEADDRUSE refuses that. POSIX keeps the usual reuse (TIME_WAIT only)."""
+
+    allow_reuse_address = sys.platform != "win32"
+
+    def server_bind(self) -> None:
+        if sys.platform == "win32":
+            import socket
+
+            self.socket.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)
+        super().server_bind()
+
+
 def serve(host: str = "127.0.0.1", port: int = 8787, *, prefer_mock: bool = False) -> None:
     global _CORE, _BOUND_PORT
     _BOUND_PORT = port
@@ -2552,7 +2596,7 @@ def serve(host: str = "127.0.0.1", port: int = 8787, *, prefer_mock: bool = Fals
     # comment — this is the OTHER core-construction path (serve() builds
     # _CORE directly rather than through get_core()).
     _CORE.cognition_worker.start()
-    httpd = ThreadingHTTPServer((host, port), SaiRuntimeHandler)
+    httpd = _ExclusiveHTTPServer((host, port), SaiRuntimeHandler)
     print(f"Sai Core runtime listening on http://{host}:{port}")
     print(f"prefer_mock={prefer_mock}  (set provider via POST /v1/chat body)")
     print(
@@ -2574,7 +2618,7 @@ def serve(host: str = "127.0.0.1", port: int = 8787, *, prefer_mock: bool = Fals
         "POST /v1/world/reset/preview  POST /v1/world/reset  POST /v1/world/reset/restore  "
         "GET /v1/world/reset/snapshots  "
         "GET /v1/cognition/jobs  GET /v1/cognition/jobs/{id}  POST /v1/cognition/jobs/{id}/retry  "
-        "GET|PUT /v1/daily/{date}  POST /v1/daily/{date}/draft|review  "
+        "GET|PUT /v1/daily/{date}  GET /v1/daily/sources  POST /v1/daily/{date}/draft|review  "
         "PATCH /v1/daily/{date}/items/{id}  GET /v1/daily/reviews  GET /v1/activity/year  "
         "POST /v1/daily/{date}/review/case  GET /v1/memory  GET /v1/metrics/north-star  "
         "GET /v1/skills[/{id}[/export|/trial]]  POST /v1/skills[/import|/draft|/{id}/install]  "

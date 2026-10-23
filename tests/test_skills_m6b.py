@@ -397,8 +397,31 @@ def test_workspace_isolation(monkeypatch, tmp_path):
     "x: &r [*r]\n",               # a self-reference
     "x: " + "[" * 3000 + "]" * 3000 + "\n",  # deep flow nesting
     "x: " + "y" * 9000 + "\n",    # over the frontmatter cap
+    "x: .nan\n",                  # NaN is not JSON; the row would not round-trip
 ])
 def test_hostile_frontmatter_is_a_clean_refusal(front):
     with pytest.raises(SkillError) as err:
         skills_mod.parse_skill_md("---\nname: a\ndescription: b\n" + front + "---\nbody")
     assert err.value.code == "invalid_frontmatter"
+
+
+@pytest.mark.parametrize("suffix", [".vbs", ".wsf", ".hta", ".lnk", ".scr", ".msi", ".dll", ".jar", ".reg", ".com",
+                                    ".url", ".PY"])
+def test_windows_launchable_files_are_flagged_as_scripts(suffix):
+    assert skills_mod.is_script(f"bin/tool{suffix}", b"plain")
+    assert not skills_mod.is_script("ref/notes.md", b"plain")
+
+
+def test_failed_rewrite_keeps_the_live_folder(tmp_path):
+    """An identical-hash replace writes into the live folder; a failure there must not delete it."""
+    store = SkillStore(persist=True, persist_dir=tmp_path)
+    files = {"SKILL.md": SKILL_MD.encode(), "ref/notes.md": b"live notes"}
+    sk = store.save(WS, files, {"kind": "INSTALLED"})
+    live = tmp_path / sk.id / sk.content_hash[:16] / "ref" / "notes.md"
+    with pytest.raises(SkillError):
+        store._write_files(sk, {**files, "../../escape.md": b"x"})
+    assert live.read_bytes() == b"live notes"
+    other = type("S", (), {"id": sk.id, "content_hash": "e" * 64})()
+    with pytest.raises(SkillError):
+        store._write_files(other, {"a.md": b"x", "../../escape.md": b"x"})
+    assert not (tmp_path / sk.id / ("e" * 16)).exists()  # a folder this call created is still removed

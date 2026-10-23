@@ -27,6 +27,8 @@ from sai.paths import get_sai_root
 
 MAX_ITEMS = 3
 MAX_TEXT = 500
+MAX_ITEM_TEXT = 200
+MAX_SOURCES = 30
 MAX_LIST = 10
 DRAFT_TEXT = 120
 PLAN_STATUSES = frozenset({"DRAFT", "CONFIRMED", "REST"})
@@ -65,15 +67,17 @@ def parse_date(value: Any) -> date:
         raise DailyError("invalid_date") from None
 
 
-def clean_text(value: Any, code: str, *, required: bool = False) -> str:
-    if value is None and not required:
+def clean_text(value: Any, code: str, *, required: bool = False, limit: int = MAX_TEXT) -> str:
+    if value is None:
+        if required:
+            raise DailyError(f"{code}_required")
         return ""
     if not isinstance(value, str):
         raise DailyError(f"{code}_must_be_text")
     out = value.strip()
     if required and not out:
         raise DailyError(f"{code}_required")
-    if len(out) > MAX_TEXT:
+    if len(out) > limit:
         raise DailyError(f"{code}_too_long")
     return out
 
@@ -88,8 +92,14 @@ def clean_list(value: Any, code: str) -> list[str]:
     return [clean_text(v, code, required=True) for v in value]
 
 
-def clean_plan_items(raw: Any, status: Any, source_ok: Callable[[str, str], bool]) -> list[dict[str, Any]]:
-    """Items as the person sent them, each source checked against a real item."""
+def clean_plan_items(raw: Any, status: Any, resolve: Callable[[str, str], Any],
+                     stored: Iterable[dict[str, Any]] = ()) -> list[dict[str, Any]]:
+    """Items as the person sent them (drafted, edited or added). Each source must
+    resolve to a real item of this workspace (`resolve` returns it or None; the
+    item's ref becomes the resolved item's id, so an edited project follows);
+    `why` is derived here from that source, never taken from the client.
+    An item equal to the `stored` item of the same id (kind, ref, text) is kept
+    as stored when its source is gone: a deleted source does not lock the plan."""
     if status not in PLAN_STATUSES:
         raise DailyError("invalid_status")
     if not isinstance(raw, list):
@@ -100,6 +110,7 @@ def clean_plan_items(raw: Any, status: Any, source_ok: Callable[[str, str], bool
         raise DailyError("rest_day_has_no_items")
     if status == "CONFIRMED" and not raw:
         raise DailyError("items_required")
+    before = {i["id"]: i for i in stored}
     out: list[dict[str, Any]] = []
     for item in raw:
         if not isinstance(item, dict):
@@ -107,14 +118,21 @@ def clean_plan_items(raw: Any, status: Any, source_ok: Callable[[str, str], bool
         source = item.get("source")
         if not isinstance(source, dict) or source.get("kind") not in SOURCE_KINDS or not isinstance(source.get("ref"), str):
             raise DailyError("invalid_source")
-        if not source_ok(source["kind"], source["ref"]):
-            raise DailyError("invalid_source")
+        text = clean_text(item.get("text"), "text", required=True, limit=MAX_ITEM_TEXT)
         item_id = item.get("id")
         if not (isinstance(item_id, str) and _ITEM_ID_RE.fullmatch(item_id)) or item_id in {i["id"] for i in out}:
             item_id = f"itm_{uuid4().hex[:8]}"
-        out.append({"id": item_id, "text": clean_text(item.get("text"), "text", required=True),
-                    "source": {"kind": source["kind"], "ref": source["ref"]},
-                    "why": clean_text(item.get("why"), "why"), "done": False})
+        found = resolve(source["kind"], source["ref"])
+        if found is not None:
+            out.append({"id": item_id, "text": text, "source": {"kind": source["kind"], "ref": found.id},
+                        "why": why_for(source["kind"], found), "done": False})
+            continue
+        old = before.get(item_id)
+        if old is None or (old["source"].get("kind"), old["source"].get("ref"), old["text"]) != (
+                source["kind"], source["ref"], text):
+            raise DailyError("source_not_found")
+        out.append({"id": item_id, "text": text, "source": dict(old["source"]), "why": old.get("why", ""),
+                    "done": False})
     return out
 
 
@@ -321,11 +339,21 @@ class DailyStore:
             else:
                 rec = replace(current, **fields, outcome_id=outcome_id, revision=current.revision + 1,
                               updated_at=_utcnow())
-            # The review is saved first: if the Outcome write fails, the review stays and a retry
-            # (outcome_id still None) records it once, instead of an orphan Outcome per attempt.
+            # The review is saved first: if the Outcome write fails, the review is on disk and a
+            # retry records the Outcome once, instead of an orphan Outcome per attempt.
             if needs_outcome:
                 rec = self._append_locked("reviews", replace(rec, outcome_id=None))
-                rec = replace(rec, outcome_id=record_learned(review_id, fields["learned"]))
+                try:
+                    rec = replace(rec, outcome_id=record_learned(review_id, fields["learned"]))
+                except Exception:
+                    # Roll memory back so the retry's expected_revision still matches; its row
+                    # (same revision) comes later in the file and wins.
+                    key = (workspace_id, day)
+                    if current is None:
+                        self._reviews.pop(key, None)
+                    else:
+                        self._reviews[key] = current
+                    raise
             return self._append_locked("reviews", rec)
 
 
@@ -337,18 +365,35 @@ def _clip(text: str, n: int) -> str:
     return text if len(text) <= n else text[: n - 1] + "…"
 
 
+def why_for(kind: str, src: Any) -> str:
+    """The one-line why of an item, from its source alone."""
+    if kind == "PROJECT":
+        return _clip(f"來自你的專案「{src.title or src.content}」", DRAFT_TEXT)
+    if getattr(src, "intent", None) == "APPLY":
+        return _clip(f"你標記要應用的重點「{src.quote}」", DRAFT_TEXT)
+    return _clip(f"來自你的重點「{src.quote}」", DRAFT_TEXT)
+
+
 def draft_items(projects: Iterable[Any], highlights: Iterable[Any]) -> list[dict[str, Any]]:
     """Eligible PROJECT items and APPLY highlights (the caller filters), newest first, at most 3."""
     scored = [((p.updated_at, p.id), {"text": _clip(p.title or p.content, DRAFT_TEXT),
-                                      "source": {"kind": "PROJECT", "ref": p.id},
-                                      "why": _clip(f"來自你的專案「{p.title or p.content}」", DRAFT_TEXT)})
+                                      "source": {"kind": "PROJECT", "ref": p.id}, "why": why_for("PROJECT", p)})
               for p in projects]
     scored += [((e.created_at, e.id), {"text": _clip(e.note or e.quote, DRAFT_TEXT),
-                                       "source": {"kind": "EXCERPT", "ref": e.id},
-                                       "why": _clip(f"你標記要應用的重點「{e.quote}」", DRAFT_TEXT)})
+                                       "source": {"kind": "EXCERPT", "ref": e.id}, "why": why_for("EXCERPT", e)})
                for e in highlights]
     scored.sort(key=lambda t: t[0], reverse=True)
     return [item for _, item in scored[:MAX_ITEMS]]
+
+
+def pickable_sources(projects: Iterable[Any], highlights: Iterable[Any]) -> list[dict[str, Any]]:
+    """What the person may point an item at: every eligible project, then the
+    newest ACTIVE highlights (any intent), at most MAX_SOURCES in all."""
+    rows = [{"kind": "PROJECT", "ref": p.id, "label": _clip(p.title or p.content, DRAFT_TEXT)}
+            for p in sorted(projects, key=lambda p: (p.updated_at, p.id), reverse=True)]
+    rows += [{"kind": "EXCERPT", "ref": e.id, "label": _clip(e.quote, DRAFT_TEXT),
+              "note": _clip(e.note, DRAFT_TEXT)} for e in highlights]
+    return rows[:MAX_SOURCES]
 
 
 def observations(reviews: list[Review], plans: dict[str, Plan]) -> list[dict[str, Any]]:
