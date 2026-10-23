@@ -8,6 +8,9 @@ import enDocs from '../locales/en/docs.json'
 import enEntities from '../locales/en/knowledgeEntities.json'
 import enHome from '../locales/en/home.json'
 import enBoard from '../locales/en/board.json'
+import enSaiShell from '../locales/en/saiShell.json'
+import enSaiChat from '../locales/en/saiChat.json'
+import enSaiSetup from '../locales/en/saiSetup.json'
 
 import zhCommon from '../locales/zh-TW/common.json'
 import zhKnowledge from '../locales/zh-TW/knowledge.json'
@@ -16,6 +19,9 @@ import zhDocs from '../locales/zh-TW/docs.json'
 import zhEntities from '../locales/zh-TW/knowledgeEntities.json'
 import zhHome from '../locales/zh-TW/home.json'
 import zhBoard from '../locales/zh-TW/board.json'
+import zhSaiShell from '../locales/zh-TW/saiShell.json'
+import zhSaiChat from '../locales/zh-TW/saiChat.json'
+import zhSaiSetup from '../locales/zh-TW/saiSetup.json'
 
 import {
   DEFAULT_LOCALE,
@@ -35,6 +41,9 @@ export const i18nNamespaces = [
   'knowledgeEntities',
   'home',
   'board',
+  'saiShell',
+  'saiChat',
+  'saiSetup',
 ] as const
 
 const resources = {
@@ -46,6 +55,9 @@ const resources = {
     knowledgeEntities: enEntities,
     home: enHome,
     board: enBoard,
+    saiShell: enSaiShell,
+    saiChat: enSaiChat,
+    saiSetup: enSaiSetup,
   },
   'zh-TW': {
     common: zhCommon,
@@ -55,6 +67,9 @@ const resources = {
     knowledgeEntities: zhEntities,
     home: zhHome,
     board: zhBoard,
+    saiShell: zhSaiShell,
+    saiChat: zhSaiChat,
+    saiSetup: zhSaiSetup,
   },
 }
 
