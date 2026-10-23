@@ -26,7 +26,7 @@ type Selected = PendingHighlight & { range: Range; line: number }
 export function VideoView({ videoId, t: startAt }: { videoId: string; t: number }) {
   const { t } = useTranslation('saiVideo')
   const toast = useToast()
-  const { items, inspect, landed } = useHighlights()
+  const { items, view, landed } = useHighlights()
   const location = useLocation()
   const seekNonce = (location.state as { seek?: number } | null)?.seek
 
@@ -263,7 +263,7 @@ export function VideoView({ videoId, t: startAt }: { videoId: string; t: number 
               onClick={(e) => {
                 if (!window.getSelection()?.isCollapsed) return
                 const id = hitTest(e.clientX, e.clientY)
-                if (id) inspect(id)
+                if (id) view({ id, rect: (e.target as Element).closest('.x-line')?.getBoundingClientRect() ?? new DOMRect(e.clientX, e.clientY) })
               }}
               onScroll={() => { if (pending && !editing) setPending(null) }}
             >
@@ -280,7 +280,7 @@ export function VideoView({ videoId, t: startAt }: { videoId: string; t: number 
                           type="button"
                           className={`pin i-${ex.intent.toLowerCase()}`}
                           aria-label={t('transcript.pin', { quote: ex.quote.slice(0, 60) })}
-                          onClick={() => { seek(startOf(ex)); inspect(ex.id) }}
+                          onClick={(e) => { seek(startOf(ex)); view({ id: ex.id, rect: e.currentTarget.getBoundingClientRect() }) }}
                         />
                       ))}
                     </span>

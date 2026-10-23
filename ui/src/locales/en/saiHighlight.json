@@ -12,8 +12,9 @@
     "notePlaceholder": "Your thought, in your own words…",
     "intent": "Why it matters",
     "cancel": "Cancel",
-    "save": "Save highlight",
-    "saving": "Saving…"
+    "save": "Save to Knowledge",
+    "saving": "Saving…",
+    "becomes": "Becomes: {{maps}}"
   },
   "intent": {
     "INSIGHT": "Insight",
@@ -21,17 +22,31 @@
     "QUESTION": "Question",
     "APPLY": "Apply"
   },
+  "voice": {
+    "quiet": "No strong link to your knowledge. Sai stays quiet."
+  },
+  "maps": {
+    "INSIGHT": "Claim (yours)",
+    "DISAGREE": "Evidence · CHALLENGES",
+    "QUESTION": "Hypothesis · needs verification",
+    "APPLY": "Case / project link"
+  },
   "links": {
     "kind": "Sai's suggestion, not your note · may relate to your earlier highlight",
     "remove": "Not related",
-    "unknown": "An earlier highlight"
+    "unknown": "An earlier highlight",
+    "grounded": "From your highlights",
+    "groundedOn": "From your highlights · {{date}}",
+    "youWrote": "You wrote: {{note}}",
+    "linked": "Linked by Sai · remove it if wrong"
   },
   "filing": {
     "label": "File under",
     "unfiled": "Unfiled",
     "suggested": "{{label}} · Sai's suggestion",
     "saiNote": "Sai suggested this. Change it if it is wrong.",
-    "unknown": "A concept"
+    "unknown": "A concept",
+    "unfiledLater": "Unfiled (decide later)"
   },
   "peek": {
     "noNote": "No note.",

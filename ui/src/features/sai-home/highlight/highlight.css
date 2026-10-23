@@ -30,33 +30,61 @@
 
 /* ── Sticky note (editor and read-only peek) ── */
 .sn-hl-sticky { position: fixed; z-index: 50; width: 360px; box-sizing: border-box; padding: 12px 14px; border-radius: 14px; background: rgba(18, 16, 10, 0.97); border: 1px solid rgba(232, 194, 106, 0.38); box-shadow: 0 24px 70px -14px rgba(0, 0, 0, 0.85); color: var(--sn-ink); animation: sn-hl-in 240ms var(--sn-ease) both; user-select: text; }
-.sn-hl-sticky.view { width: 300px; }
+.sn-hl-sticky.view { width: 320px; }
 @keyframes sn-hl-in { from { opacity: 0; margin-top: 8px; } }
 .sn-hl-sticky .s-head { display: flex; align-items: center; gap: 8px; font: 500 10px var(--sn-mono); letter-spacing: 0.12em; text-transform: uppercase; color: var(--sn-hl); }
 .sn-hl-sticky .s-head em { min-width: 0; font: normal 11.5px var(--sai-font, Inter, sans-serif); letter-spacing: 0.04em; text-transform: none; color: var(--sn-ink-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sn-hl-sticky .s-head button { all: unset; cursor: pointer; margin-left: auto; padding: 0 4px; font: 16px var(--sai-font, Inter, sans-serif); color: var(--sn-ink-3); }
 .sn-hl-sticky .s-dot { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--m, var(--sn-hl)); }
-.sn-hl-sticky blockquote { margin: 8px 0; font-size: 12.5px; font-style: italic; line-height: 1.45; color: #f3e6c4; border-left: 2px solid var(--sn-hl); padding-left: 10px; max-height: 3.2em; overflow: hidden; }
+.sn-hl-sticky blockquote { margin: 8px 0; font-size: 12.5px; font-style: italic; line-height: 1.45; color: #f3e6c4; border-left: 2px solid var(--sn-hl); padding-left: 10px; overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; }
 .sn-hl-sticky textarea, .sn-hl-insp textarea { all: unset; display: block; width: 100%; box-sizing: border-box; font-size: 13.5px; line-height: 1.5; min-height: 44px; padding: 8px 10px; border-radius: 8px; background: rgba(255, 255, 255, 0.04); border: 1px solid rgba(255, 255, 255, 0.08); color: #fff; white-space: pre-wrap; }
 .sn-hl-sticky textarea:focus, .sn-hl-insp textarea:focus { border-color: rgba(232, 194, 106, 0.5); }
+/* The amber border is the focus mark here; the page-wide dashed ring would double it. */
+.sn-hl-sticky textarea:focus-visible { outline: none; }
 .sn-hl-sticky textarea::placeholder, .sn-hl-insp textarea::placeholder { color: var(--sn-ink-3); }
 .sn-hl-sticky .s-intents { display: flex; gap: 4px; margin-top: 8px; }
 .sn-hl-sticky .s-intents button { all: unset; cursor: pointer; flex: 1; display: flex; align-items: center; justify-content: center; gap: 6px; font-size: 11.5px; color: var(--sn-ink-2); padding: 6px 4px; border-radius: 7px; border: 1px solid var(--sn-line); }
 .sn-hl-sticky .s-intents button i { width: 7px; height: 7px; border-radius: 50%; background: var(--m); }
 .sn-hl-sticky .s-intents button:hover { color: #fff; }
 .sn-hl-sticky .s-intents button.on { color: #fff; border-color: color-mix(in srgb, var(--m) 60%, transparent); background: color-mix(in srgb, var(--m) 12%, transparent); }
-.sn-hl-sticky .s-links { margin-top: 10px; }
+.sn-hl-sticky .s-maps { margin-top: 5px; font: 500 9.5px var(--sn-mono); letter-spacing: 0.04em; color: var(--sn-ink-3); }
+.sn-hl-sticky .s-kind { display: flex; align-items: center; gap: 8px; margin: 0 0 8px; }
+.sn-hl-sticky .s-kind .s-maps { margin-top: 0; }
+/* Sai's voice: the person's own earlier highlights are solid; quiet when nothing is strong. */
+.sn-hl-sticky .s-voice { margin-top: 10px; }
+.sn-hl-sticky .v-quiet { font-size: 11.5px; color: var(--sn-ink-3); }
+.sn-hl-sticky .v-grounded { position: relative; padding: 8px 26px 8px 10px; margin-bottom: 6px; border-radius: 8px; border: 1px solid rgba(232, 194, 106, 0.35); background: rgba(232, 194, 106, 0.05); animation: sn-hl-in 300ms ease both; }
+.sn-hl-sticky .v-kind { display: block; font: 500 9px var(--sn-mono); letter-spacing: 0.12em; text-transform: uppercase; color: rgba(232, 194, 106, 0.8); }
+.sn-hl-sticky .v-grounded p, .sn-hl-sticky .v-grounded .link { all: unset; display: block; margin: 2px 0; font-size: 12px; font-style: italic; line-height: 1.4; color: #f3e6c4; }
+.sn-hl-sticky .v-grounded.small p, .sn-hl-sticky .v-grounded.small .link { font-size: 11.5px; }
+.sn-hl-sticky .v-grounded .link { cursor: pointer; }
+.sn-hl-sticky .v-grounded .link:hover { text-decoration: underline; }
+.sn-hl-sticky .v-src { display: block; font-size: 11px; line-height: 1.4; color: var(--sn-ink-3); }
+.sn-hl-sticky .v-grounded .x { all: unset; cursor: pointer; position: absolute; top: 6px; right: 8px; font-size: 14px; color: var(--sn-ink-2); }
+.sn-hl-sticky .v-grounded .x:hover { color: #fff; }
+.sn-hl-sticky .chip, .sn-hl-insp .chip { display: inline-block; font-size: 11.5px; padding: 3px 9px; border-radius: 999px; border: 1px solid color-mix(in srgb, var(--m, var(--sn-hl)) 50%, transparent); color: var(--m, var(--sn-hl)); }
 .sn-hl-sticky .s-file, .sn-hl-insp .i-sec { display: flex; flex-direction: column; gap: 5px; margin-top: 10px; font-size: 12.5px; }
-.sn-hl-sticky .s-file span, .sn-hl-insp .i-sec > span { font: 500 9.5px var(--sn-mono); letter-spacing: 0.14em; text-transform: uppercase; color: var(--sn-ink-3); }
+.sn-hl-sticky .s-file { gap: 4px; }
+.sn-hl-sticky .s-file span { font: 500 9px var(--sn-mono); letter-spacing: 0.14em; text-transform: uppercase; color: var(--sn-ink-3); }
+.sn-hl-insp .i-sec > span { font: 500 9.5px var(--sn-mono); letter-spacing: 0.14em; text-transform: uppercase; color: var(--sn-ink-3); }
 .sn-hl-sticky select, .sn-hl-insp select { font: inherit; font-size: 12.5px; color: var(--sn-ink); background: rgba(255, 255, 255, 0.04); border: 1px solid var(--sn-line); border-radius: 7px; padding: 6px 8px; }
 .sn-hl-sticky select option, .sn-hl-insp select option { background: #12100a; }
-.sn-hl-sticky .s-why { margin: 4px 0 0; font-size: 11px; color: rgba(212, 169, 94, 0.85); }
+.sn-hl-sticky .s-why { margin: 4px 0 0; font-size: 11px; line-height: 1.4; color: var(--sn-ink-3); }
 .sn-hl-sticky .s-note { margin: 8px 0 4px; font-size: 13px; line-height: 1.5; white-space: pre-wrap; }
 .sn-hl-sticky .s-note.empty { color: var(--sn-ink-3); }
 .sn-hl-sticky .s-filed { margin: 4px 0 0; font-size: 11.5px; color: var(--sn-ink-2); }
-.sn-hl-sticky .s-actions, .sn-hl-insp .i-row { display: flex; justify-content: flex-end; gap: 8px; margin-top: 12px; }
-.sn-hl-sticky button.primary, .sn-hl-sticky button.ghost, .sn-hl-insp button.primary, .sn-hl-insp .i-row button, .sn-hl-insp .i-danger button { all: unset; cursor: pointer; font-size: 12.5px; padding: 6px 12px; border-radius: 8px; color: var(--sn-ink-2); border: 1px solid var(--sn-line); }
-.sn-hl-sticky button.primary, .sn-hl-insp button.primary { color: #1d1606; background: var(--sn-hl); border-color: transparent; font-weight: 500; }
+.sn-hl-sticky .s-actions { display: flex; align-items: center; justify-content: flex-end; gap: 6px; margin-top: 12px; }
+.sn-hl-insp .i-row { display: flex; justify-content: flex-end; gap: 8px; margin-top: 12px; }
+.sn-hl-sticky .s-actions button { all: unset; cursor: pointer; font-size: 12.5px; line-height: 1.35; padding: 7px 12px; border-radius: 8px; color: var(--sn-ink-2); }
+.sn-hl-sticky .s-actions button.primary { color: #1d1606; background: var(--sn-hl); font-weight: 600; }
+/* The editor's "Save to Knowledge" sits on two short lines, as in the prototype. */
+.sn-hl-sticky:not(.view) .s-actions button.primary { max-width: 5.6em; }
+.sn-hl-sticky .s-actions button.danger { color: #fff; background: rgba(220, 80, 80, 0.85); }
+.sn-hl-sticky .s-foot { justify-content: space-between; flex-wrap: wrap; padding-top: 10px; border-top: 1px solid var(--sn-line); }
+.sn-hl-sticky .s-foot > span { flex: 1 1 100%; font-size: 12px; color: var(--sn-ink-2); }
+.sn-hl-sticky .s-foot > span ~ button.ghost { margin-left: auto; }
+.sn-hl-insp button.primary, .sn-hl-insp .i-row button, .sn-hl-insp .i-danger button { all: unset; cursor: pointer; font-size: 12.5px; padding: 6px 12px; border-radius: 8px; color: var(--sn-ink-2); border: 1px solid var(--sn-line); }
+.sn-hl-insp button.primary { color: #1d1606; background: var(--sn-hl); border-color: transparent; font-weight: 500; }
 .sn-hl-sticky button:disabled, .sn-hl-insp button:disabled { opacity: 0.55; cursor: default; }
 
 /* Sai's suggestion: always dashed, always labelled. */
@@ -75,7 +103,6 @@
 .sn-hl-insp .i-kind { font: 500 9.5px var(--sn-mono); letter-spacing: 0.16em; text-transform: uppercase; color: var(--sn-hl); }
 .sn-hl-insp .i-close { all: unset; cursor: pointer; margin-left: auto; font-size: 18px; color: var(--sn-ink-2); }
 .sn-hl-insp blockquote { margin: 10px 0; padding: 10px 12px; border-left: 3px solid var(--sn-hl); background: rgba(232, 194, 106, 0.08); border-radius: 0 8px 8px 0; font-size: 14px; line-height: 1.5; font-style: italic; color: #f3e6c4; overflow-wrap: anywhere; }
-.sn-hl-insp .chip { display: inline-block; font-size: 11.5px; padding: 3px 9px; border-radius: 999px; border: 1px solid color-mix(in srgb, var(--m, var(--sn-hl)) 50%, transparent); color: var(--m, var(--sn-hl)); }
 .sn-hl-insp .i-open { display: inline-block; margin-top: 10px; }
 .sn-hl-insp a.i-open { font-size: 12.5px; font-weight: 500; padding: 6px 12px; border-radius: 8px; color: #1d1606; background: var(--sn-hl); text-decoration: none; }
 .sn-hl-insp a.i-open:focus-visible { outline: 1px dashed rgba(232, 194, 106, 0.8); outline-offset: 2px; }
@@ -106,4 +133,4 @@
   .sn-hl-btn, .sn-hl-sticky, .sn-hl-insp { animation: none; }
 }
 /* `all: unset` on these buttons outranks .sn-root :focus-visible, so restore the ring. */
-.sn-hl-sticky button:focus-visible, .sn-hl-insp button:focus-visible, .sn-hl-insp select:focus-visible { outline: 1px dashed rgba(232, 194, 106, 0.8); outline-offset: 2px; }
+.sn-hl-sticky button:focus-visible, .sn-hl-sticky select:focus-visible, .sn-hl-insp button:focus-visible, .sn-hl-insp select:focus-visible { outline: 1px dashed rgba(232, 194, 106, 0.8); outline-offset: 2px; }

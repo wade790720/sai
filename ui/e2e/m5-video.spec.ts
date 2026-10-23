@@ -4,7 +4,8 @@ import { expect, test, type Page } from '@playwright/test'
 // nocookie player are stubbed, and so is the transcript. Highlight writes are stubbed too,
 // so this runs against a runtime with or without the M5 capture routes.
 
-const VID = 'dQw4w9WgXcQ'
+// A fresh 11-char id per run: highlights saved by earlier runs on a shared id would sit on the same timeline.
+const VID = ('t' + Date.now().toString(36) + 'xxxxxxxxxx').slice(0, 11)
 const LINES = [
   { t: 0, text: 'Welcome back to the show.' },
   { t: 30, text: 'Today we talk about memory.' },
@@ -104,7 +105,7 @@ test('a transcript selection is saved as a video highlight and pinned on the tim
   await page.getByRole('button', { name: 'Highlight', exact: true }).click()
   const sticky = page.getByRole('dialog', { name: 'New highlight' })
   await sticky.getByRole('textbox', { name: 'Your note' }).fill('e2e note')
-  await sticky.getByRole('button', { name: 'Save highlight' }).click()
+  await sticky.getByRole('button', { name: 'Save to Knowledge' }).click()
   await expect(page.getByRole('status').filter({ hasText: '+1 highlight' })).toBeVisible({ timeout: 10_000 })
 
   expect(posted!.quote).toBe(quote)

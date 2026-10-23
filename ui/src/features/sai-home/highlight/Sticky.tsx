@@ -63,7 +63,7 @@ export function StickyEditor({ pending, anchor, source, refused, onSaved, onCanc
   onSaved: (ex: Excerpt, from: DOMRect | null) => void
   onCancel: () => void
 }) {
-  const { t } = useTranslation('saiHighlight')
+  const { t, i18n } = useTranslation('saiHighlight')
   const toast = useToast()
   const { concepts } = useHighlights()
   const [note, setNote] = useState('')
@@ -158,13 +158,17 @@ export function StickyEditor({ pending, anchor, source, refused, onSaved, onCanc
           </button>
         ))}
       </div>
+      <div className="s-maps">{t('editor.becomes', { maps: t(`maps.${intent}`) })}</div>
 
-      {links.length > 0 && (
-        <div className="s-links">
+      {/* Sai's voice: the person's own earlier highlights (solid), or nothing at all. */}
+      {suggestion && (
+        <div className="s-voice">
+          {!suggestion.filing && !suggestion.links.length && <div className="v-quiet">{t('voice.quiet')}</div>}
           {links.map((l) => (
-            <div key={l.excerpt_id} className="sn-hl-sai">
-              <span className="v-kind">{t('links.kind')}</span>
+            <div key={l.excerpt_id} className="v-grounded">
+              <span className="v-kind">{l.created_at ? t('links.groundedOn', { date: new Date(l.created_at).toLocaleDateString(i18n.language) }) : t('links.grounded')}</span>
               <p>“{l.quote}”</p>
+              {l.note && <span className="v-src">{t('links.youWrote', { note: l.note })}</span>}
               <button type="button" className="x" aria-label={t('links.remove')} title={t('links.remove')} onClick={() => setDropped((d) => [...d, l.excerpt_id])}>×</button>
             </div>
           ))}
@@ -174,7 +178,7 @@ export function StickyEditor({ pending, anchor, source, refused, onSaved, onCanc
       <label className="s-file">
         <span>{t('filing.label')}</span>
         <select value={filing ?? ''} onChange={(e) => setChosen(e.target.value || null)}>
-          <option value="">{t('filing.unfiled')}</option>
+          <option value="">{t('filing.unfiledLater')}</option>
           {options.map((c) => (
             <option key={c.id} value={c.id}>{c.id === suggested ? t('filing.suggested', { label: c.label }) : c.label}</option>
           ))}
@@ -207,6 +211,124 @@ export function StickyPeek({ ex, rect, onOpen, onEnter, onLeave }: {
       <p className="s-filed">{ex.filing.concept_ref ? t('peek.filed', { label: ex.filing.label || t('filing.unknown') }) : t('filing.unfiled')}</p>
       <div className="s-actions">
         <button type="button" className="primary" onClick={onOpen}>{t('peek.open')}</button>
+      </div>
+    </div>
+  )
+}
+
+/**
+ * A saved highlight, opened from its mark or pin: a sticky note next to the mark,
+ * not a side panel. The note, filing, Sai's links and Delete work in place.
+ */
+export function StickyView({ ex, rect, onClose }: { ex: Excerpt; rect: DOMRect; onClose: () => void }) {
+  const { t, i18n } = useTranslation('saiHighlight')
+  const { items, concepts, patch, remove, inspect, openSource } = useHighlights()
+  const { ref, style } = usePlacement(rect, 320)
+  const [note, setNote] = useState(ex.note)
+  const [confirmDelete, setConfirmDelete] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const links = ex.links.filter((l) => l.status !== 'REJECTED')
+  const options = conceptOptions(concepts, ex.filing.concept_ref ? { id: ex.filing.concept_ref, label: ex.filing.label || t('filing.unknown') } : null)
+  // Opened from a mark, so it is usually on screen already; then "Open at source" has nothing to do.
+  const offScreen = rect.bottom < 0 || rect.top > window.innerHeight
+  const run = async (fn: () => Promise<boolean>) => {
+    setBusy(true)
+    await fn()
+    setBusy(false)
+  }
+  const onCloseRef = useRef(onClose)
+  useEffect(() => { onCloseRef.current = onClose })
+  const back = useRef<HTMLElement | null>(null)
+  const dismiss = () => {
+    onClose()
+    if (back.current?.isConnected) back.current.focus()
+  }
+
+  useEffect(() => {
+    // Focus moves in on open; Esc and × give it back. A click or scroll outside just closes.
+    back.current = document.activeElement instanceof HTMLElement && document.activeElement !== document.body ? document.activeElement : null
+    const raf = requestAnimationFrame(() => ref.current?.querySelector<HTMLElement>('.s-close')?.focus())
+    const outside = (e: Event) => { if (!ref.current?.contains(e.target as Node)) onCloseRef.current() }
+    const opts = { capture: true, passive: true }
+    document.addEventListener('pointerdown', outside, opts)
+    document.addEventListener('wheel', outside, opts)
+    document.addEventListener('touchmove', outside, opts)
+    return () => {
+      cancelAnimationFrame(raf)
+      document.removeEventListener('pointerdown', outside, opts)
+      document.removeEventListener('wheel', outside, opts)
+      document.removeEventListener('touchmove', outside, opts)
+    }
+  }, [ref])
+
+  return (
+    <div
+      ref={ref}
+      className="sn-hl-sticky view"
+      style={style}
+      role="dialog"
+      aria-label={t('inspector.label')}
+      onKeyDown={(e) => {
+        if (e.key !== 'Escape') return
+        e.stopPropagation()
+        dismiss()
+      }}
+    >
+      <div className="s-head">
+        <span className={`s-dot i-${ex.intent.toLowerCase()}`} aria-hidden />
+        {t('inspector.kind')}
+        <em>{new Date(ex.created_at).toLocaleDateString(i18n.language)}</em>
+        <button type="button" className="s-close" onClick={dismiss} aria-label={t('inspector.close')}>×</button>
+      </div>
+      <blockquote>{ex.quote}</blockquote>
+      <div className="s-kind">
+        <span className={`chip i-${ex.intent.toLowerCase()}`}>{t(`intent.${ex.intent}`)}</span>
+        <span className="s-maps">{t('editor.becomes', { maps: t(`maps.${ex.intent}`) })}</span>
+      </div>
+      <textarea value={note} maxLength={2000} rows={2} onChange={(e) => setNote(e.target.value)} placeholder={t('editor.notePlaceholder')} aria-label={t('inspector.note')} />
+      {note.trim() !== ex.note && (
+        <div className="s-actions">
+          <button type="button" className="ghost" onClick={() => setNote(ex.note)}>{t('editor.cancel')}</button>
+          <button type="button" className="primary" disabled={busy} onClick={() => void run(() => patch(ex, { note: note.trim() }))}>{t('inspector.saveNote')}</button>
+        </div>
+      )}
+
+      {links.length > 0 && (
+        <div className="s-voice">
+          {links.map((l) => {
+            const quote = l.quote ?? items.find((e) => e.id === l.excerpt_id)?.quote
+            return (
+              <div key={l.excerpt_id} className="v-grounded small">
+                <span className="v-kind">{t('links.linked')}</span>
+                <button type="button" className="link" onClick={() => inspect(l.excerpt_id)}>“{quote ?? t('links.unknown')}”</button>
+                <button type="button" className="x" disabled={busy} aria-label={t('links.remove')} title={t('links.remove')} onClick={() => void run(() => patch(ex, { remove_link: l.excerpt_id }))}>×</button>
+              </div>
+            )
+          })}
+        </div>
+      )}
+
+      <label className="s-file">
+        <span>{t('filing.label')}</span>
+        <select value={ex.filing.concept_ref ?? ''} disabled={busy} onChange={(e) => void run(() => patch(ex, { filing_ref: e.target.value || null }))}>
+          <option value="">{t('filing.unfiledLater')}</option>
+          {options.map((c) => <option key={c.id} value={c.id}>{c.label}</option>)}
+        </select>
+      </label>
+
+      <div className="s-actions s-foot">
+        {confirmDelete ? (
+          <>
+            <span>{t('inspector.deleteAsk')}</span>
+            <button type="button" className="ghost" onClick={() => setConfirmDelete(false)}>{t('editor.cancel')}</button>
+            <button type="button" className="danger" disabled={busy} onClick={() => void run(() => remove(ex))}>{t('inspector.delete')}</button>
+          </>
+        ) : (
+          <>
+            <button type="button" className="ghost" onClick={() => setConfirmDelete(true)}>{t('inspector.deleteHighlight')}</button>
+            {offScreen && <button type="button" className="primary" onClick={() => { onClose(); openSource(ex) }}>{t('inspector.openSource')}</button>}
+          </>
+        )}
       </div>
     </div>
   )

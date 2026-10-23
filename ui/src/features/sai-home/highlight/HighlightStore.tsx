@@ -18,6 +18,7 @@ export interface ConceptOption { id: string; label: string }
 export interface SourceRef { thread_id: string; message_id: string; excerpt_id?: string }
 /** A request to bring one message (and one mark in it) into view; `seq` makes a repeat count. */
 export interface HighlightFocus { messageId: string; excerptId?: string; seq: number }
+export interface HighlightView { id: string; rect: DOMRect }
 type Patch = Omit<Parameters<typeof runtimeUpdateHighlight>[1], 'expected_revision'>
 
 interface HighlightStore {
@@ -30,7 +31,11 @@ interface HighlightStore {
   patch: (ex: Excerpt, patch: Patch) => Promise<boolean>
   remove: (ex: Excerpt) => Promise<boolean>
   inspecting: string | null
+  /** The full side inspector: Knowledge, Ctrl+K / ?highlight= links, and highlights whose source is gone. */
   inspect: (id: string | null) => void
+  /** The floating sticky note over a mark or pin on screen (chat, video transcript). */
+  viewing: HighlightView | null
+  view: (v: HighlightView | null) => void
   focus: HighlightFocus | null
   clearFocus: () => void
   /** Chat: the message in its thread. Video: the in-Sai video page at t_start. Web: the highlight card (its link opens the page). */
@@ -52,6 +57,7 @@ export function HighlightProvider({ children, openThread }: { children: ReactNod
   const [loaded, setLoaded] = useState(false)
   const [concepts, setConcepts] = useState<ConceptOption[]>([])
   const [inspecting, setInspecting] = useState<string | null>(null)
+  const [viewing, setViewing] = useState<HighlightView | null>(null)
   const [focus, setFocus] = useState<HighlightFocus | null>(null)
   const [flight, setFlight] = useState<FlightState | null>(null)
   // The page hands a new function every render; the store's own functions stay stable.
@@ -106,6 +112,7 @@ export function HighlightProvider({ children, openThread }: { children: ReactNod
       await runtimeDeleteHighlight(ex.id, ex.revision)
       setItems((xs) => xs.filter((x) => x.id !== ex.id))
       setInspecting((id) => (id === ex.id ? null : id))
+      setViewing((v) => (v?.id === ex.id ? null : v))
       toast(t('deleted'))
       return true
     } catch (err) {
@@ -129,11 +136,24 @@ export function HighlightProvider({ children, openThread }: { children: ReactNod
     })
   }, [navigate])
   const clearFocus = useCallback(() => setFocus(null), [])
+  // One highlight card at a time: the floating note and the side inspector never show together.
+  const inspect = useCallback((id: string | null) => {
+    setViewing(null)
+    setInspecting(id)
+  }, [])
+  const itemsRef = useRef(items)
+  useEffect(() => { itemsRef.current = items })
+  const view = useCallback((v: HighlightView | null) => {
+    // A highlight whose source is gone has no mark to sit next to: it opens in the inspector.
+    if (v && itemsRef.current.find((e) => e.id === v.id)?.source_state === 'SOURCE_DELETED') return inspect(v.id)
+    setInspecting(null)
+    setViewing(v)
+  }, [inspect])
 
   const value = useMemo<HighlightStore>(() => ({
-    items, loaded, concepts, refresh, landed, patch, remove, inspecting, inspect: setInspecting,
+    items, loaded, concepts, refresh, landed, patch, remove, inspecting, inspect, viewing, view,
     focus, clearFocus, openSource,
-  }), [items, loaded, concepts, refresh, landed, patch, remove, inspecting, focus, clearFocus, openSource])
+  }), [items, loaded, concepts, refresh, landed, patch, remove, inspecting, inspect, viewing, view, focus, clearFocus, openSource])
 
   return (
     <Ctx.Provider value={value}>

@@ -1,21 +1,25 @@
 import { useEffect, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { useTranslation } from 'react-i18next'
 import type { Excerpt } from '../../../lib/runtimeApi'
 import { useToast } from '../shell/Toast'
 import { excerptSource, fmtTime, textFragmentUrl } from '../video/model'
 import { useHighlights } from './HighlightStore'
+import { StickyView } from './Sticky'
 import './highlight.css'
 
 /**
- * One highlight, opened from its mark, its pin, search or `/next?highlight=<id>`.
+ * One highlight, opened from Knowledge, search or `/next?highlight=<id>` (side panel),
+ * or from its mark or pin on screen (floating sticky note).
  * The quote, intent and note are the person's (solid); the filing is theirs
  * to change; Sai's links are dashed and each can be removed.
  */
 export function HighlightInspector() {
   const { t } = useTranslation('saiHighlight')
   const toast = useToast()
-  const { items, loaded, inspecting, inspect } = useHighlights()
+  const { items, loaded, inspecting, inspect, viewing, view } = useHighlights()
   const ex = inspecting ? items.find((e) => e.id === inspecting) : undefined
+  const vex = viewing ? items.find((e) => e.id === viewing.id) : undefined
 
   // A link to a highlight that is gone (deleted, or another Workspace) closes with a word, not an empty panel.
   useEffect(() => {
@@ -39,9 +43,21 @@ export function HighlightInspector() {
     }
   }, [inspecting, inspect])
 
-  if (!ex) return null
+  // Deleted here or gone after a 404 re-read (the store already said so): the note closes.
+  useEffect(() => {
+    if (viewing && !vex) view(null)
+  }, [viewing, vex, view])
+
+  // Portal to the page root: position:fixed inside a transformed ancestor would be trapped.
+  const host = typeof document === 'undefined' ? null : document.querySelector('.sn-root')
   // Keyed by id only: after a 409 re-read the person's unsaved note draft stays.
-  return <InspectorBody key={ex.id} ex={ex} />
+  const note = vex && viewing && <StickyView key={vex.id} ex={vex} rect={viewing.rect} onClose={() => view(null)} />
+  return (
+    <>
+      {ex && <InspectorBody key={ex.id} ex={ex} />}
+      {note && (host ? createPortal(note, host) : note)}
+    </>
+  )
 }
 
 function InspectorBody({ ex }: { ex: Excerpt }) {

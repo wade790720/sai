@@ -49,12 +49,12 @@ function readSelection(): Selected | null {
 /**
  * Highlighting inside the V4 conversation: select → Highlight → sticky note;
  * saved highlights drawn as amber marks with a margin pin; hover shows the
- * note, click opens the inspector; "Open at source" scrolls here and flashes.
+ * note, click opens it as a sticky note at the mark; "Open at source" scrolls here and flashes.
  */
 export function useChatHighlights(rootRef: RefObject<HTMLDivElement | null>, threadId: string | null, messages: StreamMessage[], threadTitle?: string) {
   const { t } = useTranslation('saiHighlight')
   const store = useHighlights()
-  const { items, focus, clearFocus, inspect, landed } = store
+  const { items, focus, clearFocus, view, viewing, landed } = store
   const [pending, setPending] = useState<Selected | null>(null)
   const [editing, setEditing] = useState(false)
   const [peek, setPeek] = useState<{ id: string; rect: DOMRect } | null>(null)
@@ -90,6 +90,8 @@ export function useChatHighlights(rootRef: RefObject<HTMLDivElement | null>, thr
     flashTimers.current.forEach((id) => window.clearTimeout(id))
     window.clearTimeout(closeTimer.current)
   }, [])
+  // Leaving the conversation view closes a note that floats over it.
+  useEffect(() => () => view(null), [view])
 
   // Another conversation: nothing selected or open from the previous one survives.
   const [shownThread, setShownThread] = useState(threadId)
@@ -154,13 +156,16 @@ export function useChatHighlights(rootRef: RefObject<HTMLDivElement | null>, thr
       if (fromLayer(e)) return
       const hit = hitTest(e.clientX, e.clientY)
       rootRef.current?.classList.toggle('is-over-mark', Boolean(hit))
-      if (hit && !editing) showPeek(hit.id, hit.rect)
+      if (hit && !editing && !viewing) showPeek(hit.id, hit.rect)
       else if (peek) dropPeek()
     },
     onClick: (e: React.MouseEvent) => {
       if (fromLayer(e) || !window.getSelection()?.isCollapsed) return
       const hit = hitTest(e.clientX, e.clientY)
-      if (hit) inspect(hit.id)
+      if (hit) {
+        setPeek(null)
+        view({ id: hit.id, rect: hit.rect })
+      }
     },
     onScroll: () => {
       if (pending && !editing) setPending(null)
@@ -190,14 +195,17 @@ export function useChatHighlights(rootRef: RefObject<HTMLDivElement | null>, thr
             onMouseLeave={dropPeek}
             onFocus={(ev) => showPeek(ex.id, ev.currentTarget.getBoundingClientRect())}
             onBlur={dropPeek}
-            onClick={() => inspect(ex.id)}
+            onClick={(ev) => {
+              setPeek(null)
+              view({ id: ex.id, rect: ev.currentTarget.getBoundingClientRect() })
+            }}
           />
         ))}
       </div>
     )
   }
 
-  const peekEx = peek && !editing ? items.find((e) => e.id === peek.id) : undefined
+  const peekEx = peek && !editing && !viewing ? items.find((e) => e.id === peek.id) : undefined
   const tooLong = (pending?.quote.length ?? 0) > QUOTE_MAX
   // Portal to the page root: position:fixed inside a transformed ancestor would be trapped.
   const host = typeof document === 'undefined' ? null : document.querySelector('.sn-root')
@@ -229,7 +237,7 @@ export function useChatHighlights(rootRef: RefObject<HTMLDivElement | null>, thr
         />
       )}
       {peekEx && peek && (
-        <StickyPeek key={peekEx.id} ex={peekEx} rect={peek.rect} onEnter={keepPeek} onLeave={dropPeek} onOpen={() => { setPeek(null); inspect(peekEx.id) }} />
+        <StickyPeek key={peekEx.id} ex={peekEx} rect={peek.rect} onEnter={keepPeek} onLeave={dropPeek} onOpen={() => { setPeek(null); view({ id: peekEx.id, rect: peek.rect }) }} />
       )}
     </>
   )

@@ -48,7 +48,7 @@ async function askAndHighlight(page: Page) {
   await page.getByRole('button', { name: 'Highlight', exact: true }).click()
   const sticky = page.getByRole('dialog', { name: 'New highlight' })
   await sticky.getByRole('textbox', { name: 'Your note' }).fill(`e2e note on ${quote}`)
-  await sticky.getByRole('button', { name: 'Save highlight' }).click()
+  await sticky.getByRole('button', { name: 'Save to Knowledge' }).click()
   await expect(page.getByRole('status').filter({ hasText: '+1 highlight' })).toBeVisible({ timeout: 10_000 })
   return quote
 }
@@ -63,10 +63,14 @@ test('a highlight saved from a reply is drawn again after reload', async ({ page
   await expect(pin).toBeVisible({ timeout: 15_000 })
   expect(await page.evaluate(() => CSS.highlights.get('sai-hl')?.size ?? 0)).toBeGreaterThan(0)
 
-  // The pin opens the inspector with the person's note.
+  // The pin opens the highlight as a sticky note at the pin, with the person's note; Esc closes it.
   await pin.click()
-  const inspector = page.getByRole('complementary', { name: 'Your highlight' })
-  await expect(inspector.getByRole('textbox')).toHaveValue(`e2e note on ${quote}`)
+  const note = page.getByRole('dialog', { name: 'Your highlight' })
+  await expect(note.getByRole('textbox')).toHaveValue(`e2e note on ${quote}`)
+  await expect(note.getByRole('button', { name: 'Close' })).toBeFocused()
+  await page.keyboard.press('Escape')
+  await expect(note).toBeHidden()
+  await expect(pin).toBeFocused()
 })
 
 // Counts metadata.excerpts_used (what recall put into the prompt), so it holds
