@@ -16,6 +16,7 @@
 | H | Frontier | 延到 M6 之後；正式版先不顯示 | 現在無 | — | 同意／修改／不同意 |
 | I | 回覆串流 | M1 不做，沿用等待階段；之後覺得慢再開 | 之後要新契約 | — | 同意／修改／不同意 |
 | J | 前端測試工具 | 新增 dev 套件 vitest＋@playwright/test | `ui/package.json` | M1 前 | 同意／修改／不同意 |
+| N1–N5 | M6b 成長迴圈（2026-10-24 新增） | N1 唯讀清單 API；N2 回覆「有用／沒用」；N3 Skill＝已確認的 Procedure；N4 覆盤→Case 只能你按鈕觸發（改 ADR-065）；N5 手動 Self Review 按鈕 | N1 SPEC 讀取路由；N4 新 ADR | M6b 前 | 同意／修改／不同意 |
 
 **另外三件事要你決定：**
 

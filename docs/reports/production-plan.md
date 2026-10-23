@@ -219,6 +219,23 @@
 - **建議：** 加 dev 套件 `vitest`（單元：client 介面、錨點邏輯）與 `@playwright/test`（M1、M2 各一條 E2E，跑隔離 runtime）。不加 testing-library，元件測試先不做。
 - **影響：** `ui/package.json` 新增兩個 devDependency。無 SPEC 變更。
 
+
+### N. M6b 成長迴圈（2026-10-24 新增，待批准）
+
+- **問題：** M6a 盤點發現，Outcome → Case → Pattern → Skill 這條路在 UI 上走不通：
+  - 沒有列出 Case／Pattern／Procedure 的 API（確認／拒絕的 API 有，但拿不到 id）；
+  - 介面上沒有地方記錄回覆的 Outcome，所以 Case 永遠不會產生；
+  - 沒有 Skill 物件；
+  - 覆盤不能變成 Case（ADR-065 明定禁止）；
+  - Self Review 只能手動 POST。
+- **建議（五小項，可分開回答）：**
+  - **N1 唯讀清單 API：** `GET /v1/memory?kind=CASE|PATTERN|PROCEDURE&status=`（workspace 範圍、唯讀），讓成長頁能接上既有的確認／拒絕。只加讀取，不改語意。
+  - **N2 回覆的「有用／沒用」：** 用既有的 `POST /v1/runs/{id}/outcome`。這也是北極星指標「被用在決定上」的訊號（§6）。既有的學習規則照常運作（Outcome → Case 由現行信任門檻決定）。
+  - **N3 Skill ＝ 已確認的 Procedure：** 不新建物件。確認的 Pattern → Sai 從相關 Case 提出 Procedure 候選（既有 `POST /v1/memory/procedure`）→ 你確認後在首頁顯示為 Skill。Sai 不會自己確認。
+  - **N4 覆盤 → Case：只能由你按鈕觸發。** 在覆盤的「學到的事」旁加「當成一個 Case」；建立 OBSERVED 的 CASE 候選，origin DAILY_REVIEW，獨立性以日期為單位；永不自動。這會修改 ADR-065 第 (2) 點，需要新 ADR。
+  - **N5 Self Review：** 成長頁加一個「請 Sai 檢討最近的表現」按鈕（既有 `POST /v1/reviews`），不自動、不排程。
+- **影響：** N1 加一條 SPEC 讀取路由；N4 需 ADR 並修改 ADR-065；其餘沿用既有契約。全部不碰程式碼、設定或權限（憲章 §8）。
+
 ---
 
 ## 4. 模組與介面設計草案
