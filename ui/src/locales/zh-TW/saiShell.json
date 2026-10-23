@@ -34,7 +34,9 @@
     "experience": "經驗",
     "projects": "專案",
     "skills": "技能",
-    "chats": "對話"
+    "chats": "對話",
+    "highlights_one": "你的重點 · {{count}}",
+    "highlights_other": "你的重點 · {{count}}"
   },
   "what": {
     "knowledge": "你記下並歸檔的東西，每一筆都能追回你在哪裡學到。",

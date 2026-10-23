@@ -11,7 +11,9 @@
     "delete": "刪除",
     "deleteAsk": "要刪除這個對話嗎？",
     "cancel": "取消",
-    "deleted": "已刪除對話"
+    "deleted": "已刪除對話",
+    "deletedKeepsHighlights_one": "已刪除對話。其中 {{count}} 個重點仍保留，標為「來源已刪」。",
+    "deletedKeepsHighlights_other": "已刪除對話。其中 {{count}} 個重點仍保留，標為「來源已刪」。"
   },
   "group": {
     "today": "今天",
@@ -53,7 +55,9 @@
     "couldNotOpen": "打不開",
     "untitledNote": "未命名筆記",
     "detail": "詳細",
-    "hideDetail": "收起詳細"
+    "hideDetail": "收起詳細",
+    "highlights_one": "用了你 {{count}} 個重點",
+    "highlights_other": "用了你 {{count}} 個重點"
   },
   "error": {
     "unreachable": "現在連不上 Sai。"

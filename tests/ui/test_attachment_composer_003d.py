@@ -47,7 +47,7 @@ def test_locale_parity_for_attachments_and_citations():
 def test_every_static_key_used_by_the_code_exists():
     keys = _flat(_home("zh-TW"))
     used: set[str] = set()
-    for f in [*ATT.glob("*.tsx"), HOME / "ConversationComposer.tsx", HOME / "CitationMark.tsx", HOME / "SaiHome.tsx"]:
+    for f in [*ATT.glob("*.tsx"), HOME / "ConversationComposer.tsx", HOME / "CitationMark.tsx", HOME / "SaiHome.tsx", HOME / "useConversation.ts"]:
         used |= set(re.findall(r"t\(\s*'((?:attachments|citation)\.[A-Za-z_.]+)'", _src(f)))
     assert used, "no keys found — the scan is broken"
     assert used <= keys, sorted(used - keys)
@@ -95,13 +95,13 @@ def test_paste_takes_files_only():
     comp = _src(HOME / "ConversationComposer.tsx")
     body = comp[comp.index("const onPaste"):comp.index("const dropHandlers")]
     # text paste falls through: preventDefault only after the no-files return
-    assert body.index("if (!att || !files.length) return") < body.index("e.preventDefault()")
+    assert body.index("if (!att || disabled || !files.length) return") < body.index("e.preventDefault()")
 
 
 def test_send_gating_and_double_submit_guard():
     comp = _src(HOME / "ConversationComposer.tsx")
     assert "!att?.busy" in comp and "att?.ids.length" in comp
-    home = _src(HOME / "SaiHome.tsx")
+    home = _src(HOME / "useConversation.ts") + _src(HOME / "SaiHome.tsx")  # V4-M1: logic moved into the hook
     assert "inFlight.current) return" in home and "inFlight.current = false" in home
     # ambiguous failures reconcile; they never call runtimeChat again by themselves
     catch = home[home.index("} catch (err) {"):home.index("inFlight.current = false")]
@@ -147,7 +147,7 @@ def test_reattach_hides_only_when_the_runtime_says_gone():
 
 def test_reconcile_uses_the_runtime_turn_not_text_matching():
     # RUNTIME-DURABILITY-001: the send's own client_turn_id decides, not "same text, recent"
-    home = _src(HOME / "SaiHome.tsx")
+    home = _src(HOME / "useConversation.ts") + _src(HOME / "SaiHome.tsx")  # V4-M1: logic moved into the hook
     body = home[home.index("const reconcile = useCallback"):home.index("reconcileRef.current = () => void reconcile()")]
     assert "runtimeTurn(sent.key, sent.threadId)" in body and "m.content === sent.text" not in body
     assert "client_turn_id: sent.key" in home and "pendingSend(lastSend.current" in home

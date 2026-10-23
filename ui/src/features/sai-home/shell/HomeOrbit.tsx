@@ -3,12 +3,13 @@ import { useTranslation } from 'react-i18next'
 import type { TFunction } from 'i18next'
 import { SaiCore } from '../../home/SaiCore'
 import type { SaiCoreState } from '../../home/coreStateParams'
+import { useHighlights } from '../highlight/HighlightStore'
 import { PALETTES, readTheme, writeTheme, type Theme } from './orbitTheme'
 import { RecentActivity } from './RecentActivity'
 import { useHomeLive, type HomeLive, type PartId } from './useHomeLive'
 import { ViewPanel } from './ViewPanel'
 
-interface Item { id: string; label: string; count: number; leaves: string[]; open?: 'chat' }
+interface Item { id: string; label: string; count: number; leaves: string[]; open?: 'chat'; /** the person's highlights: amber */ hl?: boolean }
 export interface Cluster { id: PartId; label: string; total: number; items: Item[] }
 
 const ORDER: PartId[] = ['knowledge', 'sources', 'memory', 'experience', 'projects', 'skills']
@@ -16,6 +17,8 @@ const KNOWLEDGE_KINDS = ['CONCEPT', 'CLAIM', 'RELATION', 'EVIDENCE']
 const MEMORY_CATEGORIES = ['PROFILE', 'PREFERENCE', 'VALUE', 'GOAL', 'INTEREST', 'CONSTRAINT', 'LANGUAGE']
 const R1 = 190, R2 = 305, R3 = 520, SECTOR = (52 * Math.PI) / 180, COLS = 5, DOT = 7.5, MAX_DOTS = 40
 const WIDE = 1100
+/** Amber: the person's highlights, the same color everywhere on the page. */
+const HL = '#e8c26a'
 
 const polar = (r: number, a: number) => ({ x: r * Math.cos(a), y: r * Math.sin(a) })
 const clusterAngle = (i: number) => -Math.PI / 2 + (i * Math.PI) / 3
@@ -32,7 +35,7 @@ const curve = (r1: number, a1: number, r2: number, a2: number) => {
 const depth = (n: number) => 14 + Math.ceil(Math.min(n, MAX_DOTS) / COLS) * DOT
 
 /** Real data only. Experience and Skills have no backend yet, so they stay empty. */
-function buildClusters(live: HomeLive, t: TFunction): Cluster[] {
+function buildClusters(live: HomeLive, highlights: string[], t: TFunction): Cluster[] {
   const title = (c: { display_title?: string; title: string }) => c.display_title || c.title
   const knowledge = KNOWLEDGE_KINDS.map((kind) => {
     const of = live.knowledge.filter((c) => c.kind === kind)
@@ -44,7 +47,8 @@ function buildClusters(live: HomeLive, t: TFunction): Cluster[] {
   }).filter((i) => i.count > 0)
   const projects = live.selfItems.filter((s) => s.category === 'PROJECT').map((s) => ({ id: `p-${s.id}`, label: s.title, count: 0, leaves: [] }))
   const items: Record<PartId, Item[]> = {
-    knowledge,
+    // Always shown, even at 0: highlights are not Knowledge objects (ADR-064), so they are not in the total.
+    knowledge: [{ id: 'k-highlights', label: t('parts.highlights', { count: highlights.length }), count: highlights.length, leaves: highlights.slice(0, 6).map((q) => (q.length > 40 ? `${q.slice(0, 39)}…` : q)), hl: true }, ...knowledge],
     sources: [{ id: 'src-chats', label: t('parts.chats'), count: live.threads.length, leaves: [], open: 'chat' }],
     memory,
     experience: [],
@@ -73,6 +77,8 @@ export function HomeOrbit({ coreState, attentive, onOpenChat, onOpenKnowledge }:
 }) {
   const { t } = useTranslation('saiShell')
   const live = useHomeLive()
+  const { items: highlightItems } = useHighlights()
+  const highlightQuotes = useMemo(() => highlightItems.map((e) => e.quote), [highlightItems])
   const [size, setSize] = useState({ w: window.innerWidth, h: window.innerHeight })
   const [panelOpen, setPanelOpen] = useState(() => window.innerWidth >= WIDE)
   // The orb stays on the window's center line; an open panel makes it smaller, not shifted.
@@ -87,7 +93,8 @@ export function HomeOrbit({ coreState, attentive, onOpenChat, onOpenKnowledge }:
   const drag = useRef<{ sx: number; sy: number; ox: number; oy: number; moved: boolean } | null>(null)
   const suppress = useRef(false)
   const pal = PALETTES[theme]
-  const clusters = useMemo(() => buildClusters(live, t), [live, t])
+  const clusters = useMemo(() => buildClusters(live, highlightQuotes, t), [live, highlightQuotes, t])
+  const colorOf = (p: Placed) => (p.item?.hl ? HL : pal[p.cluster.id])
   const flowing = coreState !== 'idle'
 
   const setTheme = (next: Theme) => { setThemeState(next); writeTheme(next) }
@@ -231,12 +238,12 @@ export function HomeOrbit({ coreState, attentive, onOpenChat, onOpenKnowledge }:
               {placed.map((p) => {
                 const parent = p.kind === 'item' ? byId.get(p.cluster.id) : p.kind === 'leaf' ? byId.get(p.item!.id) : null
                 const d = !parent ? curve(96, p.a, p.r - 24, p.a) : p.kind === 'leaf' ? curve(R3 - 46, parent.a, R3, p.a) : curve(parent.r + 24, parent.a, p.r, p.a)
-                return <path key={`e-${p.id}`} d={d} className={`sn-edge e-${p.kind} ${dim(p.cluster) ? 'dim' : ''}`} style={{ ['--c' as string]: pal[p.cluster.id] }} />
+                return <path key={`e-${p.id}`} d={d} className={`sn-edge e-${p.kind} ${dim(p.cluster) ? 'dim' : ''}`} style={{ ['--c' as string]: colorOf(p) }} />
               })}
             </g>
 
             {placed.filter((p) => p.kind === 'item' && p.item!.count > 0).map((p) => (
-              <path key={`d-${p.id}`} d={dots(p)} className={`sn-dots ${dim(p.cluster) ? 'dim' : ''}`} style={{ ['--c' as string]: pal[p.cluster.id] }} />
+              <path key={`d-${p.id}`} d={dots(p)} className={`sn-dots ${dim(p.cluster) ? 'dim' : ''}`} style={{ ['--c' as string]: colorOf(p) }} />
             ))}
 
             {/* Each pulse is one event that just appeared in Recent activity. */}
@@ -261,9 +268,10 @@ export function HomeOrbit({ coreState, attentive, onOpenChat, onOpenKnowledge }:
               return (
                 <g key={p.id} transform={`translate(${p.x},${p.y})`}
                   className={`sn-node k-${p.kind} ${dim(p.cluster) ? 'dim' : ''} ${selected === p.id ? 'sel' : ''} ${p.kind === 'cluster' && !p.cluster.total ? 'empty' : ''}`}
-                  style={{ ['--c' as string]: pal[p.cluster.id], ['--d' as string]: `${p.kind === 'cluster' ? idx * 40 : 240 + (idx % 30) * 18}ms` }}
+                  style={{ ['--c' as string]: colorOf(p), ['--d' as string]: `${p.kind === 'cluster' ? idx * 40 : 240 + (idx % 30) * 18}ms` }}
                   tabIndex={actionable ? 0 : undefined} role={actionable ? 'button' : undefined}
-                  aria-label={actionable ? `${p.label} · ${p.kind === 'cluster' ? p.cluster.total : p.item!.count}` : undefined}
+                  // The highlights label already carries its count.
+                  aria-label={actionable ? (p.item?.hl ? p.label : `${p.label} · ${p.kind === 'cluster' ? p.cluster.total : p.item!.count}`) : undefined}
                   onClick={(e) => { e.stopPropagation(); click(p) }}
                   onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); click(p) } }}
                   onPointerEnter={(e) => setHover({ id: p.id, sx: e.clientX, sy: e.clientY })}

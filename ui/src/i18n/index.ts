@@ -11,6 +11,7 @@ import enBoard from '../locales/en/board.json'
 import enSaiShell from '../locales/en/saiShell.json'
 import enSaiChat from '../locales/en/saiChat.json'
 import enSaiSetup from '../locales/en/saiSetup.json'
+import enSaiHighlight from '../locales/en/saiHighlight.json'
 
 import zhCommon from '../locales/zh-TW/common.json'
 import zhKnowledge from '../locales/zh-TW/knowledge.json'
@@ -22,6 +23,7 @@ import zhBoard from '../locales/zh-TW/board.json'
 import zhSaiShell from '../locales/zh-TW/saiShell.json'
 import zhSaiChat from '../locales/zh-TW/saiChat.json'
 import zhSaiSetup from '../locales/zh-TW/saiSetup.json'
+import zhSaiHighlight from '../locales/zh-TW/saiHighlight.json'
 
 import {
   DEFAULT_LOCALE,
@@ -44,6 +46,7 @@ export const i18nNamespaces = [
   'saiShell',
   'saiChat',
   'saiSetup',
+  'saiHighlight',
 ] as const
 
 const resources = {
@@ -58,6 +61,7 @@ const resources = {
     saiShell: enSaiShell,
     saiChat: enSaiChat,
     saiSetup: enSaiSetup,
+    saiHighlight: enSaiHighlight,
   },
   'zh-TW': {
     common: zhCommon,
@@ -70,6 +74,7 @@ const resources = {
     saiShell: zhSaiShell,
     saiChat: zhSaiChat,
     saiSetup: zhSaiSetup,
+    saiHighlight: zhSaiHighlight,
   },
 }
 

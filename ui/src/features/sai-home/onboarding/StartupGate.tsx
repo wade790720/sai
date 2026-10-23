@@ -1,6 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { runtimeStatus } from '../../../lib/runtimeApi'
+import { SaiCore } from '../../home/SaiCore'
 import '../settings/sai-setup.css'
 
 type GateState = 'checking' | 'starting' | 'failed' | 'ready'
@@ -29,7 +30,7 @@ export function StartupGate({ children }: { children: ReactNode }) {
   if (state === 'checking') return null
   return (
     <div className="sn-set-startup" role={state === 'failed' ? 'alert' : 'status'}>
-      <span className={`sn-set-orb is-${state}`} aria-hidden />
+      <SaiCore state={state === 'starting' ? 'reasoning' : 'idle'} className={`sn-set-core is-${state}`} />
       {state === 'starting' ? <p>{t('startup.starting')}</p> : (
         <>
           <h1>{t('startup.cantStart')}</h1>

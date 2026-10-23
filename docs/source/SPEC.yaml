@@ -2177,7 +2177,7 @@ research_evidence:
 
 # SAI-V4-PRODUCTION-M2 — the person's highlights (ADR-064, decisions A + B)
 excerpt:
-  status: approved (implementation in progress)
+  status: implemented
   source_task: SAI-V4-PRODUCTION-M2
   decision: ADR-064
   module: sai/runtime/excerpts.py (ExcerptStore); HTTP in sai/runtime/server.py; recall in sai/runtime/context.py

@@ -1,0 +1,139 @@
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useTranslation } from 'react-i18next'
+import {
+  RuntimeHttpError,
+  runtimeDeleteHighlight,
+  runtimeHighlights,
+  runtimeUniverse,
+  runtimeUpdateHighlight,
+  type Excerpt,
+} from '../../../lib/runtimeApi'
+import { useToast } from '../shell/Toast'
+import { Flight, type FlightState } from './Flight'
+
+export interface ConceptOption { id: string; label: string }
+export interface SourceRef { thread_id: string; message_id: string; excerpt_id?: string }
+/** A request to bring one message (and one mark in it) into view; `seq` makes a repeat count. */
+export interface HighlightFocus { messageId: string; excerptId?: string; seq: number }
+type Patch = Omit<Parameters<typeof runtimeUpdateHighlight>[1], 'expected_revision'>
+
+interface HighlightStore {
+  items: Excerpt[]
+  loaded: boolean
+  concepts: ConceptOption[]
+  refresh: () => Promise<void>
+  /** A highlight was just saved: show it, fly it to the Knowledge dock icon, then say +1. */
+  landed: (ex: Excerpt, from: DOMRect | null) => void
+  patch: (ex: Excerpt, patch: Patch) => Promise<boolean>
+  remove: (ex: Excerpt) => Promise<boolean>
+  inspecting: string | null
+  inspect: (id: string | null) => void
+  focus: HighlightFocus | null
+  clearFocus: () => void
+  openSource: (src: SourceRef) => void
+}
+
+const Ctx = createContext<HighlightStore | null>(null)
+
+// shortcut: loads up to 500 highlights in one call; page through when a person keeps more.
+const LIMIT = 500
+
+/**
+ * The person's highlights for the whole V4 page: the chat marks, the
+ * inspector, the recall line and the orbit count all read this one list.
+ */
+export function HighlightProvider({ children, openThread }: { children: ReactNode; openThread: (threadId: string) => Promise<boolean> }) {
+  const { t } = useTranslation('saiHighlight')
+  const toast = useToast()
+  const [items, setItems] = useState<Excerpt[]>([])
+  const [loaded, setLoaded] = useState(false)
+  const [concepts, setConcepts] = useState<ConceptOption[]>([])
+  const [inspecting, setInspecting] = useState<string | null>(null)
+  const [focus, setFocus] = useState<HighlightFocus | null>(null)
+  const [flight, setFlight] = useState<FlightState | null>(null)
+  // The page hands a new function every render; the store's own functions stay stable.
+  const openThreadRef = useRef(openThread)
+  useEffect(() => { openThreadRef.current = openThread })
+
+  // Unreachable is already said by the page; marks simply do not draw.
+  const refresh = useCallback(
+    () => runtimeHighlights({ limit: LIMIT }).then(setItems, () => undefined).finally(() => setLoaded(true)),
+    [],
+  )
+
+  useEffect(() => {
+    void refresh()
+    void runtimeUniverse()
+      .then((u) => setConcepts(
+        u.candidates
+          .filter((c) => c.kind === 'CONCEPT' && c.status !== 'REJECTED' && c.governable !== false)
+          .map((c) => ({ id: c.id, label: c.display_title || c.title })),
+      ))
+      .catch(() => undefined)
+  }, [refresh])
+
+  const landed = useCallback((ex: Excerpt, from: DOMRect | null) => {
+    setItems((xs) => [ex, ...xs.filter((x) => x.id !== ex.id)])
+    const target = document.querySelector('.sn-dock [data-dock="knowledge"]')?.getBoundingClientRect()
+    const still = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+    if (still || !from || !target) toast(t('landed'))
+    else setFlight({ id: ex.id, quote: ex.quote, from, to: { x: target.left + target.width / 2, y: target.top + target.height / 2 } })
+  }, [toast, t])
+
+  // A refused write never loses the person's view silently: re-read, then say why.
+  const failed = useCallback((err: unknown) => {
+    const status = err instanceof RuntimeHttpError ? err.status : 0
+    if (status === 409 || status === 404) void refresh()
+    toast(t(status === 409 ? 'error.conflict' : status === 404 ? 'error.gone' : 'error.save'))
+  }, [refresh, toast, t])
+
+  const patch = useCallback(async (ex: Excerpt, body: Patch) => {
+    try {
+      const next = await runtimeUpdateHighlight(ex.id, { expected_revision: ex.revision, ...body })
+      setItems((xs) => xs.map((x) => (x.id === next.id ? next : x)))
+      return true
+    } catch (err) {
+      failed(err)
+      return false
+    }
+  }, [failed])
+
+  const remove = useCallback(async (ex: Excerpt) => {
+    try {
+      await runtimeDeleteHighlight(ex.id, ex.revision)
+      setItems((xs) => xs.filter((x) => x.id !== ex.id))
+      setInspecting((id) => (id === ex.id ? null : id))
+      toast(t('deleted'))
+      return true
+    } catch (err) {
+      failed(err)
+      return false
+    }
+  }, [failed, toast, t])
+
+  const openSource = useCallback((src: SourceRef) => {
+    void openThreadRef.current(src.thread_id).then((ok) => {
+      if (ok) setFocus((f) => ({ messageId: src.message_id, excerptId: src.excerpt_id, seq: (f?.seq ?? 0) + 1 }))
+    })
+  }, [])
+  const clearFocus = useCallback(() => setFocus(null), [])
+
+  const value = useMemo<HighlightStore>(() => ({
+    items, loaded, concepts, refresh, landed, patch, remove, inspecting, inspect: setInspecting,
+    focus, clearFocus, openSource,
+  }), [items, loaded, concepts, refresh, landed, patch, remove, inspecting, focus, clearFocus, openSource])
+
+  return (
+    <Ctx.Provider value={value}>
+      {children}
+      {flight && <Flight key={flight.id} f={flight} onDone={() => { setFlight(null); toast(t('landed')) }} />}
+    </Ctx.Provider>
+  )
+}
+
+// eslint-disable-next-line react-refresh/only-export-components
+export function useHighlights(): HighlightStore {
+  const store = useContext(Ctx)
+  if (!store) throw new Error('useHighlights needs HighlightProvider')
+  return store
+}

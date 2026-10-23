@@ -4,18 +4,37 @@ import { useTranslation } from 'react-i18next'
 import type { Citation, ReadSourceSummary } from '../../../lib/runtimeApi'
 import { WhyPanel } from '../../home/WhyPanel'
 import type { StreamMessage } from '../../home/types'
+import { useHighlights } from '../highlight/HighlightStore'
 
 /** Workspace Knowledge citations, one per note. A link Sai read this turn
- *  (`read_now`) or an attached file (`attachment`) is not one of the user's notes. */
+ *  (`read_now`), an attached file (`attachment`) or a highlight (`excerpt`) is not one of the user's notes. */
 function knowledgeNotes(citations: readonly Citation[]): Citation[] {
   const seen = new Set<string>()
   return citations.filter((c) => {
-    if (c.read_now || c.attachment) return false
+    if (c.read_now || c.attachment || c.excerpt) return false
     const key = c.source_id || c.object_id || c.title
     if (seen.has(key)) return false
     seen.add(key)
     return true
   })
+}
+
+type Recalled = { excerpt_id: string; thread_id?: string | null; message_id?: string | null; snippet?: string | null }
+
+/** The person's highlights this turn used (SPEC excerpt.recall), one per highlight.
+ *  `excerpts_used` lists every highlight recall put into the prompt, whether or
+ *  not the model wrote an [S#] for it; excerpt citations fill in the quote. */
+function recalledHighlights(used: unknown, citations: readonly Citation[]): Recalled[] {
+  const seen = new Set<string>()
+  const rows: Recalled[] = []
+  const add = (r: Recalled) => {
+    if (!r.excerpt_id || seen.has(r.excerpt_id)) return
+    seen.add(r.excerpt_id)
+    rows.push(r)
+  }
+  if (Array.isArray(used)) for (const u of used as Recalled[]) add({ ...u, snippet: citations.find((c) => c.excerpt_id === u.excerpt_id)?.snippet })
+  for (const c of citations) if (c.excerpt && c.excerpt_id) add({ excerpt_id: c.excerpt_id, thread_id: c.thread_id, message_id: c.message_id, snippet: c.snippet || c.title })
+  return rows
 }
 
 /**
@@ -25,16 +44,54 @@ function knowledgeNotes(citations: readonly Citation[]): Citation[] {
  */
 export function UsedLine({ message }: { message: StreamMessage }) {
   const { t } = useTranslation('saiChat')
-  const [open, setOpen] = useState<'notes' | 'web' | null>(null)
+  const { items, inspect, openSource } = useHighlights()
+  const [open, setOpen] = useState<'highlights' | 'notes' | 'web' | null>(null)
   const [whyOpen, setWhyOpen] = useState(false)
-  const notes = knowledgeNotes(Array.isArray(message.metadata?.citations) ? message.metadata.citations : [])
+  const citations = Array.isArray(message.metadata?.citations) ? message.metadata.citations : []
+  const notes = knowledgeNotes(citations)
+  const highlights = recalledHighlights(message.metadata?.excerpts_used, citations)
   const reads = Array.isArray(message.metadata?.read_sources) ? (message.metadata.read_sources as ReadSourceSummary[]) : []
   const readOk = reads.filter((r) => r.status !== 'FAILED').length
-  if (!notes.length && !reads.length && !message.run_id) return null
-  const toggle = (which: 'notes' | 'web') => setOpen((v) => (v === which ? null : which))
+  if (!highlights.length && !notes.length && !reads.length && !message.run_id) return null
+  const toggle = (which: 'highlights' | 'notes' | 'web') => setOpen((v) => (v === which ? null : which))
 
   return (
     <div className="sn-chat-used">
+      {/* Amber and first: the person's own highlights are the most prominent thing (plan §1). */}
+      {highlights.length > 0 && (
+        <div className="sn-chat-used-row">
+          <button type="button" className="sn-chat-used-toggle is-hl" aria-expanded={open === 'highlights'} onClick={() => toggle('highlights')}>
+            <i aria-hidden />
+            {t('used.highlights', { count: highlights.length })}
+          </button>
+          {open === 'highlights' && (
+            <ul className="sn-chat-used-list is-hl">
+              {highlights.map((c) => {
+                const quote = c.snippet || items.find((e) => e.id === c.excerpt_id)?.quote || ''
+                return (
+                <li key={c.excerpt_id}>
+                  {c.thread_id && c.message_id ? (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        // A deleted source cannot be opened; the highlight itself still can.
+                        const ex = items.find((e) => e.id === c.excerpt_id)
+                        if (ex?.source_state === 'SOURCE_DELETED') inspect(ex.id)
+                        else openSource({ thread_id: c.thread_id!, message_id: c.message_id!, excerpt_id: c.excerpt_id })
+                      }}
+                    >
+                      “{quote}”
+                    </button>
+                  ) : (
+                    `“${quote}”`
+                  )}
+                </li>
+                )
+              })}
+            </ul>
+          )}
+        </div>
+      )}
       {notes.length > 0 && (
         <div className="sn-chat-used-row">
           <button type="button" className="sn-chat-used-toggle" aria-expanded={open === 'notes'} onClick={() => toggle('notes')}>

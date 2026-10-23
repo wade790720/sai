@@ -1,0 +1,68 @@
+{
+  "landed": "+1 個重點",
+  "deleted": "已刪除重點",
+  "button": {
+    "highlight": "畫重點",
+    "tooLong": "太長，無法畫重點"
+  },
+  "editor": {
+    "label": "新重點",
+    "title": "畫重點",
+    "note": "你的筆記",
+    "notePlaceholder": "用你自己的話寫下想法…",
+    "intent": "為什麼重要",
+    "cancel": "取消",
+    "save": "存成重點",
+    "saving": "儲存中…"
+  },
+  "intent": {
+    "INSIGHT": "洞見",
+    "DISAGREE": "不同意",
+    "QUESTION": "疑問",
+    "APPLY": "應用"
+  },
+  "links": {
+    "kind": "Sai 的建議，不是你的筆記 · 可能與你之前的重點有關",
+    "remove": "不相關",
+    "unknown": "之前的一個重點"
+  },
+  "filing": {
+    "label": "歸檔到",
+    "unfiled": "未歸檔",
+    "suggested": "{{label}} · Sai 的建議",
+    "saiNote": "這是 Sai 的建議。不對就改掉。",
+    "unknown": "某個概念"
+  },
+  "peek": {
+    "noNote": "沒有筆記。",
+    "filed": "歸檔在 {{label}}",
+    "open": "打開"
+  },
+  "pin": {
+    "label": "你的重點：{{quote}}"
+  },
+  "inspector": {
+    "label": "你的重點",
+    "kind": "你的重點",
+    "close": "關閉",
+    "note": "你的筆記",
+    "saveNote": "儲存筆記",
+    "source": "來源",
+    "fromYou": "這段對話中你的訊息",
+    "fromSai": "這段對話中 Sai 的回覆",
+    "sourceDeleted": "來源已刪除。你的重點仍保留。",
+    "openSource": "回到原處",
+    "deleteHighlight": "刪除重點",
+    "deleteAsk": "要刪除這個重點嗎？刪除後無法復原。",
+    "delete": "刪除"
+  },
+  "error": {
+    "save": "無法儲存。現在連不上 Sai。",
+    "refused": "Sai 無法儲存這段選取。請在同一則訊息內選取一般文字。",
+    "conflict": "這個重點在別處被改過。現在顯示的是最新版本。",
+    "gone": "這個重點已經不存在。"
+  },
+  "search": {
+    "group": "重點"
+  }
+}

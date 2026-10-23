@@ -1,0 +1,68 @@
+{
+  "landed": "+1 highlight",
+  "deleted": "Highlight deleted",
+  "button": {
+    "highlight": "Highlight",
+    "tooLong": "Too long to highlight"
+  },
+  "editor": {
+    "label": "New highlight",
+    "title": "Highlight",
+    "note": "Your note",
+    "notePlaceholder": "Your thought, in your own words…",
+    "intent": "Why it matters",
+    "cancel": "Cancel",
+    "save": "Save highlight",
+    "saving": "Saving…"
+  },
+  "intent": {
+    "INSIGHT": "Insight",
+    "DISAGREE": "Disagree",
+    "QUESTION": "Question",
+    "APPLY": "Apply"
+  },
+  "links": {
+    "kind": "Sai's suggestion, not your note · may relate to your earlier highlight",
+    "remove": "Not related",
+    "unknown": "An earlier highlight"
+  },
+  "filing": {
+    "label": "File under",
+    "unfiled": "Unfiled",
+    "suggested": "{{label}} · Sai's suggestion",
+    "saiNote": "Sai suggested this. Change it if it is wrong.",
+    "unknown": "A concept"
+  },
+  "peek": {
+    "noNote": "No note.",
+    "filed": "Filed under {{label}}",
+    "open": "Open"
+  },
+  "pin": {
+    "label": "Your highlight: {{quote}}"
+  },
+  "inspector": {
+    "label": "Your highlight",
+    "kind": "Your highlight",
+    "close": "Close",
+    "note": "Your note",
+    "saveNote": "Save note",
+    "source": "Source",
+    "fromYou": "Your message in this conversation",
+    "fromSai": "Sai's reply in this conversation",
+    "sourceDeleted": "Source deleted. Your highlight stays.",
+    "openSource": "Open at source",
+    "deleteHighlight": "Delete highlight",
+    "deleteAsk": "Delete this highlight? This cannot be undone.",
+    "delete": "Delete"
+  },
+  "error": {
+    "save": "Could not save. Sai can't be reached right now.",
+    "refused": "Sai could not save this selection. Select plain text inside one message.",
+    "conflict": "This highlight changed in another place. The latest version is shown now.",
+    "gone": "This highlight no longer exists."
+  },
+  "search": {
+    "group": "Highlights"
+  }
+}

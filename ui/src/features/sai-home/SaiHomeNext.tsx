@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useSearchParams } from 'react-router-dom'
 import { AttachmentsProvider } from '../home/attachments/useAttachments'
@@ -6,6 +6,8 @@ import type { SaiCoreState } from '../home/coreStateParams'
 import { useConversation } from '../home/useConversation'
 import { openGlobalSearch } from '../search/openGlobalSearch'
 import { ChatView } from './chat/ChatView'
+import { HighlightProvider, useHighlights } from './highlight/HighlightStore'
+import { HighlightInspector } from './highlight/Inspector'
 import { FirstRun, needsFirstRun } from './onboarding/FirstRun'
 import { StartupGate } from './onboarding/StartupGate'
 import { SettingsView } from './settings/SettingsView'
@@ -67,34 +69,68 @@ function HomeNextPage() {
     void conv.openThread(linkedThread).then((ok) => ok && setMode('chat'))
   }, [linkedThread, conv, setParams])
 
+  // "Open at source" and the recall line: the thread first (unless it is already open), then the chat view.
+  const openThreadForHighlight = useCallback(async (id: string) => {
+    if (conv.threadId !== id && !(await conv.openThread(id))) return false
+    setMode('chat')
+    return true
+  }, [conv])
+
   const crumbs = [t('nav.home'), ...(mode === 'chat' ? [t('nav.chat')] : mode === 'settings' ? [t('nav.settings')] : [])]
 
   return (
-    <AttachmentsProvider value={conv.attachments}>
-      <div className={`sn-root mode-${mode}`}>
-        {mode === 'home' && (
-          <>
-            <HomeOrbit coreState={coreState} attentive={focused} onOpenChat={() => setMode('chat')} onOpenKnowledge={() => { window.location.href = '/knowledge' }} />
-            <HomeComposer onSend={askFromHome} onFocusChange={setFocused} disabled={conv.reasoning} />
-          </>
-        )}
-        {mode === 'chat' && <ChatView conv={conv} onComposerFocusChange={setFocused} />}
-        {mode === 'settings' && <SettingsView onReplayFirstRun={() => setFirstRun(true)} />}
+    <HighlightProvider openThread={openThreadForHighlight}>
+      <AttachmentsProvider value={conv.attachments}>
+        <div className={`sn-root mode-${mode}`}>
+          <LinkedHighlight mode={mode} />
+          {mode === 'home' && (
+            <>
+              <HomeOrbit coreState={coreState} attentive={focused} onOpenChat={() => setMode('chat')} onOpenKnowledge={() => { window.location.href = '/knowledge' }} />
+              <HomeComposer onSend={askFromHome} onFocusChange={setFocused} disabled={conv.reasoning} />
+            </>
+          )}
+          {mode === 'chat' && <ChatView conv={conv} onComposerFocusChange={setFocused} />}
+          {mode === 'settings' && <SettingsView onReplayFirstRun={() => setFirstRun(true)} />}
 
-        <header className="sn-top">
-          <b className="sn-brand">Sai</b>
-          <nav className="sn-crumbs" aria-label={t('nav.label')}>
-            {crumbs.map((label, i) => (
-              <span key={label}>
-                {i > 0 && <i aria-hidden>›</i>}
-                {i < crumbs.length - 1 ? <button type="button" onClick={() => setMode('home')}>{label}</button> : <b>{label}</b>}
-              </span>
-            ))}
-          </nav>
-        </header>
-        <Dock mode={mode} onMode={setMode} onSearch={openGlobalSearch} />
-        {firstRun && <FirstRun onDone={() => setFirstRun(false)} />}
-      </div>
-    </AttachmentsProvider>
+          <header className="sn-top">
+            <b className="sn-brand">Sai</b>
+            <nav className="sn-crumbs" aria-label={t('nav.label')}>
+              {crumbs.map((label, i) => (
+                <span key={label}>
+                  {i > 0 && <i aria-hidden>›</i>}
+                  {i < crumbs.length - 1 ? <button type="button" onClick={() => setMode('home')}>{label}</button> : <b>{label}</b>}
+                </span>
+              ))}
+            </nav>
+          </header>
+          <Dock mode={mode} onMode={setMode} onSearch={openGlobalSearch} />
+          <HighlightInspector />
+          {firstRun && <FirstRun onDone={() => setFirstRun(false)} />}
+        </div>
+      </AttachmentsProvider>
+    </HighlightProvider>
   )
+}
+
+/**
+ * Ctrl+K opens a highlight through ?highlight=<id> (paths.highlightHref), in the current mode.
+ * Switching mode closes the inspector. Inside the provider, so it can reach the inspector.
+ */
+function LinkedHighlight({ mode }: { mode: NextMode }) {
+  const { inspect } = useHighlights()
+  const [params, setParams] = useSearchParams()
+  const id = params.get('highlight')
+  // Only a real switch closes it: the first render must not undo the deep link.
+  const shownMode = useRef(mode)
+  useEffect(() => {
+    if (shownMode.current === mode) return
+    shownMode.current = mode
+    inspect(null)
+  }, [mode, inspect])
+  useEffect(() => {
+    if (!id) return
+    setParams((p) => { p.delete('highlight'); return p }, { replace: true })
+    inspect(id)
+  }, [id, inspect, setParams])
+  return null
 }

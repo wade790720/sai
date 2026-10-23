@@ -26,7 +26,7 @@ export function Dock({ mode, onMode, onSearch }: { mode: NextMode; onMode: (mode
         const label = t(`nav.${key}`)
         const current = key === mode
         return (
-          <button key={key} type="button" className={`${current ? 'on' : ''} ${key === 'search' ? 'sep' : ''}`} aria-label={label} aria-current={current ? 'page' : undefined} onClick={() => act(key)}>
+          <button key={key} type="button" data-dock={key} className={`${current ? 'on' : ''} ${key === 'search' ? 'sep' : ''}`} aria-label={label} aria-current={current ? 'page' : undefined} onClick={() => act(key)}>
             <svg viewBox="-10 -10 20 20" aria-hidden><path d={d} /></svg>
             <span aria-hidden>{label}</span>
           </button>

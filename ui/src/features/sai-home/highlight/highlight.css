@@ -1,0 +1,105 @@
+/* The person's highlights (M2). Amber is theirs and is the most prominent thing on the page.
+   Solid amber = the person's own; dashed amber = Sai's suggestion. Ported from the V4 prototype k4.css (.r4-*, .k4-fly-*, .k4-ex). */
+
+/* ── Intent colours: amber (insight) is the base; --m is the colour of one highlight ── */
+.sn-root { --i-insight: #e8c26a; --i-disagree: #e08b8b; --i-question: #8fb2ff; --i-apply: #6fd3b8; }
+.sn-root .i-insight { --m: var(--i-insight); } .sn-root .i-disagree { --m: var(--i-disagree); }
+.sn-root .i-question { --m: var(--i-question); } .sn-root .i-apply { --m: var(--i-apply); }
+
+/* ── Marks (CSS Custom Highlight API): a highlighter band at 34% of the intent colour ── */
+::highlight(sai-hl) { background-color: rgba(232, 194, 106, 0.34); }
+::highlight(sai-hl-disagree) { background-color: rgba(224, 139, 139, 0.34); }
+::highlight(sai-hl-question) { background-color: rgba(143, 178, 255, 0.34); }
+::highlight(sai-hl-apply) { background-color: rgba(111, 211, 184, 0.34); }
+::highlight(sai-hl-pending) { background-color: rgba(232, 194, 106, 0.22); }
+::highlight(sai-hl-flash) { background-color: rgba(232, 194, 106, 0.75); color: #1d1606; }
+.sn-chat-scroll.is-over-mark { cursor: pointer; }
+
+/* ── Pins in the margin ── */
+.sn-hl-msg { position: relative; }
+.sn-hl-msg.is-user { display: flex; flex-direction: column; }
+.sn-hl-pins { position: absolute; top: 10px; right: -22px; display: flex; flex-direction: column; gap: 5px; }
+.sn-hl-pins .pin { all: unset; cursor: pointer; width: 11px; height: 11px; border-radius: 3px 50% 50% 50%; transform: rotate(45deg); background: var(--m, var(--sn-hl)); box-shadow: 0 0 8px color-mix(in srgb, var(--m, var(--sn-hl)) 70%, transparent); }
+.sn-hl-pins .pin:focus-visible { outline: 1px dashed var(--m, var(--sn-hl)); outline-offset: 3px; }
+
+/* ── Highlight button ── */
+.sn-hl-btn { all: unset; cursor: pointer; position: fixed; z-index: 50; display: flex; align-items: center; font-size: 12.5px; font-weight: 500; color: #1d1606; background: var(--sn-hl); padding: 7px 12px; border-radius: 9px; box-shadow: 0 10px 30px -6px rgba(0, 0, 0, 0.6); animation: sn-hl-up 180ms ease both; }
+.sn-hl-btn:disabled { cursor: default; opacity: 0.75; }
+.sn-hl-btn .pen { display: inline-block; width: 9px; height: 9px; border-radius: 2px; background: #1d1606; margin-right: 8px; transform: rotate(45deg); }
+@keyframes sn-hl-up { from { opacity: 0; margin-top: 6px; } }
+
+/* ── Sticky note (editor and read-only peek) ── */
+.sn-hl-sticky { position: fixed; z-index: 50; width: 360px; box-sizing: border-box; padding: 12px 14px; border-radius: 14px; background: rgba(18, 16, 10, 0.97); border: 1px solid rgba(232, 194, 106, 0.38); box-shadow: 0 24px 70px -14px rgba(0, 0, 0, 0.85); color: var(--sn-ink); animation: sn-hl-in 240ms var(--sn-ease) both; user-select: text; }
+.sn-hl-sticky.view { width: 300px; }
+@keyframes sn-hl-in { from { opacity: 0; margin-top: 8px; } }
+.sn-hl-sticky .s-head { display: flex; align-items: center; gap: 8px; font: 500 10px var(--sn-mono); letter-spacing: 0.12em; text-transform: uppercase; color: var(--sn-hl); }
+.sn-hl-sticky .s-head em { min-width: 0; font: normal 11.5px var(--sai-font, Inter, sans-serif); letter-spacing: 0.04em; text-transform: none; color: var(--sn-ink-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sn-hl-sticky .s-head button { all: unset; cursor: pointer; margin-left: auto; padding: 0 4px; font: 16px var(--sai-font, Inter, sans-serif); color: var(--sn-ink-3); }
+.sn-hl-sticky .s-dot { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--m, var(--sn-hl)); }
+.sn-hl-sticky blockquote { margin: 8px 0; font-size: 12.5px; font-style: italic; line-height: 1.45; color: #f3e6c4; border-left: 2px solid var(--sn-hl); padding-left: 10px; max-height: 3.2em; overflow: hidden; }
+.sn-hl-sticky textarea, .sn-hl-insp textarea { all: unset; display: block; width: 100%; box-sizing: border-box; font-size: 13.5px; line-height: 1.5; min-height: 44px; padding: 8px 10px; border-radius: 8px; background: rgba(255, 255, 255, 0.04); border: 1px solid rgba(255, 255, 255, 0.08); color: #fff; white-space: pre-wrap; }
+.sn-hl-sticky textarea:focus, .sn-hl-insp textarea:focus { border-color: rgba(232, 194, 106, 0.5); }
+.sn-hl-sticky textarea::placeholder, .sn-hl-insp textarea::placeholder { color: var(--sn-ink-3); }
+.sn-hl-sticky .s-intents { display: flex; gap: 4px; margin-top: 8px; }
+.sn-hl-sticky .s-intents button { all: unset; cursor: pointer; flex: 1; display: flex; align-items: center; justify-content: center; gap: 6px; font-size: 11.5px; color: var(--sn-ink-2); padding: 6px 4px; border-radius: 7px; border: 1px solid var(--sn-line); }
+.sn-hl-sticky .s-intents button i { width: 7px; height: 7px; border-radius: 50%; background: var(--m); }
+.sn-hl-sticky .s-intents button:hover { color: #fff; }
+.sn-hl-sticky .s-intents button.on { color: #fff; border-color: color-mix(in srgb, var(--m) 60%, transparent); background: color-mix(in srgb, var(--m) 12%, transparent); }
+.sn-hl-sticky .s-links { margin-top: 10px; }
+.sn-hl-sticky .s-file, .sn-hl-insp .i-sec { display: flex; flex-direction: column; gap: 5px; margin-top: 10px; font-size: 12.5px; }
+.sn-hl-sticky .s-file span, .sn-hl-insp .i-sec > span { font: 500 9.5px var(--sn-mono); letter-spacing: 0.14em; text-transform: uppercase; color: var(--sn-ink-3); }
+.sn-hl-sticky select, .sn-hl-insp select { font: inherit; font-size: 12.5px; color: var(--sn-ink); background: rgba(255, 255, 255, 0.04); border: 1px solid var(--sn-line); border-radius: 7px; padding: 6px 8px; }
+.sn-hl-sticky select option, .sn-hl-insp select option { background: #12100a; }
+.sn-hl-sticky .s-why { margin: 4px 0 0; font-size: 11px; color: rgba(212, 169, 94, 0.85); }
+.sn-hl-sticky .s-note { margin: 8px 0 4px; font-size: 13px; line-height: 1.5; white-space: pre-wrap; }
+.sn-hl-sticky .s-note.empty { color: var(--sn-ink-3); }
+.sn-hl-sticky .s-filed { margin: 4px 0 0; font-size: 11.5px; color: var(--sn-ink-2); }
+.sn-hl-sticky .s-actions, .sn-hl-insp .i-row { display: flex; justify-content: flex-end; gap: 8px; margin-top: 12px; }
+.sn-hl-sticky button.primary, .sn-hl-sticky button.ghost, .sn-hl-insp button.primary, .sn-hl-insp .i-row button, .sn-hl-insp .i-danger button { all: unset; cursor: pointer; font-size: 12.5px; padding: 6px 12px; border-radius: 8px; color: var(--sn-ink-2); border: 1px solid var(--sn-line); }
+.sn-hl-sticky button.primary, .sn-hl-insp button.primary { color: #1d1606; background: var(--sn-hl); border-color: transparent; font-weight: 500; }
+.sn-hl-sticky button:disabled, .sn-hl-insp button:disabled { opacity: 0.55; cursor: default; }
+
+/* Sai's suggestion: always dashed, always labelled. */
+.sn-hl-sai { position: relative; padding: 8px 28px 8px 10px; margin-bottom: 6px; border-radius: 8px; border: 1px dashed rgba(212, 169, 94, 0.6); font-size: 12px; }
+.sn-hl-sai .v-kind { display: block; font: 500 9px var(--sn-mono); letter-spacing: 0.12em; text-transform: uppercase; color: rgba(212, 169, 94, 0.85); }
+.sn-hl-sai p, .sn-hl-sai .link { all: unset; display: block; margin-top: 2px; font-style: italic; line-height: 1.4; color: #f0dcb4; }
+.sn-hl-sai .link { cursor: pointer; }
+.sn-hl-sai .link:hover { text-decoration: underline; }
+.sn-hl-sai .x { all: unset; cursor: pointer; position: absolute; top: 6px; right: 8px; font-size: 14px; color: var(--sn-ink-2); }
+.sn-hl-sai .x:hover { color: #fff; }
+
+/* ── Inspector ── */
+.sn-hl-insp { position: absolute; z-index: 25; top: 70px; right: 16px; bottom: 16px; width: min(360px, calc(100vw - 32px)); box-sizing: border-box; overflow-y: auto; padding: 16px 18px; border-radius: 16px; background: rgba(14, 13, 10, 0.96); border: 1px solid rgba(232, 194, 106, 0.32); box-shadow: 0 30px 80px -20px rgba(0, 0, 0, 0.85); color: var(--sn-ink); animation: sn-hl-slide 260ms var(--sn-ease) both; }
+@keyframes sn-hl-slide { from { opacity: 0; transform: translateX(16px); } }
+.sn-hl-insp .i-head { display: flex; align-items: center; }
+.sn-hl-insp .i-kind { font: 500 9.5px var(--sn-mono); letter-spacing: 0.16em; text-transform: uppercase; color: var(--sn-hl); }
+.sn-hl-insp .i-close { all: unset; cursor: pointer; margin-left: auto; font-size: 18px; color: var(--sn-ink-2); }
+.sn-hl-insp blockquote { margin: 10px 0; padding: 10px 12px; border-left: 3px solid var(--sn-hl); background: rgba(232, 194, 106, 0.08); border-radius: 0 8px 8px 0; font-size: 14px; line-height: 1.5; font-style: italic; color: #f3e6c4; overflow-wrap: anywhere; }
+.sn-hl-insp .chip { display: inline-block; font-size: 11.5px; padding: 3px 9px; border-radius: 999px; border: 1px solid color-mix(in srgb, var(--m, var(--sn-hl)) 50%, transparent); color: var(--m, var(--sn-hl)); }
+.sn-hl-insp .i-open { display: inline-block; margin-top: 10px; }
+.sn-hl-insp .i-links { margin-top: 14px; }
+.sn-hl-insp .i-danger { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 18px; padding-top: 12px; border-top: 1px solid var(--sn-line); font-size: 12.5px; }
+.sn-hl-insp .i-danger button.danger { color: #fff; background: rgba(220, 80, 80, 0.85); border-color: transparent; }
+
+/* ── Landing flight (rendered outside .sn-root, so no tokens) ── */
+.sn-fly-card { position: fixed; z-index: 60; pointer-events: none; box-sizing: border-box; padding: 12px 14px; border-radius: 12px; background: rgba(36, 29, 12, 0.97); border: 1px solid rgba(232, 194, 106, 0.7); color: #f3e6c4; font-size: 13.5px; font-style: italic; line-height: 1.45; box-shadow: 0 0 40px rgba(232, 194, 106, 0.4); transform-origin: center; }
+.sn-fly-orb { position: fixed; z-index: 61; pointer-events: none; width: 26px; height: 26px; border-radius: 50%; opacity: 0; transform: translate(-50%, -50%); background: radial-gradient(circle at 40% 40%, #fff7e0, #e8c26a 45%, rgba(232, 194, 106, 0) 72%); box-shadow: 0 0 24px 8px rgba(232, 194, 106, 0.6), 0 0 70px 20px rgba(232, 194, 106, 0.25); }
+.sn-fly-ghost { position: fixed; z-index: 60; pointer-events: none; border-radius: 50%; opacity: 0; transform: translate(-50%, -50%); background: #e8c26a; filter: blur(1px); }
+.sn-fly-ghost.g0 { width: 16px; height: 16px; } .sn-fly-ghost.g1 { width: 12px; height: 12px; }
+.sn-fly-ghost.g2 { width: 8px; height: 8px; } .sn-fly-ghost.g3 { width: 5px; height: 5px; }
+
+/* ── Recall line and orbit ── */
+.sn-chat-used-toggle.is-hl, .sn-chat-used-toggle.is-hl:hover { color: var(--sn-hl); }
+.sn-chat-used-list.is-hl { border-left-color: rgba(232, 194, 106, 0.6); }
+.sn-chat-used-list.is-hl button { all: unset; cursor: pointer; font-style: italic; color: #f3e6c4; }
+.sn-chat-used-list.is-hl button:hover { text-decoration: underline; }
+
+@media (max-width: 720px) {
+  .sn-hl-pins { right: -14px; }
+  .sn-hl-insp { top: auto; left: 16px; right: 16px; width: auto; max-height: 70vh; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sn-hl-btn, .sn-hl-sticky, .sn-hl-insp { animation: none; }
+}
+/* `all: unset` on these buttons outranks .sn-root :focus-visible, so restore the ring. */
+.sn-hl-sticky button:focus-visible, .sn-hl-insp button:focus-visible, .sn-hl-insp select:focus-visible { outline: 1px dashed rgba(232, 194, 106, 0.8); outline-offset: 2px; }

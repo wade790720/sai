@@ -36,6 +36,8 @@ from sai.paths import get_sai_root
 _UI = get_sai_root() / "ui"
 _LIFECYCLE_TS = _UI / "src" / "features" / "home" / "conversationOwnership.ts"
 _SAI_HOME = _UI / "src" / "features" / "home" / "SaiHome.tsx"
+# V4-M1: SaiHome's conversation logic moved unchanged into useConversation.ts.
+_USE_CONVERSATION = _UI / "src" / "features" / "home" / "useConversation.ts"
 
 # The harness drives ConversationLifecycle through the exact call sequence
 # SaiHome makes, and models only the React state the component would set
@@ -322,7 +324,7 @@ def test_f01_sai_home_delegates_the_lifecycle_to_the_tested_object() -> None:
     Only structural check that remains, and it exists purely to stop the
     component drifting away from the object these tests drive.
     """
-    source = _SAI_HOME.read_text(encoding="utf-8")
+    source = _USE_CONVERSATION.read_text(encoding="utf-8") + _SAI_HOME.read_text(encoding="utf-8")
 
     assert "new ConversationLifecycle()" in source, "SaiHome must hold the lifecycle object"
     for call in ("lifecycle.beginRequest()", "lifecycle.owns(", "lifecycle.adopt(",

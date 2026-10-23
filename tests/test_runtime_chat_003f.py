@@ -27,6 +27,10 @@ from tests.test_runtime_chat_003b import make_pdf, up
 from tests.test_runtime_chat_003c import image
 from tests.test_world_001e2 import build_core
 
+# ADR-064 (B2): these tests exercise conversation growth, now opt-in.
+pytestmark = pytest.mark.usefixtures("conversation_growth_on")
+
+
 PAGES = ["ALPHA_ONLY_PAGE_ONE. The harbour ferry leaves from pier north.",
          "EVIDENCE_ONLY_PAGE_TWO. The Heron field survey starts on the north ridge.",
          "PAGE_THREE_DIFFERENT. Lunch is served in the east wing cafeteria."]

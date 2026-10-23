@@ -349,16 +349,14 @@
   text-align: center;
 }
 
-.sn-set-startup .sn-set-orb {
-  width: 64px;
-  height: 64px;
+/* The real Sai Core; the canvas is wider than the sphere, which reads at about 64px. */
+.sn-set-startup .sn-set-core {
+  flex: none;
+  width: 140px !important;
+  height: 140px !important;
 }
 
-.sn-set-orb.is-starting {
-  animation: sn-set-breathe 1.4s ease-in-out infinite;
-}
-
-.sn-set-orb.is-failed {
+.sn-set-core.is-failed {
   filter: grayscale(0.8) brightness(0.7);
 }
 
@@ -374,10 +372,6 @@
   font-size: 14px;
   line-height: 1.5;
   color: var(--sai-text-secondary);
-}
-
-@keyframes sn-set-breathe {
-  50% { transform: scale(1.12); opacity: 0.7; }
 }
 
 @media (max-width: 900px) {
@@ -396,6 +390,5 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .sn-set-orb.is-starting { animation: none; }
   .sn-set-switch i { transition: none; }
 }

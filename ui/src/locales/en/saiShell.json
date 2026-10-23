@@ -34,7 +34,9 @@
     "experience": "Experience",
     "projects": "Projects",
     "skills": "Skills",
-    "chats": "Chats"
+    "chats": "Chats",
+    "highlights_one": "Your highlights · {{count}}",
+    "highlights_other": "Your highlights · {{count}}"
   },
   "what": {
     "knowledge": "What you recorded and filed, traced back to where you learned it.",

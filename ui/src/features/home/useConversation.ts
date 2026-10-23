@@ -323,6 +323,8 @@ export function useConversation() {
             cognition: response.metadata?.cognition,
             // LIVING-004B: the research run behind this answer, if any.
             research: response.metadata?.research,
+            // ADR-064: the person's highlights recall put into this turn's prompt.
+            excerpts_used: Array.isArray(response.metadata?.excerpts_used) ? response.metadata.excerpts_used : [],
           },
         },
       ])

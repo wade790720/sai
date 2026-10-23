@@ -35,6 +35,7 @@ from sai.models.routing import ModelRouter
 from sai.models.secrets import scrub_secrets
 from sai.cognition.candidates import RevisionConflict
 from sai.runtime.core import SaiCore, research_summary
+from sai.runtime.excerpts import ExcerptError
 from sai.runtime.read_now import youtube_transcript_setting
 from sai.runtime.world_reset import WorldResetError
 from sai.runtime.knowledge_retriever import KnowledgeRetriever
@@ -162,6 +163,7 @@ def _build_core(prefer_mock: bool) -> SaiCore:
         # RUNTIME-CHAT-003A: data/attachments/ (gitignored).
         persist_attachments=True,
         persist_research=True,
+        persist_excerpts=True,
         workspace_id=_active_workspace_id(),
     )
 
@@ -618,7 +620,7 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
     _BODY_REQUIRED = frozenset(
         {"/v1/chat", "/chat", "/v1/knowledge/import", "/knowledge/import", "/v1/context", "/context",
          "/v1/providers/keys", "/providers/keys", "/v1/settings/read-now", "/v1/research/cancel",
-         "/v1/settings/research-search"}
+         "/v1/settings/research-search", "/v1/highlights", "/v1/highlights/suggest"}
     )
     _SMALL_BODY = frozenset({"/v1/knowledge/import", "/knowledge/import"})
 
@@ -729,6 +731,22 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
             self._json(exc.status, exc.payload())
             return
         self._json(201, {"ok": True, "attachment": core.attachments.receipt(rec)})
+
+    def _excerpt_write(self, code: int, fn: Any) -> None:
+        """SAI-V4-PRODUCTION-M2: one error mapping for every highlight write."""
+        core = get_core()
+        try:
+            exc = fn()
+        except RevisionConflict as err:
+            self._json(409, {"ok": False, "error": "revision_conflict", "current_revision": err.current_revision})
+            return
+        except ExcerptError as err:
+            self._json(err.status, {"ok": False, "error": err.code})
+            return
+        except PersistenceError as err:
+            self._json(500, {"ok": False, "error": str(err), "durable": False})
+            return
+        self._json(code, {"ok": True, "excerpt": core.excerpt_view(exc)})
 
     def _reject_body(self, exc: "http_input.BodyError") -> None:
         # Any body-reader failure that left unread bytes (or never started a
@@ -1159,10 +1177,23 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
                         "galaxies": [g.model_dump(mode="json") for g in universe.galaxies],
                     },
                     "growth_enabled": core.growth.enabled,
+                    "growth": {"enabled": core.growth.enabled,
+                               "conversation_enabled": core.growth.conversation_enabled},
                     "totals": core.growth.totals(),
                     "candidates": core.growth.list_knowledge_nodes(limit=200),
                 },
             )
+            return
+
+        if path == "/v1/highlights":
+            raw = (qs.get("limit") or ["100"])[0]
+            if not (raw.isascii() and raw.isdecimal()) or not 1 <= int(raw) <= 500:
+                self._json(400, {"ok": False, "error": "invalid_limit"})
+                return
+            rows = core.excerpts.list(workspace_id=core.workspace_id, thread_id=(qs.get("thread_id") or [None])[0],
+                                      concept_ref=(qs.get("concept_ref") or [None])[0], limit=int(raw))
+            labels = core.growth.known_concepts()
+            self._json(200, {"ok": True, "count": len(rows), "items": [core.excerpt_view(e, labels) for e in rows]})
             return
 
         if path in ("/v1/growth", "/growth"):
@@ -1172,6 +1203,7 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
                 {
                     "ok": True,
                     "enabled": core.growth.enabled,
+                    "conversation_enabled": core.growth.conversation_enabled,
                     "totals": core.growth.totals(),
                     "events": core.growth.recent_events(limit=limit),
                 },
@@ -1273,6 +1305,17 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
         if data is None:
             return
         core = get_core()
+
+        if path == "/v1/highlights/suggest":
+            try:
+                self._json(200, {"ok": True, **core.suggest_excerpt(data)})
+            except ExcerptError as err:
+                self._json(err.status, {"ok": False, "error": err.code})
+            return
+
+        if path == "/v1/highlights":
+            self._excerpt_write(201, lambda: core.create_excerpt(data))
+            return
 
         if path == "/v1/runtime/shutdown":
             # Settings' restart button: this process ends, the dev server
@@ -1885,6 +1928,10 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
             return
         core = get_core()
 
+        if path.startswith("/v1/highlights/"):
+            self._excerpt_write(200, lambda: core.update_excerpt(path[len("/v1/highlights/"):], data))
+            return
+
         if path.startswith("/v1/context/") or path.startswith("/context/"):
             prefix = "/v1/context/" if path.startswith("/v1/context/") else "/context/"
             item_id = _own_id(core, core.personal_context, path[len(prefix):])
@@ -2014,8 +2061,16 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
     def do_DELETE(self) -> None:  # noqa: N802
         if self._reject_untrusted_mutation():
             return
-        path = urlparse(self.path).path
+        parsed = urlparse(self.path)
+        path = parsed.path
         core = get_core()
+
+        if path.startswith("/v1/highlights/"):
+            raw = (parse_qs(parsed.query).get("expected_revision") or [""])[0]
+            self._excerpt_write(200, lambda: core.excerpts.delete(
+                path[len("/v1/highlights/"):], workspace_id=core.workspace_id,
+                expected_revision=int(raw) if raw.isascii() and raw.isdecimal() else None))
+            return
 
         if path.startswith("/v1/attachments/"):
             try:

@@ -12,6 +12,7 @@ from sai.core.identity import SaiIdentity
 from sai.runtime.citations import build_citation_catalog, format_knowledge_for_prompt, strip_display_markers
 from sai.runtime.knowledge_retriever import KnowledgeRetriever, RetrievedKnowledgeItem
 from sai.runtime.candidate_recall import RecalledCandidate, format_candidates
+from sai.runtime import excerpts as excerpts_mod
 from sai.runtime.learning import LearnedMemoryItem, retrieve_learned_experience
 from sai.runtime.memory import MemoryStore
 from sai.runtime.personal_context import DEFAULT_WORKSPACE_ID, PersonalContextStore, select_relevant_context
@@ -233,6 +234,8 @@ class AssembledContext:
     # Its own field and its own prompt block: merged into knowledge_used it
     # would become something Sai cites as a source, i.e. itself.
     candidates_used: list[dict] = field(default_factory=list)
+    #: ADR-064: the highlights recall put into this prompt, cited or not.
+    excerpts_used: list[dict] = field(default_factory=list)
     #: RUNTIME-CHAT-002 — safe summaries of links read this turn (no text).
     read_sources: list[dict] = field(default_factory=list)
     #: RUNTIME-CHAT-003B — receipts of attachments this turn (no text).
@@ -258,6 +261,7 @@ class ContextAssembler:
         memory: Optional[MemoryStore] = None,
         workspace_id: str = DEFAULT_WORKSPACE_ID,
         growth: Optional[Any] = None,
+        excerpts: Optional[Any] = None,
     ) -> None:
         self.identity = identity or SaiIdentity.load()
         self.max_recent_turns = max_recent_turns
@@ -275,6 +279,8 @@ class ContextAssembler:
         # GrowthService, when Live Knowledge Growth is wired in. None keeps
         # this assembler behaviour-identical to pre-LIVING-003.
         self.growth = growth
+        # SAI-V4-PRODUCTION-M2: the person's highlights (ExcerptStore) or None.
+        self.excerpts = excerpts
 
     def _system_prompt(self, *, has_retrieved_sources: bool = False, read_now: bool = False,
                        files: bool = False) -> str:
@@ -517,6 +523,18 @@ class ContextAssembler:
         if candidate_block:
             blocks.append(candidate_block)
 
+        # ADR-064: citable in the shared [S#] numbering, but kept out of
+        # knowledge_basis below — a highlight is never growth material.
+        hl_items: list = []
+        if self.excerpts is not None and self.excerpts.stats()["active"]:
+            labels = self.growth.known_concepts() if self.growth is not None else {}
+            hl_items = self.excerpts.recall(request.input, workspace_id=self.workspace_id, labels=labels)
+            hl_entries = excerpts_mod.catalog_entries(hl_items, start=len(citation_catalog) + 1, labels=labels)
+            hl_block = excerpts_mod.format_block(hl_items, hl_entries, labels)
+            if hl_block:
+                blocks.append(hl_block)
+                citation_catalog += hl_entries
+
         blocks.append(f"USER: {request.input}")
         prompt = "\n\n".join(blocks)
         return AssembledContext(
@@ -581,6 +599,9 @@ class ContextAssembler:
             citation_catalog=citation_catalog,
             memory_used=[i.to_ref() for i in learned_items],
             candidates_used=[i.to_ref() for i in candidate_items],
+            excerpts_used=[{"excerpt_id": e.id, "thread_id": e.anchor.get("thread_id"),
+                            "message_id": e.anchor.get("message_id"), "quote_origin": e.quote_origin}
+                           for e in hl_items],
             read_sources=[s.summary() for s in read_sources],
             attachment_reads=[r.summary() for r in file_reads],
         )

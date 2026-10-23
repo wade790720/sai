@@ -34,6 +34,10 @@ from sai.runtime.read_now import ReadNowService, ReadNowStore
 from sai.runtime.research import ResearchStore
 from tests.test_living_004b import TEXTS, FakeFetcher, Scripted, _chat, _core, _runs
 
+# ADR-064 (B2): these tests exercise conversation growth, now opt-in.
+pytestmark = pytest.mark.usefixtures("conversation_growth_on")
+
+
 UI = Path(__file__).resolve().parents[1] / "ui" / "src"
 TERMINAL_EVENTS = {"research.completed", "research.partial", "research.cancelled", "research.timed_out",
                    "research.failed"}
@@ -447,7 +451,8 @@ def test_research_respects_the_link_reading_switch(tmp_path: Path) -> None:
 
 
 def test_ui_consumes_the_switch_at_send_and_places_the_banner_above_the_input() -> None:
-    home = (UI / "features" / "home" / "SaiHome.tsx").read_text("utf-8")
+    # V4-M1: SaiHome's conversation logic moved unchanged into useConversation.ts.
+    home = (UI / "features" / "home" / "useConversation.ts").read_text("utf-8") + (UI / "features" / "home" / "SaiHome.tsx").read_text("utf-8")
     submit = home[home.index("const submit = useCallback"):]
     send_at = submit.index("lastSend.current = sent")
     assert "setResearchArmed(false)" in submit[send_at:send_at + 400]  # OFF as soon as it is sent

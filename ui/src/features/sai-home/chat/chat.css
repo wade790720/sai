@@ -68,7 +68,7 @@
   font-size: 13px;
 }
 .sn-chat-item:hover, .sn-chat-item:focus-within { background: var(--sai-surface-1); color: var(--sai-text); }
-.sn-chat-item.is-on { background: var(--sai-accent-soft); color: var(--sai-text); }
+.sn-chat-item.is-on { background: color-mix(in srgb, var(--sai-sem-cognition) 12%, transparent); color: #fff; }
 
 .sn-chat-item-title {
   flex: 1;

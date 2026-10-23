@@ -48,6 +48,10 @@ from sai.vocabulary import CANDIDATE_STATUS, CONFIRMED_STATUS, REJECTED_STATUS
 # =====================================================================
 
 
+# ADR-064 (B2): these tests exercise conversation growth, now opt-in.
+pytestmark = pytest.mark.usefixtures("conversation_growth_on")
+
+
 class FakeRouter:
     """Returns a canned extraction. Records what it was asked."""
 

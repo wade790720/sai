@@ -6,6 +6,8 @@ import { UserMessage } from '../../home/UserMessage'
 import { AttachmentsProvider } from '../../home/attachments/useAttachments'
 import { PHASES } from '../../home/phases'
 import type { Conversation } from '../../home/useConversation'
+import { useChatHighlights } from '../highlight/useChatHighlights'
+import { useMessageIds } from '../highlight/useMessageIds'
 import { useToast } from '../shell/Toast'
 import { ThreadList } from './ThreadList'
 import { UsedLine } from './UsedLine'
@@ -23,6 +25,8 @@ export function ChatView({ conv, onComposerFocusChange }: { conv: Conversation; 
   const toast = useToast()
   const [dragging, setDragging] = useState(false)
   const { scrollRef, messages, reasoning, phase, error, attachments } = conv
+  const idOf = useMessageIds(conv.threadId, messages, reasoning)
+  const hl = useChatHighlights(scrollRef, conv.threadId, messages, conv.threadTitle)
 
   // Transient (plan §1 principle 4): unreachable is a toast, in this view's own words —
   // the shared copy names the runtime process, which the V4 screens never show.
@@ -61,22 +65,28 @@ export function ChatView({ conv, onComposerFocusChange }: { conv: Conversation; 
     <div className="sn-chat">
       <ThreadList conv={conv} />
       <section className={`sn-chat-main${dragging ? ' is-dragging' : ''}`} aria-label={t('main.label')} {...drop}>
-        <div className="sn-chat-scroll" ref={scrollRef}>
+        <div className="sn-chat-scroll" ref={scrollRef} {...hl.handlers}>
           <header className="sn-chat-head">
             <h2>{conv.threadTitle || t(messages.length ? 'untitled' : 'main.newTitle')}</h2>
           </header>
           <div className="sn-chat-stream">
             {messages.length === 0 && !reasoning && !attachments.delivery && <p className="sn-chat-empty">{t('main.empty')}</p>}
-            {messages.map((m) =>
-              m.role === 'USER' ? (
-                <UserMessage key={m.id} message={m} />
+            {messages.map((m) => {
+              // Only a message with its server id can be highlighted (the anchor stores that id).
+              const sid = idOf(m)
+              return m.role === 'USER' ? (
+                <div key={m.id} className="sn-hl-msg is-user" data-message-id={sid ?? undefined}>
+                  <UserMessage message={m} />
+                  {sid && hl.pins(sid)}
+                </div>
               ) : (
-                <div key={m.id} className="sn-chat-turn">
+                <div key={m.id} className="sn-chat-turn sn-hl-msg" data-message-id={sid ?? undefined}>
                   <AssistantMessage message={m} mode="full" onWhyOpenChange={noop} onTraceReplay={noop} minimal />
+                  {sid && hl.pins(sid)}
                   <UsedLine message={m} />
                 </div>
-              ),
-            )}
+              )
+            })}
             {reasoning && <PhaseLine phase={phase} />}
             <UnsentMessage conv={conv} />
           </div>
@@ -94,6 +104,7 @@ export function ChatView({ conv, onComposerFocusChange }: { conv: Conversation; 
             </div>
           </AttachmentsProvider>
         </div>
+        {hl.layer}
         {dragging && (
           <div className="sn-chat-drop" aria-hidden>
             <span>{t('main.dropHint')}</span>

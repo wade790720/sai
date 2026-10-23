@@ -38,6 +38,8 @@ from sai.runtime.conversation import (
     derive_title,
 )
 from sai.runtime.memory import MemoryStore
+from sai.runtime import excerpts as excerpts_mod
+from sai.runtime.excerpts import ExcerptError, ExcerptStore
 from sai.runtime.outcome import OutcomeRecord, OutcomeStore
 from sai.runtime.personal_context import DEFAULT_WORKSPACE_ID, PersonalContextStore
 from sai.runtime.proposal import ProposalStore
@@ -160,6 +162,8 @@ class SaiCore:
         search_adapter: Optional[Any] = None,
         search_config: Optional[dict[str, Any]] = None,
         search_budget: Optional["search_mod.SearchBudget"] = None,
+        excerpts: Optional[ExcerptStore] = None,
+        persist_excerpts: bool = False,
         workspace_id: str = DEFAULT_WORKSPACE_ID,
     ) -> None:
         if development_mode is None:
@@ -298,12 +302,15 @@ class SaiCore:
         # them kept apart) — never clobber an explicit choice.
         if self.growth.domain_formation is None:
             self.growth.domain_formation = self.domain_formation
+        # SAI-V4-PRODUCTION-M2 (ADR-064): the person's highlights.
+        self.excerpts = excerpts if excerpts is not None else ExcerptStore(persist=persist_excerpts)
         self.assembler = assembler or ContextAssembler(
             personal_context=self.personal_context,
             knowledge_retriever=KnowledgeRetriever(self.knowledge),
             memory=self.memory,
             workspace_id=self.workspace_id,
             growth=self.growth,
+            excerpts=self.excerpts,
         )
         # RUNTIME-CHAT-002: Read-Now. Off under prefer_mock (the test
         # default) so no test ever touches the network by accident; the live
@@ -487,6 +494,7 @@ class SaiCore:
             run.citation_catalog = list(assembled.citation_catalog)
             run.memory_used = list(assembled.memory_used)
             run.candidates_used = list(assembled.candidates_used)
+            run.excerpts_used = list(assembled.excerpts_used)
             if research is not None:
                 self._research_ledger(research, run, assembled, read_sources)
             self._emit_event(
@@ -1056,6 +1064,8 @@ class SaiCore:
         by_hash = {s.get("content_hash"): s for s in rec["sources"] if s.get("content_hash")}
         included: dict[str, str] = {}
         for entry in catalog:
+            if entry.get("excerpt"):
+                continue  # ADR-064: a highlight is never a research source
             cite = entry["cite_id"]
             src = by_hash.get(entry.get("content_hash")) if entry.get("read_now") else None
             if src is None:
@@ -1711,6 +1721,7 @@ class SaiCore:
                     "knowledge_basis": run.knowledge_basis,
                     "memory_used": run.memory_used,
                     "candidates_used": run.candidates_used,
+                    "excerpts_used": run.excerpts_used,
                     "citations": citations,
                     "read_sources": run.read_sources,
                     "attachment_reads": run.attachment_reads,
@@ -2156,6 +2167,7 @@ class SaiCore:
                     "truncated": bool(response.metadata.get("truncated")),
                     "citations": list(response.metadata.get("citations") or []),
                     "candidates_used": list(response.metadata.get("candidates_used") or []),
+                    "excerpts_used": list(response.metadata.get("excerpts_used") or []),
                     # RUNTIME-CHAT-002: what was (or could not be) read, so the
                     # message keeps its read receipt after a reload.
                     "read_sources": list(response.metadata.get("read_sources") or []),
@@ -2251,6 +2263,7 @@ class SaiCore:
             "truncated": bool(md.get("truncated")),
             "citations": list(md.get("citations") or []),
             "candidates_used": list(md.get("candidates_used") or []),
+            "excerpts_used": list(md.get("excerpts_used") or []),
             "read_sources": list(md.get("read_sources") or []),
             "attachment_reads": list(md.get("attachment_reads") or []),
             **({"research": md["research"]} if md.get("research") else {}),
@@ -2498,6 +2511,9 @@ class SaiCore:
         """
         if self._visible_thread(thread_id) is None:
             raise KeyError(thread_id)
+        # ADR-064: the highlights stay, marked SOURCE_DELETED; the anchor is kept for the record.
+        # Marked first: if that write fails the thread is not gone yet, so nothing points at a missing source.
+        self.excerpts.mark_source_deleted(thread_id, workspace_id=self.workspace_id)
         updated = self.conversations.update_thread(
             thread_id, status=ThreadStatus.DELETED.value, touch=False
         )
@@ -2505,6 +2521,82 @@ class SaiCore:
             self.session.clear()
             self.active_thread_id = None
         return updated.to_safe_dict()
+
+    # --- SAI-V4-PRODUCTION-M2: the person's highlights ---------------------
+
+    def excerpt_view(self, exc: Any, labels: Optional[dict[str, str]] = None) -> dict[str, Any]:
+        """The stored row plus read-time-only fields: the filed concept's label
+        and each linked highlight's short quote."""
+        labels = self.growth.known_concepts() if labels is None else labels
+        data = exc.to_dict()
+        data["filing"] = {**data["filing"], "label": labels.get(str(data["filing"].get("concept_ref")))}
+        for link in data["links"]:
+            other = self.excerpts.get_active(link["excerpt_id"], self.workspace_id)
+            link["quote"] = other.quote[:120] if other is not None else None
+        return data
+
+    def _excerpt_filing(self, concept_ref: Any, origin: Any = "USER") -> dict[str, Any]:
+        if concept_ref is None:
+            return excerpts_mod.filing_for(None)
+        if not isinstance(concept_ref, str) or concept_ref not in self.growth.known_concepts():
+            raise ExcerptError("unknown_concept")
+        if origin not in excerpts_mod.FILING_ORIGINS:
+            raise ExcerptError("invalid_filing_origin")
+        return excerpts_mod.filing_for(concept_ref, origin)
+
+    def create_excerpt(self, data: dict[str, Any]) -> Any:
+        """quote_origin, quote_hash, workspace and confirmation are derived
+        here, never taken from the client."""
+        quote = excerpts_mod.clean_quote(data.get("quote"))
+        note = excerpts_mod.clean_note(data.get("note"))
+        intent = excerpts_mod.clean_intent(data.get("intent"))
+        anchor = excerpts_mod.clean_anchor(data.get("anchor"), quote)
+        if self._visible_thread(anchor["thread_id"]) is None:
+            raise ExcerptError("thread_not_found", 404)
+        message = next((m for m in self.conversations.list_messages(anchor["thread_id"],
+                                                                    workspace_id=self.workspace_id)
+                        if m.id == anchor["message_id"]), None)
+        if message is None:
+            raise ExcerptError("message_not_found", 404)
+        origin = excerpts_mod.QUOTE_ORIGIN_BY_ROLE.get(str(message.role).upper())
+        if origin is None:
+            raise ExcerptError("message_role_not_supported")
+        if not excerpts_mod.quote_in_message(quote, message.content):
+            raise ExcerptError("quote_not_in_message")
+        link_ids = data.get("link_ids") or []
+        if not isinstance(link_ids, list) or not all(isinstance(i, str) for i in link_ids):
+            raise ExcerptError("invalid_link_ids")
+        return self.excerpts.create(
+            workspace_id=self.workspace_id, quote=quote, note=note, intent=intent, anchor=anchor,
+            quote_origin=origin, filing=self._excerpt_filing(data.get("filing_ref"), data.get("filing_origin") or "USER"),
+            link_ids=link_ids[:20],
+        )
+
+    def update_excerpt(self, excerpt_id: str, data: dict[str, Any]) -> Any:
+        changes = {k: data[k] for k in ("note", "intent", "remove_link") if k in data}
+        if "filing_ref" in data:
+            changes["filing"] = self._excerpt_filing(data["filing_ref"])
+        return self.excerpts.update(excerpt_id, workspace_id=self.workspace_id,
+                                    expected_revision=data.get("expected_revision"), **changes)
+
+    def suggest_excerpt(self, data: dict[str, Any]) -> dict[str, Any]:
+        """Deterministic token overlap; writes nothing."""
+        text = f"{excerpts_mod.clean_quote(data.get('quote'))} {excerpts_mod.clean_note(data.get('note'))}"
+        best = None
+        for cid, label in self.growth.known_concepts().items():
+            score = excerpts_mod.overlap(text, label)
+            if score >= excerpts_mod.MIN_SHARED_TOKENS and (best is None or score > best[0]):
+                best = (score, cid, label)
+        links = []
+        for exc in self.excerpts.list(workspace_id=self.workspace_id, limit=10_000):
+            score = excerpts_mod.overlap(text, f"{exc.quote} {exc.note}")
+            if score >= excerpts_mod.MIN_SHARED_TOKENS:
+                links.append((score, exc))
+        links.sort(key=lambda t: t[0], reverse=True)
+        return {
+            "filing": {"concept_ref": best[1], "label": best[2]} if best else None,
+            "links": [{"excerpt_id": e.id, "quote": e.quote[:120]} for _, e in links[: excerpts_mod.MAX_SUGGESTED_LINKS]],
+        }
 
     # --- PHASE2: cognitive surfaces for the UI ----------------------------
 

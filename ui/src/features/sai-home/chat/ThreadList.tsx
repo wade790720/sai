@@ -2,6 +2,7 @@ import { MoreHorizontal, Plus } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { Conversation } from '../../home/useConversation'
+import { useHighlights } from '../highlight/HighlightStore'
 import { useToast } from '../shell/Toast'
 import { filterThreads, groupThreads } from './threadGroups'
 
@@ -9,6 +10,7 @@ import { filterThreads, groupThreads } from './threadGroups'
 export function ThreadList({ conv }: { conv: Conversation }) {
   const { t } = useTranslation('saiChat')
   const toast = useToast()
+  const highlights = useHighlights()
   const [query, setQuery] = useState('')
   const [menu, setMenu] = useState<string | null>(null)
   const [renaming, setRenaming] = useState<{ id: string; title: string } | null>(null)
@@ -42,7 +44,11 @@ export function ThreadList({ conv }: { conv: Conversation }) {
 
   const remove = async (id: string) => {
     setConfirming(null)
-    if (await conv.removeThread(id)) toast(t('list.deleted'))
+    // The runtime keeps a deleted chat's highlights (marked "source deleted"); say so, then re-read them.
+    const kept = highlights.items.filter((e) => e.anchor?.thread_id === id).length
+    if (!(await conv.removeThread(id))) return
+    toast(kept ? t('list.deletedKeepsHighlights', { count: kept }) : t('list.deleted'))
+    if (kept) void highlights.refresh()
   }
 
   return (
