@@ -4,13 +4,12 @@ import {
   RuntimeHttpError,
   runtimeCreateHighlight,
   runtimeSuggestHighlight,
-  type ChatAnchor,
   type Excerpt,
   type ExcerptIntent,
+  type HighlightDraft,
   type HighlightSuggestion,
 } from '../../../lib/runtimeApi'
 import { useToast } from '../shell/Toast'
-import { quoteHash } from './anchor'
 import { useHighlights, type ConceptOption } from './HighlightStore'
 
 const INTENTS: ExcerptIntent[] = ['INSIGHT', 'DISAGREE', 'QUESTION', 'APPLY']
@@ -43,10 +42,6 @@ function usePlacement(rect: DOMRect, w: number) {
   return { ref, style }
 }
 
-async function chatAnchor(threadId: string, p: PendingHighlight): Promise<ChatAnchor> {
-  return { kind: 'chat', thread_id: threadId, message_id: p.messageId, start: p.start, end: p.end, quote_hash: await quoteHash(p.quote) }
-}
-
 /** The filing options: Unfiled, the person's Concepts, and Sai's suggestion if it is not one of them. */
 function conceptOptions(concepts: ConceptOption[], extra: { id: string; label: string } | null) {
   return extra && !concepts.some((c) => c.id === extra.id) ? [extra, ...concepts] : concepts
@@ -57,11 +52,14 @@ function conceptOptions(concepts: ConceptOption[], extra: { id: string; label: s
  * and the intent are the person's; the filing and the links are Sai's
  * suggestions, drawn dashed and removable. Without a strong link Sai shows nothing.
  */
-export function StickyEditor({ pending, threadId, source, onSaved, onCancel }: {
+export function StickyEditor({ pending, anchor, source, refused, onSaved, onCancel }: {
   pending: PendingHighlight
-  threadId: string
+  /** Builds the anchor for this selection: chat (M2) or video (M5). */
+  anchor: () => Promise<HighlightDraft['anchor']>
   /** The conversation's title, shown in the header. */
   source?: string
+  /** What to say when the runtime refuses the selection (default: the chat wording). */
+  refused?: string
   onSaved: (ex: Excerpt, from: DOMRect | null) => void
   onCancel: () => void
 }) {
@@ -77,6 +75,9 @@ export function StickyEditor({ pending, threadId, source, onSaved, onCancel }: {
   const [saving, setSaving] = useState(false)
   const { ref, style } = usePlacement(pending.rect, 360)
   const noteRef = useRef<HTMLTextAreaElement>(null)
+  // The caller hands a new function every render; the suggestion must not re-ask for that.
+  const anchorRef = useRef(anchor)
+  useEffect(() => { anchorRef.current = anchor })
 
   // autoFocus fails here: the note starts hidden while it measures its place. Focus once it is visible.
   useEffect(() => {
@@ -89,7 +90,7 @@ export function StickyEditor({ pending, threadId, source, onSaved, onCancel }: {
     let alive = true
     const id = window.setTimeout(async () => {
       try {
-        const s = await runtimeSuggestHighlight({ quote: pending.quote, note: note.trim(), intent, anchor: await chatAnchor(threadId, pending) })
+        const s = await runtimeSuggestHighlight({ quote: pending.quote, note: note.trim(), intent, anchor: await anchorRef.current() })
         if (alive) setSuggestion(s)
       } catch {
         if (alive) setSuggestion({ filing: null, links: [] })
@@ -99,7 +100,7 @@ export function StickyEditor({ pending, threadId, source, onSaved, onCancel }: {
       alive = false
       window.clearTimeout(id)
     }
-  }, [note, intent, pending, threadId])
+  }, [note, intent, pending])
 
   const suggested = suggestion?.filing?.concept_ref ?? null
   const filing = chosen === undefined ? suggested : chosen
@@ -114,7 +115,7 @@ export function StickyEditor({ pending, threadId, source, onSaved, onCancel }: {
         quote: pending.quote,
         note: note.trim(),
         intent,
-        anchor: await chatAnchor(threadId, pending),
+        anchor: await anchorRef.current(),
         filing_ref: filing,
         filing_origin: filing !== null && filing === suggested ? 'SAI_ACCEPTED' : 'USER',
         link_ids: links.map((l) => l.excerpt_id),
@@ -122,8 +123,8 @@ export function StickyEditor({ pending, threadId, source, onSaved, onCancel }: {
       onSaved(ex, ref.current?.getBoundingClientRect() ?? null)
     } catch (err) {
       // The note stays open with what the person wrote; nothing is lost.
-      const refused = err instanceof RuntimeHttpError && err.status >= 400 && err.status < 500
-      toast(t(refused ? 'error.refused' : 'error.save'))
+      const isRefused = err instanceof RuntimeHttpError && err.status >= 400 && err.status < 500
+      toast(isRefused ? refused ?? t('error.refused') : t('error.save'))
       setSaving(false)
     }
   }

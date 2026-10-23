@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
+import { useNavigate } from 'react-router-dom'
 import {
   RuntimeHttpError,
   runtimeDeleteHighlight,
@@ -10,6 +11,7 @@ import {
 } from '../../../lib/runtimeApi'
 import { HIGHLIGHT_LIMIT } from '../knowledge/model'
 import { useToast } from '../shell/Toast'
+import { excerptSource, videoHref } from '../video/model'
 import { Flight, type FlightState } from './Flight'
 
 export interface ConceptOption { id: string; label: string }
@@ -31,7 +33,8 @@ interface HighlightStore {
   inspect: (id: string | null) => void
   focus: HighlightFocus | null
   clearFocus: () => void
-  openSource: (src: SourceRef) => void
+  /** Chat: the message in its thread. Video: the in-Sai video page at t_start. Web: the highlight card (its link opens the page). */
+  openSource: (src: SourceRef | Excerpt) => void
 }
 
 const Ctx = createContext<HighlightStore | null>(null)
@@ -111,11 +114,20 @@ export function HighlightProvider({ children, openThread }: { children: ReactNod
     }
   }, [failed, toast, t])
 
-  const openSource = useCallback((src: SourceRef) => {
-    void openThreadRef.current(src.thread_id).then((ok) => {
-      if (ok) setFocus((f) => ({ messageId: src.message_id, excerptId: src.excerpt_id, seq: (f?.seq ?? 0) + 1 }))
+  const navigate = useNavigate()
+  const openSource = useCallback((src: SourceRef | Excerpt) => {
+    let ref: SourceRef = src as SourceRef
+    if ('anchor' in src) {
+      const at = excerptSource(src)
+      // `seek` makes a repeat link to the same second seek again.
+      if (at?.kind === 'video') return void navigate(videoHref(at.videoId, at.t), { state: { seek: Date.now() } })
+      if (at?.kind !== 'chat') return void setInspecting(src.id)
+      ref = { thread_id: at.threadId, message_id: at.messageId, excerpt_id: src.id }
+    }
+    void openThreadRef.current(ref.thread_id).then((ok) => {
+      if (ok) setFocus((f) => ({ messageId: ref.message_id, excerptId: ref.excerpt_id, seq: (f?.seq ?? 0) + 1 }))
     })
-  }, [])
+  }, [navigate])
   const clearFocus = useCallback(() => setFocus(null), [])
 
   const value = useMemo<HighlightStore>(() => ({

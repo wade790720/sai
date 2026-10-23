@@ -2,8 +2,9 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperti
 import { createPortal } from 'react-dom'
 import { useTranslation } from 'react-i18next'
 import type { StreamMessage } from '../../home/types'
-import type { ExcerptIntent } from '../../../lib/runtimeApi'
-import { locateQuote, rangeFor, textOffset } from './anchor'
+import type { ChatAnchor, Excerpt } from '../../../lib/runtimeApi'
+import { locateQuote, quoteHash, rangeFor, textOffset } from './anchor'
+import { MARK, paint, paintMarks, type HlName } from './paint'
 import { useHighlights } from './HighlightStore'
 import { StickyEditor, StickyPeek, type PendingHighlight } from './Sticky'
 import './highlight.css'
@@ -17,21 +18,6 @@ function placeNear(rect: DOMRect, w: number): CSSProperties {
   return rect.top > 60 ? { left, top: rect.top - 10, transform: 'translateY(-100%)' } : { left, top: rect.bottom + 10 }
 }
 
-// Marks are painted with the CSS Custom Highlight API: no DOM is inserted into
-// rendered Markdown, so React's own tree is never touched. One registry per
-// intent, because a ::highlight() rule cannot read a per-range colour.
-// Insight keeps the plain `sai-hl` name: it is the base amber.
-const MARK = { INSIGHT: 'sai-hl', DISAGREE: 'sai-hl-disagree', QUESTION: 'sai-hl-question', APPLY: 'sai-hl-apply' } as const satisfies Record<ExcerptIntent, string>
-type HlName = (typeof MARK)[ExcerptIntent] | 'sai-hl-pending' | 'sai-hl-flash'
-function paint(name: HlName, ranges: Range[]) {
-  if (typeof CSS === 'undefined' || !('highlights' in CSS)) return
-  if (!ranges.length) return void CSS.highlights.delete(name)
-  const h = new Highlight(...ranges)
-  // The new selection and the "open at source" flash draw over the saved marks.
-  if (name === 'sai-hl-pending' || name === 'sai-hl-flash') h.priority = 1
-  CSS.highlights.set(name, h)
-}
-const paintMarks = (byName: Map<HlName, Range[]>) => Object.values(MARK).forEach((n) => paint(n, byName.get(n) ?? []))
 
 /** The rendered body of one message: Sai's Markdown or the person's plain text. */
 function bodyIn(wrap: Element | null | undefined): HTMLElement | null {
@@ -75,7 +61,7 @@ export function useChatHighlights(rootRef: RefObject<HTMLDivElement | null>, thr
   const ranges = useRef(new Map<string, Range>())
   const closeTimer = useRef<number | undefined>(undefined)
   const flashTimers = useRef<number[]>([])
-  const mine = useMemo(() => items.filter((e) => threadId && e.anchor?.thread_id === threadId), [items, threadId])
+  const mine = useMemo(() => items.filter((e): e is Excerpt & { anchor: ChatAnchor } => Boolean(threadId) && e.anchor?.kind === 'chat' && e.anchor.thread_id === threadId), [items, threadId])
 
   // Offsets first, then the first occurrence; a quote that is gone draws nothing.
   useLayoutEffect(() => {
@@ -233,7 +219,7 @@ export function useChatHighlights(rootRef: RefObject<HTMLDivElement | null>, thr
       {pending && editing && threadId && (
         <StickyEditor
           pending={pending}
-          threadId={threadId}
+          anchor={async (): Promise<ChatAnchor> => ({ kind: 'chat', thread_id: threadId, message_id: pending.messageId, start: pending.start, end: pending.end, quote_hash: await quoteHash(pending.quote) })}
           source={threadTitle}
           onCancel={cancel}
           onSaved={(ex, from) => {

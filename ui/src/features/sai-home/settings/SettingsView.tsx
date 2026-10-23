@@ -4,12 +4,13 @@ import { LanguageSwitcher } from '../../../i18n/LanguageSwitcher'
 import { runtimeProviders, type ProviderCard } from '../../../lib/runtimeApi'
 import { useToast } from '../shell/Toast'
 import { isKeyId, saveModelKey, type KeyId } from './modelKeys'
+import { ExtensionPairing } from './ExtensionPairing'
 import { OutboundSwitches } from './OutboundSwitches'
 import './sai-setup.css'
 
 type KeyCard = ProviderCard & { id: KeyId }
 
-/** Settings keeps only keys, language and outbound switches (plan §1; decision F: no runtime controls). */
+/** Settings keeps only keys, language, outbound switches and the browser extension (plan §1; decision F: no runtime controls). */
 export function SettingsView({ onReplayFirstRun }: { onReplayFirstRun: () => void }) {
   const { t } = useTranslation('saiSetup')
   const [cards, setCards] = useState<KeyCard[] | null>(null)
@@ -46,6 +47,19 @@ export function SettingsView({ onReplayFirstRun }: { onReplayFirstRun: () => voi
       <section aria-labelledby="sn-set-out">
         <h2 id="sn-set-out">{t('outbound.title')}</h2>
         <OutboundSwitches />
+        {/* Not a switch: the video page is opened by the person, and this says what that connects to. */}
+        <div className="sn-set-row">
+          <div>
+            <b>{t('outbound.video')}</b>
+            <span>{t('outbound.videoLead')}</span>
+          </div>
+        </div>
+      </section>
+
+      <section aria-labelledby="sn-set-ext">
+        <h2 id="sn-set-ext">{t('extension.title')}</h2>
+        <p>{t('extension.lead')}</p>
+        <ExtensionPairing />
       </section>
 
       <button type="button" className="sn-set-link" onClick={onReplayFirstRun}>{t('settings.replay')}</button>

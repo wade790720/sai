@@ -35,6 +35,8 @@ data/conversations/*
 data/highlights/**
 # ADR-065: daily plans and reviews are private data.
 data/daily/**
+# ADR-067: captured transcripts and the capture pairing are private data.
+data/capture/**
 data/knowledge/staging/**
 # Fetched connector content — the person's own material from Notion etc.
 data/connectors/**

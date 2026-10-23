@@ -4,6 +4,7 @@ import { useNavigate } from 'react-router-dom'
 import { runtimeHighlights, runtimeKnowledgeSearch, runtimeListThreads, runtimeUniverse, type ConversationThread, type Excerpt, type KnowledgeCandidate } from '../../lib/runtimeApi'
 import { candidateLabel, candidateNames } from '../knowledge-universe/candidateReview'
 import { highlightHref, threadHref } from '../sai-home/paths'
+import { excerptSource, videoHref } from '../sai-home/video/model'
 import './global-search.css'
 
 type Kind = 'page' | 'conversation' | 'highlight' | 'concept' | 'claim' | 'candidate'
@@ -95,7 +96,11 @@ export function GlobalSearchDialog({ onClose }: { onClose: () => void }) {
     const highlightHits: Hit[] = highlights
       .filter((ex) => ex.quote.toLocaleLowerCase().includes(q) || ex.note.toLocaleLowerCase().includes(q))
       .slice(0, 6)
-      .map((ex) => ({ key: `highlight:${ex.id}`, label: `“${ex.quote}”`, kind: 'highlight', path: highlightHref(ex.id) }))
+      .map((ex): Hit => {
+        // A video highlight opens the in-Sai video page at its second; others open their card.
+        const at = excerptSource(ex)
+        return { key: `highlight:${ex.id}`, label: `“${ex.quote}”`, kind: 'highlight', path: at?.kind === 'video' ? videoHref(at.videoId, at.t) : highlightHref(ex.id) }
+      })
     return [
       ...pages.filter(matches),
       ...threadHits.filter(matches).slice(0, 6),

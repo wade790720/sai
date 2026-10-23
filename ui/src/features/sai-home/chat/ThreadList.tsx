@@ -45,7 +45,7 @@ export function ThreadList({ conv }: { conv: Conversation }) {
   const remove = async (id: string) => {
     setConfirming(null)
     // The runtime keeps a deleted chat's highlights (marked "source deleted"); say so, then re-read them.
-    const kept = highlights.items.filter((e) => e.anchor?.thread_id === id).length
+    const kept = highlights.items.filter((e) => e.anchor?.kind === 'chat' && e.anchor.thread_id === id).length
     if (!(await conv.removeThread(id))) return
     toast(kept ? t('list.deletedKeepsHighlights', { count: kept }) : t('list.deleted'))
     if (kept) void highlights.refresh()

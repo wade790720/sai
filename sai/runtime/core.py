@@ -40,6 +40,7 @@ from sai.runtime.conversation import (
 )
 from sai.runtime.memory import MemoryStore
 from sai.runtime import excerpts as excerpts_mod
+from sai.runtime.capture import CaptureStore
 from sai.runtime.excerpts import ExcerptError, ExcerptStore
 from sai.runtime import daily as daily_mod
 from sai.runtime.daily import DailyStore
@@ -171,6 +172,8 @@ class SaiCore:
         search_budget: Optional["search_mod.SearchBudget"] = None,
         excerpts: Optional[ExcerptStore] = None,
         persist_excerpts: bool = False,
+        capture: Optional[CaptureStore] = None,
+        persist_capture: bool = False,
         daily: Optional[DailyStore] = None,
         persist_daily: bool = False,
         workspace_id: str = DEFAULT_WORKSPACE_ID,
@@ -313,6 +316,8 @@ class SaiCore:
             self.growth.domain_formation = self.domain_formation
         # SAI-V4-PRODUCTION-M2 (ADR-064): the person's highlights.
         self.excerpts = excerpts if excerpts is not None else ExcerptStore(persist=persist_excerpts)
+        # SAI-V4-PRODUCTION-M5 (ADR-067): extension pairing and person-sent transcripts.
+        self.capture = capture if capture is not None else CaptureStore(persist=persist_capture)
         # SAI-V4-PRODUCTION-M4 (ADR-065): Daily Sync plans and reviews.
         self.daily = daily if daily is not None else DailyStore(persist=persist_daily)
         self.assembler = assembler or ContextAssembler(
@@ -2619,25 +2624,37 @@ class SaiCore:
             raise ExcerptError("invalid_filing_origin")
         return excerpts_mod.filing_for(concept_ref, origin)
 
-    def create_excerpt(self, data: dict[str, Any]) -> Any:
+    def create_excerpt(self, data: dict[str, Any], *, via_capture: bool = False) -> Any:
         """quote_origin, quote_hash, workspace and confirmation are derived
-        here, never taken from the client."""
+        here, never taken from the client. The Sai UI anchors chat messages
+        and in-Sai video transcripts; the paired extension anchors video and
+        web captures (ADR-067)."""
         quote = excerpts_mod.clean_quote(data.get("quote"))
         note = excerpts_mod.clean_note(data.get("note"))
         intent = excerpts_mod.clean_intent(data.get("intent"))
-        anchor = excerpts_mod.clean_anchor(data.get("anchor"), quote)
-        if self._visible_thread(anchor["thread_id"]) is None:
-            raise ExcerptError("thread_not_found", 404)
-        message = next((m for m in self.conversations.list_messages(anchor["thread_id"],
-                                                                    workspace_id=self.workspace_id)
-                        if m.id == anchor["message_id"]), None)
-        if message is None:
-            raise ExcerptError("message_not_found", 404)
-        origin = excerpts_mod.QUOTE_ORIGIN_BY_ROLE.get(str(message.role).upper())
-        if origin is None:
-            raise ExcerptError("message_role_not_supported")
-        if not excerpts_mod.quote_in_message(quote, message.content):
-            raise ExcerptError("quote_not_in_message")
+        anchor = excerpts_mod.clean_anchor(data.get("anchor"), quote,
+                                           ("video", "web") if via_capture else ("chat", "video"))
+        if anchor["kind"] != "chat":
+            origin = excerpts_mod.ANCHOR_ORIGIN[anchor["kind"]]
+            if anchor["kind"] == "video" and not via_capture:
+                stored = self.capture.transcript(self.workspace_id, anchor["source_ref"].removeprefix("youtube:"))
+                if stored is None:
+                    raise ExcerptError("transcript_not_found", 404)
+                if not excerpts_mod.quote_in_transcript(quote, anchor, stored):
+                    raise ExcerptError("quote_not_in_transcript")
+        else:
+            if self._visible_thread(anchor["thread_id"]) is None:
+                raise ExcerptError("thread_not_found", 404)
+            message = next((m for m in self.conversations.list_messages(anchor["thread_id"],
+                                                                        workspace_id=self.workspace_id)
+                            if m.id == anchor["message_id"]), None)
+            if message is None:
+                raise ExcerptError("message_not_found", 404)
+            origin = excerpts_mod.QUOTE_ORIGIN_BY_ROLE.get(str(message.role).upper())
+            if origin is None:
+                raise ExcerptError("message_role_not_supported")
+            if not excerpts_mod.quote_in_message(quote, message.content):
+                raise ExcerptError("quote_not_in_message")
         link_ids = data.get("link_ids") or []
         if not isinstance(link_ids, list) or not all(isinstance(i, str) for i in link_ids):
             raise ExcerptError("invalid_link_ids")

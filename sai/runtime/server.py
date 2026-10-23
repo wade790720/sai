@@ -34,6 +34,7 @@ from sai.models.route_health import RouteHealth
 from sai.models.routing import ModelRouter
 from sai.models.secrets import scrub_secrets
 from sai.cognition.candidates import RevisionConflict
+from sai.runtime.capture import EXTENSION_ORIGIN, MAX_TRANSCRIPT_BYTES, CaptureError
 from sai.runtime.core import SaiCore, research_summary
 from sai.runtime.excerpts import ExcerptError
 from sai.runtime.daily import DailyError
@@ -165,6 +166,7 @@ def _build_core(prefer_mock: bool) -> SaiCore:
         persist_attachments=True,
         persist_research=True,
         persist_excerpts=True,
+        persist_capture=True,
         persist_daily=True,
         workspace_id=_active_workspace_id(),
     )
@@ -327,13 +329,30 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
         # allowed local UI origin. A request with no Origin header (curl,
         # server-to-server) is unaffected either way; CORS is enforced by
         # browsers, not by this server refusing the request itself.
-        if origin in _ALLOWED_ORIGINS:
+        # M5: the paired extension only on /v1/capture/*, only after the capture check passed.
+        capture_ok = self.__dict__.pop("_capture_cors", False)
+        if origin in _ALLOWED_ORIGINS or (origin and self._capture_cors_ok(origin, capture_ok)):
             self.send_header("Access-Control-Allow-Origin", origin)
             self.send_header("Vary", "Origin")
         self.send_header("Access-Control-Allow-Methods", "GET, POST, PUT, PATCH, DELETE, OPTIONS")
         # X-Sai-Filename: the upload's display name (RUNTIME-CHAT-003A). Being
         # a non-safelisted header, it also forces a CORS preflight.
-        self.send_header("Access-Control-Allow-Headers", "Content-Type, X-Sai-Filename")
+        self.send_header("Access-Control-Allow-Headers", "Content-Type, X-Sai-Filename, X-Sai-Capture-Token")
+
+    def _capture_cors_ok(self, origin: str, capture_ok: bool) -> bool:
+        """A preflight has no token: it may pass for the paired origin (or, for
+        pair/complete, any well-formed extension origin). A real response
+        passes only when the capture route set the flag."""
+        path = urlparse(self.path).path
+        if not path.startswith("/v1/capture/"):
+            return False
+        if self.command != "OPTIONS":
+            return capture_ok
+        if path == "/v1/capture/pair/complete":
+            return bool(EXTENSION_ORIGIN.fullmatch(origin))
+        core = get_core()
+        pair = core.capture.pairing(core.workspace_id)
+        return pair is not None and origin == pair["extension_origin"]
 
     def log_error(self, format: str, *args: Any) -> None:  # noqa: A003
         return
@@ -596,11 +615,13 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
     def _mark_body_consumed(self) -> None:
         self._body_fully_consumed = True
 
-    def _json(self, code: int, payload: dict[str, Any]) -> None:
+    def _json(self, code: int, payload: dict[str, Any], *, scrub: bool = True) -> None:
         # SEC-SOURCE-PATH-001: the one outward boundary — any url/uri that is
         # not an http(s) link (a local path, file:, javascript:…) leaves as null,
         # including records stored before the catalog stopped carrying paths.
-        body = json.dumps(outward(scrub_secrets(payload)), ensure_ascii=False, default=str).encode("utf-8")
+        # scrub=False only for the one response that hands out a capture token (M5).
+        body = json.dumps(outward(scrub_secrets(payload) if scrub else payload), ensure_ascii=False,
+                          default=str).encode("utf-8")
         try:
             self.send_response(code)
             self.send_header("Content-Type", "application/json; charset=utf-8")
@@ -622,7 +643,8 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
     _BODY_REQUIRED = frozenset(
         {"/v1/chat", "/chat", "/v1/knowledge/import", "/knowledge/import", "/v1/context", "/context",
          "/v1/providers/keys", "/providers/keys", "/v1/settings/read-now", "/v1/research/cancel",
-         "/v1/settings/research-search", "/v1/highlights", "/v1/highlights/suggest"}
+         "/v1/settings/research-search", "/v1/highlights", "/v1/highlights/suggest",
+         "/v1/capture/pair/complete", "/v1/capture/highlight", "/v1/capture/transcript"}
     )
     _SMALL_BODY = frozenset({"/v1/knowledge/import", "/knowledge/import"})
 
@@ -634,7 +656,8 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
                 self.rfile,
                 self.headers,
                 self.connection,
-                max_bytes=limits.import_body_bytes if path in self._SMALL_BODY else limits.json_body_bytes,
+                max_bytes=(limits.import_body_bytes if path in self._SMALL_BODY
+                           else MAX_TRANSCRIPT_BYTES if path == "/v1/capture/transcript" else limits.json_body_bytes),
                 deadline_s=limits.body_read_timeout_s,
                 required=path in self._BODY_REQUIRED,
             )
@@ -804,6 +827,115 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
             return True
         return False
 
+    def _capture_route(self, method: str, path: str) -> None:
+        """SAI-V4-PRODUCTION-M5 (ADR-067): every /v1/capture/* request.
+        Extension routes need X-Sai-Capture-Token plus the paired Origin;
+        Settings routes need an allowed UI origin. The token opens nothing else."""
+        core = get_core()
+        store, ws = core.capture, core.workspace_id
+        origin, token = self.headers.get("Origin"), self.headers.get("X-Sai-Capture-Token")
+        content_type = (self.headers.get("Content-Type") or "").split(";")[0].strip().lower()
+        if method != "GET" and content_type in self._SIMPLE_CONTENT_TYPES:
+            self._json(403, {"ok": False, "error": "unsupported_content_type"})
+            return
+
+        if path == "/v1/capture/pair/complete" and method == "POST":
+            if not (origin and EXTENSION_ORIGIN.fullmatch(origin)):
+                self._json(403, {"ok": False, "error": "forbidden_origin"})
+                return
+            data = self._read_json(path)
+            if data is None:
+                return
+            self._capture_cors = True  # read by the next _json -> _cors
+            if data.get("extension_origin") != origin:
+                self._json(403, {"ok": False, "error": "origin_mismatch"})
+                return
+            try:
+                new_token = store.complete(ws, data.get("code"), origin)
+            except CaptureError as err:
+                self._json(err.status, {"ok": False, "error": err.code})
+                return
+            except PersistenceError as err:
+                self._json(500, {"ok": False, "error": str(err), "durable": False})
+                return
+            self._json(201, {"ok": True, "token": new_token, "workspace_label": ws}, scrub=False)
+            return
+
+        if path in ("/v1/capture/highlight", "/v1/capture/transcript") or (
+                path == "/v1/capture/status" and token is not None):
+            refused = store.check(ws, token, origin)
+            if refused is not None:
+                self._json(refused[0], {"ok": False, "error": refused[1]})
+                return
+            if path == "/v1/capture/status" and method == "GET":
+                self._capture_cors = True
+                self._json(200, {"ok": True, "paired": True, "workspace_label": ws})
+                return
+            if method != "POST" or path == "/v1/capture/status":
+                self._json(404, {"ok": False, "error": "not_found"})
+                return
+            data = self._read_json(path)
+            if data is None:
+                return
+            self._capture_cors = True
+            if path == "/v1/capture/highlight":
+                self._excerpt_write(201, lambda: core.create_excerpt(data, via_capture=True))
+                return
+            try:
+                rec = store.save_transcript(ws, data)
+            except CaptureError as err:
+                self._json(err.status, {"ok": False, "error": err.code})
+                return
+            except PersistenceError as err:
+                self._json(500, {"ok": False, "error": str(err), "durable": False})
+                return
+            self._json(201, {"ok": True, "transcript": {
+                "video_id": rec["video_id"], "lines": len(rec["lines"]), "authority": rec["authority"],
+                "received_at": rec["received_at"]}})
+            return
+
+        if origin not in _ALLOWED_ORIGINS:
+            self._json(403, {"ok": False, "error": "forbidden_origin"})
+            return
+        if path == "/v1/capture/pair" and method == "POST":
+            if self._read_json(path) is None:
+                return
+            self._json(201, {"ok": True, **store.new_code(ws)})
+            return
+        if path == "/v1/capture/pair" and method == "DELETE":
+            try:
+                revoked = store.revoke(ws)
+            except PersistenceError as err:
+                self._json(500, {"ok": False, "error": str(err), "durable": False})
+                return
+            self._json(200, {"ok": True, "revoked": revoked})
+            return
+        if path == "/v1/capture/status" and method == "GET":
+            pair = store.pairing(ws)
+            extra = {"extension_origin": pair["extension_origin"], "paired_at": pair["created_at"]} if pair else {}
+            self._json(200, {"ok": True, "paired": pair is not None, **extra})
+            return
+        if path.startswith("/v1/capture/transcripts/") and method in ("GET", "DELETE"):
+            video_id = path[len("/v1/capture/transcripts/"):]
+            if method == "GET":
+                rec = store.transcript(ws, video_id)
+                if rec is None:
+                    self._json(404, {"ok": False, "error": "not_found"})
+                else:
+                    self._json(200, {"ok": True, "transcript": rec})
+                return
+            try:
+                gone = store.delete_transcript(ws, video_id)
+            except PersistenceError as err:
+                self._json(500, {"ok": False, "error": str(err), "durable": False})
+                return
+            if gone:
+                self._json(200, {"ok": True, "deleted": video_id})
+            else:
+                self._json(404, {"ok": False, "error": "not_found"})
+            return
+        self._json(404, {"ok": False, "error": "not_found"})
+
     def do_OPTIONS(self) -> None:  # noqa: N802
         self.send_response(204)
         self._cors()
@@ -814,6 +946,13 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
     def do_GET(self) -> None:  # noqa: N802
         parsed = urlparse(self.path)
         path = parsed.path
+        if path.startswith("/v1/capture/"):
+            self._capture_route("GET", path)
+            return
+        if (self.headers.get("Origin") or "").startswith("chrome-extension://"):
+            # M5: an extension reads only /v1/capture/*, never the person's other data.
+            self._json(403, {"ok": False, "error": "forbidden_origin"})
+            return
         qs = parse_qs(parsed.query)
         core = get_core()
 
@@ -1342,9 +1481,12 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
         self._json(404, {"ok": False, "error": "not_found"})
 
     def do_POST(self) -> None:  # noqa: N802
+        path = urlparse(self.path).path
+        if path.startswith("/v1/capture/"):
+            self._capture_route("POST", path)
+            return
         if self._reject_untrusted_mutation():
             return
-        path = urlparse(self.path).path
         if path in ("/v1/attachments", "/attachments"):
             self._upload_attachment()
             return
@@ -2143,10 +2285,13 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
         self._daily(200, lambda: core.save_daily_plan(path[len("/v1/daily/"):], data))
 
     def do_DELETE(self) -> None:  # noqa: N802
-        if self._reject_untrusted_mutation():
-            return
         parsed = urlparse(self.path)
         path = parsed.path
+        if path.startswith("/v1/capture/"):
+            self._capture_route("DELETE", path)
+            return
+        if self._reject_untrusted_mutation():
+            return
         core = get_core()
 
         if path.startswith("/v1/highlights/"):

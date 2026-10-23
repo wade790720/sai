@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import math
 import re
 import threading
 from dataclasses import asdict, dataclass, field, replace
@@ -110,12 +111,65 @@ def _int(value: Any) -> bool:
     return isinstance(value, int) and not isinstance(value, bool)
 
 
-def clean_anchor(value: Any, quote: str) -> dict[str, Any]:
-    """chat anchors only until M5; quote_hash is always recomputed here."""
+ANCHOR_ORIGIN = {"video": "TRANSCRIPT", "web": "WEB_PAGE"}
+_SOURCE_REF = re.compile(r"youtube:[A-Za-z0-9_-]{11}")
+MAX_CONTEXT_CHARS = 64
+MAX_TITLE_CHARS = 200
+
+
+def _num(value: Any) -> bool:
+    return isinstance(value, (int, float)) and not isinstance(value, bool) and math.isfinite(value)
+
+
+def _short(value: Any, limit: int, code: str) -> str:
+    if value is None:
+        return ""
+    if not isinstance(value, str) or len(value) > limit:
+        raise ExcerptError(code)
+    return value
+
+
+def clean_anchor(value: Any, quote: str, kinds: tuple[str, ...] = ("chat",)) -> dict[str, Any]:
+    """Only the kinds this route accepts; quote_hash is always recomputed here."""
     if not isinstance(value, dict):
         raise ExcerptError("anchor_required")
-    if value.get("kind") != "chat":
+    kind = value.get("kind")
+    if kind not in kinds:
         raise ExcerptError("anchor_kind_not_supported")
+    if kind == "video":
+        t_start, t_end = value.get("t_start"), value.get("t_end")
+        if not (isinstance(value.get("source_ref"), str) and _SOURCE_REF.fullmatch(value["source_ref"])):
+            raise ExcerptError("invalid_source_ref")
+        if not (_num(t_start) and t_start >= 0) or not (t_end is None or (_num(t_end) and t_end >= t_start)):
+            raise ExcerptError("invalid_anchor_time")
+        out = {"kind": "video", "source_ref": value["source_ref"], "t_start": t_start}
+        if t_end is not None:
+            out["t_end"] = t_end
+        return {**out, "quote_hash": quote_hash(quote)}
+    if kind == "web":
+        from urllib.parse import urlsplit
+
+        from sai.runtime.read_now import redact_url
+
+        url = value.get("url")
+        try:
+            parts = urlsplit(url) if isinstance(url, str) and len(url) <= 4096 else None
+            # .port raises on a bad port ("http://a:99999/", "http://a:b/"); redact_url reads it too.
+            if parts is not None:
+                parts.port  # noqa: B018
+            redacted = redact_url(url) if parts is not None else ""
+        except ValueError:
+            parts = None
+        if parts is None or parts.scheme not in ("http", "https") or not parts.hostname:
+            raise ExcerptError("invalid_url")
+        exact = value.get("exact")
+        if not isinstance(exact, str) or collapse(exact) != collapse(quote):
+            raise ExcerptError("exact_must_equal_quote")
+        return {"kind": "web", "url": redacted, "exact": exact.strip(),
+                "prefix": _short(value.get("prefix"), MAX_CONTEXT_CHARS, "prefix_too_long"),
+                "suffix": _short(value.get("suffix"), MAX_CONTEXT_CHARS, "suffix_too_long"),
+                "title": _short(value.get("title"), MAX_TITLE_CHARS, "title_too_long").strip(),
+                "quote_hash": quote_hash(quote)}
     thread_id, message_id = value.get("thread_id"), value.get("message_id")
     if not (isinstance(thread_id, str) and thread_id.startswith("thr_")):
         raise ExcerptError("invalid_thread_id")
@@ -126,6 +180,28 @@ def clean_anchor(value: Any, quote: str) -> dict[str, Any]:
         raise ExcerptError("invalid_anchor_range")
     return {"kind": "chat", "thread_id": thread_id, "message_id": message_id,
             "start": start, "end": end, "quote_hash": quote_hash(quote)}
+
+
+def quote_in_transcript(quote: str, anchor: dict[str, Any], transcript: Optional[dict[str, Any]]) -> bool:
+    """The quote occurs (collapsed) in the transcript lines near t_start:
+    from 30 s before t_start to 60 s after t_end (or t_start)."""
+    if not transcript:
+        return False
+    low, high = anchor["t_start"] - 30, anchor.get("t_end", anchor["t_start"]) + 60
+    text = collapse(" ".join(ln["text"] for ln in transcript.get("lines", []) if low <= ln["t"] <= high))
+    needle = collapse(quote)
+    return bool(needle) and needle in text
+
+
+def source_fields(e: "Excerpt") -> dict[str, Any]:
+    """Where an Excerpt points, for citations and excerpts_used."""
+    a = e.anchor
+    out: dict[str, Any] = {"thread_id": a.get("thread_id"), "message_id": a.get("message_id")}
+    if a.get("kind") == "video":
+        out.update(video_id=str(a.get("source_ref", "")).removeprefix("youtube:"), t_start=a.get("t_start"))
+    elif a.get("kind") == "web":
+        out.update(url=a.get("url"))
+    return out
 
 
 def overlap(a: str, b: str) -> int:
@@ -345,10 +421,16 @@ def catalog_entries(items: list[Excerpt], *, start: int, labels: dict[str, str])
             "snippet": e.quote, "note": e.note, "intent": e.intent, "url": None, "provider": None,
             "source_kind": "excerpt", "authority": "USER_SUPPLIED", "verification_state": "NOT_APPLICABLE",
             "independence_key": ref, "source_label": EXCERPT_LABEL,
-            "excerpt": True, "excerpt_id": e.id, "thread_id": e.anchor.get("thread_id"),
-            "message_id": e.anchor.get("message_id"), "quote_origin": e.quote_origin,
+            "excerpt": True, "excerpt_id": e.id, "quote_origin": e.quote_origin, **source_fields(e),
         })
     return out
+
+
+_WHAT = {
+    "SAI_REPLY": "your saved note on an earlier Sai answer",
+    "TRANSCRIPT": "a line they highlighted in a video transcript (unofficial captions, their capture)",
+    "WEB_PAGE": "a passage they highlighted on a web page (their capture, not verified)",
+}
 
 
 def format_block(items: list[Excerpt], entries: list[dict[str, Any]], labels: dict[str, str]) -> str:
@@ -362,8 +444,7 @@ def format_block(items: list[Excerpt], entries: list[dict[str, Any]], labels: di
         "person's saved note on that answer — never present it as a source or as verified:"
     ]
     for e, entry in zip(items, entries):
-        what = ("your saved note on an earlier Sai answer" if e.quote_origin == "SAI_REPLY"
-                else "the person's own words they highlighted")
+        what = _WHAT.get(e.quote_origin, "the person's own words they highlighted")
         line = f"[{entry['cite_id']}] ({what}; intent={e.intent}) \"{e.quote}\""
         if e.note:
             line += f" — their note: {e.note}"

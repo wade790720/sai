@@ -54,7 +54,9 @@
     "openSource": "回到原處",
     "deleteHighlight": "刪除重點",
     "deleteAsk": "要刪除這個重點嗎？刪除後無法復原。",
-    "delete": "刪除"
+    "delete": "刪除",
+    "inVideo": "這部影片的 {{time}}",
+    "onSite": "來自 {{domain}}"
   },
   "error": {
     "save": "無法儲存。現在連不上 Sai。",

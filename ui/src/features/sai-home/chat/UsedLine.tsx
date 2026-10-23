@@ -67,17 +67,18 @@ export function UsedLine({ message }: { message: StreamMessage }) {
           {open === 'highlights' && (
             <ul className="sn-chat-used-list is-hl">
               {highlights.map((c) => {
-                const quote = c.snippet || items.find((e) => e.id === c.excerpt_id)?.quote || ''
+                const ex = items.find((e) => e.id === c.excerpt_id)
+                const quote = c.snippet || ex?.quote || ''
                 return (
                 <li key={c.excerpt_id}>
-                  {c.thread_id && c.message_id ? (
+                  {ex || (c.thread_id && c.message_id) ? (
                     <button
                       type="button"
                       onClick={() => {
                         // A deleted source cannot be opened; the highlight itself still can.
-                        const ex = items.find((e) => e.id === c.excerpt_id)
                         if (ex?.source_state === 'SOURCE_DELETED') inspect(ex.id)
-                        else openSource({ thread_id: c.thread_id!, message_id: c.message_id!, excerpt_id: c.excerpt_id })
+                        // The loaded highlight knows its kind (chat, video, web); a citation only knows a chat place.
+                        else openSource(ex ?? { thread_id: c.thread_id!, message_id: c.message_id!, excerpt_id: c.excerpt_id })
                       }}
                     >
                       “{quote}”

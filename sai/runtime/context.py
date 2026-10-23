@@ -599,8 +599,7 @@ class ContextAssembler:
             citation_catalog=citation_catalog,
             memory_used=[i.to_ref() for i in learned_items],
             candidates_used=[i.to_ref() for i in candidate_items],
-            excerpts_used=[{"excerpt_id": e.id, "thread_id": e.anchor.get("thread_id"),
-                            "message_id": e.anchor.get("message_id"), "quote_origin": e.quote_origin}
+            excerpts_used=[{"excerpt_id": e.id, **excerpts_mod.source_fields(e), "quote_origin": e.quote_origin}
                            for e in hl_items],
             read_sources=[s.summary() for s in read_sources],
             attachment_reads=[r.summary() for r in file_reads],

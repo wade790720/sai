@@ -1225,17 +1225,22 @@ export async function runtimeKnowledgeSearch(q: string, limit = 20): Promise<Kno
 // ── The person's highlights (SAI-V4-PRODUCTION-M2, ADR-064, SPEC `excerpt`) ──
 
 export type ExcerptIntent = 'INSIGHT' | 'DISAGREE' | 'QUESTION' | 'APPLY'
-export type ExcerptQuoteOrigin = 'USER_TEXT' | 'SAI_REPLY'
+export type ExcerptQuoteOrigin = 'USER_TEXT' | 'SAI_REPLY' | 'TRANSCRIPT' | 'WEB_PAGE'
 
 /** start/end are offsets in the rendered message text; the server recomputes quote_hash. */
 export type ChatAnchor = { kind: 'chat'; thread_id: string; message_id: string; start: number; end: number; quote_hash: string }
+/** M5 (SPEC capture_surface.excerpt_anchors): seconds into a YouTube video; source_ref is `youtube:<video_id>`. */
+export type VideoAnchor = { kind: 'video'; source_ref: string; t_start: number; t_end?: number | null; quote_hash: string }
+/** M5: a quote on a web page (TextQuoteSelector). The url has no fragment. */
+export type WebAnchor = { kind: 'web'; url: string; exact: string; prefix?: string; suffix?: string; title?: string; quote_hash: string }
+export type ExcerptAnchor = ChatAnchor | VideoAnchor | WebAnchor
 
 export type Excerpt = {
   id: string
   quote: string
   note: string
   intent: ExcerptIntent
-  anchor: ChatAnchor
+  anchor: ExcerptAnchor
   quote_origin: ExcerptQuoteOrigin
   source_state: 'AVAILABLE' | 'SOURCE_DELETED'
   filing: { concept_ref: string | null; label?: string | null; status: string | null; origin: string | null }
@@ -1247,7 +1252,8 @@ export type Excerpt = {
   status: string
 }
 
-export type HighlightDraft = { quote: string; note: string; intent: ExcerptIntent; anchor: ChatAnchor }
+/** Web anchors come only from the browser extension (POST /v1/capture/highlight), never from this page. */
+export type HighlightDraft = { quote: string; note: string; intent: ExcerptIntent; anchor: ChatAnchor | VideoAnchor }
 
 export type HighlightSuggestion = {
   filing: { concept_ref: string; label: string } | null
@@ -1293,6 +1299,49 @@ export async function runtimeUpdateHighlight(
 
 export async function runtimeDeleteHighlight(id: string, expectedRevision: number): Promise<void> {
   await fetchJson(`/v1/highlights/${encodeURIComponent(id)}?expected_revision=${expectedRevision}`, { method: 'DELETE' })
+}
+
+// --- Capture surface (SAI-V4-PRODUCTION-M5, ADR-067, SPEC capture_surface) ---
+
+export type TranscriptLine = { t: number; text: string }
+export type Transcript = { video_id: string; title?: string | null; channel?: string | null; lines: TranscriptLine[] }
+
+/** A person-sent timed transcript, or null when none is stored (404). */
+export async function runtimeTranscript(videoId: string): Promise<Transcript | null> {
+  try {
+    const data = await fetchJson<{ ok: boolean; transcript?: Transcript } & Partial<Transcript>>(`/v1/capture/transcripts/${encodeURIComponent(videoId)}`)
+    const tr = data.transcript ?? data
+    return { video_id: tr.video_id ?? videoId, title: tr.title ?? null, channel: tr.channel ?? null, lines: Array.isArray(tr.lines) ? tr.lines : [] }
+  } catch (err) {
+    if (err instanceof RuntimeHttpError && err.status === 404) return null
+    throw err
+  }
+}
+
+/** Already gone (404) counts as deleted. */
+export async function runtimeDeleteTranscript(videoId: string): Promise<void> {
+  try {
+    await fetchJson(`/v1/capture/transcripts/${encodeURIComponent(videoId)}`, { method: 'DELETE' })
+  } catch (err) {
+    if (!(err instanceof RuntimeHttpError && err.status === 404)) throw err
+  }
+}
+
+export type CaptureStatus = { paired: boolean; workspace_label?: string | null; paired_at?: string | null }
+export type CapturePairCode = { code: string; expires_at?: string | null; expires_in?: number | null }
+
+export async function runtimeCaptureStatus(): Promise<CaptureStatus> {
+  const data = await fetchJson<{ ok: boolean } & CaptureStatus>('/v1/capture/status')
+  return { paired: Boolean(data.paired), workspace_label: data.workspace_label ?? null, paired_at: data.paired_at ?? null }
+}
+
+/** A one-time 6-digit code, valid 5 minutes (person action; allowed-origin guard). */
+export async function runtimeCapturePair(): Promise<CapturePairCode> {
+  return fetchJson<{ ok: boolean } & CapturePairCode>('/v1/capture/pair', { method: 'POST', body: '{}' })
+}
+
+export async function runtimeCaptureUnpair(): Promise<void> {
+  await fetchJson('/v1/capture/pair', { method: 'DELETE' })
 }
 
 // --- Daily Sync (SAI-V4-PRODUCTION-M4, ADR-065) -----------------------------

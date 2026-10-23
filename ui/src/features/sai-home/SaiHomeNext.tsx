@@ -21,6 +21,8 @@ import { Dock, type NextMode } from './shell/Dock'
 import { HomeComposer } from './shell/HomeComposer'
 import { HomeOrbit } from './shell/HomeOrbit'
 import { ToastProvider } from './shell/Toast'
+import { isVideoId, parseT } from './video/model'
+import { VideoView } from './video/VideoView'
 import './shell/sai-home-next.css'
 
 /**
@@ -29,7 +31,8 @@ import './shell/sai-home-next.css'
  * One page, four modes: the orbit, Knowledge (a zoom level of the orbit, M3),
  * the conversation and settings. The conversation is the same useConversation
  * the old home uses, so durability and ownership rules are not re-implemented
- * here. `/next?view=knowledge` opens Knowledge directly.
+ * here. `/next?view=knowledge` opens Knowledge directly; `/next?video=<id>&t=<s>`
+ * opens the in-Sai video page (M5, decision G2).
  */
 export function SaiHomeNext() {
   return (
@@ -45,7 +48,16 @@ function HomeNextPage() {
   const { t } = useTranslation('saiShell')
   const conv = useConversation()
   const [params, setParams] = useSearchParams()
-  const [mode, setMode] = useState<NextMode>(() => (params.get('view') === 'knowledge' ? 'knowledge' : 'home'))
+  const videoId = params.get('video')
+  const videoOk = isVideoId(videoId)
+  const [mode, setMode] = useState<NextMode>(() => (videoOk ? 'video' : params.get('view') === 'knowledge' ? 'knowledge' : 'home'))
+  // A new ?video= link (open-at-source, Ctrl+K) opens the video page from any mode.
+  const [seenVideo, setSeenVideo] = useState(videoId)
+  if (seenVideo !== videoId) {
+    setSeenVideo(videoId)
+    if (videoOk) setMode('video')
+    else if (mode === 'video') setMode('home')
+  }
   const [focused, setFocused] = useState(false)
   const [firstRun, setFirstRun] = useState(needsFirstRun)
   // A question typed on the orbit starts a new conversation. It is sent after
@@ -127,10 +139,15 @@ function HomeNextPage() {
     if (mode !== 'knowledge' && params.has('view')) setParams((p) => { p.delete('view'); return p }, { replace: true })
   }, [mode, params, setParams])
 
+  // Leaving the video page drops its link, so a reload does not reopen it.
+  useEffect(() => {
+    if (mode !== 'video' && params.has('video')) setParams((p) => { p.delete('video'); p.delete('t'); return p }, { replace: true })
+  }, [mode, params, setParams])
+
   // A crumb without its own action goes Home.
   const home = { label: t('nav.home') }
   const crumbs: (Omit<Crumb, 'act'> & { act?: Crumb['act'] })[] = mode === 'knowledge' ? [home, ...knowledgeCrumbs]
-    : [home, ...(mode === 'chat' ? [{ label: t('nav.chat') }] : mode === 'settings' ? [{ label: t('nav.settings') }] : mode === 'profile' ? [{ label: t('nav.profile') }] : mode === 'growth' ? [{ label: t('nav.growth') }] : [])]
+    : [home, ...(mode === 'chat' ? [{ label: t('nav.chat') }] : mode === 'settings' ? [{ label: t('nav.settings') }] : mode === 'profile' ? [{ label: t('nav.profile') }] : mode === 'growth' ? [{ label: t('nav.growth') }] : mode === 'video' ? [{ label: t('nav.video') }] : [])]
 
   return (
     <HighlightProvider openThread={openThreadForHighlight}>
@@ -149,6 +166,7 @@ function HomeNextPage() {
           {mode === 'chat' && <ChatView conv={conv} onComposerFocusChange={setFocused} />}
           {mode === 'profile' && <ProfileView onGrowth={() => onMode('growth')} />}
           {mode === 'growth' && <GrowthView />}
+          {mode === 'video' && videoOk && <VideoView key={videoId} videoId={videoId} t={parseT(params.get('t'))} />}
           {mode === 'settings' && <SettingsView onReplayFirstRun={() => setFirstRun(true)} />}
 
           <header className="sn-top">

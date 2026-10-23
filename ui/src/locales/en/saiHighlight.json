@@ -54,7 +54,9 @@
     "openSource": "Open at source",
     "deleteHighlight": "Delete highlight",
     "deleteAsk": "Delete this highlight? This cannot be undone.",
-    "delete": "Delete"
+    "delete": "Delete",
+    "inVideo": "In this video at {{time}}",
+    "onSite": "On {{domain}}"
   },
   "error": {
     "save": "Could not save. Sai can't be reached right now.",

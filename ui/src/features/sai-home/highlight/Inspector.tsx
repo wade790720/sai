@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { Excerpt } from '../../../lib/runtimeApi'
 import { useToast } from '../shell/Toast'
+import { excerptSource, fmtTime, textFragmentUrl } from '../video/model'
 import { useHighlights } from './HighlightStore'
 import './highlight.css'
 
@@ -50,6 +51,8 @@ function InspectorBody({ ex }: { ex: Excerpt }) {
   const [confirmDelete, setConfirmDelete] = useState(false)
   const [busy, setBusy] = useState(false)
   const deleted = ex.source_state === 'SOURCE_DELETED'
+  const src = excerptSource(ex)
+  const web = ex.anchor.kind === 'web' ? ex.anchor : null
   const links = ex.links.filter((l) => l.status !== 'REJECTED')
   const options = ex.filing.concept_ref && !concepts.some((c) => c.id === ex.filing.concept_ref)
     ? [{ id: ex.filing.concept_ref, label: ex.filing.label || t('filing.unknown') }, ...concepts]
@@ -66,7 +69,8 @@ function InspectorBody({ ex }: { ex: Excerpt }) {
         <span className="i-kind">{t('inspector.kind')}</span>
         <button type="button" className="i-close" onClick={() => inspect(null)} aria-label={t('inspector.close')}>×</button>
       </div>
-      <blockquote>“{ex.quote}”</blockquote>
+      {/* A web highlight opens here as its card: the quote with the words around it on the page. */}
+      <blockquote>{web?.prefix && <span className="i-ctx">…{web.prefix} </span>}“{ex.quote}”{web?.suffix && <span className="i-ctx"> {web.suffix}…</span>}</blockquote>
       <span className={`chip i-${ex.intent.toLowerCase()}`}>{t(`intent.${ex.intent}`)}</span>
 
       <label className="i-sec">
@@ -82,17 +86,24 @@ function InspectorBody({ ex }: { ex: Excerpt }) {
 
       <div className="i-sec">
         <span>{t('inspector.source')}</span>
-        {t(deleted ? 'inspector.sourceDeleted' : ex.quote_origin === 'SAI_REPLY' ? 'inspector.fromSai' : 'inspector.fromYou')}
+        {deleted ? t('inspector.sourceDeleted')
+          : src?.kind === 'video' ? t('inspector.inVideo', { time: fmtTime(src.t) })
+            : src?.kind === 'web' ? t('inspector.onSite', { domain: src.domain || src.url })
+              : t(ex.quote_origin === 'SAI_REPLY' ? 'inspector.fromSai' : 'inspector.fromYou')}
         {' · '}
         {new Date(ex.created_at).toLocaleDateString(i18n.language)}
       </div>
-      {!deleted && (
+      {web?.title && <div className="i-title">{web.title}</div>}
+      {!deleted && src?.kind === 'web' && (
+        <a className="primary i-open" href={textFragmentUrl(src.url, src.exact)} target="_blank" rel="noopener noreferrer">{t('inspector.openSource')} ↗</a>
+      )}
+      {!deleted && src && src.kind !== 'web' && (
         <button
           type="button"
           className="primary i-open"
           onClick={() => {
             inspect(null)
-            openSource({ thread_id: ex.anchor.thread_id, message_id: ex.anchor.message_id, excerpt_id: ex.id })
+            openSource(ex)
           }}
         >
           {t('inspector.openSource')}

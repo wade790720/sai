@@ -46,10 +46,32 @@
     "auto": "Let Sai search the web when needed",
     "autoLead": "For questions about current facts (latest, today, prices, news), Sai searches and reads a few pages without asking each time. It sends only your question. Search results are not saved.",
     "needsSearch": "Turn on web search first.",
-    "autoPaused": "On, but paused: web search is not available now."
+    "autoPaused": "On, but paused: web search is not available now.",
+    "video": "Video page",
+    "videoLead": "Opening a video in Sai connects to YouTube (youtube-nocookie.com) to play it. YouTube sees that the video is played. Nothing else from Sai is sent."
   },
   "settings": {
     "title": "Settings",
     "replay": "Show first-run setup again"
+  },
+  "extension": {
+    "title": "Browser extension",
+    "lead": "The Sai extension lets you highlight on YouTube and on web pages. It talks only to Sai on this computer.",
+    "connected": "Connected",
+    "connectedTo": "Connected to {{label}}",
+    "notConnected": "Not connected",
+    "unknown": "Couldn't read the extension status.",
+    "connect": "Connect",
+    "disconnect": "Disconnect",
+    "disconnected": "Extension disconnected",
+    "failed": "Couldn't do that. Try again.",
+    "codeLabel": "Pairing code",
+    "expiresIn": "Expires in {{time}}",
+    "expired": "This code expired.",
+    "newCode": "Get a new code",
+    "steps1": "Open the Sai extension in your browser.",
+    "steps2": "Choose Connect and type this code.",
+    "steps3": "This page shows Connected when it is done.",
+    "cancel": "Cancel"
   }
 }
