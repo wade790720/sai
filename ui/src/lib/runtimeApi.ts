@@ -791,6 +791,7 @@ export type SelfItemView = {
   /** a CONFIRMED inference whose confirmation is not about its current claim (ADR-063) */
   needs_reconfirmation?: boolean
   supporting_domain_ids?: string[]
+  updated_at?: string
 }
 
 export type DomainCandidateView = {

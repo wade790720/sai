@@ -50,7 +50,9 @@
     "patterns": "模式",
     "skillsOn": "開啟",
     "skillsPending": "等待審閱",
-    "skillsOff": "關閉"
+    "skillsOff": "關閉",
+    "archived_one": "+{{count}} 已封存",
+    "archived_other": "+{{count}} 已封存"
   },
   "what": {
     "knowledge": "你記下並歸檔的東西，每一筆都能追回你在哪裡學到。",
@@ -150,5 +152,11 @@
     "notProject": "不是專案",
     "notTrue": "不對",
     "failed": "無法儲存你的回答。請確認 Sai 正在執行，然後再試一次。"
+  },
+  "archived": {
+    "what": "30 天沒有更新，所以不在球上，也不進每日計畫。封存後就正式退場，Sai 不再把它當作脈絡。",
+    "lastTouched": "最後更新 {{date}}",
+    "archive": "封存",
+    "failed": "無法封存。請確認 Sai 正在執行，然後再試一次。"
   }
 }

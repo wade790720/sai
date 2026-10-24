@@ -1,9 +1,17 @@
 import { expect, it } from 'vitest'
 import type { RuntimeEvent, SelfItemView } from '../../../lib/runtimeApi'
-import { describeEvents, splitSelf } from './useHomeLive'
+import { describeEvents, splitProjects, splitSelf } from './useHomeLive'
 
 const item = (id: string, origin: string, lifecycle: string, needs_reconfirmation = false): SelfItemView =>
   ({ id, category: 'PROJECT', title: id, content: '', origin, lifecycle, needs_reconfirmation })
+
+it('keeps projects touched in the last 30 days; older ones fold away; no timestamp counts as touched', () => {
+  const at = (id: string, updated_at?: string) => ({ ...item(id, 'DECLARED', 'CONFIRMED'), updated_at })
+  const now = Date.parse('2026-10-24T12:00:00Z')
+  const { active, stale } = splitProjects([at('new', '2026-10-20T00:00:00Z'), at('old', '2026-09-01T00:00:00Z'), at('edge', '2026-09-24T12:00:00Z'), at('none')], now)
+  expect(active.map((s) => s.id)).toEqual(['new', 'edge', 'none'])
+  expect(stale.map((s) => s.id)).toEqual(['old'])
+})
 
 it('shows declared and confirmed Self items; candidates and stale confirmations stay guesses', () => {
   const { settled, guesses } = splitSelf([

@@ -84,6 +84,16 @@ export function splitSelf(items: SelfItemView[]): { settled: SelfItemView[]; gue
   return { settled: items.filter(isSettled), guesses: items.filter((s) => !isSettled(s)) }
 }
 
+/** PROJECT-LIFECYCLE: a project the person has not touched for this long leaves the orb. */
+export const PROJECT_ACTIVE_DAYS = 30
+
+/** Projects touched in the last 30 days stay on the orb; the rest fold into one "+N archived" item. No timestamp (an older runtime) counts as touched. */
+export function splitProjects(items: SelfItemView[], now: number): { active: SelfItemView[]; stale: SelfItemView[] } {
+  const cutoff = now - PROJECT_ACTIVE_DAYS * 86_400_000
+  const fresh = (s: SelfItemView) => { const t = Date.parse(s.updated_at ?? ''); return !Number.isFinite(t) || t >= cutoff }
+  return { active: items.filter(fresh), stale: items.filter((s) => !fresh(s)) }
+}
+
 const POLL_MS = 15000
 
 /**

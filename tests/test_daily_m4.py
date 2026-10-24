@@ -219,6 +219,16 @@ def test_review_bounds(served, bad):
     assert _call("POST", f"{base}/v1/daily/{DAY}/review", bad)[0] == 400
 
 
+def test_active_projects_keeps_the_newest_three_within_thirty_days():
+    from types import SimpleNamespace as P
+    now = "2026-10-24T12:00:00+00:00"
+    old = P(id="old", updated_at="2026-09-01T00:00:00+00:00")
+    fresh = [P(id=f"p{i}", updated_at=f"2026-10-{10 + i:02d}T00:00:00+00:00") for i in range(5)]
+    out = daily_mod.active_projects([old, *fresh], now=now)
+    assert [p.id for p in out] == ["p4", "p3", "p2"]
+    assert daily_mod.active_projects([old], now=now) == []
+
+
 def test_old_outcome_rows_load_as_run(tmp_path):
     d = tmp_path / "outcomes"
     d.mkdir()

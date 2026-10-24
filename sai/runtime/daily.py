@@ -26,6 +26,8 @@ from sai.jsonl_store import append_jsonl_line, read_jsonl_safe
 from sai.paths import get_sai_root
 
 MAX_ITEMS = 3
+#: PROJECT-LIFECYCLE: a project the person has not touched for this long is not drafted from.
+PROJECT_ACTIVE_DAYS = 30
 MAX_TEXT = 500
 MAX_ITEM_TEXT = 200
 MAX_SOURCES = 30
@@ -372,6 +374,14 @@ def why_for(kind: str, src: Any) -> str:
     if getattr(src, "intent", None) == "APPLY":
         return _clip(f"你標記要應用的重點「{src.quote}」", DRAFT_TEXT)
     return _clip(f"來自你的重點「{src.quote}」", DRAFT_TEXT)
+
+
+def active_projects(projects: Iterable[Any], *, now: str, days: int = PROJECT_ACTIVE_DAYS, limit: int = MAX_ITEMS) -> list[Any]:
+    """PROJECT-LIFECYCLE: the newest `limit` projects updated within `days` of `now` (ISO timestamps)."""
+    cutoff = (datetime.fromisoformat(now.replace("Z", "+00:00")) - timedelta(days=days)).isoformat()
+    fresh = [p for p in projects if str(p.updated_at or "") >= cutoff]
+    fresh.sort(key=lambda p: (p.updated_at, p.id), reverse=True)
+    return fresh[:limit]
 
 
 def draft_items(projects: Iterable[Any], highlights: Iterable[Any]) -> list[dict[str, Any]]:

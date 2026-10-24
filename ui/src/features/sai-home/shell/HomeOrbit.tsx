@@ -1,14 +1,14 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { TFunction } from 'i18next'
-import { runtimeConfirmSelfItem, runtimeRejectSelfItem, type SelfItemView } from '../../../lib/runtimeApi'
+import { runtimeConfirmSelfItem, runtimeDeleteContext, runtimeRejectSelfItem, type SelfItemView } from '../../../lib/runtimeApi'
 import { SaiCore } from '../../home/SaiCore'
 import type { SaiCoreState } from '../../home/coreStateParams'
 import { useHighlights } from '../highlight/HighlightStore'
 import { COLS, DOT, MAX_DOTS, R1, R2, R3, depth, fitView, toggleExpanded } from './orbitLayout'
 import { PALETTES, readTheme, writeTheme, type Theme } from './orbitTheme'
 import { RecentActivity } from './RecentActivity'
-import { splitSelf, useHomeLive, type HomeLive, type PartId } from './useHomeLive'
+import { splitProjects, splitSelf, useHomeLive, type HomeLive, type PartId } from './useHomeLive'
 import { useToast } from './Toast'
 import { ViewPanel } from './ViewPanel'
 
@@ -16,6 +16,8 @@ interface Item {
   id: string; label: string; count: number; leaves: string[]; open?: 'chat'; /** the person's highlights: amber */ hl?: boolean
   /** Self items Sai inferred and the person has not confirmed: one item, reviewed in the inspector. */
   guesses?: SelfItemView[]
+  /** Projects not touched for 30 days: one item, each archived from the inspector (PROJECT-LIFECYCLE). */
+  archived?: SelfItemView[]
 }
 export interface Cluster { id: PartId; label: string; total: number; items: Item[]; /** a small count on the part: skills waiting for review */ badge?: number }
 
@@ -68,7 +70,12 @@ function buildClusters(live: HomeLive, highlights: string[], t: TFunction): Clus
     { id: 'sk-pending', label: t('parts.skillsPending'), count: skillsOf('PENDING_REVIEW').length, leaves: skillsOf('PENDING_REVIEW').slice(0, 6).map((s) => s.name) },
     { id: 'sk-off', label: t('parts.skillsOff'), count: skillsOf('DISABLED').length, leaves: skillsOf('DISABLED').slice(0, 6).map((s) => s.name) },
   ].filter((i) => i.count > 0)
-  const projects: Item[] = [...proj.settled.map((s) => ({ id: `p-${s.id}`, label: s.title, count: 0, leaves: [] })), ...guessItem('projects', proj.guesses)]
+  const { active: activeProjects, stale: staleProjects } = splitProjects(proj.settled, Date.now())
+  const projects: Item[] = [
+    ...activeProjects.map((s) => ({ id: `p-${s.id}`, label: s.title, count: 0, leaves: [] })),
+    ...(staleProjects.length ? [{ id: 'projects-archived', label: t('parts.archived', { count: staleProjects.length }), count: staleProjects.length, leaves: [], archived: staleProjects }] : []),
+    ...guessItem('projects', proj.guesses),
+  ]
   const items: Record<PartId, Item[]> = {
     // Always shown, even at 0: highlights are not Knowledge objects (ADR-064), so they are not in the total.
     knowledge: [{ id: 'k-highlights', label: t('parts.highlights', { count: highlights.length }), count: highlights.length, leaves: highlights.slice(0, 6).map(clip), hl: true }, ...knowledge],
@@ -83,7 +90,7 @@ function buildClusters(live: HomeLive, highlights: string[], t: TFunction): Clus
     sources: live.threads.length,
     memory: mem.settled.length,
     experience: experience.reduce((n, i) => n + i.count, 0),
-    projects: proj.settled.length,
+    projects: activeProjects.length,
     skills: skillsOf('ENABLED').length,
   }
   return ORDER.map((id) => ({ id, label: t(`parts.${id}`), total: totals[id], items: items[id], badge: id === 'skills' ? skillsOf('PENDING_REVIEW').length : 0 }))
@@ -239,6 +246,18 @@ export function HomeOrbit({ coreState, attentive, panelOpen, onTogglePanel, side
     setDeciding(null)
   }
 
+  // Archive: the person retires a project (DELETE /v1/context/{id} keeps the row, status archived); Sai stops drafting from it.
+  const archive = async (item: SelfItemView) => {
+    setDeciding(item.id)
+    try {
+      await runtimeDeleteContext(item.id)
+      live.reload()
+    } catch {
+      toast(t('archived.failed'))
+    }
+    setDeciding(null)
+  }
+
   const sel = selected ? byId.get(selected) : undefined
   const cx = size.w / 2 + view.x, cy = size.h / 2 + view.y
   const hoverP = hover ? byId.get(hover.id) : undefined
@@ -318,7 +337,7 @@ export function HomeOrbit({ coreState, attentive, panelOpen, onTogglePanel, side
                   style={{ ['--c' as string]: colorOf(p), ['--d' as string]: `${p.kind === 'cluster' ? idx * 40 : 240 + (idx % 30) * 18}ms` }}
                   tabIndex={actionable ? 0 : undefined} role={actionable ? 'button' : undefined}
                   // The highlights and guesses labels already carry their count.
-                  aria-label={actionable ? (p.item?.hl || p.item?.guesses ? p.label : `${p.label} · ${p.kind === 'cluster' ? p.cluster.total : p.item!.count}${p.cluster.badge && p.kind === 'cluster' ? ` · ${t('orbit.pending', { count: p.cluster.badge })}` : ''}`) : undefined}
+                  aria-label={actionable ? (p.item?.hl || p.item?.guesses || p.item?.archived ? p.label : `${p.label} · ${p.kind === 'cluster' ? p.cluster.total : p.item!.count}${p.cluster.badge && p.kind === 'cluster' ? ` · ${t('orbit.pending', { count: p.cluster.badge })}` : ''}`) : undefined}
                   onClick={(e) => { e.stopPropagation(); click(p) }}
                   onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); click(p) } }}
                   onPointerEnter={(e) => setHover({ id: p.id, sx: e.clientX, sy: e.clientY })}
@@ -376,6 +395,25 @@ export function HomeOrbit({ coreState, attentive, panelOpen, onTogglePanel, side
         {sel && (() => {
           const c = sel.cluster
           const list = sel.kind === 'cluster' ? c.items.map((i) => (i.count && !i.guesses ? `${i.label} · ${i.count}` : i.label)) : sel.item!.leaves
+          const archived = sel.kind === 'item' ? sel.item!.archived : undefined
+          if (archived) return (
+            <div style={{ ['--c' as string]: pal[c.id] }}>
+              <div className="i-head"><span className="i-kind">{c.label}</span><button type="button" className="i-close" onClick={() => setSelected(null)} aria-label={t('common.close')}>×</button></div>
+              <h2>{sel.label}</h2>
+              <div className="i-sec">{t('archived.what')}</div>
+              <ul className="i-guesses">
+                {archived.map((g) => (
+                  <li key={g.id}>
+                    <span className="g-title">{g.title}</span>
+                    <span className="g-text">{t('archived.lastTouched', { date: (g.updated_at ?? '').slice(0, 10) })}</span>
+                    <span className="g-acts">
+                      <button type="button" disabled={deciding === g.id} onClick={() => void archive(g)}>{t('archived.archive')}</button>
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )
           const guesses = sel.kind === 'item' ? sel.item!.guesses : undefined
           if (guesses) return (
             <div style={{ ['--c' as string]: pal[c.id] }}>

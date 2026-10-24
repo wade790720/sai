@@ -50,7 +50,9 @@
     "patterns": "Patterns",
     "skillsOn": "On",
     "skillsPending": "Waiting for review",
-    "skillsOff": "Off"
+    "skillsOff": "Off",
+    "archived_one": "+{{count}} archived",
+    "archived_other": "+{{count}} archived"
   },
   "what": {
     "knowledge": "What you recorded and filed, traced back to where you learned it.",
@@ -150,5 +152,11 @@
     "notProject": "Not a project",
     "notTrue": "Not right",
     "failed": "Could not save your answer. Check that Sai is running, then try again."
+  },
+  "archived": {
+    "what": "Not touched for 30 days, so they are off the orb and out of the daily plan. Archive one to retire it for good; Sai then stops using it as context.",
+    "lastTouched": "Last touched {{date}}",
+    "archive": "Archive",
+    "failed": "Could not archive it. Check that Sai is running, then try again."
   }
 }

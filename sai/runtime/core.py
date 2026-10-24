@@ -2798,7 +2798,7 @@ class SaiCore:
         """Deterministic proposal; writes nothing."""
         daily_mod.parse_date(day)
         apply = [e for e in self.excerpts.list(workspace_id=self.workspace_id, limit=10_000) if e.intent == "APPLY"]
-        items = daily_mod.draft_items(self._daily_projects(), apply)
+        items = daily_mod.draft_items(daily_mod.active_projects(self._daily_projects(), now=_utcnow()), apply)
         return {"plan": {"items": items}} if items else {"plan": None, "reason": "NO_SOURCES"}
 
     def save_daily_plan(self, day: str, data: dict[str, Any]) -> dict[str, Any]:
