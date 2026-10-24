@@ -22,13 +22,15 @@ test('manifest permissions are exactly the specified minimum', () => {
   assert.equal(manifest.manifest_version, 3);
   assert.deepEqual([...manifest.permissions].sort(), ['activeTab', 'contextMenus', 'scripting', 'storage']);
   assert.deepEqual([...manifest.host_permissions].sort(), ['http://127.0.0.1:8787/*', 'https://www.youtube.com/watch*']);
-  assert.deepEqual([...manifest.optional_host_permissions].sort(), ['http://127.0.0.1/*', 'http://localhost/*']);
+  // https://*/* is OPTIONAL: Chrome grants only the one https origin the person types in options.
+  assert.deepEqual([...manifest.optional_host_permissions].sort(), ['http://127.0.0.1/*', 'http://localhost/*', 'https://*/*']);
+  assert.ok(!manifest.host_permissions.some((h) => h.includes('*/*')), 'no wildcard host is granted at install');
   assert.equal(manifest.optional_permissions, undefined);
   assert.deepEqual(manifest.content_scripts.flatMap((c) => c.matches), ['https://www.youtube.com/watch*']);
   assert.deepEqual(manifest.web_accessible_resources.flatMap((w) => w.matches), ['https://www.youtube.com/*']);
   assert.equal(manifest.externally_connectable, undefined);
   assert.equal(manifest.content_security_policy, undefined, 'keep the MV3 default CSP (no remote code)');
-  const raw = JSON.stringify(manifest);
+  const raw = JSON.stringify({ ...manifest, optional_host_permissions: [] });
   for (const bad of ['<all_urls>', '*://*/*', 'http://*/*', 'https://*/*', 'webRequest', 'tabs"', 'cookies', 'history']) {
     assert.ok(!raw.includes(bad), `manifest must not contain ${bad}`);
   }

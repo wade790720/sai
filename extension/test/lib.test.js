@@ -102,7 +102,11 @@ test('transcriptProblem enforces Sai bounds', () => {
 test('runtime address: loopback http with explicit port only', () => {
   assert.deepEqual(parseRuntimeAddress('http://127.0.0.1:8787'), { ok: true, origin: DEFAULT_RUNTIME });
   assert.deepEqual(parseRuntimeAddress(' http://localhost:9911/ '), { ok: true, origin: 'http://localhost:9911' });
-  for (const bad of ['https://127.0.0.1:8787', 'http://example.com:8787', 'http://127.0.0.1', 'http://127.0.0.1:8787/v1',
+  // A hosted Sai: https only, any host, port optional, still no path or credentials.
+  assert.deepEqual(parseRuntimeAddress('https://sai.example.com/'), { ok: true, origin: 'https://sai.example.com' });
+  assert.deepEqual(parseRuntimeAddress('https://127.0.0.1:8787'), { ok: true, origin: 'https://127.0.0.1:8787' });
+  for (const bad of ['https://sai.example.com/app', 'https://u:p@sai.example.com', 'https://sai.example.com/?x=1',
+    'http://example.com:8787', 'http://127.0.0.1', 'http://127.0.0.1:8787/v1',
     'http://user:pw@127.0.0.1:8787', 'http://127.0.0.2:8787', 'http://127.0.0.1.evil.com:8787', 'http://[::1]:8787', '', null, 'file:///x']) {
     assert.equal(parseRuntimeAddress(bad).ok, false, String(bad));
   }
