@@ -65,7 +65,8 @@ def test_memory_list_is_read_only_scoped_and_bounded(served, tmp_path):
     pat = next(i for i in body["items"] if i["id"] == p.id)
     assert pat["evidence_count"] == 2 and pat["independence_keys"] == ["run:run_a", "run:run_b"]
     assert set(case) == {"id", "kind", "status", "title", "content", "source_run_ids", "independence_keys",
-                         "evidence_count", "created_at"}
+                         "evidence_count", "created_at", "metadata"}
+    assert case["metadata"] == {}  # an old record: no summary data, the UI shows its text as is
 
     assert [i["id"] for i in _call("GET", f"{base}/v1/memory?kind=PATTERN")[1]["items"]] == [p.id]
     assert _call("GET", f"{base}/v1/memory?kind=CASE&status=CANDIDATE")[1]["count"] == 0
@@ -74,6 +75,29 @@ def test_memory_list_is_read_only_scoped_and_bounded(served, tmp_path):
     assert _call("GET", f"{base}/v1/memory?limit=0")[0] == 400
     assert _call("GET", f"{base}/v1/memory?limit=201")[0] == 400
     assert (tmp_path / "memory" / "records.jsonl").read_bytes() == before
+
+
+def test_memory_list_passes_only_the_summary_keys_of_this_workspace(served):
+    core, base = served
+    md = {"kind": "run_case", "capability": "chat", "outcome_type": "PARTIAL", "feedback": "half of it",
+          "run_id": "run_secret", "personal_context_refs": ["ctx_secret"], "provider": "p", "workspace_id": WS}
+    own = core.memory.append(MemoryRecord(kind="CASE", workspace_id=WS, source_run_ids=["run_a"], title="t",
+                                          content="Outcome: PARTIAL.", status="OBSERVED", metadata=md))
+    core.memory.append(MemoryRecord(kind="CASE", workspace_id="ws.other", source_run_ids=["run_z"], title="Z",
+                                    content="foreign", status="OBSERVED", metadata={**md, "feedback": "foreign"}))
+    body = _call("GET", f"{base}/v1/memory")[1]
+    assert [i["id"] for i in body["items"]] == [own.id]  # W1: still only this Workspace
+    assert body["items"][0]["metadata"] == {"kind": "run_case", "capability": "chat", "outcome_type": "PARTIAL",
+                                            "feedback": "half of it"}
+    assert "run_secret" not in str(body) and "ctx_secret" not in str(body)
+
+
+def test_new_run_case_metadata_names_its_kind():
+    out = OutcomeRecord(run_id="run_1", workspace_id=WS, outcome_type="PARTIAL", result="PARTIAL", feedback="half")
+    md = learning._case_metadata(out, {"capability": "chat"}, WS)
+    assert (md["kind"], md["capability"], md["outcome_type"], md["feedback"]) == ("run_case", "chat", "PARTIAL", "half")
+    assert set(learning.SUMMARY_KEYS) == {"kind", "capability", "outcome_type", "feedback", "learned", "blocked",
+                                          "done", "case_count"}
 
 
 # -- N4: review -> Case ---------------------------------------------------------
@@ -99,6 +123,9 @@ def test_review_case_is_explicit_idempotent_and_never_from_outcome_alone(served,
     assert (case["kind"], case["status"], case["source_run_ids"]) == ("CASE", "OBSERVED", [])
     assert (md["origin"], md["independence_key"], md["review_revision"]) == ("DAILY_REVIEW", "review:2026-10-21", 1)
     assert md["review_id"].startswith("drv_") and "Mornings suit deep work." in case["content"]
+    # A12: the parts of the English content, as data
+    assert (md["kind"], md["learned"], md["blocked"], md["done"]) == ("review_case", "Mornings suit deep work.", "",
+                                                                    ["wrote the plan"])
 
     again = _call("POST", f"{base}/v1/daily/2026-10-21/review/case", {})[1]
     assert again["created"] is False and again["case"]["id"] == case["id"]
@@ -118,6 +145,9 @@ def test_review_case_is_explicit_idempotent_and_never_from_outcome_alone(served,
     assert pattern.status == "CANDIDATE" and pattern.metadata["independent_run_count"] == 2
     assert pattern.metadata["independence_keys"] == ["review:2026-10-21", "review:2026-10-22"]
     assert pattern.source_run_ids == []
+    assert {k: pattern.metadata[k] for k in ("kind", "outcome_type", "capability", "case_count")} == \
+        {"kind": "pattern", "outcome_type": "REFLECTION", "capability": "daily_review", "case_count": 2}
+    assert pattern.title.startswith("2 similar REFLECTION cases")  # the English text is unchanged
 
     # an empty review has nothing to learn from
     _call("POST", f"{base}/v1/daily/2026-10-23/review", {**REVIEW, "done": [], "learned": ""})

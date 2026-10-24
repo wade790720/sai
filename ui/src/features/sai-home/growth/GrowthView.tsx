@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import {
   runtimeMemory,
@@ -17,7 +17,7 @@ import {
 } from '../../../lib/runtimeApi'
 import { PALETTES, readTheme } from '../shell/orbitTheme'
 import { useToast } from '../shell/Toast'
-import { currentOutcomes } from './model'
+import { currentOutcomes, memoryText, outcomeWord } from './model'
 import './growth.css'
 
 type Data = {
@@ -40,7 +40,12 @@ const REVIEW_OUTCOMES = 20
  * Every change here is the person's click: confirm or reject a pattern, ask
  * for a self review, decide a proposal, turn a confirmed pattern into a skill.
  */
-export function GrowthView({ onOpenSkills, onGrowSkill }: { onOpenSkills: () => void; onGrowSkill: (patternId: string) => void }) {
+export function GrowthView({ section, onOpenSkills, onGrowSkill }: {
+  /** Open scrolled to this section (the Home proposals badge). */
+  section?: 'proposals'
+  onOpenSkills: () => void
+  onGrowSkill: (patternId: string) => void
+}) {
   const { t, i18n } = useTranslation('saiGrowth')
   const toast = useToast()
   const [data, setData] = useState<Data | null>(null)
@@ -63,6 +68,12 @@ export function GrowthView({ onOpenSkills, onGrowSkill }: { onOpenSkills: () => 
     })
   }, [])
   useEffect(load, [load])
+  // After the first load, so the sections above have their height.
+  const proposalsRef = useRef<HTMLElement>(null)
+  const loaded = data !== null
+  useEffect(() => {
+    if (loaded && section === 'proposals') proposalsRef.current?.scrollIntoView({ block: 'start' })
+  }, [loaded, section])
 
   const act = async (fn: () => Promise<unknown>, done: string) => {
     try {
@@ -125,7 +136,7 @@ export function GrowthView({ onOpenSkills, onGrowSkill }: { onOpenSkills: () => 
           <div key={o.id} className="sn-g-row">
             <b>{date(o.created_at)}</b>
             <span className={`sn-g-chip ${o.origin === 'DAILY_REVIEW' ? 'refl' : 'run'}`}>
-              {o.origin === 'DAILY_REVIEW' ? t('outcomes.reflection') : t('outcomes.run', { type: o.outcome_type })}
+              {o.origin === 'DAILY_REVIEW' ? t('outcomes.reflection') : t('outcomes.run', { type: outcomeWord(t, o.outcome_type) })}
             </span>
             <p>{o.origin === 'DAILY_REVIEW' ? o.result : o.feedback || o.result}</p>
           </div>
@@ -136,15 +147,15 @@ export function GrowthView({ onOpenSkills, onGrowSkill }: { onOpenSkills: () => 
       <section className="sn-g-card exp" aria-label={t('patterns.title')}>
         <h3>{t('patterns.title')}</h3>
         <h4 className="sn-g-sub">{t('memory.patterns')}</h4>
-        {data === null ? null : data.patterns.length === 0 ? <p className="sn-g-empty">{t('memory.patternsEmpty')}</p> : data.patterns.map((m) => (
+        {data === null ? null : data.patterns.length === 0 ? <p className="sn-g-empty">{t('memory.patternsEmpty')}</p> : data.patterns.map((m) => { const text = memoryText(m, t); return (
           <div key={m.id} className="sn-g-prop sn-g-mem">
             <div className="sn-g-prop-top">
               <span className="sn-g-chip run">{t(`kind.${m.kind}`)}</span>
               <span className={`sn-g-chip st-${m.status.toLowerCase()}`}>{t(`memStatus.${m.status}`)}</span>
               <span className="sn-g-meta">{t('memory.evidence', { count: m.evidence_count })} · {date(m.created_at)}</span>
             </div>
-            <p><b>{m.title}</b></p>
-            {m.content && m.content !== m.title && <p className="sn-g-dim">{m.content}</p>}
+            <p><b>{text.title}</b></p>
+            {text.content && text.content !== text.title && <p className="sn-g-dim">{text.content}</p>}
             {m.status === 'CANDIDATE' && (
               <div className="sn-g-actions">
                 <button type="button" className="primary" onClick={() => void act(() => runtimeSetMemoryStatus(m.id, 'CONFIRMED'), 'memory.confirmedToast')}>{t('memory.confirm')}</button>
@@ -155,20 +166,20 @@ export function GrowthView({ onOpenSkills, onGrowSkill }: { onOpenSkills: () => 
               <div className="sn-g-actions"><button type="button" className="skill" onClick={() => onGrowSkill(m.id)}>{t('memory.toSkill')}</button></div>
             )}
           </div>
-        ))}
+        ) })}
         <h4 className="sn-g-sub">{t('memory.cases')}</h4>
         {data === null ? null : data.cases.length === 0 ? <p className="sn-g-empty">{t('memory.casesEmpty')}</p> : data.cases.map((c) => (
           <div key={c.id} className="sn-g-row">
             <b>{date(c.created_at)}</b>
             <span className="sn-g-chip">{t('memStatus.OBSERVED')}</span>
-            <p>{c.content || c.title}</p>
+            <p>{memoryText(c, t).content || c.title}</p>
           </div>
         ))}
         <p className="sn-g-note">{t('memory.caseNote')}</p>
         <p className="sn-g-note">{t('patterns.how')}</p>
       </section>
 
-      <section className="sn-g-card" aria-label={t('proposals.title')}>
+      <section ref={proposalsRef} className="sn-g-card" aria-label={t('proposals.title')}>
         <h3>{t('proposals.title')}</h3>
         <div className="sn-g-review">
           <button type="button" className="sn-g-link" disabled={reviewing || !data?.runs.length} onClick={() => void review()}>

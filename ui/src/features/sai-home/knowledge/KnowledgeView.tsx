@@ -1,13 +1,13 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { TFunction } from 'i18next'
-import { runtimeUniverse, runtimeWorldGraph, type Excerpt, type PersonalUniverseView, type PersonalWorldGraph } from '../../../lib/runtimeApi'
+import { runtimeAttachPlacement, runtimeDetachPlacement, runtimeUniverse, runtimeWorldGraph, type Excerpt, type PersonalUniverseView, type PersonalWorldGraph } from '../../../lib/runtimeApi'
 import { SaiCore } from '../../home/SaiCore'
 import type { SaiCoreState } from '../../home/coreStateParams'
 import { useHighlights } from '../highlight/HighlightStore'
 import { KnowledgeInspector, UNFILED } from './KnowledgeInspector'
 import { MapLayer } from './MapLayer'
-import { buildKnowledgeIndex, HIGHLIGHT_LIMIT, isEmptyKnowledge, UNIVERSE_LIMIT, type KnowledgeIndex } from './model'
+import { buildKnowledgeIndex, HIGHLIGHT_LIMIT, isEmptyKnowledge, movePlan, UNIVERSE_LIMIT, type KnowledgeIndex } from './model'
 import { CAP, conceptsShown, domainsShown, MORE_DOMAINS, moreId, sceneConcept, trunc, sceneDomain, sceneUniverse, withHighlights, type GNode, type Scene } from './scenes'
 import './knowledge.css'
 
@@ -45,6 +45,8 @@ export function KnowledgeView({ coreState, morphFrom, onHome, onCrumbs }: {
   const drag = useRef<{ sx: number; sy: number; ox: number; oy: number; moved: boolean } | null>(null)
   const suppressClick = useRef(false)
   const [attempt, setAttempt] = useState(0)
+  // KNOWLEDGE-NODE-EDIT: a placement change waits here for the person's Confirm.
+  const [move, setMove] = useState<{ cid: string; to: string; busy?: boolean; failed?: boolean } | null>(null)
 
   useEffect(() => {
     let alive = true
@@ -164,12 +166,13 @@ export function KnowledgeView({ coreState, morphFrom, onHome, onCrumbs }: {
     const onKey = (e: KeyboardEvent) => {
       const el = document.activeElement
       if (e.key !== 'Escape' || inspecting || el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement || el instanceof HTMLSelectElement) return
-      if (selected) setSelected(null)
+      if (move) setMove(null)
+      else if (selected) setSelected(null)
       else goUp()
     }
     window.addEventListener('keydown', onKey, true)
     return () => window.removeEventListener('keydown', onKey, true)
-  }, [selected, goUp, inspecting])
+  }, [selected, goUp, inspecting, move])
 
   // Continuous zoom: before the first paint, put each domain on the orbit's Knowledge point (small);
   // after the paint, let it glide into place. setTimeout, not rAF: rAF is throttled in background windows.
@@ -239,6 +242,20 @@ export function KnowledgeView({ coreState, morphFrom, onHome, onCrumbs }: {
     if (!selectedRef.current) focusMain()
   }, [key, focusMain])
 
+  const changed = useCallback(() => { setAttempt((n) => n + 1); void reloadConcepts() }, [reloadConcepts])
+  const confirmMove = async () => {
+    if (!move) return
+    const plan = movePlan(ix, move.cid, move.to)
+    setMove({ ...move, busy: true, failed: false })
+    try {
+      await runtimeAttachPlacement(plan.attach.knowledgeRef, plan.attach.domainRef)
+      for (const p of plan.detach) await runtimeDetachPlacement(p, 'moved to another domain by the user')
+      setMove(null)
+    } catch {
+      setMove({ ...move, busy: false, failed: true })
+    }
+    changed()
+  }
   const failed = !!data?.failed
   const empty = !!data && !failed && isEmptyKnowledge(ix)
   const hoverNode = hover ? scene.nodes.find((x) => x.id === hover.id) : undefined
@@ -305,9 +322,18 @@ export function KnowledgeView({ coreState, morphFrom, onHome, onCrumbs }: {
 
       <aside className={`k2-inspector ${selected ? 'open' : ''}`} aria-hidden={!selected} onClick={(e) => e.stopPropagation()}>
         {selected && (
-          <KnowledgeInspector id={selected} ix={ix} here={key} t={t} onClose={() => setSelected(null)} onReveal={reveal} onOpen={open} onHighlight={inspect} onChanged={() => { setAttempt((n) => n + 1); void reloadConcepts() }} />
+          <KnowledgeInspector id={selected} ix={ix} here={key} t={t} onClose={() => setSelected(null)} onReveal={reveal} onOpen={open} onHighlight={inspect} onChanged={changed} onMove={(cid, to) => setMove({ cid, to })} />
         )}
       </aside>
+
+      {move && ix.concept.has(move.cid) && (
+        <div className="sn-k-move" role="dialog" aria-label={t('move.title')} onClick={(e) => e.stopPropagation()}>
+          <p>{t('move.bar', { concept: trunc(ix.concept.get(move.cid)!.label, 40), from: ix.domain.get(ix.domainOf.get(move.cid)!)?.label ?? '', to: ix.domain.get(move.to)?.label ?? '' })}</p>
+          {move.failed && <p className="err">{t('move.failed')}</p>}
+          <button type="button" className="primary" autoFocus disabled={move.busy} onClick={() => void confirmMove()}>{t('move.confirm')}</button>
+          <button type="button" disabled={move.busy} onClick={() => setMove(null)}>{t('move.cancel')}</button>
+        </div>
+      )}
     </div>
   )
 }

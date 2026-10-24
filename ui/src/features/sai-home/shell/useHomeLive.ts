@@ -4,10 +4,12 @@ import {
   runtimeHomeState,
   runtimeListThreads,
   runtimeOutcomes,
+  runtimeProposals,
   runtimeProviders,
   runtimeSkills,
   runtimeUniverse,
   runtimeWorldGraph,
+  type AdjustmentProposal,
   type ConversationThread,
   type GrowthOutcome,
   type KnowledgeCandidate,
@@ -35,6 +37,8 @@ export interface HomeLive {
   patterns: number
   /** Skills (M6b): every skill that is not deleted. */
   skills: SkillSummary[]
+  /** HOME-PROPOSALS-BADGE: Adjustment Proposals still waiting for the person (status PROPOSED). */
+  proposals: number
 }
 
 const EVENT_TEXT: Record<string, { key: string; part: PartId }> = {
@@ -100,8 +104,11 @@ const POLL_MS = 15000
  * Real runtime data for the orbit. Every failure is silent: the page has its
  * own startup gate, and a part with no data shows its empty state.
  */
+/** The proposals the person has not decided yet. */
+export const pendingProposals = (list: AdjustmentProposal[]) => list.filter((p) => p.status === 'PROPOSED').length
+
 export function useHomeLive(): HomeLive & { reload: () => void } {
-  const [live, setLive] = useState<HomeLive>({ knowledge: [], threads: [], selfItems: [], events: [], pulses: [], model: null, outcomes: { runs: [], reflections: [] }, patterns: 0, skills: [] })
+  const [live, setLive] = useState<HomeLive>({ knowledge: [], threads: [], selfItems: [], events: [], pulses: [], model: null, outcomes: { runs: [], reflections: [] }, patterns: 0, skills: [], proposals: 0 })
   const seen = useRef<Set<string> | null>(null)
 
   const loadCounts = useCallback(() => {
@@ -115,6 +122,8 @@ export function useHomeLive(): HomeLive & { reload: () => void } {
     void runtimeOutcomes(100).then((o) => setLive((l) => ({ ...l, outcomes: currentOutcomes(o) }))).catch(() => undefined)
     void runtimeHomeState().then((h) => setLive((l) => ({ ...l, patterns: Number(h.recent_learning) || 0 }))).catch(() => undefined)
     void runtimeSkills().then((skills) => setLive((l) => ({ ...l, skills }))).catch(() => undefined)
+    // shortcut: counts the newest 200 proposals only; ask /v1/proposals?status=PROPOSED when more pile up.
+    void runtimeProposals(200).then((p) => setLive((l) => ({ ...l, proposals: pendingProposals(p) }))).catch(() => undefined)
   }, [])
 
   useEffect(() => {

@@ -88,5 +88,32 @@
     "none": "There are no reply outcomes to review yet. Mark some answers as useful or not useful first.",
     "proposed": "Review done. A proposal is waiting for you.",
     "nothing": "Review done. Sai found nothing to change."
+  },
+  "outcomeType": {
+    "ACCEPTED": "useful",
+    "REJECTED": "not useful",
+    "PARTIAL": "partly useful",
+    "CORRECTED": "corrected",
+    "SUCCESS": "success",
+    "FAILURE": "failure",
+    "REFLECTION": "reflection"
+  },
+  "capability": {
+    "general": "general",
+    "daily_review": "daily review"
+  },
+  "memText": {
+    "patternTitle_one": "{{count}} similar “{{outcome}}” case · {{capability}}",
+    "patternTitle_other": "{{count}} similar “{{outcome}}” cases · {{capability}}",
+    "patternBody_one": "{{count}} case has the same outcome and capability.",
+    "patternBody_other": "{{count}} cases have the same outcome and capability.",
+    "patternFeedback": "Feedback they rest on: {{feedback}}",
+    "runTitle": "{{capability}} answer · {{outcome}}",
+    "runOutcome": "Outcome: {{outcome}}.",
+    "runFeedback": "Your feedback: {{feedback}}",
+    "learned": "Learned: {{text}}",
+    "blocked": "Blocked: {{text}}",
+    "done": "Done: {{text}}",
+    "listSep": "; "
   }
 }

@@ -17,11 +17,13 @@ export type Lifecycle = 'CONFIRMED' | 'CANDIDATE'
 
 export interface KSource { id: string; label: string }
 /** `revision`: what a rename must name (KNOWLEDGE-GOV-001), from the candidate's metadata. */
-export interface KConcept { id: string; label: string; description: string; lifecycle: Lifecycle; domainId: string; sources: KSource[]; revision: number }
+/** `placements`: its active placements (id, domain) on the graph, which a move detaches (KNOWLEDGE-NODE-EDIT). */
+export interface KConcept { id: string; label: string; description: string; lifecycle: Lifecycle; domainId: string; sources: KSource[]; revision: number; placements: { id: string; domainId: string }[] }
 export interface KClaim { id: string; statement: string; lifecycle: Lifecycle; conceptIds: string[]; sources: KSource[] }
 export interface KEvidence { id: string; summary: string; stance: string; evidenceType: string; lifecycle: Lifecycle; targetId: string; sources: KSource[] }
 export interface KRelation { id: string; from: string; to: string; type: string; lifecycle: Lifecycle }
-export interface KDomain { id: string; label: string; lifecycle: Lifecycle; unplaced?: boolean; concepts: KConcept[] }
+/** `galaxy`: drawn from a seed galaxy, not a Domain on the graph, so nothing can be placed into it. */
+export interface KDomain { id: string; label: string; lifecycle: Lifecycle; unplaced?: boolean; galaxy?: boolean; concepts: KConcept[] }
 
 export const UNPLACED = 'domain:unplaced'
 /** `/v1/universe` returns at most this many rows (before growth-event records are dropped). */
@@ -88,6 +90,7 @@ export function buildKnowledgeIndex({ universe, graph, highlights, unplacedLabel
     domain.set(d.id, { id: d.id, label: d.label, lifecycle: d.lifecycle === 'CONFIRMED' ? 'CONFIRMED' : 'CANDIDATE', concepts: [] })
   }
   const placed = new Map<string, string>()
+  const placementsOf = new Map<string, { id: string; domainId: string }[]>()
   const placements = [...(graph?.placements ?? [])].filter((p) => p.lifecycle !== 'REJECTED' && domain.has(p.domain_ref))
   placements.sort((a, b) => Number(b.lifecycle === 'CONFIRMED') - Number(a.lifecycle === 'CONFIRMED'))
   // shortcut: a concept placed in two domains is drawn in its first one only; draw it in each when people place concepts twice.
@@ -95,6 +98,7 @@ export function buildKnowledgeIndex({ universe, graph, highlights, unplacedLabel
   for (const p of placements) {
     const ref = resolve(p.knowledge_ref) || p.knowledge_ref
     if (!placed.has(ref)) placed.set(ref, p.domain_ref)
+    push(placementsOf, ref, { id: p.id, domainId: p.domain_ref })
   }
   const galaxies = new Map((universe?.universe?.galaxies ?? []).map((g) => [g.id, g]))
 
@@ -109,13 +113,13 @@ export function buildKnowledgeIndex({ universe, graph, highlights, unplacedLabel
     const galaxy = gid ? galaxies.get(gid) : undefined
     // A PROPOSED galaxy is not part of the universe yet (universe.py GalaxyStatus): its concepts stay Unplaced.
     if (!domId && galaxy && galaxy.status !== 'PROPOSED') {
-      if (!domain.has(galaxy.id)) domain.set(galaxy.id, { id: galaxy.id, label: galaxy.label, lifecycle: galaxy.status === 'ACTIVE' ? 'CONFIRMED' : 'CANDIDATE', concepts: [] })
+      if (!domain.has(galaxy.id)) domain.set(galaxy.id, { id: galaxy.id, label: galaxy.label, lifecycle: galaxy.status === 'ACTIVE' ? 'CONFIRMED' : 'CANDIDATE', galaxy: true, concepts: [] })
       domId = galaxy.id
     }
     const d = domain.get(domId) ?? unplaced
     const k: KConcept = {
       id: c.id, label: c.display_title || c.title, description: str(pay.description), lifecycle: lifecycleOf(c), domainId: d.id, sources: refSources(c.source_refs),
-      revision: Number(rec(c.metadata).revision) || 0,
+      revision: Number(rec(c.metadata).revision) || 0, placements: placementsOf.get(c.id) ?? [],
     }
     concept.set(k.id, k)
     domainOf.set(k.id, d.id)
@@ -213,3 +217,16 @@ export function buildKnowledgeIndex({ universe, graph, highlights, unplacedLabel
 
 /** Nothing recorded yet: no Knowledge object and no Domain. Highlights alone do not fill the map. */
 export const isEmptyKnowledge = (ix: KnowledgeIndex) => ix.totals.concepts + ix.totals.claims + ix.totals.evidence + ix.totals.relations + ix.totals.domains === 0
+
+/** Domains a concept can be moved into: on the graph, not where it is drawn now. Unplaced and seed galaxies take no placement. */
+export const moveTargets = (ix: KnowledgeIndex, cid: string): KDomain[] =>
+  ix.domains.filter((d) => !d.unplaced && !d.galaxy && d.id !== ix.domainOf.get(cid))
+
+/**
+ * A move is two governed actions (WORLD-001D): attach the concept to the new
+ * domain first, then detach each placement it has elsewhere. Attach first, so a
+ * failed detach leaves the concept in both domains, never in none.
+ */
+export function movePlan(ix: KnowledgeIndex, cid: string, to: string): { attach: { knowledgeRef: string; domainRef: string }; detach: string[] } {
+  return { attach: { knowledgeRef: cid, domainRef: to }, detach: (ix.concept.get(cid)?.placements ?? []).filter((p) => p.domainId !== to).map((p) => p.id) }
+}

@@ -110,7 +110,9 @@
 .sn-edges.flowing .sn-edge.e-item:not(.dim) { stroke-dasharray: 3 9; stroke-opacity: 0.75; animation: sn-flow 0.9s linear infinite; }
 @keyframes sn-flow { to { stroke-dashoffset: -24; } }
 
-.sn-dots { fill: var(--c); fill-opacity: 0.32; pointer-events: none; transition: opacity 260ms ease; }
+/* RELATION-GRID-FIX: lit = touched in the last 60 days; the rest stay faint. */
+.sn-dots { fill: var(--c); fill-opacity: 0.16; pointer-events: none; transition: opacity 260ms ease; }
+.sn-dots .lit { fill-opacity: 0.85; }
 .sn-dots.dim { opacity: 0.15; }
 .sn-pulse { filter: drop-shadow(0 0 7px currentColor); }
 
@@ -142,6 +144,9 @@
 .sn-core { all: unset; position: absolute; z-index: 2; cursor: pointer; border-radius: 50%; }
 .sn-core:focus-visible { outline: 1px dashed rgba(195, 184, 255, 0.6); outline-offset: -20%; }
 .sn-core-canvas { width: 100% !important; height: 100% !important; }
+.sn-proposals { all: unset; position: absolute; z-index: 3; transform: translateX(-50%); cursor: pointer; white-space: nowrap; font-size: 12px; color: #e3ddff; padding: 4px 11px; border-radius: 999px; border: 1px solid rgba(155, 140, 255, 0.45); background: rgba(20, 18, 40, 0.78); backdrop-filter: blur(10px); }
+.sn-proposals:hover { border-color: rgba(155, 140, 255, 0.85); }
+.sn-proposals:focus-visible { outline: 1px dashed rgba(195, 184, 255, 0.8); outline-offset: 2px; }
 
 .sn-tip { position: fixed; z-index: 20; pointer-events: none; max-width: 240px; background: rgba(8, 11, 15, 0.92); border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 8px; padding: 7px 10px; backdrop-filter: blur(10px); }
 .sn-tip .t-kind { font: 500 9px var(--sn-mono); letter-spacing: 0.14em; text-transform: uppercase; color: var(--c); }

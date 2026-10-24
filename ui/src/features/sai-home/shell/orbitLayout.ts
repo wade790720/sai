@@ -7,6 +7,15 @@ const CARD_W = 640
 /** A label past the deepest dot grid, so item names are not cut at the edge. */
 const LABEL_W = 60
 
+/** RELATION-GRID-FIX: a record touched in the last 60 days lights its dot (the V4 mock's 60-day capture ring). */
+export const LIT_DAYS = 60
+
+/** One dot per dated record (at most MAX_DOTS), lit ones first; a record with no readable time is dim. */
+export function litDots(stamps: (string | undefined)[], now: number): boolean[] {
+  const cutoff = now - LIT_DAYS * 86_400_000
+  return stamps.map((s) => Date.parse(s ?? '') >= cutoff).sort((a, b) => Number(b) - Number(a)).slice(0, MAX_DOTS)
+}
+
 /** Radial depth of an item's dot grid under the R2 ring. */
 export const depth = (n: number) => 14 + Math.ceil(Math.min(n, MAX_DOTS) / COLS) * DOT
 

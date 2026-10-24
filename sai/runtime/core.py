@@ -2889,12 +2889,15 @@ class SaiCore:
         rows.sort(key=lambda r: r.created_at, reverse=True)
         out = []
         for r in rows[:limit]:
-            evidence = (r.metadata or {}).get("evidence_case_ids")
+            md = r.metadata or {}
+            evidence = md.get("evidence_case_ids")
             out.append({"id": r.id, "kind": r.kind, "status": r.status, "title": r.title[:200],
                         "content": learning._truncate(r.content, 1000), "source_run_ids": list(r.source_run_ids),
                         "independence_keys": learning.independence_keys(r),
                         "evidence_count": len(evidence) if isinstance(evidence, list) else 1,
-                        "created_at": r.created_at})
+                        "created_at": r.created_at,
+                        # A12: the allow-listed summary data only; every other metadata key stays inside.
+                        "metadata": {k: md[k] for k in learning.SUMMARY_KEYS if k in md}})
         return out
 
     def daily_review_case(self, day: str) -> dict[str, Any]:

@@ -1,4 +1,5 @@
-import type { GrowthOutcome } from '../../../lib/runtimeApi'
+import type { TFunction } from 'i18next'
+import type { GrowthOutcome, MemoryItem } from '../../../lib/runtimeApi'
 
 /**
  * Outcomes as they stand now, newest first. Changing a review's learned
@@ -16,4 +17,41 @@ export function currentOutcomes(outcomes: GrowthOutcome[]): { runs: GrowthOutcom
     return true
   })
   return { runs: sorted.filter((o) => o.origin !== 'DAILY_REVIEW'), reflections }
+}
+
+/** An outcome type or capability in the person's words; an unknown one stays as it is. */
+export const outcomeWord = (t: TFunction, type: string | null | undefined) => (type ? t(`outcomeType.${type}`, { defaultValue: type }) : '')
+// Run summaries say GENERAL; the review path says daily_review.
+const capabilityWord = (t: TFunction, cap: string | null | undefined) => t(`capability.${(cap || 'general').toLowerCase()}`, { defaultValue: cap || '' })
+
+/**
+ * A12: a memory record's title and content, said from its structured data
+ * (saiGrowth `memText.*`). A record made before that data existed has no
+ * `metadata.kind`: its stored English text is shown as it is.
+ */
+export function memoryText(m: MemoryItem, t: TFunction): { title: string; content: string } {
+  const md = m.metadata
+  const raw = { title: m.title, content: m.content }
+  if (md?.kind === 'pattern') {
+    const count = md.case_count ?? m.evidence_count
+    return {
+      title: t('memText.patternTitle', { count, outcome: outcomeWord(t, md.outcome_type), capability: capabilityWord(t, md.capability) }),
+      content: [t('memText.patternBody', { count }), md.feedback ? t('memText.patternFeedback', { feedback: md.feedback }) : ''].filter(Boolean).join(' '),
+    }
+  }
+  if (md?.kind === 'run_case') {
+    return {
+      title: t('memText.runTitle', { outcome: outcomeWord(t, md.outcome_type), capability: capabilityWord(t, md.capability) }),
+      content: [t('memText.runOutcome', { outcome: outcomeWord(t, md.outcome_type) }), md.feedback ? t('memText.runFeedback', { feedback: md.feedback }) : ''].filter(Boolean).join(' '),
+    }
+  }
+  if (md?.kind === 'review_case') {
+    const parts = [
+      md.learned ? t('memText.learned', { text: md.learned }) : '',
+      md.blocked ? t('memText.blocked', { text: md.blocked }) : '',
+      md.done?.length ? t('memText.done', { text: md.done.join(t('memText.listSep')) }) : '',
+    ].filter(Boolean)
+    return { title: m.title, content: parts.length ? parts.join(' ') : m.content }
+  }
+  return raw
 }

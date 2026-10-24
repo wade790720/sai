@@ -1,11 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { TFunction } from 'i18next'
-import { runtimeConfirmSelfItem, runtimeDeleteContext, runtimeRejectSelfItem, type SelfItemView } from '../../../lib/runtimeApi'
+import { runtimeConfirmSelfItem, runtimeDeleteContext, runtimeRejectSelfItem, type Excerpt, type SelfItemView } from '../../../lib/runtimeApi'
 import { SaiCore } from '../../home/SaiCore'
 import type { SaiCoreState } from '../../home/coreStateParams'
 import { useHighlights } from '../highlight/HighlightStore'
-import { COLS, DOT, MAX_DOTS, R1, R2, R3, depth, fitView, toggleExpanded } from './orbitLayout'
+import { COLS, DOT, R1, R2, R3, depth, fitView, litDots, toggleExpanded } from './orbitLayout'
 import { PALETTES, readTheme, writeTheme, type Theme } from './orbitTheme'
 import { RecentActivity } from './RecentActivity'
 import { splitProjects, splitSelf, useHomeLive, type HomeLive, type PartId } from './useHomeLive'
@@ -18,6 +18,8 @@ interface Item {
   guesses?: SelfItemView[]
   /** Projects not touched for 30 days: one item, each archived from the inspector (PROJECT-LIFECYCLE). */
   archived?: SelfItemView[]
+  /** When each record was last touched: one dot each, lit within 60 days. No timestamps: no dot grid (RELATION-GRID-FIX). */
+  at?: (string | undefined)[]
 }
 export interface Cluster { id: PartId; label: string; total: number; items: Item[]; /** a small count on the part: skills waiting for review */ badge?: number }
 
@@ -41,45 +43,46 @@ const curve = (r1: number, a1: number, r2: number, a2: number) => {
   return `M${p1.x},${p1.y} C${c1.x},${c1.y} ${c2.x},${c2.y} ${p2.x},${p2.y}`
 }
 /** Real data only. Skills (M6b) counts enabled skills; pending reviews show as a badge, not in the total. */
-function buildClusters(live: HomeLive, highlights: string[], t: TFunction): Cluster[] {
+function buildClusters(live: HomeLive, highlights: Excerpt[], t: TFunction): Cluster[] {
   const title = (c: { display_title?: string; title: string }) => c.display_title || c.title
   const knowledge = KNOWLEDGE_KINDS.map((kind) => {
     const of = live.knowledge.filter((c) => c.kind === kind)
-    return { id: `k-${kind}`, label: t(`kind.${kind}`), count: of.length, leaves: of.slice(0, 6).map(title) }
+    // A Knowledge candidate has no updated_at (only created_at): its capture time lights the dot.
+    return { id: `k-${kind}`, label: t(`kind.${kind}`), count: of.length, leaves: of.slice(0, 6).map(title), at: of.map((c) => c.created_at) }
   }).filter((i) => i.count > 0)
   // Memory and Projects show only what the person declared or confirmed; Sai's guesses wait in one item.
   const mem = splitSelf(live.selfItems.filter((s) => MEMORY_CATEGORIES.includes(s.category)))
   const proj = splitSelf(live.selfItems.filter((s) => s.category === 'PROJECT'))
   const guessItem = (part: 'memory' | 'projects', guesses: SelfItemView[]): Item[] =>
-    guesses.length ? [{ id: `${part}-guesses`, label: t('guesses.label', { count: guesses.length }), count: guesses.length, leaves: [], guesses }] : []
+    guesses.length ? [{ id: `${part}-guesses`, label: t('guesses.label', { count: guesses.length }), count: guesses.length, leaves: [], guesses, at: guesses.map((s) => s.updated_at) }] : []
   const memory: Item[] = [...MEMORY_CATEGORIES.map((cat) => {
     const of = mem.settled.filter((s) => s.category === cat)
-    return { id: `m-${cat}`, label: t(`category.${cat}`), count: of.length, leaves: of.slice(0, 6).map((s) => s.title) }
+    return { id: `m-${cat}`, label: t(`category.${cat}`), count: of.length, leaves: of.slice(0, 6).map((s) => s.title), at: of.map((s) => s.updated_at) }
   }).filter((i) => i.count > 0), ...guessItem('memory', mem.guesses)]
   const clip = (q: string) => (q.length > 40 ? `${q.slice(0, 39)}…` : q)
   const { runs, reflections } = live.outcomes
   // Cases are not listed by the runtime, so Experience counts Outcomes and Pattern records only.
   const experience = [
-    { id: 'exp-reflections', label: t('parts.reflections'), count: reflections.length, leaves: reflections.slice(0, 6).map((o) => clip(o.result)) },
-    { id: 'exp-runs', label: t('parts.runOutcomes'), count: runs.length, leaves: runs.slice(0, 6).map((o) => clip(o.feedback || o.result)) },
+    { id: 'exp-reflections', label: t('parts.reflections'), count: reflections.length, leaves: reflections.slice(0, 6).map((o) => clip(o.result)), at: reflections.map((o) => o.created_at) },
+    { id: 'exp-runs', label: t('parts.runOutcomes'), count: runs.length, leaves: runs.slice(0, 6).map((o) => clip(o.feedback || o.result)), at: runs.map((o) => o.created_at) },
     { id: 'exp-patterns', label: t('parts.patterns'), count: live.patterns, leaves: [] },
   ].filter((i) => i.count > 0)
   const skillsOf = (status: string) => live.skills.filter((s) => s.status === status)
   const skills = [
-    { id: 'sk-on', label: t('parts.skillsOn'), count: skillsOf('ENABLED').length, leaves: skillsOf('ENABLED').slice(0, 6).map((s) => s.name) },
-    { id: 'sk-pending', label: t('parts.skillsPending'), count: skillsOf('PENDING_REVIEW').length, leaves: skillsOf('PENDING_REVIEW').slice(0, 6).map((s) => s.name) },
-    { id: 'sk-off', label: t('parts.skillsOff'), count: skillsOf('DISABLED').length, leaves: skillsOf('DISABLED').slice(0, 6).map((s) => s.name) },
+    { id: 'sk-on', label: t('parts.skillsOn'), count: skillsOf('ENABLED').length, leaves: skillsOf('ENABLED').slice(0, 6).map((s) => s.name), at: skillsOf('ENABLED').map((s) => s.updated_at) },
+    { id: 'sk-pending', label: t('parts.skillsPending'), count: skillsOf('PENDING_REVIEW').length, leaves: skillsOf('PENDING_REVIEW').slice(0, 6).map((s) => s.name), at: skillsOf('PENDING_REVIEW').map((s) => s.updated_at) },
+    { id: 'sk-off', label: t('parts.skillsOff'), count: skillsOf('DISABLED').length, leaves: skillsOf('DISABLED').slice(0, 6).map((s) => s.name), at: skillsOf('DISABLED').map((s) => s.updated_at) },
   ].filter((i) => i.count > 0)
   const { active: activeProjects, stale: staleProjects } = splitProjects(proj.settled, Date.now())
   const projects: Item[] = [
     ...activeProjects.map((s) => ({ id: `p-${s.id}`, label: s.title, count: 0, leaves: [] })),
-    ...(staleProjects.length ? [{ id: 'projects-archived', label: t('parts.archived', { count: staleProjects.length }), count: staleProjects.length, leaves: [], archived: staleProjects }] : []),
+    ...(staleProjects.length ? [{ id: 'projects-archived', label: t('parts.archived', { count: staleProjects.length }), count: staleProjects.length, leaves: [], archived: staleProjects, at: staleProjects.map((s) => s.updated_at) }] : []),
     ...guessItem('projects', proj.guesses),
   ]
   const items: Record<PartId, Item[]> = {
     // Always shown, even at 0: highlights are not Knowledge objects (ADR-064), so they are not in the total.
-    knowledge: [{ id: 'k-highlights', label: t('parts.highlights', { count: highlights.length }), count: highlights.length, leaves: highlights.slice(0, 6).map(clip), hl: true }, ...knowledge],
-    sources: [{ id: 'src-chats', label: t('parts.chats'), count: live.threads.length, leaves: [], open: 'chat' }],
+    knowledge: [{ id: 'k-highlights', label: t('parts.highlights', { count: highlights.length }), count: highlights.length, leaves: highlights.slice(0, 6).map((e) => clip(e.quote)), hl: true, at: highlights.map((e) => e.updated_at) }, ...knowledge],
+    sources: [{ id: 'src-chats', label: t('parts.chats'), count: live.threads.length, leaves: [], open: 'chat', at: live.threads.map((th) => th.updated_at) }],
     memory,
     experience,
     projects,
@@ -99,7 +102,7 @@ function buildClusters(live: HomeLive, highlights: string[], t: TFunction): Clus
 type Placed = { id: string; kind: 'cluster' | 'item' | 'leaf'; cluster: Cluster; item?: Item; label: string; x: number; y: number; a: number; r: number }
 
 /** The V4 orbit drawn from real runtime data. Clicking Sai Core shows or hides the View strip. */
-export function HomeOrbit({ coreState, attentive, panelOpen, onTogglePanel, sideCard, onOpenChat, onOpenKnowledge, onOpenGrowth, onOpenSkills }: {
+export function HomeOrbit({ coreState, attentive, panelOpen, onTogglePanel, sideCard, onOpenChat, onOpenKnowledge, onOpenGrowth, onOpenProposals, onOpenSkills }: {
   coreState: SaiCoreState
   attentive: boolean
   panelOpen: boolean
@@ -109,6 +112,8 @@ export function HomeOrbit({ coreState, attentive, panelOpen, onTogglePanel, side
   onOpenChat: () => void
   onOpenKnowledge: () => void
   onOpenGrowth: () => void
+  /** The proposals badge: Growth, scrolled to its Adjustment Proposals. */
+  onOpenProposals: () => void
   onOpenSkills: () => void
 }) {
   const { t } = useTranslation('saiShell')
@@ -116,7 +121,6 @@ export function HomeOrbit({ coreState, attentive, panelOpen, onTogglePanel, side
   const toast = useToast()
   const [deciding, setDeciding] = useState<string | null>(null)
   const { items: highlightItems } = useHighlights()
-  const highlightQuotes = useMemo(() => highlightItems.map((e) => e.quote), [highlightItems])
   const [size, setSize] = useState({ w: window.innerWidth, h: window.innerHeight })
   const [view, setView] = useState(() => fitView(window.innerWidth, window.innerHeight, sideCard))
   const [animating, setAnimating] = useState(false)
@@ -129,7 +133,7 @@ export function HomeOrbit({ coreState, attentive, panelOpen, onTogglePanel, side
   const drag = useRef<{ sx: number; sy: number; ox: number; oy: number; moved: boolean } | null>(null)
   const suppress = useRef(false)
   const pal = PALETTES[theme]
-  const clusters = useMemo(() => buildClusters(live, highlightQuotes, t), [live, highlightQuotes, t])
+  const clusters = useMemo(() => buildClusters(live, highlightItems, t), [live, highlightItems, t])
   const colorOf = (p: Placed) => (p.item?.hl ? HL : pal[p.cluster.id])
   const flowing = coreState !== 'idle'
 
@@ -206,14 +210,17 @@ export function HomeOrbit({ coreState, attentive, panelOpen, onTogglePanel, side
   const litCluster = hover ? byId.get(hover.id)?.cluster.id : null
   const dim = (c: Cluster) => !!litCluster && litCluster !== c.id
 
+  // Lit dots fill the grid from the ring outward; the dim rest follow.
+  // Read once per mount: a 60-day window does not move during a visit.
+  const [now] = useState(Date.now)
   const dots = (p: Placed) => {
-    let d = ''
-    for (let i = 0; i < Math.min(p.item!.count, MAX_DOTS); i++) {
+    const d = { lit: '', dim: '' }
+    litDots(p.item!.at!, now).forEach((lit, i) => {
       const row = Math.floor(i / COLS), col = i % COLS
       const r = R2 + 14 + row * DOT
       const q = polar(r, p.a + ((col - (COLS - 1) / 2) * DOT) / r)
-      d += `M${q.x - 2.2},${q.y}a2.2,2.2 0 1,0 4.4,0a2.2,2.2 0 1,0 -4.4,0`
-    }
+      d[lit ? 'lit' : 'dim'] += `M${q.x - 2.2},${q.y}a2.2,2.2 0 1,0 4.4,0a2.2,2.2 0 1,0 -4.4,0`
+    })
     return d
   }
 
@@ -308,9 +315,15 @@ export function HomeOrbit({ coreState, attentive, panelOpen, onTogglePanel, side
               })}
             </g>
 
-            {placed.filter((p) => p.kind === 'item' && p.item!.count > 0).map((p) => (
-              <path key={`d-${p.id}`} d={dots(p)} className={`sn-dots ${dim(p.cluster) ? 'dim' : ''}`} style={{ ['--c' as string]: colorOf(p) }} />
-            ))}
+            {placed.filter((p) => p.kind === 'item' && p.item!.at?.length).map((p) => {
+              const d = dots(p)
+              return (
+                <g key={`d-${p.id}`} className={`sn-dots ${dim(p.cluster) ? 'dim' : ''}`} style={{ ['--c' as string]: colorOf(p) }}>
+                  {d.lit && <path d={d.lit} className="lit" />}
+                  {d.dim && <path d={d.dim} />}
+                </g>
+              )
+            })}
 
             {/* Each pulse is one event that just appeared in Recent activity. */}
             {live.pulses.map((pl) => {
@@ -326,7 +339,7 @@ export function HomeOrbit({ coreState, attentive, panelOpen, onTogglePanel, side
 
             {placed.map((p, idx) => {
               const deg = (p.a * 180) / Math.PI, flip = Math.cos(p.a) < -0.001
-              const off = p.kind === 'item' ? (p.item!.count > 0 ? depth(p.item!.count) + 6 : 16) : 11
+              const off = p.kind === 'item' ? (p.item!.at?.length ? depth(p.item!.at.length) + 6 : 16) : 11
               const isLit = litCluster === p.cluster.id
               const show = p.kind === 'item' ? lod >= 1 || isLit : p.kind === 'leaf' ? lod >= 2 || isLit : true
               const open = p.kind === 'item' && isOpen(p)
@@ -382,6 +395,12 @@ export function HomeOrbit({ coreState, attentive, panelOpen, onTogglePanel, side
       >
         <SaiCore state={coreState} className="sn-core-canvas" attentive={attentive} />
       </button>
+      {/* HOME-PROPOSALS-BADGE: under the orb, between its ring and the bottom part; hidden at 0. */}
+      {live.proposals > 0 && (
+        <button type="button" className="sn-proposals" style={{ left: cx, top: cy + 124 * view.k }} onClick={onOpenProposals}>
+          {t('orbit.proposals', { count: live.proposals })}
+        </button>
+      )}
 
       {hover && hoverP && (
         <div className="sn-tip" style={{ left: hover.sx + 14, top: hover.sy + 14, ['--c' as string]: pal[hoverP.cluster.id] }}>
