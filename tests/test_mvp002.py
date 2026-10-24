@@ -209,10 +209,18 @@ def test_sai_core_still_uses_model_router(tmp_path: Path):
     # LANGUAGE always gets its reserved slot (FOUNDATION-CORR-001 §4) — a plain
     # CONSTRAINT with no relevance signal and no global_priority flag would
     # correctly NOT be selected, which isn't what this test is checking.
-    core.personal_context.create(category="LANGUAGE", title="c", content="x")
-    resp = core.handle(SaiRequest(input="hello"))
+    lang = core.personal_context.create(category="LANGUAGE", title="c", content="x")
+    goal = core.personal_context.create(category="GOAL", title="hello plan", content="hello goal")
+    # RUNTIME-ANSWER-THEN-RELATE-001: a PERSONAL question carries Personal Context ...
+    resp = core.handle(SaiRequest(input="hello, what is my plan?"))
     assert resp.provider == "mock"  # came through router → mock provider, not bypassed
     assert resp.run.personal_context_used  # personal context reached the run
+    assert goal.id in resp.run.personal_context_used
+    # ... a WORLD question keeps only the LANGUAGE preference, with the flag on (the default) ...
+    assert core.handle(SaiRequest(input="hello")).run.personal_context_used == [lang.id]
+    # ... and with the flag off it carries all of it, as before.
+    core.assembler.answer_then_relate = False
+    assert core.handle(SaiRequest(input="hello")).run.personal_context_used
 
 
 # 15. Runtime event records IDs, not full Personal Context content.
@@ -225,7 +233,7 @@ def test_runtime_event_records_ids_not_content(tmp_path: Path):
     # constraint behavior, which is exercised separately.
     pc.create(category="LANGUAGE", title="secret-ish title", content="very private constraint body")
     core = SaiCore(prefer_mock=True, development_mode=True, events=pub, persist_events=True, personal_context=pc)
-    resp = core.handle(SaiRequest(input="hello"))
+    resp = core.handle(SaiRequest(input="hello, what is my plan?"))  # PERSONAL (RUNTIME-ANSWER-THEN-RELATE-001)
 
     events = core.get_events_for_run(resp.run_id)
     context_event = next(e for e in events if e["event_type"] == RuntimeEventType.CORE_CONTEXT_ASSEMBLED.value)

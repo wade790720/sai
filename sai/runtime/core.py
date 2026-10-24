@@ -20,7 +20,8 @@ from sai.knowledge.workspace_store import WorkspaceKnowledgeStore
 from sai.runtime.events import EntityRef, RuntimeEventType
 from sai.runtime.knowledge_retriever import KnowledgeRetriever
 from sai.runtime.query_rewrite import QueryRewriter
-from sai.runtime import learning, self_review
+from sai.runtime.question_type import answer_then_relate_from_config
+from sai.runtime import learning, librarian, self_review
 from sai.runtime.growth_service import GrowthService
 from sai.runtime.domain_signal import DomainSignalStore
 from sai.runtime.domain_candidate import DomainCandidateStore
@@ -189,6 +190,7 @@ class SaiCore:
         narratives: Optional[SelfNarrativeStore] = None,
         persist_narratives: bool = False,
         narrative_in_context: Optional[bool] = None,
+        answer_then_relate: Optional[bool] = None,
         workspace_id: str = DEFAULT_WORKSPACE_ID,
     ) -> None:
         if development_mode is None:
@@ -350,6 +352,9 @@ class SaiCore:
             narratives=self.narratives,
             narrative_in_context=(narrative_in_context if narrative_in_context is not None
                                   else narrative_in_context_from_config()),
+            # RUNTIME-ANSWER-THEN-RELATE-001: config runtime.answer_then_relate, default ON.
+            answer_then_relate=(answer_then_relate if answer_then_relate is not None
+                                else answer_then_relate_from_config()),
         )
         # RUNTIME-CHAT-002: Read-Now. Off under prefer_mock (the test
         # default) so no test ever touches the network by accident; the live
@@ -585,6 +590,7 @@ class SaiCore:
                 knowledge_types_used=assembled.knowledge_types_used,
                 memory_used=assembled.memory_used,
                 query_rewrite=assembled.query_rewrite,
+                **({"question_type": assembled.question_type} if getattr(assembled, "question_type", None) else {}),
                 read_sources=[
                     {"kind": s["kind"], "status": s["status"], "host": s["host"]} for s in assembled.read_sources
                 ],
@@ -698,7 +704,9 @@ class SaiCore:
                     allow_fallback=self.allow_fallback,
                     on_attempt=on_attempt,
                 )
-            response = self._finalize(request, run, model_resp, started, owning_session)
+            # RUNTIME-ANSWER-THEN-RELATE-001 §5: after the answer, before finalize.
+            relate = None if research is not None else self._relate(request, assembled, model_resp, provider_hint)
+            response = self._finalize(request, run, model_resp, started, owning_session, relate=relate)
             if research is not None:
                 response.metadata["research"] = self._research_summary(research, response)
             return response
@@ -725,6 +733,49 @@ class SaiCore:
                 errors=list(run.errors),
                 run=run,
             )
+
+    def _relate(self, request: SaiRequest, assembled: Any, model_resp: ModelResponse,
+                provider_hint: Optional[str]) -> Optional[dict[str, Any]]:
+        """The Librarian for one turn, or None with the flag off. PERSONAL: always
+        (an empty catalogue needs no call). WORLD: only on a strong hit (§7 P2)."""
+        qtype = getattr(assembled, "question_type", None)
+        if not qtype:
+            return None
+        catalog = list(getattr(assembled, "relate_catalog", None) or [])
+        if model_resp.status != "ok" or not (model_resp.text or "").strip():
+            result = librarian.skipped("no_answer", len(catalog))
+        elif qtype == "WORLD" and not getattr(assembled, "relate_strong", False):
+            result = librarian.skipped("world_not_strong", len(catalog))
+        else:
+            result = librarian.judge(self.router, request.input, model_resp.text, catalog,
+                                     provider=provider_hint, allow_fallback=self.allow_fallback)
+        return {"question_type": qtype, **result}
+
+    def relate_run(self, run_id: str) -> dict[str, Any]:
+        """RUNTIME-ANSWER-THEN-RELATE-001 §5, the "跟我有關嗎" button: run the
+        Librarian for an answered turn of this Workspace. The catalogue is
+        recomputed deterministically from the question. The
+        result is kept on the answer message (an annotation row; the transcript
+        itself stays append-only). Raises PermissionError for a foreign
+        or unknown run."""
+        self._assert_run_owned(run_id)
+        answer = next((m for m in self.conversations.all_messages(self.workspace_id)
+                       if m.run_id == run_id and str(m.role).upper() == "ASSISTANT"), None)
+        if answer is None or self._visible_thread(answer.thread_id) is None:
+            raise PermissionError("run not found")
+        msgs = self.conversations.list_messages(answer.thread_id, workspace_id=self.workspace_id)
+        idx = next(i for i, m in enumerate(msgs) if m.id == answer.id)
+        question = next((m for m in reversed(msgs[:idx]) if str(m.role).upper() == "USER"), None)
+        if question is None:
+            raise PermissionError("run not found")
+        catalog, _strong = self.assembler.relate_catalog(question.content)
+        qtype = (answer.metadata.get("relate") or {}).get("question_type") or "WORLD"
+        result = librarian.judge(self.router, question.content, answer.content, catalog,
+                                 provider="mock" if self.prefer_mock else None, allow_fallback=self.allow_fallback)
+        relate = {"question_type": qtype, "manual": True, **result}
+        # Decision 8: kept on that turn's message, so a reload shows the block, not the button.
+        self.conversations.annotate_message(answer.id, workspace_id=self.workspace_id, metadata={"relate": relate})
+        return relate
 
     # -- LIVING-004B research -------------------------------------------------
 
@@ -1598,6 +1649,7 @@ class SaiCore:
         model_resp: ModelResponse,
         started: float,
         owning_session: Optional[ConversationSession] = None,
+        relate: Optional[dict[str, Any]] = None,
     ) -> SaiResponse:
         meta = dict(model_resp.metadata or {})
         preferred = meta.get("preferred_provider")
@@ -1818,6 +1870,7 @@ class SaiCore:
             development_fallback=development_fallback,
             degraded=degraded,
             timing_ms=run.timing_ms,
+            **({"answer_then_relate": librarian.summary(relate, relate.get("question_type"))} if relate else {}),
         )
 
         final_state = RuntimeState.DEGRADED if degraded else RuntimeState.COMPLETED
@@ -1867,6 +1920,9 @@ class SaiCore:
                     "citations": citations,
                     "read_sources": run.read_sources,
                     "attachment_reads": run.attachment_reads,
+                    # RUNTIME-ANSWER-THEN-RELATE-001: the "related to you" layer, kept apart
+                    # from `citations` (those are the model's own [S#] in the answer).
+                    **({"relate": relate} if relate else {}),
                 }
             ),
             run=run,
@@ -2322,6 +2378,7 @@ class SaiCore:
                     "read_sources": list(response.metadata.get("read_sources") or []),
                     # RUNTIME-CHAT-003B: the attachment read receipt, kept on reload.
                     "attachment_reads": list(response.metadata.get("attachment_reads") or []),
+                    **({"relate": response.metadata["relate"]} if response.metadata.get("relate") else {}),
                     # LIVING-004B: the research summary (states and refs, no page text).
                     **({"research": response.metadata["research"]} if response.metadata.get("research") else {}),
                     # RUNTIME-DURABILITY-001: the turn's key, and what a later retry
@@ -2416,6 +2473,7 @@ class SaiCore:
             "skills_used": list(md.get("skills_used") or []),
             "read_sources": list(md.get("read_sources") or []),
             "attachment_reads": list(md.get("attachment_reads") or []),
+            **({"relate": md["relate"]} if md.get("relate") else {}),
             **({"research": md["research"]} if md.get("research") else {}),
             "turn": turns.turn_view(user, assistant, job, replayed=True, job_reused=reused,
                                     enqueue_failed=enqueue_failed),

@@ -24,16 +24,38 @@ def scripted_narrative(prompt: str) -> str:
     return "".join(f"你說過：{content.strip().rstrip('。.')}。[{cid}]" for cid, content in _NARRATIVE_ITEM.findall(prompt))
 
 
+# RUNTIME-ANSWER-THEN-RELATE-001: the catalogue lines of a Librarian prompt (librarian.build_prompt).
+_CATALOGUE_ROW = re.compile(r"^\{.*\}$", re.M)
+
+
+def scripted_librarian(prompt: str) -> str:
+    """MOCK: relates the first two catalogue entries and names one id that is
+    not in the catalogue, so the drop check is visible in the run summary."""
+    import json
+
+    rows = [json.loads(r) for r in _CATALOGUE_ROW.findall(prompt.split("CATALOGUE", 1)[-1])]
+    answer = prompt.split("\nANSWER (", 1)[-1].split("\n", 1)[-1].split("\n\nCATALOGUE", 1)[0]
+    first = re.split(r"(?<=[。.!?！？])", answer.strip(), maxsplit=1)[0]
+    related = [{"id": r["id"], "why": f"MOCK 示範：你存過的「{r['title']}」和這題有關。", "supports": first}
+               for r in rows[:2]]
+    related.append({"id": "S99", "why": "MOCK: not in the catalogue", "supports": ""})
+    return json.dumps({"related": related, "none": not rows}, ensure_ascii=False)
+
+
 class DemoProvider(MockProvider):
     """Same slot and contract as MockProvider; deterministic scripted text."""
 
     def generate(self, prompt: str, **kwargs: Any) -> ModelResponse:
+        from sai.runtime.librarian import LIBRARIAN_PROMPT_HEAD
         from sai.runtime.self_document import NARRATIVE_PROMPT_HEAD
         from sai.sandbox.seed import scripted_reply
 
         if prompt.startswith(NARRATIVE_PROMPT_HEAD):
             return ModelResponse(text=scripted_narrative(prompt), provider=self.name, model="sandbox-demo-v1",
                                  mock=True, status="ok", metadata={"sandbox_demo": True, "scripted_narrative": True})
+        if prompt.startswith(LIBRARIAN_PROMPT_HEAD):
+            return ModelResponse(text=scripted_librarian(prompt), provider=self.name, model="sandbox-demo-v1",
+                                 mock=True, status="ok", metadata={"sandbox_demo": True, "scripted_librarian": True})
 
         hit, text = scripted_reply(prompt.rsplit("USER: ", 1)[-1])
         cites = _HIGHLIGHT.findall(prompt)[:2]

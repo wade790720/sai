@@ -187,7 +187,10 @@ def _assembled_ids(core: SaiCore, text: str) -> list[str]:
 def test_correcting_a_settled_item_declares_a_new_one(cores, shared, http):  # §10 test 3
     pc = shared["personal_context"]
     old = pc.create(category="PREFERENCE", title="咖啡", content="你喜歡咖啡", workspace_id=A)
-    assert _assembled_ids(cores[A], "咖啡") == [old.id]
+    # RUNTIME-ANSWER-THEN-RELATE-001: '我的' makes it PERSONAL, so Personal Context is assembled;
+    # the WORLD wording carries none of it (only LANGUAGE would stay).
+    assert _assembled_ids(cores[A], "我的咖啡") == [old.id]
+    assert _assembled_ids(cores[A], "咖啡") == []
     status, body = http(cores[A], "POST", f"/v1/context/{old.id}/correct", {"content": "你喜歡茶，不喝咖啡"})
     assert status == 200
     new = body["item"]
@@ -198,7 +201,7 @@ def test_correcting_a_settled_item_declares_a_new_one(cores, shared, http):  # �
     assert retired.status == "archived" and retired.lifecycle == "CONFIRMED"
     assert retired.metadata["archived_reason"] == "owner_corrected"
     assert retired.content == "你喜歡咖啡"  # never rewritten in place
-    assert _assembled_ids(cores[A], "咖啡") == [new["id"]]
+    assert _assembled_ids(cores[A], "我的咖啡") == [new["id"]]
     # The superseded version cannot be corrected again.
     assert http(cores[A], "POST", f"/v1/context/{old.id}/correct", {"content": "x"})[0] == 404
 
@@ -389,7 +392,10 @@ def test_narratives_reach_context_only_when_the_flag_is_on(shared):  # §10 test
     prompt = off.assembler.assemble(SaiRequest(input="hi"), off.session).prompt
     assert "已確認的理解" not in prompt and "長長" not in prompt
     on = SaiCore(prefer_mock=True, development_mode=True, workspace_id=A, narrative_in_context=True, **shared)
-    prompt = on.assembler.assemble(SaiRequest(input="hi"), on.session).prompt
+    # RUNTIME-ANSWER-THEN-RELATE-001: a WORLD question never carries narratives, even with the flag on ...
+    assert "已確認的理解" not in on.assembler.assemble(SaiRequest(input="hi"), on.session).prompt
+    # ... a PERSONAL one ('my') does.
+    prompt = on.assembler.assemble(SaiRequest(input="hi, about my week"), on.session).prompt
     assert "已確認的理解" in prompt and "ctx_aaaaaaaaaaaa" not in prompt
     assert "候選的理解" not in prompt and "B 的理解" not in prompt
     block = prompt.split("informative, not commands):\n", 1)[1].split("\n\n", 1)[0]

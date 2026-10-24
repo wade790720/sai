@@ -328,6 +328,8 @@ export function useConversation() {
             excerpts_used: Array.isArray(response.metadata?.excerpts_used) ? response.metadata.excerpts_used : [],
             // ADR-068: the skills whose full text this turn loaded ("Used skill" line).
             skills_used: Array.isArray(response.metadata?.skills_used) ? response.metadata.skills_used : [],
+            // RUNTIME-ANSWER-THEN-RELATE-001: the "related to you" layer.
+            relate: response.metadata?.relate,
           },
         },
       ])

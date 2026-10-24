@@ -269,7 +269,7 @@ def test_runtime_provenance_is_scope_safe(tmp_path: Path):
     core = SaiCore(prefer_mock=True, development_mode=True, knowledge=WorkspaceKnowledgeStore(persist_dir=workspace))
     text = FIXTURE_TXT.read_text(encoding="utf-8")
     word = text.split()[5]
-    resp = core.handle(SaiRequest(input=f"what do you know about {word}"))
+    resp = core.handle(SaiRequest(input=f"what do my notes say about {word}"))  # RUNTIME-ANSWER-THEN-RELATE-001: 'my' makes it PERSONAL, so Knowledge is in context
     assert resp.run.knowledge_used
     ref = resp.run.knowledge_used[0]
     assert set(ref.keys()) == {"scope_id", "bundle_id", "object_id", "source_id"}
@@ -435,7 +435,7 @@ def test_run_summary_survives_restart_with_scoped_refs(tmp_path: Path):
     )
     text = FIXTURE_TXT.read_text(encoding="utf-8")
     word = text.split()[5]
-    resp = core.handle(SaiRequest(input=f"what do you know about {word}"))
+    resp = core.handle(SaiRequest(input=f"what do my notes say about {word}"))  # RUNTIME-ANSWER-THEN-RELATE-001: 'my' makes it PERSONAL, so Knowledge is in context
 
     # --- simulate restart: fresh object graph, same disk dirs ---
     reloaded_pub = RuntimeEventPublisher(
