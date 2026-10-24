@@ -329,11 +329,23 @@ def _create_or_update_proposal(
         merged_run_ids = list(target.source_run_ids) + [
             rid for rid in (evidence.get("run_ids") or []) if rid not in target.source_run_ids
         ]
+        old_outcomes = list(target.evidence.get("outcome_ids") or [])
+        # The count and the English sentence are recomputed together, so the
+        # zh-TW sentence (built from outcome_count) and the English one agree.
+        merged = {
+            **evidence,
+            "run_ids": merged_run_ids,
+            "count": len(merged_run_ids),
+            "outcome_ids": old_outcomes + [o for o in evidence.get("outcome_ids") or [] if o not in old_outcomes],
+        }
         return proposals.update_evidence(
             target.id,
             source_run_ids=merged_run_ids,
             confidence=max(target.confidence, confidence),
             extra_review_id=review.id,
+            evidence=merged,
+            observation=_observation_text(review_type, merged),
+            text_fields=_text_fields(review_type, merged),
         )
 
     proposal = AdjustmentProposal(

@@ -202,14 +202,19 @@ class ProposalStore:
         source_run_ids: list[str],
         confidence: float,
         extra_review_id: Optional[str] = None,
+        evidence: Optional[dict[str, Any]] = None,
+        observation: Optional[str] = None,
+        text_fields: Optional[dict[str, Any]] = None,
     ) -> AdjustmentProposal:
         """Proposal deduplication (MVP-005 §17): merge new evidence into an
         already-PROPOSED proposal with the same signature instead of creating
-        a duplicate. A new row for the same id — never rewrites a prior line."""
+        a duplicate. A new row for the same id — never rewrites a prior line.
+        PROPOSAL-ZH-TW-001: the merged evidence, its English observation and
+        its sentence data are replaced together."""
         old = self.get(proposal_id)
         if old is None:
             raise KeyError(proposal_id)
-        metadata = dict(old.metadata)
+        metadata = {**old.metadata, **(text_fields or {})}
         review_ids = list(metadata.get("review_ids") or [])
         if extra_review_id and extra_review_id not in review_ids:
             review_ids.append(extra_review_id)
@@ -219,6 +224,8 @@ class ProposalStore:
             source_run_ids=list(dict.fromkeys(source_run_ids)),
             confidence=max(old.confidence, confidence),
             metadata=metadata,
+            evidence=evidence if evidence is not None else old.evidence,
+            observation=observation if observation is not None else old.observation,
         )
         return self.append(updated)
 

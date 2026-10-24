@@ -46,6 +46,19 @@ def test_new_proposal_stores_its_sentence_data(tmp_path: Path):
     assert stored["signature"] and stored["review_ids"] and stored["review_type"] == "REPEATED_FAILURE"
 
 
+def test_merge_recomputes_count_and_english_text_together(tmp_path: Path):
+    core, _ = _build_core(tmp_path)
+    r1, r2 = _two_repeated_rejections(core)
+    first = core.run_self_review(source_run_ids=[r1, r2])["proposal"]
+    r3, _ = _outcome_run(core, "redesign ui again a third time", "REJECTED", "again too broad", capability="VISUAL_DESIGN")
+    merged = core.run_self_review(source_run_ids=[r3, r1])["proposal"]  # a later review need not repeat every run
+    assert merged["id"] == first["id"]
+    assert merged["metadata"]["outcome_count"] == 3 and merged["evidence"]["count"] == 3
+    assert merged["observation"] == "3 REJECTED outcome(s) observed for VISUAL_DESIGN tasks in this workspace."
+    assert core.list_proposals()[0]["observation"] == merged["observation"]  # the stored row, not only the reply
+    assert set(merged["evidence"]["outcome_ids"]) >= set(first["evidence"]["outcome_ids"])
+
+
 def test_workflow_pattern_points_positive(tmp_path: Path):
     core, _ = _build_core(tmp_path)
     runs = [_outcome_run(core, f"write a note {i}", "ACCEPTED", "good", capability="WRITING")[0] for i in range(2)]
