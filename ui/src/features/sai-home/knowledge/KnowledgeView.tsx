@@ -33,7 +33,7 @@ export function KnowledgeView({ coreState, morphFrom, onHome, onCrumbs }: {
 }) {
   const { t } = useTranslation('saiKnowledge')
   const { t: tShell } = useTranslation('saiShell')
-  const { items: highlights, inspect, inspecting } = useHighlights()
+  const { items: highlights, inspect, inspecting, reloadConcepts } = useHighlights()
   const [data, setData] = useState<{ universe: PersonalUniverseView | null; graph: PersonalWorldGraph | null; failed: boolean } | null>(null)
   const [size, setSize] = useState({ w: window.innerWidth, h: window.innerHeight })
   const [level, setLevel] = useState<Level>({ kind: 'universe' })
@@ -305,7 +305,7 @@ export function KnowledgeView({ coreState, morphFrom, onHome, onCrumbs }: {
 
       <aside className={`k2-inspector ${selected ? 'open' : ''}`} aria-hidden={!selected} onClick={(e) => e.stopPropagation()}>
         {selected && (
-          <KnowledgeInspector id={selected} ix={ix} here={key} t={t} onClose={() => setSelected(null)} onReveal={reveal} onOpen={open} onHighlight={inspect} />
+          <KnowledgeInspector id={selected} ix={ix} here={key} t={t} onClose={() => setSelected(null)} onReveal={reveal} onOpen={open} onHighlight={inspect} onChanged={() => { setAttempt((n) => n + 1); void reloadConcepts() }} />
         )}
       </aside>
     </div>

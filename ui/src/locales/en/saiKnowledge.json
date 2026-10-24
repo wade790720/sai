@@ -87,12 +87,14 @@
     "loose": "Claims not tied to a concept",
     "hidden": "Not drawn on the map",
     "core": "The center of your Knowledge. Each domain around it is one area you keep coming back to.",
-    "shown": "On the map"
+    "shown": "On the map",
+    "renameFailed": "Could not rename it. Check that Sai is running, then try again."
   },
   "actions": {
     "open": "Open",
     "close": "Close",
-    "focus": "Open the domain"
+    "focus": "Open the domain",
+    "rename": "Rename"
   },
   "hint": "Click to open · Scroll to zoom · Drag to pan · Esc to go up",
   "error": {

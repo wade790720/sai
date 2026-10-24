@@ -37,10 +37,11 @@ describe('buildKnowledgeIndex', () => {
 
   it('puts concepts without a domain in one Unplaced group, last', () => {
     const ix = build({
-      universe: { candidates: [concept('a'), concept('b'), concept('c', { status: 'CONFIRMED', lifecycle: 'CONFIRMED' })] },
+      universe: { candidates: [concept('a', { metadata: { revision: 2 } }), concept('b'), concept('c', { status: 'CONFIRMED', lifecycle: 'CONFIRMED' })] },
       graph: graph([domain('d1', 'Pricing')], [placement('a', 'd1')]),
     })
     expect(ix.domains.map((d) => d.id)).toEqual(['d1', UNPLACED])
+    expect([ix.concept.get('a')!.revision, ix.concept.get('b')!.revision]).toEqual([2, 0])
     expect(ix.domain.get(UNPLACED)!.concepts.map((c) => c.id).sort()).toEqual(['b', 'c'])
     expect(ix.concept.get('c')!.lifecycle).toBe('CONFIRMED')
     expect(ix.concept.get('b')!.lifecycle).toBe('CANDIDATE')

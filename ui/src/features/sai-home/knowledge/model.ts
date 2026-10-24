@@ -16,7 +16,8 @@ import { isKnowledge } from '../shell/useHomeLive'
 export type Lifecycle = 'CONFIRMED' | 'CANDIDATE'
 
 export interface KSource { id: string; label: string }
-export interface KConcept { id: string; label: string; description: string; lifecycle: Lifecycle; domainId: string; sources: KSource[] }
+/** `revision`: what a rename must name (KNOWLEDGE-GOV-001), from the candidate's metadata. */
+export interface KConcept { id: string; label: string; description: string; lifecycle: Lifecycle; domainId: string; sources: KSource[]; revision: number }
 export interface KClaim { id: string; statement: string; lifecycle: Lifecycle; conceptIds: string[]; sources: KSource[] }
 export interface KEvidence { id: string; summary: string; stance: string; evidenceType: string; lifecycle: Lifecycle; targetId: string; sources: KSource[] }
 export interface KRelation { id: string; from: string; to: string; type: string; lifecycle: Lifecycle }
@@ -114,6 +115,7 @@ export function buildKnowledgeIndex({ universe, graph, highlights, unplacedLabel
     const d = domain.get(domId) ?? unplaced
     const k: KConcept = {
       id: c.id, label: c.display_title || c.title, description: str(pay.description), lifecycle: lifecycleOf(c), domainId: d.id, sources: refSources(c.source_refs),
+      revision: Number(rec(c.metadata).revision) || 0,
     }
     concept.set(k.id, k)
     domainOf.set(k.id, d.id)

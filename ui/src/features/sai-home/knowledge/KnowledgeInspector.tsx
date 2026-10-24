@@ -1,6 +1,6 @@
-import type { ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 import type { TFunction } from 'i18next'
-import type { Excerpt } from '../../../lib/runtimeApi'
+import { runtimeRenameDomain, runtimeReviseCandidate, type Excerpt } from '../../../lib/runtimeApi'
 import { TYPE_ORDER, type Counts, type KnowledgeIndex } from './model'
 import { COLORS, conceptsShown, domainsShown, MORE_DOMAINS, relatedConcepts, trunc, TYPE_COLOR } from './scenes'
 
@@ -17,14 +17,18 @@ interface Props {
   onReveal: (id: string) => void
   onOpen: (id: string) => void
   onHighlight: (id: string) => void
+  /** A rename landed: re-read the map. */
+  onChanged: () => void
 }
 
 type Rel = { id: string; label: string; note?: string; color: string }
 
 /** The V2 inspector on real objects. Lifecycle is said as it is: candidate or confirmed, never more. */
-export function KnowledgeInspector({ id, ix, here, t, onClose, onReveal, onOpen, onHighlight }: Props) {
+export function KnowledgeInspector({ id, ix, here, t, onClose, onReveal, onOpen, onHighlight, onChanged }: Props) {
   let kind = ''
   let title = ''
+  // Rename in place: a domain any time; a concept only while it is still a candidate (a confirmed one is final, KNOWLEDGE-GOV-001).
+  let rename: ((label: string) => Promise<unknown>) | undefined
   let color = COLORS.neutral
   let chip: string | null = null
   let origin = t('insp.fromRuntime')
@@ -55,6 +59,7 @@ export function KnowledgeInspector({ id, ix, here, t, onClose, onReveal, onOpen,
     kind = t('kinds.domain'); title = d.label
     origin = t(d.unplaced ? 'insp.fromUnplaced' : 'insp.fromDomain')
     chip = d.unplaced ? t('states.unplaced') : t(`states.${d.lifecycle.toLowerCase()}`)
+    if (!d.unplaced) rename = (label) => runtimeRenameDomain(id, label)
     body.push(counts(ix.counts(id)))
     if (d.unplaced) for (const c of ix.looseClaims) related.push({ id: c.id, label: c.statement, note: t('insp.loose'), color: COLORS.claim })
     if (here !== `domain:${id}`) actions.push(<button type="button" key="open" className="primary" onClick={() => onOpen(id)}>{t('actions.open')}</button>)
@@ -69,6 +74,7 @@ export function KnowledgeInspector({ id, ix, here, t, onClose, onReveal, onOpen,
     const c = ix.concept.get(id)!
     kind = t('kinds.concept'); title = c.label; color = COLORS.concept
     chip = t(`states.${c.lifecycle.toLowerCase()}`)
+    if (c.lifecycle === 'CANDIDATE') rename = (label) => runtimeReviseCandidate(id, { canonical_name: label }, c.revision)
     if (c.description) body.push(<p key="desc" className="i-text">{c.description}</p>)
     const claims = ix.claimsOf.get(id) ?? []
     body.push(counts({
@@ -130,7 +136,7 @@ export function KnowledgeInspector({ id, ix, here, t, onClose, onReveal, onOpen,
         <span className="i-kind">{kind}</span>
         <button type="button" className="i-close" aria-label={t('actions.close')} onClick={onClose}>×</button>
       </div>
-      <h2 className={title.length > 60 ? 'long' : ''}>{title}</h2>
+      <Title key={id} title={title} t={t} rename={rename && ((label) => rename!(label).then(onChanged))} />
       {chip && <div className="i-chips"><span className="chip">{chip}</span></div>}
       {id !== UNFILED && <div className="i-sec"><span>{t('insp.origin')}</span>{origin}</div>}
       {body}
@@ -158,5 +164,48 @@ export function KnowledgeInspector({ id, ix, here, t, onClose, onReveal, onOpen,
       )}
       {actions.length > 0 && <div className="i-actions">{actions}</div>}
     </div>
+  )
+}
+
+/** The object's name, with a pencil that turns it into a one-line editor: Enter saves, Esc cancels. */
+function Title({ title, t, rename }: { title: string; t: TFunction; rename?: (label: string) => Promise<unknown> }) {
+  const [editing, setEditing] = useState(false)
+  const [draft, setDraft] = useState(title)
+  const [busy, setBusy] = useState(false)
+  const [failed, setFailed] = useState(false)
+  if (!editing || !rename) {
+    return (
+      <h2 className={title.length > 60 ? 'long' : ''}>
+        {title}
+        {rename && <button type="button" className="i-rename" aria-label={t('actions.rename')} title={t('actions.rename')} onClick={() => { setDraft(title); setFailed(false); setEditing(true) }}>&#9998;</button>}
+      </h2>
+    )
+  }
+  const save = async () => {
+    const label = draft.trim()
+    if (!label || label === title) { setEditing(false); return }
+    setBusy(true)
+    try {
+      await rename(label)
+      setEditing(false)
+    } catch {
+      setFailed(true)
+    }
+    setBusy(false)
+  }
+  return (
+    <form className="i-rename-form" onSubmit={(e) => { e.preventDefault(); void save() }}>
+      <input
+        autoFocus
+        type="text"
+        maxLength={120}
+        value={draft}
+        disabled={busy}
+        aria-label={t('actions.rename')}
+        onChange={(e) => setDraft(e.target.value)}
+        onKeyDown={(e) => { if (e.key === 'Escape') { e.stopPropagation(); setEditing(false) } }}
+      />
+      {failed && <p className="i-hint i-err">{t('insp.renameFailed')}</p>}
+    </form>
   )
 }
