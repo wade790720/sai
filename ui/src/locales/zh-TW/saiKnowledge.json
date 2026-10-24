@@ -1,0 +1,108 @@
+{
+  "label": "知識地圖",
+  "levels": {
+    "universe": "宇宙",
+    "domain": "領域",
+    "concept": "概念"
+  },
+  "rings": {
+    "universe": "你的知識"
+  },
+  "unplaced": "尚未歸入領域",
+  "more_one": "另有 {{count}} 筆",
+  "more_other": "另有 {{count}} 筆",
+  "moreDomains_one": "另有 {{count}} 個領域",
+  "moreDomains_other": "另有 {{count}} 個領域",
+  "empty": {
+    "title": "這裡還沒有知識",
+    "body": "在對話中分享想法、匯入來源，或確認 Sai 提出的知識之後，它會在這裡慢慢成形。",
+    "highlights_one": "你的 {{count}} 則重點都保存著。歸檔到某個概念之前，它放在「未歸檔」標記上。",
+    "highlights_other": "你的 {{count}} 則重點都保存著。歸檔到某個概念之前，它們放在「未歸檔」標記上。"
+  },
+  "states": {
+    "confirmed": "你已確認",
+    "candidate": "候選，尚未確認",
+    "unplaced": "還沒有領域"
+  },
+  "legend": {
+    "highlights_one": "你的重點 · {{count}}",
+    "highlights_other": "你的重點 · {{count}}",
+    "hint": "琥珀點放在重點歸檔的概念上，或放在該概念的領域上。點一下就能閱讀。",
+    "unfiled_one": "未歸檔 · {{count}}",
+    "unfiled_other": "未歸檔 · {{count}}"
+  },
+  "counts": {
+    "domains": "領域",
+    "concepts": "概念",
+    "claims": "主張",
+    "evidence": "證據",
+    "relations": "關係",
+    "highlights": "你的重點",
+    "sources": "來源"
+  },
+  "kinds": {
+    "domain": "領域",
+    "concept": "概念",
+    "claim": "主張",
+    "evidence": "證據",
+    "source": "來源",
+    "more": "未畫出",
+    "excerpt": "你的重點",
+    "unfiled": "你的重點",
+    "core": "Sai Core"
+  },
+  "stance": {
+    "SUPPORTS": "支持",
+    "CHALLENGES": "反駁",
+    "QUALIFIES": "限定",
+    "NEUTRAL": "中立"
+  },
+  "flags": {
+    "isolated": "還沒有連結",
+    "gaps": "主張需要證據",
+    "noEvidence": "還沒有證據"
+  },
+  "headers": {
+    "claims": "主張",
+    "evidence": "證據",
+    "sources": "來源",
+    "related": "相關概念",
+    "noClaims": "還沒有記錄主張",
+    "direct": "直接附在概念上",
+    "yours": "你的重點"
+  },
+  "insp": {
+    "origin": "來源",
+    "fromDomain": "由這個工作區裡重複或明確的訊號形成的領域。",
+    "fromUnplaced": "還沒有任何領域收納的知識。",
+    "fromRuntime": "這個工作區裡的一筆知識。",
+    "fromSource": "旁邊的證據或主張引用了它。",
+    "candidateHint": "這是 Sai 提出的，你還沒有確認。",
+    "confirmedHint": "你已確認這一筆。",
+    "related": "相關",
+    "yours": "這裡的重點",
+    "unfiledTitle": "未歸檔的重點",
+    "unfiledHint": "這些重點沒有歸檔到這張地圖上的概念。打開一則就能歸檔。",
+    "noCredibility": "來源可信度不評分。",
+    "loose": "沒有連到概念的主張",
+    "hidden": "地圖上沒有畫出",
+    "core": "你的知識的中心。周圍每個領域，都是你反覆回來的一個主題。",
+    "shown": "地圖上顯示的"
+  },
+  "actions": {
+    "open": "打開",
+    "close": "關閉",
+    "focus": "打開領域"
+  },
+  "hint": "點一下打開 · 滾輪縮放 · 拖曳平移 · Esc 回上一層",
+  "error": {
+    "title": "無法載入你的知識",
+    "body": "Sai 剛才讀不到資料。沒有任何內容被改動。",
+    "retry": "重試"
+  },
+  "notice": {
+    "cappedKnowledge": "只顯示前 {{count}} 筆知識。數量只計算顯示的部分。",
+    "cappedHighlights": "只顯示前 {{count}} 則重點。",
+    "noPlacement": "無法載入領域，所以全部顯示在「尚未歸入領域」。"
+  }
+}

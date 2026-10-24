@@ -1,0 +1,141 @@
+{
+  "nav": {
+    "label": "目前位置",
+    "dock": "主要導覽",
+    "home": "首頁",
+    "knowledge": "知識",
+    "chat": "對話",
+    "profile": "個人檔案",
+    "search": "搜尋",
+    "settings": "設定",
+    "growth": "成長",
+    "video": "影片",
+    "skills": "技能"
+  },
+  "common": {
+    "close": "關閉"
+  },
+  "orbit": {
+    "label": "Sai 的組成",
+    "core": "Sai 核心",
+    "coreHint": "顯示或隱藏檢視面板與最近動態",
+    "part": "組成",
+    "partOfSai": "Sai 的組成",
+    "empty": "這裡還沒有東西",
+    "clickOpen": "點一下開啟",
+    "clickExpand": "點一下展開",
+    "count_one": "{{count}} 項",
+    "count_other": "{{count}} 項",
+    "openKnowledge": "開啟知識",
+    "openChats": "開啟對話",
+    "expand": "展開",
+    "collapse": "收合",
+    "openGrowth": "開啟成長",
+    "openSkills": "開啟技能",
+    "pending_one": "{{count}} 個技能等你審閱",
+    "pending_other": "{{count}} 個技能等你審閱"
+  },
+  "parts": {
+    "knowledge": "知識",
+    "sources": "來源",
+    "memory": "記憶",
+    "experience": "經驗",
+    "projects": "專案",
+    "skills": "技能",
+    "chats": "對話",
+    "highlights_one": "你的重點 · {{count}}",
+    "highlights_other": "你的重點 · {{count}}",
+    "reflections": "覆盤心得",
+    "runOutcomes": "回覆結果",
+    "patterns": "模式",
+    "skillsOn": "開啟",
+    "skillsPending": "等待審閱",
+    "skillsOff": "關閉"
+  },
+  "what": {
+    "knowledge": "你記下並歸檔的東西，每一筆都能追回你在哪裡學到。",
+    "sources": "你的知識來自的對話與資料。",
+    "memory": "Sai 對你的了解：你怎麼做事、喜歡什麼、想要什麼。",
+    "experience": "你行動之後發生的事。結果會慢慢變成教訓。",
+    "projects": "你的知識用在哪裡。",
+    "skills": "符合你的請求時，Sai 會照著做的指引。每一個都由你安裝。Sai 從不執行腳本。"
+  },
+  "empty": {
+    "knowledge": "還沒有知識。它會從你留下的東西長出來。",
+    "sources": "還沒有對話。問 Sai 一個問題就會開始。",
+    "memory": "Sai 還不認識你。可以在對話或設定裡告訴它。",
+    "experience": "還沒有結果紀錄。",
+    "projects": "還沒有專案。",
+    "skills": "還沒有技能。到技能頁加入一個。"
+  },
+  "kind": {
+    "CONCEPT": "概念",
+    "CLAIM": "主張",
+    "RELATION": "關係",
+    "EVIDENCE": "證據"
+  },
+  "category": {
+    "PROFILE": "關於你",
+    "PREFERENCE": "偏好",
+    "VALUE": "重視",
+    "GOAL": "目標",
+    "INTEREST": "興趣",
+    "CONSTRAINT": "限制",
+    "LANGUAGE": "語言"
+  },
+  "core": {
+    "idle": "待命",
+    "reasoning": "思考中",
+    "using_context": "正在用你的脈絡",
+    "outcome": "完成",
+    "needs_approval": "需要你核准"
+  },
+  "view": {
+    "open": "檢視 ▸",
+    "title": "檢視",
+    "hide": "隱藏面板",
+    "coreState": "核心狀態",
+    "model": "模型",
+    "noModel": "還沒有設定模型。請到設定新增。",
+    "parts": "組成",
+    "recenter": "回到中心",
+    "theme": "主題",
+    "inUse": "使用中",
+    "hint": "點 Sai 核心可顯示或隱藏這個面板。滾輪縮放，拖曳移動。"
+  },
+  "theme": {
+    "sai": "Sai",
+    "ocean": "海洋",
+    "neon": "霓虹"
+  },
+  "activity": {
+    "title": "最近動態",
+    "empty": "還沒有動態。你使用 Sai 之後，這裡會出現紀錄。",
+    "note": "地圖上的每一次脈衝，都是這裡的一筆動態。",
+    "answered": "Sai 回答了一個問題",
+    "failed": "有一則回覆沒有完成",
+    "readLink": "Sai 讀了你分享的連結",
+    "readFile": "Sai 讀了你附加的檔案",
+    "readImage": "Sai 看了你附加的圖片",
+    "searched": "Sai 上網搜尋了一次",
+    "researched": "Sai 完成了一項研究"
+  },
+  "composer": {
+    "placeholder": "問 Sai…",
+    "send": "送出",
+    "hintSend": "送到新對話",
+    "hintSearch": "搜尋",
+    "hintHide": "隱藏",
+    "summon": "問 Sai"
+  },
+  "guesses": {
+    "label_one": "Sai 猜的 · {{count}}",
+    "label_other": "Sai 猜的 · {{count}}",
+    "what": "這些是 Sai 從你的對話中注意到的。真的就確認。你確認之前，Sai 不會使用這些猜測。",
+    "whereProjects": "專案從哪裡來：你在對話或設定裡告訴 Sai，或 Sai 從你的對話中注意到。這裡只顯示你告訴過 Sai 或已確認的專案。",
+    "confirm": "確認",
+    "notProject": "不是專案",
+    "notTrue": "不對",
+    "failed": "無法儲存你的回答。請確認 Sai 正在執行，然後再試一次。"
+  }
+}

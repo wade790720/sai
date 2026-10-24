@@ -49,6 +49,10 @@ from sai.runtime.schema import SaiRequest
 from sai.runtime.world_router import PersonalWorldRouter
 from tests.test_living_003 import FakeRouter, concept, proposal
 
+# ADR-064 (B2): these tests exercise conversation growth, now opt-in.
+pytestmark = pytest.mark.usefixtures("conversation_growth_on")
+
+
 WORKSPACE = "workspace.local-default"
 
 #: looks_transient() (world_router.py) skips anything under 6 chars as a

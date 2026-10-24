@@ -6,6 +6,10 @@ import { SearchShortcut } from './features/search/SearchShortcut'
 const SaiHome = lazy(() =>
   import('./features/home/SaiHome').then((m) => ({ default: m.SaiHome })),
 )
+// V4 production home (plan decision D): served at /next until the Owner accepts it, then at /.
+const SaiHomeNext = lazy(() =>
+  import('./features/sai-home/SaiHomeNext').then((m) => ({ default: m.SaiHomeNext })),
+)
 const CoreStatesPreview = lazy(() =>
   import('./features/home/CoreStatesPreview').then((m) => ({ default: m.CoreStatesPreview })),
 )
@@ -80,6 +84,7 @@ export default function App() {
       <Suspense fallback={<RouteFallback />}>
         <Routes>
           <Route path="/" element={<SaiHome />} />
+          <Route path="/next" element={<SaiHomeNext />} />
           <Route path="/core-states" element={<CoreStatesPreview />} />
           <Route path="/shell" element={<AppShell />} />
           <Route path="/settings" element={<ProviderKeysPage />} />

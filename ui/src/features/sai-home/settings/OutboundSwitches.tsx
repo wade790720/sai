@@ -1,0 +1,99 @@
+import { useEffect, useState } from 'react'
+import { useTranslation } from 'react-i18next'
+import { runtimeReadNowSettings, runtimeSearchStatus, runtimeSetReadNowSettings, runtimeSetSearchPermission, runtimeSetStandingSearchConsent, type SearchStatus } from '../../../lib/runtimeApi'
+import { useToast } from '../shell/Toast'
+
+/**
+ * The outbound switches. Web search sets the Workspace permission (LIVING-004C):
+ * a research run asks before it searches. "Search when needed" is the person's
+ * standing consent (ADR-066); it needs web search on and only adds to it.
+ */
+export function OutboundSwitches() {
+  const { t } = useTranslation('saiSetup')
+  const toast = useToast()
+  const [search, setSearch] = useState<SearchStatus | null>(null)
+  const [youtube, setYoutube] = useState<boolean | null>(null)
+  const [unread, setUnread] = useState({ search: false, youtube: false })
+  const [busy, setBusy] = useState<'search' | 'auto' | 'youtube' | null>(null)
+
+  useEffect(() => {
+    let alive = true
+    runtimeSearchStatus()
+      .then((s) => { if (alive) setSearch(s) })
+      .catch(() => { if (alive) setUnread((u) => ({ ...u, search: true })) })
+    runtimeReadNowSettings()
+      .then((s) => { if (alive) setYoutube(s.youtube_model_transcript) })
+      .catch(() => { if (alive) setUnread((u) => ({ ...u, youtube: true })) })
+    return () => { alive = false }
+  }, [])
+
+  const run = async (which: 'search' | 'auto' | 'youtube', change: () => Promise<void>) => {
+    setBusy(which)
+    try {
+      await change()
+    } catch {
+      toast(t('outbound.saveFailed'))
+    } finally {
+      setBusy(null)
+    }
+  }
+
+  // `available` also needs the permission itself, so check the other three conditions.
+  const blocker = search && (!search.enabled ? 'notEnabled' : !search.key_configured ? 'noKey' : !search.reading_enabled ? 'noReading' : null)
+  const allowed = search?.workspace_allowed ?? false
+  const searchReason = unread.search ? t('outbound.unknown') : blocker && !allowed ? t(`outbound.${blocker}`) : null
+  // The server revokes the receipt when web search is turned off or its route changes,
+  // and every save returns the fresh status, so this switch shows off right away.
+  // A receipt that is only paused (no key, config off, reading off) stays visible and revocable.
+  const standing = search?.standing_consent ?? null
+  const autoOn = Boolean(standing)
+  const autoReason = unread.search ? null
+    : autoOn ? (standing?.active ? null : t('outbound.autoPaused'))
+      : search && !search.available ? t(blocker ? `outbound.${blocker}` : 'outbound.needsSearch') : null
+
+  return (
+    <div className="sn-set-switches">
+      <SwitchRow
+        label={t('outbound.webSearch')}
+        lead={t('outbound.webSearchLead')}
+        reason={searchReason}
+        on={allowed}
+        disabled={!search || busy !== null || (Boolean(blocker) && !allowed)}
+        onToggle={() => void run('search', async () => { setSearch(await runtimeSetSearchPermission(!allowed)) })}
+      />
+      <SwitchRow
+        label={t('outbound.auto')}
+        lead={t('outbound.autoLead')}
+        reason={autoReason}
+        on={autoOn}
+        disabled={!search || busy !== null || (!search.available && !autoOn)}
+        onToggle={() => void run('auto', async () => { setSearch(await runtimeSetStandingSearchConsent(!autoOn)) })}
+      />
+      <SwitchRow
+        label={t('outbound.yt')}
+        lead={t('outbound.ytLead')}
+        reason={unread.youtube ? t('outbound.unknown') : null}
+        on={youtube ?? false}
+        disabled={youtube === null || busy !== null}
+        onToggle={() => void run('youtube', async () => { setYoutube((await runtimeSetReadNowSettings(!youtube)).youtube_model_transcript) })}
+      />
+    </div>
+  )
+}
+
+function SwitchRow({ label, lead, reason, on, disabled, onToggle }: {
+  label: string; lead: string; reason: string | null; on: boolean; disabled: boolean; onToggle: () => void
+}) {
+  return (
+    <div className="sn-set-row">
+      <div>
+        <b>{label}</b>
+        <span>{lead}</span>
+        {reason && <span className="sn-set-reason">{reason}</span>}
+      </div>
+      <button type="button" role="switch" aria-checked={on} aria-label={label} className={`sn-set-switch${on ? ' is-on' : ''}`} disabled={disabled} onClick={onToggle}>
+        <i aria-hidden />
+      </button>
+    </div>
+  )
+}

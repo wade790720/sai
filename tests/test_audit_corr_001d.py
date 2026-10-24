@@ -415,7 +415,9 @@ def test_f01_ui_send_handler_uses_the_ownership_guard() -> None:
     source. What is kept here is the part that is still this file's own: the
     component must not hand-roll ownership beside the shared predicate.
     """
-    source = (_UI / "src" / "features" / "home" / "SaiHome.tsx").read_text(encoding="utf-8")
+    home = _UI / "src" / "features" / "home"
+    # V4-M1: SaiHome's conversation logic moved unchanged into useConversation.ts.
+    source = (home / "useConversation.ts").read_text(encoding="utf-8") + (home / "SaiHome.tsx").read_text(encoding="utf-8")
 
     # dispositionFor is still the predicate — it is now reached through the
     # lifecycle object rather than called inline.

@@ -363,6 +363,11 @@ class ConversationStore:
             messages = list(reversed(messages))
         return messages
 
+    def all_messages(self, workspace_id: str) -> list[ConversationMessage]:
+        """Every stored message of one Workspace, deleted threads included (M6b north star)."""
+        with self._lock:
+            return [m for m in self._messages.values() if m.workspace_id == workspace_id]
+
     def message_count(self, thread_id: str) -> int:
         with self._lock:
             return len(self._by_thread.get(thread_id, []))

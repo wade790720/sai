@@ -1,0 +1,254 @@
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { useTranslation } from 'react-i18next'
+import { useSearchParams } from 'react-router-dom'
+import { AttachmentsProvider } from '../home/attachments/useAttachments'
+import type { SaiCoreState } from '../home/coreStateParams'
+import { useConversation } from '../home/useConversation'
+import { openGlobalSearch } from '../search/openGlobalSearch'
+import { ChatView } from './chat/ChatView'
+import { DailyIsland } from './daily/DailyIsland'
+import { DailyProvider, useDaily } from './daily/DailyStore'
+import { ReviewJournal } from './daily/ReviewJournal'
+import { HighlightProvider, useHighlights } from './highlight/HighlightStore'
+import { HighlightInspector } from './highlight/Inspector'
+import { KnowledgeView, type Crumb } from './knowledge/KnowledgeView'
+import { GrowthView } from './growth/GrowthView'
+import { FirstRun, needsFirstRun } from './onboarding/FirstRun'
+import { StartupGate } from './onboarding/StartupGate'
+import { ProfileView } from './profile/ProfileView'
+import { SandboxBanner } from './sandbox/Sandbox'
+import { inSandbox } from './sandbox/mode'
+import { SettingsView } from './settings/SettingsView'
+import { SkillsView } from './skills/SkillsView'
+import { Dock, type NextMode } from './shell/Dock'
+import { HomeComposer } from './shell/HomeComposer'
+import { HomeOrbit } from './shell/HomeOrbit'
+import { GuidedTour } from './tour/GuidedTour'
+import { loadTour, saveTour } from './tour/machine'
+import { ToastProvider } from './shell/Toast'
+import { isVideoId, parseT } from './video/model'
+import { VideoView } from './video/VideoView'
+import './shell/sai-home-next.css'
+
+/**
+ * The V4 home in production form (V4 production plan, M1).
+ *
+ * One page, four modes: the orbit, Knowledge (a zoom level of the orbit, M3),
+ * the conversation and settings. The conversation is the same useConversation
+ * the old home uses, so durability and ownership rules are not re-implemented
+ * here. `/next?view=knowledge` opens Knowledge directly; `/next?video=<id>&t=<s>`
+ * opens the in-Sai video page (M5, decision G2).
+ */
+export function SaiHomeNext() {
+  return (
+    <ToastProvider>
+      <StartupGate>
+        <HomeNextPage />
+      </StartupGate>
+    </ToastProvider>
+  )
+}
+
+function HomeNextPage() {
+  const { t } = useTranslation('saiShell')
+  const conv = useConversation()
+  const [params, setParams] = useSearchParams()
+  const videoId = params.get('video')
+  const videoOk = isVideoId(videoId)
+  const [mode, setMode] = useState<NextMode>(() => (videoOk ? 'video' : params.get('view') === 'knowledge' ? 'knowledge' : 'home'))
+  // A new ?video= link (open-at-source, Ctrl+K) opens the video page from any mode.
+  const [seenVideo, setSeenVideo] = useState(videoId)
+  if (seenVideo !== videoId) {
+    setSeenVideo(videoId)
+    if (videoOk) setMode('video')
+    else if (mode === 'video') setMode('home')
+  }
+  const [focused, setFocused] = useState(false)
+  const sandbox = inSandbox()
+  // The sandbox has no first run: it is the try-first path, and the person's own setup waits for their return.
+  const [firstRun, setFirstRun] = useState(() => !sandbox && needsFirstRun())
+  // The guided tour is offered only in the sandbox, until it is finished or skipped; the banner restarts it.
+  const [tour, setTour] = useState(() => (sandbox && !loadTour().done ? 1 : 0))
+  const restartTour = useCallback(() => { saveTour({ step: 0, done: false }); setTour((n) => n + 1) }, [])
+  // A question typed on the orbit starts a new conversation. It is sent after
+  // the blank thread has rendered, so submit() sees threadId === null.
+  const [homeQuestion, setHomeQuestion] = useState<string | null>(null)
+  // Continuous zoom: the orbit flies toward its Knowledge part, then Knowledge starts from that point.
+  const [leaving, setLeaving] = useState<{ x: number; y: number } | null>(null)
+  const [morphFrom, setMorphFrom] = useState<{ x: number; y: number } | null>(null)
+  const [knowledgeCrumbs, setKnowledgeCrumbs] = useState<Crumb[]>([])
+  // What the Skills page opens on: one skill (a "Used skill" link), or a draft grown from a Pattern.
+  const [skillsTarget, setSkillsTarget] = useState<{ skill?: string; grow?: string; n: number }>({ n: 0 })
+  const openSkills = useCallback((target: { skill?: string; grow?: string } = {}) => {
+    setSkillsTarget((p) => ({ ...target, n: p.n + 1 }))
+    setMode('skills')
+  }, [])
+
+  const coreState: SaiCoreState = conv.reasoning && conv.phase !== -2 ? 'reasoning' : 'idle'
+
+  const askFromHome = useCallback((text: string) => {
+    conv.startNewThread()
+    setHomeQuestion(text)
+    setMode('chat')
+  }, [conv])
+
+  useEffect(() => {
+    if (homeQuestion === null || conv.threadId !== null || conv.reasoning) return
+    setHomeQuestion(null)
+    // Not sent (an earlier request is still settling): keep the words in the composer.
+    void conv.submit(homeQuestion).then((sent) => { if (!sent) conv.setInput(homeQuestion) })
+  }, [homeQuestion, conv])
+
+  // Ctrl+K opens a conversation through ?thread=<id> (see paths.threadHref).
+  const linkedThread = params.get('thread')
+  useEffect(() => {
+    if (!linkedThread) return
+    setParams({}, { replace: true })
+    void conv.openThread(linkedThread).then((ok) => ok && setMode('chat'))
+  }, [linkedThread, conv, setParams])
+
+  // The "Used skill" line opens a skill through ?skill=<id>, in any mode.
+  // Opened during render (as ?video=); the effect only drops the parameter so a reload does not reopen it.
+  const linkedSkill = params.get('skill')
+  const [seenSkill, setSeenSkill] = useState<string | null>(null)
+  if (linkedSkill !== seenSkill) {
+    setSeenSkill(linkedSkill)
+    if (linkedSkill) openSkills({ skill: linkedSkill })
+  }
+  useEffect(() => {
+    if (linkedSkill) setParams((p) => { p.delete('skill'); return p }, { replace: true })
+  }, [linkedSkill, setParams])
+
+  // "Open at source" and the recall line: the thread first (unless it is already open), then the chat view.
+  const openThreadForHighlight = useCallback(async (id: string) => {
+    if (conv.threadId !== id && !(await conv.openThread(id))) return false
+    setMode('chat')
+    return true
+  }, [conv])
+
+  // The zoom-out timer: one at a time, cleared by any other mode change and on unmount.
+  const leaveTimer = useRef<number | null>(null)
+  const cancelLeave = useCallback(() => {
+    if (leaveTimer.current !== null) window.clearTimeout(leaveTimer.current)
+    leaveTimer.current = null
+    setLeaving(null)
+  }, [])
+  useEffect(() => cancelLeave, [cancelLeave])
+  // Any other way out of Home (a question, Ctrl+K, a highlight link) also wins over a pending zoom.
+  const modeRef = useRef(mode)
+  useEffect(() => { modeRef.current = mode })
+  const openKnowledge = useCallback(() => {
+    if (leaveTimer.current !== null) return // a double click: the zoom is already running
+    const r = mode === 'home' ? document.querySelector('.sn-orbit [data-id="knowledge"]')?.getBoundingClientRect() : undefined
+    const at = r ? { x: r.left + r.width / 2, y: r.top + r.height / 2 } : null
+    if (!at || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
+      setMorphFrom(null)
+      setMode('knowledge')
+      return
+    }
+    setLeaving(at)
+    leaveTimer.current = window.setTimeout(() => {
+      leaveTimer.current = null
+      setLeaving(null)
+      if (modeRef.current !== 'home') return
+      setMorphFrom(at)
+      setMode('knowledge')
+    }, 420)
+  }, [mode])
+  const onMode = useCallback((next: NextMode) => {
+    if (next === 'knowledge') { openKnowledge(); return }
+    cancelLeave()
+    setMode(next)
+  }, [openKnowledge, cancelLeave])
+  const goHome = useCallback(() => { cancelLeave(); setMode('home') }, [cancelLeave])
+
+  // The deep link only opens Knowledge; leaving it drops the parameter, so a reload goes Home.
+  useEffect(() => {
+    if (mode !== 'knowledge' && params.has('view')) setParams((p) => { p.delete('view'); return p }, { replace: true })
+  }, [mode, params, setParams])
+
+  // Leaving the video page drops its link, so a reload does not reopen it.
+  useEffect(() => {
+    if (mode !== 'video' && params.has('video')) setParams((p) => { p.delete('video'); p.delete('t'); return p }, { replace: true })
+  }, [mode, params, setParams])
+
+  // A crumb without its own action goes Home.
+  const home = { label: t('nav.home') }
+  const crumbs: (Omit<Crumb, 'act'> & { act?: Crumb['act'] })[] = mode === 'knowledge' ? [home, ...knowledgeCrumbs]
+    : [home, ...(mode === 'chat' ? [{ label: t('nav.chat') }] : mode === 'settings' ? [{ label: t('nav.settings') }] : mode === 'profile' ? [{ label: t('nav.profile') }] : mode === 'growth' ? [{ label: t('nav.growth') }] : mode === 'skills' ? [{ label: t('nav.skills') }] : mode === 'video' ? [{ label: t('nav.video') }] : [])]
+
+  return (
+    <HighlightProvider openThread={openThreadForHighlight}>
+      <DailyProvider offerEvening={mode === 'home' && !firstRun}>
+      <AttachmentsProvider value={conv.attachments}>
+        <div className={`sn-root mode-${mode} ${leaving ? 'leaving' : ''}${sandbox ? ' is-sandbox' : ''}`} style={leaving ? { ['--lx' as string]: `${leaving.x}px`, ['--ly' as string]: `${leaving.y}px` } : undefined}>
+          <LinkedHighlight mode={mode} />
+          {mode === 'home' && (
+            <>
+              <HomeOrbit coreState={coreState} attentive={focused} onOpenChat={() => setMode('chat')} onOpenKnowledge={openKnowledge} onOpenGrowth={() => onMode('growth')} onOpenSkills={() => openSkills()} />
+              <HomeComposer onSend={askFromHome} onFocusChange={setFocused} disabled={conv.reasoning} />
+              <DailyIsland onProfile={() => onMode('profile')} />
+            </>
+          )}
+          {mode === 'knowledge' && <KnowledgeView coreState={coreState} morphFrom={morphFrom} onHome={goHome} onCrumbs={setKnowledgeCrumbs} />}
+          {mode === 'chat' && <ChatView conv={conv} onComposerFocusChange={setFocused} />}
+          {mode === 'profile' && <ProfileView onGrowth={() => onMode('growth')} />}
+          {mode === 'growth' && <GrowthView onOpenSkills={() => openSkills()} onGrowSkill={(pattern) => openSkills({ grow: pattern })} />}
+          {mode === 'skills' && <SkillsView key={skillsTarget.n} initialSkill={skillsTarget.skill} growFrom={skillsTarget.grow} />}
+          {mode === 'video' && videoOk && <VideoView key={videoId} videoId={videoId} t={parseT(params.get('t'))} />}
+          {mode === 'settings' && <SettingsView onReplayFirstRun={() => setFirstRun(true)} />}
+
+          <header className="sn-top">
+            <b className="sn-brand">Sai</b>
+            <nav className="sn-crumbs" aria-label={t('nav.label')}>
+              {crumbs.map((c, i) => (
+                <span key={`${i}:${c.label}`}>
+                  {i > 0 && <i aria-hidden>›</i>}
+                  {i < crumbs.length - 1 ? <button type="button" onClick={c.act ?? goHome}>{c.label}</button> : <b>{c.label}</b>}
+                </span>
+              ))}
+            </nav>
+          </header>
+          <Dock mode={mode} onMode={onMode} onSearch={openGlobalSearch} />
+          <HighlightInspector />
+          <EveningJournal />
+          {firstRun && <FirstRun onDone={() => setFirstRun(false)} />}
+          {sandbox && <SandboxBanner onRestartTour={restartTour} />}
+          {tour > 0 && (
+            <GuidedTour key={tour} onMode={onMode} onAsk={askFromHome} onVideo={(id) => setParams({ video: id })} onClose={() => setTour(0)} />
+          )}
+        </div>
+      </AttachmentsProvider>
+      </DailyProvider>
+    </HighlightProvider>
+  )
+}
+
+/**
+ * Ctrl+K opens a highlight through ?highlight=<id> (paths.highlightHref), in the current mode.
+ * Switching mode closes the inspector. Inside the provider, so it can reach the inspector.
+ */
+function LinkedHighlight({ mode }: { mode: NextMode }) {
+  const { inspect } = useHighlights()
+  const [params, setParams] = useSearchParams()
+  const id = params.get('highlight')
+  // Only a real switch closes it: the first render must not undo the deep link.
+  const shownMode = useRef(mode)
+  useEffect(() => {
+    if (shownMode.current === mode) return
+    shownMode.current = mode
+    inspect(null)
+  }, [mode, inspect])
+  useEffect(() => {
+    if (!id) return
+    setParams((p) => { p.delete('highlight'); return p }, { replace: true })
+    inspect(id)
+  }, [id, inspect, setParams])
+  return null
+}
+
+/** The evening review, opened from the island or offered once after 22:30. */
+function EveningJournal() {
+  const { journal } = useDaily()
+  return journal ? <ReviewJournal /> : null
+}

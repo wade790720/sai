@@ -38,6 +38,10 @@ from tests.test_living_003 import FakeRouter, concept, proposal
 from tests.test_runtime_chat_003b import make_pdf, up
 from tests.test_runtime_chat_003c import image
 
+# ADR-064 (B2): these tests exercise conversation growth, now opt-in.
+pytestmark = pytest.mark.usefixtures("conversation_growth_on")
+
+
 WS = "workspace.local-default"
 DOC = b"Project Heron: the field survey starts on the north ridge and covers eleven plots."
 DOC_Q = "the field survey starts on the north ridge"

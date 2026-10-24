@@ -71,6 +71,17 @@ def _no_real_image_egress(monkeypatch):
     monkeypatch.setattr(OpenAICompatibleProvider, "generate", guarded)
 
 
+@pytest.fixture
+def conversation_growth_on():
+    """ADR-064 (B2): conversation growth is off by default (config growth.conversation).
+    Tests that exercise conversation growth itself opt in with this fixture. Own
+    MonkeyPatch: some tests call monkeypatch.undo() mid-test."""
+    mp = pytest.MonkeyPatch()
+    mp.setattr("sai.runtime.growth_service.conversation_growth_enabled_from_config", lambda: True)
+    yield
+    mp.undo()
+
+
 def pytest_sessionfinish(session, exitstatus):
     if _DETECTED and not SANDBOX.enforce:
         by_kind = Counter(v.split(":")[0] for _, v in _DETECTED)

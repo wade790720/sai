@@ -8,6 +8,16 @@ import enDocs from '../locales/en/docs.json'
 import enEntities from '../locales/en/knowledgeEntities.json'
 import enHome from '../locales/en/home.json'
 import enBoard from '../locales/en/board.json'
+import enSaiShell from '../locales/en/saiShell.json'
+import enSaiChat from '../locales/en/saiChat.json'
+import enSaiSetup from '../locales/en/saiSetup.json'
+import enSaiHighlight from '../locales/en/saiHighlight.json'
+import enSaiKnowledge from '../locales/en/saiKnowledge.json'
+import enSaiDaily from '../locales/en/saiDaily.json'
+import enSaiGrowth from '../locales/en/saiGrowth.json'
+import enSaiVideo from '../locales/en/saiVideo.json'
+import enSaiSkills from '../locales/en/saiSkills.json'
+import enSaiSandbox from '../locales/en/saiSandbox.json'
 
 import zhCommon from '../locales/zh-TW/common.json'
 import zhKnowledge from '../locales/zh-TW/knowledge.json'
@@ -16,6 +26,16 @@ import zhDocs from '../locales/zh-TW/docs.json'
 import zhEntities from '../locales/zh-TW/knowledgeEntities.json'
 import zhHome from '../locales/zh-TW/home.json'
 import zhBoard from '../locales/zh-TW/board.json'
+import zhSaiShell from '../locales/zh-TW/saiShell.json'
+import zhSaiChat from '../locales/zh-TW/saiChat.json'
+import zhSaiSetup from '../locales/zh-TW/saiSetup.json'
+import zhSaiHighlight from '../locales/zh-TW/saiHighlight.json'
+import zhSaiKnowledge from '../locales/zh-TW/saiKnowledge.json'
+import zhSaiDaily from '../locales/zh-TW/saiDaily.json'
+import zhSaiGrowth from '../locales/zh-TW/saiGrowth.json'
+import zhSaiVideo from '../locales/zh-TW/saiVideo.json'
+import zhSaiSkills from '../locales/zh-TW/saiSkills.json'
+import zhSaiSandbox from '../locales/zh-TW/saiSandbox.json'
 
 import {
   DEFAULT_LOCALE,
@@ -35,6 +55,16 @@ export const i18nNamespaces = [
   'knowledgeEntities',
   'home',
   'board',
+  'saiShell',
+  'saiChat',
+  'saiSetup',
+  'saiHighlight',
+  'saiKnowledge',
+  'saiDaily',
+  'saiGrowth',
+  'saiVideo',
+  'saiSkills',
+  'saiSandbox',
 ] as const
 
 const resources = {
@@ -46,6 +76,16 @@ const resources = {
     knowledgeEntities: enEntities,
     home: enHome,
     board: enBoard,
+    saiShell: enSaiShell,
+    saiChat: enSaiChat,
+    saiSetup: enSaiSetup,
+    saiHighlight: enSaiHighlight,
+    saiKnowledge: enSaiKnowledge,
+    saiDaily: enSaiDaily,
+    saiGrowth: enSaiGrowth,
+    saiVideo: enSaiVideo,
+    saiSkills: enSaiSkills,
+    saiSandbox: enSaiSandbox,
   },
   'zh-TW': {
     common: zhCommon,
@@ -55,6 +95,16 @@ const resources = {
     knowledgeEntities: zhEntities,
     home: zhHome,
     board: zhBoard,
+    saiShell: zhSaiShell,
+    saiChat: zhSaiChat,
+    saiSetup: zhSaiSetup,
+    saiHighlight: zhSaiHighlight,
+    saiKnowledge: zhSaiKnowledge,
+    saiDaily: zhSaiDaily,
+    saiGrowth: zhSaiGrowth,
+    saiVideo: zhSaiVideo,
+    saiSkills: zhSaiSkills,
+    saiSandbox: zhSaiSandbox,
   },
 }
 

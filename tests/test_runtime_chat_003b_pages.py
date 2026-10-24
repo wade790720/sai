@@ -27,6 +27,10 @@ from tests.isolation import isolated_core
 from tests.test_living_003 import concept, proposal, service
 from tests.test_runtime_chat_003b import make_pdf, up
 
+# ADR-064 (B2): these tests exercise conversation growth, now opt-in.
+pytestmark = pytest.mark.usefixtures("conversation_growth_on")
+
+
 P = ["ALPHA_ONLY_PAGE_ONE. The harbour ferry leaves from pier north.",
      "EVIDENCE_ONLY_PAGE_TWO. The observatory dome was repainted in cobalt blue.",
      "PAGE_THREE_DIFFERENT. Lunch is served in the east wing cafeteria."]

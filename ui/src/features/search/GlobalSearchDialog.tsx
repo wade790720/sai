@@ -1,18 +1,28 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router-dom'
-import { runtimeUniverse, type KnowledgeCandidate } from '../../lib/runtimeApi'
+import { runtimeHighlights, runtimeKnowledgeSearch, runtimeListThreads, runtimeUniverse, type ConversationThread, type Excerpt, type KnowledgeCandidate } from '../../lib/runtimeApi'
 import { candidateLabel, candidateNames } from '../knowledge-universe/candidateReview'
+import { highlightHref, threadHref } from '../sai-home/paths'
+import { excerptSource, videoHref } from '../sai-home/video/model'
 import './global-search.css'
 
-type Hit = { key: string; label: string; kind: 'page' | 'concept' | 'claim' | 'candidate'; path: string }
+type Kind = 'page' | 'conversation' | 'highlight' | 'concept' | 'claim' | 'candidate'
+type Hit = { key: string; label: string; kind: Kind; path: string }
+
+const KNOWLEDGE_KINDS: Record<string, Kind> = { CONCEPT: 'concept', CLAIM: 'claim' }
 
 export function GlobalSearchDialog({ onClose }: { onClose: () => void }) {
   const { t, i18n } = useTranslation('common')
+  const { t: th } = useTranslation('saiHighlight')
+  const kindLabel = (kind: Kind) => (kind === 'highlight' ? th('search.group') : t(`search.${kind}`))
   const navigate = useNavigate()
   const [query, setQuery] = useState('')
   const [active, setActive] = useState(0)
   const [candidates, setCandidates] = useState<KnowledgeCandidate[]>([])
+  const [threads, setThreads] = useState<ConversationThread[]>([])
+  const [highlights, setHighlights] = useState<Excerpt[]>([])
+  const [knowledge, setKnowledge] = useState<{ q: string; hits: Hit[] }>({ q: '', hits: [] })
   const inputRef = useRef<HTMLInputElement>(null)
   const dialogRef = useRef<HTMLDivElement>(null)
 
@@ -23,11 +33,37 @@ export function GlobalSearchDialog({ onClose }: { onClose: () => void }) {
     void runtimeUniverse().then((view) => {
       if (mounted) setCandidates(view.candidates.filter((candidate) => candidate.governable !== false && candidate.status !== 'REJECTED'))
     }).catch(() => { /* Offline search still has pages. */ })
+    void runtimeListThreads().then((list) => { if (mounted) setThreads(list) }).catch(() => { /* same */ })
+    // shortcut: matches the newest 200 highlights in the browser; move to the runtime when people keep more.
+    void runtimeHighlights({ limit: 200 }).then((list) => { if (mounted) setHighlights(list) }).catch(() => { /* same */ })
     return () => {
       mounted = false
       previous?.focus()
     }
   }, [])
+
+  // Knowledge is matched by the runtime (lexical + CJK bigrams), so its hits are not re-filtered here.
+  const trimmed = query.trim()
+  useEffect(() => {
+    if (trimmed.length < 2) return
+    let current = true
+    const timer = window.setTimeout(() => {
+      void runtimeKnowledgeSearch(trimmed, 8).then((items) => {
+        if (!current) return
+        setKnowledge({ q: trimmed, hits: items.flatMap((item) => {
+          const kind = KNOWLEDGE_KINDS[item.type]
+          return kind ? [{
+            key: `${kind}:${item.scope_id}:${item.bundle_id}:${item.object_id}`,
+            label: item.title,
+            kind,
+            // shortcut: /knowledge?concept= only focuses concepts of the static scene; a claim lands on /knowledge.
+            path: kind === 'concept' ? `/knowledge?concept=${encodeURIComponent(item.object_id)}` : '/knowledge',
+          }] : []
+        }) })
+      }).catch(() => { if (current) setKnowledge({ q: trimmed, hits: [] }) })
+    }, 200)
+    return () => { current = false; window.clearTimeout(timer) }
+  }, [trimmed])
 
   const hits = useMemo(() => {
     const pages: Hit[] = [
@@ -37,8 +73,11 @@ export function GlobalSearchDialog({ onClose }: { onClose: () => void }) {
       { key: 'settings', label: t('settings.title'), kind: 'page', path: '/settings' },
       { key: 'docs', label: t('nav.docsTitle'), kind: 'page', path: '/docs' },
     ]
-    const q = query.trim().toLocaleLowerCase()
+    const q = trimmed.toLocaleLowerCase()
     if (!q) return pages
+    // Only hits for the current text count; an older answer is dropped.
+    const found = knowledge.q === trimmed ? knowledge.hits : []
+    const matches = (hit: Hit) => hit.label.toLocaleLowerCase().includes(q)
     const names = candidateNames(candidates)
     // KNOWLEDGE-SEED-001: search covers the Owner's runtime Knowledge only;
     // the K-002 prototype bundle is a test fixture and is not indexed.
@@ -48,10 +87,29 @@ export function GlobalSearchDialog({ onClose }: { onClose: () => void }) {
       kind: 'candidate',
       path: `/knowledge?candidate=${encodeURIComponent(candidate.id)}`,
     }))
-    return [...pages, ...candidateHits]
-      .filter((hit) => hit.label.toLocaleLowerCase().includes(q))
-      .slice(0, 20)
-  }, [query, candidates, i18n.language, t])
+    const threadHits: Hit[] = threads.map((thread) => ({
+      key: `conversation:${thread.id}`,
+      label: thread.title,
+      kind: 'conversation',
+      path: threadHref(thread.id),
+    }))
+    const highlightHits: Hit[] = highlights
+      .filter((ex) => ex.quote.toLocaleLowerCase().includes(q) || ex.note.toLocaleLowerCase().includes(q))
+      .slice(0, 6)
+      .map((ex): Hit => {
+        // A video highlight opens the in-Sai video page at its second; others open their card.
+        const at = excerptSource(ex)
+        return { key: `highlight:${ex.id}`, label: `“${ex.quote}”`, kind: 'highlight', path: at?.kind === 'video' ? videoHref(at.videoId, at.t) : highlightHref(ex.id) }
+      })
+    return [
+      ...pages.filter(matches),
+      ...threadHits.filter(matches).slice(0, 6),
+      ...highlightHits,
+      ...found.filter((hit) => hit.kind === 'concept'),
+      ...found.filter((hit) => hit.kind === 'claim'),
+      ...candidateHits.filter(matches).slice(0, 6),
+    ]
+  }, [trimmed, candidates, threads, highlights, knowledge, i18n.language, t])
 
   const openHit = (hit: Hit) => {
     navigate(hit.path)
@@ -69,9 +127,9 @@ export function GlobalSearchDialog({ onClose }: { onClose: () => void }) {
     } else if (event.key === 'ArrowUp') {
       event.preventDefault()
       setActive((current) => Math.max(current - 1, 0))
-    } else if (event.key === 'Enter' && event.target === inputRef.current && hits[active]) {
+    } else if (event.key === 'Enter' && event.target === inputRef.current && hits[activeIndex]) {
       event.preventDefault()
-      openHit(hits[active])
+      openHit(hits[activeIndex])
     } else if (event.key === 'Tab') {
       const focusable = dialogRef.current?.querySelectorAll<HTMLElement>('input, button')
       if (focusable?.length) {
@@ -83,20 +141,23 @@ export function GlobalSearchDialog({ onClose }: { onClose: () => void }) {
     }
   }
 
+  // Knowledge results arrive late; keep the highlight on a real row.
+  const activeIndex = Math.min(active, Math.max(0, hits.length - 1))
+
   return (
     <div className="sai-search__backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose() }}>
       <div ref={dialogRef} className="sai-search" role="dialog" aria-modal="true" aria-label={t('search.title')} onKeyDown={onKeyDown}>
         <div className="sai-search__top">
           <span aria-hidden="true">⌕</span>
-          <input ref={inputRef} type="search" value={query} onChange={(event) => { setQuery(event.target.value); setActive(0) }} placeholder={t('search.placeholder')} aria-label={t('search.title')} role="combobox" aria-autocomplete="list" aria-expanded={hits.length > 0} aria-controls="sai-search-results" aria-activedescendant={hits[active] ? `sai-search-hit-${active}` : undefined} />
+          <input ref={inputRef} type="search" value={query} onChange={(event) => { setQuery(event.target.value); setActive(0) }} placeholder={t('search.placeholderAll')} aria-label={t('search.title')} role="combobox" aria-autocomplete="list" aria-expanded={hits.length > 0} aria-controls="sai-search-results" aria-activedescendant={hits[activeIndex] ? `sai-search-hit-${activeIndex}` : undefined} />
           <button type="button" onClick={onClose} aria-label={t('actions.close')}>Esc</button>
         </div>
-        <p className="sai-search__hint">{t('search.scope')}</p>
+        <p className="sai-search__hint">{t('search.scopeAll')}</p>
         <ul id="sai-search-results" className="sai-search__results" role="listbox">
           {hits.length ? hits.map((hit, index) => (
-            <li key={hit.key} id={`sai-search-hit-${index}`} role="option" aria-selected={index === active}>
-              <button type="button" className={index === active ? 'is-active' : ''} onMouseEnter={() => setActive(index)} onClick={() => openHit(hit)}>
-                <span className="sai-search__kind">{t(`search.${hit.kind}`)}</span>
+            <li key={hit.key} id={`sai-search-hit-${index}`} role="option" aria-selected={index === activeIndex}>
+              {hit.kind !== hits[index - 1]?.kind && <span className="sai-search__group" aria-hidden="true">{kindLabel(hit.kind)}</span>}
+              <button type="button" className={index === activeIndex ? 'is-active' : ''} onMouseEnter={() => setActive(index)} onClick={() => openHit(hit)} aria-label={`${kindLabel(hit.kind)} · ${hit.label}`}>
                 <span>{hit.label}</span>
               </button>
             </li>

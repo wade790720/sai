@@ -193,14 +193,54 @@ def detect_research_instruction(text: str) -> bool:
     return bool(_ZH_CUE.match(bare) or _EN_CUE.match(bare))
 
 
-def research_trigger(request_text: str, metadata: dict[str, Any]) -> Optional[tuple[str, bool]]:
+# ADR-066: a question that needs current outside facts. Deliberately narrow: when
+# in doubt, normal chat wins. Only the person's own words count (code, `>` lines,
+# quoted spans — closed or not, single quotes too — and a pasted tail are removed,
+# the Read-Now R-001 rules). Then: an explicit lookup phrase counts alone; a word
+# that implies outside, changing facts counts only with a question mark or question
+# word, in a short single-line message. Generic words (今天 / 現在 / today) never count.
+_AUTO_LOOKUP = re.compile(r"上網查|上網搜尋|網路上查|查一下|\b(?:look (?:it|this|that) up|search (?:the web|online)|google it)\b",
+                          re.IGNORECASE)
+_AUTO_FACT = re.compile(r"最新|價格|股價|匯率|新聞|\b(?:latest|prices?|stock price|exchange rates?|news)\b", re.IGNORECASE)
+_QUESTION = re.compile(r"[?？]|嗎|呢|多少|什麼|幾|如何|怎麼|哪|^\s*(?:what|who|when|where|which|how|is|are|was|were|do|does|"
+                       r"did|can|could|will|has|have)\b", re.IGNORECASE)
+_CODE = re.compile(r"```.*?(?:```|\Z)|`[^`\n]*`|^(?: {4}|\t).*$", re.S | re.M)
+# a single quote opens only after a non-word character (What's / Bob's are apostrophes)
+_SINGLE_QUOTED = re.compile(r"(?<!\w)'[^'\n]*'(?!\w)|‘[^’]*’")
+_SINGLE_OPEN = re.compile(r"(?<!\w)'.*|‘.*", re.S)
+_SHORT = 80  # characters; a longer message is usually a task about text, not a lookup
+
+
+def detect_auto_search_cue(text: str) -> bool:
+    """Deterministic and conservative: when in doubt, normal chat wins. The model never decides."""
+    from sai.runtime.read_now import _own_text
+
+    raw = _CODE.sub(" ", text or "")
+    own, _, unclear = _own_text(raw)
+    if unclear:
+        return False
+    own = _SINGLE_OPEN.sub(" ", _SINGLE_QUOTED.sub(" ", own)).strip()
+    if not own:
+        return False
+    if _AUTO_LOOKUP.search(own):
+        return True
+    whole = (text or "").strip()
+    short = "\n" not in whole and len(whole) <= _SHORT
+    return bool(short and _AUTO_FACT.search(own) and _QUESTION.search(own))
+
+
+def research_trigger(request_text: str, metadata: dict[str, Any],
+                     standing: bool = False) -> Optional[tuple[str, bool]]:
     """(trigger_origin, ui_mode) or None. The UI flag is set by the server from
-    the request's top-level `research_mode` only; either entry point suffices."""
+    the request's top-level `research_mode` only; either entry point suffices.
+    `standing` = the caller verified an active standing consent AND available search."""
     ui = metadata.get("_research_mode") is True
     if detect_research_instruction(request_text):
         return "EXPLICIT_INSTRUCTION", ui
     if ui:
         return "UI_ONE_SHOT", True
+    if standing and detect_auto_search_cue(request_text):
+        return "AUTO_STANDING_CONSENT", False
     return None
 
 

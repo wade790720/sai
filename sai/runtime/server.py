@@ -13,7 +13,9 @@ import email.errors
 import json
 import os
 import re
+import sys
 import time
+from pathlib import Path
 from collections import Counter
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
@@ -34,7 +36,11 @@ from sai.models.route_health import RouteHealth
 from sai.models.routing import ModelRouter
 from sai.models.secrets import scrub_secrets
 from sai.cognition.candidates import RevisionConflict
+from sai.runtime.capture import EXTENSION_ORIGIN, MAX_TRANSCRIPT_BYTES, CaptureError
 from sai.runtime.core import SaiCore, research_summary
+from sai.runtime.excerpts import ExcerptError
+from sai.runtime.daily import DailyError
+from sai.runtime.skills import SkillError
 from sai.runtime.read_now import youtube_transcript_setting
 from sai.runtime.world_reset import WorldResetError
 from sai.runtime.knowledge_retriever import KnowledgeRetriever
@@ -83,6 +89,10 @@ def _raw_header_block_ok(request_line: bytes, lines: list[bytes]) -> bool:
 
 _HEADER_TOKEN = re.compile(r"[!#$%&'*+\-.^_`|~0-9A-Za-z]+")  # RFC 9110 field-name token
 _BOUND_PORT: Optional[int] = None
+#: ADR-069: True in a `--sandbox` process (demo provider, workspace.sandbox, no keys).
+_SANDBOX = False
+_SANDBOX_LAUNCHER: Optional[Any] = None  # the person's runtime only; built on first use
+_SANDBOX_NONCE = ""  # a sandbox process: the launcher's secret, proves this listener is its child
 
 
 def _active_workspace_id() -> str:
@@ -123,17 +133,23 @@ def _build_core(prefer_mock: bool) -> SaiCore:
     post-key-save rebuild used to each carry a copy, and the copies drifted:
     provider settings were wired into one and not the other."""
     pub = get_default_publisher(persist=True)
-    return SaiCore(
+    if _SANDBOX:
+        from sai.sandbox.provider import demo_router
+
+        router, prefer_mock = demo_router(), True  # ADR-069: scripted replies, no model call
+    else:
         # The live runtime is the one router that reads and writes the
         # person's provider settings and usage ledger; every other router
         # (tests, CLI) keeps them in memory.
-        router=ModelRouter(
+        router = ModelRouter(
             settings=provider_settings.ProviderSettingsStore(provider_settings.default_path()),
             usage=usage.UsageLedger(usage.default_path()),
             # RUNTIME-SETTINGS-MODELS-002: what each model last did survives a
             # restart, so the model picker can say which ones work.
             health=RouteHealth(path=provider_settings.default_path().with_name("route_health.json")),
-        ),
+        )
+    return SaiCore(
+        router=router,
         prefer_mock=prefer_mock,
         development_mode=True,
         events=pub,
@@ -162,6 +178,10 @@ def _build_core(prefer_mock: bool) -> SaiCore:
         # RUNTIME-CHAT-003A: data/attachments/ (gitignored).
         persist_attachments=True,
         persist_research=True,
+        persist_excerpts=True,
+        persist_capture=True,
+        persist_daily=True,
+        persist_skills=True,
         workspace_id=_active_workspace_id(),
     )
 
@@ -323,13 +343,30 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
         # allowed local UI origin. A request with no Origin header (curl,
         # server-to-server) is unaffected either way; CORS is enforced by
         # browsers, not by this server refusing the request itself.
-        if origin in _ALLOWED_ORIGINS:
+        # M5: the paired extension only on /v1/capture/*, only after the capture check passed.
+        capture_ok = self.__dict__.pop("_capture_cors", False)
+        if origin in _ALLOWED_ORIGINS or (origin and self._capture_cors_ok(origin, capture_ok)):
             self.send_header("Access-Control-Allow-Origin", origin)
             self.send_header("Vary", "Origin")
-        self.send_header("Access-Control-Allow-Methods", "GET, POST, PATCH, DELETE, OPTIONS")
+        self.send_header("Access-Control-Allow-Methods", "GET, POST, PUT, PATCH, DELETE, OPTIONS")
         # X-Sai-Filename: the upload's display name (RUNTIME-CHAT-003A). Being
         # a non-safelisted header, it also forces a CORS preflight.
-        self.send_header("Access-Control-Allow-Headers", "Content-Type, X-Sai-Filename")
+        self.send_header("Access-Control-Allow-Headers", "Content-Type, X-Sai-Filename, X-Sai-Capture-Token")
+
+    def _capture_cors_ok(self, origin: str, capture_ok: bool) -> bool:
+        """A preflight has no token: it may pass for the paired origin (or, for
+        pair/complete, any well-formed extension origin). A real response
+        passes only when the capture route set the flag."""
+        path = urlparse(self.path).path
+        if not path.startswith("/v1/capture/"):
+            return False
+        if self.command != "OPTIONS":
+            return capture_ok
+        if path == "/v1/capture/pair/complete":
+            return bool(EXTENSION_ORIGIN.fullmatch(origin))
+        core = get_core()
+        pair = core.capture.pairing(core.workspace_id)
+        return pair is not None and origin == pair["extension_origin"]
 
     def log_error(self, format: str, *args: Any) -> None:  # noqa: A003
         return
@@ -592,11 +629,13 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
     def _mark_body_consumed(self) -> None:
         self._body_fully_consumed = True
 
-    def _json(self, code: int, payload: dict[str, Any]) -> None:
+    def _json(self, code: int, payload: dict[str, Any], *, scrub: bool = True) -> None:
         # SEC-SOURCE-PATH-001: the one outward boundary — any url/uri that is
         # not an http(s) link (a local path, file:, javascript:…) leaves as null,
         # including records stored before the catalog stopped carrying paths.
-        body = json.dumps(outward(scrub_secrets(payload)), ensure_ascii=False, default=str).encode("utf-8")
+        # scrub=False only for the one response that hands out a capture token (M5).
+        body = json.dumps(outward(scrub_secrets(payload) if scrub else payload), ensure_ascii=False,
+                          default=str).encode("utf-8")
         try:
             self.send_response(code)
             self.send_header("Content-Type", "application/json; charset=utf-8")
@@ -618,8 +657,12 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
     _BODY_REQUIRED = frozenset(
         {"/v1/chat", "/chat", "/v1/knowledge/import", "/knowledge/import", "/v1/context", "/context",
          "/v1/providers/keys", "/providers/keys", "/v1/settings/read-now", "/v1/research/cancel",
-         "/v1/settings/research-search"}
+         "/v1/settings/research-search", "/v1/highlights", "/v1/highlights/suggest",
+         "/v1/capture/pair/complete", "/v1/capture/highlight", "/v1/capture/transcript",
+         "/v1/skills", "/v1/skills/import", "/v1/skills/draft"}
     )
+    #: ADR-068: a 2 MB skill package arrives base64-encoded inside JSON.
+    _SKILL_IMPORT_BODY_BYTES = 3 * 1024 * 1024
     _SMALL_BODY = frozenset({"/v1/knowledge/import", "/knowledge/import"})
 
     def _read_json(self, path: str) -> Optional[dict[str, Any]]:
@@ -630,7 +673,10 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
                 self.rfile,
                 self.headers,
                 self.connection,
-                max_bytes=limits.import_body_bytes if path in self._SMALL_BODY else limits.json_body_bytes,
+                max_bytes=(limits.import_body_bytes if path in self._SMALL_BODY
+                           else MAX_TRANSCRIPT_BYTES if path == "/v1/capture/transcript"
+                           else self._SKILL_IMPORT_BODY_BYTES if path == "/v1/skills/import"
+                           else limits.json_body_bytes),
                 deadline_s=limits.body_read_timeout_s,
                 required=path in self._BODY_REQUIRED,
             )
@@ -730,6 +776,90 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
             return
         self._json(201, {"ok": True, "attachment": core.attachments.receipt(rec)})
 
+    def _excerpt_write(self, code: int, fn: Any) -> None:
+        """SAI-V4-PRODUCTION-M2: one error mapping for every highlight write."""
+        core = get_core()
+        try:
+            exc = fn()
+        except RevisionConflict as err:
+            self._json(409, {"ok": False, "error": "revision_conflict", "current_revision": err.current_revision})
+            return
+        except ExcerptError as err:
+            self._json(err.status, {"ok": False, "error": err.code})
+            return
+        except PersistenceError as err:
+            self._json(500, {"ok": False, "error": str(err), "durable": False})
+            return
+        self._json(code, {"ok": True, "excerpt": core.excerpt_view(exc)})
+
+    def _daily(self, code: int, fn: Any) -> None:
+        """SAI-V4-PRODUCTION-M4: one error mapping for every Daily Sync route."""
+        try:
+            result = fn()
+        except RevisionConflict as err:
+            self._json(409, {"ok": False, "error": "revision_conflict", "current_revision": err.current_revision})
+            return
+        except DailyError as err:
+            self._json(err.status, {"ok": False, "error": err.code})
+            return
+        except PersistenceError as err:
+            self._json(500, {"ok": False, "error": str(err), "durable": False})
+            return
+        self._json(code, {"ok": True, **result})
+
+    def _skill(self, code: int, fn: Any) -> None:
+        """SAI-V4-PRODUCTION-M6b: one error mapping for every Skill route."""
+        try:
+            result = fn()
+        except SkillError as err:
+            self._json(err.status, {"ok": False, "error": err.code})
+            return
+        except PersistenceError as err:
+            self._json(500, {"ok": False, "error": str(err), "durable": False})
+            return
+        self._json(code, {"ok": True, **result})
+
+    def _skill_get(self, core: Any, path: str) -> None:
+        """GET /v1/skills/{id}[/export|/trial]."""
+        rest = path[len("/v1/skills/"):]
+        skill_id, _, action = rest.partition("/")
+        if action == "export":
+            try:
+                sk = core.skills.get(skill_id, core.workspace_id)
+                from sai.runtime.skills import export_zip
+
+                body = export_zip(sk.name, core.skills.files(skill_id, core.workspace_id))
+            except SkillError as err:
+                self._json(err.status, {"ok": False, "error": err.code})
+                return
+            self.send_response(200)
+            self.send_header("Content-Type", "application/zip")
+            self.send_header("Content-Disposition", f'attachment; filename="{sk.name}.zip"')
+            self.send_header("X-Content-Type-Options", "nosniff")
+            self.send_header("Cache-Control", "private, no-store")
+            self._cors()
+            self.send_header("Content-Length", str(len(body)))
+            self._send_connection_header()
+            self.end_headers()
+            self.wfile.write(body)
+            self._finish_response_lifecycle()
+            return
+        if action == "trial":
+            self._skill(200, lambda: {"skill_id": skill_id, "cases": core.skill_trial(skill_id)})
+            return
+        if action:
+            self._json(404, {"ok": False, "error": "not_found"})
+            return
+        self._skill(200, lambda: {"skill": core.skills.get(skill_id, core.workspace_id).view()})
+
+    @staticmethod
+    def _bounded_int(qs: dict[str, list[str]], name: str, default: int, low: int, high: int) -> Optional[int]:
+        raw = (qs.get(name) or [str(default)])[0]
+        sign, digits = (-1, raw[1:]) if raw.startswith("-") else (1, raw)
+        if not (digits.isascii() and digits.isdecimal()) or not low <= sign * int(digits) <= high:
+            return None
+        return sign * int(digits)
+
     def _reject_body(self, exc: "http_input.BodyError") -> None:
         # Any body-reader failure that left unread bytes (or never started a
         # declared body) must close — keep-alive is decided centrally.
@@ -743,6 +873,45 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
     # "simple request", so any site the user visited could silently rewrite
     # Personal Context. This is not auth; it is an origin boundary.
     _SIMPLE_CONTENT_TYPES = ("text/plain", "application/x-www-form-urlencoded", "multipart/form-data")
+
+    def _sandbox_route(self, method: str, path: str) -> None:
+        """ADR-069: the person's runtime starts, resets and stops the sandbox
+        process. Writes only from the Sai UI origin (explicit person action)."""
+        global _SANDBOX_LAUNCHER
+        from sai.sandbox.launcher import SandboxError, SandboxLauncher
+
+        action = path[len("/v1/sandbox/"):]
+        if _SANDBOX and (method, action) == ("GET", "identity"):
+            from sai.sandbox import CHALLENGE, WORKSPACE_ID, identity_proof, instance_id
+
+            # Never the nonce: only HMAC(nonce, challenge), so an answer cannot be replayed by another listener.
+            challenge = (parse_qs(urlparse(self.path).query).get("challenge") or [None])[0]
+            if challenge is not None and not CHALLENGE.fullmatch(challenge):
+                self._json(400, {"ok": False, "error": "invalid_challenge"})
+                return
+            body = {"ok": True, "sandbox": True, "workspace_id": WORKSPACE_ID, "pid": os.getpid(),
+                    "instance_id": instance_id(_SANDBOX_NONCE)}
+            if challenge is not None:
+                body["proof"] = identity_proof(_SANDBOX_NONCE, challenge)
+            self._json(200, body)
+            return
+        if _SANDBOX or (method, action) not in {("GET", "status"), ("POST", "start"), ("POST", "reset"),
+                                                ("POST", "stop")}:
+            self._json(404, {"ok": False, "error": "not_found"})
+            return
+        if method == "POST" and self.headers.get("Origin") not in _ALLOWED_ORIGINS:
+            self._json(403, {"ok": False, "error": "forbidden_origin"})
+            return
+        if _SANDBOX_LAUNCHER is None:
+            from sai.paths import get_sai_root
+
+            _SANDBOX_LAUNCHER = SandboxLauncher(get_sai_root())
+        try:
+            self._json(200, {"ok": True, **getattr(_SANDBOX_LAUNCHER, action)()})
+        except SandboxError as err:
+            self._json(err.status, {"ok": False, "error": err.code})
+        except OSError:
+            self._json(500, {"ok": False, "error": f"sandbox_{action}_failed"})
 
     def _reject_untrusted_mutation(self) -> bool:
         """True (and the response already sent) when this write must not run."""
@@ -761,6 +930,133 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
             return True
         return False
 
+    def _capture_route(self, method: str, path: str) -> None:
+        """SAI-V4-PRODUCTION-M5 (ADR-067): every /v1/capture/* request.
+        Extension routes need X-Sai-Capture-Token plus the paired Origin;
+        Settings routes need an allowed UI origin. The token opens nothing else."""
+        core = get_core()
+        store, ws = core.capture, core.workspace_id
+        origin, token = self.headers.get("Origin"), self.headers.get("X-Sai-Capture-Token")
+        content_type = (self.headers.get("Content-Type") or "").split(";")[0].strip().lower()
+        if method != "GET" and content_type in self._SIMPLE_CONTENT_TYPES:
+            self._json(403, {"ok": False, "error": "unsupported_content_type"})
+            return
+
+        if path == "/v1/capture/hello" and method == "GET":
+            # No token goes out here: the runtime proves it holds this pairing before the extension sends one.
+            challenge = (parse_qs(urlparse(self.path).query).get("challenge") or [None])[0]
+            if not (origin and EXTENSION_ORIGIN.fullmatch(origin)):
+                self._json(403, {"ok": False, "error": "forbidden_origin"})
+                return
+            try:
+                proof = store.hello_proof(ws, origin, challenge)
+            except CaptureError as err:
+                self._json(err.status, {"ok": False, "error": err.code})
+                return
+            if proof is None:
+                self._json(401, {"ok": False, "error": "not_paired"})
+                return
+            self._capture_cors = True
+            self._json(200, {"ok": True, "proof": proof})
+            return
+
+        if path == "/v1/capture/pair/complete" and method == "POST":
+            if not (origin and EXTENSION_ORIGIN.fullmatch(origin)):
+                self._json(403, {"ok": False, "error": "forbidden_origin"})
+                return
+            data = self._read_json(path)
+            if data is None:
+                return
+            self._capture_cors = True  # read by the next _json -> _cors
+            if data.get("extension_origin") != origin:
+                self._json(403, {"ok": False, "error": "origin_mismatch"})
+                return
+            try:
+                new_token = store.complete(ws, data.get("code"), origin)
+            except CaptureError as err:
+                self._json(err.status, {"ok": False, "error": err.code})
+                return
+            except PersistenceError as err:
+                self._json(500, {"ok": False, "error": str(err), "durable": False})
+                return
+            self._json(201, {"ok": True, "token": new_token, "workspace_label": ws}, scrub=False)
+            return
+
+        if path in ("/v1/capture/highlight", "/v1/capture/transcript") or (
+                path == "/v1/capture/status" and token is not None):
+            refused = store.check(ws, token, origin)
+            if refused is not None:
+                self._json(refused[0], {"ok": False, "error": refused[1]})
+                return
+            if path == "/v1/capture/status" and method == "GET":
+                self._capture_cors = True
+                self._json(200, {"ok": True, "paired": True, "workspace_label": ws})
+                return
+            if method != "POST" or path == "/v1/capture/status":
+                self._json(404, {"ok": False, "error": "not_found"})
+                return
+            data = self._read_json(path)
+            if data is None:
+                return
+            self._capture_cors = True
+            if path == "/v1/capture/highlight":
+                self._excerpt_write(201, lambda: core.create_excerpt(data, via_capture=True))
+                return
+            try:
+                rec = store.save_transcript(ws, data)
+            except CaptureError as err:
+                self._json(err.status, {"ok": False, "error": err.code})
+                return
+            except PersistenceError as err:
+                self._json(500, {"ok": False, "error": str(err), "durable": False})
+                return
+            self._json(201, {"ok": True, "transcript": {
+                "video_id": rec["video_id"], "lines": len(rec["lines"]), "authority": rec["authority"],
+                "received_at": rec["received_at"]}})
+            return
+
+        if origin not in _ALLOWED_ORIGINS:
+            self._json(403, {"ok": False, "error": "forbidden_origin"})
+            return
+        if path == "/v1/capture/pair" and method == "POST":
+            if self._read_json(path) is None:
+                return
+            self._json(201, {"ok": True, **store.new_code(ws)})
+            return
+        if path == "/v1/capture/pair" and method == "DELETE":
+            try:
+                revoked = store.revoke(ws)
+            except PersistenceError as err:
+                self._json(500, {"ok": False, "error": str(err), "durable": False})
+                return
+            self._json(200, {"ok": True, "revoked": revoked})
+            return
+        if path == "/v1/capture/status" and method == "GET":
+            pair = store.pairing(ws)
+            extra = {"extension_origin": pair["extension_origin"], "paired_at": pair["created_at"]} if pair else {}
+            self._json(200, {"ok": True, "paired": pair is not None, **extra})
+            return
+        if path.startswith("/v1/capture/transcripts/") and method in ("GET", "DELETE"):
+            video_id = path[len("/v1/capture/transcripts/"):]
+            if method == "GET":
+                rec = store.transcript(ws, video_id)
+                if rec is None:
+                    self._json(404, {"ok": False, "error": "not_found"})
+                else:
+                    self._json(200, {"ok": True, "transcript": rec})
+                return
+            try:
+                gone = store.delete_transcript(ws, video_id)
+            except PersistenceError as err:
+                self._json(500, {"ok": False, "error": str(err), "durable": False})
+                return
+            if gone:
+                self._json(200, {"ok": True, "deleted": video_id})
+            else:
+                self._json(404, {"ok": False, "error": "not_found"})
+            return
+        self._json(404, {"ok": False, "error": "not_found"})
+
     def do_OPTIONS(self) -> None:  # noqa: N802
         self.send_response(204)
         self._cors()
@@ -771,7 +1067,17 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
     def do_GET(self) -> None:  # noqa: N802
         parsed = urlparse(self.path)
         path = parsed.path
+        if path.startswith("/v1/capture/"):
+            self._capture_route("GET", path)
+            return
+        if (self.headers.get("Origin") or "").startswith("chrome-extension://"):
+            # M5: an extension reads only /v1/capture/*, never the person's other data.
+            self._json(403, {"ok": False, "error": "forbidden_origin"})
+            return
         qs = parse_qs(parsed.query)
+        if path.startswith("/v1/sandbox/"):
+            self._sandbox_route("GET", path)
+            return
         core = get_core()
 
         if path.startswith("/v1/attachments/") and path.endswith("/preview"):
@@ -1159,10 +1465,75 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
                         "galaxies": [g.model_dump(mode="json") for g in universe.galaxies],
                     },
                     "growth_enabled": core.growth.enabled,
+                    "growth": {"enabled": core.growth.enabled,
+                               "conversation_enabled": core.growth.conversation_enabled},
                     "totals": core.growth.totals(),
                     "candidates": core.growth.list_knowledge_nodes(limit=200),
                 },
             )
+            return
+
+        if path == "/v1/memory":
+            kind = (qs.get("kind") or [None])[0]
+            limit = self._bounded_int(qs, "limit", 50, 1, 200)
+            if kind is not None and kind not in ("CASE", "PATTERN", "PROCEDURE"):
+                self._json(400, {"ok": False, "error": "invalid_kind"})
+                return
+            if limit is None:
+                self._json(400, {"ok": False, "error": "invalid_limit"})
+                return
+            items = core.memory_list(kind=kind, status=(qs.get("status") or [None])[0], limit=limit)
+            self._json(200, {"ok": True, "count": len(items), "items": items})
+            return
+
+        if path == "/v1/metrics/north-star":
+            self._json(200, {"ok": True, **core.north_star()})
+            return
+
+        if path == "/v1/skills":
+            rows = core.skills.list(core.workspace_id)
+            self._json(200, {"ok": True, "count": len(rows), "skills": [s.summary() for s in rows]})
+            return
+
+        if path.startswith("/v1/skills/"):
+            self._skill_get(core, path)
+            return
+
+        if path == "/v1/daily/reviews":
+            limit = self._bounded_int(qs, "limit", 30, 1, 400)
+            if limit is None:
+                self._json(400, {"ok": False, "error": "invalid_limit"})
+                return
+            rows = core.daily.list_reviews(core.workspace_id, limit)
+            self._json(200, {"ok": True, "count": len(rows), "reviews": [r.to_dict() for r in rows]})
+            return
+
+        if path == "/v1/daily/sources":
+            self._daily(200, core.daily_sources)
+            return
+
+        if path.startswith("/v1/daily/") and path.count("/") == 3:
+            self._daily(200, lambda: core.daily_view(path[len("/v1/daily/"):]))
+            return
+
+        if path == "/v1/activity/year":
+            days = self._bounded_int(qs, "days", 371, 1, 400)
+            offset = self._bounded_int(qs, "tz_offset_minutes", 0, -840, 840)
+            if days is None or offset is None:
+                self._json(400, {"ok": False, "error": "invalid_days" if days is None else "invalid_tz_offset"})
+                return
+            self._json(200, {"ok": True, "days": core.activity_year(days, offset)})
+            return
+
+        if path == "/v1/highlights":
+            raw = (qs.get("limit") or ["100"])[0]
+            if not (raw.isascii() and raw.isdecimal()) or not 1 <= int(raw) <= 500:
+                self._json(400, {"ok": False, "error": "invalid_limit"})
+                return
+            rows = core.excerpts.list(workspace_id=core.workspace_id, thread_id=(qs.get("thread_id") or [None])[0],
+                                      concept_ref=(qs.get("concept_ref") or [None])[0], limit=int(raw))
+            labels = core.growth.known_concepts()
+            self._json(200, {"ok": True, "count": len(rows), "items": [core.excerpt_view(e, labels) for e in rows]})
             return
 
         if path in ("/v1/growth", "/growth"):
@@ -1172,6 +1543,7 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
                 {
                     "ok": True,
                     "enabled": core.growth.enabled,
+                    "conversation_enabled": core.growth.conversation_enabled,
                     "totals": core.growth.totals(),
                     "events": core.growth.recent_events(limit=limit),
                 },
@@ -1263,16 +1635,64 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
         self._json(404, {"ok": False, "error": "not_found"})
 
     def do_POST(self) -> None:  # noqa: N802
+        path = urlparse(self.path).path
+        if path.startswith("/v1/capture/"):
+            self._capture_route("POST", path)
+            return
         if self._reject_untrusted_mutation():
             return
-        path = urlparse(self.path).path
         if path in ("/v1/attachments", "/attachments"):
             self._upload_attachment()
             return
         data = self._read_json(path)
         if data is None:
             return
+        if path.startswith("/v1/sandbox/"):
+            self._sandbox_route("POST", path)
+            return
         core = get_core()
+
+        if path == "/v1/highlights/suggest":
+            try:
+                self._json(200, {"ok": True, **core.suggest_excerpt(data)})
+            except ExcerptError as err:
+                self._json(err.status, {"ok": False, "error": err.code})
+            return
+
+        if path == "/v1/highlights":
+            self._excerpt_write(201, lambda: core.create_excerpt(data))
+            return
+
+        if path.startswith("/v1/daily/") and path.endswith("/review/case") and path.count("/") == 5:
+            self._daily(200, lambda: core.daily_review_case(path[len("/v1/daily/"):-len("/review/case")]))
+            return
+
+        if path == "/v1/skills/import":
+            self._skill(201, lambda: {"skill": core.skill_import(data).view()})
+            return
+
+        if path == "/v1/skills/draft":
+            self._skill(200, lambda: core.skill_draft(data.get("pattern_id")))
+            return
+
+        if path == "/v1/skills":
+            self._skill(201, lambda: {"skill": core.skill_create(data).view()})
+            return
+
+        if path.startswith("/v1/skills/") and path.endswith("/install") and path.count("/") == 4:
+            skill_id = path[len("/v1/skills/"):-len("/install")]
+            self._skill(200, lambda: {"skill": core.skills.set_status(
+                skill_id, core.workspace_id, "ENABLED", install=True).view()})
+            return
+
+        if path.startswith("/v1/daily/") and path.count("/") == 4:
+            day, action = path[len("/v1/daily/"):].split("/")
+            if action == "draft":
+                self._daily(200, lambda: core.daily_draft(day))
+                return
+            if action == "review":
+                self._daily(200, lambda: core.save_daily_review(day, data))
+                return
 
         if path == "/v1/runtime/shutdown":
             # Settings' restart button: this process ends, the dev server
@@ -1530,6 +1950,15 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
         if path == "/v1/settings/research-search":
             # LIVING-004C: Workspace permission only (bool). Search also needs config,
             # a server-side key and a per-run consent; this never touches credentials.
+            # ADR-066: {standing_consent: true|false} is the person's standing receipt.
+            if "standing_consent" in data and "workspace_allowed" not in data:
+                why, view = core.set_standing_consent(data.get("standing_consent"))
+                if why is not None:
+                    status = 400 if why == "STANDING_CONSENT_NOT_BOOLEAN" else 409
+                    self._json(status, {"ok": False, "error": why, **view})
+                    return
+                self._json(200, {"ok": True, **view})
+                return
             try:
                 core.router.settings.update_research_search(workspace_id=core.workspace_id,
                                                             allowed=data.get("workspace_allowed"))
@@ -1858,6 +2287,10 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
             self._json(200, {"ok": True, "job": requeued.to_summary_dict()})
             return
 
+        if path in ("/v1/providers/keys", "/providers/keys") and _SANDBOX:
+            self._json(403, {"ok": False, "error": "sandbox_has_no_provider_keys"})
+            return
+
         if path in ("/v1/providers/keys", "/providers/keys"):
             # Accept { openai, anthropic, kimi, groq } or env-name keys
             result = save_keys({str(k): str(v) for k, v in data.items() if v is not None})
@@ -1884,6 +2317,24 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
         if data is None:
             return
         core = get_core()
+
+        if path.startswith("/v1/highlights/"):
+            self._excerpt_write(200, lambda: core.update_excerpt(path[len("/v1/highlights/"):], data))
+            return
+
+        if path.startswith("/v1/skills/") and path.count("/") == 3:
+            enabled = data.get("enabled")
+            if not isinstance(enabled, bool):
+                self._json(400, {"ok": False, "error": "enabled_must_be_boolean"})
+                return
+            self._skill(200, lambda: {"skill": core.skills.set_status(
+                path[len("/v1/skills/"):], core.workspace_id, "ENABLED" if enabled else "DISABLED").view()})
+            return
+
+        parts = path.split("/")  # /v1/daily/{date}/items/{item_id}
+        if path.startswith("/v1/daily/") and len(parts) == 6 and parts[4] == "items":
+            self._daily(200, lambda: core.set_daily_item_done(parts[3], parts[5], data))
+            return
 
         if path.startswith("/v1/context/") or path.startswith("/context/"):
             prefix = "/v1/context/" if path.startswith("/v1/context/") else "/context/"
@@ -2011,11 +2462,41 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
 
         self._json(404, {"ok": False, "error": "not_found"})
 
-    def do_DELETE(self) -> None:  # noqa: N802
+    def do_PUT(self) -> None:  # noqa: N802
+        path = urlparse(self.path).path
+        if not (path.startswith("/v1/daily/") and path.count("/") == 3):
+            # Only the Daily Sync plan takes PUT; anywhere else stays the stdlib 501, body unread, connection closed.
+            self.send_error(501, f"Unsupported method ({self.command!r})")
+            return
         if self._reject_untrusted_mutation():
             return
-        path = urlparse(self.path).path
+        data = self._read_json(path)
+        if data is None:
+            return
         core = get_core()
+        self._daily(200, lambda: core.save_daily_plan(path[len("/v1/daily/"):], data))
+
+    def do_DELETE(self) -> None:  # noqa: N802
+        parsed = urlparse(self.path)
+        path = parsed.path
+        if path.startswith("/v1/capture/"):
+            self._capture_route("DELETE", path)
+            return
+        if self._reject_untrusted_mutation():
+            return
+        core = get_core()
+
+        if path.startswith("/v1/highlights/"):
+            raw = (parse_qs(parsed.query).get("expected_revision") or [""])[0]
+            self._excerpt_write(200, lambda: core.excerpts.delete(
+                path[len("/v1/highlights/"):], workspace_id=core.workspace_id,
+                expected_revision=int(raw) if raw.isascii() and raw.isdecimal() else None))
+            return
+
+        if path.startswith("/v1/skills/") and path.count("/") == 3:
+            self._skill(200, lambda: {"skill": core.skills.set_status(
+                path[len("/v1/skills/"):], core.workspace_id, "DELETED").summary()})
+            return
 
         if path.startswith("/v1/attachments/"):
             try:
@@ -2086,17 +2567,36 @@ def _grow_from_activated_bundle(core: Any, run_id: str, bundle: Any) -> dict[str
         return {"ok": False, "ran": False, "error": f"{type(exc).__name__}: {exc}"}
 
 
+class _ExclusiveHTTPServer(ThreadingHTTPServer):
+    """On Windows, SO_REUSEADDR lets a second process bind the same port and take requests;
+    SO_EXCLUSIVEADDRUSE refuses that. POSIX keeps the usual reuse (TIME_WAIT only)."""
+
+    allow_reuse_address = sys.platform != "win32"
+
+    def server_bind(self) -> None:
+        if sys.platform == "win32":
+            import socket
+
+            self.socket.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)
+        super().server_bind()
+
+
 def serve(host: str = "127.0.0.1", port: int = 8787, *, prefer_mock: bool = False) -> None:
     global _CORE, _BOUND_PORT
     _BOUND_PORT = port
     _CORE = _build_core(prefer_mock)
+    if _SANDBOX:
+        from sai.paths import get_sai_root
+        from sai.sandbox.seed import ensure_seeded
+
+        ensure_seeded(_CORE, get_sai_root())  # before the first request is served
     # WORLD-001E.2: runs the crash-recovery pass (any job left RUNNING by a
     # previous process becomes PENDING again) before this process accepts
     # its first request, then starts polling. See get_core()'s matching
     # comment — this is the OTHER core-construction path (serve() builds
     # _CORE directly rather than through get_core()).
     _CORE.cognition_worker.start()
-    httpd = ThreadingHTTPServer((host, port), SaiRuntimeHandler)
+    httpd = _ExclusiveHTTPServer((host, port), SaiRuntimeHandler)
     print(f"Sai Core runtime listening on http://{host}:{port}")
     print(f"prefer_mock={prefer_mock}  (set provider via POST /v1/chat body)")
     print(
@@ -2117,7 +2617,12 @@ def serve(host: str = "127.0.0.1", port: int = 8787, *, prefer_mock: bool = Fals
         "GET /v1/world/graph  POST /v1/world/placements  PATCH /v1/world/placements/{id}  "
         "POST /v1/world/reset/preview  POST /v1/world/reset  POST /v1/world/reset/restore  "
         "GET /v1/world/reset/snapshots  "
-        "GET /v1/cognition/jobs  GET /v1/cognition/jobs/{id}  POST /v1/cognition/jobs/{id}/retry"
+        "GET /v1/cognition/jobs  GET /v1/cognition/jobs/{id}  POST /v1/cognition/jobs/{id}/retry  "
+        "GET|PUT /v1/daily/{date}  GET /v1/daily/sources  POST /v1/daily/{date}/draft|review  "
+        "PATCH /v1/daily/{date}/items/{id}  GET /v1/daily/reviews  GET /v1/activity/year  "
+        "POST /v1/daily/{date}/review/case  GET /v1/memory  GET /v1/metrics/north-star  "
+        "GET /v1/skills[/{id}[/export|/trial]]  POST /v1/skills[/import|/draft|/{id}/install]  "
+        "PATCH|DELETE /v1/skills/{id}"
     )
     try:
         httpd.serve_forever()
@@ -2129,10 +2634,41 @@ def serve(host: str = "127.0.0.1", port: int = 8787, *, prefer_mock: bool = Fals
         httpd.server_close()
 
 
+def _enter_sandbox_mode() -> None:
+    """ADR-069: before any store is opened. Refuses a root that is or holds
+    the person's data, drops every key, cuts network egress."""
+    global _SANDBOX, _SANDBOX_NONCE
+    from sai.models import secrets
+    from sai.sandbox import WORKSPACE_ID, assert_sandbox_root, install_egress_guard, scrub_env
+    from sai.sandbox.seed import prepare_root
+
+    root = assert_sandbox_root(os.environ.get("SAI_ROOT"))
+    _SANDBOX_NONCE = os.environ.pop("SAI_SANDBOX_NONCE", "")
+    for name in set(os.environ) - set(scrub_env(os.environ)):
+        del os.environ[name]
+    os.environ["SAI_WORKSPACE_ID"] = WORKSPACE_ID
+    os.environ["SAI_PREFER_MOCK"] = "1"
+    secrets.reset_dotenv_cache_for_tests()
+    install_egress_guard()
+    prepare_root(Path(root))
+    if os.environ.get("SAI_SANDBOX_PARENT_PID", "").isdigit():
+        import threading
+
+        from sai.sandbox import wait_for_process_exit
+
+        # Not a stdin-pipe watch: on Windows a pending stdin read blocks every subprocess call (git) in this process.
+        parent = int(os.environ["SAI_SANDBOX_PARENT_PID"])
+        threading.Thread(target=lambda: (wait_for_process_exit(parent), os._exit(0)), daemon=True).start()
+    _SANDBOX = True
+
+
 def main(argv: list[str] | None = None) -> int:
     from sai.paths import assert_isolated_root
 
-    assert_isolated_root()  # TEST-ISOLATION-002: before any store is opened
+    if "--sandbox" in (sys.argv[1:] if argv is None else argv):
+        _enter_sandbox_mode()  # replaces TEST-ISOLATION-002: the sandbox root lives under data/sandbox/
+    else:
+        assert_isolated_root()  # TEST-ISOLATION-002: before any store is opened
     parser = argparse.ArgumentParser(description="Sai Core local runtime HTTP seam")
     parser.add_argument("--host", default="127.0.0.1")
     parser.add_argument("--port", type=int, default=8787)
@@ -2146,6 +2682,8 @@ def main(argv: list[str] | None = None) -> int:
         action="store_true",
         help="Prefer cloud providers first (default behavior)",
     )
+    parser.add_argument("--sandbox", action="store_true",
+                        help="ADR-069: demo runtime (workspace.sandbox, scripted replies, no keys, no network)")
     args = parser.parse_args(argv)
     # Default: live providers; --mock forces mock preference
     prefer_mock = bool(args.mock) and not args.live_prefer

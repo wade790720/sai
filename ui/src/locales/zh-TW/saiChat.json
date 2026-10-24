@@ -1,0 +1,73 @@
+{
+  "untitled": "未命名對話",
+  "list": {
+    "label": "對話",
+    "new": "新對話",
+    "search": "搜尋對話",
+    "empty": "還沒有對話。你的對話會出現在這裡。",
+    "noMatch": "沒有符合的對話標題。",
+    "more": "「{{title}}」的更多動作",
+    "rename": "重新命名",
+    "delete": "刪除",
+    "deleteAsk": "要刪除這個對話嗎？",
+    "cancel": "取消",
+    "deleted": "已刪除對話",
+    "deletedKeepsHighlights_one": "已刪除對話。其中 {{count}} 個重點仍保留，標為「來源已刪」。",
+    "deletedKeepsHighlights_other": "已刪除對話。其中 {{count}} 個重點仍保留，標為「來源已刪」。"
+  },
+  "group": {
+    "today": "今天",
+    "yesterday": "昨天",
+    "week": "過去 7 天",
+    "month": "過去 30 天",
+    "older": "更早"
+  },
+  "main": {
+    "label": "對話內容",
+    "newTitle": "新對話",
+    "empty": "問任何問題，開始這段對話。",
+    "dropHint": "放開檔案即可附加"
+  },
+  "phase": {
+    "sending": "送出中…",
+    "understanding": "正在讀你的問題…",
+    "routing": "準備回答…",
+    "model": "思考中…",
+    "responding": "正在寫回覆…",
+    "failed": "這則回覆沒有完成。"
+  },
+  "unsent": {
+    "failed": "沒有送出。Sai 沒有接受這則訊息。",
+    "unknown": "尚未確認，不確定是否送達。",
+    "checking": "正在確認是否送達…",
+    "unanswered": "已送達，但還沒有回覆。",
+    "not_delivered": "沒有送達。",
+    "retry": "重試",
+    "check": "再確認一次"
+  },
+  "used": {
+    "notes_one": "用了你 {{count}} 個筆記",
+    "notes_other": "用了你 {{count}} 個筆記",
+    "web_one": "讀了 {{count}} 個網頁",
+    "web_other": "讀了 {{count}} 個網頁",
+    "webFailed_one": "{{count}} 個網頁打不開",
+    "webFailed_other": "{{count}} 個網頁打不開",
+    "couldNotOpen": "打不開",
+    "untitledNote": "未命名筆記",
+    "detail": "詳細",
+    "hideDetail": "收起詳細",
+    "highlights_one": "用了你 {{count}} 個重點",
+    "highlights_other": "用了你 {{count}} 個重點",
+    "skill_one": "用了技能：{{names}}",
+    "skill_other": "用了技能：{{names}}"
+  },
+  "error": {
+    "unreachable": "現在連不上 Sai。"
+  },
+  "feedback": {
+    "label": "這個回答有用嗎？",
+    "useful": "有用",
+    "notUseful": "沒用",
+    "error": "Sai 無法記下。請再試一次。"
+  }
+}

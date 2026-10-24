@@ -1,0 +1,141 @@
+{
+  "nav": {
+    "label": "Breadcrumb",
+    "dock": "Main navigation",
+    "home": "Home",
+    "knowledge": "Knowledge",
+    "chat": "Chat",
+    "profile": "Profile",
+    "search": "Search",
+    "settings": "Settings",
+    "growth": "Growth",
+    "video": "Video",
+    "skills": "Skills"
+  },
+  "common": {
+    "close": "Close"
+  },
+  "orbit": {
+    "label": "Parts of Sai",
+    "core": "Sai Core",
+    "coreHint": "Show or hide the View panel and Recent activity",
+    "part": "Part",
+    "partOfSai": "Part of Sai",
+    "empty": "Nothing here yet",
+    "clickOpen": "Click to open",
+    "clickExpand": "Click to expand",
+    "count_one": "{{count}} item",
+    "count_other": "{{count}} items",
+    "openKnowledge": "Open Knowledge",
+    "openChats": "Open chats",
+    "expand": "Expand",
+    "collapse": "Collapse",
+    "openGrowth": "Open Growth",
+    "openSkills": "Open Skills",
+    "pending_one": "{{count}} skill waiting for your review",
+    "pending_other": "{{count}} skills waiting for your review"
+  },
+  "parts": {
+    "knowledge": "Knowledge",
+    "sources": "Sources",
+    "memory": "Memory",
+    "experience": "Experience",
+    "projects": "Projects",
+    "skills": "Skills",
+    "chats": "Chats",
+    "highlights_one": "Your highlights · {{count}}",
+    "highlights_other": "Your highlights · {{count}}",
+    "reflections": "Review reflections",
+    "runOutcomes": "Reply outcomes",
+    "patterns": "Patterns",
+    "skillsOn": "On",
+    "skillsPending": "Waiting for review",
+    "skillsOff": "Off"
+  },
+  "what": {
+    "knowledge": "What you recorded and filed, traced back to where you learned it.",
+    "sources": "The conversations and material your knowledge came from.",
+    "memory": "What Sai knows about you: how you work, what you like, what you want.",
+    "experience": "What happened when you acted. Outcomes become lessons over time.",
+    "projects": "Where your knowledge is applied.",
+    "skills": "Guidance Sai follows when it fits your request. You install each one. Sai never runs scripts."
+  },
+  "empty": {
+    "knowledge": "No knowledge yet. It grows from what you keep.",
+    "sources": "No conversations yet. Ask Sai something to start one.",
+    "memory": "Sai does not know anything about you yet. Tell it in a chat or in Settings.",
+    "experience": "No outcomes yet.",
+    "projects": "No projects yet.",
+    "skills": "No skills yet. Add one on the Skills page."
+  },
+  "kind": {
+    "CONCEPT": "Concepts",
+    "CLAIM": "Claims",
+    "RELATION": "Relations",
+    "EVIDENCE": "Evidence"
+  },
+  "category": {
+    "PROFILE": "About you",
+    "PREFERENCE": "Preferences",
+    "VALUE": "Values",
+    "GOAL": "Goals",
+    "INTEREST": "Interests",
+    "CONSTRAINT": "Constraints",
+    "LANGUAGE": "Languages"
+  },
+  "core": {
+    "idle": "Idle",
+    "reasoning": "Thinking",
+    "using_context": "Using your context",
+    "outcome": "Done",
+    "needs_approval": "Needs your approval"
+  },
+  "view": {
+    "open": "View ▸",
+    "title": "View",
+    "hide": "Hide panel",
+    "coreState": "Core state",
+    "model": "Model",
+    "noModel": "No model is set up yet. Add one in Settings.",
+    "parts": "Parts",
+    "recenter": "Recenter",
+    "theme": "Theme",
+    "inUse": "In use",
+    "hint": "Click Sai Core to show or hide this panel. Scroll to zoom. Drag to pan."
+  },
+  "theme": {
+    "sai": "Sai",
+    "ocean": "Ocean",
+    "neon": "Neon"
+  },
+  "activity": {
+    "title": "Recent activity",
+    "empty": "Nothing yet. Activity appears here as you use Sai.",
+    "note": "Each pulse on the map is one of these events.",
+    "answered": "Sai answered a question",
+    "failed": "A reply did not finish",
+    "readLink": "Sai read a link you shared",
+    "readFile": "Sai read a file you attached",
+    "readImage": "Sai read an image you attached",
+    "searched": "Sai searched the web",
+    "researched": "Sai finished a research task"
+  },
+  "composer": {
+    "placeholder": "Ask Sai…",
+    "send": "Send",
+    "hintSend": "sends to a new chat",
+    "hintSearch": "Search",
+    "hintHide": "hide",
+    "summon": "Ask Sai"
+  },
+  "guesses": {
+    "label_one": "Sai's guesses · {{count}}",
+    "label_other": "Sai's guesses · {{count}}",
+    "what": "Sai noticed these in your conversations. Confirm the ones that are real. Sai does not use a guess until you confirm it.",
+    "whereProjects": "Where projects come from: you tell Sai about one in a chat or in Settings, or Sai notices one in your conversations. Only the ones you told Sai or confirmed are shown here.",
+    "confirm": "Confirm",
+    "notProject": "Not a project",
+    "notTrue": "Not right",
+    "failed": "Could not save your answer. Check that Sai is running, then try again."
+  }
+}

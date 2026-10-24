@@ -12,6 +12,16 @@
       ],
       "port": 5173,
       "autoPort": false
+    },
+    {
+      "name": "sai-ui-next-isolated",
+      "runtimeExecutable": "cmd",
+      "runtimeArgs": [
+        "/c",
+        "set VITE_SAI_API=http://127.0.0.1:8795&& node ui/node_modules/vite/bin/vite.js ui --port 5173 --strictPort"
+      ],
+      "port": 5173,
+      "autoPort": false
     }
   ]
 }

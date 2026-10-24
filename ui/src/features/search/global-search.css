@@ -92,10 +92,12 @@
   outline-offset: -2px;
 }
 
-.sai-search__kind {
-  min-width: 54px;
+.sai-search__group {
+  display: block;
+  padding: 12px 10px 4px;
   color: var(--sai-muted);
   font-size: 11px;
+  letter-spacing: 0.04em;
 }
 
 .sai-search__empty {

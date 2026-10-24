@@ -30,6 +30,10 @@ from tests.test_runtime_chat_003b import up
 from tests.test_runtime_chat_003c import image
 from tests.test_world_001e2 import TURN_TEXT, WORKSPACE, build_core
 
+# ADR-064 (B2): these tests exercise conversation growth, now opt-in.
+pytestmark = pytest.mark.usefixtures("conversation_growth_on")
+
+
 KEY = "ctid_0001-aaaa"
 
 
