@@ -380,7 +380,7 @@ class SaiCore:
             search_budget = search_mod.SearchBudget(
                 get_data_dir() / "research" / "search_budget.jsonl" if persist_research else None,
                 monthly_limit=float(cfg["monthly_budget"]), cost_per_search=float(cfg["cost_per_search"]),
-                unit=str(cfg["budget_unit"]), provider=str(cfg["provider"]))
+                unit=str(cfg["budget_unit"]), provider=str(cfg["provider"]), workspace_id=self.workspace_id)
         self.search_budget = search_budget
         # KNOWLEDGE-TRUST-002: background growth checks SOURCE_GROUNDED claims
         # against the text Read-Now actually acquired.

@@ -159,9 +159,10 @@ def _build_core(prefer_mock: bool) -> SaiCore:
         # The live runtime is the one router that reads and writes the
         # person's provider settings and usage ledger; every other router
         # (tests, CLI) keeps them in memory.
+        workspace_id = _active_workspace_id()
         router = ModelRouter(
-            settings=provider_settings.ProviderSettingsStore(provider_settings.default_path()),
-            usage=usage.UsageLedger(usage.default_path()),
+            settings=provider_settings.ProviderSettingsStore(provider_settings.default_path(), workspace_id=workspace_id),
+            usage=usage.UsageLedger(usage.default_path(), workspace_id=workspace_id),
             # RUNTIME-SETTINGS-MODELS-002: what each model last did survives a
             # restart, so the model picker can say which ones work.
             health=RouteHealth(path=provider_settings.default_path().with_name("route_health.json")),

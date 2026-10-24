@@ -24,6 +24,8 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Optional
 
+from sai.vocabulary import DEFAULT_WORKSPACE_ID
+
 MODEL_ID = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._:/@-]{0,127}$")
 DATE_ID = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 
@@ -45,8 +47,11 @@ REFLEX_SWITCHES = ("jev_shadow", "jev_domain_shadow", "domain_names")
 class ProviderSettingsStore:
     """`path=None` keeps everything in memory (tests, throwaway routers)."""
 
-    def __init__(self, path: Optional[Path] = None) -> None:
+    def __init__(self, path: Optional[Path] = None, *, workspace_id: str = DEFAULT_WORKSPACE_ID) -> None:
         self.path = path
+        self.workspace_id = workspace_id
+        # Which Workspace wrote the file last; a file from before stamping is the local one.
+        self.file_workspace_id = DEFAULT_WORKSPACE_ID
         # One writer at a time: read paths (e.g. revoking a stale receipt) also persist.
         self._persist_lock = threading.Lock()
         self._data: dict[str, dict[str, Any]] = {}
@@ -64,6 +69,7 @@ class ProviderSettingsStore:
                 self._read_now = dict(raw.get("read_now") or {})
                 self._research_search = dict(raw.get("research_search") or {})
                 self._reflex = dict(raw.get("reflex") or {})
+                self.file_workspace_id = str(raw.get("workspace_id") or DEFAULT_WORKSPACE_ID)
                 # RUNTIME-SETTINGS-GROQ-001: "llama4" became "groq". Only the
                 # on/off choice carries over — its model was the retired one.
                 old = self._data.pop("llama4", None)
@@ -80,7 +86,7 @@ class ProviderSettingsStore:
             return
         with self._persist_lock:
             self.path.parent.mkdir(parents=True, exist_ok=True)
-            body: dict[str, Any] = {"providers": self._data}
+            body: dict[str, Any] = {"workspace_id": self.workspace_id, "providers": self._data}
             if self._read_now:
                 body["read_now"] = self._read_now
             if self._research_search:

@@ -43,6 +43,7 @@ from typing import Any, Callable, Iterable, Optional, Protocol
 from uuid import uuid4
 
 from sai.jsonl_store import append_jsonl_line, read_jsonl_safe
+from sai.vocabulary import DEFAULT_WORKSPACE_ID
 
 MAX_QUERY_CHARS = 200
 ORIGINS = frozenset({"USER_ORIGIN", "NORMALIZED", "RESEARCH_DERIVED"})
@@ -210,9 +211,10 @@ class SearchBudget:
     same data would need a file lock."""
 
     def __init__(self, path: Optional[Path], *, monthly_limit: float, cost_per_search: float,
-                 unit: str = "credits", provider: str = "tavily") -> None:
+                 unit: str = "credits", provider: str = "tavily",
+                 workspace_id: str = DEFAULT_WORKSPACE_ID) -> None:
         self.path, self.limit, self.price = path, float(monthly_limit), float(cost_per_search)
-        self.unit, self.provider = unit, provider
+        self.unit, self.provider, self.workspace_id = unit, provider, workspace_id
         self._lock = threading.Lock()
         self._rows: dict[str, dict[str, Any]] = {}
         self.load_stats = {"total_lines": 0, "valid_lines": 0, "skipped_lines": 0}
@@ -221,6 +223,7 @@ class SearchBudget:
             rows, self.load_stats = read_jsonl_safe(path)
             for row in rows:
                 if "id" in row:
+                    row.setdefault("workspace_id", DEFAULT_WORKSPACE_ID)  # pre-stamp rows; the file is not rewritten
                     self._rows[row["id"]] = row
 
     def _write(self, row: dict[str, Any]) -> None:
@@ -242,6 +245,7 @@ class SearchBudget:
                 return None
             rid = f"sres_{uuid4().hex[:12]}"
             self._write({"id": rid, "research_run_id": research_run_id, "month": month, "provider": self.provider,
+                         "workspace_id": self.workspace_id,
                          "unit": self.unit, "cost": self.price, "state": "RESERVED",
                          "at": _now().isoformat(timespec="seconds")})
             return rid
