@@ -511,16 +511,24 @@ class ContextAssembler:
         return catalog[:RELATE_K], any(getattr(i, "strong", False) for i in kn_items)
 
     def _assemble_world(self, request: SaiRequest, session: ConversationSession) -> AssembledContext:
-        """Spec 4 WORLD: identity, tone and the conversation only. No Personal
-        Context, Workspace Knowledge, Learned Experience, Candidates, highlights
-        or skills in the prompt, and an empty citation catalog, so no [S#] survives."""
+        """Spec 4 WORLD: identity, tone, the conversation and the person's skills
+        (instructions on how to answer, not data; architect decision 5). No
+        Personal Context, Workspace Knowledge, Learned Experience, Candidates or
+        highlights in the prompt, and an empty citation catalog, so no [S#] survives."""
         blocks = self._conversation_blocks(request, session)
+        loaded_skills: list = []
+        if self.skills is not None:
+            listed, loaded_skills = skills_mod.select_for_prompt(self.skills.enabled(self.workspace_id), request.input)
+            skill_block = skills_mod.format_prompt_block(listed, loaded_skills)
+            if skill_block:
+                blocks.append(skill_block)
         blocks.append(f"USER: {request.input}")
         catalog, strong = self.relate_catalog(request.input)
         return AssembledContext(
             system=self._system_prompt(world=True),
             prompt="\n\n".join(blocks),
             recent_turn_count=len(session.recent(self.max_recent_turns)),
+            skills_used=[{"skill_id": sk.id, "name": sk.name} for sk in loaded_skills],
             question_type=WORLD,
             relate_catalog=catalog,
             relate_strong=strong,

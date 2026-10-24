@@ -159,3 +159,17 @@ def test_c5_demo_provider_answers_the_librarian_with_scripted_json() -> None:
     assert data["related"][0]["supports"] == "先關掉通知。"
     kept, dropped = librarian.parse(out.text, {"S1"})
     assert [k["id"] for k in kept] == ["S1"] and dropped == 1
+
+
+def test_f1_world_turn_keeps_the_persons_skills(tmp_path: Path) -> None:
+    """Architect decision 5: skills tell Sai how to answer; they are not data."""
+    fake = LibrarianFake()
+    core = make_core(tmp_path, fake)
+    sk = core.skills.save(WS, {"SKILL.md": b"---\nname: weather-style\ndescription: Use for weather questions.\n---\n"
+                                          b"SKILL-BODY-MARKER\n"}, {"kind": "INSTALLED"})
+    core.skills.set_status(sk.id, WS, "ENABLED", install=True)
+    resp = core.handle(SaiRequest(input="/weather-style what is the weather"))
+    prompt = fake.answer_calls[-1].prompt
+    assert resp.metadata["relate"]["question_type"] == WORLD
+    assert "weather-style" in prompt and "SKILL-BODY-MARKER" in prompt
+    assert resp.metadata["skills_used"] == [{"skill_id": sk.id, "name": "weather-style"}]
