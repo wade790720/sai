@@ -216,6 +216,31 @@ def test_correcting_a_guess_rejects_it(cores, shared, http):  # §10 test 4
     assert changes["corrected"]["previous"]["content"] == "你想跑馬拉松"
 
 
+@pytest.mark.parametrize("failing_step", ["write_new", "retire_old"])
+def test_correct_leaves_the_old_item_unchanged_when_a_step_fails(shared, monkeypatch, failing_step):
+    """P3: the new item is written first, the old one retired second. If either append
+    fails, the old item is still active and unchanged, in memory and after a restart."""
+    from sai.errors import PersistenceError
+
+    pc = shared["personal_context"]
+    old = pc.create(category="VALUE", title="誠實", content="你重視誠實", workspace_id=A)
+    real = pc._append_and_index  # noqa: SLF001
+
+    def inject(item):
+        hit = item.supersedes == old.id if failing_step == "write_new" else item.id == old.id
+        if hit:
+            raise PersistenceError(subsystem="test", operation="append", path_category="x", cause=OSError("disk full"))
+        return real(item)
+
+    monkeypatch.setattr(pc, "_append_and_index", inject)
+    with pytest.raises(PersistenceError):
+        pc.correct(old.id, content="你重視溫和的誠實")
+    monkeypatch.undo()
+    kept = pc.get(old.id)
+    assert (kept.status, kept.lifecycle, kept.content, kept.metadata) == ("active", "CONFIRMED", "你重視誠實", {})
+    assert PersonalContextStore().get(old.id).status == "active"  # no retire row reached the file
+
+
 def test_correct_refuses_a_foreign_item_and_empty_content(cores, shared, http):  # W1
     theirs = shared["personal_context"].create(category="VALUE", title="B", content="B value", workspace_id=B)
     assert http(cores[A], "POST", f"/v1/context/{theirs.id}/correct", {"content": "stolen"}) ==         http(cores[A], "POST", "/v1/context/ctx_nope/correct", {"content": "stolen"})

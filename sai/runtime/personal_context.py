@@ -430,8 +430,9 @@ class PersonalContextStore:
             else:
                 meta["archived_reason"] = "owner_corrected"
                 retired = replace(old, status="archived", updated_at=_utcnow(), metadata=meta)
-            self._append_and_index(retired)
-            return self.create(
+            # The new item first: if retiring the old one then fails, the old one is still
+            # active and unchanged (never a correction that only removed the old claim).
+            new = self.create(
                 category=old.category,
                 title=title if title is not None else old.title,
                 content=content,
@@ -441,6 +442,8 @@ class PersonalContextStore:
                 supersedes=old.id,
                 lifecycle=CONFIRMED_STATUS,
             )
+            self._append_and_index(retired)
+            return new
 
     def deactivate(self, item_id: str) -> Optional[PersonalContextItem]:
         """"Delete" = tombstone. Same id, new archived row appended — audit
