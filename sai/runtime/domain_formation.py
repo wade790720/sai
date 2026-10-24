@@ -105,6 +105,8 @@ class DomainFormationService:
         # optionality discipline as knowledge_candidates above.
         self.domain_placements = domain_placements
         self.enabled = enabled
+        # ADR-074: a ReflexShadow, set by SaiCore. None = no shadow placement.
+        self.reflex: Optional[Any] = None
 
     # -- conversation-turn entrypoint (WORLD-001A wiring) --------------------
 
@@ -221,10 +223,26 @@ class DomainFormationService:
                         )
                 else:
                     result.skipped.append({"label": label, "reason": "insufficient independent source support yet"})
+            self.shadow_place(outcome.created, result, run_id=run_id)
         except Exception as exc:  # noqa: BLE001 — source activation must survive this
             result.error = f"{type(exc).__name__}: {exc}"
             result.skipped.append({"reason": f"formation error: {result.error}"})
         return result
+
+    def shadow_place(self, created: Optional[list[KnowledgeCandidate]], result: FormationResult, *,
+                     run_id: Optional[str]) -> None:
+        """ADR-074: Jev's placement for each new Concept, logged beside the
+        placements this pass wrote (the baseline). Never writes a placement."""
+        if self.reflex is None or not self.enabled:
+            return
+        concepts = [c for c in created or [] if c.kind == CandidateKind.CONCEPT]
+        if not concepts:
+            return
+        domains = self.domain_candidates.list_active(workspace_id=self.workspace_id)
+        for concept in concepts:
+            baseline = sorted({p.domain_ref for p in result.placements if p.knowledge_ref == concept.id})
+            self.reflex.domain_placement(concept.title, str(concept.payload.get("summary") or ""), domains,
+                                         baseline, run_id=run_id or "")
 
     def _place_shared(
         self,

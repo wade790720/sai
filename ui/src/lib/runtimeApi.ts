@@ -589,17 +589,18 @@ export async function runtimeSetReadNowSettings(on: boolean): Promise<ReadNowSet
   })
 }
 
-/** ADR-073: the Reflex shadow switch (off by default). `active` also needs the key. */
-export type ReflexSettings = { jev_shadow: boolean; key_configured: boolean; active: boolean }
+/** ADR-073 / ADR-074: the Reflex switches (each off by default). `active` also needs the key. */
+export type ReflexSwitches = { jev_shadow: boolean; jev_domain_shadow: boolean; domain_names: boolean }
+export type ReflexSettings = ReflexSwitches & { key_configured: boolean; active: boolean }
 
 export async function runtimeReflexSettings(): Promise<ReflexSettings> {
   return fetchJson('/v1/settings/reflex')
 }
 
-export async function runtimeSetReflexSettings(on: boolean): Promise<ReflexSettings> {
+export async function runtimeSetReflexSettings(change: Partial<ReflexSwitches>): Promise<ReflexSettings> {
   return fetchJson('/v1/settings/reflex', {
     method: 'POST',
-    body: JSON.stringify({ jev_shadow: on }),
+    body: JSON.stringify(change),
   })
 }
 

@@ -363,6 +363,7 @@ class SaiCore:
                                              allowed=not prefer_mock,
                                              path=reflex_mod.default_path() if persist_reflex else None)
         self.reflex = reflex
+        self.domain_formation.reflex = reflex  # ADR-074 shadow placement (own switch)
         # RUNTIME-CHAT-003A: attachment intake (handles to stored bytes only).
         self.attachments = attachments if attachments is not None else AttachmentService(persist=persist_attachments)
         # LIVING-004B: ResearchRun history. Constructing it closes any run a
@@ -2499,6 +2500,10 @@ class SaiCore:
             world_outcome, run_id=run_id, knowledge_created=outcome.created
         )
         result["domain_formation"] = formation_result.to_dict()
+        try:  # ADR-074: shadow only; this method never raises
+            self.domain_formation.shadow_place(outcome.created, formation_result, run_id=run_id)
+        except Exception:  # noqa: BLE001
+            pass
 
         return result
 
