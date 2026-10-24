@@ -1,0 +1,52 @@
+{
+  "task": "RUNTIME-ANSWER-THEN-RELATE-001",
+  "what": "Committed retrieval evaluation baseline (architect decision 2). 31 queries: LIVING-004R.1 EVAL over tests.test_living_004r1.SOURCES (set r1), LIVING-004R.2 probes and the OQ-034 function-word probes over tests.test_living_004r2_retrieval.ZH_SOURCES with two human aliases (set r2). sha256 is over the dump made by tests/test_eval_retrieval_baseline.py; it was the same at 2d55bc0, after commits 1 and 2, and at 50c55ff.",
+  "base_commit": "2d55bc0",
+  "r1": [
+    "is it on the list",
+    "what should I do about the weather",
+    "can you help me change my password",
+    "Kubernetes",
+    "PostgreSQL",
+    "how do I scale Kubernetes",
+    "rolling updates",
+    "React state",
+    "Kubernetes 怎麼滾動更新",
+    "蒼鷺田野調查應該從哪裡開始？",
+    "現金流是什麼",
+    "which floor is the team lunch on"
+  ],
+  "r2": [
+    "我們的預算是多少",
+    "是什麼？",
+    "你們的預算有沒有",
+    "旅行計畫",
+    "什麼時候澆水",
+    "Kubernetes 怎麼滾動更新",
+    "蒼鷺調查的重點是什麼",
+    "show me the cash flow ledger",
+    "滾動更新怎麼做",
+    "我想調查一下市場",
+    "調查",
+    "蒼鷺",
+    "我們的東西在哪",
+    "蒼鷺調查",
+    "他們",
+    "如果",
+    "可以",
+    "什麼",
+    "他們是誰"
+  ],
+  "r2_aliases": [
+    [
+      "source.heron",
+      "蒼鷺調查"
+    ],
+    [
+      "source.cash",
+      "cash flow ledger"
+    ]
+  ],
+  "query_count": 31,
+  "sha256": "cbcb6af220f759cbff2e2646761aaa95cb925752f4417491b45a231bd6287fb3"
+}
