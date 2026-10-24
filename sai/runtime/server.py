@@ -2090,6 +2090,26 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
             self._json(200, {"ok": True, "item": item.to_safe_dict()})
             return
 
+        parts = path.split("/")  # ['', 'v1', 'context', id, 'correct']
+        if path.startswith("/v1/context/") and len(parts) == 5 and parts[4] == "correct":
+            # SELF-DOCUMENT-001 §5: a correction is a new DECLARED item that supersedes the old one.
+            content = data.get("content")
+            title = data.get("title")
+            if not isinstance(content, str) or not content.strip() or (title is not None and not isinstance(title, str)):
+                self._json(400, {"ok": False, "error": "content must be a non-empty string"})
+                return
+            try:
+                item = core.personal_context.correct(_own_id(core, core.personal_context, parts[3]),
+                                                     content=content.strip(), title=title.strip() if title else None)
+            except KeyError:
+                self._json(404, {"ok": False, "error": "not_found"})
+                return
+            except PersistenceError as exc:
+                self._json(500, {"ok": False, "error": str(exc), "durable": False})
+                return
+            self._json(200, {"ok": True, "item": item.to_safe_dict()})
+            return
+
         # Confirm / reject are HUMAN decisions. They live on the service the
         # HTTP layer calls for a person, never on CognitivePlane — the model
         # cannot confirm its own proposal (LIVING-003 §21).

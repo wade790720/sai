@@ -19,6 +19,7 @@ from sai.paths import get_sai_root
 from sai.runtime.conversation import ConversationStore
 from sai.runtime.core import SaiCore
 from sai.runtime.personal_context import PersonalContextStore
+from sai.runtime.schema import SaiRequest
 from sai.runtime.self_document import (
     AUTHOR_OWNER,
     SelfNarrative,
@@ -171,3 +172,49 @@ def test_document_shows_the_source_and_the_change_list(cores, shared, http):
     kinds = {(c["item_id"], c["kind"]) for c in doc["changes"]}
     assert (item.id, "added") in kinds and (gone.id, "archived") in kinds
     assert doc["route"]["provider"] == "mock"
+
+
+# ------------------------------------------------- c. POST /v1/context/{id}/correct
+
+
+def _assembled_ids(core: SaiCore, text: str) -> list[str]:
+    return core.assembler.assemble(SaiRequest(input=text), core.session).personal_context_ids
+
+
+def test_correcting_a_settled_item_declares_a_new_one(cores, shared, http):  # §10 test 3
+    pc = shared["personal_context"]
+    old = pc.create(category="PREFERENCE", title="咖啡", content="你喜歡咖啡", workspace_id=A)
+    assert _assembled_ids(cores[A], "咖啡") == [old.id]
+    status, body = http(cores[A], "POST", f"/v1/context/{old.id}/correct", {"content": "你喜歡茶，不喝咖啡"})
+    assert status == 200
+    new = body["item"]
+    assert (new["origin"], new["provenance"], new["lifecycle"], new["status"]) == (
+        "DECLARED", "manual", "CONFIRMED", "active")
+    assert new["supersedes"] == old.id and new["title"] == "咖啡" and new["id"] != old.id
+    retired = pc.get(old.id)
+    assert retired.status == "archived" and retired.lifecycle == "CONFIRMED"
+    assert retired.metadata["archived_reason"] == "owner_corrected"
+    assert retired.content == "你喜歡咖啡"  # never rewritten in place
+    assert _assembled_ids(cores[A], "咖啡") == [new["id"]]
+    # The superseded version cannot be corrected again.
+    assert http(cores[A], "POST", f"/v1/context/{old.id}/correct", {"content": "x"})[0] == 404
+
+
+def test_correcting_a_guess_rejects_it(cores, shared, http):  # §10 test 4
+    pc = shared["personal_context"]
+    guess = pc.create(category="GOAL", title="跑馬拉松", content="你想跑馬拉松", origin="INFERRED",
+                      provenance="future_inference_proposal", workspace_id=A)
+    status, body = http(cores[A], "POST", f"/v1/context/{guess.id}/correct",
+                        {"title": "半馬", "content": "我想跑半程馬拉松"})
+    assert status == 200 and body["item"]["origin"] == "DECLARED" and body["item"]["title"] == "半馬"
+    old = pc.get(guess.id)
+    assert (old.status, old.lifecycle, old.metadata["reason"]) == ("archived", "REJECTED", "owner_corrected")
+    changes = {c["kind"]: c for c in http(cores[A], "GET", "/v1/self/document")[1]["document"]["changes"]}
+    assert changes["corrected"]["previous"]["content"] == "你想跑馬拉松"
+
+
+def test_correct_refuses_a_foreign_item_and_empty_content(cores, shared, http):  # W1
+    theirs = shared["personal_context"].create(category="VALUE", title="B", content="B value", workspace_id=B)
+    assert http(cores[A], "POST", f"/v1/context/{theirs.id}/correct", {"content": "stolen"}) ==         http(cores[A], "POST", "/v1/context/ctx_nope/correct", {"content": "stolen"})
+    assert shared["personal_context"].get(theirs.id).status == "active"
+    assert http(cores[B], "POST", f"/v1/context/{theirs.id}/correct", {"content": "  "})[0] == 400
