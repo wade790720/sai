@@ -1897,12 +1897,18 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
                 # qwen-plus must leave qwen-plus blocked.
                 router.health.clear(name, router.providers[name].model)
                 router._availability_cache.pop(name, None)
-                if model:
+                # check: false (Home's model switch) saves only; it never spends a request.
+                verify = data.get("check", True) is not False
+                if model and verify:
                     check = router.check_route(name, model)
+                elif model:
+                    router.health.mark_unverified(name, model)
             else:
+                verify = True
                 check = router.check_route(name, model)
+            extra = {} if verify else {"verified": False}
             self._json(
-                200, {"ok": True, **scrub_secrets({"check": check, **control_view(router)})}
+                200, {"ok": True, **extra, **scrub_secrets({"check": check, **control_view(router)})}
             )
             return
 

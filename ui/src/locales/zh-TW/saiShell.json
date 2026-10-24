@@ -123,7 +123,9 @@
     "modelReadOnly": "這個路線的模型不能在這裡更換。到設定裡管理模型。",
     "modelNone": "目前沒有可用的模型路線。到設定裡加入模型。",
     "modelFailed": "無法更換模型。請確認 Sai 正在執行，然後再試一次。",
-    "modelCheckFailed": "已改用 {{model}}，但測試請求失敗。到設定裡查看。"
+    "unverified": "未驗證",
+    "unverifiedHint": "已儲存，還沒有測試。下一次真的回覆成功後，這個標記就會消失。",
+    "more": "更多：設定"
   },
   "theme": {
     "sai": "Sai",

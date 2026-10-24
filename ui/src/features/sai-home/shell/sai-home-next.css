@@ -199,6 +199,11 @@
 .sn-panel .p-model { display: flex; align-items: center; gap: 8px; min-width: 0; flex: 0 1 auto; }
 .sn-panel .p-model select, .sn-panel .p-model output { min-width: 56px; max-width: 200px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 12px var(--sn-mono); color: rgba(227, 232, 235, 0.85); padding: 6px 8px; border-radius: 8px; border: 1px solid rgba(255, 255, 255, 0.08); background: rgba(255, 255, 255, 0.02); }
 .sn-panel .p-model select { cursor: pointer; color-scheme: dark; }
+.sn-panel .p-model-col { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.sn-panel .p-model-row { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.sn-panel .p-unverified { flex: none; font: 500 9.5px var(--sn-mono); letter-spacing: 0.06em; color: #e8c26a; padding: 2px 6px; border-radius: 6px; border: 1px dashed rgba(232, 194, 106, 0.55); cursor: help; }
+.sn-panel .p-more { font-size: 10.5px; color: rgba(227, 232, 235, 0.5); text-decoration: none; }
+.sn-panel .p-more:hover { color: #fff; text-decoration: underline; }
 .sn-panel .p-model select:disabled { opacity: 0.55; cursor: default; }
 .sn-panel .p-btn { all: unset; cursor: pointer; font: 500 10px var(--sn-mono); letter-spacing: 0.06em; text-transform: uppercase; color: rgba(227, 232, 235, 0.65); padding: 8px 10px; border-radius: 8px; border: 1px solid rgba(255, 255, 255, 0.08); background: rgba(255, 255, 255, 0.02); white-space: nowrap; }
 .sn-panel .p-btn:hover { color: #fff; border-color: rgba(255, 255, 255, 0.2); }

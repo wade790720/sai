@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { Link } from 'react-router-dom'
 import { runtimeProviderModels, runtimeProviders, runtimeProviderSettings, type ControlCenter } from '../../../lib/runtimeApi'
 import { modelChoice } from './modelChoice'
 import { PALETTES, type Theme } from './orbitTheme'
@@ -43,15 +44,21 @@ export function ViewPanel({ open, onClose, onRecenter, theme, onTheme }: {
     return () => { alive = false }
   }, [open])
   const choice = view ? modelChoice(view, catalog && catalog.provider === (view.next_route ?? view.active)?.provider ? catalog.models : undefined) : null
+  const unverified = !!choice?.unverified
 
-  // The same call as Settings: the runtime applies it to the next turn and checks the new model once.
+  // While the badge shows: read the route every 2 s; the next real turn makes it AVAILABLE (or failed) and the badge goes.
+  useEffect(() => {
+    if (!open || !unverified) return
+    const id = window.setInterval(() => { runtimeProviders().then(setView).catch(() => undefined) }, 2000)
+    return () => window.clearInterval(id)
+  }, [open, unverified])
+
+  // check: false — saved only, never a test request: no click on Home spends money. Settings keeps its explicit test.
   const switchModel = async (model: string) => {
     if (!choice || model === choice.model) return
     setBusy(true)
     try {
-      const res = await runtimeProviderSettings(choice.provider, { model })
-      setView(res)
-      if (res.check && !res.check.ok) toast(t('view.modelCheckFailed', { model }))
+      setView(await runtimeProviderSettings(choice.provider, { model, check: false }))
     } catch {
       toast(t('view.modelFailed'))
     }
@@ -73,11 +80,18 @@ export function ViewPanel({ open, onClose, onRecenter, theme, onTheme }: {
       {view && (
         <span className="p-model">
           <span className="p-label" aria-hidden>{t('view.model')}</span>
-          {choice?.options
-            ? <select value={choice.model} disabled={busy} onChange={(e) => void switchModel(e.target.value)} aria-label={t('view.model')} title={`${choice.provider} · ${choice.model}`}>
-                {choice.options.map((m) => <option key={m} value={m}>{m}</option>)}
-              </select>
-            : <output aria-label={t('view.model')} title={t(choice ? 'view.modelReadOnly' : 'view.modelNone')}>{choice?.model ?? '—'}</output>}
+          <span className="p-model-col">
+            <span className="p-model-row">
+              {choice?.options
+                ? <select value={choice.model} disabled={busy} onChange={(e) => void switchModel(e.target.value)} aria-label={t('view.model')} title={`${choice.provider} · ${choice.model}`}>
+                    {choice.options.map((m) => <option key={m} value={m}>{m}</option>)}
+                  </select>
+                : <output aria-label={t('view.model')} title={t(choice ? 'view.modelReadOnly' : 'view.modelNone')}>{choice?.model ?? '—'}</output>}
+              {unverified && <span className="p-unverified" role="status" title={t('view.unverifiedHint')}>{t('view.unverified')}</span>}
+            </span>
+            {/* Provider and route order are changed only in Settings. */}
+            <Link className="p-more" to="/settings">{t('view.more')}</Link>
+          </span>
         </span>
       )}
       <button type="button" className="p-btn" onClick={onRecenter}>{t('view.recenter')}</button>

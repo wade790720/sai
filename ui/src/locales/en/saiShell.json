@@ -123,7 +123,9 @@
     "modelReadOnly": "This route's model cannot change here. Manage models in Settings.",
     "modelNone": "No model route is available now. Add a model in Settings.",
     "modelFailed": "Could not change the model. Make sure Sai is running, then try again.",
-    "modelCheckFailed": "Switched to {{model}}, but the test request failed. Check Settings."
+    "unverified": "Unverified",
+    "unverifiedHint": "Saved, not tested yet. This mark goes away after the next real reply succeeds.",
+    "more": "More: Settings"
   },
   "theme": {
     "sai": "Sai",
