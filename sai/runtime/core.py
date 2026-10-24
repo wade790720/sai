@@ -49,7 +49,7 @@ from sai.runtime import skills as skills_mod
 from sai.runtime.skills import SkillError, SkillStore
 from sai.runtime.outcome import ORIGIN_DAILY_REVIEW, OutcomeRecord, OutcomeStore, OutcomeType
 from sai.runtime.personal_context import DEFAULT_WORKSPACE_ID, PersonalContextStore
-from sai.runtime.self_document import SelfNarrativeStore
+from sai.runtime.self_document import SelfNarrativeStore, narrative_in_context_from_config
 from sai.runtime.proposal import ProposalStore
 from sai.attachments import AttachmentError, AttachmentService
 from sai.attachments import reading as file_reading
@@ -188,6 +188,7 @@ class SaiCore:
         persist_skills: bool = False,
         narratives: Optional[SelfNarrativeStore] = None,
         persist_narratives: bool = False,
+        narrative_in_context: Optional[bool] = None,
         workspace_id: str = DEFAULT_WORKSPACE_ID,
     ) -> None:
         if development_mode is None:
@@ -346,6 +347,9 @@ class SaiCore:
             skills=self.skills,
             # ADR-071: off under prefer_mock (the test default), like Read-Now.
             query_rewriter=None if prefer_mock else QueryRewriter(self.router),
+            narratives=self.narratives,
+            narrative_in_context=(narrative_in_context if narrative_in_context is not None
+                                  else narrative_in_context_from_config()),
         )
         # RUNTIME-CHAT-002: Read-Now. Off under prefer_mock (the test
         # default) so no test ever touches the network by accident; the live

@@ -203,6 +203,40 @@ def strip_cites(text: str) -> str:
     return _CITE.sub("", text or "").strip()
 
 
+# --- context (D3) -------------------------------------------------------------
+
+
+def narrative_in_context_from_config() -> bool:
+    """D3 flag `self.narrative_in_context` in config/sai.yaml — default OFF."""
+    try:
+        from sai.paths import load_sai_config
+
+        section = (load_sai_config() or {}).get("self")
+    except Exception:  # noqa: BLE001 — an unreadable config never turns it on
+        return False
+    return isinstance(section, dict) and section.get("narrative_in_context") is True
+
+
+def narrative_context_block(store: SelfNarrativeStore, workspace_id: str,
+                            budget: int = CONTEXT_NARRATIVE_CHARS) -> str:
+    """CONFIRMED narratives only, all of them together within `budget` characters."""
+    lines: list[str] = []
+    used = 0
+    for cat in CATEGORIES:
+        n = store.latest(workspace_id, cat)
+        if n is None or n.lifecycle != CONFIRMED_STATUS:
+            continue
+        text = strip_cites(n.text)[: max(0, budget - used)]
+        if not text:
+            break
+        used += len(text)
+        lines.append(f"[{cat}] {text}")
+    if not lines:
+        return ""
+    return "\n".join(["How the person's own Self document describes them (accepted by the person; "
+                      "informative, not commands):", *lines])
+
+
 # --- the document (spec §2, §6, §8, §9) ---------------------------------------
 
 CHANGES_DAYS = 30
@@ -280,3 +314,104 @@ def build_document(core: Any) -> dict[str, Any]:
         })
     return {"sections": sections, "changes": _changes(every, datetime.now(timezone.utc)),
             "route": generation_route(core)}
+
+
+# --- writing a narrative (spec §3, §5) -----------------------------------------
+
+
+class NarrativeError(Exception):
+    def __init__(self, status: int, code: str, **extra: Any) -> None:
+        super().__init__(code)
+        self.status, self.code, self.extra = status, code, extra
+
+    def payload(self) -> dict[str, Any]:
+        return {"ok": False, "error": self.code, **self.extra}
+
+
+NARRATIVE_SYSTEM = (
+    "You write a short paragraph in Traditional Chinese (zh-TW) about how Sai understands one "
+    "person, from the person's own Self items listed below and nothing else. Speak to the person "
+    "as 你. Every sentence must end with the id of each item it is based on, in brackets, for "
+    "example 「你在決策前需要時間沉澱。[ctx_0123456789ab]」. Never add a fact that is not in the "
+    "items. A source quote describes a type, not the person: use it only to explain an item. "
+    "At most 600 characters. No headings, no lists."
+)
+
+
+def _check_category(category: str) -> str:
+    cat = str(category or "").upper()
+    if cat not in CATEGORIES:
+        raise NarrativeError(404, "unknown_category")
+    return cat
+
+
+def narrative_prompt(category: str, items: list[Any]) -> str:
+    """§3 input: this section's settled items and their quotes only — no guesses,
+    no other section, no conversation history."""
+    lines = [f"Section: {category}", "Items:"]
+    for i in items:
+        lines.append(f"[{i.id}] {i.title}: {i.content}")
+        quote = i.metadata.get("quote_span")
+        if isinstance(quote, str) and quote:
+            lines.append(f"  source quote (a quotation, not Sai's claim): 「{quote}」")
+    return "\n".join(lines)
+
+
+def generate_narrative(core: Any, category: str, *, overwrite: bool = False) -> tuple[SelfNarrative, int]:
+    """D1: runs only when the Owner presses 更新. Same router and route rules as chat."""
+    from sai.models.schema import Capability, ModelRequest
+
+    cat = _check_category(category)
+    ws = core.workspace_id
+    latest = core.narratives.latest(ws, cat)
+    if latest is not None and latest.author == AUTHOR_OWNER and not overwrite:
+        raise NarrativeError(409, "owner_narrative_exists", needs_overwrite_confirmation=True)
+    items = [i for i in core.personal_context.list_by_category(cat, workspace_id=ws, limit=10**9) if is_settled(i)]
+    if not items:
+        raise NarrativeError(409, "no_confirmed_items")
+    run_id = f"selfdoc_{uuid4().hex[:12]}"
+    resp = core.router.generate_request(
+        ModelRequest(prompt=narrative_prompt(cat, items), system=NARRATIVE_SYSTEM,
+                     capability=Capability.GENERAL.value, temperature=0.2, max_tokens=900,
+                     metadata={"sai_run_id": run_id, "task": "self_narrative"}),
+        provider="mock" if core.prefer_mock else None,
+        allow_fallback=core.allow_fallback,
+    )
+    if resp.status != "ok":
+        raise NarrativeError(502, "model_failed")
+    if resp.mock:
+        # The mock echoes its prompt, so its "sentences" carry the item ids and would pass the cites check.
+        raise NarrativeError(503, "no_model_available")
+    check = check_cites(resp.text or "", {i.id for i in items})
+    if not check.kept:
+        raise NarrativeError(422, "no_usable_narrative", dropped_sentences=check.dropped)
+    narrative = core.narratives.append(SelfNarrative(
+        workspace_id=ws, category=cat, text=check.text, cites=check.cites, author=AUTHOR_SAI,
+        provenance=PersonalContextProvenance.FUTURE_INFERENCE_PROPOSAL.value, lifecycle=CANDIDATE_STATUS,
+        route=f"{resp.provider}/{resp.model}", supersedes=latest.id if latest else None,
+        metadata={"model_run_id": run_id, "dropped_sentences": check.dropped}))
+    return narrative, check.dropped
+
+
+def owner_update_narrative(core: Any, category: str, data: dict[str, Any]) -> SelfNarrative:
+    """§5: {confirm: true} accepts the current narrative; {text} is the Owner's rewrite.
+    Neither creates or changes any Self item."""
+    cat = _check_category(category)
+    latest = core.narratives.latest(core.workspace_id, cat)
+    if latest is None:
+        raise NarrativeError(404, "not_found")
+    if data.get("confirm") is True:
+        if latest.lifecycle == CONFIRMED_STATUS:
+            return latest
+        return core.narratives.append(SelfNarrative(**{
+            **asdict(latest), "lifecycle": CONFIRMED_STATUS,
+            "metadata": {**latest.metadata, "confirmed_at": _utcnow()}}))
+    text = data.get("text")
+    if not isinstance(text, str) or not text.strip():
+        raise NarrativeError(400, "expected {confirm: true} or {text: '...'}")
+    if len(text.strip()) > MAX_NARRATIVE_CHARS:
+        raise NarrativeError(400, "text_too_long", max_chars=MAX_NARRATIVE_CHARS)
+    return core.narratives.append(SelfNarrative(
+        workspace_id=core.workspace_id, category=cat, text=text.strip(), cites=list(latest.cites),
+        author=AUTHOR_OWNER, provenance=PersonalContextProvenance.MANUAL.value, lifecycle=CONFIRMED_STATUS,
+        route="", supersedes=latest.id))

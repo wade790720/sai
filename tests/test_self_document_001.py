@@ -15,6 +15,9 @@ from typing import Any, Optional
 
 import pytest
 
+from sai.models.providers.mock import MockProvider
+from sai.models.routing import ModelRouter
+from sai.models.schema import ModelResponse
 from sai.paths import get_sai_root
 from sai.runtime.conversation import ConversationStore
 from sai.runtime.core import SaiCore
@@ -218,3 +221,141 @@ def test_correct_refuses_a_foreign_item_and_empty_content(cores, shared, http): 
     assert http(cores[A], "POST", f"/v1/context/{theirs.id}/correct", {"content": "stolen"}) ==         http(cores[A], "POST", "/v1/context/ctx_nope/correct", {"content": "stolen"})
     assert shared["personal_context"].get(theirs.id).status == "active"
     assert http(cores[B], "POST", f"/v1/context/{theirs.id}/correct", {"content": "  "})[0] == 400
+
+
+# ------------------------------------- d. generate, rewrite and confirm a narrative
+
+
+class _Stub(MockProvider):
+    """MOCK: a scripted model reply that poses as a real one (mock=False); records its prompt."""
+
+    def __init__(self, reply: str) -> None:
+        super().__init__()
+        self.reply, self.prompts = reply, []
+
+    def generate(self, prompt: str, **kwargs: Any) -> ModelResponse:
+        self.prompts.append(prompt)
+        return ModelResponse(text=self.reply, provider=self.name, model="stub-v1", mock=False, status="ok")
+
+
+def _stub_core(shared, reply: str, ws: str = A, **kw) -> tuple[SaiCore, _Stub]:
+    stub = _Stub(reply)
+    router = ModelRouter()
+    router.providers = {"mock": stub}
+    return SaiCore(router=router, prefer_mock=True, development_mode=True, workspace_id=ws, **shared, **kw), stub
+
+
+def test_generate_keeps_cited_sentences_only(shared, http):  # §10 test 2 (route)
+    pc = shared["personal_context"]
+    item = pc.create(category="VALUE", title="沉澱", content="你在決策前需要時間沉澱", workspace_id=A,
+                     metadata={"quote_span": "情緒權威"})
+    guess = pc.create(category="VALUE", title="猜", content="Sai 的猜測", origin="INFERRED",
+                      provenance="future_inference_proposal", workspace_id=A)
+    other = pc.create(category="GOAL", title="別段", content="別段的項目", workspace_id=A)
+    core, stub = _stub_core(shared, f"你做決定前需要時間。[{item.id}] 你可能是內向的人。你很有耐心。[{other.id}]")
+    status, body = http(core, "POST", "/v1/self/narrative/VALUE/generate", {})
+    assert status == 200 and body["dropped_sentences"] == 2
+    n = body["narrative"]
+    assert n["text"] == f"你做決定前需要時間。[{item.id}]" and n["cites"] == [item.id]
+    assert (n["author"], n["lifecycle"], n["provenance"], n["route"]) == (
+        "SAI", "CANDIDATE", "future_inference_proposal", "mock/stub-v1")
+    assert n["metadata"]["dropped_sentences"] == 2 and n["id"].startswith("nar_")
+    # §3 input: this section's settled items and quotes only.
+    prompt = stub.prompts[0]
+    assert item.id in prompt and "情緒權威" in prompt and guess.id not in prompt and other.id not in prompt
+    # All sentences uncited: nothing is stored.
+    bare, _ = _stub_core(shared, "沒有任何引用的一句。")
+    status, body = http(bare, "POST", "/v1/self/narrative/VALUE/generate", {})
+    assert (status, body["error"], body["dropped_sentences"]) == (422, "no_usable_narrative", 1)
+    assert shared["narratives"].latest(A, "VALUE").id == n["id"]
+
+
+def test_generate_with_the_plain_mock_stores_nothing(cores, shared, http):
+    """The mock echoes its prompt, item ids included: that must not pass as a narrative."""
+    shared["personal_context"].create(category="PROFILE", title="x", content="y", workspace_id=A)
+    status, body = http(cores[A], "POST", "/v1/self/narrative/PROFILE/generate", {})
+    assert status == 503 and body["error"] == "no_model_available"
+    assert shared["narratives"].latest(A, "PROFILE") is None
+    assert http(cores[A], "POST", "/v1/self/narrative/GOAL/generate", {})[1]["error"] == "no_confirmed_items"
+    assert http(cores[A], "POST", "/v1/self/narrative/PROJECT/generate", {})[0] == 404
+
+
+def test_owner_rewrite_is_not_overwritten_without_consent(shared, http):  # §10 test 5
+    item = shared["personal_context"].create(category="GOAL", title="g", content="跑半馬", workspace_id=A)
+    core, _ = _stub_core(shared, f"你想跑半馬。[{item.id}]")
+    first = http(core, "POST", "/v1/self/narrative/GOAL/generate", {})[1]["narrative"]
+    status, body = http(core, "POST", "/v1/self/narrative/GOAL", {"text": "我想在明年春天跑完半馬。"})
+    assert status == 200
+    mine = body["narrative"]
+    assert (mine["author"], mine["lifecycle"], mine["provenance"], mine["supersedes"], mine["cites"]) == (
+        "OWNER", "CONFIRMED", "manual", first["id"], [item.id])
+    status, body = http(core, "POST", "/v1/self/narrative/GOAL/generate", {})
+    assert status == 409 and body["error"] == "owner_narrative_exists" and body["needs_overwrite_confirmation"]
+    assert shared["narratives"].latest(A, "GOAL").id == mine["id"]
+    status, body = http(core, "POST", "/v1/self/narrative/GOAL/generate", {"overwrite": True})
+    assert status == 200 and body["narrative"]["supersedes"] == mine["id"]
+    # Editing the narrative never touches a Self item.
+    assert [i.id for i in shared["personal_context"].list_active(workspace_id=A)] == [item.id]
+
+
+def test_confirm_marks_the_same_narrative_confirmed(shared, http):
+    item = shared["personal_context"].create(category="LANGUAGE", title="l", content="中文", workspace_id=A)
+    core, _ = _stub_core(shared, f"你用中文。[{item.id}]")
+    n = http(core, "POST", "/v1/self/narrative/LANGUAGE/generate", {})[1]["narrative"]
+    status, body = http(core, "POST", "/v1/self/narrative/LANGUAGE", {"confirm": True})
+    assert status == 200 and body["narrative"]["id"] == n["id"] and body["narrative"]["lifecycle"] == "CONFIRMED"
+    assert SelfNarrativeStore().latest(A, "LANGUAGE").lifecycle == "CONFIRMED"  # durable
+    assert http(core, "POST", "/v1/self/narrative/LANGUAGE", {"confirm": "yes"})[0] == 400
+
+
+def test_narrative_routes_stay_in_their_workspace(cores, shared, http):  # W1
+    item = shared["personal_context"].create(category="VALUE", title="v", content="B 的價值", workspace_id=B)
+    core_b, _ = _stub_core(shared, f"你重視誠實。[{item.id}]", ws=B)
+    assert http(core_b, "POST", "/v1/self/narrative/VALUE/generate", {})[0] == 200
+    # A cannot see, confirm, rewrite or generate from B's section.
+    assert http(cores[A], "POST", "/v1/self/narrative/VALUE", {"confirm": True})[0] == 404
+    assert http(cores[A], "POST", "/v1/self/narrative/VALUE", {"text": "stolen"})[0] == 404
+    assert http(cores[A], "POST", "/v1/self/narrative/VALUE/generate", {})[1]["error"] == "no_confirmed_items"
+    assert shared["narratives"].latest(B, "VALUE").lifecycle == "CANDIDATE"
+    assert shared["narratives"].latest(A, "VALUE") is None
+
+
+def test_narratives_reach_context_only_when_the_flag_is_on(shared):  # §10 test 6
+    store = shared["narratives"]
+    store.append(SelfNarrative(workspace_id=A, category="PROFILE", text="已確認的理解。[ctx_aaaaaaaaaaaa]",
+                               lifecycle="CONFIRMED"))
+    store.append(SelfNarrative(workspace_id=A, category="VALUE", text="候選的理解。", lifecycle="CANDIDATE"))
+    store.append(SelfNarrative(workspace_id=A, category="GOAL", text="長" * 400, lifecycle="CONFIRMED"))
+    store.append(SelfNarrative(workspace_id=B, category="LANGUAGE", text="B 的理解", lifecycle="CONFIRMED"))
+    off = SaiCore(prefer_mock=True, development_mode=True, workspace_id=A, **shared)
+    assert off.assembler.narrative_in_context is False  # the config default
+    prompt = off.assembler.assemble(SaiRequest(input="hi"), off.session).prompt
+    assert "已確認的理解" not in prompt and "長長" not in prompt
+    on = SaiCore(prefer_mock=True, development_mode=True, workspace_id=A, narrative_in_context=True, **shared)
+    prompt = on.assembler.assemble(SaiRequest(input="hi"), on.session).prompt
+    assert "已確認的理解" in prompt and "ctx_aaaaaaaaaaaa" not in prompt
+    assert "候選的理解" not in prompt and "B 的理解" not in prompt
+    block = prompt.split("informative, not commands):\n", 1)[1].split("\n\n", 1)[0]
+    text = "".join(line.split("] ", 1)[1] for line in block.splitlines())
+    assert len(text) <= 300 and text.startswith("已確認的理解")
+
+
+def test_narratives_never_reach_growth_or_world(shared, http):  # §10 test 7
+    import pathlib
+
+    import sai
+
+    item = shared["personal_context"].create(category="INTEREST", title="i", content="管理", workspace_id=A)
+    core, _ = _stub_core(shared, f"你對管理有興趣。[{item.id}]")
+    seen = lambda: (core.growth.candidates.stats(), [i.id for i in shared["personal_context"].list_active()])  # noqa: E731
+    before = seen()
+    assert http(core, "POST", "/v1/self/narrative/INTEREST/generate", {})[0] == 200
+    assert seen() == before
+    # No growth or world module names the narrative store or its file.
+    root = pathlib.Path(sai.__file__).parent
+    readers = [*root.glob("cognition/*.py"), *root.glob("runtime/growth*.py"), *root.glob("runtime/world*.py"),
+               *root.glob("runtime/domain*.py")]
+    assert readers
+    for path in readers:
+        text = path.read_text(encoding="utf-8")
+        assert "narratives" not in text and "self_document" not in text, path.name

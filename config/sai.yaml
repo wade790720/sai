@@ -160,3 +160,9 @@ research:
 # Chat and Knowledge Growth are both fully independent of this flag.
 world:
   enabled: true
+
+# SELF-DOCUMENT-001 (D3, approved 2026-10-25): Self narratives the person
+# confirmed stay out of chat context until this is true. Even then only
+# CONFIRMED narratives go in, all of them together within 300 characters.
+self:
+  narrative_in_context: false

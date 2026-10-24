@@ -18,6 +18,7 @@ from sai.runtime.learning import LearnedMemoryItem, retrieve_learned_experience
 from sai.runtime.memory import MemoryStore
 from sai.runtime.query_rewrite import precondition_holds
 from sai.runtime.personal_context import DEFAULT_WORKSPACE_ID, PersonalContextStore, select_relevant_context
+from sai.runtime.self_document import narrative_context_block
 from sai.runtime.read_now import (
     PROMPT_CHARS,
     READ,
@@ -270,6 +271,8 @@ class ContextAssembler:
         excerpts: Optional[Any] = None,
         skills: Optional[Any] = None,
         query_rewriter: Optional[Any] = None,
+        narratives: Optional[Any] = None,
+        narrative_in_context: bool = False,
     ) -> None:
         self.identity = identity or SaiIdentity.load()
         self.max_recent_turns = max_recent_turns
@@ -293,6 +296,9 @@ class ContextAssembler:
         self.skills = skills
         # KNOWLEDGE-XLANG-QUERY-001 (ADR-071): a QueryRewriter or None (no rewrite).
         self.query_rewriter = query_rewriter
+        # SELF-DOCUMENT-001 D3: confirmed Self narratives, only when the flag is on (default OFF).
+        self.narratives = narratives
+        self.narrative_in_context = narrative_in_context
 
     def _system_prompt(self, *, has_retrieved_sources: bool = False, read_now: bool = False,
                        files: bool = False) -> str:
@@ -477,6 +483,10 @@ class ContextAssembler:
         pc_block = self._format_personal_context(pc_items)
         if pc_block:
             blocks.append(pc_block)
+        if self.narrative_in_context and self.narratives is not None:
+            narrative_block = narrative_context_block(self.narratives, self.workspace_id)
+            if narrative_block:
+                blocks.append(narrative_block)
 
         kn_items: list[RetrievedKnowledgeItem] = []
         query_rewrite: Optional[dict] = None

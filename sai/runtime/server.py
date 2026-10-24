@@ -2090,6 +2090,25 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
             self._json(200, {"ok": True, "item": item.to_safe_dict()})
             return
 
+        if path.startswith("/v1/self/narrative/"):
+            # SELF-DOCUMENT-001: /{category}/generate (the Owner pressed 更新) or /{category} (rewrite or confirm).
+            rest = path[len("/v1/self/narrative/"):].split("/")
+            try:
+                if len(rest) == 2 and rest[1] == "generate":
+                    narrative, dropped = self_document.generate_narrative(core, rest[0],
+                                                                          overwrite=data.get("overwrite") is True)
+                    self._json(200, {"ok": True, "narrative": narrative.to_safe_dict(), "dropped_sentences": dropped})
+                elif len(rest) == 1:
+                    self._json(200, {"ok": True,
+                                     "narrative": self_document.owner_update_narrative(core, rest[0], data).to_safe_dict()})
+                else:
+                    self._json(404, {"ok": False, "error": "not_found"})
+            except self_document.NarrativeError as exc:
+                self._json(exc.status, exc.payload())
+            except PersistenceError as exc:
+                self._json(500, {"ok": False, "error": str(exc), "durable": False})
+            return
+
         parts = path.split("/")  # ['', 'v1', 'context', id, 'correct']
         if path.startswith("/v1/context/") and len(parts) == 5 and parts[4] == "correct":
             # SELF-DOCUMENT-001 §5: a correction is a new DECLARED item that supersedes the old one.
