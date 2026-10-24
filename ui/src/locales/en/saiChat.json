@@ -61,6 +61,16 @@
     "skill_one": "Used skill: {{names}}",
     "skill_other": "Used skills: {{names}}"
   },
+  "relate": {
+    "title": "Related to you",
+    "titleCount_one": "Related to you ({{count}})",
+    "titleCount_other": "Related to you ({{count}})",
+    "none": "This answer did not use your data.",
+    "ask": "Is this related to me?",
+    "asking": "Looking…",
+    "askNone": "Nothing in your data relates to this question.",
+    "error": "Could not check right now. Try again."
+  },
   "error": {
     "unreachable": "Sai can't be reached right now."
   },

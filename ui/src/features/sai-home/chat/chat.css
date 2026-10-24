@@ -224,6 +224,13 @@
 .sn-chat-used-list.is-skill { border-left-color: color-mix(in srgb, var(--cs) 55%, transparent); }
 .sn-chat-used-list.is-skill button { all: unset; cursor: pointer; font-family: var(--sn-mono); font-size: 12px; color: var(--sai-text); }
 .sn-chat-used-list.is-skill button:hover, .sn-chat-used-list.is-skill button:focus-visible { text-decoration: underline; }
+/* RUNTIME-ANSWER-THEN-RELATE-001: the lower layer, apart from the answer; amber like highlights. */
+.sn-chat-related { flex-basis: 100%; display: flex; flex-direction: column; gap: 2px; }
+.sn-chat-related-head { display: inline-flex; align-items: center; gap: 7px; min-height: 28px; margin: 0; font-size: 12px; color: var(--sn-hl, var(--sai-sem-knowledge)); }
+.sn-chat-related-head i { width: 7px; height: 7px; border-radius: 2px; background: currentColor; transform: rotate(45deg); }
+.sn-chat-related-list { border-left-color: rgba(232, 194, 106, 0.6); }
+.sn-chat-related-note { margin: 0; font-size: 12.5px; color: var(--sai-muted); }
+.sn-chat-related-why { color: var(--sai-muted); }
 /* Useful / Not useful: quiet until chosen; the chosen one stays marked. */
 .sn-chat-fb { display: inline-flex; gap: 2px; }
 .sn-chat-fb button { min-height: 28px; padding: 0 9px; border: 1px solid transparent; border-radius: 999px; background: none; font-size: 12px; color: var(--sai-muted); cursor: pointer; }

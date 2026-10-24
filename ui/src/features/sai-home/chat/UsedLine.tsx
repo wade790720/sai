@@ -8,6 +8,8 @@ import type { StreamMessage } from '../../home/types'
 import { useHighlights } from '../highlight/HighlightStore'
 import { PALETTES, readTheme } from '../shell/orbitTheme'
 import { Feedback } from './Feedback'
+import { RelatedBlock } from './RelatedBlock'
+import { relateOf } from './relate'
 
 /** Workspace Knowledge citations, one per note. A link Sai read this turn
  *  (`read_now`), an attached file (`attachment`) or a highlight (`excerpt`) is not one of the user's notes. */
@@ -53,7 +55,9 @@ export function UsedLine({ message }: { message: StreamMessage }) {
   const [whyOpen, setWhyOpen] = useState(false)
   const citations = Array.isArray(message.metadata?.citations) ? message.metadata.citations : []
   const notes = knowledgeNotes(citations)
-  const highlights = recalledHighlights(message.metadata?.excerpts_used, citations)
+  // RUNTIME-ANSWER-THEN-RELATE-001: with the layer present, its title row replaces "Used n of your highlights".
+  const relate = relateOf(message.metadata?.relate)
+  const highlights = relate ? [] : recalledHighlights(message.metadata?.excerpts_used, citations)
   const reads = Array.isArray(message.metadata?.read_sources) ? (message.metadata.read_sources as ReadSourceSummary[]) : []
   const readOk = reads.filter((r) => r.status !== 'FAILED').length
   // ADR-068: the skills whose full text this turn loaded.
@@ -65,6 +69,7 @@ export function UsedLine({ message }: { message: StreamMessage }) {
 
   return (
     <div className="sn-chat-used">
+      {relate && <RelatedBlock raw={message.metadata?.relate} runId={message.run_id} />}
       {/* Amber and first: the person's own highlights are the most prominent thing (plan §1). */}
       {highlights.length > 0 && (
         <div className="sn-chat-used-row">

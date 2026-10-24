@@ -61,6 +61,16 @@
     "skill_one": "用了技能：{{names}}",
     "skill_other": "用了技能：{{names}}"
   },
+  "relate": {
+    "title": "跟你有關",
+    "titleCount_one": "跟你有關（{{count}}）",
+    "titleCount_other": "跟你有關（{{count}}）",
+    "none": "這題沒有用到你的資料。",
+    "ask": "跟我有關嗎？",
+    "asking": "正在找…",
+    "askNone": "你的資料裡沒有跟這題有關的內容。",
+    "error": "現在查不到，請再試一次。"
+  },
   "error": {
     "unreachable": "現在連不上 Sai。"
   },
