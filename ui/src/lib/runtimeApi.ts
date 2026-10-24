@@ -1404,7 +1404,7 @@ export async function runtimeCaptureUnpair(): Promise<void> {
   await fetchJson('/v1/capture/pair', { method: 'DELETE' })
 }
 
-// --- Google Drive source (LIVING-002B, ADR-071) -------------------------------
+// --- Google Drive source (LIVING-002B, ADR-072) -------------------------------
 
 export type DriveImport = { external_id: string; title: string; mime_type: string; run_id: string; staged_at: string | null; active: boolean }
 export type DriveStatus = { configured: boolean; picker_configured: boolean; connected: boolean; imports: DriveImport[] }

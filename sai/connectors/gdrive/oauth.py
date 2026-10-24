@@ -1,4 +1,4 @@
-"""Google OAuth for one person on one machine (LIVING-002B, ADR-071).
+"""Google OAuth for one person on one machine (LIVING-002B, ADR-072).
 
     UI "Connect" ─► begin() ─► Google consent ─► 127.0.0.1 callback ─► complete()
                                                                         │

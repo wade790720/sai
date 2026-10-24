@@ -6,7 +6,7 @@ import {
 } from '../../../lib/runtimeApi'
 import { useToast } from '../shell/Toast'
 
-/** What the first version reads (Owner decision, ADR-071). */
+/** What the first version reads (Owner decision, ADR-072). */
 const MIME_TYPES = 'application/vnd.google-apps.document,application/pdf,text/plain,text/markdown'
 
 type PickerResult = { action: string; docs?: { id: string }[] }

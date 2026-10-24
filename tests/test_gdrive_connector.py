@@ -1,4 +1,4 @@
-"""LIVING-002B (ADR-071): Google Drive Source Connector.
+"""LIVING-002B (ADR-072): Google Drive Source Connector.
 
 Never the real Google API: OAuth runs against an httpx.MockTransport and the
 adapter reads from a fake Drive client.

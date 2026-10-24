@@ -780,7 +780,7 @@ def test_ar_no_credential_reaches_an_envelope(tmp_path: Path) -> None:
 
 
 def test_google_drive_lives_in_its_own_connector() -> None:
-    """Was deferred here; LIVING-002B (ADR-071) built it as sai/connectors/gdrive,
+    """Was deferred here; LIVING-002B (ADR-072) built it as sai/connectors/gdrive,
     not as part of the YouTube/NotebookLM work."""
     from sai.cognition.source import SourceProvider as P
 

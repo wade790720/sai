@@ -998,13 +998,24 @@
   },
   {
     "id": "ADR-071",
-    "title": "Google Drive is a read-only Source Connector on drive.file + Google Picker; a picked file stages and grows Knowledge only after the person activates it",
+    "title": "Search-time query rewrite for cross-language retrieval: transient, discovery-only, never stored",
     "status": "accepted",
     "date": "2026-10-24",
     "spec_version": "0.12",
+    "area": "knowledge",
+    "context": "Retrieval is purely lexical, so a zh question cannot find an English Source (快思慢想 vs Thinking, Fast and Slow). ADR-061 human aliases have no write path. Owner chose direction A on 2026-10-24; the Chief Architect approved it with conditions C1-C7 the same day (KNOWLEDGE-XLANG-QUERY-001).",
+    "decision": "(1) C1: the rewrite lives in the caller, ContextAssembler.assemble; KnowledgeRetriever stays deterministic. (2) C2: only after an empty first retrieval, with activated Knowledge, and when the question's dominant script differs from the corpus script counted over bundle and Source titles. (3) C3: second-pass items are discovery_only (generalised alias_only) and never growth material. (4) C4: terms never enter request_text, the prompt, the conversation or growth input; run_summary.query_rewrite only. (5) C5: the rewrite input is the question alone. (6) C6: at most 8 terms of at most 40 characters, words only. (7) Privacy: existing router privacy_requirement; no rewrite when only local providers are allowed. (8) The rewrite is never stored, never Evidence, never an alias.",
+    "consequences": "SPEC 0.12 workspace_knowledge_retrieval.query_rewrite. One extra model call on a qualifying turn. Not done: multilingual embeddings (B), an alias editor (C), and a wrong first-pass hit still never triggers a rewrite. The terms are in the CORE_CONTEXT_ASSEMBLED event metadata, which is what run_summary reads."
+  },
+  {
+    "id": "ADR-072",
+    "title": "Google Drive is a read-only Source Connector on drive.file + Google Picker; a picked file stages and grows Knowledge only after the person activates it",
+    "status": "accepted",
+    "date": "2026-10-24",
+    "spec_version": "0.13",
     "area": "connectors",
     "context": "LIVING-002B. GOOGLE_DRIVE was declared in SourceProvider without an adapter. V4 principle (ADR-064): Knowledge enters only from what the person marks or from sources the person activates. Owner decisions (2026-10-24): scope drive.file + Google Picker; a Desktop OAuth client in the Owner's own Google Cloud project, values in .env.local; file types Google Docs, PDF, plain text/Markdown.",
     "decision": "(1) OAuth: Desktop client, authorization code + PKCE S256 + one-time state (10 min), loopback redirect http://127.0.0.1:<runtime port>/v1/connectors/gdrive/callback, scope drive.file only. (2) Only the refresh token persists, in .env.local (GOOGLE_DRIVE_REFRESH_TOKEN) via upsert_env_local; the access token lives in memory. The one exception: POST /v1/connectors/gdrive/picker hands the short-lived access token to the Sai UI origin only, because Google Picker runs in the browser. (3) Disconnect revokes at Google, then removes the local token even if the revoke fails, and says which happened. invalid_grant on refresh also removes it. (4) DriveClient allows GET on /files/{id} and /files/{id}/export only, refused before the network otherwise; 10 MB cap; 403 and 404 stay distinct. (5) Read: Google Docs exported as text/markdown, PDF text via pypdf (no OCR; no text layer, encrypted or trashed is refused by name), text/plain and text/markdown. Every other type is refused with unsupported_type. (6) DriveAdapter -> SourceEnvelope(provider GOOGLE_DRIVE, external_id = file id, external_scope = folder:<first parent>) -> K-003A -> STAGING. Unchanged content returns UNCHANGED and stages nothing. An import never activates and the module does not reference growth. (7) Activation is the existing POST /v1/knowledge/<run_id>/activate, pressed by the person in Settings. (8) Imports list is this Workspace's only (ADR-062). The sandbox refuses every Drive route (ADR-069).",
-    "consequences": "SPEC 0.12 source_connectors.implemented.google_drive. Settings gets a Google Drive section (connect, pick, staged/active list with Activate, disconnect). drive.file is a non-sensitive scope, so no Google verification is needed. No folder crawl, no sync, no webhooks, no write-back. The Owner must create the OAuth client and a Picker API key before a real connection; nothing was tried against the real Google API in this ticket."
+    "consequences": "SPEC 0.13 source_connectors.implemented.google_drive. Settings gets a Google Drive section (connect, pick, staged/active list with Activate, disconnect). drive.file is a non-sensitive scope, so no Google verification is needed. No folder crawl, no sync, no webhooks, no write-back. The Owner must create the OAuth client and a Picker API key before a real connection; nothing was tried against the real Google API in this ticket."
   }
 ]

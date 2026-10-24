@@ -19,6 +19,7 @@ from sai.runtime.context import ContextAssembler
 from sai.knowledge.workspace_store import WorkspaceKnowledgeStore
 from sai.runtime.events import EntityRef, RuntimeEventType
 from sai.runtime.knowledge_retriever import KnowledgeRetriever
+from sai.runtime.query_rewrite import QueryRewriter
 from sai.runtime import learning, self_review
 from sai.runtime.growth_service import GrowthService
 from sai.runtime.domain_signal import DomainSignalStore
@@ -336,6 +337,8 @@ class SaiCore:
             growth=self.growth,
             excerpts=self.excerpts,
             skills=self.skills,
+            # ADR-071: off under prefer_mock (the test default), like Read-Now.
+            query_rewriter=None if prefer_mock else QueryRewriter(self.router),
         )
         # RUNTIME-CHAT-002: Read-Now. Off under prefer_mock (the test
         # default) so no test ever touches the network by accident; the live
@@ -537,6 +540,7 @@ class SaiCore:
                 knowledge_sources_used=assembled.knowledge_sources_used,
                 knowledge_types_used=assembled.knowledge_types_used,
                 memory_used=assembled.memory_used,
+                query_rewrite=assembled.query_rewrite,
                 read_sources=[
                     {"kind": s["kind"], "status": s["status"], "host": s["host"]} for s in assembled.read_sources
                 ],

@@ -1,4 +1,4 @@
-# Google Drive 連線設定（LIVING-002B / ADR-071）
+# Google Drive 連線設定（LIVING-002B / ADR-072）
 
 這份說明讓 Sai 的 Google Drive connector 能真的連上你的 Drive。
 只要做一次，大約 10 分鐘。做完之後，連線就是「按連線 → 登入 Google → 允許」。

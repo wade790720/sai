@@ -932,7 +932,7 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
             self._json(500, {"ok": False, "error": f"sandbox_{action}_failed"})
 
     def _gdrive_route(self, method: str, path: str, qs: dict[str, list[str]], data: dict[str, Any]) -> None:
-        """LIVING-002B (ADR-071): Google Drive connect / pick / import / disconnect.
+        """LIVING-002B (ADR-072): Google Drive connect / pick / import / disconnect.
         An import stages only; Knowledge waits for the person's Activate."""
         from sai.connectors.gdrive import DriveError
         from sai.knowledge.ingestion.pipeline import IngestionError
