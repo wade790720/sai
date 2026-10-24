@@ -23,6 +23,7 @@ import { SettingsView } from './settings/SettingsView'
 import { SkillsView } from './skills/SkillsView'
 import { Dock, type NextMode } from './shell/Dock'
 import { HomeAnswer } from './shell/HomeAnswer'
+import { answerShown } from './shell/answerTurn'
 import { HomeComposer } from './shell/HomeComposer'
 import { HomeOrbit } from './shell/HomeOrbit'
 import { GuidedTour } from './tour/GuidedTour'
@@ -224,8 +225,9 @@ function HomeNextPage() {
           {mode === 'home' && (
             <>
               <HomeOrbit coreState={coreState} attentive={focused} panelOpen={strip} onTogglePanel={toggleStrip} sideCard={homeCard} onOpenChat={() => setMode('chat')} onOpenKnowledge={openKnowledge} onOpenGrowth={() => onMode('growth')} onOpenProposals={() => { onMode('growth'); setGrowthSection('proposals') }} onOpenSkills={() => openSkills()} />
-              <HomeComposer onSend={askFromHome} onVideo={(id) => setParams({ video: id })} onRead={readFromHome} onFocusChange={setFocused} disabled={conv.reasoning} />
-              {homeCard && <HomeAnswer conv={conv} onOpenChat={() => onMode('chat')} onClose={() => setHomeCard(false)} />}
+              {/* While the answer card shows, its own input continues that thread; the center composer would start a new one. */}
+              {!answerShown(homeCard, conv.messages, conv.reasoning) && <HomeComposer onSend={askFromHome} onVideo={(id) => setParams({ video: id })} onRead={readFromHome} onFocusChange={setFocused} disabled={conv.reasoning} />}
+              {homeCard && <HomeAnswer conv={conv} onOpenChat={() => onMode('chat')} onClose={() => setHomeCard(false)} onFocusChange={setFocused} />}
               <DailyIsland onProfile={() => onMode('profile')} />
             </>
           )}

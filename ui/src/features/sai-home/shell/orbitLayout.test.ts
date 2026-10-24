@@ -4,8 +4,23 @@ import { fitView, litDots, MAX_DOTS, toggleExpanded } from './orbitLayout'
 it('fits the collapsed orbit: about 1.0 at 1030px high with the answer card open, smaller on a small window', () => {
   expect(fitView(1920, 1030, true).k).toBeGreaterThan(0.98)
   expect(fitView(1920, 1030, true).k).toBeLessThanOrEqual(1.05)
-  expect(fitView(1920, 1030, true).k).toBe(fitView(1920, 1030, false).k) // on a wide window the height limits, not the card
-  expect(fitView(1366, 768, true).k).toBeLessThan(fitView(1366, 768, false).k)
+  expect(fitView(1366, 768, true).k).toBeLessThan(fitView(1366, 768, false).k) // under 1400px the card shrinks the orb
+  expect(fitView(1366, 768, true).x).toBe(0)
+})
+
+it('under 1400px with the card open, never shrinks the orb below 0.55', () => {
+  expect(fitView(1300, 850, true).k).toBe(0.55) // the card covers the orb's right edge instead
+  expect(fitView(1366, 768, true).k).toBeGreaterThanOrEqual(0.55)
+  expect(fitView(1300, 850, false).k).toBeGreaterThan(0.55)
+  expect(fitView(300, 300, false).k).toBe(0.3) // without the card, the old floor
+})
+
+it('keeps the scale and moves the orb left by half the card from 1400px wide', () => {
+  for (const [w, h] of [[1400, 900], [1600, 950], [1920, 1030]]) {
+    expect(fitView(w, h, true).k).toBe(fitView(w, h, false).k)
+    expect(fitView(w, h, true).x).toBe(-465 / 2)
+  }
+  expect(fitView(1920, 1030, false).x).toBe(0)
   expect(fitView(800, 600, false).k).toBeLessThan(0.6)
   expect(fitView(300, 300, false).k).toBe(0.3)
 })

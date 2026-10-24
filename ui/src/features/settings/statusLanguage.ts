@@ -7,6 +7,7 @@ const BY_CODE: Record<string, string> = {
   DEGRADED: '不穩',
   BLOCKED: '暫時不可用',
   UNKNOWN: '尚未檢查',
+  UNVERIFIED: '未驗證',
   NOT_CONFIGURED: '尚未連接',
   QUOTA_EXHAUSTED: '免費額度已用完',
   BILLING_REQUIRED: '需要儲值',
@@ -30,6 +31,8 @@ export function humanStatus(
   configured?: boolean,
 ): string {
   if (configured === false) return BY_CODE.NOT_CONFIGURED
+  // Saved without a test: an older error belongs to before the change.
+  if (health === 'UNVERIFIED') return BY_CODE.UNVERIFIED
   const code = route?.last_error_code || route?.last_error_category
   if (health !== 'AVAILABLE' && code && BY_CODE[code]) return BY_CODE[code]
   if (health === 'BLOCKED' && code && BY_CODE[code]) return BY_CODE[code]

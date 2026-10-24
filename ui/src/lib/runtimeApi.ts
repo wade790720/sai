@@ -485,7 +485,7 @@ export async function runtimeProviderKeys(): Promise<ProviderKeyStatus[]> {
 
 // --- Provider Control Center (RUNTIME-SETTINGS-002) ---------------------------
 
-export type RouteHealthState = 'AVAILABLE' | 'DEGRADED' | 'BLOCKED' | 'UNKNOWN' | 'NOT_CONFIGURED'
+export type RouteHealthState = 'AVAILABLE' | 'DEGRADED' | 'BLOCKED' | 'UNKNOWN' | 'NOT_CONFIGURED' | 'UNVERIFIED'
 
 export type RouteState = {
   provider: string
@@ -616,11 +616,14 @@ export async function runtimeProviders(): Promise<ControlCenter> {
 }
 
 /** Change a route's model/enabled/quota. Applies on the next request; a model
- *  change is tested right away with the smallest real request. */
+ *  change is tested right away with the smallest real request, unless
+ *  `check: false` (Home): then it is only saved and the route is UNVERIFIED
+ *  until a real turn answers on it. */
 export async function runtimeProviderSettings(
   id: string,
   change: {
     model?: string
+    check?: boolean
     enabled?: boolean
     quota?: {
       total: number
@@ -630,7 +633,7 @@ export async function runtimeProviderSettings(
       clear?: boolean
     }
   },
-): Promise<ControlCenter & { check: RouteCheck | null }> {
+): Promise<ControlCenter & { check: RouteCheck | null; verified?: false }> {
   return fetchJson(`/v1/providers/${encodeURIComponent(id)}/settings`, {
     method: 'POST',
     body: JSON.stringify(change),

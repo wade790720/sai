@@ -64,6 +64,26 @@
     "projects": "你的知識用在哪裡。",
     "skills": "符合你的請求時，Sai 會照著做的指引。每一個都由你安裝。Sai 從不執行腳本。"
   },
+  "why": {
+    "knowledge": "記得更多：每一筆知識都能追回你在哪裡學到。",
+    "sources": "知識只從你選的來源進來，不是替你收集的雜訊。",
+    "memory": "讓你不必重複說明自己，建議也合你，而不是合一般人。",
+    "experience": "從結果學，不只從閱讀學。判斷力就是這樣慢慢變好。",
+    "projects": "在對的時候想起：知識來到工作旁邊，不用你去找。",
+    "skills": "好習慣變成 Sai 能照你要求去做的事。"
+  },
+  "how": {
+    "memory": "這裡只顯示你告訴 Sai 或已確認的事。Sai 推測的項目放在「推測」裡，等你確認。",
+    "experience": "覆盤心得和回覆結果記在這裡。兩個來自不同回覆的案例相符時，Sai 會產生模式候選。你確認之前，它不算事實。",
+    "projects": "專案來自你告訴 Sai 的事，或 Sai 推測、你確認的事。30 天沒有更新的專案會移到「已封存」。",
+    "skills": "新技能先等你審閱。Sai 只用你開啟的技能。"
+  },
+  "card": {
+    "what": "這是什麼",
+    "why": "Sai 為什麼需要它",
+    "how": "怎麼運作",
+    "inside": "裡面有"
+  },
   "empty": {
     "knowledge": "還沒有知識。它會從你留下的東西長出來。",
     "sources": "還沒有對話。問 Sai 一個問題就會開始。",
@@ -98,7 +118,14 @@
     "title": "檢視",
     "hide": "隱藏面板",
     "recenter": "回到中心",
-    "theme": "主題"
+    "theme": "主題",
+    "model": "模型",
+    "modelReadOnly": "這個路線的模型不能在這裡更換。到設定裡管理模型。",
+    "modelNone": "目前沒有可用的模型路線。到設定裡加入模型。",
+    "modelFailed": "無法更換模型。請確認 Sai 正在執行，然後再試一次。",
+    "unverified": "未驗證",
+    "unverifiedHint": "已儲存，還沒有測試。下一次真的回覆成功後，這個標記就會消失。",
+    "more": "更多：設定"
   },
   "theme": {
     "sai": "Sai",
@@ -143,12 +170,13 @@
   },
   "answer": {
     "label": "Sai 的回答",
-    "openChat": "到對話頁看"
+    "openChat": "看完整對話",
+    "continue": "繼續問 Sai…"
   },
   "guesses": {
-    "label_one": "Sai 猜的 · {{count}}",
-    "label_other": "Sai 猜的 · {{count}}",
-    "what": "這些是 Sai 從你的對話中注意到的。真的就確認。你確認之前，Sai 不會使用這些猜測。",
+    "label_one": "推測 · {{count}}",
+    "label_other": "推測 · {{count}}",
+    "what": "這些是 Sai 從你的對話中注意到的。真的就確認。你確認之前，Sai 不會使用這些推測。",
     "whereProjects": "專案從哪裡來：你在對話或設定裡告訴 Sai，或 Sai 從你的對話中注意到。這裡只顯示你告訴過 Sai 或已確認的專案。",
     "confirm": "確認",
     "notProject": "不是專案",

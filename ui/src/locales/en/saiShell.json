@@ -64,6 +64,26 @@
     "projects": "Where your knowledge is applied.",
     "skills": "Guidance Sai follows when it fits your request. You install each one. Sai never runs scripts."
   },
+  "why": {
+    "knowledge": "Remember more: knowledge you can trace back to where you learned it.",
+    "sources": "Knowledge enters from sources you chose, not from noise collected for you.",
+    "memory": "So you never repeat yourself, and advice fits you, not an average user.",
+    "experience": "Learn from results, not only from reading. This is how judgment improves over time.",
+    "projects": "Recall at the right time: knowledge comes to the work, not the other way round.",
+    "skills": "Good habits become something Sai can do on request."
+  },
+  "how": {
+    "memory": "Only what you told Sai or confirmed is shown here. Items Sai inferred wait under Inferred until you confirm them.",
+    "experience": "Your review reflections and reply outcomes are recorded here. When two Cases from different replies match, Sai makes a Pattern candidate. It is not a fact until you confirm it.",
+    "projects": "Projects come from what you tell Sai, or from what Sai inferred and you confirmed. A project not updated for 30 days moves to Archived.",
+    "skills": "A new skill waits for your review. Sai uses only the skills you turned on."
+  },
+  "card": {
+    "what": "What it is",
+    "why": "Why Sai needs it",
+    "how": "How it works",
+    "inside": "Inside"
+  },
   "empty": {
     "knowledge": "No knowledge yet. It grows from what you keep.",
     "sources": "No conversations yet. Ask Sai something to start one.",
@@ -98,7 +118,14 @@
     "title": "View",
     "hide": "Hide panel",
     "recenter": "Recenter",
-    "theme": "Theme"
+    "theme": "Theme",
+    "model": "Model",
+    "modelReadOnly": "This route's model cannot change here. Manage models in Settings.",
+    "modelNone": "No model route is available now. Add a model in Settings.",
+    "modelFailed": "Could not change the model. Make sure Sai is running, then try again.",
+    "unverified": "Unverified",
+    "unverifiedHint": "Saved, not tested yet. This mark goes away after the next real reply succeeds.",
+    "more": "More: Settings"
   },
   "theme": {
     "sai": "Sai",
@@ -143,12 +170,13 @@
   },
   "answer": {
     "label": "Sai's answer",
-    "openChat": "Open in Chat"
+    "openChat": "See the full chat",
+    "continue": "Ask Sai a follow-up…"
   },
   "guesses": {
-    "label_one": "Sai's guesses · {{count}}",
-    "label_other": "Sai's guesses · {{count}}",
-    "what": "Sai noticed these in your conversations. Confirm the ones that are real. Sai does not use a guess until you confirm it.",
+    "label_one": "Inferred · {{count}}",
+    "label_other": "Inferred · {{count}}",
+    "what": "Sai noticed these in your conversations. Confirm the ones that are real. Sai does not use an inferred item until you confirm it.",
     "whereProjects": "Where projects come from: you tell Sai about one in a chat or in Settings, or Sai notices one in your conversations. Only the ones you told Sai or confirmed are shown here.",
     "confirm": "Confirm",
     "notProject": "Not a project",

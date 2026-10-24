@@ -66,6 +66,8 @@
 .sn-composer .c-chips button:hover { background: rgba(232, 194, 106, 0.16); }
 .sn-composer .c-orb { margin-top: 5px; }
 .sn-composer textarea { all: unset; flex: 1; min-width: 0; font-size: 15px; line-height: 22px; color: #fff; resize: none; white-space: pre-wrap; overflow-wrap: anywhere; scrollbar-width: thin; scrollbar-color: rgba(255, 255, 255, 0.1) transparent; }
+/* The gold .c-box border is the focus indicator: no second dashed outline inside it. */
+.sn-composer textarea:focus-visible { outline: none; }
 .sn-composer textarea::placeholder { color: var(--sn-ink-3); }
 .sn-composer .c-tools { display: flex; justify-content: flex-end; align-items: center; gap: 8px; }
 .sn-composer .c-send { all: unset; cursor: pointer; width: 32px; height: 32px; border-radius: 10px; display: grid; place-items: center; background: #e6eaec; color: #05070a; font-weight: 600; flex: none; }
@@ -163,6 +165,8 @@
 .sn-insp h2 { font-size: 20px; font-weight: 500; margin: 10px 0 4px; letter-spacing: -0.01em; overflow-wrap: anywhere; }
 .sn-insp .i-meta { font-size: 13px; color: rgba(227, 232, 235, 0.6); margin: 0; }
 .sn-insp .i-sec { font-size: 12.5px; color: rgba(227, 232, 235, 0.7); line-height: 1.55; margin: 12px 0; }
+.sn-insp .i-sec span, .sn-insp .i-sub { display: block; font-size: 10px; color: rgba(227, 232, 235, 0.4); text-transform: uppercase; letter-spacing: 0.12em; margin-bottom: 4px; }
+.sn-insp .i-sec.how { padding: 9px 10px; border-radius: 8px; background: rgba(255, 255, 255, 0.03); }
 .sn-insp .i-list { margin: 0; padding-left: 16px; font-size: 12.5px; color: rgba(227, 232, 235, 0.75); line-height: 1.75; overflow-wrap: anywhere; }
 .sn-insp .i-empty { font-size: 12.5px; color: var(--sn-ink-3); margin: 0; }
 .sn-insp .i-actions { display: flex; gap: 6px; margin-top: 14px; }
@@ -181,15 +185,26 @@
 .sn-insp .i-guesses button:focus-visible { outline: 1px dashed var(--c); outline-offset: 2px; }
 
 /* ── View strip: under the composer, slides down out of the window when closed ── */
-.sn-panel { position: absolute; z-index: 14; left: 50%; bottom: 0; width: min(640px, calc(100vw - 140px)); box-sizing: border-box; display: flex; align-items: center; gap: 10px; padding: 10px 14px; background: rgba(8, 11, 15, 0.86); border: 1px solid var(--sn-line); border-bottom: none; border-radius: 16px 16px 0 0; backdrop-filter: blur(20px); transform: translate(-50%, 110%); pointer-events: none; transition: transform 320ms var(--sn-ease); }
+.sn-panel { position: absolute; z-index: 14; left: 50%; bottom: 0; width: min(820px, calc(100vw - 140px)); box-sizing: border-box; display: flex; align-items: center; gap: 10px; padding: 10px 14px; background: rgba(8, 11, 15, 0.86); border: 1px solid var(--sn-line); border-bottom: none; border-radius: 16px 16px 0 0; backdrop-filter: blur(20px); transform: translate(-50%, 110%); pointer-events: none; transition: transform 320ms var(--sn-ease); }
 .sn-panel.open { transform: translate(-50%, 0); pointer-events: auto; }
-.sn-panel .p-label { font: 500 9.5px var(--sn-mono); letter-spacing: 0.16em; text-transform: uppercase; color: rgba(227, 232, 235, 0.4); }
+.sn-panel .p-label { font: 500 9.5px var(--sn-mono); letter-spacing: 0.16em; text-transform: uppercase; color: rgba(227, 232, 235, 0.4); white-space: nowrap; flex: none; }
 .sn-panel .p-themes { display: flex; gap: 6px; flex: 1; min-width: 0; }
 .sn-panel .p-themes button { all: unset; cursor: pointer; display: flex; align-items: center; gap: 8px; padding: 6px 10px; border-radius: 10px; border: 1px solid rgba(255, 255, 255, 0.07); background: rgba(255, 255, 255, 0.02); }
 .sn-panel .p-themes button.on { border-color: rgba(87, 211, 196, 0.5); }
 .sn-panel .p-themes .sw { display: flex; gap: 3px; }
 .sn-panel .p-themes .sw i { width: 10px; height: 10px; border-radius: 3px; }
 .sn-panel .p-themes .nm { font-size: 12.5px; }
+/* Themes keep their size; the model name shrinks with ellipsis on a narrower strip. */
+.sn-panel .p-themes button { flex: none; white-space: nowrap; }
+.sn-panel .p-model { display: flex; align-items: center; gap: 8px; min-width: 0; flex: 0 1 auto; }
+.sn-panel .p-model select, .sn-panel .p-model output { min-width: 56px; max-width: 200px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 12px var(--sn-mono); color: rgba(227, 232, 235, 0.85); padding: 6px 8px; border-radius: 8px; border: 1px solid rgba(255, 255, 255, 0.08); background: rgba(255, 255, 255, 0.02); }
+.sn-panel .p-model select { cursor: pointer; color-scheme: dark; }
+.sn-panel .p-model-col { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.sn-panel .p-model-row { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.sn-panel .p-unverified { flex: none; font: 500 9.5px var(--sn-mono); letter-spacing: 0.06em; color: #e8c26a; padding: 2px 6px; border-radius: 6px; border: 1px dashed rgba(232, 194, 106, 0.55); cursor: help; }
+.sn-panel .p-more { font-size: 10.5px; color: rgba(227, 232, 235, 0.5); text-decoration: none; }
+.sn-panel .p-more:hover { color: #fff; text-decoration: underline; }
+.sn-panel .p-model select:disabled { opacity: 0.55; cursor: default; }
 .sn-panel .p-btn { all: unset; cursor: pointer; font: 500 10px var(--sn-mono); letter-spacing: 0.06em; text-transform: uppercase; color: rgba(227, 232, 235, 0.65); padding: 8px 10px; border-radius: 8px; border: 1px solid rgba(255, 255, 255, 0.08); background: rgba(255, 255, 255, 0.02); white-space: nowrap; }
 .sn-panel .p-btn:hover { color: #fff; border-color: rgba(255, 255, 255, 0.2); }
 .sn-panel .p-close { all: unset; cursor: pointer; color: rgba(255, 255, 255, 0.4); font-size: 18px; line-height: 1; padding: 0 4px; }
@@ -244,12 +259,20 @@
 .sn-root.leaving .sn-composer { opacity: 0; transition: opacity 200ms ease; }
 
 /* HOME-CHAT-STAY: the answer card on the right, where the View panel was; the left inspector and Recent activity stay clear. Message bubbles reuse home.css (.sai-msg). */
-.sn-answer { position: absolute; z-index: 8; right: 14px; top: 14px; bottom: 110px; width: min(320px, calc(100vw - 32px)); display: flex; flex-direction: column; box-sizing: border-box; padding: 12px 16px 14px; border-radius: 16px; background: var(--sn-panel); border: 1px solid var(--sn-line); backdrop-filter: blur(18px); animation: sn-fade 300ms ease both; }
+.sn-answer { position: absolute; z-index: 8; right: 14px; top: 14px; bottom: 110px; width: min(465px, calc(100vw - 32px)); display: flex; flex-direction: column; box-sizing: border-box; padding: 12px 16px 14px; border-radius: 16px; background: var(--sn-panel); border: 1px solid var(--sn-line); backdrop-filter: blur(18px); animation: sn-fade 300ms ease both; }
 .sn-answer .a-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; font: 500 9.5px var(--sn-mono); letter-spacing: 0.16em; text-transform: uppercase; color: var(--sn-ink-3); }
 .sn-answer .a-head span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sn-answer .a-close { all: unset; cursor: pointer; color: rgba(255, 255, 255, 0.4); font-size: 18px; line-height: 1; padding: 0 4px; }
 .sn-answer .a-body { flex: 1; min-height: 0; overflow: auto; display: flex; flex-direction: column; gap: 12px; margin-top: 10px; scrollbar-width: thin; scrollbar-color: rgba(255, 255, 255, 0.1) transparent; }
 .sn-answer .sn-chat-turn { display: flex; flex-direction: column; gap: 6px; }
-.sn-answer .a-foot { display: flex; justify-content: flex-end; margin-top: 10px; }
-.sn-answer .a-foot button { all: unset; cursor: pointer; font-size: 12px; padding: 7px 11px; border-radius: 8px; border: 1px solid rgba(255, 255, 255, 0.1); color: rgba(227, 232, 235, 0.8); }
-.sn-answer .a-foot button:hover { color: #fff; border-color: rgba(255, 255, 255, 0.25); }
+.sn-answer .a-open { all: unset; cursor: pointer; align-self: flex-start; margin-top: 8px; font-size: 12px; color: rgba(227, 232, 235, 0.65); }
+.sn-answer .a-open:hover { color: #fff; }
+.sn-answer .a-close:hover { color: #fff; }
+/* The card's own input: the same gold focus border as the center composer, no second dashed outline. */
+.sn-answer .a-foot { display: flex; align-items: flex-end; gap: 8px; margin-top: 10px; padding: 8px 8px 8px 12px; border-radius: 12px; border: 1px solid rgba(255, 255, 255, 0.09); background: rgba(10, 13, 18, 0.6); }
+.sn-answer .a-foot:focus-within { border-color: rgba(232, 194, 106, 0.4); }
+.sn-answer .a-foot textarea { all: unset; flex: 1; min-width: 0; field-sizing: content; min-height: 22px; max-height: 132px; overflow-y: auto; font-size: 14px; line-height: 22px; color: #fff; white-space: pre-wrap; overflow-wrap: anywhere; }
+.sn-answer .a-foot textarea:focus-visible { outline: none; }
+.sn-answer .a-foot textarea::placeholder { color: var(--sn-ink-3); }
+.sn-answer .a-send { all: unset; cursor: pointer; width: 28px; height: 28px; border-radius: 8px; display: grid; place-items: center; background: #e6eaec; color: #05070a; font-weight: 600; flex: none; }
+.sn-answer .a-send:disabled { background: rgba(255, 255, 255, 0.08); color: rgba(255, 255, 255, 0.3); cursor: default; }

@@ -67,6 +67,8 @@ class RouteState:
     last_safe_error_message: Optional[str] = None
     cooldown_until: Optional[float] = None
     consecutive_failures: int = 0
+    # Set when a model was saved without a test (Home's model switch); the next real call clears it.
+    unverified_since: Optional[float] = None
 
     def health(self, now: float) -> str:
         cooling = self.cooldown_until is not None and self.cooldown_until > now
@@ -74,6 +76,8 @@ class RouteState:
             return "BLOCKED"
         if cooling:
             return "DEGRADED"
+        if self.unverified_since is not None:
+            return "UNVERIFIED"
         if self.last_success_at is None and self.last_failure_at is None:
             return "UNKNOWN"
         if (self.last_success_at or 0) >= (self.last_failure_at or 0):
@@ -82,7 +86,7 @@ class RouteState:
 
     def to_dict(self, now: float) -> dict[str, Any]:
         d = asdict(self)
-        for k in ("last_success_at", "last_failure_at", "last_checked_at", "cooldown_until"):
+        for k in ("last_success_at", "last_failure_at", "last_checked_at", "cooldown_until", "unverified_since"):
             d[k] = _iso(d[k])
         if self.cooldown_until is None or self.cooldown_until <= now:
             d["cooldown_until"] = None
@@ -134,6 +138,12 @@ class RouteHealth:
         s.last_latency_ms = latency_ms
         s.cooldown_until = None
         s.consecutive_failures = 0
+        s.unverified_since = None
+        self._save()
+
+    def mark_unverified(self, provider: str, model: str) -> None:
+        """The model was saved without a test: not failed, just not seen to work yet."""
+        self._get(provider, model).unverified_since = self._clock()
         self._save()
 
     def record_failure(
@@ -157,6 +167,7 @@ class RouteHealth:
         s.last_provider_error_code = native_code
         s.last_safe_error_message = message
         s.consecutive_failures += 1
+        s.unverified_since = None
         wait: Optional[float] = None
         if code in _BLOCKING:
             wait = _BLOCKING[code]
