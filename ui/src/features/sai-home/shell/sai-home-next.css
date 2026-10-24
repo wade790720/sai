@@ -215,6 +215,7 @@
   .sn-root.strip-open .sn-composer { bottom: 176px; }
   .sn-activity { left: 16px; right: 16px; width: auto; bottom: 150px; }
   .sn-insp { left: 16px; right: 16px; top: 84px; width: auto; max-height: calc(100vh - 260px); }
+  .sn-answer { left: 8px; right: 8px; top: 84px; bottom: 160px; width: auto; }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -229,8 +230,8 @@
 @keyframes sn-leave { to { transform: scale(2.4); opacity: 0; } }
 .sn-root.leaving .sn-composer { opacity: 0; transition: opacity 200ms ease; }
 
-/* HOME-CHAT-STAY: the answer card beside the orb. Message bubbles reuse home.css (.sai-msg). */
-.sn-answer { position: absolute; z-index: 8; left: 84px; top: 50%; transform: translateY(-50%); width: min(440px, 40vw); max-height: 64vh; display: flex; flex-direction: column; box-sizing: border-box; padding: 12px 16px 14px; border-radius: 16px; background: var(--sn-panel); border: 1px solid var(--sn-line); backdrop-filter: blur(18px); animation: sn-fade 300ms ease both; }
+/* HOME-CHAT-STAY: the answer card on the right, where the View panel was; the left inspector and Recent activity stay clear. Message bubbles reuse home.css (.sai-msg). */
+.sn-answer { position: absolute; z-index: 8; right: 14px; top: 14px; bottom: 110px; width: min(320px, calc(100vw - 32px)); display: flex; flex-direction: column; box-sizing: border-box; padding: 12px 16px 14px; border-radius: 16px; background: var(--sn-panel); border: 1px solid var(--sn-line); backdrop-filter: blur(18px); animation: sn-fade 300ms ease both; }
 .sn-answer .a-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; font: 500 9.5px var(--sn-mono); letter-spacing: 0.16em; text-transform: uppercase; color: var(--sn-ink-3); }
 .sn-answer .a-head span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sn-answer .a-close { all: unset; cursor: pointer; color: rgba(255, 255, 255, 0.4); font-size: 18px; line-height: 1; padding: 0 4px; }
