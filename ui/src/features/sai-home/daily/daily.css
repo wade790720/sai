@@ -32,7 +32,8 @@
 .sn-d-plan input { accent-color: var(--sn-hl); margin-top: 2px; }
 .sn-d-plan .txt { flex: 1; font-size: 12.5px; line-height: 1.4; min-width: 0; }
 .sn-d-plan .txt small { display: block; margin-top: 3px; font-size: 10.5px; color: var(--sn-ink-3); }
-.sn-d-plan .chip { font-weight: 500; color: #f3e6c4; background: rgba(232, 194, 106, 0.1); border: 1px solid rgba(232, 194, 106, 0.28); border-radius: 6px; padding: 0 5px; margin-right: 4px; }
+.sn-d-plan .basis button { all: unset; cursor: pointer; color: #f3e6c4; border-bottom: 1px dotted rgba(232, 194, 106, 0.5); }
+.sn-d-plan .basis button:hover { color: #fff; border-bottom-color: #fff; }
 .sn-d-plan li.done .txt { color: var(--sn-ink-3); text-decoration: line-through; }
 .sn-d-plan .mv { display: flex; gap: 2px; }
 .sn-d-plan .mv button { all: unset; cursor: pointer; font-size: 11px; color: var(--sn-ink-3); padding: 0 4px; }
