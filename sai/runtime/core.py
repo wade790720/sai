@@ -20,6 +20,7 @@ from sai.knowledge.workspace_store import WorkspaceKnowledgeStore
 from sai.runtime.events import EntityRef, RuntimeEventType
 from sai.runtime.knowledge_retriever import KnowledgeRetriever
 from sai.runtime.query_rewrite import QueryRewriter
+from sai.runtime.question_type import answer_then_relate_from_config
 from sai.runtime import learning, self_review
 from sai.runtime.growth_service import GrowthService
 from sai.runtime.domain_signal import DomainSignalStore
@@ -189,6 +190,7 @@ class SaiCore:
         narratives: Optional[SelfNarrativeStore] = None,
         persist_narratives: bool = False,
         narrative_in_context: Optional[bool] = None,
+        answer_then_relate: Optional[bool] = None,
         workspace_id: str = DEFAULT_WORKSPACE_ID,
     ) -> None:
         if development_mode is None:
@@ -350,6 +352,9 @@ class SaiCore:
             narratives=self.narratives,
             narrative_in_context=(narrative_in_context if narrative_in_context is not None
                                   else narrative_in_context_from_config()),
+            # RUNTIME-ANSWER-THEN-RELATE-001: config runtime.answer_then_relate, default ON.
+            answer_then_relate=(answer_then_relate if answer_then_relate is not None
+                                else answer_then_relate_from_config()),
         )
         # RUNTIME-CHAT-002: Read-Now. Off under prefer_mock (the test
         # default) so no test ever touches the network by accident; the live

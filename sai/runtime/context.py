@@ -17,6 +17,7 @@ from sai.runtime import skills as skills_mod
 from sai.runtime.learning import LearnedMemoryItem, retrieve_learned_experience
 from sai.runtime.memory import MemoryStore
 from sai.runtime.query_rewrite import precondition_holds
+from sai.runtime.question_type import PERSONAL, WORLD, classify_question
 from sai.runtime.personal_context import DEFAULT_WORKSPACE_ID, PersonalContextStore, select_relevant_context
 from sai.runtime.self_document import narrative_context_block
 from sai.runtime.read_now import (
@@ -260,6 +261,17 @@ class AssembledContext:
     attachment_reads: list[dict] = field(default_factory=list)
     #: ADR-071 C4 — {rewritten, terms} when a query rewrite was tried; run summary only.
     query_rewrite: Optional[dict] = None
+    #: RUNTIME-ANSWER-THEN-RELATE-001: PERSONAL | WORLD, or None with the flag off.
+    question_type: Optional[str] = None
+    #: The Librarian's deterministic catalogue (at most RELATE_K citation entries).
+    #: On a WORLD turn it was computed but NOT put in the prompt.
+    relate_catalog: list[dict] = field(default_factory=list)
+    #: At least one retrieved item of this turn is a strong hit (spec 5).
+    relate_strong: bool = False
+
+
+#: Spec 5: the Librarian sees the first k catalogue entries.
+RELATE_K = 8
 
 
 class ContextAssembler:
@@ -286,6 +298,7 @@ class ContextAssembler:
         query_rewriter: Optional[Any] = None,
         narratives: Optional[Any] = None,
         narrative_in_context: bool = False,
+        answer_then_relate: bool = False,
     ) -> None:
         self.identity = identity or SaiIdentity.load()
         self.max_recent_turns = max_recent_turns
@@ -312,9 +325,12 @@ class ContextAssembler:
         # SELF-DOCUMENT-001 D3: confirmed Self narratives, only when the flag is on (default OFF).
         self.narratives = narratives
         self.narrative_in_context = narrative_in_context
+        # RUNTIME-ANSWER-THEN-RELATE-001 (flag runtime.answer_then_relate). False
+        # keeps a bare ContextAssembler() exactly as before; SaiCore sets it.
+        self.answer_then_relate = answer_then_relate
 
     def _system_prompt(self, *, has_retrieved_sources: bool = False, read_now: bool = False,
-                       files: bool = False) -> str:
+                       files: bool = False, world: bool = False) -> str:
         """The canonical system prompt.
 
         `has_retrieved_sources` is what makes the grounding rule honest rather
@@ -328,6 +344,8 @@ class ContextAssembler:
             grounding = GROUNDING_READ_NOW
         if files:
             grounding = f"{grounding}\n{GROUNDING_FILES}"
+        if world:
+            grounding = GROUNDING_WORLD
         return (
             f"{DEFAULT_SYSTEM}\n"
             f"Name: {self.identity.name}. Role: {self.identity.role}. "
@@ -459,20 +477,9 @@ class ContextAssembler:
             )
         return "\n".join(lines) if len(lines) > 1 else ""
 
-    def assemble(
-        self,
-        request: SaiRequest,
-        session: ConversationSession,
-        read_sources: Optional[list[ReadSource]] = None,
-        file_reads: Optional[list[file_reading.FileRead]] = None,
-    ) -> AssembledContext:
+    def _conversation_blocks(self, request: SaiRequest, session: ConversationSession,
+                             reread: frozenset[str] = frozenset()) -> list[str]:
         blocks: list[str] = []
-        selected_block = self._format_selected(request.selected_context)
-        if selected_block:
-            blocks.append(selected_block)
-        reread = frozenset(
-            link_key(u) for s in (read_sources or []) for u in (s.url, s.final_url) if u
-        )
         recent_block = self._format_recent(session, reread)
         if recent_block:
             blocks.append(recent_block)
@@ -486,6 +493,67 @@ class ContextAssembler:
                 "these for this message. Never say or imply you read them (no 「根據剛才讀取的頁面」); if their "
                 "content matters, say you have not read them and offer to (the user can say 「幫我看這個連結」)."
             )
+        return blocks
+
+    def relate_catalog(self, request_text: str) -> tuple[list[dict], bool]:
+        """RUNTIME-ANSWER-THEN-RELATE-001 spec 5: the deterministic catalogue for a
+        question (Workspace Knowledge, then recalled highlights, first RELATE_K)
+        and whether any retrieved item is a strong hit. No model call (no query
+        rewrite); nothing goes into a prompt."""
+        kn_items: list[RetrievedKnowledgeItem] = []
+        if self.knowledge_retriever is not None:
+            kn_items = self.knowledge_retriever.retrieve(request_text=request_text, workspace_id=self.workspace_id)
+        catalog = self._catalog_for(kn_items) if kn_items else []
+        if self.excerpts is not None and self.excerpts.stats()["active"]:
+            labels = self.growth.known_concepts() if self.growth is not None else {}
+            hl_items = self.excerpts.recall(request_text, workspace_id=self.workspace_id, labels=labels)
+            catalog += excerpts_mod.catalog_entries(hl_items, start=len(catalog) + 1, labels=labels)
+        return catalog[:RELATE_K], any(getattr(i, "strong", False) for i in kn_items)
+
+    def _assemble_world(self, request: SaiRequest, session: ConversationSession) -> AssembledContext:
+        """Spec 4 WORLD: identity, tone and the conversation only. No Personal
+        Context, Workspace Knowledge, Learned Experience, Candidates, highlights
+        or skills in the prompt, and an empty citation catalog, so no [S#] survives."""
+        blocks = self._conversation_blocks(request, session)
+        blocks.append(f"USER: {request.input}")
+        catalog, strong = self.relate_catalog(request.input)
+        return AssembledContext(
+            system=self._system_prompt(world=True),
+            prompt="\n\n".join(blocks),
+            recent_turn_count=len(session.recent(self.max_recent_turns)),
+            question_type=WORLD,
+            relate_catalog=catalog,
+            relate_strong=strong,
+        )
+
+    def assemble(
+        self,
+        request: SaiRequest,
+        session: ConversationSession,
+        read_sources: Optional[list[ReadSource]] = None,
+        file_reads: Optional[list[file_reading.FileRead]] = None,
+    ) -> AssembledContext:
+        question_type: Optional[str] = None
+        if self.answer_then_relate:
+            meta = request.metadata or {}
+            question_type = classify_question(
+                request.input,
+                selected=request.selected_context is not None
+                or bool(meta.get("selected_knowledge_ids") or meta.get("selected_knowledge_refs")),
+                reading=bool(read_sources) or bool(file_reads),
+                previous_user_texts=[t.text for t in session.recent(self.max_recent_turns)
+                                     if t.role.upper() == "USER"],
+            )
+            if question_type == WORLD:
+                return self._assemble_world(request, session)
+        blocks: list[str] = []
+        selected_block = self._format_selected(request.selected_context)
+        if selected_block:
+            blocks.append(selected_block)
+        reread = frozenset(
+            link_key(u) for s in (read_sources or []) for u in (s.url, s.final_url) if u
+        )
+        blocks += self._conversation_blocks(request, session, reread)
 
         pc_items: list = []
         if self.personal_context is not None:
@@ -575,6 +643,7 @@ class ContextAssembler:
         # ADR-064: citable in the shared [S#] numbering, but kept out of
         # knowledge_basis below — a highlight is never growth material.
         hl_items: list = []
+        hl_entries: list[dict] = []
         if self.excerpts is not None and self.excerpts.stats()["active"]:
             labels = self.growth.known_concepts() if self.growth is not None else {}
             hl_items = self.excerpts.recall(request.input, workspace_id=self.workspace_id, labels=labels)
@@ -594,7 +663,7 @@ class ContextAssembler:
                 blocks.append(skill_block)
 
         # Recalled user data (not what the user asked Sai to read) is in the prompt.
-        if pc_block or kn_block or learned_block or candidate_block or hl_items:
+        if question_type == PERSONAL and (pc_block or kn_block or learned_block or candidate_block or hl_items):
             blocks.append(RELEVANCE_PERSONAL)
         blocks.append(f"USER: {request.input}")
         prompt = "\n\n".join(blocks)
@@ -668,4 +737,7 @@ class ContextAssembler:
             read_sources=[s.summary() for s in read_sources],
             attachment_reads=[r.summary() for r in file_reads],
             query_rewrite=query_rewrite,
+            question_type=question_type,
+            relate_catalog=(kn_catalog + hl_entries)[:RELATE_K] if question_type else [],
+            relate_strong=any(getattr(i, "strong", False) for i in kn_items),
         )

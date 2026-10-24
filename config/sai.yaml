@@ -18,6 +18,10 @@ runtime:
   mode: guardian  # assistant | guardian
   guardian_mode: true
   guardian_restricted: true
+  # RUNTIME-ANSWER-THEN-RELATE-001: a WORLD question is answered without the
+  # person's data; "related to you" is a separate block a Librarian fills.
+  # false = the earlier flow (every turn gets all recalled context).
+  answer_then_relate: true
 
 perception:
   enable_active_window: true

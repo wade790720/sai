@@ -25,6 +25,18 @@ _FOLLOW_UP_START = ("那", "所以", "為什麼")
 _FOLLOW_UP_MAX_CHARS = 20
 
 
+def answer_then_relate_from_config() -> bool:
+    """Flag `runtime.answer_then_relate` in config/sai.yaml. Default ON; an
+    unreadable config keeps the default."""
+    try:
+        from sai.paths import load_sai_config
+
+        section = (load_sai_config() or {}).get("runtime")
+    except Exception:  # noqa: BLE001 — an unreadable config never breaks a turn
+        return True
+    return not isinstance(section, dict) or bool(section.get("answer_then_relate", True))
+
+
 def _first_person(text: str) -> bool:
     if any(w in text for w in _ZH_FIRST_PERSON):
         return True

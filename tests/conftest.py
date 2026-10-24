@@ -71,6 +71,19 @@ def _no_real_image_egress(monkeypatch):
     monkeypatch.setattr(OpenAICompatibleProvider, "generate", guarded)
 
 
+@pytest.fixture(autouse=True)
+def _answer_then_relate_off():
+    """RUNTIME-ANSWER-THEN-RELATE-001: the product default is ON (config
+    runtime.answer_then_relate); the suite runs the earlier flow so that
+    existing tests stay unchanged. Tests of the feature pass
+    SaiCore(answer_then_relate=True). Own MonkeyPatch: some tests call
+    monkeypatch.undo() mid-test."""
+    mp = pytest.MonkeyPatch()
+    mp.setattr("sai.runtime.core.answer_then_relate_from_config", lambda: False)
+    yield
+    mp.undo()
+
+
 @pytest.fixture
 def conversation_growth_on():
     """ADR-064 (B2): conversation growth is off by default (config growth.conversation).

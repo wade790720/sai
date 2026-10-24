@@ -53,14 +53,16 @@ def test_c1_grounding_world_says_no_data_and_keeps_the_no_source_limits() -> Non
 
 
 def test_c1_relevance_line_sits_just_above_the_question_when_data_was_recalled(tmp_path: Path) -> None:
-    a = _assembler(tmp_path).assemble(SaiRequest(input="Kubernetes"), ConversationSession())
-    assert a.knowledge_basis
+    q = "how do I scale Kubernetes"
+    a = _assembler(tmp_path, answer_then_relate=True).assemble(SaiRequest(input=q), ConversationSession())
+    assert a.question_type == PERSONAL and a.knowledge_basis
     blocks = a.prompt.split("\n\n")
-    assert blocks[-2] == RELEVANCE_PERSONAL and blocks[-1] == "USER: Kubernetes"
+    assert blocks[-2] == RELEVANCE_PERSONAL and blocks[-1] == f"USER: {q}"
 
 
 def test_c1_no_relevance_line_without_recalled_data(tmp_path: Path) -> None:
-    a = _assembler(tmp_path).assemble(SaiRequest(input="what should I do about the weather"), ConversationSession())
+    a = _assembler(tmp_path, answer_then_relate=True).assemble(
+        SaiRequest(input="what should I do about the weather"), ConversationSession())
     assert not a.knowledge_basis and RELEVANCE_PERSONAL not in a.prompt
 
 
@@ -114,3 +116,56 @@ def test_c3_follow_up_after_world_turns_stays_world() -> None:
     assert classify_question(long_q, previous_user_texts=["我該不該換工作？"]) == WORLD
     # only one of the last two turns is PERSONAL
     assert classify_question("那下一步呢", previous_user_texts=["我該不該換工作？", "光速是多少？"]) == WORLD
+
+
+# ------------------------------------------------------------------ commit 4: assembly by type
+
+
+SENTINEL = "pcsentinel"
+
+
+def _full_assembler(tmp_path: Path, **kw) -> ContextAssembler:
+    from sai.runtime.personal_context import PersonalContextStore
+
+    pc = PersonalContextStore(persist=False)
+    pc.create(category="GOAL", title="Kubernetes rollout", content=f"{SENTINEL} 私人目標", workspace_id=WS)
+    store = WorkspaceKnowledgeStore(persist_dir=build_workspace(tmp_path / "ws", sources=SOURCES))
+    return ContextAssembler(knowledge_retriever=KnowledgeRetriever(store), personal_context=pc,
+                            workspace_id=WS, **kw)
+
+
+def test_c4_world_prompt_has_no_user_data_and_no_catalog(tmp_path: Path) -> None:
+    a = _full_assembler(tmp_path, answer_then_relate=True).assemble(SaiRequest(input="Kubernetes"),
+                                                                    ConversationSession())
+    assert a.question_type == WORLD
+    assert SENTINEL not in a.prompt and "Kubernetes Operations Guide" not in a.prompt and "[S1]" not in a.prompt
+    assert a.prompt == "USER: Kubernetes" and a.system.endswith(GROUNDING_WORLD)
+    assert a.citation_catalog == [] and a.knowledge_basis == [] and a.personal_context_ids == []
+    # the deterministic catalogue is still there for the Librarian, and it is a strong hit
+    assert [e["title"] for e in a.relate_catalog] == ["Kubernetes Operations Guide"] and a.relate_strong
+
+
+def test_c4_personal_prompt_keeps_todays_context(tmp_path: Path) -> None:
+    on = _full_assembler(tmp_path / "on", answer_then_relate=True).assemble(
+        SaiRequest(input="how do I scale Kubernetes"), ConversationSession())
+    off = _full_assembler(tmp_path / "off").assemble(SaiRequest(input="how do I scale Kubernetes"),
+                                                     ConversationSession())
+    assert on.question_type == PERSONAL and SENTINEL in on.prompt
+    assert on.prompt == off.prompt.replace("\n\nUSER:", f"\n\n{RELEVANCE_PERSONAL}\n\nUSER:")
+    assert on.system == off.system and on.knowledge_basis == off.knowledge_basis
+    assert [e["cite_id"] for e in on.relate_catalog] == ["S1"]
+
+
+def test_c4_flag_off_is_the_earlier_flow(tmp_path: Path) -> None:
+    a = _full_assembler(tmp_path).assemble(SaiRequest(input="Kubernetes"), ConversationSession())
+    assert a.question_type is None and a.relate_catalog == []
+    assert SENTINEL in a.prompt and RELEVANCE_PERSONAL not in a.prompt and a.knowledge_basis
+
+
+def test_c4_flag_reads_config_default_on(monkeypatch) -> None:
+    from sai.runtime import question_type as qt
+
+    monkeypatch.setattr("sai.paths.load_sai_config", lambda: {})
+    assert qt.answer_then_relate_from_config() is True
+    monkeypatch.setattr("sai.paths.load_sai_config", lambda: {"runtime": {"answer_then_relate": False}})
+    assert qt.answer_then_relate_from_config() is False
