@@ -52,7 +52,36 @@ def _as_list(value: Any) -> list[Any]:
     return [text]
 
 
-def normalize_entry(raw: dict[str, Any]) -> dict[str, Any]:
+def canonical_spec_version(spec_path: Path | None = None) -> str:
+    """Read system.version from SPEC.yaml. Fail closed: never guess a version."""
+    spec_path = spec_path or project_root() / "docs" / "source" / "SPEC.yaml"
+    try:
+        import yaml
+
+        version = yaml.safe_load(spec_path.read_text(encoding="utf-8"))["system"]["version"]
+    except Exception as exc:
+        raise SystemExit(f"Cannot read canonical spec version from {spec_path}: {exc!r}")
+    if not isinstance(version, str) or not version.strip():
+        raise SystemExit(f"Canonical spec version in {spec_path} is not a non-empty string: {version!r}")
+    return version.strip()
+
+
+def resolve_spec_version(requested: Any, spec_path: Path | None = None, allow_override: bool = False) -> str:
+    canonical = canonical_spec_version(spec_path)
+    if not requested:
+        return canonical
+    requested = str(requested)
+    if requested != canonical and not allow_override:
+        raise SystemExit(
+            f"spec_version '{requested}' does not match canonical SPEC {canonical}. "
+            "Omit it, or pass --allow-spec-version-override for a deliberate historical record."
+        )
+    return requested
+
+
+def normalize_entry(
+    raw: dict[str, Any], spec_path: Path | None = None, allow_spec_override: bool = False
+) -> dict[str, Any]:
     result = str(raw.get("result") or "PARTIAL").upper()
     allowed = {"SUCCESS", "PARTIAL", "FAILED", "ROLLED_BACK"}
     if result not in allowed:
@@ -89,7 +118,7 @@ def normalize_entry(raw: dict[str, Any]) -> dict[str, Any]:
         "verified": bool(raw.get("verified", False)),
         "files_changed": _as_list(raw.get("files_changed") or raw.get("changes")),
         "tests": _as_list(raw.get("tests")),
-        "spec_version": str(raw.get("spec_version") or "0.1"),
+        "spec_version": resolve_spec_version(raw.get("spec_version"), spec_path, allow_spec_override),
     }
 
 
@@ -107,6 +136,7 @@ def append_entry(entry: dict[str, Any]) -> None:
 
 
 def cmd_add(args: argparse.Namespace) -> None:
+    override = args.allow_spec_version_override
     if args.from_json:
         raw = json.loads(Path(args.from_json).read_text(encoding="utf-8"))
     else:
@@ -137,7 +167,7 @@ def cmd_add(args: argparse.Namespace) -> None:
         if not raw.get("agent"):
             raw["agent"] = input("agent [Cursor]: ").strip() or "Cursor"
 
-    append_entry(normalize_entry(raw))
+    append_entry(normalize_entry(raw, allow_spec_override=override))
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -160,7 +190,8 @@ def main(argv: list[str] | None = None) -> int:
     add.add_argument("--next-action")
     add.add_argument("--spec-impact", default="NONE")
     add.add_argument("--verified", action="store_true")
-    add.add_argument("--spec-version", default="0.1")
+    add.add_argument("--spec-version", help="Default: system.version from docs/source/SPEC.yaml")
+    add.add_argument("--allow-spec-version-override", action="store_true", help="Accept a --spec-version / JSON spec_version that differs from SPEC.yaml")
     add.set_defaults(func=cmd_add)
     args = parser.parse_args(argv)
     args.func(args)

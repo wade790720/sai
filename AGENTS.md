@@ -138,6 +138,8 @@ Or:
 python scripts/devlog.py add --from-json path\to\report.json
 ```
 
+`spec_version` defaults to `system.version` in `docs/source/SPEC.yaml`. An unreadable SPEC, or an explicit version that differs from SPEC, stops the write. Add `--allow-spec-version-override` only for a deliberate historical record.
+
 ---
 
 ## Evidence standard
