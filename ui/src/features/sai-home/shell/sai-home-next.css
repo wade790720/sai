@@ -66,6 +66,8 @@
 .sn-composer .c-chips button:hover { background: rgba(232, 194, 106, 0.16); }
 .sn-composer .c-orb { margin-top: 5px; }
 .sn-composer textarea { all: unset; flex: 1; min-width: 0; font-size: 15px; line-height: 22px; color: #fff; resize: none; white-space: pre-wrap; overflow-wrap: anywhere; scrollbar-width: thin; scrollbar-color: rgba(255, 255, 255, 0.1) transparent; }
+/* The gold .c-box border is the focus indicator: no second dashed outline inside it. */
+.sn-composer textarea:focus-visible { outline: none; }
 .sn-composer textarea::placeholder { color: var(--sn-ink-3); }
 .sn-composer .c-tools { display: flex; justify-content: flex-end; align-items: center; gap: 8px; }
 .sn-composer .c-send { all: unset; cursor: pointer; width: 32px; height: 32px; border-radius: 10px; display: grid; place-items: center; background: #e6eaec; color: #05070a; font-weight: 600; flex: none; }
