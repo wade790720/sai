@@ -2920,22 +2920,89 @@ class SaiCore:
         from datetime import datetime as _dt, timedelta as _td, timezone as _tz
 
         active = {e.id: e for e in self.excerpts.list(workspace_id=self.workspace_id, limit=1_000_000)}
-        recalled: set[str] = set()
+        recalled, decided = self._highlight_recalls(active.keys())
+        cutoff = (_dt.now(_tz.utc) - _td(days=60)).isoformat(timespec="seconds")
+        stale = [e for i, e in active.items() if i not in recalled and e.created_at < cutoff]
+        return {"recalled": len(recalled), "used_in_decision": len(decided), "not_recalled_60d": len(stale)}
+
+    def _highlight_recalls(self, active: Any) -> tuple[dict[str, str], set[str]]:
+        """The north-star fields: {highlight id -> last date (YYYY-MM-DD) it was recalled}
+        and the ids used in a decision. Recalled = in an answer's excerpts_used (M6b) or
+        answered USED / NOT_USED in an evening review (DAILY-RECALL-001); used in a decision =
+        recalled in a run whose latest outcome is ACCEPTED, or answered USED."""
+        last: dict[str, str] = {}
         decided: set[str] = set()
+
+        def seen(i: str, day: str) -> None:
+            last[i] = max(last.get(i, ""), day)
+
         for m in self.conversations.all_messages(self.workspace_id):
             if str(m.role).upper() != MessageRole.ASSISTANT.value:
                 continue
             ids = {u.get("excerpt_id") for u in (m.metadata or {}).get("excerpts_used") or []
-                   if isinstance(u, dict)} & active.keys()
+                   if isinstance(u, dict)} & set(active)
             if not ids:
                 continue
-            recalled |= ids
+            for i in ids:
+                seen(i, str(m.created_at)[:10])
             latest = self.outcomes.get_latest_for_run(m.run_id, workspace_id=self.workspace_id) if m.run_id else None
             if latest is not None and latest.outcome_type == "ACCEPTED":
                 decided |= ids
-        cutoff = (_dt.now(_tz.utc) - _td(days=60)).isoformat(timespec="seconds")
-        stale = [e for i, e in active.items() if i not in recalled and e.created_at < cutoff]
-        return {"recalled": len(recalled), "used_in_decision": len(decided), "not_recalled_60d": len(stale)}
+        for r in self.daily.list_recalls(self.workspace_id):
+            if r["recall_id"] in active and r["answer"] in daily_mod.RECALLED_ANSWERS:
+                seen(r["recall_id"], r["date"])
+                if r["answer"] == "USED":
+                    decided.add(r["recall_id"])
+        return last, decided
+
+    def _recall_candidate(self, day: str) -> Any:
+        highlights = self.excerpts.list(workspace_id=self.workspace_id, limit=1_000_000)
+        last, _ = self._highlight_recalls({e.id for e in highlights})
+        plan = self.daily.get_plan(self.workspace_id, day)
+        refs = {i["source"].get("ref") for i in plan.items if i["source"].get("kind") == "EXCERPT"} if plan else set()
+        projects = [f"{p.title} {p.content}" for p in self._daily_projects()]
+        return daily_mod.pick_recall(highlights, day=daily_mod.parse_date(day), last_recalled=last,
+                                     plan_refs=refs, project_texts=projects)
+
+    def daily_recall(self, day: str) -> dict[str, Any]:
+        """DAILY-RECALL-001: that day's one highlight to ask about, or null once the day was answered."""
+        daily_mod.parse_date(day)
+        if self.daily.get_recall(self.workspace_id, day) is not None:
+            return {"recall": None}
+        exc = self._recall_candidate(day)
+        if exc is None:
+            return {"recall": None}
+        a = exc.anchor
+        if a.get("kind") == "web":
+            from urllib.parse import urlsplit
+
+            label = a.get("title") or urlsplit(str(a.get("url") or "")).hostname
+        elif a.get("kind") == "chat":
+            thread = self._visible_thread(str(a.get("thread_id")))
+            label = thread.title if thread is not None else None
+        else:
+            label = None
+        return {"recall": {"recall_id": exc.id, "quote": exc.quote, "note": exc.note, "created_at": exc.created_at,
+                           "source": {"kind": a.get("kind"), "label": label or None}}}
+
+    def answer_daily_recall(self, day: str, data: dict[str, Any]) -> dict[str, Any]:
+        """DAILY-RECALL-001: USED / NOT_USED / NOT_NEEDED. NOT_NEEDED archives the highlight first
+        (the existing tombstone), so a failed archive records nothing and can be retried."""
+        daily_mod.parse_date(day)
+        answer = data.get("answer")
+        if answer not in daily_mod.RECALL_ANSWERS:
+            raise daily_mod.DailyError("invalid_answer")
+        if self.daily.get_recall(self.workspace_id, day) is not None:
+            raise daily_mod.DailyError("recall_already_answered", 409)
+        exc = self._recall_candidate(day)
+        if exc is None:
+            raise daily_mod.DailyError("no_recall", 404)
+        if data.get("recall_id") not in (None, exc.id):
+            raise daily_mod.DailyError("recall_changed", 409)
+        if answer == "NOT_NEEDED":
+            self.excerpts.delete(exc.id, workspace_id=self.workspace_id, expected_revision=exc.revision)
+        review = self.daily.save_recall(self.workspace_id, day, exc.id, answer)
+        return {"recall": {"recall_id": exc.id, "answer": answer}, "review": review.to_dict() if review else None}
 
     # --- SAI-V4-PRODUCTION-M6b: Skills (ADR-068) ---------------------------
 

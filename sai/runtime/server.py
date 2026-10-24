@@ -1626,6 +1626,10 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
             self._daily(200, lambda: core.daily_view(path[len("/v1/daily/"):]))
             return
 
+        if path.startswith("/v1/daily/") and path.endswith("/recall") and path.count("/") == 4:
+            self._daily(200, lambda: core.daily_recall(path[len("/v1/daily/"):-len("/recall")]))
+            return
+
         if path == "/v1/activity/year":
             days = self._bounded_int(qs, "days", 371, 1, 400)
             offset = self._bounded_int(qs, "tz_offset_minutes", 0, -840, 840)
@@ -1816,6 +1820,9 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
                 return
             if action == "review":
                 self._daily(200, lambda: core.save_daily_review(day, data))
+                return
+            if action == "recall":
+                self._daily(200, lambda: core.answer_daily_recall(day, data))
                 return
 
         if path == "/v1/runtime/shutdown":
@@ -2810,7 +2817,7 @@ def serve(host: str = "127.0.0.1", port: int = 8787, *, prefer_mock: bool = Fals
         "GET /v1/cognition/jobs  GET /v1/cognition/jobs/{id}  POST /v1/cognition/jobs/{id}/retry  "
         "GET|PUT /v1/daily/{date}  GET /v1/daily/sources  POST /v1/daily/{date}/draft|review  "
         "PATCH /v1/daily/{date}/items/{id}  GET /v1/daily/reviews  GET /v1/activity/year  "
-        "POST /v1/daily/{date}/review/case  GET /v1/memory  GET /v1/metrics/north-star  "
+        "POST /v1/daily/{date}/review/case  GET|POST /v1/daily/{date}/recall  GET /v1/memory  GET /v1/metrics/north-star  "
         "GET /v1/skills[/{id}[/export|/trial]]  POST /v1/skills[/import|/draft|/{id}/install]  "
         "PATCH|DELETE /v1/skills/{id}"
     )
