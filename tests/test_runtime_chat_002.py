@@ -30,6 +30,10 @@ from sai.runtime.read_now import (
 from sai.runtime.schema import SaiRequest
 from tests.test_living_003 import concept, proposal, service
 
+# ADR-064 (B2): these tests exercise conversation growth, now opt-in.
+pytestmark = pytest.mark.usefixtures("conversation_growth_on")
+
+
 PAGE_TEXT = 'Nobody cares about your product, they care about themselves. Tell customers how awesome they will be.'
 
 PAGE = """<html lang="en"><head><title>Tab title</title>

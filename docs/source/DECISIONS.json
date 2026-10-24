@@ -918,5 +918,82 @@
     "context": "SAI-CORE-MVP-EXIT-001 gap G1: ADR-060's decision admitted only DECLARED + CONFIRMED, and confirm() never changes origin, so an INFERRED item the person confirmed with 「對，這是我」 never shaped an answer — contradicting ADR-060's own consequence and the UI. The Owner's ticket SAI-MVP-A-WAVE1-CLAUDE-001 Task B requires confirmed INFERRED Self to be selectable within its authorized scope.",
     "decision": "select_relevant_context admits, by default, active items with lifecycle CONFIRMED that are DECLARED, or INFERRED with a recorded human confirmation of its current claim (metadata.confirmed_by + confirmed_claim, written only by PersonalContextStore.confirm(); confirmed_claim is a hash of the whitespace-collapsed category (letter case ignored), title and content, with no Unicode folding). F-B1: the person confirms an assertion, not an id. An edit that changes that claim makes the new version CANDIDATE with no confirmation fields; a whitespace-only or metadata-only edit keeps it. A row confirmed before F-B1 (no confirmed_claim) counts only when no edit created it (supersedes is empty) and confirmed_at is not older than the row: before F-B1 an edit copied confirmed_by/confirmed_at onto the row it created, and second-precision times cannot tell a same-second copy (or one after a clock step back) from a real confirm(), so every other old INFERRED confirmation fails closed. Such a row reports needs_reconfirmation (read-time, never stored), the Self panel shows it as 待重新確認 with the confirm action, and confirm() records a fresh claim-bound confirmation. An archived (superseded, deleted, rejected) version cannot be edited. A client cannot supply confirmation fields (POST and PATCH drop them). CANDIDATE, OBSERVED, REJECTED, archived and INFERRED+CONFIRMED rows without confirmed_by stay out; other Workspaces stay out (list_active(workspace_id)). Rows are never rewritten: origin stays INFERRED, provenance unchanged, confirm/reject stay append-only. The prompt line of a confirmed inference is tagged as Sai's inference the person confirmed. include_inferred=True is unchanged.",
     "consequences": "Confirming a Self item now has the effect the UI promises. The UI why-text says a confirmed inference is confirmed, and that an edited one needs a new confirmation. Not changed: DECLARED edits (keep lifecycle and confirmation), legacy auto-admitted DECLARED rows (ADR-060 open choice, G10), B1/B2 flags, Goal/Self Model scope; stored rows are never rewritten. Evidence: tests/test_mvp_a_wave1_confirmed_inferred_self.py (4 fail on 8d2b1a3, 7 pass after); tests/test_mvp_a_wave1_f_b1_revision_integrity.py (7 fail on 7e83d0e, 9 pass after); tests/test_mvp_a_wave1_f_b1_legacy_gate.py (4 fail on 53be388: same-second and clock-step inherited and edit-then-confirmed old rows were trusted and could not be re-confirmed; 4 pass after). Cost: an old row a person confirmed after an edit must be confirmed again; on main before Wave 1 no confirmed inference reached context, so nothing in use is lost."
+  },
+  {
+    "id": "ADR-064",
+    "title": "The person's highlight is its own Excerpt record, CONFIRMED by its author and never Evidence; conversation-driven Knowledge growth is off by default",
+    "status": "accepted",
+    "date": "2026-10-23",
+    "spec_version": "0.5",
+    "area": "knowledge",
+    "context": "V4 production plan (docs/reports/production-plan.md §3 A, B, B2). Product principle: the person decides what matters; Sai files, links and recalls. The current Knowledge proposed Candidates from every conversation turn, which the SPEC itself names as the likely failure (learning constantly until it is noise), and V4 removes the review inbox. Owner approved A, B and B2 on 2026-10-23 and kept Self extraction (ADR-060) out of B2.",
+    "decision": "(A) A new Excerpt record (quote, note, intent, anchor, quote_origin, filing, links, revision) in its own append-only store, outside the KnowledgeBundle and outside Candidates; the Knowledge view may project it next to a Concept. quote_origin is derived server-side from the anchored message (USER_TEXT / SAI_REPLY) and the quote must occur there. (B) An Excerpt the person creates is CONFIRMED at creation (confirmation_means USER_AUTHORED); the concept they leave selected is their filing; Sai's links stay CANDIDATE and can be removed in place. CONFIRMED never raises authority. An Excerpt is never Evidence and never growth source material. (B2) CONVERSATION growth runs only when config growth.conversation is true (default false); growth.enabled, activated-source growth and the world/Self and domain phases are unchanged; existing Candidates are kept and readable.",
+    "consequences": "SPEC 0.5 adds `excerpt` and `knowledge_growth.conversation_input`; core charter §6 now reads 'Sai saves from what you mark' and gains scenario G (capture). Sai no longer silently learns from turns; a later explicit 'highlight this?' suggestion is possible. Sai inference text and video/web/pdf anchors are out of scope until later milestones. Answers OQ-022 in part (a SourceAnchor for chat passages)."
+  },
+  {
+    "id": "ADR-065",
+    "title": "Daily Sync drafts only from the person's projects and highlights; a review's learned sentence is a REFLECTION Outcome with no run; activity is derived, inferences are visible and deletable",
+    "status": "accepted",
+    "date": "2026-10-23",
+    "spec_version": "0.6",
+    "area": "product",
+    "context": "V4 production plan decision E, approved by the Owner on 2026-10-23 (A–M approved, G pending). The prototype's Daily Sync, evening review and year grid must not become a generic to-do app (charter §10) and must not infer personal traits silently.",
+    "decision": "(1) A day's plan has at most 3 items, each tied to a PROJECT item or a highlight; the draft is deterministic, writes nothing and is empty without a source; only the person confirms; REST days exist. (2) The evening review is one record per local date; a non-empty learned sentence records an Outcome with origin DAILY_REVIEW, review_id, outcome_type REFLECTION and an empty run_id. Only RUN outcomes feed run-based learning, so CASE/PATTERN independence by source_run_ids is unchanged. (3) The year grid is derived from stored timestamps; streaks are computed by the client and never punish. (4) At most two deterministic observations with counts are written as INFERRED CANDIDATE Personal Context items, editable and deletable through the existing routes; a confirmed or edited one is never overwritten. No model call anywhere in M4.",
+    "consequences": "SPEC 0.6 adds `daily_sync` and the Outcome origin/review_id extension; OutcomeType gains REFLECTION. Touches OQ-006 (growth metrics: counts only, no score) and OQ-008 (Self Model privacy: visible, traceable, deletable). Model-drafted plans and reminders outside the app are out of scope."
+  },
+  {
+    "id": "ADR-066",
+    "title": "A revocable standing web-search consent, granted once by the person, lets Sai start a governed ResearchRun for questions that need current outside facts",
+    "status": "accepted",
+    "date": "2026-10-23",
+    "spec_version": "0.7",
+    "area": "research",
+    "context": "V4 production plan decision C (Owner-approved 2026-10-23 with A–M; G pending). The prototype has Sai read the web when needed after one consent at first run. SPEC research_run allowed only person-started research and research_search required a per-run consent (ADR-054).",
+    "decision": "(1) A standing consent receipt per Workspace, written only by an explicit person action in Settings or first run, default OFF, revocable at once; it requires and never replaces the workspace permission, config and provider key. (2) Trigger AUTO_STANDING_CONSENT only with an active receipt, available search, a non-research turn and a deterministic, conservative recency/explicit-lookup cue outside quoted text; the model never decides to search. (3) Every ADR-054/055 control is unchanged (Query Gateway, privacy gate, ≤5 searches, monthly ceiling, transient results, SafeFetcher-only citations). (4) The ResearchRun records the trigger and the receipt used. (5) Search results never enter Knowledge automatically.",
+    "consequences": "SPEC 0.7 adds `research_auto` and amends research_run.trigger and research_search.consent. Answers that used the web show 'Read n web pages'. Relates to OQ-025 (later turns) — unchanged. A model-judged search need stays out of scope."
+  },
+  {
+    "id": "ADR-067",
+    "title": "A paired, least-privilege browser extension captures highlights on YouTube transcripts and web pages; an in-Sai video page embeds the official YouTube player and seeks to them",
+    "status": "accepted",
+    "date": "2026-10-24",
+    "spec_version": "0.8",
+    "area": "source",
+    "context": "Decision G approved as the full version (video transcript sidebar + web highlighting) and G2 (in-Sai video page) approved by the Owner on 2026-10-24, so the person can stay in Sai and return to the exact second. Principle: borrow, do not build readers; store only short quotes and anchors.",
+    "decision": "(1) Pairing by a one-time code shown in Settings; a per-Workspace capture token (hashed server-side, revocable) plus the paired chrome-extension origin is required on capture routes and grants nothing else. (2) MV3 with host permission for youtube.com/watch only; other pages only via activeTab after a person action; loopback runtime only; no remote code or analytics. (3) Excerpt anchors gain video (youtube:<id> + seconds, quote_origin TRANSCRIPT) and web (redacted url + TextQuoteSelector, quote_origin WEB_PAGE); quotes stay ≤500 chars and are never Evidence. (4) A timed transcript is stored only when the person sends it, authority UNOFFICIAL, not ingested into Knowledge. (5) The in-Sai video page embeds the official player from youtube-nocookie.com, shows the transcript panel and highlights, seeks on click, and falls back to youtube.com with &t= when embedding is refused.",
+    "consequences": "SPEC 0.8 adds `capture_surface` and amends excerpt anchors/quote_origin. Opening the video page connects to YouTube (disclosed in Settings). PDF/Word, other browsers and store publishing are later steps."
+  },
+  {
+    "id": "ADR-068",
+    "title": "Skills are Claude-compatible SKILL.md packages (installed or grown, instruction-only in phase 1); the growth loop opens with a memory list, reply feedback, person-made review Cases and a manual Self Review",
+    "status": "accepted",
+    "date": "2026-10-24",
+    "spec_version": "0.9",
+    "area": "learning",
+    "context": "M6a found the Outcome -> Case -> Pattern -> Skill path broken in the UI. The Owner approved N1, N2, N3-prime, N4 and N5 on 2026-10-24 and wants Skills like Claude skills: installable, Claude-compatible, with grown skills made the way skill-creator works, and no script execution in phase 1. Charter sections 8 and 13 (learning semantics) apply.",
+    "decision": "(N1) Read-only GET /v1/memory list. (N2) Reply feedback via the existing run Outcome route. (N3-prime) Skill = SKILL.md package (frontmatter name/description + body + reference files), sources INSTALLED and GROWN; import/export in the Claude layout; PENDING_REVIEW until the person installs; enable/disable/delete; progressive loading (descriptions always, at most 2 bodies on a deterministic match); skills_used shown under answers; scripts stored inert and never run. (N4) Amends ADR-065 (2): a review becomes a CASE only by the person's explicit action, independence by date; a REFLECTION Outcome alone still never enters learning. (N5) Manual Self Review button. North-star counts are derived locally.",
+    "consequences": "SPEC 0.9 adds growth_loop and skills. Skill text is untrusted guidance that cannot change permissions, consent, keys, settings or Knowledge. Running scripts, loading reference files, a marketplace and automatic skill generation are out of scope."
+  },
+  {
+    "id": "ADR-069",
+    "title": "The sandbox is a separate runtime process with its own root and workspace.sandbox, seeded with labelled demo data, scripted replies and a guided tour",
+    "status": "accepted",
+    "date": "2026-10-24",
+    "spec_version": "0.10",
+    "area": "product",
+    "context": "Owner proposed and approved (decision O, 2026-10-24) a Stripe-test-mode-like sandbox so a new person can try every flow with guidance. ADR-058 forbids synthetic data in the person's universe; ADR-062 keeps Workspace ownership server-derived.",
+    "decision": "(1) A second runtime process with SAI_ROOT under data/sandbox/root and SAI_WORKSPACE_ID workspace.sandbox, a guard that refuses a root that is or contains the person's data, no provider keys. (2) The person's runtime starts, resets (deleting only the sandbox root) and stops it on explicit person actions. (3) Deterministic demo data through the normal stores, all labelled as demo. (4) A scripted demo provider; no model or network calls. (5) The UI switches its runtime base to the sandbox per viewer, shows a persistent sandbox banner with Exit and Reset, and offers a skippable guided tour.",
+    "consequences": "SPEC 0.10 adds `sandbox`. Synthetic data never enters the person's Workspace, so ADR-058 holds; each process keeps one server-derived Workspace, so ADR-062 holds. Real model replies in the sandbox and a hosted demo are out of scope."
+  },
+  {
+    "id": "ADR-070",
+    "title": "Daily Sync items are editable and addable by the person, but every item keeps a resolvable PROJECT or EXCERPT source",
+    "status": "accepted",
+    "date": "2026-10-24",
+    "spec_version": "0.11",
+    "area": "product",
+    "context": "Owner trial (2026-10-24): the Daily plan could only be reordered or trimmed. ADR-065 keeps Daily Sync about acting on what the person already knows (charter §10), not a general to-do list. Owner chose the recommended option: edit text and add own items, source required, at most 3.",
+    "decision": "(1) PUT /v1/daily/{date} accepts person-edited text and person-added items. (2) Every item needs a source that resolves in the caller's Workspace: an active PROJECT or an ACTIVE highlight; free-form items are refused (400 invalid_source / source_not_found). (3) Text 1-200 characters after trim. (4) `why` is server-derived from the source. (5) GET /v1/daily/sources lists pickable sources, read-only.",
+    "consequences": "SPEC 0.11 daily_sync.editing and daily_sync.sources. An unresolvable ref now answers source_not_found instead of invalid_source. Stored items over 200 characters are refused when their plan is saved again. Duplicate sources are allowed."
   }
 ]

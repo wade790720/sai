@@ -26,6 +26,10 @@ from tests.test_living_003 import concept, proposal, service
 # -- fixtures: real PDFs, generated deterministically --------------------------------------
 
 
+# ADR-064 (B2): these tests exercise conversation growth, now opt-in.
+pytestmark = pytest.mark.usefixtures("conversation_growth_on")
+
+
 def make_pdf(pages: list[str], *, encrypt: str | None = None) -> bytes:
     w = PdfWriter()
     font = w._add_object(DictionaryObject({

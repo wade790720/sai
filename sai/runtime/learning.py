@@ -107,6 +107,15 @@ def _case_signature(case: MemoryRecord) -> tuple[str, Optional[str], Optional[st
     return (case.workspace_id, md.get("outcome_type"), md.get("capability"))
 
 
+def independence_keys(record: MemoryRecord) -> list[str]:
+    """What makes an observation independent: run:<run_id> for a run Case,
+    review:<date> for a review Case (ADR-068 N4); a Pattern lists its Cases' keys."""
+    md = record.metadata or {}
+    keys = [f"run:{r}" for r in (record.source_run_ids or []) if r]
+    keys += [k for k in (md.get("independence_keys") or [md.get("independence_key")]) if isinstance(k, str) and k]
+    return list(dict.fromkeys(keys))
+
+
 # --- PATTERN candidate --------------------------------------------------------
 
 
@@ -157,10 +166,10 @@ def _maybe_create_pattern_candidate(
     # AUDIT-CORR-001 F02: evidence strength is the number of INDEPENDENT
     # source runs, not the number of CASE rows. Two CASEs produced by the same
     # run (a duplicate Outcome submission) are one observation, and counting
-    # them twice manufactured a Pattern from a single run.
-    independent_runs = {
-        run_id for case in matching for run_id in (case.source_run_ids or []) if run_id
-    }
+    # them twice manufactured a Pattern from a single run. ADR-068 N4: a review
+    # Case has no run; its key is review:<date>, so revisions of one day's
+    # review are one observation too.
+    independent_runs = {key for case in matching for key in independence_keys(case)}
     if len(independent_runs) < PATTERN_MIN_EVIDENCE:
         return None
 
@@ -180,7 +189,7 @@ def _maybe_create_pattern_candidate(
     seen_runs: set[str] = set()
     independent_cases = []
     for case in matching:
-        run_id = next((r for r in (case.source_run_ids or []) if r), None)
+        run_id = next(iter(independence_keys(case)), None)
         if run_id is None or run_id in seen_runs:
             continue
         seen_runs.add(run_id)
@@ -201,6 +210,7 @@ def _maybe_create_pattern_candidate(
             "group_signature": signature_key,
             "evidence_case_ids": evidence_ids,
             "independent_run_count": len(independent_runs),
+            "independence_keys": sorted(independent_runs),
             "confidence": _pattern_confidence(len(independent_cases)),
             "workspace_id": workspace_id,
         },
@@ -224,6 +234,8 @@ def generate_learning_from_outcome(
     Outcome persistence is the caller's responsibility and happens
     unconditionally — only *learning generation* is gated here.
     """
+    if getattr(outcome, "origin", "RUN") != "RUN":  # ADR-065: never learn from a run-less outcome
+        return {"learning_status": LEARNING_SKIPPED, "reason": "not a run outcome", "case_id": None, "pattern_id": None}
     if not trustworthy:
         reason = REASON_INCOMPLETE_HISTORY if history_status == "INCOMPLETE" else REASON_UNTRUSTED_HISTORY
         return {"learning_status": LEARNING_SKIPPED, "reason": reason, "case_id": None, "pattern_id": None}
@@ -247,6 +259,56 @@ def generate_learning_from_outcome(
         "case_id": case.id,
         "pattern_id": pattern.id if pattern else None,
     }
+
+
+# --- ADR-068 N4: a daily review becomes a CASE only by the person's action ---
+
+ORIGIN_DAILY_REVIEW = "DAILY_REVIEW"
+REVIEW_CAPABILITY = "daily_review"
+
+
+def review_case(memory: MemoryStore, review: Any) -> Optional[MemoryRecord]:
+    """The Case already made from this review revision, if any."""
+    for c in memory.list_by_kind(MemoryRecordKind.CASE.value, workspace_id=review.workspace_id, limit=100_000):
+        md = c.metadata or {}
+        if (md.get("origin") == ORIGIN_DAILY_REVIEW and md.get("review_id") == review.id
+                and md.get("review_revision") == review.revision):
+            return c
+    return None
+
+
+def generate_case_from_review(*, review: Any, memory: MemoryStore) -> dict[str, Any]:
+    """One OBSERVED CASE per review revision (the caller checks review_case
+    first). Not an Outcome path: a REFLECTION Outcome alone never gets here."""
+    parts = []
+    if review.learned:
+        parts.append(f"Learned: {_truncate(review.learned, 500)}")
+    if review.blocked:
+        parts.append(f"Blocked: {_truncate(review.blocked, 500)}")
+    if review.done:
+        parts.append("Done: " + "; ".join(_truncate(d, 200) for d in review.done))
+    case = memory.append(MemoryRecord(
+        kind=MemoryRecordKind.CASE.value,
+        workspace_id=review.workspace_id,
+        source_run_ids=[],
+        title=f"Daily review {review.date}",
+        content=" ".join(parts),
+        status=CASE_STATUS,
+        metadata={
+            "origin": ORIGIN_DAILY_REVIEW,
+            "review_id": review.id,
+            "review_revision": review.revision,
+            "review_date": review.date,
+            "independence_key": f"review:{review.date}",
+            "outcome_type": "REFLECTION",
+            "capability": REVIEW_CAPABILITY,
+            "feedback": _truncate(review.learned or review.blocked or "", 300),
+            "user_confirmed": True,
+            "workspace_id": review.workspace_id,
+        },
+    ))
+    pattern = _maybe_create_pattern_candidate(memory, review.workspace_id, case)
+    return {"case": case, "pattern_id": pattern.id if pattern else None}
 
 
 # --- PROCEDURE candidate: explicit seam only ----------------------------------

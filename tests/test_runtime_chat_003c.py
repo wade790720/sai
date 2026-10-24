@@ -21,6 +21,10 @@ from tests.isolation import FakeVision, isolated_core, use_vision
 from tests.test_living_003 import concept, proposal, service
 from tests.test_runtime_chat_003b import PAGES, make_pdf, up
 
+# ADR-064 (B2): these tests exercise conversation growth, now opt-in.
+pytestmark = pytest.mark.usefixtures("conversation_growth_on")
+
+
 GPS = {1: "N", 2: (25.0, 2.0, 30.0), 3: "E", 4: (121.0, 33.0, 50.0)}
 
 

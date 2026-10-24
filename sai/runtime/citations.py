@@ -334,6 +334,7 @@ HUMAN_SOURCE_TYPES = {
     "CONCEPT": "概念",
     "CASE": "案例",
     "PRINCIPLE": "原則",
+    "EXCERPT": "你的重點",
 }
 
 

@@ -1,0 +1,70 @@
+/* Growth (M6a). Same card language as Profile; Experience and Skills keep their orbit colors (--ce, --cs). */
+.sn-g { position: absolute; inset: 0; overflow: auto; padding: 96px 48px 60px 96px; box-sizing: border-box; }
+.sn-g > * { max-width: 980px; }
+.sn-g-head h1 { margin: 0; font-size: 22px; font-weight: 500; }
+.sn-g-head p { margin: 4px 0 0; font-size: 12.5px; color: var(--sn-ink-3); }
+.sn-g-boundary { margin: 14px 0 0; padding: 10px 14px; border-radius: 10px; font-size: 12px; line-height: 1.5; color: var(--sn-ink-2); background: rgba(255, 255, 255, 0.03); border: 1px dashed var(--sn-line); }
+.sn-g-stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin: 18px 0 0; }
+.sn-g-stats div { padding: 12px 14px; border-radius: 12px; background: var(--sn-panel); border: 1px solid var(--sn-line); }
+.sn-g-stats div:nth-child(-n + 3) { border-top: 2px solid var(--ce); }
+.sn-g-stats b { display: block; font-size: 22px; font-weight: 500; }
+.sn-g-stats span { font-size: 11px; color: var(--sn-ink-3); }
+.sn-g-card { margin-top: 14px; padding: 16px 18px; border-radius: 14px; background: var(--sn-panel); border: 1px solid var(--sn-line); }
+.sn-g-card.exp h3::before, .sn-g-card.sk h3::before { content: ''; display: inline-block; width: 7px; height: 7px; margin-right: 8px; border-radius: 50%; background: var(--ce); vertical-align: 1px; }
+.sn-g-card.sk h3::before { background: var(--cs); }
+.sn-g-card h3 { margin: 0 0 12px; font-size: 13px; font-weight: 500; }
+.sn-g-empty { margin: 0; font-size: 12.5px; line-height: 1.5; color: var(--sn-ink-3); }
+.sn-g-note { margin: 10px 0 0; font-size: 10.5px; line-height: 1.5; color: var(--sn-ink-3); }
+.sn-g-row { display: grid; grid-template-columns: 56px auto 1fr; align-items: baseline; gap: 10px; padding: 7px 0; border-top: 1px solid var(--sn-line); font-size: 12.5px; }
+.sn-g-row b { font: 500 11px var(--sn-mono); color: var(--sn-ink-3); }
+.sn-g-row p { margin: 0; line-height: 1.45; overflow-wrap: anywhere; }
+.sn-g-chip { justify-self: start; font-size: 10.5px; padding: 2px 7px; border-radius: 999px; white-space: nowrap; color: var(--sn-ink-2); border: 1px solid var(--sn-line); }
+.sn-g-chip.refl { color: var(--sn-hl); border-color: rgba(232, 194, 106, 0.4); }
+.sn-g-chip.run, .sn-g-chip.st-proposed { color: var(--ce); border-color: color-mix(in srgb, var(--ce) 45%, transparent); }
+.sn-g-chip.st-approved { color: #8fd18f; border-color: rgba(143, 209, 143, 0.4); }
+.sn-g-prop { padding: 10px 0; border-top: 1px solid var(--sn-line); }
+.sn-g-prop-top { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 6px; }
+.sn-g-meta { font-size: 10.5px; color: var(--sn-ink-3); }
+.sn-g-prop p { margin: 4px 0; font-size: 12.5px; line-height: 1.45; overflow-wrap: anywhere; }
+.sn-g-prop p small { display: block; font-size: 10.5px; color: var(--sn-ink-3); }
+.sn-g-actions { display: flex; gap: 8px; margin-top: 8px; }
+.sn-g-actions button { all: unset; cursor: pointer; font-size: 11.5px; padding: 5px 11px; border-radius: 8px; color: var(--sn-ink-2); border: 1px solid var(--sn-line); }
+.sn-g-actions button.primary { color: var(--sn-ink); background: color-mix(in srgb, var(--ce) 22%, transparent); border-color: color-mix(in srgb, var(--ce) 50%, transparent); }
+.sn-g-actions button:hover { color: #fff; }
+.sn-g-actions button:focus-visible { outline: 2px solid var(--ce); outline-offset: 2px; }
+
+@media (max-width: 640px) {
+  .sn-g { padding: 84px 16px 96px; }
+  .sn-g-stats { grid-template-columns: repeat(2, 1fr); }
+  .sn-g-row { grid-template-columns: 48px 1fr; }
+  .sn-g-row p { grid-column: 1 / -1; }
+}
+
+/* The way from Profile to Growth. */
+.sn-g-link { all: unset; cursor: pointer; display: inline-block; margin-top: 10px; font-size: 12px; padding: 5px 11px; border-radius: 8px; color: var(--sn-ink-2); border: 1px solid var(--sn-line); }
+.sn-g-link:hover { color: #fff; background: rgba(255, 255, 255, 0.05); }
+.sn-g-link:focus-visible { outline: 2px solid var(--sn-hl); outline-offset: 2px; }
+
+/* M6b: north-star tiles, the memory list, the self-review button. */
+.sn-g-ns { margin-top: 18px; }
+.sn-g-ns h3 { margin: 0 0 10px; font-size: 13px; font-weight: 500; }
+.sn-g-ns-tiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+.sn-g-ns-tiles div { padding: 14px 16px; border-radius: 12px; background: var(--sn-panel); border: 1px solid var(--sn-line); border-top: 2px solid var(--sn-hl); }
+.sn-g-ns-tiles div.signal { border-top-color: var(--sn-ink-3); border-style: dashed; border-top-style: solid; }
+.sn-g-ns-tiles b { display: block; font-size: 26px; font-weight: 500; }
+.sn-g-ns-tiles span { font-size: 11.5px; color: var(--sn-ink-2); }
+.sn-g-ns-tiles small { display: block; margin-top: 6px; font-size: 10.5px; line-height: 1.45; color: var(--sn-ink-3); }
+.sn-g-sub { margin: 14px 0 4px; font-size: 11px; font-weight: 500; letter-spacing: 0.04em; text-transform: uppercase; color: var(--sn-ink-3); }
+.sn-g-sub:first-of-type { margin-top: 0; }
+.sn-g-dim { color: var(--sn-ink-2); }
+.sn-g-chip.st-candidate { color: var(--ce); border-style: dashed; border-color: color-mix(in srgb, var(--ce) 45%, transparent); }
+.sn-g-chip.st-confirmed { color: #8fd18f; border-color: rgba(143, 209, 143, 0.4); }
+.sn-g-chip.st-rejected { color: var(--sn-ink-3); }
+.sn-g-actions button.skill { color: var(--sn-ink); background: color-mix(in srgb, var(--cs) 18%, transparent); border-color: color-mix(in srgb, var(--cs) 50%, transparent); }
+.sn-g-review { margin-bottom: 6px; }
+.sn-g-review .sn-g-link { margin-top: 0; }
+.sn-g-link:disabled { opacity: 0.5; cursor: default; }
+.sn-g-card.sk .sn-g-link:focus-visible { outline-color: var(--cs); }
+@media (max-width: 640px) {
+  .sn-g-ns-tiles { grid-template-columns: 1fr; }
+}

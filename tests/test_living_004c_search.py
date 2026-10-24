@@ -29,6 +29,10 @@ from tests.test_living_004b import TEXTS, FakeFetcher, _chat, _runs
 from tests.test_living_004b import Scripted as _Scripted
 
 
+# ADR-064 (B2): these tests exercise conversation growth, now opt-in.
+pytestmark = pytest.mark.usefixtures("conversation_growth_on")
+
+
 class Scripted(_Scripted):
     """Also answers the privacy-gate grounding check: ALLOW every candidate."""
 
@@ -411,7 +415,8 @@ def test_ui_offers_a_separate_per_run_search_choice_in_both_languages() -> None:
     assert zh["search"]["existing"] == "只用現有資料" and en["search"]["web"] == "Allow web search this run"
     panel = (root / "features" / "home" / "ResearchPanel.tsx").read_text("utf-8")
     assert 'role="radiogroup"' in panel and "searchStatus?.available" in panel
-    home = (root / "features" / "home" / "SaiHome.tsx").read_text("utf-8")
+    # V4-M1: SaiHome's conversation logic moved unchanged into useConversation.ts.
+    home = (root / "features" / "home" / "useConversation.ts").read_text("utf-8") + (root / "features" / "home" / "SaiHome.tsx").read_text("utf-8")
     assert "search_consent: sent.search" in home and "setSearchChoice('existing')" in home  # consumed at send
     common = [json.loads((root / "locales" / loc / "common.json").read_text("utf-8"))["settings"]["webSearch"]
               for loc in ("zh-TW", "en")]

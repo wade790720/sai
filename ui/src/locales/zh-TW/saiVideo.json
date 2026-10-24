@@ -1,0 +1,34 @@
+{
+  "title": "YouTube 影片",
+  "openYoutube": "在 YouTube 開啟",
+  "player": {
+    "label": "影片播放器",
+    "loading": "正在載入 YouTube 播放器…",
+    "blocked": "這部影片無法在 Sai 裡播放",
+    "blockedLead": "影片擁有者可能不允許在其他網站播放，或目前連不到 YouTube。",
+    "watch": "到 YouTube 從 {{time}} 觀看"
+  },
+  "timeline": {
+    "label": "你在這部影片的畫線",
+    "pin": "從 {{time}} 播放你的畫線：{{quote}}"
+  },
+  "transcript": {
+    "title": "Sai · 逐字稿",
+    "origin": "由你的瀏覽器送來 · 非官方",
+    "loading": "正在讀取逐字稿…",
+    "failed": "讀不到逐字稿。",
+    "retry": "再試一次",
+    "emptyTitle": "還沒有逐字稿",
+    "emptyBody": "在這部影片的 YouTube 頁面，用 Sai 瀏覽器擴充功能送出逐字稿後，它會出現在這裡。Sai 不會自己去抓。",
+    "seek": "從 {{time}} 播放",
+    "pin": "你的畫線：{{quote}}",
+    "hint": "選取逐字稿文字即可畫線。",
+    "delete": "刪除逐字稿",
+    "deleteAsk": "要刪除這份逐字稿嗎？你的畫線會保留。",
+    "deleteConfirm": "刪除",
+    "cancel": "取消",
+    "deleted": "逐字稿已刪除",
+    "deleteFailed": "無法刪除逐字稿，請再試一次。",
+    "refused": "Sai 無法儲存。請在同一行逐字稿裡選取文字。"
+  }
+}

@@ -16,7 +16,10 @@ baselines live under `quotas` in the same file — never credentials.
 from __future__ import annotations
 
 import json
+import os
 import re
+import tempfile
+import threading
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Optional
@@ -40,6 +43,8 @@ class ProviderSettingsStore:
 
     def __init__(self, path: Optional[Path] = None) -> None:
         self.path = path
+        # One writer at a time: read paths (e.g. revoking a stale receipt) also persist.
+        self._persist_lock = threading.Lock()
         self._data: dict[str, dict[str, Any]] = {}
         # RUNTIME-SETTINGS-003: Read-Now preferences share this file (not
         # secrets, same persistence contract); providers never see them.
@@ -66,15 +71,25 @@ class ProviderSettingsStore:
     def _persist(self) -> None:
         if self.path is None:
             return
-        self.path.parent.mkdir(parents=True, exist_ok=True)
-        tmp = self.path.with_suffix(".tmp")
-        body: dict[str, Any] = {"providers": self._data}
-        if self._read_now:
-            body["read_now"] = self._read_now
-        if self._research_search:
-            body["research_search"] = self._research_search
-        tmp.write_text(json.dumps(body, indent=2), encoding="utf-8")
-        tmp.replace(self.path)
+        with self._persist_lock:
+            self.path.parent.mkdir(parents=True, exist_ok=True)
+            body: dict[str, Any] = {"providers": self._data}
+            if self._read_now:
+                body["read_now"] = self._read_now
+            if self._research_search:
+                body["research_search"] = self._research_search
+            text = json.dumps(body, indent=2)
+            fd, tmp = tempfile.mkstemp(dir=self.path.parent, prefix=self.path.name + ".", suffix=".tmp")
+            try:
+                with os.fdopen(fd, "w", encoding="utf-8") as fh:
+                    fh.write(text)
+                os.replace(tmp, self.path)
+            except BaseException:
+                try:
+                    os.unlink(tmp)
+                except OSError:
+                    pass
+                raise
 
     def update(
         self, provider: str, *, model: Optional[str] = None, enabled: Optional[bool] = None
@@ -106,8 +121,27 @@ class ProviderSettingsStore:
         if not isinstance(allowed, bool):
             raise ValueError("workspace_allowed must be true or false")
         self._research_search.setdefault("workspaces", {})[str(workspace_id)] = allowed
+        if not allowed:  # ADR-066: re-allowing never silently re-arms automatic search
+            self.set_standing_consent(workspace_id=str(workspace_id), receipt=None)
         self._persist()
         return allowed
+
+    # ADR-066: the person's standing web-search consent, one receipt per Workspace.
+    def standing_consent(self, workspace_id: str) -> Optional[dict[str, Any]]:
+        """The active (not revoked) receipt, or None."""
+        rec = (self._research_search.get("standing") or {}).get(workspace_id)
+        return dict(rec) if isinstance(rec, dict) and not rec.get("revoked_at") else None
+
+    def set_standing_consent(self, *, workspace_id: str, receipt: Optional[dict[str, Any]]) -> None:
+        """Grant with a receipt, or revoke with None (the old receipt keeps its revoked_at)."""
+        if receipt is None and workspace_id not in (self._research_search.get("standing") or {}):
+            return  # nothing to revoke; keep the file unchanged
+        book = self._research_search.setdefault("standing", {})
+        if receipt is not None:
+            book[str(workspace_id)] = {**receipt, "revoked_at": None}
+        elif isinstance(book.get(workspace_id), dict) and not book[workspace_id].get("revoked_at"):
+            book[workspace_id] = {**book[workspace_id], "revoked_at": _now_iso()}
+        self._persist()
 
     def get_quota(self, provider: str, model: str) -> Optional[dict[str, Any]]:
         quotas = (self._data.get(provider) or {}).get("quotas") or {}

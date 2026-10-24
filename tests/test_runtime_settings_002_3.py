@@ -57,7 +57,8 @@ def test_chat_copy_aligned():
     assert "Runtime 程序仍在執行，但目前無法連線" in zh
     assert "目前連不上本機 runtime" not in zh
     assert "Cannot connect to Sai Runtime" in en
-    home = _read(UI / "features" / "home" / "SaiHome.tsx")
+    # V4-M1: SaiHome's conversation logic moved unchanged into useConversation.ts.
+    home = _read(UI / "features" / "home" / "useConversation.ts") + _read(UI / "features" / "home" / "SaiHome.tsx")
     assert "runtimeUnreachableCopy" in home
     assert "unreachableRunning" in home
 

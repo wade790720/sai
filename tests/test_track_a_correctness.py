@@ -42,6 +42,10 @@ from tests.test_runtime_durability_001 import core_at, counts, http
 from tests.test_world_001e1 import _seed_world_data, service as reset_service, stores  # noqa: F401 — fixtures
 from tests.test_world_001e2 import TURN_TEXT, WORKSPACE, build_core
 
+# ADR-064 (B2): these tests exercise conversation growth, now opt-in.
+pytestmark = pytest.mark.usefixtures("conversation_growth_on")
+
+
 OWNER = UniverseRef.for_workspace(WORKSPACE)
 RUN = "run_0123456789ab"
 

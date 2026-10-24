@@ -1,6 +1,6 @@
 {
-  "last_updated": "2026-10-22T14:10:00+08:00",
-  "spec_version": "0.4",
+  "last_updated": "2026-10-24T09:10:00+08:00",
+  "spec_version": "0.11",
   "phase": "Sai v0.1 — LIVING UNIVERSE v0.1. Mode: REAL-USAGE / CONTROLLED EXPANSION. LIVING-001 established the Personal Universe and a six-verb cognitive plane; LIVING-002A/002C connected Notion, YouTube and NotebookLM as sources, each ending at STAGING with honest provenance; LIVING-003 connects both ends. Sai now proposes Knowledge Candidates from completed conversations and from sources a human activated, writes them only through the plane, counts only what was actually written, recalls them in their own clearly-unconfirmed prompt block, and shows them in a live Personal Universe with human confirm/reject. KNOWLEDGE-TRUST-001 separated retrieval relevance from epistemic authority so stored/retrieved/confirmed/cited material is never phrased as more true than its actual metadata supports. WORLD-001A gave the runtime a fourth turn-level category (SELF, alongside KNOWLEDGE/DOMAIN_SIGNAL/TRANSIENT), extending the existing Personal Context store with a governed lifecycle and a new lightweight, non-promoting Domain Signal store, laying the semantic foundation batch-6's future Self Model would build on without itself being that Self Model. WORLD-001B turns those Domain Signals into a conservative, user-specific, PROVISIONAL-only DomainCandidate layer — still not a Galaxy, still not placed anywhere in the 3D Universe, still not auto-confirmed. WORLD-001C connects Self + Domain Candidates + Knowledge + external-source-grown Knowledge into one many-to-many graph (DomainPlacement) and a minimal, explicitly-provisional 3D projection — still not a Galaxy, still no auto-confirm, still off by default for real user data. WORLD-001D turns that backend into a governable product experience (confirm/reject/rename/attach/detach, all human-only, all stable-id-preserving) and, in the same pass, fixed a real user-reported scroll-stuck bug on /knowledge that predated this ticket. WORLD-001E is the WORLD-001 LIVE PASS release gate: world.enabled is now ON for the real user's workspace.local-default (config/sai.yaml), following a real-user pre-enable audit, a real bug fix (Domain Signals/Candidates/Placements were never actually persisted by the live server — see personal-world-live-enablement), the REQUIRED rename/alias regression fix, a real existing-context anti-duplication mechanism for Self/Domain extraction, a real mobile-viewport CSS overflow fix, and a new read-only GET /v1/world/debug diagnostic snapshot. WORLD-001E.1 closed a blocking dependency of that gate: a governed 重置 Personal World reset/snapshot/restore action (sai/runtime/world_reset.py; see personal-world-reset-recovery), letting the user safely restart Self/Domain formation without touching Knowledge/Sources/chat/config, found and fixed a real cross-store persist=False safety hazard along the way. WORLD-001E.2 closed the other blocking dependency: growth+world+domain formation/placement are no longer synchronous inside /v1/chat — a durable CognitionJob (sai/runtime/cognition_job.py) processed by a background CognitionWorker (sai/runtime/cognition_worker.py) now runs them after the answer is already back with the user (see personal-world-cognition-pipeline). Real measured result: answer latency dropped from ~40s median (the old fully-synchronous turn) to ~19s median (just the chat reply's own provider call) under the same degraded qwen-fallback conditions. WORLD-001 is Done/SUCCESS as Personal World FOUNDATION — batch-6's full layered Self Model (OBSERVED/DECLARED/ASPIRATIONAL) remains planned and is NOT this. Sai may evolve its cognitive state; it still has NO capability that reaches code, git, prompts, provider configuration, policy or deployment. Google Drive remains deferred.",
   "label": "IMPLEMENTATION STATE (not live runtime telemetry)",
   "status_vocabulary": {
@@ -813,7 +813,8 @@
       "/docs",
       "/map",
       "/knowledge",
-      "/docs/handbook"
+      "/docs/handbook",
+      "/next"
     ],
     "home": "SaiHome — calm persistent Core, full-width composer, compact/expanded/full, zh-TW/en; SAI-UX-002 internally verified; Owner accepted initial UI; board closeout Done 2026-10-13 (not Chief FINAL PASS); SAI-UX-003 Contextual HUD from real RuntimeEvents, DOM timeline and optional3D; sprint stopped at Review",
     "data_mode": "hybrid (map/timeline mock; command → local Sai runtime)",
@@ -1006,7 +1007,56 @@
       },
       "snapshot_scope": "Statuses as of the SAI-BOARD-CLOSEOUT-001 full-board query (2026-10-13). Later tickets change the board; TEST-ISOLATION-003, SEC-HTTP-BASELINE-001 and DOCS-STATE-SYNC-001 were in Review afterwards. This ledger is not live telemetry."
     },
-    "dev_server": "RUNTIME-RESTORE-001 (2026-10-14): open Sai at http://localhost:5173 via `npm run dev` (Vite binds [::1]; the plugin starts the real runtime on 127.0.0.1:8787). server.strictPort is true: the runtime CORS allows only :5173, so a busy port now stops Vite instead of silently serving the UI on another port where every API call fails."
+    "dev_server": "RUNTIME-RESTORE-001 (2026-10-14): open Sai at http://localhost:5173 via `npm run dev` (Vite binds [::1]; the plugin starts the real runtime on 127.0.0.1:8787). server.strictPort is true: the runtime CORS allows only :5173, so a busy port now stops Vite instead of silently serving the UI on another port where every API call fails.",
+    "home_next_m1": {
+      "task": "SAI-V4-PRODUCTION-M1 (plan docs/reports/production-plan.md; Owner approved D, J and the M1 start 2026-10-23)",
+      "status": "IMPLEMENTED + ENGINEERING VERIFIED; OWNER ACCEPTANCE PENDING; merged to main (PR #12, 40600f4); / still serves SaiHome",
+      "route": "/next (interim, decision D) until the Owner accepts it; then / switches and the SPEC ui.routes / ADR update follows",
+      "module": "ui/src/features/sai-home/ (shell, chat, onboarding, settings); conversation logic shared with SaiHome via ui/src/features/home/useConversation.ts (moved unchanged)",
+      "data": "real runtime only, no synthetic data: universe, world graph self items, threads, events, providers; Experience/Skills show honest empty states; no 60-day ring yet",
+      "features": "orbit + View panel + Recent activity, home question -> new conversation, thread list (groups, search, rename, delete), failure stays on the message with check/retry, one-line 'used n notes' / 'read n pages', drag-and-drop attachments, one Ctrl+K (adds conversations and /v1/knowledge/search), Settings (keys, language, outbound switches; web search default OFF via the existing permission), first run, full-page 'Sai can't start'",
+      "i18n": "namespaces saiShell/saiChat/saiSetup, en and zh-TW key-identical",
+      "tests": "vitest (threadGroups, 8 tests), Playwright E2E e2e/m1-home.spec.ts against an isolated --mock runtime (1 passed); tsc, oxlint, vite build pass",
+      "browser_verified": "isolated runtime :8795 (scratch SAI_ROOT, --mock) + vite :5173: first run, home -> chat reply, rename, delete + toast, Ctrl+K -> deep link, Settings key save (fake test key) and language switch, runtime stopped -> unsent bubble -> check again -> retry, startup page -> try again",
+      "not_verified": "attachment upload and drag-and-drop in a real browser; reduced-motion; narrow screens beyond W1's 375px check",
+      "review": "fresh-context review: 1 P1 (restore vs ?thread= race) + 4 P2 found and fixed before this record"
+    },
+    "home_next_m2": {
+      "task": "SAI-V4-PRODUCTION-M2 (ADR-064; Owner approved A, B, B2 on 2026-10-23)",
+      "status": "IMPLEMENTED + ENGINEERING VERIFIED; OWNER ACCEPTANCE PENDING; merged to main (PR #12, 40600f4)",
+      "backend": "sai/runtime/excerpts.py ExcerptStore (data/highlights/excerpts.jsonl, gitignored, append-only, revisions, tombstones); /v1/highlights list/suggest/create/patch/delete; quote_origin + quote_hash server-derived, quote must occur in the anchored message; thread delete marks SOURCE_DELETED; recall block + excerpt citations + metadata.excerpts_used; never growth material or research evidence",
+      "b2": "config growth.conversation (default false): conversation Knowledge growth off; activated-source growth, world/Self and domain phases unchanged; 13 legacy growth test files opt back in via the conversation_growth_on fixture",
+      "frontend": "ui/src/features/sai-home/highlight/: selection (mouse or Shift+arrows) -> sticky (note, intent, filing suggestion, Sai links dashed + removable) -> save -> amber flight + toast; marks via CSS Custom Highlight API + margin pins; inspector (note, filing, remove link, delete, open at source, source deleted); recall line 'Used n of your highlights' from excerpts_used; home Knowledge part shows the highlight count; Ctrl+K finds highlights",
+      "tests": "pytest full suite (see LOG); tests/test_excerpts_m2.py 14 passed; vitest 19 passed; Playwright e2e 3 passed (m1 + m2 capture/reload + recall) on isolated --mock runtime",
+      "browser_verified": "isolated :8795 + vite :5173: capture, flight, mark + pin after reload, inspector, delete chat -> highlights SOURCE_DELETED, recall line; evidence docs/reports/m2-screens/01-05",
+      "not_in_scope": "Sai inference text (no model writes into an Excerpt), video/web/pdf anchors (M5), Excerpt -> Claim promotion",
+      "review": "fresh-context review: 1 P1 (data/highlights not gitignored) + 9 P2 fixed before this record; keyboard and focus a11y improved, touch selection not verified"
+    },
+    "home_next_m3": {
+      "task": "SAI-V4-PRODUCTION-M3",
+      "status": "IMPLEMENTED + ENGINEERING VERIFIED; OWNER ACCEPTANCE PENDING; merged to main (PR #12, 40600f4)",
+      "what": "Knowledge is a zoom level of the V4 home (/next knowledge mode, ?view=knowledge): continuous zoom from the orbit, L0 domains / L1 concepts + relations / L2 claim-evidence-source chain with the person's highlight cards; lifecycle shown honestly (ACTIVE galaxy = confirmed, SEED = candidate, PROPOSED skipped); no Frontier ring",
+      "data": "real only: /v1/universe candidates (≤200 rows, notice shown at the cap) + /v1/world/graph domains/placements; highlights projected on their filed concept, unfiled on one amber marker; honest empty state (ADR-058); failed reads show Retry",
+      "scale": "caps 24 domains / 48 concepts / 12 claims / 6 evidence / 8 sources / 6 highlight cards with +N summaries; 1,000 synthetic items stayed responsive headless",
+      "routes": "/knowledge unchanged until / switches (decision D)",
+      "tests": "vitest 33 passed (adapter 14); Playwright 5 passed on isolated --mock runtime; evidence docs/reports/m3-screens/01-15",
+      "review": "fresh-context review: 1 P1 (galaxy shown as confirmed regardless of status) + 6 P2 fixed"
+    },
+    "home_next_m4": {
+      "task": "SAI-V4-PRODUCTION-M4 (ADR-065, decision E)",
+      "status": "IMPLEMENTED + ENGINEERING VERIFIED; OWNER ACCEPTANCE PENDING; merged to main (PR #12, 40600f4)",
+      "backend": "sai/runtime/daily.py (data/daily/plans.jsonl + reviews.jsonl, gitignored); /v1/daily/{date} GET/PUT, /draft (deterministic, from PROJECT items and APPLY highlights, NO_SOURCES otherwise), /items/{id} PATCH, /review POST, /v1/daily/reviews, /v1/activity/year; Outcome origin DAILY_REVIEW + review_id + REFLECTION (never run-based learning); ≤2 deterministic observations after ≥4 reviews as INFERRED CANDIDATE Personal Context items, never overwriting the person's changes",
+      "frontend": "dynamic island (7 dots, today n/3, streak, draft/confirm/rest/tick, sources always shown), evening review journal (offered once after 22:30, injectable clock), Profile (year grid from activity, stats, observations with confirm/edit/delete, recent learned sentences); midnight rollover handled; a11y focus handling",
+      "tests": "test_daily_m4 26; vitest 50; Playwright 6 on isolated runtime; evidence docs/reports/m4-screens/01-09",
+      "review": "fresh-context review: 1 P1 (stale today past midnight) + P2s fixed (deleted observation reported, quick ticks, zh-only observation text, a11y, review/outcome write order, inference create lock)"
+    },
+    "home_next_m6a": {
+      "task": "SAI-V4-PRODUCTION-M6a (no contract change)",
+      "status": "IMPLEMENTED + ENGINEERING VERIFIED; OWNER ACCEPTANCE PENDING; merged to main (PR #12, 40600f4)",
+      "what": "orbit Experience part from real Outcomes (review reflections de-duplicated, reply outcomes) and Patterns; Growth page (from orbit Experience/Skills and Profile) with outcomes, case/pattern counts, Adjustment Proposals with Approve/Reject (records the decision only; no executor exists); Skills honestly empty",
+      "gaps_for_m6b": "no list endpoint for CASE/PATTERN/PROCEDURE memory records; no Skill object; no review -> Case path (ADR-065 forbids it today); no UI to record a reply outcome; Self Review only by manual POST",
+      "tests": "vitest 53; Playwright 9 on isolated runtime; evidence docs/reports/m6a-screens/"
+    }
   },
   "models": {
     "status": "partial",
@@ -1146,6 +1196,7 @@
     "Live events for knowledge growth and source imports - the board shows the conversation flow only; growth flashes once when a pass completes (MAP-3D-001)"
   ],
   "next_priorities": [
+    "SAI-V4-PRODUCTION merged to main 2026-10-24: PR #12, merge commit 40600f4, tree equal to the verified head 712238f (pytest 2823 passed / 1 skipped / 0 failed; Playwright 16/16 m1-m7 on an isolated runtime; three pre-PR reviews with no open P0/P1/P2). Next: Owner trial on real data; then the / switch (decision D, needs its ADR and SPEC ui.routes), a data cleanup under its own authorization, one real-browser extension run, and a design proposal for filing PDF and HTML into Knowledge.",
     "SAI-MVP-A-WAVE1 (Task A R-001 + F-A1 Read-Now quoted URLs; Task B G1 confirmed INFERRED Self + F-B1 claim-bound confirmation + legacy gate) MERGED to main 2026-10-22 (PR #8, merge 5cd4f6e, approved tree 7b7cd45); post-merge gate PASS (2516 passed / 1 skipped / 0 failed). Open: OQ-033 (Research quoted sources, Owner choice); Read-Now pre-existing gaps (pastes with no listed introducer, ‘’/《》 quotes, '> URL' only).",
     "SAI-CORE-INTEGRITY (D1 + W1 + B1) MERGED to main 2026-10-21 (PR #6, 8686c38); post-merge gate PASS. Remaining: OQ-032 (fsync / multi-process / exactly-once) stays OPEN",
     "SEC-HTTP-CONNECTION-CLOSE-001 (P1) — fix implemented (send_header keeps Connection: close), in independent review; not merged",
@@ -1161,5 +1212,48 @@
     "Keep Living Docs + LOG as mandatory handoff surface",
     "RUNTIME-CHAT-002 follow-ups: OQ-024 (YouTube model transcription default), OQ-025 (follow-up turns about a read page), 'save as Source' from a read, a /map chip for Read-Now",
     "SAI-MVP-A-KNOWLEDGE-CLOSEOUT-001 (LIVING-004R.2 Source alias scoring + zh function tokens; K-003B use_existing validation; RUNTIME-CHAT-001 citation design only) MERGED to main 2026-10-22 (PR #10, merge aa3aebc, approved tree f063c1f); post-merge gate PASS (2575 passed / 1 skipped / 0 failed). OQ-034 DECIDED (Owner 2026-10-22): (1) function-token coverage, (2) human same-Workspace alias as relevance only, (3) Segment Evidence Boundary - an alias-only segment informs the answer but is never growth material (67552a7). LIVING-004R.2 stays PARTIAL (no alias route/UI); K-003B is a narrow use_existing fix; Citation L1 implemented, L2/L3 design only; OQ-033 OPEN."
-  ]
+  ],
+  "research_auto_c": {
+    "task": "SAI-V4-PRODUCTION-C (ADR-066, decision C)",
+    "status": "IMPLEMENTED + ENGINEERING VERIFIED; OWNER ACCEPTANCE PENDING; merged to main (PR #12, 40600f4); not live-verified (needs a search key; tests use fakes)",
+    "what": "revocable standing web-search consent (Settings/first run switch, default OFF); AUTO_STANDING_CONSENT research only on a conservative deterministic cue; every ADR-054/055 control unchanged; permission off or route change revokes the receipt",
+    "tests": "test_research_auto_c + living_004c suites 208; security review 1 P1 (cue too broad) + 2 P2 (silent re-arm) fixed"
+  },
+  "capture_m5": {
+    "task": "SAI-V4-PRODUCTION-M5 (ADR-067, decisions G full version + G2)",
+    "status": "IMPLEMENTED + ENGINEERING VERIFIED; extension NOT browser-verified (cannot load an unpacked extension here); OWNER ACCEPTANCE PENDING; merged to main (PR #12, 40600f4)",
+    "backend": "sai/runtime/capture.py: one-time 6-digit pairing code (5 min, single use, 5 attempts) -> capture token (sha256 stored, revocable) bound to the paired chrome-extension origin; /v1/capture/highlight (video + web anchors), /v1/capture/transcript (person-sent, UNOFFICIAL, data/capture gitignored), status; chrome-extension origins refused on non-capture routes",
+    "extension": "extension/ (MV3, plain JS): YouTube transcript sidebar (youtube.com/watch only), any-page highlighting via activeTab/context menu, popup pairing, loopback runtime only; no <all_urls>, no remote code; 21 node tests incl. static permission/eval checks",
+    "video_page": "/next?video=<id>&t= embeds the official IFrame player from youtube-nocookie, transcript panel, highlights on timeline and lines, seek on click, fallback link when embedding is refused; web highlights open their card with a Text Fragment link",
+    "verified": "curl against the isolated runtime: pair -> token -> transcript -> video highlight (TRANSCRIPT), wrong origin 403, token on other routes 403, revoke; real YouTube embed seeks to 1:36 in the browser; Playwright 12/12",
+    "review": "security review: no P0/P1; P2 fixed (bad-port URL crash, extension clearing a good token on unrelated 401/403); accepted and documented: code burn by repeated guesses, local-process pairing (existing trust model), path tokens in URLs, IPv6 brackets lost by redact_url",
+    "not_in_scope": "PDF/Word (pdf.js), Firefox/Safari, store publishing"
+  },
+  "growth_m6b": {
+    "task": "SAI-V4-PRODUCTION-M6b (ADR-068, decisions N1, N2, N3', N4, N5)",
+    "status": "IMPLEMENTED + ENGINEERING VERIFIED; OWNER ACCEPTANCE PENDING; merged to main (PR #12, 40600f4)",
+    "skills": "Claude-compatible SKILL.md packages (sai/runtime/skills.py, data/skills gitignored): import zip (strict zip/frontmatter safety), grown drafts from a confirmed Pattern, PENDING_REVIEW -> install -> enable/disable/delete, export in the Claude layout, deterministic trial on past Cases; progressive loading (descriptions always, ≤2 bodies on a deterministic match) with a guidance header; skills_used under answers; scripts stored inert, never run",
+    "growth_loop": "GET /v1/memory list; Useful/Not useful via run Outcomes; review -> Case only by the person's action (independence by date); manual Self Review button; north-star counts (recalled / used in a decision / not recalled in 60 days)",
+    "ui": "Skills page (import, preview, install, toggle, export, delete; grown-skill editor), Growth wiring (confirm/reject patterns, self review, north-star tiles), Profile 'Make this a case', orbit Skills part with real counts",
+    "tests": "test_skills_m6b 37 + test_growth_loop_m6b; vitest 78; Playwright 15/15 against the live isolated runtime",
+    "review": "security review: 1 P1 (YAML alias bomb) + 3 P2 (crafted frontmatter 500s, unwritable paths/orphan folders, read-before-validate) fixed with regression tests"
+  },
+  "sandbox_m7": {
+    "task": "SAI-V4-PRODUCTION-M7 (ADR-069, decision O)",
+    "status": "IMPLEMENTED + ENGINEERING VERIFIED; UI tour not yet run end to end in a browser (the dev UI points at the Owner's real runtime); OWNER ACCEPTANCE PENDING; merged to main (PR #12, 40600f4)",
+    "what": "separate sandbox runtime (--sandbox, data/sandbox/root, workspace.sandbox, guarded root, no keys, egress blocked, scripted demo provider) started/reset/stopped from the person's runtime; deterministic labelled demo seed; UI sandbox mode with banner, demo-reply label and a 12-step guided tour",
+    "verified": "curl via an isolated person-runtime: start -> seeded data (5 highlights, all intents, video anchor) -> en and zh pricing questions recall the pricing highlight -> key save 403 in the sandbox -> reset -> stop",
+    "review": "security review: no P0; P1 (port identity) + P2 (key form in sandbox, shared browser keys, reset robustness) fixed; egress guard and env allowlist hardened"
+  },
+  "daily_editing": {
+    "task": "SAI-V4-PRODUCTION Daily editing (ADR-070)",
+    "status": "IMPLEMENTED + ENGINEERING VERIFIED; OWNER ACCEPTANCE PENDING; merged to main (PR #12, 40600f4)",
+    "tests": "test_daily_edit + test_daily_m4 31 passed; vitest"
+  },
+  "prepr_review": {
+    "task": "SAI-V4-PRODUCTION pre-PR review",
+    "status": "three independent reviews (security, data/architecture, regression vs main): no P0; P1 sandbox tab leak and all P2 fixed; most P3 fixed",
+    "fixed": "sandbox identity challenge-response + exclusive port; extension hello proof before sending its token; sandbox mode fixed per page load; daily plan follows edited projects; new stores in health; capture route ignores filing/links; prompt quote collapsing; linear link regex; settings write lock; review retry; drop while pending",
+    "open": "growth.conversation false also affects / (ADR-064 B2, Owner-approved); extension real-browser run; e2e on HEAD"
+  }
 }

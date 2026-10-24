@@ -1,0 +1,108 @@
+{
+  "label": "Knowledge map",
+  "levels": {
+    "universe": "Universe",
+    "domain": "Domain",
+    "concept": "Concept"
+  },
+  "rings": {
+    "universe": "YOUR KNOWLEDGE"
+  },
+  "unplaced": "Unplaced",
+  "more_one": "+{{count}} more",
+  "more_other": "+{{count}} more",
+  "moreDomains_one": "+{{count}} domain",
+  "moreDomains_other": "+{{count}} domains",
+  "empty": {
+    "title": "No Knowledge yet",
+    "body": "It takes shape here as you share ideas in a conversation, import a source, or confirm Knowledge that Sai proposes.",
+    "highlights_one": "Your {{count}} highlight is kept. It is on the Unfiled marker until you file it under a concept.",
+    "highlights_other": "Your {{count}} highlights are kept. They are on the Unfiled marker until you file them under a concept."
+  },
+  "states": {
+    "confirmed": "Confirmed by you",
+    "candidate": "Candidate, not confirmed",
+    "unplaced": "Not in a domain yet"
+  },
+  "legend": {
+    "highlights_one": "Your highlights · {{count}}",
+    "highlights_other": "Your highlights · {{count}}",
+    "hint": "Amber dots sit on the concept a highlight is filed under, or on its domain. Click a dot to read it.",
+    "unfiled_one": "Unfiled · {{count}}",
+    "unfiled_other": "Unfiled · {{count}}"
+  },
+  "counts": {
+    "domains": "Domains",
+    "concepts": "Concepts",
+    "claims": "Claims",
+    "evidence": "Evidence",
+    "relations": "Relations",
+    "highlights": "Your highlights",
+    "sources": "Sources"
+  },
+  "kinds": {
+    "domain": "Domain",
+    "concept": "Concept",
+    "claim": "Claim",
+    "evidence": "Evidence",
+    "source": "Source",
+    "more": "Not drawn",
+    "excerpt": "Your highlight",
+    "unfiled": "Your highlights",
+    "core": "Sai Core"
+  },
+  "stance": {
+    "SUPPORTS": "supports",
+    "CHALLENGES": "challenges",
+    "QUALIFIES": "qualifies",
+    "NEUTRAL": "neutral"
+  },
+  "flags": {
+    "isolated": "no links yet",
+    "gaps": "claims need evidence",
+    "noEvidence": "no evidence yet"
+  },
+  "headers": {
+    "claims": "CLAIMS",
+    "evidence": "EVIDENCE",
+    "sources": "SOURCES",
+    "related": "RELATED CONCEPTS",
+    "noClaims": "No claims recorded yet",
+    "direct": "ON THE CONCEPT",
+    "yours": "YOUR HIGHLIGHTS"
+  },
+  "insp": {
+    "origin": "Origin",
+    "fromDomain": "A domain formed from repeated or explicit signals in this Workspace.",
+    "fromUnplaced": "Knowledge that no domain holds yet.",
+    "fromRuntime": "A Knowledge object in this Workspace.",
+    "fromSource": "Cited by the evidence or the claim next to it.",
+    "candidateHint": "Sai proposed this. You have not confirmed it.",
+    "confirmedHint": "You confirmed this.",
+    "related": "Related",
+    "yours": "Your highlights here",
+    "unfiledTitle": "Unfiled highlights",
+    "unfiledHint": "These highlights are not filed under a concept on this map. Open one to file it.",
+    "noCredibility": "Source credibility is not scored.",
+    "loose": "Claims not tied to a concept",
+    "hidden": "Not drawn on the map",
+    "core": "The center of your Knowledge. Each domain around it is one area you keep coming back to.",
+    "shown": "On the map"
+  },
+  "actions": {
+    "open": "Open",
+    "close": "Close",
+    "focus": "Open the domain"
+  },
+  "hint": "Click to open · Scroll to zoom · Drag to pan · Esc to go up",
+  "error": {
+    "title": "Couldn't load your Knowledge",
+    "body": "Sai could not read it just now. Nothing was changed.",
+    "retry": "Retry"
+  },
+  "notice": {
+    "cappedKnowledge": "Showing the first {{count}} Knowledge items. Counts are for what is shown.",
+    "cappedHighlights": "Showing the first {{count}} highlights.",
+    "noPlacement": "Domains could not be loaded, so everything is shown as Unplaced."
+  }
+}

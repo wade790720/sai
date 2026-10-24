@@ -83,6 +83,16 @@ def growth_enabled_from_config() -> bool:
     return bool(section.get("enabled", True))
 
 
+def conversation_growth_enabled_from_config() -> bool:
+    """ADR-064 (B2): growth from ordinary conversation turns is OFF unless
+    config growth.conversation is true. A missing key means off."""
+    try:
+        section = (load_sai_config() or {}).get("growth")
+    except Exception:  # noqa: BLE001 — an unreadable config must not break startup
+        return False
+    return isinstance(section, dict) and section.get("conversation") is True
+
+
 def _utcnow() -> str:
     return datetime.now(timezone.utc).isoformat(timespec="seconds")
 
@@ -102,6 +112,7 @@ class GrowthService:
         persist: bool = False,
         model: Optional[str] = None,
         domain_formation: Optional[DomainFormationService] = None,
+        conversation_enabled: Optional[bool] = None,
     ) -> None:
         self.ref = UniverseRef.for_workspace(workspace_id)
         self.candidates = (
@@ -122,6 +133,9 @@ class GrowthService:
         # RUNTIME-CHAT-003B: attachment basis row -> the excerpt text shown.
         self.attachment_resolver: Optional[Callable[[dict[str, Any]], Optional[str]]] = None
         self.enabled = growth_enabled_from_config() if enabled is None else bool(enabled)
+        self.conversation_enabled = (
+            conversation_growth_enabled_from_config() if conversation_enabled is None else bool(conversation_enabled)
+        )
         # LIVING-003-LIVE-003B: one lock per ingestion run_id, held across the
         # whole "already grown? -> maybe extract -> record" sequence in
         # `from_activated_source`, not just the final write. A per-run_id
@@ -194,6 +208,8 @@ class GrowthService:
         before either has written (single-process only — see the lock's own
         docstring in __init__).
         """
+        if not self.conversation_enabled:
+            return GrowthOutcome(ran=False, no_change_reason="conversation growth is switched off")
         with self._lock_for_run(run_id):
             existing = self.growth.for_run(self.ref, run_id)
             # TRACK-A A3: a partial event (the pass raised mid-apply) is not
@@ -368,6 +384,18 @@ class GrowthService:
                     if len(rows) >= MAX_EXISTING_CONTEXT:
                         return rows[:MAX_EXISTING_CONTEXT]
         return rows[:MAX_EXISTING_CONTEXT]
+
+    def known_concepts(self) -> dict[str, str]:
+        """id -> label of every concept a highlight may be filed under:
+        unrejected CONCEPT candidates, then activated Knowledge concepts."""
+        out = {c.id: str(c.title) for c in self.candidates.list(owner=self.ref, kind=CandidateKind.CONCEPT,
+                                                                limit=100_000)
+               if c.status != REJECTED_STATUS}
+        if self.knowledge is not None:
+            for bundle in self.knowledge.list_bundles(scope_id=self.ref.workspace_id):
+                for concept in bundle.concepts:
+                    out.setdefault(concept.id, concept.canonical_name)
+        return out
 
     def recall(self, request_text: str) -> list[RecalledCandidate]:
         return retrieve_candidates(
