@@ -81,6 +81,8 @@ function HomeNextPage() {
   const [morphFrom, setMorphFrom] = useState<{ x: number; y: number } | null>(null)
   const [knowledgeCrumbs, setKnowledgeCrumbs] = useState<Crumb[]>([])
   // What the Skills page opens on: one skill (a "Used skill" link), or a draft grown from a Pattern.
+  // HOME-PROPOSALS-BADGE: the Growth page opens on its Adjustment Proposals.
+  const [growthSection, setGrowthSection] = useState<'proposals' | undefined>()
   const [skillsTarget, setSkillsTarget] = useState<{ skill?: string; grow?: string; n: number }>({ n: 0 })
   const openSkills = useCallback((target: { skill?: string; grow?: string } = {}) => {
     setSkillsTarget((p) => ({ ...target, n: p.n + 1 }))
@@ -192,6 +194,8 @@ function HomeNextPage() {
   const onMode = useCallback((next: NextMode) => {
     if (next === 'knowledge') { openKnowledge(); return }
     cancelLeave()
+    // Every way in opens Growth at the top; only the proposals badge sets its section after this.
+    setGrowthSection(undefined)
     setMode(next)
   }, [openKnowledge, cancelLeave])
   const goHome = useCallback(() => { cancelLeave(); setMode('home') }, [cancelLeave])
@@ -219,7 +223,7 @@ function HomeNextPage() {
           <LinkedHighlight mode={mode} />
           {mode === 'home' && (
             <>
-              <HomeOrbit coreState={coreState} attentive={focused} panelOpen={strip} onTogglePanel={toggleStrip} sideCard={homeCard} onOpenChat={() => setMode('chat')} onOpenKnowledge={openKnowledge} onOpenGrowth={() => onMode('growth')} onOpenSkills={() => openSkills()} />
+              <HomeOrbit coreState={coreState} attentive={focused} panelOpen={strip} onTogglePanel={toggleStrip} sideCard={homeCard} onOpenChat={() => setMode('chat')} onOpenKnowledge={openKnowledge} onOpenGrowth={() => onMode('growth')} onOpenProposals={() => { onMode('growth'); setGrowthSection('proposals') }} onOpenSkills={() => openSkills()} />
               <HomeComposer onSend={askFromHome} onVideo={(id) => setParams({ video: id })} onRead={readFromHome} onFocusChange={setFocused} disabled={conv.reasoning} />
               {homeCard && <HomeAnswer conv={conv} onOpenChat={() => onMode('chat')} onClose={() => setHomeCard(false)} />}
               <DailyIsland onProfile={() => onMode('profile')} />
@@ -228,7 +232,7 @@ function HomeNextPage() {
           {mode === 'knowledge' && <KnowledgeView coreState={coreState} morphFrom={morphFrom} onHome={goHome} onCrumbs={setKnowledgeCrumbs} />}
           {mode === 'chat' && <ChatView conv={conv} onComposerFocusChange={setFocused} />}
           {mode === 'profile' && <ProfileView onGrowth={() => onMode('growth')} />}
-          {mode === 'growth' && <GrowthView onOpenSkills={() => openSkills()} onGrowSkill={(pattern) => openSkills({ grow: pattern })} />}
+          {mode === 'growth' && <GrowthView section={growthSection} onOpenSkills={() => openSkills()} onGrowSkill={(pattern) => openSkills({ grow: pattern })} />}
           {mode === 'skills' && <SkillsView key={skillsTarget.n} initialSkill={skillsTarget.skill} growFrom={skillsTarget.grow} />}
           {mode === 'video' && videoOk && <VideoView key={videoId} videoId={videoId} t={parseT(params.get('t'))} />}
           {mode === 'settings' && <SettingsView onReplayFirstRun={() => setFirstRun(true)} />}

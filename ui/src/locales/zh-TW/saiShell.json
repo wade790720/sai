@@ -33,7 +33,9 @@
     "openGrowth": "開啟成長",
     "openSkills": "開啟技能",
     "pending_one": "{{count}} 個技能等你審閱",
-    "pending_other": "{{count}} 個技能等你審閱"
+    "pending_other": "{{count}} 個技能等你審閱",
+    "proposals_one": "{{count}} 個提案等你核准",
+    "proposals_other": "{{count}} 個提案等你核准"
   },
   "parts": {
     "knowledge": "知識",

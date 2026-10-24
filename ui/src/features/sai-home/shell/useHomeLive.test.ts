@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest'
-import type { RuntimeEvent, SelfItemView } from '../../../lib/runtimeApi'
-import { describeEvents, splitProjects, splitSelf } from './useHomeLive'
+import type { AdjustmentProposal, RuntimeEvent, SelfItemView } from '../../../lib/runtimeApi'
+import { describeEvents, pendingProposals, splitProjects, splitSelf } from './useHomeLive'
 
 const item = (id: string, origin: string, lifecycle: string, needs_reconfirmation = false): SelfItemView =>
   ({ id, category: 'PROJECT', title: id, content: '', origin, lifecycle, needs_reconfirmation })
@@ -49,4 +49,10 @@ it('describes the real growth, highlight, daily and skill events, newest first, 
     ['activity.grew', 'knowledge', 3],
     ['activity.answered', 'sources', undefined],
   ])
+})
+
+it('counts only the proposals still waiting for the person', () => {
+  const p = (status: string) => ({ status }) as AdjustmentProposal
+  expect(pendingProposals([p('PROPOSED'), p('APPROVED'), p('PROPOSED'), p('REJECTED'), p('APPLIED')])).toBe(2)
+  expect(pendingProposals([])).toBe(0)
 })

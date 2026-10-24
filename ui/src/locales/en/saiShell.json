@@ -33,7 +33,9 @@
     "openGrowth": "Open Growth",
     "openSkills": "Open Skills",
     "pending_one": "{{count}} skill waiting for your review",
-    "pending_other": "{{count}} skills waiting for your review"
+    "pending_other": "{{count}} skills waiting for your review",
+    "proposals_one": "{{count}} proposal awaiting your approval",
+    "proposals_other": "{{count}} proposals awaiting your approval"
   },
   "parts": {
     "knowledge": "Knowledge",

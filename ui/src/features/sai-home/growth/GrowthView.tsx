@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import {
   runtimeMemory,
@@ -40,7 +40,12 @@ const REVIEW_OUTCOMES = 20
  * Every change here is the person's click: confirm or reject a pattern, ask
  * for a self review, decide a proposal, turn a confirmed pattern into a skill.
  */
-export function GrowthView({ onOpenSkills, onGrowSkill }: { onOpenSkills: () => void; onGrowSkill: (patternId: string) => void }) {
+export function GrowthView({ section, onOpenSkills, onGrowSkill }: {
+  /** Open scrolled to this section (the Home proposals badge). */
+  section?: 'proposals'
+  onOpenSkills: () => void
+  onGrowSkill: (patternId: string) => void
+}) {
   const { t, i18n } = useTranslation('saiGrowth')
   const toast = useToast()
   const [data, setData] = useState<Data | null>(null)
@@ -63,6 +68,12 @@ export function GrowthView({ onOpenSkills, onGrowSkill }: { onOpenSkills: () => 
     })
   }, [])
   useEffect(load, [load])
+  // After the first load, so the sections above have their height.
+  const proposalsRef = useRef<HTMLElement>(null)
+  const loaded = data !== null
+  useEffect(() => {
+    if (loaded && section === 'proposals') proposalsRef.current?.scrollIntoView({ block: 'start' })
+  }, [loaded, section])
 
   const act = async (fn: () => Promise<unknown>, done: string) => {
     try {
@@ -168,7 +179,7 @@ export function GrowthView({ onOpenSkills, onGrowSkill }: { onOpenSkills: () => 
         <p className="sn-g-note">{t('patterns.how')}</p>
       </section>
 
-      <section className="sn-g-card" aria-label={t('proposals.title')}>
+      <section ref={proposalsRef} className="sn-g-card" aria-label={t('proposals.title')}>
         <h3>{t('proposals.title')}</h3>
         <div className="sn-g-review">
           <button type="button" className="sn-g-link" disabled={reviewing || !data?.runs.length} onClick={() => void review()}>

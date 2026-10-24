@@ -102,7 +102,7 @@ function buildClusters(live: HomeLive, highlights: Excerpt[], t: TFunction): Clu
 type Placed = { id: string; kind: 'cluster' | 'item' | 'leaf'; cluster: Cluster; item?: Item; label: string; x: number; y: number; a: number; r: number }
 
 /** The V4 orbit drawn from real runtime data. Clicking Sai Core shows or hides the View strip. */
-export function HomeOrbit({ coreState, attentive, panelOpen, onTogglePanel, sideCard, onOpenChat, onOpenKnowledge, onOpenGrowth, onOpenSkills }: {
+export function HomeOrbit({ coreState, attentive, panelOpen, onTogglePanel, sideCard, onOpenChat, onOpenKnowledge, onOpenGrowth, onOpenProposals, onOpenSkills }: {
   coreState: SaiCoreState
   attentive: boolean
   panelOpen: boolean
@@ -112,6 +112,8 @@ export function HomeOrbit({ coreState, attentive, panelOpen, onTogglePanel, side
   onOpenChat: () => void
   onOpenKnowledge: () => void
   onOpenGrowth: () => void
+  /** The proposals badge: Growth, scrolled to its Adjustment Proposals. */
+  onOpenProposals: () => void
   onOpenSkills: () => void
 }) {
   const { t } = useTranslation('saiShell')
@@ -393,6 +395,12 @@ export function HomeOrbit({ coreState, attentive, panelOpen, onTogglePanel, side
       >
         <SaiCore state={coreState} className="sn-core-canvas" attentive={attentive} />
       </button>
+      {/* HOME-PROPOSALS-BADGE: under the orb, between its ring and the bottom part; hidden at 0. */}
+      {live.proposals > 0 && (
+        <button type="button" className="sn-proposals" style={{ left: cx, top: cy + 124 * view.k }} onClick={onOpenProposals}>
+          {t('orbit.proposals', { count: live.proposals })}
+        </button>
+      )}
 
       {hover && hoverP && (
         <div className="sn-tip" style={{ left: hover.sx + 14, top: hover.sy + 14, ['--c' as string]: pal[hoverP.cluster.id] }}>
