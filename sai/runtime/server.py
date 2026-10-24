@@ -23,7 +23,7 @@ from urllib.parse import unquote
 
 from sai.attachments import AttachmentError
 from sai.models.model_catalog import ModelCatalog
-from sai.runtime import domain_names, http_input, turns
+from sai.runtime import domain_names, http_input, self_document, turns
 from typing import Any, Optional
 from urllib.parse import parse_qs, urlparse
 
@@ -1389,6 +1389,11 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
                 200,
                 {"ok": True, "count": len(items), "items": [i.to_safe_dict() for i in items]},
             )
+            return
+
+        if path == "/v1/self/document":
+            # SELF-DOCUMENT-001: built on each read, this runtime's Workspace only.
+            self._json(200, {"ok": True, "document": self_document.build_document(core)})
             return
 
         # --- Personal World (WORLD-001A) -----------------------------------

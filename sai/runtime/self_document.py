@@ -201,3 +201,82 @@ def check_cites(text: str, allowed_ids: set[str], *, max_chars: int = MAX_NARRAT
 
 def strip_cites(text: str) -> str:
     return _CITE.sub("", text or "").strip()
+
+
+# --- the document (spec §2, §6, §8, §9) ---------------------------------------
+
+CHANGES_DAYS = 30
+
+
+def is_settled(item: Any) -> bool:
+    """Confirmed and still about its current claim: the orbit's own rule (useHomeLive.isSettled)."""
+    return item.lifecycle == CONFIRMED_STATUS and not item.needs_reconfirmation
+
+
+def _source(core: Any, item: Any) -> dict[str, Any]:
+    """§6: where an item came from. Only what is on record; nothing is backfilled."""
+    thread_title = None
+    tid = item.metadata.get("source_thread_id")
+    thread = core.conversations.get_thread(str(tid)) if tid else None
+    if thread is not None and thread.workspace_id == core.workspace_id and thread.status != "DELETED":
+        thread_title = thread.title or None
+    quote = item.metadata.get("quote_span")
+    return {"provenance": item.provenance, "origin": item.origin, "thread_title": thread_title,
+            "run_count": len(item.source_run_ids), "quote": quote if isinstance(quote, str) and quote else None}
+
+
+def _item_view(core: Any, item: Any) -> dict[str, Any]:
+    return {**item.to_safe_dict(), "source": _source(core, item)}
+
+
+def _changes(items: list[Any], now: datetime) -> list[dict[str, Any]]:
+    """§8 顯示變更: added, corrected, archived and rejected items of the last 30 days,
+    worked out from supersedes and the timestamps. No version is stored for this."""
+    cutoff = now.timestamp() - CHANGES_DAYS * 86400
+
+    def recent(ts: str) -> bool:
+        try:
+            return datetime.fromisoformat(ts).timestamp() >= cutoff
+        except ValueError:
+            return False
+
+    by_id = {i.id: i for i in items}
+    replaced = {i.supersedes for i in items if i.supersedes}
+    out: list[dict[str, Any]] = []
+    for i in items:
+        base = {"item_id": i.id, "category": i.category, "title": i.title, "content": i.content}
+        if i.status == "active" and recent(i.created_at):
+            prev = by_id.get(i.supersedes) if i.supersedes else None
+            out.append({**base, "kind": "corrected" if prev else "added", "at": i.created_at,
+                        **({"previous": {"title": prev.title, "content": prev.content}} if prev else {})})
+        elif i.status == "archived" and i.id not in replaced and recent(i.updated_at):
+            out.append({**base, "kind": "rejected" if i.lifecycle == "REJECTED" else "archived", "at": i.updated_at})
+    out.sort(key=lambda c: c["at"], reverse=True)
+    return out
+
+
+def generation_route(core: Any) -> Optional[dict[str, Any]]:
+    """Which engine 更新 would use: the same choice as an ordinary chat turn."""
+    if core.prefer_mock:
+        return {"provider": "mock", "model": None, "external": False}
+    return core.router.predicted_answer_route()
+
+
+def build_document(core: Any) -> dict[str, Any]:
+    """Built on each read for this runtime's Workspace only (W1 contract); never stored."""
+    ws = core.workspace_id
+    every: list[Any] = []
+    sections = []
+    for cat in CATEGORIES:
+        of = core.personal_context.list_by_category(cat, workspace_id=ws, active_only=False, limit=10**9)
+        every.extend(of)
+        active = [i for i in of if i.status == "active"]
+        narrative = core.narratives.latest(ws, cat)
+        sections.append({
+            "category": cat,
+            "narrative": narrative.to_safe_dict() if narrative else None,
+            "confirmed": [_item_view(core, i) for i in active if is_settled(i)],
+            "candidates": [_item_view(core, i) for i in active if not is_settled(i)],
+        })
+    return {"sections": sections, "changes": _changes(every, datetime.now(timezone.utc)),
+            "route": generation_route(core)}
