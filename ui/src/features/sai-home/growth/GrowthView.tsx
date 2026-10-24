@@ -17,7 +17,7 @@ import {
 } from '../../../lib/runtimeApi'
 import { PALETTES, readTheme } from '../shell/orbitTheme'
 import { useToast } from '../shell/Toast'
-import { currentOutcomes, memoryText, outcomeWord } from './model'
+import { currentOutcomes, memoryText, outcomeWord, proposalText } from './model'
 import './growth.css'
 
 type Data = {
@@ -187,15 +187,15 @@ export function GrowthView({ section, onOpenSkills, onGrowSkill }: {
           </button>
           <p className="sn-g-note">{data && !data.runs.length ? t('review.none') : t('review.note')}</p>
         </div>
-        {data === null ? null : data.proposals.length === 0 ? <p className="sn-g-empty">{t('proposals.empty')}</p> : data.proposals.map((p) => (
+        {data === null ? null : data.proposals.length === 0 ? <p className="sn-g-empty">{t('proposals.empty')}</p> : data.proposals.map((p) => { const text = proposalText(p, t); return (
           <div key={p.id} className="sn-g-prop">
             <div className="sn-g-prop-top">
               <span className={`sn-g-chip st-${p.status.toLowerCase()}`}>{t(`status.${p.status}`)}</span>
-              <span className="sn-g-meta">{t('proposals.meta', { scope: p.target_scope, confidence: Math.round(p.confidence * 100), runs: p.source_run_ids.length, date: date(p.created_at) })}</span>
+              <span className="sn-g-meta">{t('proposals.meta', { scope: t(`scope.${p.target_scope}`, { defaultValue: p.target_scope }), confidence: Math.round(p.confidence * 100), runs: p.source_run_ids.length, date: date(p.created_at) })}</span>
             </div>
-            <p><small>{t('proposals.observation')}</small>{p.observation}</p>
-            <p><small>{t('proposals.change')}</small>{p.proposed_change}</p>
-            {p.risk && <p><small>{t('proposals.risk')}</small>{p.risk}</p>}
+            <p><small>{t('proposals.observation')}</small>{text.observation}</p>
+            <p><small>{t('proposals.change')}</small>{text.change}</p>
+            {text.risk && <p><small>{t('proposals.risk')}</small>{text.risk}</p>}
             {p.status === 'PROPOSED' && (
               <div className="sn-g-actions">
                 <button type="button" className="primary" onClick={() => void act(() => runtimeSetProposalStatus(p.id, 'APPROVED'), 'proposals.approvedToast')}>{t('proposals.approve')}</button>
@@ -203,7 +203,7 @@ export function GrowthView({ section, onOpenSkills, onGrowSkill }: {
               </div>
             )}
           </div>
-        ))}
+        ) })}
         <p className="sn-g-note">{t('proposals.note')}</p>
       </section>
 

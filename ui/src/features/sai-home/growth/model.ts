@@ -1,5 +1,5 @@
 import type { TFunction } from 'i18next'
-import type { GrowthOutcome, MemoryItem } from '../../../lib/runtimeApi'
+import type { AdjustmentProposal, GrowthOutcome, MemoryItem } from '../../../lib/runtimeApi'
 
 /**
  * Outcomes as they stand now, newest first. Changing a review's learned
@@ -54,4 +54,25 @@ export function memoryText(m: MemoryItem, t: TFunction): { title: string; conten
     return { title: m.title, content: parts.length ? parts.join(' ') : m.content }
   }
   return raw
+}
+
+const REVIEW_CLASSES = ['REPEATED_FAILURE', 'ROUTING_ISSUE', 'CONTEXT_ISSUE', 'WORKFLOW_PATTERN']
+
+/**
+ * PROPOSAL-ZH-TW-001: a proposal's sentences, said from its structured data
+ * (saiGrowth `propText.*`). A proposal made before that data existed, or of an
+ * unknown review class, keeps its stored English text.
+ */
+export function proposalText(p: AdjustmentProposal, t: TFunction): { observation: string; change: string; risk: string } {
+  const md = p.metadata
+  if (!md?.review_class || !REVIEW_CLASSES.includes(md.review_class)) return { observation: p.observation, change: p.proposed_change, risk: p.risk }
+  const vars = {
+    count: md.outcome_count ?? 0,
+    outcome: outcomeWord(t, md.outcome_type),
+    capability: capabilityWord(t, md.capability),
+    failed: md.failed_provider ?? '',
+    target: md.suggested_target || t('propText.fallbackTarget'),
+  }
+  const at = `propText.${md.review_class}`
+  return { observation: t(`${at}.observation`, vars), change: t(`${at}.change`, vars), risk: t(`${at}.risk`, vars) }
 }

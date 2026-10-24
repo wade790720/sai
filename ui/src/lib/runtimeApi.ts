@@ -1603,6 +1603,16 @@ export type AdjustmentProposal = {
   risk: string
   confidence: number
   status: 'PROPOSED' | 'APPROVED' | 'REJECTED' | 'APPLIED'
+  /** PROPOSAL-ZH-TW-001: the allow-listed data behind the English sentences. Empty on a proposal made before it. */
+  metadata?: {
+    review_class?: string
+    outcome_count?: number
+    outcome_type?: string | null
+    capability?: string | null
+    direction?: 'positive' | 'negative'
+    failed_provider?: string | null
+    suggested_target?: string | null
+  }
 }
 
 /** Newest first. */
