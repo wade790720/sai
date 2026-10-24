@@ -354,7 +354,7 @@ class SaiCore:
                 persist=persist_read_now,
             )
         self.read_now = read_now
-        # ADR-072: Reflex shadow (R-001). Logs a provider's decision beside ours and
+        # ADR-073: Reflex shadow (R-001). Logs a provider's decision beside ours and
         # never changes behaviour. Off under prefer_mock and unless the person turns it on.
         if reflex is None:
             from sai.runtime import reflex as reflex_mod

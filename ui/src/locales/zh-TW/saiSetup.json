@@ -76,5 +76,30 @@
     "steps2": "選「連線」，輸入這組配對碼。",
     "steps3": "完成後，這裡會顯示「已連線」。",
     "cancel": "取消"
+  },
+  "drive": {
+    "title": "Google Drive",
+    "lead": "從你的 Drive 挑選檔案。Sai 只讀你挑的檔案（Google 文件、PDF、純文字）。挑選的檔案先暫存；你按「啟用」後才成為 Knowledge。",
+    "notConfigured": "尚未設定",
+    "notConnected": "未連線",
+    "connected": "已連線",
+    "unknown": "讀不到 Google Drive 狀態。",
+    "connect": "連線",
+    "waiting": "等待 Google…",
+    "disconnect": "中斷連線",
+    "pick": "挑選檔案",
+    "setupHint": "在 .env.local 設定 GOOGLE_DRIVE_CLIENT_ID 和 GOOGLE_DRIVE_CLIENT_SECRET（你自己 Google Cloud project 的桌面 OAuth client），再重新啟動 Sai。",
+    "pickerHint": "要挑選檔案，還要在 .env.local 設定 GOOGLE_DRIVE_API_KEY 和 GOOGLE_DRIVE_APP_ID（project number）。",
+    "listLabel": "來自 Google Drive 的檔案",
+    "stagedState": "已暫存",
+    "active": "已啟用",
+    "activate": "啟用",
+    "staged_one": "已暫存 {{count}} 個檔案",
+    "staged_other": "已暫存 {{count}} 個檔案",
+    "activated": "已啟用為 Knowledge",
+    "importFailed": "有檔案無法匯入。",
+    "failed": "沒有成功，請再試一次。",
+    "disconnected": "已中斷 Google Drive 連線",
+    "disconnectedLocal": "本機已中斷。請也到 myaccount.google.com/permissions 移除 Sai。"
   }
 }

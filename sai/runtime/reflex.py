@@ -1,4 +1,4 @@
-"""Reflex shadow mode (R-001 → R-003, ADR-072).
+"""Reflex shadow mode (R-001 → R-003, ADR-073).
 
 A System-1 provider decides BESIDE the current path and the result is only
 logged and compared. It never changes what Sai does: the capability the
