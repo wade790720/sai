@@ -16,6 +16,7 @@ from sai.runtime import excerpts as excerpts_mod
 from sai.runtime import skills as skills_mod
 from sai.runtime.learning import LearnedMemoryItem, retrieve_learned_experience
 from sai.runtime.memory import MemoryStore
+from sai.runtime.query_rewrite import precondition_holds
 from sai.runtime.personal_context import DEFAULT_WORKSPACE_ID, PersonalContextStore, select_relevant_context
 from sai.runtime.read_now import (
     PROMPT_CHARS,
@@ -243,6 +244,8 @@ class AssembledContext:
     read_sources: list[dict] = field(default_factory=list)
     #: RUNTIME-CHAT-003B — receipts of attachments this turn (no text).
     attachment_reads: list[dict] = field(default_factory=list)
+    #: ADR-071 C4 — {rewritten, terms} when a query rewrite was tried; run summary only.
+    query_rewrite: Optional[dict] = None
 
 
 class ContextAssembler:
@@ -266,6 +269,7 @@ class ContextAssembler:
         growth: Optional[Any] = None,
         excerpts: Optional[Any] = None,
         skills: Optional[Any] = None,
+        query_rewriter: Optional[Any] = None,
     ) -> None:
         self.identity = identity or SaiIdentity.load()
         self.max_recent_turns = max_recent_turns
@@ -287,6 +291,8 @@ class ContextAssembler:
         self.excerpts = excerpts
         # SAI-V4-PRODUCTION-M6b: the person's Skills (SkillStore) or None.
         self.skills = skills
+        # KNOWLEDGE-XLANG-QUERY-001 (ADR-071): a QueryRewriter or None (no rewrite).
+        self.query_rewriter = query_rewriter
 
     def _system_prompt(self, *, has_retrieved_sources: bool = False, read_now: bool = False,
                        files: bool = False) -> str:
@@ -473,6 +479,8 @@ class ContextAssembler:
             blocks.append(pc_block)
 
         kn_items: list[RetrievedKnowledgeItem] = []
+        query_rewrite: Optional[dict] = None
+        found_by_rewrite = False
         if self.knowledge_retriever is not None:
             explicit_ids = list((request.metadata or {}).get("selected_knowledge_ids") or [])
             explicit_refs = list((request.metadata or {}).get("selected_knowledge_refs") or [])
@@ -482,6 +490,18 @@ class ContextAssembler:
                 explicit_ids=explicit_ids,
                 explicit_refs=explicit_refs,
             )
+            # ADR-071 C1: the rewrite lives here, never in the retriever. Only an
+            # empty first pass under the C2 precondition asks for expansion terms.
+            if (not kn_items and self.query_rewriter is not None and not explicit_ids and not explicit_refs
+                    and precondition_holds(request.input, self.knowledge_retriever.store.list_bundles(
+                        scope_id=self.workspace_id))):
+                terms = self.query_rewriter.rewrite(request.input)
+                query_rewrite = {"rewritten": bool(terms), "terms": terms}
+                if terms:
+                    # C4: the terms reach the retriever only — never request.input or the prompt.
+                    kn_items = self.knowledge_retriever.retrieve(
+                        request_text=f"{request.input} {' '.join(terms)}", workspace_id=self.workspace_id)
+                    found_by_rewrite = bool(kn_items)
         # RUNTIME-CHAT-002: what the user asked Sai to read comes first and
         # takes [S1]…; retrieved Workspace Knowledge continues the numbering.
         # RUNTIME-CHAT-003B: attached files follow, then Knowledge. Links and
@@ -608,6 +628,8 @@ class ContextAssembler:
                     "authority": kn_catalog[idx].get("authority") if idx < len(kn_catalog) else None,
                     # OQ-034.3: discovered by an alias only — never growth material.
                     "alias_only": bool(getattr(i, "alias_only", False)),
+                    # ADR-071 C3: found by an alias or by the query rewrite — discovery, not support.
+                    "discovery_only": found_by_rewrite or bool(getattr(i, "alias_only", False)),
                 }
                 for idx, i in enumerate(kn_items)
             ],
@@ -619,4 +641,5 @@ class ContextAssembler:
             skills_used=[{"skill_id": sk.id, "name": sk.name} for sk in loaded_skills],
             read_sources=[s.summary() for s in read_sources],
             attachment_reads=[r.summary() for r in file_reads],
+            query_rewrite=query_rewrite,
         )

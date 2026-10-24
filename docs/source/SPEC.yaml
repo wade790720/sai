@@ -1,11 +1,14 @@
 system:
   name: Sai
-  version: "0.11"
+  version: "0.12"
   type: Personal Cognitive Operating System
   project_root: "C:\\Users\\Wade_TPE\\Documents\\Sai"
   status: Active
   authority: Wade + Sai Architecture Review
   change_note: >
+    0.12 (2026-10-24, KNOWLEDGE-XLANG-QUERY-001 / ADR-071, Chief Architect
+    conditional approval C1-C7): a transient search-time query rewrite for
+    cross-language retrieval (workspace_knowledge_retrieval.query_rewrite).
     0.11 (2026-10-24, SAI-V4-PRODUCTION / ADR-070, Owner-approved): Daily Sync
     plan items can be edited and added by the person; every item still needs a
     PROJECT or EXCERPT source that resolves in the caller's Workspace; `why` is
@@ -2132,6 +2135,23 @@ workspace_knowledge_retrieval:
     SaiCore start; /v1/knowledge/search builds a retriever per request. No product path writes aliases
     while running (no route/UI, ADR-061), so the two cannot differ in normal use; the future route must
     share one store or reload it.
+  query_rewrite: >
+    KNOWLEDGE-XLANG-QUERY-001 (ADR-071). A transient query rewrite is allowed; it is never stored and
+    never Evidence. Caller: ContextAssembler.assemble (sai/runtime/context.py) with
+    sai/runtime/query_rewrite.py; knowledge_retriever.py stays deterministic and never calls a model.
+    Flow: retrieve(question); only when that is empty, no explicit selection was made, and the C2
+    precondition holds (activated Knowledge exists AND the dominant script of the question, CJK or
+    Latin by character count, differs from that of the corpus, counted over bundle and Source titles
+    only) does the router produce expansion terms, then retrieve(question + terms) once. Input: the
+    question alone (no Knowledge, no Personal Context). Output: at most 8 terms of at most 40
+    characters, words only, each with a scoring token; the rest is dropped. Privacy: the router's
+    privacy_requirement; no rewrite when only local_only providers are allowed, and a mock answer is
+    not a rewrite. Off under prefer_mock. Every item of the second pass is discovery_only (the
+    generalised OQ-034.3 alias_only boundary): it stays in the prompt and the [S#] catalog but is never
+    post-turn growth material, so check_support cannot make anything quoting it SOURCE_GROUNDED.
+    The terms never enter request_text, the prompt, the conversation or growth input; they are
+    recorded only as run_summary.query_rewrite {rewritten, terms} (from the CORE_CONTEXT_ASSEMBLED
+    event). Known limit: a wrong first-pass hit never triggers a rewrite.
   trust: retrieval changes relevance only — authority, verification state, independence groups, workspace scope and catalog rules are untouched
 
 

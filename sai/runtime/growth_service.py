@@ -270,9 +270,9 @@ class GrowthService:
                     kind = "youtube_metadata"
                 else:
                     continue
-            elif b.get("alias_only"):
-                # OQ-034.3: an alias found the Source, not this segment's relevance;
-                # it may have informed the answer but grounds nothing.
+            elif b.get("alias_only") or b.get("discovery_only"):
+                # OQ-034.3 / ADR-071 C3: an alias or a query rewrite found the Source,
+                # not this segment's relevance; it may have informed the answer but grounds nothing.
                 continue
             else:
                 text, kind = str(b.get("excerpt") or ""), "workspace"
