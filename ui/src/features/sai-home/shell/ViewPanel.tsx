@@ -69,14 +69,15 @@ export function ViewPanel({ open, onClose, onRecenter, theme, onTheme }: {
           </button>
         ))}
       </div>
-      {choice && (
+      {/* No route yet (a fresh install, the sandbox demo): the runtime names no model, so none is invented here. */}
+      {view && (
         <span className="p-model">
           <span className="p-label" aria-hidden>{t('view.model')}</span>
-          {choice.options
+          {choice?.options
             ? <select value={choice.model} disabled={busy} onChange={(e) => void switchModel(e.target.value)} aria-label={t('view.model')} title={`${choice.provider} · ${choice.model}`}>
                 {choice.options.map((m) => <option key={m} value={m}>{m}</option>)}
               </select>
-            : <output aria-label={t('view.model')} title={t('view.modelReadOnly')}>{choice.model}</output>}
+            : <output aria-label={t('view.model')} title={t(choice ? 'view.modelReadOnly' : 'view.modelNone')}>{choice?.model ?? '—'}</output>}
         </span>
       )}
       <button type="button" className="p-btn" onClick={onRecenter}>{t('view.recenter')}</button>
