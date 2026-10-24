@@ -68,7 +68,14 @@ export function GuidedTour({ onMode, onAsk, onVideo, onClose }: {
 
   // Follow the target, and notice the step's action. The count is taken after a short
   // settle, so what a fresh mode renders on its own does not count as the person's action.
+  // The tour's own action button counts from the moment it is pressed: a fast reply can land inside the settle.
+  const actedAt = useRef<number | null>(null)
+  const lastMode = useRef<NextMode | undefined>(undefined)
   useEffect(() => {
+    actedAt.current = null
+    // Only a step that switches screens needs the settle; on the same screen the first count is the baseline.
+    const settleMs = lastMode.current === step.mode ? 0 : 800
+    lastMode.current = step.mode
     const started = Date.now()
     let baseline = Infinity
     const tick = () => {
@@ -78,7 +85,8 @@ export function GuidedTour({ onMode, onAsk, onVideo, onClose }: {
       setRect((p) => (sameRect(p, next) ? p : next))
       if (!step.doneWhen) return
       const n = document.querySelectorAll(step.doneWhen).length
-      if (Date.now() - started < 800) baseline = n
+      if (actedAt.current !== null) { if (n > actedAt.current) sendRef.current('next') }
+      else if (baseline === Infinity || Date.now() - started < settleMs) baseline = n
       else if (n > baseline) sendRef.current('next')
     }
     tick()
@@ -128,7 +136,7 @@ export function GuidedTour({ onMode, onAsk, onVideo, onClose }: {
         </div>
         <h2 id="sn-tour-title">{t(`tour.steps.${step.id}.title`)}</h2>
         <p id="sn-tour-body">{t(`tour.steps.${step.id}.body`)}</p>
-        {step.action === 'ask' && <button type="button" className="sn-tour-do" onClick={() => onAsk(TOUR_QUESTION)}>{t('tour.ask')}: “{TOUR_QUESTION}”</button>}
+        {step.action === 'ask' && <button type="button" className="sn-tour-do" onClick={() => { actedAt.current = step.doneWhen ? document.querySelectorAll(step.doneWhen).length : null; lastMode.current = 'chat'; onAsk(TOUR_QUESTION) }}>{t('tour.ask')}: “{TOUR_QUESTION}”</button>}
         {step.action === 'video' && <button type="button" className="sn-tour-do" onClick={openVideo}>{t('tour.openVideo')}</button>}
         {noVideo && <p className="sn-tour-note" role="status">{t('tour.noVideo')}</p>}
         {step.doneWhen && <p className="sn-tour-note">{t('tour.waiting')}</p>}

@@ -23,13 +23,13 @@
 .sn-hl-pins .pin:focus-visible { outline: 1px dashed var(--m, var(--sn-hl)); outline-offset: 3px; }
 
 /* ── Highlight button ── */
-.sn-hl-btn { all: unset; cursor: pointer; position: fixed; z-index: 50; display: flex; align-items: center; font-size: 12.5px; font-weight: 500; color: #1d1606; background: var(--sn-hl); padding: 7px 12px; border-radius: 9px; box-shadow: 0 10px 30px -6px rgba(0, 0, 0, 0.6); animation: sn-hl-up 180ms ease both; }
+.sn-hl-btn { all: unset; cursor: pointer; position: fixed; z-index: 88; /* above the guided tour (80-85), below the sandbox banner (90) */ display: flex; align-items: center; font-size: 12.5px; font-weight: 500; color: #1d1606; background: var(--sn-hl); padding: 7px 12px; border-radius: 9px; box-shadow: 0 10px 30px -6px rgba(0, 0, 0, 0.6); animation: sn-hl-up 180ms ease both; }
 .sn-hl-btn:disabled { cursor: default; opacity: 0.75; }
 .sn-hl-btn .pen { display: inline-block; width: 9px; height: 9px; border-radius: 2px; background: #1d1606; margin-right: 8px; transform: rotate(45deg); }
 @keyframes sn-hl-up { from { opacity: 0; margin-top: 6px; } }
 
 /* ── Sticky note (editor and read-only peek) ── */
-.sn-hl-sticky { position: fixed; z-index: 50; width: 360px; box-sizing: border-box; padding: 12px 14px; border-radius: 14px; background: rgba(18, 16, 10, 0.97); border: 1px solid rgba(232, 194, 106, 0.38); box-shadow: 0 24px 70px -14px rgba(0, 0, 0, 0.85); color: var(--sn-ink); animation: sn-hl-in 240ms var(--sn-ease) both; user-select: text; }
+.sn-hl-sticky { position: fixed; z-index: 88; width: 360px; box-sizing: border-box; padding: 12px 14px; border-radius: 14px; background: rgba(18, 16, 10, 0.97); border: 1px solid rgba(232, 194, 106, 0.38); box-shadow: 0 24px 70px -14px rgba(0, 0, 0, 0.85); color: var(--sn-ink); animation: sn-hl-in 240ms var(--sn-ease) both; user-select: text; }
 .sn-hl-sticky.view { width: 320px; }
 @keyframes sn-hl-in { from { opacity: 0; margin-top: 8px; } }
 .sn-hl-sticky .s-head { display: flex; align-items: center; gap: 8px; white-space: nowrap; font: 500 10px var(--sn-mono); letter-spacing: 0.12em; text-transform: uppercase; color: var(--sn-hl); }
