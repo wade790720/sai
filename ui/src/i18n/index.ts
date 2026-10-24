@@ -18,6 +18,7 @@ import enSaiGrowth from '../locales/en/saiGrowth.json'
 import enSaiVideo from '../locales/en/saiVideo.json'
 import enSaiSkills from '../locales/en/saiSkills.json'
 import enSaiSandbox from '../locales/en/saiSandbox.json'
+import enSaiSelf from '../locales/en/saiSelf.json'
 
 import zhCommon from '../locales/zh-TW/common.json'
 import zhKnowledge from '../locales/zh-TW/knowledge.json'
@@ -36,6 +37,7 @@ import zhSaiGrowth from '../locales/zh-TW/saiGrowth.json'
 import zhSaiVideo from '../locales/zh-TW/saiVideo.json'
 import zhSaiSkills from '../locales/zh-TW/saiSkills.json'
 import zhSaiSandbox from '../locales/zh-TW/saiSandbox.json'
+import zhSaiSelf from '../locales/zh-TW/saiSelf.json'
 
 import {
   DEFAULT_LOCALE,
@@ -65,6 +67,7 @@ export const i18nNamespaces = [
   'saiVideo',
   'saiSkills',
   'saiSandbox',
+  'saiSelf',
 ] as const
 
 const resources = {
@@ -86,6 +89,7 @@ const resources = {
     saiVideo: enSaiVideo,
     saiSkills: enSaiSkills,
     saiSandbox: enSaiSandbox,
+    saiSelf: enSaiSelf,
   },
   'zh-TW': {
     common: zhCommon,
@@ -105,6 +109,7 @@ const resources = {
     saiVideo: zhSaiVideo,
     saiSkills: zhSaiSkills,
     saiSandbox: zhSaiSandbox,
+    saiSelf: zhSaiSelf,
   },
 }
 

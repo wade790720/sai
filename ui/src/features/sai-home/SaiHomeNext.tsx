@@ -20,6 +20,8 @@ import { ProfileView } from './profile/ProfileView'
 import { SandboxBanner } from './sandbox/Sandbox'
 import { inSandbox } from './sandbox/mode'
 import { SettingsView } from './settings/SettingsView'
+import type { SelfTarget } from './self/model'
+import { SelfDocumentView } from './self/SelfDocumentView'
 import { SkillsView } from './skills/SkillsView'
 import { Dock, type NextMode } from './shell/Dock'
 import { HomeAnswer } from './shell/HomeAnswer'
@@ -54,6 +56,7 @@ export function SaiHomeNext() {
 
 function HomeNextPage() {
   const { t } = useTranslation('saiShell')
+  const { t: tSelf } = useTranslation('saiSelf')
   const toast = useToast()
   const conv = useConversation()
   const [params, setParams] = useSearchParams()
@@ -84,6 +87,8 @@ function HomeNextPage() {
   // What the Skills page opens on: one skill (a "Used skill" link), or a draft grown from a Pattern.
   // HOME-PROPOSALS-BADGE: the Growth page opens on its Adjustment Proposals.
   const [growthSection, setGrowthSection] = useState<'proposals' | undefined>()
+  // SELF-DOCUMENT-001: the Self document, opened from a memory group on the orbit (Home only).
+  const [selfDoc, setSelfDoc] = useState<SelfTarget | null>(null)
   const [skillsTarget, setSkillsTarget] = useState<{ skill?: string; grow?: string; n: number }>({ n: 0 })
   const openSkills = useCallback((target: { skill?: string; grow?: string } = {}) => {
     setSkillsTarget((p) => ({ ...target, n: p.n + 1 }))
@@ -195,11 +200,12 @@ function HomeNextPage() {
   const onMode = useCallback((next: NextMode) => {
     if (next === 'knowledge') { openKnowledge(); return }
     cancelLeave()
+    setSelfDoc(null)
     // Every way in opens Growth at the top; only the proposals badge sets its section after this.
     setGrowthSection(undefined)
     setMode(next)
   }, [openKnowledge, cancelLeave])
-  const goHome = useCallback(() => { cancelLeave(); setMode('home') }, [cancelLeave])
+  const goHome = useCallback(() => { cancelLeave(); setSelfDoc(null); setMode('home') }, [cancelLeave])
 
   // The deep link only opens Knowledge; leaving it drops the parameter, so a reload goes Home.
   useEffect(() => {
@@ -214,7 +220,7 @@ function HomeNextPage() {
   // A crumb without its own action goes Home.
   const home = { label: t('nav.home') }
   const crumbs: (Omit<Crumb, 'act'> & { act?: Crumb['act'] })[] = mode === 'knowledge' ? [home, ...knowledgeCrumbs]
-    : [home, ...(mode === 'chat' ? [{ label: t('nav.chat') }] : mode === 'settings' ? [{ label: t('nav.settings') }] : mode === 'profile' ? [{ label: t('nav.profile') }] : mode === 'growth' ? [{ label: t('nav.growth') }] : mode === 'skills' ? [{ label: t('nav.skills') }] : mode === 'video' ? [{ label: t('nav.video') }] : [])]
+    : [home, ...(mode === 'chat' ? [{ label: t('nav.chat') }] : mode === 'settings' ? [{ label: t('nav.settings') }] : mode === 'profile' ? [{ label: t('nav.profile') }] : mode === 'growth' ? [{ label: t('nav.growth') }] : mode === 'skills' ? [{ label: t('nav.skills') }] : mode === 'video' ? [{ label: t('nav.video') }] : selfDoc ? [{ label: tSelf('crumb') }] : [])]
 
   return (
     <HighlightProvider openThread={openThreadForHighlight}>
@@ -222,9 +228,10 @@ function HomeNextPage() {
       <AttachmentsProvider value={conv.attachments}>
         <div className={`sn-root mode-${mode} ${leaving ? 'leaving' : ''}${sandbox ? ' is-sandbox' : ''}${strip && mode === 'home' ? ' strip-open' : ''}`} style={leaving ? { ['--lx' as string]: `${leaving.x}px`, ['--ly' as string]: `${leaving.y}px` } : undefined}>
           <LinkedHighlight mode={mode} />
-          {mode === 'home' && (
+          {mode === 'home' && selfDoc && <SelfDocumentView target={selfDoc} onClose={() => setSelfDoc(null)} />}
+          {mode === 'home' && !selfDoc && (
             <>
-              <HomeOrbit coreState={coreState} attentive={focused} panelOpen={strip} onTogglePanel={toggleStrip} sideCard={homeCard} onOpenChat={() => setMode('chat')} onOpenKnowledge={openKnowledge} onOpenGrowth={() => onMode('growth')} onOpenProposals={() => { onMode('growth'); setGrowthSection('proposals') }} onOpenSkills={() => openSkills()} />
+              <HomeOrbit coreState={coreState} attentive={focused} panelOpen={strip} onTogglePanel={toggleStrip} sideCard={homeCard} onOpenChat={() => setMode('chat')} onOpenKnowledge={openKnowledge} onOpenGrowth={() => onMode('growth')} onOpenProposals={() => { onMode('growth'); setGrowthSection('proposals') }} onOpenSkills={() => openSkills()} onOpenSelf={setSelfDoc} />
               {/* While the answer card shows, its own input continues that thread; the center composer would start a new one. */}
               {!answerShown(homeCard, conv.messages, conv.reasoning) && <HomeComposer onSend={askFromHome} onVideo={(id) => setParams({ video: id })} onRead={readFromHome} onFocusChange={setFocused} disabled={conv.reasoning} />}
               {homeCard && <HomeAnswer conv={conv} onOpenChat={() => onMode('chat')} onClose={() => setHomeCard(false)} onFocusChange={setFocused} />}

@@ -1578,6 +1578,58 @@ export async function runtimeDeleteContext(id: string): Promise<void> {
   await fetchJson(`/v1/context/${encodeURIComponent(id)}`, { method: 'DELETE' })
 }
 
+// --- Self document (SELF-DOCUMENT-001): a projection of Self items, plus one narrative per section ---
+
+export type SelfNarrative = {
+  id: string
+  category: string
+  /** Sentences end with [ctx_…] cites of this section's items. */
+  text: string
+  cites: string[]
+  author: 'SAI' | 'OWNER'
+  lifecycle: 'CANDIDATE' | 'CONFIRMED'
+  route: string
+  supersedes: string | null
+  created_at: string
+}
+export type SelfDocItem = ContextItem & {
+  source: { provenance: string; origin: string; thread_title: string | null; run_count: number; quote: string | null }
+}
+export type SelfDocSection = { category: string; narrative: SelfNarrative | null; confirmed: SelfDocItem[]; candidates: SelfDocItem[] }
+export type SelfDocChange = {
+  item_id: string; category: string; title: string; content: string
+  kind: 'added' | 'corrected' | 'archived' | 'rejected'; at: string
+  previous?: { title: string; content: string }
+}
+export type SelfDocument = {
+  sections: SelfDocSection[]
+  changes: SelfDocChange[]
+  /** The engine 更新 would use (null: none configured). */
+  route: { provider: string; model: string | null; external: boolean } | null
+}
+
+export async function runtimeSelfDocument(): Promise<SelfDocument> {
+  return (await fetchJson<{ ok: boolean; document: SelfDocument }>('/v1/self/document')).document
+}
+
+/** The Owner pressed 更新. 409 owner_narrative_exists until `overwrite`; 422 no_usable_narrative when no sentence had a cite. */
+export async function runtimeGenerateNarrative(category: string, overwrite = false): Promise<{ narrative: SelfNarrative; dropped_sentences: number }> {
+  return fetchJson(`/v1/self/narrative/${encodeURIComponent(category)}/generate`, { method: 'POST', body: JSON.stringify(overwrite ? { overwrite: true } : {}) })
+}
+
+/** {text}: the Owner's rewrite; {confirm: true}: 這樣對. Neither changes a Self item. */
+export async function runtimeUpdateNarrative(category: string, body: { text: string } | { confirm: true }): Promise<SelfNarrative> {
+  return (await fetchJson<{ ok: boolean; narrative: SelfNarrative }>(`/v1/self/narrative/${encodeURIComponent(category)}`, { method: 'POST', body: JSON.stringify(body) })).narrative
+}
+
+/** A correction is a declaration: a new item supersedes this one (the answer has a new id). */
+export async function runtimeCorrectContext(id: string, content: string, title?: string): Promise<ContextItem> {
+  return (await fetchJson<{ ok: boolean; item: ContextItem }>(`/v1/context/${encodeURIComponent(id)}/correct`, {
+    method: 'POST',
+    body: JSON.stringify(title ? { content, title } : { content }),
+  })).item
+}
+
 // --- Growth (SAI-V4-PRODUCTION-M6a): MVP-004 Outcomes and MVP-005 Proposals, existing contracts only ---
 
 /** An Outcome as GET /v1/outcomes returns it. DAILY_REVIEW outcomes are review reflections: no run, never learned from (ADR-065). */

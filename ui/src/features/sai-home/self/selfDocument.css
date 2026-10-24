@@ -1,0 +1,34 @@
+/* SELF-DOCUMENT-001. Built on Growth's card language (growth.css); --ce is the orbit's Memory color here. */
+.sn-self-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; }
+.sn-self-head .sn-g-actions { margin-top: 0; flex-shrink: 0; }
+.sn-self-sec { scroll-margin-top: 88px; }
+.sn-self-sec h3::before { content: ''; display: inline-block; width: 7px; height: 7px; margin-right: 8px; border-radius: 50%; background: var(--ce); vertical-align: 1px; }
+.sn-self-nar { padding: 12px 14px; margin-bottom: 12px; border-radius: 10px; background: color-mix(in srgb, var(--ce) 7%, transparent); border: 1px solid color-mix(in srgb, var(--ce) 28%, transparent); }
+.sn-self-nar-label { font-size: 11px; font-weight: 500; letter-spacing: 0.04em; color: var(--sn-ink-2); }
+.sn-self-nar-text { margin: 4px 0 0; font-size: 13.5px; line-height: 1.7; overflow-wrap: anywhere; }
+.sn-self-cite { margin: 0 1px; font: 500 9.5px var(--sn-mono); color: var(--ce); cursor: help; }
+.sn-g-chip.nb-candidate, .sn-g-chip.ib-inferred { border-style: dashed; color: var(--ce); border-color: color-mix(in srgb, var(--ce) 45%, transparent); }
+.sn-g-chip.nb-confirmed, .sn-g-chip.ib-confirmed { color: #8fd18f; border-color: rgba(143, 209, 143, 0.4); }
+.sn-g-chip.nb-owner, .sn-g-chip.ib-said { color: var(--sn-hl); border-color: rgba(232, 194, 106, 0.4); }
+.sn-g-chip.ch-corrected { color: var(--sn-hl); border-color: rgba(232, 194, 106, 0.4); }
+.sn-self-items { margin: 0; padding: 0; list-style: none; }
+.sn-self-item { padding: 10px 0; border-top: 1px solid var(--sn-line); font-size: 12.5px; }
+.sn-self-item p { margin: 4px 0 0; line-height: 1.5; overflow-wrap: anywhere; }
+.sn-self-item b { font-weight: 500; overflow-wrap: anywhere; }
+.sn-self-quote { margin-top: 4px; font-size: 11.5px; color: var(--sn-ink-3); }
+.sn-self-quote summary { cursor: pointer; }
+.sn-self-quote blockquote { margin: 4px 0 0; padding: 6px 10px; border-left: 2px solid var(--sn-line); color: var(--sn-ink-2); font-style: normal; }
+.sn-self-guesses { margin-top: 10px; padding-top: 8px; border-top: 1px dashed var(--sn-line); }
+.sn-self-guesses summary { cursor: pointer; font-size: 12px; color: var(--sn-ink-2); }
+.sn-self-guesses summary:focus-visible, .sn-self-quote summary:focus-visible { outline: 2px solid var(--ce); outline-offset: 2px; }
+.sn-self-field { display: block; margin-top: 8px; font-size: 11px; color: var(--sn-ink-3); }
+.sn-self-input { display: block; box-sizing: border-box; width: 100%; margin-top: 4px; padding: 8px 10px; border-radius: 8px; font: inherit; font-size: 13px; line-height: 1.5; color: var(--sn-ink); background: rgba(255, 255, 255, 0.03); border: 1px solid var(--sn-line); resize: vertical; }
+.sn-self-input:focus-visible { outline: 2px solid var(--ce); outline-offset: 1px; }
+.sn-g-actions button:disabled { opacity: 0.5; cursor: default; }
+.sn-self-change { grid-template-columns: 76px auto 1fr; }
+.sn-self-change b { white-space: nowrap; }
+.sn-self-change p small { display: inline; }
+
+@media (max-width: 640px) {
+  .sn-self-head { flex-direction: column; }
+}

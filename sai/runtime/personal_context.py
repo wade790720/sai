@@ -413,6 +413,38 @@ class PersonalContextStore:
                 lifecycle=lifecycle,
             )
 
+    def correct(self, item_id: str, *, content: str, title: Optional[str] = None) -> PersonalContextItem:
+        """SELF-DOCUMENT-001 §5: the person's correction is a declaration. The old
+        item is never rewritten: a settled one is archived (archived_reason
+        owner_corrected), a guess is rejected (reason owner_corrected). A new
+        DECLARED / manual / CONFIRMED item supersedes it."""
+        with self._write:
+            old = self.get(item_id)
+            if old is None or old.status != "active":
+                raise KeyError(item_id)
+            meta = dict(old.metadata)
+            # A guess: not confirmed, or confirmed about an earlier claim (the orbit's isSettled rule).
+            if old.lifecycle != CONFIRMED_STATUS or old.needs_reconfirmation:
+                meta.update(reason="owner_corrected", rejection_reason="owner_corrected")
+                retired = replace(old, status="archived", lifecycle=REJECTED_STATUS, updated_at=_utcnow(), metadata=meta)
+            else:
+                meta["archived_reason"] = "owner_corrected"
+                retired = replace(old, status="archived", updated_at=_utcnow(), metadata=meta)
+            # The new item first: if retiring the old one then fails, the old one is still
+            # active and unchanged (never a correction that only removed the old claim).
+            new = self.create(
+                category=old.category,
+                title=title if title is not None else old.title,
+                content=content,
+                origin=PersonalContextOrigin.DECLARED.value,
+                provenance=PersonalContextProvenance.MANUAL.value,
+                workspace_id=old.workspace_id,
+                supersedes=old.id,
+                lifecycle=CONFIRMED_STATUS,
+            )
+            self._append_and_index(retired)
+            return new
+
     def deactivate(self, item_id: str) -> Optional[PersonalContextItem]:
         """"Delete" = tombstone. Same id, new archived row appended — audit
         history stays inspectable, nothing is physically removed."""

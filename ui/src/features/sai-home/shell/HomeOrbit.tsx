@@ -12,6 +12,7 @@ import { RecentActivity } from './RecentActivity'
 import { splitProjects, splitSelf, useHomeLive, type HomeLive, type PartId } from './useHomeLive'
 import { useToast } from './Toast'
 import { ViewPanel } from './ViewPanel'
+import { targetForOrbitItem, type SelfTarget } from '../self/model'
 
 interface Item {
   id: string; label: string; count: number; leaves: string[]; open?: 'chat'; /** the person's highlights: amber */ hl?: boolean
@@ -103,7 +104,7 @@ function buildClusters(live: HomeLive, highlights: Excerpt[], t: TFunction): Clu
 type Placed = { id: string; kind: 'cluster' | 'item' | 'leaf'; cluster: Cluster; item?: Item; label: string; x: number; y: number; a: number; r: number }
 
 /** The V4 orbit drawn from real runtime data. Clicking Sai Core shows or hides the View strip. */
-export function HomeOrbit({ coreState, attentive, panelOpen, onTogglePanel, sideCard, onOpenChat, onOpenKnowledge, onOpenGrowth, onOpenProposals, onOpenSkills }: {
+export function HomeOrbit({ coreState, attentive, panelOpen, onTogglePanel, sideCard, onOpenChat, onOpenKnowledge, onOpenGrowth, onOpenProposals, onOpenSkills, onOpenSelf }: {
   coreState: SaiCoreState
   attentive: boolean
   panelOpen: boolean
@@ -116,6 +117,8 @@ export function HomeOrbit({ coreState, attentive, panelOpen, onTogglePanel, side
   /** The proposals badge: Growth, scrolled to its Adjustment Proposals. */
   onOpenProposals: () => void
   onOpenSkills: () => void
+  /** SELF-DOCUMENT-001: a memory group opens the Self document on its section. */
+  onOpenSelf: (target: SelfTarget) => void
 }) {
   const { t } = useTranslation('saiShell')
   const live = useHomeLive()
@@ -237,6 +240,9 @@ export function HomeOrbit({ coreState, attentive, panelOpen, onTogglePanel, side
     if (p.kind === 'cluster' && p.cluster.id === 'knowledge') { onOpenKnowledge(); return }
     if (p.kind === 'cluster' && p.cluster.id === 'experience') { onOpenGrowth(); return }
     if (p.kind === 'cluster' && p.cluster.id === 'skills') { onOpenSkills(); return }
+    // Only Memory opens the Self document; every other part keeps its own click (leaves still expand).
+    const self = p.cluster.id !== 'memory' ? null : p.kind === 'cluster' ? {} : targetForOrbitItem(p.item!.id)
+    if (self) { onOpenSelf(self); return }
     if (p.kind === 'item' && p.item!.open) { open(p.item!.open); return }
     if (p.kind === 'item' && p.item!.leaves.length) toggle(p)
     setSelected(p.kind === 'leaf' ? p.item!.id : p.id)
