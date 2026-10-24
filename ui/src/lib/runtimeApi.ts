@@ -1638,6 +1638,18 @@ export type MemoryItem = {
   independence_keys: string[]
   evidence_count: number
   created_at: string
+  /** A12: the data behind the English title and content. Records made before it carry none. */
+  metadata?: MemorySummary
+}
+export type MemorySummary = {
+  kind?: 'run_case' | 'review_case' | 'pattern' | string
+  capability?: string | null
+  outcome_type?: string | null
+  feedback?: string
+  learned?: string
+  blocked?: string
+  done?: string[]
+  case_count?: number
 }
 export type NorthStar = { recalled: number; used_in_decision: number; not_recalled_60d: number }
 export type SkillStatus = 'PENDING_REVIEW' | 'ENABLED' | 'DISABLED'

@@ -67,6 +67,12 @@ def _truncate(text: str, limit: int) -> str:
 
 # --- CASE creation -----------------------------------------------------------
 
+# A12: the structured data behind each English title/content, stored on new
+# CASE and PATTERN records so the UI can say it in the person's language.
+# GET /v1/memory passes these keys through and no other metadata. The
+# English text itself is unchanged; old records are not backfilled.
+SUMMARY_KEYS = ("kind", "capability", "outcome_type", "feedback", "learned", "blocked", "done", "case_count")
+
 
 def _case_title(outcome: OutcomeRecord, run_summary: dict[str, Any]) -> str:
     capability = run_summary.get("capability") or "general"
@@ -85,6 +91,7 @@ def _case_content(outcome: OutcomeRecord, run_summary: dict[str, Any]) -> str:
 
 def _case_metadata(outcome: OutcomeRecord, run_summary: dict[str, Any], workspace_id: str) -> dict[str, Any]:
     return {
+        "kind": "run_case",
         "run_id": outcome.run_id,
         "outcome_id": outcome.id,
         "outcome_type": outcome.outcome_type,
@@ -135,16 +142,20 @@ def _pattern_title(signature: tuple[str, Optional[str], Optional[str]], evidence
     return f"{evidence_count} similar {outcome_type or 'outcome'} cases — {capability or 'general'}"
 
 
+def _pattern_notes(cases: list[MemoryRecord]) -> list[str]:
+    return [
+        _truncate((c.metadata.get("feedback") or "").strip(), 120)
+        for c in cases
+        if (c.metadata or {}).get("feedback")
+    ]
+
+
 def _pattern_content(cases: list[MemoryRecord]) -> str:
     # Deterministic template + bounded evidence quotes — never LLM-authored
     # narrative (MVP-004 §8 forbids freeform pattern mining). The provider
     # model reasons over this evidence itself when Learned Experience is
     # later injected into a prompt.
-    notes = [
-        _truncate((c.metadata.get("feedback") or "").strip(), 120)
-        for c in cases
-        if (c.metadata or {}).get("feedback")
-    ]
+    notes = _pattern_notes(cases)
     body = f"{len(cases)} CASEs in this workspace share the same outcome direction and capability."
     if notes:
         body += " Evidence feedback: " + " | ".join(notes)
@@ -213,6 +224,12 @@ def _maybe_create_pattern_candidate(
             "independence_keys": sorted(independent_runs),
             "confidence": _pattern_confidence(len(independent_cases)),
             "workspace_id": workspace_id,
+            # A12: what the title and content say, as data.
+            "kind": "pattern",
+            "outcome_type": signature[1],
+            "capability": signature[2],
+            "case_count": len(independent_cases),
+            "feedback": " | ".join(_pattern_notes(independent_cases)),
         },
     )
     return memory.append(record)
@@ -303,6 +320,11 @@ def generate_case_from_review(*, review: Any, memory: MemoryStore) -> dict[str, 
             "outcome_type": "REFLECTION",
             "capability": REVIEW_CAPABILITY,
             "feedback": _truncate(review.learned or review.blocked or "", 300),
+            # A12: the three parts of the content, as data.
+            "kind": "review_case",
+            "learned": _truncate(review.learned or "", 500),
+            "blocked": _truncate(review.blocked or "", 500),
+            "done": [_truncate(d, 200) for d in (review.done or [])],
             "user_confirmed": True,
             "workspace_id": review.workspace_id,
         },

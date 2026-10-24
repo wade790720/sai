@@ -88,5 +88,32 @@
     "none": "還沒有可以檢討的回覆結果。先把一些回答標為有用或沒用。",
     "proposed": "檢討完成。有一份提案等你決定。",
     "nothing": "檢討完成。Sai 沒有找到要改的地方。"
+  },
+  "outcomeType": {
+    "ACCEPTED": "有用",
+    "REJECTED": "沒用",
+    "PARTIAL": "部分有用",
+    "CORRECTED": "被更正",
+    "SUCCESS": "成功",
+    "FAILURE": "失敗",
+    "REFLECTION": "覆盤心得"
+  },
+  "capability": {
+    "general": "一般",
+    "daily_review": "每日覆盤"
+  },
+  "memText": {
+    "patternTitle_one": "{{count}} 個相似的「{{outcome}}」案例 · {{capability}}",
+    "patternTitle_other": "{{count}} 個相似的「{{outcome}}」案例 · {{capability}}",
+    "patternBody_one": "{{count}} 個案例的結果方向和能力相同。",
+    "patternBody_other": "{{count}} 個案例的結果方向和能力相同。",
+    "patternFeedback": "依據的回饋：{{feedback}}",
+    "runTitle": "{{capability}}回覆 · {{outcome}}",
+    "runOutcome": "結果：{{outcome}}。",
+    "runFeedback": "你的回饋：{{feedback}}",
+    "learned": "學到：{{text}}",
+    "blocked": "卡住：{{text}}",
+    "done": "完成：{{text}}",
+    "listSep": "；"
   }
 }
