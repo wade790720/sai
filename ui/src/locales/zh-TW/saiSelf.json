@@ -27,6 +27,7 @@
     "write": "更新 Sai 的理解",
     "confirm": "這樣對",
     "rewrite": "改寫",
+    "writeOwn": "自己寫這段",
     "save": "存下",
     "cancel": "取消",
     "route": "會用：{{route}}",

@@ -405,9 +405,9 @@ def owner_update_narrative(core: Any, category: str, data: dict[str, Any]) -> Se
     Neither creates or changes any Self item."""
     cat = _check_category(category)
     latest = core.narratives.latest(core.workspace_id, cat)
-    if latest is None:
-        raise NarrativeError(404, "not_found")
     if data.get("confirm") is True:
+        if latest is None:
+            raise NarrativeError(404, "not_found")
         if latest.lifecycle == CONFIRMED_STATUS:
             return latest
         return core.narratives.append(SelfNarrative(**{
@@ -418,7 +418,9 @@ def owner_update_narrative(core: Any, category: str, data: dict[str, Any]) -> Se
         raise NarrativeError(400, "expected {confirm: true} or {text: '...'}")
     if len(text.strip()) > MAX_NARRATIVE_CHARS:
         raise NarrativeError(400, "text_too_long", max_chars=MAX_NARRATIVE_CHARS)
+    # Decision 3: the Owner may write a section first. The cites rule binds only Sai's text,
+    # so a first Owner narrative has no cites; a rewrite keeps the ones it replaces.
     return core.narratives.append(SelfNarrative(
-        workspace_id=core.workspace_id, category=cat, text=text.strip(), cites=list(latest.cites),
+        workspace_id=core.workspace_id, category=cat, text=text.strip(), cites=list(latest.cites) if latest else [],
         author=AUTHOR_OWNER, provenance=PersonalContextProvenance.MANUAL.value, lifecycle=CONFIRMED_STATUS,
-        route="", supersedes=latest.id))
+        route="", supersedes=latest.id if latest else None))

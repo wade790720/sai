@@ -354,12 +354,27 @@ def test_narrative_routes_stay_in_their_workspace(cores, shared, http):  # W1
     item = shared["personal_context"].create(category="VALUE", title="v", content="B 的價值", workspace_id=B)
     core_b, _ = _stub_core(shared, f"你重視誠實。[{item.id}]", ws=B)
     assert http(core_b, "POST", "/v1/self/narrative/VALUE/generate", {})[0] == 200
-    # A cannot see, confirm, rewrite or generate from B's section.
+    b_narrative = shared["narratives"].latest(B, "VALUE")
+    # A cannot see, confirm or generate from B's section.
     assert http(cores[A], "POST", "/v1/self/narrative/VALUE", {"confirm": True})[0] == 404
-    assert http(cores[A], "POST", "/v1/self/narrative/VALUE", {"text": "stolen"})[0] == 404
     assert http(cores[A], "POST", "/v1/self/narrative/VALUE/generate", {})[1]["error"] == "no_confirmed_items"
-    assert shared["narratives"].latest(B, "VALUE").lifecycle == "CANDIDATE"
-    assert shared["narratives"].latest(A, "VALUE") is None
+    # A's own text starts A's section; it neither supersedes nor cites B's narrative.
+    status, body = http(cores[A], "POST", "/v1/self/narrative/VALUE", {"text": "A 自己寫的"})
+    assert status == 200 and body["narrative"]["supersedes"] is None and body["narrative"]["cites"] == []
+    assert shared["narratives"].latest(B, "VALUE") == b_narrative and b_narrative.lifecycle == "CANDIDATE"
+    assert "A 自己寫的" not in json.dumps(http(cores[B], "GET", "/v1/self/document")[1], ensure_ascii=False)
+
+
+def test_owner_may_write_a_section_first(cores, shared, http):  # decision 3
+    status, body = http(cores[A], "POST", "/v1/self/narrative/INTEREST", {"text": "我對城市散步和老建築有興趣。"})
+    assert status == 200
+    n = body["narrative"]
+    assert (n["author"], n["lifecycle"], n["provenance"], n["cites"], n["supersedes"], n["route"]) == (
+        "OWNER", "CONFIRMED", "manual", [], None, "")
+    assert _section(http(cores[A], "GET", "/v1/self/document")[1]["document"], "INTEREST")["narrative"]["id"] == n["id"]
+    assert shared["personal_context"].list_active(workspace_id=A) == []  # no Self item was made
+    # Confirm still needs a narrative to confirm.
+    assert http(cores[A], "POST", "/v1/self/narrative/GOAL", {"confirm": True})[0] == 404
 
 
 def test_narratives_reach_context_only_when_the_flag_is_on(shared):  # §10 test 6

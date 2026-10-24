@@ -27,6 +27,7 @@
     "write": "Update Sai's understanding",
     "confirm": "That's right",
     "rewrite": "Rewrite",
+    "writeOwn": "Write it yourself",
     "save": "Save",
     "cancel": "Cancel",
     "route": "Uses: {{route}}",

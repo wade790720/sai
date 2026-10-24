@@ -136,8 +136,7 @@ function Section({ section, label, routeLabel, canGenerate, guessesOpen, act }: 
     <section id={sectionId(category)} className="sn-g-card sn-self-sec" aria-labelledby={`${sectionId(category)}-h`}>
       <h3 id={`${sectionId(category)}-h`}>{label}</h3>
 
-      {(narrative || confirmed.length > 0) && (
-        <div className="sn-self-nar">
+      <div className="sn-self-nar">
           <div className="sn-g-prop-top">
             <span className="sn-self-nar-label">{t('narrative.label')}</span>
             {badge && <span className={`sn-g-chip nb-${badge.toLowerCase()}`}>{t(`narrative.badge.${badge}`)}</span>}
@@ -178,15 +177,17 @@ function Section({ section, label, routeLabel, canGenerate, guessesOpen, act }: 
                     {narrative && narrative.lifecycle === 'CANDIDATE' && (
                       <button type="button" className="primary" onClick={() => void act(() => runtimeUpdateNarrative(category, { confirm: true }), 'narrative.confirmed')}>{t('narrative.confirm')}</button>
                     )}
-                    {narrative && <button type="button" onClick={() => setRewriting(narrative.text.replace(/\[ctx_[0-9a-f]+\]/g, ''))}>{t('narrative.rewrite')}</button>}
+                    {/* Decision 3: with no narrative yet, the Owner may write the section first. */}
+                    <button type="button" onClick={() => setRewriting(narrative ? narrative.text.replace(/\[ctx_[0-9a-f]+\]/g, '') : '')}>
+                      {t(narrative ? 'narrative.rewrite' : 'narrative.writeOwn')}
+                    </button>
                   </>
                 )}
               </div>
               {confirmed.length > 0 && <p className="sn-g-note">{routeLabel} · {t('narrative.rule')}</p>}
             </>
           )}
-        </div>
-      )}
+      </div>
 
       {empty && <p className="sn-g-empty">{t('empty', { topic: t(`topic.${category}`) })}</p>}
       {confirmed.length > 0 && (
