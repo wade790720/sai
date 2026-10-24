@@ -56,6 +56,7 @@
     "sourceRuns_one": "Source: {{count}} conversation",
     "sourceRuns_other": "Source: {{count}} conversations",
     "sourceManual": "Source: you wrote it",
+    "sourceInferred": "Source: Sai's inference (no conversation on record)",
     "quote": "Source quote",
     "correct": "Correct",
     "archive": "Archive",

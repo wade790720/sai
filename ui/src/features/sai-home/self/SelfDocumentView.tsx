@@ -214,7 +214,8 @@ function Item({ item, act, guess = false }: { item: SelfDocItem; act: Act; guess
   const badge = itemBadge(item)
   const src = item.source
   const sourceLine = src.thread_title ? t('item.sourceThread', { title: src.thread_title })
-    : src.run_count ? t('item.sourceRuns', { count: src.run_count }) : t('item.sourceManual')
+    : src.run_count ? t('item.sourceRuns', { count: src.run_count })
+    : t(src.origin === 'INFERRED' ? 'item.sourceInferred' : 'item.sourceManual')
 
   if (editing) return (
     <li className="sn-self-item">

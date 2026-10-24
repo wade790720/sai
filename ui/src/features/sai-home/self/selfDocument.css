@@ -25,6 +25,8 @@
 .sn-self-input { display: block; box-sizing: border-box; width: 100%; margin-top: 4px; padding: 8px 10px; border-radius: 8px; font: inherit; font-size: 13px; line-height: 1.5; color: var(--sn-ink); background: rgba(255, 255, 255, 0.03); border: 1px solid var(--sn-line); resize: vertical; }
 .sn-self-input:focus-visible { outline: 2px solid var(--ce); outline-offset: 1px; }
 .sn-g-actions button:disabled { opacity: 0.5; cursor: default; }
+.sn-self-change { grid-template-columns: 76px auto 1fr; }
+.sn-self-change b { white-space: nowrap; }
 .sn-self-change p small { display: inline; }
 
 @media (max-width: 640px) {

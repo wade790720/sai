@@ -56,6 +56,7 @@
     "sourceRuns_one": "來源：{{count}} 次對話",
     "sourceRuns_other": "來源：{{count}} 次對話",
     "sourceManual": "來源：你手動寫下",
+    "sourceInferred": "來源：Sai 的推論（沒有記錄來自哪段對話）",
     "quote": "原文摘錄",
     "correct": "改正",
     "archive": "封存",
