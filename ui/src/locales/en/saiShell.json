@@ -118,7 +118,11 @@
     "title": "View",
     "hide": "Hide panel",
     "recenter": "Recenter",
-    "theme": "Theme"
+    "theme": "Theme",
+    "model": "Model",
+    "modelReadOnly": "This route's model cannot change here. Manage models in Settings.",
+    "modelFailed": "Could not change the model. Make sure Sai is running, then try again.",
+    "modelCheckFailed": "Switched to {{model}}, but the test request failed. Check Settings."
   },
   "theme": {
     "sai": "Sai",
