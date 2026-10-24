@@ -1,5 +1,9 @@
 #!/usr/bin/env python3
-"""One-shot historical backfill for docs/LOG.md + executions.jsonl."""
+"""One-shot historical backfill for docs/LOG.md + executions.jsonl.
+
+DEPRECATED: already run once. Do not run again. It passes spec_version "0.1",
+which devlog.py now rejects unless SPEC is 0.1 (DOCS-DEVLOG-SPEC-VERSION-001).
+"""
 
 from __future__ import annotations
 
