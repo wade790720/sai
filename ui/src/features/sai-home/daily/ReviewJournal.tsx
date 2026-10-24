@@ -37,6 +37,7 @@ function RecallCard() {
       <div className="sn-d-recall-actions">
         {ANSWERS.map((a) => <button key={a} type="button" disabled={busy} onClick={() => void answer(a)}>{t(`recall.answer.${a}`)}</button>)}
       </div>
+      <small>{t('recall.deleteNote')}</small>
     </div>
   )
 }

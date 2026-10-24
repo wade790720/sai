@@ -95,6 +95,7 @@
 .sn-d-recall { margin: 12px 0 0; padding: 10px 12px; border-radius: 12px; background: rgba(143, 178, 255, 0.06); border: 1px solid rgba(143, 178, 255, 0.16); font-size: 12.5px; line-height: 1.6; color: var(--sn-ink-2); }
 .sn-d-recall p { margin: 0; overflow-wrap: anywhere; }
 .sn-d-recall.done { color: var(--sn-ink-3); }
+.sn-d-recall small { display: block; margin-top: 6px; font-size: 11px; color: var(--sn-ink-3); }
 .sn-d-recall-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
 .sn-d-recall-actions button { all: unset; cursor: pointer; font-size: 12px; padding: 5px 10px; border-radius: 8px; border: 1px solid rgba(255, 255, 255, 0.1); color: var(--sn-ink-2); }
 .sn-d-recall-actions button:hover { border-color: rgba(143, 178, 255, 0.45); }
