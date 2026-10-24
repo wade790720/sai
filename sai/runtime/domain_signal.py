@@ -100,6 +100,13 @@ def _row_to_signal(row: dict[str, Any]) -> Optional[DomainSignal]:
         return None
 
 
+def is_archived(signal: DomainSignal) -> bool:
+    """TEST-DATA-CLEANUP-001: an archived signal is invisible to lookup and so to
+    formation; a later mention of its label starts a new signal from zero."""
+    cleanup = signal.metadata.get("cleanup")
+    return isinstance(cleanup, dict) and cleanup.get("status") == "archived"
+
+
 def _normalize_label(label: str) -> str:
     return " ".join(str(label or "").strip().lower().split())
 
@@ -187,7 +194,8 @@ class DomainSignalStore:
     def _find(self, *, workspace_id: str, normalized_label: str) -> Optional[DomainSignal]:
         with self._lock:
             for signal in self._current.values():
-                if signal.workspace_id == workspace_id and _normalize_label(signal.label) == normalized_label:
+                if (signal.workspace_id == workspace_id and _normalize_label(signal.label) == normalized_label
+                        and not is_archived(signal)):
                     return signal
         return None
 
@@ -284,4 +292,5 @@ __all__ = [
     "USER_NAMED",
     "INFERRED",
     "new_signal_id",
+    "is_archived",
 ]
