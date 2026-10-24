@@ -1709,7 +1709,7 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
             return
 
         if path == "/v1/settings/reflex":
-            # ADR-071: the Reflex shadow switch. Off by default; the key stays in the environment.
+            # ADR-072: the Reflex shadow switch. Off by default; the key stays in the environment.
             try:
                 core.router.settings.update_reflex(jev_shadow=data.get("jev_shadow"))
             except ValueError as exc:

@@ -51,7 +51,7 @@ class ProviderSettingsStore:
         self._read_now: dict[str, Any] = {}
         # LIVING-004C: which Workspaces may use web search (off unless set).
         self._research_search: dict[str, Any] = {}
-        # ADR-071: Reflex shadow switch (off unless set; the key stays in the environment).
+        # ADR-072: Reflex shadow switch (off unless set; the key stays in the environment).
         self._reflex: dict[str, Any] = {}
         if path is not None and path.is_file():
             try:

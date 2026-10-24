@@ -589,7 +589,7 @@ export async function runtimeSetReadNowSettings(on: boolean): Promise<ReadNowSet
   })
 }
 
-/** ADR-071: the Reflex shadow switch (off by default). `active` also needs the key. */
+/** ADR-072: the Reflex shadow switch (off by default). `active` also needs the key. */
 export type ReflexSettings = { jev_shadow: boolean; key_configured: boolean; active: boolean }
 
 export async function runtimeReflexSettings(): Promise<ReflexSettings> {

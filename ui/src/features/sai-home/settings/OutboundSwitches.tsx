@@ -81,7 +81,7 @@ export function OutboundSwitches() {
         disabled={youtube === null || busy !== null}
         onToggle={() => void run('youtube', async () => { setYoutube((await runtimeSetReadNowSettings(!youtube)).youtube_model_transcript) })}
       />
-      {/* ADR-071: off by default; turning it off always works, even without a key. */}
+      {/* ADR-072: off by default; turning it off always works, even without a key. */}
       <SwitchRow
         label={t('outbound.reflex')}
         lead={t('outbound.reflexLead')}

@@ -1,4 +1,4 @@
-"""ADR-071 — Reflex shadow mode (R-001 → R-003).
+"""ADR-072 — Reflex shadow mode (R-001 → R-003).
 
 A provider's decision is logged beside Sai's and never changes behaviour. Off
 by default and under prefer_mock. Only a hash of the input is kept. Every test

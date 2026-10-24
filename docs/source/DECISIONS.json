@@ -998,10 +998,21 @@
   },
   {
     "id": "ADR-071",
-    "title": "Reflex shadow mode: Jev decides beside model routing and evidence judging, logged only, off by default",
+    "title": "Search-time query rewrite for cross-language retrieval: transient, discovery-only, never stored",
     "status": "accepted",
     "date": "2026-10-24",
     "spec_version": "0.12",
+    "area": "knowledge",
+    "context": "Retrieval is purely lexical, so a zh question cannot find an English Source (快思慢想 vs Thinking, Fast and Slow). ADR-061 human aliases have no write path. Owner chose direction A on 2026-10-24; the Chief Architect approved it with conditions C1-C7 the same day (KNOWLEDGE-XLANG-QUERY-001).",
+    "decision": "(1) C1: the rewrite lives in the caller, ContextAssembler.assemble; KnowledgeRetriever stays deterministic. (2) C2: only after an empty first retrieval, with activated Knowledge, and when the question's dominant script differs from the corpus script counted over bundle and Source titles. (3) C3: second-pass items are discovery_only (generalised alias_only) and never growth material. (4) C4: terms never enter request_text, the prompt, the conversation or growth input; run_summary.query_rewrite only. (5) C5: the rewrite input is the question alone. (6) C6: at most 8 terms of at most 40 characters, words only. (7) Privacy: existing router privacy_requirement; no rewrite when only local providers are allowed. (8) The rewrite is never stored, never Evidence, never an alias.",
+    "consequences": "SPEC 0.12 workspace_knowledge_retrieval.query_rewrite. One extra model call on a qualifying turn. Not done: multilingual embeddings (B), an alias editor (C), and a wrong first-pass hit still never triggers a rewrite. The terms are in the CORE_CONTEXT_ASSEMBLED event metadata, which is what run_summary reads."
+  },
+  {
+    "id": "ADR-072",
+    "title": "Reflex shadow mode: Jev decides beside model routing and evidence judging, logged only, off by default",
+    "status": "accepted",
+    "date": "2026-10-24",
+    "spec_version": "0.13",
     "area": "runtime",
     "context": "R-001 provider comparison (docs/reports/r001-reflex-results.md): on synthetic fixtures Jev scored model routing 98.3% (classify_capability 25%), evidence 93.6% with SUPPORTS precision 1.0, risk 0 false-allow; Laya was not adopted. Owner (2026-10-24) chose to proceed with Jev, and chose a Settings switch that is off by default for the data boundary.",
     "decision": "(1) sai/runtime/reflex.py: provider-neutral DecisionProvider; JevProvider reads TYPESAFE_API_KEY per call. (2) Shadow only for model_route and evidence: the provider's decision is logged with the baseline and never used (accepted=false). (3) Off unless Settings reflex.jev_shadow is true and a key is set; inert under prefer_mock. (4) Local log data/reflex/shadow.jsonl keeps a 16-hex sha256 of the input, never the text. (5) Read-Now fetch, the research trigger and the PermissionLayer hard rules stay deterministic and are not shadowed.",
