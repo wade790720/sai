@@ -118,7 +118,16 @@
     "readFile": "Sai read a file you attached",
     "readImage": "Sai read an image you attached",
     "searched": "Sai searched the web",
-    "researched": "Sai finished a research task"
+    "researched": "Sai finished a research task",
+    "grew_one": "Sai grew {{count}} knowledge candidate",
+    "grew_other": "Sai grew {{count}} knowledge candidates",
+    "domainFormed_one": "A new domain took shape",
+    "domainFormed_other": "{{count}} new domains took shape",
+    "highlighted": "You saved a highlight",
+    "planConfirmed": "You confirmed the plan for today",
+    "reviewed": "You wrote the review for tonight",
+    "skillUsed_one": "Sai used one of your skills",
+    "skillUsed_other": "Sai used {{count}} of your skills"
   },
   "composer": {
     "placeholder": "Ask Sai…",

@@ -24,7 +24,7 @@ export function RecentActivity({ open, events, palette }: { open: boolean; event
         <>
           <ul>
             {events.slice(0, 6).map((e) => (
-              <li key={e.id} style={{ ['--c' as string]: palette[e.part] }}><i /><span>{t(e.key)}</span><b>{ago(e.at, i18n.language)}</b></li>
+              <li key={e.id} style={{ ['--c' as string]: palette[e.part] }}><i /><span>{t(e.key, { count: e.count ?? 1 })}</span><b>{ago(e.at, i18n.language)}</b></li>
             ))}
           </ul>
           <p>{t('activity.note')}</p>
