@@ -123,10 +123,14 @@
   "composer": {
     "placeholder": "問 Sai…",
     "send": "送出",
-    "hintSend": "送到新對話",
+    "hintSend": "送出",
     "hintSearch": "搜尋",
     "hintHide": "隱藏",
     "summon": "問 Sai"
+  },
+  "answer": {
+    "label": "Sai 的回答",
+    "openChat": "到對話頁看"
   },
   "guesses": {
     "label_one": "Sai 猜的 · {{count}}",

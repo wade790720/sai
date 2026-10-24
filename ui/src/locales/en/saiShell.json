@@ -123,10 +123,14 @@
   "composer": {
     "placeholder": "Ask Sai…",
     "send": "Send",
-    "hintSend": "sends to a new chat",
+    "hintSend": "sends",
     "hintSearch": "Search",
     "hintHide": "hide",
     "summon": "Ask Sai"
+  },
+  "answer": {
+    "label": "Sai's answer",
+    "openChat": "Open in Chat"
   },
   "guesses": {
     "label_one": "Sai's guesses · {{count}}",
