@@ -305,6 +305,23 @@ def test_generate_with_the_plain_mock_stores_nothing(cores, shared, http):
     assert http(cores[A], "POST", "/v1/self/narrative/PROJECT/generate", {})[0] == 404
 
 
+def test_sandbox_demo_provider_answers_narrative_prompts_with_a_scripted_mock(shared, http):
+    """Decision 2: the sandbox shows generate. Its reply is scripted (MOCK), every sentence cites an item."""
+    from sai.sandbox.provider import demo_router
+
+    a = shared["personal_context"].create(category="VALUE", title="誠實", content="你重視誠實。", workspace_id=A)
+    b = shared["personal_context"].create(category="VALUE", title="沉澱", content="你決策前需要時間", workspace_id=A)
+    core = SaiCore(router=demo_router(), prefer_mock=True, development_mode=True, workspace_id=A, **shared)
+    status, body = http(core, "POST", "/v1/self/narrative/VALUE/generate", {})
+    assert status == 200 and body["dropped_sentences"] == 0
+    n = body["narrative"]
+    assert set(n["cites"]) == {a.id, b.id} and f"[{a.id}]" in n["text"] and f"[{b.id}]" in n["text"]
+    assert n["metadata"]["mock"] == "sandbox scripted narrative" and n["route"] == "mock/sandbox-demo-v1"
+    assert n["lifecycle"] == "CANDIDATE" and n["author"] == "SAI"
+    # An ordinary sandbox chat reply is not scripted for narratives.
+    assert not core.router.generate("hello").metadata.get("scripted_narrative")
+
+
 def test_owner_rewrite_is_not_overwritten_without_consent(shared, http):  # §10 test 5
     item = shared["personal_context"].create(category="GOAL", title="g", content="跑半馬", workspace_id=A)
     core, _ = _stub_core(shared, f"你想跑半馬。[{item.id}]")

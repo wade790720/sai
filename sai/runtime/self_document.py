@@ -345,10 +345,14 @@ def _check_category(category: str) -> str:
     return cat
 
 
+#: The first characters of every narrative prompt; the sandbox demo provider keys on it.
+NARRATIVE_PROMPT_HEAD = "Section: "
+
+
 def narrative_prompt(category: str, items: list[Any]) -> str:
     """§3 input: this section's settled items and their quotes only — no guesses,
     no other section, no conversation history."""
-    lines = [f"Section: {category}", "Items:"]
+    lines = [f"{NARRATIVE_PROMPT_HEAD}{category}", "Items:"]
     for i in items:
         lines.append(f"[{i.id}] {i.title}: {i.content}")
         quote = i.metadata.get("quote_span")
@@ -379,7 +383,8 @@ def generate_narrative(core: Any, category: str, *, overwrite: bool = False) -> 
     )
     if resp.status != "ok":
         raise NarrativeError(502, "model_failed")
-    if resp.mock:
+    scripted = bool((resp.metadata or {}).get("scripted_narrative"))
+    if resp.mock and not scripted:
         # The mock echoes its prompt, so its "sentences" carry the item ids and would pass the cites check.
         raise NarrativeError(503, "no_model_available")
     check = check_cites(resp.text or "", {i.id for i in items})
@@ -389,7 +394,9 @@ def generate_narrative(core: Any, category: str, *, overwrite: bool = False) -> 
         workspace_id=ws, category=cat, text=check.text, cites=check.cites, author=AUTHOR_SAI,
         provenance=PersonalContextProvenance.FUTURE_INFERENCE_PROPOSAL.value, lifecycle=CANDIDATE_STATUS,
         route=f"{resp.provider}/{resp.model}", supersedes=latest.id if latest else None,
-        metadata={"model_run_id": run_id, "dropped_sentences": check.dropped}))
+        metadata={"model_run_id": run_id, "dropped_sentences": check.dropped,
+                  # MOCK: the sandbox demo provider's scripted reply, not a model's understanding.
+                  **({"mock": "sandbox scripted narrative"} if scripted else {})}))
     return narrative, check.dropped
 
 
