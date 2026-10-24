@@ -212,6 +212,7 @@ def _build_core(prefer_mock: bool) -> SaiCore:
         persist_capture=True,
         persist_daily=True,
         persist_skills=True,
+        persist_narratives=True,
         workspace_id=_active_workspace_id(),
     )
 
