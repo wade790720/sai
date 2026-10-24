@@ -12,7 +12,9 @@
   --sn-ease: cubic-bezier(0.22, 1, 0.36, 1);
   position: fixed;
   inset: 0;
+  /* clip, not hidden: the orbit SVG overflows, and a focus or aria-live update must never scroll this fixed root. */
   overflow: hidden;
+  overflow: clip;
   background:
     radial-gradient(ellipse 60% 55% at 50% 48%, rgba(46, 40, 92, 0.3), transparent 70%),
     radial-gradient(ellipse 80% 50% at 50% 120%, rgba(232, 194, 106, 0.05), transparent 60%),
