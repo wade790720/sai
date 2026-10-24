@@ -1,5 +1,5 @@
 {
-  "last_updated": "2026-10-24T19:00:00+08:00",
+  "last_updated": "2026-10-24T23:30:00+08:00",
   "spec_version": "0.15",
   "phase": "Sai v0.1 — LIVING UNIVERSE v0.1. Mode: REAL-USAGE / CONTROLLED EXPANSION. LIVING-001 established the Personal Universe and a six-verb cognitive plane; LIVING-002A/002C connected Notion, YouTube and NotebookLM as sources, each ending at STAGING with honest provenance; LIVING-003 connects both ends. Sai now proposes Knowledge Candidates from completed conversations and from sources a human activated, writes them only through the plane, counts only what was actually written, recalls them in their own clearly-unconfirmed prompt block, and shows them in a live Personal Universe with human confirm/reject. KNOWLEDGE-TRUST-001 separated retrieval relevance from epistemic authority so stored/retrieved/confirmed/cited material is never phrased as more true than its actual metadata supports. WORLD-001A gave the runtime a fourth turn-level category (SELF, alongside KNOWLEDGE/DOMAIN_SIGNAL/TRANSIENT), extending the existing Personal Context store with a governed lifecycle and a new lightweight, non-promoting Domain Signal store, laying the semantic foundation batch-6's future Self Model would build on without itself being that Self Model. WORLD-001B turns those Domain Signals into a conservative, user-specific, PROVISIONAL-only DomainCandidate layer — still not a Galaxy, still not placed anywhere in the 3D Universe, still not auto-confirmed. WORLD-001C connects Self + Domain Candidates + Knowledge + external-source-grown Knowledge into one many-to-many graph (DomainPlacement) and a minimal, explicitly-provisional 3D projection — still not a Galaxy, still no auto-confirm, still off by default for real user data. WORLD-001D turns that backend into a governable product experience (confirm/reject/rename/attach/detach, all human-only, all stable-id-preserving) and, in the same pass, fixed a real user-reported scroll-stuck bug on /knowledge that predated this ticket. WORLD-001E is the WORLD-001 LIVE PASS release gate: world.enabled is now ON for the real user's workspace.local-default (config/sai.yaml), following a real-user pre-enable audit, a real bug fix (Domain Signals/Candidates/Placements were never actually persisted by the live server — see personal-world-live-enablement), the REQUIRED rename/alias regression fix, a real existing-context anti-duplication mechanism for Self/Domain extraction, a real mobile-viewport CSS overflow fix, and a new read-only GET /v1/world/debug diagnostic snapshot. WORLD-001E.1 closed a blocking dependency of that gate: a governed 重置 Personal World reset/snapshot/restore action (sai/runtime/world_reset.py; see personal-world-reset-recovery), letting the user safely restart Self/Domain formation without touching Knowledge/Sources/chat/config, found and fixed a real cross-store persist=False safety hazard along the way. WORLD-001E.2 closed the other blocking dependency: growth+world+domain formation/placement are no longer synchronous inside /v1/chat — a durable CognitionJob (sai/runtime/cognition_job.py) processed by a background CognitionWorker (sai/runtime/cognition_worker.py) now runs them after the answer is already back with the user (see personal-world-cognition-pipeline). Real measured result: answer latency dropped from ~40s median (the old fully-synchronous turn) to ~19s median (just the chat reply's own provider call) under the same degraded qwen-fallback conditions. WORLD-001 is Done/SUCCESS as Personal World FOUNDATION — batch-6's full layered Self Model (OBSERVED/DECLARED/ASPIRATIONAL) remains planned and is NOT this. Sai may evolve its cognitive state; it still has NO capability that reaches code, git, prompts, provider configuration, policy or deployment. Google Drive remains deferred.",
   "label": "IMPLEMENTATION STATE (not live runtime telemetry)",
@@ -984,15 +984,15 @@
         "SAI-UX-EPIC-001 (bounded UI sprint)",
         "SAI-RELEASE-001",
         "SAI-RELEASE-001-FIX-001",
-        "SAI-REPO-HYGIENE-001"
+        "SAI-REPO-HYGIENE-001",
+        "RUNTIME-CHAT-001 (Notion Done / SUCCESS, 2026-10-24: capped live Qwen grounding smoke verified; Owner accepted the citation UX on V4 /next)"
       ],
       "cancelled": [
-        "SAI-UX-005 (superseded by SAI-UX-006)"
+        "SAI-UX-005 (superseded by SAI-UX-006)",
+        "KNOWLEDGE-COUNCIL-001 (Notion Cancelled, Result PENDING: paused until the Knowledge Admission architecture is decided again; Jev as System-1 gate, a three-model Council only as conditional escalation)"
       ],
       "blocked": {
-        "RUNTIME-CHAT-001": "live provider citation smoke needs Owner spend authorization; engineering verified (59 tests)",
-        "SAI-RESET-001": "Blocked / Result PENDING (Notion, 2026-10-13). Executor preparation and scratch rehearsal reported READY YES on 2026-10-04; that is NOT Chief Architect safety acceptance. Open independent checks (Chief review 2026-10-04): full-suite failures incl. TEST-ISOLATION-002 Vite tests, path-by-path RESET/ARCHIVE-ONLY/PRESERVE inventory, live before->after counts, PRESERVE data/dev devlog change, snapshot scope, code-level spend-safety proof, workspace_id fix diff. The Owner has NOT authorized a real reset. Real data must not be reset.",
-        "KNOWLEDGE-COUNCIL-001": "Knowledge Admission architecture decision pending"
+        "SAI-RESET-001": "Blocked / Result PENDING (Notion, 2026-10-13). Executor preparation and scratch rehearsal reported READY YES on 2026-10-04; that is NOT Chief Architect safety acceptance. Open independent checks (Chief review 2026-10-04): full-suite failures incl. TEST-ISOLATION-002 Vite tests, path-by-path RESET/ARCHIVE-ONLY/PRESERVE inventory, live before->after counts, PRESERVE data/dev devlog change, snapshot scope, code-level spend-safety proof, workspace_id fix diff. The Owner has NOT authorized a real reset. Real data must not be reset."
       },
       "todo_followups": [
         "SAI-UX-004",
@@ -1005,7 +1005,8 @@
         "repo": "docs/reports/** (curated reports and evidence, tracked)",
         "archive": "C:/Users/Wade_TPE/Documents/Sai-QA-Archive/2026-10-13/docs/reports/** (950 raw QA files recovered from stash; outside the repo; manifest-sha256.json)"
       },
-      "snapshot_scope": "Statuses as of the SAI-BOARD-CLOSEOUT-001 full-board query (2026-10-13). Later tickets change the board; TEST-ISOLATION-003, SEC-HTTP-BASELINE-001 and DOCS-STATE-SYNC-001 were in Review afterwards. This ledger is not live telemetry."
+      "snapshot_scope": "Statuses as of the SAI-BOARD-CLOSEOUT-001 full-board query (2026-10-13). Later tickets change the board; TEST-ISOLATION-003, SEC-HTTP-BASELINE-001 and DOCS-STATE-SYNC-001 were in Review afterwards. This ledger is not live telemetry.",
+      "status_corrections": "2026-10-24 (LIVING-DOCS-V4-WAVES): RUNTIME-CHAT-001 and KNOWLEDGE-COUNCIL-001 moved out of blocked; Notion is the authority."
     },
     "dev_server": "RUNTIME-RESTORE-001 (2026-10-14): open Sai at http://localhost:5173 via `npm run dev` (Vite binds [::1]; the plugin starts the real runtime on 127.0.0.1:8787). server.strictPort is true: the runtime CORS allows only :5173, so a busy port now stops Vite instead of silently serving the UI on another port where every API call fails.",
     "home_next_m1": {
@@ -1196,8 +1197,9 @@
     "Live events for knowledge growth and source imports - the board shows the conversation flow only; growth flashes once when a pass completes (MAP-3D-001)"
   ],
   "next_priorities": [
+    "V4 wave 4 (after wave 3, merge 187a848): (1) L3 recall trigger; (2) weekly review; (3) SAI-RESET-001 test-data cleanup, under its own Owner authorization; (4) Chinese text for Adjustment Proposals (observation / proposed_change are still English).",
     "SAI-V4-PRODUCTION merged to main 2026-10-24: PR #12, merge commit 40600f4, tree equal to the verified head 712238f (pytest 2823 passed / 1 skipped / 0 failed; Playwright 16/16 m1-m7 on an isolated runtime; three pre-PR reviews with no open P0/P1/P2). Next: Owner trial on real data; then the / switch (decision D, needs its ADR and SPEC ui.routes), a data cleanup under its own authorization, one real-browser extension run, and a design proposal for filing PDF and HTML into Knowledge.",
-    "KNOWLEDGE-XLANG-QUERY-001 (ADR-071) on branch claude/xlang-query-rewrite-953deb, not merged: Owner review; isolated-runtime browser check that the reply shows the rewrite; UI does not yet display run_summary.query_rewrite.",
+    "KNOWLEDGE-XLANG-QUERY-001 (ADR-071) merged to main (PR #17, fe96ea7). Open: Owner review; isolated-runtime browser check that the reply shows the rewrite; UI does not yet display run_summary.query_rewrite.",
     "SAI-MVP-A-WAVE1 (Task A R-001 + F-A1 Read-Now quoted URLs; Task B G1 confirmed INFERRED Self + F-B1 claim-bound confirmation + legacy gate) MERGED to main 2026-10-22 (PR #8, merge 5cd4f6e, approved tree 7b7cd45); post-merge gate PASS (2516 passed / 1 skipped / 0 failed). Open: OQ-033 (Research quoted sources, Owner choice); Read-Now pre-existing gaps (pastes with no listed introducer, ‘’/《》 quotes, '> URL' only).",
     "SAI-CORE-INTEGRITY (D1 + W1 + B1) MERGED to main 2026-10-21 (PR #6, 8686c38); post-merge gate PASS. Remaining: OQ-032 (fsync / multi-process / exactly-once) stays OPEN",
     "SEC-HTTP-CONNECTION-CLOSE-001 (P1) — fix implemented (send_header keeps Connection: close), in independent review; not merged",
@@ -1259,7 +1261,7 @@
   },
   "xlang_query_rewrite": {
     "task": "KNOWLEDGE-XLANG-QUERY-001 search-time query rewrite (ADR-071)",
-    "status": "IMPLEMENTED + ENGINEERING VERIFIED (pytest, fake provider); NOT MERGED; OWNER ACCEPTANCE PENDING; isolated-runtime browser check not done",
+    "status": "IMPLEMENTED + ENGINEERING VERIFIED (pytest, fake provider); merged to main (PR #17, fe96ea7); OWNER ACCEPTANCE PENDING; isolated-runtime browser check not done",
     "tests": "tests/test_knowledge_xlang_query_001.py 9 passed (6 ADR cases + C7 gate over the LIVING-004R.1 EVAL set)"
   },
   "gdrive_connector": {
@@ -1285,5 +1287,35 @@
     "status": "IMPLEMENTED + ENGINEERING VERIFIED; merged to main (PR #21, 6d25c6b); both switches OFF by default; OWNER ACCEPTANCE PENDING",
     "tests": "tests/test_domain_reflex.py 12 passed; full pytest 2904 passed / 1 skipped (pre-rebase head; post-rebase targeted 37 passed)",
     "open": "Domain screen does not show suggestions or display_name; no shadow data collected yet"
+  },
+  "v4_wave1": {
+    "task": "V4 wave 1 home fixes: HOME-CHAT-STAY, HOME-MAP-FIT, ACTIVITY-REAL-EVENTS, DAILY-DRAFT-CLARITY; Owner feedback fixes HOME-VIEW-STRIP, HOME-ANSWER-RIGHT, HOME-COMPOSER-MULTILINE, HOME-ROOT-CLIP",
+    "status": "IMPLEMENTED; merged to local main (merge 30e35cc, not pushed). The four feedback fixes were committed directly on main after 30e35cc (f911e48, 8a52ff4, 78d6275, ee3aabe)",
+    "commits": "HOME-CHAT-STAY d639465; HOME-MAP-FIT d713c8f; ACTIVITY-REAL-EVENTS dd8e686; DAILY-DRAFT-CLARITY 4d9ad8b; HOME-VIEW-STRIP f911e48; HOME-ANSWER-RIGHT 8a52ff4; HOME-COMPOSER-MULTILINE 78d6275; HOME-ROOT-CLIP ee3aabe",
+    "behavior": "A question on the V4 home answers in a card beside the orb (no jump to Chat); the collapsed orbit fits the window and opens one item per part; Recent activity shows growth, highlight, daily and skill events from GET /v1/events; each daily plan item ends with one 'Basis:' line; View strip under the composer; answer card on the right; composer grows to eight lines (Shift+Enter); the fixed home root clips instead of scrolling",
+    "tests": "not recorded"
+  },
+  "v4_wave2": {
+    "task": "V4 wave 2: KNOWLEDGE-FILE-PICKER, VIDEO-URL-ENTRY, PROJECT-LIFECYCLE, KNOWLEDGE-NODE-EDIT (in-place rename part)",
+    "status": "IMPLEMENTED; committed directly on local main, 30e35cc -> 6d87782 (not pushed)",
+    "commits": "KNOWLEDGE-FILE-PICKER da268da + fix 6d87782; KNOWLEDGE-NODE-EDIT rename 9847f36 (KNOWLEDGE-RENAME-INLINE); VIDEO-URL-ENTRY 28b7a5d; PROJECT-LIFECYCLE 0a48449",
+    "behavior": "File-under picker grouped by domain with '+ New concept' (POST /v1/growth/candidates); a link on its own offers the video page or Read into Sources (POST /v1/sources/read); projects not touched for 30 days fold into '+N archived', archive from the inspector, daily draft takes 3 active projects; rename a domain (PATCH /v1/world/domains/{id}) or a candidate concept in place",
+    "tests": "not recorded"
+  },
+  "v4_wave3": {
+    "task": "V4 wave 3: RELATION-GRID-FIX, HOME-PROPOSALS-BADGE, KNOWLEDGE-NODE-EDIT (move to domain), GROWTH-ZH-TW-001 (A12)",
+    "status": "IMPLEMENTED + ENGINEERING VERIFIED; merged to local main (merge 187a848, not pushed); Owner verified with real data",
+    "commits": "RELATION-GRID-FIX 5089190; HOME-PROPOSALS-BADGE 5d60856; KNOWLEDGE-NODE-EDIT 403a0f3; GROWTH-ZH-TW-001 dad122b",
+    "knowledge_node_edit": "In-place rename (wave 2, 9847f36) plus 'Move to domain…' in the concept inspector behind a confirm bar: attach the new placement first, then detach the others. Drag is not done, by Fable's decision (no map level draws a concept and another domain together)",
+    "growth_zh_tw": "New CASE and PATTERN records store an allow-listed metadata (learning.SUMMARY_KEYS: kind, capability, outcome_type, feedback, learned, blocked, done, case_count); GET /v1/memory returns only those keys in metadata, workspace-scoped as before; Growth builds zh-TW / en sentences from it. Old records are not backfilled and show their stored English text",
+    "tests": "full pytest 2911 passed / 1 skipped; vitest 121/121; vite build passes; oxlint 0 errors; tsc only the 20 pre-existing \"Cannot find module 'vitest'\" errors",
+    "open": "Adjustment Proposal observation / proposed_change still English; old memory records not backfilled; drag gesture not done"
+  },
+  "saas_prep": {
+    "task": "SAAS-PREP-001 SaaS readiness preparation",
+    "status": "IMPLEMENTED; merged to local main (merge 16c627d, not pushed)",
+    "commits": "2ccdac6 workspace_id stamping (usage ledger, search budget, providers.json); 0809fc6 portable root (default root derived from the package; SAI_ROOT still overrides); 7981fd9 UI build reads ui/fixtures, not data/; 2f4eef0 SAI_ALLOWED_ORIGINS adds CORS page origins; e4a7222 same-origin API base (VITE_SAI_API=/api) and policy-gated dev proxy; aa7d24d extension Sai address is a setting (https for a hosted Sai)",
+    "open": "No read path filters usage or search budget by workspace yet; rows written before 2ccdac6 read as workspace.local-default",
+    "tests": "not recorded"
   }
 }

@@ -2571,6 +2571,7 @@ growth_loop:
   source_task: SAI-V4-PRODUCTION-M6b
   decision: ADR-068
   memory_list: "N1: GET /v1/memory?kind=CASE|PATTERN|PROCEDURE&status=&limit=1..200 -> {ok, count, items:[{id, kind, status, title, content (bounded), source_run_ids, independence_keys, evidence_count, created_at}]}; workspace-scoped, read-only. Confirm/reject keeps the existing PATCH /v1/memory/{id} (PATTERN/PROCEDURE only)."
+  memory_list_metadata: "GROWTH-ZH-TW-001 (2026-10-24): each GET /v1/memory item also carries `metadata`, an object with only the allow-listed keys learning.SUMMARY_KEYS (kind, capability, outcome_type, feedback, learned, blocked, done, case_count); other stored metadata never leaves; old records are not backfilled."
   reply_feedback: "N2: the UI records 'useful' / 'not useful' on an answer through the existing POST /v1/runs/{id}/outcome (ACCEPTED / REJECTED, user_confirmed true). Existing trust-gated learning is unchanged."
   review_to_case: >
     N4 (amends ADR-065 (2)): POST /v1/daily/{date}/review/case, an explicit
