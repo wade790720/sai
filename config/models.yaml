@@ -1,6 +1,14 @@
 # Model routing configuration for Sai (RUNTIME-001 / RUNTIME-001V)
 # Model IDs are configuration — not Sai identity. Override via env or this file.
 # API keys MUST NOT live in this YAML.
+#
+# MODEL-CHAIN-001: a provider may list `model_chain`, keyed by Capability
+# (GENERAL, REASONING, CODING, KNOWLEDGE_EXTRACTION, VISUAL_DESIGN, FAST).
+# Each value is the models of THAT provider to try, in order, when one is out
+# of quota or unavailable; the next provider is tried only after the chain.
+# A capability with no chain uses [model]. `model` stays the first model of
+# the GENERAL chain. Privacy allow-lists stay per provider. Vision routes
+# (the `vision` block) do not use chains.
 
 providers:
   mock:

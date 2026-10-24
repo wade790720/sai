@@ -129,6 +129,29 @@ class ModelRouter:
         src = self.model_sources.get(name) or {}
         return "environment" if src.get("env_model") else "config"
 
+    def model_chain(self, name: str, capability: Optional[str] = None) -> list[str]:
+        """MODEL-CHAIN-001: the models of one provider to try for a capability, in order.
+
+        `providers.<name>.model_chain` in config/models.yaml, keyed by Capability
+        value. A provider or capability with no chain is `[model]`, exactly as
+        before. The provider's current model (Settings > environment > config)
+        is the first model of the GENERAL chain; a model chosen in Settings or
+        the environment also moves to the front of any other chain that lists it.
+        """
+        p = self.providers.get(name)
+        model = getattr(p, "model", name) if p is not None else name
+        cap = capability or Capability.GENERAL.value
+        raw = (((self.config.get("providers") or {}).get(name) or {}).get("model_chain") or {}).get(cap)
+        chain: list[str] = []
+        for m in raw if isinstance(raw, list) else []:
+            if isinstance(m, str) and m.strip() and m.strip() not in chain:
+                chain.append(m.strip())
+        if not chain:
+            return [model]
+        if cap == Capability.GENERAL.value or (model in chain and self.model_source(name) != "config"):
+            chain = [model] + [m for m in chain if m != model]
+        return chain
+
     def route_disabled(self, name: str) -> bool:
         return self.settings.get(name).get("enabled") is False
 
