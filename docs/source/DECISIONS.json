@@ -1039,5 +1039,27 @@
     "context": "Owner saw Domain names like 認知工程與系統設計 and asked whether Jev can decide where new knowledge belongs and whether new Domains can get plain names. Labels come from user-named signals or source CONCEPT titles. Placement is same-run linking plus token overlap. Jev only answers choice, score and yes/no. R-001 never tested more than 5 options. Owner approved the design note docs/reports/domain-reflex-design.md and both data boundaries on 2026-10-24.",
     "decision": "(1) Settings reflex.jev_domain_shadow (off): one noul per active Domain for each new CONCEPT, one request, title + summary max 1,200 characters; placed only at p_yes >= 0.90; logged beside formation's placements with accepted=false; never writes a placement; above 24 Domains no call. (2) Settings reflex.domain_names (off): the model router proposes 3 names of 2-6 Chinese characters; Jev answers one noul per name; nothing is saved until the person sets DomainCandidate.display_name through PATCH. label stays the stable key. (3) Agreement metrics: pair agreement, Jev-only, baseline-only, coverage, latency by Domain count; promotion needs an Owner-labelled sample and a new decision.",
     "consequences": "When jev_domain_shadow is on, knowledge text leaves the computer for TypeSafe. When domain_names is used, Domain names and note titles go to the model provider and names to TypeSafe. The Domain screen does not show display_name yet. Next free numbers after main's ADR-073 / SPEC 0.14 (PR #19)."
+  },
+  {
+    "id": "ADR-075",
+    "title": "The Self document is a projection of Personal Context; Sai's narratives cite items, and a correction supersedes",
+    "status": "accepted",
+    "date": "2026-10-25",
+    "spec_version": "0.16",
+    "area": "runtime",
+    "context": "SELF-DOCUMENT-001 「Sai 怎麼看我」. Clicking a memory group should open a document of what Sai understands about the person, which the Owner can correct in place. A separate whole-document object would create two truths that context assembly cannot choose between. The Owner approved D1-D3 on 2026-10-25.",
+    "decision": "(1) The document is a projection: GET /v1/self/document builds it from Personal Context at read time, in seven category sections; it is never stored. Items stay the only truth. (2) SelfNarrative is its own store (data/context/narratives.jsonl, append-only, workspace_id on each row, latest row per (workspace_id, category) wins); never Personal Context, growth or world material. (3) Every kept sentence must cite at least one settled item of that section; uncited sentences are dropped, unknown ids removed, nothing is stored when no sentence is cited. (4) D1: a narrative is generated only when the Owner presses the button; no automatic update. An Owner-written narrative is not overwritten without consent. (5) D2: correct = supersede: POST /v1/context/{id}/correct writes a new DECLARED / manual / CONFIRMED item with supersedes = old id, then retires the old one (archived, or REJECTED for a guess, reason owner_corrected). (6) D3: narratives stay out of context by default; self.narrative_in_context (OFF) adds only CONFIRMED narratives, at most 300 characters in total, on PERSONAL turns.",
+    "consequences": "SPEC 0.16 self_document. If the retire step fails, the new and the old item are both active until the Owner acts. Not done: source resolution to a document and page, automatic updates, a UI toggle for the flag."
+  },
+  {
+    "id": "ADR-076",
+    "title": "Answer first, then relate: deterministic PERSONAL / WORLD classification and a bounded Librarian",
+    "status": "accepted",
+    "date": "2026-10-25",
+    "spec_version": "0.16",
+    "area": "runtime",
+    "context": "RUNTIME-ANSWER-THEN-RELATE-001. Every turn received all recalled personal context, so world questions were answered through the person's notes. The Owner accepted the design (SAI_ANSWER_THEN_RELATE_SPEC_zh-TW.md) on 2026-10-25.",
+    "decision": "(1) classify_question sorts each turn into PERSONAL or WORLD by a deterministic rule table; no model call. (2) A WORLD turn carries no personal data except the LANGUAGE preference and ENABLED skills. A PERSONAL turn keeps the earlier context, with an 'ignore unrelated recalled data' line when recalled data is in the prompt. (3) The Librarian is one bounded JSON judgement, with no tool loop: it sees the question, the first 400 characters of the answer and at most 8 catalogue entries; ids outside the catalogue are dropped; at most 4 related entries; invalid JSON is not retried. (4) Two-layer presentation: the answer, then 跟你有關; POST /v1/runs/{id}/relate fills the second layer on request and the result is kept in message_annotations.jsonl. (5) runtime.answer_then_relate defaults ON; false restores the earlier flow.",
+    "consequences": "SPEC 0.16 answer_then_relate. One extra model call on a PERSONAL turn with a non-empty catalogue. Retrieval is unchanged (committed 31-query baseline and sha256). Not done: the ADR-071 rewrite on WORLD turns, the Librarian on research turns, a second layer on the old / home."
   }
 ]

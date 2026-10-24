@@ -1,11 +1,17 @@
 system:
   name: Sai
-  version: "0.15"
+  version: "0.16"
   type: Personal Cognitive Operating System
   project_root: "C:\\Users\\Wade_TPE\\Documents\\Sai"
   status: Active
   authority: Wade + Sai Architecture Review
   change_note: >
+    0.16 (2026-10-25, SELF-DOCUMENT-001 / ADR-075 and
+    RUNTIME-ANSWER-THEN-RELATE-001 / ADR-076, Owner-approved): the Self
+    document is a projection of Personal Context with cited SelfNarratives
+    and correct = supersede (self_document; narratives out of context by
+    default); answer first, then relate (answer_then_relate: PERSONAL /
+    WORLD classification, a bounded Librarian, two layers; flag ON).
     0.15 (2026-10-24, DOMAIN-REFLEX-001 / ADR-074, Owner-approved): Jev shadow
     placement of new Concepts into Domains (logged only) and plain-language
     Domain names (model proposes, Jev picks, the person confirms a
@@ -1761,6 +1767,7 @@ provider_control:
     precedence: [settings, environment, models.yaml]
     applies: next request, no restart
     secrets: never — keys stay in .env.local
+    settings_check: "HOME-FEEDBACK (d0c6f57): POST /v1/providers/{id}/settings {model, check: false} saves the model and makes no provider request; the route health is UNVERIFIED (unverified_since) until the next real call succeeds (AVAILABLE) or fails (normal rules); the reply is verified: false, check: null. Without check (Settings) the route is tested at once, as before. Home's model switch uses check: false."
   usage:
     sai_observed: data/usage/observed.jsonl (gitignored), requests and tokens per route
     provider_reported: none — OpenAI and Anthropic need admin keys Sai does not hold; DashScope documents no per-key allocation API
@@ -2460,6 +2467,8 @@ daily_sync:
     /v1/daily/reviews?limit=; GET /v1/activity/year. Writes use the
     allowed-origin guard; dates must be valid YYYY-MM-DD; a stale revision answers 409.
   evening_prompt: "the client offers the review once after a configurable local time (default 22:30) when today has no review; no push notification"
+  recall: "DAILY-RECALL-001 (2026-10-25): GET /v1/daily/{date}/recall?tz_offset_minutes= -> {ok, recall: {recall_id, quote, note, created_at, source {kind, label}} | null}; POST /v1/daily/{date}/recall {answer USED | NOT_USED | NOT_NEEDED, recall_id?, tz_offset_minutes?}. tz_offset_minutes is -840..840 (400 invalid_tz_offset; absent = 0); dates compare as local dates. Pick rule: same Workspace, ACTIVE, last recalled (or created) at least 14 days ago; today's plan source or a word link (at least 2 shared scoring tokens with today's plan items or a project updated in 30 days) first, then unfiled, then the oldest. At most one question per (workspace, date) in data/daily/recalls.jsonl, append-only, first answer wins. The answer goes into that day's Review.metadata.recall. NOT_NEEDED deletes the highlight (tombstone). No model call. Errors: invalid_answer 400, no_recall 404, recall_already_answered 409, recall_changed 409, invalid_date 400."
+  recall_counts: "a daily-recall answer counts in growth_loop.north_star: USED and NOT_USED as recalled, USED also as used in a decision."
   not_in_scope: "model-drafted plan text, push notifications, reminders outside the app"
 
 # SAI-V4-PRODUCTION-C — standing consent and automatic governed web reading (ADR-066, decision C)
@@ -2582,6 +2591,8 @@ growth_loop:
     Pattern detection may count review Cases as independent by date.
   self_review: "N5: a Growth button runs the existing POST /v1/reviews over recent RUN outcomes; never automatic or scheduled."
   north_star: "GET /v1/metrics/north-star -> {recalled (highlights that appeared in any excerpts_used), used_in_decision (recalled in a run whose latest outcome is ACCEPTED), not_recalled_60d (ACTIVE highlights older than 60 days never recalled)}; counts only, local, shown to the person."
+  north_star_daily_recall: "DAILY-RECALL-001 (2026-10-25): a daily-recall answer is a second source for the same counts: USED and NOT_USED count as recalled, USED also counts as used_in_decision; NOT_NEEDED deletes the highlight, so it leaves all three counts. No new field on the highlight."
+  proposals_metadata: "PROPOSAL-ZH-TW-001 (2026-10-25): GET /v1/proposals, GET/PATCH /v1/proposals/{id} and POST /v1/reviews return in each proposal's `metadata` only the allow-listed keys review_class, outcome_count, outcome_type, capability, direction, failed_provider, suggested_target; other stored metadata (signature, review_type, review_ids) never leaves; workspace-scoped as before; old proposals are not backfilled and show their stored English text."
 
 skills:
   status: implemented
@@ -2671,3 +2682,38 @@ sandbox:
   ui_scope: "in sandbox mode key forms, outbound switches and pairing are hidden; per-person browser keys (vision consent, evening offer, last thread, first run) are prefixed per mode"
   not_in_scope: "a hosted demo, real model replies in the sandbox, sharing sandbox data, importing sandbox data into the person's Workspace"
 
+
+# SELF-DOCUMENT-001 - Self document 「Sai 怎麼看我」 (Owner approved D1-D3, 2026-10-25)
+self_document:
+  status: implemented
+  source_task: SELF-DOCUMENT-001
+  decision: ADR-075
+  view: "GET /v1/self/document builds a read-time projection of the caller's Personal Context (never stored) in seven sections: PROFILE, PREFERENCE, VALUE, GOAL, INTEREST, CONSTRAINT, LANGUAGE. An item is settled when lifecycle CONFIRMED and not needs_reconfirmation; the rest is shown as 推測. The change list covers 30 days: added, corrected (with the old text), archived, rejected (「你說不是」)."
+  narrative_store: "SelfNarrative rows in data/context/narratives.jsonl, append-only, each with workspace_id; the latest row per (workspace_id, category) wins. Fields include author (SAI | OWNER), lifecycle (CANDIDATE | CONFIRMED), provenance, cites, supersedes. Never in the Personal Context store, never growth or world material."
+  routes: "POST /v1/self/narrative/{category}/generate {overwrite?} (409 owner_narrative_exists with needs_overwrite_confirmation, 409 no_confirmed_items, 422 no_usable_narrative, 503 no_model_available for a plain mock echo, 502 model failure); POST /v1/self/narrative/{category} {confirm: true} (same id, lifecycle CONFIRMED; 404 when no narrative) or {text} (author OWNER, provenance manual, lifecycle CONFIRMED, supersedes the old id; allowed on an empty section); POST /v1/context/{id}/correct {content}. Writes use the allowed-origin guard and stay in the caller's Workspace."
+  cites_rule: "generate gives the model only that section's settled items (title, content, quote_span). Each kept sentence must cite at least one of those item ids ([ctx_...]); unknown ids are removed, uncited sentences are dropped, nothing is stored when no sentence is cited; total at most 600 characters. The sandbox demo provider answers narrative prompts with a scripted MOCK reply (metadata.mock)."
+  correct: "correct = supersede: PersonalContextStore.correct() first writes a new DECLARED / manual / CONFIRMED item with supersedes = old id, then retires the old one (settled -> archived, archived_reason owner_corrected; guess -> REJECTED, reason owner_corrected). If a step fails the old item stays active and unchanged. The schema is unchanged."
+  flag: "self.narrative_in_context in config/sai.yaml, default OFF. When ON, ContextAssembler adds the CONFIRMED narratives after the Personal Context block on PERSONAL turns, cite markers removed, at most 300 characters in total. WORLD turns never carry narratives."
+  not_in_scope: "automatic or scheduled updates, whole-document free editing, cross-category persona summaries, a UI toggle for the flag, source resolution to a document name and page"
+
+# RUNTIME-ANSWER-THEN-RELATE-001 - answer first, then relate (Owner accepted the design, 2026-10-25)
+answer_then_relate:
+  status: implemented
+  source_task: RUNTIME-ANSWER-THEN-RELATE-001
+  decision: ADR-076
+  classification: "sai/runtime/question_type.py classify_question sorts each turn into PERSONAL or WORLD by a deterministic rule table (no model call). A short follow-up (at most 20 characters, starting with 那 / 所以 / 為什麼) after one or two PERSONAL questions stays PERSONAL."
+  world_prompt: "A WORLD turn gets GROUNDING_WORLD and none of the person's data: no Personal Context except the LANGUAGE category, no Workspace Knowledge, Candidates, learned experience or highlights. ENABLED skills stay. No ADR-071 query rewrite on WORLD turns."
+  personal_prompt: "A PERSONAL turn keeps the earlier context. When recalled data is in the prompt, RELEVANCE_PERSONAL ('若上面的資料與問題無關，忽略它們…') stands directly above USER; what the person asked Sai to read does not trigger it."
+  librarian: "sai/runtime/librarian.py: one model call per turn that returns one JSON judgement over the turn's catalogue. The catalogue is at most 8 entries (rank_catalog: Knowledge by retrieval score, highlights by shared words, at least 2 slots for highlights when recalled); the Librarian sees the question, the first 400 characters of the answer and the catalogue; ids outside the catalogue, repeats and entries past 4 are dropped; invalid JSON is not retried; no model or an empty catalogue skips it. PERSONAL turns run it; WORLD turns run it only on a strong retrieval hit; research turns never run it. The run summary records librarian_ran, k, related_ids and dropped."
+  relate_route: "POST /v1/runs/{id}/relate runs the Librarian for a finished run on request (the 跟我有關嗎 button)."
+  annotations: "The relate result is kept on that answer through ConversationStore.annotate_message: one row in message_annotations.jsonl, applied on load; the transcript stays append-only. scripts/purge_records.py removes the annotations of purged messages."
+  ui: "Two layers under an answer: the answer, then 跟你有關（N） with citations and why; a WORLD answer without the second layer shows 跟我有關嗎; an empty result says 這題沒有用到你的資料。"
+  flag: "runtime.answer_then_relate in config/sai.yaml, default ON; false = the earlier flow (every turn gets all recalled context)."
+  retrieval_baseline: "tests/eval_retrieval_baseline.json (31 queries) and its sha256 prove retrieval is unchanged."
+
+# TEST-DATA-CLEANUP-001 - test and demo data cleanup tool (V4 wave 4, merge 55cd3cd; --members 9921ad6, merge 476895d)
+test_data_cleanup:
+  status: implemented
+  source_task: TEST-DATA-CLEANUP-001
+  tool: "scripts/cleanup_test_data.py --preview (read-only, writes nothing under the data root) / --apply --from-preview FILE --groups g1,g2 --confirm CLEANUP (snapshot first, then append-only archive through each store's retire path) / --restore SNAPSHOT_ID (replaces the five files whole). A real root needs --allow-real-root; apply and restore refuse while the runtime listens on :8787."
+  members: "--members id1,id2 (comma-separated item ids) archives only those items. It requires --groups, and every id must be a member of the named groups in that preview; an empty list, a duplicate id or an id outside the groups is refused. Every refusal comes before the snapshot, so a refusal writes nothing. The apply output lists `archived_ids`."

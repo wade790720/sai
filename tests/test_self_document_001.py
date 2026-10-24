@@ -403,6 +403,20 @@ def test_narratives_reach_context_only_when_the_flag_is_on(shared):  # §10 test
     assert len(text) <= 300 and text.startswith("已確認的理解")
 
 
+def test_a_narrative_in_the_prompt_brings_the_relevance_line(shared):
+    from sai.runtime.context import RELEVANCE_PERSONAL
+
+    shared["narratives"].append(SelfNarrative(workspace_id=A, category="PROFILE", text="已確認的理解。",
+                                              lifecycle="CONFIRMED"))
+    request = SaiRequest(input="hi, about my week")  # PERSONAL, and no other recalled data
+    on = SaiCore(prefer_mock=True, development_mode=True, workspace_id=A, narrative_in_context=True, **shared)
+    prompt = on.assembler.assemble(request, on.session).prompt
+    assert "已確認的理解" in prompt and RELEVANCE_PERSONAL in prompt
+    off = SaiCore(prefer_mock=True, development_mode=True, workspace_id=A, **shared)
+    prompt = off.assembler.assemble(request, off.session).prompt
+    assert "已確認的理解" not in prompt and RELEVANCE_PERSONAL not in prompt
+
+
 def test_narratives_never_reach_growth_or_world(shared, http):  # §10 test 7
     import pathlib
 
