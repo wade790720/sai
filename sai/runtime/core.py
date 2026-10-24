@@ -754,8 +754,9 @@ class SaiCore:
     def relate_run(self, run_id: str) -> dict[str, Any]:
         """RUNTIME-ANSWER-THEN-RELATE-001 §5, the "跟我有關嗎" button: run the
         Librarian for an answered turn of this Workspace. The catalogue is
-        recomputed deterministically from the question. Not persisted: the
-        transcript store is append-only. Raises PermissionError for a foreign
+        recomputed deterministically from the question. The
+        result is kept on the answer message (an annotation row; the transcript
+        itself stays append-only). Raises PermissionError for a foreign
         or unknown run."""
         self._assert_run_owned(run_id)
         answer = next((m for m in self.conversations.all_messages(self.workspace_id)
@@ -771,7 +772,10 @@ class SaiCore:
         qtype = (answer.metadata.get("relate") or {}).get("question_type") or "WORLD"
         result = librarian.judge(self.router, question.content, answer.content, catalog,
                                  provider="mock" if self.prefer_mock else None, allow_fallback=self.allow_fallback)
-        return {"question_type": qtype, "manual": True, **result}
+        relate = {"question_type": qtype, "manual": True, **result}
+        # Decision 8: kept on that turn's message, so a reload shows the block, not the button.
+        self.conversations.annotate_message(answer.id, workspace_id=self.workspace_id, metadata={"relate": relate})
+        return relate
 
     # -- LIVING-004B research -------------------------------------------------
 

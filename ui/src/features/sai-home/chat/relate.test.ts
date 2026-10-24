@@ -20,6 +20,13 @@ describe('relate layer (RUNTIME-ANSWER-THEN-RELATE-001)', () => {
     expect(relateView(relateOf({ question_type: 'WORLD', ran: false, reason: 'world_not_strong', related: [] })!)).toBe('ask')
     expect(relateView(relateOf({ question_type: 'WORLD', ran: true, manual: true, related: [] })!)).toBe('empty')
   })
+  it('a saved manual result shows the block after a reload, never the button again', () => {
+    expect(relateView(relateOf({ question_type: 'WORLD', ran: true, manual: true, related: [item] })!)).toBe('list')
+    expect(relateView(relateOf({ question_type: 'WORLD', ran: false, manual: true, reason: 'empty_catalogue', related: [] })!)).toBe('empty')
+  })
+  it('PERSONAL with an empty catalogue says the data was not used', () => {
+    expect(relateView(relateOf({ question_type: 'PERSONAL', ran: false, reason: 'empty_catalogue', related: [] })!)).toBe('empty')
+  })
   it('drops an entry without a cite id', () => {
     expect(relateOf({ question_type: 'PERSONAL', ran: true, related: [{ title: 'x' }] })!.related).toEqual([])
   })

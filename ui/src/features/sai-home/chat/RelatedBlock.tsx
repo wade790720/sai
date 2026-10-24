@@ -50,7 +50,8 @@ export function RelatedBlock({ raw, runId }: { raw: unknown; runId?: string | nu
         {view === 'list' ? t('relate.titleCount', { count: relate.related.length }) : t('relate.title')}
       </p>
       {view === 'empty' ? (
-        <p className="sn-chat-related-note">{relate.question_type === 'PERSONAL' ? t('relate.none') : t('relate.askNone')}</p>
+        // Decision 1: one sentence for every empty case (no catalogue, or nothing related).
+        <p className="sn-chat-related-note">{t('relate.none')}</p>
       ) : (
         <ul className="sn-chat-used-list sn-chat-related-list">
           {relate.related.map((c) => (

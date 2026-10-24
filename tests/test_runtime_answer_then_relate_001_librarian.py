@@ -161,6 +161,34 @@ def test_c5_demo_provider_answers_the_librarian_with_scripted_json() -> None:
     assert [k["id"] for k in kept] == ["S1"] and dropped == 1
 
 
+def test_f3_manual_relate_is_kept_on_the_message_across_a_reload(tmp_path: Path) -> None:
+    """Architect decision 8: after a reload the block shows, not the button."""
+    from sai.runtime.conversation import ConversationStore
+
+    fake = LibrarianFake({"related": [{"id": "S1", "why": "w", "supports": "s"}], "none": False})
+    store = ConversationStore(persist=True, persist_dir=tmp_path / "conv")
+    core = make_core(tmp_path, fake, conversations=store)
+    resp, thread = core.chat(SaiRequest(input="readiness"))
+    core.relate_run(resp.run_id)
+    reloaded = ConversationStore(persist=True, persist_dir=tmp_path / "conv")
+    answer = [m for m in reloaded.list_messages(thread["id"], workspace_id=WS) if m.run_id == resp.run_id][0]
+    rel = answer.metadata["relate"]
+    assert rel["manual"] and rel["related_ids"] == ["S1"] and rel["related"][0]["why"] == "w"
+    assert reloaded.stats()["skipped_lines"] == 0 and answer.content == resp.text  # transcript untouched
+    # the replayed turn carries it too
+    assert core.conversations.list_messages(thread["id"], workspace_id=WS)[-1].metadata["relate"]["manual"]
+    with pytest.raises(KeyError):
+        reloaded.annotate_message(answer.id, workspace_id="workspace.other", metadata={"relate": {}})
+
+
+def test_f3_personal_turn_with_an_empty_catalogue_skips_the_librarian(tmp_path: Path) -> None:
+    """Architect decision 1: the Librarian runs only when there is a catalogue."""
+    fake = LibrarianFake({"related": [{"id": "S1"}]})
+    rel = make_core(tmp_path, fake).handle(SaiRequest(input="what should I do about the weather")).metadata["relate"]
+    assert rel["question_type"] == PERSONAL and not rel["ran"] and rel["reason"] == "empty_catalogue"
+    assert rel["none"] and fake.librarian_calls == []
+
+
 def test_f1_world_turn_keeps_the_persons_skills(tmp_path: Path) -> None:
     """Architect decision 5: skills tell Sai how to answer; they are not data."""
     fake = LibrarianFake()

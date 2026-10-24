@@ -68,7 +68,6 @@
     "none": "This answer did not use your data.",
     "ask": "Is this related to me?",
     "asking": "Looking…",
-    "askNone": "Nothing in your data relates to this question.",
     "error": "Could not check right now. Try again."
   },
   "error": {
