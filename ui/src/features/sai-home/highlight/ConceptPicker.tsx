@@ -9,7 +9,7 @@ import { pickerRows, type ConceptOption, type PickRow } from './model'
  * <select>. Unfiled first, then Sai's suggestion, then every domain as a
  * heading with its concepts under it and a "+ New concept" row that makes a
  * candidate concept in that domain. Typing searches every concept. Concepts
- * the person has not confirmed say "Sai's guess".
+ * the person has not confirmed say "Inferred" (推測).
  */
 export function ConceptPicker({ value, current, suggestion, disabled, onChange }: {
   value: string | null
