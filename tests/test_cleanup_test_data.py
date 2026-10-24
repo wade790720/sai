@@ -374,3 +374,69 @@ def test_an_archived_signal_no_longer_counts_toward_formation(tmp_path, archived
         assert reloaded.find_by_label(workspace_id=WS, label="Marketing").id == new.id
     else:
         assert new.id == old.id and [c.label for c in result.formed] == ["Marketing"]
+
+
+# -- --members: archive single items of a group -----------------------------------------------
+
+
+def _row_hashes(r: Path) -> dict[str, str]:
+    return {f"{store}/{last['id']}": ctd._row_hash(last)
+            for store, rel in ctd.FILES.items() for _first, last in ctd._latest_rows(r / "data" / rel)}
+
+
+def _signal_group(r: Path, tmp_path: Path):
+    sig = DomainSignalStore(persist_dir=r / "data" / "world")
+    made = [sig._append_and_index(DomainSignal(workspace_id=WS, label=f"Topic {n}", reason="turn",
+                                               created_at="2026-03-01T00:00:00+00:00",
+                                               updated_at="2026-03-01T00:00:00+00:00"))
+            for n in range(4)]
+    pj = tmp_path / "p.json"
+    p = _preview(r, pj)
+    g = _group_of(p, made[0].id)
+    assert {m["id"] for m in g["members"]} == {s.id for s in made}  # one group of four
+    return pj, g, [s.id for s in made]
+
+
+def test_apply_members_archives_only_the_named_ids_and_restore_is_byte_identical(root, tmp_path, capsys):
+    r, _ = root
+    pj, g, sigs = _signal_group(r, tmp_path)
+    pristine = _data_files(r)
+    pristine_bytes = {rel: (r / "data" / rel).read_bytes() for rel in pristine}
+    rows = _row_hashes(r)
+    chosen = [sigs[1], sigs[3]]
+    capsys.readouterr()
+    assert _apply(r, pj, g["group_id"], "CLEANUP", "--members", ",".join(chosen)) == 0
+    out = capsys.readouterr().out
+    result = json.loads(out[: out.index("\nsnapshot:")])
+    assert sorted(result["archived_ids"]) == sorted(chosen)
+    assert result["groups"] == {g["group_id"]: {"archived": 2}}
+
+    sig = DomainSignalStore(persist_dir=r / "data" / "world")
+    assert all(sig.get(i).metadata["cleanup"]["status"] == "archived" for i in chosen)
+    after = _row_hashes(r)
+    assert {k for k in rows if rows[k] != after[k]} == {f"domain_signals/{i}" for i in chosen}
+    for rel, old_bytes in pristine_bytes.items():
+        new_bytes = (r / "data" / rel).read_bytes()
+        assert new_bytes == old_bytes or (rel == "world/domain_signals.jsonl" and new_bytes.startswith(old_bytes))
+
+    assert ctd.main(["--restore", result["snapshot_id"], "--root", str(r)]) == 0
+    assert _data_files(r) == pristine
+
+
+def test_apply_members_refusals_change_nothing(root, tmp_path):
+    r, ids = root
+    pj, g, sigs = _signal_group(r, tmp_path)
+    pristine = _tree(r)
+    gid = g["group_id"]
+    with pytest.raises(SystemExit, match="not in groups"):
+        _apply(r, pj, gid, "CLEANUP", "--members", f"{sigs[0]},{ids['real']}")  # real is in another group
+    with pytest.raises(SystemExit, match="not in groups"):
+        _apply(r, pj, gid, "CLEANUP", "--members", "dsig_000000000000")
+    with pytest.raises(SystemExit, match="needs --groups"):
+        _apply(r, pj, "", "CLEANUP", "--members", sigs[0])
+    with pytest.raises(SystemExit, match="--members is empty"):
+        _apply(r, pj, gid, "CLEANUP", "--members", "")
+    with pytest.raises(SystemExit, match="duplicate"):
+        _apply(r, pj, gid, "CLEANUP", "--members", f"{sigs[0]},{sigs[0]}")
+    assert _tree(r) == pristine
+    assert not (r / "data" / "world_snapshots").exists()
