@@ -247,6 +247,13 @@ permissions:
   EXECUTE: restricted
   EXTERNAL_ACTION: restricted
 
+permission_hard_rules: >
+  R-001: PermissionLayer.check also reads the action text. A hard rule (root or bulk destruction,
+  forced history rewrite, security weakening, purchase completion, secret exfiltration) BLOCKS at
+  any level; an action that touches a stored secret (.env, keys, credentials) is at least ask.
+  Text only tightens a level's policy, never loosens it. A fixed en/zh phrase list: paraphrases
+  fall to the level policy. Not a Reflex Layer and not automatic tool authorization.
+
 localization:
   scope: human_facing_interfaces_only
   machine_representation: canonical_single_language_plus_stable_ids
@@ -2113,7 +2120,8 @@ workspace_knowledge_retrieval:
     post-turn growth material, so nothing quoting it becomes SOURCE_GROUNDED. A segment with its own
     match is growth material as before. There check_support checks that the quote is in the retrieved
     excerpt of the named material (every growth-material segment of the Source — so never an
-    alias_only one — when the item names the source id) and that every figure of the claim is in the quote; it never checks that the quote
+    alias_only one — when the item names the source id) and that every figure of the claim is in the quote, and (R-001) that the source's own sentence
+    does not frame the quote as a claim, myth, question or condition just before it (fixed cue list); it never checks that the quote
     semantically supports the claim (Citation L3 not implemented). Not covered: a Source-title hit
     still makes every unheaded segment relevant and growth material (pre-existing, not an alias path).
   source_alias_root: >

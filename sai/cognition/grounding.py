@@ -78,6 +78,36 @@ def normalize(text: str) -> str:
     return "".join(ch for ch in folded if not unicodedata.category(ch)[0] in ("Z", "P", "S", "C"))
 
 
+# R-001: words in the same sentence, just before a quote, that make it someone's
+# claim, a myth, a question or a condition — not what the source asserts.
+# shortcut: a fixed cue list (en/zh), prefix only; a framing cue inside the quote
+# itself or after it ("…, but trials found no benefit") is not seen.
+_FRAMING = re.compile(
+    r"\b(?:claims?|claimed|alleges?|alleged|myths?|rumou?rs?|whether|if|insists?|insisted|supposedly|"
+    r"purportedly)\b|宣稱|聲稱|號稱|據說|傳言|謠言|迷思|是否|如果|假如|假設", re.I)
+_SENTENCE_END = re.compile(r"[.!?;。！？；\n]")
+
+
+def _framed(text: str, nq: str) -> bool:
+    """Every occurrence of the normalized quote `nq` in `text` follows a framing cue."""
+    chars: list[str] = []
+    raw_at: list[int] = []  # raw index of each normalized char
+    for i, ch in enumerate(text or ""):
+        for c in normalize(ch):
+            chars.append(c)
+            raw_at.append(i)
+    flat = "".join(chars)
+    starts = [m.start() for m in re.finditer(re.escape(nq), flat)]
+    if not starts:
+        return False  # per-char folding differs from the whole-text one: no evidence of framing
+    for s in starts:
+        before = text[:raw_at[s]]
+        tail = before[max((m.end() for m in _SENTENCE_END.finditer(before)), default=0):]
+        if not _FRAMING.search(tail):
+            return False
+    return True
+
+
 def figures(text: str) -> set[str]:
     return {m.group(0).replace(",", "") for m in _NUMBER.finditer(unicodedata.normalize("NFKC", text or ""))}
 
@@ -114,6 +144,9 @@ def check_support(
     found = [m for m in named if nq in normalize(m.text)]
     if not found:
         return None, f"the quote is not in {named[0].id}"
+    found = [m for m in found if not _framed(m.text, nq)]
+    if not found:
+        return None, "the quote is framed in the source as a claim, myth, question or condition"
     missing = sorted(figures(claim) - figures(q))
     if missing:
         return None, f"figures not in the quote: {', '.join(missing[:5])}"
