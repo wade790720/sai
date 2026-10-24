@@ -11,7 +11,8 @@ from sai.knowledge.loader import load_knowledge_bundle
 from sai.knowledge.loader import dump_knowledge_bundle
 
 ROOT = Path(__file__).resolve().parent.parent
-SRC = ROOT / "data" / "knowledge" / "examples" / "knowledge_universe_v01.yaml"
+# A UI fixture, not the person's data: the build never reads data/.
+SRC = ROOT / "ui" / "fixtures" / "knowledge_universe_v01.yaml"
 OUT = ROOT / "ui" / "src" / "generated" / "knowledge.bundle.json"
 LAYOUT = ROOT / "ui" / "config" / "knowledge-layout-v01.json"
 

@@ -125,11 +125,21 @@ def _active_workspace_id() -> str:
 # it from the browser. No accounts/auth — that boundary is enforced by never
 # binding beyond loopback, not by CORS. CORS here only controls which *browser
 # page origins* may read responses; it is not an authentication mechanism.
-_ALLOWED_ORIGINS = frozenset(
-    {
-        "http://localhost:5173",
-        "http://127.0.0.1:5173",
-    }
+def _extra_origins(raw: str) -> frozenset[str]:
+    """SAI_ALLOWED_ORIGINS: comma-separated page origins (scheme://host[:port])
+    added to the defaults, for a UI served from another origin. Anything that is
+    not a bare http(s) origin is dropped. The Host check below is separate."""
+    out: set[str] = set()
+    for item in raw.split(","):
+        origin = item.strip().rstrip("/").lower()
+        p = urlparse(origin)
+        if p.scheme in ("http", "https") and p.netloc and "@" not in p.netloc and not (p.path or p.query or p.fragment):
+            out.add(origin)
+    return frozenset(out)
+
+
+_ALLOWED_ORIGINS = frozenset({"http://localhost:5173", "http://127.0.0.1:5173"}) | _extra_origins(
+    os.environ.get("SAI_ALLOWED_ORIGINS", "")
 )
 # SEC-HTTP-HOST-001: the only Host names this runtime answers to (bare, or
 # with the runtime's own port). Anything else is a DNS-rebinding name.
@@ -159,9 +169,10 @@ def _build_core(prefer_mock: bool) -> SaiCore:
         # The live runtime is the one router that reads and writes the
         # person's provider settings and usage ledger; every other router
         # (tests, CLI) keeps them in memory.
+        workspace_id = _active_workspace_id()
         router = ModelRouter(
-            settings=provider_settings.ProviderSettingsStore(provider_settings.default_path()),
-            usage=usage.UsageLedger(usage.default_path()),
+            settings=provider_settings.ProviderSettingsStore(provider_settings.default_path(), workspace_id=workspace_id),
+            usage=usage.UsageLedger(usage.default_path(), workspace_id=workspace_id),
             # RUNTIME-SETTINGS-MODELS-002: what each model last did survives a
             # restart, so the model picker can say which ones work.
             health=RouteHealth(path=provider_settings.default_path().with_name("route_health.json")),

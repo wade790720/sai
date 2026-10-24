@@ -5,7 +5,8 @@
  * Never send provider credentials from the browser.
  *
  * Default: http://127.0.0.1:8787
- * Override: VITE_SAI_API
+ * Override: VITE_SAI_API — an absolute origin, or a same-origin path such as
+ * `/api` that the dev proxy (vite.config.ts) or the hosting server forwards.
  * Start: python -m sai.runtime.server --live-prefer
  */
 

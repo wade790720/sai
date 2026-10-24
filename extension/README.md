@@ -21,9 +21,11 @@ Plain JS, CSS and HTML. No bundler, no npm dependencies, no build step.
 
 **Disconnect** in the popup forgets the token in this browser. To revoke it in Sai as well, use Sai Settings.
 
-To use another port (for example a test runtime), open the extension options
-(popup → **Change**). Only `http://127.0.0.1:<port>` or `http://localhost:<port>` is accepted.
-Chrome asks you to allow that address. Changing the address disconnects; pair again.
+To use another address (a test runtime on another port, or a hosted Sai), open the extension
+options (popup → **Change**). `http://127.0.0.1:<port>` and `http://localhost:<port>` are accepted
+for a Sai on this computer; a hosted Sai must be `https://<host>`. Chrome asks you to allow that
+one address. Changing the address disconnects; pair again. Pairing (the code and the HMAC proof)
+works the same at every address.
 
 ## Use it
 
@@ -45,7 +47,7 @@ Chrome asks you to allow that address. Changing the address disconnects; pair ag
 | `storage` | Keep the capture token and the runtime address in `chrome.storage.local`. |
 | host `http://127.0.0.1:8787/*` | Talk to your local Sai. |
 | host `https://www.youtube.com/watch*` | The transcript panel. Chrome ignores the path for host permissions, so the install prompt says "www.youtube.com". |
-| optional host `http://127.0.0.1/*`, `http://localhost/*` | Requested only when you choose another loopback port in options. |
+| optional host `http://127.0.0.1/*`, `http://localhost/*`, `https://*/*` | Requested only for the one address you type in options (another loopback port, or a hosted Sai over https). |
 
 No "all sites" permission, no `tabs`, no `webRequest`, no cookies, no remote code, no analytics,
 no `eval`. `lib/captions.js` and `lib/selector.js` are web-accessible on youtube.com only, so the
@@ -53,7 +55,7 @@ YouTube content script can import them.
 
 ## Privacy
 
-- The extension talks only to your local Sai (loopback) and, on YouTube watch pages, to
+- The extension talks only to your Sai (loopback by default, or the one address you set) and, on YouTube watch pages, to
   `www.youtube.com` itself (the watch page and its caption track, as your browser already does).
 - It sends nothing until you act: a highlight is sent when you click **Save**; a transcript is sent
   when you click **Send transcript to Sai**.

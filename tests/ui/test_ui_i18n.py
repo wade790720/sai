@@ -15,7 +15,7 @@ I18N = UI / "i18n"
 PKG = ROOT / "ui" / "package.json"
 APP = UI / "App.tsx"
 MAIN = UI / "main.tsx"
-BUNDLE_YAML = ROOT / "data" / "knowledge" / "examples" / "knowledge_universe_v01.yaml"
+BUNDLE_YAML = ROOT / "ui" / "fixtures" / "knowledge_universe_v01.yaml"
 
 
 SUPPORTED = ("zh-TW", "en")

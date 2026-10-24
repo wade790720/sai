@@ -2,11 +2,11 @@
   "manifest_version": 3,
   "name": "Sai Capture",
   "version": "0.1.0",
-  "description": "Highlight YouTube transcripts and web pages into your local Sai. Talks only to Sai on this computer.",
+  "description": "Highlight YouTube transcripts and web pages into your Sai. Talks only to Sai on this computer, or to the Sai address you set.",
   "minimum_chrome_version": "116",
   "permissions": ["activeTab", "contextMenus", "scripting", "storage"],
   "host_permissions": ["http://127.0.0.1:8787/*", "https://www.youtube.com/watch*"],
-  "optional_host_permissions": ["http://127.0.0.1/*", "http://localhost/*"],
+  "optional_host_permissions": ["http://127.0.0.1/*", "http://localhost/*", "https://*/*"],
   "background": { "service_worker": "background.js", "type": "module" },
   "action": {
     "default_popup": "popup.html",

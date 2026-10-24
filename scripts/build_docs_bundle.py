@@ -137,10 +137,18 @@ def build_handbook() -> dict:
     }
 
 
+def read_or_empty(path: Path, parse) -> dict:
+    """A checkout without docs/source (a UI-only build) gets an empty bundle, not a failed build."""
+    if not path.is_file():
+        print(f"missing {path.name}: writing an empty section")
+        return {}
+    return parse(path.read_text(encoding="utf-8")) or {}
+
+
 def main() -> int:
-    spec = yaml.safe_load((SOURCE / "SPEC.yaml").read_text(encoding="utf-8"))
-    state = json.loads((SOURCE / "CURRENT_STATE.json").read_text(encoding="utf-8"))
-    decisions = json.loads((SOURCE / "DECISIONS.json").read_text(encoding="utf-8"))
+    spec = read_or_empty(SOURCE / "SPEC.yaml", yaml.safe_load)
+    state = read_or_empty(SOURCE / "CURRENT_STATE.json", json.loads)
+    decisions = read_or_empty(SOURCE / "DECISIONS.json", json.loads)
     log = read_jsonl(SOURCE / "LOG.jsonl")
 
     content = {}

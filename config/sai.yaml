@@ -1,10 +1,9 @@
 # Sai v0.1 core configuration
-# Project location: C:\Users\Wade_TPE\Documents\Sai
+# Project location: the checkout that holds this file; SAI_ROOT overrides it.
 
 project:
   name: Sai
   version: "0.1.0"
-  root: "C:/Users/Wade_TPE/Documents/Sai"
 
 paths:
   data: "data"

@@ -64,6 +64,21 @@ it('sends normal calls to the sandbox but launcher calls to the person runtime',
   expect(urls).toEqual(['http://127.0.0.1:9001/v1/status', `${PERSON}/v1/sandbox/status`])
 })
 
+it('accepts a same-origin base such as /api/ and strips the trailing slash', async () => {
+  vi.resetModules()
+  vi.stubEnv('VITE_SAI_API', '/api/')
+  try {
+    const mod = await import('./runtimeApi')
+    expect(mod.getRuntimeApiBase()).toBe('/api')
+    expect(mod.isRuntimeApiConfigured()).toBe(true)
+    await mod.runtimeStatus()
+    expect(urls).toEqual(['/api/v1/status'])
+  } finally {
+    vi.unstubAllEnvs()
+    vi.resetModules()
+  }
+})
+
 it('stays on the person runtime when storage blocks the switch', () => {
   vi.stubGlobal('localStorage', { setItem: () => { throw new Error('blocked') } })
   setSandboxPort(8788)

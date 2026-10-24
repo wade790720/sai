@@ -9,7 +9,7 @@ from sai.knowledge.loader import load_knowledge_bundle
 from sai.paths import get_sai_root
 
 ROOT = get_sai_root()
-BUNDLE = ROOT / "data" / "knowledge" / "examples" / "knowledge_universe_v01.yaml"
+BUNDLE = ROOT / "ui" / "fixtures" / "knowledge_universe_v01.yaml"
 LAYOUT = ROOT / "ui" / "config" / "knowledge-layout-v01.json"
 
 

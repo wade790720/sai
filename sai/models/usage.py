@@ -21,6 +21,7 @@ from pathlib import Path
 from typing import Any, Optional
 
 from sai.jsonl_store import append_jsonl_line, read_jsonl_safe
+from sai.vocabulary import DEFAULT_WORKSPACE_ID
 
 
 def default_path() -> Path:
@@ -115,18 +116,22 @@ def estimate_sai_tracked(
 class UsageLedger:
     """Append-only. `path=None` keeps it in memory."""
 
-    def __init__(self, path: Optional[Path] = None) -> None:
+    def __init__(self, path: Optional[Path] = None, *, workspace_id: str = DEFAULT_WORKSPACE_ID) -> None:
         self.path = path
+        self.workspace_id = workspace_id
         self._rows: list[dict[str, Any]] = []
         if path is not None:
             # Per-line decode: a torn multibyte tail must not fail the whole load.
             self._rows, _ = read_jsonl_safe(path)
+            for r in self._rows:  # rows written before stamping belong to the local Workspace; the file is not rewritten
+                r.setdefault("workspace_id", DEFAULT_WORKSPACE_ID)
 
     def record(self, provider: str, model: str, usage: Optional[dict[str, Any]]) -> None:
         inp, out, cached = normalize_usage(usage)
         total = normalize_total_tokens(usage)
         row: dict[str, Any] = {
             "at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+            "workspace_id": self.workspace_id,
             "provider": provider,
             "model": model,
             "input_tokens": inp,

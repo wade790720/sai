@@ -90,7 +90,7 @@ def test_saved_off_survives_restart_and_leaves_providers_alone(tmp_path: Path) -
     reloaded.update("openai", enabled=False)  # a provider write keeps the toggle
     assert rn.youtube_transcript_setting(ProviderSettingsStore(path), config={}) == (False, "settings")
     raw = json.loads(path.read_text(encoding="utf-8"))
-    assert set(raw) == {"providers", "read_now"}
+    assert set(raw) == {"workspace_id", "providers", "read_now"}  # workspace_id: SaaS readiness stamp
     with pytest.raises(ValueError):
         store.update_read_now(youtube_model_transcript="yes")  # type: ignore[arg-type]
 
