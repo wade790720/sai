@@ -1,11 +1,15 @@
 system:
   name: Sai
-  version: "0.11"
+  version: "0.12"
   type: Personal Cognitive Operating System
   project_root: "C:\\Users\\Wade_TPE\\Documents\\Sai"
   status: Active
   authority: Wade + Sai Architecture Review
   change_note: >
+    0.12 (2026-10-24, LIVING-002B / ADR-071, Owner-approved scope, client and
+    file types): Google Drive Source Connector — drive.file + Google Picker,
+    loopback OAuth with PKCE, refresh token in .env.local, read-only client;
+    a picked file stages and becomes Knowledge only on the person's Activate.
     0.11 (2026-10-24, SAI-V4-PRODUCTION / ADR-070, Owner-approved): Daily Sync
     plan items can be edited and added by the person; every item still needs a
     PROJECT or EXCERPT source that resolves in the caller's Workspace; `why` is
@@ -1083,8 +1087,46 @@ source_connectors:
         - sai notion status
         - sai notion import <page-url-or-id>
       cache: data/connectors/notion/<page_id>.md plus a small <page_id>.import.json sidecar
+    google_drive:
+      module: sai/connectors/gdrive/
+      source_task: LIVING-002B
+      decision: ADR-071
+      mode: READ_ONLY
+      scope: https://www.googleapis.com/auth/drive.file (only files the person picks in Google Picker)
+      authentication:
+        flow: Desktop OAuth client, authorization code + PKCE S256 + one-time state (10 min), loopback redirect
+        client: the Owner's own Google Cloud project — GOOGLE_DRIVE_CLIENT_ID / GOOGLE_DRIVE_CLIENT_SECRET in .env.local
+        picker: GOOGLE_DRIVE_API_KEY + GOOGLE_DRIVE_APP_ID (project number) in .env.local
+        storage: refresh token only, GOOGLE_DRIVE_REFRESH_TOKEN in .env.local; access token in memory
+        picker_token: the short-lived access token goes to the Sai UI origin only, for Google Picker
+        revoke: Google revoke endpoint, then local removal even if the revoke fails; invalid_grant also removes it
+      endpoints_allowed:
+        - GET /drive/v3/files/{id}
+        - GET /drive/v3/files/{id}/export
+      file_types:
+        application/vnd.google-apps.document: export text/markdown
+        application/pdf: text via pypdf, no OCR
+        text/plain: as is
+        text/markdown: as is
+        other: refused (unsupported_type)
+      max_bytes: 10485760
+      identity: provider GOOGLE_DRIVE + external_id (Drive file id); external_scope folder:<first parent>
+      reimport: same content hash -> UNCHANGED, nothing staged
+      ingestion: SourceEnvelope -> IngestionRequest -> K-003A -> STAGING; never activates
+      activation: the person presses Activate in Settings -> POST /v1/knowledge/{run_id}/activate
+      knowledge_growth: NONE at import (ADR-064)
+      http:
+        - GET /v1/connectors/gdrive/status
+        - POST /v1/connectors/gdrive/connect
+        - GET /v1/connectors/gdrive/callback
+        - POST /v1/connectors/gdrive/picker
+        - POST /v1/connectors/gdrive/import
+        - DELETE /v1/connectors/gdrive/connection
+      ui: V4 home Settings, Google Drive section
+      sandbox: every route refused (ADR-069)
+      cache: data/connectors/gdrive/<file_id>.md plus <file_id>.import.json
+      not_built: folder crawl, sync, webhooks, write-back, Sheets/Slides/Office, OCR
   deferred:
-    - GOOGLE_DRIVE
     - NOTEBOOKLM
     - YOUTUBE
     - WEB

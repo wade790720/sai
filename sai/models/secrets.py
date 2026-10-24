@@ -29,6 +29,9 @@ _SECRET_PATTERNS = [
     re.compile(r"sk-ant-[A-Za-z0-9_\-]{8,}"),
     re.compile(r"sk-proj-[A-Za-z0-9_\-]{8,}"),
     re.compile(r"gsk_[A-Za-z0-9_\-]{8,}"),
+    # Google OAuth access / refresh tokens (LIVING-002B).
+    re.compile(r"ya29\.[A-Za-z0-9_\-.]{8,}"),
+    re.compile(r"1//[A-Za-z0-9_\-]{8,}"),
 ]
 
 _REDACT_ENV_NAMES = (
@@ -41,6 +44,9 @@ _REDACT_ENV_NAMES = (
     "OPENROUTER_API_KEY",
     "DASHSCOPE_API_KEY",
     "QWEN_API_KEY",
+    "GOOGLE_DRIVE_CLIENT_SECRET",
+    "GOOGLE_DRIVE_REFRESH_TOKEN",
+    "GOOGLE_DRIVE_API_KEY",
 )
 
 
@@ -112,12 +118,19 @@ def upsert_env_local(env_name: str, value: str) -> Path:
         return _upsert_env_local(env_name, value)
 
 
-def _upsert_env_local(env_name: str, value: str) -> Path:
+def remove_env_local(env_name: str) -> Path:
+    """Drop KEY from project `.env.local` and the current process env (a revoked credential)."""
+    with _ENV_WRITE_LOCK:
+        return _upsert_env_local(env_name, None)
+
+
+def _upsert_env_local(env_name: str, value: Optional[str]) -> Path:
     if not env_name or not re.fullmatch(r"[A-Z][A-Z0-9_]*", env_name):
         raise ValueError("invalid env name")
-    value = (value or "").strip()
-    if not value:
-        raise ValueError("empty secret rejected")
+    if value is not None:
+        value = value.strip()
+        if not value:
+            raise ValueError("empty secret rejected")
 
     root = _project_root()
     path = root / ".env.local"
@@ -131,11 +144,12 @@ def _upsert_env_local(env_name: str, value: str) -> Path:
     for line in lines:
         stripped = line.strip()
         if stripped.startswith(key_eq) or stripped.startswith(f"export {key_eq}"):
-            new_lines.append(f"{env_name}={value}")
+            if value is not None:
+                new_lines.append(f"{env_name}={value}")
             replaced = True
         else:
             new_lines.append(line)
-    if not replaced:
+    if not replaced and value is not None:
         if new_lines and new_lines[-1].strip() != "":
             new_lines.append("")
         new_lines.append(f"{env_name}={value}")
@@ -153,7 +167,10 @@ def _upsert_env_local(env_name: str, value: str) -> Path:
     finally:
         tmp.unlink(missing_ok=True)
     # Process env wins for subsequent get_api_key in this process
-    os.environ[env_name] = value
+    if value is None:
+        os.environ.pop(env_name, None)
+    else:
+        os.environ[env_name] = value
     reset_dotenv_cache_for_tests()
     load_dotenv_once(force=True)
     return path
