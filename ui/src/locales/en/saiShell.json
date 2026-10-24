@@ -128,7 +128,8 @@
     "hintSend": "sends",
     "hintSearch": "Search",
     "hintHide": "hide",
-    "summon": "Ask Sai"
+    "summon": "Ask Sai",
+    "hintNewline": "newline"
   },
   "answer": {
     "label": "Sai's answer",

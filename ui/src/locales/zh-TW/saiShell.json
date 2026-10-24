@@ -128,7 +128,8 @@
     "hintSend": "送出",
     "hintSearch": "搜尋",
     "hintHide": "隱藏",
-    "summon": "問 Sai"
+    "summon": "問 Sai",
+    "hintNewline": "換行"
   },
   "answer": {
     "label": "Sai 的回答",

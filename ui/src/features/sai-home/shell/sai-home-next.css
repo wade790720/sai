@@ -53,13 +53,16 @@
 .sn-composer { position: absolute; z-index: 15; left: 50%; bottom: 24px; width: min(640px, calc(100vw - 140px)); transform: translate(-50%, 24px); opacity: 0; pointer-events: none; transition: opacity 200ms ease, transform 300ms var(--sn-ease); }
 .sn-composer.open { transform: translate(-50%, 0); opacity: 0.86; pointer-events: auto; }
 .sn-composer.open:hover, .sn-composer.open.focused { opacity: 1; }
-.sn-composer .c-box { display: flex; align-items: center; gap: 12px; background: rgba(10, 13, 18, 0.82); border: 1px solid rgba(255, 255, 255, 0.09); border-radius: 16px; padding: 10px 10px 10px 16px; backdrop-filter: blur(22px); box-shadow: 0 18px 50px -12px rgba(0, 0, 0, 0.7); }
+.sn-composer .c-box { display: flex; flex-direction: column; gap: 6px; background: rgba(10, 13, 18, 0.82); border: 1px solid rgba(255, 255, 255, 0.09); border-radius: 16px; padding: 10px 10px 10px 16px; backdrop-filter: blur(22px); box-shadow: 0 18px 50px -12px rgba(0, 0, 0, 0.7); }
 .sn-composer.focused .c-box { border-color: rgba(232, 194, 106, 0.4); box-shadow: 0 18px 60px -12px rgba(0, 0, 0, 0.8), 0 0 0 4px rgba(232, 194, 106, 0.07); }
 .sn-composer .c-orb { width: 12px; height: 12px; border-radius: 50%; flex: none; background: radial-gradient(circle at 35% 35%, #e3ddff, #7b6cff 60%, #2a2460); box-shadow: 0 0 10px rgba(155, 140, 255, 0.5); }
 .sn-composer .c-orb.busy { animation: sn-blink 0.8s ease-in-out infinite; }
 @keyframes sn-blink { 50% { opacity: 0.3; } }
-.sn-composer input { all: unset; flex: 1; min-width: 0; font-size: 15px; color: #fff; }
-.sn-composer input::placeholder { color: var(--sn-ink-3); }
+.sn-composer .c-row { display: flex; align-items: flex-start; gap: 12px; }
+.sn-composer .c-orb { margin-top: 5px; }
+.sn-composer textarea { all: unset; flex: 1; min-width: 0; font-size: 15px; line-height: 22px; color: #fff; resize: none; white-space: pre-wrap; overflow-wrap: anywhere; scrollbar-width: thin; scrollbar-color: rgba(255, 255, 255, 0.1) transparent; }
+.sn-composer textarea::placeholder { color: var(--sn-ink-3); }
+.sn-composer .c-tools { display: flex; justify-content: flex-end; align-items: center; gap: 8px; }
 .sn-composer .c-send { all: unset; cursor: pointer; width: 32px; height: 32px; border-radius: 10px; display: grid; place-items: center; background: #e6eaec; color: #05070a; font-weight: 600; flex: none; }
 .sn-composer .c-send:disabled { background: rgba(255, 255, 255, 0.08); color: rgba(255, 255, 255, 0.3); cursor: default; }
 .sn-composer .c-foot { text-align: center; font-size: 10.5px; color: rgba(230, 234, 236, 0.3); margin-top: 8px; }
