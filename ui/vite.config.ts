@@ -57,6 +57,25 @@ function realDataDirs(): string[] {
   return roots.map((r) => canonical(path.join(r, 'data')))
 }
 
+/** `/api` when VITE_SAI_API is a same-origin path, else null. */
+function sameOriginPrefix(api: string | undefined): string | null {
+  const v = api?.trim().replace(/\/$/, '') ?? ''
+  return v.startsWith('/') ? v : null
+}
+
+/**
+ * Dev-only `/api` → runtime proxy, and only when a runtime is named
+ * (SAI_RUNTIME_PORT) or the autostart policy already allows one. Any other
+ * vite with a same-origin VITE_SAI_API proxies nothing (TEST-ISOLATION-002).
+ * changeOrigin makes the runtime see a loopback Host (SEC-HTTP-HOST-001).
+ */
+function apiProxy(env: NodeJS.ProcessEnv, api: string | undefined, policy: Autostart) {
+  const prefix = sameOriginPrefix(api)
+  const port = Number(env.SAI_RUNTIME_PORT) || (policy.mode === 'off' ? 0 : policy.port)
+  if (!prefix || !port) return undefined
+  return { [prefix]: { target: `http://127.0.0.1:${port}`, changeOrigin: true, rewrite: (p: string) => p.slice(prefix.length) } }
+}
+
 type Autostart =
   | { mode: 'off'; reason: string; port: number }
   | { mode: 'real' | 'isolated'; root: string; port: number }
@@ -79,7 +98,11 @@ type Autostart =
 function autostartPolicy(env: NodeJS.ProcessEnv, api: string | undefined): Autostart {
   let apiPort: number | null = null
   let apiLocal = false
-  if (api?.trim()) {
+  if (sameOriginPrefix(api)) {
+    // The dev proxy forwards `/api` to a loopback runtime: SAI_RUNTIME_PORT, else the real one.
+    apiLocal = true
+    apiPort = Number(env.SAI_RUNTIME_PORT) || REAL_PORT
+  } else if (api?.trim()) {
     try {
       const u = new URL(api.trim())
       apiLocal = ['localhost', '127.0.0.1', '[::1]'].includes(u.hostname)
@@ -264,16 +287,17 @@ function saiAutoStartPlugin(policy: Autostart): Plugin {
   }
 }
 
-export default defineConfig(({ mode }) => ({
-  plugins: [
-    react(),
-    tailwindcss(),
-    saiAutoStartPlugin(autostartPolicy(process.env, loadEnv(mode, __dirname, 'VITE_').VITE_SAI_API)),
-  ],
-  server: {
-    port: 5173,
-    // RUNTIME-RESTORE-001: the runtime's CORS allows only :5173. Falling back
-    // to another port would load the UI but fail every API call, so stop instead.
-    strictPort: true,
-  },
-}))
+export default defineConfig(({ mode }) => {
+  const api = loadEnv(mode, __dirname, 'VITE_').VITE_SAI_API
+  const policy = autostartPolicy(process.env, api)
+  return {
+    plugins: [react(), tailwindcss(), saiAutoStartPlugin(policy)],
+    server: {
+      port: 5173,
+      // RUNTIME-RESTORE-001: the runtime's CORS allows only :5173. Falling back
+      // to another port would load the UI but fail every API call, so stop instead.
+      strictPort: true,
+      proxy: apiProxy(process.env, api, policy),
+    },
+  }
+})
