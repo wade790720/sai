@@ -48,7 +48,10 @@
     "needsSearch": "請先打開網路搜尋。",
     "autoPaused": "已開啟，但暫停中：目前無法網路搜尋。",
     "video": "影片頁",
-    "videoLead": "在 Sai 裡打開影片時，會連到 YouTube（youtube-nocookie.com）播放。YouTube 會知道影片被播放，Sai 不會送出其他資料。"
+    "videoLead": "在 Sai 裡打開影片時，會連到 YouTube（youtube-nocookie.com）播放。YouTube 會知道影片被播放，Sai 不會送出其他資料。",
+    "reflex": "Reflex 旁路比對（Jev）",
+    "reflexLead": "開啟後，Sai 會把你的訊息和研究時的主張與引文送到 TypeSafe 的 Jev，讓它在旁邊做同樣的判斷，只記錄比對結果。它不會改變 Sai 的回答。本機只存雜湊值，不存原文。",
+    "reflexNoKey": "這台電腦沒有設定 TYPESAFE_API_KEY。"
   },
   "settings": {
     "title": "設定",

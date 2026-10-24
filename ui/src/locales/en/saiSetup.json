@@ -48,7 +48,10 @@
     "needsSearch": "Turn on web search first.",
     "autoPaused": "On, but paused: web search is not available now.",
     "video": "Video page",
-    "videoLead": "Opening a video in Sai connects to YouTube (youtube-nocookie.com) to play it. YouTube sees that the video is played. Nothing else from Sai is sent."
+    "videoLead": "Opening a video in Sai connects to YouTube (youtube-nocookie.com) to play it. YouTube sees that the video is played. Nothing else from Sai is sent.",
+    "reflex": "Reflex shadow check (Jev)",
+    "reflexLead": "When on, Sai sends your message, and the claims and quotes from research, to TypeSafe's Jev. Jev makes the same decision on the side and only the comparison is logged. It never changes Sai's answer. Only a hash is kept on this computer, never the text.",
+    "reflexNoKey": "No TYPESAFE_API_KEY is set on this computer."
   },
   "settings": {
     "title": "Settings",

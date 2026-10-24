@@ -51,12 +51,15 @@ class ProviderSettingsStore:
         self._read_now: dict[str, Any] = {}
         # LIVING-004C: which Workspaces may use web search (off unless set).
         self._research_search: dict[str, Any] = {}
+        # ADR-071: Reflex shadow switch (off unless set; the key stays in the environment).
+        self._reflex: dict[str, Any] = {}
         if path is not None and path.is_file():
             try:
                 raw = json.loads(path.read_text(encoding="utf-8"))
                 self._data = {k: dict(v) for k, v in (raw.get("providers") or {}).items()}
                 self._read_now = dict(raw.get("read_now") or {})
                 self._research_search = dict(raw.get("research_search") or {})
+                self._reflex = dict(raw.get("reflex") or {})
                 # RUNTIME-SETTINGS-GROQ-001: "llama4" became "groq". Only the
                 # on/off choice carries over — its model was the retired one.
                 old = self._data.pop("llama4", None)
@@ -78,6 +81,8 @@ class ProviderSettingsStore:
                 body["read_now"] = self._read_now
             if self._research_search:
                 body["research_search"] = self._research_search
+            if self._reflex:
+                body["reflex"] = self._reflex
             text = json.dumps(body, indent=2)
             fd, tmp = tempfile.mkstemp(dir=self.path.parent, prefix=self.path.name + ".", suffix=".tmp")
             try:
@@ -113,6 +118,16 @@ class ProviderSettingsStore:
         self._read_now["youtube_model_transcript"] = youtube_model_transcript
         self._persist()
         return dict(self._read_now)
+
+    def get_reflex(self) -> dict[str, Any]:
+        return dict(self._reflex)
+
+    def update_reflex(self, *, jev_shadow: bool) -> dict[str, Any]:
+        if not isinstance(jev_shadow, bool):
+            raise ValueError("jev_shadow must be true or false")
+        self._reflex["jev_shadow"] = jev_shadow
+        self._persist()
+        return dict(self._reflex)
 
     def research_search_allowed(self, workspace_id: str) -> bool:
         return (self._research_search.get("workspaces") or {}).get(workspace_id) is True
