@@ -8,8 +8,8 @@ from typing import Any
 
 import yaml
 
-# Default project root (v0.1 fixed location)
-DEFAULT_SAI_ROOT = Path(r"C:\Users\Wade_TPE\Documents\Sai")
+# The checkout that holds this package (parent of sai/). SAI_ROOT overrides it.
+DEFAULT_SAI_ROOT = Path(__file__).resolve().parent.parent
 
 
 def get_sai_root() -> Path:
@@ -17,10 +17,6 @@ def get_sai_root() -> Path:
     env = os.environ.get("SAI_ROOT")
     if env:
         return Path(env).expanduser().resolve()
-    # Prefer package-relative root (parent of sai/)
-    package_root = Path(__file__).resolve().parent.parent
-    if (package_root / "config" / "sai.yaml").exists():
-        return package_root
     return DEFAULT_SAI_ROOT
 
 
@@ -43,8 +39,8 @@ def _inside(target: str, root: str) -> bool:
 def real_data_dirs() -> list[str]:
     """The person's real Sai data: this checkout, the default root, a root the
     parent process vouches for (SAI_REAL_ROOT), and a SAI_ROOT from .env files."""
-    package_root = Path(__file__).resolve().parent.parent
-    roots = {package_root, DEFAULT_SAI_ROOT}
+    package_root = DEFAULT_SAI_ROOT
+    roots = {package_root}
     if os.environ.get("SAI_REAL_ROOT"):
         roots.add(Path(os.environ["SAI_REAL_ROOT"]))
     try:
