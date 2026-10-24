@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest'
-import { answerShown, canContinue, lastTurn } from './answerTurn'
+import { answerShown, canContinue, lastTurn, recentMessages } from './answerTurn'
 
 const m = (id: string, role: string) => ({ id, role })
 
@@ -8,6 +8,12 @@ it('shows the last question and only a reply that came after it', () => {
   expect(lastTurn([m('q1', 'USER')])).toEqual({ question: m('q1', 'USER'), answer: null })
   expect(lastTurn([m('q1', 'USER'), m('a1', 'ASSISTANT'), m('q2', 'USER')])).toEqual({ question: m('q2', 'USER'), answer: null })
   expect(lastTurn([m('q1', 'USER'), m('a1', 'ASSISTANT'), m('q2', 'USER'), m('a2', 'ASSISTANT')])).toEqual({ question: m('q2', 'USER'), answer: m('a2', 'ASSISTANT') })
+})
+
+it('shows the whole thread in the card, newest last, at most 12 messages', () => {
+  const thread = Array.from({ length: 15 }, (_, i) => m(`m${i}`, i % 2 ? 'ASSISTANT' : 'USER'))
+  expect(recentMessages(thread).map((x) => x.id)).toEqual(thread.slice(3).map((x) => x.id))
+  expect(recentMessages(thread.slice(0, 3))).toEqual(thread.slice(0, 3))
 })
 
 it('shows the card, and hides the center composer, only once its thread has a turn', () => {

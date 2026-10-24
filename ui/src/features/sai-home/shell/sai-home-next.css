@@ -260,7 +260,8 @@
 .sn-answer .a-close { all: unset; cursor: pointer; color: rgba(255, 255, 255, 0.4); font-size: 18px; line-height: 1; padding: 0 4px; }
 .sn-answer .a-body { flex: 1; min-height: 0; overflow: auto; display: flex; flex-direction: column; gap: 12px; margin-top: 10px; scrollbar-width: thin; scrollbar-color: rgba(255, 255, 255, 0.1) transparent; }
 .sn-answer .sn-chat-turn { display: flex; flex-direction: column; gap: 6px; }
-.sn-answer .a-head .a-acts { flex: none; display: flex; gap: 2px; }
+.sn-answer .a-open { all: unset; cursor: pointer; align-self: flex-start; margin-top: 8px; font-size: 12px; color: rgba(227, 232, 235, 0.65); }
+.sn-answer .a-open:hover { color: #fff; }
 .sn-answer .a-close:hover { color: #fff; }
 /* The card's own input: the same gold focus border as the center composer, no second dashed outline. */
 .sn-answer .a-foot { display: flex; align-items: flex-end; gap: 8px; margin-top: 10px; padding: 8px 8px 8px 12px; border-radius: 12px; border: 1px solid rgba(255, 255, 255, 0.09); background: rgba(10, 13, 18, 0.6); }

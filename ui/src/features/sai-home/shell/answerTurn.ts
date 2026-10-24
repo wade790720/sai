@@ -7,6 +7,10 @@ export function lastTurn<M extends { role: string }>(messages: M[]): { question:
   return { question: messages[q], answer: after.length ? after[after.length - 1] : null }
 }
 
+/** The answer card shows the thread, newest last, capped so a long thread stays light; Chat has the rest. */
+export const PANEL_MESSAGES = 12
+export const recentMessages = <M,>(messages: M[]): M[] => messages.slice(-PANEL_MESSAGES)
+
 /** The card shows only once its thread has a question or a reply in progress; until then the center composer stays. */
 export function answerShown(open: boolean, messages: { role: string }[], reasoning: boolean): boolean {
   return open && (reasoning || lastTurn(messages).question !== null)
