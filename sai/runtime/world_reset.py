@@ -591,8 +591,6 @@ class PersonalWorldResetService:
                     try:
                         for key, live_path in paths.items():
                             captured_path = snap_dir / f"{key}.jsonl"
-                            if not captured_path.exists() and not live_path.exists():
-                                continue  # absent then and now: restore creates no empty file
                             text = ""
                             if captured_path.exists():  # an unreadable snapshot raises, never restores as empty
                                 with captured_path.open(encoding="utf-8", newline="") as f:
