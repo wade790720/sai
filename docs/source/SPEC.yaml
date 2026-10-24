@@ -2702,3 +2702,10 @@ answer_then_relate:
   ui: "Two layers under an answer: the answer, then 跟你有關（N） with citations and why; a WORLD answer without the second layer shows 跟我有關嗎; an empty result says 這題沒有用到你的資料。"
   flag: "runtime.answer_then_relate in config/sai.yaml, default ON; false = the earlier flow (every turn gets all recalled context)."
   retrieval_baseline: "tests/eval_retrieval_baseline.json (31 queries) and its sha256 prove retrieval is unchanged."
+
+# TEST-DATA-CLEANUP-001 - test and demo data cleanup tool (V4 wave 4, merge 55cd3cd; --members 9921ad6, merge 476895d)
+test_data_cleanup:
+  status: implemented
+  source_task: TEST-DATA-CLEANUP-001
+  tool: "scripts/cleanup_test_data.py --preview (read-only, writes nothing under the data root) / --apply --from-preview FILE --groups g1,g2 --confirm CLEANUP (snapshot first, then append-only archive through each store's retire path) / --restore SNAPSHOT_ID (replaces the five files whole). A real root needs --allow-real-root; apply and restore refuse while the runtime listens on :8787."
+  members: "--members id1,id2 (comma-separated item ids) archives only those items. It requires --groups, and every id must be a member of the named groups in that preview; an empty list, a duplicate id or an id outside the groups is refused. Every refusal comes before the snapshot, so a refusal writes nothing. The apply output lists `archived_ids`."

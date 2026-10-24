@@ -1197,7 +1197,7 @@
     "Live events for knowledge growth and source imports - the board shows the conversation flow only; growth flashes once when a pass completes (MAP-3D-001)"
   ],
   "next_priorities": [
-    "Owner decision on cleaning the 10/24 Simplified-Chinese ingest batch (TEST-DATA-CLEANUP-001 preview groups; apply only under the Owner's authorization, runtime stopped).",
+    "DONE 2026-10-25: the Owner decided to clean the 10/24 Simplified-Chinese ingest batch; both real-data applies are complete (g4 11 knowledge candidates, snapshot reset_20261024T222037Z_8c0b9c23; g12 --members 5 domain signals, snapshot reset_20261024T222751Z_0042d965). Restore only with the runtime stopped; see LOG TEST-DATA-CLEANUP-001-APPLY.",
     "TEST-TIMING-FLAKY-001: tests/test_living_004b1_security.py::test_late_model_result_changes_nothing[answer] and tests/test_runtime_chat_001_2.py::test_one_megabyte_of_inline_spans_does_not_fail fail on timing (also on the baseline).",
     "v1.5 installer prerequisites (details not recorded).",
     "Owner acceptance with real data: SELF-DOCUMENT-001, PROPOSAL-ZH-TW-001, DAILY-RECALL-001, TEST-DATA-CLEANUP-001, RUNTIME-ANSWER-THEN-RELATE-001 (Notion Review; Done waits for it). V4 wave 4 merged at 55cd3cd; the earlier wave 4 items 'L3 recall trigger' and 'weekly review': status not recorded.",
@@ -1346,7 +1346,8 @@
     "daily_recall": "The evening review asks about one highlight not recalled for 14 days (GET/POST /v1/daily/{date}/recall, tz_offset_minutes); USED / NOT_USED count as recalled, USED also as used in a decision; NOT_NEEDED deletes the highlight (tombstone)",
     "test_data_cleanup": "scripts/cleanup_test_data.py --preview / --apply / --restore; preview is read-only; apply snapshots first and archives append-only; apply and restore refuse while :8787 listens; archived Domain Signals leave formation",
     "tests": "A related 182 passed, full 2927 passed / 1 skipped; B related 84 passed, full 2920 passed / 12 skipped / 0 failed; C cleanup 14 passed, full 2939 passed / 1 skipped / 0 failed. after merge ac7e21d (architect): related pytest 181 passed; vitest 145/145; vite build passes",
-    "open": "Owner decision on cleaning the 10/24 Simplified-Chinese ingest batch; real-root preview result not recorded; Profile does not read metadata.recall yet"
+    "open": "Profile does not read metadata.recall yet",
+    "real_data_apply": "--members added (9921ad6, merge 476895d). Real-root preview 2026-10-25: data/ unchanged, no ADR-069 demo data. Applies under the Owner's authorization: g4 (11 knowledge candidates, snapshot reset_20261024T222037Z_8c0b9c23); g12 --members (5 domain signals, snapshot reset_20261024T222751Z_0042d965)"
   },
   "answer_then_relate": {
     "task": "RUNTIME-ANSWER-THEN-RELATE-001 answer first, then relate",
