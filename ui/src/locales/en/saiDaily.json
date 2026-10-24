@@ -149,5 +149,25 @@
     "needSource": "Pick a source. Every item needs one.",
     "save": "Add",
     "cancel": "Cancel"
+  },
+  "recall": {
+    "label": "Recall one highlight",
+    "question": "On {{date}} you highlighted: “{{quote}}” ({{source}}). Did you use it later?",
+    "answer": {
+      "USED": "I used it",
+      "NOT_USED": "Not used",
+      "NOT_NEEDED": "Don't need it, delete"
+    },
+    "thanks": {
+      "USED": "Noted: it helped you decide.",
+      "NOT_USED": "Noted.",
+      "NOT_NEEDED": "Highlight deleted."
+    },
+    "source": {
+      "chat": "a conversation",
+      "video": "a video",
+      "web": "a web page"
+    },
+    "deleteNote": "“Don't need it, delete” deletes this highlight. It is not archived."
   }
 }

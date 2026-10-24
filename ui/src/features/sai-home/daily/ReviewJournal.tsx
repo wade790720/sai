@@ -1,6 +1,46 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
 import { useTranslation } from 'react-i18next'
+import { runtimeDailyRecall, type DailyRecall, type DailyRecallAnswer } from '../../../lib/runtimeApi'
 import { useDaily } from './DailyStore'
+
+const ANSWERS: DailyRecallAnswer[] = ['USED', 'NOT_USED', 'NOT_NEEDED']
+const clip = (s: string, n = 80) => (s.length <= n ? s : `${s.slice(0, n - 1)}…`)
+
+/**
+ * DAILY-RECALL-001: one old highlight and one question, above the review form.
+ * The runtime picks it (no model call); a day already answered shows nothing.
+ */
+function RecallCard() {
+  const { t } = useTranslation('saiDaily')
+  const { today, answerRecall } = useDaily()
+  const [recall, setRecall] = useState<DailyRecall | null>(null)
+  const [answered, setAnswered] = useState<DailyRecallAnswer | null>(null)
+  const [busy, setBusy] = useState(false)
+  useEffect(() => {
+    let live = true
+    runtimeDailyRecall(today).then((r) => { if (live) setRecall(r) }, () => undefined)
+    return () => { live = false }
+  }, [today])
+  if (answered) return <p className="sn-d-recall done" role="status">{t(`recall.thanks.${answered}`)}</p>
+  if (!recall) return null
+  const at = new Date(recall.created_at)
+  const source = recall.source.label || t(`recall.source.${recall.source.kind}`, { defaultValue: t('recall.source.chat') })
+  const answer = async (a: DailyRecallAnswer) => {
+    setBusy(true)
+    const ok = await answerRecall(recall.recall_id, a)
+    setBusy(false)
+    if (ok) setAnswered(a)
+  }
+  return (
+    <div className="sn-d-recall" role="group" aria-label={t('recall.label')}>
+      <p>{t('recall.question', { date: `${at.getMonth() + 1}/${at.getDate()}`, quote: clip(recall.quote), source })}</p>
+      <div className="sn-d-recall-actions">
+        {ANSWERS.map((a) => <button key={a} type="button" disabled={busy} onClick={() => void answer(a)}>{t(`recall.answer.${a}`)}</button>)}
+      </div>
+      <small>{t('recall.deleteNote')}</small>
+    </div>
+  )
+}
 
 /**
  * The evening review (modal). Done and deferred come from today's plan; the
@@ -64,6 +104,7 @@ export function ReviewJournal() {
     <div className="sn-d-modal" onKeyDown={onKeyDown}>
       <div ref={dialog} className="sn-d-journal" role="dialog" aria-modal="true" aria-label={t('journal.title')}>
         <div className="sn-d-j-head"><span className="moon" aria-hidden />{t('journal.title')}<button type="button" onClick={close} aria-label={t('journal.close')}>×</button></div>
+        <RecallCard />
         <h2>{t('journal.heading')}</h2>
         <div className="sn-d-j-sec"><span>{t('journal.done')}</span>
           {done.length ? <ul>{done.map((x) => <li key={x}>✓ {x}</li>)}</ul> : <p className="muted">{t('journal.doneEmpty')}</p>}

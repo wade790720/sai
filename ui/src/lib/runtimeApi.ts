@@ -1489,7 +1489,17 @@ export type DailyReview = {
   learned: string
   energy: number
   outcome_id: string | null
+  /** DAILY-RECALL-001: that day's recall answer, once given. */
+  metadata?: { recall?: { recall_id: string; answer: DailyRecallAnswer } }
   revision: number
+}
+export type DailyRecallAnswer = 'USED' | 'NOT_USED' | 'NOT_NEEDED'
+export type DailyRecall = {
+  recall_id: string
+  quote: string
+  note: string
+  created_at: string
+  source: { kind: 'chat' | 'video' | 'web'; label: string | null }
 }
 export type DailyReviewInput = Pick<DailyReview, 'done' | 'deferred' | 'blocked' | 'learned' | 'energy'> & { expected_revision?: number }
 export type ActivityDay = { date: string; captures: number; plan_confirmed: boolean; reviewed: boolean; rest: boolean }
@@ -1551,6 +1561,21 @@ export async function runtimeSaveDailyReview(date: string, body: DailyReviewInpu
 export async function runtimeDailyReviews(limit = 30): Promise<DailyReview[]> {
   const data = await fetchJson<{ ok: boolean; reviews: DailyReview[] }>(`/v1/daily/reviews?limit=${limit}`)
   return data.reviews || []
+}
+
+/** DAILY-RECALL-001: the one old highlight the evening review asks about, or null. */
+export async function runtimeDailyRecall(date: string): Promise<DailyRecall | null> {
+  // The 14-day rule compares the person's local dates.
+  const data = await fetchJson<{ ok: boolean; recall: DailyRecall | null }>(`${dayPath(date)}/recall?tz_offset_minutes=${-new Date().getTimezoneOffset()}`)
+  return data.recall
+}
+
+export async function runtimeAnswerDailyRecall(date: string, recallId: string, answer: DailyRecallAnswer): Promise<DailyReview | null> {
+  const data = await fetchJson<{ ok: boolean; review: DailyReview | null }>(`${dayPath(date)}/recall`, {
+    method: 'POST',
+    body: JSON.stringify({ answer, recall_id: recallId, tz_offset_minutes: -new Date().getTimezoneOffset() }),
+  })
+  return data.review
 }
 
 /** Oldest first, ending today in the person's local time. */
