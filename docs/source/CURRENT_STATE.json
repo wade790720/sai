@@ -1258,10 +1258,10 @@
   },
   "gdrive_connector": {
     "task": "LIVING-002B Google Drive Source Connector (ADR-071)",
-    "status": "IMPLEMENTED + ENGINEERING VERIFIED with a fake Drive client and mocked OAuth; NOT tried against the real Google API; NOT merged; OWNER ACCEPTANCE PENDING",
+    "status": "IMPLEMENTED + ENGINEERING VERIFIED (fake Drive client) + OWNER REAL-GOOGLE RUN 2026-10-24 (connect, Picker, PDF import, Activate); NOT merged; OWNER ACCEPTANCE PENDING",
     "module": "sai/connectors/gdrive/",
     "ui": "Settings > Google Drive (ui/src/features/sai-home/settings/GoogleDriveSource.tsx)",
     "tests": "tests/test_gdrive_connector.py",
-    "owner_setup_needed": "Desktop OAuth client + Picker API key in the Owner's Google Cloud project; GOOGLE_DRIVE_CLIENT_ID, GOOGLE_DRIVE_CLIENT_SECRET, GOOGLE_DRIVE_API_KEY, GOOGLE_DRIVE_APP_ID in .env.local"
+    "owner_real_run": "2026-10-24: own GCP project, consent screen in Testing with the Owner as test user (403 access_denied before that), drive.file granted, one PDF picked -> staged -> activated as Knowledge. Refresh token expires after 7 days while Testing."
   }
 }
