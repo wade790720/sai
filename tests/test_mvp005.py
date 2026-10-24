@@ -290,8 +290,10 @@ def test_duplicate_proposal_suppression_and_evidence_merge(tmp_path: Path):
     proposals = core.list_proposals(status="PROPOSED")
     assert len(proposals) == 1
     assert set(proposals[0]["source_run_ids"]) == {r1, r2, r3}
-    assert review_id_1 in proposals[0]["metadata"]["review_ids"]
-    assert result2["review"]["id"] in proposals[0]["metadata"]["review_ids"]
+    # review_ids is internal metadata (PROPOSAL-ZH-TW-001 allow-list): read it from the store
+    stored = core.proposals.get(proposals[0]["id"]).metadata
+    assert review_id_1 in stored["review_ids"]
+    assert result2["review"]["id"] in stored["review_ids"]
 
 
 def test_evidence_refs_preserved_on_proposal(tmp_path: Path):

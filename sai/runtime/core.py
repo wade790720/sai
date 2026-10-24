@@ -2929,22 +2929,105 @@ class SaiCore:
         from datetime import datetime as _dt, timedelta as _td, timezone as _tz
 
         active = {e.id: e for e in self.excerpts.list(workspace_id=self.workspace_id, limit=1_000_000)}
-        recalled: set[str] = set()
+        recalled, decided = self._highlight_recalls(active.keys())
+        cutoff = (_dt.now(_tz.utc) - _td(days=60)).isoformat(timespec="seconds")
+        stale = [e for i, e in active.items() if i not in recalled and e.created_at < cutoff]
+        return {"recalled": len(recalled), "used_in_decision": len(decided), "not_recalled_60d": len(stale)}
+
+    def _highlight_recalls(self, active: Any, offset_minutes: int = 0) -> tuple[dict[str, str], set[str]]:
+        """The north-star fields: {highlight id -> last LOCAL date (YYYY-MM-DD, `offset_minutes` =
+        local minus UTC) it was recalled}
+        and the ids used in a decision. Recalled = in an answer's excerpts_used (M6b) or
+        answered USED / NOT_USED in an evening review (DAILY-RECALL-001); used in a decision =
+        recalled in a run whose latest outcome is ACCEPTED, or answered USED."""
+        last: dict[str, str] = {}
         decided: set[str] = set()
+
+        def seen(i: str, day: str) -> None:
+            last[i] = max(last.get(i, ""), day)
+
         for m in self.conversations.all_messages(self.workspace_id):
             if str(m.role).upper() != MessageRole.ASSISTANT.value:
                 continue
             ids = {u.get("excerpt_id") for u in (m.metadata or {}).get("excerpts_used") or []
-                   if isinstance(u, dict)} & active.keys()
+                   if isinstance(u, dict)} & set(active)
             if not ids:
                 continue
-            recalled |= ids
+            at = daily_mod.local_date(str(m.created_at), offset_minutes)
+            for i in ids:
+                seen(i, at.isoformat() if at else "")
             latest = self.outcomes.get_latest_for_run(m.run_id, workspace_id=self.workspace_id) if m.run_id else None
             if latest is not None and latest.outcome_type == "ACCEPTED":
                 decided |= ids
-        cutoff = (_dt.now(_tz.utc) - _td(days=60)).isoformat(timespec="seconds")
-        stale = [e for i, e in active.items() if i not in recalled and e.created_at < cutoff]
-        return {"recalled": len(recalled), "used_in_decision": len(decided), "not_recalled_60d": len(stale)}
+        for r in self.daily.list_recalls(self.workspace_id):
+            if r["recall_id"] in active and r["answer"] in daily_mod.RECALLED_ANSWERS:
+                seen(r["recall_id"], r["date"])
+                if r["answer"] == "USED":
+                    decided.add(r["recall_id"])
+        return last, decided
+
+    def _recall_candidate(self, day: str, offset_minutes: int) -> Any:
+        highlights = self.excerpts.list(workspace_id=self.workspace_id, limit=1_000_000)
+        last, _ = self._highlight_recalls({e.id for e in highlights}, offset_minutes)
+        plan = self.daily.get_plan(self.workspace_id, day)
+        items = plan.items if plan else []
+        refs = {i["source"].get("ref") for i in items if i["source"].get("kind") == "EXCERPT"}
+        # The word-overlap link only reaches today's plan items and projects active in the last 30 days.
+        projects = daily_mod.active_projects(self._daily_projects(), now=_utcnow(), limit=10_000)
+        texts = [i["text"] for i in items] + [f"{p.title} {p.content}" for p in projects]
+        return daily_mod.pick_recall(highlights, day=daily_mod.parse_date(day), last_recalled=last,
+                                     plan_refs=refs, link_texts=texts, offset_minutes=offset_minutes)
+
+    @staticmethod
+    def _tz_offset(value: Any) -> int:
+        if value is None:
+            return 0
+        if not (isinstance(value, int) and not isinstance(value, bool) and -840 <= value <= 840):
+            raise daily_mod.DailyError("invalid_tz_offset")
+        return value
+
+    def daily_recall(self, day: str, offset_minutes: Any = 0) -> dict[str, Any]:
+        """DAILY-RECALL-001: that day's one highlight to ask about, or null once the day was answered.
+        `day` and every date compared with it are the person's local dates."""
+        daily_mod.parse_date(day)
+        offset_minutes = self._tz_offset(offset_minutes)
+        if self.daily.get_recall(self.workspace_id, day) is not None:
+            return {"recall": None}
+        exc = self._recall_candidate(day, offset_minutes)
+        if exc is None:
+            return {"recall": None}
+        a = exc.anchor
+        if a.get("kind") == "web":
+            from urllib.parse import urlsplit
+
+            label = a.get("title") or urlsplit(str(a.get("url") or "")).hostname
+        elif a.get("kind") == "chat":
+            thread = self._visible_thread(str(a.get("thread_id")))
+            label = thread.title if thread is not None else None
+        else:
+            label = None
+        return {"recall": {"recall_id": exc.id, "quote": exc.quote, "note": exc.note, "created_at": exc.created_at,
+                           "source": {"kind": a.get("kind"), "label": label or None}}}
+
+    def answer_daily_recall(self, day: str, data: dict[str, Any]) -> dict[str, Any]:
+        """DAILY-RECALL-001: USED / NOT_USED / NOT_NEEDED. NOT_NEEDED deletes the highlight first
+        (the existing tombstone; no archived state), so a failed delete records nothing and can be retried."""
+        daily_mod.parse_date(day)
+        offset_minutes = self._tz_offset(data.get("tz_offset_minutes"))
+        answer = data.get("answer")
+        if answer not in daily_mod.RECALL_ANSWERS:
+            raise daily_mod.DailyError("invalid_answer")
+        if self.daily.get_recall(self.workspace_id, day) is not None:
+            raise daily_mod.DailyError("recall_already_answered", 409)
+        exc = self._recall_candidate(day, offset_minutes)
+        if exc is None:
+            raise daily_mod.DailyError("no_recall", 404)
+        if data.get("recall_id") not in (None, exc.id):
+            raise daily_mod.DailyError("recall_changed", 409)
+        if answer == "NOT_NEEDED":
+            self.excerpts.delete(exc.id, workspace_id=self.workspace_id, expected_revision=exc.revision)
+        review = self.daily.save_recall(self.workspace_id, day, exc.id, answer)
+        return {"recall": {"recall_id": exc.id, "answer": answer}, "review": review.to_dict() if review else None}
 
     # --- SAI-V4-PRODUCTION-M6b: Skills (ADR-068) ---------------------------
 
@@ -3096,7 +3179,7 @@ class SaiCore:
         )
         return {
             "review": review.to_safe_dict(),
-            "proposal": proposal.to_safe_dict() if proposal else None,
+            "proposal": _proposal_view(proposal) if proposal else None,
         }
 
     def get_review(self, review_id: str) -> Optional[dict[str, Any]]:
@@ -3108,11 +3191,11 @@ class SaiCore:
             records = self.proposals.list_by_status(str(status).upper(), workspace_id=self.workspace_id, limit=limit)
         else:
             records = self.proposals.list_recent(limit, workspace_id=self.workspace_id)
-        return [p.to_safe_dict() for p in records]
+        return [_proposal_view(p) for p in records]
 
     def get_proposal(self, proposal_id: str) -> Optional[dict[str, Any]]:
         record = self.proposals.get(proposal_id)
-        return record.to_safe_dict() if record and record.workspace_id == self.workspace_id else None
+        return _proposal_view(record) if record and record.workspace_id == self.workspace_id else None
 
     def update_proposal_status(self, proposal_id: str, status: str) -> dict[str, Any]:
         """MVP-005 §14/§15 — the only allowed transition (APPROVED/REJECTED).
@@ -3123,7 +3206,14 @@ class SaiCore:
             raise KeyError(proposal_id)
         self._assert_record_owned(existing, kind=f"proposal {proposal_id}")
         record = self_review.approve_or_reject_proposal(self.proposals, proposal_id, status)
-        return record.to_safe_dict()
+        return _proposal_view(record)
+
+
+def _proposal_view(record: Any) -> dict[str, Any]:
+    """PROPOSAL-ZH-TW-001: the allow-listed sentence data only; every other metadata key stays inside."""
+    out = record.to_safe_dict()
+    out["metadata"] = self_review.public_metadata(out.get("metadata") or {})
+    return out
 
 
 def _host_of(url: str) -> str:

@@ -6,6 +6,9 @@ record per local date. No model call anywhere in this module.
 
 Storage: data/daily/plans.jsonl and data/daily/reviews.jsonl, append-only,
 last row per (workspace, date) wins; a later save is a new row, revision + 1.
+DAILY-RECALL-001: data/daily/recalls.jsonl, one answered recall per
+(workspace, date), never rewritten; the answer is also stamped on that day's
+review as metadata.recall.
 """
 
 from __future__ import annotations
@@ -37,6 +40,11 @@ PLAN_STATUSES = frozenset({"DRAFT", "CONFIRMED", "REST"})
 SOURCE_KINDS = frozenset({"PROJECT", "EXCERPT"})
 MIN_REVIEWS_FOR_INFERENCE = 4
 MAX_INFERENCES = 2
+#: DAILY-RECALL-001: USED and NOT_USED count as recalled, USED also as used in a decision;
+#: NOT_NEEDED deletes the highlight (the existing tombstone delete; there is no archived state).
+RECALL_ANSWERS = frozenset({"USED", "NOT_USED", "NOT_NEEDED"})
+RECALLED_ANSWERS = frozenset({"USED", "NOT_USED"})
+RECALL_GAP_DAYS = 14
 WEEKDAYS = ("星期一", "星期二", "星期三", "星期四", "星期五", "星期六", "星期日")
 _DATE_RE = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}")
 _ITEM_ID_RE = re.compile(r"itm_[0-9a-f]{8}")
@@ -173,6 +181,8 @@ class Review:
     learned: str
     energy: int
     outcome_id: Optional[str] = None
+    #: DAILY-RECALL-001: {"recall": {"recall_id", "answer"}} once that day's recall is answered.
+    metadata: dict[str, Any] = field(default_factory=dict)
     revision: int = 1
     created_at: str = field(default_factory=_utcnow)
     updated_at: str = field(default_factory=_utcnow)
@@ -199,7 +209,13 @@ def _plan_ok(p: Plan) -> bool:
 def _review_ok(r: Review) -> bool:
     return (r.id.startswith("drv_") and _int(r.energy) and 1 <= r.energy <= 5
             and isinstance(r.done, list) and isinstance(r.deferred, list)
-            and isinstance(r.blocked, str) and isinstance(r.learned, str))
+            and isinstance(r.blocked, str) and isinstance(r.learned, str) and isinstance(r.metadata, dict))
+
+
+def _recall_ok(row: Any) -> bool:
+    return (isinstance(row, dict) and isinstance(row.get("workspace_id"), str) and bool(row["workspace_id"])
+            and _valid_date(row.get("date")) and isinstance(row.get("recall_id"), str)
+            and row["recall_id"].startswith("exc_") and row.get("answer") in RECALL_ANSWERS)
 
 
 def _row_to(cls: Any, check: Callable[[Any], bool], row: dict[str, Any]) -> Any:
@@ -223,6 +239,7 @@ class DailyStore:
         self._dir = Path(persist_dir) if persist_dir else get_sai_root() / "data" / "daily"
         self._plans: dict[tuple[str, str], Plan] = {}
         self._reviews: dict[tuple[str, str], Review] = {}
+        self._recalls: dict[tuple[str, str], dict[str, Any]] = {}
         self._load_stats: dict[str, Any] = {"total_lines": 0, "valid_lines": 0, "skipped_lines": 0}
         if persist:
             self._load_existing()
@@ -245,6 +262,15 @@ class DailyStore:
                         continue
                     valid += 1
                     target[(rec.workspace_id, rec.date)] = rec
+            rows, stats = read_jsonl_safe(self.file_path("recalls"))
+            total += stats["total_lines"]
+            skipped += stats["skipped_lines"]
+            for row in rows:
+                if not _recall_ok(row):
+                    skipped += 1
+                    continue
+                valid += 1
+                self._recalls.setdefault((row["workspace_id"], row["date"]), row)  # the first answer stands
             self._load_stats = {"total_lines": total, "valid_lines": valid, "skipped_lines": skipped}
 
     def _append_locked(self, name: str, rec: Any) -> Any:
@@ -284,6 +310,13 @@ class DailyStore:
             rows = [r for (ws, _), r in self._reviews.items() if ws == workspace_id]
         rows.sort(key=lambda r: r.date, reverse=True)
         return rows[: max(0, limit)]
+
+    def get_recall(self, workspace_id: str, day: str) -> Optional[dict[str, Any]]:
+        return self._recalls.get((workspace_id, day))
+
+    def list_recalls(self, workspace_id: str) -> list[dict[str, Any]]:
+        with self._lock:
+            return [r for (ws, _), r in self._recalls.items() if ws == workspace_id]
 
     def stats(self) -> dict[str, Any]:
         return {"persistent": self._persist, "plans": len(self._plans), "reviews": len(self._reviews),
@@ -337,7 +370,9 @@ class DailyStore:
             needs_outcome = bool(fields["learned"]) and (
                 current is None or outcome_id is None or fields["learned"] != current.learned)
             if current is None:
-                rec = Review(id=review_id, workspace_id=workspace_id, date=day, outcome_id=outcome_id, **fields)
+                recall = self.get_recall(workspace_id, day)
+                rec = Review(id=review_id, workspace_id=workspace_id, date=day, outcome_id=outcome_id, **fields,
+                             metadata={"recall": _recall_meta(recall)} if recall else {})
             else:
                 rec = replace(current, **fields, outcome_id=outcome_id, revision=current.revision + 1,
                               updated_at=_utcnow())
@@ -358,8 +393,71 @@ class DailyStore:
                     raise
             return self._append_locked("reviews", rec)
 
+    def save_recall(self, workspace_id: str, day: str, recall_id: str, answer: str) -> Optional[Review]:
+        """DAILY-RECALL-001: one answer per day, never replaced. Stamps that day's
+        review (a new revision) when there is one; a review saved later copies it."""
+        if answer not in RECALL_ANSWERS:
+            raise DailyError("invalid_answer")
+        with self._lock:
+            key = (workspace_id, day)
+            if key in self._recalls:
+                raise DailyError("recall_already_answered", 409)
+            row = {"workspace_id": workspace_id, "date": day, "recall_id": recall_id, "answer": answer,
+                   "at": _utcnow()}
+            if self._persist:
+                try:
+                    self._dir.mkdir(parents=True, exist_ok=True)
+                    append_jsonl_line(self.file_path("recalls"), json.dumps(row, ensure_ascii=False))
+                except Exception as err:  # noqa: BLE001
+                    raise PersistenceError(subsystem="daily_store", operation="append",
+                                           path_category="daily", cause=err) from err
+            self._recalls[key] = row
+            review = self.get_review(workspace_id, day)
+            if review is None:
+                return None
+            return self._append_locked("reviews", replace(
+                review, metadata={**review.metadata, "recall": _recall_meta(row)}, revision=review.revision + 1,
+                updated_at=_utcnow()))
+
+
+def _recall_meta(row: dict[str, Any]) -> dict[str, Any]:
+    return {"recall_id": row["recall_id"], "answer": row["answer"]}
+
 
 # -- deterministic derivations (no model call) --------------------------------
+
+
+def pick_recall(highlights: Iterable[Any], *, day: date, last_recalled: dict[str, str], plan_refs: set[str],
+                link_texts: list[str], offset_minutes: int = 0) -> Optional[Any]:
+    """DAILY-RECALL-001: the one highlight the evening review asks about, or None.
+
+    Eligible: ACTIVE (the caller passes only those) and neither recalled nor
+    created within RECALL_GAP_DAYS of `day`. All dates are the person's LOCAL
+    dates (`offset_minutes` = local minus UTC; `last_recalled`: id -> local
+    YYYY-MM-DD). Order: linked (a source of today's plan, or sharing two scoring
+    tokens with one of `link_texts`: today's plan items and the projects active
+    in the last 30 days), then unfiled, then the rest; within a tier the longest
+    since recalled."""
+    from sai.runtime.excerpts import MIN_SHARED_TOKENS, overlap
+
+    cutoff = (day - timedelta(days=RECALL_GAP_DAYS)).isoformat()
+    best = None
+    for e in highlights:
+        created = local_date(str(e.created_at), offset_minutes)
+        last = max(created.isoformat() if created else "", last_recalled.get(e.id, ""))
+        if last > cutoff:
+            continue
+        text = f"{e.quote} {e.note}"
+        if e.id in plan_refs or any(overlap(text, p) >= MIN_SHARED_TOKENS for p in link_texts):
+            tier = 0
+        elif not e.filing.get("concept_ref"):
+            tier = 1
+        else:
+            tier = 2
+        key = (tier, last, e.id)
+        if best is None or key < best[0]:
+            best = (key, e)
+    return best[1] if best else None
 
 
 def _clip(text: str, n: int) -> str:

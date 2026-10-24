@@ -100,7 +100,12 @@
   },
   "capability": {
     "general": "一般",
-    "daily_review": "每日覆盤"
+    "daily_review": "每日覆盤",
+    "reasoning": "推理",
+    "coding": "程式",
+    "knowledge_extraction": "知識擷取",
+    "visual_design": "視覺設計",
+    "fast": "快速"
   },
   "memText": {
     "patternTitle_one": "{{count}} 個相似的「{{outcome}}」案例 · {{capability}}",
@@ -115,5 +120,42 @@
     "blocked": "卡住：{{text}}",
     "done": "完成：{{text}}",
     "listSep": "；"
+  },
+  "propText": {
+    "fallbackTarget": "備用模型",
+    "REPEATED_FAILURE": {
+      "observation_one": "在這個工作區，{{capability}}任務有 {{count}} 次「{{outcome}}」的結果。",
+      "observation_other": "在這個工作區，{{capability}}任務有 {{count}} 次「{{outcome}}」的結果。",
+      "change": "之後的{{capability}}任務，不要一步做大改動。改成小步修改，每步都檢查（先參考、確認、本機測試，再擴大）。",
+      "risk": "可能讓探索變慢，或多一些流程。"
+    },
+    "ROUTING_ISSUE": {
+      "observation_one": "{{failed}} 在{{capability}}任務失敗了 {{count}} 次，改由 {{target}} 完成。",
+      "observation_other": "{{failed}} 在{{capability}}任務失敗了 {{count}} 次，改由 {{target}} 完成。",
+      "change": "{{capability}}任務優先用 {{target}}，不用 {{failed}}。",
+      "risk": "另一個模型的成本和品質取捨可能不同。"
+    },
+    "CONTEXT_ISSUE": {
+      "observation_one": "有 {{count}} 次{{capability}}的沒用或失敗結果，沒有取用個人脈絡、工作區知識或學到的經驗。",
+      "observation_other": "有 {{count}} 次{{capability}}的沒用或失敗結果，沒有取用個人脈絡、工作區知識或學到的經驗。",
+      "change": "查明為什麼{{capability}}拿不到相關的個人脈絡或知識。可以考慮補上脈絡，或為它匯入知識。",
+      "risk": "脈絡變多，提示會變長，成本也會變高。"
+    },
+    "WORKFLOW_PATTERN": {
+      "observation_one": "有 {{count}} 次{{capability}}的有用或成功結果，用的是同一種做法。",
+      "observation_other": "有 {{count}} 次{{capability}}的有用或成功結果，用的是同一種做法。",
+      "change": "可以考慮把這個重複成功的步驟，整理成一個明確的做法候選。",
+      "risk": "可能不適用於別種任務。"
+    }
+  },
+  "scope": {
+    "RUNTIME_ROUTING": "模型路由",
+    "PROMPT_POLICY": "提示規則",
+    "CONTEXT_SELECTION": "脈絡選取",
+    "KNOWLEDGE_RETRIEVAL": "知識取用",
+    "WORKFLOW": "做法",
+    "UI_BEHAVIOR": "介面行為",
+    "CONFIGURATION": "設定",
+    "SOURCE_CODE": "程式碼"
   }
 }

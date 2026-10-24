@@ -149,5 +149,25 @@
     "needSource": "請選一個來源。每個項目都要有來源。",
     "save": "新增",
     "cancel": "取消"
+  },
+  "recall": {
+    "label": "回想一則重點",
+    "question": "你 {{date}} 畫過這句：『{{quote}}』（{{source}}）— 後來用到了嗎？",
+    "answer": {
+      "USED": "用到了",
+      "NOT_USED": "沒用到",
+      "NOT_NEEDED": "不再需要，刪除"
+    },
+    "thanks": {
+      "USED": "記下了：這句幫你做了決定。",
+      "NOT_USED": "記下了。",
+      "NOT_NEEDED": "已刪除這則重點。"
+    },
+    "source": {
+      "chat": "對話",
+      "video": "影片",
+      "web": "網頁"
+    },
+    "deleteNote": "選「不再需要，刪除」會刪除這則重點，不是封存。"
   }
 }

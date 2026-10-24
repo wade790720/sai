@@ -51,6 +51,32 @@ _REVIEW_TARGET_SCOPE = {
 
 _ALLOWED_PROPOSAL_TRANSITIONS = frozenset({"APPROVED", "REJECTED"})
 
+# PROPOSAL-ZH-TW-001 (same approach as A12 / learning.SUMMARY_KEYS): the
+# structured data behind each English sentence, stored on new proposals so the
+# UI can say it in the person's language. GET /v1/proposals passes these keys
+# through and no other metadata. Old proposals are not backfilled.
+PROPOSAL_TEXT_KEYS = (
+    "review_class", "outcome_count", "outcome_type", "capability", "direction", "failed_provider", "suggested_target",
+)
+
+
+def _text_fields(review_type: str, evidence: dict[str, Any]) -> dict[str, Any]:
+    return {
+        "review_class": review_type,
+        "outcome_count": int(evidence.get("count") or 0),
+        "outcome_type": evidence.get("outcome_type"),
+        "capability": evidence.get("capability"),
+        # the outcome direction the evidence points at (as for a PATTERN)
+        "direction": "positive" if review_type == REVIEW_WORKFLOW_PATTERN else "negative",
+        "failed_provider": evidence.get("failed_provider"),
+        # the provider the change suggests; only a ROUTING_ISSUE names one
+        "suggested_target": evidence.get("successful_provider"),
+    }
+
+
+def public_metadata(metadata: dict[str, Any]) -> dict[str, Any]:
+    return {k: metadata[k] for k in PROPOSAL_TEXT_KEYS if k in metadata}
+
 
 def _truncate(text: str, limit: int) -> str:
     text = text or ""
@@ -303,11 +329,23 @@ def _create_or_update_proposal(
         merged_run_ids = list(target.source_run_ids) + [
             rid for rid in (evidence.get("run_ids") or []) if rid not in target.source_run_ids
         ]
+        old_outcomes = list(target.evidence.get("outcome_ids") or [])
+        # The count and the English sentence are recomputed together, so the
+        # zh-TW sentence (built from outcome_count) and the English one agree.
+        merged = {
+            **evidence,
+            "run_ids": merged_run_ids,
+            "count": len(merged_run_ids),
+            "outcome_ids": old_outcomes + [o for o in evidence.get("outcome_ids") or [] if o not in old_outcomes],
+        }
         return proposals.update_evidence(
             target.id,
             source_run_ids=merged_run_ids,
             confidence=max(target.confidence, confidence),
             extra_review_id=review.id,
+            evidence=merged,
+            observation=_observation_text(review_type, merged),
+            text_fields=_text_fields(review_type, merged),
         )
 
     proposal = AdjustmentProposal(
@@ -323,7 +361,10 @@ def _create_or_update_proposal(
         confidence=confidence,
         requires_approval=True,  # MVP-005: automatic generation may only ever create PROPOSED
         status="PROPOSED",
-        metadata={"signature": signature, "review_type": review_type, "review_ids": [review.id]},
+        metadata={
+            "signature": signature, "review_type": review_type, "review_ids": [review.id],
+            **_text_fields(review_type, evidence),
+        },
     )
     return proposals.append(proposal)
 
