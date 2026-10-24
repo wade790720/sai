@@ -7,12 +7,35 @@ from __future__ import annotations
 
 from pathlib import Path
 
+import pytest
+
 from sai.knowledge.workspace_store import WorkspaceKnowledgeStore
 from sai.runtime.context import GROUNDING_NO_SOURCES, GROUNDING_WORLD, RELEVANCE_PERSONAL, ContextAssembler
 from sai.runtime.knowledge_retriever import KnowledgeRetriever
+from sai.runtime.question_type import PERSONAL, WORLD, classify_question
 from sai.runtime.schema import SaiRequest
 from sai.runtime.session import ConversationSession
 from tests.test_living_004r1 import SOURCES, WS, build_workspace
+
+#: Spec §3: 20 WORLD and 20 PERSONAL questions pin the rules down.
+WORLD_QUESTIONS = [
+    "為什麼蘋果是紅色的？", "Kubernetes 怎麼滾動更新", "什麼是現金流？", "光速是多少？",
+    "PostgreSQL 的 GIN 索引適合做什麼", "rolling updates", "React state 是什麼", "Why is the sky blue?",
+    "What is a B-tree index?", "量子糾纏是什麼意思", "台北到花蓮多遠", "請解釋凱因斯學派",
+    "How does TCP congestion control work?", "蒼鷺吃什麼", "Kubernetes", "哪一種咖啡豆比較酸",
+    "第二次世界大戰何時結束", "Explain the CAP theorem", "番茄要怎麼澆水", "What does GDP measure?",
+]
+PERSONAL_QUESTIONS = [
+    ("我該不該換工作？", {}), ("我的預算夠買房嗎", {}), ("我們團隊的下一步是什麼", {}),
+    ("這個方案適不適合小公司", {}), ("幫我整理這週重點", {}), ("我想學 Kubernetes，從哪開始", {}),
+    ("我要怎麼開始寫作", {}), ("我有三個專案，先做哪個", {}), ("這對我有什麼影響", {}),
+    ("Should I learn Rust or Go?", {}), ("What is my next step?", {}), ("Is this a good fit for me?", {}),
+    ("I keep procrastinating, any advice?", {}), ("根據我的資料，現金流怎麼樣", {}),
+    ("專案知識裡有什麼重點", {}), ("知識庫裡有 React 的筆記嗎", {}),
+    ("這段在說什麼", {"selected": True}), ("總結一下", {"reading": True}),
+    ("那下一步呢", {"previous_user_texts": ["我該不該換工作？"]}),
+    ("所以要先存錢嗎", {"previous_user_texts": ["我的預算夠買房嗎", "我想買房"]}),
+]
 
 
 def _assembler(tmp_path: Path, **kw) -> ContextAssembler:
@@ -65,3 +88,29 @@ def test_c2_single_term_coverage_alone_is_relevant_but_not_strong(tmp_path: Path
 
 def test_c2_concept_alias_is_a_name_hit(tmp_path: Path) -> None:
     assert _strong(tmp_path, "蒼鷺田野調查應該從哪裡開始？") == {"concept.heron_field_research": True}
+
+
+# ------------------------------------------------------------------ commit 3: question type
+
+
+@pytest.mark.parametrize("question", WORLD_QUESTIONS)
+def test_c3_world_questions(question: str) -> None:
+    assert classify_question(question) == WORLD
+
+
+@pytest.mark.parametrize("question,kw", PERSONAL_QUESTIONS)
+def test_c3_personal_questions(question: str, kw: dict) -> None:
+    assert classify_question(question, **kw) == PERSONAL
+
+
+def test_c3_the_case_set_is_20_and_20() -> None:
+    assert len(WORLD_QUESTIONS) == 20 and len(PERSONAL_QUESTIONS) == 20
+
+
+def test_c3_follow_up_after_world_turns_stays_world() -> None:
+    assert classify_question("那為什麼是紅色", previous_user_texts=["為什麼蘋果是紅色的？"]) == WORLD
+    # a long sentence is not a follow-up
+    long_q = "那如果把整個太陽系放大一百倍光速會變成多少呢請詳細說明"
+    assert classify_question(long_q, previous_user_texts=["我該不該換工作？"]) == WORLD
+    # only one of the last two turns is PERSONAL
+    assert classify_question("那下一步呢", previous_user_texts=["我該不該換工作？", "光速是多少？"]) == WORLD
