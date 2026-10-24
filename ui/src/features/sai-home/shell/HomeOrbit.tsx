@@ -5,6 +5,7 @@ import { runtimeConfirmSelfItem, runtimeRejectSelfItem, type SelfItemView } from
 import { SaiCore } from '../../home/SaiCore'
 import type { SaiCoreState } from '../../home/coreStateParams'
 import { useHighlights } from '../highlight/HighlightStore'
+import { COLS, DOT, MAX_DOTS, R1, R2, R3, WIDE, depth, fitView, toggleExpanded } from './orbitLayout'
 import { PALETTES, readTheme, writeTheme, type Theme } from './orbitTheme'
 import { RecentActivity } from './RecentActivity'
 import { splitSelf, useHomeLive, type HomeLive, type PartId } from './useHomeLive'
@@ -21,8 +22,7 @@ export interface Cluster { id: PartId; label: string; total: number; items: Item
 const ORDER: PartId[] = ['knowledge', 'sources', 'memory', 'experience', 'projects', 'skills']
 const KNOWLEDGE_KINDS = ['CONCEPT', 'CLAIM', 'RELATION', 'EVIDENCE']
 const MEMORY_CATEGORIES = ['PROFILE', 'PREFERENCE', 'VALUE', 'GOAL', 'INTEREST', 'CONSTRAINT', 'LANGUAGE']
-const R1 = 190, R2 = 305, R3 = 520, SECTOR = (52 * Math.PI) / 180, COLS = 5, DOT = 7.5, MAX_DOTS = 40
-const WIDE = 1100
+const SECTOR = (52 * Math.PI) / 180
 /** Amber: the person's highlights, the same color everywhere on the page. */
 const HL = '#e8c26a'
 
@@ -38,8 +38,6 @@ const curve = (r1: number, a1: number, r2: number, a2: number) => {
   const m = (r1 + r2) / 2, p1 = polar(r1, a1), c1 = polar(m, a1), c2 = polar(m, a2), p2 = polar(r2, a2)
   return `M${p1.x},${p1.y} C${c1.x},${c1.y} ${c2.x},${c2.y} ${p2.x},${p2.y}`
 }
-const depth = (n: number) => 14 + Math.ceil(Math.min(n, MAX_DOTS) / COLS) * DOT
-
 /** Real data only. Skills (M6b) counts enabled skills; pending reviews show as a badge, not in the total. */
 function buildClusters(live: HomeLive, highlights: string[], t: TFunction): Cluster[] {
   const title = (c: { display_title?: string; title: string }) => c.display_title || c.title
@@ -110,13 +108,12 @@ export function HomeOrbit({ coreState, attentive, onOpenChat, onOpenKnowledge, o
   const highlightQuotes = useMemo(() => highlightItems.map((e) => e.quote), [highlightItems])
   const [size, setSize] = useState({ w: window.innerWidth, h: window.innerHeight })
   const [panelOpen, setPanelOpen] = useState(() => window.innerWidth >= WIDE)
-  // The orb stays on the window's center line; an open panel makes it smaller, not shifted.
-  const fitView = (w: number, h: number, panel: boolean) => ({ x: 0, y: -26, k: Math.min(1.05, Math.max(0.3, Math.min(w - (panel && w >= WIDE ? 640 : 0) - 120, h - 150) / 1420)) })
   const [view, setView] = useState(() => fitView(window.innerWidth, window.innerHeight, window.innerWidth >= WIDE))
   const [animating, setAnimating] = useState(false)
   const [hover, setHover] = useState<{ id: string; sx: number; sy: number } | null>(null)
   const [selected, setSelected] = useState<string | null>(null)
-  const [expanded, setExpanded] = useState<Set<string>>(new Set())
+  /** The one open item per cluster (part id → item id): neighbours' leaves never overlap. */
+  const [expanded, setExpanded] = useState<Map<string, string>>(new Map())
   const [theme, setThemeState] = useState<Theme>(readTheme)
   const vp = useRef<HTMLDivElement>(null)
   const drag = useRef<{ sx: number; sy: number; ox: number; oy: number; moved: boolean } | null>(null)
@@ -128,11 +125,15 @@ export function HomeOrbit({ coreState, attentive, onOpenChat, onOpenKnowledge, o
 
   const setTheme = (next: Theme) => { setThemeState(next); writeTheme(next) }
 
+  // A resized window fits the orbit again (a zoom or pan the person made is reset by that).
   useEffect(() => {
-    const r = () => setSize({ w: window.innerWidth, h: window.innerHeight })
+    const r = () => {
+      setSize({ w: window.innerWidth, h: window.innerHeight })
+      setView(fitView(window.innerWidth, window.innerHeight, panelOpen))
+    }
     window.addEventListener('resize', r)
     return () => window.removeEventListener('resize', r)
-  }, [])
+  }, [panelOpen])
   useEffect(() => {
     const el = vp.current
     if (!el) return
@@ -176,6 +177,7 @@ export function HomeOrbit({ coreState, attentive, onOpenChat, onOpenKnowledge, o
     window.addEventListener('pointerup', up)
   }
 
+  const lod = view.k >= 0.95 ? 2 : view.k >= 0.5 ? 1 : 0
   const placed: Placed[] = []
   clusters.forEach((c, i) => {
     const a = clusterAngle(i)
@@ -183,7 +185,8 @@ export function HomeOrbit({ coreState, attentive, onOpenChat, onOpenKnowledge, o
     c.items.forEach((it, j) => {
       const ai = a + SECTOR * ((j + 0.5) / c.items.length - 0.5)
       placed.push({ id: it.id, kind: 'item', cluster: c, item: it, label: it.label, ...polar(R2, ai), a: ai, r: R2 })
-      if (expanded.has(it.id)) it.leaves.forEach((lf, m) => {
+      // Leaves are drawn only close up: at k < 0.95 their labels would be unreadable and collide.
+      if (lod >= 2 && expanded.get(c.id) === it.id) it.leaves.forEach((lf, m) => {
         const al = ai + 0.075 * (m - (it.leaves.length - 1) / 2)
         placed.push({ id: `${it.id}#${m}`, kind: 'leaf', cluster: c, item: it, label: lf, ...polar(R3, al), a: al, r: R3 })
       })
@@ -192,7 +195,6 @@ export function HomeOrbit({ coreState, attentive, onOpenChat, onOpenKnowledge, o
   const byId = new Map(placed.map((p) => [p.id, p]))
   const litCluster = hover ? byId.get(hover.id)?.cluster.id : null
   const dim = (c: Cluster) => !!litCluster && litCluster !== c.id
-  const lod = view.k >= 0.95 ? 2 : view.k >= 0.5 ? 1 : 0
 
   const dots = (p: Placed) => {
     let d = ''
@@ -205,7 +207,12 @@ export function HomeOrbit({ coreState, attentive, onOpenChat, onOpenKnowledge, o
     return d
   }
 
-  const toggle = (id: string) => setExpanded((s) => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n })
+  const isOpen = (p: Placed) => expanded.get(p.cluster.id) === p.id
+  // Opening an item from afar also zooms in on it: leaves are drawn only at k ≥ 0.95.
+  const toggle = (p: Placed) => {
+    setExpanded((s) => toggleExpanded(s, p.cluster.id, p.id))
+    if (!isOpen(p) && view.k < 0.95) animateTo({ k: 1, x: -p.x, y: -p.y - 30 })
+  }
   const open = (target: 'chat' | 'knowledge') => (target === 'chat' ? onOpenChat() : onOpenKnowledge())
   const click = (p: Placed) => {
     if (suppress.current) return
@@ -213,7 +220,7 @@ export function HomeOrbit({ coreState, attentive, onOpenChat, onOpenKnowledge, o
     if (p.kind === 'cluster' && p.cluster.id === 'experience') { onOpenGrowth(); return }
     if (p.kind === 'cluster' && p.cluster.id === 'skills') { onOpenSkills(); return }
     if (p.kind === 'item' && p.item!.open) { open(p.item!.open); return }
-    if (p.kind === 'item' && p.item!.leaves.length) toggle(p.id)
+    if (p.kind === 'item' && p.item!.leaves.length) toggle(p)
     setSelected(p.kind === 'leaf' ? p.item!.id : p.id)
   }
   const focusCluster = (id: PartId) => {
@@ -306,7 +313,7 @@ export function HomeOrbit({ coreState, attentive, onOpenChat, onOpenKnowledge, o
               const off = p.kind === 'item' ? (p.item!.count > 0 ? depth(p.item!.count) + 6 : 16) : 11
               const isLit = litCluster === p.cluster.id
               const show = p.kind === 'item' ? lod >= 1 || isLit : p.kind === 'leaf' ? lod >= 2 || isLit : true
-              const isOpen = p.kind === 'item' && expanded.has(p.id)
+              const open = p.kind === 'item' && isOpen(p)
               const actionable = p.kind !== 'leaf'
               return (
                 <g key={p.id} data-id={p.id} transform={`translate(${p.x},${p.y})`}
@@ -328,7 +335,7 @@ export function HomeOrbit({ coreState, attentive, onOpenChat, onOpenKnowledge, o
                     )}
                     {p.kind === 'item' && (
                       <>
-                        {!p.item!.open && p.item!.leaves.length > 0 && <circle r={11} className={`kids ${isOpen ? 'open' : ''}`} />}
+                        {!p.item!.open && p.item!.leaves.length > 0 && <circle r={11} className={`kids ${open ? 'open' : ''}`} />}
                         <circle r={6.5} className="body" />
                       </>
                     )}
@@ -336,7 +343,7 @@ export function HomeOrbit({ coreState, attentive, onOpenChat, onOpenKnowledge, o
                     {p.kind !== 'cluster' && (
                       <text className={`label ${show ? '' : 'hidden'}`} transform={`rotate(${flip ? deg + 180 : deg})`} x={flip ? -off : off} textAnchor={flip ? 'end' : 'start'} dy="0.35em">
                         {p.label}
-                        {p.kind === 'item' && !p.item!.open && p.item!.leaves.length > 0 && <tspan className="sub">{isOpen ? '  −' : `  +${p.item!.leaves.length}`}</tspan>}
+                        {p.kind === 'item' && !p.item!.open && p.item!.leaves.length > 0 && <tspan className="sub">{open ? '  −' : `  +${p.item!.leaves.length}`}</tspan>}
                       </text>
                     )}
                   </g>
@@ -406,7 +413,7 @@ export function HomeOrbit({ coreState, attentive, onOpenChat, onOpenKnowledge, o
                 {sel.kind === 'cluster' && c.id === 'sources' && <button type="button" className="primary" onClick={onOpenChat}>{t('orbit.openChats')}</button>}
                 {c.id === 'experience' && <button type="button" className="primary" onClick={onOpenGrowth}>{t('orbit.openGrowth')}</button>}
                 {c.id === 'skills' && <button type="button" className="primary" onClick={onOpenSkills}>{t('orbit.openSkills')}</button>}
-                {sel.kind === 'item' && sel.item!.leaves.length > 0 && <button type="button" onClick={() => toggle(sel.id)}>{expanded.has(sel.id) ? t('orbit.collapse') : t('orbit.expand')}</button>}
+                {sel.kind === 'item' && sel.item!.leaves.length > 0 && <button type="button" onClick={() => toggle(sel)}>{isOpen(sel) ? t('orbit.collapse') : t('orbit.expand')}</button>}
               </div>
             </div>
           )
