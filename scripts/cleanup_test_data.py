@@ -6,6 +6,7 @@ Personal Context items. Never chats, highlights, daily plans/reviews, outcomes, 
 
     python scripts/cleanup_test_data.py --preview [--root PATH] [--before YYYY-MM-DD] [--json-out FILE]
     python scripts/cleanup_test_data.py --apply --from-preview FILE --groups g1,g3 --confirm CLEANUP [--root PATH]
+    python scripts/cleanup_test_data.py --apply --from-preview FILE --groups g13 --members id1,id2 --confirm CLEANUP
     python scripts/cleanup_test_data.py --restore SNAPSHOT_ID [--root PATH]
 
 --preview is strictly read-only: it opens the store files for reading only and constructs
@@ -14,7 +15,8 @@ the data root.
 
 --apply recomputes the groups, refuses when they differ from the preview, takes a
 PersonalWorldResetService snapshot, then appends one archive row per item through each
-store's own retire path. No row is deleted or rewritten. Stop the runtime first: a running
+store's own retire path. No row is deleted or rewritten. --members archives only the named
+ids; each must belong to one of the --groups in the preview. Stop the runtime first: a running
 runtime keeps rows in memory and a later write of its own can override the archive row.
 """
 
@@ -365,7 +367,8 @@ def _archive(store_key: str, stores: dict[str, Any], knowledge: Any, item_id: st
     return "archived"
 
 
-def apply(root: Path, preview_path: Path, group_ids: list[str], confirm: str, allow_real_root: bool) -> dict:
+def apply(root: Path, preview_path: Path, group_ids: list[str], confirm: str, allow_real_root: bool,
+          member_ids: Optional[list[str]] = None) -> dict:
     if confirm != CONFIRM:
         raise Refused(f"typed confirmation required: --confirm {CONFIRM}")
     try:
@@ -378,6 +381,16 @@ def apply(root: Path, preview_path: Path, group_ids: list[str], confirm: str, al
     unknown = [g for g in group_ids if g not in known]
     if unknown or not group_ids:
         raise Refused(f"unknown group id(s): {unknown or '(none given)'}; known: {sorted(known)}")
+    if member_ids is not None:
+        if not member_ids:
+            raise Refused("--members is empty; name at least one item id")
+        dupes = sorted({m for m in member_ids if member_ids.count(m) > 1})
+        if dupes:
+            raise Refused(f"duplicate --members id(s): {dupes}")
+        allowed = {m["id"] for g in saved["groups"] if g["group_id"] in group_ids for m in g["members"]}
+        outside = [m for m in member_ids if m not in allowed]
+        if outside:
+            raise Refused(f"--members id(s) not in groups {group_ids} of that preview: {outside}")
     guard_write_root(root, allow_real_root)
     guard_runtime_stopped()
 
@@ -391,18 +404,23 @@ def apply(root: Path, preview_path: Path, group_ids: list[str], confirm: str, al
     manifest = service.snapshot(actor=ACTOR, action="pre_cleanup")  # before any write, or nothing is written
     knowledge = KnowledgeCandidateStore(persist_dir=root / "data" / "cognition")
     results: dict[str, dict[str, int]] = {}
+    archived_ids: list[str] = []
     by_id = {g["group_id"]: g for g in current["groups"]}
     for gid in group_ids:
         g = by_id[gid]
         counts = results.setdefault(gid, {})
         for m in g["members"]:
+            if member_ids is not None and m["id"] not in member_ids:
+                continue
             what = _archive(m["store"], stores, knowledge, m["id"], f"{gid} {g['reason_code']}")
             counts[what] = counts.get(what, 0) + 1
+            if what == "archived":
+                archived_ids.append(m["id"])
     restore = f'python scripts/cleanup_test_data.py --restore {manifest.snapshot_id} --root "{root}"'
     if allow_real_root and _is_real_root(root):
         restore += " --allow-real-root"
     return {"ticket": TICKET, "mode": "apply", "root": str(root), "snapshot_id": manifest.snapshot_id,
-            "groups": results, "restore_command": restore}
+            "groups": results, "archived_ids": archived_ids, "restore_command": restore}
 
 
 def restore(root: Path, snapshot_id: str, allow_real_root: bool) -> dict:
@@ -431,6 +449,7 @@ def main(argv: Optional[list[str]] = None) -> int:
     ap.add_argument("--json-out", type=Path, help="preview: write the JSON here (outside the data root)")
     ap.add_argument("--from-preview", type=Path, help="apply: the preview JSON the groups come from")
     ap.add_argument("--groups", default="", help="apply: comma-separated group ids, e.g. g1,g3")
+    ap.add_argument("--members", help="apply: comma-separated item ids inside --groups; archive only these")
     ap.add_argument("--confirm", default="")
     ap.add_argument("--allow-real-root", action="store_true")
     args = ap.parse_args(argv)
@@ -451,7 +470,10 @@ def main(argv: Optional[list[str]] = None) -> int:
         if not args.from_preview:
             raise Refused("--apply needs --from-preview PATH (the JSON a --preview wrote)")
         groups = [g.strip() for g in args.groups.split(",") if g.strip()]
-        out = apply(root, args.from_preview, groups, args.confirm, args.allow_real_root)
+        members = None if args.members is None else [m.strip() for m in args.members.split(",") if m.strip()]
+        if members is not None and not groups:
+            raise Refused("--members needs --groups (the groups those ids belong to)")
+        out = apply(root, args.from_preview, groups, args.confirm, args.allow_real_root, members)
     else:
         out = restore(root, args.restore, args.allow_real_root)
     print(json.dumps(out, ensure_ascii=False, indent=1))
