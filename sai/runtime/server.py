@@ -23,7 +23,7 @@ from urllib.parse import unquote
 
 from sai.attachments import AttachmentError
 from sai.models.model_catalog import ModelCatalog
-from sai.runtime import domain_names, http_input, turns
+from sai.runtime import domain_names, http_input, self_document, turns
 from typing import Any, Optional
 from urllib.parse import parse_qs, urlparse
 
@@ -212,6 +212,7 @@ def _build_core(prefer_mock: bool) -> SaiCore:
         persist_capture=True,
         persist_daily=True,
         persist_skills=True,
+        persist_narratives=True,
         workspace_id=_active_workspace_id(),
     )
 
@@ -1390,6 +1391,11 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
             )
             return
 
+        if path == "/v1/self/document":
+            # SELF-DOCUMENT-001: built on each read, this runtime's Workspace only.
+            self._json(200, {"ok": True, "document": self_document.build_document(core)})
+            return
+
         # --- Personal World (WORLD-001A) -----------------------------------
         #
         # Read-only debug surface: the current Self items (active, any
@@ -2079,6 +2085,45 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
             except PersistenceError as exc:
                 # Durable write actually failed — must not report 200/201 as
                 # if it succeeded (FOUNDATION-CORR-001 §11).
+                self._json(500, {"ok": False, "error": str(exc), "durable": False})
+                return
+            self._json(200, {"ok": True, "item": item.to_safe_dict()})
+            return
+
+        if path.startswith("/v1/self/narrative/"):
+            # SELF-DOCUMENT-001: /{category}/generate (the Owner pressed 更新) or /{category} (rewrite or confirm).
+            rest = path[len("/v1/self/narrative/"):].split("/")
+            try:
+                if len(rest) == 2 and rest[1] == "generate":
+                    narrative, dropped = self_document.generate_narrative(core, rest[0],
+                                                                          overwrite=data.get("overwrite") is True)
+                    self._json(200, {"ok": True, "narrative": narrative.to_safe_dict(), "dropped_sentences": dropped})
+                elif len(rest) == 1:
+                    self._json(200, {"ok": True,
+                                     "narrative": self_document.owner_update_narrative(core, rest[0], data).to_safe_dict()})
+                else:
+                    self._json(404, {"ok": False, "error": "not_found"})
+            except self_document.NarrativeError as exc:
+                self._json(exc.status, exc.payload())
+            except PersistenceError as exc:
+                self._json(500, {"ok": False, "error": str(exc), "durable": False})
+            return
+
+        parts = path.split("/")  # ['', 'v1', 'context', id, 'correct']
+        if path.startswith("/v1/context/") and len(parts) == 5 and parts[4] == "correct":
+            # SELF-DOCUMENT-001 §5: a correction is a new DECLARED item that supersedes the old one.
+            content = data.get("content")
+            title = data.get("title")
+            if not isinstance(content, str) or not content.strip() or (title is not None and not isinstance(title, str)):
+                self._json(400, {"ok": False, "error": "content must be a non-empty string"})
+                return
+            try:
+                item = core.personal_context.correct(_own_id(core, core.personal_context, parts[3]),
+                                                     content=content.strip(), title=title.strip() if title else None)
+            except KeyError:
+                self._json(404, {"ok": False, "error": "not_found"})
+                return
+            except PersistenceError as exc:
                 self._json(500, {"ok": False, "error": str(exc), "durable": False})
                 return
             self._json(200, {"ok": True, "item": item.to_safe_dict()})
