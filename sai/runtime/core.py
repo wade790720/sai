@@ -3087,7 +3087,7 @@ class SaiCore:
         )
         return {
             "review": review.to_safe_dict(),
-            "proposal": proposal.to_safe_dict() if proposal else None,
+            "proposal": _proposal_view(proposal) if proposal else None,
         }
 
     def get_review(self, review_id: str) -> Optional[dict[str, Any]]:
@@ -3099,11 +3099,11 @@ class SaiCore:
             records = self.proposals.list_by_status(str(status).upper(), workspace_id=self.workspace_id, limit=limit)
         else:
             records = self.proposals.list_recent(limit, workspace_id=self.workspace_id)
-        return [p.to_safe_dict() for p in records]
+        return [_proposal_view(p) for p in records]
 
     def get_proposal(self, proposal_id: str) -> Optional[dict[str, Any]]:
         record = self.proposals.get(proposal_id)
-        return record.to_safe_dict() if record and record.workspace_id == self.workspace_id else None
+        return _proposal_view(record) if record and record.workspace_id == self.workspace_id else None
 
     def update_proposal_status(self, proposal_id: str, status: str) -> dict[str, Any]:
         """MVP-005 §14/§15 — the only allowed transition (APPROVED/REJECTED).
@@ -3114,7 +3114,14 @@ class SaiCore:
             raise KeyError(proposal_id)
         self._assert_record_owned(existing, kind=f"proposal {proposal_id}")
         record = self_review.approve_or_reject_proposal(self.proposals, proposal_id, status)
-        return record.to_safe_dict()
+        return _proposal_view(record)
+
+
+def _proposal_view(record: Any) -> dict[str, Any]:
+    """PROPOSAL-ZH-TW-001: the allow-listed sentence data only; every other metadata key stays inside."""
+    out = record.to_safe_dict()
+    out["metadata"] = self_review.public_metadata(out.get("metadata") or {})
+    return out
 
 
 def _host_of(url: str) -> str:
