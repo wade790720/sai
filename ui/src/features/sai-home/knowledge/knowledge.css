@@ -187,6 +187,16 @@
 .sn-k-root .k2-inspector .i-actions button { all: unset; cursor: pointer; font-size: 12px; padding: 6px 10px; border-radius: 8px; border: 1px solid rgba(255, 255, 255, 0.12); color: var(--k2-ink); }
 .sn-k-root .k2-inspector .i-actions button:hover { border-color: rgba(255, 255, 255, 0.3); }
 .sn-k-root .k2-inspector .i-actions .primary { background: var(--c); color: #0a0c10; border-color: transparent; font-weight: 500; }
+.sn-k-root .k2-inspector .i-move { font: inherit; font-size: 12px; padding: 5px 8px; border-radius: 8px; border: 1px solid rgba(255, 255, 255, 0.12); color: var(--k2-ink); background: rgba(255, 255, 255, 0.04); cursor: pointer; }
+.sn-k-root .k2-inspector .i-move option { color: #111; }
+/* KNOWLEDGE-NODE-EDIT: the confirm bar for a placement change. */
+.sn-k-root .sn-k-move { position: absolute; z-index: 30; left: 50%; bottom: 92px; transform: translateX(-50%); display: flex; align-items: center; flex-wrap: wrap; gap: 10px; max-width: min(640px, calc(100vw - 32px)); padding: 10px 14px; border-radius: 12px; background: rgba(10, 13, 18, 0.92); border: 1px solid rgba(169, 155, 255, 0.45); backdrop-filter: blur(18px); font-size: 13px; color: var(--k2-ink); }
+.sn-k-root .sn-k-move p { margin: 0; flex: 1 1 240px; }
+.sn-k-root .sn-k-move .err { color: #cf7f7f; flex-basis: 100%; }
+.sn-k-root .sn-k-move button { all: unset; cursor: pointer; font-size: 12px; padding: 6px 12px; border-radius: 8px; border: 1px solid rgba(255, 255, 255, 0.14); }
+.sn-k-root .sn-k-move button.primary { background: #a99bff; color: #0a0c10; border-color: transparent; font-weight: 500; }
+.sn-k-root .sn-k-move button:focus-visible { outline: 1px dashed rgba(195, 184, 255, 0.8); outline-offset: 2px; }
+.sn-k-root .sn-k-move button:disabled { opacity: 0.5; cursor: default; }
 .sn-k-root .k2-inspector button:focus-visible { outline: 1px dashed rgba(195, 184, 255, 0.7); outline-offset: 2px; }
 .sn-k-yours { margin-top: 10px; padding-top: 6px; border-top: 1px solid var(--k2-line); }
 .sn-k-yours button { all: unset; cursor: pointer; display: block; width: 100%; box-sizing: border-box; font-size: 12px; font-style: italic; color: #f3e6c4; padding: 6px 8px; border-radius: 6px; line-height: 1.4; overflow-wrap: anywhere; }

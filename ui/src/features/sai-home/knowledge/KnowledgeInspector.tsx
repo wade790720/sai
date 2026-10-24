@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from 'react'
 import type { TFunction } from 'i18next'
 import { runtimeRenameDomain, runtimeReviseCandidate, type Excerpt } from '../../../lib/runtimeApi'
-import { TYPE_ORDER, type Counts, type KnowledgeIndex } from './model'
+import { moveTargets, TYPE_ORDER, type Counts, type KnowledgeIndex } from './model'
 import { COLORS, conceptsShown, domainsShown, MORE_DOMAINS, relatedConcepts, trunc, TYPE_COLOR } from './scenes'
 
 export const UNFILED = 'unfiled'
@@ -19,12 +19,14 @@ interface Props {
   onHighlight: (id: string) => void
   /** A rename landed: re-read the map. */
   onChanged: () => void
+  /** "Move to domain…": ask to move this concept (the page shows the confirm bar). */
+  onMove: (conceptId: string, domainId: string) => void
 }
 
 type Rel = { id: string; label: string; note?: string; color: string }
 
 /** The V2 inspector on real objects. Lifecycle is said as it is: candidate or confirmed, never more. */
-export function KnowledgeInspector({ id, ix, here, t, onClose, onReveal, onOpen, onHighlight, onChanged }: Props) {
+export function KnowledgeInspector({ id, ix, here, t, onClose, onReveal, onOpen, onHighlight, onChanged, onMove }: Props) {
   let kind = ''
   let title = ''
   // Rename in place: a domain any time; a concept only while it is still a candidate (a confirmed one is final, KNOWLEDGE-GOV-001).
@@ -86,6 +88,14 @@ export function KnowledgeInspector({ id, ix, here, t, onClose, onReveal, onOpen,
     if (here !== `concept:${id}`) actions.push(<button type="button" key="open" className="primary" onClick={() => onOpen(id)}>{t('actions.open')}</button>)
     const dom = ix.domainOf.get(id)!
     if (here !== `domain:${dom}`) actions.push(<button type="button" key="dom" onClick={() => onOpen(dom)}>{t('actions.focus')}</button>)
+    // The keyboard way to change a placement: the same confirm bar a drag would show.
+    const targets = moveTargets(ix, id)
+    if (targets.length) actions.push(
+      <select key="move" className="i-move" value="" aria-label={t('actions.moveTo')} onChange={(e) => { if (e.target.value) onMove(id, e.target.value) }}>
+        <option value="">{t('actions.moveTo')}</option>
+        {targets.map((d) => <option key={d.id} value={d.id}>{d.label}</option>)}
+      </select>,
+    )
     yours = ix.highlightsOf.get(id) ?? []
   } else if (ix.claim.has(id)) {
     const c = ix.claim.get(id)!

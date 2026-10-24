@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Excerpt, KnowledgeCandidate, PersonalWorldGraph } from '../../../lib/runtimeApi'
-import { buildKnowledgeIndex, HIGHLIGHT_LIMIT, isEmptyKnowledge, UNIVERSE_LIMIT, UNPLACED, type KnowledgeInput } from './model'
+import { buildKnowledgeIndex, HIGHLIGHT_LIMIT, isEmptyKnowledge, movePlan, moveTargets, UNIVERSE_LIMIT, UNPLACED, type KnowledgeInput } from './model'
 import { CAP, moreId, relatedConcepts, sceneConcept, sceneDomain, sceneUniverse, MORE_DOMAINS } from './scenes'
 
 const cand = (id: string, kind: string, extra: Partial<KnowledgeCandidate> = {}): KnowledgeCandidate =>
@@ -190,5 +190,25 @@ describe('aggregation at scale', () => {
     expect(l2.nodes.filter((n) => n.kind === 'evidence').length).toBe(CAP.evidence)
     expect(l2.nodes.filter((n) => n.kind === 'source').length).toBe(CAP.sources - 1)
     expect(l2.nodes.filter((n) => n.kind === 'more').length).toBe(3)
+  })
+})
+
+describe('moving a concept to another domain (KNOWLEDGE-NODE-EDIT)', () => {
+  const ix = build({
+    universe: { candidates: [concept('a'), concept('b'), concept('g', { placement: { method: 'assigned', galaxy_id: 'gal' } } as Partial<KnowledgeCandidate>)], universe: { galaxies: [{ id: 'gal', label: 'Seed', status: 'ACTIVE' }] } } as unknown as KnowledgeInput['universe'],
+    graph: graph([domain('d1', 'Pricing'), domain('d2', 'Hiring'), domain('d3', 'Ops')], [placement('a', 'd1'), placement('concept.a', 'd3', 'REJECTED'), placement('a', 'd2')]),
+  })
+
+  it('offers only graph domains the concept is not drawn in', () => {
+    expect(ix.domainOf.get('a')).toBe('d1')
+    expect(moveTargets(ix, 'a').map((d) => d.id).sort()).toEqual(['d2', 'd3'])
+    expect(moveTargets(ix, 'b').map((d) => d.id).sort()).toEqual(['d1', 'd2', 'd3'])
+    expect(moveTargets(ix, 'g').map((d) => d.id)).not.toContain('gal')
+  })
+
+  it('attaches to the new domain, then detaches every active placement elsewhere', () => {
+    expect(movePlan(ix, 'a', 'd3')).toEqual({ attach: { knowledgeRef: 'a', domainRef: 'd3' }, detach: ['p.a.d1', 'p.a.d2'] })
+    expect(movePlan(ix, 'a', 'd2').detach).toEqual(['p.a.d1'])
+    expect(movePlan(ix, 'b', 'd1')).toEqual({ attach: { knowledgeRef: 'b', domainRef: 'd1' }, detach: [] })
   })
 })

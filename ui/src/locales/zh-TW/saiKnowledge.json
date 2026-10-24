@@ -94,7 +94,8 @@
     "open": "打開",
     "close": "關閉",
     "focus": "打開領域",
-    "rename": "改名"
+    "rename": "改名",
+    "moveTo": "移到領域…"
   },
   "hint": "點一下打開 · 滾輪縮放 · 拖曳平移 · Esc 回上一層",
   "error": {
@@ -106,5 +107,12 @@
     "cappedKnowledge": "只顯示前 {{count}} 筆知識。數量只計算顯示的部分。",
     "cappedHighlights": "只顯示前 {{count}} 則重點。",
     "noPlacement": "無法載入領域，所以全部顯示在「尚未歸入領域」。"
+  },
+  "move": {
+    "title": "移動概念",
+    "bar": "把「{{concept}}」從 {{from}} 移到 {{to}}？",
+    "confirm": "確認",
+    "cancel": "取消",
+    "failed": "沒有移成功，請再試一次。"
   }
 }

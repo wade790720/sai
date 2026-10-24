@@ -94,7 +94,8 @@
     "open": "Open",
     "close": "Close",
     "focus": "Open the domain",
-    "rename": "Rename"
+    "rename": "Rename",
+    "moveTo": "Move to domain…"
   },
   "hint": "Click to open · Scroll to zoom · Drag to pan · Esc to go up",
   "error": {
@@ -106,5 +107,12 @@
     "cappedKnowledge": "Showing the first {{count}} Knowledge items. Counts are for what is shown.",
     "cappedHighlights": "Showing the first {{count}} highlights.",
     "noPlacement": "Domains could not be loaded, so everything is shown as Unplaced."
+  },
+  "move": {
+    "title": "Move a concept",
+    "bar": "Move “{{concept}}” from {{from}} to {{to}}?",
+    "confirm": "Confirm",
+    "cancel": "Cancel",
+    "failed": "The move did not save. Try again."
   }
 }
