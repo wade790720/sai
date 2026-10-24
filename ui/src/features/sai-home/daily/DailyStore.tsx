@@ -2,6 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { useTranslation } from 'react-i18next'
 import {
   runtimeActivityYear,
+  runtimeAnswerDailyRecall,
   runtimeDaily,
   runtimeSaveDailyPlan,
   runtimeSaveDailyReview,
@@ -12,6 +13,7 @@ import {
   type DailyItemDraft,
   type DailyPlan,
   type DailyPlanStatus,
+  type DailyRecallAnswer,
   type DailyReview,
   type DailyReviewInput,
   modeKey,
@@ -35,6 +37,8 @@ interface DailyStore {
   savePlan: (items: (DailyItemDraft & { id?: string })[], status: DailyPlanStatus) => Promise<string | null>
   tick: (item: DailyItem, done: boolean) => Promise<void>
   saveReview: (input: Omit<DailyReviewInput, 'expected_revision'>) => Promise<ContextItem[] | null>
+  /** DAILY-RECALL-001: true when the answer was stored (the review, if any, carries it). */
+  answerRecall: (recallId: string, answer: DailyRecallAnswer) => Promise<boolean>
   journal: boolean
   setJournal: (open: boolean) => void
 }
@@ -149,6 +153,18 @@ export function DailyProvider({ children, offerEvening, now = () => new Date() }
     }
   }, [today, review, newDay, failed, toast, t])
 
+  const answerRecall = useCallback(async (recallId: string, answer: DailyRecallAnswer) => {
+    if (newDay()) return false
+    try {
+      const next = await runtimeAnswerDailyRecall(today, recallId, answer)
+      if (next) setReview(next)
+      return true
+    } catch (err) {
+      failed(err)
+      return false
+    }
+  }, [today, newDay, failed])
+
   // The evening offer: once a day, in the app only (never a notification).
   useEffect(() => {
     if (!offerEvening || !loaded) return
@@ -164,8 +180,8 @@ export function DailyProvider({ children, offerEvening, now = () => new Date() }
   }, [offerEvening, loaded, review])
 
   const value = useMemo<DailyStore>(() => ({
-    today, plan, review, days, loaded, refresh, savePlan, tick, saveReview, journal, setJournal,
-  }), [today, plan, review, days, loaded, refresh, savePlan, tick, saveReview, journal])
+    today, plan, review, days, loaded, refresh, savePlan, tick, saveReview, answerRecall, journal, setJournal,
+  }), [today, plan, review, days, loaded, refresh, savePlan, tick, saveReview, answerRecall, journal])
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>
 }

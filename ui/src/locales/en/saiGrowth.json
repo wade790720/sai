@@ -100,7 +100,12 @@
   },
   "capability": {
     "general": "general",
-    "daily_review": "daily review"
+    "daily_review": "daily review",
+    "reasoning": "reasoning",
+    "coding": "coding",
+    "knowledge_extraction": "knowledge extraction",
+    "visual_design": "visual design",
+    "fast": "fast"
   },
   "memText": {
     "patternTitle_one": "{{count}} similar “{{outcome}}” case · {{capability}}",
@@ -115,5 +120,42 @@
     "blocked": "Blocked: {{text}}",
     "done": "Done: {{text}}",
     "listSep": "; "
+  },
+  "propText": {
+    "fallbackTarget": "a fallback",
+    "REPEATED_FAILURE": {
+      "observation_one": "{{count}} {{outcome}} outcome observed for {{capability}} tasks in this workspace.",
+      "observation_other": "{{count}} {{outcome}} outcomes observed for {{capability}} tasks in this workspace.",
+      "change": "For future {{capability}} tasks, avoid a large change in one step. Make smaller changes and check each one (reference, confirm, test locally, then expand).",
+      "risk": "May slow exploration or add process overhead."
+    },
+    "ROUTING_ISSUE": {
+      "observation_one": "Provider {{failed}} failed {{count}} time for {{capability}} tasks. {{target}} succeeded instead.",
+      "observation_other": "Provider {{failed}} failed {{count}} times for {{capability}} tasks. {{target}} succeeded instead.",
+      "change": "Prefer {{target}} over {{failed}} for {{capability}}.",
+      "risk": "The other provider may have different cost and quality trade-offs."
+    },
+    "CONTEXT_ISSUE": {
+      "observation_one": "{{count}} rejected or failed {{capability}} outcome had no Personal Context, Workspace Knowledge or Learned Experience.",
+      "observation_other": "{{count}} rejected or failed {{capability}} outcomes had no Personal Context, Workspace Knowledge or Learned Experience.",
+      "change": "Find out why no Personal Context or Knowledge was available for {{capability}}. Consider declaring context or ingesting Knowledge for it.",
+      "risk": "More context makes the prompt longer and costs more."
+    },
+    "WORKFLOW_PATTERN": {
+      "observation_one": "{{count}} accepted or successful {{capability}} outcome has this workflow shape.",
+      "observation_other": "{{count}} accepted or successful {{capability}} outcomes share the same workflow shape.",
+      "change": "Consider making this repeated successful sequence an explicit Procedure Candidate.",
+      "risk": "May not fit a different kind of task."
+    }
+  },
+  "scope": {
+    "RUNTIME_ROUTING": "model routing",
+    "PROMPT_POLICY": "prompt policy",
+    "CONTEXT_SELECTION": "context selection",
+    "KNOWLEDGE_RETRIEVAL": "knowledge retrieval",
+    "WORKFLOW": "workflow",
+    "UI_BEHAVIOR": "interface behavior",
+    "CONFIGURATION": "configuration",
+    "SOURCE_CODE": "source code"
   }
 }

@@ -1,8 +1,9 @@
 import { expect, it } from 'vitest'
 import i18next from 'i18next'
-import type { GrowthOutcome, MemoryItem } from '../../../lib/runtimeApi'
+import type { AdjustmentProposal, GrowthOutcome, MemoryItem } from '../../../lib/runtimeApi'
+import en from '../../../locales/en/saiGrowth.json'
 import zh from '../../../locales/zh-TW/saiGrowth.json'
-import { currentOutcomes, memoryText } from './model'
+import { currentOutcomes, memoryText, proposalText } from './model'
 
 const o = (id: string, at: string, origin: GrowthOutcome['origin'], review_id: string | null = null): GrowthOutcome =>
   ({ id, run_id: origin === 'RUN' ? `run_${id}` : '', created_at: at, outcome_type: origin === 'RUN' ? 'SUCCESS' : 'REFLECTION', result: id, feedback: '', user_confirmed: true, origin, review_id })
@@ -42,4 +43,33 @@ it('says a memory record in zh-TW from its structured data; an old record keeps 
   expect(memoryText(mem('CASE', 'general run — PARTIAL', 'Outcome: PARTIAL. User feedback: half'), t))
     .toEqual({ title: 'general run — PARTIAL', content: 'Outcome: PARTIAL. User feedback: half' })
   expect(memoryText(mem('CASE', 'old', 'Outcome: ACCEPTED.', { outcome_type: 'ACCEPTED', capability: 'chat' }), t).content).toBe('Outcome: ACCEPTED.')
+})
+
+const prop = (metadata?: AdjustmentProposal['metadata']): AdjustmentProposal =>
+  ({ id: 'p', created_at: '2026-10-24', source_review_id: 'r', source_run_ids: [], observation: 'raw obs', proposed_change: 'raw change',
+    target_scope: 'WORKFLOW', expected_benefit: '', risk: 'raw risk', confidence: 0.6, status: 'PROPOSED', metadata })
+
+it('says a proposal in zh-TW from its structured data; an old proposal keeps its raw text (PROPOSAL-ZH-TW-001)', async () => {
+  const i18n = i18next.createInstance()
+  await i18n.init({ lng: 'zh-TW', ns: ['saiGrowth'], defaultNS: 'saiGrowth', resources: { 'zh-TW': { saiGrowth: zh } } })
+  const t = i18n.getFixedT('zh-TW', 'saiGrowth')
+  const failed = proposalText(prop({ review_class: 'REPEATED_FAILURE', outcome_count: 2, outcome_type: 'REJECTED', capability: 'GENERAL', direction: 'negative' }), t)
+  expect(failed.observation).toBe('在這個工作區，一般任務有 2 次「沒用」的結果。')
+  expect(failed.risk).toBe('可能讓探索變慢，或多一些流程。')
+  const routing = proposalText(prop({ review_class: 'ROUTING_ISSUE', outcome_count: 3, capability: 'chat', failed_provider: 'kimi', suggested_target: 'anthropic' }), t)
+  expect(routing.change).toBe('chat任務優先用 anthropic，不用 kimi。')
+  expect(proposalText(prop({ review_class: 'ROUTING_ISSUE', outcome_count: 3, capability: 'chat', failed_provider: 'kimi', suggested_target: null }), t).observation)
+    .toBe('kimi 在chat任務失敗了 3 次，改由 備用模型 完成。')
+  // made before PROPOSAL-ZH-TW-001: no metadata, empty metadata, or an unknown class
+  for (const old of [prop(), prop({}), prop({ review_class: 'SOMETHING_NEW' })]) {
+    expect(proposalText(old, t)).toEqual({ observation: 'raw obs', change: 'raw change', risk: 'raw risk' })
+  }
+})
+
+it('says a proposal in en with matching strings', async () => {
+  const i18n = i18next.createInstance()
+  await i18n.init({ lng: 'en', ns: ['saiGrowth'], defaultNS: 'saiGrowth', resources: { en: { saiGrowth: en } } })
+  const t = i18n.getFixedT('en', 'saiGrowth')
+  expect(proposalText(prop({ review_class: 'WORKFLOW_PATTERN', outcome_count: 2, outcome_type: 'ACCEPTED', capability: 'general', direction: 'positive' }), t).observation)
+    .toBe('2 accepted or successful general outcomes share the same workflow shape.')
 })
