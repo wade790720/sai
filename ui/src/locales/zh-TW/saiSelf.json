@@ -1,0 +1,88 @@
+{
+  "title": "Sai 怎麼看你",
+  "subtitle": "這份文件由你的記憶組成。每一條都寫出來源。你改正一條，就是你對 Sai 的宣告。",
+  "crumb": "Sai 怎麼看你",
+  "close": "關閉",
+  "loading": "正在讀取…",
+  "loadFailed": "讀不到這份文件。",
+  "changes": {
+    "show": "顯示變更",
+    "hide": "隱藏變更",
+    "title": "最近 30 天的變更",
+    "empty": "最近 30 天沒有變更。",
+    "added": "新增",
+    "corrected": "改正",
+    "archived": "封存",
+    "rejected": "不是",
+    "was": "原本：{{text}}"
+  },
+  "narrative": {
+    "label": "Sai 的理解",
+    "badge": {
+      "CANDIDATE": "候選",
+      "CONFIRMED": "你已確認",
+      "OWNER": "你寫的"
+    },
+    "update": "更新",
+    "write": "更新 Sai 的理解",
+    "confirm": "這樣對",
+    "rewrite": "改寫",
+    "save": "存下",
+    "cancel": "取消",
+    "route": "會用：{{route}}",
+    "routeExternal": "會用：{{route}}（外部服務）",
+    "routeNone": "目前沒有可用的模型",
+    "generating": "Sai 正在寫…",
+    "overwriteAsk": "這段是你自己寫的。要讓 Sai 的新版本取代它嗎？",
+    "overwrite": "取代",
+    "dropped_one": "丟掉了 {{count}} 句沒有標來源的句子。",
+    "dropped_other": "丟掉了 {{count}} 句沒有標來源的句子。",
+    "none": "這次沒有可用的理解。",
+    "noModel": "目前沒有可用的模型，Sai 這次不能寫。",
+    "failed": "Sai 這次沒有寫成。",
+    "saved": "已存下你寫的理解。",
+    "confirmed": "已確認這段理解。",
+    "citeTitle": "根據：{{title}}",
+    "citeGone": "這一條已不在文件裡",
+    "rule": "每一句都要標出根據的項目。沒有標的句子，Sai 不會存。"
+  },
+  "item": {
+    "badge": {
+      "said": "你說的",
+      "confirmed": "你已確認",
+      "inferred": "來源推得"
+    },
+    "sourceThread": "來源：對話「{{title}}」",
+    "sourceRuns_one": "來源：{{count}} 次對話",
+    "sourceRuns_other": "來源：{{count}} 次對話",
+    "sourceManual": "來源：你手動寫下",
+    "quote": "原文摘錄",
+    "correct": "改正",
+    "archive": "封存",
+    "titleField": "標題",
+    "contentField": "內容",
+    "save": "存下改正",
+    "cancel": "取消",
+    "corrected": "已改正。舊的一條保留在變更紀錄裡。",
+    "archived": "已封存。",
+    "failed": "這次沒有改成。"
+  },
+  "guesses": {
+    "title_one": "推測（{{count}}）",
+    "title_other": "推測（{{count}}）",
+    "what": "Sai 猜的，還沒有經過你確認。它們不會進入對話。",
+    "confirm": "確認",
+    "notTrue": "不是",
+    "failed": "這次沒有記下你的決定。"
+  },
+  "empty": "這一段還沒有東西。跟 Sai 聊你的{{topic}}，或丟一份關於你的文件進來。",
+  "topic": {
+    "PROFILE": "背景",
+    "PREFERENCE": "偏好",
+    "VALUE": "在意的事",
+    "GOAL": "目標",
+    "INTEREST": "興趣",
+    "CONSTRAINT": "限制",
+    "LANGUAGE": "語言習慣"
+  }
+}

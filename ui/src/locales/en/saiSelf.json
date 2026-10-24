@@ -1,0 +1,88 @@
+{
+  "title": "How Sai sees you",
+  "subtitle": "This document is made from your memory. Each line shows its source. When you correct a line, you declare it to Sai.",
+  "crumb": "How Sai sees you",
+  "close": "Close",
+  "loading": "Loading…",
+  "loadFailed": "Could not load this document.",
+  "changes": {
+    "show": "Show changes",
+    "hide": "Hide changes",
+    "title": "Changes in the last 30 days",
+    "empty": "No changes in the last 30 days.",
+    "added": "Added",
+    "corrected": "Corrected",
+    "archived": "Archived",
+    "rejected": "Not true",
+    "was": "Was: {{text}}"
+  },
+  "narrative": {
+    "label": "Sai's understanding",
+    "badge": {
+      "CANDIDATE": "Candidate",
+      "CONFIRMED": "You confirmed",
+      "OWNER": "You wrote"
+    },
+    "update": "Update",
+    "write": "Update Sai's understanding",
+    "confirm": "That's right",
+    "rewrite": "Rewrite",
+    "save": "Save",
+    "cancel": "Cancel",
+    "route": "Uses: {{route}}",
+    "routeExternal": "Uses: {{route}} (external service)",
+    "routeNone": "No model is available now",
+    "generating": "Sai is writing…",
+    "overwriteAsk": "You wrote this section yourself. Replace it with Sai's new version?",
+    "overwrite": "Replace",
+    "dropped_one": "Dropped {{count}} sentence that named no source.",
+    "dropped_other": "Dropped {{count}} sentences that named no source.",
+    "none": "No usable understanding this time.",
+    "noModel": "No model is available, so Sai cannot write this time.",
+    "failed": "Sai could not write this time.",
+    "saved": "Saved what you wrote.",
+    "confirmed": "Confirmed this understanding.",
+    "citeTitle": "Based on: {{title}}",
+    "citeGone": "This line is no longer in the document",
+    "rule": "Each sentence must name the line it is based on. Sai does not keep a sentence that does not."
+  },
+  "item": {
+    "badge": {
+      "said": "You said",
+      "confirmed": "You confirmed",
+      "inferred": "Inferred from a source"
+    },
+    "sourceThread": "Source: conversation “{{title}}”",
+    "sourceRuns_one": "Source: {{count}} conversation",
+    "sourceRuns_other": "Source: {{count}} conversations",
+    "sourceManual": "Source: you wrote it",
+    "quote": "Source quote",
+    "correct": "Correct",
+    "archive": "Archive",
+    "titleField": "Title",
+    "contentField": "Content",
+    "save": "Save correction",
+    "cancel": "Cancel",
+    "corrected": "Corrected. The old line stays in the change list.",
+    "archived": "Archived.",
+    "failed": "That did not save."
+  },
+  "guesses": {
+    "title_one": "Guess ({{count}})",
+    "title_other": "Guesses ({{count}})",
+    "what": "Sai's guesses that you have not confirmed. They do not go into conversations.",
+    "confirm": "Confirm",
+    "notTrue": "Not true",
+    "failed": "Your decision did not save."
+  },
+  "empty": "Nothing here yet. Tell Sai about your {{topic}}, or add a document about you.",
+  "topic": {
+    "PROFILE": "background",
+    "PREFERENCE": "preferences",
+    "VALUE": "values",
+    "GOAL": "goals",
+    "INTEREST": "interests",
+    "CONSTRAINT": "limits",
+    "LANGUAGE": "language habits"
+  }
+}
