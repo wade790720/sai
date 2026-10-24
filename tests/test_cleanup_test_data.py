@@ -112,7 +112,7 @@ def test_preview_groups_by_demo_wording_cutoff_and_source(root, tmp_path):
     assert [g["group_id"] for g in p["groups"]] == [f"g{i}" for i in range(1, len(p["groups"]) + 1)]
     for g in p["groups"]:
         assert g["count"] == len(g["members"]) and 1 <= len(g["samples"]) <= 3 and g["reason"]
-        assert set(g["samples"][0]) == {"id", "title", "created_at", "source"}
+        assert set(g["samples"][0]) == {"store", "id", "title", "created_at", "source"}
     assert p["earliest_by_source"] == {}  # a cutoff was given
 
 
@@ -257,3 +257,120 @@ def test_runtime_restore_refuses_a_snapshot_with_files_it_cannot_restore(root, t
     service.extra_files = {}
     with pytest.raises(WorldResetError, match="knowledge_candidates"):
         service.restore(snapshot_id=manifest.snapshot_id, actor="t")
+
+
+# -- review round (architect): runtime guard, signals, labels, ingest batches --------------
+
+
+@pytest.fixture(autouse=True)
+def _runtime_not_running(monkeypatch):
+    """apply/restore read the OS listening table; tests must not depend on a runtime on this machine."""
+    monkeypatch.setattr(ctd, "_runtime_listening", lambda port=8787: False)
+
+
+def test_apply_and_restore_refuse_while_the_runtime_listens(root, tmp_path, monkeypatch):
+    r, ids = root
+    pj = tmp_path / "p.json"
+    gid = _group_of(_preview(r, pj), ids["demo_kc"])["group_id"]
+    before = _tree(r)
+    monkeypatch.setattr(ctd, "_runtime_listening", lambda port=8787: True)
+    with pytest.raises(SystemExit, match="Stop the runtime first"):
+        _apply(r, pj, gid)
+    with pytest.raises(SystemExit, match="Stop the runtime first"):
+        ctd.main(["--restore", "reset_x", "--root", str(r)])
+    assert _tree(r) == before
+
+
+def test_listening_table_parser_reads_netstat_without_connecting():
+    win = """
+  TCP    0.0.0.0:135            0.0.0.0:0              LISTENING       1504
+  TCP    127.0.0.1:52011        127.0.0.1:8787         ESTABLISHED     900
+"""
+    assert not ctd.listening_in(win, 8787)  # a client connected TO 8787 is not a listener
+    assert ctd.listening_in(win + "  TCP    127.0.0.1:8787         0.0.0.0:0              LISTENING       4242\n", 8787)
+    assert ctd.listening_in("  TCP    127.0.0.1:8787    0.0.0.0:0    接聽中    4242\n", 8787)  # localized state
+    assert ctd.listening_in("  TCP    [::1]:8787             [::]:0                 LISTENING       7\n", 8787)
+    assert ctd.listening_in("tcp        0      0 127.0.0.1:8787          0.0.0.0:*               LISTEN\n", 8787)
+    assert not ctd.listening_in("  TCP    127.0.0.1:18787        0.0.0.0:0              LISTENING       7\n", 8787)
+
+
+def test_preview_labels_wording_and_domain_groups(root, tmp_path):
+    r, ids = root
+    p = _preview(r, tmp_path / "p.json")
+    wording = _group_of(p, ids["worded"])
+    assert wording["default_selected"] is False and ctd.NOTE_WORDING in wording["notes"]
+    domain = _group_of(p, ids["demo_dom"])
+    assert ctd.NOTE_DOMAIN in domain["notes"] and domain["default_selected"] is True
+    assert all(ctd.NOTE_DOMAIN not in g["notes"] for g in p["groups"] if "domain_candidates" not in g["store"])
+    out = ctd.render_table(p)
+    assert "注意：" + ctd.NOTE_WORDING in out and "注意：" + ctd.NOTE_DOMAIN in out
+
+
+def test_ingest_batch_is_one_group_across_stores_and_applies(root, tmp_path, capsys):
+    from sai.runtime.domain_placement import PlacementObservation
+
+    r, ids = root
+    data = r / "data"
+    kc = KnowledgeCandidateStore(persist_dir=data / "cognition")
+    owner = UniverseRef.for_workspace(WS)
+    batch = "ingest-20260301T000000Z-abcd1234"
+    a = kc.append(KnowledgeCandidate(kind=CandidateKind.CONCEPT, owner=owner, title="Pricing power",
+                                     payload={"canonical_name": "Pricing power"}, run_id=batch,
+                                     provenance={"origin": "SOURCE_GROUNDED", "run_id": batch}))
+    b = kc.append(KnowledgeCandidate(kind=CandidateKind.CONCEPT, owner=owner, title="Moats",
+                                     payload={"canonical_name": "Moats"}, run_id="ingest-other-1",
+                                     provenance={"origin": "SOURCE_GROUNDED"}))
+    dom = DomainCandidateStore(persist_dir=data / "world").form_or_reinforce(
+        workspace_id=WS, label="Business", observation=DomainObservation(
+            support_kind=SupportKind.SOURCE_GROUNDED_SIGNAL, observation_ref="youtube:x"))
+    place = DomainPlacementStore(persist_dir=data / "world").record_or_reinforce(
+        workspace_id=WS, knowledge_ref=a.id, domain_ref=dom.id, observation=PlacementObservation(
+            support_kind=SupportKind.SOURCE_GROUNDED_SIGNAL, observation_ref=batch))
+
+    pj = tmp_path / "p.json"
+    p = _preview(r, pj)
+    g = _group_of(p, a.id)
+    assert g["reason_code"] == "ingest_batch" and g["key"] == batch
+    assert {m["id"] for m in g["members"]} == {a.id, place.id}
+    assert g["store"] == "domain_placements+knowledge_candidates" and g["default_selected"] is False
+    assert _group_of(p, b.id)["key"] == "ingest-other-1"  # another batch, another group
+    assert _group_of(p, dom.id)["reason_code"] == "source_run"  # not linkable by run id: stays per store
+
+    capsys.readouterr()
+    assert _apply(r, pj, g["group_id"]) == 0
+    assert KnowledgeCandidateStore(persist_dir=data / "cognition").get(a.id).status == "REJECTED"
+    assert DomainPlacementStore(persist_dir=data / "world").get(place.id).lifecycle == "REJECTED"
+    assert KnowledgeCandidateStore(persist_dir=data / "cognition").get(b.id).status == "CANDIDATE"
+
+
+def _formation(data):
+    from sai.runtime.domain_formation import DomainFormationService
+
+    pc = PersonalContextStore(persist_dir=data / "context")
+    sig = DomainSignalStore(persist_dir=data / "world")
+    dom = DomainCandidateStore(persist_dir=data / "world")
+    return sig, DomainFormationService(workspace_id=WS, personal_context=pc, domain_signals=sig,
+                                       domain_candidates=dom, enabled=True)
+
+
+@pytest.mark.parametrize("archived", [False, True])
+def test_an_archived_signal_no_longer_counts_toward_formation(tmp_path, archived):
+    from sai.runtime.world_router import WorldRouterOutcome
+
+    data = tmp_path / "root" / "data"
+    sig, formation = _formation(data)
+    old = sig.record(workspace_id=WS, label="Marketing", run_id="run_aaaaaaaaaaaa")
+    sig.record(workspace_id=WS, label="Marketing", run_id="run_bbbbbbbbbbbb")
+    if archived:
+        assert ctd._archive("domain_signals", {"domain_signals": sig}, None, old.id, "g1 test") == "archived"
+        assert sig.find_by_label(workspace_id=WS, label="Marketing") is None
+    new = sig.record(workspace_id=WS, label="Marketing", run_id="run_cccccccccccc")
+    result = formation.evaluate_turn(WorldRouterOutcome(domain_signals_written=[{"label": "Marketing"}]))
+    assert result.error is None
+    if archived:
+        # a fresh signal: only the new mention counts, so one run is not enough to form
+        assert new.id != old.id and new.observed_count == 1 and result.formed == []
+        reloaded = DomainSignalStore(persist_dir=data / "world")
+        assert reloaded.find_by_label(workspace_id=WS, label="Marketing").id == new.id
+    else:
+        assert new.id == old.id and [c.label for c in result.formed] == ["Marketing"]

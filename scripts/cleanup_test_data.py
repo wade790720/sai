@@ -58,10 +58,16 @@ _CONVERSATION_RUN = re.compile(r"^run_[0-9a-f]{12}$")
 REASONS = {
     "adr069_demo": "ADR-069 sandbox demo data (sandbox workspace, SANDBOX_DEMO_SEED, demo flag or sandbox-seed actor)",
     "demo_or_test_wording": "text contains 【示範】 or test wording",
+    "ingest_batch": "one ingestion run (ingest-<id>): its knowledge candidates and the placements that name that run",
     "before_cutoff": "created before the --before date (before the Owner's real use)",
     "source_run": "same store, source and creation day",
 }
 _PRIORITY = list(REASONS)
+#: Only demo groups are proposed for selection; every other group waits for the Owner's choice.
+DEFAULT_SELECTED = {"adr069_demo"}
+NOTE_WORDING = "含測試字樣，可能是誤判；請先看樣本"
+NOTE_DOMAIN = "套用後此領域不會再自動形成，需手動建立"
+RUNTIME_PORT = 8787
 
 
 # -- reading (read-only) ----------------------------------------------------
@@ -145,6 +151,19 @@ def _is_demo(store: str, row: dict[str, Any], demo_ids: set[str]) -> bool:
     )
 
 
+def _ingest_run(store: str, row: dict[str, Any]) -> Optional[str]:
+    """The ingestion run an item came from, when the row names exactly one. Signals and
+    domain candidates from source growth carry no run id (only a provider key that several
+    ingests of one source share), so they are never linked to a batch."""
+    if store == "knowledge_candidates":
+        run = str(row.get("run_id") or _d(row.get("provenance")).get("run_id") or "")
+        return run if run.startswith("ingest-") else None
+    if store == "domain_placements":
+        runs = {str(r) for r in (row.get("observation_refs") or []) if str(r).startswith("ingest-")}
+        return runs.pop() if len(runs) == 1 else None
+    return None
+
+
 def _row_hash(row: dict[str, Any]) -> str:
     return hashlib.sha256(json.dumps(row, sort_keys=True, ensure_ascii=False).encode("utf-8")).hexdigest()
 
@@ -172,6 +191,8 @@ def build_preview(root: Path, before: Optional[str]) -> dict[str, Any]:
             key = ("adr069_demo", store, "")
         elif any(t in _text(store, row) for t in DEMO_TEXT) or TEST_WORDS.search(_text(store, row)):
             key = ("demo_or_test_wording", store, "")
+        elif _ingest_run(store, row):
+            key = ("ingest_batch", "", _ingest_run(store, row))
         elif before and it["created_at"] and it["created_at"][:10] < before:
             key = ("before_cutoff", store, f"< {before}")
         else:
@@ -180,12 +201,16 @@ def build_preview(root: Path, before: Optional[str]) -> dict[str, Any]:
 
     out_groups = []
     for n, key in enumerate(sorted(groups, key=lambda k: (_PRIORITY.index(k[0]), k[1], k[2])), start=1):
-        members = sorted(groups[key], key=lambda it: (it["created_at"], it["id"]))
+        members = sorted(groups[key], key=lambda it: (it["created_at"], it["store"], it["id"]))
+        stores = sorted({it["store"] for it in members})
+        notes = [NOTE_WORDING] if key[0] == "demo_or_test_wording" else []
+        if "domain_candidates" in stores:
+            notes.append(NOTE_DOMAIN)
         out_groups.append({
-            "group_id": f"g{n}", "reason_code": key[0], "reason": REASONS[key[0]], "store": key[1], "key": key[2],
-            "count": len(members),
-            "samples": [{k: it[k] for k in ("id", "title", "created_at", "source")} for it in members[:3]],
-            "members": [{"id": it["id"], "row_sha256": _row_hash(it["row"])} for it in members],
+            "group_id": f"g{n}", "reason_code": key[0], "reason": REASONS[key[0]], "store": "+".join(stores),
+            "key": key[2], "count": len(members), "default_selected": key[0] in DEFAULT_SELECTED, "notes": notes,
+            "samples": [{k: it[k] for k in ("store", "id", "title", "created_at", "source")} for it in members[:3]],
+            "members": [{"store": it["store"], "id": it["id"], "row_sha256": _row_hash(it["row"])} for it in members],
         })
 
     earliest: dict[str, dict[str, Any]] = {}
@@ -212,7 +237,9 @@ def render_table(preview: dict[str, Any]) -> str:
     lines = [f"root: {preview['root']}   before: {preview['before'] or '(not set)'}",
              f"fingerprint: {preview['grouping_fingerprint']}", ""]
     for g in preview["groups"]:
-        lines.append(f"{g['group_id']:>4}  {g['count']:>5}  {g['store']:<21} {g['reason_code']:<21} {g['key']}")
+        mark = "[x]" if g["default_selected"] else "[ ]"
+        lines.append(f"{mark} {g['group_id']:>4}  {g['count']:>5}  {g['store']:<21} {g['reason_code']:<21} {g['key']}")
+        lines += [f"{'':>12}注意：{note}" for note in g["notes"]]
         for s in g["samples"]:
             lines.append(f"{'':>12}{s['id']:<22} {s['created_at'][:19]:<19}  {s['source'][:28]:<28} {s['title']}")
     if not preview["groups"]:
@@ -235,6 +262,42 @@ class Refused(SystemExit):
 def _is_real_root(root: Path) -> bool:
     data = _canonical(root / "data")
     return any(_inside(data, real) or _inside(real, data) for real in real_data_dirs())
+
+
+def _runtime_listening(port: int = RUNTIME_PORT) -> bool:
+    """Reads the OS listening table (netstat); never opens a connection to the port.
+    Raises Refused when the table cannot be read, so an unknown state never passes."""
+    import subprocess
+
+    try:
+        out = subprocess.run(["netstat", "-ano" if os.name == "nt" else "-an"], capture_output=True,
+                             timeout=30, check=True).stdout.decode("utf-8", errors="replace")
+    except (OSError, subprocess.SubprocessError) as exc:
+        raise Refused(f"cannot read the listening table to check port {port}: {exc}")
+    return listening_in(out, port)
+
+
+def listening_in(netstat_text: str, port: int) -> bool:
+    for line in netstat_text.splitlines():
+        toks = line.split()
+        if not toks or not toks[0].lower().startswith("tcp"):
+            continue
+        addrs = [t for t in toks[1:] if ":" in t or t.count(".") == 4]
+        if len(addrs) < 2:
+            continue
+        local, foreign = addrs[0], addrs[1]
+        local_port = re.split(r"[:.]", local)[-1]
+        # a localized state column is still covered: a listening socket has no remote end
+        listening = "LISTEN" in line.upper() or foreign.endswith((":0", ":*", ".*"))
+        if local_port == str(port) and listening:
+            return True
+    return False
+
+
+def guard_runtime_stopped() -> None:
+    if _runtime_listening():
+        raise Refused(f"the Sai runtime is listening on 127.0.0.1:{RUNTIME_PORT}. Stop the runtime first "
+                      "(it keeps rows in memory and would override or ignore this change), then run again")
 
 
 def guard_write_root(root: Path, allow_real_root: bool) -> None:
@@ -316,6 +379,7 @@ def apply(root: Path, preview_path: Path, group_ids: list[str], confirm: str, al
     if unknown or not group_ids:
         raise Refused(f"unknown group id(s): {unknown or '(none given)'}; known: {sorted(known)}")
     guard_write_root(root, allow_real_root)
+    guard_runtime_stopped()
 
     current = build_preview(root, saved.get("before"))
     if current["grouping_fingerprint"] != saved.get("grouping_fingerprint"):
@@ -332,7 +396,7 @@ def apply(root: Path, preview_path: Path, group_ids: list[str], confirm: str, al
         g = by_id[gid]
         counts = results.setdefault(gid, {})
         for m in g["members"]:
-            what = _archive(g["store"], stores, knowledge, m["id"], f"{gid} {g['reason_code']}")
+            what = _archive(m["store"], stores, knowledge, m["id"], f"{gid} {g['reason_code']}")
             counts[what] = counts.get(what, 0) + 1
     restore = f'python scripts/cleanup_test_data.py --restore {manifest.snapshot_id} --root "{root}"'
     if allow_real_root and _is_real_root(root):
@@ -343,6 +407,7 @@ def apply(root: Path, preview_path: Path, group_ids: list[str], confirm: str, al
 
 def restore(root: Path, snapshot_id: str, allow_real_root: bool) -> dict:
     guard_write_root(root, allow_real_root)
+    guard_runtime_stopped()
     service, _ = _service(root)
     result = service.restore(snapshot_id=snapshot_id, actor=ACTOR)
     return {"ticket": TICKET, "mode": "restore", "root": str(root), **result.to_dict()}
