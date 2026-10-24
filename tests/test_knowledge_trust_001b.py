@@ -14,7 +14,8 @@ def test_recalled_candidate_is_traced_and_survives_replay(tmp_path, monkeypatch)
         excerpt="A hypothesis, not a source", score=3.0,
     )
     monkeypatch.setattr(core.growth, "recall", lambda _text: [candidate])
-    request = SaiRequest(input="Explain loss aversion")
+    # RUNTIME-ANSWER-THEN-RELATE-001: PERSONAL ('for me'), so Candidates are recalled.
+    request = SaiRequest(input="Explain loss aversion for me")
 
     response, thread = core.chat(request, async_cognition=True, client_turn_id="ctid_candidate-0001")
     expected = [{"id": "cand_test", "kind": "CONCEPT", "status": "CANDIDATE"}]
@@ -31,6 +32,8 @@ def test_recalled_candidate_is_traced_and_survives_replay(tmp_path, monkeypatch)
     assert replay.metadata["turn"]["replayed"] is True
     assert replay.metadata["candidates_used"] == expected
     assert replay.metadata["citations"] == []
+    # A WORLD question leaves Candidates out (architect decision 5).
+    assert core.handle(SaiRequest(input="Explain loss aversion")).run.candidates_used == []
 
 
 def test_no_recalled_candidate_has_empty_trace(tmp_path, monkeypatch):
