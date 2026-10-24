@@ -15,7 +15,7 @@ from sai.paths import get_sai_root
 
 ROOT = get_sai_root()
 PSYCH = ROOT / "data" / "knowledge" / "examples" / "psych_marketing_v01.yaml"
-UNIVERSE = ROOT / "data" / "knowledge" / "examples" / "knowledge_universe_v01.yaml"
+UNIVERSE = ROOT / "ui" / "fixtures" / "knowledge_universe_v01.yaml"
 
 
 def _raw(path: Path) -> dict:

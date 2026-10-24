@@ -11,7 +11,7 @@ from sai.paths import get_sai_root
 
 ROOT = get_sai_root()
 LAYOUT = ROOT / "ui" / "config" / "knowledge-layout-v01.json"
-BUNDLE = ROOT / "data" / "knowledge" / "examples" / "knowledge_universe_v01.yaml"
+BUNDLE = ROOT / "ui" / "fixtures" / "knowledge_universe_v01.yaml"
 APP = ROOT / "ui" / "src" / "App.tsx"
 CAMERA_TS = ROOT / "ui" / "src" / "features" / "knowledge-universe" / "adapter" / "camera.ts"
 VIEWPORT_TS = ROOT / "ui" / "src" / "features" / "knowledge-universe" / "useViewportMode.ts"
