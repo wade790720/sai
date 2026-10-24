@@ -5,7 +5,7 @@ import { runtimeConfirmSelfItem, runtimeRejectSelfItem, type SelfItemView } from
 import { SaiCore } from '../../home/SaiCore'
 import type { SaiCoreState } from '../../home/coreStateParams'
 import { useHighlights } from '../highlight/HighlightStore'
-import { COLS, DOT, MAX_DOTS, R1, R2, R3, WIDE, depth, fitView, toggleExpanded } from './orbitLayout'
+import { COLS, DOT, MAX_DOTS, R1, R2, R3, depth, fitView, toggleExpanded } from './orbitLayout'
 import { PALETTES, readTheme, writeTheme, type Theme } from './orbitTheme'
 import { RecentActivity } from './RecentActivity'
 import { splitSelf, useHomeLive, type HomeLive, type PartId } from './useHomeLive'
@@ -91,10 +91,14 @@ function buildClusters(live: HomeLive, highlights: string[], t: TFunction): Clus
 
 type Placed = { id: string; kind: 'cluster' | 'item' | 'leaf'; cluster: Cluster; item?: Item; label: string; x: number; y: number; a: number; r: number }
 
-/** The V4 orbit drawn from real runtime data. Clicking Sai Core shows or hides the View panel and Recent activity together. */
-export function HomeOrbit({ coreState, attentive, onOpenChat, onOpenKnowledge, onOpenGrowth, onOpenSkills }: {
+/** The V4 orbit drawn from real runtime data. Clicking Sai Core shows or hides the View strip. */
+export function HomeOrbit({ coreState, attentive, panelOpen, onTogglePanel, sideCard, onOpenChat, onOpenKnowledge, onOpenGrowth, onOpenSkills }: {
   coreState: SaiCoreState
   attentive: boolean
+  panelOpen: boolean
+  onTogglePanel: () => void
+  /** The Home answer card is open on the right: the orbit fits beside it. */
+  sideCard: boolean
   onOpenChat: () => void
   onOpenKnowledge: () => void
   onOpenGrowth: () => void
@@ -107,8 +111,7 @@ export function HomeOrbit({ coreState, attentive, onOpenChat, onOpenKnowledge, o
   const { items: highlightItems } = useHighlights()
   const highlightQuotes = useMemo(() => highlightItems.map((e) => e.quote), [highlightItems])
   const [size, setSize] = useState({ w: window.innerWidth, h: window.innerHeight })
-  const [panelOpen, setPanelOpen] = useState(() => window.innerWidth >= WIDE)
-  const [view, setView] = useState(() => fitView(window.innerWidth, window.innerHeight, window.innerWidth >= WIDE))
+  const [view, setView] = useState(() => fitView(window.innerWidth, window.innerHeight, sideCard))
   const [animating, setAnimating] = useState(false)
   const [hover, setHover] = useState<{ id: string; sx: number; sy: number } | null>(null)
   const [selected, setSelected] = useState<string | null>(null)
@@ -125,15 +128,16 @@ export function HomeOrbit({ coreState, attentive, onOpenChat, onOpenKnowledge, o
 
   const setTheme = (next: Theme) => { setThemeState(next); writeTheme(next) }
 
-  // A resized window fits the orbit again (a zoom or pan the person made is reset by that).
+  // A resized window, or the answer card opening or closing, fits the orbit again (a zoom or pan the person made is reset by that).
   useEffect(() => {
     const r = () => {
       setSize({ w: window.innerWidth, h: window.innerHeight })
-      setView(fitView(window.innerWidth, window.innerHeight, panelOpen))
+      setView(fitView(window.innerWidth, window.innerHeight, sideCard))
     }
+    r()
     window.addEventListener('resize', r)
     return () => window.removeEventListener('resize', r)
-  }, [panelOpen])
+  }, [sideCard])
   useEffect(() => {
     const el = vp.current
     if (!el) return
@@ -152,7 +156,6 @@ export function HomeOrbit({ coreState, attentive, onOpenChat, onOpenKnowledge, o
   }, [size])
 
   const animateTo = (v: typeof view) => { setAnimating(true); setView(v); window.setTimeout(() => setAnimating(false), 700) }
-  const togglePanel = () => { setPanelOpen(!panelOpen); animateTo(fitView(size.w, size.h, !panelOpen)) }
 
   const onPointerDown = (ev: React.PointerEvent) => {
     if (ev.button !== 0) return
@@ -222,12 +225,6 @@ export function HomeOrbit({ coreState, attentive, onOpenChat, onOpenKnowledge, o
     if (p.kind === 'item' && p.item!.open) { open(p.item!.open); return }
     if (p.kind === 'item' && p.item!.leaves.length) toggle(p)
     setSelected(p.kind === 'leaf' ? p.item!.id : p.id)
-  }
-  const focusCluster = (id: PartId) => {
-    const i = clusters.findIndex((c) => c.id === id)
-    const p = polar(R1 + 110, clusterAngle(i)), k = Math.min(1.05, view.k * 1.4)
-    setSelected(id)
-    animateTo({ k, x: -p.x * k, y: -p.y * k - 30 })
   }
 
   // Confirm / Not a project: the person's own decision on one of Sai's guesses (PATCH /v1/context/{id}).
@@ -359,7 +356,7 @@ export function HomeOrbit({ coreState, attentive, onOpenChat, onOpenKnowledge, o
         type="button"
         className={`sn-core ${panelOpen ? 'on' : ''}`}
         style={{ left: cx - 140 * view.k, top: cy - 140 * view.k, width: 280 * view.k, height: 280 * view.k }}
-        onClick={togglePanel}
+        onClick={onTogglePanel}
         title={t('orbit.coreHint')}
         aria-label={t('orbit.core')}
         aria-expanded={panelOpen}
@@ -420,21 +417,8 @@ export function HomeOrbit({ coreState, attentive, onOpenChat, onOpenKnowledge, o
         })()}
       </aside>
 
-      {!panelOpen && <button type="button" className="sn-panel-btn" onClick={togglePanel}>{t('view.open')}</button>}
-      <ViewPanel
-        open={panelOpen}
-        onClose={togglePanel}
-        coreState={coreState}
-        model={live.model}
-        clusters={clusters}
-        palette={pal}
-        selectedPart={sel?.cluster.id ?? null}
-        onFocusPart={focusCluster}
-        onRecenter={() => animateTo(fitView(size.w, size.h, panelOpen))}
-        theme={theme}
-        onTheme={setTheme}
-      />
-      <RecentActivity open={panelOpen} events={live.events} palette={pal} />
+      <ViewPanel open={panelOpen} onClose={onTogglePanel} onRecenter={() => animateTo(fitView(size.w, size.h, sideCard))} theme={theme} onTheme={setTheme} />
+      <RecentActivity events={live.events} palette={pal} />
     </div>
   )
 }

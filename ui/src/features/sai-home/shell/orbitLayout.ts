@@ -2,8 +2,8 @@
 export const R1 = 190, R2 = 305, R3 = 520
 export const COLS = 5, DOT = 7.5, MAX_DOTS = 40
 export const WIDE = 1100
-/** The View panel's reserved width when it is open on a wide window. */
-const PANEL_W = 640
+/** The Home answer card's reserved width when it is open on a wide window. */
+const CARD_W = 640
 /** A label past the deepest dot grid, so item names are not cut at the edge. */
 const LABEL_W = 60
 
@@ -17,9 +17,9 @@ export const depth = (n: number) => 14 + Math.ceil(Math.min(n, MAX_DOTS) / COLS)
  */
 export const FIT_R = R2 + depth(MAX_DOTS) + LABEL_W
 
-/** The orb stays on the window's center line; an open panel makes it smaller, not shifted. */
-export function fitView(w: number, h: number, panel: boolean) {
-  const free = Math.min(w - (panel && w >= WIDE ? PANEL_W : 0) - 120, h - 150)
+/** The orb stays on the window's center line; an open answer card makes it smaller, not shifted. */
+export function fitView(w: number, h: number, sideCard: boolean) {
+  const free = Math.min(w - (sideCard && w >= WIDE ? CARD_W : 0) - 120, h - 150)
   return { x: 0, y: -26, k: Math.min(1.05, Math.max(0.3, free / (2 * FIT_R))) }
 }
 

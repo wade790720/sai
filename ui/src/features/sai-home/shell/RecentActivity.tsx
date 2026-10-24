@@ -12,11 +12,10 @@ function ago(iso: string, lang: string): string {
   return fmt.format(Math.round(s / 86400), 'day')
 }
 
-/** Follows the View panel: clicking Sai Core hides both. */
-export function RecentActivity({ open, events, palette }: { open: boolean; events: HomeEvent[]; palette: Record<PartId, string> }) {
+export function RecentActivity({ events, palette }: { events: HomeEvent[]; palette: Record<PartId, string> }) {
   const { t, i18n } = useTranslation('saiShell')
   return (
-    <aside className={`sn-activity ${open ? '' : 'off'}`} aria-label={t('activity.title')} aria-hidden={!open} inert={!open}>
+    <aside className="sn-activity" aria-label={t('activity.title')}>
       <div className="a-head">{t('activity.title')}</div>
       {events.length === 0 ? (
         <p className="a-empty">{t('activity.empty')}</p>

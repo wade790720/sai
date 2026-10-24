@@ -89,6 +89,9 @@ function HomeNextPage() {
   // shows the thread it started; a next question while it is open continues
   // that thread, and the dock's Chat opens the same thread in full.
   const [homeCard, setHomeCard] = useState(false)
+  // The View strip under the composer: Sai Core opens it, Sai Core again or Esc closes it.
+  const [strip, setStrip] = useState(false)
+  const toggleStrip = useCallback(() => setStrip((s) => !s), [])
   // The orb settles on `outcome` for a moment after each reply, then idles.
   const [outcome, setOutcome] = useState(false)
   const wasReasoning = useRef(false)
@@ -202,11 +205,11 @@ function HomeNextPage() {
     <HighlightProvider openThread={openThreadForHighlight}>
       <DailyProvider offerEvening={mode === 'home' && !firstRun}>
       <AttachmentsProvider value={conv.attachments}>
-        <div className={`sn-root mode-${mode} ${leaving ? 'leaving' : ''}${sandbox ? ' is-sandbox' : ''}`} style={leaving ? { ['--lx' as string]: `${leaving.x}px`, ['--ly' as string]: `${leaving.y}px` } : undefined}>
+        <div className={`sn-root mode-${mode} ${leaving ? 'leaving' : ''}${sandbox ? ' is-sandbox' : ''}${strip && mode === 'home' ? ' strip-open' : ''}`} style={leaving ? { ['--lx' as string]: `${leaving.x}px`, ['--ly' as string]: `${leaving.y}px` } : undefined}>
           <LinkedHighlight mode={mode} />
           {mode === 'home' && (
             <>
-              <HomeOrbit coreState={coreState} attentive={focused} onOpenChat={() => setMode('chat')} onOpenKnowledge={openKnowledge} onOpenGrowth={() => onMode('growth')} onOpenSkills={() => openSkills()} />
+              <HomeOrbit coreState={coreState} attentive={focused} panelOpen={strip} onTogglePanel={toggleStrip} sideCard={homeCard} onOpenChat={() => setMode('chat')} onOpenKnowledge={openKnowledge} onOpenGrowth={() => onMode('growth')} onOpenSkills={() => openSkills()} />
               <HomeComposer onSend={askFromHome} onFocusChange={setFocused} disabled={conv.reasoning} />
               {homeCard && <HomeAnswer conv={conv} onOpenChat={() => onMode('chat')} onClose={() => setHomeCard(false)} />}
               <DailyIsland onProfile={() => onMode('profile')} />

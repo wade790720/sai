@@ -18,7 +18,7 @@
   "orbit": {
     "label": "Sai 的組成",
     "core": "Sai 核心",
-    "coreHint": "顯示或隱藏檢視面板與最近動態",
+    "coreHint": "顯示或隱藏主題與檢視控制",
     "part": "組成",
     "partOfSai": "Sai 的組成",
     "empty": "這裡還沒有東西",
@@ -91,17 +91,10 @@
     "needs_approval": "需要你核准"
   },
   "view": {
-    "open": "檢視 ▸",
     "title": "檢視",
     "hide": "隱藏面板",
-    "coreState": "核心狀態",
-    "model": "模型",
-    "noModel": "還沒有設定模型。請到設定新增。",
-    "parts": "組成",
     "recenter": "回到中心",
-    "theme": "主題",
-    "inUse": "使用中",
-    "hint": "點 Sai 核心可顯示或隱藏這個面板。滾輪縮放，拖曳移動。"
+    "theme": "主題"
   },
   "theme": {
     "sai": "Sai",

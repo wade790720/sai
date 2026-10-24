@@ -18,7 +18,7 @@
   "orbit": {
     "label": "Parts of Sai",
     "core": "Sai Core",
-    "coreHint": "Show or hide the View panel and Recent activity",
+    "coreHint": "Show or hide the theme and view controls",
     "part": "Part",
     "partOfSai": "Part of Sai",
     "empty": "Nothing here yet",
@@ -91,17 +91,10 @@
     "needs_approval": "Needs your approval"
   },
   "view": {
-    "open": "View ▸",
     "title": "View",
     "hide": "Hide panel",
-    "coreState": "Core state",
-    "model": "Model",
-    "noModel": "No model is set up yet. Add one in Settings.",
-    "parts": "Parts",
     "recenter": "Recenter",
-    "theme": "Theme",
-    "inUse": "In use",
-    "hint": "Click Sai Core to show or hide this panel. Scroll to zoom. Drag to pan."
+    "theme": "Theme"
   },
   "theme": {
     "sai": "Sai",
