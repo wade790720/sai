@@ -359,6 +359,8 @@ class RuntimeEventPublisher:
         knowledge_types_used: list[str] = []
         memory_used: list[dict[str, Any]] = []
         query_rewrite: Optional[dict[str, Any]] = None
+        question_type: Optional[str] = None
+        answer_then_relate: Optional[dict[str, Any]] = None
         request_id = events[0].request_id if events else None
         started_at = events[0].timestamp if events else None
         completed_at = None
@@ -389,6 +391,9 @@ class RuntimeEventPublisher:
                 knowledge_types_used = list(m.get("knowledge_types_used") or [])
                 memory_used = list(m.get("memory_used") or [])
                 query_rewrite = m.get("query_rewrite")
+                question_type = m.get("question_type")
+            if ev.event_type == RuntimeEventType.CORE_RUN_COMPLETED.value:
+                answer_then_relate = m.get("answer_then_relate")
             if ev.event_type == RuntimeEventType.MODEL_REQUEST_COMPLETED.value:
                 final_provider = m.get("provider")
                 final_model = m.get("model")
@@ -431,6 +436,9 @@ class RuntimeEventPublisher:
                 "memory_used": memory_used,
                 # ADR-071 C4: the rewrite is visible here and nowhere else.
                 "query_rewrite": query_rewrite,
+                # RUNTIME-ANSWER-THEN-RELATE-001 §6: type, whether the Librarian ran, k, ids, drops.
+                "question_type": question_type,
+                "answer_then_relate": answer_then_relate,
                 "event_sequence": [e.event_type for e in events],
                 "event_count": len(events),
                 "history_integrity": integrity,
