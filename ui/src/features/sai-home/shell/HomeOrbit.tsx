@@ -240,7 +240,8 @@ export function HomeOrbit({ coreState, attentive, panelOpen, onTogglePanel, side
     if (p.kind === 'cluster' && p.cluster.id === 'knowledge') { onOpenKnowledge(); return }
     if (p.kind === 'cluster' && p.cluster.id === 'experience') { onOpenGrowth(); return }
     if (p.kind === 'cluster' && p.cluster.id === 'skills') { onOpenSkills(); return }
-    const self = p.kind === 'cluster' && p.cluster.id === 'memory' ? {} : p.kind !== 'cluster' ? targetForOrbitItem(p.item!.id) : null
+    // Only Memory opens the Self document; every other part keeps its own click (leaves still expand).
+    const self = p.cluster.id !== 'memory' ? null : p.kind === 'cluster' ? {} : targetForOrbitItem(p.item!.id)
     if (self) { onOpenSelf(self); return }
     if (p.kind === 'item' && p.item!.open) { open(p.item!.open); return }
     if (p.kind === 'item' && p.item!.leaves.length) toggle(p)

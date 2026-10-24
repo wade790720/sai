@@ -15,6 +15,7 @@ it('maps orbit memory items to a document target', () => {
   expect(targetForOrbitItem('memory-guesses')).toEqual({ guesses: true })
   expect(targetForOrbitItem('projects-guesses')).toBeNull()
   expect(targetForOrbitItem('k-CONCEPT')).toBeNull()
+  for (const id of ['k-highlights', 'src-chats', 'exp-runs', 'p-ctx_0123456789ab', 'projects-archived', 'sk-on']) expect(targetForOrbitItem(id)).toBeNull()
 })
 
 it('turns cite markers into item numbers', () => {
