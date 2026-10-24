@@ -7,12 +7,13 @@ import { inSandbox } from '../sandbox/mode'
 import { useToast } from '../shell/Toast'
 import { isKeyId, saveModelKey, type KeyId } from './modelKeys'
 import { ExtensionPairing } from './ExtensionPairing'
+import { GoogleDriveSource } from './GoogleDriveSource'
 import { OutboundSwitches } from './OutboundSwitches'
 import './sai-setup.css'
 
 type KeyCard = ProviderCard & { id: KeyId }
 
-/** Settings keeps only keys, language, outbound switches and the browser extension (plan §1; decision F: no runtime controls). */
+/** Settings keeps only keys, language, outbound switches, the browser extension and Google Drive (plan §1; decision F: no runtime controls). */
 export function SettingsView({ onReplayFirstRun }: { onReplayFirstRun: () => void }) {
   const { t } = useTranslation('saiSetup')
   const { t: ts } = useTranslation('saiSandbox')
@@ -85,6 +86,12 @@ function PersonSettings({ onReplayFirstRun }: { onReplayFirstRun: () => void }) 
         <h2 id="sn-set-ext">{t('extension.title')}</h2>
         <p>{t('extension.lead')}</p>
         <ExtensionPairing />
+      </section>
+
+      <section aria-labelledby="sn-set-drive">
+        <h2 id="sn-set-drive">{t('drive.title')}</h2>
+        <p>{t('drive.lead')}</p>
+        <GoogleDriveSource />
       </section>
 
       <SandboxSettings />

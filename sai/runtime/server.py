@@ -29,7 +29,7 @@ from urllib.parse import parse_qs, urlparse
 
 from sai.errors import AmbiguousReferenceError, PersistenceError
 from sai.knowledge.models import KnowledgeScope, KnowledgeScopeKind
-from sai.knowledge.workspace_store import WorkspaceKnowledgeError, promote_bundle
+from sai.knowledge.workspace_store import WorkspaceKnowledgeError, promote_bundle, safe_scope_dir
 from sai.models import provider_settings, usage
 from sai.models.provider_keys import control_view, list_key_status, save_keys
 from sai.models.route_health import RouteHealth
@@ -93,6 +93,24 @@ _BOUND_PORT: Optional[int] = None
 _SANDBOX = False
 _SANDBOX_LAUNCHER: Optional[Any] = None  # the person's runtime only; built on first use
 _SANDBOX_NONCE = ""  # a sandbox process: the launcher's secret, proves this listener is its child
+_GDRIVE_OAUTH: Optional[Any] = None  # LIVING-002B: one DriveOAuth per process, built on first use
+
+
+def _gdrive_oauth() -> Any:
+    global _GDRIVE_OAUTH
+    if _GDRIVE_OAUTH is None:
+        from sai.connectors.gdrive import DriveOAuth
+
+        _GDRIVE_OAUTH = DriveOAuth()
+    return _GDRIVE_OAUTH
+
+
+def _gdrive_adapter(core: Any) -> Any:
+    """Tests replace this with an adapter over a fake Drive client."""
+    from sai.cognition.universe import UniverseRef
+    from sai.connectors.gdrive import DriveAdapter, DriveClient
+
+    return DriveAdapter(DriveClient(_gdrive_oauth().access_token), owner=UniverseRef.for_workspace(core.workspace_id))
 
 
 def _active_workspace_id() -> str:
@@ -913,6 +931,79 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
         except OSError:
             self._json(500, {"ok": False, "error": f"sandbox_{action}_failed"})
 
+    def _gdrive_route(self, method: str, path: str, qs: dict[str, list[str]], data: dict[str, Any]) -> None:
+        """LIVING-002B (ADR-072): Google Drive connect / pick / import / disconnect.
+        An import stages only; Knowledge waits for the person's Activate."""
+        from sai.connectors.gdrive import DriveError
+        from sai.knowledge.ingestion.pipeline import IngestionError
+
+        if _SANDBOX:  # ADR-069: the sandbox holds no credentials of the person's
+            self._json(403, {"ok": False, "error": "sandbox"})
+            return
+        oauth = _gdrive_oauth()
+        core = get_core()
+        sub = path[len("/v1/connectors/gdrive/"):]
+        try:
+            if method == "GET" and sub == "status":
+                adapter = _gdrive_adapter(core)
+                active_dir = safe_scope_dir(core.knowledge.root, core.workspace_id)
+                imports = [{**r, "active": (active_dir / f"bundle.workspace.{r['run_id']}.yaml").is_file()}
+                           for r in adapter.imports() if r.get("run_id")]
+                self._json(200, {"ok": True, **oauth.status(), "imports": imports})
+            elif method == "GET" and sub == "callback":
+                self._gdrive_callback(oauth, qs)
+            elif method == "POST" and sub == "connect":
+                port = self.server.server_address[1]
+                url = oauth.begin(f"http://127.0.0.1:{port}/v1/connectors/gdrive/callback")
+                self._json(200, {"ok": True, "auth_url": url})
+            elif method == "POST" and sub == "picker":
+                # Hands the browser a short-lived access token, so the UI origin only.
+                if self.headers.get("Origin") not in _ALLOWED_ORIGINS:
+                    self._json(403, {"ok": False, "error": "forbidden_origin"})
+                    return
+                self._json(200, {"ok": True, **oauth.picker_session()}, scrub=False)
+            elif method == "POST" and sub == "import":
+                summary = _gdrive_adapter(core).import_file(str(data.get("file_id") or ""))
+                self._json(200, {"ok": True, "import": summary})
+            elif method == "DELETE" and sub == "connection":
+                self._json(200, {"ok": True, **oauth.disconnect()})
+            else:
+                self._json(404, {"ok": False, "error": "not_found"})
+        except DriveError as exc:
+            self._json(exc.status, exc.to_dict())
+        except IngestionError as exc:
+            self._json(400, {"ok": False, "error": "ingestion_failed", "message": str(exc)})
+
+    def _gdrive_callback(self, oauth: Any, qs: dict[str, list[str]]) -> None:
+        """Google's redirect lands here in the person's browser: a plain page, never a token."""
+        from sai.connectors.gdrive import DriveError
+
+        state = (qs.get("state") or [""])[0]
+        code = (qs.get("code") or [""])[0]
+        if (qs.get("error") or [""])[0] or not code:
+            ok, line = False, "Google Drive 沒有連線（已取消或被拒絕）。"
+        else:
+            try:
+                oauth.complete(state, code)
+                ok, line = True, "Google Drive 已連線。可以關閉此分頁，回到 Sai。"
+            except DriveError as exc:
+                ok, line = False, f"Google Drive 連線失敗：{exc.code}。請回 Sai 重新按「連線」。"
+        body = (f"<!doctype html><meta charset=utf-8><title>Sai</title>"
+                f"<p style='font:16px system-ui;margin:3em auto;max-width:32em'>{line}</p>").encode("utf-8")
+        try:
+            self.send_response(200 if ok else 400)
+            self.send_header("Content-Type", "text/html; charset=utf-8")
+            self.send_header("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'")
+            self.send_header("Cache-Control", "no-store")
+            self.send_header("Content-Length", str(len(body)))
+            self._send_connection_header()
+            self.end_headers()
+            self.wfile.write(body)
+            self._finish_response_lifecycle()
+        except (ConnectionAbortedError, ConnectionResetError, BrokenPipeError):
+            self._force_close = True
+            self.close_connection = True
+
     def _reject_untrusted_mutation(self) -> bool:
         """True (and the response already sent) when this write must not run."""
         origin = self.headers.get("Origin")
@@ -1077,6 +1168,9 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
         qs = parse_qs(parsed.query)
         if path.startswith("/v1/sandbox/"):
             self._sandbox_route("GET", path)
+            return
+        if path.startswith("/v1/connectors/gdrive/"):
+            self._gdrive_route("GET", path, qs, {})
             return
         core = get_core()
 
@@ -1649,6 +1743,9 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
             return
         if path.startswith("/v1/sandbox/"):
             self._sandbox_route("POST", path)
+            return
+        if path.startswith("/v1/connectors/gdrive/"):
+            self._gdrive_route("POST", path, {}, data)
             return
         core = get_core()
 
@@ -2483,6 +2580,9 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
             self._capture_route("DELETE", path)
             return
         if self._reject_untrusted_mutation():
+            return
+        if path.startswith("/v1/connectors/gdrive/"):
+            self._gdrive_route("DELETE", path, {}, {})
             return
         core = get_core()
 

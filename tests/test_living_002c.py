@@ -779,9 +779,9 @@ def test_ar_no_credential_reaches_an_envelope(tmp_path: Path) -> None:
             assert secret not in file.read_text(encoding="utf-8", errors="ignore")
 
 
-def test_as_google_drive_is_still_not_implemented() -> None:
-    """Deferred until the five-stage plan is complete — recorded so the
-    roadmap change is visible in code, not only in a document."""
+def test_google_drive_lives_in_its_own_connector() -> None:
+    """Was deferred here; LIVING-002B (ADR-072) built it as sai/connectors/gdrive,
+    not as part of the YouTube/NotebookLM work."""
     from sai.cognition.source import SourceProvider as P
 
     assert P.GOOGLE_DRIVE.value == "GOOGLE_DRIVE", "the provider slot stays declared"
@@ -789,7 +789,7 @@ def test_as_google_drive_is_still_not_implemented() -> None:
 
     root = Path(connectors.__file__).parent
     assert not (root / "google_drive").exists()
-    assert not (root / "gdrive").exists()
+    assert (root / "gdrive" / "adapter.py").is_file()
 
 
 # =====================================================================
