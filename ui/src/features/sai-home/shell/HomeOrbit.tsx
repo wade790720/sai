@@ -463,7 +463,7 @@ export function HomeOrbit({ coreState, attentive, panelOpen, onTogglePanel, side
               {/* The prototype's labelled sections, the same for the part and each of its groups. */}
               {cardSections(c.id).map((s) => <div key={s.label} className={`i-sec ${s.how ? 'how' : ''}`}><span>{t(s.label)}</span>{t(s.text)}</div>)}
               <div className="i-sub">{t('card.inside')}</div>
-              {list.length > 0 ? <ul className="i-list">{list.map((x) => <li key={x}>{x}</li>)}</ul> : <p className="i-empty">{t(`empty.${c.id}`)}</p>}
+              {list.length > 0 ? <ul className="i-list">{list.map((x, i) => <li key={`${i}:${x}`}>{x}</li>)}</ul> : <p className="i-empty">{t(`empty.${c.id}`)}</p>}
               <div className="i-actions">
                 {sel.kind === 'cluster' && c.id === 'knowledge' && <button type="button" className="primary" onClick={onOpenKnowledge}>{t('orbit.openKnowledge')}</button>}
                 {sel.kind === 'cluster' && c.id === 'sources' && <button type="button" className="primary" onClick={onOpenChat}>{t('orbit.openChats')}</button>}
