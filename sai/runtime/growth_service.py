@@ -36,7 +36,7 @@ from sai.cognition.candidates import (
     reject_candidate,
     revise_candidate,
 )
-from sai.cognition.capabilities import CognitivePlane
+from sai.cognition.capabilities import CognitivePlane, _slug
 from sai.cognition.growth import GrowthDelta, GrowthEventStore
 from sai.cognition.grounding import SourceMaterial, bounded_materials
 from sai.cognition.growth_engine import (
@@ -51,6 +51,7 @@ from sai.cognition.projection import (
     project_knowledge_nodes,
 )
 from sai.cognition.universe import PersonalUniverse, UniverseRef
+from sai.knowledge.models import Concept
 from sai.knowledge.workspace_store import WorkspaceKnowledgeStore
 from sai.runtime.domain_formation import DomainFormationService
 from sai.paths import load_sai_config
@@ -586,9 +587,10 @@ class GrowthService:
             for c in self.candidates.list(owner=self.ref, kind=CandidateKind.CONCEPT, limit=100_000):
                 if c.status != REJECTED_STATUS and " ".join(str(c.payload.get("canonical_name") or c.title).split()).casefold() == key:
                     return {"candidate": self.get_candidate(c.id), "existing": True}
+            # The same payload shape the plane proposes: a later rename (revise) re-validates it as a Concept.
+            concept = Concept(id=f"concept.{_slug(text)}", canonical_name=text, status="CANDIDATE")
             found = self.candidates.append(KnowledgeCandidate(
-                kind=CandidateKind.CONCEPT, owner=self.ref, title=text,
-                payload={"canonical_name": text, "description": ""},
+                kind=CandidateKind.CONCEPT, owner=self.ref, title=text, payload=concept.model_dump(mode="json"),
                 provenance={"origin": "EXPLICIT_USER_PROPOSAL", "actor": "user", "at": _utcnow()},
             ))
         return {"candidate": self.get_candidate(found.id), "existing": False}
