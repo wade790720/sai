@@ -252,6 +252,13 @@
 .sn-answer .a-close { all: unset; cursor: pointer; color: rgba(255, 255, 255, 0.4); font-size: 18px; line-height: 1; padding: 0 4px; }
 .sn-answer .a-body { flex: 1; min-height: 0; overflow: auto; display: flex; flex-direction: column; gap: 12px; margin-top: 10px; scrollbar-width: thin; scrollbar-color: rgba(255, 255, 255, 0.1) transparent; }
 .sn-answer .sn-chat-turn { display: flex; flex-direction: column; gap: 6px; }
-.sn-answer .a-foot { display: flex; justify-content: flex-end; margin-top: 10px; }
-.sn-answer .a-foot button { all: unset; cursor: pointer; font-size: 12px; padding: 7px 11px; border-radius: 8px; border: 1px solid rgba(255, 255, 255, 0.1); color: rgba(227, 232, 235, 0.8); }
-.sn-answer .a-foot button:hover { color: #fff; border-color: rgba(255, 255, 255, 0.25); }
+.sn-answer .a-head .a-acts { flex: none; display: flex; gap: 2px; }
+.sn-answer .a-close:hover { color: #fff; }
+/* The card's own input: the same gold focus border as the center composer, no second dashed outline. */
+.sn-answer .a-foot { display: flex; align-items: flex-end; gap: 8px; margin-top: 10px; padding: 8px 8px 8px 12px; border-radius: 12px; border: 1px solid rgba(255, 255, 255, 0.09); background: rgba(10, 13, 18, 0.6); }
+.sn-answer .a-foot:focus-within { border-color: rgba(232, 194, 106, 0.4); }
+.sn-answer .a-foot textarea { all: unset; flex: 1; min-width: 0; field-sizing: content; min-height: 22px; max-height: 132px; overflow-y: auto; font-size: 14px; line-height: 22px; color: #fff; white-space: pre-wrap; overflow-wrap: anywhere; }
+.sn-answer .a-foot textarea:focus-visible { outline: none; }
+.sn-answer .a-foot textarea::placeholder { color: var(--sn-ink-3); }
+.sn-answer .a-send { all: unset; cursor: pointer; width: 28px; height: 28px; border-radius: 8px; display: grid; place-items: center; background: #e6eaec; color: #05070a; font-weight: 600; flex: none; }
+.sn-answer .a-send:disabled { background: rgba(255, 255, 255, 0.08); color: rgba(255, 255, 255, 0.3); cursor: default; }

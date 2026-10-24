@@ -39,6 +39,9 @@ export function HomeComposer({ onSend, onVideo, onRead, onFocusChange, disabled 
     return () => window.removeEventListener('keydown', onKey)
   }, [open])
 
+  // Hidden while the answer card shows: an unmount sends no blur, so the orb would stay attentive.
+  useEffect(() => () => onFocusChange(false), [onFocusChange])
+
   useLayoutEffect(() => {
     const el = input.current
     if (!el) return

@@ -143,7 +143,8 @@
   },
   "answer": {
     "label": "Sai's answer",
-    "openChat": "Open in Chat"
+    "openChat": "Open the full chat",
+    "continue": "Ask Sai a follow-up…"
   },
   "guesses": {
     "label_one": "Inferred · {{count}}",

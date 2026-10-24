@@ -6,3 +6,13 @@ export function lastTurn<M extends { role: string }>(messages: M[]): { question:
   const after = messages.slice(q + 1).filter((m) => m.role !== 'USER')
   return { question: messages[q], answer: after.length ? after[after.length - 1] : null }
 }
+
+/** The card shows only once its thread has a question or a reply in progress; until then the center composer stays. */
+export function answerShown(open: boolean, messages: { role: string }[], reasoning: boolean): boolean {
+  return open && (reasoning || lastTurn(messages).question !== null)
+}
+
+/** The card's own input continues the card's thread: never a send that would start a new one. */
+export function canContinue(c: { threadId: string | null; reasoning: boolean; input: string }): boolean {
+  return c.threadId !== null && !c.reasoning && c.input.trim() !== ''
+}
