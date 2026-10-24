@@ -614,6 +614,7 @@ class ContextAssembler:
         pc_block = self._format_personal_context(pc_items)
         if pc_block:
             blocks.append(pc_block)
+        narrative_block = ""
         if self.narrative_in_context and self.narratives is not None:
             narrative_block = narrative_context_block(self.narratives, self.workspace_id)
             if narrative_block:
@@ -713,7 +714,8 @@ class ContextAssembler:
                 blocks.append(skill_block)
 
         # Recalled user data (not what the user asked Sai to read) is in the prompt.
-        if question_type == PERSONAL and (pc_block or kn_block or learned_block or candidate_block or hl_items):
+        if question_type == PERSONAL and (pc_block or narrative_block or kn_block or learned_block or candidate_block
+                                          or hl_items):
             blocks.append(RELEVANCE_PERSONAL)
         blocks.append(f"USER: {request.input}")
         prompt = "\n\n".join(blocks)
