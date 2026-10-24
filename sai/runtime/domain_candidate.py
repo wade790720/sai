@@ -98,6 +98,8 @@ class DomainCandidate:
     #: {SupportKind.value: count} — inspectable "why does Sai think this is a domain".
     origin_mix: dict[str, int] = field(default_factory=dict)
     description: Optional[str] = None
+    #: ADR-074: the plain name the person confirmed. `label` stays the stable key.
+    display_name: Optional[str] = None
     suggested_parent_label: Optional[str] = None
     related_domain_labels: list[str] = field(default_factory=list)
     metadata: dict[str, Any] = field(default_factory=dict)
@@ -137,6 +139,7 @@ def _row_to_candidate(row: dict[str, Any]) -> Optional[DomainCandidate]:
             formation_reason=str(row.get("formation_reason") or ""),
             origin_mix=dict(row.get("origin_mix") or {}),
             description=row.get("description"),
+            display_name=row.get("display_name"),
             suggested_parent_label=row.get("suggested_parent_label"),
             related_domain_labels=list(row.get("related_domain_labels") or []),
             metadata=dict(row.get("metadata") or {}),
@@ -443,6 +446,21 @@ class DomainCandidateStore:
             return self._append_and_index(
                 replace(old, label=new_label, normalized_label=norm, aliases=aliases, updated_at=_utcnow(), metadata=meta)
             )
+
+    def set_display_name(self, candidate_id: str, *, name: Optional[str], by: str = "user") -> Optional[DomainCandidate]:
+        """ADR-074. A person's action only (WORLD-001D: never auto-confirmed). None or "" clears it.
+        Same id, same label, so every placement keeps working."""
+        with self._write:
+            old = self.get(candidate_id)
+            if old is None:
+                return None
+            name = str(name or "").strip() or None
+            if name is not None and len(name) > 40:
+                raise ValueError("display_name must be 40 characters or fewer")
+            meta = dict(old.metadata)
+            meta["display_name_by"] = by
+            meta["display_name_at"] = _utcnow()
+            return self._append_and_index(replace(old, display_name=name, updated_at=_utcnow(), metadata=meta))
 
     def stats(self) -> dict[str, Any]:
         with self._lock:

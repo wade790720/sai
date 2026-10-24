@@ -1028,5 +1028,16 @@
     "context": "R-001 provider comparison (docs/reports/r001-reflex-results.md): on synthetic fixtures Jev scored model routing 98.3% (classify_capability 25%), evidence 93.6% with SUPPORTS precision 1.0, risk 0 false-allow; Laya was not adopted. Owner (2026-10-24) chose to proceed with Jev, and chose a Settings switch that is off by default for the data boundary.",
     "decision": "(1) sai/runtime/reflex.py: provider-neutral DecisionProvider; JevProvider reads TYPESAFE_API_KEY per call. (2) Shadow only for model_route and evidence: the provider's decision is logged with the baseline and never used (accepted=false). (3) Off unless Settings reflex.jev_shadow is true and a key is set; inert under prefer_mock. (4) Local log data/reflex/shadow.jsonl keeps a 16-hex sha256 of the input, never the text. (5) Read-Now fetch, the research trigger and the PermissionLayer hard rules stay deterministic and are not shadowed.",
     "consequences": "When on, turn text and claim + quote leave the computer for TypeSafe. Comparison data for R-003 accumulates locally without changing answers. Promotion beyond shadow (R-004) needs a new decision, a real-turn evaluation and a fallback when Jev is unavailable."
+  },
+  {
+    "id": "ADR-074",
+    "title": "Jev shadow placement of Knowledge into Domains, and plain-language Domain names the person confirms",
+    "status": "accepted",
+    "date": "2026-10-24",
+    "spec_version": "0.15",
+    "area": "runtime",
+    "context": "Owner saw Domain names like 認知工程與系統設計 and asked whether Jev can decide where new knowledge belongs and whether new Domains can get plain names. Labels come from user-named signals or source CONCEPT titles. Placement is same-run linking plus token overlap. Jev only answers choice, score and yes/no. R-001 never tested more than 5 options. Owner approved the design note docs/reports/domain-reflex-design.md and both data boundaries on 2026-10-24.",
+    "decision": "(1) Settings reflex.jev_domain_shadow (off): one noul per active Domain for each new CONCEPT, one request, title + summary max 1,200 characters; placed only at p_yes >= 0.90; logged beside formation's placements with accepted=false; never writes a placement; above 24 Domains no call. (2) Settings reflex.domain_names (off): the model router proposes 3 names of 2-6 Chinese characters; Jev answers one noul per name; nothing is saved until the person sets DomainCandidate.display_name through PATCH. label stays the stable key. (3) Agreement metrics: pair agreement, Jev-only, baseline-only, coverage, latency by Domain count; promotion needs an Owner-labelled sample and a new decision.",
+    "consequences": "When jev_domain_shadow is on, knowledge text leaves the computer for TypeSafe. When domain_names is used, Domain names and note titles go to the model provider and names to TypeSafe. The Domain screen does not show display_name yet. Next free numbers after main's ADR-073 / SPEC 0.14 (PR #19)."
   }
 ]

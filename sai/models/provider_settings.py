@@ -38,6 +38,10 @@ def _now_iso() -> str:
     return datetime.now(timezone.utc).isoformat(timespec="seconds")
 
 
+# ADR-073 / ADR-074: each Reflex switch is off unless the person turns it on.
+REFLEX_SWITCHES = ("jev_shadow", "jev_domain_shadow", "domain_names")
+
+
 class ProviderSettingsStore:
     """`path=None` keeps everything in memory (tests, throwaway routers)."""
 
@@ -122,10 +126,15 @@ class ProviderSettingsStore:
     def get_reflex(self) -> dict[str, Any]:
         return dict(self._reflex)
 
-    def update_reflex(self, *, jev_shadow: bool) -> dict[str, Any]:
-        if not isinstance(jev_shadow, bool):
-            raise ValueError("jev_shadow must be true or false")
-        self._reflex["jev_shadow"] = jev_shadow
+    def update_reflex(self, **switches: Any) -> dict[str, Any]:
+        if not switches:
+            raise ValueError("expected one of " + ", ".join(REFLEX_SWITCHES))
+        for name, value in switches.items():
+            if name not in REFLEX_SWITCHES:
+                raise ValueError(f"unknown switch {name}")
+            if not isinstance(value, bool):
+                raise ValueError(f"{name} must be true or false")
+        self._reflex.update(switches)
         self._persist()
         return dict(self._reflex)
 

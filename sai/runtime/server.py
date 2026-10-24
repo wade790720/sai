@@ -23,7 +23,7 @@ from urllib.parse import unquote
 
 from sai.attachments import AttachmentError
 from sai.models.model_catalog import ModelCatalog
-from sai.runtime import http_input, turns
+from sai.runtime import domain_names, http_input, turns
 from typing import Any, Optional
 from urllib.parse import parse_qs, urlparse
 
@@ -1808,7 +1808,7 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
         if path == "/v1/settings/reflex":
             # ADR-073: the Reflex shadow switch. Off by default; the key stays in the environment.
             try:
-                core.router.settings.update_reflex(jev_shadow=data.get("jev_shadow"))
+                core.router.settings.update_reflex(**{k: data[k] for k in provider_settings.REFLEX_SWITCHES if k in data})
             except ValueError as exc:
                 self._json(400, {"ok": False, "error": str(exc)})
                 return
@@ -2297,6 +2297,28 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
         # ends must already exist and be currently active/non-rejected in
         # this workspace before a placement is written — no raw attach onto
         # a dangling or rejected id.
+        # ADR-074: 3 plain names from the model, Jev's verdict. Saves nothing;
+        # the person confirms one with PATCH {display_name}. Off unless switched on.
+        if path.startswith("/v1/world/domains/") and path.endswith("/name-suggestions"):
+            domain_id = _own_id(core, core.domain_candidates, path[len("/v1/world/domains/"):-len("/name-suggestions")])
+            domain = core.domain_candidates.get(domain_id) if domain_id else None
+            if domain is None or domain.lifecycle == "REJECTED":
+                self._json(404, {"ok": False, "error": "not_found"})
+                return
+            if not core.reflex.switched_on("domain_names"):
+                self._json(403, {"ok": False, "error": "domain_names is off in Settings"})
+                return
+            refs = [pl.knowledge_ref for pl in core.domain_placements.list_all(workspace_id=core.workspace_id)
+                    if pl.domain_ref == domain.id and pl.lifecycle != "REJECTED"]
+            titles = [c.title for c in (core.growth.candidates.get(r) for r in refs) if c is not None]
+            try:
+                out = domain_names.suggest(router=core.router, reflex=core.reflex, domain=domain, titles=titles)
+            except Exception as exc:  # noqa: BLE001 — a model failure is a reply, not a crash
+                self._json(502, {"ok": False, "error": f"{type(exc).__name__}"})
+                return
+            self._json(200, {"ok": True, "domain_id": domain.id, **out})
+            return
+
         if path in ("/v1/world/placements", "/world/placements"):
             knowledge_ref = str(data.get("knowledge_ref") or "").strip()
             domain_ref = str(data.get("domain_ref") or "").strip()
@@ -2505,8 +2527,16 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
                 except ValueError as exc:
                     self._json(409, {"ok": False, "error": str(exc)})
                     return
+            elif "display_name" in data:
+                # ADR-074: the person confirms a plain name; label and placements stay.
+                try:
+                    domain = core.domain_candidates.set_display_name(domain_id, name=data.get("display_name"))
+                except ValueError as exc:
+                    self._json(400, {"ok": False, "error": str(exc)})
+                    return
             else:
-                self._json(400, {"ok": False, "error": "expected one of {reject: true}, {confirm: true}, {rename: '...'}"})
+                self._json(400, {"ok": False, "error": "expected one of {reject: true}, {confirm: true}, {rename: '...'}, "
+                                                       "{display_name: '...' | null}"})
                 return
             if domain is None:
                 self._json(404, {"ok": False, "error": "not_found"})
@@ -2729,6 +2759,7 @@ def serve(host: str = "127.0.0.1", port: int = 8787, *, prefer_mock: bool = Fals
         "DELETE /v1/conversations/{id}  GET /v1/home  "
         "GET /v1/world  GET /v1/world/domain-signals  "
         "GET /v1/world/domains  GET /v1/world/domains/{id}  PATCH /v1/world/domains/{id}  "
+        "POST /v1/world/domains/{id}/name-suggestions  "
         "GET /v1/world/graph  POST /v1/world/placements  PATCH /v1/world/placements/{id}  "
         "POST /v1/world/reset/preview  POST /v1/world/reset  POST /v1/world/reset/restore  "
         "GET /v1/world/reset/snapshots  "

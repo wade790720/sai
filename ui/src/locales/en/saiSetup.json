@@ -49,9 +49,13 @@
     "autoPaused": "On, but paused: web search is not available now.",
     "video": "Video page",
     "videoLead": "Opening a video in Sai connects to YouTube (youtube-nocookie.com) to play it. YouTube sees that the video is played. Nothing else from Sai is sent.",
-    "reflex": "Reflex shadow check (Jev)",
-    "reflexLead": "When on, Sai sends your message, and the claims and quotes from research, to TypeSafe's Jev. Jev makes the same decision on the side and only the comparison is logged. It never changes Sai's answer. Only a hash is kept on this computer, never the text.",
-    "reflexNoKey": "No TYPESAFE_API_KEY is set on this computer."
+    "reflex_jev_shadow": "Reflex shadow check (Jev)",
+    "reflex_jev_shadowLead": "When on, Sai sends your message, and the claims and quotes from research, to TypeSafe's Jev. Jev makes the same decision on the side and only the comparison is logged. It never changes Sai's answer. Only a hash is kept on this computer, never the text.",
+    "reflexNoKey": "No TYPESAFE_API_KEY is set on this computer.",
+    "reflex_jev_domain_shadow": "Domain placement shadow check (Jev)",
+    "reflex_jev_domain_shadowLead": "When on, Sai sends each new piece of knowledge (title and summary, up to 1,200 characters) and the names of your Domains to TypeSafe's Jev. Jev says which Domains it fits, on the side. Only the comparison is logged. It never moves your knowledge. Only a hash is kept on this computer, never the text.",
+    "reflex_domain_names": "Plain names for Domains",
+    "reflex_domain_namesLead": "When on, you can ask for everyday names for a Domain. Sai sends the Domain's name, its description and up to 5 note titles to your model provider, and the proposed names to TypeSafe's Jev. Nothing changes until you pick a name."
   },
   "settings": {
     "title": "Settings",

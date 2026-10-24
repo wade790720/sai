@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { runtimeReadNowSettings, runtimeReflexSettings, runtimeSearchStatus, runtimeSetReadNowSettings, runtimeSetReflexSettings, runtimeSetSearchPermission, runtimeSetStandingSearchConsent, type ReflexSettings, type SearchStatus } from '../../../lib/runtimeApi'
+import { runtimeReadNowSettings, runtimeReflexSettings, runtimeSearchStatus, runtimeSetReadNowSettings, runtimeSetReflexSettings, runtimeSetSearchPermission, runtimeSetStandingSearchConsent, type ReflexSettings, type ReflexSwitches, type SearchStatus } from '../../../lib/runtimeApi'
 import { useToast } from '../shell/Toast'
 
 /**
@@ -81,15 +81,19 @@ export function OutboundSwitches() {
         disabled={youtube === null || busy !== null}
         onToggle={() => void run('youtube', async () => { setYoutube((await runtimeSetReadNowSettings(!youtube)).youtube_model_transcript) })}
       />
-      {/* ADR-073: off by default; turning it off always works, even without a key. */}
-      <SwitchRow
-        label={t('outbound.reflex')}
-        lead={t('outbound.reflexLead')}
-        reason={unread.reflex ? t('outbound.unknown') : reflex && !reflex.key_configured ? t('outbound.reflexNoKey') : null}
-        on={reflex?.jev_shadow ?? false}
-        disabled={!reflex || busy !== null || (!reflex.key_configured && !reflex.jev_shadow)}
-        onToggle={() => void run('reflex', async () => { setReflex(await runtimeSetReflexSettings(!reflex?.jev_shadow)) })}
-      />
+      {/* ADR-073 / ADR-074: each off by default; turning one off always works, even without a key. */}
+      {(['jev_shadow', 'jev_domain_shadow', 'domain_names'] as (keyof ReflexSwitches)[]).map((name) => (
+        <SwitchRow
+          key={name}
+          label={t(`outbound.reflex_${name}`)}
+          lead={t(`outbound.reflex_${name}Lead`)}
+          reason={unread.reflex ? t('outbound.unknown') : reflex && !reflex.key_configured ? t('outbound.reflexNoKey') : null}
+          on={reflex?.[name] ?? false}
+          // domain_names still proposes names without a key; only Jev's pick needs it.
+          disabled={!reflex || busy !== null || (name !== 'domain_names' && !reflex.key_configured && !reflex[name])}
+          onToggle={() => void run('reflex', async () => { setReflex(await runtimeSetReflexSettings({ [name]: !reflex?.[name] })) })}
+        />
+      ))}
     </div>
   )
 }
