@@ -39,9 +39,10 @@
     "EXCERPT": "重點",
     "unknown": "找不到"
   },
-  "why": {
-    "PROJECT": "來自你的一個專案",
-    "EXCERPT": "來自你的一個重點"
+  "basis": {
+    "PROJECT": "依據：你的專案「{{name}}」",
+    "EXCERPT": "依據：你的一則重點",
+    "unknown": "依據：已不存在的來源"
   },
   "journal": {
     "title": "晚間回顧",

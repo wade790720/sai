@@ -455,6 +455,14 @@ class SaiCore:
             source="sai.runtime.SaiCore",
         )
 
+    def note_event(self, about_id: str, event_type: RuntimeEventType, **safe_metadata: Any) -> None:
+        """ACTIVITY-REAL-EVENTS: a fact outside any chat run (a highlight, a plan, a
+        review, a growth pass) on the same feed Home reads. The id it is about
+        stands as its run id; the workspace stamp keeps it visible to its owner only.
+        shortcut: these ids show up in list_runs() as runs of their own, filter them there when History grows a feed of its own."""
+        self.events.emit(run_id=about_id, event_type=event_type, status="ok", source="sai.runtime.SaiCore",
+                         safe_metadata={**safe_metadata, "workspace_id": self.workspace_id})
+
     def clear_session(self) -> None:
         self.session.clear()
         self._emit_state(RuntimeState.IDLE, event="session_cleared")
@@ -537,6 +545,8 @@ class SaiCore:
             run.candidates_used = list(assembled.candidates_used)
             run.excerpts_used = list(assembled.excerpts_used)
             run.skills_used = list(getattr(assembled, "skills_used", None) or [])
+            if run.skills_used:
+                self._emit_event(run, RuntimeEventType.SKILL_USED, status="ok", count=len(run.skills_used))
             if research is not None:
                 self._research_ledger(research, run, assembled, read_sources)
             self._emit_event(
@@ -2707,10 +2717,12 @@ class SaiCore:
                 raise ExcerptError("invalid_link_ids")
             filing = self._excerpt_filing(data.get("filing_ref"), data.get("filing_origin") or "USER")
             basis = "ALLOWED_ORIGIN_LOCAL_SEAM"
-        return self.excerpts.create(
+        excerpt = self.excerpts.create(
             workspace_id=self.workspace_id, quote=quote, note=note, intent=intent, anchor=anchor,
             quote_origin=origin, filing=filing, link_ids=link_ids[:20], actor_basis=basis,
         )
+        self.note_event(excerpt.id, RuntimeEventType.HIGHLIGHT_SAVED)
+        return excerpt
 
     def update_excerpt(self, excerpt_id: str, data: dict[str, Any]) -> Any:
         changes = {k: data[k] for k in ("note", "intent", "remove_link") if k in data}
@@ -2785,6 +2797,8 @@ class SaiCore:
                                            stored.items if stored else ())
         plan = self.daily.save_plan(self.workspace_id, day, items=items, status=status,
                                     expected_revision=data.get("expected_revision"))
+        if plan.status == "CONFIRMED" and (stored is None or stored.status != "CONFIRMED"):
+            self.note_event(plan.id, RuntimeEventType.DAILY_PLAN_CONFIRMED)  # a later edit is not a new confirmation
         return {"plan": plan.to_dict()}
 
     def set_daily_item_done(self, day: str, item_id: str, data: dict[str, Any]) -> dict[str, Any]:
@@ -2806,6 +2820,8 @@ class SaiCore:
         review = self.daily.save_review(self.workspace_id, day, fields,
                                         expected_revision=data.get("expected_revision"),
                                         record_learned=lambda rid, text: self.record_review_outcome(rid, text).id)
+        if review.revision == 1:
+            self.note_event(review.id, RuntimeEventType.DAILY_REVIEW_SAVED)  # edits keep the first save's event
         try:
             inferences, pending = self._recompute_daily_inferences(), False
         except PersistenceError:

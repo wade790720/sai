@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { RuntimeHttpError, type ActivityDay, type DailyPickSource } from '../../../lib/runtimeApi'
-import { currentStreak, filterSources, itemText, planErrorKey, dayWatcher, dotKind, eveningOfferDue, gridLevel, inferenceMessage, localDate, longestStreak, pythonWeekdayDate, parseLocal, weekColumns } from './model'
+import { basisOf, currentStreak, filterSources, itemText, planErrorKey, dayWatcher, dotKind, eveningOfferDue, gridLevel, inferenceMessage, localDate, longestStreak, pythonWeekdayDate, parseLocal, weekColumns } from './model'
 
 // 2026-10-19 is a Monday.
 const day = (date: string, o: Partial<ActivityDay> = {}): ActivityDay => ({ date, captures: 0, plan_confirmed: false, reviewed: false, rest: false, ...o })
@@ -145,5 +145,19 @@ describe('plan editing', () => {
     expect(planErrorKey(new RuntimeHttpError(409, 'revision_conflict'))).toBe('error.conflict')
     expect(planErrorKey(new RuntimeHttpError(400, 'invalid_date'))).toBe('error.save')
     expect(planErrorKey(new Error('offline'))).toBe('error.save')
+  })
+})
+
+describe('basisOf', () => {
+  const projects = new Map([['ctx_1', 'Studio launch']])
+  const highlights = [{ id: 'exc_1', quote: 'keep six months of runway before hiring' }]
+  it('names the project unless the item already is the project', () => {
+    expect(basisOf({ kind: 'PROJECT', ref: 'ctx_1' }, 'Ship the pricing page', projects, highlights)).toEqual({ kind: 'PROJECT', name: 'Studio launch' })
+    expect(basisOf({ kind: 'PROJECT', ref: 'ctx_1' }, '  studio launch ', projects, highlights)).toBeNull()
+    expect(basisOf({ kind: 'PROJECT', ref: 'ctx_gone' }, 'x', projects, highlights)).toEqual({ kind: 'unknown' })
+  })
+  it('carries the full quote of a highlight for the tooltip, and says when it is gone', () => {
+    expect(basisOf({ kind: 'EXCERPT', ref: 'exc_1' }, 'Check runway', projects, highlights)).toEqual({ kind: 'EXCERPT', id: 'exc_1', quote: 'keep six months of runway before hiring' })
+    expect(basisOf({ kind: 'EXCERPT', ref: 'exc_9' }, 'x', projects, highlights)).toEqual({ kind: 'unknown' })
   })
 })

@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest'
-import type { SelfItemView } from '../../../lib/runtimeApi'
-import { splitSelf } from './useHomeLive'
+import type { RuntimeEvent, SelfItemView } from '../../../lib/runtimeApi'
+import { describeEvents, splitSelf } from './useHomeLive'
 
 const item = (id: string, origin: string, lifecycle: string, needs_reconfirmation = false): SelfItemView =>
   ({ id, category: 'PROJECT', title: id, content: '', origin, lifecycle, needs_reconfirmation })
@@ -16,4 +16,29 @@ it('shows declared and confirmed Self items; candidates and stale confirmations 
   ])
   expect(settled.map((s) => s.id)).toEqual(['declared', 'confirmed'])
   expect(guesses.map((s) => s.id)).toEqual(['stale', 'inferred', 'extracted', 'observed'])
+})
+
+const ev = (event_type: string, i: number, safe_metadata?: Record<string, unknown>): RuntimeEvent =>
+  ({ event_id: `e${i}`, run_id: 'r', event_type, timestamp: `2026-10-24T10:0${i}:00Z`, source: 's', sequence: i, safe_metadata })
+
+it('describes the real growth, highlight, daily and skill events, newest first, and drops the rest', () => {
+  const out = describeEvents([
+    ev('core.run.completed', 1),
+    ev('growth.candidates.created', 2, { count: 3 }),
+    ev('growth.domain.formed', 3, { count: 1 }),
+    ev('highlight.saved', 4),
+    ev('daily.plan.confirmed', 5),
+    ev('daily.review.saved', 6),
+    ev('skill.used', 7, { count: 'x' }),
+    ev('model.request.started', 8),
+  ])
+  expect(out.map((e) => [e.key, e.part, e.count])).toEqual([
+    ['activity.skillUsed', 'skills', undefined],
+    ['activity.reviewed', 'experience', undefined],
+    ['activity.planConfirmed', 'experience', undefined],
+    ['activity.highlighted', 'knowledge', undefined],
+    ['activity.domainFormed', 'knowledge', 1],
+    ['activity.grew', 'knowledge', 3],
+    ['activity.answered', 'sources', undefined],
+  ])
 })

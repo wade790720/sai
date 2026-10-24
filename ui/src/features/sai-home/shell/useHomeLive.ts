@@ -19,8 +19,8 @@ import { currentOutcomes } from '../growth/model'
 
 export type PartId = 'knowledge' | 'sources' | 'memory' | 'experience' | 'projects' | 'skills'
 
-/** One line of Recent activity. `key` is a saiShell `activity.*` string. */
-export interface HomeEvent { id: string; key: string; part: PartId; at: string }
+/** One line of Recent activity. `key` is a saiShell `activity.*` string; `count` fills its {{count}}. */
+export interface HomeEvent { id: string; key: string; part: PartId; at: string; count?: number }
 
 export interface HomeLive {
   knowledge: KnowledgeCandidate[]
@@ -45,6 +45,13 @@ const EVENT_TEXT: Record<string, { key: string; part: PartId }> = {
   'image.extract.completed': { key: 'activity.readImage', part: 'sources' },
   'research.search.completed': { key: 'activity.searched', part: 'sources' },
   'research.completed': { key: 'activity.researched', part: 'knowledge' },
+  // ACTIVITY-REAL-EVENTS: facts outside a chat run (sai/runtime/events.py). Each carries a count at most.
+  'growth.candidates.created': { key: 'activity.grew', part: 'knowledge' },
+  'growth.domain.formed': { key: 'activity.domainFormed', part: 'knowledge' },
+  'highlight.saved': { key: 'activity.highlighted', part: 'knowledge' },
+  'daily.plan.confirmed': { key: 'activity.planConfirmed', part: 'experience' },
+  'daily.review.saved': { key: 'activity.reviewed', part: 'experience' },
+  'skill.used': { key: 'activity.skillUsed', part: 'skills' },
 }
 
 /** Unknown event types are dropped: Recent activity never shows a raw event name. */
@@ -52,7 +59,10 @@ export function describeEvents(events: RuntimeEvent[]): HomeEvent[] {
   return events
     .filter((e) => EVENT_TEXT[e.event_type])
     .sort((a, b) => b.timestamp.localeCompare(a.timestamp) || b.sequence - a.sequence)
-    .map((e) => ({ id: e.event_id, at: e.timestamp, ...EVENT_TEXT[e.event_type] }))
+    .map((e) => {
+      const count = Number(e.safe_metadata?.count)
+      return { id: e.event_id, at: e.timestamp, ...EVENT_TEXT[e.event_type], ...(Number.isFinite(count) && count > 0 ? { count } : {}) }
+    })
 }
 
 /** Growth-event records are not Knowledge (same rule as PersonalUniversePanel). */

@@ -118,15 +118,28 @@
     "readFile": "Sai 讀了你附加的檔案",
     "readImage": "Sai 看了你附加的圖片",
     "searched": "Sai 上網搜尋了一次",
-    "researched": "Sai 完成了一項研究"
+    "researched": "Sai 完成了一項研究",
+    "grew_one": "Sai 長出了 {{count}} 個知識候選",
+    "grew_other": "Sai 長出了 {{count}} 個知識候選",
+    "domainFormed_one": "一個新領域形成了",
+    "domainFormed_other": "{{count}} 個新領域形成了",
+    "highlighted": "你存了一則重點",
+    "planConfirmed": "你確認了今天的計畫",
+    "reviewed": "你寫完了今晚的回顧",
+    "skillUsed_one": "Sai 用了你的一個技能",
+    "skillUsed_other": "Sai 用了你的 {{count}} 個技能"
   },
   "composer": {
     "placeholder": "問 Sai…",
     "send": "送出",
-    "hintSend": "送到新對話",
+    "hintSend": "送出",
     "hintSearch": "搜尋",
     "hintHide": "隱藏",
     "summon": "問 Sai"
+  },
+  "answer": {
+    "label": "Sai 的回答",
+    "openChat": "到對話頁看"
   },
   "guesses": {
     "label_one": "Sai 猜的 · {{count}}",

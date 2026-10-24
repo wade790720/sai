@@ -39,9 +39,10 @@
     "EXCERPT": "Highlight",
     "unknown": "not found"
   },
-  "why": {
-    "PROJECT": "from one of your projects",
-    "EXCERPT": "from one of your highlights"
+  "basis": {
+    "PROJECT": "Basis: your project “{{name}}”",
+    "EXCERPT": "Basis: one of your highlights",
+    "unknown": "Basis: a source that is gone"
   },
   "journal": {
     "title": "Evening review",

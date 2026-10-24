@@ -1,4 +1,4 @@
-import { RuntimeHttpError, type ActivityDay, type DailyPickSource } from '../../../lib/runtimeApi'
+import { RuntimeHttpError, type ActivityDay, type DailyPickSource, type DailySource } from '../../../lib/runtimeApi'
 
 /**
  * Pure Daily Sync rules (SPEC daily_sync, ADR-065). No clock is read here:
@@ -153,4 +153,27 @@ export function planErrorKey(err: unknown): string {
   if (!(err instanceof RuntimeHttpError)) return 'error.save'
   if (err.status === 409) return 'error.conflict'
   return err.code && PLAN_ERROR_CODES.has(err.code) ? `error.code.${err.code}` : 'error.save'
+}
+
+/** What a plan item's one-line "Basis:" says (DAILY-DRAFT-CLARITY). */
+export type Basis =
+  | { kind: 'PROJECT'; name: string }
+  /** `quote` is the full highlight text, for a tooltip; `id` opens it. */
+  | { kind: 'EXCERPT'; id: string; quote: string }
+  | { kind: 'unknown' }
+
+const same = (a: string, b: string) => a.trim().toLocaleLowerCase() === b.trim().toLocaleLowerCase()
+
+/**
+ * The basis line of a plan item, or null when it would only repeat the item:
+ * a project whose name is the item's text says nothing new.
+ */
+export function basisOf(source: DailySource, itemText: string, projects: ReadonlyMap<string, string>, highlights: readonly { id: string; quote: string }[]): Basis | null {
+  if (source.kind === 'PROJECT') {
+    const name = projects.get(source.ref)
+    if (name === undefined) return { kind: 'unknown' }
+    return same(name, itemText) ? null : { kind: 'PROJECT', name }
+  }
+  const h = highlights.find((x) => x.id === source.ref)
+  return h ? { kind: 'EXCERPT', id: h.id, quote: h.quote } : { kind: 'unknown' }
 }

@@ -21,6 +21,7 @@ import { inSandbox } from './sandbox/mode'
 import { SettingsView } from './settings/SettingsView'
 import { SkillsView } from './skills/SkillsView'
 import { Dock, type NextMode } from './shell/Dock'
+import { HomeAnswer } from './shell/HomeAnswer'
 import { HomeComposer } from './shell/HomeComposer'
 import { HomeOrbit } from './shell/HomeOrbit'
 import { GuidedTour } from './tour/GuidedTour'
@@ -84,13 +85,33 @@ function HomeNextPage() {
     setMode('skills')
   }, [])
 
-  const coreState: SaiCoreState = conv.reasoning && conv.phase !== -2 ? 'reasoning' : 'idle'
+  // HOME-CHAT-STAY: a question asked on Home is answered on Home. The card
+  // shows the thread it started; a next question while it is open continues
+  // that thread, and the dock's Chat opens the same thread in full.
+  const [homeCard, setHomeCard] = useState(false)
+  // The orb settles on `outcome` for a moment after each reply, then idles.
+  const [outcome, setOutcome] = useState(false)
+  const wasReasoning = useRef(false)
+  useEffect(() => {
+    if (wasReasoning.current && !conv.reasoning && conv.phase !== -2) {
+      setOutcome(true)
+      const id = window.setTimeout(() => setOutcome(false), 4000)
+      wasReasoning.current = false
+      return () => window.clearTimeout(id)
+    }
+    wasReasoning.current = conv.reasoning
+  }, [conv.reasoning, conv.phase])
+  const coreState: SaiCoreState = conv.reasoning && conv.phase !== -2 ? 'reasoning' : outcome ? 'outcome' : 'idle'
 
   const askFromHome = useCallback((text: string) => {
+    setHomeCard(true)
+    if (homeCard && conv.threadId !== null) {
+      void conv.submit(text).then((sent) => { if (!sent) conv.setInput(text) })
+      return
+    }
     conv.startNewThread()
     setHomeQuestion(text)
-    setMode('chat')
-  }, [conv])
+  }, [conv, homeCard])
 
   useEffect(() => {
     if (homeQuestion === null || conv.threadId !== null || conv.reasoning) return
@@ -187,6 +208,7 @@ function HomeNextPage() {
             <>
               <HomeOrbit coreState={coreState} attentive={focused} onOpenChat={() => setMode('chat')} onOpenKnowledge={openKnowledge} onOpenGrowth={() => onMode('growth')} onOpenSkills={() => openSkills()} />
               <HomeComposer onSend={askFromHome} onFocusChange={setFocused} disabled={conv.reasoning} />
+              {homeCard && <HomeAnswer conv={conv} onOpenChat={() => onMode('chat')} onClose={() => setHomeCard(false)} />}
               <DailyIsland onProfile={() => onMode('profile')} />
             </>
           )}

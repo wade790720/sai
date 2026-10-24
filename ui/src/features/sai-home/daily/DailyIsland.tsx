@@ -4,21 +4,20 @@ import { runtimeContext, runtimeDailyDraft, type DailyItemDraft, type DailySourc
 import { useHighlights } from '../highlight/HighlightStore'
 import { useToast } from '../shell/Toast'
 import { useDaily } from './DailyStore'
-import { currentStreak, dotKind, MAX_ITEMS, parseLocal } from './model'
+import { basisOf, currentStreak, dotKind, MAX_ITEMS, parseLocal, type Basis } from './model'
 import { AddItemForm, ItemTextEditor } from './PlanEdit'
 import './daily.css'
-
-const clip = (s: string, n: number) => (s.length > n ? `${s.slice(0, n - 1)}…` : s)
 
 /**
  * The Daily Sync island at the top of Home (V4 production plan, M4).
  * Collapsed: the last 7 days, today n/3, the streak. Click to open; Esc or
- * leaving it with the mouse closes it. Every plan item shows its source.
+ * leaving it with the mouse closes it. Every plan item shows its basis in one
+ * line, unless that would only repeat the item (a project of the same name).
  */
 export function DailyIsland({ onProfile }: { onProfile: () => void }) {
   const { t, i18n } = useTranslation('saiDaily')
   const { today, plan, review, days, savePlan, tick, setJournal } = useDaily()
-  const { items: highlights } = useHighlights()
+  const { items: highlights, inspect } = useHighlights()
   const toast = useToast()
   const [open, setOpen] = useState(false)
   const [proposal, setProposal] = useState<DailyItemDraft[] | null>(null)
@@ -44,11 +43,13 @@ export function DailyIsland({ onProfile }: { onProfile: () => void }) {
   const everCheckedIn = days.some((d) => d.plan_confirmed || d.reviewed)
   const weekday = (date: string) => parseLocal(date).toLocaleDateString(i18n.language, { weekday: 'narrow' })
 
-  const sourceLabel = (s: DailySource) => {
-    if (s.kind === 'PROJECT') return `${t('source.PROJECT')} · ${projects.get(s.ref) ?? t('source.unknown')}`
-    const ex = highlights.find((h) => h.id === s.ref)
-    return `${t('source.EXCERPT')} · ${ex ? `“${clip(ex.quote, 60)}”` : t('source.unknown')}`
+  // DAILY-DRAFT-CLARITY: one line, "Basis: …". A highlight opens in the inspector; its text is the tooltip.
+  const basisLine = (b: Basis | null) => {
+    if (!b) return null
+    if (b.kind === 'EXCERPT') return <small className="basis"><button type="button" title={b.quote} onClick={() => inspect(b.id)}>{t('basis.EXCERPT')}</button></small>
+    return <small className="basis">{b.kind === 'PROJECT' ? t('basis.PROJECT', { name: b.name }) : t('basis.unknown')}</small>
   }
+  const basis = (it: { text: string; source: DailySource }) => basisLine(basisOf(it.source, it.text, projects, highlights))
 
   const draft = async () => {
     setBusy(true)
@@ -161,7 +162,7 @@ export function DailyIsland({ onProfile }: { onProfile: () => void }) {
                       <>
                         <label>
                           <input type="checkbox" checked={it.done} onChange={(e) => void tick(it, e.target.checked)} aria-label={t('island.tick', { text: it.text })} />
-                          <span className="txt">{it.text}<small><b className="chip">{sourceLabel(it.source)}</b> {t(`why.${it.source.kind}`)}</small></span>
+                          <span className="txt">{it.text}{basis(it)}</span>
                         </label>
                         <span className="mv">{editButton(it.id, it.text)}</span>
                       </>
@@ -181,7 +182,7 @@ export function DailyIsland({ onProfile }: { onProfile: () => void }) {
                     {editing === `d${i}` ? (
                       <ItemTextEditor initial={it.text} onSave={(text) => editDraft(i, text)} onCancel={() => setEditing(null)} />
                     ) : (
-                      <span className="txt">{it.text}<small><b className="chip">{sourceLabel(it.source)}</b> {t(`why.${it.source.kind}`)}</small></span>
+                      <span className="txt">{it.text}{basis(it)}</span>
                     )}
                     <span className="mv">
                       {editButton(`d${i}`, it.text)}

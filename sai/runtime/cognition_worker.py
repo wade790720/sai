@@ -37,6 +37,7 @@ from sai.runtime.cognition_job import (
     CognitionJob,
     CognitionJobStore,
 )
+from sai.runtime.events import RuntimeEventType
 from sai.runtime.world_router import WorldRouterInput, WorldRouterOutcome
 
 
@@ -148,6 +149,7 @@ class CognitionWorker:
                 summary = self._run_phase(job, phase)
                 elapsed = (time.perf_counter() - started) * 1000
                 job = store.update_phase(job.id, phase, status=PHASE_SUCCEEDED, summary=summary, elapsed_ms=elapsed) or job
+                self._note_growth(job, phase, summary)
             except Exception as exc:  # noqa: BLE001 — a phase's own model/provider calls already self-contain their failures (ok=False); this is the residual, genuinely unexpected path
                 elapsed = (time.perf_counter() - started) * 1000
                 store.update_phase(
@@ -161,6 +163,18 @@ class CognitionWorker:
                 ) or job
 
         return store.mark_succeeded(job.id) or job
+
+    def _note_growth(self, job: CognitionJob, phase: str, summary: dict[str, Any]) -> None:
+        """ACTIVITY-REAL-EVENTS: what a pass grew, as a count on the events feed. The
+        job id stands as the run id: the chat run already ended with its terminal event."""
+        if phase == PHASE_GROWTH:
+            kind, n = RuntimeEventType.GROWTH_CANDIDATES_CREATED, len(summary.get("created_ids") or [])
+        elif phase == PHASE_DOMAIN_FORMATION:
+            kind, n = RuntimeEventType.GROWTH_DOMAIN_FORMED, len(summary.get("formed") or [])
+        else:
+            return
+        if n:
+            self._core.note_event(job.id, kind, count=n)
 
     def _run_phase(self, job: CognitionJob, phase: str) -> dict[str, Any]:
         core = self._core

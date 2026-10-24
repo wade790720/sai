@@ -64,6 +64,14 @@ class RuntimeEventType(str, Enum):
     # LIVING-004D: a stage that really started (the Research circuit lights from these)
     RESEARCH_EVIDENCE_STARTED = "research.evidence.started"
     RESEARCH_SYNTHESIS_STARTED = "research.synthesis.started"
+    # ACTIVITY-REAL-EVENTS: facts outside a chat run, on the same feed, so Home's
+    # Recent activity shows that Sai grows. Counts only, never a title or a quote.
+    GROWTH_CANDIDATES_CREATED = "growth.candidates.created"
+    GROWTH_DOMAIN_FORMED = "growth.domain.formed"
+    HIGHLIGHT_SAVED = "highlight.saved"
+    DAILY_PLAN_CONFIRMED = "daily.plan.confirmed"
+    DAILY_REVIEW_SAVED = "daily.review.saved"
+    SKILL_USED = "skill.used"
 
 
 @dataclass

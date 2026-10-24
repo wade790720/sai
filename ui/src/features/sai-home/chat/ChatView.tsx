@@ -117,8 +117,8 @@ export function ChatView({ conv, onComposerFocusChange }: { conv: Conversation; 
   )
 }
 
-/** Truthful runtime state while waiting (no fabricated streaming). */
-function PhaseLine({ phase }: { phase: number }) {
+/** Truthful runtime state while waiting (no fabricated streaming). Also drawn on the Home answer card. */
+export function PhaseLine({ phase }: { phase: number }) {
   const { t } = useTranslation('saiChat')
   const label = phase === -2 ? t('phase.failed') : phase < 0 ? t('phase.sending') : t(`phase.${PHASES[phase].key}`)
   return (
