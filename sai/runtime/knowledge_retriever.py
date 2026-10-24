@@ -76,6 +76,11 @@ class RetrievedKnowledgeItem:
     #: OQ-034.3: retrieved only because its Source's alias matched — no lexical
     #: signal of its own. It may inform the answer; it is not growth material.
     alias_only: bool = False
+    #: RUNTIME-ANSWER-THEN-RELATE-001 §5: a strong hit names the item (title,
+    #: heading, Concept alias, human Source alias) or matches 2+ content words.
+    #: A pass on single-term coverage alone is relevant but not strong.
+    #: Never changes relevance, ranking or the citation catalog.
+    strong: bool = False
 
     def to_ref(self) -> dict[str, Any]:
         return {
@@ -147,8 +152,8 @@ def _score(
     request_tokens: set[str],
     names: str = "",
     content_count: int = 0,
-) -> tuple[float, bool]:
-    """(score, relevant). Scoring tokens drop English stopwords (LIVING-004R's
+) -> tuple[float, bool, bool]:
+    """(score, relevant, strong). Scoring tokens drop English stopwords (LIVING-004R's
     shared list) — the stored text, quotes and ids are never touched."""
     cand_tokens = _retrieval_tokens(f"{candidate_title} {candidate_text}")
     matched = request_tokens & cand_tokens
@@ -164,7 +169,8 @@ def _score(
     if title_hit:
         score += 2.0  # title/concept match bonus
 
-    return score, _relevant(len(matched), title_hit or phrase, content_count)
+    relevant = _relevant(len(matched), title_hit or phrase, content_count)
+    return score, relevant, relevant and (title_hit or len(matched) >= 2)
 
 
 def _relevant(matched: int, names_it: bool, content_count: int) -> bool:
@@ -304,13 +310,16 @@ class KnowledgeRetriever:
 
         scored: list[tuple[float, bool, _Candidate]] = []
         alias_only: set[tuple[Optional[str], str]] = set()
+        strong: set[tuple[Optional[str], str]] = set()
         for c in candidates:
             is_explicit = (c.bundle_id, c.object_id) in explicit_keys
-            s, relevant = _score(c.text, c.title, request_text, request_tokens, c.names, len(base_tokens))
+            s, relevant, is_strong = _score(c.text, c.title, request_text, request_tokens, c.names, len(base_tokens))
             if c.alias_hit:
                 if not (relevant or is_explicit):
                     alias_only.add((c.bundle_id, c.object_id))
-                s, relevant = s + 2.0, True  # same weight as the title/names bonus
+                s, relevant, is_strong = s + 2.0, True, True  # same weight as the title/names bonus
+            if is_strong:
+                strong.add((c.bundle_id, c.object_id))
             if is_explicit or relevant:
                 scored.append((s, is_explicit, c))
 
@@ -358,6 +367,7 @@ class KnowledgeRetriever:
                     excerpt=excerpt,
                     score=score,
                     alias_only=(c.bundle_id, c.object_id) in alias_only,
+                    strong=(c.bundle_id, c.object_id) in strong,
                 )
             )
             used_chars += item_len

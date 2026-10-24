@@ -39,3 +39,29 @@ def test_c1_relevance_line_sits_just_above_the_question_when_data_was_recalled(t
 def test_c1_no_relevance_line_without_recalled_data(tmp_path: Path) -> None:
     a = _assembler(tmp_path).assemble(SaiRequest(input="what should I do about the weather"), ConversationSession())
     assert not a.knowledge_basis and RELEVANCE_PERSONAL not in a.prompt
+
+
+# ------------------------------------------------------------------ commit 2: strong hit
+
+
+def _strong(tmp_path: Path, query: str) -> dict[str, bool]:
+    r = KnowledgeRetriever(WorkspaceKnowledgeStore(persist_dir=build_workspace(tmp_path / "s", sources=SOURCES)))
+    return {(i.object_id if i.type == "CONCEPT" else i.source_id): i.strong
+            for i in r.retrieve(request_text=query, workspace_id=WS)}
+
+
+def test_c2_title_hit_is_strong(tmp_path: Path) -> None:
+    assert _strong(tmp_path, "Kubernetes") == {"source.k8s": True}
+
+
+def test_c2_two_content_words_are_strong(tmp_path: Path) -> None:
+    assert _strong(tmp_path, "rolling updates") == {"source.k8s": True}
+
+
+def test_c2_single_term_coverage_alone_is_relevant_but_not_strong(tmp_path: Path) -> None:
+    # 'readiness' is the whole question and appears only in the body text.
+    assert _strong(tmp_path, "readiness") == {"source.k8s": False}
+
+
+def test_c2_concept_alias_is_a_name_hit(tmp_path: Path) -> None:
+    assert _strong(tmp_path, "蒼鷺田野調查應該從哪裡開始？") == {"concept.heron_field_research": True}
