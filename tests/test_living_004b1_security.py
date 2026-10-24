@@ -203,7 +203,11 @@ def _state(core: SaiCore, resp, tmp_path: Path) -> dict:
 
 
 def _late(tmp_path: Path, monkeypatch, *, router, fetcher, text: str, key: str):
-    monkeypatch.setitem(R.BUDGET, "max_seconds", 0.4)
+    # 1.5 s, not 0.4 s: the persisted stores fsync each append, and on this machine the
+    # steps before the gated stage took 150-500 ms (RUNTIME-ANSWER-THEN-RELATE-001
+    # follow-up), so a 0.4 s deadline could fire before the gated call even started.
+    # The gated call still waits past the deadline, so the test checks the same thing.
+    monkeypatch.setitem(R.BUDGET, "max_seconds", 1.5)
     core = _persisted_core(tmp_path, router, fetcher)
     gate = getattr(router, "gate", None) if router.stage != "-" else fetcher.gate
     done = getattr(router, "done", None) if router.stage != "-" else fetcher.done
