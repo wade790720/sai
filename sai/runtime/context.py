@@ -272,6 +272,21 @@ class AssembledContext:
 
 #: Spec 5: the Librarian sees the first k catalogue entries.
 RELATE_K = 8
+#: Architect decision 7: when highlights were recalled, at least this many of the k slots are theirs.
+RELATE_HIGHLIGHT_SLOTS = 2
+
+
+def rank_catalog(knowledge: list[tuple[float, dict]], highlights: list[tuple[float, dict]],
+                 k: int = RELATE_K) -> list[dict]:
+    """The Librarian's catalogue by relevance score (decision 7), at most k
+    entries. Each input is (score, catalog entry), already best first; the
+    highlights' best RELATE_HIGHLIGHT_SLOTS always get a place. Knowledge
+    scores are the retriever's (matched tokens plus title and phrase bonus),
+    highlight scores are shared tokens, both lexical. Sorting is stable."""
+    reserved = highlights[:RELATE_HIGHLIGHT_SLOTS]
+    others = sorted(knowledge + highlights[len(reserved):], key=lambda t: -t[0])
+    chosen = sorted(reserved + others[: max(0, k - len(reserved))], key=lambda t: -t[0])
+    return [entry for _score, entry in chosen]
 
 
 class ContextAssembler:
@@ -497,18 +512,30 @@ class ContextAssembler:
 
     def relate_catalog(self, request_text: str) -> tuple[list[dict], bool]:
         """RUNTIME-ANSWER-THEN-RELATE-001 spec 5: the deterministic catalogue for a
-        question (Workspace Knowledge, then recalled highlights, first RELATE_K)
-        and whether any retrieved item is a strong hit. No model call (no query
-        rewrite); nothing goes into a prompt."""
+        question (Workspace Knowledge and recalled highlights, ranked by
+        rank_catalog) and whether any retrieved item is a strong hit. No model
+        call (no query rewrite); nothing goes into a prompt."""
         kn_items: list[RetrievedKnowledgeItem] = []
         if self.knowledge_retriever is not None:
             kn_items = self.knowledge_retriever.retrieve(request_text=request_text, workspace_id=self.workspace_id)
-        catalog = self._catalog_for(kn_items) if kn_items else []
+        kn_catalog = self._catalog_for(kn_items) if kn_items else []
+        hl_items: list = []
+        hl_entries: list[dict] = []
         if self.excerpts is not None and self.excerpts.stats()["active"]:
             labels = self.growth.known_concepts() if self.growth is not None else {}
             hl_items = self.excerpts.recall(request_text, workspace_id=self.workspace_id, labels=labels)
-            catalog += excerpts_mod.catalog_entries(hl_items, start=len(catalog) + 1, labels=labels)
-        return catalog[:RELATE_K], any(getattr(i, "strong", False) for i in kn_items)
+            hl_entries = excerpts_mod.catalog_entries(hl_items, start=len(kn_catalog) + 1, labels=labels)
+        return (self._ranked(request_text, kn_items, kn_catalog, hl_items, hl_entries),
+                any(getattr(i, "strong", False) for i in kn_items))
+
+    def _ranked(self, request_text: str, kn_items: list, kn_catalog: list[dict], hl_items: list,
+                hl_entries: list[dict]) -> list[dict]:
+        labels = self.growth.known_concepts() if (self.growth is not None and hl_items) else {}
+        query = excerpts_mod.scoring_tokens(request_text or "")
+        return rank_catalog(
+            [(float(getattr(i, "score", 0.0)), e) for i, e in zip(kn_items, kn_catalog)],
+            [(float(excerpts_mod.recall_score(query, h, labels)), e) for h, e in zip(hl_items, hl_entries)],
+        )
 
     def _assemble_world(self, request: SaiRequest, session: ConversationSession) -> AssembledContext:
         """Spec 4 WORLD: identity, tone, the conversation and the person's skills
@@ -746,6 +773,7 @@ class ContextAssembler:
             attachment_reads=[r.summary() for r in file_reads],
             query_rewrite=query_rewrite,
             question_type=question_type,
-            relate_catalog=(kn_catalog + hl_entries)[:RELATE_K] if question_type else [],
+            relate_catalog=self._ranked(request.input, kn_items, kn_catalog, hl_items, hl_entries)
+            if question_type else [],
             relate_strong=any(getattr(i, "strong", False) for i in kn_items),
         )

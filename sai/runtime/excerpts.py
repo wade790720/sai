@@ -336,8 +336,7 @@ class ExcerptStore:
         labels = labels or {}
         scored = []
         for e in self.list(workspace_id=workspace_id, limit=10_000):
-            body = f"{e.quote} {e.note} {labels.get(str(e.filing.get('concept_ref')), '')}"
-            score = len(query & scoring_tokens(body))
+            score = recall_score(query, e, labels)
             if score >= MIN_SHARED_TOKENS:
                 scored.append((score, e.updated_at, e))
         scored.sort(key=lambda t: (t[0], t[1]), reverse=True)
@@ -417,6 +416,12 @@ class ExcerptStore:
 # -- prompt + citations (ContextAssembler) -----------------------------------
 
 EXCERPT_LABEL = "你的重點"
+
+
+def recall_score(query: set[str], e: Excerpt, labels: dict[str, str]) -> int:
+    """Shared scoring tokens between a request and a highlight's quote, note and filed label."""
+    body = f"{e.quote} {e.note} {labels.get(str(e.filing.get('concept_ref')), '')}"
+    return len(query & scoring_tokens(body))
 
 
 def catalog_entries(items: list[Excerpt], *, start: int, labels: dict[str, str]) -> list[dict[str, Any]]:
