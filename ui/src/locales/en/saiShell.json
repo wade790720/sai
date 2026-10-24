@@ -129,7 +129,13 @@
     "hintSearch": "Search",
     "hintHide": "hide",
     "summon": "Ask Sai",
-    "hintNewline": "newline"
+    "hintNewline": "newline",
+    "openVideo": "Open the video page",
+    "readSource": "Read into Sources",
+    "orSend": "or press Enter to ask as typed",
+    "reading": "Reading the link…",
+    "readDone": "Read into Sources: {{title}}",
+    "readFailed": "Could not read {{host}}."
   },
   "answer": {
     "label": "Sai's answer",

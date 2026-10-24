@@ -129,7 +129,13 @@
     "hintSearch": "搜尋",
     "hintHide": "隱藏",
     "summon": "問 Sai",
-    "hintNewline": "換行"
+    "hintNewline": "換行",
+    "openVideo": "開影片頁",
+    "readSource": "讀進來源",
+    "orSend": "或按 Enter 照常送出",
+    "reading": "正在讀連結…",
+    "readDone": "已讀進來源：{{title}}",
+    "readFailed": "讀不進來：{{host}}"
   },
   "answer": {
     "label": "Sai 的回答",

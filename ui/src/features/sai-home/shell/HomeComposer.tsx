@@ -1,12 +1,22 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { linkChip } from './composerLinks'
 
 /** Auto-grow bounds: one line up to about eight, then the textarea scrolls inside. */
 const MIN_H = 22
 const MAX_H = 184
 
-/** The V4 home composer. Enter sends the text to a new conversation, Shift+Enter breaks a line; Ctrl+Space hides or shows it. */
-export function HomeComposer({ onSend, onFocusChange, disabled }: { onSend: (text: string) => void; onFocusChange: (focused: boolean) => void; disabled: boolean }) {
+/**
+ * The V4 home composer. Enter sends the text to a new conversation, Shift+Enter breaks a line; Ctrl+Space hides or shows it.
+ * A link on its own also offers a chip (VIDEO-URL-ENTRY): the video page, or reading the page into Sources; Enter still sends it as typed.
+ */
+export function HomeComposer({ onSend, onVideo, onRead, onFocusChange, disabled }: {
+  onSend: (text: string) => void
+  onVideo: (videoId: string) => void
+  onRead: (url: string) => void
+  onFocusChange: (focused: boolean) => void
+  disabled: boolean
+}) {
   const { t } = useTranslation('saiShell')
   const [text, setText] = useState('')
   const [open, setOpen] = useState(true)
@@ -44,11 +54,24 @@ export function HomeComposer({ onSend, onFocusChange, disabled }: { onSend: (tex
     setText('')
   }
   const focus = (on: boolean) => { setFocused(on); onFocusChange(on) }
+  const chip = linkChip(text)
+  const takeChip = () => {
+    if (!chip) return
+    if (chip.kind === 'video') onVideo(chip.id)
+    else onRead(chip.url)
+    setText('')
+  }
 
   return (
     <>
       <div className={`sn-composer ${open ? 'open' : ''} ${focused ? 'focused' : ''}`} inert={!open}>
         <form className="c-box" onSubmit={(e) => { e.preventDefault(); send() }}>
+          {chip && (
+            <div className="c-chips">
+              <button type="button" onClick={takeChip}>{chip.kind === 'video' ? '\u25B6 ' : '\u2913 '}{t(chip.kind === 'video' ? 'composer.openVideo' : 'composer.readSource')}</button>
+              <span>{t('composer.orSend')}</span>
+            </div>
+          )}
           <div className="c-row">
             <span className={`c-orb ${disabled ? 'busy' : ''}`} aria-hidden />
             <textarea

@@ -576,6 +576,12 @@ export type RouteCheck = {
 
 /** RUNTIME-SETTINGS-003: may Read-Now have a model transcribe a YouTube video
  *  that has no transcript? `source`: settings | config | default. */
+/** VIDEO-URL-ENTRY: read one link into Sources without a conversation. The summary carries no page text. */
+export async function runtimeReadSource(url: string): Promise<ReadSourceSummary> {
+  const data = await fetchJson<{ ok: boolean; source: ReadSourceSummary }>('/v1/sources/read', { method: 'POST', body: JSON.stringify({ url }) })
+  return data.source
+}
+
 export type ReadNowSettings = { youtube_model_transcript: boolean; source: string; active: boolean }
 
 export async function runtimeReadNowSettings(): Promise<ReadNowSettings> {

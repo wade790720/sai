@@ -455,6 +455,18 @@ class SaiCore:
             source="sai.runtime.SaiCore",
         )
 
+    def read_source(self, url: str) -> dict[str, Any]:
+        """VIDEO-URL-ENTRY: read one link into Sources with no conversation. The same
+        read events a chat read emits, so Home sees it; never the page text."""
+        if self.read_now is None:
+            raise ValueError("read_now is off")
+        source = self.read_now.read(url, workspace_id=self.workspace_id)
+        failed = source.status == "FAILED"
+        self.note_event(source.ref or source.host, RuntimeEventType.SOURCE_READ_FAILED if failed else RuntimeEventType.SOURCE_READ_COMPLETED,
+                        kind=source.kind, host=source.host, read_status=source.status, failure_code=source.failure_code,
+                        chars=len(source.text), truncated=source.truncated, transcript=bool(source.transcript))
+        return source.summary()
+
     def note_event(self, about_id: str, event_type: RuntimeEventType, **safe_metadata: Any) -> None:
         """ACTIVITY-REAL-EVENTS: a fact outside any chat run (a highlight, a plan, a
         review, a growth pass) on the same feed Home reads. The id it is about

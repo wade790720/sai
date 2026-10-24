@@ -4,6 +4,7 @@ import { useSearchParams } from 'react-router-dom'
 import { AttachmentsProvider } from '../home/attachments/useAttachments'
 import type { SaiCoreState } from '../home/coreStateParams'
 import { useConversation } from '../home/useConversation'
+import { runtimeReadSource } from '../../lib/runtimeApi'
 import { openGlobalSearch } from '../search/openGlobalSearch'
 import { ChatView } from './chat/ChatView'
 import { DailyIsland } from './daily/DailyIsland'
@@ -26,7 +27,7 @@ import { HomeComposer } from './shell/HomeComposer'
 import { HomeOrbit } from './shell/HomeOrbit'
 import { GuidedTour } from './tour/GuidedTour'
 import { loadTour, saveTour } from './tour/machine'
-import { ToastProvider } from './shell/Toast'
+import { ToastProvider, useToast } from './shell/Toast'
 import { isVideoId, parseT } from './video/model'
 import { VideoView } from './video/VideoView'
 import './shell/sai-home-next.css'
@@ -52,6 +53,7 @@ export function SaiHomeNext() {
 
 function HomeNextPage() {
   const { t } = useTranslation('saiShell')
+  const toast = useToast()
   const conv = useConversation()
   const [params, setParams] = useSearchParams()
   const videoId = params.get('video')
@@ -115,6 +117,14 @@ function HomeNextPage() {
     conv.startNewThread()
     setHomeQuestion(text)
   }, [conv, homeCard])
+
+  // VIDEO-URL-ENTRY: a link on its own is read into Sources here, with no conversation; Recent activity shows the read.
+  const readFromHome = useCallback((url: string) => {
+    toast(t('composer.reading'))
+    runtimeReadSource(url)
+      .then((s) => toast(s.status === 'FAILED' ? t('composer.readFailed', { host: s.host }) : t('composer.readDone', { title: s.title || s.host })))
+      .catch(() => toast(t('composer.readFailed', { host: url })))
+  }, [toast, t])
 
   useEffect(() => {
     if (homeQuestion === null || conv.threadId !== null || conv.reasoning) return
@@ -210,7 +220,7 @@ function HomeNextPage() {
           {mode === 'home' && (
             <>
               <HomeOrbit coreState={coreState} attentive={focused} panelOpen={strip} onTogglePanel={toggleStrip} sideCard={homeCard} onOpenChat={() => setMode('chat')} onOpenKnowledge={openKnowledge} onOpenGrowth={() => onMode('growth')} onOpenSkills={() => openSkills()} />
-              <HomeComposer onSend={askFromHome} onFocusChange={setFocused} disabled={conv.reasoning} />
+              <HomeComposer onSend={askFromHome} onVideo={(id) => setParams({ video: id })} onRead={readFromHome} onFocusChange={setFocused} disabled={conv.reasoning} />
               {homeCard && <HomeAnswer conv={conv} onOpenChat={() => onMode('chat')} onClose={() => setHomeCard(false)} />}
               <DailyIsland onProfile={() => onMode('profile')} />
             </>

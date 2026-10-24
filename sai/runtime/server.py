@@ -676,7 +676,7 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
     _BODY_REQUIRED = frozenset(
         {"/v1/chat", "/chat", "/v1/knowledge/import", "/knowledge/import", "/v1/context", "/context",
          "/v1/providers/keys", "/providers/keys", "/v1/settings/read-now", "/v1/settings/reflex", "/v1/research/cancel",
-         "/v1/settings/research-search", "/v1/highlights", "/v1/highlights/suggest",
+         "/v1/settings/research-search", "/v1/highlights", "/v1/highlights/suggest", "/v1/sources/read",
          "/v1/capture/pair/complete", "/v1/capture/highlight", "/v1/capture/transcript",
          "/v1/skills", "/v1/skills/import", "/v1/skills/draft"}
     )
@@ -1754,6 +1754,17 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
             return
         core = get_core()
 
+        if path == "/v1/sources/read":
+            url = str(data.get("url") or "").strip()
+            if not url.lower().startswith(("http://", "https://")):
+                self._json(400, {"ok": False, "error": "url must be an http(s) link"})
+                return
+            try:
+                self._json(200, {"ok": True, "source": core.read_source(url)})
+            except ValueError as exc:
+                self._json(400, {"ok": False, "error": str(exc)})
+            return
+
         if path == "/v1/highlights/suggest":
             try:
                 self._json(200, {"ok": True, **core.suggest_excerpt(data)})
@@ -2770,7 +2781,7 @@ def serve(host: str = "127.0.0.1", port: int = 8787, *, prefer_mock: bool = Fals
         "GET /v1/runs  GET /v1/runs/{id}/summary  POST /v1/chat  "
         "GET|POST /v1/context  PATCH|DELETE /v1/context/{id}  "
         "GET /v1/knowledge  GET /v1/knowledge/search  POST /v1/knowledge/import  "
-        "GET|POST /v1/growth/candidates  "
+        "GET|POST /v1/growth/candidates  POST /v1/sources/read  "
         "POST /v1/knowledge/{run_id}/activate  "
         "GET|POST /v1/runs/{run_id}/outcome  GET /v1/outcomes  "
         "PATCH /v1/memory/{id}  POST /v1/memory/procedure  "
