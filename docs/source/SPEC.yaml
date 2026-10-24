@@ -1,11 +1,15 @@
 system:
   name: Sai
-  version: "0.13"
+  version: "0.14"
   type: Personal Cognitive Operating System
   project_root: "C:\\Users\\Wade_TPE\\Documents\\Sai"
   status: Active
   authority: Wade + Sai Architecture Review
   change_note: >
+    0.14 (2026-10-24, R-001 / ADR-073, Owner-approved): Reflex shadow mode. Jev
+    (TypeSafe) decides beside the capability classifier and the research
+    ledger; the result is only logged (hash, decisions, timing) and never
+    changes behaviour. Off by default; Settings switch; key stays in the env.
     0.13 (2026-10-24, LIVING-002B / ADR-072, Owner-approved scope, client and
     file types): Google Drive Source Connector — drive.file + Google Picker,
     loopback OAuth with PKCE, refresh token in .env.local, read-only client;
@@ -253,6 +257,22 @@ permissions:
   WRITE: restricted
   EXECUTE: restricted
   EXTERNAL_ACTION: restricted
+
+reflex_shadow: >
+  R-001 / ADR-073: sai/runtime/reflex.py. A provider-neutral DecisionProvider (Jev =
+  TypeSafe System One, POST https://api.typesafe.ai/v1/systemone, key TYPESAFE_API_KEY
+  from the environment, read per call, never stored or logged) answers two shadow
+  decisions: model_route (Capability, baseline classify_capability) and evidence
+  (SUPPORTS/CONTRADICTS/INSUFFICIENT for a ledger row with quote_found, baseline the
+  ledger relation). Shadow only: accepted is always false; the baseline routes and the
+  ledger keeps its relation. Off unless the person turns on Settings > outbound
+  "Reflex shadow check" (data/settings/providers.json reflex.jev_shadow; GET/POST
+  /v1/settings/reflex, origin-guarded, bool only) AND a key is set; inert under
+  prefer_mock. When on, the turn text and claim + quote go to TypeSafe; locally
+  data/reflex/shadow.jsonl keeps only input_hash (sha256, 16 hex), decision,
+  confidence, baseline, agreed, latency and error — never the text. One background
+  thread, queue of 64; a full queue drops the decision, never delays the turn.
+  Read-Now fetch, the research trigger and permission hard rules stay deterministic.
 
 permission_hard_rules: >
   R-001: PermissionLayer.check also reads the action text. A hard rule (root or bulk destruction,

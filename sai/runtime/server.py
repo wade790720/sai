@@ -193,6 +193,7 @@ def _build_core(prefer_mock: bool) -> SaiCore:
         persist_cognition_jobs=True,
         # RUNTIME-CHAT-002: provenance of every link read (data/connectors/read_now/).
         persist_read_now=True,
+        persist_reflex=True,
         # RUNTIME-CHAT-003A: data/attachments/ (gitignored).
         persist_attachments=True,
         persist_research=True,
@@ -674,7 +675,7 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
     # body say so; routes that carry little (import metadata) get less room.
     _BODY_REQUIRED = frozenset(
         {"/v1/chat", "/chat", "/v1/knowledge/import", "/knowledge/import", "/v1/context", "/context",
-         "/v1/providers/keys", "/providers/keys", "/v1/settings/read-now", "/v1/research/cancel",
+         "/v1/providers/keys", "/providers/keys", "/v1/settings/read-now", "/v1/settings/reflex", "/v1/research/cancel",
          "/v1/settings/research-search", "/v1/highlights", "/v1/highlights/suggest",
          "/v1/capture/pair/complete", "/v1/capture/highlight", "/v1/capture/transcript",
          "/v1/skills", "/v1/skills/import", "/v1/skills/draft"}
@@ -1215,6 +1216,10 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
 
         if path == "/v1/providers":
             self._json(200, {"ok": True, **scrub_secrets(control_view(core.router))})
+            return
+
+        if path == "/v1/settings/reflex":
+            self._json(200, {"ok": True, **core.reflex.status()})
             return
 
         if path == "/v1/settings/read-now":
@@ -1798,6 +1803,16 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
 
             self._json(200, {"ok": True, "shutting_down": True})
             threading.Thread(target=self.server.shutdown, daemon=True).start()
+            return
+
+        if path == "/v1/settings/reflex":
+            # ADR-073: the Reflex shadow switch. Off by default; the key stays in the environment.
+            try:
+                core.router.settings.update_reflex(jev_shadow=data.get("jev_shadow"))
+            except ValueError as exc:
+                self._json(400, {"ok": False, "error": str(exc)})
+                return
+            self._json(200, {"ok": True, **core.reflex.status()})
             return
 
         if path == "/v1/settings/read-now":

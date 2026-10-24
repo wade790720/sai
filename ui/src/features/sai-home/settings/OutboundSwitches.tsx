@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { runtimeReadNowSettings, runtimeSearchStatus, runtimeSetReadNowSettings, runtimeSetSearchPermission, runtimeSetStandingSearchConsent, type SearchStatus } from '../../../lib/runtimeApi'
+import { runtimeReadNowSettings, runtimeReflexSettings, runtimeSearchStatus, runtimeSetReadNowSettings, runtimeSetReflexSettings, runtimeSetSearchPermission, runtimeSetStandingSearchConsent, type ReflexSettings, type SearchStatus } from '../../../lib/runtimeApi'
 import { useToast } from '../shell/Toast'
 
 /**
@@ -13,8 +13,9 @@ export function OutboundSwitches() {
   const toast = useToast()
   const [search, setSearch] = useState<SearchStatus | null>(null)
   const [youtube, setYoutube] = useState<boolean | null>(null)
-  const [unread, setUnread] = useState({ search: false, youtube: false })
-  const [busy, setBusy] = useState<'search' | 'auto' | 'youtube' | null>(null)
+  const [reflex, setReflex] = useState<ReflexSettings | null>(null)
+  const [unread, setUnread] = useState({ search: false, youtube: false, reflex: false })
+  const [busy, setBusy] = useState<'search' | 'auto' | 'youtube' | 'reflex' | null>(null)
 
   useEffect(() => {
     let alive = true
@@ -24,10 +25,13 @@ export function OutboundSwitches() {
     runtimeReadNowSettings()
       .then((s) => { if (alive) setYoutube(s.youtube_model_transcript) })
       .catch(() => { if (alive) setUnread((u) => ({ ...u, youtube: true })) })
+    runtimeReflexSettings()
+      .then((s) => { if (alive) setReflex(s) })
+      .catch(() => { if (alive) setUnread((u) => ({ ...u, reflex: true })) })
     return () => { alive = false }
   }, [])
 
-  const run = async (which: 'search' | 'auto' | 'youtube', change: () => Promise<void>) => {
+  const run = async (which: 'search' | 'auto' | 'youtube' | 'reflex', change: () => Promise<void>) => {
     setBusy(which)
     try {
       await change()
@@ -76,6 +80,15 @@ export function OutboundSwitches() {
         on={youtube ?? false}
         disabled={youtube === null || busy !== null}
         onToggle={() => void run('youtube', async () => { setYoutube((await runtimeSetReadNowSettings(!youtube)).youtube_model_transcript) })}
+      />
+      {/* ADR-073: off by default; turning it off always works, even without a key. */}
+      <SwitchRow
+        label={t('outbound.reflex')}
+        lead={t('outbound.reflexLead')}
+        reason={unread.reflex ? t('outbound.unknown') : reflex && !reflex.key_configured ? t('outbound.reflexNoKey') : null}
+        on={reflex?.jev_shadow ?? false}
+        disabled={!reflex || busy !== null || (!reflex.key_configured && !reflex.jev_shadow)}
+        onToggle={() => void run('reflex', async () => { setReflex(await runtimeSetReflexSettings(!reflex?.jev_shadow)) })}
       />
     </div>
   )

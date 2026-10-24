@@ -168,6 +168,8 @@ class SaiCore:
         persist_cognition_jobs: bool = False,
         read_now: Optional[ReadNowService] = None,
         persist_read_now: bool = False,
+        reflex: Optional[Any] = None,
+        persist_reflex: bool = False,
         attachments: Optional[AttachmentService] = None,
         persist_attachments: bool = False,
         research_store: Optional["research_mod.ResearchStore"] = None,
@@ -352,6 +354,15 @@ class SaiCore:
                 persist=persist_read_now,
             )
         self.read_now = read_now
+        # ADR-073: Reflex shadow (R-001). Logs a provider's decision beside ours and
+        # never changes behaviour. Off under prefer_mock and unless the person turns it on.
+        if reflex is None:
+            from sai.runtime import reflex as reflex_mod
+
+            reflex = reflex_mod.ReflexShadow(settings=getattr(self.router, "settings", None),
+                                             allowed=not prefer_mock,
+                                             path=reflex_mod.default_path() if persist_reflex else None)
+        self.reflex = reflex
         # RUNTIME-CHAT-003A: attachment intake (handles to stored bytes only).
         self.attachments = attachments if attachments is not None else AttachmentService(persist=persist_attachments)
         # LIVING-004B: ResearchRun history. Constructing it closes any run a
@@ -491,6 +502,7 @@ class SaiCore:
 
             capability = classify_capability(request.input, explicit=request.capability)
             run.selected_capability = capability
+            self.reflex.model_route(request.input, capability, run_id=run.run_id)
             self._emit_event(
                 run,
                 RuntimeEventType.CORE_CAPABILITY_SELECTED,
@@ -1227,6 +1239,9 @@ class SaiCore:
                 coord.stop_reason = stop.reason
             rows, claims = research_mod.evaluate_ledger(data, catalog, materials, included)
             rec["ledger"], rec["claims"] = rows, claims
+            for r in rows:
+                if r.get("quote_found"):
+                    self.reflex.evidence(r["claim_text"], r["quote"], r["relation"], run_id=run.run_id)
             if analysed:
                 self._research_emit(run, RuntimeEventType.RESEARCH_LEDGER_COMPLETED,
                                     research_run_id=rec["research_run_id"], entries=len(rows), claims=len(claims))
