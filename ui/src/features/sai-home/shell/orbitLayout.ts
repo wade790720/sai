@@ -8,6 +8,8 @@ const PANEL_W = 465
 export const SHIFT_W = 1400
 /** Below SHIFT_W: the card reserved on both sides, so the centered orb clears it. */
 const CARD_W = 2 * PANEL_W
+/** The smallest the orb gets beside the card; the card may cover its right edge instead. */
+export const CARD_MIN_K = 0.55
 /** A label past the deepest dot grid, so item names are not cut at the edge. */
 const LABEL_W = 60
 
@@ -32,12 +34,14 @@ export const FIT_R = R2 + depth(MAX_DOTS) + LABEL_W
 
 /**
  * An open answer card moves the orb left by half the card and keeps its scale.
- * Below SHIFT_W there is no room for that: the orb stays centered and shrinks instead.
+ * Below SHIFT_W there is no room for that: the orb stays centered and shrinks
+ * instead, but not under CARD_MIN_K; past that the card covers the orb's right edge.
  */
 export function fitView(w: number, h: number, sideCard: boolean) {
   const shift = sideCard && w >= SHIFT_W
-  const free = Math.min(w - (sideCard && !shift && w >= WIDE ? CARD_W : 0) - 120, h - 150)
-  return { x: shift ? -PANEL_W / 2 : 0, y: -26, k: Math.min(1.05, Math.max(0.3, free / (2 * FIT_R))) }
+  const squeezed = sideCard && !shift && w >= WIDE
+  const free = Math.min(w - (squeezed ? CARD_W : 0) - 120, h - 150)
+  return { x: shift ? -PANEL_W / 2 : 0, y: -26, k: Math.min(1.05, Math.max(squeezed ? CARD_MIN_K : 0.3, free / (2 * FIT_R))) }
 }
 
 /** One open item per cluster: opening another item closes it; opening the open one closes it. */

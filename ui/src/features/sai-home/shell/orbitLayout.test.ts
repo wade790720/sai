@@ -8,6 +8,13 @@ it('fits the collapsed orbit: about 1.0 at 1030px high with the answer card open
   expect(fitView(1366, 768, true).x).toBe(0)
 })
 
+it('under 1400px with the card open, never shrinks the orb below 0.55', () => {
+  expect(fitView(1300, 850, true).k).toBe(0.55) // the card covers the orb's right edge instead
+  expect(fitView(1366, 768, true).k).toBeGreaterThanOrEqual(0.55)
+  expect(fitView(1300, 850, false).k).toBeGreaterThan(0.55)
+  expect(fitView(300, 300, false).k).toBe(0.3) // without the card, the old floor
+})
+
 it('keeps the scale and moves the orb left by half the card from 1400px wide', () => {
   for (const [w, h] of [[1400, 900], [1600, 950], [1920, 1030]]) {
     expect(fitView(w, h, true).k).toBe(fitView(w, h, false).k)
