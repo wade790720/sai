@@ -1,0 +1,259 @@
+"""TEST-DATA-CLEANUP-001: scripts/cleanup_test_data.py on synthetic SAI roots."""
+
+from __future__ import annotations
+
+import hashlib
+import importlib.util
+import json
+import os
+import subprocess
+import sys
+from dataclasses import replace
+from pathlib import Path
+
+import pytest
+
+from sai.cognition.candidates import CandidateKind, KnowledgeCandidate, KnowledgeCandidateStore
+from sai.cognition.universe import UniverseRef
+from sai.runtime.domain_candidate import DomainCandidateStore, DomainObservation, SupportKind
+from sai.runtime.domain_placement import DomainPlacementStore
+from sai.runtime.domain_signal import DomainSignal, DomainSignalStore
+from sai.runtime.personal_context import PersonalContextStore
+from sai.vocabulary import DEFAULT_WORKSPACE_ID as WS
+
+REPO = Path(__file__).resolve().parents[1]
+SCRIPT = REPO / "scripts" / "cleanup_test_data.py"
+_spec = importlib.util.spec_from_file_location("cleanup_test_data", SCRIPT)
+ctd = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(ctd)
+
+
+def _seed(root: Path) -> dict[str, str]:
+    data = root / "data"
+    pc = PersonalContextStore(persist_dir=data / "context")
+    sig = DomainSignalStore(persist_dir=data / "world")
+    dom = DomainCandidateStore(persist_dir=data / "world")
+    place = DomainPlacementStore(persist_dir=data / "world")
+    kc = KnowledgeCandidateStore(persist_dir=data / "cognition")
+    owner = UniverseRef.for_workspace(WS)
+
+    demo_dom = dom.form_or_reinforce(workspace_id=WS, label="個人理財（示範）", observation=DomainObservation(
+        support_kind=SupportKind.EXPLICIT_USER_NAMED, observation_ref="sandbox-seed:個人理財（示範）",
+        reason="沙盒示範領域", explicit_user_named=True))
+    demo_kc = kc.append(KnowledgeCandidate(kind=CandidateKind.CONCEPT, owner=owner, title="複利（示範）",
+                                           payload={"canonical_name": "複利（示範）"},
+                                           provenance={"origin": "SANDBOX_DEMO_SEED"}, metadata={"demo": True}))
+    demo_place = place.attach(workspace_id=WS, knowledge_ref=demo_kc.id, domain_ref=demo_dom.id, by="sandbox-seed")
+    worded = pc.create(category="PROJECT", title="【示範】寫完個人網站", content="x", workspace_id=WS)
+    smoke = kc.append(KnowledgeCandidate(kind=CandidateKind.CONCEPT, owner=owner, title="smoke test concept",
+                                         payload={"canonical_name": "smoke test concept"},
+                                         provenance={"origin": "SOURCE_GROUNDED"}))
+    old = kc.append(KnowledgeCandidate(kind=CandidateKind.CONCEPT, owner=owner, title="Old pricing note",
+                                       payload={"canonical_name": "Old pricing note"},
+                                       provenance={"origin": "SOURCE_GROUNDED"}, created_at="2026-01-05T10:00:00+00:00"))
+    real = kc.append(KnowledgeCandidate(kind=CandidateKind.CONCEPT, owner=owner, title="Value-based pricing",
+                                        payload={"canonical_name": "Value-based pricing"},
+                                        provenance={"origin": "SOURCE_GROUNDED"}, created_at="2026-10-01T10:00:00+00:00"))
+    old_sig = sig._append_and_index(DomainSignal(workspace_id=WS, label="Marketing", reason="turn",
+                                                 created_at="2026-01-06T00:00:00+00:00",
+                                                 updated_at="2026-01-06T00:00:00+00:00", source_run_ids=["run_a"]))
+    real_pc = pc.create(category="GOAL", title="Ship the website", content="by November", workspace_id=WS)
+    # an already archived item is not offered again
+    gone = pc.create(category="GOAL", title="old goal", content="", workspace_id=WS)
+    pc.deactivate(gone.id)
+    return {"demo_dom": demo_dom.id, "demo_kc": demo_kc.id, "demo_place": demo_place.id, "worded": worded.id,
+            "smoke": smoke.id, "old": old.id, "real": real.id, "old_sig": old_sig.id, "real_pc": real_pc.id,
+            "gone": gone.id}
+
+
+def _tree(root: Path) -> dict[str, tuple]:
+    """Every file and folder under root: content hash, size and mtime (a touch changes mtime)."""
+    out = {}
+    for p in sorted(root.rglob("*")):
+        st = p.stat()
+        key = p.relative_to(root).as_posix()
+        out[key] = ("dir",) if p.is_dir() else (hashlib.sha256(p.read_bytes()).hexdigest(), st.st_size, st.st_mtime_ns)
+    return out
+
+
+def _data_files(root: Path) -> dict[str, str]:
+    return {k: v[0] for k, v in _tree(root / "data").items() if not k.startswith("world_snapshots") and v != ("dir",)}
+
+
+def _group_of(preview: dict, item_id: str) -> dict:
+    return next(g for g in preview["groups"] if any(m["id"] == item_id for m in g["members"]))
+
+
+@pytest.fixture
+def root(tmp_path):
+    r = tmp_path / "sai_root"
+    ids = _seed(r)
+    return r, ids
+
+
+def _preview(r: Path, out: Path, *extra: str) -> dict:
+    assert ctd.main(["--preview", "--root", str(r), "--json-out", str(out), *extra]) == 0
+    return json.loads(out.read_text(encoding="utf-8"))
+
+
+def test_preview_groups_by_demo_wording_cutoff_and_source(root, tmp_path):
+    r, ids = root
+    p = _preview(r, tmp_path / "p.json", "--before", "2026-02-01")
+    assert _group_of(p, ids["demo_kc"])["reason_code"] == "adr069_demo"
+    assert _group_of(p, ids["demo_dom"])["reason_code"] == "adr069_demo"
+    assert _group_of(p, ids["demo_place"])["reason_code"] == "adr069_demo"  # endpoints are demo
+    assert _group_of(p, ids["worded"])["reason_code"] == "demo_or_test_wording"
+    assert _group_of(p, ids["smoke"])["reason_code"] == "demo_or_test_wording"
+    assert _group_of(p, ids["old"])["reason_code"] == "before_cutoff"
+    assert _group_of(p, ids["old_sig"])["reason_code"] == "before_cutoff"
+    g = _group_of(p, ids["real"])
+    assert g["reason_code"] == "source_run" and g["key"] == "SOURCE_GROUNDED @ 2026-10-01"
+    assert all(m["id"] != ids["gone"] for g in p["groups"] for m in g["members"])
+    assert [g["group_id"] for g in p["groups"]] == [f"g{i}" for i in range(1, len(p["groups"]) + 1)]
+    for g in p["groups"]:
+        assert g["count"] == len(g["members"]) and 1 <= len(g["samples"]) <= 3 and g["reason"]
+        assert set(g["samples"][0]) == {"id", "title", "created_at", "source"}
+    assert p["earliest_by_source"] == {}  # a cutoff was given
+
+
+def test_preview_without_before_reports_earliest_dates_instead(root, tmp_path):
+    r, ids = root
+    p = _preview(r, tmp_path / "p.json")
+    assert _group_of(p, ids["old"])["reason_code"] == "source_run"
+    assert p["earliest_by_source"]["knowledge_candidates / SOURCE_GROUNDED"]["earliest_created_at"].startswith(
+        "2026-01-05")
+
+
+def test_preview_is_byte_for_byte_read_only(root, tmp_path):
+    """A separate process, as the Owner runs it: no file or folder appears, changes or is touched."""
+    r, _ = root
+    before = _tree(r)
+    env = {**os.environ, "SAI_ROOT": str(r), "PYTHONIOENCODING": "utf-8"}  # also the default resolution points at the synthetic root
+    for args in (["--preview", "--root", str(r), "--json-out", str(tmp_path / "out.json")],
+                 ["--preview", "--before", "2026-02-01"]):
+        proc = subprocess.run([sys.executable, str(SCRIPT), *args], capture_output=True, text=True,
+                              encoding="utf-8", env=env, cwd=str(tmp_path))
+        assert proc.returncode == 0, proc.stderr
+        assert "g1" in proc.stdout
+    assert _tree(r) == before
+
+
+def test_preview_refuses_json_out_inside_data_root(root):
+    r, _ = root
+    before = _tree(r)
+    with pytest.raises(SystemExit, match="REFUSED"):
+        ctd.main(["--preview", "--root", str(r), "--json-out", str(r / "data" / "p.json")])
+    assert _tree(r) == before
+
+
+def _apply(r, pj, groups, confirm="CLEANUP", *extra):
+    return ctd.main(["--apply", "--root", str(r), "--from-preview", str(pj), "--groups", groups,
+                     "--confirm", confirm, *extra])
+
+
+def test_apply_snapshots_first_archives_named_groups_only_and_restore_is_byte_identical(root, tmp_path, monkeypatch,
+                                                                                         capsys):
+    r, ids = root
+    pj = tmp_path / "p.json"
+    p = _preview(r, pj, "--before", "2026-02-01")
+    pristine = _data_files(r)
+    pristine_bytes = {rel: (r / "data" / rel).read_bytes() for rel in pristine}
+    named =[_group_of(p, ids["demo_kc"]), _group_of(p, ids["worded"]), _group_of(p, ids["old_sig"])]
+    capsys.readouterr()
+
+    from sai.runtime.world_reset import PersonalWorldResetService
+
+    order = []
+    real_snapshot = PersonalWorldResetService.snapshot
+
+    def spy(self, **kw):
+        order.append(("snapshot", _data_files(r) == pristine))
+        return real_snapshot(self, **kw)
+
+    monkeypatch.setattr(PersonalWorldResetService, "snapshot", spy)
+    assert _apply(r, pj, ",".join(g["group_id"] for g in named)) == 0
+    out = capsys.readouterr().out
+    assert order == [("snapshot", True)]  # snapshot ran once, before anything changed
+
+    result = json.loads(out[: out.index("\nsnapshot:")])
+    assert all(result["groups"][g["group_id"]] == {"archived": g["count"]} for g in named)
+    assert f"--restore {result['snapshot_id']}" in result["restore_command"]
+    assert result["restore_command"] in out
+
+    data = r / "data"
+    assert KnowledgeCandidateStore(persist_dir=data / "cognition").get(ids["demo_kc"]).status == "REJECTED"
+    pc = PersonalContextStore(persist_dir=data / "context")
+    assert pc.get(ids["worded"]).status == "archived"
+    assert pc.get(ids["worded"]).metadata["cleanup"]["ticket"] == "TEST-DATA-CLEANUP-001"
+    assert DomainSignalStore(persist_dir=data / "world").get(ids["old_sig"]).metadata["cleanup"]["status"] == "archived"
+    # untouched: groups that were not named
+    assert pc.get(ids["real_pc"]).status == "active"
+    kc = KnowledgeCandidateStore(persist_dir=data / "cognition")
+    assert kc.get(ids["real"]).status == "CANDIDATE" and kc.get(ids["old"]).status == "CANDIDATE"
+    assert DomainCandidateStore(persist_dir=data / "world").get(ids["demo_dom"]).lifecycle != "REJECTED"
+    # append-only: every earlier line is still there, byte for byte
+    for rel, old_bytes in pristine_bytes.items():
+        new_bytes = (data / rel).read_bytes()
+        assert new_bytes.startswith(old_bytes)
+        if new_bytes != old_bytes:
+            assert rel in {"cognition/candidates.jsonl", "context/items.jsonl", "world/domain_signals.jsonl"}
+
+    snap = result["snapshot_id"]
+    assert ctd.main(["--restore", snap, "--root", str(r)]) == 0
+    assert _data_files(r) == pristine
+
+
+def test_apply_refusals(root, tmp_path):
+    r, ids = root
+    pj = tmp_path / "p.json"
+    p = _preview(r, pj)
+    gid = _group_of(p, ids["demo_kc"])["group_id"]
+    pristine = _tree(r)
+    with pytest.raises(SystemExit, match="--confirm CLEANUP"):
+        _apply(r, pj, gid, confirm="")
+    with pytest.raises(SystemExit, match="unknown group"):
+        _apply(r, pj, "g999")
+    with pytest.raises(SystemExit, match="from-preview"):
+        ctd.main(["--apply", "--root", str(r), "--groups", gid, "--confirm", "CLEANUP"])
+    assert _tree(r) == pristine
+
+    # stale preview: an item changes after the preview
+    data = r / "data"
+    pc = PersonalContextStore(persist_dir=data / "context")
+    item = pc.get(ids["worded"])
+    pc._append_and_index(replace(item, content="edited"))
+    changed = _tree(r)
+    with pytest.raises(SystemExit, match="changed since that preview"):
+        _apply(r, pj, gid)
+    assert _tree(r) == changed
+    assert not (data / "world_snapshots").exists()
+
+
+def test_apply_and_restore_refuse_the_real_root(root, tmp_path, monkeypatch):
+    r, ids = root
+    pj = tmp_path / "p.json"
+    gid = _group_of(_preview(r, pj), ids["demo_kc"])["group_id"]
+    monkeypatch.setenv("SAI_REAL_ROOT", str(r))  # make the synthetic root count as the person's data
+    with pytest.raises(SystemExit, match="allow-real-root"):
+        _apply(r, pj, gid)
+    with pytest.raises(SystemExit, match="allow-real-root"):
+        ctd.main(["--restore", "reset_x", "--root", str(r)])
+    monkeypatch.setenv("SAI_REQUIRE_ISOLATED_ROOT", "1")
+    with pytest.raises(SystemExit, match="SAI_REQUIRE_ISOLATED_ROOT"):
+        _apply(r, pj, gid, "CLEANUP", "--allow-real-root")
+    assert not (r / "data" / "world_snapshots").exists()
+    monkeypatch.delenv("SAI_REQUIRE_ISOLATED_ROOT")
+    assert _apply(r, pj, gid, "CLEANUP", "--allow-real-root") == 0  # explicit opt-in works
+
+
+def test_runtime_restore_refuses_a_snapshot_with_files_it_cannot_restore(root, tmp_path):
+    """The runtime's own reset service has no knowledge file: it must not half-restore a cleanup snapshot."""
+    from sai.runtime.world_reset import WorldResetError
+
+    r, _ = root
+    service, _stores = ctd._service(r)
+    manifest = service.snapshot(actor="t", action="pre_cleanup")
+    assert "knowledge_candidates" in manifest.files_captured
+    service.extra_files = {}
+    with pytest.raises(WorldResetError, match="knowledge_candidates"):
+        service.restore(snapshot_id=manifest.snapshot_id, actor="t")

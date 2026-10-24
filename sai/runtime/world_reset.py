@@ -168,7 +168,7 @@ def _atomic_replace(path: Path, content: str) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     tmp_path = path.with_suffix(path.suffix + f".tmp{uuid4().hex[:8]}")
     try:
-        tmp_path.write_text(content, encoding="utf-8")
+        tmp_path.write_text(content, encoding="utf-8", newline="")  # LF stays LF: restore is byte-identical
         os.replace(tmp_path, path)
     finally:
         if tmp_path.exists():
@@ -182,7 +182,8 @@ def _read_text_or_empty(path: Path) -> str:
     if not path.exists():
         return ""
     try:
-        return path.read_text(encoding="utf-8")
+        with path.open(encoding="utf-8", newline="") as f:  # no newline translation, as written
+            return f.read()
     except OSError:
         return ""
 
@@ -207,6 +208,7 @@ class PersonalWorldResetService:
         snapshot_dir: Optional[Path] = None,
         audit_log_dir: Optional[Path] = None,
         worker: Optional[Any] = None,
+        extra_files: Optional[dict[str, Path]] = None,
     ) -> None:
         self.workspace_id = workspace_id
         self.universe_id = universe_id_for_workspace(workspace_id)
@@ -224,6 +226,9 @@ class PersonalWorldResetService:
         self._growth_events = growth_events
         self._knowledge = knowledge
         self._lock = threading.Lock()
+        # TEST-DATA-CLEANUP-001: more whole files to snapshot and restore with
+        # the four above (key -> path), e.g. the Knowledge Candidate log.
+        self.extra_files = dict(extra_files or {})
         # Lazily created — the FIRST real snapshot() creates this directory
         # (via its own mkdir(parents=True)), not construction. A SaiCore
         # built with persist_world=False/persist_personal_context=False
@@ -358,6 +363,9 @@ class PersonalWorldResetService:
             path = store.file_path()
             if path.exists():
                 captured[key] = _read_text_or_empty(path)
+        for key, path in self.extra_files.items():
+            if Path(path).exists():
+                captured[key] = _read_text_or_empty(Path(path))
         return captured
 
     def snapshot(self, *, actor: str, action: str = "pre_reset") -> SnapshotManifest:
@@ -376,7 +384,7 @@ class PersonalWorldResetService:
             captured = self._capture_files()
             snap_dir.mkdir(parents=True, exist_ok=False)
             for key, text in captured.items():
-                (snap_dir / f"{key}.jsonl").write_text(text, encoding="utf-8")
+                (snap_dir / f"{key}.jsonl").write_text(text, encoding="utf-8", newline="")
             manifest = SnapshotManifest(
                 snapshot_id=snapshot_id,
                 actor=actor,
@@ -389,6 +397,7 @@ class PersonalWorldResetService:
                     "domain_signals",
                     "domain_candidates",
                     "domain_placements",
+                    *self.extra_files,
                 ],
                 object_counts={
                     "personal_context_world_owned": len(world_owned_ids),
@@ -567,16 +576,28 @@ class PersonalWorldResetService:
             _CANDIDATE_FILE_KEY: self.domain_candidates,
             _PLACEMENT_FILE_KEY: self.domain_placements,
         }
+        paths = {key: store.file_path() for key, store in stores.items()}
+        paths.update({key: Path(path) for key, path in self.extra_files.items()})
+        unknown = sorted(set(manifest.files_captured) - set(paths))
+        if unknown:  # TEST-DATA-CLEANUP-001: never half-restore a snapshot
+            raise WorldResetError(
+                f"snapshot {snapshot_id} also captured {unknown}; this service cannot restore those files"
+            )
 
         with self._lock:
             paused = self._pause_worker()
             try:
                 with self._hold_store_writes():
                     try:
-                        for key, store in stores.items():
+                        for key, live_path in paths.items():
                             captured_path = snap_dir / f"{key}.jsonl"
-                            text = captured_path.read_text(encoding="utf-8") if captured_path.exists() else ""
-                            _atomic_replace(store.file_path(), text)
+                            if not captured_path.exists() and not live_path.exists():
+                                continue  # absent then and now: restore creates no empty file
+                            text = ""
+                            if captured_path.exists():  # an unreadable snapshot raises, never restores as empty
+                                with captured_path.open(encoding="utf-8", newline="") as f:
+                                    text = f.read()
+                            _atomic_replace(live_path, text)
                     except OSError as exc:  # RC1 N2: a typed error; retrying restore is safe (full replace)
                         raise WorldResetError(
                             f"restore of snapshot {snapshot_id} failed part-way; run restore again: {exc}"
