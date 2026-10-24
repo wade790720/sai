@@ -209,14 +209,16 @@ def test_sai_core_still_uses_model_router(tmp_path: Path):
     # LANGUAGE always gets its reserved slot (FOUNDATION-CORR-001 §4) — a plain
     # CONSTRAINT with no relevance signal and no global_priority flag would
     # correctly NOT be selected, which isn't what this test is checking.
-    core.personal_context.create(category="LANGUAGE", title="c", content="x")
+    lang = core.personal_context.create(category="LANGUAGE", title="c", content="x")
+    goal = core.personal_context.create(category="GOAL", title="hello plan", content="hello goal")
     # RUNTIME-ANSWER-THEN-RELATE-001: a PERSONAL question carries Personal Context ...
     resp = core.handle(SaiRequest(input="hello, what is my plan?"))
     assert resp.provider == "mock"  # came through router → mock provider, not bypassed
     assert resp.run.personal_context_used  # personal context reached the run
-    # ... a WORLD question does not, with the flag on (the default) ...
-    assert core.handle(SaiRequest(input="hello")).run.personal_context_used == []
-    # ... and with the flag off it does, as before.
+    assert goal.id in resp.run.personal_context_used
+    # ... a WORLD question keeps only the LANGUAGE preference, with the flag on (the default) ...
+    assert core.handle(SaiRequest(input="hello")).run.personal_context_used == [lang.id]
+    # ... and with the flag off it carries all of it, as before.
     core.assembler.answer_then_relate = False
     assert core.handle(SaiRequest(input="hello")).run.personal_context_used
 

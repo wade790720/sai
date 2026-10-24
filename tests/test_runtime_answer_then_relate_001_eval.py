@@ -34,6 +34,8 @@ from tests.test_living_004r1 import EVAL, SOURCES, WS, build_workspace
 from tests.test_runtime_answer_then_relate_001 import WORLD_QUESTIONS
 
 MARK = "pcsentinel"  # every piece of personal data carries it
+#: The LANGUAGE preference is kept on WORLD turns (architect decision), so it carries no MARK.
+LANG_PREF = "Prefer Traditional Chinese"
 EVAL_SOURCES = {
     "source.budget": ("我的預算筆記", f"預算 每月三萬，房貸 先存錢。{MARK}-budget"),
     "source.job": ("換工作評估", f"換工作 要比 薪水 和 通勤。{MARK}-job"),
@@ -91,7 +93,7 @@ def eval_core(tmp_path: Path) -> tuple[SaiCore, EvalFake]:
     router.providers = {"mock": router.providers["mock"], "groq": fake}
     pc = PersonalContextStore(persist=False)
     pc.create(category="GOAL", title="買房與寫作", content=f"今年存頭期款 {MARK}-goal", workspace_id=WS)
-    pc.create(category="LANGUAGE", title="Language", content=f"Prefer Traditional Chinese {MARK}-lang", workspace_id=WS)
+    pc.create(category="LANGUAGE", title="Language", content=LANG_PREF, workspace_id=WS)
     store = WorkspaceKnowledgeStore(persist_dir=build_workspace(tmp_path / "ws", concepts=[], sources=EVAL_SOURCES))
     core = SaiCore(router=router, prefer_mock=False, development_mode=False, growth_enabled=False,
                    knowledge=store, personal_context=pc, workspace_id=WS, answer_then_relate=True)
@@ -104,7 +106,8 @@ def test_e1_world_question(tmp_path: Path, question: str) -> None:
     resp = core.handle(SaiRequest(input=question))
     call = fake.answer_calls[-1]
     assert MARK not in call.prompt and MARK not in (call.system or "")
-    assert "Declared Workspace context" not in call.prompt and "Workspace Knowledge" not in call.prompt
+    assert "Workspace Knowledge" not in call.prompt and "[GOAL]" not in call.prompt
+    assert f"[LANGUAGE] Language: {LANG_PREF}" in call.prompt  # the one category a WORLD turn keeps
     assert call.system.endswith(GROUNDING_WORLD)
     assert resp.metadata["citations"] == [] and "[S1]" not in resp.text and "[1]" not in resp.text
     rel = resp.metadata["relate"]

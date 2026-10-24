@@ -171,6 +171,33 @@ def test_c4_flag_reads_config_default_on(monkeypatch) -> None:
     assert qt.answer_then_relate_from_config() is False
 
 
+# ------------------------------------------------------------------ follow-up: LANGUAGE on WORLD turns
+
+
+def test_f4_world_prompt_keeps_only_the_language_preference(tmp_path: Path) -> None:
+    from sai.runtime.personal_context import PersonalContextCategory, PersonalContextStore
+
+    pc = PersonalContextStore(persist=False)
+    ids = {}
+    for cat in PersonalContextCategory:
+        item = pc.create(category=cat.value, title=f"{cat.value} title", workspace_id=WS,
+                         content="Please answer in Traditional Chinese" if cat.value == "LANGUAGE"
+                         else f"{cat.value.lower()}-sentinel Kubernetes notes")
+        ids[cat.value] = item.id
+    store = WorkspaceKnowledgeStore(persist_dir=build_workspace(tmp_path / "ws", sources=SOURCES))
+    asm = ContextAssembler(knowledge_retriever=KnowledgeRetriever(store), personal_context=pc, workspace_id=WS,
+                           answer_then_relate=True)
+    a = asm.assemble(SaiRequest(input="Kubernetes"), ConversationSession())
+    assert a.question_type == WORLD
+    assert "[LANGUAGE] LANGUAGE title: Please answer in Traditional Chinese" in a.prompt
+    for cat in ("PROFILE", "PREFERENCE", "VALUE", "GOAL", "PROJECT", "CONSTRAINT", "INTEREST"):
+        assert f"[{cat}]" not in a.prompt and f"{cat.lower()}-sentinel" not in a.prompt, cat
+    assert a.personal_context_ids == [ids["LANGUAGE"]] and a.personal_context_categories == ["LANGUAGE"]
+    # a PERSONAL turn still gets the relevant rest
+    p = asm.assemble(SaiRequest(input="how do I scale Kubernetes"), ConversationSession())
+    assert "goal-sentinel" in p.prompt or "project-sentinel" in p.prompt
+
+
 # ------------------------------------------------------------------ follow-up: catalogue order (decision 7)
 
 

@@ -272,6 +272,8 @@ class AssembledContext:
 
 #: Spec 5: the Librarian sees the first k catalogue entries.
 RELATE_K = 8
+#: The one Personal Context category a WORLD prompt keeps (architect decision, 2026-10-25).
+WORLD_PC_CATEGORY = "LANGUAGE"
 #: Architect decision 7: when highlights were recalled, at least this many of the k slots are theirs.
 RELATE_HIGHLIGHT_SLOTS = 2
 
@@ -539,10 +541,21 @@ class ContextAssembler:
 
     def _assemble_world(self, request: SaiRequest, session: ConversationSession) -> AssembledContext:
         """Spec 4 WORLD: identity, tone, the conversation and the person's skills
-        (instructions on how to answer, not data; architect decision 5). No
-        Personal Context, Workspace Knowledge, Learned Experience, Candidates or
-        highlights in the prompt, and an empty citation catalog, so no [S#] survives."""
+        (instructions on how to answer, not data; architect decision 5), plus
+        the LANGUAGE preference. No other Personal Context, no Workspace
+        Knowledge, Learned Experience, Candidates or highlights in the prompt,
+        and an empty citation catalog, so no [S#] survives."""
         blocks = self._conversation_blocks(request, session)
+        # Architect decision: the LANGUAGE preference says how to answer, like skills;
+        # every other Personal Context category stays out of a WORLD prompt.
+        pc_items: list = []
+        if self.personal_context is not None:
+            active = self.personal_context.list_active(workspace_id=self.workspace_id)
+            pc_items = [i for i in select_relevant_context(active, request_text=request.input)
+                        if i.category == WORLD_PC_CATEGORY]
+        pc_block = self._format_personal_context(pc_items)
+        if pc_block:
+            blocks.append(pc_block)
         loaded_skills: list = []
         if self.skills is not None:
             listed, loaded_skills = skills_mod.select_for_prompt(self.skills.enabled(self.workspace_id), request.input)
@@ -556,6 +569,8 @@ class ContextAssembler:
             prompt="\n\n".join(blocks),
             recent_turn_count=len(session.recent(self.max_recent_turns)),
             skills_used=[{"skill_id": sk.id, "name": sk.name} for sk in loaded_skills],
+            personal_context_ids=[i.id for i in pc_items],
+            personal_context_categories=[i.category for i in pc_items],
             question_type=WORLD,
             relate_catalog=catalog,
             relate_strong=strong,
