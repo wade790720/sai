@@ -7,6 +7,7 @@ import type { SaiCoreState } from '../../home/coreStateParams'
 import { useHighlights } from '../highlight/HighlightStore'
 import { COLS, DOT, R1, R2, R3, depth, fitView, litDots, toggleExpanded } from './orbitLayout'
 import { PALETTES, readTheme, writeTheme, type Theme } from './orbitTheme'
+import { cardSections } from './partCard'
 import { RecentActivity } from './RecentActivity'
 import { splitProjects, splitSelf, useHomeLive, type HomeLive, type PartId } from './useHomeLive'
 import { useToast } from './Toast'
@@ -459,8 +460,9 @@ export function HomeOrbit({ coreState, attentive, panelOpen, onTogglePanel, side
               <div className="i-head"><span className="i-kind">{sel.kind === 'cluster' ? t('orbit.partOfSai') : c.label}</span><button type="button" className="i-close" onClick={() => setSelected(null)} aria-label={t('common.close')}>×</button></div>
               <h2>{sel.kind === 'cluster' ? c.label : sel.label}</h2>
               <p className="i-meta">{t('orbit.count', { count: sel.kind === 'cluster' ? c.total : sel.item!.count })}</p>
-              <div className="i-sec">{t(`what.${c.id}`)}</div>
-              {sel.kind === 'cluster' && c.id === 'projects' && <div className="i-sec">{t('guesses.whereProjects')}</div>}
+              {/* The prototype's labelled sections, the same for the part and each of its groups. */}
+              {cardSections(c.id).map((s) => <div key={s.label} className={`i-sec ${s.how ? 'how' : ''}`}><span>{t(s.label)}</span>{t(s.text)}</div>)}
+              <div className="i-sub">{t('card.inside')}</div>
               {list.length > 0 ? <ul className="i-list">{list.map((x) => <li key={x}>{x}</li>)}</ul> : <p className="i-empty">{t(`empty.${c.id}`)}</p>}
               <div className="i-actions">
                 {sel.kind === 'cluster' && c.id === 'knowledge' && <button type="button" className="primary" onClick={onOpenKnowledge}>{t('orbit.openKnowledge')}</button>}
