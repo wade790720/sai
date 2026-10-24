@@ -14,10 +14,10 @@ import { buildKnowledgeIndex, HIGHLIGHT_LIMIT, UNPLACED } from '../knowledge/mod
 import { useToast } from '../shell/Toast'
 import { excerptSource, videoHref } from '../video/model'
 import { Flight, type FlightState } from './Flight'
-import { saveErrorKey, type ConceptOption } from './model'
+import { saveErrorKey, type ConceptOption, type DomainOption } from './model'
 import type { LiveAnchor } from './Sticky'
 
-export type { ConceptOption } from './model'
+export type { ConceptOption, DomainOption } from './model'
 export interface SourceRef { thread_id: string; message_id: string; excerpt_id?: string }
 /** A request to bring one message (and one mark in it) into view; `seq` makes a repeat count. */
 export interface HighlightFocus { messageId: string; excerptId?: string; seq: number }
@@ -29,7 +29,10 @@ interface HighlightStore {
   items: Excerpt[]
   loaded: boolean
   concepts: ConceptOption[]
+  domains: DomainOption[]
   refresh: () => Promise<void>
+  /** Re-read the concepts and domains (after the person made a concept). */
+  reloadConcepts: () => Promise<void>
   /** A highlight was just saved: show it, fly it to the Knowledge dock icon, then say +1. */
   landed: (ex: Excerpt, from: DOMRect | null) => void
   patch: (ex: Excerpt, patch: Patch) => Promise<boolean>
@@ -60,6 +63,7 @@ export function HighlightProvider({ children, openThread }: { children: ReactNod
   const [items, setItems] = useState<Excerpt[]>([])
   const [loaded, setLoaded] = useState(false)
   const [concepts, setConcepts] = useState<ConceptOption[]>([])
+  const [domains, setDomains] = useState<DomainOption[]>([])
   const [inspecting, setInspecting] = useState<string | null>(null)
   const [viewing, setViewing] = useState<HighlightView | null>(null)
   const [focus, setFocus] = useState<HighlightFocus | null>(null)
@@ -74,19 +78,20 @@ export function HighlightProvider({ children, openThread }: { children: ReactNod
     [],
   )
 
-  useEffect(() => {
-    void refresh()
-    // The same concepts and domains the Knowledge map draws; a missing world graph only drops the domain names.
-    void Promise.all([runtimeUniverse(), runtimeWorldGraph().catch(() => null)])
+  // The same concepts and domains the Knowledge map draws; a missing world graph only drops the domains.
+  const reloadConcepts = useCallback(
+    () => Promise.all([runtimeUniverse(), runtimeWorldGraph().catch(() => null)])
       .then(([universe, graph]) => {
         const index = buildKnowledgeIndex({ universe, graph, highlights: [], unplacedLabel: '' })
+        setDomains(index.domains.filter((d) => !d.unplaced).map((d) => ({ id: d.id, label: d.label })))
         setConcepts([...index.concept.values()].map((k) => ({
-          id: k.id, label: k.label, confirmed: k.lifecycle === 'CONFIRMED',
-          domain: k.domainId === UNPLACED ? undefined : index.domain.get(k.domainId)?.label,
+          id: k.id, label: k.label, confirmed: k.lifecycle === 'CONFIRMED', domainId: k.domainId === UNPLACED ? undefined : k.domainId,
         })))
       })
-      .catch(() => undefined)
-  }, [refresh])
+      .catch(() => undefined),
+    [],
+  )
+  useEffect(() => { void refresh(); void reloadConcepts() }, [refresh, reloadConcepts])
 
   const landed = useCallback((ex: Excerpt, from: DOMRect | null) => {
     setItems((xs) => [ex, ...xs.filter((x) => x.id !== ex.id)])
@@ -159,9 +164,9 @@ export function HighlightProvider({ children, openThread }: { children: ReactNod
   }, [inspect])
 
   const value = useMemo<HighlightStore>(() => ({
-    items, loaded, concepts, refresh, landed, patch, remove, inspecting, inspect, viewing, view,
+    items, loaded, concepts, domains, reloadConcepts, refresh, landed, patch, remove, inspecting, inspect, viewing, view,
     focus, clearFocus, openSource,
-  }), [items, loaded, concepts, refresh, landed, patch, remove, inspecting, inspect, viewing, view, focus, clearFocus, openSource])
+  }), [items, loaded, concepts, domains, reloadConcepts, refresh, landed, patch, remove, inspecting, inspect, viewing, view, focus, clearFocus, openSource])
 
   return (
     <Ctx.Provider value={value}>

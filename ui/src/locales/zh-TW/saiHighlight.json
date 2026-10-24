@@ -48,10 +48,12 @@
     "unfiledLater": "未歸檔（之後再決定）",
     "saiTag": "Sai 的建議",
     "guess": "Sai 猜的",
-    "recent": "最近用過",
-    "matches": "符合的概念",
     "search": "搜尋所有概念…",
-    "noMatch": "沒有符合的概念。先不歸檔，或換個詞試試。"
+    "noMatch": "沒有符合的概念。先不歸檔，或換個詞試試。",
+    "new": "＋ 新概念",
+    "newPlaceholder": "新概念的名稱…",
+    "noDomain": "未歸入領域",
+    "createFailed": "無法建立概念。請確認 Sai 正在執行，然後再試一次。"
   },
   "peek": {
     "noNote": "沒有筆記。",

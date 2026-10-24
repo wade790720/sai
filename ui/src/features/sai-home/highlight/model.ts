@@ -1,30 +1,16 @@
 import { RuntimeHttpError, type Excerpt } from '../../../lib/runtimeApi'
 
 /** A concept the person can file a highlight under. `confirmed` false = still Sai's guess. */
-export interface ConceptOption { id: string; label: string; confirmed: boolean; domain?: string }
+export interface ConceptOption { id: string; label: string; confirmed: boolean; domainId?: string }
+export interface DomainOption { id: string; label: string }
 
-export type PickKind = 'unfiled' | 'sai' | 'recent' | 'match'
-export interface PickRow { key: string; id: string | null; label: string; kind: PickKind; confirmed: boolean; group?: string }
+export type PickKind = 'unfiled' | 'sai' | 'match' | 'new'
+/** `new` = the "+ New concept" row of one domain group (`domainId` unset: no domain). */
+export interface PickRow { key: string; id: string | null; label: string; kind: PickKind; confirmed: boolean; group?: string; domainId?: string }
 
-export const RECENT_MAX = 5
 export const MATCH_MAX = 8
 
 const norm = (s: string) => s.normalize('NFKC').toLowerCase().trim()
-
-/** The concepts of the person's newest highlights, newest first, each once. */
-export function recentConcepts(items: Excerpt[], concepts: ConceptOption[], max = RECENT_MAX): ConceptOption[] {
-  const byId = new Map(concepts.map((c) => [c.id, c]))
-  const out: ConceptOption[] = []
-  const seen = new Set<string>()
-  for (const ex of [...items].sort((a, b) => b.created_at.localeCompare(a.created_at))) {
-    const id = ex.filing.concept_ref
-    if (!id || seen.has(id)) continue
-    seen.add(id)
-    out.push(byId.get(id) ?? filedAs(ex)!)
-    if (out.length >= max) break
-  }
-  return out
-}
 
 /**
  * The concept a saved highlight is filed under, as the runtime last named it.
@@ -42,37 +28,38 @@ function rank(label: string, q: string): number {
 }
 
 /**
- * The rows of the File-under picker. Always "Unfiled" first. With no query:
- * Sai's suggestion, then recently used. With a query: up to MATCH_MAX matches
- * by label (best match, then confirmed, then shorter), grouped by domain; unknown domain last.
+ * The rows of the File-under picker (KNOWLEDGE-FILE-PICKER): always "Unfiled"
+ * first, Sai's suggestion when there is no query, then every domain as a
+ * heading with its concepts under it and a "+ New concept" row, concepts with
+ * no domain last. A query keeps up to MATCH_MAX matches (best match, then
+ * confirmed, then shorter) in the domains they belong to; when nothing
+ * matches, every domain is listed so the new concept can still be placed.
  */
-export function pickerRows({ concepts, suggestion, recent, query }: {
+export function pickerRows({ concepts, domains, suggestion, query }: {
   concepts: ConceptOption[]
+  domains: DomainOption[]
   suggestion: ConceptOption | null
-  recent: ConceptOption[]
   query: string
 }): PickRow[] {
   const rows: PickRow[] = [{ key: 'unfiled', id: null, label: '', kind: 'unfiled', confirmed: true }]
   const q = norm(query)
-  if (!q) {
-    if (suggestion) rows.push({ key: `sai:${suggestion.id}`, id: suggestion.id, label: suggestion.label, kind: 'sai', confirmed: suggestion.confirmed })
-    for (const c of recent) {
-      if (c.id !== suggestion?.id) rows.push({ key: `recent:${c.id}`, id: c.id, label: c.label, kind: 'recent', confirmed: c.confirmed })
-    }
-    return rows
-  }
-  const top = concepts
-    .map((c) => ({ c, r: rank(c.label, q) }))
-    .filter((x) => x.r >= 0)
-    .sort((a, b) => a.r - b.r || Number(b.c.confirmed) - Number(a.c.confirmed) || a.c.label.length - b.c.label.length || a.c.label.localeCompare(b.c.label))
-    .slice(0, MATCH_MAX)
-    .map((x) => x.c)
-  // Domains in the order their best match appears; concepts with no known domain at the end.
-  const order = [...new Set(top.map((c) => c.domain ?? ''))].sort((a, b) => Number(a === '') - Number(b === ''))
-  for (const d of order) {
-    for (const c of top.filter((x) => (x.domain ?? '') === d)) {
-      rows.push({ key: `match:${c.id}`, id: c.id, label: c.label, kind: 'match', confirmed: c.confirmed, group: d || undefined })
-    }
+  if (!q && suggestion) rows.push({ key: `sai:${suggestion.id}`, id: suggestion.id, label: suggestion.label, kind: 'sai', confirmed: suggestion.confirmed })
+  const shown = q
+    ? concepts
+        .map((c) => ({ c, r: rank(c.label, q) }))
+        .filter((x) => x.r >= 0)
+        .sort((a, b) => a.r - b.r || Number(b.c.confirmed) - Number(a.c.confirmed) || a.c.label.length - b.c.label.length || a.c.label.localeCompare(b.c.label))
+        .slice(0, MATCH_MAX)
+        .map((x) => x.c)
+    : [...concepts].sort((a, b) => a.label.localeCompare(b.label))
+  const known = new Set(domains.map((d) => d.id))
+  const groups: { id?: string; label?: string; items: ConceptOption[] }[] = [
+    ...[...domains].sort((a, b) => a.label.localeCompare(b.label)).map((d) => ({ id: d.id, label: d.label, items: shown.filter((c) => c.domainId === d.id) })),
+    { items: shown.filter((c) => !c.domainId || !known.has(c.domainId)) },
+  ]
+  for (const g of q && shown.length ? groups.filter((x) => x.items.length) : groups) {
+    for (const c of g.items) rows.push({ key: `match:${c.id}`, id: c.id, label: c.label, kind: 'match', confirmed: c.confirmed, group: g.label, domainId: g.id })
+    rows.push({ key: `new:${g.id ?? ''}`, id: null, label: '', kind: 'new', confirmed: true, group: g.label, domainId: g.id })
   }
   return rows
 }

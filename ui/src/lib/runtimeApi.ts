@@ -884,6 +884,14 @@ export async function runtimeRejectCandidate(
   return data.candidate
 }
 
+/** KNOWLEDGE-FILE-PICKER: the person names a new concept, placed in `domainRef` when given. The same name again returns the one that exists. */
+export async function runtimeCreateConcept(name: string, domainRef?: string): Promise<{ candidate: KnowledgeCandidate; existing: boolean }> {
+  return fetchJson('/v1/growth/candidates', {
+    method: 'POST',
+    body: JSON.stringify({ kind: 'CONCEPT', canonical_name: name, ...(domainRef ? { domain_ref: domainRef } : {}) }),
+  })
+}
+
 // --- Personal World governance (WORLD-001D) — human actions only -----------
 
 export async function runtimeConfirmSelfItem(id: string): Promise<SelfItemView> {

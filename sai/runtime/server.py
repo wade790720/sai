@@ -2118,6 +2118,27 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
             self._json(200, {"ok": True, "run": scrub_secrets(research_summary(rec))})
             return
 
+        if path in ("/v1/growth/candidates", "/growth/candidates"):
+            # KNOWLEDGE-FILE-PICKER: a person names a new concept and, optionally, the domain it belongs to.
+            if str(data.get("kind") or "CONCEPT").upper() != "CONCEPT":
+                self._json(400, {"ok": False, "error": "only kind CONCEPT can be created here"})
+                return
+            domain_ref = str(data.get("domain_ref") or "").strip()
+            domain = core.domain_candidates.get(domain_ref) if domain_ref else None
+            if domain_ref and (domain is None or domain.workspace_id != core.workspace_id or domain.lifecycle == "REJECTED"):
+                self._json(404, {"ok": False, "error": "domain_ref not found or not active"})
+                return
+            try:
+                out = core.growth.propose_concept(str(data.get("canonical_name") or ""))
+            except ValueError as exc:
+                self._json(400, {"ok": False, "error": str(exc)})
+                return
+            if domain is not None:
+                core.domain_placements.attach(workspace_id=core.workspace_id, knowledge_ref=out["candidate"]["id"],
+                                              domain_ref=domain_ref, reason="named in the file-under picker")
+            self._json(200 if out["existing"] else 201, {"ok": True, **out})
+            return
+
         if path.startswith("/v1/growth/candidates/") and path.endswith("/confirm"):
             candidate_id = path[len("/v1/growth/candidates/") : -len("/confirm")]
             try:
@@ -2749,6 +2770,7 @@ def serve(host: str = "127.0.0.1", port: int = 8787, *, prefer_mock: bool = Fals
         "GET /v1/runs  GET /v1/runs/{id}/summary  POST /v1/chat  "
         "GET|POST /v1/context  PATCH|DELETE /v1/context/{id}  "
         "GET /v1/knowledge  GET /v1/knowledge/search  POST /v1/knowledge/import  "
+        "GET|POST /v1/growth/candidates  "
         "POST /v1/knowledge/{run_id}/activate  "
         "GET|POST /v1/runs/{run_id}/outcome  GET /v1/outcomes  "
         "PATCH /v1/memory/{id}  POST /v1/memory/procedure  "

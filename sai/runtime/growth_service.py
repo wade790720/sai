@@ -573,6 +573,26 @@ class GrowthService:
                 ))
         return {"candidate": self.get_candidate(found.id), "existing": existing}
 
+    def propose_concept(self, name: str) -> dict[str, Any]:
+        """KNOWLEDGE-FILE-PICKER: the person's own "+ New concept" in the
+        file-under picker. A human action the HTTP layer calls, never the
+        model. One CANDIDATE per name: the same name again (any case, any
+        spacing) returns the row that exists, unless it was rejected."""
+        text = " ".join(str(name or "").split())
+        if not text or len(text) > 120:
+            raise ValueError("canonical_name must be 1 to 120 characters")
+        key = text.casefold()
+        with self._claims_lock:
+            for c in self.candidates.list(owner=self.ref, kind=CandidateKind.CONCEPT, limit=100_000):
+                if c.status != REJECTED_STATUS and " ".join(str(c.payload.get("canonical_name") or c.title).split()).casefold() == key:
+                    return {"candidate": self.get_candidate(c.id), "existing": True}
+            found = self.candidates.append(KnowledgeCandidate(
+                kind=CandidateKind.CONCEPT, owner=self.ref, title=text,
+                payload={"canonical_name": text, "description": ""},
+                provenance={"origin": "EXPLICIT_USER_PROPOSAL", "actor": "user", "at": _utcnow()},
+            ))
+        return {"candidate": self.get_candidate(found.id), "existing": False}
+
     def _assert_owned(self, candidate_id: str) -> None:
         candidate = self.candidates.get(candidate_id)
         if candidate is None:

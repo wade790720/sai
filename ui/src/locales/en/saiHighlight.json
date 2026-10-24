@@ -48,10 +48,12 @@
     "unfiledLater": "Unfiled (decide later)",
     "saiTag": "Sai's suggestion",
     "guess": "Sai's guess",
-    "recent": "Recently used",
-    "matches": "Matches",
     "search": "Search all concepts…",
-    "noMatch": "No concept matches. Keep it unfiled, or try another word."
+    "noMatch": "No concept matches. Keep it unfiled, or try another word.",
+    "new": "+ New concept",
+    "newPlaceholder": "Name of the new concept…",
+    "noDomain": "No domain",
+    "createFailed": "Could not make the concept. Check that Sai is running, then try again."
   },
   "peek": {
     "noNote": "No note.",

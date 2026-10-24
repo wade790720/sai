@@ -89,6 +89,10 @@
 .sn-hl-pick .p-opt.on { background: rgba(232, 194, 106, 0.12); color: #fff; }
 .sn-hl-pick .p-opt.sel .p-label { color: var(--sn-hl); }
 .sn-hl-pick .p-none { margin: 2px 8px 4px; font-size: 11.5px; color: var(--sn-ink-3); }
+.sn-hl-pick .p-opt.new .p-label { color: var(--sn-ink-3); }
+.sn-hl-pick .p-opt.new.on .p-label, .sn-hl-pick .p-opt.new:hover .p-label { color: var(--sn-hl); }
+.sn-hl-pick .p-opt.new input { padding: 4px 6px; }
+.sn-hl-pick .p-err { margin: 2px 8px 4px; font-size: 11.5px; color: #e9a1a1; }
 .sn-hl-sticky .s-why { margin: 4px 0 0; font-size: 11px; line-height: 1.4; color: var(--sn-ink-3); }
 .sn-hl-sticky .s-note { margin: 8px 0 4px; font-size: 13px; line-height: 1.5; white-space: pre-wrap; }
 .sn-hl-sticky .s-note.empty { color: var(--sn-ink-3); }
