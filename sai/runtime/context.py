@@ -191,6 +191,19 @@ GROUNDING_READ_NOW = (
 )
 
 
+# RUNTIME-ANSWER-THEN-RELATE-001 §4. A WORLD question gets no user data and
+# no sources. The spec's sentence comes first; the no-sources limits still hold.
+GROUNDING_WORLD = (
+    "GROUNDING. 這一題沒有提供任何使用者資料或來源，用你自己的知識回答，不要引用，不要假裝查過。\n"
+    f"{GROUNDING_NO_SOURCES}"
+)
+
+# RUNTIME-ANSWER-THEN-RELATE-001 §4: a PERSONAL question keeps today's
+# context, plus this line just above the question. Recall is loose, so the
+# model must be told that recalled data may be off-topic.
+RELEVANCE_PERSONAL = "RELEVANCE. 若上面的資料與問題無關，忽略它們，不要為了用而用，也不要引用。"
+
+
 # RUNTIME-CHAT-003B — the user attached files and Sai extracted what it
 # could. Added to whichever grounding text applies; the files are listed
 # under ATTACHED FILES.
@@ -580,6 +593,9 @@ class ContextAssembler:
             if skill_block:
                 blocks.append(skill_block)
 
+        # Recalled user data (not what the user asked Sai to read) is in the prompt.
+        if pc_block or kn_block or learned_block or candidate_block or hl_items:
+            blocks.append(RELEVANCE_PERSONAL)
         blocks.append(f"USER: {request.input}")
         prompt = "\n\n".join(blocks)
         return AssembledContext(
