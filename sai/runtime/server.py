@@ -1627,7 +1627,11 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
             return
 
         if path.startswith("/v1/daily/") and path.endswith("/recall") and path.count("/") == 4:
-            self._daily(200, lambda: core.daily_recall(path[len("/v1/daily/"):-len("/recall")]))
+            offset = self._bounded_int(qs, "tz_offset_minutes", 0, -840, 840)
+            if offset is None:
+                self._json(400, {"ok": False, "error": "invalid_tz_offset"})
+                return
+            self._daily(200, lambda: core.daily_recall(path[len("/v1/daily/"):-len("/recall")], offset))
             return
 
         if path == "/v1/activity/year":

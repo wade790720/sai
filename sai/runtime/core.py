@@ -2925,8 +2925,9 @@ class SaiCore:
         stale = [e for i, e in active.items() if i not in recalled and e.created_at < cutoff]
         return {"recalled": len(recalled), "used_in_decision": len(decided), "not_recalled_60d": len(stale)}
 
-    def _highlight_recalls(self, active: Any) -> tuple[dict[str, str], set[str]]:
-        """The north-star fields: {highlight id -> last date (YYYY-MM-DD) it was recalled}
+    def _highlight_recalls(self, active: Any, offset_minutes: int = 0) -> tuple[dict[str, str], set[str]]:
+        """The north-star fields: {highlight id -> last LOCAL date (YYYY-MM-DD, `offset_minutes` =
+        local minus UTC) it was recalled}
         and the ids used in a decision. Recalled = in an answer's excerpts_used (M6b) or
         answered USED / NOT_USED in an evening review (DAILY-RECALL-001); used in a decision =
         recalled in a run whose latest outcome is ACCEPTED, or answered USED."""
@@ -2943,8 +2944,9 @@ class SaiCore:
                    if isinstance(u, dict)} & set(active)
             if not ids:
                 continue
+            at = daily_mod.local_date(str(m.created_at), offset_minutes)
             for i in ids:
-                seen(i, str(m.created_at)[:10])
+                seen(i, at.isoformat() if at else "")
             latest = self.outcomes.get_latest_for_run(m.run_id, workspace_id=self.workspace_id) if m.run_id else None
             if latest is not None and latest.outcome_type == "ACCEPTED":
                 decided |= ids
@@ -2955,21 +2957,34 @@ class SaiCore:
                     decided.add(r["recall_id"])
         return last, decided
 
-    def _recall_candidate(self, day: str) -> Any:
+    def _recall_candidate(self, day: str, offset_minutes: int) -> Any:
         highlights = self.excerpts.list(workspace_id=self.workspace_id, limit=1_000_000)
-        last, _ = self._highlight_recalls({e.id for e in highlights})
+        last, _ = self._highlight_recalls({e.id for e in highlights}, offset_minutes)
         plan = self.daily.get_plan(self.workspace_id, day)
-        refs = {i["source"].get("ref") for i in plan.items if i["source"].get("kind") == "EXCERPT"} if plan else set()
-        projects = [f"{p.title} {p.content}" for p in self._daily_projects()]
+        items = plan.items if plan else []
+        refs = {i["source"].get("ref") for i in items if i["source"].get("kind") == "EXCERPT"}
+        # The word-overlap link only reaches today's plan items and projects active in the last 30 days.
+        projects = daily_mod.active_projects(self._daily_projects(), now=_utcnow(), limit=10_000)
+        texts = [i["text"] for i in items] + [f"{p.title} {p.content}" for p in projects]
         return daily_mod.pick_recall(highlights, day=daily_mod.parse_date(day), last_recalled=last,
-                                     plan_refs=refs, project_texts=projects)
+                                     plan_refs=refs, link_texts=texts, offset_minutes=offset_minutes)
 
-    def daily_recall(self, day: str) -> dict[str, Any]:
-        """DAILY-RECALL-001: that day's one highlight to ask about, or null once the day was answered."""
+    @staticmethod
+    def _tz_offset(value: Any) -> int:
+        if value is None:
+            return 0
+        if not (isinstance(value, int) and not isinstance(value, bool) and -840 <= value <= 840):
+            raise daily_mod.DailyError("invalid_tz_offset")
+        return value
+
+    def daily_recall(self, day: str, offset_minutes: Any = 0) -> dict[str, Any]:
+        """DAILY-RECALL-001: that day's one highlight to ask about, or null once the day was answered.
+        `day` and every date compared with it are the person's local dates."""
         daily_mod.parse_date(day)
+        offset_minutes = self._tz_offset(offset_minutes)
         if self.daily.get_recall(self.workspace_id, day) is not None:
             return {"recall": None}
-        exc = self._recall_candidate(day)
+        exc = self._recall_candidate(day, offset_minutes)
         if exc is None:
             return {"recall": None}
         a = exc.anchor
@@ -2986,15 +3001,16 @@ class SaiCore:
                            "source": {"kind": a.get("kind"), "label": label or None}}}
 
     def answer_daily_recall(self, day: str, data: dict[str, Any]) -> dict[str, Any]:
-        """DAILY-RECALL-001: USED / NOT_USED / NOT_NEEDED. NOT_NEEDED archives the highlight first
-        (the existing tombstone), so a failed archive records nothing and can be retried."""
+        """DAILY-RECALL-001: USED / NOT_USED / NOT_NEEDED. NOT_NEEDED deletes the highlight first
+        (the existing tombstone; no archived state), so a failed delete records nothing and can be retried."""
         daily_mod.parse_date(day)
+        offset_minutes = self._tz_offset(data.get("tz_offset_minutes"))
         answer = data.get("answer")
         if answer not in daily_mod.RECALL_ANSWERS:
             raise daily_mod.DailyError("invalid_answer")
         if self.daily.get_recall(self.workspace_id, day) is not None:
             raise daily_mod.DailyError("recall_already_answered", 409)
-        exc = self._recall_candidate(day)
+        exc = self._recall_candidate(day, offset_minutes)
         if exc is None:
             raise daily_mod.DailyError("no_recall", 404)
         if data.get("recall_id") not in (None, exc.id):

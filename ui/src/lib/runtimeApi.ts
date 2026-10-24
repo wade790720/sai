@@ -1562,14 +1562,15 @@ export async function runtimeDailyReviews(limit = 30): Promise<DailyReview[]> {
 
 /** DAILY-RECALL-001: the one old highlight the evening review asks about, or null. */
 export async function runtimeDailyRecall(date: string): Promise<DailyRecall | null> {
-  const data = await fetchJson<{ ok: boolean; recall: DailyRecall | null }>(`${dayPath(date)}/recall`)
+  // The 14-day rule compares the person's local dates.
+  const data = await fetchJson<{ ok: boolean; recall: DailyRecall | null }>(`${dayPath(date)}/recall?tz_offset_minutes=${-new Date().getTimezoneOffset()}`)
   return data.recall
 }
 
 export async function runtimeAnswerDailyRecall(date: string, recallId: string, answer: DailyRecallAnswer): Promise<DailyReview | null> {
   const data = await fetchJson<{ ok: boolean; review: DailyReview | null }>(`${dayPath(date)}/recall`, {
     method: 'POST',
-    body: JSON.stringify({ answer, recall_id: recallId }),
+    body: JSON.stringify({ answer, recall_id: recallId, tz_offset_minutes: -new Date().getTimezoneOffset() }),
   })
   return data.review
 }

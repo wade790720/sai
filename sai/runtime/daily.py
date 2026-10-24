@@ -41,7 +41,7 @@ SOURCE_KINDS = frozenset({"PROJECT", "EXCERPT"})
 MIN_REVIEWS_FOR_INFERENCE = 4
 MAX_INFERENCES = 2
 #: DAILY-RECALL-001: USED and NOT_USED count as recalled, USED also as used in a decision;
-#: NOT_NEEDED archives the highlight (the existing tombstone delete).
+#: NOT_NEEDED deletes the highlight (the existing tombstone delete; there is no archived state).
 RECALL_ANSWERS = frozenset({"USED", "NOT_USED", "NOT_NEEDED"})
 RECALLED_ANSWERS = frozenset({"USED", "NOT_USED"})
 RECALL_GAP_DAYS = 14
@@ -428,23 +428,27 @@ def _recall_meta(row: dict[str, Any]) -> dict[str, Any]:
 
 
 def pick_recall(highlights: Iterable[Any], *, day: date, last_recalled: dict[str, str], plan_refs: set[str],
-                project_texts: list[str]) -> Optional[Any]:
+                link_texts: list[str], offset_minutes: int = 0) -> Optional[Any]:
     """DAILY-RECALL-001: the one highlight the evening review asks about, or None.
 
     Eligible: ACTIVE (the caller passes only those) and neither recalled nor
-    created within RECALL_GAP_DAYS of `day` (`last_recalled`: id -> YYYY-MM-DD).
-    Order: a source of today's plan or sharing two scoring tokens with an active
-    project, then unfiled, then the rest; within a tier the longest since recalled."""
+    created within RECALL_GAP_DAYS of `day`. All dates are the person's LOCAL
+    dates (`offset_minutes` = local minus UTC; `last_recalled`: id -> local
+    YYYY-MM-DD). Order: linked (a source of today's plan, or sharing two scoring
+    tokens with one of `link_texts`: today's plan items and the projects active
+    in the last 30 days), then unfiled, then the rest; within a tier the longest
+    since recalled."""
     from sai.runtime.excerpts import MIN_SHARED_TOKENS, overlap
 
     cutoff = (day - timedelta(days=RECALL_GAP_DAYS)).isoformat()
     best = None
     for e in highlights:
-        last = max(str(e.created_at)[:10], last_recalled.get(e.id, ""))
+        created = local_date(str(e.created_at), offset_minutes)
+        last = max(created.isoformat() if created else "", last_recalled.get(e.id, ""))
         if last > cutoff:
             continue
         text = f"{e.quote} {e.note}"
-        if e.id in plan_refs or any(overlap(text, p) >= MIN_SHARED_TOKENS for p in project_texts):
+        if e.id in plan_refs or any(overlap(text, p) >= MIN_SHARED_TOKENS for p in link_texts):
             tier = 0
         elif not e.filing.get("concept_ref"):
             tier = 1

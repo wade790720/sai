@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import replace
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
 import pytest
@@ -173,3 +173,51 @@ def test_not_visible_across_workspaces(monkeypatch, tmp_path):
     mine.answer_daily_recall(_d(), {"answer": "USED"})
     assert other.daily_recall(_d())["recall"] is None and other.north_star()["used_in_decision"] == 0
     assert mine.north_star()["used_in_decision"] == 1
+
+
+def test_word_link_reaches_only_todays_plan_items_and_projects_active_in_30_days(served):
+    core, base = served
+    stale = core.personal_context.create(category="PROJECT", title="Studio launch",
+                                         content="launch the studio website", workspace_id=WS)
+    old = (datetime.now(timezone.utc) - timedelta(days=40)).isoformat(timespec="seconds")
+    core.personal_context._current[stale.id] = replace(stale, updated_at=old)
+    filed = _hl(core, "the studio website needs a launch checklist", 20, concept="concept.x")
+    unfiled = _hl(core, "unrelated and unfiled", 15)
+    # The only project sharing words was last touched 40 days ago: no link, so unfiled wins.
+    assert _recall(base, _d())["recall_id"] == unfiled
+    # A plan item whose TEXT shares the words links it (its source is an unrelated active project).
+    other = core.personal_context.create(category="PROJECT", title="Taxes", content="file taxes", workspace_id=WS)
+    status, body = _call("PUT", f"{base}/v1/daily/{_d()}", {"status": "CONFIRMED", "expected_revision": 0, "items": [
+        {"text": "write the studio website launch checklist", "source": {"kind": "PROJECT", "ref": other.id}}]})
+    assert status == 200, body
+    assert _recall(base, _d())["recall_id"] == filed
+    # The same plan does not link on another day: only today's plan counts.
+    assert _recall(base, _d(1))["recall_id"] == unfiled
+
+
+def test_local_date_boundary_at_2330(served):
+    """Taipei (UTC+8). The evening review opens at 23:30 local on 10-24 (15:30 UTC)."""
+    core, base = served
+    day = "2026-10-24"
+    eligible = _hl(core, "made at 23:30 local, 14 days before", 0)
+    too_new = _hl(core, "made at 00:30 local, 13 days before", 0)
+    core.excerpts._current[eligible] = replace(core.excerpts._current[eligible],
+                                               created_at="2026-10-10T15:30:00+00:00")  # local 10-10 23:30
+    core.excerpts._current[too_new] = replace(core.excerpts._current[too_new],
+                                              created_at="2026-10-10T16:30:00+00:00")  # local 10-11 00:30
+    status, body = _call("GET", f"{base}/v1/daily/{day}/recall?tz_offset_minutes=480")
+    assert status == 200 and body["recall"]["recall_id"] == eligible
+    core.excerpts.delete(eligible, workspace_id=WS, expected_revision=1)
+    # By UTC date too_new is 10-10 (14 days); by local date it is 10-11 (13 days).
+    assert _call("GET", f"{base}/v1/daily/{day}/recall?tz_offset_minutes=480")[1]["recall"] is None
+    assert _call("GET", f"{base}/v1/daily/{day}/recall?tz_offset_minutes=0")[1]["recall"]["recall_id"] == too_new
+    # An answer that cited it at 23:30 local on 10-24 is a recall on local 10-24, not 10-24 UTC + 1.
+    t = core.conversations.create_thread(workspace_id=WS, title="t")
+    m = core.conversations.append_message(thread_id=t.id, role="ASSISTANT", content="a", workspace_id=WS,
+                                          metadata={"excerpts_used": [{"excerpt_id": too_new}]})
+    core.conversations._messages[m.id] = replace(m, created_at="2026-10-24T15:30:00+00:00")
+    assert _call("GET", f"{base}/v1/daily/2026-11-06/recall?tz_offset_minutes=480")[1]["recall"] is None
+    assert _call("GET", f"{base}/v1/daily/2026-11-07/recall?tz_offset_minutes=480")[1]["recall"]["recall_id"] == too_new
+    assert _call("GET", f"{base}/v1/daily/{day}/recall?tz_offset_minutes=900")[1]["error"] == "invalid_tz_offset"
+    status, body = _call("POST", f"{base}/v1/daily/{day}/recall", {"answer": "USED", "tz_offset_minutes": "480"})
+    assert status == 400 and body["error"] == "invalid_tz_offset"
