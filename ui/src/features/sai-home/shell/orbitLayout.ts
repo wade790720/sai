@@ -2,8 +2,8 @@
 export const R1 = 190, R2 = 305, R3 = 520
 export const COLS = 5, DOT = 7.5, MAX_DOTS = 40
 export const WIDE = 1100
-/** The Home answer card's reserved width when it is open on a wide window. */
-const CARD_W = 640
+/** The Home answer card (465px) reserved on both sides when it is open on a wide window: the orb stays centered. */
+const CARD_W = 930
 /** A label past the deepest dot grid, so item names are not cut at the edge. */
 const LABEL_W = 60
 

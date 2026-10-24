@@ -4,7 +4,7 @@ import { fitView, litDots, MAX_DOTS, toggleExpanded } from './orbitLayout'
 it('fits the collapsed orbit: about 1.0 at 1030px high with the answer card open, smaller on a small window', () => {
   expect(fitView(1920, 1030, true).k).toBeGreaterThan(0.98)
   expect(fitView(1920, 1030, true).k).toBeLessThanOrEqual(1.05)
-  expect(fitView(1920, 1030, true).k).toBe(fitView(1920, 1030, false).k) // on a wide window the height limits, not the card
+  expect(fitView(1920, 1030, true).k).toBeCloseTo(fitView(1920, 1030, false).k, 1) // on a wide window the 465px card barely changes the fit
   expect(fitView(1366, 768, true).k).toBeLessThan(fitView(1366, 768, false).k)
   expect(fitView(800, 600, false).k).toBeLessThan(0.6)
   expect(fitView(300, 300, false).k).toBe(0.3)
