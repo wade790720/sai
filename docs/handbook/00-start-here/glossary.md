@@ -1,32 +1,38 @@
+最後對照程式碼：2026-10-25，基線 8807db6
+
 # 詞彙表（Glossary）
 
-技術識別子保持英文；括號內為首次說明用中文。
+技術識別子保持英文。權威定義在 `docs/source/SPEC.yaml` 與 `DECISIONS.json`。
 
 | 詞 | 白話 |
 |----|------|
-| **Sai Core** | 處理一次請求的中樞：組情境、呼叫模型、發出事件 |
-| **Personal Context（個人情境）** | 關於「這個使用者 / Workspace」什麼重要；分 DECLARED / INFERRED |
-| **DECLARED** | 你明確說過的 |
-| **INFERRED** | Sai 推測的；預設不應冒充成你親口說的 |
-| **Workspace Knowledge** | 你交給 Sai、並**明確啟用**的知識內容 |
-| **STAGING** | 知識先暫存檢查的區域；不是自動可信的正式知識 |
-| **Runtime History（執行歷史）** | 這次 run 實際發生過的事件紀錄 |
-| **history_integrity** | 歷史是否完整可信（COMPLETE / INCOMPLETE / UNKNOWN） |
-| **Outcome（結果）** | 這次協助後來怎樣（成功、拒絕、修正…） |
-| **MemoryRecord** | Sai **選擇保留**的經驗（CASE / PATTERN / PROCEDURE） |
-| **CASE** | 單次可追溯經驗 |
-| **PATTERN** | 重複證據形成的模式（常先是 CANDIDATE） |
-| **PROCEDURE** | 可重複方法／流程候選（需策展或足夠證據） |
-| **Self Review** | 用可觀察證據做自我檢視紀錄 |
-| **Adjustment Proposal** | 未來調整**提案**，不是執行 |
-| **ModelRouter** | 依能力選擇 Provider，可降級 / fallback |
-| **Provider** | 實際模型後端適配器（OpenAI、Anthropic、Qwen…） |
-| **SaiIdentity** | Sai 自己是誰（系統身份），不是你的個人檔案 |
-| **ConversationSession** | 當前對話的短期上下文（有界、記憶體）；不是長期記憶 |
-| **Kernel** | 可重用的認知契約／架構（不含個人資料） |
-| **Workspace** | 一個人的認知環境邊界（不是雲端帳號的意思） |
-| **Knowledge Pack** | 可安裝的策展知識包（runtime 多為 FUTURE） |
-| **Provenance（來源追蹤）** | 這條資訊從哪來、何時進系統 |
-| **LEGACY** | 舊模組／舊路徑；勿當成現行 SaiCore 主幹 |
-
-權威定義請交叉：`docs/source/SPEC.yaml`、`DECISIONS.json`。
+| **Sai Core** | 處理一輪對話的中樞：分類問題、組裝情境、呼叫模型、發出事件 |
+| **PERSONAL / WORLD** | 每輪問題的兩種類型；WORLD 問題不帶你的資料（ADR-076） |
+| **Librarian** | 回答後判斷哪些筆記「跟你有關」的一次模型判斷（ADR-076） |
+| **Personal Context** | 關於你的條目，有分類、origin 與 lifecycle（ADR-027） |
+| **DECLARED / INFERRED** | 你說過的 / Sai 推測的 |
+| **CANDIDATE / CONFIRMED** | 等你確認 / 你確認過；只有你能確認 |
+| **自我文件** | 「Sai 怎麼看我」，從 Personal Context 即時組出，不存檔（ADR-075） |
+| **supersede** | 寫一條新條目取代舊條目；舊條目退休，不改寫 |
+| **Workspace Knowledge** | 你明確啟用的資料 |
+| **STAGING** | 匯入後、啟用前的暫存區；不會長出任何東西 |
+| **Candidate** | Sai 提議的新知識；只有你能確認或拒絕 |
+| **Excerpt（劃線）** | 你標記的段落；不是 Evidence（ADR-064） |
+| **Runtime History** | 一輪實際發生的事件紀錄 |
+| **history_integrity** | 紀錄能不能當證據：COMPLETE / INCOMPLETE / UNKNOWN（ADR-030） |
+| **Outcome** | 一輪之後的結果，例如你標記有用 |
+| **MemoryRecord** | Sai 留下的經驗：CASE / PATTERN / PROCEDURE（ADR-031） |
+| **CASE** | 一個可信 run 的一次經驗 |
+| **PATTERN** | 至少兩個獨立 run 重複出現的模式；先是 CANDIDATE |
+| **PROCEDURE** | 可重複的做法；只能明確建立 |
+| **Self Review** | 用可信證據做的自我檢視 |
+| **Adjustment Proposal** | 調整提案；不是執行（ADR-032） |
+| **ModelRouter** | 依能力與隱私選供應商與模型 |
+| **模型鏈 model_chain** | 同一供應商內依序嘗試的模型（ADR-077） |
+| **Provider** | 模型後端，例如 Anthropic、OpenAI、Qwen |
+| **SaiIdentity** | Sai 自己是誰；不是你的檔案 |
+| **ConversationSession** | 這幾輪的短期上下文；不是長期記憶（ADR-033） |
+| **Kernel** | 可重用的契約與程式；不含個人資料（ADR-021） |
+| **Workspace** | 一個人的資料邊界；由伺服器決定（ADR-062） |
+| **Knowledge Pack** | 可安裝的知識包；runtime 還沒實作 |
+| **LEGACY** | 舊模組或舊路由；不在 `SaiCore` 路徑上 |
