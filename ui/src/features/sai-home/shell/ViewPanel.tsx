@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Link } from 'react-router-dom'
-import { runtimeProviderModels, runtimeProviders, runtimeProviderSettings, type ControlCenter } from '../../../lib/runtimeApi'
+import { runtimeProviderModels, runtimeProviders, runtimeProviderSettings, type ControlCenter, type RouteState } from '../../../lib/runtimeApi'
+import { ModelPicker, describeModel } from '../../settings/ModelPicker'
 import { modelChoice } from './modelChoice'
 import { PALETTES, type Theme } from './orbitTheme'
 import { useToast } from './Toast'
@@ -45,6 +45,7 @@ export function ViewPanel({ open, onClose, onRecenter, theme, onTheme }: {
   }, [open])
   const choice = view ? modelChoice(view, catalog && catalog.provider === (view.next_route ?? view.active)?.provider ? catalog.models : undefined) : null
   const unverified = !!choice?.unverified
+  const card = view?.providers.find((p) => p.id === choice?.provider)
 
   // While the badge shows: read the route every 2 s; the next real turn makes it AVAILABLE (or failed) and the badge goes.
   useEffect(() => {
@@ -53,7 +54,7 @@ export function ViewPanel({ open, onClose, onRecenter, theme, onTheme }: {
     return () => window.clearInterval(id)
   }, [open, unverified])
 
-  // MODEL-CHAIN-001: "qwen · deepseek-v4-pro (chain 2/4)" when the route is a chain.
+  // MODEL-CHAIN-001: the full "qwen · deepseek-v4-pro (chain 2/4)" is the hover text; the strip shows only "chain 2/4".
   const chainText = choice?.chain ? t('view.chain', { provider: choice.provider, model: choice.model, ...choice.chain }) : null
   // check: false — saved only, never a test request: no click on Home spends money. Settings keeps its explicit test.
   const switchModel = async (model: string) => {
@@ -82,17 +83,22 @@ export function ViewPanel({ open, onClose, onRecenter, theme, onTheme }: {
       {view && (
         <span className="p-model">
           <span className="p-label" aria-hidden>{t('view.model')}</span>
-          <span className="p-model-col">
-            <span className="p-model-row">
-              {choice?.options
-                ? <select value={choice.model} disabled={busy} onChange={(e) => void switchModel(e.target.value)} aria-label={t('view.model')} title={chainText ?? `${choice.provider} · ${choice.model}`}>
-                    {choice.options.map((m) => <option key={m} value={m}>{m === choice.model && chainText ? chainText : m}</option>)}
-                  </select>
-                : <output aria-label={t('view.model')} title={t(choice ? 'view.modelReadOnly' : 'view.modelNone')}>{choice?.model ?? '—'}</output>}
-              {unverified && <span className="p-unverified" role="status" title={t('view.unverifiedHint')}>{t('view.unverified')}</span>}
-            </span>
-            {/* Provider and route order are changed only in Settings. */}
-            <Link className="p-more" to="/settings">{t('view.more')}</Link>
+          <span className="p-model-row" title={chainText ?? (choice ? `${choice.provider} · ${choice.model}` : undefined)}>
+            {choice?.options
+              ? <span className={`p-picker${busy ? ' busy' : ''}`}>
+                  {/* The themed Settings picker, opening upward; the native <select> popup cannot be themed. */}
+                  <ModelPicker
+                    value={choice.model}
+                    label={t('view.model')}
+                    placement="up"
+                    foot={null}
+                    onChange={(m) => void switchModel(m)}
+                    models={choice.options.map((m) => describeModel(m, [card?.route, ...(card?.other_routes ?? [])].filter((r): r is RouteState => !!r), card?.usage_tracked_models, false))}
+                  />
+                </span>
+              : <output aria-label={t('view.model')} title={t(choice ? 'view.modelReadOnly' : 'view.modelNone')}>{choice?.model ?? '—'}</output>}
+            {choice?.chain && <span className="p-chain">{t('view.chainShort', choice.chain)}</span>}
+            {unverified && <span className="p-unverified" role="status" title={t('view.unverifiedHint')}>{t('view.unverified')}</span>}
           </span>
         </span>
       )}

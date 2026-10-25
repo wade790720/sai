@@ -188,7 +188,8 @@
 .sn-panel { position: absolute; z-index: 14; left: 50%; bottom: 0; width: min(820px, calc(100vw - 140px)); box-sizing: border-box; display: flex; align-items: center; gap: 10px; padding: 10px 14px; background: rgba(8, 11, 15, 0.86); border: 1px solid var(--sn-line); border-bottom: none; border-radius: 16px 16px 0 0; backdrop-filter: blur(20px); transform: translate(-50%, 110%); pointer-events: none; transition: transform 320ms var(--sn-ease); }
 .sn-panel.open { transform: translate(-50%, 0); pointer-events: auto; }
 .sn-panel .p-label { font: 500 9.5px var(--sn-mono); letter-spacing: 0.16em; text-transform: uppercase; color: rgba(227, 232, 235, 0.4); white-space: nowrap; flex: none; }
-.sn-panel .p-themes { display: flex; gap: 6px; flex: 1; min-width: 0; }
+/* The themes keep their width (their buttons cannot shrink); the model area is what gives way on a narrow strip. */
+.sn-panel .p-themes { display: flex; gap: 6px; flex: none; }
 .sn-panel .p-themes button { all: unset; cursor: pointer; display: flex; align-items: center; gap: 8px; padding: 6px 10px; border-radius: 10px; border: 1px solid rgba(255, 255, 255, 0.07); background: rgba(255, 255, 255, 0.02); }
 .sn-panel .p-themes button.on { border-color: rgba(87, 211, 196, 0.5); }
 .sn-panel .p-themes .sw { display: flex; gap: 3px; }
@@ -196,15 +197,20 @@
 .sn-panel .p-themes .nm { font-size: 12.5px; }
 /* Themes keep their size; the model name shrinks with ellipsis on a narrower strip. */
 .sn-panel .p-themes button { flex: none; white-space: nowrap; }
-.sn-panel .p-model { display: flex; align-items: center; gap: 8px; min-width: 0; flex: 0 1 auto; }
-.sn-panel .p-model select, .sn-panel .p-model output { min-width: 56px; max-width: 300px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 12px var(--sn-mono); color: rgba(227, 232, 235, 0.85); padding: 6px 8px; border-radius: 8px; border: 1px solid rgba(255, 255, 255, 0.08); background: rgba(255, 255, 255, 0.02); }
-.sn-panel .p-model select { cursor: pointer; color-scheme: dark; }
-.sn-panel .p-model-col { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.sn-panel .p-model { display: flex; align-items: center; gap: 8px; min-width: 0; flex: 1 1 auto; justify-content: flex-end; }
+.sn-panel .p-model output { min-width: 56px; max-width: 300px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 12px var(--sn-mono); color: rgba(227, 232, 235, 0.85); padding: 6px 8px; border-radius: 8px; border: 1px solid rgba(255, 255, 255, 0.08); background: rgba(255, 255, 255, 0.02); }
 .sn-panel .p-model-row { display: flex; align-items: center; gap: 6px; min-width: 0; }
+/* The Settings picker, sized for the strip; its list opens upward and is wider than the trigger. */
+.sn-panel .p-picker { flex: 1 1 230px; min-width: 120px; max-width: 230px; }
+.sn-panel .p-picker.busy { opacity: 0.55; pointer-events: none; }
+.sn-panel .p-picker .sai-picker__pop { left: auto; right: 0; width: 340px; }
+/* The strip has its own 未驗證 badge, so the trigger does not repeat a status tag. */
+.sn-panel .p-picker .sai-picker__trigger .sai-picker__tag { display: none; }
+/* The open list rises over the composer (z 15); dialogs (z 20+) stay above. */
+.sn-panel:has(.sai-picker__pop) { z-index: 16; }
+.sn-panel .p-picker .sai-picker__list { max-height: min(340px, 50vh); }
+.sn-panel .p-chain { flex: none; font: 500 9.5px var(--sn-mono); color: rgba(227, 232, 235, 0.5); white-space: nowrap; }
 .sn-panel .p-unverified { flex: none; font: 500 9.5px var(--sn-mono); letter-spacing: 0.06em; color: #e8c26a; padding: 2px 6px; border-radius: 6px; border: 1px dashed rgba(232, 194, 106, 0.55); cursor: help; }
-.sn-panel .p-more { font-size: 10.5px; color: rgba(227, 232, 235, 0.5); text-decoration: none; }
-.sn-panel .p-more:hover { color: #fff; text-decoration: underline; }
-.sn-panel .p-model select:disabled { opacity: 0.55; cursor: default; }
 .sn-panel .p-btn { all: unset; cursor: pointer; font: 500 10px var(--sn-mono); letter-spacing: 0.06em; text-transform: uppercase; color: rgba(227, 232, 235, 0.65); padding: 8px 10px; border-radius: 8px; border: 1px solid rgba(255, 255, 255, 0.08); background: rgba(255, 255, 255, 0.02); white-space: nowrap; }
 .sn-panel .p-btn:hover { color: #fff; border-color: rgba(255, 255, 255, 0.2); }
 .sn-panel .p-close { all: unset; cursor: pointer; color: rgba(255, 255, 255, 0.4); font-size: 18px; line-height: 1; padding: 0 4px; }

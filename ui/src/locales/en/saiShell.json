@@ -126,8 +126,8 @@
     "modelFailed": "Could not change the model. Make sure Sai is running, then try again.",
     "unverified": "Unverified",
     "unverifiedHint": "Saved, not tested yet. This mark goes away after the next real reply succeeds.",
-    "more": "More: Settings",
-    "chain": "{{provider}} · {{model}} (chain {{position}}/{{length}})"
+    "chain": "{{provider}} · {{model}} (chain {{position}}/{{length}})",
+    "chainShort": "chain {{position}}/{{length}}"
   },
   "theme": {
     "sai": "Sai",

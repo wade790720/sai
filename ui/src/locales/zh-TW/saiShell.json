@@ -126,8 +126,8 @@
     "modelFailed": "無法更換模型。請確認 Sai 正在執行，然後再試一次。",
     "unverified": "未驗證",
     "unverifiedHint": "已儲存，還沒有測試。下一次真的回覆成功後，這個標記就會消失。",
-    "more": "更多：設定",
-    "chain": "{{provider}} · {{model}}（鏈 {{position}}/{{length}}）"
+    "chain": "{{provider}} · {{model}}（鏈 {{position}}/{{length}}）",
+    "chainShort": "鏈 {{position}}/{{length}}"
   },
   "theme": {
     "sai": "Sai",

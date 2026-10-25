@@ -84,6 +84,12 @@
   animation: sai-picker-in var(--sai-dur-fast) var(--sai-ease);
 }
 
+/* A picker at the bottom of the screen opens upward. */
+.sai-picker__pop.is-up {
+  top: auto;
+  bottom: calc(100% + 6px);
+}
+
 @keyframes sai-picker-in {
   from {
     opacity: 0;
