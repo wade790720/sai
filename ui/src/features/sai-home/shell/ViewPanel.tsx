@@ -24,8 +24,8 @@ export function ViewPanel({ open, onClose, onRecenter, theme, onTheme }: {
   const [busy, setBusy] = useState(false)
   useEffect(() => {
     if (!open) return
-    // Capture: the composer's own Escape (clear text, hide) must not also fire.
-    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.stopPropagation(); onClose() } }
+    // Capture: the composer's own Escape (clear text, hide) must not also fire. An open model list closes itself first.
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape' && !document.querySelector('.sn-panel [aria-expanded="true"]')) { e.stopPropagation(); onClose() } }
     window.addEventListener('keydown', onKey, true)
     return () => window.removeEventListener('keydown', onKey, true)
   }, [open, onClose])
@@ -86,11 +86,12 @@ export function ViewPanel({ open, onClose, onRecenter, theme, onTheme }: {
           <span className="p-model-row" title={chainText ?? (choice ? `${choice.provider} · ${choice.model}` : undefined)}>
             {choice?.options
               ? <span className={`p-picker${busy ? ' busy' : ''}`}>
-                  {/* The themed Settings picker, opening upward; the native <select> popup cannot be themed. */}
+                  {/* The themed Settings picker, opening upward; its list is in document.body, above the composer. */}
                   <ModelPicker
                     value={choice.model}
                     label={t('view.model')}
                     placement="up"
+                    popWidth={340}
                     foot={null}
                     onChange={(m) => void switchModel(m)}
                     models={choice.options.map((m) => describeModel(m, [card?.route, ...(card?.other_routes ?? [])].filter((r): r is RouteState => !!r), card?.usage_tracked_models, false))}
