@@ -14,6 +14,7 @@ import { PackagesView } from '../docs/views/PackagesView'
 import { SpecView } from '../docs/views/SpecView'
 import { StateView } from '../docs/views/StateView'
 import { docsLocation, docsRoute, v4DocsHref } from './devDocsPaths'
+import { RoadmapMapView } from './RoadmapMapView'
 import { SourceActions } from './SourceActions'
 import './devDocsLocales'
 import '../docs/reading.css'
@@ -32,6 +33,7 @@ const PAGE_SOURCE: Record<string, string> = {
   development: 'docs/source/LOG.jsonl',
   learning: 'docs/source/LOG.jsonl',
   packages: 'ui/package.json',
+  roadmap: 'docs/source/ROADMAP.yaml',
 }
 
 /**
@@ -59,6 +61,7 @@ export function DevDocsView() {
           <Route path="decisions" element={<DecisionsView />} />
           <Route path="state" element={<StateView />} />
           <Route path="packages" element={<PackagesView />} />
+          <Route path="roadmap" element={<RoadmapMapView />} />
         </Route>
       </Routes>
       </DocsSourceActionsContext.Provider>
@@ -93,6 +96,7 @@ function DevDocsLayout() {
             {section.pages.map((p) => item(`/docs/handbook/${p.id}`, p.title, pageId === p.id))}
           </section>
         ))}
+        {item('/docs/roadmap', td('map'), route === 'roadmap')}
         <h2>{td('reference')}</h2>
         {VIEWS.map((v) => item(`/docs/${v}`, t(`nav.${v}`), route === v))}
         {item('/docs?view=system', t('reading.fullOverview'), route === '' && system)}

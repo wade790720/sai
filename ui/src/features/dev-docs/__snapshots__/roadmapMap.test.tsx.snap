@@ -1,0 +1,73 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`roadmap map (DEV-DOCS-PORTAL-001 §4 test 6) > lays six layers top to bottom with every status coloured 1`] = `
+[
+  "LAYER layer:intake           rm-layer           0,0",
+  "node  read-now               rm-node is-shipped 16,34",
+  "node  companion              rm-node is-future  226,34",
+  "LAYER layer:reasoning        rm-layer           0,118",
+  "node  model-router           rm-node is-shipped 16,152",
+  "node  model-chain            rm-node is-in_progress 226,152",
+  "node  answer-then-relate     rm-node is-shipped 436,152",
+  "LAYER layer:knowledge        rm-layer           0,236",
+  "node  knowledge-retrieval    rm-node is-shipped 16,270",
+  "node  semantic-extraction    rm-node is-planned 226,270",
+  "LAYER layer:self             rm-layer           0,354",
+  "node  self-document          rm-node is-shipped 16,388",
+  "node  weekly-review          rm-node is-future  226,388",
+  "LAYER layer:growth           rm-layer           0,472",
+  "node  skills                 rm-node is-in_progress 16,506",
+  "LAYER layer:platform         rm-layer           0,590",
+  "node  saas-alpha             rm-node is-future  16,624",
+  "edge  model-router->model-chain",
+  "edge  model-router->answer-then-relate",
+  "edge  knowledge-retrieval->answer-then-relate",
+  "edge  knowledge-retrieval->semantic-extraction",
+  "edge  self-document->weekly-review",
+]
+`;
+
+exports[`roadmap map (DEV-DOCS-PORTAL-001 §4 test 6) > lays the layers left to right on a wide window 1`] = `
+[
+  "LAYER layer:intake           rm-layer           0,0",
+  "node  read-now               rm-node is-shipped 16,34",
+  "node  companion              rm-node is-future  226,34",
+  "LAYER layer:reasoning        rm-layer           466,0",
+  "node  model-router           rm-node is-shipped 482,34",
+  "node  model-chain            rm-node is-in_progress 692,34",
+  "node  answer-then-relate     rm-node is-shipped 482,88",
+  "LAYER layer:knowledge        rm-layer           932,0",
+  "node  knowledge-retrieval    rm-node is-shipped 948,34",
+  "node  semantic-extraction    rm-node is-planned 1158,34",
+  "LAYER layer:self             rm-layer           1398,0",
+  "node  self-document          rm-node is-shipped 1414,34",
+  "node  weekly-review          rm-node is-future  1624,34",
+  "LAYER layer:growth           rm-layer           1864,0",
+  "node  skills                 rm-node is-in_progress 1880,34",
+  "LAYER layer:platform         rm-layer           2120,0",
+  "node  saas-alpha             rm-node is-future  2136,34",
+  "edge  model-router->model-chain",
+  "edge  model-router->answer-then-relate",
+  "edge  knowledge-retrieval->answer-then-relate",
+  "edge  knowledge-retrieval->semantic-extraction",
+  "edge  self-document->weekly-review",
+]
+`;
+
+exports[`roadmap map (DEV-DOCS-PORTAL-001 §4 test 6) > only shipped shows how Sai works today; only future shows what has no ticket yet 1`] = `
+[
+  "LAYER layer:intake           rm-layer           0,0",
+  "node  read-now               rm-node is-shipped 16,34",
+  "LAYER layer:reasoning        rm-layer           0,118",
+  "node  model-router           rm-node is-shipped 16,152",
+  "node  answer-then-relate     rm-node is-shipped 226,152",
+  "LAYER layer:knowledge        rm-layer           0,236",
+  "node  knowledge-retrieval    rm-node is-shipped 16,270",
+  "LAYER layer:self             rm-layer           0,354",
+  "node  self-document          rm-node is-shipped 16,388",
+  "LAYER layer:growth           rm-layer           0,472",
+  "LAYER layer:platform         rm-layer           0,590",
+  "edge  model-router->answer-then-relate",
+  "edge  knowledge-retrieval->answer-then-relate",
+]
+`;
