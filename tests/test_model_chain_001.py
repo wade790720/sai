@@ -282,6 +282,53 @@ def test_7_window_accepts_only_allocation():
         ProviderSettingsStore().update_quota("qwen", "qwen-a", total=1, baseline_used=0, window="monthly")
 
 
+# ---------------------------------------------------------------- 9: Settings
+
+
+def test_9_a_model_chosen_in_settings_leads_the_chain_after_a_restart(tmp_path):
+    path = tmp_path / "providers.json"
+    r = router(settings=ProviderSettingsStore(path))
+    r.settings.update("qwen", model="qwen-c")  # what POST /v1/providers/qwen/settings stores
+    r.apply_settings()
+    assert r.model_chain("qwen", "GENERAL") == ["qwen-c", "qwen-a", "qwen-b"]
+
+    again = router(settings=ProviderSettingsStore(path))  # a new process reads the same file
+    assert again.model_chain("qwen", "GENERAL") == ["qwen-c", "qwen-a", "qwen-b"]
+    assert again.model_chain("qwen", "CODING") == ["qwen-code", "qwen-a"]  # qwen-c is not in that chain
+    ask(again)
+    assert again.providers["qwen"].calls == ["qwen-c"]
+
+    again.settings.update("qwen", model="qwen-a")  # chosen, and listed in CODING: it moves to the front there too
+    again.apply_settings()
+    assert again.model_chain("qwen", "CODING") == ["qwen-a", "qwen-code"]
+
+
+def test_9_settings_view_shows_each_chain_and_the_model_in_use():
+    from datetime import date
+
+    r = router({"qwen": {"qwen-a": "QUOTA_EXHAUSTED"}})
+    r.settings.update_quota("qwen", "qwen-a", total=1000, baseline_used=0, expiration="2099-12-14", window="allocation")
+    ask(r)
+    card = _card(r)
+    general = next(c for c in card["model_chain"] if c["capability"] == "GENERAL")
+    assert [m["model"] for m in general["models"]] == ["qwen-a", "qwen-b", "qwen-c"]
+    a, b, _ = general["models"]
+    assert a["first"] is True and a["health"] == "BLOCKED" and a["last_error_code"] == "QUOTA_EXHAUSTED"
+    assert a["expiration"] == "2099-12-14" and "in_use" not in a
+    assert b["in_use"] is True and b["health"] == "AVAILABLE"
+    assert [c["capability"] for c in card["model_chain"]] == ["GENERAL", "CODING"]
+    assert card["chain_next"] == {"model": "qwen-b", "position": 2, "length": 3}
+    from sai.models.provider_keys import control_view
+
+    assert control_view(r)["next_route"] == {"provider": "qwen", "model": "qwen-b", "chain_position": 2, "chain_length": 3}
+    assert date.today().isoformat() < "2099-12-14"
+
+
+def test_9_a_provider_without_a_chain_has_an_empty_chain_view():
+    card = _card(router(chain={}))
+    assert card["model_chain"] == [] and card["chain_next"] is None
+
+
 def test_an_explicit_model_is_one_model():
     r = router({"qwen": {"qwen-b": "QUOTA_EXHAUSTED"}})
     res = ask(r, provider="qwen", model="qwen-b")

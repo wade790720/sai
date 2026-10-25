@@ -1234,6 +1234,17 @@
   padding: 0;
 }
 
+/* MODEL-CHAIN-001: a provider's model chain, one group per capability. */
+.sai-drawer__chain { margin-top: 16px; }
+.sai-drawer__chain-cap { margin: 8px 0 4px; color: var(--sai-muted); font-size: 12px; }
+.sai-drawer__chain ol { margin: 0; padding-left: 18px; display: grid; gap: 6px; }
+.sai-drawer__chain li { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 12.5px; }
+.sai-drawer__chain li .sai-drawer__quota-link { margin-top: 0; }
+.sai-drawer__chain li.is-in-use code { font-weight: 600; }
+.sai-drawer__chain-tag { border: 1px solid currentColor; border-radius: 999px; padding: 0 6px; font-size: 11px; color: var(--sai-muted); }
+.sai-drawer__chain-tag.is-in-use { color: var(--sai-accent); }
+.sai-drawer__chain-meta { color: var(--sai-muted); font-size: 11.5px; }
+
 .sai-drawer__quota-form {
   display: grid;
   gap: 10px;

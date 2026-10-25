@@ -139,7 +139,20 @@ const EN: Record<string, string> = {
   "目前的模型": "Current model",
   "已不在": "is no longer in",
   "的可用清單中，請改選一個": "available list; choose another model",
-  "設定": "settings"
+  "設定": "settings",
+  "鏈": "chain",
+  "模型鏈": "Model chain",
+  "對話": "Chat",
+  "推理": "Reasoning",
+  "程式": "Code",
+  "知識擷取": "Knowledge extraction",
+  "視覺設計": "Visual design",
+  "快速": "Fast",
+  "首選": "First",
+  "使用中": "In use",
+  "已到期": "Expired",
+  "額度將盡": "Quota nearly used",
+  "設為首選": "Make first"
 }
 
 export function useSettingsCopy() {
