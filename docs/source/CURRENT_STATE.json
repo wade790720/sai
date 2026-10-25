@@ -428,12 +428,12 @@
     "docs-handbook": {
       "status": "verified",
       "maturity": "VERIFIED (narrative)",
-      "note": "DOCS-001: docs/handbook zh-TW product/vision/architecture guide + /docs/handbook portal; docs/source remains sole machine truth; DOCS-PRUNE-001 (2026-10-25): 23 pages, without mvp-in-5-minutes, 04-mvp, key-decisions and 06-strategy; the strategy memo is docs/reports/strategy-2026-09.md · Mermaid live render DOCS-002 VERIFIED"
+      "note": "DOCS-001: docs/handbook zh-TW product/vision/architecture guide + /docs/handbook portal; docs/source remains sole machine truth; DOCS-PRUNE-001 (2026-10-25): 23 pages, without mvp-in-5-minutes, 04-mvp, key-decisions and 06-strategy; the strategy memo is docs/reports/strategy-2026-09.md; HANDBOOK-REFRESH-001 (2026-10-25, base 8807db6, branch claude/handbook-refresh, not merged): 21 pages; 02 (7 pages), 03 data-boundaries / trust-integrity / legacy, 01 product-principles, 00 glossary and 05 getting-started rewritten against the code and SPEC 0.17, each starting with 最後對照程式碼：2026-10-25，基線 8807db6 and citing at least one SPEC section or ADR (ADR-075/076/077/078 added); 03 system-overview and runtime-flow deleted; docs/content/philosophy.md deleted (pointers now go to 00-start-here/what-is-sai.md); incorrect 02 Mermaid diagrams removed for the architect to redraw · Mermaid live render DOCS-002 VERIFIED"
     },
     "docs-handbook-mermaid": {
       "status": "verified",
       "maturity": "VERIFIED",
-      "note": "DOCS-002: Handbook Mermaid fenced blocks render as SVG in /docs/handbook via dynamic mermaid import (securityLevel:strict); per-diagram failure fallback keeps source; philosophy.md pointer unchanged"
+      "note": "DOCS-002: Handbook Mermaid fenced blocks render as SVG in /docs/handbook via dynamic mermaid import (securityLevel:strict); per-diagram failure fallback keeps source; docs/content/philosophy.md deleted by HANDBOOK-REFRESH-001 (its pointers go to 00-start-here/what-is-sai.md)"
     },
     "conversation-transcript": {
       "status": "verified",
