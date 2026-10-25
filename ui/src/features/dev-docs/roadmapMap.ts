@@ -9,11 +9,16 @@ export interface RoadmapNode {
   layer: string
   status: RoadmapStatus
   since?: string
-  tickets?: string[]
+  /** An id, or {id, url} when the ticket's Notion page is known. */
+  tickets?: (string | { id: string; url?: string })[]
   decisions?: string[]
+  evidence?: string[]
   depends_on?: string[]
-  state_key?: string
-  branch?: string
+  state_key?: string | string[]
+  /** Built and engineering-verified, not yet accepted by the Owner (drawn blue, outlined, 「待驗收」). */
+  acceptance?: 'owner_pending'
+  /** Labelled 「原型」. */
+  maturity?: 'prototype'
 }
 export interface RoadmapV2 { layers: RoadmapLayer[]; nodes: RoadmapNode[] }
 
@@ -71,8 +76,9 @@ export function buildRoadmapMap(map: RoadmapV2, filter: RoadmapFilter, direction
       nodes.push({
         id: n.id,
         position: { x: at.x + PAD + (i % across) * (NODE_W + GAP), y: at.y + LABEL_H + Math.floor(i / across) * (NODE_H + GAP) },
-        data: { label: n.title, status: n.status },
-        className: `rm-node is-${n.status}`,
+        type: 'cap',
+        data: { label: n.title, status: n.status, acceptance: n.acceptance, maturity: n.maturity },
+        className: `rm-node is-${n.status}${n.acceptance ? ' is-pending' : ''}${n.maturity ? ' is-prototype' : ''}`,
         width: NODE_W,
         height: NODE_H,
         draggable: false,

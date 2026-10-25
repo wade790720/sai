@@ -1,4 +1,4 @@
-import { Background, Controls, ReactFlow, type Node, type NodeProps } from '@xyflow/react'
+import { Background, Controls, Handle, Position, ReactFlow, type Node, type NodeProps } from '@xyflow/react'
 import '@xyflow/react/dist/style.css'
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -15,7 +15,27 @@ const FILTERS: RoadmapFilter[] = ['shipped', 'all', 'future']
 function LayerNode({ data }: NodeProps) {
   return <div className="rm-layer__label">{String(data.label)}</div>
 }
-const nodeTypes = { layer: LayerNode }
+/** A capability: its title, plus 「待驗收」 (built, not yet accepted by the Owner) and 「原型」 badges. */
+function CapNode({ data, targetPosition = Position.Top, sourcePosition = Position.Bottom }: NodeProps) {
+  const { t } = useTranslation('devDocs')
+  return (
+    <>
+      <Handle type="target" position={targetPosition} isConnectable={false} />
+      <span className="rm-node__title">{String(data.label)}</span>
+      {data.acceptance === 'owner_pending' && <span className="rm-badge is-pending">{t('badge.pending')}</span>}
+      {data.maturity === 'prototype' && <span className="rm-badge">{t('badge.prototype')}</span>}
+      <Handle type="source" position={sourcePosition} isConnectable={false} />
+    </>
+  )
+}
+const nodeTypes = { layer: LayerNode, cap: CapNode }
+
+/** A ticket id, linked when its Notion page is known. */
+function Ticket({ ticket }: { ticket: NonNullable<RoadmapNode['tickets']>[number] }) {
+  if (typeof ticket === 'string') return <span className="rm-ticket">{ticket}</span>
+  return ticket.url ? <a className="rm-ticket" href={ticket.url} target="_blank" rel="noreferrer">{ticket.id}</a> : <span className="rm-ticket">{ticket.id}</span>
+}
+const ticketList = (list: RoadmapNode['tickets']) => (list?.length ? list.map((tk) => <Ticket key={typeof tk === 'string' ? tk : tk.id} ticket={tk} />) : '—')
 
 /** The window decides the direction: layers left to right when wide, top to bottom otherwise. */
 function useDirection(): RoadmapDirection {
@@ -52,7 +72,7 @@ export function RoadmapMap({ roadmap, lines, direction: fixed, size }: { roadmap
   const { nodes, edges } = useMemo(() => buildRoadmapMap(roadmap, filter, direction), [roadmap, filter, direction])
   const byId = useMemo(() => new Map(roadmap.nodes.map((n) => [n.id, n])), [roadmap])
   const node = selected ? byId.get(selected) : undefined
-  const counts = useMemo(() => roadmap.nodes.reduce<Record<string, number>>((acc, n) => ({ ...acc, [n.status]: (acc[n.status] ?? 0) + 1 }), {}), [roadmap])
+  const counts = useMemo(() => roadmap.nodes.reduce<Record<string, number>>((acc, n) => ({ ...acc, [n.status]: (acc[n.status] ?? 0) + 1, pending: (acc.pending ?? 0) + (n.acceptance ? 1 : 0) }), {}), [roadmap])
 
   return (
     <div className="rm" data-testid="roadmap-map">
@@ -65,6 +85,7 @@ export function RoadmapMap({ roadmap, lines, direction: fixed, size }: { roadmap
         </div>
         <ul className="rm-legend" aria-label={t('mapLegend')}>
           {(['shipped', 'in_progress', 'planned', 'future'] as const).map((s) => <li key={s} className={`is-${s}`}><i aria-hidden />{t(`status.${s}`)} {counts[s] ?? 0}</li>)}
+          <li className="is-in_progress is-pending"><i aria-hidden />{t('badge.pending')} {counts.pending ?? 0}</li>
         </ul>
       </div>
       <div className="rm-body">
@@ -97,7 +118,7 @@ export function RoadmapMap({ roadmap, lines, direction: fixed, size }: { roadmap
   )
 }
 
-/** What DevelopmentView's ticket list became (§3.3): the in-progress nodes, their tickets and branch. */
+/** What DevelopmentView's ticket list became (§3.3): the in-progress nodes and their tickets (no branch data is stored). */
 function InProgressTable({ nodes, onSelect }: { nodes: RoadmapNode[]; onSelect: (id: string) => void }) {
   const { t } = useTranslation('devDocs')
   return (
@@ -106,13 +127,12 @@ function InProgressTable({ nodes, onSelect }: { nodes: RoadmapNode[]; onSelect: 
       {nodes.length === 0 ? <p className="docs-empty">{t('devEmpty')}</p> : (
         <div className="reader-table" tabIndex={0}>
           <table>
-            <thead><tr><th>{t('devCols.node')}</th><th>{t('devCols.tickets')}</th><th>{t('devCols.branch')}</th></tr></thead>
+            <thead><tr><th>{t('devCols.node')}</th><th>{t('devCols.tickets')}</th></tr></thead>
             <tbody>
               {nodes.map((n) => (
                 <tr key={n.id}>
                   <td><button type="button" className="rm-link" onClick={() => onSelect(n.id)}>{n.title}</button></td>
-                  <td>{n.tickets?.length ? n.tickets.join(', ') : '—'}</td>
-                  <td>{n.branch ? <code>{n.branch}</code> : '—'}</td>
+                  <td>{ticketList(n.tickets)}{n.acceptance && <span className="rm-badge is-pending">{t('badge.pending')}</span>}</td>
                 </tr>
               ))}
             </tbody>
@@ -131,14 +151,15 @@ function NodePanel({ node, line, byId, onSelect }: { node: RoadmapNode; line?: n
   return (
     <aside className="rm-panel" aria-label={node.title}>
       <h2>{node.title}</h2>
-      <p className={`rm-status is-${node.status}`}><i aria-hidden />{t(`status.${node.status}`)}</p>
+      <p className={`rm-status is-${node.status}`}><i aria-hidden />{t(`status.${node.status}`)}{node.acceptance && <span className="rm-badge is-pending">{t('badge.pending')}</span>}{node.maturity && <span className="rm-badge">{t('badge.prototype')}</span>}</p>
       {line && <SourceActions source={{ source_path: ROADMAP, line }} />}
       <dl>
         {row(t('panel.layer'), node.layer)}
-        {node.state_key && row(t('panel.stateKey'), <code>{node.state_key}</code>)}
-        {row(t('panel.tickets'), node.tickets?.length ? node.tickets.join(', ') : '—')}
+        {node.state_key && row(t('panel.stateKey'), [node.state_key].flat().map((k) => <code key={k} className="rm-key">{k}</code>))}
+        {row(t('panel.tickets'), ticketList(node.tickets))}
         {row(t('panel.decisions'), node.decisions?.length ? node.decisions.join(', ') : '—')}
         {row(t('panel.since'), node.since ?? '—')}
+        {node.evidence?.length ? row(t('panel.evidence'), node.evidence.map((e) => <span key={e} className="rm-evidence">{e}</span>)) : null}
         {row(t('panel.dependsOn'), node.depends_on?.length ? ids(node.depends_on) : '—')}
         {row(t('panel.dependents'), dependents.length ? ids(dependents.map((n) => n.id)) : '—')}
       </dl>

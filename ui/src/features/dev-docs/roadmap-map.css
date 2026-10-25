@@ -23,6 +23,17 @@
 }
 .rm .react-flow__node.rm-node::before { content: ''; position: absolute; left: 9px; top: 50%; width: 7px; height: 7px; margin-top: -3.5px; border-radius: 50%; background: var(--c); }
 .rm .react-flow__node.rm-node.is-future { opacity: 0.5; border-style: dashed; filter: grayscale(1); }
+.rm .react-flow__node.rm-node { gap: 6px; }
+.rm-node__title { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+/* Built, not yet accepted by the Owner: blue, with an outline and the 「待驗收」 badge. */
+.rm .react-flow__node.rm-node.is-pending { box-shadow: 0 0 0 2px var(--rm-progress); }
+.rm-badge { flex-shrink: 0; margin-left: 6px; padding: 0 6px; border: 1px solid currentColor; border-radius: 999px; font-size: 10px; line-height: 16px; color: var(--sn-ink-2); white-space: nowrap; }
+.rm-badge.is-pending { color: var(--rm-progress); }
+.rm-node .rm-badge { margin-left: auto; }
+.rm-legend li.is-pending i { box-shadow: 0 0 0 2px var(--rm-progress); background: transparent; }
+.rm-ticket { margin-right: 8px; }
+a.rm-ticket { color: #b9b0ff; }
+.rm-key, .rm-evidence { display: block; }
 .rm .react-flow__node.rm-node.selected { outline: 2px solid var(--c); outline-offset: 2px; }
 .rm .react-flow__node.rm-node .react-flow__handle { opacity: 0; }
 .rm .rm-edge path { stroke: rgba(230, 234, 236, 0.35); }
