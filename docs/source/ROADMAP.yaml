@@ -1,11 +1,544 @@
-# Sai product roadmap (canonical planning file)
-# Implementation status of batches is tracked in CURRENT_STATE.json — do not treat this as done work.
+# Sai capability map (canonical planning file), ROADMAP v2 (DEV-DOCS-PORTAL-001).
+# One node = one capability, not a ticket and not a work record. Node status: shipped | in_progress | planned | future.
+# shipped = accepted by the Owner or verified live; built but not yet accepted = in_progress + acceptance: owner_pending.
+# state_key: one dotted path into CURRENT_STATE.json (systems.<key> or a top-level key), or a list of them.
+# validate_docs: every CURRENT_STATE capability key not in exempt_keys maps to a node; a shipped node is never
+# partial/planned or owner-acceptance-pending in CURRENT_STATE. CURRENT_STATE.json stays the implementation truth.
 
-spec_version: "0.3"
-last_updated: "2026-09-13"
-source_task: RUNTIME-001
+spec_version: "0.16"
+last_updated: "2026-10-25"
+source_task: DEV-DOCS-PORTAL-001
 
-batches:
+layers:
+  - id: intake
+    title: 入口與感知
+    summary: 對話、附件、Read-Now、連接器、擴充、Companion
+  - id: reasoning
+    title: 對話與推理
+    summary: router、模型鏈、先答本質、Librarian、Reflex
+  - id: knowledge
+    title: 知識與治理
+    summary: ingestion、growth、候選、引用、查詢改寫、世界形成
+  - id: self
+    title: 自我與記憶
+    summary: Personal Context、自我文件、記憶、每日、想起
+  - id: growth
+    title: 成長與行動
+    summary: Outcome、CASE/PATTERN、提案、技能
+  - id: platform
+    title: 平台與 SaaS
+    summary: ADR-059、workspace、安裝版、SaaS 前置
+  - id: surface
+    title: 介面與體驗
+    summary: V4 殼、地圖、知識視圖、設定、文件入口
+
+# CURRENT_STATE keys that are not capabilities (work records, audits, docs content, legacy v0.1).
+exempt_keys:
+  universes.general: "v0.1 的 Universe（舊），runtime 已不使用"
+  universes.coding: "v0.1 的 Universe（舊），runtime 已不使用"
+  universes.lol: "v0.1 的 Universe（舊），runtime 已不使用"
+  universes.marketing: "v0.1 的 Universe（舊），runtime 已不使用"
+  systems.universe-activation-from-chat: "建立在 v0.1 Universes 上，runtime 不用"
+  systems.universe-agent-runtime-events: "建立在 v0.1 Universes 上，runtime 不用"
+  prepr_review: "審查紀錄，不是能力"
+  r001: "研究紀錄；結果掛在 reflex 節點的 evidence"
+  v4_wave1: "工作紀錄（一批首頁修正）"
+  v4_wave2: "工作紀錄（一批首頁修正）"
+  v4_wave3: "工作紀錄（一批首頁修正）"
+  v4_wave4: "工作紀錄（三張票的合併紀錄）"
+  home_feedback: "工作紀錄（Owner 首頁回饋六項）"
+  systems.docs-handbook: "docs-*：手冊內容，不是能力"
+  systems.docs-handbook-mermaid: "docs-*：手冊內容，不是能力"
+  systems.pr5-chief-review: "審查紀錄（PR #5）"
+  systems.pr5-p1-followup: "審查後續修正紀錄（PR #5）"
+  systems.multimodal-acceptance: "驗收紀錄（RUNTIME-CHAT-003F）"
+  systems.living-004-epic: "epic 閘門紀錄；能力在 research 節點"
+  systems.universe-router: "v0.1 核心模組，建立在 v0.1 Universes 上，runtime 不用"
+  systems.decision-orchestrator: "v0.1 核心模組，建立在 v0.1 Universes 上，runtime 不用"
+  systems.interrupt-manager: "v0.1 核心模組，建立在 v0.1 Universes 上，runtime 不用"
+  systems.world-state: "v0.1 核心模組，建立在 v0.1 Universes 上，runtime 不用"
+  systems.context-manager: "v0.1 核心模組，建立在 v0.1 Universes 上，runtime 不用"
+  systems.learning-engine: "v0.1 核心模組，建立在 v0.1 Universes 上，runtime 不用"
+  systems.memory-manager: "v0.1 核心模組，建立在 v0.1 Universes 上，runtime 不用"
+
+nodes:
+  # --- intake · 入口與感知
+  - id: conversation
+    title: "對話與逐字稿"
+    layer: intake
+    status: shipped
+    decisions: [ADR-033, ADR-050]
+    state_key:
+      - systems.conversation-transcript
+      - systems.conversation-session-boundary
+      - systems.turn-durability
+  - id: attachments
+    title: "附件與圖片讀取"
+    layer: intake
+    status: shipped
+    decisions: [ADR-046, ADR-047, ADR-049, ADR-048]
+    state_key:
+      - systems.attachment-intake
+      - systems.attachment-reading
+      - systems.attachment-composer
+      - systems.vision-acquisition
+  - id: read-now
+    title: "即讀連結（Read-Now）"
+    layer: intake
+    status: shipped
+    decisions: [ADR-044]
+    state_key: systems.read-now
+  - id: source-connectors
+    title: "外部來源連接器"
+    layer: intake
+    status: shipped
+    tickets: [LIVING-002B]
+    decisions: [ADR-072]
+    state_key:
+      - systems.source-envelope
+      - systems.source-collection
+      - systems.notion-connector
+      - systems.youtube-connector
+      - systems.notebooklm-bridge
+      - gdrive_connector
+  - id: capture
+    title: "擷取與瀏覽器擴充"
+    layer: intake
+    status: in_progress
+    acceptance: owner_pending
+    tickets: [SAI-V4-PRODUCTION-M5]
+    decisions: [ADR-067]
+    state_key: capture_m5
+  - id: perception
+    title: "桌面感知"
+    layer: intake
+    status: in_progress
+    state_key: systems.perception
+  - id: companion
+    title: "Companion 殼（暫停）"
+    layer: intake
+    status: future
+  # --- reasoning · 對話與推理
+  - id: model-router
+    title: "模型路由"
+    layer: reasoning
+    status: shipped
+    state_key:
+      - systems.model-router
+      - systems.router-health
+      - systems.provider-model-catalog
+  - id: providers
+    title: "模型供應商"
+    layer: reasoning
+    status: in_progress
+    maturity: prototype
+    depends_on: [model-router]
+    state_key:
+      - systems.provider-anthropic
+      - systems.provider-openai
+      - systems.provider-kimi
+      - systems.provider-qwen
+      - systems.provider-groq
+      - models
+  - id: model-chain
+    title: "供應商內模型鏈"
+    layer: reasoning
+    status: in_progress
+    acceptance: owner_pending
+    tickets: [MODEL-CHAIN-001]
+    depends_on: [model-router, providers]
+  - id: core-loop
+    title: "對話核心迴圈"
+    layer: reasoning
+    status: shipped
+    decisions: [ADR-030]
+    state_key:
+      - systems.sai-core-conversation-loop
+      - systems.sai-core-runtime-state
+      - systems.cognitive-transparency
+      - systems.internal-label-guard
+  - id: answer-then-relate
+    title: "先答本質、再說關聯"
+    layer: reasoning
+    status: in_progress
+    acceptance: owner_pending
+    since: "2026-10-25"
+    tickets: [RUNTIME-ANSWER-THEN-RELATE-001]
+    decisions: [ADR-076, ADR-071]
+    depends_on: [model-router, knowledge-retrieval]
+    state_key: answer_then_relate
+  - id: reflex
+    title: "Reflex 影子模式（Jev）"
+    layer: reasoning
+    status: in_progress
+    acceptance: owner_pending
+    tickets: [R-001, DOMAIN-REFLEX-001]
+    decisions: [ADR-073, ADR-074]
+    evidence: ["R-001 可行性研究 Done（Owner，2026-10-24）：docs/reports/r001-reflex-results.md"]
+    state_key:
+      - reflex_shadow
+      - domain_reflex
+  - id: reflex-formal
+    title: "Reflex／Jev 正式模式"
+    layer: reasoning
+    status: future
+    depends_on: [reflex]
+  - id: research
+    title: "研究與網路搜尋"
+    layer: reasoning
+    status: in_progress
+    acceptance: owner_pending
+    tickets: [SAI-V4-PRODUCTION-C]
+    decisions: [ADR-049, ADR-054, ADR-055, ADR-057, ADR-056, ADR-057, ADR-066]
+    state_key:
+      - systems.research-run
+      - systems.research-search
+      - systems.research-evidence
+      - research_auto_c
+  - id: triggered-discovery
+    title: "觸發式發現"
+    layer: reasoning
+    status: planned
+    state_key: systems.triggered-discovery
+  # --- knowledge · 知識與治理
+  - id: knowledge-intake
+    title: "知識匯入與暫存"
+    layer: knowledge
+    status: in_progress
+    state_key:
+      - systems.knowledge-staging
+      - systems.knowledge-intake-pipeline
+      - systems.knowledge-staging-commit
+      - systems.knowledge-ingestion
+  - id: semantic-extraction
+    title: "語意抽取（K-003B）"
+    layer: knowledge
+    status: planned
+    tickets: [K-003B]
+    state_key: systems.knowledge-semantic-extraction
+  - id: knowledge-retrieval
+    title: "知識檢索"
+    layer: knowledge
+    status: shipped
+    decisions: [ADR-061]
+    state_key: systems.knowledge-runtime-retrieval
+  - id: xlang-query-rewrite
+    title: "跨語言查詢改寫"
+    layer: knowledge
+    status: in_progress
+    acceptance: owner_pending
+    tickets: [KNOWLEDGE-XLANG-QUERY-001]
+    decisions: [ADR-071]
+    depends_on: [knowledge-retrieval]
+    state_key: xlang_query_rewrite
+  - id: knowledge-model
+    title: "知識資料模型與範圍"
+    layer: knowledge
+    status: shipped
+    decisions: [ADR-022]
+    state_key:
+      - systems.knowledge-data-model
+      - systems.knowledge-scope-contract
+  - id: knowledge-universe
+    title: "知識宇宙"
+    layer: knowledge
+    status: in_progress
+    state_key: systems.knowledge-universe
+  - id: knowledge-growth
+    title: "知識成長與候選"
+    layer: knowledge
+    status: shipped
+    decisions: [ADR-058, ADR-045, ADR-053]
+    state_key:
+      - systems.knowledge-candidates
+      - systems.knowledge-growth
+      - systems.candidate-recall
+      - systems.cognitive-plane
+      - systems.personal-universe
+      - systems.source-grounded-admission
+      - systems.multimodal-knowledge
+  - id: citations
+    title: "引用範圍"
+    layer: knowledge
+    status: shipped
+    decisions: [ADR-051]
+    state_key: systems.citation-scope
+  - id: personal-world
+    title: "個人世界形成"
+    layer: knowledge
+    status: shipped
+    decisions: [ADR-018, ADR-036, ADR-037, ADR-022]
+    state_key:
+      - systems.personal-world
+      - systems.personal-world-domains
+      - systems.personal-world-graph
+      - systems.personal-world-live-enablement
+      - systems.personal-world-reset-recovery
+      - systems.personal-world-cognition-pipeline
+  - id: epistemic-engine
+    title: "認識論引擎"
+    layer: knowledge
+    status: planned
+    state_key: systems.epistemic-engine
+  - id: prediction-ledger
+    title: "預測帳本"
+    layer: knowledge
+    status: future
+    state_key: systems.prediction-ledger
+  - id: knowledge-merge
+    title: "知識合併"
+    layer: knowledge
+    status: planned
+    tickets: [KNOWLEDGE-MERGE-001]
+    depends_on: [knowledge-growth]
+  # --- self · 自我與記憶
+  - id: personal-context
+    title: "個人脈絡與身份"
+    layer: self
+    status: shipped
+    decisions: [ADR-063, ADR-063]
+    state_key:
+      - systems.personal-context
+      - systems.identity
+  - id: memory
+    title: "記憶紀錄"
+    layer: self
+    status: shipped
+    state_key: systems.memory-record-store
+  - id: conversation-memory
+    title: "持久對話記憶"
+    layer: self
+    status: future
+    state_key: systems.sai-core-persistent-conversation-memory
+  - id: self-document
+    title: "自我文件"
+    layer: self
+    status: in_progress
+    acceptance: owner_pending
+    tickets: [SELF-DOCUMENT-001]
+    depends_on: [personal-context]
+    state_key: self_document
+  - id: daily
+    title: "每日與想起"
+    layer: self
+    status: in_progress
+    acceptance: owner_pending
+    tickets: [SAI-V4-PRODUCTION]
+    decisions: [ADR-070]
+    state_key: daily_editing
+  - id: self-model
+    title: "分層自我模型"
+    layer: self
+    status: planned
+    state_key:
+      - systems.self-model
+      - systems.goal-model
+      - systems.disagreement-ledger
+  - id: weekly-review
+    title: "每週回顧"
+    layer: self
+    status: future
+    depends_on: [daily]
+  # --- growth · 成長與行動
+  - id: outcome-learning
+    title: "結果與案例學習"
+    layer: growth
+    status: shipped
+    state_key:
+      - systems.outcome-capture
+      - systems.case-learning
+      - systems.pattern-candidate
+      - systems.procedure-candidate
+      - systems.learned-memory-runtime
+  - id: proposals
+    title: "調整提案"
+    layer: growth
+    status: shipped
+    depends_on: [outcome-learning]
+    state_key: systems.adjustment-proposal
+  - id: self-review-loop
+    title: "自我檢視與調整執行"
+    layer: growth
+    status: planned
+    tickets: [SELF-001]
+    depends_on: [proposals]
+    state_key:
+      - systems.self-review
+      - systems.self-adjustment
+  - id: skills
+    title: "技能"
+    layer: growth
+    status: in_progress
+    acceptance: owner_pending
+    tickets: [SAI-V4-PRODUCTION-M6b]
+    decisions: [ADR-068]
+    state_key: growth_m6b
+  - id: gamified-growth
+    title: "成長視覺化"
+    layer: growth
+    status: planned
+    state_key: systems.gamified-growth
+  - id: tool-loop
+    title: "工具執行迴圈（MVP-B，含 PermissionLayer 重寫）"
+    layer: growth
+    status: future
+    depends_on: [permissions]
+    state_key: systems.agent-activation-from-chat
+  - id: goal-recommendations
+    title: "目標導向建議（MVP-B）"
+    layer: growth
+    status: future
+  # --- platform · 平台與 SaaS
+  - id: runtime-events
+    title: "執行事件與歷史"
+    layer: platform
+    status: shipped
+    state_key:
+      - systems.event-bus
+      - systems.runtime-event-stream
+      - systems.runtime-event-history
+      - systems.runtime-history-integrity
+      - systems.runtime-history-api
+      - systems.loop-heartbeat
+  - id: runtime-safety
+    title: "本機邊界與資料完整性"
+    layer: platform
+    status: shipped
+    decisions: [ADR-052, ADR-062, ADR-062]
+    state_key:
+      - systems.runtime-localhost-boundary
+      - systems.runtime-version-visibility
+      - systems.loopback-transport
+      - systems.http-input-bounds
+      - systems.source-location-redaction
+      - systems.jsonl-append-integrity
+      - systems.workspace-read-isolation
+  - id: permissions
+    title: "權限與 Guardian"
+    layer: platform
+    status: in_progress
+    state_key:
+      - systems.permission-layer
+      - systems.guardian-engine
+  - id: test-isolation
+    title: "測試隔離與 PR 檢查"
+    layer: platform
+    status: shipped
+    state_key:
+      - systems.test-isolation
+      - systems.candidate-trace-pr-checks
+  - id: kernel-workspace
+    title: "Kernel／Workspace／Pack 邊界"
+    layer: platform
+    status: planned
+    decisions: [ADR-021]
+    state_key:
+      - systems.sai-kernel
+      - systems.sai-workspace
+      - systems.knowledge-pack
+      - systems.sai-template
+  - id: saas-prep
+    title: "SaaS 前置"
+    layer: platform
+    status: in_progress
+    acceptance: owner_pending
+    tickets: [SAAS-PREP-001]
+    state_key: saas_prep
+  - id: sandbox
+    title: "沙盒"
+    layer: platform
+    status: in_progress
+    acceptance: owner_pending
+    tickets: [SAI-V4-PRODUCTION-M7]
+    decisions: [ADR-069]
+    state_key: sandbox_m7
+  - id: living-docs
+    title: "活文件系統"
+    layer: platform
+    status: shipped
+    state_key: systems.continuity-docs
+  - id: sqlite-switch
+    title: "ADR-059 SQLite 切換"
+    layer: platform
+    status: future
+    decisions: [ADR-059]
+  - id: installer-v1-5
+    title: "v1.5 本機安裝版（Tauri 殼＋sidecar）"
+    layer: platform
+    status: future
+  - id: saas-alpha
+    title: "SaaS alpha（身份與租戶）"
+    layer: platform
+    status: future
+    depends_on: [saas-prep]
+  # --- surface · 介面與體驗
+  - id: v4-home
+    title: "V4 首頁與殼"
+    layer: surface
+    status: in_progress
+    decisions: [ADR-043, ADR-064, ADR-058, ADR-065, ADR-065]
+    state_key:
+      - systems.cognitive-home-seam
+      - systems.sai-core-runtime-ui
+      - systems.runtime-circuit
+      - systems.sai-core-final-visual
+      - ui
+  - id: map-board
+    title: "架構地圖與電路板"
+    layer: surface
+    status: in_progress
+    maturity: prototype
+    decisions: [ADR-042]
+    state_key:
+      - systems.ui-cognitive-map
+      - systems.ui-semantic-zoom
+      - systems.live-board
+      - systems.architecture-live-visualization
+  - id: knowledge-views
+    title: "知識與個人世界視圖"
+    layer: surface
+    status: in_progress
+    decisions: [ADR-058, ADR-041, ADR-037]
+    state_key:
+      - systems.knowledge-observatory-ui
+      - systems.knowledge-lens-3d
+      - systems.knowledge-3d-prototype
+      - systems.personal-world-3d-visual
+      - systems.personal-universe-ui
+      - systems.personal-universe-review-ux
+      - systems.personal-world-governance-ux
+  - id: settings
+    title: "設定與引擎控制"
+    layer: surface
+    status: shipped
+    state_key:
+      - systems.provider-keys-settings-ui
+      - systems.settings-navigation-ux
+      - systems.provider-control-center
+  - id: i18n
+    title: "介面多語"
+    layer: surface
+    status: shipped
+    state_key: systems.ui-i18n
+  - id: docs-portal
+    title: "文件入口（/docs）"
+    layer: surface
+    status: shipped
+    state_key: systems.ui-docs-portal
+  - id: dev-docs-portal
+    title: "開發用文件入口與 Roadmap 地圖"
+    layer: surface
+    status: in_progress
+    acceptance: owner_pending
+    tickets: [{id: DEV-DOCS-PORTAL-001, url: "https://app.notion.com/p/40456cf4ab038167900ad21d1775635d"}]
+    depends_on: [docs-portal, living-docs]
+  - id: source-alias-ui
+    title: "Source 別名 UI"
+    layer: surface
+    status: planned
+
+# ROADMAP v1 (spec 0.3, 2026-09-13), kept one round; the next Living Docs pass removes it.
+legacy_batches:
   - id: batch-0
     title: Specification consolidation
     status: done

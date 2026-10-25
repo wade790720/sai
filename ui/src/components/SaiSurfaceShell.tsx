@@ -10,6 +10,7 @@ import './surface-shell.css'
 export function SaiSurfaceShell({ active, children }: { active: 'docs' | 'settings'; children: ReactNode }) {
   const { t } = useTranslation(['home', 'common'])
   const links = [{ to: '/', name: 'home', Icon: Home }, { to: '/knowledge', name: 'knowledge', Icon: Database }, { to: '/docs', name: 'docs', Icon: BookOpen }, { to: '/settings', name: 'settings', Icon: Settings }]
+    .filter((l) => l.name !== 'docs' || import.meta.env.DEV) // the /docs portal is dev-only (DEV-DOCS-PORTAL-001)
   return <div className="sai-home sai-product-surface" data-testid={`${active}-surface`}>
     <a className="sai-product-surface__skip" href="#sai-product-surface-content">{t('common:app.skipMain')}</a>
     <nav className="sai-home__rail" aria-label={t('common:nav.main')}>

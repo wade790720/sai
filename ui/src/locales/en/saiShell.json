@@ -10,7 +10,8 @@
     "settings": "Settings",
     "growth": "Growth",
     "video": "Video",
-    "skills": "Skills"
+    "skills": "Skills",
+    "docs": "Docs"
   },
   "common": {
     "close": "Close"

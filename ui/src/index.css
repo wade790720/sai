@@ -5,7 +5,6 @@
    Lazy routes must not re-import either sheet and change the cascade order. */
 @import "./features/home/homeUx.css";
 @import "./features/cognitive-map/map.css";
-@import "./features/docs/docs.css";
 @import "./features/scene-map/scene-map.css";
 
 * {

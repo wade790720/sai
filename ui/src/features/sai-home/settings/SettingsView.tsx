@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { LanguageSwitcher } from '../../../i18n/LanguageSwitcher'
 import { runtimeProviders, type ProviderCard } from '../../../lib/runtimeApi'
@@ -12,6 +12,11 @@ import { OutboundSwitches } from './OutboundSwitches'
 import './sai-setup.css'
 
 type KeyCard = ProviderCard & { id: KeyId }
+
+// DEV-DOCS-PORTAL-001: the editor choice for "open in editor"; a static condition, so a production build drops it.
+const EditorSetting = import.meta.env.DEV
+  ? lazy(() => import('../../dev-docs/EditorSetting').then((m) => ({ default: m.EditorSetting })))
+  : null
 
 /** Settings keeps only keys, language, outbound switches, the browser extension and Google Drive (plan §1; decision F: no runtime controls). */
 export function SettingsView({ onReplayFirstRun }: { onReplayFirstRun: () => void }) {
@@ -95,6 +100,8 @@ function PersonSettings({ onReplayFirstRun }: { onReplayFirstRun: () => void }) 
       </section>
 
       <SandboxSettings />
+
+      {EditorSetting && <Suspense fallback={null}><EditorSetting /></Suspense>}
 
       <button type="button" className="sn-set-link" onClick={onReplayFirstRun}>{t('settings.replay')}</button>
     </div>

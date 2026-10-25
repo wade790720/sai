@@ -7,6 +7,7 @@ import type { ServerResponse } from 'node:http'
 import net from 'node:net'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { docsWatchPlugin } from './src/features/dev-docs/docsWatch.ts'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const REPO_ROOT = path.resolve(__dirname, '..')
@@ -287,11 +288,27 @@ function saiAutoStartPlugin(policy: Autostart): Plugin {
   }
 }
 
-export default defineConfig(({ mode }) => {
+/** DEV-DOCS-PORTAL-001: the docs watcher's rebuild (the same script `predev` runs). */
+function rebuildDocsBundle(): Promise<void> {
+  return new Promise((resolve, reject) => {
+    const child = spawn('python', ['scripts/build_docs_bundle.py'], { cwd: REPO_ROOT, stdio: 'ignore', windowsHide: true })
+    child.on('error', reject)
+    child.on('exit', (code) => (code === 0 ? resolve() : reject(new Error(`exit code ${code}`))))
+  })
+}
+
+export default defineConfig(({ command, mode }) => {
   const api = loadEnv(mode, __dirname, 'VITE_').VITE_SAI_API
   const policy = autostartPolicy(process.env, api)
   return {
-    plugins: [react(), tailwindcss(), saiAutoStartPlugin(policy)],
+    plugins: [
+      react(),
+      tailwindcss(),
+      saiAutoStartPlugin(policy),
+      docsWatchPlugin({ docsDir: path.join(REPO_ROOT, 'docs'), enabled: policy.mode !== 'off', rebuild: rebuildDocsBundle }),
+    ],
+    // DEV-DOCS-PORTAL-001: "open in editor" needs this checkout's path; a build never gets it.
+    define: command === 'serve' ? { __SAI_REPO_ROOT__: JSON.stringify(REPO_ROOT.replace(/\\/g, '/')) } : {},
     server: {
       port: 5173,
       // RUNTIME-RESTORE-001: the runtime's CORS allows only :5173. Falling back

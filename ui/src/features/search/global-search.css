@@ -92,6 +92,15 @@
   outline-offset: -2px;
 }
 
+/* A docs row's source file (dev build only). */
+.sai-search__source {
+  margin-left: auto;
+  flex-shrink: 0;
+  color: var(--sai-muted);
+  font-family: var(--sai-mono);
+  font-size: 11px;
+}
+
 .sai-search__group {
   display: block;
   padding: 12px 10px 4px;

@@ -3,6 +3,7 @@ import { useOutletContext } from 'react-router-dom'
 import type { DocsBundle } from '../types'
 import { StatusBadge } from '../components/StatusBadge'
 import { useTranslation } from 'react-i18next'
+import { useDocsSourceActions } from '../docsLinks'
 
 type Decision = {
   id: string
@@ -30,6 +31,9 @@ export function DecisionsView() {
   const [selected, setSelected] = useReadingChoice('decision', list[0]?.id ?? '')
 
   const decision = list.find((d) => d.id === selected)
+  // Dev portal only: open DECISIONS.json at the selected ADR.
+  const sourceActions = useDocsSourceActions()
+  const adrLine = bundle.sources?.['docs/source/DECISIONS.json']?.headings.find((h) => h.title === decision?.id)?.line
 
   return (
     <div className="docs-view">
@@ -53,6 +57,7 @@ export function DecisionsView() {
               <>
                 <h3>
                   {decision.id} · {decision.title}
+                  {sourceActions && adrLine ? sourceActions({ source_path: 'docs/source/DECISIONS.json', line: adrLine }) : null}
                 </h3>
                 <StatusBadge status={decision.status} />
                 {decision.context && (

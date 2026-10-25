@@ -45,9 +45,12 @@ export function SystemHUD({
           <Link to="/settings" className="sai-hud__docs" title="AI 引擎">
             Engines
           </Link>
-          <Link to="/docs" className="sai-hud__docs" title={t('nav.docsTitle')}>
-            {t('nav.docs')}
-          </Link>
+          {/* The /docs portal exists in a dev build only (DEV-DOCS-PORTAL-001). */}
+          {import.meta.env.DEV && (
+            <Link to="/docs" className="sai-hud__docs" title={t('nav.docsTitle')}>
+              {t('nav.docs')}
+            </Link>
+          )}
           <Link to="/map" className="sai-hud__docs" title={t('nav.zoomTitle')}>
             {t('nav.zoom')}
           </Link>

@@ -74,6 +74,8 @@ export interface DocsBundle {
   content: Record<string, string>
   handbook?: HandbookBundle
   diagrams: Record<string, unknown>
+  /** DEV-DOCS-PORTAL-001: where each canonical file and its sections start (repo-relative). */
+  sources?: Record<string, SourceRef & { headings: { title: string; line: number }[] }>
   packages: {
     python: {
       name: string
@@ -95,6 +97,12 @@ export interface DocsBundle {
   }
 }
 
+/** A repo-relative file and a 1-based line in it. */
+export interface SourceRef {
+  source_path: string
+  line: number
+}
+
 export interface HandbookBundle {
   title?: string | null
   locale?: string | null
@@ -113,6 +121,9 @@ export interface HandbookBundle {
       section_id?: string
       body: string
       missing?: boolean
+      source_path?: string
+      line?: number
+      headings?: { title: string; level: number; line: number }[]
     }
   >
 }

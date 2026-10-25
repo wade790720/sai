@@ -92,6 +92,117 @@ def validate_handbook() -> list[str]:
     return errors
 
 
+ROADMAP_STATUSES = {"shipped", "in_progress", "planned", "future"}
+ROADMAP_ACCEPTANCE = {"owner_pending"}
+ROADMAP_MATURITY = {"prototype"}
+# "OWNER ACCEPTANCE PENDING" / "OWNER ACCEPTANCE WITH REAL DATA PENDING": built, not accepted, so not shipped.
+OWNER_PENDING = re.compile(r"owner acceptance[^;]*pending")
+
+
+def capability_keys(state: dict) -> set[str]:
+    """CURRENT_STATE's capability keys, as ROADMAP state_keys write them (DEV-DOCS-PORTAL-001):
+    systems.<key>, universes.<key>, and every other top-level object that carries a status."""
+    keys = {f"systems.{k}" for k in (state.get("systems") or {})}
+    keys |= {f"universes.{k}" for k in (state.get("universes") or {})}
+    keys |= {
+        k for k, v in state.items()
+        if k not in ("systems", "universes") and isinstance(v, dict) and isinstance(v.get("status"), str)
+    }
+    return keys
+
+
+def state_status(state: dict, key: str) -> str | None:
+    """The CURRENT_STATE status a state_key points to, lower-cased; None when the key does not resolve."""
+    head, _, rest = key.partition(".")
+    entry = (state.get(head) or {}).get(rest) if head in ("systems", "universes") and rest else state.get(key)
+    if isinstance(entry, str):
+        return entry.lower()
+    if isinstance(entry, dict) and isinstance(entry.get("status"), str):
+        return entry["status"].lower()
+    return None
+
+
+def validate_roadmap(roadmap: object, state: object) -> list[str]:
+    """ROADMAP v2: a layered capability map whose nodes point into CURRENT_STATE."""
+    if not isinstance(roadmap, dict):
+        return ["ROADMAP.yaml root must be object"]
+    errors: list[str] = []
+    layers = roadmap.get("layers")
+    nodes = roadmap.get("nodes")
+    if not isinstance(layers, list) or not layers:
+        errors.append("ROADMAP.yaml: missing layers (ROADMAP v2)")
+        layers = []
+    if not isinstance(nodes, list) or not nodes:
+        return errors + ["ROADMAP.yaml: missing nodes (ROADMAP v2)"]
+    layer_ids = [str(layer.get("id")) for layer in layers if isinstance(layer, dict) and layer.get("id")]
+    if len(layer_ids) != len(set(layer_ids)):
+        errors.append("ROADMAP.yaml: duplicate layer ids")
+    node_ids = [str(n.get("id")) for n in nodes if isinstance(n, dict) and n.get("id")]
+    if len(node_ids) != len(set(node_ids)):
+        errors.append("ROADMAP.yaml: duplicate node ids")
+    state = state if isinstance(state, dict) else {}
+    referenced: set[str] = set()
+    for node in nodes:
+        if not isinstance(node, dict) or not node.get("id"):
+            errors.append("ROADMAP.yaml: node missing id")
+            continue
+        nid = node["id"]
+        for key in ("title", "layer", "status"):
+            if not node.get(key):
+                errors.append(f"ROADMAP.yaml node '{nid}': missing '{key}'")
+        if node.get("layer") and node["layer"] not in layer_ids:
+            errors.append(f"ROADMAP.yaml node '{nid}': unknown layer '{node['layer']}'")
+        status = node.get("status")
+        if status and status not in ROADMAP_STATUSES:
+            errors.append(f"ROADMAP.yaml node '{nid}': unknown status '{status}'")
+        depends = node.get("depends_on") or []
+        if not isinstance(depends, list):
+            errors.append(f"ROADMAP.yaml node '{nid}': depends_on must be a list")
+            depends = []
+        for dep in depends:
+            if dep not in node_ids:
+                errors.append(f"ROADMAP.yaml node '{nid}': depends_on '{dep}' is not a node")
+        acceptance = node.get("acceptance")
+        if acceptance is not None and acceptance not in ROADMAP_ACCEPTANCE:
+            errors.append(f"ROADMAP.yaml node '{nid}': unknown acceptance '{acceptance}'")
+        maturity = node.get("maturity")
+        if maturity is not None and maturity not in ROADMAP_MATURITY:
+            errors.append(f"ROADMAP.yaml node '{nid}': unknown maturity '{maturity}'")
+        for ticket in node.get("tickets") or []:
+            if not (isinstance(ticket, str) or (isinstance(ticket, dict) and isinstance(ticket.get("id"), str))):
+                errors.append(f"ROADMAP.yaml node '{nid}': a ticket is an id or {{id, url}}")
+        raw_keys = node.get("state_key")
+        keys = [] if raw_keys is None else raw_keys if isinstance(raw_keys, list) else [raw_keys]
+        for key in map(str, keys):
+            current = state_status(state, key)
+            if current is None:
+                errors.append(f"ROADMAP.yaml node '{nid}': state_key '{key}' is not in CURRENT_STATE.json")
+                continue
+            if key in referenced:
+                errors.append(f"ROADMAP.yaml node '{nid}': state_key '{key}' is already on another node")
+            referenced.add(key)
+            # Mapping rule 2: the map never claims more than CURRENT_STATE records.
+            if status == "shipped" and (current.startswith(("partial", "planned")) or OWNER_PENDING.search(current)):
+                errors.append(f"ROADMAP.yaml node '{nid}': shipped, but CURRENT_STATE {key} is '{current.split(';')[0]}'")
+            elif status == "shipped" and current.startswith("implemented") and "owner" not in current:
+                errors.append(f"ROADMAP.yaml node '{nid}': shipped, but CURRENT_STATE {key} records no Owner acceptance")
+    exempt = roadmap.get("exempt_keys") or {}
+    if not isinstance(exempt, dict):
+        errors.append("ROADMAP.yaml: exempt_keys must map each key to a one-line reason")
+        exempt = {}
+    for key, reason in exempt.items():
+        if not isinstance(reason, str) or not reason.strip():
+            errors.append(f"ROADMAP.yaml: exempt key '{key}' needs a reason")
+        if key not in capability_keys(state):
+            errors.append(f"ROADMAP.yaml: exempt key '{key}' is not in CURRENT_STATE.json")
+        if key in referenced:
+            errors.append(f"ROADMAP.yaml: exempt key '{key}' is also on a node")
+    # Mapping rule 1: every capability CURRENT_STATE records is on the map, unless it is exempt.
+    for key in sorted(capability_keys(state) - referenced - set(exempt)):
+        errors.append(f"ROADMAP.yaml: CURRENT_STATE key '{key}' has no node (state_key) and is not exempt")
+    return errors
+
+
 def validate_scenes() -> list[str]:
     """Validate docs/source/scenes/*.yaml — the hierarchical semantic-zoom scene graph."""
     errors: list[str] = []
@@ -319,6 +430,14 @@ def main() -> int:
                         errors.append(f"{extra} root must be object")
             except Exception as exc:  # noqa: BLE001
                 errors.append(f"{extra} parse error: {exc}")
+
+    roadmap_path = SOURCE / "ROADMAP.yaml"
+    if roadmap_path.exists():
+        try:
+            roadmap = yaml.safe_load(roadmap_path.read_text(encoding="utf-8"))
+            errors.extend(validate_roadmap(roadmap, load_json(state_path)))
+        except Exception as exc:  # noqa: BLE001
+            errors.append(f"ROADMAP.yaml mapping check error: {exc}")
 
     errors.extend(validate_scenes())
     errors.extend(validate_handbook())
