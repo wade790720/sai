@@ -4,11 +4,15 @@ import { useNavigate } from 'react-router-dom'
 import { runtimeHighlights, runtimeKnowledgeSearch, runtimeListThreads, runtimeUniverse, type ConversationThread, type Excerpt, type KnowledgeCandidate } from '../../lib/runtimeApi'
 import { candidateLabel, candidateNames } from '../knowledge-universe/candidateReview'
 import { highlightHref, threadHref } from '../sai-home/paths'
+import { inSandbox } from '../sai-home/sandbox/mode'
 import { excerptSource, videoHref } from '../sai-home/video/model'
 import './global-search.css'
 
 type Kind = 'page' | 'conversation' | 'highlight' | 'concept' | 'claim' | 'candidate'
-type Hit = { key: string; label: string; kind: Kind; path: string }
+type Hit = { key: string; label: string; kind: Kind; path: string; source?: string; editor?: string }
+
+// DEV-DOCS-PORTAL-001: docs pages and headings join the Page group in a dev build only (a static condition).
+const loadDocsIndex = import.meta.env.DEV ? () => import('../dev-docs/docsIndex') : null
 
 const KNOWLEDGE_KINDS: Record<string, Kind> = { CONCEPT: 'concept', CLAIM: 'claim' }
 
@@ -23,6 +27,7 @@ export function GlobalSearchDialog({ onClose }: { onClose: () => void }) {
   const [threads, setThreads] = useState<ConversationThread[]>([])
   const [highlights, setHighlights] = useState<Excerpt[]>([])
   const [knowledge, setKnowledge] = useState<{ q: string; hits: Hit[] }>({ q: '', hits: [] })
+  const [docs, setDocs] = useState<{ hits: Hit[]; hint: string } | null>(null)
   const inputRef = useRef<HTMLInputElement>(null)
   const dialogRef = useRef<HTMLDivElement>(null)
 
@@ -36,6 +41,7 @@ export function GlobalSearchDialog({ onClose }: { onClose: () => void }) {
     void runtimeListThreads().then((list) => { if (mounted) setThreads(list) }).catch(() => { /* same */ })
     // shortcut: matches the newest 200 highlights in the browser; move to the runtime when people keep more.
     void runtimeHighlights({ limit: 200 }).then((list) => { if (mounted) setHighlights(list) }).catch(() => { /* same */ })
+    if (loadDocsIndex && !inSandbox()) void loadDocsIndex().then((m) => { if (mounted) setDocs({ hits: m.docsHits().map((h) => ({ ...h, kind: 'page' })), hint: m.editorHint() }) })
     return () => {
       mounted = false
       previous?.focus()
@@ -103,13 +109,14 @@ export function GlobalSearchDialog({ onClose }: { onClose: () => void }) {
       })
     return [
       ...pages.filter(matches),
+      ...(docs?.hits.filter(matches).slice(0, 8) ?? []),
       ...threadHits.filter(matches).slice(0, 6),
       ...highlightHits,
       ...found.filter((hit) => hit.kind === 'concept'),
       ...found.filter((hit) => hit.kind === 'claim'),
       ...candidateHits.filter(matches).slice(0, 6),
     ]
-  }, [trimmed, candidates, threads, highlights, knowledge, i18n.language, t])
+  }, [trimmed, candidates, threads, highlights, knowledge, docs, i18n.language, t])
 
   const openHit = (hit: Hit) => {
     navigate(hit.path)
@@ -129,7 +136,10 @@ export function GlobalSearchDialog({ onClose }: { onClose: () => void }) {
       setActive((current) => Math.max(current - 1, 0))
     } else if (event.key === 'Enter' && event.target === inputRef.current && hits[activeIndex]) {
       event.preventDefault()
-      openHit(hits[activeIndex])
+      const hit = hits[activeIndex]
+      // Ctrl+Enter on a docs row opens the file at its line in the editor (dev build only).
+      if ((event.ctrlKey || event.metaKey) && hit.editor) { window.location.href = hit.editor; onClose() }
+      else openHit(hit)
     } else if (event.key === 'Tab') {
       const focusable = dialogRef.current?.querySelectorAll<HTMLElement>('input, button')
       if (focusable?.length) {
@@ -159,11 +169,12 @@ export function GlobalSearchDialog({ onClose }: { onClose: () => void }) {
               {hit.kind !== hits[index - 1]?.kind && <span className="sai-search__group" aria-hidden="true">{kindLabel(hit.kind)}</span>}
               <button type="button" className={index === activeIndex ? 'is-active' : ''} onMouseEnter={() => setActive(index)} onClick={() => openHit(hit)} aria-label={`${kindLabel(hit.kind)} · ${hit.label}`}>
                 <span>{hit.label}</span>
+                {hit.source && <code className="sai-search__source">{hit.source}</code>}
               </button>
             </li>
           )) : <li className="sai-search__empty">{t('search.empty')}</li>}
         </ul>
-        <p className="sai-search__footer">↑ ↓ {t('search.choose')} · Enter {t('search.open')} · Esc {t('actions.close')}</p>
+        <p className="sai-search__footer">↑ ↓ {t('search.choose')} · Enter {t('search.open')}{docs && <> · Ctrl+Enter {docs.hint}</>} · Esc {t('actions.close')}</p>
       </div>
     </div>
   )
