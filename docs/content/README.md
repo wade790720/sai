@@ -8,4 +8,4 @@ Human-facing Living Documentation portal: open the Sai UI → `/docs` → **手�
 
 Legacy Markdown (migrated): `docs/legacy/`.
 
-The short legacy blurb in this folder (`philosophy.md`) remains as a thin pointer; prefer the handbook for onboarding.
+For what Sai is and why it exists, read [Sai 是什麼？](../handbook/00-start-here/what-is-sai.md).

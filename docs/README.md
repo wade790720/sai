@@ -36,7 +36,6 @@
 
 ## 想看架構與邊界
 
-- [系統架構](./handbook/03-architecture/system-overview.md)
 - [資料邊界](./handbook/03-architecture/data-boundaries.md)
 - [信任與歷史完整性](./handbook/03-architecture/trust-integrity.md)
 - [Legacy 提醒](./handbook/03-architecture/legacy.md)

@@ -68,12 +68,6 @@ sections:
   - id: architecture
     title: 架構
     pages:
-      - id: system-overview
-        title: 系統架構
-        path: 03-architecture/system-overview.md
-      - id: runtime-flow
-        title: Runtime 請求流
-        path: 03-architecture/runtime-flow.md
       - id: data-boundaries
         title: 資料邊界
         path: 03-architecture/data-boundaries.md

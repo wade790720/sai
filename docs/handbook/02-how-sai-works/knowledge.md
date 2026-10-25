@@ -1,35 +1,12 @@
+最後對照程式碼：2026-10-25，基線 8807db6
+
 # Knowledge（知識）
 
 ## 白話
 
-Knowledge 是你交給 Sai、希望它在思考時能用的**結構化資訊**。
+Knowledge 是你交給 Sai、並且明確啟用的資料。它不是聊天紀錄，也不是 Runtime History。
 
-它不是聊天紀錄，也不是 Runtime History。
-
-## 漸進認識物件（不要一次吞完）
-
-常見類型（Knowledge Data Model）：
-
-- **Source** — 原始來源（檔案、網頁、筆記…）  
-- **Evidence** — 可指向來源的證據片段  
-- **Claim** — 主張  
-- **Concept / Principle** — 概念與原則  
-- 另有 Case、Context、Belief、Pattern、Hypothesis、Relation 等更豐富關係  
-
-入門先記這條鏈：
-
-```mermaid
-flowchart TD
-  S[Source] --> E[Evidence]
-  E --> C[Claim]
-  C --> Concept[Concept / Principle]
-```
-
-**問題這張圖回答：** 知識從「原料」到「可推理單元」大概怎麼變厚？
-
-實際圖會更密；細節見 K-001 與 Knowledge Lens。
-
-## STAGING → 啟用
+## 從匯入到使用
 
 ```mermaid
 flowchart LR
@@ -40,12 +17,39 @@ flowchart LR
   WS --> Ret[請求時檢索]
 ```
 
-**STAGING 不是自動可信的正式知識。** 必須明確提升後，才應被當成 Workspace Knowledge 使用。
+1. 匯入的資料先進 STAGING。STAGING 不會長出任何東西。
+2. 你啟用後，資料才變成 Workspace Knowledge（ADR-028）。
+3. 每輪對話用詞彙比對檢索，不用 embeddings（SPEC `workspace_knowledge_retrieval`）。
 
-狀態：K-003A staging **VERIFIED**；語意抽取 K-003B 多為 **PLANNED**；MVP 檢索路徑見 CURRENT_STATE。
+## 成長治理（SPEC `knowledge_growth`）
+
+- 模型只提議，不寫入。只有 CognitivePlane 能寫。
+- 新物件都是 Candidate。只有你能確認或拒絕。
+- 一般對話預設不長出 Knowledge。`growth.conversation` 預設是 false（ADR-064）。
+- `growth.conversation` 關閉時，成長只來自你啟用的資料。你的劃線（Excerpt）不是證據，也不是成長材料。
+- Candidate 在提示裡有自己的區塊，不混進 Workspace Knowledge。
+
+## 跨語言查詢改寫（ADR-071）
+
+中文問題可能找不到英文資料。這時 Sai 可以改寫查詢一次：
+
+- 只在第一次檢索是空的時候才改寫。
+- 問題的文字系統要和資料標題不同，例如中文對英文。
+- 模型只看到問題本身，最多回 8 個詞。
+- 改寫的詞不存檔，不進提示，也不是證據。
+- 第二次找到的資料只能用來發現，不能當成長材料。
+- 只允許本機模型時，不做改寫。
+
+## 先答再關聯（ADR-076）
+
+- 每輪先分成 PERSONAL 或 WORLD。
+- WORLD 問題不帶 Workspace Knowledge，也不做查詢改寫。
+- 回答後，Librarian 從最多 8 筆目錄裡挑出最多 4 筆，放在「跟你有關」。
+- WORLD 回答下方有「跟我有關嗎」按鈕，按了才判斷。
 
 ## 技術細節
 
-- 套件：`sai/knowledge/`
-- 檢索：Workspace Knowledge store + 詞彙重疊（非 embeddings 主路徑）
-- 範圍：`KnowledgeBundle.scope`（workspace / knowledge_pack / staging）
+- 檢索：`sai/runtime/knowledge_retriever.py`，不呼叫模型。
+- 改寫：`sai/runtime/query_rewrite.py`，由 `ContextAssembler` 呼叫。
+- 成長：`sai/runtime/growth_service.py`、`sai/cognition/growth_engine.py`。
+- 範圍：`KnowledgeBundle.scope` 是 workspace、knowledge_pack 或 staging（ADR-022）。

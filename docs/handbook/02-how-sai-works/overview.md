@@ -1,55 +1,29 @@
+最後對照程式碼：2026-10-25，基線 8807db6
+
 # 運作總覽
 
-**狀態標籤：** 概念層（LEVEL 1）+ 實作對照（LEVEL 2）
+Sai 的能力分成七層。前六層是能力，第七層是介面。分層來源是 `docs/source/ROADMAP.yaml` v2（ADR-078）。
 
-## LEVEL 1 — 新手視圖
+| 層 | 做什麼 | 本手冊的頁面 |
+|----|--------|--------------|
+| 入口與感知 intake | 對話、附件、Read-Now、連接器 | — |
+| 對話與推理 reasoning | 分類問題、組裝情境、選模型 | [認知迴圈](./cognitive-loop.md)、[Model Router](./model-router.md) |
+| 知識與治理 knowledge | 匯入、檢索、成長、引用 | [Knowledge](./knowledge.md) |
+| 自我與記憶 self | Personal Context、自我文件、每日 | [Personal Context](./personal-context.md) |
+| 成長與行動 growth | Outcome、CASE/PATTERN、提案 | [Memory / Learning](./memory-learning.md)、[Self Review](./self-review.md) |
+| 平台 platform | 事件、完整性、Workspace 邊界 | [資料邊界](../03-architecture/data-boundaries.md) |
+| 介面 surface | V4 殼 `/next`、地圖、設定、文件入口 | [Legacy 路徑](../03-architecture/legacy.md) |
 
-一次「請 Sai 幫忙」大致經過：
+## 一次對話經過哪裡
 
-1. **Personal Context** — 你是誰、在乎什麼（明確說過的優先）  
-2. **Workspace Knowledge** — 你給過、並啟用的資料  
-3. **Learned Experience** — 過去可信的 CASE / PATTERN（候選證據，不是絕對真理）  
-4. **Sai Core** — 組裝提示、呼叫模型、發出事件  
-5. **Model Router** — 選 Provider（例如 Qwen）  
-6. **回應** — 回到你  
-7. **Outcome** — 事後這次好不好  
-8. **Runtime History** — 這次實際發生過的事  
-9. **Self Review / Proposal** — 可選的自我檢視與改進提案  
+1. 你在 V4 首頁（`/next`）送出一句話。
+2. 本機 runtime 收到 `POST /v1/chat`，交給 `SaiCore.handle`。
+3. `ContextAssembler` 先把問題分成 PERSONAL 或 WORLD（ADR-076）。
+4. PERSONAL 問題帶入你的資料。WORLD 問題只帶語言偏好與啟用的技能。
+5. `ModelRouter` 選供應商與模型（ADR-077）。
+6. 每一步都發出 Runtime History 事件（ADR-024）。回答回到你。
+7. 你可以標記回答有用或沒用。這會記成 Outcome。
 
-```mermaid
-flowchart LR
-  PC[Personal Context] --> Core[Sai Core]
-  KN[Knowledge] --> Core
-  LE[Learned Experience] --> Core
-  Core --> MR[ModelRouter]
-  MR --> Out[回應]
-  Out --> OC[Outcome]
-  OC --> Mem[Memory]
-  Core --> Hist[Runtime History]
-  Hist --> Review[Self Review]
-  Review --> Prop[Proposal]
-```
+## 地圖與狀態
 
-**問題這張圖回答：** 幫我回答的當下，Sai 大概看了哪些東西？
-
-## LEVEL 2 — 技術對照（精簡）
-
-| 概念 | 目的 | 持久化（典型） | 範圍 | 狀態 |
-|------|------|----------------|------|------|
-| SaiIdentity | Sai 是誰 | 設定 / identity | 系統 | VERIFIED（單例） |
-| ConversationSession | 短期對話 | 記憶體（有界） | 行程 | VERIFIED |
-| Personal Context | 個人情境 | JSONL store | Workspace | VERIFIED |
-| Workspace Knowledge | 啟用後知識 | Knowledge bundles | Workspace / staging | PARTIAL→MVP 檢索 VERIFIED |
-| Runtime History | 執行事件 | `data/events/runtime/` | run | VERIFIED |
-| Outcome | 結果 | `data/outcomes/` | Workspace | VERIFIED |
-| MemoryRecord | 經驗 | `data/memory/records/` | Workspace | VERIFIED |
-| Self Review | 檢視 | review store | Workspace | VERIFIED |
-| Adjustment Proposal | 提案 | `data/proposals/` | Workspace | VERIFIED |
-| Proposal Executor | 自動套用 | — | — | **NOT_IMPLEMENTED** |
-
-程式入口多在 `sai/runtime/`（`core.py`、`personal_context.py`、`learning.py`、`self_review.py`、`proposal.py`…）。
-
-## 深入
-
-- [認知迴圈](./cognitive-loop.md)
-- [資料邊界](../03-architecture/data-boundaries.md)
+每一層的節點與狀態，看開發版文件入口的 Roadmap 地圖（`docs/source/ROADMAP.yaml`）。實作真相只看 `docs/source/CURRENT_STATE.json`。地圖不是實作證明（ADR-078）。
