@@ -1,5 +1,0 @@
-AssertionError [ERR_ASSERTION]: Forbidden Owner/cloud request attempted
-
-72 !== 0
-
-    at C:\Users\Wade_TPE\Documents\Sai\docs\reports\sai-ux-round2-20261013\qa-002.cjs:194:9

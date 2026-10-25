@@ -1,3 +1,5 @@
+> 完整證據封存於 `C:\Users\Wade_TPE\Desktop\sai 資料集\reports-evidence-archive\sai-ux-round2-20261013\`
+
 # WORLD-UI-002 browser verification
 
 Engineering browser gate passed for the stated prototype scope. Keep the task in Review; this is not Chief Architect review, Owner acceptance, a physical-phone pass, or FINAL PASS.

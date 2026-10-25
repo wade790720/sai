@@ -1,5 +1,0 @@
-
-> sai-ui@0.1.0 check:relationship-explorer
-> node scripts/check-relationship-explorer.mjs
-
-Relationship Explorer: 105 checks PASS (pure adapter; explicit MOCK fixtures; seed read-only; no runtime/model calls).

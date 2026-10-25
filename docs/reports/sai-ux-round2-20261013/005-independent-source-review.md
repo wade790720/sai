@@ -1,3 +1,5 @@
+> 完整證據封存於 `C:\Users\Wade_TPE\Desktop\sai 資料集\reports-evidence-archive\sai-ux-round2-20261013\`
+
 # SAI-UX-005 independent source review
 
 Date: 2026-10-13, Asia/Taipei. Review role: independent engineering peer review. **Not Chief Architect acceptance, Owner acceptance, or FINAL PASS.**

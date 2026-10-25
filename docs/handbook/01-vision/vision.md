@@ -14,6 +14,10 @@ Sai 要成為**可信的策略夥伴**（trusted strategic companion）：
 - 從結果學習  
 - 模型可換、連續性仍在  
 
+MVP 要證明一條安全的個人認知迴圈：
+
+Know me → Use knowledge → Help me → Remember → Learn → Improve → Review → Propose → **Wait for approval**
+
 隱喻：像一個**與你共同成長的活體生態系 / 個人世界**——這是概念隱喻，**不是**「產品必須做成生態缸 UI」的規格。
 
 ## 當前（已落地的大致形狀）

@@ -16,8 +16,7 @@
 
 1. [Sai 是什麼？](./handbook/00-start-here/what-is-sai.md)
 2. [為什麼需要 Sai？](./handbook/00-start-here/why-sai-exists.md)
-3. [MVP 五分鐘導覽](./handbook/00-start-here/mvp-in-5-minutes.md)
-4. [詞彙表](./handbook/00-start-here/glossary.md)
+3. [詞彙表](./handbook/00-start-here/glossary.md)
 
 ## 想看願景
 
@@ -42,17 +41,15 @@
 - [信任與歷史完整性](./handbook/03-architecture/trust-integrity.md)
 - [Legacy 提醒](./handbook/03-architecture/legacy.md)
 
-## 目前 MVP
+## 目前狀態
 
-- [範圍](./handbook/04-mvp/scope.md)
-- [現況摘要](./handbook/04-mvp/current-status.md)（細節以 `/docs/state` 為準）
-- [端到端流程](./handbook/04-mvp/e2e-flow.md)
+- MVP 的認知迴圈：[願景總覽](./handbook/01-vision/vision.md)
+- 現況以 `/docs/state`（`docs/source/CURRENT_STATE.json`）為準
 
 ## 開發者
 
 - [上手](./handbook/05-developer/getting-started.md)
 - [倉庫地圖](./handbook/05-developer/repository-map.md)
-- [關鍵決策](./handbook/05-developer/key-decisions.md)
 - [如何改文件](./handbook/05-developer/working-with-docs.md)
 
 ---

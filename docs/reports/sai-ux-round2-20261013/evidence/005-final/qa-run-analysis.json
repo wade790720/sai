@@ -1,6 +1,0 @@
-{
-  "second_frozen_batch": "196 assertions, 192 passed, four deep-source exit visibility failures; raw qa-results.json retained",
-  "repaired_paths_verified": "Visible 370px/300px graph, two actual SVG relation paths, node and edge keyboard Enter, read-only Delete refusal, dataset-switch focus, candidate exclusion, source/claim/evidence/alias/route and Home/Map/Docs/Inspector regressions passed across four contexts.",
-  "remaining_actual_defect": "Escape from a deeply scrolled source reader restored focus to the original Concept reading entry but preventScroll left it offscreen. Observed y positions: desktop zh -356.39; desktop en -373.80; mobile zh -765.30; mobile en -883.30. A mounted-ref scroll-nearest repair was requested, followed by a targeted four-context exit check.",
-  "read_only": "Zero Runtime writes, Owner/model requests and page exceptions; all attempted external font/AdGuard resources blocked."
-}

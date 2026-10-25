@@ -1,3 +1,5 @@
+> 完整證據封存於 `C:\Users\Wade_TPE\Desktop\sai 資料集\reports-evidence-archive\sai-ux007-008-20261013\`
+
 # SAI-UX-007 design adherence
 
 Independent documenter inspection: 2026-10-13. **Adheres to the bounded existing-world direction.** This records the implemented Docs surface and its evidence limits; it does not establish a new global design system or grant Owner Product PASS, Chief Architect FINAL PASS, deployment approval or Done.

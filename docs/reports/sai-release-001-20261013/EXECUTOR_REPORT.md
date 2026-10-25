@@ -1,3 +1,5 @@
+> 完整證據封存於 `C:\Users\Wade_TPE\Desktop\sai 資料集\reports-evidence-archive\sai-release-001-20261013\`
+
 # SAI-RELEASE-001 Executor Report — BLOCKED / PARTIAL
 
 Owner approved all accepted UI for safe main integration. Integration stopped before any commit, merge or push because the mandatory independent Docs gate found B-DOCS-001. No UI scope was expanded and no repair was silently included.
@@ -10,7 +12,7 @@ Selected34UI source files include all007/008 and later rail/language/Docs-alignm
 
 ## Blocking evidence / smallest remediation
 
-Open what-is-sai article and follow original link `[why-sai-exists](./why-sai-exists.md)` at canonical `docs/handbook/00-start-here/what-is-sai.md:66`. Browser lands `/docs/handbook/why-sai-exists.md` and shows unavailable document. Real article route is `/docs/handbook/why-sai-exists`. Fresh Edge reproduced in desktop1440/mobile390 × zh-TW/en. The problem is inherited from main but explicitly within the final reading-link gate.
+Open what-is-sai article and follow the original link `why-sai-exists` (target `./why-sai-exists.md`; the page is [docs/handbook/00-start-here/why-sai-exists.md](../../handbook/00-start-here/why-sai-exists.md)) at canonical `docs/handbook/00-start-here/what-is-sai.md:66`. Browser lands `/docs/handbook/why-sai-exists.md` and shows unavailable document. Real article route is `/docs/handbook/why-sai-exists`. Fresh Edge reproduced in desktop1440/mobile390 × zh-TW/en. The problem is inherited from main but explicitly within the final reading-link gate.
 
 Minimal UI-only remediation: resolve relative Markdown anchors against active page source path, map through existing Handbook metadata to stable page IDs, preserve hashes and external targets, retain canonical prose byte-for-byte. Then independently verify sibling/parent/hash/external links, refresh and Back. No fix was made after the user-required STOP.
 

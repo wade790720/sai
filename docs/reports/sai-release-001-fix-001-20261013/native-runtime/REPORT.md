@@ -1,3 +1,5 @@
+> 完整證據封存於 `C:\Users\Wade_TPE\Desktop\sai 資料集\reports-evidence-archive\sai-release-001-fix-001-20261013\`
+
 # Native Runtime gate — PASS 21/21
 
 SAI-UX-008-VERIFY-001 / SAI-RELEASE-001-FIX-001. Actual native Edge browser (Playwright channel msedge), real browser HTTP to guarded isolated Python Runtime8799, release Vite bound exclusively::1:5173. Native localhost browser status was checked before Settings actions and identified isolated8799. Backend CORS remained unchanged. Model routing was development MOCK only, scratch config had no paid providers, credential environment variables were removed. No chat, provider check, key write or research run was performed.

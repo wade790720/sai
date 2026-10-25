@@ -1,3 +1,5 @@
+> 完整證據封存於 `C:\Users\Wade_TPE\Desktop\sai 資料集\reports-evidence-archive\sai-ux-round2-20261013\`
+
 # SAI-UX-005 Browser QA — final disposition
 
 Internal engineering gate passed after repairs. Review remains pending Chief Architect/Owner; this is not FINAL PASS.

@@ -16,7 +16,6 @@ _vlc_spec = importlib.util.spec_from_file_location("verify_log_corrections", ROO
 log_corrections = importlib.util.module_from_spec(_vlc_spec)
 _vlc_spec.loader.exec_module(log_corrections)
 SOURCE = ROOT / "docs" / "source"
-SCHEMAS = ROOT / "docs" / "schemas"
 DIAGRAMS = ROOT / "docs" / "diagrams"
 SCENES = ROOT / "docs" / "source" / "scenes"
 

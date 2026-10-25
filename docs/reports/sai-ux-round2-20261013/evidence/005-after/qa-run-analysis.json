@@ -1,8 +1,0 @@
-{
-  "first_frozen_batch": "172 assertions, 164 passed, eight failures; raw qa-results.json retained",
-  "actual_keyboard_defect": "Controlled ReactFlow nodes did not process keyboard selection changes. Four nonselected-node Enter checks failed. Pointer selection worked because the UI had explicit pointer callbacks. Repaired with selection-only node and edge change handlers; no add/remove/position/edit callbacks alter records.",
-  "actual_visual_defect": "Actual screenshots showed a collapsed graph surface despite three DOM nodes. ReactFlow inline height 100% had no definite parent height. Repaired with a 370px desktop/300px mobile viewport wrapper and actual visible SVG/geometry tests. DOM presence alone was inadequate evidence.",
-  "harness_scoping_false_positives": "Four candidate-boundary assertions counted a raw issue-inspection link labelled explorer-concept. The candidate was correctly absent from the adopted list and graph. The repaired assertion scopes to explorer-list and independently checks graph absence plus the boundary message.",
-  "additional_focus_repair": "Dataset-switch route remount now restores the native dataset selector focus. Final bounded source batch tested this behavior.",
-  "read_only": "No Runtime write, Owner 8787 request, model-provider request, or page exception occurred. External fonts/AdGuard resources were blocked separately."
-}

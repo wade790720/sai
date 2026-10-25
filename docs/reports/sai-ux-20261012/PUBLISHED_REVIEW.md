@@ -1,3 +1,5 @@
+> 完整證據封存於 `C:\Users\Wade_TPE\Desktop\sai 資料集\reports-evidence-archive\sai-ux-20261012\`
+
 # Sai Core + Contextual HUD — initial published revision
 
 Owner accepted the current UI and explicitly authorized an initial commit/push on 2026-10-13. This revision covers SAI-UX-001 → 002 → 003 only. Independent Chief Architect review remains pending; the tickets remain Review, not Done or FINAL PASS.
@@ -11,8 +13,8 @@ This Git snapshot contains code, the sprint's canonical documentation changes, r
 - [001 Executor Report](001-executor-report.md) and [selected design contract](design-contract.md). [Static A/B comparison](design-comparison.html) uses the same existing Core screenshot and clearly labelled illustrative scenes.
 - [002 Executor Report](002-executor-report.md).
 - [003 Executor Report](003-executor-report.md) and [technical source report](003-technical-source-report.md).
-- [003 browser results](evidence/003-browser-evidence-summary.json): 518 grouped checks passed; actual Groq run's10 event IDs match durable Runtime records.
-- [Final failure-seam regression](evidence/ux-publish-error-seam/error-seam-results.json): 9 desktop/mobile checks passed. A terminal failure arriving before HTTP settlement remains failure, not Understanding or Sending; Core Canvas identity stays intact.
+- 003 browser results（已封存：reports-evidence-archive/sai-ux-20261012/evidence/003-browser-evidence-summary.json）: 518 grouped checks passed; actual Groq run's10 event IDs match durable Runtime records.
+- Final failure-seam regression（已封存：reports-evidence-archive/sai-ux-20261012/evidence/ux-publish-error-seam/error-seam-results.json）: 9 desktop/mobile checks passed. A terminal failure arriving before HTTP settlement remains failure, not Understanding or Sending; Core Canvas identity stays intact.
 - 162 HUD source assertions and 25 presence/phase cases passed; TypeScript and production build passed. Existing unrelated lint/large-chunk warnings are retained.
 - Mobile verification is browser emulation/synthesized touch. Screen-reader audio and physical handset tests are not claimed. Runtime lifecycle/failover fixtures are labelled MOCK; three actual synthetic Groq calls were used, no Qwen call.
 
@@ -28,20 +30,20 @@ Desktop zh-TW, actual saved Groq run:
 
 ![Default factual HUD](evidence/ux003-live/desktop-zh-TW-hud-default.png)
 
-![Readable expanded timeline](evidence/ux003-live/desktop-zh-TW-hud-expanded.png)
+Readable expanded timeline（已封存：reports-evidence-archive/sai-ux-20261012/evidence/ux003-live/desktop-zh-TW-hud-expanded.png）
 
 Mobile English, the same actual saved run:
 
-![Mobile default HUD](evidence/ux003-live/mobile-en-hud-default.png)
+Mobile default HUD（已封存：reports-evidence-archive/sai-ux-20261012/evidence/ux003-live/mobile-en-hud-default.png）
 
-![Mobile expanded HUD](evidence/ux003-live/mobile-en-hud-expanded.png)
+Mobile expanded HUD（已封存：reports-evidence-archive/sai-ux-20261012/evidence/ux003-live/mobile-en-hud-expanded.png）
 
-The ux003-live folder also contains bilingual desktop/mobile model-attempt details, recorded replay and optional desktop diagnostics with their JSON provenance. The ux002-final idle images provide the new input area in both languages and viewports. Before screenshots and the A/B Core reference remain labelled baseline/static evidence.
+The archived ux003-live folder also contains bilingual desktop/mobile model-attempt details, recorded replay and optional desktop diagnostics with their JSON provenance. The ux002-final idle images provide the new input area in both languages and viewports. Before screenshots and the A/B Core reference remain labelled baseline/static evidence.
 
 ## Verified recordings
 
-- [002 actual two-turn interaction, 30.16s](evidence/002-live-interaction.webm)
-- [003 actual interaction, 20.76s](evidence/003-live-interaction.webm)
-- [003 saved-run HUD disclosure/replay, 6.96s](evidence/003-hud-review-interaction.webm)
+- 002 actual two-turn interaction, 30.16s（已封存：reports-evidence-archive/sai-ux-20261012/evidence/002-live-interaction.webm）
+- 003 actual interaction, 20.76s（已封存：reports-evidence-archive/sai-ux-20261012/evidence/003-live-interaction.webm）
+- 003 saved-run HUD disclosure/replay, 6.96s（已封存：reports-evidence-archive/sai-ux-20261012/evidence/003-hud-review-interaction.webm）
 
 These are the three named verified clips. Other raw recordings remain local. All model prompts were synthetic acceptance text. No real-data reset, Owner :8787 operation, new integration or later UX ticket was performed.

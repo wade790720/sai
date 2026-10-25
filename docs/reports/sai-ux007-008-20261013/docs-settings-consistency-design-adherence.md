@@ -1,3 +1,5 @@
+> 完整證據封存於 `C:\Users\Wade_TPE\Desktop\sai 資料集\reports-evidence-archive\sai-ux007-008-20261013\`
+
 # Docs and Settings consistency design adherence
 
 Independent documentation pass, 2026-10-13. **The six-file correction extends the incumbent Home/006 world through shared geometry and semantic colors.** This is a bounded response to Docs/Settings inconsistency and graph presentation, not a new product capability or replacement visual system. Keep Review; no Owner Product PASS, Chief Architect FINAL PASS or Done is granted.

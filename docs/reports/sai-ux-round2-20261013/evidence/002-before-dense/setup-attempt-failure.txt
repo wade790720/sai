@@ -1,2 +1,0 @@
-page.waitForFunction: Timeout 30000ms exceeded.
-    at C:\Users\Wade_TPE\Documents\Sai\docs\reports\sai-ux-round2-20261013\capture-002-before.cjs:27:29

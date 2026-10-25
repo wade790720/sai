@@ -312,6 +312,4 @@ Perception、Decision Orchestrator、Knowledge Observatory UI、Sai Core Runtime
 - [信念與動機](./beliefs.md)
 - [產品原則](./product-principles.md)
 - [未來：Cognitive Economy](./future-cognitive-economy.md)
-- [目前 MVP 範圍](../04-mvp/scope.md)
-- [已知限制](../04-mvp/known-limitations.md)
 - 機器真相：`docs/source/SPEC.yaml`、`docs/source/CURRENT_STATE.json`、`docs/source/DECISIONS.json`

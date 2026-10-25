@@ -95,3 +95,11 @@ data/attachments/**
 # Research runs (sai/runtime/research.py): each run's request, thread id,
 # sources and claims — real personal conversation content. Never committed.
 data/research/*
+
+# Report evidence (DOCS-PRUNE-001): screenshots, recordings, JSON and QA scripts live in
+# side-session-notes or the evidence archive, not in git. Reports keep their .md and link out.
+# A key screenshot that a report must keep needs `git add -f`.
+docs/reports/**/evidence/
+docs/reports/*/**
+!docs/reports/*/**/
+!docs/reports/*/**/*.md

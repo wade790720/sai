@@ -64,4 +64,4 @@ SPEC 明確列出 Sai **不是**：chatbot、llm-wrapper、dashboard、single-ag
 ## 下一步
 
 - 為什麼需要它？→ [why-sai-exists](./why-sai-exists.md)
-- 現在 MVP 能做什麼？→ [mvp-in-5-minutes](./mvp-in-5-minutes.md)
+- MVP 要證明什麼？→ [vision](../01-vision/vision.md)

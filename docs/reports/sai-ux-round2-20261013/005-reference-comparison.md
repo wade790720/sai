@@ -1,3 +1,5 @@
+> 完整證據封存於 `C:\Users\Wade_TPE\Desktop\sai 資料集\reports-evidence-archive\sai-ux-round2-20261013\`
+
 # SAI-UX-005 — Knowledge Relationship Explorer references
 
 Assessed: 2026-10-13, Asia/Taipei. Scope: primary-source research and frontend design comparison. No reference project was installed, executed, integrated, or asked to process Sai data. This report is not canonical implementation state.

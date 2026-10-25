@@ -1,3 +1,5 @@
+> 完整證據封存於 `C:\Users\Wade_TPE\Desktop\sai 資料集\reports-evidence-archive\sai-ux007-008-20261013\`
+
 # Route frame design adherence
 
 Independent documentation recheck, 2026-10-13. **The scoped cascade repair preserves the incumbent Home/006 frame.** This addresses the user-reported navigation regression and its bounded language-control follow-up. It creates no new visual world or capability and grants no Owner Product PASS, Chief Architect FINAL PASS or Done. Keep Review.

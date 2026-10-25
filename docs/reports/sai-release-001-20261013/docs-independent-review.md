@@ -1,3 +1,5 @@
+> 完整證據封存於 `C:\Users\Wade_TPE\Desktop\sai 資料集\reports-evidence-archive\sai-release-001-20261013\`
+
 # SAI-UX-008-VERIFY-001 — fresh independent Docs gate
 
 Verdict: **BLOCKED** for SAI-RELEASE-001. This is an independent documentation reviewer result, not Chief Architect FINALPASS. Owner's approved Docs/Settings presentation is accepted; no waiting-Owner rescore is implied.
@@ -9,7 +11,7 @@ The release selection-manifest identifies published source HEAD `9dd0e8ea14a981f
 Fresh actual Microsoft Edge at `http://127.0.0.1:5175` reproduced the same failure in English and zh-TW, desktop1440×844 and mobile390×844. Runtime APIs were explicitly intercepted MOCK; no Owner runtime or real provider was accessed.
 
 1. Open `/docs` and activate its primary Handbook entry.
-2. In original `docs/handbook/00-start-here/what-is-sai.md:66`, activate `[why-sai-exists](./why-sai-exists.md)`.
+2. In original `docs/handbook/00-start-here/what-is-sai.md:66`, activate the link `why-sai-exists` (target `./why-sai-exists.md`; the page is [docs/handbook/00-start-here/why-sai-exists.md](../../handbook/00-start-here/why-sai-exists.md)).
 3. Browser reaches `http://127.0.0.1:5175/docs/handbook/why-sai-exists.md`.
 4. Article displays “This document is unavailable. Choose an existing chapter from the contents.” (localized equivalent in zh-TW). The existing article is `/docs/handbook/why-sai-exists`.
 

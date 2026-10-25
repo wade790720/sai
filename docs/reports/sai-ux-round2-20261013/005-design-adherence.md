@@ -1,3 +1,5 @@
+> 完整證據封存於 `C:\Users\Wade_TPE\Desktop\sai 資料集\reports-evidence-archive\sai-ux-round2-20261013\`
+
 # SAI-UX-005 design adherence
 
 2026-10-13. Source-based documentation for the ordinary Knowledge workspace extension, including WORLD-UI-002's selected-record disclosure. This report records adherence and differences; it does not establish a new design system, certify production Knowledge capability, or confer Chief Architect review, Owner acceptance, Done, or FINAL PASS.

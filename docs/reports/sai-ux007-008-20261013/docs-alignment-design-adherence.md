@@ -1,3 +1,5 @@
+> 完整證據封存於 `C:\Users\Wade_TPE\Desktop\sai 資料集\reports-evidence-archive\sai-ux007-008-20261013\`
+
 # Docs alignment design adherence
 
 Independent documenter recheck, 2026-10-13. **The two-file cleanup follows the existing Docs/Home/006 design direction.** It removes duplicate navigation context and an unintended nested inset. This is a requested presentation bug fix, not a new capability, status redesign or visual world. Review remains; this document grants no Owner Product PASS, Chief Architect FINAL PASS or Done.
