@@ -169,6 +169,9 @@ def control_view(router: Any) -> dict[str, Any]:
                     baseline_at=qcfg.get("baseline_at"),
                     expiration=qcfg.get("expiration"),
                 )
+                # MODEL-CHAIN-001: "EXPIRED" / "NEARLY_USED" / None, the same test routing uses.
+                tracked_models[str(qm)]["window"] = qcfg.get("window")
+                tracked_models[str(qm)]["quota_state"] = router.quota_state(name, str(qm))
         tracked = tracked_models.get(model_s)
         cards.append(
             {

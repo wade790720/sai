@@ -208,6 +208,80 @@ def test_10_no_fallback_does_not_switch_models():
     assert r.providers["qwen"].calls == ["qwen-a"] and res.metadata["attempts"][0]["outcome"] == "SKIPPED_COOLDOWN"
 
 
+def test_10_no_fallback_calls_the_first_model_even_near_its_baseline():
+    r = router()
+    r.settings.update_quota("qwen", "qwen-a", total=1000, baseline_used=990)
+    res = ask(r, allow_fallback=False)
+    assert r.providers["qwen"].calls == ["qwen-a"] and res.status == "ok"
+
+
+# ---------------------------------------------------------------- 6-7: SAI_TRACKED baseline
+
+
+def _card(r: ModelRouter) -> dict[str, Any]:
+    from sai.models.provider_keys import control_view
+
+    return next(c for c in control_view(r)["providers"] if c["id"] == "qwen")
+
+
+def test_6_a_model_at_95_percent_of_its_baseline_is_skipped_before_a_call():
+    r = router()
+    r.settings.update_quota("qwen", "qwen-a", total=1000, baseline_used=940)
+    assert r.quota_state("qwen", "qwen-a") is None
+    ask(r)  # qwen-a answers: 10 more tokens, 950 of 1000
+    assert r.quota_state("qwen", "qwen-a") == "NEARLY_USED"
+    r.providers["qwen"].calls.clear()
+    res = ask(r)
+    assert r.providers["qwen"].calls == ["qwen-b"] and res.model == "qwen-b"
+    assert res.metadata["attempts"][0] == {"provider": "qwen", "model": "qwen-a", "outcome": "SKIPPED_QUOTA",
+                                           "error_code": "QUOTA_EXHAUSTED", "quota_state": "NEARLY_USED"}
+    assert res.metadata["model_switches"][0]["reason"] == "QUOTA_NEARLY_USED"
+    assert _card(r)["usage_tracked_models"]["qwen-a"]["quota_state"] == "NEARLY_USED"
+
+
+def test_6_an_expired_baseline_is_skipped_too():
+    from datetime import date, timedelta
+
+    r = router()
+    r.settings.update_quota("qwen", "qwen-a", total=1000, baseline_used=0, expiration=date.today().isoformat())
+    r.settings.update_quota("qwen", "qwen-b", total=1000, baseline_used=0,
+                            expiration=(date.today() + timedelta(days=1)).isoformat())
+    assert (r.quota_state("qwen", "qwen-a"), r.quota_state("qwen", "qwen-b")) == ("EXPIRED", None)
+    res = ask(r)
+    assert r.providers["qwen"].calls == ["qwen-b"]
+    assert res.metadata["model_switches"][0]["reason"] == "QUOTA_EXPIRED"
+    assert _card(r)["usage_tracked_models"]["qwen-a"]["quota_state"] == "EXPIRED"
+
+
+def test_6_a_provider_without_a_chain_still_calls_its_only_model():
+    r = router(chain={})
+    r.settings.update_quota("qwen", "qwen-a", total=1000, baseline_used=1000)
+    res = ask(r)
+    assert r.providers["qwen"].calls == ["qwen-a"] and res.model == "qwen-a"
+
+
+def test_7_allocation_quota_cools_down_until_its_end_date():
+    from datetime import datetime
+
+    now = [1_000_000.0]
+    r = router({"qwen": {"qwen-a": "QUOTA_EXHAUSTED", "qwen-b": "QUOTA_EXHAUSTED"}}, clock=lambda: now[0])
+    r.settings.update_quota("qwen", "qwen-a", total=1_000_000, baseline_used=0, expiration="2099-12-14",
+                            window="allocation")
+    assert r.settings.get_quota("qwen", "qwen-a")["window"] == "allocation"
+    ask(r)
+    assert r.health.get("qwen", "qwen-a").cooldown_until == datetime(2099, 12, 14).timestamp()
+    assert r.health.get("qwen", "qwen-b").cooldown_until == now[0] + 30 * 60  # no baseline: the old 30 minutes
+    r.health.clear("qwen", "qwen-a")  # Recheck / a settings change still lifts it
+    assert r.health.cooling("qwen", "qwen-a") is None
+
+
+def test_7_window_accepts_only_allocation():
+    import pytest
+
+    with pytest.raises(ValueError):
+        ProviderSettingsStore().update_quota("qwen", "qwen-a", total=1, baseline_used=0, window="monthly")
+
+
 def test_an_explicit_model_is_one_model():
     r = router({"qwen": {"qwen-b": "QUOTA_EXHAUSTED"}})
     res = ask(r, provider="qwen", model="qwen-b")

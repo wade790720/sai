@@ -40,6 +40,9 @@ def _now_iso() -> str:
     return datetime.now(timezone.utc).isoformat(timespec="seconds")
 
 
+# MODEL-CHAIN-001: a one-time free allocation (not a monthly window).
+QUOTA_WINDOW_ALLOCATION = "allocation"
+
 # ADR-073 / ADR-074: each Reflex switch is off unless the person turns it on.
 REFLEX_SWITCHES = ("jev_shadow", "jev_domain_shadow", "domain_names")
 
@@ -187,9 +190,14 @@ class ProviderSettingsStore:
         baseline_used: int,
         label: str = "免費額度",
         expiration: Optional[str] = None,
+        window: Optional[str] = None,
         clear: bool = False,
     ) -> Optional[dict[str, Any]]:
-        """Set or clear SAI_TRACKED quota for one (provider, model). No secrets."""
+        """Set or clear SAI_TRACKED quota for one (provider, model). No secrets.
+
+        MODEL-CHAIN-001: `total` is the budget in tokens and `expiration` the
+        date it ends. `window="allocation"` marks a one-time free allocation
+        (not monthly): when it runs out, the route waits until `expiration`."""
         if not MODEL_ID.match(model):
             raise ValueError("invalid model id")
         entry = self._data.setdefault(provider, {})
@@ -211,6 +219,8 @@ class ProviderSettingsStore:
         exp = (expiration or "").strip() or None
         if exp is not None and not DATE_ID.match(exp):
             raise ValueError("expiration must be YYYY-MM-DD")
+        if window not in (None, "", QUOTA_WINDOW_ALLOCATION):
+            raise ValueError(f"window must be {QUOTA_WINDOW_ALLOCATION!r}")
         record = {
             "source": "SAI_TRACKED",
             "label": (label or "免費額度").strip()[:64] or "免費額度",
@@ -218,6 +228,7 @@ class ProviderSettingsStore:
             "baseline_used": baseline_i,
             "baseline_at": _now_iso(),
             "expiration": exp,
+            **({"window": QUOTA_WINDOW_ALLOCATION} if window else {}),
         }
         quotas[model] = record
         entry["quotas"] = quotas

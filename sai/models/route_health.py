@@ -27,7 +27,8 @@ from sai.models.schema import ProviderErrorCode, error_category
 
 E = ProviderErrorCode
 
-# Seconds. Bounded everywhere: nothing here disables a route permanently.
+# Seconds. Bounded everywhere: nothing here disables a route permanently
+# (a one-time allocation waits until its own end date, MODEL-CHAIN-001).
 # An account problem will not fix itself in a minute, so those wait long
 # enough to stop costing every turn; Settings changes and Recheck clear them.
 _BLOCKING = {
@@ -156,7 +157,10 @@ class RouteHealth:
         message: Optional[str] = None,
         latency_ms: Optional[float] = None,
         retry_after_s: Optional[float] = None,
+        until: Optional[float] = None,
     ) -> None:
+        """`until` (MODEL-CHAIN-001): an end the caller knows, such as the end
+        date of a one-time free allocation. Used only when it is in the future."""
         if code == E.NOT_CONFIGURED.value:
             return  # nothing was called; the route has no health to speak of
         s = self._get(provider, model)
@@ -177,6 +181,8 @@ class RouteHealth:
         if code == E.RATE_LIMITED.value and retry_after_s is not None:
             wait = retry_after_s
         s.cooldown_until = now + wait if wait else None
+        if until is not None and until > now:
+            s.cooldown_until = until
         self._save()
 
     def cooling(self, provider: str, model: str) -> Optional[RouteState]:
