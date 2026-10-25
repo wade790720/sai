@@ -31,10 +31,12 @@ Sai 可以檢視自己最近做得怎樣，然後提出調整提案（Adjustment
 
 ```mermaid
 flowchart LR
-  Rev[Self Review] --> P[PROPOSED]
-  P --> H{你}
-  H -->|APPROVED| A[記下你的意向]
-  H -->|REJECTED| R[結束]
+  Obs[觀察 Runs / Outcomes] --> Rev[Self Review]
+  Rev --> Prop[Adjustment Proposal PROPOSED]
+  Prop --> Hum{人類}
+  Hum -->|APPROVED| Wait[等待未來 Executor]
+  Hum -->|REJECTED| Stop[結束]
+  Wait -.->|NOT IMPLEMENTED| Exe[自動套用]
 ```
 
 - 新提案一律是 PROPOSED，而且需要你批准。

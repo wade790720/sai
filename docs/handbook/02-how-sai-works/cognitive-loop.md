@@ -12,19 +12,6 @@ v0.1 的 Universe Router、Decision Orchestrator 與 Interrupt Manager 不在 ru
 
 `SaiCore.handle`（`sai/runtime/core.py`）照這個順序做：
 
-```mermaid
-flowchart LR
-  Q[你的問題] --> C{PERSONAL 或 WORLD}
-  C -->|PERSONAL| P[帶入你的資料]
-  C -->|WORLD| W[只帶語言與技能]
-  P --> R[ModelRouter]
-  W --> R
-  R --> A[回答]
-  A --> L[跟你有關]
-  A --> O[Outcome]
-  O --> M[CASE / PATTERN]
-```
-
 1. **分類**：`classify_question` 用規則表分類，不呼叫模型（ADR-076）。
 2. **組裝**：`ContextAssembler.assemble` 依類型組裝提示。
 3. **選模型**：`ModelRouter.generate_request` 依能力與隱私選路線（ADR-077）。
@@ -39,7 +26,7 @@ flowchart LR
 - Outcome 與 CASE/PATTERN：成長層。
 - 事件與完整性：平台層。
 
-每一層的詳細狀態看 [能力地圖](../03-architecture/roadmap-map.md)。
+每一層的詳細狀態看開發版文件入口的 Roadmap 地圖（`docs/source/ROADMAP.yaml`）。
 
 ## 不在迴圈裡的事
 

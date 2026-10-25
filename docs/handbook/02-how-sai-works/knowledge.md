@@ -11,10 +11,10 @@ Knowledge 是你交給 Sai、並且明確啟用的資料。它不是聊天紀錄
 ```mermaid
 flowchart LR
   In[匯入] --> ST[STAGING]
-  ST --> Act[你啟用]
-  Act --> WK[Workspace Knowledge]
-  WK --> Ret[每輪檢索]
-  WK --> G[成長出 Candidate]
+  ST --> Val[驗證]
+  Val --> Act[明確 activate / promote]
+  Act --> WS[Workspace Knowledge]
+  WS --> Ret[請求時檢索]
 ```
 
 1. 匯入的資料先進 STAGING。STAGING 不會長出任何東西。

@@ -26,4 +26,4 @@ Sai 的能力分成七層。前六層是能力，第七層是介面。分層來�
 
 ## 地圖與狀態
 
-每一層的節點與狀態，看 [能力地圖](../03-architecture/roadmap-map.md)。實作真相只看 `docs/source/CURRENT_STATE.json`。地圖不是實作證明（ADR-078）。
+每一層的節點與狀態，看開發版文件入口的 Roadmap 地圖（`docs/source/ROADMAP.yaml`）。實作真相只看 `docs/source/CURRENT_STATE.json`。地圖不是實作證明（ADR-078）。
