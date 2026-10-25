@@ -1,9 +1,9 @@
-# Sai architecture roadmap (canonical planning file), ROADMAP v2 (DEV-DOCS-PORTAL-001).
-# A layered architecture map, not a ticket list. Node status: shipped | in_progress | planned | future.
-# state_key is a dotted path into CURRENT_STATE.json (systems.<key>, universes.<key>, or a top-level key).
-# validate_docs: every CURRENT_STATE capability key has a node, and a shipped node is not partial/planned there.
-# CURRENT_STATE.json stays the implementation truth; this file never proves work is done.
-# A comment `# Qn` marks a status derived by a rule the Owner has not confirmed (see the executor report).
+# Sai capability map (canonical planning file), ROADMAP v2 (DEV-DOCS-PORTAL-001).
+# One node = one capability, not a ticket and not a work record. Node status: shipped | in_progress | planned | future.
+# shipped = accepted by the Owner or verified live; built but not yet accepted = in_progress + acceptance: owner_pending.
+# state_key: one dotted path into CURRENT_STATE.json (systems.<key> or a top-level key), or a list of them.
+# validate_docs: every CURRENT_STATE capability key not in exempt_keys maps to a node; a shipped node is never
+# partial/planned or owner-acceptance-pending in CURRENT_STATE. CURRENT_STATE.json stays the implementation truth.
 
 spec_version: "0.16"
 last_updated: "2026-10-25"
@@ -28,865 +28,519 @@ layers:
   - id: platform
     title: 平台與 SaaS
     summary: ADR-059、workspace、安裝版、SaaS 前置
+  - id: surface
+    title: 介面與體驗
+    summary: V4 殼、地圖、知識視圖、設定、文件入口
+
+# CURRENT_STATE keys that are not capabilities (work records, audits, docs content, legacy v0.1).
+exempt_keys:
+  universes.general: "v0.1 的 Universe（舊），runtime 已不使用"
+  universes.coding: "v0.1 的 Universe（舊），runtime 已不使用"
+  universes.lol: "v0.1 的 Universe（舊），runtime 已不使用"
+  universes.marketing: "v0.1 的 Universe（舊），runtime 已不使用"
+  systems.universe-activation-from-chat: "建立在 v0.1 Universe 上的啟動；Universe 已不使用"
+  systems.universe-agent-runtime-events: "建立在 v0.1 Universe 上的事件；Universe 已不使用"
+  prepr_review: "審查紀錄，不是能力"
+  r001: "研究紀錄；結果掛在 reflex 節點的 evidence"
+  v4_wave1: "工作紀錄（一批首頁修正）"
+  v4_wave2: "工作紀錄（一批首頁修正）"
+  v4_wave3: "工作紀錄（一批首頁修正）"
+  v4_wave4: "工作紀錄（三張票的合併紀錄）"
+  home_feedback: "工作紀錄（Owner 首頁回饋六項）"
+  systems.docs-handbook: "docs-*：手冊內容，不是能力"
+  systems.docs-handbook-mermaid: "docs-*：手冊內容，不是能力"
+  systems.pr5-chief-review: "審查紀錄（PR #5）"
+  systems.pr5-p1-followup: "審查後續修正紀錄（PR #5）"
+  systems.multimodal-acceptance: "驗收紀錄（RUNTIME-CHAT-003F）"
+  systems.living-004-epic: "epic 閘門紀錄；能力在 research 節點"
 
 nodes:
   # --- intake · 入口與感知
-  - id: perception
-    title: "perception"
-    layer: intake
-    status: in_progress
-    state_key: systems.perception
-  - id: conversation-transcript
-    title: "conversation-transcript"
+  - id: conversation
+    title: "對話與逐字稿"
     layer: intake
     status: shipped
-    decisions: [ADR-033]
-    state_key: systems.conversation-transcript
-  - id: conversation-session-boundary
-    title: "conversation-session-boundary"
+    decisions: [ADR-033, ADR-050]
+    state_key:
+      - systems.conversation-transcript
+      - systems.conversation-session-boundary
+      - systems.turn-durability
+  - id: attachments
+    title: "附件與圖片讀取"
     layer: intake
     status: shipped
-    state_key: systems.conversation-session-boundary
-  - id: source-envelope
-    title: "source-envelope"
-    layer: intake
-    status: shipped
-    state_key: systems.source-envelope
-  - id: notion-connector
-    title: "notion-connector"
-    layer: intake
-    status: shipped
-    state_key: systems.notion-connector
-  - id: youtube-connector
-    title: "youtube-connector"
-    layer: intake
-    status: shipped
-    state_key: systems.youtube-connector
-  - id: notebooklm-bridge
-    title: "notebooklm-bridge"
-    layer: intake
-    status: shipped
-    state_key: systems.notebooklm-bridge
-  - id: source-collection
-    title: "source-collection"
-    layer: intake
-    status: shipped
-    state_key: systems.source-collection
+    decisions: [ADR-046, ADR-047, ADR-049, ADR-048]
+    state_key:
+      - systems.attachment-intake
+      - systems.attachment-reading
+      - systems.attachment-composer
+      - systems.vision-acquisition
   - id: read-now
-    title: "read-now"
+    title: "即讀連結（Read-Now）"
     layer: intake
     status: shipped
     decisions: [ADR-044]
     state_key: systems.read-now
-  - id: http-input-bounds
-    title: "http-input-bounds"
-    layer: intake
-    status: shipped
-    state_key: systems.http-input-bounds
-  - id: attachment-intake
-    title: "attachment-intake"
-    layer: intake
-    status: shipped
-    decisions: [ADR-046]
-    state_key: systems.attachment-intake
-  - id: attachment-reading
-    title: "attachment-reading"
-    layer: intake
-    status: shipped
-    decisions: [ADR-047]
-    state_key: systems.attachment-reading
-  - id: vision-acquisition
-    title: "vision-acquisition"
-    layer: intake
-    status: shipped
-    decisions: [ADR-048]
-    state_key: systems.vision-acquisition
-  - id: attachment-composer
-    title: "attachment-composer"
-    layer: intake
-    status: shipped
-    decisions: [ADR-049]
-    state_key: systems.attachment-composer
-  - id: turn-durability
-    title: "turn-durability"
-    layer: intake
-    status: shipped
-    decisions: [ADR-050]
-    state_key: systems.turn-durability
-  - id: multimodal-acceptance
-    title: "multimodal-acceptance"
-    layer: intake
-    status: shipped
-    decisions: [ADR-049]
-    state_key: systems.multimodal-acceptance
-  - id: capture-m5
-    title: "SAI-V4-PRODUCTION-M5 (ADR-067, decisions G full version + G2)"
-    layer: intake
-    status: shipped  # Q5
-    tickets: [SAI-V4-PRODUCTION-M5]
-    decisions: [ADR-067]
-    state_key: capture_m5
-  - id: gdrive-connector
-    title: "LIVING-002B Google Drive Source Connector (ADR-072)"
+  - id: source-connectors
+    title: "外部來源連接器"
     layer: intake
     status: shipped
     tickets: [LIVING-002B]
     decisions: [ADR-072]
-    state_key: gdrive_connector
+    state_key:
+      - systems.source-envelope
+      - systems.source-collection
+      - systems.notion-connector
+      - systems.youtube-connector
+      - systems.notebooklm-bridge
+      - gdrive_connector
+  - id: capture
+    title: "擷取與瀏覽器擴充"
+    layer: intake
+    status: in_progress
+    acceptance: owner_pending
+    tickets: [SAI-V4-PRODUCTION-M5]
+    decisions: [ADR-067]
+    state_key: capture_m5
+  - id: perception
+    title: "桌面感知"
+    layer: intake
+    status: in_progress
+    state_key: systems.perception
+  - id: companion
+    title: "Companion 殼（暫停）"
+    layer: intake
+    status: future
   # --- reasoning · 對話與推理
-  - id: world-state
-    title: "world-state"
+  - id: model-router
+    title: "模型路由"
     layer: reasoning
     status: shipped
-    state_key: systems.world-state
-  - id: context-manager
-    title: "context-manager"
-    layer: reasoning
-    status: in_progress  # Q2
-    state_key: systems.context-manager
-  - id: universe-router
-    title: "universe-router"
-    layer: reasoning
-    status: shipped
-    state_key: systems.universe-router
-  - id: decision-orchestrator
-    title: "decision-orchestrator"
+    state_key:
+      - systems.model-router
+      - systems.router-health
+      - systems.provider-model-catalog
+  - id: providers
+    title: "模型供應商"
     layer: reasoning
     status: in_progress
-    state_key: systems.decision-orchestrator
-  - id: interrupt-manager
-    title: "interrupt-manager"
-    layer: reasoning
-    status: shipped
-    state_key: systems.interrupt-manager
-  - id: model-router
-    title: "model-router"
-    layer: reasoning
-    status: shipped
-    state_key: systems.model-router
-  - id: provider-anthropic
-    title: "provider-anthropic"
-    layer: reasoning
-    status: in_progress  # Q2
+    maturity: prototype
     depends_on: [model-router]
-    state_key: systems.provider-anthropic
-  - id: provider-openai
-    title: "provider-openai"
+    state_key:
+      - systems.provider-anthropic
+      - systems.provider-openai
+      - systems.provider-kimi
+      - systems.provider-qwen
+      - systems.provider-groq
+      - models
+  - id: model-chain
+    title: "供應商內模型鏈"
     layer: reasoning
-    status: in_progress  # Q2
-    depends_on: [model-router]
-    state_key: systems.provider-openai
-  - id: provider-kimi
-    title: "provider-kimi"
-    layer: reasoning
-    status: in_progress  # Q3
-    depends_on: [model-router]
-    state_key: systems.provider-kimi
-  - id: sai-core-conversation-loop
-    title: "sai-core-conversation-loop"
-    layer: reasoning
-    status: shipped
-    state_key: systems.sai-core-conversation-loop
-  - id: sai-core-runtime-state
-    title: "sai-core-runtime-state"
-    layer: reasoning
-    status: shipped
-    state_key: systems.sai-core-runtime-state
-  - id: universe-agent-runtime-events
-    title: "universe-agent-runtime-events"
-    layer: reasoning
-    status: planned  # Q4
-    state_key: systems.universe-agent-runtime-events
-  - id: universe-activation-from-chat
-    title: "universe-activation-from-chat"
-    layer: reasoning
-    status: planned  # Q4
-    state_key: systems.universe-activation-from-chat
-  - id: agent-activation-from-chat
-    title: "agent-activation-from-chat"
-    layer: reasoning
-    status: planned  # Q4
-    state_key: systems.agent-activation-from-chat
-  - id: triggered-discovery
-    title: "triggered-discovery"
-    layer: reasoning
-    status: planned
-    state_key: systems.triggered-discovery
-  - id: provider-qwen
-    title: "provider-qwen"
-    layer: reasoning
-    status: in_progress  # Q3
-    depends_on: [model-router]
-    state_key: systems.provider-qwen
-  - id: cognitive-transparency
-    title: "cognitive-transparency"
+    status: in_progress
+    acceptance: owner_pending
+    tickets: [MODEL-CHAIN-001]
+    depends_on: [model-router, providers]
+  - id: core-loop
+    title: "對話核心迴圈"
     layer: reasoning
     status: shipped
     decisions: [ADR-030]
-    state_key: systems.cognitive-transparency
-  - id: router-health
-    title: "router-health"
-    layer: reasoning
-    status: shipped
-    state_key: systems.router-health
-  - id: provider-groq
-    title: "provider-groq"
-    layer: reasoning
-    status: shipped
-    depends_on: [model-router]
-    state_key: systems.provider-groq
-  - id: provider-model-catalog
-    title: "provider-model-catalog"
-    layer: reasoning
-    status: shipped
-    state_key: systems.provider-model-catalog
-  - id: internal-label-guard
-    title: "internal-label-guard"
-    layer: reasoning
-    status: shipped
-    state_key: systems.internal-label-guard
-  - id: research-run
-    title: "research-run"
-    layer: reasoning
-    status: shipped
-    decisions: [ADR-049]
-    state_key: systems.research-run
-  - id: research-search
-    title: "research-search"
+    state_key:
+      - systems.sai-core-conversation-loop
+      - systems.sai-core-runtime-state
+      - systems.cognitive-transparency
+      - systems.internal-label-guard
+  - id: legacy-core
+    title: "v0.1 核心模組（舊）"
     layer: reasoning
     status: in_progress
-    decisions: [ADR-054, ADR-055]
-    state_key: systems.research-search
-  - id: research-evidence
-    title: "research-evidence"
-    layer: reasoning
-    status: in_progress
-    decisions: [ADR-056, ADR-057]
-    state_key: systems.research-evidence
-  - id: living-004-epic
-    title: "living-004-epic"
-    layer: reasoning
-    status: in_progress
-    decisions: [ADR-057]
-    state_key: systems.living-004-epic
-  - id: universe-general
-    title: "universe general"
-    layer: reasoning
-    status: in_progress
-    state_key: universes.general
-  - id: universe-coding
-    title: "universe coding"
-    layer: reasoning
-    status: in_progress
-    state_key: universes.coding
-  - id: universe-lol
-    title: "universe lol"
-    layer: reasoning
-    status: in_progress
-    state_key: universes.lol
-  - id: universe-marketing
-    title: "universe marketing"
-    layer: reasoning
-    status: in_progress
-    state_key: universes.marketing
-  - id: models
-    title: "models"
-    layer: reasoning
-    status: in_progress
-    state_key: models
-  - id: research-auto-c
-    title: "SAI-V4-PRODUCTION-C (ADR-066, decision C)"
-    layer: reasoning
-    status: shipped  # Q5
-    tickets: [SAI-V4-PRODUCTION-C]
-    decisions: [ADR-066, ADR-054]
-    state_key: research_auto_c
-  - id: reflex-shadow
-    title: "R-001 Reflex shadow mode (ADR-073)"
-    layer: reasoning
-    status: shipped  # Q5
-    tickets: [R-001]
-    decisions: [ADR-073]
-    state_key: reflex_shadow
-  - id: r001
-    title: "R-001 Reflex / System-1 feasibility"
-    layer: reasoning
-    status: shipped  # Q6
-    tickets: [R-001]
-    state_key: r001
-  - id: domain-reflex
-    title: "DOMAIN-REFLEX-001 Jev shadow placement + plain Domain names (ADR-074)"
-    layer: reasoning
-    status: shipped  # Q5
-    tickets: [DOMAIN-REFLEX-001]
-    decisions: [ADR-074]
-    state_key: domain_reflex
+    state_key:
+      - systems.universe-router
+      - systems.decision-orchestrator
+      - systems.interrupt-manager
+      - systems.world-state
+      - systems.context-manager
+      - systems.learning-engine
+      - systems.memory-manager
   - id: answer-then-relate
     title: "先答本質、再說關聯"
     layer: reasoning
-    status: shipped  # Q5
+    status: in_progress
+    acceptance: owner_pending
     since: "2026-10-25"
     tickets: [RUNTIME-ANSWER-THEN-RELATE-001]
-    decisions: [ADR-076]
-    depends_on: [model-router, knowledge-runtime-retrieval]
+    decisions: [ADR-076, ADR-071]
+    depends_on: [model-router, knowledge-retrieval]
     state_key: answer_then_relate
+  - id: reflex
+    title: "Reflex 影子模式（Jev）"
+    layer: reasoning
+    status: in_progress
+    acceptance: owner_pending
+    tickets: [R-001, DOMAIN-REFLEX-001]
+    decisions: [ADR-073, ADR-074]
+    evidence: ["R-001 可行性研究 Done（Owner，2026-10-24）：docs/reports/r001-reflex-results.md"]
+    state_key:
+      - reflex_shadow
+      - domain_reflex
+  - id: reflex-formal
+    title: "Reflex／Jev 正式模式"
+    layer: reasoning
+    status: future
+    depends_on: [reflex]
+  - id: research
+    title: "研究與網路搜尋"
+    layer: reasoning
+    status: in_progress
+    acceptance: owner_pending
+    tickets: [SAI-V4-PRODUCTION-C]
+    decisions: [ADR-049, ADR-054, ADR-055, ADR-057, ADR-056, ADR-057, ADR-066]
+    state_key:
+      - systems.research-run
+      - systems.research-search
+      - systems.research-evidence
+      - research_auto_c
+  - id: triggered-discovery
+    title: "觸發式發現"
+    layer: reasoning
+    status: planned
+    state_key: systems.triggered-discovery
   # --- knowledge · 知識與治理
-  - id: personal-world
-    title: "personal-world"
+  - id: knowledge-intake
+    title: "知識匯入與暫存"
     layer: knowledge
-    status: shipped
-    state_key: systems.personal-world
-  - id: personal-world-domains
-    title: "personal-world-domains"
+    status: in_progress
+    state_key:
+      - systems.knowledge-staging
+      - systems.knowledge-intake-pipeline
+      - systems.knowledge-staging-commit
+      - systems.knowledge-ingestion
+  - id: semantic-extraction
+    title: "語意抽取（K-003B）"
     layer: knowledge
-    status: shipped
-    state_key: systems.personal-world-domains
-  - id: personal-world-graph
-    title: "personal-world-graph"
-    layer: knowledge
-    status: shipped
-    decisions: [ADR-036]
-    state_key: systems.personal-world-graph
-  - id: personal-universe-review-ux
-    title: "personal-universe-review-ux"
-    layer: knowledge
-    status: shipped
-    state_key: systems.personal-universe-review-ux
-  - id: personal-world-governance-ux
-    title: "personal-world-governance-ux"
-    layer: knowledge
-    status: shipped
-    decisions: [ADR-037]
-    state_key: systems.personal-world-governance-ux
-  - id: personal-world-live-enablement
-    title: "personal-world-live-enablement"
-    layer: knowledge
-    status: shipped
-    decisions: [ADR-037]
-    state_key: systems.personal-world-live-enablement
-  - id: personal-world-reset-recovery
-    title: "personal-world-reset-recovery"
-    layer: knowledge
-    status: shipped
-    decisions: [ADR-022]
-    state_key: systems.personal-world-reset-recovery
-  - id: personal-world-cognition-pipeline
-    title: "personal-world-cognition-pipeline"
-    layer: knowledge
-    status: shipped
-    state_key: systems.personal-world-cognition-pipeline
-  - id: knowledge-staging
-    title: "knowledge-staging"
-    layer: knowledge
-    status: shipped
-    state_key: systems.knowledge-staging
-  - id: knowledge-intake-pipeline
-    title: "knowledge-intake-pipeline"
-    layer: knowledge
-    status: shipped
-    state_key: systems.knowledge-intake-pipeline
-  - id: knowledge-semantic-extraction
-    title: "knowledge-semantic-extraction"
-    layer: knowledge
-    status: planned  # Q4
+    status: planned
+    tickets: [K-003B]
     state_key: systems.knowledge-semantic-extraction
-  - id: knowledge-staging-commit
-    title: "knowledge-staging-commit"
-    layer: knowledge
-    status: shipped
-    state_key: systems.knowledge-staging-commit
-  - id: knowledge-runtime-retrieval
-    title: "knowledge-runtime-retrieval"
+  - id: knowledge-retrieval
+    title: "知識檢索"
     layer: knowledge
     status: shipped
     decisions: [ADR-061]
     state_key: systems.knowledge-runtime-retrieval
-  - id: knowledge-universe
-    title: "knowledge-universe"
+  - id: xlang-query-rewrite
+    title: "跨語言查詢改寫"
     layer: knowledge
     status: in_progress
-    state_key: systems.knowledge-universe
-  - id: knowledge-data-model
-    title: "knowledge-data-model"
-    layer: knowledge
-    status: shipped
-    state_key: systems.knowledge-data-model
-  - id: knowledge-scope-contract
-    title: "knowledge-scope-contract"
+    acceptance: owner_pending
+    tickets: [KNOWLEDGE-XLANG-QUERY-001]
+    decisions: [ADR-071]
+    depends_on: [knowledge-retrieval]
+    state_key: xlang_query_rewrite
+  - id: knowledge-model
+    title: "知識資料模型與範圍"
     layer: knowledge
     status: shipped
     decisions: [ADR-022]
-    state_key: systems.knowledge-scope-contract
-  - id: knowledge-3d-prototype
-    title: "knowledge-3d-prototype"
-    layer: knowledge
-    status: shipped
-    state_key: systems.knowledge-3d-prototype
-  - id: knowledge-lens-3d
-    title: "knowledge-lens-3d"
+    state_key:
+      - systems.knowledge-data-model
+      - systems.knowledge-scope-contract
+  - id: knowledge-universe
+    title: "知識宇宙"
     layer: knowledge
     status: in_progress
-    state_key: systems.knowledge-lens-3d
-  - id: knowledge-ingestion
-    title: "knowledge-ingestion"
-    layer: knowledge
-    status: in_progress
-    state_key: systems.knowledge-ingestion
-  - id: epistemic-engine
-    title: "epistemic-engine"
-    layer: knowledge
-    status: planned
-    state_key: systems.epistemic-engine
-  - id: prediction-ledger
-    title: "prediction-ledger"
-    layer: knowledge
-    status: planned
-    state_key: systems.prediction-ledger
-  - id: knowledge-observatory-ui
-    title: "knowledge-observatory-ui"
-    layer: knowledge
-    status: in_progress
-    state_key: systems.knowledge-observatory-ui
-  - id: personal-universe
-    title: "personal-universe"
-    layer: knowledge
-    status: shipped
-    state_key: systems.personal-universe
-  - id: cognitive-plane
-    title: "cognitive-plane"
-    layer: knowledge
-    status: shipped
-    state_key: systems.cognitive-plane
-  - id: knowledge-candidates
-    title: "knowledge-candidates"
-    layer: knowledge
-    status: shipped
-    state_key: systems.knowledge-candidates
+    state_key: systems.knowledge-universe
   - id: knowledge-growth
-    title: "knowledge-growth"
+    title: "知識成長與候選"
     layer: knowledge
     status: shipped
-    state_key: systems.knowledge-growth
-  - id: candidate-recall
-    title: "candidate-recall"
-    layer: knowledge
-    status: shipped
-    state_key: systems.candidate-recall
-  - id: personal-universe-ui
-    title: "personal-universe-ui"
-    layer: knowledge
-    status: shipped
-    state_key: systems.personal-universe-ui
-  - id: personal-world-3d-visual
-    title: "personal-world-3d-visual"
-    layer: knowledge
-    status: shipped
-    decisions: [ADR-041]
-    state_key: systems.personal-world-3d-visual
-  - id: source-grounded-admission
-    title: "source-grounded-admission"
-    layer: knowledge
-    status: shipped
-    decisions: [ADR-045]
-    state_key: systems.source-grounded-admission
-  - id: citation-scope
-    title: "citation-scope"
+    decisions: [ADR-058, ADR-045, ADR-053]
+    state_key:
+      - systems.knowledge-candidates
+      - systems.knowledge-growth
+      - systems.candidate-recall
+      - systems.cognitive-plane
+      - systems.personal-universe
+      - systems.source-grounded-admission
+      - systems.multimodal-knowledge
+  - id: citations
+    title: "引用範圍"
     layer: knowledge
     status: shipped
     decisions: [ADR-051]
     state_key: systems.citation-scope
-  - id: multimodal-knowledge
-    title: "multimodal-knowledge"
+  - id: personal-world
+    title: "個人世界形成"
     layer: knowledge
     status: shipped
-    decisions: [ADR-053]
-    state_key: systems.multimodal-knowledge
-  - id: xlang-query-rewrite
-    title: "KNOWLEDGE-XLANG-QUERY-001 search-time query rewrite (ADR-071)"
+    decisions: [ADR-018, ADR-036, ADR-037, ADR-022]
+    state_key:
+      - systems.personal-world
+      - systems.personal-world-domains
+      - systems.personal-world-graph
+      - systems.personal-world-live-enablement
+      - systems.personal-world-reset-recovery
+      - systems.personal-world-cognition-pipeline
+  - id: epistemic-engine
+    title: "認識論引擎"
     layer: knowledge
-    status: shipped  # Q5
-    tickets: [KNOWLEDGE-XLANG-QUERY-001]
-    decisions: [ADR-071]
-    state_key: xlang_query_rewrite
+    status: planned
+    state_key: systems.epistemic-engine
+  - id: prediction-ledger
+    title: "預測帳本"
+    layer: knowledge
+    status: future
+    state_key: systems.prediction-ledger
+  - id: knowledge-merge
+    title: "知識合併"
+    layer: knowledge
+    status: planned
+    tickets: [KNOWLEDGE-MERGE-001]
+    depends_on: [knowledge-growth]
   # --- self · 自我與記憶
-  - id: identity
-    title: "identity"
+  - id: personal-context
+    title: "個人脈絡與身份"
     layer: self
     status: shipped
-    state_key: systems.identity
-  - id: memory-manager
-    title: "memory-manager"
-    layer: self
-    status: in_progress
-    state_key: systems.memory-manager
-  - id: memory-record-store
-    title: "memory-record-store"
+    decisions: [ADR-063, ADR-063]
+    state_key:
+      - systems.personal-context
+      - systems.identity
+  - id: memory
+    title: "記憶紀錄"
     layer: self
     status: shipped
     state_key: systems.memory-record-store
-  - id: personal-context
-    title: "personal-context"
+  - id: conversation-memory
+    title: "持久對話記憶"
     layer: self
-    status: shipped
-    decisions: [ADR-063]
-    state_key: systems.personal-context
-  - id: sai-core-persistent-conversation-memory
-    title: "sai-core-persistent-conversation-memory"
-    layer: self
-    status: planned  # Q4
+    status: future
     state_key: systems.sai-core-persistent-conversation-memory
-  - id: disagreement-ledger
-    title: "disagreement-ledger"
+  - id: self-document
+    title: "自我文件"
     layer: self
-    status: planned
-    state_key: systems.disagreement-ledger
-  - id: self-model
-    title: "self-model"
+    status: in_progress
+    acceptance: owner_pending
+    tickets: [SELF-DOCUMENT-001]
+    depends_on: [personal-context]
+    state_key: self_document
+  - id: daily
+    title: "每日與想起"
     layer: self
-    status: planned
-    state_key: systems.self-model
-  - id: goal-model
-    title: "goal-model"
-    layer: self
-    status: planned
-    state_key: systems.goal-model
-  - id: daily-editing
-    title: "SAI-V4-PRODUCTION Daily editing (ADR-070)"
-    layer: self
-    status: shipped  # Q5
+    status: in_progress
+    acceptance: owner_pending
     tickets: [SAI-V4-PRODUCTION]
     decisions: [ADR-070]
     state_key: daily_editing
-  - id: self-document
-    title: "SELF-DOCUMENT-001 Self document 「Sai 怎麼看我」"
+  - id: self-model
+    title: "分層自我模型"
     layer: self
-    status: shipped  # Q5
-    tickets: [SELF-DOCUMENT-001]
-    state_key: self_document
-  - id: v4-wave4
-    title: "V4 wave 4: PROPOSAL-ZH-TW-001 (A), DAILY-RECALL-001 (B), TEST-DATA-CLEANUP-001 (C)"
-    layer: self
-    status: shipped  # Q5
-    tickets: [PROPOSAL-ZH-TW-001, DAILY-RECALL-001, TEST-DATA-CLEANUP-001]
-    decisions: [ADR-069]
-    state_key: v4_wave4
-  - id: l3-weekly-review
-    title: "L3 週回顧"
+    status: planned
+    state_key:
+      - systems.self-model
+      - systems.goal-model
+      - systems.disagreement-ledger
+  - id: weekly-review
+    title: "每週回顧"
     layer: self
     status: future
+    depends_on: [daily]
   # --- growth · 成長與行動
-  - id: learning-engine
-    title: "learning-engine"
-    layer: growth
-    status: in_progress
-    state_key: systems.learning-engine
-  - id: outcome-capture
-    title: "outcome-capture"
+  - id: outcome-learning
+    title: "結果與案例學習"
     layer: growth
     status: shipped
-    state_key: systems.outcome-capture
-  - id: case-learning
-    title: "case-learning"
+    state_key:
+      - systems.outcome-capture
+      - systems.case-learning
+      - systems.pattern-candidate
+      - systems.procedure-candidate
+      - systems.learned-memory-runtime
+  - id: proposals
+    title: "調整提案"
     layer: growth
     status: shipped
-    state_key: systems.case-learning
-  - id: pattern-candidate
-    title: "pattern-candidate"
-    layer: growth
-    status: shipped
-    state_key: systems.pattern-candidate
-  - id: procedure-candidate
-    title: "procedure-candidate"
-    layer: growth
-    status: shipped
-    state_key: systems.procedure-candidate
-  - id: learned-memory-runtime
-    title: "learned-memory-runtime"
-    layer: growth
-    status: shipped
-    state_key: systems.learned-memory-runtime
-  - id: self-review
-    title: "self-review"
-    layer: growth
-    status: planned  # Q4
-    state_key: systems.self-review
-  - id: adjustment-proposal
-    title: "adjustment-proposal"
-    layer: growth
-    status: shipped
+    depends_on: [outcome-learning]
     state_key: systems.adjustment-proposal
-  - id: self-adjustment
-    title: "self-adjustment"
-    layer: growth
-    status: planned  # Q4
-    state_key: systems.self-adjustment
-  - id: gamified-growth
-    title: "gamified-growth"
+  - id: self-review-loop
+    title: "自我檢視與調整執行"
     layer: growth
     status: planned
-    state_key: systems.gamified-growth
-  - id: growth-m6b
-    title: "SAI-V4-PRODUCTION-M6b (ADR-068, decisions N1, N2, N3', N4, N5)"
+    tickets: [SELF-001]
+    depends_on: [proposals]
+    state_key:
+      - systems.self-review
+      - systems.self-adjustment
+  - id: skills
+    title: "技能"
     layer: growth
-    status: shipped  # Q5
+    status: in_progress
+    acceptance: owner_pending
     tickets: [SAI-V4-PRODUCTION]
     decisions: [ADR-068]
     state_key: growth_m6b
+  - id: gamified-growth
+    title: "成長視覺化"
+    layer: growth
+    status: planned
+    state_key: systems.gamified-growth
+  - id: tool-loop
+    title: "工具執行迴圈（MVP-B，含 PermissionLayer 重寫）"
+    layer: growth
+    status: future
+    depends_on: [permissions]
+    state_key: systems.agent-activation-from-chat
+  - id: goal-recommendations
+    title: "目標導向建議（MVP-B）"
+    layer: growth
+    status: future
   # --- platform · 平台與 SaaS
-  - id: pr5-chief-review
-    title: "pr5-chief-review"
+  - id: runtime-events
+    title: "執行事件與歷史"
     layer: platform
     status: shipped
-    state_key: systems.pr5-chief-review
-  - id: event-bus
-    title: "event-bus"
+    state_key:
+      - systems.event-bus
+      - systems.runtime-event-stream
+      - systems.runtime-event-history
+      - systems.runtime-history-integrity
+      - systems.runtime-history-api
+      - systems.loop-heartbeat
+  - id: runtime-safety
+    title: "本機邊界與資料完整性"
     layer: platform
     status: shipped
-    state_key: systems.event-bus
-  - id: provider-keys-settings-ui
-    title: "provider-keys-settings-ui"
-    layer: platform
-    status: shipped
-    state_key: systems.provider-keys-settings-ui
-  - id: settings-navigation-ux
-    title: "settings-navigation-ux"
-    layer: platform
-    status: shipped
-    state_key: systems.settings-navigation-ux
-  - id: runtime-event-stream
-    title: "runtime-event-stream"
-    layer: platform
-    status: shipped
-    state_key: systems.runtime-event-stream
-  - id: runtime-event-history
-    title: "runtime-event-history"
-    layer: platform
-    status: shipped
-    state_key: systems.runtime-event-history
-  - id: runtime-history-integrity
-    title: "runtime-history-integrity"
-    layer: platform
-    status: shipped
-    state_key: systems.runtime-history-integrity
-  - id: runtime-history-api
-    title: "runtime-history-api"
-    layer: platform
-    status: shipped
-    state_key: systems.runtime-history-api
-  - id: architecture-live-visualization
-    title: "architecture-live-visualization"
-    layer: platform
-    status: planned  # Q4
-    state_key: systems.architecture-live-visualization
-  - id: sai-core-runtime-ui
-    title: "sai-core-runtime-ui"
+    decisions: [ADR-052, ADR-062, ADR-062]
+    state_key:
+      - systems.runtime-localhost-boundary
+      - systems.runtime-version-visibility
+      - systems.loopback-transport
+      - systems.http-input-bounds
+      - systems.source-location-redaction
+      - systems.jsonl-append-integrity
+      - systems.workspace-read-isolation
+  - id: permissions
+    title: "權限與 Guardian"
     layer: platform
     status: in_progress
-    state_key: systems.sai-core-runtime-ui
-  - id: sai-core-final-visual
-    title: "sai-core-final-visual"
-    layer: platform
-    status: planned  # Q4
-    state_key: systems.sai-core-final-visual
-  - id: permission-layer
-    title: "permission-layer"
+    state_key:
+      - systems.permission-layer
+      - systems.guardian-engine
+  - id: test-isolation
+    title: "測試隔離與 PR 檢查"
     layer: platform
     status: shipped
-    state_key: systems.permission-layer
-  - id: guardian-engine
-    title: "guardian-engine"
-    layer: platform
-    status: in_progress
-    state_key: systems.guardian-engine
-  - id: ui-cognitive-map
-    title: "ui-cognitive-map"
-    layer: platform
-    status: in_progress
-    state_key: systems.ui-cognitive-map
-  - id: ui-docs-portal
-    title: "ui-docs-portal"
-    layer: platform
-    status: shipped
-    state_key: systems.ui-docs-portal
-  - id: ui-semantic-zoom
-    title: "ui-semantic-zoom"
-    layer: platform
-    status: in_progress  # Q3
-    state_key: systems.ui-semantic-zoom
-  - id: continuity-docs
-    title: "continuity-docs"
-    layer: platform
-    status: shipped
-    state_key: systems.continuity-docs
-  - id: sai-kernel
-    title: "sai-kernel"
+    state_key:
+      - systems.test-isolation
+      - systems.candidate-trace-pr-checks
+  - id: kernel-workspace
+    title: "Kernel／Workspace／Pack 邊界"
     layer: platform
     status: planned
     decisions: [ADR-021]
-    state_key: systems.sai-kernel
-  - id: sai-workspace
-    title: "sai-workspace"
-    layer: platform
-    status: planned  # Q4
-    state_key: systems.sai-workspace
-  - id: knowledge-pack
-    title: "knowledge-pack"
-    layer: platform
-    status: planned  # Q4
-    state_key: systems.knowledge-pack
-  - id: sai-template
-    title: "sai-template"
-    layer: platform
-    status: planned  # Q4
-    state_key: systems.sai-template
-  - id: ui-i18n
-    title: "ui-i18n"
-    layer: platform
-    status: shipped
-    state_key: systems.ui-i18n
-  - id: runtime-localhost-boundary
-    title: "runtime-localhost-boundary"
-    layer: platform
-    status: shipped
-    state_key: systems.runtime-localhost-boundary
-  - id: runtime-version-visibility
-    title: "runtime-version-visibility"
-    layer: platform
-    status: shipped
-    state_key: systems.runtime-version-visibility
-  - id: docs-handbook
-    title: "docs-handbook"
-    layer: platform
-    status: shipped
-    state_key: systems.docs-handbook
-  - id: docs-handbook-mermaid
-    title: "docs-handbook-mermaid"
-    layer: platform
-    status: shipped
-    state_key: systems.docs-handbook-mermaid
-  - id: cognitive-home-seam
-    title: "cognitive-home-seam"
-    layer: platform
-    status: shipped
-    state_key: systems.cognitive-home-seam
-  - id: provider-control-center
-    title: "provider-control-center"
-    layer: platform
-    status: shipped
-    state_key: systems.provider-control-center
-  - id: live-board
-    title: "live-board"
-    layer: platform
-    status: shipped
-    decisions: [ADR-042]
-    state_key: systems.live-board
-  - id: loop-heartbeat
-    title: "loop-heartbeat"
-    layer: platform
-    status: shipped
-    state_key: systems.loop-heartbeat
-  - id: runtime-circuit
-    title: "runtime-circuit"
-    layer: platform
-    status: shipped
-    decisions: [ADR-043]
-    state_key: systems.runtime-circuit
-  - id: source-location-redaction
-    title: "source-location-redaction"
-    layer: platform
-    status: shipped
-    state_key: systems.source-location-redaction
-  - id: test-isolation
-    title: "test-isolation"
-    layer: platform
-    status: shipped
-    state_key: systems.test-isolation
-  - id: candidate-trace-pr-checks
-    title: "candidate-trace-pr-checks"
-    layer: platform
-    status: shipped
-    state_key: systems.candidate-trace-pr-checks
-  - id: loopback-transport
-    title: "loopback-transport"
-    layer: platform
-    status: shipped
-    decisions: [ADR-052]
-    state_key: systems.loopback-transport
-  - id: pr5-p1-followup
-    title: "pr5-p1-followup"
-    layer: platform
-    status: shipped
-    state_key: systems.pr5-p1-followup
-  - id: jsonl-append-integrity
-    title: "jsonl-append-integrity"
-    layer: platform
-    status: shipped
-    state_key: systems.jsonl-append-integrity
-  - id: workspace-read-isolation
-    title: "workspace-read-isolation"
-    layer: platform
-    status: shipped
-    decisions: [ADR-062]
-    state_key: systems.workspace-read-isolation
-  - id: ui
-    title: "ui"
+    state_key:
+      - systems.sai-kernel
+      - systems.sai-workspace
+      - systems.knowledge-pack
+      - systems.sai-template
+  - id: saas-prep
+    title: "SaaS 前置"
     layer: platform
     status: in_progress
-    decisions: [ADR-064, ADR-058, ADR-065]
-    state_key: ui
-  - id: sandbox-m7
-    title: "SAI-V4-PRODUCTION-M7 (ADR-069, decision O)"
+    acceptance: owner_pending
+    tickets: [SAAS-PREP-001]
+    state_key: saas_prep
+  - id: sandbox
+    title: "沙盒"
     layer: platform
-    status: shipped  # Q5
+    status: in_progress
+    acceptance: owner_pending
     tickets: [SAI-V4-PRODUCTION-M7]
     decisions: [ADR-069]
     state_key: sandbox_m7
-  - id: prepr-review
-    title: "SAI-V4-PRODUCTION pre-PR review"
-    layer: platform
-    status: in_progress  # Q7
-    tickets: [SAI-V4-PRODUCTION]
-    decisions: [ADR-064]
-    state_key: prepr_review
-  - id: v4-wave1
-    title: "V4 wave 1 home fixes: HOME-CHAT-STAY, HOME-MAP-FIT, ACTIVITY-REAL-EVENTS, DAILY-DRAFT-CLARITY; Owner feedback fixes HOME-VIEW-STRIP, HOME-ANSWER-RIGHT, HOME-COMPOSER-MULTILINE, HOME-ROOT-CLIP"
+  - id: living-docs
+    title: "活文件系統"
     layer: platform
     status: shipped
-    tickets: [HOME-CHAT-STAY, HOME-MAP-FIT, ACTIVITY-REAL-EVENTS, DAILY-DRAFT-CLARITY, HOME-VIEW-STRIP, HOME-ANSWER-RIGHT, HOME-COMPOSER-MULTILINE, HOME-ROOT-CLIP]
-    state_key: v4_wave1
-  - id: v4-wave2
-    title: "V4 wave 2: KNOWLEDGE-FILE-PICKER, VIDEO-URL-ENTRY, PROJECT-LIFECYCLE, KNOWLEDGE-NODE-EDIT (in-place rename part)"
+    state_key: systems.continuity-docs
+  - id: sqlite-switch
+    title: "ADR-059 SQLite 切換"
     layer: platform
-    status: shipped
-    tickets: [KNOWLEDGE-FILE-PICKER, VIDEO-URL-ENTRY, PROJECT-LIFECYCLE, KNOWLEDGE-NODE-EDIT]
-    state_key: v4_wave2
-  - id: v4-wave3
-    title: "V4 wave 3: RELATION-GRID-FIX, HOME-PROPOSALS-BADGE, KNOWLEDGE-NODE-EDIT (move to domain), GROWTH-ZH-TW-001 (A12)"
-    layer: platform
-    status: shipped
-    tickets: [RELATION-GRID-FIX, HOME-PROPOSALS-BADGE, KNOWLEDGE-NODE-EDIT, GROWTH-ZH-TW-001]
-    state_key: v4_wave3
-  - id: saas-prep
-    title: "SAAS-PREP-001 SaaS readiness preparation"
-    layer: platform
-    status: shipped
-    tickets: [SAAS-PREP-001]
-    state_key: saas_prep
-  - id: home-feedback
-    title: "HOME-FEEDBACK: six Owner home items (1 model dropdown, 2 info cards, 4 465px answer panel, 5 same-thread panel, 6 focus outline, 7 推測) plus the check:false model switch and the orb fixes"
-    layer: platform
-    status: shipped
-    tickets: [HOME-FEEDBACK]
-    state_key: home_feedback
+    status: future
+    decisions: [ADR-059]
   - id: installer-v1-5
-    title: "v1.5 安裝版"
+    title: "v1.5 本機安裝版（Tauri 殼＋sidecar）"
     layer: platform
     status: future
   - id: saas-alpha
-    title: "SaaS alpha"
+    title: "SaaS alpha（身份與租戶）"
     layer: platform
     status: future
     depends_on: [saas-prep]
+  # --- surface · 介面與體驗
+  - id: v4-home
+    title: "V4 首頁與殼"
+    layer: surface
+    status: in_progress
+    decisions: [ADR-043, ADR-064, ADR-058, ADR-065, ADR-065]
+    state_key:
+      - systems.cognitive-home-seam
+      - systems.sai-core-runtime-ui
+      - systems.runtime-circuit
+      - systems.sai-core-final-visual
+      - ui
+  - id: map-board
+    title: "架構地圖與電路板"
+    layer: surface
+    status: in_progress
+    maturity: prototype
+    decisions: [ADR-042]
+    state_key:
+      - systems.ui-cognitive-map
+      - systems.ui-semantic-zoom
+      - systems.live-board
+      - systems.architecture-live-visualization
+  - id: knowledge-views
+    title: "知識與個人世界視圖"
+    layer: surface
+    status: in_progress
+    decisions: [ADR-058, ADR-041, ADR-037]
+    state_key:
+      - systems.knowledge-observatory-ui
+      - systems.knowledge-lens-3d
+      - systems.knowledge-3d-prototype
+      - systems.personal-world-3d-visual
+      - systems.personal-universe-ui
+      - systems.personal-universe-review-ux
+      - systems.personal-world-governance-ux
+  - id: settings
+    title: "設定與引擎控制"
+    layer: surface
+    status: shipped
+    state_key:
+      - systems.provider-keys-settings-ui
+      - systems.settings-navigation-ux
+      - systems.provider-control-center
+  - id: i18n
+    title: "介面多語"
+    layer: surface
+    status: shipped
+    state_key: systems.ui-i18n
+  - id: docs-portal
+    title: "文件入口（/docs）"
+    layer: surface
+    status: shipped
+    state_key: systems.ui-docs-portal
+  - id: dev-docs-portal
+    title: "開發用文件入口與 Roadmap 地圖"
+    layer: surface
+    status: in_progress
+    acceptance: owner_pending
+    tickets: [{id: DEV-DOCS-PORTAL-001, url: "https://app.notion.com/p/40456cf4ab038167900ad21d1775635d"}]
+    depends_on: [docs-portal, living-docs]
+  - id: source-alias-ui
+    title: "Source 別名 UI"
+    layer: surface
+    status: planned
 
 # ROADMAP v1 (spec 0.3, 2026-09-13), kept one round; the next Living Docs pass removes it.
 legacy_batches:

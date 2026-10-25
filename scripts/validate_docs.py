@@ -93,6 +93,10 @@ def validate_handbook() -> list[str]:
 
 
 ROADMAP_STATUSES = {"shipped", "in_progress", "planned", "future"}
+ROADMAP_ACCEPTANCE = {"owner_pending"}
+ROADMAP_MATURITY = {"prototype"}
+# "OWNER ACCEPTANCE PENDING" / "OWNER ACCEPTANCE WITH REAL DATA PENDING": built, not accepted, so not shipped.
+OWNER_PENDING = re.compile(r"owner acceptance[^;]*pending")
 
 
 def capability_keys(state: dict) -> set[str]:
@@ -119,7 +123,7 @@ def state_status(state: dict, key: str) -> str | None:
 
 
 def validate_roadmap(roadmap: object, state: object) -> list[str]:
-    """ROADMAP v2: six-layer architecture map whose nodes point into CURRENT_STATE."""
+    """ROADMAP v2: a layered capability map whose nodes point into CURRENT_STATE."""
     if not isinstance(roadmap, dict):
         return ["ROADMAP.yaml root must be object"]
     errors: list[str] = []
@@ -158,20 +162,44 @@ def validate_roadmap(roadmap: object, state: object) -> list[str]:
         for dep in depends:
             if dep not in node_ids:
                 errors.append(f"ROADMAP.yaml node '{nid}': depends_on '{dep}' is not a node")
-        key = node.get("state_key")
-        if key is None:
-            continue
-        current = state_status(state, str(key))
-        if current is None:
-            errors.append(f"ROADMAP.yaml node '{nid}': state_key '{key}' is not in CURRENT_STATE.json")
-            continue
-        referenced.add(str(key))
-        # Mapping rule 2: the map never claims more than CURRENT_STATE records.
-        if status == "shipped" and current.startswith(("partial", "planned")):
-            errors.append(f"ROADMAP.yaml node '{nid}': shipped, but CURRENT_STATE {key} is '{current.split(';')[0]}'")
-    # Mapping rule 1: every capability CURRENT_STATE records is on the map.
-    for key in sorted(capability_keys(state) - referenced):
-        errors.append(f"ROADMAP.yaml: CURRENT_STATE key '{key}' has no node (state_key)")
+        acceptance = node.get("acceptance")
+        if acceptance is not None and acceptance not in ROADMAP_ACCEPTANCE:
+            errors.append(f"ROADMAP.yaml node '{nid}': unknown acceptance '{acceptance}'")
+        maturity = node.get("maturity")
+        if maturity is not None and maturity not in ROADMAP_MATURITY:
+            errors.append(f"ROADMAP.yaml node '{nid}': unknown maturity '{maturity}'")
+        for ticket in node.get("tickets") or []:
+            if not (isinstance(ticket, str) or (isinstance(ticket, dict) and isinstance(ticket.get("id"), str))):
+                errors.append(f"ROADMAP.yaml node '{nid}': a ticket is an id or {{id, url}}")
+        raw_keys = node.get("state_key")
+        keys = [] if raw_keys is None else raw_keys if isinstance(raw_keys, list) else [raw_keys]
+        for key in map(str, keys):
+            current = state_status(state, key)
+            if current is None:
+                errors.append(f"ROADMAP.yaml node '{nid}': state_key '{key}' is not in CURRENT_STATE.json")
+                continue
+            if key in referenced:
+                errors.append(f"ROADMAP.yaml node '{nid}': state_key '{key}' is already on another node")
+            referenced.add(key)
+            # Mapping rule 2: the map never claims more than CURRENT_STATE records.
+            if status == "shipped" and (current.startswith(("partial", "planned")) or OWNER_PENDING.search(current)):
+                errors.append(f"ROADMAP.yaml node '{nid}': shipped, but CURRENT_STATE {key} is '{current.split(';')[0]}'")
+            elif status == "shipped" and current.startswith("implemented") and "owner" not in current:
+                errors.append(f"ROADMAP.yaml node '{nid}': shipped, but CURRENT_STATE {key} records no Owner acceptance")
+    exempt = roadmap.get("exempt_keys") or {}
+    if not isinstance(exempt, dict):
+        errors.append("ROADMAP.yaml: exempt_keys must map each key to a one-line reason")
+        exempt = {}
+    for key, reason in exempt.items():
+        if not isinstance(reason, str) or not reason.strip():
+            errors.append(f"ROADMAP.yaml: exempt key '{key}' needs a reason")
+        if key not in capability_keys(state):
+            errors.append(f"ROADMAP.yaml: exempt key '{key}' is not in CURRENT_STATE.json")
+        if key in referenced:
+            errors.append(f"ROADMAP.yaml: exempt key '{key}' is also on a node")
+    # Mapping rule 1: every capability CURRENT_STATE records is on the map, unless it is exempt.
+    for key in sorted(capability_keys(state) - referenced - set(exempt)):
+        errors.append(f"ROADMAP.yaml: CURRENT_STATE key '{key}' has no node (state_key) and is not exempt")
     return errors
 
 

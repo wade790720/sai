@@ -49,7 +49,7 @@ def node(roadmap: dict, node_id: str) -> dict:
 
 def test_the_committed_roadmap_maps_current_state(roadmap, state):
     assert vd.validate_roadmap(roadmap, state) == []
-    assert [layer["id"] for layer in roadmap["layers"]] == ["intake", "reasoning", "knowledge", "self", "growth", "platform"]
+    assert [layer["id"] for layer in roadmap["layers"]] == ["intake", "reasoning", "knowledge", "self", "growth", "platform", "surface"]
     assert {n["status"] for n in roadmap["nodes"]} == {"shipped", "in_progress", "planned", "future"}
     assert node(roadmap, "answer-then-relate")["state_key"] == "answer_then_relate"
     assert "legacy_batches" in roadmap and "batches" not in roadmap
@@ -95,13 +95,66 @@ def test_a_state_key_that_does_not_resolve_fails(roadmap, state):
 def test_a_current_state_key_without_a_node_fails(roadmap, state):
     state["systems"]["brand-new-capability"] = {"status": "verified", "note": "added without a roadmap node"}
     assert vd.validate_roadmap(roadmap, state) == [
-        "ROADMAP.yaml: CURRENT_STATE key 'systems.brand-new-capability' has no node (state_key)"
+        "ROADMAP.yaml: CURRENT_STATE key 'systems.brand-new-capability' has no node (state_key) and is not exempt"
     ]
 
 
 def test_a_new_top_level_capability_block_without_a_node_fails(roadmap, state):
     state["dev_docs_portal"] = {"task": "DEV-DOCS-PORTAL-001", "status": "IMPLEMENTED"}
-    assert "ROADMAP.yaml: CURRENT_STATE key 'dev_docs_portal' has no node (state_key)" in vd.validate_roadmap(roadmap, state)
+    assert "ROADMAP.yaml: CURRENT_STATE key 'dev_docs_portal' has no node (state_key) and is not exempt" in vd.validate_roadmap(roadmap, state)
+
+
+# -- architect review: a node is a capability; work records are exempt by name -----------------------
+
+
+def test_the_map_is_a_capability_map_not_a_work_log(roadmap):
+    assert 40 <= len(roadmap["nodes"]) <= 70
+    exempt = roadmap["exempt_keys"]
+    for key in ("prepr_review", "r001", "v4_wave1", "v4_wave2", "v4_wave3", "v4_wave4", "systems.docs-handbook", "universes.general"):
+        assert exempt[key].strip(), key
+    assert any("r001" in e for e in node(roadmap, "reflex")["evidence"])
+
+
+def test_removing_an_exempt_key_makes_it_a_missing_node(roadmap, state):
+    del roadmap["exempt_keys"]["prepr_review"]
+    assert "ROADMAP.yaml: CURRENT_STATE key 'prepr_review' has no node (state_key) and is not exempt" in vd.validate_roadmap(roadmap, state)
+
+
+def test_an_exempt_key_needs_a_reason_and_must_exist(roadmap, state):
+    roadmap["exempt_keys"]["prepr_review"] = " "
+    roadmap["exempt_keys"]["systems.gone"] = "old"
+    errors = vd.validate_roadmap(roadmap, state)
+    assert "ROADMAP.yaml: exempt key 'prepr_review' needs a reason" in errors
+    assert "ROADMAP.yaml: exempt key 'systems.gone' is not in CURRENT_STATE.json" in errors
+
+
+def test_one_key_belongs_to_one_node(roadmap, state):
+    node(roadmap, "read-now")["state_key"] = ["systems.read-now", "systems.model-router"]
+    errors = vd.validate_roadmap(roadmap, state)
+    assert any(e.endswith("state_key 'systems.model-router' is already on another node") for e in errors), errors
+
+
+def test_built_but_not_accepted_is_never_shipped(roadmap, state):
+    """Q5: IMPLEMENTED + ENGINEERING VERIFIED without the Owner's acceptance stays in_progress."""
+    assert node(roadmap, "answer-then-relate")["status"] == "in_progress"
+    assert node(roadmap, "answer-then-relate")["acceptance"] == "owner_pending"
+    node(roadmap, "answer-then-relate")["status"] = "shipped"
+    errors = vd.validate_roadmap(roadmap, state)
+    assert any(e.startswith("ROADMAP.yaml node 'answer-then-relate': shipped, but CURRENT_STATE answer_then_relate") for e in errors), errors
+    node(roadmap, "saas-prep")["status"] = "shipped"
+    assert "ROADMAP.yaml node 'saas-prep': shipped, but CURRENT_STATE saas_prep records no Owner acceptance" in vd.validate_roadmap(roadmap, state)
+
+
+def test_acceptance_maturity_and_tickets_have_fixed_shapes(roadmap, state):
+    assert node(roadmap, "dev-docs-portal")["tickets"][0]["url"].startswith("https://app.notion.com/")
+    assert node(roadmap, "providers")["maturity"] == "prototype"
+    node(roadmap, "read-now")["acceptance"] = "maybe"
+    node(roadmap, "read-now")["maturity"] = "beta"
+    node(roadmap, "read-now")["tickets"] = [{"url": "x"}]
+    errors = vd.validate_roadmap(roadmap, state)
+    assert "ROADMAP.yaml node 'read-now': unknown acceptance 'maybe'" in errors
+    assert "ROADMAP.yaml node 'read-now': unknown maturity 'beta'" in errors
+    assert "ROADMAP.yaml node 'read-now': a ticket is an id or {id, url}" in errors
 
 
 @pytest.mark.parametrize("current", ["partial", "planned", "PARTIAL; tests only"])
