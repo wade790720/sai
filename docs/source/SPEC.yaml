@@ -1,11 +1,18 @@
 system:
   name: Sai
-  version: "0.16"
+  version: "0.17"
   type: Personal Cognitive Operating System
   project_root: "C:\\Users\\Wade_TPE\\Documents\\Sai"
   status: Active
   authority: Wade + Sai Architecture Review
   change_note: >
+    0.17 (2026-10-25, MODEL-CHAIN-001 / ADR-077 and DEV-DOCS-PORTAL-001 /
+    ADR-078, architect decisions; Owner acceptance pending): a model chain
+    inside each provider, keyed by Capability, with the SAI_TRACKED
+    allocation baseline, the 95% / expiry early switch and the cooldown until
+    the end date; privacy stays at provider level (model_chain). A dev-only,
+    read-only docs portal, and ROADMAP v2 as a capability map with
+    exempt_keys and two validate rules (dev_docs_portal).
     0.16 (2026-10-25, SELF-DOCUMENT-001 / ADR-075 and
     RUNTIME-ANSWER-THEN-RELATE-001 / ADR-076, Owner-approved): the Self
     document is a projection of Personal Context with cited SelfNarratives
@@ -2722,6 +2729,7 @@ test_data_cleanup:
 model_chain:
   status: implemented
   source_task: MODEL-CHAIN-001
+  decision: ADR-077
   config: "providers.<name>.model_chain in config/models.yaml, keyed by Capability value (GENERAL, CODING, ...). Each value lists models of that provider, in order. Blank and repeated entries are dropped. A provider or capability without a chain is [model], as before. ModelRouter.model_chain(provider, capability) reads it."
   first_model: "The provider's current model (Settings > environment > config) leads the GENERAL chain. A model chosen in Settings or the environment also leads any other chain that lists it. 設為首選 and then save in Settings makes a model the first of its chain; the choice stays after a restart."
   qwen: "Only qwen has chains: model qwen3.8-max; GENERAL [qwen3.8-max, deepseek-v4-pro, glm-5.2, glm-5.1]; CODING [kimi-k2.7-code, qwen3.8-max]. qwen-plus stays in known_models only. The YAML holds model ids only; budgets and end dates are set in Settings."
@@ -2742,6 +2750,7 @@ model_chain:
 dev_docs_portal:
   status: implemented
   source_task: DEV-DOCS-PORTAL-001
+  decision: ADR-078
   dev_only: "The docs portal exists only in a dev build (import.meta.env.DEV): /next?view=docs&doc=... inside the V4 shell, the dock 文件 cell, the Ctrl+K docs rows and the Settings editor section. The old /docs routes (DocsRoutes) and every link to /docs are dev-only too, so ui.routes /docs exists only in a dev build. A production build has no docs chunk and no editor link or repo path."
   sandbox: "Never in the sandbox: the dock cell, the docs view and the Ctrl+K docs rows check inSandbox() and stay off; ?view=docs in the sandbox stays on the home view."
   next_routes: "/next/* lets the portal match its own routes; any other /next/ subpath goes back to /next."
