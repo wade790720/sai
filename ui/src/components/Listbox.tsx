@@ -56,7 +56,22 @@ export function usePopStyle(open: boolean, anchor: RefObject<HTMLElement | null>
   return style
 }
 
-/** While open: a press outside both the trigger's box and the list closes it. */
+/**
+ * A Ctrl or Meta shortcut (Ctrl+K search, Ctrl+Space hide) closes the list: else the list, on top of
+ * everything, would cover the dialog the shortcut opens. The event goes on, so the shortcut still works.
+ */
+export function closeOnShortcut(target: EventTarget, close: () => void) {
+  const onKey = (e: Event) => {
+    const k = e as KeyboardEvent
+    if (k.ctrlKey || k.metaKey) close()
+  }
+  // Capture, before a handler can stop the shortcut. An options object: Node's EventTarget (vitest) ignores a bare `true` on remove.
+  const opts = { capture: true }
+  target.addEventListener('keydown', onKey, opts)
+  return () => target.removeEventListener('keydown', onKey, opts)
+}
+
+/** While open: a press outside both the trigger's box and the list closes it, and so does a Ctrl/Meta shortcut. */
 export function useClickOutside(open: boolean, inside: RefObject<HTMLElement | null>[], close: () => void) {
   useEffect(() => {
     if (!open) return
@@ -65,7 +80,11 @@ export function useClickOutside(open: boolean, inside: RefObject<HTMLElement | n
     }
     // Capture: a React handler that stops the press (a panel, a canvas) must not keep the list open.
     document.addEventListener('mousedown', onDown, true)
-    return () => document.removeEventListener('mousedown', onDown, true)
+    const stopShortcut = closeOnShortcut(window, close)
+    return () => {
+      document.removeEventListener('mousedown', onDown, true)
+      stopShortcut()
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps -- refs and close are stable for one open
   }, [open])
 }

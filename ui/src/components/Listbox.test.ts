@@ -1,5 +1,29 @@
 import { describe, expect, it } from 'vitest'
-import { placePop } from './Listbox'
+import { closeOnShortcut, placePop } from './Listbox'
+
+describe('closeOnShortcut', () => {
+  const key = (init: Partial<KeyboardEvent>) => Object.assign(new Event('keydown', { cancelable: true }), init)
+
+  it('closes the open list on Ctrl+K and Meta+K, not on a plain arrow, and lets the event go on', () => {
+    const target = new EventTarget()
+    let closes = 0
+    let reached = 0
+    const stop = closeOnShortcut(target, () => { closes += 1 })
+    target.addEventListener('keydown', () => { reached += 1 })
+    target.dispatchEvent(key({ key: 'ArrowDown' }))
+    expect(closes).toBe(0)
+    const ctrlK = key({ key: 'k', ctrlKey: true })
+    target.dispatchEvent(ctrlK)
+    expect(closes).toBe(1)
+    expect(ctrlK.defaultPrevented).toBe(false)
+    target.dispatchEvent(key({ key: 'k', metaKey: true }))
+    expect(closes).toBe(2)
+    expect(reached).toBe(3) // the shortcut's own listener still gets every key
+    stop()
+    target.dispatchEvent(key({ key: 'k', ctrlKey: true }))
+    expect(closes).toBe(2)
+  })
+})
 
 const rect = (top: number, left: number, width = 200, height = 36) => ({ top, bottom: top + height, left, right: left + width, width })
 
