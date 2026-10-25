@@ -92,7 +92,34 @@ export function RoadmapMap({ roadmap, lines, direction: fixed, size }: { roadmap
         </div>
         {node && <NodePanel node={node} line={lines.find((l) => l.title === node.id)?.line} byId={byId} onSelect={setSelected} />}
       </div>
+      <InProgressTable nodes={roadmap.nodes.filter((n) => n.status === 'in_progress')} onSelect={setSelected} />
     </div>
+  )
+}
+
+/** What DevelopmentView's ticket list became (§3.3): the in-progress nodes, their tickets and branch. */
+function InProgressTable({ nodes, onSelect }: { nodes: RoadmapNode[]; onSelect: (id: string) => void }) {
+  const { t } = useTranslation('devDocs')
+  return (
+    <section className="rm-dev" aria-labelledby="rm-dev-title">
+      <h2 id="rm-dev-title">{t('devTable')}</h2>
+      {nodes.length === 0 ? <p className="docs-empty">{t('devEmpty')}</p> : (
+        <div className="reader-table" tabIndex={0}>
+          <table>
+            <thead><tr><th>{t('devCols.node')}</th><th>{t('devCols.tickets')}</th><th>{t('devCols.branch')}</th></tr></thead>
+            <tbody>
+              {nodes.map((n) => (
+                <tr key={n.id}>
+                  <td><button type="button" className="rm-link" onClick={() => onSelect(n.id)}>{n.title}</button></td>
+                  <td>{n.tickets?.length ? n.tickets.join(', ') : '—'}</td>
+                  <td>{n.branch ? <code>{n.branch}</code> : '—'}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </section>
   )
 }
 

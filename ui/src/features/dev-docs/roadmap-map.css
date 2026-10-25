@@ -40,6 +40,11 @@
 .rm-link { all: unset; cursor: pointer; display: inline; margin-right: 8px; color: #b9b0ff; text-decoration: underline; text-underline-offset: 3px; }
 .rm-link:focus-visible { outline: 2px solid rgba(169, 155, 255, 0.7); }
 
+.rm-dev h2 { margin: 8px 0 8px; font-size: 15px; font-weight: 500; }
+.rm-dev table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.rm-dev th, .rm-dev td { padding: 7px 10px; border-bottom: 1px solid var(--sn-line); text-align: left; vertical-align: top; }
+.rm-dev th { font-weight: 500; color: var(--sn-ink-3); }
+
 @media (max-width: 1100px) {
   .rm-body { grid-template-columns: 1fr; }
   .rm-panel { width: auto; max-height: none; }

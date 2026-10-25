@@ -68,4 +68,13 @@ describe('roadmap map (DEV-DOCS-PORTAL-001 §4 test 6)', () => {
     for (const s of ['shipped', 'in_progress', 'planned', 'future']) expect(html).toMatch(new RegExp(`rm-node is-${s}`))
     expect(html.match(/rm-layer__label/g)).toHaveLength(6)
   })
+
+  it('lists the in-progress nodes with their tickets under the map (what DevelopmentView listed)', () => {
+    const html = renderToStaticMarkup(<RoadmapMap roadmap={FIXTURE} lines={[]} direction="down" size={{ width: 1800, height: 900 }} />)
+    const table = html.slice(html.indexOf('class="rm-dev"'))
+    expect(table).toContain('模型鏈')
+    expect(table).toContain('MODEL-CHAIN-001')
+    expect(table).toContain('技能')
+    expect(table).not.toContain('Read-Now')
+  })
 })

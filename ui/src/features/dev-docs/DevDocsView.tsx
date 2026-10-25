@@ -70,6 +70,8 @@ export function DevDocsView() {
 }
 
 const VIEWS = ['architecture', 'spec', 'decisions', 'state', 'development', 'learning', 'packages'] as const
+// The docs home's architecture entry is the roadmap map; the SPEC graph and the LOG view keep their own rows.
+const VIEW_LABEL: Partial<Record<(typeof VIEWS)[number], string>> = { architecture: 'devDocs:specGraph', development: 'docs:reading.views.development' }
 
 function DevDocsLayout() {
   const { t } = useTranslation('docs')
@@ -89,6 +91,7 @@ function DevDocsLayout() {
       <nav className="sn-docs__toc" aria-label={td('toc')}>
         <p className="sn-docs__tag">{td('devOnly')}</p>
         {item('/docs', td('home'), route === '' && !system)}
+        {item('/docs/roadmap', t('nav.architecture'), route === 'roadmap')}
         <h2>{td('handbook')}</h2>
         {bundle.handbook?.sections.map((section) => (
           <section key={section.id}>
@@ -96,9 +99,8 @@ function DevDocsLayout() {
             {section.pages.map((p) => item(`/docs/handbook/${p.id}`, p.title, pageId === p.id))}
           </section>
         ))}
-        {item('/docs/roadmap', td('map'), route === 'roadmap')}
         <h2>{td('reference')}</h2>
-        {VIEWS.map((v) => item(`/docs/${v}`, t(`nav.${v}`), route === v))}
+        {VIEWS.map((v) => item(`/docs/${v}`, t(VIEW_LABEL[v] ?? `nav.${v}`), route === v))}
         {item('/docs?view=system', t('reading.fullOverview'), route === '' && system)}
       </nav>
       <main className="sn-docs__main docs-shell docs-reading" data-sai-scroll tabIndex={-1}>
