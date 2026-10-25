@@ -17,6 +17,7 @@ import { docsLocation, docsRoute, v4DocsHref } from './devDocsPaths'
 import { RoadmapMapView } from './RoadmapMapView'
 import { SourceActions } from './SourceActions'
 import './devDocsLocales'
+import '../docs/docs.css'
 import '../docs/reading.css'
 import './dev-docs.css'
 

@@ -621,3 +621,160 @@
     gap: 10px;
   }
 }
+
+/* ---------------------------------------------------------------------------
+   Shared docs classes that /map (scene-map lenses, SourceViewer, StatusBadge)
+   and the /shell HUD use. Moved here from features/docs/docs.css, which is no
+   longer global: the docs portal is dev-only (DEV-DOCS-PORTAL-001). The docs
+   portal loads docs.css after this file, so its own overrides still win there.
+   --------------------------------------------------------------------------- */
+
+.docs-kv {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.docs-kv li {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  align-items: center;
+  padding: 8px 0;
+  border-bottom: 1px solid rgba(227, 232, 235, 0.06);
+  font-size: 13px;
+}
+
+.docs-kv--tall li {
+  align-items: flex-start;
+}
+
+.docs-kv em {
+  font-style: normal;
+  color: var(--sai-muted, #8aa0a8);
+}
+
+.docs-muted {
+  color: var(--sai-muted, #8aa0a8);
+  font-size: 12px;
+}
+
+.docs-empty {
+  color: var(--sai-muted, #8aa0a8);
+  font-size: 13px;
+  padding: 24px 0;
+}
+
+.docs-badge {
+  display: inline-block;
+  font-size: 10px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  border: 1px solid;
+  border-radius: 4px;
+  padding: 1px 6px;
+  white-space: nowrap;
+}
+
+.docs-panel {
+  border: 1px solid rgba(227, 232, 235, 0.08);
+  border-radius: 10px;
+  padding: 14px 16px;
+  background: rgba(8, 11, 11, 0.55);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.docs-panel ul {
+  margin: 0;
+  padding-left: 18px;
+}
+
+.docs-source {
+  font-size: 11px;
+  overflow: auto;
+  max-height: 70vh;
+  padding: 12px;
+  border-radius: 8px;
+  background: rgba(0, 0, 0, 0.35);
+  border: 1px solid rgba(227, 232, 235, 0.08);
+}
+
+.docs-dev-split {
+  display: grid;
+  grid-template-columns: 1.1fr 0.9fr;
+  gap: 14px;
+}
+
+@media (max-width: 900px) {
+  .docs-dev-split {
+    grid-template-columns: 1fr;
+  }
+}
+
+.docs-timeline {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  max-height: 520px;
+  overflow: auto;
+}
+
+.docs-timeline button {
+  width: 100%;
+  text-align: left;
+  display: grid;
+  grid-template-columns: 110px 70px auto 1fr;
+  gap: 8px;
+  align-items: center;
+  margin-bottom: 4px;
+}
+
+.docs-timeline time {
+  font-variant-numeric: tabular-nums;
+  color: var(--sai-muted, #8aa0a8);
+}
+
+.sai-hud__docs {
+  margin-left: 8px;
+  color: var(--sai-muted, #8aa0a8);
+  text-decoration: none;
+  font-size: 11px;
+  letter-spacing: 0.06em;
+  border: 1px solid rgba(227, 232, 235, 0.12);
+  padding: 3px 8px;
+  border-radius: 6px;
+}
+
+.sai-hud__docs:hover {
+  color: var(--sai-text, #e3e8eb);
+  border-color: rgba(143, 170, 165, 0.4);
+}
+
+.docs-timeline button {
+  background: transparent;
+  border: 1px solid rgba(227, 232, 235, 0.1);
+  color: var(--sai-muted, #8aa0a8);
+  font-size: 11px;
+  padding: 5px 10px;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.docs-timeline button.is-active {
+  color: var(--sai-text, #e3e8eb);
+  border-color: rgba(143, 170, 165, 0.45);
+  background: rgba(143, 170, 165, 0.08);
+}
+
+.docs-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 1px 8px;
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  border-radius: 999px;
+  background: transparent;
+  font-size: 11px;
+  letter-spacing: 0.02em;
+}

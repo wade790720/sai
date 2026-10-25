@@ -5,6 +5,7 @@ import { SaiSurfaceShell } from '../../components/SaiSurfaceShell'
 import docsBundle from '../../generated/docs.bundle.json'
 import type { DocsBundle } from './types'
 import { useReadingContext } from './readingContext'
+import './docs.css' // not global any more: the portal is dev-only (DEV-DOCS-PORTAL-001)
 import './reading.css'
 
 export function DocsShell() {
