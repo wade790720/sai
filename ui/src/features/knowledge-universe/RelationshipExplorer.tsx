@@ -14,6 +14,7 @@ import {
 import { relationshipDemoBundle, relationshipDemoDocuments, relationshipDemoLabels } from './adapter/relationshipDemo'
 import { displayKnowledgeName } from '../../i18n/knowledgeDisplay'
 import { useViewportMode } from './useViewportMode'
+import { Select } from '../../components/Listbox'
 import './relationship-explorer.css'
 
 type Selection = { kind: 'concept' | 'relation' | 'claim' | 'evidence' | 'source'; id: string }
@@ -51,7 +52,7 @@ export function RelationshipExplorer({ payload, conceptId, initialMode = 'bundle
   conceptId: string
   initialMode?: 'bundle' | 'demo'
   onModeChange: (mode: 'bundle' | 'demo') => void
-  onDatasetReady: (select: HTMLSelectElement | null) => void
+  onDatasetReady: (select: HTMLButtonElement | null) => void
   onExit: () => void
 }) {
   const { t, i18n } = useTranslation('knowledge')
@@ -146,20 +147,20 @@ export function RelationshipExplorer({ payload, conceptId, initialMode = 'bundle
         <button type="button" className="kre-close" onClick={onExit} aria-label={t('explorer.close')}><X size={18} /><span>{t('explorer.reading')}</span></button>
       </header>
       <div className="kre-dataset" data-testid="explorer-dataset">
-        <label>{t('explorer.dataset')}<select ref={onDatasetReady} data-testid="explorer-mode" value={mode} onChange={(event) => changeMode(event.target.value as 'bundle' | 'demo')}>
-          <option value="bundle">{t('explorer.examples')}</option><option value="demo">{t('explorer.mockDemo')}</option>
-        </select></label>
+        <label>{t('explorer.dataset')}<Select triggerRef={onDatasetReady} testId="explorer-mode" label={t('explorer.dataset')} value={mode} onChange={(v) => changeMode(v as 'bundle' | 'demo')}
+          options={[{ value: 'bundle', label: t('explorer.examples') }, { value: 'demo', label: t('explorer.mockDemo') }]} /></label>
         <p><strong>{mode === 'demo' ? 'MOCK' : t('prototypeData')}</strong> {t(mode === 'demo' ? 'explorer.mockBoundary' : 'explorer.exampleBoundary')}</p>
         <p className="kre-scope">{t('explorer.scope')} <code>{bundle.scope?.id || t('explorer.unavailable')}</code> · <code>{bundle.id}</code></p>
       </div>
       <div className="kre-tools">
         <label className="kre-search">{t('explorer.search')}<input data-testid="explorer-search" type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder={t('explorer.searchPlaceholder')} /></label>
-        <label>{t('explorer.domain')}<select data-testid="explorer-domain" value={domain} onChange={(event) => setDomain(event.target.value)}><option value="">{t('explorer.allDomains')}</option>{domains.map((item) => <option key={item} value={item}>{mode === 'demo' && ['MOCK Marketing', 'MOCK Psychology'].includes(item) ? t(`explorer.demoDomains.${item === 'MOCK Marketing' ? 'marketing' : 'psychology'}`) : displayKnowledgeName(`domain.${item.toLowerCase()}`, item, t)}</option>)}</select></label>
-        <label>{t('explorer.sourceFirst')}<select data-testid="explorer-source" value={sourceId} onChange={(event) => {
-          const id = event.target.value; setSourceId(id)
+        <label>{t('explorer.domain')}<Select testId="explorer-domain" label={t('explorer.domain')} value={domain} onChange={setDomain}
+          options={[{ value: '', label: t('explorer.allDomains') }, ...domains.map((item) => ({ value: item, label: mode === 'demo' && ['MOCK Marketing', 'MOCK Psychology'].includes(item) ? t(`explorer.demoDomains.${item === 'MOCK Marketing' ? 'marketing' : 'psychology'}`) : displayKnowledgeName(`domain.${item.toLowerCase()}`, item, t) }))]} /></label>
+        <label>{t('explorer.sourceFirst')}<Select testId="explorer-source" label={t('explorer.sourceFirst')} value={sourceId} onChange={(id) => {
+          setSourceId(id)
           if (id) { select({ kind: 'source', id }); const associated = conceptsForSource(bundle, id); if (associated[0]) setFocusId(associated[0].id) }
-        }}><option value="">{t('explorer.allSources')}</option>{bundle.sources.map((source) => <option key={source.id} value={source.id}>{name(source.id)}</option>)}</select></label>
-        <label>{t('explorer.focus')}<select data-testid="explorer-focus" value={focusId} onChange={(event) => focusConcept(event.target.value)}>{bundle.concepts.map((concept) => <option key={concept.id} value={concept.id}>{name(concept.id)}</option>)}</select></label>
+        }} options={[{ value: '', label: t('explorer.allSources') }, ...bundle.sources.map((source) => ({ value: source.id, label: name(source.id) }))]} /></label>
+        <label>{t('explorer.focus')}<Select testId="explorer-focus" label={t('explorer.focus')} value={focusId} onChange={focusConcept} options={bundle.concepts.map((concept) => ({ value: concept.id, label: name(concept.id) }))} /></label>
       </div>
       {query.trim() && <div className="kre-search-results" data-testid="explorer-search-results"><span>{t('explorer.searchResults')}</span>{matches.length ? matches.map((concept) => <button key={concept.id} type="button" data-testid="explorer-search-result" data-record-id={concept.id} onClick={() => focusConcept(concept.id)}>{name(concept.id)}<Focus size={14} aria-hidden /></button>) : <p>{t('explorer.noSearchResults')}</p>}</div>}
       <div className="kre-controls">

@@ -10,6 +10,8 @@
  */
 
 import { useEffect, useId, useMemo, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
+import { useClickOutside, usePopStyle } from '../../components/Listbox'
 import type { RouteState, TrackedUsage } from '../../lib/runtimeApi'
 import { humanStatus, statusTone } from './statusLanguage'
 import { useSettingsCopy } from './settingsCopy'
@@ -50,6 +52,7 @@ export function ModelPicker({
   onChange,
   label = '模型',
   placement = 'down',
+  popWidth = 0,
   foot,
 }: {
   value: string
@@ -58,6 +61,8 @@ export function ModelPicker({
   label?: string
   /** 'up' for a picker at the bottom of the screen (Home's View strip). */
   placement?: 'down' | 'up'
+  /** The list's least width, when the trigger is narrower (Home's View strip). */
+  popWidth?: number
   /** null hides the footer; Home saves without a test, so the 測試連線 hint does not apply there. */
   foot?: string | null
 }) {
@@ -67,6 +72,9 @@ export function ModelPicker({
   const [active, setActive] = useState(0)
   const root = useRef<HTMLDivElement>(null)
   const list = useRef<HTMLDivElement>(null)
+  const pop = useRef<HTMLDivElement>(null)
+  const popStyle = usePopStyle(open, root, placement, popWidth)
+  useClickOutside(open, [root, pop], () => setOpen(false))
   const listId = useId()
   const current = models.find((m) => m.id === value)
 
@@ -85,15 +93,6 @@ export function ModelPicker({
     setActive(i >= 0 ? i : 0)
     // eslint-disable-next-line react-hooks/exhaustive-deps -- only when opening / filtering
   }, [open, query])
-
-  useEffect(() => {
-    if (!open) return
-    const onDown = (e: MouseEvent) => {
-      if (root.current && !root.current.contains(e.target as Node)) setOpen(false)
-    }
-    document.addEventListener('mousedown', onDown)
-    return () => document.removeEventListener('mousedown', onDown)
-  }, [open])
 
   useEffect(() => {
     list.current?.querySelector(`[data-index="${active}"]`)?.scrollIntoView({ block: 'nearest' })
@@ -150,8 +149,8 @@ export function ModelPicker({
         </svg>
       </button>
 
-      {open && (
-        <div className={`sai-picker__pop${placement === 'up' ? ' is-up' : ''}`}>
+      {open && createPortal(
+        <div className="sai-picker__pop is-fixed" ref={pop} style={popStyle}>
           {models.length > 8 && (
             <input
               className="sai-picker__search"
@@ -200,7 +199,8 @@ export function ModelPicker({
               {foot ?? copy("狀態來自 Sai 實際呼叫的紀錄。「尚未檢查」的模型，選取後按「測試連線」確認。")}
             </p>
           )}
-        </div>
+        </div>,
+        document.body,
       )}
     </div>
   )

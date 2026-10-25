@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react'
 import ReactMarkdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 import { motionBase } from '../../design/motion'
+import { Select } from '../../components/Listbox'
 import type { ChatMessage } from '../../types/sai'
 
 interface SaiCommandLayerProps {
@@ -164,18 +165,14 @@ export function SaiCommandLayer({
           <span>Guardian {guardianOn ? 'ON' : 'OFF'}</span>
           <label className="sai-command__provider">
             Route
-            <select
+            <Select
               value={preferredProvider}
               disabled={busy}
-              onChange={(e) => onPreferredProvider?.(e.target.value)}
-              aria-label="Preferred model provider"
-            >
-              {PROVIDER_OPTIONS.map((p) => (
-                <option key={p.id} value={p.id}>
-                  {p.label}
-                </option>
-              ))}
-            </select>
+              prefer="up"
+              onChange={(v) => onPreferredProvider?.(v)}
+              label="Preferred model provider"
+              options={PROVIDER_OPTIONS.map((p) => ({ value: p.id, label: p.label }))}
+            />
           </label>
           <span>
             {Math.round(confidence * 100)}% · {routeLabel}

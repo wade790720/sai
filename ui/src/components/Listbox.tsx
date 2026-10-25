@@ -1,0 +1,212 @@
+/**
+ * The themed dropdown. The native <select> popup is drawn by
+ * the OS and cannot follow the dark theme, so every dropdown uses this list.
+ *
+ * The open list goes to document.body with position: fixed. An ancestor with
+ * a transform, opacity or z-index makes its own stacking context, and a list
+ * inside it cannot rise above a sibling of that ancestor (the Home composer
+ * covered the View strip's model list this way). From body it is always on top.
+ */
+
+import { useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type Ref, type RefObject } from 'react'
+import { createPortal } from 'react-dom'
+import '../features/settings/model-picker.css'
+
+const GAP = 6
+const MARGIN = 8
+/** Below this much room on the preferred side, the list opens on the other side if that side has more. */
+const ROOM = 200
+
+/** Fixed position for a list under (or over) its trigger, kept inside the viewport. */
+export function placePop(r: { top: number; bottom: number; left: number; right: number; width: number }, vw: number, vh: number, prefer: 'down' | 'up', minWidth = 0): CSSProperties {
+  const below = vh - r.bottom - GAP - MARGIN
+  const above = r.top - GAP - MARGIN
+  const up = prefer === 'up' ? !(above < ROOM && below > above) : below < ROOM && above > below
+  const width = Math.min(vw - 2 * MARGIN, Math.max(r.width, minWidth))
+  // A list wider than its trigger grows toward the middle of the screen.
+  const left = r.left + r.width / 2 > vw / 2 ? r.right - width : r.left
+  return {
+    position: 'fixed',
+    left: Math.max(MARGIN, Math.min(left, vw - MARGIN - width)),
+    right: 'auto',
+    width,
+    maxHeight: Math.max(0, up ? above : below),
+    top: up ? 'auto' : r.bottom + GAP,
+    bottom: up ? vh - r.top + GAP : 'auto',
+  }
+}
+
+/** While open: the list's fixed position next to `anchor`, updated on scroll and resize. */
+export function usePopStyle(open: boolean, anchor: RefObject<HTMLElement | null>, prefer: 'down' | 'up', minWidth = 0) {
+  const [style, setStyle] = useState<CSSProperties>({ visibility: 'hidden' })
+  useLayoutEffect(() => {
+    if (!open) return
+    const update = () => {
+      const el = anchor.current
+      if (el) setStyle(placePop(el.getBoundingClientRect(), window.innerWidth, window.innerHeight, prefer, minWidth))
+    }
+    update()
+    window.addEventListener('resize', update)
+    window.addEventListener('scroll', update, true)
+    return () => {
+      window.removeEventListener('resize', update)
+      window.removeEventListener('scroll', update, true)
+    }
+  }, [open, anchor, prefer, minWidth])
+  return style
+}
+
+/**
+ * A Ctrl or Meta shortcut (Ctrl+K search, Ctrl+Space hide) closes the list: else the list, on top of
+ * everything, would cover the dialog the shortcut opens. The event goes on, so the shortcut still works.
+ */
+export function closeOnShortcut(target: EventTarget, close: () => void) {
+  const onKey = (e: Event) => {
+    const k = e as KeyboardEvent
+    if (k.ctrlKey || k.metaKey) close()
+  }
+  // Capture, before a handler can stop the shortcut. An options object: Node's EventTarget (vitest) ignores a bare `true` on remove.
+  const opts = { capture: true }
+  target.addEventListener('keydown', onKey, opts)
+  return () => target.removeEventListener('keydown', onKey, opts)
+}
+
+/** While open: a press outside both the trigger's box and the list closes it, and so does a Ctrl/Meta shortcut. */
+export function useClickOutside(open: boolean, inside: RefObject<HTMLElement | null>[], close: () => void) {
+  useEffect(() => {
+    if (!open) return
+    const onDown = (e: MouseEvent) => {
+      if (!inside.some((r) => r.current?.contains(e.target as Node))) close()
+    }
+    // Capture: a React handler that stops the press (a panel, a canvas) must not keep the list open.
+    document.addEventListener('mousedown', onDown, true)
+    const stopShortcut = closeOnShortcut(window, close)
+    return () => {
+      document.removeEventListener('mousedown', onDown, true)
+      stopShortcut()
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- refs and close are stable for one open
+  }, [open])
+}
+
+export type SelectOption = { value: string; label: string; disabled?: boolean }
+
+/** A themed replacement for a native <select>: same value, same onChange (only when the value changes). */
+export function Select({ value, options, onChange, label, disabled, className, triggerRef, testId, prefer = 'down' }: {
+  value: string
+  options: SelectOption[]
+  onChange: (value: string) => void
+  /** The accessible name (the native select's aria-label). */
+  label?: string
+  disabled?: boolean
+  /** Classes for the trigger button, for the call site's layout. */
+  className?: string
+  triggerRef?: Ref<HTMLButtonElement>
+  testId?: string
+  prefer?: 'down' | 'up'
+}) {
+  const [open, setOpen] = useState(false)
+  const [active, setActive] = useState(0)
+  const root = useRef<HTMLDivElement>(null)
+  const pop = useRef<HTMLDivElement>(null)
+  const id = useId()
+  const style = usePopStyle(open, root, prefer)
+  const close = () => setOpen(false)
+  useClickOutside(open, [root, pop], close)
+  const current = options.find((o) => o.value === value)
+
+  useEffect(() => {
+    if (open) pop.current?.querySelector(`[data-index="${active}"]`)?.scrollIntoView({ block: 'nearest' })
+  }, [active, open])
+
+  const show = () => {
+    const i = options.findIndex((o) => o.value === value)
+    setActive(i >= 0 ? i : Math.max(0, options.findIndex((o) => !o.disabled)))
+    setOpen(true)
+  }
+  const pick = (o: SelectOption) => {
+    if (o.disabled) return
+    setOpen(false)
+    if (o.value !== value) onChange(o.value)
+  }
+  /** The next enabled row from `from` in direction `step`, or `from` itself. */
+  const move = (from: number, step: number) => {
+    for (let i = from + step; i >= 0 && i < options.length; i += step) if (!options[i].disabled) return i
+    return from
+  }
+
+  const onKey = (e: React.KeyboardEvent) => {
+    if (disabled) return
+    if (!open) {
+      if (['ArrowDown', 'ArrowUp', 'Enter', ' '].includes(e.key)) {
+        e.preventDefault()
+        show()
+      }
+      return
+    }
+    const keys: Record<string, () => void> = {
+      Escape: close,
+      Tab: close,
+      ArrowDown: () => setActive((i) => move(i, 1)),
+      ArrowUp: () => setActive((i) => move(i, -1)),
+      Home: () => setActive(move(-1, 1)),
+      End: () => setActive(move(options.length, -1)),
+      Enter: () => options[active] && pick(options[active]),
+      ' ': () => options[active] && pick(options[active]),
+    }
+    if (!keys[e.key]) return
+    // Tab moves on as usual; the other keys belong to the list, not the page or panel around it.
+    if (e.key !== 'Tab') {
+      e.preventDefault()
+      e.stopPropagation()
+    }
+    keys[e.key]()
+  }
+
+  return (
+    <div className="sai-picker sai-select" ref={root} onKeyDown={onKey}>
+      <button
+        ref={triggerRef}
+        type="button"
+        role="combobox"
+        data-testid={testId}
+        className={`sai-picker__trigger${open ? ' is-open' : ''}${className ? ` ${className}` : ''}`}
+        disabled={disabled}
+        aria-haspopup="listbox"
+        aria-expanded={open}
+        aria-controls={open ? `${id}-list` : undefined}
+        aria-activedescendant={open ? `${id}-${active}` : undefined}
+        aria-label={label}
+        onClick={() => (open ? close() : show())}
+      >
+        <span className="sai-picker__id">{current?.label ?? ''}</span>
+        <svg className="sai-picker__chev" viewBox="0 0 16 16" aria-hidden>
+          <path d="M4 6l4 4 4-4" fill="none" stroke="currentColor" strokeWidth="1.5" />
+        </svg>
+      </button>
+      {open && createPortal(
+        <div className="sai-picker__pop is-fixed sai-select__pop" ref={pop} style={style}>
+          <div className="sai-picker__list" role="listbox" id={`${id}-list`} aria-label={label}>
+            {options.map((o, i) => (
+              <div
+                key={o.value}
+                id={`${id}-${i}`}
+                role="option"
+                data-index={i}
+                aria-selected={o.value === value}
+                aria-disabled={o.disabled || undefined}
+                className={`sai-picker__row${i === active ? ' is-active' : ''}${o.value === value ? ' is-selected' : ''}`}
+                onMouseEnter={() => !o.disabled && setActive(i)}
+                onMouseDown={(e) => e.preventDefault()}
+                onClick={() => pick(o)}
+              >
+                <span className="sai-picker__id">{o.label}</span>
+              </div>
+            ))}
+          </div>
+        </div>,
+        document.body,
+      )}
+    </div>
+  )
+}

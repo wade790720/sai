@@ -25,6 +25,7 @@ import {
 import type { PersonalUniverseState } from './usePersonalUniverse'
 import { domainStatusLabel, domainWhyText, placementWhyText, selfOriginLabel, selfWhyText, unassignedText } from './worldExplain'
 import { candidateLabel, candidateNames, groupReviewCandidates, type ReviewGroup } from './candidateReview'
+import { Select } from '../../components/Listbox'
 import './personal-universe.css'
 
 /**
@@ -1003,14 +1004,8 @@ function CandidateInspector({
           )}
           {attachableDomains.length > 0 && (
             <div className="sai-pu__attach">
-              <select value={attachTarget} onChange={(e) => setAttachTarget(e.target.value)} aria-label={t('worldReview.attachAria')}>
-                <option value="">{t('worldReview.attachPlaceholder')}</option>
-                {attachableDomains.map((d) => (
-                  <option key={d.id} value={d.id}>
-                    {d.label}
-                  </option>
-                ))}
-              </select>
+              <Select value={attachTarget} onChange={setAttachTarget} label={t('worldReview.attachAria')}
+                options={[{ value: '', label: t('worldReview.attachPlaceholder') }, ...attachableDomains.map((d) => ({ value: d.id, label: d.label }))]} />
               <button
                 type="button"
                 disabled={worldBusy || !attachTarget}

@@ -165,7 +165,8 @@ export function KnowledgeView({ coreState, morphFrom, onHome, onCrumbs }: {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const el = document.activeElement
-      if (e.key !== 'Escape' || inspecting || el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement || el instanceof HTMLSelectElement) return
+      // A focused dropdown (components/Listbox Select) keeps Escape for itself, as the native <select> did.
+      if (e.key !== 'Escape' || inspecting || el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement || el?.getAttribute('role') === 'combobox') return
       if (move) setMove(null)
       else if (selected) setSelected(null)
       else goUp()

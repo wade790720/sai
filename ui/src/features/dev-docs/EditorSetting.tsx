@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { Select } from '../../components/Listbox'
 import { EDITOR_SCHEMES, editorScheme, setEditorScheme } from './editor'
 import './devDocsLocales'
 
@@ -16,9 +17,7 @@ export function EditorSetting() {
           <b>{t('editor')}</b>
           <span>{t('editorHint')}</span>
         </div>
-        <select aria-label={t('editor')} value={scheme} onChange={(e) => { setEditorScheme(e.target.value); setScheme(editorScheme()) }}>
-          {EDITOR_SCHEMES.map((s) => <option key={s} value={s}>{s}</option>)}
-        </select>
+        <Select label={t('editor')} value={scheme} options={EDITOR_SCHEMES.map((s) => ({ value: s, label: s }))} onChange={(v) => { setEditorScheme(v); setScheme(editorScheme()) }} />
       </div>
     </section>
   )

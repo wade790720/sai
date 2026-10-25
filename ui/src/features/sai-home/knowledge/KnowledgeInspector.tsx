@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from 'react'
 import type { TFunction } from 'i18next'
 import { runtimeRenameDomain, runtimeReviseCandidate, type Excerpt } from '../../../lib/runtimeApi'
+import { Select } from '../../../components/Listbox'
 import { moveTargets, TYPE_ORDER, type Counts, type KnowledgeIndex } from './model'
 import { COLORS, conceptsShown, domainsShown, MORE_DOMAINS, relatedConcepts, trunc, TYPE_COLOR } from './scenes'
 
@@ -91,10 +92,8 @@ export function KnowledgeInspector({ id, ix, here, t, onClose, onReveal, onOpen,
     // The keyboard way to change a placement: the same confirm bar a drag would show.
     const targets = moveTargets(ix, id)
     if (targets.length) actions.push(
-      <select key="move" className="i-move" value="" aria-label={t('actions.moveTo')} onChange={(e) => { if (e.target.value) onMove(id, e.target.value) }}>
-        <option value="">{t('actions.moveTo')}</option>
-        {targets.map((d) => <option key={d.id} value={d.id}>{d.label}</option>)}
-      </select>,
+      <Select key="move" className="i-move" value="" label={t('actions.moveTo')} onChange={(v) => { if (v) onMove(id, v) }}
+        options={[{ value: '', label: t('actions.moveTo') }, ...targets.map((d) => ({ value: d.id, label: d.label }))]} />,
     )
     yours = ix.highlightsOf.get(id) ?? []
   } else if (ix.claim.has(id)) {

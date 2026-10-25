@@ -20,6 +20,7 @@ import { ModelPicker, describeModel } from './ModelPicker'
 import { formatTokens, humanStatus, statusTone } from './statusLanguage'
 import { CAPABILITY_LABEL, chainModelStatus, expiringSoon, localToday } from './modelChain'
 import { connectionErrorMessage } from '../../lib/runtimeConnection'
+import { Select } from '../../components/Listbox'
 
 type KeyId = 'openai' | 'anthropic' | 'kimi' | 'groq' | 'qwen'
 
@@ -989,13 +990,7 @@ function AddEngineDrawer({
         <div className="sai-drawer__body">
           <label className="sai-drawer__field">
             <span>{copy("服務商")}</span>
-            <select value={preset} onChange={(e) => setPreset(e.target.value)}>
-              {ADD_PRESETS.map((p) => (
-                <option key={p.id} value={p.id}>
-                  {copy(p.label)}
-                </option>
-              ))}
-            </select>
+            <Select value={preset} onChange={setPreset} label={copy("服務商")} options={ADD_PRESETS.map((p) => ({ value: p.id, label: copy(p.label) }))} />
           </label>
           <label className="sai-drawer__field">
             <span>{copy("模型")}</span>
@@ -1007,13 +1002,7 @@ function AddEngineDrawer({
                 onChange={(e) => setModel(e.target.value)}
               />
             ) : (
-              <select value={model} onChange={(e) => setModel(e.target.value)}>
-                {(card?.known_models?.length ? card.known_models : [model || '']).map((m) => (
-                  <option key={m} value={m}>
-                    {m}
-                  </option>
-                ))}
-              </select>
+              <Select value={model} onChange={setModel} label={copy("模型")} options={(card?.known_models?.length ? card.known_models : [model || '']).map((m) => ({ value: m, label: m }))} />
             )}
           </label>
           {!isCustom && (

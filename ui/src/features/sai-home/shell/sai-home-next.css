@@ -200,15 +200,11 @@
 .sn-panel .p-model { display: flex; align-items: center; gap: 8px; min-width: 0; flex: 1 1 auto; justify-content: flex-end; }
 .sn-panel .p-model output { min-width: 56px; max-width: 300px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 12px var(--sn-mono); color: rgba(227, 232, 235, 0.85); padding: 6px 8px; border-radius: 8px; border: 1px solid rgba(255, 255, 255, 0.08); background: rgba(255, 255, 255, 0.02); }
 .sn-panel .p-model-row { display: flex; align-items: center; gap: 6px; min-width: 0; }
-/* The Settings picker, sized for the strip; its list opens upward and is wider than the trigger. */
+/* The Settings picker, sized for the strip. Its list opens upward, 340px wide, from document.body (components/Listbox). */
 .sn-panel .p-picker { flex: 1 1 230px; min-width: 120px; max-width: 230px; }
 .sn-panel .p-picker.busy { opacity: 0.55; pointer-events: none; }
-.sn-panel .p-picker .sai-picker__pop { left: auto; right: 0; width: 340px; }
 /* The strip has its own 未驗證 badge, so the trigger does not repeat a status tag. */
 .sn-panel .p-picker .sai-picker__trigger .sai-picker__tag { display: none; }
-/* The open list rises over the composer (z 15); dialogs (z 20+) stay above. */
-.sn-panel:has(.sai-picker__pop) { z-index: 16; }
-.sn-panel .p-picker .sai-picker__list { max-height: min(340px, 50vh); }
 .sn-panel .p-chain { flex: none; font: 500 9.5px var(--sn-mono); color: rgba(227, 232, 235, 0.5); white-space: nowrap; }
 .sn-panel .p-unverified { flex: none; font: 500 9.5px var(--sn-mono); letter-spacing: 0.06em; color: #e8c26a; padding: 2px 6px; border-radius: 6px; border: 1px dashed rgba(232, 194, 106, 0.55); cursor: help; }
 .sn-panel .p-btn { all: unset; cursor: pointer; font: 500 10px var(--sn-mono); letter-spacing: 0.06em; text-transform: uppercase; color: rgba(227, 232, 235, 0.65); padding: 8px 10px; border-radius: 8px; border: 1px solid rgba(255, 255, 255, 0.08); background: rgba(255, 255, 255, 0.02); white-space: nowrap; }

@@ -396,6 +396,18 @@
   flex: 1;
 }
 
+.sn-set-first__key .sai-picker__trigger,
+.sn-set-row .sai-picker__trigger {
+  padding: 8px 10px;
+  border-radius: 9px;
+  font-size: 13px;
+}
+
+.sn-set-row .sai-select {
+  flex: none;
+  min-width: 180px;
+}
+
 .sn-set-actions {
   display: flex;
   justify-content: flex-end;
