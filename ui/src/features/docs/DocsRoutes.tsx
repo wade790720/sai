@@ -1,6 +1,5 @@
 import { Route, Routes } from 'react-router-dom'
 import { DocsShell } from './DocsShell'
-import { ArchitectureView } from './views/ArchitectureView'
 import { DecisionsView } from './views/DecisionsView'
 import { DevelopmentView } from './views/DevelopmentView'
 import { HandbookView } from './views/HandbookView'
@@ -18,7 +17,6 @@ export function DocsRoutes() {
         <Route index element={<OverviewView />} />
         <Route path="handbook" element={<HandbookView />} />
         <Route path="handbook/:pageId" element={<HandbookView />} />
-        <Route path="architecture" element={<ArchitectureView />} />
         <Route path="spec" element={<SpecView />} />
         <Route path="development" element={<DevelopmentView />} />
         <Route path="learning" element={<LearningView />} />

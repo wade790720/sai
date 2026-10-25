@@ -92,7 +92,9 @@ def validate_handbook() -> list[str]:
 
 
 ROADMAP_STATUSES = {"shipped", "in_progress", "planned", "future"}
-ROADMAP_ACCEPTANCE = {"owner_pending"}
+# owner_pending: built, Owner has not accepted. fable_verified: accepted on Owner delegation (tests + isolated
+# sandbox), needs accepted_on + acceptance_note. live_pending: needs a real key or browser; never shipped.
+ROADMAP_ACCEPTANCE = {"owner_pending", "fable_verified", "live_pending"}
 ROADMAP_MATURITY = {"prototype"}
 # "OWNER ACCEPTANCE PENDING" / "OWNER ACCEPTANCE WITH REAL DATA PENDING": built, not accepted, so not shipped.
 OWNER_PENDING = re.compile(r"owner acceptance[^;]*pending")
@@ -136,6 +138,22 @@ def validate_roadmap(roadmap: object, state: object) -> list[str]:
     layer_ids = [str(layer.get("id")) for layer in layers if isinstance(layer, dict) and layer.get("id")]
     if len(layer_ids) != len(set(layer_ids)):
         errors.append("ROADMAP.yaml: duplicate layer ids")
+    # ROADMAP v3: goals are what the Owner wants; every node serves at least one and says why it exists.
+    goals = roadmap.get("goals")
+    if not isinstance(goals, list) or not goals:
+        errors.append("ROADMAP.yaml: missing goals (ROADMAP v3)")
+        goals = []
+    goal_ids: list[str] = []
+    for goal in goals:
+        if not isinstance(goal, dict) or not goal.get("id"):
+            errors.append("ROADMAP.yaml: goal missing id")
+            continue
+        goal_ids.append(str(goal["id"]))
+        for key in ("title", "question"):
+            if not isinstance(goal.get(key), str) or not goal[key].strip():
+                errors.append(f"ROADMAP.yaml goal '{goal['id']}': missing '{key}'")
+    if len(goal_ids) != len(set(goal_ids)):
+        errors.append("ROADMAP.yaml: duplicate goal ids")
     node_ids = [str(n.get("id")) for n in nodes if isinstance(n, dict) and n.get("id")]
     if len(node_ids) != len(set(node_ids)):
         errors.append("ROADMAP.yaml: duplicate node ids")
@@ -164,6 +182,24 @@ def validate_roadmap(roadmap: object, state: object) -> list[str]:
         acceptance = node.get("acceptance")
         if acceptance is not None and acceptance not in ROADMAP_ACCEPTANCE:
             errors.append(f"ROADMAP.yaml node '{nid}': unknown acceptance '{acceptance}'")
+        if acceptance == "fable_verified" and not (node.get("accepted_on") and node.get("acceptance_note")):
+            errors.append(f"ROADMAP.yaml node '{nid}': fable_verified needs accepted_on and acceptance_note")
+        if acceptance == "live_pending" and status == "shipped":
+            errors.append(f"ROADMAP.yaml node '{nid}': live_pending is never shipped")
+        if acceptance == "owner_pending" and status == "shipped":
+            errors.append(f"ROADMAP.yaml node '{nid}': owner_pending is never shipped")
+        serves = node.get("serves")
+        if goal_ids:
+            if not isinstance(serves, list) or not serves:
+                errors.append(f"ROADMAP.yaml node '{nid}': missing 'serves' (at least one goal)")
+            else:
+                for g in serves:
+                    if g not in goal_ids:
+                        errors.append(f"ROADMAP.yaml node '{nid}': serves '{g}' is not a goal")
+            if not isinstance(node.get("why"), str) or not node["why"].strip():
+                errors.append(f"ROADMAP.yaml node '{nid}': missing 'why'")
+            if status in ("in_progress", "planned") and not (isinstance(node.get("problem"), str) and node["problem"].strip()):
+                errors.append(f"ROADMAP.yaml node '{nid}': {status} needs 'problem' (what it solves now)")
         maturity = node.get("maturity")
         if maturity is not None and maturity not in ROADMAP_MATURITY:
             errors.append(f"ROADMAP.yaml node '{nid}': unknown maturity '{maturity}'")
