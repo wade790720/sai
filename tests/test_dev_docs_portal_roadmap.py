@@ -53,7 +53,7 @@ def test_the_committed_roadmap_maps_current_state(roadmap, state):
     assert [layer["id"] for layer in roadmap["layers"]] == ["intake", "reasoning", "knowledge", "self", "growth", "platform", "surface"]
     assert {n["status"] for n in roadmap["nodes"]} == {"shipped", "in_progress", "planned", "future"}
     assert node(roadmap, "answer-then-relate")["state_key"] == "answer_then_relate"
-    assert "legacy_batches" in roadmap and "batches" not in roadmap
+    assert "legacy_batches" not in roadmap and "batches" not in roadmap
 
 
 # -- §4 test 4: schema ---------------------------------------------------------------------------
