@@ -84,10 +84,43 @@
   animation: sai-picker-in var(--sai-dur-fast) var(--sai-ease);
 }
 
-/* A picker at the bottom of the screen opens upward. */
-.sai-picker__pop.is-up {
-  top: auto;
-  bottom: calc(100% + 6px);
+/* In document.body, placed by components/Listbox placePop: above every panel and inside the viewport. */
+.sai-picker__pop.is-fixed {
+  position: fixed;
+  z-index: 1000;
+  box-sizing: border-box;
+  color: var(--sai-text);
+}
+
+/* The list shrinks to the room placePop gives the popup. */
+.sai-picker__pop.is-fixed .sai-picker__list {
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
+/* The shared Select (components/Listbox): plain text, not model ids. */
+.sai-select {
+  min-width: 0;
+}
+
+.sai-select .sai-picker__id,
+.sai-select__pop .sai-picker__id {
+  font: inherit;
+  color: inherit;
+}
+
+.sai-select__pop .sai-picker__row {
+  font-size: 13px;
+}
+
+.sai-picker__row[aria-disabled='true'] {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.sai-picker__trigger:disabled {
+  opacity: 0.55;
+  cursor: default;
 }
 
 @keyframes sai-picker-in {
