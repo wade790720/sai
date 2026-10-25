@@ -18,7 +18,7 @@ import { useSettingsCopy } from './settingsCopy'
 import { hasAuthoritativeQuota } from './calmUx'
 import { ModelPicker, describeModel } from './ModelPicker'
 import { formatTokens, humanStatus, statusTone } from './statusLanguage'
-import { CAPABILITY_LABEL, chainModelStatus } from './modelChain'
+import { CAPABILITY_LABEL, chainModelStatus, expiringSoon, localToday } from './modelChain'
 import { connectionErrorMessage } from '../../lib/runtimeConnection'
 
 type KeyId = 'openai' | 'anthropic' | 'kimi' | 'groq' | 'qwen'
@@ -99,6 +99,7 @@ export function ProviderControl({ refreshToken = 0 }: { refreshToken?: number })
   const activeCard = view.active
     ? view.providers.find((p) => p.id === view.active!.provider)
     : null
+  const expiring = expiringSoon(view.providers, localToday())
 
   return (
     <section className="sai-engines">
@@ -137,6 +138,20 @@ export function ProviderControl({ refreshToken = 0 }: { refreshToken?: number })
           <p className="sai-engines__muted">{copy("這次啟動後尚未回答 — 連線一個引擎後開始對話即可。")}</p>
         )}
       </div>
+
+      {/* MODEL-CHAIN-001 §7: any free quota that ends within 7 days. */}
+      {expiring.length > 0 && (
+        <div className="sai-engines__expiry" role="status">
+          <p className="sai-engines__label">{copy('免費額度到期提醒')}</p>
+          <ul>
+            {expiring.map((r) => (
+              <li key={`${r.provider}:${r.model}`}>
+                {r.provider} · <code>{r.model}</code> · {copy('到期')} {r.expiration.replace(/-/g, '/')}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
 
       <div className="sai-engines__section-head">
         <h2>{copy("已連接")}</h2>

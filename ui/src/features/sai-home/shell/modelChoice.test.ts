@@ -25,3 +25,11 @@ it('marks the route unverified until the runtime reports it answered', () => {
   const answered = card('groq', ['llama-b'], { model: 'llama-b', health: 'AVAILABLE' })
   expect(modelChoice(view({ provider: 'groq', model: 'llama-b' }, [answered]))?.unverified).toBe(false)
 })
+
+it('says where the model sits in its chain (MODEL-CHAIN-001)', () => {
+  const next = { provider: 'qwen', model: 'deepseek-v4-pro', chain_position: 2, chain_length: 4 }
+  const v = view(next, [card('qwen', ['qwen3.8-max'], { model: 'qwen3.8-max', health: 'BLOCKED' })])
+  expect(modelChoice(v)).toMatchObject({ model: 'deepseek-v4-pro', chain: { position: 2, length: 4 }, unverified: false })
+  expect(modelChoice(v)?.options).toEqual(['deepseek-v4-pro', 'qwen3.8-max'])
+  expect(modelChoice(view(null, [], { provider: 'qwen', model: 'q', latency_ms: null, at: '' }))?.chain).toBeUndefined()
+})

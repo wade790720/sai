@@ -53,6 +53,8 @@ export function ViewPanel({ open, onClose, onRecenter, theme, onTheme }: {
     return () => window.clearInterval(id)
   }, [open, unverified])
 
+  // MODEL-CHAIN-001: "qwen · deepseek-v4-pro (chain 2/4)" when the route is a chain.
+  const chainText = choice?.chain ? t('view.chain', { provider: choice.provider, model: choice.model, ...choice.chain }) : null
   // check: false — saved only, never a test request: no click on Home spends money. Settings keeps its explicit test.
   const switchModel = async (model: string) => {
     if (!choice || model === choice.model) return
@@ -83,8 +85,8 @@ export function ViewPanel({ open, onClose, onRecenter, theme, onTheme }: {
           <span className="p-model-col">
             <span className="p-model-row">
               {choice?.options
-                ? <select value={choice.model} disabled={busy} onChange={(e) => void switchModel(e.target.value)} aria-label={t('view.model')} title={`${choice.provider} · ${choice.model}`}>
-                    {choice.options.map((m) => <option key={m} value={m}>{m}</option>)}
+                ? <select value={choice.model} disabled={busy} onChange={(e) => void switchModel(e.target.value)} aria-label={t('view.model')} title={chainText ?? `${choice.provider} · ${choice.model}`}>
+                    {choice.options.map((m) => <option key={m} value={m}>{m === choice.model && chainText ? chainText : m}</option>)}
                   </select>
                 : <output aria-label={t('view.model')} title={t(choice ? 'view.modelReadOnly' : 'view.modelNone')}>{choice?.model ?? '—'}</output>}
               {unverified && <span className="p-unverified" role="status" title={t('view.unverifiedHint')}>{t('view.unverified')}</span>}

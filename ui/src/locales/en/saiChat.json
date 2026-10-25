@@ -61,6 +61,16 @@
     "skill_one": "Used skill: {{names}}",
     "skill_other": "Used skills: {{names}}"
   },
+  "switch": {
+    "line": "{{from}}: {{reason}}. Switched to {{to}}",
+    "QUOTA_EXHAUSTED": "quota used up",
+    "QUOTA_NEARLY_USED": "quota nearly used",
+    "QUOTA_EXPIRED": "quota expired",
+    "BILLING_REQUIRED": "payment required",
+    "INVALID_MODEL": "model not available",
+    "RATE_LIMITED": "too many requests",
+    "other": "not answering now"
+  },
   "relate": {
     "title": "Related to you",
     "titleCount_one": "Related to you ({{count}})",
