@@ -14,6 +14,16 @@ type Hit = { key: string; label: string; kind: Kind; path: string; source?: stri
 // DEV-DOCS-PORTAL-001: docs pages and headings join the Page group in a dev build only (a static condition).
 const loadDocsIndex = import.meta.env.DEV ? () => import('../dev-docs/docsIndex') : null
 
+/** Opens an editor link the way a click on an <a> would, so it can be observed (and stopped) like any link click. */
+function openLink(href: string) {
+  const a = document.createElement('a')
+  a.href = href
+  a.dataset.editorLink = ''
+  document.body.appendChild(a)
+  a.click()
+  a.remove()
+}
+
 const KNOWLEDGE_KINDS: Record<string, Kind> = { CONCEPT: 'concept', CLAIM: 'claim' }
 
 export function GlobalSearchDialog({ onClose }: { onClose: () => void }) {
@@ -77,7 +87,8 @@ export function GlobalSearchDialog({ onClose }: { onClose: () => void }) {
       { key: 'knowledge', label: t('search.knowledge'), kind: 'page', path: '/knowledge' },
       { key: 'map', label: t('search.map'), kind: 'page', path: '/map' },
       { key: 'settings', label: t('settings.title'), kind: 'page', path: '/settings' },
-      { key: 'docs', label: t('nav.docsTitle'), kind: 'page', path: '/docs' },
+      // The /docs portal exists in a dev build only (DEV-DOCS-PORTAL-001).
+      ...(import.meta.env.DEV ? [{ key: 'docs', label: t('nav.docsTitle'), kind: 'page' as const, path: '/docs' }] : []),
     ]
     const q = trimmed.toLocaleLowerCase()
     if (!q) return pages
@@ -138,7 +149,7 @@ export function GlobalSearchDialog({ onClose }: { onClose: () => void }) {
       event.preventDefault()
       const hit = hits[activeIndex]
       // Ctrl+Enter on a docs row opens the file at its line in the editor (dev build only).
-      if ((event.ctrlKey || event.metaKey) && hit.editor) { window.location.href = hit.editor; onClose() }
+      if ((event.ctrlKey || event.metaKey) && hit.editor) { openLink(hit.editor); onClose() }
       else openHit(hit)
     } else if (event.key === 'Tab') {
       const focusable = dialogRef.current?.querySelectorAll<HTMLElement>('input, button')

@@ -165,7 +165,7 @@ def test_lazy_routes_preserved():
     assert "lazy(() =>" in app
     assert "KnowledgeUniverseApp" in app
     assert "SceneExplorer" in app
-    assert "DocsShell" in app
+    assert "DocsRoutes" in app  # the dev-only /docs portal (DEV-DOCS-PORTAL-001)
 
 
 def test_no_multilingual_fields_in_python_knowledge_models():

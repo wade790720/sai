@@ -1,6 +1,6 @@
 import { Suspense, lazy } from 'react'
 import { useTranslation } from 'react-i18next'
-import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
+import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom'
 import { SearchShortcut } from './features/search/SearchShortcut'
 
 const SaiHome = lazy(() =>
@@ -24,41 +24,16 @@ const KnowledgeUniverseApp = lazy(() =>
     default: m.KnowledgeUniverseApp,
   })),
 )
-const DocsShell = lazy(() =>
-  import('./features/docs/DocsShell').then((m) => ({ default: m.DocsShell })),
-)
 const ProviderKeysPage = lazy(() =>
   import('./features/settings/ProviderKeysPage').then((m) => ({
     default: m.ProviderKeysPage,
   })),
 )
-const OverviewView = lazy(() =>
-  import('./features/docs/views/OverviewView').then((m) => ({ default: m.OverviewView })),
-)
-const ArchitectureView = lazy(() =>
-  import('./features/docs/views/ArchitectureView').then((m) => ({ default: m.ArchitectureView })),
-)
-const SpecView = lazy(() =>
-  import('./features/docs/views/SpecView').then((m) => ({ default: m.SpecView })),
-)
-const DevelopmentView = lazy(() =>
-  import('./features/docs/views/DevelopmentView').then((m) => ({ default: m.DevelopmentView })),
-)
-const LearningView = lazy(() =>
-  import('./features/docs/views/LearningView').then((m) => ({ default: m.LearningView })),
-)
-const DecisionsView = lazy(() =>
-  import('./features/docs/views/DecisionsView').then((m) => ({ default: m.DecisionsView })),
-)
-const StateView = lazy(() =>
-  import('./features/docs/views/StateView').then((m) => ({ default: m.StateView })),
-)
-const PackagesView = lazy(() =>
-  import('./features/docs/views/PackagesView').then((m) => ({ default: m.PackagesView })),
-)
-const HandbookView = lazy(() =>
-  import('./features/docs/views/HandbookView').then((m) => ({ default: m.HandbookView })),
-)
+// DEV-DOCS-PORTAL-001 (architect O1): the old /docs portal is dev-only too. A static condition, so a
+// production build has no docs chunk; there /docs falls through to the redirect home.
+const DocsRoutes = import.meta.env.DEV
+  ? lazy(() => import('./features/docs/DocsRoutes').then((m) => ({ default: m.DocsRoutes })))
+  : null
 
 function RouteFallback() {
   const { t } = useTranslation('common')
@@ -77,6 +52,11 @@ function RouteFallback() {
   )
 }
 
+/** /next/* lets the dev docs portal match its own routes inside /next; any real subpath goes back to /next. */
+function NextRoute() {
+  return useLocation().pathname === '/next' ? <SaiHomeNext /> : <Navigate to="/next" replace />
+}
+
 export default function App() {
   return (
     <BrowserRouter>
@@ -84,25 +64,13 @@ export default function App() {
       <Suspense fallback={<RouteFallback />}>
         <Routes>
           <Route path="/" element={<SaiHome />} />
-          {/* The trailing * lets the dev docs portal match its own routes inside /next (DEV-DOCS-PORTAL-001). */}
-          <Route path="/next/*" element={<SaiHomeNext />} />
+          <Route path="/next/*" element={<NextRoute />} />
           <Route path="/core-states" element={<CoreStatesPreview />} />
           <Route path="/shell" element={<AppShell />} />
           <Route path="/settings" element={<ProviderKeysPage />} />
           <Route path="/map/*" element={<SceneExplorer />} />
           <Route path="/knowledge" element={<KnowledgeUniverseApp />} />
-          <Route path="/docs" element={<DocsShell />}>
-            <Route index element={<OverviewView />} />
-            <Route path="handbook" element={<HandbookView />} />
-            <Route path="handbook/:pageId" element={<HandbookView />} />
-            <Route path="architecture" element={<ArchitectureView />} />
-            <Route path="spec" element={<SpecView />} />
-            <Route path="development" element={<DevelopmentView />} />
-            <Route path="learning" element={<LearningView />} />
-            <Route path="decisions" element={<DecisionsView />} />
-            <Route path="state" element={<StateView />} />
-            <Route path="packages" element={<PackagesView />} />
-          </Route>
+          {DocsRoutes && <Route path="/docs/*" element={<DocsRoutes />} />}
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </Suspense>

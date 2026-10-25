@@ -32,7 +32,8 @@ import { useConversation } from './useConversation'
 const NAV = [
   { to: '/', icon: Home, key: 'home' },
   { to: '/knowledge', icon: Database, key: 'knowledge' },
-  { to: '/docs', icon: BookOpen, key: 'docs' },
+  // The /docs portal exists in a dev build only (DEV-DOCS-PORTAL-001).
+  ...(import.meta.env.DEV ? [{ to: '/docs', icon: BookOpen, key: 'docs' } as const] : []),
   { to: '/settings', icon: Settings, key: 'settings' },
 ] as const
 

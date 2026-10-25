@@ -104,7 +104,8 @@ def test_route_lazy_loading_present():
     assert "Suspense" in src
     assert "knowledge-universe/KnowledgeUniverseApp" in src
     assert "scene-map/SceneExplorer" in src
-    assert "features/docs/DocsShell" in src
+    # DEV-DOCS-PORTAL-001: /docs is still a lazy route, now dev-only (DocsRoutes wraps DocsShell).
+    assert "features/docs/DocsRoutes" in src
     # Must remain react-router-dom — no second router
     assert "react-router-dom" in src
     assert not re.search(r"from ['\"]@tanstack/react-router", src)

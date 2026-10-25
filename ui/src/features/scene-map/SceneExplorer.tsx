@@ -94,9 +94,12 @@ export function SceneExplorer() {
           <Link to="/" className="scene-explorer__back" title={t('common:nav.liveShell')}>
             {t('common:nav.backToSai')}
           </Link>
-          <Link to="/docs" className="scene-explorer__back" title={t('common:nav.docsTitle')}>
-            {t('common:nav.docs')}
-          </Link>
+          {/* The /docs portal exists in a dev build only (DEV-DOCS-PORTAL-001). */}
+          {import.meta.env.DEV && (
+            <Link to="/docs" className="scene-explorer__back" title={t('common:nav.docsTitle')}>
+              {t('common:nav.docs')}
+            </Link>
+          )}
         </div>
 
         <nav className="scene-breadcrumb" aria-label={t('breadcrumbAria')}>
