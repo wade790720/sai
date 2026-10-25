@@ -4,7 +4,6 @@ import docsBundle from '../../generated/docs.bundle.json'
 import { DocsHrefContext, DocsSourceActionsContext } from '../docs/docsLinks'
 import { useReadingContext } from '../docs/readingContext'
 import type { DocsBundle, SourceRef } from '../docs/types'
-import { ArchitectureView } from '../docs/views/ArchitectureView'
 import { DecisionsView } from '../docs/views/DecisionsView'
 import { DevelopmentView } from '../docs/views/DevelopmentView'
 import { HandbookView } from '../docs/views/HandbookView'
@@ -27,7 +26,6 @@ const sourceActions = (source: SourceRef) => <SourceActions source={source} />
 /** The file each view reads, for its page-level "open in editor". */
 const PAGE_SOURCE: Record<string, string> = {
   '': 'docs/handbook/index.yaml',
-  architecture: 'docs/source/SPEC.yaml',
   spec: 'docs/source/SPEC.yaml',
   decisions: 'docs/source/DECISIONS.json',
   state: 'docs/source/CURRENT_STATE.json',
@@ -55,7 +53,6 @@ export function DevDocsView() {
           <Route index element={<OverviewView />} />
           <Route path="handbook" element={<HandbookView />} />
           <Route path="handbook/:pageId" element={<HandbookView />} />
-          <Route path="architecture" element={<ArchitectureView />} />
           <Route path="spec" element={<SpecView />} />
           <Route path="development" element={<DevelopmentView />} />
           <Route path="learning" element={<LearningView />} />
@@ -70,9 +67,9 @@ export function DevDocsView() {
   )
 }
 
-const VIEWS = ['architecture', 'spec', 'decisions', 'state', 'development', 'learning', 'packages'] as const
-// The docs home's architecture entry is the roadmap map; the SPEC graph and the LOG view keep their own rows.
-const VIEW_LABEL: Partial<Record<(typeof VIEWS)[number], string>> = { architecture: 'devDocs:specGraph', development: 'docs:reading.views.development' }
+const VIEWS = ['spec', 'decisions', 'state', 'development', 'learning', 'packages'] as const
+// The architecture entry is the roadmap map; the architecture diagrams live in the handbook (03-architecture/architecture.md).
+const VIEW_LABEL: Partial<Record<(typeof VIEWS)[number], string>> = { development: 'docs:reading.views.development' }
 
 function DevDocsLayout() {
   const { t } = useTranslation('docs')

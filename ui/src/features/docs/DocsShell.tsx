@@ -18,12 +18,12 @@ export function DocsShell() {
   const sources: Record<string, { file: string; value: unknown }> = { spec: { file: 'SPEC.yaml', value: bundle.spec }, state: { file: 'CURRENT_STATE.json', value: bundle.state }, decisions: { file: 'DECISIONS.json', value: bundle.decisions }, development: { file: 'LOG.jsonl', value: bundle.log } }
   const source = sourceMode ? sources[route] : undefined
   const sourceLinks = [['spec?source=1', 'SPEC.yaml', 'spec'], ['decisions?source=1', 'DECISIONS.json', 'decisions'], ['development?source=1', 'LOG.jsonl', 'development'], ['state?source=1', 'CURRENT_STATE.json', 'state']] as const
-  const extras = [['handbook', 'handbook'], ['architecture', 'architecture'], ['learning', 'learning'], ['packages', 'packages']] as const
+  const extras = [['handbook', 'handbook'], ['learning', 'learning'], ['packages', 'packages']] as const
   return <SaiSurfaceShell active="docs">
     <main className="docs-shell docs-reading sai-surface-layout" id="sai-product-surface-content" tabIndex={-1}>
       <nav className="docs-reading__areas" aria-label={t('reading.areas')}>
         <NavLink to="/docs" end className={({ isActive }) => isActive || route === 'handbook' ? 'is-active' : ''}>{t('reading.know')}</NavLink>
-        <NavLink to="/docs/architecture" className={({ isActive }) => isActive ? 'is-active' : ''}>{t('reading.work')}</NavLink>
+        <NavLink to="/docs/handbook/architecture" className={({ isActive }) => isActive ? 'is-active' : ''}>{t('reading.work')}</NavLink>
         <NavLink to="/docs/state" className={({ isActive }) => isActive ? 'is-active' : ''}>{t('reading.progress')}</NavLink>
         <details className="docs-reading__sources" onKeyDown={e => { if (e.key === 'Escape') { e.currentTarget.open = false; e.currentTarget.querySelector('summary')?.focus(); e.stopPropagation() } }}>
           <summary aria-label={t('reading.sources')}><span className="docs-reading__sources-label">{t('reading.sources')}</span><MoreHorizontal className="docs-reading__sources-icon" size={18} aria-hidden /></summary>

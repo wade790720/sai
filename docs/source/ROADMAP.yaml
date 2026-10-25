@@ -1,14 +1,39 @@
-# Sai capability map (canonical planning file), ROADMAP v2 (DEV-DOCS-PORTAL-001).
-# One node = one capability, not a ticket and not a work record. Node status: shipped | in_progress | planned | future.
-# shipped = accepted by the Owner or verified live; built but not yet accepted = in_progress + acceptance: owner_pending.
-# state_key: one dotted path into CURRENT_STATE.json (systems.<key> or a top-level key), or a list of them.
-# validate_docs: every CURRENT_STATE capability key not in exempt_keys maps to a node; a shipped node is never
-# partial/planned or owner-acceptance-pending in CURRENT_STATE. CURRENT_STATE.json stays the implementation truth.
+# Sai capability map (canonical planning file), ROADMAP v3 (Fable, 2026-10-25, Owner-directed redesign).
+# One node = one capability. goals = what the Owner is trying to get; every node says which goals it serves (serves),
+# why it exists (why) and, while unfinished, which problem it is solving right now (problem).
+# status: shipped | in_progress | planned | future.  acceptance: owner_pending | fable_verified (Owner-delegated,
+# tests + isolated sandbox) | live_pending (needs a real key or a real browser; see acceptance_note).
+# depends_on = what it is built on; the map derives 'enables' as the reverse. layers stay for grouping and validate_docs.
+# state_key points into CURRENT_STATE.json, which stays the implementation truth.
 
-spec_version: "0.17"
-last_updated: "2026-10-25"
-source_task: DEV-DOCS-PORTAL-001
-
+spec_version: '0.17'
+last_updated: '2026-10-25'
+source_task: ROADMAP-V3 (Fable, Owner-directed redesign)
+goals:
+  - id: feed
+    title: 丟進去就會長
+    question: 我丟一個網址、檔案、影片進來，它會自己變成我的知識嗎？
+    summary: 入口、讀取、匯入、成長與領域形成。L1 魔法迴圈。
+  - id: answer
+    title: 問它，用我的東西答本質
+    question: 它的回答是真的，還是為了湊我的資料？用到我的東西時我看得到嗎？
+    summary: 路由與模型鏈、先答本質、Librarian、引用、研究。L2 魔法迴圈。
+  - id: remember
+    title: 它想起我忘的
+    question: 我沒問的時候，它會在對的時間把對的東西拿回來嗎？
+    summary: 每日計畫與回顧、想起、記憶、案例與模式、提案、技能。L3 魔法迴圈。
+  - id: trust
+    title: 每句話有來源，錯了能改
+    question: 它怎麼知道的？是我說的、來源推的、還是它猜的？我能糾正嗎？
+    summary: 個人脈絡、自我文件、候選與確認、治理旗標、Reflex 旁路比對、權限。
+  - id: own
+    title: 資料是我的，帶得走、裝得起、多人也行
+    question: 資料在哪、能不能備份與搬家、下一步怎麼變安裝版和 SaaS？
+    summary: 執行事件、本機邊界、資料完整性、Workspace 隔離、SQLite 切換、安裝版、SaaS。
+  - id: see
+    title: 一眼看見 Sai 在做什麼
+    question: 它現在在想什麼、長了什麼、哪裡需要我？
+    summary: V4 首頁與球、知識視圖、設定、文件入口與 Roadmap、沙盒。
 layers:
   - id: intake
     title: 入口與感知
@@ -31,69 +56,84 @@ layers:
   - id: surface
     title: 介面與體驗
     summary: V4 殼、地圖、知識視圖、設定、文件入口
-
-# CURRENT_STATE keys that are not capabilities (work records, audits, docs content, legacy v0.1).
 exempt_keys:
-  universes.general: "v0.1 的 Universe（舊），runtime 已不使用"
-  universes.coding: "v0.1 的 Universe（舊），runtime 已不使用"
-  universes.lol: "v0.1 的 Universe（舊），runtime 已不使用"
-  universes.marketing: "v0.1 的 Universe（舊），runtime 已不使用"
-  systems.universe-activation-from-chat: "建立在 v0.1 Universes 上，runtime 不用"
-  systems.universe-agent-runtime-events: "建立在 v0.1 Universes 上，runtime 不用"
-  prepr_review: "審查紀錄，不是能力"
-  r001: "研究紀錄；結果掛在 reflex 節點的 evidence"
-  v4_wave1: "工作紀錄（一批首頁修正）"
-  v4_wave2: "工作紀錄（一批首頁修正）"
-  v4_wave3: "工作紀錄（一批首頁修正）"
-  v4_wave4: "工作紀錄（三張票的合併紀錄）"
-  home_feedback: "工作紀錄（Owner 首頁回饋六項）"
-  systems.docs-handbook: "docs-*：手冊內容，不是能力"
-  systems.docs-handbook-mermaid: "docs-*：手冊內容，不是能力"
-  systems.pr5-chief-review: "審查紀錄（PR #5）"
-  systems.pr5-p1-followup: "審查後續修正紀錄（PR #5）"
-  systems.multimodal-acceptance: "驗收紀錄（RUNTIME-CHAT-003F）"
-  systems.living-004-epic: "epic 閘門紀錄；能力在 research 節點"
-  systems.universe-router: "v0.1 核心模組，建立在 v0.1 Universes 上，runtime 不用"
-  systems.decision-orchestrator: "v0.1 核心模組，建立在 v0.1 Universes 上，runtime 不用"
-  systems.interrupt-manager: "v0.1 核心模組，建立在 v0.1 Universes 上，runtime 不用"
-  systems.world-state: "v0.1 核心模組，建立在 v0.1 Universes 上，runtime 不用"
-  systems.context-manager: "v0.1 核心模組，建立在 v0.1 Universes 上，runtime 不用"
-  systems.learning-engine: "v0.1 核心模組，建立在 v0.1 Universes 上，runtime 不用"
-  systems.memory-manager: "v0.1 核心模組，建立在 v0.1 Universes 上，runtime 不用"
-
+  universes.general: v0.1 的 Universe（舊），runtime 已不使用
+  universes.coding: v0.1 的 Universe（舊），runtime 已不使用
+  universes.lol: v0.1 的 Universe（舊），runtime 已不使用
+  universes.marketing: v0.1 的 Universe（舊），runtime 已不使用
+  systems.universe-activation-from-chat: 建立在 v0.1 Universes 上，runtime 不用
+  systems.universe-agent-runtime-events: 建立在 v0.1 Universes 上，runtime 不用
+  prepr_review: 審查紀錄，不是能力
+  r001: 研究紀錄；結果掛在 reflex 節點的 evidence
+  v4_wave1: 工作紀錄（一批首頁修正）
+  v4_wave2: 工作紀錄（一批首頁修正）
+  v4_wave3: 工作紀錄（一批首頁修正）
+  v4_wave4: 工作紀錄（三張票的合併紀錄）
+  home_feedback: 工作紀錄（Owner 首頁回饋六項）
+  systems.docs-handbook: docs-*：手冊內容，不是能力
+  systems.docs-handbook-mermaid: docs-*：手冊內容，不是能力
+  systems.pr5-chief-review: '審查紀錄（PR #5）'
+  systems.pr5-p1-followup: '審查後續修正紀錄（PR #5）'
+  systems.multimodal-acceptance: 驗收紀錄（RUNTIME-CHAT-003F）
+  systems.living-004-epic: epic 閘門紀錄；能力在 research 節點
+  systems.universe-router: v0.1 核心模組，建立在 v0.1 Universes 上，runtime 不用
+  systems.decision-orchestrator: v0.1 核心模組，建立在 v0.1 Universes 上，runtime 不用
+  systems.interrupt-manager: v0.1 核心模組，建立在 v0.1 Universes 上，runtime 不用
+  systems.world-state: v0.1 核心模組，建立在 v0.1 Universes 上，runtime 不用
+  systems.context-manager: v0.1 核心模組，建立在 v0.1 Universes 上，runtime 不用
+  systems.learning-engine: v0.1 核心模組，建立在 v0.1 Universes 上，runtime 不用
+  systems.memory-manager: v0.1 核心模組，建立在 v0.1 Universes 上，runtime 不用
 nodes:
-  # --- intake · 入口與感知
   - id: conversation
-    title: "對話與逐字稿"
+    title: 對話與逐字稿
     layer: intake
     status: shipped
-    decisions: [ADR-033, ADR-050]
+    decisions:
+      - ADR-033
+      - ADR-050
     state_key:
       - systems.conversation-transcript
       - systems.conversation-session-boundary
       - systems.turn-durability
+    serves:
+      - answer
+      - see
+    why: 對話是所有入口裡最常用的一個；逐字稿與回合耐久是每一次回答能被引用、被回顧的前提。
   - id: attachments
-    title: "附件與圖片讀取"
+    title: 附件與圖片讀取
     layer: intake
     status: shipped
-    decisions: [ADR-046, ADR-047, ADR-049, ADR-048]
+    decisions:
+      - ADR-046
+      - ADR-047
+      - ADR-049
+      - ADR-048
     state_key:
       - systems.attachment-intake
       - systems.attachment-reading
       - systems.attachment-composer
       - systems.vision-acquisition
+    serves:
+      - feed
+    why: 檔案與圖片是你最常手邊有的資料；內容定址讓同一份東西丟兩次不會變兩份。
   - id: read-now
-    title: "即讀連結（Read-Now）"
+    title: 即讀連結（Read-Now）
     layer: intake
     status: shipped
-    decisions: [ADR-044]
+    decisions:
+      - ADR-044
     state_key: systems.read-now
+    serves:
+      - feed
+    why: 你貼一個連結就該被讀進來；同意與 SSRF 邊界讓它不會亂抓。
   - id: source-connectors
-    title: "外部來源連接器"
+    title: 外部來源連接器
     layer: intake
     status: shipped
-    tickets: [LIVING-002B]
-    decisions: [ADR-072]
+    tickets:
+      - LIVING-002B
+    decisions:
+      - ADR-072
     state_key:
       - systems.source-envelope
       - systems.source-collection
@@ -101,38 +141,61 @@ nodes:
       - systems.youtube-connector
       - systems.notebooklm-bridge
       - gdrive_connector
+    serves:
+      - feed
+    why: Notion、YouTube、Drive 是你知識真正住的地方；連接器把它們變成有出處的來源。
   - id: capture
-    title: "擷取與瀏覽器擴充"
+    title: 擷取與瀏覽器擴充
     layer: intake
     status: in_progress
-    acceptance: owner_pending
-    tickets: [SAI-V4-PRODUCTION-M5]
-    decisions: [ADR-067]
+    acceptance: live_pending
+    tickets:
+      - SAI-V4-PRODUCTION-M5
+    decisions:
+      - ADR-067
     state_key: capture_m5
+    serves:
+      - feed
+      - remember
+    why: 在你讀網頁與影片的當下畫線，是收集「你的碎片」成本最低的方式。
+    problem: 擴充的真實瀏覽器安裝與配對流程還沒在你機器上跑過一次。
+    acceptance_note: 測試與沙盒通過；擴充要在 Owner 的真實瀏覽器安裝並配對一次才算驗收。
   - id: perception
-    title: "桌面感知"
+    title: 桌面感知
     layer: intake
     status: in_progress
     state_key: systems.perception
+    serves:
+      - feed
+    why: 桌面感知是 v0.1 的想法：看你在做什麼來給情境。現在的 runtime 不用它。
+    problem: 決定是留作未來的 Companion 入口，還是正式退役。
   - id: companion
-    title: "Companion 殼（暫停）"
+    title: Companion 殼（暫停）
     layer: intake
     status: future
-  # --- reasoning · 對話與推理
+    serves:
+      - see
+      - feed
+    why: 桌面上的球與拖放入口，讓 Sai 不只住在瀏覽器分頁裡。
   - id: model-router
-    title: "模型路由"
+    title: 模型路由
     layer: reasoning
     status: shipped
     state_key:
       - systems.model-router
       - systems.router-health
       - systems.provider-model-catalog
+    serves:
+      - answer
+      - trust
+    why: Sai 不等於任何一家模型；隱私白名單在這一層硬約束，local_only 永遠不會漏到雲端。
   - id: providers
-    title: "模型供應商"
+    title: 模型供應商
     layer: reasoning
     status: in_progress
     maturity: prototype
-    depends_on: [model-router]
+    depends_on:
+      - model-router
     state_key:
       - systems.provider-anthropic
       - systems.provider-openai
@@ -140,70 +203,131 @@ nodes:
       - systems.provider-qwen
       - systems.provider-groq
       - models
+    serves:
+      - answer
+    why: 多家供應商是 fallback 的前提，也是你免費額度的來源。
+    problem: 各家供應商的真實路線健康只在呼叫時才知道，設定頁的狀態是上一次的結果。
   - id: model-chain
-    title: "供應商內模型鏈"
-    layer: reasoning
-    status: in_progress
-    acceptance: owner_pending
-    tickets: [MODEL-CHAIN-001]
-    depends_on: [model-router, providers]
-    state_key: model_chain
-  - id: core-loop
-    title: "對話核心迴圈"
+    title: 供應商內模型鏈
     layer: reasoning
     status: shipped
-    decisions: [ADR-030]
+    acceptance: fable_verified
+    tickets:
+      - MODEL-CHAIN-001
+    depends_on:
+      - model-router
+      - providers
+    state_key: model_chain
+    serves:
+      - answer
+      - own
+    why: 同一把金鑰底下的免費額度要能用完一個換下一個，不該因為一個模型用完就跳到別家。
+    accepted_on: '2026-10-25'
+    acceptance_note: test_model_chain_001 23 項、全套 3116；沙盒：模型 A 回 403 後同回合由 B 回答。真實金鑰試跑留給 Owner。
+  - id: core-loop
+    title: 對話核心迴圈
+    layer: reasoning
+    status: shipped
+    decisions:
+      - ADR-030
     state_key:
       - systems.sai-core-conversation-loop
       - systems.sai-core-runtime-state
       - systems.cognitive-transparency
       - systems.internal-label-guard
+    serves:
+      - answer
+      - see
+    why: 一次回合的骨架：組裝脈絡、呼叫模型、記錄事件、交回答案；透明度在這裡定義。
   - id: answer-then-relate
-    title: "先答本質、再說關聯"
+    title: 先答本質、再說關聯
     layer: reasoning
-    status: in_progress
-    acceptance: owner_pending
-    since: "2026-10-25"
-    tickets: [RUNTIME-ANSWER-THEN-RELATE-001]
-    decisions: [ADR-076, ADR-071]
-    depends_on: [model-router, knowledge-retrieval]
+    status: shipped
+    acceptance: fable_verified
+    since: '2026-10-25'
+    tickets:
+      - RUNTIME-ANSWER-THEN-RELATE-001
+    decisions:
+      - ADR-076
+      - ADR-071
+    depends_on:
+      - model-router
+      - knowledge-retrieval
     state_key: answer_then_relate
+    serves:
+      - answer
+      - trust
+    why: 世界題不該被你的資料帶偏；關聯是獨立的一塊，引用升級成「支持這句話」。
+    accepted_on: '2026-10-25'
+    acceptance_note: 109 項專屬測試、旗標 ON 全套 3036；沙盒：世界題只有上層、個人題有「跟你有關」；Owner 2026-10-25 口頭驗過首頁。
   - id: reflex
-    title: "Reflex 影子模式（Jev）"
+    title: Reflex 影子模式（Jev）
     layer: reasoning
     status: in_progress
-    acceptance: owner_pending
-    tickets: [R-001, DOMAIN-REFLEX-001]
-    decisions: [ADR-073, ADR-074]
-    evidence: ["R-001 可行性研究 Done（Owner，2026-10-24）：docs/reports/r001-reflex-results.md"]
+    acceptance: live_pending
+    tickets:
+      - R-001
+      - DOMAIN-REFLEX-001
+    decisions:
+      - ADR-073
+      - ADR-074
+    evidence:
+      - R-001 可行性研究 Done（Owner，2026-10-24）：docs/reports/r001-reflex-results.md
     state_key:
       - reflex_shadow
       - domain_reflex
+    serves:
+      - trust
+    why: 讓第二個系統（Jev）在旁邊做同樣判斷，記錄分歧，先不影響回答。
+    problem: 影子模式需要 TYPESAFE_API_KEY 才有真實比對資料；沒有金鑰時只有測試覆蓋。
+    acceptance_note: 影子模式需要 TYPESAFE_API_KEY 才有真實比對；沒有金鑰時只有測試覆蓋。
   - id: reflex-formal
-    title: "Reflex／Jev 正式模式"
+    title: Reflex／Jev 正式模式
     layer: reasoning
     status: future
-    depends_on: [reflex]
+    depends_on:
+      - reflex
+    serves:
+      - trust
+      - answer
+    why: 分歧累積到可信時，Reflex 才從旁路變成會影響路由與引用的正式層。
   - id: research
-    title: "研究與網路搜尋"
+    title: 研究與網路搜尋
     layer: reasoning
     status: in_progress
-    acceptance: owner_pending
-    tickets: [SAI-V4-PRODUCTION-C]
-    decisions: [ADR-049, ADR-054, ADR-055, ADR-057, ADR-056, ADR-057, ADR-066]
+    acceptance: live_pending
+    tickets:
+      - SAI-V4-PRODUCTION-C
+    decisions:
+      - ADR-049
+      - ADR-054
+      - ADR-055
+      - ADR-057
+      - ADR-056
+      - ADR-057
+      - ADR-066
     state_key:
       - systems.research-run
       - systems.research-search
       - systems.research-evidence
       - research_auto_c
+    serves:
+      - feed
+      - answer
+    why: 問到現況與新聞時，Sai 要能在你同意下去搜尋並把證據帶回來，而不是假裝知道。
+    problem: 真實搜尋供應商的一次試跑還沒做；測試用的是假供應商。
+    acceptance_note: 測試用假搜尋供應商；需要一把搜尋金鑰做一次真實試跑。
   - id: triggered-discovery
-    title: "觸發式發現"
+    title: 觸發式發現
     layer: reasoning
     status: planned
     state_key: systems.triggered-discovery
-  # --- knowledge · 知識與治理
+    serves:
+      - feed
+    why: 跨領域的連結應該由真實任務觸發，不是隨機亂連。
+    problem: 還沒定義什麼樣的任務信號算「觸發」。
   - id: knowledge-intake
-    title: "知識匯入與暫存"
+    title: 知識匯入與暫存
     layer: knowledge
     status: in_progress
     state_key:
@@ -211,45 +335,78 @@ nodes:
       - systems.knowledge-intake-pipeline
       - systems.knowledge-staging-commit
       - systems.knowledge-ingestion
+    serves:
+      - feed
+    why: 所有匯入先進暫存區再啟用，Kernel 永遠不擁有你的知識內容。
+    problem: 匯入後的啟用仍是手動步驟，拖放入口接上後要變成一條線。
   - id: semantic-extraction
-    title: "語意抽取（K-003B）"
+    title: 語意抽取（K-003B）
     layer: knowledge
     status: planned
-    tickets: [K-003B]
+    tickets:
+      - K-003B
     state_key: systems.knowledge-semantic-extraction
+    serves:
+      - feed
+    why: 同一個概念不該因為措辭不同變成三個候選；決定性的概念解析是成長品質的瓶頸。
+    problem: LIVING-003 已會抽候選，缺的是解析、去重、段落級出處與預設引文驗證。
   - id: knowledge-retrieval
-    title: "知識檢索"
+    title: 知識檢索
     layer: knowledge
     status: shipped
-    decisions: [ADR-061]
+    decisions:
+      - ADR-061
     state_key: systems.knowledge-runtime-retrieval
+    serves:
+      - answer
+    why: 檢索是決定性的字面比對，可以逐位元回歸測試；模型不參與「有什麼」。
   - id: xlang-query-rewrite
-    title: "跨語言查詢改寫"
-    layer: knowledge
-    status: in_progress
-    acceptance: owner_pending
-    tickets: [KNOWLEDGE-XLANG-QUERY-001]
-    decisions: [ADR-071]
-    depends_on: [knowledge-retrieval]
-    state_key: xlang_query_rewrite
-  - id: knowledge-model
-    title: "知識資料模型與範圍"
+    title: 跨語言查詢改寫
     layer: knowledge
     status: shipped
-    decisions: [ADR-022]
+    acceptance: fable_verified
+    tickets:
+      - KNOWLEDGE-XLANG-QUERY-001
+    decisions:
+      - ADR-071
+    depends_on:
+      - knowledge-retrieval
+    state_key: xlang_query_rewrite
+    serves:
+      - answer
+    why: 中文問、英文來源也要找得到；改寫只在第一次找不到時發生，用完就丟。
+    accepted_on: '2026-10-25'
+    acceptance_note: test_knowledge_xlang_query_001；31 題檢索基線雜湊不變；改寫只在空結果時觸發。
+  - id: knowledge-model
+    title: 知識資料模型與範圍
+    layer: knowledge
+    status: shipped
+    decisions:
+      - ADR-022
     state_key:
       - systems.knowledge-data-model
       - systems.knowledge-scope-contract
+    serves:
+      - feed
+      - own
+    why: 型別化的知識物件與 Workspace 範圍，是所有治理規則的落點。
   - id: knowledge-universe
-    title: "知識宇宙"
+    title: 知識宇宙
     layer: knowledge
     status: in_progress
     state_key: systems.knowledge-universe
+    serves:
+      - see
+    why: 3D 的知識宇宙是早期的視覺化探索。
+    problem: 要決定它是 V4 知識視圖的一個鏡頭，還是退役。
   - id: knowledge-growth
-    title: "知識成長與候選"
+    title: 知識成長與候選
     layer: knowledge
     status: shipped
-    decisions: [ADR-058, ADR-045, ADR-053]
+    decisions:
+      - ADR-058
+      - ADR-045
+      - ADR-053
     state_key:
       - systems.knowledge-candidates
       - systems.knowledge-growth
@@ -258,17 +415,30 @@ nodes:
       - systems.personal-universe
       - systems.source-grounded-admission
       - systems.multimodal-knowledge
+    serves:
+      - feed
+      - trust
+    why: 候選先進來，確認才算數；來源根據與獨立計數讓「長出來」的東西有證據。
   - id: citations
-    title: "引用範圍"
+    title: 引用範圍
     layer: knowledge
     status: shipped
-    decisions: [ADR-051]
+    decisions:
+      - ADR-051
     state_key: systems.citation-scope
+    serves:
+      - trust
+      - answer
+    why: 引用標記要說清楚它證明的是「在場」還是「支持」。
   - id: personal-world
-    title: "個人世界形成"
+    title: 個人世界形成
     layer: knowledge
     status: shipped
-    decisions: [ADR-018, ADR-036, ADR-037, ADR-022]
+    decisions:
+      - ADR-018
+      - ADR-036
+      - ADR-037
+      - ADR-022
     state_key:
       - systems.personal-world
       - systems.personal-world-domains
@@ -276,73 +446,127 @@ nodes:
       - systems.personal-world-live-enablement
       - systems.personal-world-reset-recovery
       - systems.personal-world-cognition-pipeline
+    serves:
+      - feed
+      - see
+    why: 領域不是你手建的分類，是從重複訊號長出來的；重置與還原讓早期污染可以收拾。
   - id: epistemic-engine
-    title: "認識論引擎"
+    title: 認識論引擎
     layer: knowledge
     status: planned
     state_key: systems.epistemic-engine
+    serves:
+      - trust
+    why: 解釋力、預測力、因果支持是三個不同的軸，不該壓成一個分數。
+    problem: 需要先有預測帳本的資料才有東西可以校準。
   - id: prediction-ledger
-    title: "預測帳本"
+    title: 預測帳本
     layer: knowledge
     status: future
     state_key: systems.prediction-ledger
+    serves:
+      - remember
+      - trust
+    why: 你在覆盤時寫下的預測，隔天回訪，是「漸漸更貼切的決策」唯一的校準資料。
   - id: knowledge-merge
-    title: "知識合併"
+    title: 知識合併
     layer: knowledge
     status: planned
-    tickets: [KNOWLEDGE-MERGE-001]
-    depends_on: [knowledge-growth]
-  # --- self · 自我與記憶
+    tickets:
+      - KNOWLEDGE-MERGE-001
+    depends_on:
+      - knowledge-growth
+    serves:
+      - feed
+      - see
+    why: 一個想法三個節點會讓地圖擁擠、標籤相疊；確定性去重與合併修這個。
+    problem: 合併後的出處與引用如何保留。
   - id: personal-context
-    title: "個人脈絡與身份"
+    title: 個人脈絡與身份
     layer: self
     status: shipped
-    decisions: [ADR-063, ADR-063]
+    decisions:
+      - ADR-063
+      - ADR-063
     state_key:
       - systems.personal-context
       - systems.identity
+    serves:
+      - trust
+      - answer
+    why: 個人資料永遠是 Workspace 資料、不是核心邏輯；只有你宣告或確認的才進回答。
   - id: memory
-    title: "記憶紀錄"
+    title: 記憶紀錄
     layer: self
     status: shipped
     state_key: systems.memory-record-store
+    serves:
+      - remember
+    why: CASE、PATTERN、PROCEDURE 是 Sai 可重用的經驗，與對話歷史分開存。
   - id: conversation-memory
-    title: "持久對話記憶"
+    title: 持久對話記憶
     layer: self
     status: future
     state_key: systems.sai-core-persistent-conversation-memory
+    serves:
+      - remember
+    why: 跨對話的連續性，不靠把整段歷史塞回 prompt。
   - id: self-document
-    title: "自我文件"
+    title: 自我文件
     layer: self
-    status: in_progress
-    acceptance: owner_pending
-    tickets: [SELF-DOCUMENT-001]
-    depends_on: [personal-context]
+    status: shipped
+    acceptance: fable_verified
+    tickets:
+      - SELF-DOCUMENT-001
+    depends_on:
+      - personal-context
     state_key: self_document
+    serves:
+      - trust
+      - remember
+    why: 你要能看到 Sai 怎麼看你，而且改正就是宣告；文件是投影，項目才是真相。
+    accepted_on: '2026-10-25'
+    acceptance_note: test_self_document_001 17 項含 W1；沙盒 17 張截圖；P3 先寫新再退舊有失敗注入測試。
   - id: daily
-    title: "每日與想起"
+    title: 每日與想起
     layer: self
-    status: in_progress
-    acceptance: owner_pending
-    tickets: [SAI-V4-PRODUCTION]
-    decisions: [ADR-070]
+    status: shipped
+    acceptance: fable_verified
+    tickets:
+      - SAI-V4-PRODUCTION
+    decisions:
+      - ADR-070
     state_key: daily_editing
+    serves:
+      - remember
+    why: 早上計畫、晚上回顧、Sai 回問一則舊重點：這是 L3 迴圈的日常形狀。
+    accepted_on: '2026-10-25'
+    acceptance_note: test_daily_recall 9 項、相關 82 項；沙盒：卡片出現、USED 存下、重開不再問。
   - id: self-model
-    title: "分層自我模型"
+    title: 分層自我模型
     layer: self
     status: planned
     state_key:
       - systems.self-model
       - systems.goal-model
       - systems.disagreement-ledger
+    serves:
+      - trust
+      - remember
+    why: 分層的自我與目標模型讓建議能連到你的長期約束，而不只是當下的問題。
+    problem: MVP-B 的範圍；要先定最小的 Self／Goal 結構。
   - id: weekly-review
-    title: "每週回顧"
+    title: 每週回顧
     layer: self
     status: future
-    depends_on: [daily]
-  # --- growth · 成長與行動
+    depends_on:
+      - daily
+    serves:
+      - remember
+      - see
+    why: 一週的回顧把 L3 從每天一則擴成趨勢：答了幾題、預測對了幾個、新增了哪些觀察。
   - id: outcome-learning
-    title: "結果與案例學習"
+    title: 結果與案例學習
     layer: growth
     status: shipped
     state_key:
@@ -351,47 +575,81 @@ nodes:
       - systems.pattern-candidate
       - systems.procedure-candidate
       - systems.learned-memory-runtime
+    serves:
+      - remember
+      - trust
+    why: 結果不是回答的一部分；只有可信的結果對才會變成案例與模式。
   - id: proposals
-    title: "調整提案"
+    title: 調整提案
     layer: growth
     status: shipped
-    depends_on: [outcome-learning]
+    depends_on:
+      - outcome-learning
     state_key: systems.adjustment-proposal
+    serves:
+      - trust
+    why: Sai 可以說「我覺得該改」，永遠不能說「我改了」。
   - id: self-review-loop
-    title: "自我檢視與調整執行"
+    title: 自我檢視與調整執行
     layer: growth
     status: planned
-    tickets: [SELF-001]
-    depends_on: [proposals]
+    tickets:
+      - SELF-001
+    depends_on:
+      - proposals
     state_key:
       - systems.self-review
       - systems.self-adjustment
+    serves:
+      - trust
+    why: 自我檢視依據的是結果證據，不是模型評模型。
+    problem: 核准後的執行器刻意沒做；要先有 MVP-B 的行動邊界。
   - id: skills
-    title: "技能"
+    title: 技能
     layer: growth
-    status: in_progress
-    acceptance: owner_pending
-    tickets: [SAI-V4-PRODUCTION-M6b]
-    decisions: [ADR-068]
+    status: shipped
+    acceptance: fable_verified
+    tickets:
+      - SAI-V4-PRODUCTION-M6b
+    decisions:
+      - ADR-068
     state_key: growth_m6b
+    serves:
+      - remember
+      - answer
+    why: 從模式長出可重用的做法，由你核准後 Sai 才照著做。
+    accepted_on: '2026-10-25'
+    acceptance_note: test_skills_m6b；技能頁在沙盒可匯入與開啟；Owner 已在真資料看過技能頁。
   - id: gamified-growth
-    title: "成長視覺化"
+    title: 成長視覺化
     layer: growth
     status: planned
     state_key: systems.gamified-growth
+    serves:
+      - see
+      - remember
+    why: 成長要看得見，但沒有證據的淺層 XP 不做。
+    problem: 指標已有（被想起、用在決定裡），缺的是在首頁的呈現。
   - id: tool-loop
-    title: "工具執行迴圈（MVP-B，含 PermissionLayer 重寫）"
+    title: 工具執行迴圈（MVP-B，含 PermissionLayer 重寫）
     layer: growth
     status: future
-    depends_on: [permissions]
+    depends_on:
+      - permissions
     state_key: systems.agent-activation-from-chat
+    serves:
+      - remember
+      - trust
+    why: Sai 動手之前要有伺服端的行動身分、同意綁定、冪等與稽核；PermissionLayer 現在沒有任何呼叫者。
   - id: goal-recommendations
-    title: "目標導向建議（MVP-B）"
+    title: 目標導向建議（MVP-B）
     layer: growth
     status: future
-  # --- platform · 平台與 SaaS
+    serves:
+      - remember
+    why: 建議要連到目標，並在之後的回合依結果重新評估。
   - id: runtime-events
-    title: "執行事件與歷史"
+    title: 執行事件與歷史
     layer: platform
     status: shipped
     state_key:
@@ -401,11 +659,18 @@ nodes:
       - systems.runtime-history-integrity
       - systems.runtime-history-api
       - systems.loop-heartbeat
+    serves:
+      - see
+      - own
+    why: 每一件發生過的事都有一列，首頁的動態與球的脈衝從這裡來。
   - id: runtime-safety
-    title: "本機邊界與資料完整性"
+    title: 本機邊界與資料完整性
     layer: platform
     status: shipped
-    decisions: [ADR-052, ADR-062, ADR-062]
+    decisions:
+      - ADR-052
+      - ADR-062
+      - ADR-062
     state_key:
       - systems.runtime-localhost-boundary
       - systems.runtime-version-visibility
@@ -414,92 +679,154 @@ nodes:
       - systems.source-location-redaction
       - systems.jsonl-append-integrity
       - systems.workspace-read-isolation
+    serves:
+      - own
+      - trust
+    why: 只綁 loopback、輸入有上限、撕裂寫入會被圍住、Workspace 讀取隔離：這些是地基。
   - id: permissions
-    title: "權限與 Guardian"
+    title: 權限與 Guardian
     layer: platform
     status: in_progress
     state_key:
       - systems.permission-layer
       - systems.guardian-engine
+    serves:
+      - trust
+    why: 行動的權限與 Guardian 規則；目前的 PermissionLayer 不看動作內容，不能當執行邊界。
+    problem: 重寫為伺服端動作身分加同意綁定，是 MVP-B 工具迴圈的前提。
   - id: test-isolation
-    title: "測試隔離與 PR 檢查"
+    title: 測試隔離與 PR 檢查
     layer: platform
     status: shipped
     state_key:
       - systems.test-isolation
       - systems.candidate-trace-pr-checks
+    serves:
+      - own
+    why: 測試永遠碰不到真資料；PR 檢查守住候選追蹤。
   - id: kernel-workspace
-    title: "Kernel／Workspace／Pack 邊界"
+    title: Kernel／Workspace／Pack 邊界
     layer: platform
     status: planned
-    decisions: [ADR-021]
+    decisions:
+      - ADR-021
     state_key:
       - systems.sai-kernel
       - systems.sai-workspace
       - systems.knowledge-pack
       - systems.sai-template
+    serves:
+      - own
+    why: Kernel 是可重用的殼，Workspace 是一個人的狀態，Pack 是可攜的知識；SaaS 的租戶就是 Workspace。
+    problem: Knowledge Pack 的安裝與跨範圍引用還沒定。
   - id: saas-prep
-    title: "SaaS 前置"
+    title: SaaS 前置
     layer: platform
-    status: in_progress
-    acceptance: owner_pending
-    tickets: [SAAS-PREP-001]
+    status: shipped
+    acceptance: fable_verified
+    tickets:
+      - SAAS-PREP-001
     state_key: saas_prep
+    serves:
+      - own
+    why: 六件不影響 v1 的小事，讓之後的多租戶不用重寫：用量戳記、可攜根目錄、同源 API、CORS 設定。
+    accepted_on: '2026-10-25'
+    acceptance_note: 分支全套 2915、合併後 27 項；六個 commit 皆為非行為變更，validate 與 build 綠。
   - id: sandbox
-    title: "沙盒"
+    title: 沙盒
     layer: platform
-    status: in_progress
-    acceptance: owner_pending
-    tickets: [SAI-V4-PRODUCTION-M7]
-    decisions: [ADR-069]
+    status: shipped
+    acceptance: fable_verified
+    tickets:
+      - SAI-V4-PRODUCTION-M7
+    decisions:
+      - ADR-069
     state_key: sandbox_m7
+    serves:
+      - see
+    why: 示範資料與腳本回覆，讓任何人不用金鑰就能走完每個流程。
+    accepted_on: '2026-10-25'
+    acceptance_note: test_sandbox_m7；Fable 的隔離 E2E 多次以 --sandbox 啟動並走完首次設定、首頁、知識、成長、技能、設定。
   - id: living-docs
-    title: "活文件系統"
+    title: 活文件系統
     layer: platform
     status: shipped
     state_key: systems.continuity-docs
+    serves:
+      - see
+      - own
+    why: SPEC、CURRENT_STATE、DECISIONS、LOG 是機器與人共用的真相；validate_docs 讓它們不會互相矛盾。
   - id: sqlite-switch
-    title: "ADR-059 SQLite 切換"
+    title: ADR-059 SQLite 切換
     layer: platform
     status: future
-    decisions: [ADR-059]
+    decisions:
+      - ADR-059
+    serves:
+      - own
+      - trust
+    why: 治理狀態進一個 SQLite 檔：不變量由觸發器守，一個 Workspace 一個檔，備份就是複製。
   - id: installer-v1-5
-    title: "v1.5 本機安裝版（Tauri 殼＋sidecar）"
+    title: v1.5 本機安裝版（Tauri 殼＋sidecar）
     layer: platform
     status: future
+    serves:
+      - own
+      - see
+    why: Tauri 殼加 Python sidecar，一個安裝檔，第二個人才裝得起來。
   - id: saas-alpha
-    title: "SaaS alpha（身份與租戶）"
+    title: SaaS alpha（身份與租戶）
     layer: platform
     status: future
-    depends_on: [saas-prep]
-  # --- surface · 介面與體驗
+    depends_on:
+      - saas-prep
+    serves:
+      - own
+    why: 身分、租戶、每人一個 SQLite 檔、BYOK；邀請制十人。
   - id: v4-home
-    title: "V4 首頁與殼"
+    title: V4 首頁與殼
     layer: surface
     status: in_progress
-    decisions: [ADR-043, ADR-064, ADR-058, ADR-065, ADR-065]
+    decisions:
+      - ADR-043
+      - ADR-064
+      - ADR-058
+      - ADR-065
+      - ADR-065
     state_key:
       - systems.cognitive-home-seam
       - systems.sai-core-runtime-ui
       - systems.runtime-circuit
       - systems.sai-core-final-visual
       - ui
+    serves:
+      - see
+    why: 球是 Sai 的存在，不住在 Chat 裡；回答、動態、計畫都圍著它。
+    problem: 首頁的細節仍在依你的日常使用調整。
   - id: map-board
-    title: "架構地圖與電路板"
+    title: 架構地圖與電路板
     layer: surface
     status: in_progress
     maturity: prototype
-    decisions: [ADR-042]
+    decisions:
+      - ADR-042
     state_key:
       - systems.ui-cognitive-map
       - systems.ui-semantic-zoom
       - systems.live-board
       - systems.architecture-live-visualization
+    serves:
+      - see
+    why: 架構地圖與電路板把 runtime 的每一步畫出來。
+    problem: V4 之後這兩個鏡頭要決定併入哪裡。
   - id: knowledge-views
-    title: "知識與個人世界視圖"
+    title: 知識與個人世界視圖
     layer: surface
     status: in_progress
-    decisions: [ADR-058, ADR-041, ADR-037]
+    decisions:
+      - ADR-058
+      - ADR-041
+      - ADR-037
     state_key:
       - systems.knowledge-observatory-ui
       - systems.knowledge-lens-3d
@@ -508,33 +835,62 @@ nodes:
       - systems.personal-universe-ui
       - systems.personal-universe-review-ux
       - systems.personal-world-governance-ux
+    serves:
+      - see
+      - feed
+    why: 知識與個人世界要能看、能歸檔、能改名、能移動。
+    problem: 3D 鏡頭與 V4 知識視圖重疊，要收斂成一套。
   - id: settings
-    title: "設定與引擎控制"
+    title: 設定與引擎控制
     layer: surface
     status: shipped
     state_key:
       - systems.provider-keys-settings-ui
       - systems.settings-navigation-ux
       - systems.provider-control-center
+    serves:
+      - own
+      - answer
+    why: 金鑰只送到本機、路線健康看得見、模型鏈看得見。
   - id: i18n
-    title: "介面多語"
+    title: 介面多語
     layer: surface
     status: shipped
     state_key: systems.ui-i18n
+    serves:
+      - see
+    why: 繁中優先，英文同步。
   - id: docs-portal
-    title: "文件入口（/docs）"
+    title: 文件入口（/docs）
     layer: surface
     status: shipped
     state_key: systems.ui-docs-portal
+    serves:
+      - see
+    why: 舊的 /docs 入口；/ 切換時退役。
   - id: dev-docs-portal
-    title: "開發用文件入口與 Roadmap 地圖"
+    title: 開發用文件入口與 Roadmap 地圖
     layer: surface
-    status: in_progress
-    acceptance: owner_pending
-    tickets: [{id: DEV-DOCS-PORTAL-001, url: "https://app.notion.com/p/40456cf4ab038167900ad21d1775635d"}]
-    depends_on: [docs-portal, living-docs]
+    status: shipped
+    acceptance: fable_verified
+    tickets:
+      - id: DEV-DOCS-PORTAL-001
+        url: https://app.notion.com/p/40456cf4ab038167900ad21d1775635d
+    depends_on:
+      - docs-portal
+      - living-docs
     state_key: dev_docs_portal
+    serves:
+      - see
+    why: 開發期只讀的文件入口與這張 Roadmap；改檔在 Cursor，頁面只負責看。
+    accepted_on: '2026-10-25'
+    acceptance_note: portal 26 項 pytest、vitest 172；正式 build 44 個資產無 docs 字串；Owner 已在真環境看過地圖。
   - id: source-alias-ui
-    title: "Source 別名 UI"
+    title: Source 別名 UI
     layer: surface
     status: planned
+    serves:
+      - answer
+      - feed
+    why: 人工別名讓跨語言檢索不靠模型猜；缺的是寫入的畫面。
+    problem: ADR-061 的路由與 UI 都還沒有。

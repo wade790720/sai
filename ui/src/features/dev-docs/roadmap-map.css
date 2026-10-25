@@ -1,4 +1,4 @@
-/* DEV-DOCS-PORTAL-001 P2: the ROADMAP v2 layered map (dev build only). */
+/* ROADMAP v3: the goal × progress map (dev build only). Columns = goals, rows = status bands. */
 .rm { --rm-shipped: #6fcf97; --rm-progress: #6ea8ff; --rm-planned: #e8c26a; --rm-future: #8a9099; display: flex; flex-direction: column; gap: 12px; }
 .rm-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; }
 .rm-bar h1 { margin: 0; font-size: 22px; }
@@ -10,10 +10,35 @@
 .rm .is-future { --c: var(--rm-future); }
 
 .rm-body { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 12px; }
-.rm-canvas { height: min(72vh, 820px); min-height: 420px; border: 1px solid var(--sn-line); border-radius: 12px; overflow: hidden; background: rgba(255, 255, 255, 0.015); }
+.rm-canvas { height: min(84vh, 1040px); min-height: 480px; border: 1px solid var(--sn-line); border-radius: 12px; overflow: hidden; background: rgba(255, 255, 255, 0.015); }
 
-.rm .react-flow__node.rm-layer { padding: 0; border: 1px dashed rgba(255, 255, 255, 0.1); border-radius: 12px; background: rgba(255, 255, 255, 0.02); box-shadow: none; cursor: default; }
-.rm-layer__label { padding: 8px 14px; font: 500 11px var(--sn-mono); letter-spacing: 0.12em; color: var(--sn-ink-2); }
+.rm-lead { margin: 0; max-width: 78ch; font-size: 13px; line-height: 1.5; color: var(--sn-ink-2); }
+
+/* Goal columns and status bands are plain nodes behind the capabilities. */
+.rm .react-flow__node.rm-goal { padding: 0; border: 1px solid rgba(255, 255, 255, 0.09); border-radius: 14px; background: rgba(255, 255, 255, 0.025); box-shadow: none; cursor: default; }
+.rm-goal__head { display: flex; flex-direction: column; gap: 3px; padding: 10px 14px; text-align: left; }
+.rm-goal__head strong { font-size: 13px; font-weight: 600; color: var(--sn-ink); }
+.rm-goal__head span { font-size: 11px; line-height: 1.35; color: var(--sn-ink-3); white-space: normal; }
+.rm-goal__head.is-focus { background: rgba(255, 255, 255, 0.05); border-radius: 14px 14px 0 0; }
+.rm .react-flow__node.rm-band { display: flex; align-items: center; justify-content: center; padding: 0; border: 0; background: transparent; box-shadow: none; cursor: default; }
+.rm-band__label { writing-mode: vertical-rl; transform: rotate(180deg); font: 500 11px var(--sn-mono); letter-spacing: 0.18em; color: var(--c); }
+
+/* Selecting a node lights its chain: solid frame = built on, dashed frame = paves the way for. */
+.rm .react-flow__node.rm-node.is-dim { opacity: 0.18; filter: grayscale(0.6); }
+.rm .react-flow__node.rm-node.is-focus { outline: 2px solid #fff; outline-offset: 2px; }
+.rm .react-flow__node.rm-node.is-up { outline: 2px solid var(--c); outline-offset: 2px; }
+.rm .react-flow__node.rm-node.is-down { outline: 2px dashed var(--c); outline-offset: 2px; }
+.rm .rm-edge.is-lit path { stroke: rgba(255, 255, 255, 0.85); stroke-width: 2; }
+.rm .rm-edge.is-dim path { stroke: rgba(230, 234, 236, 0.08); }
+
+/* What is being solved now, under the goal it serves. */
+.rm-now { padding: 12px 16px; border: 1px solid var(--sn-line); border-radius: 12px; background: var(--sn-panel); }
+.rm-now h2 { margin: 0 0 8px; font-size: 14px; font-weight: 500; }
+.rm-now__grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 10px 18px; }
+.rm-now__goal h3 { margin: 0 0 4px; font-size: 12px; font-weight: 500; color: var(--sn-ink-3); }
+.rm-now__goal ul { display: flex; flex-direction: column; gap: 5px; margin: 0; padding: 0; list-style: none; }
+.rm-now__goal li { font-size: 12.5px; line-height: 1.4; }
+.rm-now__goal li span { display: block; color: var(--sn-ink-2); }
 
 .rm .react-flow__node.rm-node {
   display: flex; align-items: center; box-sizing: border-box; padding: 0 10px 0 22px;
@@ -29,22 +54,28 @@
 .rm .react-flow__node.rm-node.is-pending { box-shadow: 0 0 0 2px var(--rm-progress); }
 .rm-badge { flex-shrink: 0; margin-left: 6px; padding: 0 6px; border: 1px solid currentColor; border-radius: 999px; font-size: 10px; line-height: 16px; color: var(--sn-ink-2); white-space: nowrap; }
 .rm-badge.is-pending { color: var(--rm-progress); }
+.rm-badge.is-verified { color: var(--rm-shipped); }
 .rm-node .rm-badge { margin-left: auto; }
 .rm-legend li.is-pending i { box-shadow: 0 0 0 2px var(--rm-progress); background: transparent; }
+.rm-legend li.is-verified i { box-shadow: 0 0 0 2px var(--rm-shipped); background: transparent; }
 .rm-ticket { margin-right: 8px; }
 a.rm-ticket { color: #b9b0ff; }
 .rm-key, .rm-evidence { display: block; }
-.rm .react-flow__node.rm-node.selected { outline: 2px solid var(--c); outline-offset: 2px; }
 .rm .react-flow__node.rm-node .react-flow__handle { opacity: 0; }
 .rm .rm-edge path { stroke: rgba(230, 234, 236, 0.35); }
 
 .rm .react-flow__controls { box-shadow: none; }
 .rm .react-flow__controls button { background: #10151b; border-color: var(--sn-line); fill: var(--sn-ink-2); }
 
-.rm-panel { width: 300px; max-height: min(72vh, 820px); overflow: auto; box-sizing: border-box; padding: 16px 18px; border: 1px solid var(--sn-line); border-radius: 12px; background: var(--sn-panel); font-size: 13px; }
+.rm-panel { width: 300px; max-height: min(84vh, 1040px); overflow: auto; box-sizing: border-box; padding: 16px 18px; border: 1px solid var(--sn-line); border-radius: 12px; background: var(--sn-panel); font-size: 13px; }
 .rm-panel h2 { margin: 0 0 6px; font-size: 15px; font-weight: 500; line-height: 1.4; word-break: break-word; }
 .rm-status { margin: 0 0 10px; color: var(--sn-ink-2); }
 .rm-panel .sn-docs__src { margin-left: 0; }
+.rm-why { margin: 10px 0 0; line-height: 1.55; }
+.rm-problem { margin: 10px 0 0; padding: 8px 10px; border-left: 3px solid var(--rm-progress); background: rgba(110, 168, 255, 0.08); line-height: 1.5; }
+.rm-problem strong { display: block; margin-bottom: 2px; font-size: 11px; font-weight: 500; color: var(--rm-progress); }
+.rm-serve { display: inline-block; margin: 0 6px 4px 0; padding: 0 7px; border: 1px solid var(--sn-line); border-radius: 999px; font-size: 12px; line-height: 18px; }
+.rm-note { display: block; margin-top: 2px; color: var(--sn-ink-2); }
 .rm-panel dl { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 6px 12px; margin: 14px 0 0; }
 .rm-panel dt { color: var(--sn-ink-3); }
 .rm-panel dd { margin: 0; word-break: break-word; }

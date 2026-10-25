@@ -166,14 +166,30 @@ def test_one_key_belongs_to_one_node(roadmap, state):
 
 
 def test_built_but_not_accepted_is_never_shipped(roadmap, state):
-    """Q5: IMPLEMENTED + ENGINEERING VERIFIED without the Owner's acceptance stays in_progress."""
-    assert node(roadmap, "answer-then-relate")["status"] == "in_progress"
-    assert node(roadmap, "answer-then-relate")["acceptance"] == "owner_pending"
-    node(roadmap, "answer-then-relate")["status"] = "shipped"
+    """Q5 (ROADMAP v3): owner_pending and live_pending stay in_progress; fable_verified carries its date and note."""
+    for n in roadmap["nodes"]:
+        if n.get("acceptance") in ("owner_pending", "live_pending"):
+            assert n["status"] != "shipped", n["id"]
+        if n.get("acceptance") == "fable_verified":
+            assert n.get("accepted_on") and n.get("acceptance_note"), n["id"]
+    assert node(roadmap, "capture")["acceptance"] == "live_pending"
+    node(roadmap, "capture")["status"] = "shipped"
+    assert "ROADMAP.yaml node 'capture': live_pending is never shipped" in vd.validate_roadmap(roadmap, state)
+    del node(roadmap, "saas-prep")["accepted_on"]
+    assert "ROADMAP.yaml node 'saas-prep': fable_verified needs accepted_on and acceptance_note" in vd.validate_roadmap(roadmap, state)
+
+
+def test_every_node_serves_a_goal_and_says_why(roadmap, state):
+    """ROADMAP v3: goals exist, every node serves one and has a why; unfinished nodes name their problem."""
+    assert {g["id"] for g in roadmap["goals"]} == {"feed", "answer", "remember", "trust", "own", "see"}
+    assert vd.validate_roadmap(roadmap, state) == []
+    node(roadmap, "read-now")["serves"] = ["nope"]
+    del node(roadmap, "model-router")["why"]
+    del node(roadmap, "capture")["problem"]
     errors = vd.validate_roadmap(roadmap, state)
-    assert any(e.startswith("ROADMAP.yaml node 'answer-then-relate': shipped, but CURRENT_STATE answer_then_relate") for e in errors), errors
-    node(roadmap, "saas-prep")["status"] = "shipped"
-    assert "ROADMAP.yaml node 'saas-prep': shipped, but CURRENT_STATE saas_prep records no Owner acceptance" in vd.validate_roadmap(roadmap, state)
+    assert "ROADMAP.yaml node 'read-now': serves 'nope' is not a goal" in errors
+    assert "ROADMAP.yaml node 'model-router': missing 'why'" in errors
+    assert "ROADMAP.yaml node 'capture': in_progress needs 'problem' (what it solves now)" in errors
 
 
 def test_acceptance_maturity_and_tickets_have_fixed_shapes(roadmap, state):

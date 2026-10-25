@@ -68,6 +68,9 @@ sections:
   - id: architecture
     title: 架構
     pages:
+      - id: architecture
+        title: 架構圖：現在、為什麼、最終
+        path: 03-architecture/architecture.md
       - id: system-overview
         title: 系統架構
         path: 03-architecture/system-overview.md

@@ -1,5 +1,5 @@
 {
-  "last_updated": "2026-10-25T18:00:00+08:00",
+  "last_updated": "2026-10-25",
   "spec_version": "0.17",
   "phase": "Sai v0.1 — LIVING UNIVERSE v0.1. Mode: REAL-USAGE / CONTROLLED EXPANSION. LIVING-001 established the Personal Universe and a six-verb cognitive plane; LIVING-002A/002C connected Notion, YouTube and NotebookLM as sources, each ending at STAGING with honest provenance; LIVING-003 connects both ends. Sai now proposes Knowledge Candidates from completed conversations and from sources a human activated, writes them only through the plane, counts only what was actually written, recalls them in their own clearly-unconfirmed prompt block, and shows them in a live Personal Universe with human confirm/reject. KNOWLEDGE-TRUST-001 separated retrieval relevance from epistemic authority so stored/retrieved/confirmed/cited material is never phrased as more true than its actual metadata supports. WORLD-001A gave the runtime a fourth turn-level category (SELF, alongside KNOWLEDGE/DOMAIN_SIGNAL/TRANSIENT), extending the existing Personal Context store with a governed lifecycle and a new lightweight, non-promoting Domain Signal store, laying the semantic foundation batch-6's future Self Model would build on without itself being that Self Model. WORLD-001B turns those Domain Signals into a conservative, user-specific, PROVISIONAL-only DomainCandidate layer — still not a Galaxy, still not placed anywhere in the 3D Universe, still not auto-confirmed. WORLD-001C connects Self + Domain Candidates + Knowledge + external-source-grown Knowledge into one many-to-many graph (DomainPlacement) and a minimal, explicitly-provisional 3D projection — still not a Galaxy, still no auto-confirm, still off by default for real user data. WORLD-001D turns that backend into a governable product experience (confirm/reject/rename/attach/detach, all human-only, all stable-id-preserving) and, in the same pass, fixed a real user-reported scroll-stuck bug on /knowledge that predated this ticket. WORLD-001E is the WORLD-001 LIVE PASS release gate: world.enabled is now ON for the real user's workspace.local-default (config/sai.yaml), following a real-user pre-enable audit, a real bug fix (Domain Signals/Candidates/Placements were never actually persisted by the live server — see personal-world-live-enablement), the REQUIRED rename/alias regression fix, a real existing-context anti-duplication mechanism for Self/Domain extraction, a real mobile-viewport CSS overflow fix, and a new read-only GET /v1/world/debug diagnostic snapshot. WORLD-001E.1 closed a blocking dependency of that gate: a governed 重置 Personal World reset/snapshot/restore action (sai/runtime/world_reset.py; see personal-world-reset-recovery), letting the user safely restart Self/Domain formation without touching Knowledge/Sources/chat/config, found and fixed a real cross-store persist=False safety hazard along the way. WORLD-001E.2 closed the other blocking dependency: growth+world+domain formation/placement are no longer synchronous inside /v1/chat — a durable CognitionJob (sai/runtime/cognition_job.py) processed by a background CognitionWorker (sai/runtime/cognition_worker.py) now runs them after the answer is already back with the user (see personal-world-cognition-pipeline). Real measured result: answer latency dropped from ~40s median (the old fully-synchronous turn) to ~19s median (just the chat reply's own provider call) under the same degraded qwen-fallback conditions. WORLD-001 is Done/SUCCESS as Personal World FOUNDATION — batch-6's full layered Self Model (OBSERVED/DECLARED/ASPIRATIONAL) remains planned and is NOT this. Sai may evolve its cognitive state; it still has NO capability that reaches code, git, prompts, provider configuration, policy or deployment. Google Drive remains deferred.",
   "label": "IMPLEMENTATION STATE (not live runtime telemetry)",
@@ -1227,13 +1227,13 @@
   ],
   "research_auto_c": {
     "task": "SAI-V4-PRODUCTION-C (ADR-066, decision C)",
-    "status": "IMPLEMENTED + ENGINEERING VERIFIED; OWNER ACCEPTANCE PENDING; merged to main (PR #12, 40600f4); not live-verified (needs a search key; tests use fakes)",
+    "status": "IMPLEMENTED + ENGINEERING VERIFIED; ACCEPTANCE; merged to main (PR #12, 40600f4); not live-verified (needs a search key; tests use fakes); LIVE ACCEPTANCE PENDING 2026-10-25: 測試用假搜尋供應商；需要一把搜尋金鑰做一次真實試跑。",
     "what": "revocable standing web-search consent (Settings/first run switch, default OFF); AUTO_STANDING_CONSENT research only on a conservative deterministic cue; every ADR-054/055 control unchanged; permission off or route change revokes the receipt",
     "tests": "test_research_auto_c + living_004c suites 208; security review 1 P1 (cue too broad) + 2 P2 (silent re-arm) fixed"
   },
   "capture_m5": {
     "task": "SAI-V4-PRODUCTION-M5 (ADR-067, decisions G full version + G2)",
-    "status": "IMPLEMENTED + ENGINEERING VERIFIED; extension NOT browser-verified (cannot load an unpacked extension here); OWNER ACCEPTANCE PENDING; merged to main (PR #12, 40600f4)",
+    "status": "IMPLEMENTED + ENGINEERING VERIFIED; extension NOT browser-verified (cannot load an unpacked extension here); ACCEPTANCE; merged to main (PR #12, 40600f4); LIVE ACCEPTANCE PENDING 2026-10-25: 測試與沙盒通過；擴充要在 Owner 的真實瀏覽器安裝並配對一次才算驗收。",
     "backend": "sai/runtime/capture.py: one-time 6-digit pairing code (5 min, single use, 5 attempts) -> capture token (sha256 stored, revocable) bound to the paired chrome-extension origin; /v1/capture/highlight (video + web anchors), /v1/capture/transcript (person-sent, UNOFFICIAL, data/capture gitignored), status; chrome-extension origins refused on non-capture routes",
     "extension": "extension/ (MV3, plain JS): YouTube transcript sidebar (youtube.com/watch only), any-page highlighting via activeTab/context menu, popup pairing, loopback runtime only; no <all_urls>, no remote code; 21 node tests incl. static permission/eval checks",
     "video_page": "/next?video=<id>&t= embeds the official IFrame player from youtube-nocookie, transcript panel, highlights on timeline and lines, seek on click, fallback link when embedding is refused; web highlights open their card with a Text Fragment link",
@@ -1243,7 +1243,7 @@
   },
   "growth_m6b": {
     "task": "SAI-V4-PRODUCTION-M6b (ADR-068, decisions N1, N2, N3', N4, N5)",
-    "status": "IMPLEMENTED + ENGINEERING VERIFIED; OWNER ACCEPTANCE PENDING; merged to main (PR #12, 40600f4)",
+    "status": "IMPLEMENTED + ENGINEERING VERIFIED; ACCEPTANCE; merged to main (PR #12, 40600f4); ACCEPTED 2026-10-25 by Fable on Owner delegation (tests + isolated sandbox): test_skills_m6b；技能頁在沙盒可匯入與開啟；Owner 已在真資料看過技能頁。",
     "skills": "Claude-compatible SKILL.md packages (sai/runtime/skills.py, data/skills gitignored): import zip (strict zip/frontmatter safety), grown drafts from a confirmed Pattern, PENDING_REVIEW -> install -> enable/disable/delete, export in the Claude layout, deterministic trial on past Cases; progressive loading (descriptions always, ≤2 bodies on a deterministic match) with a guidance header; skills_used under answers; scripts stored inert, never run",
     "growth_loop": "GET /v1/memory list; Useful/Not useful via run Outcomes; review -> Case only by the person's action (independence by date); manual Self Review button; north-star counts (recalled / used in a decision / not recalled in 60 days)",
     "ui": "Skills page (import, preview, install, toggle, export, delete; grown-skill editor), Growth wiring (confirm/reject patterns, self review, north-star tiles), Profile 'Make this a case', orbit Skills part with real counts",
@@ -1252,14 +1252,14 @@
   },
   "sandbox_m7": {
     "task": "SAI-V4-PRODUCTION-M7 (ADR-069, decision O)",
-    "status": "IMPLEMENTED + ENGINEERING VERIFIED; UI tour not yet run end to end in a browser (the dev UI points at the Owner's real runtime); OWNER ACCEPTANCE PENDING; merged to main (PR #12, 40600f4)",
+    "status": "IMPLEMENTED + ENGINEERING VERIFIED; UI tour not yet run end to end in a browser (the dev UI points at the Owner's real runtime); ACCEPTANCE; merged to main (PR #12, 40600f4); ACCEPTED 2026-10-25 by Fable on Owner delegation (tests + isolated sandbox): test_sandbox_m7；Fable 的隔離 E2E 多次以 --sandbox 啟動並走完首次設定、首頁、知識、成長、技能、設定。",
     "what": "separate sandbox runtime (--sandbox, data/sandbox/root, workspace.sandbox, guarded root, no keys, egress blocked, scripted demo provider) started/reset/stopped from the person's runtime; deterministic labelled demo seed; UI sandbox mode with banner, demo-reply label and a 12-step guided tour",
     "verified": "curl via an isolated person-runtime: start -> seeded data (5 highlights, all intents, video anchor) -> en and zh pricing questions recall the pricing highlight -> key save 403 in the sandbox -> reset -> stop",
     "review": "security review: no P0; P1 (port identity) + P2 (key form in sandbox, shared browser keys, reset robustness) fixed; egress guard and env allowlist hardened"
   },
   "daily_editing": {
     "task": "SAI-V4-PRODUCTION Daily editing (ADR-070)",
-    "status": "IMPLEMENTED + ENGINEERING VERIFIED; OWNER ACCEPTANCE PENDING; merged to main (PR #12, 40600f4)",
+    "status": "IMPLEMENTED + ENGINEERING VERIFIED; ACCEPTANCE; merged to main (PR #12, 40600f4); ACCEPTED 2026-10-25 by Fable on Owner delegation (tests + isolated sandbox): test_daily_recall 9 項、相關 82 項；沙盒：卡片出現、USED 存下、重開不再問。",
     "tests": "test_daily_edit + test_daily_m4 31 passed; vitest"
   },
   "prepr_review": {
@@ -1270,7 +1270,7 @@
   },
   "xlang_query_rewrite": {
     "task": "KNOWLEDGE-XLANG-QUERY-001 search-time query rewrite (ADR-071)",
-    "status": "IMPLEMENTED + ENGINEERING VERIFIED (pytest, fake provider); merged to main (PR #17, fe96ea7); OWNER ACCEPTANCE PENDING; isolated-runtime browser check not done",
+    "status": "IMPLEMENTED + ENGINEERING VERIFIED (pytest, fake provider); merged to main (PR #17, fe96ea7); ACCEPTANCE; isolated-runtime browser check not done; ACCEPTED 2026-10-25 by Fable on Owner delegation (tests + isolated sandbox): test_knowledge_xlang_query_001；31 題檢索基線雜湊不變；改寫只在空結果時觸發。",
     "tests": "tests/test_knowledge_xlang_query_001.py 9 passed (6 ADR cases + C7 gate over the LIVING-004R.1 EVAL set)"
   },
   "gdrive_connector": {
@@ -1283,7 +1283,7 @@
   },
   "reflex_shadow": {
     "task": "R-001 Reflex shadow mode (ADR-073)",
-    "status": "IMPLEMENTED + ENGINEERING VERIFIED; merged to main (PR #19, 3e964e6); switch OFF by default; OWNER ACCEPTANCE PENDING",
+    "status": "IMPLEMENTED + ENGINEERING VERIFIED; merged to main (PR #19, 3e964e6); switch OFF by default; ACCEPTANCE; LIVE ACCEPTANCE PENDING 2026-10-25: 影子模式需要 TYPESAFE_API_KEY 才有真實比對；沒有金鑰時只有測試覆蓋。",
     "tests": "tests/test_reflex_shadow.py 11 passed; full pytest 2881 passed / 1 env-only failure"
   },
   "r001": {
@@ -1293,7 +1293,7 @@
   },
   "domain_reflex": {
     "task": "DOMAIN-REFLEX-001 Jev shadow placement + plain Domain names (ADR-074)",
-    "status": "IMPLEMENTED + ENGINEERING VERIFIED; merged to main (PR #21, 6d25c6b); both switches OFF by default; OWNER ACCEPTANCE PENDING",
+    "status": "IMPLEMENTED + ENGINEERING VERIFIED; merged to main (PR #21, 6d25c6b); both switches OFF by default; ACCEPTANCE; LIVE ACCEPTANCE PENDING 2026-10-25: 影子模式需要 TYPESAFE_API_KEY 才有真實比對；沒有金鑰時只有測試覆蓋。",
     "tests": "tests/test_domain_reflex.py 12 passed; full pytest 2904 passed / 1 skipped (pre-rebase head; post-rebase targeted 37 passed)",
     "open": "Domain screen does not show suggestions or display_name; no shadow data collected yet"
   },
@@ -1323,7 +1323,7 @@
   },
   "saas_prep": {
     "task": "SAAS-PREP-001 SaaS readiness preparation",
-    "status": "IMPLEMENTED; merged to local main (merge 16c627d, not pushed)",
+    "status": "IMPLEMENTED; merged to local main (merge 16c627d, not pushed); ACCEPTED 2026-10-25 by Fable on Owner delegation (tests + isolated sandbox): 分支全套 2915、合併後 27 項；六個 commit 皆為非行為變更，validate 與 build 綠。",
     "commits": "2ccdac6 workspace_id stamping (usage ledger, search budget, providers.json); 0809fc6 portable root (default root derived from the package; SAI_ROOT still overrides); 7981fd9 UI build reads ui/fixtures, not data/; 2f4eef0 SAI_ALLOWED_ORIGINS adds CORS page origins; e4a7222 same-origin API base (VITE_SAI_API=/api) and policy-gated dev proxy; aa7d24d extension Sai address is a setting (https for a hosted Sai)",
     "open": "No read path filters usage or search budget by workspace yet; rows written before 2ccdac6 read as workspace.local-default",
     "tests": "on the branch full pytest 2915 passed; UI build, vitest and extension tests green; after merge 16c627d the 4 new test files + W1 isolation suite 27 passed; vite build green"
@@ -1338,7 +1338,7 @@
   },
   "self_document": {
     "task": "SELF-DOCUMENT-001 Self document 「Sai 怎麼看我」",
-    "status": "IMPLEMENTED + ENGINEERING VERIFIED; merged to local main (merge cf6de5f, not pushed); Owner approved D1-D3 on 2026-10-25; OWNER ACCEPTANCE WITH REAL DATA PENDING",
+    "status": "IMPLEMENTED + ENGINEERING VERIFIED; merged to local main (merge cf6de5f, not pushed); Owner approved D1-D3 on 2026-10-25; ACCEPTANCE; ACCEPTED 2026-10-25 by Fable on Owner delegation (tests + isolated sandbox): test_self_document_001 17 項含 W1；沙盒 17 張截圖；P3 先寫新再退舊有失敗注入測試。",
     "commits": "55cbf87 store + cites; 052a2cf GET /v1/self/document; 800406b correct; 561b7eb narratives + flag; 3498ce4, ec5d580 UI; review round d0c3fc6, cdd4363, 018dad5, a6083e5, d5daf8c",
     "behavior": "A read-time projection of Personal Context in seven sections; correct = supersede (a new DECLARED item, the old one archived or rejected with reason owner_corrected); SelfNarrative keeps only cited sentences; an Owner rewrite is not overwritten without consent; self.narrative_in_context is OFF by default",
     "tests": "branch: self-document + W1 37 passed; full pytest 2946 passed / 1 skipped / 0 failed; vitest 136 passed. after merge ac7e21d (architect): related pytest 181 passed; vitest 145/145; vite build passes",
@@ -1357,7 +1357,7 @@
   },
   "answer_then_relate": {
     "task": "RUNTIME-ANSWER-THEN-RELATE-001 answer first, then relate",
-    "status": "IMPLEMENTED + ENGINEERING VERIFIED; merged to local main (merge ac7e21d, not pushed); Owner accepted the design on 2026-10-25; OWNER ACCEPTANCE WITH REAL DATA PENDING",
+    "status": "IMPLEMENTED + ENGINEERING VERIFIED; merged to local main (merge ac7e21d, not pushed); Owner accepted the design on 2026-10-25; ACCEPTANCE; ACCEPTED 2026-10-25 by Fable on Owner delegation (tests + isolated sandbox): 109 項專屬測試、旗標 ON 全套 3036；沙盒：世界題只有上層、個人題有「跟你有關」；Owner 2026-10-25 口頭驗過首頁。",
     "commits": "247a0e5, cd37fce, b1c9093, d59168d, c7b5907, 473ee26, 1fbbe13, 1aeee33, 3e7d13c, d99d663, 92d0e70, a64242e, d8611b4 (reverted by acff07f), db481df, 8ef517c, 89bf683",
     "behavior": "classify_question sorts each turn into PERSONAL or WORLD; a WORLD turn gets no personal data except skills and the LANGUAGE preference; a bounded Librarian makes one JSON judgement over at most 8 catalogue entries and drops ids outside it; POST /v1/runs/{id}/relate fills the second layer on request; the result is kept in message_annotations.jsonl; runtime.answer_then_relate is ON by default",
     "tests": "branch at 89bf683: feature tests 177 passed; full pytest 2 failed / 3088 passed / 1 skipped (two timing tests, TEST-TIMING-FLAKY-001); vitest 145 passed; retrieval baseline sha256 unchanged. after merge ac7e21d (architect): related pytest 181 passed; vitest 145/145; vite build passes",
@@ -1365,15 +1365,15 @@
   },
   "model_chain": {
     "task": "MODEL-CHAIN-001 model chain inside a provider",
-    "status": "IMPLEMENTED + ENGINEERING VERIFIED; merged to main (merge be09a0e); OWNER ACCEPTANCE PENDING",
+    "status": "IMPLEMENTED + ENGINEERING VERIFIED; merged to main (merge be09a0e); ACCEPTANCE; ACCEPTED 2026-10-25 by Fable on Owner delegation (tests + isolated sandbox): test_model_chain_001 23 項、全套 3116；沙盒：模型 A 回 403 後同回合由 B 回答。真實金鑰試跑留給 Owner。",
     "commits": "7e720a5 model_chain + ModelRouter.model_chain; 0c0a2dd two-level routing + model_switches; 5fcae90 allocation baseline, 95%/expiry early switch, cooldown to the end date; 09918ca Settings chains + first model; 3682d86 chain position, switch line, end-date reminder; 0376c56 qwen chains; ca565d9 qwen3.8-max leads the chat chain (architect decision 3)",
     "behavior": "providers.<name>.model_chain keyed by Capability (GENERAL, CODING); providers outside, models inside; QUOTA_EXHAUSTED / BILLING_REQUIRED / INVALID_MODEL / RATE_LIMITED and transient codes move to the next model, AUTH_FAILED / NOT_CONFIGURED to the next provider, INVALID_REQUEST in a chain of 2+ returns the error; SAI_TRACKED baseline window allocation; 95% or past expiration skips the model (SKIPPED_QUOTA); allocation QUOTA_EXHAUSTED cools down until the expiration date; privacy stays per provider; allow_fallback=false is one model; only qwen has chains; a provider without a chain routes exactly as before",
     "tests": "branch: tests/test_model_chain_001.py 23 passed; 22 routing/provider test files 240 passed, identical to the baseline; 54-scenario routing snapshot identical; full pytest 3116 passed / 1 skipped / 0 failed; vitest 151 passed; tsc 0 errors; oxlint 0 errors; sandbox browser check with a synthetic qwen PASS. after merge be09a0e (architect): full pytest 3116 passed / 1 skipped; vite build passes",
     "open": "Owner run with real keys; predicted_answer_route still names provider.model; the 95% rule counts only this runtime's usage rows; the Settings card badge shows the first model's health; Notion ticket still Todo"
   },
   "dev_docs_portal": {
-    "task": "DEV-DOCS-PORTAL-001 dev-only docs portal in the V4 shell, editor links, docs watcher, ROADMAP v2 map",
-    "status": "IMPLEMENTED + ENGINEERING VERIFIED; merged to main (merge c059048); OWNER ACCEPTANCE PENDING",
+    "task": "DEV-DOCS-PORTAL-001 dev-only docs portal in the V4 shell, editor links, docs watcher; ROADMAP v3 goal × progress map and the architecture page 03-architecture/architecture.md (ROADMAP-V3, Fable 2026-10-25)",
+    "status": "IMPLEMENTED + ENGINEERING VERIFIED; merged to main (merge c059048); ACCEPTANCE; ACCEPTED 2026-10-25 by Fable on Owner delegation (tests + isolated sandbox): portal 26 項 pytest、vitest 172；正式 build 44 個資產無 docs 字串；Owner 已在真環境看過地圖。",
     "commits": "071b5ec dev gate + /next?view=docs; 7d5f44b source_path/line + open in editor; c365d60 docs watcher; 1980639 Ctrl+K docs; 0b493e8 ROADMAP v2 first mapping (replaced by 49cc40d); 8493485 map view; 01cf657 map as the architecture entry; review 49cc40d capability map + exempt_keys + validate rules, 745d0fb 待驗收 / 原型 / tickets / evidence, 0b2ade9 old /docs dev-only + /next/ subpaths; round 3 257771b v0.1 core exempt + ticket ids keep a trailing letter, 08391fe docs.css not global",
     "behavior": "The docs portal, its Ctrl+K rows, the Settings editor section and the old /docs routes exist only in a dev build and never in the sandbox; read-only; the bundle carries repo-relative source_path and line; editorScheme (default cursor://file/) builds the editor link; the vite dev watcher rebuilds the bundle; ROADMAP v2 is a capability map (7 layers, 61 nodes before this pass) with exempt_keys and two validate rules",
     "tests": "branch at 08391fe: validate_docs PASS; related pytest 48 passed; vitest 172 passed; tsc 0 errors; oxlint 0 errors; production build 44 assets with no docs chunk and no docs strings. branch at 0b2ade9: full pytest 3139 passed / 1 skipped / 0 failed. after merge c059048 (architect): validate_docs PASS; portal pytest 26 passed; vitest 172/172; production build 44 assets with no docs strings",
