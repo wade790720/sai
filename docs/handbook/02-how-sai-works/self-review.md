@@ -16,7 +16,9 @@ Sai 可以檢視自己最近做得怎樣，然後提出調整提案（Adjustment
 - 不可信的 run 直接排除，不當成負面證據。
 - 所有 run 都不可信時，結果是 SKIPPED。
 
-## 四種檢視類別（`sai/runtime/self_review.py`）
+## 四種檢視類別
+
+類別定義在 `sai/runtime/self_review.py`。
 
 | 類別 | 最少證據 |
 |------|----------|
