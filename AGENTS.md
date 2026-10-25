@@ -55,8 +55,6 @@ refactors or implementation work whose contracts are unchanged.
 | `docs/source/DECISIONS.json` | **Why** important choices were made |
 | `docs/source/ROADMAP.yaml` | Layered architecture map (ROADMAP v2): nodes with `state_key` into CURRENT_STATE, checked by validate_docs (not implementation proof) |
 | `docs/source/OPEN_QUESTIONS.json` | Explicitly **OPEN** design questions (do not invent answers) |
-| `docs/content/*.md` | Long-form explanation only (not critical state) |
-| `docs/legacy/` | Migrated old Markdown — not canonical |
 | `data/dev/executions.jsonl` | Mirror of execution records |
 | `docs/source/scenes/*.yaml` | Hierarchical scene graph for the `/map` semantic-zoom UI (additive to SPEC.yaml — see ADR-008) |
 | `ui/src/generated/docs.bundle.json` | Generated — **DO NOT EDIT MANUALLY** (now also carries `scenes`) |

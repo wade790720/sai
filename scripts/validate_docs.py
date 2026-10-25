@@ -16,7 +16,6 @@ _vlc_spec = importlib.util.spec_from_file_location("verify_log_corrections", ROO
 log_corrections = importlib.util.module_from_spec(_vlc_spec)
 _vlc_spec.loader.exec_module(log_corrections)
 SOURCE = ROOT / "docs" / "source"
-DIAGRAMS = ROOT / "docs" / "diagrams"
 SCENES = ROOT / "docs" / "source" / "scenes"
 
 ALLOWED_RESULTS = {"SUCCESS", "PARTIAL", "FAILED", "ROLLED_BACK"}
@@ -432,22 +431,6 @@ def main() -> int:
                 errors.append(f"LOG.jsonl line {i}: timestamp missing timezone: {ts}")
     except Exception as exc:  # noqa: BLE001
         errors.append(f"LOG.jsonl read error: {exc}")
-
-    for diagram in (
-        "sai-core.json",
-        "universe-map.json",
-        "learning-loop.json",
-        "knowledge-universe-layers.json",
-        "kernel-workspace-boundary.json",
-    ):
-        path = DIAGRAMS / diagram
-        if not path.exists():
-            errors.append(f"Missing diagram: {path}")
-        else:
-            try:
-                load_json(path)
-            except Exception as exc:  # noqa: BLE001
-                errors.append(f"Diagram parse error {diagram}: {exc}")
 
     for extra in ("ROADMAP.yaml", "OPEN_QUESTIONS.json"):
         path = SOURCE / extra

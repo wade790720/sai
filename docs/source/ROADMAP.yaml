@@ -397,8 +397,8 @@ nodes:
     state_key: systems.knowledge-universe
     serves:
       - see
-    why: 3D 的知識宇宙是早期的視覺化探索。
-    problem: 要決定它是 V4 知識視圖的一個鏡頭，還是退役。
+    why: 知識宇宙是 V4 知識視圖的領域層（Knowledge → Domain）。
+    problem: 舊的 3D 知識宇宙已決定退役（Owner，2026-10-26）；程式隨舊路由一起移除，還沒做。
   - id: knowledge-growth
     title: 知識成長與候選
     layer: knowledge

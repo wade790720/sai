@@ -15,7 +15,7 @@
 人腦**無法全盤細節地記住**自己學過的東西。書、筆記、經驗、方法論都還在，但**做決定的當下想不起來**，於是等於沒學過。
 
 **Sai 是什麼？**
-個人認知作業系統（Personal Cognitive Operating System）。不是第二大腦、不是聊天機器人、不是 RAG、不是記憶層、不是模型。
+個人認知作業系統（Personal Cognitive Operating System）。
 
 **解決什麼問題？**
 把已經累積的知識與經驗，在**正確的時機**帶回你面前，並且把它們**連結、綜合、升級**成更好的判斷。
@@ -43,6 +43,13 @@ Sai 的氣質來自三個概念性靈感。**這些是概念參照，不是要�
 | **賈維斯 Jarvis** | 鋼鐵人 | 理解情境、管理風險、處理事情、主動協助 |
 | **拉斐爾 Raphael** | 史萊姆 | 持續消化累積知識、重組、抽象化、升級，從既有認知進化出新能力 |
 
+合起來，Sai 要成為**可信的策略夥伴**（trusted strategic companion）。MVP 要證明一條安全的個人認知迴圈：
+
+```
+Know me → Use knowledge → Help me → Remember → Learn → Improve
+   → Review → Propose → Wait for approval
+```
+
 ---
 
 ## 2. 產品定義
@@ -56,32 +63,20 @@ Sai 的氣質來自三個概念性靈感。**這些是概念參照，不是要�
 - 只是記憶層
 - 基礎模型（foundation model）
 
-**Second Brain** 幫你**存放**你知道的東西。
-
-**Cognitive OS** 則是**使用**你知道的東西：理解你的世界、連結知識、幫你決策、學習、成長，並讓認知本身演化。
-
 差別不在儲存多少，而在**知識有沒有真的參與思考**。
+
+**模型可以換，你的脈絡、知識與經驗屬於你，不屬於任何一家模型。** 這是產品定義的基本前提，不是差異化。比較表見 [Sai 是什麼？](../00-start-here/what-is-sai.md)。
 
 ---
 
 ## 3. 核心信念
 
-1. **模型不是 Sai。**
-   GPT / Claude / Qwen 與未來的模型都是可替換的認知引擎。Sai 的身分、記憶、經驗、知識模型與世界模型屬於 Sai。
+信念全文只寫在一處：[為什麼需要 Sai？](../00-start-here/why-sai-exists.md) 的「核心信念」。包括：記憶屬於 Sai、模型可換、建設性反對、可以說「我不知道」、從結果學習、提案要人批准。
 
-2. **Sai 應該逐步建立模型**：關於你、你的世界、知識、以及目標。
+這裡只補兩條憲章層級的方向：
 
-3. **Sai 不應該只是附和。**
-   當證據或推理支持時，它應該提出建設性的挑戰。
-
-4. **Sai 從結果學習**，而不只是記住對話文字。
-
-5. **Sai 必須能說「我不知道」。**
-   缺少證據絕不可以被安靜地轉換成確定性。
-
-6. **Sai 可以提出它該如何改進**，但持久化、系統或程式碼層級的變更需要明確邊界與核准。
-
-7. **長期體驗應該像一個與你一起成長的個人世界／生態系**，而不是一堆筆記或一堆聊天紀錄。
+1. **Sai 應該逐步建立四個模型**：你（Self）、你的世界（World）、知識（Knowledge）、目標（Goals）。用它們協助理解、決策、風控、行動、學習與成長。這四個模型多數還是設計，見 §13。
+2. **長期體驗應該像一個與你一起成長的個人世界**，而不是一堆筆記或一堆聊天紀錄。這是概念隱喻，不是要做成生態缸 UI 的規格。
 
 ---
 
@@ -99,26 +94,9 @@ Sai 的氣質來自三個概念性靈感。**這些是概念參照，不是要�
 
 ---
 
-## 5. 核心痛點
+## 5. 產品承諾
 
-使用者已經累積了：書、Notion 筆記、個人洞見、專案經驗、方法、反思。
-
-但人的記憶與注意力有限。**今天要做決定時，常常想不起來：「我幾年前其實學過跟這件事有關的東西。」**
-
-於是已經存下來的知識，實際上等於沒有被使用。
-
-Sai 要解決的就是這件事：
-
-1. 記得更多
-2. 在對的時機喚回相關知識
-3. 把舊知識連結到當前情境
-4. 綜合多個來源
-5. 升級舊的認知
-6. 把綜合結果變成更好的策略／原則／流程／技能
-
----
-
-## 6. 產品承諾
+使用者已經累積了書、筆記、洞見、專案經驗與方法。但做決定的當下，常常想不起來「我幾年前其實學過跟這件事有關的東西」。存下來的知識，等於沒有被使用。下面四個承諾就是要解決這件事。
 
 > **Remember more.**
 > **Recall at the right time.**
@@ -126,7 +104,7 @@ Sai 要解決的就是這件事：
 > **Evolve how you think.**
 
 **Remember more — 記得更多**
-Sai 從你標記的地方保存（畫重點、寫心得），並負責整理、連結與喚回。你決定什麼重要，Sai 不默默替你決定（ADR-064）。
+關於你的背景、偏好、目標與經驗，Sai 自己記住，你可以確認、修正或拒絕。知識則從你標記的地方保存（畫重點、寫心得），Sai 負責整理、連結與喚回；哪些知識重要由你決定（ADR-064）。
 
 **Recall at the right time — 在對的時機想起來**
 知識應該依情境浮現。**即使你根本不記得該搜尋什麼**，它也要出現。
@@ -139,7 +117,7 @@ Sai 從你標記的地方保存（畫重點、寫心得），並負責整理、�
 
 ---
 
-## 7. Raphael 式的認知演化
+## 6. Raphael 式的認知演化
 
 Sai 的長期方向是走出「搜尋 + 回想」，走向一個完整的循環：
 
@@ -159,11 +137,11 @@ Acquire → Remember → Recall → Connect → Synthesize
 演化出來的結構可能包括：Pattern、Principle、Procedure、Skill、Strategy。
 
 > ⚠️ **這是長期產品方向，不是目前的實作狀態。**
-> 目前實作到哪裡，見 [§14 現況 vs 願景](#14-現況-vs-願景)。
+> 目前實作到哪裡，見 [§13 現況 vs 願景](#13-現況-vs-願景)。
 
 ---
 
-## 8. 自我演化的邊界
+## 7. 自我演化的邊界
 
 這一節是**強制**的，而且是 Sai 最重要的安全分界。
 
@@ -193,7 +171,7 @@ Observe → Self Review → Adjustment Proposal → Human Approval
 
 ---
 
-## 9. 功能決策過濾器
+## 8. 功能決策過濾器
 
 在加入任何重大功能之前，先問這七個問題：
 
@@ -209,7 +187,7 @@ Observe → Self Review → Adjustment Proposal → Human Approval
 
 ---
 
-## 10. 反目標
+## 9. 反目標
 
 Sai **不應該**變成：
 
@@ -226,7 +204,7 @@ UI、圖、語音、agent、marketplace 都是**表面與能力**。
 
 ---
 
-## 11. 開發治理
+## 10. 開發治理
 
 產品負責人已經無法逐行驗證所有實作程式碼。**這是可以接受的**，但前提是正確性透過以下方式被治理：
 
@@ -249,7 +227,7 @@ UI、圖、語音、agent、marketplace 都是**表面與能力**。
 
 ---
 
-## 12. 開發的信任模型
+## 11. 開發的信任模型
 
 | 層級 | 誰要理解 | 理解什麼 |
 | --- | --- | --- |
@@ -265,7 +243,7 @@ Level 3 可以委派給實作代理人，**前提是 Level 1 與 Level 2 仍然�
 
 ---
 
-## 13. 變更控制
+## 12. 變更控制
 
 以下項目的重大變更，需要明確的架構／產品審查：
 
@@ -282,7 +260,7 @@ Level 3 可以委派給實作代理人，**前提是 Level 1 與 Level 2 仍然�
 
 ---
 
-## 14. 現況 vs 願景
+## 13. 現況 vs 願景
 
 > 本節只描述分界原則。**逐項的權威狀態一律以 `docs/source/CURRENT_STATE.json` 為準**，那裡才是機器真相；此處不重複列舉，以免兩邊漂移。
 
@@ -300,6 +278,36 @@ Perception、Decision Orchestrator、Knowledge Observatory UI、Sai Core Runtime
 - Principle / Skill 演化
 - 進階 Cognitive Evolution Engine
 - 有治理的自主實作迴圈
+- 完整 Self Model / Goal Model runtime
+- Proposal Executor（批准後才套用）
+- 多 Workspace 註冊與雲端多租戶（目前刻意不做）
+
+### 更遠的方向：Cognitive Economy
+
+未來，人們或許可以建立結構化的認知模組（某種「專家推理系統」），安裝、分享、掛載到自己的 Workspace，形成知識包（Knowledge Pack）與模組經濟。SPEC 裡對應的概念是 Sai Kernel（可重用契約）、Sai Workspace（個人認知環境）、Knowledge Pack（可攜策展知識）與 Template（不含憑證與私密記憶的可重用設定）。
+
+| 宣稱 | 真相 |
+|------|------|
+| 「已經有模組市集」 | **否** |
+| 「已經能掛載第三方 Cognitive Module」 | **否** |
+| 「Kernel / Workspace 邊界有 SPEC」 | **是（設計）** |
+| 「目前 repo ≈ Kernel + 一個隱式 Workspace」 | **是（實作現況）** |
+
+```mermaid
+flowchart TB
+  subgraph future [FUTURE 概念]
+    Author[模組作者] --> Pack[Knowledge Pack / Cognitive Module]
+    Pack --> Store[可能的分享 / 市集]
+    Store --> WS[使用者 Workspace]
+  end
+  subgraph now [CURRENT]
+    Local[本機隱式 Workspace]
+    Core[Sai Kernel 契約 / 程式]
+  end
+  future -.->|尚未打通| now
+```
+
+**這張圖回答的問題：** 為什麼文件裡會提到市集，但產品現在沒有商店按鈕？
 
 > **原則：不要高估目前的實作。**
 > 願景寫在願景區，現況寫在現況區，兩者不可混談。
@@ -308,8 +316,8 @@ Perception、Decision Orchestrator、Knowledge Observatory UI、Sai Core Runtime
 
 ## 相關文件
 
-- [願景總覽](./vision.md)
-- [信念與動機](./beliefs.md)
+- [Sai 是什麼？](../00-start-here/what-is-sai.md)
+- [為什麼需要 Sai？](../00-start-here/why-sai-exists.md)（含核心信念全文）
 - [產品原則](./product-principles.md)
-- [未來：Cognitive Economy](./future-cognitive-economy.md)
+- [產品策略與定位](./strategy.md)：受眾、定位、差異化與商業風險
 - 機器真相：`docs/source/SPEC.yaml`、`docs/source/CURRENT_STATE.json`、`docs/source/DECISIONS.json`

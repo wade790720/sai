@@ -71,9 +71,7 @@ export interface DocsBundle {
   log: LogEntry[]
   log_counts: Record<string, number>
   lessons: { text: string; task_id?: string; result?: string; timestamp?: string; area?: string }[]
-  content: Record<string, string>
   handbook?: HandbookBundle
-  diagrams: Record<string, unknown>
   /** DEV-DOCS-PORTAL-001: where each canonical file and its sections start (repo-relative). */
   sources?: Record<string, SourceRef & { headings: { title: string; line: number }[] }>
   packages: {

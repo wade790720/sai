@@ -24,21 +24,15 @@ sections:
   - id: vision
     title: 願景
     pages:
-      - id: vision
-        title: 願景總覽
-        path: 01-vision/vision.md
       - id: core-charter
         title: 核心憲章 Core Charter
         path: 01-vision/core-charter.md
-      - id: beliefs
-        title: 信念與動機
-        path: 01-vision/beliefs.md
       - id: product-principles
         title: 產品原則
         path: 01-vision/product-principles.md
-      - id: future-cognitive-economy
-        title: 未來 Cognitive Economy
-        path: 01-vision/future-cognitive-economy.md
+      - id: strategy
+        title: 產品策略與定位
+        path: 01-vision/strategy.md
 
   - id: how
     title: 如何運作
@@ -86,10 +80,13 @@ sections:
     pages:
       - id: getting-started
         title: 上手
-        path: 05-developer/getting-started.md
+        path: 04-developer/getting-started.md
       - id: repository-map
         title: 倉庫地圖
-        path: 05-developer/repository-map.md
+        path: 04-developer/repository-map.md
       - id: working-with-docs
         title: 如何改文件
-        path: 05-developer/working-with-docs.md
+        path: 04-developer/working-with-docs.md
+      - id: google-drive-setup
+        title: Google Drive 設定
+        path: 04-developer/google-drive-setup.md

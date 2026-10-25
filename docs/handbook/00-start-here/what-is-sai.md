@@ -1,35 +1,39 @@
 # Sai 是什麼？
 
-**狀態標籤：** 本頁是產品說明（VISION + CURRENT 分開標示）
+**狀態標籤：** 本頁是產品說明
 
 ## 一句話
 
-Sai 是**個人認知作業系統**（Personal Cognitive Operating System）。
+Sai 是一套 **個人認知作業系統**（Personal Cognitive Operating System）。
 
-它不是：
-
-- 另一個 ChatGPT 前端
-- 綁死某一家模型（Qwen / GPT / Claude / Gemini…）的產品
-- 只會存筆記的「第二大腦」App
+一個會逐漸理解你、記住你的經驗、連結你的知識，並協助你做出更好決策與採取行動的個人 AI 系統。
 
 ## 用比喻理解
 
 | | 第二大腦（Second Brain） | 認知作業系統（Cognitive OS） |
 |--|--|--|
 | 做什麼 | 儲存你知道的事 | **使用**你知道的事來思考與決策 |
-| 感覺 | 精美筆記庫 | 跟著你一起成長的個人世界 |
+| 獲得什麼 | 精美筆記庫 | 跟著你一起成長的個人世界 |
 | 換模型時 | 往往要重來 | **記憶與身份留在 Sai** |
 
-產品方向金句（概念隱喻，不是要求做成電子生態缸 UI）：
+品牌承諾：
 
-> **See your world. Grow your world. Act through your world.**  
-> 看見你的世界 · 成長你的世界 · 透過你的世界行動
+> **The AI that grows with you.** 一個隨著你持續成長的 AI。
 
-## Sai ≠ 基礎模型
+核心承諾：
 
-Qwen、GPT、Claude、Gemini 等，在 Sai 裡被視為**可替換的認知引擎**（replaceable engines）。
+> **Remember more. Recall at the right time. Synthesize what you know. Evolve how you think.**  
 
-Sai 自己是圍繞這些引擎的**持久個人認知系統**：身份、情境、知識、經驗、執行紀錄、自我檢視與改進提案。
+
+## Sai 真正想實現的是四件事：
+
+1. Remember(持續記得)：了解你的背景、偏好、目標、經驗與長期脈絡。
+2. Recall(適時喚回)：在真正需要的時候，找回相關知識和過去經驗。
+3. Synthesize(連結與重組)：將分散的知識、資訊與經驗整合為新的理解。
+4. Evolve(改善認知與行動)：從真實結果中學習，改善未來的判斷與建議。
+
+
+Sai 圍繞大型模型引擎的**持久個人認知系統**：身份、情境、知識、經驗、執行紀錄、自我檢視與改進提案。
 
 ```mermaid
 flowchart LR
@@ -44,24 +48,7 @@ flowchart LR
 
 **問題這張圖回答：** 為什麼換模型不該等於換掉整個 Sai？
 
-## 它想幫助你做什麼？
-
-Sai 意圖建立並連結關於：
-
-- **你**（Self）
-- **你的世界**（World）
-- **知識**（Knowledge）
-- **目標**（Goals）
-
-的演化中模型，以協助：理解、決策、風險管理、行動、學習、成長。
-
-（四模型在 SPEC 中多為 **DESIGNED / 未完整實作**——見「願景」與 `/docs/state`。）
-
-## 它不是什麼（SPEC）
-
-SPEC 明確列出 Sai **不是**：chatbot、llm-wrapper、dashboard、single-agent、single-model、只做遊戲助手、只做 coding 助手、盲從的 yes-man。
-
 ## 下一步
 
 - 為什麼需要它？→ [why-sai-exists](./why-sai-exists.md)
-- MVP 要證明什麼？→ [vision](../01-vision/vision.md)
+- 初衷、邊界與現況：[核心憲章](../01-vision/core-charter.md)

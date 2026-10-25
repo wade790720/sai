@@ -20,10 +20,9 @@
 
 ## 想看願景
 
-- [**核心憲章 Core Charter**](./handbook/01-vision/core-charter.md) ← 產品初衷、邊界與治理
-- [願景總覽](./handbook/01-vision/vision.md)
-- [信念與動機](./handbook/01-vision/beliefs.md)
-- [未來：Cognitive Economy（非 MVP）](./handbook/01-vision/future-cognitive-economy.md)
+- [**核心憲章 Core Charter**](./handbook/01-vision/core-charter.md) ← 產品初衷、邊界、現況與長期方向
+- [產品原則](./handbook/01-vision/product-principles.md)
+- [產品策略與定位](./handbook/01-vision/strategy.md) ← 受眾、定位、差異化、護城河、風險
 
 ## 想看它怎麼運作
 
@@ -42,14 +41,14 @@
 
 ## 目前狀態
 
-- MVP 的認知迴圈：[願景總覽](./handbook/01-vision/vision.md)
+- MVP 的認知迴圈：[核心憲章 §1](./handbook/01-vision/core-charter.md#1-核心初衷)
 - 現況以 `/docs/state`（`docs/source/CURRENT_STATE.json`）為準
 
 ## 開發者
 
-- [上手](./handbook/05-developer/getting-started.md)
-- [倉庫地圖](./handbook/05-developer/repository-map.md)
-- [如何改文件](./handbook/05-developer/working-with-docs.md)
+- [上手](./handbook/04-developer/getting-started.md)
+- [倉庫地圖](./handbook/04-developer/repository-map.md)
+- [如何改文件](./handbook/04-developer/working-with-docs.md)
 
 ---
 

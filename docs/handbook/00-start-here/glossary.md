@@ -33,5 +33,6 @@
 | **ConversationSession** | 這幾輪的短期上下文；不是長期記憶（ADR-033） |
 | **Kernel** | 可重用的契約與程式；不含個人資料（ADR-021） |
 | **Workspace** | 一個人的資料邊界；由伺服器決定（ADR-062） |
+| **知識宇宙** | 知識視圖的領域層（Knowledge → Domain）；舊的 3D 知識宇宙已退役 |
 | **Knowledge Pack** | 可安裝的知識包；runtime 還沒實作 |
 | **LEGACY** | 舊模組或舊路由 |

@@ -19,9 +19,7 @@ import yaml
 
 ROOT = Path(__file__).resolve().parent.parent
 SOURCE = ROOT / "docs" / "source"
-CONTENT = ROOT / "docs" / "content"
 HANDBOOK = ROOT / "docs" / "handbook"
-DIAGRAMS = ROOT / "docs" / "diagrams"
 SCENES = ROOT / "docs" / "source" / "scenes"
 OUT = ROOT / "ui" / "src" / "generated" / "docs.bundle.json"
 
@@ -222,16 +220,6 @@ def build_bundle() -> dict:
     decisions = read_or_empty(SOURCE / "DECISIONS.json", json.loads)
     log = read_jsonl(SOURCE / "LOG.jsonl")
 
-    content = {}
-    if CONTENT.exists():
-        for md in CONTENT.glob("*.md"):
-            content[md.stem] = md.read_text(encoding="utf-8")
-
-    diagrams = {}
-    if DIAGRAMS.exists():
-        for dj in DIAGRAMS.glob("*.json"):
-            diagrams[dj.stem] = json.loads(dj.read_text(encoding="utf-8"))
-
     packages = {
         "python": parse_requirements(ROOT / "requirements.txt"),
         "npm": parse_package_json(ROOT / "ui" / "package.json"),
@@ -282,9 +270,7 @@ def build_bundle() -> dict:
         "log": sorted_log,
         "log_counts": counts,
         "lessons": lessons,
-        "content": content,
         "handbook": build_handbook(),
-        "diagrams": diagrams,
         "packages": packages,
         "scenes": build_scenes(),
         "roadmap": roadmap,
