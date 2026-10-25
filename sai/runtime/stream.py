@@ -361,6 +361,7 @@ class RuntimeEventPublisher:
         query_rewrite: Optional[dict[str, Any]] = None
         question_type: Optional[str] = None
         answer_then_relate: Optional[dict[str, Any]] = None
+        model_switches: list[dict[str, Any]] = []  # MODEL-CHAIN-001
         request_id = events[0].request_id if events else None
         started_at = events[0].timestamp if events else None
         completed_at = None
@@ -383,6 +384,8 @@ class RuntimeEventPublisher:
                 providers_attempted.append(str(m["provider"]))
             if ev.event_type == RuntimeEventType.CORE_CAPABILITY_SELECTED.value:
                 capability = m.get("capability")
+            if ev.event_type == RuntimeEventType.MODEL_PROVIDER_SELECTED.value and m.get("model_switch"):
+                model_switches.append(dict(m["model_switch"]))
             if ev.event_type == RuntimeEventType.CORE_CONTEXT_ASSEMBLED.value:
                 personal_context_used = list(m.get("personal_context_ids") or [])
                 personal_context_categories = list(m.get("personal_context_categories") or [])
@@ -439,6 +442,8 @@ class RuntimeEventPublisher:
                 # RUNTIME-ANSWER-THEN-RELATE-001 §6: type, whether the Librarian ran, k, ids, drops.
                 "question_type": question_type,
                 "answer_then_relate": answer_then_relate,
+                # MODEL-CHAIN-001: {provider, from, to, reason}; present only when a switch happened.
+                **({"model_switches": model_switches} if model_switches else {}),
                 "event_sequence": [e.event_type for e in events],
                 "event_count": len(events),
                 "history_integrity": integrity,

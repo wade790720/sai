@@ -18,6 +18,7 @@ import { useSettingsCopy } from './settingsCopy'
 import { hasAuthoritativeQuota } from './calmUx'
 import { ModelPicker, describeModel } from './ModelPicker'
 import { formatTokens, humanStatus, statusTone } from './statusLanguage'
+import { CAPABILITY_LABEL, chainModelStatus, expiringSoon, localToday } from './modelChain'
 import { connectionErrorMessage } from '../../lib/runtimeConnection'
 
 type KeyId = 'openai' | 'anthropic' | 'kimi' | 'groq' | 'qwen'
@@ -98,6 +99,7 @@ export function ProviderControl({ refreshToken = 0 }: { refreshToken?: number })
   const activeCard = view.active
     ? view.providers.find((p) => p.id === view.active!.provider)
     : null
+  const expiring = expiringSoon(view.providers, localToday())
 
   return (
     <section className="sai-engines">
@@ -136,6 +138,20 @@ export function ProviderControl({ refreshToken = 0 }: { refreshToken?: number })
           <p className="sai-engines__muted">{copy("這次啟動後尚未回答 — 連線一個引擎後開始對話即可。")}</p>
         )}
       </div>
+
+      {/* MODEL-CHAIN-001 §7: any free quota that ends within 7 days. */}
+      {expiring.length > 0 && (
+        <div className="sai-engines__expiry" role="status">
+          <p className="sai-engines__label">{copy('免費額度到期提醒')}</p>
+          <ul>
+            {expiring.map((r) => (
+              <li key={`${r.provider}:${r.model}`}>
+                {r.provider} · <code>{r.model}</code> · {copy('到期')} {r.expiration.replace(/-/g, '/')}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
 
       <div className="sai-engines__section-head">
         <h2>{copy("已連接")}</h2>
@@ -269,7 +285,9 @@ function EngineCard({
         <span className="sai-engine-card__name">
           {local ? copy('本機模型') : card.label}
         </span>
-        <span className="sai-engine-card__model">{card.model}</span>
+        <span className="sai-engine-card__model">
+          {card.chain_next ? `${card.chain_next.model}（${copy('鏈')} ${card.chain_next.position}/${card.chain_next.length}）` : card.model}
+        </span>
         <span className={`sai-engines__pill is-${tone}`}>{copy(status)}</span>
         {trackedPct != null && (
           <span className="sai-engine-card__quota">
@@ -414,6 +432,8 @@ function EngineDrawer({
           total: Number(draft.total.replace(/,/g, '')),
           baseline_used: Number(draft.baseline_used.replace(/,/g, '')),
           expiration: draft.expiration.trim() || null,
+          // MODEL-CHAIN-001: a free quota with an end date is a one-time allocation.
+          window: draft.expiration.trim() ? 'allocation' : null,
         },
       })
       onView(res)
@@ -487,6 +507,8 @@ function EngineDrawer({
             />
           </label>
 
+          {!!card.model_chain?.length && <ChainBlock card={card} onPick={setModel} />}
+
           {card.credential && (
             <label className="sai-drawer__field">
               <span>API Key</span>
@@ -557,6 +579,42 @@ function EngineDrawer({
           {advanced && <AdvancedPanel card={card} />}
         </div>
       </aside>
+    </div>
+  )
+}
+
+/** MODEL-CHAIN-001: each capability's chain. Picking a model puts it in the
+ *  model field; saving it there makes it the first model of the chain. */
+function ChainBlock({ card, onPick }: { card: ProviderCard; onPick: (model: string) => void }) {
+  const copy = useSettingsCopy()
+  return (
+    <div className="sai-drawer__chain">
+      <p className="sai-engines__label">{copy('模型鏈')}</p>
+      {card.model_chain!.map((group) => (
+        <div key={group.capability} className="sai-drawer__chain-group">
+          <p className="sai-drawer__chain-cap">{copy(CAPABILITY_LABEL[group.capability] ?? group.capability)}</p>
+          <ol>
+            {group.models.map((m) => {
+              const st = chainModelStatus(m)
+              return (
+                <li key={m.model} className={m.in_use ? 'is-in-use' : ''}>
+                  <code>{m.model}</code>
+                  {m.first && <span className="sai-drawer__chain-tag">{copy('首選')}</span>}
+                  {m.in_use && <span className="sai-drawer__chain-tag is-in-use">{copy('使用中')}</span>}
+                  <span className={`sai-engines__pill is-${st.tone}`}>{copy(st.text)}</span>
+                  {m.percent_remaining != null && <span className="sai-drawer__chain-meta">{`${m.percent_remaining}% ${copy('剩餘')}`}</span>}
+                  {m.expiration && <span className="sai-drawer__chain-meta">{`${copy('到期')} ${m.expiration.replace(/-/g, '/')}`}</span>}
+                  {!m.first && (
+                    <button type="button" className="sai-drawer__quota-link" onClick={() => onPick(m.model)}>
+                      {copy('設為首選')}
+                    </button>
+                  )}
+                </li>
+              )
+            })}
+          </ol>
+        </div>
+      ))}
     </div>
   )
 }

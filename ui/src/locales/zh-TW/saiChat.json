@@ -61,6 +61,16 @@
     "skill_one": "用了技能：{{names}}",
     "skill_other": "用了技能：{{names}}"
   },
+  "switch": {
+    "line": "{{from}} {{reason}}，改用 {{to}}",
+    "QUOTA_EXHAUSTED": "額度用完",
+    "QUOTA_NEARLY_USED": "額度將盡",
+    "QUOTA_EXPIRED": "額度已到期",
+    "BILLING_REQUIRED": "需要付費",
+    "INVALID_MODEL": "無法使用",
+    "RATE_LIMITED": "請求太多",
+    "other": "暫時無法回應"
+  },
   "relate": {
     "title": "跟你有關",
     "titleCount_one": "跟你有關（{{count}}）",

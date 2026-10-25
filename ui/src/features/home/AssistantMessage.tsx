@@ -13,12 +13,29 @@ import { useCognitionJobStatus } from './useCognitionJobStatus'
 import type { ConversationMode } from './conversationMode'
 import type { AttachmentRead, Citation, CognitionJobStatus, GrowthReceipt as Receipt, ReadSourceSummary } from '../../lib/runtimeApi'
 import type { StreamMessage } from './types'
+import { switchReasonKey, switchesOf } from '../sai-home/chat/modelSwitch'
 
 /**
  * One Sai turn (UI-HCI-002): editorial prose, then a restrained action row,
  * then optional provenance. Why and Copy sit beneath the content and outside
  * the Markdown, so rendered headings and lists cannot push them anywhere odd.
  */
+/** MODEL-CHAIN-001: "qwen3.8-max 額度用完，改用 deepseek-v4-pro", one line per switch this turn. */
+function ModelSwitchLines({ raw }: { raw: unknown }) {
+  const { t } = useTranslation('saiChat')
+  const switches = switchesOf(raw)
+  if (!switches.length) return null
+  return (
+    <>
+      {switches.map((s, i) => (
+        <p key={i} className="sai-msg__switch" role="note">
+          {t('switch.line', { from: s.from, to: s.to, reason: t(`switch.${switchReasonKey(s.reason)}`) })}
+        </p>
+      ))}
+    </>
+  )
+}
+
 function ReadReceipt({ reads }: { reads: ReadSourceSummary[] }) {
   const { t } = useTranslation('home')
   return (
@@ -122,6 +139,7 @@ export function AssistantMessage({
       {Boolean(message.metadata?.truncated) && (
         <p className="sai-msg__truncated">{t('response.truncated')}</p>
       )}
+      <ModelSwitchLines raw={message.metadata?.model_switches} />
 
       {/* LIVING-003: what this turn changed in the Personal Universe. Absent
           from metadata whenever nothing durable happened, so an ordinary turn

@@ -529,6 +529,26 @@ export type TrackedUsage = {
   estimated_remaining: number
   percent_remaining: number
   exhausted: boolean
+  /** MODEL-CHAIN-001: 'allocation' is a one-time free allocation. */
+  window?: 'allocation' | null
+  /** MODEL-CHAIN-001: what routing does with this baseline now. */
+  quota_state?: QuotaState
+}
+
+/** MODEL-CHAIN-001: a model at 95% of its SAI_TRACKED baseline, or past its date. */
+export type QuotaState = 'NEARLY_USED' | 'EXPIRED' | null
+
+/** MODEL-CHAIN-001: one model in a provider's chain, as routing sees it now. */
+export type ChainModel = {
+  model: string
+  first: boolean
+  in_use?: boolean
+  health: RouteHealthState
+  cooldown_until: string | null
+  last_error_code: string | null
+  quota_state: QuotaState
+  percent_remaining: number | null
+  expiration: string | null
 }
 
 export type ProviderCard = {
@@ -554,11 +574,14 @@ export type ProviderCard = {
   usage_tracked: TrackedUsage | null
   usage_tracked_models?: Record<string, TrackedUsage>
   usage_capability: string
+  /** MODEL-CHAIN-001: one entry per configured capability; [] without a model_chain. */
+  model_chain?: { capability: string; models: ChainModel[] }[]
+  chain_next?: { model: string; position: number; length: number } | null
 }
 
 export type ControlCenter = {
   active: { provider: string; model: string; latency_ms: number | null; at: string } | null
-  next_route: { provider: string; model: string } | null
+  next_route: { provider: string; model: string; chain_position?: number; chain_length?: number } | null
   fallback_order: string[]
   unavailable_routes: number
   providers: ProviderCard[]
@@ -630,6 +653,7 @@ export async function runtimeProviderSettings(
       baseline_used: number
       label?: string
       expiration?: string | null
+      window?: 'allocation' | null
       clear?: boolean
     }
   },

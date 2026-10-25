@@ -197,7 +197,7 @@
 /* Themes keep their size; the model name shrinks with ellipsis on a narrower strip. */
 .sn-panel .p-themes button { flex: none; white-space: nowrap; }
 .sn-panel .p-model { display: flex; align-items: center; gap: 8px; min-width: 0; flex: 0 1 auto; }
-.sn-panel .p-model select, .sn-panel .p-model output { min-width: 56px; max-width: 200px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 12px var(--sn-mono); color: rgba(227, 232, 235, 0.85); padding: 6px 8px; border-radius: 8px; border: 1px solid rgba(255, 255, 255, 0.08); background: rgba(255, 255, 255, 0.02); }
+.sn-panel .p-model select, .sn-panel .p-model output { min-width: 56px; max-width: 300px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 12px var(--sn-mono); color: rgba(227, 232, 235, 0.85); padding: 6px 8px; border-radius: 8px; border: 1px solid rgba(255, 255, 255, 0.08); background: rgba(255, 255, 255, 0.02); }
 .sn-panel .p-model select { cursor: pointer; color-scheme: dark; }
 .sn-panel .p-model-col { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
 .sn-panel .p-model-row { display: flex; align-items: center; gap: 6px; min-width: 0; }

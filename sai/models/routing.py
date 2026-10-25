@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import os
 import time
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 from typing import Any, Optional
 
 from sai.models.providers import (
@@ -23,7 +23,7 @@ from sai.models.schema import (
     ProviderErrorCode,
     ProviderStatus,
 )
-from sai.models.provider_settings import ProviderSettingsStore
+from sai.models.provider_settings import QUOTA_WINDOW_ALLOCATION, ProviderSettingsStore
 from sai.models.route_health import RouteHealth
 from sai.models.secrets import get_api_key, load_dotenv_once, scrub_secrets
 from sai.models.usage import UsageLedger
@@ -70,6 +70,11 @@ CAPABILITY_ROUTES: dict[str, list[str]] = {
         "anthropic",
     ],
 }
+
+
+# MODEL-CHAIN-001: a failure that belongs to the key, not the model, skips
+# the rest of that provider's chain.
+_SKIP_PROVIDER = {ProviderErrorCode.AUTH_FAILED.value, ProviderErrorCode.NOT_CONFIGURED.value}
 
 
 class ModelRouter:
@@ -128,6 +133,56 @@ class ModelRouter:
             return "settings"
         src = self.model_sources.get(name) or {}
         return "environment" if src.get("env_model") else "config"
+
+    def model_chain(self, name: str, capability: Optional[str] = None) -> list[str]:
+        """MODEL-CHAIN-001: the models of one provider to try for a capability, in order.
+
+        `providers.<name>.model_chain` in config/models.yaml, keyed by Capability
+        value. A provider or capability with no chain is `[model]`, exactly as
+        before. The provider's current model (Settings > environment > config)
+        is the first model of the GENERAL chain; a model chosen in Settings or
+        the environment also moves to the front of any other chain that lists it.
+        """
+        p = self.providers.get(name)
+        model = getattr(p, "model", name) if p is not None else name
+        cap = capability or Capability.GENERAL.value
+        raw = (((self.config.get("providers") or {}).get(name) or {}).get("model_chain") or {}).get(cap)
+        chain: list[str] = []
+        for m in raw if isinstance(raw, list) else []:
+            if isinstance(m, str) and m.strip() and m.strip() not in chain:
+                chain.append(m.strip())
+        if not chain:
+            return [model]
+        if cap == Capability.GENERAL.value or (model in chain and self.model_source(name) != "config"):
+            chain = [model] + [m for m in chain if m != model]
+        return chain
+
+    # MODEL-CHAIN-001 §5: switch before the last token, not after a failed call.
+    QUOTA_NEARLY_USED = 0.95
+
+    def quota_state(self, name: str, model: str) -> Optional[str]:
+        """"EXPIRED", "NEARLY_USED" or None, from the Owner's SAI_TRACKED baseline.
+
+        Sai's own count, all Workspaces together: other tools can share the
+        key, so this only switches early; a real quota error still switches."""
+        q = self.settings.get_quota(name, model)
+        if not q or int(q.get("total") or 0) <= 0:
+            return None
+        exp = q.get("expiration")
+        if exp and date.today().isoformat() >= str(exp):
+            return "EXPIRED"
+        used = int(q.get("baseline_used") or 0) + self.usage.tokens_since(name, model, q.get("baseline_at"))
+        return "NEARLY_USED" if used >= self.QUOTA_NEARLY_USED * int(q["total"]) else None
+
+    def _allocation_end(self, name: str, model: str) -> Optional[float]:
+        """Local midnight that starts the expiration date of a one-time allocation."""
+        q = self.settings.get_quota(name, model) or {}
+        if q.get("window") != QUOTA_WINDOW_ALLOCATION or not q.get("expiration"):
+            return None
+        try:
+            return datetime.strptime(str(q["expiration"]), "%Y-%m-%d").timestamp()
+        except ValueError:
+            return None
 
     def route_disabled(self, name: str) -> bool:
         return self.settings.get(name).get("enabled") is False
@@ -496,6 +551,12 @@ class ModelRouter:
         # no call on this one (and Settings already shows the next route), so
         # answering past it is not this turn's fallback — unless the caller
         # asked for that provider by name. Same predicate as the loop below.
+        def models_of(n: str) -> list[str]:
+            # MODEL-CHAIN-001: an explicit model, or no fallback, is one model only.
+            if model:
+                return [model]
+            return self.model_chain(n, request.capability)[: None if allow_fallback else 1]
+
         preferred = chain[0]
         if not provider:
             preferred = next(
@@ -506,7 +567,11 @@ class ModelRouter:
                     and n != "mock"  # a development answer is never the route itself
                     and not self.route_disabled(n)
                     and self.provider_eligible(n, privacy_requirement=privacy_requirement)
-                    and self.health.cooling(n, model or getattr(self.providers[n], "model", n)) is None
+                    and any(
+                        self.health.cooling(n, m) is None
+                        and (len(models_of(n)) < 2 or self.quota_state(n, m) is None)
+                        for m in models_of(n)
+                    )
                 ),
                 chain[0],
             )
@@ -520,6 +585,15 @@ class ModelRouter:
         attempts: list[dict[str, Any]] = []
         root: Optional[dict[str, Any]] = None  # first real reason the chain moved on
         config_codes = {e.value for e in CONFIGURATION_ERRORS}
+        # MODEL-CHAIN-001: each move to the next model of the same provider.
+        switches: list[dict[str, Any]] = []
+
+        def switch(name: str, frm: str, to: Optional[str], reason: Optional[str]) -> None:
+            nonlocal arrived
+            arrived = None
+            if to is not None:
+                arrived = {"provider": name, "from": frm, "to": to, "reason": reason}
+                switches.append(arrived)
 
         def finish(result: ModelResponse, *, ok: bool) -> ModelResponse:
             meta = dict(result.metadata or {})
@@ -527,6 +601,8 @@ class ModelRouter:
             meta["attempted_providers"] = list(attempted)
             meta["final_provider"] = result.provider
             meta["attempts"] = [dict(a) for a in attempts]
+            if switches:
+                meta["model_switches"] = [dict(s) for s in switches]
             degraded = config_failure is not None and (
                 not ok or result.provider != config_failure[0]
             )
@@ -544,7 +620,8 @@ class ModelRouter:
             p = self.providers.get(name)
             if p is None:
                 continue
-            model_name = model or getattr(p, "model", name)
+            models = models_of(name)
+            model_name = models[0]
             hop: dict[str, Any] = {"provider": name, "model": model_name}
             if self.route_disabled(name):
                 # Turned off by the person. Not a failure, not a root cause.
@@ -571,130 +648,169 @@ class ModelRouter:
                     root = attempts[-1]
                 continue
 
-            # A route known to be failing is skipped with no network call.
-            # This is what stops two out-of-credit providers costing ~2.5s in
-            # front of every single answer.
-            cooling = self.health.cooling(name, model_name)
-            if cooling is not None:
-                code = cooling.last_error_code
-                attempts.append(
-                    {
-                        **hop,
-                        "outcome": "SKIPPED_COOLDOWN",
-                        "error_code": code,
-                        "native_code": cooling.last_provider_error_code,
-                        "message": cooling.last_safe_error_message,
-                        "cooldown_until": cooling.to_dict(time.time())["cooldown_until"],
-                    }
-                )
-                if root is None:
-                    root = attempts[-1]
-                if code in config_codes and config_failure is None:
-                    config_failure = (name, code)
-                last = ModelResponse(
-                    text="",
-                    provider=name,
-                    model=model_name,
-                    status="error",
-                    error=f"{name}:{model_name} is cooling down after {code}",
-                    error_code=code,
-                    metadata={"cooldown": True},
-                )
-                if not allow_fallback:
-                    return finish(last, ok=False)
-                continue
-
-            attempted.append(name)
-            if on_attempt is not None:
-                try:
-                    on_attempt(
+            # MODEL-CHAIN-001: provider outside, its models inside. A provider
+            # without a model_chain has one model, so this runs once, as before.
+            arrived: Optional[dict[str, Any]] = None
+            for i, model_name in enumerate(models):
+                hop = {"provider": name, "model": model_name}
+                nxt = models[i + 1] if i + 1 < len(models) else None
+                # A route known to be failing is skipped with no network call.
+                # This is what stops two out-of-credit providers costing ~2.5s in
+                # front of every single answer.
+                cooling = self.health.cooling(name, model_name)
+                if cooling is not None:
+                    code = cooling.last_error_code
+                    attempts.append(
                         {
-                            "phase": "start",
-                            "provider": name,
-                            "model": model_name,
-                            "preferred_provider": preferred,
-                            "attempted_providers": list(attempted),
+                            **hop,
+                            "outcome": "SKIPPED_COOLDOWN",
+                            "error_code": code,
+                            "native_code": cooling.last_provider_error_code,
+                            "message": cooling.last_safe_error_message,
+                            "cooldown_until": cooling.to_dict(time.time())["cooldown_until"],
                         }
                     )
-                except Exception:  # noqa: BLE001
-                    pass
-            try:
-                gen_kwargs = {}
-                if model:
-                    gen_kwargs["model"] = model
-                if hasattr(p, "generate_request"):
-                    result = p.generate_request(request, **gen_kwargs)
-                else:
-                    result = p.generate(request.prompt, **gen_kwargs)
-            except Exception as exc:  # noqa: BLE001
-                from sai.models.secrets import redact
+                    if root is None:
+                        root = attempts[-1]
+                    if code in config_codes and config_failure is None:
+                        config_failure = (name, code)
+                    last = ModelResponse(
+                        text="",
+                        provider=name,
+                        model=model_name,
+                        status="error",
+                        error=f"{name}:{model_name} is cooling down after {code}",
+                        error_code=code,
+                        metadata={"cooldown": True},
+                    )
+                    if not allow_fallback:
+                        return finish(last, ok=False)
+                    switch(name, model_name, nxt, code)
+                    continue
 
-                result = ModelResponse(
-                    text="",
-                    provider=name,
-                    model=model_name,
-                    status="error",
-                    error=redact(str(exc)),
-                    error_code=ProviderErrorCode.UNKNOWN.value,
-                )
+                # MODEL-CHAIN-001 §5: a model near the end of its SAI_TRACKED
+                # baseline, or past its date, is skipped while the chain has
+                # another model. A provider without a chain keeps calling it.
+                qstate = self.quota_state(name, model_name) if len(models) > 1 else None
+                if qstate is not None:
+                    code = ProviderErrorCode.QUOTA_EXHAUSTED.value
+                    attempts.append({**hop, "outcome": "SKIPPED_QUOTA", "error_code": code, "quota_state": qstate})
+                    if root is None:
+                        root = attempts[-1]
+                    if config_failure is None:
+                        config_failure = (name, code)
+                    last = ModelResponse(
+                        text="",
+                        provider=name,
+                        model=model_name,
+                        status="error",
+                        error=f"{name}:{model_name} SAI_TRACKED quota {qstate}",
+                        error_code=code,
+                        metadata={"quota_state": qstate},
+                    )
+                    switch(name, model_name, nxt, f"QUOTA_{qstate}")
+                    continue
 
-            code = result.error_code
-            ok = result.status == "ok" and not result.error
-            rmeta = result.metadata or {}
-            if ok:
-                self._record_success(name, model_name, result)
-                # Real traffic only — a Settings "Test" is not an answer.
-                self.last_success = {
-                    "provider": name,
-                    "model": model_name,
-                    "latency_ms": result.latency_ms,
-                    "at": time.time(),
-                }
-                attempts.append({**hop, "outcome": "SUCCESS", "latency_ms": result.latency_ms})
-            else:
-                self._record_failure(name, model_name, result)
-                attempts.append(
-                    {
-                        **hop,
-                        "outcome": "FAILED",
-                        "error_code": code,
-                        "native_code": rmeta.get("native_code"),
-                        "http_status": rmeta.get("http_status"),
-                        "message": result.error,
+                if name not in attempted:
+                    attempted.append(name)
+                if on_attempt is not None:
+                    try:
+                        on_attempt(
+                            {
+                                "phase": "start",
+                                "provider": name,
+                                "model": model_name,
+                                "preferred_provider": preferred,
+                                "attempted_providers": list(attempted),
+                                **({"model_switch": dict(arrived)} if arrived else {}),
+                            }
+                        )
+                    except Exception:  # noqa: BLE001
+                        pass
+                try:
+                    gen_kwargs = {}
+                    if model:
+                        gen_kwargs["model"] = model
+                    elif len(models) > 1:
+                        gen_kwargs["model"] = model_name  # a chain names each model; one model keeps the old call
+                    if hasattr(p, "generate_request"):
+                        result = p.generate_request(request, **gen_kwargs)
+                    else:
+                        result = p.generate(request.prompt, **gen_kwargs)
+                except Exception as exc:  # noqa: BLE001
+                    from sai.models.secrets import redact
+
+                    result = ModelResponse(
+                        text="",
+                        provider=name,
+                        model=model_name,
+                        status="error",
+                        error=redact(str(exc)),
+                        error_code=ProviderErrorCode.UNKNOWN.value,
+                    )
+
+                code = result.error_code
+                ok = result.status == "ok" and not result.error
+                rmeta = result.metadata or {}
+                if ok:
+                    self._record_success(name, model_name, result)
+                    # Real traffic only — a Settings "Test" is not an answer.
+                    self.last_success = {
+                        "provider": name,
+                        "model": model_name,
                         "latency_ms": result.latency_ms,
+                        "at": time.time(),
                     }
-                )
-                if root is None:
-                    root = attempts[-1]
-                if code in config_codes and config_failure is None:
-                    config_failure = (name, code)
-
-            if on_attempt is not None:
-                try:
-                    on_attempt(
+                    attempts.append({**hop, "outcome": "SUCCESS", "latency_ms": result.latency_ms})
+                else:
+                    self._record_failure(name, model_name, result)
+                    attempts.append(
                         {
-                            "phase": "end",
-                            "provider": name,
-                            "model": result.model,
-                            "ok": ok,
-                            "error_code": None if ok else code,
-                            "error": None if ok else result.error,
+                            **hop,
+                            "outcome": "FAILED",
+                            "error_code": code,
+                            "native_code": rmeta.get("native_code"),
+                            "http_status": rmeta.get("http_status"),
+                            "message": result.error,
                             "latency_ms": result.latency_ms,
-                            "preferred_provider": preferred,
-                            "attempted_providers": list(attempted),
                         }
                     )
-                except Exception:  # noqa: BLE001
-                    pass
+                    if root is None:
+                        root = attempts[-1]
+                    if code in config_codes and config_failure is None:
+                        config_failure = (name, code)
 
-            if ok:
-                return finish(result, ok=True)
-            last = result
-            if not allow_fallback:
-                return finish(result, ok=False)
-            if code and code in {e.value for e in NO_FALLBACK_ERRORS}:
-                return finish(result, ok=False)
-            # TRANSIENT + CONFIGURATION (+ UNKNOWN): try the next route.
+                if on_attempt is not None:
+                    try:
+                        on_attempt(
+                            {
+                                "phase": "end",
+                                "provider": name,
+                                "model": result.model,
+                                "ok": ok,
+                                "error_code": None if ok else code,
+                                "error": None if ok else result.error,
+                                "latency_ms": result.latency_ms,
+                                "preferred_provider": preferred,
+                                "attempted_providers": list(attempted),
+                            }
+                        )
+                    except Exception:  # noqa: BLE001
+                        pass
+
+                if ok:
+                    return finish(result, ok=True)
+                last = result
+                if not allow_fallback:
+                    return finish(result, ok=False)
+                if code and code in {e.value for e in NO_FALLBACK_ERRORS}:
+                    return finish(result, ok=False)
+                if len(models) > 1 and code == ProviderErrorCode.INVALID_REQUEST.value:
+                    return finish(result, ok=False)  # the request itself is wrong; another model will not fix it
+                if code in _SKIP_PROVIDER:
+                    break  # the key, not the model: the rest of this chain shares it
+                switch(name, model_name, nxt, code)
+                # TRANSIENT + CONFIGURATION (+ UNKNOWN): try the next model, then the next route.
 
         if last is not None:
             return finish(last, ok=False)
@@ -720,6 +836,9 @@ class ModelRouter:
             message=result.error,
             latency_ms=result.latency_ms,
             retry_after_s=meta.get("retry_after_s"),
+            until=self._allocation_end(name, model_name)
+            if result.error_code == ProviderErrorCode.QUOTA_EXHAUSTED.value
+            else None,
         )
 
     def check_route(self, name: str, model: Optional[str] = None) -> dict[str, Any]:

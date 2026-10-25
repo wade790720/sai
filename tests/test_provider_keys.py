@@ -85,4 +85,4 @@ def test_router_loads_kimi_groq_qwen(isolated_env: Path, monkeypatch: pytest.Mon
     assert router.providers["groq"].configured() is True
     assert router.providers["qwen"].configured() is True
     assert router.providers["kimi"].model == "kimi-k3"
-    assert router.providers["qwen"].model == "qwen-plus"
+    assert router.providers["qwen"].model == "qwen3.8-max"

@@ -124,6 +124,48 @@ _LOCAL = {"local_openai_compatible"}
 _ORDER = ("anthropic", "openai", "kimi", "groq", "qwen", "local_openai_compatible")
 
 
+def _chain_view(
+    router: Any, name: str, routes: list[dict[str, Any]], tracked: dict[str, Any]
+) -> tuple[list[dict[str, Any]], Optional[dict[str, Any]]]:
+    """MODEL-CHAIN-001: each configured chain of one provider, model by model,
+    and the GENERAL model routing would call now ({model, position, length})."""
+    from sai.models.schema import Capability
+
+    cfg = ((router.config.get("providers") or {}).get(name) or {}).get("model_chain") or {}
+    if not isinstance(cfg, dict) or not cfg:
+        return [], None
+    caps = [c.value for c in Capability if c.value in cfg or c is Capability.GENERAL]
+    chains: list[dict[str, Any]] = []
+    chain_next: Optional[dict[str, Any]] = None
+    for cap in caps:
+        models = router.model_chain(name, cap)
+        rows: list[dict[str, Any]] = []
+        in_use: Optional[int] = None
+        for i, m in enumerate(models):
+            route = next((r for r in routes if r["provider"] == name and r["model"] == m), None)
+            state = router.quota_state(name, m) if len(models) > 1 else None
+            usable = router.health.cooling(name, m) is None and state is None
+            if usable and in_use is None:
+                in_use = i
+            t = tracked.get(m) or {}
+            rows.append({
+                "model": m,
+                "first": i == 0,
+                "health": route["health"] if route else "UNKNOWN",
+                "cooldown_until": route["cooldown_until"] if route else None,
+                "last_error_code": route["last_error_code"] if route else None,
+                "quota_state": state,
+                "percent_remaining": t.get("percent_remaining"),
+                "expiration": t.get("expiration"),
+            })
+        if in_use is not None:
+            rows[in_use]["in_use"] = True
+        chains.append({"capability": cap, "models": rows})
+        if cap == Capability.GENERAL.value and len(models) > 1 and in_use is not None:
+            chain_next = {"model": models[in_use], "position": in_use + 1, "length": len(models)}
+    return chains, chain_next
+
+
 def control_view(router: Any) -> dict[str, Any]:
     """Everything the Settings page shows, from one call. Never a key: the
     credential appears as configured + the ···last4 hint that already existed."""
@@ -169,7 +211,11 @@ def control_view(router: Any) -> dict[str, Any]:
                     baseline_at=qcfg.get("baseline_at"),
                     expiration=qcfg.get("expiration"),
                 )
+                # MODEL-CHAIN-001: "EXPIRED" / "NEARLY_USED" / None, the same test routing uses.
+                tracked_models[str(qm)]["window"] = qcfg.get("window")
+                tracked_models[str(qm)]["quota_state"] = router.quota_state(name, str(qm))
         tracked = tracked_models.get(model_s)
+        chains, chain_next = _chain_view(router, name, routes, tracked_models)
         cards.append(
             {
                 "id": name,
@@ -203,19 +249,28 @@ def control_view(router: Any) -> dict[str, Any]:
                 "usage_tracked": tracked,
                 "usage_tracked_models": tracked_models,
                 "usage_capability": _USAGE_CAPABILITY.get(name, "No usage API integrated."),
+                # MODEL-CHAIN-001: [] when the provider has no model_chain.
+                "model_chain": chains,
+                "chain_next": chain_next,
             }
         )
 
+    def predicted(c: dict[str, Any]) -> Optional[dict[str, Any]]:
+        if not (c["configured"] and c["enabled"]):
+            return None
+        if c["chain_next"] is not None:  # a chain: the first model routing would call now
+            nxt = c["chain_next"]
+            return {"provider": c["id"], "model": nxt["model"], "chain_position": nxt["position"],
+                    "chain_length": nxt["length"]}
+        if any(ch["capability"] == "GENERAL" and len(ch["models"]) > 1 for ch in c["model_chain"]):
+            return None  # every model of the chain is cooling down or near its baseline
+        if c["health"] in ("BLOCKED", "DEGRADED"):
+            return None
+        return {"provider": c["id"], "model": c["model"]}
+
     # What the next ordinary request would try first: configured, on, and
     # not cooling down. Predicted, not promised — a live call can still fail.
-    next_route = next(
-        (
-            {"provider": c["id"], "model": c["model"]}
-            for c in cards
-            if c["configured"] and c["enabled"] and c["health"] not in ("BLOCKED", "DEGRADED")
-        ),
-        None,
-    )
+    next_route = next((r for r in (predicted(c) for c in cards) if r is not None), None)
     last = router.last_success
     return {
         "active": (

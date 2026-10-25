@@ -1904,6 +1904,7 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
                                 baseline_used=int(quota.get("baseline_used") or 0),
                                 label=str(quota.get("label") or "免費額度"),
                                 expiration=quota.get("expiration"),
+                                window=quota.get("window"),
                             )
                 except (ValueError, KeyError, TypeError) as exc:
                     self._json(400, {"ok": False, "error": str(exc)})

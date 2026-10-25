@@ -330,6 +330,8 @@ export function useConversation() {
             skills_used: Array.isArray(response.metadata?.skills_used) ? response.metadata.skills_used : [],
             // RUNTIME-ANSWER-THEN-RELATE-001: the "related to you" layer.
             relate: response.metadata?.relate,
+            // MODEL-CHAIN-001: each move to the next model of the provider this turn.
+            model_switches: response.metadata?.model_switches,
           },
         },
       ])

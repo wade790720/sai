@@ -1,6 +1,14 @@
 # Model routing configuration for Sai (RUNTIME-001 / RUNTIME-001V)
 # Model IDs are configuration — not Sai identity. Override via env or this file.
 # API keys MUST NOT live in this YAML.
+#
+# MODEL-CHAIN-001: a provider may list `model_chain`, keyed by Capability
+# (GENERAL, REASONING, CODING, KNOWLEDGE_EXTRACTION, VISUAL_DESIGN, FAST).
+# Each value is the models of THAT provider to try, in order, when one is out
+# of quota or unavailable; the next provider is tried only after the chain.
+# A capability with no chain uses [model]. `model` stays the first model of
+# the GENERAL chain. Privacy allow-lists stay per provider. Vision routes
+# (the `vision` block) do not use chains.
 
 providers:
   mock:
@@ -73,10 +81,16 @@ providers:
     # Default: international Model Studio. China region:
     #   QWEN_BASE_URL=https://dashscope.aliyuncs.com/compatible-mode/v1
     base_url: "https://dashscope-intl.aliyuncs.com/compatible-mode/v1"
-    model: "qwen-plus"
+    model: "qwen3.8-max"
     # Free allocation is per model code AND per snapshot: one exhausted
     # does not touch the others (RUNTIME-SETTINGS-002).
     known_models: ["qwen-plus-latest", "qwen-plus", "qwen-plus-2025-12-01", "qwen-plus-2025-09-11"]
+    # MODEL-CHAIN-001: models of this one key, each with its own free
+    # allocation (Owner's console, 2026-10-25). Budgets and end dates are
+    # set on the Settings page, not here. `model` above is the first of GENERAL.
+    model_chain:
+      GENERAL: ["qwen3.8-max", "deepseek-v4-pro", "glm-5.2", "glm-5.1"]
+      CODING: ["kimi-k2.7-code", "qwen3.8-max"]
     # RUNTIME-CHAT-003C: models that READ an image in a live probe (2026-09-24).
     # qwen-plus is NOT here: it accepts an image and silently answers without it.
     vision_models: ["qwen3-vl-plus", "qwen3-vl-flash", "qwen-vl-plus", "qwen-vl-max", "qwen3.8-flash"]
