@@ -653,6 +653,8 @@ class SaiCore:
                         model=info.get("model"),
                         preferred_provider=info.get("preferred_provider"),
                         capability=capability,
+                        # MODEL-CHAIN-001: the move from the previous model of this provider.
+                        **({"model_switch": info["model_switch"]} if info.get("model_switch") else {}),
                     )
                     self._emit_event(
                         run,
@@ -1750,6 +1752,7 @@ class SaiCore:
                 "failure_code": meta.get("failure_code"),
                 "failed_provider": meta.get("failed_provider"),
                 "mock": bool(model_resp.mock),
+                **({"model_switches": meta["model_switches"]} if meta.get("model_switches") else {}),
             }
         )
 
@@ -1923,6 +1926,8 @@ class SaiCore:
                     # RUNTIME-ANSWER-THEN-RELATE-001: the "related to you" layer, kept apart
                     # from `citations` (those are the model's own [S#] in the answer).
                     **({"relate": relate} if relate else {}),
+                    # MODEL-CHAIN-001: {provider, from, to, reason} for each model switch this turn.
+                    **({"model_switches": run.metadata["model_switches"]} if run.metadata.get("model_switches") else {}),
                 }
             ),
             run=run,
@@ -2379,6 +2384,7 @@ class SaiCore:
                     # RUNTIME-CHAT-003B: the attachment read receipt, kept on reload.
                     "attachment_reads": list(response.metadata.get("attachment_reads") or []),
                     **({"relate": response.metadata["relate"]} if response.metadata.get("relate") else {}),
+                    **({"model_switches": response.metadata["model_switches"]} if response.metadata.get("model_switches") else {}),
                     # LIVING-004B: the research summary (states and refs, no page text).
                     **({"research": response.metadata["research"]} if response.metadata.get("research") else {}),
                     # RUNTIME-DURABILITY-001: the turn's key, and what a later retry
@@ -2474,6 +2480,7 @@ class SaiCore:
             "read_sources": list(md.get("read_sources") or []),
             "attachment_reads": list(md.get("attachment_reads") or []),
             **({"relate": md["relate"]} if md.get("relate") else {}),
+            **({"model_switches": md["model_switches"]} if md.get("model_switches") else {}),
             **({"research": md["research"]} if md.get("research") else {}),
             "turn": turns.turn_view(user, assistant, job, replayed=True, job_reused=reused,
                                     enqueue_failed=enqueue_failed),

@@ -46,21 +46,19 @@ def router(
     chain: Optional[dict[str, list[str]]] = None,
     settings: Optional[ProviderSettingsStore] = None,
     clock: Any = None,
-    order: tuple[str, ...] = ("qwen", "openai"),
 ) -> ModelRouter:
     scripts = scripts or {}
     cfg = {
         "providers": {"mock": {"enabled": True}, "qwen": {"model": "qwen-a", "model_chain": CHAIN if chain is None else chain}},
-        "routing_rules": {"default": [*order, "mock"]},
+        "routing_rules": {"default": ["qwen", "local_openai_compatible", "mock"]},
         "privacy_preference": {
-            "local_only": {"allow": ["mock", "local_openai_compatible"]},
-            "balanced": {"allow": ["mock", "qwen", "openai", "local_openai_compatible"]},
+            "local_only": {"allow": ["local_openai_compatible"]},
+            "balanced": {"allow": ["mock", "qwen", "local_openai_compatible"]},
         },
     }
     r = ModelRouter(config=cfg, settings=settings, health=RouteHealth(clock) if clock else None)
     r.providers = {"mock": r.providers["mock"]}
     r.providers["qwen"] = Fake("qwen", "qwen-a", scripts.get("qwen"))
-    r.providers["openai"] = Fake("openai", "o1", scripts.get("openai"))
     r.providers["local_openai_compatible"] = Fake("local_openai_compatible", "l1", scripts.get("local_openai_compatible"))
     r.model_sources = {"qwen": {"env_var": "QWEN_MODEL", "env_model": None, "config_model": "qwen-a"}}
     r.apply_settings()
@@ -78,7 +76,7 @@ def test_8_provider_without_chain_is_its_model_for_every_capability():
     r = router(chain={})
     for cap in ("GENERAL", "REASONING", "CODING", "KNOWLEDGE_EXTRACTION", "VISUAL_DESIGN", "FAST", None):
         assert r.model_chain("qwen", cap) == ["qwen-a"]
-        assert r.model_chain("openai", cap) == ["o1"]
+        assert r.model_chain("local_openai_compatible", cap) == ["l1"]
     assert r.model_chain("mock") == [getattr(r.providers["mock"], "model", "mock")]
 
 
@@ -93,3 +91,124 @@ def test_8_chain_entries_are_cleaned():
     r = router(chain={"GENERAL": ["qwen-b", "", "qwen-b", 7, " qwen-c "], "CODING": "not-a-list"})
     assert r.model_chain("qwen", "GENERAL") == ["qwen-a", "qwen-b", "qwen-c"]
     assert r.model_chain("qwen", "CODING") == ["qwen-a"]
+
+
+# ---------------------------------------------------------------- 1-5, 10: routing
+
+
+def test_1_allocation_quota_moves_to_the_next_model_of_the_same_provider():
+    r = router({"qwen": {"qwen-a": "QUOTA_EXHAUSTED"}})
+    res = ask(r)
+    assert (res.status, res.provider, res.model) == ("ok", "qwen", "qwen-b")
+    assert r.providers["qwen"].calls == ["qwen-a", "qwen-b"]
+    assert r.providers["local_openai_compatible"].calls == []
+    meta = res.metadata
+    assert meta["model_switches"] == [{"provider": "qwen", "from": "qwen-a", "to": "qwen-b", "reason": "QUOTA_EXHAUSTED"}]
+    assert [(a["model"], a["outcome"]) for a in meta["attempts"]] == [("qwen-a", "FAILED"), ("qwen-b", "SUCCESS")]
+    assert meta["attempted_providers"] == ["qwen"] and meta["degraded"] is False
+
+
+def test_1_the_switch_is_in_the_run_summary_and_on_the_message():
+    from sai.runtime.core import SaiCore
+    from sai.runtime.schema import SaiRequest
+
+    r = router({"qwen": {"qwen-a": "QUOTA_EXHAUSTED"}})
+    core = SaiCore(router=r, prefer_mock=False, development_mode=True, growth_enabled=False)
+    response, thread = core.chat(SaiRequest(input="hello"))
+    switch = {"provider": "qwen", "from": "qwen-a", "to": "qwen-b", "reason": "QUOTA_EXHAUSTED"}
+    assert response.model == "qwen-b" and response.metadata["model_switches"] == [switch]
+    summary = core.run_summary(response.run_id)
+    assert summary["final_model"] == "qwen-b"
+    assert summary["model_switches"] == [switch]
+    detail = core.open_thread(thread["id"])
+    assistant = [m for m in detail["messages"] if m["role"] == "ASSISTANT"][-1]
+    assert assistant["metadata"]["model_switches"] == [switch]
+
+
+def test_1_each_reason_that_belongs_to_the_model_moves_inside_the_provider():
+    for code in ("QUOTA_EXHAUSTED", "BILLING_REQUIRED", "INVALID_MODEL", "RATE_LIMITED", "TIMEOUT", "NETWORK",
+                 "PROVIDER_ERROR", "UNKNOWN"):
+        r = router({"qwen": {"qwen-a": code}})
+        res = ask(r)
+        assert (res.provider, res.model) == ("qwen", "qwen-b"), code
+        assert res.metadata["model_switches"][0]["reason"] == code
+
+
+def test_1_a_cooling_model_is_skipped_without_a_call_and_the_switch_is_recorded():
+    r = router({"qwen": {"qwen-a": "QUOTA_EXHAUSTED"}})
+    ask(r)
+    r.providers["qwen"].calls.clear()
+    res = ask(r)
+    assert r.providers["qwen"].calls == ["qwen-b"]
+    assert res.metadata["attempts"][0]["outcome"] == "SKIPPED_COOLDOWN"
+    assert res.metadata["model_switches"][0]["reason"] == "QUOTA_EXHAUSTED"
+
+
+def test_1_the_capability_picks_the_chain():
+    r = router({"qwen": {"qwen-code": "QUOTA_EXHAUSTED"}})
+    res = ask(r, capability="CODING")
+    assert r.providers["qwen"].calls == ["qwen-code", "qwen-a"] and res.model == "qwen-a"
+
+
+def test_2_a_spent_chain_moves_to_the_next_provider_then_fails_as_before():
+    every = {"qwen-a": "QUOTA_EXHAUSTED", "qwen-b": "QUOTA_EXHAUSTED", "qwen-c": "QUOTA_EXHAUSTED"}
+    r = router({"qwen": every})
+    res = ask(r)
+    assert (res.provider, res.model) == ("local_openai_compatible", "l1")
+    assert r.providers["qwen"].calls == ["qwen-a", "qwen-b", "qwen-c"]
+    assert [s["to"] for s in res.metadata["model_switches"]] == ["qwen-b", "qwen-c"]  # never past the chain
+
+    r = router({"qwen": every, "local_openai_compatible": {"l1": "QUOTA_EXHAUSTED"}})
+    r.providers.pop("mock")
+    res = ask(r)
+    assert res.status == "error" and res.error_code == "QUOTA_EXHAUSTED"
+    assert res.metadata["degraded"] is True and res.metadata["failed_provider"] == "qwen"
+    assert len(res.metadata["attempts"]) == 4
+
+    r = router()
+    r.providers["local_openai_compatible"]._available = False
+    res = ask(r, privacy_requirement="local_only")
+    assert res.status == "error" and res.error_code == "NOT_CONFIGURED"  # the existing "nothing may serve this"
+    assert r.providers["qwen"].calls == []
+
+
+def test_3_auth_failure_skips_the_rest_of_the_chain():
+    r = router({"qwen": {"qwen-a": "AUTH_FAILED"}})
+    res = ask(r)
+    assert r.providers["qwen"].calls == ["qwen-a"]
+    assert (res.provider, res.model) == ("local_openai_compatible", "l1")
+    assert "model_switches" not in res.metadata
+
+
+def test_4_invalid_request_does_not_switch_and_returns_the_error():
+    r = router({"qwen": {"qwen-a": "INVALID_REQUEST"}})
+    res = ask(r)
+    assert r.providers["qwen"].calls == ["qwen-a"] and r.providers["local_openai_compatible"].calls == []
+    assert (res.status, res.error_code, res.model) == ("error", "INVALID_REQUEST", "qwen-a")
+    assert res.error == "INVALID_REQUEST from qwen-a"
+
+
+def test_5_local_only_never_calls_a_cloud_provider_or_its_chain():
+    r = router({"qwen": {"qwen-a": "QUOTA_EXHAUSTED"}})
+    res = ask(r, privacy_requirement="local_only")
+    assert res.provider == "local_openai_compatible"
+    assert r.providers["qwen"].calls == []
+    assert all(a["provider"] != "qwen" for a in res.metadata["attempts"])
+    ask(r, privacy_requirement="local_only", provider="qwen")  # not even by name
+    assert r.providers["qwen"].calls == []
+
+
+def test_10_no_fallback_does_not_switch_models():
+    r = router({"qwen": {"qwen-a": "QUOTA_EXHAUSTED"}})
+    res = ask(r, allow_fallback=False)
+    assert r.providers["qwen"].calls == ["qwen-a"]
+    assert (res.status, res.error_code) == ("error", "QUOTA_EXHAUSTED")
+    assert "model_switches" not in res.metadata
+    res = ask(r, allow_fallback=False)  # qwen-a now cools down: still no switch
+    assert r.providers["qwen"].calls == ["qwen-a"] and res.metadata["attempts"][0]["outcome"] == "SKIPPED_COOLDOWN"
+
+
+def test_an_explicit_model_is_one_model():
+    r = router({"qwen": {"qwen-b": "QUOTA_EXHAUSTED"}})
+    res = ask(r, provider="qwen", model="qwen-b")
+    assert r.providers["qwen"].calls == ["qwen-b"] and res.provider == "local_openai_compatible"
