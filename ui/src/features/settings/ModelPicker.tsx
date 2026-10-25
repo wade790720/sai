@@ -49,11 +49,17 @@ export function ModelPicker({
   models,
   onChange,
   label = '模型',
+  placement = 'down',
+  foot,
 }: {
   value: string
   models: PickerModel[]
   onChange: (id: string) => void
   label?: string
+  /** 'up' for a picker at the bottom of the screen (Home's View strip). */
+  placement?: 'down' | 'up'
+  /** null hides the footer; Home saves without a test, so the 測試連線 hint does not apply there. */
+  foot?: string | null
 }) {
   const copy = useSettingsCopy()
   const [open, setOpen] = useState(false)
@@ -145,7 +151,7 @@ export function ModelPicker({
       </button>
 
       {open && (
-        <div className="sai-picker__pop">
+        <div className={`sai-picker__pop${placement === 'up' ? ' is-up' : ''}`}>
           {models.length > 8 && (
             <input
               className="sai-picker__search"
@@ -189,9 +195,11 @@ export function ModelPicker({
             ))}
             {!flat.length && <div className="sai-picker__empty">{copy("沒有符合的模型")}</div>}
           </div>
-          <p className="sai-picker__foot">
-            {copy("狀態來自 Sai 實際呼叫的紀錄。「尚未檢查」的模型，選取後按「測試連線」確認。")}
-          </p>
+          {foot !== null && (
+            <p className="sai-picker__foot">
+              {foot ?? copy("狀態來自 Sai 實際呼叫的紀錄。「尚未檢查」的模型，選取後按「測試連線」確認。")}
+            </p>
+          )}
         </div>
       )}
     </div>
