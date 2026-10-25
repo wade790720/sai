@@ -1,3 +1,5 @@
+> 完整證據封存於 `C:\Users\Wade_TPE\Desktop\sai 資料集\reports-evidence-archive\sai-release-001-20261013\`
+
 # SAI-RELEASE-001 Executor Report — BLOCKED / PARTIAL
 
 Owner approved all accepted UI for safe main integration. Integration stopped before any commit, merge or push because the mandatory independent Docs gate found B-DOCS-001. No UI scope was expanded and no repair was silently included.

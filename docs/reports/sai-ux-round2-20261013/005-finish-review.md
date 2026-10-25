@@ -1,3 +1,5 @@
+> 完整證據封存於 `C:\Users\Wade_TPE\Desktop\sai 資料集\reports-evidence-archive\sai-ux-round2-20261013\`
+
 disposition: fix
 
 Inputs: no separate QUALITY BAR card, approved comp, or critique-reference comp supplied; this code-led local extension explicitly requires no new PRODUCT.md, DESIGN.md, concept seed, raster assets, or comp-diff. Unread: captures and source files outside the packet and the sampled primary implementation. Scope: internal visual and source evidence through SAI-UX-005; not Chief Architect review, Owner acceptance, or FINAL PASS.

@@ -1,3 +1,5 @@
+> 完整證據封存於 `C:\Users\Wade_TPE\Desktop\sai 資料集\reports-evidence-archive\sai-ux006-20261013\`
+
 disposition: fix
 
 Inputs: root PRODUCT.md and DESIGN.md are absent as disclosed; no QUALITY BAR card or approved comp was supplied. This is the expressly scoped code-led extension of incumbent Home, so no concept seed, new brand, raster plate, or comp reproduction gate is imposed. Internal file-based review only; no Owner acceptance or FINAL PASS.

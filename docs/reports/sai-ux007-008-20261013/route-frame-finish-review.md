@@ -1,3 +1,5 @@
+> 完整證據封存於 `C:\Users\Wade_TPE\Desktop\sai 資料集\reports-evidence-archive\sai-ux007-008-20261013\`
+
 disposition: fix
 
 # Cross-route frame regression — fresh finish review

@@ -1,3 +1,5 @@
+> 完整證據封存於 `C:\Users\Wade_TPE\Desktop\sai 資料集\reports-evidence-archive\sai-ux-20261012\`
+
 # Sai Core + Contextual HUD — initial published revision
 
 Owner accepted the current UI and explicitly authorized an initial commit/push on 2026-10-13. This revision covers SAI-UX-001 → 002 → 003 only. Independent Chief Architect review remains pending; the tickets remain Review, not Done or FINAL PASS.

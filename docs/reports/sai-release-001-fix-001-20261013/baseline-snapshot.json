@@ -1,6 +1,0 @@
-{
-  "main": "52f45eaafa20f6d20be1023e279a02242436477c",
-  "location": ".pytest_cache/release-engineering/main-baseline",
-  "method": "git archive; checked members; no Git mutation; source unchanged",
-  "setup_failure": "Python tarfile filter argument unsupported; corrected using checked member paths and rejected links"
-}

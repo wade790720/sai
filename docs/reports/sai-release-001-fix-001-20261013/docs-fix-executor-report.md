@@ -1,3 +1,5 @@
+> 完整證據封存於 `C:\Users\Wade_TPE\Desktop\sai 資料集\reports-evidence-archive\sai-release-001-fix-001-20261013\`
+
 # SAI-RELEASE-001-FIX-001 — Docs link repair
 
 Implemented the bounded UI repair for B-DOCS-001 in the approved release worktree only. The original Markdown remains verbatim. This executor verification does not claim Chief Architect FINALPASS or final release approval.

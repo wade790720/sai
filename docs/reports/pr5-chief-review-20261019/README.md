@@ -1,3 +1,5 @@
+> 完整證據封存於 `C:\Users\Wade_TPE\Desktop\sai 資料集\reports-evidence-archive\pr5-chief-review-20261019\`
+
 # Chief Architect review and browser smoke — PR #5
 
 Review baseline: `739c86b38c74e85cc4f7b5424a108f6119cdefb4`.

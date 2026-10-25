@@ -1,3 +1,5 @@
+> 完整證據封存於 `C:\Users\Wade_TPE\Desktop\sai 資料集\reports-evidence-archive\sai-ux-20261012\`
+
 # SAI-UX-003 — source handoff
 
 2026-10-13, Asia/Taipei. Internal source verification only; browser evidence and final Executor Report belong to the root executor. This is not Done or FINAL PASS.

@@ -1,3 +1,5 @@
+> 完整證據封存於 `C:\Users\Wade_TPE\Desktop\sai 資料集\reports-evidence-archive\sai-ux-20261012\`
+
 # SAI-UX-001 — Design contract and selection
 
 Date: 2026-10-12 (Asia/Taipei). Executor artifact, not canonical machine truth.

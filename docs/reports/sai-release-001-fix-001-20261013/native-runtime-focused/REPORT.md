@@ -1,3 +1,5 @@
+> 完整證據封存於 `C:\Users\Wade_TPE\Desktop\sai 資料集\reports-evidence-archive\sai-release-001-fix-001-20261013\`
+
 # Focused Runtime recovery addendum — PASS8/8
 
 Following the full native21/21 gate, the coordinator applied only setDetail(null) immediately after awaited runtimeStatus() succeeds in RuntimeControl.tsx. Source SHA256:00d0aa1a4a560482f65e9198d34d1750a9cda3f35668b0bbdb893f9c3bfa4ccc. The earlier fullgate/result/screenshots are preserved and were not overwritten.

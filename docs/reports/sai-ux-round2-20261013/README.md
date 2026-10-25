@@ -1,3 +1,5 @@
+> 完整證據封存於 `C:\Users\Wade_TPE\Desktop\sai 資料集\reports-evidence-archive\sai-ux-round2-20261013\`
+
 # Sai UI/UX round 2 — review evidence
 
 Scope: WORLD-UI-002 → SAI-UX-005. This archive is local, uncommitted work. It does not represent Chief Architect approval, Owner acceptance, Done or FINAL PASS.

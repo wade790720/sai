@@ -1,3 +1,5 @@
+> 完整證據封存於 `C:\Users\Wade_TPE\Desktop\sai 資料集\reports-evidence-archive\sai-release-001-fix-001-20261013\`
+
 # SAI-RELEASE-001-FIX-001 — Release gates cleared
 
 All required UI release hard gates now pass. Previous blocked reports remain historical and unchanged. Owner already approved007/008 and final layout fixes; no new product capability, canonical prose, IDs, backend, CORS, Knowledge authority or personal-data contract was introduced.

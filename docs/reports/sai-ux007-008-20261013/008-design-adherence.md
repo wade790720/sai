@@ -1,3 +1,5 @@
+> 完整證據封存於 `C:\Users\Wade_TPE\Desktop\sai 資料集\reports-evidence-archive\sai-ux007-008-20261013\`
+
 # SAI-UX-008 design adherence
 
 Independent documenter inspection: 2026-10-13. **Adheres to the bounded Home/006 extension.** This documents Settings source and evidence; it grants neither Owner Product PASS nor Chief Architect FINAL PASS or Done. Keep the work in Review.

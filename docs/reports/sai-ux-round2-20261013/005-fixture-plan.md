@@ -1,3 +1,5 @@
+> 完整證據封存於 `C:\Users\Wade_TPE\Desktop\sai 資料集\reports-evidence-archive\sai-ux-round2-20261013\`
+
 # SAI-UX-005 — source / provenance QA fixture brief
 
 **PLAN ONLY — before WORLD-UI-002's internal gate.** No 005 implementation or executable fixtures are created by this brief. All proposed fixture content is **MOCK** and synthetic; no article/video download, transcript service, model call, runtime request, import, or Knowledge mutation is involved. Root owns the implementation gate and acceptance.

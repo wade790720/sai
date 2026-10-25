@@ -1,3 +1,5 @@
+> 完整證據封存於 `C:\Users\Wade_TPE\Desktop\sai 資料集\reports-evidence-archive\sai-release-001-20261013\`
+
 # SAI-UX-008-VERIFY-001 — fresh independent Docs gate
 
 Verdict: **BLOCKED** for SAI-RELEASE-001. This is an independent documentation reviewer result, not Chief Architect FINALPASS. Owner's approved Docs/Settings presentation is accepted; no waiting-Owner rescore is implied.

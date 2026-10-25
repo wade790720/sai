@@ -1,3 +1,5 @@
+> 完整證據封存於 `C:\Users\Wade_TPE\Desktop\sai 資料集\reports-evidence-archive\sai-ux006-20261013\`
+
 # SAI-UX-006 — Home-aligned 3D visual direction
 
 Established brand authority: actual local Sai Home (baseline desktop/mobile en/zh screenshots), home.css, tokens.css and SaiCore/coreStateParams. No replacement product identity. This code-led local Knowledge redesign inherits Home; missing root PRODUCT.md/DESIGN.md do not erase that visual authority. Impeccable context launcher ran for this task; existing round2 surface contract remains preserved. No generated raster or concept-seed tournament applies to the user's precise sphere-network brief.

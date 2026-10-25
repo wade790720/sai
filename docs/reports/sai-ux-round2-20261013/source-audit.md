@@ -1,3 +1,5 @@
+> 完整證據封存於 `C:\Users\Wade_TPE\Desktop\sai 資料集\reports-evidence-archive\sai-ux-round2-20261013\`
+
 # Round 2 source and scope audit
 
 Read the latest SAI-UX-EPIC-001, WORLD-UI-002 and SAI-UX-005 through the connected Notion account, including the new Chief Architect sprint-1 independent review. Read AGENTS.md, authoritative SPEC, CURRENT_STATE, relevant append-only LOG entries, DECISIONS, Core Charter and relevant source/model/runtime seams before editing.

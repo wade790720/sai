@@ -1,3 +1,5 @@
+> 完整證據封存於 `C:\Users\Wade_TPE\Desktop\sai 資料集\reports-evidence-archive\sai-release-001-20261013\`
+
 # SAI-RELEASE-001 — Independent Engineering and Security Gate
 
 Engineering: **PASS at the selected UI release scope**. Security: **PASS WITH LIMITATIONS at that scope**. No release-blocking source finding. This is not the Chief Architect final release decision.

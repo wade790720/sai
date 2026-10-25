@@ -1,3 +1,5 @@
+> 完整證據封存於 `C:\Users\Wade_TPE\Desktop\sai 資料集\reports-evidence-archive\sai-ux007-008-20261013\`
+
 # SAI-UX-007 developer heuristic score
 
 This is the Owner-defined internal rubric, not user research or external certification. Independent finish review may revise scores and block handoff regardless of total. Baseline: actual1440/390px en/zh captures in evidence/before. After:178 checks across four complete contexts in evidence/007-gate/qa-results.json; earlier incomplete/failing runs retained, not added to coverage.

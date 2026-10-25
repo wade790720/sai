@@ -1,3 +1,5 @@
+> 完整證據封存於 `C:\Users\Wade_TPE\Desktop\sai 資料集\reports-evidence-archive\sai-ux007-008-20261013\`
+
 disposition: ship
 
 Inputs: No new PRODUCT.md, DESIGN.md, direction roll, approved comp, or QUALITY BAR card was supplied; intentionally bounded correction to the incumbent Sai world, not a new-world build. Independent subagent review used the finish-reviewer role; its inline-harness substitution was unnecessary. Canonical documents were sampled for boundary context, not audited in full.

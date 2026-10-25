@@ -1,3 +1,5 @@
+> 完整證據封存於 `C:\Users\Wade_TPE\Desktop\sai 資料集\reports-evidence-archive\sai-ux007-008-20261013\`
+
 disposition: ship
 
 Review scope: SAI-UX-007 Docs only, independent full finish review of supplied source and saved browser evidence on 2026-10-13. No browser run, detector rerun, implementation, canonical-data change, or Owner acceptance performed by this reviewer. PRODUCT.md/global DESIGN.md are absent in the supplied direction; this is an explicitly bounded extension of the approved Home/006 world, not a new world. There is no approved raster comp. The two reference HTML files were unavailable; only their recorded structural guidance applies.

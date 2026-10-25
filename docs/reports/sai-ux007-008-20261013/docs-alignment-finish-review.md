@@ -1,3 +1,5 @@
+> 完整證據封存於 `C:\Users\Wade_TPE\Desktop\sai 資料集\reports-evidence-archive\sai-ux007-008-20261013\`
+
 # Docs alignment finish review
 
 Verdict: **SHIP at the requested alignment and redundant navigation-row scope.** No additional UI correction is required for that scope. This is not a new score for the entire Docs experience, Owner acceptance, or approval of an Architecture redesign.

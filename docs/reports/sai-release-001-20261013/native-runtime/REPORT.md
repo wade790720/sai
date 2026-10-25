@@ -1,3 +1,5 @@
+> 完整證據封存於 `C:\Users\Wade_TPE\Desktop\sai 資料集\reports-evidence-archive\sai-release-001-20261013\`
+
 # Native Runtime gate — PARTIAL, release stopped
 
 SAI-UX-008-VERIFY-001 / SAI-RELEASE-001. Native Edge (Playwright channel msedge), real browser HTTP, actual isolated Python Runtime8799. Model router is development MOCK only; no paid provider requests, credential writes, response fixtures, API interception, backend/CORS changes, or Owner server actions.

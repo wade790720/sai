@@ -1,3 +1,5 @@
+> 完整證據封存於 `C:\Users\Wade_TPE\Desktop\sai 資料集\reports-evidence-archive\sai-ux007-008-20261013\`
+
 # SAI-UX-008 bounded fix verdict
 
 2026-10-13. Disposition: **SHIP to Owner review** for the three findings in `008-finish-review.md`. **3/3 requested finish items resolved.** Preserve the original independent full-review score of **90/100**; this is a fix-verification pass, not a new whole-surface scoring or defect hunt.
