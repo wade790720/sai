@@ -19,6 +19,23 @@ v0.1 的 Universe Router、Decision Orchestrator 與 Interrupt Manager 不在 ru
 5. **結果**：你給的回饋記成 Outcome（ADR-031）。
 6. **學習**：可信的 Outcome 產生 CASE。重複的 CASE 產生 PATTERN 候選。
 
+圖：實際的六步，和 SPEC 九步的對應。decide 與 intervene 不在路徑上，因為 Sai 不自己執行提案（ADR-032）。
+
+```mermaid
+flowchart LR
+  C[1 分類<br/>classify_question] --> A[2 組裝<br/>ContextAssembler]
+  A --> R[3 選模型<br/>ModelRouter]
+  R --> ANS[回答]
+  ANS --> L[4 再關聯<br/>Librarian]
+  L --> O[5 結果<br/>Outcome]
+  O --> LE[6 學習<br/>CASE → PATTERN 候選]
+  LE -. 下一輪的 Learned Experience .-> A
+  S1[SPEC：sense · understand · route] -.- C
+  S2[SPEC：reason] -.- R
+  S3[SPEC：observe_outcome · evaluate · learn] -.- O
+  S4[SPEC：decide · intervene<br/>不在 runtime 路徑]
+```
+
 ## 它對到哪幾層
 
 - 分類、組裝、選模型、再關聯：對話與推理層。

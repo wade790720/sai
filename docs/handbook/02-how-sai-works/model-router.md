@@ -27,6 +27,22 @@
 
 每次換模型都會記在 `model_switches`。回答下方會多一行說明。
 
+圖：兩層選擇與失敗時的走法。隱私檢查在最外面，所以不允許的供應商連同它的鏈都不會被呼叫。
+
+```mermaid
+flowchart TB
+  REQ[這一輪：能力 + 隱私等級] --> PF{隱私白名單<br/>local_only / balanced / any}
+  PF -->|不允許的供應商整個跳過| PV[供應商順序<br/>例：anthropic → openai → kimi → groq → qwen → local]
+  PV --> P1[供應商 A：單一模型]
+  PV --> P2[供應商 qwen：模型鏈<br/>m1 → m2 → m3]
+  P2 -->|額度、帳單、限流、暫時錯誤：換下一個模型| P2
+  P2 -->|金鑰錯誤或未設定：跳過整條鏈| NEXT[下一個供應商]
+  P1 -->|失敗| NEXT
+  P1 -->|成功| OK[回答 + model_switches 一行說明]
+  P2 -->|成功| OK
+  NEXT -->|都不行| ERR[回傳錯誤，不偷用 mock]
+```
+
 ## 隱私等級
 
 `config/models.yaml` 的 `privacy_preference` 有三級：

@@ -21,6 +21,21 @@
 - 只有 Runtime History 是 COMPLETE 時才學習。見 [信任與完整性](../03-architecture/trust-integrity.md)。
 - 只有你能把 PATTERN 或 PROCEDURE 改成 CONFIRMED 或 REJECTED（`PATCH /v1/memory/{id}`）。
 
+圖：三條流怎麼變成經驗。只有可信的 run 才學習；自動產生的最多到 PATTERN 候選，確認永遠是你。
+
+```mermaid
+flowchart LR
+  RH[(Runtime History<br/>發生了什麼)] -->|COMPLETE 才可信| G{信任閘門}
+  OC[(Outcome<br/>你的評價)] --> G
+  G -->|可信的 Outcome + run| CASE[CASE · OBSERVED]
+  CASE -->|至少 2 個獨立 run 相似| PAT[PATTERN · CANDIDATE]
+  PROC[PROCEDURE · CANDIDATE<br/>只能明確建立] --> YOU
+  PAT -->|CONFIRMED / REJECTED| YOU[你]
+  REF[每日回顧的一句話<br/>REFLECTION Outcome，沒有 run] -. 不進學習 .-> G
+  CASE --> LE[Learned Experience 區塊<br/>最多 3 CASE · 2 PATTERN · 1 PROCEDURE]
+  PAT --> LE
+```
+
 ## 每日回顧與 CASE（ADR-065、ADR-068）
 
 - 回顧裡「學到的一句話」記成 REFLECTION Outcome。它沒有 run，不進學習。

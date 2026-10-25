@@ -16,6 +16,33 @@ Sai 的能力分成七層。前六層是能力，第七層是介面。分層來�
 
 ## 一次對話經過哪裡
 
+圖：一句話走過哪幾層。實線是資料流向，虛線是旁邊記下的事。
+
+```mermaid
+flowchart LR
+  subgraph surface[介面]
+    UI[V4 首頁 /next]
+  end
+  subgraph reasoning[對話與推理]
+    H[SaiCore.handle] --> Q{PERSONAL 或 WORLD}
+    Q -->|PERSONAL：帶你的資料| CA[ContextAssembler]
+    Q -->|WORLD：只帶語言偏好與技能| CA
+    CA --> MR[ModelRouter]
+  end
+  subgraph data[知識與治理 · 自我與記憶]
+    KN[(Knowledge)] -->|PERSONAL 才帶入| CA
+    PC[(Personal Context)] -->|PERSONAL 才帶入| CA
+  end
+  subgraph growth[成長與行動]
+    OUT[Outcome] --> CASE[CASE / PATTERN]
+  end
+  UI -->|POST /v1/chat| H
+  MR -->|回答| UI
+  UI -->|有用 / 沒用| OUT
+  H -. Runtime History 事件 .-> EV[(平台：事件與完整性)]
+```
+
+
 1. 你在 V4 首頁（`/next`）送出一句話。
 2. 本機 runtime 收到 `POST /v1/chat`，交給 `SaiCore.handle`。
 3. `ContextAssembler` 先把問題分成 PERSONAL 或 WORLD（ADR-076）。
