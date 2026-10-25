@@ -874,9 +874,9 @@ nodes:
     status: shipped
     acceptance: fable_verified
     tickets:
-      - ROADMAP-V3
       - id: DEV-DOCS-PORTAL-001
         url: https://app.notion.com/p/40456cf4ab038167900ad21d1775635d
+      - ROADMAP-V3
     depends_on:
       - docs-portal
       - living-docs
