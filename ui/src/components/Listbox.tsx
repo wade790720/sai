@@ -1,5 +1,5 @@
 /**
- * The themed dropdown (UI-DROPDOWN-001). The native <select> popup is drawn by
+ * The themed dropdown. The native <select> popup is drawn by
  * the OS and cannot follow the dark theme, so every dropdown uses this list.
  *
  * The open list goes to document.body with position: fixed. An ancestor with
@@ -8,7 +8,7 @@
  * covered the View strip's model list this way). From body it is always on top.
  */
 
-import { useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode, type Ref, type RefObject } from 'react'
+import { useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type Ref, type RefObject } from 'react'
 import { createPortal } from 'react-dom'
 import '../features/settings/model-picker.css'
 
@@ -73,7 +73,7 @@ export function useClickOutside(open: boolean, inside: RefObject<HTMLElement | n
 export type SelectOption = { value: string; label: string; disabled?: boolean }
 
 /** A themed replacement for a native <select>: same value, same onChange (only when the value changes). */
-export function Select({ value, options, onChange, label, disabled, className, triggerRef, testId, prefer = 'down', children }: {
+export function Select({ value, options, onChange, label, disabled, className, triggerRef, testId, prefer = 'down' }: {
   value: string
   options: SelectOption[]
   onChange: (value: string) => void
@@ -85,8 +85,6 @@ export function Select({ value, options, onChange, label, disabled, className, t
   triggerRef?: Ref<HTMLButtonElement>
   testId?: string
   prefer?: 'down' | 'up'
-  /** Shown after the value in the trigger, e.g. a tag. */
-  children?: ReactNode
 }) {
   const [open, setOpen] = useState(false)
   const [active, setActive] = useState(0)
@@ -163,7 +161,6 @@ export function Select({ value, options, onChange, label, disabled, className, t
         onClick={() => (open ? close() : show())}
       >
         <span className="sai-picker__id">{current?.label ?? ''}</span>
-        {children}
         <svg className="sai-picker__chev" viewBox="0 0 16 16" aria-hidden>
           <path d="M4 6l4 4 4-4" fill="none" stroke="currentColor" strokeWidth="1.5" />
         </svg>

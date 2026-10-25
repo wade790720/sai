@@ -1,6 +1,6 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
 
-// UI-DROPDOWN-001: every dropdown is a themed list, not the OS-drawn <select> popup, and its
+// Every dropdown is a themed list, not the OS-drawn <select> popup, and its
 // open list is inside the viewport and on top of everything over its whole area.
 // Run against an ISOLATED sandbox runtime (it seeds domains, candidates and highlights):
 //   SAI_ROOT=<scratch>/data/sandbox/e2e SAI_ALLOWED_ORIGINS=http://127.0.0.1:5193 python -m sai.runtime.server --sandbox --port 8802
