@@ -4,7 +4,8 @@ import { runtimeStatus } from '../../../lib/runtimeApi'
 import { SaiCore } from '../../home/SaiCore'
 import { HOME_NEXT_PATH } from '../paths'
 import { StartupExitSandbox } from '../sandbox/Sandbox'
-import { confirmSandboxOnStart } from '../sandbox/mode'
+import { confirmSandboxOnStart, inSandbox } from '../sandbox/mode'
+import { ensureRuntime, ensureThenStatus } from './startup'
 import '../settings/sai-setup.css'
 
 type GateState = 'checking' | 'starting' | 'failed' | 'ready' | 'sandboxDropped'
@@ -26,7 +27,14 @@ export function StartupGate({ children }: { children: ReactNode }) {
     confirmSandboxOnStart()
       .then((ok) => {
         if (!ok) throw new Error('sandbox_dropped')
-        return runtimeStatus()
+        // First attempt only: a dev server may start the runtime before we show "can't start".
+        return runtimeStatus().catch(async (e: unknown) => {
+          const up = attempt === 0 && await ensureThenStatus({
+            dev: import.meta.env.DEV, sandbox: inSandbox(), status: runtimeStatus, ensure: ensureRuntime,
+            wait: (ms) => new Promise((r) => window.setTimeout(r, ms)),
+          })
+          if (!up) throw e
+        })
       })
       .then(() => { if (alive) setState('ready') })
       .catch((e: unknown) => { if (alive) setState(e instanceof Error && e.message === 'sandbox_dropped' ? 'sandboxDropped' : 'failed') })
