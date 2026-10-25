@@ -37,11 +37,11 @@ UI/scanner module bytes are unchanged by `2977b17`; its extra change is the back
 
 - [Desktop source preview](citation-desktop.png)
 - [Mobile source preview](citation-mobile.png)
-- [Browser scanner results](browser-scanner-results.json)
+- Browser scanner results（已封存：reports-evidence-archive/pr5-chief-review-20261019/browser-scanner-results.json）
 - [Browser screenshot](scanner-browser.png)
-- [Browser flow and isolation record](browser-smoke-evidence.json)
-- [Desktop DOM](desktop-dom.json) / [mobile DOM](mobile-dom.json)
-- [UI check outputs](ui-checks.json)
+- Browser flow and isolation record（已封存：reports-evidence-archive/pr5-chief-review-20261019/browser-smoke-evidence.json）
+- Desktop DOM / mobile DOM（已封存：reports-evidence-archive/pr5-chief-review-20261019/desktop-dom.json、reports-evidence-archive/pr5-chief-review-20261019/mobile-dom.json）
+- UI check outputs（已封存：reports-evidence-archive/pr5-chief-review-20261019/ui-checks.json）
 
 ## Review status
 
