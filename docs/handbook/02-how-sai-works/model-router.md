@@ -1,37 +1,50 @@
-# Model Router — Sai ≠ Qwen
+最後對照程式碼：2026-10-25，基線 8807db6
+
+# Model Router
 
 ## 白話
 
-Sai 透過 **ModelRouter** 選「這次用哪顆引擎」。  
-Qwen / GPT / Claude 都是 Provider，不是 Sai 本體。
+模型是可以替換的引擎，不是 Sai 本體（ADR-002）。`ModelRouter`（`sai/models/routing.py`）決定這一輪用哪個供應商與哪個模型（ADR-023）。
 
-## 圖
+## 兩層選擇
 
-```mermaid
-flowchart TD
-  Core[Sai Core] --> MR[ModelRouter]
-  MR --> A[Provider Adapter]
-  A --> Q[Qwen / DashScope]
-  A --> O[OpenAI]
-  A --> C[Anthropic]
-  A --> K[Kimi]
-  A --> L[Llama4 / Groq]
-  A --> M[Mock fallback]
-```
+1. **外層選供應商。** 順序依能力而定，例如 GENERAL 是 anthropic、openai、kimi、groq、qwen、local。
+2. **內層選模型。** 一個供應商可以有一條模型鏈 `model_chain`（ADR-077）。
 
-**問題這張圖回答：** 為什麼文件寫「接上 Qwen」卻仍說模型可替換？
+目前只有 qwen 有鏈：
 
-## 換模型時什麼留下？
+| 能力 | 模型鏈 |
+|------|--------|
+| GENERAL | qwen3.8-max → deepseek-v4-pro → glm-5.2 → glm-5.1 |
+| CODING | kimi-k2.7-code → qwen3.8-max |
 
-留下：Personal Context、Knowledge、MemoryRecord、Runtime History、Proposals…  
-不應依賴：某一家模型內部的隱藏對話記憶。
+## 失敗時怎麼走（SPEC `model_chain.on_failure`）
+
+- 額度用完、帳單、模型無效、限流或暫時錯誤：換同一供應商的下一個模型。
+- 金鑰錯誤或未設定：跳過整條鏈，換下一個供應商。
+- 鏈有兩個以上模型時，請求本身錯誤（INVALID_REQUEST）會直接回傳錯誤。
+- 用量到 95%，或過了到期日：在呼叫前就跳過這個模型。這只在兩個以上模型的鏈裡發生。
+
+每次換模型都會記在 `model_switches`。回答下方會多一行說明。
+
+## 隱私等級
+
+`config/models.yaml` 的 `privacy_preference` 有三級：
+
+| 等級 | 允許的供應商 |
+|------|--------------|
+| local_only | mock、本機模型、hermes |
+| balanced | 本機加上雲端供應商（預設） |
+| any | 同 balanced |
+
+隱私檢查在供應商層。不允許的供應商不會被呼叫，它鏈上的模型也不會（ADR-077 第 4 點）。沒有可用供應商時，Sai 回傳錯誤，不會偷偷改用 mock。
+
+`allow_fallback=false` 表示只用一個供應商的一個模型。
+
+## 換模型時什麼留下
+
+Personal Context、Knowledge、MemoryRecord、Runtime History 與提案都在 Sai 自己的檔案裡（ADR-004）。換模型不會帶走它們。
 
 ## 金鑰
 
-本地 Settings（`/settings`）→ runtime → `.env.local`。瀏覽器不保存明文金鑰。
-
-## 技術細節
-
-- `sai/models/routing.py`、`sai/models/providers/*`
-- 設定：`config/models.yaml`（**不含** API key）
-- 狀態：router **VERIFIED**；各雲端 Provider 依帳單可能為 UNVERIFIED_EXTERNAL
+在 V4 設定頁輸入金鑰。runtime 把金鑰寫進 `.env.local`。瀏覽器不保存金鑰。`config/models.yaml` 不放金鑰。

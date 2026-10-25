@@ -1,44 +1,52 @@
+最後對照程式碼：2026-10-25，基線 8807db6
+
 # Memory / Learning（記憶與學習）
 
-## 白話
+## 三件不同的事（ADR-033）
 
-- **Runtime History**：這次執行「發生過什麼」  
-- **Outcome**：事後「結果如何」  
-- **MemoryRecord**：Sai「決定留下的經驗」  
+- **Runtime History**：這一輪發生過什麼事件。
+- **Outcome**：事後結果如何，例如你標記「有用」。
+- **MemoryRecord**：Sai 決定留下的經驗。
 
-三者不要混成同一個東西。
+## CASE → PATTERN → PROCEDURE（ADR-031）
 
-## CASE → PATTERN → PROCEDURE
+| 層級 | 怎麼產生 | 狀態 |
+|------|----------|------|
+| CASE | 一個可信 run 的 Outcome，自動產生 | 永遠是 OBSERVED |
+| PATTERN | 至少 2 個獨立 run 的相似 CASE，自動產生 | CANDIDATE |
+| PROCEDURE | 只能明確呼叫建立 | CANDIDATE |
 
-| 層級 | 何時 | 態度 |
-|------|------|------|
-| **CASE** | 一次可信結果 | 單次經驗 |
-| **PATTERN CANDIDATE** | 重複類似可信 CASE | 候選模式，非永恆真理 |
-| **PROCEDURE CANDIDATE** | 重複成功方法或明確策展 | 可複用做法候選 |
+- 「相似」是同一 Workspace、同一結果類型、同一能力。不用 embeddings。
+- 「獨立」看來源 run。同一個 run 的兩筆 CASE 只算一次。
+- 只有 Runtime History 是 COMPLETE 時才學習。見 [信任與完整性](../03-architecture/trust-integrity.md)。
+- 只有你能把 PATTERN 或 PROCEDURE 改成 CONFIRMED 或 REJECTED（`PATCH /v1/memory/{id}`）。
 
-```mermaid
-flowchart TD
-  Out[Outcome] --> Trust{history_integrity COMPLETE?}
-  Trust -->|否| Skip[學習跳過]
-  Trust -->|是| Case[CASE OBSERVED]
-  Case --> N{類似 CASE ≥ 門檻?}
-  N -->|否| Stay[只保留 CASE]
-  N -->|是| Pat[PATTERN CANDIDATE]
-  Pat --> Hum[人工 CONFIRMED / REJECTED]
-  Hum --> Proc[PROCEDURE 候選／策展]
-```
+## 每日回顧與 CASE（ADR-065、ADR-068）
 
-**問題這張圖回答：** 為什麼一次失敗不會自動變成永遠正確的規則？
+- 回顧裡「學到的一句話」記成 REFLECTION Outcome。它沒有 run，不進學習。
+- 只有你明確要求，Sai 才從當天回顧建立一筆 CASE（`POST /v1/daily/{date}/review/case`）。獨立性看日期。
 
-## 學習時如何用？
+## 每日想起（DAILY-RECALL-001，SPEC `daily_sync.recall`）
 
-檢索到的經驗以 **Learned Experience** 區塊進入提示，並標成候選證據；refs 進 metadata，避免把整段私密內容亂寫進事件。
+Sai 每天最多拿一段舊劃線問你一次：你用上了嗎？
 
-## LEGACY 警告
+- 只選這個 Workspace 的有效劃線。
+- 這段劃線上次被想起（或建立）至少是 14 天前。
+- 先選和今天計畫有關的，再選未歸檔的，最後選最舊的。
+- 你回答 USED、NOT_USED 或 NOT_NEEDED。
+- NOT_NEEDED 會刪除這段劃線。
+- 第一個回答算數。回答記在當天回顧裡。
+- 不呼叫模型。
 
-舊的 `LearningEngine` / `MemoryManager`（SQLite 等）標為 **LEGACY**，**不是**現行 SaiCore → MVP-004 學習主路徑。見 [legacy](../03-architecture/legacy.md)。
+## 學到的經驗怎麼用
+
+PERSONAL 問題的提示有一個 Learned Experience 區塊。它最多帶 3 筆 CASE、2 筆 PATTERN、1 筆 PROCEDURE。被拒絕的紀錄不會出現。這些只是候選證據，不是事實。
+
+## Legacy
+
+舊的 `LearningEngine` 與 `MemoryManager`（`sai/core/`）不在 runtime 路徑上。見 [Legacy 路徑](../03-architecture/legacy.md)。
 
 ## 技術細節
 
-- `sai.runtime.outcome`、`sai.runtime.learning`、`sai.runtime.memory`
+- `sai/runtime/outcome.py`、`learning.py`、`memory.py`、`daily.py`
 - 信任閘門：`run_history_is_trustworthy(run_id)`

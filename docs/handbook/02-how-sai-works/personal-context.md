@@ -1,40 +1,60 @@
+最後對照程式碼：2026-10-25，基線 8807db6
+
 # Personal Context（個人情境）
 
-## 它是什麼？
+## 它是什麼
 
-關於「這個 Workspace 裡的使用者」什麼重要的結構化紀錄：偏好、價值、目標、專案、約束、語言等。
+Personal Context 是關於你的結構化條目（ADR-027）。每一條有一個分類：PROFILE、PREFERENCE、VALUE、GOAL、PROJECT、CONSTRAINT、LANGUAGE、INTEREST。
 
-## 為什麼需要？
+它存在 `data/context/items.jsonl`。檔案只追加，不改舊行。編輯會寫一條新條目，並用 `supersedes` 指向舊條目。
 
-沒有它，模型只看到通用世界，看不到**你的世界**。
+## 誰說的，誰確認的
 
-## 關鍵：DECLARED ≠ INFERRED
+每一條有兩個欄位：
 
-| | DECLARED | INFERRED |
-|--|----------|----------|
-| 意思 | 你明確說過 | Sai 推測可能為真 |
-| 預設進提示？ | 可依相關性選入 | **預設排除**（需 opt-in） |
-| 風險 | 低（你承認的） | 高（可能誤當你的原話） |
+| 欄位 | 值 | 意思 |
+|------|----|------|
+| origin | DECLARED | 你明確說過 |
+| origin | INFERRED | Sai 推測 |
+| lifecycle | CANDIDATE | 等你確認 |
+| lifecycle | CONFIRMED | 你確認過 |
 
-```mermaid
-flowchart TD
-  Say[你說：我不喜歡一次大改 UI] --> Dec[DECLARED item]
-  Guess[Sai 猜測你可能不喜歡動畫] --> Inf[INFERRED item]
-  Dec --> Prompt[預設可參與組裝]
-  Inf --> Gate{include_inferred?}
-  Gate -->|否| Skip[不進提示]
-  Gate -->|是| Prompt
-```
+規則：
 
-**問題這張圖回答：** 為什麼「Sai 以為」不能直接變成「你說過」？
+- 從對話抽出的自我條目一律是 CANDIDATE（ADR-060）。
+- 每日回顧算出的觀察是 INFERRED + CANDIDATE（ADR-065）。
+- 只有你按確認，條目才變 CONFIRMED。
 
-## 簡單例子
+## 哪些條目進提示
 
-「我不喜歡一次把 UI 全部改掉。」→ DECLARED / PREFERENCE 或 CONSTRAINT。
+`select_relevant_context` 預設只選這兩種（ADR-063）：
+
+- DECLARED 且 CONFIRMED。
+- INFERRED，而且你確認過目前這段文字。
+
+你改了已確認推測的內容，它會回到 CANDIDATE。WORLD 問題只帶 LANGUAGE 分類（ADR-076）。
+
+## 自我文件「Sai 怎麼看我」（ADR-075）
+
+- `GET /v1/self/document` 在讀取時從條目組出文件。文件本身不存檔。
+- 文件有七節：PROFILE、PREFERENCE、VALUE、GOAL、INTEREST、CONSTRAINT、LANGUAGE。
+- 已確認的條目算定案。其他條目標成「推測」。
+- 你按按鈕，Sai 才產生一節敘述。每一句都要引用該節的定案條目。
+- 沒有引用的句子會被丟掉。
+- 你自己寫的敘述，Sai 不會未經同意覆蓋。
+- 敘述預設不進提示。`self.narrative_in_context` 預設是 false。
+
+## 更正 = supersede
+
+你在自我文件裡更正一條：
+
+1. `POST /v1/context/{id}/correct` 寫一條新條目：DECLARED、manual、CONFIRMED，`supersedes` 指向舊條目。
+2. 舊條目退休。定案的舊條目變 archived。推測的舊條目變 REJECTED。原因都是 `owner_corrected`。
+
+如果第 2 步失敗，新舊兩條都是 active，直到你處理。
 
 ## 技術細節
 
-- Schema：`sai.runtime.personal_context.PersonalContextItem`
-- 組裝：`ContextAssembler`（硬字元預算、Workspace 隔離）
-- HTTP：Personal Context 相關 `/v1/...` 端點（見 runtime server）
-- 狀態：CURRENT_STATE `personal-context` → **VERIFIED**（含 FOUNDATION-CORR 修正）
+- 條目：`sai/runtime/personal_context.py`
+- 自我文件與敘述：`sai/runtime/self_document.py`，敘述存在 `data/context/narratives.jsonl`
+- 組裝：`sai/runtime/context.py`，只讀這個 Workspace 的條目（ADR-062）
