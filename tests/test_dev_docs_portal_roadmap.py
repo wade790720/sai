@@ -6,6 +6,7 @@ from __future__ import annotations
 import copy
 import importlib.util
 import json
+import re
 import sys
 from pathlib import Path
 
@@ -113,6 +114,36 @@ def test_the_map_is_a_capability_map_not_a_work_log(roadmap):
     for key in ("prepr_review", "r001", "v4_wave1", "v4_wave2", "v4_wave3", "v4_wave4", "systems.docs-handbook", "universes.general"):
         assert exempt[key].strip(), key
     assert any("r001" in e for e in node(roadmap, "reflex")["evidence"])
+
+
+def test_legacy_v01_core_is_exempt_not_a_node(roadmap):
+    """Round 3: the v0.1 core modules sit on the v0.1 Universes, which the runtime does not use."""
+    assert "legacy-core" not in {n["id"] for n in roadmap["nodes"]}
+    for key in ("universe-router", "decision-orchestrator", "interrupt-manager", "world-state", "context-manager", "learning-engine", "memory-manager",
+                "universe-activation-from-chat", "universe-agent-runtime-events"):
+        assert "建立在 v0.1 Universes 上，runtime 不用" in roadmap["exempt_keys"][f"systems.{key}"], key
+
+
+# A ticket id as CURRENT_STATE writes it, including a trailing lowercase letter (SAI-V4-PRODUCTION-M6b).
+TICKET_ID = re.compile(r"\b(?!ADR-)[A-Z][A-Z0-9]*(?:-[A-Z0-9.]+[a-z]?)+\b")
+
+
+def test_ticket_ids_keep_a_trailing_lowercase_letter():
+    assert TICKET_ID.findall("SAI-V4-PRODUCTION-M6b (ADR-068, decisions N1)") == ["SAI-V4-PRODUCTION-M6b"]
+    assert TICKET_ID.findall("K-003B and RUNTIME-CHAT-001.2") == ["K-003B", "RUNTIME-CHAT-001.2"]
+
+
+def test_every_ticket_in_a_mapped_block_is_on_its_node_in_full(roadmap, state):
+    ids = lambda node: {t if isinstance(t, str) else t["id"] for t in node.get("tickets") or []}  # noqa: E731
+    skills = node(roadmap, "skills")
+    assert "SAI-V4-PRODUCTION-M6b" in ids(skills)
+    for n in roadmap["nodes"]:
+        keys = n.get("state_key") or []
+        for key in [keys] if isinstance(keys, str) else keys:
+            if "." in key:
+                continue
+            for ticket in TICKET_ID.findall(str(state[key].get("task", ""))):
+                assert ticket in ids(n), (n["id"], ticket)
 
 
 def test_removing_an_exempt_key_makes_it_a_missing_node(roadmap, state):

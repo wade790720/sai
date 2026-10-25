@@ -38,8 +38,8 @@ exempt_keys:
   universes.coding: "v0.1 的 Universe（舊），runtime 已不使用"
   universes.lol: "v0.1 的 Universe（舊），runtime 已不使用"
   universes.marketing: "v0.1 的 Universe（舊），runtime 已不使用"
-  systems.universe-activation-from-chat: "建立在 v0.1 Universe 上的啟動；Universe 已不使用"
-  systems.universe-agent-runtime-events: "建立在 v0.1 Universe 上的事件；Universe 已不使用"
+  systems.universe-activation-from-chat: "建立在 v0.1 Universes 上，runtime 不用"
+  systems.universe-agent-runtime-events: "建立在 v0.1 Universes 上，runtime 不用"
   prepr_review: "審查紀錄，不是能力"
   r001: "研究紀錄；結果掛在 reflex 節點的 evidence"
   v4_wave1: "工作紀錄（一批首頁修正）"
@@ -53,6 +53,13 @@ exempt_keys:
   systems.pr5-p1-followup: "審查後續修正紀錄（PR #5）"
   systems.multimodal-acceptance: "驗收紀錄（RUNTIME-CHAT-003F）"
   systems.living-004-epic: "epic 閘門紀錄；能力在 research 節點"
+  systems.universe-router: "v0.1 核心模組，建立在 v0.1 Universes 上，runtime 不用"
+  systems.decision-orchestrator: "v0.1 核心模組，建立在 v0.1 Universes 上，runtime 不用"
+  systems.interrupt-manager: "v0.1 核心模組，建立在 v0.1 Universes 上，runtime 不用"
+  systems.world-state: "v0.1 核心模組，建立在 v0.1 Universes 上，runtime 不用"
+  systems.context-manager: "v0.1 核心模組，建立在 v0.1 Universes 上，runtime 不用"
+  systems.learning-engine: "v0.1 核心模組，建立在 v0.1 Universes 上，runtime 不用"
+  systems.memory-manager: "v0.1 核心模組，建立在 v0.1 Universes 上，runtime 不用"
 
 nodes:
   # --- intake · 入口與感知
@@ -150,18 +157,6 @@ nodes:
       - systems.sai-core-runtime-state
       - systems.cognitive-transparency
       - systems.internal-label-guard
-  - id: legacy-core
-    title: "v0.1 核心模組（舊）"
-    layer: reasoning
-    status: in_progress
-    state_key:
-      - systems.universe-router
-      - systems.decision-orchestrator
-      - systems.interrupt-manager
-      - systems.world-state
-      - systems.context-manager
-      - systems.learning-engine
-      - systems.memory-manager
   - id: answer-then-relate
     title: "先答本質、再說關聯"
     layer: reasoning
@@ -375,7 +370,7 @@ nodes:
     layer: growth
     status: in_progress
     acceptance: owner_pending
-    tickets: [SAI-V4-PRODUCTION]
+    tickets: [SAI-V4-PRODUCTION-M6b]
     decisions: [ADR-068]
     state_key: growth_m6b
   - id: gamified-growth
