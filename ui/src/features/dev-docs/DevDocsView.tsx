@@ -1,9 +1,9 @@
 import { Link, Outlet, Route, Routes, useLocation, useSearchParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import docsBundle from '../../generated/docs.bundle.json'
-import { DocsHrefContext } from '../docs/docsLinks'
+import { DocsHrefContext, DocsSourceActionsContext } from '../docs/docsLinks'
 import { useReadingContext } from '../docs/readingContext'
-import type { DocsBundle } from '../docs/types'
+import type { DocsBundle, SourceRef } from '../docs/types'
 import { ArchitectureView } from '../docs/views/ArchitectureView'
 import { DecisionsView } from '../docs/views/DecisionsView'
 import { DevelopmentView } from '../docs/views/DevelopmentView'
@@ -14,11 +14,25 @@ import { PackagesView } from '../docs/views/PackagesView'
 import { SpecView } from '../docs/views/SpecView'
 import { StateView } from '../docs/views/StateView'
 import { docsLocation, docsRoute, v4DocsHref } from './devDocsPaths'
+import { SourceActions } from './SourceActions'
 import './devDocsLocales'
 import '../docs/reading.css'
 import './dev-docs.css'
 
 const bundle = docsBundle as DocsBundle
+const sourceActions = (source: SourceRef) => <SourceActions source={source} />
+
+/** The file each view reads, for its page-level "open in editor". */
+const PAGE_SOURCE: Record<string, string> = {
+  '': 'docs/handbook/index.yaml',
+  architecture: 'docs/source/SPEC.yaml',
+  spec: 'docs/source/SPEC.yaml',
+  decisions: 'docs/source/DECISIONS.json',
+  state: 'docs/source/CURRENT_STATE.json',
+  development: 'docs/source/LOG.jsonl',
+  learning: 'docs/source/LOG.jsonl',
+  packages: 'ui/package.json',
+}
 
 /**
  * DEV-DOCS-PORTAL-001: the nine docs views inside the V4 shell, read-only.
@@ -32,6 +46,7 @@ export function DevDocsView() {
   const virtual = { ...docsLocation(params.get('doc'), location.hash), state: location.state, key: location.key }
   return (
     <DocsHrefContext.Provider value={v4DocsHref}>
+      <DocsSourceActionsContext.Provider value={sourceActions}>
       <Routes location={virtual}>
         <Route path="docs" element={<DevDocsLayout />}>
           <Route index element={<OverviewView />} />
@@ -46,6 +61,7 @@ export function DevDocsView() {
           <Route path="packages" element={<PackagesView />} />
         </Route>
       </Routes>
+      </DocsSourceActionsContext.Provider>
     </DocsHrefContext.Provider>
   )
 }
@@ -60,6 +76,8 @@ function DevDocsLayout() {
   const route = docsRoute(location.pathname)
   const pageId = route === 'handbook' ? location.pathname.split('/')[4] || bundle.handbook?.landing : undefined
   const system = new URLSearchParams(location.search).get('view') === 'system'
+  const page = pageId ? bundle.handbook?.pages[pageId] : undefined
+  const sourcePath = route === 'handbook' ? page?.source_path : system ? 'docs/source/CURRENT_STATE.json' : PAGE_SOURCE[route]
   const item = (to: string, label: string, on: boolean) => (
     <Link key={to} to={v4DocsHref(to)} aria-current={on ? 'page' : undefined} className={on ? 'is-active' : ''}>{label}</Link>
   )
@@ -80,6 +98,7 @@ function DevDocsLayout() {
         {item('/docs?view=system', t('reading.fullOverview'), route === '' && system)}
       </nav>
       <main className="sn-docs__main docs-shell docs-reading" data-sai-scroll tabIndex={-1}>
+        {sourcePath && <div className="sn-docs__page"><code>{sourcePath}</code><SourceActions source={{ source_path: sourcePath, line: 1 }} /></div>}
         <Outlet context={bundle} />
         <footer className="docs-reading__footer"><span>{t('reading.snapshot', { version: bundle.spec.system.version, date: bundle.state.last_updated })}</span></footer>
       </main>

@@ -8,12 +8,14 @@ import { MermaidDiagram } from '../MermaidDiagram'
 import { documentOutline, headingIds } from '../headingIds'
 import { resolveHandbookLink } from '../handbookLinks'
 import type { DocsBundle, HandbookBundle } from '../types'
-import { useDocsHref } from '../docsLinks'
+import { useDocsHref, useDocsSourceActions } from '../docsLinks'
 
 export function HandbookView() {
   const { t, i18n } = useTranslation('docs')
   const bundle = useOutletContext<DocsBundle>()
   const docsHref = useDocsHref()
+  // Dev portal only: "open in editor" beside each heading, at the heading's line in the Markdown file.
+  const sourceActions = useDocsSourceActions()
   const handbook = (bundle.handbook || { sections: [], pages: {}, landing: 'what-is-sai' }) as HandbookBundle
   const { pageId } = useParams()
   const location = useLocation()
@@ -24,6 +26,7 @@ export function HandbookView() {
   const pages = useMemo(() => handbook.sections.flatMap(section => section.pages), [handbook.sections])
   const index = pages.findIndex(p => p.id === activeId)
   const outline = useMemo(() => documentOutline(body).filter(h => h.level > 1 && h.level <= 3), [body])
+  const at = (line: number | undefined) => (sourceActions && page?.source_path && line ? sourceActions({ source_path: page.source_path, line }) : null)
   const source = <div className="reader-provenance" lang={i18n.resolvedLanguage}><span>{t('reading.narrative')} · <code>docs/handbook/{page?.path}</code></span><p>{t('reading.originalLanguage', { locale: 'zh-TW' })}</p><details><summary>{t('reading.originalText')}</summary><pre className="handbook-code" lang="zh-TW" tabIndex={0}>{body}</pre></details></div>
   return <div className="handbook">
     <div className="reader-controls">
@@ -33,7 +36,10 @@ export function HandbookView() {
     </div>
     <article className="handbook__article" lang="zh-TW" data-testid="handbook-article" data-source-path={page?.path}>
       {!page || page.missing ? <h1 tabIndex={-1} data-reading-heading>{t('reading.missing')}</h1> : <ReactMarkdown remarkPlugins={[remarkGfm]} rehypePlugins={[headingIds]} components={{
-        h1({ children, id }) { return <><h1 id={id} tabIndex={-1} data-reading-heading>{children}</h1>{source}</> },
+        h1({ children, id, node }) { return <><h1 id={id} tabIndex={-1} data-reading-heading>{children}{at(node?.position?.start.line)}</h1>{source}</> },
+        h2({ children, id, node }) { return <h2 id={id}>{children}{at(node?.position?.start.line)}</h2> },
+        h3({ children, id, node }) { return <h3 id={id}>{children}{at(node?.position?.start.line)}</h3> },
+        h4({ children, id, node }) { return <h4 id={id}>{children}{at(node?.position?.start.line)}</h4> },
         a({ href, children, node: _node, ...props }) {
           const resolved = resolveHandbookLink(href, page?.path, handbook.pages)
           if (resolved.kind === 'route') return <Link {...props} to={docsHref(resolved.to)} state={{ docsFocus: true }}>{children}</Link>

@@ -287,11 +287,13 @@ function saiAutoStartPlugin(policy: Autostart): Plugin {
   }
 }
 
-export default defineConfig(({ mode }) => {
+export default defineConfig(({ command, mode }) => {
   const api = loadEnv(mode, __dirname, 'VITE_').VITE_SAI_API
   const policy = autostartPolicy(process.env, api)
   return {
     plugins: [react(), tailwindcss(), saiAutoStartPlugin(policy)],
+    // DEV-DOCS-PORTAL-001: "open in editor" needs this checkout's path; a build never gets it.
+    define: command === 'serve' ? { __SAI_REPO_ROOT__: JSON.stringify(REPO_ROOT.replace(/\\/g, '/')) } : {},
     server: {
       port: 5173,
       // RUNTIME-RESTORE-001: the runtime's CORS allows only :5173. Falling back

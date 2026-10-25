@@ -53,6 +53,44 @@
 }
 .sn-docs__main:focus { outline: none; }
 
+/* The page's source file, then "open in editor" and "copy path" beside it and beside each heading. */
+.sn-docs__page {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 0 0 18px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--sn-line);
+}
+.sn-docs__page code { font: 12px var(--sn-mono); color: var(--sn-ink-2); }
+.sn-docs__src {
+  display: inline-flex;
+  gap: 6px;
+  margin-left: 10px;
+  vertical-align: middle;
+  font: 400 11px var(--sai-font, Inter, system-ui, sans-serif);
+  letter-spacing: 0;
+}
+.sn-docs__src a,
+.sn-docs__src button {
+  all: unset;
+  cursor: pointer;
+  padding: 2px 8px;
+  border: 1px solid var(--sn-line);
+  border-radius: 6px;
+  color: var(--sn-ink-2);
+  line-height: 1.6;
+}
+.sn-docs__src a:hover,
+.sn-docs__src button:hover { color: var(--sn-ink); border-color: rgba(255, 255, 255, 0.18); }
+.sn-docs__src a:focus-visible,
+.sn-docs__src button:focus-visible { outline: 2px solid rgba(169, 155, 255, 0.7); outline-offset: 1px; }
+/* Heading buttons show on hover or focus, so they do not crowd the text. */
+.sn-docs__main :is(h1, h2, h3, h4) .sn-docs__src { opacity: 0; transition: opacity 120ms ease; }
+.sn-docs__main :is(h1, h2, h3, h4):hover .sn-docs__src,
+.sn-docs__main :is(h1, h2, h3, h4) .sn-docs__src:focus-within { opacity: 1; }
+@media (hover: none) { .sn-docs__main :is(h1, h2, h3, h4) .sn-docs__src { opacity: 1; } }
+
 @media (max-width: 900px) {
   .sn-docs { grid-template-columns: 1fr; grid-template-rows: auto minmax(0, 1fr); }
   .sn-docs__toc { max-height: 30vh; border-right: 0; border-bottom: 1px solid var(--sn-line); }
