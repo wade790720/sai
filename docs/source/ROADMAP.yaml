@@ -5,7 +5,7 @@
 # validate_docs: every CURRENT_STATE capability key not in exempt_keys maps to a node; a shipped node is never
 # partial/planned or owner-acceptance-pending in CURRENT_STATE. CURRENT_STATE.json stays the implementation truth.
 
-spec_version: "0.16"
+spec_version: "0.17"
 last_updated: "2026-10-25"
 source_task: DEV-DOCS-PORTAL-001
 
@@ -147,6 +147,7 @@ nodes:
     acceptance: owner_pending
     tickets: [MODEL-CHAIN-001]
     depends_on: [model-router, providers]
+    state_key: model_chain
   - id: core-loop
     title: "對話核心迴圈"
     layer: reasoning
@@ -532,6 +533,7 @@ nodes:
     acceptance: owner_pending
     tickets: [{id: DEV-DOCS-PORTAL-001, url: "https://app.notion.com/p/40456cf4ab038167900ad21d1775635d"}]
     depends_on: [docs-portal, living-docs]
+    state_key: dev_docs_portal
   - id: source-alias-ui
     title: "Source 別名 UI"
     layer: surface

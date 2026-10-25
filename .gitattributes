@@ -1,0 +1,3 @@
+# Vitest writes snapshots with LF and rewrites any file that differs, so a CRLF checkout
+# (core.autocrlf=true on Windows) is rewritten on every run. Keep snapshots LF everywhere.
+*.snap text eol=lf

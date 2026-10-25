@@ -101,8 +101,8 @@ def test_a_current_state_key_without_a_node_fails(roadmap, state):
 
 
 def test_a_new_top_level_capability_block_without_a_node_fails(roadmap, state):
-    state["dev_docs_portal"] = {"task": "DEV-DOCS-PORTAL-001", "status": "IMPLEMENTED"}
-    assert "ROADMAP.yaml: CURRENT_STATE key 'dev_docs_portal' has no node (state_key) and is not exempt" in vd.validate_roadmap(roadmap, state)
+    state["example_new_block"] = {"task": "EXAMPLE-001", "status": "IMPLEMENTED"}  # a key no ROADMAP node maps
+    assert "ROADMAP.yaml: CURRENT_STATE key 'example_new_block' has no node (state_key) and is not exempt" in vd.validate_roadmap(roadmap, state)
 
 
 # -- architect review: a node is a capability; work records are exempt by name -----------------------

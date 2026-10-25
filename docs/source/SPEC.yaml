@@ -1,11 +1,18 @@
 system:
   name: Sai
-  version: "0.16"
+  version: "0.17"
   type: Personal Cognitive Operating System
   project_root: "C:\\Users\\Wade_TPE\\Documents\\Sai"
   status: Active
   authority: Wade + Sai Architecture Review
   change_note: >
+    0.17 (2026-10-25, MODEL-CHAIN-001 / ADR-077 and DEV-DOCS-PORTAL-001 /
+    ADR-078, architect decisions; Owner acceptance pending): a model chain
+    inside each provider, keyed by Capability, with the SAI_TRACKED
+    allocation baseline, the 95% / expiry early switch and the cooldown until
+    the end date; privacy stays at provider level (model_chain). A dev-only,
+    read-only docs portal, and ROADMAP v2 as a capability map with
+    exempt_keys and two validate rules (dev_docs_portal).
     0.16 (2026-10-25, SELF-DOCUMENT-001 / ADR-075 and
     RUNTIME-ANSWER-THEN-RELATE-001 / ADR-076, Owner-approved): the Self
     document is a projection of Personal Context with cited SelfNarratives
@@ -2717,3 +2724,51 @@ test_data_cleanup:
   source_task: TEST-DATA-CLEANUP-001
   tool: "scripts/cleanup_test_data.py --preview (read-only, writes nothing under the data root) / --apply --from-preview FILE --groups g1,g2 --confirm CLEANUP (snapshot first, then append-only archive through each store's retire path) / --restore SNAPSHOT_ID (replaces the five files whole). A real root needs --allow-real-root; apply and restore refuse while the runtime listens on :8787."
   members: "--members id1,id2 (comma-separated item ids) archives only those items. It requires --groups, and every id must be a member of the named groups in that preview; an empty list, a duplicate id or an id outside the groups is refused. Every refusal comes before the snapshot, so a refusal writes nothing. The apply output lists `archived_ids`."
+
+# MODEL-CHAIN-001 - model chain inside a provider (merge be09a0e)
+model_chain:
+  status: implemented
+  source_task: MODEL-CHAIN-001
+  decision: ADR-077
+  config: "providers.<name>.model_chain in config/models.yaml, keyed by Capability value (GENERAL, CODING, ...). Each value lists models of that provider, in order. Blank and repeated entries are dropped. A provider or capability without a chain is [model], as before. ModelRouter.model_chain(provider, capability) reads it."
+  first_model: "The provider's current model (Settings > environment > config) leads the GENERAL chain. A model chosen in Settings or the environment also leads any other chain that lists it. 設為首選 and then save in Settings makes a model the first of its chain; the choice stays after a restart."
+  qwen: "Only qwen has chains: model qwen3.8-max; GENERAL [qwen3.8-max, deepseek-v4-pro, glm-5.2, glm-5.1]; CODING [kimi-k2.7-code, qwen3.8-max]. qwen-plus stays in known_models only. The YAML holds model ids only; budgets and end dates are set in Settings."
+  vision: "Vision routes (the vision block) do not use chains."
+  baseline: "The SAI_TRACKED quota of one (provider, model) in data/settings/providers.json: total (tokens), baseline_used, baseline_at, expiration (YYYY-MM-DD) and optional window. window accepts only \"allocation\": a one-time free allocation, not a monthly window. Settings sends window allocation when a free quota has an end date."
+  early_switch: "quota_state is EXPIRED when the local date is on or after expiration, and NEARLY_USED when baseline_used plus Sai's observed tokens since baseline_at reach 95% of total. Either one skips the model with no call (attempt outcome SKIPPED_QUOTA, error_code QUOTA_EXHAUSTED) and moves to the next model. This applies only in a chain of 2 or more models and only when allow_fallback is true; a provider with one model still calls it. The count uses the usage ledger rows this runtime loaded; other tools on the same key are not counted, so a real quota error still switches."
+  allocation_cooldown: "QUOTA_EXHAUSTED on a model whose baseline has window allocation and an expiration cools that model down until local midnight at the start of the expiration date, when that is in the future. Otherwise the cooldown stays 30 minutes (provider_control.cooldown). The rule is in the shared failure record, so a vision model with such a baseline gets it too."
+  routing: "Two levels: providers outside, in the existing order and privacy filter; the models of the provider's chain inside. A disabled or ineligible provider is skipped as before. For each model: a cooling model is skipped with no call; a model past its baseline is skipped (early_switch); then the call."
+  on_failure: "QUOTA_EXHAUSTED, BILLING_REQUIRED, INVALID_MODEL and RATE_LIMITED (also TIMEOUT, NETWORK, PROVIDER_ERROR and UNKNOWN) move to the next model of the same provider, then to the next provider. AUTH_FAILED and NOT_CONFIGURED skip the rest of the chain and move to the next provider: the key failed, not the model. INVALID_REQUEST in a chain of 2 or more models returns the error with no switch; a provider with one model keeps the earlier behaviour (next provider). MALFORMED is returned (NO_FALLBACK_ERRORS)."
+  privacy: "The privacy allow-list (privacy_preference) stays at provider level. A provider outside it is never called, and no model of its chain is called. local_only never reaches a cloud provider's chain."
+  allow_fallback: "allow_fallback=false means one model of one provider: the first model of the first eligible provider, no early skip, and the first failure is returned with no next model and no next provider. A request that names a model also uses that one model only."
+  record: "Each move to the next model of the same provider is recorded as {provider, from, to, reason} in the response metadata model_switches, the run summary and the stored assistant message. The attempt chain adds the outcome SKIPPED_QUOTA."
+  ui: "The View strip shows 'provider · model（鏈 n/m）'. An answer after a switch shows one line under it ('{from} 額度用完，改用 {to}'). Settings shows each chain by capability; each model shows health, baseline state, remaining %, end date, 首選 and 使用中. Settings also shows 免費額度到期提醒 for an end date within 7 days."
+  unchanged: "A provider without model_chain routes exactly as before: 22 routing and provider test files (240 tests) and a 54-scenario routing snapshot are identical before and after (executor report)."
+  not_in_scope: "a run with the Owner's real keys (Owner acceptance); predicted_answer_route still names provider.model, not the next model of the chain (same host); cross-process usage merge for the 95% rule; the Settings card health badge shows the first model of the chain"
+
+# DEV-DOCS-PORTAL-001 - dev-only docs portal and the ROADMAP v2 map (merge c059048)
+dev_docs_portal:
+  status: implemented
+  source_task: DEV-DOCS-PORTAL-001
+  decision: ADR-078
+  dev_only: "The docs portal exists only in a dev build (import.meta.env.DEV): /next?view=docs&doc=... inside the V4 shell, the dock 文件 cell, the Ctrl+K docs rows and the Settings editor section. The old /docs routes (DocsRoutes) and every link to /docs are dev-only too, so ui.routes /docs exists only in a dev build. A production build has no docs chunk and no editor link or repo path."
+  sandbox: "Never in the sandbox: the dock cell, the docs view and the Ctrl+K docs rows check inSandbox() and stay off; ?view=docs in the sandbox stays on the home view."
+  next_routes: "/next/* lets the portal match its own routes; any other /next/ subpath goes back to /next."
+  read_only: "The portal and the map only read ui/src/generated/docs.bundle.json. They write nothing to docs/source and call no runtime route. Map nodes cannot be dragged or connected."
+  source_refs: "scripts/build_docs_bundle.py gives each handbook page and heading, and each docs/source file and section, a repo-relative source_path and a line. The bundle carries no machine path; vite defines __SAI_REPO_ROOT__ in serve mode only."
+  editor_scheme: "在編輯器開啟 links to '<scheme><repo root>/<source_path>:<line>'. The scheme is sai.dev.editorScheme in localStorage, default cursor://file/; Settings offers cursor://file/, vscode://file/ and vscode-insiders://file/. Only a '<name>://file/' value is accepted, never http, https, javascript, data or file. 複製路徑 copies the path. Ctrl+Enter on a Ctrl+K docs row follows the editor link."
+  watcher: "ui/src/features/dev-docs/docsWatch.ts, vite serve only: a change under docs/ re-runs scripts/build_docs_bundle.py after a 500 ms debounce; a change during a rebuild gets one more rebuild. It is on only when the dev autostart policy allows it (npm run dev, or an isolated smoke); otherwise it logs that it is off."
+  roadmap_v2:
+    file: docs/source/ROADMAP.yaml
+    rule: "One node is one capability, not a ticket and not a work record."
+    layers: [intake, reasoning, knowledge, self, growth, platform, surface]
+    statuses: [shipped, in_progress, planned, future]
+    shipped: "Accepted by the Owner or verified live. Built but not accepted is in_progress with acceptance: owner_pending (drawn 「待驗收」)."
+    node_fields: "id, title, layer and status are required. Optional: acceptance (owner_pending), maturity (prototype, drawn 「原型」), depends_on (node ids), state_key (one dotted CURRENT_STATE path or a list), tickets (an id or {id, url}), decisions, since, evidence."
+    exempt_keys: "A map of CURRENT_STATE key to a one-line reason, for keys that are not capabilities: work records, reviews, docs content and the v0.1 core."
+  validate_rules:
+    rule_1: "Every CURRENT_STATE capability key (systems.*, universes.* and every other top-level object with a string status) that is not in exempt_keys is the state_key of exactly one node. An exempt key needs a reason, must exist in CURRENT_STATE and must not be on a node."
+    rule_2: "A shipped node never points at a CURRENT_STATE status that starts with partial or planned, says owner acceptance ... pending, or is implemented with no Owner record."
+    schema: "validate_docs also fails an unknown layer or status, a depends_on that is not a node, a state_key that does not resolve, and a wrong acceptance, maturity or ticket shape."
+  map: "RoadmapMapView (@xyflow/react) draws one band per layer, top to bottom or left to right, with the filters 全部, 只看已完善 and 只看未來, a node panel with tickets and evidence, and an in-progress table of tickets. It replaces the portal's 架構 entry."
+  not_in_scope: "section-level 在編輯器開啟 outside handbook headings and ADR titles; the ?source=1 raw view inside the V4 portal; a branch column; the /map SceneExplorer chunk still carries docs bundle data text (accepted)"
