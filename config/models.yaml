@@ -85,6 +85,12 @@ providers:
     # Free allocation is per model code AND per snapshot: one exhausted
     # does not touch the others (RUNTIME-SETTINGS-002).
     known_models: ["qwen-plus-latest", "qwen-plus", "qwen-plus-2025-12-01", "qwen-plus-2025-09-11"]
+    # MODEL-CHAIN-001: models of this one key, each with its own free
+    # allocation (Owner's console, 2026-10-25). Budgets and end dates are
+    # set on the Settings page, not here. `model` above stays first for GENERAL.
+    model_chain:
+      GENERAL: ["qwen3.8-max", "deepseek-v4-pro", "glm-5.2", "glm-5.1"]
+      CODING: ["kimi-k2.7-code", "qwen3.8-max"]
     # RUNTIME-CHAT-003C: models that READ an image in a live probe (2026-09-24).
     # qwen-plus is NOT here: it accepts an image and silently answers without it.
     vision_models: ["qwen3-vl-plus", "qwen3-vl-flash", "qwen-vl-plus", "qwen-vl-max", "qwen3.8-flash"]
