@@ -24,12 +24,12 @@ sections:
   - id: vision
     title: 願景
     pages:
-      - id: core-charter
-        title: 核心憲章 Core Charter
-        path: 01-vision/core-charter.md
       - id: vision
         title: 願景總覽
         path: 01-vision/vision.md
+      - id: core-charter
+        title: 核心憲章 Core Charter
+        path: 01-vision/core-charter.md
       - id: beliefs
         title: 信念與動機
         path: 01-vision/beliefs.md

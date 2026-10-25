@@ -1,5 +1,7 @@
 # LIVING-004C — Governed Search Discovery: Decision Packet (Phase A)
 
+> Moved from `docs/content/` to `docs/reports/` on 2026-10-25 (DOCS-PRUNE-001). The decision is ADR-054 in `docs/source/DECISIONS.json`.
+
 Status: **DECIDED 2026-09-27 → ADR-054**, with two owner changes to this
 proposal: D6 is *Controlled Semantic Expansion* (translations, normalization and
 research-derived sub-questions allowed; private-origin terms refused on the
