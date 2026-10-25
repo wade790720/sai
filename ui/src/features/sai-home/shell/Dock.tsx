@@ -1,9 +1,12 @@
 import { useTranslation } from 'react-i18next'
 
 /** 'growth' and 'skills' have no dock button: they open from the orbit, Profile and Growth (M6a/M6b). 'video' opens from a link (M5). */
-export type NextMode = 'home' | 'knowledge' | 'chat' | 'profile' | 'settings' | 'growth' | 'skills' | 'video'
+export type NextMode = 'home' | 'knowledge' | 'chat' | 'profile' | 'settings' | 'growth' | 'skills' | 'video' | 'docs'
 
 type DockKey = Exclude<NextMode, 'growth' | 'skills' | 'video'> | 'search'
+
+/** DEV-DOCS-PORTAL-001: the docs cell, shown only in a dev build outside the sandbox. */
+const DOCS: [DockKey, string] = ['docs', 'M-5,-8 h7 l4,4 v12 h-11 z M2,-8 v4 h4 M-2.5,0 h5 M-2.5,3.5 h5']
 
 const ICONS: [DockKey, string][] = [
   ['home', 'M0,-8 L8,0 L5,0 L5,8 L-5,8 L-5,0 L-8,0 Z'],
@@ -15,15 +18,16 @@ const ICONS: [DockKey, string][] = [
 ]
 
 /** The V4 dock. Knowledge is a zoom level of this page (M3). */
-export function Dock({ mode, onMode, onSearch }: { mode: NextMode; onMode: (mode: NextMode) => void; onSearch: () => void }) {
+export function Dock({ mode, onMode, onSearch, docs = false }: { mode: NextMode; onMode: (mode: NextMode) => void; onSearch: () => void; docs?: boolean }) {
   const { t } = useTranslation('saiShell')
+  const icons = docs ? [...ICONS.slice(0, 4), DOCS, ...ICONS.slice(4)] : ICONS
   const act = (key: DockKey) => {
     if (key === 'search') onSearch()
     else onMode(key)
   }
   return (
     <nav className="sn-dock" aria-label={t('nav.dock')}>
-      {ICONS.map(([key, d]) => {
+      {icons.map(([key, d]) => {
         const label = t(`nav.${key}`)
         const current = key === mode
         return (

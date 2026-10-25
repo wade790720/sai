@@ -84,7 +84,8 @@ export default function App() {
       <Suspense fallback={<RouteFallback />}>
         <Routes>
           <Route path="/" element={<SaiHome />} />
-          <Route path="/next" element={<SaiHomeNext />} />
+          {/* The trailing * lets the dev docs portal match its own routes inside /next (DEV-DOCS-PORTAL-001). */}
+          <Route path="/next/*" element={<SaiHomeNext />} />
           <Route path="/core-states" element={<CoreStatesPreview />} />
           <Route path="/shell" element={<AppShell />} />
           <Route path="/settings" element={<ProviderKeysPage />} />

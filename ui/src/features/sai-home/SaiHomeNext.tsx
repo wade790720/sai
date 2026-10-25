@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useSearchParams } from 'react-router-dom'
 import { AttachmentsProvider } from '../home/attachments/useAttachments'
@@ -35,6 +35,11 @@ import { isVideoId, parseT } from './video/model'
 import { VideoView } from './video/VideoView'
 import './shell/sai-home-next.css'
 
+// DEV-DOCS-PORTAL-001: a static condition, so a production build drops the portal and its chunk.
+const DevDocsView = import.meta.env.DEV
+  ? lazy(() => import('../dev-docs/DevDocsView').then((m) => ({ default: m.DevDocsView })))
+  : null
+
 /**
  * The V4 home in production form (V4 production plan, M1).
  *
@@ -62,7 +67,11 @@ function HomeNextPage() {
   const [params, setParams] = useSearchParams()
   const videoId = params.get('video')
   const videoOk = isVideoId(videoId)
-  const [mode, setMode] = useState<NextMode>(() => (videoOk ? 'video' : params.get('view') === 'knowledge' ? 'knowledge' : 'home'))
+  const sandbox = inSandbox()
+  // The docs portal is never mounted in the sandbox.
+  const docsOn = DevDocsView !== null && !sandbox
+  const view = params.get('view')
+  const [mode, setMode] = useState<NextMode>(() => (videoOk ? 'video' : view === 'knowledge' ? 'knowledge' : view === 'docs' && docsOn ? 'docs' : 'home'))
   // A new ?video= link (open-at-source, Ctrl+K) opens the video page from any mode.
   const [seenVideo, setSeenVideo] = useState(videoId)
   if (seenVideo !== videoId) {
@@ -70,8 +79,13 @@ function HomeNextPage() {
     if (videoOk) setMode('video')
     else if (mode === 'video') setMode('home')
   }
+  // A new ?view=docs link (a docs link, Ctrl+K) opens the docs portal from any mode.
+  const [seenView, setSeenView] = useState(view)
+  if (seenView !== view) {
+    setSeenView(view)
+    if (view === 'docs' && docsOn) setMode('docs')
+  }
   const [focused, setFocused] = useState(false)
-  const sandbox = inSandbox()
   // The sandbox has no first run: it is the try-first path, and the person's own setup waits for their return.
   const [firstRun, setFirstRun] = useState(() => !sandbox && needsFirstRun())
   // The guided tour is offered only in the sandbox, until it is finished or skipped; the banner restarts it.
@@ -204,12 +218,16 @@ function HomeNextPage() {
     // Every way in opens Growth at the top; only the proposals badge sets its section after this.
     setGrowthSection(undefined)
     setMode(next)
-  }, [openKnowledge, cancelLeave])
+    // The dock's docs cell opens the portal home; the link keeps it open on reload.
+    if (next === 'docs') setParams({ view: 'docs' })
+  }, [openKnowledge, cancelLeave, setParams])
   const goHome = useCallback(() => { cancelLeave(); setSelfDoc(null); setMode('home') }, [cancelLeave])
 
-  // The deep link only opens Knowledge; leaving it drops the parameter, so a reload goes Home.
+  // The deep link only opens Knowledge or the docs portal; leaving it drops the parameters, so a reload goes Home.
   useEffect(() => {
-    if (mode !== 'knowledge' && params.has('view')) setParams((p) => { p.delete('view'); return p }, { replace: true })
+    const dropView = mode !== 'knowledge' && mode !== 'docs' && params.has('view')
+    const dropDoc = mode !== 'docs' && params.has('doc')
+    if (dropView || dropDoc) setParams((p) => { if (dropView) p.delete('view'); if (dropDoc) p.delete('doc'); return p }, { replace: true })
   }, [mode, params, setParams])
 
   // Leaving the video page drops its link, so a reload does not reopen it.
@@ -220,7 +238,7 @@ function HomeNextPage() {
   // A crumb without its own action goes Home.
   const home = { label: t('nav.home') }
   const crumbs: (Omit<Crumb, 'act'> & { act?: Crumb['act'] })[] = mode === 'knowledge' ? [home, ...knowledgeCrumbs]
-    : [home, ...(mode === 'chat' ? [{ label: t('nav.chat') }] : mode === 'settings' ? [{ label: t('nav.settings') }] : mode === 'profile' ? [{ label: t('nav.profile') }] : mode === 'growth' ? [{ label: t('nav.growth') }] : mode === 'skills' ? [{ label: t('nav.skills') }] : mode === 'video' ? [{ label: t('nav.video') }] : selfDoc ? [{ label: tSelf('crumb') }] : [])]
+    : [home, ...(mode === 'chat' ? [{ label: t('nav.chat') }] : mode === 'settings' ? [{ label: t('nav.settings') }] : mode === 'profile' ? [{ label: t('nav.profile') }] : mode === 'growth' ? [{ label: t('nav.growth') }] : mode === 'skills' ? [{ label: t('nav.skills') }] : mode === 'video' ? [{ label: t('nav.video') }] : mode === 'docs' ? [{ label: t('nav.docs') }] : selfDoc ? [{ label: tSelf('crumb') }] : [])]
 
   return (
     <HighlightProvider openThread={openThreadForHighlight}>
@@ -245,6 +263,7 @@ function HomeNextPage() {
           {mode === 'skills' && <SkillsView key={skillsTarget.n} initialSkill={skillsTarget.skill} growFrom={skillsTarget.grow} />}
           {mode === 'video' && videoOk && <VideoView key={videoId} videoId={videoId} t={parseT(params.get('t'))} />}
           {mode === 'settings' && <SettingsView onReplayFirstRun={() => setFirstRun(true)} />}
+          {mode === 'docs' && docsOn && DevDocsView && <Suspense fallback={null}><DevDocsView /></Suspense>}
 
           <header className="sn-top">
             <b className="sn-brand">Sai</b>
@@ -257,7 +276,7 @@ function HomeNextPage() {
               ))}
             </nav>
           </header>
-          <Dock mode={mode} onMode={onMode} onSearch={openGlobalSearch} />
+          <Dock mode={mode} onMode={onMode} onSearch={openGlobalSearch} docs={docsOn} />
           <HighlightInspector />
           <EveningJournal />
           {firstRun && <FirstRun onDone={() => setFirstRun(false)} />}
