@@ -62,4 +62,4 @@ flowchart TD
 ## 下一步
 
 - [信念全文](../01-vision/beliefs.md)
-- [MVP 五分鐘](./mvp-in-5-minutes.md)
+- [願景總覽](../01-vision/vision.md)
