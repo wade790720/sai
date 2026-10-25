@@ -53,7 +53,7 @@ refactors or implementation work whose contracts are unchanged.
 | `docs/source/CURRENT_STATE.json` | What Sai **currently** is |
 | `docs/source/LOG.jsonl` | What **happened** (append-only) |
 | `docs/source/DECISIONS.json` | **Why** important choices were made |
-| `docs/source/ROADMAP.yaml` | Planned batches (not implementation proof) |
+| `docs/source/ROADMAP.yaml` | Layered architecture map (ROADMAP v2): nodes with `state_key` into CURRENT_STATE, checked by validate_docs (not implementation proof) |
 | `docs/source/OPEN_QUESTIONS.json` | Explicitly **OPEN** design questions (do not invent answers) |
 | `docs/content/*.md` | Long-form explanation only (not critical state) |
 | `docs/legacy/` | Migrated old Markdown — not canonical |
