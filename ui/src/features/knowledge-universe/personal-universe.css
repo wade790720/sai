@@ -592,13 +592,13 @@
   align-items: center;
 }
 
-.sai-pu__attach select {
+.sai-pu__attach .sai-select {
   flex: 1;
+}
+
+.sai-pu__attach .sai-picker__trigger {
   padding: 6px 8px;
-  border: 1px solid var(--sai-hairline-strong);
   background: var(--sai-surface-1);
-  color: var(--sai-text);
-  font: inherit;
   font-size: 12px;
 }
 

@@ -7,6 +7,7 @@ import { SandboxStart } from '../sandbox/Sandbox'
 import { inSandbox } from '../sandbox/mode'
 import { OutboundSwitches } from '../settings/OutboundSwitches'
 import { useToast } from '../shell/Toast'
+import { Select } from '../../../components/Listbox'
 import '../settings/sai-setup.css'
 
 const doneKey = () => modeKey('sai.firstRun.done')
@@ -88,9 +89,7 @@ export function FirstRun({ onDone }: { onDone: () => void }) {
             <SandboxStart variant="link" />
             {sandbox ? <p>{ts('noKeys')}</p> : (
               <div className="sn-set-first__key">
-                <select value={provider} onChange={(e) => setProvider(e.target.value as KeyId)} aria-label={t('keys.provider')}>
-                  {KEY_IDS.map((id) => <option key={id} value={id}>{label(id)}</option>)}
-                </select>
+                <Select value={provider} onChange={(v) => setProvider(v as KeyId)} label={t('keys.provider')} options={KEY_IDS.map((id) => ({ value: id, label: label(id) }))} />
                 <input type="password" autoComplete="off" spellCheck={false} value={value} onChange={(e) => setValue(e.target.value)} placeholder={placeholder} aria-label={placeholder} />
               </div>
             )}

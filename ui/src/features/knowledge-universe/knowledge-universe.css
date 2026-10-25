@@ -180,8 +180,7 @@
 
 /* Existing governed review controls remain the same actions. Make the
    explicit inspector handoff equally usable by keyboard and touch. */
-.ku-world-panel .sai-pu__inspector button,
-.ku-world-panel .sai-pu__inspector select {
+.ku-world-panel .sai-pu__inspector button {
   min-height: 44px;
   min-width: 44px;
 }
@@ -196,7 +195,7 @@
   flex-wrap: wrap;
 }
 
-.ku-world-panel .sai-pu__inspector .sai-pu__attach select {
+.ku-world-panel .sai-pu__inspector .sai-pu__attach .sai-select {
   min-width: 0;
 }
 
@@ -207,7 +206,6 @@
 }
 
 .ku-world-panel .sai-pu__inspector button:focus-visible,
-.ku-world-panel .sai-pu__inspector select:focus-visible,
 .ku-world-panel .sai-pu__inspector summary:focus-visible {
   outline: 2px solid var(--sai-signal-soft, #b3c0ff);
   outline-offset: 2px;
@@ -560,7 +558,7 @@
 
 .ku-shell--mobile .sai-pu__inspector input,
 .ku-shell--mobile .sai-pu__inspector textarea,
-.ku-shell--mobile .sai-pu__inspector select {
+.ku-shell--mobile .sai-pu__inspector .sai-picker__trigger {
   font-size: 16px;
 }
 

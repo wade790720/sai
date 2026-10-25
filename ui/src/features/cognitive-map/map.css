@@ -923,10 +923,8 @@
   letter-spacing: 0.02em;
 }
 
-.sai-command__provider select {
-  border: 1px solid var(--sai-hairline-strong);
-  background: rgba(0, 0, 0, 0.35);
-  color: var(--sai-text);
+.sai-command__provider .sai-picker__trigger {
+  gap: 6px;
   font-size: 11px;
   padding: 2px 6px;
   max-width: 110px;

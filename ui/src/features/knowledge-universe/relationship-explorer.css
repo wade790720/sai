@@ -36,12 +36,11 @@
 .kre button[aria-pressed='true'] { border-color: var(--kre-focus); background: #202939; }
 .kre button:disabled { opacity: 0.45; cursor: default; }
 .kre button:focus-visible, .kre a:focus-visible, .kre summary:focus-visible,
-.kre select:focus-visible, .kre input:focus-visible {
+.kre input:focus-visible {
   outline: 2px solid var(--kre-focus);
   outline-offset: 3px;
 }
-.kre select, .kre input { width: 100%; font-size: 16px; caret-color: var(--kre-focus); }
-.kre select { color-scheme: dark; }
+.kre .sai-select, .kre input { width: 100%; font-size: 16px; caret-color: var(--kre-focus); }
 .kre input::placeholder { color: var(--kre-secondary); opacity: 1; }
 .kre ::selection { color: var(--kre-ink); background: #34435e; }
 .kre code { font-family: var(--sai-mono); font-size: 11px; overflow-wrap: anywhere; }
@@ -55,7 +54,7 @@
 .kre .kre-close { display: inline-flex; align-items: center; justify-content: center; gap: 8px; flex: 0 0 auto; }
 .kre-dataset { padding: 16px 0 20px; margin: 8px 0 20px; border-bottom: 1px solid var(--kre-line); }
 .kre-dataset > label { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; font-weight: 500; }
-.kre-dataset select { width: auto; max-width: 100%; }
+.kre-dataset .sai-select { width: auto; max-width: 100%; }
 .kre-dataset p { color: var(--kre-secondary); }
 .kre-dataset p strong { color: var(--kre-ink); font-size: 13px; }
 .kre-scope { font-size: 12px; }
@@ -130,7 +129,7 @@
 @media (max-width: 860px) {
   .ku-reading.ku-reading--exploring { margin: 0; padding: 24px 18px 64px; }
   .kre { font-size: 16px; }
-  .kre-dataset select { width: 100%; }
+  .kre-dataset .sai-select { width: 100%; }
   .kre-document-text { font-size: 16px; }
   .kre-graph-viewport { height: 300px; }
 }

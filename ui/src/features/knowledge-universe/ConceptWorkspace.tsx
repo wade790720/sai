@@ -30,7 +30,7 @@ export function ConceptWorkspace({
   const navigate = useNavigate()
   const explorerReturnRequested = useRef(false)
   const datasetFocusRequested = useRef(false)
-  const onDatasetReady = useCallback((select: HTMLSelectElement | null) => {
+  const onDatasetReady = useCallback((select: HTMLButtonElement | null) => {
     if (select && datasetFocusRequested.current) {
       datasetFocusRequested.current = false
       select.focus({ preventScroll: true })

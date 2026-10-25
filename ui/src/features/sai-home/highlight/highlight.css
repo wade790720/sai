@@ -83,7 +83,8 @@
 .sn-hl-pick input { all: unset; box-sizing: border-box; width: 100%; padding: 6px 8px; border-radius: 6px; background: rgba(255, 255, 255, 0.05); border: 1px solid rgba(255, 255, 255, 0.08); color: #fff; font-size: 12.5px; }
 .sn-hl-pick input:focus { border-color: rgba(232, 194, 106, 0.5); }
 .sn-hl-pick input::placeholder { color: var(--sn-ink-3); }
-.sn-hl-pick .p-list { display: flex; flex-direction: column; }
+/* Capped, as the Daily source list: a long concept list must not push the note past the screen edge. */
+.sn-hl-pick .p-list { display: flex; flex-direction: column; max-height: 220px; overflow-y: auto; }
 .sn-hl-pick .p-head { padding: 6px 8px 2px; font: 500 9px var(--sn-mono); letter-spacing: 0.14em; text-transform: uppercase; color: var(--sn-ink-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sn-hl-pick .p-opt { cursor: pointer; display: flex; align-items: center; gap: 6px; padding: 5px 8px; border-radius: 6px; color: var(--sn-ink-2); }
 .sn-hl-pick .p-opt.on { background: rgba(232, 194, 106, 0.12); color: #fff; }
