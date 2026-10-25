@@ -18,6 +18,15 @@
 
 只能更新 `CURRENT_STATE` / `LOG`（經 `devlog.py`）等 canonical 檔——**不要**在 handbook 發明第二份狀態資料庫。
 
+## 截圖與證據不進 git
+
+- 截圖、錄影、QA 的 JSON 與腳本都是證據。證據不進 git。
+- 證據放在 side-session-notes，或放在證據封存資料夾：`C:\Users\Wade_TPE\Desktop\sai 資料集\reports-evidence-archive\<報告資料夾>\`。
+- 報告（`docs/reports/**/*.md`）只連到證據，不帶證據本身。
+- 一份報告最多留 3 張關鍵截圖在 repo。要留時，用 `git add -f`。
+- `.gitignore` 會擋下 `docs/reports/` 子資料夾中 `.md` 以外的檔案。
+- 封存資料夾根目錄有 `SHA256SUMS.txt` 與 `manifest.json`，可用來核對每個檔案。
+
 ## 驗證
 
 ```bat
