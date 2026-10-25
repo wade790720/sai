@@ -29,6 +29,20 @@ flowchart LR
 - `growth.conversation` 關閉時，成長只來自你啟用的資料。你的劃線（Excerpt）不是證據，也不是成長材料。
 - Candidate 在提示裡有自己的區塊，不混進 Workspace Knowledge。
 
+圖：成長只走一條路。模型提議，CognitivePlane 寫入，你確認。
+
+```mermaid
+flowchart LR
+  SRC[你啟用的資料] --> GE[growth_engine 提議]
+  CONV[一般對話] -.->|growth.conversation 預設 false| GE
+  GE --> CP[CognitivePlane：唯一寫入者]
+  CP --> CAND[Candidate<br/>概念 / 領域 / 關聯]
+  CAND -->|你確認| KO[Workspace Knowledge 物件]
+  CAND -->|你拒絕| X[捨棄]
+  CAND -.->|提示裡自己一區，不混進 Knowledge| PR[提示]
+  KO -->|請求時檢索| PR
+```
+
 ## 跨語言查詢改寫（ADR-071）
 
 中文問題可能找不到英文資料。這時 Sai 可以改寫查詢一次：

@@ -25,6 +25,22 @@ Personal Context 是關於你的結構化條目（ADR-027）。每一條有一�
 - 每日回顧算出的觀察是 INFERRED + CANDIDATE（ADR-065）。
 - 只有你按確認，條目才變 CONFIRMED。
 
+圖：一條條目從哪來、誰確認、何時進提示。更正不是改舊行，是新條目取代舊條目。
+
+```mermaid
+flowchart LR
+  SAY[你明確說] --> DC[DECLARED · CONFIRMED]
+  CHAT[從對話抽出] --> CAND[CANDIDATE<br/>DECLARED 或 INFERRED]
+  REV[每日回顧的觀察] --> CAND
+  CAND -->|你確認| CF[CONFIRMED]
+  CF -->|你改了已確認推測的內容| CAND
+  CF -->|你更正：新條目 supersedes，舊條目退休| DC
+  DC --> SEL[select_relevant_context]
+  CF --> SEL
+  SEL -->|PERSONAL：相關條目| PR[提示]
+  SEL -->|WORLD：只有 LANGUAGE| PR
+```
+
 ## 哪些條目進提示
 
 `select_relevant_context` 預設只選這兩種（ADR-063）：
