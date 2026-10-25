@@ -20,19 +20,18 @@
 | **Excerpt（劃線）** | 你標記的段落；不是 Evidence（ADR-064） |
 | **Runtime History** | 一輪實際發生的事件紀錄 |
 | **history_integrity** | 紀錄能不能當證據：COMPLETE / INCOMPLETE / UNKNOWN（ADR-030） |
-| **Outcome** | 一輪之後的結果，例如你標記有用 |
+| **Outcome** | 一輪之後的結果 |
 | **MemoryRecord** | Sai 留下的經驗：CASE / PATTERN / PROCEDURE（ADR-031） |
 | **CASE** | 一個可信 run 的一次經驗 |
 | **PATTERN** | 至少兩個獨立 run 重複出現的模式；先是 CANDIDATE |
 | **PROCEDURE** | 可重複的做法；只能明確建立 |
 | **Self Review** | 用可信證據做的自我檢視 |
 | **Adjustment Proposal** | 調整提案；不是執行（ADR-032） |
-| **ModelRouter** | 依能力與隱私選供應商與模型 |
+| **ModelRouter** | 依能力與隱私選供應商（Provider）與模型 |
 | **模型鏈 model_chain** | 同一供應商內依序嘗試的模型（ADR-077） |
-| **Provider** | 模型後端，例如 Anthropic、OpenAI、Qwen |
 | **SaiIdentity** | Sai 自己是誰；不是你的檔案 |
 | **ConversationSession** | 這幾輪的短期上下文；不是長期記憶（ADR-033） |
 | **Kernel** | 可重用的契約與程式；不含個人資料（ADR-021） |
 | **Workspace** | 一個人的資料邊界；由伺服器決定（ADR-062） |
 | **Knowledge Pack** | 可安裝的知識包；runtime 還沒實作 |
-| **LEGACY** | 舊模組或舊路由；不在 `SaiCore` 路徑上 |
+| **LEGACY** | 舊模組或舊路由 |
