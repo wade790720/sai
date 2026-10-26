@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import logging
 import os
 import posixpath
 import re
@@ -37,6 +38,8 @@ from sai.attachments.store import AttachmentStore
 from sai.knowledge.ingestion.models import IngestionRequest, IngestionSourceType
 from sai.knowledge.ingestion.pipeline import IngestionError, default_staging_root, run_ingestion
 from sai.knowledge.models import KnowledgeScope, KnowledgeScopeKind
+
+_log = logging.getLogger(__name__)
 
 MB = 1024 * 1024
 FILE_BYTES = 20 * MB
@@ -165,6 +168,7 @@ class CollectionService:
         # root: collection blobs are never swept by the chat-attachment lifecycle.
         self.blobs = AttachmentStore(root=self.root)
         self._lock = threading.RLock()
+        self.library = None
 
     @property
     def staging_root(self) -> Path:
@@ -410,6 +414,11 @@ class CollectionService:
         except IngestionError as exc:
             return {"status": UNREADABLE, "reason": exc.code or "unreadable", "message": str(exc)[:300]}
         text = Path(run.artifact_dir, "normalized.txt").read_text(encoding="utf-8")
+        if self.library is not None:
+            try:
+                self.library.on_staged(run, workspace_id=scope.id)
+            except Exception:
+                _log.exception("library shelve after stage failed")
         route, category, signals = triage_document(path, text)
         headings = [ln.lstrip("#").strip() for ln in text.splitlines() if ln.startswith("#")][:3]
         return {"status": STAGED, "run_id": run.run_id, "title": title, "headings": headings,

@@ -848,6 +848,55 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
             return
         self._json(201, {"ok": True, "collection_file": result})
 
+    def _library_route(self, core: Any, method: str, path: str, data: Optional[dict[str, Any]] = None) -> None:
+        """KNOWLEDGE-LIBRARY-001. This Workspace only; another Workspace's id is not found."""
+        library = getattr(core, "library", None)
+        if library is None:
+            self._json(404, {"ok": False, "error": "not_found"})
+            return
+        if method == "GET" and path == "/v1/library":
+            self._json(200, {"ok": True, **library.tree()})
+            return
+        qs = parse_qs(urlparse(self.path).query)
+        if method == "GET" and path == "/v1/library/sources":
+            items = library.list_sources(
+                domain=(qs.get("domain") or [""])[0],
+                topic=(qs.get("topic") or [""])[0],
+                q=(qs.get("q") or [""])[0],
+            )
+            self._json(200, {"ok": True, "count": len(items), "sources": items})
+            return
+        prefix = "/v1/library/sources/"
+        if not path.startswith(prefix):
+            self._json(404, {"ok": False, "error": "not_found"})
+            return
+        rest = unquote(path[len(prefix):])
+        if method == "POST" and rest.endswith("/shelf"):
+            source_id = rest[: -len("/shelf")].strip("/")
+            if not source_id or "/" in source_id or "\\" in source_id:
+                self._json(404, {"ok": False, "error": "not_found"})
+                return
+            body = data or {}
+            domain = str(body.get("domain") or "").strip()
+            topic = str(body.get("topic") or "").strip()
+            if not domain or not topic:
+                self._json(400, {"ok": False, "error": "domain_and_topic_required"})
+                return
+            row = library.reshelve(source_id, domain=domain, topic=topic)
+            if row is None:
+                self._json(404, {"ok": False, "error": "not_found"})
+                return
+            self._json(200, {"ok": True, "shelf": row})
+            return
+        if method == "GET" and "/" not in rest:
+            detail = library.page(rest)
+            if detail is None:
+                self._json(404, {"ok": False, "error": "not_found"})
+                return
+            self._json(200, {"ok": True, "source": detail})
+            return
+        self._json(404, {"ok": False, "error": "not_found"})
+
     def _collection_route(self, core: Any, method: str, path: str, data: dict[str, Any]) -> None:
         """INTAKE-COLLECTION-001. Activation is the governance gate (LIVING-003):
         only the explicit activate call activates, never an upload or the inventory."""
@@ -1259,6 +1308,10 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
 
         if path.startswith("/v1/collections/"):
             self._collection_route(core, "GET", path, {})
+            return
+
+        if path == "/v1/library" or path.startswith("/v1/library/"):
+            self._library_route(core, "GET", path)
             return
 
         if path.startswith("/v1/attachments/") and path.endswith("/preview"):
@@ -1857,6 +1910,10 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
             self._collection_route(core, "POST", path, data)
             return
 
+        if path.startswith("/v1/library/"):
+            self._library_route(core, "POST", path, data)
+            return
+
         if path == "/v1/sources/read":
             url = str(data.get("url") or "").strip()
             if not url.lower().startswith(("http://", "https://")):
@@ -2403,6 +2460,7 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
             # it. Growth failing here is a footnote — the activation already
             # succeeded and must not be reported as failed.
             growth = _grow_from_activated_bundle(core, run_id, bundle)
+            _shelve_activated(core, bundle)
 
             self._json(
                 200,
@@ -2908,6 +2966,22 @@ def _grow_from_activated_bundle(core: Any, run_id: str, bundle: Any) -> dict[str
         return {"ok": False, "ran": False, "error": f"{type(exc).__name__}: {exc}"}
 
 
+def _shelve_activated(core: Any, bundle: Any) -> None:
+    """KNOWLEDGE-LIBRARY-001: a promoted source takes its shelf after growth, so a new placement is visible.
+
+    The activation already succeeded. A shelf write that fails is logged and does not change that answer.
+    """
+    library = getattr(core, "library", None)
+    if library is None or bundle is None:
+        return
+    try:
+        library.on_promoted(bundle)
+    except Exception:
+        import logging
+
+        logging.getLogger(__name__).exception("library shelve after promote failed")
+
+
 def _activate_collection(core: Any, collection_id: str, targets: list[dict[str, Any]]) -> dict[str, Any]:
     """Activate the chosen staged runs of a collection, then grow from each,
     as POST /v1/knowledge/{run_id}/activate does for one run."""
@@ -2923,6 +2997,7 @@ def _activate_collection(core: Any, collection_id: str, targets: list[dict[str, 
     grown = []
     for run_id, bundle in bundles:
         growth = _grow_from_activated_bundle(core, run_id, bundle)
+        _shelve_activated(core, bundle)
         grown.append({"run_id": run_id, "ok": bool(growth.get("ok")), "ran": bool(growth.get("ran")),
                       "created": len(growth.get("created_ids") or [])})
     collection = core.collections.mark_activated(collection_id, core.workspace_id, [r for r, _ in bundles])

@@ -430,6 +430,20 @@ class SaiCore:
         self.conversations = (
             conversations if conversations is not None else ConversationStore(persist=persist_conversations)
         )
+        from sai.knowledge.ingestion.pipeline import default_staging_root
+        from sai.knowledge.library import Library
+
+        self.library = Library(
+            self.workspace_id,
+            root=self.knowledge.root,
+            knowledge=self.knowledge,
+            placements=self.domain_placements,
+            domains=self.domain_candidates,
+            candidates=getattr(self.growth, "candidates", None),
+            conversations=self.conversations,
+            staging_root=default_staging_root(),
+        )
+        self.collections.library = self.library
         # The thread the in-memory ConversationSession currently mirrors.
         self.active_thread_id: Optional[str] = None
         # AUDIT-CORR-001 F01: model context is owned by a thread, not by

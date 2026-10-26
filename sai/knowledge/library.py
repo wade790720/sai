@@ -1,0 +1,582 @@
+"""Workspace library shelves (KNOWLEDGE-LIBRARY-001).
+
+One current shelf per source, always domain → topic → source. The shelf file
+is append-only. The latest row wins, except a `by: owner` row stays current
+no matter what `by: sai` writes afterwards. Originals are not modified.
+"""
+
+from __future__ import annotations
+
+import json
+import posixpath
+import threading
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Any, Optional
+
+from sai.jsonl_store import append_jsonl_line, read_jsonl_safe
+from sai.knowledge.models import Source, SourceKind
+from sai.knowledge.workspace_store import safe_scope_dir
+from sai.vocabulary import DEFAULT_WORKSPACE_ID, REJECTED_STATUS
+
+UNCLASSIFIED = "未分類"
+_BY = frozenset({"sai", "owner"})
+_SOURCE_PREFIX = "source.ingest."
+
+
+def _now() -> str:
+    return datetime.now(timezone.utc).isoformat()
+
+
+def _one_label(value: Any) -> str:
+    """One shelf level. Slashes stay inside the label; they are not extra levels."""
+    return " ".join(str(value or "").split())
+
+
+def _run_id(source_id: str) -> Optional[str]:
+    if not isinstance(source_id, str) or not source_id.startswith(_SOURCE_PREFIX):
+        return None
+    run_id = source_id[len(_SOURCE_PREFIX):]
+    if not run_id or "/" in run_id or "\\" in run_id or ".." in run_id:
+        return None
+    return run_id
+
+
+def _declared_workspace(source: Any) -> Optional[str]:
+    """Workspace named on a Source handed to shelve(). Disk reads use the manifest."""
+    notes = str(getattr(source, "notes", None) or "")
+    marker = "requested_destination="
+    for part in notes.split(";"):
+        part = part.strip()
+        if not part.startswith(marker):
+            continue
+        kind, sep, workspace_id = part[len(marker):].partition(":")
+        if sep and kind == "workspace" and workspace_id:
+            return workspace_id
+    return None
+
+
+def _relative_figure_path(value: Any) -> Optional[str]:
+    """A collection-relative path. Absolute paths and parent segments are dropped."""
+    if not isinstance(value, str):
+        return None
+    text = value.replace("\\", "/").strip()
+    parts = [part for part in text.split("/") if part not in ("", ".")]
+    if not parts or text.startswith("/") or ":" in parts[0] or ".." in parts:
+        return None
+    return "/".join(parts)
+
+
+def _public_figures(figures: Any) -> list[dict[str, Any]]:
+    """Figure src leaves only as an http(s) link. The path stays collection-relative."""
+    from sai.runtime.safe_source import safe_url
+
+    published = []
+    for figure in figures or []:
+        if not isinstance(figure, dict):
+            continue
+        published.append({
+            **{key: value for key, value in figure.items() if key not in ("src", "path")},
+            "src": safe_url(figure.get("src")),
+            "path": _relative_figure_path(figure.get("path")),
+        })
+    return published
+
+
+def kind_topic(source: Any) -> str:
+    """Topic for a source that did not arrive inside a collection folder."""
+    kind = getattr(source, "source_kind", None)
+    value = kind.value if isinstance(kind, SourceKind) else str(kind or "")
+    meta = getattr(source, "metadata", None) or {}
+    provider = str(meta.get("provider") or meta.get("source_provider") or "").upper()
+    uri = str(getattr(source, "uri", None) or "")
+    if value in ("VIDEO", "TRANSCRIPT") or provider == "YOUTUBE":
+        return "影片"
+    if value == "WEBSITE" or provider in ("WEB", "NOTION") or uri.lower().startswith(("http://", "https://")):
+        return "網址"
+    return "檔案"
+
+
+def topic_for(source: Any) -> str:
+    """Collection path `a/b/c/file` is the single topic `a/b/c`, never nested shelves."""
+    meta = getattr(source, "metadata", None) or {}
+    path = str(meta.get("collection_path") or "").replace("\\", "/")
+    if path:
+        parent = posixpath.dirname(path).strip("/")
+        if parent and parent != ".":
+            label = _one_label(parent)
+            if label:
+                return label
+    folder = _one_label(meta.get("collection_folder") or "")
+    if folder:
+        return folder
+    return kind_topic(source)
+
+
+def _mentions(obj: Any, source_id: str) -> bool:
+    if isinstance(obj, dict):
+        if obj.get("source_id") == source_id or obj.get("source_ref") == source_id:
+            return True
+        return any(_mentions(v, source_id) for v in obj.values())
+    if isinstance(obj, list):
+        return any(_mentions(v, source_id) for v in obj)
+    return False
+
+
+class Library:
+    """The shelves of one Workspace. A foreign source id is simply absent."""
+
+    def __init__(
+        self,
+        workspace_id: str,
+        *,
+        root: Path,
+        knowledge: Any = None,
+        placements: Any = None,
+        domains: Any = None,
+        candidates: Any = None,
+        conversations: Any = None,
+        staging_root: Optional[Path] = None,
+    ) -> None:
+        from sai.knowledge.ingestion.pipeline import default_staging_root
+
+        self.workspace_id = workspace_id
+        self.root = Path(root)
+        self.file = safe_scope_dir(self.root, workspace_id) / "library" / "shelves.jsonl"
+        self.knowledge = knowledge
+        self.placements = placements
+        self.domains = domains
+        self.candidates = candidates
+        self.conversations = conversations
+        self.staging_root = Path(staging_root) if staging_root is not None else default_staging_root()
+        self._lock = threading.RLock()
+        self._cache: dict[str, Source] = {}
+
+    def on_staged(self, run: Any, *, workspace_id: str) -> Optional[dict[str, Any]]:
+        """Shelve a collection item that just staged. Called before activation."""
+        if workspace_id != self.workspace_id:
+            return None
+        art = Path(str(getattr(run, "artifact_dir", "") or ""))
+        source = self._read_bundle_file(art / "staged_bundle.yaml")
+        if source is None:
+            return None
+        return self.shelve(source, by="sai", reason="intake")
+
+    def on_promoted(self, bundle: Any) -> list[dict[str, Any]]:
+        """Shelve again after promote, so a placement written by growth can move the shelf."""
+        scope = getattr(bundle, "scope", None)
+        if getattr(scope, "id", None) != self.workspace_id:
+            return []
+        kind = getattr(scope, "kind", None)
+        kind_value = kind.value if hasattr(kind, "value") else str(kind or "")
+        if kind_value != "workspace":
+            return []
+        placed = []
+        for source in getattr(bundle, "sources", None) or []:
+            row = self.shelve(source, by="sai", reason="promote")
+            if row is not None:
+                placed.append(row)
+        return placed
+
+    def shelve(
+        self,
+        source: Any,
+        *,
+        by: str = "sai",
+        reason: str = "",
+        domain: Optional[str] = None,
+        topic: Optional[str] = None,
+    ) -> Optional[dict[str, Any]]:
+        """Sai's write. An existing owner row is left untouched and nothing is appended."""
+        if by not in _BY:
+            raise ValueError("by must be sai or owner")
+        with self._lock:
+            return self._shelve_locked(source, by=by, reason=reason, domain=domain, topic=topic)
+
+    def _shelve_locked(
+        self,
+        source: Any,
+        *,
+        by: str,
+        reason: str,
+        domain: Optional[str],
+        topic: Optional[str],
+    ) -> Optional[dict[str, Any]]:
+        record = source if not isinstance(source, str) else self._find_source(source)
+        if record is None or not self._belongs(record):
+            return None
+        self._cache[record.id] = record
+        if by == "owner":
+            label_domain = _one_label(domain)
+            label_topic = _one_label(topic)
+            if not label_domain or not label_topic:
+                raise ValueError("domain_and_topic_required")
+            return self._append(record.id, domain=label_domain, topic=label_topic, by="owner", reason=reason)
+        current = self._current(record.id)
+        if current is not None and current.get("by") == "owner":
+            return current
+        label_domain = _one_label(domain) if domain is not None else self.domain_name(record.id, record)
+        label_topic = _one_label(topic) if topic is not None else topic_for(record)
+        if not label_domain:
+            label_domain = UNCLASSIFIED
+        if not label_topic:
+            label_topic = kind_topic(record)
+        if (
+            current is not None
+            and current.get("domain") == label_domain
+            and current.get("topic") == label_topic
+        ):
+            return current
+        return self._append(record.id, domain=label_domain, topic=label_topic, by="sai", reason=reason)
+
+    def reshelve(self, source_id: str, *, domain: str, topic: str) -> Optional[dict[str, Any]]:
+        """Owner move. Unknown here, including another Workspace's id, is None."""
+        label_domain = _one_label(domain)
+        label_topic = _one_label(topic)
+        if not label_domain or not label_topic:
+            raise ValueError("domain_and_topic_required")
+        with self._lock:
+            if not self._visible(source_id):
+                return None
+            return self._append(source_id, domain=label_domain, topic=label_topic, by="owner", reason="owner")
+
+    def tree(self) -> dict[str, Any]:
+        groups: dict[tuple[str, str], int] = {}
+        for row in self._current_map().values():
+            key = (str(row["domain"]), str(row["topic"]))
+            groups[key] = groups.get(key, 0) + 1
+        by_domain: dict[str, list[dict[str, Any]]] = {}
+        for (domain, topic), count in groups.items():
+            by_domain.setdefault(domain, []).append({"topic": topic, "count": count})
+        domains = []
+        for domain in sorted(by_domain, key=lambda name: (name == UNCLASSIFIED, name)):
+            topics = sorted(by_domain[domain], key=lambda item: item["topic"])
+            domains.append({"domain": domain, "count": sum(item["count"] for item in topics), "topics": topics})
+        return {"domains": domains}
+
+    def list_sources(self, *, domain: str = "", topic: str = "", q: str = "") -> list[dict[str, Any]]:
+        want_domain = _one_label(domain)
+        want_topic = _one_label(topic)
+        query = q.casefold().strip()
+        active = self._active_ids()
+        found = []
+        for source_id, row in self._current_map().items():
+            if want_domain and row["domain"] != want_domain:
+                continue
+            if want_topic and row["topic"] != want_topic:
+                continue
+            source = self._find_source(source_id)
+            title = source.title if source is not None else source_id
+            if query and query not in title.casefold() and query not in self._text(source_id).casefold():
+                continue
+            found.append(self._list_item(source_id, row, source, active))
+        found.sort(key=lambda item: (item["title"].casefold(), item["id"]))
+        return found
+
+    def page(self, source_id: str) -> Optional[dict[str, Any]]:
+        if not self._visible(source_id):
+            return None
+        source = self._find_source(source_id)
+        row = self._current(source_id)
+        text = self._text(source_id).strip()
+        concepts, candidates = self._grown(source_id, source)
+        from sai.runtime.safe_source import safe_url
+
+        raw_uri = getattr(source, "uri", None) if source is not None else None
+        url = safe_url(raw_uri)
+        return {
+            "id": source_id,
+            "title": source.title if source is not None else source_id,
+            "source_kind": _kind_value(source),
+            "summary": text[:400],
+            "original": {
+                "uri": url,
+                "location": ("WEB" if url else "LOCAL_FILE") if raw_uri else None,
+            },
+            "concepts": concepts,
+            "candidates": candidates,
+            "citation_count": self.citation_count(source_id),
+            "figures": _public_figures((getattr(source, "metadata", None) or {}).get("figures") if source is not None else None),
+            "domain": None if row is None else row["domain"],
+            "topic": None if row is None else row["topic"],
+            "by": None if row is None else row["by"],
+            "active": source_id in self._active_ids(),
+            "imported_at": _imported_at(source, row),
+        }
+
+    def citation_count(self, source_id: str) -> int:
+        """Assistant messages in this Workspace that cite the source, one per message."""
+        if self.conversations is None:
+            return 0
+        count = 0
+        for message in self.conversations.all_messages(self.workspace_id):
+            if str(message.role).upper() != "ASSISTANT":
+                continue
+            meta = message.metadata or {}
+            if _mentions(meta.get("citations"), source_id) or _mentions(meta.get("post_turn_basis"), source_id):
+                count += 1
+        return count
+
+    def domain_name(self, source_id: str, source: Any = None) -> str:
+        """Placement for this source, else a linked concept's placement, else 未分類.
+
+        A raw domain id is never returned as the label.
+        """
+        if source is None:
+            source = self._find_source(source_id)
+        keys = {source_id}
+        meta = getattr(source, "metadata", None) or {}
+        if meta.get("independence_key"):
+            keys.add(str(meta["independence_key"]))
+        linked = self._linked_candidates(keys)
+        domain_ref = self._placement_domain(keys | {c.id for c in linked})
+        if not domain_ref or self.domains is None:
+            return UNCLASSIFIED
+        dom = self.domains.get(domain_ref)
+        if (
+            dom is None
+            or dom.lifecycle == REJECTED_STATUS
+            or getattr(dom, "workspace_id", None) != self.workspace_id
+        ):
+            return UNCLASSIFIED
+        label = _one_label(dom.display_name or dom.label or "")
+        return label or UNCLASSIFIED
+
+    def _placement_domain(self, refs: set[str]) -> Optional[str]:
+        if self.placements is None:
+            return None
+        found = []
+        seen: set[str] = set()
+        for ref in refs:
+            for placement in self.placements.for_knowledge(workspace_id=self.workspace_id, knowledge_ref=ref):
+                if placement.lifecycle == REJECTED_STATUS or placement.id in seen:
+                    continue
+                seen.add(placement.id)
+                found.append(placement)
+        if not found:
+            return None
+        found.sort(key=lambda placement: (placement.last_observed_at or "", placement.id))
+        return found[-1].domain_ref
+
+    def _linked_candidates(self, keys: set[str]) -> list[Any]:
+        if self.candidates is None or not keys:
+            return []
+        from sai.cognition.universe import UniverseRef
+
+        owner = UniverseRef.for_workspace(self.workspace_id)
+        linked = []
+        for candidate in self.candidates.list(owner=owner, limit=2000):
+            if candidate.status == REJECTED_STATUS:
+                continue
+            refs = set(candidate.source_refs or [])
+            provenance = candidate.provenance or {}
+            refs.update(str(ref) for ref in (provenance.get("source_refs") or []))
+            if provenance.get("source_ref"):
+                refs.add(str(provenance["source_ref"]))
+            if refs & keys:
+                linked.append(candidate)
+        return linked
+
+    def _grown(self, source_id: str, source: Any) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
+        keys = {source_id}
+        meta = getattr(source, "metadata", None) or {}
+        if meta.get("independence_key"):
+            keys.add(str(meta["independence_key"]))
+        concepts: list[dict[str, Any]] = []
+        candidates: list[dict[str, Any]] = []
+        for candidate in self._linked_candidates(keys):
+            item = {
+                "id": candidate.id,
+                "title": candidate.title,
+                "kind": candidate.kind.value,
+                "status": candidate.status,
+            }
+            if candidate.kind.value == "CONCEPT":
+                concepts.append(item)
+            else:
+                candidates.append(item)
+        if self.knowledge is not None:
+            known = {item["id"] for item in concepts}
+            for bundle in self.knowledge.list_bundles(scope_id=self.workspace_id):
+                for concept in bundle.concepts:
+                    if concept.id in known or source_id not in (concept.source_refs or []):
+                        continue
+                    concepts.append({
+                        "id": concept.id,
+                        "title": concept.canonical_name,
+                        "kind": "CONCEPT",
+                        "status": concept.status,
+                    })
+        return concepts, candidates
+
+    def _visible(self, source_id: str) -> bool:
+        if self._current(source_id) is not None:
+            return True
+        return self._find_source(source_id) is not None
+
+    def _belongs(self, source: Any) -> bool:
+        declared = _declared_workspace(source)
+        return declared is None or declared == self.workspace_id
+
+    def _find_source(self, source_id: str) -> Optional[Source]:
+        cached = self._cache.get(source_id)
+        if cached is not None and self._belongs(cached):
+            return cached
+        if self.knowledge is not None:
+            for source in self.knowledge.list_sources(scope_id=self.workspace_id):
+                if source.id == source_id and self._belongs(source):
+                    self._cache[source_id] = source
+                    return source
+        staged = self._read_staged(source_id)
+        if staged is not None and self._belongs(staged):
+            self._cache[source_id] = staged
+            return staged
+        return None
+
+    def _staging_owner(self, run_id: str) -> Optional[str]:
+        """Manifest workspace destination. A pack destination or a missing manifest is unstamped."""
+        path = self._inside(self.staging_root, run_id, "manifest.json")
+        if path is None or not path.is_file():
+            return None
+        try:
+            manifest = json.loads(path.read_text(encoding="utf-8"))
+            scope = manifest.get("requested_destination_scope") or {}
+            if scope.get("kind") == "workspace" and scope.get("id"):
+                return str(scope["id"])
+        except (OSError, ValueError, AttributeError):
+            return None
+        return None
+
+    def _staging_visible(self, run_id: str) -> bool:
+        """Same rule as SaiCore.staging_run_visible: unstamped staging belongs to the default Workspace only."""
+        return (self._staging_owner(run_id) or DEFAULT_WORKSPACE_ID) == self.workspace_id
+
+    def _read_staged(self, source_id: str) -> Optional[Source]:
+        run_id = _run_id(source_id)
+        if run_id is None or not self._staging_visible(run_id):
+            return None
+        path = self._inside(self.staging_root, run_id, "staged_bundle.yaml")
+        if path is None:
+            return None
+        return self._read_bundle_file(path)
+
+    def _read_bundle_file(self, path: Path) -> Optional[Source]:
+        if not path.is_file():
+            return None
+        import yaml
+
+        try:
+            data = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
+        except (OSError, yaml.YAMLError):
+            return None
+        sources = data.get("sources") if isinstance(data, dict) else None
+        if not sources:
+            return None
+        try:
+            return Source.model_validate(sources[0])
+        except (TypeError, ValueError):
+            return None
+
+    def _text(self, source_id: str) -> str:
+        if self.knowledge is not None:
+            parts = [
+                seg.text
+                for seg in self.knowledge.get_segments(source_id, scope_id=self.workspace_id)
+                if getattr(seg, "text", "")
+            ]
+            if any(part.strip() for part in parts):
+                return "\n".join(parts)
+        run_id = _run_id(source_id)
+        if run_id is None or not self._staging_visible(run_id):
+            return ""
+        path = self._inside(self.staging_root, run_id, "normalized.txt")
+        if path is None or not path.is_file():
+            return ""
+        source = self._find_source(source_id)
+        if source is None or not self._belongs(source):
+            return ""
+        try:
+            return path.read_text(encoding="utf-8")
+        except OSError:
+            return ""
+
+    def _inside(self, root: Path, *parts: str) -> Optional[Path]:
+        try:
+            base = root.resolve()
+            path = base.joinpath(*parts).resolve()
+        except OSError:
+            return None
+        if path != base and base not in path.parents:
+            return None
+        return path
+
+    def _active_ids(self) -> set[str]:
+        if self.knowledge is None:
+            return set()
+        return {source.id for source in self.knowledge.list_sources(scope_id=self.workspace_id)}
+
+    def _rows(self) -> list[dict[str, Any]]:
+        rows, _stats = read_jsonl_safe(self.file)
+        return [row for row in rows if isinstance(row, dict) and row.get("source_id")]
+
+    def _current(self, source_id: str) -> Optional[dict[str, Any]]:
+        rows = [row for row in self._rows() if row.get("source_id") == source_id]
+        owners = [row for row in rows if row.get("by") == "owner"]
+        if owners:
+            return owners[-1]
+        return rows[-1] if rows else None
+
+    def _current_map(self) -> dict[str, dict[str, Any]]:
+        latest: dict[str, dict[str, Any]] = {}
+        owners: dict[str, dict[str, Any]] = {}
+        for row in self._rows():
+            source_id = str(row["source_id"])
+            latest[source_id] = row
+            if row.get("by") == "owner":
+                owners[source_id] = row
+        latest.update(owners)
+        return latest
+
+    def _append(self, source_id: str, *, domain: str, topic: str, by: str, reason: str) -> dict[str, Any]:
+        row = {
+            "source_id": source_id,
+            "domain": domain,
+            "topic": topic,
+            "by": by,
+            "at": _now(),
+            "reason": " ".join(str(reason or "").split()),
+        }
+        line = json.dumps(row, ensure_ascii=False)
+        with self._lock:
+            self.file.parent.mkdir(parents=True, exist_ok=True)
+            append_jsonl_line(self.file, line)
+        return row
+
+    def _list_item(self, source_id: str, row: dict[str, Any], source: Optional[Source], active: set[str]) -> dict[str, Any]:
+        return {
+            "id": source_id,
+            "title": source.title if source is not None else source_id,
+            "source_kind": _kind_value(source),
+            "imported_at": _imported_at(source, row),
+            "active": source_id in active,
+            "citation_count": self.citation_count(source_id),
+            "domain": row["domain"],
+            "topic": row["topic"],
+        }
+
+
+def _kind_value(source: Any) -> Optional[str]:
+    if source is None:
+        return None
+    kind = getattr(source, "source_kind", None)
+    return kind.value if isinstance(kind, SourceKind) else (str(kind) if kind else None)
+
+
+def _imported_at(source: Any, row: Optional[dict[str, Any]]) -> Optional[str]:
+    retrieved = getattr(source, "retrieved_at", None) if source is not None else None
+    if retrieved:
+        return str(retrieved)
+    return None if row is None else row.get("at")
+
+
+__all__ = ["Library", "UNCLASSIFIED", "kind_topic", "topic_for"]
