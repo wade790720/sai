@@ -61,6 +61,17 @@ refactors or implementation work whose contracts are unchanged.
 
 ---
 
+## 執行者守則（Executor rules, 2026-10-26）
+
+For any implementation agent (Cursor, Grok, Claude) working a ticket:
+
+1. **The ticket is the contract.** Scope, 不做, acceptance and protected paths come from the Notion ticket and `docs/reports/v1-5-plan-2026-10-26.md`. Do not widen the scope; write what you did not do in the report.
+2. **One ticket, one branch** from `main`; no worktrees needed in Cursor. Never commit to `main` directly; the Owner merges.
+3. **Protected paths** (the architect's): `docs/source/ROADMAP.yaml`, `docs/handbook/00-start-here/**`, `docs/handbook/01-vision/**`, `docs/handbook/03-architecture/architecture.md`, `ui/src/features/dev-docs/**`, `scripts/validate_docs.py`. Touch them only when the ticket says so.
+4. **No model calls in tests**; use the mock provider. **No writes to the real `data/`**; tests use a temporary root. Never stop or restart the Owner runtime on 8787.
+5. **Closing a ticket means four checks pasted in the report**: `python scripts/validate_docs.py`, `pytest -q`, `npx vitest run` (in `ui`), `npx vite build` (in `ui`); plus one `LOG.jsonl` entry, the matching `CURRENT_STATE.json` line, and an executor report (did, did not, needs a decision).
+6. **Docs rules** are in `docs/handbook/04-developer/working-with-docs.md`; Taiwan punctuation in zh-TW prose; no ADR or SPEC codes in 00/01 pages.
+
 ## Kernel / Workspace (ADR-021 / SPEC v0.3)
 
 The boundary. Workspace ownership is decided by the server at runtime since ADR-062; Workspace registry, Knowledge Pack install and multi-tenant are not implemented:

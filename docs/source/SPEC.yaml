@@ -2807,3 +2807,18 @@ knowledge_intake_collections:
   library: "After intake every source has a shelf position: domain > topic > source, never deeper; auto-shelved by Sai, re-shelved by the Owner (append-only, never reverted by Sai); originals untouched (content-addressed); a source page shows its summary, concepts, candidates and the answers that cited it (KNOWLEDGE-LIBRARY-001)."
   not_in_scope: "auto-activation; auto-confirmed domains; stuffing a collection into the prompt."
 
+# KNOWLEDGE-LIBRARY-001/002 - every source has a shelf (Owner 2026-10-26: 很會歸納整理 is a core capability)
+knowledge_library:
+  status: planned
+  source_task: KNOWLEDGE-LIBRARY-001
+  design: docs/reports/initial-nutrition-design-2026-10-26.md#8
+  plan: docs/reports/v1-5-plan-2026-10-26.md
+  rule_three_levels: "domain > topic > source, never deeper; a fourth level is flattened into the third."
+  rule_everything_shelved: "Every file, URL, video or excerpt ever given to Sai has a shelf position, even before activation and before any candidate grew from it."
+  rule_owner_wins: "Sai shelves automatically (by: sai); the Owner re-shelves (by: owner); a later sai row never replaces an owner row; shelf rows are append-only in <workspace>/knowledge/library/shelves.jsonl."
+  rule_originals_untouched: "The library holds index and summary only; originals stay content-addressed (same bytes twice is one source)."
+  auto_shelve: "domain = the Domain placement when one exists, else 未分類; topic = the collection folder, or the source kind (網址, 影片, 檔案) for a single drop."
+  routes: "GET /v1/library (tree + counts); GET /v1/library/sources?domain=&topic=&q=; GET /v1/library/sources/{id} (summary, original, concepts and candidates, citing answers count, figures); POST /v1/library/sources/{id}/shelf {domain, topic} as the Owner. Workspace-scoped; a foreign id answers 404."
+  surface: "A 圖書館 tab in the V4 knowledge view: three-level tree on the left, shelf list on the right, search by title and full text, a source page, 移到… with the shared Listbox, 問這份 brings the source into the conversation."
+  not_in_scope: "drag and drop (v1), OCR, model calls, editing originals."
+

@@ -251,6 +251,8 @@ nodes:
     why: 多家供應商是 fallback 的前提，也是你免費額度的來源。
     problem: 各家供應商的真實路線健康只在呼叫時才知道，設定頁的狀態是上一次的結果。
     horizon: v1.1
+    tickets:
+      - V1-1-CLOSEOUT-001
   - id: model-chain
     title: 供應商內模型鏈
     layer: reasoning
@@ -377,6 +379,8 @@ nodes:
     why: 跨領域的連結應該由真實任務觸發，不是隨機亂連。
     problem: 還沒定義什麼樣的任務信號算「觸發」。
     horizon: v1.5
+    tickets:
+      - TRIGGERED-DISCOVERY-001
   - id: knowledge-intake
     title: 知識匯入與暫存
     layer: knowledge
@@ -397,6 +401,8 @@ nodes:
     status: planned
     tickets:
       - K-003B
+      - SEMANTIC-EXTRACTION-001
+      - SEMANTIC-EXTRACTION-002
     state_key: systems.knowledge-semantic-extraction
     serves:
       - feed
@@ -991,6 +997,8 @@ nodes:
     why: 人工別名讓跨語言檢索不靠模型猜；缺的是寫入的畫面。
     problem: ADR-061 的路由與 UI 都還沒有。
     horizon: v1.5
+    tickets:
+      - SOURCE-ALIAS-UI-001
   - id: knowledge-library
     title: 知識圖書館：歸納整理與調閱
     layer: knowledge
@@ -1006,6 +1014,7 @@ nodes:
     problem: 匯入後的資料散在候選與來源裡；沒有一個地方能看到「我丟進去過的全部」，也沒有自動歸檔。
     tickets:
       - KNOWLEDGE-LIBRARY-001
+      - KNOWLEDGE-LIBRARY-002
   - id: essence-synthesis
     title: 本質萃取
     layer: reasoning
@@ -1019,6 +1028,8 @@ nodes:
       - feed
     why: 同一件事有一百種說法；編者的工作是給出底下那一條邏輯，再標各家立場與出處。
     problem: 今天丟三篇同題文章，拿到的是三份摘要，不是一條邏輯。
+    tickets:
+      - ESSENCE-SYNTHESIS-001
   - id: contextual-recall
     title: 情境喚回
     layer: self

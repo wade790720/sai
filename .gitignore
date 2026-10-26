@@ -27,6 +27,8 @@ data/outcomes/*
 !data/outcomes/.gitkeep
 data/reviews/*
 !data/reviews/.gitkeep
+# INTAKE-COLLECTION-001: uploaded collections (blobs, state, temp) are Workspace data
+data/collections/*
 data/proposals/*
 !data/proposals/.gitkeep
 data/conversations/*
