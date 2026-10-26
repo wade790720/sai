@@ -168,7 +168,9 @@
     "orSend": "or press Enter to ask as typed",
     "reading": "Reading the link…",
     "readDone": "Read into Sources: {{title}}",
-    "readFailed": "Could not read {{host}}."
+    "readFailed": "Could not read {{host}}.",
+    "addFiles": "Files",
+    "addFolder": "Folder"
   },
   "answer": {
     "label": "Sai's answer",
@@ -190,5 +192,61 @@
     "lastTouched": "Last touched {{date}}",
     "archive": "Archive",
     "failed": "Could not archive it. Check that Sai is running, then try again."
+  },
+  "collection": {
+    "label": "Import",
+    "uploading": "Uploading {{done}} / {{total}}",
+    "inventorying": "Counting… (PDFs take a moment)",
+    "failed": "Import failed: {{code}}",
+    "uploadFailed": "{{count}} files did not upload",
+    "summary": "{{readable}} readable · {{unreadable}} unreadable · {{figures}} figures · {{unsupported}} not supported",
+    "problems": "{{count}} files did not come in — see why",
+    "folders": "Folders and topics",
+    "topLevel": "Top level",
+    "folderCounts": "{{readable}} readable · {{figures}} figures",
+    "activateFolder": "Activate this folder",
+    "activated": "Active",
+    "triage": "Suggested split",
+    "triageHint": "Sai marks the files that look like your plans, preferences or methods; they go to Personal Context as candidates. The rest go to Knowledge staging. Change any before you confirm.",
+    "route": {
+      "knowledge": "Knowledge",
+      "personal": "Personal Context"
+    },
+    "signal": {
+      "name_plan": "name looks like a plan",
+      "name_goal": "name looks like a goal",
+      "name_method": "name looks like your method",
+      "first_person": "first person",
+      "name_style": "name looks like a style reference",
+      "images_without_text": "images only"
+    },
+    "confirm": "Confirm split",
+    "personalSent": "{{count}} sent to Personal Context as candidates for you to confirm",
+    "activateAll": "Activate all",
+    "allActive": "All Knowledge is active ({{count}})",
+    "confirming": "Sending the split…",
+    "activating": "Activating…",
+    "reason": {
+      "pdf_no_text_layer": "scanned, needs OCR",
+      "pdf_invalid": "PDF is damaged or unreadable",
+      "pdf_encrypted": "PDF has a password",
+      "pdf_too_many_pages": "PDF has too many pages",
+      "pdf_timeout": "PDF took too long",
+      "pdf_too_complex": "PDF is too complex",
+      "pdf_worker_failed": "the PDF reader failed",
+      "source_empty": "no text",
+      "encoding_unsupported": "not UTF-8 text",
+      "type_unsupported": "file type not supported",
+      "image_not_knowledge": "image is not Knowledge (no page refers to it)",
+      "file_too_large": "file too large",
+      "file_empty": "empty file",
+      "invalid_path": "invalid path",
+      "archive_invalid": "zip is damaged",
+      "archive_too_large": "zip expands too large",
+      "archive_member_unreadable": "a file in the zip could not be read",
+      "unreadable": "unreadable",
+      "network": "cannot reach Sai",
+      "collection_closed": "this drop is already counted"
+    }
   }
 }

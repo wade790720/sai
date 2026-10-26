@@ -1,0 +1,48 @@
+import { describe, expect, it } from 'vitest'
+import { busyPhase, changedRoutes, pendingFolders, pickedPath, triageRows, type Collection } from './model'
+
+const col = (over: Partial<Collection> = {}): Collection => ({
+  id: 'col_x', name: 'drop', status: 'INVENTORIED', file_count: 4,
+  items: [
+    { path: 'Books/a.html', folder: 'Books', kind: 'html', status: 'STAGED', route: 'knowledge', route_proposed: 'knowledge' },
+    { path: 'plan.html', folder: '', kind: 'html', status: 'STAGED', route: 'personal', route_proposed: 'personal' },
+    { path: 'Books/img/c0.jpg', folder: 'Books', kind: 'jpg', status: 'FIGURE' },
+    { path: 'style/s.jpg', folder: 'style', kind: 'jpg', status: 'IMAGE', route: 'personal', route_proposed: 'personal' },
+  ],
+  summary: {
+    files: 4, readable: 2, unreadable: {}, unsupported: {}, figures: 1, personal: ['plan.html', 'style/s.jpg'], problems: [], activated: 0,
+    folders: [
+      { name: '', files: 1, readable: 1, knowledge: 0, activated: 0, unreadable: 0, figures: 0, topics: [] },
+      { name: 'Books', files: 2, readable: 1, knowledge: 1, activated: 0, unreadable: 0, figures: 1, topics: ['Books'] },
+    ],
+  },
+  ...over,
+})
+
+describe('collection model', () => {
+  it('keeps the path inside the drop', () => {
+    const f = new File(['x'], 'a.html')
+    expect(pickedPath(f)).toBe('a.html')
+    expect(pickedPath(f, '/drop/Books/a.html')).toBe('drop/Books/a.html')
+    Object.defineProperty(f, 'webkitRelativePath', { value: 'drop\\Books\\a.html' })
+    expect(pickedPath(f)).toBe('drop/Books/a.html')
+  })
+
+  it('lists Personal Context proposals first and never figures', () => {
+    expect(triageRows(col()).map((i) => i.path)).toEqual(['plan.html', 'style/s.jpg', 'Books/a.html'])
+  })
+
+  it('sends only the routes the Owner changed', () => {
+    expect(changedRoutes(col(), { 'plan.html': 'personal', 'Books/a.html': 'personal', 'Books/img/c0.jpg': 'personal' }))
+      .toEqual({ 'Books/a.html': 'personal' })
+  })
+
+  it('offers activation only for folders with Knowledge left to activate', () => {
+    expect(pendingFolders(col()).map((f) => f.name)).toEqual(['Books'])
+  })
+
+  it('shows work on the orb only while busy', () => {
+    expect(['uploading', 'inventory', 'confirming', 'activating'].every((p) => busyPhase(p as never))).toBe(true)
+    expect(busyPhase('ready') || busyPhase('idle') || busyPhase('failed')).toBe(false)
+  })
+})

@@ -1,6 +1,11 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type DragEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { linkChip } from './composerLinks'
+import { pickedPath, type Picked } from '../collection/model'
+import { pickedFromDrop } from '../collection/useCollectionImport'
+
+/** INTAKE-COLLECTION-001: what a drop may hold; the runtime still decides per file. */
+const COLLECTION_ACCEPT = '.html,.htm,.pdf,.md,.markdown,.txt,.zip,.jpg,.jpeg,.png,.webp'
 
 /** Auto-grow bounds: one line up to about eight, then the textarea scrolls inside. */
 const MIN_H = 22
@@ -9,11 +14,13 @@ const MAX_H = 184
 /**
  * The V4 home composer. Enter sends the text to a new conversation, Shift+Enter breaks a line; Ctrl+Space hides or shows it.
  * A link on its own also offers a chip (VIDEO-URL-ENTRY): the video page, or reading the page into Sources; Enter still sends it as typed.
+ * Files, a folder or a zip (picked or dropped) become one collection import (INTAKE-COLLECTION-001).
  */
-export function HomeComposer({ onSend, onVideo, onRead, onFocusChange, disabled }: {
+export function HomeComposer({ onSend, onVideo, onRead, onFiles, onFocusChange, disabled }: {
   onSend: (text: string) => void
   onVideo: (videoId: string) => void
   onRead: (url: string) => void
+  onFiles: (files: Picked[]) => void
   onFocusChange: (focused: boolean) => void
   disabled: boolean
 }) {
@@ -22,6 +29,9 @@ export function HomeComposer({ onSend, onVideo, onRead, onFocusChange, disabled 
   const [open, setOpen] = useState(true)
   const [focused, setFocused] = useState(false)
   const input = useRef<HTMLTextAreaElement>(null)
+  const filePick = useRef<HTMLInputElement>(null)
+  const folderPick = useRef<HTMLInputElement>(null)
+  const [dragging, setDragging] = useState(false)
   const composing = useRef(false)
 
   // A hidden input cannot take focus, so focus waits one frame (prototype notes §7.2).
@@ -57,6 +67,15 @@ export function HomeComposer({ onSend, onVideo, onRead, onFocusChange, disabled 
     setText('')
   }
   const focus = (on: boolean) => { setFocused(on); onFocusChange(on) }
+  const picked = (list: FileList | null) => {
+    const files = [...(list ?? [])].map((file) => ({ file, path: pickedPath(file) }))
+    if (files.length) onFiles(files)
+  }
+  const dropped = (e: DragEvent) => {
+    e.preventDefault()
+    setDragging(false)
+    void pickedFromDrop(e.dataTransfer).then((files) => { if (files.length) onFiles(files) })
+  }
   const chip = linkChip(text)
   const takeChip = () => {
     if (!chip) return
@@ -68,7 +87,10 @@ export function HomeComposer({ onSend, onVideo, onRead, onFocusChange, disabled 
   return (
     <>
       <div className={`sn-composer ${open ? 'open' : ''} ${focused ? 'focused' : ''}`} inert={!open}>
-        <form className="c-box" onSubmit={(e) => { e.preventDefault(); send() }}>
+        <form className={`c-box ${dragging ? 'dragging' : ''}`} onSubmit={(e) => { e.preventDefault(); send() }}
+          onDragOver={(e) => { if (!disabled && e.dataTransfer.types.includes('Files')) { e.preventDefault(); setDragging(true) } }}
+          onDragLeave={() => setDragging(false)}
+          onDrop={dropped}>
           {chip && (
             <div className="c-chips">
               <button type="button" onClick={takeChip}>{chip.kind === 'video' ? '\u25B6 ' : '\u2913 '}{t(chip.kind === 'video' ? 'composer.openVideo' : 'composer.readSource')}</button>
@@ -97,6 +119,13 @@ export function HomeComposer({ onSend, onVideo, onRead, onFocusChange, disabled 
             />
           </div>
           <div className="c-tools">
+            <button type="button" className="c-add" onClick={() => filePick.current?.click()} disabled={disabled}>{t('composer.addFiles')}</button>
+            <button type="button" className="c-add" onClick={() => folderPick.current?.click()} disabled={disabled}>{t('composer.addFolder')}</button>
+            <input ref={filePick} type="file" multiple hidden accept={COLLECTION_ACCEPT} data-testid="composer-files"
+              onChange={(e) => { picked(e.target.files); e.target.value = '' }} />
+            {/* webkitdirectory is not a React input attribute; spread as a plain one. */}
+            <input ref={folderPick} type="file" hidden data-testid="composer-folder" {...{ webkitdirectory: '' }}
+              onChange={(e) => { picked(e.target.files); e.target.value = '' }} />
             <button type="submit" className="c-send" disabled={!text.trim() || disabled} aria-label={t('composer.send')}>↑</button>
           </div>
         </form>
