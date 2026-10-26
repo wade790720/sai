@@ -180,6 +180,26 @@ def segment_id_for_quote(segments: list[Any], quote: Any) -> Optional[str]:
     return None
 
 
+def quote_in_segment(segments: list[Any], quote: Any, segment_id: Optional[str] = None) -> bool:
+    """Whether this quote occurs in the corresponding segment.
+
+    A real segment id is searched on its own. An id this pass did not produce
+    is ignored, and the quote may sit in any segment. Whitespace and
+    punctuation may differ. Nothing fuzzier matches. This does not discard.
+    """
+    wanted = str(segment_id or "").strip()
+    chosen = segments
+    if wanted:
+        narrowed: list[Any] = []
+        for seg in segments:
+            sid = str(seg.get("id") if isinstance(seg, dict) else getattr(seg, "id", "") or "")
+            if sid == wanted:
+                narrowed.append(seg)
+        if narrowed:
+            chosen = narrowed
+    return segment_id_for_quote(chosen, quote) is not None
+
+
 def bounded_materials(materials: list[SourceMaterial], budget: int = MATERIAL_BUDGET_CHARS) -> list[SourceMaterial]:
     """Share the budget evenly; short materials give their unused share back."""
     if not materials:
@@ -201,5 +221,6 @@ __all__ = [
     "check_support",
     "figures",
     "normalize",
+    "quote_in_segment",
     "segment_id_for_quote",
 ]

@@ -940,9 +940,13 @@ def test_b2_flag_off_activated_source_stays_source_grounded(tmp_path: Path) -> N
 
 def test_b2_flag_on_requires_a_verbatim_quote(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(growth_engine, "require_quote_for_activated_source", lambda: True)
-    missing = _activated(tmp_path / "a", support="patience is a virtue")
-    assert missing.created[0].provenance["origin"] == "ASSISTANT_INFERENCE"
-    assert [d["kind"] for d in missing.downgraded] == ["concept"]
+    # SEMANTIC-EXTRACTION-002: a quote that is not in the segment is discarded,
+    # not kept as an inference.
+    missing = service(
+        tmp_path / "a",
+        proposal(concepts=[concept("Compound Interest", origin="SOURCE_GROUNDED", support="patience is a virtue")]),
+    ).from_activated_source(run_id="ing_run_1", text=SOURCE_TEXT, source_ref="youtube:abc123", title="talk")
+    assert missing.ok and missing.created == [] and missing.quotes_discarded == 1
 
     quoted = _activated(tmp_path / "b", support="rewards patience over decades")
     assert quoted.created[0].provenance["origin"] == "SOURCE_GROUNDED" and quoted.downgraded == []

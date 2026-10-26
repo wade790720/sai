@@ -82,3 +82,57 @@ def test_two_wordings_become_one_candidate_cited_to_a_real_segment():
     assert concepts[0].provenance.get("segment_id") == quoted.id
     assert concepts[0].provenance["segment_id"] in {seg.id for seg in segments}
     assert "定价" in concepts[0].payload["aliases"]
+    assert outcome.to_dict()["quotes_discarded"] == 0
+
+
+def test_a_quote_that_is_not_in_its_segment_is_discarded_and_counted():
+    segments = segment_text(SOURCE, source_ref="source.pricing")
+    first, quoted = segments[0], next(seg for seg in segments if QUOTE in seg.text)
+    punctuated = "The list price is what a buyer sees, before a discount."
+    invented = "The buyer always pays the list price in full."
+
+    def item(name, support, segment_id=None):
+        row = {
+            "canonical_name": name,
+            "description": name,
+            "origin": "SOURCE_GROUNDED",
+            "rationale": "the source says so",
+            "support": support,
+        }
+        if segment_id:
+            row["segment_id"] = segment_id
+        return row
+
+    payload = {
+        "concepts": [
+            item("折扣", punctuated),
+            item("成本", invented),
+            item("標價", QUOTE, first.id),
+        ],
+        "relations": [],
+        "evidence": [],
+        "strengthen": [],
+    }
+    store = KnowledgeCandidateStore(persist=False)
+    plane = CognitivePlane(
+        UniverseRef.for_workspace("workspace.local-default"),
+        candidates=store,
+        growth=GrowthEventStore(persist=False),
+        run_id="run-quote",
+    )
+    outcome = KnowledgeGrowthEngine(plane, router=_FixedExtractor(payload)).grow(GrowthInput(
+        origin=GrowthOrigin.ACTIVATED_SOURCE,
+        text=SOURCE,
+        reference="source.pricing",
+        run_id="run-quote",
+        source_ref="source.pricing",
+        title="Pricing notes",
+    ))
+
+    titles = {c.title for c in store.list(kind=CandidateKind.CONCEPT)}
+    assert titles == {"折扣"}
+    assert outcome.to_dict()["quotes_discarded"] == 2
+    assert outcome.event is not None
+    assert outcome.event.metadata["quotes_discarded"] == 2
+    kept = store.list(kind=CandidateKind.CONCEPT)[0]
+    assert kept.provenance.get("segment_id") == quoted.id

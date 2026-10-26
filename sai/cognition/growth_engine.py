@@ -47,7 +47,7 @@ from enum import Enum
 from typing import Any, Optional
 
 from sai.cognition.candidates import CandidateError, CandidateKind, KnowledgeCandidate
-from sai.cognition.grounding import SourceMaterial, check_support, segment_id_for_quote
+from sai.cognition.grounding import SourceMaterial, check_support, quote_in_segment, segment_id_for_quote
 from sai.knowledge.ingestion.segment import segment_text
 from sai.paths import load_sai_config
 from sai.cognition.capabilities import (
@@ -145,6 +145,9 @@ class GrowthOutcome:
     #: support could not be found in the acquired material — kept as
     #: ASSISTANT_INFERENCE (or refused, for evidence), with the reason.
     downgraded: list[dict[str, Any]] = field(default_factory=list)
+    #: SEMANTIC-EXTRACTION-002. Quotes that were not in the corresponding
+    #: segment. Those items are not written.
+    quotes_discarded: int = 0
     error: Optional[str] = None
     latency_ms: Optional[float] = None
     input_chars: int = 0
@@ -191,6 +194,7 @@ class GrowthOutcome:
             "no_change_reason": self.no_change_reason,
             "rejected": list(self.rejected),
             "downgraded": list(self.downgraded),
+            "quotes_discarded": self.quotes_discarded,
             "error": self.error,
             "latency_ms": self.latency_ms,
             "input_chars": self.input_chars,
@@ -490,6 +494,16 @@ class KnowledgeGrowthEngine:
         rationale = _text(item.get("rationale"))
         if not rationale:
             outcome.rejected.append({"kind": kind, "reason": "no rationale for durability"})
+            return None
+        quote = _text(item.get("support"))
+        if (
+            growth_input.origin is GrowthOrigin.ACTIVATED_SOURCE
+            and quote
+            and not quote_in_segment(segments or [], quote, _text(item.get("segment_id")) or None)
+        ):
+            outcome.quotes_discarded += 1
+            self.plane.event_metadata["quotes_discarded"] = outcome.quotes_discarded
+            outcome.rejected.append({"kind": kind, "reason": "quote is not in the segment"})
             return None
 
         declared = _text(item.get("origin")).upper()
