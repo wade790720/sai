@@ -65,8 +65,8 @@ def test_md_ingestion_still_works(tmp_path: Path):
 
 # 3. invalid extension rejected.
 def test_invalid_extension_rejected(tmp_path: Path):
-    bad = tmp_path / "doc.pdf"
-    bad.write_text("not really a pdf", encoding="utf-8")
+    bad = tmp_path / "doc.docx"
+    bad.write_text("not really a docx", encoding="utf-8")
     with pytest.raises(IngestionError):
         run_ingestion(
             IngestionRequest(source_path=str(bad), requested_destination_scope=DEST, run_id="chk-bad-ext"),
