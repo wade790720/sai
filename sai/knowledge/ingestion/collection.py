@@ -1,0 +1,546 @@
+"""Collection intake (INTAKE-COLLECTION-001): a folder, a zip or a multi-file
+drop becomes one collection.
+
+    upload (POST /v1/attachments with X-Sai-Collection; bytes only, never a
+    local path) -> content-addressed blobs + each file's relative path
+    -> inventory: every readable document staged through K-003A, unreadable
+       files with a reason code, images an HTML page references kept as its
+       figures, topics per folder, a triage proposal (Knowledge or Personal
+       Context)
+    -> the Owner confirms the split (Personal Context CANDIDATEs are written)
+    -> the Owner activates all, or one folder at a time (the runtime route).
+
+Nothing here activates, calls a model or reads an image. One folder (the
+first path segment under the collection root) is one independence group;
+top-level files share one group.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import os
+import posixpath
+import re
+import secrets
+import sys
+import tempfile
+import threading
+import unicodedata
+import zipfile
+from datetime import datetime
+from pathlib import Path
+from typing import Any, Callable, Optional
+from urllib.parse import unquote, urlsplit
+
+from sai.attachments.store import AttachmentStore
+from sai.knowledge.ingestion.models import IngestionRequest, IngestionSourceType
+from sai.knowledge.ingestion.pipeline import IngestionError, default_staging_root, run_ingestion
+from sai.knowledge.models import KnowledgeScope, KnowledgeScopeKind
+
+MB = 1024 * 1024
+FILE_BYTES = 20 * MB
+ZIP_BYTES = 300 * MB
+ZIP_EXPANDED_BYTES = 600 * MB
+MAX_FILES = 5000
+MAX_PATH_CHARS = 400
+MAX_DEPTH = 16
+
+DOC_TYPES = {
+    ".html": IngestionSourceType.HTML, ".htm": IngestionSourceType.HTML, ".pdf": IngestionSourceType.PDF,
+    ".md": IngestionSourceType.MARKDOWN, ".markdown": IngestionSourceType.MARKDOWN, ".txt": IngestionSourceType.TEXT,
+}
+IMAGE_EXT = frozenset({".jpg", ".jpeg", ".png", ".webp", ".gif"})
+ZIP_EXT = ".zip"
+
+OPEN, INVENTORIED, CONFIRMED = "OPEN", "INVENTORIED", "CONFIRMED"
+STAGED, UNREADABLE, FIGURE, IMAGE, UNSUPPORTED = "STAGED", "UNREADABLE", "FIGURE", "IMAGE", "UNSUPPORTED"
+KNOWLEDGE, PERSONAL = "knowledge", "personal"
+
+_ID = re.compile(r"col_[0-9a-f]{20}")
+_SKIP_NAMES = frozenset({".ds_store", "thumbs.db", "desktop.ini"})
+
+# Triage signals. Deterministic, shown to the Owner, who decides.
+_PLAN = re.compile(r"路線圖|執行計畫|計畫|計劃|roadmap|(?<![a-z])plans?(?![a-z])", re.I)
+_GOAL = re.compile(r"目標|願景|(?<![a-z])(goals?|okrs?)(?![a-z])", re.I)
+_METHOD = re.compile(r"萃取|拆解|心得|筆記|我的|(?<![a-z])(my|method|notes|breakdown)(?![a-z])", re.I)
+_STYLE = re.compile(r"風格|喜歡|參考|(?<![a-z])(style|mood|inspiration|reference|liked?)(?![a-z])", re.I)
+_EN_FIRST = re.compile(r"\b(I|I'm|I've|my|me|mine)\b")
+_EN_WORD = re.compile(r"[A-Za-z]+")
+
+
+class CollectionError(Exception):
+    def __init__(self, status: int, code: str, message: str) -> None:
+        super().__init__(message)
+        self.status, self.code, self.message = status, code, message
+
+    def payload(self) -> dict[str, Any]:
+        return {"ok": False, "error": self.code, "message": self.message}
+
+
+def _now() -> str:
+    return datetime.now().astimezone().isoformat(timespec="seconds")
+
+
+def clean_path(raw: str) -> str:
+    """A relative path inside a collection. Never touches the filesystem:
+    it is a label kept with the bytes, so anything path-like that could
+    escape (absolute, drive, '..') is refused rather than resolved."""
+    text = unicodedata.normalize("NFC", (raw or "").replace("\\", "/")).strip()
+    if any(unicodedata.category(ch)[0] == "C" for ch in text):
+        raise CollectionError(400, "invalid_path", "the path contains control characters")
+    parts = [p for p in text.split("/") if p not in ("", ".")]
+    if (not parts or text.startswith("/") or ":" in parts[0] or ".." in parts
+            or len(parts) > MAX_DEPTH or len(text) > MAX_PATH_CHARS):
+        raise CollectionError(400, "invalid_path", "not a relative path inside the collection")
+    return "/".join(p.strip() for p in parts)
+
+
+def _ext(path: str) -> str:
+    return posixpath.splitext(path)[1].lower()
+
+
+def _first_person(text: str) -> bool:
+    zh = text.count("我") - text.count("我們")
+    if zh >= 5 and 1000 * zh / max(len(text), 1) >= 8:
+        return True
+    words = len(_EN_WORD.findall(text))
+    hits = len(_EN_FIRST.findall(text))
+    # Prompt sheets ("I want you to act as...") sit near 3 %; a person's own notes run higher.
+    return hits >= 5 and hits / max(words, 1) >= 0.05
+
+
+def triage_document(path: str, text: str) -> tuple[str, Optional[str], list[str]]:
+    """(route, Personal Context category or None, signals)."""
+    name = path.lower()
+    signals: list[str] = []
+    category = None
+    if _PLAN.search(name):
+        signals.append("name_plan")
+        category = "PROJECT"
+    if _GOAL.search(name):
+        signals.append("name_goal")
+        category = category or "GOAL"
+    if _METHOD.search(name):
+        signals.append("name_method")
+        category = category or "PREFERENCE"
+    if _first_person(text):
+        signals.append("first_person")
+        category = category or "PREFERENCE"
+    return (PERSONAL if category else KNOWLEDGE), category, signals
+
+
+def triage_image(path: str, folder_has_documents: bool) -> tuple[bool, list[str]]:
+    """An image no HTML page references: a style or reference image of the
+    Owner's (Personal Context) only on a signal; otherwise it is not Knowledge."""
+    signals = []
+    if _STYLE.search(path):
+        signals.append("name_style")
+    if not folder_has_documents:
+        signals.append("images_without_text")
+    return bool(signals), signals
+
+
+def _folder(path: str) -> str:
+    return path.split("/", 1)[0] if "/" in path else ""
+
+
+def independence_key(collection_id: str, folder: str) -> str:
+    return f"collection:{collection_id}:{folder or '.'}"
+
+
+class CollectionService:
+    def __init__(self, *, persist: bool = False, root: Optional[Path] = None,
+                 staging_root: Optional[Path] = None) -> None:
+        if root is None:
+            if persist:
+                from sai.paths import get_data_dir
+
+                root = get_data_dir() / "collections"
+            else:
+                root = Path(tempfile.mkdtemp(prefix="sai-collections-"))
+        self.root = Path(root)
+        self._staging_root = staging_root
+        # The attachment store's temp + content-addressed finalize, in its own
+        # root: collection blobs are never swept by the chat-attachment lifecycle.
+        self.blobs = AttachmentStore(root=self.root)
+        self._lock = threading.RLock()
+
+    @property
+    def staging_root(self) -> Path:
+        return Path(self._staging_root) if self._staging_root else default_staging_root()
+
+    # -- state ----------------------------------------------------------------
+
+    def _state_path(self, collection_id: str) -> Path:
+        if not _ID.fullmatch(collection_id or ""):
+            raise CollectionError(404, "collection_not_found", "no such collection")
+        return self.root / "state" / f"{collection_id}.json"
+
+    def _load(self, collection_id: str, workspace_id: str) -> dict[str, Any]:
+        path = self._state_path(collection_id)
+        try:
+            state = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            state = None
+        # OQ-030: another workspace's collection answers like a missing one.
+        if not isinstance(state, dict) or state.get("workspace_id") != workspace_id:
+            raise CollectionError(404, "collection_not_found", "no such collection")
+        return state
+
+    def _save(self, state: dict[str, Any]) -> None:
+        path = self._state_path(state["id"])
+        path.parent.mkdir(parents=True, exist_ok=True)
+        tmp = path.with_suffix(f".{secrets.token_hex(4)}.tmp")
+        tmp.write_text(json.dumps(state, ensure_ascii=False), encoding="utf-8")
+        os.replace(tmp, path)
+
+    def create(self, workspace_id: str, name: str = "") -> dict[str, Any]:
+        state = {"id": f"col_{secrets.token_hex(10)}", "workspace_id": workspace_id,
+                 "name": str(name or "")[:120], "created_at": _now(), "status": OPEN,
+                 "files": {}, "items": [], "summary": None}
+        with self._lock:
+            self._save(state)
+        return self.view(state)
+
+    def get(self, collection_id: str, workspace_id: str) -> dict[str, Any]:
+        return self.view(self._load(collection_id, workspace_id))
+
+    @staticmethod
+    def view(state: dict[str, Any]) -> dict[str, Any]:
+        return {k: state[k] for k in ("id", "name", "created_at", "status", "summary", "items")} | {
+            "file_count": len(state["files"])}
+
+    # -- upload -----------------------------------------------------------------
+
+    def add_file(self, collection_id: str, workspace_id: str, raw_path: str,
+                 stream: Callable[[Callable[[bytes], None]], int]) -> dict[str, Any]:
+        """One uploaded file. A zip is expanded into the collection here."""
+        path = clean_path(raw_path)
+        with self._lock:
+            state = self._load(collection_id, workspace_id)
+            if state["status"] != OPEN:
+                raise CollectionError(409, "collection_closed", "this collection already has its inventory")
+            if len(state["files"]) >= MAX_FILES:
+                raise CollectionError(413, "collection_too_many_files", f"a collection holds at most {MAX_FILES} files")
+        ext = _ext(path)
+        if ext not in DOC_TYPES and ext not in IMAGE_EXT and ext != ZIP_EXT:
+            stream(lambda _chunk: None)  # read and drop: the inventory only needs the name
+            entry = {"sha": None, "size": 0, "reason": "type_unsupported"}
+            return self._record(collection_id, workspace_id, {path: entry})[path] | {"path": path}
+        limit = ZIP_BYTES if ext == ZIP_EXT else FILE_BYTES
+        sha, size = self._store(stream, limit)
+        if ext == ZIP_EXT:
+            entries = self._expand_zip(self.blobs.blob_path(sha), posixpath.dirname(path))
+            self._record(collection_id, workspace_id, entries)
+            return {"path": path, "archive": True, "files": len(entries)}
+        return self._record(collection_id, workspace_id, {path: {"sha": sha, "size": size}})[path] | {"path": path}
+
+    def _record(self, collection_id: str, workspace_id: str, entries: dict[str, dict[str, Any]]) -> dict[str, Any]:
+        with self._lock:
+            state = self._load(collection_id, workspace_id)
+            if state["status"] != OPEN:
+                raise CollectionError(409, "collection_closed", "this collection already has its inventory")
+            state["files"].update(entries)
+            if len(state["files"]) > MAX_FILES:
+                raise CollectionError(413, "collection_too_many_files", f"a collection holds at most {MAX_FILES} files")
+            self._save(state)
+        return entries
+
+    def _store(self, stream: Callable[[Callable[[bytes], None]], int], limit: int) -> tuple[str, int]:
+        temp, fh = self.blobs.open_temp()
+        hasher = hashlib.sha256()
+        seen = [0]
+
+        def sink(chunk: bytes) -> None:
+            seen[0] += len(chunk)
+            if seen[0] > limit:
+                raise CollectionError(413, "file_too_large", f"a file can be at most {limit // MB} MB")
+            fh.write(chunk)
+            hasher.update(chunk)
+
+        try:
+            try:
+                stream(sink)
+            finally:
+                fh.close()
+            if seen[0] <= 0:
+                raise CollectionError(400, "file_empty", "the file is empty")
+            sha = hasher.hexdigest()
+            self.blobs.finalize(temp, sha)
+            temp = None
+            return sha, seen[0]
+        finally:
+            self.blobs.discard_temp(temp)
+
+    def _expand_zip(self, blob: Path, base: str) -> dict[str, dict[str, Any]]:
+        try:
+            archive = zipfile.ZipFile(blob)
+        except (zipfile.BadZipFile, OSError):
+            raise CollectionError(400, "archive_invalid", "the zip file is damaged") from None
+        out: dict[str, dict[str, Any]] = {}
+        total = 0
+        with archive:
+            members = [m for m in archive.infolist() if not m.is_dir()]
+            if len(members) > MAX_FILES:
+                raise CollectionError(413, "collection_too_many_files", f"a collection holds at most {MAX_FILES} files")
+            for member in members:
+                name = member.filename
+                if not member.flag_bits & 0x800:  # no UTF-8 flag: zipfile decoded cp437
+                    try:
+                        name = name.encode("cp437").decode("utf-8")
+                    except (UnicodeEncodeError, UnicodeDecodeError):
+                        pass
+                if name.startswith("__MACOSX/") or posixpath.basename(name).lower() in _SKIP_NAMES:
+                    continue
+                try:
+                    path = clean_path(posixpath.join(base, name) if base else name)
+                except CollectionError:
+                    continue  # a member that would escape is not part of the collection
+                ext = _ext(path)
+                if ext not in DOC_TYPES and ext not in IMAGE_EXT:
+                    out[path] = {"sha": None, "size": member.file_size, "reason": "type_unsupported"}
+                    continue
+                if member.file_size > FILE_BYTES:
+                    out[path] = {"sha": None, "size": member.file_size, "reason": "file_too_large"}
+                    continue
+                total += member.file_size
+                if total > ZIP_EXPANDED_BYTES:
+                    raise CollectionError(413, "archive_too_large", "the zip expands to more than Sai accepts")
+
+                def stream(sink: Callable[[bytes], None], member: zipfile.ZipInfo = member) -> int:
+                    n = 0
+                    with archive.open(member) as fh:
+                        while chunk := fh.read(256 * 1024):
+                            n += len(chunk)
+                            sink(chunk)
+                    return n
+
+                try:
+                    sha, size = self._store(stream, FILE_BYTES)
+                    out[path] = {"sha": sha, "size": size}
+                except CollectionError as exc:
+                    out[path] = {"sha": None, "size": member.file_size, "reason": exc.code}
+                except (zipfile.BadZipFile, OSError, EOFError, RuntimeError):
+                    out[path] = {"sha": None, "size": member.file_size, "reason": "archive_member_unreadable"}
+        return out
+
+    # -- inventory ----------------------------------------------------------------
+
+    def inventory(self, collection_id: str, workspace_id: str) -> dict[str, Any]:
+        """Stage every readable document; report the rest. Runs once."""
+        from sai.connectors.web.extract import extract_page
+
+        with self._lock:
+            state = self._load(collection_id, workspace_id)
+            if state["status"] != OPEN:
+                return self.view(state)
+            if not state["files"]:
+                raise CollectionError(400, "collection_empty", "nothing was uploaded to this collection")
+            files = _strip_common_root(state["files"])
+
+            pages: dict[str, Any] = {}
+            figures: dict[str, list[str]] = {}
+            for path, entry in files.items():
+                if DOC_TYPES.get(_ext(path)) == IngestionSourceType.HTML and entry.get("sha"):
+                    try:
+                        html = self.blobs.blob_path(entry["sha"]).read_text(encoding="utf-8")
+                    except (OSError, UnicodeDecodeError):
+                        continue
+                    pages[path] = extract_page(html, document=True, max_chars=sys.maxsize)
+                    for img in pages[path].images:
+                        target = _resolve(path, img["src"])
+                        if target:
+                            figures.setdefault(target, []).append(path)
+            doc_folders = {_folder(p) for p in files if _ext(p) in DOC_TYPES}
+
+            items = []
+            scope = KnowledgeScope(kind=KnowledgeScopeKind.WORKSPACE, id=workspace_id)
+            for n, (path, entry) in enumerate(sorted(files.items())):
+                folder = _folder(path)
+                item: dict[str, Any] = {"path": path, "original_path": entry.get("original_path", path),
+                                        "folder": folder, "kind": _ext(path).lstrip(".") or "file"}
+                ext = _ext(path)
+                if entry.get("reason"):
+                    item.update(status=UNSUPPORTED if entry["reason"] == "type_unsupported" else UNREADABLE,
+                                reason=entry["reason"])
+                elif ext in IMAGE_EXT:
+                    if path in figures:
+                        item.update(status=FIGURE, figure_of=figures[path])
+                    else:
+                        personal, signals = triage_image(path, folder in doc_folders)
+                        if personal:
+                            item.update(status=IMAGE, route_proposed=PERSONAL, route=PERSONAL,
+                                        category="PREFERENCE", signals=signals)
+                        else:
+                            item.update(status=UNSUPPORTED, reason="image_not_knowledge")
+                else:
+                    item.update(self._stage(collection_id, n, path, folder, entry["sha"], scope,
+                                            pages.get(path), files))
+                items.append(item)
+
+            state.update(status=INVENTORIED, items=items, summary=_summary(items), inventoried_at=_now())
+            self._save(state)
+            return self.view(state)
+
+    def _stage(self, collection_id: str, n: int, path: str, folder: str, sha: str, scope: KnowledgeScope,
+               page: Any, files: dict[str, Any]) -> dict[str, Any]:
+        source_type = DOC_TYPES[_ext(path)]
+        stem = posixpath.splitext(posixpath.basename(path))[0]
+        title = (page.title if page is not None and page.title else stem)[:300]
+        figs = []
+        if page is not None:
+            for img in page.images:
+                target = _resolve(path, img["src"])
+                figs.append({"path": target, "src": img["src"], "alt": img["alt"],
+                             "present": bool(target and target in files)})
+        key = independence_key(collection_id, folder)
+        request = IngestionRequest(
+            source_path=str(self.blobs.blob_path(sha)),
+            requested_destination_scope=scope,
+            run_id=f"{collection_id}-{n:04d}",
+            source_type=source_type,
+            title=title,
+            uri=f"collection:{collection_id}/{path}",
+            metadata={"collection_id": collection_id, "collection_path": path, "collection_folder": folder,
+                      "independence_key": key, **({"figures": figs} if figs else {})},
+        )
+        try:
+            run = run_ingestion(request, staging_root=self.staging_root)
+        except IngestionError as exc:
+            return {"status": UNREADABLE, "reason": exc.code or "unreadable", "message": str(exc)[:300]}
+        text = Path(run.artifact_dir, "normalized.txt").read_text(encoding="utf-8")
+        route, category, signals = triage_document(path, text)
+        headings = [ln.lstrip("#").strip() for ln in text.splitlines() if ln.startswith("#")][:3]
+        return {"status": STAGED, "run_id": run.run_id, "title": title, "headings": headings,
+                "independence_key": key, "figures": len(figs), "route_proposed": route, "route": route,
+                "category": category, "signals": signals, "warnings": run.warnings}
+
+    # -- triage ---------------------------------------------------------------------
+
+    def confirm(self, collection_id: str, workspace_id: str, routes: dict[str, str],
+                personal_context: Any) -> dict[str, Any]:
+        """The Owner's split. Personal items become Personal Context CANDIDATEs
+        (never confirmed here); everything else stays Knowledge staging."""
+        with self._lock:
+            state = self._load(collection_id, workspace_id)
+            if state["status"] == OPEN:
+                raise CollectionError(409, "inventory_required", "build the inventory first")
+            if state["status"] == CONFIRMED:
+                raise CollectionError(409, "triage_confirmed", "the split was already confirmed")
+            for item in state["items"]:
+                want = routes.get(item["path"])
+                if want not in (KNOWLEDGE, PERSONAL) or item["status"] not in (STAGED, IMAGE):
+                    continue
+                item["route"] = want
+                if want == PERSONAL and not item.get("category"):
+                    item["category"] = "PREFERENCE"
+                if item["status"] == IMAGE and want == KNOWLEDGE:
+                    # An image has no text: it cannot be Knowledge.
+                    item.update(status=UNSUPPORTED, reason="image_not_knowledge", route=None)
+            for item in state["items"]:
+                if item.get("route") != PERSONAL:
+                    continue
+                if item["status"] == IMAGE:
+                    title = posixpath.basename(item["path"])
+                    content = f"風格參考圖（style reference image）：{item['path']}"
+                else:
+                    title = item.get("title") or posixpath.basename(item["path"])
+                    text = (self.staging_root / item["run_id"] / "normalized.txt").read_text(encoding="utf-8")
+                    content = f"{title}\n\n{text[:600].strip()}"
+                created = personal_context.create(
+                    category=item["category"], title=title[:200], content=content, origin="INFERRED",
+                    provenance="imported", workspace_id=workspace_id,
+                    metadata={"source": "collection_intake", "collection_id": collection_id,
+                              "collection_path": item["path"], "run_id": item.get("run_id"),
+                              "signals": item.get("signals", [])},
+                )
+                item["personal_context_id"] = created.id
+            state.update(status=CONFIRMED, summary=_summary(state["items"]), confirmed_at=_now())
+            self._save(state)
+            return self.view(state)
+
+    # -- activation -------------------------------------------------------------------
+
+    def activation_targets(self, collection_id: str, workspace_id: str, folder: Optional[str]) -> list[dict[str, Any]]:
+        state = self._load(collection_id, workspace_id)
+        if state["status"] != CONFIRMED:
+            raise CollectionError(409, "triage_not_confirmed", "confirm the Knowledge / Personal Context split first")
+        if folder is not None and folder not in {i["folder"] for i in state["items"]}:
+            raise CollectionError(400, "folder_not_found", "no such folder in this collection")
+        return [i for i in state["items"] if i["status"] == STAGED and i.get("route") == KNOWLEDGE
+                and not i.get("activated") and (folder is None or i["folder"] == folder)]
+
+    def mark_activated(self, collection_id: str, workspace_id: str, run_ids: list[str]) -> dict[str, Any]:
+        with self._lock:
+            state = self._load(collection_id, workspace_id)
+            done = set(run_ids)
+            for item in state["items"]:
+                if item.get("run_id") in done:
+                    item["activated"] = True
+            state["summary"] = _summary(state["items"])
+            self._save(state)
+            return self.view(state)
+
+
+def _resolve(html_path: str, src: str) -> Optional[str]:
+    """An <img src> as a path inside the collection, relative to the page."""
+    parts = urlsplit(src)
+    if parts.scheme or parts.netloc or not parts.path:
+        return None
+    joined = posixpath.normpath(posixpath.join(posixpath.dirname(html_path), unquote(parts.path)))
+    try:
+        return clean_path(joined)
+    except CollectionError:
+        return None
+
+
+def _strip_common_root(files: dict[str, Any]) -> dict[str, Any]:
+    """A dropped folder (or a zip of one) arrives as root/...: the collection
+    root is that folder, so the folders that matter are one level down."""
+    heads = {p.split("/", 1)[0] for p in files}
+    if len(heads) == 1 and all("/" in p for p in files):
+        return {p.split("/", 1)[1]: e | {"original_path": p} for p, e in files.items()}
+    return dict(files)
+
+
+def _summary(items: list[dict[str, Any]]) -> dict[str, Any]:
+    def count(rows: list[dict[str, Any]], key: str) -> dict[str, int]:
+        out: dict[str, int] = {}
+        for r in rows:
+            out[r[key]] = out.get(r[key], 0) + 1
+        return dict(sorted(out.items()))
+
+    folders = []
+    for name in sorted({i["folder"] for i in items}):
+        rows = [i for i in items if i["folder"] == name]
+        staged = [i for i in rows if i["status"] == STAGED]
+        topics = list(dict.fromkeys(
+            ([name] if name else [])
+            + [str(i.get("title") or "").split("｜")[0].strip() for i in staged][:6]
+            + [i["headings"][0] for i in staged if i.get("headings")][:6]
+        ))
+        topics = [t for t in topics if t][:10]
+        folders.append({
+            "name": name, "files": len(rows), "readable": len(staged),
+            "knowledge": sum(1 for i in staged if i.get("route") == KNOWLEDGE),
+            "activated": sum(1 for i in staged if i.get("activated")),
+            "unreadable": sum(1 for i in rows if i["status"] == UNREADABLE),
+            "figures": sum(1 for i in rows if i["status"] == FIGURE), "topics": topics,
+        })
+    problems = [i for i in items if i["status"] in (UNREADABLE, UNSUPPORTED)]
+    return {
+        "files": len(items),
+        "readable": sum(1 for i in items if i["status"] == STAGED),
+        "unreadable": count([i for i in items if i["status"] == UNREADABLE], "reason"),
+        "unsupported": count([i for i in items if i["status"] == UNSUPPORTED], "reason"),
+        "figures": sum(1 for i in items if i["status"] == FIGURE),
+        "personal": [i["path"] for i in items if i.get("route") == PERSONAL],
+        "problems": [{"path": i["path"], "reason": i["reason"]} for i in problems],
+        "activated": sum(1 for i in items if i.get("activated")),
+        "folders": folders,
+    }
+
+
+__all__ = ["CollectionError", "CollectionService", "clean_path", "independence_key", "triage_document",
+           "triage_image"]

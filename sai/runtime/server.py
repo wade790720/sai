@@ -382,7 +382,8 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
         self.send_header("Access-Control-Allow-Methods", "GET, POST, PUT, PATCH, DELETE, OPTIONS")
         # X-Sai-Filename: the upload's display name (RUNTIME-CHAT-003A). Being
         # a non-safelisted header, it also forces a CORS preflight.
-        self.send_header("Access-Control-Allow-Headers", "Content-Type, X-Sai-Filename, X-Sai-Capture-Token")
+        self.send_header("Access-Control-Allow-Headers",
+                         "Content-Type, X-Sai-Filename, X-Sai-Capture-Token, X-Sai-Collection, X-Sai-Path")
 
     def _capture_cors_ok(self, origin: str, capture_ok: bool) -> bool:
         """A preflight has no token: it may pass for the paired origin (or, for
@@ -765,6 +766,9 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
                              "message": "upload the raw file as application/octet-stream"})
             return
         core = get_core()
+        if self.headers.get("X-Sai-Collection"):
+            self._upload_collection_file(core)
+            return
         limits = core.attachments.limits
         try:
             filename = unquote(self.headers.get("X-Sai-Filename") or "", errors="strict")
@@ -806,6 +810,72 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
             self._json(exc.status, exc.payload())
             return
         self._json(201, {"ok": True, "attachment": core.attachments.receipt(rec)})
+
+    def _upload_collection_file(self, core: Any) -> None:
+        """INTAKE-COLLECTION-001: one file of a collection, through the same
+        bounded upload reader. X-Sai-Path is the file's path inside the
+        collection (percent-encoded UTF-8): a label kept with the bytes,
+        never a path Sai opens."""
+        from sai.knowledge.ingestion.collection import ZIP_BYTES, CollectionError
+
+        limits = core.attachments.limits
+        try:
+            rel = unquote(self.headers.get("X-Sai-Path") or self.headers.get("X-Sai-Filename") or "", errors="strict")
+        except UnicodeDecodeError:
+            rel = ""
+
+        def stream(sink):
+            n = http_input.stream_body(
+                self.rfile, self.headers, self.connection, max_bytes=ZIP_BYTES,
+                deadline_s=limits.upload_deadline_s * 5, required=True, sink=sink,
+            )
+            self._mark_body_consumed()
+            return n
+
+        try:
+            declared = http_input.declared_length(self.headers)
+            if declared is None or self.headers.get("Transfer-Encoding"):
+                stream(lambda _chunk: None)  # raises the precise 411/400, reads nothing
+            result = core.collections.add_file(self.headers.get("X-Sai-Collection", ""), core.workspace_id, rel, stream)
+        except http_input.BodyError as exc:
+            if exc.code == "body_too_large":
+                self._json(413, {"ok": False, "error": "file_too_large", "message": "the file is too large"})
+                return
+            self._reject_body(exc)
+            return
+        except CollectionError as exc:
+            self._json(exc.status, exc.payload())
+            return
+        self._json(201, {"ok": True, "collection_file": result})
+
+    def _collection_route(self, core: Any, method: str, path: str, data: dict[str, Any]) -> None:
+        """INTAKE-COLLECTION-001. Activation is the governance gate (LIVING-003):
+        only the explicit activate call activates, never an upload or the inventory."""
+        from sai.knowledge.ingestion.collection import CollectionError
+
+        parts = path[len("/v1/collections"):].strip("/").split("/")
+        try:
+            if method == "GET" and len(parts) == 1 and parts[0]:
+                self._json(200, {"ok": True, "collection": core.collections.get(parts[0], core.workspace_id)})
+            elif method != "POST":
+                self._json(404, {"ok": False, "error": "not_found"})
+            elif parts == [""]:
+                self._json(201, {"ok": True, "collection": core.collections.create(core.workspace_id, str(data.get("name") or ""))})
+            elif len(parts) == 2 and parts[1] == "inventory":
+                self._json(200, {"ok": True, "collection": core.collections.inventory(parts[0], core.workspace_id)})
+            elif len(parts) == 2 and parts[1] == "confirm":
+                routes = data.get("routes") if isinstance(data.get("routes"), dict) else {}
+                self._json(200, {"ok": True, "collection": core.collections.confirm(
+                    parts[0], core.workspace_id, {str(k): str(v) for k, v in routes.items()}, core.personal_context)})
+            elif len(parts) == 2 and parts[1] == "activate":
+                folder = data.get("folder")
+                targets = core.collections.activation_targets(parts[0], core.workspace_id,
+                                                              None if folder is None else str(folder))
+                self._json(200, {"ok": True, **_activate_collection(core, parts[0], targets)})
+            else:
+                self._json(404, {"ok": False, "error": "not_found"})
+        except CollectionError as exc:
+            self._json(exc.status, exc.payload())
 
     def _excerpt_write(self, code: int, fn: Any) -> None:
         """SAI-V4-PRODUCTION-M2: one error mapping for every highlight write."""
@@ -1186,6 +1256,10 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
             self._gdrive_route("GET", path, qs, {})
             return
         core = get_core()
+
+        if path.startswith("/v1/collections/"):
+            self._collection_route(core, "GET", path, {})
+            return
 
         if path.startswith("/v1/attachments/") and path.endswith("/preview"):
             self._attachment_preview(core, path[len("/v1/attachments/"):-len("/preview")])
@@ -1778,6 +1852,10 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
             self._gdrive_route("POST", path, {}, data)
             return
         core = get_core()
+
+        if path == "/v1/collections" or path.startswith("/v1/collections/"):
+            self._collection_route(core, "POST", path, data)
+            return
 
         if path == "/v1/sources/read":
             url = str(data.get("url") or "").strip()
@@ -2814,11 +2892,13 @@ def _grow_from_activated_bundle(core: Any, run_id: str, bundle: Any) -> dict[str
         segments = core.knowledge.get_segments_for_bundle(bundle.id, scope_id=scope_id)
         text = "\n\n".join(seg.text for seg in segments if getattr(seg, "text", "").strip())
         source = bundle.sources[0] if bundle.sources else None
-        envelope = dict((getattr(source, "metadata", None) or {}).get("source_envelope") or {})
+        metadata = getattr(source, "metadata", None) or {}
+        envelope = dict(metadata.get("source_envelope") or {})
         outcome = core.growth.from_activated_source(
             run_id=run_id,
             text=text,
-            source_ref=envelope.get("external_ref"),
+            # INTAKE-COLLECTION-001: every source of one collection folder carries the same key.
+            source_ref=metadata.get("independence_key") or envelope.get("external_ref"),
             title=getattr(source, "title", None),
             authority=(getattr(source, "metadata", None) or {}).get("transcript_authority"),
             source_origin=envelope.get("provider"),
@@ -2826,6 +2906,27 @@ def _grow_from_activated_bundle(core: Any, run_id: str, bundle: Any) -> dict[str
         return outcome.to_dict()
     except Exception as exc:  # noqa: BLE001 — activation already succeeded
         return {"ok": False, "ran": False, "error": f"{type(exc).__name__}: {exc}"}
+
+
+def _activate_collection(core: Any, collection_id: str, targets: list[dict[str, Any]]) -> dict[str, Any]:
+    """Activate the chosen staged runs of a collection, then grow from each,
+    as POST /v1/knowledge/{run_id}/activate does for one run."""
+    scope = KnowledgeScope(kind=KnowledgeScopeKind.WORKSPACE, id=core.workspace_id)
+    bundles, failed = [], []
+    for item in targets:
+        try:
+            bundles.append((item["run_id"], promote_bundle(item["run_id"], destination_scope=scope,
+                                                           workspace_root=core.knowledge.root)))
+        except WorkspaceKnowledgeError as exc:
+            failed.append({"path": item["path"], "error": str(exc)})
+    core.knowledge.reload()  # once, before growth reads the segments
+    grown = []
+    for run_id, bundle in bundles:
+        growth = _grow_from_activated_bundle(core, run_id, bundle)
+        grown.append({"run_id": run_id, "ok": bool(growth.get("ok")), "ran": bool(growth.get("ran")),
+                      "created": len(growth.get("created_ids") or [])})
+    collection = core.collections.mark_activated(collection_id, core.workspace_id, [r for r, _ in bundles])
+    return {"collection": collection, "activated": [r for r, _ in bundles], "failed": failed, "growth": grown}
 
 
 class _ExclusiveHTTPServer(ThreadingHTTPServer):
