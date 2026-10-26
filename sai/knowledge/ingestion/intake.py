@@ -34,7 +34,7 @@ PDF_NO_TEXT_LAYER = "pdf_no_text_layer"
 @dataclass
 class LoadedSource:
     text: str
-    images: list[str] = field(default_factory=list)
+    images: list[dict[str, str]] = field(default_factory=list)
     warnings: list[str] = field(default_factory=list)
 
 
@@ -65,9 +65,9 @@ def load_source_text(path: Path) -> str:
     try:
         text = path.read_text(encoding="utf-8")
     except UnicodeDecodeError as exc:
-        raise IngestionIntakeError(f"source is not UTF-8 text: {path}") from exc
+        raise IngestionIntakeError(f"source is not UTF-8 text: {path}", code="encoding_unsupported") from exc
     if not text.strip():
-        raise IngestionIntakeError(f"source is empty: {path}")
+        raise IngestionIntakeError(f"source is empty: {path}", code="source_empty")
     return text
 
 
@@ -78,7 +78,7 @@ def load_source(path: Path, source_type: IngestionSourceType) -> LoadedSource:
         # A local file is the whole document: no web-page size cap.
         page = extract_page(load_source_text(path), document=True, max_chars=sys.maxsize)
         if not page.text.strip():
-            raise IngestionIntakeError(f"source is empty: {path}")
+            raise IngestionIntakeError(f"source is empty: {path}", code="source_empty")
         return LoadedSource(page.text, images=page.images)
     if source_type == IngestionSourceType.PDF:
         return _load_pdf(path)

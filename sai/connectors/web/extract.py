@@ -10,9 +10,9 @@ and invites it to "summarise" the menu. This keeps the article:
   * records title / site / description / byline / date / language / canonical
     from <title> and <meta>, and nothing that was not actually there
 
-document=True (local HTML files for Knowledge intake) also keeps heading
+document=True (local HTML files for Knowledge intake) reads <template>, keeps heading
 levels ('#'..'######'), table rows as pipe rows, and images as
-'[圖：alt](src)', with the srcs listed on ExtractedPage.images.
+'[圖：alt](src)', each listed on ExtractedPage.images as {src, alt}.
 
 If the layout-skipping pass leaves almost nothing (an unclosed <nav> can
 swallow a page in a forgiving parser), a second pass keeps layout blocks and
@@ -55,7 +55,7 @@ class ExtractedPage:
     truncated: bool = False
     method: str = "html"
     warnings: list[str] = field(default_factory=list)
-    images: list[str] = field(default_factory=list)
+    images: list[dict[str, str]] = field(default_factory=list)
 
 
 class _Parser(HTMLParser):
@@ -63,7 +63,7 @@ class _Parser(HTMLParser):
         super().__init__(convert_charrefs=True)
         self.skip = skip
         self.document = document
-        self.images: list[str] = []
+        self.images: list[dict[str, str]] = []
         self.row: Optional[list[bool]] = None  # document mode: one flag per cell, True for <th>
         self.table_rows = 0
         self.skip_stack: list[str] = []
@@ -132,7 +132,7 @@ class _Parser(HTMLParser):
                 if src.startswith("data:"):  # never inline image bytes
                     src = ""
                 if src:
-                    self.images.append(src)
+                    self.images.append({"src": src, "alt": alt})
                 self.buf.append(f" [圖：{alt}]({src}) " if src else f" [圖：{alt}] ")
                 return
             if tag == "table":
@@ -234,10 +234,12 @@ def extract_page(
             max_chars,
         )
 
-    parser = _parse(html or "", _ALWAYS_SKIP | _LAYOUT_SKIP, document)
+    # A saved local page may keep its real content in <template> (detail views): inert markup, read as text.
+    always = _ALWAYS_SKIP - {"template"} if document else _ALWAYS_SKIP
+    parser = _parse(html or "", always | _LAYOUT_SKIP, document)
     method = "html"
     if sum(len(t) for t, _ in parser.blocks) < 200:
-        fallback = _parse(html or "", _ALWAYS_SKIP, document)
+        fallback = _parse(html or "", always, document)
         if sum(len(t) for t, _ in fallback.blocks) > sum(len(t) for t, _ in parser.blocks):
             fallback.title = fallback.title or parser.title
             parser, method = fallback, "html-fallback"

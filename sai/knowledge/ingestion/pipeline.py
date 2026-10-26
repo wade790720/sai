@@ -140,7 +140,7 @@ def run_ingestion(
         msg = f"normalized source is empty: {source_path}"
         run.status = IngestionRunStatus.FAILED
         run.errors.append(msg)
-        raise IngestionError(msg)
+        raise IngestionError(msg, code="source_empty")
 
     content_hash = content_sha256(normalized)
     run_id = _slug_run_id(content_hash, request.run_id)

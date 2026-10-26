@@ -54,7 +54,7 @@ def test_document_mode_keeps_structure_and_drops_chrome():
     assert "[圖：inline]" in text and "base64" not in text
     for gone in ("SCRIPT_TEXT", "color: red", "NAV_LINK", "FOOTER_TEXT"):
         assert gone not in text
-    assert page.images == ["img/banner.jpg", "../shared/chart.png"]
+    assert page.images == [{"src": "img/banner.jpg", "alt": "活動橫幅"}, {"src": "../shared/chart.png", "alt": "Sales chart"}]
 
 
 def test_web_mode_unchanged_by_document_option():
@@ -70,13 +70,13 @@ def test_html_source_is_staged_not_active(tmp_path: Path):
     assert run.status == IngestionRunStatus.STAGED
     assert run.staging_scope.kind == KnowledgeScopeKind.STAGING
     assert run.source.source_type.value == "HTML"
-    assert run.source.images == ["img/banner.jpg", "../shared/chart.png"]
+    assert [i["src"] for i in run.source.images] == ["img/banner.jpg", "../shared/chart.png"]
     art = Path(run.artifact_dir)
     normalized = (art / "normalized.txt").read_text(encoding="utf-8")
     assert "| Kettle | 120 |" in normalized and "SCRIPT_TEXT" not in normalized
     bundle = yaml.safe_load((art / "staged_bundle.yaml").read_text(encoding="utf-8"))
     assert bundle["scope"]["kind"] == "staging"
-    assert bundle["sources"][0]["metadata"]["images"] == ["img/banner.jpg", "../shared/chart.png"]
+    assert bundle["sources"][0]["metadata"]["images"] == run.source.images
     assert json.loads((art / "source.json").read_text(encoding="utf-8"))["images"] == run.source.images
 
 
@@ -108,3 +108,12 @@ def test_broken_pdf_reports_a_code(tmp_path: Path):
     with pytest.raises(IngestionError) as info:
         run_ingestion(_req(src, "broken-001"), staging_root=tmp_path / "staging")
     assert info.value.code == "pdf_invalid"
+
+
+def test_document_mode_reads_template_content_and_its_images():
+    html = ("<html><body><main><article><h3>Card</h3><template><h4>Detail</h4><ul><li>Step one</li></ul>"
+            '<img src="img/p0_01.jpg" alt="first step"></template></article></main></body></html>')
+    page = extract_page(html, document=True)
+    assert "- Step one" in page.text and "[圖：first step](img/p0_01.jpg)" in page.text
+    assert page.images == [{"src": "img/p0_01.jpg", "alt": "first step"}]
+    assert "Step one" not in extract_page(html).text
