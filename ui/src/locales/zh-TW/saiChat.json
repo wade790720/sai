@@ -59,7 +59,8 @@
     "highlights_one": "用了你 {{count}} 個重點",
     "highlights_other": "用了你 {{count}} 個重點",
     "skill_one": "用了技能：{{names}}",
-    "skill_other": "用了技能：{{names}}"
+    "skill_other": "用了技能：{{names}}",
+    "maybe": "也許有關"
   },
   "switch": {
     "line": "{{from}} {{reason}}，改用 {{to}}",

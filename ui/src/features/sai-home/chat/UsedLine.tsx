@@ -64,12 +64,25 @@ export function UsedLine({ message }: { message: StreamMessage }) {
   const skills = Array.isArray(message.metadata?.skills_used)
     ? (message.metadata.skills_used as { skill_id?: string; name?: string }[]).filter((s) => s?.skill_id && s.name)
     : []
-  if (!highlights.length && !notes.length && !reads.length && !skills.length && !message.run_id) return null
+  const discovery = Array.isArray(message.metadata?.discovery)
+    ? (message.metadata.discovery as { source_id?: string; title?: string; domain?: string }[])
+    : []
+  if (!highlights.length && !notes.length && !reads.length && !skills.length && !message.run_id && !discovery.length) return null
   const toggle = (which: 'highlights' | 'notes' | 'web' | 'skills') => setOpen((v) => (v === which ? null : which))
 
   return (
     <div className="sn-chat-used">
       {relate && <RelatedBlock raw={message.metadata?.relate} runId={message.run_id} />}
+      {discovery.length > 0 && (
+        <div className="sn-chat-used-row" data-testid="discovery">
+          <span>{t('used.maybe')}</span>
+          <ul>
+            {discovery.map((item) => (
+              <li key={item.source_id}>{item.title}{item.domain ? ` · ${item.domain}` : ''}</li>
+            ))}
+          </ul>
+        </div>
+      )}
       {/* Amber and first: the person's own highlights are the most prominent thing (plan §1). */}
       {highlights.length > 0 && (
         <div className="sn-chat-used-row">

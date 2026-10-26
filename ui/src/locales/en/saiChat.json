@@ -59,7 +59,8 @@
     "highlights_one": "Used {{count}} of your highlights",
     "highlights_other": "Used {{count}} of your highlights",
     "skill_one": "Used skill: {{names}}",
-    "skill_other": "Used skills: {{names}}"
+    "skill_other": "Used skills: {{names}}",
+    "maybe": "Maybe related"
   },
   "switch": {
     "line": "{{from}}: {{reason}}. Switched to {{to}}",

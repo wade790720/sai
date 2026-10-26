@@ -1,0 +1,125 @@
+"""TRIGGERED-DISCOVERY-001. At most two cross-domain hints.
+
+A PERSONAL question that lands clearly in one domain can point at another
+domain's source when they share a concept key or an alias. No model call and
+no write.
+"""
+
+from __future__ import annotations
+
+from typing import Any
+
+from sai.knowledge.concept_key import concept_key
+from sai.runtime.question_type import PERSONAL, classify_question
+
+MAX_HINTS = 2
+
+
+def hints(question_type: str, hits: list[dict[str, Any]], catalog: list[dict[str, Any]]) -> list[dict[str, str]]:
+    """The top two sources outside the winning domain that share a concept key."""
+    if question_type != PERSONAL:
+        return []
+    counts: dict[str, int] = {}
+    for hit in hits:
+        domain = str(hit.get("domain") or "")
+        if domain:
+            counts[domain] = counts.get(domain, 0) + 1
+    if not counts:
+        return []
+    ranked = sorted(counts, key=lambda name: (-counts[name], name))
+    winner = ranked[0]
+    if len(ranked) > 1 and counts[ranked[1]] >= counts[winner]:
+        return []
+    winner_keys: set[str] = set()
+    for hit in hits:
+        if str(hit.get("domain") or "") == winner:
+            winner_keys.update(str(key) for key in (hit.get("keys") or []) if key)
+    if not winner_keys:
+        return []
+    scored: list[tuple[int, float, dict[str, Any], str]] = []
+    for row in catalog:
+        if str(row.get("domain") or "") == winner:
+            continue
+        shared = winner_keys.intersection(str(key) for key in (row.get("keys") or []) if key)
+        if not shared:
+            continue
+        scored.append((len(shared), float(row.get("score") or 0), row, sorted(shared)[0]))
+    scored.sort(key=lambda item: (-item[0], -item[1], str(item[2].get("source_id") or "")))
+    found: list[dict[str, str]] = []
+    for _count, _score, row, key in scored[:MAX_HINTS]:
+        sid = str(row.get("source_id") or "")
+        if not sid:
+            continue
+        found.append({
+            "source_id": sid,
+            "title": str(row.get("title") or sid),
+            "domain": str(row.get("domain") or ""),
+            "shared": key,
+        })
+    return found
+
+
+def _keys_by_source(core: Any) -> dict[str, set[str]]:
+    knowledge = getattr(core, "knowledge", None)
+    if knowledge is None or not hasattr(knowledge, "list_bundles"):
+        return {}
+    found: dict[str, set[str]] = {}
+    for bundle in knowledge.list_bundles(scope_id=getattr(core, "workspace_id", None)):
+        for concept in getattr(bundle, "concepts", []) or []:
+            if str(getattr(concept, "status", "") or "") == "MERGED":
+                continue
+            if (getattr(concept, "metadata", None) or {}).get("merged_into"):
+                continue
+            keys = {concept_key(str(getattr(concept, "canonical_name", "") or ""))}
+            for alias in getattr(concept, "aliases", []) or []:
+                keys.add(concept_key(str(alias)))
+            keys.discard("")
+            for ref in getattr(concept, "source_refs", []) or []:
+                found.setdefault(str(ref), set()).update(keys)
+    return found
+
+
+def collect(core: Any, question: str, basis: list[dict[str, Any]]) -> list[dict[str, str]]:
+    """Hints for one turn. Does not call a model and does not write."""
+    library = getattr(core, "library", None)
+    if library is None:
+        return []
+    question_type = classify_question(question or "")
+    if question_type != PERSONAL:
+        return []
+    keys = _keys_by_source(core)
+    shelves = {
+        str(item.get("id") or ""): item
+        for item in library.list_sources()
+        if item.get("id")
+    }
+    hits: list[dict[str, Any]] = []
+    for item in basis or []:
+        sid = str(item.get("source_id") or "")
+        shelf = shelves.get(sid)
+        if shelf is None:
+            continue
+        hits.append({
+            "source_id": sid,
+            "domain": shelf.get("domain") or "",
+            "keys": keys.get(sid, set()),
+        })
+    catalog = [
+        {
+            "source_id": sid,
+            "title": shelf.get("title") or sid,
+            "domain": shelf.get("domain") or "",
+            "keys": keys.get(sid, set()),
+            "score": 0,
+        }
+        for sid, shelf in shelves.items()
+    ]
+    return hints(question_type, hits, catalog)
+
+
+def safe_collect(core: Any, question: str, basis: list[dict[str, Any]]) -> list[dict[str, str]]:
+    """collect, or nothing when the shelves cannot be read. Never raises."""
+    try:
+        return collect(core, question, basis or [])
+    except Exception:  # noqa: BLE001 — a hint must not fail the turn
+        return []

@@ -1913,6 +1913,11 @@ class SaiCore:
             )
 
         status_label = "degraded" if degraded else "ok"
+        from sai.runtime.discovery import safe_collect
+
+        _discovery = safe_collect(
+            self, request.input or "", list(getattr(run, "knowledge_basis", None) or []),
+        )
         return SaiResponse(
             run_id=run.run_id,
             text=text,
@@ -1948,6 +1953,8 @@ class SaiCore:
                     # RUNTIME-ANSWER-THEN-RELATE-001: the "related to you" layer, kept apart
                     # from `citations` (those are the model's own [S#] in the answer).
                     **({"relate": relate} if relate else {}),
+                    # TRIGGERED-DISCOVERY-001: at most two cross-domain hints. No model call.
+                    **({"discovery": _discovery} if _discovery else {}),
                     # MODEL-CHAIN-001: {provider, from, to, reason} for each model switch this turn.
                     **({"model_switches": run.metadata["model_switches"]} if run.metadata.get("model_switches") else {}),
                 }
@@ -2406,6 +2413,7 @@ class SaiCore:
                     # RUNTIME-CHAT-003B: the attachment read receipt, kept on reload.
                     "attachment_reads": list(response.metadata.get("attachment_reads") or []),
                     **({"relate": response.metadata["relate"]} if response.metadata.get("relate") else {}),
+                    **({"discovery": response.metadata["discovery"]} if response.metadata.get("discovery") else {}),
                     **({"model_switches": response.metadata["model_switches"]} if response.metadata.get("model_switches") else {}),
                     # LIVING-004B: the research summary (states and refs, no page text).
                     **({"research": response.metadata["research"]} if response.metadata.get("research") else {}),
@@ -2502,6 +2510,7 @@ class SaiCore:
             "read_sources": list(md.get("read_sources") or []),
             "attachment_reads": list(md.get("attachment_reads") or []),
             **({"relate": md["relate"]} if md.get("relate") else {}),
+            **({"discovery": md["discovery"]} if md.get("discovery") else {}),
             **({"model_switches": md["model_switches"]} if md.get("model_switches") else {}),
             **({"research": md["research"]} if md.get("research") else {}),
             "turn": turns.turn_view(user, assistant, job, replayed=True, job_reused=reused,

@@ -378,8 +378,8 @@
       "note": "K-003A intake/staging VERIFIED; MVP-003 explicit promote_bundle() activation VERIFIED; semantic extraction (K-003B: Claims/Concepts from segments) still NOT_IMPLEMENTED"
     },
     "triggered-discovery": {
-      "status": "planned",
-      "note": "Batch 4 — NOT started"
+      "status": "partial",
+      "note": "TRIGGERED-DISCOVERY-001：PERSONAL 題強命中一個領域時，最多兩條跨領域「也許有關」（共享概念鍵或別名，不呼叫模型、不寫入）。"
     },
     "epistemic-engine": {
       "status": "planned",
