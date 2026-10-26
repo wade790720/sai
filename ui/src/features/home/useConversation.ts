@@ -12,6 +12,7 @@ import {
   RuntimeHttpError,
   type CognitionJobStatus,
   type ConversationThread,
+  type RuntimeSelectedContext,
   type SearchStatus,
   modeKey,
 } from '../../lib/runtimeApi'
@@ -61,6 +62,7 @@ const chatOpts = (sent: PendingSend) => ({
   client_turn_id: sent.key,
   research_mode: sent.research || undefined,
   search_consent: sent.search ?? undefined,
+  selected_context: sent.selectedContext ?? undefined,
 })
 
 /** Same id, same payload: the runtime can only replay the saved answer and
@@ -83,6 +85,7 @@ export function useConversation() {
   const [threadTitle, setThreadTitle] = useState('')
   const [threads, setThreads] = useState<ConversationThread[]>([])
   const [input, setInput] = useState('')
+  const carried = useRef<RuntimeSelectedContext | null>(null)
   const [reasoning, setReasoning] = useState(false)
   const [phase, setPhase] = useState(-1)
   const [error, setError] = useState<string | null>(null)
@@ -224,7 +227,7 @@ export function useConversation() {
         : !researchArmed && prev?.search && prev.text === text && prev.threadId === threadId
           ? prev.search
           : null
-    const sent = pendingSend(lastSend.current, { text, threadId, attachmentIds, consent, research, search })
+    const sent = pendingSend(lastSend.current, { text, threadId, attachmentIds, consent, research, search, selectedContext: carried.current })
     lastSend.current = sent
     setResearchKey(sent.key)
     // LIVING-004B.1: consumed by this send — the switch shows OFF at once, and a
@@ -273,6 +276,7 @@ export function useConversation() {
       // REFERENCED), so they leave the composer.
       attachments.markSent()
       lastSend.current = null
+      carried.current = null
       // The answer is saved but its background job is not: one same-id call
       // lets the runtime add just the job (it cannot answer or save twice).
       if (result.turn?.reconciliation_needed && result.turn.assistant_message_id) finishPostTurn(sent)
@@ -435,7 +439,13 @@ export function useConversation() {
 
   // No server call: the thread is created by the first message, so pressing
   // "new" repeatedly cannot litter the history with empty conversations.
+  const askAbout = useCallback((ctx: RuntimeSelectedContext, draft: string) => {
+    carried.current = ctx
+    setInput(draft)
+  }, [])
+
   const startNewThread = useCallback(() => {
+    carried.current = null
     setError(null)
     // The null -> null case: the blank conversation being abandoned and the
     // blank conversation being created are indistinguishable by thread id,
@@ -512,6 +522,7 @@ export function useConversation() {
     attachments,
     research: { armed: researchArmed, setArmed: setResearchArmed, activeKey: researchKey, searchChoice, setSearchChoice, searchStatus },
     submit,
+    askAbout,
     reconcile,
     openThread,
     startNewThread,

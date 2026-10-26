@@ -8,8 +8,10 @@ import { useHighlights } from '../highlight/HighlightStore'
 import { KnowledgeInspector, UNFILED } from './KnowledgeInspector'
 import { MapLayer } from './MapLayer'
 import { buildKnowledgeIndex, HIGHLIGHT_LIMIT, isEmptyKnowledge, movePlan, UNIVERSE_LIMIT, type KnowledgeIndex } from './model'
+import { LibraryView } from './library/LibraryView'
 import { CAP, conceptsShown, domainsShown, MORE_DOMAINS, moreId, sceneConcept, trunc, sceneDomain, sceneUniverse, withHighlights, type GNode, type Scene } from './scenes'
 import './knowledge.css'
+import './library/library.css'
 
 type Level = { kind: 'universe' } | { kind: 'domain' | 'concept'; id: string }
 interface View { x: number; y: number; k: number }
@@ -24,16 +26,22 @@ const INSPECTOR_W = 340
  * Entered from the orbit by the continuous zoom: every domain starts at the
  * point the orbit's Knowledge part was, then glides to its place (prototype notes §7).
  */
-export function KnowledgeView({ coreState, morphFrom, onHome, onCrumbs }: {
+export function KnowledgeView({ coreState, morphFrom, onHome, onCrumbs, onAskSource }: {
   coreState: SaiCoreState
   /** Screen point of the orbit's Knowledge part; null for a deep link. */
   morphFrom: { x: number; y: number } | null
   onHome: () => void
   onCrumbs: (crumbs: Crumb[]) => void
+  /** 「問這份」: the open conversation carries this source on its next send. */
+  onAskSource?: (source: { id: string; title: string; summary: string }) => void
 }) {
   const { t } = useTranslation('saiKnowledge')
   const { t: tShell } = useTranslation('saiShell')
   const { items: highlights, inspect, inspecting, reloadConcepts } = useHighlights()
+  const [pane, setPane] = useState<'map' | 'library'>('map')
+  const libraryDrawer = useRef(false)
+  const [libraryEscape, setLibraryEscape] = useState(0)
+  const onLibraryDrawer = useCallback((open: boolean) => { libraryDrawer.current = open }, [])
   const [data, setData] = useState<{ universe: PersonalUniverseView | null; graph: PersonalWorldGraph | null; failed: boolean } | null>(null)
   const [size, setSize] = useState({ w: window.innerWidth, h: window.innerHeight })
   const [level, setLevel] = useState<Level>({ kind: 'universe' })
@@ -167,13 +175,18 @@ export function KnowledgeView({ coreState, morphFrom, onHome, onCrumbs }: {
       const el = document.activeElement
       // A focused dropdown (components/Listbox Select) keeps Escape for itself, as the native <select> did.
       if (e.key !== 'Escape' || inspecting || el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement || el?.getAttribute('role') === 'combobox') return
+      if (pane === 'library') {
+        if (libraryDrawer.current) setLibraryEscape((n) => n + 1)
+        else setPane('map')
+        return
+      }
       if (move) setMove(null)
       else if (selected) setSelected(null)
       else goUp()
     }
     window.addEventListener('keydown', onKey, true)
     return () => window.removeEventListener('keydown', onKey, true)
-  }, [selected, goUp, inspecting, move])
+  }, [selected, goUp, inspecting, move, pane])
 
   // Continuous zoom: before the first paint, put each domain on the orbit's Knowledge point (small);
   // after the paint, let it glide into place. setTimeout, not rAF: rAF is throttled in background windows.
@@ -264,6 +277,12 @@ export function KnowledgeView({ coreState, morphFrom, onHome, onCrumbs }: {
 
   return (
     <div className={`sn-k-root ${morphFrom ? 'via-morph' : ''}`} onClick={() => { if (!suppressClick.current) setSelected(null) }}>
+      <div className="sn-k-tabs" role="tablist" aria-label={tShell('library.panes')} onClick={(event) => event.stopPropagation()}>
+        <button type="button" role="tab" aria-selected={pane === 'map'} data-testid="k-pane-map" onClick={() => setPane('map')}>{tShell('library.paneMap')}</button>
+        <button type="button" role="tab" aria-selected={pane === 'library'} data-testid="k-pane-library" onClick={() => setPane('library')}>{tShell('library.paneLibrary')}</button>
+      </div>
+      {pane === 'library' && <LibraryView closeToken={libraryEscape} onDrawer={onLibraryDrawer} onAsk={onAskSource} />}
+      <div className="sn-k-map" hidden={pane !== 'map'}>
       <div ref={vpRef} className="k2-viewport" tabIndex={-1} aria-label={t('label')} onPointerDown={onPointerDown} style={{ backgroundPosition: `${cx}px ${cy}px`, backgroundSize: `${40 * view.k}px ${40 * view.k}px` }}>
         <div className="k2-world" style={{ transform: `translate(${cx}px, ${cy}px) scale(${view.k})` }}>
           {data && !failed && <MapLayer scene={scene} sceneKey={key} dir={dir} focusId={hover?.id ?? null} selected={selected} lod={view.k >= 0.5 ? 1 : 0} onNode={onNode} onHover={setHover} t={t} />}
@@ -335,6 +354,7 @@ export function KnowledgeView({ coreState, morphFrom, onHome, onCrumbs }: {
           <button type="button" disabled={move.busy} onClick={() => setMove(null)}>{t('move.cancel')}</button>
         </div>
       )}
+      </div>
     </div>
   )
 }

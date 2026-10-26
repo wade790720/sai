@@ -189,6 +189,8 @@ export type PendingSend = {
   research?: boolean
   /** LIVING-004C: the per-run web-search grant chosen for this send, if any. */
   search?: { granted: true; provider: string; egress_host: string; max_searches: number } | null
+  /** The source the library asked this send to carry. Cleared once the send is saved. */
+  selectedContext?: { type: string; id: string; label: string; summary?: string } | null
 }
 
 /** The same send again keeps its id; anything the person changed is a new send. */
@@ -203,6 +205,7 @@ export function pendingSend(
     [...prev.attachmentIds].sort().join() === [...next.attachmentIds].sort().join() &&
     JSON.stringify(prev.consent ?? null) === JSON.stringify(next.consent ?? null) &&
     Boolean(prev.research) === Boolean(next.research) &&
-    JSON.stringify(prev.search ?? null) === JSON.stringify(next.search ?? null)
+    JSON.stringify(prev.search ?? null) === JSON.stringify(next.search ?? null) &&
+    JSON.stringify(prev.selectedContext ?? null) === JSON.stringify(next.selectedContext ?? null)
   return { ...next, key: same ? prev.key : crypto.randomUUID() }
 }

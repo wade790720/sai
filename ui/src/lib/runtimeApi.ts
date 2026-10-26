@@ -17,6 +17,7 @@ import {
 
 import { filenameHeader, type AttachmentReceipt, type EgressRoute } from '../features/home/attachments/model'
 import type { Collection, Route } from '../features/sai-home/collection/model'
+import type { LibraryPage, LibrarySource, LibraryTree } from '../features/sai-home/knowledge/library/model'
 export type { AttachmentReceipt, EgressRoute } from '../features/home/attachments/model'
 
 const DEFAULT_BASE = 'http://127.0.0.1:8787'
@@ -305,6 +306,31 @@ export const runtimeConfirmCollection = (id: string, routes: Record<string, Rout
 /** Activation is the Owner's step (LIVING-003): all Knowledge files, or one folder. */
 export async function runtimeActivateCollection(id: string, folder?: string): Promise<{ collection: Collection; activated: string[] }> {
   return fetchJson(`/v1/collections/${encodeURIComponent(id)}/activate`, { method: 'POST', body: JSON.stringify(folder === undefined ? {} : { folder }) })
+}
+
+/** KNOWLEDGE-LIBRARY-002: this Workspace's shelves. Domain, then topic, then the source. */
+export async function runtimeLibrary(): Promise<LibraryTree> {
+  const body = await fetchJson<{ domains: LibraryTree['domains'] }>('/v1/library')
+  return { domains: body.domains }
+}
+
+export async function runtimeLibrarySources(query: { domain?: string; topic?: string; q?: string } = {}): Promise<LibrarySource[]> {
+  const params = new URLSearchParams()
+  if (query.domain) params.set('domain', query.domain)
+  if (query.topic) params.set('topic', query.topic)
+  if (query.q) params.set('q', query.q)
+  const qs = params.toString()
+  const body = await fetchJson<{ sources: LibrarySource[] }>(`/v1/library/sources${qs ? `?${qs}` : ''}`)
+  return body.sources
+}
+
+export async function runtimeLibrarySource(id: string): Promise<LibraryPage> {
+  const body = await fetchJson<{ source: LibraryPage }>(`/v1/library/sources/${encodeURIComponent(id)}`)
+  return body.source
+}
+
+export async function runtimeLibraryShelf(id: string, shelf: { domain: string; topic: string }): Promise<void> {
+  await fetchJson(`/v1/library/sources/${encodeURIComponent(id)}/shelf`, { method: 'POST', body: JSON.stringify(shelf) })
 }
 
 export async function runtimeAttachment(id: string): Promise<AttachmentReceipt> {

@@ -1,0 +1,134 @@
+/**
+ * Library catalog (KNOWLEDGE-LIBRARY-002). Pure: the runtime stays in runtimeApi.
+ *
+ * A shelf is domain, then topic, then the source. A topic label may contain
+ * slashes (`a/b/c` is one topic). The catalog the person sees is those two levels.
+ */
+
+export interface LibraryTopic {
+  topic: string
+  count: number
+}
+
+export interface LibraryDomain {
+  domain: string
+  count: number
+  topics: LibraryTopic[]
+}
+
+export interface LibraryTree {
+  domains: LibraryDomain[]
+}
+
+export interface LibrarySource {
+  id: string
+  title: string
+  source_kind: string | null
+  imported_at: string | null
+  active: boolean
+  citation_count: number
+  domain: string
+  topic: string
+}
+
+export interface LibraryGrown {
+  id: string
+  title: string
+  kind: string
+  status: string
+}
+
+export interface LibraryFigure {
+  src: string | null
+  path: string | null
+}
+
+export interface LibraryPage {
+  id: string
+  title: string
+  source_kind: string | null
+  summary: string
+  original: { uri: string | null; location: 'WEB' | 'LOCAL_FILE' | null }
+  concepts: LibraryGrown[]
+  candidates: LibraryGrown[]
+  citation_count: number
+  figures: LibraryFigure[]
+  domain: string | null
+  topic: string | null
+  by: string | null
+  active: boolean
+  imported_at: string | null
+}
+
+export interface ShelfChoice {
+  domain: string
+  topic: string
+}
+
+/** The shelf Sai uses when a source has no domain placement. The label is data, not a translation. */
+export const UNCLASSIFIED = '未分類'
+
+/** The catalog is two levels. A slash inside a topic stays inside that one row. */
+export function catalogLevels(tree: LibraryTree): { domain: string; topic: string }[] {
+  const rows: { domain: string; topic: string }[] = []
+  for (const domain of tree.domains) {
+    for (const topic of domain.topics) rows.push({ domain: domain.domain, topic: topic.topic })
+  }
+  return rows
+}
+
+/** Domain, then topic, then the source. Null when that shelf is not in the tree. */
+export function stepsToSource(tree: LibraryTree, source: { domain: string; topic: string; id: string }): string[] | null {
+  const domain = tree.domains.find((item) => item.domain === source.domain)
+  const topic = domain?.topics.find((item) => item.topic === source.topic)
+  if (!domain || !topic) return null
+  return [domain.domain, topic.topic, source.id]
+}
+
+export function toggleCollapsed(closed: ReadonlySet<string>, domain: string): Set<string> {
+  const next = new Set(closed)
+  if (next.has(domain)) next.delete(domain)
+  else next.add(domain)
+  return next
+}
+
+export function shelfDomains(tree: LibraryTree): string[] {
+  return tree.domains.map((domain) => domain.domain)
+}
+
+export function shelfTopics(tree: LibraryTree, domain: string): string[] {
+  const found = tree.domains.find((item) => item.domain === domain)
+  return found ? found.topics.map((topic) => topic.topic) : []
+}
+
+/** A move needs both labels, and it has to be a different shelf. */
+export function shelfMove(
+  current: { domain: string | null; topic: string | null },
+  next: { domain: string; topic: string },
+): ShelfChoice | null {
+  const domain = next.domain.trim()
+  const topic = next.topic.trim()
+  if (!domain || !topic) return null
+  if (domain === (current.domain ?? '') && topic === (current.topic ?? '')) return null
+  return { domain, topic }
+}
+
+/** The other sources on this source's shelf. */
+export function sameTopicOthers(
+  sources: readonly LibrarySource[],
+  page: { id: string; domain: string | null; topic: string | null },
+): LibrarySource[] {
+  if (!page.domain || !page.topic) return []
+  return sources.filter((source) => source.id !== page.id && source.domain === page.domain && source.topic === page.topic)
+}
+
+export function searchQuery(raw: string): string {
+  return raw.trim()
+}
+
+/** The calendar day of an ISO timestamp, or nothing when it is not one. */
+export function importedDay(iso: string | null): string {
+  if (!iso) return ''
+  const day = iso.slice(0, 10)
+  return /^\d{4}-\d{2}-\d{2}$/.test(day) ? day : ''
+}

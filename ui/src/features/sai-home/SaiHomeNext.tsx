@@ -263,7 +263,21 @@ function HomeNextPage() {
               <DailyIsland onProfile={() => onMode('profile')} />
             </>
           )}
-          {mode === 'knowledge' && <KnowledgeView coreState={coreState} morphFrom={morphFrom} onHome={goHome} onCrumbs={setKnowledgeCrumbs} />}
+          {mode === 'knowledge' && (
+            <KnowledgeView
+              coreState={coreState}
+              morphFrom={morphFrom}
+              onHome={goHome}
+              onCrumbs={setKnowledgeCrumbs}
+              onAskSource={(source) => {
+                conv.askAbout(
+                  { type: 'source', id: source.id, label: source.title, summary: source.summary },
+                  t('library.askDraft', { title: source.title }),
+                )
+                setMode('chat')
+              }}
+            />
+          )}
           {mode === 'chat' && <ChatView conv={conv} onComposerFocusChange={setFocused} />}
           {mode === 'profile' && <ProfileView onGrowth={() => onMode('growth')} />}
           {mode === 'growth' && <GrowthView section={growthSection} onOpenSkills={() => openSkills()} onGrowSkill={(pattern) => openSkills({ grow: pattern })} />}

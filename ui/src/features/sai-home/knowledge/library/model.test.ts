@@ -1,0 +1,80 @@
+import { describe, expect, it } from 'vitest'
+import {
+  catalogLevels,
+  importedDay,
+  sameTopicOthers,
+  searchQuery,
+  shelfMove,
+  shelfTopics,
+  stepsToSource,
+  toggleCollapsed,
+  UNCLASSIFIED,
+  type LibrarySource,
+  type LibraryTree,
+} from './model'
+
+const tree: LibraryTree = {
+  domains: [
+    {
+      domain: UNCLASSIFIED,
+      count: 3,
+      topics: [
+        { topic: 'a/b/c', count: 1 },
+        { topic: 'Books', count: 1 },
+        { topic: 'Course', count: 1 },
+      ],
+    },
+  ],
+}
+
+const source = (id: string, domain: string, topic: string): LibrarySource => ({
+  id, title: id, source_kind: 'ARTICLE', imported_at: '2026-10-26T08:00:00Z',
+  active: false, citation_count: 0, domain, topic,
+})
+
+describe('library catalog', () => {
+  it('is two levels, and a slash stays inside the topic', () => {
+    expect(catalogLevels(tree)).toEqual([
+      { domain: UNCLASSIFIED, topic: 'a/b/c' },
+      { domain: UNCLASSIFIED, topic: 'Books' },
+      { domain: UNCLASSIFIED, topic: 'Course' },
+    ])
+    expect(shelfTopics(tree, UNCLASSIFIED)).toEqual(['a/b/c', 'Books', 'Course'])
+  })
+
+  it('reaches a source in three steps: domain, topic, source', () => {
+    expect(stepsToSource(tree, { domain: UNCLASSIFIED, topic: 'a/b/c', id: 'source.ingest.1' })).toEqual([
+      UNCLASSIFIED, 'a/b/c', 'source.ingest.1',
+    ])
+    expect(stepsToSource(tree, { domain: 'missing', topic: 'Course', id: 'x' })).toBeNull()
+  })
+
+  it('collapses a domain and opens it again', () => {
+    const once = toggleCollapsed(new Set(), UNCLASSIFIED)
+    expect(once.has(UNCLASSIFIED)).toBe(true)
+    expect(toggleCollapsed(once, UNCLASSIFIED).has(UNCLASSIFIED)).toBe(false)
+  })
+
+  it('moves only to a different shelf with both labels', () => {
+    const here = { domain: UNCLASSIFIED, topic: 'Course' }
+    expect(shelfMove(here, { domain: UNCLASSIFIED, topic: 'Books' })).toEqual({ domain: UNCLASSIFIED, topic: 'Books' })
+    expect(shelfMove(here, { domain: '  ', topic: 'Books' })).toBeNull()
+    expect(shelfMove(here, { domain: UNCLASSIFIED, topic: 'Course' })).toBeNull()
+  })
+
+  it('lists the other sources on the same topic', () => {
+    const rows = [
+      source('a', UNCLASSIFIED, 'Course'),
+      source('b', UNCLASSIFIED, 'Course'),
+      source('c', UNCLASSIFIED, 'Books'),
+    ]
+    expect(sameTopicOthers(rows, { id: 'a', domain: UNCLASSIFIED, topic: 'Course' }).map((row) => row.id)).toEqual(['b'])
+  })
+
+  it('trims a search and reads an import day', () => {
+    expect(searchQuery('  pricing  ')).toBe('pricing')
+    expect(importedDay('2026-10-26T16:36:37+08:00')).toBe('2026-10-26')
+    expect(importedDay(null)).toBe('')
+    expect(importedDay('yesterday')).toBe('')
+  })
+})
