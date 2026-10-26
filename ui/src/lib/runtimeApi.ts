@@ -329,6 +329,19 @@ export async function runtimeLibrarySource(id: string): Promise<LibraryPage> {
   return body.source
 }
 
+export interface EssenceResult {
+  ok: boolean
+  logic: string
+  stances: { source_id: string; position: string }[]
+  dropped: number
+  used: string[]
+  error?: string | null
+}
+
+export async function runtimeEssence(body: { source_ids?: string[]; topic?: string; question?: string }): Promise<EssenceResult> {
+  return fetchJson<EssenceResult>('/v1/essence', { method: 'POST', body: JSON.stringify(body) })
+}
+
 export async function runtimeLibraryAlias(id: string, alias: string): Promise<{ id: string; alias: string; source_id: string }> {
   const body = await fetchJson<{ alias: { id: string; alias: string; source_id: string } }>(
     `/v1/library/sources/${encodeURIComponent(id)}/aliases`,

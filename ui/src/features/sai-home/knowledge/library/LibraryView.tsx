@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 import type { TFunction } from 'i18next'
 import { Select } from '../../../../components/Listbox'
 import {
+  runtimeEssence,
   runtimeLibrary,
   runtimeLibraryAlias,
   runtimeLibraryShelf,
@@ -55,6 +56,8 @@ export function LibraryView({ closeToken, onDrawer, onAsk }: {
   const [moveTopic, setMoveTopic] = useState('')
   const [moving, setMoving] = useState(false)
   const [moveError, setMoveError] = useState(false)
+  const [essence, setEssence] = useState<{ logic: string; stances: { source_id: string; position: string }[] } | null>(null)
+  const [essenceError, setEssenceError] = useState(false)
 
   const refresh = useCallback(() => setRevision((n) => n + 1), [])
   useEffect(() => { onDrawer(pageId !== null) }, [pageId, onDrawer])
@@ -112,6 +115,18 @@ export function LibraryView({ closeToken, onDrawer, onAsk }: {
     setMoveDomain(name)
     const topics = tree ? shelfTopics(tree, name) : []
     setMoveTopic((prev) => (topics.includes(prev) ? prev : topics[0] ?? ''))
+  }
+
+  const runEssence = async (body: { source_ids?: string[]; topic?: string }) => {
+    setEssence(null)
+    setEssenceError(false)
+    try {
+      const result = await runtimeEssence(body)
+      if (!result.ok || !result.logic) { setEssenceError(true); return }
+      setEssence({ logic: result.logic, stances: result.stances })
+    } catch {
+      setEssenceError(true)
+    }
   }
 
   const move = async () => {
@@ -201,6 +216,24 @@ export function LibraryView({ closeToken, onDrawer, onAsk }: {
 
       <section className="sn-lib-list" aria-label={t('library.sources')}>
         <h2>{t('library.sources')}</h2>
+        {topic && (
+          <button type="button" data-testid="lib-essence-topic" onClick={() => void runEssence({ topic })}>
+            {t('library.essence')}
+          </button>
+        )}
+        {essence && (
+          <section className="sn-lib-sec" data-testid="lib-essence">
+            <span>{t('library.logic')}</span>
+            <p>{essence.logic}</p>
+            <span>{t('library.stances')}</span>
+            <ul>
+              {essence.stances.map((stance) => (
+                <li key={stance.source_id}><strong>{stance.source_id}</strong> {stance.position}</li>
+              ))}
+            </ul>
+          </section>
+        )}
+        {essenceError && <p className="sn-lib-err">{t('library.essenceFailed')}</p>}
         <input
           className="sn-lib-search"
           data-testid="lib-search"
@@ -325,6 +358,9 @@ export function LibraryView({ closeToken, onDrawer, onAsk }: {
               <div className="sn-lib-actions">
                 <button type="button" data-testid="lib-move" disabled={!choice || moving} onClick={() => void move()}>
                   {t('library.moveAction')}
+                </button>
+                <button type="button" data-testid="lib-essence-source" onClick={() => void runEssence({ source_ids: [page.id] })}>
+                  {t('library.essence')}
                 </button>
                 <button
                   type="button"

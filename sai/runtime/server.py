@@ -2459,6 +2459,14 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
             self._json(200, {"ok": True, "candidate": record})
             return
 
+        if path == "/v1/essence":
+            from sai.runtime.essence import respond
+
+            result = respond(core, data or {})
+            status = 400 if result.get("error") == "target_required" else 200
+            self._json(status, result)
+            return
+
         if path == "/v1/knowledge/merge":
             keep = str(data.get("keep") or "").strip()
             drop = data.get("drop")
