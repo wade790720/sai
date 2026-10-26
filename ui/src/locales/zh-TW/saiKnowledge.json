@@ -88,14 +88,16 @@
     "hidden": "地圖上沒有畫出",
     "core": "你的知識的中心。周圍每個領域，都是你反覆回來的一個主題。",
     "shown": "地圖上顯示的",
-    "renameFailed": "改名失敗。請確認 Sai 正在執行，然後再試一次。"
+    "renameFailed": "改名失敗。請確認 Sai 正在執行，然後再試一次。",
+    "mergeFailed": "合併失敗。請確認 Sai 正在執行，然後再試一次。"
   },
   "actions": {
     "open": "打開",
     "close": "關閉",
     "focus": "打開領域",
     "rename": "改名",
-    "moveTo": "移到領域…"
+    "moveTo": "移到領域…",
+    "mergeInto": "合併到…"
   },
   "hint": "點一下打開 · 滾輪縮放 · 拖曳平移 · Esc 回上一層",
   "error": {

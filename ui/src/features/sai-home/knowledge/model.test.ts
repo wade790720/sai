@@ -48,6 +48,20 @@ describe('buildKnowledgeIndex', () => {
     expect(ix.totals).toMatchObject({ concepts: 3, confirmed: 1, domains: 1 })
   })
 
+  it('drops a concept after it is merged into another', () => {
+    const ix = build({
+      universe: {
+        candidates: [
+          concept('keep', { title: '定價' }),
+          concept('drop', { title: '定价', metadata: { merged_into: 'keep' } }),
+        ],
+      },
+      graph: graph([], []),
+    })
+    expect([...ix.concept.keys()]).toEqual(['keep'])
+    expect(ix.totals.concepts).toBe(1)
+  })
+
   it('excludes REJECTED candidates, rejected placements and growth-event records', () => {
     const ix = build({
       universe: {

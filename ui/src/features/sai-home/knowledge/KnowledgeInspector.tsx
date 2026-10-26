@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react'
 import type { TFunction } from 'i18next'
-import { runtimeRenameDomain, runtimeReviseCandidate, type Excerpt } from '../../../lib/runtimeApi'
+import { runtimeKnowledgeMerge, runtimeRenameDomain, runtimeReviseCandidate, type Excerpt } from '../../../lib/runtimeApi'
 import { Select } from '../../../components/Listbox'
 import { moveTargets, TYPE_ORDER, type Counts, type KnowledgeIndex } from './model'
 import { COLORS, conceptsShown, domainsShown, MORE_DOMAINS, relatedConcepts, trunc, TYPE_COLOR } from './scenes'
@@ -95,6 +95,11 @@ export function KnowledgeInspector({ id, ix, here, t, onClose, onReveal, onOpen,
       <Select key="move" className="i-move" value="" label={t('actions.moveTo')} onChange={(v) => { if (v) onMove(id, v) }}
         options={[{ value: '', label: t('actions.moveTo') }, ...targets.map((d) => ({ value: d.id, label: d.label }))]} />,
     )
+    const mergeTargets = [...ix.concept.values()].filter((c) => c.id !== id)
+    if (mergeTargets.length) actions.push(
+      <MergeInto key="merge" keep={id} t={t} onChanged={onChanged}
+        options={mergeTargets.map((c) => ({ value: c.id, label: c.label }))} />,
+    )
     yours = ix.highlightsOf.get(id) ?? []
   } else if (ix.claim.has(id)) {
     const c = ix.claim.get(id)!
@@ -173,6 +178,33 @@ export function KnowledgeInspector({ id, ix, here, t, onClose, onReveal, onOpen,
       )}
       {actions.length > 0 && <div className="i-actions">{actions}</div>}
     </div>
+  )
+}
+
+/** Explicit merge. The list is the suggestion; nothing merges until a person picks one. */
+function MergeInto({ keep, options, t, onChanged }: {
+  keep: string
+  options: { value: string; label: string }[]
+  t: TFunction
+  onChanged: () => void
+}) {
+  const [failed, setFailed] = useState(false)
+  return (
+    <>
+      <Select
+        className="i-move"
+        value=""
+        label={t('actions.mergeInto')}
+        testId="k-merge"
+        onChange={(v) => {
+          if (!v) return
+          setFailed(false)
+          void runtimeKnowledgeMerge(keep, [v]).then(() => onChanged()).catch(() => setFailed(true))
+        }}
+        options={[{ value: '', label: t('actions.mergeInto') }, ...options]}
+      />
+      {failed && <p className="i-hint i-err">{t('insp.mergeFailed')}</p>}
+    </>
   )
 }
 

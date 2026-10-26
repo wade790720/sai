@@ -2422,6 +2422,42 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
             self._json(200, {"ok": True, "candidate": record})
             return
 
+        if path == "/v1/knowledge/merge":
+            keep = str(data.get("keep") or "").strip()
+            drop = data.get("drop")
+            if (
+                not keep
+                or not isinstance(drop, list)
+                or not drop
+                or not all(isinstance(item, str) and item.strip() for item in drop)
+            ):
+                self._json(400, {"ok": False, "error": "keep_and_drop_required"})
+                return
+            drop_ids = [item.strip() for item in drop]
+            try:
+                if core.growth.candidates.get(keep) is not None:
+                    result = core.growth.candidates.merge(
+                        keep,
+                        drop_ids,
+                        placements=core.domain_placements,
+                        workspace_id=core.workspace_id,
+                    )
+                else:
+                    result = core.knowledge.merge_concepts(
+                        scope_id=core.workspace_id,
+                        keep=keep,
+                        drop=drop_ids,
+                        placements=core.domain_placements,
+                    )
+            except KeyError:
+                self._json(404, {"ok": False, "error": "not_found"})
+                return
+            except (ValueError, WorkspaceKnowledgeError) as exc:
+                self._json(400, {"ok": False, "error": str(exc)})
+                return
+            self._json(200, {"ok": True, **result})
+            return
+
         if path in ("/v1/knowledge/import", "/knowledge/import"):
             # RUNTIME-CHAT-003A: an HTTP client can no longer name a file on
             # this machine for Sai to read. Files arrive as uploads

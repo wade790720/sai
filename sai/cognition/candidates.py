@@ -44,6 +44,7 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator, model_valida
 
 from sai.cognition.universe import UniverseRef
 from sai.errors import PersistenceError
+from sai.knowledge.concept_key import concept_key
 from sai.jsonl_store import append_jsonl_line, read_jsonl_safe
 from sai.models.secrets import scrub_secrets
 from sai.paths import get_sai_root
@@ -191,6 +192,31 @@ def claim_text_key(text: Any) -> str:
     """What makes two wordings the same claim: case, width, spacing and
     punctuation do not; any other change is material."""
     return re.sub(r"[\W_]+", "", unicodedata.normalize("NFKC", str(text or "")).casefold())
+
+
+def _citation_count(candidate: KnowledgeCandidate) -> int:
+    raw = (candidate.metadata or {}).get("citation_count")
+    if isinstance(raw, int) and not isinstance(raw, bool):
+        return raw
+    return len(candidate.source_refs)
+
+
+def _copy_placements(placements: Any, workspace_id: str, keep_id: str, drop_id: str) -> list[str]:
+    """Copy each live placement of drop onto keep. The old row stays."""
+    copied: list[str] = []
+    rows = placements.for_knowledge(workspace_id=workspace_id, knowledge_ref=drop_id)
+    for row in rows:
+        if getattr(row, "lifecycle", "") == REJECTED_STATUS:
+            continue
+        placed = placements.attach(
+            workspace_id=workspace_id,
+            knowledge_ref=keep_id,
+            domain_ref=row.domain_ref,
+            by="merge",
+            reason=f"merged from {drop_id}",
+        )
+        copied.append(placed.id)
+    return copied
 
 
 def _check_claim(candidate: "KnowledgeCandidate") -> None:
@@ -352,22 +378,147 @@ class KnowledgeCandidateStore:
                 same = self._find_same_run_candidate(candidate)
                 if same is not None:
                     return same
-            if self._persist:
-                try:
-                    line = json.dumps(candidate.to_safe_dict(), ensure_ascii=False, default=str)
-                    append_jsonl_line(self._file(), line)
-                except Exception as exc:  # noqa: BLE001
-                    raise PersistenceError(
-                        subsystem="knowledge_candidate_store",
-                        operation="append",
-                        path_category="cognition_candidates",
-                        cause=exc,
-                    ) from exc
-            with self._lock:
-                if candidate.id not in self._by_id:
-                    self._order.append(candidate.id)
-                self._by_id[candidate.id] = candidate
+            # A brand-new concept whose wording is the same concept as one
+            # already stored reinforces that row. A rewrite of an id that is
+            # already here (status, revision) is not a new concept.
+            if candidate.id not in self._by_id:
+                hit = self._synonym_hit(candidate)
+                if hit is not None:
+                    candidate = self._reinforced(hit, candidate)
+            self._write_row(candidate)
         return candidate
+
+    def _write_row(self, candidate: KnowledgeCandidate) -> None:
+        if self._persist:
+            try:
+                line = json.dumps(candidate.to_safe_dict(), ensure_ascii=False, default=str)
+                append_jsonl_line(self._file(), line)
+            except Exception as exc:  # noqa: BLE001
+                raise PersistenceError(
+                    subsystem="knowledge_candidate_store",
+                    operation="append",
+                    path_category="cognition_candidates",
+                    cause=exc,
+                ) from exc
+        with self._lock:
+            if candidate.id not in self._by_id:
+                self._order.append(candidate.id)
+            self._by_id[candidate.id] = candidate
+
+    def _synonym_hit(self, candidate: KnowledgeCandidate) -> Optional[KnowledgeCandidate]:
+        """An existing concept with the same key, in the same universe."""
+        if candidate.kind is not CandidateKind.CONCEPT:
+            return None
+        key = concept_key(candidate.title)
+        if not key:
+            return None
+        with self._lock:
+            for other in self._by_id.values():
+                if other.id == candidate.id or other.kind is not CandidateKind.CONCEPT:
+                    continue
+                if other.status == REJECTED_STATUS or (other.metadata or {}).get("merged_into"):
+                    continue
+                if not other.owner.matches(candidate.owner):
+                    continue
+                names = [other.title, *((other.payload or {}).get("aliases") or [])]
+                if not any(concept_key(name) == key for name in names):
+                    continue
+                # The same wording on another run stays its own candidate.
+                # Same-run retries are already one row (see _find_same_run_candidate).
+                # A different wording of the same key is what gets reinforced.
+                if claim_text_key(other.title) == claim_text_key(candidate.title):
+                    continue
+                return other
+        return None
+
+    def _reinforced(self, keep: KnowledgeCandidate, incoming: KnowledgeCandidate) -> KnowledgeCandidate:
+        """Fold a new wording into the concept that already carries this key."""
+        refs = list(dict.fromkeys([*keep.source_refs, *incoming.source_refs]))
+        payload = dict(keep.payload or {})
+        aliases = [str(a) for a in (payload.get("aliases") or []) if str(a).strip()]
+        extra = ((incoming.payload or {}).get("aliases") or [])
+        for name in [*extra, incoming.title]:
+            text = str(name or "").strip()
+            if text and text != keep.title and text not in aliases:
+                aliases.append(text)
+        payload["aliases"] = aliases
+        meta = dict(keep.metadata or {})
+        meta["synonym_hits"] = int(meta.get("synonym_hits") or 0) + 1
+        meta["synonym_key"] = concept_key(keep.title)
+        return keep.model_copy(update={"source_refs": refs, "payload": payload, "metadata": meta})
+
+    def merge(
+        self,
+        keep_id: str,
+        drop_ids: list[str],
+        *,
+        placements: Any = None,
+        workspace_id: str = "",
+    ) -> dict[str, Any]:
+        """Explicit merge of concepts that already split. Not automatic.
+
+        Drop's aliases, source refs and citation count fold into keep. A new
+        row on the dropped id points later lookups at keep. Placements are
+        copied onto keep when a placement store is passed.
+        """
+        if not keep_id or not drop_ids:
+            raise ValueError("keep and drop are required")
+        if keep_id in drop_ids:
+            raise ValueError("a concept cannot merge into itself")
+        with self._write:
+            keep = self.get(keep_id)
+            if keep is None or (keep.metadata or {}).get("merged_into"):
+                raise KeyError(keep_id)
+            if keep.kind is not CandidateKind.CONCEPT:
+                raise ValueError("only concepts merge")
+            refs = list(keep.source_refs)
+            payload = dict(keep.payload or {})
+            aliases = [str(a) for a in (payload.get("aliases") or []) if str(a).strip()]
+            citations = _citation_count(keep)
+            copied: list[str] = []
+            for drop_id in drop_ids:
+                drop = self.get(drop_id)
+                if drop is None or (drop.metadata or {}).get("merged_into"):
+                    raise KeyError(drop_id)
+                if drop.kind is not CandidateKind.CONCEPT or not drop.owner.matches(keep.owner):
+                    raise ValueError("drop is not a concept in the same universe")
+                citations += _citation_count(drop)
+                refs = list(dict.fromkeys([*refs, *drop.source_refs]))
+                extra = ((drop.payload or {}).get("aliases") or [])
+                for name in [*extra, drop.title]:
+                    text = str(name or "").strip()
+                    if text and text != keep.title and text not in aliases:
+                        aliases.append(text)
+                meta = dict(drop.metadata or {})
+                meta["merged_into"] = keep_id
+                self._write_row(drop.model_copy(update={"metadata": meta}))
+                if placements is not None:
+                    copied.extend(_copy_placements(placements, workspace_id or keep.owner.workspace_id, keep_id, drop_id))
+            payload["aliases"] = aliases
+            keep_meta = dict(keep.metadata or {})
+            keep_meta["citation_count"] = citations
+            updated = keep.model_copy(update={"source_refs": refs, "payload": payload, "metadata": keep_meta})
+            self._write_row(updated)
+        return {
+            "keep": keep_id,
+            "drop": list(drop_ids),
+            "citation_count": citations,
+            "aliases": aliases,
+            "source_refs": refs,
+            "placement_ids": copied,
+        }
+
+    def resolve(self, candidate_id: str) -> Optional[KnowledgeCandidate]:
+        """Follow merged_into. A dropped id answers as the concept it was merged into."""
+        seen: set[str] = set()
+        current = self.get(candidate_id)
+        while current is not None:
+            nxt = str((current.metadata or {}).get("merged_into") or "")
+            if not nxt or nxt in seen:
+                return current
+            seen.add(current.id)
+            current = self.get(nxt)
+        return None
 
     def _find_same_run_candidate(self, candidate: KnowledgeCandidate) -> Optional[KnowledgeCandidate]:
         key = claim_text_key(candidate.title)

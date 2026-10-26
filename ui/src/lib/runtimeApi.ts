@@ -956,6 +956,16 @@ export async function runtimeConfirmCandidate(id: string, expectedRevision?: num
 
 /** KNOWLEDGE-GOV-001 Edit Before Confirm: reword an undecided candidate. Not a
  *  confirmation; the candidate stays proposed until the person confirms it. */
+export async function runtimeKnowledgeMerge(
+  keep: string,
+  drop: string[],
+): Promise<{ keep: string; drop: string[]; citation_count: number }> {
+  return fetchJson(`/v1/knowledge/merge`, {
+    method: 'POST',
+    body: JSON.stringify({ keep, drop }),
+  })
+}
+
 export async function runtimeReviseCandidate(
   id: string,
   fields: Record<string, string>,

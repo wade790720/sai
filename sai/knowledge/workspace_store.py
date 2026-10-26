@@ -18,8 +18,10 @@ format, no database.
 
 from __future__ import annotations
 
+import json
+from datetime import datetime, timezone
 from pathlib import Path
-from typing import Optional, Union
+from typing import Any, Optional, Union
 
 import yaml
 
@@ -31,9 +33,10 @@ from sai.knowledge.loader import (
     load_knowledge_bundle,
     parse_knowledge_dict,
 )
-from sai.knowledge.models import KnowledgeBundle, KnowledgeScope, KnowledgeScopeKind, Source
+from sai.knowledge.concept_key import concept_key
+from sai.knowledge.models import Concept, KnowledgeBundle, KnowledgeScope, KnowledgeScopeKind, Source
 from sai.paths import get_sai_root
-from sai.jsonl_store import read_jsonl_safe
+from sai.jsonl_store import append_jsonl_line, read_jsonl_safe
 
 PathLike = Union[str, Path]
 
@@ -240,6 +243,9 @@ class WorkspaceKnowledgeStore:
         # bundle silently overwrite/merge with a same-id bundle from another
         # scope. Canonical key is (scope_id, bundle_id) everywhere internally.
         self._bundles: dict[tuple[str, str], KnowledgeBundle] = {}
+        self._paths: dict[tuple[str, str], Path] = {}
+        self._redirect: dict[tuple[str, str], str] = {}
+        self._merge_rows: list[dict[str, Any]] = []
         # Segment/source identity (source_id, segment object_id) also repeats
         # across scopes AND across bundles within one scope (K-003A restarts
         # segment numbering per ingestion run) — keyed by (scope_id, source_id)
@@ -256,6 +262,9 @@ class WorkspaceKnowledgeStore:
             self._load_existing()
 
     def _load_existing(self) -> None:
+        self._paths = {}
+        self._redirect = {}
+        self._merge_rows = []
         if not self._root.exists():
             return
         scanned = 0
@@ -277,6 +286,7 @@ class WorkspaceKnowledgeStore:
                     skipped += 1
                     continue
                 self._bundles[(scope_id, bundle.id)] = bundle
+                self._paths[(scope_id, bundle.id)] = bundle_path
                 loaded += 1
 
                 seg_path = _segments_path_for(bundle_path)
@@ -293,7 +303,22 @@ class WorkspaceKnowledgeStore:
         for segs in self._segments_by_key.values():
             segs.sort(key=lambda s: s.ordinal)
 
+        self._read_merges()
         self._load_stats = {"files_scanned": scanned, "bundles_loaded": loaded, "skipped_files": skipped}
+
+    def _read_merges(self) -> None:
+        if not self._root.exists():
+            return
+        for scope_dir in sorted(p for p in self._root.iterdir() if p.is_dir()):
+            rows, _stats = read_jsonl_safe(scope_dir / "merges.jsonl")
+            for row in rows:
+                if not isinstance(row, dict):
+                    continue
+                self._merge_rows.append(row)
+                keep = str(row.get("keep") or "")
+                for drop_id in row.get("drop") or []:
+                    if keep and drop_id:
+                        self._redirect[(scope_dir.name, str(drop_id))] = keep
 
     @property
     def root(self) -> Path:
@@ -359,3 +384,177 @@ class WorkspaceKnowledgeStore:
             "sources": sum(len(b.sources) for b in self._bundles.values()),
             **self._load_stats,
         }
+
+    def resolve_id(self, scope_id: str, object_id: str) -> str:
+        """Follow the merge log. A dropped id answers as the concept it joined."""
+        seen: set[str] = set()
+        current = object_id
+        while current not in seen:
+            seen.add(current)
+            nxt = self._redirect.get((scope_id, current))
+            if not nxt:
+                return current
+            current = nxt
+        return current
+
+    def get_concept(self, concept_id: str, *, scope_id: str) -> Optional[Concept]:
+        target = self.resolve_id(scope_id, concept_id)
+        for (sid, _bid), bundle in self._bundles.items():
+            if sid != scope_id:
+                continue
+            for concept in bundle.concepts:
+                if concept.id == target and not (concept.metadata or {}).get("merged_into"):
+                    return concept
+        return None
+
+    def suggest_merges(self, *, scope_id: str) -> list[dict[str, Any]]:
+        """Concepts that already share a key. A suggestion only — nothing is merged."""
+        groups: dict[str, list[str]] = {}
+        for concept in self._live_concepts(scope_id):
+            key = concept_key(concept.canonical_name)
+            if key:
+                groups.setdefault(key, []).append(concept.id)
+        return [{"key": key, "ids": ids} for key, ids in groups.items() if len(ids) > 1]
+
+    def merge_concepts(
+        self,
+        *,
+        scope_id: str,
+        keep: str,
+        drop: list[str],
+        placements: Any = None,
+    ) -> dict[str, Any]:
+        """Fold drop into keep. Placements, source refs, claim refs and aliases move
+        onto keep. The merge log is append-only. Drop stays on disk, marked merged,
+        and later lookups follow the log to keep."""
+        if not keep or not drop:
+            raise WorkspaceKnowledgeError("keep and drop are required")
+        if keep in drop:
+            raise WorkspaceKnowledgeError("a concept cannot merge into itself")
+        keep_id = self.resolve_id(scope_id, keep)
+        located = self._locate(scope_id, keep_id)
+        if located is None:
+            raise WorkspaceKnowledgeError(f"concept not found: {keep}")
+        keep_bundle, keep_index, keep_concept = located
+        if (keep_concept.metadata or {}).get("merged_into"):
+            raise WorkspaceKnowledgeError(f"concept not found: {keep}")
+
+        aliases = list(keep_concept.aliases)
+        refs = list(keep_concept.source_refs)
+        claims = list(keep_concept.claim_refs)
+        domains = list(keep_concept.domains)
+        citations = _concept_citations(keep_concept)
+        copied: list[str] = []
+        touched: dict[str, KnowledgeBundle] = {keep_bundle.id: keep_bundle}
+
+        for drop_id in drop:
+            if self._redirect.get((scope_id, drop_id)):
+                raise WorkspaceKnowledgeError(f"already merged: {drop_id}")
+            found = self._locate(scope_id, drop_id)
+            if found is None:
+                raise WorkspaceKnowledgeError(f"concept not found: {drop_id}")
+            bundle, index, concept = found
+            citations += _concept_citations(concept)
+            refs = list(dict.fromkeys([*refs, *concept.source_refs]))
+            claims = list(dict.fromkeys([*claims, *concept.claim_refs]))
+            domains = list(dict.fromkeys([*domains, *concept.domains]))
+            for name in [*concept.aliases, concept.canonical_name]:
+                if name and name != keep_concept.canonical_name and name not in aliases:
+                    aliases.append(name)
+            meta = dict(concept.metadata or {})
+            meta["merged_into"] = keep_id
+            bundle.concepts[index] = concept.model_copy(update={"metadata": meta, "status": "MERGED"})
+            touched[bundle.id] = bundle
+            self._redirect[(scope_id, drop_id)] = keep_id
+            if placements is not None:
+                copied.extend(_copy_concept_placements(placements, scope_id, keep_id, drop_id))
+
+        keep_meta = dict(keep_concept.metadata or {})
+        keep_meta["citation_count"] = citations
+        keep_bundle.concepts[keep_index] = keep_concept.model_copy(update={
+            "aliases": aliases,
+            "source_refs": refs,
+            "claim_refs": claims,
+            "domains": domains,
+            "metadata": keep_meta,
+        })
+        for bundle in touched.values():
+            self._write_bundle(scope_id, bundle)
+
+        row = {
+            "at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+            "scope_id": scope_id,
+            "keep": keep_id,
+            "drop": list(drop),
+            "aliases": aliases,
+            "source_refs": refs,
+            "citation_count": citations,
+            "placement_ids": copied,
+        }
+        self._merge_rows.append(row)
+        if self._persist:
+            path = self._root / scope_id / "merges.jsonl"
+            path.parent.mkdir(parents=True, exist_ok=True)
+            append_jsonl_line(path, json.dumps(row, ensure_ascii=False))
+        return {
+            "keep": keep_id,
+            "drop": list(drop),
+            "citation_count": citations,
+            "aliases": aliases,
+            "source_refs": refs,
+            "placement_ids": copied,
+        }
+
+    def _live_concepts(self, scope_id: str) -> list[Concept]:
+        out: list[Concept] = []
+        for (sid, _bid), bundle in self._bundles.items():
+            if sid != scope_id:
+                continue
+            for concept in bundle.concepts:
+                if (concept.metadata or {}).get("merged_into"):
+                    continue
+                if self._redirect.get((scope_id, concept.id)):
+                    continue
+                out.append(concept)
+        return out
+
+    def _locate(self, scope_id: str, concept_id: str) -> Optional[tuple[KnowledgeBundle, int, Concept]]:
+        for (sid, _bid), bundle in self._bundles.items():
+            if sid != scope_id:
+                continue
+            for index, concept in enumerate(bundle.concepts):
+                if concept.id == concept_id:
+                    return bundle, index, concept
+        return None
+
+    def _write_bundle(self, scope_id: str, bundle: KnowledgeBundle) -> None:
+        path = self._paths.get((scope_id, bundle.id))
+        if not self._persist or path is None:
+            return
+        path.write_text(
+            yaml.safe_dump(bundle.model_dump(mode="json"), allow_unicode=True, sort_keys=False),
+            encoding="utf-8",
+        )
+
+
+def _concept_citations(concept: Concept) -> int:
+    raw = (concept.metadata or {}).get("citation_count")
+    if isinstance(raw, int) and not isinstance(raw, bool):
+        return raw
+    return len(concept.source_refs)
+
+
+def _copy_concept_placements(placements: Any, workspace_id: str, keep_id: str, drop_id: str) -> list[str]:
+    copied: list[str] = []
+    for row in placements.for_knowledge(workspace_id=workspace_id, knowledge_ref=drop_id):
+        if getattr(row, "lifecycle", "") == "REJECTED":
+            continue
+        placed = placements.attach(
+            workspace_id=workspace_id,
+            knowledge_ref=keep_id,
+            domain_ref=row.domain_ref,
+            by="merge",
+            reason=f"merged from {drop_id}",
+        )
+        copied.append(placed.id)
+    return copied

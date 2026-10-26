@@ -448,10 +448,11 @@ class GrowthService:
         and in GrowthDelta / GrowthEvent — it does not become a node.
         """
         rows = self.candidates.list(owner=self.ref, status=status, limit=limit)
-        return project_knowledge_nodes(list(rows), galaxy_ids=self._galaxy_ids())
+        live = [c for c in rows if not (c.metadata or {}).get("merged_into")]
+        return project_knowledge_nodes(live, galaxy_ids=self._galaxy_ids())
 
     def get_candidate(self, candidate_id: str) -> Optional[dict[str, Any]]:
-        candidate = self.candidates.get(candidate_id)
+        candidate = self.candidates.resolve(candidate_id)
         if candidate is None or not candidate.owner.matches(self.ref):
             return None
         peers = list(self.candidates.list(owner=self.ref, limit=2000))
