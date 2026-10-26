@@ -125,6 +125,9 @@ class CognitiveProvenance(BaseModel):
     #: ({attachment_id, snapshot_version, text_hash, representation}); keeps
     #: that snapshot from cleanup while this record exists. No text, no path.
     source_snapshot: Optional[dict[str, Any]] = None
+    #: SEMANTIC-EXTRACTION-001. Set only when this id is a segment the pass
+    #: actually produced. A model-invented id is not stored.
+    segment_id: Optional[str] = None
 
     @model_validator(mode="after")
     def _must_point_somewhere(self) -> "CognitiveProvenance":

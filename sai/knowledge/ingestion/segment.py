@@ -75,6 +75,9 @@ def segment_text(
         else:
             end = idx + len(text)
             search_from = end
+        # Ordinal ids are deterministic for the same normalized text, and they
+        # restart per source on purpose: segment.0001 in two bundles must stay
+        # distinguishable by scope and bundle, not by being globally unique.
         seg_id = f"segment.{ordinal:04d}"
         segments.append(
             SourceSegment(

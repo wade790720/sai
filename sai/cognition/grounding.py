@@ -157,6 +157,29 @@ def check_support(
     return found[0], None
 
 
+def segment_id_for_quote(segments: list[Any], quote: Any) -> Optional[str]:
+    """The id of the first segment that contains this quote.
+
+    Matching uses the same whitespace and width folding as a support check.
+    A quote that is not in any segment returns None. This function does not
+    discard the item.
+    """
+    q = str(quote or "").strip()
+    folded = normalize(q)
+    if len(folded) < MIN_QUOTE_CHARS or len(q) > MAX_QUOTE_CHARS:
+        return None
+    for seg in segments:
+        if isinstance(seg, dict):
+            sid = str(seg.get("id") or "")
+            text = str(seg.get("text") or "")
+        else:
+            sid = str(getattr(seg, "id", "") or "")
+            text = str(getattr(seg, "text", "") or "")
+        if sid and folded in normalize(text):
+            return sid
+    return None
+
+
 def bounded_materials(materials: list[SourceMaterial], budget: int = MATERIAL_BUDGET_CHARS) -> list[SourceMaterial]:
     """Share the budget evenly; short materials give their unused share back."""
     if not materials:
@@ -178,4 +201,5 @@ __all__ = [
     "check_support",
     "figures",
     "normalize",
+    "segment_id_for_quote",
 ]

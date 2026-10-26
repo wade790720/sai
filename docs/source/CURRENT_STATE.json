@@ -335,7 +335,7 @@
     "knowledge-semantic-extraction": {
       "status": "not-implemented",
       "maturity": "NOT_IMPLEMENTED",
-      "note": "K-003B — ExtractionProvider protocol seam only"
+      "note": "K-003B — ExtractionProvider protocol seam only. SEMANTIC-EXTRACTION-001：抽取結果裡同一概念的兩種寫法只留一個候選，出處的 segment_id 必須是這次分段真正產生的段落 id。段落 id 仍是每份來源從 segment.0001 起算，同一份再分段 id 不變。"
     },
     "knowledge-staging-commit": {
       "status": "verified",

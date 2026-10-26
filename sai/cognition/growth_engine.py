@@ -47,7 +47,8 @@ from enum import Enum
 from typing import Any, Optional
 
 from sai.cognition.candidates import CandidateError, CandidateKind, KnowledgeCandidate
-from sai.cognition.grounding import SourceMaterial, check_support
+from sai.cognition.grounding import SourceMaterial, check_support, segment_id_for_quote
+from sai.knowledge.ingestion.segment import segment_text
 from sai.paths import load_sai_config
 from sai.cognition.capabilities import (
     CapabilityDenied,
@@ -370,6 +371,7 @@ class KnowledgeGrowthEngine:
         the same response can refer to something this pass just created.
         """
         created_names: dict[str, str] = {}
+        segments = _source_segments(growth_input)
 
         for item in _bounded(proposal.get("concepts"), MAX_CONCEPTS, outcome, "concepts"):
             name = _text(item.get("canonical_name"))
@@ -390,7 +392,7 @@ class KnowledgeGrowthEngine:
             if not name:
                 outcome.rejected.append({"kind": "concept", "reason": "no canonical_name"})
                 continue
-            prov = self._provenance(item, growth_input, outcome, kind="concept")
+            prov = self._provenance(item, growth_input, outcome, kind="concept", segments=segments)
             if prov is None:
                 continue
             try:
@@ -411,7 +413,7 @@ class KnowledgeGrowthEngine:
         for item in _bounded(proposal.get("relations"), MAX_RELATIONS, outcome, "relations"):
             source = resolve(_text(item.get("source")))
             target = resolve(_text(item.get("target")))
-            prov = self._provenance(item, growth_input, outcome, kind="relation")
+            prov = self._provenance(item, growth_input, outcome, kind="relation", segments=segments)
             if prov is None:
                 continue
             try:
@@ -440,7 +442,7 @@ class KnowledgeGrowthEngine:
 
         for item in evidence_items:
             target = resolve(_text(item.get("target")))
-            prov = self._provenance(item, growth_input, outcome, kind="evidence")
+            prov = self._provenance(item, growth_input, outcome, kind="evidence", segments=segments)
             if prov is None:
                 continue
             try:
@@ -457,7 +459,7 @@ class KnowledgeGrowthEngine:
 
         for item in _bounded(proposal.get("strengthen"), MAX_STRENGTHEN, outcome, "strengthen"):
             target = resolve(_text(item.get("target")))
-            prov = self._provenance(item, growth_input, outcome, kind="strengthen")
+            prov = self._provenance(item, growth_input, outcome, kind="strengthen", segments=segments)
             if prov is None:
                 continue
             try:
@@ -476,6 +478,7 @@ class KnowledgeGrowthEngine:
         outcome: GrowthOutcome,
         *,
         kind: str,
+        segments: Optional[list[Any]] = None,
     ) -> Optional[CognitiveProvenance]:
         """Build provenance, or refuse the item.
 
@@ -572,12 +575,36 @@ class KnowledgeGrowthEngine:
             source_authority=grounded_in.authority if grounded_in else None,
             representation=grounded_in.kind if grounded_in else None,
             source_snapshot=grounded_in.snapshot if grounded_in else None,
+            segment_id=_segment_id_for(item, segments or []),
         )
 
 
 # ---------------------------------------------------------------------------
 # helpers
 # ---------------------------------------------------------------------------
+
+
+def _source_segments(growth_input: GrowthInput) -> list[Any]:
+    """Segments of the text this pass read. A caller may pass them ready-made."""
+    supplied = growth_input.metadata.get("segments")
+    if isinstance(supplied, list) and supplied:
+        return list(supplied)
+    ref = growth_input.source_ref or growth_input.reference or "source"
+    return segment_text(growth_input.bounded_text(), source_ref=ref)
+
+
+def _segment_id_for(item: dict[str, Any], segments: list[Any]) -> Optional[str]:
+    """A segment id only when it is one of this pass's segments."""
+    real = set()
+    for seg in segments:
+        sid = seg.get("id") if isinstance(seg, dict) else getattr(seg, "id", None)
+        if sid:
+            real.add(str(sid))
+    claimed = _text(item.get("segment_id"))
+    if claimed and claimed in real:
+        return claimed
+    found = segment_id_for_quote(segments, item.get("support"))
+    return found if found in real else None
 
 
 MAX_ALIASES = 3
