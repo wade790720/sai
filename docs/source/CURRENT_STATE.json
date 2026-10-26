@@ -45,8 +45,8 @@
       "note": "In-process pub/sub; RUNTIME_EVENT + subscribe_all for RUNTIME-003"
     },
     "decision-orchestrator": {
-      "status": "partial",
-      "note": "E2E previously run; UI not wired to live loop"
+      "status": "legacy",
+      "note": "v0.1 core module; not on the runtime path (ADR-078 exempt_keys). E2E previously run; UI not wired to live loop"
     },
     "interrupt-manager": {
       "status": "verified",
@@ -368,9 +368,9 @@
       "note": "K-002 + K-002.1A + K-002.1B"
     },
     "knowledge-lens-3d": {
-      "status": "partial",
-      "maturity": "PROTOTYPE",
-      "note": "OQ-002 OPEN"
+      "status": "legacy",
+      "maturity": "RETIRED",
+      "note": "Retired by the Owner 2026-10-26 (ADR-080); the /knowledge route leaves with LEGACY-ROUTES-REMOVAL. OQ-002 closed as moot."
     },
     "knowledge-ingestion": {
       "status": "partial",
@@ -1198,15 +1198,15 @@
     "Live events for knowledge growth and source imports - the board shows the conversation flow only; growth flashes once when a pass completes (MAP-3D-001)"
   ],
   "next_priorities": [
-    "DOCS-PRUNE-001 (branch claude/docs-prune, not merged): handbook down to 23 pages; strategy memo and the LIVING-004C packet in docs/reports; report evidence out of git (1,068 files in C:/Users/Wade_TPE/Desktop/sai 資料集/reports-evidence-archive/, SHA256SUMS.txt, manifest.json); ROADMAP legacy_batches removed. Notion ticket Todo.",
+    "DOCS-PRUNE-001 and DOCS-PRUNE-002 merged (8807db6, c38d4f8): handbook at 21 pages; strategy memo and the LIVING-004C packet in docs/reports; report evidence out of git (1,068 files in C:/Users/Wade_TPE/Desktop/sai 資料集/reports-evidence-archive/, SHA256SUMS.txt, manifest.json); ROADMAP legacy_batches removed. Notion ticket Todo.",
     "LEGACY-ROUTES-REMOVAL (open; no code change now): /shell, the old /settings, the /knowledge RelationshipExplorer and the old /docs go away the day / switches to V4, together with their 7 dropdowns (the shell route, add-engine provider and model, candidate attach, and 4 RelationshipExplorer controls).",
     "DROPDOWNS-E2E merged to main at a8429b1: one themed Select and a shared Listbox for every dropdown, the View strip list in document.body, a Ctrl or Meta shortcut closes an open list, ui/e2e/dropdowns.spec.ts at 1440x900 and 1300x850.",
     "E2E-HOME-PANEL-001 (new ticket): Playwright m1, m2, m4 and m7 fail on origin/main too.",
     "DONE 2026-10-25: the Owner decided to clean the 10/24 Simplified-Chinese ingest batch; both real-data applies are complete (g4 11 knowledge candidates, snapshot reset_20261024T222037Z_8c0b9c23; g12 --members 5 domain signals, snapshot reset_20261024T222751Z_0042d965). Restore only with the runtime stopped; see LOG TEST-DATA-CLEANUP-001-APPLY.",
     "TEST-TIMING-FLAKY-001: tests/test_living_004b1_security.py::test_late_model_result_changes_nothing[answer] and tests/test_runtime_chat_001_2.py::test_one_megabyte_of_inline_spans_does_not_fail fail on timing (also on the baseline).",
     "v1.5 installer prerequisites (details not recorded).",
-    "Owner acceptance: MODEL-CHAIN-001 (a run with the Owner's real keys) and DEV-DOCS-PORTAL-001 (the dev docs portal and the ROADMAP v2 map). Both merged to main (be09a0e, c059048); Notion tickets still Todo.",
-    "Owner acceptance with real data: SELF-DOCUMENT-001, PROPOSAL-ZH-TW-001, DAILY-RECALL-001, TEST-DATA-CLEANUP-001, RUNTIME-ANSWER-THEN-RELATE-001 (Notion Review; Done waits for it). V4 wave 4 merged at 55cd3cd; the earlier wave 4 items 'L3 recall trigger' and 'weekly review': status not recorded.",
+    "ACCEPTED 2026-10-25 by Fable on Owner delegation (ADR-079): MODEL-CHAIN-001 and DEV-DOCS-PORTAL-001 (merged be09a0e, c059048; Notion Done). Left for the Owner: a run with the Owner's real keys (OWNER-LIVE-ACCEPTANCE-001).",
+    "ACCEPTED 2026-10-25 by Fable on Owner delegation (ADR-079): SELF-DOCUMENT-001, PROPOSAL-ZH-TW-001, DAILY-RECALL-001, TEST-DATA-CLEANUP-001, RUNTIME-ANSWER-THEN-RELATE-001 (Notion Done). Still for the Owner in a real environment: capture, research, reflex (OWNER-LIVE-ACCEPTANCE-001). V4 wave 4 merged at 55cd3cd; the earlier wave 4 items 'L3 recall trigger' and 'weekly review': status not recorded.",
     "SAI-V4-PRODUCTION merged to main 2026-10-24: PR #12, merge commit 40600f4, tree equal to the verified head 712238f (pytest 2823 passed / 1 skipped / 0 failed; Playwright 16/16 m1-m7 on an isolated runtime; three pre-PR reviews with no open P0/P1/P2). Next: Owner trial on real data; then the / switch (decision D, needs its ADR and SPEC ui.routes), a data cleanup under its own authorization, one real-browser extension run, and a design proposal for filing PDF and HTML into Knowledge.",
     "KNOWLEDGE-XLANG-QUERY-001 (ADR-071) merged to main (PR #17, fe96ea7). Open: Owner review; isolated-runtime browser check that the reply shows the rewrite; UI does not yet display run_summary.query_rewrite.",
     "SAI-MVP-A-WAVE1 (Task A R-001 + F-A1 Read-Now quoted URLs; Task B G1 confirmed INFERRED Self + F-B1 claim-bound confirmation + legacy gate) MERGED to main 2026-10-22 (PR #8, merge 5cd4f6e, approved tree 7b7cd45); post-merge gate PASS (2516 passed / 1 skipped / 0 failed). Open: OQ-033 (Research quoted sources, Owner choice); Read-Now pre-existing gaps (pastes with no listed introducer, ‘’/《》 quotes, '> URL' only).",

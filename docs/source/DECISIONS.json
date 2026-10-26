@@ -1083,5 +1083,27 @@
     "context": "DEV-DOCS-PORTAL-001. ROADMAP v1 listed batches, not capabilities. The first v2 mapping made one node per CURRENT_STATE key (157 nodes), so work records, reviews and docs content became nodes, and built-but-unaccepted work showed as shipped. The architect's review asked for a capability map and then accepted the 62-node shape; round 3 made the v0.1 core exempt (61 nodes). The Owner approved ADR-078 on 2026-10-25.",
     "decision": "(1) One ROADMAP node is one capability, in one of 7 layers (intake, reasoning, knowledge, self, growth, platform, surface), with status shipped, in_progress, planned or future. (2) Nodes point into CURRENT_STATE through state_key (one key or a list); one key belongs to one node. (3) CURRENT_STATE keys that are not capabilities (work records, reviews, docs content, the v0.1 core) go in exempt_keys with a one-line reason. (4) shipped needs Owner acceptance or a live check; built and engineering-verified but not accepted is in_progress with acceptance: owner_pending. (5) validate_docs enforces it: rule 1, every non-exempt capability key is on a node; rule 2, a shipped node never points at a partial, planned, owner-acceptance-pending or Owner-less implemented status.",
     "consequences": "SPEC 0.17 dev_docs_portal.roadmap_v2. Every new top-level CURRENT_STATE entry with a status needs a node or an exempt reason in the same change, or validate_docs fails. CURRENT_STATE stays the implementation truth; the map is not implementation proof. DOCS-PRUNE-001 removed ROADMAP legacy_batches (v1) on 2026-10-25."
+  },
+  {
+    "id": "ADR-079",
+    "title": "ROADMAP v3: goals, serves, why, problem; acceptance may be delegated to Fable (fable_verified) or wait for a real environment (live_pending)",
+    "status": "accepted",
+    "date": "2026-10-26",
+    "spec_version": "0.17",
+    "area": "documentation",
+    "context": "On 2026-10-25 the Owner said the ROADMAP must not be linear: it must show what each capability serves, what it paves the way for, what is being solved now and every future item, and that the pending acceptances should be closed by Fable (「待驗收的幫我驗收完畢」). ADR-078 only knew Owner or live acceptance.",
+    "decision": "(1) ROADMAP carries goals (the Owner's six questions). Every node has serves (goal ids) and why; a node that is in_progress or planned has problem. (2) acceptance gains two values. fable_verified: accepted by Fable on explicit Owner delegation, with tests and an isolated sandbox, recorded with accepted_on and acceptance_note; such a node may be shipped. live_pending: the capability needs a real key or a real browser; it stays in_progress until the Owner runs it once. owner_pending is unchanged. (3) validate_docs enforces the new fields and the rule that owner_pending and live_pending are never shipped. (4) ADR-078 points 1, 2, 3 and 5 stand; point 4 is amended by this ADR.",
+    "consequences": "SPEC 0.17 dev_docs_portal.roadmap_v2.shipped and node_fields updated. Nine nodes shipped as fable_verified on 2026-10-25; three (capture, research, reflex) are live_pending and listed in OWNER-LIVE-ACCEPTANCE-001. The dev-docs map draws goal columns by status rows with a chain highlight."
+  },
+  {
+    "id": "ADR-080",
+    "title": "The 3D Knowledge Lens is retired; 知識宇宙 means the Domain level of the V4 knowledge view",
+    "status": "accepted",
+    "date": "2026-10-26",
+    "spec_version": "0.17",
+    "area": "product",
+    "context": "The K-002 3D Knowledge Lens at /knowledge was a prototype that never carried the Owner's real knowledge well; the V4 knowledge view (Knowledge > Domain > Concept) does the same job in 2D. The Owner decided the retirement on 2026-10-26 while merging the vision pages (c38d4f8); ROADMAP node knowledge-universe, the glossary and the strategy page already say so.",
+    "decision": "The 3D Knowledge Lens and the /knowledge route are retired. The product term 知識宇宙 is the Domain level of the V4 knowledge view. SPEC visualization_lenses.knowledge_lens is marked retired and knowledge_universe describes the data model only. The code leaves the repository with LEGACY-ROUTES-REMOVAL; until then it is legacy and is not extended. OQ-002 (spatial algorithm) is closed as moot.",
+    "consequences": "CURRENT_STATE systems.knowledge-lens-3d is legacy / RETIRED. AGENTS.md and the handbook Legacy page say retired. Knowledge Frontier stays deferred (strategy §7)."
   }
 ]

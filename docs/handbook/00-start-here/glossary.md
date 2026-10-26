@@ -33,6 +33,10 @@
 | **ConversationSession** | 這幾輪的短期上下文；不是長期記憶（ADR-033） |
 | **Kernel** | 可重用的契約與程式；不含個人資料（ADR-021） |
 | **Workspace** | 一個人的資料邊界；由伺服器決定（ADR-062） |
-| **知識宇宙** | 知識視圖的領域層（Knowledge → Domain）；舊的 3D 知識宇宙已退役 |
+| **知識宇宙** | 知識視圖的領域層（Knowledge → Domain）；舊的 3D 知識宇宙已退役（ADR-080） |
+| **Knowledge Universe（SPEC 用法）** | 型別化的知識物件集合與它的資料模型（K-001 到 K-002.3）；不是產品語彙的知識宇宙 |
+| **Personal Universe** | 這個 Workspace 的知識宇宙；一開始是空的（ADR-058） |
+| **Domain（領域）** | 從重複出現的訊號長出的知識領域；名字由你確認（ADR-036） |
+| **Concept（概念）** | 知識的導航單位；底下掛主張、證據與來源 |
 | **Knowledge Pack** | 可安裝的知識包；runtime 還沒實作 |
 | **LEGACY** | 舊模組或舊路由 |

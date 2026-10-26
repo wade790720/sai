@@ -12,7 +12,7 @@
 | `UniverseRouter`、`DecisionOrchestrator`、`InterruptManager` | `sai/core/` | `ContextAssembler` + `ModelRouter`（ADR-023） |
 | v0.1 Universes（general、coding、lol、marketing） | `sai/universes/` | 無；runtime 不使用 |
 
-這些模組只剩舊 CLI（`sai/interfaces/cli/main.py`）在用。ROADMAP v2 把它們列在 `exempt_keys`（ADR-078）。
+這些模組只剩舊 CLI（`sai/interfaces/cli/main.py`）在用。ROADMAP（v3）把它們列在 `exempt_keys`（ADR-078）。
 
 ## 目前的 UI 路由（`ui/src/App.tsx`）
 
@@ -21,7 +21,7 @@
 | `/next` | V4 首頁與殼，含設定、知識、成長 | 現行；等 Owner 驗收 |
 | `/` | 舊首頁 `SaiHome` | 驗收後由 V4 取代 |
 | `/map` | 架構地圖 | 現行 |
-| `/knowledge` | Knowledge Lens | 現行 |
+| `/knowledge` | 3D Knowledge Lens | 退役（Owner 2026-10-26，ADR-080）；程式隨 LEGACY-ROUTES-REMOVAL 移除 |
 | `/core-states` | `CoreStatesPreview` 預覽頁 | 預覽 |
 | `/shell` | 舊的 mock `AppShell` | Legacy |
 | `/settings` | 舊設定頁 `ProviderKeysPage` | Legacy |
@@ -49,5 +49,5 @@
 ## 規則
 
 - 新功能不要延伸 LEGACY 模組。名字裡有 Learning 也不行。
-- 先問兩件事：這條路有沒有經過 `SaiCore.handle`？CURRENT_STATE 有沒有對應條目？
+- 先問兩件事：這條路有沒有經過 `SaiCore.chat` → `SaiCore.handle`？CURRENT_STATE 有沒有對應條目？
 - 文件和程式不一致時，開問題給架構師。不要自己發明新的真相。

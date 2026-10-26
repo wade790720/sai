@@ -40,7 +40,7 @@ flowchart TB
 
 ## 誰能改狀態
 
-- Candidate 與 PATTERN：只有你能確認或拒絕。
+- Candidate、PATTERN 與 PROCEDURE：只有你能確認或拒絕。
 - Proposal：你批准或拒絕。沒有程式讀了它就改系統。
 
 ## Workspace 邊界（ADR-021、ADR-062）

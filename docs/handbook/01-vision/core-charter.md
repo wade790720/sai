@@ -1,6 +1,7 @@
-# Sai Core Charter — 核心憲章
+# 核心憲章
 
 > **這份文件不是 SPEC，也不是機器真相。**
+>
 > 機器權威仍然在 `docs/source/*`。
 > 這裡保存的是**為什麼要做 Sai**、**Sai 是什麼**、**什麼不該被做**。
 >
@@ -43,7 +44,7 @@ Sai 的氣質來自三個概念性靈感。**這些是概念參照，不是要�
 | **賈維斯 Jarvis** | 鋼鐵人 | 理解情境、管理風險、處理事情、主動協助 |
 | **拉斐爾 Raphael** | 史萊姆 | 持續消化累積知識、重組、抽象化、升級，從既有認知進化出新能力 |
 
-合起來，Sai 要成為**可信的策略夥伴**（trusted strategic companion）。MVP 要證明一條安全的個人認知迴圈：
+合起來，Sai 要成為**可信的策略夥伴**。MVP 要證明一條安全的個人認知迴圈：
 
 ```
 Know me → Use knowledge → Help me → Remember → Learn → Improve
@@ -268,7 +269,7 @@ Level 3 可以委派給實作代理人，**前提是 Level 1 與 Level 2 仍然�
 Personal Context、Knowledge 檢索、對話連續性（conversation continuity）、Outcome 捕捉、CASE / Pattern candidate、Learned Experience、Self Review、Adjustment Proposal。
 
 **目前為部分完成（PARTIAL）**：
-Perception、Decision Orchestrator、Knowledge Observatory UI、Sai Core Runtime UI 等。
+Perception、Knowledge Observatory UI、Sai Core Runtime UI 等。（Decision Orchestrator 是 v0.1 的退役模組，不算部分完成；見 Legacy 路徑。）
 
 **長期方向（尚未實作，不得宣稱已完成）**：
 

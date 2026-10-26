@@ -1,3 +1,5 @@
+_2026-10-26 註：這張表的回答欄是空白的；實際批准結果記在 docs/source/DECISIONS.json 與 CURRENT_STATE.json，以那裡為準。_
+
 # V4 正式版 — Owner 批准表（一頁）
 
 > 詳細理由見 [`production-plan.md`](production-plan.md) §3。每項請回答 **同意／修改／不同意**。

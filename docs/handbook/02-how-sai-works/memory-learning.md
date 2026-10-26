@@ -2,7 +2,7 @@
 
 # Memory / Learning（記憶與學習）
 
-## 三件不同的事（ADR-033）
+## 三件不同的事（ADR-031、MVP-004）
 
 - **Runtime History**：這一輪發生過什麼事件。
 - **Outcome**：事後結果如何，例如你標記「有用」。

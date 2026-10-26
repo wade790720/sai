@@ -7,7 +7,7 @@
 # state_key points into CURRENT_STATE.json, which stays the implementation truth.
 
 spec_version: '0.17'
-last_updated: '2026-10-25'
+last_updated: '2026-10-26'
 source_task: ROADMAP-V3 (Fable, Owner-directed redesign)
 goals:
   - id: feed

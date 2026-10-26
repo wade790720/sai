@@ -1,7 +1,7 @@
 # Sai Handbook navigation (human narrative — NOT canonical state)
 
 # Canonical truth remains docs/source/*
-# This index only drives /docs handbook rendering.
+# This index only drives the handbook rendering in the dev docs portal (/next?view=docs).
 
 locale: zh-TW
 title: Sai 產品與架構手冊
@@ -25,7 +25,7 @@ sections:
     title: 願景
     pages:
       - id: core-charter
-        title: 核心憲章 Core Charter
+        title: 核心憲章
         path: 01-vision/core-charter.md
       - id: product-principles
         title: 產品原則
@@ -33,6 +33,9 @@ sections:
       - id: strategy
         title: 產品策略與定位
         path: 01-vision/strategy.md
+      - id: roadmap
+        title: 版本路線：從 v1 走到願景
+        path: 01-vision/roadmap.md
 
   - id: how
     title: 如何運作

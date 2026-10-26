@@ -6,11 +6,11 @@
 
 SPEC 的 `cognitive_loop` 列出九步：sense、understand、route、reason、decide、intervene、observe_outcome、evaluate、learn。這是設計方向。它不是九個獨立模組。
 
-v0.1 的 Universe Router、Decision Orchestrator 與 Interrupt Manager 不在 runtime 路徑上。ROADMAP v2 把它們列為 exempt（ADR-078）。
+v0.1 的 Universe Router、Decision Orchestrator 與 Interrupt Manager 不在 runtime 路徑上。ROADMAP（v3）把它們列為 exempt（ADR-078）。
 
 ## 一輪對話的實際路徑
 
-`SaiCore.handle`（`sai/runtime/core.py`）照這個順序做：
+`SaiCore.handle`（`sai/runtime/core.py`；HTTP 入口 `SaiCore.chat` 會呼叫它）照這個順序做：
 
 1. **分類**：`classify_question` 用規則表分類，不呼叫模型（ADR-076）。
 2. **組裝**：`ContextAssembler.assemble` 依類型組裝提示。

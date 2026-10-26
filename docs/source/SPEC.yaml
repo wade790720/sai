@@ -7,12 +7,16 @@ system:
   authority: Wade + Sai Architecture Review
   change_note: >
     0.17 (2026-10-25, MODEL-CHAIN-001 / ADR-077 and DEV-DOCS-PORTAL-001 /
-    ADR-078, architect decisions; Owner acceptance pending): a model chain
+    ADR-078, architect decisions; accepted 2026-10-25 by Fable on Owner
+    delegation, ADR-079): a model chain
     inside each provider, keyed by Capability, with the SAI_TRACKED
     allocation baseline, the 95% / expiry early switch and the cooldown until
     the end date; privacy stays at provider level (model_chain). A dev-only,
     read-only docs portal, and ROADMAP v2 as a capability map with
-    exempt_keys and two validate rules (dev_docs_portal).
+    exempt_keys and two validate rules (dev_docs_portal). 2026-10-26:
+    ROADMAP v3 adds goals, serves, why, problem and the acceptance values
+    fable_verified and live_pending (ADR-079); the 3D Knowledge Lens is
+    retired (ADR-080).
     0.16 (2026-10-25, SELF-DOCUMENT-001 / ADR-075 and
     RUNTIME-ANSWER-THEN-RELATE-001 / ADR-076, Owner-approved): the Self
     document is a projection of Personal Context with cited SelfNarratives
@@ -130,7 +134,11 @@ principles:
   - id: universe-isolation
     title: Universe Isolation
     status: non-negotiable
-    summary: Domain expertise lives in Universes; Core routes and orchestrates.
+    summary: >-
+      Domain expertise lives in Universes; Core routes and orchestrates.
+      The v0.1 Universes (general, coding, lol, marketing) are retired and
+      not on the runtime path (ADR-078 exempt_keys); the living form of this
+      principle is Workspace Knowledge split into Domains.
   - id: structured-world-state
     title: Structured World State
     status: non-negotiable
@@ -241,6 +249,7 @@ core_modules:
     title: Guardian Engine
 
 universes:
+  # v0.1 legacy. Not on the runtime path; kept for the old CLI only (ADR-078 exempt_keys).
   - id: general
     title: General
   - id: coding
@@ -359,7 +368,8 @@ visualization_lenses:
       - implementation_status
       - timelines
   knowledge_lens:
-    status: prototype
+    status: retired
+    retired: "Owner 2026-10-26 (ADR-080): the 3D Knowledge Lens at /knowledge is retired; the product term 知識宇宙 is the Domain level of the V4 knowledge view. Code leaves with LEGACY-ROUTES-REMOVAL. The fields below describe the K-002 prototype as it was."
     medium: "hybrid — 3D for Universe/Galaxy/Concept neighborhood; 2D/HTML for Claims/Evidence/Sources/Context"
     semantic_meaning_candidates:
       distance: curated_conceptual_proximity_not_embeddings
@@ -380,9 +390,10 @@ knowledge_universe:
   data_model_v0_1: implemented_in_sai_knowledge
   knowledge_scope_contract: implemented_bundle_level_k002_3
   note: >
-    Typed file-backed KnowledgeBundle exists (K-001). Knowledge Lens prototype
-    at /knowledge (K-002 / K-002.1A / K-002.1B) uses hybrid 3D spatial + 2D
-    epistemic detail with usability/a11y/code-split stabilization.
+    Typed file-backed KnowledgeBundle exists (K-001). The 3D Knowledge Lens
+    prototype at /knowledge (K-002 / K-002.1A / K-002.1B) is retired (ADR-080);
+    this section describes the data model, not a product surface. The product
+    term 知識宇宙 is the Domain level of the V4 knowledge view (glossary).
     K-002.3: KnowledgeBundle.scope {kind, id} is required. Allowed content
     scopes: workspace | knowledge_pack | staging. Not kernel | template.
     Default example namespace: workspace.local-default. Object IDs are
@@ -606,7 +617,10 @@ ui:
   philosophy: Window into Sai's mind
   primary_concept: Sai Cognitive Map
   routes:
+    # Transitional: /next is the V4 home until the / switch (decision D, CURRENT_STATE home_next_m1);
+    # /docs and /map are dev-only or legacy and leave with LEGACY-ROUTES-REMOVAL.
     - /
+    - /next
     - /docs
     - /map
   stack_current:
@@ -2763,8 +2777,8 @@ dev_docs_portal:
     rule: "One node is one capability, not a ticket and not a work record."
     layers: [intake, reasoning, knowledge, self, growth, platform, surface]
     statuses: [shipped, in_progress, planned, future]
-    shipped: "Accepted by the Owner or verified live. Built but not accepted is in_progress with acceptance: owner_pending (drawn 「待驗收」)."
-    node_fields: "id, title, layer and status are required. Optional: acceptance (owner_pending), maturity (prototype, drawn 「原型」), depends_on (node ids), state_key (one dotted CURRENT_STATE path or a list), tickets (an id or {id, url}), decisions, since, evidence."
+    shipped: "Accepted by the Owner, verified live, or accepted by Fable on explicit Owner delegation with tests plus an isolated sandbox (acceptance: fable_verified, with accepted_on and acceptance_note; ADR-079). Built but not accepted is in_progress with acceptance: owner_pending (drawn 「待驗收」); something that needs a real key or a real browser is in_progress with acceptance: live_pending."
+    node_fields: "id, title, layer and status are required; v3 also requires serves (goal ids), why, and problem while in_progress or planned. Optional: acceptance (owner_pending, fable_verified, live_pending), accepted_on, acceptance_note, maturity (prototype, drawn 「原型」), depends_on (node ids), state_key (one dotted CURRENT_STATE path or a list), tickets (an id or {id, url}), decisions, since, evidence."
     exempt_keys: "A map of CURRENT_STATE key to a one-line reason, for keys that are not capabilities: work records, reviews, docs content and the v0.1 core."
   validate_rules:
     rule_1: "Every CURRENT_STATE capability key (systems.*, universes.* and every other top-level object with a string status) that is not in exempt_keys is the state_key of exactly one node. An exempt key needs a reason, must exist in CURRENT_STATE and must not be on a node."

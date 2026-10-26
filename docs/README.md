@@ -4,9 +4,9 @@
 
 > Canonical（機器權威）：`docs/source/*`  
 > 人類可讀手冊：[`docs/handbook/`](./handbook/)  
-> 活文件系統 UI：Sai 應用程式 `/docs` → **手冊**
+> 在介面裡看：開發版文件入口（`/next?view=docs`），只在開發版
 
-> 🧭 **提出重大產品能力之前，先讀 [核心憲章 Core Charter](./handbook/01-vision/core-charter.md)。**
+> 🧭 **提出重大產品能力之前，先讀 [核心憲章](./handbook/01-vision/core-charter.md)。**
 > 它保存 Sai 為什麼存在、是什麼、以及什麼不該被做。
 > 一般的程式修正、重構與 bug fix 不需要。
 
@@ -20,13 +20,14 @@
 
 ## 想看願景
 
-- [**核心憲章 Core Charter**](./handbook/01-vision/core-charter.md) ← 產品初衷、邊界、現況與長期方向
+- [**核心憲章**](./handbook/01-vision/core-charter.md) ← 產品初衷、邊界、現況與長期方向
 - [產品原則](./handbook/01-vision/product-principles.md)
 - [產品策略與定位](./handbook/01-vision/strategy.md) ← 受眾、定位、差異化、護城河、風險
 
 ## 想看它怎麼運作
 
 - [運作總覽](./handbook/02-how-sai-works/overview.md)
+- [認知迴圈](./handbook/02-how-sai-works/cognitive-loop.md)
 - [Personal Context](./handbook/02-how-sai-works/personal-context.md)
 - [Knowledge](./handbook/02-how-sai-works/knowledge.md)
 - [Memory / Learning](./handbook/02-how-sai-works/memory-learning.md)
@@ -35,6 +36,7 @@
 
 ## 想看架構與邊界
 
+- [架構圖：現在、為什麼、最終](./handbook/03-architecture/architecture.md)
 - [資料邊界](./handbook/03-architecture/data-boundaries.md)
 - [信任與歷史完整性](./handbook/03-architecture/trust-integrity.md)
 - [Legacy 提醒](./handbook/03-architecture/legacy.md)
@@ -42,13 +44,14 @@
 ## 目前狀態
 
 - MVP 的認知迴圈：[核心憲章 §1](./handbook/01-vision/core-charter.md#1-核心初衷)
-- 現況以 `/docs/state`（`docs/source/CURRENT_STATE.json`）為準
+- 現況以 `docs/source/CURRENT_STATE.json` 為準（開發版文件入口（`/next?view=docs`）的「狀態」頁可看）
 
 ## 開發者
 
 - [上手](./handbook/04-developer/getting-started.md)
 - [倉庫地圖](./handbook/04-developer/repository-map.md)
 - [如何改文件](./handbook/04-developer/working-with-docs.md)
+- [Google Drive 設定](./handbook/04-developer/google-drive-setup.md)
 
 ---
 
@@ -63,4 +66,4 @@
 | **FUTURE** | 長期願景，非 MVP |
 | **LEGACY** | 舊路徑，勿當現行 SaiCore 主幹 |
 
-手冊是**解說**；實作狀態以 `docs/source/CURRENT_STATE.json` 與 UI `/docs/state` 為準。
+手冊是**解說**；實作狀態以 `docs/source/CURRENT_STATE.json` 為準（開發版文件入口（`/next?view=docs`）可看）。

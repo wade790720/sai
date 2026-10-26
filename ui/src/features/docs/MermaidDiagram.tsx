@@ -83,14 +83,18 @@ export function MermaidDiagram({ source }: { source: string }) {
     }
   }, [source, reactId])
 
+  // Keep a wide diagram at its drawn size and let it scroll sideways; shrinking it to the column made the text unreadable.
+  const natural = svg ? Number(/viewBox="[-\d.]+ [-\d.]+ ([\d.]+)/.exec(svg)?.[1] ?? 0) : 0
   return (
     <figure className="handbook-mermaid">
       {svg && !error ? (
-        <div
-          className="handbook-mermaid__svg"
-          // SVG comes from Mermaid with securityLevel: 'strict'
-          dangerouslySetInnerHTML={{ __html: svg }}
-        />
+        <div className="handbook-mermaid__svg">
+          <div
+            style={natural > 0 ? { minWidth: `${Math.min(Math.ceil(natural), 2400)}px` } : undefined}
+            // SVG comes from Mermaid with securityLevel: 'strict'
+            dangerouslySetInnerHTML={{ __html: svg }}
+          />
+        </div>
       ) : null}
 
       {error ? (

@@ -6,7 +6,7 @@ This is the first document any future agent, coding model, or human engineer mus
 
 Sai documentation is a **Living Documentation System**:
 - **Canonical (machine):** `docs/source/*`
-- **Human portal:** existing React UI at `/docs` (bundle from `scripts/build_docs_bundle.py`)
+- **Human portal:** the dev-only docs portal at `/next?view=docs` (bundle from `scripts/build_docs_bundle.py`; the old `/docs` routes are dev-only legacy)
 
 Never treat the visual portal or Markdown prose as the sole source of truth.
 
@@ -53,7 +53,7 @@ refactors or implementation work whose contracts are unchanged.
 | `docs/source/CURRENT_STATE.json` | What Sai **currently** is |
 | `docs/source/LOG.jsonl` | What **happened** (append-only) |
 | `docs/source/DECISIONS.json` | **Why** important choices were made |
-| `docs/source/ROADMAP.yaml` | Layered architecture map (ROADMAP v2): nodes with `state_key` into CURRENT_STATE, checked by validate_docs (not implementation proof) |
+| `docs/source/ROADMAP.yaml` | Capability map (ROADMAP v3, ADR-078 rules + goals / serves / why / problem, ADR-079): nodes with `state_key` into CURRENT_STATE, checked by validate_docs (not implementation proof) |
 | `docs/source/OPEN_QUESTIONS.json` | Explicitly **OPEN** design questions (do not invent answers) |
 | `data/dev/executions.jsonl` | Mirror of execution records |
 | `docs/source/scenes/*.yaml` | Hierarchical scene graph for the `/map` semantic-zoom UI (additive to SPEC.yaml — see ADR-008) |
@@ -63,7 +63,7 @@ refactors or implementation work whose contracts are unchanged.
 
 ## Kernel / Workspace (ADR-021 / SPEC v0.3)
 
-Conceptual architecture only until implemented:
+The boundary. Workspace ownership is decided by the server at runtime since ADR-062; Workspace registry, Knowledge Pack install and multi-tenant are not implemented:
 
 - **Sai Kernel** — reusable cognitive contracts/schemas (user-independent).
 - **Sai Workspace** — one person's evolving cognitive environment (architectural data boundary; **not** a cloud account).
@@ -72,7 +72,7 @@ Conceptual architecture only until implemented:
 
 Hard rule: **PERSONAL DATA MUST NEVER BECOME KERNEL LOGIC.**
 
-Current repository ≈ Kernel + one **implicit** Workspace. Do not assume Workspace runtime, multi-tenant SaaS, or Knowledge Pack runtime exists.
+Current repository ≈ Kernel + one **implicit** Workspace whose ownership the runtime enforces (ADR-062). Do not assume a Workspace registry, multi-tenant SaaS, or a Knowledge Pack runtime exists.
 
 **KnowledgeBundle.scope (K-002.3 / ADR-022):** every canonical Knowledge bundle must declare `{kind, id}` with `kind ∈ {workspace, knowledge_pack, staging}`. Kernel/Template cannot own Knowledge content. Default example namespace: `workspace.local-default`. Object IDs are unique within a Scope/Bundle. Cross-scope refs remain OPEN.
 
@@ -96,8 +96,8 @@ Vite never starts Sai unless asked (TEST-ISOLATION-002). `npm run dev` is the ow
 
 ## Semantic navigation (`/map`)
 
-- Sai's architecture is presented at three routes over the **same** canonical data: `/` (live shell), `/docs` (Living Documentation), `/map` (Hierarchical Semantic Zoom). Do not build a fourth parallel world — extend one of these.
-- Knowledge Lens (3D) is a separate human view at `/knowledge`. Since ADR-058 (SPEC v0.4) it ships no curated prototype content: it shows only the Owner's runtime Knowledge, with an honest empty state until there is some. The K-002 prototype (Marketing/Psychology/Anthropology, `knowledge-layout-v01.json`, the generated `knowledge.bundle.json`) is a test fixture only. It must not replace the 2D Architecture Lens.
+- Sai's architecture is presented over the **same** canonical data at `/next` (V4 shell), the dev-only docs portal `/next?view=docs` (handbook, ROADMAP map, state) and the legacy `/map` (Hierarchical Semantic Zoom, goes with LEGACY-ROUTES-REMOVAL). Do not build a parallel world — extend one of these.
+- The 3D Knowledge Lens at `/knowledge` is retired (Owner 2026-10-26, ADR-080): the product term 知識宇宙 now means the Domain level of the V4 knowledge view. The route and its K-002 fixture (`knowledge-layout-v01.json`, `knowledge.bundle.json`) leave with LEGACY-ROUTES-REMOVAL; do not extend them.
 - Structural truth for `/map` lives in `docs/source/scenes/*.yaml` (schema: id/name/type/scene.path/status/children/relations/flow/views), one file per navigable system. Add a system by adding a scene file, not by hardcoding it into a React component.
 - `/map` renders **one scene at a time** (MAP/FLOW/STATUS/HISTORY lenses). Never expand a child's children into the parent's canvas — entering a system is a navigation, not an accordion.
 - After editing `docs/source/scenes/*.yaml`, run `python scripts/validate_docs.py` (validates scene ids/paths/relations too) then `python scripts/build_docs_bundle.py`.
@@ -155,4 +155,4 @@ A new model with no prior chat must be able to understand Sai by reading:
 4. recent `docs/source/LOG.jsonl`
 5. `docs/source/DECISIONS.json` when necessary
 
-Humans explore the same system visually at `/docs`.
+Humans explore the same system visually at `/next?view=docs` (dev build).

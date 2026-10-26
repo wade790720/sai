@@ -1,62 +1,16 @@
-# Sai v0.1
+# Sai
 
-**Project location:**
+Sai 是一套個人認知作業系統（Personal Cognitive Operating System）。它記住你的脈絡與知識，在你做決定的當下把被驗證過的經驗拿出來，並且不被任何一家模型綁架。產品說明在 [docs/handbook/00-start-here/what-is-sai.md](docs/handbook/00-start-here/what-is-sai.md)。
 
-`C:\Users\Wade_TPE\Documents\Sai`
+## 先讀什麼
 
-## Agent / continuity entry
+1. [`AGENTS.md`](AGENTS.md)：改任何東西之前的工作規則。
+2. [`docs/README.md`](docs/README.md)：文件地圖。手冊是解說，`docs/source/*` 是機器真相。
+3. [`docs/source/SPEC.yaml`](docs/source/SPEC.yaml)：Sai 應該是什麼。
+4. [`docs/source/CURRENT_STATE.json`](docs/source/CURRENT_STATE.json)：Sai 現在做到哪。
+5. 最近的 [`docs/source/LOG.jsonl`](docs/source/LOG.jsonl)：發生過什麼。
 
-Before changing Sai, read:
-
-1. `AGENTS.md`
-2. `docs/source/SPEC.yaml`
-3. `docs/source/CURRENT_STATE.json`
-4. recent `docs/source/LOG.jsonl`
-
-Append session history with:
-
-`python scripts/devlog.py add ...`
-
-Human Living Documentation portal (same React app): `/docs`
-
-Canonical machine sources stay under `docs/source/`. Generated UI bundle: `ui/src/generated/docs.bundle.json` (do not edit).
-
----
-
-## Sai 是什麼
-
-Sai 不是一般聊天機器人。
-
-Sai 是一個長期常駐的 **Personal Cognitive OS**，核心閉環為：
-
-Sense → Understand → Route → Reason → Decide → Intervene → Observe Outcome → Evaluate → Learn
-
-Sai Core 本身不精通 LOL / Coding / Marketing；它只負責感知、路由、介入判斷、記錄與學習循環。專業能力放在各自的 Universe。
-
----
-
-## v0.1 目前能做什麼
-
-1. 讀取 Windows active window / foreground process / running processes
-2. 依設定檔規則路由到 `general` / `lol` / `coding` / `marketing`
-3. 每個 Universe 具備一致介面（knowledge / memory / skills / tools / agents）
-4. 產生 Decision / Suggestion
-5. 經 Interrupt Manager 決定 L0–L3 介入等級
-6. 記錄 World State、建議、（可手動）Action / Outcome
-7. 下次可讀取過去 episodic memory 與學習統計
-
-## v0.1 還沒做什麼
-
-- 真正的模型微調 / Knowledge Graph
-- Overlay / Voice 介面
-- 自動推斷使用者行動與 Outcome
-- 自動操作遊戲或滑鼠
-- Guardian Mode 的主動守護行為（目前為 restricted 觀察/建議）
-- 完整 Hermes agent 工作流整合（目前為可偵測的 runtime adapter）
-
----
-
-## Human Interface (UI shell)
+## 怎麼啟動
 
 ```bat
 cd C:\Users\Wade_TPE\Documents\Sai\ui
@@ -64,73 +18,41 @@ npm install
 npm run dev
 ```
 
-`npm run dev` 會自動啟動 runtime（:8787）；直接執行 vite 或其他方式啟動則什麼都不啟動（TEST-ISOLATION-002）。背景感知迴圈 `python -m sai run --loop` 自 2026-09-25 起不再自動啟動（早期構想，紀錄目前沒有功能使用）。UI 資料仍為 Demo／模擬，尚未串接 Python backend。詳見 `ui\UI_IMPLEMENTATION.md`。
+`npm run dev` 會一起啟動本機 runtime（`127.0.0.1:8787`）。介面在 `http://localhost:5173/next`。直接執行 vite 不會啟動 runtime（TEST-ISOLATION-002）。
 
-## 如何啟動
+開發版才有的文件入口：`/next?view=docs`。正式建置沒有它。
 
-建議入口（UI + Sai core loop）：
+模型金鑰在介面的設定頁輸入，寫到 `.env.local`，不進 git。沒有金鑰也能用示範供應商啟動。
 
-```bat
-cd C:\Users\Wade_TPE\Documents\Sai\ui
-npm run dev
-```
-
-僅 CLI：
-
-```bat
-cd C:\Users\Wade_TPE\Documents\Sai
-python -m sai run --once
-python -m sai run --loop
-```
-
-## 如何停止
-
-- UI：在跑 `npm run dev` 的終端按 `Ctrl+C`（會一併停止它自動啟動的 runtime）
-- `--once`：執行一輪後自動結束
-- 單獨 `--loop`：在終端按 `Ctrl+C`
-
-## 常用指令
-
-```bat
-python -m sai status
-python -m sai doctor
-python -m sai world
-python -m sai memory
-python -m sai universes
-python -m sai test-perception
-python -m sai record-outcome <episode_id> positive
-```
-
-## 如何測試
-
-```bat
-cd C:\Users\Wade_TPE\Documents\Sai
-pip install -r requirements.txt
-pip install -e .
-pytest -q
-```
-
-## 資料與 Log 位置
-
-全部在專案內：
-
-- 資料：`C:\Users\Wade_TPE\Documents\Sai\data`
-- Memory DB：`data\memory\sai_memory.db`
-- Logs：`data\logs\system.log` / `events.jsonl` / `decisions.jsonl` / `errors.log`
-
-## 如何新增 Universe
-
-1. 在 `sai/universes/<name>/` 建立套件，實作 `Universe` 介面（見 `sai/universes/base.py`）
-2. 準備 `knowledge/` `memory/` `skills/` `tools/` `agents/`
-3. 在 `sai/universes/__init__.py` 的 `discover_universes()` 註冊
-4. 在 `config/sai.yaml` 的 `routing.rules` 加匹配規則
-
-## 安裝
+## 怎麼測試
 
 ```bat
 cd C:\Users\Wade_TPE\Documents\Sai
 python -m pip install -r requirements.txt
 python -m pip install -e .
+pytest -q
 ```
 
-可選：複製 `.env.example` 為 `.env` 並設定本機模型 endpoint。沒有 API Key 也能用 mock provider 啟動。
+前端：
+
+```bat
+cd C:\Users\Wade_TPE\Documents\Sai\ui
+npx vitest run
+```
+
+改了 `docs/` 之後：`python scripts/validate_docs.py` 與 `python scripts/build_docs_bundle.py`。
+
+## 資料在哪
+
+全部在專案內的 `data/`。它是你的 Workspace：個人脈絡、知識、記憶、執行紀錄都是 append-only 的 JSONL 與 JSON 檔。備份就是複製這個資料夾。隔離測試與沙盒用自己的根目錄，不碰它。
+
+## 倉庫地圖
+
+- `sai/runtime/`：runtime 與 `SaiCore`（HTTP 入口 `SaiCore.chat`，一輪的核心 `SaiCore.handle`）。
+- `sai/models/`：`ModelRouter`、供應商與模型鏈。
+- `sai/knowledge/`、`sai/cognition/`：知識物件與成長。
+- `ui/`：React 介面；V4 在 `/next`。
+- `docs/`：手冊與機器真相。
+- `sai/core/`、`sai/universes/`：v0.1 的舊模組，runtime 不再使用，見 [Legacy 路徑](docs/handbook/03-architecture/legacy.md)。
+
+更多：[上手](docs/handbook/04-developer/getting-started.md)、[倉庫地圖](docs/handbook/04-developer/repository-map.md)、[架構圖](docs/handbook/03-architecture/architecture.md)。

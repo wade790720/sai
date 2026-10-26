@@ -12,7 +12,7 @@
 1. 編輯 `docs/handbook/**/*.md`  
 2. 若新頁：更新 `docs/handbook/index.yaml`  
 3. `python scripts/build_docs_bundle.py`  
-4. UI `/docs/handbook` 查看  
+4. 在開發版文件入口（`/next?view=docs`）查看  
 
 ## 改狀態真相
 

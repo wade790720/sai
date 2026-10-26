@@ -29,6 +29,8 @@ STATUS_HINTS = {
     "not-implemented",
     "available",
     "prototype",
+    # Retired v0.1 modules and surfaces keep their entry for history; the docs README defines the LEGACY tag.
+    "legacy",
 }
 
 
