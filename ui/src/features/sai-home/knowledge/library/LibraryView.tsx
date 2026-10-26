@@ -4,6 +4,7 @@ import type { TFunction } from 'i18next'
 import { Select } from '../../../../components/Listbox'
 import {
   runtimeLibrary,
+  runtimeLibraryAlias,
   runtimeLibraryShelf,
   runtimeLibrarySource,
   runtimeLibrarySources,
@@ -274,6 +275,15 @@ export function LibraryView({ closeToken, onDrawer, onAsk }: {
                   ? <p>{t('library.noneYet')}</p>
                   : <ul>{page.candidates.map((item) => <li key={item.id}>{item.title}</li>)}</ul>}
               </div>
+              <AliasBox
+                key={page.id}
+                aliases={page.aliases ?? []}
+                onAdd={async (alias) => {
+                  await runtimeLibraryAlias(page.id, alias)
+                  setPage({ ...page, aliases: [...(page.aliases ?? []), alias] })
+                }}
+                t={t}
+              />
               <div className="sn-lib-sec" data-testid="lib-cited" data-count={page.citation_count}>
                 <span>{t('library.cited')}</span>
                 <p>{page.citation_count > 0 ? t('library.citedCount', { count: page.citation_count }) : t('library.citedEmpty')}</p>
@@ -327,6 +337,34 @@ export function LibraryView({ closeToken, onDrawer, onAsk }: {
           )}
         </aside>
       )}
+    </div>
+  )
+}
+
+/** A human name for this source. It is not a citation and it is not translated. */
+function AliasBox({ aliases, onAdd, t }: { aliases: string[]; onAdd: (alias: string) => Promise<void>; t: TFunction }) {
+  const [draft, setDraft] = useState('')
+  const [failed, setFailed] = useState(false)
+  const add = async () => {
+    const alias = draft.trim()
+    if (!alias) return
+    setFailed(false)
+    try {
+      await onAdd(alias)
+      setDraft('')
+    } catch {
+      setFailed(true)
+    }
+  }
+  return (
+    <div className="sn-lib-sec" data-testid="lib-aliases">
+      <span>{t('library.aliases')}</span>
+      {aliases.length === 0 ? <p>{t('library.noneYet')}</p> : <ul>{aliases.map((alias) => <li key={alias}>{alias}</li>)}</ul>}
+      <form className="sn-lib-move" onSubmit={(e) => { e.preventDefault(); void add() }}>
+        <input data-testid="lib-alias" value={draft} onChange={(e) => setDraft(e.target.value)} aria-label={t('library.aliases')} />
+        <button type="submit" data-testid="lib-alias-add">{t('library.addAlias')}</button>
+      </form>
+      {failed && <p className="sn-lib-err">{t('library.aliasFailed')}</p>}
     </div>
   )
 }

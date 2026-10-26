@@ -16,6 +16,7 @@ from sai.models.secrets import scrub_secrets
 from sai.runtime.classify import classify_capability
 from sai.runtime.citations import finalize_citations
 from sai.runtime.context import ContextAssembler
+from sai.knowledge.source_alias import SourceAliasStore
 from sai.knowledge.workspace_store import WorkspaceKnowledgeStore
 from sai.runtime.events import EntityRef, RuntimeEventType
 from sai.runtime.knowledge_retriever import KnowledgeRetriever
@@ -339,9 +340,12 @@ class SaiCore:
         self.skills = skills if skills is not None else SkillStore(persist=persist_skills)
         # SELF-DOCUMENT-001: Sai's narratives about the person (its own file; not a Self item).
         self.narratives = narratives if narratives is not None else SelfNarrativeStore(persist=persist_narratives)
+        # ADR-061: one alias store shared by search and chat. The supplier is
+        # set on the write route, never taken from the client.
+        self.source_aliases = SourceAliasStore(persist=persist_knowledge)
         self.assembler = assembler or ContextAssembler(
             personal_context=self.personal_context,
-            knowledge_retriever=KnowledgeRetriever(self.knowledge),
+            knowledge_retriever=KnowledgeRetriever(self.knowledge, aliases=self.source_aliases),
             memory=self.memory,
             workspace_id=self.workspace_id,
             growth=self.growth,

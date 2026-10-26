@@ -58,6 +58,7 @@ export interface LibraryPage {
   by: string | null
   active: boolean
   imported_at: string | null
+  aliases?: string[]
 }
 
 export interface ShelfChoice {

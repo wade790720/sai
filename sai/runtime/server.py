@@ -888,11 +888,48 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
                 return
             self._json(200, {"ok": True, "shelf": row})
             return
+        if method == "POST" and rest.endswith("/aliases"):
+            from sai.knowledge.source_alias import HUMAN_SUPPLIED, SourceAliasError
+
+            source_id = rest[: -len("/aliases")].strip("/")
+            if not source_id or "/" in source_id or "\\" in source_id:
+                self._json(404, {"ok": False, "error": "not_found"})
+                return
+            alias = str((data or {}).get("alias") or "").strip()
+            if not alias:
+                self._json(400, {"ok": False, "error": "alias_required"})
+                return
+            # The source must already be in this workspace. The client does not
+            # choose the supplier or the actor (ADR-061).
+            known = library.page(source_id) is not None or any(
+                s.id == source_id for s in core.knowledge.list_sources(scope_id=core.workspace_id)
+            )
+            if not known:
+                self._json(404, {"ok": False, "error": "not_found"})
+                return
+            try:
+                row = core.source_aliases.add(
+                    workspace_id=core.workspace_id,
+                    source_id=source_id,
+                    alias=alias,
+                    actor="user",
+                    supplied_by=HUMAN_SUPPLIED,
+                )
+            except SourceAliasError as exc:
+                self._json(400, {"ok": False, "error": str(exc)})
+                return
+            self._json(200, {"ok": True, "alias": {"id": row.alias_id, "alias": row.alias, "source_id": row.source_id}})
+            return
         if method == "GET" and "/" not in rest:
             detail = library.page(rest)
             if detail is None:
                 self._json(404, {"ok": False, "error": "not_found"})
                 return
+            detail["aliases"] = [
+                a.alias for a in core.source_aliases.list_for_source(
+                    workspace_id=core.workspace_id, source_id=rest,
+                )
+            ]
             self._json(200, {"ok": True, "source": detail})
             return
         self._json(404, {"ok": False, "error": "not_found"})
@@ -1826,7 +1863,7 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
 
         if path in ("/v1/knowledge/search", "/knowledge/search"):
             q = (qs.get("q") or [""])[0]
-            retriever = KnowledgeRetriever(core.knowledge)
+            retriever = KnowledgeRetriever(core.knowledge, aliases=core.source_aliases)
             try:
                 items = retriever.retrieve(request_text=q, workspace_id=core.workspace_id)
             except AmbiguousReferenceError as exc:

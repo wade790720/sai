@@ -127,15 +127,22 @@ def test_loading_existing_sources_creates_zero_alias_rows(tmp_path: Path) -> Non
 
 
 def test_no_other_module_writes_aliases() -> None:
-    """No translation/backfill/import code path: the retriever is the one reader, and it never writes."""
+    """No translation or backfill. The library route is the one human write; retrieval only reads."""
     root = Path(__file__).resolve().parents[1] / "sai"
-    users = [p for p in root.rglob("*.py")
-             if p.name != "source_alias.py" and ("source_alias" in p.read_text(encoding="utf-8")
-                                                 or "SourceAliasStore" in p.read_text(encoding="utf-8"))]
-    assert [p.name for p in users] == ["knowledge_retriever.py"]
-    reader = users[0].read_text(encoding="utf-8")
-    for write in ("HUMAN_SUPPLIED", "aliases.add(", "aliases.remove(", "supplied_by"):
-        assert write not in reader, write
+    users = sorted(
+        p.name for p in root.rglob("*.py")
+        if p.name != "source_alias.py" and (
+            "source_alias" in p.read_text(encoding="utf-8")
+            or "SourceAliasStore" in p.read_text(encoding="utf-8")
+        )
+    )
+    assert users == ["core.py", "knowledge_retriever.py", "server.py"]
+    for name in ("core.py", "knowledge_retriever.py"):
+        text = next(p for p in root.rglob(name)).read_text(encoding="utf-8")
+        for write in ("HUMAN_SUPPLIED", "aliases.add(", "aliases.remove(", "supplied_by"):
+            assert write not in text, name
+    route = (root / "runtime" / "server.py").read_text(encoding="utf-8")
+    assert "source_aliases.add(" in route and "HUMAN_SUPPLIED" in route
 
 
 # ------------------------------------------------------------------ C2 human only

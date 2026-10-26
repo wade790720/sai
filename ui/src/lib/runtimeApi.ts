@@ -329,6 +329,14 @@ export async function runtimeLibrarySource(id: string): Promise<LibraryPage> {
   return body.source
 }
 
+export async function runtimeLibraryAlias(id: string, alias: string): Promise<{ id: string; alias: string; source_id: string }> {
+  const body = await fetchJson<{ alias: { id: string; alias: string; source_id: string } }>(
+    `/v1/library/sources/${encodeURIComponent(id)}/aliases`,
+    { method: 'POST', body: JSON.stringify({ alias }) },
+  )
+  return body.alias
+}
+
 export async function runtimeLibraryShelf(id: string, shelf: { domain: string; topic: string }): Promise<void> {
   await fetchJson(`/v1/library/sources/${encodeURIComponent(id)}/shelf`, { method: 'POST', body: JSON.stringify(shelf) })
 }
