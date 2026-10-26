@@ -10,8 +10,8 @@ Scope: WORLD-UI-002 → SAI-UX-005. This archive is local, uncommitted work. It 
 - [WORLD-UI-002](https://app.notion.com/p/3e356cf4ab0381ca98cbdf34e2dcf92f)
 - [SAI-UX-005](https://app.notion.com/p/3f756cf4ab03810ca90feb31e1fabecd)
 - Source audit: source-audit.md
-- Two Explorer options and primary references: 005-reference-comparison.md
-- MOCK source/provenance test plan: 005-fixture-plan.md
+- Two Explorer options and primary references: 005-reference-comparison.md（已封存：reports-evidence-archive/sai-ux-round2-20261013/005-reference-comparison.md）
+- MOCK source/provenance test plan: 005-fixture-plan.md（已封存：reports-evidence-archive/sai-ux-round2-20261013/005-fixture-plan.md）
 
 ## Before evidence
 

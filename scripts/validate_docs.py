@@ -155,6 +155,17 @@ def validate_roadmap(roadmap: object, state: object) -> list[str]:
                 errors.append(f"ROADMAP.yaml goal '{goal['id']}': missing '{key}'")
     if len(goal_ids) != len(set(goal_ids)):
         errors.append("ROADMAP.yaml: duplicate goal ids")
+    # ROADMAP v3.1: horizons are the approved version plan; every node names the version that delivers it.
+    horizons = roadmap.get("horizons")
+    horizon_ids: list[str] = []
+    if isinstance(horizons, list) and horizons:
+        for h in horizons:
+            if not isinstance(h, dict) or not h.get("id") or not isinstance(h.get("title"), str):
+                errors.append("ROADMAP.yaml: horizon needs id and title")
+                continue
+            horizon_ids.append(str(h["id"]))
+        if len(horizon_ids) != len(set(horizon_ids)):
+            errors.append("ROADMAP.yaml: duplicate horizon ids")
     node_ids = [str(n.get("id")) for n in nodes if isinstance(n, dict) and n.get("id")]
     if len(node_ids) != len(set(node_ids)):
         errors.append("ROADMAP.yaml: duplicate node ids")
@@ -189,6 +200,10 @@ def validate_roadmap(roadmap: object, state: object) -> list[str]:
             errors.append(f"ROADMAP.yaml node '{nid}': live_pending is never shipped")
         if acceptance == "owner_pending" and status == "shipped":
             errors.append(f"ROADMAP.yaml node '{nid}': owner_pending is never shipped")
+        if horizon_ids:
+            hz = node.get("horizon")
+            if hz not in horizon_ids:
+                errors.append(f"ROADMAP.yaml node '{nid}': horizon '{hz}' is not in horizons")
         serves = node.get("serves")
         if goal_ids:
             if not isinstance(serves, list) or not serves:

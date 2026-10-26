@@ -42,6 +42,8 @@
 
 可疑的 15 個，由最不重要排起：四份沒有標題的 `*finish-review.md` 評分表、三份一段話的 `*fix-verdict.md`／`scorecard.md`、一份 QA 前置計畫、一份外部參考比較、`sai-ux-20261012/design-comparison.html`（證據，違反證據不進 git）、一張 787 KB 的截圖、`reports/production-plan-approval.md`（回答欄空白）、被取代的首次發布報告、`reports/strategy-2026-09.md`（已收斂進 strategy.md）、`docs/source/創意池.md`（放在 canonical 資料夾但無人讀）。建議：7 份搬到桌面的證據封存、3 份併入同資料夾的報告、創意池搬到 `docs/reports/`。共省約 110 KB，不碰任何程式與測試。
 
+**處理結果（2026-10-26）**：Owner 照建議核准。封存資料夾「sai 資料集」當天凌晨被刪到資源回收桶，已還原到桌面，1,068 個檔案的 SHA256 全部核對無誤；7 份審查底稿搬進封存（design-comparison.html 早已在封存裡，只改標記），SHA256SUMS 與 manifest 各加 6 列（共 1,074）；13 份報告裡的提及改成「已封存：reports-evidence-archive/…」；3 份裁決併入同資料夾報告；創意池移到 `docs/reports/idea-pool-2026-09.md`。倉庫裡不再有連結指向被封存的檔。
+
 給新工程師的閱讀順序（12 份）：`AGENTS.md` → `docs/README.md` → what-is-sai → core-charter → overview → architecture → legacy → getting-started → SPEC.yaml → CURRENT_STATE.json → ROADMAP.yaml → DECISIONS.json → working-with-docs。`LOG.jsonl` 是查詢用，不從頭讀。
 
 ## 4. v1 之後的路線

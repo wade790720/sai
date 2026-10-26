@@ -70,9 +70,12 @@ export function RoadmapMap({ roadmap, lines, size }: { roadmap: RoadmapV2; lines
   const { t } = useTranslation('devDocs')
   const [filter, setFilter] = useState<RoadmapFilter>('all')
   const [selected, setSelected] = useState<string | null>(null)
-  const { nodes, edges } = useMemo(() => buildRoadmapMap(roadmap, filter, selected), [roadmap, filter, selected])
+  const [horizon, setHorizon] = useState<string | null>(null)
+  const horizons = roadmap.horizons ?? []
+  const { nodes, edges } = useMemo(() => buildRoadmapMap(roadmap, filter, selected, horizon), [roadmap, filter, selected, horizon])
   const byId = useMemo(() => new Map(roadmap.nodes.map((n) => [n.id, n])), [roadmap])
   const goals = useMemo(() => new Map((hasGoals(roadmap) ? roadmap.goals : []).map((g) => [g.id, g])), [roadmap])
+  const horizonTitle = (id?: string) => horizons.find((h) => h.id === id)?.title ?? id ?? '—'
   const node = selected ? byId.get(selected) : undefined
   const counts = useMemo(() => roadmap.nodes.reduce<Record<string, number>>((acc, n) => ({
     ...acc,
@@ -97,6 +100,17 @@ export function RoadmapMap({ roadmap, lines, size }: { roadmap: RoadmapV2; lines
         </ul>
       </div>
       <p className="rm-lead">{t('mapLead')}</p>
+      {horizons.length > 0 && (
+        <div className="rm-horizons">
+          <div className="docs-toggle" role="group" aria-label={t('mapHorizon')}>
+            <button type="button" aria-pressed={horizon === null} className={horizon === null ? 'is-active' : ''} onClick={() => setHorizon(null)}>{t('horizonAll')}</button>
+            {horizons.map((h) => (
+              <button key={h.id} type="button" aria-pressed={horizon === h.id} className={horizon === h.id ? 'is-active' : ''} onClick={() => setHorizon(horizon === h.id ? null : h.id)} title={h.proves}>{h.title}</button>
+            ))}
+          </div>
+          {horizon && <p className="rm-horizon__proves">{horizons.find((h) => h.id === horizon)?.proves}{horizons.find((h) => h.id === horizon)?.criterion ? ` ${t('horizonCriterion')}${horizons.find((h) => h.id === horizon)?.criterion}` : ''}</p>}
+        </div>
+      )}
       <NowStrip roadmap={roadmap} onSelect={setSelected} />
       <div className="rm-body">
         <div className="rm-canvas">
@@ -121,7 +135,7 @@ export function RoadmapMap({ roadmap, lines, size }: { roadmap: RoadmapV2; lines
             <Controls showInteractive={false} />
           </ReactFlow>
         </div>
-        {node && <NodePanel node={node} line={lines.find((l) => l.title === node.id)?.line} byId={byId} goalTitle={(id) => goals.get(id)?.title ?? id} onSelect={setSelected} />}
+        {node && <NodePanel node={node} line={lines.find((l) => l.title === node.id)?.line} byId={byId} goalTitle={(id) => goals.get(id)?.title ?? id} horizonTitle={horizonTitle} onSelect={setSelected} />}
       </div>
       <InProgressTable nodes={roadmap.nodes.filter((n) => n.status === 'in_progress')} onSelect={setSelected} />
     </div>
@@ -180,7 +194,7 @@ function InProgressTable({ nodes, onSelect }: { nodes: RoadmapNode[]; onSelect: 
   )
 }
 
-function NodePanel({ node, line, byId, goalTitle, onSelect }: { node: RoadmapNode; line?: number; byId: Map<string, RoadmapNode>; goalTitle: (id: string) => string; onSelect: (id: string) => void }) {
+function NodePanel({ node, line, byId, goalTitle, horizonTitle, onSelect }: { node: RoadmapNode; line?: number; byId: Map<string, RoadmapNode>; goalTitle: (id: string) => string; horizonTitle: (id?: string) => string; onSelect: (id: string) => void }) {
   const { t } = useTranslation('devDocs')
   const enables = [...byId.values()].filter((n) => n.depends_on?.includes(node.id))
   const row = (label: string, value: ReactNode) => <><dt>{label}</dt><dd>{value}</dd></>
@@ -198,6 +212,7 @@ function NodePanel({ node, line, byId, goalTitle, onSelect }: { node: RoadmapNod
       {node.why && <p className="rm-why">{node.why}</p>}
       {node.problem && <p className="rm-problem"><strong>{t('panel.problem')}</strong>{node.problem}</p>}
       <dl>
+        {node.horizon && row(t('panel.horizon'), horizonTitle(node.horizon))}
         {node.serves?.length ? row(t('panel.serves'), node.serves.map((g) => <span key={g} className="rm-serve">{goalTitle(g)}</span>)) : null}
         {node.acceptance && row(t('panel.acceptance'), <>{t(`acceptanceLabel.${node.acceptance}`)}{node.accepted_on && ` · ${node.accepted_on}`}{node.acceptance_note && <span className="rm-note">{node.acceptance_note}</span>}</>)}
         {row(t('panel.dependsOn'), node.depends_on?.length ? ids(node.depends_on) : '—')}

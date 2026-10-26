@@ -29,8 +29,12 @@ export interface RoadmapNode {
   acceptance_note?: string
   /** Labelled 「原型」. */
   maturity?: 'prototype'
+  /** Which version of the approved plan delivers it (a horizons id). */
+  horizon?: string
 }
-export interface RoadmapV2 { layers: RoadmapLayer[]; nodes: RoadmapNode[]; goals?: RoadmapGoal[] }
+/** One version of the plan: what it proves, and the criterion that says it is done. */
+export interface RoadmapHorizon { id: string; title: string; proves?: string; criterion?: string }
+export interface RoadmapV2 { layers: RoadmapLayer[]; nodes: RoadmapNode[]; goals?: RoadmapGoal[]; horizons?: RoadmapHorizon[] }
 
 /** The three toggles: only shipped (how Sai works today), everything, only the future. */
 export type RoadmapFilter = 'shipped' | 'all' | 'future'
@@ -75,7 +79,7 @@ export function chainOf(map: RoadmapV2, id: string): { up: Set<string>; down: Se
  * as one status everywhere. depends_on edges run from the foundation upward. With `focus`, the chain of
  * that node (what it builds on, what it enables) is lit and everything else dims. Read-only.
  */
-export function buildRoadmapMap(map: RoadmapV2, filter: RoadmapFilter, focus: string | null = null): { nodes: Node[]; edges: Edge[] } {
+export function buildRoadmapMap(map: RoadmapV2, filter: RoadmapFilter, focus: string | null = null, horizon: string | null = null): { nodes: Node[]; edges: Edge[] } {
   const goals = hasGoals(map) ? map.goals : [{ id: '', title: '', question: '' }]
   const members = (g: string, s: RoadmapStatus) => map.nodes.filter((n) => primaryGoal(n) === g && n.status === s && visibleIn(filter, n.status))
   const rowsFor = (s: RoadmapStatus) => Math.max(1, ...goals.map((g) => Math.ceil(members(g.id, s).length / ACROSS)))
@@ -83,7 +87,10 @@ export function buildRoadmapMap(map: RoadmapV2, filter: RoadmapFilter, focus: st
   const bandH = Object.fromEntries(bands.map((s) => [s, PAD + rowsFor(s) * NODE_H + (rowsFor(s) - 1) * GAP + PAD])) as Record<RoadmapStatus, number>
   const colW = PAD * 2 + ACROSS * NODE_W + (ACROSS - 1) * GAP
   const chain = focus ? chainOf(map, focus) : null
-  const inChain = (id: string) => !!chain && (id === focus || chain.up.has(id) || chain.down.has(id))
+  const byId = new Map(map.nodes.map((n) => [n.id, n]))
+  // A chosen version lights its own nodes and dims the rest; a selected node's chain wins over it.
+  const inHorizon = (id: string) => !horizon || byId.get(id)?.horizon === horizon
+  const inChain = (id: string) => chain ? (id === focus || chain.up.has(id) || chain.down.has(id)) : inHorizon(id)
   const nodes: Node[] = []
   const shown = new Set<string>()
 
@@ -104,7 +111,9 @@ export function buildRoadmapMap(map: RoadmapV2, filter: RoadmapFilter, focus: st
     for (const s of bands) {
       members(g.id, s).forEach((n, i) => {
         shown.add(n.id)
-        const role = !chain ? '' : n.id === focus ? ' is-focus' : chain.up.has(n.id) ? ' is-up' : chain.down.has(n.id) ? ' is-down' : ' is-dim'
+        const role = chain
+          ? (n.id === focus ? ' is-focus' : chain.up.has(n.id) ? ' is-up' : chain.down.has(n.id) ? ' is-down' : ' is-dim')
+          : (horizon && !inHorizon(n.id) ? ' is-dim' : '')
         nodes.push({
           id: n.id,
           type: 'cap',
@@ -130,7 +139,7 @@ export function buildRoadmapMap(map: RoadmapV2, filter: RoadmapFilter, focus: st
       id: `${d}->${n.id}`,
       source: d,
       target: n.id,
-      className: `rm-edge${chain ? (lit ? ' is-lit' : ' is-dim') : ''}`,
+      className: `rm-edge${chain ? (lit ? ' is-lit' : ' is-dim') : horizon && !lit ? ' is-dim' : ''}`,
       markerEnd: { type: MarkerType.ArrowClosed, width: 12, height: 12 },
       zIndex: lit ? 3 : 0,
     }

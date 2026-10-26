@@ -10,7 +10,7 @@ This Git snapshot contains code, the sprint's canonical documentation changes, r
 
 ## Reports and validation
 
-- [001 Executor Report](001-executor-report.md) and [selected design contract](design-contract.md). [Static A/B comparison](design-comparison.html) uses the same existing Core screenshot and clearly labelled illustrative scenes.
+- [001 Executor Report](001-executor-report.md) and [selected design contract](design-contract.md). Static A/B comparison（已封存：reports-evidence-archive/sai-ux-20261012/design-comparison.html） uses the same existing Core screenshot and clearly labelled illustrative scenes.
 - [002 Executor Report](002-executor-report.md).
 - [003 Executor Report](003-executor-report.md) and [technical source report](003-technical-source-report.md).
 - 003 browser results（已封存：reports-evidence-archive/sai-ux-20261012/evidence/003-browser-evidence-summary.json）: 518 grouped checks passed; actual Groq run's10 event IDs match durable Runtime records.

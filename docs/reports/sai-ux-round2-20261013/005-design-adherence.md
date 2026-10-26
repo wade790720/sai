@@ -40,7 +40,7 @@ These are scope limitations, not newly approved design directives or additional 
 
 ## Finish evidence and disposition
 
-`005-finish-review.md` preserves its initial `disposition: fix` findings and appends a bounded fix-only `disposition: ship` verdict. That verdict resolves two issues: the selected-inspector eyebrow moved into factual detail, and literal action glyphs replaced with Lucide icons. Its post-fix evidence is `evidence/002-visual-final/desktop-en-expanded-normal.png` and `mobile-en-expanded-reduced.png`; the reviewer explicitly inspected only those captures and `KnowledgeInspector.tsx` for the verdict. Current source independently corroborates both repairs. This documentation does not expand that verdict into another whole-surface review or independent rendering certification.
+`005-finish-review.md`（已封存：reports-evidence-archive/sai-ux-round2-20261013/005-finish-review.md） preserves its initial `disposition: fix` findings and appends a bounded fix-only `disposition: ship` verdict. That verdict resolves two issues: the selected-inspector eyebrow moved into factual detail, and literal action glyphs replaced with Lucide icons. Its post-fix evidence is `evidence/002-visual-final/desktop-en-expanded-normal.png` and `mobile-en-expanded-reduced.png`; the reviewer explicitly inspected only those captures and `KnowledgeInspector.tsx` for the verdict. Current source independently corroborates both repairs. This documentation does not expand that verdict into another whole-surface review or independent rendering certification.
 
 Production raster assets added by this extension: none. Engineering screenshots are verification evidence, not generated shipping artwork and not an asset-provenance substitution.
 

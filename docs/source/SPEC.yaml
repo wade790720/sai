@@ -2786,3 +2786,17 @@ dev_docs_portal:
     schema: "validate_docs also fails an unknown layer or status, a depends_on that is not a node, a state_key that does not resolve, and a wrong acceptance, maturity or ticket shape."
   map: "RoadmapMapView (@xyflow/react) draws one band per layer, top to bottom or left to right, with the filters 全部, 只看已完善 and 只看未來, a node panel with tickets and evidence, and an in-progress table of tickets. It replaces the portal's 架構 entry."
   not_in_scope: "section-level 在編輯器開啟 outside handbook headings and ADR titles; the ?source=1 raw view inside the V4 portal; a branch column; the /map SceneExplorer chunk still carries docs bundle data text (accepted)"
+
+# INTAKE-COLLECTION-001 / KNOWLEDGE-LIBRARY-001 - feeding a whole folder of sources (Owner decisions 2026-10-26)
+knowledge_intake_collections:
+  status: planned
+  source_task: INTAKE-COLLECTION-001
+  design: docs/reports/initial-nutrition-design-2026-10-26.md
+  source_types: "K-003A grows html (local file, text + headings + tables + lists, script/style/nav dropped, images kept as alt + relative path) and pdf (text layer via the attachments pdf worker; a scanned PDF is reported unreadable, no OCR). txt and md stay."
+  collection: "A folder, a zip or a multi-file drop is one collection; it uploads (POST /v1/attachments path), never a local path over HTTP (RUNTIME-CHAT-003A). Sai reports the inventory first: readable, unreadable with a reason, topics per folder; then the Owner activates all or per folder. Activation stays the governance gate (LIVING-003)."
+  triage: "Sai proposes which files are the Owner plans, preferences or methods (file name, first person, images without text) and routes them to Personal Context candidates (GOAL, PREFERENCE, PROJECT); the rest go to Knowledge staging. The Owner confirms the split."
+  independence: "One folder inside a collection is one independence group for domain formation (DomainSignal.independence_keys); 19 handouts of one course are one source, not 19."
+  images: "Illustrations referenced by an HTML source are not Knowledge; they stay attached to the source as figures (path + alt). No OCR."
+  library: "After intake every source has a shelf position: domain > topic > source, never deeper; auto-shelved by Sai, re-shelved by the Owner (append-only, never reverted by Sai); originals untouched (content-addressed); a source page shows its summary, concepts, candidates and the answers that cited it (KNOWLEDGE-LIBRARY-001)."
+  not_in_scope: "auto-activation; auto-confirmed domains; stuffing a collection into the prompt."
+

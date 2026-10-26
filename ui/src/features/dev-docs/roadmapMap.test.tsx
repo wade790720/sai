@@ -5,6 +5,11 @@ import { RoadmapMap } from './RoadmapMapView'
 
 /** ROADMAP v3 fixture: three goals, each of the four statuses, pending, verified and prototype nodes, one chain. */
 const FIXTURE: RoadmapV2 = {
+  horizons: [
+    { id: 'v1', title: 'v1 已出貨', proves: '迴圈是通的。' },
+    { id: 'v1.5', title: 'v1.5 編者', proves: '碎片變體系。', criterion: '十題認可七題。' },
+    { id: 'later', title: '擱置' },
+  ],
   goals: [
     { id: 'feed', title: '丟進去就會長', question: '它會自己變成我的知識嗎？' },
     { id: 'answer', title: '問它，用我的東西答本質', question: '它的回答是真的嗎？' },
@@ -18,14 +23,14 @@ const FIXTURE: RoadmapV2 = {
     { id: 'surface', title: '介面與體驗' },
   ],
   nodes: [
-    { id: 'read-now', title: 'Read-Now', layer: 'intake', status: 'shipped', serves: ['feed'], why: '丟網址就讀。' },
-    { id: 'companion', title: 'Companion', layer: 'intake', status: 'future', serves: ['see', 'feed'], why: '桌面上的球。' },
+    { id: 'read-now', title: 'Read-Now', layer: 'intake', status: 'shipped', horizon: 'v1', serves: ['feed'], why: '丟網址就讀。' },
+    { id: 'companion', title: 'Companion', layer: 'intake', status: 'future', horizon: 'later', serves: ['see', 'feed'], why: '桌面上的球。' },
     { id: 'model-router', title: '模型路由', layer: 'reasoning', status: 'shipped', serves: ['answer'], why: 'Sai 不等於任何一家模型。' },
     { id: 'providers', title: '模型供應商', layer: 'reasoning', status: 'in_progress', maturity: 'prototype', depends_on: ['model-router'], serves: ['answer'], why: '多家供應商。', problem: '三家供應商還是原型。' },
     { id: 'model-chain', title: '模型鏈', layer: 'reasoning', status: 'in_progress', acceptance: 'owner_pending', depends_on: ['model-router'], tickets: ['MODEL-CHAIN-001'], serves: ['answer'], why: '額度用完自動換下一個模型。', problem: '免費額度用完時對話會中斷。' },
     { id: 'answer-then-relate', title: '先答本質、再說關聯', layer: 'reasoning', status: 'in_progress', acceptance: 'owner_pending', depends_on: ['model-router', 'knowledge-retrieval'], decisions: ['ADR-076'], since: '2026-10-25', serves: ['answer'], why: '回答不為了湊資料。', problem: '回答常為了引用而扭曲。' },
     { id: 'knowledge-retrieval', title: '知識檢索', layer: 'knowledge', status: 'shipped', serves: ['answer', 'feed'], why: '找到你的東西。' },
-    { id: 'semantic-extraction', title: '語意抽取', layer: 'knowledge', status: 'planned', depends_on: ['knowledge-retrieval'], serves: ['feed'], why: '抽出概念。', problem: '匯入的東西只是文字塊。' },
+    { id: 'semantic-extraction', title: '語意抽取', layer: 'knowledge', status: 'planned', horizon: 'v1.5', depends_on: ['knowledge-retrieval'], serves: ['feed'], why: '抽出概念。', problem: '匯入的東西只是文字塊。' },
     { id: 'self-document', title: '自我文件', layer: 'self', status: 'shipped', acceptance: 'fable_verified', accepted_on: '2026-10-25', acceptance_note: '測試與沙盒通過。', serves: ['see'], why: 'Sai 說明自己。' },
     { id: 'weekly-review', title: '每週回顧', layer: 'self', status: 'future', depends_on: ['self-document'], serves: ['see'], why: '一週長了什麼。' },
     { id: 'dev-docs-portal', title: '開發用文件入口', layer: 'surface', status: 'in_progress', acceptance: 'owner_pending', tickets: [{ id: 'DEV-DOCS-PORTAL-001', url: 'https://app.notion.com/p/example' }], serves: ['see'], why: '開發時看文件。', problem: '文件散在倉庫裡。' },
@@ -84,6 +89,20 @@ describe('roadmap map (ROADMAP v3: goals × progress)', () => {
     expect(String(down.find((n) => n.id === 'model-chain')!.className)).toContain('is-down')
     // Without a selection nothing is dimmed.
     expect(summary('all').some((l) => l.includes('is-dim'))).toBe(false)
+  })
+
+  it('a chosen version lights its nodes and dims the rest; a selected chain still wins', () => {
+    const v15 = buildRoadmapMap(FIXTURE, 'all', null, 'v1.5')
+    const cls = (id: string) => String(v15.nodes.find((n) => n.id === id)!.className)
+    expect(cls('semantic-extraction')).not.toContain('is-dim')
+    expect(cls('read-now')).toContain('is-dim')
+    expect(cls('model-chain')).toContain('is-dim')
+    expect(v15.edges.find((e) => e.id === 'knowledge-retrieval->semantic-extraction')!.className).toBe('rm-edge is-dim')
+    const chained = buildRoadmapMap(FIXTURE, 'all', 'semantic-extraction', 'v1.5')
+    expect(String(chained.nodes.find((n) => n.id === 'knowledge-retrieval')!.className)).toContain('is-up')
+    const html = render()
+    expect(html).toContain('全部版本')
+    expect(html).toContain('v1.5 編者')
   })
 
   it('is read-only: no node can be dragged or connected', () => {

@@ -42,7 +42,7 @@ Baseline scores below are the reviewer's retrospective heuristic estimate from i
 | Emotional detail | 5 | 2.50 | 4.40 | Clear next step, truthful source provenance and low interruption |
 | **Total** | **100** | **57.20** | **88.10** | **Internal threshold met; not formal user research** |
 
-Full independent reasoning: `007-finish-review.md`; source adherence and 31 fingerprints: `007-design-adherence.md`. Reviewer opened all 20 scoped gate images and baseline comparisons. No material finish fixes were required after the functional repairs below. Settings later uses the same shell; Docs' final replay still passes.
+Full independent reasoning: `007-finish-review.md`（已封存：reports-evidence-archive/sai-ux007-008-20261013/007-finish-review.md）; source adherence and 31 fingerprints: `007-design-adherence.md`. Reviewer opened all 20 scoped gate images and baseline comparisons. No material finish fixes were required after the functional repairs below. Settings later uses the same shell; Docs' final replay still passes.
 
 ## Verification and failure history
 

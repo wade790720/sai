@@ -4,7 +4,7 @@
 
 Date: 2026-10-12 (Asia/Taipei). Executor artifact, not canonical machine truth.
 
-Scope: compare two compositions for the existing Sai Home and Contextual HUD. The interactive artifact is `design-comparison.html`. Every scene is labelled **STATIC DESIGN**. Conversation text and event sequences are illustrative. The Knowledge scene is labelled **STATIC DIAGRAM** and does not assert real knowledge, relation strength, module execution, or growth. A raster capture of the incumbent Core is reused; no second live Core, renderer, or state model exists in this artifact.
+Scope: compare two compositions for the existing Sai Home and Contextual HUD. The interactive artifact is `design-comparison.html`（已封存：reports-evidence-archive/sai-ux-20261012/design-comparison.html）. Every scene is labelled **STATIC DESIGN**. Conversation text and event sequences are illustrative. The Knowledge scene is labelled **STATIC DIAGRAM** and does not assert real knowledge, relation strength, module execution, or growth. A raster capture of the incumbent Core is reused; no second live Core, renderer, or state model exists in this artifact.
 
 ## Existing implementation inspected
 

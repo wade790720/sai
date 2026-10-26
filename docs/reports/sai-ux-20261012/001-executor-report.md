@@ -16,7 +16,7 @@ The mobile input shares a row with attachment/Research controls and is squeezed 
 
 ## Comparable directions and selection
 
-See `design-comparison.html` and `design-contract.md`: both compositions use identical content density in Idle, Working and Exploring Knowledge. All sample views are labeled STATIC DESIGN, with no claimed live execution.
+See `design-comparison.html`（已封存：reports-evidence-archive/sai-ux-20261012/design-comparison.html） and `design-contract.md`: both compositions use identical content density in Idle, Working and Exploring Knowledge. All sample views are labeled STATIC DESIGN, with no claimed live execution.
 
 | Criterion | A: Centered calm presence | B: Offset cognitive desk |
 |---|---|---|

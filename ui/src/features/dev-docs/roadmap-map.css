@@ -12,6 +12,8 @@
 .rm-body { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 12px; }
 .rm-canvas { height: min(84vh, 1040px); min-height: 480px; border: 1px solid var(--sn-line); border-radius: 12px; overflow: hidden; background: rgba(255, 255, 255, 0.015); }
 
+.rm-horizons { display: flex; flex-direction: column; gap: 6px; }
+.rm-horizon__proves { margin: 0; font-size: 12.5px; line-height: 1.5; color: var(--sn-ink-2); }
 .rm-lead { margin: 0; max-width: 78ch; font-size: 13px; line-height: 1.5; color: var(--sn-ink-2); }
 
 /* Goal columns and status bands are plain nodes behind the capabilities. */
