@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""CLI: stage a local .txt/.md source into a Knowledge ingestion run (K-003A).
+"""CLI: stage a local .txt/.md/.html/.pdf source into a Knowledge ingestion run (K-003A).
 
 No AI extraction. Always stages first — never writes destination Workspace/Pack.
 """
@@ -35,7 +35,7 @@ def _parse_destination(raw: str) -> KnowledgeScope:
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="K-003A Knowledge source intake → staging")
-    parser.add_argument("--source", required=True, help="Path to .txt or .md source")
+    parser.add_argument("--source", required=True, help="Path to .txt, .md, .html or .pdf source")
     parser.add_argument(
         "--destination",
         default="workspace.local-default",
@@ -65,7 +65,8 @@ def main(argv: list[str] | None = None) -> int:
             staging_root=Path(args.staging_root) if args.staging_root else None,
         )
     except (IngestionError, ValueError) as exc:
-        print(f"FAILED: {exc}", file=sys.stderr)
+        code = getattr(exc, "code", None)
+        print(f"FAILED: {exc}" + (f" ({code})" if code else ""), file=sys.stderr)
         return 1
 
     print(f"status: {run.status.value}")

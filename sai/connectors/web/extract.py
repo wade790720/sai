@@ -10,6 +10,10 @@ and invites it to "summarise" the menu. This keeps the article:
   * records title / site / description / byline / date / language / canonical
     from <title> and <meta>, and nothing that was not actually there
 
+document=True (local HTML files for Knowledge intake) reads <template>, keeps heading
+levels ('#'..'######'), table rows as pipe rows, and images as
+'[圖：alt](src)', each listed on ExtractedPage.images as {src, alt}.
+
 If the layout-skipping pass leaves almost nothing (an unclosed <nav> can
 swallow a page in a forgiving parser), a second pass keeps layout blocks and
 only drops code — less clean, never empty by accident.
@@ -51,12 +55,17 @@ class ExtractedPage:
     truncated: bool = False
     method: str = "html"
     warnings: list[str] = field(default_factory=list)
+    images: list[dict[str, str]] = field(default_factory=list)
 
 
 class _Parser(HTMLParser):
-    def __init__(self, skip: frozenset[str]) -> None:
+    def __init__(self, skip: frozenset[str], document: bool = False) -> None:
         super().__init__(convert_charrefs=True)
         self.skip = skip
+        self.document = document
+        self.images: list[dict[str, str]] = []
+        self.row: Optional[list[bool]] = None  # document mode: one flag per cell, True for <th>
+        self.table_rows = 0
         self.skip_stack: list[str] = []
         self.main_depth = 0
         self.main_tag: Optional[str] = None
@@ -79,6 +88,18 @@ class _Parser(HTMLParser):
         if text:
             self.blocks.append((self.prefix + text, self.main_depth > 0))
         self.prefix = ""
+
+    def _end_row(self) -> None:
+        cells, self.row = self.row, None
+        text = _WS.sub(" ", "".join(self.buf)).strip()
+        self.buf = []
+        if not text:
+            return
+        inside = self.main_depth > 0
+        self.blocks.append((f"| {text} |", inside))
+        if self.table_rows == 0 and cells and all(cells):
+            self.blocks.append(("|" + " --- |" * len(cells), inside))
+        self.table_rows += 1
 
     def handle_starttag(self, tag: str, attrs: list[tuple[str, Optional[str]]]) -> None:
         a = {k.lower(): (v or "") for k, v in attrs}
@@ -105,10 +126,37 @@ class _Parser(HTMLParser):
             self._flush()
             self.skip_stack.append(tag)
             return
+        if self.document:
+            if tag == "img":
+                src, alt = a.get("src", "").strip(), _WS.sub(" ", a.get("alt", "")).strip()
+                if src.startswith("data:"):  # never inline image bytes
+                    src = ""
+                if src:
+                    self.images.append({"src": src, "alt": alt})
+                self.buf.append(f" [圖：{alt}]({src}) " if src else f" [圖：{alt}] ")
+                return
+            if tag == "table":
+                self.table_rows = 0
+            if tag == "tr":
+                if self.row is not None:
+                    self._end_row()
+                self._flush()
+                self.row = []
+                return
+            if tag in ("td", "th") and self.row is not None:
+                if self.row:
+                    self.buf.append(" | ")
+                self.row.append(tag == "th")
+                return
+            if self.row is not None and tag in _BLOCK and tag != "table":
+                self.buf.append(" ")  # a block inside a cell stays in its row
+                return
         if tag in _BLOCK:
+            if self.row is not None:
+                self._end_row()
             self._flush()
         if tag in _HEADINGS:
-            self.prefix = "## "
+            self.prefix = "#" * int(tag[1]) + " " if self.document else "## "
         elif tag == "li":
             self.prefix = "- "
         elif tag == "blockquote":
@@ -131,6 +179,10 @@ class _Parser(HTMLParser):
                 while self.skip_stack and self.skip_stack.pop() != tag:
                     pass
             return
+        if self.row is not None and tag in _BLOCK:
+            if tag in ("tr", "table"):
+                self._end_row()
+            return
         if tag in _BLOCK:
             self._flush()
         if tag == self.main_tag and self.main_depth > 0:
@@ -146,11 +198,13 @@ class _Parser(HTMLParser):
 
     def close(self) -> None:
         super().close()
+        if self.row is not None:
+            self._end_row()
         self._flush()
 
 
-def _parse(html: str, skip: frozenset[str]) -> _Parser:
-    parser = _Parser(skip)
+def _parse(html: str, skip: frozenset[str], document: bool = False) -> _Parser:
+    parser = _Parser(skip, document)
     try:
         parser.feed(html)
         parser.close()
@@ -168,7 +222,9 @@ def _join(blocks: list[str]) -> str:
     return "\n\n".join(out)
 
 
-def extract_page(html: str, *, content_type: str = "text/html", max_chars: int = MAX_TEXT_CHARS) -> ExtractedPage:
+def extract_page(
+    html: str, *, content_type: str = "text/html", max_chars: int = MAX_TEXT_CHARS, document: bool = False
+) -> ExtractedPage:
     """HTML (or plain text / markdown) -> ExtractedPage. Never raises."""
     if content_type in ("text/plain", "text/markdown", "text/x-markdown"):
         text = (html or "").replace("\r\n", "\n").strip()
@@ -178,10 +234,12 @@ def extract_page(html: str, *, content_type: str = "text/html", max_chars: int =
             max_chars,
         )
 
-    parser = _parse(html or "", _ALWAYS_SKIP | _LAYOUT_SKIP)
+    # A saved local page may keep its real content in <template> (detail views): inert markup, read as text.
+    always = _ALWAYS_SKIP - {"template"} if document else _ALWAYS_SKIP
+    parser = _parse(html or "", always | _LAYOUT_SKIP, document)
     method = "html"
     if sum(len(t) for t, _ in parser.blocks) < 200:
-        fallback = _parse(html or "", _ALWAYS_SKIP)
+        fallback = _parse(html or "", always, document)
         if sum(len(t) for t, _ in fallback.blocks) > sum(len(t) for t, _ in parser.blocks):
             fallback.title = fallback.title or parser.title
             parser, method = fallback, "html-fallback"
@@ -207,6 +265,7 @@ def extract_page(html: str, *, content_type: str = "text/html", max_chars: int =
         language=parser.lang,
         canonical_url=parser.canonical,
         method=method,
+        images=parser.images,
     )
     if not text:
         page.warnings.append("no readable text found in the page")

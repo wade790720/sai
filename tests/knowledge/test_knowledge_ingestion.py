@@ -66,10 +66,10 @@ def test_empty_source_rejected(tmp_path: Path):
 
 
 def test_unsupported_file_rejected(tmp_path: Path):
-    pdf = tmp_path / "doc.pdf"
-    pdf.write_text("%PDF-1.4 fake", encoding="utf-8")
+    doc = tmp_path / "doc.docx"
+    doc.write_text("not a supported type", encoding="utf-8")
     with pytest.raises(IngestionError, match="unsupported"):
-        run_ingestion(_req(pdf, run_id="pdf-001"), staging_root=tmp_path)
+        run_ingestion(_req(doc, run_id="docx-001"), staging_root=tmp_path)
 
 
 def test_content_hash_deterministic():

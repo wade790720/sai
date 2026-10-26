@@ -16,6 +16,7 @@ import {
 } from './runtimeConnection'
 
 import { filenameHeader, type AttachmentReceipt, type EgressRoute } from '../features/home/attachments/model'
+import type { Collection, Route } from '../features/sai-home/collection/model'
 export type { AttachmentReceipt, EgressRoute } from '../features/home/attachments/model'
 
 const DEFAULT_BASE = 'http://127.0.0.1:8787'
@@ -271,6 +272,39 @@ export async function runtimeUploadAttachment(file: Blob, name: string, signal?:
   noteRuntimeReachable()
   if (!res.ok) throw await httpError(res)
   return ((await res.json()) as { attachment: AttachmentReceipt }).attachment
+}
+
+/** INTAKE-COLLECTION-001: one collection (folder, zip or multi-file drop). Types in features/sai-home/collection/model. */
+export async function runtimeCreateCollection(name: string): Promise<Collection> {
+  return (await fetchJson<{ collection: Collection }>('/v1/collections', { method: 'POST', body: JSON.stringify({ name }) })).collection
+}
+
+/** One file of a collection, through the attachment upload path. `path` is its place inside the collection, never a disk path. */
+export async function runtimeUploadCollectionFile(collectionId: string, path: string, file: Blob, signal?: AbortSignal): Promise<void> {
+  let res: Response
+  try {
+    res = await fetch(`${getRuntimeApiBase()}/v1/attachments`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/octet-stream', 'X-Sai-Collection': collectionId, 'X-Sai-Path': encodeURIComponent(path) },
+      body: file,
+      signal,
+    })
+  } catch (err) {
+    noteRuntimeUnreachable()
+    throw err
+  }
+  noteRuntimeReachable()
+  if (!res.ok) throw await httpError(res)
+}
+
+const collectionPost = async (id: string, action: string, body: object): Promise<Collection> =>
+  (await fetchJson<{ collection: Collection }>(`/v1/collections/${encodeURIComponent(id)}/${action}`, { method: 'POST', body: JSON.stringify(body) })).collection
+
+export const runtimeCollectionInventory = (id: string) => collectionPost(id, 'inventory', {})
+export const runtimeConfirmCollection = (id: string, routes: Record<string, Route>) => collectionPost(id, 'confirm', { routes })
+/** Activation is the Owner's step (LIVING-003): all Knowledge files, or one folder. */
+export async function runtimeActivateCollection(id: string, folder?: string): Promise<{ collection: Collection; activated: string[] }> {
+  return fetchJson(`/v1/collections/${encodeURIComponent(id)}/activate`, { method: 'POST', body: JSON.stringify(folder === undefined ? {} : { folder }) })
 }
 
 export async function runtimeAttachment(id: string): Promise<AttachmentReceipt> {

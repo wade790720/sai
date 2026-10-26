@@ -21,6 +21,8 @@ SEGMENTATION_VERSION = "segment.v1"
 class IngestionSourceType(str, Enum):
     TEXT = "TEXT"
     MARKDOWN = "MARKDOWN"
+    HTML = "HTML"
+    PDF = "PDF"
 
 
 class IngestionRunStatus(str, Enum):
@@ -32,7 +34,7 @@ class IngestionRunStatus(str, Enum):
 
 
 class IngestionRequest(BaseModel):
-    """Request to stage a local text/markdown source."""
+    """Request to stage a local text/markdown/HTML/PDF source."""
 
     model_config = ConfigDict(extra="forbid")
 
@@ -101,6 +103,9 @@ class IngestionSourceRecord(BaseModel):
     content_hash: str
     byte_length: int
     char_length: int
+    #: HTML only: images the page references, {src (as written), alt}.
+    #: Figures of the source, not Knowledge.
+    images: list[dict[str, str]] = Field(default_factory=list)
 
 
 class IngestionRun(BaseModel):

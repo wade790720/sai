@@ -12,7 +12,7 @@ import yaml
 
 from sai.knowledge.ingestion.intake import (
     IngestionIntakeError,
-    load_source_text,
+    load_source,
     resolve_source_type,
 )
 from sai.knowledge.ingestion.models import (
@@ -41,7 +41,14 @@ PathLike = Union[str, Path]
 
 
 class IngestionError(ValueError):
-    """Raised when an ingestion run cannot complete."""
+    """Raised when an ingestion run cannot complete.
+
+    `code` names why a source was unreadable (e.g. pdf_no_text_layer), when known.
+    """
+
+    def __init__(self, message: str, code: Optional[str] = None) -> None:
+        super().__init__(message)
+        self.code = code
 
 
 def default_staging_root() -> Path:
@@ -70,7 +77,7 @@ def _source_kind_for_type(source_type) -> SourceKind:
     # Markdown/articles map to ARTICLE; plain text to OTHER unless annotated.
     from sai.knowledge.ingestion.models import IngestionSourceType
 
-    if source_type == IngestionSourceType.MARKDOWN:
+    if source_type in (IngestionSourceType.MARKDOWN, IngestionSourceType.HTML):
         return SourceKind.ARTICLE
     return SourceKind.OTHER
 
@@ -120,18 +127,20 @@ def run_ingestion(
 
     try:
         source_type = resolve_source_type(source_path, request.source_type)
-        raw = load_source_text(source_path)
+        loaded = load_source(source_path, source_type)
     except (IngestionIntakeError, ValueError) as exc:
         run.status = IngestionRunStatus.FAILED
         run.errors.append(str(exc))
-        raise IngestionError(str(exc)) from exc
+        raise IngestionError(str(exc), code=getattr(exc, "code", None)) from exc
+    raw = loaded.text
+    warnings.extend(loaded.warnings)
 
     normalized = normalize_text(raw)
     if not normalized.strip():
         msg = f"normalized source is empty: {source_path}"
         run.status = IngestionRunStatus.FAILED
         run.errors.append(msg)
-        raise IngestionError(msg)
+        raise IngestionError(msg, code="source_empty")
 
     content_hash = content_sha256(normalized)
     run_id = _slug_run_id(content_hash, request.run_id)
@@ -171,6 +180,7 @@ def run_ingestion(
         content_hash=content_hash,
         byte_length=len(normalized.encode("utf-8")),
         char_length=len(normalized),
+        images=loaded.images,
     )
     run.source = source_record
 
@@ -212,6 +222,7 @@ def run_ingestion(
             "content_hash": content_hash,
             "source_type": source_type.value,
             "fixture": bool(request.metadata.get("fixture")),
+            **({"images": loaded.images} if loaded.images else {}),
             **{k: v for k, v in request.metadata.items() if k != "fixture"},
         },
     )

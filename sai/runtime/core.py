@@ -380,6 +380,10 @@ class SaiCore:
         self.domain_formation.reflex = reflex  # ADR-074 shadow placement (own switch)
         # RUNTIME-CHAT-003A: attachment intake (handles to stored bytes only).
         self.attachments = attachments if attachments is not None else AttachmentService(persist=persist_attachments)
+        # INTAKE-COLLECTION-001: folder / zip / multi-file intake, staged through K-003A.
+        from sai.knowledge.ingestion.collection import CollectionService
+
+        self.collections = CollectionService(persist=persist_attachments)
         # LIVING-004B: ResearchRun history. Constructing it closes any run a
         # previous process left unfinished — research never resumes by itself.
         self.research = research_mod.ResearchService(research_store, persist=persist_research)

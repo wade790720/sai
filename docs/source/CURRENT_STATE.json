@@ -330,7 +330,7 @@
     "knowledge-intake-pipeline": {
       "status": "verified",
       "maturity": "VERIFIED",
-      "note": "K-003A SOURCE→normalize→segment→staging; .txt/.md only; no AI"
+      "note": "K-003A SOURCE→normalize→segment→staging; .txt/.md/.html/.pdf (PDF text layer only, a scan is reported pdf_no_text_layer); no AI. INTAKE-COLLECTION-001: a folder, zip or multi-file drop uploads as one collection (POST /v1/attachments + X-Sai-Collection), gets an inventory (readable staged, unreadable with a reason, HTML figures, topics per folder), a Knowledge / Personal Context split the Owner confirms, and activation per folder or all; one folder = one independence key"
     },
     "knowledge-semantic-extraction": {
       "status": "not-implemented",

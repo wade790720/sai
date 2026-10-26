@@ -7,6 +7,9 @@ import { useConversation } from '../home/useConversation'
 import { runtimeReadSource } from '../../lib/runtimeApi'
 import { openGlobalSearch } from '../search/openGlobalSearch'
 import { ChatView } from './chat/ChatView'
+import { CollectionCard } from './collection/CollectionCard'
+import { busyPhase } from './collection/model'
+import { useCollectionImport } from './collection/useCollectionImport'
 import { DailyIsland } from './daily/DailyIsland'
 import { DailyProvider, useDaily } from './daily/DailyStore'
 import { ReviewJournal } from './daily/ReviewJournal'
@@ -128,7 +131,9 @@ function HomeNextPage() {
     }
     wasReasoning.current = conv.reasoning
   }, [conv.reasoning, conv.phase])
-  const coreState: SaiCoreState = conv.reasoning && conv.phase !== -2 ? 'reasoning' : outcome ? 'outcome' : 'idle'
+  // INTAKE-COLLECTION-001: a drop being uploaded, counted or activated shows on the orb as work.
+  const collection = useCollectionImport()
+  const coreState: SaiCoreState = (conv.reasoning && conv.phase !== -2) || busyPhase(collection.phase) ? 'reasoning' : outcome ? 'outcome' : 'idle'
 
   const askFromHome = useCallback((text: string) => {
     setHomeCard(true)
@@ -249,10 +254,12 @@ function HomeNextPage() {
           {mode === 'home' && selfDoc && <SelfDocumentView target={selfDoc} onClose={() => setSelfDoc(null)} />}
           {mode === 'home' && !selfDoc && (
             <>
-              <HomeOrbit coreState={coreState} attentive={focused} panelOpen={strip} onTogglePanel={toggleStrip} sideCard={homeCard} onOpenChat={() => setMode('chat')} onOpenKnowledge={openKnowledge} onOpenGrowth={() => onMode('growth')} onOpenProposals={() => { onMode('growth'); setGrowthSection('proposals') }} onOpenSkills={() => openSkills()} onOpenSelf={setSelfDoc} />
+              <HomeOrbit coreState={coreState} attentive={focused} panelOpen={strip} onTogglePanel={toggleStrip} sideCard={homeCard || collection.phase !== 'idle'}onOpenChat={() => setMode('chat')} onOpenKnowledge={openKnowledge} onOpenGrowth={() => onMode('growth')} onOpenProposals={() => { onMode('growth'); setGrowthSection('proposals') }} onOpenSkills={() => openSkills()} onOpenSelf={setSelfDoc} />
               {/* While the answer card shows, its own input continues that thread; the center composer would start a new one. */}
-              {!answerShown(homeCard, conv.messages, conv.reasoning) && <HomeComposer onSend={askFromHome} onVideo={(id) => setParams({ video: id })} onRead={readFromHome} onFocusChange={setFocused} disabled={conv.reasoning} />}
-              {homeCard && <HomeAnswer conv={conv} onOpenChat={() => onMode('chat')} onClose={() => setHomeCard(false)} onFocusChange={setFocused} />}
+              {!answerShown(homeCard, conv.messages, conv.reasoning) && <HomeComposer onSend={askFromHome} onVideo={(id) => setParams({ video: id })} onRead={readFromHome} onFiles={collection.start} onFocusChange={setFocused} disabled={conv.reasoning || busyPhase(collection.phase)} />}
+              {/* A drop's inventory takes the answer card's place until it is closed. */}
+              {collection.phase !== 'idle' ? <CollectionCard imp={collection} />
+                : homeCard && <HomeAnswer conv={conv} onOpenChat={() => onMode('chat')} onClose={() => setHomeCard(false)} onFocusChange={setFocused} />}
               <DailyIsland onProfile={() => onMode('profile')} />
             </>
           )}

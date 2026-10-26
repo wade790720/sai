@@ -908,6 +908,13 @@ kernel_workspace_boundary:
       is the machine contract (kind + id). Allowed kinds: workspace,
       knowledge_pack, staging. Kernel and Template cannot own Knowledge content.
     always_begins_in_staging: true
+    source_types:
+      - "TEXT: .txt"
+      - "MARKDOWN: .md / .markdown"
+      - "HTML: .html / .htm, read by the web extractor in document mode: h1-h6 kept as # headings, tables as pipe rows, lists as - items; script, style, nav, header, footer and aside dropped; an image becomes [圖：alt](src) and its src is listed in source.images (figures of the source, not Knowledge)"
+      - "PDF: .pdf, read by the attachment PDF worker (pypdf text layer, no OCR)"
+    unreadable:
+      pdf_no_text_layer: "a PDF without a usable text layer (a scan) is not staged; message 掃描檔，需要 OCR"
     staging_first_rule: >
       All ingestion MUST begin in STAGING. Runtime creates staging.<run_id>.
       requested_destination_scope is the intended final home (workspace |

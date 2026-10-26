@@ -1,0 +1,255 @@
+"""INTAKE-COLLECTION-001 steps 3-6 — collection import, triage, independence, figures."""
+
+from __future__ import annotations
+
+import io
+import json
+import urllib.parse
+import zipfile
+from pathlib import Path
+
+import pytest
+
+from sai.cognition.candidates import CandidateKind, KnowledgeCandidate
+from sai.cognition.growth import GrowthDelta
+from sai.cognition.growth_engine import GrowthOutcome
+from sai.cognition.universe import UniverseRef
+from sai.knowledge.ingestion.collection import (
+    CollectionError,
+    CollectionService,
+    clean_path,
+    independence_key,
+)
+from sai.runtime.domain_candidate import DomainCandidateStore
+from sai.runtime.domain_formation import DomainFormationService
+from sai.runtime.domain_signal import DomainSignalStore
+from sai.runtime.personal_context import PersonalContextStore
+from tests.test_runtime_chat_003a import http
+from tests.test_runtime_chat_003b import make_pdf, scanned_pdf
+
+WS = "workspace.local-default"
+
+
+def page(title: str, body: str, imgs: tuple[str, ...] = ()) -> bytes:
+    tags = "".join(f'<img src="{src}" alt="圖 {i}">' for i, src in enumerate(imgs))
+    filler = "這一段說明書裡的重點，讓頁面有足夠的正文可以讀。" * 8
+    return (f"<html><head><title>{title}</title></head><body><nav>NAV</nav><h1>{title}</h1>"
+            f"<p>{body} {filler}</p>{tags}</body></html>").encode("utf-8")
+
+
+JPEG = b"\xff\xd8\xff\xe0" + b"\x00" * 64
+
+FILES = {
+    "drop/Course/01 intro.pdf": make_pdf(["Lesson one covers prompts and video workflows in detail."]),
+    "drop/Course/02 voice.pdf": make_pdf(["Lesson two covers cloning a voice and lip sync steps."]),
+    "drop/Course/03 scan.pdf": scanned_pdf(),
+    "drop/Books/定價精華.html": page("定價精華｜某作者", "定價的三個原則", ("figs/c0.jpg", "figs/c1.jpg", "figs/missing.jpg")),
+    "drop/Books/故事精華.html": page("故事精華｜另一位作者", "故事行銷"),
+    "drop/Books/figs/c0.jpg": JPEG,
+    "drop/Books/figs/c1.jpg": JPEG,
+    "drop/Books/stray.jpg": JPEG,
+    "drop/Books/notes.docx": b"PK\x03\x04 not really",
+    "drop/Evelyn_執行路線圖.html": page("Evelyn 課程執行路線圖", "六個階段"),
+    "drop/IG萃取/allymeili-腳本拆解.md": "# Hook 拆解\n\n## 數據\n\n哪種 Hook 表現最好。".encode("utf-8"),
+    "drop/喜歡的貼文風格/s1.jpg": JPEG,
+}
+
+
+def feed(data: bytes):
+    def stream(sink):
+        for i in range(0, len(data), 4096):
+            sink(data[i:i + 4096])
+        return len(data)
+    return stream
+
+
+def build(tmp_path: Path, files: dict[str, bytes] = FILES) -> tuple[CollectionService, str]:
+    svc = CollectionService(root=tmp_path / "col", staging_root=tmp_path / "staging")
+    cid = svc.create(WS, "初始養分")["id"]
+    for path, data in files.items():
+        svc.add_file(cid, WS, path, feed(data))
+    return svc, cid
+
+
+def by_path(view: dict) -> dict[str, dict]:
+    return {i["path"]: i for i in view["items"]}
+
+
+def test_inventory_stages_readable_and_reports_the_rest(tmp_path: Path):
+    svc, cid = build(tmp_path)
+    view = svc.inventory(cid, WS)
+    s = view["summary"]
+    assert view["status"] == "INVENTORIED"
+    assert s["readable"] == 6
+    assert s["unreadable"] == {"pdf_no_text_layer": 1}
+    assert s["unsupported"] == {"image_not_knowledge": 1, "type_unsupported": 1}
+    assert s["figures"] == 2
+    assert all(p["reason"] for p in s["problems"])
+    assert sorted(s["personal"]) == ["Evelyn_執行路線圖.html", "IG萃取/allymeili-腳本拆解.md", "喜歡的貼文風格/s1.jpg"]
+
+    items = by_path(view)
+    assert items["Books/figs/c0.jpg"]["figure_of"] == ["Books/定價精華.html"]
+    assert items["Course/03 scan.pdf"]["reason"] == "pdf_no_text_layer"
+    folders = {f["name"]: f for f in s["folders"]}
+    assert set(folders) == {"", "Books", "Course", "IG萃取", "喜歡的貼文風格"}
+    assert folders["Books"]["topics"][:3] == ["Books", "定價精華", "故事精華"]
+    assert folders["Course"]["readable"] == 2
+
+    # Staged, never active.
+    for item in items.values():
+        if item["status"] == "STAGED":
+            manifest = json.loads((tmp_path / "staging" / item["run_id"] / "manifest.json").read_text(encoding="utf-8"))
+            assert manifest["status"] == "STAGED" and manifest["staging_scope"]["kind"] == "staging"
+            assert not item.get("activated")
+
+
+def test_figures_are_attached_to_their_html_source(tmp_path: Path):
+    svc, cid = build(tmp_path)
+    item = by_path(svc.inventory(cid, WS))["Books/定價精華.html"]
+    bundle = (tmp_path / "staging" / item["run_id"] / "staged_bundle.yaml").read_text(encoding="utf-8")
+    import yaml
+
+    figs = yaml.safe_load(bundle)["sources"][0]["metadata"]["figures"]
+    assert figs[0] == {"path": "Books/figs/c0.jpg", "src": "figs/c0.jpg", "alt": "圖 0", "present": True}
+    assert figs[2]["present"] is False
+    assert item["figures"] == 3
+
+
+def test_one_folder_is_one_independence_key(tmp_path: Path):
+    svc, cid = build(tmp_path)
+    items = by_path(svc.inventory(cid, WS))
+    course = {items[p]["independence_key"] for p in ("Course/01 intro.pdf", "Course/02 voice.pdf")}
+    assert course == {independence_key(cid, "Course")}
+    assert items["Books/定價精華.html"]["independence_key"] != items["Course/01 intro.pdf"]["independence_key"]
+
+
+def test_confirm_writes_personal_context_candidates_and_respects_moves(tmp_path: Path):
+    svc, cid = build(tmp_path)
+    svc.inventory(cid, WS)
+    with pytest.raises(CollectionError) as early:
+        svc.activation_targets(cid, WS, None)
+    assert early.value.code == "triage_not_confirmed"
+
+    pc = PersonalContextStore(persist=False)
+    view = svc.confirm(cid, WS, {"IG萃取/allymeili-腳本拆解.md": "knowledge", "Books/故事精華.html": "personal"}, pc)
+    items = by_path(view)
+    assert sorted(view["summary"]["personal"]) == ["Books/故事精華.html", "Evelyn_執行路線圖.html", "喜歡的貼文風格/s1.jpg"]
+    made = {i.metadata["collection_path"]: i for i in pc.list_active(workspace_id=WS)}
+    assert set(made) == set(view["summary"]["personal"])
+    assert made["Evelyn_執行路線圖.html"].category == "PROJECT"
+    assert all(i.lifecycle == "CANDIDATE" for i in made.values())
+    style = made["喜歡的貼文風格/s1.jpg"]
+    assert style.category == "PREFERENCE" and "style reference image" in style.content and "喜歡的貼文風格/s1.jpg" in style.content
+    assert items["IG萃取/allymeili-腳本拆解.md"]["route"] == "knowledge"
+
+    targets = svc.activation_targets(cid, WS, "Course")
+    assert [t["path"] for t in targets] == ["Course/01 intro.pdf", "Course/02 voice.pdf"]
+    everything = {t["path"] for t in svc.activation_targets(cid, WS, None)}
+    assert "Evelyn_執行路線圖.html" not in everything and "IG萃取/allymeili-腳本拆解.md" in everything
+
+
+def test_zip_is_expanded_and_unsafe_members_dropped(tmp_path: Path):
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w") as z:
+        z.writestr("pack/Books/故事精華.html", FILES["drop/Books/故事精華.html"])
+        z.writestr("pack/Course/01 intro.pdf", FILES["drop/Course/01 intro.pdf"])
+        z.writestr("../evil.txt", b"escape")
+        z.writestr("__MACOSX/pack/._x", b"junk")
+    svc = CollectionService(root=tmp_path / "col", staging_root=tmp_path / "staging")
+    cid = svc.create(WS)["id"]
+    assert svc.add_file(cid, WS, "pack.zip", feed(buf.getvalue()))["files"] == 2
+    view = svc.inventory(cid, WS)
+    assert sorted(by_path(view)) == ["Books/故事精華.html", "Course/01 intro.pdf"]
+    assert view["summary"]["readable"] == 2
+
+
+@pytest.mark.parametrize("raw", ["../x.html", "/etc/passwd", "C:/Users/x.html", "a/../../b.md", "a\x00b.md", ""])
+def test_paths_that_could_escape_are_refused(raw: str):
+    with pytest.raises(CollectionError):
+        clean_path(raw)
+
+
+def test_another_workspace_sees_no_collection(tmp_path: Path):
+    svc, cid = build(tmp_path, {"a.md": b"# A\n\ntext"})
+    with pytest.raises(CollectionError) as err:
+        svc.get(cid, "workspace.other")
+    assert err.value.code == "collection_not_found"
+
+
+def _concept(name: str) -> KnowledgeCandidate:
+    return KnowledgeCandidate(kind=CandidateKind.CONCEPT, owner=UniverseRef.for_workspace(WS), title=name,
+                              payload={"canonical_name": name}, provenance={"origin": "SOURCE_GROUNDED"})
+
+
+def test_domain_formation_counts_one_folder_once():
+    from sai.cognition.candidates import KnowledgeCandidateStore
+
+    signals, domains = DomainSignalStore(persist=False), DomainCandidateStore(persist=False)
+    formation = DomainFormationService(workspace_id=WS, personal_context=PersonalContextStore(persist=False),
+                                       domain_signals=signals, domain_candidates=domains,
+                                       knowledge_candidates=KnowledgeCandidateStore(persist=False), enabled=True)
+    outcome = GrowthOutcome(delta=GrowthDelta(concepts_added=1), created=[_concept("AI 影片")])
+    for n in range(19):  # nineteen handouts of one course
+        formation.evaluate_source_growth(outcome, source_ref=independence_key("col_x", "AI Video Bootcamp"), run_id=f"r{n}")
+    assert domains.list_active(workspace_id=WS) == []
+    formation.evaluate_source_growth(outcome, source_ref=independence_key("col_x", "PressPlay"), run_id="r99")
+    assert len(domains.list_active(workspace_id=WS)) == 1
+
+
+# -- HTTP ------------------------------------------------------------------------------------
+
+
+@pytest.fixture()
+def server(tmp_path: Path):
+    from tests.test_audit_corr_001 import _serve
+
+    httpd, core, base = _serve(tmp_path)
+    yield core, base
+    httpd.shutdown()
+
+
+def put(base: str, cid: str, path: str, data: bytes) -> tuple[int, dict]:
+    return http("POST", f"{base}/v1/attachments", data, {
+        "Content-Type": "application/octet-stream", "X-Sai-Collection": cid,
+        "X-Sai-Path": urllib.parse.quote(path)})
+
+
+def post(base: str, path: str, body: dict) -> tuple[int, dict]:
+    return http("POST", f"{base}{path}", json.dumps(body).encode(), {"Content-Type": "application/json"})
+
+
+def test_http_flow_inventory_then_activate_per_folder(server, monkeypatch):
+    core, base = server
+    seen: list[str] = []
+    real = core.growth.from_activated_source
+
+    def spy(**kw):
+        seen.append(kw["source_ref"])
+        return real(**kw)
+
+    monkeypatch.setattr(core.growth, "from_activated_source", spy)
+
+    status, body = post(base, "/v1/collections", {"name": "drop"})
+    cid = body["collection"]["id"]
+    assert status == 201
+    for path, data in FILES.items():
+        status, body = put(base, cid, path, data)
+        assert status == 201, body
+    assert put(base, cid, "../escape.md", b"x")[1]["error"] == "invalid_path"
+    # The old local-path import stays closed.
+    assert post(base, "/v1/knowledge/import", {"source_path": "C:/x.md"})[0] == 403
+
+    status, body = post(base, f"/v1/collections/{cid}/inventory", {})
+    assert status == 200 and body["collection"]["summary"]["readable"] == 6
+    assert post(base, f"/v1/collections/{cid}/activate", {})[1]["error"] == "triage_not_confirmed"
+
+    assert post(base, f"/v1/collections/{cid}/confirm", {"routes": {}})[0] == 200
+    status, body = post(base, f"/v1/collections/{cid}/activate", {"folder": "Course"})
+    assert status == 200 and len(body["activated"]) == 2 and body["failed"] == []
+    assert seen == [independence_key(cid, "Course")] * 2
+    status, body = post(base, f"/v1/collections/{cid}/activate", {})
+    assert status == 200 and len(body["activated"]) == 2  # the two Books pages; the personal files stay out
+    assert body["collection"]["summary"]["activated"] == 4
+    status, body = http("GET", f"{base}/v1/collections/{cid}")
+    assert status == 200 and body["collection"]["status"] == "CONFIRMED"
+    assert str(core.collections.root) not in json.dumps(body)
