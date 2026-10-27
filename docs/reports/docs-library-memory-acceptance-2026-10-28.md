@@ -123,3 +123,7 @@ CURRENT_STATE 已更新 `last_updated` 與 `systems.docs-handbook.focused_librar
 ## 原聊天回傳狀態
 
 原聊天回傳狀態另記於本聊天 outputs 的最終報告與 delivery-status.json；這份 Git 報告建立時尚未呼叫 send_message_to_thread，不宣稱送達。
+
+## Owner 回報後修正
+
+Owner 實際開啟時看不到新頁，原因是前次收尾還原了舊 generated bundle。已重新產生並納入後續提交，兩頁 body 均存在、validate_docs 通過。先前「不提交 generated、還原工作前內容」的交付方式已由本修正取代；原始 timestamp-only 檔案仍備份在本聊天 work/bundle-before.json。未重啟 8787。
