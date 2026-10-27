@@ -71,8 +71,9 @@ def test_a1_same_run_candidate_is_returned_not_duplicated(tmp_path: Path) -> Non
     first = store.append(_concept("Cash Flow"))
     again = store.append(_concept("cash flow"))  # same claim key, new id
     assert again.id == first.id
-    assert store.append(_concept("Cash Flow", run_id="run_ba9876543210")).id != first.id  # another run
-    assert store.append(_concept("Cash Flow", run_id=None)).id != first.id  # no run: never deduplicated
+    # Owner 2026-10-27: the same wording on another run reinforces this candidate.
+    assert store.append(_concept("Cash Flow", run_id="run_ba9876543210")).id == first.id
+    assert store.append(_concept("Cash Flow", run_id=None)).id == first.id
     rows, _ = read_jsonl_safe(tmp_path / "candidates.jsonl")
     assert len(rows) == 3
     # a status re-append of the SAME id is a new row, not a dedupe hit

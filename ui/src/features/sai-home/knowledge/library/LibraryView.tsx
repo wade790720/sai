@@ -56,7 +56,10 @@ export function LibraryView({ closeToken, onDrawer, onAsk }: {
   const [moveTopic, setMoveTopic] = useState('')
   const [moving, setMoving] = useState(false)
   const [moveError, setMoveError] = useState(false)
-  const [essence, setEssence] = useState<{ logic: string; stances: { source_id: string; position: string }[] } | null>(null)
+  const [essence, setEssence] = useState<{
+    logic: { text: string; source_ids: string[] }[]
+    stances: { source_id: string; position: string }[]
+  } | null>(null)
   const [essenceError, setEssenceError] = useState(false)
 
   const refresh = useCallback(() => setRevision((n) => n + 1), [])
@@ -122,7 +125,10 @@ export function LibraryView({ closeToken, onDrawer, onAsk }: {
     setEssenceError(false)
     try {
       const result = await runtimeEssence(body)
-      if (!result.ok || !result.logic) { setEssenceError(true); return }
+      if (!result.ok || !Array.isArray(result.logic) || result.logic.length === 0) {
+        setEssenceError(true)
+        return
+      }
       setEssence({ logic: result.logic, stances: result.stances })
     } catch {
       setEssenceError(true)
@@ -224,7 +230,18 @@ export function LibraryView({ closeToken, onDrawer, onAsk }: {
         {essence && (
           <section className="sn-lib-sec" data-testid="lib-essence">
             <span>{t('library.logic')}</span>
-            <p>{essence.logic}</p>
+            <ul>
+              {essence.logic.map((sentence) => (
+                <li key={sentence.text}>
+                  {sentence.text}
+                  {sentence.source_ids.map((id) => (
+                    <button type="button" key={id} onClick={() => setPageId(id)}>
+                      {sources?.find((item) => item.id === id)?.title ?? id}
+                    </button>
+                  ))}
+                </li>
+              ))}
+            </ul>
             <span>{t('library.stances')}</span>
             <ul>
               {essence.stances.map((stance) => (

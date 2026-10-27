@@ -40,9 +40,13 @@ def test_synonym_create_reinforces_the_existing_candidate():
 
 
 def test_the_same_wording_on_another_run_stays_its_own_candidate():
-    """TRACK-A dedupes inside one run. A later run of the same words is still a new row."""
+    """Owner 2026-10-27: the same wording on another run reinforces the existing candidate.
+
+    This replaces TRACK-A, which deduped only inside one run. Same-run retries still
+    collapse through _find_same_run_candidate. A different workspace stays its own row.
+    """
     store = KnowledgeCandidateStore(persist=False)
-    first = store.append(_concept("Cash Flow"))
+    first = store.append(_concept("Cash Flow", refs=["source.a"]))
     second = store.append(KnowledgeCandidate(
         kind=CandidateKind.CONCEPT,
         owner=UniverseRef.for_workspace("workspace.local-default"),
@@ -50,8 +54,12 @@ def test_the_same_wording_on_another_run_stays_its_own_candidate():
         payload={"canonical_name": "Cash Flow", "aliases": []},
         provenance={"origin": "USER_STATEMENT", "run_id": "run-other"},
         run_id="run-other",
+        source_refs=["source.b"],
     ))
-    assert second.id != first.id
+    assert second.id == first.id
+    kept = store.list(kind=CandidateKind.CONCEPT)
+    assert len(kept) == 1
+    assert kept[0].source_refs == ["source.a", "source.b"]
 
 
 def test_a_different_universe_stays_separate():

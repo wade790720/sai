@@ -674,7 +674,19 @@ def build_extraction_prompt(
             "EXCHANGE — USER is the person; SAI is Sai's own answer (not evidence, even where it "
             "cites [1]):"
         )
-    parts.append(growth_input.bounded_text())
+    if growth_input.origin is GrowthOrigin.ACTIVATED_SOURCE:
+        parts.append(
+            "Read the source by segment. Every concept, relation, evidence, strengthen and "
+            "challenge item must set segment_id to one of the ids below, and support to a "
+            "verbatim quote from that segment of at most 300 characters."
+        )
+        for seg in _source_segments(growth_input):
+            sid = seg.get("id") if isinstance(seg, dict) else getattr(seg, "id", "")
+            text = seg.get("text") if isinstance(seg, dict) else getattr(seg, "text", "")
+            parts.append(f"[{sid}]")
+            parts.append(str(text or ""))
+    else:
+        parts.append(growth_input.bounded_text())
     return "\n".join(parts)
 
 

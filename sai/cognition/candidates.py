@@ -423,11 +423,9 @@ class KnowledgeCandidateStore:
                 names = [other.title, *((other.payload or {}).get("aliases") or [])]
                 if not any(concept_key(name) == key for name in names):
                     continue
-                # The same wording on another run stays its own candidate.
-                # Same-run retries are already one row (see _find_same_run_candidate).
-                # A different wording of the same key is what gets reinforced.
-                if claim_text_key(other.title) == claim_text_key(candidate.title):
-                    continue
+                # Owner 2026-10-27: the same key reinforces the existing
+                # candidate across runs, whether or not the wording matches.
+                # Same-run retries still return early from _find_same_run_candidate.
                 return other
         return None
 

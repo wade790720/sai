@@ -136,3 +136,33 @@ def test_a_quote_that_is_not_in_its_segment_is_discarded_and_counted():
     assert outcome.event.metadata["quotes_discarded"] == 2
     kept = store.list(kind=CandidateKind.CONCEPT)[0]
     assert kept.provenance.get("segment_id") == quoted.id
+
+
+def test_an_activated_source_prompt_lists_segment_ids():
+    captured: dict[str, str] = {}
+
+    class _Capture(_FixedExtractor):
+        def generate_request(self, request, **kwargs):
+            captured["prompt"] = request.prompt or ""
+            return super().generate_request(request, **kwargs)
+
+    plane = CognitivePlane(
+        UniverseRef.for_workspace("workspace.local-default"),
+        candidates=KnowledgeCandidateStore(persist=False),
+        growth=GrowthEventStore(persist=False),
+        run_id="run-prompt",
+    )
+    KnowledgeGrowthEngine(plane, router=_Capture({"concepts": [], "relations": [], "evidence": [], "strengthen": []})).grow(
+        GrowthInput(
+            origin=GrowthOrigin.ACTIVATED_SOURCE,
+            text=SOURCE,
+            reference="source.pricing",
+            run_id="run-prompt",
+            source_ref="source.pricing",
+            title="Pricing notes",
+        )
+    )
+    prompt = captured["prompt"]
+    assert "[segment.0001]" in prompt
+    assert "segment_id" in prompt
+    assert "300" in prompt

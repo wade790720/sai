@@ -1,11 +1,13 @@
-"""Print ten essence fixtures for the Owner to score.
+"""Print essence fixtures for the Owner to score.
 
-The default router is a mock. It does not call a provider. A live model is
-ticket 9, not this script.
+Without --live the router is a mock and calls no provider. --live uses
+ModelRouter; keys come from the environment, never from this script.
+--dir reads a directory outside the repo. The bundled fixtures stay synthetic.
 """
 
 from __future__ import annotations
 
+import argparse
 import json
 import sys
 from pathlib import Path
@@ -33,24 +35,41 @@ class _Mock:
             if row.get("id"):
                 ids.append(row["id"])
         payload = {
-            "logic": "These sources share one claim. The mock does not judge it.",
+            "logic": [{
+                "text": "These sources share one claim. The mock does not judge it.",
+                "source_ids": ids,
+            }],
             "stances": [{"source_id": sid, "position": "Recorded in the fixture."} for sid in ids],
         }
         return ModelResponse(text=json.dumps(payload, ensure_ascii=False), provider="mock", model="mock", status="ok")
 
 
-def main() -> int:
-    paths = sorted(FIXTURES.glob("*.json"))
-    if len(paths) != 10:
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--live", action="store_true", help="use ModelRouter; keys stay in the environment")
+    parser.add_argument("--dir", dest="directory", default="", help="fixture directory, instead of the bundled ten")
+    args = parser.parse_args(argv)
+    folder = Path(args.directory) if args.directory else FIXTURES
+    paths = sorted(folder.glob("*.json"))
+    if not args.directory and len(paths) != 10:
         print(f"expected 10 fixtures, found {len(paths)}", file=sys.stderr)
         return 1
-    router = _Mock()
+    if not paths:
+        print(f"no fixtures in {folder}", file=sys.stderr)
+        return 1
+    if args.live:
+        from sai.models.routing import ModelRouter
+
+        router = ModelRouter()
+    else:
+        router = _Mock()
     for path in paths:
         fixture = json.loads(path.read_text(encoding="utf-8"))
         result = synthesize(router, fixture["sources"], fixture.get("question") or "")
         print(f"id: {fixture['id']}")
         print(f"question: {fixture.get('question') or ''}")
-        print(f"logic: {result['logic']}")
+        for sentence in result["logic"]:
+            print(f"logic: {sentence['text']}")
         for stance in result["stances"]:
             print(f"stance: {stance['source_id']} — {stance['position']}")
         print(f"ok: {result['ok']}")

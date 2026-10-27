@@ -7,7 +7,7 @@ import sys
 from pathlib import Path
 
 from sai.models.schema import ModelResponse
-from sai.runtime.essence import MAX_SOURCES, catalogue, parse, respond, synthesize
+from sai.runtime.essence import MAX_SOURCES, catalogue, parse, respond, select_passage, synthesize
 
 
 class _Seg:
@@ -47,7 +47,10 @@ class _Router:
 
 def test_a_stance_without_a_catalogue_id_is_dropped_and_the_logic_stays():
     payload = {
-        "logic": "Both sources treat the list price as the number a buyer sees first.",
+        "logic": [{
+            "text": "Both sources treat the list price as the number a buyer sees first.",
+            "source_ids": ["source.a"],
+        }],
         "stances": [
             {"source_id": "source.a", "position": "The list price is published."},
             {"source_id": "source.missing", "position": "This source was not in the catalogue."},
@@ -83,7 +86,10 @@ def test_a_source_outside_this_workspace_is_not_read():
     core.knowledge = _Knowledge({"source.here": "The list price is what a buyer sees."})
     core.library = _Library(pages)
     core.router = _Router(json.dumps({
-        "logic": "The list price is the published number.",
+        "logic": [{
+            "text": "The list price is the published number.",
+            "source_ids": ["source.here"],
+        }],
         "stances": [{"source_id": "source.here", "position": "It is published."}],
     }))
     result = respond(core, {"source_ids": ["source.here", "source.elsewhere"]})
@@ -104,7 +110,10 @@ def test_a_topic_reads_only_sources_on_that_shelf():
     })
     core.library = _Library(pages)
     core.router = _Router(json.dumps({
-        "logic": "The list price is the published number.",
+        "logic": [{
+            "text": "The list price is the published number.",
+            "source_ids": ["source.here"],
+        }],
         "stances": [{"source_id": "source.here", "position": "It is published."}],
     }))
     result = respond(core, {"topic": "定價"})
@@ -126,3 +135,68 @@ def test_eval_script_finishes_ten_fixtures():
     )
     assert proc.returncode == 0, proc.stderr
     assert proc.stdout.count("\nlogic:") == 10
+
+
+def test_key_paragraphs_keep_the_words_in_the_question():
+    filler = "這段只談天氣和行程，跟價錢無關。" * 40
+    hit = "標價是買方先看到的數字。"
+    picked = select_passage(filler + "\n\n" + hit, "標價")
+    assert "標價" in picked
+    assert picked.startswith(hit)
+
+
+def test_the_model_request_asks_for_two_thousand_tokens():
+    router = _Router(json.dumps({
+        "logic": [{"text": "One sentence.", "source_ids": ["source.a"]}],
+        "stances": [],
+    }))
+    synthesize(router, [{"id": "source.a", "title": "A", "text": "A sentence."}])
+    assert router.calls[0].max_tokens == 2000
+
+
+def test_a_logic_sentence_without_a_citation_is_dropped():
+    payload = {
+        "logic": [
+            {"text": "The list price is published.", "source_ids": ["source.a"]},
+            {"text": "This sentence cites nothing.", "source_ids": []},
+            {"text": "This sentence cites a missing source.", "source_ids": ["source.missing"]},
+        ],
+        "stances": [],
+    }
+    result = synthesize(_Router(json.dumps(payload)), [
+        {"id": "source.a", "title": "A", "text": "The list price is published."},
+    ])
+    assert result["ok"] is True
+    assert result["logic"] == [{"text": "The list price is published.", "source_ids": ["source.a"]}]
+    assert result["logic_dropped"] == 2
+
+
+def test_every_uncited_sentence_is_not_a_result():
+    payload = {"logic": [{"text": "No source.", "source_ids": []}], "stances": []}
+    result = synthesize(_Router(json.dumps(payload)), [
+        {"id": "source.a", "title": "A", "text": "Something."},
+    ])
+    assert result["ok"] is False
+    assert result["error"] == "no_logic"
+
+
+def test_eval_script_dir_finishes_one_three_source_fixture(tmp_path: Path):
+    fixture = {
+        "id": "tmp-1",
+        "question": "這幾篇對定價有什麼共同的邏輯？",
+        "sources": [
+            {"id": "source.tmp.a", "title": "A", "text": "標價是買方先看到的數字。"},
+            {"id": "source.tmp.b", "title": "B", "text": "折扣從標價往下算。"},
+            {"id": "source.tmp.c", "title": "C", "text": "沒有標價，折扣就沒有起點。"},
+        ],
+    }
+    (tmp_path / "one.json").write_text(json.dumps(fixture, ensure_ascii=False), encoding="utf-8")
+    root = Path(__file__).resolve().parents[2]
+    env = os.environ.copy()
+    env["PYTHONIOENCODING"] = "utf-8"
+    proc = subprocess.run(
+        [sys.executable, str(root / "scripts" / "eval_essence.py"), "--dir", str(tmp_path)],
+        cwd=root, capture_output=True, text=True, encoding="utf-8", check=False, env=env,
+    )
+    assert proc.returncode == 0, proc.stderr
+    assert "\nlogic:" in proc.stdout

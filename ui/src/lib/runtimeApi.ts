@@ -329,11 +329,17 @@ export async function runtimeLibrarySource(id: string): Promise<LibraryPage> {
   return body.source
 }
 
+export interface EssenceSentence {
+  text: string
+  source_ids: string[]
+}
+
 export interface EssenceResult {
   ok: boolean
-  logic: string
+  logic: EssenceSentence[]
   stances: { source_id: string; position: string }[]
   dropped: number
+  logic_dropped?: number
   used: string[]
   error?: string | null
 }
