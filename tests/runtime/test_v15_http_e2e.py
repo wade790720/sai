@@ -201,19 +201,11 @@ def test_merge_alias_and_essence_over_http(world):
     assert status == 200 and nine["truncated"] is True and nine["used"] == every
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "E2E finding 2026-10-27: with B2 off, an ACTIVATED_SOURCE candidate keeps segment_id but not the "
-    "quote that passed quote_in_segment, so ticket 9's quote ratio would always read 0."
-))
 def test_a_verified_quote_is_kept_on_the_candidate(world):
     price = next(c for c in _concepts(world["base"]) if c["title"] == "pricing")
     assert price["provenance"]["support"]
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "E2E finding 2026-10-27: discovery reads concepts from workspace bundles, and no product path "
-    "writes concepts into a bundle (confirm only changes the candidate). The hint never appears."
-))
 def test_a_personal_question_hints_at_the_other_domain(world):
     base, ids = world["base"], world["ids"]
     for title, domain in (("定價筆記", "定價"), ("Pricing memo", "定價"), ("行銷筆記", "行銷")):

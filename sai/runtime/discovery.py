@@ -9,8 +9,11 @@ from __future__ import annotations
 
 from typing import Any
 
+from sai.cognition.candidates import CandidateKind
+from sai.cognition.universe import UniverseRef
 from sai.knowledge.concept_key import concept_key
 from sai.runtime.question_type import PERSONAL, classify_question
+from sai.vocabulary import REJECTED_STATUS
 
 MAX_HINTS = 2
 
@@ -64,6 +67,7 @@ def _keys_by_source(core: Any) -> dict[str, set[str]]:
     if knowledge is None or not hasattr(knowledge, "list_bundles"):
         return {}
     found: dict[str, set[str]] = {}
+    index: dict[str, set[str]] = {}
     for bundle in knowledge.list_bundles(scope_id=getattr(core, "workspace_id", None)):
         for concept in getattr(bundle, "concepts", []) or []:
             if str(getattr(concept, "status", "") or "") == "MERGED":
@@ -76,7 +80,54 @@ def _keys_by_source(core: Any) -> dict[str, set[str]]:
             keys.discard("")
             for ref in getattr(concept, "source_refs", []) or []:
                 found.setdefault(str(ref), set()).update(keys)
+        for source in getattr(bundle, "sources", []) or []:
+            sid = str(getattr(source, "id", "") or "")
+            if not sid:
+                continue
+            index.setdefault(sid, set()).add(sid)
+            meta = getattr(source, "metadata", None) or {}
+            if not isinstance(meta, dict):
+                continue
+            indep = meta.get("independence_key")
+            if indep:
+                index.setdefault(str(indep), set()).add(sid)
+            envelope = meta.get("source_envelope") or {}
+            if isinstance(envelope, dict) and envelope.get("external_ref"):
+                index.setdefault(str(envelope["external_ref"]), set()).add(sid)
+    _read_concept_candidates(core, found, index)
     return found
+
+
+def _read_concept_candidates(core: Any, found: dict[str, set[str]], index: dict[str, set[str]]) -> None:
+    """CONCEPT candidates of this Workspace. REJECTED and merged rows are skipped."""
+    workspace_id = str(getattr(core, "workspace_id", "") or "")
+    growth = getattr(core, "growth", None)
+    store = getattr(growth, "candidates", None) if growth is not None else None
+    if not workspace_id or store is None or not hasattr(store, "list"):
+        return
+    owner = UniverseRef.for_workspace(workspace_id)
+    for row in store.list(owner=owner, kind=CandidateKind.CONCEPT, limit=100_000):
+        row_owner = getattr(row, "owner", None)
+        if row_owner is None or not hasattr(row_owner, "matches") or not row_owner.matches(owner):
+            continue
+        if getattr(getattr(row, "kind", None), "value", None) != CandidateKind.CONCEPT.value:
+            continue
+        if str(getattr(row, "status", "") or "") == REJECTED_STATUS:
+            continue
+        if (getattr(row, "metadata", None) or {}).get("merged_into"):
+            continue
+        keys = {concept_key(str(getattr(row, "title", "") or ""))}
+        payload = getattr(row, "payload", None) or {}
+        aliases = payload.get("aliases") if isinstance(payload, dict) else None
+        for alias in aliases or []:
+            if isinstance(alias, str):
+                keys.add(concept_key(alias))
+        keys.discard("")
+        if not keys:
+            continue
+        for ref in getattr(row, "source_refs", []) or []:
+            for sid in index.get(str(ref), ()):
+                found.setdefault(sid, set()).update(keys)
 
 
 def collect(core: Any, question: str, basis: list[dict[str, Any]]) -> list[dict[str, str]]:

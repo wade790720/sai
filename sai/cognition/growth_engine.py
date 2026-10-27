@@ -565,6 +565,16 @@ class KnowledgeGrowthEngine:
                 outcome.downgraded.append({"kind": kind, "claim": claim[:160], "reason": why})
             else:
                 support = f"{material.id} {material.ref}: {_text(item.get('support'))[:300]}"
+        elif (
+            growth_input.origin is GrowthOrigin.ACTIVATED_SOURCE
+            and quote
+            and not require_quote_for_activated_source()
+        ):
+            # B2 is off. The quote already passed quote_in_segment, so keep it.
+            segment_id = _segment_id_for(item, segments or [])
+            label = segment_id or _text(growth_input.source_ref) or _text(growth_input.reference)
+            if label:
+                support = f"{label}: {quote[:300]}"
 
         if kind == "evidence" and origin in NON_EVIDENTIAL_ORIGINS:
             outcome.rejected.append(

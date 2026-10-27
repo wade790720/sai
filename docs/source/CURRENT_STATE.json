@@ -335,7 +335,7 @@
     "knowledge-semantic-extraction": {
       "status": "not-implemented",
       "maturity": "NOT_IMPLEMENTED",
-      "note": "K-003B — ExtractionProvider protocol seam only. SEMANTIC-EXTRACTION-001：抽取結果裡同一概念的兩種寫法只留一個候選，出處的 segment_id 必須是這次分段真正產生的段落 id。段落 id 仍是每份來源從 segment.0001 起算，同一份再分段 id 不變。SEMANTIC-EXTRACTION-002：啟動來源時，引文若不在對應段落裡（只容許空白與標點差異）就不落地，次數記在這次 growth 的 quotes_discarded。V1-5-FIX-001：啟動來源的抽取 prompt 依段落標出 id，並要求每個項目填 segment_id 與不超過 300 字的原文引文。E2E 2026-10-27：B2 關閉時，通過檢查的引文沒有存進候選的 support，只存 segment_id，所以票 9 量到的引文比例會是 0（報告 e2e-full-2026-10-27 發現 2）。修正票 V1-5-FIX-002（v1-5-plan 票 8.2）。"
+      "note": "K-003B — ExtractionProvider protocol seam only. SEMANTIC-EXTRACTION-001：抽取結果裡同一概念的兩種寫法只留一個候選，出處的 segment_id 必須是這次分段真正產生的段落 id。段落 id 仍是每份來源從 segment.0001 起算，同一份再分段 id 不變。SEMANTIC-EXTRACTION-002：啟動來源時，引文若不在對應段落裡（只容許空白與標點差異）就不落地，次數記在這次 growth 的 quotes_discarded。V1-5-FIX-001：啟動來源的抽取 prompt 依段落標出 id，並要求每個項目填 segment_id 與不超過 300 字的原文引文。E2E 2026-10-27：B2 關閉時，通過檢查的引文沒有存進候選的 support，只存 segment_id，所以票 9 量到的引文比例會是 0（報告 e2e-full-2026-10-27 發現 2）。修正票 V1-5-FIX-002（v1-5-plan 票 8.2）。V1-5-FIX-002：B2 關閉時，通過 quote_in_segment 的引文寫進 support，格式是段落 id（沒有段落 id 就用來源 ref）加引文前 300 字；B2 打開時仍走 check_support。"
     },
     "knowledge-staging-commit": {
       "status": "verified",
@@ -379,7 +379,7 @@
     },
     "triggered-discovery": {
       "status": "partial",
-      "note": "TRIGGERED-DISCOVERY-001：PERSONAL 題強命中一個領域時，最多兩條跨領域「也許有關」（共享概念鍵或別名，不呼叫模型、不寫入）。E2E 2026-10-27：在真的儲存上永遠是空的。提示從 workspace bundle 的概念取鍵，但沒有產品路徑會把概念寫進 bundle（確認候選只改候選）。修正票 V1-5-FIX-002（v1-5-plan 票 8.2）。見 docs/reports/e2e-full-2026-10-27.md 發現 1，tests/runtime/test_v15_http_e2e.py 的 xfail。"
+      "note": "TRIGGERED-DISCOVERY-001：PERSONAL 題強命中一個領域時，最多兩條跨領域「也許有關」（共享概念鍵或別名，不呼叫模型、不寫入）。E2E 2026-10-27：在真的儲存上永遠是空的。提示從 workspace bundle 的概念取鍵，但沒有產品路徑會把概念寫進 bundle（確認候選只改候選）。修正票 V1-5-FIX-002（v1-5-plan 票 8.2）。見 docs/reports/e2e-full-2026-10-27.md 發現 1，tests/runtime/test_v15_http_e2e.py 的 xfail。V1-5-FIX-002：跨域提示也讀本 Workspace 的 CONCEPT 候選（不含 REJECTED 與已合併），source_refs 經 bundle 的獨立鍵、external_ref 與 source id 對回 source id；未確認的候選也算。"
     },
     "epistemic-engine": {
       "status": "planned",
