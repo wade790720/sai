@@ -97,7 +97,7 @@ export function KnowledgeInspector({ id, ix, here, t, onClose, onReveal, onOpen,
     )
     const mergeTargets = [...ix.concept.values()].filter((c) => c.id !== id)
     if (mergeTargets.length) actions.push(
-      <MergeInto key="merge" keep={id} t={t} onChanged={onChanged}
+      <MergeInto key="merge" current={id} t={t} onChanged={onChanged} onReveal={onReveal}
         options={mergeTargets.map((c) => ({ value: c.id, label: c.label }))} />,
     )
     yours = ix.highlightsOf.get(id) ?? []
@@ -181,12 +181,24 @@ export function KnowledgeInspector({ id, ix, here, t, onClose, onReveal, onOpen,
   )
 }
 
-/** Explicit merge. The list is the suggestion; nothing merges until a person picks one. */
-function MergeInto({ keep, options, t, onChanged }: {
-  keep: string
+/** Explicit merge. The list is the suggestion; nothing merges until a person picks one.
+ *  The label is "merge into", so the picked concept is kept and this one is dropped. */
+export async function commitMerge(
+  current: string,
+  chosen: string,
+  hooks: { onChanged: () => void; onReveal: (id: string) => void },
+): Promise<void> {
+  await runtimeKnowledgeMerge(chosen, [current])
+  hooks.onChanged()
+  hooks.onReveal(chosen)
+}
+
+function MergeInto({ current, options, t, onChanged, onReveal }: {
+  current: string
   options: { value: string; label: string }[]
   t: TFunction
   onChanged: () => void
+  onReveal: (id: string) => void
 }) {
   const [failed, setFailed] = useState(false)
   return (
@@ -199,7 +211,7 @@ function MergeInto({ keep, options, t, onChanged }: {
         onChange={(v) => {
           if (!v) return
           setFailed(false)
-          void runtimeKnowledgeMerge(keep, [v]).then(() => onChanged()).catch(() => setFailed(true))
+          void commitMerge(current, v, { onChanged, onReveal }).catch(() => setFailed(true))
         }}
         options={[{ value: '', label: t('actions.mergeInto') }, ...options]}
       />

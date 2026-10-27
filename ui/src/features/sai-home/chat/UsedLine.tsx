@@ -28,7 +28,13 @@ type Recalled = { excerpt_id: string; thread_id?: string | null; message_id?: st
 
 /** The person's highlights this turn used (SPEC excerpt.recall), one per highlight.
  *  `excerpts_used` lists every highlight recall put into the prompt, whether or
- *  not the model wrote an [S#] for it; excerpt citations fill in the quote. */
+ *  not the model wrote an [S#] for it; excerpt citations fill in the quote.
+ *  A relate layer does not change this count. */
+export function highlightsFor(message: { metadata?: StreamMessage['metadata'] }): Recalled[] {
+  const citations = Array.isArray(message.metadata?.citations) ? message.metadata.citations : []
+  return recalledHighlights(message.metadata?.excerpts_used, citations)
+}
+
 function recalledHighlights(used: unknown, citations: readonly Citation[]): Recalled[] {
   const seen = new Set<string>()
   const rows: Recalled[] = []
@@ -55,9 +61,8 @@ export function UsedLine({ message }: { message: StreamMessage }) {
   const [whyOpen, setWhyOpen] = useState(false)
   const citations = Array.isArray(message.metadata?.citations) ? message.metadata.citations : []
   const notes = knowledgeNotes(citations)
-  // RUNTIME-ANSWER-THEN-RELATE-001: with the layer present, its title row replaces "Used n of your highlights".
   const relate = relateOf(message.metadata?.relate)
-  const highlights = relate ? [] : recalledHighlights(message.metadata?.excerpts_used, citations)
+  const highlights = highlightsFor(message)
   const reads = Array.isArray(message.metadata?.read_sources) ? (message.metadata.read_sources as ReadSourceSummary[]) : []
   const readOk = reads.filter((r) => r.status !== 'FAILED').length
   // ADR-068: the skills whose full text this turn loaded.
@@ -67,7 +72,7 @@ export function UsedLine({ message }: { message: StreamMessage }) {
   const discovery = Array.isArray(message.metadata?.discovery)
     ? (message.metadata.discovery as { source_id?: string; title?: string; domain?: string }[])
     : []
-  if (!highlights.length && !notes.length && !reads.length && !skills.length && !message.run_id && !discovery.length) return null
+  if (!highlights.length && !notes.length && !reads.length && !skills.length && !message.run_id && !discovery.length && !relate) return null
   const toggle = (which: 'highlights' | 'notes' | 'web' | 'skills') => setOpen((v) => (v === which ? null : which))
 
   return (

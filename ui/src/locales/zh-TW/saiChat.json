@@ -76,7 +76,7 @@
     "title": "跟你有關",
     "titleCount_one": "跟你有關（{{count}}）",
     "titleCount_other": "跟你有關（{{count}}）",
-    "none": "這題沒有用到你的資料。",
+    "none": "沒有找到其他跟你有關的資料。",
     "ask": "跟我有關嗎？",
     "asking": "正在找…",
     "error": "現在查不到，請再試一次。"

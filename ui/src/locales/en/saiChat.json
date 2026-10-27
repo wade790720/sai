@@ -76,7 +76,7 @@
     "title": "Related to you",
     "titleCount_one": "Related to you ({{count}})",
     "titleCount_other": "Related to you ({{count}})",
-    "none": "This answer did not use your data.",
+    "none": "Nothing else in your data relates to this.",
     "ask": "Is this related to me?",
     "asking": "Looking…",
     "error": "Could not check right now. Try again."
