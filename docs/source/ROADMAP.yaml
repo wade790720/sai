@@ -7,7 +7,7 @@
 # state_key points into CURRENT_STATE.json, which stays the implementation truth.
 
 spec_version: '0.17'
-last_updated: '2026-10-26'
+last_updated: '2026-10-27'
 source_task: ROADMAP-V3 + horizons (Owner approved the version plan 2026-10-26)
 goals:
   - id: feed
@@ -372,15 +372,17 @@ nodes:
   - id: triggered-discovery
     title: 觸發式發現
     layer: reasoning
-    status: planned
+    status: in_progress
+    acceptance: owner_pending
     state_key: systems.triggered-discovery
     serves:
       - feed
     why: 跨領域的連結應該由真實任務觸發，不是隨機亂連。
-    problem: 還沒定義什麼樣的任務信號算「觸發」。
+    problem: 已做好，提示也讀得到概念候選（票 8.2）；還沒在真資料上看過提示好不好用，票 9 量。
     horizon: v1.5
     tickets:
       - TRIGGERED-DISCOVERY-001
+      - V1-5-FIX-002
   - id: knowledge-intake
     title: 知識匯入與暫存
     layer: knowledge
@@ -398,16 +400,19 @@ nodes:
   - id: semantic-extraction
     title: 語意抽取（K-003B）
     layer: knowledge
-    status: planned
+    status: in_progress
+    acceptance: owner_pending
     tickets:
       - K-003B
       - SEMANTIC-EXTRACTION-001
       - SEMANTIC-EXTRACTION-002
+      - V1-5-FIX-001
+      - V1-5-FIX-002
     state_key: systems.knowledge-semantic-extraction
     serves:
       - feed
     why: 同一個概念不該因為措辭不同變成三個候選；決定性的概念解析是成長品質的瓶頸。
-    problem: LIVING-003 已會抽候選，缺的是解析、去重、段落級出處與預設引文驗證。
+    problem: 解析、去重、段落級出處與引文驗證都做好了；還沒用真模型量引文比例，票 9 量。
     horizon: v1.5
   - id: knowledge-retrieval
     title: 知識檢索
@@ -539,16 +544,19 @@ nodes:
   - id: knowledge-merge
     title: 知識合併
     layer: knowledge
-    status: planned
+    status: in_progress
+    acceptance: owner_pending
     tickets:
       - KNOWLEDGE-MERGE-001
+      - V1-5-FIX-001
+      - V1-5-FIX-003
     depends_on:
       - knowledge-growth
     serves:
       - feed
       - see
     why: 一個想法三個節點會讓地圖擁擠、標籤相疊；確定性去重與合併修這個。
-    problem: 合併後的出處與引用如何保留。
+    problem: 去重與合併做好了，合併保留出處與引用；重複概念的比例要等票 9 用真資料量。
     horizon: v1.5
   - id: personal-context
     title: 個人脈絡與身份
@@ -990,19 +998,21 @@ nodes:
   - id: source-alias-ui
     title: Source 別名 UI
     layer: surface
-    status: planned
+    status: in_progress
+    acceptance: owner_pending
     serves:
       - answer
       - feed
     why: 人工別名讓跨語言檢索不靠模型猜；缺的是寫入的畫面。
-    problem: ADR-061 的路由與 UI 都還沒有。
+    problem: 寫入路由與畫面都做好了；Owner 還沒在真資料上驗收（票 9）。
     horizon: v1.5
     tickets:
       - SOURCE-ALIAS-UI-001
   - id: knowledge-library
     title: 知識圖書館：歸納整理與調閱
     layer: knowledge
-    status: planned
+    status: in_progress
+    acceptance: owner_pending
     horizon: v1.5
     depends_on:
       - knowledge-intake
@@ -1011,14 +1021,15 @@ nodes:
       - feed
       - see
     why: 匯進來的東西要像圖書館一樣整整齊齊：領域、主題、來源三層以內，隨時打得開、找得到、調得出來當養分。
-    problem: 匯入後的資料散在候選與來源裡；沒有一個地方能看到「我丟進去過的全部」，也沒有自動歸檔。
+    problem: 後端、自動上架與畫面都做好了；Owner 還沒在真資料上驗收（票 9）。
     tickets:
       - KNOWLEDGE-LIBRARY-001
       - KNOWLEDGE-LIBRARY-002
   - id: essence-synthesis
     title: 本質萃取
     layer: reasoning
-    status: planned
+    status: in_progress
+    acceptance: owner_pending
     horizon: v1.5
     depends_on:
       - knowledge-retrieval
@@ -1027,9 +1038,10 @@ nodes:
       - answer
       - feed
     why: 同一件事有一百種說法；編者的工作是給出底下那一條邏輯，再標各家立場與出處。
-    problem: 今天丟三篇同題文章，拿到的是三份摘要，不是一條邏輯。
+    problem: 做好了，每句邏輯都要有出處；十組真模型評分（認可至少七題）在票 9。
     tickets:
       - ESSENCE-SYNTHESIS-001
+      - V1-5-FIX-001
   - id: contextual-recall
     title: 情境喚回
     layer: self

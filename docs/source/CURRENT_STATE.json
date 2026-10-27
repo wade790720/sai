@@ -333,8 +333,8 @@
       "note": "K-003A SOURCE→normalize→segment→staging; .txt/.md/.html/.pdf (PDF text layer only, a scan is reported pdf_no_text_layer); no AI. INTAKE-COLLECTION-001: a folder, zip or multi-file drop uploads as one collection (POST /v1/attachments + X-Sai-Collection), gets an inventory (readable staged, unreadable with a reason, HTML figures, topics per folder), a Knowledge / Personal Context split the Owner confirms, and activation per folder or all; one folder = one independence key. KNOWLEDGE-LIBRARY-001：每份來源在入庫與啟用時寫入該 Workspace 的 library/shelves.jsonl（領域、主題、來源三層；owner 的列不會被 sai 蓋過），並提供 GET／POST /v1/library。KNOWLEDGE-LIBRARY-002：知識視圖有圖書館分頁，目錄是領域、主題、來源，移架用既有 Listbox 與 POST /v1/library/.../shelf，問這份把來源放進下一次對話的 selected_context。ESSENCE-SYNTHESIS-001：圖書館的主題或單份來源可以萃取本質（POST /v1/essence，最多 8 篇、每篇 1,200 字、一次 JSON、不存檔）；引用 id 不在目錄裡的立場會被丟掉。V1-5-FIX-001：本質萃取的邏輯是帶出處的句子，缺出處就丟；段落依問題或主題挑，上限仍是 1,200 字。eval_essence.py 可用 --live 接 ModelRouter，金鑰只從環境變數讀，也可用 --dir 讀 repo 外的題目。"
     },
     "knowledge-semantic-extraction": {
-      "status": "not-implemented",
-      "maturity": "NOT_IMPLEMENTED",
+      "status": "verified",
+      "maturity": "IMPLEMENTED; Owner acceptance pending (V1-5-ACCEPTANCE-001)",
       "note": "K-003B — ExtractionProvider protocol seam only. SEMANTIC-EXTRACTION-001：抽取結果裡同一概念的兩種寫法只留一個候選，出處的 segment_id 必須是這次分段真正產生的段落 id。段落 id 仍是每份來源從 segment.0001 起算，同一份再分段 id 不變。SEMANTIC-EXTRACTION-002：啟動來源時，引文若不在對應段落裡（只容許空白與標點差異）就不落地，次數記在這次 growth 的 quotes_discarded。V1-5-FIX-001：啟動來源的抽取 prompt 依段落標出 id，並要求每個項目填 segment_id 與不超過 300 字的原文引文。E2E 2026-10-27：B2 關閉時，通過檢查的引文沒有存進候選的 support，只存 segment_id，所以票 9 量到的引文比例會是 0（報告 e2e-full-2026-10-27 發現 2）。修正票 V1-5-FIX-002（v1-5-plan 票 8.2）。V1-5-FIX-002：B2 關閉時，通過 quote_in_segment 的引文寫進 support，格式是段落 id（沒有段落 id 就用來源 ref）加引文前 300 字；B2 打開時仍走 check_support。"
     },
     "knowledge-staging-commit": {
