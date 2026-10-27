@@ -5,7 +5,7 @@ import { expect, test, type APIRequestContext, type Page } from '@playwright/tes
 // When the isolated runtime does not have the M6b routes yet, the Skills, memory and north-star
 // routes are stubbed with page.route (the test says so in its annotations). The Useful test is always live.
 
-const API = 'http://127.0.0.1:8795'
+const API = process.env.E2E_API ?? 'http://127.0.0.1:8795'
 
 test.beforeEach(async ({ page }) => {
   await page.addInitScript(() => {

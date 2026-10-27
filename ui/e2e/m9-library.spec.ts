@@ -7,6 +7,10 @@ import path from 'node:path'
 // move one source onto the other topic, reload, and find it still there.
 // Isolated runtime only (playwright.config.ts). Never :8787, never the person's data.
 
+// Unique per run: the isolated runtime keeps what earlier specs (m8) dropped.
+const TAG = Date.now().toString(36)
+const COURSE = `Course${TAG}`
+const BOOKS = `Books${TAG}`
 const filler = '這一段是測試用的正文，讓頁面有足夠的字可以讀。'.repeat(8)
 
 function fixture(): string {
@@ -16,8 +20,8 @@ function fixture(): string {
     fs.mkdirSync(path.dirname(file), { recursive: true })
     fs.writeFileSync(file, data)
   }
-  put('Course/01 lesson.md', `# Lesson one\n\nPrompts for video. ${filler}`)
-  put('Books/pricing.md', `# Pricing notes\n\nA shelf of prices. ${filler}`)
+  put(`${COURSE}/01 lesson.md`, `# Lesson one\n\nPrompts for video. ${filler}`)
+  put(`${BOOKS}/pricing.md`, `# Pricing notes\n\nA shelf of prices. ${filler}`)
   return path.join(root, 'drop')
 }
 
@@ -39,23 +43,23 @@ test('a dropped folder shows two catalog levels, and a move survives reload', as
   await page.getByTestId('k-pane-library').click()
   await expect(page.getByTestId('lib-tree')).toHaveAttribute('data-levels', '2')
   await expect(page.locator('[data-testid="lib-domain"][data-domain="未分類"]')).toBeVisible()
-  await expect(page.locator('[data-testid="lib-topic"][data-topic="Course"]')).toBeVisible()
-  await expect(page.locator('[data-testid="lib-topic"][data-topic="Books"]')).toBeVisible()
+  await expect(page.locator(`[data-testid="lib-topic"][data-topic="${COURSE}"]`)).toBeVisible()
+  await expect(page.locator(`[data-testid="lib-topic"][data-topic="${BOOKS}"]`)).toBeVisible()
 
-  await page.locator('[data-testid="lib-topic"][data-topic="Course"]').click()
-  const row = page.locator('[data-testid="lib-source"][data-topic="Course"]')
+  await page.locator(`[data-testid="lib-topic"][data-topic="${COURSE}"]`).click()
+  const row = page.locator(`[data-testid="lib-source"][data-topic="${COURSE}"]`)
   await expect(row).toHaveCount(1)
   const title = await row.getAttribute('data-title')
   expect(title).toBeTruthy()
   await row.click()
   await page.getByTestId('lib-move-topic').click()
-  await page.getByRole('option', { name: 'Books', exact: true }).click()
+  await page.getByRole('option', { name: BOOKS, exact: true }).click()
   await page.getByTestId('lib-move').click()
   const moved = page.locator(`[data-testid="lib-source"][data-title=${JSON.stringify(title)}]`)
-  await expect(moved).toHaveAttribute('data-topic', 'Books')
+  await expect(moved).toHaveAttribute('data-topic', BOOKS)
 
   await page.goto('/next?view=knowledge')
   await page.getByTestId('k-pane-library').click()
-  await page.locator('[data-testid="lib-topic"][data-topic="Books"]').click()
-  await expect(page.locator(`[data-testid="lib-source"][data-title=${JSON.stringify(title)}]`)).toHaveAttribute('data-topic', 'Books')
+  await page.locator(`[data-testid="lib-topic"][data-topic="${BOOKS}"]`).click()
+  await expect(page.locator(`[data-testid="lib-source"][data-title=${JSON.stringify(title)}]`)).toHaveAttribute('data-topic', BOOKS)
 })

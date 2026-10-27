@@ -3,7 +3,7 @@ import { expect, test } from '@playwright/test'
 // M6a (production plan §5 M6): Growth opens from the orbit's Experience part and from Profile,
 // shows only real data, and says plainly that nothing changes Sai.
 
-const API = 'http://127.0.0.1:8795'
+const API = process.env.E2E_API ?? 'http://127.0.0.1:8795'
 
 test.beforeEach(async ({ page }) => {
   await page.addInitScript(() => {

@@ -4,7 +4,7 @@ import { expect, test } from '@playwright/test'
 // Runs LATER against an isolated setup only (see playwright.config.ts): the person's runtime on
 // :8795 with an isolated SAI_ROOT, which starts the sandbox runtime on its own port. Never :8787.
 
-const API = 'http://127.0.0.1:8795'
+const API = process.env.E2E_API ?? 'http://127.0.0.1:8795'
 
 test.beforeEach(async ({ page }) => {
   await page.addInitScript(() => {
@@ -79,7 +79,8 @@ test('sandbox: start, banner, tour steps 1-4 on demo data, exit', async ({ page 
   // Step 4: the seeded highlights were recalled into the reply ("Used n of your highlights").
   const used = page.getByRole('dialog', { name: 'What Sai used' })
   await expect(used).toBeVisible({ timeout: 15_000 })
-  await expect(reply.locator('.sn-chat-used-toggle.is-hl')).toContainText(/Used \d+ of your highlights?/)
+  // RUNTIME-ANSWER-THEN-RELATE-001: with the relate layer present, its title row replaces "Used n of your highlights".
+  await expect(reply.getByRole('region', { name: 'Related to you' })).toContainText(/Related to you \(\d+\)/)
 
   // The step is kept: a reload resumes the tour at step 4.
   await page.reload()

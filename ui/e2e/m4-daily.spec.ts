@@ -3,7 +3,7 @@ import { expect, test, type APIRequestContext } from '@playwright/test'
 // M4 main flow (production plan §5 M4): Home → island → draft → confirm → tick →
 // evening review with a learned sentence → Profile shows today's square and the sentence.
 
-const API = 'http://127.0.0.1:8795'
+const API = process.env.E2E_API ?? 'http://127.0.0.1:8795'
 const ORIGIN = { Origin: 'http://localhost:5173' } // the runtime's write guard accepts the UI origin only
 const pad = (n: number) => String(n).padStart(2, '0')
 const d = new Date()
@@ -41,7 +41,8 @@ test('plan, tick and review today; Profile shows the day and the sentence', asyn
 
   // Every drafted item shows its source; the APPLY highlight is one of them.
   await expect(island.getByText("Sai's draft for today")).toBeVisible()
-  await expect(island.locator('.chip').filter({ hasText: 'Highlight ·' }).first()).toBeVisible()
+  // ADR-070: an item's basis is a button that opens the highlight.
+  await expect(island.getByRole('button', { name: 'Basis: one of your highlights' }).first()).toBeVisible()
   await island.getByRole('button', { name: 'Confirm plan' }).click()
   await expect(island.getByText('Confirmed', { exact: true })).toBeVisible()
 

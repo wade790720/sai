@@ -18,6 +18,8 @@ test('home question opens a new conversation that can be renamed and deleted', a
   // The mock provider echoes the question, so its reply proves a real round trip.
   await expect(page.locator('.sai-msg--sai').filter({ hasText: question })).toBeVisible({ timeout: 30_000 })
 
+  // HOME-CHAT-STAY: the answer stays on Home; the full thread is one click away.
+  await page.getByRole('button', { name: /See the full chat/ }).click()
   const list = page.getByRole('complementary', { name: 'Conversations' })
   const title = `Renamed ${Date.now()}`
   await list.getByRole('button', { name: /More actions for/ }).first().click()

@@ -13,7 +13,8 @@ export default defineConfig({
   workers: 1,
   timeout: 60_000,
   use: {
-    baseURL: process.env.E2E_BASE_URL ?? 'http://localhost:5173',
+    // 127.0.0.1, not localhost: the owner's `npm run dev` listens on [::1]:5173 with the real runtime.
+    baseURL: process.env.E2E_BASE_URL ?? 'http://127.0.0.1:5173',
     channel: 'msedge',
     viewport: { width: 1440, height: 900 },
   },
