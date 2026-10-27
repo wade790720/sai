@@ -342,10 +342,21 @@ export interface EssenceResult {
   logic_dropped?: number
   used: string[]
   error?: string | null
+  /** When this result was made (it is saved and shown again later). */
+  at?: string | null
 }
 
 export async function runtimeEssence(body: { source_ids?: string[]; topic?: string; question?: string; language?: string }): Promise<EssenceResult> {
   return fetchJson<EssenceResult>('/v1/essence', { method: 'POST', body: JSON.stringify(body) })
+}
+
+/** The last saved essence for a topic or a source set, or null. Never calls a model. */
+export async function runtimeEssenceSaved(target: { topic?: string; source_ids?: string[] }): Promise<EssenceResult | null> {
+  const params = new URLSearchParams()
+  if (target.source_ids?.length) params.set('source_ids', target.source_ids.join(','))
+  else if (target.topic) params.set('topic', target.topic)
+  const body = await fetchJson<{ essence: EssenceResult | null }>(`/v1/essence?${params.toString()}`)
+  return body.essence ?? null
 }
 
 /** The stored upload of one library source. `inline` is false for types that must download (HTML and others). */

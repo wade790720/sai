@@ -4,6 +4,7 @@ import type { TFunction } from 'i18next'
 import { Select } from '../../../../components/Listbox'
 import {
   runtimeEssence,
+  runtimeEssenceSaved,
   runtimeLibraryOriginal,
   runtimeLibrary,
   runtimeLibraryAlias,
@@ -60,6 +61,7 @@ export function LibraryView({ closeToken, onDrawer, onAsk }: {
   const [essence, setEssence] = useState<{
     logic: { text: string; source_ids: string[] }[]
     stances: { source_id: string; position: string }[]
+    at?: string | null
   } | null>(null)
   const [essenceError, setEssenceError] = useState(false)
   const [originalFailed, setOriginalFailed] = useState(false)
@@ -149,6 +151,21 @@ export function LibraryView({ closeToken, onDrawer, onAsk }: {
   // A source is named by its title; the raw id is only a fallback.
   const titleOf = (id: string) => sources?.find((item) => item.id === id)?.title ?? (page?.id === id ? page.title : id)
 
+  // A saved essence shows again when its source (or, with no source open, its topic) opens.
+  useEffect(() => {
+    const target = pageId ? { source_ids: [pageId] } : topic ? { topic } : null
+    setEssenceError(false)
+    if (!target) { setEssence(null); return }
+    let live = true
+    runtimeEssenceSaved(target)
+      .then((found) => {
+        if (!live) return
+        setEssence(found && found.logic?.length ? { logic: found.logic, stances: found.stances ?? [], at: found.at } : null)
+      })
+      .catch(() => { if (live) setEssence(null) })
+    return () => { live = false }
+  }, [pageId, topic])
+
   const runEssence = async (body: { source_ids?: string[]; topic?: string }) => {
     setEssence(null)
     setEssenceError(false)
@@ -159,7 +176,7 @@ export function LibraryView({ closeToken, onDrawer, onAsk }: {
         setEssenceError(true)
         return
       }
-      setEssence({ logic: result.logic, stances: result.stances })
+      setEssence({ logic: result.logic, stances: result.stances, at: result.at })
     } catch {
       setEssenceError(true)
     }
@@ -192,7 +209,7 @@ export function LibraryView({ closeToken, onDrawer, onAsk }: {
   const choice = page ? shelfMove(page, { domain: moveDomain, topic: moveTopic }) : null
 
   return (
-    <div className="sn-lib" onClick={(event) => event.stopPropagation()}>
+    <div className={`sn-lib${pageId ? ' has-page' : ''}`} onClick={(event) => event.stopPropagation()}>
       <nav className="sn-lib-tree" data-testid="lib-tree" data-levels="2" aria-label={t('library.tree')}>
         <h2>{t('library.tree')}</h2>
         {failed && (
@@ -260,6 +277,7 @@ export function LibraryView({ closeToken, onDrawer, onAsk }: {
         {essence && (
           <section className="sn-lib-sec sn-lib-essence" data-testid="lib-essence">
             <button type="button" className="sn-lib-essence-close" aria-label={t('library.closeEssence')} title={t('library.closeEssence')} onClick={() => setEssence(null)}>×</button>
+            {essence.at && <p className="sn-lib-essence-at">{t('library.essenceAt', { date: essence.at.slice(0, 10) })}</p>}
             <span>{t('library.logic')}</span>
             <ul>
               {essence.logic.map((sentence) => (
@@ -450,9 +468,9 @@ function AliasBox({ aliases, onAdd, t }: { aliases: string[]; onAdd: (alias: str
     <div className="sn-lib-sec" data-testid="lib-aliases">
       <span>{t('library.aliases')}</span>
       {aliases.length === 0 ? <p>{t('library.noneYet')}</p> : <ul>{aliases.map((alias) => <li key={alias}>{alias}</li>)}</ul>}
-      <form className="sn-lib-move" onSubmit={(e) => { e.preventDefault(); void add() }}>
-        <input data-testid="lib-alias" value={draft} onChange={(e) => setDraft(e.target.value)} aria-label={t('library.aliases')} />
-        <button type="submit" data-testid="lib-alias-add">{t('library.addAlias')}</button>
+      <form className="sn-lib-alias" onSubmit={(e) => { e.preventDefault(); void add() }}>
+        <input data-testid="lib-alias" value={draft} onChange={(e) => setDraft(e.target.value)} aria-label={t('library.aliases')} placeholder={t('library.aliasPlaceholder')} />
+        <button type="submit" data-testid="lib-alias-add" disabled={!draft.trim()}>{t('library.addAlias')}</button>
       </form>
       {failed && <p className="sn-lib-err">{t('library.aliasFailed')}</p>}
     </div>

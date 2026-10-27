@@ -9,6 +9,9 @@ from __future__ import annotations
 
 import json
 import re
+import threading
+from datetime import datetime, timezone
+from pathlib import Path
 from typing import Any, Optional
 
 from sai.models.schema import Capability, ModelRequest
@@ -224,4 +227,67 @@ def respond(core: Any, body: dict[str, Any]) -> dict[str, Any]:
         })
     result = synthesize(getattr(core, "router", None), sources, question or topic, body.get("language"))
     result["truncated"] = len([sid for sid in wanted if sid]) > MAX_SOURCES
+    if result.get("ok"):
+        result["at"] = _save(core, target_key(body), body.get("language"), result)
     return result
+
+
+# -- saved results (Owner 2026-10-28: an essence shows again when its topic or source opens) --
+
+_SAVE_LOCK = threading.Lock()
+_KEPT = ("logic", "stances", "used", "dropped", "logic_dropped", "truncated")
+
+
+def target_key(body: dict[str, Any]) -> Optional[str]:
+    """`sources:<sorted ids>` or `topic:<name>`; source ids win, as in respond."""
+    raw_ids = body.get("source_ids")
+    if isinstance(raw_ids, str):
+        raw_ids = raw_ids.split(",")
+    ids = sorted({str(item or "").strip() for item in raw_ids or [] if str(item or "").strip()}) if isinstance(raw_ids, list) else []
+    if ids:
+        return "sources:" + ",".join(ids)
+    topic = str(body.get("topic") or "").strip()
+    return f"topic:{topic}" if topic else None
+
+
+def _file(core: Any) -> Optional[Path]:
+    shelves = getattr(getattr(core, "library", None), "file", None)
+    return Path(shelves).parent / "essence.jsonl" if shelves else None
+
+
+def _save(core: Any, key: Optional[str], language: Any, result: dict[str, Any]) -> Optional[str]:
+    """Append one result row. A failed write loses the copy, never the answer."""
+    path = _file(core)
+    if path is None or key is None:
+        return None
+    at = datetime.now(timezone.utc).isoformat(timespec="seconds")
+    row = {"key": key, "language": str(language or ""), "at": at, "result": {k: result.get(k) for k in _KEPT}}
+    try:
+        with _SAVE_LOCK:
+            path.parent.mkdir(parents=True, exist_ok=True)
+            with path.open("a", encoding="utf-8") as fh:
+                fh.write(json.dumps(row, ensure_ascii=False) + "\n")
+    except OSError:
+        return None
+    return at
+
+
+def saved(core: Any, query: dict[str, Any]) -> Optional[dict[str, Any]]:
+    """The latest saved result for this topic or source set, or None. Reads only this workspace's file."""
+    key = target_key(query)
+    path = _file(core)
+    if key is None or path is None or not path.is_file():
+        return None
+    latest = None
+    with _SAVE_LOCK:
+        lines = path.read_text(encoding="utf-8").splitlines()
+    for line in lines:
+        try:
+            row = json.loads(line)
+        except ValueError:
+            continue
+        if isinstance(row, dict) and row.get("key") == key and isinstance(row.get("result"), dict):
+            latest = row
+    if latest is None:
+        return None
+    return {"ok": True, "error": None, "at": latest.get("at"), **latest["result"]}

@@ -1390,6 +1390,14 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
             self._collection_route(core, "GET", path, {})
             return
 
+        if path == "/v1/essence":
+            from sai.runtime.essence import saved
+
+            qs = parse_qs(urlparse(self.path).query)
+            found = saved(core, {"topic": (qs.get("topic") or [""])[0], "source_ids": (qs.get("source_ids") or [""])[0]})
+            self._json(200, {"ok": True, "essence": found})
+            return
+
         if path == "/v1/library" or path.startswith("/v1/library/"):
             self._library_route(core, "GET", path)
             return

@@ -246,3 +246,21 @@ def test_the_original_file_opens_from_the_source_page(world):
     assert status == 403
     status, _h, _b = _raw(f"{base}/v1/library/sources/source.not-here/original")
     assert status == 404
+
+
+def test_a_saved_essence_comes_back_for_its_target_only(world):
+    """Owner 2026-10-28: an essence shows again when its topic or source opens. No model call to read it."""
+    base, price = world["base"], world["ids"]["定價筆記"]
+    status, none_yet = _call(f"{base}/v1/essence?source_ids={price}")
+    assert status == 200 and none_yet["essence"] is None
+    status, made = _call(f"{base}/v1/essence", {"source_ids": [price], "language": "zh-TW"})
+    assert status == 200 and made["ok"] and made["at"]
+    status, again = _call(f"{base}/v1/essence?source_ids={price}")
+    assert status == 200 and again["essence"]["logic"] == made["logic"] and again["essence"]["at"] == made["at"]
+    status, by_topic = _call(f"{base}/v1/essence?topic={urllib.parse.quote('定價')}")
+    assert status == 200 and by_topic["essence"] is None
+    status, _ = _call(f"{base}/v1/essence", {"topic": "定價"})
+    status, topic_saved = _call(f"{base}/v1/essence?topic={urllib.parse.quote('定價')}")
+    assert status == 200 and topic_saved["essence"]["used"] == [price]
+    status, empty = _call(f"{base}/v1/essence")
+    assert status == 200 and empty["essence"] is None

@@ -230,3 +230,13 @@ def test_respond_passes_the_language_from_the_request():
     out = respond(_Core(), {"source_ids": ["source.a"], "language": "zh-TW"})
     assert out["ok"] is True
     assert "Traditional Chinese" in router.calls[0].system
+
+
+def test_target_key_treats_the_same_sources_as_one_target():
+    from sai.runtime.essence import target_key
+
+    assert target_key({"source_ids": ["b", "a", "a"]}) == "sources:a,b"
+    assert target_key({"source_ids": "b,a"}) == "sources:a,b"
+    assert target_key({"source_ids": ["a"], "topic": "t"}) == "sources:a"
+    assert target_key({"topic": " t "}) == "topic:t"
+    assert target_key({}) is None
