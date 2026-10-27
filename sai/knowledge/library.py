@@ -110,6 +110,10 @@ def topic_for(source: Any) -> str:
     folder = _one_label(meta.get("collection_folder") or "")
     if folder:
         return folder
+    # A dropped folder whose files sit at its top: the folder itself is the topic (LIBRARY-REORG-001 item 7).
+    root = _one_label(meta.get("collection_root") or "")
+    if root:
+        return root
     return kind_topic(source)
 
 
@@ -151,6 +155,8 @@ class Library:
         self.staging_root = Path(staging_root) if staging_root is not None else default_staging_root()
         self._lock = threading.RLock()
         self._cache: dict[str, Source] = {}
+        #: SourceAliasStore, set by SaiCore: search finds a source by an old name too.
+        self.aliases: Any = None
 
     def on_staged(self, run: Any, *, workspace_id: str) -> Optional[dict[str, Any]]:
         """Shelve a collection item that just staged. Called before activation."""
@@ -240,25 +246,73 @@ class Library:
                 return None
             return self._append(source_id, domain=label_domain, topic=label_topic, by="owner", reason="owner")
 
+    def place(self, source_id: str, *, domain: str, topic: str, title: str, reason: str) -> Optional[dict[str, Any]]:
+        """An Owner-approved proposal: shelf and display name in one owner row. The original is untouched."""
+        label_domain, label_topic, label_title = _one_label(domain), _one_label(topic), _one_label(title)
+        if not label_domain or not label_topic:
+            raise ValueError("domain_and_topic_required")
+        with self._lock:
+            if not self._visible(source_id):
+                return None
+            return self._append(source_id, domain=label_domain, topic=label_topic, by="owner",
+                                reason=reason, title=label_title or None)
+
+    def display_title(self, source_id: str, source: Any = None) -> str:
+        """The last Owner-approved display name, else the source title. Later moves keep it."""
+        for row in reversed(self._rows()):
+            if row.get("source_id") == source_id and row.get("by") == "owner" and row.get("title"):
+                return str(row["title"])
+        if source is None:
+            source = self._find_source(source_id)
+        return source.title if source is not None else source_id
+
+    def code(self, source_id: str, row: Optional[dict[str, Any]] = None) -> Optional[str]:
+        from sai.knowledge.library_reorg import Codes
+
+        row = row if row is not None else self._current(source_id)
+        if row is None:
+            return None
+        codes = Codes(self)
+        return codes.source(source_id, codes.topic(str(row["domain"]), str(row["topic"])))
+
+    def _alias_map(self) -> dict[str, list[str]]:
+        """Active aliases of this Workspace by source id. Lookup only; an alias is never evidence."""
+        if self.aliases is None:
+            return {}
+        latest: dict[str, Any] = {}
+        for alias in self.aliases.history(workspace_id=self.workspace_id):
+            latest[alias.alias_id] = alias
+        found: dict[str, list[str]] = {}
+        for alias in latest.values():
+            if alias.active:
+                found.setdefault(alias.source_id, []).append(alias.alias)
+        return found
+
     def tree(self) -> dict[str, Any]:
+        from sai.knowledge.library_reorg import Codes
+
+        codes = Codes(self)
         groups: dict[tuple[str, str], int] = {}
         for row in self._current_map().values():
             key = (str(row["domain"]), str(row["topic"]))
             groups[key] = groups.get(key, 0) + 1
         by_domain: dict[str, list[dict[str, Any]]] = {}
         for (domain, topic), count in groups.items():
-            by_domain.setdefault(domain, []).append({"topic": topic, "count": count})
+            by_domain.setdefault(domain, []).append({"topic": topic, "count": count, "code": codes.topic(domain, topic)})
         domains = []
-        for domain in sorted(by_domain, key=lambda name: (name == UNCLASSIFIED, name)):
-            topics = sorted(by_domain[domain], key=lambda item: item["topic"])
-            domains.append({"domain": domain, "count": sum(item["count"] for item in topics), "topics": topics})
+        for domain in sorted(by_domain, key=lambda name: (name == UNCLASSIFIED, codes.domain(name) or 999, name)):
+            topics = sorted(by_domain[domain], key=lambda item: (item["code"] or 999, item["topic"]))
+            domains.append({"domain": domain, "code": codes.domain(domain),
+                            "count": sum(item["count"] for item in topics), "topics": topics})
         return {"domains": domains}
 
     def list_sources(self, *, domain: str = "", topic: str = "", q: str = "") -> list[dict[str, Any]]:
+        """Search matches the display name, the original title, an alias (an old name), the code or the text."""
         want_domain = _one_label(domain)
         want_topic = _one_label(topic)
         query = q.casefold().strip()
         active = self._active_ids()
+        aliases = self._alias_map() if query else {}
         found = []
         for source_id, row in self._current_map().items():
             if want_domain and row["domain"] != want_domain:
@@ -266,11 +320,13 @@ class Library:
             if want_topic and row["topic"] != want_topic:
                 continue
             source = self._find_source(source_id)
-            title = source.title if source is not None else source_id
-            if query and query not in title.casefold() and query not in self._text(source_id).casefold():
-                continue
-            found.append(self._list_item(source_id, row, source, active))
-        found.sort(key=lambda item: (item["title"].casefold(), item["id"]))
+            item = self._list_item(source_id, row, source, active)
+            if query:
+                names = [item["title"], item["original_title"], item["code"] or "", *aliases.get(source_id, [])]
+                if not any(query in name.casefold() for name in names) and query not in self._text(source_id).casefold():
+                    continue
+            found.append(item)
+        found.sort(key=lambda item: (item["code"] is None, item["code"] or "", item["title"].casefold(), item["id"]))
         return found
 
     def page(self, source_id: str) -> Optional[dict[str, Any]]:
@@ -284,9 +340,14 @@ class Library:
 
         raw_uri = getattr(source, "uri", None) if source is not None else None
         url = safe_url(raw_uri)
+        meta = (getattr(source, "metadata", None) or {}) if source is not None else {}
         return {
             "id": source_id,
-            "title": source.title if source is not None else source_id,
+            "title": self.display_title(source_id, source),
+            "original_title": source.title if source is not None else source_id,
+            "code": self.code(source_id, row),
+            "content_hash": meta.get("content_hash"),
+            "same_bytes_as": meta.get("same_bytes_as"),
             "source_kind": _kind_value(source),
             "summary": text[:400],
             "original": {
@@ -537,7 +598,8 @@ class Library:
         latest.update(owners)
         return latest
 
-    def _append(self, source_id: str, *, domain: str, topic: str, by: str, reason: str) -> dict[str, Any]:
+    def _append(self, source_id: str, *, domain: str, topic: str, by: str, reason: str,
+                title: Optional[str] = None) -> dict[str, Any]:
         row = {
             "source_id": source_id,
             "domain": domain,
@@ -545,6 +607,7 @@ class Library:
             "by": by,
             "at": _now(),
             "reason": " ".join(str(reason or "").split()),
+            **({"title": title} if title else {}),
         }
         line = json.dumps(row, ensure_ascii=False)
         with self._lock:
@@ -555,7 +618,9 @@ class Library:
     def _list_item(self, source_id: str, row: dict[str, Any], source: Optional[Source], active: set[str]) -> dict[str, Any]:
         return {
             "id": source_id,
-            "title": source.title if source is not None else source_id,
+            "title": self.display_title(source_id, source),
+            "original_title": source.title if source is not None else source_id,
+            "code": self.code(source_id, row),
             "source_kind": _kind_value(source),
             "imported_at": _imported_at(source, row),
             "active": source_id in active,

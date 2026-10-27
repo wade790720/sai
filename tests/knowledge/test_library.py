@@ -85,11 +85,11 @@ def _placement(ref: str) -> PlacementObservation:
 def test_three_levels_tree_counts_and_search(tmp_path: Path):
     library, _service, _cid, staged = _stage(tmp_path)
     tree = library.tree()
-    assert [set(topic) for domain in tree["domains"] for topic in domain["topics"]] == [{"topic", "count"}, {"topic", "count"}]
+    assert [set(topic) for domain in tree["domains"] for topic in domain["topics"]] == [{"topic", "count", "code"}, {"topic", "count", "code"}]
     domain = tree["domains"][0]
     assert domain["domain"] == "未分類"
     assert domain["count"] == 2
-    assert {item["topic"]: item["count"] for item in domain["topics"]} == {"課/週/章": 1, "檔案": 1}
+    assert {item["topic"]: item["count"] for item in domain["topics"]} == {"課/週/章": 1, "outer": 1}  # LIBRARY-REORG-001 item 7: the dropped folder, not 檔案
     assert all("topics" not in item and "children" not in item for item in domain["topics"])
 
     by_title = library.list_sources(q="章節筆記")
@@ -109,7 +109,7 @@ def test_three_levels_tree_counts_and_search(tmp_path: Path):
     assert detail["figures"][0]["alt"] == "附圖"
     assert detail["topic"] == "課/週/章"
     loose = next(item for path, item in staged.items() if path.endswith("loose.html"))
-    assert library.page(f"source.ingest.{loose['run_id']}")["topic"] == "檔案"
+    assert library.page(f"source.ingest.{loose['run_id']}")["topic"] == "outer"  # the dropped folder (REORG item 7)
 
 
 def test_owner_shelf_survives_sai_and_a_later_sai_row(tmp_path: Path):
@@ -346,7 +346,7 @@ def test_http_routes_promote_and_foreign_id(monkeypatch, tmp_path: Path):
     try:
         status, tree = _get(f"{base}/v1/library")
         assert status == 200
-        assert tree["domains"][0]["topics"] == [{"topic": "課/週/章", "count": 1}]
+        assert tree["domains"][0]["topics"] == [{"topic": "課/週/章", "count": 1, "code": None}]
         status, found = _get(f"{base}/v1/library/sources?q={urllib.parse.quote('獨特全文標記')}")
         assert status == 200 and found["count"] == 1 and found["sources"][0]["title"] == "章節筆記"
         status, titled = _get(f"{base}/v1/library/sources?q={urllib.parse.quote('章節筆記')}")

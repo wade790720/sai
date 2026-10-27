@@ -372,6 +372,11 @@ class CollectionService:
             if not state["files"]:
                 raise CollectionError(400, "collection_empty", "nothing was uploaded to this collection")
             files = _strip_common_root(state["files"])
+            # The dropped folder's name, when every file shared it (LIBRARY-REORG-001 item 7).
+            first = next(iter(files.values()), {})
+            root = str(first.get("original_path") or "").split("/", 1)[0] if first.get("original_path") else ""
+            # WS-A: the same bytes staged earlier in this Workspace keep that copy's identity.
+            prior = self._prior_copies(workspace_id, collection_id)
 
             pages: dict[str, Any] = {}
             figures: dict[str, list[str]] = {}
@@ -410,15 +415,39 @@ class CollectionService:
                             item.update(status=UNSUPPORTED, reason="image_not_knowledge")
                 else:
                     item.update(self._stage(collection_id, n, path, folder, entry["sha"], scope,
-                                            pages.get(path), files))
+                                            pages.get(path), files, root=root, prior=prior))
                 items.append(item)
 
             state.update(status=INVENTORIED, items=items, summary=_summary(items), inventoried_at=_now())
             self._save(state)
             return self.view(state)
 
+    def _prior_copies(self, workspace_id: str, collection_id: str) -> dict[str, dict[str, str]]:
+        """blob sha -> {run_id, independence_key} of its first staged copy in this Workspace's other collections."""
+        found: list[tuple[str, str, dict[str, str]]] = []
+        for path in sorted((self.root / "state").glob("*.json")):
+            try:
+                state = json.loads(path.read_text(encoding="utf-8"))
+            except (OSError, ValueError):
+                continue
+            if not isinstance(state, dict) or state.get("workspace_id") != workspace_id or state.get("id") == collection_id:
+                continue
+            files = state.get("files") or {}
+            for item in state.get("items") or []:
+                if not isinstance(item, dict) or item.get("status") != STAGED or not item.get("run_id"):
+                    continue
+                sha = (files.get(str(item.get("original_path") or item.get("path") or "")) or {}).get("sha")
+                if sha:
+                    found.append((str(state.get("inventoried_at") or ""), sha,
+                                  {"run_id": item["run_id"], "independence_key": str(item.get("independence_key") or "")}))
+        prior: dict[str, dict[str, str]] = {}
+        for _at, sha, copy in sorted(found, key=lambda row: row[0]):
+            prior.setdefault(sha, copy)
+        return prior
+
     def _stage(self, collection_id: str, n: int, path: str, folder: str, sha: str, scope: KnowledgeScope,
-               page: Any, files: dict[str, Any]) -> dict[str, Any]:
+               page: Any, files: dict[str, Any], *, root: str = "",
+               prior: Optional[dict[str, dict[str, str]]] = None) -> dict[str, Any]:
         source_type = DOC_TYPES[_ext(path)]
         stem = posixpath.splitext(posixpath.basename(path))[0]
         title = (page.title if page is not None and page.title else stem)[:300]
@@ -429,6 +458,15 @@ class CollectionService:
                 figs.append({"path": target, "src": img["src"], "alt": img["alt"],
                              "present": bool(target and target in files)})
         key = independence_key(collection_id, folder)
+        copy = (prior or {}).get(sha)
+        if copy is None:
+            # A second copy inside this collection: the first one staged here wins.
+            copy = (prior or {}).get(f"here:{sha}")
+        same = {}
+        if copy is not None and copy.get("independence_key"):
+            # Same bytes are one witness: a re-import does not add an independent source.
+            key = copy["independence_key"]
+            same = {"same_bytes_as": f"source.ingest.{copy['run_id']}"}
         request = IngestionRequest(
             source_path=str(self.blobs.blob_path(sha)),
             requested_destination_scope=scope,
@@ -437,13 +475,16 @@ class CollectionService:
             title=title,
             uri=f"collection:{collection_id}/{path}",
             metadata={"collection_id": collection_id, "collection_path": path, "collection_folder": folder,
-                      "independence_key": key, **({"figures": figs} if figs else {})},
+                      "independence_key": key, **same, **({"collection_root": root} if root and not folder else {}),
+                      **({"figures": figs} if figs else {})},
         )
         try:
             run = run_ingestion(request, staging_root=self.staging_root)
         except IngestionError as exc:
             return {"status": UNREADABLE, "reason": exc.code or "unreadable", "message": str(exc)[:300]}
         text = Path(run.artifact_dir, "normalized.txt").read_text(encoding="utf-8")
+        if prior is not None:
+            prior.setdefault(f"here:{sha}", {"run_id": run.run_id, "independence_key": key})
         if self.library is not None:
             try:
                 self.library.on_staged(run, workspace_id=scope.id)
@@ -451,7 +492,7 @@ class CollectionService:
                 _log.exception("library shelve after stage failed")
         route, category, signals = triage_document(path, text)
         headings = [ln.lstrip("#").strip() for ln in text.splitlines() if ln.startswith("#")][:3]
-        return {"status": STAGED, "run_id": run.run_id, "title": title, "headings": headings,
+        return {"status": STAGED, "run_id": run.run_id, "title": title, "headings": headings, **same,
                 "independence_key": key, "figures": len(figs), "route_proposed": route, "route": route,
                 "category": category, "signals": signals, "warnings": run.warnings}
 

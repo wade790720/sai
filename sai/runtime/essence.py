@@ -14,6 +14,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Optional
 
+from sai.jsonl_store import append_jsonl_line
 from sai.models.schema import Capability, ModelRequest
 from sai.runtime.lexical_bridge import tokenize
 
@@ -228,7 +229,11 @@ def respond(core: Any, body: dict[str, Any]) -> dict[str, Any]:
     result = synthesize(getattr(core, "router", None), sources, question or topic, body.get("language"))
     result["truncated"] = len([sid for sid in wanted if sid]) > MAX_SOURCES
     if result.get("ok"):
-        result["at"] = _save(core, target_key(body), body.get("language"), result)
+        deps = dependencies(core, body)
+        result["at"] = _save(core, target_key(body), body.get("language"), result,
+                             question=question, deps=deps)
+        result["question"] = question
+        result["stale"] = False
     return result
 
 
@@ -255,26 +260,69 @@ def _file(core: Any) -> Optional[Path]:
     return Path(shelves).parent / "essence.jsonl" if shelves else None
 
 
-def _save(core: Any, key: Optional[str], language: Any, result: dict[str, Any]) -> Optional[str]:
+#: Bump when the prompt or the parse rules change; a saved result from another version is stale.
+PIPELINE_VERSION = "essence/2"
+
+
+def dependencies(core: Any, body: dict[str, Any]) -> dict[str, Any]:
+    """What a saved essence was made from: the topic's members and each source's content hash."""
+    library = getattr(core, "library", None)
+    if library is None:
+        return {}
+    key = target_key(body) or ""
+    if key.startswith("topic:"):
+        ids = sorted(str(item.get("id") or "") for item in library.list_sources(topic=key[len("topic:"):]))
+    else:
+        ids = key[len("sources:"):].split(",") if key else []
+    hashes = {}
+    for sid in ids:
+        page = library.page(sid) if sid else None
+        hashes[sid] = (page or {}).get("content_hash") or ("present" if page else None)
+    return {"members": ids, "hashes": hashes, "pipeline": PIPELINE_VERSION}
+
+
+def stale_reason(core: Any, key: str, saved_deps: Any) -> Optional[str]:
+    """None when the saved result still matches its sources; else why not."""
+    if not isinstance(saved_deps, dict) or not saved_deps:
+        return "unknown_sources"  # saved before WS-E: what it was made from was not recorded
+    if saved_deps.get("pipeline") != PIPELINE_VERSION:
+        return "pipeline_changed"
+    body = {"source_ids": key[len("sources:"):].split(",")} if key.startswith("sources:") else {"topic": key[len("topic:"):]}
+    now = dependencies(core, body)
+    if now.get("members") != saved_deps.get("members"):
+        return "membership_changed"
+    if now.get("hashes") != saved_deps.get("hashes"):
+        return "source_changed"
+    return None
+
+
+def _save(core: Any, key: Optional[str], language: Any, result: dict[str, Any], *,
+          question: str = "", deps: Optional[dict[str, Any]] = None) -> Optional[str]:
     """Append one result row. A failed write loses the copy, never the answer."""
     path = _file(core)
     if path is None or key is None:
         return None
     at = datetime.now(timezone.utc).isoformat(timespec="seconds")
-    row = {"key": key, "language": str(language or ""), "at": at, "result": {k: result.get(k) for k in _KEPT}}
+    row = {"key": key, "language": str(language or ""), "question": question, "deps": deps or {},
+           "at": at, "result": {k: result.get(k) for k in _KEPT}}
     try:
         with _SAVE_LOCK:
             path.parent.mkdir(parents=True, exist_ok=True)
-            with path.open("a", encoding="utf-8") as fh:
-                fh.write(json.dumps(row, ensure_ascii=False) + "\n")
+            # The repository append guard: a torn last line is closed before this row lands.
+            append_jsonl_line(path, json.dumps(row, ensure_ascii=False))
     except OSError:
         return None
     return at
 
 
 def saved(core: Any, query: dict[str, Any]) -> Optional[dict[str, Any]]:
-    """The latest saved result for this topic or source set, or None. Reads only this workspace's file."""
+    """The latest saved result for this target, or None. Reads only this workspace's file.
+
+    With a language, only a result in that language comes back. The result names
+    its question and says whether it is stale (WS-E), so it is never silently reused.
+    """
     key = target_key(query)
+    language = str(query.get("language") or "").strip()
     path = _file(core)
     if key is None or path is None or not path.is_file():
         return None
@@ -287,7 +335,12 @@ def saved(core: Any, query: dict[str, Any]) -> Optional[dict[str, Any]]:
         except ValueError:
             continue
         if isinstance(row, dict) and row.get("key") == key and isinstance(row.get("result"), dict):
+            if language and str(row.get("language") or "") != language:
+                continue
             latest = row
     if latest is None:
         return None
-    return {"ok": True, "error": None, "at": latest.get("at"), **latest["result"]}
+    reason = stale_reason(core, key, latest.get("deps"))
+    return {"ok": True, "error": None, "at": latest.get("at"), **latest["result"],
+            "language": latest.get("language") or None, "question": latest.get("question") or "",
+            "stale": reason is not None, "stale_reason": reason}

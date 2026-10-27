@@ -893,6 +893,9 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
         if method == "GET" and path == "/v1/library":
             self._json(200, {"ok": True, **library.tree()})
             return
+        if path == "/v1/library/reorganize" or path.startswith("/v1/library/proposals"):
+            self._library_reorg_route(core, method, path, data or {})
+            return
         qs = parse_qs(urlparse(self.path).query)
         if method == "GET" and path == "/v1/library/sources":
             items = library.list_sources(
@@ -976,6 +979,35 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
             self._json(200, {"ok": True, "source": detail})
             return
         self._json(404, {"ok": False, "error": "not_found"})
+
+    def _library_reorg_route(self, core: Any, method: str, path: str, data: dict[str, Any]) -> None:
+        """LIBRARY-REORG-001. Sai proposes; only these Owner calls change a shelf."""
+        from sai.knowledge.library_reorg import ReorgError
+
+        reorg = getattr(core, "library_reorg", None)
+        if reorg is None:
+            self._json(404, {"ok": False, "error": "not_found"})
+            return
+        try:
+            if method == "POST" and path == "/v1/library/reorganize":
+                # consent: the Owner pressed the button that says what leaves this computer.
+                reorg.router = getattr(core, "router", None)
+                self._json(200, reorg.reorganize(consent=data.get("consent") is True))
+            elif method == "GET" and path == "/v1/library/proposals":
+                rows = reorg.pending()
+                self._json(200, {"ok": True, "count": len(rows), "proposals": rows})
+            elif method == "POST" and path == "/v1/library/proposals/accept-all":
+                self._json(200, {"ok": True, **reorg.accept_all()})
+            elif method == "POST" and path.endswith("/accept"):
+                pid = path[len("/v1/library/proposals/"):-len("/accept")]
+                self._json(200, {"ok": True, **reorg.accept(pid)})
+            elif method == "POST" and path.endswith("/reject"):
+                pid = path[len("/v1/library/proposals/"):-len("/reject")]
+                self._json(200, {"ok": True, "proposal": reorg.reject(pid)})
+            else:
+                self._json(404, {"ok": False, "error": "not_found"})
+        except ReorgError as exc:
+            self._json(exc.status, {"ok": False, "error": exc.code})
 
     def _collection_route(self, core: Any, method: str, path: str, data: dict[str, Any]) -> None:
         """INTAKE-COLLECTION-001. Activation is the governance gate (LIVING-003):
@@ -1394,7 +1426,8 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
             from sai.runtime.essence import saved
 
             qs = parse_qs(urlparse(self.path).query)
-            found = saved(core, {"topic": (qs.get("topic") or [""])[0], "source_ids": (qs.get("source_ids") or [""])[0]})
+            found = saved(core, {"topic": (qs.get("topic") or [""])[0], "source_ids": (qs.get("source_ids") or [""])[0],
+                                 "language": (qs.get("language") or [""])[0]})
             self._json(200, {"ok": True, "essence": found})
             return
 
