@@ -313,6 +313,15 @@ export function LibraryView({ closeToken, onDrawer, onAsk }: {
         />
         {listFailed && <p className="sn-lib-err">{t('library.failed')}</p>}
         {sources && sources.length === 0 && <p className="sn-lib-note">{q ? t('library.noMatch') : t('library.empty')}</p>}
+        {sources && sources.length > 0 && (
+        <div className="sn-lib-row sn-lib-cols" aria-hidden="true">
+          <span>{t('library.colTitle')}</span>
+          <span>{t('library.colKind')}</span>
+          <span>{t('library.colImported')}</span>
+          <span>{t('library.colStatus')}</span>
+          <span>{t('library.colCited')}</span>
+        </div>
+        )}
         <ul>
           {sources?.map((source) => {
             const day = importedDay(source.imported_at)
@@ -331,7 +340,7 @@ export function LibraryView({ closeToken, onDrawer, onAsk }: {
                 >
                   <span className="sn-lib-title">{source.title}</span>
                   <span className="sn-lib-kind">{kindLabel(t, source.source_kind)}</span>
-                  {day && <span className="sn-lib-meta">{day}</span>}
+                  <span className="sn-lib-meta">{day ?? '—'}</span>
                   <span className="sn-lib-meta">{source.active ? t('library.active') : t('library.staged')}</span>
                   <span className="sn-lib-meta">{t('library.citations', { count: source.citation_count })}</span>
                 </button>
