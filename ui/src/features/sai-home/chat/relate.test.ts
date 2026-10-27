@@ -23,6 +23,8 @@ describe('relate layer (RUNTIME-ANSWER-THEN-RELATE-001)', () => {
   it('a manual run with no result says nothing else relates', () => {
     expect(relateView(relateOf({ question_type: 'WORLD', ran: true, manual: true, related: [] })!)).toBe('empty')
     expect(relateView(relateOf({ question_type: 'PERSONAL', ran: true, manual: true, related: [], none: true })!)).toBe('empty')
+    // Nothing to compare is not a failure, so it is not the "try again" line.
+    expect(relateView(relateOf({ question_type: 'WORLD', ran: false, manual: true, reason: 'empty_catalogue', related: [] })!)).toBe('empty')
   })
   it('a manual run that failed shows the error', () => {
     expect(relateView(relateOf({ question_type: 'WORLD', ran: false, manual: true, reason: 'invalid_json', related: [] })!)).toBe('error')
