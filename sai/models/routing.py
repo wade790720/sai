@@ -484,6 +484,21 @@ class ModelRouter:
             chain = [name for name in chain if name in allow]
         return chain
 
+    def eligible_providers(
+        self, *, task_type: str = "default", capability: Optional[str] = None,
+        privacy_requirement: str = "balanced",
+    ) -> list[str]:
+        """The routing order of providers that could serve now (present, on, eligible). Calls nothing."""
+        chain = self._fallback_chain(
+            provider=None, task_type=task_type, capability=capability, latency_requirement="medium",
+            privacy_requirement=privacy_requirement, complexity="low",
+        )
+        return [
+            name for name in chain
+            if name in self.providers and not self.route_disabled(name)
+            and self.provider_eligible(name, privacy_requirement=privacy_requirement)
+        ]
+
     def generate(
         self,
         prompt: str,
@@ -530,6 +545,7 @@ class ModelRouter:
         allow_fallback: bool = True,
         model: Optional[str] = None,
         on_attempt: Optional[Any] = None,
+        only_providers: Optional[frozenset[str]] = None,
     ) -> ModelResponse:
         chain = self._fallback_chain(
             provider=provider,
@@ -539,6 +555,10 @@ class ModelRouter:
             privacy_requirement=privacy_requirement,
             complexity=complexity,
         )
+        # LIBRARY-REORG-001 / ADR-081: a consent names its provider. No other
+        # provider is ever tried, whatever is skipped (disabled, no key, quota).
+        if only_providers is not None:
+            chain = [name for name in chain if name in only_providers]
         # AUDIT-CORR-001 F09: no eligible provider is an explicit
         # unavailability, not a quiet hop to mock. Falling through here would
         # defeat the constraint the caller asked for.

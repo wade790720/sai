@@ -17,6 +17,7 @@ The catalogue sent to the model is data, never instructions.
 
 from __future__ import annotations
 
+import hashlib
 import json
 import re
 import threading
@@ -38,6 +39,8 @@ MAX_TITLE = 80
 PENDING, ACCEPTED, REJECTED, SUPERSEDED = "PENDING", "ACCEPTED", "REJECTED", "SUPERSEDED"
 #: Bump when the prompt or the parse rules change; every proposal records it.
 PIPELINE_VERSION = "library-reorg/1"
+#: The only purpose this consent covers (ADR-081).
+PURPOSE = "library_reorg"
 
 REORG_SYSTEM = (
     "You organise a person's library of sources by subject. Each source sits on a shelf: "
@@ -186,15 +189,46 @@ class LibraryReorg:
                 break
         return rows
 
-    def reorganize(self, *, consent: bool) -> dict[str, Any]:
-        """One bounded model call. With no consent, no model or bad JSON, nothing is written."""
-        if consent is not True:
+    def _provider(self) -> Optional[str]:
+        """The provider a call would go to now: the first eligible one, a network provider before mock."""
+        if self.router is None or not hasattr(self.router, "eligible_providers"):
+            return None
+        from sai.models.schema import Capability
+
+        names = self.router.eligible_providers(task_type=PURPOSE, capability=Capability.FAST.value)
+        return next((n for n in names if n != "mock"), "mock" if "mock" in names else None)
+
+    @staticmethod
+    def scope(source_ids: list[str]) -> str:
+        """Names the exact set of sources a consent covers."""
+        return hashlib.sha256("\n".join(sorted(source_ids)).encode("utf-8")).hexdigest()[:16]
+
+    def preview(self) -> dict[str, Any]:
+        """What one organize call would send, and to which provider. Sends nothing (ADR-081)."""
+        rows = self.catalogue()
+        ids = [row["id"] for row in rows]
+        provider = self._provider()
+        return {"ok": provider is not None or not rows, "error": None if provider or not rows else "no_model",
+                "purpose": PURPOSE, "provider": provider, "source_ids": ids, "count": len(ids),
+                "head_chars": HEAD_CHARS, "scope": self.scope(ids)}
+
+    def reorganize(self, *, consent: Any) -> dict[str, Any]:
+        """One bounded model call, under a consent for this purpose, this source set and this provider.
+
+        The consent is per request and never stored. If the catalogue or the provider changed
+        since the preview, nothing is sent (consent_mismatch). Only the named provider is ever
+        tried. No model, an error or a reply that is not JSON: nothing is written.
+        """
+        if not isinstance(consent, dict) or consent.get("purpose") != PURPOSE:
             return {"ok": False, "error": "consent_required", "proposals": []}
         rows = self.catalogue()
         if not rows:
             return {"ok": True, "error": None, "proposals": [], "counts": {"catalogue": 0}}
-        if self.router is None:
+        provider = self._provider()
+        if provider is None:
             return {"ok": False, "error": "no_model", "proposals": []}
+        if consent.get("provider") != provider or consent.get("scope") != self.scope([r["id"] for r in rows]):
+            return {"ok": False, "error": "consent_mismatch", "proposals": []}
         from sai.models.schema import Capability, ModelRequest
 
         tree = [
@@ -208,20 +242,27 @@ class LibraryReorg:
             capability=Capability.FAST.value,
             temperature=0,
             max_tokens=4000,
-            metadata={"purpose": "library_reorg"},
+            metadata={"purpose": PURPOSE},
         )
         try:
-            response = self.router.generate_request(request, task_type="library_reorg")
+            response = self.router.generate_request(
+                request, task_type=PURPOSE, provider=provider, allow_fallback=False,
+                only_providers=frozenset({provider}),
+            )
         except Exception:  # noqa: BLE001 — a model problem is a refusal, not a crash
             return {"ok": False, "error": "no_model", "proposals": []}
         if getattr(response, "status", "ok") != "ok":
             return {"ok": False, "error": "no_model", "proposals": []}
+        if getattr(response, "provider", provider) != provider:
+            return {"ok": False, "error": "provider_mismatch", "proposals": []}  # never used, never written
         parsed = parse(getattr(response, "text", "") or "")
         if parsed is None:
             return {"ok": False, "error": "not_json", "proposals": []}
-        return self._write(parsed, rows, model=str(getattr(response, "model", "") or ""))
+        return self._write(parsed, rows, model=str(getattr(response, "model", "") or ""),
+                           provider=provider, scope=consent["scope"])
 
-    def _write(self, parsed: list[Any], rows: list[dict[str, Any]], *, model: str) -> dict[str, Any]:
+    def _write(self, parsed: list[Any], rows: list[dict[str, Any]], *, model: str,
+               provider: str = "", scope: str = "") -> dict[str, Any]:
         by_id = {row["id"]: row for row in rows}
         counts = {"catalogue": len(rows), "unknown_id": 0, "too_long": 0, "unchanged": 0,
                   "over_limit": 0, "rejected_before": 0, "repeat": 0}
@@ -284,6 +325,8 @@ class LibraryReorg:
                     "request_id": request_id,
                     "pipeline_version": PIPELINE_VERSION,
                     "model": model,
+                    "provider": provider,
+                    "consent_scope": scope,
                     "at": _now(),
                 }
                 self._append(proposal)

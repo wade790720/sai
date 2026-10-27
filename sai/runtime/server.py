@@ -893,7 +893,7 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
         if method == "GET" and path == "/v1/library":
             self._json(200, {"ok": True, **library.tree()})
             return
-        if path == "/v1/library/reorganize" or path.startswith("/v1/library/proposals"):
+        if path.startswith("/v1/library/reorganize") or path.startswith("/v1/library/proposals"):
             self._library_reorg_route(core, method, path, data or {})
             return
         qs = parse_qs(urlparse(self.path).query)
@@ -989,10 +989,13 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
             self._json(404, {"ok": False, "error": "not_found"})
             return
         try:
-            if method == "POST" and path == "/v1/library/reorganize":
-                # consent: the Owner pressed the button that says what leaves this computer.
-                reorg.router = getattr(core, "router", None)
-                self._json(200, reorg.reorganize(consent=data.get("consent") is True))
+            reorg.router = getattr(core, "router", None)
+            if method == "GET" and path == "/v1/library/reorganize/preview":
+                self._json(200, reorg.preview())
+            elif method == "POST" and path == "/v1/library/reorganize":
+                # ADR-081: the consent names purpose, provider and source set, from the preview the Owner saw.
+                result = reorg.reorganize(consent=data.get("consent"))
+                self._json(409 if result.get("error") == "consent_mismatch" else 200, result)
             elif method == "GET" and path == "/v1/library/proposals":
                 rows = reorg.pending()
                 self._json(200, {"ok": True, "count": len(rows), "proposals": rows})

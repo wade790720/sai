@@ -85,6 +85,9 @@ test('organize the library: accept all, reload, find by code', async ({ page }) 
   await page.getByTestId('k-pane-library').click()
   await page.getByTestId('lib-reorg').click()
   await expect(page.getByTestId('lib-reorg-run')).toBeDisabled()  // no consent, nothing is sent
+  // ADR-081: the consent names the provider and the number of sources before anything is sent.
+  await expect(page.getByTestId('lib-reorg-disclosure')).toHaveAttribute('data-provider', /.+/)
+  await expect(page.getByTestId('lib-reorg-disclosure')).toHaveAttribute('data-count', /^[1-9][0-9]*$/)
   await page.getByTestId('lib-reorg-consent').check()
   const answer = page.waitForResponse((res) => res.url().endsWith('/v1/library/reorganize'))
   await page.getByTestId('lib-reorg-run').click()

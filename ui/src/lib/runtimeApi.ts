@@ -387,7 +387,25 @@ export async function runtimeLibraryAlias(id: string, alias: string): Promise<{ 
 }
 
 /** LIBRARY-REORG-001. `consent` is the Owner's press of the button that says what is sent. */
-export async function runtimeLibraryReorganize(consent: boolean): Promise<{ ok: boolean; error?: string | null; proposals: LibraryProposal[] }> {
+/** What one organize call would send, and to which provider (ADR-081). Sends nothing. */
+export interface ReorgPreview {
+  ok: boolean
+  error?: string | null
+  purpose: string
+  provider: string | null
+  source_ids: string[]
+  count: number
+  head_chars: number
+  scope: string
+}
+
+export async function runtimeLibraryReorgPreview(): Promise<ReorgPreview> {
+  return fetchJson<ReorgPreview>('/v1/library/reorganize/preview')
+}
+
+/** The consent names the purpose, the provider and the exact source set the Owner saw. A 409 means it changed. */
+export async function runtimeLibraryReorganize(preview: ReorgPreview): Promise<{ ok: boolean; error?: string | null; proposals: LibraryProposal[] }> {
+  const consent = { purpose: preview.purpose, provider: preview.provider, scope: preview.scope }
   return fetchJson('/v1/library/reorganize', { method: 'POST', body: JSON.stringify({ consent }) })
 }
 

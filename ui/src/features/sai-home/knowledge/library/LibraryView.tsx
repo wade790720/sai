@@ -8,7 +8,10 @@ import {
   runtimeLibraryAcceptAll,
   runtimeLibraryDecide,
   runtimeLibraryProposals,
+  runtimeLibraryReorgPreview,
+  RuntimeHttpError,
   runtimeLibraryReorganize,
+  type ReorgPreview,
   runtimeLibraryOriginal,
   runtimeLibrary,
   runtimeLibraryAlias,
@@ -80,7 +83,9 @@ export function LibraryView({ closeToken, onDrawer, onAsk }: {
   const [consent, setConsent] = useState(false)
   const [proposals, setProposals] = useState<LibraryProposal[]>([])
   const [reorgBusy, setReorgBusy] = useState(false)
-  const [reorgNote, setReorgNote] = useState<'failed' | 'none' | 'consent' | null>(null)
+  const [reorgNote, setReorgNote] = useState<'failed' | 'none' | 'consent' | 'changed' | 'nomodel' | null>(null)
+  // ADR-081: the consent is for what this preview names, nothing more.
+  const [preview, setPreview] = useState<ReorgPreview | null>(null)
   const [staleIds, setStaleIds] = useState<Set<string>>(() => new Set())
 
   const refresh = useCallback(() => setRevision((n) => n + 1), [])
@@ -205,19 +210,38 @@ export function LibraryView({ closeToken, onDrawer, onAsk }: {
     }
   }
 
+  const loadPreview = useCallback(async () => {
+    setConsent(false)
+    try {
+      const next = await runtimeLibraryReorgPreview()
+      setPreview(next)
+      if (!next.provider && next.count > 0) setReorgNote('nomodel')
+    } catch {
+      setPreview(null)
+      setReorgNote('failed')
+    }
+  }, [])
+  useEffect(() => { if (reorgOpen) void loadPreview() }, [reorgOpen, loadPreview])
+
   const reorganize = async () => {
-    if (!consent) { setReorgNote('consent'); return }
+    if (!consent || !preview) { setReorgNote('consent'); return }
     setReorgBusy(true)
     setReorgNote(null)
     try {
-      const result = await runtimeLibraryReorganize(true)
-      if (!result.ok) { setReorgNote('failed'); return }
+      const result = await runtimeLibraryReorganize(preview)
+      if (!result.ok) { setReorgNote(result.error === 'no_model' ? 'nomodel' : 'failed'); return }
       const rows = await runtimeLibraryProposals()
       setProposals(rows)
       setStaleIds(new Set())
       if (rows.length === 0) setReorgNote('none')
-    } catch {
-      setReorgNote('failed')
+    } catch (err) {
+      // 409: the sources or the provider changed after the Owner agreed. Show the new preview.
+      if (err instanceof RuntimeHttpError && err.code === 'consent_mismatch') {
+        setReorgNote('changed')
+        await loadPreview()
+      } else {
+        setReorgNote('failed')
+      }
     } finally {
       setReorgBusy(false)
     }
@@ -345,13 +369,18 @@ export function LibraryView({ closeToken, onDrawer, onAsk }: {
           <section className="sn-lib-sec sn-lib-reorg" data-testid="lib-reorg-panel" aria-label={t('library.reorgTitle')}>
             <button type="button" className="sn-lib-essence-close" aria-label={t('library.reorgClose')} title={t('library.reorgClose')} onClick={() => setReorgOpen(false)}>×</button>
             <span>{t('library.reorgTitle')}</span>
-            <p className="sn-lib-note">{t('library.reorgDisclosure')}</p>
+            {preview && preview.count === 0 && <p className="sn-lib-note">{t('library.reorgNone')}</p>}
+            {preview && preview.provider && preview.count > 0 && (
+              <p className="sn-lib-note" data-testid="lib-reorg-disclosure" data-provider={preview.provider} data-count={preview.count}>
+                {t('library.reorgDisclosure', { count: preview.count, provider: preview.provider })}
+              </p>
+            )}
             <label className="sn-lib-consent">
-              <input type="checkbox" data-testid="lib-reorg-consent" checked={consent} onChange={(event) => { setConsent(event.target.checked); setReorgNote(null) }} />
+              <input type="checkbox" data-testid="lib-reorg-consent" checked={consent} disabled={!preview?.provider || !preview.count} onChange={(event) => { setConsent(event.target.checked); setReorgNote(null) }} />
               {t('library.reorgConsent')}
             </label>
             <div className="sn-lib-actions">
-              <button type="button" data-testid="lib-reorg-run" disabled={reorgBusy || !consent} onClick={() => void reorganize()}>
+              <button type="button" data-testid="lib-reorg-run" disabled={reorgBusy || !consent || !preview?.provider || !preview.count} onClick={() => void reorganize()}>
                 {reorgBusy ? t('library.reorgRunning') : t('library.reorgStart')}
               </button>
               {proposals.length > 1 && (
@@ -362,6 +391,8 @@ export function LibraryView({ closeToken, onDrawer, onAsk }: {
             </div>
             {reorgNote === 'failed' && <p className="sn-lib-err">{t('library.reorgFailed')}</p>}
             {reorgNote === 'consent' && <p className="sn-lib-err">{t('library.reorgConsentNeeded')}</p>}
+            {reorgNote === 'changed' && <p className="sn-lib-err" data-testid="lib-reorg-changed">{t('library.reorgChanged')}</p>}
+            {reorgNote === 'nomodel' && <p className="sn-lib-err">{t('library.reorgNoModel')}</p>}
             {reorgNote === 'none' && <p className="sn-lib-note">{t('library.reorgNone')}</p>}
             <ul className="sn-lib-proposals">
               {proposals.map((item) => {

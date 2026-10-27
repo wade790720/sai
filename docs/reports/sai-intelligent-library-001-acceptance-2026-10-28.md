@@ -1,6 +1,26 @@
 # SAI-INTELLIGENT-LIBRARY-001 acceptance package (2026-10-28)
 
-Executor: Claude Code (claude-opus-5-5). Branch `claude/sai-intelligent-library-236b56`, from `main` at `ac358d6`. Not merged, not pushed.
+Executor: Claude Code (claude-opus-5-5). Branch `claude/sai-intelligent-library-236b56`, from `main` at `ac358d6`. Draft PR wade790720/sai#23, not merged.
+
+**All verification in this report is executor-reported.** It is not independent acceptance. Product acceptance stays with the Owner.
+
+## Revision 2 — Chief Architect conditional approval (2026-10-28)
+
+| Condition | Answer |
+|---|---|
+| 1. Is SPEC `library_reorg` a new architecture contract? | Yes. It adds a new path for data to leave the computer (a model call), a consent contract, two persistent stores and a router parameter. SPEC is bumped to 0.18 with a change note; ADR-081 is `accepted` with the approval and its condition; CURRENT_STATE `spec_version` is 0.18; a new LOG entry is appended. |
+| 2. Only Intelligent Library changes on the branch? | Yes. `git diff --stat main..HEAD` lists library code, its tests, UI, the docs AGENTS.md requires, the generated docs bundle, the router guard (`sai/models/routing.py`, needed for the provider binding), the sandbox MOCK reply, and one dev launch entry for the isolated check. Nothing from another project. |
+| 3. `npx vitest run` and Playwright | Reproduced on `main` `ac358d6` itself: 11 files fail, 201 tests pass. Cause: `ui/vite.config.ts` has no `test` block, so vitest's default pattern collects `ui/e2e/*.spec.ts`, and Playwright's `test()` throws outside its runner. No test was changed or skipped. Suggested fix (separate small ticket): in `ui/vite.config.ts` add `test: { exclude: [...configDefaults.exclude, 'e2e/**'] }` (import `configDefaults` from `vitest/config`). Coverage does not drop: those files never ran under vitest, and they keep running under `npx playwright test`. |
+| 4. Draft PR, executor-reported | PR #23 is converted to draft; its body says executor-reported. |
+| 5. No merge, no deploy, no real data | Kept. All runs used temporary roots or `data/sandbox/` scratch roots on :8797 / :5179. |
+
+ADR-081 condition, now built: the consent names the purpose, the exact source set and one provider.
+- `GET /v1/library/reorganize/preview` sends nothing. It returns the provider, the source ids and a `scope` hash.
+- `POST /v1/library/reorganize {consent: {purpose, provider, scope}}` is refused with 409 `consent_mismatch` when anything changed. A bare `true` is refused.
+- The call goes to that provider only. A new router guard, `only_providers`, filters the chain. An answer from another provider is thrown away.
+- The UI names the provider and the source count above the check box.
+
+Found while doing this: before the guard, `generate_request(provider=X, allow_fallback=False)` could still pass a skipped X (disabled, no key, over quota) and call the next provider. Other callers keep that behaviour. They should be reviewed, because the request could go to a provider nobody named.
 
 ## H. Verdict
 
@@ -21,7 +41,7 @@ Delivered:
 
 Not delivered: WS-B, WS-D, the rest of WS-A (revision lineage, PDF page map), WS-E for derived artifacts other than essence, WS-F cross-language Library search.
 
-Main risks: proposal quality with a real model is not tested (mock and sandbox only); the consent design is mine and needs Owner review (ADR-081 is `proposed`).
+Main risks: proposal quality with a real model is not tested (mock and sandbox only; real-model testing is not authorized and is part of final Owner acceptance). Other router callers can still move past a skipped pinned provider (see Revision 2).
 
 ## B. Implementation evidence
 
@@ -60,8 +80,8 @@ Steps 3–8 also run as `ui/e2e/m9-library.spec.ts` test 2 (`E2E_BASE_URL=http:/
 | Check | Command | Result |
 |---|---|---|
 | Docs | `python scripts/validate_docs.py` | PASS |
-| Python, all | `pytest -q` | PASS, 3246 passed, 1 skipped (second run; the first run had 1 alias-guard failure, fixed, see section B) |
-| New tests | `pytest -q tests/knowledge/test_library_reorg.py` | PASS, 15 |
+| Python, all | `pytest -q` | PASS, 3249 passed, 1 skipped (revision 2; earlier runs: 3246 passed, and before that 1 alias-guard failure, fixed, see section B) |
+| New tests | `pytest -q tests/knowledge/test_library_reorg.py` | PASS, 18 (consent binding, provider swap and router guard added in revision 2) |
 | Library, collection, alias, essence, sandbox | `pytest -q tests/knowledge/test_library.py tests/knowledge/test_intake_collection.py tests/knowledge/test_source_alias_ui.py tests/test_sandbox_m7.py` | PASS |
 | UI unit | `npx vitest run src` | PASS, 36 files, 204 tests |
 | UI unit, default pattern | `npx vitest run` | 204 tests PASS; 11 files FAIL to load. They are Playwright specs under `e2e/` that vitest collects because `ui` has no vitest config. Same on `main`; not caused by this branch. |
@@ -117,7 +137,7 @@ Found and not fixed (outside this ticket):
 
 Owner decisions needed:
 
-1. **ADR-081 (proposed):** per-request consent for the organize call, and "same bytes = one witness". Accept, change or reject.
+1. **ADR-081:** accepted by the Chief Architect on 2026-10-28 with the binding condition; the condition is built (Revision 2). Owner product acceptance is still open.
 2. **WS-B, durable Library jobs.** Needs a new job store with states, checkpoints, retries, cancellation and restart recovery, plus a per-job provider authorization (provider, model, budget, expiry, revocation). This is new architecture (SPEC section and ADR). It also decides whether import becomes asynchronous. Recommended: a scoped ticket LIBRARY-JOBS-001 with a short design first.
 3. **WS-D, evidence status labels** (SUPPORTED, INFERRED, CONFLICTED, INSUFFICIENT) on essence and synthesis output. Touches the trust model (KNOWLEDGE-TRUST-002, B2). Recommended: a ticket after V1-5-ACCEPTANCE-001 measures the quote ratio, as the plan already says.
 4. **Real-model check of organize quality:** run 「整理圖書館」 on a scratch copy with a real provider, then judge the proposals. Needs provider, model and budget authorization.
