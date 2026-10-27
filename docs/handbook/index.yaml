@@ -37,6 +37,13 @@ sections:
         title: 版本路線：從 v1 走到願景
         path: 01-vision/roadmap.md
 
+  - id: sources
+    title: 來源 / Sources
+    pages:
+      - id: sources-library
+        title: 圖書館 / Library
+        path: 02-how-sai-works/sources-library.md
+
   - id: how
     title: 如何運作
     pages:
@@ -53,7 +60,7 @@ sections:
         title: Knowledge
         path: 02-how-sai-works/knowledge.md
       - id: memory-learning
-        title: Memory / Learning
+        title: 記憶 / Memory
         path: 02-how-sai-works/memory-learning.md
       - id: model-router
         title: Model Router

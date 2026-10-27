@@ -1,67 +1,52 @@
-最後對照程式碼：2026-10-25，基線 8807db6
+# 記憶：理解一個人，也保留修正的空間
 
-# Memory / Learning（記憶與學習）
+記得一句話，不等於理解一個人。嚴謹的個人理解應能說明依據、限定情境、預測可觀察的選擇，也能在出現反例時承認不確定並更新。
 
-## 三件不同的事（ADR-031、MVP-004）
+## 從互動到可修正的理解
 
-- **Runtime History**：這一輪發生過什麼事件。
-- **Outcome**：事後結果如何，例如你標記「有用」。
-- **MemoryRecord**：Sai 決定留下的經驗。
-
-## CASE → PATTERN → PROCEDURE（ADR-031）
-
-| 層級 | 怎麼產生 | 狀態 |
-|------|----------|------|
-| CASE | 一個可信 run 的 Outcome，自動產生 | 永遠是 OBSERVED |
-| PATTERN | 至少 2 個獨立 run 的相似 CASE，自動產生 | CANDIDATE |
-| PROCEDURE | 只能明確呼叫建立 | CANDIDATE |
-
-- 「相似」是同一 Workspace、同一結果類型、同一能力。不用 embeddings。
-- 「獨立」看來源 run。同一個 run 的兩筆 CASE 只算一次。
-- 只有 Runtime History 是 COMPLETE 時才學習。見 [信任與完整性](../03-architecture/trust-integrity.md)。
-- 只有你能把 PATTERN 或 PROCEDURE 改成 CONFIRMED 或 REJECTED（`PATCH /v1/memory/{id}`）。
-
-圖：三條流怎麼變成經驗。只有可信的 run 才學習；自動產生的最多到 PATTERN 候選，確認永遠是你。
-
-```mermaid
-flowchart LR
-  RH[(Runtime History<br/>發生了什麼)] -->|COMPLETE 才可信| G{信任閘門}
-  OC[(Outcome<br/>你的評價)] --> G
-  G -->|可信的 Outcome + run| CASE[CASE · OBSERVED]
-  CASE -->|至少 2 個獨立 run 相似| PAT[PATTERN · CANDIDATE]
-  PROC[PROCEDURE · CANDIDATE<br/>只能明確建立] --> YOU
-  PAT -->|CONFIRMED / REJECTED| YOU[你]
-  REF[每日回顧的一句話<br/>REFLECTION Outcome，沒有 run] -. 不進學習 .-> G
-  CASE --> LE[Learned Experience 區塊<br/>最多 3 CASE · 2 PATTERN · 1 PROCEDURE]
-  PAT --> LE
+```sai-flow
+memory
 ```
 
-## 每日回顧與 CASE（ADR-065、ADR-068）
+這是個人理解的概念模型，不是已實作的 Personal Understanding Engine。環形回路表示新證據會改變假說；確認不是永久定論，沉默也不是確認。
 
-- 回顧裡「學到的一句話」記成 REFLECTION Outcome。它沒有 run，不進學習。
-- 只有你明確要求，Sai 才從當天回顧建立一筆 CASE（`POST /v1/daily/{date}/review/case`）。獨立性看日期。
+## 觀察、假說、確認要分開
 
-## 每日想起（DAILY-RECALL-001，SPEC `daily_sync.recall`）
+| 層次 | 保存什麼 | 不可跨越的邊界 |
+| --- | --- | --- |
+| 長期互動觀察 | 來源、日期、情境、原話、行動與結果 | AI 對過去的回憶不是原始證據；同一事件被重述不能重複計數 |
+| 個人假說 | 有情境限制的 if–then 規律、支持證據、反例、替代解釋 | 不能從工作行為推成全人格，也不能編造心理成因 |
+| 明確確認 | 本人確認了哪一句、何時、適用情境 | 模型信心、重複引用、沒有反對都不等於本人確認 |
+| 不確定性 | 證據缺口、衝突、時間效力、待驗證預測 | 解釋力、預測力與因果支持分開，不壓成一個「很懂你」分數 |
+| 動態更新 | 新證據、修正理由、被取代的版本與歷史 | 不悄悄覆寫過去，不把舊標籤當永久身分 |
 
-Sai 每天最多拿一段舊劃線問你一次：你用上了嗎？
+只有在答案影響實際建議時，才適時提出能區分假說的問題。觀察未來選擇是否符合預測，並檢查反例是情境不同、價值排序改變，還是原假說錯誤。使用者應能查看、更正、拒絕或刪除可管理的推測；不以這個模型進行未經同意的敏感推論或操控。
 
-- 只選這個 Workspace 的有效劃線。
-- 這段劃線上次被想起（或建立）至少是 14 天前。
-- 先選和今天計畫有關的，再選未歸檔的，最後選最舊的。
-- 你回答 USED、NOT_USED 或 NOT_NEEDED。
-- NOT_NEEDED 會刪除這段劃線。
-- 第一個回答算數。回答記在當天回顧裡。
-- 不呼叫模型。
+## 原 session 的方法，如何落地成閱讀模型
 
-## 學到的經驗怎麼用
+已成功回收「AI理解個人理論」原始 session。它提出個體特異性研究、CAPS 情境—反應、價值取捨、敘事認同、個人建構與貝氏偏好更新，作為研究方向。本頁提煉其工程要求，不將聊天中未重新查核的研究數字當成科學結論，也不將其中對使用者的個人分析寫成 Sai 的通用邏輯。
 
-PERSONAL 問題的提示有一個 Learned Experience 區塊。它最多帶 3 筆 CASE、2 筆 PATTERN、1 筆 PROCEDURE。被拒絕的紀錄不會出現。這些只是候選證據，不是事實。
+例如，假想使用者在實驗階段選擇快速推出，在代表專業聲譽的作品上選擇打磨。可提出「品質門檻隨階段與風險改變」的假說，而非直接貼上完美主義標籤。支持證據需連回各次事件；反例可能是高風險時仍選速度。預先記錄下次預測與適用條件，取得明確確認後仍允許修正。這是示意，不是 Owner 的人物檔案。
 
-## Legacy
+## Sai 現有記憶如何形成
 
-舊的 `LearningEngine` 與 `MemoryManager`（`sai/core/`）不在 runtime 路徑上。見 [Legacy 路徑](../03-architecture/legacy.md)。
+Runtime History 保存事件；Outcome 保存結果或回饋；MemoryRecord 保存經驗。三者不是同一份資料。現有 learning.py 的規則是：
 
-## 技術細節
+1. run 的持久歷史可信且 COMPLETE，加上 Outcome，可形成 CASE，狀態永遠為 OBSERVED。
+2. 同 Workspace、同結果類型與能力，至少兩個獨立 run 的相似 CASE，才形成 PATTERN CANDIDATE。同一 run 的兩筆 CASE 只算一次。
+3. PROCEDURE 需明確建立，仍是 CANDIDATE。只有本人能將 PATTERN／PROCEDURE 確認或拒絕；不會自動 CONFIRMED。
+4. 每日回顧的 REFLECTION 沒有 run，不自動進入這條學習路徑。本人明確要求建立 review CASE 時，以日期判定獨立性。
 
-- `sai/runtime/outcome.py`、`learning.py`、`memory.py`、`daily.py`
-- 信任閘門：`run_history_is_trustworthy(run_id)`
+既有 Personal Context 的 origin 區分 DECLARED 與 INFERRED；MemoryRecord 的 OBSERVED 是生命週期狀態，經驗不自動變成宣告事實。Self document 是讀取時的投影，敘事句需引用已確認的項目。更正採 supersede：寫入新版本並保留舊內容的變更脈絡。
+
+## 現有能力與研究方向的界線
+
+現有規則可追溯 CASE、候選模式與人工確認；它不是完整的心理假說資料庫或預測校準系統。本次不新增敏感推論、人格評分、自動記憶升級或模型訓練。理想驗收應看未來情境的預測、個人辨識度、來源可追溯、情境解釋與承認錯誤的能力；感覺被理解本身不足以證明正確。
+
+## 每日想起與使用
+
+每日想起最多提供一段至少 14 天未被想起的有效劃線，先看今日計畫、再看未歸檔與最舊項目；不呼叫模型。USED、NOT_USED、NOT_NEEDED 第一個回答算數，NOT_NEEDED 刪除該劃線。PERSONAL 問題的 Learned Experience 最多帶 3 CASE、2 PATTERN、1 PROCEDURE，拒絕項目不帶入，候選不當作事實。
+
+## 對照依據
+
+2026-10-28，main ac358d6：SPEC self_document、daily_sync 與記憶契約；sai/runtime/learning.py、memory.py、daily.py、personal_context.py。完整狀態見 CURRENT_STATE。舊 sai/core/ 的 MemoryManager／LearningEngine 不在 runtime 路徑。參閱 [Personal Context](./personal-context.md)、[信任與完整性](../03-architecture/trust-integrity.md)。
