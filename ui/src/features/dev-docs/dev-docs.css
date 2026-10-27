@@ -38,6 +38,8 @@
 .sn-docs__toc a.is-active { color: #fff; background: rgba(169, 155, 255, 0.16); }
 .sn-docs__tag {
   margin: 0 0 8px;
+  /* Same inset as the links below and the breadcrumb above. */
+  padding: 0 8px;
   font: 500 10px var(--sn-mono);
   letter-spacing: 0.08em;
   color: var(--sn-hl);

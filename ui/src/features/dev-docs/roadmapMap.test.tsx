@@ -49,20 +49,20 @@ const caps = (filter: RoadmapFilter) => buildRoadmapMap(FIXTURE, filter).nodes.f
 const render = () => renderToStaticMarkup(<RoadmapMap roadmap={FIXTURE} lines={[]} size={{ width: 1800, height: 900 }} />)
 
 describe('roadmap map (ROADMAP v3: goals × progress)', () => {
-  it('lays goals as columns and statuses as rows, future at the top and shipped at the bottom', () => {
+  it('lays goals as columns and statuses as rows, shipped at the top and future at the bottom', () => {
     expect(summary('all')).toMatchSnapshot()
     const { nodes } = buildRoadmapMap(FIXTURE, 'all')
     const y = (id: string) => nodes.find((n) => n.id === id)!.position.y
     const x = (id: string) => nodes.find((n) => n.id === id)!.position.x
-    expect(y('companion')).toBeLessThan(y('semantic-extraction'))
-    expect(y('semantic-extraction')).toBeLessThan(y('model-chain'))
-    expect(y('model-chain')).toBeLessThan(y('read-now'))
+    expect(y('read-now')).toBeLessThan(y('model-chain'))
+    expect(y('model-chain')).toBeLessThan(y('semantic-extraction'))
+    expect(y('semantic-extraction')).toBeLessThan(y('companion'))
     // A node sits under the first goal it serves; the bands line up across columns.
     expect(x('read-now')).toBeLessThan(x('model-router'))
     expect(x('model-router')).toBeLessThan(x('self-document'))
     expect(y('read-now')).toBe(y('model-router'))
     expect(nodes.filter((n) => n.type === 'goal').map((n) => n.id)).toEqual(['goal:feed', 'goal:answer', 'goal:see'])
-    expect(nodes.filter((n) => n.type === 'band').map((n) => n.id)).toEqual(['band:future', 'band:planned', 'band:in_progress', 'band:shipped'])
+    expect(nodes.filter((n) => n.type === 'band').map((n) => n.id)).toEqual(['band:shipped', 'band:in_progress', 'band:planned', 'band:future'])
   })
 
   it('only shipped shows how Sai works today; only future shows what has no ticket yet', () => {

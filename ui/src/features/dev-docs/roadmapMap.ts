@@ -49,8 +49,8 @@ const BAND_GAP = 18
 const COL_GAP = 26
 /** One node per row: six goal columns then fit a laptop canvas at a readable scale (two across halves it). */
 const ACROSS = 1
-/** Rows top to bottom: what is furthest away first, the foundation at the bottom. */
-export const BANDS: RoadmapStatus[] = ['future', 'planned', 'in_progress', 'shipped']
+/** Rows top to bottom: the foundation first, what is furthest away at the bottom (Owner 2026-10-27). */
+export const BANDS: RoadmapStatus[] = ['shipped', 'in_progress', 'planned', 'future']
 
 export const isRoadmapV2 = (value: unknown): value is RoadmapV2 =>
   !!value && Array.isArray((value as RoadmapV2).layers) && Array.isArray((value as RoadmapV2).nodes)
@@ -75,8 +75,8 @@ export function chainOf(map: RoadmapV2, id: string): { up: Set<string>; down: Se
 
 /**
  * Goal-first layout, plain arithmetic (no layout dependency): one column per goal, four status bands
- * top to bottom (future → planned → in progress → shipped), bands aligned across columns so a row reads
- * as one status everywhere. depends_on edges run from the foundation upward. With `focus`, the chain of
+ * top to bottom (shipped → in progress → planned → future), bands aligned across columns so a row reads
+ * as one status everywhere. depends_on edges run from the foundation downward. With `focus`, the chain of
  * that node (what it builds on, what it enables) is lit and everything else dims. Read-only.
  */
 export function buildRoadmapMap(map: RoadmapV2, filter: RoadmapFilter, focus: string | null = null, horizon: string | null = null): { nodes: Node[]; edges: Edge[] } {
@@ -125,8 +125,8 @@ export function buildRoadmapMap(map: RoadmapV2, filter: RoadmapFilter, focus: st
           draggable: false,
           connectable: false,
           selected: n.id === focus,
-          sourcePosition: Position.Top,
-          targetPosition: Position.Bottom,
+          sourcePosition: Position.Bottom,
+          targetPosition: Position.Top,
           zIndex: inChain(n.id) ? 2 : 1,
         })
       })

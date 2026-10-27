@@ -29,7 +29,7 @@ function BandNode({ data }: NodeProps) {
   return <div className="rm-band__label">{t(`status.${data.status}`)}</div>
 }
 /** A capability: its title, plus 「待驗收」 / 「代驗」 (how it was accepted) and 「原型」 badges. */
-function CapNode({ data, targetPosition = Position.Bottom, sourcePosition = Position.Top }: NodeProps) {
+function CapNode({ data, targetPosition = Position.Top, sourcePosition = Position.Bottom }: NodeProps) {
   const { t } = useTranslation('devDocs')
   return (
     <>

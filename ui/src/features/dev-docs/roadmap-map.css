@@ -23,7 +23,7 @@
 .rm-goal__head span { font-size: 11px; line-height: 1.35; color: var(--sn-ink-3); white-space: normal; }
 .rm-goal__head.is-focus { background: rgba(255, 255, 255, 0.05); border-radius: 14px 14px 0 0; }
 .rm .react-flow__node.rm-band { display: flex; align-items: center; justify-content: center; padding: 0; border: 0; background: transparent; box-shadow: none; cursor: default; }
-.rm-band__label { writing-mode: vertical-rl; transform: rotate(180deg); font: 500 11px var(--sn-mono); letter-spacing: 0.18em; color: var(--c); }
+.rm-band__label { writing-mode: vertical-rl; font: 500 11px var(--sn-mono); letter-spacing: 0.18em; color: var(--c); }
 
 /* Selecting a node lights its chain: solid frame = built on, dashed frame = paves the way for. */
 .rm .react-flow__node.rm-node.is-dim { opacity: 0.18; filter: grayscale(0.6); }
