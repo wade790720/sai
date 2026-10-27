@@ -105,3 +105,6 @@ docs/reports/**/evidence/
 docs/reports/*/**
 !docs/reports/*/**/
 !docs/reports/*/**/*.md
+
+# Git Bash crash dumps (bash.exe.stackdump).
+*.stackdump
