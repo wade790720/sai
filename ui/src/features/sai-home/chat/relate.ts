@@ -11,8 +11,8 @@ export type Relate = {
   manual?: boolean
 }
 
-/** What the lower layer shows: the list, an empty line, the ask button, or nothing. */
-export type RelateView = 'list' | 'empty' | 'ask' | 'hidden'
+/** What the lower layer shows: the list, an empty line, an error, the ask button, or nothing. */
+export type RelateView = 'list' | 'empty' | 'error' | 'ask' | 'hidden'
 
 export function relateOf(raw: unknown): Relate | null {
   const r = raw as Partial<Relate> | null | undefined
@@ -23,8 +23,8 @@ export function relateOf(raw: unknown): Relate | null {
 
 export function relateView(r: Relate): RelateView {
   if (r.related.length) return 'list'
-  // Spec §6: PERSONAL says the data was not used; a WORLD answer shows only its top layer,
-  // with the button when the Librarian did not run (§5: WORLD runs only on a strong hit or on request).
-  if (r.question_type === 'PERSONAL' || r.manual) return 'empty'
-  return r.ran ? 'hidden' : 'ask'
+  // V1-5-FIX-003: an automatic run with no result stays hidden, so it cannot
+  // contradict the highlights line. A manual run says what the Librarian did.
+  if (!r.manual) return r.question_type === 'WORLD' && !r.ran ? 'ask' : 'hidden'
+  return r.reason ? 'error' : 'empty'
 }

@@ -7,7 +7,7 @@ import { relateOf, relateView, type Relate } from './relate'
 /**
  * RUNTIME-ANSWER-THEN-RELATE-001 §6: the lower layer under an answer. The
  * Librarian's picks, each with its citation and why; never merged into the answer.
- * Its title row replaces UsedLine's "Used n of your highlights".
+ * The highlights line stays beside it.
  */
 export function RelatedBlock({ raw, runId }: { raw: unknown; runId?: string | null }) {
   const { t } = useTranslation('saiChat')
@@ -50,8 +50,9 @@ export function RelatedBlock({ raw, runId }: { raw: unknown; runId?: string | nu
         {view === 'list' ? t('relate.titleCount', { count: relate.related.length }) : t('relate.title')}
       </p>
       {view === 'empty' ? (
-        // Decision 1: one sentence for every empty case (no catalogue, or nothing related).
         <p className="sn-chat-related-note">{t('relate.none')}</p>
+      ) : view === 'error' ? (
+        <p className="sn-chat-related-note" role="status">{t('relate.error')}</p>
       ) : (
         <ul className="sn-chat-used-list sn-chat-related-list">
           {relate.related.map((c) => (
