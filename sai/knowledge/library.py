@@ -155,7 +155,7 @@ class Library:
         self.staging_root = Path(staging_root) if staging_root is not None else default_staging_root()
         self._lock = threading.RLock()
         self._cache: dict[str, Source] = {}
-        #: SourceAliasStore, set by SaiCore: search finds a source by an old name too.
+        #: The alias store, set by SaiCore and only read here: search finds a source by an old name too.
         self.aliases: Any = None
 
     def on_staged(self, run: Any, *, workspace_id: str) -> Optional[dict[str, Any]]:

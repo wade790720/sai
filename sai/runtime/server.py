@@ -997,10 +997,14 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
                 rows = reorg.pending()
                 self._json(200, {"ok": True, "count": len(rows), "proposals": rows})
             elif method == "POST" and path == "/v1/library/proposals/accept-all":
-                self._json(200, {"ok": True, **reorg.accept_all()})
+                result = reorg.accept_all()
+                result["aliases"] = [a for a in (_alias_old_name(core, r) for r in result.pop("renames")) if a]
+                self._json(200, {"ok": True, **result})
             elif method == "POST" and path.endswith("/accept"):
                 pid = path[len("/v1/library/proposals/"):-len("/accept")]
-                self._json(200, {"ok": True, **reorg.accept(pid)})
+                result = reorg.accept(pid)
+                result["alias"] = _alias_old_name(core, result.pop("rename"))
+                self._json(200, {"ok": True, **result})
             elif method == "POST" and path.endswith("/reject"):
                 pid = path[len("/v1/library/proposals/"):-len("/reject")]
                 self._json(200, {"ok": True, "proposal": reorg.reject(pid)})
@@ -3104,6 +3108,19 @@ _ORIGINAL_INLINE = {
     ".gif": "image/gif", ".webp": "image/webp", ".txt": "text/plain; charset=utf-8",
     ".md": "text/plain; charset=utf-8", ".markdown": "text/plain; charset=utf-8",
 }
+
+
+def _alias_old_name(core: Any, rename: Optional[dict[str, Any]]) -> Optional[str]:
+    """LIBRARY-REORG-001: the Owner accepted a rename, so the old name is a human-supplied alias."""
+    from sai.knowledge.source_alias import HUMAN_SUPPLIED, SourceAliasError
+
+    if not rename:
+        return None
+    try:
+        return core.source_aliases.add(workspace_id=core.workspace_id, source_id=rename["source_id"],
+                                       alias=rename["old_title"], actor="owner", supplied_by=HUMAN_SUPPLIED).alias
+    except SourceAliasError:
+        return None  # the name is already an active alias in this Workspace: it stays findable
 
 
 def _library_original_file(core: Any, source_id: str) -> Any:

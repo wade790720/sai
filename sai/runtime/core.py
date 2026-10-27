@@ -452,7 +452,7 @@ class SaiCore:
         from sai.knowledge.library_reorg import LibraryReorg
 
         # LIBRARY-REORG-001: proposals only; the Owner accepts.
-        self.library_reorg = LibraryReorg(self.library, aliases=self.source_aliases, router=getattr(self, "router", None))
+        self.library_reorg = LibraryReorg(self.library, router=getattr(self, "router", None))
         # The thread the in-memory ConversationSession currently mirrors.
         self.active_thread_id: Optional[str] = None
         # AUDIT-CORR-001 F01: model context is owned by a thread, not by

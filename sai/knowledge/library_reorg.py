@@ -143,9 +143,8 @@ class Codes:
 class LibraryReorg:
     """Proposals for one Workspace's library. Owner rows always win."""
 
-    def __init__(self, library: Any, *, aliases: Any = None, router: Any = None) -> None:
+    def __init__(self, library: Any, *, router: Any = None) -> None:
         self.library = library
-        self.aliases = aliases
         self.router = router
         self.codes = Codes(library)
         self.file = library.file.parent / "proposals.jsonl"
@@ -312,20 +311,12 @@ class LibraryReorg:
                                      title=to["title"], reason=f"proposal {proposal_id}")
             if row is None:
                 raise ReorgError("not_found", 404)
-            alias = None
-            if self.aliases is not None and old_title and old_title != to["title"]:
-                from sai.knowledge.source_alias import HUMAN_SUPPLIED, SourceAliasError
-
-                try:
-                    # The Owner approved the rename, so the old name is a human-supplied alias.
-                    alias = self.aliases.add(workspace_id=self.library.workspace_id, source_id=sid,
-                                             alias=old_title, actor="owner", supplied_by=HUMAN_SUPPLIED).alias
-                except SourceAliasError:
-                    alias = None  # already an alias somewhere: the old name is still findable or taken
+            # The old name becomes an alias, written by the HTTP route: the route is the one alias writer.
+            rename = {"source_id": sid, "old_title": old_title} if old_title and old_title != to["title"] else None
             code = self.codes.ensure(to["domain"], to["topic"], sid)
             done = {**proposal, "status": ACCEPTED, "at": _now(), "code": code}
             self._append(done)
-            return {"proposal": done, "shelf": row, "alias": alias, "code": code}
+            return {"proposal": done, "shelf": row, "rename": rename, "code": code}
 
     def reject(self, proposal_id: str) -> dict[str, Any]:
         with self._lock:
@@ -339,13 +330,17 @@ class LibraryReorg:
             return done
 
     def accept_all(self) -> dict[str, Any]:
-        accepted, stale = [], []
+        accepted, stale, renames = [], [], []
         for proposal in self.pending():
             try:
-                accepted.append(self.accept(proposal["id"])["proposal"])
+                done = self.accept(proposal["id"])
             except ReorgError:
                 stale.append(proposal["id"])
-        return {"accepted": accepted, "stale": stale}
+                continue
+            accepted.append(done["proposal"])
+            if done["rename"]:
+                renames.append(done["rename"])
+        return {"accepted": accepted, "stale": stale, "renames": renames}
 
     def _append(self, row: dict[str, Any]) -> None:
         self.file.parent.mkdir(parents=True, exist_ok=True)
