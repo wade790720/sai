@@ -29,6 +29,17 @@ ESSENCE_SYSTEM = (
 
 _JSON_OBJECT = re.compile(r"\{.*\}", re.S)
 
+#: The screen language decides the answer language; the sources may be in another one.
+LANGUAGES = {"zh-TW": "Traditional Chinese as used in Taiwan", "en": "English"}
+
+
+def language_rule(language: str | None) -> str:
+    """One prompt sentence that fixes the language of every text and position."""
+    name = LANGUAGES.get(str(language or "").strip())
+    if name:
+        return f" Write every text and position in {name}, whatever language the sources use."
+    return " Write every text and position in the language of the QUESTION; with no question, in the language most of the catalogue uses."
+
 
 def select_passage(text: str, query: str = "", limit: int = PASSAGE_CHARS) -> str:
     """Up to `limit` characters from the paragraphs that share the query's words.
@@ -138,7 +149,7 @@ def _empty(error: str, used: list[str]) -> dict[str, Any]:
     }
 
 
-def synthesize(router: Any, sources: list[dict[str, Any]], question: str = "") -> dict[str, Any]:
+def synthesize(router: Any, sources: list[dict[str, Any]], question: str = "", language: str | None = None) -> dict[str, Any]:
     """One model call. Never writes. Never raises for a model problem."""
     rows = catalogue(sources, question)
     used = [row["id"] for row in rows]
@@ -147,7 +158,7 @@ def synthesize(router: Any, sources: list[dict[str, Any]], question: str = "") -
     lines = "\n".join(json.dumps(row, ensure_ascii=False) for row in rows)
     prompt = f"QUESTION:\n{question}\n\nCATALOGUE:\n{lines}"
     request = ModelRequest(
-        prompt=prompt, system=ESSENCE_SYSTEM, capability=Capability.FAST.value,
+        prompt=prompt, system=ESSENCE_SYSTEM + language_rule(language), capability=Capability.FAST.value,
         temperature=0, max_tokens=2000, metadata={"purpose": "essence"},
     )
     try:
@@ -211,6 +222,6 @@ def respond(core: Any, body: dict[str, Any]) -> dict[str, Any]:
             "title": str(page.get("title") or sid),
             "text": _passage(core, sid, query),
         })
-    result = synthesize(getattr(core, "router", None), sources, question or topic)
+    result = synthesize(getattr(core, "router", None), sources, question or topic, body.get("language"))
     result["truncated"] = len([sid for sid in wanted if sid]) > MAX_SOURCES
     return result

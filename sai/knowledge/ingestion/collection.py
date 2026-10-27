@@ -192,6 +192,36 @@ class CollectionService:
             raise CollectionError(404, "collection_not_found", "no such collection")
         return state
 
+    def original(self, workspace_id: str, uri: str) -> Optional[tuple[Path, str]]:
+        """The stored bytes of one collection file, by its source uri `collection:<id>/<path>`.
+
+        Returns (blob path, file name), or None when the uri is not a collection file,
+        the collection belongs to another workspace, or the blob is gone.
+        """
+        if not isinstance(uri, str) or not uri.startswith("collection:"):
+            return None
+        collection_id, _, path = uri[len("collection:"):].partition("/")
+        if not collection_id or not path or "/" in collection_id or "\\" in collection_id:
+            return None
+        try:
+            state = self._load(collection_id, workspace_id)
+        except CollectionError:
+            return None
+        files = state.get("files") or {}
+        entry = files.get(path)
+        if entry is None:
+            # The inventory strips a folder every file shares; its item keeps the uploaded path.
+            item = next((i for i in state.get("items") or [] if isinstance(i, dict) and i.get("path") == path), None)
+            entry = files.get(str(item.get("original_path") or "")) if item else None
+        sha = entry.get("sha") if isinstance(entry, dict) else None
+        if not sha:
+            return None
+        try:
+            blob = self.blobs.blob_path(sha)
+        except ValueError:
+            return None
+        return (blob, posixpath.basename(path)) if blob.is_file() else None
+
     def _save(self, state: dict[str, Any]) -> None:
         path = self._state_path(state["id"])
         path.parent.mkdir(parents=True, exist_ok=True)

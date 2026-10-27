@@ -19,7 +19,7 @@ from pathlib import Path
 from collections import Counter
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-from urllib.parse import unquote
+from urllib.parse import quote, unquote
 
 from sai.attachments import AttachmentError
 from sai.models.model_catalog import ModelCatalog
@@ -718,6 +718,42 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
             self._reject_body(exc)
             return None
 
+    def _library_original(self, core: Any, library: Any, source_id: str) -> None:
+        """GET /v1/library/sources/{id}/original: the uploaded file itself.
+
+        Only for the allowed UI origin, like attachment previews. A PDF, an image or
+        plain text opens inline; anything else (HTML too) is a download, so no script
+        in an uploaded file runs with the app's origin. Never cached.
+        """
+        if self.headers.get("Origin") not in _ALLOWED_ORIGINS:
+            self._json(403, {"ok": False, "error": "forbidden_origin"})
+            return
+        if not source_id or "/" in source_id or "\\" in source_id or library.page(source_id) is None:
+            self._json(404, {"ok": False, "error": "not_found"})
+            return
+        found = _library_original_file(core, source_id)
+        if found is None:
+            self._json(404, {"ok": False, "error": "original_not_stored"})
+            return
+        blob, name = found
+        ext = os.path.splitext(name)[1].lower()
+        ctype = _ORIGINAL_INLINE.get(ext)
+        disposition = "inline" if ctype else "attachment"
+        body = blob.read_bytes()
+        self.send_response(200)
+        self.send_header("Content-Type", ctype or "application/octet-stream")
+        self.send_header("Content-Disposition", f"{disposition}; filename*=UTF-8''{quote(name)}")
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.send_header("Cache-Control", "private, no-store")
+        self.send_header("Content-Security-Policy", "default-src 'none'; sandbox")
+        self._cors()
+        self.send_header("Access-Control-Expose-Headers", "Content-Disposition")
+        self.send_header("Content-Length", str(len(body)))
+        self._send_connection_header()
+        self.end_headers()
+        self.wfile.write(body)
+        self._finish_response_lifecycle()
+
     def _attachment_preview(self, core: Any, attachment_id: str) -> None:
         """RUNTIME-CHAT-003D: a small thumbnail of an IMAGE attachment — the
         003C sanitizer's pixel-only re-encode (no EXIF/GPS/ICC), never the
@@ -920,11 +956,18 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
                 return
             self._json(200, {"ok": True, "alias": {"id": row.alias_id, "alias": row.alias, "source_id": row.source_id}})
             return
+        if method == "GET" and rest.endswith("/original"):
+            self._library_original(core, library, rest[: -len("/original")].strip("/"))
+            return
         if method == "GET" and "/" not in rest:
             detail = library.page(rest)
             if detail is None:
                 self._json(404, {"ok": False, "error": "not_found"})
                 return
+            stored = _library_original_file(core, rest)
+            detail["original"]["file"] = stored is not None
+            # inline: a PDF, an image or text opens in a tab; anything else downloads.
+            detail["original"]["inline"] = stored is not None and os.path.splitext(stored[1])[1].lower() in _ORIGINAL_INLINE
             detail["aliases"] = [
                 a.alias for a in core.source_aliases.list_for_source(
                     workspace_id=core.workspace_id, source_id=rest,
@@ -3012,6 +3055,30 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
 
         self._json(404, {"ok": False, "error": "not_found"})
 
+
+
+#: What the original route shows inline. Everything else downloads.
+_ORIGINAL_INLINE = {
+    ".pdf": "application/pdf", ".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg",
+    ".gif": "image/gif", ".webp": "image/webp", ".txt": "text/plain; charset=utf-8",
+    ".md": "text/plain; charset=utf-8", ".markdown": "text/plain; charset=utf-8",
+}
+
+
+def _library_original_file(core: Any, source_id: str) -> Any:
+    """(blob path, file name) of a source's stored upload in this workspace, or None."""
+    collections = getattr(core, "collections", None)
+    knowledge = getattr(core, "knowledge", None)
+    if collections is None or knowledge is None:
+        return None
+    try:
+        sources = knowledge.list_sources(scope_id=core.workspace_id)
+    except Exception:  # noqa: BLE001 — no readable source means no original
+        return None
+    source = next((s for s in sources if s.id == source_id), None)
+    if source is None:
+        return None
+    return collections.original(core.workspace_id, str(getattr(source, "uri", "") or ""))
 
 
 def _grow_from_activated_bundle(core: Any, run_id: str, bundle: Any) -> dict[str, Any]:

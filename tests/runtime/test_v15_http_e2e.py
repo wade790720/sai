@@ -219,3 +219,30 @@ def test_a_personal_question_hints_at_the_other_domain(world):
     metadata = chat["response"]["metadata"]
     assert any(item["source_id"] == ids["定價筆記"] for item in metadata["knowledge_basis"])
     assert [item["source_id"] for item in metadata.get("discovery", [])] == [ids["行銷筆記"]]
+
+
+def _raw(url: str, origin: str | None = ORIGIN) -> tuple[int, dict, bytes]:
+    req = urllib.request.Request(url, headers={"Origin": origin} if origin else {})
+    try:
+        with urllib.request.urlopen(req, timeout=60) as resp:
+            return resp.status, dict(resp.headers), resp.read()
+    except urllib.error.HTTPError as exc:
+        return exc.code, dict(exc.headers), exc.read()
+
+
+def test_the_original_file_opens_from_the_source_page(world):
+    """The uploaded bytes come back. HTML downloads, so no script in it runs with the UI origin."""
+    base, price = world["base"], world["ids"]["定價筆記"]
+    status, detail = _call(f"{base}/v1/library/sources/{price}")
+    assert status == 200 and detail["source"]["original"]["file"] is True
+    assert detail["source"]["original"]["inline"] is False  # HTML downloads
+    status, headers, body = _raw(f"{base}/v1/library/sources/{price}/original")
+    assert status == 200
+    assert body == _html("定價筆記", SOURCES["定價筆記"][1])
+    assert headers["Content-Type"] == "application/octet-stream"
+    assert headers["Content-Disposition"].startswith("attachment;")
+    assert "sandbox" in headers["Content-Security-Policy"]
+    status, _h, _b = _raw(f"{base}/v1/library/sources/{price}/original", origin=None)
+    assert status == 403
+    status, _h, _b = _raw(f"{base}/v1/library/sources/source.not-here/original")
+    assert status == 404

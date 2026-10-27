@@ -48,7 +48,8 @@ export interface LibraryPage {
   title: string
   source_kind: string | null
   summary: string
-  original: { uri: string | null; location: 'WEB' | 'LOCAL_FILE' | null }
+  /** `file`: the uploaded bytes are stored, so the page can open them (GET .../original). */
+  original: { uri: string | null; location: 'WEB' | 'LOCAL_FILE' | null; file?: boolean; inline?: boolean }
   concepts: LibraryGrown[]
   candidates: LibraryGrown[]
   citation_count: number

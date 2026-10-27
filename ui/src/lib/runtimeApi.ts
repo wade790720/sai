@@ -344,8 +344,20 @@ export interface EssenceResult {
   error?: string | null
 }
 
-export async function runtimeEssence(body: { source_ids?: string[]; topic?: string; question?: string }): Promise<EssenceResult> {
+export async function runtimeEssence(body: { source_ids?: string[]; topic?: string; question?: string; language?: string }): Promise<EssenceResult> {
   return fetchJson<EssenceResult>('/v1/essence', { method: 'POST', body: JSON.stringify(body) })
+}
+
+/** The stored upload of one library source. `inline` is false for types that must download (HTML and others). */
+export async function runtimeLibraryOriginal(id: string, base = getRuntimeApiBase()): Promise<{ blob: Blob; name: string; inline: boolean }> {
+  const res = await fetch(`${base}/v1/library/sources/${encodeURIComponent(id)}/original`)
+  noteRuntimeReachable()
+  if (!res.ok) throw await httpError(res)
+  const disposition = res.headers.get('Content-Disposition') ?? ''
+  const encoded = /filename\*=UTF-8''([^;]+)/i.exec(disposition)?.[1]
+  let name = 'original'
+  try { if (encoded) name = decodeURIComponent(encoded) } catch { /* keep the fallback name */ }
+  return { blob: await res.blob(), name, inline: disposition.toLowerCase().startsWith('inline') }
 }
 
 export async function runtimeLibraryAlias(id: string, alias: string): Promise<{ id: string; alias: string; source_id: string }> {

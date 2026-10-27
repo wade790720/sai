@@ -253,3 +253,16 @@ def test_http_flow_inventory_then_activate_per_folder(server, monkeypatch):
     status, body = http("GET", f"{base}/v1/collections/{cid}")
     assert status == 200 and body["collection"]["status"] == "CONFIRMED"
     assert str(core.collections.root) not in json.dumps(body)
+
+
+def test_the_original_is_found_when_the_inventory_strips_a_shared_folder(tmp_path: Path):
+    """Every file under 筆記/: the source path loses the folder, the stored bytes still come back."""
+    body = "<html><head><title>行銷筆記</title></head><body><p>對照組。</p></body></html>".encode("utf-8")
+    svc, cid = build(tmp_path, {"筆記/memo.html": body, "筆記/note.txt": "定價筆記\n\n看價值。".encode("utf-8")})
+    item = by_path(svc.inventory(cid, WS))["memo.html"]
+    assert item["original_path"] == "筆記/memo.html"
+    found = svc.original(WS, f"collection:{cid}/memo.html")
+    assert found is not None and found[0].read_bytes() == body and found[1] == "memo.html"
+    assert svc.original("workspace.other", f"collection:{cid}/memo.html") is None
+    assert svc.original(WS, f"collection:{cid}/missing.html") is None
+    assert svc.original(WS, "https://example.com/a") is None

@@ -4,6 +4,7 @@ import type { TFunction } from 'i18next'
 import { Select } from '../../../../components/Listbox'
 import {
   runtimeEssence,
+  runtimeLibraryOriginal,
   runtimeLibrary,
   runtimeLibraryAlias,
   runtimeLibraryShelf,
@@ -37,7 +38,7 @@ export function LibraryView({ closeToken, onDrawer, onAsk }: {
   onDrawer: (open: boolean) => void
   onAsk?: (source: { id: string; title: string; summary: string }) => void
 }) {
-  const { t } = useTranslation('saiShell')
+  const { t, i18n } = useTranslation('saiShell')
   const [tree, setTree] = useState<LibraryTree | null>(null)
   const [failed, setFailed] = useState(false)
   const [revision, setRevision] = useState(0)
@@ -61,6 +62,7 @@ export function LibraryView({ closeToken, onDrawer, onAsk }: {
     stances: { source_id: string; position: string }[]
   } | null>(null)
   const [essenceError, setEssenceError] = useState(false)
+  const [originalFailed, setOriginalFailed] = useState(false)
 
   const refresh = useCallback(() => setRevision((n) => n + 1), [])
   useEffect(() => { onDrawer(pageId !== null) }, [pageId, onDrawer])
@@ -120,11 +122,39 @@ export function LibraryView({ closeToken, onDrawer, onAsk }: {
     setMoveTopic((prev) => (topics.includes(prev) ? prev : topics[0] ?? ''))
   }
 
+  // PDF, images and text open in a new tab; HTML and other types download, so no script in them runs here.
+  const openOriginal = async (id: string, inlineHint: boolean) => {
+    setOriginalFailed(false)
+    // The tab opens inside the click, or a popup blocker stops it; only for types that open inline.
+    const tab = inlineHint ? window.open('', '_blank') : null
+    try {
+      const { blob, name, inline } = await runtimeLibraryOriginal(id)
+      const url = URL.createObjectURL(blob)
+      if (inline && tab) {
+        tab.location.href = url
+      } else {
+        tab?.close()
+        const link = document.createElement('a')
+        link.href = url
+        link.download = name
+        link.click()
+      }
+      window.setTimeout(() => URL.revokeObjectURL(url), 60_000)
+    } catch {
+      tab?.close()
+      setOriginalFailed(true)
+    }
+  }
+
+  // A source is named by its title; the raw id is only a fallback.
+  const titleOf = (id: string) => sources?.find((item) => item.id === id)?.title ?? (page?.id === id ? page.title : id)
+
   const runEssence = async (body: { source_ids?: string[]; topic?: string }) => {
     setEssence(null)
     setEssenceError(false)
     try {
-      const result = await runtimeEssence(body)
+      // The answer follows the screen language, not the language of the sources.
+      const result = await runtimeEssence({ ...body, language: i18n.language })
       if (!result.ok || !Array.isArray(result.logic) || result.logic.length === 0) {
         setEssenceError(true)
         return
@@ -228,15 +258,16 @@ export function LibraryView({ closeToken, onDrawer, onAsk }: {
           </button>
         )}
         {essence && (
-          <section className="sn-lib-sec" data-testid="lib-essence">
+          <section className="sn-lib-sec sn-lib-essence" data-testid="lib-essence">
+            <button type="button" className="sn-lib-essence-close" aria-label={t('library.closeEssence')} title={t('library.closeEssence')} onClick={() => setEssence(null)}>×</button>
             <span>{t('library.logic')}</span>
             <ul>
               {essence.logic.map((sentence) => (
                 <li key={sentence.text}>
                   {sentence.text}
                   {sentence.source_ids.map((id) => (
-                    <button type="button" key={id} onClick={() => setPageId(id)}>
-                      {sources?.find((item) => item.id === id)?.title ?? id}
+                    <button type="button" key={id} className="sn-lib-cite" onClick={() => setPageId(id)}>
+                      {titleOf(id)}
                     </button>
                   ))}
                 </li>
@@ -245,7 +276,10 @@ export function LibraryView({ closeToken, onDrawer, onAsk }: {
             <span>{t('library.stances')}</span>
             <ul>
               {essence.stances.map((stance) => (
-                <li key={stance.source_id}><strong>{stance.source_id}</strong> {stance.position}</li>
+                <li key={stance.source_id}>
+                  <button type="button" className="sn-lib-cite" onClick={() => setPageId(stance.source_id)}>{titleOf(stance.source_id)}</button>
+                  {' '}{stance.position}
+                </li>
               ))}
             </ul>
           </section>
@@ -306,7 +340,10 @@ export function LibraryView({ closeToken, onDrawer, onAsk }: {
                 <span>{t('library.original')}</span>
                 {page.original.uri
                   ? <p><a href={page.original.uri} target="_blank" rel="noreferrer">{t('library.openOriginal')}</a></p>
-                  : <p>{t('library.localFile')}</p>}
+                  : page.original.file
+                    ? <p><button type="button" className="sn-lib-cite" data-testid="lib-open-original" onClick={() => void openOriginal(page.id, Boolean(page.original.inline))}>{t('library.openOriginal')}</button></p>
+                    : <p>{t('library.localFile')}</p>}
+                {originalFailed && <p className="sn-lib-err">{t('library.originalFailed')}</p>}
                 {page.figures.map((figure, index) => (
                   figure.src
                     ? <img key={`${figure.src}:${index}`} className="sn-lib-fig" src={figure.src} alt="" />

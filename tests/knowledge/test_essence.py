@@ -200,3 +200,33 @@ def test_eval_script_dir_finishes_one_three_source_fixture(tmp_path: Path):
     )
     assert proc.returncode == 0, proc.stderr
     assert "\nlogic:" in proc.stdout
+
+
+def test_the_screen_language_fixes_the_answer_language():
+    """An English source read from a zh-TW screen is answered in Traditional Chinese."""
+    reply = json.dumps({"logic": [{"text": "一句。", "source_ids": ["source.a"]}], "stances": []})
+    sources = [{"id": "source.a", "title": "A", "text": "An English sentence."}]
+    router = _Router(reply)
+    synthesize(router, sources, "", "zh-TW")
+    assert "Traditional Chinese as used in Taiwan" in router.calls[0].system
+    router = _Router(reply)
+    synthesize(router, sources, "", "en")
+    assert "in English" in router.calls[0].system
+    router = _Router(reply)
+    synthesize(router, sources)
+    assert "language of the QUESTION" in router.calls[0].system
+
+
+def test_respond_passes_the_language_from_the_request():
+    reply = json.dumps({"logic": [{"text": "一句。", "source_ids": ["source.a"]}], "stances": []})
+    router = _Router(reply)
+
+    class _Core:
+        workspace_id = "workspace.local-default"
+        knowledge = _Knowledge({"source.a": "An English sentence."})
+        library = _Library({"source.a": {"id": "source.a", "title": "A", "topic": "t"}})
+
+    _Core.router = router
+    out = respond(_Core(), {"source_ids": ["source.a"], "language": "zh-TW"})
+    assert out["ok"] is True
+    assert "Traditional Chinese" in router.calls[0].system
