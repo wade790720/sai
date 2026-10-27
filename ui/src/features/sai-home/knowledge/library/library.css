@@ -3,8 +3,8 @@
 .sn-k-tabs {
   position: absolute;
   z-index: 8;
-  top: 18px;
-  left: 22px;
+  top: 92px;
+  left: 84px;
   display: flex;
   gap: 4px;
   padding: 3px;
@@ -32,7 +32,7 @@
 .sn-lib {
   position: absolute;
   z-index: 5;
-  top: 64px;
+  top: 140px;
   left: 16px;
   right: 16px;
   bottom: 76px;
@@ -124,7 +124,7 @@
 .sn-lib-drawer {
   position: absolute;
   z-index: 7;
-  top: 64px;
+  top: 140px;
   right: 16px;
   bottom: 76px;
   width: min(420px, calc(100% - 32px));
@@ -183,8 +183,10 @@
 .sn-lib-drawer button:focus-visible { outline: 1px dashed rgba(195, 184, 255, 0.7); outline-offset: 2px; }
 .sn-lib-err { color: #e9a1a1; font-size: 12px; }
 
+@media (max-width: 760px) {
+  .sn-k-tabs { top: 18px; left: auto; right: 16px; }
+}
 @media (max-width: 720px) {
-  .sn-k-tabs { top: 64px; }
-  .sn-lib, .sn-lib-drawer { top: 108px; }
+  .sn-lib, .sn-lib-drawer { top: 140px; }
   .sn-lib { grid-template-columns: 1fr; }
 }

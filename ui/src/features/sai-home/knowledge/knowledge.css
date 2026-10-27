@@ -127,14 +127,14 @@
 .sn-k-empty p.hl { color: #f3e6c4; }
 
 /* Legend */
-.sn-k-legend { position: absolute; z-index: 6; top: 18px; right: 22px; max-width: 290px; padding: 11px 13px; border-radius: 12px; background: var(--k2-panel); border: 1px solid var(--k2-line); backdrop-filter: blur(16px); font-size: 11.5px; color: var(--k2-ink-3); line-height: 1.5; user-select: none; }
+.sn-k-legend { position: absolute; z-index: 6; top: 24px; right: 24px; max-width: 290px; padding: 14px 16px; border-radius: 12px; background: var(--k2-panel); border: 1px solid var(--k2-line); backdrop-filter: blur(16px); font-size: 11.5px; color: var(--k2-ink-3); line-height: 1.55; user-select: none; }
 .sn-k-legend b { display: flex; align-items: center; gap: 8px; color: var(--k2-ink); font-weight: 500; font-size: 13px; margin-bottom: 3px; }
 .sn-k-legend i.hl { display: inline-block; width: 9px; height: 9px; border-radius: 50%; background: var(--sn-hl); box-shadow: 0 0 9px var(--sn-hl); flex: none; }
 .sn-k-legend > span { display: block; }
-.sn-k-legend button { all: unset; cursor: pointer; display: flex; align-items: center; gap: 8px; margin-top: 8px; padding: 5px 10px; border-radius: 999px; border: 1px solid rgba(232, 194, 106, 0.45); color: #f3e6c4; font-size: 12px; }
+.sn-k-legend button { all: unset; cursor: pointer; display: flex; align-items: center; gap: 8px; margin-top: 10px; min-height: 24px; padding: 6px 12px; border-radius: 999px; border: 1px solid rgba(232, 194, 106, 0.45); color: #f3e6c4; font-size: 12px; }
 .sn-k-legend button:hover, .sn-k-legend button.on { background: rgba(232, 194, 106, 0.12); }
 .sn-k-legend button:focus-visible { outline: 1px dashed rgba(232, 194, 106, 0.8); outline-offset: 2px; }
-.sn-k-legend .lc { display: flex; flex-direction: column; gap: 2px; margin-top: 8px; padding-top: 7px; border-top: 1px solid var(--k2-line); color: var(--k2-ink-2); }
+.sn-k-legend .lc { display: flex; flex-direction: column; gap: 6px; margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--k2-line); color: var(--k2-ink-2); }
 .sn-k-legend .lc span { display: flex; align-items: center; gap: 6px; }
 .sn-k-legend svg { width: 16px; height: 16px; flex: none; }
 .sn-k-legend .keys { margin-top: 7px; font-size: 10.5px; }
@@ -149,7 +149,7 @@
 
 /* Inspector */
 .sn-k-root .k2-inspector {
-  position: absolute; z-index: 6; top: 100px; left: 80px; width: 304px; max-height: calc(100vh - 150px); overflow: auto; box-sizing: border-box; padding: 16px 18px;
+  position: absolute; z-index: 6; top: 140px; left: 80px; width: 304px; max-height: calc(100vh - 190px); overflow: auto; box-sizing: border-box; padding: 16px 18px;
   background: var(--k2-panel); border: 1px solid var(--k2-line); border-radius: 14px; backdrop-filter: blur(18px);
   transform: translateX(-16px); opacity: 0; pointer-events: none; transition: opacity 200ms ease, transform 300ms cubic-bezier(0.22, 1, 0.36, 1);
   user-select: text; scrollbar-width: thin; scrollbar-color: rgba(255, 255, 255, 0.1) transparent;

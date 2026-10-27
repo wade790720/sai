@@ -22,16 +22,17 @@
 .docs-reading__paths p { font-size: 14px; color: var(--sai-text-secondary); margin: 0; }
 .docs-reading__paths svg { flex-shrink: 0; color: var(--sai-muted); }
 .docs-reading__appendix { border-top: 1px solid var(--sai-hairline); margin-top: 16px; padding-top: 10px; }
+.docs-reading__appendix:not([open]) > .docs-reading__appendix-links { display: none; }
 .docs-reading__appendix > summary { display: list-item; font-size: 14px; padding: 12px 0; color: var(--sai-text-secondary); }
 .docs-reading__appendix p { font-size: 13px; color: var(--sai-muted); }
 .docs-reading__appendix-links { display: flex; flex-wrap: wrap; gap: 8px 24px; }
-.docs-reading__appendix-links a { min-height: 44px; display: flex; align-items: center; gap: 12px; color: var(--sai-text-secondary); font-family: var(--sai-mono); font-size: 12px; }
+.docs-reading__appendix-links a { align-self: flex-start; min-height: 44px; display: flex; align-items: center; gap: 12px; color: var(--sai-text-secondary); font-family: var(--sai-mono); font-size: 12px; }
 .docs-reading__landing.is-reference { display: grid; grid-template-columns: minmax(0, 1fr) 280px; gap: 30px; max-width: none; }
 .docs-reading__landing.is-reference .docs-reading__welcome { grid-column: 1; }
 .docs-reading__landing.is-reference .docs-reading__paths { grid-column: 1; }
 .docs-reading__landing.is-reference .docs-reading__appendix { grid-column: 2; grid-row: 1 / 3; padding: 0 0 0 22px; border-top: 0; border-left: 1px solid var(--sai-hairline); margin-top: 0; }
 .docs-reading__landing.is-reference .docs-reading__appendix-links { flex-direction: column; gap: 0; }
-.docs-reading__footer { margin-top: 44px; border-top: 1px solid var(--sai-hairline); padding-top: 20px; display: flex; gap: 18px; flex-wrap: wrap; justify-content: space-between; font-size: 11px; color: var(--sai-muted); }
+.docs-reading__footer { margin-top: 48px; border-top: 1px solid var(--sai-hairline); padding-top: 20px; display: flex; gap: 18px; flex-wrap: wrap; justify-content: space-between; font-size: 11px; color: var(--sai-muted); }
 .docs-reading__footer a { color: var(--sai-muted); }
 .docs-reading__raw { max-width: 100%; }
 .docs-reading__raw p { color: var(--sai-text-secondary); max-width: 72ch; }
