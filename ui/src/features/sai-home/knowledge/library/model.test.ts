@@ -2,6 +2,10 @@ import { describe, expect, it } from 'vitest'
 import {
   catalogLevels,
   importedDay,
+  proposalChanges,
+  withCode,
+  withoutDecided,
+  type LibraryProposal,
   sameTopicOthers,
   searchQuery,
   shelfMove,
@@ -76,5 +80,33 @@ describe('library catalog', () => {
     expect(importedDay('2026-10-26T16:36:37+08:00')).toBe('2026-10-26')
     expect(importedDay(null)).toBe('')
     expect(importedDay('yesterday')).toBe('')
+  })
+})
+
+describe('reorganize proposals (LIBRARY-REORG-001)', () => {
+  const proposal = (id: string, from: [string, string, string], to: [string, string, string]): LibraryProposal => ({
+    id,
+    source_id: `source.ingest.${id}`,
+    from: { domain: from[0], topic: from[1], title: from[2] },
+    to: { domain: to[0], topic: to[1], title: to[2] },
+    reason: '',
+    status: 'PENDING',
+  })
+
+  it('names only what changes', () => {
+    expect(proposalChanges(proposal('a', ['未分類', '檔案', 'note'], ['醫學', '護理', 'note']))).toEqual({ shelf: true, title: false })
+    expect(proposalChanges(proposal('b', ['醫學', '護理', 'note'], ['醫學', '護理', '護理筆記']))).toEqual({ shelf: false, title: true })
+  })
+
+  it('drops decided rows and keeps the rest in order', () => {
+    const list = [proposal('a', ['x', 'y', 'z'], ['p', 'q', 'r']), proposal('b', ['x', 'y', 'z'], ['p', 'q', 'r'])]
+    expect(withoutDecided(list, new Set(['a'])).map((item) => item.id)).toEqual(['b'])
+  })
+
+  it('shows a code only when there is one', () => {
+    expect(withCode(21, '護理')).toBe('21 · 護理')
+    expect(withCode('21.03', 'note')).toBe('21.03 · note')
+    expect(withCode(null, '未分類')).toBe('未分類')
+    expect(withCode(undefined, 'x')).toBe('x')
   })
 })

@@ -5,6 +5,10 @@ import { Select } from '../../../../components/Listbox'
 import {
   runtimeEssence,
   runtimeEssenceSaved,
+  runtimeLibraryAcceptAll,
+  runtimeLibraryDecide,
+  runtimeLibraryProposals,
+  runtimeLibraryReorganize,
   runtimeLibraryOriginal,
   runtimeLibrary,
   runtimeLibraryAlias,
@@ -14,13 +18,17 @@ import {
 } from '../../../../lib/runtimeApi'
 import {
   importedDay,
+  proposalChanges,
   sameTopicOthers,
   searchQuery,
   shelfDomains,
   shelfMove,
   shelfTopics,
   toggleCollapsed,
+  withCode,
+  withoutDecided,
   type LibraryPage,
+  type LibraryProposal,
   type LibrarySource,
   type LibraryTree,
 } from './model'
@@ -62,9 +70,18 @@ export function LibraryView({ closeToken, onDrawer, onAsk }: {
     logic: { text: string; source_ids: string[] }[]
     stances: { source_id: string; position: string }[]
     at?: string | null
+    question?: string
+    stale?: boolean
   } | null>(null)
   const [essenceError, setEssenceError] = useState(false)
   const [originalFailed, setOriginalFailed] = useState(false)
+  // LIBRARY-REORG-001: Sai's suggestions. Nothing moves until the Owner accepts.
+  const [reorgOpen, setReorgOpen] = useState(false)
+  const [consent, setConsent] = useState(false)
+  const [proposals, setProposals] = useState<LibraryProposal[]>([])
+  const [reorgBusy, setReorgBusy] = useState(false)
+  const [reorgNote, setReorgNote] = useState<'failed' | 'none' | 'consent' | null>(null)
+  const [staleIds, setStaleIds] = useState<Set<string>>(() => new Set())
 
   const refresh = useCallback(() => setRevision((n) => n + 1), [])
   useEffect(() => { onDrawer(pageId !== null) }, [pageId, onDrawer])
@@ -80,6 +97,10 @@ export function LibraryView({ closeToken, onDrawer, onAsk }: {
     runtimeLibrary()
       .then((next) => { if (!gone) setTree(next) })
       .catch(() => { if (!gone) setFailed(true) })
+    // A pending queue survives a reload.
+    runtimeLibraryProposals()
+      .then((rows) => { if (!gone) setProposals(rows) })
+      .catch(() => { if (!gone) setProposals([]) })
     return () => { gone = true }
   }, [revision])
 
@@ -157,14 +178,16 @@ export function LibraryView({ closeToken, onDrawer, onAsk }: {
     setEssenceError(false)
     if (!target) { setEssence(null); return }
     let live = true
-    runtimeEssenceSaved(target)
+    runtimeEssenceSaved({ ...target, language: i18n.language })
       .then((found) => {
         if (!live) return
-        setEssence(found && found.logic?.length ? { logic: found.logic, stances: found.stances ?? [], at: found.at } : null)
+        setEssence(found && found.logic?.length
+          ? { logic: found.logic, stances: found.stances ?? [], at: found.at, question: found.question, stale: found.stale }
+          : null)
       })
       .catch(() => { if (live) setEssence(null) })
     return () => { live = false }
-  }, [pageId, topic])
+  }, [pageId, topic, i18n.language])
 
   const runEssence = async (body: { source_ids?: string[]; topic?: string }) => {
     setEssence(null)
@@ -176,9 +199,52 @@ export function LibraryView({ closeToken, onDrawer, onAsk }: {
         setEssenceError(true)
         return
       }
-      setEssence({ logic: result.logic, stances: result.stances, at: result.at })
+      setEssence({ logic: result.logic, stances: result.stances, at: result.at, question: result.question, stale: false })
     } catch {
       setEssenceError(true)
+    }
+  }
+
+  const reorganize = async () => {
+    if (!consent) { setReorgNote('consent'); return }
+    setReorgBusy(true)
+    setReorgNote(null)
+    try {
+      const result = await runtimeLibraryReorganize(true)
+      if (!result.ok) { setReorgNote('failed'); return }
+      const rows = await runtimeLibraryProposals()
+      setProposals(rows)
+      setStaleIds(new Set())
+      if (rows.length === 0) setReorgNote('none')
+    } catch {
+      setReorgNote('failed')
+    } finally {
+      setReorgBusy(false)
+    }
+  }
+
+  const decide = async (id: string, decision: 'accept' | 'reject') => {
+    try {
+      await runtimeLibraryDecide(id, decision)
+      setProposals((list) => withoutDecided(list, new Set([id])))
+      if (decision === 'accept') refresh()
+    } catch {
+      // 409: the shelf changed after the suggestion; the server applied nothing.
+      setStaleIds((prev) => new Set(prev).add(id))
+    }
+  }
+
+  const acceptAll = async () => {
+    setReorgBusy(true)
+    try {
+      const result = await runtimeLibraryAcceptAll()
+      setStaleIds(new Set(result.stale))
+      setProposals((list) => list.filter((item) => result.stale.includes(item.id)))
+      refresh()
+    } catch {
+      setReorgNote('failed')
+    } finally {
+      setReorgBusy(false)
     }
   }
 
@@ -237,7 +303,7 @@ export function LibraryView({ closeToken, onDrawer, onAsk }: {
                     aria-current={domain === item.domain && !topic ? 'true' : undefined}
                     onClick={() => { setDomain(item.domain); setTopic('') }}
                   >
-                    <span className="sn-lib-title">{item.domain}</span>
+                    <span className="sn-lib-title">{withCode(item.code, item.domain)}</span>
                     <span className="sn-lib-count">{item.count}</span>
                   </button>
                 </div>
@@ -254,7 +320,7 @@ export function LibraryView({ closeToken, onDrawer, onAsk }: {
                           aria-current={domain === item.domain && topic === row.topic ? 'true' : undefined}
                           onClick={() => { setDomain(item.domain); setTopic(row.topic) }}
                         >
-                          <span className="sn-lib-title">{row.topic}</span>
+                          <span className="sn-lib-title">{withCode(row.code, row.topic)}</span>
                           <span className="sn-lib-count">{row.count}</span>
                         </button>
                       </li>
@@ -269,6 +335,54 @@ export function LibraryView({ closeToken, onDrawer, onAsk }: {
 
       <section className="sn-lib-list" aria-label={t('library.sources')}>
         <h2>{t('library.sources')}</h2>
+        <div className="sn-lib-tools">
+          <button type="button" data-testid="lib-reorg" aria-expanded={reorgOpen} onClick={() => setReorgOpen((open) => !open)}>
+            {t('library.reorg')}
+            {proposals.length > 0 && <span className="sn-lib-count">{t('library.reorgCount', { count: proposals.length })}</span>}
+          </button>
+        </div>
+        {reorgOpen && (
+          <section className="sn-lib-sec sn-lib-reorg" data-testid="lib-reorg-panel" aria-label={t('library.reorgTitle')}>
+            <button type="button" className="sn-lib-essence-close" aria-label={t('library.reorgClose')} title={t('library.reorgClose')} onClick={() => setReorgOpen(false)}>×</button>
+            <span>{t('library.reorgTitle')}</span>
+            <p className="sn-lib-note">{t('library.reorgDisclosure')}</p>
+            <label className="sn-lib-consent">
+              <input type="checkbox" data-testid="lib-reorg-consent" checked={consent} onChange={(event) => { setConsent(event.target.checked); setReorgNote(null) }} />
+              {t('library.reorgConsent')}
+            </label>
+            <div className="sn-lib-actions">
+              <button type="button" data-testid="lib-reorg-run" disabled={reorgBusy || !consent} onClick={() => void reorganize()}>
+                {reorgBusy ? t('library.reorgRunning') : t('library.reorgStart')}
+              </button>
+              {proposals.length > 1 && (
+                <button type="button" className="primary" data-testid="lib-reorg-accept-all" disabled={reorgBusy} onClick={() => void acceptAll()}>
+                  {t('library.reorgAcceptAll')}
+                </button>
+              )}
+            </div>
+            {reorgNote === 'failed' && <p className="sn-lib-err">{t('library.reorgFailed')}</p>}
+            {reorgNote === 'consent' && <p className="sn-lib-err">{t('library.reorgConsentNeeded')}</p>}
+            {reorgNote === 'none' && <p className="sn-lib-note">{t('library.reorgNone')}</p>}
+            <ul className="sn-lib-proposals">
+              {proposals.map((item) => {
+                const changes = proposalChanges(item)
+                return (
+                  <li key={item.id} data-testid="lib-proposal" data-proposal-id={item.id}>
+                    <p className="sn-lib-ai">{t('library.reorgSuggested')}</p>
+                    {changes.shelf && <p><s>{item.from.domain} / {item.from.topic}</s>{' → '}<strong>{item.to.domain} / {item.to.topic}</strong></p>}
+                    {changes.title && <p><s>{item.from.title}</s>{' → '}<strong>{item.to.title}</strong></p>}
+                    {item.reason && <p className="sn-lib-note">{t('library.reorgReason', { reason: item.reason })}</p>}
+                    {staleIds.has(item.id) && <p className="sn-lib-err">{t('library.reorgStale')}</p>}
+                    <div className="sn-lib-actions">
+                      <button type="button" data-testid="lib-proposal-skip" onClick={() => void decide(item.id, 'reject')}>{t('library.reorgSkip')}</button>
+                      <button type="button" className="primary" data-testid="lib-proposal-accept" disabled={staleIds.has(item.id)} onClick={() => void decide(item.id, 'accept')}>{t('library.reorgAccept')}</button>
+                    </div>
+                  </li>
+                )
+              })}
+            </ul>
+          </section>
+        )}
         {topic && (
           <button type="button" data-testid="lib-essence-topic" onClick={() => void runEssence({ topic })}>
             {t('library.essence')}
@@ -278,6 +392,8 @@ export function LibraryView({ closeToken, onDrawer, onAsk }: {
           <section className="sn-lib-sec sn-lib-essence" data-testid="lib-essence">
             <button type="button" className="sn-lib-essence-close" aria-label={t('library.closeEssence')} title={t('library.closeEssence')} onClick={() => setEssence(null)}>×</button>
             {essence.at && <p className="sn-lib-essence-at">{t('library.essenceAt', { date: essence.at.slice(0, 10) })}</p>}
+            {essence.question && <p className="sn-lib-essence-at">{t('library.essenceQuestion', { question: essence.question })}</p>}
+            {essence.stale && <p className="sn-lib-err" data-testid="lib-essence-stale">{t('library.essenceStale')}</p>}
             <span>{t('library.logic')}</span>
             <ul>
               {essence.logic.map((sentence) => (
@@ -335,10 +451,11 @@ export function LibraryView({ closeToken, onDrawer, onAsk }: {
                   data-domain={source.domain}
                   data-topic={source.topic}
                   data-title={source.title}
+                  data-code={source.code ?? ''}
                   aria-current={pageId === source.id ? 'true' : undefined}
                   onClick={() => setPageId(source.id)}
                 >
-                  <span className="sn-lib-title">{source.title}</span>
+                  <span className="sn-lib-title">{source.code && <span className="sn-lib-code">{source.code}</span>}{source.title}</span>
                   <span className="sn-lib-kind">{kindLabel(t, source.source_kind)}</span>
                   <span className="sn-lib-meta">{day ?? '—'}</span>
                   <span className="sn-lib-meta">{source.active ? t('library.active') : t('library.staged')}</span>
@@ -359,6 +476,18 @@ export function LibraryView({ closeToken, onDrawer, onAsk }: {
           {pageFailed && <p className="sn-lib-err">{t('library.failed')}</p>}
           {page && (
             <>
+              {(page.code || (page.original_title && page.original_title !== page.title)) && (
+                <p className="sn-lib-note" data-testid="lib-page-code">
+                  {page.code && <span className="sn-lib-code">{page.code}</span>}
+                  {page.original_title && page.original_title !== page.title && t('library.originalTitle', { title: page.original_title })}
+                </p>
+              )}
+              {page.same_bytes_as && (
+                <p className="sn-lib-note" data-testid="lib-same-bytes">
+                  {t('library.sameBytes')}{' '}
+                  <button type="button" className="sn-lib-cite" onClick={() => setPageId(page.same_bytes_as ?? null)}>{t('library.openSameBytes')}</button>
+                </p>
+              )}
               <div className="sn-lib-sec">
                 <span>{t('library.summary')}</span>
                 <p>{page.summary || t('library.noneYet')}</p>

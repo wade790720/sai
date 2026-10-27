@@ -52,6 +52,8 @@ REORG_SYSTEM = (
 )
 
 _JSON_OBJECT = re.compile(r"\{.*\}", re.S)
+#: The prompt starts with this, so a scripted provider can tell the request apart.
+REORG_PROMPT_HEAD = "LIBRARY TREE:\n"
 
 
 def _now() -> str:
@@ -202,7 +204,7 @@ class LibraryReorg:
         ]
         lines = "\n".join(json.dumps(row, ensure_ascii=False) for row in rows)
         request = ModelRequest(
-            prompt=f"TREE:\n{json.dumps(tree, ensure_ascii=False)}\n\nCATALOGUE:\n{lines}",
+            prompt=f"{REORG_PROMPT_HEAD}{json.dumps(tree, ensure_ascii=False)}\n\nCATALOGUE:\n{lines}",
             system=REORG_SYSTEM,
             capability=Capability.FAST.value,
             temperature=0,

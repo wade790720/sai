@@ -232,7 +232,15 @@ def test_other_workspace_cannot_see_or_accept(tmp_path):
 # -- WS-A: identity ---------------------------------------------------------------
 
 
-def test_reimport_of_same_bytes_is_one_witness(tmp_path):
+def test_reimport_of_same_bytes_is_one_witness(tmp_path, monkeypatch):
+    from sai.knowledge.ingestion import collection as col
+
+    # Found live: inventories in one second tie on time. Force the tie, and give later
+    # collections ids that sort first, so only the "a copy is never the first" rule passes.
+    monkeypatch.setattr(col, "_now", lambda: "2026-10-28T10:00:00+08:00")
+    ids = iter(["f" * 20, "e" * 20, "d" * 20])
+    real = col.secrets.token_hex
+    monkeypatch.setattr(col.secrets, "token_hex", lambda n=None: next(ids) if n == 10 else real(n))
     staging = tmp_path / "staging"
     library = Library(WS, root=tmp_path / "knowledge", staging_root=staging)
     service = CollectionService(root=tmp_path / "col", staging_root=staging)
@@ -254,6 +262,10 @@ def test_reimport_of_same_bytes_is_one_witness(tmp_path):
     assert "same_bytes_as" not in revised and revised["independence_key"] != one["independence_key"]
     page = library.page(f"source.ingest.{copy['run_id']}")
     assert page["same_bytes_as"] == f"source.ingest.{one['run_id']}"
+    # A third import points at the first copy, never at a copy (found live: two inventories in one second).
+    third = drop({"再一次/講義.html": same})["講義.html"]
+    assert third["same_bytes_as"] == f"source.ingest.{one['run_id']}"
+    assert third["independence_key"] == one["independence_key"]
 
 
 def test_single_folder_drop_uses_folder_as_topic(tmp_path):

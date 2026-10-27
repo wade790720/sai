@@ -17,7 +17,7 @@ import {
 
 import { filenameHeader, type AttachmentReceipt, type EgressRoute } from '../features/home/attachments/model'
 import type { Collection, Route } from '../features/sai-home/collection/model'
-import type { LibraryPage, LibrarySource, LibraryTree } from '../features/sai-home/knowledge/library/model'
+import type { LibraryPage, LibraryProposal, LibrarySource, LibraryTree } from '../features/sai-home/knowledge/library/model'
 export type { AttachmentReceipt, EgressRoute } from '../features/home/attachments/model'
 
 const DEFAULT_BASE = 'http://127.0.0.1:8787'
@@ -344,6 +344,11 @@ export interface EssenceResult {
   error?: string | null
   /** When this result was made (it is saved and shown again later). */
   at?: string | null
+  /** The question it answered; a saved result shows it so it is not mistaken for another question's. */
+  question?: string
+  /** A saved result whose sources, members or pipeline changed since (WS-E). */
+  stale?: boolean
+  stale_reason?: string | null
 }
 
 export async function runtimeEssence(body: { source_ids?: string[]; topic?: string; question?: string; language?: string }): Promise<EssenceResult> {
@@ -351,10 +356,12 @@ export async function runtimeEssence(body: { source_ids?: string[]; topic?: stri
 }
 
 /** The last saved essence for a topic or a source set, or null. Never calls a model. */
-export async function runtimeEssenceSaved(target: { topic?: string; source_ids?: string[] }): Promise<EssenceResult | null> {
+export async function runtimeEssenceSaved(target: { topic?: string; source_ids?: string[]; language?: string }): Promise<EssenceResult | null> {
   const params = new URLSearchParams()
   if (target.source_ids?.length) params.set('source_ids', target.source_ids.join(','))
   else if (target.topic) params.set('topic', target.topic)
+  // Only a result in the screen language comes back.
+  if (target.language) params.set('language', target.language)
   const body = await fetchJson<{ essence: EssenceResult | null }>(`/v1/essence?${params.toString()}`)
   return body.essence ?? null
 }
@@ -377,6 +384,25 @@ export async function runtimeLibraryAlias(id: string, alias: string): Promise<{ 
     { method: 'POST', body: JSON.stringify({ alias }) },
   )
   return body.alias
+}
+
+/** LIBRARY-REORG-001. `consent` is the Owner's press of the button that says what is sent. */
+export async function runtimeLibraryReorganize(consent: boolean): Promise<{ ok: boolean; error?: string | null; proposals: LibraryProposal[] }> {
+  return fetchJson('/v1/library/reorganize', { method: 'POST', body: JSON.stringify({ consent }) })
+}
+
+export async function runtimeLibraryProposals(): Promise<LibraryProposal[]> {
+  const body = await fetchJson<{ proposals: LibraryProposal[] }>('/v1/library/proposals')
+  return body.proposals
+}
+
+/** Accept or skip one proposal. A 409 means it went stale (the shelf changed) and nothing was applied. */
+export async function runtimeLibraryDecide(id: string, decision: 'accept' | 'reject'): Promise<void> {
+  await fetchJson(`/v1/library/proposals/${encodeURIComponent(id)}/${decision}`, { method: 'POST', body: '{}' })
+}
+
+export async function runtimeLibraryAcceptAll(): Promise<{ accepted: LibraryProposal[]; stale: string[] }> {
+  return fetchJson('/v1/library/proposals/accept-all', { method: 'POST', body: '{}' })
 }
 
 export async function runtimeLibraryShelf(id: string, shelf: { domain: string; topic: string }): Promise<void> {

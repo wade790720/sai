@@ -220,7 +220,8 @@
 .sn-lib-fig { display: block; max-width: 100%; margin-top: 8px; border-radius: 8px; }
 .sn-lib-move { display: flex; flex-direction: column; gap: 8px; margin-top: 8px; }
 .sn-lib-actions { display: flex; flex-wrap: wrap; gap: 8px; padding-top: 14px; border-top: 1px solid var(--k2-line); }
-.sn-lib-actions button {
+.sn-lib-actions button,
+.sn-lib-tools button {
   all: unset;
   cursor: pointer;
   font-size: 12px;
@@ -241,4 +242,23 @@
 @media (max-width: 720px) {
   .sn-lib { top: 140px; }
   .sn-lib, .sn-lib.has-page { grid-template-columns: 1fr; }
+}
+
+/* LIBRARY-REORG-001: Sai's suggestions sit in a closable block like the essence; a suggestion is marked as Sai's, never as a decision. */
+.sn-lib-tools { display: flex; justify-content: flex-end; margin: -30px 0 10px; }
+.sn-lib-tools button { display: inline-flex; align-items: center; gap: 8px; }
+.sn-lib-tools .sn-lib-count { margin-left: 0; color: #d9d2ff; }
+.sn-lib-reorg { position: relative; margin: 0 0 12px; padding: 10px 32px 10px 12px; border: 1px dashed rgba(195, 184, 255, 0.45); border-radius: 10px; background: rgba(169, 155, 255, 0.04); }
+.sn-lib-reorg .sn-lib-actions { border-top: 0; padding-top: 10px; }
+.sn-lib-consent { display: flex; align-items: center; gap: 8px; margin-top: 10px; font-size: 13px; color: var(--k2-ink-2); cursor: pointer; }
+.sn-lib-proposals > li { margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--k2-line); font-size: 13px; overflow-wrap: anywhere; }
+.sn-lib-proposals p { margin: 2px 0; }
+.sn-lib-proposals s { color: var(--k2-ink-3); }
+.sn-lib-sec p.sn-lib-ai { font: 500 10px var(--k2-mono); letter-spacing: 0.08em; color: #c3b8ff; }
+.sn-lib-code { display: inline-block; margin-right: 8px; font: 500 11px var(--k2-mono); color: #c3b8ff; }
+@media (max-width: 560px) {
+  .sn-lib-tools { margin-top: 0; justify-content: flex-start; }
+  /* A phone keeps the title and the type; date, state and citations are on the source page. */
+  .sn-lib-list .sn-lib-row { grid-template-columns: minmax(0, 1fr) 72px; }
+  .sn-lib-list .sn-lib-row > :nth-child(n + 3) { display: none; }
 }

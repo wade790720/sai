@@ -42,6 +42,16 @@ def scripted_librarian(prompt: str) -> str:
     return json.dumps({"related": related, "none": not rows}, ensure_ascii=False)
 
 
+def scripted_reorg(prompt: str) -> str:
+    """MOCK: shelves every catalogue source on 示範 / its topic and marks the new name as MOCK."""
+    import json
+
+    rows = [json.loads(r) for r in _CATALOGUE_ROW.findall(prompt.split("CATALOGUE:", 1)[-1])]
+    proposals = [{"source_id": r["id"], "domain": "示範", "topic": (r["topic"] if r["topic"] != "檔案" else "示範主題")[:20],
+                  "title": f"{r['title'][:60]}（MOCK 整理）", "reason": "MOCK 示範：沒有呼叫模型。"} for r in rows]
+    return json.dumps({"proposals": proposals}, ensure_ascii=False)
+
+
 class DemoProvider(MockProvider):
     """Same slot and contract as MockProvider; deterministic scripted text."""
 
@@ -53,6 +63,11 @@ class DemoProvider(MockProvider):
         if prompt.startswith(NARRATIVE_PROMPT_HEAD):
             return ModelResponse(text=scripted_narrative(prompt), provider=self.name, model="sandbox-demo-v1",
                                  mock=True, status="ok", metadata={"sandbox_demo": True, "scripted_narrative": True})
+        from sai.knowledge.library_reorg import REORG_PROMPT_HEAD
+
+        if prompt.startswith(REORG_PROMPT_HEAD):
+            return ModelResponse(text=scripted_reorg(prompt), provider=self.name, model="sandbox-demo-v1",
+                                 mock=True, status="ok", metadata={"sandbox_demo": True, "scripted_reorg": True})
         if prompt.startswith(LIBRARIAN_PROMPT_HEAD):
             return ModelResponse(text=scripted_librarian(prompt), provider=self.name, model="sandbox-demo-v1",
                                  mock=True, status="ok", metadata={"sandbox_demo": True, "scripted_librarian": True})

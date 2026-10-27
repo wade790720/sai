@@ -8,10 +8,13 @@
 export interface LibraryTopic {
   topic: string
   count: number
+  /** Johnny.Decimal-style code (21), once the Owner accepted a shelf there. */
+  code?: number | null
 }
 
 export interface LibraryDomain {
   domain: string
+  code?: number | null
   count: number
   topics: LibraryTopic[]
 }
@@ -22,7 +25,10 @@ export interface LibraryTree {
 
 export interface LibrarySource {
   id: string
+  /** The display name: the Owner-approved one, else the source's own title. */
   title: string
+  original_title?: string
+  code?: string | null
   source_kind: string | null
   imported_at: string | null
   active: boolean
@@ -46,6 +52,10 @@ export interface LibraryFigure {
 export interface LibraryPage {
   id: string
   title: string
+  original_title?: string
+  code?: string | null
+  /** Another source with the same bytes: the two count as one source. */
+  same_bytes_as?: string | null
   source_kind: string | null
   summary: string
   /** `file`: the uploaded bytes are stored, so the page can open them (GET .../original). */
@@ -133,4 +143,38 @@ export function importedDay(iso: string | null): string {
   if (!iso) return ''
   const day = iso.slice(0, 10)
   return /^\d{4}-\d{2}-\d{2}$/.test(day) ? day : ''
+}
+
+export interface ShelfSpot {
+  domain: string
+  topic: string
+  title: string
+}
+
+/** A Sai suggestion (LIBRARY-REORG-001). It changes nothing until the Owner accepts it. */
+export interface LibraryProposal {
+  id: string
+  source_id: string
+  from: ShelfSpot
+  to: ShelfSpot
+  reason: string
+  status: 'PENDING' | 'ACCEPTED' | 'REJECTED' | 'SUPERSEDED'
+}
+
+/** `21 · 護理` when a code exists, else the plain label. */
+export function withCode(code: number | string | null | undefined, label: string): string {
+  return code === null || code === undefined || code === '' ? label : `${code} · ${label}`
+}
+
+/** What a proposal changes, so the row says only that: the shelf, the name, or both. */
+export function proposalChanges(proposal: Pick<LibraryProposal, 'from' | 'to'>): { shelf: boolean; title: boolean } {
+  return {
+    shelf: proposal.from.domain !== proposal.to.domain || proposal.from.topic !== proposal.to.topic,
+    title: proposal.from.title !== proposal.to.title,
+  }
+}
+
+/** Remove decided proposals from the list the person sees. */
+export function withoutDecided(list: readonly LibraryProposal[], decided: ReadonlySet<string>): LibraryProposal[] {
+  return list.filter((item) => !decided.has(item.id))
 }

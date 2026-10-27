@@ -436,6 +436,8 @@ class CollectionService:
             for item in state.get("items") or []:
                 if not isinstance(item, dict) or item.get("status") != STAGED or not item.get("run_id"):
                     continue
+                if item.get("same_bytes_as"):
+                    continue  # a copy is never the first copy, even when two inventories share a second
                 sha = (files.get(str(item.get("original_path") or item.get("path") or "")) or {}).get("sha")
                 if sha:
                     found.append((str(state.get("inventoried_at") or ""), sha,

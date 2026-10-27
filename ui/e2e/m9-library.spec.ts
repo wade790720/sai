@@ -63,3 +63,45 @@ test('a dropped folder shows two catalog levels, and a move survives reload', as
   await page.locator(`[data-testid="lib-topic"][data-topic="${BOOKS}"]`).click()
   await expect(page.locator(`[data-testid="lib-source"][data-title=${JSON.stringify(title)}]`)).toHaveAttribute('data-topic', BOOKS)
 })
+
+// LIBRARY-REORG-001: organize -> accept all -> reload: shelf, name and code stay, and the code finds it.
+// Needs the scripted sandbox runtime (python -m sai.runtime.server --sandbox); the plain --mock
+// provider does not answer with proposals, so this test skips there instead of passing.
+test('organize the library: accept all, reload, find by code', async ({ page }) => {
+  page.on('request', (req) => {
+    if (/:8787\//.test(req.url())) throw new Error(`isolated runtime only, refused ${req.url()}`)
+  })
+  await page.addInitScript(() => {
+    localStorage.setItem('sai.firstRun.done', '1')
+    localStorage.setItem('sai.ui.locale', 'en')
+    localStorage.setItem('sai.daily.eveningOffered', new Date().toLocaleDateString('sv'))
+  })
+  await page.goto('/next')
+  await expect(page.getByRole('button', { name: 'Folder', exact: true })).toBeVisible({ timeout: 20_000 })
+  await page.getByTestId('composer-folder').setInputFiles(fixture())
+  await expect(page.getByTestId('col-summary')).toHaveAttribute('data-readable', '2', { timeout: 30_000 })
+
+  await page.goto('/next?view=knowledge')
+  await page.getByTestId('k-pane-library').click()
+  await page.getByTestId('lib-reorg').click()
+  await expect(page.getByTestId('lib-reorg-run')).toBeDisabled()  // no consent, nothing is sent
+  await page.getByTestId('lib-reorg-consent').check()
+  const answer = page.waitForResponse((res) => res.url().endsWith('/v1/library/reorganize'))
+  await page.getByTestId('lib-reorg-run').click()
+  const body = await (await answer).json()
+  test.skip(body.error === 'not_json', 'the --mock provider gives no proposals; run against --sandbox')
+  expect(body.ok).toBe(true)
+  await expect(page.getByTestId('lib-proposal').first()).toBeVisible()
+  await page.getByTestId('lib-reorg-accept-all').click()
+  await expect(page.getByTestId('lib-proposal')).toHaveCount(0)
+
+  await page.reload()
+  await page.getByTestId('k-pane-library').click()
+  const coded = page.locator('[data-testid="lib-source"]:not([data-code=""])')
+  await expect(coded.first()).toBeVisible()
+  const code = await coded.first().getAttribute('data-code')
+  const title = await coded.first().getAttribute('data-title')
+  expect(code).toMatch(/^\d{2}\.\d{2}$/)
+  await page.getByTestId('lib-search').fill(code ?? '')
+  await expect(page.locator(`[data-testid="lib-source"][data-code="${code}"]`)).toHaveAttribute('data-title', title ?? '')
+})
