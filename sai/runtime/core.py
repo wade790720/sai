@@ -1712,7 +1712,10 @@ class SaiCore:
             )
 
         if model_resp.status != "ok" or model_resp.error:
-            if self.development_mode and final not in DEV_FALLBACK_PROVIDERS:
+            # #25: the development rescue must respect the same provider pin
+            # as the router, including the implicit mock pin from prefer_mock.
+            provider_pinned = not self.allow_fallback and bool(request.metadata.get("provider") or self.prefer_mock)
+            if self.development_mode and not provider_pinned and final not in DEV_FALLBACK_PROVIDERS:
                 mock = self.router.providers.get("mock")
                 if mock is not None:
                     # Emit explicit fallback attempt

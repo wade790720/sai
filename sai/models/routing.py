@@ -555,6 +555,11 @@ class ModelRouter:
             privacy_requirement=privacy_requirement,
             complexity=complexity,
         )
+        # #25: an explicit pin with fallback off constrains the candidate set,
+        # including skips before any attempt. Intersect the existing chain so
+        # privacy exclusions and absent/unknown providers cannot be reintroduced.
+        if provider is not None and not allow_fallback:
+            chain = [name for name in chain if name == provider]
         # LIBRARY-REORG-001 / ADR-081: a consent names its provider. No other
         # provider is ever tried, whatever is skipped (disabled, no key, quota).
         if only_providers is not None:
