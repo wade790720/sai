@@ -17,7 +17,7 @@ import {
 
 import { filenameHeader, type AttachmentReceipt, type EgressRoute } from '../features/home/attachments/model'
 import type { Collection, Route } from '../features/sai-home/collection/model'
-import type { LibraryPage, LibraryProposal, LibrarySource, LibraryTree } from '../features/sai-home/knowledge/library/model'
+import type { EssenceConflict, LibraryPage, LibraryProposal, LibrarySource, LibraryTree, SentenceEvidence } from '../features/sai-home/knowledge/library/model'
 export type { AttachmentReceipt, EgressRoute } from '../features/home/attachments/model'
 
 const DEFAULT_BASE = 'http://127.0.0.1:8787'
@@ -349,6 +349,9 @@ export interface EssenceResult {
   /** A saved result whose sources, members or pipeline changed since (WS-E). */
   stale?: boolean
   stale_reason?: string | null
+  /** One label per logic sentence, same order (LIBRARY-EVIDENCE-001). */
+  evidence?: SentenceEvidence[]
+  conflicts?: EssenceConflict[]
 }
 
 export async function runtimeEssence(body: { source_ids?: string[]; topic?: string; question?: string; language?: string }): Promise<EssenceResult> {

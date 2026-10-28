@@ -1,11 +1,17 @@
 system:
   name: Sai
-  version: "0.18"
+  version: "0.19"
   type: Personal Cognitive Operating System
   project_root: "C:\\Users\\Wade_TPE\\Documents\\Sai"
   status: Active
   authority: Wade + Sai Architecture Review
   change_note: >
+    0.19 (2026-10-28, LIBRARY-EVIDENCE-001 / ADR-082, Chief Architect
+    approval 2026-10-28): evidence labels on an essence (essence_evidence).
+    SUPPORTED, INFERRED, INSUFFICIENT per sentence and CONFLICTED or
+    UNCONFIRMED per declared conflict, computed locally with
+    grounding.check_support on the passage that was shown. Derived result
+    only; Trust, B2, Knowledge confirmation and Self are unchanged.
     0.18 (2026-10-28, LIBRARY-REORG-001 / ADR-081, Chief Architect
     conditional approval 2026-10-28): library organizing (library_reorg).
     Sai proposes shelf, display name and Johnny.Decimal-style code; the
@@ -2848,3 +2854,20 @@ library_reorg:
   surface: "整理圖書館 in the library list: a closable block with the disclosure of what is sent, a consent check box, then 送出並取得提議. Each row is marked Sai 建議 and shows old -> new shelf and name with the reason; 接受, 略過, 全部接受. Codes show in the catalog, the list and the source page; the page shows the original name and a same-file note."
   sandbox: "The sandbox demo provider answers the reorganize prompt with MOCK proposals (sai/sandbox/provider.py scripted_reorg); no model is called."
   not_in_scope: "auto-accept; running on every activation; PARA; editing original files; cross-Workspace; drag and drop; more than three levels; a durable Library job (WS-B); evidence status labels (WS-D)."
+
+# LIBRARY-EVIDENCE-001 - evidence labels on a derived essence (Chief Architect approval 2026-10-28)
+essence_evidence:
+  status: implemented
+  source_task: LIBRARY-EVIDENCE-001
+  decision: ADR-082
+  design: docs/reports/library-jobs-and-evidence-design-2026-10-28.md
+  scope: "POST /v1/essence results and their saved rows only. A label never writes Knowledge, a Claim, Evidence, a candidate or Self, and never reads or changes growth.require_quote_for_activated_source (B2) or KNOWLEDGE-TRUST-002."
+  reply: "The model is asked, per logic sentence, for kind (stated | inferred) and support [{source_id, quote}], and optionally for conflicts [{about, sides: [{source_id, position, quote} x2]}]. A label field in the reply is ignored: labels are computed here."
+  check: "Each quote is checked with sai/cognition/grounding.check_support against the exact catalogue passage that was shown for that source: the quote must be in that passage (whitespace and width folded), not framed there as a claim, rumour, question or condition, 4 to 400 characters, and every figure in the sentence must be in the quote. Basis recorded on every label: quote_in_shown_passage."
+  labels: "SUPPORTED: stated, and every cited source has a passing quote. It means the quote check passed; it is not entailment and not a fact check. INFERRED: kind inferred; stays INFERRED even when a quote passes. INSUFFICIENT: stated, and at least one cited source has no quote or a failing one; every check keeps its reason. Conflicts: CONFLICTED only when both sides pass on their own sources; otherwise UNCONFIRMED (待確認), with both claims, quotes and results kept. A conflict without two different catalogue sources is dropped and counted (conflicts_dropped)."
+  result: "evidence (one entry per logic sentence, same order: {label, kind, basis, checks [{source_id, quote, ok, reason}]}), conflicts ([{about, status, basis, sides}]), conflicts_dropped. logic and stances keep their shape."
+  freshness: "PIPELINE_VERSION essence/3. Saved rows from essence/2 report stale: pipeline_changed (essence_freshness)."
+  passages: "A source's passage is Library._text: active segments, else its staged text, scope-checked. Before this a staged source gave an empty passage."
+  surface: "Each essence sentence shows its label (有引文 / 推論 / 證據不足) with a hint; 依據 opens the quotes and, except for INFERRED, the failing reasons. Conflicts show as 來源矛盾 or 可能矛盾，待確認 with both sides. The SUPPORTED hint says it is a quote check only."
+  limits: "A quote match is not semantic entailment. A sentence that combines figures from two sources fails the per-source figure rule and shows INSUFFICIENT. Conflicts are only those the model declares."
+  sandbox: "The sandbox demo provider answers the essence prompt with MOCK sentences that produce every label (sai/sandbox/provider.py scripted_essence)."

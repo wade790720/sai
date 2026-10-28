@@ -108,3 +108,34 @@ test('organize the library: accept all, reload, find by code', async ({ page }) 
   await page.getByTestId('lib-search').fill(code ?? '')
   await expect(page.locator(`[data-testid="lib-source"][data-code="${code}"]`)).toHaveAttribute('data-title', title ?? '')
 })
+
+// LIBRARY-EVIDENCE-001: an essence shows one label per sentence and checked conflicts.
+// The sandbox's MOCK reply produces every outcome; a plain --mock runtime gives no essence, so it skips there.
+test('essence sentences carry evidence labels', async ({ page }) => {
+  page.on('request', (req) => {
+    if (/:8787\//.test(req.url())) throw new Error(`isolated runtime only, refused ${req.url()}`)
+  })
+  await page.addInitScript(() => {
+    localStorage.setItem('sai.firstRun.done', '1')
+    localStorage.setItem('sai.ui.locale', 'en')
+    localStorage.setItem('sai.daily.eveningOffered', new Date().toLocaleDateString('sv'))
+  })
+  await page.goto('/next')
+  await expect(page.getByRole('button', { name: 'Folder', exact: true })).toBeVisible({ timeout: 20_000 })
+  await page.getByTestId('composer-folder').setInputFiles(fixture())
+  await expect(page.getByTestId('col-summary')).toHaveAttribute('data-readable', '2', { timeout: 30_000 })
+
+  await page.goto('/next?view=knowledge')
+  await page.getByTestId('k-pane-library').click()
+  await page.locator(`[data-testid="lib-topic"][data-topic="${COURSE}"]`).first().click()
+  const answer = page.waitForResponse((res) => res.url().endsWith('/v1/essence') && res.request().method() === 'POST')
+  await page.getByTestId('lib-essence-topic').click()
+  const body = await (await answer).json()
+  test.skip(!body.ok, 'no scripted essence on this runtime; run against --sandbox')
+  const labels = page.getByTestId('lib-evidence')
+  await expect(labels).toHaveCount(3)
+  expect(await labels.evaluateAll((els) => els.map((el) => el.getAttribute('data-label')))).toEqual(
+    ['SUPPORTED', 'INFERRED', 'INSUFFICIENT'])
+  // SUPPORTED never claims "verified": its hint says it is a quote check only.
+  await expect(labels.first()).toHaveAttribute('title', /quote check only/)
+})

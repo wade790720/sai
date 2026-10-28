@@ -336,6 +336,28 @@
       "PERSONAL_OBSERVATION": "Note",
       "OTHER": "File",
       "FILE": "File"
+    },
+    "evidence": {
+      "SUPPORTED": "Quoted",
+      "INFERRED": "Inferred",
+      "INSUFFICIENT": "Not enough evidence",
+      "CONFLICTED": "Sources disagree",
+      "UNCONFIRMED": "Possible conflict, unconfirmed",
+      "hintSUPPORTED": "Every cited source contains a quote for this sentence. This is a quote check only; it does not mean the content is verified as true.",
+      "hintINFERRED": "This is Sai's interpretation. The sources do not say it directly.",
+      "hintINSUFFICIENT": "The quotes are not enough to say the sources support this sentence. The reasons are below.",
+      "hintCONFLICTED": "Two sources say different things. Each side's quote is in its own source.",
+      "hintUNCONFIRMED": "The model says these sources disagree, but at least one side's quote did not pass the check.",
+      "why": "Basis",
+      "conflicts": "Disagreements between sources",
+      "reason": {
+        "noQuote": "No quote was given",
+        "notInSource": "The quote is not in this source",
+        "figures": "A number in the sentence is not in the quote",
+        "framed": "The source presents this as someone's claim, a question or a condition",
+        "tooShort": "The quote is too short or too long",
+        "other": "Did not pass the check"
+      }
     }
   }
 }

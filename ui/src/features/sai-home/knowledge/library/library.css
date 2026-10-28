@@ -262,3 +262,17 @@
   .sn-lib-list .sn-lib-row { grid-template-columns: minmax(0, 1fr) 72px; }
   .sn-lib-list .sn-lib-row > :nth-child(n + 3) { display: none; }
 }
+
+/* LIBRARY-EVIDENCE-001: a label says what the quote check found. Only "quoted" is solid; the others are outlined. */
+.sn-lib-sec span.sn-lib-ev { display: inline-block; margin: 0 8px 0 0; padding: 0 7px; border-radius: 999px; font: 500 10.5px/1.7 var(--k2-mono); letter-spacing: 0.04em; text-transform: none; vertical-align: 1px; border: 1px solid currentColor; }
+.sn-lib-sec span.sn-lib-ev-supported { color: #0a0c10; background: #9fd8b5; border-color: transparent; }
+.sn-lib-sec span.sn-lib-ev-inferred { color: #c3b8ff; }
+.sn-lib-sec span.sn-lib-ev-insufficient { color: #e9c08a; border-style: dashed; }
+.sn-lib-sec span.sn-lib-ev-conflicted { color: #e9a1a1; }
+.sn-lib-sec span.sn-lib-ev-unconfirmed { color: #e9a1a1; border-style: dashed; }
+.sn-lib-ev-why { margin: 4px 0 6px; font-size: 12px; color: var(--k2-ink-3); }
+.sn-lib-ev-why summary { cursor: pointer; }
+.sn-lib-ev-why p { margin: 4px 0; }
+.sn-lib-essence .sn-lib-ev-why ul, .sn-lib-essence .sn-lib-ev-sides { margin: 2px 0 4px; padding-left: 16px; }
+.sn-lib-essence q { margin: 0 4px; color: var(--k2-ink-2); }
+.sn-lib-essence em { font-style: normal; color: #e9c08a; }

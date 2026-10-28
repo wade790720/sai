@@ -145,6 +145,42 @@ export function importedDay(iso: string | null): string {
   return /^\d{4}-\d{2}-\d{2}$/.test(day) ? day : ''
 }
 
+/** LIBRARY-EVIDENCE-001. What a local quote check found; never "verified true". */
+export type EvidenceLabel = 'SUPPORTED' | 'INFERRED' | 'INSUFFICIENT'
+
+export interface EvidenceCheck {
+  source_id: string
+  quote: string | null
+  ok: boolean
+  reason: string | null
+}
+
+export interface SentenceEvidence {
+  label: EvidenceLabel
+  kind: 'stated' | 'inferred'
+  basis: string
+  checks: EvidenceCheck[]
+}
+
+export interface EssenceConflict {
+  about: string
+  status: 'CONFLICTED' | 'UNCONFIRMED'
+  basis: string
+  sides: (EvidenceCheck & { position: string })[]
+}
+
+/** The check's English reason as a translation key under library.evidence.reason. */
+export function reasonKey(reason: string | null): string {
+  const text = (reason ?? '').toLowerCase()
+  if (!text) return 'other'
+  if (text.includes('no supporting quote given')) return 'noQuote'
+  if (text.includes('no usable supporting quote')) return 'tooShort'
+  if (text.includes('is not in')) return 'notInSource'
+  if (text.includes('figures not in')) return 'figures'
+  if (text.includes('framed')) return 'framed'
+  return 'other'
+}
+
 export interface ShelfSpot {
   domain: string
   topic: string

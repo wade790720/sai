@@ -22,6 +22,7 @@ import {
 import {
   importedDay,
   proposalChanges,
+  reasonKey,
   sameTopicOthers,
   searchQuery,
   shelfDomains,
@@ -31,7 +32,9 @@ import {
   withCode,
   withoutDecided,
   type LibraryPage,
+  type EssenceConflict,
   type LibraryProposal,
+  type SentenceEvidence,
   type LibrarySource,
   type LibraryTree,
 } from './model'
@@ -75,6 +78,8 @@ export function LibraryView({ closeToken, onDrawer, onAsk }: {
     at?: string | null
     question?: string
     stale?: boolean
+    evidence?: SentenceEvidence[]
+    conflicts?: EssenceConflict[]
   } | null>(null)
   const [essenceError, setEssenceError] = useState(false)
   const [originalFailed, setOriginalFailed] = useState(false)
@@ -187,7 +192,8 @@ export function LibraryView({ closeToken, onDrawer, onAsk }: {
       .then((found) => {
         if (!live) return
         setEssence(found && found.logic?.length
-          ? { logic: found.logic, stances: found.stances ?? [], at: found.at, question: found.question, stale: found.stale }
+          ? { logic: found.logic, stances: found.stances ?? [], at: found.at, question: found.question, stale: found.stale,
+              evidence: found.evidence, conflicts: found.conflicts }
           : null)
       })
       .catch(() => { if (live) setEssence(null) })
@@ -204,7 +210,8 @@ export function LibraryView({ closeToken, onDrawer, onAsk }: {
         setEssenceError(true)
         return
       }
-      setEssence({ logic: result.logic, stances: result.stances, at: result.at, question: result.question, stale: false })
+      setEssence({ logic: result.logic, stances: result.stances, at: result.at, question: result.question, stale: false,
+        evidence: result.evidence, conflicts: result.conflicts })
     } catch {
       setEssenceError(true)
     }
@@ -427,16 +434,43 @@ export function LibraryView({ closeToken, onDrawer, onAsk }: {
             {essence.stale && <p className="sn-lib-err" data-testid="lib-essence-stale">{t('library.essenceStale')}</p>}
             <span>{t('library.logic')}</span>
             <ul>
-              {essence.logic.map((sentence) => (
+              {essence.logic.map((sentence, index) => {
+                const ev = essence.evidence?.[index]
+                return (
                 <li key={sentence.text}>
+                  {ev && (
+                    <span
+                      className={`sn-lib-ev sn-lib-ev-${ev.label.toLowerCase()}`}
+                      data-testid="lib-evidence"
+                      data-label={ev.label}
+                      title={t(`library.evidence.hint${ev.label}`)}
+                    >{t(`library.evidence.${ev.label}`)}</span>
+                  )}
                   {sentence.text}
                   {sentence.source_ids.map((id) => (
                     <button type="button" key={id} className="sn-lib-cite" onClick={() => setPageId(id)}>
                       {titleOf(id)}
                     </button>
                   ))}
+                  {ev && ev.checks.length > 0 && (
+                    <details className="sn-lib-ev-why">
+                      <summary>{t('library.evidence.why')}</summary>
+                      <p>{t(`library.evidence.hint${ev.label}`)}</p>
+                      <ul>
+                        {ev.checks.map((check) => (
+                          <li key={check.source_id}>
+                            {titleOf(check.source_id)}
+                            {check.quote && <q>{check.quote}</q>}
+                            {/* An inference needs no quote, so a missing one is not shown as a failure. */}
+                            {!check.ok && ev.label !== 'INFERRED' && <em>{t(`library.evidence.reason.${reasonKey(check.reason)}`)}</em>}
+                          </li>
+                        ))}
+                      </ul>
+                    </details>
+                  )}
                 </li>
-              ))}
+                )
+              })}
             </ul>
             <span>{t('library.stances')}</span>
             <ul>
@@ -447,6 +481,32 @@ export function LibraryView({ closeToken, onDrawer, onAsk }: {
                 </li>
               ))}
             </ul>
+            {essence.conflicts && essence.conflicts.length > 0 && (
+              <>
+                <span>{t('library.evidence.conflicts')}</span>
+                <ul>
+                  {essence.conflicts.map((conflict, index) => (
+                    <li key={`${conflict.about}:${index}`} data-testid="lib-conflict" data-status={conflict.status}>
+                      <span
+                        className={`sn-lib-ev sn-lib-ev-${conflict.status.toLowerCase()}`}
+                        title={t(`library.evidence.hint${conflict.status}`)}
+                      >{t(`library.evidence.${conflict.status}`)}</span>
+                      {conflict.about}
+                      <ul className="sn-lib-ev-sides">
+                        {conflict.sides.map((side) => (
+                          <li key={side.source_id}>
+                            <button type="button" className="sn-lib-cite" onClick={() => setPageId(side.source_id)}>{titleOf(side.source_id)}</button>
+                            {' '}{side.position}
+                            {side.quote && <q>{side.quote}</q>}
+                            {!side.ok && <em>{t(`library.evidence.reason.${reasonKey(side.reason)}`)}</em>}
+                          </li>
+                        ))}
+                      </ul>
+                    </li>
+                  ))}
+                </ul>
+              </>
+            )}
           </section>
         )}
         {essenceError && <p className="sn-lib-err">{t('library.essenceFailed')}</p>}

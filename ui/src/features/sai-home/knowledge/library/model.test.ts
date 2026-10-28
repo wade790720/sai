@@ -3,6 +3,7 @@ import {
   catalogLevels,
   importedDay,
   proposalChanges,
+  reasonKey,
   withCode,
   withoutDecided,
   type LibraryProposal,
@@ -108,5 +109,17 @@ describe('reorganize proposals (LIBRARY-REORG-001)', () => {
     expect(withCode('21.03', 'note')).toBe('21.03 · note')
     expect(withCode(null, '未分類')).toBe('未分類')
     expect(withCode(undefined, 'x')).toBe('x')
+  })
+})
+
+describe('evidence reasons (LIBRARY-EVIDENCE-001)', () => {
+  it('maps every grounding reason to a translated key', () => {
+    expect(reasonKey('no supporting quote given')).toBe('noQuote')
+    expect(reasonKey('no usable supporting quote')).toBe('tooShort')
+    expect(reasonKey('the quote is not in source.a')).toBe('notInSource')
+    expect(reasonKey('figures not in the quote: 9')).toBe('figures')
+    expect(reasonKey('the quote is framed in the source as a claim, myth, question or condition')).toBe('framed')
+    expect(reasonKey('names no acquired source (x)')).toBe('other')
+    expect(reasonKey(null)).toBe('other')
   })
 })
