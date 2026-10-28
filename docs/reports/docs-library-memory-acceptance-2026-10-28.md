@@ -151,3 +151,7 @@ docs validation、targeted Vitest 2 files／9 tests、tsc、vite build、正文�
 前圖合併證據與推論、缺少獨立預測層，未忠實表達原意。已回讀原「AI理解個人理論」原文，還原長期對話與真實回饋 → Evidence Layer → Inference Layer → Prediction Layer → Validation Layer；驗證持續回饋到證據與推論層。移除自行新增的記憶底部雙欄，保留每項人格／價值觀推論需獨立證據鏈的重點。中英文同步，圖書館呈現未改。
 
 6個結構契約測試、tsc、vite build、docs validation與4組中英文手機／桌面隔離UI均通過，已目視比對新圖與Owner參考圖。此次未重跑後端全套pytest。最新ui-smoke.json為此次4組記憶結果，非前輪12組紀錄。
+
+## 記憶圖文分離與對齊
+
+記憶圖排版修正：證據鏈原則與概念模型說明移至雙語 Markdown 正文，圖內只保留輸入／四層卡片、箭頭及回饋路徑。回饋文字改用獨立 div/span 置中，避免正文段落樣式影響。6個契約測試、tsc、vite build、docs validation、4組隔離UI均通過；實測置中誤差小於0.01px，圖內無正文註記。圖書館未改；未重跑後端全套。

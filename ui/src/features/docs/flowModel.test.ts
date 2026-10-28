@@ -13,7 +13,7 @@ describe('focused Docs contracts', () => {
   it(`${kind} has accessible structure and limits in ${english ? 'en' : 'zh-TW'}`, () => {
    const html = renderToStaticMarkup(createElement(SaiFlow, {kind, english}))
    expect(html).toContain('aria-labelledby='); expect(html.match(/<li>/g)).toHaveLength(kind === 'library' ? 4 : 5)
-   expect(html).toContain(english ? 'Conceptual model' : '概念模型')
+   if (kind === 'library') expect(html).toContain(english ? 'Conceptual model' : '概念模型')
    if (kind === 'library') expect(html).toContain('02 Understand + 03 Classify + 04 Connect')
    if (kind === 'library') expect(html).toContain('Govern')
    else {
@@ -22,6 +22,8 @@ describe('focused Docs contracts', () => {
     expect(layers.map(layer => html.indexOf(layer))).toEqual(layers.map(layer => html.indexOf(layer)).sort((a,b) => a-b))
     expect(html).toContain(english ? 'Continuous feedback to the Evidence and Inference layers' : '持續回饋到證據與推論層')
     expect(html).not.toContain('sai-flow__continuing')
+    expect(html).not.toContain('sai-flow__principle')
+    expect(html).not.toContain('sai-flow__note')
    }
   })
  }

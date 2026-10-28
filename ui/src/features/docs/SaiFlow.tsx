@@ -31,8 +31,7 @@ export function SaiFlow({ kind, english }: { kind: FlowKind; english: boolean })
         {library && <Icon size={21} strokeWidth={1.6} aria-hidden="true" />}<strong>{title}</strong><span>{detail}</span>
       </div>
     </li>)}</ol>
-    {library ? <div className="sai-flow__continuing">{abilities.map(({icon: Icon,title,detail}) => <div key={title}><Icon size={20} strokeWidth={1.6} aria-hidden="true" /><strong>{title}</strong><span>{detail}</span></div>)}</div> : <p className="sai-flow__feedback"><RefreshCw size={16} aria-hidden="true" />{pick('持續回饋到證據與推論層', 'Continuous feedback to the Evidence and Inference layers')}</p>}
-    {!library && <p className="sai-flow__principle">{pick('每一項人格或價值觀推論，都不應該只有一句摘要，而要有自己的證據鏈。', 'Every personality or value inference needs its own evidence chain, not just a summary.')}</p>}
-    <p className="sai-flow__note">{library ? pick('概念模型・治理橫跨各階段，底部能力持續作用；不表示完整自動化已完成。', 'Conceptual model · governance spans stages and the abilities below continue throughout; complete automation is not implied.') : pick('概念模型・長期互動轉換成可驗證的個人模型；不表示所有層次已完整實作。', 'Conceptual model · turn long-term interaction into a testable personal model; not every layer is fully implemented.')}</p>
+    {library ? <div className="sai-flow__continuing">{abilities.map(({icon: Icon,title,detail}) => <div key={title}><Icon size={20} strokeWidth={1.6} aria-hidden="true" /><strong>{title}</strong><span>{detail}</span></div>)}</div> : <div className="sai-flow__feedback"><RefreshCw size={16} aria-hidden="true" /><span>{pick('持續回饋到證據與推論層', 'Continuous feedback to the Evidence and Inference layers')}</span></div>}
+    {library && <p className="sai-flow__note">{pick('概念模型・治理橫跨各階段，底部能力持續作用；不表示完整自動化已完成。', 'Conceptual model · governance spans stages and the abilities below continue throughout; complete automation is not implied.')}</p>}
   </figure>
 }

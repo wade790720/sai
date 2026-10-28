@@ -29,6 +29,10 @@ These perspectives complement each other. One answer does not establish a value,
 memory
 ```
 
+**Every personality or value inference needs its own evidence chain, not just a summary.**
+
+This structure describes the goal of turning long-term interaction into a testable personal model; not every layer is fully implemented.
+
 Long-term conversation and real feedback enter the Evidence Layer with their sources and context. The Inference Layer forms hypotheses about values, mental models and contextual responses. The Prediction Layer proposes choices in new situations and their reasons. The Validation Layer tests them against explicit confirmation, actual behaviour and counterexamples, then updates the model.
 
 Validation feeds back continuously to the Evidence and Inference layers, keeping understanding traceable and responsive to new evidence. Confirmation is not permanent truth, and silence is not confirmation.
