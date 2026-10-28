@@ -52,6 +52,37 @@ def scripted_reorg(prompt: str) -> str:
     return json.dumps({"proposals": proposals}, ensure_ascii=False)
 
 
+def scripted_essence(prompt: str) -> str:
+    """MOCK: one sentence per evidence label, so every label shows in the sandbox.
+
+    Row 1 quotes its own opening words (SUPPORTED), row 2 is an interpretation (INFERRED),
+    the last sentence quotes words that are not in the source (INSUFFICIENT), and the first
+    two rows are declared in conflict with real quotes (CONFLICTED).
+    """
+    import json
+
+    rows = [json.loads(r) for r in _CATALOGUE_ROW.findall(prompt.split("CATALOGUE:", 1)[-1])]
+    rows = [r for r in rows if len((r.get("text") or "").strip()) >= 8]
+    if not rows:
+        return json.dumps({"logic": [], "stances": []})
+
+    def head(row: dict) -> str:
+        return " ".join(row["text"].split())[:24].strip()
+
+    first = rows[0]
+    logic = [{"text": f"MOCK：{head(first)}", "source_ids": [first["id"]], "kind": "stated",
+              "support": [{"source_id": first["id"], "quote": head(first)}]},
+             {"text": "MOCK 示範：這是 Sai 的推論，不是來源原文。", "source_ids": [rows[-1]["id"]], "kind": "inferred"},
+             {"text": "MOCK 示範：這句的引文不在來源裡。", "source_ids": [first["id"]], "kind": "stated",
+              "support": [{"source_id": first["id"], "quote": "這段文字不在任何來源裡"}]}]
+    conflicts = []
+    if len(rows) > 1:
+        conflicts = [{"about": "MOCK 示範", "sides": [
+            {"source_id": r["id"], "position": f"MOCK：{head(r)}", "quote": head(r)} for r in rows[:2]]}]
+    stances = [{"source_id": r["id"], "position": "MOCK 示範立場。"} for r in rows[:2]]
+    return json.dumps({"logic": logic, "stances": stances, "conflicts": conflicts}, ensure_ascii=False)
+
+
 class DemoProvider(MockProvider):
     """Same slot and contract as MockProvider; deterministic scripted text."""
 
@@ -65,6 +96,9 @@ class DemoProvider(MockProvider):
                                  mock=True, status="ok", metadata={"sandbox_demo": True, "scripted_narrative": True})
         from sai.knowledge.library_reorg import REORG_PROMPT_HEAD
 
+        if prompt.startswith("QUESTION:\n") and "\n\nCATALOGUE:\n" in prompt:
+            return ModelResponse(text=scripted_essence(prompt), provider=self.name, model="sandbox-demo-v1",
+                                 mock=True, status="ok", metadata={"sandbox_demo": True, "scripted_essence": True})
         if prompt.startswith(REORG_PROMPT_HEAD):
             return ModelResponse(text=scripted_reorg(prompt), provider=self.name, model="sandbox-demo-v1",
                                  mock=True, status="ok", metadata={"sandbox_demo": True, "scripted_reorg": True})
