@@ -106,6 +106,8 @@ class Codes:
         return None
 
     def topic(self, domain: str, name: str) -> Optional[int]:
+        if not name:  # a source directly under the domain is numbered on the domain: 10.01
+            return self.domain(domain)
         for row in self._rows():
             if row["kind"] == "topic" and row.get("parent") == domain and row.get("name") == name:
                 return int(row["code"])
@@ -136,7 +138,7 @@ class Codes:
                 d_code = free[0]
                 self._append({"kind": "domain", "name": domain, "parent": None, "code": d_code})
             t_code = self.topic(domain, topic)
-            if t_code is None:
+            if t_code is None and topic:
                 used = {int(r["code"]) for r in self._rows() if r["kind"] == "topic" and r.get("parent") == domain}
                 free = [d_code + n for n in range(1, MAX_TOPICS + 1) if d_code + n not in used]
                 if not free:

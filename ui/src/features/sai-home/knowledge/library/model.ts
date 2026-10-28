@@ -115,14 +115,14 @@ export function shelfTopics(tree: LibraryTree, domain: string): string[] {
   return found ? found.topics.map((topic) => topic.topic) : []
 }
 
-/** A move needs both labels, and it has to be a different shelf. */
+/** A move needs a domain; an empty topic means directly under the domain (Owner 2026-10-28). It has to be a different shelf. */
 export function shelfMove(
   current: { domain: string | null; topic: string | null },
   next: { domain: string; topic: string },
 ): ShelfChoice | null {
   const domain = next.domain.trim()
   const topic = next.topic.trim()
-  if (!domain || !topic) return null
+  if (!domain) return null
   if (domain === (current.domain ?? '') && topic === (current.topic ?? '')) return null
   return { domain, topic }
 }

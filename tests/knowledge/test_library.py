@@ -372,7 +372,7 @@ def test_http_routes_promote_and_foreign_id(monkeypatch, tmp_path: Path):
         assert reasons == ["intake", "promote"]
 
         status, missing = _post(f"{base}/v1/library/sources/{source_id}/shelf", {"domain": "", "topic": "架"})
-        assert status == 400 and missing["error"] == "domain_and_topic_required"
+        assert status == 400 and missing["error"] == "domain_required"
         status, moved = _post(f"{base}/v1/library/sources/{source_id}/shelf", {"domain": "主人", "topic": "架"})
         assert status == 200 and moved["shelf"]["by"] == "owner"
         before = [row for row in _rows(core.library) if row["source_id"] == source_id]

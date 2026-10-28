@@ -212,7 +212,7 @@ export function LibraryView({ closeToken, onDrawer, onAsk }: {
   const chooseDomain = (name: string) => {
     setMoveDomain(name)
     const topics = tree ? shelfTopics(tree, name) : []
-    setMoveTopic((prev) => (topics.includes(prev) ? prev : topics[0] ?? ''))
+    setMoveTopic((prev) => (prev === '' || topics.includes(prev) ? prev : topics[0] ?? ''))
   }
 
   // PDF, images and text open in a new tab; HTML and other types download, so no script in them runs here.
@@ -813,7 +813,7 @@ export function LibraryView({ closeToken, onDrawer, onAsk }: {
                     testId="lib-move-topic"
                     label={t('library.topic')}
                     value={moveTopic}
-                    options={topicOptions.map((name) => ({ value: name, label: name }))}
+                    options={[{ value: '', label: t('library.noTopic') }, ...topicOptions.map((name) => ({ value: name, label: name }))]}
                     onChange={setMoveTopic}
                   />
                 </div>

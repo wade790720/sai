@@ -918,8 +918,8 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
             body = data or {}
             domain = str(body.get("domain") or "").strip()
             topic = str(body.get("topic") or "").strip()
-            if not domain or not topic:
-                self._json(400, {"ok": False, "error": "domain_and_topic_required"})
+            if not domain:  # an empty topic means directly under the domain
+                self._json(400, {"ok": False, "error": "domain_required"})
                 return
             row = library.reshelve(source_id, domain=domain, topic=topic)
             if row is None:

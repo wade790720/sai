@@ -414,6 +414,7 @@
     "renameLabel": "新的名稱",
     "renameSave": "儲存",
     "renameCancel": "取消",
-    "renameFailed": "名稱沒有改成。名稱不能空白，最多 80 字。"
+    "renameFailed": "名稱沒有改成。名稱不能空白，最多 80 字。",
+    "noTopic": "（直接放在這個領域）"
   }
 }

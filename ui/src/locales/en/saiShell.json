@@ -414,6 +414,7 @@
     "renameLabel": "New name",
     "renameSave": "Save",
     "renameCancel": "Cancel",
-    "renameFailed": "The name did not change. It cannot be empty and has at most 80 characters."
+    "renameFailed": "The name did not change. It cannot be empty and has at most 80 characters.",
+    "noTopic": "(directly in this domain)"
   }
 }

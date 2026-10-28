@@ -566,6 +566,25 @@ def test_an_owner_move_gets_a_number_at_once(tmp_path):
     assert [d["code"] for d in library.tree()["domains"] if d["domain"] == "自媒體經營"] == [10]
 
 
+def test_an_owner_move_to_a_domain_without_a_topic(tmp_path):
+    """Owner 2026-10-28: a source can sit directly under a domain; it is numbered on the domain."""
+    library, _s, ids, _v = _setup(tmp_path, FILES)
+    a, b = ids["note.html"], ids["n2.html"]
+    library.reshelve(a, domain="自媒體經營", topic="腳本拆解")
+    library.reshelve(b, domain="自媒體經營", topic="")
+    page = library.page(b)
+    assert page["code"] == "10.01" and page["domain"] == "自媒體經營" and not page["topic"]
+    node = next(d for d in library.tree()["domains"] if d["domain"] == "自媒體經營")
+    assert node["direct"] == 1 and node["count"] == 2
+    assert [t["topic"] for t in node["topics"]] == ["腳本拆解"]
+    listed = [row["id"] for row in library.list_sources(domain="自媒體經營")]
+    assert set(listed) == {a, b}
+    library.reshelve(b, domain="自媒體經營", topic="腳本拆解")
+    assert library.page(b)["code"] == "11.02"
+    with pytest.raises(ValueError):
+        library.reshelve(b, domain=" ", topic="x")
+
+
 def test_owner_rename_keeps_the_shelf_and_the_original(tmp_path):
     library, _s, ids, _v = _setup(tmp_path, FILES)
     a = ids["note.html"]

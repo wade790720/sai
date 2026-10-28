@@ -70,6 +70,8 @@ describe('library catalog', () => {
     expect(shelfMove(here, { domain: UNCLASSIFIED, topic: 'Books' })).toEqual({ domain: UNCLASSIFIED, topic: 'Books' })
     expect(shelfMove(here, { domain: '  ', topic: 'Books' })).toBeNull()
     expect(shelfMove(here, { domain: UNCLASSIFIED, topic: 'Course' })).toBeNull()
+    expect(shelfMove(here, { domain: 'Media', topic: '' })).toEqual({ domain: 'Media', topic: '' })
+    expect(shelfMove({ domain: 'Media', topic: null }, { domain: 'Media', topic: '' })).toBeNull()
   })
 
   it('lists the other sources on the same topic', () => {

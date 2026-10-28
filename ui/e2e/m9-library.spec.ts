@@ -62,6 +62,16 @@ test('a dropped folder shows two catalog levels, and a move survives reload', as
   await page.getByTestId('k-pane-library').click()
   await page.locator(`[data-testid="lib-topic"][data-topic="${BOOKS}"]`).click()
   await expect(page.locator(`[data-testid="lib-source"][data-title=${JSON.stringify(title)}]`)).toHaveAttribute('data-topic', BOOKS)
+
+  // Owner 2026-10-28: a source can also sit directly under the domain, without a topic.
+  await page.locator(`[data-testid="lib-source"][data-title=${JSON.stringify(title)}]`).click()
+  await page.getByTestId('lib-move-topic').click()
+  await page.getByRole('option', { name: '(directly in this domain)', exact: true }).click()
+  await page.getByTestId('lib-move').click()
+  await page.goto('/next?view=knowledge')
+  await page.getByTestId('k-pane-library').click()
+  await page.locator('[data-testid="lib-domain"][data-domain="未分類"]').click()
+  await expect(page.locator(`[data-testid="lib-source"][data-title=${JSON.stringify(title)}]`)).toHaveAttribute('data-topic', '')
 })
 
 // LIBRARY-REORG-001: organize -> accept all -> reload: shelf, name and code stay, and the code finds it.

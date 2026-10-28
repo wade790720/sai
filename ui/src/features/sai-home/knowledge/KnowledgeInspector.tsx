@@ -124,8 +124,9 @@ export function KnowledgeInspector({ id, ix, here, t, onClose, onReveal, onOpen,
     const ref = id.slice(4)
     kind = t('kinds.source'); title = ref; color = COLORS.source; origin = t('insp.fromSource')
     body.push(<p key="cred" className="i-hint">{t('insp.noCredibility')}</p>)
+    title = sourceTitle(ix, ref)
     for (const e of ix.evidence.values()) if (e.sources.some((s) => s.id === ref)) related.push({ id: e.id, label: e.summary, note: t('kinds.evidence'), color: COLORS.evidence })
-    for (const c of ix.claim.values()) if (c.sources.some((s) => s.id === ref)) { title = c.sources.find((s) => s.id === ref)!.label; related.push({ id: c.id, label: c.statement, note: t('kinds.claim'), color: COLORS.claim }) }
+    for (const c of ix.claim.values()) if (c.sources.some((s) => s.id === ref)) related.push({ id: c.id, label: c.statement, note: t('kinds.claim'), color: COLORS.claim })
   } else if (id.startsWith('more:') || id.startsWith('direct:')) {
     // A "+N" node at L2: the whole list lives here.
     const cid = here.slice('concept:'.length)
@@ -183,6 +184,15 @@ export function KnowledgeInspector({ id, ix, here, t, onClose, onReveal, onOpen,
 
 /** Explicit merge. The list is the suggestion; nothing merges until a person picks one.
  *  The label is "merge into", so the picked concept is kept and this one is dropped. */
+/** Owner 2026-10-28: a source card shows the library name, whether evidence or a claim cites it. */
+export function sourceTitle(ix: Pick<KnowledgeIndex, 'evidence' | 'claim'>, ref: string): string {
+  for (const item of [...ix.evidence.values(), ...ix.claim.values()]) {
+    const found = item.sources.find((s) => s.id === ref)
+    if (found && found.label !== ref) return found.label
+  }
+  return ref
+}
+
 export async function commitMerge(
   current: string,
   chosen: string,

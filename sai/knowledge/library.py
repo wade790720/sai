@@ -240,12 +240,15 @@ class Library:
             return current
         return self._append(record.id, domain=label_domain, topic=label_topic, by="sai", reason=reason)
 
-    def reshelve(self, source_id: str, *, domain: str, topic: str) -> Optional[dict[str, Any]]:
-        """Owner move. Unknown here, including another Workspace's id, is None."""
+    def reshelve(self, source_id: str, *, domain: str, topic: str = "") -> Optional[dict[str, Any]]:
+        """Owner move. Unknown here, including another Workspace's id, is None.
+
+        An empty topic puts the source directly under the domain (Owner 2026-10-28).
+        """
         label_domain = _one_label(domain)
         label_topic = _one_label(topic)
-        if not label_domain or not label_topic:
-            raise ValueError("domain_and_topic_required")
+        if not label_domain:
+            raise ValueError("domain_required")
         with self._lock:
             if not self._visible(source_id):
                 return None
@@ -334,13 +337,18 @@ class Library:
             key = (str(row["domain"]), str(row["topic"]))
             groups[key] = groups.get(key, 0) + 1
         by_domain: dict[str, list[dict[str, Any]]] = {}
+        direct: dict[str, int] = {}
         for (domain, topic), count in groups.items():
-            by_domain.setdefault(domain, []).append({"topic": topic, "count": count, "code": codes.topic(domain, topic)})
+            by_domain.setdefault(domain, [])
+            if not topic:  # directly under the domain, not a topic of its own
+                direct[domain] = count
+                continue
+            by_domain[domain].append({"topic": topic, "count": count, "code": codes.topic(domain, topic)})
         domains = []
         for domain in sorted(by_domain, key=lambda name: (name == UNCLASSIFIED, codes.domain(name) or 999, name)):
             topics = sorted(by_domain[domain], key=lambda item: (item["code"] or 999, item["topic"]))
-            domains.append({"domain": domain, "code": codes.domain(domain),
-                            "count": sum(item["count"] for item in topics), "topics": topics})
+            domains.append({"domain": domain, "code": codes.domain(domain), "direct": direct.get(domain, 0),
+                            "count": sum(item["count"] for item in topics) + direct.get(domain, 0), "topics": topics})
         return {"domains": domains}
 
     def list_sources(self, *, domain: str = "", topic: str = "", q: str = "") -> list[dict[str, Any]]:
