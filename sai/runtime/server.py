@@ -893,7 +893,7 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
         if method == "GET" and path == "/v1/library":
             self._json(200, {"ok": True, **library.tree()})
             return
-        if path.startswith("/v1/library/reorganize") or path.startswith("/v1/library/proposals"):
+        if path.startswith(("/v1/library/reorganize", "/v1/library/proposals", "/v1/library/grants", "/v1/library/jobs")):
             self._library_reorg_route(core, method, path, data or {})
             return
         qs = parse_qs(urlparse(self.path).query)
@@ -980,6 +980,67 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
             return
         self._json(404, {"ok": False, "error": "not_found"})
 
+    def _library_jobs_route(self, core: Any, method: str, path: str, data: dict[str, Any]) -> None:
+        """LIBRARY-JOBS-001. Only these Owner routes create or revoke a grant. ReorgError goes to the caller."""
+        jobs = core.library_jobs
+        parts = path.strip("/").split("/")  # v1 library (grants|jobs) [id] [action]
+        kind, ident, action = parts[2], (parts[3] if len(parts) > 3 else ""), (parts[4] if len(parts) > 4 else "")
+        if len(parts) > 5:
+            self._json(404, {"ok": False, "error": "not_found"})
+            return
+
+        def public(job: dict[str, Any]) -> dict[str, Any]:
+            # The model's raw answer stays on disk; the screen needs state, phases and reasons.
+            return {k: v for k, v in job.items() if k != "checkpoint"}
+
+        if kind == "grants":
+            if method == "POST" and not ident:
+                def number(key: str, cast: Any) -> Any:
+                    value = data.get(key)
+                    return None if value is None else cast(value)
+
+                try:
+                    options = {k: v for k, v in {
+                        "max_calls": number("max_calls", int), "max_tokens": number("max_tokens", int),
+                        "ttl_hours": number("ttl_hours", float), "max_cost_usd": number("max_cost_usd", float),
+                        "price_per_mtok_usd": number("price_per_mtok_usd", float),
+                    }.items() if v is not None}
+                except (TypeError, ValueError):
+                    self._json(400, {"ok": False, "error": "bad_number"})
+                    return
+                self._json(201, {"ok": True, "grant": jobs.grant(consent=data.get("consent"), **options)})
+            elif method == "POST" and ident and action == "revoke":
+                self._json(200, {"ok": True, "grant": jobs.revoke(ident)})
+            elif method == "GET" and ident and not action:
+                grant = jobs.get_grant(ident)
+                self._json(200 if grant else 404, {"ok": bool(grant), "grant": grant} if grant else
+                           {"ok": False, "error": "not_found"})
+            else:
+                self._json(404, {"ok": False, "error": "not_found"})
+            return
+        if method == "POST" and not ident:
+            job = jobs.create(str(data.get("grant_id") or ""))
+            jobs.start()
+            self._json(201, {"ok": True, "job": public(job)})
+        elif method == "GET" and not ident:
+            jobs.start()  # resumes PENDING jobs, for example after a restart
+            self._json(200, {"ok": True, "jobs": [public(j) for j in jobs.list()]})
+        elif method == "GET" and ident and not action:
+            job = jobs.get(ident)
+            if job is None:
+                self._json(404, {"ok": False, "error": "not_found"})
+            else:
+                self._json(200, {"ok": True, "job": public(job)})
+        elif method == "POST" and ident and action == "cancel":
+            self._json(200, {"ok": True, "job": public(jobs.cancel(ident))})
+        elif method == "POST" and ident and action == "retry":
+            grant_id = data.get("grant_id")
+            job = jobs.retry(ident, grant_id=str(grant_id) if grant_id else None)
+            jobs.start()
+            self._json(200, {"ok": True, "job": public(job)})
+        else:
+            self._json(404, {"ok": False, "error": "not_found"})
+
     def _library_reorg_route(self, core: Any, method: str, path: str, data: dict[str, Any]) -> None:
         """LIBRARY-REORG-001. Sai proposes; only these Owner calls change a shelf."""
         from sai.knowledge.library_reorg import ReorgError
@@ -996,6 +1057,8 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
                 # ADR-081: the consent names purpose, provider and source set, from the preview the Owner saw.
                 result = reorg.reorganize(consent=data.get("consent"))
                 self._json(409 if result.get("error") == "consent_mismatch" else 200, result)
+            elif path.startswith("/v1/library/grants") or path.startswith("/v1/library/jobs"):
+                self._library_jobs_route(core, method, path, data)
             elif method == "GET" and path == "/v1/library/proposals":
                 rows = reorg.pending()
                 self._json(200, {"ok": True, "count": len(rows), "proposals": rows})

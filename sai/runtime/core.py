@@ -453,6 +453,17 @@ class SaiCore:
 
         # LIBRARY-REORG-001: proposals only; the Owner accepts.
         self.library_reorg = LibraryReorg(self.library, router=getattr(self, "router", None))
+        from sai.knowledge.library_jobs import LibraryJobs
+
+        # LIBRARY-JOBS-001: jobs under an Owner grant. Recovery only reads and marks rows;
+        # the worker starts from a library route, never here.
+        self.library_jobs = LibraryJobs(self.library_reorg)
+        try:
+            self.library_jobs.recover()
+        except Exception:  # noqa: BLE001 — a damaged jobs file must not stop the runtime
+            import logging
+
+            logging.getLogger(__name__).exception("library job recovery failed")
         # The thread the in-memory ConversationSession currently mirrors.
         self.active_thread_id: Optional[str] = None
         # AUDIT-CORR-001 F01: model context is owned by a thread, not by

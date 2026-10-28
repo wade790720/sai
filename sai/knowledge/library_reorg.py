@@ -229,21 +229,7 @@ class LibraryReorg:
             return {"ok": False, "error": "no_model", "proposals": []}
         if consent.get("provider") != provider or consent.get("scope") != self.scope([r["id"] for r in rows]):
             return {"ok": False, "error": "consent_mismatch", "proposals": []}
-        from sai.models.schema import Capability, ModelRequest
-
-        tree = [
-            {"domain": d["domain"], "topics": [t["topic"] for t in d["topics"]]}
-            for d in self.library.tree()["domains"]
-        ]
-        lines = "\n".join(json.dumps(row, ensure_ascii=False) for row in rows)
-        request = ModelRequest(
-            prompt=f"{REORG_PROMPT_HEAD}{json.dumps(tree, ensure_ascii=False)}\n\nCATALOGUE:\n{lines}",
-            system=REORG_SYSTEM,
-            capability=Capability.FAST.value,
-            temperature=0,
-            max_tokens=4000,
-            metadata={"purpose": PURPOSE},
-        )
+        request = self.build_request(rows)
         try:
             response = self.router.generate_request(
                 request, task_type=PURPOSE, provider=provider, allow_fallback=False,
@@ -261,8 +247,28 @@ class LibraryReorg:
         return self._write(parsed, rows, model=str(getattr(response, "model", "") or ""),
                            provider=provider, scope=consent["scope"])
 
+    def build_request(self, rows: list[dict[str, Any]]) -> Any:
+        """The one organize request for these catalogue rows (used by the call and by LibraryJobs)."""
+        from sai.models.schema import Capability, ModelRequest
+
+        tree = [
+            {"domain": d["domain"], "topics": [t["topic"] for t in d["topics"]]}
+            for d in self.library.tree()["domains"]
+        ]
+        lines = "\n".join(json.dumps(row, ensure_ascii=False) for row in rows)
+        return ModelRequest(
+            prompt=f"{REORG_PROMPT_HEAD}{json.dumps(tree, ensure_ascii=False)}\n\nCATALOGUE:\n{lines}",
+            system=REORG_SYSTEM,
+            capability=Capability.FAST.value,
+            temperature=0,
+            max_tokens=4000,
+            metadata={"purpose": PURPOSE},
+        )
+
     def _write(self, parsed: list[Any], rows: list[dict[str, Any]], *, model: str,
-               provider: str = "", scope: str = "") -> dict[str, Any]:
+               provider: str = "", scope: str = "", job_id: Optional[str] = None) -> dict[str, Any]:
+        """Write PENDING proposals. With a job_id the ids are fixed per (job, source), so a rerun
+        of the same job finds what it already wrote and adds nothing (LIBRARY-JOBS-001)."""
         by_id = {row["id"]: row for row in rows}
         counts = {"catalogue": len(rows), "unknown_id": 0, "too_long": 0, "unchanged": 0,
                   "over_limit": 0, "rejected_before": 0, "repeat": 0}
@@ -273,7 +279,8 @@ class LibraryReorg:
         written: list[dict[str, Any]] = []
         seen: set[str] = set()
         with self._lock:
-            old_pending = {r["source_id"]: r for r in self.pending()}
+            existing = self._current() if job_id else {}
+            old_pending = {r["source_id"]: r for r in self.pending() if not (job_id and r.get("job_id") == job_id)}
             for item in parsed:
                 if not isinstance(item, dict):
                     counts["unknown_id"] += 1
@@ -309,11 +316,18 @@ class LibraryReorg:
                 if new_domain:
                     domains.add(domain)
                 topics.setdefault(domain, set()).add(topic)
+                pid = (f"prop_{hashlib.sha256(f'{job_id}:{sid}'.encode('utf-8')).hexdigest()[:12]}"
+                       if job_id else f"prop_{uuid4().hex[:12]}")
+                if job_id and pid in existing:
+                    counts["already_written"] = counts.get("already_written", 0) + 1
+                    written.append(existing[pid])
+                    continue
                 if sid in old_pending:
                     self._append({**old_pending[sid], "status": SUPERSEDED, "at": _now()})
                 shelf = self.library._current(sid) or {}
                 proposal = {
-                    "id": f"prop_{uuid4().hex[:12]}",
+                    "id": pid,
+                    **({"job_id": job_id} if job_id else {}),
                     "source_id": sid,
                     "from": {"domain": row["domain"], "topic": row["topic"], "title": row["title"]},
                     "to": target,

@@ -1,0 +1,438 @@
+"""LIBRARY-JOBS-001 (WS-B). Durable Library jobs that run under an Owner grant.
+
+Two append-only files sit next to shelves.jsonl; the latest row per id wins:
+
+- grants.jsonl: what one job may send, to whom, and for how long.
+- jobs.jsonl: each job's state, phases, checkpoints and provider call.
+
+The pattern is the one CognitionJob uses (checkpoint each phase on the job
+before the next starts, recover from the last checkpoint), in its own store:
+CognitionJob keeps its contract.
+
+Rules that make a job safe to leave running:
+
+- A grant names purpose, Workspace, the exact source versions, the scope hash,
+  provider, model, egress host, call and token budget, an optional money
+  budget, expiry (at most 24 hours) and the Owner record. Only an Owner route
+  creates one. Document text, a model reply or an API key never does.
+- Every budget and grant check runs before the provider call. The grant's use
+  is written before the request is sent.
+- A request that was sent and has no recorded answer is ambiguous after a
+  restart. It is never sent again automatically; only an Owner retry does that,
+  and a retry uses another call from the grant.
+- A revoked or expired grant stops the job before any later provider call.
+- Cancel is checked before each phase and before the call; an answer that
+  arrives after a cancel is thrown away.
+"""
+
+from __future__ import annotations
+
+import json
+import threading
+from datetime import datetime, timedelta, timezone
+from typing import Any, Optional
+from urllib.parse import urlparse
+from uuid import uuid4
+
+from sai.jsonl_store import append_jsonl_line, read_jsonl_safe
+from sai.knowledge.library_reorg import PIPELINE_VERSION, PURPOSE, ReorgError, parse
+
+PENDING, RUNNING, WAITING_APPROVAL = "PENDING", "RUNNING", "WAITING_APPROVAL"
+SUCCEEDED, PARTIAL, FAILED, CANCELLED = "SUCCEEDED", "PARTIAL", "FAILED", "CANCELLED"
+TERMINAL = frozenset({SUCCEEDED, FAILED, CANCELLED})
+PHASES = ("catalogue", "provider_call", "write_proposals")
+NOT_SENT, SENT, ANSWERED, AMBIGUOUS = "not_sent", "sent", "answered", "ambiguous"
+
+MAX_TTL_HOURS = 24
+MAX_CALLS = 3
+DEFAULT_MAX_TOKENS = 30_000
+LOCAL_RETRIES = 3
+
+
+def _now() -> datetime:
+    return datetime.now(timezone.utc)
+
+
+def _iso(when: Optional[datetime] = None) -> str:
+    return (when or _now()).isoformat()
+
+
+def egress_host(router: Any, provider: str) -> str:
+    """The host a provider's requests go to. A local provider sends nothing out."""
+    if provider == "mock":
+        return "local"
+    p = (getattr(router, "providers", None) or {}).get(provider)
+    base = getattr(p, "base_url", None)
+    if not base and provider == "anthropic":
+        from sai.models.providers.anthropic import ANTHROPIC_API_URL
+
+        base = ANTHROPIC_API_URL
+    return (urlparse(str(base)).hostname or "unknown") if base else "unknown"
+
+
+def estimate_tokens(request: Any) -> int:
+    """An upper bound: one token per character in, plus the whole answer allowance."""
+    return len(request.system or "") + len(request.prompt or "") + int(request.max_tokens or 0)
+
+
+class LibraryJobs:
+    """Grants and jobs of one Workspace's library."""
+
+    def __init__(self, reorg: Any) -> None:
+        self.reorg = reorg
+        self.library = reorg.library
+        base = self.library.file.parent
+        self.grants_file = base / "grants.jsonl"
+        self.jobs_file = base / "jobs.jsonl"
+        self._lock = threading.RLock()
+        self._thread: Optional[threading.Thread] = None
+        self._wake = threading.Event()
+
+    # -- rows ----------------------------------------------------------------------
+
+    @staticmethod
+    def _latest(path: Any) -> dict[str, dict[str, Any]]:
+        rows, _stats = read_jsonl_safe(path)
+        latest: dict[str, dict[str, Any]] = {}
+        for row in rows:
+            if isinstance(row, dict) and row.get("id"):
+                latest[str(row["id"])] = row
+        return latest
+
+    def _append(self, path: Any, row: dict[str, Any]) -> dict[str, Any]:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        append_jsonl_line(path, json.dumps(row, ensure_ascii=False))
+        return row
+
+    def _mine(self, row: Optional[dict[str, Any]]) -> Optional[dict[str, Any]]:
+        return row if row and row.get("workspace_id") == self.library.workspace_id else None
+
+    # -- grants --------------------------------------------------------------------
+
+    def grant(self, *, consent: Any, max_calls: int = 1, max_tokens: int = DEFAULT_MAX_TOKENS,
+              ttl_hours: float = MAX_TTL_HOURS, max_cost_usd: Optional[float] = None,
+              price_per_mtok_usd: Optional[float] = None) -> dict[str, Any]:
+        """An Owner grant for one reorganize job, from the preview the Owner saw.
+
+        Called only from the Owner route. It never widens: one purpose, one
+        source set, one provider and model, at most 24 hours.
+        """
+        if not isinstance(consent, dict) or consent.get("purpose") != PURPOSE:
+            raise ReorgError("consent_required")
+        preview = self.reorg.preview()
+        if not preview.get("provider"):
+            raise ReorgError("no_model")
+        if not preview["source_ids"]:
+            raise ReorgError("nothing_to_organize")
+        if consent.get("provider") != preview["provider"] or consent.get("scope") != preview["scope"]:
+            raise ReorgError("consent_mismatch", 409)
+        if max_cost_usd is not None and not price_per_mtok_usd:
+            raise ReorgError("price_required")  # Sai has no price table; the Owner states the price
+        router = self.reorg.router
+        from sai.models.schema import Capability
+
+        chain = router.model_chain(preview["provider"], Capability.FAST.value) if hasattr(router, "model_chain") else []
+        model = chain[0] if chain else str(getattr((getattr(router, "providers", None) or {}).get(preview["provider"]), "model", ""))
+        hours = min(max(float(ttl_hours or MAX_TTL_HOURS), 0.01), MAX_TTL_HOURS)
+        sources = []
+        for sid in preview["source_ids"]:
+            page = self.library.page(sid) or {}
+            sources.append({"id": sid, "content_hash": page.get("content_hash")})
+        row = {
+            "id": f"grant_{uuid4().hex[:12]}",
+            "purpose": PURPOSE,
+            "workspace_id": self.library.workspace_id,
+            "sources": sources,
+            "scope": preview["scope"],
+            "provider": preview["provider"],
+            "model": model,
+            "egress_host": egress_host(router, preview["provider"]),
+            "max_calls": min(max(int(max_calls or 1), 1), MAX_CALLS),
+            "max_tokens": max(int(max_tokens or DEFAULT_MAX_TOKENS), 1),
+            "max_cost_usd": max_cost_usd,
+            "price_per_mtok_usd": price_per_mtok_usd,
+            "expires_at": _iso(_now() + timedelta(hours=hours)),
+            "revoked_at": None,
+            "used_calls": 0,
+            "used_tokens_est": 0,
+            "authorization": {"actor": "owner", "via": "POST /v1/library/grants", "at": _iso(),
+                              "preview": {"count": preview["count"], "head_chars": preview["head_chars"]}},
+            "at": _iso(),
+        }
+        with self._lock:
+            return self._append(self.grants_file, row)
+
+    def get_grant(self, grant_id: str) -> Optional[dict[str, Any]]:
+        return self._mine(self._latest(self.grants_file).get(grant_id))
+
+    def revoke(self, grant_id: str) -> dict[str, Any]:
+        with self._lock:
+            grant = self.get_grant(grant_id)
+            if grant is None:
+                raise ReorgError("not_found", 404)
+            if grant.get("revoked_at"):
+                return grant
+            return self._append(self.grants_file, {**grant, "revoked_at": _iso(), "at": _iso()})
+
+    @staticmethod
+    def grant_problem(grant: Optional[dict[str, Any]], *, now: Optional[datetime] = None) -> Optional[str]:
+        """Why this grant cannot pay for another call now, or None."""
+        if grant is None:
+            return "grant_missing"
+        if grant.get("revoked_at"):
+            return "grant_revoked"
+        if datetime.fromisoformat(grant["expires_at"]) <= (now or _now()):
+            return "grant_expired"
+        if int(grant.get("used_calls") or 0) >= int(grant.get("max_calls") or 0):
+            return "calls_used_up"
+        return None
+
+    # -- jobs ----------------------------------------------------------------------
+
+    def create(self, grant_id: str) -> dict[str, Any]:
+        grant = self.get_grant(grant_id)
+        if grant is None:
+            raise ReorgError("not_found", 404)
+        problem = self.grant_problem(grant)
+        if problem:
+            raise ReorgError(problem, 409)
+        job = {
+            "id": f"ljob_{uuid4().hex[:12]}",
+            "workspace_id": self.library.workspace_id,
+            "kind": PURPOSE,
+            "grant_id": grant_id,
+            "inputs": {"sources": grant["sources"], "scope": grant["scope"]},
+            "pipeline_version": PIPELINE_VERSION,
+            "state": PENDING,
+            "reason": None,
+            "phases": {name: {"status": PENDING, "attempts": 0, "error": None} for name in PHASES},
+            "provider_call": {"status": NOT_SENT, "request_id": None, "provider": grant["provider"],
+                              "model": grant["model"], "tokens_est": None},
+            "checkpoint": {},
+            "cancel_requested_at": None,
+            "result": None,
+            "created_at": _iso(),
+            "at": _iso(),
+        }
+        with self._lock:
+            return self._append(self.jobs_file, job)
+
+    def get(self, job_id: str) -> Optional[dict[str, Any]]:
+        return self._mine(self._latest(self.jobs_file).get(job_id))
+
+    def list(self, limit: int = 20) -> list[dict[str, Any]]:
+        rows = [r for r in self._latest(self.jobs_file).values() if self._mine(r)]
+        rows.sort(key=lambda r: r.get("created_at") or "", reverse=True)
+        return rows[:limit]
+
+    def _save(self, job: dict[str, Any], **changes: Any) -> dict[str, Any]:
+        """Append the job's next row. A cancel written meanwhile by another request is kept."""
+        with self._lock:
+            row = {**job, **changes, "at": _iso()}
+            stored = self._latest(self.jobs_file).get(job["id"])
+            if stored and stored.get("cancel_requested_at") and "cancel_requested_at" not in changes:
+                row["cancel_requested_at"] = stored["cancel_requested_at"]
+            return self._append(self.jobs_file, row)
+
+    def cancel(self, job_id: str) -> dict[str, Any]:
+        with self._lock:
+            job = self.get(job_id)
+            if job is None:
+                raise ReorgError("not_found", 404)
+            if job["state"] in TERMINAL:
+                return job
+            if job["state"] == RUNNING:
+                return self._save(job, cancel_requested_at=_iso())  # the run stops at its next check
+            return self._save(job, cancel_requested_at=_iso(), state=CANCELLED, reason="cancelled")
+
+    def retry(self, job_id: str, grant_id: Optional[str] = None) -> dict[str, Any]:
+        """Owner retry of a FAILED, waiting or PARTIAL job. A resend uses another call from a grant.
+
+        `grant_id` attaches a new Owner grant, for example when the old one is used up or
+        expired. It must cover the same sources (same scope).
+        """
+        with self._lock:
+            job = self.get(job_id)
+            if job is None:
+                raise ReorgError("not_found", 404)
+            if job["state"] not in (FAILED, PARTIAL, WAITING_APPROVAL):
+                raise ReorgError("not_retryable", 409)
+            if grant_id is not None:
+                grant = self.get_grant(grant_id)
+                if grant is None:
+                    raise ReorgError("not_found", 404)
+                if grant["scope"] != job["inputs"]["scope"]:
+                    raise ReorgError("consent_mismatch", 409)
+                job = {**job, "grant_id": grant_id,
+                       "provider_call": {**job["provider_call"], "provider": grant["provider"], "model": grant["model"]}}
+            phases = dict(job["phases"])
+            call = dict(job["provider_call"])
+            if call["status"] != ANSWERED or job.get("reason") in ("provider_error", "provider_mismatch"):
+                call.update(status=NOT_SENT, request_id=None)
+                phases["provider_call"] = {**phases["provider_call"], "status": PENDING, "error": None}
+            phases["write_proposals"] = {**phases["write_proposals"], "status": PENDING, "error": None}
+            return self._save(job, state=PENDING, reason=None, phases=phases, provider_call=call,
+                              cancel_requested_at=None)
+
+    def recover(self) -> list[str]:
+        """After a restart: a RUNNING job resumes, unless its request was sent and has no answer."""
+        changed = []
+        with self._lock:
+            for job in self.list(limit=10_000):
+                if job["state"] != RUNNING:
+                    continue
+                if job["provider_call"]["status"] == SENT:
+                    call = {**job["provider_call"], "status": AMBIGUOUS}
+                    self._save(job, state=PARTIAL, provider_call=call,
+                               reason="request_sent_no_answer: it may have been charged; not resent")
+                else:
+                    self._save(job, state=PENDING, reason="resumed_after_restart")
+                changed.append(job["id"])
+        return changed
+
+    # -- running ---------------------------------------------------------------------
+
+    def _phase(self, job: dict[str, Any], name: str, **values: Any) -> dict[str, Any]:
+        phases = dict(job["phases"])
+        phases[name] = {**phases[name], **values}
+        return self._save(job, phases=phases)
+
+    def _stop_if_cancelled(self, job: dict[str, Any]) -> Optional[dict[str, Any]]:
+        fresh = self.get(job["id"]) or job
+        if fresh.get("cancel_requested_at"):
+            return self._save({**job, "cancel_requested_at": fresh["cancel_requested_at"]},
+                              state=CANCELLED, reason="cancelled")
+        return None
+
+    def _wait(self, job: dict[str, Any], reason: str) -> dict[str, Any]:
+        return self._save(job, state=WAITING_APPROVAL, reason=reason)
+
+    def process(self, job_id: str) -> dict[str, Any]:
+        """Run one job from its last checkpoint. Never sends a request twice on its own."""
+        job = self.get(job_id)
+        if job is None:
+            raise ReorgError("not_found", 404)
+        if job["state"] != PENDING:
+            return job
+        if job.get("cancel_requested_at"):
+            return self._save(job, state=CANCELLED, reason="cancelled")
+        job = self._save(job, state=RUNNING, reason=None)
+
+        # 1. catalogue: the sources must still be the versions the grant covers.
+        rows = self.reorg.catalogue()
+        now_sources = [{"id": r["id"], "content_hash": (self.library.page(r["id"]) or {}).get("content_hash")}
+                       for r in rows]
+        if self.reorg.scope([r["id"] for r in rows]) != job["inputs"]["scope"] or \
+                sorted(now_sources, key=lambda s: s["id"]) != sorted(job["inputs"]["sources"], key=lambda s: s["id"]):
+            return self._wait(job, "sources_changed")
+        job = self._phase(job, "catalogue", status=SUCCEEDED, attempts=job["phases"]["catalogue"]["attempts"] + 1)
+        if (stopped := self._stop_if_cancelled(job)) is not None:
+            return stopped
+
+        # 2. provider_call: every check runs before the request leaves.
+        call = job["provider_call"]
+        if call["status"] in (SENT, AMBIGUOUS):
+            return self._save(job, state=PARTIAL, provider_call={**call, "status": AMBIGUOUS},
+                              reason="request_sent_no_answer: it may have been charged; not resent")
+        if call["status"] != ANSWERED:
+            with self._lock:
+                grant = self.get_grant(job["grant_id"])
+                problem = self.grant_problem(grant)
+                if problem:
+                    return self._wait(job, problem)
+                router = self.reorg.router
+                provider, model = grant["provider"], grant["model"]
+                eligible = router.eligible_providers(task_type=PURPOSE) if router is not None else []
+                if provider not in (eligible or []):
+                    return self._wait(job, "provider_unavailable")
+                if egress_host(router, provider) != grant["egress_host"]:
+                    return self._wait(job, "egress_host_changed")
+                request = self.reorg.build_request(rows)
+                tokens = estimate_tokens(request)
+                left = int(grant["max_tokens"]) - int(grant["used_tokens_est"])
+                if tokens > left:
+                    return self._wait(job, f"token_budget: needs about {tokens}, {left} left")
+                if grant.get("max_cost_usd") is not None:
+                    cost = tokens / 1_000_000 * float(grant["price_per_mtok_usd"])
+                    if cost > float(grant["max_cost_usd"]):
+                        return self._wait(job, f"cost_budget: about {cost:.4f} USD")
+                # The grant pays before the request leaves, so a crash cannot reuse it.
+                self._append(self.grants_file, {**grant, "used_calls": int(grant["used_calls"]) + 1,
+                                                "used_tokens_est": int(grant["used_tokens_est"]) + tokens,
+                                                "at": _iso()})
+                job = self._save(job, provider_call={**call, "status": SENT, "request_id": f"req_{uuid4().hex[:12]}",
+                                                     "tokens_est": tokens, "sent_at": _iso()})
+                job = self._phase(job, "provider_call", status=RUNNING,
+                                  attempts=job["phases"]["provider_call"]["attempts"] + 1)
+            try:
+                response = router.generate_request(request, task_type=PURPOSE, provider=provider, model=model,
+                                                   allow_fallback=False, only_providers=frozenset({provider}))
+            except Exception as exc:  # noqa: BLE001 — the request may or may not have reached the provider
+                return self._save(job, state=PARTIAL, provider_call={**job["provider_call"], "status": AMBIGUOUS},
+                                  reason=f"request_outcome_unknown: {type(exc).__name__}; not resent")
+            call = {**job["provider_call"], "status": ANSWERED, "answered_at": _iso()}
+            if getattr(response, "status", "ok") != "ok":
+                job = self._phase(job, "provider_call", status=FAILED,
+                                  error=str(getattr(response, "error_code", None) or getattr(response, "error", "")))
+                return self._save(job, state=FAILED, provider_call=call, reason="provider_error")
+            if getattr(response, "provider", provider) != provider:
+                return self._save(job, state=FAILED, provider_call=call, reason="provider_mismatch")
+            job = self._save(job, provider_call=call,
+                             checkpoint={**job["checkpoint"], "answer": getattr(response, "text", "") or ""})
+            job = self._phase(job, "provider_call", status=SUCCEEDED)
+            if (stopped := self._stop_if_cancelled(job)) is not None:
+                return stopped  # the answer is thrown away
+
+        # 3. write_proposals: idempotent per job, bounded local retries.
+        parsed = parse(job["checkpoint"].get("answer", ""))
+        if parsed is None:
+            job = self._phase(job, "write_proposals", status=FAILED, error="not_json")
+            return self._save(job, state=FAILED, reason="not_json")
+        result: dict[str, Any] = {}
+        for attempt in range(1, LOCAL_RETRIES + 1):
+            try:
+                result = self.reorg._write(parsed, rows, model=job["provider_call"]["model"],
+                                           provider=job["provider_call"]["provider"],
+                                           scope=job["inputs"]["scope"], job_id=job["id"])
+                break
+            except OSError as exc:
+                job = self._phase(job, "write_proposals", attempts=attempt, error=type(exc).__name__)
+                if attempt == LOCAL_RETRIES:
+                    return self._save(job, state=FAILED, reason="write_failed")
+        job = self._phase(job, "write_proposals", status=SUCCEEDED,
+                          attempts=job["phases"]["write_proposals"]["attempts"] + 1)
+        return self._save(job, state=SUCCEEDED, reason=None,
+                          result={"proposals": len(result["proposals"]), "counts": result["counts"]})
+
+    # -- worker ------------------------------------------------------------------------
+
+    def start(self) -> None:
+        """Run PENDING jobs on one background thread. It ends after a few idle seconds."""
+        with self._lock:
+            self._wake.set()
+            if self._thread is not None and self._thread.is_alive():
+                return
+            self._thread = threading.Thread(target=self._loop, name="library-jobs", daemon=True)
+            self._thread.start()
+
+    def _loop(self) -> None:
+        import logging
+
+        while True:
+            pending = [j for j in self.list(limit=10_000) if j["state"] == PENDING]
+            if not pending:
+                self._wake.clear()
+                if not self._wake.wait(5):
+                    return
+                continue
+            for job in reversed(pending):
+                try:
+                    self.process(job["id"])
+                except Exception:  # noqa: BLE001 — one bad job must not stop the others
+                    logging.getLogger(__name__).exception("library job %s failed", job["id"])
+                    current = self.get(job["id"])
+                    if current and current["state"] == RUNNING:
+                        self._save(current, state=FAILED, reason="internal_error")
+
+
+__all__ = ["LibraryJobs", "egress_host", "estimate_tokens"]
