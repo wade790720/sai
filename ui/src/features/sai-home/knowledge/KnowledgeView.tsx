@@ -1,13 +1,13 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { TFunction } from 'i18next'
-import { runtimeAttachPlacement, runtimeDetachPlacement, runtimeUniverse, runtimeWorldGraph, type Excerpt, type PersonalUniverseView, type PersonalWorldGraph } from '../../../lib/runtimeApi'
+import { runtimeAttachPlacement, runtimeDetachPlacement, runtimeLibrarySources, runtimeUniverse, runtimeWorldGraph, type Excerpt, type PersonalUniverseView, type PersonalWorldGraph } from '../../../lib/runtimeApi'
 import { SaiCore } from '../../home/SaiCore'
 import type { SaiCoreState } from '../../home/coreStateParams'
 import { useHighlights } from '../highlight/HighlightStore'
 import { KnowledgeInspector, UNFILED } from './KnowledgeInspector'
 import { MapLayer } from './MapLayer'
-import { buildKnowledgeIndex, HIGHLIGHT_LIMIT, isEmptyKnowledge, movePlan, UNIVERSE_LIMIT, type KnowledgeIndex } from './model'
+import { buildKnowledgeIndex, HIGHLIGHT_LIMIT, isEmptyKnowledge, movePlan, sourceNames, UNIVERSE_LIMIT, type KnowledgeIndex } from './model'
 import { LibraryView } from './library/LibraryView'
 import { CAP, conceptsShown, domainsShown, MORE_DOMAINS, moreId, sceneConcept, trunc, sceneDomain, sceneUniverse, withHighlights, type GNode, type Scene } from './scenes'
 import './knowledge.css'
@@ -42,7 +42,7 @@ export function KnowledgeView({ coreState, morphFrom, onHome, onCrumbs, onAskSou
   const libraryDrawer = useRef(false)
   const [libraryEscape, setLibraryEscape] = useState(0)
   const onLibraryDrawer = useCallback((open: boolean) => { libraryDrawer.current = open }, [])
-  const [data, setData] = useState<{ universe: PersonalUniverseView | null; graph: PersonalWorldGraph | null; failed: boolean } | null>(null)
+  const [data, setData] = useState<{ universe: PersonalUniverseView | null; graph: PersonalWorldGraph | null; names: Map<string, string>; failed: boolean } | null>(null)
   const [size, setSize] = useState({ w: window.innerWidth, h: window.innerHeight })
   const [level, setLevel] = useState<Level>({ kind: 'universe' })
   const [dir, setDir] = useState<'in' | 'out' | 'morph'>(morphFrom ? 'morph' : 'in')
@@ -59,8 +59,12 @@ export function KnowledgeView({ coreState, morphFrom, onHome, onCrumbs, onAskSou
   useEffect(() => {
     let alive = true
     // Each read fails on its own: a missing graph still shows the Knowledge objects, unplaced.
-    void Promise.allSettled([runtimeUniverse(), runtimeWorldGraph()]).then(([u, g]) => {
-      if (alive) setData({ universe: u.status === 'fulfilled' ? u.value : null, graph: g.status === 'fulfilled' ? g.value : null, failed: u.status === 'rejected' })
+    // The library gives each source its title; without it a source shows its key.
+    void Promise.allSettled([runtimeUniverse(), runtimeWorldGraph(), runtimeLibrarySources()]).then(([u, g, s]) => {
+      if (alive) setData({
+        universe: u.status === 'fulfilled' ? u.value : null, graph: g.status === 'fulfilled' ? g.value : null,
+        names: sourceNames(s.status === 'fulfilled' ? s.value : []), failed: u.status === 'rejected',
+      })
     })
     return () => { alive = false }
   }, [attempt])
@@ -71,7 +75,7 @@ export function KnowledgeView({ coreState, morphFrom, onHome, onCrumbs, onAskSou
   }, [])
 
   const ix: KnowledgeIndex = useMemo(
-    () => buildKnowledgeIndex({ universe: data?.universe ?? null, graph: data?.graph ?? null, highlights, unplacedLabel: t('unplaced') }),
+    () => buildKnowledgeIndex({ universe: data?.universe ?? null, graph: data?.graph ?? null, highlights, unplacedLabel: t('unplaced'), sourceNames: data?.names }),
     [data, highlights, t],
   )
   // A level can point at something that is gone after a re-read.

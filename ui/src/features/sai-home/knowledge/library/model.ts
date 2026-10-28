@@ -35,6 +35,8 @@ export interface LibrarySource {
   citation_count: number
   domain: string
   topic: string
+  /** The keys a Knowledge object cites this source by: its id, and for an upload its folder key. */
+  refs?: string[]
 }
 
 export interface LibraryGrown {

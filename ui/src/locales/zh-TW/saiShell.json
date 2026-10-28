@@ -408,6 +408,12 @@
         "NOT_CONFIGURED": "沒有設定金鑰",
         "UNKNOWN": "原因不明"
       }
-    }
+    },
+    "essenceTopic": "萃取這個主題（{{count}} 份）",
+    "rename": "改名稱",
+    "renameLabel": "新的名稱",
+    "renameSave": "儲存",
+    "renameCancel": "取消",
+    "renameFailed": "名稱沒有改成。名稱不能空白，最多 80 字。"
   }
 }

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Excerpt, KnowledgeCandidate, PersonalWorldGraph } from '../../../lib/runtimeApi'
-import { buildKnowledgeIndex, HIGHLIGHT_LIMIT, isEmptyKnowledge, movePlan, moveTargets, UNIVERSE_LIMIT, UNPLACED, type KnowledgeInput } from './model'
+import { buildKnowledgeIndex, HIGHLIGHT_LIMIT, isEmptyKnowledge, movePlan, moveTargets, sourceNames, UNIVERSE_LIMIT, UNPLACED, type KnowledgeInput } from './model'
 import { CAP, moreId, relatedConcepts, sceneConcept, sceneDomain, sceneUniverse, MORE_DOMAINS } from './scenes'
 
 const cand = (id: string, kind: string, extra: Partial<KnowledgeCandidate> = {}): KnowledgeCandidate =>
@@ -224,5 +224,21 @@ describe('moving a concept to another domain (KNOWLEDGE-NODE-EDIT)', () => {
     expect(movePlan(ix, 'a', 'd3')).toEqual({ attach: { knowledgeRef: 'a', domainRef: 'd3' }, detach: ['p.a.d1', 'p.a.d2'] })
     expect(movePlan(ix, 'a', 'd2').detach).toEqual(['p.a.d1'])
     expect(movePlan(ix, 'b', 'd1')).toEqual({ attach: { knowledgeRef: 'b', domainRef: 'd1' }, detach: [] })
+  })
+})
+
+describe('source names (Owner 2026-10-28)', () => {
+  it('shows the library title instead of the key, and +N for a folder with several files', () => {
+    const names = sourceNames([
+      { title: '流量密碼', refs: ['source.ingest.a', 'collection:col_1:.'] },
+      { title: '腳本拆解', refs: ['source.ingest.b', 'collection:col_1:.'] },
+      { title: '八角框架', refs: ['source.ingest.c', 'collection:col_2:書'] },
+    ])
+    expect(names.get('collection:col_2:書')).toBe('八角框架')
+    expect(names.get('collection:col_1:.')).toBe('流量密碼 +1')
+    expect(names.get('source.ingest.b')).toBe('腳本拆解')
+    const concept = { id: 'k1', kind: 'CONCEPT', title: 'c', source_refs: ['collection:col_2:書', 'unknown:key'], payload: {} } as unknown as KnowledgeCandidate
+    const ix = buildKnowledgeIndex({ universe: { candidates: [concept] }, graph: null, highlights: [], unplacedLabel: 'U', sourceNames: names })
+    expect(ix.concept.get('k1')?.sources.map((s) => s.label)).toEqual(['八角框架', 'unknown:key'])
   })
 })

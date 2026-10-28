@@ -376,6 +376,7 @@ def test_saved_essence_source_change_and_old_rows(tmp_path):
 
 
 def test_http_reorganize_accept_all_and_search_by_code(monkeypatch, tmp_path):
+    import urllib.parse
     import urllib.request
 
     from sai.runtime import server as srv
@@ -417,6 +418,16 @@ def test_http_reorganize_accept_all_and_search_by_code(monkeypatch, tmp_path):
 
         alias = core.source_aliases.list_for_source(workspace_id=WS, source_id=sid)[0]
         assert alias.supplied_by == HUMAN_SUPPLIED and alias.actor == "owner"
+        # Owner 2026-10-28: the Owner renames a source; the old name stays findable.
+        status, body = _post(f"{base}/v1/library/sources/{sid}/title", {"title": "護理入門"})
+        assert status == 200 and body["alias"] == "護理筆記"
+        page = get(f"/v1/library/sources/{sid}")["source"]
+        assert page["title"] == "護理入門" and page["code"] == "11.01" and page["topic"] == "護理"
+        assert get("/v1/library/sources?q=" + urllib.parse.quote("護理筆記"))["sources"][0]["id"] == sid
+        assert _post(f"{base}/v1/library/sources/{sid}/title", {"title": " "})[0] == 400
+        assert _post(f"{base}/v1/library/sources/source.ingest.nope/title", {"title": "x"})[0] == 404
+        refs = get("/v1/library/sources")["sources"][0]["refs"]
+        assert refs[0] == sid and any(r.startswith("collection:") for r in refs[1:])
     finally:
         httpd.shutdown()
 
@@ -541,3 +552,32 @@ def test_the_prompt_asks_for_everyday_subjects():
 
     for words in ("broad, everyday subject", "Never a process", "Never a file type", "Traditional Chinese"):
         assert words in REORG_SYSTEM
+
+
+def test_an_owner_move_gets_a_number_at_once(tmp_path):
+    """Owner 2026-10-28: a source moved with 移到… had no number until a proposal was accepted."""
+    library, _s, ids, _v = _setup(tmp_path, FILES)
+    a, b = ids["note.html"], ids["n2.html"]
+    library.reshelve(a, domain="自媒體經營", topic="腳本拆解")
+    library.reshelve(b, domain="自媒體經營", topic="腳本拆解")
+    assert library.page(a)["code"] == "11.01" and library.page(b)["code"] == "11.02"
+    library.reshelve(a, domain="自媒體經營", topic="流量經營")
+    assert library.page(a)["code"] == "12.01"
+    assert [d["code"] for d in library.tree()["domains"] if d["domain"] == "自媒體經營"] == [10]
+
+
+def test_owner_rename_keeps_the_shelf_and_the_original(tmp_path):
+    library, _s, ids, _v = _setup(tmp_path, FILES)
+    a = ids["note.html"]
+    before = library.page(a)
+    out = library.rename(a, "  新的  名字 ")
+    assert out["old_title"] == "note"
+    after = library.page(a)
+    assert after["title"] == "新的 名字" and after["original_title"] == "note"
+    assert (after["domain"], after["topic"]) == (before["domain"], before["topic"])
+    assert library.rename(a, "新的 名字")["old_title"] is None  # same name: nothing written
+    with pytest.raises(ValueError):
+        library.rename(a, "x" * 81)
+    with pytest.raises(ValueError):
+        library.rename(a, "  ")
+    assert library.rename("source.ingest.nope", "x") is None

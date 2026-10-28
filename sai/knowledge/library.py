@@ -33,6 +33,11 @@ def _one_label(value: Any) -> str:
     return " ".join(str(value or "").split())
 
 
+def _refs(source_id: str, source: Any) -> list[str]:
+    key = ((getattr(source, "metadata", None) or {}).get("independence_key") or "") if source is not None else ""
+    return [source_id, str(key)] if key else [source_id]
+
+
 def _run_id(source_id: str) -> Optional[str]:
     if not isinstance(source_id, str) or not source_id.startswith(_SOURCE_PREFIX):
         return None
@@ -244,7 +249,39 @@ class Library:
         with self._lock:
             if not self._visible(source_id):
                 return None
-            return self._append(source_id, domain=label_domain, topic=label_topic, by="owner", reason="owner")
+            # Owner 2026-10-28: a moved source gets its number at once, like an accepted proposal.
+            return self._coded(self._append(source_id, domain=label_domain, topic=label_topic, by="owner", reason="owner"))
+
+    def rename(self, source_id: str, title: str) -> Optional[dict[str, Any]]:
+        """Owner rename of the display name. The shelf stays; the original title is untouched.
+
+        Returns {"shelf": row, "old_title": name before} or None when the source is unknown here.
+        """
+        from sai.knowledge.library_reorg import MAX_TITLE
+
+        label = _one_label(title)
+        if not label:
+            raise ValueError("title_required")
+        if len(label) > MAX_TITLE:
+            raise ValueError("title_too_long")
+        with self._lock:
+            if not self._visible(source_id):
+                return None
+            old = self.display_title(source_id)
+            row = self._current(source_id) or self.shelve(source_id, by="sai", reason="rename")
+            if row is None:
+                return None
+            if label == old:
+                return {"shelf": row, "old_title": None}
+            new = self._coded(self._append(source_id, domain=str(row["domain"]), topic=str(row["topic"]),
+                                           by="owner", reason="rename", title=label))
+            return {"shelf": new, "old_title": old}
+
+    def _coded(self, row: dict[str, Any]) -> dict[str, Any]:
+        from sai.knowledge.library_reorg import Codes
+
+        Codes(self).ensure(str(row["domain"]), str(row["topic"]), str(row["source_id"]))
+        return row
 
     def place(self, source_id: str, *, domain: str, topic: str, title: str, reason: str) -> Optional[dict[str, Any]]:
         """An Owner-approved proposal: shelf and display name in one owner row. The original is untouched."""
@@ -621,6 +658,8 @@ class Library:
             "title": self.display_title(source_id, source),
             "original_title": source.title if source is not None else source_id,
             "code": self.code(source_id, row),
+            # The keys a Knowledge object cites this source by (its id and, for an upload, its folder key).
+            "refs": _refs(source_id, source),
             "source_kind": _kind_value(source),
             "imported_at": _imported_at(source, row),
             "active": source_id in active,

@@ -156,6 +156,7 @@ test('switching shelves clears the previous view', async ({ page }) => {
   await page.goto('/next?view=knowledge')
   await page.getByTestId('k-pane-library').click()
   const topics = page.getByTestId('lib-topic')
+  await topics.first().waitFor({ timeout: 10_000 }).catch(() => undefined)
   test.skip((await topics.count()) < 2, 'needs two shelves (run after the tests above)')
   await topics.nth(0).click()
   await page.locator('[data-testid="lib-source"]').first().click()
@@ -167,10 +168,33 @@ test('switching shelves clears the previous view', async ({ page }) => {
   await expect(page.getByTestId('lib-page')).toHaveCount(0)
   await expect(page.getByTestId('lib-reorg-panel')).toHaveCount(0)
   await expect(page.getByTestId('lib-search')).toHaveValue('')
-  await expect(page.getByTestId('lib-essence-topic')).toHaveCount(0)
+  // Owner 2026-10-28: the topic essence is a clear button that says how many sources it reads.
+  await expect(page.getByTestId('lib-essence-topic')).toHaveText(/^Extract this topic \(\d+ sources\)$/)
   // No essence from the previous source: either none, or this shelf's own saved one.
   await page.waitForTimeout(1500)
   const cited = await page.locator('[data-testid="lib-essence"] .sn-lib-cite').allTextContents()
   const listed = await page.locator('[data-testid="lib-source"]').evaluateAll((els) => els.map((el) => el.getAttribute('data-title')))
   for (const title of cited) expect(listed).toContain(title)
+})
+
+// Owner 2026-10-28: the Owner changes a source's display name; the original title stays.
+test('rename a source by hand', async ({ page }) => {
+  await page.addInitScript(() => {
+    localStorage.setItem('sai.firstRun.done', '1')
+    localStorage.setItem('sai.ui.locale', 'en')
+    localStorage.setItem('sai.daily.eveningOffered', new Date().toLocaleDateString('sv'))
+  })
+  await page.goto('/next?view=knowledge')
+  await page.getByTestId('k-pane-library').click()
+  const first = page.locator('[data-testid="lib-source"]').first()
+  await first.waitFor({ timeout: 10_000 }).catch(() => undefined)
+  test.skip((await first.count()) === 0, 'needs a source (run after the tests above)')
+  await first.click()
+  const name = `Renamed ${TAG}`
+  await page.getByTestId('lib-rename').click()
+  await page.getByTestId('lib-rename-input').fill(name)
+  await page.getByTestId('lib-rename-save').click()
+  await expect(page.getByTestId('lib-page').locator('h3')).toHaveText(name)
+  await expect(page.getByTestId('lib-page-code')).toContainText('Original')
+  await expect(page.locator(`[data-testid="lib-source"][data-title=${JSON.stringify(name)}]`)).toHaveCount(1)
 })

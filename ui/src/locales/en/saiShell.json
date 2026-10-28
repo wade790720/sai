@@ -408,6 +408,12 @@
         "NOT_CONFIGURED": "no key is set",
         "UNKNOWN": "unknown reason"
       }
-    }
+    },
+    "essenceTopic": "Extract this topic ({{count}} sources)",
+    "rename": "Rename",
+    "renameLabel": "New name",
+    "renameSave": "Save",
+    "renameCancel": "Cancel",
+    "renameFailed": "The name did not change. It cannot be empty and has at most 80 characters."
   }
 }

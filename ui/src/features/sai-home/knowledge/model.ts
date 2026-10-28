@@ -63,16 +63,29 @@ const rec = (v: unknown): Record<string, unknown> => (v && typeof v === 'object'
 const str = (v: unknown) => (typeof v === 'string' ? v.trim() : '')
 const push = <K, V>(m: Map<K, V[]>, k: K, v: V) => { const list = m.get(k); if (list) list.push(v); else m.set(k, [v]) }
 const lifecycleOf = (c: KnowledgeCandidate): Lifecycle => ((c.lifecycle ?? c.status) === 'CONFIRMED' ? 'CONFIRMED' : 'CANDIDATE')
-const refSources = (refs: string[] | undefined): KSource[] => (refs ?? []).filter(Boolean).map((r) => ({ id: r, label: r }))
+const refSources = (refs: string[] | undefined, names?: Map<string, string>): KSource[] =>
+  (refs ?? []).filter(Boolean).map((r) => ({ id: r, label: names?.get(r) ?? r }))
+
+/**
+ * Owner 2026-10-28: a source is shown by its title, not by the key Knowledge cites it with.
+ * One upload folder is one key, so a key with several files shows the first title and "+N".
+ */
+export function sourceNames(rows: { title: string; refs?: string[] }[]): Map<string, string> {
+  const byRef = new Map<string, string[]>()
+  for (const row of rows) for (const ref of row.refs ?? []) push(byRef, ref, row.title)
+  return new Map([...byRef].map(([ref, titles]) => [ref, titles.length > 1 ? `${titles[0]} +${titles.length - 1}` : titles[0]]))
+}
 
 export interface KnowledgeInput {
   universe: Pick<PersonalUniverseView, 'candidates'> & { universe?: { galaxies?: PersonalUniverseView['universe']['galaxies'] } } | null
   graph: Pick<PersonalWorldGraph, 'domains' | 'placements'> | null
   highlights: Excerpt[]
   unplacedLabel: string
+  /** Source key → title, from the library. Without it a source shows its key. */
+  sourceNames?: Map<string, string>
 }
 
-export function buildKnowledgeIndex({ universe, graph, highlights, unplacedLabel }: KnowledgeInput): KnowledgeIndex {
+export function buildKnowledgeIndex({ universe, graph, highlights, unplacedLabel, sourceNames: names }: KnowledgeInput): KnowledgeIndex {
   const rows = (universe?.candidates ?? []).filter(isKnowledge)
   // A relation or evidence may name a candidate by its store id or by its payload id (concept.<slug>).
   const canon = new Map<string, string>()
@@ -118,7 +131,7 @@ export function buildKnowledgeIndex({ universe, graph, highlights, unplacedLabel
     }
     const d = domain.get(domId) ?? unplaced
     const k: KConcept = {
-      id: c.id, label: c.display_title || c.title, description: str(pay.description), lifecycle: lifecycleOf(c), domainId: d.id, sources: refSources(c.source_refs),
+      id: c.id, label: c.display_title || c.title, description: str(pay.description), lifecycle: lifecycleOf(c), domainId: d.id, sources: refSources(c.source_refs, names),
       revision: Number(rec(c.metadata).revision) || 0, placements: placementsOf.get(c.id) ?? [],
     }
     concept.set(k.id, k)
@@ -133,7 +146,7 @@ export function buildKnowledgeIndex({ universe, graph, highlights, unplacedLabel
     if (c.kind !== 'CLAIM') continue
     const pay = rec(c.payload)
     const sources = Array.isArray(pay.sources)
-      ? pay.sources.map(rec).map((s) => ({ id: str(s.source_ref) || str(s.url) || str(s.content_hash) || str(s.cite_id), label: str(s.host) || str(s.url) || str(s.source_ref) || str(s.cite_id) })).filter((s) => s.id)
+      ? pay.sources.map(rec).map((s) => ({ id: str(s.source_ref) || str(s.url) || str(s.content_hash) || str(s.cite_id), label: names?.get(str(s.source_ref)) || str(s.host) || str(s.url) || str(s.source_ref) || str(s.cite_id) })).filter((s) => s.id)
       : []
     claim.set(c.id, { id: c.id, statement: str(pay.statement) || c.display_title || c.title, lifecycle: lifecycleOf(c), conceptIds: [], sources })
   }
@@ -162,7 +175,7 @@ export function buildKnowledgeIndex({ universe, graph, highlights, unplacedLabel
     const pay = rec(c.payload)
     const e: KEvidence = {
       id: c.id, summary: str(pay.summary) || c.display_title || c.title, stance: str(pay.stance).toUpperCase() || 'SUPPORTS',
-      evidenceType: str(pay.evidence_type), lifecycle: lifecycleOf(c), targetId: resolve(pay.target_ref), sources: refSources(c.source_refs),
+      evidenceType: str(pay.evidence_type), lifecycle: lifecycleOf(c), targetId: resolve(pay.target_ref), sources: refSources(c.source_refs, names),
     }
     if (!e.targetId) continue
     evidence.set(e.id, e)

@@ -20,6 +20,7 @@ import {
   runtimeLibraryOriginal,
   runtimeLibrary,
   runtimeLibraryAlias,
+  runtimeLibraryRename,
   runtimeLibraryShelf,
   runtimeLibrarySource,
   runtimeLibrarySources,
@@ -77,6 +78,9 @@ export function LibraryView({ closeToken, onDrawer, onAsk }: {
   const [listFailed, setListFailed] = useState(false)
   const [pageId, setPageId] = useState<string | null>(null)
   const [page, setPage] = useState<LibraryPage | null>(null)
+  // The display name being edited, or null. Owner 2026-10-28: the title can be changed by hand.
+  const [editing, setEditing] = useState<string | null>(null)
+  const [renameError, setRenameError] = useState(false)
   const [pageFailed, setPageFailed] = useState(false)
   const [siblings, setSiblings] = useState<LibrarySource[]>([])
   const [moveDomain, setMoveDomain] = useState('')
@@ -111,6 +115,8 @@ export function LibraryView({ closeToken, onDrawer, onAsk }: {
     viewTicket.current += 1
     setOriginalFailed(false)
     setMoveError(false)
+    setEditing(null)
+    setRenameError(false)
   }, [pageId])
 
   const refresh = useCallback(() => setRevision((n) => n + 1), [])
@@ -173,6 +179,19 @@ export function LibraryView({ closeToken, onDrawer, onAsk }: {
   // is the new shelf's, not the previous source's.
   // Owner 2026-10-28: nothing from the previous shelf stays on screen. The organize panel
   // closes too (its latest job comes back when it opens), and the consent is asked again.
+  const rename = async () => {
+    if (!page || editing === null || !editing.trim()) return
+    setRenameError(false)
+    try {
+      await runtimeLibraryRename(page.id, editing)
+      setEditing(null)
+      refresh()
+    } catch {
+      setRenameError(true)
+    }
+  }
+  const topicCount = tree?.domains.find((item) => item.domain === domain)?.topics.find((row) => row.topic === topic)?.count ?? 0
+
   const openShelf = (nextDomain: string, nextTopic: string) => {
     viewTicket.current += 1
     setDomain(nextDomain)
@@ -459,6 +478,11 @@ export function LibraryView({ closeToken, onDrawer, onAsk }: {
       <section className="sn-lib-list" aria-label={t('library.sources')}>
         <h2>{t('library.sources')}</h2>
         <div className="sn-lib-tools">
+          {topic && topicCount > 0 && (
+            <button type="button" data-testid="lib-essence-topic" onClick={() => void runEssence({ topic })}>
+              {t('library.essenceTopic', { count: topicCount })}
+            </button>
+          )}
           <button type="button" data-testid="lib-reorg" aria-expanded={reorgOpen} onClick={() => setReorgOpen((open) => !open)}>
             {t('library.reorg')}
             {proposals.length > 0 && <span className="sn-lib-count">{t('library.reorgCount', { count: proposals.length })}</span>}
@@ -676,10 +700,34 @@ export function LibraryView({ closeToken, onDrawer, onAsk }: {
       {pageId && (
         <aside className="sn-lib-drawer" role="dialog" aria-label={page?.title ?? t('library.sources')} data-testid="lib-page">
           <div className="sn-lib-head">
-            <h3>{page?.title ?? '…'}</h3>
+            {page && editing !== null
+              ? (
+                <form className="sn-lib-rename" onSubmit={(event) => { event.preventDefault(); void rename() }}>
+                  <input
+                    data-testid="lib-rename-input"
+                    aria-label={t('library.renameLabel')}
+                    value={editing}
+                    maxLength={80}
+                    autoFocus
+                    onChange={(event) => setEditing(event.target.value)}
+                    onKeyDown={(event) => { if (event.key === 'Escape') { event.stopPropagation(); setEditing(null) } }}
+                  />
+                  <button type="submit" data-testid="lib-rename-save" disabled={!editing.trim()}>{t('library.renameSave')}</button>
+                  <button type="button" onClick={() => setEditing(null)}>{t('library.renameCancel')}</button>
+                </form>
+              )
+              : (
+                <>
+                  <h3>{page?.title ?? '…'}</h3>
+                  {page && (
+                    <button type="button" className="sn-lib-x" data-testid="lib-rename" aria-label={t('library.rename')} title={t('library.rename')} onClick={() => setEditing(page.title)}>✎</button>
+                  )}
+                </>
+              )}
             <button type="button" className="sn-lib-x" aria-label={t('library.close')} onClick={() => setPageId(null)}>×</button>
           </div>
           {pageFailed && <p className="sn-lib-err">{t('library.failed')}</p>}
+          {renameError && <p className="sn-lib-err" data-testid="lib-rename-error">{t('library.renameFailed')}</p>}
           {page && (
             <>
               {(page.code || (page.original_title && page.original_title !== page.title)) && (

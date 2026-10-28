@@ -78,6 +78,20 @@
 .sn-lib-list ul,
 .sn-lib-drawer ul { list-style: none; margin: 0; padding: 0; }
 .sn-lib-domain { display: flex; align-items: center; gap: 4px; }
+/* Owner 2026-10-28: topics sit inside their domain, like folders. */
+.sn-lib-tree .sn-lib-topics { margin: 2px 0 6px 13px; padding-left: 13px; border-left: 1px solid var(--k2-line); }
+.sn-lib-tree .sn-lib-topic { font-size: 12.5px; }
+.sn-lib-rename { display: flex; flex: 1; gap: 6px; align-items: center; }
+.sn-lib-rename input {
+  flex: 1; min-width: 0; padding: 6px 8px; border-radius: 7px; border: 1px solid var(--k2-line);
+  background: rgba(255, 255, 255, 0.04); color: var(--k2-ink); font-size: 15px;
+}
+.sn-lib-rename button {
+  padding: 5px 10px; border-radius: 7px; border: 1px solid var(--k2-line); background: transparent;
+  color: var(--k2-ink-2); font-size: 12px; cursor: pointer;
+}
+.sn-lib-rename button:disabled { opacity: 0.4; cursor: default; }
+.sn-lib-tools { gap: 8px; }
 .sn-lib-domain button,
 .sn-lib-topic,
 .sn-lib-row {

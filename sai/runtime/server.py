@@ -927,6 +927,24 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
                 return
             self._json(200, {"ok": True, "shelf": row})
             return
+        if method == "POST" and rest.endswith("/title"):
+            source_id = rest[: -len("/title")].strip("/")
+            if not source_id or "/" in source_id or "\\" in source_id:
+                self._json(404, {"ok": False, "error": "not_found"})
+                return
+            try:
+                result = library.rename(source_id, str((data or {}).get("title") or ""))
+            except ValueError as exc:
+                self._json(400, {"ok": False, "error": str(exc)})
+                return
+            if result is None:
+                self._json(404, {"ok": False, "error": "not_found"})
+                return
+            # The old name stays findable, the same as an accepted rename proposal.
+            old = result["old_title"]
+            alias = _alias_old_name(core, {"source_id": source_id, "old_title": old}) if old else None
+            self._json(200, {"ok": True, "shelf": result["shelf"], "alias": alias})
+            return
         if method == "POST" and rest.endswith("/aliases"):
             from sai.knowledge.source_alias import HUMAN_SUPPLIED, SourceAliasError
 

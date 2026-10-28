@@ -381,6 +381,11 @@ export async function runtimeLibraryOriginal(id: string, base = getRuntimeApiBas
   return { blob: await res.blob(), name, inline: disposition.toLowerCase().startsWith('inline') }
 }
 
+/** Owner 2026-10-28: the Owner's own display name for a source. The original title stays. */
+export async function runtimeLibraryRename(id: string, title: string): Promise<void> {
+  await fetchJson(`/v1/library/sources/${encodeURIComponent(id)}/title`, { method: 'POST', body: JSON.stringify({ title }) })
+}
+
 export async function runtimeLibraryAlias(id: string, alias: string): Promise<{ id: string; alias: string; source_id: string }> {
   const body = await fetchJson<{ alias: { id: string; alias: string; source_id: string } }>(
     `/v1/library/sources/${encodeURIComponent(id)}/aliases`,
