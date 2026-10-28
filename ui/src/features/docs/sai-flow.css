@@ -16,3 +16,7 @@
 .sai-flow__continuing svg { color:#a9d4cc; }
 .handbook__article .sai-flow__note { margin:14px 6px 4px; font-size:12px; line-height:1.7; color:#bcb4c9; }
 @media(max-width:480px) { .sai-flow__continuing { grid-template-columns:1fr; } .sai-flow__stage { padding:16px 12px; } }
+
+.sai-flow--memory .sai-flow__stages li:last-child .sai-flow__stage { background:#17231f; border-color:#394a42; }
+.handbook__article .sai-flow__feedback { margin:14px 0 6px; display:flex; align-items:center; justify-content:center; gap:8px; text-align:center; font-size:13px; color:#c4bed0; }
+.handbook__article .sai-flow__principle { margin:18px 6px 8px; font-size:14px; font-weight:600; color:#edeaf2; }

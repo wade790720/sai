@@ -145,3 +145,9 @@ Owner 明確澄清：「來源 → 圖書館」只是當時解釋位置的談話
 比照圖書館整理記憶頁 zh-TW/en，聚焦個人特有規律、情境反應、價值取捨、經歷敘事、判斷維度、證據更新；保留觀察／假說／本人確認的區分、證據鏈示例、主動驗證與動態修正。移除 session 回收、程式欄位與檔名、每日功能精確配額及對照依據。圖書館及流程元件未改。
 
 docs validation、targeted Vitest 2 files／9 tests、tsc、vite build、正文斷言及實際5173文件資料均通過。純文字改寫未重跑後端pytest或新增視覺驗收。
+
+## 記憶結構圖依原 session 還原
+
+前圖合併證據與推論、缺少獨立預測層，未忠實表達原意。已回讀原「AI理解個人理論」原文，還原長期對話與真實回饋 → Evidence Layer → Inference Layer → Prediction Layer → Validation Layer；驗證持續回饋到證據與推論層。移除自行新增的記憶底部雙欄，保留每項人格／價值觀推論需獨立證據鏈的重點。中英文同步，圖書館呈現未改。
+
+6個結構契約測試、tsc、vite build、docs validation與4組中英文手機／桌面隔離UI均通過，已目視比對新圖與Owner參考圖。此次未重跑後端全套pytest。最新ui-smoke.json為此次4組記憶結果，非前輪12組紀錄。

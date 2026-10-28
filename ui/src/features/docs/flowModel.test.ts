@@ -12,10 +12,17 @@ describe('focused Docs contracts', () => {
  for (const kind of ['library', 'memory'] as const) for (const english of [true, false]) {
   it(`${kind} has accessible structure and limits in ${english ? 'en' : 'zh-TW'}`, () => {
    const html = renderToStaticMarkup(createElement(SaiFlow, {kind, english}))
-   expect(html).toContain('aria-labelledby='); expect(html.match(/<li>/g)).toHaveLength(4)
+   expect(html).toContain('aria-labelledby='); expect(html.match(/<li>/g)).toHaveLength(kind === 'library' ? 4 : 5)
    expect(html).toContain(english ? 'Conceptual model' : '概念模型')
    if (kind === 'library') expect(html).toContain('02 Understand + 03 Classify + 04 Connect')
-   expect(html).toContain(kind === 'library' ? 'Govern' : english ? 'Explicit human decision' : '本人明確確認')
+   if (kind === 'library') expect(html).toContain('Govern')
+   else {
+    const layers = ['Evidence Layer', 'Inference Layer', 'Prediction Layer', 'Validation Layer']
+    for (const layer of layers) expect(html).toContain(layer)
+    expect(layers.map(layer => html.indexOf(layer))).toEqual(layers.map(layer => html.indexOf(layer)).sort((a,b) => a-b))
+    expect(html).toContain(english ? 'Continuous feedback to the Evidence and Inference layers' : '持續回饋到證據與推論層')
+    expect(html).not.toContain('sai-flow__continuing')
+   }
   })
  }
  it('provides English text and source provenance for exactly two pages', () => {

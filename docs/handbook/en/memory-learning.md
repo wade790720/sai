@@ -23,15 +23,15 @@ That hypothesis needs evidence and tests against future behaviour. A description
 
 These perspectives complement each other. One answer does not establish a value, and work behaviour does not represent a whole personality. Understanding develops across time and contexts.
 
-## From interaction to revisable memory
+## Four layers of personal understanding
 
 ```sai-flow
 memory
 ```
 
-Conversation and real feedback provide observations. Observations support contextual hypotheses. New choices, counterexamples and feedback then test those hypotheses. Even after explicit confirmation, applicability and the possibility of revision remain.
+Long-term conversation and real feedback enter the Evidence Layer with their sources and context. The Inference Layer forms hypotheses about values, mental models and contextual responses. The Prediction Layer proposes choices in new situations and their reasons. The Validation Layer tests them against explicit confirmation, actual behaviour and counterexamples, then updates the model.
 
-The continuing abilities below the flow keep understanding traceable and responsive to new evidence. Confirmation is not permanent truth, and silence is not confirmation.
+Validation feeds back continuously to the Evidence and Inference layers, keeping understanding traceable and responsive to new evidence. Confirmation is not permanent truth, and silence is not confirmation.
 
 ## Keep statements, observations, hypotheses and confirmation distinct
 
