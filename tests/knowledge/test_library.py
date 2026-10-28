@@ -180,6 +180,14 @@ def test_domain_placement_concept_and_citations(tmp_path: Path):
     detail = library.page(via.id)
     assert [item["title"] for item in detail["concepts"]] == ["定價概念"]
     assert [item["title"] for item in detail["candidates"]] == ["一則證據"]
+    # Owner 2026-10-28: a relation shows as two readable names and a type.
+    candidates.append(KnowledgeCandidate(
+        kind=CandidateKind.RELATION, owner=UniverseRef.for_workspace(WS), source_refs=[via.id],
+        title="concept.三步驟週期 RELATED_TO concept.漏斗",
+        payload={"source_ref": "concept.三步驟週期", "target_ref": concept.id, "relation_type": "RELATED_TO"},
+    ))
+    rel = [item for item in library.page(via.id)["candidates"] if "relation" in item]
+    assert rel[0]["relation"] == {"from": "三步驟週期", "to": "定價概念", "type": "RELATED_TO"}
 
     domains.reject(domain.id, reason="不再使用")
     rejected = _source("source.ingest.rejected", "被拒")

@@ -336,6 +336,8 @@ export interface EssenceSentence {
 
 export interface EssenceResult {
   ok: boolean
+  /** The main points as one narrative paragraph (Owner 2026-10-28). */
+  summary?: string
   logic: EssenceSentence[]
   stances: { source_id: string; position: string }[]
   dropped: number

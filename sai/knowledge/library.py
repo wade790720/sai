@@ -497,6 +497,11 @@ class Library:
                 "kind": candidate.kind.value,
                 "status": candidate.status,
             }
+            if candidate.kind.value == "RELATION":
+                # Owner 2026-10-28: a relation shows as two names and a type, never "concept.x RELATED_TO concept.y".
+                pay = candidate.payload or {}
+                item["relation"] = {"from": self._ref_name(pay.get("source_ref")), "to": self._ref_name(pay.get("target_ref")),
+                                    "type": str(pay.get("relation_type") or "RELATED_TO")}
             if candidate.kind.value == "CONCEPT":
                 concepts.append(item)
             else:
@@ -514,6 +519,14 @@ class Library:
                         "status": concept.status,
                     })
         return concepts, candidates
+
+    def _ref_name(self, ref: Any) -> str:
+        """A readable name for a relation end: concept.漏斗 -> 漏斗, a candidate id -> its title."""
+        text = str(ref or "")
+        if text.startswith("concept."):
+            return text[len("concept."):]
+        found = self.candidates.get(text) if self.candidates is not None and text else None
+        return found.title if found is not None else text
 
     def _visible(self, source_id: str) -> bool:
         if self._current(source_id) is not None:

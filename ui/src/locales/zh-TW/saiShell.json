@@ -415,6 +415,25 @@
     "renameSave": "儲存",
     "renameCancel": "取消",
     "renameFailed": "名稱沒有改成。名稱不能空白，最多 80 字。",
-    "noTopic": "（直接放在這個領域）"
+    "noTopic": "（直接放在這個領域）",
+    "relation": {
+      "RELATED_TO": "{{from}} 與 {{to}} 有關",
+      "MENTIONS": "{{from}} 提到 {{to}}",
+      "DEFINES": "{{from}} 定義了 {{to}}",
+      "SUPPORTS": "{{from}} 支持 {{to}}",
+      "CONTRADICTS": "{{from}} 與 {{to}} 互相矛盾",
+      "QUALIFIES": "{{from}} 補充限定了 {{to}}",
+      "USES": "{{from}} 用到 {{to}}",
+      "CITES": "{{from}} 引用 {{to}}",
+      "DERIVED_FROM": "{{from}} 來自 {{to}}",
+      "ABOUT": "{{from}} 談的是 {{to}}",
+      "PART_OF": "{{from}} 是 {{to}} 的一部分",
+      "GENERALIZES": "{{from}} 是 {{to}} 的通則",
+      "SPECIALIZES": "{{from}} 是 {{to}} 的一種",
+      "APPLIES_TO": "{{from}} 適用於 {{to}}",
+      "ANALOGOUS_TO": "{{from}} 類似 {{to}}"
+    },
+    "opening": "開頭節錄",
+    "openingHint": "這是原文的開頭，不是摘要。按「萃取本質」後，這裡會換成 Sai 寫的摘要。"
   }
 }

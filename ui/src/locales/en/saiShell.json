@@ -415,6 +415,25 @@
     "renameSave": "Save",
     "renameCancel": "Cancel",
     "renameFailed": "The name did not change. It cannot be empty and has at most 80 characters.",
-    "noTopic": "(directly in this domain)"
+    "noTopic": "(directly in this domain)",
+    "relation": {
+      "RELATED_TO": "{{from}} relates to {{to}}",
+      "MENTIONS": "{{from}} mentions {{to}}",
+      "DEFINES": "{{from}} defines {{to}}",
+      "SUPPORTS": "{{from}} supports {{to}}",
+      "CONTRADICTS": "{{from}} contradicts {{to}}",
+      "QUALIFIES": "{{from}} qualifies {{to}}",
+      "USES": "{{from}} uses {{to}}",
+      "CITES": "{{from}} cites {{to}}",
+      "DERIVED_FROM": "{{from}} comes from {{to}}",
+      "ABOUT": "{{from}} is about {{to}}",
+      "PART_OF": "{{from}} is part of {{to}}",
+      "GENERALIZES": "{{from}} generalizes {{to}}",
+      "SPECIALIZES": "{{from}} is a kind of {{to}}",
+      "APPLIES_TO": "{{from}} applies to {{to}}",
+      "ANALOGOUS_TO": "{{from}} is like {{to}}"
+    },
+    "opening": "Opening text",
+    "openingHint": "This is the start of the text, not a summary. Press Extract essence to replace it with a summary."
   }
 }

@@ -80,7 +80,8 @@ def scripted_essence(prompt: str) -> str:
         conflicts = [{"about": "MOCK 示範", "sides": [
             {"source_id": r["id"], "position": f"MOCK：{head(r)}", "quote": head(r)} for r in rows[:2]]}]
     stances = [{"source_id": r["id"], "position": "MOCK 示範立場。"} for r in rows[:2]]
-    return json.dumps({"logic": logic, "stances": stances, "conflicts": conflicts}, ensure_ascii=False)
+    summary = f"MOCK 摘要：這份來源從「{head(first)}」談起。這是沙盒的固定文字，不是模型寫的。"
+    return json.dumps({"summary": summary, "logic": logic, "stances": stances, "conflicts": conflicts}, ensure_ascii=False)
 
 
 class DemoProvider(MockProvider):

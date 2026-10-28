@@ -295,3 +295,7 @@
 .sn-lib-job { margin-top: 10px; padding: 8px 10px; border: 1px solid var(--k2-line); border-radius: 8px; font-size: 13px; }
 .sn-lib-job p { margin: 0 0 4px; }
 .sn-lib-job .sn-lib-actions { padding-top: 6px; border-top: 0; }
+
+/* Owner 2026-10-28: room between the code line and the first section. */
+.sn-lib-drawer .sn-lib-page-code { margin: 6px 0 16px; }
+.sn-lib-essence-summary { margin: 0 0 12px; line-height: 1.75; }

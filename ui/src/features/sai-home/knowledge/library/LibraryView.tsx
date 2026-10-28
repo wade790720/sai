@@ -26,6 +26,7 @@ import {
   runtimeLibrarySources,
 } from '../../../../lib/runtimeApi'
 import {
+  grownLabel,
   importedDay,
   jobActive,
   jobPhase,
@@ -88,6 +89,7 @@ export function LibraryView({ closeToken, onDrawer, onAsk }: {
   const [moving, setMoving] = useState(false)
   const [moveError, setMoveError] = useState(false)
   const [essence, setEssence] = useState<{
+    summary?: string
     logic: { text: string; source_ids: string[] }[]
     stances: { source_id: string; position: string }[]
     at?: string | null
@@ -252,7 +254,7 @@ export function LibraryView({ closeToken, onDrawer, onAsk }: {
       .then((found) => {
         if (!live) return
         setEssence(found && found.logic?.length
-          ? { logic: found.logic, stances: found.stances ?? [], at: found.at, question: found.question, stale: found.stale,
+          ? { summary: found.summary, logic: found.logic, stances: found.stances ?? [], at: found.at, question: found.question, stale: found.stale,
               evidence: found.evidence, conflicts: found.conflicts }
           : null)
       })
@@ -272,7 +274,7 @@ export function LibraryView({ closeToken, onDrawer, onAsk }: {
         setEssenceError(true)
         return
       }
-      setEssence({ logic: result.logic, stances: result.stances, at: result.at, question: result.question, stale: false,
+      setEssence({ summary: result.summary, logic: result.logic, stances: result.stances, at: result.at, question: result.question, stale: false,
         evidence: result.evidence, conflicts: result.conflicts })
     } catch {
       if (ticket === viewTicket.current) setEssenceError(true)
@@ -571,6 +573,13 @@ export function LibraryView({ closeToken, onDrawer, onAsk }: {
             {essence.at && <p className="sn-lib-essence-at">{t('library.essenceAt', { date: essence.at.slice(0, 10) })}</p>}
             {essence.question && <p className="sn-lib-essence-at">{t('library.essenceQuestion', { question: essence.question })}</p>}
             {essence.stale && <p className="sn-lib-err" data-testid="lib-essence-stale">{t('library.essenceStale')}</p>}
+            {/* With a source open, its page shows the summary; here it is for a topic. */}
+            {essence.summary && !pageId && (
+              <>
+                <span>{t('library.summary')}</span>
+                <p className="sn-lib-essence-summary" data-testid="lib-essence-summary">{essence.summary}</p>
+              </>
+            )}
             <span>{t('library.logic')}</span>
             <ul>
               {essence.logic.map((sentence, index) => {
@@ -731,7 +740,7 @@ export function LibraryView({ closeToken, onDrawer, onAsk }: {
           {page && (
             <>
               {(page.code || (page.original_title && page.original_title !== page.title)) && (
-                <p className="sn-lib-note" data-testid="lib-page-code">
+                <p className="sn-lib-note sn-lib-page-code" data-testid="lib-page-code">
                   {page.code && <span className="sn-lib-code">{page.code}</span>}
                   {page.original_title && page.original_title !== page.title && t('library.originalTitle', { title: page.original_title })}
                 </p>
@@ -742,9 +751,12 @@ export function LibraryView({ closeToken, onDrawer, onAsk }: {
                   <button type="button" className="sn-lib-cite" onClick={() => setPageId(page.same_bytes_as ?? null)}>{t('library.openSameBytes')}</button>
                 </p>
               )}
-              <div className="sn-lib-sec">
-                <span>{t('library.summary')}</span>
-                <p>{page.summary || t('library.noneYet')}</p>
+              {/* Owner 2026-10-28: the summary is the narrative one from 萃取本質; before that, the opening text says what it is. */}
+              <div className="sn-lib-sec" data-testid="lib-page-summary">
+                {essence?.summary
+                  ? <><span>{t('library.summary')}</span><p>{essence.summary}</p></>
+                  : <><span>{t('library.opening')}</span><p>{page.summary || t('library.noneYet')}</p>
+                    {page.summary && <p className="sn-lib-note">{t('library.openingHint')}</p>}</>}
               </div>
               <div className="sn-lib-sec">
                 <span>{t('library.original')}</span>
@@ -770,7 +782,7 @@ export function LibraryView({ closeToken, onDrawer, onAsk }: {
                 <span>{t('library.candidates')}</span>
                 {page.candidates.length === 0
                   ? <p>{t('library.noneYet')}</p>
-                  : <ul>{page.candidates.map((item) => <li key={item.id}>{item.title}</li>)}</ul>}
+                  : <ul>{page.candidates.map((item) => <li key={item.id}>{grownLabel(item, t)}</li>)}</ul>}
               </div>
               <AliasBox
                 key={page.id}
