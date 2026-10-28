@@ -395,7 +395,9 @@ export interface ReorgPreview {
   ok: boolean
   error?: string | null
   purpose: string
+  /** The engine in use now: the one the next chat turn would use. */
   provider: string | null
+  model?: string | null
   source_ids: string[]
   count: number
   head_chars: number
@@ -408,13 +410,13 @@ export async function runtimeLibraryReorgPreview(): Promise<ReorgPreview> {
 
 /** The consent names the purpose, the provider and the exact source set the Owner saw. A 409 means it changed. */
 export async function runtimeLibraryReorganize(preview: ReorgPreview): Promise<{ ok: boolean; error?: string | null; proposals: LibraryProposal[] }> {
-  const consent = { purpose: preview.purpose, provider: preview.provider, scope: preview.scope }
+  const consent = { purpose: preview.purpose, provider: preview.provider, model: preview.model ?? null, scope: preview.scope }
   return fetchJson('/v1/library/reorganize', { method: 'POST', body: JSON.stringify({ consent }) })
 }
 
 /** LIBRARY-JOBS-001: an Owner grant for one organize job, from the preview the Owner saw. */
 export async function runtimeLibraryGrant(preview: ReorgPreview): Promise<{ id: string }> {
-  const consent = { purpose: preview.purpose, provider: preview.provider, scope: preview.scope }
+  const consent = { purpose: preview.purpose, provider: preview.provider, model: preview.model ?? null, scope: preview.scope }
   const body = await fetchJson<{ grant: { id: string } }>('/v1/library/grants', {
     method: 'POST', body: JSON.stringify({ consent, max_calls: 1, ttl_hours: 24 }),
   })

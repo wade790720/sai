@@ -189,14 +189,34 @@ class LibraryReorg:
                 break
         return rows
 
-    def _provider(self) -> Optional[str]:
-        """The provider a call would go to now: the first eligible one, a network provider before mock."""
-        if self.router is None or not hasattr(self.router, "eligible_providers"):
-            return None
+    def route(self) -> tuple[Optional[str], Optional[str]]:
+        """(provider, model) of the engine in use now: the one the next chat turn would use.
+
+        That is ModelRouter.predicted_answer_route(): configured, enabled and not cooling
+        down after errors, in the chat route order, with that provider's current model.
+        Never a provider the person is not using now. Only when no network engine is
+        available is the local mock used (sandbox, tests); a router without the
+        prediction falls back to the first eligible provider.
+        """
+        router = self.router
+        if router is None:
+            return None, None
+        predicted = router.predicted_answer_route() if hasattr(router, "predicted_answer_route") else None
+        if predicted and predicted.get("provider"):
+            return str(predicted["provider"]), (str(predicted["model"]) if predicted.get("model") else None)
+        if not hasattr(router, "eligible_providers"):
+            return None, None
         from sai.models.schema import Capability
 
-        names = self.router.eligible_providers(task_type=PURPOSE, capability=Capability.FAST.value)
-        return next((n for n in names if n != "mock"), "mock" if "mock" in names else None)
+        names = router.eligible_providers(task_type=PURPOSE, capability=Capability.FAST.value)
+        name = next((n for n in names if n != "mock"), "mock" if "mock" in names else None)
+        if name is None:
+            return None, None
+        model = getattr((getattr(router, "providers", None) or {}).get(name), "model", None)
+        return name, (str(model) if model else None)
+
+    def _provider(self) -> Optional[str]:
+        return self.route()[0]
 
     @staticmethod
     def scope(source_ids: list[str]) -> str:
@@ -207,9 +227,9 @@ class LibraryReorg:
         """What one organize call would send, and to which provider. Sends nothing (ADR-081)."""
         rows = self.catalogue()
         ids = [row["id"] for row in rows]
-        provider = self._provider()
+        provider, model = self.route()
         return {"ok": provider is not None or not rows, "error": None if provider or not rows else "no_model",
-                "purpose": PURPOSE, "provider": provider, "source_ids": ids, "count": len(ids),
+                "purpose": PURPOSE, "provider": provider, "model": model, "source_ids": ids, "count": len(ids),
                 "head_chars": HEAD_CHARS, "scope": self.scope(ids)}
 
     def reorganize(self, *, consent: Any) -> dict[str, Any]:
@@ -224,16 +244,18 @@ class LibraryReorg:
         rows = self.catalogue()
         if not rows:
             return {"ok": True, "error": None, "proposals": [], "counts": {"catalogue": 0}}
-        provider = self._provider()
+        provider, model = self.route()
         if provider is None:
             return {"ok": False, "error": "no_model", "proposals": []}
         if consent.get("provider") != provider or consent.get("scope") != self.scope([r["id"] for r in rows]):
             return {"ok": False, "error": "consent_mismatch", "proposals": []}
+        if "model" in consent and consent.get("model") != model:
+            return {"ok": False, "error": "consent_mismatch", "proposals": []}  # the engine changed since the preview
         request = self.build_request(rows)
         try:
             response = self.router.generate_request(
                 request, task_type=PURPOSE, provider=provider, allow_fallback=False,
-                only_providers=frozenset({provider}),
+                only_providers=frozenset({provider}), **({"model": model} if model else {}),
             )
         except Exception:  # noqa: BLE001 — a model problem is a refusal, not a crash
             return {"ok": False, "error": "no_model", "proposals": []}

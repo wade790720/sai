@@ -126,13 +126,13 @@ class LibraryJobs:
             raise ReorgError("nothing_to_organize")
         if consent.get("provider") != preview["provider"] or consent.get("scope") != preview["scope"]:
             raise ReorgError("consent_mismatch", 409)
+        if "model" in consent and consent.get("model") != preview.get("model"):
+            raise ReorgError("consent_mismatch", 409)  # the engine in use changed since the preview
         if max_cost_usd is not None and not price_per_mtok_usd:
             raise ReorgError("price_required")  # Sai has no price table; the Owner states the price
         router = self.reorg.router
-        from sai.models.schema import Capability
-
-        chain = router.model_chain(preview["provider"], Capability.FAST.value) if hasattr(router, "model_chain") else []
-        model = chain[0] if chain else str(getattr((getattr(router, "providers", None) or {}).get(preview["provider"]), "model", ""))
+        # The engine in use now (the chat's next route), the same one the preview named.
+        model = preview.get("model") or ""
         hours = min(max(float(ttl_hours or MAX_TTL_HOURS), 0.01), MAX_TTL_HOURS)
         sources = []
         for sid in preview["source_ids"]:

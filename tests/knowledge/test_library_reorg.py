@@ -419,3 +419,54 @@ def test_http_reorganize_accept_all_and_search_by_code(monkeypatch, tmp_path):
         assert alias.supplied_by == HUMAN_SUPPLIED and alias.actor == "owner"
     finally:
         httpd.shutdown()
+
+
+class ActiveRouter(FakeRouter):
+    """anthropic comes first in the fallback order, but chat is using openai now."""
+
+    def __init__(self, reply, active=("openai", "gpt-active")) -> None:
+        super().__init__(reply, answers_as=active[0])
+        self.active = active
+
+    def eligible_providers(self, **_kw):
+        return ["anthropic", "openai", "mock"]
+
+    def predicted_answer_route(self):
+        return {"provider": self.active[0], "model": self.active[1], "egress_host": "api.example", "external": True}
+
+
+def test_the_engine_in_use_is_named_not_the_first_in_the_fallback_order(tmp_path):
+    library, _s, ids, _v = _setup(tmp_path, FILES)
+    router = ActiveRouter(_reply({"source_id": ids["note.html"], "domain": "醫學", "topic": "護理", "title": "A"}))
+    reorg = LibraryReorg(library, router=router)
+    view = reorg.preview()
+    assert (view["provider"], view["model"]) == ("openai", "gpt-active")
+    consent = {**_ok(reorg), "model": view["model"]}
+    assert reorg.reorganize(consent=consent)["ok"] is True
+    call = router.calls[-1]
+    assert call["provider"] == "openai" and call["model"] == "gpt-active"
+    assert call["only_providers"] == frozenset({"openai"})
+
+
+def test_a_consent_for_another_model_is_refused(tmp_path):
+    library, _s, _ids, _v = _setup(tmp_path, FILES)
+    router = ActiveRouter(_reply())
+    reorg = LibraryReorg(library, router=router)
+    stale = {**_ok(reorg), "model": "gpt-old"}
+    assert reorg.reorganize(consent=stale)["error"] == "consent_mismatch"
+    assert router.calls == []
+
+
+def test_the_real_router_names_the_route_chat_would_use(tmp_path, monkeypatch):
+    """A cooling anthropic is skipped, the same way the next chat turn skips it."""
+    from sai.models.routing import ModelRouter
+
+    library, _s, _ids, _v = _setup(tmp_path, FILES)
+    router = ModelRouter()
+    for name in ("anthropic", "openai"):
+        monkeypatch.setattr(router.providers[name], "configured", lambda: True, raising=False)
+    monkeypatch.setattr(router.health, "cooling", lambda name, model: object() if name == "anthropic" else None)
+    route = router.predicted_answer_route()
+    reorg = LibraryReorg(library, router=router)
+    assert route and route["provider"] != "anthropic"
+    assert (reorg.preview()["provider"], reorg.preview()["model"]) == (route["provider"], route["model"])

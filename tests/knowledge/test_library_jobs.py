@@ -372,3 +372,17 @@ def test_http_grant_job_cancel_and_status(monkeypatch, tmp_path):
         assert "checkpoint" not in get(f"/v1/library/jobs/{job_id}")["job"]  # the raw answer stays on disk
     finally:
         httpd.shutdown()
+
+
+def test_the_grant_binds_the_engine_in_use(tmp_path):
+    class Active(FakeRouter):
+        def predicted_answer_route(self):
+            return {"provider": "fakeprov", "model": "chat-model-now", "egress_host": "api.fake.example"}
+
+    router = Active()
+    jobs, reorg, _s, _ids = _setup(tmp_path, router)
+    grant = jobs.grant(consent={**_consent(reorg), "model": "chat-model-now"})
+    assert (grant["provider"], grant["model"]) == ("fakeprov", "chat-model-now")
+    with pytest.raises(ReorgError) as err:
+        jobs.grant(consent={**_consent(reorg), "model": "another-model"})
+    assert err.value.code == "consent_mismatch"
