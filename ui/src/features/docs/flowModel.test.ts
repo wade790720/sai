@@ -2,19 +2,19 @@ import { describe, expect, it } from 'vitest'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { createElement } from 'react'
 import { SaiFlow } from './SaiFlow'
-import { flowStages, isFlowKind } from './flowModel'
+import { isFlowKind } from './flowModel'
 import { focusedDocs } from './focusedDocs'
 describe('focused Docs contracts', () => {
  it('limits custom diagrams to the two authorized models', () => {
   expect(isFlowKind('library')).toBe(true); expect(isFlowKind('memory')).toBe(true)
   expect(isFlowKind('<script>')).toBe(false)
-  expect(flowStages.library.map(s => s[0])).toEqual(['Capture', 'Understand', 'Classify', 'Connect'])
  })
  for (const kind of ['library', 'memory'] as const) for (const english of [true, false]) {
   it(`${kind} has accessible structure and limits in ${english ? 'en' : 'zh-TW'}`, () => {
    const html = renderToStaticMarkup(createElement(SaiFlow, {kind, english}))
    expect(html).toContain('aria-labelledby='); expect(html.match(/<li>/g)).toHaveLength(4)
    expect(html).toContain(english ? 'Conceptual model' : '概念模型')
+   if (kind === 'library') expect(html).toContain('02 Understand + 03 Classify + 04 Connect')
    expect(html).toContain(kind === 'library' ? 'Govern' : english ? 'Explicit human decision' : '本人明確確認')
   })
  }

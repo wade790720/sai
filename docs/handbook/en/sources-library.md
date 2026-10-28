@@ -8,7 +8,7 @@ Turn scattered input into understandable, traceable and reusable sources. The li
 library
 ```
 
-Orbits describe relationships between capabilities, not job progress. Capture → Understand → Classify → Connect is the reading path. Govern spans every stage. Retrieve and Maintain remain available continuously; search does not wait for seven sequential gates.
+The vertical cards describe the integrated experience, not job progress. Capture → Understand → Classify → Connect is the reading path. Govern spans every stage. Retrieve and Maintain remain available continuously; search does not wait for seven sequential gates.
 
 ## Seven capabilities
 

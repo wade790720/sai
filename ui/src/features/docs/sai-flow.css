@@ -1,35 +1,18 @@
 .handbook__article[data-focused-doc=true] { font-family: var(--sai-font, Inter, system-ui, sans-serif); }
 .sn-docs:has(.handbook__article[data-focused-doc=true]) .sn-docs__page { overflow-wrap: anywhere; flex-wrap: wrap; }
 @media (max-width: 900px) { .sn-docs:has(.handbook__article[data-focused-doc=true]) .sn-docs__toc { max-height: 110px; } }
-.sai-flow { --flow-violet: #b8a8ed; --flow-teal: #87c8be; margin: 28px 0 36px; padding: 24px; border: 1px solid var(--sai-hairline-strong, #353342); border-radius: 16px; background: #080a10; color: #e5e2ef; }
-.sai-flow figcaption { font-size: 20px; font-weight: 500; line-height: 1.5; }
-.handbook__article .sai-flow p { margin: 0; color: #c4bed5; }
-.handbook__article .sai-flow__boundary { padding: 12px 0 16px; border-bottom: 1px solid #393348; font-size: 13px; color: var(--flow-violet); }
-.sai-flow__universe { position: relative; height: 430px; isolation: isolate; background: radial-gradient(ellipse at center, #28204480, transparent 68%); }
-.sai-flow__orbits { position: absolute; width: 100%; height: 100%; fill: none; stroke: #70618d; stroke-width: 1; opacity: .75; }
-.sai-flow__orbits path { stroke: var(--flow-violet); stroke-width: 2; }
-.sai-flow__orbits .sai-flow__spokes { stroke: #766492; stroke-width: 1; }
-.sai-flow__orbits circle { stroke: var(--flow-teal); }
-.sai-flow__core { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: 175px; text-align: center; display: grid; gap: 6px; }
-.sai-flow__core strong { font-size: 18px; color: #e5dfff; }
-.sai-flow__core span { font-size: 12px; color: var(--flow-teal); }
-.handbook__article .sai-flow__stages { list-style: none; padding: 34px 0; margin: 0; height: 100%; display: grid; grid-template-columns: 1fr 1fr; align-content: space-between; gap: 145px 36px; position: relative; box-sizing: border-box; }
-.handbook__article .sai-flow__stages li { margin: 0; padding: 12px; display: flex; gap: 10px; align-items: center; background: #101019; border: 1px solid #514368; border-radius: 12px; min-width: 0; }
-.sai-flow__stages li:nth-child(3) { grid-row: 2; grid-column: 2; }
-.sai-flow__stages li:nth-child(4) { grid-row: 2; grid-column: 1; }
-.sai-flow__number { flex: 0 0 27px; height: 27px; line-height: 27px; text-align: center; border: 1px solid #a895d5; border-radius: 50%; color: var(--flow-violet); font-size: 12px; }
-.sai-flow__stages strong, .sai-flow__stages div > span { display: block; }
-.sai-flow__stages strong { font-size: 16px; font-weight: 500; }
-.sai-flow__stages div > span { font-size: 12px; line-height: 1.6; color: #c4bed5; overflow-wrap: anywhere; }
-.sai-flow__continuing { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; border-top: 1px solid #393348; padding-top: 16px; }
-.sai-flow__continuing strong, .sai-flow__continuing span { display: block; font-size: 13px; }
-.sai-flow__continuing strong { color: var(--flow-teal); font-weight: 500; }
-.handbook__article .sai-flow__note { font-size: 12px; line-height: 1.7; margin-top: 18px; }
-@media (max-width: 650px) {
- .sai-flow { padding: 16px; }
- .sai-flow__universe { height: auto; padding: 20px 0; }
- .sai-flow__orbits { display: none; }
- .sai-flow__core { position: static; transform: none; width: auto; margin: 0 0 22px; }
- .handbook__article .sai-flow__stages { display: flex; flex-direction: column; padding: 0; gap: 12px; }
- .sai-flow__continuing { grid-template-columns: 1fr; gap: 12px; }
-}
+.sai-flow { margin:28px 0 36px; padding:12px; border:1px solid #34313e; border-radius:16px; background:#111116; color:#edeaf2; }
+.sai-flow figcaption { padding:8px 8px 18px; font-size:18px; font-weight:600; line-height:1.5; }
+.handbook__article .sai-flow__stages { list-style:none; margin:0; padding:0; }
+.handbook__article .sai-flow__stages li { margin:0; padding:0; }
+.sai-flow__stage { min-height:92px; padding:18px 16px; box-sizing:border-box; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:8px; text-align:center; background:#0b0c10; border:1px solid transparent; border-radius:12px; }
+.sai-flow__stage.is-boundary { border-color:#45404f; background:transparent; }
+.sai-flow__stage strong,.sai-flow__continuing strong { font-size:15px; font-weight:600; line-height:1.5; }
+.sai-flow__stage span,.sai-flow__continuing span { font-size:13px; color:#c4bed0; line-height:1.6; }
+.sai-flow__stage svg { color:#d7cafa; flex-shrink:0; }
+.sai-flow__arrow { display:block; margin:10px auto; color:#a59bb6; }
+.sai-flow__continuing { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-top:8px; }
+.sai-flow__continuing > div { border:1px solid #393541; border-radius:12px; padding:16px 12px; display:flex; flex-direction:column; align-items:center; gap:6px; text-align:center; min-width:0; }
+.sai-flow__continuing svg { color:#a9d4cc; }
+.handbook__article .sai-flow__note { margin:14px 6px 4px; font-size:12px; line-height:1.7; color:#bcb4c9; }
+@media(max-width:480px) { .sai-flow__continuing { grid-template-columns:1fr; } .sai-flow__stage { padding:16px 12px; } }

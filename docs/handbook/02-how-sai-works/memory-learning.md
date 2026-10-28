@@ -8,7 +8,7 @@
 memory
 ```
 
-這是個人理解的概念模型，不是已實作的 Personal Understanding Engine。環形回路表示新證據會改變假說；確認不是永久定論，沉默也不是確認。
+這是個人理解的概念模型，不是已實作的 Personal Understanding Engine。底部更新回路表示新證據會改變假說；確認不是永久定論，沉默也不是確認。
 
 ## 觀察、假說、確認要分開
 

@@ -127,3 +127,7 @@ CURRENT_STATE 已更新 `last_updated` 與 `systems.docs-handbook.focused_librar
 ## Owner 回報後修正
 
 Owner 實際開啟時看不到新頁，原因是前次收尾還原了舊 generated bundle。已重新產生並納入後續提交，兩頁 body 均存在、validate_docs 通過。先前「不提交 generated、還原工作前內容」的交付方式已由本修正取代；原始 timestamp-only 檔案仍備份在本聊天 work/bundle-before.json。未重啟 8787。
+
+## Owner 視覺更正
+
+依 Owner 新附的原 session 圖片，已將兩頁環形圖改為直向卡片＋箭頭＋底部並列能力。圖書館明確合併 Understand／Classify／Connect，Govern 仍跨階段。先前報告的環形視覺描述由此更正。此次 Vitest 207 tests、型別與建置通過；完整 pytest 3231 passed／1 skipped 為前次結果，本次純文件／UI 修正未重跑後端全套。新截圖覆寫原 outputs；原聊天回報結果另存 delivery-status.json，不預先聲稱送達。

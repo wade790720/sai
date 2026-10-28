@@ -432,7 +432,8 @@
       "focused_library_memory": {
         "status": "verified",
         "note": "DOCS-LIBRARY-MEMORY-001: two zh-TW/en handbook pages, Sources > Library navigation, semantic orbital diagrams and mobile reading layout. Documentation only; no product navigation/data contract change. UI-only isolated smoke: 12/12 with mocked status and all other outbound requests blocked. Vitest src: 207 passed; 3231 passed, 1 skipped in 957.57s. Bare vitest run retains 11 pre-existing Playwright collection failures. Owner visual acceptance pending.",
-        "delivery_fix": "Regenerated and committed docs.bundle.json after Owner found the Library page unavailable. The previous restoration of the old generated bundle made the live dev UI stale."
+        "delivery_fix": "Regenerated and committed docs.bundle.json after Owner found the Library page unavailable. The previous restoration of the old generated bundle made the live dev UI stale.",
+        "visual_revision": "Owner clarified original session uses vertical flow cards. Both diagrams now use centered Lucide icons, stacked cards and arrows; Library groups Understand/Classify/Connect and keeps Govern cross-stage, Retrieve/Maintain persistent. Orbital layout replaced."
       }
     },
     "docs-handbook-mermaid": {

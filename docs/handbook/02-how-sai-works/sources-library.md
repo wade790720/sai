@@ -8,7 +8,7 @@
 library
 ```
 
-圖中的軌道表示能力的關係，不是背景工作的進度。Capture → Understand → Classify → Connect 是閱讀主線；Govern 橫跨所有階段，Retrieve 與 Maintain 持續作用。不是依序跑完七關才可以搜尋。
+圖中的直向卡片表示整合體驗，不是背景工作的進度。Capture → Understand → Classify → Connect 是閱讀主線；Govern 橫跨所有階段，Retrieve 與 Maintain 持續作用。不是依序跑完七關才可以搜尋。
 
 ## 七個環節，各自解決什麼
 
