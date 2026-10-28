@@ -155,3 +155,7 @@ docs validation、targeted Vitest 2 files／9 tests、tsc、vite build、正文�
 ## 記憶圖文分離與對齊
 
 記憶圖排版修正：證據鏈原則與概念模型說明移至雙語 Markdown 正文，圖內只保留輸入／四層卡片、箭頭及回饋路徑。回饋文字改用獨立 div/span 置中，避免正文段落樣式影響。6個契約測試、tsc、vite build、docs validation、4組隔離UI均通過；實測置中誤差小於0.01px，圖內無正文註記。圖書館未改；未重跑後端全套。
+
+## 圖書館標題與底部留白
+
+圖書館章節與圖內標題同步改為「Sai 最終理想的使用體驗流程」，en同步。底部註記覆蓋高優先級正文段落樣式，正常字距、6px上距、0px下margin，圖框底部實測13px。6個測試、tsc、vite build、docs validation及4組中英文桌面／手機量測通過，無溢出。記憶圖未改。

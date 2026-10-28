@@ -438,7 +438,8 @@
         "library_editorial_verification": "PASS: docs validation; targeted Vitest 2 files/9 tests; tsc; vite build; content/navigation assertions and live 5173 static bundle. No Memory source changes.",
         "memory_editorial_revision": "Memory zh-TW/en now explains individual/contextual patterns, value tradeoffs, narrative and judgment dimensions, evidence chains, confirmation, active prediction tests and dynamic revision. Removed session retrieval, implementation fields, file paths, quotas and reference appendix. Diagram and Library unchanged. PASS: docs validation, targeted Vitest 2 files/9 tests, tsc, vite build, content assertions and live 5173 static bundle.",
         "memory_structure_revision": "Owner corrected diagram against original session. Restored Long-term interaction input -> Evidence Layer -> Inference Layer -> Prediction Layer -> Validation Layer, feedback to Evidence/Inference and evidence-chain principle. Removed invented two-column Memory footer. Library rendering unchanged. PASS: six targeted tests, tsc, vite build, docs validation and four isolated zh-TW/en mobile/desktop smoke cases.",
-        "memory_layout_fix": "記憶圖排版修正：證據鏈原則與概念模型說明移至雙語 Markdown 正文，圖內只保留輸入／四層卡片、箭頭及回饋路徑。回饋文字改用獨立 div/span 置中，避免正文段落樣式影響。6個契約測試、tsc、vite build、docs validation、4組隔離UI均通過；實測置中誤差小於0.01px，圖內無正文註記。圖書館未改；未重跑後端全套。"
+        "memory_layout_fix": "記憶圖排版修正：證據鏈原則與概念模型說明移至雙語 Markdown 正文，圖內只保留輸入／四層卡片、箭頭及回饋路徑。回饋文字改用獨立 div/span 置中，避免正文段落樣式影響。6個契約測試、tsc、vite build、docs validation、4組隔離UI均通過；實測置中誤差小於0.01px，圖內無正文註記。圖書館未改；未重跑後端全套。",
+        "library_title_spacing": "圖書館章節與圖內標題同步改為「Sai 最終理想的使用體驗流程」，en同步。底部註記覆蓋高優先級正文段落樣式，正常字距、6px上距、0px下margin，圖框底部實測13px。6個測試、tsc、vite build、docs validation及4組中英文桌面／手機量測通過，無溢出。記憶圖未改。"
       }
     },
     "docs-handbook-mermaid": {

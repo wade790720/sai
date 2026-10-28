@@ -24,7 +24,7 @@ export function SaiFlow({ kind, english }: { kind: FlowKind; english: boolean })
     { icon: RefreshCw, title: 'Maintain', detail: pick('持續更新與維護', 'Keep reviewing and maintaining') },
   ] : []
   return <figure className={`sai-flow${library ? '' : ' sai-flow--memory'}`} aria-labelledby={`${id}-title`}>
-    <figcaption id={`${id}-title`}>{library ? pick('Sai 的整合式流程', 'Sai’s integrated flow') : pick('Personal Understanding Engine｜個人理解引擎', 'Personal Understanding Engine')}</figcaption>
+    <figcaption id={`${id}-title`}>{library ? pick('Sai 最終理想的使用體驗流程', 'Sai’s ideal end-to-end experience') : pick('Personal Understanding Engine｜個人理解引擎', 'Personal Understanding Engine')}</figcaption>
     <ol className="sai-flow__stages">{stages.map(({icon: Icon, title, detail, boundary}, index) => <li key={title}>
       {index > 0 && <ArrowDown className="sai-flow__arrow" size={16} aria-hidden="true" />}
       <div className={`sai-flow__stage${boundary ? ' is-boundary' : ''}`}>

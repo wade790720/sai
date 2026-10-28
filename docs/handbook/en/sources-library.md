@@ -22,7 +22,7 @@ Library design therefore covers the full information lifecycle. Classification, 
 
 These are not seven standalone features for a person to operate one by one. They are capabilities that a complete organization system needs.
 
-## Sai’s integrated flow
+## Sai’s ideal end-to-end experience
 
 ```sai-flow
 library

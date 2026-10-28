@@ -14,7 +14,7 @@
 .sai-flow__continuing { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-top:8px; }
 .sai-flow__continuing > div { border:1px solid #393541; border-radius:12px; padding:16px 12px; display:flex; flex-direction:column; align-items:center; gap:6px; text-align:center; min-width:0; }
 .sai-flow__continuing svg { color:#a9d4cc; }
-.handbook__article .sai-flow__note { margin:14px 6px 4px; font-size:12px; line-height:1.7; color:#bcb4c9; }
+.docs-reading .handbook__article .sai-flow__note { margin:6px 0 0; padding:0; max-width:none; font-size:12px; line-height:1.45; letter-spacing:0; word-spacing:0; text-align:left; text-indent:0; color:#bcb4c9; }
 @media(max-width:480px) { .sai-flow__continuing { grid-template-columns:1fr; } .sai-flow__stage { padding:16px 12px; } }
 
 .sai-flow--memory .sai-flow__stages li:last-child .sai-flow__stage { background:#17231f; border-color:#394a42; }
