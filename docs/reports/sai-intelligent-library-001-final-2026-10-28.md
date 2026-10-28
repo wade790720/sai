@@ -27,7 +27,7 @@ The PRs are stacked, because each needs the one before. None assumes the one bef
 |---|---|---|---|---|
 | wade790720/sai#23 (draft) | `claude/sai-intelligent-library-236b56` | `main` (`ac358d6`) | LIBRARY-REORG-001 + consent (ADR-081) | `f6ee128`, `c33ee59`, `6f80a51`, `753a094`, `5f9a7c2` |
 | wade790720/sai#24 (draft) | `feat/library-evidence-labels` | #23's branch | LIBRARY-EVIDENCE-001 (WS-D, ADR-082) | `c10c2fa`, `338ffd6` |
-| WS-B PR (draft, link in the PR list) | `feat/library-jobs` | #24's branch | LIBRARY-JOBS-001 (WS-B, ADR-083) | `62fb551`, `e4cbbdc`, and this report's commit |
+| wade790720/sai#26 (draft) | `feat/library-jobs` | #24's branch | LIBRARY-JOBS-001 (WS-B, ADR-083) | `62fb551`, `e4cbbdc`, and this report's commit |
 
 Risk tracker, separate as asked: wade790720/sai#25 ("Router: provider=X, allow_fallback=False can still call another provider when X is skipped").
 
@@ -138,5 +138,5 @@ Earlier full runs:
 
 1. Real-provider run on a scratch copy: organize proposal quality, evidence-label rates, and job timing and charges. This needs provider, model and budget authorization.
 2. Decision on #25 (router pinning for other callers).
-3. Merge order if accepted: #23, then #24, then WS-B.
+3. Merge order if accepted: #23, then #24, then #26.
 4. Carried over unchanged: V1-5-ACCEPTANCE-001.
