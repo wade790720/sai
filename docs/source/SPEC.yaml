@@ -1,11 +1,17 @@
 system:
   name: Sai
-  version: "0.19"
+  version: "0.20"
   type: Personal Cognitive Operating System
   project_root: "C:\\Users\\Wade_TPE\\Documents\\Sai"
   status: Active
   authority: Wade + Sai Architecture Review
   change_note: >
+    0.20 (2026-10-28, LIBRARY-JOBS-001 / ADR-083, Chief Architect
+    approval 2026-10-28): durable Library jobs under a stored, expiring
+    Owner grant (library_jobs). Checkpointed phases, budget and grant
+    checks before the provider call, ambiguous requests never resent on
+    their own, cancel, Owner retry, restart recovery. CognitionJob is
+    unchanged.
     0.19 (2026-10-28, LIBRARY-EVIDENCE-001 / ADR-082, Chief Architect
     approval 2026-10-28): evidence labels on an essence (essence_evidence).
     SUPPORTED, INFERRED, INSUFFICIENT per sentence and CONFLICTED or
@@ -2871,3 +2877,22 @@ essence_evidence:
   surface: "Each essence sentence shows its label (有引文 / 推論 / 證據不足) with a hint; 依據 opens the quotes and, except for INFERRED, the failing reasons. Conflicts show as 來源矛盾 or 可能矛盾，待確認 with both sides. The SUPPORTED hint says it is a quote check only."
   limits: "A quote match is not semantic entailment. A sentence that combines figures from two sources fails the per-source figure rule and shows INSUFFICIENT. Conflicts are only those the model declares."
   sandbox: "The sandbox demo provider answers the essence prompt with MOCK sentences that produce every label (sai/sandbox/provider.py scripted_essence)."
+
+# LIBRARY-JOBS-001 - durable Library jobs under an Owner grant (Chief Architect approval 2026-10-28)
+library_jobs:
+  status: implemented
+  source_task: LIBRARY-JOBS-001
+  decision: ADR-083
+  design: docs/reports/library-jobs-and-evidence-design-2026-10-28.md
+  module: "sai/knowledge/library_jobs.py (LibraryJobs). Own store; CognitionJob and its worker are not touched. First and only job kind: library_reorg."
+  files: "<workspace>/knowledge/library/grants.jsonl and jobs.jsonl, append-only, latest row per id wins, written with append_jsonl_line."
+  grant: "{id, purpose: library_reorg, workspace_id, sources [{id, content_hash}], scope, provider, model, egress_host, max_calls (1..3, default 1), max_tokens, max_cost_usd, price_per_mtok_usd, expires_at (at most 24 hours), revoked_at, used_calls, used_tokens_est, authorization {actor: owner, via: POST /v1/library/grants, at, preview}}. Created only by POST /v1/library/grants from a consent that still matches the preview (else 409 consent_mismatch). A money budget needs the Owner's own price per million tokens (price_required): Sai has no price table. Document text, a model reply or an API key never creates or widens a grant. POST /v1/library/grants/{id}/revoke."
+  job: "{id, workspace_id, kind, grant_id, inputs {sources, scope}, pipeline_version, state, reason, phases {catalogue, provider_call, write_proposals: {status, attempts, error}}, provider_call {status: not_sent | sent | answered | ambiguous, request_id, provider, model, tokens_est}, checkpoint {answer}, cancel_requested_at, result}. States: PENDING, RUNNING, WAITING_APPROVAL, SUCCEEDED, PARTIAL, FAILED, CANCELLED."
+  before_the_call: "In order: the catalogue and every source content_hash must equal the grant's (else WAITING_APPROVAL sources_changed); the grant must be neither revoked, expired nor out of calls; the provider must still be eligible and its egress host equal the grant's; the request's token estimate (characters in plus the answer allowance, an upper bound) must fit the remaining max_tokens and, when set, max_cost_usd. Then the grant's use is written, then the job row with provider_call sent, then the one call: generate_request(provider, model, allow_fallback=False, only_providers={provider})."
+  ambiguous: "An exception from the call, or a restart that finds provider_call sent with no answer, makes the job PARTIAL with provider_call ambiguous and the reason 'it may have been charged; not resent'. No automatic resend. Exactly-once provider execution is not claimed."
+  retry_cancel_recovery: "POST /v1/library/jobs/{id}/cancel: before the run it is CANCELLED; while the request is out, the answer is thrown away and the job is CANCELLED; a cancel written meanwhile is never overwritten by the running job. POST /v1/library/jobs/{id}/retry {grant_id?}: only for FAILED, PARTIAL or WAITING_APPROVAL, by the Owner; a resend uses another grant call, so with a used-up grant it waits as calls_used_up; a new grant must cover the same scope. On start SaiCore runs recover(): RUNNING with a sent request becomes PARTIAL ambiguous, any other RUNNING becomes PENDING. Local writes retry at most 3 times."
+  idempotency: "Proposals written by a job carry job_id and an id fixed per (job, source); a rerun of write_proposals finds them and writes nothing new. The answer is kept in the job checkpoint, so a rerun after the call does not call again."
+  worker: "One daemon thread per runtime, started by the job routes (create, retry, list), ending after 5 idle seconds. Tests call process() directly."
+  routes: "POST /v1/library/grants, GET /v1/library/grants/{id}, POST /v1/library/grants/{id}/revoke, POST /v1/library/jobs {grant_id}, GET /v1/library/jobs, GET /v1/library/jobs/{id}, POST /v1/library/jobs/{id}/cancel, POST /v1/library/jobs/{id}/retry. Workspace-scoped: another Workspace's id is 404. The job view leaves out the checkpoint (the raw answer stays on disk)."
+  surface: "The organize panel creates a one-call, 24-hour grant from the preview, starts a job and follows it: state, phase, reason, Cancel while it moves, Retry (with a new grant, so the consent box must be ticked again) when it failed, waits or is uncertain. The latest job comes back when the panel opens."
+  not_in_scope: "asynchronous import; essence as a job; a queue across processes; scheduled runs; other router callers (risk issue wade790720/sai#25)."

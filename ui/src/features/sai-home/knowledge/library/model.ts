@@ -181,6 +181,45 @@ export function reasonKey(reason: string | null): string {
   return 'other'
 }
 
+/** LIBRARY-JOBS-001. A job as the runtime shows it (the model's raw answer is not sent). */
+export interface LibraryJob {
+  id: string
+  state: 'PENDING' | 'RUNNING' | 'WAITING_APPROVAL' | 'SUCCEEDED' | 'PARTIAL' | 'FAILED' | 'CANCELLED'
+  reason: string | null
+  grant_id: string
+  phases: Record<string, { status: string; attempts: number; error: string | null }>
+  provider_call: { status: string; provider: string; model: string }
+  result: { proposals: number } | null
+}
+
+export const JOB_PHASES = ['catalogue', 'provider_call', 'write_proposals'] as const
+
+/** A job that is still moving: the screen polls it. */
+export function jobActive(job: Pick<LibraryJob, 'state'> | null): boolean {
+  return job !== null && (job.state === 'PENDING' || job.state === 'RUNNING')
+}
+
+/** The phase a running job is in, for the progress line. */
+export function jobPhase(job: Pick<LibraryJob, 'phases'>): string {
+  return JOB_PHASES.find((name) => job.phases[name]?.status !== 'SUCCEEDED') ?? 'write_proposals'
+}
+
+const JOB_REASONS = ['grant_revoked', 'grant_expired', 'calls_used_up', 'sources_changed', 'provider_unavailable',
+  'egress_host_changed', 'token_budget', 'cost_budget', 'provider_error', 'provider_mismatch', 'not_json',
+  'write_failed', 'cancelled']
+
+/** The job's reason as a translation key under library.job.reason. */
+export function jobReasonKey(job: Pick<LibraryJob, 'reason' | 'provider_call'>): string {
+  if (job.provider_call?.status === 'ambiguous') return 'ambiguous'
+  const reason = job.reason ?? ''
+  return JOB_REASONS.find((key) => reason === key || reason.startsWith(`${key}:`)) ?? 'other'
+}
+
+/** Retry is offered when the Owner can do something: a failed, waiting or uncertain job. */
+export function jobRetryable(job: Pick<LibraryJob, 'state'> | null): boolean {
+  return job !== null && (job.state === 'FAILED' || job.state === 'PARTIAL' || job.state === 'WAITING_APPROVAL')
+}
+
 export interface ShelfSpot {
   domain: string
   topic: string

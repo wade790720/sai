@@ -1129,5 +1129,17 @@
     "decision": "Labels are computed in sai/runtime/essence.py with the existing grounding.check_support against the passages that were shown, never taken from the model reply. Sentence labels: SUPPORTED, INFERRED, INSUFFICIENT; declared conflicts: CONFLICTED or UNCONFIRMED. Every label records its basis (quote_in_shown_passage) and every check its reason. The pipeline version moves to essence/3, so earlier saved results show as stale.",
     "consequences": "The essence stays a derived artifact; nothing is promoted. The UI says a quote check is not a fact check. Known limit: a sentence that merges figures from two sources shows INSUFFICIENT. Real-model label rates are part of Owner acceptance, together with the V1-5-ACCEPTANCE-001 quote ratio.",
     "acceptance_note": "Chief Architect decision 2026-10-28 (APPROVED WITH CONDITIONS, WS-D approved to implement). Product acceptance stays with the Owner."
+  },
+  {
+    "id": "ADR-083",
+    "title": "Library jobs run under a stored, expiring, budgeted Owner grant; an unanswered request is never resent on its own",
+    "status": "accepted",
+    "date": "2026-10-28",
+    "spec_version": "0.20",
+    "area": "runtime",
+    "context": "SAI-INTELLIGENT-LIBRARY-001 WS-B. The Chief Architect approved a dedicated LibraryJob with durable checkpoints, bounded retries, cancel, recovery, partial failure and visible progress, without changing CognitionJob, and a stored expiring LibraryJobGrant bound to purpose, Workspace, source identities and versions, scope hash, provider, model, egress host, max_calls, max_tokens, budget, expiry, revocation and an Owner authorization record; single job and at most 24 hours by default; all budget checks before the call; ambiguous requests never resent automatically; no call after revoke or expiry; no grant from document content, AI replies or provider keys.",
+    "decision": "sai/knowledge/library_jobs.py implements grants and jobs as two append-only files beside the library shelves, following the CognitionJob checkpoint pattern in its own store. The grant pays before the request leaves; a sent request without an answer becomes ambiguous (PARTIAL) and only an Owner retry, using another grant call, sends again. The provider call is pinned with only_providers. The money budget uses a price the Owner states, because Sai has no price table.",
+    "consequences": "A job can be left running and survives a restart without double sending. A crash between the grant charge and the request uses one call without sending; the Owner sees calls_used_up and grants again. Token estimates are an upper bound (one token per character). Real-provider timing and charges are not tested (not authorized).",
+    "acceptance_note": "Chief Architect decision 2026-10-28 (APPROVED WITH CONDITIONS, WS-B architecture direction approved). Product acceptance stays with the Owner."
   }
 ]

@@ -2,6 +2,10 @@ import { describe, expect, it } from 'vitest'
 import {
   catalogLevels,
   importedDay,
+  jobActive,
+  jobPhase,
+  jobReasonKey,
+  jobRetryable,
   proposalChanges,
   reasonKey,
   withCode,
@@ -121,5 +125,37 @@ describe('evidence reasons (LIBRARY-EVIDENCE-001)', () => {
     expect(reasonKey('the quote is framed in the source as a claim, myth, question or condition')).toBe('framed')
     expect(reasonKey('names no acquired source (x)')).toBe('other')
     expect(reasonKey(null)).toBe('other')
+  })
+})
+
+describe('library jobs (LIBRARY-JOBS-001)', () => {
+  const phases = (done: number) => Object.fromEntries(['catalogue', 'provider_call', 'write_proposals']
+    .map((name, i) => [name, { status: i < done ? 'SUCCEEDED' : 'PENDING', attempts: 0, error: null }]))
+
+  it('polls only a moving job', () => {
+    expect(jobActive({ state: 'PENDING' })).toBe(true)
+    expect(jobActive({ state: 'RUNNING' })).toBe(true)
+    expect(jobActive({ state: 'PARTIAL' })).toBe(false)
+    expect(jobActive(null)).toBe(false)
+  })
+
+  it('names the phase that is not done yet', () => {
+    expect(jobPhase({ phases: phases(0) })).toBe('catalogue')
+    expect(jobPhase({ phases: phases(1) })).toBe('provider_call')
+    expect(jobPhase({ phases: phases(3) })).toBe('write_proposals')
+  })
+
+  it('says an unanswered request may have been charged', () => {
+    expect(jobReasonKey({ reason: 'request_sent_no_answer: x', provider_call: { status: 'ambiguous', provider: 'p', model: 'm' } })).toBe('ambiguous')
+    expect(jobReasonKey({ reason: 'token_budget: needs about 9, 1 left', provider_call: { status: 'not_sent', provider: 'p', model: 'm' } })).toBe('token_budget')
+    expect(jobReasonKey({ reason: 'grant_revoked', provider_call: { status: 'not_sent', provider: 'p', model: 'm' } })).toBe('grant_revoked')
+    expect(jobReasonKey({ reason: 'something new', provider_call: { status: 'not_sent', provider: 'p', model: 'm' } })).toBe('other')
+  })
+
+  it('offers retry only where the Owner can act', () => {
+    expect(jobRetryable({ state: 'PARTIAL' })).toBe(true)
+    expect(jobRetryable({ state: 'FAILED' })).toBe(true)
+    expect(jobRetryable({ state: 'SUCCEEDED' })).toBe(false)
+    expect(jobRetryable({ state: 'CANCELLED' })).toBe(false)
   })
 })

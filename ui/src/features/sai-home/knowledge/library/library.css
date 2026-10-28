@@ -276,3 +276,8 @@
 .sn-lib-essence .sn-lib-ev-why ul, .sn-lib-essence .sn-lib-ev-sides { margin: 2px 0 4px; padding-left: 16px; }
 .sn-lib-essence q { margin: 0 4px; color: var(--k2-ink-2); }
 .sn-lib-essence em { font-style: normal; color: #e9c08a; }
+
+/* LIBRARY-JOBS-001: one progress block for the organize job. */
+.sn-lib-job { margin-top: 10px; padding: 8px 10px; border: 1px solid var(--k2-line); border-radius: 8px; font-size: 13px; }
+.sn-lib-job p { margin: 0 0 4px; }
+.sn-lib-job .sn-lib-actions { padding-top: 6px; border-top: 0; }

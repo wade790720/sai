@@ -358,6 +358,42 @@
         "tooShort": "The quote is too short or too long",
         "other": "Did not pass the check"
       }
+    },
+    "job": {
+      "grantNote": "This creates an authorization for this one organize run: it goes only to the service named above, makes at most one call, lasts 24 hours, and you can cancel any time.",
+      "state": {
+        "PENDING": "Queued",
+        "RUNNING": "Organizing",
+        "WAITING_APPROVAL": "Needs your decision",
+        "SUCCEEDED": "Done",
+        "PARTIAL": "Outcome unknown",
+        "FAILED": "Not finished",
+        "CANCELLED": "Cancelled"
+      },
+      "phase": {
+        "catalogue": "Checking sources",
+        "provider_call": "Waiting for the model",
+        "write_proposals": "Writing suggestions"
+      },
+      "reason": {
+        "grant_revoked": "The authorization was revoked, so nothing more was sent.",
+        "grant_expired": "The authorization expired, so nothing more was sent.",
+        "calls_used_up": "This authorization has no calls left. Retry creates a new one.",
+        "sources_changed": "The sources changed after you agreed. Open the panel again and agree again.",
+        "provider_unavailable": "The model service in the authorization is not available now, so nothing was sent.",
+        "egress_host_changed": "The model service's address changed and no longer matches the authorization, so nothing was sent.",
+        "token_budget": "This run needs more than the authorization allows, so nothing was sent.",
+        "cost_budget": "The estimated cost is above the authorization's limit, so nothing was sent.",
+        "ambiguous": "The request was sent but no answer arrived. It may have been charged. Sai does not resend it on its own; press Retry to try again.",
+        "provider_error": "The model service returned an error.",
+        "provider_mismatch": "The answer came from another service and was thrown away.",
+        "not_json": "The model's answer was not in the suggestion format. Nothing was written.",
+        "write_failed": "The suggestions were not written.",
+        "cancelled": "You cancelled this run.",
+        "other": "Not finished."
+      },
+      "cancel": "Cancel",
+      "retry": "Retry"
     }
   }
 }

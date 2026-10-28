@@ -17,7 +17,7 @@ import {
 
 import { filenameHeader, type AttachmentReceipt, type EgressRoute } from '../features/home/attachments/model'
 import type { Collection, Route } from '../features/sai-home/collection/model'
-import type { EssenceConflict, LibraryPage, LibraryProposal, LibrarySource, LibraryTree, SentenceEvidence } from '../features/sai-home/knowledge/library/model'
+import type { EssenceConflict, LibraryJob, LibraryPage, LibraryProposal, LibrarySource, LibraryTree, SentenceEvidence } from '../features/sai-home/knowledge/library/model'
 export type { AttachmentReceipt, EgressRoute } from '../features/home/attachments/model'
 
 const DEFAULT_BASE = 'http://127.0.0.1:8787'
@@ -410,6 +410,43 @@ export async function runtimeLibraryReorgPreview(): Promise<ReorgPreview> {
 export async function runtimeLibraryReorganize(preview: ReorgPreview): Promise<{ ok: boolean; error?: string | null; proposals: LibraryProposal[] }> {
   const consent = { purpose: preview.purpose, provider: preview.provider, scope: preview.scope }
   return fetchJson('/v1/library/reorganize', { method: 'POST', body: JSON.stringify({ consent }) })
+}
+
+/** LIBRARY-JOBS-001: an Owner grant for one organize job, from the preview the Owner saw. */
+export async function runtimeLibraryGrant(preview: ReorgPreview): Promise<{ id: string }> {
+  const consent = { purpose: preview.purpose, provider: preview.provider, scope: preview.scope }
+  const body = await fetchJson<{ grant: { id: string } }>('/v1/library/grants', {
+    method: 'POST', body: JSON.stringify({ consent, max_calls: 1, ttl_hours: 24 }),
+  })
+  return body.grant
+}
+
+export async function runtimeLibraryJobStart(grantId: string): Promise<LibraryJob> {
+  const body = await fetchJson<{ job: LibraryJob }>('/v1/library/jobs', { method: 'POST', body: JSON.stringify({ grant_id: grantId }) })
+  return body.job
+}
+
+export async function runtimeLibraryJob(id: string): Promise<LibraryJob> {
+  const body = await fetchJson<{ job: LibraryJob }>(`/v1/library/jobs/${encodeURIComponent(id)}`)
+  return body.job
+}
+
+export async function runtimeLibraryJobs(): Promise<LibraryJob[]> {
+  const body = await fetchJson<{ jobs: LibraryJob[] }>('/v1/library/jobs')
+  return body.jobs
+}
+
+export async function runtimeLibraryJobCancel(id: string): Promise<LibraryJob> {
+  const body = await fetchJson<{ job: LibraryJob }>(`/v1/library/jobs/${encodeURIComponent(id)}/cancel`, { method: 'POST', body: '{}' })
+  return body.job
+}
+
+/** Owner retry. `grantId` attaches a new grant (for example when the old one has no calls left). */
+export async function runtimeLibraryJobRetry(id: string, grantId?: string): Promise<LibraryJob> {
+  const body = await fetchJson<{ job: LibraryJob }>(`/v1/library/jobs/${encodeURIComponent(id)}/retry`, {
+    method: 'POST', body: JSON.stringify(grantId ? { grant_id: grantId } : {}),
+  })
+  return body.job
 }
 
 export async function runtimeLibraryProposals(): Promise<LibraryProposal[]> {

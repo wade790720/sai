@@ -10,7 +10,12 @@ import {
   runtimeLibraryProposals,
   runtimeLibraryReorgPreview,
   RuntimeHttpError,
-  runtimeLibraryReorganize,
+  runtimeLibraryGrant,
+  runtimeLibraryJob,
+  runtimeLibraryJobCancel,
+  runtimeLibraryJobRetry,
+  runtimeLibraryJobs,
+  runtimeLibraryJobStart,
   type ReorgPreview,
   runtimeLibraryOriginal,
   runtimeLibrary,
@@ -21,6 +26,10 @@ import {
 } from '../../../../lib/runtimeApi'
 import {
   importedDay,
+  jobActive,
+  jobPhase,
+  jobReasonKey,
+  jobRetryable,
   proposalChanges,
   reasonKey,
   sameTopicOthers,
@@ -33,6 +42,7 @@ import {
   withoutDecided,
   type LibraryPage,
   type EssenceConflict,
+  type LibraryJob,
   type LibraryProposal,
   type SentenceEvidence,
   type LibrarySource,
@@ -91,6 +101,8 @@ export function LibraryView({ closeToken, onDrawer, onAsk }: {
   const [reorgNote, setReorgNote] = useState<'failed' | 'none' | 'consent' | 'changed' | 'nomodel' | null>(null)
   // ADR-081: the consent is for what this preview names, nothing more.
   const [preview, setPreview] = useState<ReorgPreview | null>(null)
+  // LIBRARY-JOBS-001: the organize run is a job under a grant; the panel follows it.
+  const [job, setJob] = useState<LibraryJob | null>(null)
   const [staleIds, setStaleIds] = useState<Set<string>>(() => new Set())
 
   const refresh = useCallback(() => setRevision((n) => n + 1), [])
@@ -230,19 +242,68 @@ export function LibraryView({ closeToken, onDrawer, onAsk }: {
   }, [])
   useEffect(() => { if (reorgOpen) void loadPreview() }, [reorgOpen, loadPreview])
 
+  // The latest job comes back when the panel opens (for example after a reload).
+  useEffect(() => {
+    if (!reorgOpen) return
+    let gone = false
+    runtimeLibraryJobs()
+      .then((jobs) => { if (!gone && jobs[0] && (jobActive(jobs[0]) || jobRetryable(jobs[0]))) setJob(jobs[0]) })
+      .catch(() => undefined)
+    return () => { gone = true }
+  }, [reorgOpen])
+
+  // Follow a moving job; when it finishes, show its suggestions.
+  useEffect(() => {
+    if (!job || !jobActive(job)) return
+    const id = window.setTimeout(() => {
+      runtimeLibraryJob(job.id)
+        .then(async (next) => {
+          setJob(next)
+          if (next.state === 'SUCCEEDED') {
+            const rows = await runtimeLibraryProposals()
+            setProposals(rows)
+            setStaleIds(new Set())
+            if (rows.length === 0) setReorgNote('none')
+          }
+        })
+        .catch(() => setReorgNote('failed'))
+    }, 800)
+    return () => window.clearTimeout(id)
+  }, [job])
+
   const reorganize = async () => {
     if (!consent || !preview) { setReorgNote('consent'); return }
     setReorgBusy(true)
     setReorgNote(null)
     try {
-      const result = await runtimeLibraryReorganize(preview)
-      if (!result.ok) { setReorgNote(result.error === 'no_model' ? 'nomodel' : 'failed'); return }
-      const rows = await runtimeLibraryProposals()
-      setProposals(rows)
-      setStaleIds(new Set())
-      if (rows.length === 0) setReorgNote('none')
+      const grant = await runtimeLibraryGrant(preview)
+      setJob(await runtimeLibraryJobStart(grant.id))
     } catch (err) {
       // 409: the sources or the provider changed after the Owner agreed. Show the new preview.
+      if (err instanceof RuntimeHttpError && err.code === 'consent_mismatch') {
+        setReorgNote('changed')
+        await loadPreview()
+      } else {
+        setReorgNote('failed')
+      }
+    } finally {
+      setReorgBusy(false)
+    }
+  }
+
+  const cancelJob = async () => {
+    if (!job) return
+    try { setJob(await runtimeLibraryJobCancel(job.id)) } catch { setReorgNote('failed') }
+  }
+
+  // Retry needs the Owner's consent again: a new grant from the current preview, then the same job.
+  const retryJob = async () => {
+    if (!job || !consent || !preview) { setReorgNote('consent'); return }
+    setReorgBusy(true)
+    try {
+      const grant = await runtimeLibraryGrant(preview)
+      setJob(await runtimeLibraryJobRetry(job.id, grant.id))
+    } catch (err) {
       if (err instanceof RuntimeHttpError && err.code === 'consent_mismatch') {
         setReorgNote('changed')
         await loadPreview()
@@ -387,7 +448,7 @@ export function LibraryView({ closeToken, onDrawer, onAsk }: {
               {t('library.reorgConsent')}
             </label>
             <div className="sn-lib-actions">
-              <button type="button" data-testid="lib-reorg-run" disabled={reorgBusy || !consent || !preview?.provider || !preview.count} onClick={() => void reorganize()}>
+              <button type="button" data-testid="lib-reorg-run" disabled={reorgBusy || jobActive(job) || !consent || !preview?.provider || !preview.count} onClick={() => void reorganize()}>
                 {reorgBusy ? t('library.reorgRunning') : t('library.reorgStart')}
               </button>
               {proposals.length > 1 && (
@@ -400,6 +461,26 @@ export function LibraryView({ closeToken, onDrawer, onAsk }: {
             {reorgNote === 'consent' && <p className="sn-lib-err">{t('library.reorgConsentNeeded')}</p>}
             {reorgNote === 'changed' && <p className="sn-lib-err" data-testid="lib-reorg-changed">{t('library.reorgChanged')}</p>}
             {reorgNote === 'nomodel' && <p className="sn-lib-err">{t('library.reorgNoModel')}</p>}
+            {preview && preview.count > 0 && !job && <p className="sn-lib-note">{t('library.job.grantNote')}</p>}
+            {job && (
+              <div className="sn-lib-job" data-testid="lib-job" data-state={job.state} data-reason={job.reason ?? ''}>
+                <p>
+                  <strong>{t(`library.job.state.${job.state}`)}</strong>
+                  {jobActive(job) && <> · {t(`library.job.phase.${jobPhase(job)}`)}</>}
+                </p>
+                {!jobActive(job) && job.state !== 'SUCCEEDED' && (
+                  <p className={job.state === 'CANCELLED' ? 'sn-lib-note' : 'sn-lib-err'}>{t(`library.job.reason.${jobReasonKey(job)}`)}</p>
+                )}
+                <div className="sn-lib-actions">
+                  {jobActive(job) && (
+                    <button type="button" data-testid="lib-job-cancel" onClick={() => void cancelJob()}>{t('library.job.cancel')}</button>
+                  )}
+                  {jobRetryable(job) && (
+                    <button type="button" data-testid="lib-job-retry" disabled={reorgBusy || !consent} onClick={() => void retryJob()}>{t('library.job.retry')}</button>
+                  )}
+                </div>
+              </div>
+            )}
             {reorgNote === 'none' && <p className="sn-lib-note">{t('library.reorgNone')}</p>}
             <ul className="sn-lib-proposals">
               {proposals.map((item) => {
