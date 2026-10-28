@@ -435,7 +435,8 @@
         "delivery_fix": "Regenerated and committed docs.bundle.json after Owner found the Library page unavailable. The previous restoration of the old generated bundle made the live dev UI stale.",
         "visual_revision": "Owner clarified original session uses vertical flow cards. Both diagrams now use centered Lucide icons, stacked cards and arrows; Library groups Understand/Classify/Connect and keeps Govern cross-stage, Retrieve/Maintain persistent. Orbital layout replaced.",
         "library_editorial_revision": "Owner clarified Sources > Library was conversational context, not a Docs navigation request. Removed Sources section, placed Library after Knowledge in existing how section, retitled page Library, removed session provenance and engineering-report prose. Rewrote zh-TW/en around integrated autonomous organization, seven lifecycle capabilities, grounded synthesis and continuous maintenance. Memory page unchanged.",
-        "library_editorial_verification": "PASS: docs validation; targeted Vitest 2 files/9 tests; tsc; vite build; content/navigation assertions and live 5173 static bundle. No Memory source changes."
+        "library_editorial_verification": "PASS: docs validation; targeted Vitest 2 files/9 tests; tsc; vite build; content/navigation assertions and live 5173 static bundle. No Memory source changes.",
+        "memory_editorial_revision": "Memory zh-TW/en now explains individual/contextual patterns, value tradeoffs, narrative and judgment dimensions, evidence chains, confirmation, active prediction tests and dynamic revision. Removed session retrieval, implementation fields, file paths, quotas and reference appendix. Diagram and Library unchanged. PASS: docs validation, targeted Vitest 2 files/9 tests, tsc, vite build, content assertions and live 5173 static bundle."
       }
     },
     "docs-handbook-mermaid": {

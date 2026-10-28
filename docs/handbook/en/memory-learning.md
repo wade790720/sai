@@ -1,52 +1,78 @@
-# Memory: understand a person and remain open to correction
+# Memory
 
-Remembering a sentence is not understanding a person. Rigorous personal understanding explains its evidence, limits its context, predicts observable choices and revises when counterexamples appear.
+Memory should turn long-term interaction into a clearer, evidence-grounded and revisable understanding of a person. Beyond remembering what someone said, Sai needs to know where an understanding came from, when it applies and what remains unknown.
 
-## From interaction to revisable understanding
+## Understanding goes beyond broad labels
+
+“Values quality” or “thinks independently” can describe many people. More useful understanding identifies the situations, considerations and choices that distinguish a person.
+
+For example, someone may experiment quickly with new ideas but carefully polish work that represents their professional credibility. A testable hypothesis is that quality thresholds depend on importance, risk and stage of validation, rather than a blanket perfectionist label.
+
+That hypothesis needs evidence and tests against future behaviour. A description feeling accurate does not establish understanding.
+
+## Six complementary perspectives
+
+| Perspective | Question | Useful observations |
+| --- | --- | --- |
+| Individual patterns | What distinguishes this person? | Recurring choices that are specific enough to distinguish them |
+| Situation and response | Under which conditions does behaviour change? | Context, considerations, choices and outcomes |
+| Value tradeoffs | What wins when two important things cannot both be achieved? | Real choices and reasons involving freedom, safety, quality or speed |
+| Experience and self-narrative | How does the person interpret their past and goals? | Experiences and explanations they share, without invented psychological causes |
+| Personal judgment dimensions | Which distinctions shape their judgments? | Repeated comparisons and why those differences matter |
+| Evidence-based revision | Does new information change the understanding? | Support, counterexamples, alternatives and reasons for revision |
+
+These perspectives complement each other. One answer does not establish a value, and work behaviour does not represent a whole personality. Understanding develops across time and contexts.
+
+## From interaction to revisable memory
 
 ```sai-flow
 memory
 ```
 
-This is a conceptual model, not an implemented Personal Understanding Engine. The loop means new evidence changes hypotheses. Confirmation is not permanent truth, and silence is not confirmation.
+Conversation and real feedback provide observations. Observations support contextual hypotheses. New choices, counterexamples and feedback then test those hypotheses. Even after explicit confirmation, applicability and the possibility of revision remain.
 
-## Separate observation, hypothesis and confirmation
+The continuing abilities below the flow keep understanding traceable and responsive to new evidence. Confirmation is not permanent truth, and silence is not confirmation.
 
-| Layer | Preserve | Boundary |
+## Keep statements, observations, hypotheses and confirmation distinct
+
+| Type | Meaning | Boundary |
 | --- | --- | --- |
-| Longitudinal observation | Source, date, context, original statement, action and outcome | An AI recollection is not original evidence; retelling an event does not make it independent |
-| Personal hypothesis | Contextual if–then rules, supporting evidence, counterexamples and alternatives | Work behaviour does not establish a whole personality; do not invent psychological causes |
-| Explicit confirmation | Which statement the person confirmed, when and in what context | Confidence, repetition and lack of objection are not confirmation |
-| Uncertainty | Gaps, conflicts, time validity and testable predictions | Keep explanatory, predictive and causal support distinct |
-| Dynamic revision | New evidence, reasons, superseded versions and history | Do not silently overwrite history or freeze a person into an old label |
+| Personal statement | A preference, goal or experience the person explicitly expressed | Preserve meaning and context without extending it arbitrarily |
+| Interaction observation | Conversation, action, choice and outcome | Preserve source and date; retelling the same event is not independent evidence |
+| Personal hypothesis | Sai’s provisional interpretation of observations | Include support, counterexamples, alternatives and unknowns |
+| Explicit confirmation | The person accepts a particular description | Record what was accepted, when and under which conditions; it does not confirm every inference |
 
-Ask a discriminating question when the answer matters to a real recommendation. Compare future choices with predictions. A counterexample may reveal a different context, changed priorities or a wrong hypothesis. People should be able to inspect, correct, reject or delete manageable inferences. This model does not authorize sensitive inference or manipulative personalization.
+Repetition does not turn a hypothesis into a confirmed fact. Explaining past behaviour, predicting future choices and establishing causation are also distinct; they should not collapse into a single “understands you” score.
 
-## What the original session contributes
+## Every personal hypothesis needs an evidence chain
 
-The original “AI理解個人理論” session was retrieved successfully. It proposed idiographic study, CAPS situation–response patterns, value tradeoffs, narrative identity, personal constructs and Bayesian preference updating as research directions. This page extracts engineering requirements, not unverified research statistics or the session’s personal analysis of the Owner as universal Sai logic.
+For the hypothesis that quality thresholds vary with stage and risk, preserve:
 
-For example, a fictional person may launch quickly during experiments but polish work that represents professional credibility. A testable hypothesis is “quality thresholds depend on stage and risk,” rather than a perfectionist label. Link each supporting event, retain contrary cases, record the next prediction and its conditions, and seek explicit confirmation while remaining open to revision. This example is not the Owner’s profile.
+- **Context:** an experimental idea versus work representing professional credibility.
+- **Supporting evidence:** actual choices, stated reasons and subsequent outcomes from different events.
+- **Counterexamples:** has speed also been prioritized in a high-risk situation?
+- **Alternatives:** could deadlines, resources or another person’s requirements explain the difference?
+- **Testable prediction:** what is expected in the next comparable choice, and what would disconfirm it?
+- **Confirmation and unknowns:** which parts the person accepted and which contexts remain poorly observed.
 
-## How existing Sai memories form
+This is an example, not a default profile. The purpose is to make an interpretation open to questions, tests and revision.
 
-Runtime History stores events, Outcome stores feedback or results, and MemoryRecord stores experience. They are distinct. The current learning.py rules are:
+## Actively test understanding
 
-1. A trustworthy, durably COMPLETE run plus an Outcome can produce a CASE, always OBSERVED.
-2. At least two independent similar runs in the same Workspace, outcome direction and capability produce a PATTERN CANDIDATE. Two CASEs from one run count once.
-3. A PROCEDURE requires explicit creation and remains CANDIDATE. Only the person can confirm or reject PATTERN / PROCEDURE; automatic CONFIRMED is forbidden.
-4. A daily REFLECTION has no run and does not automatically enter this learning path. An explicitly requested review CASE uses its date as its independence key.
+When choices appear contradictory, look for missing contextual variables before declaring inconsistency. Ask a question when it can distinguish hypotheses and improve a current recommendation, rather than turning daily interaction into continuous personality testing.
 
-Personal Context origin distinguishes DECLARED from INFERRED. MemoryRecord OBSERVED is a lifecycle status. Experience does not become a declared fact automatically. The Self document is a read-time projection; generated narrative sentences cite settled confirmed items. Correction uses supersede, retaining the change history.
+When a prediction fails, consider changed circumstances, changed priorities or an incorrect original interpretation. Counterexamples should change the model rather than prompt excuses for preserving it.
 
-## Implementation versus research direction
+Progress means better prediction in new situations, individual specificity, traceable evidence, contextual explanation and the ability to acknowledge mistakes and revise.
 
-Existing rules support traceable CASEs, candidate patterns and human confirmation. They are not a complete psychological hypothesis store or calibrated prediction system. This change adds no sensitive inference, personality score, automatic promotion or model training. Future acceptance should measure prediction in new contexts, individual specificity, traceability, contextual explanation and correction. Feeling understood alone does not establish accuracy.
+## Memory formation and dynamic revision
 
-## Daily recall and use
+What happened, how it turned out and which experience is worth retaining are separate. One experience may support a case; multiple independent experiences may support a pattern. A candidate pattern still requires confirmation rather than automatic acceptance.
 
-Daily recall selects at most one active highlight not recalled for at least 14 days: plan-related first, then unarchived, then oldest. It makes no model call. The first USED, NOT_USED or NOT_NEEDED answer wins; NOT_NEEDED deletes that highlight. PERSONAL prompts carry at most 3 CASEs, 2 PATTERNs and 1 PROCEDURE; rejected items stay out and candidates remain evidence rather than facts.
+People change, and priorities can differ across work, family and creative life. Revision should preserve earlier understanding, the evidence for change and its timing, rather than silently overwriting history or holding someone to an old label.
 
-## Implementation references
+People should know what Sai has inferred and be able to correct, reject or delete manageable content. Understanding serves better collaboration and advice, not unconsented sensitive inference or manipulation.
 
-Compared on 2026-10-28 against main ac358d6: SPEC self_document, daily_sync and memory contracts; sai/runtime/learning.py, memory.py, daily.py and personal_context.py. CURRENT_STATE remains canonical. Legacy sai/core MemoryManager / LearningEngine are not on the runtime path. See [Personal Context](../02-how-sai-works/personal-context.md) and [Trust and integrity](../03-architecture/trust-integrity.md).
+## Existing foundations and the complete goal
+
+Existing foundations include distinctions between personal statements and inferences, experience records, candidate patterns, human confirmation and correction. Complete hypothesis evidence chains, cross-context prediction tests and longitudinal calibration still need development and verification. The flow describes the overall goal, not a claim that every stage is fully automated.

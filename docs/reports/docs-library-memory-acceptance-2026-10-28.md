@@ -139,3 +139,9 @@ Owner 實際開啟時看不到新頁，原因是前次收尾還原了舊 generat
 Owner 明確澄清：「來源 → 圖書館」只是當時解釋位置的談話，沒有要寫入 Docs。先前本執行者及原聊天將它解讀為 Docs 導覽決策皆不正確。已移除新增的 Sources 分組，圖書館放回既有如何運作章節的 Knowledge 之後；保留舊 page ID 以免既有網址失效。未改產品導覽或資料模型。
 
 驗證：docs validation、2 files／9 targeted Vitest tests、tsc、vite build、正文／索引斷言與實際 5173 靜態文件資料均通過。此次純文字與手冊索引變更未重跑後端 pytest 全套，也未宣稱做了新一輪視覺驗收。
+
+## 記憶正文整理
+
+比照圖書館整理記憶頁 zh-TW/en，聚焦個人特有規律、情境反應、價值取捨、經歷敘事、判斷維度、證據更新；保留觀察／假說／本人確認的區分、證據鏈示例、主動驗證與動態修正。移除 session 回收、程式欄位與檔名、每日功能精確配額及對照依據。圖書館及流程元件未改。
+
+docs validation、targeted Vitest 2 files／9 tests、tsc、vite build、正文斷言及實際5173文件資料均通過。純文字改寫未重跑後端pytest或新增視覺驗收。
