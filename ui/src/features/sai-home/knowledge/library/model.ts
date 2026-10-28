@@ -215,6 +215,14 @@ export function jobReasonKey(job: Pick<LibraryJob, 'reason' | 'provider_call'>):
   return JOB_REASONS.find((key) => reason === key || reason.startsWith(`${key}:`)) ?? 'other'
 }
 
+const PROVIDER_ERRORS = ['BILLING_REQUIRED', 'AUTH_FAILED', 'QUOTA_EXHAUSTED', 'RATE_LIMITED', 'INVALID_MODEL',
+  'TIMEOUT', 'NETWORK', 'PROVIDER_ERROR', 'MALFORMED', 'NOT_CONFIGURED']
+
+/** The provider's error code as a translation key under library.job.errorCode. */
+export function providerErrorKey(code: string | null): string {
+  return code && PROVIDER_ERRORS.includes(code) ? code : 'UNKNOWN'
+}
+
 /** Retry is offered when the Owner can do something: a failed, waiting or uncertain job. */
 export function jobRetryable(job: Pick<LibraryJob, 'state'> | null): boolean {
   return job !== null && (job.state === 'FAILED' || job.state === 'PARTIAL' || job.state === 'WAITING_APPROVAL')

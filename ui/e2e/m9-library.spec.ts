@@ -132,8 +132,10 @@ test('essence sentences carry evidence labels', async ({ page }) => {
   await page.goto('/next?view=knowledge')
   await page.getByTestId('k-pane-library').click()
   await page.locator(`[data-testid="lib-topic"][data-topic="${COURSE}"]`).first().click()
+  // Owner 2026-10-28: the topic-level trigger is gone; a source's essence runs from its page.
+  await page.locator('[data-testid="lib-source"]').first().click()
   const answer = page.waitForResponse((res) => res.url().endsWith('/v1/essence') && res.request().method() === 'POST')
-  await page.getByTestId('lib-essence-topic').click()
+  await page.getByTestId('lib-essence-source').click()
   const body = await (await answer).json()
   test.skip(!body.ok, 'no scripted essence on this runtime; run against --sandbox')
   const labels = page.getByTestId('lib-evidence')
@@ -142,4 +144,33 @@ test('essence sentences carry evidence labels', async ({ page }) => {
     ['SUPPORTED', 'INFERRED', 'INSUFFICIENT'])
   // SUPPORTED never claims "verified": its hint says it is a quote check only.
   await expect(labels.first()).toHaveAttribute('title', /quote check only/)
+})
+
+// Owner 2026-10-28: switching shelves leaves nothing from the previous view on screen.
+test('switching shelves clears the previous view', async ({ page }) => {
+  await page.addInitScript(() => {
+    localStorage.setItem('sai.firstRun.done', '1')
+    localStorage.setItem('sai.ui.locale', 'en')
+    localStorage.setItem('sai.daily.eveningOffered', new Date().toLocaleDateString('sv'))
+  })
+  await page.goto('/next?view=knowledge')
+  await page.getByTestId('k-pane-library').click()
+  const topics = page.getByTestId('lib-topic')
+  test.skip((await topics.count()) < 2, 'needs two shelves (run after the tests above)')
+  await topics.nth(0).click()
+  await page.locator('[data-testid="lib-source"]').first().click()
+  await page.getByTestId('lib-essence-source').click()
+  await page.getByTestId('lib-search').fill('x')
+  await page.getByTestId('lib-reorg').click()
+  await expect(page.getByTestId('lib-page')).toBeVisible()
+  await topics.nth(1).click()
+  await expect(page.getByTestId('lib-page')).toHaveCount(0)
+  await expect(page.getByTestId('lib-reorg-panel')).toHaveCount(0)
+  await expect(page.getByTestId('lib-search')).toHaveValue('')
+  await expect(page.getByTestId('lib-essence-topic')).toHaveCount(0)
+  // No essence from the previous source: either none, or this shelf's own saved one.
+  await page.waitForTimeout(1500)
+  const cited = await page.locator('[data-testid="lib-essence"] .sn-lib-cite').allTextContents()
+  const listed = await page.locator('[data-testid="lib-source"]').evaluateAll((els) => els.map((el) => el.getAttribute('data-title')))
+  for (const title of cited) expect(listed).toContain(title)
 })

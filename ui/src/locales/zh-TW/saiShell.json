@@ -393,7 +393,21 @@
         "other": "沒有完成。"
       },
       "cancel": "取消",
-      "retry": "重試"
+      "retry": "重試",
+      "providerError": "{{engine}} 回了錯誤：{{detail}}（{{code}}）。請到「設定」檢查這個服務；不想用它時，在設定裡把它關掉，下一次就會改用正在運作的模型。",
+      "errorCode": {
+        "BILLING_REQUIRED": "帳戶需要付款或儲值",
+        "AUTH_FAILED": "金鑰被拒絕",
+        "QUOTA_EXHAUSTED": "額度用完了",
+        "RATE_LIMITED": "請求太頻繁，請稍後再試",
+        "INVALID_MODEL": "模型名稱不存在或不能用",
+        "TIMEOUT": "等太久沒有回應",
+        "NETWORK": "連不上這個服務",
+        "PROVIDER_ERROR": "服務那邊發生錯誤",
+        "MALFORMED": "回覆的格式不對",
+        "NOT_CONFIGURED": "沒有設定金鑰",
+        "UNKNOWN": "原因不明"
+      }
     }
   }
 }

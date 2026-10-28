@@ -470,3 +470,74 @@ def test_the_real_router_names_the_route_chat_would_use(tmp_path, monkeypatch):
     reorg = LibraryReorg(library, router=router)
     assert route and route["provider"] != "anthropic"
     assert (reorg.preview()["provider"], reorg.preview()["model"]) == (route["provider"], route["model"])
+
+
+def _router_with(monkeypatch, configured=("anthropic", "openai")):
+    from sai.models.routing import ModelRouter
+
+    router = ModelRouter()
+    for name in router.providers:
+        if name != "mock":
+            monkeypatch.setattr(router.providers[name], "configured", lambda _n=name: _n in configured, raising=False)
+    return router
+
+
+def _fail(router, name, code, *, at=100.0, success_at=None):
+    model = getattr(router.providers[name], "model", None)
+    state = router.health._get(name, model)
+    state.last_error_code, state.last_failure_at, state.cooldown_until = code, at, None  # cooldown over
+    state.last_success_at = success_at
+
+
+def test_a_provider_that_needs_payment_is_not_the_engine_in_use(tmp_path, monkeypatch):
+    """Owner report: anthropic answered BILLING_REQUIRED, yet organize kept naming it."""
+    library, _s, _ids, _v = _setup(tmp_path, FILES)
+    router = _router_with(monkeypatch)
+    _fail(router, "anthropic", "BILLING_REQUIRED")
+    assert router.predicted_answer_route()["provider"] == "anthropic"  # the old prediction would pick it
+    assert router.active_answer_route()["provider"] == "openai"
+    assert LibraryReorg(library, router=router).preview()["provider"] == "openai"
+
+
+def test_a_success_after_the_failure_brings_the_provider_back(monkeypatch):
+    router = _router_with(monkeypatch)
+    _fail(router, "anthropic", "BILLING_REQUIRED", at=100.0, success_at=200.0)
+    assert router.active_answer_route()["provider"] == "anthropic"
+
+
+def test_a_passing_error_does_not_skip_the_provider(monkeypatch):
+    router = _router_with(monkeypatch)
+    _fail(router, "anthropic", "RATE_LIMITED")  # transient, and its cooldown is over
+    assert router.active_answer_route()["provider"] == "anthropic"
+
+
+def test_when_every_engine_is_broken_nothing_is_named(tmp_path, monkeypatch):
+    library, _s, _ids, _v = _setup(tmp_path, FILES)
+    router = _router_with(monkeypatch, configured=("anthropic",))
+    _fail(router, "anthropic", "AUTH_FAILED")
+    view = LibraryReorg(library, router=router).preview()
+    assert view["provider"] is None and view["error"] == "no_model"
+
+
+def test_unclear_shelf_names_are_dropped(tmp_path):
+    """Owner report: 「情感→邏輯→恐懼訊息排序」 was proposed as a domain, and the topic stayed 「檔案」."""
+    library, _s, ids, _v = _setup(tmp_path, FILES)
+    a, b = ids["note.html"], ids["n2.html"]
+    reorg = LibraryReorg(library, router=FakeRouter(_reply(
+        {"source_id": a, "domain": "情感→邏輯→恐懼訊息排序", "topic": "行銷心理", "title": "A"},
+        {"source_id": b, "domain": "行銷", "topic": "檔案", "title": "B"},
+    )))
+    out = reorg.reorganize(consent=_ok(reorg))
+    # The Owner's name is 11 characters: over the 8-character domain limit, then 檔案 is not a subject.
+    assert out["proposals"] == [] and out["counts"]["too_long"] == 1 and out["counts"]["unclear_name"] == 1
+    reorg.router = FakeRouter(_reply({"source_id": a, "domain": "情感→邏輯", "topic": "行銷心理", "title": "A"}))
+    assert reorg.reorganize(consent=_ok(reorg))["counts"]["unclear_name"] == 1  # short, but still a process
+    reorg.router = FakeRouter(_reply({"source_id": a, "domain": "行銷", "topic": "說服心理", "title": "說服的三個層次"}))
+    assert [p["to"]["domain"] for p in reorg.reorganize(consent=_ok(reorg))["proposals"]] == ["行銷"]
+
+
+def test_the_prompt_asks_for_everyday_subjects():
+    from sai.knowledge.library_reorg import REORG_SYSTEM
+
+    for words in ("broad, everyday subject", "Never a process", "Never a file type", "Traditional Chinese"):
+        assert words in REORG_SYSTEM

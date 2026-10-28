@@ -981,6 +981,38 @@ class ModelRouter:
                     "external": host not in (None, "127.0.0.1", "localhost", "::1")}
         return None
 
+    def active_answer_route(self) -> Optional[dict[str, Any]]:
+        """The engine that is actually answering now (Owner 2026-10-28: 哪個模型有啟動送哪個).
+
+        Same order and filters as predicted_answer_route (configured, enabled, not cooling
+        down), and it also skips a route whose latest outcome is a lasting failure that no
+        success has followed: an account that needs payment, a rejected key, a used-up
+        quota or an invalid model. Those routes come back after their cooldown and fail
+        again, so the chat really answers from the next one. Calls no provider.
+        """
+        from urllib.parse import urlsplit
+
+        lasting = {ProviderErrorCode.BILLING_REQUIRED.value, ProviderErrorCode.AUTH_FAILED.value,
+                   ProviderErrorCode.QUOTA_EXHAUSTED.value, ProviderErrorCode.INVALID_MODEL.value}
+        for name in CAPABILITY_ROUTES[Capability.GENERAL.value]:
+            p = self.providers.get(name)
+            if name == "mock" or p is None:
+                continue
+            if hasattr(p, "configured") and not p.configured():
+                continue
+            model = getattr(p, "model", None)
+            if self.route_disabled(name) or self.health.cooling(name, model):
+                continue
+            state = self.health.get(name, model) if model else None
+            if state is not None and state.last_error_code in lasting \
+                    and (state.last_failure_at or 0) > (state.last_success_at or 0):
+                continue
+            base = getattr(p, "base_url", None) or {"anthropic": "https://api.anthropic.com"}.get(name, "")
+            host = urlsplit(str(base)).hostname
+            return {"provider": name, "model": model, "egress_host": host,
+                    "external": host not in (None, "127.0.0.1", "localhost", "::1")}
+        return None
+
     def generate_vision(self, request: ModelRequest, *, provider: str, model: str) -> ModelResponse:
         """One call to one declared vision route — no fallback here; the caller
         walks the routes and records every attempt it makes."""

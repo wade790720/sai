@@ -393,7 +393,21 @@
         "other": "Not finished."
       },
       "cancel": "Cancel",
-      "retry": "Retry"
+      "retry": "Retry",
+      "providerError": "{{engine}} returned an error: {{detail}} ({{code}}). Check this service in Settings; if you do not want to use it, turn it off there and the next run uses the model that is working.",
+      "errorCode": {
+        "BILLING_REQUIRED": "the account needs payment or credit",
+        "AUTH_FAILED": "the key was rejected",
+        "QUOTA_EXHAUSTED": "the quota is used up",
+        "RATE_LIMITED": "too many requests, try again later",
+        "INVALID_MODEL": "the model name does not exist or cannot be used",
+        "TIMEOUT": "no answer in time",
+        "NETWORK": "the service cannot be reached",
+        "PROVIDER_ERROR": "the service had an error",
+        "MALFORMED": "the answer was in the wrong format",
+        "NOT_CONFIGURED": "no key is set",
+        "UNKNOWN": "unknown reason"
+      }
     }
   }
 }

@@ -6,6 +6,7 @@ import {
   jobPhase,
   jobReasonKey,
   jobRetryable,
+  providerErrorKey,
   proposalChanges,
   reasonKey,
   withCode,
@@ -157,5 +158,14 @@ describe('library jobs (LIBRARY-JOBS-001)', () => {
     expect(jobRetryable({ state: 'FAILED' })).toBe(true)
     expect(jobRetryable({ state: 'SUCCEEDED' })).toBe(false)
     expect(jobRetryable({ state: 'CANCELLED' })).toBe(false)
+  })
+})
+
+describe('provider errors (Owner 2026-10-28)', () => {
+  it('names a known provider error and falls back for the rest', () => {
+    expect(providerErrorKey('BILLING_REQUIRED')).toBe('BILLING_REQUIRED')
+    expect(providerErrorKey('AUTH_FAILED')).toBe('AUTH_FAILED')
+    expect(providerErrorKey('SOMETHING_NEW')).toBe('UNKNOWN')
+    expect(providerErrorKey(null)).toBe('UNKNOWN')
   })
 })

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { TFunction } from 'i18next'
 import { Select } from '../../../../components/Listbox'
@@ -30,6 +30,7 @@ import {
   jobPhase,
   jobReasonKey,
   jobRetryable,
+  providerErrorKey,
   proposalChanges,
   reasonKey,
   sameTopicOthers,
@@ -104,6 +105,13 @@ export function LibraryView({ closeToken, onDrawer, onAsk }: {
   // LIBRARY-JOBS-001: the organize run is a job under a grant; the panel follows it.
   const [job, setJob] = useState<LibraryJob | null>(null)
   const [staleIds, setStaleIds] = useState<Set<string>>(() => new Set())
+  // Changes with every shelf or page switch, so a late answer for an old view is dropped.
+  const viewTicket = useRef(0)
+  useEffect(() => {
+    viewTicket.current += 1
+    setOriginalFailed(false)
+    setMoveError(false)
+  }, [pageId])
 
   const refresh = useCallback(() => setRevision((n) => n + 1), [])
   useEffect(() => { onDrawer(pageId !== null) }, [pageId, onDrawer])
@@ -163,10 +171,23 @@ export function LibraryView({ closeToken, onDrawer, onAsk }: {
 
   // Picking a shelf in the catalog closes the open source page, so the essence shown
   // is the new shelf's, not the previous source's.
+  // Owner 2026-10-28: nothing from the previous shelf stays on screen. The organize panel
+  // closes too (its latest job comes back when it opens), and the consent is asked again.
   const openShelf = (nextDomain: string, nextTopic: string) => {
+    viewTicket.current += 1
     setDomain(nextDomain)
     setTopic(nextTopic)
     setPageId(null)
+    setEssence(null)
+    setEssenceError(false)
+    setQuery('')
+    setQ('')
+    setMoveError(false)
+    setOriginalFailed(false)
+    setReorgOpen(false)
+    setReorgNote(null)
+    setConsent(false)
+    setStaleIds(new Set())
   }
 
   const chooseDomain = (name: string) => {
@@ -221,11 +242,13 @@ export function LibraryView({ closeToken, onDrawer, onAsk }: {
   }, [pageId, topic, i18n.language])
 
   const runEssence = async (body: { source_ids?: string[]; topic?: string }) => {
+    const ticket = viewTicket.current
     setEssence(null)
     setEssenceError(false)
     try {
       // The answer follows the screen language, not the language of the sources.
       const result = await runtimeEssence({ ...body, language: i18n.language })
+      if (ticket !== viewTicket.current) return // the person moved on; this answer is for another view
       if (!result.ok || !Array.isArray(result.logic) || result.logic.length === 0) {
         setEssenceError(true)
         return
@@ -233,7 +256,7 @@ export function LibraryView({ closeToken, onDrawer, onAsk }: {
       setEssence({ logic: result.logic, stances: result.stances, at: result.at, question: result.question, stale: false,
         evidence: result.evidence, conflicts: result.conflicts })
     } catch {
-      setEssenceError(true)
+      if (ticket === viewTicket.current) setEssenceError(true)
     }
   }
 
@@ -477,7 +500,15 @@ export function LibraryView({ closeToken, onDrawer, onAsk }: {
                   {jobActive(job) && <> · {t(`library.job.phase.${jobPhase(job)}`)}</>}
                 </p>
                 {!jobActive(job) && job.state !== 'SUCCEEDED' && (
-                  <p className={job.state === 'CANCELLED' ? 'sn-lib-note' : 'sn-lib-err'}>{t(`library.job.reason.${jobReasonKey(job)}`)}</p>
+                  <p className={job.state === 'CANCELLED' ? 'sn-lib-note' : 'sn-lib-err'} data-testid="lib-job-reason">
+                    {jobReasonKey(job) === 'provider_error'
+                      ? t('library.job.providerError', {
+                        engine: [job.provider_call?.provider, job.provider_call?.model].filter(Boolean).join(' · '),
+                        detail: t(`library.job.errorCode.${providerErrorKey(job.phases?.provider_call?.error ?? null)}`),
+                        code: job.phases?.provider_call?.error || '—',
+                      })
+                      : t(`library.job.reason.${jobReasonKey(job)}`)}
+                  </p>
                 )}
                 <div className="sn-lib-actions">
                   {jobActive(job) && (
@@ -509,11 +540,6 @@ export function LibraryView({ closeToken, onDrawer, onAsk }: {
               })}
             </ul>
           </section>
-        )}
-        {topic && (
-          <button type="button" data-testid="lib-essence-topic" onClick={() => void runEssence({ topic })}>
-            {t('library.essence')}
-          </button>
         )}
         {essence && (
           <section className="sn-lib-sec sn-lib-essence" data-testid="lib-essence">
