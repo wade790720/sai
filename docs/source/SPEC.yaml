@@ -2815,7 +2815,7 @@ dev_docs_portal:
 
 # INTAKE-COLLECTION-001 / KNOWLEDGE-LIBRARY-001 - feeding a whole folder of sources (Owner decisions 2026-10-26)
 knowledge_intake_collections:
-  status: planned
+  status: implemented  # status synced 2026-10-28 (closeout): CURRENT_STATE knowledge-intake-pipeline records it verified
   source_task: INTAKE-COLLECTION-001
   design: docs/reports/initial-nutrition-design-2026-10-26.md
   source_types: "K-003A grows html (local file, text + headings + tables + lists, script/style/nav dropped, images kept as alt + relative path) and pdf (text layer via the attachments pdf worker; a scanned PDF is reported unreadable, no OCR). txt and md stay."
@@ -2828,7 +2828,7 @@ knowledge_intake_collections:
 
 # KNOWLEDGE-LIBRARY-001/002 - every source has a shelf (Owner 2026-10-26: 很會歸納整理 is a core capability)
 knowledge_library:
-  status: planned
+  status: implemented  # status synced 2026-10-28 (closeout): built; Owner acceptance pending (ticket 9)
   source_task: KNOWLEDGE-LIBRARY-001
   design: docs/reports/initial-nutrition-design-2026-10-26.md#8
   plan: docs/reports/v1-5-plan-2026-10-26.md
@@ -2859,6 +2859,7 @@ library_reorg:
   essence_freshness: "WS-E. A saved essence row records question, language and deps {members, hashes (content_hash per source), pipeline}. GET /v1/essence?language= returns only that language's result, with question, stale and stale_reason (membership_changed | source_changed | pipeline_changed | unknown_sources)."
   surface: "整理圖書館 in the library list: a closable block with the disclosure of what is sent, a consent check box, then 送出並取得提議. Each row is marked Sai 建議 and shows old -> new shelf and name with the reason; 接受, 略過, 全部接受. Codes show in the catalog, the list and the source page; the page shows the original name and a same-file note."
   sandbox: "The sandbox demo provider answers the reorganize prompt with MOCK proposals (sai/sandbox/provider.py scripted_reorg); no model is called."
+  ui_path: "Since LIBRARY-JOBS-001 the panel runs organize as a durable job under an Owner grant (library_jobs); POST /v1/library/reorganize stays as the synchronous API with the same consent."
   not_in_scope: "auto-accept; running on every activation; PARA; editing original files; cross-Workspace; drag and drop; more than three levels; a durable Library job (WS-B); evidence status labels (WS-D)."
 
 # LIBRARY-EVIDENCE-001 - evidence labels on a derived essence (Chief Architect approval 2026-10-28)

@@ -54,4 +54,16 @@ When sources change, summaries and relationships may become stale. Retained resu
 
 The test is whether a batch of scattered documents becomes organized, understandable, retrievable, reusable, traceable and maintainable under appropriate permission.
 
-Existing foundations include intake, shelves, source pages, search, aliases and summaries. Complete autonomous organization, reliable long-running work, cross-document evidence assessment and a maintenance loop still need implementation and verification. The diagram describes the intended integrated experience, not a claim that every capability is complete.
+The diagram describes the intended integrated experience, not a claim that every capability is complete. The table below gives each capability its own status. "Built" means the code is merged and tested with a mock model in an isolated environment; it does not mean it has been accepted with a real model and real data.
+
+| Capability | Status |
+| --- | --- |
+| Intake, shelves, source pages, search, aliases, summaries | Built; the Owner has not yet accepted it on real data |
+| Sai proposes shelves, display names and codes, and you approve them | Built; every model call needs your consent first and goes only to the service you agreed to; real-model proposal quality is not yet accepted |
+| Importing the same file again | Built; it counts as one source, never as a second independent witness |
+| Organizing as reliable long-running work | Built; the authorization expires, the work can be cancelled and retried, and it resumes after a restart; a request with an unknown outcome is never resent automatically; real-model timing and cost are not yet measured |
+| Evidence labels on synthesis | Built; each sentence is marked "quoted", "inferred" or "not enough evidence". "Quoted" only means the quote is in the source, not that the content is correct |
+| Out-of-date notice for saved results | Built; results are marked out of date when a source, the topic's members or the processing version change, but they are not recomputed automatically |
+| Source revision history, PDF page mapping | Not built |
+| Cross-language library search | Not built |
+| Synthesis as long-running work, asynchronous import | Not built |

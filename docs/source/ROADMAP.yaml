@@ -1021,10 +1021,12 @@ nodes:
       - feed
       - see
     why: 匯進來的東西要像圖書館一樣整整齊齊：領域、主題、來源三層以內，隨時打得開、找得到、調得出來當養分。
-    problem: 後端、自動上架與畫面都做好了；Owner 還沒在真資料上驗收（票 9）。
+    problem: 已合併：自動上架；Sai 提議架位、顯示名稱與編號，Owner 核准；模型呼叫要逐次同意，只送到指定的服務；同一個檔案再匯入只算一份；整理以耐久工作執行（授權有期限，可取消、重試、重啟後恢復）。Owner 還沒在真資料上驗收（票 9），真模型的提議品質、時間與費用也還沒測。還沒做：來源修訂沿革、PDF 頁對照、跨語言圖書館搜尋、非同步匯入、來源改版後自動重算衍生結果。
     tickets:
       - KNOWLEDGE-LIBRARY-001
       - KNOWLEDGE-LIBRARY-002
+      - LIBRARY-REORG-001
+      - LIBRARY-JOBS-001
   - id: essence-synthesis
     title: 本質萃取
     layer: reasoning
@@ -1038,10 +1040,11 @@ nodes:
       - answer
       - feed
     why: 同一件事有一百種說法；編者的工作是給出底下那一條邏輯，再標各家立場與出處。
-    problem: 做好了，每句邏輯都要有出處；十組真模型評分（認可至少七題）在票 9。
+    problem: 已合併：每句邏輯都要有出處，並標成「有引文」「推論」或「證據不足」；矛盾要雙方引文都對得上才算。這只是引文比對，不是查證或語意判斷。存好的結果在來源、成員或版本改變時標示過時。還沒做：過時後自動重算、萃取以耐久工作執行。十組真模型評分（認可至少七題）與真模型的標籤比例在票 9。
     tickets:
       - ESSENCE-SYNTHESIS-001
       - V1-5-FIX-001
+      - LIBRARY-EVIDENCE-001
   - id: contextual-recall
     title: 情境喚回
     layer: self

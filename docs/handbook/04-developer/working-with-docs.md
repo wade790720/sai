@@ -18,6 +18,28 @@
 
 只能更新 `CURRENT_STATE` / `LOG`（經 `devlog.py`）等 canonical 檔——**不要**在 handbook 發明第二份狀態資料庫。
 
+## 變更影響檢查（提議中的慣例，尚未核准）
+
+> 狀態：提議。2026-10-28 由 SAI-INTELLIGENT-LIBRARY-CLOSEOUT-001 提出，待 Chief Architect 與 Owner 決定。AGENTS.md 沒有改。
+
+Sai 的能力有實質改變時，執行者要做一次文件與 Roadmap 的影響檢查。實質改變包括：做好或移除一項功能、合併 PR、改架構契約、新能力或新整合、改權限或同意的行為、驗收通過或退回、棄用、規劃中的能力變成已做好、測試發現新的限制。
+
+每次都回答這七題，寫進那張票的報告：
+
+1. 影響哪些 Architecture Atlas 節點？
+2. 哪些手冊頁描述這些節點？
+3. 哪些 Roadmap 節點或里程碑要改？
+4. `CURRENT_STATE` 還正確嗎？
+5. `SPEC` 或 ADR 需要 Owner 明確決定嗎？
+6. zh-TW 與 en 兩種手冊都要改嗎？
+7. 有沒有新的未解發現，要寫進 `OPEN_QUESTIONS`？
+
+規則：
+
+- 狀態只寫在 canonical 檔（`CURRENT_STATE`、`ROADMAP`、`SPEC`、`DECISIONS`、`LOG`、`OPEN_QUESTIONS`）。Atlas 與手冊只投影這些狀態，不另外手寫一份。
+- 「程式已合併」「工程驗證通過」「產品驗收通過」是三種不同的狀態，要分開寫。
+- 引文比對不等於事實或語意正確；人工確認不等於獨立證據。
+
 ## 截圖與證據不進 git
 
 - 截圖、錄影、QA 的 JSON 與腳本都是證據。證據不進 git。
