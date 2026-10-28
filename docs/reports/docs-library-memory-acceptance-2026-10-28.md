@@ -159,3 +159,7 @@ docs validation、targeted Vitest 2 files／9 tests、tsc、vite build、正文�
 ## 圖書館標題與底部留白
 
 圖書館章節與圖內標題同步改為「Sai 最終理想的使用體驗流程」，en同步。底部註記覆蓋高優先級正文段落樣式，正常字距、6px上距、0px下margin，圖框底部實測13px。6個測試、tsc、vite build、docs validation及4組中英文桌面／手機量測通過，無溢出。記憶圖未改。
+
+## Main 整合授權與檢查
+
+Owner explicitly requested rebase merge to main. origin/main and local main at ac358d6; git rebase origin/main up to date. Pre-merge validate_docs, 207 frontend tests, tsc and vite build PASS. Prepared on feature branch for fast-forward integration into local main; no push performed by this record. Prior full pytest 3231 passed/1 skipped; not rerun for Git-only integration; known bare Vitest/Playwright collection finding remains.
