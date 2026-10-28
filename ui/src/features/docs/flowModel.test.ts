@@ -23,6 +23,6 @@ describe('focused Docs contracts', () => {
   expect(focusedDocs['memory-learning'].en).toContain('silence is not confirmation')
   expect(focusedDocs['memory-learning'].en).toContain('DECLARED from INFERRED')
   expect(focusedDocs['memory-learning'].en).toContain('OBSERVED is a lifecycle status')
-  expect(focusedDocs['sources-library'].en).toContain('Moving the product entry requires a separate decision')
+  expect(focusedDocs['sources-library'].en).toContain('not seven standalone features')
  })
 })

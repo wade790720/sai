@@ -131,3 +131,11 @@ Owner 實際開啟時看不到新頁，原因是前次收尾還原了舊 generat
 ## Owner 視覺更正
 
 依 Owner 新附的原 session 圖片，已將兩頁環形圖改為直向卡片＋箭頭＋底部並列能力。圖書館明確合併 Understand／Classify／Connect，Govern 仍跨階段。先前報告的環形視覺描述由此更正。此次 Vitest 207 tests、型別與建置通過；完整 pytest 3231 passed／1 skipped 為前次結果，本次純文件／UI 修正未重跑後端全套。新截圖覆寫原 outputs；原聊天回報結果另存 delivery-status.json，不預先聲稱送達。
+
+## 圖書館正文整理與 Owner 澄清
+
+本次只整理圖書館，記憶頁未更動。正文改以整理方法的分工、七環節如何構成整合體驗、自主整理減少管理工作、跨文件證據判讀與持續維護為核心。移除 session 來源、進一步閱讀、工程檔名／分支／票據回報，以及「為什麼在來源底下」段落。
+
+Owner 明確澄清：「來源 → 圖書館」只是當時解釋位置的談話，沒有要寫入 Docs。先前本執行者及原聊天將它解讀為 Docs 導覽決策皆不正確。已移除新增的 Sources 分組，圖書館放回既有如何運作章節的 Knowledge 之後；保留舊 page ID 以免既有網址失效。未改產品導覽或資料模型。
+
+驗證：docs validation、2 files／9 targeted Vitest tests、tsc、vite build、正文／索引斷言與實際 5173 靜態文件資料均通過。此次純文字與手冊索引變更未重跑後端 pytest 全套，也未宣稱做了新一輪視覺驗收。

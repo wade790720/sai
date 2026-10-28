@@ -1,6 +1,26 @@
-# Sources → Library
+# Library
 
-Turn scattered input into understandable, traceable and reusable sources. The library holds documents and provenance. Knowledge holds the concepts, claims, evidence and relationships derived from sources. They connect without becoming the same thing.
+The library turns a batch of scattered documents into an organized, understandable, searchable and traceable body of knowledge. Once a person supplies material, Sai should understand, classify, connect and maintain it within the permission granted, so it can be found and used to answer real questions.
+
+## Organization methods address different layers
+
+Capture tools bring material in. Folders, names and numbering give documents a place. Tags and links connect content. Search makes it discoverable. Each helps, but tidy files alone do not establish understanding, explain how documents support or contradict each other, or keep information current.
+
+Library design therefore covers the full information lifecycle. Classification, numbering and tagging are means toward understanding, judgment and reuse.
+
+## Seven capabilities, one integrated experience
+
+| Capability | Question it addresses | What it should preserve or produce |
+| --- | --- | --- |
+| Capture | How can different formats enter without losing context? | Originals, provenance and intake context |
+| Understand | What does a document say, and what are its concepts, arguments and reasons? | Summaries, concepts, claims and their basis |
+| Classify | Where does material belong, and how can it be identified? | Useful shelves, names and codes |
+| Connect | Which documents, topics and knowledge relate to it? | Topic links, supporting or conflicting relationships, traceable citations |
+| Govern | Which version applies, who may use it, and how should it be retained? | Version history, permission boundaries and retention rules |
+| Retrieve | How can material be found and used to answer a question? | Discoverable documents, relevant passages and checkable answers |
+| Maintain | How does the library stay reliable as material changes? | Updates, deduplication, staleness notices and relationships to revisit |
+
+These are not seven standalone features for a person to operate one by one. They are capabilities that a complete organization system needs.
 
 ## Sai’s integrated flow
 
@@ -8,36 +28,30 @@ Turn scattered input into understandable, traceable and reusable sources. The li
 library
 ```
 
-The vertical cards describe the integrated experience, not job progress. Capture → Understand → Classify → Connect is the reading path. Govern spans every stage. Retrieve and Maintain remain available continuously; search does not wait for seven sequential gates.
+The person imports PDFs, HTML or a Collection. Sai takes on understanding, classification and connection to produce an organized intelligent library. The result exposes shelves, documents, topics, evidence and knowledge relationships rather than a sequence of processing gates the person must advance manually.
 
-## Seven capabilities
+**Govern spans the entire flow.** Its separate card makes that responsibility visible; consent, version and provenance checks do not begin only when processing reaches that card.
 
-| Capability | Purpose and output | Sai mapping and boundary |
-| --- | --- | --- |
-| Capture | Preserve originals, origin and intake context | Collections, staging and source registration; intake is not acceptance as Knowledge |
-| Understand | Parse, summarize, identify concepts and claims | Source growth and candidate extraction; a successful parse does not establish correctness |
-| Classify | Give sources a stable place and useful name | Domain → topic → source, at most three levels; the person’s shelf choice wins |
-| Connect | Link concepts, claims and evidence to sources | Preserve provenance; duplicate copies are not independent witnesses |
-| Govern | Enforce consent, trust, versions, retention and isolation | Across the whole flow; intake permission is not unlimited outbound or confirmation permission |
-| Retrieve | Find and reuse documents, citations and synthesis | Library search, aliases, source pages and bounded retrieval; verify citations |
-| Maintain | Detect staleness, broken links, conflicts and duplicates | A continuing goal; durable jobs, recovery and comprehensive autonomous maintenance are not complete |
+**Retrieve and Maintain are continuing capabilities.** Material can be searched, questioned and reused at any time. New sources, changed content and discovered conflicts lead maintenance back to existing material and relationships. Completing seven steps once does not finish the work forever.
 
-## From intake to an intelligent library
+## Autonomous organization reduces management work
 
-The person supplies a PDF, HTML file or Collection. Sai retains the original, respects staging and activation boundaries, then interprets content, creates candidates, classifies and connects provenance. Organized shelves and documents support search, questions and reuse. Governance continues throughout.
+The intended interaction is to supply material and grant appropriate permission, then let Sai advance the work. When intervention is needed, the person can understand the reason, review suggestions or correct the result. They should not have to rename, shelve and tag every document or connect every processing step themselves.
 
-Autonomous organization describes the intended integrated experience, not a claim that every stage already runs reliably end to end. Suggestions require review and cannot override the person’s decisions. Retrieval and maintenance return to existing sources and relationships instead of creating an ungrounded second knowledge store.
+Shelves can follow topics, with codes helping identification and location. Changes to display names or shelves should preserve originals and keep old names searchable. Sai must not override a location the person has chosen.
 
-## Existing foundations and limits
+Autonomy operates within the permission granted. Continuing work needs visible progress, preserved completed results, and handling for interruption, failure, cancellation and recovery. A system is not reliable merely because one uninterrupted attempt succeeds.
 
-Compared on 2026-10-28 against main ac358d6, SPEC, CURRENT_STATE and library.py, collection.py, source_alias.py and essence.py: code includes three-level shelves, source pages, manual moves, aliases and derived summaries. Code inspection is not acceptance of real-model quality.
+## Understand relationships, not just individual documents
 
-Complete Durable Library Jobs, cross-document evidence-quality labels and autonomous maintenance remain design or acceptance work. This change implements documentation only. CURRENT_STATE remains the implementation record; the conceptual diagram is not runtime evidence.
+An intelligent library goes beyond one summary per document. For a real question, it should identify shared reasoning, each source’s position, supporting evidence and conflicts, so the reader can understand how a conclusion was reached.
 
-## Why under Sources
+Important statements should lead back to their sources. Distinguish what a source directly states, what Sai infers and where evidence is insufficient. A matching quotation does not guarantee a correct interpretation. Duplicate copies of one document are not independent witnesses.
 
-This Docs navigation uses Sources → Library: sources manage originals and provenance; Knowledge manages derived understanding. SPEC knowledge_library.surface still specifies a tab in the product’s Knowledge view. Only Docs navigation changes here. Product entry points, storage and data models remain as specified. Moving the product entry requires a separate decision.
+When sources change, summaries and relationships may become stale. Retained results should reveal which material they used, which question they answered and whether they need review.
 
-## Content provenance
+## What makes the library useful
 
-Adapted from the authorized “數位整理方法比較” ChatGPT session. Its earlier engineering claims are not independent evidence. See [Knowledge](../02-how-sai-works/knowledge.md), [Memory](../02-how-sai-works/memory-learning.md), and SPEC knowledge_library / workspace_knowledge_retrieval.
+The test is whether a batch of scattered documents becomes organized, understandable, retrievable, reusable, traceable and maintainable under appropriate permission.
+
+Existing foundations include intake, shelves, source pages, search, aliases and summaries. Complete autonomous organization, reliable long-running work, cross-document evidence assessment and a maintenance loop still need implementation and verification. The diagram describes the intended integrated experience, not a claim that every capability is complete.
