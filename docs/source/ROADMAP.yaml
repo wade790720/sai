@@ -230,7 +230,9 @@ nodes:
     serves:
       - answer
       - trust
-    why: Sai 不等於任何一家模型；隱私白名單在這一層硬約束，local_only 永遠不會漏到雲端。
+    why: Sai 不等於任何一家模型；隱私白名單在這一層硬約束，local_only 永遠不會漏到雲端。 指定供應商且關閉 fallback 時，只能呼叫指定的服務；不可改用 mock 或本機。
+    tickets:
+      - SAI-ROUTER-PINNING-025
     horizon: v1
   - id: providers
     title: 模型供應商

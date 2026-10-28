@@ -67,3 +67,5 @@ The diagram describes the intended integrated experience, not a claim that every
 | Source revision history, PDF page mapping | Not built |
 | Cross-language library search | Not built |
 | Synthesis as long-running work, asynchronous import | Not built |
+
+Organization and Library Jobs use only the provider named in the consent or grant. If it cannot serve the request, the operation fails or waits for approval instead of sending material to another service. Strict provider pinning also applies in development mode; grant, expiry, call and token-budget checks still run before sending. This is verified with synthetic adapters and isolated data; real-model product acceptance remains separate.

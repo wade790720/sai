@@ -1,6 +1,6 @@
 {
   "spec_version": "0.3",
-  "last_updated": "2026-10-21",
+  "last_updated": "2026-10-28",
   "source_task": "K-002.2",
   "note": "Future agents must distinguish AGREED (see SPEC/DECISIONS) from OPEN (here). Do not invent answers.",
   "open": [
@@ -211,8 +211,9 @@
     {
       "id": "OQ-035",
       "topic": "Router: must an explicit provider with allow_fallback=False never call another provider? (GitHub issue #25)",
-      "status": "OPEN",
-      "context": "Found during LIBRARY-REORG-001. When the pinned provider is disabled or not configured, ModelRouter.generate_request skips it and goes on to the next provider, even with allow_fallback=False (the quota skip is not an escape: with fallback off the chain is one model). Library organize and Library jobs are protected by only_providers. Exposed only when a runtime is built with allow_fallback=False: chat, research and the Librarian. The live runtime keeps the default True. Proposed smallest fix: an explicit provider with fallback off means only that provider. Compatibility: such callers get 'unavailable' instead of another provider's answer. Negative tests (strict xfail): draft PR #27. Needs a Chief Architect decision; not implemented."
+      "status": "DECIDED",
+      "context": "Found during LIBRARY-REORG-001. When the pinned provider is disabled or not configured, ModelRouter.generate_request skips it and goes on to the next provider, even with allow_fallback=False (the quota skip is not an escape: with fallback off the chain is one model). Library organize and Library jobs are protected by only_providers. Exposed only when a runtime is built with allow_fallback=False: chat, research and the Librarian. The live runtime keeps the default True. Proposed smallest fix: an explicit provider with fallback off means only that provider. Compatibility: such callers get 'unavailable' instead of another provider's answer. Negative tests (strict xfail): draft PR #27. Needs a Chief Architect decision; not implemented.",
+      "decision": "Owner authorization SAI-ROUTER-PINNING-025, 2026-10-28: provider=X with allow_fallback=False may call only X, including disabled, missing credentials, ineligible, unavailable, quota/cooldown and error paths; never substitute local or mock. Implemented in PR #27 with candidate-set intersection and a SaiCore development-rescue guard. Existing privacy and only_providers restrictions intersect; unpinned/fallback-enabled routing and ADR-077 model-chain semantics stay unchanged. Executor verification is separate from independent Chief Architect review and product acceptance. Historical discovery context retained."
     }
   ],
   "agreed_pointers": [
