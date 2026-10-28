@@ -299,3 +299,6 @@
 /* Owner 2026-10-28: room between the code line and the first section. */
 .sn-lib-drawer .sn-lib-page-code { margin: 6px 0 16px; }
 .sn-lib-essence-summary { margin: 0 0 12px; line-height: 1.75; }
+
+/* A source directly under a domain reads as a file, not a folder. */
+.sn-lib-tree .sn-lib-direct .sn-lib-title::before { content: "▪ "; opacity: 0.5; }

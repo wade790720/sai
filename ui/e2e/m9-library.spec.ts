@@ -70,6 +70,11 @@ test('a dropped folder shows two catalog levels, and a move survives reload', as
   await page.getByTestId('lib-move').click()
   await page.goto('/next?view=knowledge')
   await page.getByTestId('k-pane-library').click()
+  // It shows in the catalog under the domain, and a click opens its page.
+  const direct = page.locator('[data-testid="lib-direct-source"][data-domain="未分類"]').filter({ hasText: title! })
+  await expect(direct).toHaveCount(1)
+  await direct.click()
+  await expect(page.getByTestId('lib-page').locator('h3')).toHaveText(title!)
   await page.locator('[data-testid="lib-domain"][data-domain="未分類"]').click()
   await expect(page.locator(`[data-testid="lib-source"][data-title=${JSON.stringify(title)}]`)).toHaveAttribute('data-topic', '')
 })

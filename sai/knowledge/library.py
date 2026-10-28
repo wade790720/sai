@@ -333,8 +333,12 @@ class Library:
 
         codes = Codes(self)
         groups: dict[tuple[str, str], int] = {}
-        for row in self._current_map().values():
+        loose: dict[str, list[dict[str, Any]]] = {}
+        for source_id, row in self._current_map().items():
             key = (str(row["domain"]), str(row["topic"]))
+            if not key[1]:  # Owner 2026-10-28: a source directly under a domain shows in the tree like a file
+                loose.setdefault(key[0], []).append({"id": source_id, "title": self.display_title(source_id),
+                                                     "code": self.code(source_id, row)})
             groups[key] = groups.get(key, 0) + 1
         by_domain: dict[str, list[dict[str, Any]]] = {}
         direct: dict[str, int] = {}
@@ -347,7 +351,9 @@ class Library:
         domains = []
         for domain in sorted(by_domain, key=lambda name: (name == UNCLASSIFIED, codes.domain(name) or 999, name)):
             topics = sorted(by_domain[domain], key=lambda item: (item["code"] or 999, item["topic"]))
+            direct_sources = sorted(loose.get(domain, []), key=lambda item: (item["code"] or "~", item["title"]))
             domains.append({"domain": domain, "code": codes.domain(domain), "direct": direct.get(domain, 0),
+                            "direct_sources": direct_sources,
                             "count": sum(item["count"] for item in topics) + direct.get(domain, 0), "topics": topics})
         return {"domains": domains}
 

@@ -469,6 +469,21 @@ export function LibraryView({ closeToken, onDrawer, onAsk }: {
                         </button>
                       </li>
                     ))}
+                    {(item.direct_sources ?? []).map((row) => (
+                      <li key={row.id}>
+                        <button
+                          type="button"
+                          className="sn-lib-topic sn-lib-direct"
+                          data-testid="lib-direct-source"
+                          data-domain={item.domain}
+                          data-id={row.id}
+                          aria-current={pageId === row.id ? 'true' : undefined}
+                          onClick={() => { openShelf(item.domain, ''); setPageId(row.id) }}
+                        >
+                          <span className="sn-lib-title">{withCode(row.code ?? null, row.title)}</span>
+                        </button>
+                      </li>
+                    ))}
                   </ul>
                 )}
               </li>

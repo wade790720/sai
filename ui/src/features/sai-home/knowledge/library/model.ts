@@ -17,6 +17,8 @@ export interface LibraryDomain {
   code?: number | null
   count: number
   topics: LibraryTopic[]
+  /** Sources directly under the domain, without a topic (Owner 2026-10-28). */
+  direct_sources?: { id: string; title: string; code?: string | null }[]
 }
 
 export interface LibraryTree {

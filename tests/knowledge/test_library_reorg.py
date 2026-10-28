@@ -576,6 +576,7 @@ def test_an_owner_move_to_a_domain_without_a_topic(tmp_path):
     assert page["code"] == "10.01" and page["domain"] == "自媒體經營" and not page["topic"]
     node = next(d for d in library.tree()["domains"] if d["domain"] == "自媒體經營")
     assert node["direct"] == 1 and node["count"] == 2
+    assert node["direct_sources"] == [{"id": b, "title": library.display_title(b), "code": "10.01"}]
     assert [t["topic"] for t in node["topics"]] == ["腳本拆解"]
     listed = [row["id"] for row in library.list_sources(domain="自媒體經營")]
     assert set(listed) == {a, b}
