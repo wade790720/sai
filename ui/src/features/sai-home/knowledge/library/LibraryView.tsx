@@ -161,6 +161,14 @@ export function LibraryView({ closeToken, onDrawer, onAsk }: {
     setMoveError(false)
   }, [page])
 
+  // Picking a shelf in the catalog closes the open source page, so the essence shown
+  // is the new shelf's, not the previous source's.
+  const openShelf = (nextDomain: string, nextTopic: string) => {
+    setDomain(nextDomain)
+    setTopic(nextTopic)
+    setPageId(null)
+  }
+
   const chooseDomain = (name: string) => {
     setMoveDomain(name)
     const topics = tree ? shelfTopics(tree, name) : []
@@ -393,7 +401,7 @@ export function LibraryView({ closeToken, onDrawer, onAsk }: {
                     data-testid="lib-domain"
                     data-domain={item.domain}
                     aria-current={domain === item.domain && !topic ? 'true' : undefined}
-                    onClick={() => { setDomain(item.domain); setTopic('') }}
+                    onClick={() => openShelf(item.domain, '')}
                   >
                     <span className="sn-lib-title">{withCode(item.code, item.domain)}</span>
                     <span className="sn-lib-count">{item.count}</span>
@@ -410,7 +418,7 @@ export function LibraryView({ closeToken, onDrawer, onAsk }: {
                           data-domain={item.domain}
                           data-topic={row.topic}
                           aria-current={domain === item.domain && topic === row.topic ? 'true' : undefined}
-                          onClick={() => { setDomain(item.domain); setTopic(row.topic) }}
+                          onClick={() => openShelf(item.domain, row.topic)}
                         >
                           <span className="sn-lib-title">{withCode(row.code, row.topic)}</span>
                           <span className="sn-lib-count">{row.count}</span>
@@ -440,7 +448,7 @@ export function LibraryView({ closeToken, onDrawer, onAsk }: {
             {preview && preview.count === 0 && <p className="sn-lib-note">{t('library.reorgNone')}</p>}
             {preview && preview.provider && preview.count > 0 && (
               <p className="sn-lib-note" data-testid="lib-reorg-disclosure" data-provider={preview.provider} data-count={preview.count}>
-                {t('library.reorgDisclosure', { count: preview.count, provider: preview.provider })}
+                {t('library.reorgDisclosure', { count: preview.count, provider: preview.model ? `${preview.provider} · ${preview.model}` : preview.provider })}
               </p>
             )}
             <label className="sn-lib-consent">
