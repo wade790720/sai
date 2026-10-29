@@ -985,6 +985,25 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
                 return
             self._json(200, {"ok": True, "alias": {"id": row.alias_id, "alias": row.alias, "source_id": row.source_id}})
             return
+        if rest.endswith("/understand"):
+            # LIB-IDEAL-003: GET is the saved result and the preview; POST runs under a consent (ADR-081).
+            from sai.runtime import understand
+
+            source_id = rest[: -len("/understand")].strip("/")
+            reorg = getattr(core, "library_reorg", None)
+            if not source_id or "/" in source_id or "\\" in source_id or library.page(source_id) is None or reorg is None:
+                self._json(404, {"ok": False, "error": "not_found"})
+                return
+            reorg.router = getattr(core, "router", None)
+            route = reorg.route()  # the engine actually answering now, as the organize preview names it
+            if method == "GET":
+                self._json(200, {"ok": True, "preview": understand.preview(library, route, source_id),
+                                 "result": understand.saved(library, source_id)})
+                return
+            result = understand.respond(library, reorg.router, route, source_id, data or {})
+            status = {"consent_required": 400, "consent_mismatch": 409}.get(str(result.get("error")), 200)
+            self._json(status, result)
+            return
         if method == "GET" and rest.endswith("/original"):
             self._library_original(core, library, rest[: -len("/original")].strip("/"))
             return

@@ -1,0 +1,91 @@
+# LIB-IDEAL-003: what a long-document extraction should find. authored_by: generator; the Owner spot-checks.
+#
+# D081-D084 are the four long documents of the LIB-IDEAL-001 benchmark (tests/fixtures/library_benchmark,
+# rendered by scripts/library_benchmark.py). L001 is this ticket's own document, written to hold hedged,
+# conditional, ambiguous and contradicted claims and an argument whose reasons sit in other chapters.
+#
+# A gold item is covered when one extracted item holds every `expect` group (any one string of a group)
+# in its text, quote, definition or conditions. Matching ignores case, width, spaces and punctuation.
+# `flags` are the uncertainty marks the matched claim must carry. `contradicts` and `because` name other
+# gold claim ids of the same document.
+
+documents:
+  D081:
+    source: library_benchmark
+    concepts:
+      - {id: port, expect: [["鷺嶼港"]]}
+      - {id: lighthouse, expect: [["燈塔"]]}
+      - {id: branch_line, expect: [["鐵道支線", "支線"]]}
+      - {id: breakwater, expect: [["防波堤"]]}
+    claims:
+      - {id: opened, expect: [["1887"], ["開港"]]}
+      - {id: lighthouse_built, expect: [["1902"], ["21"]]}
+      - {id: line_opened, expect: [["1911"], ["通車"]]}
+      - {id: fire, expect: [["1923"], ["31"]]}
+      - {id: breakwater_done, expect: [["1958"], ["1.2", "12公里"]]}
+      - {id: line_closed, expect: [["1979"], ["停駛"]]}
+      - {id: unmanned, expect: [["1986"], ["無人"]]}
+      - {id: centenary, expect: [["1987"], ["一百年", "百年"]]}
+  D082:
+    source: library_benchmark
+    concepts:
+      - {id: old_moss, expect: [["Old Moss"]]}
+      - {id: country_loaf, expect: [["country loaf"]]}
+      - {id: levain, expect: [["levain"]]}
+    claims:
+      - {id: feeding, expect: [["12 hours", "12 h"], ["1:2:2", "122"]]}
+      - {id: discard, expect: [["50 g", "50g"]]}
+      - {id: holiday, expect: [["1:5:5", "155"], ["fridge", "refrigerat"]], flags: [conditional]}
+      - {id: formula, expect: [["78"], ["20"]]}
+      - {id: bulk, expect: [["5 hours", "5 h"], ["stretch"]], flags: [hedged]}
+      - {id: retard, expect: [["overnight"], ["4 °C", "4°C", "4 C", "4c"]]}
+      - {id: preshape, expect: [["20 minutes", "20 min"], ["pre-shape", "preshape", "rest"]]}
+      - {id: rice_flour, expect: [["rice flour"]]}
+      - {id: bake, expect: [["250"], ["22"]]}
+      - {id: cool, expect: [["hour"], ["cool"]]}
+  D083:
+    source: library_benchmark
+    pdf: true
+    concepts:
+      - {id: larkspur, expect: [["Larkspur"]]}
+      - {id: emergency_fund, expect: [["emergency fund"]]}
+    claims:
+      - {id: split, expect: [["55"], ["25"], ["20"]]}
+      - {id: take_home, expect: [["4,200", "4200"]]}
+      - {id: plan, expect: [["2,310", "2310"], ["1,050", "1050"]]}
+      - {id: review, expect: [["Sunday"]]}
+      - {id: march, expect: [["March"], ["640"]]}
+      - {id: car_repair, expect: [["car repair"], ["310"]]}
+      - {id: fund, expect: [["three months", "3 months"]], because: [car_repair]}
+      - {id: leaks, expect: [["subscription", "small leaks"]]}
+      - {id: by_hand, expect: [["by hand", "paper notebook", "writing"]]}
+  D084:
+    source: library_benchmark
+    concepts:
+      - {id: talk_test, expect: [["talk test"]]}
+      - {id: recovery_week, expect: [["減量週", "recovery week"]]}
+      - {id: long_run, expect: [["長跑", "long run"]]}
+    claims:
+      - {id: rule_321, expect: [["3"], ["2"], ["1"], ["輕鬆跑", "easy"]]}
+      - {id: long_cap, expect: [["30%", "30"]]}
+      - {id: recovery, expect: [["四週", "4 週", "four weeks", "every fourth", "4 weeks"], ["七成", "70"]]}
+      - {id: talk, expect: [["talk test"]]}
+      - {id: week11, expect: [["11"], ["16 km", "16km", "16"]]}
+      - {id: race, expect: [["21.1"]]}
+      - {id: no_new, expect: [["三天", "3 天", "three days", "3 days"], ["鞋", "shoes", "食物", "food"]]}
+      - {id: water, expect: [["20 分鐘", "20分鐘", "20 minutes"], ["補水", "water", "drink"]]}
+  L001:
+    source: file
+    file: L001_halvard_cold_brew_trial.md
+    concepts:
+      - {id: cold_brew, expect: [["cold brew", "cold-brew"]]}
+      - {id: grind, expect: [["grind", "900"]]}
+    claims:
+      - {id: steep_18, expect: [["18 hours", "18 h"], ["6 °C", "6°C", "6 C"]], contradicts: [steep_12]}
+      - {id: steep_12, expect: [["12 hours", "12 h"]], contradicts: [steep_18]}
+      - {id: grind_size, expect: [["900"]]}
+      - {id: keeps, expect: [["five days", "5 days"]]}
+      - {id: bitter, expect: [["bitter"]], flags: [hedged]}
+      - {id: hard_water, expect: [["120"]], flags: [conditional]}
+      - {id: mara, expect: [["Mara", "left tank"]], flags: [ambiguous]}
+      - {id: switch, expect: [["summer"]], because: [keeps, bitter]}
