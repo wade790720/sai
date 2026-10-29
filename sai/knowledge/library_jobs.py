@@ -257,6 +257,10 @@ class LibraryJobs:
                 raise ReorgError("not_found", 404)
             if job["state"] not in (FAILED, PARTIAL, WAITING_APPROVAL):
                 raise ReorgError("not_retryable", 409)
+            # Its grant covers the old source set, and a grant for the new set has another scope:
+            # no retry can work. The Owner starts a new job under fresh consent (ADR-083).
+            if job.get("reason") == "sources_changed":
+                raise ReorgError("sources_changed_new_job", 409)
             if grant_id is not None:
                 grant = self.get_grant(grant_id)
                 if grant is None:

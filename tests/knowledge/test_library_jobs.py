@@ -266,6 +266,29 @@ def test_changed_sources_need_a_new_grant(tmp_path):
     assert router.calls == []
 
 
+def test_a_job_stopped_for_changed_sources_offers_a_new_job_not_a_dead_retry(tmp_path):
+    """Independent acceptance 2026-10-29: retry of a sources_changed job could never succeed.
+    The old grant covers the old source set and a new grant has another scope (ADR-083)."""
+    router = FakeRouter()
+    jobs, reorg, service, _ids = _setup(tmp_path, router)
+    _grant, job = _job(jobs, reorg)
+    cid = service.create(WS, "later")["id"]
+    service.add_file(cid, WS, "x/new.html", _feed(_html("new", "新的")))
+    new_ids = [f"source.ingest.{i['run_id']}" for i in service.inventory(cid, WS)["items"] if i["status"] == "STAGED"]
+    stopped = jobs.process(job["id"])
+    assert (stopped["state"], stopped["reason"]) == (WAITING_APPROVAL, "sources_changed")
+    fresh = jobs.grant(consent=_consent(reorg))
+    for grant_id in (None, fresh["id"]):  # neither the old grant nor a fresh one can revive this job
+        with pytest.raises(ReorgError) as err:
+            jobs.retry(job["id"], grant_id=grant_id)
+        assert err.value.code == "sources_changed_new_job"
+    assert jobs.get(job["id"])["state"] == WAITING_APPROVAL and router.calls == []
+    # The way out: a new job under the fresh grant, for the new source set. Nothing is resent on its own.
+    router.reply = _reply(_ids + new_ids)
+    done = jobs.process(jobs.create(fresh["id"])["id"])
+    assert done["state"] == SUCCEEDED and len(router.calls) == 1
+
+
 def test_a_changed_egress_host_stops_the_call(tmp_path):
     router = FakeRouter()
     jobs, reorg, _s, _ids = _setup(tmp_path, router)

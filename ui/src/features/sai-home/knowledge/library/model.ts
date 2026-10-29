@@ -237,8 +237,15 @@ export function providerErrorKey(code: string | null): string {
 }
 
 /** Retry is offered when the Owner can do something: a failed, waiting or uncertain job. */
-export function jobRetryable(job: Pick<LibraryJob, 'state'> | null): boolean {
+export function jobRetryable(job: (Pick<LibraryJob, 'state'> & { reason?: string | null }) | null): boolean {
   return job !== null && (job.state === 'FAILED' || job.state === 'PARTIAL' || job.state === 'WAITING_APPROVAL')
+    && !jobNeedsNewRun(job)
+}
+
+/** Stopped because the sources changed after consent. Its grant covers the old sources, so no retry
+ * can work (ADR-083); the Owner agrees again and starts a new job. */
+export function jobNeedsNewRun(job: (Pick<LibraryJob, 'state'> & { reason?: string | null }) | null): boolean {
+  return job !== null && job.state === 'WAITING_APPROVAL' && job.reason === 'sources_changed'
 }
 
 export interface ShelfSpot {
