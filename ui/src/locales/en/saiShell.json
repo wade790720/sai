@@ -299,6 +299,7 @@
     "reorgStart": "Send and get suggestions",
     "reorgRunning": "Organizing…",
     "reorgNone": "Nothing needs organizing.",
+    "reorgOverLimit": "{{count}} suggestion(s) needed a new domain or topic, but no code is left, so they are not listed. There are at most 8 domains and 9 topics per domain; a used code never goes to another shelf.",
     "reorgFailed": "No suggestions came back. Nothing was written.",
     "reorgConsentNeeded": "Agree to send first, then Sai can suggest.",
     "reorgChanged": "The sources or the model service changed after you agreed, so nothing was sent. Read the new description and agree again.",
@@ -321,6 +322,11 @@
     "topic": "Topic",
     "moveAction": "Move here",
     "moveFailed": "Could not move it.",
+    "moveTooLong": "Could not move it. A domain or topic name has at most 20 characters.",
+    "noCode": {
+      "no_free_domain_code": "Not applied. No domain code is left: there are at most 8, and a used code never goes to another domain. Use an existing domain, or skip this one.",
+      "no_free_topic_code": "Not applied. No topic code is left in this domain: there are at most 9, and a used code never goes to another topic. Use an existing topic, or skip this one."
+    },
     "ask": "Ask about this",
     "askDraft": "I want to ask about this: {{title}}",
     "collapse": "Collapse {{name}}",

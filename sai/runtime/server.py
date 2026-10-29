@@ -921,7 +921,11 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
             if not domain:  # an empty topic means directly under the domain
                 self._json(400, {"ok": False, "error": "domain_required"})
                 return
-            row = library.reshelve(source_id, domain=domain, topic=topic)
+            try:
+                row = library.reshelve(source_id, domain=domain, topic=topic)
+            except ValueError as exc:  # name_too_long, no_free_domain_code, no_free_topic_code
+                self._json(400, {"ok": False, "error": str(exc)})
+                return
             if row is None:
                 self._json(404, {"ok": False, "error": "not_found"})
                 return
