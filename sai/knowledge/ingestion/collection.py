@@ -457,7 +457,9 @@ class CollectionService:
                 uploaded = str(item.get("original_path") or item.get("path") or "")
                 sha = (files.get(uploaded) or {}).get("sha")
                 at = str(state.get("inventoried_at") or "")
-                if sha:
+                # A restore repeats an older version's bytes; the older version stays their first copy,
+                # because inventoried_at has whole seconds and cannot order the two.
+                if sha and not item.get("restored_from"):
                     found.append((at, sha,
                                   {"run_id": item["run_id"], "independence_key": str(item.get("independence_key") or "")}))
                 if uploaded:
