@@ -141,3 +141,8 @@ v2 採納了第 3 節的主幹（一條脊椎、Task 先於 World Model、量測
 4. 側欄「架構」改成「Roadmap」（zh-TW 與 en 的 docs.json）。
 
 檢查：validate_docs PASS；docs pytest 27 passed；docs／dev-docs vitest 29 passed；兩頁與側欄在 localhost:5173 看過。
+
+### 6.8 推送與撤回（2026-10-30）
+
+- 推送：7bc5f1a 的本機改動 rebase 到 origin/main 1a03fce 之後，推成 2bca7fa（來源）與 289c383（bundle）。
+- 「理想架構圖譜」手冊頁做了兩版（文字版、ATLAS.yaml 加 AtlasFlow 元件版），Owner 2026-10-30 決定不要這頁，全部撤掉，未提交過。保留的只有架構圖頁把「架構」改成「Roadmap」。v3 的 HTML 留在桌面。
