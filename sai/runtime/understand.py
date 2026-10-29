@@ -682,8 +682,10 @@ def _extract(library: Any, router: Any, source_id: str, *, provider: Optional[st
     quoted = {c["citations"][0].get("quote") for c in claims}
     for c in concepts:
         cite = c["citations"][0]
-        if c["label"] == SUPPORTED and numbers.quantities(c["definition"]) and cite.get("quote") not in quoted:
-            claims.append({"id": f"{c['id']}.c", "text": c["definition"], "citations": [dict(cite)], "label": SUPPORTED,
+        # Every definition with a number becomes a claim, with the concept's own label: an unsupported
+        # number is shown as INSUFFICIENT, never dropped.
+        if numbers.quantities(c["definition"]) and cite.get("quote") not in quoted:
+            claims.append({"id": f"{c['id']}.c", "text": c["definition"], "citations": [dict(cite)], "label": c["label"],
                            "modality": "asserted", "conditions": [], "ambiguous": None,
                            "flags": [f for f, hit in (("hedged", _HEDGE.search(c["definition"] + " " + (cite.get("quote") or ""))),
                                                       ("conditional", _CONDITION.search(cite.get("quote") or ""))) if hit],

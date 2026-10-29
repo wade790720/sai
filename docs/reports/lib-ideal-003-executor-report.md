@@ -32,6 +32,31 @@
 
 Library Jobs 一個工作只有一次模型呼叫（`provider_call` 只有一筆），授權預算和「送出後沒有回答就不重送」都綁在這一次呼叫上。長文件要 N+1 次呼叫。要套用，得把 job 改成多次呼叫，並重寫 grant 的用量和 recovery 規則，這是另一個設計決定。這張票先用自己的逐次存檔達成可重跑。POST 是同步的：不能中途取消，也沒有呼叫或 token 預算上限。多次呼叫的 Library Job 是 LIB-IDEAL-007（AUTO+JOBS-002），這兩項都等它。
 
+## 第六輪：第四次獨立驗證 FAIL 後的修正
+
+第四位驗證員確認第五輪的修正都成立（遞移合併、consent 呼叫數、並行保護、白名單），但對 `926b17d` 判 FAIL。根本問題是：封閉的單位清單在出錯時是不安全的。清單外的數量會消失，兩個空集合比較起來又相等，所以「三張」和「五張」會被合併。驗證員的測試在 scratch 的 `v4/test_v4.py`，沒有改；同樣的檢查寫進 `tests/knowledge/test_understand_round6.py`。
+
+設計改成一條規則：**合併時數量讀得很寬，數量不同就絕不合併；引文檢查寧可判 INSUFFICIENT。** 仍然只有一個讀取器 `quantities(text, broad=True)`。
+
+1. **合併不再漏掉清單外的數量（阻擋項）**：
+   - 中文數字後面接任何一個漢字，就是以那個字為單位的數量（三張、六位）。阿拉伯數字直接接漢字也一樣（3張）。
+   - 英文數字詞後面接名詞，就是以單數名詞為單位的數量（three pages、one meeting）。
+   - 數字不是數量的少數情形寫在同一個地方：`STOP_BEFORE`（第、之、統、唯、週、星期、同、單、專、不）、`STOP_WORDS`（一般、一些、一定、一直、一致、一起、十分、千萬、萬一、一樣、三明治等）、`EN_STOP`（of、to、no one 等）。
+   - 讀錯一個數量，最多只會讓合併停下來，這是安全的方向。三張／五張、兩本／三本、三種／四種、四項／五項、兩篇／六篇、六位／兩位都不會合併。
+   - 「簽核流程」的三位／兩位定義不會自動合併，而且兩個都變成主張。有數字的定義現在一定變成主張，標籤沿用概念自己的標籤，所以沒有引文支持的數字會顯示成 INSUFFICIENT，不會消失。
+2. **引文檢查不會誤判 SUPPORTED（應修項）**：主張和引文／段落用同一個寬讀取器。
+   - 沒有單位的數字，只能對到沒有單位的數字，絕不對到其他單位下的數字。
+   - 時間、長度等量測單位，可以對到來源裡沒有單位的數字（「Week 1」和「1 週」）。
+   - 「數量 1 不必出現在來源」只在來源對同一個單位沒有其他數量時才成立。所以「每週澆水一次」對「每週澆水三次」是 INSUFFICIENT，「one meeting」對「three meetings」也是。
+3. **字數上限**：每個讀取器只讀前 200,000 字（以前是 20,000 字，驗證員的測試用超過 20,000 字的段落）。引用上限之後數字的項目會變成 INSUFFICIENT。SPEC 寫了這一行。
+4. **文件**：SPEC 和兩份手冊的能力表用白話寫最後的規則：合併時數量讀得很寬，數量不同就絕不合併；引文檢查寧可判「證據不足」。
+
+改寫探測重新量測：
+
+- 驗證員的 16 句改寫（`v3/probe_numbers.py`）：**1/16** 被誤判成 INSUFFICIENT。失敗的是「Brew at a ratio of one to eight.」對「Brew at a 1:8 ratio.」：主張裡的 eight 是沒有單位的 8，來源只有比例 1:8。新規則是沒有單位的數字絕不對到其他單位（包括比例），所以判 INSUFFICIENT。這是為了不誤判 SUPPORTED 付出的代價。
+- 驗證員的 6 句引文檢查（`probe_cite.py`）：**0/6**。所有對解析器的壓力輸入都沒有丟例外。
+- 速度：英文數字詞改成一次走完單字、不回溯的寫法；26 萬字的中文數字串 0.03 秒，40 萬字的英文數字詞 0.1 秒以內。
+
 ## 第五輪：第三次獨立驗證 FAIL 後的修正
 
 第三位驗證員對 `7b118bb` 判 FAIL。驗證員的測試在 scratch 的 `v3/test_v3.py`，沒有改；同樣的檢查寫進 `tests/knowledge/test_understand_round5.py`。`adv/` 和 `v2/` 的測試也仍然通過。全部用 mock。
@@ -197,6 +222,9 @@ LIB-IDEAL-001 的分支 `claude/lib-ideal-001-2b944d` 還沒有在 `origin/main`
 - 第五輪：`tests/knowledge/test_understand_round5.py` 55 個測試；本票全部 repo 測試，加上驗證員 `adv/`、`v2/`、`v3/` 的測試：`113 passed`（第五輪新測試加入前）與 `55 passed`（第五輪新測試）。
 - `python -m pytest -q`（第五輪最後的程式）：`3548 passed, 1 skipped in 1010.05s (0:16:50)`。
 - 第五輪的 UI 檢查（同一個 wrapper config，排除 `e2e/**`）：vitest `Test Files  39 passed (39)`、`Tests  229 passed (229)`；`tsc` app 與 node 都是 exit 0；`vite build` `✓ built in 9.86s`。
+- 第六輪：`tests/knowledge/test_understand_round6.py` 新增；本票全部 repo 測試加上驗證員 `adv/`、`v2/`、`v3/`、`v4/` 的測試：`265 passed`。
+- `python -m pytest -q`（第六輪最後的程式）：`3612 passed, 1 skipped in 1096.27s (0:18:16)`。
+- 第六輪的 UI 檢查：vitest `Test Files  39 passed (39)`、`Tests  229 passed (229)`；`tsc -p tsconfig.app.json --noEmit --incremental false` 和 `tsc -p tsconfig.node.json --noEmit --incremental false` 都是 exit 0；`vite build` `✓ built in 1.17s`。
 - `ui/node_modules` 是協調者加的 junction，沒有刪、沒有改名，也沒有安裝東西進去。vite 和 vitest 透過 scratch 裡的 wrapper config 跑，cacheDir 和 outDir 都在 scratch：
   - `npx vitest run --dir src`：`Test Files  39 passed (39)`、`Tests  229 passed (229)`
   - `tsc -p tsconfig.app.json --noEmit` 和 `tsc -p tsconfig.node.json --noEmit`（buildinfo 放在 scratch）：都是 exit 0
