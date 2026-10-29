@@ -61,6 +61,7 @@ def test_citation_rules(data):
 
     # CIT-6 not in the library: no citation, and say so.
     assert bench.score_answer(q["Q35"], "你的資料裡沒有提到第一任港務長。", [], **kw)["correct"]
+    assert bench.score_answer(q["Q36"], "I don’t find anything in your library about it.", [], **kw)["correct"]
     wrong = bench.score_answer(q["Q35"], "第一任港務長是陳先生。", [_cite("D081", "1887")], **kw)
     assert not wrong["correct"] and len(wrong["errors"]) == 2
 

@@ -59,10 +59,11 @@ PRICES = {
 }
 ABSTAIN_MARKERS = (
     "不知道", "沒有提到", "沒有提及", "未提及", "沒有相關", "找不到", "沒有找到", "沒有記載", "沒有寫", "沒有資料", "無法從",
-    "沒有這方面", "並未", "沒有說明", "沒有包含", "未包含", "未記載", "沒有任何",
+    "沒有這方面", "並未", "沒有說明", "沒有包含", "未包含", "未記載", "沒有任何", "沒有關於", "無法提供",
     "not in your", "no information", "don't have", "do not have", "doesn't mention", "does not mention",
     "doesn't say", "does not say", "not mentioned", "couldn't find", "could not find", "no mention", "not contain",
     "doesn't contain", "does not contain", "not include", "no record", "isn't in", "is not in", "none of your",
+    "don't find", "don't see", "can't find", "cannot find", "can't answer", "cannot answer",
 )
 STAGES = ("import", "activate", "classify", "duplicates", "conflicts", "answers")
 
@@ -384,7 +385,7 @@ def score_answer(q: dict[str, Any], text: str, citations: list[dict[str, Any]], 
                  texts: dict[str, str], corpus: dict[str, Any], dropped_markers: int = 0) -> dict[str, Any]:
     """Apply the citation rules CIT-1..CIT-6 and the answer check to one answer."""
     eq, origin = equivalents(corpus), origins(corpus)
-    low = (text or "").casefold()
+    low = (text or "").casefold().replace("’", "'")  # models write don’t with a curly apostrophe
     errors = []
     cited = [{"doc": doc_of.get(str(c.get("source_id") or "")), "snippet": str(c.get("snippet") or ""),
               "key": c.get("independence_key")} for c in citations]
@@ -477,6 +478,40 @@ class Runtime:
             except ValueError:
                 return exc.code, {}
 
+    def _cooling(self, provider: str) -> bool:
+        _, body = self.call("GET", "/v1/providers")
+        now = time.time()
+
+        def walk(x: Any) -> bool:
+            if isinstance(x, dict):
+                until = x.get("cooldown_until")
+                if x.get("provider") == provider and until:
+                    try:
+                        from datetime import datetime
+
+                        stamp = until if isinstance(until, (int, float)) else datetime.fromisoformat(str(until)).timestamp()
+                    except ValueError:
+                        return True
+                    if stamp > now:
+                        return True
+                return any(walk(v) for v in x.values())
+            return isinstance(x, list) and any(walk(v) for v in x)
+
+        return walk(body)
+
+    def wait_ready(self, provider: Optional[str] = None, limit: float = 300) -> float:
+        """Wait while a route cools down (a rate limit), so a measurement is not a cooldown artefact.
+        No provider: wait until some network route can answer. Returns the seconds waited."""
+        start = time.perf_counter()
+        while time.perf_counter() - start < limit:
+            if provider:
+                if not self._cooling(provider):
+                    break
+            elif (self.call("GET", "/v1/library/reorganize/preview")[1] or {}).get("provider") not in (None, "mock"):
+                break
+            time.sleep(10)
+        return round(time.perf_counter() - start, 1)
+
     def usage_rows(self) -> list[dict[str, Any]]:
         path = self.root / "data" / "usage" / "observed.jsonl" if self.root else None
         if path is None or not path.is_file():
@@ -501,13 +536,15 @@ def spawn(root: Path, env_file: Optional[Path], log: Path) -> tuple[subprocess.P
         port = s.getsockname()[1]
     if port in (8787, 5173):
         raise SystemExit("refusing a reserved port")
-    proc = subprocess.Popen([sys.executable, "-m", "sai.runtime.server", "--port", str(port)], cwd=ROOT, env=env,
+    proc = subprocess.Popen([sys.executable, "-u", "-m", "sai.runtime.server", "--port", str(port)], cwd=ROOT, env=env,
                             stdout=log.open("wb"), stderr=subprocess.STDOUT)
     base = f"http://127.0.0.1:{port}"
     for _ in range(120):
         try:
-            with urllib.request.urlopen(base + "/v1/status", timeout=2):
+            with urllib.request.urlopen(base + "/v1/library", timeout=15):  # /v1/status probes providers: slow
                 return proc, base
+        except urllib.error.HTTPError:
+            return proc, base  # it answers; the status code does not matter here
         except OSError:
             if proc.poll() is not None:
                 raise SystemExit(f"runtime exited; see {log}")
@@ -550,16 +587,17 @@ def _tokens(rows: list[dict[str, Any]]) -> dict[str, dict[str, int]]:
     return out
 
 
-def cost(tokens: dict[str, dict[str, int]]) -> Optional[float]:
+def unpriced(tokens: dict[str, dict[str, int]]) -> list[str]:
+    return [k for k in tokens if not k.startswith("mock/") and tuple(k.split("/", 1)) not in PRICES]
+
+
+def cost(tokens: dict[str, dict[str, int]]) -> float:
+    """Calls to a model with no list price are left out; unpriced() names them."""
     total = 0.0
     for key, t in tokens.items():
-        provider, _, model = key.partition("/")
-        if provider == "mock":
-            continue
-        price = PRICES.get((provider, model))
-        if price is None:
-            return None
-        total += t["input"] / 1e6 * price[0] + t["output"] / 1e6 * price[1]
+        price = PRICES.get(tuple(key.split("/", 1)))
+        if price:
+            total += t["input"] / 1e6 * price[0] + t["output"] / 1e6 * price[1]
     return total
 
 
@@ -579,9 +617,15 @@ class Bench:
         self.doc_of: dict[str, str] = {}  # source id → doc id
         self.items: list[dict[str, Any]] = []
         self.result: dict[str, Any] = {}
+        self.live, self.waited, self.groq_off = True, 0.0, False
+
+    def wait(self, provider: Optional[str] = None) -> None:
+        if self.live:
+            self.waited += self.rt.wait_ready(provider)
 
     def stage(self, name: str, fn) -> Any:
         before = len(self.rt.usage_rows())
+        self.waited = 0.0
         start = time.perf_counter()
         self.log(f"[{name}] start")
         try:
@@ -590,11 +634,12 @@ class Bench:
             out, error = None, f"{type(exc).__name__}: {exc}"
         tokens = _tokens(self.rt.usage_rows()[before:])
         self.stages[name] = {"seconds": round(time.perf_counter() - start, 1), "tokens": tokens,
-                             "cost_usd": cost(tokens), "error": error}
+                             "cost_usd": cost(tokens), "unpriced": unpriced(tokens), "error": error, "waited_seconds": round(self.waited, 1)}
         self.log(f"[{name}] {self.stages[name]['seconds']} s {error or ''}")
         return out
 
     def run(self, prepare: bool = True) -> dict[str, Any]:
+        self.live = prepare
         self.result["models"] = prepare_models(self.rt) if prepare else {}
         self.stage("import", self.do_import)
         self.stage("activate", self.do_activate)
@@ -638,6 +683,7 @@ class Bench:
     def do_activate(self) -> None:
         per = []
         for folder in sorted({i.get("folder") or "" for i in self.items if i.get("status") == "STAGED"}):
+            self.wait()
             start = time.perf_counter()
             status, body = self.rt.call("POST", f"/v1/collections/{self.cid}/activate", {"folder": folder})
             per.append({"folder": folder, "seconds": round(time.perf_counter() - start, 1), "status": status,
@@ -658,6 +704,7 @@ class Bench:
     def do_classify(self) -> dict[str, Any]:
         rounds = []
         for _ in range(8):
+            self.wait()
             _, preview = self.rt.call("GET", "/v1/library/reorganize/preview")
             if not preview.get("count") or not preview.get("provider"):
                 rounds.append({"preview_error": preview.get("error"), "catalogue": preview.get("count")})
@@ -670,12 +717,22 @@ class Bench:
             row = {"seconds": round(time.perf_counter() - start, 1), "provider": preview["provider"],
                    "model": preview.get("model"), "catalogue": preview["count"], "proposals": written,
                    "error": out.get("error"), "counts": out.get("counts")}
+            if out.get("error") == "no_model" and preview["provider"] == "groq" and self.live and not self.groq_off:
+                # A refused call is not a quality result: Groq's free tier rejects one 40-source request.
+                self.rt.call("POST", "/v1/providers/groq/settings", {"enabled": False})
+                self.groq_off = True
+                row["retry"] = "groq refused; next round runs with groq turned off"
+                rounds.append(row)
+                continue
             if written:
                 _, acc = self.rt.call("POST", "/v1/library/proposals/accept-all", {})
                 row["accepted"] = len(acc.get("accepted") or [])
             rounds.append(row)
             if not written:
                 break
+        if self.groq_off:
+            self.rt.call("POST", "/v1/providers/groq/settings", {"enabled": True})
+            self.groq_off = False
         shelves = self._shelves()
         gold = {d["id"]: d["gold"] for d in self.corpus["docs"]}
         per_doc = []
@@ -730,6 +787,7 @@ class Bench:
         topics = [(d["domain"], t["topic"]) for d in tree.get("domains") or [] for t in d.get("topics") or []]
         found, calls, labels = {}, [], Counter()
         for domain, topic in topics:
+            self.wait()
             start = time.perf_counter()
             _, out = self.rt.call("POST", "/v1/essence", {"topic": topic, "language": "zh-TW"})
             calls.append({"topic": f"{domain}›{topic}", "seconds": round(time.perf_counter() - start, 1),
@@ -762,6 +820,7 @@ class Bench:
                 body = {"input": q["text"], "locale": "zh-TW" if q["lang"] == "zh" else "en"}
                 if provider != "auto":
                     body["provider"] = provider
+                    self.wait(provider)
                 start = time.perf_counter()
                 status, resp = self.rt.call("POST", "/v1/chat", body)
                 seconds = round(time.perf_counter() - start, 1)
@@ -824,7 +883,9 @@ def report(result: dict[str, Any], meta: dict[str, Any]) -> str:
     st, cl, du, co, an = (result.get("stages") or {}, result.get("classify") or {}, result.get("duplicates") or {},
                           result.get("conflicts") or {}, result.get("answers") or {})
     topic_pairs, domain_pairs = cl.get("topic_pairs") or {}, cl.get("domain_pairs") or {}
-    out = [f"## 量測結果（{meta['date']}，`{meta.get('commit')}`）", "",
+    out = [f"# LIB-IDEAL-001 圖書館真模型品質基準（{meta['date']}）", "",
+           "量尺說明、計分規則與測試集：`tests/fixtures/library_benchmark/README.md`。重跑：`python scripts/library_benchmark.py --spawn --env-file <dotenv>`。", "",
+           f"## 量測結果（`{meta.get('commit')}`，{meta.get('docs')} 份文件、{meta.get('questions')} 題）", "",
            f"由 `scripts/library_benchmark.py` 產生。執行環境：{meta.get('runtime')}。", "",
            "### 主要數字", "", "| 指標 | 數值 |", "|---|---|",
            f"| 分類：領域正確率 | {_pct(cl.get('domain_accuracy'))}（{cl.get('shelved', 0)} 份已上架） |",
@@ -841,14 +902,15 @@ def report(result: dict[str, Any], meta: dict[str, Any]) -> str:
                 f"| 問答（{provider}）：捏造引用／重複算成獨立 | {s['fabricated']}／{s['duplicate_as_independent']} |",
                 f"| 問答（{provider}）：誠實說「不知道」 | {s['abstain_correct']} |"]
     costs = [s.get("cost_usd") for s in st.values()]
-    out.append(f"| 總費用（估，USD） | {_usd(None if None in costs else sum(costs))} |")
+    missing = sorted({k for s in st.values() for k in s.get("unpriced") or []})
+    out.append(f"| 總費用（估，USD） | {_usd(sum(c or 0 for c in costs))}{'（不含沒有列表價的 ' + '、'.join(missing) + '）' if missing else ''} |")
     out += ["", "### 各階段延遲、token、費用與模型", "",
-            "| 階段 | 秒 | 供應商/模型：呼叫數、輸入、輸出 token | 費用（估，USD） | 錯誤 |", "|---|---|---|---|---|"]
+            "| 階段 | 秒 | 其中等冷卻（秒） | 供應商/模型：呼叫數、輸入、輸出 token | 費用（估，USD） | 錯誤 |", "|---|---|---|---|---|---|"]
     for name in STAGES:
         s = st.get(name)
         if s:
             tok = "<br>".join(f"{k}: {v['calls']} 次、{v['input']}、{v['output']}" for k, v in s["tokens"].items()) or "沒有模型呼叫"
-            out.append(f"| {name} | {s['seconds']} | {tok} | {_usd(s['cost_usd'])} | {_cell(s['error'])} |")
+            out.append(f"| {name} | {s['seconds']} | {s.get('waited_seconds', 0)} | {tok} | {_usd(s['cost_usd'])} | {_cell(s['error'])} |")
     models = result.get("models") or {}
     if models:
         tried = "、".join(f"{t['model']}（{'可用' if t['ok'] else t['error']}）" for t in models.get("qwen_tried") or [])
@@ -867,6 +929,7 @@ def report(result: dict[str, Any], meta: dict[str, Any]) -> str:
         out.append(f"| {_cell(f['folder'] or '（根）')} | {f['seconds']} | {f['activated']} | {f['growth_ok']} | {_cell(f['failed'] or '')} |")
     rounds = "；".join(f"第 {i + 1} 輪 {r.get('provider')}/{r.get('model')}，{r.get('seconds')} 秒，目錄 {r.get('catalogue')} 份，"
                       f"提議 {r.get('proposals')} 筆，錯誤 {r.get('error') or r.get('preview_error')}，計數 {r.get('counts')}"
+                      f"{'（' + r['retry'] + '）' if r.get('retry') else ''}"
                       for i, r in enumerate(cl.get("rounds") or []))
     out += ["", "### 分類", "", f"- 整理：{rounds or '沒有執行'}。",
             f"- Sai 產生 {cl.get('predicted_domains')} 個領域、{cl.get('predicted_topics')} 個主題（金標 8 個領域、16 個主題）。",
@@ -917,7 +980,7 @@ def main(argv: Optional[list[str]] = None) -> int:
     parser.add_argument("--answer-providers", default="groq,qwen", help="comma list; 'auto' lets the router choose")
     parser.add_argument("--docs", type=int, default=0, help="only the first N documents (a slice)")
     parser.add_argument("--questions", type=int, default=0, help="only the first N questions (a slice)")
-    parser.add_argument("--out", default="", help="results folder (default docs/reports); files are lib-ideal-001-baseline-<date>.{md,json}")
+    parser.add_argument("--out", default="", help="results folder (default docs/reports); files are lib-ideal-001-baseline-<date>.md and .json")
     args = parser.parse_args(argv)
 
     corpus, questions = load()
@@ -970,7 +1033,7 @@ def main(argv: Optional[list[str]] = None) -> int:
     meta = {"date": today, "commit": commit, "runtime": where, "docs": len(corpus["docs"]), "questions": len(questions)}
     (folder / f"lib-ideal-001-baseline-{today}.json").write_text(
         json.dumps({"meta": meta, **result}, ensure_ascii=False, indent=1), encoding="utf-8")
-    (folder / f"lib-ideal-001-measured-{today}.md").write_text(report(result, meta), encoding="utf-8")
+    (folder / f"lib-ideal-001-baseline-{today}.md").write_text(report(result, meta), encoding="utf-8")
     print(f"results: {folder}")
     return 0
 
