@@ -379,7 +379,7 @@
         "grant_revoked": "The authorization was revoked, so nothing more was sent.",
         "grant_expired": "The authorization expired, so nothing more was sent.",
         "calls_used_up": "This authorization has no calls left. Retry creates a new one.",
-        "sources_changed": "The sources changed after you agreed. Open the panel again and agree again.",
+        "sources_changed": "The sources changed after you agreed, so this run stopped. Your earlier consent covers only the sources at that time, not the new ones, so it cannot be retried. Check the current sources above, agree again, and start a new run.",
         "provider_unavailable": "The model service in the authorization is not available now, so nothing was sent.",
         "egress_host_changed": "The model service's address changed and no longer matches the authorization, so nothing was sent.",
         "token_budget": "This run needs more than the authorization allows, so nothing was sent.",
@@ -394,6 +394,7 @@
       },
       "cancel": "Cancel",
       "retry": "Retry",
+      "newRun": "Start again with the current sources",
       "providerError": "{{engine}} returned an error: {{detail}} ({{code}}). Check this service in Settings; if you do not want to use it, turn it off there and the next run uses the model that is working.",
       "errorCode": {
         "BILLING_REQUIRED": "the account needs payment or credit",

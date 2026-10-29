@@ -31,6 +31,7 @@ import {
   jobActive,
   jobPhase,
   jobReasonKey,
+  jobNeedsNewRun,
   jobRetryable,
   providerErrorKey,
   proposalChanges,
@@ -299,10 +300,14 @@ export function LibraryView({ closeToken, onDrawer, onAsk }: {
     if (!reorgOpen) return
     let gone = false
     runtimeLibraryJobs()
-      .then((jobs) => { if (!gone && jobs[0] && (jobActive(jobs[0]) || jobRetryable(jobs[0]))) setJob(jobs[0]) })
+      .then((jobs) => { if (!gone && jobs[0] && (jobActive(jobs[0]) || jobRetryable(jobs[0]) || jobNeedsNewRun(jobs[0]))) setJob(jobs[0]) })
       .catch(() => undefined)
     return () => { gone = true }
   }, [reorgOpen])
+
+  // Sources changed after consent: show the current sources and ask for consent again (loadPreview clears it).
+  const needsNewRun = jobNeedsNewRun(job)
+  useEffect(() => { if (reorgOpen && needsNewRun) void loadPreview() }, [reorgOpen, needsNewRun, loadPreview])
 
   // Follow a moving job; when it finishes, show its suggestions.
   useEffect(() => {
@@ -554,6 +559,10 @@ export function LibraryView({ closeToken, onDrawer, onAsk }: {
                 <div className="sn-lib-actions">
                   {jobActive(job) && (
                     <button type="button" data-testid="lib-job-cancel" onClick={() => void cancelJob()}>{t('library.job.cancel')}</button>
+                  )}
+                  {needsNewRun && (
+                    <button type="button" className="primary" data-testid="lib-job-new" disabled={reorgBusy || !consent || !preview?.count}
+                      onClick={() => void reorganize()}>{t('library.job.newRun')}</button>
                   )}
                   {jobRetryable(job) && (
                     <button type="button" data-testid="lib-job-retry" disabled={reorgBusy || !consent} onClick={() => void retryJob()}>{t('library.job.retry')}</button>

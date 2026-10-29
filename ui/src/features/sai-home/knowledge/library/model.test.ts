@@ -3,6 +3,7 @@ import {
   catalogLevels,
   importedDay,
   jobActive,
+  jobNeedsNewRun,
   jobPhase,
   jobReasonKey,
   jobRetryable,
@@ -160,6 +161,14 @@ describe('library jobs (LIBRARY-JOBS-001)', () => {
     expect(jobRetryable({ state: 'FAILED' })).toBe(true)
     expect(jobRetryable({ state: 'SUCCEEDED' })).toBe(false)
     expect(jobRetryable({ state: 'CANCELLED' })).toBe(false)
+  })
+
+  it('offers a new run, not a dead retry, when the sources changed after consent (acceptance 2026-10-29)', () => {
+    const stopped = { state: 'WAITING_APPROVAL' as const, reason: 'sources_changed' }
+    expect(jobRetryable(stopped)).toBe(false)
+    expect(jobNeedsNewRun(stopped)).toBe(true)
+    expect(jobRetryable({ state: 'WAITING_APPROVAL', reason: 'calls_used_up' })).toBe(true)
+    expect(jobNeedsNewRun({ state: 'FAILED', reason: 'provider_error' })).toBe(false)
   })
 })
 
