@@ -9,7 +9,7 @@ source has a code, or the proposal is dropped as over_limit.
 
 from __future__ import annotations
 
-from tests.knowledge.test_library_reorg import FILES, FakeRouter, _ok, _reply, _setup
+from tests.knowledge.test_library_reorg import FILES, FakeRouter, _html, _ok, _reply, _setup
 from sai.knowledge.library_reorg import LibraryReorg
 
 
@@ -59,3 +59,31 @@ def test_owner_move_is_refused_with_a_reason_when_no_code_is_left_or_the_name_is
     assert library.reshelve(b, domain="甲", topic="t")  # an old domain keeps its code and still works
     with pytest.raises(ValueError, match="name_too_long"):
         library.reshelve(b, domain="甲", topic="長" * 21)
+
+
+THREE = {**FILES, "drop/n3.html": _html("n3", "氣喘 吸入劑 護理")}
+
+
+def _batch(tmp_path, spend, proposals):
+    """Spend codes with source n2 (Owner moves), then one organize run that proposes for note and n3."""
+    library, _service, ids, _view = _setup(tmp_path, THREE)
+    a, b, c = ids["note.html"], ids["n2.html"], ids["n3.html"]
+    for domain, topic in spend:
+        library.reshelve(b, domain=domain, topic=topic)
+    rows = [{"source_id": sid, "domain": d, "topic": t, "title": f"T{sid[-4:]}", "reason": "r"}
+            for sid, (d, t) in zip((a, c), proposals)]
+    reorg = LibraryReorg(library, router=FakeRouter(_reply(*rows)))
+    return reorg, reorg.reorganize(consent=_ok(reorg))
+
+
+def test_one_batch_cannot_propose_more_new_topics_than_free_codes(tmp_path):
+    # Re-test 2026-10-29 (bc07d1a): with 1 free topic code, one run proposed 2 new topics and wrote both.
+    reorg, result = _batch(tmp_path, [("醫學", f"舊{n}") for n in range(8)], [("醫學", "護理"), ("醫學", "藥理")])
+    assert len(result["proposals"]) == 1 and result["counts"]["over_limit"] == 1
+    assert reorg.accept(result["proposals"][0]["id"])["code"]
+
+
+def test_one_batch_cannot_propose_more_new_domains_than_free_codes(tmp_path):
+    reorg, result = _batch(tmp_path, [(name, "t") for name in "甲乙丙丁戊己庚"], [("醫學", "護理"), ("心理學", "情緒")])
+    assert len(result["proposals"]) == 1 and result["counts"]["over_limit"] == 1
+    assert reorg.accept(result["proposals"][0]["id"])["code"]
