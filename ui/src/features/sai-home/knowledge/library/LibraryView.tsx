@@ -61,6 +61,8 @@ const kindLabel = (t: TFunction, kind: string | null) =>
  * "Move to" uses the shared Listbox. "Ask about this" hands the source to the
  * conversation that is already open.
  */
+const MOVE_ERRORS = ['name_too_long', 'no_free_domain_code', 'no_free_topic_code']
+
 export function LibraryView({ closeToken, onDrawer, onAsk }: {
   closeToken: number
   onDrawer: (open: boolean) => void
@@ -87,7 +89,8 @@ export function LibraryView({ closeToken, onDrawer, onAsk }: {
   const [moveDomain, setMoveDomain] = useState('')
   const [moveTopic, setMoveTopic] = useState('')
   const [moving, setMoving] = useState(false)
-  const [moveError, setMoveError] = useState(false)
+  // A known error code from the runtime gets its own sentence; anything else is 'failed'.
+  const [moveError, setMoveError] = useState<string | false>(false)
   const [essence, setEssence] = useState<{
     summary?: string
     logic: { text: string; source_ids: string[] }[]
@@ -110,7 +113,8 @@ export function LibraryView({ closeToken, onDrawer, onAsk }: {
   const [preview, setPreview] = useState<ReorgPreview | null>(null)
   // LIBRARY-JOBS-001: the organize run is a job under a grant; the panel follows it.
   const [job, setJob] = useState<LibraryJob | null>(null)
-  const [staleIds, setStaleIds] = useState<Set<string>>(() => new Set())
+  // Proposals that were not applied, with why: 'stale' or a no_free_*_code (codes are never reused).
+  const [blocked, setBlocked] = useState<Record<string, string>>({})
   // Changes with every shelf or page switch, so a late answer for an old view is dropped.
   const viewTicket = useRef(0)
   useEffect(() => {
@@ -208,7 +212,7 @@ export function LibraryView({ closeToken, onDrawer, onAsk }: {
     setReorgOpen(false)
     setReorgNote(null)
     setConsent(false)
-    setStaleIds(new Set())
+    setBlocked({})
   }
 
   const chooseDomain = (name: string) => {
@@ -314,7 +318,7 @@ export function LibraryView({ closeToken, onDrawer, onAsk }: {
           if (next.state === 'SUCCEEDED') {
             const rows = await runtimeLibraryProposals()
             setProposals(rows)
-            setStaleIds(new Set())
+            setBlocked({})
             if (rows.length === 0) setReorgNote('none')
           }
         })
@@ -372,9 +376,10 @@ export function LibraryView({ closeToken, onDrawer, onAsk }: {
       await runtimeLibraryDecide(id, decision)
       setProposals((list) => withoutDecided(list, new Set([id])))
       if (decision === 'accept') refresh()
-    } catch {
-      // 409: the shelf changed after the suggestion; the server applied nothing.
-      setStaleIds((prev) => new Set(prev).add(id))
+    } catch (err) {
+      // 409: the shelf changed after the suggestion, or no code is left; the server applied nothing.
+      const why = err instanceof RuntimeHttpError && err.code?.startsWith('no_free_') ? err.code : 'stale'
+      setBlocked((prev) => ({ ...prev, [id]: why }))
     }
   }
 
@@ -382,8 +387,10 @@ export function LibraryView({ closeToken, onDrawer, onAsk }: {
     setReorgBusy(true)
     try {
       const result = await runtimeLibraryAcceptAll()
-      setStaleIds(new Set(result.stale))
-      setProposals((list) => list.filter((item) => result.stale.includes(item.id)))
+      const left: Record<string, string> = { ...(result.no_code ?? {}) }
+      for (const id of result.stale) left[id] = 'stale'
+      setBlocked(left)
+      setProposals((list) => list.filter((item) => item.id in left))
       refresh()
     } catch {
       setReorgNote('failed')
@@ -403,8 +410,9 @@ export function LibraryView({ closeToken, onDrawer, onAsk }: {
       setDomain(choice.domain)
       setTopic(choice.topic)
       refresh()
-    } catch {
-      setMoveError(true)
+    } catch (err) {
+      const code = err instanceof RuntimeHttpError ? err.code : null
+      setMoveError(code && MOVE_ERRORS.includes(code) ? code : 'failed')
     } finally {
       setMoving(false)
     }
@@ -561,6 +569,11 @@ export function LibraryView({ closeToken, onDrawer, onAsk }: {
                 </div>
               </div>
             )}
+            {job?.state === 'SUCCEEDED' && (job.result?.counts?.over_limit ?? 0) > 0 && (
+              <p className="sn-lib-err" data-testid="lib-reorg-over-limit">
+                {t('library.reorgOverLimit', { count: job.result?.counts?.over_limit })}
+              </p>
+            )}
             {reorgNote === 'none' && <p className="sn-lib-note">{t('library.reorgNone')}</p>}
             <ul className="sn-lib-proposals">
               {proposals.map((item) => {
@@ -571,10 +584,14 @@ export function LibraryView({ closeToken, onDrawer, onAsk }: {
                     {changes.shelf && <p><s>{item.from.domain} / {item.from.topic}</s>{' → '}<strong>{item.to.domain} / {item.to.topic}</strong></p>}
                     {changes.title && <p><s>{item.from.title}</s>{' → '}<strong>{item.to.title}</strong></p>}
                     {item.reason && <p className="sn-lib-note">{t('library.reorgReason', { reason: item.reason })}</p>}
-                    {staleIds.has(item.id) && <p className="sn-lib-err">{t('library.reorgStale')}</p>}
+                    {blocked[item.id] && (
+                      <p className="sn-lib-err" data-testid="lib-proposal-blocked" data-reason={blocked[item.id]}>
+                        {t(blocked[item.id] === 'stale' ? 'library.reorgStale' : `library.noCode.${blocked[item.id]}`)}
+                      </p>
+                    )}
                     <div className="sn-lib-actions">
                       <button type="button" data-testid="lib-proposal-skip" onClick={() => void decide(item.id, 'reject')}>{t('library.reorgSkip')}</button>
-                      <button type="button" className="primary" data-testid="lib-proposal-accept" disabled={staleIds.has(item.id)} onClick={() => void decide(item.id, 'accept')}>{t('library.reorgAccept')}</button>
+                      <button type="button" className="primary" data-testid="lib-proposal-accept" disabled={item.id in blocked} onClick={() => void decide(item.id, 'accept')}>{t('library.reorgAccept')}</button>
                     </div>
                   </li>
                 )
@@ -844,7 +861,12 @@ export function LibraryView({ closeToken, onDrawer, onAsk }: {
                     onChange={setMoveTopic}
                   />
                 </div>
-                {moveError && <p className="sn-lib-err">{t('library.moveFailed')}</p>}
+                {moveError && (
+                  <p className="sn-lib-err" data-testid="lib-move-error">
+                    {t(moveError === 'failed' ? 'library.moveFailed'
+                      : moveError === 'name_too_long' ? 'library.moveTooLong' : `library.noCode.${moveError}`)}
+                  </p>
+                )}
               </div>
               <div className="sn-lib-actions">
                 <button type="button" data-testid="lib-move" disabled={!choice || moving} onClick={() => void move()}>

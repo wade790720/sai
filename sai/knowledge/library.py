@@ -245,13 +245,20 @@ class Library:
 
         An empty topic puts the source directly under the domain (Owner 2026-10-28).
         """
+        from sai.knowledge.library_reorg import MAX_LABEL, Codes
+
         label_domain = _one_label(domain)
         label_topic = _one_label(topic)
         if not label_domain:
             raise ValueError("domain_required")
+        if len(label_domain) > MAX_LABEL or len(label_topic) > MAX_LABEL:
+            raise ValueError("name_too_long")
         with self._lock:
             if not self._visible(source_id):
                 return None
+            no_code = Codes(self).missing(label_domain, label_topic)
+            if no_code:  # codes are never reused, so a new shelf past the limit cannot be numbered
+                raise ValueError(no_code)
             # Owner 2026-10-28: a moved source gets its number at once, like an accepted proposal.
             return self._coded(self._append(source_id, domain=label_domain, topic=label_topic, by="owner", reason="owner"))
 

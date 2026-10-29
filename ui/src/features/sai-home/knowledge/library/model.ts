@@ -202,7 +202,7 @@ export interface LibraryJob {
   grant_id: string
   phases: Record<string, { status: string; attempts: number; error: string | null }>
   provider_call: { status: string; provider: string; model: string }
-  result: { proposals: number } | null
+  result: { proposals: number; counts?: Record<string, number> } | null
 }
 
 export const JOB_PHASES = ['catalogue', 'provider_call', 'write_proposals'] as const

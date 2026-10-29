@@ -123,6 +123,28 @@ class Codes:
                 found = str(row["code"])
         return found
 
+    def free_domains(self) -> int:
+        """Domain codes not given yet. Codes are never freed, so an emptied domain still holds one."""
+        used = {int(r["code"]) for r in self._rows() if r["kind"] == "domain"}
+        return sum(1 for c in range(10, 10 * MAX_DOMAINS + 1, 10) if c not in used)
+
+    def free_topics(self, domain: str) -> int:
+        d_code = self.domain(domain)
+        if d_code is None:
+            return MAX_TOPICS
+        used = {int(r["code"]) for r in self._rows() if r["kind"] == "topic" and r.get("parent") == domain}
+        return sum(1 for n in range(1, MAX_TOPICS + 1) if d_code + n not in used)
+
+    def missing(self, domain: str, topic: str) -> Optional[str]:
+        """Why this shelf cannot get a code ("no_free_domain_code" / "no_free_topic_code"), or None."""
+        if domain == UNCLASSIFIED:
+            return None
+        if self.domain(domain) is None and not self.free_domains():
+            return "no_free_domain_code"
+        if topic and self.topic(domain, topic) is None and not self.free_topics(domain):
+            return "no_free_topic_code"
+        return None
+
     def ensure(self, domain: str, topic: str, source_id: str) -> Optional[str]:
         """Give codes where none exist yet. 未分類 gets none. Returns the source code."""
         if domain == UNCLASSIFIED:
@@ -323,6 +345,10 @@ class LibraryReorg:
         tree = self.library.tree()["domains"]
         domains = {d["domain"] for d in tree if d["domain"] not in (UNCLASSIFIED, ARCHIVE)}
         topics = {d["domain"]: {t["topic"] for t in d["topics"]} for d in tree}
+        # The limit is the codes still free, not the shelves in the tree: codes are never freed.
+        free_domains = self.codes.free_domains()
+        coded_domains: set[str] = set()  # new domain codes this run will take
+        coded_topics: dict[str, set[str]] = {}
         written: list[dict[str, Any]] = []
         seen: set[str] = set()
         with self._lock:
@@ -356,6 +382,14 @@ class LibraryReorg:
                 new_domain = domain not in domains and domain not in (UNCLASSIFIED, ARCHIVE)
                 new_topic = topic not in topics.get(domain, set())
                 if (new_domain and len(domains) >= MAX_DOMAINS) or (new_topic and len(topics.get(domain, set())) >= MAX_TOPICS):
+                    counts["over_limit"] += 1
+                    continue
+                code_domain = (domain != UNCLASSIFIED and domain not in coded_domains
+                               and self.codes.domain(domain) is None)
+                code_topic = (domain != UNCLASSIFIED and topic not in coded_topics.get(domain, set())
+                              and self.codes.topic(domain, topic) is None)
+                if ((code_domain and len(coded_domains) >= free_domains)
+                        or (code_topic and len(coded_topics.get(domain, set())) >= self.codes.free_topics(domain))):
                     counts["over_limit"] += 1
                     continue
                 target = {"domain": domain, "topic": topic, "title": title}
@@ -413,6 +447,10 @@ class LibraryReorg:
                 self._append({**proposal, "status": SUPERSEDED, "at": _now(), "note": "shelf_changed"})
                 raise ReorgError("stale", 409)
             to = proposal["to"]
+            # Codes are never renumbered or reused: with none left, refuse before anything moves.
+            no_code = self.codes.missing(to["domain"], to["topic"])
+            if no_code:
+                raise ReorgError(no_code, 409)
             old_title = self.library.display_title(sid)
             row = self.library.place(sid, domain=to["domain"], topic=to["topic"],
                                      title=to["title"], reason=f"proposal {proposal_id}")
@@ -438,16 +476,20 @@ class LibraryReorg:
 
     def accept_all(self) -> dict[str, Any]:
         accepted, stale, renames = [], [], []
+        no_code: dict[str, str] = {}
         for proposal in self.pending():
             try:
                 done = self.accept(proposal["id"])
-            except ReorgError:
-                stale.append(proposal["id"])
+            except ReorgError as exc:
+                if exc.code.startswith("no_free_"):
+                    no_code[proposal["id"]] = exc.code
+                else:
+                    stale.append(proposal["id"])
                 continue
             accepted.append(done["proposal"])
             if done["rename"]:
                 renames.append(done["rename"])
-        return {"accepted": accepted, "stale": stale, "renames": renames}
+        return {"accepted": accepted, "stale": stale, "no_code": no_code, "renames": renames}
 
     def _append(self, row: dict[str, Any]) -> None:
         self.file.parent.mkdir(parents=True, exist_ok=True)
