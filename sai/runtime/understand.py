@@ -35,6 +35,7 @@ from typing import Any, Optional
 
 from sai.jsonl_store import append_jsonl_line, read_jsonl_safe
 from sai.models.schema import Capability, ModelRequest
+from sai.runtime import understand_numbers as numbers
 from sai.runtime.essence import INFERRED, INSUFFICIENT, LABEL_BASIS, SUPPORTED
 
 PURPOSE = "library_understand"
@@ -46,7 +47,6 @@ MAX_CLAIMS = 20
 MAX_OUTPUT_TOKENS = 4000
 CONSOLIDATE_OUTPUT_TOKENS = 4000
 
-_JSON_OBJECT = re.compile(r"\{.*\}", re.S)
 # Local backstop for uncertainty the model does not mark. shortcut: a fixed en/zh cue
 # list; a hedge said without one of these words is left to the model.
 _HEDGE = re.compile(
@@ -131,9 +131,12 @@ def windows(segments: list[Any], limit: int = WINDOW_CHARS) -> list[dict[str, An
 
 
 def _json(text: str) -> Optional[dict[str, Any]]:
-    match = _JSON_OBJECT.search(text or "")
+    """The JSON object that starts at the first {, read once (text after it is ignored)."""
+    start = (text or "").find("{")
+    if start < 0:
+        return None
     try:
-        data = json.loads(match.group(0)) if match else None
+        data, _end = json.JSONDecoder().raw_decode(text, start)
     except ValueError:
         return None
     return data if isinstance(data, dict) else None
@@ -145,7 +148,7 @@ def _cite(item_text: str, segment_id: Any, quote: Any, by_id: dict[str, Any]) ->
 
     The segment, not only the quote, holds the numbers: a quote that leaves out the year of its own
     log line still points at the line that has it. An essence check is stricter (quote only)."""
-    from sai.cognition.grounding import figures, segment_id_for_quote
+    from sai.cognition.grounding import segment_id_for_quote
 
     q = str(quote or "").strip()[:400]
     wanted = str(segment_id or "").strip()
@@ -156,9 +159,9 @@ def _cite(item_text: str, segment_id: Any, quote: Any, by_id: dict[str, Any]) ->
     elif found is None:
         reason = "the quote is not in this document"
     else:
-        held = figures(q) | figures(str(_field(by_id[found], "text") or ""))
-        missing = sorted(figures(item_text) - held)
-        reason = f"figures not in the quote or its segment: {', '.join(missing[:5])}" if missing else None
+        # Whole numbers with their unit, in any notation (十二, twelve, 12 h): never a digit substring.
+        absent = numbers.missing(item_text, q, str(_field(by_id[found], "text") or ""))
+        reason = f"figures not in the quote or its segment: {', '.join(absent[:5])}" if absent else None
     sid = found or (wanted if wanted in by_id else None)
     seg = by_id.get(sid) if sid else None
     page = _field(seg, "page") if seg is not None else None
@@ -242,7 +245,9 @@ def _map_shape_ok(data: dict[str, Any]) -> bool:
     concepts = {"name": _SCALAR, "definition": _SCALAR, "segment_id": _SCALAR, "quote": _SCALAR}
     claims = {"id": _SCALAR, "text": _SCALAR, "segment_id": _SCALAR, "quote": _SCALAR, "modality": _SCALAR,
               "ambiguous": _SCALAR, "conditions": (list,), "because": (list,)}
-    return _rows_ok(data.get("concepts"), concepts) and _rows_ok(data.get("claims"), claims)
+    # An answer with neither list (a wrapper such as {"result": ...} or {"answer": "sorry"}) is not an empty part.
+    present = isinstance(data.get("concepts"), list) or isinstance(data.get("claims"), list)
+    return present and _rows_ok(data.get("concepts"), concepts) and _rows_ok(data.get("claims"), claims)
 
 
 def _consolidate_shape_ok(data: dict[str, Any]) -> bool:
@@ -270,9 +275,8 @@ def answer_ok(phase: str, text: Any) -> bool:
 
 
 def _numbers_agree(a: str, b: str) -> bool:
-    """No unit carries different numbers in the two texts (12 hours and 24 hours disagree)."""
-    qa, qb = _quantities(a), _quantities(b)
-    return all(qa[u] == qb[u] for u in qa.keys() & qb.keys())
+    """No unit carries different numbers in the two texts (12 hours and twenty-four hours disagree)."""
+    return numbers.numbers_agree(a, b)
 
 
 def _norm_name(name: str) -> str:
@@ -287,9 +291,13 @@ def _absorb(keep: dict[str, Any], other: dict[str, Any]) -> None:
     # The absorbed wording stays readable; the label stays the kept item's own (its text is what is shown).
     keep["merged"] = keep.get("merged", []) + [{"id": other["id"], "text": other.get("text") or other.get("name")}] \
         + other.get("merged", [])
-    for field in ("flags", "conditions"):  # claims only; a merge never drops an uncertainty mark
+    for field in ("flags", "conditions", "because"):  # claims only; a merge never drops a mark or a reason
         if field in keep:
             keep[field] += [v for v in other.get(field, []) if v not in keep[field]]
+    if "modality" in keep and other.get("modality") and other["modality"] != keep["modality"]:
+        keep["modalities"] = sorted(set(keep.get("modalities") or [keep["modality"]]) | {other["modality"]})
+    if other.get("ambiguous") and other["ambiguous"] != keep.get("ambiguous"):
+        keep["ambiguous"] = " | ".join(x for x in (keep.get("ambiguous"), other["ambiguous"]) if x)
 
 
 def consolidate_prompt(concepts: list[dict[str, Any]], claims: list[dict[str, Any]]) -> str:
@@ -300,9 +308,11 @@ def consolidate_prompt(concepts: list[dict[str, Any]], claims: list[dict[str, An
 
 def apply_consolidation(text: str, concepts: list[dict[str, Any]], claims: list[dict[str, Any]]
                         ) -> tuple[list[dict[str, Any]], list[dict[str, Any]], list[dict[str, Any]], bool]:
-    """(concepts, claims, contradictions, ok). Only given ids count; nothing is rewritten."""
-    from sai.cognition.grounding import figures
+    """(concepts, claims, contradictions, ok). Only given ids count; nothing is rewritten.
 
+    A reference of the wrong kind (a because on a concept, a concept named as a reason) is ignored;
+    nothing here raises on an answer of the right shape.
+    """
     data = _json(text)
     if data is not None and not _consolidate_shape_ok(data):
         data = None  # a malformed answer changes nothing
@@ -324,7 +334,7 @@ def apply_consolidation(text: str, concepts: list[dict[str, Any]], claims: list[
             # Two claims with different numbers are never one claim: merging them would hide a disagreement.
             if other != ids[0] and kind(other) == kind(ids[0]) and (
                     _numbers_agree(items[other]["definition"], items[ids[0]]["definition"]) if kind(other) == "concept"
-                    else figures(items[other]["text"]) == figures(items[ids[0]]["text"])):
+                    else numbers.quantities(items[other]["text"]) == numbers.quantities(items[ids[0]]["text"])):
                 _absorb(items[ids[0]], items[other])
                 alias[other] = ids[0]
     contradictions: list[dict[str, Any]] = []
@@ -343,6 +353,8 @@ def apply_consolidation(text: str, concepts: list[dict[str, Any]], claims: list[
     for row in (data or {}).get("because") or []:
         if not isinstance(row, dict) or str(row.get("claim")) not in items:
             continue
+        if kind(root(str(row["claim"]))) != "claim":
+            continue  # only a claim has reasons
         target = items[root(str(row["claim"]))]
         for r in row.get("reasons") or []:
             rid = root(str(r))
@@ -365,7 +377,6 @@ def _mark_cross_chapter(claims: list[dict[str, Any]]) -> None:
 
 MAX_PAIRS = 40
 PAIRS_OUTPUT_TOKENS = 2000
-_QUANTITY = re.compile(r"(\d+(?:[.,]\d+)?)\s*([A-Za-z%°]+|[一-鿿])")
 _NEGATION = re.compile(r"\b(?:not|never|no|none|without|isn't|doesn't|don't|cannot)\b|不|沒有|未|無|非", re.I)
 _CONCLUSION = re.compile(r"\b(?:should|must|therefore|so|thus|hence|because|recommend)\b|應該|因此|所以|因為|建議|必須", re.I)
 
@@ -387,12 +398,7 @@ def _content(text: str) -> set[str]:
 
 
 def _quantities(text: str) -> dict[str, set[str]]:
-    import unicodedata
-
-    out: dict[str, set[str]] = {}
-    for value, unit in _QUANTITY.findall(unicodedata.normalize("NFKC", text or "")):
-        out.setdefault(unit.lower(), set()).add(value.replace(",", ""))
-    return out
+    return numbers.by_unit(text)
 
 
 def candidate_pairs(claims: list[dict[str, Any]], concepts: list[dict[str, Any]]) -> list[dict[str, Any]]:
@@ -499,13 +505,26 @@ def scope(source_id: str, content_hash: Any) -> str:
 _QWEN_THINKING = re.compile(r"^qwen(?:3|-plus|-flash|-turbo)", re.I)
 
 
-def thinking_off(provider: Optional[str], model: Optional[str]) -> bool:
-    return provider == "qwen" and bool(_QWEN_THINKING.match(str(model or "")))
+def resolved_model(router: Any, provider: Optional[str], model: Optional[str]) -> Optional[str]:
+    """The model a call will use: the one named, else the provider's configured model, else None."""
+    if model or not provider:
+        return model
+    found = getattr((getattr(router, "providers", None) or {}).get(provider), "model", None)
+    return str(found) if found else None
+
+
+def thinking_off(provider: Optional[str], model: Optional[str], router: Any = None) -> bool:
+    """True for a Qwen thinking family. With no model known, Qwen gets thinking off too: the field is
+    harmless on a model without thinking, and a thinking model would run past the timeout."""
+    if provider != "qwen":
+        return False
+    model = resolved_model(router, provider, model)
+    return model is None or bool(_QWEN_THINKING.match(model))
 
 
 def _call(router: Any, system: str, prompt: str, max_tokens: int, provider: Optional[str], model: Optional[str]) -> tuple[Any, float]:
     metadata: dict[str, Any] = {"purpose": PURPOSE}
-    if thinking_off(provider, model):
+    if thinking_off(provider, model, router):
         metadata["extra_body"] = {"enable_thinking": False}
     request = ModelRequest(prompt=prompt, system=system, capability=Capability.FAST.value, temperature=0,
                            max_tokens=max_tokens, metadata=metadata)
@@ -582,7 +601,7 @@ def _extract(library: Any, router: Any, source_id: str, *, provider: Optional[st
         row = {"type": "answer", **key, "phase": phase, "hash": digest, "text": text,
                "usage": getattr(response, "usage", None), "latency_ms": getattr(response, "latency_ms", None) or ms,
                "answered_model": getattr(response, "model", None), "truncated": bool(getattr(response, "truncated", False)),
-               "thinking_off": thinking_off(provider, model), "at": _now()}
+               "thinking_off": thinking_off(provider, model, router), "at": _now()}
         # A cut-off or malformed answer is kept for the record but marked bad, so a rerun asks again.
         good = answer_ok(phase, text)
         if not good:
@@ -606,12 +625,10 @@ def _extract(library: Any, router: Any, source_id: str, *, provider: Optional[st
     # Measured on Qwen: a model often puts a chapter's facts only into concept definitions. A definition
     # with a number is a claim too, so the later steps can see it (for example 18 hours vs 12 hours).
     # This runs before any concept merge, so a merge can never hide a definition's number.
-    from sai.cognition.grounding import figures
-
     quoted = {c["citations"][0].get("quote") for c in claims}
     for c in concepts:
         cite = c["citations"][0]
-        if c["label"] == SUPPORTED and figures(c["definition"]) and cite.get("quote") not in quoted:
+        if c["label"] == SUPPORTED and numbers.quantities(c["definition"]) and cite.get("quote") not in quoted:
             claims.append({"id": f"{c['id']}.c", "text": c["definition"], "citations": [dict(cite)], "label": SUPPORTED,
                            "modality": "asserted", "conditions": [], "ambiguous": None,
                            "flags": [f for f, hit in (("hedged", _HEDGE.search(c["definition"] + " " + (cite.get("quote") or ""))),
@@ -657,7 +674,8 @@ def _extract(library: Any, router: Any, source_id: str, *, provider: Optional[st
     result = {
         "ok": not failed or bool(claims), "error": None if not failed else "windows_failed",
         "source_id": source_id, "content_hash": content_hash, "pipeline": PIPELINE_VERSION,
-        "provider": provider, "model": model, "thinking_off": thinking_off(provider, model),
+        "provider": provider, "model": model, "used_model": resolved_model(router, provider, model),
+        "thinking_off": thinking_off(provider, model, router),
         "status": "unconfirmed", "basis": LABEL_BASIS,
         "partial": bool(failed), "windows_failed": failed, "consolidated": consolidated,
         "concepts": concepts, "claims": claims, "contradictions": contradictions, "counts": counts, "calls": calls,
@@ -667,12 +685,23 @@ def _extract(library: Any, router: Any, source_id: str, *, provider: Optional[st
     return result
 
 
+def _has_a_good_part(result: dict[str, Any]) -> bool:
+    counts = result.get("counts") or {}
+    return int(counts.get("windows") or 0) > len(result.get("windows_failed") or [])
+
+
 def saved(library: Any, source_id: str) -> Optional[dict[str, Any]]:
-    """The latest saved result for this source, marked stale when the source or the pipeline changed."""
+    """The latest saved result with at least one answered part, marked stale when the source or the
+    pipeline changed. A newer run in which every part failed does not hide it; it is named in
+    newer_failed {at, error}, and its row stays in the store as a record."""
     latest = None
+    newer_failed = None
     for row in _rows(library):
         if row.get("type") == "result" and row.get("source_id") == source_id and isinstance(row.get("result"), dict):
-            latest = row["result"]
+            if _has_a_good_part(row["result"]):
+                latest, newer_failed = row["result"], None
+            else:
+                newer_failed = {"at": row["result"].get("at"), "error": row["result"].get("error")}
     if latest is None:
         return None
     page = library.page(source_id) or {}
@@ -681,7 +710,7 @@ def saved(library: Any, source_id: str) -> Optional[dict[str, Any]]:
         reason = "pipeline_changed"
     elif latest.get("content_hash") != page.get("content_hash"):
         reason = "source_changed"
-    return {**latest, "stale": reason is not None, "stale_reason": reason}
+    return {**latest, "stale": reason is not None, "stale_reason": reason, "newer_failed": newer_failed}
 
 
 def preview(library: Any, route: tuple[Optional[str], Optional[str]], source_id: str) -> dict[str, Any]:

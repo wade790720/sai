@@ -32,6 +32,35 @@
 
 Library Jobs 一個工作只有一次模型呼叫（`provider_call` 只有一筆），授權預算和「送出後沒有回答就不重送」都綁在這一次呼叫上。長文件要 N+1 次呼叫。要套用，得把 job 改成多次呼叫，並重寫 grant 的用量和 recovery 規則，這是另一個設計決定。這張票先用自己的逐次存檔達成可重跑。POST 是同步的：不能中途取消，也沒有呼叫或 token 預算上限。多次呼叫的 Library Job 是 LIB-IDEAL-007（AUTO+JOBS-002），這兩項都等它。
 
+## 第四輪：第二次獨立驗證 FAIL 後的修正
+
+第二位驗證員確認第三輪的 7 項修正都成立，但對 `dc8e2a0` 判 FAIL。驗證員的測試在 scratch 的 `v2/`，沒有改；同樣的檢查寫進 `tests/knowledge/test_understand_round4.py`。全部用 mock。
+
+阻擋項：
+
+1. **概念上的 because 會丟例外**：彙整回答把概念 id 當成 `because` 的主張時，形狀檢查會通過，套用時丟 KeyError。這個回答被存成可重用，所以每次重跑都會壞。現在 `because` 的目標和每個理由都必須是主張，其他的忽略。套用步驟遇到形狀正確、但指錯對象的回答，不會丟例外。
+
+應修項：
+
+2. **沒有 concepts 也沒有 claims 的回答**：例如 `{"result": {...}}`、`{"answer": "sorry"}`。現在算壞回答：那一格算失敗、結果是 partial，重跑會再問。明確的 `{"concepts": [], "claims": []}` 仍然有效。
+3. **不是用阿拉伯數字寫的數字**：新增 `sai/runtime/understand_numbers.py`，只有這個模組使用。它讀出 (單位, 數值)，支援：
+   - 中文數字（十二、二十四、一百零五、兩、半）；
+   - 英文數字（twelve、twenty-four）；
+   - 單位別名（h、hr、hour、hours、小時是同一個單位；min、minute、分鐘；day、天、日）；
+   - 連字號（12-hour）、比例（1:2 和 1:5 不同）、範圍（12–18）、百分比（30%、百分之三十）；
+   - 1,000 和 1.000 不同。
+
+   數字連同單位整個比對，不再比對數字字串的一部分，所以「every 2 hours」不會因為「12 hours at 1:2:2」而通過。引文檢查、概念合併、主張合併、`_numbers_agree` 和配對都用這個解析器。共用的 `grounding.figures` 沒有改。
+
+其他：
+
+4. **失敗的一次不會蓋掉好的結果**：GET 回傳最新一個至少有一格成功的結果；之後若有全部失敗的一次，用 `newer_failed {at, error}` 說明。失敗那一筆仍然保留在紀錄裡。
+5. **合併保留被併入主張的理由與標記**：`because`、`conditions`、`flags` 取聯集；modality 不同時兩個都留在 `modalities`；兩個歧義說明都留下（用 | 連接）。
+6. **沒有指定模型時的關閉推理**：先找出 router 會用的模型（provider 設定的模型）再判斷；結果記 `used_model`。找不到時，Qwen 一律送 `enable_thinking: false`。
+7. **讀 JSON**：改用 `json.JSONDecoder().raw_decode`，從第一個 `{` 開始讀一個物件。
+8. **文件**：SPEC 的重跑階段加上 `pairs`；兩份手冊的能力表寫明壞回答會再問，以及還不能取消、還沒有預算上限（等 LIB-IDEAL-007）。
+9. **force 之後的一般重跑**：行為不變，SPEC 加一句說明：一般重跑沿用每個階段最新的好回答；force 拿到的壞回答不會被沿用，所以會用回較舊的好回答。
+
 ## 第三輪：獨立驗證 FAIL 後的修正
 
 獨立驗證員對 `5b154b1` 判 FAIL。驗證員的測試在 scratch（`adv/test_adv_understand.py`），沒有改；同樣的檢查寫進 `tests/knowledge/test_understand_round3.py`。全部用 mock，沒有呼叫真模型。
@@ -140,6 +169,9 @@ LIB-IDEAL-001 的分支 `claude/lib-ideal-001-2b944d` 還沒有在 `origin/main`
 - 第三輪：`tests/knowledge/test_understand_round3.py` 18 個測試，加上前兩輪的 13 個：`31 passed`。驗證員的 `adv/test_adv_understand.py` 在第三輪的程式上：`9 passed`。
 - `python -m pytest -q`（第三輪最後的程式）：`3446 passed, 1 skipped in 924.11s (0:15:24)`。
 - 第三輪的 UI 檢查（同一個 wrapper config，cacheDir 在 scratch）：vitest `Test Files  39 passed (39)`、`Tests  229 passed (229)`；`tsc` app 與 node 都是 exit 0；`vite build` `✓ built in 816ms`。
+- 第四輪：`tests/knowledge/test_understand_round4.py` 47 個測試；本票全部測試 `78 passed`。驗證員 `v2/` 的 3 個檔案在第四輪的程式上：`21 passed`。
+- `python -m pytest -q`（第四輪最後的程式）：`3493 passed, 1 skipped in 1104.76s (0:18:24)`。
+- 第四輪的 UI 檢查（wrapper config 另外排除 `e2e/**`，cacheDir 在 scratch）：vitest `Test Files  39 passed (39)`、`Tests  229 passed (229)`；`tsc` app 與 node 都是 exit 0；`vite build` `✓ built in 11.28s`。
 - `ui/node_modules` 是協調者加的 junction，沒有刪、沒有改名，也沒有安裝東西進去。vite 和 vitest 透過 scratch 裡的 wrapper config 跑，cacheDir 和 outDir 都在 scratch：
   - `npx vitest run --dir src`：`Test Files  39 passed (39)`、`Tests  229 passed (229)`
   - `tsc -p tsconfig.app.json --noEmit` 和 `tsc -p tsconfig.node.json --noEmit`（buildinfo 放在 scratch）：都是 exit 0
