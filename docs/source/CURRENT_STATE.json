@@ -1395,11 +1395,12 @@
       "status": "implemented",
       "task": "DOCS-ARCHITECTURE-ATLAS-V3",
       "scope": "Docs-only branch integration: bilingual Handbook page, native L0-L4 navigation, canonical Roadmap/State projection, per-capability links, 27 invariants and five journeys. No new product contracts or runtime capabilities.",
-      "engineering_verification": "PASS: docs validation/bundle, 27 related Python tests, full pytest 3415 passed/1 skipped, src Vitest 236 tests, app/node TypeScript, Vite build, targeted lint and 156 browser UI checks. Browser startup status is a MOCK fixture; all real runtime/provider requests blocked. Owner product acceptance pending.",
+      "engineering_verification": "Original integration: full pytest 3415 passed/1 skipped. V4 entry follow-up: 27 related Python tests, 241 src tests, app/node TypeScript and Vite build PASS. All 156 browser checks pass on the exact V4 URL with zero MOCK responses and zero runtime request attempts. Separate operational-transition check uses MOCK startup only; no actual runtime/provider calls. Owner acceptance pending.",
       "owner_acceptance": "pending",
       "branch": "docs/architecture-atlas-v3",
       "baseline": "dfb440052786d605333f5ae3e2d1ca9bb69e326a",
-      "report": "docs/reports/architecture-atlas-v3-integration-2026-10-30.md"
+      "report": "docs/reports/architecture-atlas-v3-integration-2026-10-30.md",
+      "startup_independence": "Direct development-only, non-sandbox V4 Docs entry mounts no runtime-backed Home hooks and needs no backend. Ordinary startup and working conversation state are preserved."
     }
   }
 }

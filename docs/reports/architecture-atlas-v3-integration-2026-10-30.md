@@ -88,3 +88,20 @@ Evidence outside Git, relative to the task directory:
 - No Sai Core, real data, provider credentials/calls, Notion, SPEC, DECISIONS, ROADMAP or Scene content was changed. The LOG is appended through devlog.py. The only data/ change is the required append-only development execution mirror (data/dev/executions.jsonl) in this isolated worktree; no user/runtime data is edited.
 
 Review the diff and UI in this branch. Do not merge or push until the Owner authorizes it.
+
+## Follow-up: the exact V4 URL opens without a runtime (2026-10-30)
+
+The Owner found that `/next?view=docs&doc=%2Fhandbook%2Farchitecture-atlas` displayed the runtime startup failure. The original 156 UI checks used a MOCK startup response, so they did not prove that this exact review URL worked without a backend. A legacy `/docs` link was an inadequate substitute for the requested V4 view.
+
+The direct, development-only, non-sandbox Docs entry now mounts the existing V4 Docs shell without StartupGate, onboarding, conversation, collection or daily runtime effects. No fake running backend is supplied. The ordinary application still uses StartupGate; production/sandbox Docs restrictions and valid-video priority remain. Entering Docs from an already-running Sai keeps its existing runtime frame, preserving unsent conversation state. Dock navigation from direct Docs returns to the intended working mode through the normal startup gate.
+
+Follow-up validation:
+
+- 41 src test files / 241 tests passed, including five entry-policy tests and the existing startup tests.
+- App/node TypeScript, Vite build and Docs validation/bundle: PASS. Existing large-chunk advisory remains.
+- Related Python Docs/Roadmap tests: 27 passed. The 3415-pass full Python result above belongs to the original integration commit; this UI-only follow-up did not rerun the full suite.
+- All 156 browser checks rerun on the exact V4 URL: PASS, zero page errors, **zero MOCK responses and zero runtime request attempts**. External/runtime requests were blocked throughout.
+- Separate operational-mode transition check: unsent chat draft survives entering/leaving Docs; direct Docs → Chat enters Chat correctly. This separate check uses a MOCK startup status to represent a working application and sends no request to a real runtime or provider.
+- Production assets contain no standalone Docs/Atlas interactive UI marker. StartupGate itself is unchanged.
+
+Additional evidence: `work/atlas-docs-transition-check.json` and updated `work/atlas-v3-browser-results.json` in the task directory. Owner main, runtime 8787, product contracts and Notion remain unchanged. Product acceptance is pending.
