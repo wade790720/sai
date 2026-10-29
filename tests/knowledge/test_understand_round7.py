@@ -29,31 +29,6 @@ def _concept(cid, definition):
 
 # -- the tokenizer ---------------------------------------------------------------------------------------
 
-@pytest.mark.parametrize("text,expected", [
-    ("試驗為期五週", [("5", "week")]), ("每週兩次澆水", [("2", "次")]), ("三分之二的樣本", [("0.6667", "")]),
-    ("第五週開始", [("5", "ordinal:week")]), ("第 7 週", [("7", "ordinal:week")]), ("每期兩萬元", [("20000", "元")]),
-    ("Batch 12 was steeped for 18 hours.", [("12", "was"), ("18", "hour")]),
-    ("The 15 samples cost $12.", [("15", "sample"), ("12", "$")]),
-    ("Week 1 to Week 5: rest for 3 weeks", [("1", "to"), ("5", ""), ("3", "week")]),
-    ("一個半小時", [("1.5", "hour")]), ("兩個小時", [("2", "hour")]), ("三成", [("30", "%")]),
-    ("百分之三十", [("30", "%")]), ("two-thirds of", [("0.6667", "of")]), ("a dozen jars", [("12", "jar")]),
-    ("the 3rd week", [("3", "ordinal:week")]), ("fifth week", [("5", "ordinal:week")]),
-    ("one hundred and five days", [("105", "day")]), ("twenty-four hours", [("24", "hour")]),
-    ("12-hour feed", [("12", "hour")]), ("-5 °C", [("-5", "c")]), ("降到-5°C", [("-5", "c")]),
-    ("１２小時", [("12", "hour")]), ("3,000 元", [("3000", "元")]), ("1.000 g", [("1", "g")]),
-    ("十分鐘", [("10", "minute")]), ("十分重要", []), ("一般為十二小時", [("12", "hour")]),
-])
-def test_every_number_is_one_token(text, expected):
-    assert numbers.tokens(text) == expected
-
-
-def test_a_long_numeral_run_is_one_unreadable_token():
-    assert numbers.tokens("一" * 30 + "小時") == [(None, "hour")]
-    assert numbers.tokens("5" * 30) == [(None, "")]
-    assert numbers.missing("5" * 30, "5" * 30) == ["unreadable number"]
-    assert not numbers.values_equal("5" * 30, "5" * 30)
-
-
 def test_padded_digits_are_fast():
     text = ("1" + " " * 300) * 700
     start = time.perf_counter()
@@ -94,12 +69,6 @@ def test_concepts_with_any_different_number_never_merge(a, b):
     assert len(kept) == 2
 
 
-def test_the_same_numbers_with_other_keys_may_merge():
-    _k, kept, _c, _ok = understand.apply_consolidation(json.dumps({"same": [["w0.c1", "w1.c1"]]}), [],
-                                                      [_claim("w0.c1", "3個批次"), _claim("w1.c1", "三批")])
-    assert len(kept) == 1
-
-
 # -- citation: the quote only, the same value and key ------------------------------------------------------
 
 @pytest.mark.parametrize("claim,quote", DIFFERENT + [
@@ -123,7 +92,3 @@ def test_the_segment_outside_the_quote_does_not_count():
     assert understand._cite("浸泡 18 小時", "s1", "2. 浸泡 18 小時", by_id)["ok"]
 
 
-def test_the_same_number_and_unit_in_another_notation_is_supported():
-    assert numbers.missing("萃取需要1.5小時", "萃取需要一個半小時。") == []
-    assert numbers.missing("約30%的人偏好 A", "約三成的人偏好 A。") == []
-    assert numbers.missing("Old Moss is fed every twelve hours.", "Old Moss is fed every 12 hours at 1:2:2.") == []

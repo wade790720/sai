@@ -29,6 +29,7 @@ import json
 import re
 import threading
 import time
+from functools import lru_cache
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Optional
@@ -175,7 +176,8 @@ def _json(text: str) -> Optional[dict[str, Any]]:
 def _cite(item_text: str, segment_id: Any, quote: Any, by_id: dict[str, Any]) -> dict[str, Any]:
     """The citation of one item: the quote must be in the named segment (else in another one of
     this document), and every number in the item must be in the quote with the same unit
-    (understand_numbers.missing). Never drops the item; a failing one is INSUFFICIENT."""
+    (understand_numbers.missing: the quote holds each number span of the item, written the same way, as often
+    as the item). Never drops the item; a failing one is INSUFFICIENT."""
     from sai.cognition.grounding import segment_id_for_quote
 
     q = str(quote or "").strip()[:400]
@@ -303,20 +305,21 @@ def answer_ok(phase: str, text: Any) -> bool:
 
 
 def _numbers_agree(a: str, b: str) -> bool:
-    """The merge rule: the same multiset of numbers (keys ignored). Any differing number blocks a merge."""
+    """The merge rule: the same multiset of number spans. Items with different number text never merge."""
     return numbers.values_equal(a, b)
 
 
 def _concepts_fit(keep: dict[str, Any], other: dict[str, Any]) -> bool:
-    """other may join keep's group only when its definition holds the same numbers as every member's.
+    """other may join keep's group only when its definition holds the same number spans as every member's.
 
-    Every member of a group holds the same numbers, so checking each one keeps the rule transitive.
+    A member joins only with spans equal to the group's, so every member of a group holds the same spans and
+    one comparison with the first member is the transitive check. Spans are cached per text, so a merge
+    loop never reads a definition twice.
     """
-    texts = [keep.get("definition") or ""] + [m.get("definition") or "" for m in keep.get("merged") or []
-                                              if isinstance(m, dict) and "definition" in m]
-    return all(numbers.values_equal(t, other.get("definition") or "") for t in texts)
+    return numbers.values_equal(keep.get("definition") or "", other.get("definition") or "")
 
 
+@lru_cache(maxsize=8192)
 def _norm_name(name: str) -> str:
     from sai.cognition.grounding import normalize
 
@@ -439,8 +442,9 @@ def _content(text: str) -> set[str]:
     return {t for t in tokenize(text) if not t.isdigit() and (len(t) > 3 or not t.isascii())}
 
 
-def _quantities(text: str) -> dict[str, set[str]]:
-    return numbers.by_unit(text)
+def _quantities(text: str) -> tuple[str, ...]:
+    """The claim's number spans, sorted (cached in understand_numbers)."""
+    return numbers._spans(text)
 
 
 def candidate_pairs(claims: list[dict[str, Any]], concepts: list[dict[str, Any]]) -> list[dict[str, Any]]:
@@ -467,7 +471,7 @@ def candidate_pairs(claims: list[dict[str, Any]], concepts: list[dict[str, Any]]
             concept = bool(a["concepts"] & b["concepts"])
             if shared < 2 and not concept:
                 continue
-            numbers = any(a["qty"][u] != b["qty"][u] for u in a["qty"].keys() & b["qty"].keys())
+            numbers = bool(a["qty"] and b["qty"] and a["qty"] != b["qty"])  # both hold numbers, written differently
             score = shared + 2 * concept + 4 * numbers + 3 * (a["neg"] != b["neg"]) + 2 * (a["end"] or b["end"])
             scored.append((score, a["claim"]["id"], b["claim"]["id"]))
     scored.sort(key=lambda s: (-s[0], s[1], s[2]))

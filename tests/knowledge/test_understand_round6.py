@@ -39,21 +39,6 @@ def test_concepts_with_different_counts_never_merge(a, b):
     assert len(kept) == 2
 
 
-@pytest.mark.parametrize("text,expected", [
-    ("三張", {("張", "3")}), ("3張", {("張", "3")}), ("六位主管", {("位", "6")}), ("three pages", {("page", "3")}),
-    ("two reviewers", {("reviewer", "2")}), ("one meeting", {("meeting", "1")}), ("五人小組", {("人", "5")}),
-])
-def test_counts_are_read_broadly(text, expected):
-    assert numbers.quantities(text) == expected
-
-
-# Round 7: no stop lists; only words with no number meaning at all (IDIOMS) hold no number.
-@pytest.mark.parametrize("text", ["一般", "一些", "一定", "一直", "一致", "一起", "十分重要", "萬一", "統一", "唯一",
-                                  "一樣", "三明治"])
-def test_idioms_hold_no_number(text):
-    assert numbers.tokens(text) == []
-
-
 @pytest.mark.parametrize("claim,segment", [("需要五張表格", "本流程需要三張表格。"),
                                            ("每週澆水一次", "每週澆水三次。"),
                                            ("one meeting per week", "three meetings per week"),
@@ -62,17 +47,6 @@ def test_idioms_hold_no_number(text):
 def test_the_citation_check_catches_a_wrong_count(claim, segment):
     by_id = {"s1": {"id": "s1", "text": segment, "page": None, "heading": None}}
     assert not understand._cite(claim, "s1", segment.rstrip("。"), by_id)["ok"]
-
-
-def test_a_bare_number_never_matches_another_unit():
-    assert numbers.missing("需要 5", "需要 5 公斤") == ["5"]
-    assert numbers.missing("Week 1", "1 週") == ["1"]
-    assert numbers.missing("1 週", "Week 1") == ["1 week"]  # round 7: no unit-on-bare-number match
-
-
-def test_a_count_of_one_must_be_in_the_quote_too():
-    assert numbers.missing("比賽當天每20分鐘補水一次", "每 20 分鐘補水。") == ["1 次"]  # round 7: no exception
-    assert numbers.missing("每週澆水一次", "每週澆水三次。") == ["1 次"]
 
 
 def test_a_mixed_unit_group_of_five():
@@ -112,8 +86,3 @@ def test_same_name_definitions_with_different_counts_stay_apart_and_become_claim
     assert all(c["label"] == understand.INSUFFICIENT for c in result["claims"] if c["text"] in texts and "位" in c["text"])
 
 
-def test_a_number_past_the_cap_is_not_read():
-    near = "x" * 20_100 + " 共需 37 公斤。"
-    assert numbers.missing("共需 37 公斤", near) == []
-    far = "x" * (numbers.MAX_TEXT + 10) + " 共需 37 公斤。"
-    assert numbers.missing("共需 37 公斤", far) == ["37 kg"]

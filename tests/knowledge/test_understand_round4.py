@@ -69,19 +69,6 @@ def test_an_explicit_empty_part_is_a_valid_answer(tmp_path):
 
 # -- 3. numbers in other notations ------------------------------------------------------------------
 
-@pytest.mark.parametrize("text,expected", [
-    ("每十二小時", {("hour", "12")}), ("每二十四小時", {("hour", "24")}), ("一百零五年", {("year", "105")}),
-    ("兩天", {("day", "2")}), ("半公尺", {("m", "0.5")}), ("twelve hours", {("hour", "12")}),
-    ("twenty-four hours", {("hour", "24")}), ("a 12-hour feed", {("hour", "12")}),
-    ("12 h", {("hour", "12")}), ("12 hr", {("hour", "12")}), ("5 min", {("minute", "5")}),
-    ("5 分鐘", {("minute", "5")}), ("3 天", {("day", "3")}), ("3 days", {("day", "3")}),
-    ("30%", {("%", "30")}),  # round 7: ratios and ranges are read as separate numbers (test_understand_round7)
-    ("百分之三十", {("%", "30")}), ("1,000 g", {("g", "1000")}), ("1.000 g", {("g", "1")}),
-])
-def test_quantities_read_every_notation(text, expected):
-    assert numbers.quantities(text) == expected
-
-
 @pytest.mark.parametrize("a,b", [("fed every 12 h", "fed every 24 hours"), ("a 12-hour feed", "a 24-hour feed"),
                                  ("ratio 1:2", "ratio 1:5"), ("12–18 小時", "12–24 小時"), ("每十二小時", "每二十四小時"),
                                  ("every twelve hours", "every twenty-four hours"), ("30%", "百分之四十"),
@@ -90,33 +77,12 @@ def test_different_numbers_never_agree(a, b):
     assert understand._numbers_agree(a, b) is False
 
 
-def test_same_numbers_in_other_notations_agree():
-    assert understand._numbers_agree("every 12 hours", "每十二小時")
-    assert understand._numbers_agree("twelve-hourly", "every 12 h")
-
-
-def test_a_whole_number_is_never_matched_inside_another():
-    assert numbers.missing("Old Moss is fed every 2 hours", "Old Moss is fed every 12 hours at 1:2:2.") == ["2 hour"]
-    assert numbers.missing("Old Moss is fed every twelve hours.", "Old Moss is fed every 12 hours at 1:2:2.") == []
-
-
 @pytest.mark.parametrize("a,b", [("老苔每十二小時餵一次。", "老苔每二十四小時餵一次。"),
                                  ("Old Moss is fed every twelve hours.", "Old Moss is fed every twenty-four hours.")])
 def test_claims_with_different_numbers_in_words_never_merge(a, b):
     _k, kept, _c, ok = understand.apply_consolidation(json.dumps({"same": [["w0.c1", "w1.c1"]]}), [],
                                                       [_claim("w0.c1", a), _claim("w1.c1", b)])
     assert ok and len(kept) == 2
-
-
-def test_a_wrong_number_in_chinese_numerals_is_not_supported(tmp_path):
-    library, _s, sid = _long_source(tmp_path)
-
-    def fn(p, lines):
-        return {"concepts": [], "claims": [{"id": "a1", "text": "Old Moss 每二十四小時餵一次", "segment_id": s, "quote": t}
-                                           for s, t in lines if t.startswith("Old Moss is fed every 12")]}
-
-    claim = next(c for c in understand.extract(library, _mapper(fn), sid)["claims"] if "二十四" in c["text"])
-    assert claim["label"] == understand.INSUFFICIENT and "24 hour" in claim["citations"][0]["reason"]
 
 
 @pytest.mark.parametrize("d12,d24", [("每十二小時餵一次的酵種", "每二十四小時餵一次的酵種"),

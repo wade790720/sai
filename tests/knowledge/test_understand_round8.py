@@ -1,0 +1,184 @@
+"""LIB-IDEAL-003 round 8: numbers are compared as the exact text they are written in.
+
+No value parsing. The sixth verifier's checks, and the round 4 to 7 safety expectations in the new form.
+Mock routers only.
+"""
+
+from __future__ import annotations
+
+import json
+import time
+
+import pytest
+
+from sai.runtime import understand
+from sai.runtime import understand_numbers as numbers
+from tests.knowledge.test_long_document_understanding import _long_source
+from tests.knowledge.test_understand_round5 import PARAPHRASES, _mapper
+
+
+def _claim(cid, text):
+    return {"id": cid, "text": text, "citations": [{"segment_id": cid, "chapter": None, "quote": text}],
+            "label": understand.SUPPORTED, "modality": "asserted", "conditions": [], "ambiguous": None,
+            "flags": [], "because": [], "contradicted_by": [], "merged": []}
+
+
+def _concept(cid, definition, name="試驗"):
+    return {"id": cid, "name": name, "definition": definition, "citations": [{"segment_id": cid, "chapter": None}],
+            "label": understand.SUPPORTED, "merged": []}
+
+
+# -- spans -----------------------------------------------------------------------------------------------
+
+@pytest.mark.parametrize("text,expected", [
+    ("Mix at 1:2:2.", ["1:2:2"]),                     # a ratio keeps its order
+    ("12–18 小時", ["12–18小+"]),                       # a range is one span
+    ("2024-10-29", ["2024-10-29"]),
+    ("2024年10月29日", ["2024年", "10月", "29日"]),      # written another way: other spans
+    ("Store at minus 5 °C.", ["minus5°c"]), ("冷凍溫度為零下5度。", ["零下5度"]), ("溫度為負5度。", ["負5度"]),
+    ("-5 °C", ["-5°c"]), ("6℃", ["6°c"]),
+    ("營收3萬元。", ["3萬元"]), ("It costs €15.", ["€15"]), ("#3 bin", ["#3bin"]),
+    ("會議三點開始。", ["三點+"]), ("會議三點半開始。", ["三點半開+"]),
+    ("成本下降一成。", ["一成"]), ("價格一成不變。", ["一成+"]),
+    ("及格線是六十分。", ["六十分"]), ("稀釋到十分之一。", ["十分之一"]),
+    ("Fed every twelve hours", ["twelvehours"]), ("twenty-four hours", ["twenty-fourhours"]),
+    ("the 3rd week", ["3rd"]), ("15% of", ["15%of"]),
+    ("一般", ["一般"]), ("十分重要", ["十分+"]),         # no idiom list: a numeral in a word is a span
+])
+def test_number_spans(text, expected):
+    assert numbers.tokens(text) == expected
+
+
+def test_a_ratio_needs_numerals_on_both_sides():
+    assert numbers.tokens("ratio 1:") == ["1"]
+    assert numbers.tokens("a:2") == ["2"]
+
+
+def test_a_long_run_is_cut_and_matches_only_itself():
+    long_a, long_b = "1" * 40, "1" * 39 + "2"
+    span = numbers.tokens(long_a)[0]
+    assert len(span) < 60 and span.startswith("1" * 32)
+    assert numbers.missing(long_a, long_a) == [] and numbers.missing(long_a, long_b) != []
+    assert not numbers.values_equal(long_a, long_b)
+
+
+# -- the citation check: the quote holds every span, as often ------------------------------------------------
+
+FALSE_SUPPORTED = [
+    ("The brew ratio is 1:8.", "Use a brew ratio of 8:1."), ("The ratio is 1:1.", "The ratio is 1:2."),
+    ("Mix at 1:2:2.", "Mix at 2:1:2."), ("The trial started on 2024-10-09.", "The trial started on 2024-09-10."),
+    ("Due 3/4.", "Due 4/3."), ("Use 2/3.", "Use 3/2."),
+    ("Feed 12 hours, then rest 12 hours.", "Feed 12 hours, then rest 6 hours."),
+    ("Store at 5 °C.", "Store at minus 5 °C."), ("冷凍溫度為5度。", "冷凍溫度為零下5度。"), ("溫度為5度。", "溫度為負5度。"),
+    ("營收3萬元。", "成本3千元，營收1萬元。"), ("The dose is 0.00001 g.", "The dose is 0.00002 g."),
+    ("It costs €15.", "It costs £15."), ("會議三點開始。", "會議三點半開始。"), ("成本下降一成。", "價格一成不變。"),
+    ("Old Moss is fed every 2 hours", "Old Moss is fed every 12 hours at 1:2:2."),
+    ("Old Moss 每二十四小時餵一次", "Old Moss is fed every 12 hours at 1:2:2."),
+    ("Steep for 12 hours.", "Batch 12 was steeped for 18 hours."), ("休息 5 週", "Week 1 to Week 5: rest for 3 weeks"),
+]
+
+
+@pytest.mark.parametrize("claim,quote", FALSE_SUPPORTED)
+def test_a_different_number_text_is_never_supported(claim, quote):
+    assert numbers.missing(claim, quote) != []
+    by_id = {"s1": {"id": "s1", "text": quote, "page": None, "heading": None}}
+    assert not understand._cite(claim, "s1", quote, by_id)["ok"]
+
+
+def test_the_same_number_text_is_supported_and_counted():
+    assert numbers.missing("Feed 12 hours, then 12 hours.", "Feed 12 hours, rest, then 12 hours.") == []
+    assert numbers.missing("Feed 12 hours, then 12 hours.", "Feed 12 hours.") == ["12hours"]
+
+
+def test_only_the_quote_counts():
+    segment = "步驟：\n1. 磨豆\n2. 浸泡 18 小時\n12. 裝瓶"
+    by_id = {"s1": {"id": "s1", "text": segment, "page": None, "heading": None}}
+    assert not understand._cite("浸泡 12 小時", "s1", "2. 浸泡 18 小時", by_id)["ok"]
+    assert understand._cite("浸泡 18 小時", "s1", "2. 浸泡 18 小時", by_id)["ok"]
+
+
+# -- merges: different number text never merges ---------------------------------------------------------
+
+NO_MERGE = [("The brew ratio is 1:8.", "The brew ratio is 8:1."), ("Started 2024-10-09.", "Started 2024-09-10."),
+            ("及格線是六十分。", "及格線是六分。"), ("會議三點十分開始。", "會議三點開始。"), ("稀釋到十分之一。", "稀釋到百分之一。"),
+            ("Dose 0.00001 g.", "Dose 0.00002 g."), ("Stored at 5 °C.", "Stored at minus 5 °C."),
+            ("fed every 12 h", "fed every 24 hours"), ("12–18 小時", "12–24 小時"), ("3個批次", "五批"),
+            ("需要三張表格", "需要五張表格"), ("three pages", "five pages"), ("每十二小時", "每二十四小時")]
+
+
+@pytest.mark.parametrize("a,b", NO_MERGE)
+def test_different_number_text_never_merges(a, b):
+    assert not numbers.values_equal(a, b)
+    _k, kept, _c, _ok = understand.apply_consolidation(json.dumps({"same": [["w0.c1", "w1.c1"]]}), [],
+                                                      [_claim("w0.c1", a), _claim("w1.c1", b)])
+    assert len(kept) == 2
+    kept, _cl, _c, _ok = understand.apply_consolidation(json.dumps({"same": [["w0.k1", "w1.k1"]]}),
+                                                        [_concept("w0.k1", a), _concept("w1.k1", b)], [])
+    assert len(kept) == 2
+
+
+def test_the_same_number_text_or_no_numbers_may_merge():
+    assert numbers.values_equal("Fed every 12 hours.", "Every 12 hours, it is fed.")
+    assert numbers.values_equal("The house starter.", "A starter kept at home.")
+    assert not numbers.values_equal("The house starter.", "Fed every 12 hours.")
+
+
+def test_800_same_name_concepts_merge_check_is_fast():
+    concepts = [_concept(f"w{i // 8}.k{i % 8 + 1}", f"Fed every {i} hours, " + "x " * 180, name="Starter")
+                for i in range(800)]
+    start = time.perf_counter()
+    merged = []
+    for c in concepts:
+        keep = next((m for m in merged if understand._norm_name(m["name"]) == understand._norm_name(c["name"])
+                     and understand._concepts_fit(m, c)), None)
+        if keep is None:
+            merged.append(c)
+    assert time.perf_counter() - start < 2 and len(merged) == 800
+
+
+# -- odd input never raises; long input stays linear ----------------------------------------------------
+
+@pytest.mark.parametrize("text", ["1" + ",000" * 200, "-" * 1000 + "5", "百分之" * 1000, "半" * 5000, "億" * 19,
+                                  "1e400", "−−−7", "１２３", "²³", "٣", "①②", "Ⅻ", "one and two", "$", "#", "零下"],
+                         ids=lambda t: t[:8])
+def test_odd_text_never_raises(text):
+    numbers.tokens(text)
+    numbers.missing(text, text)
+    numbers.values_equal(text, text)
+
+
+@pytest.mark.parametrize("text", ["一" * 200_000, "1-" * 100_000, "one " * 50_000, "百分之" * 60_000,
+                                  "第 " * 100_000, ("1" + " " * 300) * 600], ids=lambda t: str(len(t)))
+def test_long_text_stays_linear(text):
+    start = time.perf_counter()
+    numbers.tokens(text)
+    assert time.perf_counter() - start < 2
+
+
+def test_a_long_numeral_definition_never_raises(tmp_path):
+    library, _s, sid = _long_source(tmp_path)
+
+    def fn(p, lines):
+        s, t = lines[0]
+        return {"concepts": [{"name": "x", "definition": "一" * 5000 + "小時", "segment_id": s, "quote": t}],
+                "claims": []}
+
+    assert isinstance(understand.extract(library, _mapper(fn), sid), dict)
+
+
+# -- the measured cost ------------------------------------------------------------------------------------
+
+QUOTE_PROBES = [  # the verifier's 6 quote probes (v3/probe_cite.py): correct claims, other wording
+    ("週二：4 × 400 m 間歇", "Week 1 週二需要進行 4 × 400 m 的間歇訓練，每趟之間慢跑 200 m。"),
+    ("週六：長跑 12 km", "週六的長跑距離為 12 公里。"),
+    ("每 20 分鐘補水", "比賽當天每20分鐘補水一次。"),
+    ("第 7 週第一次加入節奏跑", "第7週的重點是第一次節奏跑。"),
+    ("萃取時間一般為十二小時", "萃取時間通常為 12 小時。"),
+    ("萃取時間一般為十二小時", "萃取時間一般為 12 小時。"),
+]
+
+
+def test_the_known_cost_on_paraphrases_is_measured():
+    """A number written another way shows INSUFFICIENT. Measured: 15 of 16 paraphrases, 5 of 6 quote probes."""
+    assert sum(bool(numbers.missing(claim, segment)) for segment, claim in PARAPHRASES) == 15
+    assert sum(bool(numbers.missing(claim, quote)) for quote, claim in QUOTE_PROBES) == 5

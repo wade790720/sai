@@ -32,6 +32,51 @@
 
 Library Jobs 一個工作只有一次模型呼叫（`provider_call` 只有一筆），授權預算和「送出後沒有回答就不重送」都綁在這一次呼叫上。長文件要 N+1 次呼叫。要套用，得把 job 改成多次呼叫，並重寫 grant 的用量和 recovery 規則，這是另一個設計決定。這張票先用自己的逐次存檔達成可重跑。POST 是同步的：不能中途取消，也沒有呼叫或 token 預算上限。多次呼叫的 Library Job 是 LIB-IDEAL-007（AUTO+JOBS-002），這兩項都等它。
 
+## 第八輪：不再把數字換算成數值，改比對數字的原文
+
+第六位驗證員對 `0cb813c` 判 FAIL。把數字換算成數值，一直產生新的漏洞：比例與日期的順序不見（1:8 對到 8:1、2024-10-09 對到 2024-09-10）、四捨五入到小數 4 位、3萬被讀成兩個數字、十分的慣用語吃掉六十分的十、正負號詞被忽略、重複的數字只檢查一次、三點對到三點半、一成不變被當成 10%、只有 $ 算貨幣。依協調者的決定，拿掉所有數值換算，改成比對數字的原文。驗證員的測試在 scratch 的 `v6/`，沒有改；同樣的檢查寫進 `tests/knowledge/test_understand_round8.py`。
+
+**數字片段（span）**：NFKC 並轉小寫之後，下面幾段接在一起，中間的空白拿掉（每段之間最多 3 個空白）：
+
+- 前面可有一個正負號詞：-、−、minus、negative、負、零下；
+- 前面可有一個貨幣符號（任何 Unicode Sc 字元）或 #；
+- 一串數字：半形數字、〇零一二兩三四五六七八九十百千萬億半，或英文數字詞（twelve、twenty-four、dozen、fifth 等），之間可用 . , : / - – ~ 至 到 比 點 分之 連接，連接符號保留在原文裡；
+- 後面可有一個符號：%、‰、°、貨幣符號；
+- 再接下一個英文字，或下一個不是數字的漢字。
+
+不換算成數值，所以 2024-10-29 和 2024年10月29日 是不同的片段（已接受）。沒有慣用語清單：「一般」「十分」裡的數字也是片段。超過 32 字的片段會截成 32 字加上整段的雜湊，只會對到自己。所有寫法都是一次從左到右讀完。
+
+和協調者規格不同、但都是更安全方向的兩點：
+
+1. **英文數字詞也是數字**：規格只列了阿拉伯數字和中文數字。沒有這一條，`v2` 的「every twelve hours」對「every twenty-four hours」兩邊都沒有片段，就會被合併（不安全）。
+2. **漢字後面還有漢字時，片段結尾加「+」**：只看下一個漢字時，「成本下降一成」和「價格一成不變」都是「一成」，`v6` 的測試會誤判 SUPPORTED。加了「+」之後，兩者是「一成」和「一成+」。
+
+**引文規則**：只看引文。引文裡片段的多重集合，必須包含主張的多重集合（用 Counter，次數也要夠）；否則是 INSUFFICIENT。
+
+**合併規則**：兩個項目只有在片段的多重集合相同，或兩邊都沒有片段時，才能合併。主張合併、彙整的 `same`、概念合併、同名自動合併都一樣；群組裡的成員片段都相同，所以和第一個成員比一次就是遞移的檢查。片段依文字快取（`lru_cache`），名稱的正規化也快取。800 個同名概念的合併檢查，從 156 秒降到 0.4 秒；新增一個 2 秒內的測試。
+
+**刪掉的程式**：數值換算、別名表、慣用語清單都刪了。`understand_numbers` 只有本票使用（已 grep 確認）。為了驗證員舊測試的訊息，保留 `quantities()` 和 `grouped()` 兩個很小的相容函式，它們只回傳片段。
+
+**付出的代價（重新量測）**：
+
+- 驗證員的 16 句改寫（`v3/probe_numbers.py`）：**15/16** 被判 INSUFFICIENT。只有「第一章介紹方法」寫法完全相同而通過。其他的數字寫法都不同，例如：
+  - 三十分鐘對 30分鐘、四度對 4度、三成對 30%、一個半小時對 1.5小時；
+  - 主張或來源有「一般」「一起」「統一」「十分」「之一」「一些」「一定」「一直」「一致」這類含數字字的詞，另一邊沒有；
+  - one finding、no one、an hour and a half、one to eight 對 1:8。
+- 驗證員的 6 句引文檢查（`probe_cite.py`）：**5/6** 被判 INSUFFICIENT。只有「第 7 週第一次」對「第7週的…第一次」通過。其他是寫法不同：
+  - 12 公里對 12 km、十二小時對 12 小時；
+  - 「週二需要」「週六的」：漢字後面的字不同；
+  - 「一次」不在引文裡；
+  - 200 m 本來就不在引文裡，這一條判 INSUFFICIENT 是對的。
+- `v6/e2e_label.py` 的 5 組都是 INSUFFICIENT。
+
+驗證員舊測試裡，因為新規則而失敗的（依指示沒有改那些檔案）：
+
+1. `v3/test_v3.py::test_a_full_width_colon_turns_a_count_into_a_ratio`：要求「週二 4 × 400 m」被「週二：4 × 400 m」支持。這是兩種寫法相等：NFKC 之後全形冒號變成 `:`，「二:4」是一個片段，主張的是「二」和「4」，兩者不同。
+2. `v4/test_v4.py::test_four_member_mixed_unit_group`：要求「Kept at 25 °C.」併進「The starter.」的群組。兩者的數字原文不同（一個有 25°c，一個沒有數字），新規則不允許合併。
+
+`adv/`、`v2/`、`v3/`、`v4/`、`v5/`、`v6/` 其他所有測試都通過。repo 裡舊的、依數值換算寫的期待已刪除；比例 1:2:2、12–18 小時、日期、比例兩邊都要有數字這些安全期待，改用片段的寫法放回 `test_understand_round8.py`。
+
 ## 第七輪：第五次獨立驗證 FAIL 後，改成更簡單、更嚴格的規則
 
 第五位驗證員對 `25bcadb` 判 FAIL。一個個修補例外的做法一直不收斂（例如停用清單把「為期五週」「第五週」「每週兩次」的數字藏起來），所以依協調者的決定，整個換成一條更簡單、更嚴格的規則。驗證員的測試在 scratch 的 `v5/`，沒有改；同樣的檢查寫進 `tests/knowledge/test_understand_round7.py`。
@@ -267,6 +312,9 @@ LIB-IDEAL-001 的分支 `claude/lib-ideal-001-2b944d` 還沒有在 `origin/main`
 - 第七輪：`tests/knowledge/test_understand_round7.py` 69 個測試；本票全部 repo 測試 `247 passed`（第七輪新測試 69 個加上更新後的舊測試 178 個）。驗證員測試：`v5/` 全部通過；`adv/`、`v2/`、`v3/`、`v4/` 只有 `v4/test_v4.py::test_four_member_mixed_unit_group` 失敗（原因見第七輪一節）。
 - `python -m pytest -q`（第七輪最後的程式）：`3662 passed, 1 skipped in 1310.20s (0:21:50)`。
 - 第七輪的 UI 檢查：vitest `Test Files  39 passed (39)`、`Tests  229 passed (229)`；`tsc` app 與 node（`--noEmit --incremental false`）都是 exit 0；`vite build` `✓ built in 960ms`。
+- 第八輪：`tests/knowledge/test_understand_round8.py` 86 個測試；本票 repo 測試加上驗證員 `adv/`、`v2/` 到 `v6/` 的測試：`378 passed`，只有 `v3::test_a_full_width_colon_turns_a_count_into_a_ratio` 和 `v4::test_four_member_mixed_unit_group` 兩個依新規則失敗（原因見第八輪一節）。
+- `python -m pytest -q`（第八輪最後的程式）：`3633 passed, 1 skipped in 1707.90s (0:28:27)`。
+- 第八輪的 UI 檢查：vitest `Test Files  39 passed (39)`、`Tests  229 passed (229)`；`tsc` app 與 node（`--noEmit --incremental false`）都是 exit 0；`vite build` `✓ built in 13.20s`。
 - 第六輪的 UI 檢查：vitest `Test Files  39 passed (39)`、`Tests  229 passed (229)`；`tsc -p tsconfig.app.json --noEmit --incremental false` 和 `tsc -p tsconfig.node.json --noEmit --incremental false` 都是 exit 0；`vite build` `✓ built in 1.17s`。
 - `ui/node_modules` 是協調者加的 junction，沒有刪、沒有改名，也沒有安裝東西進去。vite 和 vitest 透過 scratch 裡的 wrapper config 跑，cacheDir 和 outDir 都在 scratch：
   - `npx vitest run --dir src`：`Test Files  39 passed (39)`、`Tests  229 passed (229)`
