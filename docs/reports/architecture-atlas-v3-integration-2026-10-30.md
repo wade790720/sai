@@ -1,0 +1,90 @@
+# Architecture Atlas V3 → Docs integration
+
+Date: 2026-10-30 (Asia/Taipei). Branch: `docs/architecture-atlas-v3`.
+Baseline: `dfb440052786d605333f5ae3e2d1ca9bb69e326a`, verified against remote main before work.
+Result: implementation ready for Owner review; Owner product acceptance pending. No push or merge.
+
+## Authorization and inspected evidence
+
+The Owner explicitly authorized a new branch and implementation after reviewing the integration plan in this session. The earlier withdrawal of an Atlas page recorded in the 2026-10-29 review §6.8 is historical; the current 2026-10-30 instruction authorizes this Docs implementation.
+
+Read AGENTS.md, Docs authoring rules, relevant SPEC 0.20 contracts, CURRENT_STATE, recent LOG entries, ADRs including accepted ADR-084/085, the 69-node ROADMAP, Scene records, the generated bundle, Docs renderer/routes, SaiFlow and Roadmap UI. Also read the prior ideal-atlas review and desktop V3 content/change list. The earlier `architecture-atlas.json` / `Atlas-Node-Catalog.md` were not found in the available checkout/task artifacts; no claims rely on an unavailable report.
+
+The worktree shares Git history with the Owner repository but has its own files and dependencies. Owner main was not checked out, reset, merged or edited.
+
+## Result and review entry
+
+Open this branch's UI in a development build:
+
+`/next?view=docs&doc=%2Fhandbook%2Farchitecture-atlas`
+
+Navigation: **Docs → 如何運作 → Sai 全貌 / Architecture Atlas**.
+
+- Native React rendering through a narrowly recognized `sai-atlas` Handbook fence, not an embedded desktop HTML file.
+- L0 trust and Workspace/Runtime boundaries; L1 nine systems; L2 WHAT/HOW/WHY and 27 invariants; L3 five journeys; L4 canonical evidence and capabilities.
+- Current is the default; Ideal and Gaps are alternative projections of the same canonical capabilities. Capability deep links intentionally open Ideal so future targets remain visible.
+- Personal understanding retains Evidence → Inference → Prediction → Validation. Memory keeps its distinct Outcome/CASE/PATTERN/PROCEDURE semantics. The Library retains all seven responsibilities, cross-cutting governance and retention rules.
+- Six reading views: Overview, Understanding, Library, Journeys, Roadmap and Design basis. Four-model and Kernel/Workspace/Pack explanations disclose on demand.
+- New Chinese/English Handbook text and bilingual Atlas controls/explanations. Raw canonical Chinese details remain language-tagged rather than rewritten as a new source of truth.
+- Centered maximum 1008px content, narrow-screen stacking, native keyboard controls and existing Sai design tokens. The redundant four-model divider removed from desktop V3 stays removed.
+
+## Data ownership and stable mapping
+
+`atlasData.ts` holds narrative, stable system/journey ids, capability ids, Handbook references and code/test evidence paths. It has no hand-maintained progress or acceptance fields. `atlasModel.ts` resolves progress and `state_key` from the generated bundle. ADR status comes from bundled DECISIONS; horizons and tickets come from bundled ROADMAP.
+
+- Atlas node ids: `atlas.runtime`, `atlas.sources`, `atlas.self`, `atlas.memory`, `atlas.knowledge`, `atlas.models`, `atlas.agency`, `atlas.governance`, `atlas.surface`.
+- Capability links: `#capability-<roadmap-id>` in Atlas and Roadmap. A capability may relate to several systems; the link opens its first mapped system.
+- Roadmap detail now links back to the Atlas explanation. Existing default filters and manual selection behavior are retained; an explicit deep link resets filters so its target is visible.
+- The new page is additive to the Handbook index. Old page ids and anchors remain. A compatibility `/docs/roadmap` route supports the same links from the old dev-only Docs shell.
+- Scene files are untouched. Their historical descriptions are not relabeled current.
+- Tests verify all mapped capability ids, Handbook ids, code/test references and 27 invariant entries. There is no second status database or copied Notion-state snapshot.
+
+## Status semantics
+
+Roadmap shipped, engineering verification and Owner acceptance are displayed separately. `fable_verified` means recorded independent review and does not infer Owner hands-on acceptance. Missing `state_key` / acceptance is shown as unrecorded. Legacy stays out of Current; an explicit canonical PR-only status is not promoted to main. A passing UI or Python test never changes a product capability's acceptance.
+
+ADR-084 and ADR-085 are already accepted on the baseline. The Atlas references those decisions while their implementation remains planned according to Roadmap. V3 Task/retention rules are explanatory design context, not new accepted SPEC blocks. No product version, Roadmap node or Notion status is created or changed.
+
+The canonical `dev_docs_portal.architecture_atlas` record describes this Docs work separately, with `owner_acceptance: pending`. Existing portal/product acceptance is preserved.
+
+## Validation
+
+- `python scripts/validate_docs.py`: PASS.
+- `python scripts/build_docs_bundle.py`: PASS; generated output is never manually edited.
+- Related Python Docs/Roadmap tests: 27 passed.
+- `vitest run --dir src`: 40 files / 236 tests passed..
+- TypeScript app/node (`tsc -b`): PASS.
+- `vite build`: PASS; existing large-chunk advisory remains.
+- Browser: 156 checks passed; zero page errors.. Covers zh-TW/en, widths 320/390/768/1440/2560, six views, nine systems, Current/Ideal/Gaps, keyboard selection, unique anchors, V4 and legacy Docs/Roadmap round trips, old Library and personal-understanding diagrams.
+- Full Python suite: 3415 passed, 1 skipped in 1260.89s (21 minutes); PASS..
+
+Initial restricted Python runs could not connect to test-local sockets (Windows 10013); the first isolated diagnostic was 66 passed / 1 failed for that reason. They were stopped and rerun with local socket permission while retaining `tests/conftest.py` isolation, temporary data roots, credential removal and mock providers.
+
+Browser QA uses a clearly identified **MOCK startup-status response** in the browser. Only the isolated frontend origin is allowed; all actual runtime/provider requests are blocked. This verifies rendering/navigation, not real-runtime integration or model quality. No Owner runtime on 8787 was started, stopped, restarted or contacted by QA.
+
+Evidence outside Git, relative to the task directory:
+
+- `work/atlas-v3-browser-results.json` and `work/atlas-v3-zh-TW.png`, `work/atlas-v3-en.png`.
+- `work/atlas-v3-pytest.txt`, `work/atlas-v3-vitest.txt`, `work/atlas-v3-build.txt`.
+- `work/atlas-v3-browser.cjs` (QA harness; not product code).
+
+## Seven Docs impact questions
+
+1. Atlas nodes: the nine stable system ids, five `atlas.flow.*` journeys and their mapped canonical capabilities.
+2. Handbook: new `architecture-atlas` page plus one link in the existing overview; old chapter content is retained.
+3. Roadmap: no canonical node, milestone, status or acceptance changed; only capability navigation added to the UI.
+4. CURRENT_STATE: updated only the Docs integration record and date; no core/product capability upgraded.
+5. SPEC/ADR: unchanged; accepted ADR-084/085 are references, not new architectural decisions.
+6. Languages: both new Handbook pages and Atlas explanations/controls updated together. Original canonical language remains visible when inspecting evidence.
+7. Open findings: see limitations below; no new accepted resolution or OPEN_QUESTIONS contract created.
+
+## Limitations and handoff
+
+- Owner visual/product acceptance is pending. UI QA is isolated and uses MOCK startup state.
+- Some Roadmap capabilities lack state_key or explicit Owner acceptance. The Atlas says so rather than inferring completion.
+- Many semantic invariants have only partial tests or no recorded guard. The UI labels that scope. The V3 independent-corroboration concern remains unverified at the full Knowledge semantic layer; source deduplication alone is not treated as proof of a fix.
+- Stored V3 ticket states are historical, including the later 005/006 Blocked observation. The integration does not copy or update them; it displays canonical Roadmap ticket references only.
+- Full hypothesis/profile implementations, compatibility proofs, storage migration and derived-record retention are future work, not delivered by this branch.
+- No Sai Core, real data, provider credentials/calls, Notion, SPEC, DECISIONS, ROADMAP or Scene content was changed. The LOG is appended through devlog.py. The only data/ change is the required append-only development execution mirror (data/dev/executions.jsonl) in this isolated worktree; no user/runtime data is edited.
+
+Review the diff and UI in this branch. Do not merge or push until the Owner authorizes it.

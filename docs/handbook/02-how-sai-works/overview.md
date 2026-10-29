@@ -2,6 +2,8 @@
 
 # 運作總覽
 
+想從全貌逐層看到系統、實際旅程與證據，可以先看 [Sai 全貌 / Architecture Atlas](./architecture-atlas.md)。本頁原有分層與對話流程保留。
+
 Sai 的能力分成七層。前六層是能力，第七層是介面。分層來源是 `docs/source/ROADMAP.yaml`（v3：七層之外還有六個目標，每個節點寫它服務哪個目標；規則見 ADR-078、ADR-079）。
 
 | 層 | 做什麼 | 本手冊的頁面 |

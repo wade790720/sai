@@ -27,8 +27,8 @@ describe('focused Docs contracts', () => {
    }
   })
  }
- it('provides English text and source provenance for exactly two pages', () => {
-  expect(Object.keys(focusedDocs)).toEqual(['sources-library', 'personal-context'])
+ it('provides English text and source provenance for the focused handbook pages', () => {
+  expect(Object.keys(focusedDocs)).toEqual(['sources-library', 'personal-context', 'architecture-atlas'])
   expect(focusedDocs['personal-context'].en).toContain('silence is not confirmation')
   expect(focusedDocs['personal-context'].en).toContain('Keep statements, observations, hypotheses and confirmation distinct')
   expect(focusedDocs['personal-context'].en).toContain('Repetition does not turn a hypothesis into a confirmed fact')
