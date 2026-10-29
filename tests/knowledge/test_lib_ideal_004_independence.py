@@ -1,0 +1,115 @@
+"""LIB-IDEAL-004 step 1: one document is one independent source. tmp_path fixtures only; no model calls."""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+
+from sai.cognition.candidates import CandidateKind, KnowledgeCandidate, KnowledgeCandidateStore
+from sai.cognition.growth import GrowthDelta
+from sai.cognition.growth_engine import GrowthOutcome
+from sai.cognition.universe import UniverseRef
+from sai.knowledge.independence import source_independence_key
+from sai.runtime.personal_context import PersonalContextStore
+from sai.runtime.citations import build_citation_catalog
+from sai.runtime.domain_candidate import DomainCandidateStore
+from sai.runtime.domain_formation import DomainFormationService
+from sai.runtime.domain_signal import DomainSignalStore
+from sai.runtime.epistemics import group_independence
+from tests.knowledge.test_source_revisions import PAGES, WS, _drop, _setup, _sid
+from tests.test_runtime_chat_003b import make_pdf
+
+A = make_pdf(PAGES)
+B = make_pdf(PAGES[:2] + ["The launch budget is 9100 dollars."])
+C = make_pdf(["A different handout about hiring."])
+
+
+def _key(library, item) -> str:
+    sid = _sid(item)
+    return source_independence_key(library._find_source(sid).metadata, sid)
+
+
+def test_two_versions_of_one_document_are_one_source(tmp_path: Path):
+    library, service = _setup(tmp_path)
+    v1 = _drop(service, {"d/r.pdf": A})["d/r.pdf"]
+    v2 = _drop(service, {"d/r.pdf": B})["d/r.pdf"]
+    assert v1["independence_key"] == v2["independence_key"] == _sid(v1)  # the document root
+    assert _key(library, v1) == _key(library, v2) == library.document_root(_sid(v2))
+
+
+def test_an_exact_copy_in_another_folder_is_one_source(tmp_path: Path):
+    library, service = _setup(tmp_path)
+    first = _drop(service, {"d/r.pdf": A})["d/r.pdf"]
+    copy = _drop(service, {"other/x.pdf": A})["other/x.pdf"]
+    assert copy["same_bytes_as"] == _sid(first)
+    assert _key(library, copy) == _key(library, first) == _sid(first)
+
+
+def test_two_documents_in_one_folder_are_two_sources(tmp_path: Path):
+    library, service = _setup(tmp_path)
+    items = _drop(service, {"course/01.pdf": A, "course/02.pdf": C})
+    assert _key(library, items["course/01.pdf"]) != _key(library, items["course/02.pdf"])
+
+
+def test_a_stored_folder_key_is_read_as_the_document_root():
+    """Rows staged before LIB-IDEAL-004 keep collection:<id>:<folder>; reads never group by it."""
+    folder = "collection:col_x:Course"
+    assert source_independence_key({"independence_key": folder}, "source.ingest.a") == "source.ingest.a"
+    assert source_independence_key({"independence_key": folder, "lineage": "source.ingest.v1"},
+                                   "source.ingest.v2") == "source.ingest.v1"
+    assert source_independence_key({"independence_key": folder, "same_bytes_as": "source.ingest.a"},
+                                   "source.ingest.b") == "source.ingest.a"
+    youtube = {"source_envelope": {"external_ref": "youtube:abc"}}
+    assert source_independence_key(youtube, "source.ingest.y") == "youtube:abc"
+    assert source_independence_key({}, None) is None
+
+
+def test_a_revision_of_an_old_folder_keyed_row_takes_the_root(tmp_path: Path):
+    """An old state file is not rewritten; the next version still gets the document root."""
+    library, service = _setup(tmp_path)
+    v1 = _drop(service, {"d/r.pdf": A})["d/r.pdf"]
+    for path in (tmp_path / "c" / "state").glob("*.json"):  # make the fixture look like an old import
+        state = json.loads(path.read_text(encoding="utf-8"))
+        for item in state["items"]:
+            item["independence_key"] = "collection:old:d"
+        path.write_text(json.dumps(state), encoding="utf-8")
+    v2 = _drop(service, {"d/r.pdf": B})["d/r.pdf"]
+    copy = _drop(service, {"e/r.pdf": A})["e/r.pdf"]
+    assert v2["revision"] == 2 and v2["independence_key"] == _sid(v1)
+    assert copy["independence_key"] == _sid(v1)
+
+
+def test_chat_citations_group_two_versions_as_one_source(tmp_path: Path):
+    library, service = _setup(tmp_path)
+    v1 = _drop(service, {"d/r.pdf": A})["d/r.pdf"]
+    v2 = _drop(service, {"d/r.pdf": B})["d/r.pdf"]
+    other = _drop(service, {"d/o.pdf": C})["d/o.pdf"]
+    ids = [_sid(x) for x in (v1, v2, other)]
+    meta = {sid: library._find_source(sid).metadata for sid in ids}
+    catalog = build_citation_catalog([{"source_id": sid, "title": sid} for sid in ids], metadata_by_source=meta)
+    assert group_independence(catalog) == {_sid(v1): ["S1", "S2"]}
+    assert len({entry["independence_key"] for entry in catalog}) == 2
+
+
+def _formation():
+    domains = DomainCandidateStore(persist=False)
+    formation = DomainFormationService(workspace_id=WS, personal_context=PersonalContextStore(persist=False),
+                                       domain_signals=DomainSignalStore(persist=False), domain_candidates=domains,
+                                       knowledge_candidates=KnowledgeCandidateStore(persist=False), enabled=True)
+    concept = KnowledgeCandidate(kind=CandidateKind.CONCEPT, owner=UniverseRef.for_workspace(WS), title="季報",
+                                 payload={"canonical_name": "季報"}, provenance={"origin": "SOURCE_GROUNDED"})
+    return formation, domains, GrowthOutcome(delta=GrowthDelta(concepts_added=1), created=[concept])
+
+
+def test_domain_formation_needs_two_documents_not_two_versions(tmp_path: Path):
+    library, service = _setup(tmp_path)
+    v1 = _drop(service, {"d/r.pdf": A})["d/r.pdf"]
+    v2 = _drop(service, {"d/r.pdf": B})["d/r.pdf"]
+    copy = _drop(service, {"e/r.pdf": A})["e/r.pdf"]
+    other = _drop(service, {"d/o.pdf": C})["d/o.pdf"]
+    formation, domains, outcome = _formation()
+    for n, item in enumerate((v1, v2, copy)):
+        formation.evaluate_source_growth(outcome, source_ref=_key(library, item), run_id=f"r{n}")
+    assert domains.list_active(workspace_id=WS) == []
+    formation.evaluate_source_growth(outcome, source_ref=_key(library, other), run_id="r9")
+    assert len(domains.list_active(workspace_id=WS)) == 1

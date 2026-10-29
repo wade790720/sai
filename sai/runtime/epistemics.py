@@ -26,7 +26,7 @@ from dataclasses import dataclass
 from enum import Enum
 from typing import Any, Optional
 
-from sai.cognition.growth_engine import independence_key
+from sai.knowledge.independence import source_independence_key
 from sai.connectors.youtube.transcript import TranscriptAuthority
 from sai.vocabulary import CONFIRMED_STATUS
 
@@ -109,14 +109,10 @@ def verification_state_for(authority: Authority) -> VerificationState:
 def independence_key_for_source_metadata(
     metadata: Optional[dict[str, Any]], *, source_id: Optional[str]
 ) -> Optional[str]:
-    """`provider:external_id` when the connector recorded one (LIVING-001 §3
-    SourceEnvelope.external_ref), else the source's own id — each source is
-    its own independence group until proven otherwise, never merged by
-    guesswork."""
-    metadata = metadata or {}
-    envelope = metadata.get("source_envelope") or {}
-    ref = envelope.get("external_ref") if isinstance(envelope, dict) else None
-    return independence_key(ref) or (str(source_id) if source_id else None)
+    """The stored independence_key, else `provider:external_id` (LIVING-001 §3
+    SourceEnvelope.external_ref), else the document root (LIB-IDEAL-004) — two
+    versions of one document are one witness, never merged by guesswork."""
+    return source_independence_key(metadata, str(source_id) if source_id else None)
 
 
 def source_label_for(

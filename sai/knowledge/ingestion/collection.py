@@ -10,9 +10,9 @@ drop becomes one collection.
     -> the Owner confirms the split (Personal Context CANDIDATEs are written)
     -> the Owner activates all, or one folder at a time (the runtime route).
 
-Nothing here activates, calls a model or reads an image. One folder (the
-first path segment under the collection root) is one independence group;
-top-level files share one group.
+Nothing here activates, calls a model or reads an image. One document is one
+independence group (LIB-IDEAL-004): its versions and same-bytes copies share
+the document root's key; two documents in one folder are two groups.
 """
 
 from __future__ import annotations
@@ -37,6 +37,7 @@ from urllib.parse import unquote, urlsplit
 from sai.attachments.store import AttachmentStore
 from sai.knowledge.ingestion.models import IngestionRequest, IngestionSourceType
 from sai.knowledge.ingestion.pipeline import IngestionError, default_staging_root, run_ingestion
+from sai.knowledge.independence import is_folder_key
 from sai.knowledge.models import KnowledgeScope, KnowledgeScopeKind
 
 _log = logging.getLogger(__name__)
@@ -148,8 +149,10 @@ def _folder(path: str) -> str:
     return path.split("/", 1)[0] if "/" in path else ""
 
 
-def independence_key(collection_id: str, folder: str) -> str:
-    return f"collection:{collection_id}:{folder or '.'}"
+def _inherited_key(entry: dict[str, Any]) -> str:
+    """A prior copy's key. A folder key from before LIB-IDEAL-004 becomes that document's root."""
+    key = str(entry.get("independence_key") or "")
+    return str(entry.get("lineage") or key) if is_folder_key(key) else key
 
 
 def identity_key(uploaded_path: str) -> str:
@@ -461,7 +464,8 @@ class CollectionService:
                 # because inventoried_at has whole seconds and cannot order the two.
                 if sha and not item.get("restored_from"):
                     found.append((at, sha,
-                                  {"run_id": item["run_id"], "independence_key": str(item.get("independence_key") or "")}))
+                                  {"run_id": item["run_id"], "independence_key": str(item.get("independence_key") or ""),
+                                   "lineage": str(item.get("lineage") or f"source.ingest.{item['run_id']}")}))
                 if uploaded:
                     number = int(item.get("revision") or 1)
                     revisions.append((number, at, item["run_id"], {
@@ -490,7 +494,9 @@ class CollectionService:
                 target = _resolve(path, img["src"])
                 figs.append({"path": target, "src": img["src"], "alt": img["alt"],
                              "present": bool(target and target in files)})
-        key = independence_key(collection_id, folder)
+        run_id = f"{collection_id}-{n:04d}"
+        # LIB-IDEAL-004: a new document is its own independence group, keyed by its root (its own id).
+        key = f"source.ingest.{run_id}"
         copy = (prior or {}).get(sha)
         if copy is None:
             # A second copy inside this collection: the first one staged here wins.
@@ -507,17 +513,17 @@ class CollectionService:
         same: dict[str, Any] = {}
         if copy is not None and copy.get("independence_key") and not restored:
             # Same bytes are one witness: a re-import does not add an independent source.
-            key = copy["independence_key"]
+            key = _inherited_key(copy)
             same = {"same_bytes_as": f"source.ingest.{copy['run_id']}"}
         elif earlier is not None:
-            key = earlier["independence_key"]
+            key = _inherited_key(earlier)
             same = {"revision_of": f"source.ingest.{earlier['run_id']}", "revision": int(earlier["revision"]) + 1,
                     "lineage": earlier["lineage"],
                     **({"restored_from": f"source.ingest.{restored}"} if restored else {})}
         request = IngestionRequest(
             source_path=str(self.blobs.blob_path(sha)),
             requested_destination_scope=scope,
-            run_id=f"{collection_id}-{n:04d}",
+            run_id=run_id,
             source_type=source_type,
             title=title,
             uri=f"collection:{collection_id}/{path}",
@@ -677,5 +683,5 @@ def _summary(items: list[dict[str, Any]]) -> dict[str, Any]:
     }
 
 
-__all__ = ["CollectionError", "CollectionService", "clean_path", "independence_key", "triage_document",
+__all__ = ["CollectionError", "CollectionService", "clean_path", "triage_document",
            "triage_image"]

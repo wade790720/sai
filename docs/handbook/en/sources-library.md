@@ -61,6 +61,7 @@ The diagram describes the intended integrated experience, not a claim that every
 | Intake, shelves, source pages, search, aliases, summaries | Built; the Owner has not yet accepted it on real data |
 | Sai proposes shelves, display names and codes, and you approve them | Built; every model call needs your consent first and goes only to the service you agreed to; real-model proposal quality is not yet accepted |
 | Importing the same file again | Built; it counts as one source, never as a second independent witness |
+| Which sources count as independent | Built; one document is one independent source, and its versions and exact copies count as that one source; a folder never counts, so two different documents in one folder are two sources; a same-author translation should count as the original, but Sai cannot tell one yet |
 | Organizing as reliable long-running work | Built; the authorization expires, the work can be cancelled and retried, and it resumes after a restart; a request with an unknown outcome is never resent automatically; real-model timing and cost are not yet measured |
 | Evidence labels on synthesis | Built; each sentence is marked "quoted", "inferred" or "not enough evidence". "Quoted" only means the quote is in the source, not that the content is correct |
 | Out-of-date notice for saved results | Built; results are marked out of date when a source, the topic's members or the processing version change, but they are not recomputed automatically |

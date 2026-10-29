@@ -12,6 +12,7 @@ from typing import Any
 from sai.cognition.candidates import CandidateKind
 from sai.cognition.universe import UniverseRef
 from sai.knowledge.concept_key import concept_key
+from sai.knowledge.independence import source_independence_key
 from sai.runtime.question_type import PERSONAL, classify_question
 from sai.vocabulary import REJECTED_STATUS
 
@@ -88,12 +89,12 @@ def _keys_by_source(core: Any) -> dict[str, set[str]]:
             meta = getattr(source, "metadata", None) or {}
             if not isinstance(meta, dict):
                 continue
-            indep = meta.get("independence_key")
-            if indep:
-                index.setdefault(str(indep), set()).add(sid)
+            # LIB-IDEAL-004 key, plus the stored and connector keys older candidates cite.
             envelope = meta.get("source_envelope") or {}
-            if isinstance(envelope, dict) and envelope.get("external_ref"):
-                index.setdefault(str(envelope["external_ref"]), set()).add(sid)
+            for indep in (source_independence_key(meta, sid), meta.get("independence_key"),
+                          envelope.get("external_ref") if isinstance(envelope, dict) else None):
+                if indep:
+                    index.setdefault(str(indep), set()).add(sid)
     _read_concept_candidates(core, found, index)
     return found
 

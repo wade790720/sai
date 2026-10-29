@@ -18,7 +18,6 @@ from sai.knowledge.ingestion.collection import (
     CollectionError,
     CollectionService,
     clean_path,
-    independence_key,
 )
 from sai.runtime.domain_candidate import DomainCandidateStore
 from sai.runtime.domain_formation import DomainFormationService
@@ -115,12 +114,13 @@ def test_figures_are_attached_to_their_html_source(tmp_path: Path):
     assert item["figures"] == 3
 
 
-def test_one_folder_is_one_independence_key(tmp_path: Path):
+def test_one_document_is_one_independence_key(tmp_path: Path):
+    """LIB-IDEAL-004: two handouts in one folder are two sources (no longer one folder, one key)."""
     svc, cid = build(tmp_path)
     items = by_path(svc.inventory(cid, WS))
-    course = {items[p]["independence_key"] for p in ("Course/01 intro.pdf", "Course/02 voice.pdf")}
-    assert course == {independence_key(cid, "Course")}
-    assert items["Books/定價精華.html"]["independence_key"] != items["Course/01 intro.pdf"]["independence_key"]
+    intro, voice = items["Course/01 intro.pdf"], items["Course/02 voice.pdf"]
+    assert intro["independence_key"] == f"source.ingest.{intro['run_id']}"
+    assert intro["independence_key"] != voice["independence_key"]
 
 
 def test_confirm_writes_personal_context_candidates_and_respects_moves(tmp_path: Path):
@@ -181,7 +181,7 @@ def _concept(name: str) -> KnowledgeCandidate:
                               payload={"canonical_name": name}, provenance={"origin": "SOURCE_GROUNDED"})
 
 
-def test_domain_formation_counts_one_folder_once():
+def test_domain_formation_counts_one_document_once():
     from sai.cognition.candidates import KnowledgeCandidateStore
 
     signals, domains = DomainSignalStore(persist=False), DomainCandidateStore(persist=False)
@@ -189,10 +189,10 @@ def test_domain_formation_counts_one_folder_once():
                                        domain_signals=signals, domain_candidates=domains,
                                        knowledge_candidates=KnowledgeCandidateStore(persist=False), enabled=True)
     outcome = GrowthOutcome(delta=GrowthDelta(concepts_added=1), created=[_concept("AI 影片")])
-    for n in range(19):  # nineteen handouts of one course
-        formation.evaluate_source_growth(outcome, source_ref=independence_key("col_x", "AI Video Bootcamp"), run_id=f"r{n}")
+    for n in range(19):  # nineteen re-imports of one handout
+        formation.evaluate_source_growth(outcome, source_ref="source.ingest.col_x-0001", run_id=f"r{n}")
     assert domains.list_active(workspace_id=WS) == []
-    formation.evaluate_source_growth(outcome, source_ref=independence_key("col_x", "PressPlay"), run_id="r99")
+    formation.evaluate_source_growth(outcome, source_ref="source.ingest.col_x-0002", run_id="r99")
     assert len(domains.list_active(workspace_id=WS)) == 1
 
 
@@ -246,7 +246,7 @@ def test_http_flow_inventory_then_activate_per_folder(server, monkeypatch):
     assert post(base, f"/v1/collections/{cid}/confirm", {"routes": {}})[0] == 200
     status, body = post(base, f"/v1/collections/{cid}/activate", {"folder": "Course"})
     assert status == 200 and len(body["activated"]) == 2 and body["failed"] == []
-    assert seen == [independence_key(cid, "Course")] * 2
+    assert len(set(seen)) == 2 and all(ref.startswith(f"source.ingest.{cid}-") for ref in seen)
     status, body = post(base, f"/v1/collections/{cid}/activate", {})
     assert status == 200 and len(body["activated"]) == 2  # the two Books pages; the personal files stay out
     assert body["collection"]["summary"]["activated"] == 4

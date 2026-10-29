@@ -427,7 +427,7 @@ def test_http_reorganize_accept_all_and_search_by_code(monkeypatch, tmp_path):
         assert _post(f"{base}/v1/library/sources/{sid}/title", {"title": " "})[0] == 400
         assert _post(f"{base}/v1/library/sources/source.ingest.nope/title", {"title": "x"})[0] == 404
         refs = get("/v1/library/sources")["sources"][0]["refs"]
-        assert refs[0] == sid and any(r.startswith("collection:") for r in refs[1:])
+        assert refs == [sid]  # LIB-IDEAL-004: a first version is its own document root
     finally:
         httpd.shutdown()
 

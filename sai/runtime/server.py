@@ -3243,6 +3243,8 @@ def _grow_from_activated_bundle(core: Any, run_id: str, bundle: Any) -> dict[str
     Returns a report; never raises. An activation that succeeded stays
     succeeded even when extraction falls over.
     """
+    from sai.knowledge.independence import source_independence_key
+
     try:
         scope_id = bundle.scope.id
         segments = core.knowledge.get_segments_for_bundle(bundle.id, scope_id=scope_id)
@@ -3253,8 +3255,8 @@ def _grow_from_activated_bundle(core: Any, run_id: str, bundle: Any) -> dict[str
         outcome = core.growth.from_activated_source(
             run_id=run_id,
             text=text,
-            # INTAKE-COLLECTION-001: every source of one collection folder carries the same key.
-            source_ref=metadata.get("independence_key") or envelope.get("external_ref"),
+            # LIB-IDEAL-004: one document (all its versions and copies) is one key.
+            source_ref=source_independence_key(metadata, getattr(source, "id", None)),
             title=getattr(source, "title", None),
             authority=(getattr(source, "metadata", None) or {}).get("transcript_authority"),
             source_origin=envelope.get("provider"),

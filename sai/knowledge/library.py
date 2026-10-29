@@ -15,6 +15,7 @@ from pathlib import Path
 from typing import Any, Optional
 
 from sai.jsonl_store import append_jsonl_line, read_jsonl_safe
+from sai.knowledge.independence import source_independence_key
 from sai.knowledge.models import Source, SourceKind
 from sai.knowledge.workspace_store import safe_scope_dir
 from sai.vocabulary import DEFAULT_WORKSPACE_ID, REJECTED_STATUS
@@ -34,8 +35,11 @@ def _one_label(value: Any) -> str:
 
 
 def _refs(source_id: str, source: Any) -> list[str]:
-    key = ((getattr(source, "metadata", None) or {}).get("independence_key") or "") if source is not None else ""
-    return [source_id, str(key)] if key else [source_id]
+    """The source id, its independence key, and a stored folder key that older candidates may cite."""
+    meta = (getattr(source, "metadata", None) or {}) if source is not None else {}
+    keys = [source_id, source_independence_key(meta, source_id), str(meta.get("independence_key") or "")]
+    return [k for k in dict.fromkeys(keys) if k]
+
 
 
 def _run_id(source_id: str) -> Optional[str]:
@@ -599,10 +603,7 @@ class Library:
         """
         if source is None:
             source = self._find_source(source_id)
-        keys = {source_id}
-        meta = getattr(source, "metadata", None) or {}
-        if meta.get("independence_key"):
-            keys.add(str(meta["independence_key"]))
+        keys = set(_refs(source_id, source))
         linked = self._linked_candidates(keys)
         domain_ref = self._placement_domain(keys | {c.id for c in linked})
         if not domain_ref or self.domains is None:
@@ -653,10 +654,7 @@ class Library:
         return linked
 
     def _grown(self, source_id: str, source: Any) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
-        keys = {source_id}
-        meta = getattr(source, "metadata", None) or {}
-        if meta.get("independence_key"):
-            keys.add(str(meta["independence_key"]))
+        keys = set(_refs(source_id, source))
         concepts: list[dict[str, Any]] = []
         candidates: list[dict[str, Any]] = []
         for candidate in self._linked_candidates(keys):
