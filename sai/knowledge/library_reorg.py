@@ -397,6 +397,10 @@ class LibraryReorg:
                     counts["rejected_before"] += 1
                     continue
                 seen.add(sid)
+                if code_domain:
+                    coded_domains.add(domain)
+                if code_topic:
+                    coded_topics.setdefault(domain, set()).add(topic)
                 if new_domain:
                     domains.add(domain)
                 topics.setdefault(domain, set()).add(topic)
