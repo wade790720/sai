@@ -300,6 +300,24 @@ def check_conflicts(text: str, materials: list[Any]) -> tuple[list[dict[str, Any
     return kept, dropped
 
 
+def locate_quotes(library: Any, result: dict[str, Any]) -> None:
+    """LIB-IDEAL-002: a passing quote gets the segment (and PDF page) of its source that holds it.
+
+    The locator names that source id's own segments, so it stays true after a re-import:
+    a revision is another source id, and this one is never rewritten.
+    """
+    checks = [check for ev in result.get("evidence") or [] for check in ev.get("checks") or []]
+    checks += [side for conflict in result.get("conflicts") or [] for side in conflict.get("sides") or []]
+    for check in checks:
+        if check.get("ok") and check.get("quote"):
+            try:
+                found = library.locate(check["source_id"], check["quote"])
+            except Exception:  # noqa: BLE001 — a missing locator is not a failed check
+                found = None
+            if found is not None:
+                check.update(found)
+
+
 def _passage(core: Any, source_id: str, query: str = "") -> str:
     """The source's text: active segments, else its staged text (Library._text, scope-checked).
 
@@ -354,6 +372,8 @@ def respond(core: Any, body: dict[str, Any]) -> dict[str, Any]:
         })
     result = synthesize(getattr(core, "router", None), sources, question or topic, body.get("language"))
     result["truncated"] = len([sid for sid in wanted if sid]) > MAX_SOURCES
+    if result.get("ok") and library is not None:
+        locate_quotes(library, result)
     if result.get("ok"):
         deps = dependencies(core, body)
         result["at"] = _save(core, target_key(body), body.get("language"), result,

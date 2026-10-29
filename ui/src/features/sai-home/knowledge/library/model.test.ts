@@ -9,6 +9,7 @@ import {
   jobRetryable,
   providerErrorKey,
   proposalChanges,
+  quoteLocator,
   reasonKey,
   withCode,
   withoutDecided,
@@ -121,6 +122,14 @@ describe('reorganize proposals (LIBRARY-REORG-001)', () => {
 })
 
 describe('evidence reasons (LIBRARY-EVIDENCE-001)', () => {
+  it('shows a quote locator as page and paragraph (LIB-IDEAL-002)', () => {
+    const t = (key: string, options?: Record<string, unknown>) => `${key}:${JSON.stringify(options)}`
+    expect(quoteLocator({ segment_id: 'segment.0003', page: 2 }, t))
+      .toBe('library.locator.page:{"page":2} · library.locator.segment:{"segment":3}')
+    expect(quoteLocator({ segment_id: 'segment.0001', page: null }, t)).toBe('library.locator.segment:{"segment":1}')
+    expect(quoteLocator({}, t)).toBe('')
+  })
+
   it('maps every grounding reason to a translated key', () => {
     expect(reasonKey('no supporting quote given')).toBe('noQuote')
     expect(reasonKey('no usable supporting quote')).toBe('tooShort')

@@ -422,9 +422,15 @@ class CollectionService:
             self._save(state)
             return self.view(state)
 
-    def _prior_copies(self, workspace_id: str, collection_id: str) -> dict[str, dict[str, str]]:
-        """blob sha -> {run_id, independence_key} of its first staged copy in this Workspace's other collections."""
+    def _prior_copies(self, workspace_id: str, collection_id: str) -> dict[str, dict[str, Any]]:
+        """blob sha -> {run_id, independence_key} of its first staged copy in this Workspace's other collections.
+
+        LIB-IDEAL-002: also "path:<uploaded path>" -> the latest revision staged at that
+        path ({run_id, independence_key, revision, lineage, path}). The uploaded path is
+        a source's identity across re-imports.
+        """
         found: list[tuple[str, str, dict[str, str]]] = []
+        revisions: list[tuple[int, str, str, dict[str, Any]]] = []
         for path in sorted((self.root / "state").glob("*.json")):
             try:
                 state = json.loads(path.read_text(encoding="utf-8"))
@@ -438,18 +444,29 @@ class CollectionService:
                     continue
                 if item.get("same_bytes_as"):
                     continue  # a copy is never the first copy, even when two inventories share a second
-                sha = (files.get(str(item.get("original_path") or item.get("path") or "")) or {}).get("sha")
+                uploaded = str(item.get("original_path") or item.get("path") or "")
+                sha = (files.get(uploaded) or {}).get("sha")
+                at = str(state.get("inventoried_at") or "")
                 if sha:
-                    found.append((str(state.get("inventoried_at") or ""), sha,
+                    found.append((at, sha,
                                   {"run_id": item["run_id"], "independence_key": str(item.get("independence_key") or "")}))
-        prior: dict[str, dict[str, str]] = {}
+                if uploaded:
+                    number = int(item.get("revision") or 1)
+                    revisions.append((number, at, item["run_id"], {
+                        "run_id": item["run_id"], "independence_key": str(item.get("independence_key") or ""),
+                        "revision": number, "path": uploaded,
+                        "lineage": str(item.get("lineage") or f"source.ingest.{item['run_id']}")}))
+        prior: dict[str, dict[str, Any]] = {}
         for _at, sha, copy in sorted(found, key=lambda row: row[0]):
             prior.setdefault(sha, copy)
+        # The highest revision wins: two inventories in one second cannot reorder a chain.
+        for _n, _at, _rid, latest in sorted(revisions, key=lambda row: row[:3]):
+            prior[f"path:{latest['path']}"] = latest
         return prior
 
     def _stage(self, collection_id: str, n: int, path: str, folder: str, sha: str, scope: KnowledgeScope,
                page: Any, files: dict[str, Any], *, root: str = "",
-               prior: Optional[dict[str, dict[str, str]]] = None) -> dict[str, Any]:
+               prior: Optional[dict[str, dict[str, Any]]] = None) -> dict[str, Any]:
         source_type = DOC_TYPES[_ext(path)]
         stem = posixpath.splitext(posixpath.basename(path))[0]
         title = (page.title if page is not None and page.title else stem)[:300]
@@ -469,6 +486,15 @@ class CollectionService:
             # Same bytes are one witness: a re-import does not add an independent source.
             key = copy["independence_key"]
             same = {"same_bytes_as": f"source.ingest.{copy['run_id']}"}
+        # LIB-IDEAL-002: the same uploaded path with other bytes is a new revision. It is
+        # the same witness, so it keeps the chain's independence key. Earlier versions
+        # stay staged as they were, so a citation of one still resolves to it.
+        uploaded = str((files.get(path) or {}).get("original_path") or path)
+        earlier = None if same else (prior or {}).get(f"path:{uploaded}")
+        if earlier is not None and earlier.get("independence_key"):
+            key = earlier["independence_key"]
+            same = {"revision_of": f"source.ingest.{earlier['run_id']}", "revision": int(earlier["revision"]) + 1,
+                    "lineage": earlier["lineage"]}
         request = IngestionRequest(
             source_path=str(self.blobs.blob_path(sha)),
             requested_destination_scope=scope,

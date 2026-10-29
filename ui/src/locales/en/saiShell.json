@@ -315,6 +315,12 @@
     "code": "Code",
     "sameBytes": "This is the same file as another source, so it counts as one source.",
     "openSameBytes": "Open the other copy",
+    "revisions": "This source has more than one version. Older versions stay as they were:",
+    "revision": "version {{n}}",
+    "locator": {
+      "page": "page {{page}}",
+      "segment": "paragraph {{segment}}"
+    },
     "originalTitle": "Original name: {{title}}",
     "sameTopic": "Other sources on this topic",
     "move": "Move to…",

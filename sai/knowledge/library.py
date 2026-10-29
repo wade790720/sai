@@ -406,6 +406,8 @@ class Library:
             "code": self.code(source_id, row),
             "content_hash": meta.get("content_hash"),
             "same_bytes_as": meta.get("same_bytes_as"),
+            # LIB-IDEAL-002: every version of this source, oldest first; [] when there is one.
+            "revisions": self.revisions(source_id, meta),
             "source_kind": _kind_value(source),
             "summary": text[:400],
             "original": {
@@ -422,6 +424,58 @@ class Library:
             "active": source_id in self._active_ids(),
             "imported_at": _imported_at(source, row),
         }
+
+    def revisions(self, source_id: str, meta: Optional[dict[str, Any]] = None) -> list[dict[str, Any]]:
+        """The revision chain this source is in (LIB-IDEAL-002), oldest first.
+
+        A chain is the first version's id (its lineage) plus every source that names it
+        as lineage. Each version keeps its own id, text and segments. Nothing is replaced.
+        """
+        if meta is None:
+            source = self._find_source(source_id)
+            meta = (getattr(source, "metadata", None) or {}) if source is not None else {}
+        lineage = str(meta.get("lineage") or source_id)
+        chain = []
+        for sid in sorted(self._current_map()):
+            source = self._find_source(sid)
+            other = (getattr(source, "metadata", None) or {}) if source is not None else {}
+            if sid == lineage or other.get("lineage") == lineage:
+                chain.append({"id": sid, "revision": int(other.get("revision") or 1),
+                              "content_hash": other.get("content_hash"), "imported_at": _imported_at(source, None),
+                              "current": sid == source_id})
+        chain.sort(key=lambda row: row["revision"])
+        return chain if len(chain) > 1 else []
+
+    def segments(self, source_id: str) -> list[Any]:
+        """The source's segments: active ones, else the staged segments.jsonl (same checks as _text)."""
+        if self.knowledge is not None:
+            active = list(self.knowledge.get_segments(source_id, scope_id=self.workspace_id))
+            if active:
+                return active
+        run_id = _run_id(source_id)
+        if run_id is None or not self._staging_visible(run_id):
+            return []
+        path = self._inside(self.staging_root, run_id, "segments.jsonl")
+        source = self._find_source(source_id)
+        if path is None or not path.is_file() or source is None or not self._belongs(source):
+            return []
+        rows, _stats = read_jsonl_safe(path)
+        return [row for row in rows if isinstance(row, dict)]
+
+    def locate(self, source_id: str, quote: Any) -> Optional[dict[str, Any]]:
+        """{segment_id, page} of the first segment holding this quote, else None. page is None outside a PDF."""
+        from sai.cognition.grounding import segment_id_for_quote
+
+        segments = self.segments(source_id)
+        found = segment_id_for_quote(segments, quote)
+        if found is None:
+            return None
+        for seg in segments:
+            sid = seg.get("id") if isinstance(seg, dict) else getattr(seg, "id", None)
+            if sid == found:
+                page = seg.get("page") if isinstance(seg, dict) else getattr(seg, "page", None)
+                return {"segment_id": found, "page": page if isinstance(page, int) else None}
+        return None
 
     def citation_count(self, source_id: str) -> int:
         """Assistant messages in this Workspace that cite the source, one per message."""

@@ -64,7 +64,7 @@ The diagram describes the intended integrated experience, not a claim that every
 | Organizing as reliable long-running work | Built; the authorization expires, the work can be cancelled and retried, and it resumes after a restart; a request with an unknown outcome is never resent automatically; real-model timing and cost are not yet measured |
 | Evidence labels on synthesis | Built; each sentence is marked "quoted", "inferred" or "not enough evidence". "Quoted" only means the quote is in the source, not that the content is correct |
 | Out-of-date notice for saved results | Built; results are marked out of date when a source, the topic's members or the processing version change, but they are not recomputed automatically |
-| Source revision history, PDF page mapping | Not built |
+| Source revision history, PDF page mapping | Built; a file at the same path imported again with new content becomes a new version of the same source, and older versions and their citations stay unchanged; PDF quotes show the page and paragraph; a scan with no text layer is not imported and the reason is shown; the Owner has not yet accepted it on real data |
 | Cross-language library search | Not built |
 | Synthesis as long-running work, asynchronous import | Not built |
 

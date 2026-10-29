@@ -76,6 +76,9 @@ class SourceSegment(BaseModel):
     char_end: int
     source_ref: str
     content_hash: Optional[str] = None
+    #: PDF only (LIB-IDEAL-002): the physical page (1-based) the segment sits on.
+    #: None for other types, and for segments staged before page maps existed.
+    page: Optional[int] = None
 
 
 class ExtractorState(BaseModel):

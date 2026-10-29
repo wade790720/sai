@@ -14,11 +14,16 @@ def segment_text(
     normalized: str,
     *,
     source_ref: str,
+    pages: list[list[int]] | None = None,
 ) -> list[SourceSegment]:
     """Split by markdown headings and paragraphs; preserve order.
 
     This is NOT token/embedding chunking. Goal: stable, reviewable segments
     that future extractors can cite (segment.NNNN).
+
+    `pages` (PDF): [start, end) of each page in `normalized`. A segment gets the
+    page its first character is on. Pages are joined by a blank line, so a
+    paragraph never spans two pages.
     """
     if not normalized.strip():
         return []
@@ -89,9 +94,17 @@ def segment_text(
                 char_end=end,
                 source_ref=source_ref,
                 content_hash=content_sha256(text),
+                page=_page_of(idx, pages) if end > idx else None,
             )
         )
     return segments
+
+
+def _page_of(offset: int, pages: list[list[int]] | None) -> int | None:
+    for number, (start, end) in enumerate(pages or [], start=1):
+        if start <= offset < end:
+            return number
+    return None
 
 
 def segmentation_meta() -> dict[str, str]:

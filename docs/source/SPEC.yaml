@@ -2865,6 +2865,19 @@ library_reorg:
   ui_path: "Since LIBRARY-JOBS-001 the panel runs organize as a durable job under an Owner grant (library_jobs); POST /v1/library/reorganize stays as the synchronous API with the same consent."
   not_in_scope: "auto-accept; running on every activation; PARA; editing original files; cross-Workspace; drag and drop; more than three levels; a durable Library job (WS-B); evidence status labels (WS-D)."
 
+# LIB-IDEAL-002 - source revision chain and PDF page locators (executor proposal; SPEC version not bumped, pending Chief Architect review)
+source_revisions:
+  status: implemented
+  source_task: LIB-IDEAL-002
+  extends: "library_reorg.identity (WS-A). Same bytes stay one source (same_bytes_as); nothing there changes."
+  identity: "A collection file's source identity across re-imports is its uploaded path (the collection item's original_path, before the shared top folder is stripped) inside one Workspace. A staged file at that path with other bytes is a new revision of the latest version staged there. Same bytes are checked first, so an exact duplicate is never a revision. Another path, a URL import or another Workspace is another source."
+  chain: "The revision records revision_of: <previous version's source id>, revision: <n, the first version is 1> and lineage: <the first version's source id> in the item and in Source.metadata. It keeps the chain's independence_key: a revision is the same witness, never a second independent support. The highest revision at a path is the latest; equal inventory times do not reorder a chain."
+  append_only: "Every version is its own staging run and source id; nothing is overwritten or deleted. A citation, essence check or provenance names a source id and a segment id, so it resolves to the version it quoted. GET /v1/library/sources/{id} returns revisions: [{id, revision, content_hash, imported_at, current}] oldest first, or [] for a single version; the source page links every version."
+  pdf_locator: "A PDF segment records page: the 1-based physical page its first character is on (the attachment reader's page bounds; pages are joined by a blank line, so a paragraph never spans two pages). Other types and segments staged before this have page null. If normalization moves offsets, page is dropped with a warning, never guessed."
+  quote_locator: "essence.respond adds segment_id and page to every passing quote check (logic and conflict sides): the first segment of that source version holding the quote (grounding.segment_id_for_quote). The saved row keeps them; the UI shows 第 N 頁 · 第 M 段. A missing locator is not a failed check, and PIPELINE_VERSION does not change."
+  limited_sources: "A PDF with no text layer stays not staged with reason pdf_no_text_layer (掃描檔，需要 OCR), shown per file on the collection card. No OCR."
+  not_in_scope: "Matching a revision by similar text or title; a renamed or moved file is a new source; merging shelves or display names across versions; page locators for growth-engine provenance on re-segmented text; printed page labels."
+
 # LIBRARY-EVIDENCE-001 - evidence labels on a derived essence (Chief Architect approval 2026-10-28)
 essence_evidence:
   status: implemented

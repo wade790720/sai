@@ -62,6 +62,15 @@ export interface LibraryFigure {
   path: string | null
 }
 
+export interface LibraryRevision {
+  id: string
+  revision: number
+  content_hash: string | null
+  imported_at: string | null
+  /** The version this page shows. */
+  current: boolean
+}
+
 export interface LibraryPage {
   id: string
   title: string
@@ -69,6 +78,8 @@ export interface LibraryPage {
   code?: string | null
   /** Another source with the same bytes: the two count as one source. */
   same_bytes_as?: string | null
+  /** LIB-IDEAL-002: every version of this source, oldest first; empty when there is one. */
+  revisions?: LibraryRevision[]
   source_kind: string | null
   summary: string
   /** `file`: the uploaded bytes are stored, so the page can open them (GET .../original). */
@@ -166,6 +177,18 @@ export interface EvidenceCheck {
   quote: string | null
   ok: boolean
   reason: string | null
+  /** LIB-IDEAL-002: where a passing quote is, in that source version. page is set for a PDF only. */
+  segment_id?: string | null
+  page?: number | null
+}
+
+/** "第 2 頁 · 段 3"-style locator text; empty when the check has no locator. */
+export function quoteLocator(check: Pick<EvidenceCheck, 'segment_id' | 'page'>, t: (key: string, options?: Record<string, unknown>) => string): string {
+  const parts: string[] = []
+  if (check.page) parts.push(t('library.locator.page', { page: check.page }))
+  const ordinal = Number((check.segment_id ?? '').replace(/^segment\./, ''))
+  if (ordinal > 0) parts.push(t('library.locator.segment', { segment: ordinal }))
+  return parts.join(' · ')
 }
 
 export interface SentenceEvidence {

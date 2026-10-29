@@ -188,7 +188,12 @@ def run_ingestion(
     (artifact_dir / "normalized.txt").write_text(normalized, encoding="utf-8")
     _write_json(artifact_dir / "source.json", source_record.model_dump(mode="json"))
 
-    segments = segment_text(normalized, source_ref=knowledge_source_id)
+    pages = loaded.pages
+    if pages and normalized[: len(raw)] != raw:
+        # The page map holds offsets into the reader's text; normalization moved them.
+        warnings.append("PDF page numbers are not available for this source")
+        pages = None
+    segments = segment_text(normalized, source_ref=knowledge_source_id, pages=pages)
     run.segment_count = len(segments)
     run.status = IngestionRunStatus.SEGMENTED
     if not segments:

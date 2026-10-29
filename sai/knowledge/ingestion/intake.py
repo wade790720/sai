@@ -36,6 +36,8 @@ class LoadedSource:
     text: str
     images: list[dict[str, str]] = field(default_factory=list)
     warnings: list[str] = field(default_factory=list)
+    #: PDF only: [start, end) of each page in `text`, page n at index n-1.
+    pages: Optional[list[list[int]]] = None
 
 
 def resolve_source_type(
@@ -105,4 +107,4 @@ def _load_pdf(path: Path) -> LoadedSource:
         warnings.append(f"PDF text was cut at the reader limit ({len(snap.text)} chars)")
     if snap.empty_pages:
         warnings.append(f"PDF pages without text: {snap.empty_pages[:50]}")
-    return LoadedSource(snap.text, warnings=warnings)
+    return LoadedSource(snap.text, warnings=warnings, pages=snap.pages)

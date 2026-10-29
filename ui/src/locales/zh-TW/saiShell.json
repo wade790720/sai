@@ -315,6 +315,12 @@
     "code": "編號",
     "sameBytes": "這份和另一份來源是同一個檔案，算作同一個出處。",
     "openSameBytes": "看另一份",
+    "revisions": "這份來源有多個版本，舊版本保留不動：",
+    "revision": "第 {{n}} 版",
+    "locator": {
+      "page": "第 {{page}} 頁",
+      "segment": "第 {{segment}} 段"
+    },
     "originalTitle": "原名：{{title}}",
     "sameTopic": "同主題的其他來源",
     "move": "移到…",

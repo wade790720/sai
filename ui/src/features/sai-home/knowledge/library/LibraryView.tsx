@@ -35,6 +35,7 @@ import {
   jobRetryable,
   providerErrorKey,
   proposalChanges,
+  quoteLocator,
   reasonKey,
   sameTopicOthers,
   searchQuery,
@@ -650,6 +651,7 @@ export function LibraryView({ closeToken, onDrawer, onAsk }: {
                           <li key={check.source_id}>
                             {titleOf(check.source_id)}
                             {check.quote && <q>{check.quote}</q>}
+                            {quoteLocator(check, t) && <span className="sn-lib-note" data-testid="lib-quote-locator">{quoteLocator(check, t)}</span>}
                             {/* An inference needs no quote, so a missing one is not shown as a failure. */}
                             {!check.ok && ev.label !== 'INFERRED' && <em>{t(`library.evidence.reason.${reasonKey(check.reason)}`)}</em>}
                           </li>
@@ -687,6 +689,7 @@ export function LibraryView({ closeToken, onDrawer, onAsk }: {
                             <button type="button" className="sn-lib-cite" onClick={() => setPageId(side.source_id)}>{titleOf(side.source_id)}</button>
                             {' '}{side.position}
                             {side.quote && <q>{side.quote}</q>}
+                            {quoteLocator(side, t) && <span className="sn-lib-note" data-testid="lib-quote-locator">{quoteLocator(side, t)}</span>}
                             {!side.ok && <em>{t(`library.evidence.reason.${reasonKey(side.reason)}`)}</em>}
                           </li>
                         ))}
@@ -790,6 +793,19 @@ export function LibraryView({ closeToken, onDrawer, onAsk }: {
                 <p className="sn-lib-note" data-testid="lib-same-bytes">
                   {t('library.sameBytes')}{' '}
                   <button type="button" className="sn-lib-cite" onClick={() => setPageId(page.same_bytes_as ?? null)}>{t('library.openSameBytes')}</button>
+                </p>
+              )}
+              {page.revisions && page.revisions.length > 1 && (
+                <p className="sn-lib-note" data-testid="lib-revisions">
+                  {t('library.revisions')}
+                  {page.revisions.map((rev) => (
+                    <span key={rev.id}>
+                      {' '}
+                      {rev.current
+                        ? <strong data-testid="lib-revision-current">{t('library.revision', { n: rev.revision })}</strong>
+                        : <button type="button" className="sn-lib-cite" onClick={() => setPageId(rev.id)}>{t('library.revision', { n: rev.revision })}</button>}
+                    </span>
+                  ))}
                 </p>
               )}
               {/* Owner 2026-10-28: the summary is the narrative one from 萃取本質; before that, the opening text says what it is. */}
