@@ -27,7 +27,8 @@ _PAIRS = (
     "寫写", "聽听", "見见", "請请", "讓让", "給给",
 )
 
-_PUNCT = re.compile(r"[^\w]+", re.UNICODE)
+# `+` and `#` right after a letter or digit carry meaning (C++, C#, F#) and stay.
+_PUNCT = re.compile(r"(?<![\w+#])[+#]+|[^\w+#]+", re.UNICODE)
 
 
 def _trad_table() -> dict[int, str]:

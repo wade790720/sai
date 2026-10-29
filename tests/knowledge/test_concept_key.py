@@ -74,3 +74,17 @@ def test_a_different_universe_stays_separate():
     ))
     assert other.id != here.id
     assert len(store.list(kind=CandidateKind.CONCEPT)) == 2
+
+
+def test_symbols_that_carry_meaning_stay_in_the_key():
+    """Acceptance 2026-10-29: C++ and C were one key."""
+    assert not same_concept("C++", "C")
+    assert not same_concept("C#", "C")
+    assert not same_concept("F#", "F")
+    assert not same_concept("C++", "C#")
+    # the old equivalences still hold
+    assert same_concept("Ｃ＋＋", "c++")
+    assert same_concept("c#", "Ｃ＃")
+    assert same_concept("「定價」", "定价")
+    assert same_concept("#定價", "定价")
+    assert same_concept("Machine-Learning!", "machine learning")

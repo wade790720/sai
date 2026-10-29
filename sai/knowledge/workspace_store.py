@@ -445,15 +445,24 @@ class WorkspaceKnowledgeStore:
         domains = list(keep_concept.domains)
         citations = _concept_citations(keep_concept)
         copied: list[str] = []
+        # Keep's bundle is first, so it is written before any drop's bundle.
         touched: dict[str, KnowledgeBundle] = {keep_bundle.id: keep_bundle}
 
+        # All or nothing: check every drop before the first change.
+        if len(set(drop)) != len(drop):
+            raise WorkspaceKnowledgeError("drop lists the same concept twice")
+        located_drops = []
         for drop_id in drop:
             if self._redirect.get((scope_id, drop_id)):
                 raise WorkspaceKnowledgeError(f"already merged: {drop_id}")
             found = self._locate(scope_id, drop_id)
             if found is None:
                 raise WorkspaceKnowledgeError(f"concept not found: {drop_id}")
-            bundle, index, concept = found
+            if found[2].id == keep_id:
+                raise WorkspaceKnowledgeError("a concept cannot merge into itself")
+            located_drops.append((drop_id, found))
+
+        for drop_id, (bundle, index, concept) in located_drops:
             citations += _concept_citations(concept)
             refs = list(dict.fromkeys([*refs, *concept.source_refs]))
             claims = list(dict.fromkeys([*claims, *concept.claim_refs]))
