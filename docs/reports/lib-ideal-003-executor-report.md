@@ -32,6 +32,28 @@
 
 Library Jobs 一個工作只有一次模型呼叫（`provider_call` 只有一筆），授權預算和「送出後沒有回答就不重送」都綁在這一次呼叫上。長文件要 N+1 次呼叫。要套用，得把 job 改成多次呼叫，並重寫 grant 的用量和 recovery 規則，這是另一個設計決定。這張票先用自己的逐次存檔達成可重跑。POST 是同步的：不能中途取消，也沒有呼叫或 token 預算上限。多次呼叫的 Library Job 是 LIB-IDEAL-007（AUTO+JOBS-002），這兩項都等它。
 
+## 第五輪：第三次獨立驗證 FAIL 後的修正
+
+第三位驗證員對 `7b118bb` 判 FAIL。驗證員的測試在 scratch 的 `v3/test_v3.py`，沒有改；同樣的檢查寫進 `tests/knowledge/test_understand_round5.py`。`adv/` 和 `v2/` 的測試也仍然通過。全部用 mock。
+
+阻擋項：
+
+1. **概念合併不是遞移的**：「The house starter.」、「Fed every 12 hours.」、「Fed every 24 hours.」以前會併成一個概念。現在新成員要和整個群組比：群組裡每個成員的定義（包括已併入的）的每個單位，數字都要一樣，才能加入。彙整的 `same` 也一樣：衝突的成員跳過，留成自己的概念。被併入的概念，名稱、定義和引文都留在 `merged` 裡。
+
+應修項（解析器改得更簡單）：
+
+2. **中文數字只在後面直接接單位時才算**：所有單位寫在同一個地方（`UNITS`、`COUNTED`）。一般、一些、一定、一直、一致、一起、之一、十分重要、千萬不要、三明治、週二需要都沒有數量。英文的 one 只在後面接單位時才算，所以 one of、no one 沒有數量。拿掉了「任何一個中文字都當計量詞」的規則。
+3. **全形冒號不是比例**：比例要兩邊都是數字，中間是半形冒號或「比」。週二：4 × 400 m、步驟一：2 杯都沒有比例。
+4. **巢狀太深的回答**：解析前先數層數，超過 32 層就當壞回答；也接住 RecursionError。
+5. **正負號、日期與其他寫法**：−5 °C 和 5 °C 不同；2024-10-29 和 2024年10月29日是同一個日期；一個半小時是 1.5 小時；三成是 30%。
+
+其他：
+
+6. **consent 的窗格數與呼叫數**：consent 帶了 `windows` 或 `calls` 時，要和新的預覽一樣，否則回 409 `consent_mismatch`，並說明 `windows_changed` 或 `calls_changed`。
+7. **定義裡沒有單位的數字**：合併概念時也算（單位是空字串），所以「batch size 12」和「batch size 24」不會合併。
+
+驗證員的 16 句改寫（`v3/probe_numbers.py`）：正確改寫被判成 INSUFFICIENT 的比例是 **0/16**。驗證員的 6 句引文檢查（`probe_cite.py`）：**0/6**。用最後一次量測的 327 個主張檢查，由中文或英文數字字讀出、但不是真正單位的數量：**0 個**。解析器在 26 萬字的中文數字串上 0.003 秒，輸入超過 20,000 字會被截斷。
+
 ## 第四輪：第二次獨立驗證 FAIL 後的修正
 
 第二位驗證員確認第三輪的 7 項修正都成立，但對 `dc8e2a0` 判 FAIL。驗證員的測試在 scratch 的 `v2/`，沒有改；同樣的檢查寫進 `tests/knowledge/test_understand_round4.py`。全部用 mock。
@@ -172,6 +194,9 @@ LIB-IDEAL-001 的分支 `claude/lib-ideal-001-2b944d` 還沒有在 `origin/main`
 - 第四輪：`tests/knowledge/test_understand_round4.py` 47 個測試；本票全部測試 `78 passed`。驗證員 `v2/` 的 3 個檔案在第四輪的程式上：`21 passed`。
 - `python -m pytest -q`（第四輪最後的程式）：`3493 passed, 1 skipped in 1104.76s (0:18:24)`。
 - 第四輪的 UI 檢查（wrapper config 另外排除 `e2e/**`，cacheDir 在 scratch）：vitest `Test Files  39 passed (39)`、`Tests  229 passed (229)`；`tsc` app 與 node 都是 exit 0；`vite build` `✓ built in 11.28s`。
+- 第五輪：`tests/knowledge/test_understand_round5.py` 55 個測試；本票全部 repo 測試，加上驗證員 `adv/`、`v2/`、`v3/` 的測試：`113 passed`（第五輪新測試加入前）與 `55 passed`（第五輪新測試）。
+- `python -m pytest -q`（第五輪最後的程式）：`3548 passed, 1 skipped in 1010.05s (0:16:50)`。
+- 第五輪的 UI 檢查（同一個 wrapper config，排除 `e2e/**`）：vitest `Test Files  39 passed (39)`、`Tests  229 passed (229)`；`tsc` app 與 node 都是 exit 0；`vite build` `✓ built in 9.86s`。
 - `ui/node_modules` 是協調者加的 junction，沒有刪、沒有改名，也沒有安裝東西進去。vite 和 vitest 透過 scratch 裡的 wrapper config 跑，cacheDir 和 outDir 都在 scratch：
   - `npx vitest run --dir src`：`Test Files  39 passed (39)`、`Tests  229 passed (229)`
   - `tsc -p tsconfig.app.json --noEmit` 和 `tsc -p tsconfig.node.json --noEmit`（buildinfo 放在 scratch）：都是 exit 0

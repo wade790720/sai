@@ -130,14 +130,44 @@ def windows(segments: list[Any], limit: int = WINDOW_CHARS) -> list[dict[str, An
     return out
 
 
+MAX_JSON_DEPTH = 32  # the deepest valid answer is about 5 levels
+
+
+def _too_deep(text: str, start: int) -> bool:
+    """Nesting deeper than MAX_JSON_DEPTH, counted outside strings, before anything is parsed."""
+    depth, in_string, escaped = 0, False, False
+    for ch in text[start:]:
+        if in_string:
+            if escaped:
+                escaped = False
+            elif ch == "\\":
+                escaped = True
+            elif ch == '"':
+                in_string = False
+        elif ch == '"':
+            in_string = True
+        elif ch in "[{":
+            depth += 1
+            if depth > MAX_JSON_DEPTH:
+                return True
+        elif ch in "]}":
+            depth -= 1
+            if depth <= 0:
+                return False
+    return False
+
+
 def _json(text: str) -> Optional[dict[str, Any]]:
-    """The JSON object that starts at the first {, read once (text after it is ignored)."""
+    """The JSON object that starts at the first {, read once (text after it is ignored).
+
+    An answer nested deeper than MAX_JSON_DEPTH is refused before parsing; a RecursionError is a bad answer too.
+    """
     start = (text or "").find("{")
-    if start < 0:
+    if start < 0 or _too_deep(text, start):
         return None
     try:
         data, _end = json.JSONDecoder().raw_decode(text, start)
-    except ValueError:
+    except (ValueError, RecursionError):
         return None
     return data if isinstance(data, dict) else None
 
@@ -279,6 +309,26 @@ def _numbers_agree(a: str, b: str) -> bool:
     return numbers.numbers_agree(a, b)
 
 
+def _concept_numbers(concept: dict[str, Any]) -> dict[str, set[str]]:
+    """Every number of a concept and of each definition absorbed into it, per unit; a bare number counts."""
+    out: dict[str, set[str]] = {}
+    texts = [concept.get("definition") or ""] + [m.get("definition") or "" for m in concept.get("merged") or []
+                                                 if isinstance(m, dict)]
+    for text in texts:
+        for unit, values in numbers.grouped(text, bare=True).items():
+            out.setdefault(unit, set()).update(values)
+    return out
+
+
+def _concepts_fit(keep: dict[str, Any], other: dict[str, Any]) -> bool:
+    """other may join keep's group: no unit carries a number that the group does not already carry for it.
+
+    The group is every member so far, so "the house starter" + "every 12 hours" + "every 24 hours" stays two.
+    """
+    group, new = _concept_numbers(keep), _concept_numbers(other)
+    return all(group[u] == new[u] for u in group.keys() & new.keys())
+
+
 def _norm_name(name: str) -> str:
     from sai.cognition.grounding import normalize
 
@@ -289,8 +339,11 @@ def _absorb(keep: dict[str, Any], other: dict[str, Any]) -> None:
     have = {c.get("segment_id") for c in keep["citations"]}
     keep["citations"] += [c for c in other["citations"] if c.get("segment_id") not in have]
     # The absorbed wording stays readable; the label stays the kept item's own (its text is what is shown).
-    keep["merged"] = keep.get("merged", []) + [{"id": other["id"], "text": other.get("text") or other.get("name")}] \
-        + other.get("merged", [])
+    absorbed = {"id": other["id"], "text": other.get("text") or other.get("definition") or other.get("name")}
+    if "definition" in other:  # a concept: its own definition and where it came from stay on the survivor
+        absorbed.update(name=other.get("name"), definition=other.get("definition"),
+                        citation=(other.get("citations") or [None])[0])
+    keep["merged"] = keep.get("merged", []) + [absorbed] + other.get("merged", [])
     for field in ("flags", "conditions", "because"):  # claims only; a merge never drops a mark or a reason
         if field in keep:
             keep[field] += [v for v in other.get(field, []) if v not in keep[field]]
@@ -332,8 +385,9 @@ def apply_consolidation(text: str, concepts: list[dict[str, Any]], claims: list[
         ids = list(dict.fromkeys(ids))
         for other in ids[1:]:
             # Two claims with different numbers are never one claim: merging them would hide a disagreement.
+            # A member that conflicts with the group so far is skipped and stays its own item.
             if other != ids[0] and kind(other) == kind(ids[0]) and (
-                    _numbers_agree(items[other]["definition"], items[ids[0]]["definition"]) if kind(other) == "concept"
+                    _concepts_fit(items[ids[0]], items[other]) if kind(other) == "concept"
                     else numbers.quantities(items[other]["text"]) == numbers.quantities(items[ids[0]]["text"])):
                 _absorb(items[ids[0]], items[other])
                 alias[other] = ids[0]
@@ -638,7 +692,7 @@ def _extract(library: Any, router: Any, source_id: str, *, provider: Optional[st
     merged_concepts: list[dict[str, Any]] = []
     for c in concepts:
         keep = next((m for m in merged_concepts if _norm_name(m["name"]) == _norm_name(c["name"])
-                     and _numbers_agree(m["definition"], c["definition"])), None)
+                     and _concepts_fit(m, c)), None)
         if keep is not None:
             _absorb(keep, c)
         else:
@@ -741,6 +795,10 @@ def respond(library: Any, router: Any, route: tuple[Optional[str], Optional[str]
     if consent.get("provider") != shown["provider"] or consent.get("scope") != shown["scope"] or \
             ("model" in consent and consent.get("model") != shown["model"]):
         return {"ok": False, "error": "consent_mismatch"}
+    for field in ("windows", "calls"):  # the Owner agreed to this many calls; a new preview must say the same
+        if field in consent and consent.get(field) != shown[field]:
+            return {"ok": False, "error": "consent_mismatch", "reason": f"{field}_changed",
+                    "consented": consent.get(field), "now": shown[field]}
     return extract(library, router, source_id, provider=shown["provider"], model=shown["model"],
                    force=bool(body.get("force")))
 
