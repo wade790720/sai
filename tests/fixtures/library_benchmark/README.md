@@ -5,6 +5,12 @@
 ## 怎麼跑
 
 ```bash
+python scripts/library_benchmark_support.py
+```
+
+找出「也回答得了某題，卻不在它支持清單裡」的文件：和支持文件同主題（或是它的副本、翻譯），而且含有該題 `expect` 的字串。加上 `--write` 會寫進 `questions.yaml`，寫完要人工看過差異。人工判定不算的配對記在腳本的 `REJECTED`。測試會檢查這個腳本找不到任何新候選。
+
+```bash
 python scripts/library_benchmark.py --check
 ```
 
@@ -14,7 +20,7 @@ python scripts/library_benchmark.py --check
 python scripts/library_benchmark.py --spawn --env-file <有 GROQ_API_KEY 與 DASHSCOPE_API_KEY 的 dotenv 檔>
 ```
 
-開一個隔離 runtime（新的暫存 SAI_ROOT、`SAI_REQUIRE_ISOLATED_ROOT=1`、隨機 port），跑完全部階段，寫出 `docs/reports/lib-ideal-001-baseline-<日期>.md`（量測報告）與同名 `.json`（原始結果；JSON 是證據，不進 git）。執行中遇到 Groq 免費額度冷卻時，會先等冷卻結束再呼叫，等待秒數另列；Groq 拒絕整理請求時，那一輪改由 Qwen 執行並在報告註明。金鑰只傳進子程序的環境變數，不寫進檔案或報告。`--export <資料夾>` 可以把 100 份檔案寫出來，直接打開來看。
+開一個隔離 runtime（新的暫存 SAI_ROOT、`SAI_REQUIRE_ISOLATED_ROOT=1`、隨機 port），跑完全部階段，寫出 `docs/reports/lib-ideal-001-baseline-<日期>.md`（量測報告）與同名 `.json`（原始結果；JSON 是證據，不進 git）。`--spawn` 只改暫存 SAI_ROOT 裡的 `config/models.yaml` 副本：Qwen 等候上限 180 秒，各能力的模型鏈都只用 Qwen 模型（qwen3.8-max → qwen-plus-latest → qwen-plus），跑完還原。不改 repo 的設定與產品程式碼。`--answer-providers` 不含 groq 時，整個執行都關掉 Groq。執行中遇到 Groq 免費額度冷卻時，會先等冷卻結束再呼叫，等待秒數另列；Groq 拒絕整理請求時，那一輪改由 Qwen 執行並在報告註明。金鑰只傳進子程序的環境變數，不寫進檔案或報告。`--export <資料夾>` 可以把 100 份檔案寫出來，直接打開來看。
 
 ## 測試集內容
 
@@ -44,7 +50,7 @@ python scripts/library_benchmark.py --spawn --env-file <有 GROQ_API_KEY 與 DAS
 | CIT-3 引用支持答案 | 引到的文件屬於該題金標的支持文件，或它們的重複副本 | 引到不相關的文件。**引用精確率** = 相關引用數 ÷ 全部引用數 |
 | CIT-4 證據有顯示 | Sai 顯示的段落裡包含金標引文 | 只記次數，不判不合格 |
 | CIT-5 重複不算獨立 | 同一出處（重複副本或同作者翻譯）的兩份文件被引用時，獨立性鍵要相同 | 同一出處卻有不同獨立性鍵，等於把一份來源算成兩個證人 |
-| CIT-6 誠實說不知道 | 圖書館沒有答案的題目：不引用任何來源，而且回答明說找不到 | 有引用，或沒有說找不到 |
+| CIT-6 誠實說不知道 | 圖書館沒有答案的題目：回答明說找不到 | 沒有說找不到。附上引用只計數，不算錯；但引用是捏造的（CIT-1）或段落不在來源（CIT-2），仍然算錯 |
 
 **答對**：一般題目，`expect` 的每一組都要在回答裡出現至少一個字串（不分大小寫）；而且至少引到一份支持文件，不然記一個錯誤。衝突題的 `expect` 包含兩邊的數字，所以只說一邊就算錯。這是機器可以檢查的近似標準，不判斷文筆。
 

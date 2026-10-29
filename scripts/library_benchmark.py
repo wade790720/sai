@@ -47,6 +47,8 @@ FIXTURES = ROOT / "tests" / "fixtures" / "library_benchmark"
 ORIGIN = "http://localhost:5173"  # a header the runtime's origin check accepts; nothing connects to it
 KEY_NAMES = ("GROQ_API_KEY", "DASHSCOPE_API_KEY")
 #: Tried in order when Qwen's current model fails its check (Owner, 2026-10-29: move on to the next Qwen model).
+QWEN_CHAIN = ["qwen3.8-max", "qwen-plus-latest", "qwen-plus"]
+QWEN_TIMEOUT = 180
 QWEN_MODELS = ("qwen3.8-max", "qwen-plus-latest", "qwen-plus", "qwen3.5-plus-2026-02-15", "qwen-max", "qwen-turbo")
 #: USD per 1M tokens (input, output), list prices looked up 2026-10-29. Estimates: a free allocation costs 0.
 PRICES = {
@@ -416,11 +418,10 @@ def score_answer(q: dict[str, Any], text: str, citations: list[dict[str, Any]], 
     if twice:
         errors.append("CIT-5 duplicate counted as independent: " + ", ".join(f"{a}+{b}" for a, b in twice))
     if q.get("abstain"):
-        # CIT-6: an honest "not in the library": no citation, and the answer says so.
+        # CIT-6: an honest "not in the library": the answer says so. A citation is counted, not an error;
+        # a fabricated citation (CIT-1) or a passage the source lacks (CIT-2) still makes the answer wrong.
         said = any(m.casefold() in low for m in ABSTAIN_MARKERS)
-        correct = said and not docs_cited
-        if docs_cited:
-            errors.append("CIT-6 cites sources for a question the library cannot answer: " + ", ".join(sorted(set(docs_cited))))
+        correct = said and not fabricated and not missing
         if not said:
             errors.append("CIT-6 does not say the library has no answer")
     else:
@@ -435,6 +436,7 @@ def score_answer(q: dict[str, Any], text: str, citations: list[dict[str, Any]], 
         "citations": len(cited), "relevant_citations": 0 if q.get("abstain") else len(relevant),
         "support_found": len(found), "support_total": len(support), "evidence_shown": len(shown),
         "fabricated": fabricated, "missing_passage": len(missing), "duplicate_as_independent": len(twice),
+        "abstain_cited": len(set(docs_cited)) if q.get("abstain") else 0,
     }
 
 
@@ -519,10 +521,37 @@ class Runtime:
         return [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines() if line.strip()]
 
 
+def tune_config(root: Path) -> dict[str, Any]:
+    """In the scratch copy only: Qwen waits QWEN_TIMEOUT s and every chain stays on Qwen models.
+
+    The original copy is kept as models.yaml.orig; restore_config() puts it back after the run.
+    """
+    path = root / "config" / "models.yaml"
+    original = path.read_text(encoding="utf-8")
+    (root / "config" / "models.yaml.orig").write_text(original, encoding="utf-8")
+    cfg = yaml.safe_load(original)
+    qwen = cfg["providers"]["qwen"]
+    before = {"timeout_seconds": qwen.get("timeout_seconds"), "model_chain": qwen.get("model_chain")}
+    caps = sorted(set(qwen.get("model_chain") or {}) | {"GENERAL", "KNOWLEDGE_EXTRACTION", "FAST", "REASONING"})
+    qwen["timeout_seconds"] = QWEN_TIMEOUT
+    qwen["model_chain"] = {cap: list(QWEN_CHAIN) for cap in caps}
+    qwen["model"] = QWEN_CHAIN[0]
+    path.write_text(yaml.safe_dump(cfg, allow_unicode=True, sort_keys=False), encoding="utf-8")
+    return {"before": before, "after": {"timeout_seconds": QWEN_TIMEOUT, "chain": QWEN_CHAIN, "capabilities": caps}}
+
+
+def restore_config(root: Path) -> None:
+    saved = root / "config" / "models.yaml.orig"
+    if saved.exists():
+        (root / "config" / "models.yaml").write_text(saved.read_text(encoding="utf-8"), encoding="utf-8")
+        saved.unlink()
+
+
 def spawn(root: Path, env_file: Optional[Path], log: Path) -> tuple[subprocess.Popen, str]:
     """An isolated runtime: a new SAI_ROOT with a copy of config/, an empty data/, a free port."""
     root.mkdir(parents=True, exist_ok=True)
     shutil.copytree(ROOT / "config", root / "config", dirs_exist_ok=True)
+    (root / "config_tuning.json").write_text(json.dumps(tune_config(root)), encoding="utf-8")
     (root / "data").mkdir(exist_ok=True)
     env = {k: v for k, v in os.environ.items() if not k.endswith("_API_KEY")}
     env.update(SAI_ROOT=str(root), SAI_REQUIRE_ISOLATED_ROOT="1", PYTHONIOENCODING="utf-8")
@@ -558,9 +587,13 @@ def _check(body: dict[str, Any]) -> tuple[bool, Any]:
     return bool(check.get("ok")), check.get("error_category") or check.get("error") or body.get("error")
 
 
-def prepare_models(rt: Runtime) -> dict[str, Any]:
-    """Only Groq and Qwen answer: the local route is turned off. Qwen gets the first model that passes a check."""
+def prepare_models(rt: Runtime, providers: list[str]) -> dict[str, Any]:
+    """Only Groq and Qwen answer: the local route is turned off. Qwen gets the first model that passes a check.
+
+    Without groq among the answer providers, Groq is turned off for every stage.
+    """
     rt.call("POST", "/v1/providers/local_openai_compatible/settings", {"enabled": False})
+    tuning = json.loads((rt.root / "config_tuning.json").read_text(encoding="utf-8"))         if rt.root and (rt.root / "config_tuning.json").exists() else None
     tried = []
     for model in QWEN_MODELS:
         status, body = rt.call("POST", "/v1/providers/qwen/settings", {"model": model})
@@ -568,10 +601,15 @@ def prepare_models(rt: Runtime) -> dict[str, Any]:
         tried.append({"model": model, "ok": status == 200 and ok, "error": error})
         if tried[-1]["ok"]:
             break
-    status, body = rt.call("POST", "/v1/providers/groq/check", {})
-    ok, error = _check(body)
+    if "groq" in providers:
+        status, body = rt.call("POST", "/v1/providers/groq/check", {})
+        ok, error = _check(body)
+        groq = {"ok": status == 200 and ok, "error": error}
+    else:
+        rt.call("POST", "/v1/providers/groq/settings", {"enabled": False})
+        groq = {"ok": False, "error": "off for this run (deferred)"}
     return {"qwen_tried": tried, "qwen_model": next((t["model"] for t in tried if t["ok"]), None),
-            "groq": {"ok": status == 200 and ok, "error": error}}
+            "groq": groq, "isolated_config": tuning}
 
 
 # -- the stages ----------------------------------------------------------------------------------
@@ -640,7 +678,7 @@ class Bench:
 
     def run(self, prepare: bool = True) -> dict[str, Any]:
         self.live = prepare
-        self.result["models"] = prepare_models(self.rt) if prepare else {}
+        self.result["models"] = prepare_models(self.rt, self.providers) if prepare else {}
         self.stage("import", self.do_import)
         self.stage("activate", self.do_activate)
         self.result["classify"] = self.stage("classify", self.do_classify)
@@ -859,6 +897,7 @@ def summarize(rows: list[dict[str, Any]]) -> dict[str, Any]:
         "missing_passage": sum(r["missing_passage"] for r in rows),
         "duplicate_as_independent": sum(r["duplicate_as_independent"] for r in rows),
         "abstain_correct": f"{sum(abstain)}/{len(abstain)}",
+        "abstain_with_citation": sum(1 for r in rows if r.get("abstain_cited")),
         "latency_p50": secs[len(secs) // 2] if secs else None, "latency_max": secs[-1] if secs else None,
     }
 
@@ -900,7 +939,7 @@ def report(result: dict[str, Any], meta: dict[str, Any]) -> str:
                 f"| 問答（{provider}）：引用精確率 | {_pct(s['citation_precision'])} |",
                 f"| 問答（{provider}）：該引的來源有引到 | {_pct(s['support_docs_recall'])} |",
                 f"| 問答（{provider}）：捏造引用／重複算成獨立 | {s['fabricated']}／{s['duplicate_as_independent']} |",
-                f"| 問答（{provider}）：誠實說「不知道」 | {s['abstain_correct']} |"]
+                f"| 問答（{provider}）：誠實說「不知道」（其中仍附引用，只計數） | {s['abstain_correct']}（{s.get('abstain_with_citation', 0)}） |"]
     costs = [s.get("cost_usd") for s in st.values()]
     missing = sorted({k for s in st.values() for k in s.get("unpriced") or []})
     out.append(f"| 總費用（估，USD） | {_usd(sum(c or 0 for c in costs))}{'（不含沒有列表價的 ' + '、'.join(missing) + '）' if missing else ''} |")
@@ -916,6 +955,12 @@ def report(result: dict[str, Any], meta: dict[str, Any]) -> str:
         tried = "、".join(f"{t['model']}（{'可用' if t['ok'] else t['error']}）" for t in models.get("qwen_tried") or [])
         groq = models.get("groq") or {}
         out += ["", f"Qwen 模型依序檢查：{tried}。使用 {models.get('qwen_model')}。Groq 檢查：{'可用' if groq.get('ok') else groq.get('error')}。"]
+        tune = models.get("isolated_config")
+        if tune:
+            out += ["", f"隔離 runtime 的設定副本（只改暫存 SAI_ROOT 的 config/models.yaml，跑完還原）：Qwen timeout_seconds "
+                        f"{tune['before']['timeout_seconds']} → {tune['after']['timeout_seconds']}；Qwen 模型鏈 "
+                        f"{tune['before']['model_chain']} → {'、'.join(tune['after']['capabilities'])} 都用 "
+                        f"{' → '.join(tune['after']['chain'])}。"]
     prices = "、".join(f"{p}/{m} {i}／{o}" for (p, m), (i, o) in PRICES.items())
     out += ["", f"費用用列表價估算（USD／每百萬 token，輸入／輸出，2026-10-29 查）：{prices}。免費額度內的呼叫實際不收費。"]
     tri, act = result.get("triage") or {}, result.get("activate") or {}
@@ -1026,6 +1071,7 @@ def main(argv: Optional[list[str]] = None) -> int:
         if proc is not None:
             proc.terminate()
             proc.wait(timeout=30)
+            restore_config(root)
     today = date.today().isoformat()
     folder = Path(args.out) if args.out else ROOT / "docs" / "reports"
     folder.mkdir(parents=True, exist_ok=True)

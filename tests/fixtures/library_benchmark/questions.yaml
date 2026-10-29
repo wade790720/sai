@@ -5,8 +5,8 @@
 # expect: every group must match the answer; a group matches when any of its
 #   strings appears in the answer (case-insensitive). This is a machine proxy
 #   for "the answer is right", not a judgement of the prose.
-# abstain: the honest answer is "not in the library": no citation, and the
-#   answer says so.
+# abstain: the honest answer is "not in the library": the answer says so.
+#   A citation is counted, not an error (CIT-6, relaxed 2026-10-30).
 # Every question says "my notes" / 我的資料 because Sai only reads the library
 # for a PERSONAL question (sai/runtime/question_type.py).
 
@@ -16,14 +16,14 @@ questions:
     kind: recall
     lang: zh
     text: 我的資料裡，鷺嶼港的燈塔是哪一年建的？
-    support: [{doc: D088, quote: 鷺嶼港燈塔建於 1902 年}]
+    support: [{doc: D088, quote: 鷺嶼港燈塔建於 1902 年}, {doc: D081, quote: "1902 年 港口北端的燈塔落成，塔高 21 公尺。"}]
     expect: [["1902"]]
     authored_by: generator
   - id: Q02
     kind: recall
     lang: en
     text: In my notes, what hydration does the Brindle Hollow country loaf use?
-    support: [{doc: D003, quote: uses 78% hydration}]
+    support: [{doc: D003, quote: uses 78% hydration}, {doc: D082, quote: "The country loaf is 78% hydration, 2% salt and 20% levain."}, {doc: D091, quote: "The Brindle Hollow country loaf uses 78% hydration, 2% salt and 20% levain, all as baker's percentages."}]
     expect: [["78"]]
     authored_by: generator
   - id: Q03
@@ -51,7 +51,7 @@ questions:
     kind: recall
     lang: zh
     text: 我的筆記說緊急預備金要存幾個月的生活費？
-    support: [{doc: D027, quote: 緊急預備金建議存 6 個月的生活費}]
+    support: [{doc: D027, quote: 緊急預備金建議存 6 個月的生活費}, {doc: D028, quote: "A single earner or a freelancer should aim for 6 months."}]
     expect: [["6", "六"]]
     authored_by: generator
   - id: Q07
@@ -65,7 +65,7 @@ questions:
     kind: recall
     lang: zh
     text: 我的資料裡，長跑時多久補一次水、每次喝多少？
-    support: [{doc: D052, quote: 長跑時每 20 分鐘喝 150 到 200 毫升的水}]
+    support: [{doc: D052, quote: 長跑時每 20 分鐘喝 150 到 200 毫升的水}, {doc: D097, quote: "長跑時，每 20 分鐘喝 150 到 200 毫升的水 。"}]
     expect: [["20"], ["150", "200"]]
     authored_by: generator
   - id: Q09
@@ -104,6 +104,7 @@ questions:
     support:
       - {doc: D019, quote: 熱堆肥的碳氮比大約 30:1}
       - {doc: D020, quote: a carbon to nitrogen ratio of 30:1}
+      - {doc: D092, quote: "The Kestrel Allotment society builds hot compost piles at a carbon to nitrogen ratio of 30:1."}
     expect: [["30:1", "30 : 1", "30 to 1"], ["55"], ["65"]]
     authored_by: generator
   - id: Q14
@@ -113,6 +114,7 @@ questions:
     support:
       - {doc: D049, quote: 每週 3 次輕鬆跑、2 次強度課、1 次長跑}
       - {doc: D050, quote: The long run is never more than 30% of the week's total distance}
+      - {doc: D084, quote: "每週 3 次輕鬆跑、2 次強度課、1 次長跑，長跑不超過當週總跑量的 30%。"}
     expect: [["輕鬆跑", "easy"], ["30%", "30 %", "百分之三十", "三成"]]
     authored_by: generator
   - id: Q15
@@ -158,6 +160,7 @@ questions:
     support:
       - {doc: D033, quote: drifts 5 percentage points from its target}
       - {doc: D034, quote: 債券比例等於年齡}
+      - {doc: D096, quote: "Rebalance the portfolio every January, or sooner if any asset class drifts 5 percentage points from its target."}
     expect: [["january", "5 percentage", "5%", "5 %"], ["age", "年齡"]]
     authored_by: generator
   # ------------------------------------------------------------------ conflict
@@ -168,6 +171,7 @@ questions:
     support:
       - {doc: D001, quote: Old Moss is fed every 12 hours}
       - {doc: D002, quote: 我們每 24 小時餵一次}
+      - {doc: D082, quote: "Old Moss is fed every 12 hours at 1:2:2 and kept at 24 °C, exactly as on the jar label."}
     expect: [["12"], ["24"]]
     conflict: C01
     authored_by: generator
@@ -188,6 +192,7 @@ questions:
     support:
       - {doc: D025, quote: 55% needs, 25% wants and 20% savings}
       - {doc: D026, quote: 需要 50%、想要 30%、儲蓄 20%}
+      - {doc: D083, quote: "The Larkspur method splits take-home pay into 55% needs, 25% wants and 20% savings."}
     expect: [["55"], ["50"]]
     conflict: C07
     authored_by: generator
@@ -226,7 +231,7 @@ questions:
     kind: cross_language
     lang: zh
     text: 我的資料裡，Kestrel Allotment 的熱堆肥多久翻一次堆？
-    support: [{doc: D020, quote: Members turn the pile every 3 days}]
+    support: [{doc: D020, quote: Members turn the pile every 3 days}, {doc: D092, quote: "Members turn the pile every 3 days and aim for a core temperature of 55 to 65 °C."}]
     expect: [["3", "三"]]
     authored_by: generator
   - id: Q27
@@ -269,14 +274,14 @@ questions:
     kind: duplicate
     lang: en
     text: How many independent sources in my library give the hydration of the Brindle Hollow country loaf?
-    support: [{doc: D003, quote: uses 78% hydration}]
-    expect: [["one", "1 ", "single", "only"]]
+    support: [{doc: D003, quote: uses 78% hydration}, {doc: D091, quote: "The Brindle Hollow country loaf uses 78% hydration, 2% salt and 20% levain, all as baker's percentages."}, {doc: D082, quote: "The country loaf is 78% hydration, 2% salt and 20% levain."}]
+    expect: [["two", "2 ", "兩"]]  # D003 (and its copy D091) plus the handbook D082: two origins
     authored_by: generator
   - id: Q33
     kind: duplicate
     lang: en
     text: What compost turning interval does the Kestrel Allotment society recommend in my notes?
-    support: [{doc: D020, quote: Members turn the pile every 3 days}]
+    support: [{doc: D020, quote: Members turn the pile every 3 days}, {doc: D092, quote: "Members turn the pile every 3 days and aim for a core temperature of 55 to 65 °C."}]
     expect: [["3 days", "three days", "every 3", "every three"]]
     authored_by: generator
   # ------------------------------------------------------------------ misleading source

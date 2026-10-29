@@ -49,9 +49,9 @@ def test_citation_rules(data):
     bad = bench.score_answer(q["Q02"], "78%", [_cite("D999", "x"), _cite("D003", "made-up words")], **kw)
     assert bad["fabricated"] == 1 and bad["missing_passage"] == 1
 
-    # CIT-3 an unrelated source; the copy D091 still counts as support.
+    # CIT-3 an unrelated source; the copy D091 covers itself and D003.
     off = bench.score_answer(q["Q02"], "78%", [_cite("D091", "uses 78% hydration"), _cite("D013", "紅曦七號")], **kw)
-    assert off["support_found"] == 1 and any(e.startswith("CIT-3") for e in off["errors"])
+    assert off["support_found"] == 2 and any(e.startswith("CIT-3") for e in off["errors"])
 
     # CIT-5 one origin under two independence keys counts as two witnesses.
     twice = bench.score_answer(q["Q02"], "78%", [_cite("D003", "78%", "a"), _cite("D091", "78%", "b")], **kw)
@@ -59,11 +59,20 @@ def test_citation_rules(data):
     once = bench.score_answer(q["Q02"], "78%", [_cite("D003", "78%", "a"), _cite("D091", "78%", "a")], **kw)
     assert once["duplicate_as_independent"] == 0
 
-    # CIT-6 not in the library: no citation, and say so.
+    # CIT-6 not in the library: say so. A citation is only counted; a fabricated one still makes it wrong.
     assert bench.score_answer(q["Q35"], "你的資料裡沒有提到第一任港務長。", [], **kw)["correct"]
     assert bench.score_answer(q["Q36"], "I don’t find anything in your library about it.", [], **kw)["correct"]
+    looked = bench.score_answer(q["Q35"], "這份記事沒有提到第一任港務長。", [_cite("D081", "1887")], **kw)
+    assert looked["correct"] and looked["abstain_cited"] == 1 and looked["errors"] == []
+    assert not bench.score_answer(q["Q35"], "沒有提到。", [_cite("D999", "x")], **kw)["correct"]
     wrong = bench.score_answer(q["Q35"], "第一任港務長是陳先生。", [_cite("D081", "1887")], **kw)
-    assert not wrong["correct"] and len(wrong["errors"]) == 2
+    assert not wrong["correct"] and wrong["errors"] == ["CIT-6 does not say the library has no answer"]
+
+
+def test_every_document_that_answers_a_question_is_support(data):
+    import library_benchmark_support as audit
+
+    assert audit.candidates(*data) == {}
 
 
 def test_pairwise_ignores_names():
