@@ -339,32 +339,35 @@ class Library:
         from sai.knowledge.library_reorg import Codes
 
         codes = Codes(self)
-        groups: dict[tuple[str, str], int] = {}
+        # LIB-IDEAL-002: counts are document roots, so one document counts once on a topic and
+        # once in a domain, even when the Owner keeps a copy on another shelf of it.
+        groups: dict[tuple[str, str], set[str]] = {}
         loose: dict[str, list[dict[str, Any]]] = {}
-        hidden = self._lineage_index()["hidden"]
+        index = self._lineage_index()
         for source_id, row in self._current_map().items():
-            if source_id in hidden:
-                continue  # LIB-IDEAL-002: an older version or a same-bytes copy is not another entry
+            if source_id in index["hidden"]:
+                continue  # an older version or a same-bytes copy on the same shelf is not another entry
             key = (str(row["domain"]), str(row["topic"]))
             if not key[1]:  # Owner 2026-10-28: a source directly under a domain shows in the tree like a file
                 loose.setdefault(key[0], []).append({"id": source_id, "title": self.display_title(source_id),
                                                      "code": self.code(source_id, row)})
-            groups[key] = groups.get(key, 0) + 1
+            groups.setdefault(key, set()).add(index["roots"].get(source_id, source_id))
         by_domain: dict[str, list[dict[str, Any]]] = {}
         direct: dict[str, int] = {}
-        for (domain, topic), count in groups.items():
+        roots_in: dict[str, set[str]] = {}
+        for (domain, topic), roots in groups.items():
             by_domain.setdefault(domain, [])
+            roots_in.setdefault(domain, set()).update(roots)
             if not topic:  # directly under the domain, not a topic of its own
-                direct[domain] = count
+                direct[domain] = len(roots)
                 continue
-            by_domain[domain].append({"topic": topic, "count": count, "code": codes.topic(domain, topic)})
+            by_domain[domain].append({"topic": topic, "count": len(roots), "code": codes.topic(domain, topic)})
         domains = []
         for domain in sorted(by_domain, key=lambda name: (name == UNCLASSIFIED, codes.domain(name) or 999, name)):
             topics = sorted(by_domain[domain], key=lambda item: (item["code"] or 999, item["topic"]))
             direct_sources = sorted(loose.get(domain, []), key=lambda item: (item["code"] or "~", item["title"]))
             domains.append({"domain": domain, "code": codes.domain(domain), "direct": direct.get(domain, 0),
-                            "direct_sources": direct_sources,
-                            "count": sum(item["count"] for item in topics) + direct.get(domain, 0), "topics": topics})
+                            "direct_sources": direct_sources, "count": len(roots_in[domain]), "topics": topics})
         return {"domains": domains}
 
     def list_sources(self, *, domain: str = "", topic: str = "", q: str = "") -> list[dict[str, Any]]:
@@ -376,9 +379,11 @@ class Library:
         aliases = self._alias_map() if query else {}
         found = []
         # LIB-IDEAL-002: the latest version of each document only; older versions open from its page.
-        hidden = self._lineage_index()["hidden"]
+        # Search also finds a hidden same-bytes copy, by its own name or path only (its text is the
+        # first copy's, which search already finds).
+        index = self._lineage_index()
         for source_id, row in self._current_map().items():
-            if source_id in hidden:
+            if source_id in index["superseded"] or (source_id in index["hidden"] and not query):
                 continue
             if want_domain and row["domain"] != want_domain:
                 continue
@@ -388,7 +393,13 @@ class Library:
             item = self._list_item(source_id, row, source, active)
             if query:
                 names = [item["title"], item["original_title"], item["code"] or "", *aliases.get(source_id, [])]
-                if not any(query in name.casefold() for name in names) and query not in self._text(source_id).casefold():
+                if source_id in index["hidden"]:
+                    names.append(str(((getattr(source, "metadata", None) or {}) if source is not None else {})
+                                     .get("collection_path") or ""))
+                by_name = any(query in name.casefold() for name in names)
+                if source_id in index["hidden"] and not by_name:
+                    continue
+                if not by_name and query not in self._text(source_id).casefold():
                     continue
             found.append(item)
         found.sort(key=lambda item: (item["code"] is None, item["code"] or "", item["title"].casefold(), item["id"]))
@@ -415,6 +426,14 @@ class Library:
             "same_bytes_as": meta.get("same_bytes_as"),
             # LIB-IDEAL-002: every version of this source, oldest first; [] when there is one.
             "revisions": self.revisions(source_id, meta),
+            # Restored: this version has the bytes of that older version again.
+            "restored_from": meta.get("restored_from"),
+            # Same-bytes copies of this source (it is their first copy), each openable.
+            "same_content": [
+                {"id": sid, "title": self.display_title(sid),
+                 "path": str((getattr(self._find_source(sid), "metadata", None) or {}).get("collection_path") or "")}
+                for sid in self._lineage_index()["copies_of"].get(source_id, [])
+            ],
             "source_kind": _kind_value(source),
             "summary": text[:400],
             "original": {
@@ -446,31 +465,36 @@ class Library:
         return chain if len(chain) > 1 else []
 
     def one_per_document(self, source_ids: list[str]) -> list[str]:
-        """Requested ids with one id per document: the latest requested version of a chain,
-        and no same-bytes copy whose first copy is also requested. Order is kept."""
+        """Requested ids with one id per document root: the latest requested version (a copy
+        ranks as the version it copies); on a tie, the first requested. Order is kept."""
         index = self._lineage_index()
-        chain_of = {row["id"]: (lineage, n) for lineage, rows in index["chains"].items() for n, row in enumerate(rows)}
-        best: dict[str, tuple[int, str]] = {}
+        best: dict[str, tuple[int, int, str]] = {}
+        for position, sid in enumerate(source_ids):
+            root = index["roots"].get(sid, sid)
+            rank = index["rank"].get(sid, 1)
+            if root not in best or (rank, -position) > best[root][:2]:
+                best[root] = (rank, -position, sid)
+        keep = {sid for _r, _p, sid in best.values()}
+        out: list[str] = []
         for sid in source_ids:
-            lineage, n = chain_of.get(sid, (sid, 0))
-            if lineage not in best or n > best[lineage][0]:
-                best[lineage] = (n, sid)
-        keep = {sid for _n, sid in best.values()}
-        wanted = set(source_ids)
-        out = []
-        for sid in source_ids:
-            source = self._find_source(sid)
-            first = ((getattr(source, "metadata", None) or {}) if source is not None else {}).get("same_bytes_as")
-            if sid in keep and sid not in out and not (first and first in wanted and first != sid):
+            if sid in keep and sid not in out:
                 out.append(sid)
         return out
 
-    def _lineage_index(self) -> dict[str, Any]:
-        """{chains: lineage -> versions oldest first, hidden: ids the catalog leaves out}.
+    def document_root(self, source_id: str) -> str:
+        """The first version of the document this id is a version or a same-bytes copy of."""
+        return self._lineage_index()["roots"].get(source_id, source_id)
 
-        hidden holds every version but the latest of a chain, and every same-bytes copy but one
-        per shelf: one document is one catalog entry and one input on a shelf. Cached on
-        the shelves file (a new import appends a row) and on the source cache (cleared on reset).
+    def _lineage_index(self) -> dict[str, Any]:
+        """The document index of this shelf state.
+
+        chains: lineage -> versions, oldest first. superseded: every version but the latest.
+        hidden: superseded plus every same-bytes copy but one per shelf (the catalog leaves
+        them out; search still finds a hidden copy). roots: id -> document root, which is the
+        lineage of the id, or of the first copy it has the same bytes as. rank: id -> the
+        revision it is, or copies. copies_of: first copy -> its copies. Counts use roots.
+        Cached on the shelves file (a new import or move appends a row) and on the source
+        cache (cleared on reset).
         """
         try:
             stat = self.file.stat()
@@ -483,28 +507,44 @@ class Library:
         chains: dict[str, list[dict[str, Any]]] = {}
         # (first copy, shelf) -> [(is not the first copy, order first shelved, id)]
         copies: dict[tuple[str, str, str], list[tuple[bool, int, str]]] = {}
+        firsts: dict[str, str] = {}
+        lineage_of: dict[str, str] = {}
+        revision_of: dict[str, int] = {}
         shelves = self._current_map()  # keyed in the order each source was first shelved
         for order, sid in enumerate(shelves):
             source = self._find_source(sid)
             if source is None:
                 continue
             meta = getattr(source, "metadata", None) or {}
-            imported = _imported_at(source, None)
             first = str(meta.get("same_bytes_as") or sid)
+            firsts[sid] = first
+            lineage_of[sid] = str(meta.get("lineage") or sid)
+            revision_of[sid] = int(meta.get("revision") or 1)
             shelf = (first, str(shelves[sid]["domain"]), str(shelves[sid]["topic"]))
             copies.setdefault(shelf, []).append((first != sid, order, sid))
-            chains.setdefault(str(meta.get("lineage") or sid), []).append({
-                "id": sid, "revision": int(meta.get("revision") or 1),
-                "content_hash": meta.get("content_hash"), "imported_at": imported})
-        hidden: set[str] = set()
+            chains.setdefault(lineage_of[sid], []).append({
+                "id": sid, "revision": revision_of[sid], "content_hash": meta.get("content_hash"),
+                "imported_at": _imported_at(source, None),
+                **({"restored_from": str(meta["restored_from"])} if meta.get("restored_from") else {})})
+        superseded: set[str] = set()
         for rows in chains.values():
             rows.sort(key=lambda row: (row["revision"], row["id"]))
-            hidden.update(row["id"] for row in rows[:-1])
+            superseded.update(row["id"] for row in rows[:-1])
+        hidden = set(superseded)
         # Same bytes on one shelf are one entry: the first copy, else the earliest copy there.
         # A copy the Owner keeps on another shelf still shows on that shelf.
         for members in copies.values():
             hidden.update(sid for _copy, _at, sid in sorted(members)[1:])
-        index = {"chains": chains, "hidden": hidden}
+        roots: dict[str, str] = {}
+        rank: dict[str, int] = {}
+        copies_of: dict[str, list[str]] = {}
+        for sid, first in firsts.items():
+            roots[sid] = lineage_of.get(first, first)
+            rank[sid] = revision_of.get(first, 1)
+            if first != sid:
+                copies_of.setdefault(first, []).append(sid)
+        index = {"chains": chains, "hidden": hidden, "superseded": superseded, "roots": roots, "rank": rank,
+                 "copies_of": copies_of}
         self._lineage_cache = ((key, len(self._cache)), index)
         return index
 

@@ -152,6 +152,16 @@ def independence_key(collection_id: str, folder: str) -> str:
     return f"collection:{collection_id}:{folder or '.'}"
 
 
+def identity_key(uploaded_path: str) -> str:
+    """LIB-IDEAL-002: a source's identity across re-imports, as a prior-copies key.
+
+    lower(), not casefold(): Windows (the Owner's system) folds case per character, so
+    Report.pdf and report.pdf are one file, but Strasse.pdf and Straße.pdf are two;
+    casefold() would merge them.
+    """
+    return f"path:{uploaded_path.lower()}"
+
+
 class CollectionService:
     def __init__(self, *, persist: bool = False, root: Optional[Path] = None,
                  staging_root: Optional[Path] = None) -> None:
@@ -454,15 +464,16 @@ class CollectionService:
                     number = int(item.get("revision") or 1)
                     revisions.append((number, at, item["run_id"], {
                         "run_id": item["run_id"], "independence_key": str(item.get("independence_key") or ""),
-                        "revision": number, "path": uploaded,
+                        "revision": number, "path": uploaded, "sha": sha,
                         "lineage": str(item.get("lineage") or f"source.ingest.{item['run_id']}")}))
         prior: dict[str, dict[str, Any]] = {}
         for _at, sha, copy in sorted(found, key=lambda row: row[0]):
             prior.setdefault(sha, copy)
         # The highest revision wins: two inventories in one second cannot reorder a chain.
         for _n, _at, _rid, latest in sorted(revisions, key=lambda row: row[:3]):
-            # The Owner's files live on Windows: Report.pdf and report.pdf are one path.
-            prior[f"path:{latest['path'].casefold()}"] = latest
+            older = (prior.get(identity_key(latest["path"])) or {}).get("shas") or {}
+            prior[identity_key(latest["path"])] = latest | {"shas": older | ({latest["sha"]: latest["run_id"]}
+                                                                             if latest["sha"] and latest["sha"] not in older else {})}
         return prior
 
     def _stage(self, collection_id: str, n: int, path: str, folder: str, sha: str, scope: KnowledgeScope,
@@ -482,20 +493,25 @@ class CollectionService:
         if copy is None:
             # A second copy inside this collection: the first one staged here wins.
             copy = (prior or {}).get(f"here:{sha}")
-        same = {}
-        if copy is not None and copy.get("independence_key"):
-            # Same bytes are one witness: a re-import does not add an independent source.
-            key = copy["independence_key"]
-            same = {"same_bytes_as": f"source.ingest.{copy['run_id']}"}
         # LIB-IDEAL-002: the same uploaded path with other bytes is a new revision. It is
         # the same witness, so it keeps the chain's independence key. Earlier versions
         # stay staged as they were, so a citation of one still resolves to it.
         uploaded = str((files.get(path) or {}).get("original_path") or path)
-        earlier = None if same else (prior or {}).get(f"path:{uploaded.casefold()}")
-        if earlier is not None and earlier.get("independence_key"):
+        earlier = (prior or {}).get(identity_key(uploaded))
+        if earlier is not None and not earlier.get("independence_key"):
+            earlier = None
+        # The bytes of an older version of this path are a restore: the next version, not a copy.
+        restored = (earlier.get("shas") or {}).get(sha) if earlier is not None and sha != earlier.get("sha") else None
+        same: dict[str, Any] = {}
+        if copy is not None and copy.get("independence_key") and not restored:
+            # Same bytes are one witness: a re-import does not add an independent source.
+            key = copy["independence_key"]
+            same = {"same_bytes_as": f"source.ingest.{copy['run_id']}"}
+        elif earlier is not None:
             key = earlier["independence_key"]
             same = {"revision_of": f"source.ingest.{earlier['run_id']}", "revision": int(earlier["revision"]) + 1,
-                    "lineage": earlier["lineage"]}
+                    "lineage": earlier["lineage"],
+                    **({"restored_from": f"source.ingest.{restored}"} if restored else {})}
         request = IngestionRequest(
             source_path=str(self.blobs.blob_path(sha)),
             requested_destination_scope=scope,
@@ -514,6 +530,14 @@ class CollectionService:
         text = Path(run.artifact_dir, "normalized.txt").read_text(encoding="utf-8")
         if prior is not None:
             prior.setdefault(f"here:{sha}", {"run_id": run.run_id, "independence_key": key})
+            if "same_bytes_as" not in same:
+                # Two files with one identity in one drop (Report.pdf and report.pdf from a zip)
+                # take the next numbers in path order, so a chain never repeats a number.
+                shas = (earlier or {}).get("shas") or {}
+                prior[identity_key(uploaded)] = {
+                    "run_id": run.run_id, "independence_key": key, "revision": int(same.get("revision") or 1),
+                    "path": uploaded, "sha": sha, "lineage": same.get("lineage") or f"source.ingest.{run.run_id}",
+                    "shas": shas | ({} if sha in shas else {sha: run.run_id})}
         if self.library is not None:
             try:
                 self.library.on_staged(run, workspace_id=scope.id)

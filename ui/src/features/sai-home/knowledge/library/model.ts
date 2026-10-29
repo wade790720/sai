@@ -69,6 +69,7 @@ export interface LibraryRevision {
   imported_at: string | null
   /** The version this page shows. */
   current: boolean
+  restored_from?: string
 }
 
 export interface LibraryPage {
@@ -80,6 +81,10 @@ export interface LibraryPage {
   same_bytes_as?: string | null
   /** LIB-IDEAL-002: every version of this source, oldest first; empty when there is one. */
   revisions?: LibraryRevision[]
+  /** This version has the bytes of that older version again (a restore). */
+  restored_from?: string | null
+  /** Other files with the same bytes; this source is their first copy. */
+  same_content?: { id: string; title: string; path: string }[]
   source_kind: string | null
   summary: string
   /** `file`: the uploaded bytes are stored, so the page can open them (GET .../original). */

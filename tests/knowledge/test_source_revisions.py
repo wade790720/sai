@@ -166,6 +166,28 @@ def test_a_copy_on_another_shelf_still_shows_there(tmp_path: Path):
     assert [item["id"] for item in library.list_sources(topic="移走")] == [_sid(first)]
 
 
+def test_a_hidden_copy_is_found_and_listed_on_the_first_page(tmp_path: Path):
+    library, service = _setup(tmp_path)
+    same = make_pdf(["One and the same document text."])
+    first = _drop(service, {"x/a.pdf": same})["x/a.pdf"]
+    copy = _drop(service, {"x/zebra-final.pdf": same})["x/zebra-final.pdf"]
+    assert [i["id"] for i in library.list_sources()] == [_sid(first)]  # one entry
+    assert [i["id"] for i in library.list_sources(q="zebra-final")] == [_sid(copy)]  # by its own name
+    assert [i["id"] for i in library.list_sources(q="same document")] == [_sid(first)]  # text: once
+    assert [row["id"] for row in library.page(_sid(first))["same_content"]] == [_sid(copy)]
+    assert library.page(_sid(first))["same_content"][0]["path"] == "zebra-final.pdf"
+
+
+def test_case_variants_in_one_drop_take_the_next_numbers(tmp_path: Path):
+    library, service = _setup(tmp_path)
+    v1 = _drop(service, {"d/report.pdf": make_pdf(PAGES)})["d/report.pdf"]
+    both = _drop(service, {"d/report.pdf": make_pdf(["Lower text."]), "d/Report.pdf": make_pdf(["Upper text."])})
+    # Path order: "d/Report.pdf" sorts before "d/report.pdf".
+    assert (both["d/Report.pdf"]["revision"], both["d/report.pdf"]["revision"]) == (2, 3)
+    assert both["d/report.pdf"]["revision_of"] == _sid(both["d/Report.pdf"])
+    assert [r["revision"] for r in library.page(_sid(v1))["revisions"]] == [1, 2, 3]
+
+
 def test_lineage_index_is_cached_and_refreshed_by_a_new_import(tmp_path: Path):
     library, service = _setup(tmp_path)
     v1 = _drop(service, {"d/r.pdf": make_pdf(PAGES)})["d/r.pdf"]

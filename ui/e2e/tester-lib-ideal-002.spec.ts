@@ -35,9 +35,9 @@ function pdf(pages: string[]): Buffer {
   return Buffer.from(out, 'latin1')
 }
 
-function drop(text: string): string {
+function drop(text: string, name = 'report.pdf'): string {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'sai-e2e-lib002-'))
-  const file = path.join(root, TOPIC, 'report.pdf')
+  const file = path.join(root, TOPIC, name)
   fs.mkdirSync(path.dirname(file), { recursive: true })
   fs.writeFileSync(file, pdf([text, 'Second page about staffing and hiring plans.']))
   return path.join(root, TOPIC)
@@ -52,7 +52,9 @@ test('one entry per document, a version list, and a page and paragraph locator',
     if (!localStorage.getItem('sai.ui.locale')) localStorage.setItem('sai.ui.locale', 'en')
     localStorage.setItem('sai.daily.eveningOffered', new Date().toLocaleDateString('sv'))
   })
-  for (const dir of [drop('Quarterly report, first version of the text.'), drop('Quarterly report, second version with changes.')]) {
+  const second = 'Quarterly report, second version with changes.'
+  // The third drop is the second version's bytes under another name: a same-content copy.
+  for (const dir of [drop('Quarterly report, first version of the text.'), drop(second), drop(second, 'report-copy.pdf')]) {
     await page.goto('/next')
     await expect(page.getByRole('button', { name: 'Folder', exact: true })).toBeVisible({ timeout: 20_000 })
     await page.getByTestId('composer-folder').setInputFiles(dir)
@@ -62,11 +64,12 @@ test('one entry per document, a version list, and a page and paragraph locator',
   await page.getByTestId('k-pane-library').click()
   await page.locator(`[data-testid="lib-topic"][data-topic="${TOPIC}"]`).first().click()
   const rows = page.locator(`[data-testid="lib-source"][data-topic="${TOPIC}"]`)
-  await expect(rows).toHaveCount(1) // two versions are one document
+  await expect(rows).toHaveCount(1) // two versions and a copy are one document
   await rows.first().click()
   const revs = page.getByTestId('lib-revisions')
   await expect(revs).toBeVisible()
   await expect(revs.getByTestId('lib-revision-current')).toHaveText('version 2') // the latest opens by default
+  await expect(page.getByTestId('lib-same-content')).toContainText('report-copy.pdf')
   await revs.locator('button').click()
   await expect(revs.getByTestId('lib-revision-current')).toHaveText('version 1')
   await expect(page.getByTestId('lib-page-summary')).toContainText('first version')

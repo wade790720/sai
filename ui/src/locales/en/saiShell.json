@@ -317,6 +317,9 @@
     "openSameBytes": "Open the other copy",
     "revisions": "This source has more than one version. Older versions stay as they were:",
     "revision": "version {{n}}",
+    "restored": "This version restores the content of version {{n}}.",
+    "openRestored": "Open that version",
+    "sameContent": "Same content as:",
     "locator": {
       "page": "page {{page}}",
       "segment": "paragraph {{segment}}"

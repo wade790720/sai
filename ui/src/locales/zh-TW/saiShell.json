@@ -317,6 +317,9 @@
     "openSameBytes": "看另一份",
     "revisions": "這份來源有多個版本，舊版本保留不動：",
     "revision": "第 {{n}} 版",
+    "restored": "這一版恢復了第 {{n}} 版的內容。",
+    "openRestored": "看那一版",
+    "sameContent": "同內容的其他檔案：",
     "locator": {
       "page": "第 {{page}} 頁",
       "segment": "第 {{segment}} 段"

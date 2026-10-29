@@ -20,18 +20,23 @@ B = make_pdf(PAGES[:2] + ["The launch budget is 9100 dollars."])
 C = make_pdf(["Third content, rewritten again for testing."])
 
 
-def test_duplicate_of_older_version_is_not_a_revision(tmp_path: Path):
+def test_older_version_bytes_are_a_restore(tmp_path: Path):
+    # Changed by the coordinator's decision (round 2): the bytes of an older version at the
+    # same path are a restore, the next version, not a duplicate.
     library, service = _setup(tmp_path)
     v1 = _drop(service, {"d/r.pdf": A})["d/r.pdf"]
     v2 = _drop(service, {"d/r.pdf": B})["d/r.pdf"]
     back = _drop(service, {"d/r.pdf": A})["d/r.pdf"]  # new bytes equal version 1
-    assert back["same_bytes_as"] == _sid(v1) and "revision_of" not in back
+    assert "same_bytes_as" not in back
+    assert (back["revision_of"], back["revision"], back["restored_from"]) == (_sid(v2), 3, _sid(v1))
     assert back["independence_key"] == v1["independence_key"]
     v4 = _drop(service, {"d/r.pdf": C})["d/r.pdf"]
-    assert (v4["revision_of"], v4["revision"]) == (_sid(v2), 3)
+    assert (v4["revision_of"], v4["revision"]) == (_sid(back), 4)
     chain = [r["id"] for r in library.page(_sid(v1))["revisions"]]
-    assert chain == [_sid(v1), _sid(v2), _sid(v4)]
-    assert library.page(_sid(back))["revisions"] == []
+    assert chain == [_sid(v1), _sid(v2), _sid(back), _sid(v4)]
+    # Bytes equal to the current latest version stay an exact duplicate.
+    dup = _drop(service, {"d/r.pdf": C})["d/r.pdf"]
+    assert dup["same_bytes_as"] == _sid(v4) and "revision_of" not in dup
 
 
 def test_two_workspaces_do_not_link(tmp_path: Path):

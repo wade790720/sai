@@ -808,6 +808,23 @@ export function LibraryView({ closeToken, onDrawer, onAsk }: {
                   ))}
                 </p>
               )}
+              {page.restored_from && (
+                <p className="sn-lib-note" data-testid="lib-restored">
+                  {t('library.restored', { n: page.revisions?.find((rev) => rev.id === page.restored_from)?.revision ?? '?' })}{' '}
+                  <button type="button" className="sn-lib-cite" onClick={() => setPageId(page.restored_from ?? null)}>{t('library.openRestored')}</button>
+                </p>
+              )}
+              {page.same_content && page.same_content.length > 0 && (
+                <p className="sn-lib-note" data-testid="lib-same-content">
+                  {t('library.sameContent')}
+                  {page.same_content.map((copy) => (
+                    <span key={copy.id}>
+                      {' '}
+                      <button type="button" className="sn-lib-cite" title={copy.path} onClick={() => setPageId(copy.id)}>{copy.path || copy.title}</button>
+                    </span>
+                  ))}
+                </p>
+              )}
               {/* Owner 2026-10-28: the summary is the narrative one from 萃取本質; before that, the opening text says what it is. */}
               <div className="sn-lib-sec" data-testid="lib-page-summary">
                 {essence?.summary
