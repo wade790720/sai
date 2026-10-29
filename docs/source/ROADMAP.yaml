@@ -7,8 +7,8 @@
 # state_key points into CURRENT_STATE.json, which stays the implementation truth.
 
 spec_version: '0.17'
-last_updated: '2026-10-27'
-source_task: ROADMAP-V3 + horizons (Owner approved the version plan 2026-10-26)
+last_updated: '2026-10-29'
+source_task: ROADMAP-V3 + horizons (Owner approved the version plan 2026-10-26); atlas decisions 2026-10-29 (ADR-084, ADR-085)
 goals:
   - id: feed
     title: 丟進去就會長
@@ -530,8 +530,12 @@ nodes:
     state_key: systems.epistemic-engine
     serves:
       - trust
-    why: 解釋力、預測力、因果支持是三個不同的軸，不該壓成一個分數。
-    problem: 需要先有預測帳本的資料才有東西可以校準。
+    depends_on:
+      - hypothesis-contract
+    decisions:
+      - ADR-084
+    why: 解釋力、預測力、因果支持是三個不同的問題，不該壓成一個分數。
+    problem: 只算每個假說的支持次數、反例次數與最後更新；三個問題在審查時問人，不算分數。等假說契約與預測帳本有資料，再談更多。
     horizon: v2.5
   - id: prediction-ledger
     title: 預測帳本
@@ -542,6 +546,7 @@ nodes:
       - remember
       - trust
     why: 你在覆盤時寫下的預測，隔天回訪，是「漸漸更貼切的決策」唯一的校準資料。
+    problem: 預測只在每日想起與每週回顧裡順帶產生，不開新觸發，每週有上限；你標「重大決定」的才進帳本。
     horizon: v2
   - id: knowledge-merge
     title: 知識合併
@@ -637,8 +642,10 @@ nodes:
     serves:
       - trust
       - remember
+    depends_on:
+      - hypothesis-contract
     why: 分層的自我與目標模型讓建議能連到你的長期約束，而不只是當下的問題。
-    problem: MVP-B 的範圍；要先定最小的 Self／Goal 結構。
+    problem: MVP-B 的範圍；Self 的每一層都是假說契約的一種，先定最小的 Self／Goal 結構。
     horizon: v2
   - id: weekly-review
     title: 每週回顧
@@ -727,6 +734,7 @@ nodes:
     status: future
     depends_on:
       - permissions
+      - grant-primitive
     state_key: systems.agent-activation-from-chat
     serves:
       - remember
@@ -1058,6 +1066,45 @@ nodes:
     serves:
       - remember
     why: 連要搜尋什麼都不記得的時候，新任務一進來，過去的經驗要自己出現，並由你一鍵回答用上了沒。
+  - id: hypothesis-contract
+    title: 假說共用契約
+    layer: self
+    status: planned
+    horizon: v2
+    depends_on:
+      - personal-context
+    decisions:
+      - ADR-084
+    serves:
+      - trust
+      - remember
+    why: 本人陳述的推論、經驗裡的模式、領域候選，今天是三套欄位。它們都是「候選 → 確認 → 更正」的假說，應該只學一次。
+    problem: 定一份契約（claim、scope、support、counter、version、lifecycle）與一個審查畫面；Self、PATTERN、PROCEDURE、Domain 各自儲存。支持與反例只是計數，不是信心。
+  - id: task-continuity
+    title: 任務連續性
+    layer: self
+    status: planned
+    horizon: v2
+    depends_on:
+      - personal-context
+    serves:
+      - remember
+      - answer
+    why: 每天用得下去的關鍵是跨對話記得你在解什麼，不必先建完整的世界模型。
+    problem: Task 是 Personal Context 的物件：問題、進度、決策、限制、待辦；PROJECT 可選；對話串以 id 連結。欄位留給工單。
+  - id: grant-primitive
+    title: 授權原語
+    layer: platform
+    status: planned
+    horizon: v2.5
+    depends_on:
+      - permissions
+    decisions:
+      - ADR-085
+    serves:
+      - trust
+    why: 一個原語、一張同意卡、一種收據，治理才檢查得完。圖書館工作的 grant 已經是對的形狀。
+    problem: 定一組共同必填欄位（目的、範圍、Provider 或工具、預算、到期、撤銷、授權人與途徑）加用途 profile；把 Research 搜尋同意、Library grant、growth 開關對上這組欄位。
   - id: action-receipts
     title: 行動收據
     layer: growth
@@ -1065,6 +1112,7 @@ nodes:
     horizon: v3
     depends_on:
       - tool-loop
+      - grant-primitive
     serves:
       - trust
     why: Sai 動手之後要留一條收據：做了什麼、依據哪條權限、怎麼回退。錯了能改，延伸到行動上。

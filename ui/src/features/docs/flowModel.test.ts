@@ -28,10 +28,10 @@ describe('focused Docs contracts', () => {
   })
  }
  it('provides English text and source provenance for exactly two pages', () => {
-  expect(Object.keys(focusedDocs)).toEqual(['sources-library', 'memory-learning'])
-  expect(focusedDocs['memory-learning'].en).toContain('silence is not confirmation')
-  expect(focusedDocs['memory-learning'].en).toContain('Keep statements, observations, hypotheses and confirmation distinct')
-  expect(focusedDocs['memory-learning'].en).toContain('Repetition does not turn a hypothesis into a confirmed fact')
+  expect(Object.keys(focusedDocs)).toEqual(['sources-library', 'personal-context'])
+  expect(focusedDocs['personal-context'].en).toContain('silence is not confirmation')
+  expect(focusedDocs['personal-context'].en).toContain('Keep statements, observations, hypotheses and confirmation distinct')
+  expect(focusedDocs['personal-context'].en).toContain('Repetition does not turn a hypothesis into a confirmed fact')
   expect(focusedDocs['sources-library'].en).toContain('not seven standalone features')
  })
 })

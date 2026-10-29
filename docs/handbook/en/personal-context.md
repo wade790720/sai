@@ -1,6 +1,8 @@
-# Memory
+# Personal Context
 
-Memory should turn long-term interaction into a clearer, evidence-grounded and revisable understanding of a person. Beyond remembering what someone said, Sai needs to know where an understanding came from, when it applies and what remains unknown.
+Personal Context should turn long-term interaction into a clearer, evidence-grounded and revisable understanding of a person. Beyond remembering what someone said, Sai needs to know where an understanding came from, when it applies and what remains unknown.
+
+_The mechanics (categories, origin and confirmation, what enters the prompt, the self document, corrections) are documented on the Chinese page._
 
 ## Understanding goes beyond broad labels
 
@@ -69,14 +71,6 @@ When a prediction fails, consider changed circumstances, changed priorities or a
 
 Progress means better prediction in new situations, individual specificity, traceable evidence, contextual explanation and the ability to acknowledge mistakes and revise.
 
-## Memory formation and dynamic revision
-
-What happened, how it turned out and which experience is worth retaining are separate. One experience may support a case; multiple independent experiences may support a pattern. A candidate pattern still requires confirmation rather than automatic acceptance.
-
-People change, and priorities can differ across work, family and creative life. Revision should preserve earlier understanding, the evidence for change and its timing, rather than silently overwriting history or holding someone to an old label.
-
-People should know what Sai has inferred and be able to correct, reject or delete manageable content. Understanding serves better collaboration and advice, not unconsented sensitive inference or manipulation.
-
 ## Existing foundations and the complete goal
 
-Existing foundations include distinctions between personal statements and inferences, experience records, candidate patterns, human confirmation and correction. Complete hypothesis evidence chains, cross-context prediction tests and longitudinal calibration still need development and verification. The flow describes the overall goal, not a claim that every stage is fully automated.
+Existing foundations include distinctions between personal statements and inferences, experience records, candidate patterns, human confirmation and correction. Complete hypothesis evidence chains, cross-context prediction tests and longitudinal calibration still need development and verification. The flow describes the overall goal, not a claim that every stage is fully automated. The next step is one hypothesis contract: personal inferences, experience patterns and domain candidates share claim, scope, support, counter, version and lifecycle and one review surface (ROADMAP `hypothesis-contract`, ADR-084).
