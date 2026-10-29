@@ -434,4 +434,5 @@ def test_ui_has_a_one_shot_research_switch_cancel_and_history() -> None:
     # Smoke regression: the live reply must carry the run so its card renders without a reload.
     # V4-M1: SaiHome's conversation logic moved unchanged into useConversation.ts.
     sai_home = (root / "features" / "home" / "useConversation.ts").read_text(encoding="utf-8") + (root / "features" / "home" / "SaiHome.tsx").read_text(encoding="utf-8")
-    assert "research: response.metadata?.research" in sai_home
+    # TRIGGERED-DISCOVERY-001: the reply metadata copy lives in replyMetadata(meta).
+    assert "research: meta?.research" in sai_home
