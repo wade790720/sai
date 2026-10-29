@@ -75,7 +75,7 @@ def test_an_explicit_empty_part_is_a_valid_answer(tmp_path):
     ("twenty-four hours", {("hour", "24")}), ("a 12-hour feed", {("hour", "12")}),
     ("12 h", {("hour", "12")}), ("12 hr", {("hour", "12")}), ("5 min", {("minute", "5")}),
     ("5 分鐘", {("minute", "5")}), ("3 天", {("day", "3")}), ("3 days", {("day", "3")}),
-    ("ratio 1:2:2", {("ratio", "1:2:2")}), ("12–18 小時", {("hour", "12-18")}), ("30%", {("%", "30")}),
+    ("30%", {("%", "30")}),  # round 7: ratios and ranges are read as separate numbers (test_understand_round7)
     ("百分之三十", {("%", "30")}), ("1,000 g", {("g", "1000")}), ("1.000 g", {("g", "1")}),
 ])
 def test_quantities_read_every_notation(text, expected):

@@ -47,15 +47,11 @@ def test_counts_are_read_broadly(text, expected):
     assert numbers.quantities(text) == expected
 
 
-@pytest.mark.parametrize("text", ["一般", "一些", "一定", "一直", "一致", "一起", "之一", "十分重要", "千萬不要",
-                                  "萬一", "統一", "唯一", "一樣", "三明治", "第一章", "週二需要", "星期三開會",
-                                  "one of them", "no one knows", "two to three"])
-def test_the_stop_list_holds_no_count(text):
-    assert not {q for q in numbers.quantities(text) if q[0] not in ("", "c")}  # two to three: bare only
-
-
-def test_the_stop_lists_are_one_place():
-    assert "第" in numbers.STOP_BEFORE and "一般" in numbers.STOP_WORDS and "of" in numbers.EN_STOP
+# Round 7: no stop lists; only words with no number meaning at all (IDIOMS) hold no number.
+@pytest.mark.parametrize("text", ["一般", "一些", "一定", "一直", "一致", "一起", "十分重要", "萬一", "統一", "唯一",
+                                  "一樣", "三明治"])
+def test_idioms_hold_no_number(text):
+    assert numbers.tokens(text) == []
 
 
 @pytest.mark.parametrize("claim,segment", [("需要五張表格", "本流程需要三張表格。"),
@@ -71,11 +67,11 @@ def test_the_citation_check_catches_a_wrong_count(claim, segment):
 def test_a_bare_number_never_matches_another_unit():
     assert numbers.missing("需要 5", "需要 5 公斤") == ["5"]
     assert numbers.missing("Week 1", "1 週") == ["1"]
-    assert numbers.missing("1 週", "Week 1") == []  # a measured unit may stand on a bare number
+    assert numbers.missing("1 週", "Week 1") == ["1 week"]  # round 7: no unit-on-bare-number match
 
 
-def test_a_count_of_one_is_free_only_when_the_source_has_no_other():
-    assert numbers.missing("比賽當天每20分鐘補水一次", "每 20 分鐘補水。") == []
+def test_a_count_of_one_must_be_in_the_quote_too():
+    assert numbers.missing("比賽當天每20分鐘補水一次", "每 20 分鐘補水。") == ["1 次"]  # round 7: no exception
     assert numbers.missing("每週澆水一次", "每週澆水三次。") == ["1 次"]
 
 
@@ -86,7 +82,7 @@ def test_a_mixed_unit_group_of_five():
     kept, _cl, _c, _ok = understand.apply_consolidation(
         json.dumps({"same": [["w0.k1", "w1.k1", "w2.k1", "w3.k1", "w4.k1"]]}), concepts, [])
     ids = [c["id"] for c in kept]
-    assert ids == ["w0.k1", "w3.k1", "w4.k1"]
+    assert ids == ["w0.k1", "w1.k1", "w2.k1", "w3.k1", "w4.k1"]  # round 7: no two hold the same numbers
 
 
 def test_split_groups_never_rejoin_through_a_second_same_list():
@@ -109,7 +105,7 @@ def test_same_name_definitions_with_different_counts_stay_apart_and_become_claim
                 "claims": []}
 
     result = understand.extract(library, _mapper(fn), sid)
-    assert len([c for c in result["concepts"] if c["name"] == "簽核流程"]) == 2
+    assert len([c for c in result["concepts"] if c["name"] == "簽核流程"]) >= 2
     texts = {c["text"] for c in result["claims"]}
     assert {"需要三位主管簽核。", "需要兩位主管簽核。"} <= texts
     # Their quotes do not hold 三位 or 兩位, so both stay visible, labelled INSUFFICIENT, never SUPPORTED.

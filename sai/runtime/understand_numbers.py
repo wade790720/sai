@@ -1,116 +1,88 @@
-"""LIB-IDEAL-003. Quantities in a claim, for the long-document pipeline only.
+"""LIB-IDEAL-003. Numbers in a claim, for the long-document pipeline only (round 7: one tokenizer).
 
-`quantities(text)` returns {(unit, value)}. The unit is canonical ("hour" for h, hr, hours, 小時), "ratio"
-for 1:2:2, "date" for 2024-10-29 or 2024年10月29日, "%" for percentages and 三成, or "" for a bare number.
-A range 12-18 is one value "12-18". A sign is kept: -5 °C is not 5 °C.
+`tokens(text)` reads every number in a text as (value, key):
 
-The rules are kept simple on purpose:
-- Digits are always numbers.
-- A Chinese numeral is a number only when a unit from UNITS follows it directly (十二小時, 三成, 兩杯,
-  一個半小時). So 一般, 一些, 之一, 十分重要, 千萬不要, 三明治 and 週二需要 hold no number.
-- An English number word is a number; "one" only when a unit follows it ("one hour"), so "one of" and
-  "no one" hold none.
-- A ratio needs digits on both sides of an ASCII ":" or 比, with nothing between. A full-width "：" is a
-  label, never a ratio (週二：4 × 400 m).
-- Counts are read broadly (fail safe, round 6): a Chinese numeral, or digits written right before a Han
-  character, followed by any Han character is a count keyed by that character (三張, 3張, 六位), and an
-  English number word followed by a noun is a count keyed by the singular noun (three pages). The few
-  words where a numeral is not a count are in STOP_WORDS and STOP_BEFORE. A false count can only stop a
-  merge or fail a citation, which is the safe direction.
-Whole numbers are matched with their unit, never as a digit inside another number. The shared
-grounding.figures is not changed; other callers keep its digit rule.
+- Numbers: ASCII and full-width digits, decimals, thousands commas, a sign; Chinese numerals (兩, 半, 一個半);
+  English cardinal and ordinal words (twelve, twenty-four, a dozen, fifth, 3rd); percentages (30%, 百分之三十,
+  三成) and fractions (三分之二, two-thirds), normalized to one value.
+- Key: the unit or the next word or Han character after the number, through ALIASES (h, hr, hours, 小時 are
+  "hour"). An ordinal (第五, fifth, 3rd) keeps an "ordinal:" mark. A number with nothing after it has key "".
+  A currency sign before it ($15) is its key.
+- A numeral run longer than MAX_RUN characters is one token with value None: it matches nothing.
+- Only IDIOMS are skipped: words with no number meaning at all (一般, 一些, 十分 when not 十分鐘 …).
+
+Two rules use it (sai/runtime/understand.py):
+- merge: two items merge only when their multisets of values are equal, keys ignored;
+- citation: every claim token must be in the quote with the same value and key; otherwise INSUFFICIENT.
+Known cost: a paraphrased number (三十分鐘 / half an hour, one / 1 meeting with another next word) fails.
+grounding.figures is unchanged for its other callers.
 """
 
 from __future__ import annotations
 
 import re
 import unicodedata
+from collections import Counter
+from typing import Optional
 
-#: Every unit this module knows, in one place: canonical unit -> spellings. Chinese numerals count
-#: only before one of these (or 個 + one of these). Counted units (杯, 次, 份 …) are listed under COUNTED.
-UNITS = {
-    "second": ("s", "sec", "secs", "second", "seconds", "秒", "秒鐘"),
-    "minute": ("min", "mins", "minute", "minutes", "分鐘"),
+MAX_TEXT = 200_000  # a claim or a quote; anything longer is cut
+MAX_RUN = 18  # longer numeral runs are value None
+
+#: Unit spellings -> key. Everything else after a number is its own key (a word, singular; or one Han character).
+ALIASES = {
     "hour": ("h", "hr", "hrs", "hour", "hours", "hourly", "小時", "鐘頭"),
+    "minute": ("min", "mins", "minute", "minutes", "分鐘"),
+    "second": ("sec", "secs", "seconds", "秒", "秒鐘"),
     "day": ("day", "days", "daily", "天", "日"),
     "week": ("wk", "week", "weeks", "weekly", "週", "周", "星期", "禮拜"),
-    "month": ("month", "months", "monthly", "月"),
+    "month": ("month", "months", "monthly", "月", "個月"),
     "year": ("yr", "yrs", "year", "years", "yearly", "年"),
     "%": ("%", "percent", "pct"),
-    "times": ("倍", "x", "×", "times"),
-    "$": ("$", "usd", "dollar", "dollars", "美元"),
-    "twd": ("元", "塊", "圓", "銀圓", "twd", "nt$"),
-    "c": ("°c", "℃", "c", "celsius", "度"),
+    "c": ("°c", "℃", "celsius", "度"),
     "f": ("°f", "fahrenheit"),
     "km": ("km", "kilometre", "kilometres", "kilometer", "kilometers", "公里"),
     "m": ("m", "metre", "metres", "meter", "meters", "公尺", "米"),
     "cm": ("cm", "公分"),
-    "mm": ("mm", "毫米"),
     "g": ("g", "gram", "grams", "公克", "克"),
     "kg": ("kg", "kilogram", "kilograms", "公斤"),
-    "t": ("tonne", "tonnes", "ton", "tons", "公噸", "噸"),
     "l": ("l", "litre", "litres", "liter", "liters", "公升"),
-    "ml": ("ml", "millilitre", "millilitres", "milliliter", "milliliters", "毫升"),
-    "m3": ("立方公尺", "立方米"),
-    "ppm": ("ppm",),
-    "micron": ("micron", "microns", "µm", "μm"),
+    "ml": ("ml", "毫升"),
+    "times": ("×", "x", "倍", "times"),
 }
-#: Counted units. "一次" or "一杯" often reads as "once" or "a cup", so a count of 1 is not required
-#: to appear in the source. shortcut: only the counters these documents use; add one when a document needs it.
-COUNTED = ("杯", "次", "份", "艘", "座", "名", "人", "個", "批", "趟", "頁", "章", "公頃")
-_ALIAS = {a: u for u, aliases in UNITS.items() for a in aliases}
-_ALIAS.update({c: c for c in COUNTED})
-_ALIAS["成"] = "%"  # 三成 is 30 %
-_CJK = sorted((a for a in _ALIAS if not a.isascii()), key=len, reverse=True)
-_CJK_ALT = "|".join(re.escape(a) for a in _CJK)
-_LATIN = sorted((a for a in _ALIAS if a.isascii() and a.isalpha()), key=len, reverse=True)
-_LATIN_ALT = "|".join(re.escape(a) for a in _LATIN)
+_ALIAS = {a: k for k, spellings in ALIASES.items() for a in spellings}
+_HAN_ALIASES = sorted((a for a in _ALIAS if not a.isascii()), key=len, reverse=True)
 
-#: Where a numeral is not a count. A numeral right after one of STOP_BEFORE is an ordinal, a weekday or
-#: part of a word (第一, 之一, 統一, 唯一, 週二, 星期三, 同一, 單一, 專一, 不一定). STOP_WORDS start with a numeral.
-STOP_BEFORE = "第之統唯週周期拜同單專不"
-STOP_WORDS = ("一般", "一些", "一定", "一直", "一致", "一起", "十分", "千萬", "萬一", "一樣", "三明治", "一下",
-              "一切", "一旦", "一同", "一再", "一律", "一向", "一點", "一味", "一番", "一邊", "一面", "一來",
-              "一併", "一概", "一貫", "一齊", "一時", "一共", "一生", "一路", "一一")
-#: English words after a number word that are not the thing counted ("one of", "two to three").
-EN_STOP = frozenset("""of to and or the a an in on at by for from with per than more less is are was were be been
-being it its that this these those who which as if not no nor but out up down off over under into onto so too
-very also only just each every either neither both all any some such then there here when where while""".split())
-_EN_ONE_STOP = re.compile(r"\b(?:no|any|every|each|some|the|this|that|which)\s+$", re.I)
+#: Words that contain a numeral but have no number meaning at all. 十分 is "very" unless 十分鐘.
+IDIOMS = re.compile(r"一般|一些|一定|一直|一致|一起|一樣|萬一|統一|唯一|三明治|十分(?!鐘)")
 
 _CN_DIGIT = {"零": 0, "〇": 0, "一": 1, "二": 2, "兩": 2, "两": 2, "三": 3, "四": 4, "五": 5, "六": 6, "七": 7,
              "八": 8, "九": 9}
 _CN_SCALE = {"十": 10, "百": 100, "千": 1000}
-_CN_CHARS = "零〇一二兩两三四五六七八九十百千萬万"
-# A whole Chinese numeral run; what follows it (個, 半, a unit) is checked once, so no backtracking.
-_CN_RUN = re.compile(rf"[{_CN_CHARS}]+")
-_CN_AFTER = re.compile(rf"(個)?(半)?(?=(?:{_CJK_ALT}))")
-_CN_HALF = re.compile(rf"(?<![{_CN_CHARS}\d])半(?:個)?(?=(?:{_CJK_ALT}))")
-_CN_PERCENT = re.compile(rf"百分之\s*([{_CN_CHARS}]+|\d+(?:\.\d+)?)")
-_CN_DATE = re.compile(r"(\d{4})\s*年\s*(\d{1,2})\s*月\s*(\d{1,2})\s*[日號]")
-_ISO_DATE = re.compile(r"(?<![\d.])(\d{4})-(\d{1,2})-(\d{1,2})(?![\d.])")
+_CN_BIG = {"萬": 10_000, "万": 10_000, "億": 100_000_000}
+_CN_CHARS = set(_CN_DIGIT) | set(_CN_SCALE) | set(_CN_BIG)
 
-_EN = {w: n for n, w in enumerate("zero one two three four five six seven eight nine ten eleven twelve thirteen "
-                                  "fourteen fifteen sixteen seventeen eighteen nineteen".split())}
-_EN.update({w: (n + 2) * 10 for n, w in enumerate("twenty thirty forty fifty sixty seventy eighty ninety".split())})
-_EN_WORD = "|".join(sorted(list(_EN) + ["hundred", "thousand"], key=len, reverse=True))
-_EN_RUN = re.compile(rf"\b(?:{_EN_WORD})(?:(?:[\s-]+(?:and[\s-]+)?)(?:{_EN_WORD}))*\b", re.I)
-_EN_HALF = [(re.compile(r"\ban? hour and a half\b", re.I), "1.5 hours"),
-            (re.compile(r"\bhalf an hour\b", re.I), "0.5 hour")]
-
-_NUM = r"\d+(?:,\d{3})+(?:\.\d+)?|\d+(?:\.\d+)?"
-_QTY = re.compile(
-    rf"(?P<cur>\$)?(?P<sign>(?<![0-9A-Za-z.])[-−])?(?P<a>{_NUM})"
-    rf"(?:(?P<ratio>(?:(?::|比)\d+(?:\.\d+)?)+)|\s*[-–—~～至到]\s*(?P<b>{_NUM}))?"
-    rf"(?:\s*-?\s*(?P<unit>{_CJK_ALT}|°\s*[cf]|℃|%|×|(?:{_LATIN_ALT})\b))?",
-    re.I)
-MAX_TEXT = 200_000  # a claim or a segment; anything longer is cut, so no input can make this slow
-_HAN = re.compile(r"[\u4e00-\u9fff]")
-_WORD_TOKEN = re.compile(r"[A-Za-z]+(?:-[A-Za-z]+)*")
+_EN_CARD = {w: n for n, w in enumerate("zero one two three four five six seven eight nine ten eleven twelve "
+                                       "thirteen fourteen fifteen sixteen seventeen eighteen nineteen".split())}
+_EN_CARD.update({w: (n + 2) * 10 for n, w in enumerate("twenty thirty forty fifty sixty seventy eighty ninety".split())})
+_EN_SCALE = {"hundred": 100, "thousand": 1000, "dozen": 12}
+_EN_ORD = {w: n + 1 for n, w in enumerate("first second third fourth fifth sixth seventh eighth ninth tenth eleventh "
+                                          "twelfth".split())}
+_EN_ORD.update({"twentieth": 20, "thirtieth": 30, "hundredth": 100})
+_EN_FRACTION = {"half": 2, "halves": 2, "third": 3, "thirds": 3, "quarter": 4, "quarters": 4, "fourth": 4,
+                "fourths": 4, "fifth": 5, "fifths": 5}
+_WORD = re.compile(r"[A-Za-z]+")
+_DIGITS = re.compile(r"\d+(?:,\d{3})*(?:\.\d+)?")
 
 
-def _cn(run: str) -> int:
-    if not any(ch in run for ch in "十百千萬万"):
+def _value(number: float) -> str:
+    text = f"{number:.4f}".rstrip("0").rstrip(".")
+    return text if text not in ("-0", "") else "0"
+
+
+def _cn(run: str) -> Optional[int]:
+    if len(run) > MAX_RUN:
+        return None
+    if not any(ch in _CN_SCALE or ch in _CN_BIG for ch in run):
         return int("".join(str(_CN_DIGIT[ch]) for ch in run))  # 一九八七 is read digit by digit
     total = section = number = 0
     for ch in run:
@@ -119,62 +91,18 @@ def _cn(run: str) -> int:
         elif ch in _CN_SCALE:
             section += (number or 1) * _CN_SCALE[ch]
             number = 0
-        else:  # 萬
-            total += (section + number) * 10000
+        else:
+            total += (section + number or 1) * _CN_BIG[ch]
             section = number = 0
     return total + section + number
 
 
-def _en(run: str) -> str:
-    words = [w for w in re.split(r"[\s-]+", run.lower()) if w and w != "and"]
-    total = current = 0
-    for word in words:
-        if word in _EN:
-            current += _EN[word]
-        elif word == "hundred":
-            current = (current or 1) * 100
-        else:  # thousand
-            total += (current or 1) * 1000
-            current = 0
-    return str(total + current)
-
-
-def _en_sub(text: str) -> str:
-    def repl(m: re.Match) -> str:
-        if m.group(0).lower() == "one":
-            follows = re.match(rf"\s*-?\s*(?:{_LATIN_ALT})\b", text[m.end():], re.I)
-            return "1" if follows else m.group(0)  # "one hour" counts; "one of", "no one" do not
-        return _en(m.group(0))
-    return _EN_RUN.sub(repl, text)
-
-
-def to_digits(text: str) -> str:
-    """Write the numbers this module accepts as digits; everything else stays."""
-    out = (text or "")[:MAX_TEXT].replace("：", " | ")  # a full-width colon is a label, never a ratio
-    out = unicodedata.normalize("NFKC", out)
-    out = _CN_PERCENT.sub(lambda m: (m.group(1) if m.group(1)[0].isdigit() else str(_cn(m.group(1)))) + "%", out)
-
-    pieces, last = [], 0
-    for m in _CN_RUN.finditer(out):
-        after = _CN_AFTER.match(out, m.end())
-        if after is None or (m.start() and out[m.start() - 1] in STOP_BEFORE):
-            continue  # no unit right after it (一般, 之一, 十分重要, 三明治), or an ordinal (第一次)
-        value = _cn(m.group(0)) + (0.5 if after.group(2) else 0)
-        pieces += [out[last:m.start()], f"{value:g}" if isinstance(value, float) else str(value)]
-        last = after.end()  # 個 and 半 are read; the unit stays
-    out = "".join(pieces) + out[last:]
-    out = re.sub(r"(\d)\s*個\s*半(?=(?:" + _CJK_ALT + "))", lambda m: f"{m.group(1)}.5", out)  # 1個半小時
-    out = _CN_HALF.sub("0.5", out)
-    for pattern, replacement in _EN_HALF:
-        out = pattern.sub(replacement, out)
-    return _en_sub(out)
-
-
-def _value(raw: str) -> str:
-    raw = raw.replace(",", "")
-    if "." in raw:
-        raw = raw.rstrip("0").rstrip(".") or "0"
-    return raw
+def _after_di(text: str, i: int) -> bool:
+    """第 right before position i, with at most three spaces between (第 7 週)."""
+    j = i - 1
+    while j >= 0 and i - j <= 4 and text[j] in " \t":
+        j -= 1
+    return j >= 0 and text[j] == "第"
 
 
 def _singular(word: str) -> str:
@@ -186,85 +114,244 @@ def _singular(word: str) -> str:
     return word
 
 
-def _broad_counts(text: str, digits: str) -> set[tuple[str, str]]:
-    """Counts outside UNITS: Chinese numerals before any Han character, English number words before a noun."""
-    found: set[tuple[str, str]] = set()
-    for m in _CN_RUN.finditer(digits):
-        start, end = m.start(), m.end()
-        if start and digits[start - 1] in STOP_BEFORE:
+def _key_at(text: str, i: int) -> tuple[str, int]:
+    """(key, end) of the unit or word right after position i; ("", i) when none."""
+    j = i
+    spaces = 0
+    while j < len(text) and text[j] in " \t" and spaces < 3:
+        j += 1
+        spaces += 1
+    if j < len(text) and text[j] == "-" and j + 1 < len(text) and text[j + 1].isalpha():
+        j += 1  # 12-hour
+    if j >= len(text):
+        return "", i
+    ch = text[j]
+    if ch in "%×℃":
+        return _ALIAS[ch], j + 1
+    if ch == "°" and j + 1 < len(text) and text[j + 1] in "cCfF":
+        return _ALIAS["°" + text[j + 1].lower()], j + 2
+    if "一" <= ch <= "鿿":
+        for alias in _HAN_ALIASES:
+            if text.startswith(alias, j):
+                return _ALIAS[alias], j + len(alias)
+        if ch in _CN_CHARS or ch == "半":
+            return "", i
+        return ch, j + 1
+    m = _WORD.match(text, j)
+    if m:
+        word = m.group(0).lower()
+        if word in _EN_CARD or word in _EN_SCALE or word in _EN_ORD:
+            return "", i
+        return _ALIAS.get(word, _singular(word)), m.end()
+    return "", i
+
+
+def _number_word(word: str) -> bool:
+    return word in _EN_CARD or word in _EN_SCALE
+
+
+def _english(raw: str, m: re.Match) -> Optional[tuple[str, str, int]]:
+    """(value, key, end) for an English number phrase starting at word m, else None.
+
+    A phrase is "a dozen", one ordinal word (fifth), or cardinal words joined by a space, a hyphen or
+    "and" (twenty-four, one hundred and five). A cardinal joined by a hyphen to a fraction word is a
+    fraction (two-thirds). The key is read after the phrase.
+    """
+    first = m.group(0).lower()
+    if first == "a":
+        nxt = _WORD.match(raw, m.end() + 1) if raw[m.end():m.end() + 1] == " " else None
+        if not (nxt and nxt.group(0).lower() == "dozen"):
+            return None
+        key, key_end = _key_at(raw, nxt.end())
+        return "12", key, max(key_end, nxt.end())
+    if first in _EN_ORD:
+        key, key_end = _key_at(raw, m.end())
+        return _value(_EN_ORD[first]), "ordinal:" + key, max(key_end, m.end())
+    if not _number_word(first):
+        return None
+    words = [m]
+    end = m.end()
+    while end < len(raw) and raw[end] in " -":
+        nxt = _WORD.match(raw, end + 1)
+        if not nxt:
+            break
+        w = nxt.group(0).lower()
+        if raw[end] == "-" and w in _EN_FRACTION:
+            numerator = _cardinal([x.group(0).lower() for x in words])
+            key, key_end = _key_at(raw, nxt.end())
+            return _value(numerator / _EN_FRACTION[w]), key, max(key_end, nxt.end())
+        if _number_word(w):
+            words.append(nxt)
+            end = nxt.end()
             continue
-        if any(digits.startswith(w, start) for w in STOP_WORDS) or m.group(0) in STOP_WORDS:
+        if w == "and" and raw[nxt.end():nxt.end() + 1] == " ":
+            after = _WORD.match(raw, nxt.end() + 1)
+            if after and _number_word(after.group(0).lower()):
+                words.append(after)
+                end = after.end()
+                continue
+        break
+    key, key_end = _key_at(raw, end)
+    return _value(_cardinal([x.group(0).lower() for x in words])), key, max(key_end, end)
+
+
+def _cardinal(words: list[str]) -> int:
+    total = current = 0
+    for w in words:
+        if w in _EN_CARD:
+            current += _EN_CARD[w]
+        elif w == "thousand":
+            total += (current or 1) * 1000
+            current = 0
+        else:  # hundred, dozen
+            current = (current or 1) * _EN_SCALE[w]
+    return total + current
+
+
+def tokens(text: str) -> list[tuple[Optional[str], str]]:
+    """Every number in `text` as (value, key), in reading order. Linear in the length of the text."""
+    raw = unicodedata.normalize("NFKC", (text or "")[:MAX_TEXT])
+    raw = IDIOMS.sub(lambda m: "□" * len(m.group(0)), raw)
+    out: list[tuple[Optional[str], str]] = []
+    i, n = 0, len(raw)
+    while i < n:
+        ch = raw[i]
+        # -- digits --------------------------------------------------------------------
+        if ch.isdigit():
+            run_end = i
+            while run_end < n and raw[run_end].isdigit():
+                run_end += 1
+            if run_end - i > MAX_RUN:
+                out.append((None, ""))
+                i = run_end
+                continue
+            m = _DIGITS.match(raw, i)
+            value = float(m.group(0).replace(",", ""))
+            start, end = i, m.end()
+            if start and raw[start - 1] in "-−" and (start < 2 or not (raw[start - 2].isascii() and raw[start - 2].isalnum())):
+                value = -value
+            ordinal = _after_di(raw, start)
+            suffix = re.match(r"(?:st|nd|rd|th)\b", raw[end:end + 3])
+            if suffix:
+                ordinal, end = True, end + suffix.end()
+            if raw.startswith("分之", end):  # 3分之1
+                m2 = _DIGITS.match(raw, end + 2)
+                if m2 and value:
+                    out.append((_value(float(m2.group(0).replace(",", "")) / value), ""))
+                    i = m2.end()
+                    continue
+            key, end = _key_at(raw, end)
+            if key == "" and start and raw[start - 1] == "$":
+                key = "$"
+            out.append((_value(value), ("ordinal:" + key) if ordinal else key))
+            i = end
             continue
-        nxt = digits[end] if end < len(digits) else ""
-        if nxt and _HAN.match(nxt):
-            found.add((nxt, str(_cn(m.group(0)))))
-    plain = unicodedata.normalize("NFKC", (text or "")[:MAX_TEXT])
-    # One pass over the words (no regex backtracking): a run of number words, then the next word.
-    tokens = list(_WORD_TOKEN.finditer(plain))
-
-    def is_number(tok: str) -> bool:
-        return all(part in _EN or part in ("hundred", "thousand") for part in tok.lower().split("-"))
-
-    i = 0
-    while i < len(tokens):
-        if not is_number(tokens[i].group(0)):
-            i += 1
+        # -- Chinese numerals ----------------------------------------------------------------
+        if ch in _CN_CHARS or (ch == "半" and _key_at(raw, i + 1)[0] in ALIASES):
+            if raw.startswith("百分之", i):
+                j = i + 3
+                run_end = j
+                while run_end < n and raw[run_end] in _CN_CHARS:
+                    run_end += 1
+                m = _DIGITS.match(raw, j)
+                number = float(m.group(0).replace(",", "")) if m else _cn(raw[j:run_end]) if run_end > j else None
+                end = m.end() if m else run_end
+                if end > j:
+                    out.append((None if number is None else _value(number), "%"))
+                    i = end
+                    continue
+            if ch == "半":
+                key, end = _key_at(raw, i + 1)
+                out.append(("0.5", key))
+                i = end
+                continue
+            run_end = i
+            while run_end < n and raw[run_end] in _CN_CHARS:
+                run_end += 1
+            number = _cn(raw[i:run_end])
+            end = run_end
+            if raw.startswith("分之", end):  # 三分之二
+                j = end + 2
+                k = j
+                while k < n and raw[k] in _CN_CHARS:
+                    k += 1
+                top = _cn(raw[j:k]) if k > j else None
+                out.append((None if number in (None, 0) or top is None else _value(top / number), ""))
+                i = k
+                continue
+            if number is not None and raw.startswith("個半", end):
+                number, end = number + 0.5, end + 2
+            elif number is not None and raw.startswith("半", end) and _key_at(raw, end + 1)[0] in ALIASES:
+                number, end = number + 0.5, end + 1
+            elif raw.startswith("個", end) and _key_at(raw, end + 1)[0] in ALIASES:
+                end += 1  # 兩個小時 is 兩小時
+            if raw.startswith("成", end):
+                out.append((None if number is None else _value(number * 10), "%"))
+                i = end + 1
+                continue
+            key, end = _key_at(raw, end)
+            ordinal = _after_di(raw, i)
+            out.append((None if number is None else _value(number), ("ordinal:" + key) if ordinal else key))
+            i = max(end, run_end)
             continue
-        j = i + 1
-        while j < len(tokens) and (is_number(tokens[j].group(0)) or (
-                tokens[j].group(0).lower() == "and" and j + 1 < len(tokens) and is_number(tokens[j + 1].group(0)))):
-            j += 1
-        run = plain[tokens[i].start():tokens[j - 1].end()]
-        if j < len(tokens) and not plain[tokens[j - 1].end():tokens[j].start()].strip():
-            noun = tokens[j].group(0).lower()
-            one_stop = run.lower() == "one" and _EN_ONE_STOP.search(plain[:tokens[i].start()])
-            if noun not in EN_STOP and noun not in _ALIAS and not one_stop:
-                found.add((_singular(noun), _en(run)))  # no one, any one, the one: not a count
-        i = j
-    return found
-
-
-def quantities(text: str, *, broad: bool = True) -> set[tuple[str, str]]:
-    """(unit, value) pairs. broad=True also reads counts outside UNITS (see the module docstring)."""
-    found: set[tuple[str, str]] = set()
-    digits = to_digits(text)
-    broad_found = _broad_counts(text, digits) if broad else set()
-
-    def date(m: re.Match) -> str:
-        found.add(("date", f"{int(m.group(1)):04d}-{int(m.group(2)):02d}-{int(m.group(3)):02d}"))
-        return " "
-
-    digits = _ISO_DATE.sub(date, _CN_DATE.sub(date, digits))
-    for m in _QTY.finditer(digits):
-        sign = "-" if m.group("sign") else ""
-        if m.group("ratio"):
-            found.add(("ratio", _value(m.group("a")) + m.group("ratio").replace("比", ":")))
+        # -- English words --------------------------------------------------------------------
+        if ch.isascii() and ch.isalpha() and (i == 0 or not (raw[i - 1].isascii() and raw[i - 1].isalpha())):
+            m = _WORD.match(raw, i)
+            token = _english(raw, m)
+            if token is None:
+                i = m.end()
+                continue
+            value, key, i = token
+            out.append((value, key))
             continue
-        value = sign + _value(m.group("a")) + (f"-{_value(m.group('b'))}" if m.group("b") else "")
-        unit = _ALIAS.get(re.sub(r"\s+", "", (m.group("unit") or "").lower()), "")
-        if unit == "%" and m.group("unit") == "成":
-            value = f"{float(value) * 10:g}" if "-" not in value[1:] else value
-        if not unit and m.group("cur"):
-            unit = "$"
-        if not unit and broad and not m.group("b"):
-            nxt = digits[m.end()] if m.end() < len(digits) else ""
-            before = digits[m.start() - 1] if m.start() else ""
-            if nxt and _HAN.match(nxt) and not (before and before in STOP_BEFORE):
-                unit = nxt  # 3張 is the same count as 三張
-        found.add((unit, value))
-    # A word count replaces the bare number it was also read as (three pages is a count of pages).
-    for key, value in broad_found:
-        found.discard(("", value))
-        found.add((key, value))
-    return found
+        i += 1
+    return out
+
+
+# -- the two uses ------------------------------------------------------------------------------------
+
+
+def values(text: str) -> Optional[Counter]:
+    """The multiset of number values; None when a number could not be read (it blocks every merge)."""
+    found = tokens(text)
+    if any(v is None for v, _k in found):
+        return None
+    return Counter(v for v, _k in found)
+
+
+def values_equal(a: str, b: str) -> bool:
+    """Two texts may merge only when they hold the same numbers, keys ignored. Any difference blocks it."""
+    va, vb = values(a), values(b)
+    return va is not None and vb is not None and va == vb
+
+
+def missing(claim: str, *quotes: str) -> list[str]:
+    """Claim numbers the quote does not hold with the same value and the same key. Empty means supported.
+
+    A bare number (key "") matches only a bare number. There is no exception for a count of 1 and no
+    match of a unit against a bare number. A value None never matches.
+    """
+    held = {(v, k) for q in quotes for v, k in tokens(q) if v is not None}
+    out = []
+    for value, key in tokens(claim):
+        if value is None or (value, key) not in held:
+            out.append(f"{value} {key}".strip() if value is not None else "unreadable number")
+    return out
+
+
+# -- views used by older callers and tests --------------------------------------------------------------
+
+
+def quantities(text: str) -> set[tuple[str, Optional[str]]]:
+    """{(key, value)}."""
+    return {(k, v) for v, k in tokens(text)}
 
 
 def grouped(text: str, *, bare: bool = False) -> dict[str, set[str]]:
-    """Values per unit. A bare number (unit "") is included only when asked."""
     out: dict[str, set[str]] = {}
-    for unit, value in quantities(text):
-        if unit or bare:
-            out.setdefault(unit, set()).add(value)
+    for value, key in tokens(text):
+        if value is not None and (key or bare):
+            out.setdefault(key, set()).add(value)
     return out
 
 
@@ -272,38 +359,6 @@ def by_unit(text: str) -> dict[str, set[str]]:
     return grouped(text)
 
 
-def agree(qa: dict[str, set[str]], qb: dict[str, set[str]]) -> bool:
-    """No unit carries different values in the two groups."""
-    return all(qa[u] == qb[u] for u in qa.keys() & qb.keys())
-
-
 def numbers_agree(a: str, b: str) -> bool:
-    """No unit carries different numbers in the two texts (12 hours and twenty-four hours disagree)."""
-    return agree(by_unit(a), by_unit(b))
-
-
-def missing(item: str, *held_texts: str) -> list[str]:
-    """Quantities of `item` that none of `held_texts` holds. It fails toward INSUFFICIENT.
-
-    - A bare number must be a bare number there; it never matches a number under any unit.
-    - A measured unit (UNITS) may match a bare number there ("Week 1" and "1 週").
-    - A count (COUNTED or a broad key) must be the same count. A count of 1 (一次, one meeting) is not
-      required only when the source has no other value for that key: 每週澆水一次 against 三次 fails.
-    """
-    held: set[tuple[str, str]] = set()
-    for text in held_texts:
-        held |= quantities(text)
-    by_key: dict[str, set[str]] = {}
-    for unit, value in held:
-        by_key.setdefault(unit, set()).add(value)
-    measured = set(UNITS)
-    out = []
-    for unit, value in sorted(quantities(item)):
-        if (unit, value) in held:
-            continue
-        if unit and unit in measured and ("", value) in held:
-            continue
-        if unit and unit not in measured and value == "1" and not by_key.get(unit):
-            continue
-        out.append(f"{value} {unit}".strip())
-    return out
+    """The merge rule: the same multiset of numbers."""
+    return values_equal(a, b)

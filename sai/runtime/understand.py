@@ -174,10 +174,8 @@ def _json(text: str) -> Optional[dict[str, Any]]:
 
 def _cite(item_text: str, segment_id: Any, quote: Any, by_id: dict[str, Any]) -> dict[str, Any]:
     """The citation of one item: the quote must be in the named segment (else in another one of
-    this document), and every number in the item must be in the quote or in that segment. Never drops the item.
-
-    The segment, not only the quote, holds the numbers: a quote that leaves out the year of its own
-    log line still points at the line that has it. An essence check is stricter (quote only)."""
+    this document), and every number in the item must be in the quote with the same unit
+    (understand_numbers.missing). Never drops the item; a failing one is INSUFFICIENT."""
     from sai.cognition.grounding import segment_id_for_quote
 
     q = str(quote or "").strip()[:400]
@@ -189,9 +187,9 @@ def _cite(item_text: str, segment_id: Any, quote: Any, by_id: dict[str, Any]) ->
     elif found is None:
         reason = "the quote is not in this document"
     else:
-        # Whole numbers with their unit, in any notation (十二, twelve, 12 h): never a digit substring.
-        absent = numbers.missing(item_text, q, str(_field(by_id[found], "text") or ""))
-        reason = f"figures not in the quote or its segment: {', '.join(absent[:5])}" if absent else None
+        # Round 7: the quote only. Every number of the item must be in the quote with the same unit.
+        absent = numbers.missing(item_text, q)
+        reason = f"figures not in the quote: {', '.join(absent[:5])}" if absent else None
     sid = found or (wanted if wanted in by_id else None)
     seg = by_id.get(sid) if sid else None
     page = _field(seg, "page") if seg is not None else None
@@ -305,28 +303,18 @@ def answer_ok(phase: str, text: Any) -> bool:
 
 
 def _numbers_agree(a: str, b: str) -> bool:
-    """No unit carries different numbers in the two texts (12 hours and twenty-four hours disagree)."""
-    return numbers.numbers_agree(a, b)
-
-
-def _concept_numbers(concept: dict[str, Any]) -> dict[str, set[str]]:
-    """Every number of a concept and of each definition absorbed into it, per unit; a bare number counts."""
-    out: dict[str, set[str]] = {}
-    texts = [concept.get("definition") or ""] + [m.get("definition") or "" for m in concept.get("merged") or []
-                                                 if isinstance(m, dict)]
-    for text in texts:
-        for unit, values in numbers.grouped(text, bare=True).items():
-            out.setdefault(unit, set()).update(values)
-    return out
+    """The merge rule: the same multiset of numbers (keys ignored). Any differing number blocks a merge."""
+    return numbers.values_equal(a, b)
 
 
 def _concepts_fit(keep: dict[str, Any], other: dict[str, Any]) -> bool:
-    """other may join keep's group: no unit carries a number that the group does not already carry for it.
+    """other may join keep's group only when its definition holds the same numbers as every member's.
 
-    The group is every member so far, so "the house starter" + "every 12 hours" + "every 24 hours" stays two.
+    Every member of a group holds the same numbers, so checking each one keeps the rule transitive.
     """
-    group, new = _concept_numbers(keep), _concept_numbers(other)
-    return all(group[u] == new[u] for u in group.keys() & new.keys())
+    texts = [keep.get("definition") or ""] + [m.get("definition") or "" for m in keep.get("merged") or []
+                                              if isinstance(m, dict) and "definition" in m]
+    return all(numbers.values_equal(t, other.get("definition") or "") for t in texts)
 
 
 def _norm_name(name: str) -> str:
@@ -388,7 +376,7 @@ def apply_consolidation(text: str, concepts: list[dict[str, Any]], claims: list[
             # A member that conflicts with the group so far is skipped and stays its own item.
             if other != ids[0] and kind(other) == kind(ids[0]) and (
                     _concepts_fit(items[ids[0]], items[other]) if kind(other) == "concept"
-                    else numbers.quantities(items[other]["text"]) == numbers.quantities(items[ids[0]]["text"])):
+                    else numbers.values_equal(items[other]["text"], items[ids[0]]["text"])):
                 _absorb(items[ids[0]], items[other])
                 alias[other] = ids[0]
     contradictions: list[dict[str, Any]] = []
@@ -684,13 +672,13 @@ def _extract(library: Any, router: Any, source_id: str, *, provider: Optional[st
         cite = c["citations"][0]
         # Every definition with a number becomes a claim, with the concept's own label: an unsupported
         # number is shown as INSUFFICIENT, never dropped.
-        if numbers.quantities(c["definition"]) and cite.get("quote") not in quoted:
+        if numbers.tokens(c["definition"]) and cite.get("quote") not in quoted:
             claims.append({"id": f"{c['id']}.c", "text": c["definition"], "citations": [dict(cite)], "label": c["label"],
                            "modality": "asserted", "conditions": [], "ambiguous": None,
                            "flags": [f for f, hit in (("hedged", _HEDGE.search(c["definition"] + " " + (cite.get("quote") or ""))),
                                                       ("conditional", _CONDITION.search(cite.get("quote") or ""))) if hit],
                            "because": [], "contradicted_by": [], "merged": [], "from_concept": c["id"]})
-    # Same concept name in two parts is one concept, unless one unit carries different numbers.
+    # Same concept name in two parts is one concept, only when their definitions hold the same numbers.
     merged_concepts: list[dict[str, Any]] = []
     for c in concepts:
         keep = next((m for m in merged_concepts if _norm_name(m["name"]) == _norm_name(c["name"])
