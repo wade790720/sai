@@ -1308,7 +1308,7 @@
     "task": "DOMAIN-REFLEX-001 Jev shadow placement + plain Domain names (ADR-074)",
     "status": "IMPLEMENTED + ENGINEERING VERIFIED; merged to main (PR #21, 6d25c6b); both switches OFF by default; ACCEPTANCE; LIVE ACCEPTANCE PENDING 2026-10-25: 影子模式需要 TYPESAFE_API_KEY 才有真實比對；沒有金鑰時只有測試覆蓋。",
     "tests": "tests/test_domain_reflex.py 12 passed; full pytest 2904 passed / 1 skipped (pre-rebase head; post-rebase targeted 37 passed)",
-    "open": "Domain screen does not show suggestions or display_name; no shadow data collected yet"
+    "open": "No shadow data collected yet. 2026-10-29: the acceptance FAIL (Domain screen ignored display_name and name-suggestions) is fixed on branch fix/domain-plain-names-ui, not merged: the V4 knowledge view shows display_name, the pencil sets it, and \"Ask Sai for plain names\" lists names to pick (hidden while reflex.domain_names is off)."
   },
   "v4_wave1": {
     "task": "V4 wave 1 home fixes: HOME-CHAT-STAY, HOME-MAP-FIT, ACTIVITY-REAL-EVENTS, DAILY-DRAFT-CLARITY; Owner feedback fixes HOME-VIEW-STRIP, HOME-ANSWER-RIGHT, HOME-COMPOSER-MULTILINE, HOME-ROOT-CLIP",

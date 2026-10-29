@@ -89,7 +89,14 @@
     "core": "The center of your Knowledge. Each domain around it is one area you keep coming back to.",
     "shown": "On the map",
     "renameFailed": "Could not rename it. Check that Sai is running, then try again.",
-    "mergeFailed": "Could not merge them. Check that Sai is running, then try again."
+    "mergeFailed": "Could not merge them. Check that Sai is running, then try again.",
+    "formalName": "Original name: {{name}}",
+    "suggestNames": "Ask Sai for plain names",
+    "suggesting": "Sai is thinking of names…",
+    "pickName": "Click a name to use it. Or use the pencil to type your own.",
+    "noNames": "Sai had no names this time. Use the pencil to type your own.",
+    "namesFailed": "No names came back and nothing changed. Check that Sai is running, then try again.",
+    "namesOff": "To get plain names from Sai, turn on “Plain names for Domains” in Settings. Or use the pencil to type your own."
   },
   "actions": {
     "open": "Open",

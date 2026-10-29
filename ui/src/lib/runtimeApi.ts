@@ -1028,6 +1028,8 @@ export type SelfItemView = {
 export type DomainCandidateView = {
   id: string
   label: string
+  /** ADR-074: the plain name the person set; label stays the stable key. */
+  display_name?: string | null
   lifecycle: string
   observation_count: number
   explicit_user_named: boolean
@@ -1180,6 +1182,24 @@ export async function runtimeRenameDomain(id: string, label: string): Promise<Do
     { method: 'PATCH', body: JSON.stringify({ rename: label }) },
   )
   return data.domain
+}
+
+/** ADR-074: set (or clear with null) the plain name the person picked. At most 40 characters. */
+export async function runtimeSetDomainDisplayName(id: string, name: string | null): Promise<DomainCandidateView> {
+  const data = await fetchJson<{ ok: boolean; domain: DomainCandidateView }>(
+    `/v1/world/domains/${encodeURIComponent(id)}`,
+    { method: 'PATCH', body: JSON.stringify({ display_name: name }) },
+  )
+  return data.domain
+}
+
+/** ADR-074: three plain names from the model. Saves nothing; 403 while Settings reflex.domain_names is off. */
+export async function runtimeSuggestDomainNames(id: string): Promise<string[]> {
+  const data = await fetchJson<{ ok: boolean; names: string[] }>(
+    `/v1/world/domains/${encodeURIComponent(id)}/name-suggestions`,
+    { method: 'POST', body: '{}' },
+  )
+  return Array.isArray(data.names) ? data.names : []
 }
 
 export async function runtimeAttachPlacement(
