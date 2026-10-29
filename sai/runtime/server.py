@@ -1001,7 +1001,7 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
                                  "result": understand.saved(library, source_id)})
                 return
             result = understand.respond(library, reorg.router, route, source_id, data or {})
-            status = {"consent_required": 400, "consent_mismatch": 409}.get(str(result.get("error")), 200)
+            status = {"consent_required": 400, "consent_mismatch": 409, "already_running": 409}.get(str(result.get("error")), 200)
             self._json(status, result)
             return
         if method == "GET" and rest.endswith("/original"):

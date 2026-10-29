@@ -175,9 +175,13 @@ def _framed(cite: dict[str, Any], by_id: dict[str, Any]) -> bool:
 
 
 def parse_window(text: str, window: dict[str, Any], by_id: dict[str, Any]) -> Optional[dict[str, list[dict[str, Any]]]]:
-    """Concepts and claims of one window answer, each cited and labelled. None when it is not JSON."""
+    """Concepts and claims of one window answer, each cited and labelled.
+
+    None when it is not JSON or any field has the wrong type (a cut-off or malformed answer): the part
+    then counts as failed and a rerun asks it again.
+    """
     data = _json(text)
-    if data is None:
+    if data is None or not _map_shape_ok(data):
         return None
     prefix = f"w{window['index']}"
     concepts: list[dict[str, Any]] = []
@@ -221,6 +225,56 @@ def parse_window(text: str, window: dict[str, Any], by_id: dict[str, Any]) -> Op
     return {"concepts": concepts, "claims": claims}
 
 
+_SCALAR = (str, int, float, type(None))
+
+
+def _rows_ok(rows: Any, fields: dict[str, tuple]) -> bool:
+    """rows is a list of objects whose named fields, when present, have one of the allowed types."""
+    if rows is None:
+        return True
+    if not isinstance(rows, list):
+        return False
+    return all(isinstance(r, dict) and all(k not in r or isinstance(r[k], t) for k, t in fields.items())
+               for r in rows)
+
+
+def _map_shape_ok(data: dict[str, Any]) -> bool:
+    concepts = {"name": _SCALAR, "definition": _SCALAR, "segment_id": _SCALAR, "quote": _SCALAR}
+    claims = {"id": _SCALAR, "text": _SCALAR, "segment_id": _SCALAR, "quote": _SCALAR, "modality": _SCALAR,
+              "ambiguous": _SCALAR, "conditions": (list,), "because": (list,)}
+    return _rows_ok(data.get("concepts"), concepts) and _rows_ok(data.get("claims"), claims)
+
+
+def _consolidate_shape_ok(data: dict[str, Any]) -> bool:
+    same = data.get("same")
+    same_ok = same is None or (isinstance(same, list) and all(isinstance(g, list) for g in same))
+    return same_ok and _rows_ok(data.get("contradictions"), {"ids": (list,)}) \
+        and _rows_ok(data.get("because"), {"claim": _SCALAR, "reasons": (list,)})
+
+
+def _pairs_shape_ok(data: dict[str, Any]) -> bool:
+    return isinstance(data.get("pairs"), list) and \
+        _rows_ok(data.get("pairs"), {"pair": _SCALAR, "relation": _SCALAR, "reason": _SCALAR})
+
+
+def answer_ok(phase: str, text: Any) -> bool:
+    """Whether an answer is worth keeping for a rerun: JSON of the shape this phase expects."""
+    data = _json(str(text or ""))
+    if data is None:
+        return False
+    if phase.startswith("map:"):
+        return _map_shape_ok(data)
+    if phase == "consolidate":
+        return _consolidate_shape_ok(data)
+    return _pairs_shape_ok(data)
+
+
+def _numbers_agree(a: str, b: str) -> bool:
+    """No unit carries different numbers in the two texts (12 hours and 24 hours disagree)."""
+    qa, qb = _quantities(a), _quantities(b)
+    return all(qa[u] == qb[u] for u in qa.keys() & qb.keys())
+
+
 def _norm_name(name: str) -> str:
     from sai.cognition.grounding import normalize
 
@@ -250,6 +304,8 @@ def apply_consolidation(text: str, concepts: list[dict[str, Any]], claims: list[
     from sai.cognition.grounding import figures
 
     data = _json(text)
+    if data is not None and not _consolidate_shape_ok(data):
+        data = None  # a malformed answer changes nothing
     items = {c["id"]: c for c in concepts + claims}
     alias: dict[str, str] = {}
 
@@ -266,8 +322,9 @@ def apply_consolidation(text: str, concepts: list[dict[str, Any]], claims: list[
         ids = list(dict.fromkeys(ids))
         for other in ids[1:]:
             # Two claims with different numbers are never one claim: merging them would hide a disagreement.
-            if other != ids[0] and kind(other) == kind(ids[0]) and \
-                    (kind(other) == "concept" or figures(items[other]["text"]) == figures(items[ids[0]]["text"])):
+            if other != ids[0] and kind(other) == kind(ids[0]) and (
+                    _numbers_agree(items[other]["definition"], items[ids[0]]["definition"]) if kind(other) == "concept"
+                    else figures(items[other]["text"]) == figures(items[ids[0]]["text"])):
                 _absorb(items[ids[0]], items[other])
                 alias[other] = ids[0]
     contradictions: list[dict[str, Any]] = []
@@ -282,7 +339,7 @@ def apply_consolidation(text: str, concepts: list[dict[str, Any]], claims: list[
                 x["contradicted_by"].append(y["id"])
             if "contradicted" not in x["flags"]:
                 x["flags"].append("contradicted")
-        contradictions.append({"ids": ids, "about": " ".join(str(row.get("about") or "").split())[:200]})
+        contradictions.append({"ids": ids, "via": "consolidate"})  # ids only: no model-written text is kept
     for row in (data or {}).get("because") or []:
         if not isinstance(row, dict) or str(row.get("claim")) not in items:
             continue
@@ -382,6 +439,8 @@ def apply_pairs(text: str, pairs: list[dict[str, Any]], claims: list[dict[str, A
                 contradictions: list[dict[str, Any]]) -> int:
     """Apply the labels. Only known pair ids count; no text from the answer is kept. Returns how many applied."""
     data = _json(text) or {}
+    if not _pairs_shape_ok(data):
+        return 0
     by_pair = {p["id"]: p for p in pairs}
     by_id = {c["id"]: c for c in claims}
     applied = 0
@@ -460,9 +519,31 @@ def _call(router: Any, system: str, prompt: str, max_tokens: int, provider: Opti
     return response, round((time.perf_counter() - start) * 1000, 1)
 
 
+_RUNNING: set[tuple[str, str]] = set()
+_RUNNING_LOCK = threading.Lock()
+
+
 def extract(library: Any, router: Any, source_id: str, *, provider: Optional[str] = None,
             model: Optional[str] = None, force: bool = False) -> dict[str, Any]:
-    """Run (or resume) the pipeline on one source and save the result. Never raises for a model problem."""
+    """Run (or resume) the pipeline on one source and save the result. Never raises for a model problem.
+
+    One run per source at a time in this process: a second request while one runs would pay twice,
+    so it gets already_running. shortcut: in-process only; a second runtime on the same root is not seen.
+    """
+    guard = (str(store_file(library)), source_id)
+    with _RUNNING_LOCK:
+        if guard in _RUNNING:
+            return {"ok": False, "error": "already_running", "source_id": source_id}
+        _RUNNING.add(guard)
+    try:
+        return _extract(library, router, source_id, provider=provider, model=model, force=force)
+    finally:
+        with _RUNNING_LOCK:
+            _RUNNING.discard(guard)
+
+
+def _extract(library: Any, router: Any, source_id: str, *, provider: Optional[str], model: Optional[str],
+             force: bool) -> dict[str, Any]:
     page = library.page(source_id)
     if page is None:
         return {"ok": False, "error": "not_found"}
@@ -476,7 +557,7 @@ def extract(library: Any, router: Any, source_id: str, *, provider: Optional[str
            "provider": provider, "model": model}
     cached = {} if force else {
         (r.get("phase"), r.get("hash")): r for r in _rows(library)
-        if r.get("type") == "answer" and all(r.get(k) == v for k, v in key.items())
+        if r.get("type") == "answer" and not r.get("bad") and all(r.get(k) == v for k, v in key.items())
     }
     calls: list[dict[str, Any]] = []
     concepts: list[dict[str, Any]] = []
@@ -485,7 +566,7 @@ def extract(library: Any, router: Any, source_id: str, *, provider: Optional[str
 
     def ask(phase: str, digest: str, system: str, prompt: str, budget: int) -> Optional[str]:
         hit = cached.get((phase, digest))
-        if hit is not None:
+        if hit is not None and answer_ok(phase, hit.get("text")):
             calls.append({"phase": phase, "cached": True, **{k: hit.get(k) for k in ("usage", "latency_ms", "answered_model")}})
             return hit["text"]
         try:
@@ -502,9 +583,14 @@ def extract(library: Any, router: Any, source_id: str, *, provider: Optional[str
                "usage": getattr(response, "usage", None), "latency_ms": getattr(response, "latency_ms", None) or ms,
                "answered_model": getattr(response, "model", None), "truncated": bool(getattr(response, "truncated", False)),
                "thinking_off": thinking_off(provider, model), "at": _now()}
+        # A cut-off or malformed answer is kept for the record but marked bad, so a rerun asks again.
+        good = answer_ok(phase, text)
+        if not good:
+            row["bad"] = True
         _append(library, row)  # stored before the next call: a crash loses at most this one answer
-        calls.append({"phase": phase, "cached": False, **{k: row[k] for k in ("usage", "latency_ms", "answered_model", "truncated")}})
-        return text
+        calls.append({"phase": phase, "cached": False, **{k: row[k] for k in ("usage", "latency_ms", "answered_model", "truncated")},
+                      **({} if good else {"error": "bad_answer"})})
+        return text if good else None
 
     for part in parts:
         text = ask(f"map:{part['index']}", part["hash"], MAP_SYSTEM,
@@ -517,23 +603,13 @@ def extract(library: Any, router: Any, source_id: str, *, provider: Optional[str
         concepts += parsed["concepts"]
         claims += parsed["claims"]
 
-    # Same concept name in two parts is one concept, before the model is asked anything.
-    first: dict[str, dict[str, Any]] = {}
-    merged_concepts = []
-    for c in concepts:
-        k = _norm_name(c["name"])
-        if k in first:
-            _absorb(first[k], c)
-        else:
-            first[k] = c
-            merged_concepts.append(c)
-    concepts = merged_concepts
     # Measured on Qwen: a model often puts a chapter's facts only into concept definitions. A definition
-    # with a number is a claim too, so the consolidate step can see it (for example 18 hours vs 12 hours).
+    # with a number is a claim too, so the later steps can see it (for example 18 hours vs 12 hours).
+    # This runs before any concept merge, so a merge can never hide a definition's number.
+    from sai.cognition.grounding import figures
+
     quoted = {c["citations"][0].get("quote") for c in claims}
     for c in concepts:
-        from sai.cognition.grounding import figures
-
         cite = c["citations"][0]
         if c["label"] == SUPPORTED and figures(c["definition"]) and cite.get("quote") not in quoted:
             claims.append({"id": f"{c['id']}.c", "text": c["definition"], "citations": [dict(cite)], "label": SUPPORTED,
@@ -541,6 +617,16 @@ def extract(library: Any, router: Any, source_id: str, *, provider: Optional[str
                            "flags": [f for f, hit in (("hedged", _HEDGE.search(c["definition"] + " " + (cite.get("quote") or ""))),
                                                       ("conditional", _CONDITION.search(cite.get("quote") or ""))) if hit],
                            "because": [], "contradicted_by": [], "merged": [], "from_concept": c["id"]})
+    # Same concept name in two parts is one concept, unless one unit carries different numbers.
+    merged_concepts: list[dict[str, Any]] = []
+    for c in concepts:
+        keep = next((m for m in merged_concepts if _norm_name(m["name"]) == _norm_name(c["name"])
+                     and _numbers_agree(m["definition"], c["definition"])), None)
+        if keep is not None:
+            _absorb(keep, c)
+        else:
+            merged_concepts.append(c)
+    concepts = merged_concepts
 
     contradictions: list[dict[str, Any]] = []
     consolidated = False
@@ -607,7 +693,8 @@ def preview(library: Any, route: tuple[Optional[str], Optional[str]], source_id:
     provider, model = route
     return {"ok": provider is not None and bool(parts), "error": None if provider else "no_model",
             "purpose": PURPOSE, "provider": provider, "model": model, "source_id": source_id,
-            "windows": len(parts), "chars": sum(len(p["text"]) for p in parts), "calls": len(parts) + 1,
+            "windows": len(parts), "chars": sum(len(p["text"]) for p in parts),
+            "calls": len(parts) + 2,  # at most: every part, consolidate, pairs
             "scope": scope(source_id, page.get("content_hash"))}
 
 

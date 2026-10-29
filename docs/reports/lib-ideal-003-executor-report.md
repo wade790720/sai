@@ -32,6 +32,28 @@
 
 Library Jobs 一個工作只有一次模型呼叫（`provider_call` 只有一筆），授權預算和「送出後沒有回答就不重送」都綁在這一次呼叫上。長文件要 N+1 次呼叫。要套用，得把 job 改成多次呼叫，並重寫 grant 的用量和 recovery 規則，這是另一個設計決定。這張票先用自己的逐次存檔達成可重跑。POST 是同步的：不能中途取消，也沒有呼叫或 token 預算上限。多次呼叫的 Library Job 是 LIB-IDEAL-007（AUTO+JOBS-002），這兩項都等它。
 
+## 第三輪：獨立驗證 FAIL 後的修正
+
+獨立驗證員對 `5b154b1` 判 FAIL。驗證員的測試在 scratch（`adv/test_adv_understand.py`），沒有改；同樣的檢查寫進 `tests/knowledge/test_understand_round3.py`。全部用 mock，沒有呼叫真模型。
+
+阻擋項：
+
+1. **概念合併藏起不同的數字**：以前同名概念先合併，有數字的定義後來才變成主張，所以「每 12 小時餵一次」和「每 24 小時」只剩 12 小時。現在：
+   - 有數字的定義先變成主張，之後才合併概念；
+   - 同名概念只在每個單位的數字都一樣時才合併；彙整的 `same` 合併概念也用同一個規則；
+   - 12 小時與 24 小時兩個主張都會送到配對步驟。
+2. **被截斷的回答不會再問**：以前回答在解析前就存成可重用。現在每個回答都要先通過形狀檢查（JSON，而且每個欄位的型別正確），才會被重用；不通過的回答仍存下，但標 `bad: true`，那一次呼叫記成 `bad_answer`，重跑會再問。彙整和配對的回答也一樣。
+
+應修項：
+
+3. **型別錯的回答會丟例外**：每個欄位都檢查型別（`concepts`、`claims`、`conditions`、`because`、`same`、`contradictions`、`pairs`）。逐格回答型別錯，那一格算失敗；彙整或配對的回答型別錯，什麼都不改。`extract()` 不會因為模型回答而丟例外。
+4. **彙整保留模型文字**：`contradictions[].about` 拿掉了，只留 `{ids, via}`，和配對步驟一樣。
+5. **預覽的呼叫數**：改成一次執行最多會送的數量：窗格數加彙整加配對。
+6. **`extra_body` 可以加任意欄位**：改成白名單，目前只有 `enable_thinking`；`stream`、`tools`、`n`、`max_tokens` 等其他欄位一律丟掉。
+7. **同一份來源送兩次 POST 會跑兩次、付兩次錢**：同一個 process 裡，同一份來源同時只跑一次；第二個請求回 409 `already_running`，什麼都不送。這只擋同一個 process，另一個 runtime 開在同一個根目錄時擋不到。
+
+第 8 點（引文在另一段找到時改指那一段；沒有引文是 INFERRED）原本就寫在文件裡，依指示不改。
+
 ## 改了哪些檔案
 
 - `sai/runtime/understand.py`（新）：窗格、三個 prompt、本地檢查、彙整套用、跨窗格配對、關閉推理、存檔、預覽、consent。
@@ -115,6 +137,9 @@ LIB-IDEAL-001 的分支 `claude/lib-ideal-001-2b944d` 還沒有在 `origin/main`
   - 第二輪：配對只跨窗格、沒有共同主題不配、同單位不同數字排第一；
   - 第二輪：推理系列送出 `enable_thinking: false`，`qwen-max` 和 Groq 不送；`extra_body` 不會蓋掉 `model`。
 - `python -m pytest -q`（第二輪最後的程式）：`3428 passed, 1 skipped in 968.06s (0:16:08)`。
+- 第三輪：`tests/knowledge/test_understand_round3.py` 18 個測試，加上前兩輪的 13 個：`31 passed`。驗證員的 `adv/test_adv_understand.py` 在第三輪的程式上：`9 passed`。
+- `python -m pytest -q`（第三輪最後的程式）：`3446 passed, 1 skipped in 924.11s (0:15:24)`。
+- 第三輪的 UI 檢查（同一個 wrapper config，cacheDir 在 scratch）：vitest `Test Files  39 passed (39)`、`Tests  229 passed (229)`；`tsc` app 與 node 都是 exit 0；`vite build` `✓ built in 816ms`。
 - `ui/node_modules` 是協調者加的 junction，沒有刪、沒有改名，也沒有安裝東西進去。vite 和 vitest 透過 scratch 裡的 wrapper config 跑，cacheDir 和 outDir 都在 scratch：
   - `npx vitest run --dir src`：`Test Files  39 passed (39)`、`Tests  229 passed (229)`
   - `tsc -p tsconfig.app.json --noEmit` 和 `tsc -p tsconfig.node.json --noEmit`（buildinfo 放在 scratch）：都是 exit 0

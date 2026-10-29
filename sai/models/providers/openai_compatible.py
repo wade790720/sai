@@ -17,6 +17,10 @@ from sai.models.schema import Capability, ModelResponse, ProviderErrorCode, is_t
 from sai.models.secrets import redact
 
 
+#: Request fields a caller may add through ModelRequest.metadata.extra_body.
+EXTRA_BODY_ALLOWED = frozenset({"enable_thinking"})
+
+
 class OpenAICompatibleProvider(ModelProvider):
     # Chat Completions content parts (image_url data URIs). Whether a given
     # MODEL can see them is declared per model (config vision_models), never
@@ -107,9 +111,11 @@ class OpenAICompatibleProvider(ModelProvider):
         max_tokens = kwargs.get("max_tokens")
         if max_tokens is not None:
             payload["max_tokens"] = int(max_tokens)
-        # LIB-IDEAL-003: provider options such as DashScope enable_thinking. Never overrides a core field.
+        # LIB-IDEAL-003: an allowlist of provider options (DashScope enable_thinking). Any other key,
+        # for example stream, tools, n or max_tokens, is dropped: it would change the call's contract.
         for key, value in (kwargs.get("extra_body") or {}).items():
-            payload.setdefault(str(key), value)
+            if key in EXTRA_BODY_ALLOWED and key not in payload:
+                payload[key] = value
 
         # Injectable transport so the payload contract is testable offline.
         client_factory = kwargs.get("http_client_factory") or httpx.Client

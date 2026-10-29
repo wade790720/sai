@@ -303,7 +303,7 @@ def test_route_needs_a_matching_consent(tmp_path: Path):
     route = ("groq", "openai/gpt-oss-120b")
     assert understand.respond(library, router, route, sid, {})["error"] == "consent_required"
     shown = understand.preview(library, route, sid)
-    assert shown["calls"] == shown["windows"] + 1
+    assert shown["calls"] == shown["windows"] + 2  # at most: parts, consolidate, pairs
     wrong = {"purpose": understand.PURPOSE, "provider": "qwen", "scope": shown["scope"]}
     assert understand.respond(library, router, route, sid, {"consent": wrong})["error"] == "consent_mismatch"
     assert router.calls == []
