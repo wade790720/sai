@@ -6,7 +6,7 @@ import { existsSync } from 'node:fs'
 import bundleJson from '../../generated/docs.bundle.json'
 import type { DocsBundle } from './types'
 import { atlasModelViews, atlasProcess, atlasSystems, journeys } from './atlasData'
-import { acceptanceText, atlasCapabilityHref, roadmapNodes, stateEvidence, visibleCapability } from './atlasModel'
+import { acceptanceText, atlasCapabilityHref, processLens, roadmapNodes, stateEvidence, visibleCapability } from './atlasModel'
 import { ArchitectureAtlas } from './ArchitectureAtlas'
 import { isRoadmapV2 } from '../dev-docs/roadmapMap'
 
@@ -47,6 +47,18 @@ describe('Atlas canonical projection', () => {
     const changed=structuredClone(bundle);changed.state.systems['atlas-test-legacy']={status:'legacy'}
     expect(visibleCapability(changed,node,'current')).toBe(false)
     expect(visibleCapability(changed,node,'ideal')).toBe(true)
+  })
+  it('keeps process narrative lenses separate from pending product acceptance and follows canonical implementation changes', () => {
+    const changed=structuredClone(bundle)
+    if(!isRoadmapV2(changed.roadmap))throw Error('Roadmap missing')
+    const node=changed.roadmap.nodes.find(n=>n.id==='hypothesis-contract')!
+    expect(processLens(changed,[node.id],'design')).toBe('design')
+    expect(processLens(changed,[node.id],'future')).toBe('future')
+    node.status='shipped';node.state_key=undefined;node.acceptance='owner_pending'
+    expect(processLens(changed,[node.id],'design')).toBe('current')
+    expect(acceptanceText(node)[1]).toContain('pending')
+    node.state_key='systems.atlas-test-legacy';changed.state.systems['atlas-test-legacy']={status:'legacy'}
+    expect(processLens(changed,[node.id],'foundation')).toBe('unrecorded')
   })
   it('keeps upper-case canonical incomplete states in Gaps and handles missing records honestly', () => {
     const node={id:'incomplete-fixture',title:'incomplete',layer:'self',status:'shipped' as const,state_key:'systems.atlas-test-incomplete'}

@@ -1395,14 +1395,14 @@
       "status": "implemented",
       "task": "DOCS-ARCHITECTURE-ATLAS-V3",
       "scope": "Docs-only branch integration: bilingual Handbook page, native L0-L4 navigation, canonical Roadmap/State projection, per-capability links, 27 invariants and five journeys. No new product contracts or runtime capabilities.",
-      "engineering_verification": "Original integration: full pytest 3415 passed/1 skipped. V4 entry follow-up: 27 related Python tests, 241 src tests, app/node TypeScript and Vite build PASS. All 156 browser checks pass on the exact V4 URL with zero MOCK responses and zero runtime request attempts. Separate operational-transition check uses MOCK startup only; no actual runtime/provider calls. Owner acceptance pending.",
+      "engineering_verification": "Original integration: full pytest 3415 passed/1 skipped; prior follow-up related Python 27 passed. Latest process fidelity: 242 src tests, app/node TypeScript, Docs validation/bundle and Vite build PASS. 156 browser checks and 10 process geometry/style checks pass with zero MOCK responses and zero runtime request attempts. Owner acceptance pending.",
       "owner_acceptance": "pending",
       "branch": "docs/architecture-atlas-v3",
       "baseline": "dfb440052786d605333f5ae3e2d1ca9bb69e326a",
       "report": "docs/reports/architecture-atlas-v3-integration-2026-10-30.md",
       "startup_independence": "Direct development-only, non-sandbox V4 Docs entry mounts no runtime-backed Home hooks and needs no backend. Ordinary startup and working conversation state are preserved.",
-      "layout_validation": "Owner layout follow-up: process arrows outside cards, capability icons inline, ADR cards separated by 12px. 18 geometry checks (zh-TW/en, 320/390/1440px), TypeScript, 241 src tests, Docs validation and Vite build PASS; Owner visual acceptance pending.",
-      "v3_fidelity": "Restored V3 reading structure: typed object chips, paired foundation/design strips, two-column navigable four-model cards, descriptive process cards and system links, return loop, grant/checkpoint/receipt cards, richer understanding and Library explanations. Status summaries derive from canonical Roadmap/State; World/Goal remain design responsibilities, not complete implementations. 50 restoration checks and 18 layout checks pass in zh-TW/en; Owner acceptance pending."
+      "layout_validation": "Process now matches V3: four compact cards with 12px gaps; no added Runtime frame, explanation panel or between-card arrows; green/purple/blue/purple narrative badges and matching number colors; inline system labels, Outcome role and return connector. 10 zh-TW/en geometry checks across 320/390/768/1440/2560px pass. The earlier process-arrow layout is superseded. Understanding link icons remain inline; ADR gap remains 12px.",
+      "v3_fidelity": "V3 reading structure restored: typed object chips, paired strips, linked four-model grid, compact descriptive process cards, grant/checkpoint/receipt cards, richer understanding and Library content. Process labels describe foundations/design/future intent rather than counts of unfinished or acceptance-pending capabilities. Canonical capability/acceptance evidence is retained; World/Goal do not claim complete implementations. Owner visual/product acceptance pending."
     }
   }
 }
