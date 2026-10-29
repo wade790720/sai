@@ -105,3 +105,9 @@ Follow-up validation:
 - Production assets contain no standalone Docs/Atlas interactive UI marker. StartupGate itself is unchanged.
 
 Additional evidence: `work/atlas-docs-transition-check.json` and updated `work/atlas-v3-browser-results.json` in the task directory. Owner main, runtime 8787, product contracts and Notion remain unchanged. Product acceptance is pending.
+
+## Follow-up: flow connectors, inline link icons and ADR spacing
+
+Owner screenshots identified three layout defects. The three process arrows are now siblings between the four stage cards, not children inside the next card. The four understanding-layer links use the same inline-flex alignment as the links below, keeping the icon beside its text. ADR-084/085 use a grid with a 12px gap.
+
+Validation: 18 geometry checks across zh-TW/en and 320/390/1440px passed, measuring arrow clearance/centering, link-icon alignment and ADR spacing; screenshots inspected. App/node TypeScript and 241 src tests passed. Docs validation and Vite build passed. No backend or MOCK response was used for these layout checks. Evidence: `work/atlas-layout-fixes-check.json`, `work/atlas-process-fixed.png`, `work/atlas-links-fixed.png`, `work/atlas-adr-fixed.png`. This presentation-only follow-up did not rerun the full Python suite. Owner acceptance remains pending.
