@@ -5,7 +5,7 @@ import { MemoryRouter } from 'react-router-dom'
 import { existsSync } from 'node:fs'
 import bundleJson from '../../generated/docs.bundle.json'
 import type { DocsBundle } from './types'
-import { atlasSystems, journeys } from './atlasData'
+import { atlasModelViews, atlasProcess, atlasSystems, journeys } from './atlasData'
 import { acceptanceText, atlasCapabilityHref, roadmapNodes, stateEvidence, visibleCapability } from './atlasModel'
 import { ArchitectureAtlas } from './ArchitectureAtlas'
 import { isRoadmapV2 } from '../dev-docs/roadmapMap'
@@ -24,6 +24,7 @@ describe('Atlas canonical projection', () => {
     }
     expect(journeys).toHaveLength(5)
     for(const j of journeys) for(const id of j.capabilities) expect(ids.has(id),id).toBe(true)
+    for(const item of [...atlasProcess,...atlasModelViews]) for(const id of item.capabilities) expect(ids.has(id),id).toBe(true)
   })
   it('responds to canonical progress changes and keeps pending acceptance in Gaps', () => {
     const changed=structuredClone(bundle)
@@ -60,6 +61,11 @@ describe('Atlas canonical projection', () => {
     expect(html).toContain('data-testid="architecture-atlas"')
     expect(html).toContain(english?'Architecture perspective':'架構視角')
     expect(html.match(/data-atlas-link=/g)).toHaveLength(9)
+    expect(html.match(/data-atlas-model=/g)).toHaveLength(4)
+    expect(html).toContain(english?'Preserve originals and context':'保存原件與脈絡')
+    const world=render('/docs/handbook/architecture-atlas#atlas.model.world')
+    expect(world).toContain(english?'no complete Roadmap node':'尚無完整 Roadmap 能力節點')
+    expect(world).toContain('data-atlas-model-detail="atlas.model.world"')
     const detail=render(atlasCapabilityHref('hypothesis-contract'))
     expect(detail).toContain('id="capability-hypothesis-contract"')
     expect(detail).toContain(english?'Owner product acceptance: not separately recorded':'Owner 產品驗收：未另列')

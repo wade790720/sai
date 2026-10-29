@@ -1401,7 +1401,8 @@
       "baseline": "dfb440052786d605333f5ae3e2d1ca9bb69e326a",
       "report": "docs/reports/architecture-atlas-v3-integration-2026-10-30.md",
       "startup_independence": "Direct development-only, non-sandbox V4 Docs entry mounts no runtime-backed Home hooks and needs no backend. Ordinary startup and working conversation state are preserved.",
-      "layout_validation": "Owner layout follow-up: process arrows outside cards, capability icons inline, ADR cards separated by 12px. 18 geometry checks (zh-TW/en, 320/390/1440px), TypeScript, 241 src tests, Docs validation and Vite build PASS; Owner visual acceptance pending."
+      "layout_validation": "Owner layout follow-up: process arrows outside cards, capability icons inline, ADR cards separated by 12px. 18 geometry checks (zh-TW/en, 320/390/1440px), TypeScript, 241 src tests, Docs validation and Vite build PASS; Owner visual acceptance pending.",
+      "v3_fidelity": "Restored V3 reading structure: typed object chips, paired foundation/design strips, two-column navigable four-model cards, descriptive process cards and system links, return loop, grant/checkpoint/receipt cards, richer understanding and Library explanations. Status summaries derive from canonical Roadmap/State; World/Goal remain design responsibilities, not complete implementations. 50 restoration checks and 18 layout checks pass in zh-TW/en; Owner acceptance pending."
     }
   }
 }
