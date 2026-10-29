@@ -20,19 +20,26 @@
    - 合併後保留被併入的原文（`merged [{id, text}]`），也保留它的引文。
    - 概念的定義有數字時，也加成一個主張（`from_concept`），讓彙整步驟看得到（量測時看到 Qwen 把整章的事實只放進概念定義）。
 7. **可重跑**：每次呼叫的回答在下一次呼叫前寫進 `understand.jsonl`。重跑時沿用已存的回答，只送沒有回答的窗格；`force` 全部重送。某一格失敗時結果是 `partial`，重跑只問那一格，再重新彙整。
-8. **授權**：`GET /v1/library/sources/{id}/understand` 回傳預覽和已存結果；`POST` 需要符合預覽的 consent（purpose、provider、scope = 來源 id 加 content_hash）。服務只用預覽指定的那一個（`allow_fallback=False`、`only_providers`）。
+8. **跨窗格配對（第二輪）**：彙整之後，本地挑出不同窗格的主張配對，最多 40 對。
+   - 一對要有至少兩個相同的內容字，或兩邊都提到同一個概念。
+   - 同一個單位但數字不同、只有一邊有否定詞（not、不、沒有）、或有一邊像結論（should、因此），會排在前面。
+   - 再多一次呼叫，只能回答配對 id 和關係：contradicts、because、none（because 要說哪一邊是理由）。
+   - 不認得的配對 id 不算；回答裡的文字一律不保留；「數字不同不合併」的規則不變。
+9. **關閉推理（第二輪）**：Qwen 的推理系列（qwen3*、qwen-plus*、qwen-flash*、qwen-turbo*）送出時帶 `enable_thinking: false`。每一筆回答和結果都記 `thinking_off`。產品的 60 秒逾時沒有改。
+10. **授權**：`GET /v1/library/sources/{id}/understand` 回傳預覽和已存結果；`POST` 需要符合預覽的 consent（purpose、provider、scope = 來源 id 加 content_hash）。服務只用預覽指定的那一個（`allow_fallback=False`、`only_providers`）。
 
 ### 為什麼沒有用 Library Jobs
 
-Library Jobs 一個工作只有一次模型呼叫（`provider_call` 只有一筆），授權預算和「送出後沒有回答就不重送」都綁在這一次呼叫上。長文件要 N+1 次呼叫。要套用，得把 job 改成多次呼叫，並重寫 grant 的用量和 recovery 規則，這是另一個設計決定。這張票先用自己的逐次存檔達成可重跑；POST 是同步的，不能中途取消。
+Library Jobs 一個工作只有一次模型呼叫（`provider_call` 只有一筆），授權預算和「送出後沒有回答就不重送」都綁在這一次呼叫上。長文件要 N+1 次呼叫。要套用，得把 job 改成多次呼叫，並重寫 grant 的用量和 recovery 規則，這是另一個設計決定。這張票先用自己的逐次存檔達成可重跑。POST 是同步的：不能中途取消，也沒有呼叫或 token 預算上限。多次呼叫的 Library Job 是 LIB-IDEAL-007（AUTO+JOBS-002），這兩項都等它。
 
 ## 改了哪些檔案
 
-- `sai/runtime/understand.py`（新）：窗格、兩個 prompt、本地檢查、彙整套用、存檔、預覽、consent。
+- `sai/runtime/understand.py`（新）：窗格、三個 prompt、本地檢查、彙整套用、跨窗格配對、關閉推理、存檔、預覽、consent。
+- `sai/models/base.py`、`sai/models/providers/openai_compatible.py`：`ModelRequest.metadata.extra_body` 會加進送出的 payload，但不會蓋掉 model、messages 等核心欄位。
 - `sai/runtime/server.py`：`/v1/library/sources/{id}/understand` 的 GET 和 POST。
 - `scripts/eval_long_documents.py`（新）：覆蓋率量測。
 - `tests/fixtures/long_documents/gold.yaml`、`L001_halvard_cold_brew_trial.md`（新）：金標和本票自己的長文件。
-- `tests/knowledge/test_long_document_understanding.py`、`tests/knowledge/test_eval_long_documents.py`（新）：10 個測試，全部用 mock。
+- `tests/knowledge/test_long_document_understanding.py`、`tests/knowledge/test_eval_long_documents.py`（新）：13 個測試，全部用 mock。
 - `docs/reports/lib-ideal-003-measurement-2026-10-29.json`（新）：最後一次量測的完整輸出。
 - 文件：SPEC 新增 `long_document_understanding` 段（版本號沒有升）、CURRENT_STATE 的 `knowledge-intake-pipeline` note、zh-TW 與 en 手冊的能力表、LOG。
 
@@ -45,7 +52,9 @@ LIB-IDEAL-001 的分支 `claude/lib-ideal-001-2b944d` 還沒有在 `origin/main`
 - 金標在 `tests/fixtures/long_documents/gold.yaml`，標 `authored_by: generator`，等 Owner 抽查。
 - 001 合併後，`--benchmark` 和 `--corpus` 的預設路徑就是 001 的檔案，不用再指定。001 的 harness 可以直接呼叫 `run()` 和 `score()`。
 
-## 覆蓋率（最後一版程式，Qwen `qwen-max`）
+## 覆蓋率（第一輪程式，Qwen `qwen-max`）
+
+**這些數字是在 001 基準之前量的，要用 001 的測試集重新量測。** Owner 2026-10-29 決定：003 的真模型品質量測，等 LIB-IDEAL-001 的基準報告（測試集、人工評分規則、每一題的基準錯誤）完成後再做。所以第二輪的跨窗格配對和關閉推理，沒有用真模型量測。
 
 在隔離環境量測：SAI_ROOT 是新的暫存資料夾（只有 config 複本和空的 data），`SAI_REQUIRE_ISOLATED_ROOT=1`，所有 `*_API_KEY` 先移除，只放入 `GROQ_API_KEY` 和 `DASHSCOPE_API_KEY`。沒有開 server，也沒有用 port。暫存 config 的 Groq 與 Qwen 逾時改成 180 秒（只改暫存複本）。
 
@@ -91,19 +100,25 @@ LIB-IDEAL-001 的分支 `claude/lib-ideal-001-2b944d` 還沒有在 `origin/main`
 
 全部用 mock。
 
-- 新測試：`tests/knowledge/test_long_document_understanding.py`（8 個）、`tests/knowledge/test_eval_long_documents.py`（2 個）：`10 passed`。內容包括：
+- 新測試：`tests/knowledge/test_long_document_understanding.py`（11 個）、`tests/knowledge/test_eval_long_documents.py`（2 個）：`13 passed`。內容包括：
   - 每個 segment 只在一個窗格裡、順序不變；
   - 引文、頁碼、章節；
   - 矛盾兩邊都保留，而且數字不同的 `same` 不合併；
   - 保留與條件標記；
   - 跨章節理由；
-  - 重跑只送失敗的窗格、沒變就不送、`force` 全送；
+  - 重跑只送失敗的窗格、沒變就不送、`force` 全送（含彙整與配對）；
   - 假引文是 INSUFFICIENT，注入文字不能讓它通過；
   - 只寫 `understand.jsonl`；
   - PDF 頁碼；
-  - consent、409、404 和 HTTP 路由。
-- `python -m pytest -q`：`1 failed, 3412 passed, 13 skipped in 921.94s (0:15:21)`。失敗的是 `tests/ui/test_attachment_composer_003d.py::test_state_machine_checks_pass`，原因是這個 worktree 沒有 `ui/node_modules`（`Cannot find package 'typescript'`），和本票無關。這次全套測試是在最後兩個修改（概念變主張、數字可在該段）之前跑的；那兩個修改之後，重跑了本票的 10 個測試和 `tests/knowledge`。
-- `ui/node_modules` 不存在，所以依指示沒有安裝，也沒有跑 vitest、tsc 和 vite build。本票沒有改 UI。
+  - consent、409、404 和 HTTP 路由；
+  - 第二輪：固定文件上，mock 對一組矛盾配對回答 contradicts、對一組跨章節配對回答 because。兩者都進到結果（`contradicted_by`、`because`、`cross_chapter`），引文仍是原來的段落；回答裡的文字沒有進到結果，不認得的配對 id 被忽略，所有主張文字都是原文；
+  - 第二輪：配對只跨窗格、沒有共同主題不配、同單位不同數字排第一；
+  - 第二輪：推理系列送出 `enable_thinking: false`，`qwen-max` 和 Groq 不送；`extra_body` 不會蓋掉 `model`。
+- `python -m pytest -q`（第二輪最後的程式）：`3428 passed, 1 skipped in 968.06s (0:16:08)`。
+- `ui/node_modules` 是協調者加的 junction，沒有刪、沒有改名，也沒有安裝東西進去。vite 和 vitest 透過 scratch 裡的 wrapper config 跑，cacheDir 和 outDir 都在 scratch：
+  - `npx vitest run --dir src`：`Test Files  39 passed (39)`、`Tests  229 passed (229)`
+  - `tsc -p tsconfig.app.json --noEmit` 和 `tsc -p tsconfig.node.json --noEmit`（buildinfo 放在 scratch）：都是 exit 0
+  - `vite build`：`✓ built in 901ms`
 - `python scripts/validate_docs.py`：`validate_docs: PASS`。
 - Docs/Roadmap impact check：SPEC、CURRENT_STATE、兩份手冊能力表和 LOG 已更新。`ROADMAP.yaml` 是受保護路徑，沒有改；LIB-IDEAL 系列的進度由首席架構師更新。
 
@@ -114,7 +129,8 @@ provider 從 process 環境或 `SAI_ROOT/.env.local` 讀金鑰（`sai/models/sec
 ## 沒做什麼
 
 - 沒有畫面。結果只能從 API 取得。
-- 不是 Library Job：不能中途取消，也沒有預算上限（原因見上）。
+- 不是 Library Job：不能中途取消，也沒有預算上限。這兩項等 LIB-IDEAL-007。
+- 第二輪的跨窗格配對和關閉推理，沒有用真模型量測（等 001 基準）。
 - 沒有「把某一項提為候選」的按鈕。Owner 要確認，得透過既有的知識治理流程。
 - 沒有跨文件彙整，也沒有 OCR。
 - sandbox 的 demo provider 沒有這個 prompt 的回答。
@@ -123,7 +139,7 @@ provider 從 process 環境或 `SAI_ROOT/.env.local` 讀金鑰（`sai/models/sec
 
 ## 要人決定什麼
 
-1. Qwen 的推理模型（`qwen3.5-plus`、`qwen3.8-max`）在 60 秒逾時下，長文件一格都跑不完。要提高 Qwen 逾時、改用非推理模型，還是讓這類工作傳送關閉推理的參數？
-2. 長文件萃取要不要做成多次呼叫的 Library Job（授權、預算、取消、重啟後恢復）？
-3. 文件內矛盾和跨章節理由的召回目前很低（0/1、0/3）。要不要多一步：只拿數字或主題相近的主張配對，再請模型判斷？
-4. SPEC 版本號照 `spec_change_policy` 維持不變，`long_document_understanding` 段待首席架構師審核。
+協調者第二輪已決定：推理模型關閉推理、不改 60 秒逾時；多次呼叫的 Library Job 交給 LIB-IDEAL-007；加上跨窗格配對；真模型量測等 001 基準。
+
+1. 等 001 基準完成後，用 001 的測試集和評分規則重新量測。協調者給的目標（qwen-max 或下一個可用的非推理模型，3 次的中位數）：文件內矛盾至少 1/1、跨章節理由至少 2/3、主張覆蓋至少 80%、引文通過至少 95%。
+2. SPEC 版本號照 `spec_change_policy` 維持不變，`long_document_understanding` 段待首席架構師審核。

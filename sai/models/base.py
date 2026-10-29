@@ -51,6 +51,9 @@ class ModelProvider(ABC):
             merged.setdefault("max_tokens", request.max_tokens)
         if request.system is not None:
             merged.setdefault("system", request.system)
+        extra = (request.metadata or {}).get("extra_body")
+        if isinstance(extra, dict) and extra:
+            merged.setdefault("extra_body", extra)  # only adapters that read it send it
         return self.generate(request.prompt, **merged)
 
     def status_snapshot(self, *, model: Optional[str] = None) -> ProviderStatus:

@@ -107,6 +107,9 @@ class OpenAICompatibleProvider(ModelProvider):
         max_tokens = kwargs.get("max_tokens")
         if max_tokens is not None:
             payload["max_tokens"] = int(max_tokens)
+        # LIB-IDEAL-003: provider options such as DashScope enable_thinking. Never overrides a core field.
+        for key, value in (kwargs.get("extra_body") or {}).items():
+            payload.setdefault(str(key), value)
 
         # Injectable transport so the payload contract is testable offline.
         client_factory = kwargs.get("http_client_factory") or httpx.Client
