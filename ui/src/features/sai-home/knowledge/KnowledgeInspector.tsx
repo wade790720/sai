@@ -1,6 +1,6 @@
-import { useState, type ReactNode } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import type { TFunction } from 'i18next'
-import { runtimeKnowledgeMerge, runtimeRenameDomain, runtimeReviseCandidate, type Excerpt } from '../../../lib/runtimeApi'
+import { runtimeKnowledgeMerge, runtimeReflexSettings, runtimeReviseCandidate, runtimeSetDomainDisplayName, runtimeSuggestDomainNames, type Excerpt } from '../../../lib/runtimeApi'
 import { Select } from '../../../components/Listbox'
 import { moveTargets, TYPE_ORDER, type Counts, type KnowledgeIndex } from './model'
 import { COLORS, conceptsShown, domainsShown, MORE_DOMAINS, relatedConcepts, trunc, TYPE_COLOR } from './scenes'
@@ -32,6 +32,7 @@ export function KnowledgeInspector({ id, ix, here, t, onClose, onReveal, onOpen,
   let title = ''
   // Rename in place: a domain any time; a concept only while it is still a candidate (a confirmed one is final, KNOWLEDGE-GOV-001).
   let rename: ((label: string) => Promise<unknown>) | undefined
+  let maxLength = 120
   let color = COLORS.neutral
   let chip: string | null = null
   let origin = t('insp.fromRuntime')
@@ -62,8 +63,14 @@ export function KnowledgeInspector({ id, ix, here, t, onClose, onReveal, onOpen,
     kind = t('kinds.domain'); title = d.label
     origin = t(d.unplaced ? 'insp.fromUnplaced' : 'insp.fromDomain')
     chip = d.unplaced ? t('states.unplaced') : t(`states.${d.lifecycle.toLowerCase()}`)
-    if (!d.unplaced) rename = (label) => runtimeRenameDomain(id, label)
     body.push(counts(ix.counts(id)))
+    if (!d.unplaced && !d.galaxy) {
+      // ADR-074: the pencil sets the plain name; label stays the stable key.
+      rename = (label) => saveDomainName(id, label)
+      maxLength = DOMAIN_NAME_MAX
+      if (d.formal) body.push(<p key="formal" className="i-hint">{t('insp.formalName', { name: d.formal })}</p>)
+      body.push(<DomainNames key={`names:${id}`} id={id} t={t} onChanged={onChanged} />)
+    }
     if (d.unplaced) for (const c of ix.looseClaims) related.push({ id: c.id, label: c.statement, note: t('insp.loose'), color: COLORS.claim })
     if (here !== `domain:${id}`) actions.push(<button type="button" key="open" className="primary" onClick={() => onOpen(id)}>{t('actions.open')}</button>)
     yours = d.concepts.flatMap((c) => ix.highlightsOf.get(c.id) ?? [])
@@ -151,7 +158,7 @@ export function KnowledgeInspector({ id, ix, here, t, onClose, onReveal, onOpen,
         <span className="i-kind">{kind}</span>
         <button type="button" className="i-close" aria-label={t('actions.close')} onClick={onClose}>×</button>
       </div>
-      <Title key={id} title={title} t={t} rename={rename && ((label) => rename!(label).then(onChanged))} />
+      <Title key={id} title={title} t={t} maxLength={maxLength} rename={rename && ((label) => rename!(label).then(onChanged))} />
       {chip && <div className="i-chips"><span className="chip">{chip}</span></div>}
       {id !== UNFILED && <div className="i-sec"><span>{t('insp.origin')}</span>{origin}</div>}
       {body}
@@ -230,8 +237,60 @@ function MergeInto({ current, options, t, onChanged, onReveal }: {
   )
 }
 
+/** set_display_name refuses longer names. */
+export const DOMAIN_NAME_MAX = 40
+
+/** ADR-074: save the plain name the person picked from Sai's list or typed by hand. Nothing changes before that click. */
+export async function saveDomainName(id: string, name: string): Promise<void> {
+  const plain = name.trim()
+  if (!plain || plain.length > DOMAIN_NAME_MAX) throw new Error('domain name must be 1-40 characters')
+  await runtimeSetDomainDisplayName(id, plain)
+}
+
+/** Sai proposes three plain names on request. Hidden while Settings reflex.domain_names is off: the request sends text out. */
+function DomainNames({ id, t, onChanged }: { id: string; t: TFunction; onChanged: () => void }) {
+  const [on, setOn] = useState<boolean | null>(null)
+  const [names, setNames] = useState<string[] | null>(null)
+  const [busy, setBusy] = useState(false)
+  const [failed, setFailed] = useState(false)
+  useEffect(() => {
+    let live = true
+    runtimeReflexSettings().then((s) => { if (live) setOn(s.domain_names) }, () => { if (live) setOn(false) })
+    return () => { live = false }
+  }, [])
+  if (on === null) return null
+  if (!on) return <p className="i-hint" data-testid="k-names-off">{t('insp.namesOff')}</p>
+  const run = async (job: () => Promise<void>) => {
+    setBusy(true)
+    setFailed(false)
+    try { await job() } catch { setFailed(true) }
+    setBusy(false)
+  }
+  return (
+    <div data-testid="k-names">
+      {names === null ? (
+        <div className="i-actions">
+          <button type="button" disabled={busy} onClick={() => void run(async () => setNames(await runtimeSuggestDomainNames(id)))}>
+            {t(busy ? 'insp.suggesting' : 'insp.suggestNames')}
+          </button>
+        </div>
+      ) : (
+        <>
+          <p className="i-hint">{t(names.length ? 'insp.pickName' : 'insp.noNames')}</p>
+          <div className="i-actions">
+            {names.map((n) => (
+              <button type="button" key={n} disabled={busy} onClick={() => void run(() => saveDomainName(id, n).then(onChanged))}>{n}</button>
+            ))}
+          </div>
+        </>
+      )}
+      {failed && <p className="i-hint i-err">{t('insp.namesFailed')}</p>}
+    </div>
+  )
+}
+
 /** The object's name, with a pencil that turns it into a one-line editor: Enter saves, Esc cancels. */
-function Title({ title, t, rename }: { title: string; t: TFunction; rename?: (label: string) => Promise<unknown> }) {
+function Title({ title, t, rename, maxLength }: { title: string; t: TFunction; rename?: (label: string) => Promise<unknown>; maxLength: number }) {
   const [editing, setEditing] = useState(false)
   const [draft, setDraft] = useState(title)
   const [busy, setBusy] = useState(false)
@@ -261,7 +320,7 @@ function Title({ title, t, rename }: { title: string; t: TFunction; rename?: (la
       <input
         autoFocus
         type="text"
-        maxLength={120}
+        maxLength={maxLength}
         value={draft}
         disabled={busy}
         aria-label={t('actions.rename')}

@@ -23,7 +23,7 @@ export interface KClaim { id: string; statement: string; lifecycle: Lifecycle; c
 export interface KEvidence { id: string; summary: string; stance: string; evidenceType: string; lifecycle: Lifecycle; targetId: string; sources: KSource[] }
 export interface KRelation { id: string; from: string; to: string; type: string; lifecycle: Lifecycle }
 /** `galaxy`: drawn from a seed galaxy, not a Domain on the graph, so nothing can be placed into it. */
-export interface KDomain { id: string; label: string; lifecycle: Lifecycle; unplaced?: boolean; galaxy?: boolean; concepts: KConcept[] }
+export interface KDomain { id: string; label: string; /** The stable label, set when a plain name is shown instead (ADR-074). */ formal?: string; lifecycle: Lifecycle; unplaced?: boolean; galaxy?: boolean; concepts: KConcept[] }
 
 export const UNPLACED = 'domain:unplaced'
 /** `/v1/universe` returns at most this many rows (before growth-event records are dropped). */
@@ -100,7 +100,8 @@ export function buildKnowledgeIndex({ universe, graph, highlights, unplacedLabel
   const domain = new Map<string, KDomain>()
   for (const d of graph?.domains ?? []) {
     if (d.lifecycle === 'REJECTED') continue
-    domain.set(d.id, { id: d.id, label: d.label, lifecycle: d.lifecycle === 'CONFIRMED' ? 'CONFIRMED' : 'CANDIDATE', concepts: [] })
+    const plain = d.display_name?.trim()
+    domain.set(d.id, { id: d.id, label: plain || d.label, formal: plain && plain !== d.label ? d.label : undefined, lifecycle: d.lifecycle === 'CONFIRMED' ? 'CONFIRMED' : 'CANDIDATE', concepts: [] })
   }
   const placed = new Map<string, string>()
   const placementsOf = new Map<string, { id: string; domainId: string }[]>()

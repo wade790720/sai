@@ -89,7 +89,14 @@
     "core": "你的知識的中心。周圍每個領域，都是你反覆回來的一個主題。",
     "shown": "地圖上顯示的",
     "renameFailed": "改名失敗。請確認 Sai 正在執行，然後再試一次。",
-    "mergeFailed": "合併失敗。請確認 Sai 正在執行，然後再試一次。"
+    "mergeFailed": "合併失敗。請確認 Sai 正在執行，然後再試一次。",
+    "formalName": "原本的名稱：{{name}}",
+    "suggestNames": "請 Sai 提議白話名稱",
+    "suggesting": "Sai 正在想名稱…",
+    "pickName": "點一個名稱，就用它。你也可以按鉛筆自己取名。",
+    "noNames": "Sai 這次沒有想到名稱。你可以按鉛筆自己取名。",
+    "namesFailed": "沒有拿到名稱，也沒有改任何東西。請確認 Sai 正在執行，然後再試一次。",
+    "namesOff": "要請 Sai 提議白話名稱，先在設定裡打開「領域白話名稱」。你也可以按鉛筆自己取名。"
   },
   "actions": {
     "open": "打開",
