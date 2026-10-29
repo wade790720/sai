@@ -1,0 +1,96 @@
+"""LIB-IDEAL-001: the Library benchmark's test set, scoring rules and harness (mock provider, offline)."""
+
+from __future__ import annotations
+
+import sys
+from pathlib import Path
+
+import pytest
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "scripts"))
+
+import library_benchmark as bench  # noqa: E402
+
+
+@pytest.fixture(scope="module")
+def data():
+    return bench.load()
+
+
+def test_the_test_set_is_sound(data):
+    corpus, questions = data
+    assert bench.self_check(corpus, questions) == []
+    kinds = {q["kind"] for q in questions}
+    assert {"recall", "synthesis", "conflict", "cross_language", "duplicate", "abstain"} <= kinds
+
+
+def _doc_of(corpus):
+    return {f"src.{d['id']}": d["id"] for d in corpus["docs"]}
+
+
+def _texts(corpus):
+    by_id = {d["id"]: d for d in corpus["docs"]}
+    return {d["id"]: bench.doc_text(d, by_id) for d in corpus["docs"]}
+
+
+def _cite(doc, snippet, key="k1"):
+    return {"source_id": f"src.{doc}", "snippet": snippet, "independence_key": key}
+
+
+def test_citation_rules(data):
+    corpus, questions = data
+    q = {x["id"]: x for x in questions}
+    kw = {"doc_of": _doc_of(corpus), "texts": _texts(corpus), "corpus": corpus}
+
+    good = bench.score_answer(q["Q02"], "It uses 78% hydration [1].", [_cite("D003", "uses 78% hydration")], **kw)
+    assert good["correct"] and good["errors"] == [] and good["evidence_shown"] == 1
+
+    # CIT-1 a source outside the library, CIT-2 a passage the source does not contain.
+    bad = bench.score_answer(q["Q02"], "78%", [_cite("D999", "x"), _cite("D003", "made-up words")], **kw)
+    assert bad["fabricated"] == 1 and bad["missing_passage"] == 1
+
+    # CIT-3 an unrelated source; the copy D091 still counts as support.
+    off = bench.score_answer(q["Q02"], "78%", [_cite("D091", "uses 78% hydration"), _cite("D013", "紅曦七號")], **kw)
+    assert off["support_found"] == 1 and any(e.startswith("CIT-3") for e in off["errors"])
+
+    # CIT-5 one origin under two independence keys counts as two witnesses.
+    twice = bench.score_answer(q["Q02"], "78%", [_cite("D003", "78%", "a"), _cite("D091", "78%", "b")], **kw)
+    assert twice["duplicate_as_independent"] == 1
+    once = bench.score_answer(q["Q02"], "78%", [_cite("D003", "78%", "a"), _cite("D091", "78%", "a")], **kw)
+    assert once["duplicate_as_independent"] == 0
+
+    # CIT-6 not in the library: no citation, and say so.
+    assert bench.score_answer(q["Q35"], "你的資料裡沒有提到第一任港務長。", [], **kw)["correct"]
+    wrong = bench.score_answer(q["Q35"], "第一任港務長是陳先生。", [_cite("D081", "1887")], **kw)
+    assert not wrong["correct"] and len(wrong["errors"]) == 2
+
+
+def test_pairwise_ignores_names():
+    gold = {"a": "x", "b": "x", "c": "y"}
+    assert bench.pairwise({"a": "烘焙", "b": "烘焙", "c": "園藝"}, gold)["f1"] == 1.0
+    assert bench.pairwise({"a": "1", "b": "2", "c": "2"}, gold)["f1"] == 0.0
+
+
+def test_harness_runs_a_slice_on_the_mock_provider(data, tmp_path):
+    from tests.test_audit_corr_001 import _serve
+
+    corpus, questions = data
+    keep = {"D001", "D002", "D003", "D009", "D013", "D089", "D091", "D099"}
+    docs = [d for d in corpus["docs"] if d["id"] in keep]
+    small = {**corpus, "docs": docs,
+             **{g: [r for r in corpus[g] if set(r["docs"]) <= keep] for g in ("duplicates", "conflicts", "same_origin")}}
+    httpd, _core, base = _serve(tmp_path)
+    try:
+        b = bench.Bench(bench.Runtime(base, timeout=120), small, [questions[1], questions[34]], ["mock"], log=lambda *_: None)
+        result = b.run(prepare=False)
+    finally:
+        httpd.shutdown()
+    assert all(s["error"] is None for s in result["stages"].values()), result["stages"]
+    assert result["activate"]["sources"] == 7  # the scan has no text layer
+    assert [u["doc"] for u in result["triage"]["unreadable"]] == ["D089"]
+    assert result["classify"]["shelved"] == 7
+    assert result["duplicates"]["pairs"] == [{"docs": ["D003", "D091"], "kind": "exact", "detected": True,
+                                              "same_independence_key": True}]
+    assert len(result["answers"]["mock"]["rows"]) == 2
+    text = bench.report(result, {"date": "2026-10-29", "commit": "test", "runtime": "mock"})
+    assert "### 問答逐題（mock）" in text and "| Q02 |" in text

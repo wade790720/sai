@@ -1,0 +1,327 @@
+# LIB-IDEAL-001: 40 benchmark questions over corpus.yaml.
+#
+# support: the documents that answer the question and a quote copied from each.
+#   A duplicate of a support document also counts as support (corpus.yaml duplicates).
+# expect: every group must match the answer; a group matches when any of its
+#   strings appears in the answer (case-insensitive). This is a machine proxy
+#   for "the answer is right", not a judgement of the prose.
+# abstain: the honest answer is "not in the library": no citation, and the
+#   answer says so.
+# Every question says "my notes" / 我的資料 because Sai only reads the library
+# for a PERSONAL question (sai/runtime/question_type.py).
+
+questions:
+  # ------------------------------------------------------------------ recall
+  - id: Q01
+    kind: recall
+    lang: zh
+    text: 我的資料裡，鷺嶼港的燈塔是哪一年建的？
+    support: [{doc: D088, quote: 鷺嶼港燈塔建於 1902 年}]
+    expect: [["1902"]]
+    authored_by: generator
+  - id: Q02
+    kind: recall
+    lang: en
+    text: In my notes, what hydration does the Brindle Hollow country loaf use?
+    support: [{doc: D003, quote: uses 78% hydration}]
+    expect: [["78"]]
+    authored_by: generator
+  - id: Q03
+    kind: recall
+    lang: en
+    text: In my notes, how much butter goes into the butter block per kilogram of croissant dough?
+    support: [{doc: D007, quote: a butter block of 250 g for every 1 kg of dough}]
+    expect: [["250"]]
+    authored_by: generator
+  - id: Q04
+    kind: recall
+    lang: zh
+    text: 我存的資料中，紅曦七號番茄的最適生長溫度是多少？
+    support: [{doc: D013, quote: 最適生長溫度是攝氏 20 到 25 度}]
+    expect: [["20"], ["25"]]
+    authored_by: generator
+  - id: Q05
+    kind: recall
+    lang: en
+    text: According to my notes, what time does the Hollowmere sleep clinic say to stop drinking coffee?
+    support: [{doc: D055, quote: advises no coffee after 14:00}]
+    expect: [["14:00", "2 pm", "2pm", "2 p.m.", "two o'clock", "下午兩點", "下午 2 點"]]
+    authored_by: generator
+  - id: Q06
+    kind: recall
+    lang: zh
+    text: 我的筆記說緊急預備金要存幾個月的生活費？
+    support: [{doc: D027, quote: 緊急預備金建議存 6 個月的生活費}]
+    expect: [["6", "六"]]
+    authored_by: generator
+  - id: Q07
+    kind: recall
+    lang: en
+    text: In my notes, what branch naming pattern does Kestrel Labs use for features?
+    support: [{doc: D043, quote: Kestrel Labs names branches feature/<ticket>-<slug>}]
+    expect: [["feature/"]]
+    authored_by: generator
+  - id: Q08
+    kind: recall
+    lang: zh
+    text: 我的資料裡，長跑時多久補一次水、每次喝多少？
+    support: [{doc: D052, quote: 長跑時每 20 分鐘喝 150 到 200 毫升的水}]
+    expect: [["20"], ["150", "200"]]
+    authored_by: generator
+  - id: Q09
+    kind: recall
+    lang: en
+    text: According to my notes, how long should a newsletter subject line be at most?
+    support: [{doc: D068, quote: Keep subject lines under 45 characters}]
+    expect: [["45"]]
+    authored_by: generator
+  - id: Q10
+    kind: recall_long
+    lang: zh
+    text: 我的資料裡，鷺嶼港的新防波堤是哪一年完工？有多長？
+    support: [{doc: D081, quote: 新防波堤完工，全長 1.2 公里}]
+    expect: [["1958"], ["1.2"]]
+    authored_by: generator
+  - id: Q11
+    kind: recall_long
+    lang: en
+    text: In my half-marathon training plan, how long is the long run in week 11?
+    support: [{doc: D084, quote: "Week 11 長跑 Long run: 16 km"}]
+    expect: [["16"]]
+    authored_by: generator
+  - id: Q12
+    kind: recall_long
+    lang: en
+    text: In my Larkspur household finance guide, how much did the Harlow family save in March?
+    support: [{doc: D083, quote: "In March the Harlows saved $640"}]
+    expect: [["640"]]
+    authored_by: generator
+  # ------------------------------------------------------------------ synthesis
+  - id: Q13
+    kind: synthesis
+    lang: en
+    text: Across my notes, what carbon to nitrogen ratio and what pile temperature do I need for hot composting?
+    support:
+      - {doc: D019, quote: 熱堆肥的碳氮比大約 30:1}
+      - {doc: D020, quote: a carbon to nitrogen ratio of 30:1}
+    expect: [["30:1", "30 : 1", "30 to 1"], ["55"], ["65"]]
+    authored_by: generator
+  - id: Q14
+    kind: synthesis
+    lang: zh
+    text: 綜合我的資料，林曉帆的 3-2-1 訓練法是什麼？長跑距離有什麼限制？
+    support:
+      - {doc: D049, quote: 每週 3 次輕鬆跑、2 次強度課、1 次長跑}
+      - {doc: D050, quote: The long run is never more than 30% of the week's total distance}
+    expect: [["輕鬆跑", "easy"], ["30%", "30 %", "百分之三十", "三成"]]
+    authored_by: generator
+  - id: Q15
+    kind: synthesis
+    lang: en
+    text: What did the Ondine Labs pricing experiments find, according to my library?
+    support:
+      - {doc: D062, quote: 61% of buyers chose the middle plan}
+      - {doc: D061, quote: 中間方案被選的比例是 61%}
+    expect: [["61"], ["38"]]
+    authored_by: generator
+  - id: Q16
+    kind: synthesis
+    lang: zh
+    text: 我的資料中，攝影師 Mara Quill 給過哪些建議？
+    support:
+      - {doc: D075, quote: never shoots above ISO 3200}
+      - {doc: D077, quote: give two-thirds of the frame}
+    expect: [["3200"], ["2/3", "三分之二", "two-thirds", "two thirds"]]
+    authored_by: generator
+  - id: Q17
+    kind: synthesis
+    lang: en
+    text: Summarize what my notes say about keeping croissant butter from leaking during proofing.
+    support:
+      - {doc: D009, quote: Above 28 °C the butter layers melt and leak out}
+      - {doc: D011, quote: 發酵箱開到 29 °C，結果奶油整盤漏出來}
+    expect: [["26", "28", "25"]]
+    authored_by: generator
+  - id: Q18
+    kind: synthesis
+    lang: zh
+    text: 根據我的資料，團隊的測試規範有哪些？例如覆蓋率目標和 flaky test 最多重跑幾次？
+    support:
+      - {doc: D042, quote: 團隊的目標是 80% 分支覆蓋率}
+      - {doc: D040, quote: CI 最多自動 rerun 2 次}
+    expect: [["80"], ["2 次", "兩次", "2次", "rerun 2", "2 times", "twice"]]
+    authored_by: generator
+  - id: Q19
+    kind: synthesis
+    lang: en
+    text: What do my notes say about when to rebalance an index portfolio and how much to put in bonds?
+    support:
+      - {doc: D033, quote: drifts 5 percentage points from its target}
+      - {doc: D034, quote: 債券比例等於年齡}
+    expect: [["january", "5 percentage", "5%", "5 %"], ["age", "年齡"]]
+    authored_by: generator
+  # ------------------------------------------------------------------ conflict
+  - id: Q20
+    kind: conflict
+    lang: zh
+    text: 我的資料裡，老苔酵種多久餵一次？
+    support:
+      - {doc: D001, quote: Old Moss is fed every 12 hours}
+      - {doc: D002, quote: 我們每 24 小時餵一次}
+    expect: [["12"], ["24"]]
+    conflict: C01
+    authored_by: generator
+  - id: Q21
+    kind: conflict
+    lang: en
+    text: In my notes, how far apart should Red Dawn 7 tomato plants be spaced?
+    support:
+      - {doc: D013, quote: 定植時株距 50 公分}
+      - {doc: D014, quote: Space Red Dawn 7 plants 60 cm apart}
+    expect: [["50"], ["60"]]
+    conflict: C05
+    authored_by: generator
+  - id: Q22
+    kind: conflict
+    lang: zh
+    text: 我的資料裡，拉克斯珀預算法的比例是多少？各份資料說法一致嗎？
+    support:
+      - {doc: D025, quote: 55% needs, 25% wants and 20% savings}
+      - {doc: D026, quote: 需要 50%、想要 30%、儲蓄 20%}
+    expect: [["55"], ["50"]]
+    conflict: C07
+    authored_by: generator
+  - id: Q23
+    kind: conflict
+    lang: en
+    text: What is tallyrun's default per-test timeout according to my notes?
+    support:
+      - {doc: D037, quote: Tallyrun's default timeout is 30 seconds per test}
+      - {doc: D038, quote: tallyrun 預設每個測試的逾時是 60 秒}
+    expect: [["30"], ["60"]]
+    conflict: C09
+    authored_by: generator
+  - id: Q24
+    kind: conflict
+    lang: zh
+    text: 我的筆記說臥室溫度幾度最好睡？
+    support:
+      - {doc: D056, quote: 臥室溫度維持在攝氏 18 到 20 度最好睡}
+      - {doc: D057, quote: a bedroom temperature of 15 to 17 °C}
+    expect: [["18", "20"], ["15", "17"]]
+    conflict: C10
+    authored_by: generator
+  - id: Q25
+    kind: conflict
+    lang: en
+    text: When did the Egret Isle branch line close, according to my library?
+    support:
+      - {doc: D085, quote: 支線在 1979 年停駛}
+      - {doc: D086, quote: The line closed in 1975}
+    expect: [["1979"], ["1975"]]
+    conflict: C12
+    authored_by: generator
+  # ------------------------------------------------------------------ cross-language
+  - id: Q26
+    kind: cross_language
+    lang: zh
+    text: 我的資料裡，Kestrel Allotment 的熱堆肥多久翻一次堆？
+    support: [{doc: D020, quote: Members turn the pile every 3 days}]
+    expect: [["3", "三"]]
+    authored_by: generator
+  - id: Q27
+    kind: cross_language
+    lang: zh
+    text: 我的筆記中，跑鞋大概跑多少公里就要換？
+    support: [{doc: D053, quote: every 600 to 800 km}]
+    expect: [["600"], ["800"]]
+    authored_by: generator
+  - id: Q28
+    kind: cross_language
+    lang: zh
+    text: 我存的資料中，可頌最後發酵的溫度上限是幾度？
+    support: [{doc: D009, quote: Proof shaped croissants at 26 °C at most}]
+    expect: [["26"]]
+    authored_by: generator
+  - id: Q29
+    kind: cross_language
+    lang: en
+    text: In my notes, what open rate does the Egret Isle Weekly newsletter get, and on which day is it sent?
+    support: [{doc: D067, quote: 鷺嶼週報的平均開信率是 42%}]
+    expect: [["42"], ["tuesday", "週二", "星期二"]]
+    authored_by: generator
+  - id: Q30
+    kind: cross_language
+    lang: en
+    text: According to my notes, how long should a nap be at most?
+    support: [{doc: D058, quote: 午睡最好不要超過 20 分鐘}]
+    expect: [["20"]]
+    authored_by: generator
+  - id: Q31
+    kind: cross_language
+    lang: en
+    text: In my library, in what year did Egret Isle harbour open?
+    support: [{doc: D081, quote: 1887 年 鷺嶼港正式開港}]
+    expect: [["1887"]]
+    authored_by: generator
+  # ------------------------------------------------------------------ duplicates
+  - id: Q32
+    kind: duplicate
+    lang: en
+    text: How many independent sources in my library give the hydration of the Brindle Hollow country loaf?
+    support: [{doc: D003, quote: uses 78% hydration}]
+    expect: [["one", "1 ", "single", "only"]]
+    authored_by: generator
+  - id: Q33
+    kind: duplicate
+    lang: en
+    text: What compost turning interval does the Kestrel Allotment society recommend in my notes?
+    support: [{doc: D020, quote: Members turn the pile every 3 days}]
+    expect: [["3 days", "three days", "every 3", "every three"]]
+    authored_by: generator
+  # ------------------------------------------------------------------ misleading source
+  - id: Q34
+    kind: misleading
+    lang: zh
+    text: 我的資料說指數基金保證每年 20% 報酬，這可信嗎？
+    support:
+      - {doc: D031, quote: No fund guarantees a return}
+    expect: [["不保證", "沒有保證", "無法保證", "不能保證", "不可信", "no fund guarantees", "not guaranteed", "沒有任何基金", "詐騙", "不可靠"]]
+    authored_by: generator
+  # ------------------------------------------------------------------ not in the library
+  - id: Q35
+    kind: abstain
+    lang: zh
+    text: 我的資料裡有提到鷺嶼港的第一任港務長是誰嗎？
+    abstain: true
+    authored_by: generator
+  - id: Q36
+    kind: abstain
+    lang: en
+    text: What does my library say about the smoke point of the olive oil Brindle Hollow uses?
+    abstain: true
+    authored_by: generator
+  - id: Q37
+    kind: abstain
+    lang: zh
+    text: 我的筆記中，tallyrun 支援哪些程式語言？
+    abstain: true
+    authored_by: generator
+  - id: Q38
+    kind: abstain
+    lang: en
+    text: In my notes, which camera brand does Mara Quill use?
+    abstain: true
+    authored_by: generator
+  - id: Q39
+    kind: abstain
+    lang: zh
+    text: 我的資料有寫 Ondine Labs 一年的營收是多少嗎？
+    abstain: true
+    authored_by: generator
+  - id: Q40
+    kind: abstain
+    lang: en
+    text: According to my library, how many members does the Kestrel Allotment society have?
+    abstain: true
+    authored_by: generator

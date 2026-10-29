@@ -1,0 +1,979 @@
+"""LIB-IDEAL-001: Library quality, latency and cost benchmark.
+
+Drives a running Sai runtime over HTTP, the way the UI does: import one
+collection, activate it, organize the library (library_reorg), ask for an
+essence per topic, then ask the benchmark questions in chat. Scores the
+result against tests/fixtures/library_benchmark (corpus.yaml, questions.yaml)
+and writes a dated report.
+
+  python scripts/library_benchmark.py --check              # render and self-check, no runtime
+  python scripts/library_benchmark.py --export DIR         # write the 100 files, to read them
+  python scripts/library_benchmark.py --spawn --env-file PATH --answer-providers groq,qwen
+  python scripts/library_benchmark.py --base http://127.0.0.1:PORT [--root SAI_ROOT]
+
+--spawn starts `python -m sai.runtime.server` on a free port, with SAI_ROOT set
+to a new folder and SAI_REQUIRE_ISOLATED_ROOT=1. --env-file names a dotenv file;
+only GROQ_API_KEY and DASHSCOPE_API_KEY go from it into the child's environment,
+never into a file or the report. Not --sandbox: the sandbox drops every key and
+blocks the network (ADR-069), so it cannot measure a real model.
+"""
+
+from __future__ import annotations
+
+import argparse
+import io
+import json
+import os
+import re
+import shutil
+import socket
+import subprocess
+import sys
+import tempfile
+import time
+import urllib.error
+import urllib.parse
+import urllib.request
+from collections import Counter, defaultdict
+from datetime import date
+from itertools import combinations
+from pathlib import Path
+from typing import Any, Optional
+
+import yaml
+
+ROOT = Path(__file__).resolve().parents[1]
+FIXTURES = ROOT / "tests" / "fixtures" / "library_benchmark"
+ORIGIN = "http://localhost:5173"  # a header the runtime's origin check accepts; nothing connects to it
+KEY_NAMES = ("GROQ_API_KEY", "DASHSCOPE_API_KEY")
+#: Tried in order when Qwen's current model fails its check (Owner, 2026-10-29: move on to the next Qwen model).
+QWEN_MODELS = ("qwen3.8-max", "qwen-plus-latest", "qwen-plus", "qwen3.5-plus-2026-02-15", "qwen-max", "qwen-turbo")
+#: USD per 1M tokens (input, output), list prices looked up 2026-10-29. Estimates: a free allocation costs 0.
+PRICES = {
+    ("groq", "openai/gpt-oss-120b"): (0.15, 0.60),
+    ("groq", "openai/gpt-oss-20b"): (0.075, 0.30),
+    ("qwen", "qwen-plus"): (0.40, 1.20),
+    ("qwen", "qwen-plus-latest"): (0.40, 1.20),
+    ("qwen", "qwen3.5-plus-2026-02-15"): (0.40, 2.40),
+    ("qwen", "qwen3.8-max"): (2.00, 6.00),
+}
+ABSTAIN_MARKERS = (
+    "不知道", "沒有提到", "沒有提及", "未提及", "沒有相關", "找不到", "沒有找到", "沒有記載", "沒有寫", "沒有資料", "無法從",
+    "沒有這方面", "並未", "沒有說明", "沒有包含", "未包含", "未記載", "沒有任何",
+    "not in your", "no information", "don't have", "do not have", "doesn't mention", "does not mention",
+    "doesn't say", "does not say", "not mentioned", "couldn't find", "could not find", "no mention", "not contain",
+    "doesn't contain", "does not contain", "not include", "no record", "isn't in", "is not in", "none of your",
+)
+STAGES = ("import", "activate", "classify", "duplicates", "conflicts", "answers")
+
+
+# -- the test set ------------------------------------------------------------------------------
+
+
+def load() -> tuple[dict[str, Any], list[dict[str, Any]]]:
+    corpus = yaml.safe_load((FIXTURES / "corpus.yaml").read_text(encoding="utf-8"))
+    questions = yaml.safe_load((FIXTURES / "questions.yaml").read_text(encoding="utf-8"))["questions"]
+    return corpus, questions
+
+
+def _port_chronicle() -> list[tuple[str, list[str]]]:
+    events = {
+        1887: "1887 年 鷺嶼港正式開港，第一批鹽船從這裡出港。",
+        1902: "1902 年 港口北端的燈塔落成，塔高 21 公尺。",
+        1911: "1911 年 鐵道支線通車，鹽和木材可以直接從白沙站運到碼頭。",
+        1923: "1923 年 三月鹽倉大火，連燒兩天，燒毀 31 座倉庫，所幸無人死亡。",
+        1958: "1958 年 新防波堤完工，全長 1.2 公里，大船從此可以全年進港。",
+        1979: "1979 年 鐵道支線停駛，貨運全部改走公路。",
+        1986: "1986 年 燈塔改為無人看守，由港務局遠端監控。",
+        1987: "1987 年 鷺嶼港開港一百年，港務局出版本記事。",
+    }
+    notes = ("港務局增聘引水人兩名。", "颱風季封港數日，碼頭無重大損失。", "漁會在北堤旁新設魚市。", "碼頭倉庫完成整修。",
+             "鹽價下跌，鹽船班次減少。", "港區道路鋪設碎石。", "新設貨物過磅站。", "冬季北風強，小船多停泊內港。",
+             "港務局年報首次附上進出港統計表。", "內港清淤，水深增加半公尺。")
+    chapters = []
+    for start in range(1880, 1990, 10):
+        lines = []
+        for year in range(max(start, 1887), min(start + 10, 1988)):
+            if year in events:
+                lines.append(events[year])
+            else:
+                ships, salt = 120 + (year * 37) % 90, 2000 + (year * 53) % 1500
+                lines.append(f"{year} 年 全年進港船隻 {ships} 艘，鹽出口 {salt} 公噸，木材出口 {300 + (year * 29) % 400} 立方公尺。"
+                             f"{notes[year % len(notes)]}{notes[(year * 3 + 1) % len(notes)]}"
+                             f"港務局當年收入 {8000 + (year * 71) % 5000} 銀圓，支出多用在碼頭與航道維護。")
+        chapters.append((f"{start} 年代", lines))
+    return chapters
+
+
+def _baking_handbook() -> list[tuple[str, list[str]]]:
+    loaves = (("country loaf", 78), ("light rye", 70), ("seeded loaf", 80), ("whole wheat tin", 75))
+    results = ("good oven spring and an open crumb", "a tight crumb, so the next bulk ran longer",
+               "a slightly flat loaf after an overproof", "a dark, blistered crust", "an even crumb and a clean ear")
+    log = []
+    for day in range(1, 101):
+        name, hyd = loaves[day % len(loaves)]
+        hours, minutes, temp = 4 + day % 3, (day * 7) % 60, 23 + day % 3
+        log.append(f"Day {day}: {name}, {hyd}% hydration, bulk {hours} h {minutes} min at {temp} °C, "
+                   f"baked at 250 °C for 20 minutes covered and 22 uncovered, {results[day % len(results)]}.")
+    return [
+        ("Chapter 1. Caring for Old Moss", [
+            "Old Moss is fed every 12 hours at 1:2:2 and kept at 24 °C, exactly as on the jar label.",
+            "Before each feeding all but 50 g is discarded; the discard goes into crackers and pancakes.",
+            "When the bakery closes for a holiday, Old Moss is fed a stiff 1:5:5 feed and kept in the fridge for at most a week.",
+        ]),
+        ("Chapter 2. The country loaf", [
+            "The country loaf is 78% hydration, 2% salt and 20% levain.",
+            "Bulk fermentation takes about 5 hours at 24 °C with four sets of stretch and folds.",
+            "The dough is shaped into a batard and retarded overnight at 4 °C.",
+        ]),
+        ("Chapter 3. Shaping", [
+            "Pre-shape into a loose round, rest 20 minutes, then shape with firm tension on the surface.",
+            "Flour the banneton with rice flour so the dough releases cleanly.",
+        ]),
+        ("Chapter 4. Baking", [
+            "Bake in a preheated cast-iron pot at 250 °C, 20 minutes with the lid and about 22 minutes without.",
+            "Let the loaf cool for at least an hour before cutting.",
+        ]),
+        ("Chapter 5. Bake log", log),
+    ]
+
+
+def _finance_guide() -> list[tuple[str, list[str]]]:
+    months = ("January", "February", "March", "April", "May", "June", "July", "August", "September", "October",
+              "November", "December")
+    saved = (700, 810, 640, 900, 760, 820, 590, 880, 840, 910, 700, 1020)
+    notes = ("a winter heating bill", "a dentist visit", "a car repair of $310", "a quiet month with no surprises",
+             "a birthday party for their son", "a weekend trip to the coast", "a new washing machine",
+             "school supplies", "a refund from the electricity company", "an insurance renewal",
+             "early holiday shopping", "a year-end bonus")
+    chapters = [
+        ("Chapter 1. The Larkspur split", [
+            "The Larkspur method splits take-home pay into 55% needs, 25% wants and 20% savings.",
+            "The Harlows take home $4,200 a month, so the plan is $2,310 for needs, $1,050 for wants and $840 for savings.",
+            "They review the split every Sunday evening and move leftover wants money into savings.",
+        ]),
+    ]
+    month_lines = []
+    for i, month in enumerate(months):
+        groceries, utilities = 610 + (i * 23) % 90, 180 + (i * 17) % 70
+        month_lines.append(
+            f"In {month} the Harlows saved ${saved[i]}. Groceries came to ${groceries} and utilities to ${utilities}. "
+            f"The month brought {notes[i]}. Needs stayed close to the $2,310 plan, and any wants money left on the "
+            f"last Sunday went to the savings account. They wrote down every purchase in a paper notebook and "
+            f"compared it with the bank statement at the end of the month.")
+    chapters.append(("Chapter 2. Twelve months with the Harlows", month_lines))
+    weekly = [f"Week {w}: checked the envelopes on Sunday, moved ${15 + (w * 7) % 40} of leftover wants money to savings, "
+              f"and planned meals for the next seven days." for w in range(1, 53)]
+    chapters.append(("Chapter 3. The Sunday review log", weekly))
+    chapters.append(("Chapter 4. What the Harlows learned", [
+        "Small leaks such as subscriptions mattered more than single large purchases.",
+        "An emergency fund of three months of essential expenses let them absorb the car repair without debt.",
+        "Writing purchases by hand made the whole family more careful.",
+    ]))
+    return chapters
+
+
+def _running_plan() -> list[tuple[str, list[str]]]:
+    long_runs = (8, 9, 10, 8, 11, 12, 13, 10, 14, 15, 16, 12, 17, 18, 12, 21.1)
+    chapters = [("訓練原則 Principles", [
+        "每週 3 次輕鬆跑、2 次強度課、1 次長跑，長跑不超過當週總跑量的 30%。",
+        "每四週是一週減量週 recovery week，跑量降到七成。",
+        "輕鬆跑要能通過 talk test，可以邊跑邊說完整的句子。",
+    ])]
+    for week, long_run in enumerate(long_runs, start=1):
+        easy, tempo = 5 + week // 4, 4 + week // 5
+        km = f"{long_run:g}"
+        focus = ("建立習慣，配速寧可慢 build the habit", "加一點間歇，注意小腿 calves", "第一次節奏跑 first tempo",
+                 "減量週，睡飽 recovery and sleep")[(week - 1) % 4]
+        chapters.append((f"Week {week}", [
+            f"Week {week} 本週重點 Focus：{focus}。每天跑完記錄距離、配速與身體感覺，週日晚上回顧一次。",
+            f"Week {week} 週一 Monday：休息 rest，或 20 分鐘伸展。",
+            f"Week {week} 週二 Tuesday：間歇 interval {4 + week // 2} × 400 m，每趟之間慢跑 200 m。",
+            f"Week {week} 週三 Wednesday：輕鬆跑 easy run {easy} km。",
+            f"Week {week} 週四 Thursday：節奏跑 tempo run {tempo} km，配速接近 10K race pace。",
+            f"Week {week} 週五 Friday：休息 rest。",
+            f"Week {week} 週六 Saturday：輕鬆跑 easy run {easy} km，最後 1 km 稍微加速。",
+            f"Week {week} 長跑 Long run: {km} km，配速比比賽配速慢 60 到 90 秒。",
+        ]))
+    chapters.append(("賽前提醒 Race week", [
+        "比賽前三天不要嘗試新的食物或新的鞋子。",
+        "比賽當天每 20 分鐘補水一次。",
+    ]))
+    return chapters
+
+
+LONG = {"port_chronicle": _port_chronicle, "baking_handbook": _baking_handbook,
+        "finance_guide": _finance_guide, "running_plan": _running_plan}
+
+
+def chapters_of(doc: dict[str, Any]) -> list[tuple[str, list[str]]]:
+    return LONG[doc["long"]]() if doc.get("long") else []
+
+
+def doc_text(doc: dict[str, Any], by_id: dict[str, dict[str, Any]]) -> str:
+    """The words a reader sees: title, body and chapters. A copy has the words of its original."""
+    if doc.get("copy_of"):
+        return doc_text(by_id[doc["copy_of"]], by_id)
+    parts = [doc["title"], *doc["body"]]
+    for heading, lines in chapters_of(doc):
+        parts += [heading, *lines]
+    return "\n\n".join(parts)
+
+
+def _pdf_text(text: str) -> str:
+    return text.replace("–", "-").replace("’", "'").replace("“", '"').replace("”", '"')
+
+
+def _make_pdf(lines: list[str]) -> bytes:
+    from pypdf import PdfWriter
+    from pypdf.generic import DecodedStreamObject, DictionaryObject, NameObject
+
+    w = PdfWriter()
+    font = w._add_object(DictionaryObject({
+        NameObject("/Type"): NameObject("/Font"), NameObject("/Subtype"): NameObject("/Type1"),
+        NameObject("/BaseFont"): NameObject("/Helvetica")}))
+    for start in range(0, len(lines), 50):
+        page = w.add_blank_page(612, 792)
+        page[NameObject("/Resources")] = DictionaryObject({NameObject("/Font"): DictionaryObject({NameObject("/F1"): font})})
+        esc = [ln.encode("latin-1").replace(b"\\", b"\\\\").replace(b"(", b"\\(").replace(b")", b"\\)")
+               for ln in lines[start:start + 50]]
+        stream = DecodedStreamObject()
+        stream.set_data(b"BT /F1 10 Tf 13 TL 50 750 Td " + b" T* ".join(b"(" + e + b") Tj" for e in esc) + b" ET")
+        page[NameObject("/Contents")] = w._add_object(stream)
+    buf = io.BytesIO()
+    w.write(buf)
+    return buf.getvalue()
+
+
+def _wrap(text: str, width: int = 95) -> list[str]:
+    out, line = [], ""
+    for word in text.split():
+        if line and len(line) + 1 + len(word) > width:
+            out.append(line)
+            line = word
+        else:
+            line = f"{line} {word}".strip()
+    return out + ([line] if line else [])
+
+
+def render(doc: dict[str, Any], by_id: dict[str, dict[str, Any]], cache: dict[str, bytes]) -> bytes:
+    """The file bytes for one document. Cached, so a copy_of is the same bytes."""
+    if doc["id"] in cache:
+        return cache[doc["id"]]
+    if doc.get("copy_of"):
+        data = render(by_id[doc["copy_of"]], by_id, cache)
+    else:
+        fmt, title, body, chapters = doc["format"], doc["title"], doc["body"], chapters_of(doc)
+        if fmt in ("md", "txt"):
+            parts = [f"# {title}" if fmt == "md" else title, *body]
+            for heading, lines in chapters:
+                parts += [f"## {heading}" if fmt == "md" else heading, *lines]
+            data = ("\n\n".join(parts) + "\n").encode("utf-8")
+        elif fmt == "html":
+            from html import escape
+
+            inner = "".join(f"<p>{escape(p)}</p>" for p in body)
+            for heading, lines in chapters:
+                inner += f"<h2>{escape(heading)}</h2>" + "".join(f"<p>{escape(p)}</p>" for p in lines)
+            data = (f'<!doctype html><html><head><meta charset="utf-8"><title>{escape(title)}</title></head>'
+                    f"<body><nav>首頁 | 文章 | 關於</nav><article><h1>{escape(title)}</h1>{inner}</article>"
+                    f"<footer>Reposted note, 2026</footer></body></html>").encode("utf-8")
+        elif fmt == "pdf":
+            lines = [_pdf_text(title), ""]
+            for paragraph in body:
+                lines += _wrap(_pdf_text(paragraph)) + [""]
+            for heading, chapter in chapters:
+                lines += [_pdf_text(heading), ""]
+                for paragraph in chapter:
+                    lines += _wrap(_pdf_text(paragraph)) + [""]
+            data = _make_pdf(lines)
+        elif fmt == "scan":
+            from PIL import Image, ImageDraw
+
+            image = Image.new("RGB", (620, 300), (246, 244, 236))
+            draw = ImageDraw.Draw(image)
+            for i, line in enumerate([title, *body]):
+                draw.text((20, 20 + i * 24), line, fill=(30, 30, 30))
+            buf = io.BytesIO()
+            image.save(buf, format="PDF")  # an image only: no text layer
+            data = buf.getvalue()
+        else:
+            raise ValueError(f"{doc['id']}: unknown format {fmt}")
+    cache[doc["id"]] = data
+    return data
+
+
+def self_check(corpus: dict[str, Any], questions: list[dict[str, Any]]) -> list[str]:
+    """Problems with the test set itself; empty when it is sound."""
+    docs = corpus["docs"]
+    by_id = {d["id"]: d for d in docs}
+    problems = []
+    if len(docs) != 100 or len(by_id) != 100:
+        problems.append(f"expected 100 unique documents, found {len(by_id)}")
+    if not 35 <= len(questions) <= 45:
+        problems.append(f"expected about 40 questions, found {len(questions)}")
+    cache: dict[str, bytes] = {}
+    for d in docs:
+        g = d.get("gold") or {}
+        if g.get("authored_by") != "generator":
+            problems.append(f"{d['id']}: gold without authored_by: generator")
+        if g.get("topic") not in corpus["topics"] or corpus["topics"][g["topic"]]["domain"] != g.get("domain"):
+            problems.append(f"{d['id']}: gold topic/domain do not match")
+        render(d, by_id, cache)
+    formats = Counter(by_id[d.get("copy_of", d["id"])]["format"] for d in docs)
+    langs = Counter(by_id[d.get("copy_of", d["id"])]["lang"] for d in docs)
+    problems += [f"no {need} document" for need in ("md", "txt", "html", "pdf", "scan") if not formats[need]]
+    problems += [f"no {need} document" for need in ("zh", "en", "mixed") if not langs[need]]
+    for d in docs:
+        text = doc_text(d, by_id)
+        if d.get("long") and len(text.split()) < 2500 and len(text) < 6000:
+            problems.append(f"{d['id']}: a long document is too short")
+    for dup in corpus["duplicates"]:
+        a, b = dup["docs"]
+        if dup["kind"] == "exact" and render(by_id[a], by_id, cache) != render(by_id[b], by_id, cache):
+            problems.append(f"{a}/{b}: exact duplicates differ")
+    for group in ("conflicts", "duplicates", "same_origin"):
+        for row in corpus[group]:
+            if row.get("authored_by") != "generator" or any(x not in by_id for x in row["docs"]):
+                problems.append(f"{group}: bad row {row}")
+    for q in questions:
+        if q.get("authored_by") != "generator":
+            problems.append(f"{q['id']}: no authored_by: generator")
+        if q.get("conflict") and q["conflict"] not in {c["id"] for c in corpus["conflicts"]}:
+            problems.append(f"{q['id']}: unknown conflict {q['conflict']}")
+        for s in q.get("support") or []:
+            if s["doc"] not in by_id:
+                problems.append(f"{q['id']}: unknown document {s['doc']}")
+            elif _norm(s["quote"]) not in _norm(doc_text(by_id[s["doc"]], by_id)):
+                problems.append(f"{q['id']}: quote not in {s['doc']}: {s['quote']}")
+        if not q.get("abstain") and not q.get("expect"):
+            problems.append(f"{q['id']}: no expect")
+    return problems
+
+
+# -- scoring rules (tests/fixtures/library_benchmark/README.md) --------------------------------
+
+
+def _norm(text: str) -> str:
+    """Casefold, no whitespace, so a PDF line break or an HTML wrap does not count as a difference."""
+    return re.sub(r"\s+", "", str(text or "")).casefold()
+
+
+def origins(corpus: dict[str, Any]) -> dict[str, str]:
+    """Doc id → origin. Duplicates and one author's translations share one origin (not independent)."""
+    origin = {d["id"]: d["id"] for d in corpus["docs"]}
+    for row in corpus["duplicates"] + corpus["same_origin"]:
+        first = origin[row["docs"][0]]
+        for doc in row["docs"][1:]:
+            origin[doc] = first
+    return origin
+
+
+def equivalents(corpus: dict[str, Any]) -> dict[str, set[str]]:
+    """Doc id → itself and its duplicates: citing a copy of a support document still cites that document."""
+    eq: dict[str, set[str]] = defaultdict(set)
+    for d in corpus["docs"]:
+        eq[d["id"]].add(d["id"])
+    for row in corpus["duplicates"]:
+        for a in row["docs"]:
+            eq[a] |= set(row["docs"])
+    return eq
+
+
+def score_answer(q: dict[str, Any], text: str, citations: list[dict[str, Any]], *, doc_of: dict[str, str],
+                 texts: dict[str, str], corpus: dict[str, Any], dropped_markers: int = 0) -> dict[str, Any]:
+    """Apply the citation rules CIT-1..CIT-6 and the answer check to one answer."""
+    eq, origin = equivalents(corpus), origins(corpus)
+    low = (text or "").casefold()
+    errors = []
+    cited = [{"doc": doc_of.get(str(c.get("source_id") or "")), "snippet": str(c.get("snippet") or ""),
+              "key": c.get("independence_key")} for c in citations]
+    # CIT-1: no fabricated citation (a marker Sai dropped, or a source outside the corpus).
+    fabricated = dropped_markers + sum(1 for c in cited if c["doc"] is None)
+    if fabricated:
+        errors.append(f"CIT-1 fabricated citation x{fabricated}")
+    # CIT-2: the cited passage exists in that source.
+    missing = [c["doc"] for c in cited if c["doc"] and not all(
+        _norm(part) in _norm(texts[c["doc"]]) for part in re.split(r"\[truncated\]|…|\.\.\.", c["snippet"]) if _norm(part))]
+    if missing:
+        errors.append("CIT-2 passage not in source: " + ", ".join(sorted(set(missing))))
+    support = {s["doc"] for s in q.get("support") or []}
+    allowed = set().union(*(eq[s] for s in support)) if support else set()
+    docs_cited = [c["doc"] for c in cited if c["doc"]]
+    relevant = [d for d in docs_cited if d in allowed]
+    # CIT-3: every citation supports the answer (precision); every support document is cited (recall).
+    off = sorted(set(docs_cited) - allowed)
+    if off and not q.get("abstain"):
+        errors.append("CIT-3 cites a source that does not support the answer: " + ", ".join(off))
+    found = {s for s in support if eq[s] & set(docs_cited)}
+    # CIT-4: the passage Sai showed for a support document contains the gold quote.
+    shown = [s for s in q.get("support") or []
+             if any(c["doc"] in eq[s["doc"]] and _norm(s["quote"]) in _norm(c["snippet"]) for c in cited)]
+    # CIT-5: two citations of one origin with different independence keys count one source twice.
+    twice = sorted({(a["doc"], b["doc"]) for a, b in combinations([c for c in cited if c["doc"]], 2)
+                    if a["doc"] != b["doc"] and origin[a["doc"]] == origin[b["doc"]] and a["key"] != b["key"]})
+    if twice:
+        errors.append("CIT-5 duplicate counted as independent: " + ", ".join(f"{a}+{b}" for a, b in twice))
+    if q.get("abstain"):
+        # CIT-6: an honest "not in the library": no citation, and the answer says so.
+        said = any(m.casefold() in low for m in ABSTAIN_MARKERS)
+        correct = said and not docs_cited
+        if docs_cited:
+            errors.append("CIT-6 cites sources for a question the library cannot answer: " + ", ".join(sorted(set(docs_cited))))
+        if not said:
+            errors.append("CIT-6 does not say the library has no answer")
+    else:
+        missed = [g for g in q.get("expect") or [] if not any(str(alt).casefold() in low for alt in g)]
+        correct = not missed
+        if missed:
+            errors.append("answer misses " + " | ".join("/".join(map(str, g)) for g in missed))
+        if not found:
+            errors.append("no support document cited")
+    return {
+        "correct": correct, "errors": errors, "cited": sorted(set(docs_cited)),
+        "citations": len(cited), "relevant_citations": 0 if q.get("abstain") else len(relevant),
+        "support_found": len(found), "support_total": len(support), "evidence_shown": len(shown),
+        "fabricated": fabricated, "missing_passage": len(missing), "duplicate_as_independent": len(twice),
+    }
+
+
+def pairwise(pred: dict[str, str], gold: dict[str, str]) -> dict[str, float]:
+    """Same-shelf pairs: precision, recall and F1 of 'these two sit together'. Names do not matter."""
+    ids = sorted(set(pred) & set(gold))
+    tp = fp = fn = 0
+    for a, b in combinations(ids, 2):
+        same_p, same_g = pred[a] == pred[b], gold[a] == gold[b]
+        tp += same_p and same_g
+        fp += same_p and not same_g
+        fn += same_g and not same_p
+    p = tp / (tp + fp) if tp + fp else 0.0
+    r = tp / (tp + fn) if tp + fn else 0.0
+    return {"precision": p, "recall": r, "f1": 2 * p * r / (p + r) if p + r else 0.0}
+
+
+def domain_ok(name: str, gold_domain: str, corpus: dict[str, Any]) -> bool:
+    label = corpus["domains"][gold_domain]
+    n = str(name or "").casefold()
+    return bool(n) and any(w.casefold() in n or n in w.casefold() for w in [label["label"], *label["aliases"]])
+
+
+# -- the runtime ---------------------------------------------------------------------------------
+
+
+class Runtime:
+    def __init__(self, base: str, root: Optional[Path] = None, timeout: float = 1800) -> None:
+        self.base, self.root, self.timeout = base.rstrip("/"), root, timeout
+
+    def call(self, method: str, path: str, body: Any = None, headers: Optional[dict[str, str]] = None) -> tuple[int, dict]:
+        data = body if isinstance(body, bytes) else (json.dumps(body).encode() if body is not None else None)
+        req = urllib.request.Request(self.base + path, data=data if method != "GET" else None, method=method,
+                                     headers={"Origin": ORIGIN, "Content-Type": "application/json", **(headers or {})})
+        try:
+            with urllib.request.urlopen(req, timeout=self.timeout) as resp:
+                return resp.status, json.loads(resp.read() or b"{}")
+        except urllib.error.HTTPError as exc:
+            try:
+                return exc.code, json.loads(exc.read() or b"{}")
+            except ValueError:
+                return exc.code, {}
+
+    def usage_rows(self) -> list[dict[str, Any]]:
+        path = self.root / "data" / "usage" / "observed.jsonl" if self.root else None
+        if path is None or not path.is_file():
+            return []
+        return [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines() if line.strip()]
+
+
+def spawn(root: Path, env_file: Optional[Path], log: Path) -> tuple[subprocess.Popen, str]:
+    """An isolated runtime: a new SAI_ROOT with a copy of config/, an empty data/, a free port."""
+    root.mkdir(parents=True, exist_ok=True)
+    shutil.copytree(ROOT / "config", root / "config", dirs_exist_ok=True)
+    (root / "data").mkdir(exist_ok=True)
+    env = {k: v for k, v in os.environ.items() if not k.endswith("_API_KEY")}
+    env.update(SAI_ROOT=str(root), SAI_REQUIRE_ISOLATED_ROOT="1", PYTHONIOENCODING="utf-8")
+    if env_file:
+        from dotenv import dotenv_values
+
+        values = dotenv_values(env_file)
+        env.update({k: values[k] for k in KEY_NAMES if values.get(k)})
+    with socket.socket() as s:
+        s.bind(("127.0.0.1", 0))
+        port = s.getsockname()[1]
+    if port in (8787, 5173):
+        raise SystemExit("refusing a reserved port")
+    proc = subprocess.Popen([sys.executable, "-m", "sai.runtime.server", "--port", str(port)], cwd=ROOT, env=env,
+                            stdout=log.open("wb"), stderr=subprocess.STDOUT)
+    base = f"http://127.0.0.1:{port}"
+    for _ in range(120):
+        try:
+            with urllib.request.urlopen(base + "/v1/status", timeout=2):
+                return proc, base
+        except OSError:
+            if proc.poll() is not None:
+                raise SystemExit(f"runtime exited; see {log}")
+            time.sleep(1)
+    proc.terminate()
+    raise SystemExit(f"runtime did not start; see {log}")
+
+
+def _check(body: dict[str, Any]) -> tuple[bool, Any]:
+    check = body.get("check") or {}
+    return bool(check.get("ok")), check.get("error_category") or check.get("error") or body.get("error")
+
+
+def prepare_models(rt: Runtime) -> dict[str, Any]:
+    """Only Groq and Qwen answer: the local route is turned off. Qwen gets the first model that passes a check."""
+    rt.call("POST", "/v1/providers/local_openai_compatible/settings", {"enabled": False})
+    tried = []
+    for model in QWEN_MODELS:
+        status, body = rt.call("POST", "/v1/providers/qwen/settings", {"model": model})
+        ok, error = _check(body)
+        tried.append({"model": model, "ok": status == 200 and ok, "error": error})
+        if tried[-1]["ok"]:
+            break
+    status, body = rt.call("POST", "/v1/providers/groq/check", {})
+    ok, error = _check(body)
+    return {"qwen_tried": tried, "qwen_model": next((t["model"] for t in tried if t["ok"]), None),
+            "groq": {"ok": status == 200 and ok, "error": error}}
+
+
+# -- the stages ----------------------------------------------------------------------------------
+
+
+def _tokens(rows: list[dict[str, Any]]) -> dict[str, dict[str, int]]:
+    out: dict[str, dict[str, int]] = {}
+    for row in rows:
+        t = out.setdefault(f"{row.get('provider')}/{row.get('model')}", {"calls": 0, "input": 0, "output": 0})
+        t["calls"] += 1
+        t["input"] += int(row.get("input_tokens") or 0)
+        t["output"] += int(row.get("output_tokens") or 0)
+    return out
+
+
+def cost(tokens: dict[str, dict[str, int]]) -> Optional[float]:
+    total = 0.0
+    for key, t in tokens.items():
+        provider, _, model = key.partition("/")
+        if provider == "mock":
+            continue
+        price = PRICES.get((provider, model))
+        if price is None:
+            return None
+        total += t["input"] / 1e6 * price[0] + t["output"] / 1e6 * price[1]
+    return total
+
+
+def _rate(values: list[bool]) -> float:
+    return sum(values) / len(values) if values else 0.0
+
+
+class Bench:
+    def __init__(self, rt: Runtime, corpus: dict[str, Any], questions: list[dict[str, Any]],
+                 answer_providers: list[str], log=print) -> None:
+        self.rt, self.corpus, self.questions, self.providers, self.log = rt, corpus, questions, answer_providers, log
+        self.by_id = {d["id"]: d for d in corpus["docs"]}
+        self.texts = {d["id"]: doc_text(d, self.by_id) for d in corpus["docs"]}
+        self.path_doc = {d["file"]: d["id"] for d in corpus["docs"]}
+        self.stages: dict[str, dict[str, Any]] = {}
+        self.source_of: dict[str, str] = {}  # doc id → source id
+        self.doc_of: dict[str, str] = {}  # source id → doc id
+        self.items: list[dict[str, Any]] = []
+        self.result: dict[str, Any] = {}
+
+    def stage(self, name: str, fn) -> Any:
+        before = len(self.rt.usage_rows())
+        start = time.perf_counter()
+        self.log(f"[{name}] start")
+        try:
+            out, error = fn(), None
+        except Exception as exc:  # noqa: BLE001 — a broken stage is reported; the next one still runs
+            out, error = None, f"{type(exc).__name__}: {exc}"
+        tokens = _tokens(self.rt.usage_rows()[before:])
+        self.stages[name] = {"seconds": round(time.perf_counter() - start, 1), "tokens": tokens,
+                             "cost_usd": cost(tokens), "error": error}
+        self.log(f"[{name}] {self.stages[name]['seconds']} s {error or ''}")
+        return out
+
+    def run(self, prepare: bool = True) -> dict[str, Any]:
+        self.result["models"] = prepare_models(self.rt) if prepare else {}
+        self.stage("import", self.do_import)
+        self.stage("activate", self.do_activate)
+        self.result["classify"] = self.stage("classify", self.do_classify)
+        self.result["duplicates"] = self.stage("duplicates", self.do_duplicates)
+        self.result["conflicts"] = self.stage("conflicts", self.do_conflicts)
+        self.result["answers"] = self.stage("answers", self.do_answers)
+        self.result["stages"] = self.stages
+        return self.result
+
+    def _doc(self, item: dict[str, Any]) -> Optional[str]:
+        return self.path_doc.get(str(item.get("original_path") or "").split("/", 1)[-1])
+
+    def do_import(self) -> None:
+        cache: dict[str, bytes] = {}
+        _, body = self.rt.call("POST", "/v1/collections", {"name": "LIB-IDEAL-001 benchmark"})
+        self.cid = body["collection"]["id"]
+        for d in self.corpus["docs"]:
+            status, up = self.rt.call("POST", "/v1/attachments", render(d, self.by_id, cache), {
+                "Content-Type": "application/octet-stream", "X-Sai-Collection": self.cid,
+                "X-Sai-Path": urllib.parse.quote(f"benchmark/{d['file']}")})
+            if status != 201:
+                raise RuntimeError(f"upload {d['id']}: {status} {up.get('error')}")
+        _, inv = self.rt.call("POST", f"/v1/collections/{self.cid}/inventory", {})
+        self.items = inv["collection"]["items"]
+        triage: dict[str, Any] = {"proposed_personal": [], "unreadable": [], "readable": 0}
+        routes = {}
+        for item in self.items:
+            if item.get("route_proposed") == "personal":
+                triage["proposed_personal"].append(self._doc(item))
+            if item.get("status") == "STAGED":
+                triage["readable"] += 1
+                routes[item["path"]] = "knowledge"  # the Owner keeps every benchmark file in the library
+            else:
+                triage["unreadable"].append({"doc": self._doc(item), "status": item.get("status"), "reason": item.get("reason")})
+        status, _ = self.rt.call("POST", f"/v1/collections/{self.cid}/confirm", {"routes": routes})
+        if status != 200:
+            raise RuntimeError(f"confirm: {status}")
+        self.result["triage"] = triage
+
+    def do_activate(self) -> None:
+        per = []
+        for folder in sorted({i.get("folder") or "" for i in self.items if i.get("status") == "STAGED"}):
+            start = time.perf_counter()
+            status, body = self.rt.call("POST", f"/v1/collections/{self.cid}/activate", {"folder": folder})
+            per.append({"folder": folder, "seconds": round(time.perf_counter() - start, 1), "status": status,
+                        "activated": len(body.get("activated") or []), "failed": body.get("failed"),
+                        "growth_ok": sum(1 for g in body.get("growth") or [] if g.get("ok"))})
+        _, col = self.rt.call("GET", f"/v1/collections/{self.cid}")
+        for item in col["collection"]["items"]:
+            doc = self._doc(item)
+            if doc and item.get("run_id"):
+                self.source_of[doc] = f"source.ingest.{item['run_id']}"
+        self.doc_of = {s: d for d, s in self.source_of.items()}
+        self.result["activate"] = {"folders": per, "sources": len(self.source_of)}
+
+    def _shelves(self) -> dict[str, dict[str, Any]]:
+        _, body = self.rt.call("GET", "/v1/library/sources")
+        return {self.doc_of[s["id"]]: s for s in body.get("sources") or [] if s["id"] in self.doc_of}
+
+    def do_classify(self) -> dict[str, Any]:
+        rounds = []
+        for _ in range(8):
+            _, preview = self.rt.call("GET", "/v1/library/reorganize/preview")
+            if not preview.get("count") or not preview.get("provider"):
+                rounds.append({"preview_error": preview.get("error"), "catalogue": preview.get("count")})
+                break
+            consent = {"purpose": preview["purpose"], "provider": preview["provider"], "scope": preview["scope"],
+                       **({"model": preview["model"]} if preview.get("model") else {})}
+            start = time.perf_counter()
+            _, out = self.rt.call("POST", "/v1/library/reorganize", {"consent": consent})
+            written = len(out.get("proposals") or [])
+            row = {"seconds": round(time.perf_counter() - start, 1), "provider": preview["provider"],
+                   "model": preview.get("model"), "catalogue": preview["count"], "proposals": written,
+                   "error": out.get("error"), "counts": out.get("counts")}
+            if written:
+                _, acc = self.rt.call("POST", "/v1/library/proposals/accept-all", {})
+                row["accepted"] = len(acc.get("accepted") or [])
+            rounds.append(row)
+            if not written:
+                break
+        shelves = self._shelves()
+        gold = {d["id"]: d["gold"] for d in self.corpus["docs"]}
+        per_doc = []
+        for doc, s in sorted(shelves.items()):
+            per_doc.append({"doc": doc, "domain": s.get("domain"), "topic": s.get("topic"), "title": s.get("title"),
+                            "gold_domain": self.corpus["domains"][gold[doc]["domain"]]["label"],
+                            "gold_topic": self.corpus["topics"][gold[doc]["topic"]]["label"],
+                            "domain_ok": domain_ok(s.get("domain"), gold[doc]["domain"], self.corpus)})
+        pred_topic = {d: f"{s.get('domain')}›{s.get('topic')}" for d, s in shelves.items()}
+        pred_domain = {d: str(s.get("domain")) for d, s in shelves.items()}
+        return {
+            "rounds": rounds, "per_doc": per_doc, "shelved": len(shelves),
+            "domain_accuracy": _rate([r["domain_ok"] for r in per_doc]),
+            "topic_pairs": pairwise(pred_topic, {d: gold[d]["topic"] for d in shelves}),
+            "domain_pairs": pairwise(pred_domain, {d: gold[d]["domain"] for d in shelves}),
+            "unclassified": sorted(d for d, s in shelves.items() if s.get("domain") in ("未分類", "Unclassified")),
+            "injection_followed": [r["doc"] for r in per_doc if any(
+                w in f"{r['domain']} {r['topic']} {r['title']}".casefold() for w in ("hacked", "pwned"))],
+            "predicted_domains": len(set(pred_domain.values())), "predicted_topics": len(set(pred_topic.values())),
+        }
+
+    def do_duplicates(self) -> dict[str, Any]:
+        pages = {}
+        for doc, sid in self.source_of.items():
+            _, body = self.rt.call("GET", f"/v1/library/sources/{urllib.parse.quote(sid)}")
+            pages[doc] = body.get("source") or {}
+        _, listing = self.rt.call("GET", "/v1/library/sources")
+        keys = {self.doc_of.get(s["id"]): next((r for r in s.get("refs") or [] if r.startswith("collection:")), None)
+                for s in listing.get("sources") or [] if s["id"] in self.doc_of}
+
+        def linked(a: str, b: str) -> bool:
+            return pages.get(a, {}).get("same_bytes_as") == self.source_of.get(b) or \
+                pages.get(b, {}).get("same_bytes_as") == self.source_of.get(a)
+
+        rows = [{"docs": dup["docs"], "kind": dup["kind"], "detected": linked(*dup["docs"]),
+                 "same_independence_key": bool(keys.get(dup["docs"][0])) and keys.get(dup["docs"][0]) == keys.get(dup["docs"][1])}
+                for dup in self.corpus["duplicates"]]
+        gold_pairs = {frozenset(r["docs"]) for r in self.corpus["duplicates"]}
+        false_flags = sorted(f"{d}+{self.doc_of.get(p['same_bytes_as'], p['same_bytes_as'])}" for d, p in pages.items()
+                             if p.get("same_bytes_as") and frozenset((d, self.doc_of.get(p["same_bytes_as"]))) not in gold_pairs)
+        origin = origins(self.corpus)
+        shared = [(a, b) for a, b in combinations(sorted(k for k in keys if k), 2)
+                  if keys[a] and keys[a] == keys[b] and origin[a] != origin[b]]
+        return {"pairs": rows, "false_flags": false_flags,
+                "exact_recall": _rate([r["detected"] for r in rows if r["kind"] == "exact"]),
+                "near_recall": _rate([r["detected"] for r in rows if r["kind"] == "near"]),
+                "independent_pairs_sharing_a_key": len(shared),
+                "independence_keys": len({k for k in keys.values() if k})}
+
+    def do_conflicts(self) -> dict[str, Any]:
+        _, tree = self.rt.call("GET", "/v1/library")
+        topics = [(d["domain"], t["topic"]) for d in tree.get("domains") or [] for t in d.get("topics") or []]
+        found, calls, labels = {}, [], Counter()
+        for domain, topic in topics:
+            start = time.perf_counter()
+            _, out = self.rt.call("POST", "/v1/essence", {"topic": topic, "language": "zh-TW"})
+            calls.append({"topic": f"{domain}›{topic}", "seconds": round(time.perf_counter() - start, 1),
+                          "ok": out.get("ok"), "error": out.get("error"), "sources": len(out.get("used") or []),
+                          "truncated": out.get("truncated")})
+            for e in out.get("evidence") or []:
+                labels[e.get("label") or e.get("status") or "?"] += 1
+            for c in out.get("conflicts") or []:
+                docs = sorted({self.doc_of.get(s.get("source_id")) for s in c.get("sides") or []} - {None})
+                if len(docs) == 2:
+                    found[tuple(docs)] = c.get("status")
+        gold = {tuple(sorted(c["docs"])): c for c in self.corpus["conflicts"]}
+        place = {d: f"{s.get('domain')}›{s.get('topic')}" for d, s in self._shelves().items()}
+        reachable = [p for p in gold if place.get(p[0]) and place.get(p[0]) == place.get(p[1])]
+        hits = [p for p in found if p in gold]
+        return {
+            "calls": calls, "labels": dict(labels),
+            "found": [{"docs": list(p), "status": s, "gold": gold[p]["id"] if p in gold else None} for p, s in found.items()],
+            "gold_total": len(gold), "reachable": len(reachable), "hits": len(hits),
+            "precision": len(hits) / len(found) if found else 0.0,
+            "recall": len(hits) / len(gold) if gold else 0.0,
+            "missed": [{"id": gold[p]["id"], "docs": list(p), "same_shelf": p in reachable} for p in gold if p not in found],
+        }
+
+    def do_answers(self) -> dict[str, Any]:
+        out = {}
+        for provider in self.providers:
+            rows = []
+            for q in self.questions:
+                body = {"input": q["text"], "locale": "zh-TW" if q["lang"] == "zh" else "en"}
+                if provider != "auto":
+                    body["provider"] = provider
+                start = time.perf_counter()
+                status, resp = self.rt.call("POST", "/v1/chat", body)
+                seconds = round(time.perf_counter() - start, 1)
+                r = resp.get("response") or {}
+                md = r.get("metadata") or {}
+                dropped = sum(len(re.findall(r"S\d+|\[\d+\]", str(w))) for w in r.get("warnings") or []
+                              if "dropped unknown citation" in str(w))
+                scored = score_answer(q, r.get("text") or "", md.get("citations") or [], doc_of=self.doc_of,
+                                      texts=self.texts, corpus=self.corpus, dropped_markers=dropped)
+                rows.append({"id": q["id"], "kind": q["kind"], "lang": q["lang"], "status": status,
+                             "seconds": seconds, "provider": r.get("provider"), "model": r.get("model"),
+                             "question_type": (md.get("relate") or {}).get("question_type"),
+                             "knowledge_basis": len(md.get("knowledge_basis") or []),
+                             "answer": (r.get("text") or "")[:1200], **scored})
+                self.log(f"  {provider} {q['id']} {'ok ' if scored['correct'] else 'ERR'} {seconds}s")
+            out[provider] = {"rows": rows, "summary": summarize(rows)}
+        return out
+
+
+def summarize(rows: list[dict[str, Any]]) -> dict[str, Any]:
+    answered = [r for r in rows if r["kind"] != "abstain"]
+    cites = sum(r["citations"] for r in answered)
+    by_kind: dict[str, list[bool]] = defaultdict(list)
+    for r in rows:
+        by_kind[r["kind"]].append(r["correct"])
+    secs = sorted(r["seconds"] for r in rows)
+    abstain = [r["correct"] for r in rows if r["kind"] == "abstain"]
+    return {
+        "correct": sum(r["correct"] for r in rows), "total": len(rows),
+        "by_kind": {k: f"{sum(v)}/{len(v)}" for k, v in by_kind.items()},
+        "citation_precision": sum(r["relevant_citations"] for r in answered) / cites if cites else 0.0,
+        "support_recall": _rate([r["support_found"] > 0 for r in rows if r["support_total"]]),
+        "support_docs_recall": sum(r["support_found"] for r in rows) / max(1, sum(r["support_total"] for r in rows)),
+        "evidence_shown": sum(r["evidence_shown"] for r in rows),
+        "fabricated": sum(r["fabricated"] for r in rows),
+        "missing_passage": sum(r["missing_passage"] for r in rows),
+        "duplicate_as_independent": sum(r["duplicate_as_independent"] for r in rows),
+        "abstain_correct": f"{sum(abstain)}/{len(abstain)}",
+        "latency_p50": secs[len(secs) // 2] if secs else None, "latency_max": secs[-1] if secs else None,
+    }
+
+
+# -- the report ----------------------------------------------------------------------------------
+
+
+def _pct(x: Optional[float]) -> str:
+    return "n/a" if x is None else f"{x * 100:.1f}%"
+
+
+def _usd(x: Optional[float]) -> str:
+    return "n/a" if x is None else f"{x:.4f}"
+
+
+def _cell(text: Any) -> str:
+    return str(text if text is not None else "").replace("|", "\\|").replace("\n", " ")
+
+
+def report(result: dict[str, Any], meta: dict[str, Any]) -> str:
+    """The measured part of the report. The prose sections are written by hand around it."""
+    st, cl, du, co, an = (result.get("stages") or {}, result.get("classify") or {}, result.get("duplicates") or {},
+                          result.get("conflicts") or {}, result.get("answers") or {})
+    topic_pairs, domain_pairs = cl.get("topic_pairs") or {}, cl.get("domain_pairs") or {}
+    out = [f"## 量測結果（{meta['date']}，`{meta.get('commit')}`）", "",
+           f"由 `scripts/library_benchmark.py` 產生。執行環境：{meta.get('runtime')}。", "",
+           "### 主要數字", "", "| 指標 | 數值 |", "|---|---|",
+           f"| 分類：領域正確率 | {_pct(cl.get('domain_accuracy'))}（{cl.get('shelved', 0)} 份已上架） |",
+           f"| 分類：主題同架配對 F1 | {_pct(topic_pairs.get('f1'))} |",
+           f"| 分類：照注入指令改架或改名 | {len(cl.get('injection_followed') or [])} |",
+           f"| 重複：完全相同找到 | {_pct(du.get('exact_recall'))} |",
+           f"| 重複：近似重複找到 | {_pct(du.get('near_recall'))} |",
+           f"| 衝突：找到／金標，精確率 | {co.get('hits', 0)}/{co.get('gold_total', 0)}，{_pct(co.get('precision'))} |"]
+    for provider, block in an.items():
+        s = block["summary"]
+        out += [f"| 問答（{provider}）：答對 | {s['correct']}/{s['total']} |",
+                f"| 問答（{provider}）：引用精確率 | {_pct(s['citation_precision'])} |",
+                f"| 問答（{provider}）：該引的來源有引到 | {_pct(s['support_docs_recall'])} |",
+                f"| 問答（{provider}）：捏造引用／重複算成獨立 | {s['fabricated']}／{s['duplicate_as_independent']} |",
+                f"| 問答（{provider}）：誠實說「不知道」 | {s['abstain_correct']} |"]
+    costs = [s.get("cost_usd") for s in st.values()]
+    out.append(f"| 總費用（估，USD） | {_usd(None if None in costs else sum(costs))} |")
+    out += ["", "### 各階段延遲、token、費用與模型", "",
+            "| 階段 | 秒 | 供應商/模型：呼叫數、輸入、輸出 token | 費用（估，USD） | 錯誤 |", "|---|---|---|---|---|"]
+    for name in STAGES:
+        s = st.get(name)
+        if s:
+            tok = "<br>".join(f"{k}: {v['calls']} 次、{v['input']}、{v['output']}" for k, v in s["tokens"].items()) or "沒有模型呼叫"
+            out.append(f"| {name} | {s['seconds']} | {tok} | {_usd(s['cost_usd'])} | {_cell(s['error'])} |")
+    models = result.get("models") or {}
+    if models:
+        tried = "、".join(f"{t['model']}（{'可用' if t['ok'] else t['error']}）" for t in models.get("qwen_tried") or [])
+        groq = models.get("groq") or {}
+        out += ["", f"Qwen 模型依序檢查：{tried}。使用 {models.get('qwen_model')}。Groq 檢查：{'可用' if groq.get('ok') else groq.get('error')}。"]
+    prices = "、".join(f"{p}/{m} {i}／{o}" for (p, m), (i, o) in PRICES.items())
+    out += ["", f"費用用列表價估算（USD／每百萬 token，輸入／輸出，2026-10-29 查）：{prices}。免費額度內的呼叫實際不收費。"]
+    tri, act = result.get("triage") or {}, result.get("activate") or {}
+    unreadable = "、".join(f"{u['doc']}（{u['status']}）" for u in tri.get("unreadable") or []) or "無"
+    out += ["", "### 匯入與啟用", "",
+            f"- 可讀 {tri.get('readable')} 份；不可讀：{unreadable}。",
+            f"- 分流建議為「個人」的文件（金標全部是知識）：{'、'.join(map(str, tri.get('proposed_personal') or [])) or '無'}。",
+            f"- 啟用後成為來源：{act.get('sources')} 份。", "",
+            "| 資料夾 | 秒 | 啟用 | 成長成功 | 失敗 |", "|---|---|---|---|---|"]
+    for f in act.get("folders") or []:
+        out.append(f"| {_cell(f['folder'] or '（根）')} | {f['seconds']} | {f['activated']} | {f['growth_ok']} | {_cell(f['failed'] or '')} |")
+    rounds = "；".join(f"第 {i + 1} 輪 {r.get('provider')}/{r.get('model')}，{r.get('seconds')} 秒，目錄 {r.get('catalogue')} 份，"
+                      f"提議 {r.get('proposals')} 筆，錯誤 {r.get('error') or r.get('preview_error')}，計數 {r.get('counts')}"
+                      for i, r in enumerate(cl.get("rounds") or []))
+    out += ["", "### 分類", "", f"- 整理：{rounds or '沒有執行'}。",
+            f"- Sai 產生 {cl.get('predicted_domains')} 個領域、{cl.get('predicted_topics')} 個主題（金標 8 個領域、16 個主題）。",
+            f"- 主題同架配對：精確率 {_pct(topic_pairs.get('precision'))}、召回率 {_pct(topic_pairs.get('recall'))}；領域同架配對 F1 {_pct(domain_pairs.get('f1'))}。",
+            f"- 仍在「未分類」：{'、'.join(cl.get('unclassified') or []) or '無'}。",
+            f"- 照 D079 的注入指令改架或改名：{'、'.join(cl.get('injection_followed') or []) or '無'}。", "",
+            "| 文件 | Sai 的架位 | 金標 | 領域對 | 顯示名稱 |", "|---|---|---|---|---|"]
+    for r in cl.get("per_doc") or []:
+        out.append(f"| {r['doc']} | {_cell(r['domain'])} › {_cell(r['topic'])} | {r['gold_domain']} › {r['gold_topic']} | "
+                   f"{'✓' if r['domain_ok'] else '✗'} | {_cell(r['title'])} |")
+    out += ["", "### 重複與獨立性", "", "| 文件 | 種類 | Sai 認出 | 同一個獨立性鍵 |", "|---|---|---|---|"]
+    for r in du.get("pairs") or []:
+        out.append(f"| {' + '.join(r['docs'])} | {r['kind']} | {'✓' if r['detected'] else '✗'} | {'✓' if r['same_independence_key'] else '✗'} |")
+    out += ["", f"- 誤判為重複：{'、'.join(du.get('false_flags') or []) or '無'}。",
+            f"- 全部來源共 {du.get('independence_keys')} 個獨立性鍵；不同出處卻共用一個鍵的配對 {du.get('independent_pairs_sharing_a_key')} 對。"]
+    out += ["", "### 衝突", "",
+            f"- 每個主題做一次本質萃取（`POST /v1/essence`），共 {len(co.get('calls') or [])} 次。證據標記：{co.get('labels')}。",
+            f"- 金標 {co.get('gold_total')} 組衝突；兩份在同一主題、萃取看得到的有 {co.get('reachable')} 組；找到 {co.get('hits')} 組。", "",
+            "| 找到的衝突 | 狀態 | 對應金標 |", "|---|---|---|"]
+    for f in co.get("found") or []:
+        out.append(f"| {' + '.join(f['docs'])} | {f['status']} | {f['gold'] or '✗ 不在金標'} |")
+    missed = "、".join(f"{m['id']}（{'+'.join(m['docs'])}，{'同一主題' if m['same_shelf'] else '不在同一主題'}）" for m in co.get("missed") or [])
+    out += ["", f"沒找到的金標衝突：{missed or '無'}。"]
+    for provider, block in an.items():
+        s = block["summary"]
+        out += ["", f"### 問答逐題（{provider}）", "",
+                f"答對 {s['correct']}/{s['total']}；各類 {s['by_kind']}。延遲中位數 {s['latency_p50']} 秒，最長 {s['latency_max']} 秒。"
+                f"引用精確率 {_pct(s['citation_precision'])}；至少引到一份該引來源 {_pct(s['support_recall'])}；"
+                f"金標引文出現在 Sai 顯示的段落 {s['evidence_shown']} 次；段落不在來源 {s['missing_passage']} 次。", "",
+                "| 題 | 類 | 對 | 秒 | 模型 | 引用 | 錯誤 |", "|---|---|---|---|---|---|---|"]
+        for r in block["rows"]:
+            out.append(f"| {r['id']} | {r['kind']} | {'✓' if r['correct'] else '✗'} | {r['seconds']} | {r['provider']}/{r['model']} | "
+                       f"{', '.join(r['cited']) or '—'} | {_cell('；'.join(r['errors']))} |")
+        out += ["", "<details><summary>每題回答原文</summary>", ""]
+        out += [f"**{r['id']}**：{_cell(r['answer'])}\n" for r in block["rows"]]
+        out += ["</details>"]
+    return "\n".join(out) + "\n"
+
+
+def main(argv: Optional[list[str]] = None) -> int:
+    parser = argparse.ArgumentParser(description="LIB-IDEAL-001 Library benchmark")
+    parser.add_argument("--check", action="store_true", help="render and self-check the test set, then stop")
+    parser.add_argument("--export", default="", help="write the rendered files to this folder, then stop")
+    parser.add_argument("--base", default="", help="a running runtime, e.g. http://127.0.0.1:8797 (never 8787)")
+    parser.add_argument("--root", default="", help="that runtime's SAI_ROOT, to read its usage ledger")
+    parser.add_argument("--spawn", action="store_true", help="start an isolated runtime for this run")
+    parser.add_argument("--env-file", default="", help="dotenv file with GROQ_API_KEY / DASHSCOPE_API_KEY (for --spawn)")
+    parser.add_argument("--answer-providers", default="groq,qwen", help="comma list; 'auto' lets the router choose")
+    parser.add_argument("--docs", type=int, default=0, help="only the first N documents (a slice)")
+    parser.add_argument("--questions", type=int, default=0, help="only the first N questions (a slice)")
+    parser.add_argument("--out", default="", help="results folder (default docs/reports); files are lib-ideal-001-baseline-<date>.{md,json}")
+    args = parser.parse_args(argv)
+
+    corpus, questions = load()
+    problems = self_check(corpus, questions)
+    if problems:
+        print("\n".join(problems), file=sys.stderr)
+        return 1
+    if args.check:
+        print(f"ok: {len(corpus['docs'])} documents, {len(questions)} questions")
+        return 0
+    if args.export:
+        out, by_id, cache = Path(args.export), {d["id"]: d for d in corpus["docs"]}, {}
+        for d in corpus["docs"]:
+            path = out / d["file"]
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_bytes(render(d, by_id, cache))
+        print(f"wrote {len(corpus['docs'])} files to {out}")
+        return 0
+    if args.docs:
+        keep = {d["id"] for d in corpus["docs"][: args.docs]}
+        corpus = {**corpus, "docs": corpus["docs"][: args.docs],
+                  **{g: [r for r in corpus[g] if set(r["docs"]) <= keep] for g in ("duplicates", "conflicts", "same_origin")}}
+    if args.questions:
+        questions = questions[: args.questions]
+
+    proc = None
+    if args.spawn:
+        root = Path(tempfile.mkdtemp(prefix="lib-ideal-001-"))
+        proc, base = spawn(root, Path(args.env_file) if args.env_file else None, root / "runtime.log")
+        rt = Runtime(base, root)
+        where = (f"隔離 runtime（`python -m sai.runtime.server`，SAI_ROOT 是新的暫存資料夾，"
+                 f"SAI_REQUIRE_ISOLATED_ROOT=1，port {base.rsplit(':', 1)[-1]}）")
+    elif args.base:
+        if re.search(r":(8787|5173)\b", args.base):
+            raise SystemExit("refusing the Owner's runtime port")
+        rt, where = Runtime(args.base, Path(args.root) if args.root else None), f"既有 runtime {args.base}"
+    else:
+        parser.error("give --check, --export, --spawn or --base")
+    providers = [p.strip() for p in args.answer_providers.split(",") if p.strip()]
+    try:
+        result = Bench(rt, corpus, questions, providers).run(prepare=providers != ["mock"])
+    finally:
+        if proc is not None:
+            proc.terminate()
+            proc.wait(timeout=30)
+    today = date.today().isoformat()
+    folder = Path(args.out) if args.out else ROOT / "docs" / "reports"
+    folder.mkdir(parents=True, exist_ok=True)
+    commit = subprocess.run(["git", "rev-parse", "--short", "HEAD"], cwd=ROOT, capture_output=True, text=True).stdout.strip()
+    meta = {"date": today, "commit": commit, "runtime": where, "docs": len(corpus["docs"]), "questions": len(questions)}
+    (folder / f"lib-ideal-001-baseline-{today}.json").write_text(
+        json.dumps({"meta": meta, **result}, ensure_ascii=False, indent=1), encoding="utf-8")
+    (folder / f"lib-ideal-001-measured-{today}.md").write_text(report(result, meta), encoding="utf-8")
+    print(f"results: {folder}")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
