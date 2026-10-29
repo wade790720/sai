@@ -14,7 +14,7 @@ python scripts/library_benchmark.py --check
 python scripts/library_benchmark.py --spawn --env-file <有 GROQ_API_KEY 與 DASHSCOPE_API_KEY 的 dotenv 檔>
 ```
 
-開一個隔離 runtime（新的暫存 SAI_ROOT、`SAI_REQUIRE_ISOLATED_ROOT=1`、隨機 port），跑完全部階段，寫出 `docs/reports/lib-ideal-001-baseline-<日期>.json` 與量測報告。金鑰只傳進子程序的環境變數，不寫進檔案或報告。`--export <資料夾>` 可以把 100 份檔案寫出來，直接打開來看。
+開一個隔離 runtime（新的暫存 SAI_ROOT、`SAI_REQUIRE_ISOLATED_ROOT=1`、隨機 port），跑完全部階段，寫出 `docs/reports/lib-ideal-001-baseline-<日期>.md`（量測報告）與同名 `.json`（原始結果；JSON 是證據，不進 git）。執行中遇到 Groq 免費額度冷卻時，會先等冷卻結束再呼叫，等待秒數另列；Groq 拒絕整理請求時，那一輪改由 Qwen 執行並在報告註明。金鑰只傳進子程序的環境變數，不寫進檔案或報告。`--export <資料夾>` 可以把 100 份檔案寫出來，直接打開來看。
 
 ## 測試集內容
 
