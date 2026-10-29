@@ -20,7 +20,13 @@ python scripts/library_benchmark.py --check
 python scripts/library_benchmark.py --spawn --env-file <有 GROQ_API_KEY 與 DASHSCOPE_API_KEY 的 dotenv 檔>
 ```
 
-開一個隔離 runtime（新的暫存 SAI_ROOT、`SAI_REQUIRE_ISOLATED_ROOT=1`、隨機 port），跑完全部階段，寫出 `docs/reports/lib-ideal-001-baseline-<日期>.md`（量測報告）與同名 `.json`（原始結果；JSON 是證據，不進 git）。`--spawn` 只改暫存 SAI_ROOT 裡的 `config/models.yaml` 副本：Qwen 等候上限 180 秒，各能力的模型鏈都只用 Qwen 模型（qwen3.8-max → qwen-plus-latest → qwen-plus），跑完還原。不改 repo 的設定與產品程式碼。`--answer-providers` 不含 groq 時，整個執行都關掉 Groq。執行中遇到 Groq 免費額度冷卻時，會先等冷卻結束再呼叫，等待秒數另列；Groq 拒絕整理請求時，那一輪改由 Qwen 執行並在報告註明。金鑰只傳進子程序的環境變數，不寫進檔案或報告。`--export <資料夾>` 可以把 100 份檔案寫出來，直接打開來看。
+開一個隔離 runtime（新的暫存 SAI_ROOT、`SAI_REQUIRE_ISOLATED_ROOT=1`、隨機 port），跑完全部階段，寫出 `docs/reports/lib-ideal-001-baseline-<日期>.md`（量測報告）與同名 `.json`（原始結果；JSON 是證據，不進 git）。`--spawn` 只改暫存 SAI_ROOT 裡的 `config/models.yaml` 副本：Qwen 等候上限 180 秒，跑完還原。模型鏈照 Owner 在 repo 設定裡的順序，報告記下每一題、每一階段實際回答的模型。整條鏈都沒有模型回答時（額度用完），問答停下，報告列出用完額度的路由。不改 repo 的設定與產品程式碼。`--answer-providers` 不含 groq 時，整個執行都關掉 Groq。執行中遇到 Groq 免費額度冷卻時，會先等冷卻結束再呼叫，等待秒數另列；Groq 拒絕整理請求時，那一輪改由 Qwen 執行並在報告註明。金鑰只傳進子程序的環境變數，不寫進檔案或報告。`--export <資料夾>` 可以把 100 份檔案寫出來，直接打開來看。
+
+```bash
+python scripts/library_benchmark.py --spawn --env-file <dotenv> --answer-providers qwen --docs 10 --questions 5 --phases answers
+```
+
+日常用切片：`--docs N` 只用前 N 份文件，`--questions N` 只問前 N 題，`--phases` 從 classify、duplicates、conflicts、answers 選要量的階段（匯入與啟用一定會跑）。完整 100 份只在結案時跑。
 
 ## 測試集內容
 

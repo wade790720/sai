@@ -47,9 +47,7 @@ FIXTURES = ROOT / "tests" / "fixtures" / "library_benchmark"
 ORIGIN = "http://localhost:5173"  # a header the runtime's origin check accepts; nothing connects to it
 KEY_NAMES = ("GROQ_API_KEY", "DASHSCOPE_API_KEY")
 #: Tried in order when Qwen's current model fails its check (Owner, 2026-10-29: move on to the next Qwen model).
-QWEN_CHAIN = ["qwen3.8-max", "qwen-plus-latest", "qwen-plus"]
 QWEN_TIMEOUT = 180
-QWEN_MODELS = ("qwen3.8-max", "qwen-plus-latest", "qwen-plus", "qwen3.5-plus-2026-02-15", "qwen-max", "qwen-turbo")
 #: USD per 1M tokens (input, output), list prices looked up 2026-10-29. Estimates: a free allocation costs 0.
 PRICES = {
     ("groq", "openai/gpt-oss-120b"): (0.15, 0.60),
@@ -58,6 +56,9 @@ PRICES = {
     ("qwen", "qwen-plus-latest"): (0.40, 1.20),
     ("qwen", "qwen3.5-plus-2026-02-15"): (0.40, 2.40),
     ("qwen", "qwen3.8-max"): (2.00, 6.00),
+    ("qwen", "deepseek-v4-pro"): (0.55, 2.20),  # estimate; the DashScope list price is not confirmed
+    ("qwen", "glm-5.2"): (0.60, 2.20),  # estimate
+    ("qwen", "glm-5.1"): (0.60, 2.20),  # estimate
 }
 ABSTAIN_MARKERS = (
     "不知道", "沒有提到", "沒有提及", "未提及", "沒有相關", "找不到", "沒有找到", "沒有記載", "沒有寫", "沒有資料", "無法從",
@@ -501,6 +502,24 @@ class Runtime:
 
         return walk(body)
 
+    def exhausted(self) -> list[str]:
+        """provider/model routes the runtime marked out of quota."""
+        _, body = self.call("GET", "/v1/providers")
+        found: set[str] = set()
+
+        def walk(x: Any) -> None:
+            if isinstance(x, dict):
+                if x.get("last_error_code") == "QUOTA_EXHAUSTED" and x.get("provider"):
+                    found.add(f"{x['provider']}/{x.get('model')}")
+                for v in x.values():
+                    walk(v)
+            elif isinstance(x, list):
+                for v in x:
+                    walk(v)
+
+        walk(body)
+        return sorted(found)
+
     def wait_ready(self, provider: Optional[str] = None, limit: float = 300) -> float:
         """Wait while a route cools down (a rate limit), so a measurement is not a cooldown artefact.
         No provider: wait until some network route can answer. Returns the seconds waited."""
@@ -522,7 +541,7 @@ class Runtime:
 
 
 def tune_config(root: Path) -> dict[str, Any]:
-    """In the scratch copy only: Qwen waits QWEN_TIMEOUT s and every chain stays on Qwen models.
+    """In the scratch copy only: Qwen waits QWEN_TIMEOUT s. The Owner's model chain stays as configured.
 
     The original copy is kept as models.yaml.orig; restore_config() puts it back after the run.
     """
@@ -531,13 +550,10 @@ def tune_config(root: Path) -> dict[str, Any]:
     (root / "config" / "models.yaml.orig").write_text(original, encoding="utf-8")
     cfg = yaml.safe_load(original)
     qwen = cfg["providers"]["qwen"]
-    before = {"timeout_seconds": qwen.get("timeout_seconds"), "model_chain": qwen.get("model_chain")}
-    caps = sorted(set(qwen.get("model_chain") or {}) | {"GENERAL", "KNOWLEDGE_EXTRACTION", "FAST", "REASONING"})
+    before = qwen.get("timeout_seconds")
     qwen["timeout_seconds"] = QWEN_TIMEOUT
-    qwen["model_chain"] = {cap: list(QWEN_CHAIN) for cap in caps}
-    qwen["model"] = QWEN_CHAIN[0]
     path.write_text(yaml.safe_dump(cfg, allow_unicode=True, sort_keys=False), encoding="utf-8")
-    return {"before": before, "after": {"timeout_seconds": QWEN_TIMEOUT, "chain": QWEN_CHAIN, "capabilities": caps}}
+    return {"timeout_before": before, "timeout_after": QWEN_TIMEOUT, "chain": qwen.get("model_chain")}
 
 
 def restore_config(root: Path) -> None:
@@ -588,19 +604,15 @@ def _check(body: dict[str, Any]) -> tuple[bool, Any]:
 
 
 def prepare_models(rt: Runtime, providers: list[str]) -> dict[str, Any]:
-    """Only Groq and Qwen answer: the local route is turned off. Qwen gets the first model that passes a check.
+    """Only Groq and Qwen answer: the local route is turned off. Qwen keeps the Owner's model chain.
 
     Without groq among the answer providers, Groq is turned off for every stage.
     """
     rt.call("POST", "/v1/providers/local_openai_compatible/settings", {"enabled": False})
     tuning = json.loads((rt.root / "config_tuning.json").read_text(encoding="utf-8"))         if rt.root and (rt.root / "config_tuning.json").exists() else None
-    tried = []
-    for model in QWEN_MODELS:
-        status, body = rt.call("POST", "/v1/providers/qwen/settings", {"model": model})
-        ok, error = _check(body)
-        tried.append({"model": model, "ok": status == 200 and ok, "error": error})
-        if tried[-1]["ok"]:
-            break
+    status, body = rt.call("POST", "/v1/providers/qwen/check", {})
+    ok, error = _check(body)
+    qwen = {"ok": status == 200 and ok, "error": error}
     if "groq" in providers:
         status, body = rt.call("POST", "/v1/providers/groq/check", {})
         ok, error = _check(body)
@@ -608,8 +620,7 @@ def prepare_models(rt: Runtime, providers: list[str]) -> dict[str, Any]:
     else:
         rt.call("POST", "/v1/providers/groq/settings", {"enabled": False})
         groq = {"ok": False, "error": "off for this run (deferred)"}
-    return {"qwen_tried": tried, "qwen_model": next((t["model"] for t in tried if t["ok"]), None),
-            "groq": groq, "isolated_config": tuning}
+    return {"qwen": qwen, "groq": groq, "isolated_config": tuning, "quota_exhausted": rt.exhausted()}
 
 
 # -- the stages ----------------------------------------------------------------------------------
@@ -676,15 +687,15 @@ class Bench:
         self.log(f"[{name}] {self.stages[name]['seconds']} s {error or ''}")
         return out
 
-    def run(self, prepare: bool = True) -> dict[str, Any]:
+    def run(self, prepare: bool = True, phases: Optional[set[str]] = None) -> dict[str, Any]:
+        """phases: the stages to measure after import and activate, which always run (the others need sources)."""
         self.live = prepare
         self.result["models"] = prepare_models(self.rt, self.providers) if prepare else {}
+        self.result["phases"] = sorted(phases or STAGES[2:], key=STAGES.index)
         self.stage("import", self.do_import)
         self.stage("activate", self.do_activate)
-        self.result["classify"] = self.stage("classify", self.do_classify)
-        self.result["duplicates"] = self.stage("duplicates", self.do_duplicates)
-        self.result["conflicts"] = self.stage("conflicts", self.do_conflicts)
-        self.result["answers"] = self.stage("answers", self.do_answers)
+        for name in self.result["phases"]:
+            self.result[name] = self.stage(name, getattr(self, f"do_{name}"))
         self.result["stages"] = self.stages
         return self.result
 
@@ -873,7 +884,11 @@ class Bench:
                              "question_type": (md.get("relate") or {}).get("question_type"),
                              "knowledge_basis": len(md.get("knowledge_basis") or []),
                              "answer": (r.get("text") or "")[:1200], **scored})
-                self.log(f"  {provider} {q['id']} {'ok ' if scored['correct'] else 'ERR'} {seconds}s")
+                self.log(f"  {provider} {q['id']} {'ok ' if scored['correct'] else 'ERR'} {seconds}s {r.get('model')}")
+                if self.live and r.get("provider") == "mock":  # every model of the chain failed
+                    self.result["quota_stop"] = {"question": q["id"], "exhausted": self.rt.exhausted()}
+                    self.log(f"  stopped: no model answered; out of quota: {self.result['quota_stop']['exhausted']}")
+                    break
             out[provider] = {"rows": rows, "summary": summarize(rows)}
         return out
 
@@ -952,15 +967,19 @@ def report(result: dict[str, Any], meta: dict[str, Any]) -> str:
             out.append(f"| {name} | {s['seconds']} | {s.get('waited_seconds', 0)} | {tok} | {_usd(s['cost_usd'])} | {_cell(s['error'])} |")
     models = result.get("models") or {}
     if models:
-        tried = "、".join(f"{t['model']}（{'可用' if t['ok'] else t['error']}）" for t in models.get("qwen_tried") or [])
-        groq = models.get("groq") or {}
-        out += ["", f"Qwen 模型依序檢查：{tried}。使用 {models.get('qwen_model')}。Groq 檢查：{'可用' if groq.get('ok') else groq.get('error')}。"]
+        qwen, groq = models.get("qwen") or {}, models.get("groq") or {}
+        out += ["", f"Qwen 檢查（鏈上第一個模型）：{'可用' if qwen.get('ok') else qwen.get('error')}。"
+                    f"Groq：{'可用' if groq.get('ok') else groq.get('error')}。"
+                    f"開跑時已用完額度的路由：{'、'.join(models.get('quota_exhausted') or []) or '無'}。"]
         tune = models.get("isolated_config")
         if tune:
             out += ["", f"隔離 runtime 的設定副本（只改暫存 SAI_ROOT 的 config/models.yaml，跑完還原）：Qwen timeout_seconds "
-                        f"{tune['before']['timeout_seconds']} → {tune['after']['timeout_seconds']}；Qwen 模型鏈 "
-                        f"{tune['before']['model_chain']} → {'、'.join(tune['after']['capabilities'])} 都用 "
-                        f"{' → '.join(tune['after']['chain'])}。"]
+                        f"{tune['timeout_before']} → {tune['timeout_after']}。Qwen 模型鏈照 Owner 的設定：{tune['chain']}。"]
+    stop = result.get("quota_stop")
+    if stop:
+        out += ["", f"**問答在 {stop['question']} 停下：整條模型鏈都沒有模型回答。用完額度的路由：{'、'.join(stop['exhausted']) or '不明'}。**"]
+    if result.get("phases") and len(result["phases"]) < len(STAGES) - 2:
+        out += ["", f"這次只量：{'、'.join(result['phases'])}（匯入與啟用一定會跑）。"]
     prices = "、".join(f"{p}/{m} {i}／{o}" for (p, m), (i, o) in PRICES.items())
     out += ["", f"費用用列表價估算（USD／每百萬 token，輸入／輸出，2026-10-29 查）：{prices}。免費額度內的呼叫實際不收費。"]
     tri, act = result.get("triage") or {}, result.get("activate") or {}
@@ -1025,6 +1044,7 @@ def main(argv: Optional[list[str]] = None) -> int:
     parser.add_argument("--answer-providers", default="groq,qwen", help="comma list; 'auto' lets the router choose")
     parser.add_argument("--docs", type=int, default=0, help="only the first N documents (a slice)")
     parser.add_argument("--questions", type=int, default=0, help="only the first N questions (a slice)")
+    parser.add_argument("--phases", default="", help=f"comma list from {', '.join(STAGES[2:])}; import and activate always run")
     parser.add_argument("--out", default="", help="results folder (default docs/reports); files are lib-ideal-001-baseline-<date>.md and .json")
     args = parser.parse_args(argv)
 
@@ -1065,8 +1085,11 @@ def main(argv: Optional[list[str]] = None) -> int:
     else:
         parser.error("give --check, --export, --spawn or --base")
     providers = [p.strip() for p in args.answer_providers.split(",") if p.strip()]
+    phases = {p.strip() for p in args.phases.split(",") if p.strip()} or None
+    if phases and not phases <= set(STAGES[2:]):
+        parser.error(f"--phases takes {', '.join(STAGES[2:])}")
     try:
-        result = Bench(rt, corpus, questions, providers).run(prepare=providers != ["mock"])
+        result = Bench(rt, corpus, questions, providers).run(prepare=providers != ["mock"], phases=phases)
     finally:
         if proc is not None:
             proc.terminate()

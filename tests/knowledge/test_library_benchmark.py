@@ -104,3 +104,22 @@ def test_harness_runs_a_slice_on_the_mock_provider(data, tmp_path):
     assert len(result["answers"]["mock"]["rows"]) == 2
     text = bench.report(result, {"date": "2026-10-29", "commit": "test", "runtime": "mock"})
     assert "### 問答逐題（mock）" in text and "| Q02 |" in text
+
+
+def test_a_slice_measures_only_the_chosen_phases(data, tmp_path):
+    from tests.test_audit_corr_001 import _serve
+
+    corpus, questions = data
+    keep = {d["id"] for d in corpus["docs"][:10]}
+    small = {**corpus, "docs": corpus["docs"][:10],
+             **{g: [r for r in corpus[g] if set(r["docs"]) <= keep] for g in ("duplicates", "conflicts", "same_origin")}}
+    httpd, _core, base = _serve(tmp_path)
+    try:
+        b = bench.Bench(bench.Runtime(base, timeout=120), small, questions[:5], ["mock"], log=lambda *_: None)
+        result = b.run(prepare=False, phases={"answers"})
+    finally:
+        httpd.shutdown()
+    assert list(result["stages"]) == ["import", "activate", "answers"]
+    assert "classify" not in result and len(result["answers"]["mock"]["rows"]) == 5
+    text = bench.report(result, {"date": "2026-10-30", "commit": "test", "runtime": "mock"})
+    assert "這次只量：answers" in text and "| Q05 |" in text
