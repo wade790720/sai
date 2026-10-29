@@ -109,3 +109,20 @@ def test_candidate_merge_redirects_lookup_and_sums_citations():
     assert "花費" in store.get(keep.id).payload["aliases"]
     live = [c for c in store.list(kind=CandidateKind.CONCEPT) if not (c.metadata or {}).get("merged_into")]
     assert len(live) == 1
+
+
+def test_workspace_merge_refuses_a_bad_drop_list_and_changes_nothing(tmp_path: Path):
+    import pytest
+
+    from sai.knowledge.workspace_store import WorkspaceKnowledgeError
+
+    scope = "workspace.local-default"
+    _bundle(tmp_path, scope)
+    store = WorkspaceKnowledgeStore(persist_dir=tmp_path)
+    files = {p.name: p.read_text(encoding="utf-8") for p in (tmp_path / scope).iterdir()}
+    for drop in (["concept.drop", "concept.nope"], ["concept.drop", "concept.drop"], ["concept.drop", "concept.keep"]):
+        with pytest.raises(WorkspaceKnowledgeError):
+            store.merge_concepts(scope_id=scope, keep="concept.keep", drop=drop)
+        assert {p.name: p.read_text(encoding="utf-8") for p in (tmp_path / scope).iterdir()} == files
+        assert store.get_concept("concept.drop", scope_id=scope).id == "concept.drop"
+        assert "定价" not in store.get_concept("concept.keep", scope_id=scope).aliases

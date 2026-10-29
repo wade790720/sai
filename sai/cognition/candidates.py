@@ -458,28 +458,35 @@ class KnowledgeCandidateStore:
         Drop's aliases, source refs and citation count fold into keep. A new
         row on the dropped id points later lookups at keep. Placements are
         copied onto keep when a placement store is passed.
+
+        All or nothing: every id is checked before the first write. Keep is
+        written before the drops, so a write that fails part way leaves the
+        drops live (still listed, still mergeable) and never a drop that
+        points at a keep without its provenance.
         """
         if not keep_id or not drop_ids:
             raise ValueError("keep and drop are required")
         if keep_id in drop_ids:
             raise ValueError("a concept cannot merge into itself")
+        if len(set(drop_ids)) != len(drop_ids):
+            raise ValueError("drop lists the same concept twice")
         with self._write:
             keep = self.get(keep_id)
             if keep is None or (keep.metadata or {}).get("merged_into"):
                 raise KeyError(keep_id)
             if keep.kind is not CandidateKind.CONCEPT:
                 raise ValueError("only concepts merge")
-            refs = list(keep.source_refs)
-            payload = dict(keep.payload or {})
-            aliases = [str(a) for a in (payload.get("aliases") or []) if str(a).strip()]
-            citations = _citation_count(keep)
-            copied: list[str] = []
-            for drop_id in drop_ids:
-                drop = self.get(drop_id)
+            drops = [self.get(drop_id) for drop_id in drop_ids]
+            for drop_id, drop in zip(drop_ids, drops):
                 if drop is None or (drop.metadata or {}).get("merged_into"):
                     raise KeyError(drop_id)
                 if drop.kind is not CandidateKind.CONCEPT or not drop.owner.matches(keep.owner):
                     raise ValueError("drop is not a concept in the same universe")
+            refs = list(keep.source_refs)
+            payload = dict(keep.payload or {})
+            aliases = [str(a) for a in (payload.get("aliases") or []) if str(a).strip()]
+            citations = _citation_count(keep)
+            for drop in drops:
                 citations += _citation_count(drop)
                 refs = list(dict.fromkeys([*refs, *drop.source_refs]))
                 extra = ((drop.payload or {}).get("aliases") or [])
@@ -487,16 +494,18 @@ class KnowledgeCandidateStore:
                     text = str(name or "").strip()
                     if text and text != keep.title and text not in aliases:
                         aliases.append(text)
-                meta = dict(drop.metadata or {})
-                meta["merged_into"] = keep_id
-                self._write_row(drop.model_copy(update={"metadata": meta}))
-                if placements is not None:
-                    copied.extend(_copy_placements(placements, workspace_id or keep.owner.workspace_id, keep_id, drop_id))
             payload["aliases"] = aliases
             keep_meta = dict(keep.metadata or {})
             keep_meta["citation_count"] = citations
             updated = keep.model_copy(update={"source_refs": refs, "payload": payload, "metadata": keep_meta})
             self._write_row(updated)
+            copied: list[str] = []
+            for drop in drops:
+                meta = dict(drop.metadata or {})
+                meta["merged_into"] = keep_id
+                self._write_row(drop.model_copy(update={"metadata": meta}))
+                if placements is not None:
+                    copied.extend(_copy_placements(placements, workspace_id or keep.owner.workspace_id, keep_id, drop.id))
         return {
             "keep": keep_id,
             "drop": list(drop_ids),
