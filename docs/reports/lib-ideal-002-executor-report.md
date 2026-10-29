@@ -4,7 +4,7 @@
 
 ## 來源身分的設計決定
 
-同一個 Workspace 裡，collection 檔案跨匯入的身分是「上傳路徑」：collection item 的 `original_path`，也就是去掉共同上層資料夾之前的路徑。選它的原因是既有模型已經存這個值，不需要新的儲存。
+同一個 Workspace 裡，collection 檔案跨匯入的身分是「上傳路徑」：collection item 的 `original_path`，也就是去掉共同上層資料夾之前的路徑。比對時不分大小寫（Owner 用 Windows），顯示時保留上傳時的寫法。選它的原因是既有模型已經存這個值，不需要新的儲存。
 
 - 先比 bytes。同 bytes 是完全重複，照舊記 `same_bytes_as`，永遠不是新版本。
 - 同路徑、不同 bytes，是最新一版的下一版。記 `revision_of`（上一版的 source id）、`revision`（第一版是 1）、`lineage`（第一版的 source id）。
@@ -22,17 +22,29 @@
 7. **UI**（`LibraryView.tsx`、`model.ts`、zh-TW 與 en 的 `saiShell.json`）：來源頁列出各版本，可以點開其他版本。引文的「為什麼」裡會顯示「第 N 頁 · 第 M 段」。`quoteLocator()` 有一則 vitest。
 8. **文件**：在 SPEC 新增 `source_revisions` 段，版本號沒有升（見「要人決定什麼」）。CURRENT_STATE 的 `knowledge-intake-pipeline` note 補了一句。zh-TW 與 en 手冊的能力表那一列已更新。LOG 加了一筆。
 
+## 獨立測試 FAIL 後的修正
+
+1. **空白頁讓整份 PDF 失去頁碼（BLOCKER）**：原因是空白頁留下四個換行，正規化把它們併成兩個，頁界的檢查因此整個放棄。現在 `intake._join_pages` 會跳過空白頁，再把各頁接起來。空白、只有圖或掃描的中間頁不會收到任何段落，其他頁的頁碼保持正確。
+2. **一份文件只算一筆**：`Library._lineage_index()` 算出要隱藏的 id。目錄、主題數、「同主題的其他來源」和主題萃取都只用一條鏈的最新版。同 bytes 的副本在同一個架位上只算一筆：第一份在這個架位時用第一份，否則用最早上架的那份。Owner 移到別處的副本，仍在它自己的架位上顯示。`POST /v1/essence` 帶 `source_ids` 時，一份文件只留一個 id；單獨要求舊版本仍可執行。舊版本與副本都能用 id 打開。
+   - 原本 main 對副本什麼都不做，目錄會列出每一份。改成「每個架位一份」而不是「全部隱藏」，原因是：全部隱藏會讓 Owner 移走第一份之後，主題整個消失。`m9-library` 的 E2E 會在同一次執行裡重複拖入同 bytes，全部隱藏時這個 E2E 就壞了。
+3. **大小寫**：身分路徑用 casefold 比對，item 保留上傳時的寫法。測試員的 `test_case_difference_is_another_source` 是記錄舊行為的，已改成 `test_case_difference_is_the_same_source`。
+4. **效能**：版本清單用 `_lineage_index()`，依 shelves 檔的狀態（mtime、大小）和來源快取快取。新匯入會新增一行 shelves，所以會重建。有一個測試確認兩次開來源頁之間不會重建，新匯入之後會重建。
+5. **E2E**：測試員的 `ui/e2e/tester-lib-ideal-002.spec.ts` 原本要靠外部準備的 PDF 資料夾，而且預期兩筆。現在改成自己產生 PDF，預期一份文件一筆，預設開最新版，可以切到第 1 版，zh-TW 與 en 的定位文字都會檢查。
+6. **已知且接受**：跨兩頁（或兩段）的引文不會有定位。檢查本身照常通過，只是沒有頁碼和段落。
+
 ## 測試
 
-`tests/knowledge/test_source_revisions.py` 有四個測試，全部用 mock：PDF segment 的頁碼；完全重複和修訂的區分（三版鏈、換路徑、舊版本文字不變、舊引文在舊版找到第 3 頁）；essence 引文帶 segment 和頁碼並存下；掃描檔不進 staging。
+全部用 mock。`tests/knowledge/test_source_revisions.py` 有 7 個測試，測試員的 `tests/knowledge/test_lib_ideal_002_tester_edges.py` 有 7 個，都已提交。
 
-- `python -m pytest -q`：`1 failed, 3351 passed, 13 skipped in 1075.06s`。唯一失敗的是 `tests/ui/test_attachment_composer_003d.py::test_state_machine_checks_pass`，原因是 worktree 沒有 `ui/node_modules`（`Cannot find package 'typescript'`），與本票無關。
-- `python -m pytest -q tests/knowledge tests/test_runtime_chat_003b.py`：`246 passed`。
-- `python scripts/validate_docs.py`：`validate_docs: PASS`。
+- `python -m pytest -q`：`3374 passed, 1 skipped in 1105.78s (0:18:25)`
+- `npx vitest run --dir src`：`Test Files  39 passed (39)`、`Tests  229 passed (229)`
+- `tsc -p tsconfig.app.json --noEmit` 和 `tsc -p tsconfig.node.json --noEmit`（buildinfo 放在 scratch）：都是 exit 0
+- `vite build`（wrapper config，outDir 和 cacheDir 放在 scratch）：`✓ built in 1.12s`
+- Playwright：在新的隔離 sandbox runtime（:8796）和 vite（:5181）上，`m9-library.spec.ts` 加 `tester-lib-ideal-002.spec.ts` 是 `6 passed (28.9s)`，`m8-collection.spec.ts` 是 `1 passed (3.5s)`
+- `python scripts/validate_docs.py`：`validate_docs: PASS`
 
 ## 沒做什麼
 
-- 沒有跑 vitest、tsc、vite build 和 Playwright E2E。這個 worktree 沒有 `ui/node_modules`，依規定沒有安裝。UI 的改動沒有驗證過。
 - 新版本不會繼承上一版的 Owner 架位或顯示名稱。同一個資料夾通常會落到同一個主題，但 Owner 手動移過的架位不會跟著走。
 - growth engine 的 provenance 沒有加頁碼。它用重新切段的文字，segment id 不一定對得上存下的 segments。
 - 沒有 OCR。沒有印刷頁碼，只有實體頁。

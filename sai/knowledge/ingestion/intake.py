@@ -107,4 +107,31 @@ def _load_pdf(path: Path) -> LoadedSource:
         warnings.append(f"PDF text was cut at the reader limit ({len(snap.text)} chars)")
     if snap.empty_pages:
         warnings.append(f"PDF pages without text: {snap.empty_pages[:50]}")
-    return LoadedSource(snap.text, warnings=warnings, pages=snap.pages)
+    text, pages = _join_pages(snap.text, snap.pages)
+    return LoadedSource(text, warnings=warnings, pages=pages)
+
+
+def _join_pages(text: str, bounds: Optional[list[list[int]]]) -> tuple[str, Optional[list[list[int]]]]:
+    """The reader's pages joined again without the blank ones (LIB-IDEAL-002).
+
+    A blank, figure-only or scanned page in the middle left four newlines that
+    normalization collapses, which moved every later offset. Skipping it keeps each
+    other page's [start, end) exact; a skipped page gets an empty range and holds no
+    segment. NUL is removed here too, as normalize_text would.
+    """
+    if not bounds:
+        return text, bounds
+    parts: list[str] = []
+    out: list[list[int]] = []
+    offset = 0
+    for start, end in bounds:
+        page = text[start:end].replace("\u0000", "")
+        if not page:
+            out.append([offset, offset])
+            continue
+        if parts:
+            offset += 2
+        out.append([offset, offset + len(page)])
+        parts.append(page)
+        offset += len(page)
+    return "\n\n".join(parts), out

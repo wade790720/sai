@@ -358,6 +358,9 @@ def respond(core: Any, body: dict[str, Any]) -> dict[str, Any]:
     elif library is not None and topic:
         for item in library.list_sources(topic=topic):
             wanted.append(str(item.get("id") or ""))
+    if hasattr(library, "one_per_document"):
+        # LIB-IDEAL-002: two versions or two copies of one document are one input, never a conflict.
+        wanted = library.one_per_document(wanted)
 
     query = question or topic
     sources: list[dict[str, str]] = []

@@ -118,6 +118,66 @@ def test_essence_quote_keeps_segment_and_page(tmp_path: Path):
     assert saved["evidence"][0]["checks"][0]["page"] == 2
 
 
+def _topic_of(library, sid):
+    return library.page(sid)["topic"]
+
+
+def test_one_document_is_one_entry_and_one_input(tmp_path: Path):
+    library, service = _setup(tmp_path)
+    v1 = _drop(service, {"課程/報告.pdf": make_pdf(PAGES), "課程/別的.pdf": make_pdf(["Another file here, unrelated."])})
+    first, other = v1["課程/報告.pdf"], v1["課程/別的.pdf"]
+    v2 = _drop(service, {"課程/報告.pdf": make_pdf(PAGES[:2] + ["The launch budget is 9100 dollars."])})["課程/報告.pdf"]
+    copy = _drop(service, {"課程/別的.pdf": make_pdf(["Another file here, unrelated."])})["課程/別的.pdf"]
+    assert copy["same_bytes_as"] == _sid(other)
+    topic = _topic_of(library, _sid(v2))
+    listed = [item["id"] for item in library.list_sources(topic=topic)]
+    # The latest version and the first copy only: two documents, two entries.
+    assert sorted(listed) == sorted([_sid(v2), _sid(other)])
+    count = next(t["count"] for d in library.tree()["domains"] for t in d["topics"] if t["topic"] == topic)
+    assert count == 2
+    # Older versions and copies stay reachable by id.
+    assert library.page(_sid(first)) is not None and library.page(_sid(copy)) is not None
+    # A topic essence reads each document once; explicit ids collapse the same way.
+    seen = []
+
+    class Spy(Router):
+        def generate_request(self, request, **kw):
+            seen.append(request.prompt)
+            return super().generate_request(request, **kw)
+
+    core = SimpleNamespace(library=library, router=Spy({"logic": [], "stances": []}), workspace_id=WS, knowledge=None)
+    essence.respond(core, {"topic": topic})
+    assert "9100" in seen[0] and "7300" not in seen[0]
+    assert library.one_per_document([_sid(first), _sid(v2), _sid(other), _sid(copy)]) == [_sid(v2), _sid(other)]
+    assert library.one_per_document([_sid(first)]) == [_sid(first)]  # an old version alone still opens
+
+
+def test_a_copy_on_another_shelf_still_shows_there(tmp_path: Path):
+    library, service = _setup(tmp_path)
+    same = make_pdf(["One and the same document text."])
+    first = _drop(service, {"甲/a.pdf": same, "甲/b.pdf": make_pdf(["Keeps the topic here."])})["甲/a.pdf"]
+    library.reshelve(_sid(first), domain="其他", topic="移走")  # the Owner moved the first copy
+    copy1 = _drop(service, {"甲/a.pdf": same})["甲/a.pdf"]
+    copy2 = _drop(service, {"甲/a.pdf": same})["甲/a.pdf"]
+    topic = _topic_of(library, _sid(copy1))
+    ids = [item["id"] for item in library.list_sources(topic=topic)]
+    # One entry for the document on its old shelf: the earliest copy there.
+    assert _sid(copy1) in ids and _sid(copy2) not in ids
+    assert [item["id"] for item in library.list_sources(topic="移走")] == [_sid(first)]
+
+
+def test_lineage_index_is_cached_and_refreshed_by_a_new_import(tmp_path: Path):
+    library, service = _setup(tmp_path)
+    v1 = _drop(service, {"d/r.pdf": make_pdf(PAGES)})["d/r.pdf"]
+    library.page(_sid(v1))
+    built = library._lineage_index()
+    library.page(_sid(v1))
+    assert library._lineage_index() is built  # no rebuild between page views
+    v2 = _drop(service, {"d/r.pdf": make_pdf(["New content for version two."])})["d/r.pdf"]
+    assert library._lineage_index() is not built
+    assert [row["id"] for row in library.page(_sid(v1))["revisions"]] == [_sid(v1), _sid(v2)]
+
+
 def test_scanned_pdf_is_reported_not_staged(tmp_path: Path):
     _library, service = _setup(tmp_path)
     item = _drop(service, {"d/scan.pdf": scanned_pdf()})["d/scan.pdf"]

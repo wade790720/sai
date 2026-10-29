@@ -461,7 +461,8 @@ class CollectionService:
             prior.setdefault(sha, copy)
         # The highest revision wins: two inventories in one second cannot reorder a chain.
         for _n, _at, _rid, latest in sorted(revisions, key=lambda row: row[:3]):
-            prior[f"path:{latest['path']}"] = latest
+            # The Owner's files live on Windows: Report.pdf and report.pdf are one path.
+            prior[f"path:{latest['path'].casefold()}"] = latest
         return prior
 
     def _stage(self, collection_id: str, n: int, path: str, folder: str, sha: str, scope: KnowledgeScope,
@@ -490,7 +491,7 @@ class CollectionService:
         # the same witness, so it keeps the chain's independence key. Earlier versions
         # stay staged as they were, so a citation of one still resolves to it.
         uploaded = str((files.get(path) or {}).get("original_path") or path)
-        earlier = None if same else (prior or {}).get(f"path:{uploaded}")
+        earlier = None if same else (prior or {}).get(f"path:{uploaded.casefold()}")
         if earlier is not None and earlier.get("independence_key"):
             key = earlier["independence_key"]
             same = {"revision_of": f"source.ingest.{earlier['run_id']}", "revision": int(earlier["revision"]) + 1,
