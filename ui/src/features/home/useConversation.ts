@@ -71,6 +71,38 @@ function finishPostTurn(sent: PendingSend) {
   void runtimeChat(sent.text, chatOpts(sent)).catch(() => undefined)
 }
 
+/** The metadata a just-answered reply keeps. A reloaded thread reads the same
+ *  fields from the saved message, so a field missing here shows only after a reload. */
+export function replyMetadata(meta: Record<string, unknown> | undefined): Record<string, unknown> {
+  return {
+    truncated: Boolean(meta?.truncated),
+    citations: Array.isArray(meta?.citations)
+      ? meta.citations
+      : [],
+    growth_receipt: meta?.growth_receipt,
+    read_sources: Array.isArray(meta?.read_sources) ? meta.read_sources : [],
+    // RUNTIME-CHAT-003B/C: what the runtime did with each attachment.
+    attachment_reads: Array.isArray(meta?.attachment_reads) ? meta.attachment_reads : [],
+    // WORLD-001E.2: growth/world/domain_formation now run as a
+    // background job (response-first) instead of returning a
+    // synchronous growth_receipt — this is what AssistantMessage
+    // polls to show a quiet "world updating" state.
+    cognition: meta?.cognition,
+    // LIVING-004B: the research run behind this answer, if any.
+    research: meta?.research,
+    // ADR-064: the person's highlights recall put into this turn's prompt.
+    excerpts_used: Array.isArray(meta?.excerpts_used) ? meta.excerpts_used : [],
+    // ADR-068: the skills whose full text this turn loaded ("Used skill" line).
+    skills_used: Array.isArray(meta?.skills_used) ? meta.skills_used : [],
+    // RUNTIME-ANSWER-THEN-RELATE-001: the "related to you" layer.
+    relate: meta?.relate,
+    // MODEL-CHAIN-001: each move to the next model of the provider this turn.
+    model_switches: meta?.model_switches,
+    // TRIGGERED-DISCOVERY-001: the cross-domain "maybe related" hints.
+    discovery: Array.isArray(meta?.discovery) ? meta.discovery : [],
+  }
+}
+
 /**
  * The conversation state and its durability rules, shared by every home
  * surface (V4 production plan §4.2). Moved out of SaiHome unchanged so the
@@ -312,31 +344,7 @@ export function useConversation() {
           content: replyText,
           created_at: new Date().toISOString(),
           run_id: response.run_id,
-          metadata: {
-            truncated: Boolean(response.metadata?.truncated),
-            citations: Array.isArray(response.metadata?.citations)
-              ? response.metadata.citations
-              : [],
-            growth_receipt: response.metadata?.growth_receipt,
-            read_sources: Array.isArray(response.metadata?.read_sources) ? response.metadata.read_sources : [],
-            // RUNTIME-CHAT-003B/C: what the runtime did with each attachment.
-            attachment_reads: Array.isArray(response.metadata?.attachment_reads) ? response.metadata.attachment_reads : [],
-            // WORLD-001E.2: growth/world/domain_formation now run as a
-            // background job (response-first) instead of returning a
-            // synchronous growth_receipt — this is what AssistantMessage
-            // polls to show a quiet "world updating" state.
-            cognition: response.metadata?.cognition,
-            // LIVING-004B: the research run behind this answer, if any.
-            research: response.metadata?.research,
-            // ADR-064: the person's highlights recall put into this turn's prompt.
-            excerpts_used: Array.isArray(response.metadata?.excerpts_used) ? response.metadata.excerpts_used : [],
-            // ADR-068: the skills whose full text this turn loaded ("Used skill" line).
-            skills_used: Array.isArray(response.metadata?.skills_used) ? response.metadata.skills_used : [],
-            // RUNTIME-ANSWER-THEN-RELATE-001: the "related to you" layer.
-            relate: response.metadata?.relate,
-            // MODEL-CHAIN-001: each move to the next model of the provider this turn.
-            model_switches: response.metadata?.model_switches,
-          },
+          metadata: replyMetadata(response.metadata),
         },
       ])
       void refreshThreads()
