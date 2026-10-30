@@ -311,7 +311,8 @@ class ModelRouter:
             p = self.providers.get(provider)
             if p is not None:
                 return p
-            return self.providers["mock"]
+            # Unknown name: do not answer from mock. The normal rules below
+            # pick a real route. A typo must not be saved as a mock answer.
 
         rules = self.config.get("routing_rules", {})
         order = list(rules.get(task_type) or rules.get("default") or ["mock"])
