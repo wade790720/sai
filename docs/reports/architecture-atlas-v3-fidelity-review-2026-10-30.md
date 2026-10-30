@@ -102,3 +102,11 @@
 7. 未解資料：十張 LIB-IDEAL 的正式 URL 映射缺少；完整 World／Goal 與未來能力仍依原規劃，不在本輪實作。
 
 本輪沒有留下待修的已知視覺差異。這是指定版面、內容與導覽範圍的工程結論，不代表 Owner 已完成產品驗收。Sai Core、正式資料、8787、付費 Provider、Notion、SPEC、DECISIONS、ROADMAP 及 Scene 均未修改。僅透過 devlog.py 追加工程 LOG 與必要的開發鏡像。獨立分支留供 Owner 檢查，未 push／merge。
+
+## Owner 後續調整：所有頁面同寬，移除全域切換
+
+Owner 最新要求其他頁面與全貌左右對齊。因此移除先前依獨立 V3 保留的 800px 細讀寬度；六個分頁、九系統及 World／Goal 詳情都使用全貌相同的內容寬度，保留置中 1008px 外框與外側留白。返回按鈕也對齊相同左緣。此最新偏好取代前文的 800px 細讀規格。
+
+頁首「現況／理想／差距」原本只篩選可展開的能力證據，不切換主架構圖，容易造成誤解，現已移除。相關能力完整列出，未來能力不再被預設篩選隱藏；每項進度、main 實作、工程驗證、Owner 驗收與 Legacy 標示仍引用正式資料。能力深連結及 Roadmap 往返保留。中英文手冊與空清單說明同步更新，沒有殘留切換模式的提示。
+
+本次驗證：242 src tests、app/node TypeScript、oxlint、Docs validation/bundle、Vite build 通過；171 個邊界／完整證據情境通過（17 視角 × 2 語言 × 5 寬度，加一項未來能力完整性）；既有 156 個導覽情境更新後通過，含鍵盤展開及現代／相容路由往返。零頁面錯誤、MOCK 回應或 runtime 請求。證據：task work/atlas-width-controls-check.json、work/atlas-aligned-zh-TW-overview.png、work/atlas-aligned-zh-TW-understanding.png，以及對應英文截圖。前文 118 張畫面屬前次全頁對照；本次調整另以量測及新截圖覆核。未重跑與本次 UI 調整無關的完整 Python 套件。Owner 驗收仍 pending，未 push 或 merge。

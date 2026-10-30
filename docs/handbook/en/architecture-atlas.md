@@ -2,7 +2,7 @@
 
 Explore Sai from global boundaries through nine systems, local architecture, end-to-end journeys and evidence. This page carries forward desktop diagram V3; that revision number is not Sai’s product version.
 
-Current, Ideal and Gaps use the same canonical capabilities and state from the generated docs bundle. Current is the default. Read main implementation, engineering verification and Owner product acceptance separately; missing acceptance records never imply approval.
+Every view uses the same content width as Overview and presents both existing foundations and future design. Related capabilities, progress and state come from the same canonical records. Read main implementation, engineering verification and Owner product acceptance separately; missing acceptance records never imply approval.
 
 ```sai-atlas
 architecture-atlas

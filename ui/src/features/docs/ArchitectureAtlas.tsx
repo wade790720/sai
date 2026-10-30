@@ -2,7 +2,7 @@ import { Fragment, useState, type ReactNode } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { ArrowDown, ArrowLeft, ArrowUpRight, BrainCircuit, CornerUpLeft, Cpu, Flag, GitCompareArrows, Globe, Hand, KeyRound, Layers, Library, MessagesSquare, Network, PanelsTopLeft, ReceiptText, Route, Save, ShieldCheck, UserRound, Workflow } from 'lucide-react'
 import { atlasModelViews, atlasProcess, atlasSystems, journeys, type AtlasSystem } from './atlasData'
-import { acceptanceText, isLegacyCapability, localText, processLens, roadmapCapabilityHref, roadmapNodes, stateEvidence, visibleCapability, type AtlasMode, type LocalText } from './atlasModel'
+import { acceptanceText, isLegacyCapability, localText, processLens, roadmapCapabilityHref, roadmapNodes, stateEvidence, visibleCapability, type LocalText } from './atlasModel'
 import { useDocsHref, useDocsSourceActions } from './docsLinks'
 import type { DocsBundle } from './types'
 import type { RoadmapNode } from '../dev-docs/roadmapMap'
@@ -13,7 +13,6 @@ import './architecture-atlas.css'
 const icons = [Cpu, Library, UserRound, BrainCircuit, Network, Workflow, Hand, ShieldCheck, PanelsTopLeft]
 const views = [ ['overview','全貌','Overview'], ['understanding','個人理解','Understanding'], ['library','圖書館','Library'], ['journeys','運作旅程','Journeys'], ['roadmap','落地路線','Roadmap'], ['decisions','設計取捨','Design choices'] ] as const
 type View = typeof views[number][0]
-const modes: {id:AtlasMode;label:LocalText}[] = [{id:'current',label:['現況','Current']},{id:'ideal',label:['理想','Ideal']},{id:'gaps',label:['差距','Gaps']}]
 const progress: Record<string,LocalText> = {shipped:['Roadmap：已交付','Roadmap: shipped'],in_progress:['Roadmap：進行中','Roadmap: in progress'],planned:['Roadmap：已規劃','Roadmap: planned'],future:['Roadmap：未來','Roadmap: future']}
 const horizonGuides: Record<string,string> = {
   v1:'A usable core loop for one person on one machine.',
@@ -36,13 +35,13 @@ export function ArchitectureAtlas({bundle,english}: {bundle:DocsBundle;english:b
   const pick=(zh:string,en:string)=>english?en:zh
   const txt=(text:LocalText)=>localText(text,english)
   const href=useDocsHref(); const sourceActions=useDocsSourceActions(); const location=useLocation(); const navigate=useNavigate()
-  const [view,setView]=useState<View>('overview'); const [mode,setMode]=useState<AtlasMode>(()=>location.hash.startsWith('#capability-')?'ideal':'current')
+  const [view,setView]=useState<View>('overview')
   const selection=selectionFor(location.hash)
   const changeView=(id:View)=>{setView(id);if(location.hash)navigate(href('/docs/handbook/architecture-atlas'),{replace:true})}
   const nodes=roadmapNodes(bundle); const byId=new Map(nodes.map(n=>[n.id,n]))
   const selected=atlasSystems.find(s=>s.id===selection)
   const selectedModel=atlasModelViews.find(m=>`#${m.id}`===location.hash)
-  const capabilities=(ids:string[])=>ids.flatMap(id=>{const node=byId.get(id);return node&&visibleCapability(bundle,node,mode)?[node]:[]})
+  const capabilities=(ids:string[])=>ids.flatMap(id=>{const node=byId.get(id);return node?[node]:[]})
   const pageLink=(id:string)=> <Link key={id} to={href(`/docs/handbook/${id}`)}>{id}<ArrowUpRight size={14} aria-hidden /></Link>
   const source=(path:string)=> <span className="atlas-source" key={path}><code>{path}</code>{sourceActions?.({source_path:path,line:1})}</span>
   const jump=(system:AtlasSystem)=> <Link key={system.id} to={href(`/docs/handbook/architecture-atlas#${system.id}`)}>{system.name}<ArrowUpRight size={14} aria-hidden /></Link>
@@ -75,7 +74,7 @@ export function ArchitectureAtlas({bundle,english}: {bundle:DocsBundle;english:b
       </details>
     </section>
   }
-  const capList=(ids:string[],anchors=false)=>{const list=capabilities(ids);return <div className="atlas-caps">{list.length?list.map(node=>cap(node,anchors)):note(pick('此視角沒有對應能力；可切換理想查看設計方向。','No mapped capabilities in this view. Switch to Ideal for design intent.'))}</div>}
+  const capList=(ids:string[],anchors=false)=>{const list=capabilities(ids);return <div className="atlas-caps">{list.length?list.map(node=>cap(node,anchors)):note(pick('正式資料未列出對應能力。','No mapped capabilities are recorded in canonical data.'))}</div>}
   const systemStrips=(s:AtlasSystem,design=false)=>{
     const story=systemNarrative[s.id];const current=relatedNodes(s.capabilities).some(n=>visibleCapability(bundle,n,'current'))
     return <div className="atlas-strips atlas-system-narrative"><AtlasStrip tone={current?'current':'unrecorded'} label={current?pick('已有實作支點','Existing implementation foundations'):pick('目前映射未另列實作支點','No current foundation recorded in this mapping')}>{current?txt(story.foundation):pick('請查看正式能力與證據；不由敘事推定已實作。','Inspect canonical capabilities and evidence; prose does not establish implementation.')}</AtlasStrip><AtlasStrip tone="future" label={pick('完整目標／未來方向','Full goal / future direction')}>{txt(story.direction)}</AtlasStrip>{design&&<AtlasStrip tone="design" label={pick('設計取捨','Design choices')}>{txt(story.design)}{story.decision&&<div className="atlas-links"><Link to={href('/docs/decisions')}>{story.decision} · {(Array.isArray(bundle.decisions)?bundle.decisions:bundle.decisions.decisions).find(d=>d.id===story.decision)?.status??'unrecorded'}</Link></div>}</AtlasStrip>}</div>
@@ -88,14 +87,14 @@ export function ArchitectureAtlas({bundle,english}: {bundle:DocsBundle;english:b
     <p>{pick('測試路徑與工單是證據入口；局部測試或關聯工單不代表整條不變量已被守住，也不代表 Owner 產品驗收。','Tests and tickets are evidence entry points. Partial tests or related tickets do not establish a complete invariant or Owner product acceptance.')}</p>
     <details><summary>WHAT / HOW / WHY</summary><dl className="atlas-explain"><dt>WHAT</dt><dd>{txt(s.what)}</dd><dt>HOW</dt><dd>{txt(s.how)}</dd><dt>WHY</dt><dd>{txt(s.why)}</dd></dl></details>
     <details><summary>{pick('程式／Docs 證據與映射','Code / Docs evidence and mapping')}</summary><p>Atlas node id ↔ capability id ↔ Docs / code / test / ADR</p><div className="atlas-links">{s.pages.map(pageLink)}</div>{s.code.map(source)}</details>
-    <details className="atlas-evidence-disclosure" open={location.hash.startsWith('#capability-')||mode!=='current'||undefined}><summary>{pick('L4｜能力、進度、工程驗證與產品驗收','L4 | Capabilities, progress, engineering checks and product acceptance')}</summary>{capList(s.capabilities,true)}</details>
+    <details className="atlas-evidence-disclosure" open={location.hash.startsWith('#capability-')||undefined}><summary>{pick('L4｜能力、進度、工程驗證與產品驗收','L4 | Capabilities, progress, engineering checks and product acceptance')}</summary>{capList(s.capabilities,true)}</details>
     <div className="atlas-links"><button className="atlas-back-bottom" type="button" onClick={()=>changeView('overview')}><ArrowLeft size={16} aria-hidden/>{pick('返回全貌','Back to overview')}</button>{['atlas.self','atlas.memory'].includes(s.id)&&<button onClick={()=>changeView('understanding')}>{pick('個人理解四層','Four understanding responsibilities')}</button>}{s.id==='atlas.sources'&&<button onClick={()=>changeView('library')}>{pick('Library 七環節','Seven Library stages')}</button>}</div>
   </div>
   return <section className="architecture-atlas" data-testid="architecture-atlas" lang={english?'en':'zh-TW'}>
-    <div className="atlas-toolbar"><div><Layers size={18} aria-hidden/><span>SAI / ARCHITECTURE ATLAS · V3</span></div><div className="atlas-modes" role="group" aria-label={pick('架構視角','Architecture perspective')}>{modes.map(m=><button key={m.id} type="button" aria-pressed={mode===m.id} onClick={()=>setMode(m.id)}>{txt(m.label)}</button>)}</div></div>
+    <div className="atlas-toolbar"><div><Layers size={18} aria-hidden/><span>SAI / ARCHITECTURE ATLAS · V3</span></div></div>
     <p className="atlas-subtitle">{pick('共同資料基礎 · 連續協作 · 受治理行動 · 從結果修正','Shared data foundations · continuous collaboration · governed action · learning from outcomes')}</p>
     <div className="atlas-legend"><span className="is-current">{pick('已有實作支點','Existing foundations')}</span><span className="is-future">{pick('既有方向／未完成','Planned direction / unfinished')}</span><span className="is-design">{pick('設計方向／待落地','Design direction / to be realized')}</span></div>
-    <p className="atlas-reading-note">{pick('綠色是支點，藍色是未完成或深化方向，紫色是設計取捨；工程驗證、設計 accepted 與 Owner 產品驗收分開。現況、理想與差距共用正式能力資料。','Green marks foundations, blue unfinished or further development, and purple design choices. Engineering checks, accepted design and Owner product acceptance remain separate. Current, Ideal and Gaps share canonical capabilities.')}</p>
+    <p className="atlas-reading-note">{pick('綠色是支點，藍色是未完成或深化方向，紫色是設計取捨；工程驗證、設計 accepted 與 Owner 產品驗收分開。各項能力的進度與證據引用同一份正式資料。','Green marks foundations, blue unfinished or further development, and purple design choices. Engineering checks, accepted design and Owner product acceptance remain separate. Capability progress and evidence share the same canonical records.')}</p>
     <nav className="atlas-nav" aria-label={pick('Atlas 閱讀入口','Atlas reading views')}>{views.map(([id,zh,en],i)=>{const Icon=[Layers,BrainCircuit,Library,Workflow,Route,GitCompareArrows][i];return <button key={id} type="button" aria-pressed={!selected&&!selectedModel&&view===id} onClick={()=>changeView(id)}><Icon size={16} aria-hidden/>{pick(zh,en)}</button>})}</nav>
     {selected||selectedModel?<><button className="atlas-back" type="button" onClick={()=>changeView('overview')}><ArrowLeft size={16} aria-hidden/>{pick('返回全貌','Back to overview')}</button>{selected?systemDetail(selected):selectedModel&&<div className="atlas-view" data-atlas-model-detail={selectedModel.id}>{heading('四模型 / '+pick('設計方向','Design intent'),selectedModel.name+' / '+txt(selectedModel.title))}<div className="atlas-strips"><AtlasStrip tone={processLens(bundle,selectedModel.capabilities,'foundation')} label={pick('現有局部支點','Existing partial foundations')}>{txt(selectedModel.foundation)}</AtlasStrip><AtlasStrip tone="future" label={pick('完整目標／未來方向','Full goal / future direction')}>{txt(selectedModel.body)}</AtlasStrip><AtlasStrip tone="design" label={pick('設計方向','Design intent')}>{txt(selectedModel.design)}</AtlasStrip></div>{note(txt(selectedModel.boundary))}<details className="atlas-evidence-disclosure"><summary>{pick('相關局部能力與證據','Related partial capabilities and evidence')}</summary>{capList(selectedModel.capabilities)}</details><button className="atlas-back-bottom" onClick={()=>changeView('overview')}><ArrowLeft size={16} aria-hidden/>{pick('返回全貌','Back to overview')}</button></div>}</>:<>
       {view==='overview'&&<div data-atlas-view="overview">
@@ -143,6 +142,6 @@ export function ArchitectureAtlas({bundle,english}: {bundle:DocsBundle;english:b
 
     </>}
     <div className="atlas-footer">{pick('資料生成時間','Bundle generated')}: {bundle.generated_at??'—'} · SPEC {bundle.spec.system.version}<br/>{pick('圖版源自桌面 V3；Docs 整合為本分支工作，待 Owner 驗收。','Based on desktop V3; this branch’s Docs integration awaits Owner acceptance.')}</div>
-    <div className="atlas-sr" aria-live="polite">{selected?.name??selectedModel?.name??views.find(v=>v[0]===view)?.[english?2:1]} · {txt(modes.find(m=>m.id===mode)!.label)}</div>
+    <div className="atlas-sr" aria-live="polite">{selected?.name??selectedModel?.name??views.find(v=>v[0]===view)?.[english?2:1]}</div>
   </section>
 }
