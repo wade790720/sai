@@ -73,6 +73,8 @@ STRONG_SELF_CATEGORIES = frozenset({"PROJECT", "GOAL", "INTEREST"})
 MAX_KNOWLEDGE_SCAN = 200
 #: LIB-GROWTH-DOMAIN-CAP-001: how many domains and signals a new label is compared with.
 MAX_DOMAIN_SCAN = 500
+#: The signal reason of a Concept that found no close domain while every domain slot was taken.
+NEEDS_SHELF_REASON = "needs a shelf: no close domain, and the domain limit is reached"
 
 
 @dataclass
@@ -83,12 +85,15 @@ class FormationResult:
     placements: list[DomainPlacement] = field(default_factory=list)
     #: TRACK-A A4: set when the broad except fired — the pass did not complete.
     error: Optional[str] = None
+    #: LIB-GROWTH-DOMAIN-CAP-001: Concepts that matched no domain while the tree was full.
+    needs_shelf: list[dict[str, Any]] = field(default_factory=list)
 
     def to_dict(self) -> dict[str, Any]:
         return {
             "formed": [{"id": c.id, "label": c.label, "lifecycle": c.lifecycle} for c in self.formed],
             "skipped": list(self.skipped),
             "error": self.error,
+            "needs_shelf": list(self.needs_shelf),
             "placements": [
                 {"id": p.id, "knowledge_ref": p.knowledge_ref, "domain_ref": p.domain_ref, "lifecycle": p.lifecycle}
                 for p in self.placements
@@ -209,15 +214,21 @@ class DomainFormationService:
                     continue
                 # LIB-GROWTH-DOMAIN-CAP-001: look before creating a domain.
                 label = self.existing_domain_label(title)
+                full = self._tree_full(label)
                 signal = self.domain_signals.record(
                     workspace_id=self.workspace_id,
                     label=label,
                     origin="INFERRED",
-                    reason="source-grounded concept from an activated source"
-                    + ("" if label == title else f" ({title} joins an existing domain)"),
+                    reason=(NEEDS_SHELF_REASON if full else "source-grounded concept from an activated source"
+                            + ("" if label == title else f" ({title} joins an existing domain)")),
                     run_id=None,
                     independence_key=key,
                 )
+                if full:
+                    # Round 2: a full tree never gets a new domain; the Concept waits for a shelf.
+                    result.needs_shelf.append({"concept_id": candidate.id, "label": label})
+                    result.skipped.append({"label": label, "reason": "needs_shelf"})
+                    continue
                 formed = self._evaluate_signal(
                     signal, strong_self_ref=None, source_knowledge_ref=candidate.id
                 )
@@ -485,6 +496,16 @@ class DomainFormationService:
             if best is not None:
                 return best
         return label
+
+    def _tree_full(self, label: str) -> bool:
+        """True when this label is no active domain yet and every domain slot (MAX_DOMAINS) is taken."""
+        from sai.knowledge.library_reorg import MAX_DOMAINS
+
+        norm = normalize_label(label)
+        active = self.domain_candidates.list_active(workspace_id=self.workspace_id, limit=MAX_DOMAIN_SCAN)
+        if any(d.normalized_label == norm or norm in {normalize_label(a) for a in d.aliases} for d in active):
+            return False
+        return len(active) >= MAX_DOMAINS
 
     def _member_titles(self, domain: DomainCandidate) -> list[str]:
         """Titles of the Concepts that already support this domain: its words grow with its members."""

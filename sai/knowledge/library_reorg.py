@@ -339,7 +339,7 @@ class LibraryReorg:
         of the same job finds what it already wrote and adds nothing (LIBRARY-JOBS-001)."""
         by_id = {row["id"]: row for row in rows}
         counts = {"catalogue": len(rows), "unknown_id": 0, "too_long": 0, "unchanged": 0,
-                  "over_limit": 0, "merged": 0, "rejected_before": 0, "repeat": 0}
+                  "over_limit": 0, "merged": 0, "needs_shelf": 0, "rejected_before": 0, "repeat": 0}
         request_id = f"reorg_{uuid4().hex[:12]}"
         tree = self.library.tree()["domains"]
         domains = {d["domain"] for d in tree if d["domain"] not in (UNCLASSIFIED, ARCHIVE)}
@@ -352,16 +352,21 @@ class LibraryReorg:
         written: list[dict[str, Any]] = []
         seen: set[str] = set()
 
+        def fits_domain(d: str) -> bool:
+            """The domain stays inside the tree limit and can still get its code."""
+            if d not in domains and d not in (UNCLASSIFIED, ARCHIVE) and len(domains) >= MAX_DOMAINS:
+                return False
+            return (d == UNCLASSIFIED or d in coded_domains or self.codes.domain(d) is not None
+                    or len(coded_domains) < free_domains)
+
         def fits(d: str, t: str) -> bool:
             """The shelf stays inside the tree limits and can still get its codes."""
-            if d not in domains and d not in (UNCLASSIFIED, ARCHIVE) and len(domains) >= MAX_DOMAINS:
+            if not fits_domain(d):
                 return False
             if t not in topics.get(d, set()) and len(topics.get(d, set())) >= MAX_TOPICS:
                 return False
             if d == UNCLASSIFIED:
                 return True
-            if d not in coded_domains and self.codes.domain(d) is None and len(coded_domains) >= free_domains:
-                return False
             return not (t not in coded_topics.get(d, set()) and self.codes.topic(d, t) is None
                         and len(coded_topics.get(d, set())) >= self.codes.free_topics(d))
 
@@ -393,21 +398,28 @@ class LibraryReorg:
                 if (domain, topic, title) == (row["domain"], row["topic"], row["title"]):
                     counts["unchanged"] += 1
                     continue
-                merged_from = None
+                merged_from, needs_shelf = None, None
                 if not fits(domain, topic):
-                    # LIB-GROWTH-DOMAIN-CAP-001: past a limit, merge into the nearest existing shelf; never drop.
-                    target = _nearest_shelf(domain, topic, row["domain"], tree, domains, topics, fits,
-                                            merged_to.get(domain))
+                    # LIB-GROWTH-DOMAIN-CAP-001: past a limit, merge into the nearest existing shelf that
+                    # shares a concept key or words; with none, the proposal says it needs a shelf. Never dropped.
+                    target = _nearest_shelf(domain, topic, tree, domains, topics, fits, merged_to.get(domain))
+                    named = f"{domain} / {topic}"
                     if target is None:
-                        counts["over_limit"] += 1
-                        continue
-                    merged_to.setdefault(domain, target[0])
-                    merged_from = {"domain": domain, "topic": topic}
-                    domain, topic = target
-                    counts["merged"] += 1
-                    if (domain, topic, title) == (row["domain"], row["topic"], row["title"]):
-                        counts["unchanged"] += 1
-                        continue
+                        needs_shelf = "no_free_topic_code" if fits_domain(domain) else "no_free_domain_code"
+                        reason = _note(f"需要架位：沒有相近的架位，原名 {named}。",
+                                       f"Needs a shelf: no close shelf, originally {named}.", named, reason)
+                        counts["needs_shelf"] += 1
+                    else:
+                        merged_to.setdefault(domain, target[0])
+                        merged_from = {"domain": domain, "topic": topic}
+                        domain, topic = target
+                        into = f"{domain} / {topic}"
+                        reason = _note(f"併入 {into}，原名 {named}。", f"Merged into {into}, originally {named}.",
+                                       named, reason)
+                        counts["merged"] += 1
+                        if (domain, topic, title) == (row["domain"], row["topic"], row["title"]):
+                            counts["unchanged"] += 1
+                            continue
                 new_domain = domain not in domains and domain not in (UNCLASSIFIED, ARCHIVE)
                 code_domain = (domain != UNCLASSIFIED and domain not in coded_domains
                                and self.codes.domain(domain) is None)
@@ -418,13 +430,16 @@ class LibraryReorg:
                     counts["rejected_before"] += 1
                     continue
                 seen.add(sid)
+                if needs_shelf:  # takes no slot and no code: the Owner picks the shelf
+                    code_domain = code_topic = new_domain = False
                 if code_domain:
                     coded_domains.add(domain)
                 if code_topic:
                     coded_topics.setdefault(domain, set()).add(topic)
                 if new_domain:
                     domains.add(domain)
-                topics.setdefault(domain, set()).add(topic)
+                if not needs_shelf:
+                    topics.setdefault(domain, set()).add(topic)
                 pid = (f"prop_{hashlib.sha256(f'{job_id}:{sid}'.encode('utf-8')).hexdigest()[:12]}"
                        if job_id else f"prop_{uuid4().hex[:12]}")
                 if job_id and pid in existing:
@@ -442,6 +457,8 @@ class LibraryReorg:
                     "to": target,
                     # LIB-GROWTH-DOMAIN-CAP-001: the shelf the model named, when it had no free code.
                     **({"merged_from": merged_from} if merged_from else {}),
+                    # No slot and nothing close: accept refuses with this code and the Owner picks a shelf.
+                    **({"needs_shelf": needs_shelf} if needs_shelf else {}),
                     "reason": reason,
                     "by": "sai",
                     "status": PENDING,
@@ -475,7 +492,7 @@ class LibraryReorg:
                 raise ReorgError("stale", 409)
             to = proposal["to"]
             # Codes are never renumbered or reused: with none left, refuse before anything moves.
-            no_code = self.codes.missing(to["domain"], to["topic"])
+            no_code = proposal.get("needs_shelf") or self.codes.missing(to["domain"], to["topic"])
             if no_code:
                 raise ReorgError(no_code, 409)
             old_title = self.library.display_title(sid)
@@ -523,36 +540,45 @@ class LibraryReorg:
         append_jsonl_line(self.file, json.dumps(row, ensure_ascii=False))
 
 
-def _nearest_shelf(domain: str, topic: str, current: str, tree: list[dict[str, Any]], domains: set[str],
+def _nearest_shelf(domain: str, topic: str, tree: list[dict[str, Any]], domains: set[str],
                    topics: dict[str, set[str]], fits: Any, earlier: Optional[str]) -> Optional[tuple[str, str]]:
     """LIB-GROWTH-DOMAIN-CAP-001: the existing (domain, topic) nearest to a shelf that does not fit.
 
-    The domain is the one an earlier source with the same proposed domain went to, else the one
-    sharing the most words with the proposed domain and topic (concept key first), else the
-    source's own domain, else the first in the tree. The proposed topic stays when it fits there,
-    else the nearest existing topic of that domain. None only when no existing shelf fits.
+    The domain is the one an earlier source with the same proposed domain went to, else one with
+    the same concept key, else the one sharing the most words with the proposed domain and topic.
+    The proposed topic stays when it fits there, else the existing topic sharing the most words.
+    None when no shelf shares a concept key or words: never an unrelated shelf.
     """
     from sai.knowledge.concept_key import concept_key
     from sai.runtime.lexical_bridge import scoring_tokens
 
     order = [d["domain"] for d in tree] + sorted(domains - {d["domain"] for d in tree})
     order = [d for d in dict.fromkeys(order) if d in domains and d not in (UNCLASSIFIED, ARCHIVE)]
-    words = scoring_tokens(f"{domain} {topic}")
+    words, t_words = scoring_tokens(f"{domain} {topic}"), scoring_tokens(topic)
     key = concept_key(domain)
 
-    def score(d: str) -> tuple[int, int, int, int]:
+    def score(d: str) -> tuple[bool, bool, int]:
         names = [d, *topics.get(d, set())]
         return (d == earlier, bool(key) and concept_key(d) == key,
-                max(len(words & scoring_tokens(n)) for n in names), d == current)
+                max(len(words & scoring_tokens(n)) for n in names))
 
-    for d in sorted(order, key=score, reverse=True):  # sorted is stable: ties keep tree order
+    for d in sorted(order, key=score, reverse=True):
+        if not any(score(d)):
+            break
         if fits(d, topic):
             return d, topic
-        t_words = scoring_tokens(topic)
-        for t in sorted(sorted(topics.get(d, set())), key=lambda t: len(t_words & scoring_tokens(t)), reverse=True):
-            if fits(d, t):
+        near = sorted(((len(t_words & scoring_tokens(t)), t) for t in sorted(topics.get(d, set()))),
+                      key=lambda x: x[0], reverse=True)
+        for shared, t in near:
+            if shared and fits(d, t):
                 return d, t
     return None
+
+
+def _note(zh: str, en: str, named: str, reason: str) -> str:
+    """The merge or needs-a-shelf sentence in the catalogue's language, before the model's reason."""
+    cjk = any("\u4e00" <= ch <= "\u9fff" for ch in named + reason)
+    return f"{zh if cjk else en} {reason}".strip()[:200]
 
 
 def clear_shelf_name(name: str) -> bool:

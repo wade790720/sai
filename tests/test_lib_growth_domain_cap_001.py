@@ -109,6 +109,71 @@ def test_reorganize_past_the_domain_limit_writes_a_merge_proposal_not_a_drop(tmp
     assert proposal["source_id"] == a
     assert proposal["to"] == {"domain": "醫學", "topic": "高血壓", "title": "高血壓護理"}  # nearest, not the first
     assert proposal["merged_from"] == {"domain": "護理學", "topic": "高血壓"}
+    assert proposal["reason"].startswith("併入 醫學 / 高血壓，原名 護理學 / 高血壓。")
     assert reorg.accept(proposal["id"])["code"]
     assert library._current(b) == owner_shelf
     assert sorted(d["domain"] for d in library.tree()["domains"]) == sorted(names)
+    # Round 2: the Owner fixes a merged shelf with the existing actions; no new screen.
+    assert library.rename(a, "護理學筆記")["shelf"]["title"] == "護理學筆記"
+    moved = library.reshelve(a, domain="健康", topic="護理學")
+    assert (moved["domain"], moved["topic"], moved["by"]) == ("健康", "護理學", "owner")
+    assert library.code(a)
+
+
+def test_a_merge_says_merged_into_x_originally_y_in_english_too(tmp_path):
+    files = {**FILES, **{f"drop/x{i}.html": _html(f"x{i}", "t") for i in range(8)}}
+    library, _s, ids, _v = _setup(tmp_path, files)
+    others = sorted(sid for path, sid in ids.items() if path.startswith("x"))
+    for i, sid in enumerate(others):
+        library.reshelve(sid, domain="Cooking" if i == 0 else f"D{i}", topic="bread")
+    reorg = LibraryReorg(library, router=FakeRouter(_reply(
+        {"source_id": ids["note.html"], "domain": "Baking", "topic": "bread", "title": "Loaf", "reason": "fits"})))
+    (proposal,) = reorg.reorganize(consent=_ok(reorg))["proposals"]
+    assert proposal["to"]["domain"] == "Cooking"  # shares the topic word: the first in the tree with it
+    assert proposal["reason"] == "Merged into Cooking / bread, originally Baking / bread. fits"
+
+
+def test_photography_with_no_close_shelf_needs_a_shelf_and_is_never_merged_into_health(tmp_path):
+    # The 2026-10-31 official run: 8 photography documents went into 健康醫療, the first domain in the tree.
+    from sai.knowledge.library_reorg import ReorgError
+
+    names = ["健康醫療", "運動健身", "烹飪烘焙", "投資理財", "園藝生活", "程式設計", "行銷", "歷史人文"]
+    files = {**FILES, **{f"drop/x{i}.html": _html(f"x{i}", "t") for i in range(8)}}
+    library, _s, ids, _v = _setup(tmp_path, files)
+    for name, sid in zip(names, sorted(sid for path, sid in ids.items() if path.startswith("x"))):
+        library.reshelve(sid, domain=name, topic="入門")
+    a, b = ids["note.html"], ids["n2.html"]
+    reorg = LibraryReorg(library, router=FakeRouter(_reply(
+        {"source_id": a, "domain": "攝影", "topic": "攝影技巧", "title": "曝光三角", "reason": "r"},
+        {"source_id": b, "domain": "攝影", "topic": "攝影構圖", "title": "三分法", "reason": "r"})))
+    out = reorg.reorganize(consent=_ok(reorg))
+    assert out["counts"]["over_limit"] == 0 and out["counts"]["needs_shelf"] == 2 and out["counts"]["merged"] == 0
+    assert [p["source_id"] for p in out["proposals"]] == [a, b]  # never dropped
+    for proposal in out["proposals"]:
+        assert proposal["to"]["domain"] == "攝影" and "merged_from" not in proposal
+        assert proposal["needs_shelf"] == "no_free_domain_code"
+        assert proposal["reason"].startswith("需要架位：沒有相近的架位，原名 攝影 / ")
+        with pytest.raises(ReorgError) as err:
+            reorg.accept(proposal["id"])
+        assert err.value.code == "no_free_domain_code"
+    assert library._current(a)["domain"] != "健康醫療" and library._current(b)["domain"] != "健康醫療"
+
+
+def test_a_full_tree_gets_no_new_growth_domain_and_the_item_needs_a_shelf():
+    from sai.runtime.domain_formation import NEEDS_SHELF_REASON
+
+    _context, signals, domains, formation = _service()
+    subjects = ["酸種麵包", "番茄栽培", "指數投資", "單元測試", "跑步訓練", "電子報", "曝光三角", "港口歷史"]
+    for n, label in enumerate(subjects):
+        _grow(formation, label, f"s{n}a", f"s{n}b")
+    assert len(_labels(domains)) == 8
+    outcome = GrowthOutcome(delta=GrowthDelta(concepts_added=1), created=[_fake_concept("睡眠衛生")])
+    result = formation.evaluate_source_growth(outcome, source_ref="doc:z1", run_id="run_z1")
+    formation.evaluate_source_growth(outcome, source_ref="doc:z2", run_id="run_z2")
+    assert len(_labels(domains)) == 8 and "睡眠衛生" not in _labels(domains)
+    assert result.formed == [] and result.placements == []
+    assert result.needs_shelf == [{"concept_id": outcome.created[0].id, "label": "睡眠衛生"}]
+    assert result.to_dict()["needs_shelf"] and {"label": "睡眠衛生", "reason": "needs_shelf"} in result.skipped
+    assert signals.find_by_label(workspace_id=WORKSPACE, label="睡眠衛生").reason == NEEDS_SHELF_REASON
+    _grow(formation, "番茄栽培技巧", "y1", "y2")  # a match still joins its domain
+    assert len(_labels(domains)) == 8
