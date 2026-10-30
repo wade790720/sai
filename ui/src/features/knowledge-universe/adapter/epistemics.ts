@@ -187,7 +187,7 @@ export function buildConceptDetail(
     domains: concept.domains || [],
     prototype: Boolean(concept.metadata?.prototype) || concept.status === 'prototype',
     claimCount: claims.length,
-    sourceCount: concept.source_refs?.length || 0,
+    sourceCount: concept.independent_source_count ?? (concept.source_refs?.length || 0),
     evidenceCount,
     claims,
     relations: relationsForConcept(payload, conceptId),

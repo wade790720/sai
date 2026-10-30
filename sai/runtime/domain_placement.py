@@ -76,8 +76,12 @@ class DomainPlacement:
     origin_mix: dict[str, int] = field(default_factory=dict)
     metadata: dict[str, Any] = field(default_factory=dict)
 
-    def to_safe_dict(self) -> dict[str, Any]:
-        return scrub_secrets(asdict(self))
+    def to_safe_dict(self, resolver: Any = None) -> dict[str, Any]:
+        """resolver (a KeyResolver): serve independence_groups as document keys (LIB-IDEAL-004)."""
+        data = asdict(self)
+        if resolver is not None:
+            data["independence_groups"] = resolver.keys(self.independence_groups)
+        return scrub_secrets(data)
 
 
 _REQUIRED_FIELDS = ("id", "knowledge_ref", "domain_ref", "created_at", "updated_at")

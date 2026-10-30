@@ -104,8 +104,12 @@ class DomainCandidate:
     related_domain_labels: list[str] = field(default_factory=list)
     metadata: dict[str, Any] = field(default_factory=dict)
 
-    def to_safe_dict(self) -> dict[str, Any]:
+    def to_safe_dict(self, resolver: Any = None) -> dict[str, Any]:
+        """resolver (a KeyResolver): serve independence_groups as document keys (LIB-IDEAL-004).
+        The stored row is never changed; persistence calls this without one."""
         data = asdict(self)
+        if resolver is not None:
+            data["independence_groups"] = resolver.keys(self.independence_groups)
         data["owner_id"] = DEFAULT_OWNER_ID
         data["universe_id"] = universe_id_for_workspace(self.workspace_id)
         return scrub_secrets(data)

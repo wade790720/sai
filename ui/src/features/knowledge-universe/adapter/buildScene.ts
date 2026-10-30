@@ -127,7 +127,7 @@ export function buildScene(payload: KnowledgeExportPayload, nav: KnowledgeNavSta
       if (cl.subject_ref === cid || cl.object_ref === cid) claimIds.add(cl.id)
     }
     const evidenceCount = evidence.filter((e) => claimIds.has(e.claim_ref)).length
-    const sourceCount = concept?.source_refs?.length || 0
+    const sourceCount = concept?.independent_source_count ?? (concept?.source_refs?.length || 0)
     const relationCount = relations.filter(
       (r) => r.source_ref === cid || r.target_ref === cid,
     ).length

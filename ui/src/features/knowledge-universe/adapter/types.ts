@@ -241,6 +241,8 @@ export interface KnowledgeExportPayload {
       description?: string | null
       domains?: string[]
       source_refs?: string[]
+      /** LIB-IDEAL-004: distinct documents; versions and copies count once. */
+      independent_source_count?: number
       claim_refs?: string[]
       status?: string | null
       metadata?: Record<string, unknown>

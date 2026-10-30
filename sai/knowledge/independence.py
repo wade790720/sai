@@ -52,11 +52,12 @@ _SOURCE_PREFIX = "source.ingest."
 
 
 class KeyResolver:
-    """Reads keys stored before LIB-IDEAL-004 (domain signals, candidate source_refs).
+    """Reads stored keys (domain signals and groups, candidate source_refs) as document keys.
 
-    A folder key resolves through the source the row names (a candidate's run_id), else
-    to the one document root every known source with that folder key shares. Otherwise
-    it stays itself: one source of its own, never merged with another key.
+    A known source id resolves to its document key, so two versions count once. A folder
+    key resolves through the source the row names (a candidate's run_id), else to the one
+    document root every known source with that folder key shares. Otherwise a key stays
+    itself: one source of its own, never merged with another key.
     """
 
     def __init__(self, sources: Iterable[Any] = (), *, find: Optional[Callable[[str], Any]] = None) -> None:
@@ -85,7 +86,8 @@ class KeyResolver:
     def key(self, key: Any, *, source_id: Optional[str] = None) -> str:
         key = str(key or "").strip()
         if not is_folder_key(key):
-            return key
+            # A known source id (a chat citation of v2) is that source's document key.
+            return (self.source_key(key) if key.startswith(_SOURCE_PREFIX) else None) or key
         return self.source_key(source_id) or self._folder.get(key) or key
 
     def keys(self, keys: Iterable[Any], *, source_id: Optional[str] = None) -> list[str]:

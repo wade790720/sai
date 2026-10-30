@@ -1759,7 +1759,7 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
                     "enabled": core.world.enabled,
                     "self_items": [i.to_safe_dict() for i in self_items],
                     "domain_signals": [s.to_safe_dict() for s in signals],
-                    "domain_candidates": [d.to_safe_dict() for d in domains],
+                    "domain_candidates": [d.to_safe_dict(core.key_resolver()) for d in domains],
                 },
             )
             return
@@ -1783,7 +1783,7 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
             )
             self._json(
                 200,
-                {"ok": True, "count": len(domains), "domains": [d.to_safe_dict() for d in domains]},
+                {"ok": True, "count": len(domains), "domains": [d.to_safe_dict(core.key_resolver()) for d in domains]},
             )
             return
 
@@ -1794,7 +1794,7 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
             if domain is None or domain.workspace_id != core.workspace_id:
                 self._json(404, {"ok": False, "error": "not_found"})
             else:
-                self._json(200, {"ok": True, "domain": domain.to_safe_dict()})
+                self._json(200, {"ok": True, "domain": domain.to_safe_dict(core.key_resolver())})
             return
 
         # WORLD-001C — the one read a future UI should use instead of
@@ -2859,7 +2859,7 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
             except PersistenceError as exc:
                 self._json(500, {"ok": False, "error": str(exc), "durable": False})
                 return
-            self._json(200, {"ok": True, "placement": placement.to_safe_dict()})
+            self._json(200, {"ok": True, "placement": placement.to_safe_dict(core.key_resolver())})
             return
 
         # WORLD-001E.1 — Safe Personal World Reset & Recovery. Governed
@@ -3054,7 +3054,7 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
             if domain is None:
                 self._json(404, {"ok": False, "error": "not_found"})
             else:
-                self._json(200, {"ok": True, "domain": domain.to_safe_dict()})
+                self._json(200, {"ok": True, "domain": domain.to_safe_dict(core.key_resolver())})
             return
 
         # WORLD-001D — placement detach. Hides it from the active graph
@@ -3070,7 +3070,7 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
             if placement is None:
                 self._json(404, {"ok": False, "error": "not_found"})
             else:
-                self._json(200, {"ok": True, "placement": placement.to_safe_dict()})
+                self._json(200, {"ok": True, "placement": placement.to_safe_dict(core.key_resolver())})
             return
 
         if path.startswith("/v1/memory/") or path.startswith("/memory/"):

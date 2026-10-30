@@ -12,7 +12,7 @@ PUBLIC = {
     "cognitive_home_state", "confirm_memory", "create_excerpt", "create_procedure_candidate",
     "daily_draft", "daily_recall", "daily_review_case", "daily_sources", "daily_view",
     "delete_thread", "excerpt_view", "get_events_for_run", "get_outcome", "get_proposal",
-    "get_review", "get_thread", "handle", "list_outcomes", "list_proposals", "list_runs",
+    "get_review", "get_thread", "handle", "key_resolver", "list_outcomes", "list_proposals", "list_runs",
     "list_thread_messages", "list_threads", "memory_list", "new_thread", "north_star",
     "note_event", "open_thread", "read_source", "recent_events", "record_outcome",
     "record_review_outcome", "relate_run", "research_cancel", "research_claim_preview",

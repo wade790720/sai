@@ -157,6 +157,44 @@ def test_candidate_evidence_count_reads_an_old_folder_ref_as_its_document():
     assert growth.get_candidate(concept.id)["independent_source_count"] == 1
 
 
+def test_candidate_count_chat_ref_of_v2_plus_activation_root_is_one():
+    """A concept from A v1's activation (ref A1), reinforced in chat citing A v2 (ref = source id A2)."""
+    sources = [_src(A1), _src(A2, independence_key=A1, lineage=A1)]
+    growth = GrowthService(workspace_id=WS)
+    growth.key_resolver = lambda: KeyResolver(sources)
+    concept = KnowledgeCandidate(kind=CandidateKind.CONCEPT, owner=UniverseRef.for_workspace(WS), title="季報",
+                                 payload={"canonical_name": "季報"}, provenance={"origin": "SOURCE_GROUNDED"},
+                                 source_refs=[A1, A2], run_id="a1")
+    growth.candidates.append(concept)
+    assert growth.get_candidate(concept.id)["independent_source_count"] == 1
+
+
+def test_domain_groups_are_served_resolved_and_stored_raw():
+    """A domain formed before LIB-IDEAL-004 from A (folder key) and G; A's v2 then adds A's root."""
+    G1 = "source.ingest.g1"
+    sources = [_src(A1, independence_key=OLD), _src(A2, independence_key=A1, lineage=A1), _src(G1)]
+    formation, domains, outcome = _formation()
+    formation.evaluate_source_growth(outcome, source_ref=OLD, run_id="old-a")  # no resolver: as before the change
+    formation.evaluate_source_growth(outcome, source_ref=G1, run_id="old-g")
+    formation.key_resolver = lambda: KeyResolver(sources)
+    formation.evaluate_source_growth(outcome, source_ref=source_independence_key(sources[1].metadata, A2), run_id="new")
+    [domain] = domains.list_active(workspace_id=WS)
+    assert len(domain.independence_groups) == 3  # the stored row is not rewritten
+    assert domain.to_safe_dict(KeyResolver(sources))["independence_groups"] == [A1, G1]
+    assert len(domain.to_safe_dict()["independence_groups"]) == 3  # persistence writes the raw row
+
+
+def test_resolver_edges():
+    assert KeyResolver().keys([OLD, OLD, "", None]) == [OLD]
+    assert KeyResolver([], find=lambda sid: None).key(OLD, source_id=A1) == OLD  # a deleted source
+    bad = KeyResolver([_src(A1, independence_key=OLD), SimpleNamespace(id="", metadata={}),
+                       SimpleNamespace(id="x", metadata=None)])
+    assert bad.key(OLD) == A1
+    assert KeyResolver([_src(f"source.ingest.n{i}", independence_key=OLD) for i in range(50)]).key(OLD) == OLD
+    assert KeyResolver([_src(A2, lineage=A1)]).key(A2) == A1  # a known source id is its document
+    assert KeyResolver().key("youtube:abc") == "youtube:abc"
+
+
 def _old_folder(tmp_path: Path):
     """Two different documents staged before LIB-IDEAL-004 in one folder, and a concept grown only from A."""
     library, service = _setup(tmp_path)

@@ -56,15 +56,18 @@ class PersonalWorldGraphService:
         self.domain_candidates = domain_candidates
         self.domain_placements = domain_placements
         self.knowledge_candidates = knowledge_candidates
+        # LIB-IDEAL-004: builds a KeyResolver, set by SaiCore. Groups are served resolved.
+        self.key_resolver: Optional[Any] = None
 
     def build(self) -> dict[str, Any]:
+        resolver = self.key_resolver() if self.key_resolver is not None else None
         self_items = [
             i.to_safe_dict() for i in self.personal_context.list_active(workspace_id=self.workspace_id)
         ]
 
         active_domains = self.domain_candidates.list_active(workspace_id=self.workspace_id)
         active_domain_ids = {d.id for d in active_domains}
-        domains = [d.to_safe_dict() for d in active_domains]
+        domains = [d.to_safe_dict(resolver) for d in active_domains]
 
         knowledge_nodes: list[dict[str, Any]] = []
         visible_knowledge_ids: set[str] = set()
@@ -83,7 +86,7 @@ class PersonalWorldGraphService:
                     continue
                 if p.knowledge_ref not in visible_knowledge_ids:
                     continue
-                placements.append(p.to_safe_dict())
+                placements.append(p.to_safe_dict(resolver))
 
         placements_by_knowledge: dict[str, list[dict[str, Any]]] = {}
         for p in placements:
