@@ -908,7 +908,11 @@ nodes:
     serves:
       - see
     why: 球是 Sai 的存在，不住在 Chat 裡；回答、動態、計畫都圍著它。
-    problem: 首頁的細節仍在依你的日常使用調整。
+    problem: LEGACY-ROUTES-002（2026-10-31）之後 / 就是 V4 首頁，/next 轉回 /。剩下的是你日常使用後的回饋。
+    acceptance: owner_pending
+    acceptance_note: Owner 用 / 當首頁過幾天，說可以。
+    tickets:
+      - LEGACY-ROUTES-002
     horizon: v1.1
   - id: knowledge-views
     title: 知識與個人世界視圖
@@ -930,7 +934,11 @@ nodes:
       - see
       - feed
     why: 知識與個人世界要能看、能歸檔、能改名、能移動。
-    problem: 3D 鏡頭與 V4 知識視圖重疊，要收斂成一套。
+    problem: 3D 鏡頭已隨 LEGACY-ROUTES-001（2026-10-30）移除，只剩 V4 知識視圖。剩下的是你看過 /?view=knowledge 後的回饋。
+    acceptance: owner_pending
+    acceptance_note: Owner 看過 V4 知識視圖（/?view=knowledge），說可以。
+    tickets:
+      - LEGACY-ROUTES-001
     horizon: v1.1
   - id: settings
     title: 設定與引擎控制

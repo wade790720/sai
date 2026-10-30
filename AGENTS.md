@@ -6,7 +6,7 @@ This is the first document any future agent, coding model, or human engineer mus
 
 Sai documentation is a **Living Documentation System**:
 - **Canonical (machine):** `docs/source/*`
-- **Human portal:** the dev-only docs portal at `/next?view=docs` (bundle from `scripts/build_docs_bundle.py`; the old `/docs` routes are dev-only legacy)
+- **Human portal:** the dev-only docs portal at `/?view=docs` (bundle from `scripts/build_docs_bundle.py`; `/next` redirects to `/` since LEGACY-ROUTES-002, the old `/docs` routes are gone)
 
 Never treat the visual portal or Markdown prose as the sole source of truth.
 
@@ -56,7 +56,7 @@ refactors or implementation work whose contracts are unchanged.
 | `docs/source/ROADMAP.yaml` | Capability map (ROADMAP v3, ADR-078 rules + goals / serves / why / problem, ADR-079): nodes with `state_key` into CURRENT_STATE, checked by validate_docs (not implementation proof) |
 | `docs/source/OPEN_QUESTIONS.json` | Explicitly **OPEN** design questions (do not invent answers) |
 | `data/dev/executions.jsonl` | Mirror of execution records |
-| `docs/source/scenes/*.yaml` | Hierarchical scene graph for the `/map` semantic-zoom UI (additive to SPEC.yaml — see ADR-008) |
+| `docs/source/scenes/*.yaml` | Hierarchical scene graph (ADR-008). The `/map` UI that drew it was removed by LEGACY-ROUTES-001 (2026-10-30); the files stay as validated structural data until a ticket retires them |
 | `ui/src/generated/docs.bundle.json` | Generated — **DO NOT EDIT MANUALLY** (now also carries `scenes`) |
 
 ---
@@ -105,13 +105,10 @@ Vite never starts Sai unless asked (TEST-ISOLATION-002). `npm run dev` is the ow
 
 ---
 
-## Semantic navigation (`/map`)
+## Semantic navigation
 
-- Sai's architecture is presented over the **same** canonical data at `/next` (V4 shell), the dev-only docs portal `/next?view=docs` (handbook, ROADMAP map, state) and the legacy `/map` (Hierarchical Semantic Zoom, goes with LEGACY-ROUTES-REMOVAL). Do not build a parallel world — extend one of these.
-- The 3D Knowledge Lens at `/knowledge` is retired (Owner 2026-10-26, ADR-080): the product term 知識宇宙 now means the Domain level of the V4 knowledge view. The route and its K-002 fixture (`knowledge-layout-v01.json`, `knowledge.bundle.json`) leave with LEGACY-ROUTES-REMOVAL; do not extend them.
-- Structural truth for `/map` lives in `docs/source/scenes/*.yaml` (schema: id/name/type/scene.path/status/children/relations/flow/views), one file per navigable system. Add a system by adding a scene file, not by hardcoding it into a React component.
-- `/map` renders **one scene at a time** (MAP/FLOW/STATUS/HISTORY lenses). Never expand a child's children into the parent's canvas — entering a system is a navigation, not an accordion.
-- After editing `docs/source/scenes/*.yaml`, run `python scripts/validate_docs.py` (validates scene ids/paths/relations too) then `python scripts/build_docs_bundle.py`.
+- Sai's architecture is presented over the **same** canonical data at `/` (V4 shell) and the dev-only docs portal `/?view=docs` (handbook, ROADMAP map, state). The legacy `/map` (Hierarchical Semantic Zoom) and the 3D Knowledge Lens at `/knowledge` were removed by LEGACY-ROUTES-001 (2026-10-30; ADR-080 retired the lens on 2026-10-26). Do not build a parallel world — extend the V4 shell or the docs portal.
+- `docs/source/scenes/*.yaml` (schema: id/name/type/scene.path/status/children/relations/flow/views) stays as structural data: `python scripts/validate_docs.py` still validates scene ids/paths/relations and `scripts/build_docs_bundle.py` still bundles them. No UI reads them now; retire them with their validator in one ticket, not piecemeal.
 
 ---
 
@@ -166,4 +163,4 @@ A new model with no prior chat must be able to understand Sai by reading:
 4. recent `docs/source/LOG.jsonl`
 5. `docs/source/DECISIONS.json` when necessary
 
-Humans explore the same system visually at `/next?view=docs` (dev build).
+Humans explore the same system visually at `/?view=docs` (dev build).
