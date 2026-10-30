@@ -192,5 +192,5 @@ def test_bilingual_copy_says_what_the_setting_costs_and_means() -> None:
     zh = json.loads((ROOT / "ui" / "src" / "locales" / "zh-TW" / "common.json").read_text(encoding="utf-8"))
     joined = " ".join(zh["settings"]["youtubeTranscript"].values())
     assert "額度" in joined and "模型" in joined and "不是官方" in joined and "標題" in joined
-    page = (ROOT / "ui" / "src" / "features" / "settings" / "ProviderKeysPage.tsx").read_text(encoding="utf-8")
+    page = (ROOT / "ui" / "src" / "features" / "sai-home" / "settings" / "OutboundSwitches.tsx").read_text(encoding="utf-8")
     assert 'role="switch"' in page and "aria-checked" in page

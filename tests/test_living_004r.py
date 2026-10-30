@@ -279,9 +279,3 @@ def test_grounding_status_read_time_only(tmp_path: Path) -> None:
     assert all("its source was never verified" in format_candidates([h]) for h in hits)
     assert _dir_hash(tmp_path) == before  # read-time only: no row rewritten
 
-
-def test_inspector_shows_the_unverified_source_label_in_both_languages() -> None:
-    root = Path(__file__).resolve().parents[1]
-    src = (root / "ui" / "src" / "features" / "knowledge-universe" / "PersonalUniversePanel.tsx").read_text(encoding="utf-8")
-    assert "來源尚未核驗" in src and "Source not yet verified" in src
-    assert "candidate.grounding === 'UNVERIFIED'" in src

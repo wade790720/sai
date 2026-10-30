@@ -81,13 +81,9 @@ def test_locale_switcher_and_i18n_wired():
     main = MAIN.read_text(encoding="utf-8")
     assert "I18nextProvider" in main
     assert "./i18n" in main
-    settings = (UI / "features" / "settings" / "ProviderKeysPage.tsx").read_text(encoding="utf-8")
+    settings = (UI / "features" / "sai-home" / "settings" / "SettingsView.tsx").read_text(encoding="utf-8")
     assert "LanguageSwitcher" in settings
     assert "useTranslation" in settings
-    hud = (UI / "features" / "system" / "SystemHUD.tsx").read_text(encoding="utf-8")
-    assert "LanguageSwitcher" not in hud
-    # No inline language ternaries for Knowledge labels in HUD
-    assert 'language === "zh"' not in hud
 
 
 def test_persistence_key_and_detect_order():
@@ -146,26 +142,13 @@ def test_relation_enum_keys_remain_canonical():
     assert "formatEdgeLabel" in fmt
 
 
-def test_breadcrumb_ids_stable_in_build_scene():
-    src = (UI / "features" / "knowledge-universe" / "adapter" / "buildScene.ts").read_text(
-        encoding="utf-8"
-    )
-    assert "id: 'sai'" in src
-    assert "id: 'knowledge'" in src
-    # Labels localized in KnowledgeBreadcrumb, not via language ternary in adapter
-    crumb = (UI / "features" / "knowledge-universe" / "KnowledgeBreadcrumb.tsx").read_text(
-        encoding="utf-8"
-    )
-    assert "displayKnowledgeName" in crumb
-    assert "language ===" not in crumb
-
-
 def test_lazy_routes_preserved():
     app = APP.read_text(encoding="utf-8")
     assert "lazy(() =>" in app
-    assert "KnowledgeUniverseApp" in app
-    assert "SceneExplorer" in app
+    assert "SaiHomeNext" in app
     assert "DocsRoutes" in app  # the dev-only /docs portal (DEV-DOCS-PORTAL-001)
+    assert "KnowledgeUniverseApp" not in app
+    assert "/knowledge" not in app
 
 
 def test_no_multilingual_fields_in_python_knowledge_models():

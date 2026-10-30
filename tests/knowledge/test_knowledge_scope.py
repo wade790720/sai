@@ -145,30 +145,6 @@ def test_same_object_id_in_two_scopes_is_independent():
     assert a.scope.id != b.scope.id
 
 
-def test_export_knowledge_ui_preserves_scope(tmp_path, monkeypatch):
-    import importlib.util
-    import json
-
-    # TEST-ISOLATION-003: export into tmp, never over the working generated
-    # bundle (a subprocess run rewrote its generated_at on every suite run).
-    working = ROOT / "ui" / "src" / "generated" / "knowledge.bundle.json"
-    before = working.read_bytes()
-    spec = importlib.util.spec_from_file_location("knowledge_ui_export_scope", ROOT / "scripts" / "export_knowledge_ui.py")
-    assert spec and spec.loader
-    exporter = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(exporter)
-    out = tmp_path / "knowledge.bundle.json"
-    monkeypatch.setattr(exporter, "OUT", out)
-    assert exporter.main() == 0
-    assert working.read_bytes() == before
-    data = json.loads(out.read_text(encoding="utf-8"))
-    scope = data["bundle"]["scope"]
-    assert scope["kind"] == "workspace"
-    assert scope["id"] == "workspace.local-default"
-    # Presentation layout must not gain ownership fields
-    assert "scope" not in data["layout"]
-
-
 def test_dump_roundtrip_includes_scope():
     bundle = load_knowledge_bundle(UNIVERSE)
     dumped = dump_knowledge_bundle(bundle)

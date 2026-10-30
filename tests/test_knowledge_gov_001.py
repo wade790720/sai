@@ -247,11 +247,7 @@ def test_http_revise_confirm_and_guards(monkeypatch, tmp_path: Path) -> None:
         httpd.shutdown()
 
 
-def test_inspector_offers_edit_preview_and_cancel_bilingually() -> None:
+def test_revise_api_is_still_on_the_runtime_client() -> None:
     root = Path(__file__).resolve().parents[1]
-    src = (root / "ui" / "src" / "features" / "knowledge-universe" / "PersonalUniversePanel.tsx").read_text(encoding="utf-8")
-    for needle in ("編輯後確認", "Edit before confirming", "取消", "Cancel", "預覽", "Preview",
-                   "aria-label", "你修改過的文字", "role=\"status\""):
-        assert needle in src, needle
     api = (root / "ui" / "src" / "lib" / "runtimeApi.ts").read_text(encoding="utf-8")
     assert "/revise" in api and "expected_revision" in api

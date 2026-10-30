@@ -4,8 +4,6 @@
 /* Shared Home/Knowledge/Docs/Settings frame: base then refinement, once.
    Lazy routes must not re-import either sheet and change the cascade order. */
 @import "./features/home/homeUx.css";
-@import "./features/cognitive-map/map.css";
-@import "./features/scene-map/scene-map.css";
 
 * {
   box-sizing: border-box;

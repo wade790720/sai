@@ -173,8 +173,6 @@ def test_ui_saves_only_on_an_explicit_click() -> None:
     for loc in ("zh-TW", "en"):
         home = json.loads((ui / "locales" / loc / "home.json").read_text("utf-8"))["research"]["proposal"]
         assert home["save"] and home["saved"] and home["savedExisting"] and home["reason"]["RUN_NOT_ELIGIBLE"]
-        pu = (ui / "features" / "knowledge-universe" / "PersonalUniversePanel.tsx").read_text("utf-8")
-        assert "CLAIM" in pu
 
 
 # ---------------------------------------------------------------------------
@@ -399,9 +397,3 @@ def test_http_ignores_client_asserted_provenance(monkeypatch, tmp_path: Path) ->
     assert "web:forged" not in json.dumps(c) and "attacker" not in json.dumps(c) and "1999" not in c["created_at"]
     assert c["provenance"]["origin"] == "SOURCE_GROUNDED" and len(_all(cands)) == 1
 
-
-def test_ui_treats_unknown_kinds_as_read_only() -> None:
-    ui = Path(__file__).resolve().parents[1] / "ui" / "src" / "features" / "knowledge-universe"
-    pu = (ui / "PersonalUniversePanel.tsx").read_text("utf-8")
-    assert "SUPPORTED_KINDS" in pu and "!supported" in pu
-    assert "evidence_scope" in pu  # edited CLAIMs show old evidence only as the original claim's history
