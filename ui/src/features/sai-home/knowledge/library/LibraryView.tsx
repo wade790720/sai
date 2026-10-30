@@ -555,7 +555,7 @@ export function LibraryView({ closeToken, onDrawer, onAsk }: {
                 <p>
                   <strong>{t(`library.job.state.${job.state}`)}</strong>
                   {jobActive(job) && <> · {t(`library.job.phase.${jobPhase(job)}`)}</>}
-                  {job.provider_call?.model && <span data-testid="lib-job-model"> · {[job.provider_call.provider, job.provider_call.model].join(' · ')}</span>}
+                  {job.provider_call?.status === 'answered' && job.provider_call.model && <span data-testid="lib-job-model"> · {[job.provider_call.provider, job.provider_call.model].join(' · ')}</span>}
                 </p>
                 {!jobActive(job) && job.state !== 'SUCCEEDED' && (
                   <p className={job.state === 'CANCELLED' ? 'sn-lib-note' : 'sn-lib-err'} data-testid="lib-job-reason">

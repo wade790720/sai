@@ -44,6 +44,8 @@ SUCCEEDED, PARTIAL, FAILED, CANCELLED = "SUCCEEDED", "PARTIAL", "FAILED", "CANCE
 TERMINAL = frozenset({SUCCEEDED, FAILED, CANCELLED})
 PHASES = ("catalogue", "provider_call", "write_proposals")
 NOT_SENT, SENT, ANSWERED, AMBIGUOUS = "not_sent", "sent", "answered", "ambiguous"
+#: ADR-087: every model of the chain refused before answering. Nothing was served; a retry resends.
+EXHAUSTED = "exhausted"
 
 MAX_TTL_HOURS = 24
 MAX_CALLS = 3
@@ -414,8 +416,10 @@ class LibraryJobs:
             call = {**job["provider_call"], "status": ANSWERED, "answered_at": _iso(), "attempts": attempts,
                     "model": getattr(response, "model", None) or job["provider_call"].get("model")}
             if used_up(response, attempts):
+                # Every model refused before answering: no answer arrived, so the call is exhausted.
                 job = self._phase(job, "provider_call", status=FAILED, error=str(getattr(response, "error_code", "")))
-                return self._save(job, state=FAILED, provider_call=call, reason=CHAIN_USED_UP)
+                return self._save(job, state=FAILED, provider_call={**call, "status": EXHAUSTED, "answered_at": None},
+                                  reason=CHAIN_USED_UP)
             if getattr(response, "status", "ok") != "ok":
                 job = self._phase(job, "provider_call", status=FAILED,
                                   error=str(getattr(response, "error_code", None) or getattr(response, "error", "")))

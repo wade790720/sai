@@ -149,6 +149,7 @@ def test_a_used_up_chain_fails_with_its_reason_and_never_reaches_another_provide
     grant = jobs.grant(consent=_consent(reorg, chain=CHAIN))
     done = jobs.process(jobs.create(grant["id"])["id"])
     assert done["state"] == FAILED and done["reason"] == "model_chain_used_up"
+    assert done["provider_call"]["status"] == "exhausted"  # no answer arrived
     assert r.providers["qwen"].calls == CHAIN
     _others_untouched(r)
     assert reorg.pending() == []
@@ -230,8 +231,23 @@ def test_a_one_model_grant_keeps_its_one_model(tmp_path):
 # -- growth and essence ---------------------------------------------------------------
 
 
-def test_growth_walks_the_chain_and_records_the_model(tmp_path):
-    r = _router({"qwen-a": "QUOTA_EXHAUSTED"})
+def test_chat_turn_growth_keeps_the_old_route_and_fallback(tmp_path):
+    """Growth is outside ADR-087 (GROWTH-PROVIDER-BIND-001 decides it later).
+
+    The KNOWLEDGE_EXTRACTION order is anthropic, openai, kimi, qwen, mock, and a failing
+    provider still hands the pass to the next one, exactly as before LIB-GRANT-CHAIN-001.
+    """
+    cfg = {
+        "providers": {"mock": {"enabled": True}, "qwen": {"model": "qwen-a", "model_chain": {"GENERAL": CHAIN}},
+                      "groq": {"model": "groq-a"}, "openai": {"model": "oa-a"}},
+        "routing_rules": {"knowledge_extraction": ["anthropic", "openai", "kimi", "qwen", "mock"],
+                          "default": ["groq", "qwen", "mock"]},
+        "privacy_preference": {"balanced": {"allow": ["mock", "qwen", "groq", "openai"]}},
+    }
+    r = ModelRouter(config=cfg)
+    r.providers = {"mock": Fake("mock", "mock-v0"), "groq": Fake("groq", "groq-a"),
+                   "openai": Fake("openai", "oa-a", {"oa-a": "QUOTA_EXHAUSTED"}), "qwen": Fake("qwen", "qwen-a")}
+    r.model_sources = {}
     r.providers["qwen"].reply = json.dumps({"no_change_reason": "nothing new", "concepts": [], "relations": [],
                                             "evidence": [], "strengthen": [], "challenge": []})
     plane = CognitivePlane(UniverseRef.default(),
@@ -239,20 +255,14 @@ def test_growth_walks_the_chain_and_records_the_model(tmp_path):
                            growth=GrowthEventStore(persist=True, persist_dir=tmp_path / "g"), run_id="run_test")
     outcome = KnowledgeGrowthEngine(plane, router=r).grow(
         GrowthInput(origin=GrowthOrigin.CONVERSATION, text="a reusable idea", reference="thr_1", run_id="run_1"))
-    assert outcome.ok and (outcome.provider, outcome.model) == ("qwen", "qwen-b")
-    assert r.providers["qwen"].calls == ["qwen-a", "qwen-b"]
-    _others_untouched(r)
-
-
-def test_growth_with_a_used_up_chain_fails_and_never_reaches_mock(tmp_path):
-    r = _router({m: "QUOTA_EXHAUSTED" for m in CHAIN})
-    plane = CognitivePlane(UniverseRef.default(),
-                           candidates=KnowledgeCandidateStore(persist=True, persist_dir=tmp_path / "c"),
-                           growth=GrowthEventStore(persist=True, persist_dir=tmp_path / "g"), run_id="run_test")
-    outcome = KnowledgeGrowthEngine(plane, router=r).grow(
-        GrowthInput(origin=GrowthOrigin.CONVERSATION, text="a reusable idea", reference="thr_1", run_id="run_1"))
-    assert not outcome.ok and "model_chain_used_up" in (outcome.error or "")
-    _others_untouched(r)
+    assert r.providers["openai"].calls == ["oa-a"]  # the first configured route of the old order
+    assert outcome.ok and outcome.provider not in ("openai", "mock")  # the old fallback moved to another provider
+    # Exactly what the plain router call does, unchanged by ADR-087.
+    r.providers["openai"].calls.clear()
+    from sai.models.schema import Capability
+    plain = r.generate_request(ModelRequest(prompt="x", capability=Capability.KNOWLEDGE_EXTRACTION.value),
+                               task_type="knowledge_extraction")
+    assert plain.provider == outcome.provider
 
 
 def test_essence_walks_the_chain_and_never_reaches_mock():

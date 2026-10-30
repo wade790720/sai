@@ -116,7 +116,7 @@ def used_up(response: Any, attempts: list[dict[str, Any]]) -> bool:
 
 
 def library_call(router: Any, request: Any, *, task_type: str, model: Optional[str] = None) -> Any:
-    """Growth and essence: the answering provider's chain, never another provider, never mock.
+    """Essence: the answering provider's chain, never another provider, never a fallback to mock.
 
     The response's metadata carries "chain_attempts" (each model tried) and, when every
     model refused, "chain_used_up". A router without active_answer_route (a test double)

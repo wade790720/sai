@@ -197,7 +197,7 @@ def synthesize(router: Any, sources: list[dict[str, Any]], question: str = "", l
     except Exception:  # noqa: BLE001 — a model problem is an empty result, not a crash
         return _empty("no_model", used)
     if getattr(response, "status", "ok") != "ok":
-        return _empty(CHAIN_USED_UP if (response.metadata or {}).get("chain_used_up") else "no_model", used)
+        return _empty(CHAIN_USED_UP if (getattr(response, "metadata", None) or {}).get("chain_used_up") else "no_model", used)
     parsed = parse(getattr(response, "text", "") or "", {row["id"] for row in rows})
     if parsed is None:
         return _empty("no_logic", used)

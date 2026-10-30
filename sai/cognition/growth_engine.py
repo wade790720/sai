@@ -181,7 +181,7 @@ class GrowthOutcome:
             # Knowledge nodes only — reinforcement/challenge records stay in
             # the delta counts, never as duplicate "created" list items.
             "created": project_receipt_created(list(self.created)),
-            # ADR-087: the model of the chain that actually answered.
+            # ADR-087: the provider and model that answered.
             "provider": self.provider,
             "model": self.model,
         }
@@ -363,15 +363,9 @@ class KnowledgeGrowthEngine:
             temperature=EXTRACTION_TEMPERATURE,
             max_tokens=self.max_output_tokens,
         )
-        # LIB-GRANT-CHAIN-001 (ADR-087): one provider's model chain, never another provider or mock.
-        from sai.models.provider_chain import CHAIN_USED_UP, library_call
-
-        response = library_call(self.router, request, task_type="knowledge_extraction", model=self.model)
-        meta = getattr(response, "metadata", None) or {}
-        if "chain_attempts" in meta and getattr(response, "status", "ok") != "ok":
-            reason = CHAIN_USED_UP if meta.get("chain_used_up") else getattr(response, "error_code", None) or "no_model"
-            raise GrowthError(f"{reason}: {getattr(response, 'error', '') or ''}".strip())
-        return response
+        return self.router.generate_request(
+            request, task_type="knowledge_extraction", model=self.model
+        )
 
     # -- application --------------------------------------------------------
 
