@@ -2,7 +2,10 @@ import { Background, Controls, Handle, Position, ReactFlow, type Node, type Node
 import '@xyflow/react/dist/style.css'
 import { useMemo, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
-import { useOutletContext } from 'react-router-dom'
+import { Link, useLocation, useOutletContext } from 'react-router-dom'
+import { atlasSystems } from '../docs/atlasData'
+import { atlasCapabilityHref } from '../docs/atlasModel'
+import { useDocsHref } from '../docs/docsLinks'
 import type { DocsBundle } from '../docs/types'
 import { buildRoadmapMap, hasGoals, isRoadmapV2, primaryGoal, type RoadmapFilter, type RoadmapNode, type RoadmapV2 } from './roadmapMap'
 import { SourceActions } from './SourceActions'
@@ -58,18 +61,21 @@ const ticketList = (list: RoadmapNode['tickets']) => (list?.length ? list.map((t
  * Selecting a node lights its whole chain and opens a side panel.
  */
 export function RoadmapMapView() {
+  const location = useLocation()
   const bundle = useOutletContext<DocsBundle & { roadmap?: unknown }>()
   const { t } = useTranslation('devDocs')
   const roadmap = isRoadmapV2(bundle.roadmap) ? bundle.roadmap : null
   if (!roadmap) return <div className="docs-view"><h1 tabIndex={-1} data-reading-heading>{t('mapTitle')}</h1><p className="docs-empty">{t('mapMissing')}</p></div>
-  return <RoadmapMap roadmap={roadmap} lines={bundle.sources?.[ROADMAP]?.headings ?? []} />
+  let focusId: string | undefined
+  try { if (location.hash.startsWith('#capability-')) focusId = decodeURIComponent(location.hash.slice(12)) } catch { /* malformed external anchor */ }
+  return <RoadmapMap key={focusId ?? 'overview'} roadmap={roadmap} lines={bundle.sources?.[ROADMAP]?.headings ?? []} focusId={focusId} />
 }
 
 /** size fixes the canvas (server render in tests); the page leaves it to the window. */
-export function RoadmapMap({ roadmap, lines, size }: { roadmap: RoadmapV2; lines: { title: string; line: number }[]; size?: { width: number; height: number } }) {
+export function RoadmapMap({ roadmap, lines, size, focusId }: { roadmap: RoadmapV2; lines: { title: string; line: number }[]; size?: { width: number; height: number }; focusId?: string }) {
   const { t } = useTranslation('devDocs')
   const [filter, setFilter] = useState<RoadmapFilter>('all')
-  const [selected, setSelected] = useState<string | null>(null)
+  const [selected, setSelected] = useState<string | null>(() => roadmap.nodes.some(n => n.id === focusId) ? focusId! : null)
   const [horizon, setHorizon] = useState<string | null>(null)
   const horizons = roadmap.horizons ?? []
   const { nodes, edges } = useMemo(() => buildRoadmapMap(roadmap, filter, selected, horizon), [roadmap, filter, selected, horizon])
@@ -196,12 +202,15 @@ function InProgressTable({ nodes, onSelect }: { nodes: RoadmapNode[]; onSelect: 
 
 function NodePanel({ node, line, byId, goalTitle, horizonTitle, onSelect }: { node: RoadmapNode; line?: number; byId: Map<string, RoadmapNode>; goalTitle: (id: string) => string; horizonTitle: (id?: string) => string; onSelect: (id: string) => void }) {
   const { t } = useTranslation('devDocs')
+  const { i18n } = useTranslation()
+  const docsHref = useDocsHref()
   const enables = [...byId.values()].filter((n) => n.depends_on?.includes(node.id))
   const row = (label: string, value: ReactNode) => <><dt>{label}</dt><dd>{value}</dd></>
   const ids = (list: string[]) => list.map((id) => <button key={id} type="button" className="rm-link" onClick={() => onSelect(id)}>{byId.get(id)?.title ?? id}</button>)
   return (
     <aside className="rm-panel" aria-label={node.title}>
       <h2>{node.title}</h2>
+      {atlasSystems.some(s => s.capabilities.includes(node.id)) && <Link to={docsHref(atlasCapabilityHref(node.id))}>{i18n.resolvedLanguage?.startsWith('en') ? 'How this capability works · Atlas' : '這個能力如何運作 · Atlas'}</Link>}
       <p className={`rm-status is-${node.status}`}>
         <i aria-hidden />{t(`status.${node.status}`)}
         {isPending(node) && <span className="rm-badge is-pending">{t('badge.pending')}</span>}

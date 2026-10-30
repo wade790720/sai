@@ -1390,6 +1390,21 @@
     "commits": "071b5ec dev gate + /next?view=docs; 7d5f44b source_path/line + open in editor; c365d60 docs watcher; 1980639 Ctrl+K docs; 0b493e8 ROADMAP v2 first mapping (replaced by 49cc40d); 8493485 map view; 01cf657 map as the architecture entry; review 49cc40d capability map + exempt_keys + validate rules, 745d0fb 待驗收 / 原型 / tickets / evidence, 0b2ade9 old /docs dev-only + /next/ subpaths; round 3 257771b v0.1 core exempt + ticket ids keep a trailing letter, 08391fe docs.css not global",
     "behavior": "The docs portal, its Ctrl+K rows, the Settings editor section and the old /docs routes exist only in a dev build and never in the sandbox; read-only; the bundle carries repo-relative source_path and line; editorScheme (default cursor://file/) builds the editor link; the vite dev watcher rebuilds the bundle; ROADMAP v2 is a capability map (7 layers, 61 nodes before this pass) with exempt_keys and two validate rules",
     "tests": "branch at 08391fe: validate_docs PASS; related pytest 48 passed; vitest 172 passed; tsc 0 errors; oxlint 0 errors; production build 44 assets with no docs chunk and no docs strings. branch at 0b2ade9: full pytest 3139 passed / 1 skipped / 0 failed. after merge c059048 (architect): validate_docs PASS; portal pytest 26 passed; vitest 172/172; production build 44 assets with no docs strings",
-    "open": "Owner acceptance; Ctrl+Enter and 在編輯器開啟 were checked by href only (no editor launched); the /map SceneExplorer chunk carries docs bundle data text (accepted); Notion ticket still Todo"
+    "open": "Owner acceptance; Ctrl+Enter and 在編輯器開啟 were checked by href only (no editor launched); the /map SceneExplorer chunk carries docs bundle data text (accepted); Notion ticket still Todo",
+    "architecture_atlas": {
+      "status": "implemented",
+      "task": "DOCS-ARCHITECTURE-ATLAS-V3",
+      "scope": "Docs-only V3 integration: all 17 reading views share Overview content width; complete canonical capability evidence without global Current/Ideal/Gaps UI; bilingual narratives, all 27 original invariants and five L3 journeys. No runtime or product contract changes.",
+      "engineering_verification": "Original full Python 3415 passed/1 skipped and 27 related Python tests belong to prior verification. Latest width/control update: 242 src tests, app/node TypeScript, targeted oxlint, Docs validation/bundle and Vite build PASS. 171 alignment/evidence scenarios and 156 navigation scenarios pass with zero page errors, MOCK responses or runtime attempts. Owner acceptance pending.",
+      "owner_acceptance": "pending",
+      "branch": "docs/architecture-atlas-v3",
+      "baseline": "dfb440052786d605333f5ae3e2d1ca9bb69e326a",
+      "report": "docs/reports/architecture-atlas-v3-integration-2026-10-30.md",
+      "startup_independence": "Direct development-only, non-sandbox V4 Docs entry mounts no runtime-backed Home hooks and needs no backend. Ordinary startup and working conversation state are preserved.",
+      "layout_validation": "Owner requested all pages use the full Overview content width, superseding the original 800px detail clamp. All 17 views have matching left/right boundaries in zh-TW/en at 320/390/768/1440/2560px. Back controls align with the same edge; the centered 1008px outer frame remains.",
+      "v3_fidelity": "Original V3 narratives and all 27 invariants remain. Per latest Owner request, remove the 800px inset on detail views and remove global Current/Ideal/Gaps controls because they filtered evidence only. Related canonical capabilities, including future work and explicitly labeled Legacy, are fully available without switching modes. Owner visual/product acceptance pending.",
+      "review_report": "docs/reports/architecture-atlas-v3-fidelity-review-2026-10-30.md",
+      "unresolved_mapping": "Canonical Roadmap currently has no LIB-IDEAL-001 through 010 ticket URL mappings. The UI retains themes, explicitly reports missing mappings and does not infer Notion status or invent URLs."
+    }
   }
 }

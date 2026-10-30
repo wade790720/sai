@@ -11,6 +11,7 @@ export type DocStatus =
   | string
 
 export interface DocsBundle {
+  roadmap?: unknown
   _generated?: boolean
   generated_at?: string | null
   spec: {
@@ -30,7 +31,7 @@ export interface DocsBundle {
     spec_version: string
     phase: string
     label?: string
-    systems: Record<string, { status: DocStatus; note?: string }>
+    systems: Record<string, { status: DocStatus; note?: string; maturity?: string }>
     universes: Record<string, { status: DocStatus; note?: string } | string>
     ui?: { status?: string; data_mode?: string; routes?: string[] }
     models?: { status?: string; architecture?: string; providers?: string[] }

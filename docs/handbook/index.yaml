@@ -43,6 +43,9 @@ sections:
       - id: overview
         title: 運作總覽
         path: 02-how-sai-works/overview.md
+      - id: architecture-atlas
+        title: Sai 全貌 / Architecture Atlas
+        path: 02-how-sai-works/architecture-atlas.md
       - id: cognitive-loop
         title: 認知迴圈
         path: 02-how-sai-works/cognitive-loop.md

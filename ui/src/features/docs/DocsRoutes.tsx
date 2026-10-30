@@ -8,6 +8,7 @@ import { OverviewView } from './views/OverviewView'
 import { PackagesView } from './views/PackagesView'
 import { SpecView } from './views/SpecView'
 import { StateView } from './views/StateView'
+import { RoadmapMapView } from '../dev-docs/RoadmapMapView'
 
 /** The old /docs portal. App mounts it in a dev build only (DEV-DOCS-PORTAL-001, architect O1). */
 export function DocsRoutes() {
@@ -22,6 +23,7 @@ export function DocsRoutes() {
         <Route path="learning" element={<LearningView />} />
         <Route path="decisions" element={<DecisionsView />} />
         <Route path="state" element={<StateView />} />
+        <Route path="roadmap" element={<RoadmapMapView />} />
         <Route path="packages" element={<PackagesView />} />
       </Route>
     </Routes>

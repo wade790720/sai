@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next'
 import ReactMarkdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 import { SaiFlow } from '../SaiFlow'
+import { ArchitectureAtlas } from '../ArchitectureAtlas'
 import { isFlowKind } from '../flowModel'
 import { focusedDocs } from '../focusedDocs'
 import { MermaidDiagram } from '../MermaidDiagram'
@@ -58,6 +59,7 @@ export function HandbookView() {
         code(props) {
           const { className, children } = props
           const text = String(children).replace(/\n$/, '')
+          if ((className || '').includes('language-sai-atlas') && text === 'architecture-atlas') return <ArchitectureAtlas bundle={bundle} english={english} />
           if ((className || '').includes('language-sai-flow') && isFlowKind(text)) return <SaiFlow kind={text} english={english} />
           if ((className || '').includes('language-mermaid')) return <MermaidDiagram source={text} />
           if (!text.includes('\n') && !className) return <code className={className}>{children}</code>

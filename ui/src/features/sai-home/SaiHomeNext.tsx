@@ -1,6 +1,7 @@
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { useSearchParams } from 'react-router-dom'
+import { useNavigate, useSearchParams } from 'react-router-dom'
+import { isReadOnlyDocsEntry } from '../dev-docs/devDocsEntry'
 import { AttachmentsProvider } from '../home/attachments/useAttachments'
 import type { SaiCoreState } from '../home/coreStateParams'
 import { useConversation } from '../home/useConversation'
@@ -42,6 +43,9 @@ import './shell/sai-home-next.css'
 const DevDocsView = import.meta.env.DEV
   ? lazy(() => import('../dev-docs/DevDocsView').then((m) => ({ default: m.DevDocsView })))
   : null
+const StandaloneDevDocs = import.meta.env.DEV
+  ? lazy(() => import('../dev-docs/StandaloneDevDocs').then((m) => ({ default: m.StandaloneDevDocs })))
+  : null
 
 /**
  * The V4 home in production form (V4 production plan, M1).
@@ -53,16 +57,29 @@ const DevDocsView = import.meta.env.DEV
  * opens the in-Sai video page (M5, decision G2).
  */
 export function SaiHomeNext() {
+  const [params] = useSearchParams()
+  const navigate = useNavigate()
+  const [docsReturnMode, setDocsReturnMode] = useState<NextMode>('home')
+  const runtimeFrameActive = useRef(false)
+  const noteRuntimeFrame = useCallback(() => { runtimeFrameActive.current = true }, [])
+  if (StandaloneDevDocs && isReadOnlyDocsEntry(import.meta.env.DEV, inSandbox(), params.get('view'), isVideoId(params.get('video')), runtimeFrameActive.current)) {
+    return <Suspense fallback={<div role="status">Docs…</div>}><StandaloneDevDocs onMode={(next) => {
+      if (next === 'docs') return
+      setDocsReturnMode(next)
+      navigate('/next')
+    }} /></Suspense>
+  }
   return (
     <ToastProvider>
       <StartupGate>
-        <HomeNextPage />
+        <HomeNextPage initialMode={docsReturnMode} onRuntimeMounted={noteRuntimeFrame} />
       </StartupGate>
     </ToastProvider>
   )
 }
 
-function HomeNextPage() {
+function HomeNextPage({ initialMode = 'home', onRuntimeMounted }: { initialMode?: NextMode; onRuntimeMounted?: () => void }) {
+  useEffect(() => { onRuntimeMounted?.() }, [onRuntimeMounted])
   const { t } = useTranslation('saiShell')
   const { t: tSelf } = useTranslation('saiSelf')
   const toast = useToast()
@@ -74,7 +91,7 @@ function HomeNextPage() {
   // The docs portal is never mounted in the sandbox.
   const docsOn = DevDocsView !== null && !sandbox
   const view = params.get('view')
-  const [mode, setMode] = useState<NextMode>(() => (videoOk ? 'video' : view === 'knowledge' ? 'knowledge' : view === 'docs' && docsOn ? 'docs' : 'home'))
+  const [mode, setMode] = useState<NextMode>(() => (videoOk ? 'video' : view === 'knowledge' ? 'knowledge' : view === 'docs' && docsOn ? 'docs' : initialMode))
   // A new ?video= link (open-at-source, Ctrl+K) opens the video page from any mode.
   const [seenVideo, setSeenVideo] = useState(videoId)
   if (seenVideo !== videoId) {
