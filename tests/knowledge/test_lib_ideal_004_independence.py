@@ -4,18 +4,21 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
+from types import SimpleNamespace
 
 from sai.cognition.candidates import CandidateKind, KnowledgeCandidate, KnowledgeCandidateStore
 from sai.cognition.growth import GrowthDelta
 from sai.cognition.growth_engine import GrowthOutcome
 from sai.cognition.universe import UniverseRef
-from sai.knowledge.independence import source_independence_key
+from sai.knowledge.independence import KeyResolver, source_independence_key
 from sai.runtime.personal_context import PersonalContextStore
 from sai.runtime.citations import build_citation_catalog
 from sai.runtime.domain_candidate import DomainCandidateStore
 from sai.runtime.domain_formation import DomainFormationService
 from sai.runtime.domain_signal import DomainSignalStore
+from sai.runtime.discovery import _keys_by_source
 from sai.runtime.epistemics import group_independence
+from sai.runtime.growth_service import GrowthService
 from tests.knowledge.test_source_revisions import PAGES, WS, _drop, _setup, _sid
 from tests.test_runtime_chat_003b import make_pdf
 
@@ -113,3 +116,73 @@ def test_domain_formation_needs_two_documents_not_two_versions(tmp_path: Path):
     assert domains.list_active(workspace_id=WS) == []
     formation.evaluate_source_growth(outcome, source_ref=_key(library, other), run_id="r9")
     assert len(domains.list_active(workspace_id=WS)) == 1
+
+
+# -- rows stored before LIB-IDEAL-004 (read at read time, never rewritten) ----------------------
+
+OLD = "collection:col_old:Course"
+A1, A2, B1 = "source.ingest.a1", "source.ingest.a2", "source.ingest.b1"
+
+
+def _src(sid, **meta):
+    return SimpleNamespace(id=sid, metadata=meta)
+
+
+def test_domain_formation_old_signal_folder_key_plus_new_version_counts_once():
+    """An old signal holds A's folder key; A's next version adds A's root. One document: no domain."""
+    sources = [_src(A1, independence_key=OLD), _src(A2, independence_key=A1, lineage=A1)]
+    formation, domains, outcome = _formation()
+    formation.key_resolver = lambda: KeyResolver(sources)
+    formation.evaluate_source_growth(outcome, source_ref=OLD, run_id="old")
+    formation.evaluate_source_growth(outcome, source_ref=source_independence_key(sources[1].metadata, A2), run_id="new")
+    assert domains.list_active(workspace_id=WS) == []
+
+
+def test_a_folder_key_shared_by_two_documents_stays_its_own_source():
+    resolver = KeyResolver([_src(A1, independence_key=OLD), _src(B1, independence_key=OLD)])
+    assert resolver.keys([OLD, A1]) == [OLD, A1]  # unresolved: one source, never merged with A or B
+    assert resolver.key(OLD, source_id=B1) == B1  # the row's own source resolves it
+
+
+def test_candidate_evidence_count_reads_an_old_folder_ref_as_its_document():
+    sources = [_src(A1, independence_key=OLD), _src(A2, independence_key=A1, lineage=A1), _src(B1, independence_key=OLD)]
+    growth = GrowthService(workspace_id=WS)
+    growth.key_resolver = lambda: KeyResolver(sources)
+    concept = KnowledgeCandidate(kind=CandidateKind.CONCEPT, owner=UniverseRef.for_workspace(WS), title="季報",
+                                 payload={"canonical_name": "季報"}, provenance={"origin": "SOURCE_GROUNDED"},
+                                 source_refs=[OLD, A1], run_id="a1")
+    growth.candidates.append(concept)
+    nodes = {n["id"]: n for n in growth.list_knowledge_nodes()}
+    assert nodes[concept.id]["independent_source_count"] == 1
+    assert growth.get_candidate(concept.id)["independent_source_count"] == 1
+
+
+def _old_folder(tmp_path: Path):
+    """Two different documents staged before LIB-IDEAL-004 in one folder, and a concept grown only from A."""
+    library, service = _setup(tmp_path)
+    items = _drop(service, {"course/a.pdf": A, "course/b.pdf": C})
+    a, b = _sid(items["course/a.pdf"]), _sid(items["course/b.pdf"])
+    for sid in (a, b):
+        source = library._find_source(sid)
+        library._cache[sid] = source.model_copy(update={"metadata": {**source.metadata, "independence_key": OLD}})
+    store = KnowledgeCandidateStore(persist=False)
+    store.append(KnowledgeCandidate(kind=CandidateKind.CONCEPT, owner=UniverseRef.for_workspace(WS), title="招募",
+                                    payload={"canonical_name": "招募"}, provenance={"origin": "SOURCE_GROUNDED"},
+                                    source_refs=[OLD], run_id=items["course/a.pdf"]["run_id"]))
+    library.candidates = store
+    return library, store, a, b
+
+
+def test_an_old_folder_key_does_not_show_a_on_bs_source_page(tmp_path: Path):
+    library, _store, a, b = _old_folder(tmp_path)
+    assert [c["title"] for c in library.page(a)["concepts"]] == ["招募"]
+    assert library.page(b)["concepts"] == []
+
+
+def test_an_old_folder_key_does_not_link_b_in_discovery(tmp_path: Path):
+    library, store, a, b = _old_folder(tmp_path)
+    bundle = SimpleNamespace(concepts=[], sources=[library._find_source(a), library._find_source(b)])
+    core = SimpleNamespace(workspace_id=WS, growth=SimpleNamespace(candidates=store),
+                           knowledge=SimpleNamespace(list_bundles=lambda scope_id=None: [bundle]))
+    keys = _keys_by_source(core)
+    assert a in keys and b not in keys

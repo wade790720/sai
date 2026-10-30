@@ -951,6 +951,8 @@ export type KnowledgeCandidate = {
   payload?: Record<string, unknown>
   provenance?: Record<string, unknown>
   source_refs?: string[]
+  /** LIB-IDEAL-004: distinct independent sources; versions of one document count once. */
+  independent_source_count?: number
   run_id?: string | null
   confidence?: number | null
   metadata?: Record<string, unknown>

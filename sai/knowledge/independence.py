@@ -10,7 +10,7 @@ A connector source (a YouTube video) keeps `provider:external_id`.
 
 from __future__ import annotations
 
-from typing import Any, Optional
+from typing import Any, Callable, Iterable, Optional
 
 #: INTAKE-COLLECTION-001 stored `collection:<id>:<folder>`. That merged every
 #: document in one folder; LIB-IDEAL-004 reads such a key as the document root.
@@ -48,4 +48,60 @@ def source_independence_key(
     return ref or root or document_root(meta, source_id)
 
 
-__all__ = ["document_root", "is_folder_key", "source_independence_key"]
+_SOURCE_PREFIX = "source.ingest."
+
+
+class KeyResolver:
+    """Reads keys stored before LIB-IDEAL-004 (domain signals, candidate source_refs).
+
+    A folder key resolves through the source the row names (a candidate's run_id), else
+    to the one document root every known source with that folder key shares. Otherwise
+    it stays itself: one source of its own, never merged with another key.
+    """
+
+    def __init__(self, sources: Iterable[Any] = (), *, find: Optional[Callable[[str], Any]] = None) -> None:
+        self._find = find
+        self._keys: dict[str, Optional[str]] = {}
+        roots: dict[str, set[str]] = {}
+        for source in sources:
+            sid = str(getattr(source, "id", "") or "")
+            meta = getattr(source, "metadata", None) or {}
+            if not sid or not isinstance(meta, dict):
+                continue
+            self._keys[sid] = source_independence_key(meta, sid)
+            if is_folder_key(meta.get("independence_key")):
+                roots.setdefault(str(meta["independence_key"]), set()).add(str(self._keys[sid]))
+        self._folder = {key: next(iter(found)) for key, found in roots.items() if len(found) == 1}
+
+    def source_key(self, source_id: Optional[str]) -> Optional[str]:
+        if not source_id:
+            return None
+        if source_id not in self._keys and self._find is not None:
+            source = self._find(source_id)
+            meta = getattr(source, "metadata", None) if source is not None else None
+            self._keys[source_id] = source_independence_key(meta, source_id) if isinstance(meta, dict) else None
+        return self._keys.get(source_id)
+
+    def key(self, key: Any, *, source_id: Optional[str] = None) -> str:
+        key = str(key or "").strip()
+        if not is_folder_key(key):
+            return key
+        return self.source_key(source_id) or self._folder.get(key) or key
+
+    def keys(self, keys: Iterable[Any], *, source_id: Optional[str] = None) -> list[str]:
+        """Distinct resolved keys, in first-seen order."""
+        return [k for k in dict.fromkeys(self.key(k, source_id=source_id) for k in keys or []) if k]
+
+    def candidate_refs(self, candidate: Any) -> list[str]:
+        """A candidate's source refs and provenance refs; a folder ref resolves through its own run."""
+        refs = list(getattr(candidate, "source_refs", None) or [])
+        provenance = getattr(candidate, "provenance", None) or {}
+        refs += list(provenance.get("source_refs") or [])
+        if provenance.get("source_ref"):
+            refs.append(provenance["source_ref"])
+        run_id = getattr(candidate, "run_id", None) or provenance.get("run_id")
+        sid = f"{_SOURCE_PREFIX}{run_id}" if run_id else None
+        return self.keys(refs, source_id=sid)
+
+
+__all__ = ["KeyResolver", "document_root", "is_folder_key", "source_independence_key"]

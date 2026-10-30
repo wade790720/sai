@@ -139,7 +139,8 @@ def test_a_candidate_shared_across_domains_yields_one_hint():
     candidate = _Candidate("定價", ["定价"], ["source.price", "collection:c1:定價", "memo:market"])
     core = _core([], PRICE_ROWS, candidates=[candidate], sources=SOURCES)
     keys = _keys_by_source(core)
-    assert keys["source.price"] == keys["source.price-b"] == keys["source.market"]
+    assert keys["source.price"] == keys["source.market"]
+    assert "source.price-b" not in keys  # LIB-IDEAL-004: a shared folder key reaches no other document
     found = collect(core, "我的定價該怎麼看", [{"source_id": "source.price"}])
     assert [item["source_id"] for item in found] == ["source.market"]
     assert core.router.calls == 0

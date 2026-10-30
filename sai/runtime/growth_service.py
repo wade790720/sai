@@ -51,6 +51,7 @@ from sai.cognition.projection import (
     project_knowledge_nodes,
 )
 from sai.cognition.universe import PersonalUniverse, UniverseRef
+from sai.knowledge.independence import KeyResolver
 from sai.knowledge.models import Concept
 from sai.knowledge.workspace_store import WorkspaceKnowledgeStore
 from sai.runtime.domain_formation import DomainFormationService
@@ -122,6 +123,8 @@ class GrowthService:
         self.growth = growth if growth is not None else GrowthEventStore(persist=persist)
         self.knowledge = knowledge
         self.router = router
+        # LIB-IDEAL-004: builds a KeyResolver over this Workspace's sources, set by SaiCore.
+        self.key_resolver: Optional[Callable[[], KeyResolver]] = None
         self.model = model
         # WORLD-001B: optional — None means "no domain formation wired in
         # yet", identical in spirit to self.knowledge/self.growth being
@@ -449,7 +452,15 @@ class GrowthService:
         """
         rows = self.candidates.list(owner=self.ref, status=status, limit=limit)
         live = [c for c in rows if not (c.metadata or {}).get("merged_into")]
-        return project_knowledge_nodes(live, galaxy_ids=self._galaxy_ids())
+        nodes = project_knowledge_nodes(live, galaxy_ids=self._galaxy_ids())
+        resolver, by_id = self._resolver(), {c.id: c for c in live}
+        for node in nodes:
+            if node.get("id") in by_id:
+                node["independent_source_count"] = len(resolver.candidate_refs(by_id[node["id"]]))
+        return nodes
+
+    def _resolver(self) -> KeyResolver:
+        return self.key_resolver() if self.key_resolver is not None else KeyResolver()
 
     def get_candidate(self, candidate_id: str) -> Optional[dict[str, Any]]:
         candidate = self.candidates.resolve(candidate_id)
@@ -457,9 +468,12 @@ class GrowthService:
             return None
         peers = list(self.candidates.list(owner=self.ref, limit=2000))
         if is_knowledge_node(candidate):
-            return project_knowledge_node(
+            node = project_knowledge_node(
                 candidate, all_candidates=peers, galaxy_ids=self._galaxy_ids()
             )
+            # LIB-IDEAL-004: versions of one document and an old folder ref count once.
+            node["independent_source_count"] = len(self._resolver().candidate_refs(candidate))
+            return node
         # Growth-event records remain readable for diagnostics, but carry
         # governable=False so Confirm/Reject never attach to them in UI.
         data = candidate.to_safe_dict()

@@ -7,12 +7,12 @@ no write.
 
 from __future__ import annotations
 
-from typing import Any
+from typing import Any, Optional
 
 from sai.cognition.candidates import CandidateKind
 from sai.cognition.universe import UniverseRef
 from sai.knowledge.concept_key import concept_key
-from sai.knowledge.independence import source_independence_key
+from sai.knowledge.independence import KeyResolver, source_independence_key
 from sai.runtime.question_type import PERSONAL, classify_question
 from sai.vocabulary import REJECTED_STATUS
 
@@ -69,6 +69,7 @@ def _keys_by_source(core: Any) -> dict[str, set[str]]:
         return {}
     found: dict[str, set[str]] = {}
     index: dict[str, set[str]] = {}
+    sources: list[Any] = []
     for bundle in knowledge.list_bundles(scope_id=getattr(core, "workspace_id", None)):
         for concept in getattr(bundle, "concepts", []) or []:
             if str(getattr(concept, "status", "") or "") == "MERGED":
@@ -89,17 +90,19 @@ def _keys_by_source(core: Any) -> dict[str, set[str]]:
             meta = getattr(source, "metadata", None) or {}
             if not isinstance(meta, dict):
                 continue
-            # LIB-IDEAL-004 key, plus the stored and connector keys older candidates cite.
+            # LIB-IDEAL-004 key and the connector key. A stored folder key is never an index key.
             envelope = meta.get("source_envelope") or {}
-            for indep in (source_independence_key(meta, sid), meta.get("independence_key"),
+            for indep in (source_independence_key(meta, sid),
                           envelope.get("external_ref") if isinstance(envelope, dict) else None):
                 if indep:
                     index.setdefault(str(indep), set()).add(sid)
-    _read_concept_candidates(core, found, index)
+            sources.append(source)
+    _read_concept_candidates(core, found, index, KeyResolver(sources))
     return found
 
 
-def _read_concept_candidates(core: Any, found: dict[str, set[str]], index: dict[str, set[str]]) -> None:
+def _read_concept_candidates(core: Any, found: dict[str, set[str]], index: dict[str, set[str]],
+                             resolver: Optional[KeyResolver] = None) -> None:
     """CONCEPT candidates of this Workspace. REJECTED and merged rows are skipped."""
     workspace_id = str(getattr(core, "workspace_id", "") or "")
     growth = getattr(core, "growth", None)
@@ -126,7 +129,9 @@ def _read_concept_candidates(core: Any, found: dict[str, set[str]], index: dict[
         keys.discard("")
         if not keys:
             continue
-        for ref in getattr(row, "source_refs", []) or []:
+        # An old folder ref resolves through the candidate's own run (LIB-IDEAL-004).
+        for ref in (resolver or KeyResolver()).keys(getattr(row, "source_refs", []) or [],
+                                                     source_id=f"source.ingest.{row.run_id}" if getattr(row, "run_id", None) else None):
             for sid in index.get(str(ref), ()):
                 found.setdefault(sid, set()).update(keys)
 

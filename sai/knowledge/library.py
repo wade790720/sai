@@ -15,7 +15,7 @@ from pathlib import Path
 from typing import Any, Optional
 
 from sai.jsonl_store import append_jsonl_line, read_jsonl_safe
-from sai.knowledge.independence import source_independence_key
+from sai.knowledge.independence import KeyResolver, source_independence_key
 from sai.knowledge.models import Source, SourceKind
 from sai.knowledge.workspace_store import safe_scope_dir
 from sai.vocabulary import DEFAULT_WORKSPACE_ID, REJECTED_STATUS
@@ -35,10 +35,9 @@ def _one_label(value: Any) -> str:
 
 
 def _refs(source_id: str, source: Any) -> list[str]:
-    """The source id, its independence key, and a stored folder key that older candidates may cite."""
+    """The source id and its independence key. A stored folder key is never a lookup key (LIB-IDEAL-004)."""
     meta = (getattr(source, "metadata", None) or {}) if source is not None else {}
-    keys = [source_id, source_independence_key(meta, source_id), str(meta.get("independence_key") or "")]
-    return [k for k in dict.fromkeys(keys) if k]
+    return [k for k in dict.fromkeys([source_id, source_independence_key(meta, source_id)]) if k]
 
 
 
@@ -640,16 +639,13 @@ class Library:
         from sai.cognition.universe import UniverseRef
 
         owner = UniverseRef.for_workspace(self.workspace_id)
+        # An old candidate's folder ref resolves through its own run, never to the whole folder.
+        resolver = KeyResolver(find=self._find_source)
         linked = []
         for candidate in self.candidates.list(owner=owner, limit=2000):
             if candidate.status == REJECTED_STATUS:
                 continue
-            refs = set(candidate.source_refs or [])
-            provenance = candidate.provenance or {}
-            refs.update(str(ref) for ref in (provenance.get("source_refs") or []))
-            if provenance.get("source_ref"):
-                refs.add(str(provenance["source_ref"]))
-            if refs & keys:
+            if set(resolver.candidate_refs(candidate)) & keys:
                 linked.append(candidate)
         return linked
 

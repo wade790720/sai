@@ -41,10 +41,11 @@ against — one noisy source alone cannot become a durable candidate.
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from typing import Any, Optional
+from typing import Any, Callable, Optional
 
 from sai.cognition.candidates import CandidateKind, KnowledgeCandidate, KnowledgeCandidateStore
 from sai.cognition.growth_engine import GrowthOutcome, independence_key
+from sai.knowledge.independence import KeyResolver
 from sai.cognition.universe import UniverseRef
 from sai.runtime.domain_candidate import DomainCandidate, DomainCandidateStore, DomainObservation, SupportKind
 from sai.runtime.domain_placement import DomainPlacement, DomainPlacementStore, PlacementObservation
@@ -107,6 +108,9 @@ class DomainFormationService:
         self.enabled = enabled
         # ADR-074: a ReflexShadow, set by SaiCore. None = no shadow placement.
         self.reflex: Optional[Any] = None
+        # LIB-IDEAL-004: builds a KeyResolver over this Workspace's sources, set by SaiCore.
+        # None = keys are read as stored; a folder key is then one source of its own.
+        self.key_resolver: Optional[Callable[[], KeyResolver]] = None
 
     # -- conversation-turn entrypoint (WORLD-001A wiring) --------------------
 
@@ -218,7 +222,7 @@ class DomainFormationService:
                                 # history, not just this call's key — the
                                 # first qualifying call already aggregated
                                 # every prior independence key onto `formed`.
-                                independence_keys=formed.independence_groups or ([key] if key else None),
+                                independence_keys=self._resolve(formed.independence_groups) or ([key] if key else None),
                             )
                         )
                 else:
@@ -320,6 +324,7 @@ class DomainFormationService:
                 explicit=True,
                 self_ref=strong_self_ref,
                 reason="explicitly user-named and tied to a durable Self item (PROJECT/GOAL/INTEREST) in the same turn",
+                independence_keys=self._resolve(signal.independence_keys),
             )
 
         self_ref = self._matching_self_ref(signal.label)
@@ -329,7 +334,8 @@ class DomainFormationService:
         other_knowledge_ref = self._matching_knowledge_ref(signal.label, exclude_id=source_knowledge_ref)
         has_extra_support = bool(self_ref or other_knowledge_ref)
 
-        qualifies, reason = self._qualifies(signal, has_extra_support=has_extra_support)
+        keys = self._resolve(signal.independence_keys)
+        qualifies, reason = self._qualifies(signal, keys, has_extra_support=has_extra_support)
         if not qualifies:
             return None
 
@@ -346,12 +352,18 @@ class DomainFormationService:
             self_ref=self_ref,
             knowledge_ref=source_knowledge_ref or other_knowledge_ref,
             reason=reason,
+            independence_keys=keys,
         )
 
+    def _resolve(self, keys: list[str]) -> list[str]:
+        """LIB-IDEAL-004: a stored folder key counts as the document it came from."""
+        resolver = self.key_resolver() if self.key_resolver is not None else KeyResolver()
+        return resolver.keys(keys)
+
     @staticmethod
-    def _qualifies(signal: DomainSignal, *, has_extra_support: bool) -> tuple[bool, str]:
+    def _qualifies(signal: DomainSignal, keys: list[str], *, has_extra_support: bool) -> tuple[bool, str]:
         distinct_runs = len(set(signal.source_run_ids))
-        distinct_independence = len(set(signal.independence_keys))
+        distinct_independence = len(set(keys))
 
         if distinct_independence >= 2:
             return True, "two or more independent sources support this domain"
@@ -373,9 +385,10 @@ class DomainFormationService:
         reason: str,
         self_ref: Optional[str] = None,
         knowledge_ref: Optional[str] = None,
+        independence_keys: Optional[list[str]] = None,
     ) -> Optional[DomainCandidate]:
         candidate: Optional[DomainCandidate] = None
-        independence_keys = list(dict.fromkeys(signal.independence_keys))
+        independence_keys = list(dict.fromkeys(independence_keys or []))
         refs = list(dict.fromkeys(run_ids))
         if not refs and not independence_keys:
             # Rule 1's immediate path has no run_id/independence signal of its

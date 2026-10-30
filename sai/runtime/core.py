@@ -431,6 +431,10 @@ class SaiCore:
         )
         self.collections.library = self.library
         self.library.aliases = self.source_aliases
+        # LIB-IDEAL-004: domain formation reads stored folder keys as the document they came from.
+        self.domain_formation.key_resolver = self.key_resolver
+        if hasattr(self.growth, "key_resolver"):
+            self.growth.key_resolver = self.key_resolver
         from sai.knowledge.library_reorg import LibraryReorg
 
         # LIBRARY-REORG-001: proposals only; the Owner accepts.
@@ -1503,6 +1507,15 @@ class SaiCore:
         """Reads and writes. Only surviving events prove a run and its owner; a run with
         none (an ownerless integrity record at most) is hidden from every Workspace (B1)."""
         return self._run_exists(run_id) and self._owns(self.run_workspace_id(run_id))
+
+    def key_resolver(self) -> Any:
+        """LIB-IDEAL-004: a KeyResolver over this Workspace's activated sources; staged ones by lookup."""
+        from sai.knowledge.independence import KeyResolver
+
+        sources = [src for bundle in self.knowledge.list_bundles(scope_id=self.workspace_id)
+                   for src in (getattr(bundle, "sources", None) or [])]
+        library = getattr(self, "library", None)
+        return KeyResolver(sources, find=library._find_source if library is not None else None)
 
     def staging_run_visible(self, run_id: str) -> bool:
         """OQ-030 for K-003A staging runs: the owner is the manifest's requested

@@ -841,6 +841,7 @@ function CandidateInspector({
   } as Record<string, string>)[origin] || (english ? 'Origin unclear' : '來源類型不明')
   // LIVING-004R / I4: a source-grounded item whose quote was never checked.
   const shownOrigin = candidate.grounding === 'UNVERIFIED' ? (english ? 'Source not yet verified' : '來源尚未核驗') : originLabel
+  const linkedSources = candidate.independent_source_count ?? (candidate.source_refs || []).length
   const youtubeRefs = (candidate.source_refs || []).filter((ref) => /^youtube:[A-Za-z0-9_-]{11}$/.test(ref))
   const terminal = candidate.status === 'CONFIRMED' || candidate.status === 'REJECTED'
   const history = candidate.growth_history || []
@@ -943,7 +944,7 @@ function CandidateInspector({
         <dt>{english ? 'Origin' : '來自'}</dt>
         <dd>{shownOrigin}</dd>
         <dt>{english ? 'Source records' : '來源紀錄'}</dt>
-        <dd>{(candidate.source_refs || []).length > 0 ? (english ? `${candidate.source_refs?.length} linked` : `連結 ${candidate.source_refs?.length} 筆`) : (english ? 'No linked source' : '尚無連結來源')}</dd>
+        <dd>{linkedSources > 0 ? (english ? `${linkedSources} linked` : `連結 ${linkedSources} 筆`) : (english ? 'No linked source' : '尚無連結來源')}</dd>
         <dt>{t('worldReview.createdAt')}</dt>
         <dd>{candidate.created_at.slice(0, 16).replace('T', ' ')}</dd>
         {typeof provenance.note === 'string' && provenance.note && (
