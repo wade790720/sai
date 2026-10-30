@@ -32,6 +32,21 @@
 
 Library Jobs 一個工作只有一次模型呼叫（`provider_call` 只有一筆），授權預算和「送出後沒有回答就不重送」都綁在這一次呼叫上。長文件要 N+1 次呼叫。要套用，得把 job 改成多次呼叫，並重寫 grant 的用量和 recovery 規則，這是另一個設計決定。這張票先用自己的逐次存檔達成可重跑。POST 是同步的：不能中途取消，也沒有呼叫或 token 預算上限。多次呼叫的 Library Job 是 LIB-IDEAL-007（AUTO+JOBS-002），這兩項都等它。
 
+## 第十三輪：羅馬數字與概念名稱的數字（最後一輪）
+
+第十一位驗證員依新的停止規則，只列出兩個阻擋項，兩個都是常見、可重現的誤判 SUPPORTED。驗證員的測試在 scratch 的 `v11/test_v11.py`，沒有改；同樣的檢查寫進 `tests/knowledge/test_understand_round13.py`。只改這兩項，全部用 mock。
+
+1. **ASCII 羅馬數字**：
+   - 以前「Phase III」會被「Phase II」支持，「Type I／II」「Chapter IV／VI」也一樣。
+   - 現在 2 個字母以上、全部大寫、由 IVXLCDM 組成的有效羅馬數字，算數字片段，尾巴照一般規則。
+   - 單獨的 I、V、X 只有接在 Phase、Type、Stage、Grade、Class、Chapter、Part、Section、Article、Volume、Book、Act、Level、Tier、War（和它們的複數）後面才算，所以代名詞「I」不算。
+   - 「World War II」和「World War I」不同。
+   - 做法：小寫化之後大小寫就沒了，所以在原文上找羅馬數字，每個字母讀成同值的 Unicode 小寫羅馬數字字元（例如 I 讀成 U+2170）。這些字元本來就是數字字元。
+   - 代價：全部大寫、剛好是有效羅馬數字的字（例如 CD、MIX、DIV）也算數字。
+2. **概念名稱的數字**：`parse_window` 以前只用定義做引文檢查。現在名稱和定義一起檢查，所以名稱是「Tier 3 discount」、原文寫「Tier 2」的概念是 INSUFFICIENT。代價和主張相同：名稱裡的數字在原文裡後面接了別的字時，也會顯示「證據不足」。
+
+`v11/test_v11.py` 還有 4 個失敗，都是驗證員標成後續處理的罕見情況：數字詞被看不見的字元切開（軟連字號、零寬空格）或混入西里爾字母 о（`test_hidden_number_word_is_not_supported` 的 3 個參數，和 `test_hidden_number_words_never_merge`）。這一輪沒有改。上半年／下半年、more／less than、5 mg/kg 對 5 mg/day 是語意問題，不是數字原文，交給 LIB-IDEAL-004 的過度推論檢查。
+
 ## 第十二輪：連字號尾巴、上標正負號、數字詞字根與可編碼的存檔
 
 第十位驗證員對 `54ed6d5` 判 FAIL。驗證員的測試在 scratch 的 `v10/test_v10.py`，沒有改，17 個全部通過；同樣的檢查寫進 `tests/knowledge/test_understand_round12.py`。全部用 mock。

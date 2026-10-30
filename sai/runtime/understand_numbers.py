@@ -213,6 +213,29 @@ def _char(ch: str, previous: str = "") -> str:
     return unicodedata.normalize("NFKC", ch).lower()
 
 
+#: ASCII Roman numerals (round 13). Case is lost after _char, so they are found in the original text: an uppercase
+#: word of 2 or more letters from IVXLCDM that is a valid numeral, or a single I, V or X right after a word that
+#: numbers things (Phase I, World War I), so the pronoun I is never read. Each letter is read as the Unicode small
+#: Roman numeral of the same value, which is a numeral, so Phase III and Phase II are different spans.
+_ROMAN_VALID = re.compile(r"M{0,3}(CM|CD|D?C{0,3})(XC|XL|L?X{0,3})(IX|IV|V?I{0,3})")
+_ROMAN_WORD = re.compile(r"(?<![A-Za-z])[IVXLCDM]{2,}(?![A-Za-z])")
+_ROMAN_SINGLE = re.compile(r"(?i:\b(?:phase|type|stage|grade|class|chapter|part|section|article|volume|book|act|level"
+                           r"|tier|war)(?:e?s)?\s+)([IVX])(?![A-Za-z])")
+_ROMAN_CHARS = {"I": "\u2170", "V": "\u2174", "X": "\u2179", "L": "\u217c", "C": "\u217d", "D": "\u217e",
+                "M": "\u217f"}
+
+
+def _roman_letters(text: str) -> dict[int, str]:
+    """Index in `text` of each letter of an ASCII Roman numeral, and the numeral character it is read as."""
+    found: dict[int, str] = {}
+    for m in _ROMAN_WORD.finditer(text):
+        if _ROMAN_VALID.fullmatch(m.group()):
+            found.update((i, _ROMAN_CHARS[text[i]]) for i in range(m.start(), m.end()))
+    for m in _ROMAN_SINGLE.finditer(text):
+        found[m.start(1)] = _ROMAN_CHARS[m.group(1)]
+    return found
+
+
 def _normalize(text: str) -> str:
     source = text or ""
     return "".join(_char(ch, source[i - 1] if i else "") for i, ch in enumerate(source))
@@ -243,8 +266,9 @@ def _analyse(text: str) -> tuple[tuple[tuple[int, int, str], ...], tuple[str, ..
     chars: list[str] = []
     origin: list[int] = []
     source = text or ""
+    roman = _roman_letters(source)
     for index, ch in enumerate(source):
-        for c in _char(ch, source[index - 1] if index else ""):
+        for c in roman.get(index) or _char(ch, source[index - 1] if index else ""):
             chars.append(c)
             origin.append(index)
     raw = "".join(chars)

@@ -289,7 +289,8 @@ def parse_window(text: str, window: dict[str, Any], by_id: dict[str, Any]) -> Op
         name = " ".join(str(row.get("name") or "").split())[:120]
         if not name or n >= MAX_CONCEPTS:
             continue
-        cite = _cite(str(row.get("definition") or ""), row.get("segment_id"), row.get("quote"), by_id)
+        # The name's numbers are checked too (round 13): Tier 3 discount is not supported by a source on Tier 2.
+        cite = _cite(f"{name}. {row.get('definition') or ''}", row.get("segment_id"), row.get("quote"), by_id)
         concepts.append({"id": f"{prefix}.k{n + 1}", "name": name,
                          "definition": " ".join(str(row.get("definition") or "").split())[:400],
                          "citations": [cite], "label": SUPPORTED if cite["ok"] else INSUFFICIENT, "merged": []})
