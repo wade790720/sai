@@ -356,7 +356,7 @@ def to_ask(claims: list[dict[str, Any]]) -> list[dict[str, Any]]:
 
 
 def model_check(router: Any, claims: list[dict[str, Any]], *, provider: str, models: list[str],
-                purpose: str) -> tuple[dict[str, str], dict[str, Any]]:
+                purpose: str, metadata: Optional[dict[str, Any]] = None) -> tuple[dict[str, str], dict[str, Any]]:
     """One call on `provider`, walking `models` (ADR-087). Returns ({id: label}, call record without text)."""
     from sai.models.provider_chain import used_up, walk
     from sai.models.schema import Capability, ModelRequest
@@ -365,7 +365,8 @@ def model_check(router: Any, claims: list[dict[str, Any]], *, provider: str, mod
     if not asked:
         return {}, {"phase": "support", "sent": False, "asked": 0}
     request = ModelRequest(prompt=model_prompt(asked), system=SUPPORT_SYSTEM, capability=Capability.FAST.value,
-                           temperature=0, max_tokens=MODEL_OUTPUT_TOKENS, metadata={"purpose": purpose})
+                           temperature=0, max_tokens=MODEL_OUTPUT_TOKENS,
+                           metadata={"purpose": purpose, **(metadata or {})})
     try:
         response, attempts, _stop = walk(router, request, provider=provider, models=models, task_type=purpose)
     except Exception as exc:  # noqa: BLE001 — a model problem leaves the labels UNCHECKED

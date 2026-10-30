@@ -37,6 +37,7 @@ from typing import Any, Optional
 
 from sai.jsonl_store import append_jsonl_line, read_jsonl_safe
 from sai.models.schema import Capability, ModelRequest
+from sai.runtime import support
 from sai.runtime import understand_numbers as numbers
 from sai.runtime.essence import INFERRED, INSUFFICIENT, LABEL_BASIS, SUPPORTED
 
@@ -786,8 +787,11 @@ _RUNNING_LOCK = threading.Lock()
 
 
 def extract(library: Any, router: Any, source_id: str, *, provider: Optional[str] = None,
-            model: Optional[str] = None, force: bool = False) -> dict[str, Any]:
+            model: Optional[str] = None, force: bool = False, support_check: bool = False) -> dict[str, Any]:
     """Run (or resume) the pipeline on one source and save the result. Never raises for a model problem.
+
+    support_check (LIB-IDEAL-004): one more call on the same provider that labels claim support. Only respond
+    sets it, and only when the consent says support_check: true; without it every support label stays local.
 
     One run per source at a time in this process: a second request while one runs would pay twice,
     so it gets already_running. shortcut: in-process only; a second runtime on the same root is not seen.
@@ -798,14 +802,15 @@ def extract(library: Any, router: Any, source_id: str, *, provider: Optional[str
             return {"ok": False, "error": "already_running", "source_id": source_id}
         _RUNNING.add(guard)
     try:
-        return _extract(library, router, source_id, provider=provider, model=model, force=force)
+        return _extract(library, router, source_id, provider=provider, model=model, force=force,
+                        support_check=support_check)
     finally:
         with _RUNNING_LOCK:
             _RUNNING.discard(guard)
 
 
 def _extract(library: Any, router: Any, source_id: str, *, provider: Optional[str], model: Optional[str],
-             force: bool) -> dict[str, Any]:
+             force: bool, support_check: bool = False) -> dict[str, Any]:
     page = library.page(source_id)
     if page is None:
         return {"ok": False, "error": "not_found"}
@@ -913,9 +918,19 @@ def _extract(library: Any, router: Any, source_id: str, *, provider: Optional[st
         claim.setdefault("cross_chapter", False)
         if claim["label"] == INSUFFICIENT and claim["citations"][0].get("reason") == "no supporting quote given":
             claim["label"] = INFERRED  # no quote at all: the model's reading, shown as such
+    # LIB-IDEAL-004: support is a second label beside the quote label; local checks first, a model only by consent.
+    support.apply(claims, by_id)
+    if support_check and provider and claims:
+        labels, record = support.model_check(router, claims, provider=provider, purpose=PURPOSE,
+                                             models=[model] if model else support_models(router, provider),
+                                             metadata={"extra_body": {"enable_thinking": False}}
+                                             if thinking_off(provider, model, router) else None)
+        calls.append(record)
+        support.apply(claims, by_id, labels)
     counts = {"windows": len(parts), "windows_failed": len(failed), "concepts": len(concepts), "claims": len(claims),
               "supported": sum(1 for c in concepts + claims if c["label"] == SUPPORTED),
-              "contradictions": len(contradictions), "pairs_asked": len(pairs), "pairs_applied": paired}
+              "contradictions": len(contradictions), "pairs_asked": len(pairs), "pairs_applied": paired,
+              "support": support.counts(claims)}
     for flag in FLAGS:
         counts[flag] = sum(1 for c in claims if flag in c["flags"])
     result = {
@@ -926,7 +941,7 @@ def _extract(library: Any, router: Any, source_id: str, *, provider: Optional[st
         "status": "unconfirmed", "basis": LABEL_BASIS,
         "partial": bool(failed), "windows_failed": failed, "consolidated": consolidated,
         "concepts": concepts, "claims": claims, "contradictions": contradictions, "counts": counts, "calls": calls,
-        "at": _now(),
+        "support_version": support.SUPPORT_VERSION, "support_basis": support.BASIS, "at": _now(),
     }
     result = _clean(result)  # what is returned is what is stored: always encodable
     try:
@@ -968,7 +983,26 @@ def saved(library: Any, source_id: str) -> Optional[dict[str, Any]]:
         reason = "pipeline_changed"
     elif latest.get("content_hash") != page.get("content_hash"):
         reason = "source_changed"
+    if latest.get("support_version") != support.SUPPORT_VERSION:
+        _resupport(library, source_id, latest)
     return {**latest, "stale": reason is not None, "stale_reason": reason, "newer_failed": newer_failed}
+
+
+def _resupport(library: Any, source_id: str, result: dict[str, Any]) -> None:
+    """A result saved before this support version gets its local checks again, on read and in memory only.
+    A stored model label is kept; the checks can only lower it. The stored row is never rewritten."""
+    by_id = {str(_field(s, "id")): s for s in library.segments(source_id) if _field(s, "id")}
+    claims = [c for c in result.get("claims") or [] if isinstance(c, dict) and c.get("id")]
+    support.apply(claims, by_id)
+    result["support_version"], result["support_basis"] = support.SUPPORT_VERSION, support.BASIS
+    result.setdefault("counts", {})["support"] = support.counts(claims)
+
+
+def support_models(router: Any, provider: str) -> list[str]:
+    """The models the support call may use at the consented provider, in order (ADR-087)."""
+    from sai.models.provider_chain import provider_chain
+
+    return provider_chain(router, provider, Capability.FAST.value)
 
 
 def preview(library: Any, route: tuple[Optional[str], Optional[str]], source_id: str) -> dict[str, Any]:
@@ -982,6 +1016,7 @@ def preview(library: Any, route: tuple[Optional[str], Optional[str]], source_id:
             "purpose": PURPOSE, "provider": provider, "model": model, "source_id": source_id,
             "windows": len(parts), "chars": sum(len(p["text"]) for p in parts),
             "calls": len(parts) + 2,  # at most: every part, consolidate, pairs
+            "support_calls": 1,  # LIB-IDEAL-004: only with consent {support_check: true}
             "scope": scope(source_id, page.get("content_hash"))}
 
 
@@ -1003,8 +1038,11 @@ def respond(library: Any, router: Any, route: tuple[Optional[str], Optional[str]
         if field in consent and consent.get(field) != shown[field]:
             return {"ok": False, "error": "consent_mismatch", "reason": f"{field}_changed",
                     "consented": consent.get(field), "now": shown[field]}
+    if "support_calls" in consent and consent.get("support_calls") != shown["support_calls"]:
+        return {"ok": False, "error": "consent_mismatch", "reason": "support_calls_changed",
+                "consented": consent.get("support_calls"), "now": shown["support_calls"]}
     return extract(library, router, source_id, provider=shown["provider"], model=shown["model"],
-                   force=bool(body.get("force")))
+                   force=bool(body.get("force")), support_check=consent.get("support_check") is True)
 
 
 __all__ = ["PIPELINE_VERSION", "PURPOSE", "apply_consolidation", "extract", "parse_window", "preview",
