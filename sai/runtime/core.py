@@ -1880,7 +1880,7 @@ class SaiCore:
                 out.add((rec.sha256, str(version)))
         return out
 
-    def turn_growth(self, *, provider: Optional[str], **turn: Any) -> GrowthOutcome:
+    def _turn_growth(self, *, provider: Optional[str], **turn: Any) -> GrowthOutcome:
         """GROWTH-PROVIDER-BIND-001: a chat turn's growth, bound to the provider that answered.
 
         It never crosses providers. An unknown provider (a job or message saved before this
@@ -1924,7 +1924,7 @@ class SaiCore:
         # failure is a footnote rather than an error. The person already has a
         # correct reply; losing it because knowledge extraction fell over
         # would be the worst trade this product could make.
-        outcome = self.turn_growth(
+        outcome = self._turn_growth(
             thread_id=thread_id,
             run_id=run_id,
             user_text=user_text,
