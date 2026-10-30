@@ -150,6 +150,27 @@ def _folder(path: str) -> str:
     return path.split("/", 1)[0] if "/" in path else ""
 
 
+def _staged_metadata(art: Path) -> Optional[dict[str, Any]]:
+    """The Source metadata in staging/<run_id>/staged_bundle.yaml, or None when unreadable."""
+    import yaml
+
+    try:
+        data = yaml.safe_load((art / "staged_bundle.yaml").read_text(encoding="utf-8"))
+        meta = data["sources"][0].get("metadata")
+    except (OSError, ValueError, yaml.YAMLError, AttributeError, KeyError, IndexError, TypeError):
+        return None
+    return meta if isinstance(meta, dict) else None
+
+
+def _independence(meta: Optional[dict[str, Any]]) -> Optional[tuple]:
+    """AUDIT-004: the fields a reused staged folder must still agree on with this inventory."""
+    if meta is None:
+        return None
+    figures = meta.get("figures") if isinstance(meta.get("figures"), list) else []
+    return (tuple(meta.get(k) for k in ("independence_key", "same_bytes_as", "revision_of", "lineage", "restored_from"))
+            + (tuple(f.get("present") if isinstance(f, dict) else None for f in figures),))
+
+
 def _inherited_key(entry: dict[str, Any]) -> str:
     """A prior copy's key. A folder key from before LIB-IDEAL-004 becomes that document's root."""
     key = str(entry.get("independence_key") or "")
@@ -548,7 +569,8 @@ class CollectionService:
         # A file added after the kill shifts n, so the folder must belong to this very file.
         if (isinstance(source, dict) and done.get("status") == IngestionRunStatus.STAGED.value
                 and source.get("original_path") == str(Path(request.source_path).resolve())
-                and source.get("uri") == request.uri and (art / "normalized.txt").is_file()):
+                and source.get("uri") == request.uri and (art / "normalized.txt").is_file()
+                and _independence(_staged_metadata(art)) == _independence(request.metadata)):
             run = IngestionRun.model_validate({k: v for k, v in done.items() if k in IngestionRun.model_fields})
             run.artifact_dir = str(art)  # the staging root may have moved since
         else:

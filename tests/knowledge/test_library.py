@@ -524,3 +524,64 @@ def test_inventory_reuses_staged_folders_after_the_staging_root_moves(monkeypatc
     view = service.inventory(collection_id, WS)
     assert [item["status"] for item in view["items"]] == ["STAGED"] * 3
     assert all(f"內容{i}" in _staged_text(moved, item) for i, item in enumerate(view["items"]))
+
+
+def _kill_inventory(monkeypatch, service: CollectionService, collection_id: str, kill_after: int) -> None:
+    from sai.knowledge.ingestion import collection as collection_module
+
+    real = collection_module.run_ingestion
+    calls = []
+
+    def killed(request, **kwargs):
+        if len(calls) == kill_after:
+            raise KeyboardInterrupt
+        calls.append(request.run_id)
+        return real(request, **kwargs)
+
+    monkeypatch.setattr(collection_module, "run_ingestion", killed)
+    with pytest.raises(KeyboardInterrupt):
+        service.inventory(collection_id, WS)
+    monkeypatch.setattr(collection_module, "run_ingestion", real)
+
+
+def _bundle_keys(staging: Path, item: dict) -> tuple:
+    data = yaml.safe_load((staging / item["run_id"] / "staged_bundle.yaml").read_text(encoding="utf-8"))
+    meta = data["sources"][0].get("metadata") or {}
+    return meta.get("independence_key"), meta.get("same_bytes_as")
+
+
+def test_inventory_restages_a_reused_folder_whose_copy_link_changed(monkeypatch, tmp_path: Path):
+    """AUDIT-004: b was a copy of a; a gets new bytes after the kill; b's bundle must drop the copy link."""
+    staging = tmp_path / "staging"
+    service = CollectionService(root=tmp_path / "col", staging_root=staging)
+    service.library = Library(WS, root=tmp_path / "knowledge", staging_root=staging)
+    collection_id = service.create(WS, "中斷")["id"]
+    service.add_file(collection_id, WS, "drop/c.html", _feed(_html("c", "丙" * 40)))
+    for name in ("a", "b"):
+        service.add_file(collection_id, WS, f"drop/{name}.html", _feed(_html("same", "同" * 40)))
+    _kill_inventory(monkeypatch, service, collection_id, 2)
+    service.add_file(collection_id, WS, "drop/a.html", _feed(_html("a", "改" * 40)))
+    view = service.inventory(collection_id, WS)
+    assert [(i["independence_key"], i.get("same_bytes_as")) for i in view["items"]] \
+        == [_bundle_keys(staging, i) for i in view["items"]]
+
+
+@pytest.mark.parametrize("killed_first_created", [True, False])
+def test_exact_copies_share_one_key_when_an_interrupted_inventory_resumes(monkeypatch, tmp_path: Path,
+                                                                          killed_first_created: bool):
+    """AUDIT-004 / ADR-086: A is killed after x; B imports x's bytes; A resumes. One key for all."""
+    staging = tmp_path / "staging"
+    service = CollectionService(root=tmp_path / "col", staging_root=staging)
+    service.library = Library(WS, root=tmp_path / "knowledge", staging_root=staging)
+    first = service.create(WS, "first")["id"]
+    b = service.create(WS, "b")["id"]
+    a = first if killed_first_created else b
+    b = b if killed_first_created else first
+    service.add_file(a, WS, "drop/x.html", _feed(_html("x", "同" * 40)))
+    service.add_file(a, WS, "drop/y.html", _feed(_html("y", "乙" * 40)))
+    _kill_inventory(monkeypatch, service, a, 1)
+    service.add_file(b, WS, "other/x2.html", _feed(_html("x", "同" * 40)))
+    bx = service.inventory(b, WS)["items"][0]
+    ax = service.inventory(a, WS)["items"][0]
+    keys = {ax["independence_key"], _bundle_keys(staging, ax)[0], bx["independence_key"], _bundle_keys(staging, bx)[0]}
+    assert len(keys) == 1, keys
