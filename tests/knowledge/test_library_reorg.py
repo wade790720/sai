@@ -601,3 +601,52 @@ def test_owner_rename_keeps_the_shelf_and_the_original(tmp_path):
     with pytest.raises(ValueError):
         library.rename(a, "  ")
     assert library.rename("source.ingest.nope", "x") is None
+
+
+def test_two_writers_never_share_a_shelf_code(tmp_path, monkeypatch):
+    """AUDIT-005: Library._coded and LibraryReorg.accept give codes under one lock."""
+    import time
+
+    from sai.knowledge.library_reorg import Codes
+
+    library, _s, ids, _v = _setup(tmp_path, FILES)
+    a, b = ids["note.html"], ids["n2.html"]
+    reorg = LibraryReorg(library, router=FakeRouter(_reply(
+        {"source_id": a, "domain": "醫學", "topic": "護理", "title": "A"})))
+    pid = reorg.reorganize(consent=_ok(reorg))["proposals"][0]["id"]
+    real_ensure, real_append = Codes.ensure, Codes._append
+    meet = threading.Barrier(2, timeout=5)
+    met = set()
+
+    def ensure_together(self, *args):
+        if threading.get_ident() not in met:
+            met.add(threading.get_ident())
+            meet.wait()  # both writers start giving codes at the same moment
+        return real_ensure(self, *args)
+
+    def slow_append(self, row):
+        time.sleep(0.2)  # a wide gap between reading the codes and writing one
+        return real_append(self, row)
+
+    monkeypatch.setattr(Codes, "ensure", ensure_together)
+    monkeypatch.setattr(Codes, "_append", slow_append)
+    errors = []
+
+    def run(fn):
+        try:
+            fn()
+        except Exception as exc:  # noqa: BLE001
+            errors.append(exc)
+
+    threads = [threading.Thread(target=run, args=(lambda: reorg.accept(pid),)),
+               threading.Thread(target=run, args=(lambda: library._coded(
+                   {"domain": "行銷", "topic": "社群", "source_id": b}),))]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join()
+    assert errors == []
+    rows = [json.loads(line) for line in reorg.codes.file.read_text(encoding="utf-8").splitlines() if line.strip()]
+    for kind in ("domain", "topic"):
+        codes = [r["code"] for r in rows if r["kind"] == kind]
+        assert len(codes) == len(set(codes)) == 2, (kind, rows)

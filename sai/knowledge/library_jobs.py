@@ -357,15 +357,17 @@ class LibraryJobs:
                 if tokens > left:
                     return self._wait(job, f"token_budget: needs about {tokens}, {left} left")
                 if grant.get("max_cost_usd") is not None:
-                    cost = tokens / 1_000_000 * float(grant["price_per_mtok_usd"])
+                    # The cap is for the whole grant: what earlier calls used plus this one.
+                    cost = (int(grant["used_tokens_est"]) + tokens) / 1_000_000 * float(grant["price_per_mtok_usd"])
                     if cost > float(grant["max_cost_usd"]):
                         return self._wait(job, f"cost_budget: about {cost:.4f} USD")
-                # The grant pays before the request leaves, so a crash cannot reuse it.
+                # SENT first, then the charge: a crash between them recovers as AMBIGUOUS
+                # and the Owner's retry pays once. Both are written before the request leaves.
+                job = self._save(job, provider_call={**call, "status": SENT, "request_id": f"req_{uuid4().hex[:12]}",
+                                                     "tokens_est": tokens, "sent_at": _iso()})
                 self._append(self.grants_file, {**grant, "used_calls": int(grant["used_calls"]) + 1,
                                                 "used_tokens_est": int(grant["used_tokens_est"]) + tokens,
                                                 "at": _iso()})
-                job = self._save(job, provider_call={**call, "status": SENT, "request_id": f"req_{uuid4().hex[:12]}",
-                                                     "tokens_est": tokens, "sent_at": _iso()})
                 job = self._phase(job, "provider_call", status=RUNNING,
                                   attempts=job["phases"]["provider_call"]["attempts"] + 1)
             try:

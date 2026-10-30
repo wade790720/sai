@@ -91,7 +91,7 @@ class Codes:
 
     def __init__(self, library: Any) -> None:
         self.file = library.file.parent / "codes.jsonl"
-        self._lock = threading.RLock()
+        self._lock = library._lock  # one lock per Workspace: every Codes instance shares the library's
 
     def _rows(self) -> list[dict[str, Any]]:
         rows, _stats = read_jsonl_safe(self.file)

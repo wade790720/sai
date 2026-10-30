@@ -409,3 +409,56 @@ def test_the_grant_binds_the_engine_in_use(tmp_path):
     with pytest.raises(ReorgError) as err:
         jobs.grant(consent={**_consent(reorg), "model": "another-model"})
     assert err.value.code == "consent_mismatch"
+
+
+# -- AUDIT-005 ------------------------------------------------------------------------
+
+
+def test_the_money_cap_counts_the_whole_grant(tmp_path):
+    """AUDIT-005: three calls under one grant stop at the call that crosses the grant's money cap."""
+    from sai.knowledge.library_jobs import estimate_tokens
+
+    router = FakeRouter()
+    jobs, reorg, _s, ids = _setup(tmp_path, router)
+    router.reply = _reply(ids)
+    tokens = estimate_tokens(reorg.build_request(reorg.catalogue()))
+    # One call costs 0.4 of the cap: the first two fit, the third crosses it.
+    grant = jobs.grant(consent=_consent(reorg), max_calls=3, max_cost_usd=tokens * 2.5 / 1_000_000,
+                       price_per_mtok_usd=1.0)
+    states = []
+    for _ in range(3):
+        job = jobs.create(grant["id"])
+        done = jobs.process(job["id"])
+        states.append((done["state"], (done["reason"] or "").split(":")[0]))
+    assert states == [(SUCCEEDED, ""), (SUCCEEDED, ""), (WAITING_APPROVAL, "cost_budget")]
+    assert len(router.calls) == 2 and jobs.get_grant(grant["id"])["used_calls"] == 2
+
+
+def test_a_crash_between_sent_and_the_charge_pays_once(tmp_path):
+    """AUDIT-005: a crash between the SENT row and the charge is AMBIGUOUS, and the Owner's retry pays once."""
+    router = FakeRouter()
+    jobs, reorg, _s, ids = _setup(tmp_path, router)
+    router.reply = _reply(ids)
+    grant, job = _job(jobs, reorg, max_calls=3)
+    real_append = jobs._append
+    pair = []
+
+    def crash_on_the_second_of_the_pair(path, row):
+        charge = path == jobs.grants_file and row.get("used_calls")
+        sent = path == jobs.jobs_file and (row.get("provider_call") or {}).get("status") == "sent"
+        if charge or sent:
+            pair.append(path)
+            if len(pair) == 2:
+                raise Crash()
+        return real_append(path, row)
+
+    jobs._append = crash_on_the_second_of_the_pair
+    with pytest.raises(Crash):
+        jobs.process(job["id"])
+    restarted = LibraryJobs(LibraryReorg(reorg.library, router=router))
+    assert restarted.recover() == [job["id"]]
+    after = restarted.get(job["id"])
+    assert after["state"] == PARTIAL and after["provider_call"]["status"] == AMBIGUOUS
+    restarted.retry(job["id"])
+    assert restarted.process(job["id"])["state"] == SUCCEEDED
+    assert restarted.get_grant(grant["id"])["used_calls"] == 1
