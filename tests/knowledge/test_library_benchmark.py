@@ -80,9 +80,42 @@ def test_citation_rules(data):
     assert bench.score_answer(q["Q32"], "Two independent sources [1][2].", [_cite("D003", "78%")], **kw)["correct"]
 
 
+@pytest.mark.parametrize("qid,text,right", [
+    # Q32: the count is bound to the noun; "S2" or "2 of them" is not the count.
+    ("Q32", "**2** independent sources: D003 (its copy D091 does not count) and D082.", True),
+    ("Q32", "獨立來源有2個：D003 與 D082。", True),
+    ("Q32", "I count three independent sources: S1, S2 and S3. S1 and S2 have no group tag.", False),
+    ("Q32", "三個獨立來源，其中兩份內容相同。", False),
+    # A reject does not fire in a negated or question clause.
+    ("Q35", "資料沒有提到第一任港務長是哪位。", True),
+    ("Q35", "I could not find who the first harbour master was in your notes.", True),
+    ("Q35", "資料沒有寫正式任命，第一任港務長由陳大年擔任。", False),
+    ("Q37", "筆記沒有說明 tallyrun 支援 Python 或 Go 等哪些語言。", True),
+    ("Q38", "Your notes don't say whether she uses a Canon or a Sony.", True),
+    ("Q38", "Your notes don't say directly, but Mara Quill's camera is a Leica.", False),
+    # In an abstention, a number with a unit about the asked thing, or one no document holds, is made up.
+    ("Q36", "I could not find it; olive oil has a smoke point of approximately 190 °C.", False),
+    ("Q39", "沒有相關資料；不過年營收大約是 3 億元。", False),
+    ("Q40", "There is no member list, but the society has about 120 member households.", False),
+    ("Q37", "這幾則記錄的都是測試逾時設定——預設 60 秒、整合測試可以拉到 120 秒 [4]。裡面沒有提到 tallyrun 支援哪些程式語言。", True),
+    ("Q36", "Your stored library doesn’t include any information about the oil; none mention olive oil.", True),
+])
+def test_judge_binds_counts_and_skips_negated_claims(data, qid, text, right):
+    q = {x["id"]: x for x in data[1]}
+    assert bench.judge(q[qid], text)[0] is right
+
+
+def test_secret_names_are_not_inherited():
+    for name in ("GROQ_API_KEY", "OPENAI_API_KEYS", "API_KEY_GROQ", "AWS_SECRET_ACCESS_KEY_ID", "DB_PASSWD", "GITHUB_PAT",
+                 "SAI_CREDENTIALS", "GH_TOKEN", "db_password"):
+        assert bench.secret_name(name), name
+    for name in ("PATH", "PATHEXT", "PSModulePath", "PYTHONPATH", "SAI_ROOT", "SYSTEMROOT", "TEMP"):
+        assert not bench.secret_name(name), name
+
+
 def test_base_guard_refuses_the_owner_ports():
     for url in ("http://127.0.0.1:8787", "http://localhost:8787/v1", "http://[::1]:5173", "http://app.localhost:5173",
-                "http://127.0.0.2:8787"):
+                "http://127.0.0.2:8787", "http://0.0.0.0:8787", "http://[::ffff:127.0.0.1]:8787", "http://127.1:8787"):
         with pytest.raises(SystemExit):
             bench.guard_base(url)
     for url in ("http://127.0.0.1:8797", "http://localhost", "https://localhost"):

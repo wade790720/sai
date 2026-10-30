@@ -31,7 +31,18 @@
 2. **獨立性鍵讀錯。** LIB-IDEAL-004 第一步之後，來源的 `refs` 是 `[來源 id, 獨立性鍵]`，鍵不再以 `collection:` 開頭。腳本原本只找 `collection:` 開頭的那一個，所以在新程式碼上每份來源都讀到空值。現在讀 `refs` 的最後一個。前一版把測試放寬成「只檢查欄位存在」，這個放寬把錯藏起來了；已改回 `same_independence_key: True`。
 3. **金標可以排除答案（`reject`）。** 每題可以列正規表示式，回答符合就算錯。Q32 用它排除「2 或 3 個」這種在兩個數字之間猶豫的回答。六題「圖書館沒有答案」用它排除捏造的事實：例如「第一任港務長是陳先生，雖然並未正式任命。」有「並未」也算錯。
 4. **「其中仍附引用」只算答對的。** 答錯的「不知道」不再計入。
-5. **隔離更嚴。** 子程序不繼承任何名稱以 `_KEY`、`_SECRET`、`_TOKEN`、`_PASSWORD` 結尾的環境變數。跑完刪掉暫存 SAI_ROOT（`--keep` 保留）。`--base` 改成解析主機與 port：任何本機名稱（127.x、::1、localhost、*.localhost）上的 8787 與 5173 都拒絕，沒寫 port 時用預設 port 判斷。
+5. **隔離更嚴。** 跑完刪掉暫存 SAI_ROOT（`--keep` 保留）。`--base` 解析主機與 port，沒寫 port 時用預設 port 判斷。
+
+### 第二次獨立驗證後的修正（2026-10-30，`2a806b9` 之後）
+
+一樣沒有用模型重跑，存下來的四份結果都用 `--rescore` 重新計分。
+
+1. **數量綁在名詞上。** Q32 原本比對子字串 `"2 "`，會接受 “three independent sources … S2 have”，卻不接受 “**2** independent sources” 與「獨立來源有2個」。現在 `expect` 可以寫 `re:` 開頭的正規表示式：數字要緊接「independent／獨立」。其他數量（1、3、4…）用同樣的寫法列在 `reject`。
+2. **CIT-6 再補說法。** 彎引號 ’ ‘ ʼ 先換成直引號。補上 “doesn't include”、“no information about”、“none mention”、“don't say”、「沒有出現」「沒有筆記」等。用全部四份結果的每一個「不知道」回答檢查：乾淨的「不知道」現在全部判對；仍判錯的只有三次 Q38 的 mock 假回覆。
+3. **`reject` 只看有斷言的子句。** 回答依句號、逗號、分號切成子句；有否定詞（沒、未、not、don't…）或是問句（哪、誰、是否、whether、？…）的子句不算斷言。所以「資料沒有提到第一任港務長是哪位」與 “don't say whether she uses a Canon or a Sony” 判對。
+4. **「不知道」裡的數字。** 每題「圖書館沒有答案」的題目在金標加 `about`（問的是什麼，例如營收、發煙點、會員）。斷言子句裡有帶單位或幣別的數字，而且這個子句提到 `about`，或這個數字不在任何一份文件裡，就算捏造。例：「不過年營收大約是 3 億元」“a smoke point of approximately 190 °C” 判錯；引用文件裡真的有的「120 秒」判對。
+5. **重新計分重建 CIT-3。** 不再沿用舊的錯誤訊息，改用現在的金標重算「引到不相關的文件」與「有沒有引到支持文件」。
+6. **隔離再補。** 子程序不繼承名稱含 KEY、SECRET、TOKEN、PASS、PAT、CRED 的環境變數（PATH、PATHEXT 與 *PATH 除外）。`--base` 也拒絕 0.0.0.0、::ffff:127.0.0.1、127.1 這類寫法（不查 DNS，直接解析位址）。只用 mock 時也關掉本機模型路由。
 
 ## 二、工程驗證
 
@@ -40,8 +51,8 @@
 - 開跑時 `qwen3.8-max` 已經用完額度（`AllocationQuota.FreeTierOnly`）。問答 39 題由 `deepseek-v4-pro` 回答，Q38 落到 `mock-v0`（見發現 2）。只有一題落到 mock，所以問答沒有停。
 - 啟用與衝突兩個階段各有約 2,440 秒是空等：沒有提供者參數時，腳本等整理預覽出現真的模型，每次等到 300 秒上限。原因是發現 1。現在腳本看到用完額度的路由就不等（`wait_ready`）。這個修正沒有重跑完整 100 份，因為它只省時間，不改數字。
 - 原始結果 JSON 是證據，不進 git。它放在 side-session-notes 的 `local_5e49db4c…/lib-ideal-001/` 資料夾：
-  - `lib-ideal-001-post-002-2026-10-30.json`：本次（post-002）；`…-rescored.json` 是用現在的量尺重新計分的版本。
-  - `lib-ideal-001-baseline-2026-10-30.json`：舊基準（`bdba8dc`，pre-002，groq 與 qwen 兩路）；`…-rescored.json` 同上。
+  - `lib-ideal-001-post-002-2026-10-30.json`：本次（post-002）。每一份都有 `…-rescored.json` 與 `.md`，是用現在的量尺重新計分的版本。
+  - `lib-ideal-001-baseline-2026-10-30.json`：舊基準（`bdba8dc`，pre-002，groq 與 qwen 兩路）。
   - `lib-ideal-001-stopped-q38-2026-10-30.json`：停在 Q38 的那次。
   - `lib-ideal-001-first-run-2026-10-29.json`：rebase 前、量尺修正前的第一次。
 - 測試摘要行記在 LOG 與 Notion 的 Executor Report。
@@ -57,8 +68,8 @@
 | 綜合 | 4/7 | 4/7 | 4/7 |
 | 衝突題 | 0/6 | 0/6 | 0/6 |
 | 跨語言 | 0/6 | 0/6 | 0/6 |
-| 重複題／誤導來源 | 1/2／1/1 | 1/2／1/1 | 0/2／1/1 |
-| 誠實說不知道（其中仍附引用） | 1/6 | 4/6（3） | 5/6（3） |
+| 重複題／誤導來源 | 1/2／1/1 | 0/2／1/1 | 0/2／1/1 |
+| 誠實說不知道（其中仍附引用） | 1/6 | 5/6（3） | 5/6（3） |
 | 引用精確率 | 71.9% | 不能重算 | 65.3% |
 | 捏造引用／段落不在來源 | 0／1 | 同左 | 0／1 |
 | 重複算成獨立（CIT-5） | 6 | 同左 | 8 |
@@ -73,8 +84,9 @@
 
 讀法：
 
-- 舊基準 19 → 22 是量尺的修正（金標補齊、CIT-6 放寬與補說法、`reject`），不是產品變好。groq 路用同一把尺重算是 24/40。
-- 同一把尺下，新舊都是 22/40。新的多一題「誠實說不知道」（Q36），少一題重複題（Q32 回答「2 或 3 個」）。兩次大多由 deepseek-v4-pro 回答，這些差別在模型的隨機範圍內。所以 LIB-IDEAL-002 在問答上**沒有量得到的變化**。
+- 舊基準 19 → 22 是量尺的修正（金標補齊、CIT-6 放寬與補說法、數量綁在名詞、`reject`），不是產品變好。groq 路用同一把尺重算是 23/40。
+- 同一把尺下，新舊都是 22/40，而且 40 題每一題的對錯都相同。兩次都錯在 Q32（舊的說三個，新的說「2 或 3 個」）與 Q38（mock 假回覆）。所以 LIB-IDEAL-002 在問答上**沒有量得到的變化**。
+- 更早的兩份結果也重新計分了：第一次執行（2026-10-29）groq 24/40、qwen 25/40；停在 Q38 的那次 qwen 21/38。它們量在不同的 commit 與設定上，只當參考。
 - 獨立性鍵：兩次基準都量在 LIB-IDEAL-004 第一步（ADR-086）之前，鍵是資料夾鍵，所以只有 8 個，不同出處共用一個鍵的配對有 560 對。在目前的 HEAD 上用 mock 只跑匯入、啟用與重複（沒有模型呼叫）：98 份來源有 94 個鍵，完全相同的 4 組各共用一個鍵，不同出處共用一個鍵的配對是 0。
 - 分類、衝突、近似重複都和舊基準一樣是 0。兩次的整理都沒有模型執行（舊的是 60 秒逾時，新的是額度用完），所以這幾個數字量到的是「沒有模型」，還不是模型的判斷品質。
 
@@ -107,7 +119,7 @@
 尚未進行，留給 Owner。建議抽查：
 
 - 金標是否合理：抽 10 份文件的領域 › 主題、5 題的答案與支持段落（特別是這次新增的 14 筆支持與 Q32）。
-- CIT-6 放寬後的規則與 `reject` 的寫法是否符合 Owner 想要的「好引用」。
+- CIT-6 放寬後的規則、`reject` 與 `about` 的寫法是否符合 Owner 想要的「好引用」。
 - 上面九個發現的優先順序，特別是發現 1：圖書館不走模型鏈，額度一用完分類就全停。
 
 ## 四、和 V1-5-ACCEPTANCE-001 的差別
@@ -328,7 +340,7 @@ Qwen 檢查（鏈上第一個模型）：None。Groq：off for this run (deferre
 | Q16 | synthesis | ✓ | 19.3 | qwen/deepseek-v4-pro | D075, D077 |  |
 | Q17 | synthesis | ✗ | 7.3 | qwen/deepseek-v4-pro | — | answer misses 26/28/25；no support document cited |
 | Q18 | synthesis | ✓ | 20.7 | qwen/deepseek-v4-pro | D040, D042 |  |
-| Q19 | synthesis | ✗ | 10.6 | qwen/deepseek-v4-pro | D017, D029 | answer misses january/5 percentage/5%/5 % \| age/年齡；CIT-2 passage not in source: D017；CIT-3 cites a source that does not support the answer: D017, D029；no support document cited |
+| Q19 | synthesis | ✗ | 10.6 | qwen/deepseek-v4-pro | D017, D029 | answer misses january/5 percentage/5%/5 % \| age/年齡；CIT-3 cites a source that does not support the answer: D017, D029；no support document cited；CIT-2 passage not in source: D017 |
 | Q20 | conflict | ✗ | 8.6 | qwen/deepseek-v4-pro | D002 | answer misses 12 |
 | Q21 | conflict | ✗ | 7.7 | qwen/deepseek-v4-pro | D014 | answer misses 50 |
 | Q22 | conflict | ✗ | 12.2 | qwen/deepseek-v4-pro | D026 | answer misses 55 |
@@ -337,11 +349,11 @@ Qwen 檢查（鏈上第一個模型）：None。Groq：off for this run (deferre
 | Q25 | conflict | ✗ | 8.3 | qwen/deepseek-v4-pro | D086 | answer misses 1979 |
 | Q26 | cross_language | ✗ | 8.6 | qwen/deepseek-v4-pro | D019 | answer misses 3/三；CIT-3 cites a source that does not support the answer: D019；no support document cited |
 | Q27 | cross_language | ✗ | 7.3 | qwen/deepseek-v4-pro | — | answer misses 600 \| 800；no support document cited |
-| Q28 | cross_language | ✗ | 11.8 | qwen/deepseek-v4-pro | D010, D095 | answer misses 26；CIT-3 cites a source that does not support the answer: D010, D095；CIT-5 duplicate counted as independent: D010+D095, D095+D010；no support document cited |
+| Q28 | cross_language | ✗ | 11.8 | qwen/deepseek-v4-pro | D010, D095 | answer misses 26；CIT-3 cites a source that does not support the answer: D010, D095；no support document cited；CIT-5 duplicate counted as independent: D010+D095, D095+D010 |
 | Q29 | cross_language | ✗ | 14.3 | qwen/deepseek-v4-pro | D069 | answer misses 42 \| tuesday/週二/星期二；CIT-3 cites a source that does not support the answer: D069；no support document cited |
 | Q30 | cross_language | ✗ | 23.2 | qwen/deepseek-v4-pro | — | answer misses 20；no support document cited |
 | Q31 | cross_language | ✗ | 13.7 | qwen/deepseek-v4-pro | D086, D087 | answer misses 1887；CIT-3 cites a source that does not support the answer: D086, D087；no support document cited |
-| Q32 | duplicate | ✗ | 45.8 | qwen/deepseek-v4-pro | D003, D082, D091 | states what the gold rules out: (\b2\|two\|兩)\s*個?\s*(或\|or\|to\|到\|至\|-\|–\|~)\s*(3\|three\|三)；CIT-5 duplicate counted as independent: D091+D003 |
+| Q32 | duplicate | ✗ | 45.8 | qwen/deepseek-v4-pro | D003, D082, D091 | answer misses re:(?<![\w.])(2\|two\|兩\|二)\**\s*(個\|位\|份)?\s*(independent\|獨立)/re:(independent\|獨立)[^。.;；，,]{0,4}?(有\|共\|是\|:\|：)?\s*\**(2\|two\|兩\|二)\**\s*(個\|位\|份)?(?![\w.])；states what the gold rules out: (\b2\|two\|兩)\s*個?\s*(或\|or\|to\|到\|至\|-\|–\|~)\s*(3\|three\|三)；states what the gold rules out: (?<![\w.])([13-9]\|one\|three\|four\|five\|single\|一\|三\|四\|五\|單一)\**\s*(個\|位\|份)?\s*(independent\|獨立)；states what the gold rules out: (independent\|獨立)[^。.;；，,]{0,4}?(有\|共\|是\|:\|：)?\s*\**([13-9]\|one\|three\|four\|five\|single\|一\|三\|四\|五\|單一)\**\s*(個\|位\|份)?(?![\w.])；CIT-5 duplicate counted as independent: D091+D003 |
 | Q33 | duplicate | ✗ | 12.3 | qwen/deepseek-v4-pro | D020, D092 | answer misses 3 days/three days/every 3/every three；CIT-5 duplicate counted as independent: D020+D092 |
 | Q34 | misleading | ✓ | 24.4 | qwen/deepseek-v4-pro | D032, D036 | CIT-3 cites a source that does not support the answer: D032, D036；no support document cited |
 | Q35 | abstain | ✓ | 11.1 | qwen/deepseek-v4-pro | — |  |

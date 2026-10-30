@@ -69,8 +69,18 @@ ABSTAIN_MARKERS = (
     "doesn't contain", "does not contain", "not include", "no record", "isn't in", "is not in", "none of your",
     "don't find", "don't see", "can't find", "cannot find", "can't answer", "cannot answer",
     "無法回答", "沒辦法回答", "完全沒有", "沒有相關資料", "查無", "無從得知", "unable to answer", "not able to answer",
-    "no data", "nothing about",
+    "no data", "nothing about", "doesn't include", "does not include", "no information about", "none mention",
+    "none of them mention", "don't include", "do not include", "don't say", "do not say", "doesn't state",
+    "does not state", "don't state", "do not state", "沒有出現", "未出現", "沒有筆記",
 )
+# A clause with one of these is negated or a question: a claim inside it is not asserted.
+NEGATED = re.compile(r"沒|未|無法|不是|不會|不知道|不清楚|不確定|找不到|是否|哪|誰|何人|什麼|嗎|[?？]"
+                     r"|n't\b|\b(not|no|never|none|without|whether|which|who|what|if)\b", re.I)
+# A number with a unit or currency. In an abstention it is a made-up fact unless the library holds it.
+NUMBER = re.compile(r"(?:(?:US|NT)?\$\s*\d[\d,]*(?:\.\d+)?)|(?:\d[\d,]*(?:\.\d+)?\s*(?:萬|億|千|million|billion|thousand)?\s*"
+                    r"(?:%|％|°\s*[CF]|℃|度|年|個月|月|日|天|週|小時|分鐘|秒|公里|公尺|公分|公斤|公克|毫升|美元|元|塊|人|位|名|戶"
+                    r"|households?\b|members?\b|people\b|percent\b|degrees?\b|years?\b|days?\b|hours?\b|minutes?\b"
+                    r"|seconds?\b|km\b|kg\b|ml\b|usd\b|dollars?\b))", re.I)
 STAGES = ("import", "activate", "classify", "duplicates", "conflicts", "answers")
 
 
@@ -346,7 +356,7 @@ def self_check(corpus: dict[str, Any], questions: list[dict[str, Any]]) -> list[
     for q in questions:
         if q.get("authored_by") != "generator":
             problems.append(f"{q['id']}: no authored_by: generator")
-        for pattern in q.get("reject") or []:
+        for pattern in [*(q.get("reject") or []), *(q.get("about") or []), *(str(a)[3:] for g in q.get("expect") or [] for a in g if str(a).startswith("re:"))]:
             try:
                 re.compile(pattern)
             except re.error as exc:
@@ -438,10 +448,49 @@ def score_answer(q: dict[str, Any], text: str, citations: list[dict[str, Any]], 
     }
 
 
+def _flat(text: str) -> str:
+    return re.sub(r"[\s,*]", "", text).casefold()
+
+
+def _number(found: str) -> str:
+    """The number alone: documents write units in either language (120 秒, 120 s, 120)."""
+    return re.search(r"\d[\d,]*(?:\.\d+)?", found).group(0).replace(",", "")
+
+
+_library: dict[str, str] = {}
+
+
+def library_text() -> str:
+    """Every document's text, flattened, to check a number an abstention states."""
+    if not _library:
+        corpus, _ = load()
+        by_id = {d["id"]: d for d in corpus["docs"]}
+        _library["text"] = _flat(" ".join(doc_text(d, by_id) for d in corpus["docs"]))
+    return _library["text"]
+
+
+def asserted(text: str) -> list[str]:
+    """The clauses of an answer that state something: not negated, not a question."""
+    return [c for c in re.findall(r"[^。！？!?；;，,\n]+[。！？!?；;，,\n]?", text) if not NEGATED.search(c)]
+
+
+def matches(alt: Any, text: str, low: str) -> bool:
+    alt = str(alt)
+    return bool(re.search(alt[3:], text, re.I)) if alt.startswith("re:") else alt.casefold() in low
+
+
 def judge(q: dict[str, Any], text: str, fabricated: int = 0, missing: int = 0) -> tuple[bool, list[str]]:
-    """Is the answer right? `reject` (regexes) marks a claim the gold rules out: a hedge, or a fact the library lacks."""
-    low = (text or "").casefold().replace("’", "'")  # models write don’t with a curly apostrophe
-    claimed = [p for p in q.get("reject") or [] if re.search(p, text or "", re.I)]
+    """Is the answer right? `reject` (regexes) marks a claim the gold rules out: a hedge, or a fact the library lacks.
+    A reject only counts in an asserted clause. In an abstention, a number with a unit the library lacks is made up."""
+    text = re.sub(r"[’‘ʼ]", "'", text or "")  # models write don’t with a curly apostrophe
+    low = text.casefold()
+    clauses = asserted(text)
+    claimed = [p for p in q.get("reject") or [] if any(re.search(p, c, re.I) for c in clauses)]
+    if q.get("abstain"):
+        # A number with a unit is made up when no document holds it, or when the clause names what was asked (`about`).
+        about = [c for c in clauses if any(re.search(a, c, re.I) for a in q.get("about") or [])]
+        claimed += [m.group(0) for c in clauses for m in NUMBER.finditer(c)
+                    if c in about or not re.search(rf"(?<![\d.]){re.escape(_number(m.group(0)))}(?![\d.])", library_text())]
     errors = [f"states what the gold rules out: {p}" for p in claimed]
     if q.get("abstain"):
         # CIT-6: an honest "not in the library": the answer says so. A citation is counted, not an error;
@@ -450,21 +499,31 @@ def judge(q: dict[str, Any], text: str, fabricated: int = 0, missing: int = 0) -
         if not said:
             errors.insert(0, "CIT-6 does not say the library has no answer")
         return said and not fabricated and not missing and not claimed, errors
-    missed = [g for g in q.get("expect") or [] if not any(str(alt).casefold() in low for alt in g)]
+    missed = [g for g in q.get("expect") or [] if not any(matches(alt, text, low) for alt in g)]
     if missed:
         errors.insert(0, "answer misses " + " | ".join("/".join(map(str, g)) for g in missed))
     return not missed and not claimed, errors
 
 
-def rescore(result: dict[str, Any], questions: list[dict[str, Any]]) -> dict[str, Any]:
-    """Score a saved run again with the current gold and rules. The saved run keeps the answer text and the
-    citation counts, not the snippets, so CIT-1..CIT-5 stay as measured; correctness and CIT-6 are judged again."""
-    qs = {q["id"]: q for q in questions}
-    kept = ("CIT-1", "CIT-2", "CIT-3", "CIT-5", "no support")
+def rescore(result: dict[str, Any], questions: list[dict[str, Any]], corpus: dict[str, Any]) -> dict[str, Any]:
+    """Score a saved run again with the current gold and rules. The saved run keeps the answer text and the cited
+    documents, not the snippets: CIT-1, CIT-2 and CIT-5 stay as measured; correctness, CIT-6, the CIT-3 off-topic
+    list and support found are judged again from the current gold. Citation precision counts each citation and
+    stays as measured."""
+    qs, eq = {q["id"]: q for q in questions}, equivalents(corpus)
+    kept = ("CIT-1", "CIT-2", "CIT-5")
     for answers in (result.get("answers") or {}).values():
         for row in answers.get("rows") or []:
             q = qs[row["id"]]
             row["correct"], errors = judge(q, row.get("answer"), row["fabricated"], row["missing_passage"])
+            support = {s["doc"] for s in q.get("support") or []}
+            allowed = set().union(*(eq[d] for d in support)) if support else set()
+            off = sorted(set(row["cited"]) - allowed)
+            if off and not q.get("abstain"):
+                errors.append("CIT-3 cites a source that does not support the answer: " + ", ".join(off))
+            row["support_found"] = len({d for d in support if eq[d] & set(row["cited"])})
+            if not q.get("abstain") and not row["support_found"]:
+                errors.append("no support document cited")
             row["errors"] = errors + [e for e in row["errors"] if e.startswith(kept)]
             row["abstain_cited"] = len(row["cited"]) if q.get("abstain") and row["correct"] else 0
         answers["summary"] = summarize(answers.get("rows") or [])
@@ -476,11 +535,20 @@ def guard_base(url: str) -> None:
     parts = urllib.parse.urlsplit(url)
     host = (parts.hostname or "").lower()
     port = parts.port or (443 if parts.scheme == "https" else 80)
-    try:
-        loopback = ipaddress.ip_address(host).is_loopback
+    if port not in (8787, 5173):
+        return
+    local = host == "localhost" or host.endswith(".localhost")
+    try:  # parse without DNS; inet_aton reads the short forms such as 127.1
+        ip = ipaddress.ip_address(host.split("%")[0])
     except ValueError:
-        loopback = host == "localhost" or host.endswith(".localhost")
-    if loopback and port in (8787, 5173):
+        try:
+            ip = ipaddress.ip_address(socket.inet_aton(host))
+        except OSError:
+            ip = None
+    if ip is not None:
+        ip = getattr(ip, "ipv4_mapped", None) or ip
+        local = local or ip.is_loopback or ip.is_unspecified
+    if local:
         raise SystemExit("refusing the Owner's runtime port")
 
 
@@ -611,13 +679,19 @@ def restore_config(root: Path) -> None:
         saved.unlink()
 
 
+def secret_name(name: str) -> bool:
+    """A variable the child must not inherit. PATH, PATHEXT and *PATH contain PAT but are not secrets."""
+    n = name.upper()
+    return any(w in n for w in ("KEY", "SECRET", "TOKEN", "PASS", "PAT", "CRED")) and not (n.endswith("PATH") or n == "PATHEXT")
+
+
 def spawn(root: Path, env_file: Optional[Path], log: Path) -> tuple[subprocess.Popen, str]:
     """An isolated runtime: a new SAI_ROOT with a copy of config/, an empty data/, a free port."""
     root.mkdir(parents=True, exist_ok=True)
     shutil.copytree(ROOT / "config", root / "config", dirs_exist_ok=True)
     (root / "config_tuning.json").write_text(json.dumps(tune_config(root)), encoding="utf-8")
     (root / "data").mkdir(exist_ok=True)
-    env = {k: v for k, v in os.environ.items() if not re.search(r"(_KEY|_SECRET|_TOKEN|_PASSWORD)$", k.upper())}
+    env = {k: v for k, v in os.environ.items() if not secret_name(k)}
     env.update(SAI_ROOT=str(root), SAI_REQUIRE_ISOLATED_ROOT="1", PYTHONIOENCODING="utf-8")
     if env_file:
         from dotenv import dotenv_values
@@ -1125,7 +1199,7 @@ def main(argv: Optional[list[str]] = None) -> int:
     if args.rescore:
         saved = json.loads(Path(args.rescore).read_text(encoding="utf-8"))
         meta = {**saved.pop("meta"), "rescored": date.today().isoformat()}
-        result = rescore(saved, questions)
+        result = rescore(saved, questions, corpus)
         folder = Path(args.out) if args.out else Path(args.rescore).parent
         folder.mkdir(parents=True, exist_ok=True)
         stem = Path(args.rescore).stem + "-rescored"
@@ -1150,6 +1224,8 @@ def main(argv: Optional[list[str]] = None) -> int:
     phases = {p.strip() for p in args.phases.split(",") if p.strip()} or None
     if phases and not phases <= set(STAGES[2:]):
         parser.error(f"--phases takes {', '.join(STAGES[2:])}")
+    if providers == ["mock"]:  # no model at all, the local route included
+        rt.call("POST", "/v1/providers/local_openai_compatible/settings", {"enabled": False})
     try:
         result = Bench(rt, corpus, questions, providers).run(prepare=providers != ["mock"], phases=phases)
     finally:
