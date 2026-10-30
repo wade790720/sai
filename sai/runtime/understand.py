@@ -113,14 +113,15 @@ def windows(segments: list[Any], limit: int = WINDOW_CHARS) -> list[dict[str, An
         if ids:
             text = "\n".join(lines)
             out.append({"index": len(out), "segment_ids": ids, "text": text,
-                        "hash": hashlib.sha256(text.encode("utf-8")).hexdigest()[:16]})
+                        "hash": _digest(text)})
         lines, ids, size = [], [], 0
 
     for seg in segments:
-        sid, body = str(_field(seg, "id") or ""), str(_field(seg, "text") or "").strip()
+        # A lone surrogate in the source is replaced here, so a window always encodes.
+        sid, body = str(_field(seg, "id") or ""), _safe_text(str(_field(seg, "text") or "").strip())
         if not sid or not body:
             continue
-        page, heading = _field(seg, "page"), _field(seg, "heading")
+        page, heading = _field(seg, "page"), _safe_text(_field(seg, "heading") or "") or None
         tag = " · ".join([sid] + ([f"p.{page}"] if isinstance(page, int) else []) + ([str(heading)] if heading else []))
         line = f"[{tag}] {body}"
         if size and size + len(line) > limit:
@@ -240,7 +241,7 @@ def _cite(item_text: str, segment_id: Any, quote: Any, by_id: dict[str, Any]) ->
             reason = "the quote could not be mapped back to the source text"
         else:
             start, end = covered
-            source_quote = text[start:end]
+            source_quote = _safe_text(text[start:end])
             held = Counter(numbers.spans_in(text, start, end))
             need = Counter(numbers.tokens(item_text))
             absent = [span for span, count in sorted(need.items()) for _ in range(count - held.get(span, 0))]
@@ -250,9 +251,14 @@ def _cite(item_text: str, segment_id: Any, quote: Any, by_id: dict[str, Any]) ->
     sid = found or (wanted if wanted in by_id else None)
     seg = by_id.get(sid) if sid else None
     page = _field(seg, "page") if seg is not None else None
-    return {"segment_id": sid, "page": page if isinstance(page, int) else None,
-            "chapter": _field(seg, "heading") if seg is not None else None,
-            "quote": (source_quote or q)[:400] or None, "ok": reason is None, "reason": reason}
+    # Only raw source text is ever saved as the quote. A quote that maps to no source text is saved empty, with
+    # unmapped: true, and the item is INSUFFICIENT; the model's own wording is never kept as evidence.
+    cite = {"segment_id": sid, "page": page if isinstance(page, int) else None,
+            "chapter": _safe_text(_field(seg, "heading")) or None if seg is not None else None,
+            "quote": source_quote[:400] if source_quote else None, "ok": reason is None, "reason": reason}
+    if q and source_quote is None:
+        cite["unmapped"] = True
+    return cite
 
 
 def _framed(cite: dict[str, Any], by_id: dict[str, Any]) -> bool:
@@ -502,6 +508,59 @@ def _mark_cross_chapter(claims: list[dict[str, Any]]) -> None:
 MAX_PAIRS = 40
 #: At most this many claims of one bucket (one content word or concept) are compared with each other.
 BUCKET_CAP = 40
+#: At most this many candidate pairs are scored in one run.
+MAX_CANDIDATES = 2000
+
+
+class _NameFinder:
+    """Aho-Corasick over normalized concept names: one pass over a text finds every name inside it."""
+
+    def __init__(self, names: set[str]) -> None:
+        self.goto: list[dict[str, int]] = [{}]
+        self.fail: list[int] = [0]
+        self.own: list[Optional[str]] = [None]
+        self.link: list[int] = [0]  # the nearest state on the fail chain that ends a name
+        for name in sorted(names):
+            state = 0
+            for ch in name:
+                nxt = self.goto[state].get(ch)
+                if nxt is None:
+                    nxt = len(self.goto)
+                    self.goto[state][ch] = nxt
+                    self.goto.append({})
+                    self.fail.append(0)
+                    self.own.append(None)
+                    self.link.append(0)
+                state = nxt
+            self.own[state] = name
+        queue = list(self.goto[0].values())
+        head = 0
+        while head < len(queue):
+            state = queue[head]
+            head += 1
+            for ch, nxt in self.goto[state].items():
+                queue.append(nxt)
+                f = self.fail[state]
+                while f and ch not in self.goto[f]:
+                    f = self.fail[f]
+                target = self.goto[f].get(ch, 0)
+                self.fail[nxt] = target if target != nxt else 0
+                self.link[nxt] = self.fail[nxt] if self.own[self.fail[nxt]] is not None else self.link[self.fail[nxt]]
+
+    def find(self, text: str) -> set[str]:
+        found: set[str] = set()
+        if len(self.goto) == 1:
+            return found
+        state = 0
+        for ch in text:
+            while state and ch not in self.goto[state]:
+                state = self.fail[state]
+            state = self.goto[state].get(ch, 0)
+            t = state if self.own[state] is not None else self.link[state]
+            while t:
+                found.add(self.own[t])  # type: ignore[arg-type]
+                t = self.link[t]
+        return found
 PAIRS_OUTPUT_TOKENS = 2000
 _NEGATION = re.compile(r"\b(?:not|never|no|none|without|isn't|doesn't|don't|cannot)\b|不|沒有|未|無|非", re.I)
 _CONCLUSION = re.compile(r"\b(?:should|must|therefore|so|thus|hence|because|recommend)\b|應該|因此|所以|因為|建議|必須", re.I)
@@ -537,21 +596,16 @@ def candidate_pairs(claims: list[dict[str, Any]], concepts: list[dict[str, Any]]
     """
     from sai.cognition.grounding import normalize
 
-    # Each name is normalized once; a claim finds the names it holds by looking up its substrings of the
-    # names' lengths in a set, so the cost grows with the claims, not with claims x names.
-    name_set = {n for n in (normalize(c.get("name") or "") for c in concepts) if len(n) >= 2}
-    lengths = sorted({len(n) for n in name_set})
-
-    def named(text: str) -> set[str]:
-        flat = normalize(text)
-        return {flat[i:i + k] for k in lengths for i in range(len(flat) - k + 1) if flat[i:i + k] in name_set}
+    # Each name is normalized once; one Aho-Corasick pass over a claim finds every name it holds, so the cost
+    # grows with the claim's length and the names it holds, not with claims x names or distinct name lengths.
+    named = _NameFinder({n for n in (normalize(c.get("name") or "") for c in concepts) if len(n) >= 2})
 
     facts = []
     for c in claims:
         text = c["text"]
         facts.append({"claim": c, "window": c["id"].split(".")[0], "words": _content(text),
                       "qty": _quantities(text), "neg": bool(_NEGATION.search(text)),
-                      "end": bool(_CONCLUSION.search(text)), "concepts": named(text)})
+                      "end": bool(_CONCLUSION.search(text)), "concepts": named.find(normalize(text))})
     # An inverted index from a content word or a concept to the claims that hold it: only claims that share a
     # bucket are compared. A bucket is capped (BUCKET_CAP), so a word every claim holds costs a bounded amount.
     buckets: dict[tuple[str, str], list[int]] = {}
@@ -560,12 +614,20 @@ def candidate_pairs(claims: list[dict[str, Any]], concepts: list[dict[str, Any]]
             buckets.setdefault(("w", word), []).append(index)
         for name in fact["concepts"]:
             buckets.setdefault(("c", name), []).append(index)
+    # Rarer buckets first (a word few claims share says more), and at most MAX_CANDIDATES pairs in all, so a run
+    # never scores more than a fixed number of pairs; those are ranked as before and MAX_PAIRS are asked.
     candidates: set[tuple[int, int]] = set()
-    for members in buckets.values():
+    for _key, members in sorted(buckets.items(), key=lambda item: (len(item[1]), item[0])):
+        if len(candidates) >= MAX_CANDIDATES:
+            break
         members = members[:BUCKET_CAP]
         for x in range(len(members)):
             for y in range(x + 1, len(members)):
                 candidates.add((members[x], members[y]))
+                if len(candidates) >= MAX_CANDIDATES:
+                    break
+            if len(candidates) >= MAX_CANDIDATES:
+                break
     scored = []
     for i, j in candidates:
         a, b = facts[i], facts[j]
@@ -639,16 +701,45 @@ def _rows(library: Any) -> list[dict[str, Any]]:
     return [r for r in rows if isinstance(r, dict)]
 
 
+def _safe_text(value: Any) -> str:
+    """The text as is when it encodes as UTF-8; otherwise every lone surrogate replaced by U+FFFD."""
+    text = str(value or "")
+    try:
+        text.encode("utf-8")
+        return text
+    except UnicodeError:
+        return text.encode("utf-8", "surrogatepass").decode("utf-8", "replace")
+
+
+def _clean(value: Any) -> Any:
+    """A copy that encodes as UTF-8 JSON: strings fixed with _safe_text, containers walked, anything else that
+    JSON cannot hold written as its text. Every row of understand.jsonl and every result passes through it."""
+    if isinstance(value, str):
+        return _safe_text(value)
+    if isinstance(value, dict):
+        return {_safe_text(k): _clean(v) for k, v in value.items()}
+    if isinstance(value, (list, tuple)):
+        return [_clean(v) for v in value]
+    if value is None or isinstance(value, (bool, int, float)):
+        return value
+    return _safe_text(repr(value))
+
+
+def _digest(text: str) -> str:
+    return hashlib.sha256(text.encode("utf-8", "surrogatepass")).hexdigest()[:16]
+
+
 def _append(library: Any, row: dict[str, Any]) -> None:
     path = store_file(library)
+    line = json.dumps(_clean(row), ensure_ascii=False)  # one encodable check for every row; it never raises
     with _LOCK:
         path.parent.mkdir(parents=True, exist_ok=True)
-        append_jsonl_line(path, json.dumps(row, ensure_ascii=False))
+        append_jsonl_line(path, line)
 
 
 def scope(source_id: str, content_hash: Any) -> str:
     """Names the exact document version a consent covers."""
-    return hashlib.sha256(f"{source_id}\n{content_hash}".encode("utf-8")).hexdigest()[:16]
+    return _digest(f"{source_id}\n{content_hash}")
 
 
 #: Qwen families with a thinking mode on DashScope. Thinking ran a part past the 60 s timeout
@@ -804,7 +895,7 @@ def _extract(library: Any, router: Any, source_id: str, *, provider: Optional[st
     consolidated = False
     if claims or concepts:
         prompt = consolidate_prompt(concepts, claims)
-        answer = ask("consolidate", hashlib.sha256(prompt.encode("utf-8")).hexdigest()[:16],
+        answer = ask("consolidate", _digest(prompt),
                      CONSOLIDATE_SYSTEM, prompt, CONSOLIDATE_OUTPUT_TOKENS)
         if answer is not None:
             concepts, claims, contradictions, consolidated = apply_consolidation(answer, concepts, claims)
@@ -813,13 +904,13 @@ def _extract(library: Any, router: Any, source_id: str, *, provider: Optional[st
     paired = None
     if pairs:
         prompt = pairs_prompt(pairs, claims)
-        answer = ask("pairs", hashlib.sha256(prompt.encode("utf-8")).hexdigest()[:16], PAIRS_SYSTEM, prompt,
+        answer = ask("pairs", _digest(prompt), PAIRS_SYSTEM, prompt,
                      PAIRS_OUTPUT_TOKENS)
         paired = apply_pairs(answer, pairs, claims, contradictions) if answer is not None else None
     _mark_cross_chapter(claims)
     for claim in claims:
         claim.setdefault("cross_chapter", False)
-        if claim["label"] == INSUFFICIENT and not claim["citations"][0].get("quote"):
+        if claim["label"] == INSUFFICIENT and claim["citations"][0].get("reason") == "no supporting quote given":
             claim["label"] = INFERRED  # no quote at all: the model's reading, shown as such
     counts = {"windows": len(parts), "windows_failed": len(failed), "concepts": len(concepts), "claims": len(claims),
               "supported": sum(1 for c in concepts + claims if c["label"] == SUPPORTED),
@@ -836,6 +927,7 @@ def _extract(library: Any, router: Any, source_id: str, *, provider: Optional[st
         "concepts": concepts, "claims": claims, "contradictions": contradictions, "counts": counts, "calls": calls,
         "at": _now(),
     }
+    result = _clean(result)  # what is returned is what is stored: always encodable
     try:
         _append(library, {"type": "result", **key, "result": result, "at": result["at"]})
     except (UnicodeError, ValueError, TypeError):

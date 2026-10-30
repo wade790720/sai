@@ -31,6 +31,7 @@ The cost: a number written another way (三成 / 30%, 2024-10-29 / 2024年10月2
 from __future__ import annotations
 
 import hashlib
+import re
 import unicodedata
 from collections import Counter
 from functools import lru_cache
@@ -40,7 +41,8 @@ MAX_LETTER_TAIL = 4
 MAX_WORD_TAIL = 2
 #: Numerals read even where Unicode gives no numeric value (两 has none); every other numeric character joins too.
 _EXTRA_NUMERALS = set("0123456789半〇零一二兩两三四五六七八九十百千萬万億亿兆壹貳參肆伍陸柒捌玖拾佰仟廿卅卌")
-_JOINERS = (".", ",", ":", "/", "~", "至", "到", "比", "點", "分之", "\u066b", "\u066c", "\u00b7", "\u2027", "^", "_")
+_JOINERS = (".", ",", ":", "/", "~", "至", "到", "比", "點", "分之", "\u066b", "\u066c", "\u00b7", "\u2027",
+            "^-", "^+", "_-", "_+", "^", "_")
 _SIGN_WORDS = ("negative", "minus", "零下", "負")
 _AFTER = {"%", "‰", "°"}
 _SCALES = frozenset("hundred thousand million billion trillion dozen half quarter".split())
@@ -50,7 +52,19 @@ thousand million billion trillion dozen""".split())
 _WORDS = _BASE | frozenset("""half quarter first second third fourth fifth sixth seventh eighth ninth tenth eleventh
 twelfth thirteenth fourteenth fifteenth sixteenth seventeenth eighteenth nineteenth twentieth thirtieth fortieth
 fiftieth sixtieth seventieth eightieth ninetieth hundredth thousandth millionth billionth tens dozens hundreds
-thousands millions billions trillions once twice thrice""".split())
+thousands millions billions trillions once twice thrice halves zeroes zeros fourscore fortnight fortnights
+twelvemonth firstly secondly thirdly""".split())
+#: Number-word stems of 3 or more letters; a word that holds one and no span covers fails closed.
+_STEMS = re.compile("|".join(sorted((w for w in _BASE | {"half", "first", "second", "third", "fifth", "twelf",
+                                                          "once", "twice", "thrice", "zero", "dozen", "score"}
+                                     if len(w) >= 3), key=len, reverse=True)))
+#: Very common words that hold a number-word stem but no number. Measured on the test documents and kept short
+#: (see the LIB-IDEAL-003 report); a word is added only when it was seen in text, never blindly.
+STEM_ALLOWLIST = frozenset("""often tension content contents attention oneself someone anyone everyone done bone
+bones tone tones phone phones money none gone alone stone stones zone zones honest weight weights height heights
+network networks listen written attend attended intend intended tend tends extent intent potential
+sentence sentences tenant tenants tent tents shorten sooner concept concepts gluten freight backbone extending
+inconsistency retention standalone questioned maintenance""".split())
 
 
 @lru_cache(maxsize=4096)
@@ -183,18 +197,32 @@ _SUPER = {**{c: "^" + d for c, d in zip("⁰¹²³⁴⁵⁶⁷⁸⁹", "01234567
 _SUB = {**{c: "_" + d for c, d in zip("₀₁₂₃₄₅₆₇₈₉", "0123456789")}, "₊": "_+", "₋": "_-"}
 
 
-def _char(ch: str) -> str:
-    """One character as the reader sees it: superscripts and subscripts marked, else NFKC and lowercase."""
-    return _SUPER.get(ch) or _SUB.get(ch) or unicodedata.normalize("NFKC", ch).lower()
+#: Vulgar fractions: NFKC writes ¼ as 1, U+2044, 4, which reads as two numbers; they are written 1/4 first.
+_FRACTIONS = {chr(cp) for cp in list(range(0x00BC, 0x00BF)) + list(range(0x2150, 0x2160))}
+
+
+def _char(ch: str, previous: str = "") -> str:
+    """One character as the reader sees it: superscripts and subscripts marked (a run of them keeps one mark, so
+    10⁻³ is 10^-3), vulgar fractions written with /, else NFKC and lowercase."""
+    if ch in _SUPER:
+        return _SUPER[ch][1:] if previous in _SUPER else _SUPER[ch]
+    if ch in _SUB:
+        return _SUB[ch][1:] if previous in _SUB else _SUB[ch]
+    if ch in _FRACTIONS:
+        return unicodedata.normalize("NFKC", ch).replace("\u2044", "/")
+    return unicodedata.normalize("NFKC", ch).lower()
 
 
 def _normalize(text: str) -> str:
-    return "".join(_char(ch) for ch in text or "")
+    source = text or ""
+    return "".join(_char(ch, source[i - 1] if i else "") for i, ch in enumerate(source))
 
 
 def _number_stem(word: str) -> bool:
-    """An ASCII word built on a number word: tens, tenths, sixties, fourfold, ones."""
-    if word in _WORDS or word in _BASE:
+    """An ASCII word that starts with or contains a number-word stem of 3 or more letters (tenths, sixties,
+    twentyone, fourscore, firstly). Fail closed: the caller flags it unless a span covers it or it is listed in
+    STEM_ALLOWLIST."""
+    if word in _WORDS or word in _BASE or _STEMS.search(word):
         return True
     for suffix, add in (("ieths", "y"), ("ieth", "y"), ("ies", "y"), ("ths", ""), ("th", ""), ("fold", ""),
                         ("ish", ""), ("something", ""), ("s", "")):
@@ -214,8 +242,9 @@ def _analyse(text: str) -> tuple[tuple[tuple[int, int, str], ...], tuple[str, ..
     """
     chars: list[str] = []
     origin: list[int] = []
-    for index, ch in enumerate(text or ""):
-        for c in _char(ch):
+    source = text or ""
+    for index, ch in enumerate(source):
+        for c in _char(ch, source[index - 1] if index else ""):
             chars.append(c)
             origin.append(index)
     raw = "".join(chars)
@@ -237,7 +266,7 @@ def _analyse(text: str) -> tuple[tuple[tuple[int, int, str], ...], tuple[str, ..
     while k < len(raw):
         if raw[k].isascii() and raw[k].isalpha():
             e = _ascii_word(raw, k)
-            if not any(covered[k:e]) and _number_stem(raw[k:e]):
+            if not any(covered[k:e]) and _number_stem(raw[k:e]) and raw[k:e] not in STEM_ALLOWLIST:
                 stray_items.append(raw[k:e])
             k = e
         else:
@@ -315,7 +344,12 @@ def _scan(raw: str) -> list[tuple[int, int, str]]:
                 if _starts_number(raw, j):
                     parts.append(raw[i])
                     i = j
-        # 2. a currency sign or #
+        # 2. a superscript or subscript mark with no number before it (s⁻² is s^-2), a currency sign or #
+        if i < n and raw[i] in "^_":
+            k = i + 2 if i + 1 < n and raw[i + 1] in "+-" else i + 1
+            if k < n and is_numeral(raw[k]):
+                parts.append(raw[i:k])
+                i = k
         if i < n and (_is_sc(raw[i]) or raw[i] == "#"):
             j = _skip_spaces(raw, i + 1)
             if j < n and (is_numeral(raw[j]) or _word_run(raw, j) > j):
@@ -336,17 +370,26 @@ def _scan(raw: str) -> list[tuple[int, int, str]]:
             continue
         parts.append("".join(raw[i:end].split()))
         i = end
-        # 4. a symbol after it
+        # 4. a symbol after it, or a superscript or subscript sign with no digit after it (10⁺)
+        if raw.startswith(("^+", "^-", "_+", "_-"), i):
+            parts.append(raw[i:i + 2])
+            i += 2
         j = _skip_spaces(raw, i)
         if j < n and (raw[j] in _AFTER or _is_sc(raw[j])):
             parts.append(raw[j])
             i = j + 1
-        # 5. the tail
-        j = _skip_spaces(raw, i)
-        tail, tail_end = _tail(raw, j)
-        if tail:
-            parts.append(tail)
-            i = tail_end
+        # 5. the tail; a dash right between the number and letters joins them (4-week, five-star)
+        if i + 1 < n and _is_dash(raw[i]) and _is_letter(raw[i + 1]):
+            tail, tail_end = _tail(raw, i + 1)
+            if tail:
+                parts.append(raw[i] + tail)
+                i = tail_end
+        else:
+            j = _skip_spaces(raw, i)
+            tail, tail_end = _tail(raw, j)
+            if tail:
+                parts.append(tail)
+                i = tail_end
         out.append((start, i, _cut("".join(parts))))
     return out
 

@@ -32,6 +32,35 @@
 
 Library Jobs 一個工作只有一次模型呼叫（`provider_call` 只有一筆），授權預算和「送出後沒有回答就不重送」都綁在這一次呼叫上。長文件要 N+1 次呼叫。要套用，得把 job 改成多次呼叫，並重寫 grant 的用量和 recovery 規則，這是另一個設計決定。這張票先用自己的逐次存檔達成可重跑。POST 是同步的：不能中途取消，也沒有呼叫或 token 預算上限。多次呼叫的 Library Job 是 LIB-IDEAL-007（AUTO+JOBS-002），這兩項都等它。
 
+## 第十二輪：連字號尾巴、上標正負號、數字詞字根與可編碼的存檔
+
+第十位驗證員對 `54ed6d5` 判 FAIL。驗證員的測試在 scratch 的 `v10/test_v10.py`，沒有改，17 個全部通過；同樣的檢查寫進 `tests/knowledge/test_understand_round12.py`。全部用 mock。
+
+1. **連字號尾巴**：數字和字母中間直接夾一個破折號時，後面的字母算進尾巴。所以「4-week」和「4-month」、「10-mg」和「10-g」、「five-star」和「five-room」是不同的片段。
+2. **上標的正負號**：
+   - 一串上標或下標字元只保留一個記號，所以 10⁻³ 是片段 `10^-3`，和 10³ 不同。
+   - 前面沒有數字的上標記號也開始一個片段，所以 s⁻² 是 `^-2`，和 s² 不同。
+   - 後面沒有數字的上標正負號會接在片段後面，所以 10⁺ 是 `10^+`。
+3. **數字詞字根（fail closed）**：
+   - 英文字裡只要有 3 個字母以上的數字詞字根（例如 twentyone、halves、zeroes、fourscore、firstly、fortnight、twelvemonth），又不在任何片段裡，主張就是 INSUFFICIENT。
+   - 例外清單 `STEM_ALLOWLIST` 只放在測試文字裡實際看到、又不是數字的常用字，例如 money、often、content、shorten。共 61 個字。
+   - 量測：L001、001 基準集的 101 份文件和英文手冊，共 104 份文字、11,492 個字（1,672 個不同的字）。
+     - 只用第一版清單（48 個字）時，清單用到 100 次（14 個不同的字），另有 16 次（13 個不同的字）是誤判的常用字，例如 shorten、sooner、concept、retention。
+     - `test_extraction_cites_segments_and_keeps_uncertainty` 因為 shorten 失敗，所以把這 13 個看到的字加進清單。「eighteenth」是數字詞，已經從清單移除。
+     - 現在的清單用到 116 次（27 個不同的字）。剩下被抓到的只有數字詞或時間單位：score 61 次、thirds 4 次、seconds 2 次、tenths 1 次。
+     - 代價：沒在測試文字裡出現過的常用字（例如 tense）會讓主張顯示「證據不足」。只有看到時才加進清單，不會先加。
+4. **每一列都可以編碼**：`understand.jsonl` 的每一列和每個結果，寫入前都經過同一個檢查（`_clean`）。孤立的 surrogate（在 usage、原文或章節標題裡）換成 U+FFFD。`windows()`、`preview()` 和雜湊值用同樣的安全文字，所以 `extract()` 和 `preview()` 不會丟例外。
+5. **找不到的引文存成空的**：引文在原文裡找不到、或對不回原文時，存下的引文是空的（`null`），並標 `unmapped: true`，主張是 INSUFFICIENT。模型自己寫的引文絕不存成證據。只有完全沒給引文時才是 INFERRED。SPEC 和兩份手冊都寫了這一點。
+6. **配對的上限**：
+   - `candidate_pairs` 每次最多評分 `MAX_CANDIDATES = 2000` 對，先從比較少主張共用的桶開始。
+   - 主張裡的概念名稱，用 Aho-Corasick 一次掃過找出（`_NameFinder`），測試用隨機文字和直接搜尋比對。
+   - `v10/perf_adv.py`：200,000 字時 `extract` 2.64 秒、`candidate_pairs` 0.42 秒；400,000 字時 5.03 秒和 0.88 秒，大致是線性。repo 測試比較 100,000 字和 400,000 字，上限放寬，避免機器慢時誤判失敗。
+7. **分數字元**：¼ 這類分數字元寫成 `1/4`，不會變成「1 4」兩個數字。
+
+付出的代價（重新量測）：驗證員的 16 句改寫是 **15/16**，6 句引文檢查是 **6/6**，都和第十一輪相同。
+
+驗證員舊測試裡依規則失敗的，仍然只有那兩個：`v3` 全形冒號、`v4` 五成員群組。
+
 ## 第十一輪：上標、英文數字詞、例外與速度
 
 第九位驗證員確認 fail closed 對每一個 Unicode 數值字元都成立，但對 `1c77594` 判 FAIL，列出剩下的漏洞。驗證員的測試在 scratch 的 `v9/`（`test_v9.py`、`probe_raise.py`、`perf.py`），沒有改，全部通過；同樣的檢查寫進 `tests/knowledge/test_understand_round11.py`。
