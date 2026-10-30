@@ -140,27 +140,17 @@ class GrowthService:
         self.conversation_enabled = (
             conversation_growth_enabled_from_config() if conversation_enabled is None else bool(conversation_enabled)
         )
-        # LIVING-003-LIVE-003B: one lock per ingestion run_id, held across the
-        # whole "already grown? -> maybe extract -> record" sequence in
-        # `from_activated_source`, not just the final write. A per-run_id
-        # lock (rather than one lock for the whole service) means activating
-        # two different sources at once is not serialized against each
-        # other — only two requests for the SAME run_id ever wait on each
-        # other. This is a single-process guarantee: `ThreadingHTTPServer`
-        # runs every request in one process's threads, and `threading.Lock`
-        # only ever coordinates those. It says nothing about two separate
-        # `sai.runtime.server` processes sharing the same data directory.
-        self._run_locks: dict[str, threading.Lock] = {}
-        self._run_locks_guard = threading.Lock()
+        # LIVING-003-LIVE-003B, then AUDIT-010: the lock covers the whole
+        # "already grown? -> maybe extract -> record" sequence. A fixed stripe
+        # table (same idea as turns.turn_lock) so the table cannot grow with
+        # every run_id. Two different run ids that land on one stripe wait;
+        # the same run_id always takes the same stripe. One process only.
+        self._run_locks = [threading.Lock() for _ in range(64)]
         self._claims_lock = threading.Lock()  # OQ-028: one row per explicit proposal
 
     def _lock_for_run(self, run_id: str) -> threading.Lock:
-        with self._run_locks_guard:
-            lock = self._run_locks.get(run_id)
-            if lock is None:
-                lock = threading.Lock()
-                self._run_locks[run_id] = lock
-            return lock
+        digest = hashlib.sha256(run_id.encode()).digest()
+        return self._run_locks[digest[0] % len(self._run_locks)]
 
     # -- passes -------------------------------------------------------------
 
