@@ -247,10 +247,13 @@ nodes:
     serves:
       - answer
     why: 多家供應商是 fallback 的前提，也是你免費額度的來源。
-    problem: 各家供應商的真實路線健康只在呼叫時才知道，設定頁的狀態是上一次的結果。
+    problem: PROVIDERS-HEALTH-001 已上 main（2026-10-31）：設定頁每條路線寫出上次檢查時間、原因與冷卻到期，「測試連線」會清掉冷卻重新檢查。剩下的是 Owner 用真金鑰對各家按一次測試連線，狀態才從 exists-unverified 變 verified。
+    acceptance: owner_pending
+    acceptance_note: Owner 在設定頁對每一家按一次「測試連線」，看到「上次 HH:MM 檢查：可用」。
     horizon: v1.1
     tickets:
       - V1-1-CLOSEOUT-001
+      - PROVIDERS-HEALTH-001
   - id: model-chain
     title: 供應商內模型鏈
     layer: reasoning
