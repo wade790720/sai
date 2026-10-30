@@ -1,6 +1,6 @@
 # LIB-IDEAL-003 執行者報告：長文件深層理解與結構化萃取
 
-分支：`worktree-agent-aa4e2a78c14b89d3a`（rebase 到 `origin/main` 的 `58a3e07`）。已提交，未推送。
+分支：`worktree-agent-aa4e2a78c14b89d3a`（rebase 到 `origin/main` 的 `083ee2f`）。已提交，未推送。
 
 ## 設計
 
@@ -447,6 +447,10 @@ LIB-IDEAL-001 的分支 `claude/lib-ideal-001-2b944d` 還沒有在 `origin/main`
   - 驗證員 `v7/`、`v8/`、`v9/`：`54 passed`；
   - 驗證員 `adv/`、`v2/`–`v6/`：`160 passed`，2 個依規則失敗；
   - vitest：`Test Files  41 passed (41)`、`Tests  242 passed (242)`；`tsc` app 與 node（`--noEmit --incremental false`）都是 exit 0；`vite build`：`✓ built in 3.34s`；`validate_docs: PASS`。
+- 第十三輪：`tests/knowledge/test_understand_round13.py` 新增；本票 repo 測試 `605 passed`。驗證員 `v11/test_v11.py`：兩個阻擋項（3 個羅馬數字參數、`test_roman_numerals_never_merge`、`test_concept_name_number_is_checked`）通過，`7 passed`；4 個依驗證員標成後續處理的隱藏字元測試仍失敗。rebase 到 `origin/main` 的 `083ee2f`（`LOG.jsonl` 依時間順序保留兩邊，CURRENT_STATE 的註記是 main 的文字再加本票的句子）之後：
+  - `python -m pytest -q`：`4084 passed, 1 skipped in 1368.98s (0:22:48)`；
+  - 驗證員 `v9/`、`v10/`：`29 passed`；`adv/`、`v2/`–`v8/`：`202 passed`，2 個依規則失敗；
+  - vitest：`Test Files  41 passed (41)`、`Tests  242 passed (242)`；`tsc` app 與 node（`--noEmit --incremental false`）都是 exit 0；`vite build`：`✓ built in 1.35s`；`validate_docs: PASS`。
 - 第十二輪：`tests/knowledge/test_understand_round12.py` 28 個測試；本票 repo 測試 `594 passed`（第十一輪的兩個舊測試依新規則更新：x₂ 是 `_2`，tense 改成清單裡的 tenant）。rebase 到 `origin/main` 的 `58a3e07`（包含 `caa232d`；`LOG.jsonl` 依時間順序保留兩邊，CURRENT_STATE 的註記是 main 的文字再加本票的句子）之後：
   - `python -m pytest -q`：`4047 passed, 1 skipped in 1104.67s (0:18:24)`；
   - 驗證員 `v9/test_v9.py`、`v10/test_v10.py`：`29 passed`；
