@@ -10,6 +10,7 @@ import urllib.request
 from http.server import ThreadingHTTPServer
 from pathlib import Path
 
+import pytest
 import yaml
 
 from sai.cognition.candidates import CandidateKind, KnowledgeCandidate, KnowledgeCandidateStore
@@ -410,3 +411,41 @@ def test_http_routes_promote_and_foreign_id(monkeypatch, tmp_path: Path):
     finally:
         httpd.shutdown()
         httpd.server_close()
+
+
+def test_inventory_after_an_interruption_stages_each_file_once(monkeypatch, tmp_path: Path):
+    """AUDIT-004: a re-run reuses the folders a killed inventory staged and clears a half-written one."""
+    from sai.knowledge.ingestion import collection as collection_module
+
+    staging = tmp_path / "staging"
+    library = Library(WS, root=tmp_path / "knowledge", staging_root=staging)
+    service = CollectionService(root=tmp_path / "col", staging_root=staging)
+    service.library = library
+    collection_id = service.create(WS, "中斷")["id"]
+    for i in range(5):
+        service.add_file(collection_id, WS, f"drop/n{i}.html", _feed(_html(f"第{i}篇", f"內容{i}" * 40)))
+
+    real = collection_module.run_ingestion
+    calls = []
+
+    def killed_at_three(request, **kwargs):
+        if len(calls) == 3:
+            (staging / request.run_id).mkdir(parents=True)  # the killed file left a half-written folder
+            (staging / request.run_id / "normalized.txt").write_text("half", encoding="utf-8")
+            raise KeyboardInterrupt
+        calls.append(request.run_id)
+        return real(request, **kwargs)
+
+    monkeypatch.setattr(collection_module, "run_ingestion", killed_at_three)
+    with pytest.raises(KeyboardInterrupt):
+        service.inventory(collection_id, WS)
+    monkeypatch.setattr(collection_module, "run_ingestion", real)
+
+    view = service.inventory(collection_id, WS)
+    statuses = [item["status"] for item in view["items"]]
+    assert statuses == ["STAGED"] * 5
+    run_ids = [item["run_id"] for item in view["items"]]
+    assert len(set(run_ids)) == 5
+    assert sorted(p.name for p in staging.iterdir()) == sorted(run_ids)
+    shelved = [row["source_id"] for row in _rows(library)]
+    assert len(shelved) == len(set(shelved)) == 5

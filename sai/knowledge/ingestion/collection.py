@@ -24,6 +24,7 @@ import os
 import posixpath
 import re
 import secrets
+import shutil
 import sys
 import tempfile
 import threading
@@ -35,7 +36,7 @@ from typing import Any, Callable, Optional
 from urllib.parse import unquote, urlsplit
 
 from sai.attachments.store import AttachmentStore
-from sai.knowledge.ingestion.models import IngestionRequest, IngestionSourceType
+from sai.knowledge.ingestion.models import IngestionRequest, IngestionRun, IngestionRunStatus, IngestionSourceType
 from sai.knowledge.ingestion.pipeline import IngestionError, default_staging_root, run_ingestion
 from sai.knowledge.independence import is_folder_key
 from sai.knowledge.models import KnowledgeScope, KnowledgeScopeKind
@@ -531,10 +532,23 @@ class CollectionService:
                       "independence_key": key, **same, **({"collection_root": root} if root and not folder else {}),
                       **({"figures": figs} if figs else {})},
         )
+        # AUDIT-004: an inventory killed part way leaves its staged folders behind; reuse them.
+        art = self.staging_root / run_id
         try:
-            run = run_ingestion(request, staging_root=self.staging_root)
-        except IngestionError as exc:
-            return {"status": UNREADABLE, "reason": exc.code or "unreadable", "message": str(exc)[:300]}
+            done = json.loads((art / "manifest.json").read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            done = None
+        if isinstance(done, dict) and done.get("status") == IngestionRunStatus.STAGED.value:
+            run = IngestionRun.model_validate({k: v for k, v in done.items() if k in IngestionRun.model_fields})
+        else:
+            if art.exists():
+                if art.resolve().parent != self.staging_root.resolve():
+                    raise CollectionError(500, "staging_path_invalid", "a staging folder is outside the staging root")
+                shutil.rmtree(art)  # a half-written folder from the killed run, never another run's
+            try:
+                run = run_ingestion(request, staging_root=self.staging_root)
+            except IngestionError as exc:
+                return {"status": UNREADABLE, "reason": exc.code or "unreadable", "message": str(exc)[:300]}
         text = Path(run.artifact_dir, "normalized.txt").read_text(encoding="utf-8")
         if prior is not None:
             prior.setdefault(f"here:{sha}", {"run_id": run.run_id, "independence_key": key})
