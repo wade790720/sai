@@ -5,6 +5,7 @@ Synthetic data only, in the per-test SAI_ROOT sandbox (tests/conftest.py).
 
 from __future__ import annotations
 
+import re
 from pathlib import Path
 
 import pytest
@@ -151,7 +152,10 @@ def test_c4_personal_prompt_keeps_todays_context(tmp_path: Path) -> None:
     off = _full_assembler(tmp_path / "off").assemble(SaiRequest(input="how do I scale Kubernetes"),
                                                      ConversationSession())
     assert on.question_type == PERSONAL and SENTINEL in on.prompt
-    assert on.prompt == off.prompt.replace("\n\nUSER:", f"\n\n{RELEVANCE_PERSONAL}\n\nUSER:")
+    # Each assemble draws its own fence nonce; aside from that and the relevance line, the prompts match.
+    same = re.sub(r"(<<<S\d+ )[0-9a-f]+( )", r"\1NONCE\2", on.prompt)
+    other = re.sub(r"(<<<S\d+ )[0-9a-f]+( )", r"\1NONCE\2", off.prompt)
+    assert same == other.replace("\n\nUSER:", f"\n\n{RELEVANCE_PERSONAL}\n\nUSER:")
     assert on.system == off.system and on.knowledge_basis == off.knowledge_basis
     assert [e["cite_id"] for e in on.relate_catalog] == ["S1"]
 

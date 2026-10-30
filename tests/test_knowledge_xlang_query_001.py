@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 from pathlib import Path
 from typing import Any
 
@@ -195,6 +196,9 @@ def test_7_living_004r1_evaluation_is_bit_identical(tmp_path: Path) -> None:
         a = plain.assemble(SaiRequest(input=query), ConversationSession())
         b = wired.assemble(SaiRequest(input=query), ConversationSession())
         assert json.dumps(a.knowledge_basis, sort_keys=True) == json.dumps(b.knowledge_basis, sort_keys=True)
-        assert a.prompt == b.prompt and b.query_rewrite is None
+        # Each assemble draws its own fence nonce; the stored text is otherwise the same.
+        assert re.sub(r"(<<<S\d+ )[0-9a-f]+( )", r"\1NONCE\2", a.prompt) == re.sub(
+            r"(<<<S\d+ )[0-9a-f]+( )", r"\1NONCE\2", b.prompt
+        ) and b.query_rewrite is None
         assert {x["object_id"] if x["type"] == "CONCEPT" else x["source_id"] for x in b.knowledge_basis} == expected
     assert fake.rewrite_calls == []
