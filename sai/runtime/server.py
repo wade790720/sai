@@ -1622,7 +1622,10 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
             return
 
         if path in ("/v1/events", "/events"):
-            limit = int((qs.get("limit") or ["100"])[0])
+            limit = self._bounded_int(qs, "limit", 100, 1, 500)
+            if limit is None:
+                self._json(400, {"ok": False, "error": "invalid_limit"})
+                return
             run_id = (qs.get("run_id") or [None])[0]
             if run_id:
                 events = core.get_events_for_run(run_id)
@@ -1653,13 +1656,19 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
             return
 
         if path in ("/v1/outcomes", "/outcomes"):
-            limit = int((qs.get("limit") or ["20"])[0])
+            limit = self._bounded_int(qs, "limit", 20, 1, 500)
+            if limit is None:
+                self._json(400, {"ok": False, "error": "invalid_limit"})
+                return
             items = core.list_outcomes(limit)
             self._json(200, {"ok": True, "count": len(items), "outcomes": items})
             return
 
         if path in ("/v1/conversations", "/conversations"):
-            limit = int((qs.get("limit") or ["50"])[0])
+            limit = self._bounded_int(qs, "limit", 50, 1, 500)
+            if limit is None:
+                self._json(400, {"ok": False, "error": "invalid_limit"})
+                return
             status = (qs.get("status") or [None])[0]
             threads = core.list_threads(status=status, limit=limit)
             self._json(200, {"ok": True, "count": len(threads), "threads": threads})
@@ -1667,10 +1676,14 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
 
         if path.startswith("/v1/conversations/") and path.endswith("/messages"):
             thread_id = path[len("/v1/conversations/") : -len("/messages")]
-            limit_raw = (qs.get("limit") or [None])[0]
-            messages = core.list_thread_messages(
-                thread_id, limit=int(limit_raw) if limit_raw else None
-            )
+            if (qs.get("limit") or [None])[0] is None:
+                message_limit = None
+            else:
+                message_limit = self._bounded_int(qs, "limit", 1, 1, 500)
+                if message_limit is None:
+                    self._json(400, {"ok": False, "error": "invalid_limit"})
+                    return
+            messages = core.list_thread_messages(thread_id, limit=message_limit)
             if messages is None:
                 self._json(404, {"ok": False, "error": "not_found"})
             else:
@@ -1701,7 +1714,10 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
             return
 
         if path in ("/v1/proposals", "/proposals"):
-            limit = int((qs.get("limit") or ["20"])[0])
+            limit = self._bounded_int(qs, "limit", 20, 1, 500)
+            if limit is None:
+                self._json(400, {"ok": False, "error": "invalid_limit"})
+                return
             status = (qs.get("status") or [None])[0]
             items = core.list_proposals(status=status, limit=limit)
             self._json(200, {"ok": True, "count": len(items), "proposals": items})
@@ -1718,7 +1734,10 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
             return
 
         if path in ("/v1/runs", "/runs"):
-            limit = int((qs.get("limit") or ["20"])[0])
+            limit = self._bounded_int(qs, "limit", 20, 1, 500)
+            if limit is None:
+                self._json(400, {"ok": False, "error": "invalid_limit"})
+                return
             runs = core.list_runs(limit)
             self._json(200, {"ok": True, "count": len(runs), "runs": runs})
             return
@@ -1870,7 +1889,10 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
         # an opaque identifier, resolved back to a path only internally by
         # PersonalWorldResetService.
         if path in ("/v1/world/reset/snapshots", "/world/reset/snapshots"):
-            limit = int((qs.get("limit") or ["20"])[0])
+            limit = self._bounded_int(qs, "limit", 20, 1, 500)
+            if limit is None:
+                self._json(400, {"ok": False, "error": "invalid_limit"})
+                return
             snapshots = core.world_reset.list_snapshots(limit=limit)
             self._json(200, {"ok": True, "count": len(snapshots), "snapshots": snapshots})
             return
@@ -1903,7 +1925,10 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
                 jobs = [job] if job is not None else []
                 self._json(200, {"ok": True, "count": len(jobs), "jobs": [j.to_summary_dict() for j in jobs]})
                 return
-            limit = int((qs.get("limit") or ["20"])[0])
+            limit = self._bounded_int(qs, "limit", 20, 1, 500)
+            if limit is None:
+                self._json(400, {"ok": False, "error": "invalid_limit"})
+                return
             jobs = core.cognition_jobs.list_recent(workspace_id=core.workspace_id, limit=limit)
             self._json(200, {"ok": True, "count": len(jobs), "jobs": [j.to_summary_dict() for j in jobs]})
             return
@@ -2007,7 +2032,10 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
             return
 
         if path in ("/v1/growth", "/growth"):
-            limit = int((qs.get("limit") or ["20"])[0])
+            limit = self._bounded_int(qs, "limit", 20, 1, 500)
+            if limit is None:
+                self._json(400, {"ok": False, "error": "invalid_limit"})
+                return
             self._json(
                 200,
                 {
@@ -2021,6 +2049,10 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
             return
 
         if path in ("/v1/growth/candidates", "/growth/candidates"):
+            limit = self._bounded_int(qs, "limit", 200, 1, 500)
+            if limit is None:
+                self._json(400, {"ok": False, "error": "invalid_limit"})
+                return
             self._json(
                 200,
                 {
@@ -2028,7 +2060,7 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
                     "candidates": core.growth.list_candidates(
                         status=(qs.get("status") or [None])[0],
                         kind=(qs.get("kind") or [None])[0],
-                        limit=int((qs.get("limit") or ["200"])[0]),
+                        limit=limit,
                     ),
                 },
             )
@@ -2699,7 +2731,11 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
             run_id = path[len("/v1/knowledge/") : -len("/activate")]
             dest = data.get("destination_scope")
             if isinstance(dest, dict) and dest.get("kind") and dest.get("id"):
-                scope = KnowledgeScope(kind=KnowledgeScopeKind(str(dest["kind"])), id=str(dest["id"]))
+                try:
+                    scope = KnowledgeScope(kind=KnowledgeScopeKind(str(dest["kind"])), id=str(dest["id"]))
+                except ValueError:
+                    self._json(400, {"ok": False, "error": "invalid_destination_scope"})
+                    return
                 if scope.kind == KnowledgeScopeKind.WORKSPACE and scope.id != core.workspace_id:
                     self._json(400, {"ok": False, "error": "workspace_id does not match this runtime's active workspace"})
                     return
@@ -2941,8 +2977,13 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
             return
 
         if path in ("/v1/providers/keys", "/providers/keys"):
-            # Accept { openai, anthropic, kimi, groq } or env-name keys
-            result = save_keys({str(k): str(v) for k, v in data.items() if v is not None})
+            # Accept { openai, anthropic, kimi, groq } or env-name keys.
+            # A newline in a value is a second env line; reject it before reload.
+            try:
+                result = save_keys({str(k): str(v) for k, v in data.items() if v is not None})
+            except ValueError as exc:
+                self._json(400, {"ok": False, "error": str(exc)})
+                return
             reset_core()
             # Confirm reload without leaking secrets
             refreshed = get_core().safe_status()

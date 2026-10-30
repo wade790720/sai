@@ -123,7 +123,9 @@ class CognitionWorker:
         pending = self._core.cognition_jobs.list_pending(workspace_id=self._core.workspace_id)
         if not pending:
             return False
-        self.process_job(pending[0])
+        job = self.process_job(pending[0])
+        if job.status != "SUCCEEDED":
+            self._stop_event.wait(self._poll_interval_s * 2 ** job.attempt_count)
         return True
 
     def process_job(self, job: CognitionJob) -> CognitionJob:
