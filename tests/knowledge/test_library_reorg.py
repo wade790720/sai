@@ -237,8 +237,9 @@ def test_owner_shelf_is_never_proposed_and_owner_move_makes_proposal_stale(tmp_p
     assert library.page(a)["topic"] == "改了"
 
 
-def test_a_new_shelf_past_the_limit_becomes_a_merge_into_an_existing_one(tmp_path):
-    # LIB-GROWTH-DOMAIN-CAP-001: past the limit the proposal is merged, not dropped.
+def test_a_new_shelf_past_the_limit_with_nothing_close_needs_a_shelf(tmp_path):
+    # LIB-GROWTH-DOMAIN-CAP-001: past the limit the proposal is not dropped; a placeholder topic
+    # ("t") that every shelf carries never makes a merge, so it needs a shelf.
     library, _s, ids, _v = _setup(tmp_path, {**FILES, **{f"drop/x{i}.html": _html(f"x{i}", "t") for i in range(8)}})
     others = [sid for path, sid in ids.items() if path.startswith("x")]
     for i, sid in enumerate(others):
@@ -247,9 +248,12 @@ def test_a_new_shelf_past_the_limit_becomes_a_merge_into_an_existing_one(tmp_pat
     reorg = LibraryReorg(library, router=FakeRouter(_reply(
         {"source_id": a, "domain": "第九個", "topic": "t", "title": "T"})))
     out = reorg.reorganize(consent=_ok(reorg))
-    assert out["counts"]["over_limit"] == 0 and out["counts"]["merged"] == 1
-    assert out["proposals"][0]["to"]["domain"] in {f"領域{i}" for i in range(8)}
-    assert out["proposals"][0]["merged_from"] == {"domain": "第九個", "topic": "t"}
+    (proposal,) = out["proposals"]
+    assert out["counts"]["over_limit"] == 0 and out["counts"]["merged"] == 0 and out["counts"]["needs_shelf"] == 1
+    assert "merged_from" not in proposal and proposal["needs_shelf"] == "no_free_domain_code"
+    assert proposal["to"]["domain"] == "第九個"
+    with pytest.raises(ReorgError):
+        reorg.accept(proposal["id"])
     assert len(library.tree()["domains"]) == 9  # 8 domains and 未分類: no ninth domain
     reorg.router = FakeRouter(_reply({"source_id": a, "domain": "領域0", "topic": "t", "title": "T"}))
     assert len(reorg.reorganize(consent=_ok(reorg))["proposals"]) == 1  # an existing shelf is fine

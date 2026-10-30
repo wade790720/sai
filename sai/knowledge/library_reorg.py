@@ -402,7 +402,7 @@ class LibraryReorg:
                 if not fits(domain, topic):
                     # LIB-GROWTH-DOMAIN-CAP-001: past a limit, merge into the nearest existing shelf that
                     # shares a concept key or words; with none, the proposal says it needs a shelf. Never dropped.
-                    target = _nearest_shelf(domain, topic, tree, domains, topics, fits, merged_to.get(domain))
+                    target = _nearest_shelf(domain, topic, domains, topics, fits, merged_to.get(domain))
                     named = f"{domain} / {topic}"
                     if target is None:
                         needs_shelf = "no_free_topic_code" if fits_domain(domain) else "no_free_domain_code"
@@ -413,13 +413,13 @@ class LibraryReorg:
                         merged_to.setdefault(domain, target[0])
                         merged_from = {"domain": domain, "topic": topic}
                         domain, topic = target
+                        if (domain, topic, title) == (row["domain"], row["topic"], row["title"]):
+                            counts["unchanged"] += 1  # counted once: the merge changes nothing
+                            continue
                         into = f"{domain} / {topic}"
                         reason = _note(f"併入 {into}，原名 {named}。", f"Merged into {into}, originally {named}.",
                                        named, reason)
                         counts["merged"] += 1
-                        if (domain, topic, title) == (row["domain"], row["topic"], row["title"]):
-                            counts["unchanged"] += 1
-                            continue
                 new_domain = domain not in domains and domain not in (UNCLASSIFIED, ARCHIVE)
                 code_domain = (domain != UNCLASSIFIED and domain not in coded_domains
                                and self.codes.domain(domain) is None)
@@ -540,39 +540,48 @@ class LibraryReorg:
         append_jsonl_line(self.file, json.dumps(row, ensure_ascii=False))
 
 
-def _nearest_shelf(domain: str, topic: str, tree: list[dict[str, Any]], domains: set[str],
-                   topics: dict[str, set[str]], fits: Any, earlier: Optional[str]) -> Optional[tuple[str, str]]:
-    """LIB-GROWTH-DOMAIN-CAP-001: the existing (domain, topic) nearest to a shelf that does not fit.
+def _nearest_shelf(domain: str, topic: str, domains: set[str], topics: dict[str, set[str]], fits: Any,
+                   earlier: Optional[str]) -> Optional[tuple[str, str]]:
+    """LIB-GROWTH-DOMAIN-CAP-001: the existing (domain, topic) for a shelf that does not fit, or None.
 
-    The domain is the one an earlier source with the same proposed domain went to, else one with
-    the same concept key, else the one sharing the most words with the proposed domain and topic.
-    The proposed topic stays when it fits there, else the existing topic sharing the most words.
-    None when no shelf shares a concept key or words: never an unrelated shelf.
+    Matched on the domain only, never through a topic word: the domain an earlier source with the
+    same proposed domain went to, else the one domain with the same concept key, else the one domain
+    with core overlap (lexical_bridge.core_overlap; generic head words, single characters and tokens
+    two or more shelves carry are ignored). The proposed topic stays when it fits there, else the one
+    existing topic of that domain with core overlap. A tie or no match is None (needs a shelf):
+    when in doubt, never merge.
     """
+    from collections import Counter
+
     from sai.knowledge.concept_key import concept_key
-    from sai.runtime.lexical_bridge import scoring_tokens
+    from sai.runtime.lexical_bridge import core_overlap, core_tokens
 
-    order = [d["domain"] for d in tree] + sorted(domains - {d["domain"] for d in tree})
-    order = [d for d in dict.fromkeys(order) if d in domains and d not in (UNCLASSIFIED, ARCHIVE)]
-    words, t_words = scoring_tokens(f"{domain} {topic}"), scoring_tokens(topic)
+    def unique_best(name: str, options: list[str]) -> Optional[str]:
+        spread = Counter(t for o in options for t in core_tokens(o))
+        words = {t for t in core_tokens(name) if spread[t] < 2}
+        scores = {o: core_overlap(words, {t for t in core_tokens(o) if spread[t] < 2}) for o in options}
+        best = max(scores.values(), default=0)
+        winners = [o for o, v in scores.items() if v == best]
+        return winners[0] if best and len(winners) == 1 else None
+
+    shelves = sorted(d for d in domains if d not in (UNCLASSIFIED, ARCHIVE))
     key = concept_key(domain)
-
-    def score(d: str) -> tuple[bool, bool, int]:
-        names = [d, *topics.get(d, set())]
-        return (d == earlier, bool(key) and concept_key(d) == key,
-                max(len(words & scoring_tokens(n)) for n in names))
-
-    for d in sorted(order, key=score, reverse=True):
-        if not any(score(d)):
-            break
-        if fits(d, topic):
-            return d, topic
-        near = sorted(((len(t_words & scoring_tokens(t)), t) for t in sorted(topics.get(d, set()))),
-                      key=lambda x: x[0], reverse=True)
-        for shared, t in near:
-            if shared and fits(d, t):
-                return d, t
-    return None
+    keyed = [d for d in shelves if key and concept_key(d) == key]
+    if earlier in shelves:
+        pick: Optional[str] = earlier
+    elif keyed:
+        pick = keyed[0] if len(keyed) == 1 else None
+    else:
+        pick = unique_best(domain, shelves)
+    if pick is None:
+        return None
+    if fits(pick, topic):
+        return pick, topic
+    t_key = concept_key(topic)
+    existing = sorted(topics.get(pick, set()))
+    same = [t for t in existing if t_key and concept_key(t) == t_key]
+    near = (same[0] if len(same) == 1 else None) if same else unique_best(topic, existing)
+    return (pick, near) if near is not None and fits(pick, near) else None
 
 
 def _note(zh: str, en: str, named: str, reason: str) -> str:

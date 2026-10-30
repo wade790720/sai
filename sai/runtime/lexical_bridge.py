@@ -111,6 +111,41 @@ def scoring_tokens(text: str) -> set[str]:
     return tokenize(text) - EN_STOPWORDS
 
 
+#: LIB-GROWTH-DOMAIN-CAP-001: head words that name a kind of work or note, not a subject.
+#: Two shelves that share only one of these (機器學習 / 語言學習) are different subjects.
+GENERIC_HEAD_WORDS = frozenset(
+    "學習 管理 入門 基礎 概念 技巧 筆記 方法 原則 規則 指南 介紹 心得 整理 設定 限制 計畫 計劃 策略 流程 "
+    "技術 應用 實務 實作 研究 分析 理論 知識 資料 其他 主題 練習 教學 課程 重點 總結 摘要 "
+    "learning management basics basic intro introduction overview notes note tips guide method methods "
+    "rule rules principle principles protocol protocols technique techniques strategy strategies process "
+    "plan planning practice theory analysis study fundamentals concept concepts topic topics other misc "
+    "tutorial course summary".split()
+)
+_GENERIC_LATIN = re.compile(
+    r"\b(?:" + "|".join(sorted((w for w in GENERIC_HEAD_WORDS if w.isascii()), key=len, reverse=True)) + r")\b",
+    re.IGNORECASE,
+)
+_GENERIC_CJK = sorted((w for w in GENERIC_HEAD_WORDS if not w.isascii()), key=len, reverse=True)
+
+
+def core_tokens(text: str) -> set[str]:
+    """The tokens that name a subject: generic head words removed first, then no lone characters or digits."""
+    stripped = _GENERIC_LATIN.sub(" ", text or "")
+    for word in _GENERIC_CJK:
+        stripped = stripped.replace(word, " ")
+    return {t for t in scoring_tokens(stripped) if len(t) > 1 and not t.isdigit()}
+
+
+def core_overlap(left: set[str], right: set[str]) -> int:
+    """Shared core tokens when every token of the smaller side is shared and at least two are; else 0.
+
+    One shared word is never enough: when in doubt, two labels stay apart.
+    """
+    shared = left & right
+    small = left if len(left) <= len(right) else right
+    return len(shared) if len(shared) >= 2 and small <= shared else 0
+
+
 def expand_tokens(tokens: set[str], text: str) -> set[str]:
     """Add canonical aliases for any generic vocabulary word present in text."""
     expanded = set(tokens)

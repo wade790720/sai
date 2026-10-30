@@ -59,7 +59,7 @@ from sai.runtime.domain_candidate import (
 from sai.runtime.domain_placement import DomainPlacement, DomainPlacementStore, PlacementObservation
 from sai.runtime.domain_signal import DomainSignal, DomainSignalStore, is_archived
 from sai.runtime.domain_signal import USER_NAMED as SIGNAL_USER_NAMED
-from sai.runtime.lexical_bridge import scoring_tokens, tokenize
+from sai.runtime.lexical_bridge import core_overlap, core_tokens, tokenize
 from sai.runtime.personal_context import PersonalContextStore
 from sai.runtime.world_router import WorldRouterOutcome
 from sai.vocabulary import REJECTED_STATUS
@@ -167,6 +167,9 @@ class DomainFormationService:
                 candidate = self._evaluate_signal(signal, strong_self_ref=strong_self_ref)
                 if candidate is not None:
                     result.formed.append(candidate)
+                elif self._tree_full(signal.label):
+                    result.needs_shelf.append({"label": signal.label})
+                    result.skipped.append({"label": label, "reason": "needs_shelf"})
                 else:
                     result.skipped.append({"label": label, "reason": "does not yet qualify or was rejected"})
 
@@ -413,6 +416,9 @@ class DomainFormationService:
         independence_keys: Optional[list[str]] = None,
     ) -> Optional[DomainCandidate]:
         candidate: Optional[DomainCandidate] = None
+        if self._tree_full(signal.label):
+            # One limit for every domain: the signal keeps its evidence and forms once a slot frees.
+            return None
         independence_keys = list(dict.fromkeys(independence_keys or []))
         refs = list(dict.fromkeys(run_ids))
         if not refs and not independence_keys:
@@ -460,8 +466,10 @@ class DomainFormationService:
 
         A label that a domain or signal already carries stays as it is. Otherwise the
         concept joins the closest active domain, else the closest open signal: the same
-        concept key (concept_key synonyms), else the most shared word or two-character
-        tokens that only one target carries. Nothing close keeps the label, so a new domain can form. Domains come
+        concept key (concept_key synonyms), else core overlap (lexical_bridge.core_overlap:
+        generic head words and tokens two targets carry removed; every core token of the
+        smaller side shared, at least two). One shared word never joins, and a tie never
+        joins. Nothing close keeps the label, so a new domain can form. Domains come
         first. A rejected label is never a target. Nothing here renames, merges or
         confirms a domain; a CONFIRMED domain only gains support, as an exact label did.
         """
@@ -484,17 +492,17 @@ class DomainFormationService:
         # A word that two or more different targets carry ("protocol", "限制") names no subject.
         vocab: dict[str, set[str]] = {}
         for target, names in (*active, *open_signals):
-            vocab.setdefault(normalize_label(target), set()).update(*(_match_tokens(n) for n in names))
+            vocab.setdefault(normalize_label(target), set()).update(*(core_tokens(n) for n in names))
         spread = Counter(t for tokens in vocab.values() for t in tokens)
-        words = {t for t in _match_tokens(label) if spread[t] < 2}
+        words = {t for t in core_tokens(label) if spread[t] < 2}
         for group in (active, open_signals):
-            best, best_shared = None, 0
-            for target, _names in group:
-                shared = len(words & vocab[normalize_label(target)])
-                if shared > best_shared:
-                    best, best_shared = target, shared
-            if best is not None:
-                return best
+            scores = {target: core_overlap(words, {t for t in vocab[normalize_label(target)] if spread[t] < 2})
+                      for target, _names in group}
+            best = max(scores.values(), default=0)
+            if best:
+                winners = [t for t, v in scores.items() if v == best]
+                # When in doubt, never join: a tie leaves the label as its own candidate.
+                return winners[0] if len(winners) == 1 else label
         return label
 
     def _tree_full(self, label: str) -> bool:
@@ -542,11 +550,6 @@ class DomainFormationService:
             if label_tokens & title_tokens:
                 return candidate.id
         return None
-
-
-def _match_tokens(text: str) -> set[str]:
-    """Tokens that can say two labels share a subject: no stopwords, no lone digits or characters."""
-    return {t for t in scoring_tokens(text) if len(t) > 1 and not t.isdigit()}
 
 
 __all__ = ["DomainFormationService", "FormationResult", "STRONG_SELF_CATEGORIES"]
