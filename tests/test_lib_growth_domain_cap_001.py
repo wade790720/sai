@@ -55,6 +55,19 @@ def test_a_domain_is_also_matched_by_the_words_of_its_member_concepts():
     assert _labels(domains) == ["Sourdough"]
 
 
+def test_a_word_that_several_domains_carry_does_not_pull_a_new_name_in():
+    from sai.runtime.domain_candidate import DomainObservation, SupportKind
+
+    _context, _signals, domains, formation = _service()
+    for label in ("Tomato grafting protocol", "Sourdough starter protocol"):
+        domains.form_or_reinforce(workspace_id=WORKSPACE, label=label, observation=DomainObservation(
+            support_kind=SupportKind.SOURCE_GROUNDED_SIGNAL, observation_ref=label))
+    _grow(formation, "Bacterial wilt protocol", "a", "b")  # "protocol" names no subject here
+    assert "Bacterial wilt protocol" in _labels(domains)
+    _grow(formation, "Tomato grafting healing", "c", "d")
+    assert len(_labels(domains)) == 3
+
+
 def test_distinct_names_are_both_kept_and_a_near_one_joins_the_right_domain():
     _context, _signals, domains, formation = _service()
     _grow(formation, "酸種麵包", "a", "b")

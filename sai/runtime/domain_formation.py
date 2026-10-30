@@ -40,6 +40,7 @@ against — one noisy source alone cannot become a durable candidate.
 
 from __future__ import annotations
 
+from collections import Counter
 from dataclasses import dataclass, field
 from typing import Any, Callable, Optional
 
@@ -449,7 +450,7 @@ class DomainFormationService:
         A label that a domain or signal already carries stays as it is. Otherwise the
         concept joins the closest active domain, else the closest open signal: the same
         concept key (concept_key synonyms), else the most shared word or two-character
-        tokens. Nothing close keeps the label, so a new domain can form. Domains come
+        tokens that only one target carries. Nothing close keeps the label, so a new domain can form. Domains come
         first. A rejected label is never a target. Nothing here renames, merges or
         confirms a domain; a CONFIRMED domain only gains support, as an exact label did.
         """
@@ -465,13 +466,20 @@ class DomainFormationService:
                   if d.lifecycle != REJECTED_STATUS]
         open_signals = [(s.label, [s.label]) for s in signals if normalize_label(s.label) not in rejected]
         key = concept_key(label)
-        words = _match_tokens(label)
         for group in (active, open_signals):
-            best, best_shared = None, 0
             for target, names in group:
                 if key and any(concept_key(n) == key for n in names if n):
                     return target
-                shared = max(len(words & _match_tokens(n)) for n in names)
+        # A word that two or more different targets carry ("protocol", "限制") names no subject.
+        vocab: dict[str, set[str]] = {}
+        for target, names in (*active, *open_signals):
+            vocab.setdefault(normalize_label(target), set()).update(*(_match_tokens(n) for n in names))
+        spread = Counter(t for tokens in vocab.values() for t in tokens)
+        words = {t for t in _match_tokens(label) if spread[t] < 2}
+        for group in (active, open_signals):
+            best, best_shared = None, 0
+            for target, _names in group:
+                shared = len(words & vocab[normalize_label(target)])
                 if shared > best_shared:
                     best, best_shared = target, shared
             if best is not None:
