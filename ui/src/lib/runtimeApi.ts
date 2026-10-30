@@ -808,6 +808,12 @@ export type RouteCheck = {
   native_code?: string | null
   http_status?: number | null
   message: string | null
+  /** ISO-8601, or null when this check left the route out of cooldown. */
+  cooldown_until?: string | null
+  /** rate_limit | quota | auth | provider_error. Null when the check succeeded. */
+  reason?: 'rate_limit' | 'quota' | 'auth' | 'provider_error' | null
+  /** Tokens the provider reported for this one call. Absent when it reported none. */
+  usage?: { input_tokens: number; output_tokens: number; total_tokens: number } | null
 }
 
 /** RUNTIME-SETTINGS-003: may Read-Now have a model transcribe a YouTube video

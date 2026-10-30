@@ -59,3 +59,85 @@ export function formatTokens(n: number): string {
   if (n >= 1000) return `${(n / 1000).toFixed(n >= 10000 ? 0 : 1)}K`
   return String(n)
 }
+
+/** Sentence words. The compact pill keeps its own shorter labels. */
+const SENTENCE_REASON: Record<string, string> = {
+  RATE_LIMITED: '限速',
+  QUOTA_EXHAUSTED: '額度用完',
+  BILLING_REQUIRED: '需要儲值',
+  AUTH_FAILED: '金鑰無效',
+  NOT_CONFIGURED: '尚未連接',
+}
+
+const CHECK_BUCKET: Record<string, string> = {
+  rate_limit: '限速',
+  quota: '額度用完',
+  auth: '金鑰無效',
+  provider_error: '服務異常',
+}
+
+export type SentenceRoute = {
+  health: string
+  last_checked_at: string | null
+  cooldown_until: string | null
+  last_error_code: string | null
+}
+
+type Copy = (text: string) => string
+
+export function reasonWord(code: string | null | undefined): string {
+  if (!code) return '服務異常'
+  return SENTENCE_REASON[code] ?? '服務異常'
+}
+
+export function clockHm(iso: string): string {
+  const d = new Date(iso)
+  if (Number.isNaN(d.getTime())) return iso
+  const hh = String(d.getHours()).padStart(2, '0')
+  const mm = String(d.getMinutes()).padStart(2, '0')
+  return `${hh}:${mm}`
+}
+
+function english(copy: Copy, key: string): boolean {
+  return copy(key) !== key
+}
+
+/** 「上次 14:02 檢查：限速，15:00 後再試」. Empty check time stays 「尚未檢查」. */
+export function routeSentence(route: SentenceRoute | null | undefined, copy: Copy = (s) => s): string {
+  if (!route?.last_checked_at) return copy('尚未檢查')
+  const when = clockHm(route.last_checked_at)
+  const en = english(copy, '上次')
+  if (route.health === 'AVAILABLE') {
+    const ok = copy('可用')
+    return en ? `${copy('上次')} ${when}: ${ok}` : `上次 ${when} 檢查：${ok}`
+  }
+  const why = copy(reasonWord(route.last_error_code))
+  const until = route.cooldown_until ? clockHm(route.cooldown_until) : null
+  if (en) {
+    return until ? `${copy('上次')} ${when}: ${why}, ${copy('後再試')} ${until}` : `${copy('上次')} ${when}: ${why}`
+  }
+  return until ? `上次 ${when} 檢查：${why}，${until} 後再試` : `上次 ${when} 檢查：${why}`
+}
+
+export type CheckReport = {
+  ok: boolean
+  model?: string
+  latency_ms?: number | null
+  reason?: string | null
+  error_code?: string | null
+  cooldown_until?: string | null
+  usage?: { total_tokens?: number | null } | null
+}
+
+/** What the existing 測試連線 button reports. Tokens only when the provider sent them. */
+export function checkReport(check: CheckReport, copy: Copy = (s) => s): string {
+  if (check.ok) {
+    const tokens = check.usage?.total_tokens
+    const cost = tokens != null ? ` · ${copy('這次檢查用了')} ${tokens} ${copy('個 token')}` : ''
+    return `${copy('測試通過')} · ${check.model ?? ''} · ${Math.round(check.latency_ms ?? 0)} ms${cost}`
+  }
+  const why = copy((check.reason && CHECK_BUCKET[check.reason]) || reasonWord(check.error_code))
+  if (!check.cooldown_until) return why
+  const until = clockHm(check.cooldown_until)
+  return english(copy, '後再試') ? `${why}, ${copy('後再試')} ${until}` : `${why}，${until} 後再試`
+}

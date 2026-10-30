@@ -24,10 +24,24 @@ from sai.models.schema import (
     ProviderStatus,
 )
 from sai.models.provider_settings import QUOTA_WINDOW_ALLOCATION, ProviderSettingsStore
-from sai.models.route_health import RouteHealth
+from sai.models.route_health import RouteHealth, check_reason
 from sai.models.secrets import get_api_key, load_dotenv_once, scrub_secrets
-from sai.models.usage import UsageLedger
+from sai.models.usage import UsageLedger, normalize_total_tokens, normalize_usage
 from sai.paths import load_models_config
+
+
+def _reported_tokens(usage: Optional[dict[str, Any]]) -> Optional[dict[str, int]]:
+    """Token counts the provider reported for this one call. No price table."""
+    if not usage:
+        return None
+    prompt, completion, _cached = normalize_usage(usage)
+    total = normalize_total_tokens(usage)
+    return {
+        "input_tokens": prompt,
+        "output_tokens": completion,
+        "total_tokens": total if total is not None else prompt + completion,
+    }
+
 
 # Capability → preferred provider order (declared preferences, not learned scores)
 CAPABILITY_ROUTES: dict[str, list[str]] = {
@@ -881,6 +895,9 @@ class ModelRouter:
                 "ok": False,
                 "error_code": ProviderErrorCode.NOT_CONFIGURED.value,
                 "message": "no credential configured",
+                "cooldown_until": None,
+                "reason": None,
+                "usage": None,
             }
         state = self.health.get(name, model_name)
         if state is not None:
@@ -906,6 +923,10 @@ class ModelRouter:
             self._record_success(name, model_name, result)
         else:
             self._record_failure(name, model_name, result)
+        snap = self.health.get(name, model_name)
+        cooldown_until = None
+        if snap is not None:
+            cooldown_until = snap.to_dict(self.health._clock()).get("cooldown_until")
         return {
             **result_base,
             "ok": ok,
@@ -914,6 +935,9 @@ class ModelRouter:
             "native_code": None if ok else meta.get("native_code"),
             "http_status": meta.get("http_status"),
             "message": None if ok else result.error,
+            "cooldown_until": cooldown_until,
+            "reason": None if ok else check_reason(result.error_code),
+            "usage": _reported_tokens(result.usage),
         }
 
     # -- vision (RUNTIME-CHAT-003C) ---------------------------------------------------

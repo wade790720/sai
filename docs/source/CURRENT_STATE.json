@@ -548,7 +548,7 @@
     "provider-control-center": {
       "status": "verified",
       "maturity": "IMPLEMENTED",
-      "note": "RUNTIME-SETTINGS-002 + 002.1–002.4.1. Calm AI Engines; process vs connection clarity; per-(provider,model) SAI_TRACKED quota progress. Tracked consumption prefers total_tokens else input+output (never +cached; cached kept for diagnostics). Qwen console → home.qwencloud.com."
+      "note": "RUNTIME-SETTINGS-002 + 002.1–002.4.1. Calm AI Engines; process vs connection clarity; per-(provider,model) SAI_TRACKED quota progress. Tracked consumption prefers total_tokens else input+output (never +cached; cached kept for diagnostics). Qwen console → home.qwencloud.com. PROVIDERS-HEALTH-001 (2026-10-31): each (provider, model) route shows the last check as a sentence with the time, the reason, and when to retry, and POST /v1/providers/{id}/check returns cooldown_until, a reason bucket, and the token count that call reported."
     },
     "router-health": {
       "status": "verified",

@@ -12,6 +12,7 @@ import json
 import threading
 import urllib.error
 import urllib.request
+from datetime import datetime, timezone
 from http.server import ThreadingHTTPServer
 from pathlib import Path
 from typing import Any, Callable, Optional
@@ -332,6 +333,40 @@ def test_check_route_reports_raw_native_error(monkeypatch):
     assert check["http_status"] == 403
 
 
+def test_check_reason_buckets():
+    from sai.models.route_health import check_reason
+
+    assert check_reason(E.RATE_LIMITED.value) == "rate_limit"
+    assert check_reason(E.QUOTA_EXHAUSTED.value) == "quota"
+    assert check_reason(E.BILLING_REQUIRED.value) == "quota"
+    assert check_reason(E.AUTH_FAILED.value) == "auth"
+    assert check_reason(E.TIMEOUT.value) == "provider_error"
+    assert check_reason(E.NETWORK.value) == "provider_error"
+    assert check_reason(E.UNKNOWN.value) == "provider_error"
+    assert check_reason(E.INVALID_MODEL.value) == "provider_error"
+    assert check_reason(E.PROVIDER_ERROR.value) == "provider_error"
+    assert check_reason(E.NOT_CONFIGURED.value) is None
+    assert check_reason(None) is None
+
+
+def test_check_route_reports_expiry_reason_and_tokens(monkeypatch):
+    qwen = Qwen()
+    router = _router(monkeypatch, qwen=qwen)
+    failed = router.check_route("qwen", "qwen-plus")
+    assert failed["reason"] == "quota"
+    assert failed["usage"] is None
+    until = datetime.fromisoformat(failed["cooldown_until"])
+    assert until > datetime.now(timezone.utc)
+
+    qwen.exhausted = ()
+    ok = router.check_route("qwen", "qwen-plus")
+    assert ok["ok"] is True
+    assert ok["reason"] is None
+    assert ok["cooldown_until"] is None
+    assert ok["usage"] == {"input_tokens": 9, "output_tokens": 4, "total_tokens": 13}
+    assert router.health.cooling("qwen", "qwen-plus") is None
+
+
 def test_settings_change_clears_cooldown(monkeypatch):
     ant, ant_calls = _counting(anthropic_no_credit)
     router = _router(monkeypatch, anthropic=ant, qwen_model="qwen-plus-latest")
@@ -547,5 +582,27 @@ def test_http_apply_model_switches_without_restart(monkeypatch):
 
         status, _ = _post(f"{base}/v1/providers/mock/settings", {"enabled": False})
         assert status == 404
+    finally:
+        httpd.shutdown()
+
+
+def test_http_check_includes_expiry_and_reason(monkeypatch):
+    from sai.runtime import server as server_module
+    from sai.runtime.core import SaiCore
+
+    router = _router(monkeypatch)
+    core = SaiCore(router=router, prefer_mock=False, development_mode=True, growth_enabled=False)
+    monkeypatch.setattr(server_module, "_CORE", core)
+    httpd = ThreadingHTTPServer(("127.0.0.1", 0), server_module.SaiRuntimeHandler)
+    threading.Thread(target=httpd.serve_forever, daemon=True).start()
+    base = f"http://127.0.0.1:{httpd.server_address[1]}"
+    try:
+        status, body = _post(f"{base}/v1/providers/qwen/check", {"model": "qwen-plus"})
+        assert status == 200
+        check = body["check"]
+        assert check["reason"] == "quota"
+        assert check["error_code"] == E.QUOTA_EXHAUSTED.value
+        until = datetime.fromisoformat(check["cooldown_until"])
+        assert until > datetime.now(timezone.utc)
     finally:
         httpd.shutdown()

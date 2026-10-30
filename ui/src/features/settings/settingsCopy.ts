@@ -153,7 +153,14 @@ const EN: Record<string, string> = {
   "已到期": "Expired",
   "額度將盡": "Quota nearly used",
   "設為首選": "Make first",
-  "免費額度到期提醒": "Free quota ends soon"
+  "免費額度到期提醒": "Free quota ends soon",
+  "上次": "Last check",
+  "檢查": "check",
+  "後再試": "try again after",
+  "限速": "rate limit",
+  "額度用完": "quota used up",
+  "這次檢查用了": "this check used",
+  "個 token": "tokens"
 }
 
 export function useSettingsCopy() {
