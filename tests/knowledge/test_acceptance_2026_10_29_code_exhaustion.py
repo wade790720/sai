@@ -5,6 +5,7 @@ in the tree now. After the Owner has tried 8 domain names (and emptied them),
 a proposal for a new domain passes the limit check, and the accept gives the
 source no code, without any message. Expected (plan section 10): an accepted
 source has a code, or the proposal is dropped as over_limit.
+LIB-GROWTH-DOMAIN-CAP-001: a proposal past the limit is now merged into an existing shelf that has a code.
 """
 
 from __future__ import annotations
@@ -78,12 +79,16 @@ def _batch(tmp_path, spend, proposals):
 
 def test_one_batch_cannot_propose_more_new_topics_than_free_codes(tmp_path):
     # Re-test 2026-10-29 (bc07d1a): with 1 free topic code, one run proposed 2 new topics and wrote both.
+    # LIB-GROWTH-DOMAIN-CAP-001: the second goes onto an existing topic instead of being dropped.
     reorg, result = _batch(tmp_path, [("醫學", f"舊{n}") for n in range(8)], [("醫學", "護理"), ("醫學", "藥理")])
-    assert len(result["proposals"]) == 1 and result["counts"]["over_limit"] == 1
-    assert reorg.accept(result["proposals"][0]["id"])["code"]
+    assert len(result["proposals"]) == 2 and result["counts"]["over_limit"] == 0 and result["counts"]["merged"] == 1
+    merged = result["proposals"][1]
+    assert merged["to"]["domain"] == "醫學" and merged["to"]["topic"] != "藥理"
+    assert all(reorg.accept(p["id"])["code"] for p in result["proposals"])
 
 
 def test_one_batch_cannot_propose_more_new_domains_than_free_codes(tmp_path):
     reorg, result = _batch(tmp_path, [(name, "t") for name in "甲乙丙丁戊己庚"], [("醫學", "護理"), ("心理學", "情緒")])
-    assert len(result["proposals"]) == 1 and result["counts"]["over_limit"] == 1
-    assert reorg.accept(result["proposals"][0]["id"])["code"]
+    assert len(result["proposals"]) == 2 and result["counts"]["over_limit"] == 0 and result["counts"]["merged"] == 1
+    assert result["proposals"][1]["to"]["domain"] != "心理學"  # no ninth domain code
+    assert all(reorg.accept(p["id"])["code"] for p in result["proposals"])
