@@ -51,7 +51,7 @@ export function GlobalSearchDialog({ onClose }: { onClose: () => void }) {
     void runtimeListThreads().then((list) => { if (mounted) setThreads(list) }).catch(() => { /* same */ })
     // shortcut: matches the newest 200 highlights in the browser; move to the runtime when people keep more.
     void runtimeHighlights({ limit: 200 }).then((list) => { if (mounted) setHighlights(list) }).catch(() => { /* same */ })
-    if (loadDocsIndex && !inSandbox()) void loadDocsIndex().then((m) => { if (mounted) setDocs({ hits: m.docsHits().map((h) => ({ ...h, kind: 'page' })), hint: m.editorHint() }) })
+    if (loadDocsIndex && !inSandbox()) void loadDocsIndex().then((m) => { if (mounted) setDocs({ hits: m.docsHits().map((h) => ({ ...h, kind: 'page' })), hint: m.editorHint() }) }).catch(() => { /* Offline search still has pages. */ })
     return () => {
       mounted = false
       previous?.focus()
@@ -72,8 +72,7 @@ export function GlobalSearchDialog({ onClose }: { onClose: () => void }) {
             key: `${kind}:${item.scope_id}:${item.bundle_id}:${item.object_id}`,
             label: item.title,
             kind,
-            // shortcut: /knowledge?concept= only focuses concepts of the static scene; a claim lands on /knowledge.
-            path: kind === 'concept' ? `/knowledge?concept=${encodeURIComponent(item.object_id)}` : '/knowledge',
+            path: '/next?view=knowledge',
           }] : []
         }) })
       }).catch(() => { if (current) setKnowledge({ q: trimmed, hits: [] }) })
@@ -84,9 +83,7 @@ export function GlobalSearchDialog({ onClose }: { onClose: () => void }) {
   const hits = useMemo(() => {
     const pages: Hit[] = [
       { key: 'home', label: t('search.home'), kind: 'page', path: '/' },
-      { key: 'knowledge', label: t('search.knowledge'), kind: 'page', path: '/knowledge' },
-      { key: 'map', label: t('search.map'), kind: 'page', path: '/map' },
-      { key: 'settings', label: t('settings.title'), kind: 'page', path: '/settings' },
+      { key: 'knowledge', label: t('search.knowledge'), kind: 'page', path: '/next?view=knowledge' },
       // The /docs portal exists in a dev build only (DEV-DOCS-PORTAL-001).
       ...(import.meta.env.DEV ? [{ key: 'docs', label: t('nav.docsTitle'), kind: 'page' as const, path: '/docs' }] : []),
     ]
@@ -102,7 +99,7 @@ export function GlobalSearchDialog({ onClose }: { onClose: () => void }) {
       key: `candidate:${candidate.id}`,
       label: candidateLabel(candidate, names, i18n.language.startsWith('en')),
       kind: 'candidate',
-      path: `/knowledge?candidate=${encodeURIComponent(candidate.id)}`,
+      path: '/next?view=knowledge',
     }))
     const threadHits: Hit[] = threads.map((thread) => ({
       key: `conversation:${thread.id}`,

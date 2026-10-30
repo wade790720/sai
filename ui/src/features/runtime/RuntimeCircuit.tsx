@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useId, useRef, useState, useSyncExternalStore } from 'react'
+import { useEffect, useId, useRef } from 'react'
 import { ChevronDown, ChevronUp, RotateCcw, X } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { moduleById } from './moduleRegistry'
@@ -7,55 +7,20 @@ import type { RuntimeCircuitState } from './useRuntimeCircuit'
 import type { RuntimeTrace, TraceStep } from './runtimeTrace'
 import './runtimeCircuit.css'
 
-// No diagnostics chunk, WebGL probe, or second canvas until explicitly requested.
-const Circuit3D = lazy(() => import('./RuntimeCircuit3D'))
-const WIDE = '(min-width: 901px)'
-const REDUCED = '(prefers-reduced-motion: reduce)'
-function useMedia(query: string): boolean {
-  return useSyncExternalStore(
-    (notify) => {
-      const media = window.matchMedia(query)
-      media.addEventListener('change', notify)
-      return () => media.removeEventListener('change', notify)
-    },
-    () => window.matchMedia(query).matches,
-    () => false,
-  )
-}
-
-function webGLAvailable(): boolean {
-  try {
-    const canvas = document.createElement('canvas')
-    const context = canvas.getContext('webgl2') || canvas.getContext('webgl')
-    context?.getExtension('WEBGL_lose_context')?.loseContext()
-    return Boolean(context)
-  } catch { return false }
-}
-
-/** One recorded turn, progressively disclosed. DOM remains the factual
- * surface on every screen; the existing 3D trace is an optional diagnostic.
- */
+/** One recorded turn, progressively disclosed. The DOM timeline is the factual surface. */
 export function RuntimeCircuit({ state }: { state: RuntimeCircuitState }) {
   const { t } = useTranslation(['home', 'board'])
-  const wide = useMedia(WIDE)
-  const reduced = useMedia(REDUCED)
   const panelId = useId()
   const titleId = useId()
   const summaryRef = useRef<HTMLButtonElement>(null)
   const closeRef = useRef<HTMLButtonElement>(null)
-  const [diagnosticRun, setDiagnosticRun] = useState<string | null>(null)
-  const [unsupportedRun, setUnsupportedRun] = useState<string | null>(null)
-  const { trace, mode, openedAt, expanded, setExpanded, replay, refresh, unavailable } = state
+  const { trace, mode, expanded, setExpanded, replay, refresh, unavailable } = state
   useEffect(() => {
     if (expanded) closeRef.current?.focus({ preventScroll: true })
   }, [expanded])
-  const diagnostics = expanded && Boolean(trace) && diagnosticRun === trace?.runId
-  const unsupported = Boolean(trace) && unsupportedRun === trace?.runId
 
   const close = () => {
     setExpanded(false)
-    setDiagnosticRun(null)
-    setUnsupportedRun(null)
     requestAnimationFrame(() => summaryRef.current?.focus({ preventScroll: true }))
   }
   if (!mode) return null
@@ -65,13 +30,6 @@ export function RuntimeCircuit({ state }: { state: RuntimeCircuitState }) {
   const background = backgroundSummary(trace, t)
   const answerSteps = trace?.steps.filter((step) => step.lane !== 'background') ?? []
   const backgroundSteps = trace?.steps.filter((step) => step.lane === 'background') ?? []
-  const diagnosticReady = Boolean(trace?.steps.length)
-  const diagnosticToggle = () => {
-    if (diagnostics) { setDiagnosticRun(null); return }
-    if (!webGLAvailable()) { setUnsupportedRun(trace?.runId ?? null); return }
-    setUnsupportedRun(null)
-    setDiagnosticRun(trace?.runId ?? null)
-  }
   const label = (step: TraceStep) => t('board:' + (moduleById.get(step.module)?.labelKey ?? step.module))
   const row = (step: TraceStep) => (
     <li key={step.lane + '-' + step.module}>
@@ -145,17 +103,7 @@ export function RuntimeCircuit({ state }: { state: RuntimeCircuitState }) {
             <div className="sai-rc__actions">
               <button type="button" className="sai-rc__text-btn" onClick={refresh} data-testid="hud-refresh">{t('circuit.refresh')}</button>
               {trace && ['succeeded', 'degraded', 'failed'].includes(trace.answer) && <button type="button" className="sai-rc__text-btn" onClick={replay} data-testid="hud-replay"><RotateCcw size={14} aria-hidden="true" />{t('circuit.replayAction')}</button>}
-              {wide && diagnosticReady && <button type="button" className="sai-rc__text-btn" onClick={diagnosticToggle} aria-expanded={diagnostics} aria-controls={panelId + '-diagnostic'} data-testid="hud-diagnostics">{diagnostics ? t('circuit.hideDiagnostic') : t('circuit.showDiagnostic')}</button>}
             </div>
-            {unsupported && <p>{t('circuit.diagnosticUnavailable')}</p>}
-            {wide && diagnostics && diagnosticReady && (
-              <div id={panelId + '-diagnostic'} className="sai-rc__diagnostic" data-testid="hud-diagnostic-view">
-                <p>{t('circuit.diagnosticNotice')}</p>
-                <Suspense fallback={<p>{t('circuit.diagnosticLoading')}</p>}>
-                  <Circuit3D trace={trace} replay={mode === 'replay'} openedAt={openedAt} reduced={reduced} />
-                </Suspense>
-              </div>
-            )}
           </div>
         </div>
       )}

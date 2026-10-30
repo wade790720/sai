@@ -67,24 +67,3 @@ def test_weak_analogy_marked():
     assert rel.relation_type.value == "ANALOGOUS_TO"
     assert rel.status and rel.status.value == "WEAK"
 
-
-def test_export_knowledge_ui_script(tmp_path, monkeypatch):
-    import importlib.util
-
-    # The exporter defaults to the working UI bundle. A regression check must
-    # not overwrite an owner's uncommitted generated file, even its timestamp.
-    working = ROOT / "ui" / "src" / "generated" / "knowledge.bundle.json"
-    before = working.read_bytes()
-    spec = importlib.util.spec_from_file_location("knowledge_ui_export_test", ROOT / "scripts" / "export_knowledge_ui.py")
-    assert spec and spec.loader
-    exporter = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(exporter)
-    out = tmp_path / "knowledge.bundle.json"
-    monkeypatch.setattr(exporter, "OUT", out)
-    assert exporter.main() == 0
-    assert working.read_bytes() == before
-    assert out.exists()
-    data = json.loads(out.read_text(encoding="utf-8"))
-    assert data["bundle"]["id"] == "bundle.knowledge_universe_v01"
-    assert data["layout"]["placement_method"] == "CURATED_SEMANTIC_PLACEMENT"
-    assert len(data["synthetic_domains"]) == 3

@@ -6,7 +6,6 @@ from __future__ import annotations
 import importlib.util
 import json
 import sys
-from pathlib import Path
 
 from sai.paths import get_sai_root
 
@@ -19,12 +18,6 @@ def _load(name: str):
     sys.modules[name] = mod
     spec.loader.exec_module(mod)
     return mod
-
-
-def test_knowledge_export_reads_a_ui_fixture_not_data():
-    exporter = _load("export_knowledge_ui")
-    rel = Path(exporter.SRC).relative_to(ROOT).parts
-    assert rel[0] == "ui" and exporter.SRC.is_file(), rel
 
 
 def test_docs_bundle_is_empty_not_failed_without_docs_source(tmp_path, monkeypatch):

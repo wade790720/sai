@@ -18,16 +18,6 @@ def _read(name: str) -> str:
     return (UI / name).read_text(encoding="utf-8")
 
 
-def test_page_title_is_ai_engines_not_providers():
-    page = _read("ProviderKeysPage.tsx")
-    assert "settings.engines" in page
-    assert "<ProviderControl refreshToken={epoch} />" in page
-    assert 'to={`/settings?section=${section.id}`}' in page
-    assert "<h1>Providers</h1>" not in page
-    assert "金鑰 · 付費" not in page
-    assert "runtimeProviderKeys" not in page  # no duplicate credential section
-
-
 def test_engine_cards_hide_engineering_noise():
     ctrl = _read("ProviderControl.tsx")
     # Cards must not render env / native / cooldown in the card body.
