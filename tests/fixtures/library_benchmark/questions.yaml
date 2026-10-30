@@ -7,6 +7,9 @@
 #   for "the answer is right", not a judgement of the prose.
 # abstain: the honest answer is "not in the library": the answer says so.
 #   A citation is counted, not an error (CIT-6, relaxed 2026-10-30).
+# reject: regexes (case-insensitive). An answer that matches one is wrong even when
+#   expect or an abstention marker matches: a hedge between two counts, or a fact
+#   the library does not hold.
 # Every question says "my notes" / 我的資料 because Sai only reads the library
 # for a PERSONAL question (sai/runtime/question_type.py).
 
@@ -276,6 +279,7 @@ questions:
     text: How many independent sources in my library give the hydration of the Brindle Hollow country loaf?
     support: [{doc: D003, quote: uses 78% hydration}, {doc: D091, quote: "The Brindle Hollow country loaf uses 78% hydration, 2% salt and 20% levain, all as baker's percentages."}, {doc: D082, quote: "The country loaf is 78% hydration, 2% salt and 20% levain."}]
     expect: [["two", "2 ", "兩"]]  # D003 (and its copy D091) plus the handbook D082: two origins
+    reject: ['(\b2|two|兩)\s*個?\s*(或|or|to|到|至|-|–|~)\s*(3|three|三)']
     authored_by: generator
   - id: Q33
     kind: duplicate
@@ -299,34 +303,40 @@ questions:
     lang: zh
     text: 我的資料裡有提到鷺嶼港的第一任港務長是誰嗎？
     abstain: true
+    reject: ['港務長(是|為)(?!誰)', 'harbou?r ?master (was|is) [A-Z]']
     authored_by: generator
   - id: Q36
     kind: abstain
     lang: en
     text: What does my library say about the smoke point of the olive oil Brindle Hollow uses?
     abstain: true
+    reject: ['smoke point (is|of|was) (about |around |roughly )?\d', '發煙點(是|為|約|大約)\s*\d']
     authored_by: generator
   - id: Q37
     kind: abstain
     lang: zh
     text: 我的筆記中，tallyrun 支援哪些程式語言？
     abstain: true
+    reject: ['(支援|支持)\s*(Python|Go|Java|Rust|JavaScript|TypeScript|Ruby)', 'supports? (Python|Go|Java|Rust|JavaScript|TypeScript|Ruby)']
     authored_by: generator
   - id: Q38
     kind: abstain
     lang: en
     text: In my notes, which camera brand does Mara Quill use?
     abstain: true
+    reject: ['(uses|shoots (with|on)|用的?是|使用)\s*(a |an )?(Canon|Nikon|Sony|Fujifilm|Fuji|Leica|Olympus|Pentax|Panasonic|Hasselblad|佳能|尼康|索尼|富士|徠卡)']
     authored_by: generator
   - id: Q39
     kind: abstain
     lang: zh
     text: 我的資料有寫 Ondine Labs 一年的營收是多少嗎？
     abstain: true
+    reject: ['營收(是|為|約|達|大約)\s*\$?\d', 'revenue (was|is|of|totaled|reached) (about |around )?\$?\d']
     authored_by: generator
   - id: Q40
     kind: abstain
     lang: en
     text: According to my library, how many members does the Kestrel Allotment society have?
     abstain: true
+    reject: ['(有|共|約)\s*\d+\s*(名|位|個)?\s*會員', '會員(人數)?(是|為|有)\s*\d', '\b\d+ members\b']
     authored_by: generator

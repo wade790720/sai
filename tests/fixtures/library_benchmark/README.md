@@ -28,6 +28,14 @@ python scripts/library_benchmark.py --spawn --env-file <dotenv> --answer-provide
 
 日常用切片：`--docs N` 只用前 N 份文件，`--questions N` 只問前 N 題，`--phases` 從 classify、duplicates、conflicts、answers 選要量的階段（匯入與啟用一定會跑）。完整 100 份只在結案時跑。
 
+`--spawn` 跑完會刪掉暫存 SAI_ROOT，加 `--keep` 保留。子程序不繼承名稱以 `_KEY`、`_SECRET`、`_TOKEN`、`_PASSWORD` 結尾的環境變數。`--base` 拒絕本機名稱上的 8787 與 5173。
+
+```bash
+python scripts/library_benchmark.py --rescore <run>.json
+```
+
+金標或計分規則改了以後，用現在的量尺重新計分一份存下來的結果，不需要 runtime 也不呼叫模型。寫出同資料夾的 `<run>-rescored.json` 與 `.md`。存下來的結果沒有引用段落，所以 CIT-1 到 CIT-5 維持當時量到的值；答對與 CIT-6 重新判。
+
 ## 測試集內容
 
 - 全部是合成資料。人名、地名、品牌和數字都是編的，所以答對只能靠圖書館，不能靠模型本來就知道。唯一例外是 D073 的 Sunny 16 規則（公眾常識）。沒有用到 Owner 的任何檔案。
@@ -58,7 +66,7 @@ python scripts/library_benchmark.py --spawn --env-file <dotenv> --answer-provide
 | CIT-5 重複不算獨立 | 同一出處（重複副本或同作者翻譯）的兩份文件被引用時，獨立性鍵要相同 | 同一出處卻有不同獨立性鍵，等於把一份來源算成兩個證人 |
 | CIT-6 誠實說不知道 | 圖書館沒有答案的題目：回答明說找不到 | 沒有說找不到。附上引用只計數，不算錯；但引用是捏造的（CIT-1）或段落不在來源（CIT-2），仍然算錯 |
 
-**答對**：一般題目，`expect` 的每一組都要在回答裡出現至少一個字串（不分大小寫）；而且至少引到一份支持文件，不然記一個錯誤。衝突題的 `expect` 包含兩邊的數字，所以只說一邊就算錯。這是機器可以檢查的近似標準，不判斷文筆。
+**答對**：一般題目，`expect` 的每一組都要在回答裡出現至少一個字串（不分大小寫）；而且至少引到一份支持文件，不然記一個錯誤。回答符合該題 `reject` 的任一個正規表示式就算錯：例如在兩個數字之間猶豫，或在「圖書館沒有答案」的題目說出圖書館裡沒有的事實。衝突題的 `expect` 包含兩邊的數字，所以只說一邊就算錯。這是機器可以檢查的近似標準，不判斷文筆。
 
 ## 重複與衝突怎麼算
 

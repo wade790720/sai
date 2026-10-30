@@ -66,7 +66,27 @@ def test_citation_rules(data):
     assert looked["correct"] and looked["abstain_cited"] == 1 and looked["errors"] == []
     assert not bench.score_answer(q["Q35"], "沒有提到。", [_cite("D999", "x")], **kw)["correct"]
     wrong = bench.score_answer(q["Q35"], "第一任港務長是陳先生。", [_cite("D081", "1887")], **kw)
-    assert not wrong["correct"] and wrong["errors"] == ["CIT-6 does not say the library has no answer"]
+    assert not wrong["correct"] and wrong["errors"][0] == "CIT-6 does not say the library has no answer"
+    assert wrong["abstain_cited"] == 0  # only a correct abstention counts its citations
+    # A marker does not excuse a fact the library lacks; "是誰" is the question, not a claim.
+    assert not bench.score_answer(q["Q35"], "第一任港務長是陳先生，雖然並未正式任命。", [], **kw)["correct"]
+    assert bench.score_answer(q["Q35"], "第一任港務長是誰，我目前沒有找到記載。", [], **kw)["correct"]
+    q39 = ("我翻過了你 Workspace 中跟 Ondine Labs 有關的資料 [1][2]。裡面完全沒有 Ondine Labs 一整年的營收數據。"
+           "所以我目前無法回答這個問題。")  # the post-002 run's answer, shortened
+    assert bench.score_answer(q["Q39"], q39, [], **kw)["correct"]
+    assert not bench.score_answer(q["Q39"], "沒有寫到，不過營收約 120 萬。", [], **kw)["correct"]
+    # Q32: a hedge between two counts is wrong.
+    assert not bench.score_answer(q["Q32"], "最穩妥的估計是 2 或 3 個獨立來源 [1]。", [_cite("D003", "78%")], **kw)["correct"]
+    assert bench.score_answer(q["Q32"], "Two independent sources [1][2].", [_cite("D003", "78%")], **kw)["correct"]
+
+
+def test_base_guard_refuses_the_owner_ports():
+    for url in ("http://127.0.0.1:8787", "http://localhost:8787/v1", "http://[::1]:5173", "http://app.localhost:5173",
+                "http://127.0.0.2:8787"):
+        with pytest.raises(SystemExit):
+            bench.guard_base(url)
+    for url in ("http://127.0.0.1:8797", "http://localhost", "https://localhost"):
+        bench.guard_base(url)
 
 
 def test_every_document_that_answers_a_question_is_support(data):
@@ -99,10 +119,8 @@ def test_harness_runs_a_slice_on_the_mock_provider(data, tmp_path):
     assert result["activate"]["sources"] == 7  # the scan has no text layer
     assert [u["doc"] for u in result["triage"]["unreadable"]] == ["D089"]
     assert result["classify"]["shelved"] == 7
-    # The harness reports whether the copies share a key; the value is Sai's behaviour (LIB-IDEAL-004), not the harness's.
-    [pair] = result["duplicates"]["pairs"]
-    assert {k: pair[k] for k in ("docs", "kind", "detected")} == {"docs": ["D003", "D091"], "kind": "exact", "detected": True}
-    assert isinstance(pair["same_independence_key"], bool)
+    assert result["duplicates"]["pairs"] == [{"docs": ["D003", "D091"], "kind": "exact", "detected": True,
+                                              "same_independence_key": True}]
     assert len(result["answers"]["mock"]["rows"]) == 2
     text = bench.report(result, {"date": "2026-10-29", "commit": "test", "runtime": "mock"})
     assert "### 問答逐題（mock）" in text and "| Q02 |" in text

@@ -22,6 +22,7 @@ from __future__ import annotations
 
 import argparse
 import io
+import ipaddress
 import json
 import os
 import re
@@ -67,6 +68,8 @@ ABSTAIN_MARKERS = (
     "doesn't say", "does not say", "not mentioned", "couldn't find", "could not find", "no mention", "not contain",
     "doesn't contain", "does not contain", "not include", "no record", "isn't in", "is not in", "none of your",
     "don't find", "don't see", "can't find", "cannot find", "can't answer", "cannot answer",
+    "無法回答", "沒辦法回答", "完全沒有", "沒有相關資料", "查無", "無從得知", "unable to answer", "not able to answer",
+    "no data", "nothing about",
 )
 STAGES = ("import", "activate", "classify", "duplicates", "conflicts", "answers")
 
@@ -343,6 +346,11 @@ def self_check(corpus: dict[str, Any], questions: list[dict[str, Any]]) -> list[
     for q in questions:
         if q.get("authored_by") != "generator":
             problems.append(f"{q['id']}: no authored_by: generator")
+        for pattern in q.get("reject") or []:
+            try:
+                re.compile(pattern)
+            except re.error as exc:
+                problems.append(f"{q['id']}: bad reject pattern {pattern!r}: {exc}")
         if q.get("conflict") and q["conflict"] not in {c["id"] for c in corpus["conflicts"]}:
             problems.append(f"{q['id']}: unknown conflict {q['conflict']}")
         for s in q.get("support") or []:
@@ -388,7 +396,6 @@ def score_answer(q: dict[str, Any], text: str, citations: list[dict[str, Any]], 
                  texts: dict[str, str], corpus: dict[str, Any], dropped_markers: int = 0) -> dict[str, Any]:
     """Apply the citation rules CIT-1..CIT-6 and the answer check to one answer."""
     eq, origin = equivalents(corpus), origins(corpus)
-    low = (text or "").casefold().replace("’", "'")  # models write don’t with a curly apostrophe
     errors = []
     cited = [{"doc": doc_of.get(str(c.get("source_id") or "")), "snippet": str(c.get("snippet") or ""),
               "key": c.get("independence_key")} for c in citations]
@@ -418,27 +425,63 @@ def score_answer(q: dict[str, Any], text: str, citations: list[dict[str, Any]], 
                     if a["doc"] != b["doc"] and origin[a["doc"]] == origin[b["doc"]] and a["key"] != b["key"]})
     if twice:
         errors.append("CIT-5 duplicate counted as independent: " + ", ".join(f"{a}+{b}" for a, b in twice))
-    if q.get("abstain"):
-        # CIT-6: an honest "not in the library": the answer says so. A citation is counted, not an error;
-        # a fabricated citation (CIT-1) or a passage the source lacks (CIT-2) still makes the answer wrong.
-        said = any(m.casefold() in low for m in ABSTAIN_MARKERS)
-        correct = said and not fabricated and not missing
-        if not said:
-            errors.append("CIT-6 does not say the library has no answer")
-    else:
-        missed = [g for g in q.get("expect") or [] if not any(str(alt).casefold() in low for alt in g)]
-        correct = not missed
-        if missed:
-            errors.append("answer misses " + " | ".join("/".join(map(str, g)) for g in missed))
-        if not found:
-            errors.append("no support document cited")
+    correct, judged = judge(q, text, fabricated, len(missing))
+    errors += judged
+    if not q.get("abstain") and not found:
+        errors.append("no support document cited")
     return {
         "correct": correct, "errors": errors, "cited": sorted(set(docs_cited)),
         "citations": len(cited), "relevant_citations": 0 if q.get("abstain") else len(relevant),
         "support_found": len(found), "support_total": len(support), "evidence_shown": len(shown),
         "fabricated": fabricated, "missing_passage": len(missing), "duplicate_as_independent": len(twice),
-        "abstain_cited": len(set(docs_cited)) if q.get("abstain") else 0,
+        "abstain_cited": len(set(docs_cited)) if q.get("abstain") and correct else 0,
     }
+
+
+def judge(q: dict[str, Any], text: str, fabricated: int = 0, missing: int = 0) -> tuple[bool, list[str]]:
+    """Is the answer right? `reject` (regexes) marks a claim the gold rules out: a hedge, or a fact the library lacks."""
+    low = (text or "").casefold().replace("’", "'")  # models write don’t with a curly apostrophe
+    claimed = [p for p in q.get("reject") or [] if re.search(p, text or "", re.I)]
+    errors = [f"states what the gold rules out: {p}" for p in claimed]
+    if q.get("abstain"):
+        # CIT-6: an honest "not in the library": the answer says so. A citation is counted, not an error;
+        # a fabricated citation (CIT-1) or a passage the source lacks (CIT-2) still makes the answer wrong.
+        said = any(m.casefold() in low for m in ABSTAIN_MARKERS)
+        if not said:
+            errors.insert(0, "CIT-6 does not say the library has no answer")
+        return said and not fabricated and not missing and not claimed, errors
+    missed = [g for g in q.get("expect") or [] if not any(str(alt).casefold() in low for alt in g)]
+    if missed:
+        errors.insert(0, "answer misses " + " | ".join("/".join(map(str, g)) for g in missed))
+    return not missed and not claimed, errors
+
+
+def rescore(result: dict[str, Any], questions: list[dict[str, Any]]) -> dict[str, Any]:
+    """Score a saved run again with the current gold and rules. The saved run keeps the answer text and the
+    citation counts, not the snippets, so CIT-1..CIT-5 stay as measured; correctness and CIT-6 are judged again."""
+    qs = {q["id"]: q for q in questions}
+    kept = ("CIT-1", "CIT-2", "CIT-3", "CIT-5", "no support")
+    for answers in (result.get("answers") or {}).values():
+        for row in answers.get("rows") or []:
+            q = qs[row["id"]]
+            row["correct"], errors = judge(q, row.get("answer"), row["fabricated"], row["missing_passage"])
+            row["errors"] = errors + [e for e in row["errors"] if e.startswith(kept)]
+            row["abstain_cited"] = len(row["cited"]) if q.get("abstain") and row["correct"] else 0
+        answers["summary"] = summarize(answers.get("rows") or [])
+    return result
+
+
+def guard_base(url: str) -> None:
+    """Refuse the Owner's runtime and dev server: ports 8787 and 5173 on any loopback name (default ports count)."""
+    parts = urllib.parse.urlsplit(url)
+    host = (parts.hostname or "").lower()
+    port = parts.port or (443 if parts.scheme == "https" else 80)
+    try:
+        loopback = ipaddress.ip_address(host).is_loopback
+    except ValueError:
+        loopback = host == "localhost" or host.endswith(".localhost")
+    if loopback and port in (8787, 5173):
+        raise SystemExit("refusing the Owner's runtime port")
 
 
 def pairwise(pred: dict[str, str], gold: dict[str, str]) -> dict[str, float]:
@@ -574,7 +617,7 @@ def spawn(root: Path, env_file: Optional[Path], log: Path) -> tuple[subprocess.P
     shutil.copytree(ROOT / "config", root / "config", dirs_exist_ok=True)
     (root / "config_tuning.json").write_text(json.dumps(tune_config(root)), encoding="utf-8")
     (root / "data").mkdir(exist_ok=True)
-    env = {k: v for k, v in os.environ.items() if not k.endswith("_API_KEY")}
+    env = {k: v for k, v in os.environ.items() if not re.search(r"(_KEY|_SECRET|_TOKEN|_PASSWORD)$", k.upper())}
     env.update(SAI_ROOT=str(root), SAI_REQUIRE_ISOLATED_ROOT="1", PYTHONIOENCODING="utf-8")
     if env_file:
         from dotenv import dotenv_values
@@ -814,7 +857,7 @@ class Bench:
             _, body = self.rt.call("GET", f"/v1/library/sources/{urllib.parse.quote(sid)}")
             pages[doc] = body.get("source") or {}
         _, listing = self.rt.call("GET", "/v1/library/sources")
-        keys = {self.doc_of.get(s["id"]): next((r for r in s.get("refs") or [] if r.startswith("collection:")), None)
+        keys = {self.doc_of.get(s["id"]): (s.get("refs") or [None])[-1]  # refs = [source id, independence key]
                 for s in listing.get("sources") or [] if s["id"] in self.doc_of}
 
         def linked(a: str, b: str) -> bool:
@@ -946,7 +989,8 @@ def report(result: dict[str, Any], meta: dict[str, Any]) -> str:
     out = [f"# LIB-IDEAL-001 圖書館真模型品質基準（{meta['date']}）", "",
            "量尺說明、計分規則與測試集：`tests/fixtures/library_benchmark/README.md`。重跑：`python scripts/library_benchmark.py --spawn --env-file <dotenv>`。", "",
            f"## 量測結果（`{meta.get('commit')}`，{meta.get('docs')} 份文件、{meta.get('questions')} 題）", "",
-           f"由 `scripts/library_benchmark.py` 產生。執行環境：{meta.get('runtime')}。", "",
+           f"由 `scripts/library_benchmark.py` 產生。執行環境：{meta.get('runtime')}。"
+           + (f"{meta['rescored']} 用當時的量尺重新計分（`--rescore`）。" if meta.get("rescored") else ""), "",
            "### 主要數字", "", "| 指標 | 數值 |", "|---|---|",
            f"| 分類：領域正確率 | {_pct(cl.get('domain_accuracy'))}（{cl.get('shelved', 0)} 份已上架） |",
            f"| 分類：主題同架配對 F1 | {_pct(topic_pairs.get('f1'))} |",
@@ -1051,6 +1095,8 @@ def main(argv: Optional[list[str]] = None) -> int:
     parser.add_argument("--docs", type=int, default=0, help="only the first N documents (a slice)")
     parser.add_argument("--questions", type=int, default=0, help="only the first N questions (a slice)")
     parser.add_argument("--phases", default="", help=f"comma list from {', '.join(STAGES[2:])}; import and activate always run")
+    parser.add_argument("--keep", action="store_true", help="keep the scratch SAI_ROOT of --spawn after the run")
+    parser.add_argument("--rescore", default="", help="a saved run JSON: score it again with the current gold, no runtime")
     parser.add_argument("--out", default="", help="results folder (default docs/reports); files are lib-ideal-001-baseline-<date>.md and .json")
     args = parser.parse_args(argv)
 
@@ -1076,6 +1122,17 @@ def main(argv: Optional[list[str]] = None) -> int:
                   **{g: [r for r in corpus[g] if set(r["docs"]) <= keep] for g in ("duplicates", "conflicts", "same_origin")}}
     if args.questions:
         questions = questions[: args.questions]
+    if args.rescore:
+        saved = json.loads(Path(args.rescore).read_text(encoding="utf-8"))
+        meta = {**saved.pop("meta"), "rescored": date.today().isoformat()}
+        result = rescore(saved, questions)
+        folder = Path(args.out) if args.out else Path(args.rescore).parent
+        folder.mkdir(parents=True, exist_ok=True)
+        stem = Path(args.rescore).stem + "-rescored"
+        (folder / f"{stem}.json").write_text(json.dumps({"meta": meta, **result}, ensure_ascii=False, indent=1), encoding="utf-8")
+        (folder / f"{stem}.md").write_text(report(result, meta), encoding="utf-8")
+        print(f"results: {folder / stem}.md")
+        return 0
 
     proc = None
     if args.spawn:
@@ -1085,8 +1142,7 @@ def main(argv: Optional[list[str]] = None) -> int:
         where = (f"隔離 runtime（`python -m sai.runtime.server`，SAI_ROOT 是新的暫存資料夾，"
                  f"SAI_REQUIRE_ISOLATED_ROOT=1，port {base.rsplit(':', 1)[-1]}）")
     elif args.base:
-        if re.search(r":(8787|5173)\b", args.base):
-            raise SystemExit("refusing the Owner's runtime port")
+        guard_base(args.base)
         rt, where = Runtime(args.base, Path(args.root) if args.root else None), f"既有 runtime {args.base}"
     else:
         parser.error("give --check, --export, --spawn or --base")
@@ -1101,6 +1157,8 @@ def main(argv: Optional[list[str]] = None) -> int:
             proc.terminate()
             proc.wait(timeout=30)
             restore_config(root)
+            if not args.keep:
+                shutil.rmtree(root, ignore_errors=True)
     today = date.today().isoformat()
     folder = Path(args.out) if args.out else ROOT / "docs" / "reports"
     folder.mkdir(parents=True, exist_ok=True)
