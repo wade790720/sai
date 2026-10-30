@@ -47,12 +47,12 @@ def test_no_search_event_when_search_was_not_used_refused_or_blocked(tmp_path: P
     r2, _ = _go(core2, key="k-4dc-noperm")                                    # refused before planning
     core3 = _core(tmp_path / "c", brave=FakeBrave(),
                   router=__import__("tests.test_living_004c_search", fromlist=["Scripted"]).Scripted(
-                      plan=_plan({"query": "JEV Kaohsiung", "origin": "USER_ORIGIN"})))
+                      plan=_plan({"query": "JEV wade@example.com", "origin": "USER_ORIGIN"})))
     r3, _ = _go(core3, key="k-4dc-block")                                     # blocked by the Gateway
     for core_, r in ((core, r1), (core2, r2), (core3, r3)):
         t = _types(core_, r.run_id)
         assert "research.search.completed" not in t and "research.search.failed" not in t, t
-    assert _md(core3, r3.run_id, "research.search.refused")[0]["reason"] == "GATEWAY_FORGED_ORIGIN"
+    assert _md(core3, r3.run_id, "research.search.refused")[0]["reason"] == "GATEWAY_PERSONAL_DATA"
 
 
 def test_abandoned_search_is_reported_as_sent_not_refused(tmp_path: Path, monkeypatch) -> None:

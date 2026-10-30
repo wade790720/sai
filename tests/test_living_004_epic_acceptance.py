@@ -69,7 +69,22 @@ class MockTavily(S.MockSearchAdapter):
 def _router() -> Scripted:
     plan = {"research_question": "Do Culex mosquitoes carry West Nile virus?", "subquestions": [],
             "claims_to_examine": [CLAIM, DETAIL], "search_queries": [Q_OK, Q_EMAIL, Q_FORGED]}
-    return Scripted(plan=plan, ledger=LEDGER, answer="Sources support it [S1][S4] and one challenges it [S2].")
+
+    class Grounded(Scripted):
+        """A mislabelled USER_ORIGIN now reaches grounding. This journey still
+        rejects a specific detail the question never contained."""
+
+        def generate_request(self, request, **kw):
+            if (request.metadata or {}).get("research_stage") == "query_check":
+                self.calls.append(("query_check", request.prompt, request.system))
+                verdicts = ["REJECT" if "Kaohsiung" in line else "ALLOW"
+                            for line in request.prompt.splitlines()
+                            if line[:1] == "Q" and line[1:2].isdigit()]
+                from sai.models.schema import ModelResponse
+                return ModelResponse(text=json.dumps({"verdicts": verdicts}), provider="fake", model="fake-1")
+            return super().generate_request(request, **kw)
+
+    return Grounded(plan=plan, ledger=LEDGER, answer="Sources support it [S1][S4] and one challenges it [S2].")
 
 
 def _world(tmp_path: Path, *, permit: bool = True, ws: str = WS):

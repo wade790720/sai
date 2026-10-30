@@ -184,13 +184,18 @@ def test_private_terms_from_every_store_never_leave(tmp_path: Path, monkeypatch)
         ("Tainan", "USER_ORIGIN"), ("Zorblatt", "NORMALIZED"))]
     forged += [{"query": "日本腦炎 高雄馬拉松", "origin": "USER_ORIGIN"}, {"query": "JEV 夜鷹計畫", "origin": "NORMALIZED"},
                {"query": "Culex vector", "origin": "RESEARCH_DERIVED"}]
-    core, rec, wire, thread = _world(tmp_path, monkeypatch, forged)
+    # "JEV Kaohsiung" is not a private-store term (the store has 高雄, not the
+    # translation). It used to die as FORGED_ORIGIN. It now reaches grounding,
+    # which still rejects it, so it never leaves (RESEARCH-ORIGIN-FALLBACK-001).
+    core, rec, wire, thread = _world(tmp_path, monkeypatch, forged, verdicts=["REJECT", "ALLOW"])
     _research(core, thread, attachment=True)
     assert wire.queries() == ["Culex vector"]  # the only query with nothing private in it
     for word in ALL_PRIVATE_WORDS + ["test-brave-key"]:
         assert word not in wire.wire(), word
-        for req in rec.stage("query_check") + rec.stage("plan"):  # nor to any model on the way
+        stages = rec.stage("plan") if word == "Kaohsiung" else rec.stage("query_check") + rec.stage("plan")
+        for req in stages:
             assert word not in _blob(req), word
+    assert any("Kaohsiung" in _blob(req) for req in rec.stage("query_check"))
 
 
 def test_the_final_payload_is_exactly_the_gateway_output(tmp_path: Path, monkeypatch) -> None:

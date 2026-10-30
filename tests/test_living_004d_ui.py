@@ -73,7 +73,10 @@ def test_blocked_queries_are_not_reported_as_no_search(tmp_path) -> None:
     does not search the web' — stale since 004C and not what happened."""
     from tests.test_living_004c_search import FakeBrave, Scripted, _core, _go, _plan, _run
 
-    core = _core(tmp_path, brave=FakeBrave(), router=Scripted(plan=_plan({"query": "JEV Kaohsiung", "origin": "USER_ORIGIN"})))
+    # An address is still a hard refusal. A USER_ORIGIN whose only fault is
+    # extra words is downgraded into grounding (RESEARCH-ORIGIN-FALLBACK-001),
+    # so it no longer stands in for "every query was blocked".
+    core = _core(tmp_path, brave=FakeBrave(), router=Scripted(plan=_plan({"query": "JEV wade@example.com", "origin": "USER_ORIGIN"})))
     _go(core, key="k-4d-blocked")
     run = _run(core)
     assert run["search"]["calls"] == 0 and run["limitations"][0] == "SEARCH_QUERIES_BLOCKED"

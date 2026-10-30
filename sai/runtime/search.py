@@ -498,6 +498,15 @@ class SearchSession:
         if self.consent is not None:
             self.audit.append(self._row(None, origin, "REFUSED", None, None, reason))
 
+    def note_origin_downgrade(self, origin: Any) -> None:
+        """The planner said USER_ORIGIN; the words are not the person's.
+
+        The query continues as RESEARCH_DERIVED and still has to pass grounding.
+        Its text is not kept here — only an executed search stores a query.
+        """
+        if self.consent is not None:
+            self.audit.append(self._row(None, origin, "DOWNGRADED", None, None, "GATEWAY_ORIGIN_DOWNGRADED"))
+
     def _row(self, query: Optional[str], origin: Any, status: str, reservation: Optional[str],
              outcome: Optional[str], error: Optional[str], cost: Optional[float] = None) -> dict[str, Any]:
         c = self.consent
