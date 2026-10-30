@@ -166,6 +166,7 @@ class ReflexShadow:
         self._worker: Optional[threading.Thread] = None
         self._lock = threading.Lock()
         self.dropped = 0
+        self._dir_ready = False
 
     # -- switch --------------------------------------------------------------
 
@@ -281,8 +282,16 @@ class ReflexShadow:
                "accepted": False,  # shadow: the baseline always wins
                "error": error}
         self.records = (self.records + [rec])[-50:]
-        if self.path is not None:
+        if self.path is None:
+            return
+        try:
+            if not self._dir_ready:
+                # A fresh root (and a reset Workspace) has no data/reflex yet.
+                self.path.parent.mkdir(parents=True, exist_ok=True)
+                self._dir_ready = True
             append_jsonl_line(self.path, json.dumps(rec, ensure_ascii=False))
+        except OSError:
+            self.dropped += 1  # the turn already moved on; the worker keeps draining
 
     def flush(self, timeout: float = 30.0) -> None:
         """Wait for queued decisions (tests, shutdown)."""

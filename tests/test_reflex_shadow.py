@@ -14,7 +14,7 @@ from pathlib import Path
 import pytest
 
 from sai.models.provider_settings import ProviderSettingsStore
-from sai.runtime.reflex import JevProvider, ReflexShadow
+from sai.runtime.reflex import JevProvider, ReflexShadow, default_path
 from tests.test_runtime_settings_002 import _post
 
 TEXT = "我的 Excel 公式一直出現 #N/A，怎麼修？"
@@ -112,6 +112,34 @@ def test_provider_failure_is_a_record_not_an_error():
     s.flush()
     assert s.records[0]["error"] == "TimeoutError" and s.records[0]["decision"] is None
     assert s.records[0]["agreed"] is None
+
+
+def test_a_fresh_root_gets_a_shadow_file(tmp_path: Path) -> None:
+    path = default_path()
+    assert path.name == "shadow.jsonl" and not path.parent.exists()
+    s = shadow(provider=FakeProvider("CODING"), path=path)
+    assert s.model_route(TEXT, "GENERAL", run_id="run_fresh") is True
+    s.flush()
+    lines = path.read_text(encoding="utf-8").splitlines()
+    assert len(lines) == 1
+    rec = json.loads(lines[0])
+    assert rec["decision"] == "CODING" and rec["accepted"] is False and "Excel" not in lines[0]
+
+
+def test_a_shadow_write_failure_is_counted_and_the_worker_continues(monkeypatch, tmp_path: Path) -> None:
+    import sai.runtime.reflex as rx
+
+    def fail(*_a, **_k):
+        raise OSError("disk full")
+
+    monkeypatch.setattr(rx, "append_jsonl_line", fail)
+    s = shadow(provider=FakeProvider("CODING"), path=tmp_path / "reflex" / "shadow.jsonl")
+    assert s.model_route(TEXT, "GENERAL") is True
+    s.flush()
+    assert s.dropped == 1 and s.records[0]["decision"] == "CODING"
+    assert s.model_route(TEXT + " again", "REASONING") is True
+    s.flush()
+    assert s.dropped == 2 and len(s.records) == 2
 
 
 def test_a_full_queue_drops_instead_of_blocking(monkeypatch):

@@ -1212,6 +1212,7 @@
   ],
   "next_priorities": [
     "RESEARCH-ORIGIN-FALLBACK-001 done 2026-10-30: a USER_ORIGIN query that fails the word check is re-checked as RESEARCH_DERIVED and sent only if grounding allows it. The audit records GATEWAY_ORIGIN_DOWNGRADED and does not keep the query text. Live re-run waits until this is on main.",
+    "REFLEX-SHADOW-DIR-001 done 2026-10-30: the first shadow write creates data/reflex. A failed write increments dropped and does not stop the worker. A live three-turn file check waits until this is on main.",
     "DOCS-PRUNE-001 and DOCS-PRUNE-002 merged (8807db6, c38d4f8): handbook at 21 pages; strategy memo and the LIVING-004C packet in docs/reports; report evidence out of git (1,068 files in C:/Users/Wade_TPE/Desktop/sai 資料集/reports-evidence-archive/, SHA256SUMS.txt, manifest.json); ROADMAP legacy_batches removed. Notion ticket Todo.",
     "LEGACY-ROUTES-REMOVAL (open; no code change now): /shell, the old /settings, the /knowledge RelationshipExplorer and the old /docs go away the day / switches to V4, together with their 7 dropdowns (the shell route, add-engine provider and model, candidate attach, and 4 RelationshipExplorer controls).",
     "DROPDOWNS-E2E merged to main at a8429b1: one themed Select and a shared Listbox for every dropdown, the View strip list in document.body, a Ctrl or Meta shortcut closes an open list, ui/e2e/dropdowns.spec.ts at 1440x900 and 1300x850.",
@@ -1298,7 +1299,7 @@
   "reflex_shadow": {
     "task": "R-001 Reflex shadow mode (ADR-073)",
     "status": "IMPLEMENTED + ENGINEERING VERIFIED; merged to main (PR #19, 3e964e6); switch OFF by default; ACCEPTANCE; LIVE ACCEPTANCE PENDING 2026-10-25: 影子模式需要 TYPESAFE_API_KEY 才有真實比對；沒有金鑰時只有測試覆蓋。",
-    "tests": "tests/test_reflex_shadow.py 11 passed; full pytest 2881 passed / 1 env-only failure"
+    "tests": "tests/test_reflex_shadow.py 11 passed; full pytest 2881 passed / 1 env-only failure. REFLEX-SHADOW-DIR-001: a fresh root creates data/reflex before the first shadow.jsonl append; a write OSError increments dropped and the worker keeps draining."
   },
   "r001": {
     "task": "R-001 Reflex / System-1 feasibility",
