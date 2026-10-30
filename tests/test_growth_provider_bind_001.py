@@ -105,6 +105,78 @@ def test_background_growth_binds_to_the_provider_stored_on_the_job(tmp_path: Pat
     assert_only_alpha(spy)
 
 
+def core_answered_by(tmp_path: Path, spy: ChainSpy, provider: str, *, prefer_mock: bool) -> Any:
+    core = core_answered_by_alpha(tmp_path, spy)
+    handle = core.handle
+
+    def answered(request: SaiRequest) -> Any:
+        response = handle(request)
+        response.provider = provider
+        return response
+
+    core.handle = answered  # type: ignore[method-assign]
+    core.prefer_mock = prefer_mock
+    return core
+
+
+def test_an_unintended_mock_answer_skips_growth(tmp_path: Path) -> None:
+    spy = ChainSpy()
+    core = core_answered_by(tmp_path, spy, "mock", prefer_mock=False)  # every real provider failed
+
+    response, _thread = core.chat(SaiRequest(input=TURN_TEXT), async_cognition=False)
+
+    assert response.text and response.metadata["growth"]["no_change_reason"] == "skipped_mock_answer"
+    assert spy.calls == []
+
+
+def test_an_intended_mock_run_still_grows(tmp_path: Path) -> None:
+    spy = ChainSpy()
+    core = core_answered_by(tmp_path, spy, "mock", prefer_mock=True)  # prefer_mock: tests and the sandbox
+
+    response, _thread = core.chat(SaiRequest(input=TURN_TEXT), async_cognition=False)
+
+    assert response.metadata["growth"]["ran"] is True
+    assert {c["provider"] for c in spy.calls} == {"mock"}
+
+
+def test_an_old_job_without_a_provider_skips_growth(tmp_path: Path) -> None:
+    spy = ChainSpy()
+    core = core_answered_by_alpha(tmp_path, spy)
+    job = core.cognition_jobs.enqueue(run_id="run_old", thread_id="t", workspace_id=core.workspace_id,
+                                      universe_id="u", user_text="I like X", assistant_text="X is Y")
+    assert job.provider is None
+
+    done = CognitionWorker(core=core).process_job(job)
+
+    assert done.phases["growth"]["summary"]["no_change_reason"] == "provider_unknown"
+    assert spy.calls == []
+
+
+def test_an_old_replay_without_a_provider_skips_growth(tmp_path: Path) -> None:
+    spy = ChainSpy()
+    core = core_answered_by_alpha(tmp_path, spy)
+    response, _thread = core.chat(SaiRequest(input=TURN_TEXT), async_cognition=True, client_turn_id="ct-old")
+    job = core.cognition_jobs.get(response.metadata["cognition"]["job_id"])
+    # A message saved before this ticket: no post_turn_provider, and its job was lost.
+    assistant = next(m for m in core.conversations.list_messages(thread_id=_thread["id"]) if m.run_id == response.run_id)
+    assistant.metadata.pop("post_turn_provider", None)
+    core.cognition_jobs._current.pop(job.id)
+
+    replay, _ = core.chat(SaiRequest(input=TURN_TEXT), async_cognition=True, client_turn_id="ct-old")
+    again = core.cognition_jobs.get(replay.metadata["cognition"]["job_id"])
+    assert again.provider is None
+    done = CognitionWorker(core=core).process_job(again)
+
+    assert done.phases["growth"]["summary"]["no_change_reason"] == "provider_unknown"
+    assert spy.calls == []
+
+
+def test_post_turn_provider_is_never_served(tmp_path: Path) -> None:
+    from sai.runtime.conversation import PRIVATE_METADATA
+
+    assert "post_turn_provider" in PRIVATE_METADATA
+
+
 def test_source_activation_uses_the_grant_provider(tmp_path: Path) -> None:
     svc = service(tmp_path, PAYLOAD)
     spy = ChainSpy(alpha_fails=("a1",))

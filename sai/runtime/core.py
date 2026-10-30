@@ -9,6 +9,7 @@ from dataclasses import replace
 from typing import Any, Callable, Optional
 
 from sai.errors import PersistenceError
+from sai.cognition.growth_engine import GrowthOutcome
 from sai.cognition.universe import universe_id_for_workspace
 from sai.models.routing import ModelRouter
 from sai.models.schema import DEFAULT_MAX_OUTPUT_TOKENS, ModelRequest, ModelResponse
@@ -1879,6 +1880,19 @@ class SaiCore:
                 out.add((rec.sha256, str(version)))
         return out
 
+    def turn_growth(self, *, provider: Optional[str], **turn: Any) -> GrowthOutcome:
+        """GROWTH-PROVIDER-BIND-001: a chat turn's growth, bound to the provider that answered.
+
+        It never crosses providers. An unknown provider (a job or message saved before this
+        ticket) and a mock answer in a run that did not ask for mock (prefer_mock off; the
+        sandbox sets it on) skip growth with a reason and call no provider.
+        """
+        if not provider:
+            return GrowthOutcome(ran=False, no_change_reason="provider_unknown")
+        if provider in DEV_FALLBACK_PROVIDERS and not self.prefer_mock:
+            return GrowthOutcome(ran=False, no_change_reason="skipped_mock_answer")
+        return self.growth.from_conversation(provider=provider, **turn)
+
     def run_post_turn_cognition(
         self,
         *,
@@ -1910,7 +1924,7 @@ class SaiCore:
         # failure is a footnote rather than an error. The person already has a
         # correct reply; losing it because knowledge extraction fell over
         # would be the worst trade this product could make.
-        outcome = self.growth.from_conversation(
+        outcome = self.turn_growth(
             thread_id=thread_id,
             run_id=run_id,
             user_text=user_text,

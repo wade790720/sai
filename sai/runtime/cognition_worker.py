@@ -181,7 +181,7 @@ class CognitionWorker:
     def _run_phase(self, job: CognitionJob, phase: str) -> dict[str, Any]:
         core = self._core
         if phase == PHASE_GROWTH:
-            outcome = core.growth.from_conversation(
+            outcome = core.turn_growth(
                 thread_id=job.thread_id,
                 run_id=job.run_id,
                 user_text=job.user_text,

@@ -109,7 +109,7 @@ class ConversationMessage:
 
 
 #: RUNTIME-DURABILITY-001: kept on the message for reconciliation, never served.
-PRIVATE_METADATA = frozenset({"turn_fingerprint", "post_turn_basis"})
+PRIVATE_METADATA = frozenset({"turn_fingerprint", "post_turn_basis", "post_turn_provider"})
 
 
 def derive_title(first_user_message: str) -> str:
