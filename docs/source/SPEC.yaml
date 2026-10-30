@@ -1083,7 +1083,7 @@ personal_universe_projection:
 knowledge_growth:
   status: implemented
   source_task: LIVING-001
-  model_call: "Normal routing: generate_request(task_type=knowledge_extraction) with the KNOWLEDGE_EXTRACTION order and fallback. ADR-087 does not apply to growth; binding it to a provider is GROWTH-PROVIDER-BIND-001. The growth receipt records the provider and model that answered."
+  model_call: "GROWTH-PROVIDER-BIND-001 (Owner 2026-10-30). A chat turn's growth binds to the provider that answered the turn. It walks only that provider's model chain (the ADR-087 walk). A used-up or failed chain fails growth with a recorded reason; the answer is unaffected. It never moves to another provider and never falls to mock. A background job keeps the provider on the job. Growth on source activation binds to the library grant's provider and chain when the caller has a grant. Without a grant (today's activation route), it keeps normal routing: generate_request(task_type=knowledge_extraction) with the KNOWLEDGE_EXTRACTION order and fallback. The growth receipt records the provider and model that answered."
   core_rule: "VISIBLE != TRUE; CREATED != VERIFIED; CANDIDATE != PRINCIPLE"
   lifecycle:
     vocabulary_source: sai/runtime/learning.py

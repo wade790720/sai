@@ -232,7 +232,8 @@ def test_a_one_model_grant_keeps_its_one_model(tmp_path):
 
 
 def test_chat_turn_growth_keeps_the_old_route_and_fallback(tmp_path):
-    """Growth is outside ADR-087 (GROWTH-PROVIDER-BIND-001 decides it later).
+    """A growth pass with no bound provider keeps the old route (GROWTH-PROVIDER-BIND-001:
+    source activation without a grant). A chat turn binds to its answering provider instead.
 
     The KNOWLEDGE_EXTRACTION order is anthropic, openai, kimi, qwen, mock, and a failing
     provider still hands the pass to the next one, exactly as before LIB-GRANT-CHAIN-001.
