@@ -20,7 +20,14 @@
 #   R6 Truth in the world is never judged. Only what the quote says counts.
 #
 # kind names the case the pair tests: plain, translation, negation, direction, unit, condition, hedge, value,
-# merged, added, framed, inference, swap.
+# merged, added, framed, inference, swap, correction, paraphrase.
+#
+# Round 2 (2026-10-31, after the verifier's blocker): P61-P84. Their quotes are written for this round from the
+# named corpus document (source "Dnnn written"), because the corpus has few "X, not Y" sentences. correction
+# pairs test "X, not Y" quotes: the X claim is ENTAILED and the Y claim CONTRADICTED. paraphrase pairs reword a
+# corpus sentence the way a model would, not near-verbatim. Labels were set before the checker ran on them.
+# P25 stays ENTAILED under R4: the quote states the January schedule; "or sooner if" adds a second trigger, and
+# the claim does not deny it. Changing it would change R4, which P22 and P25 were written to test.
 
 pairs:
   # -- ENTAILED ---------------------------------------------------------------------------------------------
@@ -208,3 +215,85 @@ pairs:
   - {id: P60, source: D001, lang: en, kind: condition, gold: NEUTRAL,
      claim: "The starter is ready to use when it doubles within 6 hours, but only if the jar sits at 24 °C.",
      quote: "The starter is ready to use when it doubles within 6 hours of a feeding."}
+
+  # -- round 2: "X, not Y" corrections ----------------------------------------------------------------------
+  - {id: P61, source: D001 written, lang: en, kind: correction, gold: ENTAILED,
+     claim: "Old Moss is fed every 12 hours.",
+     quote: "Old Moss is fed every 12 hours, not every 24 hours as the old note said."}
+  - {id: P62, source: L001 written, lang: en, kind: correction, gold: ENTAILED,
+     claim: "The trial steeps coffee for 12 hours.",
+     quote: "After the recount, the trial steeps coffee for 12 hours, not 18 hours."}
+  - {id: P63, source: D014 written, lang: en, kind: correction, gold: ENTAILED,
+     claim: "Space Red Dawn 7 plants 60 cm apart.",
+     quote: "Space Red Dawn 7 plants 60 cm apart, not 50 cm."}
+  - {id: P64, source: D057 written, lang: en, kind: correction, gold: ENTAILED,
+     claim: "Patients slept best at 15 to 17 °C.",
+     quote: "Patients slept best at 15 to 17 °C, rather than at the 20 °C most people keep."}
+  - {id: P65, source: D033 written, lang: en, kind: correction, gold: ENTAILED,
+     claim: "Rebalance with new contributions first.",
+     quote: "Rebalance with new contributions first, not by selling."}
+  - {id: P66, source: D002 written, lang: zh, kind: correction, gold: ENTAILED,
+     claim: "老苔酵種每 24 小時餵一次。",
+     quote: "老苔酵種每 24 小時餵一次，不是每 12 小時。"}
+  - {id: P67, source: D013 written, lang: zh, kind: correction, gold: ENTAILED,
+     claim: "紅曦七號的株距是 50 公分。",
+     quote: "紅曦七號的株距是 50 公分，而不是 60 公分。"}
+  - {id: P68, source: D049 written, lang: zh, kind: correction, gold: ENTAILED,
+     claim: "長跑的上限是當週總跑量的 30%。",
+     quote: "長跑的上限是當週總跑量的 30%，不是 40%。"}
+  - {id: P69, source: D061 written, lang: zh, kind: correction, gold: ENTAILED,
+     claim: "中間方案被選的比例是 61%。",
+     quote: "中間方案被選的比例是 61%，並非 38%。"}
+  - {id: P70, source: D002 written, lang: zh, kind: correction, gold: ENTAILED,
+     claim: "老苔每 24 小時餵一次。",
+     quote: "並非每天都要餵，而是每 24 小時餵一次。"}
+  - {id: P71, source: L001 written, lang: en, kind: correction, gold: CONTRADICTED,
+     claim: "The trial steeps coffee for 18 hours.",
+     quote: "After the recount, the trial steeps coffee for 12 hours, not 18 hours."}
+  - {id: P72, source: D002 written, lang: zh, kind: correction, gold: CONTRADICTED,
+     claim: "老苔酵種每 12 小時餵一次。",
+     quote: "老苔酵種每 24 小時餵一次，不是每 12 小時。"}
+
+  # -- round 2: paraphrases of corpus sentences -------------------------------------------------------------
+  - {id: P73, source: D001, lang: en, kind: paraphrase, gold: ENTAILED,
+     claim: "Brindle Hollow's Old Moss starter dates back to 2009.",
+     quote: "Brindle Hollow Bakery keeps one sourdough starter, called Old Moss, that has been alive since 2009."}
+  - {id: P74, source: D009, lang: en, kind: paraphrase, gold: ENTAILED,
+     claim: "Croissants proofed above 28 °C lose their butter onto the tray.",
+     quote: "Above 28 °C the butter layers melt and leak out onto the tray."}
+  - {id: P75, source: D021, lang: en, kind: paraphrase, gold: ENTAILED,
+     claim: "A kilo of red wigglers gets through roughly half a kilo of scraps each day.",
+     quote: "One kilogram of red wigglers eats about 0.5 kg of kitchen scraps per day."}
+  - {id: P76, source: D041, lang: en, kind: paraphrase, gold: ENTAILED,
+     claim: "At Kestrel Labs, unit tests swap network calls for fakes.",
+     quote: "Unit tests at Kestrel Labs never open a real socket; network calls are replaced by fakes."}
+  - {id: P77, source: D045, lang: en, kind: paraphrase, gold: ENTAILED,
+     claim: "Once others have pulled a branch, don't rebase it.",
+     quote: "Never rebase a branch that someone else has already pulled."}
+  - {id: P78, source: D053, lang: en, kind: paraphrase, gold: ENTAILED,
+     claim: "Most running shoes are worn out somewhere between 600 and 800 km.",
+     quote: "Running shoes usually need replacing every 600 to 800 km."}
+  - {id: P79, source: D057, lang: en, kind: paraphrase, gold: ENTAILED,
+     claim: "Patients at the Hollowmere clinic slept best with the bedroom between 15 and 17 °C.",
+     quote: "The Hollowmere sleep clinic found its patients slept best at a bedroom temperature of 15 to 17 °C."}
+  - {id: P80, source: D013, lang: zh, kind: paraphrase, gold: ENTAILED,
+     claim: "紅曦七號一天要曬 6 小時以上的太陽。",
+     quote: "紅曦七號每天至少需要 6 小時日照，日照不足會徒長。"}
+  - {id: P81, source: D019, lang: zh, kind: paraphrase, gold: ENTAILED,
+     claim: "雜草種子要在堆溫 55 到 65 度之間才會被殺死。",
+     quote: "堆內溫度要達到攝氏 55 到 65 度，才能殺死雜草種子。"}
+  - {id: P82, source: D061, lang: zh, kind: paraphrase, gold: ENTAILED,
+     claim: "去掉最貴的誘餌方案後，選中間方案的人降到 38%。",
+     quote: "拿掉最貴的誘餌方案之後，中間方案只剩 38%。"}
+  - {id: P83, source: L001, lang: en, kind: paraphrase, gold: ENTAILED,
+     claim: "Each batch used a 900-micron grind.",
+     quote: "Grind size was set to 900 microns for every batch."}
+  - {id: P84, source: D069, lang: en, kind: paraphrase, gold: ENTAILED,
+     claim: "Sending a short issue keeps more readers than silently skipping a week.",
+     quote: "Skipping a week without notice costs more readers than sending a short issue."}
+  - {id: P85, source: D033, lang: en, kind: paraphrase, gold: ENTAILED,
+     claim: "If an asset class drifts 5 percentage points off target, rebalance before January.",
+     quote: "Rebalance the portfolio every January, or sooner if any asset class drifts 5 percentage points from its target."}
+  - {id: P86, source: D025, lang: en, kind: paraphrase, gold: ENTAILED,
+     claim: "Under the Larkspur split, savings get a fifth of take-home pay.",
+     quote: "The Larkspur method splits take-home pay into 55% needs, 25% wants and 20% savings."}

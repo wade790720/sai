@@ -74,13 +74,73 @@ def test_fixture_error_rate_and_safety():
     from scripts.eval_support import evaluate
 
     report = evaluate()
-    assert 40 <= report["pairs"] <= 60
+    assert report["pairs"] >= 80  # 60 in round 1, 26 more in round 2
     assert set(report["gold"]) == {ENTAILED, CONTRADICTED, NEUTRAL}
     # Local checks never say ENTAILED, and none of the handed-off cases is left UNCHECKED.
     assert all(report["matrix"][g].get(ENTAILED, 0) == 0 for g in report["matrix"])
     wrong = {w["id"] for w in report["misjudged"]}
     assert not wrong & {"P28", "P30", "P47"}
-    assert report["error_rate"] <= 0.2  # measured 0.15 (support/1); a regression guard, not a target
+    # Round 2: no gold ENTAILED pair is CONTRADICTED, every "X, not Y" correction is right, and true
+    # contradictions did not drop (15 of the first 19, plus both new Y claims).
+    assert report["false_contradicted_on_entailed"] == []
+    assert not wrong & {f"P{n}" for n in range(61, 73)}
+    assert report["matrix"][CONTRADICTED][CONTRADICTED] >= 17
+    assert report["error_rate"] <= 0.2  # measured 0.174 on 86 pairs (support/2); a regression guard, not a target
+
+
+# -- round 2: the verifier's blocker and notes ---------------------------------------------------------------
+
+@pytest.mark.parametrize("claim, quote", [
+    ("The trial steeps coffee for 12 hours", "After the recount, the trial steeps coffee for 12 hours, not 18 hours."),
+    ("可頌採用兩次三折加一次四折", "布林朵烘焙坊的可頌採用兩次三折加一次四折，不是三次三折。"),
+    ("Release 只從 main 打 tag", "Release 只從 main 打 tag，不從 feature branch。"),
+    ("老苔每 24 小時餵一次", "並非每天都要餵，而是每 24 小時餵一次。"),
+    ("Annual plans cut churn because buyers decide once", "Annual plans cut churn because buyers decide once rather than monthly."),
+    ("麵團發酵需要時間", "麵團發酵不只需要溫度，也需要時間"),
+    ("Yeast needs sugar and warmth", "Yeast needs not only sugar but also warmth"),
+    ("Resting the dough helps", "There is no doubt that resting the dough helps"),
+    ("The recipe works", "It is not untrue that the recipe works"),
+    ("Coffee must be fresh", "Coffee cannot be anything but fresh"),
+    ("這個步驟很重要", "這個步驟非常重要"),
+    ("Coffee helps focus", "Coffee helps focus, if you ask me"),
+    ("The starter is ready to use when it doubles", "The starter is ready to use once it doubles"),
+    ("這個方案有一個缺點", "這個方案只有一個缺點"),
+])
+def test_contrast_clauses_and_non_negating_cues_never_flip_the_claim(claim, quote):
+    assert _label(claim, quote) == (UNCHECKED, None)
+
+
+def test_the_y_of_a_correction_is_still_contradicted():
+    quote = "After the recount, the trial steeps coffee for 12 hours, not 18 hours."
+    assert _label("The trial steeps coffee for 18 hours", quote) == (CONTRADICTED, "numbers")
+
+
+def test_an_uncertain_negation_is_neutral_but_still_goes_to_the_model():
+    claim, quote = "Kestrel Labs unit tests replace network calls with fakes", \
+        "Unit tests at Kestrel Labs never open a real socket; network calls are replaced by fakes."
+    checks = support.local_checks(claim, quote)
+    assert support.combine(checks) == (NEUTRAL, "negation") and not support.firm(checks)
+    assert support.combine(checks, ENTAILED) == (ENTAILED, "model")  # the model resolves it
+    record = {"id": "w0.c1", "text": claim, "citations": [{"quote": quote}],
+              "support": {"label": NEUTRAL, "checks": checks}}
+    assert support.to_ask([record]) == [record]
+    # A firm failure is never sent: the model could not raise it.
+    firm = support.local_checks("Kestrel Labs unit tests open a real socket", quote)
+    assert support.firm(firm) and support.to_ask([{**record, "support": {"checks": firm}}]) == []
+
+
+def test_combine_says_entailed_only_when_a_model_did():
+    import yaml
+
+    from scripts.eval_support import FIXTURE
+
+    bogus = [{"check": "x", "result": "fail", "label": ENTAILED}, {"check": "y", "result": "pass"}]
+    assert support.combine(bogus) == (UNCHECKED, None)
+    assert support.combine(bogus, "entailed") == (UNCHECKED, None)  # only the exact label counts
+    for pair in yaml.safe_load(FIXTURE.read_text(encoding="utf-8"))["pairs"]:
+        checks = support.local_checks(pair["claim"], pair["quote"], pair.get("context"))
+        for model in (None, NEUTRAL, CONTRADICTED, "BOGUS"):
+            assert support.combine(checks, model)[0] != ENTAILED
 
 
 # -- inside the understand pipeline -------------------------------------------------------------------------

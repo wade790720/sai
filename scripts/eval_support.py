@@ -45,6 +45,7 @@ def evaluate(path: Path = FIXTURE) -> dict[str, Any]:
         if label != RIGHT[pair["gold"]]:
             wrong.append({"id": pair["id"], "kind": pair.get("kind"), "gold": pair["gold"], "got": label,
                           "set_by": by, "detail": next((c.get("detail") for c in checks if c["check"] == by), None),
+                          "uncertain": any(c.get("uncertain") for c in checks if c["check"] == by),
                           "claim": pair["claim"], "quote": pair["quote"]})
         if pair["gold"] == support.CONTRADICTED and label == support.UNCHECKED:
             unsafe.append(pair["id"])
@@ -68,6 +69,7 @@ def render(r: dict[str, Any]) -> str:
               f"{len(r['false_entailed_on_contradicted_worst_model'])} {r['false_entailed_on_contradicted_worst_model']}",
               f"gold ENTAILED marked CONTRADICTED: {r['false_contradicted_on_entailed']}", "", "misjudged:"]
     lines += [f"- {w['id']} [{w['kind']}] gold {w['gold']}, got {w['got']}"
+              f"{' (uncertain: a model may still answer)' if w['uncertain'] else ''}"
               f"{' by ' + w['set_by'] + ': ' + str(w['detail']) if w['set_by'] else ''}" for w in r["misjudged"]]
     return "\n".join(lines)
 

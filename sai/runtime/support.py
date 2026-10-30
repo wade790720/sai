@@ -26,21 +26,33 @@ from sai.runtime import understand_numbers as numbers
 ENTAILED, CONTRADICTED, NEUTRAL, UNCHECKED = "ENTAILED", "CONTRADICTED", "NEUTRAL", "UNCHECKED"
 LABELS = (ENTAILED, CONTRADICTED, NEUTRAL, UNCHECKED)
 #: Bump when a check changes; a saved result with another version gets its local checks run again on read.
-SUPPORT_VERSION = "support/1"
+SUPPORT_VERSION = "support/2"
 BASIS = "local_checks_then_consented_model"
 _RANK = {CONTRADICTED: 0, NEUTRAL: 1, ENTAILED: 2}
 CHECKS = ("negation", "direction", "unit", "condition", "hedge", "numbers")
 
 # -- cue lists. shortcut: fixed en/zh lists; a cue said in other words is left to the model. ----------------
 
-# Words that hold a negation character but are not a negation, and bound phrases read by the direction check.
+# Words that hold a negation cue but do not negate, bound phrases read by the direction check, double negations,
+# and the Y of "X rather than Y" / "並非 Y 而是 X" / "not Y but X" (the claim is about X).
 _NOT_NEGATION = re.compile(
-    r"不同|不過|不斷|不少於|不超過|不得超過|不到|不僅|不但|不論|不管|非常|並非只|無論|未來|未必|無法確定|"
-    r"\bno (?:more|less|fewer) than\b|\bnot (?:more|less|fewer) than\b|\bno later than\b|\bno earlier than\b",
+    r"不同|不過|不斷|不只|不僅|不但|不錯|不論|不管|不久|不少於|不少|不妨|不超過|不得超過|不到|非常|非但|並非只|"
+    r"無論|無疑|毫無疑問|毋庸置疑|未來|未必|無法確定|避免|以免|難免|免疫|不能不|不得不|"
+    r"並非[^，。；,;]*?而是|(?:而不是|而非)[^，。；,;]*|"
+    r"\bno (?:more|less|fewer) than\b|\bnot (?:more|less|fewer) than\b|\bno later than\b|\bno earlier than\b|"
+    r"\bnot only\b|\bno doubt\b|\bwithout (?:a )?doubt\b|\bnever mind\b|\bno matter\b|\bnothing but\b|"
+    r"\bnone other than\b|\bcannot be anything but\b|\bnot un\w+|\bnot\s+(?!only\b)[^,.;]*?\bbut\b|"
+    r"\b(?:rather than|instead of)\b[^,.;]*",
     re.I)
 _NEGATION = re.compile(
-    r"\b(?:not|no|never|none|nothing|nobody|neither|nor|without|cannot)\b|n't\b|\bfails? to\b|\bfailed to\b|"
-    r"不|沒有|沒|未|無|非|勿|毋須|免", re.I)
+    r"\b(?:not|no|never|none|nothing|nobody|neither|nor|cannot)\b|n't\b|\bfails? to\b|\bfailed to\b|"
+    r"不|沒有|沒|未|無法|勿|毋須|免", re.I)
+#: Cues that mostly build a word rather than negate the claim: without notice, 無人看守 (unmanned), 無糖, 非洲.
+#: A mismatch on them alone is uncertain, never CONTRADICTED.
+_WEAK_NEGATION = re.compile(r"\bwithout\b|無(?!法)|非", re.I)
+#: A clause that only says what X is not ("X, not Y", 「X，不是 Y」, 「並非 Y，而是 X」): it never flips X.
+_CONTRAST_CLAUSE = re.compile(r"^\s*(?:(?:but\s+)?not\b|never\b|rather than\b|instead of\b|不是|而不是|並非|而非|不從|不用)", re.I)
+_INSTEAD_CLAUSE = re.compile(r"^\s*(?:而是|but rather\b)", re.I)
 
 #: (group, up cues, down cues). One side naming only up and the other only down is a flip.
 _DIRECTIONS = (
@@ -48,7 +60,7 @@ _DIRECTIONS = (
     ("change", r"增加|增長|成長|上升|上漲|提高|提升|變多|\bincreas\w*|\brises?\b|\brose\b|\bgrows?\b|\bgrew\b|\bgains?\b",
      r"減少|下降|下跌|降低|減低|變少|\bdecreas\w*|\bdeclin\w*|\bfalls?\b|\bfell\b|\bdrops?\b|\bdropped\b|\bshrinks?\b|\breduc\w*"),
     ("compare", r"多於|高於|大於|超過|以上|更多|更高|\bmore than\b|\bgreater than\b|\bhigher than\b|\babove\b|\bhigher\b|\bmore\b",
-     r"少於|低於|小於|不到|以下|更少|更低|\bless than\b|\bfewer than\b|\blower than\b|\bbelow\b|\blower\b|\bless\b|\bfewer\b"),
+     r"少於|低於|小於|不到|以下|更少|更低|只有(?=\s*\d)|僅(?=\s*\d)|\bonly(?=\s+\d)|\bless than\b|\bfewer than\b|\blower than\b|\bbelow\b|\blower\b|\bless\b|\bfewer\b"),
     ("bound", r"至少|最少|不少於|最低|\bat least\b|\bminimum\b|\bno less than\b|\bno fewer than\b",
      r"至多|最多|不超過|不得超過|最高|\bat most\b|\bmaximum\b|\bno more than\b|\bup to\b"),
     ("time", r"之前|以前|事前|\bbefore\b|\bearlier\b|\bprior to\b", r"之後|以後|事後|\bafter\b|\blater\b"),
@@ -57,7 +69,9 @@ _DIRECTION_RE = tuple((g, re.compile(u, re.I), re.compile(d, re.I)) for g, u, d 
 
 _CONDITION = re.compile(
     r"\b(?:if|unless|only if|only when|when|whenever|provided that|as long as|in case)\b|"
-    r"如果|假如|若|除非|只要|只有|一旦|前提是|的話|才能|才會", re.I)
+    r"\bonce(?=\s+(?:it|the|you|they|he|she|we|this|that|your|its|their)\b)|"
+    r"如果|假如|若|除非|只要|只有(?=[^，。；,;]*才)|一旦|前提是|的話|才能|才會", re.I)
+_NOT_CONDITION = re.compile(r"\bwhen it comes to\b|\bif you ask me\b|如果你問我的話", re.I)
 _HEDGE = re.compile(
     r"\b(?:may|might|could|perhaps|probably|possibly|likely|unlikely|seems?|appears?|suggests?|roughly|"
     r"(?:about|around)(?=\s*[\d$])|"
@@ -95,8 +109,9 @@ UNITS = {
     **{w: "times" for w in ("times", "次")}, **{w: "stop" for w in ("stop", "stops", "級")},
 }
 _SENTENCE_END = re.compile(r"[。！？；!?;\n]|\.(?:\s|$)")
-_CLAUSE_END = re.compile(r"[,，;；:：。!?！？\n]|\.(?:\s|$)")
-_NUMERAL_PART = set(".,:/~-–—至到比點") | set(" ")
+_CLAUSE_END = re.compile(r"[，;；：。!?！？\n]|,(?!\d)|(?<!\d):|:(?!\d)|\.(?:\s|$)")  # 30:1 and 1,205 stay whole
+_CLAIM_PARTS = re.compile(r"[，;；：。!?！？\n、]|,(?!\d)|\band\b", re.I)
+_NUMERAL_PART =set(".,:/~-–—至到比點") | set(" ")
 
 
 def _strip_bound(text: str) -> str:
@@ -106,6 +121,10 @@ def _strip_bound(text: str) -> str:
 def _negated(text: str) -> bool:
     """An odd number of negation cues: 不是不 reads as no negation."""
     return len(_NEGATION.findall(_strip_bound(text))) % 2 == 1
+
+
+def _weak(text: str) -> bool:
+    return bool(_WEAK_NEGATION.search(_strip_bound(text)))
 
 
 def _directions(text: str) -> dict[str, set[str]]:
@@ -128,6 +147,7 @@ def _pers(text: str) -> set[str]:
 
 def _conditions(text: str) -> list[str]:
     """The words after each condition cue, up to the next comma or sentence end."""
+    text = _NOT_CONDITION.sub(" ", text)
     return [_CLAUSE_END.split(text[m.end():], maxsplit=1)[0].strip() for m in _CONDITION.finditer(text)]
 
 
@@ -143,16 +163,33 @@ def _content(text: str) -> set[str]:
     return {t for t in tokenize(text) if not t.isdigit() and (len(t) > 3 or not t.isascii())}
 
 
-def _about_the_claim(claim: str, text: str) -> str:
-    """The clauses of `text` that share a content word with the claim (all of it when none does or the scripts
-    differ). shortcut: a cue in a clause about something else (日照不足, humidity around 75%) is not the claim's;
-    a negation in such a clause that still bears on the claim is left to the model."""
-    parts = [p for p in _CLAUSE_END.split(text) if p.strip()]
-    if len(parts) < 2 or not _same_script(claim, text):
-        return text
+def _scope(claim: str, text: str) -> tuple[str, list[str], str, str]:
+    """(best, close, conditioned, kept) clauses of `text` for the cue checks; kept is every clause that is not a
+    contrast clause, joined.
+
+    Clauses that only say what something is not (a contrast clause: "X, not Y", 「不是 Y」, 「並非 Y，而是 X」) are
+    dropped. best is the clause with the most content words shared with the claim; close holds every clause with at
+    more than half as many (the claim may span them); conditioned is best with a leading condition clause before it
+    ("If ..., the extraction drops"). With no shared word, or another script, every kept clause counts as one.
+    shortcut: word overlap picks the clause; a claim worded far from its clause is left to the model."""
+    parts = [p.strip() for p in _CLAUSE_END.split(text) if p.strip()]
+    kept: list[str] = []
+    for i, part in enumerate(parts):
+        contrast = (i > 0 and _CONTRAST_CLAUSE.match(part)) or (
+            i + 1 < len(parts) and part.startswith("並非") and _INSTEAD_CLAUSE.match(parts[i + 1]))
+        if not contrast:
+            kept.append(part)
+    kept = kept or parts or [text]
+    whole = " , ".join(kept)
     mine = _content(claim)
-    kept = [p for p in parts if _content(p) & mine]
-    return " , ".join(kept) if kept else text
+    scores = [len(_content(p) & mine) for p in kept]
+    top = max(scores) if scores else 0
+    if top == 0 or not _same_script(claim, text):
+        return whole, [whole], whole, whole
+    at = scores.index(top)
+    close = [p for p, s in zip(kept, scores) if s * 2 > top]
+    before = kept[at - 1] if at and _CONDITION.match(_NOT_CONDITION.sub(" ", kept[at - 1]).strip()) else ""
+    return kept[at], close, (before + " , " + kept[at]) if before else kept[at], whole
 
 
 def _quantities(text: str) -> list[tuple[str, Optional[str]]]:
@@ -228,53 +265,83 @@ def _numbers(claim: str, quote: str) -> Optional[tuple[str, str]]:
 
 
 def local_checks(claim: str, quote: str, context: Optional[str] = None) -> list[dict[str, Any]]:
-    """Every local check of one claim-quote pair: {check, result pass|fail, label?, detail?}.
+    """Every local check of one claim-quote pair: {check, result pass|fail, label?, detail?, uncertain?}.
 
     `quote` is the raw source text the citation covers; `context` is the source sentence that holds it. The cue
-    checks read the clauses of it that are about the claim, so a condition just outside the quote still counts.
-    Numbers and units are read in the quote only.
+    checks read the clause of the context that best matches the claim (see _scope), so a condition just outside
+    the quote still counts and a cue about something else does not. Units and numbers are read in the quote, with
+    its contrast clauses left out. An uncertain result (a negation the clauses do not agree on) is NEUTRAL only
+    while no model has answered: the claim still goes to the model (to_ask), whose label then stands.
     """
-    around = _about_the_claim(claim, context or quote)
+    best, close, conditioned, _kept = _scope(claim, context or quote)
+    quote_best, _c, _d, quote_kept = _scope(claim, quote)
     out: list[dict[str, Any]] = []
 
-    def put(name: str, failed: Optional[tuple[str, str]]) -> None:
+    def put(name: str, failed: Optional[tuple[str, str]], uncertain: bool = False) -> None:
         out.append({"check": name, "result": "pass"} if failed is None
-                   else {"check": name, "result": "fail", "label": failed[0], "detail": failed[1]})
+                   else {"check": name, "result": "fail", "label": failed[0], "detail": failed[1],
+                         **({"uncertain": True} if uncertain else {})})
 
-    put("negation", None if _negated(claim) == _negated(around) else
-        (CONTRADICTED, "only the claim is negated" if _negated(claim) else "only the quote is negated"))
-    mine, theirs = _directions(claim), _directions(around)
+    mine_neg = _negated(claim)
+    sides = {_negated(p) for p in close}
+    if sides == {mine_neg}:
+        if _weak(claim) != _weak(best):
+            put("negation", (NEUTRAL, "only one side has a weak negation cue (without, 無, 非)"), uncertain=True)
+        else:
+            put("negation", None)
+    elif len(sides) > 1:
+        put("negation", (NEUTRAL, "the clauses about the claim disagree on negation"), uncertain=True)
+    elif mine_neg and not any(_content(sub) & _content(p) for sub in _CLAIM_PARTS.split(claim)
+                              if _negated(sub) for p in close):
+        # The claim's negation sits in a part that matches no clause of the quote: about something the quote
+        # words otherwise (較不酥 / 不夠酥). Uncertain, never CONTRADICTED.
+        put("negation", (NEUTRAL, "the claim's negated part matches no clause of the quote"), uncertain=True)
+    else:
+        put("negation", (CONTRADICTED, "only the claim is negated" if mine_neg else "only the quote is negated"))
+    mine, theirs = _directions(claim), _directions(best)
     flip = next((g for g in mine if g in theirs and len(mine[g]) == 1 and len(theirs[g]) == 1 and mine[g] != theirs[g]),
                 None)
     put("direction", None if flip is None else (CONTRADICTED, f"{flip}: claim {next(iter(mine[flip]))}, "
                                                               f"quote {next(iter(theirs[flip]))}"))
-    a, b = _pers(claim), _pers(quote)
+    a, b = _pers(_strip_bound(claim)), _pers(_strip_bound(quote_best))  # "rather than monthly" is not the rate
     put("unit", None if a == b else (NEUTRAL, f"per {'/'.join(sorted(a)) or '-'} vs per {'/'.join(sorted(b)) or '-'}"))
-    cc, qc = _conditions(claim), _conditions(around)
+    cc, qc = _conditions(claim), _conditions(conditioned)
     if qc and not cc:
         cond = (NEUTRAL, "the claim drops a condition of the quote")
     elif cc and not qc:
         cond = (NEUTRAL, "the claim adds a condition the quote does not have")
-    elif cc and qc and _same_script(claim, around) and all(_content(x) for x in cc + qc) and not any(
+    elif cc and qc and _same_script(claim, conditioned) and all(_content(x) for x in cc + qc) and not any(
             _content(x) & _content(y) for x in cc for y in qc):
         cond = (NEUTRAL, "the claim puts another condition than the quote")
     else:
         cond = None
     put("condition", cond)
     put("hedge", (NEUTRAL, "the claim drops a hedge of the quote")
-        if _HEDGE.search(around) and not _HEDGE.search(claim) else None)
-    put("numbers", _moved(claim, quote) or _numbers(claim, quote))
+        if _HEDGE.search(best) and not _HEDGE.search(claim) else None)
+    put("numbers", _moved(claim, quote_kept) or _numbers(claim, quote_kept))
     return out
 
 
 def combine(checks: list[dict[str, Any]], model_label: Optional[str] = None) -> tuple[str, Optional[str]]:
-    """(support_label, set_by). Local results and the model label can only lower each other."""
+    """(support_label, set_by). A firm local result and the model label can only lower each other; an uncertain
+    result counts only while no model label exists. ENTAILED comes only from a model that said ENTAILED."""
     label, by = (model_label, "model") if model_label in _RANK else (None, None)
     for check in checks:
         got = check.get("label")
-        if check.get("result") == "fail" and got in _RANK and (label is None or _RANK[got] < _RANK[label]):
+        if check.get("uncertain") and label is not None and by == "model":
+            continue
+        if check.get("result") == "fail" and got in (CONTRADICTED, NEUTRAL) and (label is None or _RANK[got] < _RANK[label]):
             label, by = got, check["check"]
-    return (label, by) if label is not None else (UNCHECKED, None)
+    if label is None:
+        return UNCHECKED, None
+    if label == ENTAILED and not (by == "model" and model_label == ENTAILED):
+        raise AssertionError("support: ENTAILED without a model that said ENTAILED")  # never reached by design
+    return label, by
+
+
+def firm(checks: list[dict[str, Any]]) -> bool:
+    """True when a local check failed for certain: no model label can raise the claim then."""
+    return any(c.get("result") == "fail" and not c.get("uncertain") for c in checks)
 
 
 def sentence_around(text: str, quote: str) -> Optional[str]:
@@ -350,9 +417,9 @@ def parse_labels(text: Any, ids: set[str]) -> dict[str, str]:
 
 
 def to_ask(claims: list[dict[str, Any]]) -> list[dict[str, Any]]:
-    """Claims a model may still label: a source quote, and no local check failed (a model cannot raise them)."""
+    """Claims a model may still label: a source quote, and no firm local failure (a model cannot raise those)."""
     return [c for c in claims if (c.get("citations") or [{}])[0].get("quote")
-            and (c.get("support") or {}).get("label") == UNCHECKED][:MAX_MODEL_CLAIMS]
+            and not firm((c.get("support") or {}).get("checks") or [])][:MAX_MODEL_CLAIMS]
 
 
 def model_check(router: Any, claims: list[dict[str, Any]], *, provider: str, models: list[str],
