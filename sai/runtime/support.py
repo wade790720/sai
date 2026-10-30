@@ -26,7 +26,7 @@ from sai.runtime import understand_numbers as numbers
 ENTAILED, CONTRADICTED, NEUTRAL, UNCHECKED = "ENTAILED", "CONTRADICTED", "NEUTRAL", "UNCHECKED"
 LABELS = (ENTAILED, CONTRADICTED, NEUTRAL, UNCHECKED)
 #: Bump when a check changes; a saved result with another version gets its local checks run again on read.
-SUPPORT_VERSION = "support/2"
+SUPPORT_VERSION = "support/3"
 BASIS = "local_checks_then_consented_model"
 _RANK = {CONTRADICTED: 0, NEUTRAL: 1, ENTAILED: 2}
 CHECKS = ("negation", "direction", "unit", "condition", "hedge", "numbers")
@@ -53,6 +53,8 @@ _WEAK_NEGATION = re.compile(r"\bwithout\b|無(?!法)|非", re.I)
 #: A clause that only says what X is not ("X, not Y", 「X，不是 Y」, 「並非 Y，而是 X」): it never flips X.
 _CONTRAST_CLAUSE = re.compile(r"^\s*(?:(?:but\s+)?not\b|never\b|rather than\b|instead of\b|不是|而不是|並非|而非|不從|不用)", re.I)
 _INSTEAD_CLAUSE = re.compile(r"^\s*(?:而是|but rather\b)", re.I)
+_INNER_CONTRAST = re.compile(r"\b(?:rather than|instead of)\b[^,.;]*|(?:而不是|而非)[^，。；,;]*|並非[^，。；,;]*?(?=而是)|"
+                             r"\bnot\s+(?!only\b)[^,.;]*?(?=\bbut\b)", re.I)
 
 #: (group, up cues, down cues). One side naming only up and the other only down is a flip.
 _DIRECTIONS = (
@@ -163,33 +165,60 @@ def _content(text: str) -> set[str]:
     return {t for t in tokenize(text) if not t.isdigit() and (len(t) > 3 or not t.isascii())}
 
 
-def _scope(claim: str, text: str) -> tuple[str, list[str], str, str]:
-    """(best, close, conditioned, kept) clauses of `text` for the cue checks; kept is every clause that is not a
-    contrast clause, joined.
-
-    Clauses that only say what something is not (a contrast clause: "X, not Y", 「不是 Y」, 「並非 Y，而是 X」) are
-    dropped. best is the clause with the most content words shared with the claim; close holds every clause with at
-    more than half as many (the claim may span them); conditioned is best with a leading condition clause before it
-    ("If ..., the extraction drops"). With no shared word, or another script, every kept clause counts as one.
-    shortcut: word overlap picks the clause; a claim worded far from its clause is left to the model."""
-    parts = [p.strip() for p in _CLAUSE_END.split(text) if p.strip()]
+def _parts(text: str) -> tuple[list[str], list[str]]:
+    """(kept, contrast) clauses. A contrast clause only says what something is not: a clause after the first that
+    starts with not, never, rather than, 不是, 而不是, 並非 ... ("X, not Y"), or a 並非 clause before 而是. The claim
+    and the quote are split the same way."""
+    parts = [p.strip() for p in _CLAUSE_END.split(text or "") if p.strip()]
     kept: list[str] = []
+    contrast: list[str] = []
     for i, part in enumerate(parts):
-        contrast = (i > 0 and _CONTRAST_CLAUSE.match(part)) or (
+        is_contrast = (i > 0 and _CONTRAST_CLAUSE.match(part)) or (
             i + 1 < len(parts) and part.startswith("並非") and _INSTEAD_CLAUSE.match(parts[i + 1]))
-        if not contrast:
-            kept.append(part)
-    kept = kept or parts or [text]
+        (contrast if is_contrast else kept).append(part)
+        if not is_contrast:  # the Y inside a clause: light rather than dark, steam instead of dry heat, 而不是 Y
+            contrast += [m.group(0) for m in _INNER_CONTRAST.finditer(part)]
+    if not kept:
+        return parts or [text or ""], []
+    return kept, contrast
+
+
+def _words(text: str) -> set[str]:
+    """The pairing key of a clause: its content words and its numbers, read after the non-negating phrases and the
+    Y of 'X rather than Y' are left out."""
+    plain = _strip_bound(text)
+    return _content(plain) | {"#" + v for v, _u in _quantities(plain) if v}
+
+
+def _pair(clause: str, kept: list[str], contrast: list[str], same: bool) -> dict[str, Any]:
+    """The quote clause one claim clause is about.
+
+    kind Y: the claim clause holds a word or number found only in the quote's contrast clauses (the Y of "X, not Y"),
+    so it speaks about Y, which the quote denies. kind K: best is the kept clause with the most shared words, close
+    every kept clause with more than half as many (a clause may span two), conditioned is best with a condition
+    clause right before it (If ..., ...). With no shared word, or another script, all kept clauses count as one.
+    shortcut: word overlap pairs the clauses; a claim worded far from its quote is left to the model."""
     whole = " , ".join(kept)
-    mine = _content(claim)
-    scores = [len(_content(p) & mine) for p in kept]
+    mine = _words(clause)
+    if not same or not mine:
+        return {"kind": "K", "best": whole, "close": [whole], "conditioned": whole, "frame": 0}
+    k_words = set().union(*(_words(p) for p in kept))
+    # A Y part is read as written: _words would strip "rather than dark" down to nothing.
+    y_words = set().union(*(_content(p) | {"#" + v for v, _u in _quantities(p) if v} for p in contrast)) \
+        if contrast else set()
+    if mine & y_words - k_words:
+        # frame: content words the claim shares with the kept clauses only (the trial steeps coffee ... 18 hours).
+        frame = len({w for w in mine & k_words - y_words if not w.startswith("#")})
+        return {"kind": "Y", "best": " , ".join(contrast), "close": contrast, "conditioned": "", "frame": frame}
+    mine = {w for w in mine if not w.startswith("#")}  # numbers only find a Y; words pick the kept clause
+    scores = [len({w for w in _words(p) if not w.startswith("#")} & mine) for p in kept]
     top = max(scores) if scores else 0
-    if top == 0 or not _same_script(claim, text):
-        return whole, [whole], whole, whole
+    if top == 0:
+        return {"kind": "K", "best": whole, "close": [whole], "conditioned": whole, "frame": 0}
     at = scores.index(top)
-    close = [p for p, s in zip(kept, scores) if s * 2 > top]
     before = kept[at - 1] if at and _CONDITION.match(_NOT_CONDITION.sub(" ", kept[at - 1]).strip()) else ""
-    return kept[at], close, (before + " , " + kept[at]) if before else kept[at], whole
+    return {"kind": "K", "best": kept[at], "close": [p for p, s in zip(kept, scores) if s * 2 > top],
+            "conditioned": (before + " , " + kept[at]) if before else kept[at], "frame": 0}
 
 
 def _quantities(text: str) -> list[tuple[str, Optional[str]]]:
@@ -264,61 +293,122 @@ def _numbers(claim: str, quote: str) -> Optional[tuple[str, str]]:
     return worst
 
 
+def _after_cue(text: str) -> str:
+    """The part of a clause from its first negation cue on: what the clause denies."""
+    plain = _strip_bound(text)
+    m = _NEGATION.search(plain)
+    return plain[m.start():] if m else ""
+
+
+def _negation(clause: str, pair: dict[str, Any], kept: list[str], multi: bool,
+              sibling_agrees: bool) -> Optional[tuple[str, str, bool]]:
+    """(label, detail, uncertain) of one claim clause against the quote clause it pairs with, or None.
+
+    sibling_agrees: another clause of the same claim pairs with the same quote clause and has its polarity, so the
+    two claim clauses together restate it (Once others have pulled a branch, don't rebase it)."""
+    mine = _negated(clause)
+    if pair["kind"] == "Y":  # the quote says "not Y": a claim that also denies Y agrees with it
+        if mine:
+            return None
+        if pair["frame"] >= 2:  # the quote's own frame with Y put back: the quote denies exactly this
+            return CONTRADICTED, "the claim states what the quote says is not so", False
+        return NEUTRAL, "the claim states what the quote says is not so", True
+    sides = {_negated(p) for p in pair["close"]}
+    if sides == {mine}:
+        return (NEUTRAL, "only one side has a weak negation cue (without, 無, 非)", True) \
+            if _weak(clause) != _weak(pair["best"]) else None
+    if len(sides) > 1:
+        return NEUTRAL, "the clauses about the claim disagree on negation", True
+    if mine and not any(_content(sub) & _content(p) for sub in _CLAIM_PARTS.split(clause) if _negated(sub)
+                        for p in pair["close"]):
+        # The claim's negation sits in a part that matches no clause of the quote (較不酥 / 不夠酥).
+        return NEUTRAL, "the claim's negated part matches no clause of the quote", True
+    if multi and not mine and not any(_content(clause) & _content(_after_cue(p)) for p in pair["close"]):
+        # A fragment of a longer claim that does not touch what the quote denies (At Kestrel Labs / never open a
+        # real socket). A one-clause claim is a whole statement and keeps the plain rule (要付 / 免費).
+        return NEUTRAL, "the claim does not touch what the quote denies", True
+    if sibling_agrees:
+        return NEUTRAL, "another clause of the claim restates this quote clause", True
+    if multi and any(_negated(p) == mine and _words(p) & _words(clause) for p in kept if p not in pair["close"]):
+        return NEUTRAL, "the claim clause may pair with another quote clause", True
+    return CONTRADICTED, ("only the claim is negated" if mine else "only the quote is negated"), False
+
+
 def local_checks(claim: str, quote: str, context: Optional[str] = None) -> list[dict[str, Any]]:
     """Every local check of one claim-quote pair: {check, result pass|fail, label?, detail?, uncertain?}.
 
-    `quote` is the raw source text the citation covers; `context` is the source sentence that holds it. The cue
-    checks read the clause of the context that best matches the claim (see _scope), so a condition just outside
-    the quote still counts and a cue about something else does not. Units and numbers are read in the quote, with
-    its contrast clauses left out. An uncertain result (a negation the clauses do not agree on) is NEUTRAL only
-    while no model has answered: the claim still goes to the model (to_ask), whose label then stands.
+    `quote` is the raw source text the citation covers; `context` is the source sentence that holds it. Claim and
+    context are split into clauses the same way (_parts): contrast clauses ("X, not Y") on either side are never
+    read as the claim's negation or numbers. Each kept claim clause is checked against the quote clause it pairs with
+    (_pair); a firm failure in any clause stands. Units and numbers are read in the quote. An uncertain result is
+    NEUTRAL only while no model has answered: the claim still goes to the model (to_ask), whose label then stands.
     """
-    best, close, conditioned, _kept = _scope(claim, context or quote)
-    quote_best, _c, _d, quote_kept = _scope(claim, quote)
+    text = context or quote
+    same = _same_script(claim, text)
+    mine, _own_contrast = _parts(claim)
+    if not same:
+        mine = [" , ".join(mine)]
+    mine = [c for c in mine if _words(c)] or mine
+    kept, contrast = _parts(text)
+    q_kept, q_contrast = _parts(quote)
+    pairs = [(c, _pair(c, kept, contrast, same), _pair(c, q_kept, q_contrast, same)) for c in mine]
+    about_k = [(c, p, q) for c, p, q in pairs if p["kind"] == "K"]
+    multi = len(mine) > 1
     out: list[dict[str, Any]] = []
 
-    def put(name: str, failed: Optional[tuple[str, str]], uncertain: bool = False) -> None:
-        out.append({"check": name, "result": "pass"} if failed is None
-                   else {"check": name, "result": "fail", "label": failed[0], "detail": failed[1],
-                         **({"uncertain": True} if uncertain else {})})
+    def put(name: str, results: list[Optional[tuple]]) -> None:
+        found = [r for r in results if r]
+        sure = [r for r in found if not (len(r) > 2 and r[2])]
+        pick = min(sure or found, key=lambda r: _RANK[r[0]]) if found else None
+        out.append({"check": name, "result": "pass"} if pick is None
+                   else {"check": name, "result": "fail", "label": pick[0], "detail": pick[1],
+                         **({"uncertain": True} if not sure else {})})
 
-    mine_neg = _negated(claim)
-    sides = {_negated(p) for p in close}
-    if sides == {mine_neg}:
-        if _weak(claim) != _weak(best):
-            put("negation", (NEUTRAL, "only one side has a weak negation cue (without, 無, 非)"), uncertain=True)
-        else:
-            put("negation", None)
-    elif len(sides) > 1:
-        put("negation", (NEUTRAL, "the clauses about the claim disagree on negation"), uncertain=True)
-    elif mine_neg and not any(_content(sub) & _content(p) for sub in _CLAIM_PARTS.split(claim)
-                              if _negated(sub) for p in close):
-        # The claim's negation sits in a part that matches no clause of the quote: about something the quote
-        # words otherwise (較不酥 / 不夠酥). Uncertain, never CONTRADICTED.
-        put("negation", (NEUTRAL, "the claim's negated part matches no clause of the quote"), uncertain=True)
-    else:
-        put("negation", (CONTRADICTED, "only the claim is negated" if mine_neg else "only the quote is negated"))
-    mine, theirs = _directions(claim), _directions(best)
-    flip = next((g for g in mine if g in theirs and len(mine[g]) == 1 and len(theirs[g]) == 1 and mine[g] != theirs[g]),
-                None)
-    put("direction", None if flip is None else (CONTRADICTED, f"{flip}: claim {next(iter(mine[flip]))}, "
-                                                              f"quote {next(iter(theirs[flip]))}"))
-    a, b = _pers(_strip_bound(claim)), _pers(_strip_bound(quote_best))  # "rather than monthly" is not the rate
-    put("unit", None if a == b else (NEUTRAL, f"per {'/'.join(sorted(a)) or '-'} vs per {'/'.join(sorted(b)) or '-'}"))
-    cc, qc = _conditions(claim), _conditions(conditioned)
+    def agrees(c: str, p: dict[str, Any]) -> bool:
+        return multi and p["kind"] == "K" and any(
+            o is not c and op["kind"] == "K" and op["best"] == p["best"] and _negated(o) == _negated(p["best"])
+            for o, op, _oq in pairs)
+
+    put("negation", [_negation(c, p, kept, multi, agrees(c, p)) for c, p, _q in pairs])
+
+    def flip(c: str, best: str) -> Optional[tuple[str, str]]:
+        a, b = _directions(c), _directions(best)
+        g = next((g for g in a if g in b and len(a[g]) == 1 and len(b[g]) == 1 and a[g] != b[g]), None)
+        return None if g is None else (CONTRADICTED, f"{g}: claim {next(iter(a[g]))}, quote {next(iter(b[g]))}")
+
+    put("direction", [flip(c, p["best"]) for c, p, _q in about_k])
+
+    def rate(c: str, best: str) -> Optional[tuple[str, str]]:
+        a, b = _pers(_strip_bound(c)), _pers(_strip_bound(best))  # "rather than monthly" is not the rate
+        return None if a == b else (NEUTRAL, f"per {'/'.join(sorted(a)) or '-'} vs per {'/'.join(sorted(b)) or '-'}")
+
+    put("unit", [rate(c, q["best"]) for c, _p, q in about_k])
+    claim_k = " , ".join(c for c, _p, _q in about_k)
+    conditioned = " , ".join(dict.fromkeys(p["conditioned"] for _c, p, _q in about_k))
+    cc, qc = _conditions(claim_k), _conditions(conditioned)
     if qc and not cc:
         cond = (NEUTRAL, "the claim drops a condition of the quote")
     elif cc and not qc:
         cond = (NEUTRAL, "the claim adds a condition the quote does not have")
-    elif cc and qc and _same_script(claim, conditioned) and all(_content(x) for x in cc + qc) and not any(
+    elif cc and qc and _same_script(claim_k, conditioned) and all(_content(x) for x in cc + qc) and not any(
             _content(x) & _content(y) for x in cc for y in qc):
         cond = (NEUTRAL, "the claim puts another condition than the quote")
     else:
         cond = None
-    put("condition", cond)
-    put("hedge", (NEUTRAL, "the claim drops a hedge of the quote")
-        if _HEDGE.search(best) and not _HEDGE.search(claim) else None)
-    put("numbers", _moved(claim, quote_kept) or _numbers(claim, quote_kept))
+    put("condition", [cond])
+    bests = " , ".join(dict.fromkeys(p["best"] for _c, p, _q in about_k))
+    put("hedge", [(NEUTRAL, "the claim drops a hedge of the quote")
+                  if about_k and _HEDGE.search(bests) and not _HEDGE.search(claim_k) else None])
+    # Numbers: the claim's X clauses against the quote's kept clauses; a Y clause against the quote's contrast
+    # clauses, never firmer than NEUTRAL.
+    q_text = _strip_bound(" , ".join(q_kept))
+    k_claim = _strip_bound(" , ".join(c for c, _p, q in pairs if q["kind"] == "K"))
+    found = [_moved(k_claim, q_text) or _numbers(k_claim, q_text)] if k_claim.strip() else []
+    y_claim = " , ".join(c for c, _p, q in pairs if q["kind"] == "Y")
+    if y_claim:
+        got = _numbers(_strip_bound(y_claim), " , ".join(q_contrast))
+        found.append((NEUTRAL, got[1]) if got else None)
+    put("numbers", found)
     return out
 
 
