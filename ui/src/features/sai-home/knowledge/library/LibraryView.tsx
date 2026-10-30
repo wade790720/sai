@@ -526,7 +526,9 @@ export function LibraryView({ closeToken, onDrawer, onAsk }: {
             {preview && preview.count === 0 && <p className="sn-lib-note">{t('library.reorgNone')}</p>}
             {preview && preview.provider && preview.count > 0 && (
               <p className="sn-lib-note" data-testid="lib-reorg-disclosure" data-provider={preview.provider} data-count={preview.count}>
-                {t('library.reorgDisclosure', { count: preview.count, provider: preview.model ? `${preview.provider} · ${preview.model}` : preview.provider })}
+                {t('library.reorgDisclosure', { count: preview.count, provider: preview.chain?.length
+                  ? t('library.reorgChain', { provider: preview.provider, chain: preview.chain.join(' → ') })
+                  : preview.model ? `${preview.provider} · ${preview.model}` : preview.provider })}
               </p>
             )}
             <label className="sn-lib-consent">
@@ -553,6 +555,7 @@ export function LibraryView({ closeToken, onDrawer, onAsk }: {
                 <p>
                   <strong>{t(`library.job.state.${job.state}`)}</strong>
                   {jobActive(job) && <> · {t(`library.job.phase.${jobPhase(job)}`)}</>}
+                  {job.provider_call?.model && <span data-testid="lib-job-model"> · {[job.provider_call.provider, job.provider_call.model].join(' · ')}</span>}
                 </p>
                 {!jobActive(job) && job.state !== 'SUCCEEDED' && (
                   <p className={job.state === 'CANCELLED' ? 'sn-lib-note' : 'sn-lib-err'} data-testid="lib-job-reason">

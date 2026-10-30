@@ -56,6 +56,12 @@ export function GrowthReceipt({ receipt }: { receipt: Receipt }) {
         </ul>
       )}
 
+      {receipt.model && (
+        <p className="sai-growth__caveat" data-testid="growth-model">
+          {t('growth.model', 'Read by {{engine}}', { engine: [receipt.provider, receipt.model].filter(Boolean).join(' · ') })}
+        </p>
+      )}
+
       <p className="sai-growth__caveat">
         {t(
           'growth.caveat',

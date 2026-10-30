@@ -79,6 +79,22 @@ def _now() -> str:
     return datetime.now(timezone.utc).isoformat()
 
 
+def consented_models(consent: dict[str, Any], model: Optional[str], chain: list[str]) -> Optional[list[str]]:
+    """ADR-087: the models a consent covers, or None when it no longer matches the preview.
+
+    A consent with "chain" covers that chain, which must still be the provider's chain.
+    A consent that names only "model" keeps its old meaning: that one model.
+    A consent that names neither covers the provider's chain.
+    """
+    if "chain" in consent:
+        return list(chain) if consent.get("chain") == chain else None
+    if "model" in consent:
+        if consent.get("model") != model:
+            return None
+        return [model] if model else []
+    return list(chain)
+
+
 class ReorgError(ValueError):
     def __init__(self, code: str, status: int = 400) -> None:
         super().__init__(code)
@@ -230,40 +246,21 @@ class LibraryReorg:
         return rows
 
     def route(self) -> tuple[Optional[str], Optional[str]]:
-        """(provider, model) of the engine that is actually answering now.
-
-        ModelRouter.active_answer_route(): the chat route order, configured, enabled, not
-        cooling down, and not stuck on a lasting failure (payment, key, quota, model).
-        When network engines exist but none can answer, there is no engine: nothing is
-        sent. Only when no network engine is set up at all (sandbox, development) is the
-        local mock used. A router without these methods (tests) uses the first eligible one.
-        """
-        router = self.router
-        if router is None:
-            return None, None
+        """(provider, model) of the engine that is actually answering now (provider_chain.answer_route)."""
+        from sai.models.provider_chain import answer_route
         from sai.models.schema import Capability
 
-        names = router.eligible_providers(task_type=PURPOSE, capability=Capability.FAST.value) \
-            if hasattr(router, "eligible_providers") else []
-        for method in ("active_answer_route", "predicted_answer_route"):
-            if not hasattr(router, method):
-                continue
-            found = getattr(router, method)()
-            if found and found.get("provider"):
-                return str(found["provider"]), (str(found["model"]) if found.get("model") else None)
-            if any(n != "mock" for n in names):
-                return None, None  # network engines exist, none can answer now
-            break
-        if not names:
-            return None, None
-        name = next((n for n in names if n != "mock"), "mock" if "mock" in names else None)
-        if name is None:
-            return None, None
-        model = getattr((getattr(router, "providers", None) or {}).get(name), "model", None)
-        return name, (str(model) if model else None)
+        return answer_route(self.router, task_type=PURPOSE, capability=Capability.FAST.value)
 
     def _provider(self) -> Optional[str]:
         return self.route()[0]
+
+    def chain(self, provider: Optional[str]) -> list[str]:
+        """ADR-087: the models of this provider a library request may use, in order."""
+        from sai.models.provider_chain import provider_chain
+        from sai.models.schema import Capability
+
+        return provider_chain(self.router, provider, Capability.FAST.value)
 
     @staticmethod
     def scope(source_ids: list[str]) -> str:
@@ -275,9 +272,10 @@ class LibraryReorg:
         rows = self.catalogue()
         ids = [row["id"] for row in rows]
         provider, model = self.route()
+        # ADR-087: the consent is for this provider, any model in this chain.
         return {"ok": provider is not None or not rows, "error": None if provider or not rows else "no_model",
-                "purpose": PURPOSE, "provider": provider, "model": model, "source_ids": ids, "count": len(ids),
-                "head_chars": HEAD_CHARS, "scope": self.scope(ids)}
+                "purpose": PURPOSE, "provider": provider, "model": model, "chain": self.chain(provider),
+                "source_ids": ids, "count": len(ids), "head_chars": HEAD_CHARS, "scope": self.scope(ids)}
 
     def reorganize(self, *, consent: Any) -> dict[str, Any]:
         """One bounded model call, under a consent for this purpose, this source set and this provider.
@@ -296,18 +294,19 @@ class LibraryReorg:
             return {"ok": False, "error": "no_model", "proposals": []}
         if consent.get("provider") != provider or consent.get("scope") != self.scope([r["id"] for r in rows]):
             return {"ok": False, "error": "consent_mismatch", "proposals": []}
-        if "model" in consent and consent.get("model") != model:
+        models = consented_models(consent, model, self.chain(provider))
+        if models is None:
             return {"ok": False, "error": "consent_mismatch", "proposals": []}  # the engine changed since the preview
         request = self.build_request(rows)
+        from sai.models.provider_chain import CHAIN_USED_UP, used_up, walk
+
         try:
-            response = self.router.generate_request(
-                request, task_type=PURPOSE, provider=provider, allow_fallback=False,
-                only_providers=frozenset({provider}), **({"model": model} if model else {}),
-            )
+            response, attempts, _stop = walk(self.router, request, provider=provider, models=models, task_type=PURPOSE)
         except Exception:  # noqa: BLE001 — a model problem is a refusal, not a crash
             return {"ok": False, "error": "no_model", "proposals": []}
         if getattr(response, "status", "ok") != "ok":
-            return {"ok": False, "error": "no_model", "proposals": []}
+            return {"ok": False, "error": CHAIN_USED_UP if used_up(response, attempts) else "no_model",
+                    "proposals": [], "attempts": attempts}
         if getattr(response, "provider", provider) != provider:
             return {"ok": False, "error": "provider_mismatch", "proposals": []}  # never used, never written
         parsed = parse(getattr(response, "text", "") or "")

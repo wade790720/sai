@@ -188,12 +188,16 @@ def synthesize(router: Any, sources: list[dict[str, Any]], question: str = "", l
         prompt=prompt, system=ESSENCE_SYSTEM + language_rule(language), capability=Capability.FAST.value,
         temperature=0, max_tokens=2000, metadata={"purpose": "essence"},
     )
+    from sai.models.provider_chain import CHAIN_USED_UP, library_call
+
     try:
-        response = router.generate_request(request, task_type="essence")
+        # LIB-GRANT-CHAIN-001 (ADR-087): one provider's model chain, never another provider or mock.
+        response = library_call(router, request, task_type="essence") if hasattr(router, "active_answer_route") \
+            else router.generate_request(request, task_type="essence")
     except Exception:  # noqa: BLE001 — a model problem is an empty result, not a crash
         return _empty("no_model", used)
     if getattr(response, "status", "ok") != "ok":
-        return _empty("no_model", used)
+        return _empty(CHAIN_USED_UP if (response.metadata or {}).get("chain_used_up") else "no_model", used)
     parsed = parse(getattr(response, "text", "") or "", {row["id"] for row in rows})
     if parsed is None:
         return _empty("no_logic", used)

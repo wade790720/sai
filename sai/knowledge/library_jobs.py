@@ -28,6 +28,7 @@ Rules that make a job safe to leave running:
 from __future__ import annotations
 
 import json
+import math
 import threading
 from datetime import datetime, timedelta, timezone
 from typing import Any, Optional
@@ -35,7 +36,8 @@ from urllib.parse import urlparse
 from uuid import uuid4
 
 from sai.jsonl_store import append_jsonl_line, read_jsonl_safe
-from sai.knowledge.library_reorg import PIPELINE_VERSION, PURPOSE, ReorgError, parse
+from sai.knowledge.library_reorg import PIPELINE_VERSION, PURPOSE, ReorgError, consented_models, parse
+from sai.models.provider_chain import CHAIN_USED_UP, used_up, walk
 
 PENDING, RUNNING, WAITING_APPROVAL = "PENDING", "RUNNING", "WAITING_APPROVAL"
 SUCCEEDED, PARTIAL, FAILED, CANCELLED = "SUCCEEDED", "PARTIAL", "FAILED", "CANCELLED"
@@ -73,6 +75,13 @@ def egress_host(router: Any, provider: str) -> str:
 def estimate_tokens(request: Any) -> int:
     """An upper bound: one token per character in, plus the whole answer allowance."""
     return len(request.system or "") + len(request.prompt or "") + int(request.max_tokens or 0)
+
+
+def grant_models(grant: dict[str, Any]) -> list[str]:
+    """ADR-087: the models a grant covers. A grant written before ADR-087 names one model and keeps it."""
+    if "chain" in grant:
+        return list(grant.get("chain") or [])
+    return [grant["model"]] if grant.get("model") else []
 
 
 class LibraryJobs:
@@ -115,10 +124,15 @@ class LibraryJobs:
         """An Owner grant for one reorganize job, from the preview the Owner saw.
 
         Called only from the Owner route. It never widens: one purpose, one
-        source set, one provider and model, at most 24 hours.
+        source set, one provider and its listed model chain (ADR-087), at most 24 hours.
         """
         if not isinstance(consent, dict) or consent.get("purpose") != PURPOSE:
             raise ReorgError("consent_required")
+        for budget in (max_calls, max_tokens, ttl_hours, max_cost_usd, price_per_mtok_usd):
+            # A NaN cap or a negative price would pass every later comparison.
+            if budget is not None and (isinstance(budget, bool) or not isinstance(budget, (int, float))
+                                       or not math.isfinite(budget) or budget <= 0):
+                raise ReorgError("budget_invalid")
         preview = self.reorg.preview()
         if not preview.get("provider"):
             raise ReorgError("no_model")
@@ -126,13 +140,14 @@ class LibraryJobs:
             raise ReorgError("nothing_to_organize")
         if consent.get("provider") != preview["provider"] or consent.get("scope") != preview["scope"]:
             raise ReorgError("consent_mismatch", 409)
-        if "model" in consent and consent.get("model") != preview.get("model"):
+        # ADR-087: the grant covers this provider, any model in the chain the preview listed.
+        # A consent that names only one model keeps that meaning.
+        models = consented_models(consent, preview.get("model"), preview.get("chain") or [])
+        if models is None:
             raise ReorgError("consent_mismatch", 409)  # the engine in use changed since the preview
         if max_cost_usd is not None and not price_per_mtok_usd:
             raise ReorgError("price_required")  # Sai has no price table; the Owner states the price
         router = self.reorg.router
-        # The engine in use now (the chat's next route), the same one the preview named.
-        model = preview.get("model") or ""
         hours = min(max(float(ttl_hours or MAX_TTL_HOURS), 0.01), MAX_TTL_HOURS)
         sources = []
         for sid in preview["source_ids"]:
@@ -145,7 +160,8 @@ class LibraryJobs:
             "sources": sources,
             "scope": preview["scope"],
             "provider": preview["provider"],
-            "model": model,
+            "model": models[0] if len(models) == 1 else None,
+            "chain": models,
             "egress_host": egress_host(router, preview["provider"]),
             "max_calls": min(max(int(max_calls or 1), 1), MAX_CALLS),
             "max_tokens": max(int(max_tokens or DEFAULT_MAX_TOKENS), 1),
@@ -175,15 +191,20 @@ class LibraryJobs:
             return self._append(self.grants_file, {**grant, "revoked_at": _iso(), "at": _iso()})
 
     @staticmethod
-    def grant_problem(grant: Optional[dict[str, Any]], *, now: Optional[datetime] = None) -> Optional[str]:
-        """Why this grant cannot pay for another call now, or None."""
+    def grant_problem(grant: Optional[dict[str, Any]], *, now: Optional[datetime] = None,
+                      paid: bool = False) -> Optional[str]:
+        """Why this grant cannot pay for another call now, or None.
+
+        paid: the next model of a request this grant already paid for (ADR-087). Only
+        revocation and expiry stop it; its call and tokens were counted once.
+        """
         if grant is None:
             return "grant_missing"
         if grant.get("revoked_at"):
             return "grant_revoked"
         if datetime.fromisoformat(grant["expires_at"]) <= (now or _now()):
             return "grant_expired"
-        if int(grant.get("used_calls") or 0) >= int(grant.get("max_calls") or 0):
+        if not paid and int(grant.get("used_calls") or 0) >= int(grant.get("max_calls") or 0):
             return "calls_used_up"
         return None
 
@@ -271,7 +292,7 @@ class LibraryJobs:
                        "provider_call": {**job["provider_call"], "provider": grant["provider"], "model": grant["model"]}}
             phases = dict(job["phases"])
             call = dict(job["provider_call"])
-            if call["status"] != ANSWERED or job.get("reason") in ("provider_error", "provider_mismatch"):
+            if call["status"] != ANSWERED or job.get("reason") in ("provider_error", "provider_mismatch", CHAIN_USED_UP):
                 call.update(status=NOT_SENT, request_id=None)
                 phases["provider_call"] = {**phases["provider_call"], "status": PENDING, "error": None}
             phases["write_proposals"] = {**phases["write_proposals"], "status": PENDING, "error": None}
@@ -345,7 +366,7 @@ class LibraryJobs:
                 if problem:
                     return self._wait(job, problem)
                 router = self.reorg.router
-                provider, model = grant["provider"], grant["model"]
+                provider, models = grant["provider"], grant_models(grant)
                 eligible = router.eligible_providers(task_type=PURPOSE) if router is not None else []
                 if provider not in (eligible or []):
                     return self._wait(job, "provider_unavailable")
@@ -370,13 +391,31 @@ class LibraryJobs:
                                                 "at": _iso()})
                 job = self._phase(job, "provider_call", status=RUNNING,
                                   attempts=job["phases"]["provider_call"]["attempts"] + 1)
+            started = []
+
+            def before(_model: Optional[str]) -> Optional[str]:
+                # ADR-087: the grant is read again before every next model of the chain.
+                if not started:
+                    started.append(True)
+                    return None
+                return self.grant_problem(self.get_grant(job["grant_id"]), paid=True)
+
             try:
-                response = router.generate_request(request, task_type=PURPOSE, provider=provider, model=model,
-                                                   allow_fallback=False, only_providers=frozenset({provider}))
+                response, attempts, stop = walk(router, request, provider=provider, models=models,
+                                                task_type=PURPOSE, before=before)
             except Exception as exc:  # noqa: BLE001 — the request may or may not have reached the provider
                 return self._save(job, state=PARTIAL, provider_call={**job["provider_call"], "status": AMBIGUOUS},
                                   reason=f"request_outcome_unknown: {type(exc).__name__}; not resent")
-            call = {**job["provider_call"], "status": ANSWERED, "answered_at": _iso()}
+            if stop:
+                # Every model so far refused before answering: nothing was served.
+                return self._save(job, state=WAITING_APPROVAL, reason=stop,
+                                  provider_call={**job["provider_call"], "status": NOT_SENT, "attempts": attempts})
+            # The model that answered, or the last one tried (ADR-087).
+            call = {**job["provider_call"], "status": ANSWERED, "answered_at": _iso(), "attempts": attempts,
+                    "model": getattr(response, "model", None) or job["provider_call"].get("model")}
+            if used_up(response, attempts):
+                job = self._phase(job, "provider_call", status=FAILED, error=str(getattr(response, "error_code", "")))
+                return self._save(job, state=FAILED, provider_call=call, reason=CHAIN_USED_UP)
             if getattr(response, "status", "ok") != "ok":
                 job = self._phase(job, "provider_call", status=FAILED,
                                   error=str(getattr(response, "error_code", None) or getattr(response, "error", "")))

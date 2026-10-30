@@ -295,6 +295,7 @@
     "reorg": "整理圖書館",
     "reorgTitle": "Sai 的整理提議",
     "reorgDisclosure": "這次只用來整理圖書館。Sai 會把 {{count}} 份由 Sai 上架的來源，連同標題和開頭 300 字，送給 {{provider}}。不會改用其他服務。你自己放的來源不會送出，也不會被移動。原件不會改。這個同意只用在這一次。",
+    "reorgChain": "{{provider}}（這個服務模型鏈裡的任一模型：{{chain}}）",
     "reorgConsent": "我同意把上面寫的內容送給模型",
     "reorgStart": "送出並取得提議",
     "reorgRunning": "整理中…",
@@ -405,6 +406,7 @@
         "not_json": "模型的回覆不是提議格式，沒有寫入任何東西。",
         "write_failed": "提議沒有寫進去。",
         "cancelled": "你取消了這次整理。",
+        "model_chain_used_up": "這個服務模型鏈裡的每個模型都沒有額度或暫時不能用，所以沒有完成。Sai 沒有改用別的服務。稍後再按重試。",
         "other": "沒有完成。"
       },
       "cancel": "取消",

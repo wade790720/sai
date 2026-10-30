@@ -884,7 +884,9 @@ class Bench:
                 rounds.append({"preview_error": preview.get("error"), "catalogue": preview.get("count")})
                 break
             consent = {"purpose": preview["purpose"], "provider": preview["provider"], "scope": preview["scope"],
-                       **({"model": preview["model"]} if preview.get("model") else {})}
+                       # ADR-087: consent to the provider's chain, as the UI does; a lone model pins that model.
+                       **({"chain": preview["chain"]} if preview.get("chain") else
+                          {"model": preview["model"]} if preview.get("model") else {})}
             start = time.perf_counter()
             _, out = self.rt.call("POST", "/v1/library/reorganize", {"consent": consent})
             written = len(out.get("proposals") or [])

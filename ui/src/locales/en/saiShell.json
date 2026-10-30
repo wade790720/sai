@@ -295,6 +295,7 @@
     "reorg": "Organize the library",
     "reorgTitle": "Sai's organizing suggestions",
     "reorgDisclosure": "For organizing the library only. Sai sends {{count}} sources that Sai shelved, with their titles and first 300 characters, to {{provider}}. No other service is used. Sources you placed yourself are not sent and are not moved. Originals do not change. This consent covers this one request.",
+    "reorgChain": "{{provider}} (any model in its chain: {{chain}})",
     "reorgConsent": "I agree to send what is described above to the model",
     "reorgStart": "Send and get suggestions",
     "reorgRunning": "Organizing…",
@@ -405,6 +406,7 @@
         "not_json": "The model's answer was not in the suggestion format. Nothing was written.",
         "write_failed": "The suggestions were not written.",
         "cancelled": "You cancelled this run.",
+        "model_chain_used_up": "Every model in this service's chain was out of quota or unavailable, so the run did not finish. Sai did not switch to another service. Retry later.",
         "other": "Not finished."
       },
       "cancel": "Cancel",

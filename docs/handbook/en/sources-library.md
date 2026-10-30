@@ -59,7 +59,7 @@ The diagram describes the intended integrated experience, not a claim that every
 | Capability | Status |
 | --- | --- |
 | Intake, shelves, source pages, search, aliases, summaries | Built; the Owner has not yet accepted it on real data |
-| Sai proposes shelves, display names and codes, and you approve them | Built; every model call needs your consent first and goes only to the service you agreed to; real-model proposal quality is not yet accepted |
+| Sai proposes shelves, display names and codes, and you approve them | Built; every model call needs your consent first. You agree to one service and the models in its chain, which the consent screen lists. Nothing goes to another service; real-model proposal quality is not yet accepted |
 | Importing the same file again | Built; it counts as one source, never as a second independent witness |
 | Which sources count as independent | Built; one document is one independent source, and its versions and exact copies count as that one source; a folder never counts, so two different documents in one folder are two sources; a same-author translation should count as the original, but Sai cannot tell one yet |
 | Organizing as reliable long-running work | Built; the authorization expires, the work can be cancelled and retried, and it resumes after a restart; a request with an unknown outcome is never resent automatically; real-model timing and cost are not yet measured |
@@ -70,4 +70,4 @@ The diagram describes the intended integrated experience, not a claim that every
 | Cross-language library search | Not built |
 | Synthesis as long-running work, asynchronous import | Not built |
 
-Organization and Library Jobs use only the provider named in the consent or grant. If it cannot serve the request, the operation fails or waits for approval instead of sending material to another service. Strict provider pinning also applies in development mode; grant, expiry, call and token-budget checks still run before sending. This is verified with synthetic adapters and isolated data; real-model product acceptance remains separate.
+Organization, growth extraction, essence and Library Jobs use only the provider named in the consent or grant. When one model is out of quota, rate limited or unavailable, the request moves to the next model in that provider's chain and records the model that answered. When the whole chain cannot serve the request, the operation fails or waits for approval. It never sends material to another service and never falls back to the development mock. Strict provider pinning also applies in development mode; grant, expiry, call and token-budget checks still run before sending. This is verified with synthetic adapters and isolated data; real-model product acceptance remains separate.

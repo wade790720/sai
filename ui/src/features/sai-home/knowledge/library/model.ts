@@ -247,7 +247,7 @@ export function jobPhase(job: Pick<LibraryJob, 'phases'>): string {
 
 const JOB_REASONS = ['grant_revoked', 'grant_expired', 'calls_used_up', 'sources_changed', 'provider_unavailable',
   'egress_host_changed', 'token_budget', 'cost_budget', 'provider_error', 'provider_mismatch', 'not_json',
-  'write_failed', 'cancelled']
+  'write_failed', 'cancelled', 'model_chain_used_up']
 
 /** The job's reason as a translation key under library.job.reason. */
 export function jobReasonKey(job: Pick<LibraryJob, 'reason' | 'provider_call'>): string {

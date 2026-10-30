@@ -405,6 +405,8 @@ export interface ReorgPreview {
   /** The engine in use now: the one the next chat turn would use. */
   provider: string | null
   model?: string | null
+  /** ADR-087: the consent covers this provider, any model in this chain. */
+  chain?: string[]
   source_ids: string[]
   count: number
   head_chars: number
@@ -415,15 +417,21 @@ export async function runtimeLibraryReorgPreview(): Promise<ReorgPreview> {
   return fetchJson<ReorgPreview>('/v1/library/reorganize/preview')
 }
 
+/** ADR-087: the consent names the purpose, the provider, its model chain and the exact source set. */
+function libraryConsent(preview: ReorgPreview) {
+  const engine = preview.chain ? { chain: preview.chain } : { model: preview.model ?? null }
+  return { purpose: preview.purpose, provider: preview.provider, ...engine, scope: preview.scope }
+}
+
 /** The consent names the purpose, the provider and the exact source set the Owner saw. A 409 means it changed. */
 export async function runtimeLibraryReorganize(preview: ReorgPreview): Promise<{ ok: boolean; error?: string | null; proposals: LibraryProposal[] }> {
-  const consent = { purpose: preview.purpose, provider: preview.provider, model: preview.model ?? null, scope: preview.scope }
+  const consent = libraryConsent(preview)
   return fetchJson('/v1/library/reorganize', { method: 'POST', body: JSON.stringify({ consent }) })
 }
 
 /** LIBRARY-JOBS-001: an Owner grant for one organize job, from the preview the Owner saw. */
 export async function runtimeLibraryGrant(preview: ReorgPreview): Promise<{ id: string }> {
-  const consent = { purpose: preview.purpose, provider: preview.provider, model: preview.model ?? null, scope: preview.scope }
+  const consent = libraryConsent(preview)
   const body = await fetchJson<{ grant: { id: string } }>('/v1/library/grants', {
     method: 'POST', body: JSON.stringify({ consent, max_calls: 1, ttl_hours: 24 }),
   })
@@ -927,6 +935,9 @@ export type GrowthReceipt = {
   delta: GrowthDelta
   event_id: string | null
   created: { id: string; kind: string; title: string; status: string }[]
+  /** ADR-087: the model that answered. */
+  provider?: string | null
+  model?: string | null
 }
 
 export type GrowthHistoryItem = {
