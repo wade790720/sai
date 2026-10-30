@@ -1,6 +1,6 @@
 # LIB-IDEAL-003 執行者報告：長文件深層理解與結構化萃取
 
-分支：`worktree-agent-aa4e2a78c14b89d3a`（rebase 到 `origin/main` 的 `289c383`）。已提交，未推送。
+分支：`worktree-agent-aa4e2a78c14b89d3a`（rebase 到 `origin/main` 的 `0b039ea`）。已提交，未推送。
 
 ## 設計
 
@@ -368,6 +368,7 @@ LIB-IDEAL-001 的分支 `claude/lib-ideal-001-2b944d` 還沒有在 `origin/main`
 - 第九輪的 UI 檢查：vitest `Test Files  39 passed (39)`、`Tests  229 passed (229)`；`tsc` app 與 node（`--noEmit --incremental false`）都是 exit 0；`vite build` `✓ built in 2.34s`。
 - 第十輪：`tests/knowledge/test_understand_round10.py`（含 300 個以上的 Unicode 數值字元樣本）；本票 repo 測試加上驗證員 `adv/`、`v2/` 到 `v6/` 的測試：`706 passed`，只有 `v3` 全形冒號和 `v4` 五成員群組兩個依規則失敗；`v7/` 與 `v8/`：`42 passed`。
 - `python -m pytest -q`（第十輪最後的程式）：`3961 passed, 1 skipped in 1045.65s (0:17:25)`。
+- rebase 到 `origin/main` 的 `0b039ea` 之後（`LOG.jsonl` 的衝突依時間順序保留兩邊）：`python -m pytest -q` `3963 passed, 1 skipped in 1069.36s (0:17:49)`；vitest `Test Files  41 passed (41)`、`Tests  242 passed (242)`；`tsc` app 與 node exit 0；`vite build` `✓ built in 1.34s`；驗證員 `adv/`、`v2/`–`v6/` `160 passed`、2 個依規則失敗，`v7/` 與 `v8/` `42 passed`。
 - 第十輪的 UI 檢查：vitest `Test Files  39 passed (39)`、`Tests  229 passed (229)`；`tsc` app 與 node（`--noEmit --incremental false`）都是 exit 0；`vite build` `✓ built in 1.11s`。
 - 第六輪的 UI 檢查：vitest `Test Files  39 passed (39)`、`Tests  229 passed (229)`；`tsc -p tsconfig.app.json --noEmit --incremental false` 和 `tsc -p tsconfig.node.json --noEmit --incremental false` 都是 exit 0；`vite build` `✓ built in 1.17s`。
 - `ui/node_modules` 是協調者加的 junction，沒有刪、沒有改名，也沒有安裝東西進去。vite 和 vitest 透過 scratch 裡的 wrapper config 跑，cacheDir 和 outDir 都在 scratch：
