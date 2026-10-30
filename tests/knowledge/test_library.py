@@ -449,3 +449,78 @@ def test_inventory_after_an_interruption_stages_each_file_once(monkeypatch, tmp_
     assert sorted(p.name for p in staging.iterdir()) == sorted(run_ids)
     shelved = [row["source_id"] for row in _rows(library)]
     assert len(shelved) == len(set(shelved)) == 5
+
+
+def _interrupted(monkeypatch, tmp_path: Path, names: list[tuple[str, str]], kill_after: int):
+    """AUDIT-004: drop the files, then kill the inventory after kill_after files are staged."""
+    from sai.knowledge.ingestion import collection as collection_module
+
+    staging = tmp_path / "staging"
+    library = Library(WS, root=tmp_path / "knowledge", staging_root=staging)
+    service = CollectionService(root=tmp_path / "col", staging_root=staging)
+    service.library = library
+    collection_id = service.create(WS, "中斷")["id"]
+    for name, body in names:
+        service.add_file(collection_id, WS, f"drop/{name}.html", _feed(_html(name, body * 40)))
+    real = collection_module.run_ingestion
+    calls = []
+
+    def killed(request, **kwargs):
+        if len(calls) == kill_after:
+            raise KeyboardInterrupt
+        calls.append(request.run_id)
+        return real(request, **kwargs)
+
+    monkeypatch.setattr(collection_module, "run_ingestion", killed)
+    with pytest.raises(KeyboardInterrupt):
+        service.inventory(collection_id, WS)
+    monkeypatch.setattr(collection_module, "run_ingestion", real)
+    return staging, library, service, collection_id
+
+
+def _staged_text(staging: Path, item: dict) -> str:
+    return (staging / item["run_id"] / "normalized.txt").read_text(encoding="utf-8")
+
+
+def test_inventory_does_not_reuse_another_files_staged_folder(monkeypatch, tmp_path: Path):
+    """AUDIT-004: a file added after a kill shifts the run_ids; no item takes another file's text."""
+    staging, _library, service, collection_id = _interrupted(
+        monkeypatch, tmp_path, [("b", "乙"), ("c", "丙"), ("d", "丁")], kill_after=2)
+    assert service.get(collection_id, WS)["status"] == "OPEN"
+    service.add_file(collection_id, WS, "drop/a.html", _feed(_html("a", "甲" * 40)))
+    view = service.inventory(collection_id, WS)
+    texts = {item["path"]: _staged_text(staging, item) for item in view["items"]}
+    assert ["甲" in texts["a.html"], "乙" in texts["b.html"], "丙" in texts["c.html"], "丁" in texts["d.html"]] \
+        == [True] * 4
+
+
+def test_inventory_saves_the_state_after_each_staged_file(monkeypatch, tmp_path: Path):
+    """AUDIT-004: a kill loses at most the file in progress."""
+    _staging, _library, service, collection_id = _interrupted(
+        monkeypatch, tmp_path, [(f"n{i}", f"內容{i}") for i in range(4)], kill_after=2)
+    saved = service.get(collection_id, WS)
+    assert saved["status"] == "OPEN"
+    assert [(item["path"], item["status"]) for item in saved["items"]] == [("n0.html", "STAGED"), ("n1.html", "STAGED")]
+
+
+def test_inventory_stages_again_when_the_staged_text_is_missing(monkeypatch, tmp_path: Path):
+    """AUDIT-004: a STAGED manifest without normalized.txt is not reusable."""
+    staging, _library, service, collection_id = _interrupted(
+        monkeypatch, tmp_path, [(f"n{i}", f"內容{i}") for i in range(3)], kill_after=2)
+    (staging / f"{collection_id}-0000" / "normalized.txt").unlink()
+    view = service.inventory(collection_id, WS)
+    assert [item["status"] for item in view["items"]] == ["STAGED"] * 3
+    assert "內容0" in _staged_text(staging, view["items"][0])
+
+
+def test_inventory_reuses_staged_folders_after_the_staging_root_moves(monkeypatch, tmp_path: Path):
+    """AUDIT-004: a reused folder is read where it is now, not at the path its manifest recorded."""
+    staging, library, _service, collection_id = _interrupted(
+        monkeypatch, tmp_path, [(f"n{i}", f"內容{i}") for i in range(3)], kill_after=2)
+    moved = tmp_path / "moved"
+    staging.rename(moved)
+    service = CollectionService(root=tmp_path / "col", staging_root=moved)
+    service.library = library
+    view = service.inventory(collection_id, WS)
+    assert [item["status"] for item in view["items"]] == ["STAGED"] * 3
+    assert all(f"內容{i}" in _staged_text(moved, item) for i, item in enumerate(view["items"]))

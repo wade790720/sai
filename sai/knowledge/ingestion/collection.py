@@ -431,6 +431,10 @@ class CollectionService:
                     item.update(self._stage(collection_id, n, path, folder, entry["sha"], scope,
                                             pages.get(path), files, root=root, prior=prior))
                 items.append(item)
+                if item.get("status") == STAGED:
+                    # AUDIT-004: a kill loses at most the file in progress. The status stays OPEN.
+                    state["items"] = items
+                    self._save(state)
 
             state.update(status=INVENTORIED, items=items, summary=_summary(items), inventoried_at=_now())
             self._save(state)
@@ -452,6 +456,8 @@ class CollectionService:
                 continue
             if not isinstance(state, dict) or state.get("workspace_id") != workspace_id or state.get("id") == collection_id:
                 continue
+            if state.get("status") == OPEN:
+                continue  # AUDIT-004: an interrupted inventory's saved items may still be restaged
             files = state.get("files") or {}
             for item in state.get("items") or []:
                 if not isinstance(item, dict) or item.get("status") != STAGED or not item.get("run_id"):
@@ -538,8 +544,13 @@ class CollectionService:
             done = json.loads((art / "manifest.json").read_text(encoding="utf-8"))
         except (OSError, ValueError):
             done = None
-        if isinstance(done, dict) and done.get("status") == IngestionRunStatus.STAGED.value:
+        source = done.get("source") if isinstance(done, dict) else None
+        # A file added after the kill shifts n, so the folder must belong to this very file.
+        if (isinstance(source, dict) and done.get("status") == IngestionRunStatus.STAGED.value
+                and source.get("original_path") == str(Path(request.source_path).resolve())
+                and source.get("uri") == request.uri and (art / "normalized.txt").is_file()):
             run = IngestionRun.model_validate({k: v for k, v in done.items() if k in IngestionRun.model_fields})
+            run.artifact_dir = str(art)  # the staging root may have moved since
         else:
             if art.exists():
                 if art.resolve().parent != self.staging_root.resolve():
