@@ -24,8 +24,8 @@
       "note": "SaiIdentity load from config — currently single global identity (implicit Workspace)"
     },
     "perception": {
-      "status": "partial",
-      "note": "Windows window/process/screen exist; continuous sensing not UI-bound"
+      "status": "legacy",
+      "note": "退役（Owner 2026-10-30）：v0.1 的桌面感知，不做 Companion 入口。Windows window/process/screen 程式仍在，runtime 不用。"
     },
     "world-state": {
       "status": "verified",
