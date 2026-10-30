@@ -579,7 +579,7 @@ class SaiCore:
             else:
                 read_sources = self._read_now(run, request)
                 file_reads = self._read_attachments(run, request)
-            assembled = self.assembler.assemble(request, self.session, read_sources=read_sources,
+            assembled = self.assembler.assemble(request, owning_session, read_sources=read_sources,
                                                 file_reads=file_reads)
             run.read_sources = list(assembled.read_sources)
             run.attachment_reads = list(assembled.attachment_reads)

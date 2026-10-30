@@ -14,6 +14,7 @@ import json
 import os
 import re
 import sys
+import threading
 import time
 from pathlib import Path
 from collections import Counter
@@ -50,6 +51,7 @@ from sai.runtime.schema import SaiRequest, SelectedContext
 from sai.runtime.stream import get_default_publisher
 
 _CORE: Optional[SaiCore] = None
+_CORE_LOCK = threading.Lock()
 _HEADER_BLOCK_DEFECTS = (email.errors.MissingHeaderBodySeparatorDefect, email.errors.FirstHeaderLineIsContinuationDefect)
 _RAW_FIELD_NAME = re.compile(rb"[!#$%&'*+\-.^_`|~0-9A-Za-z]+")
 _BARE_CR = re.compile(rb"\r(?!\n)")
@@ -180,7 +182,7 @@ def _build_core(prefer_mock: bool) -> SaiCore:
     return SaiCore(
         router=router,
         prefer_mock=prefer_mock,
-        development_mode=True,
+        development_mode=False,
         events=pub,
         persist_events=True,
         persist_memory=True,
@@ -224,23 +226,25 @@ _MODEL_ONLY_PROVENANCE = frozenset({PersonalContextProvenance.EXPLICIT_USER_STAT
 
 def get_core() -> SaiCore:
     global _CORE
-    if _CORE is None:
-        # Prefer real providers; mock only as fallback when development_mode=True
-        prefer_mock = os.environ.get("SAI_PREFER_MOCK", "0").strip().lower() in {
-            "1",
-            "true",
-            "yes",
-        }
-        _CORE = _build_core(prefer_mock)
-        # WORLD-001E.2: the live server is the ONLY caller that ever starts
-        # a CognitionWorker — a SaiCore built anywhere else (tests, CLI)
-        # never does, by design (see CognitionWorker's own docstring). This
-        # also runs the worker's crash-recovery pass (stale RUNNING -> PENDING)
-        # synchronously, before this function returns, so any job orphaned
-        # by a previous process is already visible as PENDING by the time
-        # the first request after a restart is served.
-        _CORE.cognition_worker.start()
-    return _CORE
+    with _CORE_LOCK:
+        if _CORE is None:
+            # Prefer real providers. The live core does not fall back to mock;
+            # that rescue stays on the CLI (development_mode=True there).
+            prefer_mock = os.environ.get("SAI_PREFER_MOCK", "0").strip().lower() in {
+                "1",
+                "true",
+                "yes",
+            }
+            _CORE = _build_core(prefer_mock)
+            # WORLD-001E.2: the live server is the ONLY caller that ever starts
+            # a CognitionWorker — a SaiCore built anywhere else (tests, CLI)
+            # never does, by design (see CognitionWorker's own docstring). This
+            # also runs the worker's crash-recovery pass (stale RUNNING -> PENDING)
+            # synchronously, before this function returns, so any job orphaned
+            # by a previous process is already visible as PENDING by the time
+            # the first request after a restart is served.
+            _CORE.cognition_worker.start()
+        return _CORE
 
 
 def _store_state(stats: dict[str, Any], *, count_key: str) -> dict[str, Any]:
