@@ -1,6 +1,6 @@
 """LIB-GRANT-CHAIN-001 (ADR-087): one library request walks one provider's model chain.
 
-A library call (reorganize, growth, essence) names a provider, never another one.
+A library call (reorganize, Library jobs, essence) names a provider, never another one.
 It tries the models of that provider in order and moves to the next model only when
 the provider refused this model before answering: quota used up, rate limited, the
 model unavailable, or the route cooling down (no call was made). Any other error ends
@@ -115,22 +115,22 @@ def used_up(response: Any, attempts: list[dict[str, Any]]) -> bool:
     return response is not None and len(attempts) > 1 and not attempts[-1]["ok"] and switches(response)
 
 
-def library_call(router: Any, request: Any, *, task_type: str, model: Optional[str] = None) -> Any:
+def library_call(router: Any, request: Any, *, task_type: str) -> Any:
     """Essence: the answering provider's chain, never another provider, never a fallback to mock.
 
     The response's metadata carries "chain_attempts" (each model tried) and, when every
     model refused, "chain_used_up". A router without active_answer_route (a test double)
-    is called as before ADR-087. An explicit model is that one model only.
+    is called as before ADR-087.
     """
     if not hasattr(router, "active_answer_route"):
-        return router.generate_request(request, task_type=task_type, model=model)
+        return router.generate_request(request, task_type=task_type)
     from sai.models.schema import ModelResponse
 
     provider, _model = answer_route(router, task_type=task_type, capability=request.capability)
     if provider is None:
         return ModelResponse(text="", provider=None, model=None, status="error", error="no engine can answer now",
                              error_code=ProviderErrorCode.NOT_CONFIGURED.value, metadata={"chain_attempts": []})
-    models = [model] if model else provider_chain(router, provider, request.capability)
+    models = provider_chain(router, provider, request.capability)
     response, attempts, _stop = walk(router, request, provider=provider, models=models, task_type=task_type)
     meta = dict(getattr(response, "metadata", None) or {})
     meta["chain_attempts"] = attempts

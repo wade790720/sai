@@ -449,7 +449,7 @@ Qwen 檢查（鏈上第一個模型）：None。Groq：off for this run (deferre
 
 ## 六、LIB-GRANT-CHAIN-001 之後的分類與衝突（2026-10-30）
 
-LIB-GRANT-CHAIN-001（ADR-087，proposed）讓整理、成長與精華沿著同一個服務的模型鏈換模型。這一段只重量分類與衝突兩個階段（`--phases classify,conflicts --answer-providers qwen`）。匯入與啟用一定會跑。
+LIB-GRANT-CHAIN-001（ADR-087，proposed）讓整理、Library Jobs 與精華沿著同一個服務的模型鏈換模型；成長照一般路由。下面的數字是第一輪程式碼量到的，那時成長也走模型鏈。這一段只重量分類與衝突兩個階段（`--phases classify,conflicts --answer-providers qwen`）。匯入與啟用一定會跑。
 
 - 程式碼：分支 `fix/lib-grant-chain-001`，rebase 前的基底是 origin/main `7efdc05`（Qwen GENERAL 鏈 14 個模型）。腳本的同意改送 `chain`，和 UI 一樣。
 - 隔離方式和第二段相同：新的暫存 SAI_ROOT、SAI_REQUIRE_ISOLATED_ROOT=1、隨機 port。金鑰只從 `.env.local` 讀進子程序的環境變數。
