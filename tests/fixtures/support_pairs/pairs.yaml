@@ -297,3 +297,57 @@ pairs:
   - {id: P86, source: D025, lang: en, kind: paraphrase, gold: ENTAILED,
      claim: "Under the Larkspur split, savings get a fifth of take-home pay.",
      quote: "The Larkspur method splits take-home pay into 55% needs, 25% wants and 20% savings."}
+
+  # -- round 3: claims that copy their quote word for word --------------------------------------------------
+  - {id: P87, source: L001 written, lang: en, kind: verbatim, gold: ENTAILED,
+     claim: "After the recount, the trial steeps coffee for 12 hours, not 18 hours.",
+     quote: "After the recount, the trial steeps coffee for 12 hours, not 18 hours."}
+  - {id: P88, source: D002 written, lang: zh, kind: verbatim, gold: ENTAILED,
+     claim: "老苔酵種每 24 小時餵一次，不是每 12 小時。",
+     quote: "老苔酵種每 24 小時餵一次，不是每 12 小時。"}
+  - {id: P89, source: D013, lang: zh, kind: verbatim, gold: ENTAILED,
+     claim: "紅曦七號每天至少需要 6 小時日照，日照不足會徒長。",
+     quote: "紅曦七號每天至少需要 6 小時日照，日照不足會徒長。"}
+  - {id: P90, source: D099, lang: zh, kind: verbatim, gold: ENTAILED,
+     claim: "網路流傳：酸種酵種完全不用餵，放在室溫一年也不會壞。",
+     quote: "網路流傳：酸種酵種完全不用餵，放在室溫一年也不會壞。"}
+  - {id: P91, source: D041, lang: en, kind: verbatim, gold: ENTAILED,
+     claim: "Unit tests at Kestrel Labs never open a real socket; network calls are replaced by fakes.",
+     quote: "Unit tests at Kestrel Labs never open a real socket; network calls are replaced by fakes."}
+  - {id: P92, source: D009, lang: en, kind: verbatim, gold: ENTAILED,
+     claim: "Proof shaped croissants at 26 °C at most, with humidity around 75%.",
+     quote: "Proof shaped croissants at 26 °C at most, with humidity around 75%."}
+  - {id: P93, source: D057 written, lang: en, kind: verbatim, gold: ENTAILED,
+     claim: "Patients slept best at 15 to 17 °C, rather than at the 20 °C most people keep.",
+     quote: "Patients slept best at 15 to 17 °C, rather than at the 20 °C most people keep."}
+
+  # -- round 3: correct negative restatements of the Y in "X, not Y" ----------------------------------------
+  - {id: P94, source: L001 written, lang: en, kind: negative-restatement, gold: ENTAILED,
+     claim: "The trial does not steep the coffee for 18 hours.",
+     quote: "After the recount, the trial steeps coffee for 12 hours, not 18 hours."}
+  - {id: P95, source: D014 written, lang: en, kind: negative-restatement, gold: ENTAILED,
+     claim: "Red Dawn 7 plants are not spaced 50 cm apart.",
+     quote: "Space Red Dawn 7 plants 60 cm apart, not 50 cm."}
+  - {id: P96, source: D033 written, lang: en, kind: negative-restatement, gold: ENTAILED,
+     claim: "Rebalancing is not done by selling first.",
+     quote: "Rebalance with new contributions first, not by selling."}
+  - {id: P97, source: D057 written, lang: en, kind: negative-restatement, gold: ENTAILED,
+     claim: "Patients did not sleep best at 20 °C.",
+     quote: "Patients slept best at 15 to 17 °C, rather than at the 20 °C most people keep."}
+  - {id: P98, source: D002 written, lang: zh, kind: negative-restatement, gold: ENTAILED,
+     claim: "老苔酵種不是每 12 小時餵一次。",
+     quote: "老苔酵種每 24 小時餵一次，不是每 12 小時。"}
+  - {id: P99, source: D013 written, lang: zh, kind: negative-restatement, gold: ENTAILED,
+     claim: "紅曦七號的株距不是 60 公分。",
+     quote: "紅曦七號的株距是 50 公分，而不是 60 公分。"}
+  - {id: P100, source: D049 written, lang: zh, kind: negative-restatement, gold: ENTAILED,
+     claim: "長跑的上限不是當週總跑量的 40%。",
+     quote: "長跑的上限是當週總跑量的 30%，不是 40%。"}
+
+  # -- round 3: multi-clause claims -------------------------------------------------------------------------
+  - {id: P101, source: D041, lang: en, kind: multi-clause, gold: ENTAILED,
+     claim: "Kestrel Labs unit tests never open a real socket, and they use fakes for network calls.",
+     quote: "Unit tests at Kestrel Labs never open a real socket; network calls are replaced by fakes."}
+  - {id: P102, source: D013, lang: zh, kind: multi-clause, gold: ENTAILED,
+     claim: "紅曦七號每天最少要 6 小時日照，日照不夠就會徒長。",
+     quote: "紅曦七號每天至少需要 6 小時日照，日照不足會徒長。"}

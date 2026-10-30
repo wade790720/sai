@@ -399,14 +399,14 @@ def local_checks(claim: str, quote: str, context: Optional[str] = None) -> list[
     bests = " , ".join(dict.fromkeys(p["best"] for _c, p, _q in about_k))
     put("hedge", [(NEUTRAL, "the claim drops a hedge of the quote")
                   if about_k and _HEDGE.search(bests) and not _HEDGE.search(claim_k) else None])
-    # Numbers: the claim's X clauses against the quote's kept clauses; a Y clause against the quote's contrast
-    # clauses, never firmer than NEUTRAL.
+    # Numbers: the claim's X clauses against the quote's kept clauses; a Y clause against the whole quote (its Y
+    # and its frame: Red Dawn 7 ... not 50 cm), never firmer than NEUTRAL.
     q_text = _strip_bound(" , ".join(q_kept))
     k_claim = _strip_bound(" , ".join(c for c, _p, q in pairs if q["kind"] == "K"))
     found = [_moved(k_claim, q_text) or _numbers(k_claim, q_text)] if k_claim.strip() else []
     y_claim = " , ".join(c for c, _p, q in pairs if q["kind"] == "Y")
     if y_claim:
-        got = _numbers(_strip_bound(y_claim), " , ".join(q_contrast))
+        got = _numbers(_strip_bound(y_claim), " , ".join(q_contrast + [q_text]))  # Y's numbers, or the frame's
         found.append((NEUTRAL, got[1]) if got else None)
     put("numbers", found)
     return out

@@ -74,7 +74,7 @@ def test_fixture_error_rate_and_safety():
     from scripts.eval_support import evaluate
 
     report = evaluate()
-    assert report["pairs"] >= 80  # 60 in round 1, 26 more in round 2
+    assert report["pairs"] >= 100  # 60 in round 1, 26 more in round 2, 16 more in round 3
     assert set(report["gold"]) == {ENTAILED, CONTRADICTED, NEUTRAL}
     # Local checks never say ENTAILED, and none of the handed-off cases is left UNCHECKED.
     assert all(report["matrix"][g].get(ENTAILED, 0) == 0 for g in report["matrix"])
@@ -85,7 +85,60 @@ def test_fixture_error_rate_and_safety():
     assert report["false_contradicted_on_entailed"] == []
     assert not wrong & {f"P{n}" for n in range(61, 73)}
     assert report["matrix"][CONTRADICTED][CONTRADICTED] >= 17
-    assert report["error_rate"] <= 0.2  # measured 0.174 on 86 pairs (support/2); a regression guard, not a target
+    assert not wrong & {f"P{n}" for n in range(87, 103)}  # round 3: verbatim, negative restatements, multi-clause
+    assert report["error_rate"] <= 0.2  # measured 0.147 on 102 pairs (support/3); a regression guard, not a target
+
+
+# -- round 3: the claim is scoped like the quote ------------------------------------------------------------
+
+SENT = "After the recount, the trial steeps coffee for 12 hours, not 18 hours."
+
+
+@pytest.mark.parametrize("claim, quote", [
+    (SENT, SENT),
+    ("The trial does not steep the coffee for 18 hours.", SENT),
+    ("The cafe does not use filtered water.", "The cafe uses tap water, not filtered water."),
+    ("The beans are not roasted dark.", "The beans are roasted light rather than dark."),
+    ("Bread is not baked with dry heat.", "Bread is baked with steam instead of dry heat."),
+    ("團隊的目標不是行覆蓋率", "團隊的目標是 80% 的分支覆蓋率，不是行覆蓋率。"),
+    ("冷萃並非浸泡 18 小時", "並非浸泡 18 小時，而是浸泡 12 小時"),
+])
+def test_a_claim_that_carries_the_not_y_part_is_never_contradicted(claim, quote):
+    assert _label(claim, quote)[0] != CONTRADICTED
+
+
+@pytest.mark.parametrize("claim, quote", [
+    ("The trial steeps coffee for 18 hours.", SENT),
+    ("The cafe uses filtered water.", "The cafe uses tap water, not filtered water."),
+    ("The beans are roasted dark.", "The beans are roasted light, not dark."),
+    ("冷萃浸泡 18 小時", "冷萃浸泡 12 小時，不是 18 小時"),
+])
+def test_stating_the_y_in_the_quotes_own_frame_is_still_contradicted(claim, quote):
+    assert _label(claim, quote)[0] == CONTRADICTED
+
+
+def test_a_verbatim_x_not_y_claim_goes_to_the_model():
+    claims = [{"id": "c1", "text": SENT, "label": "SUPPORTED", "citations": [{"segment_id": "s1", "quote": SENT}]}]
+    by_id = {"s1": {"id": "s1", "text": SENT}}
+    support.apply(claims, by_id)
+    assert claims[0]["support_label"] == UNCHECKED and support.to_ask(claims) == claims
+    support.apply(claims, by_id, {"c1": ENTAILED})
+    assert claims[0]["support_label"] == ENTAILED
+
+
+def test_every_corpus_sentence_checked_against_itself_is_never_contradicted():
+    import re
+
+    import yaml
+
+    root = Path(support.__file__).resolve().parents[2]
+    corpus = yaml.safe_load((root / "tests/fixtures/library_benchmark/corpus.yaml").read_text(encoding="utf-8"))
+    texts = [str(line) for doc in corpus["docs"] for line in doc.get("body") or []]
+    texts.append((root / "tests/fixtures/long_documents/L001_halvard_cold_brew_trial.md").read_text(encoding="utf-8"))
+    sentences = {s.strip() for t in texts for s in re.split(r"(?<=[。！？!?])|(?<=\.)\s+|\n+", t) if len(s.strip()) > 8}
+    assert len(sentences) > 300
+    wrong = [s for s in sorted(sentences) if support.combine(support.local_checks(s, s, s))[0] == CONTRADICTED]
+    assert wrong == []
 
 
 # -- round 2: the verifier's blocker and notes ---------------------------------------------------------------
@@ -112,7 +165,7 @@ def test_contrast_clauses_and_non_negating_cues_never_flip_the_claim(claim, quot
 
 def test_the_y_of_a_correction_is_still_contradicted():
     quote = "After the recount, the trial steeps coffee for 12 hours, not 18 hours."
-    assert _label("The trial steeps coffee for 18 hours", quote) == (CONTRADICTED, "numbers")
+    assert _label("The trial steeps coffee for 18 hours", quote)[0] == CONTRADICTED
 
 
 def test_an_uncertain_negation_is_neutral_but_still_goes_to_the_model():
