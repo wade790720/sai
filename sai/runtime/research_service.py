@@ -368,6 +368,18 @@ class ResearchService:
         candidates = []
         for query, origin in coord.planned_queries:
             out, why = search_mod.check_query(query, origin, denied_terms=denied, question=request.input or "")
+            if out is None and why == "FORGED_ORIGIN" and origin == "USER_ORIGIN":
+                # The planner claimed the person's own words. The lexical check
+                # still says otherwise (check_query is unchanged). Treat it as
+                # RESEARCH_DERIVED so it must pass the same grounding check;
+                # every other refusal stays a refusal (RESEARCH-ORIGIN-FALLBACK-001).
+                downgraded, why2 = search_mod.check_query(
+                    query, "RESEARCH_DERIVED", denied_terms=denied, question=request.input or "")
+                if downgraded is not None:
+                    session.note_origin_downgrade(origin)
+                    candidates.append((downgraded, "RESEARCH_DERIVED"))
+                    continue
+                why = why2 or why
             if out is None:
                 session.refuse(origin, f"GATEWAY_{why}")
                 self._research_emit(run, RuntimeEventType.RESEARCH_SEARCH_REFUSED, research_run_id=rid,
