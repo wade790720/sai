@@ -25,6 +25,9 @@ def httpd():
     finally:
         server.shutdown()
         server.server_close()
+        # GET/POST through the live handler starts the process-wide worker.
+        # Stop it here so later tests still see a single cognition-worker thread.
+        srv.reset_core()
 
 
 def _exchange(conn: HTTPConnection, method: str, path: str, body: bytes | None = None) -> tuple[int, bytes]:
