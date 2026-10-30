@@ -264,6 +264,7 @@ class CognitionJobStore:
         user_text: str,
         assistant_text: str,
         knowledge_basis: Optional[list[dict[str, Any]]] = None,
+        provider: Optional[str] = None,
     ) -> CognitionJob:
         """Idempotent: a second enqueue() for the SAME run_id returns the
         existing job untouched rather than creating a duplicate. The check and
@@ -281,6 +282,7 @@ class CognitionJobStore:
                 user_text=user_text,
                 assistant_text=assistant_text,
                 knowledge_basis=list(knowledge_basis or []),
+                provider=provider,
             )
             return self._append_and_index(job)
 

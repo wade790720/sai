@@ -1733,7 +1733,8 @@ class SaiCore:
                     # needs to enqueue a missing job with the same inputs (never served).
                     **({"client_turn_id": key["client_turn_id"], "turn_id": key["turn_id"]} if key else {}),
                     "post_turn": "async" if async_post else ("skipped_research" if research_turn else "inline"),
-                    **({"post_turn_basis": list(response.metadata.get("knowledge_basis") or [])}
+                    **({"post_turn_basis": list(response.metadata.get("knowledge_basis") or []),
+                        "post_turn_provider": response.provider}
                        if key and async_post else {}),
                 },
             )
@@ -1764,6 +1765,7 @@ class SaiCore:
                         user_text=request.input,
                         assistant_text=response.text,
                         knowledge_basis=response.metadata.get("knowledge_basis") or [],
+                        provider=response.provider,  # GROWTH-PROVIDER-BIND-001: the one that answered
                     )
                     response.metadata["cognition"] = {"job_id": job.id, "status": job.status}
                 except PersistenceError:
@@ -1776,6 +1778,7 @@ class SaiCore:
                     user_text=request.input,
                     assistant_text=response.text,
                     knowledge_basis=response.metadata.get("knowledge_basis") or [],
+                    provider=response.provider,  # GROWTH-PROVIDER-BIND-001: the one that answered
                 )
                 response.metadata.update(cognition)
 
@@ -1810,6 +1813,7 @@ class SaiCore:
                         user_text=user.content,
                         assistant_text=assistant.content,
                         knowledge_basis=list(md.get("post_turn_basis") or []),
+                        provider=md.get("post_turn_provider"),
                     )
                 except PersistenceError:
                     enqueue_failed = True
@@ -1883,6 +1887,7 @@ class SaiCore:
         user_text: str,
         assistant_text: str,
         knowledge_basis: Optional[list[dict[str, Any]]] = None,
+        provider: Optional[str] = None,
     ) -> dict[str, Any]:
         """Knowledge Growth -> Personal World routing -> Domain formation +
         placement, in that order — an existing semantic dependency, not an
@@ -1911,6 +1916,7 @@ class SaiCore:
             user_text=user_text,
             assistant_text=assistant_text,
             knowledge_basis=knowledge_basis or [],
+            provider=provider,
         )
         result["growth"] = outcome.to_dict()
         receipt = outcome.receipt()

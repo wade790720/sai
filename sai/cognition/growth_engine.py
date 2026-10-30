@@ -297,11 +297,17 @@ class KnowledgeGrowthEngine:
         router: Any = None,
         model: Optional[str] = None,
         max_output_tokens: int = EXTRACTION_MAX_OUTPUT_TOKENS,
+        provider: Optional[str] = None,
+        models: Optional[list[str]] = None,
     ) -> None:
         self.plane = plane
         self.router = router
         self.model = model
         self.max_output_tokens = max_output_tokens
+        # GROWTH-PROVIDER-BIND-001: the provider this pass is bound to (the one that
+        # answered the turn, or a library grant's). None: the normal extraction routing.
+        self.provider = provider
+        self.models = models
 
     # -- the pass -----------------------------------------------------------
 
@@ -336,6 +342,7 @@ class KnowledgeGrowthEngine:
         except Exception as exc:  # noqa: BLE001 — growth must never break the caller
             outcome.ok = False
             outcome.error = f"{type(exc).__name__}: {exc}"
+            outcome.provider = outcome.provider or self.provider
         finally:
             outcome.latency_ms = (
                 datetime.now(timezone.utc) - started
@@ -363,9 +370,20 @@ class KnowledgeGrowthEngine:
             temperature=EXTRACTION_TEMPERATURE,
             max_tokens=self.max_output_tokens,
         )
-        return self.router.generate_request(
-            request, task_type="knowledge_extraction", model=self.model
-        )
+        if not self.provider:
+            return self.router.generate_request(
+                request, task_type="knowledge_extraction", model=self.model
+            )
+        # GROWTH-PROVIDER-BIND-001: only the bound provider's chain; never another provider or mock.
+        from sai.models.provider_chain import CHAIN_USED_UP, provider_chain, used_up, walk
+
+        models = self.models or provider_chain(self.router, self.provider, request.capability)
+        response, attempts, _stop = walk(self.router, request, provider=self.provider, models=models,
+                                         task_type="knowledge_extraction")
+        if getattr(response, "status", "ok") != "ok" or getattr(response, "error", None):
+            reason = CHAIN_USED_UP if used_up(response, attempts) else getattr(response, "error_code", None) or "no_model"
+            raise GrowthError(f"{reason} at {self.provider}: {getattr(response, 'error', '') or ''}".strip())
+        return response
 
     # -- application --------------------------------------------------------
 

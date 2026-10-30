@@ -187,6 +187,7 @@ class CognitionWorker:
                 user_text=job.user_text,
                 assistant_text=job.assistant_text,
                 knowledge_basis=job.knowledge_basis,
+                provider=job.provider,  # GROWTH-PROVIDER-BIND-001: the provider that answered the turn
             )
             if not outcome.ok:
                 raise RuntimeError(f"growth phase failed: {outcome.error}")

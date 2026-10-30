@@ -52,6 +52,7 @@ from sai.cognition.projection import (
 )
 from sai.cognition.universe import PersonalUniverse, UniverseRef
 from sai.knowledge.independence import KeyResolver
+from sai.knowledge.library_jobs import grant_models
 from sai.knowledge.models import Concept
 from sai.knowledge.workspace_store import WorkspaceKnowledgeStore
 from sai.runtime.domain_formation import DomainFormationService
@@ -154,8 +155,13 @@ class GrowthService:
 
     # -- passes -------------------------------------------------------------
 
-    def run(self, growth_input: GrowthInput) -> GrowthOutcome:
-        """The only way a growth pass happens. Never raises."""
+    def run(self, growth_input: GrowthInput, *, provider: Optional[str] = None,
+            models: Optional[list[str]] = None) -> GrowthOutcome:
+        """The only way a growth pass happens. Never raises.
+
+        GROWTH-PROVIDER-BIND-001: `provider` binds the pass to that provider's model
+        chain (`models`, else its own chain). None keeps the normal extraction routing.
+        """
         if not self.enabled:
             return GrowthOutcome(ran=False, no_change_reason="growth is switched off")
         if self.router is None:
@@ -168,7 +174,8 @@ class GrowthService:
                 knowledge=self.knowledge,
                 run_id=growth_input.run_id,
             )
-            engine = KnowledgeGrowthEngine(plane, router=self.router, model=self.model)
+            engine = KnowledgeGrowthEngine(plane, router=self.router, model=self.model,
+                                           provider=provider, models=models)
             return engine.grow(growth_input, existing=self.existing_context(growth_input.text))
         except Exception as exc:  # noqa: BLE001 — the caller's flow must survive
             return GrowthOutcome(ok=False, ran=False, error=f"{type(exc).__name__}: {exc}")
@@ -181,8 +188,12 @@ class GrowthService:
         user_text: str,
         assistant_text: str,
         knowledge_basis: Optional[list[dict[str, Any]]] = None,
+        provider: Optional[str] = None,
     ) -> GrowthOutcome:
         """A completed turn.
+
+        GROWTH-PROVIDER-BIND-001 (Owner 2026-10-30): `provider` is the provider that
+        answered the turn. Growth walks only its chain and never moves to another one.
 
         Both halves are given to the extractor because a durable idea is
         usually in the exchange rather than in either message: the person
@@ -230,7 +241,8 @@ class GrowthService:
                         "knowledge_basis": basis,
                         "source_material": [m.to_dict() for m in self.source_material(basis)],
                     },
-                )
+                ),
+                provider=provider,
             )
 
     def source_material(self, basis: list[dict[str, Any]]) -> list[SourceMaterial]:
@@ -290,8 +302,12 @@ class GrowthService:
         title: Optional[str] = None,
         authority: Optional[str] = None,
         source_origin: Optional[str] = None,
+        grant: Optional[dict[str, Any]] = None,
     ) -> GrowthOutcome:
         """A source a human explicitly activated.
+
+        GROWTH-PROVIDER-BIND-001 (ADR-087): with a library grant, growth binds to the
+        grant's provider and the chain it lists. Without one, the normal extraction routing.
 
         `source_ref` is provider:external_id — the independence boundary. Two
         transcript variants of one video share it, so nothing downstream can
@@ -339,7 +355,9 @@ class GrowthService:
                     source_authority=authority,
                     source_origin=source_origin,
                     title=title,
-                )
+                ),
+                provider=(grant or {}).get("provider"),
+                models=grant_models(grant) if grant else None,
             )
             # WORLD-001B: deterministic, zero-extra-model-call domain signals
             # from the CONCEPT candidates this pass just created — never a
