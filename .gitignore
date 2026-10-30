@@ -108,3 +108,8 @@ docs/reports/*/**
 
 # Git Bash crash dumps (bash.exe.stackdump).
 *.stackdump
+
+# local tool output (graphify repo graphs, archify diagrams)
+graphify-out/
+sai/graphify-out/
+.archify/
