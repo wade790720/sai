@@ -1752,6 +1752,7 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
             self_items = core.personal_context.list_active(workspace_id=core.workspace_id)
             signals = core.world.domain_signals.list_recent(workspace_id=core.workspace_id)
             domains = core.domain_candidates.list_active(workspace_id=core.workspace_id)
+            resolver = core.key_resolver()  # one per request
             self._json(
                 200,
                 {
@@ -1759,7 +1760,7 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
                     "enabled": core.world.enabled,
                     "self_items": [i.to_safe_dict() for i in self_items],
                     "domain_signals": [s.to_safe_dict() for s in signals],
-                    "domain_candidates": [d.to_safe_dict(core.key_resolver()) for d in domains],
+                    "domain_candidates": [d.to_safe_dict(resolver) for d in domains],
                 },
             )
             return
@@ -1781,9 +1782,10 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
                 if include_all
                 else core.domain_candidates.list_active(workspace_id=core.workspace_id)
             )
+            resolver = core.key_resolver()  # one per request
             self._json(
                 200,
-                {"ok": True, "count": len(domains), "domains": [d.to_safe_dict(core.key_resolver()) for d in domains]},
+                {"ok": True, "count": len(domains), "domains": [d.to_safe_dict(resolver) for d in domains]},
             )
             return
 

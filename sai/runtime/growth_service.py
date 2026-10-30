@@ -503,8 +503,7 @@ class GrowthService:
         updated = approve_candidate(
             self.candidates, candidate_id, approved_by=by, expected_revision=expected_revision
         )
-        peers = list(self.candidates.list(owner=self.ref, limit=2000))
-        return project_knowledge_node(updated, all_candidates=peers, galaxy_ids=self._galaxy_ids())
+        return self._node(updated)
 
     def revise(
         self,
@@ -521,8 +520,7 @@ class GrowthService:
         updated, changed = revise_candidate(
             self.candidates, candidate_id, fields=fields, expected_revision=expected_revision, revised_by=by
         )
-        peers = list(self.candidates.list(owner=self.ref, limit=2000))
-        view = project_knowledge_node(updated, all_candidates=peers, galaxy_ids=self._galaxy_ids())
+        view = self._node(updated)
         view["changed"] = changed
         return view
 
@@ -532,8 +530,14 @@ class GrowthService:
         updated = reject_candidate(
             self.candidates, candidate_id, rejected_by=by, reason=reason
         )
+        return self._node(updated)
+
+    def _node(self, candidate: KnowledgeCandidate) -> dict[str, Any]:
+        """The projected node a governance response returns, with the same count get_candidate gives."""
         peers = list(self.candidates.list(owner=self.ref, limit=2000))
-        return project_knowledge_node(updated, all_candidates=peers, galaxy_ids=self._galaxy_ids())
+        node = project_knowledge_node(candidate, all_candidates=peers, galaxy_ids=self._galaxy_ids())
+        node["independent_source_count"] = len(self._resolver().candidate_refs(candidate))
+        return node
 
     @staticmethod
     def claim_key(workspace_id: str, research_run_id: str, claim_index: int, statement: str) -> str:

@@ -169,6 +169,33 @@ def test_candidate_count_chat_ref_of_v2_plus_activation_root_is_one():
     assert growth.get_candidate(concept.id)["independent_source_count"] == 1
 
 
+def _one_document_growth():
+    sources = [_src(A1), _src(A2, independence_key=A1, lineage=A1)]
+    growth = GrowthService(workspace_id=WS)
+    growth.key_resolver = lambda: KeyResolver(sources)
+    concept = KnowledgeCandidate(kind=CandidateKind.CONCEPT, owner=UniverseRef.for_workspace(WS), title="季報",
+                                 payload={"id": "concept.季報", "canonical_name": "季報"},
+                                 provenance={"origin": "SOURCE_GROUNDED"}, source_refs=[A1, A2], run_id="a1")
+    growth.candidates.append(concept)
+    return growth, concept.id
+
+
+def test_confirm_response_counts_one_document_once():
+    growth, cid = _one_document_growth()
+    assert growth.confirm(cid)["independent_source_count"] == 1
+
+
+def test_revise_response_counts_one_document_once():
+    growth, cid = _one_document_growth()
+    view = growth.revise(cid, fields={"description": "每季的財務報告。"}, expected_revision=0)
+    assert view["changed"] and view["independent_source_count"] == 1
+
+
+def test_reject_response_counts_one_document_once():
+    growth, cid = _one_document_growth()
+    assert growth.reject(cid)["independent_source_count"] == 1
+
+
 def test_domain_groups_are_served_resolved_and_stored_raw():
     """A domain formed before LIB-IDEAL-004 from A (folder key) and G; A's v2 then adds A's root."""
     G1 = "source.ingest.g1"
