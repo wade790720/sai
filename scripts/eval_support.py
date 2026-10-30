@@ -1,6 +1,7 @@
 """LIB-IDEAL-004: score the local support checks against the hand-labelled pairs. No model, no network.
 
     python scripts/eval_support.py [--fixture tests/fixtures/support_pairs/pairs.yaml] [--json]
+    python scripts/eval_support.py --live --spawn --env-file PATH [--provider qwen] [--batch 51] [--json]
 
 The local checks never say ENTAILED (only a consented model may). So a pair counts as right when:
   gold ENTAILED     -> UNCHECKED (no check objected);
@@ -14,6 +15,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import sys
 from pathlib import Path
 from typing import Any
@@ -74,13 +76,125 @@ def render(r: dict[str, Any]) -> str:
     return "\n".join(lines)
 
 
+# -- --live: the real support model check on the same pairs ---------------------------------------------------
+
+#: Only these keys reach the child; every other *_API_KEY is removed.
+KEY_NAMES = ("DASHSCOPE_API_KEY", "GROQ_API_KEY")
+SCORED = (support.ENTAILED, support.CONTRADICTED, support.NEUTRAL, support.UNCHECKED)
+
+
+def live(path: Path, provider: str, batch: int) -> dict[str, Any]:
+    """Every pair goes to the model (so the model has its own matrix), in calls of `batch` claims, through
+    support.model_check: the product's ModelRouter, provider pin and model chain (ADR-087). The combined label is
+    what the product would show: a pair with a firm local failure is never sent there, so its model label is
+    dropped; otherwise support.combine. Needs an isolated root (run through --spawn)."""
+    import yaml
+    from sai.models.routing import ModelRouter
+    from sai.paths import assert_isolated_root
+    from sai.runtime import understand
+
+    if os.environ.get("SAI_REQUIRE_ISOLATED_ROOT") != "1":
+        raise SystemExit("--live runs only in an isolated root: use --spawn --env-file PATH")
+    assert_isolated_root()
+    pairs = (yaml.safe_load(path.read_text(encoding="utf-8")) or {}).get("pairs") or []
+    router = ModelRouter()
+    models = understand.support_models(router, provider)
+    meta = {"extra_body": {"enable_thinking": False}} if understand.thinking_off(provider, None, router) else None
+    labels: dict[str, str] = {}
+    calls: list[dict[str, Any]] = []
+    for at in range(0, len(pairs), batch):
+        claims = [{"id": p["id"], "text": p["claim"], "citations": [{"quote": p["quote"]}]} for p in pairs[at:at + batch]]
+        got, record = support.model_check(router, claims, provider=provider, models=models,
+                                          purpose=understand.PURPOSE, metadata=meta)
+        labels.update(got)
+        calls.append(record)
+        if record.get("error") == "model_chain_used_up":
+            break  # the whole chain is used up: stop, report what answered
+    model_m = {g: {o: 0 for o in SCORED} for g in GOLD}
+    final_m = {g: {o: 0 for o in SCORED} for g in GOLD}
+    rows = []
+    for p in pairs:
+        checks = support.local_checks(p["claim"], p["quote"], p.get("context"))
+        local, _ = support.combine(checks)
+        model = labels.get(p["id"])
+        final, by = support.combine(checks, None if support.firm(checks) else model)
+        model_m[p["gold"]][model or support.UNCHECKED] += 1
+        final_m[p["gold"]][final] += 1
+        rows.append({"id": p["id"], "kind": p.get("kind"), "gold": p["gold"], "local": local,
+                     "firm": support.firm(checks), "model": model, "final": final, "set_by": by})
+    unsafe = [r["id"] for r in rows if r["gold"] != support.ENTAILED and r["final"] == support.ENTAILED]
+    return {"version": support.SUPPORT_VERSION, "provider": provider, "chain": models, "batch": batch,
+            "pairs": len(pairs), "calls": calls, "model_matrix": model_m, "final_matrix": final_m,
+            "model_errors": [r["id"] for r in rows if r["model"] != r["gold"]],
+            "final_errors": [r["id"] for r in rows if r["final"] != r["gold"]],
+            "unsafe_final_entailed": unsafe, "rows": rows}
+
+
+def render_live(r: dict[str, Any]) -> str:
+    def table(m: dict[str, dict[str, int]], name: str) -> list[str]:
+        return [f"| gold \\ {name} | " + " | ".join(SCORED) + " |", "|---|" + "---|" * len(SCORED)] + \
+            [f"| {g} | " + " | ".join(str(m[g][o]) for o in SCORED) + " |" for g in GOLD]
+    lines = [f"LIB-IDEAL-004 live support check ({r['version']}), {r['provider']}, {r['pairs']} pairs, "
+             f"batch {r['batch']}", ""]
+    for c in r["calls"]:
+        lines.append(f"call: asked {c.get('asked')}, labelled {c.get('labelled')}, model {c.get('answered_model')}, "
+                     f"usage {c.get('usage')}, attempts {c.get('attempts')}, error {c.get('error')}")
+    lines += ["", *table(r["model_matrix"], "model"), "", *table(r["final_matrix"], "final"), "",
+              f"model errors {len(r['model_errors'])}: {r['model_errors']}",
+              f"final errors {len(r['final_errors'])}: {r['final_errors']}",
+              f"gold CONTRADICTED/NEUTRAL ending ENTAILED: {r['unsafe_final_entailed']}", "",
+              "id | kind | gold | local | firm | model | final | set_by"]
+    lines += [" | ".join(str(x[k]) for k in ("id", "kind", "gold", "local", "firm", "model", "final", "set_by"))
+              for x in r["rows"]]
+    return "\n".join(lines)
+
+
+def spawn(argv: list[str], env_file: Path) -> int:
+    """Reruns this script with a new scratch SAI_ROOT (a copy of config/, an empty data/),
+    SAI_REQUIRE_ISOLATED_ROOT=1, every *_API_KEY removed and only KEY_NAMES added from env_file.
+    Keys are never written to a file or printed. No server, no port."""
+    import shutil
+    import subprocess
+    import tempfile
+
+    from dotenv import dotenv_values
+
+    root = Path(tempfile.mkdtemp(prefix="sai-lib004-root-"))
+    shutil.copytree(ROOT / "config", root / "config")
+    (root / "data").mkdir()
+    env = {k: v for k, v in os.environ.items() if not k.endswith("_API_KEY")}
+    env.update(SAI_ROOT=str(root), SAI_REQUIRE_ISOLATED_ROOT="1", PYTHONIOENCODING="utf-8")
+    values = dotenv_values(env_file)
+    env.update({k: values[k] for k in KEY_NAMES if values.get(k)})
+    child = [a for a in argv if a != "--spawn"]
+    i = child.index("--env-file")
+    del child[i:i + 2]
+    try:
+        return subprocess.call([sys.executable, "-u", str(Path(__file__).resolve()), *child], cwd=ROOT, env=env)
+    finally:
+        shutil.rmtree(root, ignore_errors=True)
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--fixture", type=Path, default=FIXTURE)
     parser.add_argument("--json", action="store_true")
+    parser.add_argument("--live", action="store_true", help="real support model check (needs --spawn --env-file)")
+    parser.add_argument("--spawn", action="store_true")
+    parser.add_argument("--env-file", type=Path)
+    parser.add_argument("--provider", default="qwen")
+    parser.add_argument("--batch", type=int, default=51, help=f"claims per call, at most {support.MAX_MODEL_CLAIMS}")
     args = parser.parse_args()
-    result = evaluate(args.fixture.resolve())
+    if args.spawn:
+        if not args.env_file:
+            parser.error("--spawn needs --env-file")
+        return spawn(sys.argv[1:], args.env_file)
     sys.stdout.reconfigure(encoding="utf-8")
+    if args.live:
+        result = live(args.fixture.resolve(), args.provider, min(args.batch, support.MAX_MODEL_CLAIMS))
+        print(json.dumps(result, ensure_ascii=False, indent=2) if args.json else render_live(result))
+        return 0
+    result = evaluate(args.fixture.resolve())
     print(json.dumps(result, ensure_ascii=False, indent=2) if args.json else render(result))
     return 0
 
