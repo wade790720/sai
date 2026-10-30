@@ -237,18 +237,39 @@ def test_list_quote_indent_lines_terminate():
 
 def test_one_megabyte_of_inline_spans_does_not_fail():
     """RC1: the TS scanner threw RangeError at ~125k inline spans (push(...x)).
-    Same input on the runtime: 1 MB, 250k spans, linear and no error."""
+    Same input on the runtime: 1 MB, 250k spans, and the result is the whole text.
+
+    TEST-TIMING-FLAKY-001: the old wall-clock caps (2.5s / 10s) failed when the
+    machine was busy, including on the baseline. Loosening those caps is how a
+    real quadratic was missed before. The bound that stays is the one in
+    test_scanner_and_cleanup_are_linear: 4x the input must cost under 9x.
+    Best of 3 damps load. No absolute second cap."""
     import time
 
-    text = "`a` " * 250_000
-    t0 = time.perf_counter()
-    spans = code_spans(text)
-    t1 = time.perf_counter()
-    shown, _, _ = finalize_citations(text, CATALOG)
-    t2 = time.perf_counter()
-    assert len(text) == 1_000_000 and len(spans) == 250_000 and shown == text.strip()
-    assert t1 - t0 < 2.5, f"code_spans {t1 - t0:.2f}s"
-    assert t2 - t1 < 10.0, f"finalize_citations {t2 - t1:.2f}s"
+    def best(fn, text):
+        runs = []
+        value = None
+        for _ in range(3):
+            t0 = time.perf_counter()
+            value = fn(text)
+            runs.append(time.perf_counter() - t0)
+        return min(runs), value
+
+    small, large = "`a` " * 62_500, "`a` " * 250_000
+    assert len(large) == 1_000_000 and len(large) >= 3.5 * len(small)
+    measured = {}
+    for label, fn in (
+        ("code_spans", code_spans),
+        ("finalize_citations", lambda t: finalize_citations(t, CATALOG)),
+    ):
+        t_small, _ = best(fn, small)
+        t_large, value = best(fn, large)
+        ratio = t_large / max(t_small, 1e-3)
+        assert ratio < 9.0, f"{label}: {t_small:.3f}s -> {t_large:.3f}s (x{ratio:.1f})"
+        measured[label] = value
+    spans = measured["code_spans"]
+    shown = measured["finalize_citations"][0]
+    assert len(spans) == 250_000 and shown == large.strip()
 
 
 def test_internal_syntax_cleanup_never_touches_code():

@@ -3592,7 +3592,7 @@
       "DROPDOWNS-E2E merged to main at a8429b1: one themed Select and a shared Listbox for every dropdown, the View strip list in document.body, a Ctrl or Meta shortcut closes an open list, ui/e2e/dropdowns.spec.ts at 1440x900 and 1300x850.",
       "E2E-HOME-PANEL-001 (new ticket): Playwright m1, m2, m4 and m7 fail on origin/main too.",
       "DONE 2026-10-25: the Owner decided to clean the 10/24 Simplified-Chinese ingest batch; both real-data applies are complete (g4 11 knowledge candidates, snapshot reset_20261024T222037Z_8c0b9c23; g12 --members 5 domain signals, snapshot reset_20261024T222751Z_0042d965). Restore only with the runtime stopped; see LOG TEST-DATA-CLEANUP-001-APPLY.",
-      "TEST-TIMING-FLAKY-001: tests/test_living_004b1_security.py::test_late_model_result_changes_nothing[answer] and tests/test_runtime_chat_001_2.py::test_one_megabyte_of_inline_spans_does_not_fail fail on timing (also on the baseline).",
+      "TEST-TIMING-FLAKY-001 done 2026-10-30: the 0.4s research deadline uses the injected clock so fsync between stages does not consume it, and the parked call still waits on Event.wait(0.4). The 1 MB span test keeps the existing growth gate (4x input under 9x) instead of the 2.5s/10s caps. Each target passed 20/20.",
       "v1.5 installer prerequisites (details not recorded).",
       "ACCEPTED 2026-10-25 by Fable on Owner delegation (ADR-079): MODEL-CHAIN-001 and DEV-DOCS-PORTAL-001 (merged be09a0e, c059048; Notion Done). Left for the Owner: a run with the Owner's real keys (OWNER-LIVE-ACCEPTANCE-001).",
       "ACCEPTED 2026-10-25 by Fable on Owner delegation (ADR-079): SELF-DOCUMENT-001, PROPOSAL-ZH-TW-001, DAILY-RECALL-001, TEST-DATA-CLEANUP-001, RUNTIME-ANSWER-THEN-RELATE-001 (Notion Done). Still for the Owner in a real environment: capture, research, reflex (OWNER-LIVE-ACCEPTANCE-001). V4 wave 4 merged at 55cd3cd; the earlier wave 4 items 'L3 recall trigger' and 'weekly review': status not recorded.",
@@ -3750,7 +3750,7 @@
       "commits": "247a0e5, cd37fce, b1c9093, d59168d, c7b5907, 473ee26, 1fbbe13, 1aeee33, 3e7d13c, d99d663, 92d0e70, a64242e, d8611b4 (reverted by acff07f), db481df, 8ef517c, 89bf683",
       "behavior": "classify_question sorts each turn into PERSONAL or WORLD; a WORLD turn gets no personal data except skills and the LANGUAGE preference; a bounded Librarian makes one JSON judgement over at most 8 catalogue entries and drops ids outside it; POST /v1/runs/{id}/relate fills the second layer on request; the result is kept in message_annotations.jsonl; runtime.answer_then_relate is ON by default",
       "tests": "branch at 89bf683: feature tests 177 passed; full pytest 2 failed / 3088 passed / 1 skipped (two timing tests, TEST-TIMING-FLAKY-001); vitest 145 passed; retrieval baseline sha256 unchanged. after merge ac7e21d (architect): related pytest 181 passed; vitest 145/145; vite build passes",
-      "open": "TEST-TIMING-FLAKY-001; WORLD turns skip the ADR-071 rewrite; research turns skip the Librarian; the old / home has no second layer"
+      "open": "WORLD turns skip the ADR-071 rewrite; research turns skip the Librarian; the old / home has no second layer"
     },
     "model_chain": {
       "task": "MODEL-CHAIN-001 model chain inside a provider",

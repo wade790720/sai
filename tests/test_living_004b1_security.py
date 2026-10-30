@@ -138,15 +138,21 @@ class LateRouter(Scripted):
     def __init__(self, stage: str, **kw: Any) -> None:
         super().__init__(**kw)
         self.stage, self.gate, self.done = stage, threading.Event(), threading.Event()
+        self.parked = threading.Event()
 
     def generate_request(self, request, **kw):
         stage = (request.metadata or {}).get("research_stage", "answer")
         cb = kw.get("on_attempt")
-        if cb:
-            cb({"phase": "start", "provider": "fake", "model": "fake-1"})
         try:
             if stage == self.stage:
+                # Park before the start callback. That callback fsyncs events;
+                # doing it first let a slow disk eat the 0.4s Event.wait, so
+                # the deadline fired before this call was actually in flight
+                # (TEST-TIMING-FLAKY-001).
+                self.parked.set()
                 self.gate.wait(10)
+            if cb:
+                cb({"phase": "start", "provider": "fake", "model": "fake-1"})
             return super().generate_request(request, **kw)
         finally:
             if cb:
@@ -203,12 +209,20 @@ def _state(core: SaiCore, resp, tmp_path: Path) -> dict:
 
 
 def _late(tmp_path: Path, monkeypatch, *, router, fetcher, text: str, key: str):
+    # One monotonic deadline of 0.4s. Hold the injected clock so fsync between
+    # stages does not consume it; Event.wait(0.4) is then only the parked call.
+    # The threshold stays 0.4s (TEST-TIMING-FLAKY-001). _monotonic is restored
+    # with the monkeypatch.
+    clock = [1000.0]
+    monkeypatch.setattr(R, "_monotonic", lambda: clock[0])
     monkeypatch.setitem(R.BUDGET, "max_seconds", 0.4)
     core = _persisted_core(tmp_path, router, fetcher)
     gate = getattr(router, "gate", None) if router.stage != "-" else fetcher.gate
     done = getattr(router, "done", None) if router.stage != "-" else fetcher.done
     try:
         resp, thread = _chat(core, text, key)
+        if router.stage != "-":
+            assert router.parked.is_set(), "deadline fired before the call was parked"
         before = _state(core, resp, tmp_path)
         calls_before = list(router.calls)
     finally:
