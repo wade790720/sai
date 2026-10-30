@@ -29,6 +29,7 @@ _SECRET_PATTERNS = [
     re.compile(r"sk-ant-[A-Za-z0-9_\-]{8,}"),
     re.compile(r"sk-proj-[A-Za-z0-9_\-]{8,}"),
     re.compile(r"gsk_[A-Za-z0-9_\-]{8,}"),
+    re.compile(r"tvly-[A-Za-z0-9_\-]{8,}"),
     # Google OAuth access / refresh tokens (LIVING-002B).
     re.compile(r"ya29\.[A-Za-z0-9_\-.]{8,}"),
     re.compile(r"1//[A-Za-z0-9_\-]{8,}"),
@@ -47,6 +48,9 @@ _REDACT_ENV_NAMES = (
     "GOOGLE_DRIVE_CLIENT_SECRET",
     "GOOGLE_DRIVE_REFRESH_TOKEN",
     "GOOGLE_DRIVE_API_KEY",
+    "TAVILY_API_KEY",
+    "BRAVE_SEARCH_API_KEY",
+    "TYPESAFE_API_KEY",
 )
 
 
@@ -131,6 +135,8 @@ def _upsert_env_local(env_name: str, value: Optional[str]) -> Path:
         value = value.strip()
         if not value:
             raise ValueError("empty secret rejected")
+        if "\n" in value or "\r" in value:
+            raise ValueError("secret value must be a single line")
 
     root = _project_root()
     path = root / ".env.local"
