@@ -119,6 +119,11 @@ exempt_keys:
   systems.learning-engine: v0.1 核心模組，建立在 v0.1 Universes 上，runtime 不用
   systems.memory-manager: v0.1 核心模組，建立在 v0.1 Universes 上，runtime 不用
   systems.perception: 退役（Owner 2026-10-30）：v0.1 的桌面感知，不做 Companion 入口，runtime 不用
+  systems.knowledge-universe: 退役：LEGACY-ROUTES-001（2026-10-30）移除 /knowledge 3D 知識宇宙 的程式；Owner 2026-10-26 決定舊 3D 鏡頭與架構地圖不再做
+  systems.ui-cognitive-map: 退役：LEGACY-ROUTES-001（2026-10-30）移除 /map 認知地圖 的程式；Owner 2026-10-26 決定舊 3D 鏡頭與架構地圖不再做
+  systems.ui-semantic-zoom: 退役：LEGACY-ROUTES-001（2026-10-30）移除 /map 語意縮放 的程式；Owner 2026-10-26 決定舊 3D 鏡頭與架構地圖不再做
+  systems.live-board: 退役：LEGACY-ROUTES-001（2026-10-30）移除 3D 電路板 的程式；Owner 2026-10-26 決定舊 3D 鏡頭與架構地圖不再做
+  systems.architecture-live-visualization: 退役：LEGACY-ROUTES-001（2026-10-30）移除 架構即時視覺化 的程式；Owner 2026-10-26 決定舊 3D 鏡頭與架構地圖不再做
 nodes:
   - id: conversation
     title: 對話與逐字稿
@@ -455,16 +460,6 @@ nodes:
       - own
     why: 型別化的知識物件與 Workspace 範圍，是所有治理規則的落點。
     horizon: v1
-  - id: knowledge-universe
-    title: 知識宇宙
-    layer: knowledge
-    status: in_progress
-    state_key: systems.knowledge-universe
-    serves:
-      - see
-    why: 知識宇宙是 V4 知識視圖的領域層（Knowledge → Domain）。
-    problem: 舊的 3D 知識宇宙已決定退役（Owner，2026-10-26）；程式隨舊路由一起移除，還沒做。
-    horizon: v1.1
   - id: knowledge-growth
     title: 知識成長與候選
     layer: knowledge
@@ -911,23 +906,6 @@ nodes:
       - see
     why: 球是 Sai 的存在，不住在 Chat 裡；回答、動態、計畫都圍著它。
     problem: 首頁的細節仍在依你的日常使用調整。
-    horizon: v1.1
-  - id: map-board
-    title: 架構地圖與電路板
-    layer: surface
-    status: in_progress
-    maturity: prototype
-    decisions:
-      - ADR-042
-    state_key:
-      - systems.ui-cognitive-map
-      - systems.ui-semantic-zoom
-      - systems.live-board
-      - systems.architecture-live-visualization
-    serves:
-      - see
-    why: 架構地圖與電路板把 runtime 的每一步畫出來。
-    problem: V4 之後這兩個鏡頭要決定併入哪裡。
     horizon: v1.1
   - id: knowledge-views
     title: 知識與個人世界視圖
