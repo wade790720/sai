@@ -488,9 +488,12 @@ def judge(q: dict[str, Any], text: str, fabricated: int = 0, missing: int = 0) -
     claimed = [p for p in q.get("reject") or [] if any(re.search(p, c, re.I) for c in clauses)]
     if q.get("abstain"):
         # A number with a unit is made up when no document holds it, or when the clause names what was asked (`about`).
+        # A year, or a number the question itself gives ("你問的 2025 年營收"), only repeats the question.
         about = [c for c in clauses if any(re.search(a, c, re.I) for a in q.get("about") or [])]
+        asked = set(re.findall(r"\d[\d,]*(?:\.\d+)?", q.get("text") or ""))
         claimed += [m.group(0) for c in clauses for m in NUMBER.finditer(c)
-                    if c in about or not re.search(rf"(?<![\d.]){re.escape(_number(m.group(0)))}(?![\d.])", library_text())]
+                    if _number(m.group(0)) not in asked and not re.fullmatch(r"(1[5-9]|20)\d\d\s*(年|years?)", m.group(0).strip(), re.I)
+                    and (c in about or not re.search(rf"(?<![\d.]){re.escape(_number(m.group(0)))}(?![\d.])", library_text()))]
     errors = [f"states what the gold rules out: {p}" for p in claimed]
     if q.get("abstain"):
         # CIT-6: an honest "not in the library": the answer says so. A citation is counted, not an error;

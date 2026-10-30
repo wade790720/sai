@@ -96,6 +96,8 @@ def test_citation_rules(data):
     # In an abstention, a number with a unit about the asked thing, or one no document holds, is made up.
     ("Q36", "I could not find it; olive oil has a smoke point of approximately 190 °C.", False),
     ("Q39", "沒有相關資料；不過年營收大約是 3 億元。", False),
+    ("Q39", "你問的 2025 年營收，資料裡沒有寫。", True),  # a year only repeats the question
+    ("Q40", "There is no record of how many members the society had in 2024.", True),
     ("Q40", "There is no member list, but the society has about 120 member households.", False),
     ("Q37", "這幾則記錄的都是測試逾時設定——預設 60 秒、整合測試可以拉到 120 秒 [4]。裡面沒有提到 tallyrun 支援哪些程式語言。", True),
     ("Q36", "Your stored library doesn’t include any information about the oil; none mention olive oil.", True),
@@ -103,6 +105,13 @@ def test_citation_rules(data):
 def test_judge_binds_counts_and_skips_negated_claims(data, qid, text, right):
     q = {x["id"]: x for x in data[1]}
     assert bench.judge(q[qid], text)[0] is right
+
+
+def test_a_number_from_the_question_is_not_made_up(data):
+    q39 = {x["id"]: x for x in data[1]}["Q39"]
+    asked = {**q39, "text": "我的資料有寫 Ondine Labs 是否達到 500 萬美元營收嗎？"}
+    assert bench.judge(asked, "你說的 500 萬美元營收，資料裡沒有寫。")[0]
+    assert not bench.judge(q39, "你說的 500 萬美元營收，資料裡沒有寫。")[0]
 
 
 def test_secret_names_are_not_inherited():
