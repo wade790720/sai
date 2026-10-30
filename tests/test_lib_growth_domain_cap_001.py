@@ -40,6 +40,21 @@ def test_a_near_synonym_grown_later_joins_the_first_domain(first, second):
     assert {"doc:c", "doc:d"} <= set(domain.independence_groups)
 
 
+def test_a_domain_is_also_matched_by_the_words_of_its_member_concepts():
+    _context, _signals, domains, formation = _service()
+
+    def grow(label, *sources):
+        for source in sources:
+            concept = formation.knowledge_candidates.append(_fake_concept(label))
+            outcome = GrowthOutcome(delta=GrowthDelta(concepts_added=1), created=[concept])
+            formation.evaluate_source_growth(outcome, source_ref=f"doc:{source}", run_id=f"run_{source}")
+
+    grow("Sourdough", "a", "b")
+    grow("Sourdough Hydration", "c")  # joins by "sourdough" and becomes a member
+    grow("Hydration Schedule", "d", "e")  # shares a word only with that member
+    assert _labels(domains) == ["Sourdough"]
+
+
 def test_distinct_names_are_both_kept_and_a_near_one_joins_the_right_domain():
     _context, _signals, domains, formation = _service()
     _grow(formation, "酸種麵包", "a", "b")

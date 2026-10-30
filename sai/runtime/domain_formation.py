@@ -461,7 +461,7 @@ class DomainFormationService:
         if not norm or norm in known or any(normalize_label(s.label) == norm for s in signals):
             return label
         rejected = {d.normalized_label for d in domains if d.lifecycle == REJECTED_STATUS}
-        active = [(d.label, [d.label, *d.aliases, d.display_name or ""]) for d in domains
+        active = [(d.label, [d.label, *d.aliases, d.display_name or "", *self._member_titles(d)]) for d in domains
                   if d.lifecycle != REJECTED_STATUS]
         open_signals = [(s.label, [s.label]) for s in signals if normalize_label(s.label) not in rejected]
         key = concept_key(label)
@@ -477,6 +477,13 @@ class DomainFormationService:
             if best is not None:
                 return best
         return label
+
+    def _member_titles(self, domain: DomainCandidate) -> list[str]:
+        """Titles of the Concepts that already support this domain: its words grow with its members."""
+        if self.knowledge_candidates is None:
+            return []
+        found = (self.knowledge_candidates.get(ref) for ref in domain.supporting_knowledge_refs)
+        return [str(c.title or "") for c in found if c is not None and c.status != REJECTED_STATUS]
 
     def _matching_self_ref(self, label: str) -> Optional[str]:
         """Any active Self item (not only PROJECT/GOAL/INTEREST) counts as
