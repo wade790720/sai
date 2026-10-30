@@ -310,19 +310,21 @@ nodes:
     tickets:
       - R-001
       - DOMAIN-REFLEX-001
+      - REFLEX-SHADOW-DIR-001
     decisions:
       - ADR-073
       - ADR-074
     evidence:
       - R-001 可行性研究 Done（Owner，2026-10-24）：docs/reports/r001-reflex-results.md
+      - OWNER-LIVE-ACCEPTANCE-001 實機試跑（Cursor，2026-10-30，隔離資料根）：開啟 jev_shadow 後三輪都有 Jev 的 model_route 影子紀錄（257 到 305 ms），影子沒有改回答；新資料根沒有 data/reflex/，shadow.jsonl 追加時丟 FileNotFoundError，三筆只留在記憶體
     state_key:
       - reflex_shadow
       - domain_reflex
     serves:
       - trust
     why: 讓第二個系統（Jev）在旁邊做同樣判斷，記錄分歧，先不影響回答。
-    problem: 影子模式需要 TYPESAFE_API_KEY 才有真實比對資料；沒有金鑰時只有測試覆蓋。
-    acceptance_note: 影子模式需要 TYPESAFE_API_KEY 才有真實比對；沒有金鑰時只有測試覆蓋。
+    problem: 實機已經有真實比對，但新資料根沒有 data/reflex/ 時 shadow.jsonl 寫不進去（REFLEX-SHADOW-DIR-001）。修好後 Owner 在自己的資料上看到紀錄落檔，才算 shipped。
+    acceptance_note: 等 REFLEX-SHADOW-DIR-001 上 main，Owner 開啟影子模式聊幾輪，data/reflex/shadow.jsonl 有紀錄。
     horizon: v1.1
   - id: reflex-formal
     title: Reflex／Jev 正式模式
@@ -342,6 +344,7 @@ nodes:
     acceptance: live_pending
     tickets:
       - SAI-V4-PRODUCTION-C
+      - RESEARCH-ORIGIN-FALLBACK-001
     decisions:
       - ADR-049
       - ADR-054
@@ -350,6 +353,8 @@ nodes:
       - ADR-056
       - ADR-057
       - ADR-066
+    evidence:
+      - OWNER-LIVE-ACCEPTANCE-001 實機試跑（Cursor，2026-10-30，Tavily 金鑰，隔離資料根）：兩種問法三次都沒有送出搜尋、沒有引用。規劃器把含有題目外詞彙的查詢標成 USER_ORIGIN，閘門以 GATEWAY_FORGED_ORIGIN 拒絕，查詢沒有離開本機；回答明說沒有可引用的來源
     state_key:
       - systems.research-run
       - systems.research-search
@@ -359,8 +364,8 @@ nodes:
       - feed
       - answer
     why: 問到現況與新聞時，Sai 要能在你同意下去搜尋並把證據帶回來，而不是假裝知道。
-    problem: 真實搜尋供應商的一次試跑還沒做；測試用的是假供應商。
-    acceptance_note: 測試用假搜尋供應商；需要一把搜尋金鑰做一次真實試跑。
+    problem: 實機試跑時搜尋一次都沒送出：規劃器標錯 origin，閘門照規則拒絕。要把被判 FORGED_ORIGIN 的 USER_ORIGIN 查詢降級成 RESEARCH_DERIVED 走 grounding 檢查（RESEARCH-ORIGIN-FALLBACK-001），再試一次。
+    acceptance_note: 等 RESEARCH-ORIGIN-FALLBACK-001 上 main，用真實金鑰再問一題需要查證的問題，研究結果與引用出現。
     horizon: v1.1
   - id: triggered-discovery
     title: 觸發式發現
