@@ -19,6 +19,8 @@ format, no database.
 from __future__ import annotations
 
 import json
+import os
+import threading
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Optional, Union
@@ -238,6 +240,7 @@ class WorkspaceKnowledgeStore:
     def __init__(self, *, persist: bool = True, persist_dir: Optional[PathLike] = None) -> None:
         self._persist = persist
         self._root = Path(persist_dir) if persist_dir else default_workspace_root()
+        self._lock = threading.Lock()
         # Bundle identity (bundle.id) is only unique within its own scope
         # (K-002.3) — keying bundles by bare id would let a second scope's
         # bundle silently overwrite/merge with a same-id bundle from another
@@ -262,63 +265,79 @@ class WorkspaceKnowledgeStore:
             self._load_existing()
 
     def _load_existing(self) -> None:
-        self._paths = {}
-        self._redirect = {}
-        self._merge_rows = []
-        if not self._root.exists():
-            return
+        """Fill local maps, then publish them in one assignment of the live dicts.
+
+        Clearing the live dicts first let a chat iterating list_sources() see
+        an empty store, or a dict that changed size, while an activation
+        reload was still reading disk.
+        """
+        bundles: dict[tuple[str, str], KnowledgeBundle] = {}
+        paths: dict[tuple[str, str], Path] = {}
+        segments: dict[tuple[str, str, str], list[SourceSegment]] = {}
         scanned = 0
         loaded = 0
         skipped = 0
-        for scope_dir in sorted(p for p in self._root.iterdir() if p.is_dir()):
-            scope_id = scope_dir.name
-            for bundle_path in sorted(scope_dir.glob("*.yaml")):
-                scanned += 1
-                try:
-                    bundle = load_knowledge_bundle(bundle_path, validate=True)
-                except Exception:  # noqa: BLE001 — one bad bundle must not break startup
-                    skipped += 1
-                    continue
-                if bundle.scope.id != scope_id:
-                    # Directory placement must agree with the bundle's own declared
-                    # scope — a mismatch here would be exactly the kind of silent
-                    # cross-scope contamination this task exists to close.
-                    skipped += 1
-                    continue
-                self._bundles[(scope_id, bundle.id)] = bundle
-                self._paths[(scope_id, bundle.id)] = bundle_path
-                loaded += 1
-
-                seg_path = _segments_path_for(bundle_path)
-                rows, _stats = read_jsonl_safe(seg_path)
-                for row in rows:
+        if self._root.exists():
+            for scope_dir in sorted(p for p in self._root.iterdir() if p.is_dir()):
+                scope_id = scope_dir.name
+                for bundle_path in sorted(scope_dir.glob("*.yaml")):
+                    scanned += 1
                     try:
-                        seg = SourceSegment.model_validate(row)
-                    except Exception:  # noqa: BLE001
+                        bundle = load_knowledge_bundle(bundle_path, validate=True)
+                    except Exception:  # noqa: BLE001 — one bad bundle must not break startup
+                        skipped += 1
                         continue
-                    self._segments_by_key.setdefault(
-                        (scope_id, bundle.id, seg.source_ref), []
-                    ).append(seg)
+                    if bundle.scope.id != scope_id:
+                        # Directory placement must agree with the bundle's own declared
+                        # scope — a mismatch here would be exactly the kind of silent
+                        # cross-scope contamination this task exists to close.
+                        skipped += 1
+                        continue
+                    bundles[(scope_id, bundle.id)] = bundle
+                    paths[(scope_id, bundle.id)] = bundle_path
+                    loaded += 1
 
-        for segs in self._segments_by_key.values():
+                    seg_path = _segments_path_for(bundle_path)
+                    rows, _stats = read_jsonl_safe(seg_path)
+                    for row in rows:
+                        try:
+                            seg = SourceSegment.model_validate(row)
+                        except Exception:  # noqa: BLE001
+                            continue
+                        segments.setdefault(
+                            (scope_id, bundle.id, seg.source_ref), []
+                        ).append(seg)
+
+        for segs in segments.values():
             segs.sort(key=lambda s: s.ordinal)
 
-        self._read_merges()
-        self._load_stats = {"files_scanned": scanned, "bundles_loaded": loaded, "skipped_files": skipped}
+        merge_rows, redirect = self._read_merges()
+        with self._lock:
+            self._paths = paths
+            self._segments_by_key = segments
+            self._redirect = redirect
+            self._merge_rows = merge_rows
+            self._load_stats = {"files_scanned": scanned, "bundles_loaded": loaded, "skipped_files": skipped}
+            # Last: list_sources() flips from the previous complete generation
+            # to the next one, and never observes the maps half-filled.
+            self._bundles = bundles
 
-    def _read_merges(self) -> None:
+    def _read_merges(self) -> tuple[list[dict[str, Any]], dict[tuple[str, str], str]]:
+        rows: list[dict[str, Any]] = []
+        redirect: dict[tuple[str, str], str] = {}
         if not self._root.exists():
-            return
+            return rows, redirect
         for scope_dir in sorted(p for p in self._root.iterdir() if p.is_dir()):
-            rows, _stats = read_jsonl_safe(scope_dir / "merges.jsonl")
-            for row in rows:
+            file_rows, _stats = read_jsonl_safe(scope_dir / "merges.jsonl")
+            for row in file_rows:
                 if not isinstance(row, dict):
                     continue
-                self._merge_rows.append(row)
+                rows.append(row)
                 keep = str(row.get("keep") or "")
                 for drop_id in row.get("drop") or []:
                     if keep and drop_id:
-                        self._redirect[(scope_dir.name, str(drop_id))] = keep
+                        redirect[(scope_dir.name, str(drop_id))] = keep
+        return rows, redirect
 
     @property
     def root(self) -> Path:
@@ -370,11 +389,10 @@ class WorkspaceKnowledgeStore:
     def reload(self) -> None:
         """Re-scan disk — used right after an explicit promote_bundle() call
         so the same running process can retrieve newly activated knowledge
-        without a restart."""
+        without a restart. The previous maps stay visible until the new ones
+        are assigned."""
         if not self._persist:
             return
-        self._bundles.clear()
-        self._segments_by_key.clear()
         self._load_existing()
 
     def stats(self) -> dict[str, int]:
@@ -431,88 +449,89 @@ class WorkspaceKnowledgeStore:
             raise WorkspaceKnowledgeError("keep and drop are required")
         if keep in drop:
             raise WorkspaceKnowledgeError("a concept cannot merge into itself")
-        keep_id = self.resolve_id(scope_id, keep)
-        located = self._locate(scope_id, keep_id)
-        if located is None:
-            raise WorkspaceKnowledgeError(f"concept not found: {keep}")
-        keep_bundle, keep_index, keep_concept = located
-        if (keep_concept.metadata or {}).get("merged_into"):
-            raise WorkspaceKnowledgeError(f"concept not found: {keep}")
+        with self._lock:
+            keep_id = self.resolve_id(scope_id, keep)
+            located = self._locate(scope_id, keep_id)
+            if located is None:
+                raise WorkspaceKnowledgeError(f"concept not found: {keep}")
+            keep_bundle, keep_index, keep_concept = located
+            if (keep_concept.metadata or {}).get("merged_into"):
+                raise WorkspaceKnowledgeError(f"concept not found: {keep}")
 
-        aliases = list(keep_concept.aliases)
-        refs = list(keep_concept.source_refs)
-        claims = list(keep_concept.claim_refs)
-        domains = list(keep_concept.domains)
-        citations = _concept_citations(keep_concept)
-        copied: list[str] = []
-        # Keep's bundle is first, so it is written before any drop's bundle.
-        touched: dict[str, KnowledgeBundle] = {keep_bundle.id: keep_bundle}
+            aliases = list(keep_concept.aliases)
+            refs = list(keep_concept.source_refs)
+            claims = list(keep_concept.claim_refs)
+            domains = list(keep_concept.domains)
+            citations = _concept_citations(keep_concept)
+            copied: list[str] = []
+            # Keep's bundle is first, so it is written before any drop's bundle.
+            touched: dict[str, KnowledgeBundle] = {keep_bundle.id: keep_bundle}
 
-        # All or nothing: check every drop before the first change.
-        if len(set(drop)) != len(drop):
-            raise WorkspaceKnowledgeError("drop lists the same concept twice")
-        located_drops = []
-        for drop_id in drop:
-            if self._redirect.get((scope_id, drop_id)):
-                raise WorkspaceKnowledgeError(f"already merged: {drop_id}")
-            found = self._locate(scope_id, drop_id)
-            if found is None:
-                raise WorkspaceKnowledgeError(f"concept not found: {drop_id}")
-            if found[2].id == keep_id:
-                raise WorkspaceKnowledgeError("a concept cannot merge into itself")
-            located_drops.append((drop_id, found))
+            # All or nothing: check every drop before the first change.
+            if len(set(drop)) != len(drop):
+                raise WorkspaceKnowledgeError("drop lists the same concept twice")
+            located_drops = []
+            for drop_id in drop:
+                if self._redirect.get((scope_id, drop_id)):
+                    raise WorkspaceKnowledgeError(f"already merged: {drop_id}")
+                found = self._locate(scope_id, drop_id)
+                if found is None:
+                    raise WorkspaceKnowledgeError(f"concept not found: {drop_id}")
+                if found[2].id == keep_id:
+                    raise WorkspaceKnowledgeError("a concept cannot merge into itself")
+                located_drops.append((drop_id, found))
 
-        for drop_id, (bundle, index, concept) in located_drops:
-            citations += _concept_citations(concept)
-            refs = list(dict.fromkeys([*refs, *concept.source_refs]))
-            claims = list(dict.fromkeys([*claims, *concept.claim_refs]))
-            domains = list(dict.fromkeys([*domains, *concept.domains]))
-            for name in [*concept.aliases, concept.canonical_name]:
-                if name and name != keep_concept.canonical_name and name not in aliases:
-                    aliases.append(name)
-            meta = dict(concept.metadata or {})
-            meta["merged_into"] = keep_id
-            bundle.concepts[index] = concept.model_copy(update={"metadata": meta, "status": "MERGED"})
-            touched[bundle.id] = bundle
-            self._redirect[(scope_id, drop_id)] = keep_id
-            if placements is not None:
-                copied.extend(_copy_concept_placements(placements, scope_id, keep_id, drop_id))
+            for drop_id, (bundle, index, concept) in located_drops:
+                citations += _concept_citations(concept)
+                refs = list(dict.fromkeys([*refs, *concept.source_refs]))
+                claims = list(dict.fromkeys([*claims, *concept.claim_refs]))
+                domains = list(dict.fromkeys([*domains, *concept.domains]))
+                for name in [*concept.aliases, concept.canonical_name]:
+                    if name and name != keep_concept.canonical_name and name not in aliases:
+                        aliases.append(name)
+                meta = dict(concept.metadata or {})
+                meta["merged_into"] = keep_id
+                bundle.concepts[index] = concept.model_copy(update={"metadata": meta, "status": "MERGED"})
+                touched[bundle.id] = bundle
+                self._redirect[(scope_id, drop_id)] = keep_id
+                if placements is not None:
+                    copied.extend(_copy_concept_placements(placements, scope_id, keep_id, drop_id))
 
-        keep_meta = dict(keep_concept.metadata or {})
-        keep_meta["citation_count"] = citations
-        keep_bundle.concepts[keep_index] = keep_concept.model_copy(update={
-            "aliases": aliases,
-            "source_refs": refs,
-            "claim_refs": claims,
-            "domains": domains,
-            "metadata": keep_meta,
-        })
-        for bundle in touched.values():
-            self._write_bundle(scope_id, bundle)
+            keep_meta = dict(keep_concept.metadata or {})
+            keep_meta["citation_count"] = citations
+            keep_bundle.concepts[keep_index] = keep_concept.model_copy(update={
+                "aliases": aliases,
+                "source_refs": refs,
+                "claim_refs": claims,
+                "domains": domains,
+                "metadata": keep_meta,
+            })
+            for bundle in touched.values():
+                self._write_bundle(scope_id, bundle)
 
-        row = {
-            "at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
-            "scope_id": scope_id,
-            "keep": keep_id,
-            "drop": list(drop),
-            "aliases": aliases,
-            "source_refs": refs,
-            "citation_count": citations,
-            "placement_ids": copied,
-        }
-        self._merge_rows.append(row)
-        if self._persist:
-            path = self._root / scope_id / "merges.jsonl"
-            path.parent.mkdir(parents=True, exist_ok=True)
-            append_jsonl_line(path, json.dumps(row, ensure_ascii=False))
-        return {
-            "keep": keep_id,
-            "drop": list(drop),
-            "citation_count": citations,
-            "aliases": aliases,
-            "source_refs": refs,
-            "placement_ids": copied,
-        }
+            row = {
+                "at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+                "scope_id": scope_id,
+                "keep": keep_id,
+                "drop": list(drop),
+                "aliases": aliases,
+                "source_refs": refs,
+                "citation_count": citations,
+                "placement_ids": copied,
+            }
+            self._merge_rows.append(row)
+            if self._persist:
+                path = self._root / scope_id / "merges.jsonl"
+                path.parent.mkdir(parents=True, exist_ok=True)
+                append_jsonl_line(path, json.dumps(row, ensure_ascii=False))
+            return {
+                "keep": keep_id,
+                "drop": list(drop),
+                "citation_count": citations,
+                "aliases": aliases,
+                "source_refs": refs,
+                "placement_ids": copied,
+            }
 
     def _live_concepts(self, scope_id: str) -> list[Concept]:
         out: list[Concept] = []
@@ -540,10 +559,22 @@ class WorkspaceKnowledgeStore:
         path = self._paths.get((scope_id, bundle.id))
         if not self._persist or path is None:
             return
-        path.write_text(
-            yaml.safe_dump(bundle.model_dump(mode="json"), allow_unicode=True, sort_keys=False),
-            encoding="utf-8",
-        )
+        # Same publish as promote_bundle: a crash while writing the temp file
+        # leaves the live YAML untouched. A half file would be skipped on the
+        # next load and the whole bundle would disappear.
+        tmp = path.with_suffix(path.suffix + ".tmp")
+        try:
+            tmp.write_text(
+                yaml.safe_dump(bundle.model_dump(mode="json"), allow_unicode=True, sort_keys=False),
+                encoding="utf-8",
+            )
+            os.replace(tmp, path)
+        finally:
+            if tmp.exists():
+                try:
+                    tmp.unlink()
+                except OSError:
+                    pass
 
 
 def _concept_citations(concept: Concept) -> int:

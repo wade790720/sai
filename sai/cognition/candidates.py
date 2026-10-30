@@ -384,6 +384,10 @@ class KnowledgeCandidateStore:
             if candidate.id not in self._by_id:
                 hit = self._synonym_hit(candidate)
                 if hit is not None:
+                    # A confirmed concept is only deduped. Folding the page's
+                    # alias and source ref in would widen it without the Owner.
+                    if hit.status == CONFIRMED_STATUS:
+                        return hit
                     candidate = self._reinforced(hit, candidate)
             self._write_row(candidate)
         return candidate
