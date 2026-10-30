@@ -8,7 +8,7 @@ test('home question opens a new conversation that can be renamed and deleted', a
     localStorage.setItem('sai.daily.eveningOffered', new Date().toLocaleDateString('sv')) // no 22:30 review offer mid-test
     localStorage.removeItem('sai.lastThreadId')
   })
-  await page.goto('/next')
+  await page.goto('/')
 
   const question = `e2e pricing question ${Date.now()}`
   const ask = page.getByRole('textbox', { name: 'Ask Sai…' })

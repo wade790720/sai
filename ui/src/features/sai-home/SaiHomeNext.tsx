@@ -1,6 +1,7 @@
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useNavigate, useSearchParams } from 'react-router-dom'
+import { HOME_NEXT_PATH } from './paths'
 import { isReadOnlyDocsEntry } from '../dev-docs/devDocsEntry'
 import { AttachmentsProvider } from '../home/attachments/useAttachments'
 import type { SaiCoreState } from '../home/coreStateParams'
@@ -53,8 +54,8 @@ const StandaloneDevDocs = import.meta.env.DEV
  * One page, four modes: the orbit, Knowledge (a zoom level of the orbit, M3),
  * the conversation and settings. The conversation is the same useConversation
  * the old home uses, so durability and ownership rules are not re-implemented
- * here. `/next?view=knowledge` opens Knowledge directly; `/next?video=<id>&t=<s>`
- * opens the in-Sai video page (M5, decision G2).
+ * here. `/?view=knowledge` opens Knowledge directly; `/?video=<id>&t=<s>`
+ * opens the in-Sai video page (M5, decision G2). `/next` redirects here and keeps the query.
  */
 export function SaiHomeNext() {
   const [params] = useSearchParams()
@@ -66,7 +67,7 @@ export function SaiHomeNext() {
     return <Suspense fallback={<div role="status">Docs…</div>}><StandaloneDevDocs onMode={(next) => {
       if (next === 'docs') return
       setDocsReturnMode(next)
-      navigate('/next')
+      navigate(HOME_NEXT_PATH)
     }} /></Suspense>
   }
   return (

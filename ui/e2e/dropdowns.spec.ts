@@ -150,7 +150,7 @@ for (const viewport of [{ width: 1440, height: 900 }, { width: 1300, height: 850
     test('Home View strip: model list over the composer, saved with check:false', async ({ page }) => {
       const posts: unknown[] = []
       await stubProviders(page, posts)
-      await page.goto('/next')
+      await page.goto('/')
       await page.getByRole('button', { name: 'Sai Core' }).click()
       const trigger = page.locator('.sn-panel.open .sai-picker__trigger')
       await expect(trigger).toBeVisible()
@@ -181,7 +181,7 @@ for (const viewport of [{ width: 1440, height: 900 }, { width: 1300, height: 850
     })
 
     test('Settings › Development › Editor', async ({ page }) => {
-      await page.goto('/next')
+      await page.goto('/')
       await nav(page, 'Settings')
       const trigger = page.getByRole('combobox', { name: 'Editor' })
       await trigger.scrollIntoViewIfNeeded()
@@ -193,14 +193,14 @@ for (const viewport of [{ width: 1440, height: 900 }, { width: 1300, height: 850
 
     test('First run: the provider', async ({ page }) => {
       await page.addInitScript(() => { sessionStorage.setItem('e2e.firstRun', '1'); localStorage.removeItem('sai.firstRun.done') })
-      await page.goto('/next')
+      await page.goto('/')
       const trigger = page.getByRole('combobox', { name: 'Provider' })
       await expect(trigger).toBeVisible({ timeout: 15_000 })
       await exercise(page, trigger, 'first-run-provider', corner)
     })
 
     test('Knowledge: Move to… on a concept', async ({ page }) => {
-      await page.goto('/next')
+      await page.goto('/')
       await nav(page, 'Knowledge')
       await page.getByRole('button', { name: /^Domain: 寫作/ }).click()
       await page.getByRole('button', { name: /^Concept: / }).first().click()
@@ -220,62 +220,11 @@ for (const viewport of [{ width: 1440, height: 900 }, { width: 1300, height: 850
       await expect(confirm).toBeHidden()
     })
 
-    test('Settings page: Add engine provider and model', async ({ page }) => {
-      await page.goto('/settings?section=engines')
-      await page.getByRole('button', { name: '+ Add engine' }).click()
-      const drawer = page.getByRole('dialog', { name: 'Add engine' })
-      // Outside the list but inside the drawer: a press on the backdrop closes the drawer itself.
-      const head = (await drawer.getByRole('heading', { name: 'Add engine' }).boundingBox())!
-      const outside = { x: head.x + 4, y: head.y + head.height / 2 }
-      await exercise(page, drawer.getByRole('combobox', { name: 'Provider' }), 'settings-add-engine-provider', outside)
-      await expect(drawer).toBeVisible()
-      // The sandbox has no engines, so the preset's model list is its one current model: open, check, close.
-      const model = drawer.getByRole('combobox', { name: 'Model' })
-      if (await model.count()) {
-        await openAndCheck(page, model, 'settings-add-engine-model')
-        await page.keyboard.press('Escape')
-        await closed(model)
-        await expect(drawer).toBeVisible()
-      }
-    })
-
-    test('Settings page: an engine drawer model list', async ({ page }) => {
-      await stubProviders(page, [])
-      await page.goto('/settings?section=engines')
-      await page.locator('.sai-engine-card__main').first().click()
-      const drawer = page.locator('.sai-drawer[role="dialog"]')
-      const trigger = drawer.locator('.sai-picker__trigger').first()
-      await expect(trigger).toBeVisible()
-      const list = await openAndCheck(page, trigger, 'settings-engine-model')
-      await page.keyboard.press('Escape')
-      await closed(trigger)
-      await expect(drawer).toBeVisible()
-      await trigger.click()
-      await expect(list).toBeVisible()
-      const head = (await drawer.locator('.sai-drawer__head').boundingBox())!
-      await page.mouse.click(head.x + 8, head.y + 8) // inside the drawer, outside the list
-      await closed(trigger)
-    })
-
-    test('Shell: preferred route', async ({ page }) => {
-      await page.goto('/shell')
-      await exercise(page, page.getByRole('combobox', { name: 'Preferred model provider' }), 'shell-route', { x: viewport.width / 2, y: 6 })
-    })
-
-    test('Knowledge universe: attach a candidate to a domain', async ({ page }) => {
-      const { graph } = await (await page.request.get(`${API}/v1/world/graph`)).json()
-      const cand = graph.knowledge_nodes.find((n: { domain_placements?: unknown[] }) => n.domain_placements?.length)
-      await page.goto(`/knowledge?candidate=${cand.id}`)
-      const trigger = page.getByTestId('candidate-review-inspector').getByRole('combobox')
-      await expect(trigger).toBeVisible({ timeout: 15_000 })
-      await exercise(page, trigger, 'universe-attach', corner)
-    })
-
     // Not reachable: /knowledge runs on EMPTY_KNOWLEDGE_PAYLOAD, so no concept opens ConceptWorkspace and
     // its RelationshipExplorer (dataset, domain, source, focus). Those four use the same Select as above.
 
     test('Highlight note: File under (ConceptPicker)', async ({ page }) => {
-      await page.goto('/next')
+      await page.goto('/')
       await nav(page, 'Knowledge')
       await page.getByRole('button', { name: /^Your highlight: / }).first().click()
       const trigger = page.locator('.sn-hl-pick .p-trigger').first()
@@ -290,7 +239,7 @@ for (const viewport of [{ width: 1440, height: 900 }, { width: 1300, height: 850
     })
 
     test('Daily Sync: an item source (PlanEdit)', async ({ page }) => {
-      await page.goto('/next')
+      await page.goto('/')
       await page.getByRole('button', { name: 'Daily Sync' }).click()
       await page.getByRole('button', { name: /^Add (item|your own item)$/ }).first().click()
       const trigger = page.locator('.sn-d-pick .p-trigger')
@@ -303,7 +252,7 @@ for (const viewport of [{ width: 1440, height: 900 }, { width: 1300, height: 850
     })
 
     test('Chat: thread menu and quick search', async ({ page }) => {
-      await page.goto('/next')
+      await page.goto('/')
       const ask = page.getByRole('textbox', { name: 'Ask Sai…' })
       await ask.fill(`e2e dropdowns ${Date.now()}`)
       await ask.press('Enter')

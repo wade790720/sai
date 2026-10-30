@@ -1,4 +1,4 @@
-最後對照程式碼：2026-10-25，基線 8807db6
+最後對照程式碼：2026-10-31
 
 # Legacy 路徑（勿接錯線）
 
@@ -18,33 +18,21 @@
 
 | 路由 | 是什麼 | 狀態 |
 |------|--------|------|
-| `/next` | V4 首頁與殼，含設定、知識、成長 | 現行；等 Owner 驗收 |
-| `/` | 舊首頁 `SaiHome` | 驗收後由 V4 取代 |
-| `/map` | 架構地圖 | 現行 |
-| `/knowledge` | 3D Knowledge Lens | 退役（Owner 2026-10-26，ADR-080）；程式隨 LEGACY-ROUTES-REMOVAL 移除 |
-| `/core-states` | `CoreStatesPreview` 預覽頁 | 預覽 |
-| `/shell` | 舊的 mock `AppShell` | Legacy |
-| `/settings` | 舊設定頁 `ProviderKeysPage` | Legacy |
-| `/docs` | 舊文件入口，只在開發版 | Legacy |
+| `/` | V4 首頁與殼，含設定、知識、成長、開發版文件 | 現行 |
+| `/next`、`/next/*` | 轉回 `/`，保留查詢字串與 hash | 轉址 |
 
-開發版的文件入口在 `/next?view=docs`（SPEC `dev_docs_portal`）。
+`/map`、`/knowledge`、`/core-states`、`/shell`、舊的 `/settings`、舊的 `/docs` 都已移除。開發版的文件入口在 `/?view=docs`。
 
-## LEGACY-ROUTES-REMOVAL 會移除的東西
+## 已移除的舊介面
 
-這張票還開著，現在不改程式（CURRENT_STATE `next_priorities`）。`/` 切換到 V4 的那天，以下一起移除：
+以下路由與只服務它們的程式已不在倉庫裡：
 
 - `/shell`
 - 舊的 `/settings`
-- `/knowledge` 裡的 RelationshipExplorer
+- `/knowledge`
 - 舊的 `/docs`
-
-連同它們的 7 個下拉選單：
-
-1. shell 路由的選單。
-2. 新增引擎的供應商選單。
-3. 新增引擎的模型選單。
-4. Candidate 掛載選單。
-5. 到 7. RelationshipExplorer 的 4 個控制項。
+- `/map`
+- `/core-states`
 
 ## 規則
 

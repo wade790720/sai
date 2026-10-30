@@ -8,7 +8,7 @@ import { SavedHighlight, StickyView } from './Sticky'
 import './highlight.css'
 
 /**
- * One highlight, opened from Knowledge, search or `/next?highlight=<id>` (side panel),
+ * One highlight, opened from Knowledge, search or `/?highlight=<id>` (side panel),
  * or from its mark or pin on screen (floating sticky note).
  * The quote, intent and note are the person's (solid); the filing is theirs
  * to change; Sai's links are dashed and each can be removed.

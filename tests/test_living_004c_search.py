@@ -416,7 +416,7 @@ def test_ui_offers_a_separate_per_run_search_choice_in_both_languages() -> None:
     panel = (root / "features" / "home" / "ResearchPanel.tsx").read_text("utf-8")
     assert 'role="radiogroup"' in panel and "searchStatus?.available" in panel
     # V4-M1: SaiHome's conversation logic moved unchanged into useConversation.ts.
-    home = (root / "features" / "home" / "useConversation.ts").read_text("utf-8") + (root / "features" / "home" / "SaiHome.tsx").read_text("utf-8")
+    home = (root / "features" / "home" / "useConversation.ts").read_text("utf-8")
     assert "search_consent: sent.search" in home and "setSearchChoice('existing')" in home  # consumed at send
     common = [json.loads((root / "locales" / loc / "common.json").read_text("utf-8"))["settings"]["webSearch"]
               for loc in ("zh-TW", "en")]

@@ -8,7 +8,7 @@ test('Knowledge opens as a zoom level of the home, on real data', async ({ page,
     localStorage.setItem('sai.ui.locale', 'en')
     localStorage.setItem('sai.daily.eveningOffered', new Date().toLocaleDateString('sv')) // no 22:30 review offer mid-test
   })
-  await page.goto('/next')
+  await page.goto('/')
 
   // The orbit's Knowledge part flies in; the dock does the same.
   await page.locator('.sn-orbit [data-id="knowledge"]').click()
@@ -32,13 +32,13 @@ test('Knowledge opens as a zoom level of the home, on real data', async ({ page,
   await expect(crumbs.getByText('Knowledge', { exact: true })).toHaveCount(0)
 })
 
-test('/next?view=knowledge opens Knowledge directly', async ({ page }) => {
+test('/?view=knowledge opens Knowledge directly', async ({ page }) => {
   await page.addInitScript(() => {
     localStorage.setItem('sai.firstRun.done', '1')
     localStorage.setItem('sai.ui.locale', 'en')
     localStorage.setItem('sai.daily.eveningOffered', new Date().toLocaleDateString('sv')) // no 22:30 review offer mid-test
   })
-  await page.goto('/next?view=knowledge')
+  await page.goto('/?view=knowledge')
   // The startup gate can take a few seconds on a cold runtime.
   await expect(page.getByTestId('k-hl-count')).toBeVisible({ timeout: 20_000 })
   await expect(page.getByRole('navigation', { name: 'Breadcrumb' }).getByText('Knowledge', { exact: true })).toBeVisible()

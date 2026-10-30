@@ -1,14 +1,15 @@
 import { HOME_NEXT_PATH } from '../sai-home/paths'
 
-/** The docs routes match against this pathname inside /next (Routes needs the parent's base as a prefix). */
-export const VIRTUAL_BASE = `${HOME_NEXT_PATH}/docs`
+/** The docs routes match against this pathname. The shell is at /, so the virtual base is /docs. */
+export const VIRTUAL_BASE = HOME_NEXT_PATH === '/' ? '/docs' : `${HOME_NEXT_PATH}/docs`
 
 /**
- * An old-portal path (/docs/…, or the virtual /next/docs/…) as a V4 link:
- * /docs/spec?source=1#x -> /next?view=docs&doc=%2Fspec%3Fsource%3D1#x. Other paths are unchanged.
+ * An old-portal path (/docs/…, or a virtual /docs/… or /next/docs/…) as a V4 link:
+ * /docs/spec?source=1#x -> /?view=docs&doc=%2Fspec%3Fsource%3D1#x. Other paths are unchanged.
  */
 export function v4DocsHref(to: string): string {
-  const prefix = to.startsWith(VIRTUAL_BASE) ? VIRTUAL_BASE : to.startsWith('/docs') ? '/docs' : null
+  const legacy = '/next/docs'
+  const prefix = to.startsWith(legacy) ? legacy : to.startsWith(VIRTUAL_BASE) ? VIRTUAL_BASE : to.startsWith('/docs') ? '/docs' : null
   if (!prefix) return to
   const hashAt = to.indexOf('#')
   const inner = (hashAt < 0 ? to : to.slice(0, hashAt)).slice(prefix.length)
