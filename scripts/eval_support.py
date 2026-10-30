@@ -78,7 +78,7 @@ def render(r: dict[str, Any]) -> str:
 
 # -- --live: the real support model check on the same pairs ---------------------------------------------------
 
-#: Only these keys reach the child; every other *_API_KEY is removed.
+#: Only these keys reach the child; every other secret-like variable is removed.
 KEY_NAMES = ("DASHSCOPE_API_KEY", "GROQ_API_KEY")
 SCORED = (support.ENTAILED, support.CONTRADICTED, support.NEUTRAL, support.UNCHECKED)
 
@@ -151,7 +151,7 @@ def render_live(r: dict[str, Any]) -> str:
 
 def spawn(argv: list[str], env_file: Path) -> int:
     """Reruns this script with a new scratch SAI_ROOT (a copy of config/, an empty data/),
-    SAI_REQUIRE_ISOLATED_ROOT=1, every *_API_KEY removed and only KEY_NAMES added from env_file.
+    SAI_REQUIRE_ISOLATED_ROOT=1, every secret-like variable removed and only KEY_NAMES added from env_file.
     Keys are never written to a file or printed. No server, no port."""
     import shutil
     import subprocess
@@ -162,7 +162,11 @@ def spawn(argv: list[str], env_file: Path) -> int:
     root = Path(tempfile.mkdtemp(prefix="sai-lib004-root-"))
     shutil.copytree(ROOT / "config", root / "config")
     (root / "data").mkdir()
-    env = {k: v for k, v in os.environ.items() if not k.endswith("_API_KEY")}
+    # Same rule as library_benchmark.secret_name: drop anything that looks like a secret.
+    def secret(name: str) -> bool:
+        n = name.upper()
+        return any(w in n for w in ("KEY", "SECRET", "TOKEN", "PASS", "PAT", "CRED")) and not (n.endswith("PATH") or n == "PATHEXT")
+    env = {k: v for k, v in os.environ.items() if not secret(k)}
     env.update(SAI_ROOT=str(root), SAI_REQUIRE_ISOLATED_ROOT="1", PYTHONIOENCODING="utf-8")
     values = dotenv_values(env_file)
     env.update({k: values[k] for k in KEY_NAMES if values.get(k)})
