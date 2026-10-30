@@ -264,7 +264,8 @@ def test_a_bad_quote_is_kept_and_labelled(tmp_path: Path):
     # A quote that sits in another segment is relocated to that segment.
     parts = understand.windows(library.segments(sid))
     by_id = {s["id"] if isinstance(s, dict) else s.id: s for s in library.segments(sid)}
-    reply = json.dumps({"concepts": [], "claims": [{"id": "a1", "text": "Feeding happens every 24 hours.",
+    # Round 9: the claim's number text must match the source's, tail words included (24 hours since).
+    reply = json.dumps({"concepts": [], "claims": [{"id": "a1", "text": "Feeding happens every 24 hours since the move.",
                                                     "segment_id": "segment.0003", "quote": "fed every 24 hours"}]})
     parsed = understand.parse_window(reply, parts[0], by_id)
     cite = parsed["claims"][0]["citations"][0]

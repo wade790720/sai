@@ -32,18 +32,18 @@ def _concept(cid, definition, name="試驗"):
 
 @pytest.mark.parametrize("text,expected", [
     ("Mix at 1:2:2.", ["1:2:2"]),                     # a ratio keeps its order
-    ("12–18 小時", ["12–18小+"]),                       # a range is one span
+    ("12–18 小時", ["12–18小時"]),                      # a range is one span (round 9: the Han tail is kept)
     ("2024-10-29", ["2024-10-29"]),
     ("2024年10月29日", ["2024年", "10月", "29日"]),      # written another way: other spans
     ("Store at minus 5 °C.", ["minus5°c"]), ("冷凍溫度為零下5度。", ["零下5度"]), ("溫度為負5度。", ["負5度"]),
     ("-5 °C", ["-5°c"]), ("6℃", ["6°c"]),
     ("營收3萬元。", ["3萬元"]), ("It costs €15.", ["€15"]), ("#3 bin", ["#3bin"]),
-    ("會議三點開始。", ["三點+"]), ("會議三點半開始。", ["三點半開+"]),
-    ("成本下降一成。", ["一成"]), ("價格一成不變。", ["一成+"]),
+    ("會議三點開始。", ["三點開始"]), ("會議三點半開始。", ["三點半開始"]),
+    ("成本下降一成。", ["一成"]), ("價格一成不變。", ["一成不變"]),
     ("及格線是六十分。", ["六十分"]), ("稀釋到十分之一。", ["十分之一"]),
     ("Fed every twelve hours", ["twelvehours"]), ("twenty-four hours", ["twenty-fourhours"]),
-    ("the 3rd week", ["3rd"]), ("15% of", ["15%of"]),
-    ("一般", ["一般"]), ("十分重要", ["十分+"]),         # no idiom list: a numeral in a word is a span
+    ("the 3rd week", ["3rdweek"]), ("15% of", ["15%of"]),
+    ("一般", ["一般"]), ("十分重要", ["十分重要"]),       # no idiom list: a numeral in a word is a span
 ])
 def test_number_spans(text, expected):
     assert numbers.tokens(text) == expected
@@ -179,6 +179,7 @@ QUOTE_PROBES = [  # the verifier's 6 quote probes (v3/probe_cite.py): correct cl
 
 
 def test_the_known_cost_on_paraphrases_is_measured():
-    """A number written another way shows INSUFFICIENT. Measured: 15 of 16 paraphrases, 5 of 6 quote probes."""
+    """A number written another way shows INSUFFICIENT. Measured in round 9: 15 of 16 paraphrases, 6 of 6
+    quote probes (the longer tails of round 9 also split 第 7 週第一次 from 第7週的重點)."""
     assert sum(bool(numbers.missing(claim, segment)) for segment, claim in PARAPHRASES) == 15
-    assert sum(bool(numbers.missing(claim, quote)) for quote, claim in QUOTE_PROBES) == 5
+    assert sum(bool(numbers.missing(claim, quote)) for quote, claim in QUOTE_PROBES) == 6

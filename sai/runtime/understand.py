@@ -28,6 +28,7 @@ import hashlib
 import json
 import re
 import threading
+from collections import Counter
 import time
 from functools import lru_cache
 from datetime import datetime, timezone
@@ -173,31 +174,60 @@ def _json(text: str) -> Optional[dict[str, Any]]:
     return data if isinstance(data, dict) else None
 
 
+def _source_range(segment_text: str, quote: str) -> Optional[tuple[int, int]]:
+    """[start, end) of the raw segment text that the quote covers, found the way the quote is located
+    (grounding.normalize: width and case folded, spaces and punctuation ignored). None when it cannot be mapped."""
+    from sai.cognition.grounding import normalize
+
+    chars: list[str] = []
+    origin: list[int] = []
+    for index, ch in enumerate(segment_text or ""):
+        for c in normalize(ch):
+            chars.append(c)
+            origin.append(index)
+    wanted = normalize(quote)
+    at = "".join(chars).find(wanted) if wanted else -1
+    if at < 0:
+        return None
+    return origin[at], origin[at + len(wanted) - 1] + 1
+
+
 def _cite(item_text: str, segment_id: Any, quote: Any, by_id: dict[str, Any]) -> dict[str, Any]:
-    """The citation of one item: the quote must be in the named segment (else in another one of
-    this document), and every number in the item must be in the quote with the same unit
-    (understand_numbers.missing: the quote holds each number span of the item, written the same way, as often
-    as the item). Never drops the item; a failing one is INSUFFICIENT."""
+    """The citation of one item, checked against the source, not against the model's quote.
+
+    The quote must be in the named segment (else in another one of this document). The match is mapped back
+    to the raw segment text it covers; that source text becomes the citation quote, and every number span of
+    the item must be among the source spans it covers (each span taken whole, written the same way, as often
+    as in the item). A match that cannot be mapped back is INSUFFICIENT. Never drops the item."""
     from sai.cognition.grounding import segment_id_for_quote
 
     q = str(quote or "").strip()[:400]
     wanted = str(segment_id or "").strip()
     named = [by_id[wanted]] if wanted in by_id else []
     found = segment_id_for_quote(named, q) or segment_id_for_quote(list(by_id.values()), q)
+    source_quote = None
     if not q:
         reason = "no supporting quote given"
     elif found is None:
         reason = "the quote is not in this document"
     else:
-        # Round 7: the quote only. Every number of the item must be in the quote with the same unit.
-        absent = numbers.missing(item_text, q)
-        reason = f"figures not in the quote: {', '.join(absent[:5])}" if absent else None
+        text = str(_field(by_id[found], "text") or "")
+        covered = _source_range(text, q)
+        if covered is None:
+            reason = "the quote could not be mapped back to the source text"
+        else:
+            start, end = covered
+            source_quote = text[start:end]
+            held = Counter(numbers.spans_in(text, start, end))
+            need = Counter(numbers.tokens(item_text))
+            absent = [span for span, count in sorted(need.items()) for _ in range(count - held.get(span, 0))]
+            reason = f"figures not in the source text: {', '.join(absent[:5])}" if absent else None
     sid = found or (wanted if wanted in by_id else None)
     seg = by_id.get(sid) if sid else None
     page = _field(seg, "page") if seg is not None else None
     return {"segment_id": sid, "page": page if isinstance(page, int) else None,
             "chapter": _field(seg, "heading") if seg is not None else None,
-            "quote": q or None, "ok": reason is None, "reason": reason}
+            "quote": (source_quote or q)[:400] or None, "ok": reason is None, "reason": reason}
 
 
 def _framed(cite: dict[str, Any], by_id: dict[str, Any]) -> bool:

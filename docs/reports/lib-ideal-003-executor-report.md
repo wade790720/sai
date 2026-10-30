@@ -32,6 +32,28 @@
 
 Library Jobs 一個工作只有一次模型呼叫（`provider_call` 只有一筆），授權預算和「送出後沒有回答就不重送」都綁在這一次呼叫上。長文件要 N+1 次呼叫。要套用，得把 job 改成多次呼叫，並重寫 grant 的用量和 recovery 規則，這是另一個設計決定。這張票先用自己的逐次存檔達成可重跑。POST 是同步的：不能中途取消，也沒有呼叫或 token 預算上限。多次呼叫的 Library Job 是 LIB-IDEAL-007（AUTO+JOBS-002），這兩項都等它。
 
+## 第九輪：數字對原文檢查，片段尾巴加長
+
+第七位驗證員確認片段規則本身成立，但對 `f1fcfd0` 判 FAIL，指出三個漏洞。驗證員的測試在 scratch 的 `v7/test_v7.py`，沒有改，19 個全部通過；同樣的檢查寫進 `tests/knowledge/test_understand_round9.py`。
+
+1. **數字對原文檢查，不是對模型的引文（阻擋項）**：
+   - 以前用 `grounding.normalize`（忽略標點與空白）找引文的位置，數字卻和模型的引文比對，存下的也是模型的引文。所以原文「3.5 million」會支持主張「35 million」，「-5 degrees」會支持「5 degrees」。
+   - 現在引文找到之後，會對回它在原文段落裡涵蓋的那一段原文（`_source_range`）。存下的引文是這段原文，數字也和這段原文涵蓋的片段比對。
+   - 只碰到一部分的片段會整個算進來：例如引文從「1,205」的「205」開始，就用「1,205」來比。
+   - 對不回原文時是 INSUFFICIENT。
+2. **不同的數字原文不再產生相同的片段（阻擋項）**：「+」改成數字後面實際的漢字，最多 4 個，遇到非漢字或數字字就停（3個月、3個人參與、5年前、5年後、一成以上、一成不變都不同）。英文最多接 2 個字（5 million dollars 和 5 million euros 不同）。
+3. **片段不再被拆開或失去正負號（阻擋項）**：
+   - 「and」只有在後面接數字詞時才連接，所以 two hundred and ten 和 two hundred and five 是不同的片段。
+   - 兩個數字中間有空白的連字號（10 - 20）是範圍，不是負號；連字號只有在前面沒有數字時才是負號。
+   - 正負號詞後面可以接任何空白，換行也算，最多 8 個字（minus\n5、minus    5 都是一個片段）。
+
+付出的代價（重新量測）：
+
+- 驗證員的 16 句改寫（`v3/probe_numbers.py`）：**15/16** 被判 INSUFFICIENT，和第八輪相同；只有「第一章介紹方法」通過。
+- 驗證員的 6 句引文檢查（`probe_cite.py`，現在用原文檢查）：**6/6** 被判 INSUFFICIENT。比第八輪多了「第7週的重點是第一次節奏跑」：尾巴加長後，主張是「7週的重點」，原文是「7週第」。其他 5 句的原因和第八輪相同（寫法不同，或數字後面接的字不同）。
+
+驗證員舊測試裡依規則失敗的，仍然只有那兩個（`v3` 全形冒號、`v4` 五成員群組），原因見第八輪一節。
+
 ## 第八輪：不再把數字換算成數值，改比對數字的原文
 
 第六位驗證員對 `0cb813c` 判 FAIL。把數字換算成數值，一直產生新的漏洞：比例與日期的順序不見（1:8 對到 8:1、2024-10-09 對到 2024-09-10）、四捨五入到小數 4 位、3萬被讀成兩個數字、十分的慣用語吃掉六十分的十、正負號詞被忽略、重複的數字只檢查一次、三點對到三點半、一成不變被當成 10%、只有 $ 算貨幣。依協調者的決定，拿掉所有數值換算，改成比對數字的原文。驗證員的測試在 scratch 的 `v6/`，沒有改；同樣的檢查寫進 `tests/knowledge/test_understand_round8.py`。
@@ -315,6 +337,9 @@ LIB-IDEAL-001 的分支 `claude/lib-ideal-001-2b944d` 還沒有在 `origin/main`
 - 第八輪：`tests/knowledge/test_understand_round8.py` 86 個測試；本票 repo 測試加上驗證員 `adv/`、`v2/` 到 `v6/` 的測試：`378 passed`，只有 `v3::test_a_full_width_colon_turns_a_count_into_a_ratio` 和 `v4::test_four_member_mixed_unit_group` 兩個依新規則失敗（原因見第八輪一節）。
 - `python -m pytest -q`（第八輪最後的程式）：`3633 passed, 1 skipped in 1707.90s (0:28:27)`。
 - 第八輪的 UI 檢查：vitest `Test Files  39 passed (39)`、`Tests  229 passed (229)`；`tsc` app 與 node（`--noEmit --incremental false`）都是 exit 0；`vite build` `✓ built in 13.20s`。
+- 第九輪：`tests/knowledge/test_understand_round9.py` 新增；本票 repo 測試加上驗證員 `adv/`、`v2/` 到 `v6/` 的測試：`398 passed`，只有 `v3` 全形冒號和 `v4` 五成員群組兩個依規則失敗；`v7/test_v7.py`：`19 passed`。
+- `python -m pytest -q`（第九輪最後的程式）：`3653 passed, 1 skipped in 1418.43s (0:23:38)`。
+- 第九輪的 UI 檢查：vitest `Test Files  39 passed (39)`、`Tests  229 passed (229)`；`tsc` app 與 node（`--noEmit --incremental false`）都是 exit 0；`vite build` `✓ built in 2.34s`。
 - 第六輪的 UI 檢查：vitest `Test Files  39 passed (39)`、`Tests  229 passed (229)`；`tsc -p tsconfig.app.json --noEmit --incremental false` 和 `tsc -p tsconfig.node.json --noEmit --incremental false` 都是 exit 0；`vite build` `✓ built in 1.17s`。
 - `ui/node_modules` 是協調者加的 junction，沒有刪、沒有改名，也沒有安裝東西進去。vite 和 vitest 透過 scratch 裡的 wrapper config 跑，cacheDir 和 outDir 都在 scratch：
   - `npx vitest run --dir src`：`Test Files  39 passed (39)`、`Tests  229 passed (229)`
