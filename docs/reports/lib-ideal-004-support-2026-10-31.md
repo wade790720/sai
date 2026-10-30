@@ -2,7 +2,7 @@
 
 ## 一、做了什麼
 
-- 每個長文件主張有兩個標記。引文標記 `label`（也寫成 `quote_label`）沿用 LIB-IDEAL-003，規則不變。語意標記 `support_label` 是 ENTAILED、CONTRADICTED、NEUTRAL 或 UNCHECKED。兩個標記都不代表「這是真的」（ADR-088 proposed）。
+- 每個長文件主張有兩個標記。引文標記 `label`（也寫成 `quote_label`）沿用 LIB-IDEAL-003，規則不變。語意標記 `support_label` 是 ENTAILED、CONTRADICTED、NEUTRAL 或 UNCHECKED。兩個標記都不代表「這是真的」（ADR-088，2026-10-31 accepted）。
 - `sai/runtime/support.py` 先在本機檢查，不呼叫模型：否定、方向、單位、條件、保留語氣、數字（含數字錯接）。每項檢查只會把標記往下調。
 - 沒有同意就不呼叫模型，標記停在 UNCHECKED。同意 `support_check: true` 後，在同意的服務與它的模型鏈上呼叫一次（ADR-087）。模型只能回答主張編號與標記，其他文字不讀、不存。
 - `support.set_by` 記下是哪一項檢查（或 model）定了標記；`support.checks` 列出每一項的結果。
