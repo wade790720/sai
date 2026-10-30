@@ -313,8 +313,7 @@ nodes:
   - id: reflex
     title: Reflex 影子模式（Jev）
     layer: reasoning
-    status: in_progress
-    acceptance: live_pending
+    status: shipped
     tickets:
       - R-001
       - DOMAIN-REFLEX-001
@@ -325,14 +324,14 @@ nodes:
     evidence:
       - R-001 可行性研究 Done（Owner，2026-10-24）：docs/reports/r001-reflex-results.md
       - OWNER-LIVE-ACCEPTANCE-001 實機試跑（Cursor，2026-10-30，隔離資料根）：開啟 jev_shadow 後三輪都有 Jev 的 model_route 影子紀錄（257 到 305 ms），影子沒有改回答；新資料根沒有 data/reflex/，shadow.jsonl 追加時丟 FileNotFoundError，三筆只留在記憶體
+      - REFLEX-SHADOW-DIR-001 之後再跑（Cursor session2，2026-10-31，隔離資料根，port 8796）：三輪都寫進 data/reflex/shadow.jsonl，各一筆 model_route（273 到 304 ms），沒有錯誤，沒有把對話文字寫進檔案，影子沒有改回答。Owner 2026-10-31 以此驗收
     state_key:
       - reflex_shadow
       - domain_reflex
     serves:
       - trust
     why: 讓第二個系統（Jev）在旁邊做同樣判斷，記錄分歧，先不影響回答。
-    problem: 實機已經有真實比對，但新資料根沒有 data/reflex/ 時 shadow.jsonl 寫不進去（REFLEX-SHADOW-DIR-001）。修好後 Owner 在自己的資料上看到紀錄落檔，才算 shipped。
-    acceptance_note: 等 REFLEX-SHADOW-DIR-001 上 main，Owner 開啟影子模式聊幾輪，data/reflex/shadow.jsonl 有紀錄。
+    problem: 已出貨（Owner 2026-10-31 驗收）。影子只記錄分歧，不改回答；要讓它影響回答是另一個決定。
     horizon: v1.1
   - id: reflex-formal
     title: Reflex／Jev 正式模式
@@ -353,6 +352,7 @@ nodes:
     tickets:
       - SAI-V4-PRODUCTION-C
       - RESEARCH-ORIGIN-FALLBACK-001
+      - RESEARCH-GROUNDING-PARSE-001
     decisions:
       - ADR-049
       - ADR-054
@@ -363,6 +363,7 @@ nodes:
       - ADR-066
     evidence:
       - OWNER-LIVE-ACCEPTANCE-001 實機試跑（Cursor，2026-10-30，Tavily 金鑰，隔離資料根）：兩種問法三次都沒有送出搜尋、沒有引用。規劃器把含有題目外詞彙的查詢標成 USER_ORIGIN，閘門以 GATEWAY_FORGED_ORIGIN 拒絕，查詢沒有離開本機；回答明說沒有可引用的來源
+      - RESEARCH-ORIGIN-FALLBACK-001 之後再跑（Cursor session2，2026-10-31，Tavily 金鑰，Groq 回答）：降級生效（GATEWAY_ORIGIN_DOWNGRADED，不留查詢文字），但 grounding 的裁定回答格式對不上 parse_verdicts，全部 GATEWAY_UNVERIFIED，搜尋 0 次、沒有引用
     state_key:
       - systems.research-run
       - systems.research-search
@@ -372,8 +373,8 @@ nodes:
       - feed
       - answer
     why: 問到現況與新聞時，Sai 要能在你同意下去搜尋並把證據帶回來，而不是假裝知道。
-    problem: 實機試跑時搜尋一次都沒送出：規劃器標錯 origin，閘門照規則拒絕。要把被判 FORGED_ORIGIN 的 USER_ORIGIN 查詢降級成 RESEARCH_DERIVED 走 grounding 檢查（RESEARCH-ORIGIN-FALLBACK-001），再試一次。
-    acceptance_note: 等 RESEARCH-ORIGIN-FALLBACK-001 上 main，用真實金鑰再問一題需要查證的問題，研究結果與引用出現。
+    problem: 第二次實機搜尋仍然 0 次：降級已通，但 grounding 裁定的回答格式對不上就整批拒絕（RESEARCH-GROUNDING-PARSE-001）。解析要容忍模型寫法、解不出才拒絕，再試第三次。
+    acceptance_note: 等 RESEARCH-GROUNDING-PARSE-001 上 main，用真實金鑰再問同一題，search_calls ≥ 1 且有引用。
     horizon: v1.1
   - id: triggered-discovery
     title: 觸發式發現

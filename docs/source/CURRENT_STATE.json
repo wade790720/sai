@@ -1298,7 +1298,7 @@
   },
   "reflex_shadow": {
     "task": "R-001 Reflex shadow mode (ADR-073)",
-    "status": "IMPLEMENTED + ENGINEERING VERIFIED; merged to main (PR #19, 3e964e6); switch OFF by default; ACCEPTANCE; LIVE ACCEPTANCE PENDING 2026-10-25: 影子模式需要 TYPESAFE_API_KEY 才有真實比對；沒有金鑰時只有測試覆蓋。",
+    "status": "IMPLEMENTED + ENGINEERING VERIFIED; merged to main (PR #19, 3e964e6); switch OFF by default; ACCEPTANCE; ACCEPTED 2026-10-31 by Owner (live run by Cursor session2 on an isolated root with TYPESAFE_API_KEY: three turns wrote data/reflex/shadow.jsonl, one Jev model_route each, 273-304 ms, no answer changed, no turn text in the file).",
     "tests": "tests/test_reflex_shadow.py 11 passed; full pytest 2881 passed / 1 env-only failure. REFLEX-SHADOW-DIR-001: a fresh root creates data/reflex before the first shadow.jsonl append; a write OSError increments dropped and the worker keeps draining."
   },
   "r001": {
@@ -1308,7 +1308,7 @@
   },
   "domain_reflex": {
     "task": "DOMAIN-REFLEX-001 Jev shadow placement + plain Domain names (ADR-074)",
-    "status": "IMPLEMENTED + ENGINEERING VERIFIED; merged to main (PR #21, 6d25c6b); both switches OFF by default; ACCEPTANCE; LIVE ACCEPTANCE PENDING 2026-10-25: 影子模式需要 TYPESAFE_API_KEY 才有真實比對；沒有金鑰時只有測試覆蓋。",
+    "status": "IMPLEMENTED + ENGINEERING VERIFIED; merged to main (PR #21, 6d25c6b); both switches OFF by default; ACCEPTANCE; ACCEPTED 2026-10-31 by Owner (live run by Cursor session2 on an isolated root with TYPESAFE_API_KEY: three turns wrote data/reflex/shadow.jsonl, one Jev model_route each, 273-304 ms, no answer changed, no turn text in the file).",
     "tests": "tests/test_domain_reflex.py 12 passed; full pytest 2904 passed / 1 skipped (pre-rebase head; post-rebase targeted 37 passed)",
     "open": "No shadow data collected yet. 2026-10-29: the acceptance FAIL (Domain screen ignored display_name and name-suggestions) is fixed on branch fix/domain-plain-names-ui, not merged: the V4 knowledge view shows display_name, the pencil sets it, and \"Ask Sai for plain names\" lists names to pick (hidden while reflex.domain_names is off)."
   },
