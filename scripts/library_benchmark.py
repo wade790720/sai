@@ -488,7 +488,8 @@ class Runtime:
         def walk(x: Any) -> bool:
             if isinstance(x, dict):
                 until = x.get("cooldown_until")
-                if x.get("provider") == provider and until:
+                # A route out of quota stays out; waiting for it only burns time (other models of the chain answer).
+                if x.get("provider") == provider and until and x.get("last_error_code") != "QUOTA_EXHAUSTED":
                     try:
                         from datetime import datetime
 
@@ -864,7 +865,7 @@ class Bench:
     def do_answers(self) -> dict[str, Any]:
         out = {}
         for provider in self.providers:
-            rows = []
+            rows, mocks = [], 0
             for q in self.questions:
                 body = {"input": q["text"], "locale": "zh-TW" if q["lang"] == "zh" else "en"}
                 if provider != "auto":
@@ -885,7 +886,8 @@ class Bench:
                              "knowledge_basis": len(md.get("knowledge_basis") or []),
                              "answer": (r.get("text") or "")[:1200], **scored})
                 self.log(f"  {provider} {q['id']} {'ok ' if scored['correct'] else 'ERR'} {seconds}s {r.get('model')}")
-                if self.live and r.get("provider") == "mock":  # every model of the chain failed
+                mocks = mocks + 1 if r.get("provider") == "mock" else 0
+                if self.live and mocks >= 3:  # three in a row: no model of the chain answers any more
                     self.result["quota_stop"] = {"question": q["id"], "exhausted": self.rt.exhausted()}
                     self.log(f"  stopped: no model answered; out of quota: {self.result['quota_stop']['exhausted']}")
                     break
