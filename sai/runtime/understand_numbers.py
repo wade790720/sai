@@ -40,14 +40,17 @@ MAX_LETTER_TAIL = 4
 MAX_WORD_TAIL = 2
 #: Numerals read even where Unicode gives no numeric value (两 has none); every other numeric character joins too.
 _EXTRA_NUMERALS = set("0123456789半〇零一二兩两三四五六七八九十百千萬万億亿兆壹貳參肆伍陸柒捌玖拾佰仟廿卅卌")
-_JOINERS = (".", ",", ":", "/", "~", "至", "到", "比", "點", "分之")
+_JOINERS = (".", ",", ":", "/", "~", "至", "到", "比", "點", "分之", "\u066b", "\u066c", "\u00b7", "\u2027", "^", "_")
 _SIGN_WORDS = ("negative", "minus", "零下", "負")
 _AFTER = {"%", "‰", "°"}
 _SCALES = frozenset("hundred thousand million billion trillion dozen half quarter".split())
-_WORDS = frozenset("""zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen
+_BASE = frozenset("""zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen
 fifteen sixteen seventeen eighteen nineteen twenty thirty forty fifty sixty seventy eighty ninety hundred
-thousand million billion trillion dozen half quarter first second third fourth fifth sixth seventh eighth ninth
-tenth eleventh twelfth""".split())
+thousand million billion trillion dozen""".split())
+_WORDS = _BASE | frozenset("""half quarter first second third fourth fifth sixth seventh eighth ninth tenth eleventh
+twelfth thirteenth fourteenth fifteenth sixteenth seventeenth eighteenth nineteenth twentieth thirtieth fortieth
+fiftieth sixtieth seventieth eightieth ninetieth hundredth thousandth millionth billionth tens dozens hundreds
+thousands millions billions trillions once twice thrice""".split())
 
 
 @lru_cache(maxsize=4096)
@@ -174,34 +177,84 @@ def _starts_number(text: str, j: int) -> bool:
     return j < len(text) and (is_numeral(text[j]) or _is_sc(text[j]) or text[j] == "#" or _word_run(text, j) > j)
 
 
+#: Superscript and subscript digits and signs: NFKC would glue them to the number (10² to 102), so they are
+#: written ^2 and _2 first. ^ and _ are joiners, so 10² is the one span 10^2.
+_SUPER = {**{c: "^" + d for c, d in zip("⁰¹²³⁴⁵⁶⁷⁸⁹", "0123456789")}, "⁺": "^+", "⁻": "^-"}
+_SUB = {**{c: "_" + d for c, d in zip("₀₁₂₃₄₅₆₇₈₉", "0123456789")}, "₊": "_+", "₋": "_-"}
+
+
+def _char(ch: str) -> str:
+    """One character as the reader sees it: superscripts and subscripts marked, else NFKC and lowercase."""
+    return _SUPER.get(ch) or _SUB.get(ch) or unicodedata.normalize("NFKC", ch).lower()
+
+
 def _normalize(text: str) -> str:
-    return unicodedata.normalize("NFKC", text or "").lower()
+    return "".join(_char(ch) for ch in text or "")
+
+
+def _number_stem(word: str) -> bool:
+    """An ASCII word built on a number word: tens, tenths, sixties, fourfold, ones."""
+    if word in _WORDS or word in _BASE:
+        return True
+    for suffix, add in (("ieths", "y"), ("ieth", "y"), ("ies", "y"), ("ths", ""), ("th", ""), ("fold", ""),
+                        ("ish", ""), ("something", ""), ("s", "")):
+        if word.endswith(suffix) and len(word) > len(suffix):
+            stem = word[: -len(suffix)] + add
+            if stem in _BASE or stem in _WORDS:
+                return True
+    return False
+
+
+@lru_cache(maxsize=16384)
+def _analyse(text: str) -> tuple[tuple[tuple[int, int, str], ...], tuple[str, ...]]:
+    """(spans, stray) of one text, read once and cached.
+
+    spans: (first, last) index in the original text and the span. stray: characters with a Unicode numeric value,
+    and ASCII words built on a number word, that no span covers (fail closed).
+    """
+    chars: list[str] = []
+    origin: list[int] = []
+    for index, ch in enumerate(text or ""):
+        for c in _char(ch):
+            chars.append(c)
+            origin.append(index)
+    raw = "".join(chars)
+    found = _scan(raw)
+    covered = bytearray(len(raw) + 1)
+    for start, end, _span in found:
+        covered[start:end] = b"\x01" * (end - start)
+    stray_items: list[str] = []
+    covered_origin = {origin[k] for k in range(len(raw)) if covered[k]}  # a character is read if any part of it is
+    seen_origin: set[int] = set()
+    for k, c in enumerate(raw):
+        if origin[k] in covered_origin or origin[k] in seen_origin:
+            continue
+        ch = (text or "")[origin[k]]
+        if ch.isdigit() or c.isdigit() or unicodedata.numeric(ch, None) is not None:
+            stray_items.append(ch)
+            seen_origin.add(origin[k])
+    k = 0
+    while k < len(raw):
+        if raw[k].isascii() and raw[k].isalpha():
+            e = _ascii_word(raw, k)
+            if not any(covered[k:e]) and _number_stem(raw[k:e]):
+                stray_items.append(raw[k:e])
+            k = e
+        else:
+            k += 1
+    spans = tuple((origin[s0], origin[e0 - 1], span) for s0, e0, span in found)
+    return spans, tuple(stray_items)
 
 
 def tokens(text: str) -> list[str]:
     """Every number span in `text`, in reading order."""
-    return [span for _start, _end, span in _scan(_normalize(text))]
+    return [span for _first, _last, span in _analyse(text or "")[0]]
 
 
 def stray(text: str) -> list[str]:
-    """Characters of the original text with a Unicode numeric value that no span covers.
-
-    Fail closed: such an item is never supported. It is read on the original text, so a numeral whose NFKC form
-    holds no numeral (Ⅲ becomes the letters iii) is still caught.
-    """
-    chars: list[str] = []
-    origin: list[int] = []
-    source = text or ""
-    for index, ch in enumerate(source):
-        for c in unicodedata.normalize("NFKC", ch).lower():
-            chars.append(c)
-            origin.append(index)
-    covered = bytearray(len(source))
-    for start, end, _span in _scan("".join(chars)):
-        for k in range(start, end):
-            covered[origin[k]] = 1
-    return [ch for index, ch in enumerate(source)
-            if not covered[index] and (ch.isdigit() or unicodedata.numeric(ch, None) is not None)]
+    """What no span covers but carries a number: a character with a Unicode numeric value (Ⅲ, whose NFKC form is the
+    letters iii) or an ASCII word built on a number word (tenths). Fail closed: such an item is never supported."""
+    return list(_analyse(text or "")[1])
 
 
 def spans_in(text: str, start: int, end: int) -> list[str]:
@@ -210,14 +263,7 @@ def spans_in(text: str, start: int, end: int) -> list[str]:
     A span that the range only touches is taken whole, so a quote that starts inside 1,205 or stops inside
     3個人參與 is checked against 1,205 and 3個人參與, never against a piece of them.
     """
-    chars: list[str] = []
-    origin: list[int] = []
-    for index, ch in enumerate(text or ""):
-        for c in unicodedata.normalize("NFKC", ch).lower():
-            chars.append(c)
-            origin.append(index)
-    origin.append(len(text or ""))
-    return [span for s, e, span in _scan("".join(chars)) if origin[s] < end and origin[e - 1] >= start]
+    return [span for first, last, span in _analyse(text or "")[0] if first < end and last >= start]
 
 
 def _tail(raw: str, j: int) -> tuple[str, int]:

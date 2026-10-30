@@ -32,6 +32,35 @@
 
 Library Jobs 一個工作只有一次模型呼叫（`provider_call` 只有一筆），授權預算和「送出後沒有回答就不重送」都綁在這一次呼叫上。長文件要 N+1 次呼叫。要套用，得把 job 改成多次呼叫，並重寫 grant 的用量和 recovery 規則，這是另一個設計決定。這張票先用自己的逐次存檔達成可重跑。POST 是同步的：不能中途取消，也沒有呼叫或 token 預算上限。多次呼叫的 Library Job 是 LIB-IDEAL-007（AUTO+JOBS-002），這兩項都等它。
 
+## 第十一輪：上標、英文數字詞、例外與速度
+
+第九位驗證員確認 fail closed 對每一個 Unicode 數值字元都成立，但對 `1c77594` 判 FAIL，列出剩下的漏洞。驗證員的測試在 scratch 的 `v9/`（`test_v9.py`、`probe_raise.py`、`perf.py`），沒有改，全部通過；同樣的檢查寫進 `tests/knowledge/test_understand_round11.py`。
+
+1. **上標與下標**：NFKC 會把 10² 變成 102、5¹ 變成 51。現在先把上標數字或符號寫成「^」加數字、下標寫成「_」加數字，再做 NFKC；^ 和 _ 也是連接符號。所以 10² 是片段 10^2，不會等於 102。
+2. **英文數字詞**：
+   - 下面這些都算數字：
+     - 複數的量級詞：tens、dozens、hundreds、thousands、millions、billions、trillions；
+     - 所有序數：first 到 twelfth、thirteenth 到 ninetieth、hundredth、thousandth、millionth、billionth；
+     - once、twice、thrice。
+   - fail closed：建立在數字詞上、又不在任何片段裡的英文字（例如 tenths、sixties、fourfold、ones），由 `stray()` 回報，和數值字元一樣讓主張 INSUFFICIENT。
+3. **小數點**：連接符號加入 U+066B、U+066C、U+00B7（·）、U+2027（‧）。
+4. **extract() 的例外**：
+   - 回答裡有孤立的 surrogate（例如跳脫字元 \\ud800）時，在解析和存檔之前就判成壞回答，重跑會再問。
+   - 存結果時，如果某一列還是無法編碼，就存成失敗的一次（`result_not_encodable`），絕不丟例外。
+   - `probe_raise.py` 現在回傳 `ok=False`，沒有例外。
+5. **速度**：
+   - `candidate_pairs` 每個名稱只正規化一次。用名稱長度的子字串查集合，找出主張提到的概念。
+   - 用「內容字或概念 → 主張」的反向索引配對，每個桶最多比 40 個主張（`BUCKET_CAP`）。
+   - 備援的引文搜尋，每個段落每次執行只正規化一次（快取），對回原文的對照表也快取。
+   - `_framed` 只讀引文前後的一小段。
+   - `v9/perf.py`（200,000 字）：`far` 從 30.2 秒降到 2.4 秒，`multi` 2.2 秒，`single` 0.5 秒。
+   - 新測試用比較寬的上限，避免機器慢時誤判失敗。
+6. **概念合併的裁定**：名稱的片段和定義的片段分開比，兩者都相同（或兩邊都沒有）才合併。「Tier 2／week 3」和「Tier 3／week 2」不會合併。docstring 和 SPEC 都照這個寫。
+
+付出的代價（重新量測）：驗證員的 16 句改寫是 **15/16**，6 句引文檢查是 **6/6**，都和第十輪相同。
+
+驗證員舊測試裡依規則失敗的，仍然只有那兩個：`v3` 全形冒號、`v4` 五成員群組。
+
 ## 第十輪：讀不懂的數字字元一律不通過
 
 第八位驗證員確認對回原文的做法成立，但對 `8d58946` 判 FAIL。所有漏洞的原因相同：片段讀取器不認得某個字元時，就不產生片段，而沒有片段的項目會無聲地通過。這一輪修整類問題，不是修個案。驗證員的測試在 scratch 的 `v8/test_v8.py`，沒有改，全部通過；同樣的檢查寫進 `tests/knowledge/test_understand_round10.py`。
