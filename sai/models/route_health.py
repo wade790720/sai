@@ -48,6 +48,21 @@ _TRANSIENT = {
 # INVALID_REQUEST, MALFORMED, NOT_CONFIGURED: no cooldown. The first two are
 # about one request, not the route; the last never made a network call.
 
+# What the recheck report may say. Four buckets, never the raw enum.
+_CHECK_REASON = {
+    E.RATE_LIMITED.value: "rate_limit",
+    E.QUOTA_EXHAUSTED.value: "quota",
+    E.BILLING_REQUIRED.value: "quota",
+    E.AUTH_FAILED.value: "auth",
+}
+
+
+def check_reason(code: Optional[str]) -> Optional[str]:
+    """rate_limit / quota / auth / provider_error. None when nothing failed."""
+    if not code or code == E.NOT_CONFIGURED.value:
+        return None
+    return _CHECK_REASON.get(code, "provider_error")
+
 
 def _iso(ts: Optional[float]) -> Optional[str]:
     if ts is None:

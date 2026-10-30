@@ -1041,6 +1041,15 @@
   color: var(--sai-muted);
 }
 
+.sai-engine-card__checked {
+  grid-row: 5;
+  grid-column: 2;
+  margin-top: 2px;
+  font-size: 11px;
+  line-height: 1.35;
+  color: var(--sai-muted);
+}
+
 .sai-engine-card__foot {
   display: grid;
   gap: 4px;

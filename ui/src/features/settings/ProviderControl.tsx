@@ -17,7 +17,7 @@ import { useDialogFocus } from './useDialogFocus'
 import { useSettingsCopy } from './settingsCopy'
 import { hasAuthoritativeQuota } from './calmUx'
 import { ModelPicker, describeModel } from './ModelPicker'
-import { formatTokens, humanStatus, statusTone } from './statusLanguage'
+import { checkReport, formatTokens, humanStatus, reasonWord, routeSentence, statusTone } from './statusLanguage'
 import { CAPABILITY_LABEL, chainModelStatus, expiringSoon, localToday } from './modelChain'
 import { connectionErrorMessage } from '../../lib/runtimeConnection'
 import { Select } from '../../components/Listbox'
@@ -290,6 +290,9 @@ function EngineCard({
           {card.chain_next ? `${card.chain_next.model}（${copy('鏈')} ${card.chain_next.position}/${card.chain_next.length}）` : card.model}
         </span>
         <span className={`sai-engines__pill is-${tone}`}>{copy(status)}</span>
+        {card.route?.last_checked_at && (
+          <span className="sai-engine-card__checked">{routeSentence(card.route, copy)}</span>
+        )}
         {trackedPct != null && (
           <span className="sai-engine-card__quota">
             {card.usage_tracked!.exhausted ? copy('額度已用完') : `${trackedPct}% ${copy('剩餘')}`}
@@ -365,8 +368,13 @@ function EngineDrawer({
     setQuotaOpen(false)
   }, [card.id, card.model])
 
-  const tone = statusTone(card.health, card.route, card.configured)
-  const status = humanStatus(card.health, card.route, card.configured)
+  const named = model.trim() || card.model
+  const known =
+    [card.route, ...card.other_routes].find((r): r is RouteState => !!r && r.model === named) ?? null
+  const viewingCurrent = named === card.model
+  const shownHealth = known?.health ?? (viewingCurrent ? card.health : 'UNKNOWN')
+  const tone = statusTone(shownHealth, known, card.configured)
+  const status = humanStatus(shownHealth, known, card.configured)
   const observedForModel = card.usage_observed
     .filter((u) => u.model === (model.trim() || card.model))
     .reduce((n, u) => n + u.input_tokens + u.output_tokens, 0)
@@ -384,12 +392,8 @@ function EngineDrawer({
         const res = await runtimeProviderSettings(card.id, { model: model.trim() })
         onView(res)
         setCheck(res.check)
-        if (res.check && !res.check.ok) {
-          setErr(humanStatus(res.check.error_code || 'UNKNOWN', null, true))
-          setMsg(null)
-        } else {
-          setMsg(copy('已儲存'))
-        }
+        if (res.check && !res.check.ok) setMsg(null)
+        else setMsg(copy('已儲存'))
       } else {
         onView(await runtimeProviders())
         setMsg(copy('已儲存'))
@@ -408,8 +412,7 @@ function EngineDrawer({
       const res = await runtimeProviderCheck(card.id, model.trim() || undefined)
       onView(res)
       setCheck(res.check)
-      if (res.check?.ok) setMsg(`${copy('連線成功')} · ${Math.round(res.check.latency_ms ?? 0)} ms`)
-      else setErr(humanStatus(res.check?.error_code || 'UNKNOWN', null, true))
+      setMsg(null)
     } catch (e) {
       setErr(softError(e))
     } finally {
@@ -469,6 +472,9 @@ function EngineDrawer({
             <span>{copy("狀態")}</span>
             <span className={`sai-engines__pill is-${tone}`}>{copy(status)}</span>
           </div>
+          {known?.last_checked_at && (
+            <p className="sai-drawer__hint">{routeSentence(known, copy)}</p>
+          )}
 
           <label className="sai-drawer__field">
             <span>{copy("模型")}</span>
@@ -554,9 +560,9 @@ function EngineDrawer({
 
           {msg && <p role="status" className="sai-engines__ok">{copy(msg)}</p>}
           {err && <p role="alert" className="sai-engines__bad">{copy(err)} {copy('先檢查 Runtime 程序與連線，再重試目前操作。')}</p>}
-          {check?.ok && (
-            <p role="status" className="sai-engines__ok">
-              {copy('測試通過')} · {check.model} · {Math.round(check.latency_ms ?? 0)} ms
+          {check && (
+            <p role="status" className={check.ok ? 'sai-engines__ok' : 'sai-engines__bad'}>
+              {checkReport(check, copy)}
             </p>
           )}
 
@@ -865,7 +871,7 @@ function AdvancedPanel({ card }: { card: ProviderCard }) {
       <dt>{copy("冷卻至")}</dt>
       <dd>{r?.cooldown_until ? new Date(r.cooldown_until).toLocaleString() : '—'}</dd>
       <dt>{copy("錯誤類別")}</dt>
-      <dd>{r?.last_error_category || '—'}</dd>
+      <dd>{r && r.health !== 'AVAILABLE' && r.last_error_code ? copy(reasonWord(r.last_error_code)) : '—'}</dd>
       <dt>{copy("原生錯誤碼")}</dt>
       <dd className="sai-engines__mono">{r?.last_provider_error_code || '—'}</dd>
       <dt>{copy("安全錯誤訊息")}</dt>
@@ -877,7 +883,7 @@ function AdvancedPanel({ card }: { card: ProviderCard }) {
             <ul className="sai-drawer__other">
               {card.other_routes.map((o) => (
                 <li key={o.model}>
-                  <code>{o.model}</code> · {copy(humanStatus(o.health, o, true))}
+                  <code>{o.model}</code> · {o.last_checked_at ? routeSentence(o, copy) : copy(humanStatus(o.health, o, true))}
                   {o.last_provider_error_code && (
                     <span className="sai-engines__mono"> · {o.last_provider_error_code}</span>
                   )}
