@@ -15,6 +15,12 @@ architecture-atlas
 - **運作旅程 L3**：圖書館匯入、個人理解、對話、Research、Self Review 的端到端流程與治理條件。
 - **證據 L4**：以穩定 Atlas node id 對應 Roadmap capability id，再連到 Docs、程式、測試與 ADR。關聯可以多對多。
 
+## V3 閱讀與證據
+
+保留圖版的四層理解、Library 七環節、九系統三層敘事與 27 條不變量、版本路線及設計取捨。主幹先說明責任與取捨；能力進度、工程驗證和產品驗收放在可展開的證據區，不以能力計數代替設計方向。
+
+LIB-IDEAL-001～010 保留工單目標；缺少 canonical Roadmap 的正式連結映射時，明示未另列，不推定 Notion 即時狀態或沿用舊排期。
+
 ## 狀態與限制
 
 ROADMAP 的進度、CURRENT_STATE 的工程記錄及明確的驗收欄位各自保留。`shipped` 不自動表示 Owner 產品驗收；`fable_verified` 表示代驗記錄，不能推定本人親驗。PR-only 需要明確 PR 證據，不能由測試通過推定已進 main。

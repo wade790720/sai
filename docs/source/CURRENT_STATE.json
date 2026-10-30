@@ -1394,15 +1394,17 @@
     "architecture_atlas": {
       "status": "implemented",
       "task": "DOCS-ARCHITECTURE-ATLAS-V3",
-      "scope": "Docs-only branch integration: bilingual Handbook page, native L0-L4 navigation, canonical Roadmap/State projection, per-capability links, 27 invariants and five journeys. No new product contracts or runtime capabilities.",
-      "engineering_verification": "Original integration: full pytest 3415 passed/1 skipped; prior follow-up related Python 27 passed. Latest process fidelity: 242 src tests, app/node TypeScript, Docs validation/bundle and Vite build PASS. 156 browser checks and 10 process geometry/style checks pass with zero MOCK responses and zero runtime request attempts. Owner acceptance pending.",
+      "scope": "Docs-only V3 integration with all 16 original views plus five L3 journeys, canonical status/evidence projections, complete original 27 invariants, bilingual narrative and constrained responsive layouts. No new product contracts or runtime capabilities.",
+      "engineering_verification": "Original integration full Python: 3415 passed/1 skipped (historical). Latest full Docs review: 242 src tests, app/node TypeScript, oxlint, 27 related Python tests, Docs validation/bundle and Vite build PASS. UI: 170 full-view scenarios, 30 final-polish scenarios, 156 navigation checks and 10 process checks; zero page errors, MOCK responses or runtime request attempts. Owner acceptance pending.",
       "owner_acceptance": "pending",
       "branch": "docs/architecture-atlas-v3",
       "baseline": "dfb440052786d605333f5ae3e2d1ca9bb69e326a",
       "report": "docs/reports/architecture-atlas-v3-integration-2026-10-30.md",
       "startup_independence": "Direct development-only, non-sandbox V4 Docs entry mounts no runtime-backed Home hooks and needs no backend. Ordinary startup and working conversation state are preserved.",
-      "layout_validation": "Process now matches V3: four compact cards with 12px gaps; no added Runtime frame, explanation panel or between-card arrows; green/purple/blue/purple narrative badges and matching number colors; inline system labels, Outcome role and return connector. 10 zh-TW/en geometry checks across 320/390/768/1440/2560px pass. The earlier process-arrow layout is superseded. Understanding link icons remain inline; ADR gap remains 12px.",
-      "v3_fidelity": "V3 reading structure restored: typed object chips, paired strips, linked four-model grid, compact descriptive process cards, grant/checkpoint/receipt cards, richer understanding and Library content. Process labels describe foundations/design/future intent rather than counts of unfinished or acceptance-pending capabilities. Canonical capability/acceptance evidence is retained; World/Goal do not claim complete implementations. Owner visual/product acceptance pending."
+      "layout_validation": "17 views checked against original V3, with 102 bilingual desktop/tablet/mobile screenshots and 16 original-reference captures. Original reading hierarchy, typed chips, four-model cards, full understanding layers, Library three-strip stages, timeline, design choices, system narratives and invariant cards restored. Scoped Docs typography overrides, tablet three-column grids and journey numbering verified. See full fidelity review.",
+      "v3_fidelity": "Full page-by-page review complete: original prose hierarchy and all 27 Chinese invariants retained; canonical ADR status and progress supersede historical snapshots. Narrative reading is separate from expandable implementation/engineering/Owner evidence. No known visual defect remains in reviewed scenarios; Owner visual/product acceptance pending.",
+      "review_report": "docs/reports/architecture-atlas-v3-fidelity-review-2026-10-30.md",
+      "unresolved_mapping": "Canonical Roadmap currently has no LIB-IDEAL-001 through 010 ticket URL mappings. The UI retains themes, explicitly reports missing mappings and does not infer Notion status or invent URLs."
     }
   }
 }

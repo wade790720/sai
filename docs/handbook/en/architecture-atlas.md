@@ -15,6 +15,12 @@ architecture-atlas
 - **L3 journeys**: follow library import, personal understanding, conversation, Research and Self Review, including their governance conditions.
 - **L4 evidence**: stable Atlas node ids map to Roadmap capability ids and then to Docs, code, tests and ADRs. Relationships may be many-to-many.
 
+## V3 reading and evidence
+
+The Atlas preserves the four understanding responsibilities, seven Library stages, three narrative layers for nine systems, all 27 invariants, version roadmap and design choices. The reading backbone explains responsibilities and trade-offs first. Expand evidence to inspect capability progress, engineering verification and product acceptance; capability counts do not replace design intent.
+
+LIB-IDEAL-001 through 010 retain their ticket goals. If canonical Roadmap has no link mapping, the Atlas says so without inferring live Notion status or reusing historical scheduling.
+
 ## State and limitations
 
 ROADMAP progress, CURRENT_STATE engineering records and explicit acceptance fields remain separate. `shipped` does not imply Owner product acceptance. `fable_verified` records independent review, not necessarily the Owner’s hands-on acceptance. PR-only needs explicit PR evidence; passing tests does not establish a merge into main.
