@@ -47,13 +47,21 @@ from sai.cognition.candidates import CandidateKind, KnowledgeCandidate, Knowledg
 from sai.cognition.growth_engine import GrowthOutcome, independence_key
 from sai.knowledge.independence import KeyResolver
 from sai.cognition.universe import UniverseRef
-from sai.runtime.domain_candidate import DomainCandidate, DomainCandidateStore, DomainObservation, SupportKind
+from sai.knowledge.concept_key import concept_key
+from sai.runtime.domain_candidate import (
+    DomainCandidate,
+    DomainCandidateStore,
+    DomainObservation,
+    SupportKind,
+    normalize_label,
+)
 from sai.runtime.domain_placement import DomainPlacement, DomainPlacementStore, PlacementObservation
-from sai.runtime.domain_signal import DomainSignal, DomainSignalStore
+from sai.runtime.domain_signal import DomainSignal, DomainSignalStore, is_archived
 from sai.runtime.domain_signal import USER_NAMED as SIGNAL_USER_NAMED
-from sai.runtime.lexical_bridge import tokenize
+from sai.runtime.lexical_bridge import scoring_tokens, tokenize
 from sai.runtime.personal_context import PersonalContextStore
 from sai.runtime.world_router import WorldRouterOutcome
+from sai.vocabulary import REJECTED_STATUS
 
 #: PROJECT/GOAL/INTEREST are the categories the ticket names as "durable Self
 #: item" strong enough to license immediate formation (WORKING_CONTEXT and
@@ -62,6 +70,8 @@ from sai.runtime.world_router import WorldRouterOutcome
 STRONG_SELF_CATEGORIES = frozenset({"PROJECT", "GOAL", "INTEREST"})
 
 MAX_KNOWLEDGE_SCAN = 200
+#: LIB-GROWTH-DOMAIN-CAP-001: how many domains and signals a new label is compared with.
+MAX_DOMAIN_SCAN = 500
 
 
 @dataclass
@@ -193,14 +203,17 @@ class DomainFormationService:
             for candidate in outcome.created:
                 if candidate.kind != CandidateKind.CONCEPT:
                     continue
-                label = str(candidate.title or "").strip()
-                if not label:
+                title = str(candidate.title or "").strip()
+                if not title:
                     continue
+                # LIB-GROWTH-DOMAIN-CAP-001: look before creating a domain.
+                label = self.existing_domain_label(title)
                 signal = self.domain_signals.record(
                     workspace_id=self.workspace_id,
                     label=label,
                     origin="INFERRED",
-                    reason="source-grounded concept from an activated source",
+                    reason="source-grounded concept from an activated source"
+                    + ("" if label == title else f" ({title} joins an existing domain)"),
                     run_id=None,
                     independence_key=key,
                 )
@@ -430,6 +443,41 @@ class DomainFormationService:
 
     # -- bounded, deterministic cross-checks (no embeddings) -----------------
 
+    def existing_domain_label(self, label: str) -> str:
+        """LIB-GROWTH-DOMAIN-CAP-001: the label a new source concept files its domain signal under.
+
+        A label that a domain or signal already carries stays as it is. Otherwise the
+        concept joins the closest active domain, else the closest open signal: the same
+        concept key (concept_key synonyms), else the most shared word or two-character
+        tokens. Nothing close keeps the label, so a new domain can form. Domains come
+        first. A rejected label is never a target. Nothing here renames, merges or
+        confirms a domain; a CONFIRMED domain only gains support, as an exact label did.
+        """
+        norm = normalize_label(label)
+        domains = self.domain_candidates.list_all(workspace_id=self.workspace_id, limit=MAX_DOMAIN_SCAN)
+        signals = [s for s in self.domain_signals.list_recent(workspace_id=self.workspace_id, limit=MAX_DOMAIN_SCAN)
+                   if not is_archived(s)]
+        known = {d.normalized_label for d in domains} | {normalize_label(a) for d in domains for a in d.aliases}
+        if not norm or norm in known or any(normalize_label(s.label) == norm for s in signals):
+            return label
+        rejected = {d.normalized_label for d in domains if d.lifecycle == REJECTED_STATUS}
+        active = [(d.label, [d.label, *d.aliases, d.display_name or ""]) for d in domains
+                  if d.lifecycle != REJECTED_STATUS]
+        open_signals = [(s.label, [s.label]) for s in signals if normalize_label(s.label) not in rejected]
+        key = concept_key(label)
+        words = _match_tokens(label)
+        for group in (active, open_signals):
+            best, best_shared = None, 0
+            for target, names in group:
+                if key and any(concept_key(n) == key for n in names if n):
+                    return target
+                shared = max(len(words & _match_tokens(n)) for n in names)
+                if shared > best_shared:
+                    best, best_shared = target, shared
+            if best is not None:
+                return best
+        return label
+
     def _matching_self_ref(self, label: str) -> Optional[str]:
         """Any active Self item (not only PROJECT/GOAL/INTEREST) counts as
         the "separate durable Self support" leg of rule 2/3 — that bar is
@@ -458,6 +506,11 @@ class DomainFormationService:
             if label_tokens & title_tokens:
                 return candidate.id
         return None
+
+
+def _match_tokens(text: str) -> set[str]:
+    """Tokens that can say two labels share a subject: no stopwords, no lone digits or characters."""
+    return {t for t in scoring_tokens(text) if len(t) > 1 and not t.isdigit()}
 
 
 __all__ = ["DomainFormationService", "FormationResult", "STRONG_SELF_CATEGORIES"]

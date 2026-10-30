@@ -339,7 +339,7 @@ class LibraryReorg:
         of the same job finds what it already wrote and adds nothing (LIBRARY-JOBS-001)."""
         by_id = {row["id"]: row for row in rows}
         counts = {"catalogue": len(rows), "unknown_id": 0, "too_long": 0, "unchanged": 0,
-                  "over_limit": 0, "rejected_before": 0, "repeat": 0}
+                  "over_limit": 0, "merged": 0, "rejected_before": 0, "repeat": 0}
         request_id = f"reorg_{uuid4().hex[:12]}"
         tree = self.library.tree()["domains"]
         domains = {d["domain"] for d in tree if d["domain"] not in (UNCLASSIFIED, ARCHIVE)}
@@ -348,8 +348,23 @@ class LibraryReorg:
         free_domains = self.codes.free_domains()
         coded_domains: set[str] = set()  # new domain codes this run will take
         coded_topics: dict[str, set[str]] = {}
+        merged_to: dict[str, str] = {}  # a proposed domain past the limit -> the shelf its first source got
         written: list[dict[str, Any]] = []
         seen: set[str] = set()
+
+        def fits(d: str, t: str) -> bool:
+            """The shelf stays inside the tree limits and can still get its codes."""
+            if d not in domains and d not in (UNCLASSIFIED, ARCHIVE) and len(domains) >= MAX_DOMAINS:
+                return False
+            if t not in topics.get(d, set()) and len(topics.get(d, set())) >= MAX_TOPICS:
+                return False
+            if d == UNCLASSIFIED:
+                return True
+            if d not in coded_domains and self.codes.domain(d) is None and len(coded_domains) >= free_domains:
+                return False
+            return not (t not in coded_topics.get(d, set()) and self.codes.topic(d, t) is None
+                        and len(coded_topics.get(d, set())) >= self.codes.free_topics(d))
+
         with self._lock:
             existing = self._current() if job_id else {}
             old_pending = {r["source_id"]: r for r in self.pending() if not (job_id and r.get("job_id") == job_id)}
@@ -378,19 +393,26 @@ class LibraryReorg:
                 if (domain, topic, title) == (row["domain"], row["topic"], row["title"]):
                     counts["unchanged"] += 1
                     continue
+                merged_from = None
+                if not fits(domain, topic):
+                    # LIB-GROWTH-DOMAIN-CAP-001: past a limit, merge into the nearest existing shelf; never drop.
+                    target = _nearest_shelf(domain, topic, row["domain"], tree, domains, topics, fits,
+                                            merged_to.get(domain))
+                    if target is None:
+                        counts["over_limit"] += 1
+                        continue
+                    merged_to.setdefault(domain, target[0])
+                    merged_from = {"domain": domain, "topic": topic}
+                    domain, topic = target
+                    counts["merged"] += 1
+                    if (domain, topic, title) == (row["domain"], row["topic"], row["title"]):
+                        counts["unchanged"] += 1
+                        continue
                 new_domain = domain not in domains and domain not in (UNCLASSIFIED, ARCHIVE)
-                new_topic = topic not in topics.get(domain, set())
-                if (new_domain and len(domains) >= MAX_DOMAINS) or (new_topic and len(topics.get(domain, set())) >= MAX_TOPICS):
-                    counts["over_limit"] += 1
-                    continue
                 code_domain = (domain != UNCLASSIFIED and domain not in coded_domains
                                and self.codes.domain(domain) is None)
                 code_topic = (domain != UNCLASSIFIED and topic not in coded_topics.get(domain, set())
                               and self.codes.topic(domain, topic) is None)
-                if ((code_domain and len(coded_domains) >= free_domains)
-                        or (code_topic and len(coded_topics.get(domain, set())) >= self.codes.free_topics(domain))):
-                    counts["over_limit"] += 1
-                    continue
                 target = {"domain": domain, "topic": topic, "title": title}
                 if any(r.get("to") == target for r in self._rejected(sid)):
                     counts["rejected_before"] += 1
@@ -418,6 +440,8 @@ class LibraryReorg:
                     "source_id": sid,
                     "from": {"domain": row["domain"], "topic": row["topic"], "title": row["title"]},
                     "to": target,
+                    # LIB-GROWTH-DOMAIN-CAP-001: the shelf the model named, when it had no free code.
+                    **({"merged_from": merged_from} if merged_from else {}),
                     "reason": reason,
                     "by": "sai",
                     "status": PENDING,
@@ -497,6 +521,38 @@ class LibraryReorg:
     def _append(self, row: dict[str, Any]) -> None:
         self.file.parent.mkdir(parents=True, exist_ok=True)
         append_jsonl_line(self.file, json.dumps(row, ensure_ascii=False))
+
+
+def _nearest_shelf(domain: str, topic: str, current: str, tree: list[dict[str, Any]], domains: set[str],
+                   topics: dict[str, set[str]], fits: Any, earlier: Optional[str]) -> Optional[tuple[str, str]]:
+    """LIB-GROWTH-DOMAIN-CAP-001: the existing (domain, topic) nearest to a shelf that does not fit.
+
+    The domain is the one an earlier source with the same proposed domain went to, else the one
+    sharing the most words with the proposed domain and topic (concept key first), else the
+    source's own domain, else the first in the tree. The proposed topic stays when it fits there,
+    else the nearest existing topic of that domain. None only when no existing shelf fits.
+    """
+    from sai.knowledge.concept_key import concept_key
+    from sai.runtime.lexical_bridge import scoring_tokens
+
+    order = [d["domain"] for d in tree] + sorted(domains - {d["domain"] for d in tree})
+    order = [d for d in dict.fromkeys(order) if d in domains and d not in (UNCLASSIFIED, ARCHIVE)]
+    words = scoring_tokens(f"{domain} {topic}")
+    key = concept_key(domain)
+
+    def score(d: str) -> tuple[int, int, int, int]:
+        names = [d, *topics.get(d, set())]
+        return (d == earlier, bool(key) and concept_key(d) == key,
+                max(len(words & scoring_tokens(n)) for n in names), d == current)
+
+    for d in sorted(order, key=score, reverse=True):  # sorted is stable: ties keep tree order
+        if fits(d, topic):
+            return d, topic
+        t_words = scoring_tokens(topic)
+        for t in sorted(sorted(topics.get(d, set())), key=lambda t: len(t_words & scoring_tokens(t)), reverse=True):
+            if fits(d, t):
+                return d, t
+    return None
 
 
 def clear_shelf_name(name: str) -> bool:
