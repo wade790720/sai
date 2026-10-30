@@ -170,7 +170,7 @@ def check_query(query: str, origin: Any, *, denied_terms: set[str],
     planner's claim: an unknown or malformed label is refused, and USER_ORIGIN
     is verified against the question itself (every word must be the person's).
     NORMALIZED / RESEARCH_DERIVED cannot be verified lexically; the caller runs a
-    separate grounding check on them (core._search_grounding)."""
+    separate grounding check on them (ResearchService._search_grounding)."""
     from sai.models.secrets import redact
 
     if not isinstance(origin, str) or origin not in ORIGINS:
