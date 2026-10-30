@@ -31,10 +31,22 @@
 
 P25 維持 ENTAILED。規則 R4：主張保留兩個選項之一時，對那個選項算蘊含。引文說了「每年一月」，「或在…時提前」只是多一個時機，主張沒有否認它。改成 NEUTRAL 就要改 R4，而 P22 與 P25 是為了測 R4 寫的。
 
+## 二之一、第三輪修正（support/3，驗證者的阻擋項目）
+
+驗證者發現：第二輪只把引文的「不是 Y」拿掉，主張自己的「不是 Y」仍算否定，Y 的數字也照樣讀。所以照抄引文的主張（「…12 hours, not 18 hours.」）被判成確定的矛盾，也不會送給模型。正確的否定改寫（「沒有用過濾水」對「用自來水，不是過濾水」）16 組中錯 15 組。語料 352 句對自己有 5 句被判矛盾。
+
+- 主張和引文用同樣的方式分句。兩邊的對比部分（子句開頭的「not」「不是」「並非」，以及句中的「rather than Y」「instead of Y」「而不是 Y」）都不當成主張的否定、方向、單位、條件或數字。
+- 主張的每個子句，各自對它最相符的引文子句。任何一個子句確定矛盾，整個主張就是矛盾。
+- 主張子句含有只出現在引文對比部分的字或數字時，這個子句是在說 Y。它否定 Y，就跟引文一致。它肯定 Y 時，只有同時帶著引文本身的框架（兩個以上只在引文主要子句出現的實詞，例如「the trial steeps coffee … 18 hours」），才是確定的矛盾；否則是不確定，交給模型。
+- 多子句的主張：子句碰不到引文被否定的部分，或同一個主張的另一個子句已經對到同一句、正負一致時，結果是不確定，不是確定的矛盾。紅曦七號與酸種酵種這兩個語料句子就屬於這種情況。
+- 只有一個子句的主張，仍照第二輪的規則（P39「要付」對「免費」仍是矛盾）。
+- 新增測試：語料每一句對自己都不會是 CONTRADICTED。
+
 ## 三、人工標記樣本
 
-- 檔案：`tests/fixtures/support_pairs/pairs.yaml`，86 組，中文、英文與中英混合。來源是 LIB-IDEAL-001 語料、L001 長文件、LIB-IDEAL-003 驗證者交給本票的案例。
+- 檔案：`tests/fixtures/support_pairs/pairs.yaml`，102 組，中文、英文與中英混合。來源是 LIB-IDEAL-001 語料、L001 長文件、LIB-IDEAL-003 驗證者交給本票的案例。
 - 第二輪多了 26 組：12 組「X，不是 Y」更正（10 組 X 主張是 ENTAILED，2 組 Y 主張是 CONTRADICTED），14 組語料句子的改寫（ENTAILED，不是幾乎照抄）。更正句是依語料文件寫的，因為語料裡這種句子很少。
+- 第三輪再多 16 組，金標都是 ENTAILED：7 組照抄引文的主張（含「X，不是 Y」），7 組正確的 Y 否定改寫，2 組多子句主張。
 - 標記人：本票執行者。規則寫在檔案開頭（R1–R6）。標記在跑檢查之前就定好，沒有為了檢查而改。
 - 指令：`python scripts/eval_support.py`（`--json` 輸出完整結果）。
 
@@ -42,11 +54,11 @@ P25 維持 ENTAILED。規則 R4：主張保留兩個選項之一時，對那個�
 
 | 金標 \ 本機 | CONTRADICTED | NEUTRAL | UNCHECKED |
 |---|---|---|---|
-| ENTAILED（51） | 0 | 8 | 43 |
+| ENTAILED（67） | 0 | 8 | 59 |
 | CONTRADICTED（21） | 17 | 0 | 4 |
 | NEUTRAL（14） | 0 | 11 | 3 |
 
-- 判錯 15／86，錯誤率 17.4%。第一輪的 60 組：判錯 8／60（13.3%，第一輪是 15%）。
+- 判錯 15／102，錯誤率 14.7%（第二輪 86 組時是 17.4%）。第三輪新增的 16 組全部判對。
 - 金標 ENTAILED 被判 CONTRADICTED：0 組（第一輪 1 組，P04）。
 - 真的矛盾沒有減少：第一輪的 19 組仍抓到 15 組，新的 2 組 Y 主張都抓到。
 - 交辦案例（上半年／下半年、more than／less than、5 mg/kg／5 mg/day）全部判對。
@@ -54,7 +66,8 @@ P25 維持 ENTAILED。規則 R4：主張保留兩個選項之一時，對那個�
 
 ### 取捨
 
-- 改寫的假警報是 NEUTRAL，不是 CONTRADICTED：51 組 ENTAILED 中有 8 組。其中 2 組是「不確定」，仍會送給模型。
+- 改寫的假警報是 NEUTRAL，不是 CONTRADICTED：67 組 ENTAILED 中有 8 組。其中 3 組是「不確定」，仍會送給模型。
+- 第三輪：肯定 Y 但沒有帶著引文框架的主張（「冷萃浸泡 18 小時」對「並非浸泡 18 小時，而是浸泡 12 小時」）現在是不確定的 NEUTRAL，交給模型，不再是確定的矛盾。樣本裡沒有這種矛盾。
 - 第一輪 P29（「More than 12 tasters」對「only 12 tasters」）是碰巧抓到的：當時讀到別的子句的「less bitter」。改成只讀最相符的子句後就抓不到了，所以把「only 數字」、「只有 數字」、「僅 數字」加進「少於」的方向線索。
 - 「無」、「非」改成弱線索：「無人看守」對「自動化」不再判矛盾；代價是「無」造成的真矛盾只會是不確定的 NEUTRAL，要靠模型。樣本裡沒有這種矛盾。「免」仍是強線索（P39 的「免費」）。
 
@@ -71,15 +84,18 @@ P25 維持 ENTAILED。規則 R4：主張保留兩個選項之一時，對那個�
 | P51 | added | NEUTRAL | UNCHECKED | 主張多了引文沒說的事（rye flour） |
 | P57 | added | NEUTRAL | UNCHECKED | 主張把一家公司的數字說成整個產業 |
 | P75 | paraphrase | ENTAILED | NEUTRAL | 「each day」不在分母詞表裡（per day 才算） |
-| P76 | paraphrase | ENTAILED | NEUTRAL（不確定） | 主張跨兩句，一句有 never |
-| P77 | paraphrase | ENTAILED | NEUTRAL | 「once」被數字讀取器讀成數字（一次） |
+| P76 | paraphrase | ENTAILED | NEUTRAL（不確定） | 主張的「At Kestrel Labs」碰不到引文否定的部分 |
+| P77 | paraphrase | ENTAILED | NEUTRAL（不確定） | 主張的兩個子句對到同一句引文，正負不同 |
 | P78 | paraphrase | ENTAILED | NEUTRAL | 引文有 usually，主張的 most 不在保留詞表裡 |
 | P80 | paraphrase | ENTAILED | NEUTRAL | 「一天」不在分母詞表裡（每天才算） |
 | P84 | paraphrase | ENTAILED | NEUTRAL（不確定） | 只有引文有 without（without notice） |
 | P86 | paraphrase | ENTAILED | NEUTRAL | 「a fifth」對「20%」，數字寫法不同 |
 
-## 四、驗證者的探針（support/2）
+## 四、驗證者的探針（support/3）
 
+- 語料每一句對自己：352 句中 0 句 CONTRADICTED（第二輪 5 句）。
+- 正確的 Y 否定改寫：16 組中 0 組 CONTRADICTED（第二輪 15 組）。
+- 「X，不是 Y」對比探針：30 組中 11 組沒抓到應有的矛盾。其中 10 組是不確定的 NEUTRAL，會送給模型；1 組是 UNCHECKED（「For children: not recommended.」，子句開頭的否定被當成對比部分）。這些多半是弱線索與子句開頭的否定，排在後續工單。
 - 語料裡沒有否定的子句當主張：65 組中 0 組 CONTRADICTED（第一輪 5／66）。
 - 手寫改寫：28 組中 0 組 CONTRADICTED，8 組 NEUTRAL（第一輪 13／28 有假警報，其中有 CONTRADICTED）。
 - 不算否定的線索：33 組中 32 組 UNCHECKED；1 組 NEUTRAL 是主張拿掉了「大約」，依規則 R3 是對的。
