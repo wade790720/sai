@@ -32,6 +32,32 @@
 
 Library Jobs 一個工作只有一次模型呼叫（`provider_call` 只有一筆），授權預算和「送出後沒有回答就不重送」都綁在這一次呼叫上。長文件要 N+1 次呼叫。要套用，得把 job 改成多次呼叫，並重寫 grant 的用量和 recovery 規則，這是另一個設計決定。這張票先用自己的逐次存檔達成可重跑。POST 是同步的：不能中途取消，也沒有呼叫或 token 預算上限。多次呼叫的 Library Job 是 LIB-IDEAL-007（AUTO+JOBS-002），這兩項都等它。
 
+## 第十輪：讀不懂的數字字元一律不通過
+
+第八位驗證員確認對回原文的做法成立，但對 `8d58946` 判 FAIL。所有漏洞的原因相同：片段讀取器不認得某個字元時，就不產生片段，而沒有片段的項目會無聲地通過。這一輪修整類問題，不是修個案。驗證員的測試在 scratch 的 `v8/test_v8.py`，沒有改，全部通過；同樣的檢查寫進 `tests/knowledge/test_understand_round10.py`。
+
+1. **出錯時不通過（fail closed）**：
+   - 主張或概念的原文裡，只要有 Unicode 數值的字元（阿拉伯-印度數字、½、①、上標、壹、廿、Ⅲ 等）不在任何片段裡，引文檢查就判 INSUFFICIENT。
+   - 合併時，這個字元算成它自己的片段，所以只有完全相同才會合併。
+   - 這個檢查是在原文上做，所以 NFKC 之後變成字母的 Ⅲ（iii）也抓得到。
+   - 新測試走過一份 Unicode 數值字元的樣本：每隔 7 個取 1 個，再加上指定的字元，共 300 個以上。每一個都不能誤判 SUPPORTED，也不能被合併。
+2. **數字字元**：
+   - 數字串加入大寫數字（壹貳參肆伍陸柒捌玖拾佰仟）、廿卅卌、簡體的两万亿，以及兆。
+   - 其他所有有 Unicode 數值的字元，也都算數字字元。
+   - 代價：「參與」「參考」的「參」現在也是數字，會產生片段。
+3. **破折號**：任何 Unicode Pd 字元和 U+2212，前面沒有數字時是負號，夾在兩個數字之間時是範圍。
+4. **尾巴**：數字後面的任何 Unicode 字母都會保留，例如 µg、ドル、달러、Ω。上限是 4 個非 ASCII 字母，或 2 個英文字；「5 million」的 million 這種量級詞也算在尾巴裡。
+5. **英文數字詞**：
+   - 加入 million、billion、trillion、half、quarter、dozen。
+   - 「a」「an」只有後面接量級詞時才算數字。
+   - 「and a half」「and a quarter」可以連接數字詞。
+   - 所以「a million users」和「a billion users」不同。
+6. **概念名稱**：合併時，名稱和定義的片段一起比（彙整的 `same`、群組的遞移檢查、同名自動合併）。名稱的合併鍵加入名稱的片段，所以「Tier 1.5」和「Tier 15」不會被當成同名。
+
+付出的代價（重新量測）：驗證員的 16 句改寫是 **15/16**，6 句引文檢查是 **6/6**，都和第九輪相同。
+
+驗證員舊測試裡依規則失敗的，仍然只有那兩個：`v3` 全形冒號、`v4` 五成員群組。
+
 ## 第九輪：數字對原文檢查，片段尾巴加長
 
 第七位驗證員確認片段規則本身成立，但對 `f1fcfd0` 判 FAIL，指出三個漏洞。驗證員的測試在 scratch 的 `v7/test_v7.py`，沒有改，19 個全部通過；同樣的檢查寫進 `tests/knowledge/test_understand_round9.py`。
@@ -340,6 +366,9 @@ LIB-IDEAL-001 的分支 `claude/lib-ideal-001-2b944d` 還沒有在 `origin/main`
 - 第九輪：`tests/knowledge/test_understand_round9.py` 新增；本票 repo 測試加上驗證員 `adv/`、`v2/` 到 `v6/` 的測試：`398 passed`，只有 `v3` 全形冒號和 `v4` 五成員群組兩個依規則失敗；`v7/test_v7.py`：`19 passed`。
 - `python -m pytest -q`（第九輪最後的程式）：`3653 passed, 1 skipped in 1418.43s (0:23:38)`。
 - 第九輪的 UI 檢查：vitest `Test Files  39 passed (39)`、`Tests  229 passed (229)`；`tsc` app 與 node（`--noEmit --incremental false`）都是 exit 0；`vite build` `✓ built in 2.34s`。
+- 第十輪：`tests/knowledge/test_understand_round10.py`（含 300 個以上的 Unicode 數值字元樣本）；本票 repo 測試加上驗證員 `adv/`、`v2/` 到 `v6/` 的測試：`706 passed`，只有 `v3` 全形冒號和 `v4` 五成員群組兩個依規則失敗；`v7/` 與 `v8/`：`42 passed`。
+- `python -m pytest -q`（第十輪最後的程式）：`3961 passed, 1 skipped in 1045.65s (0:17:25)`。
+- 第十輪的 UI 檢查：vitest `Test Files  39 passed (39)`、`Tests  229 passed (229)`；`tsc` app 與 node（`--noEmit --incremental false`）都是 exit 0；`vite build` `✓ built in 1.11s`。
 - 第六輪的 UI 檢查：vitest `Test Files  39 passed (39)`、`Tests  229 passed (229)`；`tsc -p tsconfig.app.json --noEmit --incremental false` 和 `tsc -p tsconfig.node.json --noEmit --incremental false` 都是 exit 0；`vite build` `✓ built in 1.17s`。
 - `ui/node_modules` 是協調者加的 junction，沒有刪、沒有改名，也沒有安裝東西進去。vite 和 vitest 透過 scratch 裡的 wrapper config 跑，cacheDir 和 outDir 都在 scratch：
   - `npx vitest run --dir src`：`Test Files  39 passed (39)`、`Tests  229 passed (229)`

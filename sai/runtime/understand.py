@@ -221,6 +221,8 @@ def _cite(item_text: str, segment_id: Any, quote: Any, by_id: dict[str, Any]) ->
             held = Counter(numbers.spans_in(text, start, end))
             need = Counter(numbers.tokens(item_text))
             absent = [span for span, count in sorted(need.items()) for _ in range(count - held.get(span, 0))]
+            # Fail closed: a numeric character the span reader did not read is never supported.
+            absent += [f"unread numeral {ch}" for ch in numbers.stray(item_text)]
             reason = f"figures not in the source text: {', '.join(absent[:5])}" if absent else None
     sid = found or (wanted if wanted in by_id else None)
     seg = by_id.get(sid) if sid else None
@@ -340,20 +342,30 @@ def _numbers_agree(a: str, b: str) -> bool:
 
 
 def _concepts_fit(keep: dict[str, Any], other: dict[str, Any]) -> bool:
-    """other may join keep's group only when its definition holds the same number spans as every member's.
+    """other may join keep's group only when its name and definition hold the same number spans as every
+    member's (Tier 2 discount and Tier 3 discount never merge, whatever their definitions say).
 
     A member joins only with spans equal to the group's, so every member of a group holds the same spans and
     one comparison with the first member is the transitive check. Spans are cached per text, so a merge
     loop never reads a definition twice.
     """
-    return numbers.values_equal(keep.get("definition") or "", other.get("definition") or "")
+    return numbers.values_equal(_concept_text(keep), _concept_text(other))
+
+
+def _concept_text(concept: dict[str, Any]) -> str:
+    """Name and definition, kept apart by a line no tail crosses."""
+    return f"{concept.get('name') or ''}\n|\n{concept.get('definition') or ''}"
 
 
 @lru_cache(maxsize=8192)
 def _norm_name(name: str) -> str:
+    """The merge key of a name: its normalized text plus its number spans.
+
+    grounding.normalize drops punctuation, so Tier 1.5 and Tier 15 would share a key; the spans keep them apart.
+    """
     from sai.cognition.grounding import normalize
 
-    return normalize(name)
+    return normalize(name) + "#" + "|".join(numbers._spans(name))
 
 
 def _absorb(keep: dict[str, Any], other: dict[str, Any]) -> None:
@@ -484,14 +496,16 @@ def candidate_pairs(claims: list[dict[str, Any]], concepts: list[dict[str, Any]]
     when one unit carries different numbers, when only one side has a negation cue, or when one side
     reads like a conclusion (should, therefore, 因此). Built here, without a model.
     """
-    names = [_norm_name(c["name"]) for c in concepts if len(_norm_name(c["name"])) >= 2]
+    from sai.cognition.grounding import normalize
+
+    names = [normalize(c["name"]) for c in concepts if len(normalize(c["name"])) >= 2]
     facts = []
     for c in claims:
         text = c["text"]
         facts.append({"claim": c, "window": c["id"].split(".")[0], "words": _content(text),
                       "qty": _quantities(text), "neg": bool(_NEGATION.search(text)),
                       "end": bool(_CONCLUSION.search(text)),
-                      "concepts": {n for n in names if n in _norm_name(text)}})
+                      "concepts": {n for n in names if n in normalize(text)}})
     scored = []
     for i, a in enumerate(facts):
         for b in facts[i + 1:]:
