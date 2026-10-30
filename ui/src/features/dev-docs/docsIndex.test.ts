@@ -36,7 +36,7 @@ describe('Ctrl+K docs index', () => {
     const ids = documentOutline(body).filter((h) => h.level === 2 || h.level === 3).map((h) => h.id)
     const anchors = hits.filter((h) => h.key.startsWith('docs:p1:')).map((h) => decodeURIComponent(h.path.split('#')[1]))
     expect(anchors).toEqual(ids)
-    expect(hits.find((h) => h.key === 'docs:p1')?.path).toBe('/next?view=docs&doc=%2Fhandbook%2Fp1')
+    expect(hits.find((h) => h.key === 'docs:p1')?.path).toBe('/?view=docs&doc=%2Fhandbook%2Fp1')
   })
 
   it('gives Ctrl+Enter an editor link at the heading line', () => {

@@ -59,7 +59,7 @@ describe('anchors', () => {
   const ex = (anchor: unknown, quote = 'q') => ({ anchor, quote }) as Pick<Excerpt, 'anchor' | 'quote'>
   it('maps a video anchor to an in-Sai link', () => {
     expect(excerptSource(ex({ kind: 'video', source_ref: 'youtube:dQw4w9WgXcQ', t_start: 96.4, quote_hash: 'h' }))).toEqual({ kind: 'video', videoId: 'dQw4w9WgXcQ', t: 96.4 })
-    expect(videoHref('dQw4w9WgXcQ', 96.4)).toBe('/next?video=dQw4w9WgXcQ&t=96')
+    expect(videoHref('dQw4w9WgXcQ', 96.4)).toBe('/?video=dQw4w9WgXcQ&t=96')
     expect(youtubeWatchUrl('dQw4w9WgXcQ', 96)).toBe('https://www.youtube.com/watch?v=dQw4w9WgXcQ&t=96s')
   })
   it('refuses a bad video ref and a non-http web url', () => {

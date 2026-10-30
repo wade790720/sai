@@ -12,8 +12,6 @@
     "build": "tsc -b && vite build",
     "lint": "oxlint",
     "preview": "vite preview",
-    "check:board": "node scripts/check-board-engine.mjs",
-    "check:runtime-trace": "node scripts/check-runtime-trace.mjs",
     "check:review-ux": "node scripts/check-review-ux.mjs",
     "check:attachments": "node scripts/check-attachments.mjs",
     "check:citations": "node scripts/check-citations.mjs",

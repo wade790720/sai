@@ -55,12 +55,12 @@ test('one entry per document, a version list, and a page and paragraph locator',
   const second = 'Quarterly report, second version with changes.'
   // The third drop is the second version's bytes under another name: a same-content copy.
   for (const dir of [drop('Quarterly report, first version of the text.'), drop(second), drop(second, 'report-copy.pdf')]) {
-    await page.goto('/next')
+    await page.goto('/')
     await expect(page.getByRole('button', { name: 'Folder', exact: true })).toBeVisible({ timeout: 20_000 })
     await page.getByTestId('composer-folder').setInputFiles(dir)
     await expect(page.getByTestId('col-summary')).toHaveAttribute('data-readable', '1', { timeout: 30_000 })
   }
-  await page.goto('/next?view=knowledge')
+  await page.goto('/?view=knowledge')
   await page.getByTestId('k-pane-library').click()
   await page.locator(`[data-testid="lib-topic"][data-topic="${TOPIC}"]`).first().click()
   const rows = page.locator(`[data-testid="lib-source"][data-topic="${TOPIC}"]`)
@@ -79,7 +79,7 @@ test('one entry per document, a version list, and a page and paragraph locator',
   await expect(page.getByTestId('lib-quote-locator').first()).toHaveText('page 1 · paragraph 1')
 
   await page.evaluate(() => localStorage.setItem('sai.ui.locale', 'zh-TW'))
-  await page.goto('/next?view=knowledge')
+  await page.goto('/?view=knowledge')
   await page.getByTestId('k-pane-library').click()
   await page.locator(`[data-testid="lib-topic"][data-topic="${TOPIC}"]`).first().click()
   await rows.first().click()

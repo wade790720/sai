@@ -13,7 +13,7 @@ async function askAndHighlight(page: Page) {
       localStorage.removeItem('sai.lastThreadId')
     }
   })
-  await page.goto('/next')
+  await page.goto('/')
 
   // Words unique to this run: recall matches on shared words, so a quote reused
   // across runs would pull earlier highlights into the (truncated) mock echo.

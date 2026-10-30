@@ -33,7 +33,7 @@ test('plan, tick and review today; Profile shows the day and the sentence', asyn
     localStorage.setItem('sai.ui.locale', 'en')
     localStorage.setItem('sai.daily.eveningOffered', date) // keep the 22:30 offer out of this flow
   }, today)
-  await page.goto('/next')
+  await page.goto('/')
 
   const island = page.locator('.sn-d-island')
   await island.getByRole('button', { name: 'Daily Sync' }).click()

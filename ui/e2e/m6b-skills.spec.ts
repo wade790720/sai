@@ -85,7 +85,7 @@ test('import a skill zip, read it in full, install, turn off, export and delete 
     await stubSkills(page, skillMd, name, pkg)
   }
 
-  await page.goto('/next')
+  await page.goto('/')
   await page.locator('.sn-orbit [data-id="skills"]').click()
   await expect(page.getByRole('heading', { name: 'Skills', level: 1 })).toBeVisible()
   await expect(page.getByRole('note').first()).toContainText("Sai never runs a skill's scripts")
@@ -128,7 +128,7 @@ test('"Useful" on an answer is recorded and shown again after a reload', async (
   await page.addInitScript(() => {
     if (!sessionStorage.getItem('e2e.m6b')) { sessionStorage.setItem('e2e.m6b', '1'); localStorage.removeItem('sai.lastThreadId') }
   })
-  await page.goto('/next')
+  await page.goto('/')
   const question = `e2e useful ${Date.now()}`
   const ask = page.getByRole('textbox', { name: 'Ask Sai…' })
   await ask.fill(question)
@@ -163,7 +163,7 @@ test('Growth shows the north-star tiles', async ({ page, request }) => {
     await page.route('**/v1/metrics/north-star', (route) => route.fulfill({ json: { ok: true, ...expected } }))
     await page.route('**/v1/memory?*', (route) => route.fulfill({ json: { ok: true, count: 0, items: [] } }))
   }
-  await page.goto('/next')
+  await page.goto('/')
   await page.locator('.sn-orbit [data-id="experience"]').click()
   const tiles = page.getByRole('region', { name: 'Are your highlights working for you?' })
   await expect(tiles).toContainText(`${expected.recalled}Highlights recalled`)

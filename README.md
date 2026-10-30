@@ -18,9 +18,9 @@ npm install
 npm run dev
 ```
 
-`npm run dev` 會一起啟動本機 runtime（`127.0.0.1:8787`）。介面在 `http://localhost:5173/next`。直接執行 vite 不會啟動 runtime（TEST-ISOLATION-002）。
+`npm run dev` 會一起啟動本機 runtime（`127.0.0.1:8787`）。介面在 `http://localhost:5173/`。直接執行 vite 不會啟動 runtime（TEST-ISOLATION-002）。
 
-開發版才有的文件入口：`/next?view=docs`。正式建置沒有它。
+開發版才有的文件入口：`/?view=docs`。正式建置沒有它。`/next` 會轉回 `/`，並保留查詢字串。
 
 模型金鑰在介面的設定頁輸入，寫到 `.env.local`，不進 git。沒有金鑰也能用示範供應商啟動。
 
@@ -51,7 +51,7 @@ npx vitest run
 - `sai/runtime/`：runtime 與 `SaiCore`（HTTP 入口 `SaiCore.chat`，一輪的核心 `SaiCore.handle`）。
 - `sai/models/`：`ModelRouter`、供應商與模型鏈。
 - `sai/knowledge/`、`sai/cognition/`：知識物件與成長。
-- `ui/`：React 介面；V4 在 `/next`。
+- `ui/`：React 介面；V4 在 `/`。
 - `docs/`：手冊與機器真相。
 - `sai/core/`、`sai/universes/`：v0.1 的舊模組，runtime 不再使用，見 [Legacy 路徑](docs/handbook/03-architecture/legacy.md)。
 

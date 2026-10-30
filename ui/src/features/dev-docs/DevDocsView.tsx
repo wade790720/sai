@@ -39,7 +39,7 @@ const PAGE_SOURCE: Record<string, string> = {
  * DEV-DOCS-PORTAL-001: the nine docs views inside the V4 shell, read-only.
  * Mounted only from a dev build (`import.meta.env.DEV`) and never in the sandbox.
  * The views are the old /docs ones, unchanged; their links are mapped to
- * /next?view=docs&doc=… and their routes match a virtual /next/docs/… location.
+ * /?view=docs&doc=… and their routes match a virtual /docs/… location.
  */
 export function DevDocsView() {
   const location = useLocation()

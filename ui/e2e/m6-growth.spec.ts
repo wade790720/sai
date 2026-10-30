@@ -17,7 +17,7 @@ test('Growth from the orbit shows the honest state of the isolated Workspace', a
   const outcomes = (await (await request.get(`${API}/v1/outcomes?limit=100`)).json()).outcomes as { origin: string; result: string; created_at: string }[]
   const proposals = (await (await request.get(`${API}/v1/proposals`)).json()).proposals as unknown[]
 
-  await page.goto('/next')
+  await page.goto('/')
   await page.locator('.sn-orbit [data-id="experience"]').click()
   await expect(page.getByRole('heading', { name: 'Growth', level: 1 })).toBeVisible()
   await expect(page.getByRole('note')).toContainText("Nothing on this page changes Sai's code")
@@ -41,7 +41,7 @@ test('Growth from the orbit shows the honest state of the isolated Workspace', a
 })
 
 test('Growth opens from Profile', async ({ page }) => {
-  await page.goto('/next')
+  await page.goto('/')
   await page.locator('[data-dock="profile"]').click()
   await page.getByRole('button', { name: /^Growth/ }).click()
   await expect(page.getByRole('heading', { name: 'Growth', level: 1 })).toBeVisible()
@@ -64,7 +64,7 @@ test('approving a proposal sends only the decision and says nothing changed', as
   })
   await page.route('**/v1/proposals?*', (route) => route.fulfill({ json: { ok: true, count: 1, proposals: [proposal] } }))
 
-  await page.goto('/next')
+  await page.goto('/')
   await page.locator('.sn-orbit [data-id="experience"]').click()
   const props = page.getByRole('region', { name: 'Adjustment proposals' })
   await expect(props).toContainText('Ask before a long answer.')

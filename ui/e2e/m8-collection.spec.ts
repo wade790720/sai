@@ -32,7 +32,7 @@ test('a dropped folder: inventory, split, activate one folder, then the rest', a
     localStorage.setItem('sai.ui.locale', 'en')
     localStorage.setItem('sai.daily.eveningOffered', new Date().toLocaleDateString('sv')) // no 22:30 review offer mid-test
   })
-  await page.goto('/next')
+  await page.goto('/')
   await expect(page.getByRole('button', { name: 'Folder', exact: true })).toBeVisible({ timeout: 20_000 })
 
   await page.getByTestId('composer-folder').setInputFiles(fixture())

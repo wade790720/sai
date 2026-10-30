@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router-dom'
 import { runtimeHighlights, runtimeKnowledgeSearch, runtimeListThreads, runtimeUniverse, type ConversationThread, type Excerpt, type KnowledgeCandidate } from '../../lib/runtimeApi'
 import { candidateLabel, candidateNames } from '../knowledge-universe/candidateReview'
-import { highlightHref, threadHref } from '../sai-home/paths'
+import { HOME_NEXT_PATH, highlightHref, threadHref } from '../sai-home/paths'
 import { inSandbox } from '../sai-home/sandbox/mode'
 import { excerptSource, videoHref } from '../sai-home/video/model'
 import './global-search.css'
@@ -72,7 +72,7 @@ export function GlobalSearchDialog({ onClose }: { onClose: () => void }) {
             key: `${kind}:${item.scope_id}:${item.bundle_id}:${item.object_id}`,
             label: item.title,
             kind,
-            path: '/next?view=knowledge',
+            path: `${HOME_NEXT_PATH}?view=knowledge`,
           }] : []
         }) })
       }).catch(() => { if (current) setKnowledge({ q: trimmed, hits: [] }) })
@@ -83,7 +83,7 @@ export function GlobalSearchDialog({ onClose }: { onClose: () => void }) {
   const hits = useMemo(() => {
     const pages: Hit[] = [
       { key: 'home', label: t('search.home'), kind: 'page', path: '/' },
-      { key: 'knowledge', label: t('search.knowledge'), kind: 'page', path: '/next?view=knowledge' },
+      { key: 'knowledge', label: t('search.knowledge'), kind: 'page', path: `${HOME_NEXT_PATH}?view=knowledge` },
       // The /docs portal exists in a dev build only (DEV-DOCS-PORTAL-001).
       ...(import.meta.env.DEV ? [{ key: 'docs', label: t('nav.docsTitle'), kind: 'page' as const, path: '/docs' }] : []),
     ]
@@ -99,7 +99,7 @@ export function GlobalSearchDialog({ onClose }: { onClose: () => void }) {
       key: `candidate:${candidate.id}`,
       label: candidateLabel(candidate, names, i18n.language.startsWith('en')),
       kind: 'candidate',
-      path: '/next?view=knowledge',
+      path: `${HOME_NEXT_PATH}?view=knowledge`,
     }))
     const threadHits: Hit[] = threads.map((thread) => ({
       key: `conversation:${thread.id}`,

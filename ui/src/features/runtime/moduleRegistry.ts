@@ -9,7 +9,7 @@
  * Labels live in the `board` i18n namespace so both surfaces say the same
  * word for the same part. `runtime: null` marks a module that is part of the
  * architecture but emits nothing a turn can be traced by — the runtime
- * projection must never light it (checked in check-runtime-trace.mjs).
+ * projection must never light it.
  *
  * Plain data, no React / three.js, so node checks can import it.
  */

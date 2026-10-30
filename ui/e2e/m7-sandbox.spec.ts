@@ -27,7 +27,7 @@ test.afterEach(async ({ request }) => {
 })
 
 test('sandbox: start, banner, tour steps 1-4 on demo data, exit', async ({ page }) => {
-  await page.goto('/next')
+  await page.goto('/')
   await page.getByRole('navigation', { name: 'Main navigation' }).getByRole('button', { name: 'Settings' }).click()
   const section = page.locator('section', { has: page.getByRole('heading', { name: 'Sandbox', exact: true }) })
   await section.getByRole('button', { name: 'Try the sandbox' }).click()

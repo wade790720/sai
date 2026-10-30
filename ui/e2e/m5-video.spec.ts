@@ -47,7 +47,7 @@ async function openVideo(page: Page, transcript: 'stub' | 'none' = 'stub') {
   await page.route(`**/v1/capture/transcripts/${VID}`, (r) => r.fulfill(transcript === 'stub'
     ? { json: { ok: true, transcript: { video_id: VID, title: 'Memory, explained', channel: 'Test channel', lines: LINES } } }
     : { status: 404, json: { ok: false, error: 'not_found' } }))
-  await page.goto(`/next?video=${VID}&t=96`)
+  await page.goto(`/?video=${VID}&t=96`)
 }
 
 const yt = (page: Page) => ({

@@ -452,7 +452,7 @@ def test_research_respects_the_link_reading_switch(tmp_path: Path) -> None:
 
 def test_ui_consumes_the_switch_at_send_and_places_the_banner_above_the_input() -> None:
     # V4-M1: SaiHome's conversation logic moved unchanged into useConversation.ts.
-    home = (UI / "features" / "home" / "useConversation.ts").read_text("utf-8") + (UI / "features" / "home" / "SaiHome.tsx").read_text("utf-8")
+    home = (UI / "features" / "home" / "useConversation.ts").read_text("utf-8")
     submit = home[home.index("const submit = useCallback"):]
     send_at = submit.index("lastSend.current = sent")
     assert "setResearchArmed(false)" in submit[send_at:send_at + 400]  # OFF as soon as it is sent
