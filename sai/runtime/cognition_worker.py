@@ -194,13 +194,14 @@ class CognitionWorker:
             return outcome.to_dict()
 
         if phase == PHASE_WORLD:
-            outcome = core.world.route(
+            outcome = core._turn_world(
                 WorldRouterInput(
                     workspace_id=job.workspace_id,
                     thread_id=job.thread_id,
                     run_id=job.run_id,
                     user_text=job.user_text,
                     assistant_text=job.assistant_text,
+                    provider=job.provider,  # WORLD-ROUTE-PROVIDER-BIND-001: the provider that answered
                 )
             )
             if not outcome.ok:

@@ -281,6 +281,9 @@ class WorldRouterInput:
     run_id: str
     user_text: str
     assistant_text: str
+    #: WORLD-ROUTE-PROVIDER-BIND-001: the provider that answered the turn. None keeps
+    #: the normal extraction routing (direct callers); a chat turn always sets it.
+    provider: Optional[str] = None
 
 
 @dataclass
@@ -379,9 +382,7 @@ class PersonalWorldRouter:
                 temperature=ROUTING_TEMPERATURE,
                 max_tokens=ROUTING_MAX_OUTPUT_TOKENS,
             )
-            response = self.router.generate_request(
-                request, task_type="personal_world_routing", model=self.model
-            )
+            response = self._generate(request, routed_input.provider)
             latency_ms = (time.perf_counter() - started) * 1000
             data = parse_routing_response(getattr(response, "text", "") or "")
         except Exception as exc:  # noqa: BLE001 — the caller's chat flow must survive
@@ -398,6 +399,23 @@ class PersonalWorldRouter:
         if not outcome.changed:
             outcome.no_change_reason = "no self/domain signal in this turn"
         return outcome
+
+    def _generate(self, request: ModelRequest, provider: Optional[str]) -> Any:
+        if not provider:
+            return self.router.generate_request(
+                request, task_type="personal_world_routing", model=self.model
+            )
+        # WORLD-ROUTE-PROVIDER-BIND-001: only the answering provider's chain; never
+        # another provider or mock. A timeout ends the walk (ADR-087).
+        from sai.models.provider_chain import CHAIN_USED_UP, provider_chain, used_up, walk
+
+        models = provider_chain(self.router, provider, request.capability)
+        response, attempts, _stop = walk(self.router, request, provider=provider, models=models,
+                                         task_type="personal_world_routing")
+        if getattr(response, "status", "ok") != "ok" or getattr(response, "error", None):
+            reason = CHAIN_USED_UP if used_up(response, attempts) else getattr(response, "error_code", None) or "no_model"
+            raise RuntimeError(f"{reason} at {provider}: {getattr(response, 'error', '') or ''}".strip())
+        return response
 
     # -- application ----------------------------------------------------
 

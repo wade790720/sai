@@ -34,7 +34,12 @@ from sai.runtime.cognition_job import JOB_PENDING, JOB_RUNNING, CognitionJobStor
 from sai.runtime.cognition_worker import CognitionWorker
 from sai.runtime.world_graph import PersonalWorldGraphService
 from sai.runtime.world_reset import PersonalWorldResetService
-from sai.runtime.world_router import PersonalWorldRouter, WorldRouterInput, world_enabled_from_config
+from sai.runtime.world_router import (
+    PersonalWorldRouter,
+    WorldRouterInput,
+    WorldRouterOutcome,
+    world_enabled_from_config,
+)
 from sai.runtime.conversation import (
     TITLE_MAX_CHARS,
     ConversationStore,
@@ -1887,11 +1892,26 @@ class SaiCore:
         ticket) and a mock answer in a run that did not ask for mock (prefer_mock off; the
         sandbox sets it on) skip growth with a reason and call no provider.
         """
-        if not provider:
-            return GrowthOutcome(ran=False, no_change_reason="provider_unknown")
-        if provider in DEV_FALLBACK_PROVIDERS and not self.prefer_mock:
-            return GrowthOutcome(ran=False, no_change_reason="skipped_mock_answer")
+        reason = self._unbound_turn(provider)
+        if reason:
+            return GrowthOutcome(ran=False, no_change_reason=reason)
         return self.growth.from_conversation(provider=provider, **turn)
+
+    def _turn_world(self, routed_input: WorldRouterInput) -> WorldRouterOutcome:
+        """WORLD-ROUTE-PROVIDER-BIND-001: world routing runs after the answer, so it binds
+        to the provider that answered, with the same skips as `_turn_growth`."""
+        reason = self._unbound_turn(routed_input.provider)
+        if reason:
+            return WorldRouterOutcome(ran=False, no_change_reason=reason)
+        return self.world.route(routed_input)
+
+    def _unbound_turn(self, provider: Optional[str]) -> Optional[str]:
+        """Why a post-turn phase may not call a model for this turn, or None."""
+        if not provider:
+            return "provider_unknown"
+        if provider in DEV_FALLBACK_PROVIDERS and not self.prefer_mock:
+            return "skipped_mock_answer"
+        return None
 
     def run_post_turn_cognition(
         self,
@@ -1939,13 +1959,14 @@ class SaiCore:
 
         # WORLD-001A: same failure containment as growth above — the
         # answer is already persisted, so a routing failure is a footnote.
-        world_outcome = self.world.route(
+        world_outcome = self._turn_world(
             WorldRouterInput(
                 workspace_id=self.workspace_id,
                 thread_id=thread_id,
                 run_id=run_id,
                 user_text=user_text,
                 assistant_text=assistant_text,
+                provider=provider,
             )
         )
         result["world"] = world_outcome.to_dict()
