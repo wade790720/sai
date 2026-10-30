@@ -378,9 +378,10 @@ class PersonalContextStore:
         category: Optional[str] = None,
         metadata: Optional[dict[str, Any]] = None,
     ) -> PersonalContextItem:
-        """"Edit" = archive the prior item in place, create a new item that
-        supersedes it. The old line is never rewritten — a new archived row
-        for the same id is appended, then a new item is appended for the new id.
+        """"Edit" = create a new item that supersedes the prior one, then archive
+        the prior item. The old line is never rewritten. The new row is written
+        first: if that write fails, the old row stays active (same order as
+        correct(); never an edit that only removed the old claim).
         """
         if metadata is not None and not isinstance(metadata, dict):
             raise ValueError("metadata must be a dict")  # checked before the old row is archived
@@ -396,8 +397,8 @@ class PersonalContextStore:
             if old.origin == PersonalContextOrigin.INFERRED.value and _claim_key(new) != _claim_key(old):
                 # F-B1 (ADR-063): the person confirmed the old claim, not this one.
                 lifecycle, kept = (CANDIDATE_STATUS if old.lifecycle == CONFIRMED_STATUS else old.lifecycle), {}
-            self._append_and_index(replace(old, status="archived", updated_at=_utcnow()))
-            return self.create(
+            archived = replace(old, status="archived", updated_at=_utcnow())
+            created = self.create(
                 category=new.category,
                 title=new.title,
                 content=new.content,
@@ -412,6 +413,8 @@ class PersonalContextStore:
                              if k not in _CONFIRMATION_KEYS}, **kept},
                 lifecycle=lifecycle,
             )
+            self._append_and_index(archived)
+            return created
 
     def correct(self, item_id: str, *, content: str, title: Optional[str] = None) -> PersonalContextItem:
         """SELF-DOCUMENT-001 §5: the person's correction is a declaration. The old

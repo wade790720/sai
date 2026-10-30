@@ -178,16 +178,6 @@ def _atomic_replace(path: Path, content: str) -> None:
                 pass
 
 
-def _read_text_or_empty(path: Path) -> str:
-    if not path.exists():
-        return ""
-    try:
-        with path.open(encoding="utf-8", newline="") as f:  # no newline translation, as written
-            return f.read()
-    except OSError:
-        return ""
-
-
 class PersonalWorldResetService:
     """Owns nothing new for storage — orchestrates existing stores'
     file_path()/raw_rows()/reload_from_disk() seams (WORLD-001E.1) plus its
@@ -362,10 +352,17 @@ class PersonalWorldResetService:
         ):
             path = store.file_path()
             if path.exists():
-                captured[key] = _read_text_or_empty(path)
+                # Read directly: an OSError must reach snapshot()'s except and
+                # abort. Swallowing it as "" would snapshot an empty file and
+                # a later restore would wipe the live one. Missing files stay
+                # absent (restore treats "not captured" as "should not exist").
+                with path.open(encoding="utf-8", newline="") as f:
+                    captured[key] = f.read()
         for key, path in self.extra_files.items():
-            if Path(path).exists():
-                captured[key] = _read_text_or_empty(Path(path))
+            extra = Path(path)
+            if extra.exists():
+                with extra.open(encoding="utf-8", newline="") as f:
+                    captured[key] = f.read()
         return captured
 
     def snapshot(self, *, actor: str, action: str = "pre_reset") -> SnapshotManifest:
