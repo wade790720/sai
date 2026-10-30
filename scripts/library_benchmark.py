@@ -531,6 +531,10 @@ class Runtime:
                     break
             elif (self.call("GET", "/v1/library/reorganize/preview")[1] or {}).get("provider") not in (None, "mock"):
                 break
+            # shortcut: a route out of quota does not come back within the limit, so do not wait for it.
+            # Upgrade when a run mixes an exhausted route with one that only cools down.
+            elif self.exhausted():
+                break
             time.sleep(10)
         return round(time.perf_counter() - start, 1)
 
