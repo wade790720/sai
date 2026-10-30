@@ -21,9 +21,12 @@ E = ProviderErrorCode
 
 # Checked against the provider's structured code/type, in order.
 _NATIVE_RULES: tuple[tuple[tuple[str, ...], E], ...] = (
-    (("allocationquota", "insufficient_quota", "quota"), E.QUOTA_EXHAUSTED),
+    # Bare "quota" is last: DashScope's rate-limit code is Throttling.RateQuota,
+    # and matching "quota" first classified that burst as an exhausted allocation.
+    (("allocationquota", "insufficient_quota"), E.QUOTA_EXHAUSTED),
     (("billing", "arrearage", "credit", "payment_required"), E.BILLING_REQUIRED),
     (("rate_limit", "throttl"), E.RATE_LIMITED),
+    (("quota",), E.QUOTA_EXHAUSTED),
     (("authentication", "invalid_api_key", "invalidapikey", "unauthorized"), E.AUTH_FAILED),
     (("model_not_found", "not_found"), E.INVALID_MODEL),
     (("overloaded", "server_error", "api_error", "internalerror"), E.PROVIDER_ERROR),

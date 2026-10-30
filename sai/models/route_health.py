@@ -179,7 +179,10 @@ class RouteHealth:
             base, cap = _TRANSIENT[code]
             wait = min(cap, base * 2 ** (s.consecutive_failures - 1))
         if code == E.RATE_LIMITED.value and retry_after_s is not None:
-            wait = retry_after_s
+            # A provider can ask for a day. The transient cap already bounds
+            # every other rate-limit wait; Retry-After does not get to exceed it.
+            _, cap = _TRANSIENT[E.RATE_LIMITED.value]
+            wait = min(retry_after_s, cap)
         s.cooldown_until = now + wait if wait else None
         if until is not None and until > now:
             s.cooldown_until = until
