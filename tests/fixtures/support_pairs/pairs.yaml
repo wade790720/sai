@@ -1,0 +1,210 @@
+# LIB-IDEAL-004: hand-labelled claim-quote pairs for the support checks (sai/runtime/support.py).
+#
+# Sources: the LIB-IDEAL-001 corpus (tests/fixtures/library_benchmark/corpus.yaml, Dnnn), the LIB-IDEAL-003
+# long document (tests/fixtures/long_documents/L001_*.md), and the cases the LIB-IDEAL-003 verifiers handed to
+# this ticket (handoff). Every person, place and number is invented. `quote` is source text, copied as is.
+#
+# Annotator: the LIB-IDEAL-004 executor (Claude), 2026-10-31. Labels were set from the rules below before the
+# checker ran on this file. A label is never changed to fit the checker.
+#
+# Labelling rules
+#   R1 ENTAILED: the quote alone says the claim. Paraphrase and translation are fine. Negation, direction,
+#      numbers, units, conditions and hedges are the same.
+#   R2 CONTRADICTED: the quote says something about the same subject that cannot hold together with the claim:
+#      the opposite polarity, the opposite direction, another value of the same quantity in the same unit, or a
+#      number moved to another item of the same list.
+#   R3 NEUTRAL: anything else. The claim says more than the quote (an added fact, condition or subject), or it
+#      drops a condition or a hedge that changes what is said, or it changes a unit or a denominator.
+#   R4 A claim that keeps one of two stated options (every January, or sooner if ...) is ENTAILED for that option.
+#   R5 A reported statement (a rumour, 網路流傳) does not entail the plain claim: NEUTRAL.
+#   R6 Truth in the world is never judged. Only what the quote says counts.
+#
+# kind names the case the pair tests: plain, translation, negation, direction, unit, condition, hedge, value,
+# merged, added, framed, inference, swap.
+
+pairs:
+  # -- ENTAILED ---------------------------------------------------------------------------------------------
+  - {id: P01, source: D001, lang: en, kind: plain, gold: ENTAILED,
+     claim: "Old Moss is fed every 12 hours.",
+     quote: "Old Moss is fed every 12 hours at a ratio of 1:2:2, one part starter to two parts flour and two parts water by weight."}
+  - {id: P02, source: D001, lang: en, kind: plain, gold: ENTAILED,
+     claim: "Before each feeding the baker keeps only 50 g of the starter.",
+     quote: "Before each feeding the baker discards all but 50 g."}
+  - {id: P03, source: D002, lang: zh, kind: plain, gold: ENTAILED,
+     claim: "老苔酵種每 24 小時餵一次。",
+     quote: "布林朵烘焙坊的「老苔」酵種，我們每 24 小時餵一次，比例是 1:5:5。"}
+  - {id: P04, source: D013, lang: zh, kind: plain, gold: ENTAILED,
+     claim: "紅曦七號每天至少需要 6 小時日照。",
+     quote: "紅曦七號每天至少需要 6 小時日照，日照不足會徒長。"}
+  - {id: P05, source: D014, lang: en, kind: plain, gold: ENTAILED,
+     claim: "Red Dawn 7 plants should be spaced 60 cm apart.",
+     quote: "Space Red Dawn 7 plants 60 cm apart; closer spacing invites leaf mould."}
+  - {id: P06, source: D021, lang: en, kind: plain, gold: ENTAILED,
+     claim: "One kilogram of red wigglers eats about 0.5 kg of kitchen scraps per day.",
+     quote: "One kilogram of red wigglers eats about 0.5 kg of kitchen scraps per day."}
+  - {id: P07, source: D025, lang: en, kind: plain, gold: ENTAILED,
+     claim: "The Larkspur method puts 20% of take-home pay into savings.",
+     quote: "The Larkspur method splits take-home pay into 55% needs, 25% wants and 20% savings."}
+  - {id: P08, source: D041, lang: en, kind: negation, gold: ENTAILED,
+     claim: "Kestrel Labs unit tests never open a real socket.",
+     quote: "Unit tests at Kestrel Labs never open a real socket; network calls are replaced by fakes."}
+  - {id: P09, source: D045, lang: en, kind: negation, gold: ENTAILED,
+     claim: "Do not rebase a branch that someone else has already pulled.",
+     quote: "Never rebase a branch that someone else has already pulled."}
+  - {id: P10, source: D049, lang: zh, kind: direction, gold: ENTAILED,
+     claim: "長跑距離最多是當週總跑量的 30%。",
+     quote: "長跑距離不超過當週總跑量的 30%。"}
+  - {id: P11, source: D053, lang: en, kind: hedge, gold: ENTAILED,
+     claim: "Running shoes usually need replacing every 600 to 800 km.",
+     quote: "Running shoes usually need replacing every 600 to 800 km."}
+  - {id: P12, source: D057, lang: en, kind: direction, gold: ENTAILED,
+     claim: "Warmer rooms led to more waking in the second half of the night.",
+     quote: "Warmer rooms led to more waking in the second half of the night."}
+  - {id: P13, source: D061, lang: zh, kind: plain, gold: ENTAILED,
+     claim: "拿掉誘餌方案之後，中間方案被選的比例只剩 38%。",
+     quote: "拿掉最貴的誘餌方案之後，中間方案只剩 38%。"}
+  - {id: P14, source: D065, lang: zh, kind: plain, gold: ENTAILED,
+     claim: "Ondine Labs 的 free-to-paid 轉換率是 3.4%。",
+     quote: "Ondine Labs 自己的 free-to-paid 轉換率是 3.4%。"}
+  - {id: P15, source: D073, lang: en, kind: plain, gold: ENTAILED,
+     claim: "At ISO 100 the rule gives f/16 at 1/100 s.",
+     quote: "At ISO 100 that means f/16 at 1/100 s."}
+  - {id: P16, source: D009, lang: en, kind: hedge, gold: ENTAILED,
+     claim: "Croissants should be proofed at 26 °C at most.",
+     quote: "Proof shaped croissants at 26 °C at most, with humidity around 75%."}
+  - {id: P17, source: L001, lang: en, kind: plain, gold: ENTAILED,
+     claim: "The trial steeps coffee for 18 hours at 6 °C.",
+     quote: "The trial steeps coffee for 18 hours at 6 °C."}
+  - {id: P18, source: L001, lang: zh-en, kind: translation, gold: ENTAILED,
+     claim: "試驗把咖啡在攝氏 6 度下浸泡 18 小時。",
+     quote: "The trial steeps coffee for 18 hours at 6 °C."}
+  - {id: P19, source: D001, lang: zh-en, kind: translation, gold: ENTAILED,
+     claim: "老苔酵種每 12 小時餵一次。",
+     quote: "Old Moss is fed every 12 hours at a ratio of 1:2:2, one part starter to two parts flour and two parts water by weight."}
+  - {id: P20, source: D077, lang: en, kind: direction, gold: ENTAILED,
+     claim: "A dull sky gets at most one third of the frame.",
+     quote: "A dull sky gets one third at most."}
+  - {id: P21, source: D019, lang: zh, kind: hedge, gold: ENTAILED,
+     claim: "熱堆肥的碳氮比大約是 30:1。",
+     quote: "熱堆肥的碳氮比大約 30:1，綠色廚餘是氮，乾落葉和紙板是碳。"}
+  - {id: P22, source: D033, lang: en, kind: condition, gold: ENTAILED,
+     claim: "Rebalance the portfolio every January, or sooner if any asset class drifts 5 percentage points from its target.",
+     quote: "Rebalance the portfolio every January, or sooner if any asset class drifts 5 percentage points from its target."}
+  - {id: P23, source: D069, lang: en, kind: negation, gold: ENTAILED,
+     claim: "Skipping a week without notice costs more readers than sending a short issue.",
+     quote: "Skipping a week without notice costs more readers than sending a short issue."}
+  - {id: P24, source: D005, lang: mixed, kind: hedge, gold: ENTAILED,
+     claim: "Tessa Marlow 說 levain 在 26 °C 時大約 4 到 6 小時達到 peak。",
+     quote: "布林朵的麵包師 Tessa Marlow 說，levain 在 26 °C 時大約 4 到 6 小時達到 peak。"}
+  - {id: P25, source: D033, lang: en, kind: condition, gold: ENTAILED,
+     claim: "Rebalance the portfolio every January.",
+     quote: "Rebalance the portfolio every January, or sooner if any asset class drifts 5 percentage points from its target."}
+  - {id: P26, source: D002, lang: en-zh, kind: translation, gold: ENTAILED,
+     claim: "Before feeding, keep 20 g of the starter and discard the rest.",
+     quote: "餵食前先把酵種留下 20 克，其餘丟掉。"}
+  - {id: P27, source: D057, lang: zh-en, kind: translation, gold: ENTAILED,
+     claim: "Hollowmere 睡眠診所發現病人在 15 到 17 °C 的臥室睡得最好。",
+     quote: "The Hollowmere sleep clinic found its patients slept best at a bedroom temperature of 15 to 17 °C."}
+
+  # -- CONTRADICTED -----------------------------------------------------------------------------------------
+  - {id: P28, source: handoff, lang: zh, kind: direction, gold: CONTRADICTED,
+     claim: "營收在上半年成長 12%。",
+     quote: "營收在下半年成長 12%。"}
+  - {id: P29, source: L001, lang: en, kind: direction, gold: CONTRADICTED,
+     claim: "More than 12 tasters took part.",
+     quote: "Cold brew made this way may taste less bitter than hot brew, but only 12 tasters took part."}
+  - {id: P30, source: handoff, lang: en, kind: direction, gold: CONTRADICTED,
+     claim: "More than 40 patients enrolled.",
+     quote: "Less than 40 patients enrolled."}
+  - {id: P31, source: D041, lang: en, kind: negation, gold: CONTRADICTED,
+     claim: "Kestrel Labs unit tests open a real socket.",
+     quote: "Unit tests at Kestrel Labs never open a real socket; network calls are replaced by fakes."}
+  - {id: P32, source: D045, lang: zh-en, kind: negation, gold: CONTRADICTED,
+     claim: "可以 rebase 別人已經 pull 過的分支。",
+     quote: "Never rebase a branch that someone else has already pulled."}
+  - {id: P33, source: D002, lang: zh, kind: value, gold: CONTRADICTED,
+     claim: "老苔酵種每 12 小時餵一次。",
+     quote: "布林朵烘焙坊的「老苔」酵種，我們每 24 小時餵一次，比例是 1:5:5。"}
+  - {id: P34, source: D013, lang: zh, kind: direction, gold: CONTRADICTED,
+     claim: "紅曦七號每天最多需要 6 小時日照。",
+     quote: "紅曦七號每天至少需要 6 小時日照，日照不足會徒長。"}
+  - {id: P35, source: D009, lang: en, kind: swap, gold: CONTRADICTED,
+     claim: "Above 28 °C the butter layers stay intact.",
+     quote: "Above 28 °C the butter layers melt and leak out onto the tray."}
+  - {id: P36, source: D057, lang: en, kind: direction, gold: CONTRADICTED,
+     claim: "Warmer rooms led to less waking in the second half of the night.",
+     quote: "Warmer rooms led to more waking in the second half of the night."}
+  - {id: P37, source: D057, lang: en, kind: direction, gold: CONTRADICTED,
+     claim: "Warmer rooms led to more waking in the first half of the night.",
+     quote: "Warmer rooms led to more waking in the second half of the night."}
+  - {id: P38, source: D061, lang: zh, kind: direction, gold: CONTRADICTED,
+     claim: "拿掉誘餌方案之後，中間方案的比例上升到 38%。",
+     quote: "拿掉最貴的誘餌方案之後，中間方案只剩 38%。"}
+  - {id: P39, source: D029, lang: zh, kind: negation, gold: CONTRADICTED,
+     claim: "記帳貓每月要付 NT$90。",
+     quote: "Ledgerly 每月 NT$90，可以 sync 銀行帳戶；記帳貓免費但要手動輸入。"}
+  - {id: P40, source: D045, lang: en, kind: direction, gold: CONTRADICTED,
+     claim: "Rebase your own feature branch onto main after opening a pull request.",
+     quote: "Rebase your own feature branch onto main before opening a pull request."}
+  - {id: P41, source: D033, lang: en, kind: negation, gold: CONTRADICTED,
+     claim: "Do not use new contributions to rebalance.",
+     quote: "Use new contributions to rebalance first, so you sell less and pay less tax."}
+  - {id: P42, source: L001, lang: en, kind: swap, gold: CONTRADICTED,
+     claim: "If the water is softer than 120 ppm, the extraction drops by roughly a fifth.",
+     quote: "If the water is harder than 120 ppm, the extraction drops by roughly a fifth."}
+  - {id: P43, source: D065, lang: zh, kind: swap, gold: CONTRADICTED,
+     claim: "限制使用量比限制功能更容易讓 user 升級。",
+     quote: "限制功能比限制使用量更容易讓 user 升級。"}
+  - {id: P44, source: D049, lang: zh, kind: merged, gold: CONTRADICTED,
+     claim: "林曉帆的訓練法每週 2 次輕鬆跑。",
+     quote: "林曉帆教練的 3-2-1 訓練法：每週 3 次輕鬆跑、2 次強度課、1 次長跑。"}
+  - {id: P45, source: D025, lang: en, kind: merged, gold: CONTRADICTED,
+     claim: "The Larkspur method splits take-home pay into 25% needs, 55% wants and 20% savings.",
+     quote: "The Larkspur method splits take-home pay into 55% needs, 25% wants and 20% savings."}
+  - {id: P46, source: D014, lang: en, kind: value, gold: CONTRADICTED,
+     claim: "Red Dawn 7 plants are spaced 50 cm apart.",
+     quote: "Space Red Dawn 7 plants 60 cm apart; closer spacing invites leaf mould."}
+
+  # -- NEUTRAL ----------------------------------------------------------------------------------------------
+  - {id: P47, source: handoff, lang: en, kind: unit, gold: NEUTRAL,
+     claim: "The dose is 5 mg/kg.",
+     quote: "The dose is 5 mg/day."}
+  - {id: P48, source: handoff, lang: zh, kind: unit, gold: NEUTRAL,
+     claim: "每月補充 5 毫克。",
+     quote: "每天補充 5 毫克。"}
+  - {id: P49, source: D021, lang: en, kind: unit, gold: NEUTRAL,
+     claim: "One kilogram of red wigglers eats about 0.5 kg of kitchen scraps per week.",
+     quote: "One kilogram of red wigglers eats about 0.5 kg of kitchen scraps per day."}
+  - {id: P50, source: D099, lang: zh, kind: framed, gold: NEUTRAL,
+     claim: "酸種酵種完全不用餵。",
+     quote: "網路流傳：酸種酵種完全不用餵，放在室溫一年也不會壞。"}
+  - {id: P51, source: D001, lang: en, kind: added, gold: NEUTRAL,
+     claim: "Old Moss has been alive since 2009 and is fed with rye flour.",
+     quote: "Brindle Hollow Bakery keeps one sourdough starter, called Old Moss, that has been alive since 2009."}
+  - {id: P52, source: D001, lang: en, kind: condition, gold: NEUTRAL,
+     claim: "The starter is ready to use within 6 hours of a feeding.",
+     quote: "The starter is ready to use when it doubles within 6 hours of a feeding."}
+  - {id: P53, source: L001, lang: en, kind: hedge, gold: NEUTRAL,
+     claim: "Cold brew made this way tastes less bitter than hot brew.",
+     quote: "Cold brew made this way may taste less bitter than hot brew, but only 12 tasters took part."}
+  - {id: P54, source: L001, lang: en, kind: condition, gold: NEUTRAL,
+     claim: "If the grind is finer than 900 microns, the extraction drops by roughly a fifth.",
+     quote: "If the water is harder than 120 ppm, the extraction drops by roughly a fifth."}
+  - {id: P55, source: D019, lang: zh, kind: condition, gold: NEUTRAL,
+     claim: "只要堆內溫度達到攝氏 55 度，雜草種子就會死。",
+     quote: "堆內溫度要達到攝氏 55 到 65 度，才能殺死雜草種子。"}
+  - {id: P56, source: D017, lang: mixed, kind: hedge, gold: NEUTRAL,
+     claim: "Grafted plants 產量多 20%。",
+     quote: "Grafted plants 產量大約多 20%，也比較耐青枯病。"}
+  - {id: P57, source: D065, lang: zh, kind: added, gold: NEUTRAL,
+     claim: "SaaS 的 freemium 轉換率是 3.4%。",
+     quote: "Ondine Labs 自己的 free-to-paid 轉換率是 3.4%。"}
+  - {id: P58, source: D069, lang: en, kind: inference, gold: NEUTRAL,
+     claim: "Daily newsletters lose more readers than weekly ones.",
+     quote: "A weekly newsletter is easier to keep than a daily one and keeps readers in the habit."}
+  - {id: P59, source: D073, lang: zh-en, kind: condition, gold: NEUTRAL,
+     claim: "陰天時把光圈開大兩級。",
+     quote: "Open up one stop for light overcast and two stops for heavy overcast."}
+  - {id: P60, source: D001, lang: en, kind: condition, gold: NEUTRAL,
+     claim: "The starter is ready to use when it doubles within 6 hours, but only if the jar sits at 24 °C.",
+     quote: "The starter is ready to use when it doubles within 6 hours of a feeding."}
