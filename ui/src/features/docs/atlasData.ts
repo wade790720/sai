@@ -59,7 +59,7 @@ export const atlasSystems: AtlasSystem[] = [
     what:['呈現工作、知識、審查與文件的入口。','Expose work, knowledge, reviews and documentation.'],
     how:['沿用 V4 與 Docs 路由；Atlas 投影同一份 Roadmap／State，舊 Scene 另標 Legacy。','Retain V4 and Docs routes; Atlas projects the same Roadmap/State, while old Scenes remain Legacy references.'],
     why:['讓理解架構與查看進度能互相導航，避免兩套真相。','Navigate between architecture and progress without a second status database.'],
-    capabilities:['v4-home','knowledge-views','dev-docs-portal','map-board','installer-v1-5','team-workspace'],pages:['overview','architecture','legacy'],code:["ui/src/features/docs/views/HandbookView.tsx", "ui/src/features/docs/ArchitectureAtlas.tsx", "scripts/build_docs_bundle.py", "ui/src/features/sai-home/SaiHomeNext.tsx", "ui/src/features/docs/SaiFlow.tsx", "ui/src/features/dev-docs/DevDocsView.tsx", "ui/src/features/dev-docs/RoadmapMapView.tsx"],
+    capabilities:['v4-home','knowledge-views','dev-docs-portal','installer-v1-5','team-workspace'],pages:['overview','architecture','legacy'],code:["ui/src/features/docs/views/HandbookView.tsx", "ui/src/features/docs/ArchitectureAtlas.tsx", "scripts/build_docs_bundle.py", "ui/src/features/sai-home/SaiHomeNext.tsx", "ui/src/features/docs/SaiFlow.tsx", "ui/src/features/dev-docs/DevDocsView.tsx", "ui/src/features/dev-docs/RoadmapMapView.tsx"],
     guards:atlasGuards['atlas.surface'] },
 ]
 
