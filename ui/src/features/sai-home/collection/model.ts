@@ -12,6 +12,7 @@ export type Route = 'knowledge' | 'personal'
 
 export type CollectionItem = {
   path: string
+  run_id?: string
   folder: string
   kind: string
   status: 'STAGED' | 'UNREADABLE' | 'FIGURE' | 'IMAGE' | 'UNSUPPORTED'
@@ -84,6 +85,13 @@ export function changedRoutes(c: Collection, picks: Record<string, Route>): Reco
 /** Folders that still have Knowledge files to activate. */
 export function pendingFolders(c: Collection): CollectionFolder[] {
   return (c.summary?.folders ?? []).filter((f) => f.knowledge > f.activated)
+}
+
+/** The staged runs an Activate press would activate: Knowledge, not yet activated, all or one folder. */
+export function activationRunIds(c: Collection, folder?: string): string[] {
+  return c.items
+    .filter((i) => i.status === 'STAGED' && i.route === 'knowledge' && !i.activated && i.run_id && (folder === undefined || i.folder === folder))
+    .map((i) => i.run_id as string)
 }
 
 export type IntakeProgress = { staged: number; shelved: number; waiting: number; unreadable: number }

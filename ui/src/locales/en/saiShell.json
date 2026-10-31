@@ -455,5 +455,26 @@
     },
     "opening": "Opening text",
     "openingHint": "This is the start of the text, not a summary. Press Extract essence to replace it with a summary."
+  },
+  "growthConsent": {
+    "title": "Grow Knowledge from these sources?",
+    "loading": "Checking which engine would be used…",
+    "disclosure": "Sai would read the full text of {{count}} source(s) you are activating, one request each ({{calls}} calls at most, about {{tokens}} tokens at most for this whole agreement), and send it to {{provider}}, only to extract concepts for your Knowledge. It never switches to another service. This agreement is for these sources only, lasts 24 hours, and you can cancel it any time.",
+    "chain": "{{provider}} (any model in this service's model chain: {{chain}})",
+    "unavailable": "No model service can be used for this right now, so these sources would be activated without growing Knowledge.",
+    "agree": "I agree to send the text described above to the model",
+    "failed": "The sources or the model service changed after the preview, so no permission was created. Untick the box to activate without growth, or open Activate again.",
+    "goGrow": "Activate and grow",
+    "goPlain": "Activate without growth",
+    "cancel": "Cancel",
+    "stagingGone": "The staged copy of this source is gone, so Sai can no longer read it to grow Knowledge.",
+    "unavailableLater": "No model service can be used for this right now, so Knowledge cannot be grown yet.",
+    "goGrowOnly": "Grow Knowledge",
+    "skipped": "Growth: not consented, skipped",
+    "skippedHint": "To agree later: open the library under Knowledge, open this source's page and press Grow.",
+    "growButton": "Grow",
+    "grown": "Knowledge was grown from this source.",
+    "notGrown": "No Knowledge was grown this time ({{reason}}).",
+    "growFailed": "Growing did not finish. Try again later."
   }
 }

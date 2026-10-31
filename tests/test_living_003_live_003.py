@@ -22,7 +22,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from tests.test_living_003 import concept, proposal, service
+from tests.test_living_003 import TEST_GRANT, concept, proposal, service
 
 
 def _grow_from_source_twice(tmp_path: Path):
@@ -38,6 +38,7 @@ def _grow_from_source_twice(tmp_path: Path):
     svc = service(tmp_path, payload)
 
     first = svc.from_activated_source(
+        grant=TEST_GRANT,
         run_id="ingest-run-x",
         text="a transcript about a regulatory-gap business",
         source_ref="youtube:videoX",
@@ -46,6 +47,7 @@ def _grow_from_source_twice(tmp_path: Path):
         source_origin="YOUTUBE",
     )
     second = svc.from_activated_source(
+        grant=TEST_GRANT,
         run_id="ingest-run-x",
         text="a transcript about a regulatory-gap business",
         source_ref="youtube:videoX",

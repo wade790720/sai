@@ -37,7 +37,7 @@ from sai.runtime.search import SearchBudget
 from sai.runtime.world_reset import RESET_CONFIRM_VALUE, WorldResetError
 from sai.runtime.world_router import PersonalWorldRouter, WorldRouterInput
 from sai.vocabulary import CANDIDATE_STATUS, CONFIRMED_STATUS, OBSERVED_STATUS
-from tests.test_living_003 import FakeRouter, concept, proposal, service
+from tests.test_living_003 import TEST_GRANT, FakeRouter, concept, proposal, service
 from tests.test_runtime_durability_001 import core_at, counts, http
 from tests.test_world_001e1 import _seed_world_data, service as reset_service, stores  # noqa: F401 — fixtures
 from tests.test_world_001e2 import TURN_TEXT, WORKSPACE, build_core
@@ -928,7 +928,7 @@ SOURCE_TEXT = "The speaker says: compound interest rewards patience over decades
 
 def _activated(tmp_path: Path, support: str):
     svc = service(tmp_path, proposal(concepts=[concept("Compound Interest", origin="SOURCE_GROUNDED", support=support)]))
-    outcome = svc.from_activated_source(run_id="ing_run_1", text=SOURCE_TEXT, source_ref="youtube:abc123", title="talk")
+    outcome = svc.from_activated_source(grant=TEST_GRANT, run_id="ing_run_1", text=SOURCE_TEXT, source_ref="youtube:abc123", title="talk")
     assert outcome.ok and len(outcome.created) == 1
     return outcome
 
@@ -946,7 +946,7 @@ def test_b2_flag_on_requires_a_verbatim_quote(tmp_path: Path, monkeypatch: pytes
     missing = service(
         tmp_path / "a",
         proposal(concepts=[concept("Compound Interest", origin="SOURCE_GROUNDED", support="patience is a virtue")]),
-    ).from_activated_source(run_id="ing_run_1", text=SOURCE_TEXT, source_ref="youtube:abc123", title="talk")
+    ).from_activated_source(grant=TEST_GRANT, run_id="ing_run_1", text=SOURCE_TEXT, source_ref="youtube:abc123", title="talk")
     assert missing.ok and missing.created == [] and missing.quotes_discarded == 1
 
     quoted = _activated(tmp_path / "b", support="rewards patience over decades")

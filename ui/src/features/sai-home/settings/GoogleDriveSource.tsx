@@ -5,6 +5,7 @@ import {
   type DrivePickerSession, type DriveStatus,
 } from '../../../lib/runtimeApi'
 import { useToast } from '../shell/Toast'
+import { ActivateConsent } from '../collection/ActivateConsent'
 
 /** What the first version reads (Owner decision, ADR-072). */
 const MIME_TYPES = 'application/vnd.google-apps.document,application/pdf,text/plain,text/markdown'
@@ -71,6 +72,10 @@ export function GoogleDriveSource() {
   const [unread, setUnread] = useState(false)
   const [waiting, setWaiting] = useState(false)
   const [busy, setBusy] = useState(false)
+  // LIB-ACTIVATE-GROWTH-GRANT-001: the staged run whose Activate is waiting on the growth consent.
+  const [asking, setAsking] = useState<string | null>(null)
+  // Runs activated without a grant: growth was skipped, and the row says so.
+  const [skipped, setSkipped] = useState<Set<string>>(() => new Set())
 
   const read = useCallback(() => runtimeDriveStatus().then(
     (s) => { setStatus(s); setUnread(false); return s },
@@ -106,8 +111,9 @@ export function GoogleDriveSource() {
     const [ns, session] = await Promise.all([loadPicker(), runtimeDrivePicker()])
     openPicker(ns, session, (ids) => void importPicked(ids))
   })
-  const activate = (runId: string) => run(async () => {
-    await runtimeActivateStaged(runId)
+  const activate = (runId: string, grantId?: string) => run(async () => {
+    await runtimeActivateStaged(runId, grantId)
+    setSkipped((prev) => { const next = new Set(prev); if (grantId) next.delete(runId); else next.add(runId); return next })
     await read()
     toast(t('drive.activated'))
   })
@@ -145,8 +151,18 @@ export function GoogleDriveSource() {
               <span className="sn-set-key__name">{f.title}</span>
               <span className={`sn-set-key__state${f.active ? ' is-on' : ''}`}><i aria-hidden />{t(f.active ? 'drive.active' : 'drive.stagedState')}</span>
               <span className="sn-set-key__form">
-                {!f.active && <button type="button" disabled={busy} onClick={() => void activate(f.run_id)}>{t('drive.activate')}</button>}
+                {!f.active && <button type="button" disabled={busy} onClick={() => setAsking(f.run_id)}>{t('drive.activate')}</button>}
               </span>
+              {f.active && skipped.has(f.run_id) && (
+                <p className="sn-set-reason" data-testid="drive-growth-skipped">
+                  <b>{t('growthConsent.skipped', { ns: 'saiShell' })}</b> {t('growthConsent.skippedHint', { ns: 'saiShell' })}
+                </p>
+              )}
+              {asking === f.run_id && (
+                <ActivateConsent runIds={[f.run_id]} busy={busy}
+                  onConfirm={(grantId) => { setAsking(null); void activate(f.run_id, grantId) }}
+                  onCancel={() => setAsking(null)} />
+              )}
             </li>
           ))}
         </ul>

@@ -70,6 +70,11 @@ class FakeRouter:
         return ModelResponse(text=text, provider="fake", model="fake-extractor")
 
 
+#: LIB-ACTIVATE-GROWTH-GRANT-001: growth on source activation runs only under an Owner grant. This
+#: one binds a pass to FakeRouter's provider and its one model.
+TEST_GRANT = {"provider": "fake", "chain": ["fake-extractor"]}
+
+
 def proposal(**over: Any) -> dict[str, Any]:
     base: dict[str, Any] = {
         "no_change_reason": None,
@@ -420,6 +425,7 @@ def test_q_the_refined_origins_map_onto_the_original_three() -> None:
 def test_r_source_grown_knowledge_carries_the_source(tmp_path: Path) -> None:
     svc = service(tmp_path, proposal(concepts=[concept("Cash Flow", origin="SOURCE_GROUNDED")]))
     outcome = svc.from_activated_source(
+        grant=TEST_GRANT,
         run_id="ingest-1",
         text="the speaker explains cash flow discipline",
         source_ref="youtube:lO1XvvsV5rE",
@@ -443,9 +449,11 @@ def test_s_two_variants_of_one_video_are_one_source(tmp_path: Path) -> None:
     svc = service(tmp_path, proposal(concepts=[concept("Cash Flow", origin="SOURCE_GROUNDED")]))
 
     svc.from_activated_source(
+        grant=TEST_GRANT,
         run_id="ingest-user", text="the same interview", source_ref="youtube:VID"
     )
     svc.from_activated_source(
+        grant=TEST_GRANT,
         run_id="ingest-gemini", text="the same interview", source_ref="youtube:VID"
     )
 
@@ -459,6 +467,7 @@ def test_s_two_variants_of_one_video_are_one_source(tmp_path: Path) -> None:
 
     # Two genuinely different sources do count separately.
     svc.from_activated_source(
+        grant=TEST_GRANT,
         run_id="ingest-notion", text="a different document", source_ref="notion:PAGE"
     )
     all_refs = {

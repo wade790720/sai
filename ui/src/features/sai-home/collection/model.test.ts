@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { busyPhase, changedRoutes, intakeProgress, pendingFolders, pickedPath, triageRows, type Collection } from './model'
+import { activationRunIds, busyPhase, changedRoutes, intakeProgress, pendingFolders, pickedPath, triageRows, type Collection } from './model'
 
 const col = (over: Partial<Collection> = {}): Collection => ({
   id: 'col_x', name: 'drop', status: 'INVENTORIED', file_count: 4,
@@ -57,5 +57,20 @@ describe('collection model', () => {
   it('shows work on the orb only while busy', () => {
     expect(['uploading', 'inventory', 'confirming', 'activating'].every((p) => busyPhase(p as never))).toBe(true)
     expect(busyPhase('ready') || busyPhase('idle') || busyPhase('failed')).toBe(false)
+  })
+
+  it('names the staged runs an Activate press would grow from', () => {
+    const c = col({
+      items: [
+        { path: 'Books/a.html', folder: 'Books', kind: 'html', status: 'STAGED', route: 'knowledge', run_id: 'run_a' },
+        { path: 'Books/b.html', folder: 'Books', kind: 'html', status: 'STAGED', route: 'knowledge', run_id: 'run_b', activated: true },
+        { path: 'Course/c.html', folder: 'Course', kind: 'html', status: 'STAGED', route: 'knowledge', run_id: 'run_c' },
+        { path: 'plan.html', folder: '', kind: 'html', status: 'STAGED', route: 'personal', run_id: 'run_p' },
+        { path: 'Books/img/c0.jpg', folder: 'Books', kind: 'jpg', status: 'FIGURE' },
+      ],
+    })
+    expect(activationRunIds(c)).toEqual(['run_a', 'run_c'])
+    expect(activationRunIds(c, 'Books')).toEqual(['run_a'])
+    expect(activationRunIds(c, 'Nowhere')).toEqual([])
   })
 })

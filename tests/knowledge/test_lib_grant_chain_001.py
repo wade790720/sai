@@ -232,8 +232,10 @@ def test_a_one_model_grant_keeps_its_one_model(tmp_path):
 
 
 def test_chat_turn_growth_keeps_the_old_route_and_fallback(tmp_path):
-    """A growth pass with no bound provider keeps the old route (GROWTH-PROVIDER-BIND-001:
-    source activation without a grant). A chat turn binds to its answering provider instead.
+    """An unbound KnowledgeGrowthEngine.grow (a direct engine call with no provider) keeps the
+    old route. Nothing in the product reaches it any more: a chat turn binds to its answering
+    provider (GROWTH-PROVIDER-BIND-001), and source activation either binds to the library grant's
+    provider or skips with grant_missing (LIB-ACTIVATE-GROWTH-GRANT-001), never this route.
 
     The KNOWLEDGE_EXTRACTION order is anthropic, openai, kimi, qwen, mock, and a failing
     provider still hands the pass to the next one, exactly as before LIB-GRANT-CHAIN-001.
