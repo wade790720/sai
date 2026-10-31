@@ -163,12 +163,15 @@ class CaptureStore:
         return self._pairings.get(workspace_id)
 
     def hello_proof(self, workspace_id: str, origin: Optional[str], challenge: Any) -> Optional[str]:
-        """HMAC-SHA256(key=sha256(token) bytes, challenge) for the pairing of `origin`, else None.
-        The extension computes the same from its stored token, so it can tell this runtime from a squatter."""
+        """HMAC-SHA256(key=sha256(token) bytes, challenge) for this Workspace's pairing, else None.
+        The extension computes the same from its stored token, so it can tell this runtime from a squatter.
+        Origin may be absent (Chrome background GETs often omit it); when present it must match the pairing."""
         pair = self._pairings.get(workspace_id)
         if not (isinstance(challenge, str) and CHALLENGE.fullmatch(challenge)):
             raise CaptureError("invalid_challenge")
-        if pair is None or origin != pair["extension_origin"]:
+        if pair is None:
+            return None
+        if origin is not None and origin != pair["extension_origin"]:
             return None
         return hmac.new(bytes.fromhex(pair["token_sha256"]), challenge.encode(), hashlib.sha256).hexdigest()
 

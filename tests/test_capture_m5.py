@@ -328,9 +328,30 @@ def test_hello_proves_the_pairing_without_a_token(served):
     assert token not in json.dumps(body)
     assert _hello(base, challenge, origin=OTHER_EXT) == (401, {"ok": False, "error": "not_paired"})
     assert _hello(base, challenge, origin=UI)[0] == 403
-    assert _hello(base, challenge, origin=None)[0] == 403
+    # CAPTURE-HELLO-ORIGIN-001: Chrome background GETs often omit Origin; still prove.
+    status_no_origin, body_no_origin = _hello(base, challenge, origin=None)
+    assert status_no_origin == 200 and body_no_origin == {"ok": True, "proof": want}
     for bad in ("", "xyz", "A" * 32, "a" * 31, "a" * 129):
         assert _hello(base, bad) == (400, {"ok": False, "error": "invalid_challenge"}), bad
+
+
+def test_hello_without_origin_proves_unique_pairing(served):
+    """Chrome extension background GET /v1/capture/hello often has no Origin header."""
+    import hashlib
+    import hmac
+
+    _, base = served
+    challenge = "ab" * 16
+    assert _hello(base, challenge, origin=None) == (401, {"ok": False, "error": "not_paired"})
+    token = _pair(base)
+    status, body = _hello(base, challenge, origin=None)
+    want = hmac.new(hashlib.sha256(token.encode()).digest(), challenge.encode(), hashlib.sha256).hexdigest()
+    assert status == 200 and body == {"ok": True, "proof": want}
+    assert token not in json.dumps(body)
+    # Present-but-wrong Origin still refused (ADR-067).
+    assert _hello(base, challenge, origin=OTHER_EXT) == (401, {"ok": False, "error": "not_paired"})
+    assert _hello(base, challenge, origin=UI)[0] == 403
+    assert _hello(base, challenge, origin="https://evil.example")[0] == 403
 
 
 def test_revoke_keeps_the_pairing_when_the_save_fails(tmp_path, monkeypatch):

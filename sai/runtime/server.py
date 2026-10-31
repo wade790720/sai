@@ -1439,8 +1439,10 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
 
         if path == "/v1/capture/hello" and method == "GET":
             # No token goes out here: the runtime proves it holds this pairing before the extension sends one.
+            # CAPTURE-HELLO-ORIGIN-001: Chrome background GETs often omit Origin. Absent Origin still
+            # proves with the Workspace's unique pairing; a present but non-matching Origin is refused.
             challenge = (parse_qs(urlparse(self.path).query).get("challenge") or [None])[0]
-            if not (origin and EXTENSION_ORIGIN.fullmatch(origin)):
+            if origin is not None and not EXTENSION_ORIGIN.fullmatch(origin):
                 self._json(403, {"ok": False, "error": "forbidden_origin"})
                 return
             try:
