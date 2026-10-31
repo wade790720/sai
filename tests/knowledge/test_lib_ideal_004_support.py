@@ -62,6 +62,28 @@ def test_a_clean_pair_stays_unchecked_without_a_model():
     assert _label("不超過總跑量的 30%。", "at most 30% of the total.")[0] == UNCHECKED  # a bound, not a negation
 
 
+@pytest.mark.parametrize("claim, quote", [
+    ("老苔酵種每 24 小時餵一次。", "老苔酵種每 24 小時餵一次，不是每 12 小時。"),  # P66
+    ("紅曦七號的株距是 50 公分。", "紅曦七號的株距是 50 公分，而不是 60 公分。"),  # P67
+    ("The trial steeps coffee for 12 hours.",
+     "After the recount, the trial steeps coffee for 12 hours, not 18 hours."),
+])
+def test_model_contradicted_on_contrast_x_claim_is_uncertain_neutral(claim, quote):
+    """LIB-IDEAL-004-CONTRAST-001: local saw X, not Y; claim is X; model CONTRADICTED → NEUTRAL, not CONTRADICTED."""
+    assert _label(claim, quote) == (UNCHECKED, None)
+    assert _label(claim, quote, model=CONTRADICTED) == (NEUTRAL, "contrast")
+    assert _label(claim, quote, model=ENTAILED) == (ENTAILED, "model")  # a model may still say ENTAILED
+    assert _label(claim, quote, model=NEUTRAL) == (NEUTRAL, "model")
+    # The Y of the same quote stays a firm CONTRADICTED; the model cannot demote that away.
+    y = ("老苔酵種每 12 小時餵一次。" if "24" in claim else
+         "紅曦七號的株距是 60 公分。" if "50" in claim else
+         "The trial steeps coffee for 18 hours.")
+    assert _label(y, quote)[0] == CONTRADICTED
+    assert support.firm(support.local_checks(y, quote))
+    assert _label(y, quote, model=CONTRADICTED)[0] == CONTRADICTED
+    assert _label(y, quote, model=ENTAILED)[0] == CONTRADICTED
+
+
 def test_parse_labels_keeps_only_given_ids_and_the_three_labels():
     answer = json.dumps({"labels": [{"id": "w0.c1", "label": "entailed", "why": "free text"},
                                     {"id": "w0.c2", "label": "TRUE"}, {"id": "w9.c9", "label": "NEUTRAL"},
