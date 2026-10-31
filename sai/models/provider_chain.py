@@ -3,12 +3,20 @@
 A library call (reorganize, Library jobs, essence) names a provider, never another one.
 It tries the models of that provider in order and moves to the next model only when
 the provider refused this model before answering: quota used up, rate limited, the
-model unavailable, or the route cooling down (no call was made). Any other error ends
-the walk, because the request may have been served. It never reaches mock.
+model unavailable, or the route cooling down after one of those refusals (no call was
+made). Any other error ends the walk, because the request may have been served. It
+never reaches mock.
+
+JOB-RETRY-TIMEOUT-001: timeout / 5xx / disconnect may already have been billed. The
+walk stops (they are not CHAIN_SWITCH). A later retry of the same job must wait for
+the next round after cooldown — see may_have_been_served / next_round_not_before —
+and must never hop to the next model while the timed-out route is still cooling.
 """
 
 from __future__ import annotations
 
+import time
+from datetime import datetime, timezone
 from typing import Any, Callable, Optional
 
 from sai.models.schema import Capability, ProviderErrorCode
@@ -20,6 +28,17 @@ CHAIN_SWITCH = frozenset({
     ProviderErrorCode.INVALID_MODEL.value,
 })
 CHAIN_USED_UP = "model_chain_used_up"
+
+#: The request may already have been served — stop; next round after cooldown, no model hop.
+#: Same set ModelRouter / route_health treat as transient (TIMEOUT, NETWORK, PROVIDER_ERROR).
+MAY_HAVE_BEEN_SERVED = frozenset({
+    ProviderErrorCode.TIMEOUT.value,
+    ProviderErrorCode.NETWORK.value,
+    ProviderErrorCode.PROVIDER_ERROR.value,
+})
+
+#: Match route_health._TRANSIENT for TIMEOUT/NETWORK/PROVIDER_ERROR — shared next-round wait.
+_NEXT_ROUND_WAIT = (15, 120)  # base, cap — seconds; exponential on consecutive failures
 
 
 def answer_route(router: Any, *, task_type: str, capability: str) -> tuple[Optional[str], Optional[str]]:
@@ -76,9 +95,72 @@ def provider_chain(router: Any, provider: Optional[str], capability: Optional[st
 
 
 def switches(response: Any) -> bool:
-    """True when the next model of the same provider may be tried."""
-    meta = getattr(response, "metadata", None) or {}
-    return getattr(response, "error_code", None) in CHAIN_SWITCH or bool(meta.get("cooldown"))
+    """True when the next model of the same provider may be tried.
+
+    Only a refusal-before-answer (CHAIN_SWITCH), including a cooldown whose last
+    error was one of those. A cooldown left by TIMEOUT / NETWORK / PROVIDER_ERROR
+    does not switch — that earlier request may already have been served
+    (JOB-RETRY-TIMEOUT-001); the caller waits for the next round instead.
+    """
+    return getattr(response, "error_code", None) in CHAIN_SWITCH
+
+
+def may_have_been_served(code_or_text: Optional[str]) -> bool:
+    """True when a failure reason is timeout / network / provider 5xx-class.
+
+    Accepts a bare code or a growth/world error string such as
+    ``growth phase failed: GrowthError: TIMEOUT at alpha: …``.
+    Shared by cognition-job next-round deferral and activate-growth callers.
+    """
+    if not code_or_text:
+        return False
+    text = str(code_or_text)
+    if text in MAY_HAVE_BEEN_SERVED:
+        return True
+    for code in MAY_HAVE_BEEN_SERVED:
+        if (
+            text.startswith(f"{code} at ")
+            or f" {code} at " in text
+            or f": {code} at " in text
+            or f": {code}:" in text
+            or text.endswith(f": {code}")
+        ):
+            return True
+    return False
+
+
+def served_error_code(code_or_text: Optional[str]) -> Optional[str]:
+    """The MAY_HAVE_BEEN_SERVED code inside a reason string, else None."""
+    if not code_or_text:
+        return None
+    text = str(code_or_text)
+    if text in MAY_HAVE_BEEN_SERVED:
+        return text
+    for code in MAY_HAVE_BEEN_SERVED:
+        if may_have_been_served(text) and (
+            text.startswith(code) or f" {code} " in f" {text} " or f": {code}" in text
+        ):
+            return code
+    return None
+
+
+def next_round_wait_s(code: str = ProviderErrorCode.TIMEOUT.value, *, consecutive_failures: int = 1) -> float:
+    """Seconds until a next-round retry may run — same transient backoff as route_health."""
+    base, cap = _NEXT_ROUND_WAIT
+    n = max(1, int(consecutive_failures))
+    return float(min(cap, base * 2 ** (n - 1)))
+
+
+def next_round_not_before(
+    code: str = ProviderErrorCode.TIMEOUT.value,
+    *,
+    consecutive_failures: int = 1,
+    now: Optional[float] = None,
+) -> str:
+    """UTC ISO timestamp when a may-have-been-served job may be scanned again."""
+    wait = next_round_wait_s(code, consecutive_failures=consecutive_failures)
+    ts = (time.time() if now is None else now) + wait
+    return datetime.fromtimestamp(ts, timezone.utc).isoformat(timespec="microseconds")
 
 
 def walk(router: Any, request: Any, *, provider: str, models: list[str], task_type: str,
@@ -140,5 +222,18 @@ def library_call(router: Any, request: Any, *, task_type: str) -> Any:
     return response
 
 
-__all__ = ["CHAIN_SWITCH", "CHAIN_USED_UP", "answer_route", "library_call", "provider_chain", "switches",
-           "used_up", "walk"]
+__all__ = [
+    "CHAIN_SWITCH",
+    "CHAIN_USED_UP",
+    "MAY_HAVE_BEEN_SERVED",
+    "answer_route",
+    "library_call",
+    "may_have_been_served",
+    "next_round_not_before",
+    "next_round_wait_s",
+    "provider_chain",
+    "served_error_code",
+    "switches",
+    "used_up",
+    "walk",
+]

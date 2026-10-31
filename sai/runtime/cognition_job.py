@@ -108,6 +108,11 @@ class CognitionJob:
     model: Optional[str] = None
     error_class: Optional[str] = None
     error_message: Optional[str] = None
+    # JOB-RETRY-TIMEOUT-001: ISO UTC; PENDING but not scannable until this instant
+    # (timeout / 5xx / disconnect → next round after cooldown, no model hop).
+    # Callers: CognitionWorker.process_job, CognitionJobStore.list_pending / mark_failed.
+    # JSONL row example: {"not_before": "2026-10-31T13:00:15.000000+00:00", ...}
+    not_before: Optional[str] = None
     started_at: Optional[str] = None
     completed_at: Optional[str] = None
     elapsed_ms: dict[str, float] = field(default_factory=dict)
@@ -153,6 +158,7 @@ def _row_to_job(row: dict[str, Any]) -> Optional[CognitionJob]:
             model=row.get("model"),
             error_class=row.get("error_class"),
             error_message=row.get("error_message"),
+            not_before=row.get("not_before"),
             started_at=row.get("started_at"),
             completed_at=row.get("completed_at"),
             elapsed_ms=dict(row.get("elapsed_ms") or {}),
@@ -294,9 +300,15 @@ class CognitionJobStore:
         jobs.sort(key=lambda j: j.updated_at, reverse=True)
         return jobs[:limit]
 
-    def list_pending(self, *, workspace_id: Optional[str] = None) -> list[CognitionJob]:
+    def list_pending(self, *, workspace_id: Optional[str] = None, now: Optional[str] = None) -> list[CognitionJob]:
+        """PENDING jobs ready to run. A not_before in the future waits for the next round
+        (JOB-RETRY-TIMEOUT-001) — the worker scan skips them until cooldown ends."""
+        ready_at = now or _utcnow()
         with self._lock:
-            jobs = [j for j in self._current.values() if j.status == JOB_PENDING]
+            jobs = [
+                j for j in self._current.values()
+                if j.status == JOB_PENDING and (not j.not_before or j.not_before <= ready_at)
+            ]
         if workspace_id:
             jobs = [j for j in jobs if j.workspace_id == workspace_id]
         # FIFO per workspace: oldest created_at first.
@@ -322,6 +334,7 @@ class CognitionJobStore:
             return None
         job.status = JOB_RUNNING
         job.attempt_count += 1
+        job.not_before = None  # a real attempt clears the next-round gate
         if job.started_at is None:
             job.started_at = _utcnow()
         return self._save(job)
@@ -378,9 +391,18 @@ class CognitionJobStore:
         job.completed_at = _utcnow()
         job.error_class = None
         job.error_message = None
+        job.not_before = None
         return self._save(job)
 
-    def mark_failed(self, job_id: str, *, error_class: str, error_message: str, terminal: bool) -> Optional[CognitionJob]:
+    def mark_failed(
+        self,
+        job_id: str,
+        *,
+        error_class: str,
+        error_message: str,
+        terminal: bool,
+        not_before: Optional[str] = None,
+    ) -> Optional[CognitionJob]:
         job = self.get(job_id)
         if job is None:
             return None
@@ -389,6 +411,12 @@ class CognitionJobStore:
         job.error_message = error_message
         if terminal:
             job.completed_at = _utcnow()
+            job.not_before = None
+        elif not_before is not None:
+            # Next-round gate: same-job scan must not hop models while cooling.
+            job.not_before = not_before
+        else:
+            job.not_before = None
         return self._save(job)
 
     def stats(self) -> dict[str, Any]:
