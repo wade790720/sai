@@ -26,6 +26,9 @@ import time
 from datetime import datetime, timezone
 from typing import Any, Optional
 
+# JOB-RETRY-TIMEOUT-001: shared next-round helpers (also used by activate-growth).
+# Callers of this module: SaiCore server start, tests/test_*cognition*, bind tickets.
+from sai.models.provider_chain import may_have_been_served, next_round_not_before, served_error_code
 from sai.runtime.cognition_job import (
     MAX_ATTEMPTS,
     PHASE_DOMAIN_FORMATION,
@@ -130,8 +133,20 @@ class CognitionWorker:
 
     def process_job(self, job: CognitionJob) -> CognitionJob:
         """Public so tests (and a manual-retry endpoint) can process one job
-        synchronously without spinning up the poll loop."""
+        synchronously without spinning up the poll loop.
+
+        JOB-RETRY-TIMEOUT-001: a timeout / 5xx / disconnect leaves the job
+        PENDING with not_before set to the shared next-round cooldown. Calling
+        process_job again before that instant is a no-op (no provider call, no
+        attempt burn) so the same job never hops to the next model while the
+        timed-out route is still cooling. After not_before, the scan retries
+        the same batch on the same model.
+        """
         store = self._core.cognition_jobs
+        # Fresh read — callers may pass a stale snapshot after a prior attempt.
+        job = store.get(job.id) or job
+        if job.not_before and job.not_before > _utcnow():
+            return job  # next round; call count unchanged
         if job.attempt_count >= MAX_ATTEMPTS and job.status != "SUCCEEDED":
             terminal_job = store.mark_failed(
                 job.id,
@@ -154,14 +169,23 @@ class CognitionWorker:
                 self._note_growth(job, phase, summary)
             except Exception as exc:  # noqa: BLE001 — a phase's own model/provider calls already self-contain their failures (ok=False); this is the residual, genuinely unexpected path
                 elapsed = (time.perf_counter() - started) * 1000
+                message = str(exc)
                 store.update_phase(
                     job.id, phase, status=PHASE_FAILED,
-                    summary={"error_class": type(exc).__name__, "error_message": str(exc)},
+                    summary={"error_class": type(exc).__name__, "error_message": message},
                     elapsed_ms=elapsed,
                 )
                 terminal = job.attempt_count >= MAX_ATTEMPTS
+                defer_until = None
+                if not terminal and may_have_been_served(message):
+                    code = served_error_code(message) or "TIMEOUT"
+                    defer_until = next_round_not_before(code, consecutive_failures=job.attempt_count)
                 return store.mark_failed(
-                    job.id, error_class=type(exc).__name__, error_message=str(exc), terminal=terminal
+                    job.id,
+                    error_class=type(exc).__name__,
+                    error_message=message,
+                    terminal=terminal,
+                    not_before=defer_until,
                 ) or job
 
         return store.mark_succeeded(job.id) or job
