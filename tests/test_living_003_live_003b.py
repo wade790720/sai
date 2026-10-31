@@ -21,12 +21,13 @@ from pathlib import Path
 from typing import Any, Optional
 
 from sai.models.schema import ModelResponse
-from tests.test_living_003 import FakeRouter, concept, proposal, service
+from tests.test_living_003 import TEST_GRANT, FakeRouter, concept, proposal, service
 
 
 def _activate(svc, *, run_id: str, text: str = "a transcript", source_ref: str = "youtube:v1",
               authority: str = "MODEL_DERIVED", source_origin: str = "YOUTUBE", title: str = "t"):
     return svc.from_activated_source(
+        grant=TEST_GRANT,
         run_id=run_id,
         text=text,
         source_ref=source_ref,
