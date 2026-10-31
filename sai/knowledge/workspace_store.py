@@ -229,6 +229,43 @@ def promote_bundle(
     return promoted
 
 
+def archive_promoted_bundle(
+    run_id: str,
+    *,
+    destination_scope: KnowledgeScope,
+    workspace_root: Optional[PathLike] = None,
+) -> bool:
+    """Park one promoted bundle outside the live ``*.yaml`` set.
+
+    The store loads only ``*.yaml`` (see ``_load_existing``). Promote already
+    parks a previous generation beside the live name before publishing; this
+    uses that same step, with a durable ``.archived`` suffix, so a reload
+    cannot retrieve the text. The bytes stay on disk. A second call, once the
+    live file is gone, changes nothing.
+    """
+    ws_root = Path(workspace_root) if workspace_root else default_workspace_root()
+    scope_dir = safe_scope_dir(ws_root, destination_scope.id)
+    bundle_out = scope_dir / f"bundle.{destination_scope.kind.value}.{run_id}.yaml"
+    segments_out = _segments_path_for(bundle_out)
+
+    def _park(live: Path) -> None:
+        if not live.is_file():
+            return
+        parked = live.with_name(live.name + ".archived")
+        if parked.exists():
+            parked.unlink()
+        live.replace(parked)
+
+    if not bundle_out.is_file():
+        return bundle_out.with_name(bundle_out.name + ".archived").is_file()
+    try:
+        _park(bundle_out)
+        _park(segments_out)
+    except OSError as exc:
+        raise WorkspaceKnowledgeError(f"could not archive promoted bundle {run_id}: {exc}") from exc
+    return True
+
+
 class WorkspaceKnowledgeStore:
     """Loads activated (promoted) Workspace/Pack KnowledgeBundles from disk.
 

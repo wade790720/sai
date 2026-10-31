@@ -255,6 +255,92 @@ def test_http_flow_inventory_then_activate_per_folder(server, monkeypatch):
     assert str(core.collections.root) not in json.dumps(body)
 
 
+def test_release_shelves_knowledge_and_holds_personal(server):
+    """INTAKE-ONEFLOW-001: two Knowledge files are activated; the Personal file waits; a misfile leaves the shelf and retrieval."""
+    core, base = server
+    status, body = post(base, "/v1/collections", {"name": "oneflow"})
+    cid = body["collection"]["id"]
+    assert status == 201
+    files = {
+        "定價.html": page("定價筆記", "定價的三個原則寫給後來的人。根據資料 QUARTZPRICE7741。"),
+        "方法.txt": "這是一份方法說明，講步驟與例子。\n".encode("utf-8"),
+        "執行計畫.html": page("執行計畫", "六個階段的安排。"),
+        "掃描.pdf": scanned_pdf(),
+    }
+    for path, data in files.items():
+        status, body = put(base, cid, path, data)
+        assert status == 201, body
+
+    status, body = post(base, f"/v1/collections/{cid}/release", {})
+    assert status == 200, body
+    items = by_path(body["collection"])
+    assert items["定價.html"]["activated"] is True
+    assert items["方法.txt"]["activated"] is True
+    assert items["執行計畫.html"]["route"] == "personal" and not items["執行計畫.html"].get("activated")
+    assert body["collection"]["status"] == "INVENTORIED"
+    assert body["collection"]["summary"]["problems"] == [{"path": "掃描.pdf", "reason": "pdf_no_text_layer"}]
+    # The manual activate still waits for a confirmed split.
+    assert post(base, f"/v1/collections/{cid}/activate", {})[1]["error"] == "triage_not_confirmed"
+
+    status, listed = http("GET", f"{base}/v1/library/sources")
+    assert status == 200
+    titles = {row["title"] for row in listed["sources"]}
+    assert "定價筆記" in titles and "方法" in titles
+
+    token = "QUARTZPRICE7741"
+    question = f"根據資料 {token}"
+    status, found = http("GET", f"{base}/v1/knowledge/search?q={urllib.parse.quote(question)}")
+    assert status == 200
+    hit = next(item for item in found["items"] if token in item["excerpt"])
+    from sai.runtime.schema import SaiRequest
+
+    before = core.handle(SaiRequest(input=question))
+    assert any(row.get("source_id") == hit["source_id"] for row in before.run.knowledge_used)
+    assert token in json.dumps(before.run.citation_catalog, ensure_ascii=False)
+
+    status, body = post(base, f"/v1/collections/{cid}/confirm", {"routes": {"定價.html": "personal"}})
+    assert status == 200
+    moved = by_path(body["collection"])["定價.html"]
+    assert moved["route"] == "personal" and not moved.get("activated")
+    status, listed = http("GET", f"{base}/v1/library/sources")
+    assert status == 200
+    titles = {row["title"] for row in listed["sources"]}
+    assert "定價筆記" not in titles and "方法" in titles
+
+    status, found = http("GET", f"{base}/v1/knowledge/search?q={urllib.parse.quote(token)}")
+    assert status == 200 and all(token not in item["excerpt"] and token not in item["title"] for item in found["items"])
+    after = core.handle(SaiRequest(input=question))
+    assert all(row.get("source_id") != hit["source_id"] for row in after.run.knowledge_used)
+    cites = json.dumps(after.run.citation_catalog, ensure_ascii=False)
+    assert hit["source_id"] not in cites and token not in cites
+    assert "定價的三個原則寫給後來的人" not in after.text
+    live = list(core.knowledge.root.rglob("*.segments.jsonl"))
+    assert live and all(token not in path.read_text(encoding="utf-8") for path in live)
+    parked = list(core.knowledge.root.rglob("*.segments.jsonl.archived"))
+    assert any(token in path.read_text(encoding="utf-8") for path in parked)
+
+
+def test_release_shelves_eighteen_of_twenty_files(server):
+    """A 20-file drop: Knowledge is on the shelf, the two Personal files are not activated."""
+    _core, base = server
+    _status, body = post(base, "/v1/collections", {"name": "twenty"})
+    cid = body["collection"]["id"]
+    for n in range(18):
+        status, body = put(base, cid, f"docs/n{n:02d}.txt", f"文件 {n} 的正文，給後來的人看。\n".encode())
+        assert status == 201, body
+    for path, text in (("執行計畫.txt", "六個階段。\n"), ("我的目標.txt", "今年要完成的事。\n")):
+        status, body = put(base, cid, path, text.encode())
+        assert status == 201, body
+    status, body = post(base, f"/v1/collections/{cid}/release", {})
+    assert status == 200, body
+    items = by_path(body["collection"])
+    assert sum(1 for i in items.values() if i.get("activated")) == 18
+    assert items["執行計畫.txt"]["route"] == "personal" and not items["執行計畫.txt"].get("activated")
+    assert items["我的目標.txt"]["route"] == "personal" and not items["我的目標.txt"].get("activated")
+    status, listed = http("GET", f"{base}/v1/library/sources")
+    assert status == 200 and listed["count"] >= 18
+
+
 def test_the_original_is_found_when_the_inventory_strips_a_shared_folder(tmp_path: Path):
     """Every file under 筆記/: the source path loses the folder, the stored bytes still come back."""
     body = "<html><head><title>行銷筆記</title></head><body><p>對照組。</p></body></html>".encode("utf-8")

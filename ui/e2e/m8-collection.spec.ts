@@ -3,9 +3,8 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 
-// INTAKE-COLLECTION-001: drop a folder on the home composer → inventory → confirm the split →
-// activate one folder → activate the rest. Synthetic files only, written to a temp folder here.
-// Runs against an isolated runtime only (see playwright.config.ts). Never :8787.
+// INTAKE-ONEFLOW-001: drop a folder and Knowledge is shelved with no second click.
+// Personal files wait on the card. Synthetic files only. Isolated runtime only. Never :8787.
 
 const JPEG = Buffer.from([0xff, 0xd8, 0xff, 0xe0, ...new Array(64).fill(0)])
 const filler = '這一段是測試用的正文，讓頁面有足夠的字可以讀。'.repeat(10)
@@ -26,7 +25,7 @@ function fixture(): string {
   return path.join(root, 'drop')
 }
 
-test('a dropped folder: inventory, split, activate one folder, then the rest', async ({ page }) => {
+test('a dropped folder shelves Knowledge and waits on Personal', async ({ page }) => {
   await page.addInitScript(() => {
     localStorage.setItem('sai.firstRun.done', '1')
     localStorage.setItem('sai.ui.locale', 'en')
@@ -46,15 +45,14 @@ test('a dropped folder: inventory, split, activate one folder, then the rest', a
   await expect(card.getByTestId('col-folder-Course')).toContainText('Course')
   await expect(card.locator('.col-row.is-personal')).toHaveCount(2)
 
-  // Nothing activates before the split is confirmed.
+  const progress = card.getByTestId('col-progress')
+  await expect(progress).toHaveAttribute('data-shelved', '3', { timeout: 30_000 })
+  await expect(progress).toHaveAttribute('data-waiting', '2')
+  await expect(progress).toHaveAttribute('data-unreadable', '0')
   await expect(card.getByRole('button', { name: 'Activate this folder' })).toHaveCount(0)
+  await expect(card.getByRole('button', { name: 'Activate all' })).toHaveCount(0)
+
   await card.getByTestId('col-confirm').click()
   await expect(card.getByText('2 sent to Personal Context as candidates for you to confirm')).toBeVisible()
-
-  await card.getByTestId('col-folder-Course').getByRole('button', { name: 'Activate this folder' }).click()
-  await expect(card.getByTestId('col-folder-Course').getByText('Active', { exact: true })).toBeVisible({ timeout: 30_000 })
-  await expect(card.getByTestId('col-folder-Books').getByRole('button', { name: 'Activate this folder' })).toBeVisible()
-
-  await card.getByTestId('col-activate-all').click()
   await expect(card.getByTestId('col-all-active')).toHaveText('All Knowledge is active (3)', { timeout: 30_000 })
 })

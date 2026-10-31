@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { busyPhase, changedRoutes, pendingFolders, pickedPath, triageRows, type Collection } from './model'
+import { busyPhase, changedRoutes, intakeProgress, pendingFolders, pickedPath, triageRows, type Collection } from './model'
 
 const col = (over: Partial<Collection> = {}): Collection => ({
   id: 'col_x', name: 'drop', status: 'INVENTORIED', file_count: 4,
@@ -39,6 +39,19 @@ describe('collection model', () => {
 
   it('offers activation only for folders with Knowledge left to activate', () => {
     expect(pendingFolders(col()).map((f) => f.name)).toEqual(['Books'])
+  })
+
+  it('counts the four states of one drop', () => {
+    const mixed = col({
+      items: [
+        { path: 'a.html', folder: '', kind: 'html', status: 'STAGED', route: 'knowledge', activated: true },
+        { path: 'b.txt', folder: '', kind: 'txt', status: 'STAGED', route: 'knowledge' },
+        { path: 'plan.html', folder: '', kind: 'html', status: 'STAGED', route: 'personal', route_proposed: 'personal', signals: ['name_plan'] },
+        { path: 'scan.pdf', folder: '', kind: 'pdf', status: 'UNREADABLE', reason: 'pdf_no_text_layer' },
+      ],
+    })
+    expect(intakeProgress(mixed)).toEqual({ staged: 1, shelved: 1, waiting: 1, unreadable: 1 })
+    expect(intakeProgress(col({ status: 'CONFIRMED' })).waiting).toBe(0)
   })
 
   it('shows work on the orb only while busy', () => {
