@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import {
-  ACTIVATE_GROWTH_DEFAULT_MAX_TOKENS, RuntimeHttpError, runtimeActivateGrowthGrant, runtimeActivateGrowthPreview, type ActivateGrowthPreview,
+  ACTIVATE_GROWTH_TOKENS_PER_SOURCE, RuntimeHttpError, runtimeActivateGrowthGrant, runtimeActivateGrowthPreview, type ActivateGrowthPreview,
 } from '../../../lib/runtimeApi'
 
 /**
@@ -12,7 +12,8 @@ import {
  * is made from the preview shown here, then the activation runs with it. Not ticked: the sources
  * are activated and Sai grows nothing from them. A preview that fails is the same as not ticked.
  *
- * The card states the numbers the grant will get: sources, calls, token cap, provider and chain, 24 hours.
+ * The card states the numbers the grant will get: sources, calls, N × about 30k tokens = M (the default cap;
+ * the Owner may lower it, never raise it here), money (免費額度 when no price is stated), provider and chain, 24 hours.
  * `growOnly` is the later-consent entry on a source page: the source is already active, so the only
  * action is to grow (no "activate without growth"), and a source whose staging run is gone says so.
  */
@@ -29,12 +30,17 @@ export function ActivateConsent({ runIds, busy, growOnly = false, onConfirm, onC
   const [agree, setAgree] = useState(false)
   const [working, setWorking] = useState(false)
   const [failed, setFailed] = useState(false)
+  const [tokenCap, setTokenCap] = useState<number | null>(null)
   const key = runIds.join('|')
 
   useEffect(() => {
     let live = true
-    setPreview(null); setAgree(false); setFailed(false)
-    runtimeActivateGrowthPreview(runIds).then((p) => { if (live) setPreview(p) }, (err: unknown) => {
+    setPreview(null); setAgree(false); setFailed(false); setTokenCap(null)
+    runtimeActivateGrowthPreview(runIds).then((p) => {
+      if (!live) return
+      setPreview(p)
+      setTokenCap(p.max_tokens ?? p.count * ACTIVATE_GROWTH_TOKENS_PER_SOURCE)
+    }, (err: unknown) => {
       if (live) setPreview(err instanceof RuntimeHttpError && err.code === 'staging_run_not_found' ? 'staging_gone' : 'unavailable')
     })
     return () => { live = false }
@@ -42,11 +48,14 @@ export function ActivateConsent({ runIds, busy, growOnly = false, onConfirm, onC
   }, [key])
 
   const offer = preview && typeof preview === 'object' && preview.ok && preview.provider && preview.count > 0 ? preview : null
+  const defaultCap = offer ? (offer.max_tokens ?? offer.count * ACTIVATE_GROWTH_TOKENS_PER_SOURCE) : 0
+  // The Owner can only lower the default: whatever is typed is held to 1..default.
+  const effectiveCap = tokenCap === null || !Number.isFinite(tokenCap) ? defaultCap : Math.min(Math.max(Math.floor(tokenCap), 1), defaultCap)
   const confirm = async () => {
     if (!agree || !offer) { onConfirm(); return }
     setWorking(true); setFailed(false)
     try {
-      onConfirm((await runtimeActivateGrowthGrant(offer)).id)
+      onConfirm((await runtimeActivateGrowthGrant(offer, { max_tokens: effectiveCap })).id)
     } catch {
       setFailed(true) // for example the sources changed: show it, and let the Owner activate without growth
     } finally {
@@ -63,10 +72,20 @@ export function ActivateConsent({ runIds, busy, growOnly = false, onConfirm, onC
           {t('growthConsent.disclosure', {
             count: offer.count,
             calls: offer.max_calls,
-            tokens: (offer.max_tokens ?? ACTIVATE_GROWTH_DEFAULT_MAX_TOKENS).toLocaleString(i18n.language),
+            tokens: defaultCap.toLocaleString(i18n.language),
+            money: !offer.money || offer.money === 'free_quota' ? t('growthConsent.moneyFree') : offer.money,
             provider: t('growthConsent.chain', { provider: offer.provider, chain: offer.chain.join(' → ') }),
           })}
         </p>
+      )}
+      {offer && (
+        <label data-testid="activate-consent-tokens-row">
+          {t('growthConsent.tokenCap')}
+          <input type="number" data-testid="activate-consent-tokens" min={1} max={defaultCap} step={1000}
+            value={Number.isFinite(tokenCap) && tokenCap !== null ? tokenCap : ''} disabled={working}
+            onChange={(event) => setTokenCap(event.target.value === '' ? NaN : Number(event.target.value))} />
+          <small>{t('growthConsent.tokenCapHint', { max: defaultCap.toLocaleString(i18n.language) })}</small>
+        </label>
       )}
       {preview === 'staging_gone' && <p data-testid="activate-consent-gone">{t('growthConsent.stagingGone')}</p>}
       {preview !== null && preview !== 'staging_gone' && !offer && <p>{growOnly ? t('growthConsent.unavailableLater') : t('growthConsent.unavailable')}</p>}

@@ -238,19 +238,32 @@ def _grant_setup(tmp_path: Path, **budget: Any):
 
 
 def test_preview_carries_the_token_cap_and_one_call_per_source(tmp_path: Path) -> None:
-    from sai.knowledge.library_jobs import DEFAULT_MAX_TOKENS
+    from sai.knowledge import activate_growth as ag
 
-    *_, view, _grant = _grant_setup(tmp_path)
-    assert view["max_tokens"] == DEFAULT_MAX_TOKENS and view["calls_per_source"] == 1
+    *_, sources, view, _grant = _grant_setup(tmp_path)
+    assert len(sources) == 2
+    assert view["max_tokens"] == 2 * ag.TOKENS_PER_SOURCE == 60_000 and view["calls_per_source"] == 1
+    assert view["tokens_per_source"] == 30_000
+    assert view["money"] == "free_quota" and view["max_cost_usd"] is None and view["price_per_mtok_usd"] is None
     assert view["max_calls"] == view["count"] == 2
+
+    one = ag.preview(router=_router(), sources=sources[:1])
+    assert one["max_tokens"] == 30_000 and one["count"] == 1
 
 
 def test_grant_defaults_the_token_cap_and_stores_budgets(tmp_path: Path) -> None:
-    from sai.knowledge.library_jobs import DEFAULT_MAX_TOKENS
+    from sai.knowledge import activate_growth as ag
 
-    *_, grant = _grant_setup(tmp_path)
-    assert grant["max_tokens"] == DEFAULT_MAX_TOKENS
+    jobs, _reorg, _ids, sources, view, grant = _grant_setup(tmp_path)
+    assert grant["max_tokens"] == 60_000  # 2 sources x 30000
     assert grant["max_cost_usd"] is None and grant["price_per_mtok_usd"] is None
+
+    one = ag.preview(router=_router(), sources=sources[:1])
+    single = jobs.grant(consent=_activate_consent(one, sources[:1]))
+    assert single["max_tokens"] == 30_000
+
+    lowered = jobs.grant(consent=_activate_consent(view, sources), max_tokens=20_000)
+    assert lowered["max_tokens"] == 20_000
 
     *_, grant = _grant_setup(tmp_path / "b", max_tokens=50_000, max_cost_usd=0.5, price_per_mtok_usd=2.0, max_calls=1)
     assert grant["max_tokens"] == 50_000 and grant["max_cost_usd"] == 0.5 and grant["price_per_mtok_usd"] == 2.0

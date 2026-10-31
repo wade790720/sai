@@ -331,8 +331,11 @@ export interface ActivateGrowthPreview {
   count: number
   /** One growth request per source. */
   max_calls: number
-  /** Token cap for the whole grant (the same default as a reorg grant). Older runtimes omit it. */
+  /** Token cap for the whole grant: count × tokens_per_source by default; the Owner may lower it. Older runtimes omit it. */
   max_tokens?: number
+  tokens_per_source?: number
+  /** 'free_quota' when Sai has no price for this provider (no price table: shown as 免費額度 / Free quota). */
+  money?: 'free_quota' | string
   /** Money cap and the Owner's price, when a preview carries them (the grant passes them on). */
   max_cost_usd?: number | null
   price_per_mtok_usd?: number | null
@@ -344,14 +347,16 @@ export async function runtimeActivateGrowthPreview(runIds: string[]): Promise<Ac
 }
 
 /** An Owner grant for growing from exactly these sources, from the preview the Owner saw. */
-export const ACTIVATE_GROWTH_DEFAULT_MAX_TOKENS = 30_000
+export const ACTIVATE_GROWTH_TOKENS_PER_SOURCE = 30_000
 
-export async function runtimeActivateGrowthGrant(preview: ActivateGrowthPreview): Promise<{ id: string }> {
+export async function runtimeActivateGrowthGrant(
+  preview: ActivateGrowthPreview, opts?: { max_tokens?: number },
+): Promise<{ id: string }> {
   const consent = { purpose: preview.purpose, provider: preview.provider, chain: preview.chain, scope: preview.scope, sources: preview.sources }
   // The same budget numbers the consent card showed: calls, token cap, 24 hours (and money, when the preview has it).
   const budget = {
     max_calls: preview.max_calls,
-    max_tokens: preview.max_tokens ?? ACTIVATE_GROWTH_DEFAULT_MAX_TOKENS,
+    max_tokens: opts?.max_tokens ?? preview.max_tokens ?? preview.count * ACTIVATE_GROWTH_TOKENS_PER_SOURCE,
     ttl_hours: 24,
     ...(preview.max_cost_usd != null && preview.price_per_mtok_usd != null
       ? { max_cost_usd: preview.max_cost_usd, price_per_mtok_usd: preview.price_per_mtok_usd } : {}),

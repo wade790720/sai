@@ -459,7 +459,10 @@
   "growthConsent": {
     "title": "要從這些來源長出知識嗎？",
     "loading": "確認會用哪個模型服務…",
-    "disclosure": "Sai 會讀你要啟用的 {{count}} 份來源的全文，每份一次請求（最多 {{calls}} 次，整個同意合計最多約 {{tokens}} 個 token），送給 {{provider}}，只用來為你的知識萃取概念。不會改用其他服務。這個同意只用在這幾份來源，24 小時內有效，你可以隨時取消。",
+    "disclosure": "Sai 會讀你要啟用的 {{count}} 份來源的全文，每份一次請求（最多 {{calls}} 次），預設額度：{{count}} 份 × 約 3 萬 token = {{tokens}}，金額：{{money}}。內容會送給 {{provider}}，只用來為你的知識萃取概念。不會改用其他服務。這個同意只用在這幾份來源，24 小時內有效，你可以隨時取消。",
+    "moneyFree": "免費額度",
+    "tokenCap": "這次最多用的 token ",
+    "tokenCapHint": "可調低，最高 {{max}}",
     "chain": "{{provider}}（這個服務模型鏈裡的任一模型：{{chain}}）",
     "unavailable": "目前沒有可用的模型服務，所以這些來源只會啟用，不會長出知識。",
     "agree": "我同意把上面寫的內容送給模型",
