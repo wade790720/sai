@@ -322,8 +322,14 @@ def test_f01_new_thread_over_http_does_not_leak_into_the_new_conversation(
         assert status == 200, chat_n
 
         # What the provider was actually handed for that turn.
+        # blocks[-1] is not it: response-first cognition (f78c3f6d) logs the
+        # previous turn's own world-routing prompt ("USER: …\n\nSAI: …") on
+        # the worker after this chat prompt is already written. That call is
+        # about thread A, and the new conversation's transcript stays clean.
         blocks = [b for b in prompt_log.read_text(encoding="utf-8").split("=====PROMPT=====") if b.strip()]
-        n_prompt = blocks[-1]
+        chat_prompts = [b for b in blocks if "NOVEMBER_SENTINEL" in b and "SAI:" not in b]
+        assert chat_prompts, "the new conversation's chat prompt was not logged"
+        n_prompt = chat_prompts[-1]
         leaked = [m for m in ALPHA_MARKERS if m in n_prompt]
         assert not leaked, (
             f"thread A content reached the new conversation over HTTP: {leaked}\n"
