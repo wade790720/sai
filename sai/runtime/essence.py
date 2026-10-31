@@ -97,11 +97,16 @@ def passage_limit(count: int) -> int:
     return max(280, min(PASSAGE_CHARS, 2000 // n))
 
 
+#: One essence run may call the model at most this many times (pack shrink + truncate retry).
+ESSENCE_MAX_CALLS = 3
+
+
 def pack_attempts(sources: list[dict[str, Any]]) -> list[tuple[list[dict[str, Any]], int, tuple[int, ...]]]:
     """(subset, passage_chars, output_token_budgets) from generous to tight.
 
-    Same provider only (ADR-087). When a low-TPM route refuses the full set,
-    later packs send fewer or shorter passages instead of claiming no_model.
+    Same provider only (ADR-087 / LIBRARY-ESSENCE-PROVIDER-BIND-001). When a
+    low-TPM route refuses the full set, later packs send fewer or shorter
+    passages on that same provider. Worst case stays within ESSENCE_MAX_CALLS.
     """
     rows = sources[:MAX_SOURCES]
     n = len(rows)
@@ -109,10 +114,11 @@ def pack_attempts(sources: list[dict[str, Any]]) -> list[tuple[list[dict[str, An
         return [(rows, PASSAGE_CHARS, (ESSENCE_MAX_TOKENS, ESSENCE_RETRY_MAX_TOKENS))]
     if n <= 3:
         return [(rows, 600, (3072, ESSENCE_MAX_TOKENS))]
+    # Three packs, one budget each (truncate retry only burns a leftover call slot).
     return [
-        (rows, passage_limit(n), (2048, 3072)),
-        (rows[:3], 600, (3072, ESSENCE_MAX_TOKENS)),
-        (rows[:2], PASSAGE_CHARS, (ESSENCE_MAX_TOKENS, ESSENCE_RETRY_MAX_TOKENS)),
+        (rows, passage_limit(n), (2048,)),
+        (rows[:3], 600, (3072,)),
+        (rows[:2], PASSAGE_CHARS, (ESSENCE_MAX_TOKENS,)),
     ]
 
 
@@ -210,13 +216,30 @@ def _empty(error: str, used: list[str]) -> dict[str, Any]:
     }
 
 
-def _call_essence(router: Any, request: ModelRequest) -> Any:
-    """LIB-GRANT-CHAIN-001 (ADR-087): one provider's model chain, never another provider or mock."""
-    from sai.models.provider_chain import library_call
+def _call_essence(
+    router: Any,
+    request: ModelRequest,
+    *,
+    provider: Optional[str] = None,
+    models: Optional[list[str]] = None,
+) -> Any:
+    """One provider's model chain only (ADR-087). Bind `provider` after the first pick."""
+    from sai.models.provider_chain import library_call, provider_chain, used_up, walk
 
-    if hasattr(router, "active_answer_route"):
-        return library_call(router, request, task_type="essence")
-    return router.generate_request(request, task_type="essence")
+    if not hasattr(router, "active_answer_route"):
+        return router.generate_request(request, task_type="essence")
+    if provider:
+        chain = list(models or provider_chain(router, provider, request.capability))
+        response, attempts, _stop = walk(
+            router, request, provider=provider, models=chain, task_type="essence",
+        )
+        meta = dict(getattr(response, "metadata", None) or {})
+        meta["chain_attempts"] = attempts
+        if used_up(response, attempts):
+            meta["chain_used_up"] = True
+        response.metadata = meta
+        return response
+    return library_call(router, request, task_type="essence")
 
 
 def _truncated_empty(response: Any) -> bool:
@@ -226,8 +249,13 @@ def _truncated_empty(response: Any) -> bool:
 
 
 def synthesize(router: Any, sources: list[dict[str, Any]], question: str = "", language: str | None = None) -> dict[str, Any]:
-    """One model call; shrink the catalogue on the same provider when TPM is tight. Never writes."""
-    from sai.models.provider_chain import CHAIN_USED_UP
+    """Bound model calls; shrink the catalogue on the same provider when TPM is tight. Never writes.
+
+    LIBRARY-ESSENCE-PROVIDER-BIND-001: the first library_call's provider is fixed for every
+    later pack and truncate retry. That provider's chain failing returns rate_limited /
+    no_model; another provider never sees the catalogue text.
+    """
+    from sai.models.provider_chain import CHAIN_USED_UP, provider_chain
     from sai.models.schema import ProviderErrorCode
 
     if not sources:
@@ -239,6 +267,9 @@ def synthesize(router: Any, sources: list[dict[str, Any]], question: str = "", l
     rows: list[dict[str, str]] = []
     parsed = None
     offered = min(len(sources), MAX_SOURCES)
+    bound_provider: Optional[str] = None
+    bound_models: list[str] = []
+    calls = 0
 
     for subset, limit, budgets in pack_attempts(sources):
         rows = catalogue(subset, question, limit=limit)
@@ -250,27 +281,35 @@ def synthesize(router: Any, sources: list[dict[str, Any]], question: str = "", l
         )
         pack_refused = False
         for index, budget in enumerate(budgets):
+            if calls >= ESSENCE_MAX_CALLS:
+                return _empty("failed", used)
             request = ModelRequest(
                 prompt=prompt, system=system, capability=Capability.FAST.value,
                 temperature=0, max_tokens=budget, metadata={"purpose": "essence"},
             )
             try:
-                response = _call_essence(router, request)
+                response = _call_essence(
+                    router, request, provider=bound_provider, models=bound_models or None,
+                )
             except Exception:  # noqa: BLE001 — a model problem is an empty result, not a crash
                 return _empty("no_model", used)
+            calls += 1
+            if bound_provider is None:
+                name = getattr(response, "provider", None)
+                if name:
+                    bound_provider = str(name)
+                    bound_models = provider_chain(router, bound_provider, request.capability)
             if getattr(response, "status", "ok") != "ok":
                 if (getattr(response, "metadata", None) or {}).get("chain_used_up"):
                     return _empty(CHAIN_USED_UP, used)
                 code = getattr(response, "error_code", None)
-                # Size/TPM refusals and transient timeouts: shrink the catalogue
-                # on this same provider instead of claiming no engine is available.
+                # This provider cannot answer now: stop. Do not re-pick another house.
                 if code in {
                     ProviderErrorCode.RATE_LIMITED.value,
                     ProviderErrorCode.TIMEOUT.value,
                 }:
-                    last_error = "rate_limited" if code == ProviderErrorCode.RATE_LIMITED.value else "no_model"
-                    pack_refused = True
-                    break
+                    err = "rate_limited" if code == ProviderErrorCode.RATE_LIMITED.value else "no_model"
+                    return _empty(err, used)
                 return _empty("no_model", used)
             parsed = parse(getattr(response, "text", "") or "", {row["id"] for row in rows})
             if parsed is not None:
@@ -289,7 +328,7 @@ def synthesize(router: Any, sources: list[dict[str, Any]], question: str = "", l
                 }
             last_error = "no_logic"
             # Reasoning models can burn the budget on hidden tokens; try more room once.
-            if index + 1 < len(budgets) and _truncated_empty(response):
+            if index + 1 < len(budgets) and _truncated_empty(response) and calls < ESSENCE_MAX_CALLS:
                 continue
             pack_refused = True
             break
