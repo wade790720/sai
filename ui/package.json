@@ -41,6 +41,7 @@
     "@types/react-dom": "^19.2.7",
     "@types/three": "^0.186.0",
     "@vitejs/plugin-react": "^6.1.1",
+    "happy-dom": "^21.0.4",
     "mermaid": "^11.17.2",
     "oxlint": "^1.81.0",
     "react-is": "^19.3.0",

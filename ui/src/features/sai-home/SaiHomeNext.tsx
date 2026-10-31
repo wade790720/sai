@@ -92,7 +92,7 @@ function HomeNextPage({ initialMode = 'home', onRuntimeMounted }: { initialMode?
   // The docs portal is never mounted in the sandbox.
   const docsOn = DevDocsView !== null && !sandbox
   const view = params.get('view')
-  const [mode, setMode] = useState<NextMode>(() => (videoOk ? 'video' : view === 'knowledge' ? 'knowledge' : view === 'docs' && docsOn ? 'docs' : initialMode))
+  const [mode, setMode] = useState<NextMode>(() => (videoOk ? 'video' : view === 'knowledge' ? 'knowledge' : view === 'settings' ? 'settings' : view === 'docs' && docsOn ? 'docs' : initialMode))
   // A new ?video= link (open-at-source, Ctrl+K) opens the video page from any mode.
   const [seenVideo, setSeenVideo] = useState(videoId)
   if (seenVideo !== videoId) {
@@ -105,6 +105,7 @@ function HomeNextPage({ initialMode = 'home', onRuntimeMounted }: { initialMode?
   if (seenView !== view) {
     setSeenView(view)
     if (view === 'docs' && docsOn) setMode('docs')
+    else if (view === 'settings') setMode('settings')
   }
   const [focused, setFocused] = useState(false)
   // The sandbox has no first run: it is the try-first path, and the person's own setup waits for their return.
