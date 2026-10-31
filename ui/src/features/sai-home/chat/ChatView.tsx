@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { AssistantMessage } from '../../home/AssistantMessage'
-import { ConversationComposer } from '../../home/ConversationComposer'
+import { ChatComposer } from './ChatComposer'
 import { UserMessage } from '../../home/UserMessage'
 import { AttachmentsProvider } from '../../home/attachments/useAttachments'
 import { PHASES } from '../../home/phases'
@@ -95,7 +95,7 @@ export function ChatView({ conv, onComposerFocusChange }: { conv: Conversation; 
           {/* Delivery state is drawn on the unsent message above, so the tray's own banner is turned off here. */}
           <AttachmentsProvider value={{ ...attachments, delivery: null }}>
             <div className="sn-chat-composer">
-              <ConversationComposer
+              <ChatComposer
                 value={conv.input}
                 onChange={conv.setInput}
                 onSubmit={() => void conv.submit()}

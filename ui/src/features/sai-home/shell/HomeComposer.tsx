@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState, type DragEvent } from 'react'
 import { useTranslation } from 'react-i18next'
+import { ResearchLive, ResearchSwitch } from '../../home/ResearchPanel'
 import { linkChip } from './composerLinks'
 import { pickedPath, type Picked } from '../collection/model'
 import { pickedFromDrop } from '../collection/useCollectionImport'
@@ -91,6 +92,7 @@ export function HomeComposer({ onSend, onVideo, onRead, onFiles, onFocusChange, 
           onDragOver={(e) => { if (!disabled && e.dataTransfer.types.includes('Files')) { e.preventDefault(); setDragging(true) } }}
           onDragLeave={() => setDragging(false)}
           onDrop={dropped}>
+          <ResearchLive />
           {chip && (
             <div className="c-chips">
               <button type="button" onClick={takeChip}>{chip.kind === 'video' ? '\u25B6 ' : '\u2913 '}{t(chip.kind === 'video' ? 'composer.openVideo' : 'composer.readSource')}</button>
@@ -126,6 +128,7 @@ export function HomeComposer({ onSend, onVideo, onRead, onFiles, onFocusChange, 
             {/* webkitdirectory is not a React input attribute; spread as a plain one. */}
             <input ref={folderPick} type="file" hidden data-testid="composer-folder" {...{ webkitdirectory: '' }}
               onChange={(e) => { picked(e.target.files); e.target.value = '' }} />
+            <ResearchSwitch disabled={disabled} />
             <button type="submit" className="c-send" disabled={!text.trim() || disabled} aria-label={t('composer.send')}>↑</button>
           </div>
         </form>

@@ -5,6 +5,7 @@ import { HOME_NEXT_PATH } from './paths'
 import { isReadOnlyDocsEntry } from '../dev-docs/devDocsEntry'
 import { AttachmentsProvider } from '../home/attachments/useAttachments'
 import type { SaiCoreState } from '../home/coreStateParams'
+import { ResearchProvider } from '../home/ResearchPanel'
 import { useConversation } from '../home/useConversation'
 import { runtimeReadSource } from '../../lib/runtimeApi'
 import { openGlobalSearch } from '../search/openGlobalSearch'
@@ -268,6 +269,7 @@ function HomeNextPage({ initialMode = 'home', onRuntimeMounted }: { initialMode?
     <HighlightProvider openThread={openThreadForHighlight}>
       <DailyProvider offerEvening={mode === 'home' && !firstRun}>
       <AttachmentsProvider value={conv.attachments}>
+      <ResearchProvider value={conv.research}>
         <div className={`sn-root mode-${mode} ${leaving ? 'leaving' : ''}${sandbox ? ' is-sandbox' : ''}${strip && mode === 'home' ? ' strip-open' : ''}`} style={leaving ? { ['--lx' as string]: `${leaving.x}px`, ['--ly' as string]: `${leaving.y}px` } : undefined}>
           <LinkedHighlight mode={mode} />
           {mode === 'home' && selfDoc && <SelfDocumentView target={selfDoc} onClose={() => setSelfDoc(null)} />}
@@ -325,6 +327,7 @@ function HomeNextPage({ initialMode = 'home', onRuntimeMounted }: { initialMode?
             <GuidedTour key={tour} onMode={onMode} onAsk={askFromHome} onVideo={(id) => setParams({ video: id })} onClose={() => setTour(0)} />
           )}
         </div>
+      </ResearchProvider>
       </AttachmentsProvider>
       </DailyProvider>
     </HighlightProvider>
