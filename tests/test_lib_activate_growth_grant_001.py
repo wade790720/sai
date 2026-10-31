@@ -311,7 +311,7 @@ def test_http_single_run_activate_without_and_with_grant(server) -> None:
 
 def test_http_a_stale_grant_id_skips_growth_and_still_activates(server) -> None:
     core, base, router = server
-    _cid, runs = stage(base, {"A/a.html": "甲"})
+    _cid, runs = stage(base, {"A/a.html": "甲", "B/b.html": "乙"})
 
     status, body = post(base, f"/v1/knowledge/{runs['A']}/activate", {"grant_id": "grant_nope"})
 

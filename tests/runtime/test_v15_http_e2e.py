@@ -130,7 +130,13 @@ def world(monkeypatch) -> Iterator[dict[str, Any]]:
     growth: list[dict] = []
     try:
         for row in staged:
-            status, out = _call(f"{base}/v1/knowledge/{row['run_id']}/activate", {})
+            # LIB-ACTIVATE-GROWTH-GRANT-001: growth on activation runs only under an Owner grant.
+            status, view = _call(f"{base}/v1/library/activate-growth/preview", {"run_ids": [row["run_id"]]})
+            assert status == 200 and view["ok"], view
+            consent = {k: view[k] for k in ("purpose", "provider", "scope", "chain", "sources")}
+            status, made = _call(f"{base}/v1/library/grants", {"consent": consent})
+            assert status == 201, made
+            status, out = _call(f"{base}/v1/knowledge/{row['run_id']}/activate", {"grant_id": made["grant"]["id"]})
             assert status == 200 and out["ok"], out
             ids[out["sources"][0]["title"]] = out["sources"][0]["id"]
             growth.append(out["growth"])

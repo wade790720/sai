@@ -42,6 +42,7 @@ from sai.models.route_health import RouteHealth
 from sai.models.routing import ModelRouter
 from sai.models.secrets import scrub_secrets
 from sai.cognition.candidates import RevisionConflict
+from sai.cognition.growth_engine import GrowthOutcome
 from sai.runtime.capture import EXTENSION_ORIGIN, MAX_TRANSCRIPT_BYTES, CaptureError
 from sai.runtime.core import SaiCore, research_summary
 from sai.runtime.excerpts import ExcerptError
@@ -902,7 +903,8 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
         if method == "GET" and path == "/v1/library":
             self._json(200, {"ok": True, **library.tree()})
             return
-        if path.startswith(("/v1/library/reorganize", "/v1/library/proposals", "/v1/library/grants", "/v1/library/jobs")):
+        if path.startswith(("/v1/library/reorganize", "/v1/library/proposals", "/v1/library/grants",
+                            "/v1/library/jobs", "/v1/library/activate-growth")):
             self._library_reorg_route(core, method, path, data or {})
             return
         qs = parse_qs(urlparse(self.path).query)
@@ -1109,6 +1111,17 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
                 self._json(409 if result.get("error") == "consent_mismatch" else 200, result)
             elif path.startswith("/v1/library/grants") or path.startswith("/v1/library/jobs"):
                 self._library_jobs_route(core, method, path, data)
+            elif method == "POST" and path == "/v1/library/activate-growth/preview":
+                # LIB-ACTIVATE-GROWTH-GRANT-001: what growing from these staged runs would send. Sends nothing.
+                from sai.knowledge import activate_growth
+
+                run_ids = data.get("run_ids")
+                if not isinstance(run_ids, list) or not run_ids or not all(isinstance(r, str) for r in run_ids):
+                    raise ReorgError("run_ids_required")
+                if not all(core.staging_run_visible(r) for r in run_ids):
+                    raise ReorgError("staging_run_not_found")  # another Workspace's run looks like a missing one
+                sources = activate_growth.staged_sources(run_ids, staging_root=core.library.staging_root)
+                self._json(200, activate_growth.preview(router=getattr(core, "router", None), sources=sources))
             elif method == "GET" and path == "/v1/library/proposals":
                 rows = reorg.pending()
                 self._json(200, {"ok": True, "count": len(rows), "proposals": rows})
@@ -1170,12 +1183,15 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
                 if current["status"] == "OPEN":
                     core.collections.inventory(parts[0], core.workspace_id)
                 targets = core.collections.knowledge_targets(parts[0], core.workspace_id)
-                self._json(200, {"ok": True, **_activate_collection(core, parts[0], targets)})
+                # LIB-ACTIVATE-GROWTH-GRANT-001: growth runs only under a grant the Owner names; none, no growth.
+                self._json(200, {"ok": True, **_activate_collection(core, parts[0], targets,
+                                                                    grant_id=data.get("grant_id"))})
             elif len(parts) == 2 and parts[1] == "activate":
                 folder = data.get("folder")
                 targets = core.collections.activation_targets(parts[0], core.workspace_id,
                                                               None if folder is None else str(folder))
-                self._json(200, {"ok": True, **_activate_collection(core, parts[0], targets)})
+                self._json(200, {"ok": True, **_activate_collection(core, parts[0], targets,
+                                                                    grant_id=data.get("grant_id"))})
             else:
                 self._json(404, {"ok": False, "error": "not_found"})
         except CollectionError as exc:
@@ -2805,7 +2821,8 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
             # import stages; a HUMAN activates; only then may Sai grow from
             # it. Growth failing here is a footnote — the activation already
             # succeeded and must not be reported as failed.
-            growth = _grow_from_activated_bundle(core, run_id, bundle)
+            # LIB-ACTIVATE-GROWTH-GRANT-001: and only under an Owner grant (grant_id); without one it skips.
+            growth = _grow_from_activated_bundle(core, run_id, bundle, grant_id=data.get("grant_id"))
             _shelve_activated(core, bundle)
 
             self._json(
@@ -3321,8 +3338,13 @@ def _library_original_file(core: Any, source_id: str) -> Any:
     return collections.original(core.workspace_id, str(getattr(source, "uri", "") or ""))
 
 
-def _grow_from_activated_bundle(core: Any, run_id: str, bundle: Any) -> dict[str, Any]:
+def _grow_from_activated_bundle(core: Any, run_id: str, bundle: Any, grant_id: Any = None) -> dict[str, Any]:
     """Run a growth pass over a bundle a human just activated.
+
+    LIB-ACTIVATE-GROWTH-GRANT-001 (ADR-087): a library call. `grant_id` names an Owner grant of purpose
+    library_activate_growth that covers this run. No grant_id: growth skips (grant_missing). A grant_id
+    that is unknown, of another purpose, revoked, expired, not covering this run or out of calls: growth
+    skips with that reason. The activation already succeeded either way, and nothing is sent without a grant.
 
     Reads the staged segments rather than the Source metadata, because the
     segments are the words. `source_ref` comes from the envelope provenance
@@ -3336,6 +3358,13 @@ def _grow_from_activated_bundle(core: Any, run_id: str, bundle: Any) -> dict[str
     from sai.knowledge.independence import source_independence_key
 
     try:
+        grant = None
+        if grant_id not in (None, ""):
+            jobs = getattr(core, "library_jobs", None)
+            grant, reason = jobs.activate_growth_grant(str(grant_id), run_id, charge=True) if jobs is not None \
+                else (None, "grant_not_found")
+            if grant is None:
+                return GrowthOutcome(ok=True, ran=False, no_change_reason=reason).to_dict()
         scope_id = bundle.scope.id
         segments = core.knowledge.get_segments_for_bundle(bundle.id, scope_id=scope_id)
         text = "\n\n".join(seg.text for seg in segments if getattr(seg, "text", "").strip())
@@ -3350,6 +3379,7 @@ def _grow_from_activated_bundle(core: Any, run_id: str, bundle: Any) -> dict[str
             title=getattr(source, "title", None),
             authority=(getattr(source, "metadata", None) or {}).get("transcript_authority"),
             source_origin=envelope.get("provider"),
+            grant=grant,
         )
         return outcome.to_dict()
     except Exception as exc:  # noqa: BLE001 — activation already succeeded
@@ -3372,9 +3402,11 @@ def _shelve_activated(core: Any, bundle: Any) -> None:
         logging.getLogger(__name__).exception("library shelve after promote failed")
 
 
-def _activate_collection(core: Any, collection_id: str, targets: list[dict[str, Any]]) -> dict[str, Any]:
+def _activate_collection(core: Any, collection_id: str, targets: list[dict[str, Any]],
+                         grant_id: Any = None) -> dict[str, Any]:
     """Activate the chosen staged runs of a collection, then grow from each,
-    as POST /v1/knowledge/{run_id}/activate does for one run."""
+    as POST /v1/knowledge/{run_id}/activate does for one run. The one `grant_id` is checked
+    per run (LIB-ACTIVATE-GROWTH-GRANT-001): a run it does not cover skips growth with a reason."""
     scope = KnowledgeScope(kind=KnowledgeScopeKind.WORKSPACE, id=core.workspace_id)
     bundles, failed = [], []
     for item in targets:
@@ -3386,10 +3418,11 @@ def _activate_collection(core: Any, collection_id: str, targets: list[dict[str, 
     core.knowledge.reload()  # once, before growth reads the segments
     grown = []
     for run_id, bundle in bundles:
-        growth = _grow_from_activated_bundle(core, run_id, bundle)
+        growth = _grow_from_activated_bundle(core, run_id, bundle, grant_id=grant_id)
         _shelve_activated(core, bundle)
         grown.append({"run_id": run_id, "ok": bool(growth.get("ok")), "ran": bool(growth.get("ran")),
-                      "created": len(growth.get("created_ids") or [])})
+                      "created": len(growth.get("created_ids") or []),
+                      "no_change_reason": growth.get("no_change_reason")})
     collection = core.collections.mark_activated(collection_id, core.workspace_id, [r for r, _ in bundles])
     return {"collection": collection, "activated": [r for r, _ in bundles], "failed": failed, "growth": grown}
 
