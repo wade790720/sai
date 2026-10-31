@@ -298,20 +298,23 @@ class LibraryReorg:
         if models is None:
             return {"ok": False, "error": "consent_mismatch", "proposals": []}  # the engine changed since the preview
         request = self.build_request(rows)
-        from sai.models.provider_chain import CHAIN_USED_UP, used_up, walk
+        from sai.models.provider_chain import CHAIN_USED_UP, NOT_JSON, used_up, walk_json
 
         try:
-            response, attempts, _stop = walk(self.router, request, provider=provider, models=models, task_type=PURPOSE)
+            response, attempts, stop, parsed = walk_json(
+                self.router, request, provider=provider, models=models, task_type=PURPOSE, parse_fn=parse,
+            )
         except Exception:  # noqa: BLE001 — a model problem is a refusal, not a crash
             return {"ok": False, "error": "no_model", "proposals": []}
+        if stop == NOT_JSON or (parsed is None and attempts and attempts[-1].get("error_code") == NOT_JSON):
+            return {"ok": False, "error": NOT_JSON, "proposals": [], "attempts": attempts}
         if getattr(response, "status", "ok") != "ok":
             return {"ok": False, "error": CHAIN_USED_UP if used_up(response, attempts) else "no_model",
                     "proposals": [], "attempts": attempts}
         if getattr(response, "provider", provider) != provider:
             return {"ok": False, "error": "provider_mismatch", "proposals": []}  # never used, never written
-        parsed = parse(getattr(response, "text", "") or "")
         if parsed is None:
-            return {"ok": False, "error": "not_json", "proposals": []}
+            return {"ok": False, "error": NOT_JSON, "proposals": [], "attempts": attempts}
         return self._write(parsed, rows, model=str(getattr(response, "model", "") or ""),
                            provider=provider, scope=consent["scope"])
 

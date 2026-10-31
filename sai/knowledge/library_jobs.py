@@ -38,7 +38,7 @@ from uuid import uuid4
 from sai.jsonl_store import append_jsonl_line, read_jsonl_safe
 from sai.knowledge import activate_growth
 from sai.knowledge.library_reorg import PIPELINE_VERSION, PURPOSE, ReorgError, consented_models, parse
-from sai.models.provider_chain import CHAIN_USED_UP, used_up, walk
+from sai.models.provider_chain import CHAIN_USED_UP, NOT_JSON, used_up, walk_json
 
 PENDING, RUNNING, WAITING_APPROVAL = "PENDING", "RUNNING", "WAITING_APPROVAL"
 SUCCEEDED, PARTIAL, FAILED, CANCELLED = "SUCCEEDED", "PARTIAL", "FAILED", "CANCELLED"
@@ -506,6 +506,7 @@ class LibraryJobs:
 
         # 2. provider_call: every check runs before the request leaves.
         call = job["provider_call"]
+        parsed = None
         if call["status"] in (SENT, AMBIGUOUS):
             return self._save(job, state=PARTIAL, provider_call={**call, "status": AMBIGUOUS},
                               reason="request_sent_no_answer: it may have been charged; not resent")
@@ -542,6 +543,7 @@ class LibraryJobs:
                 job = self._phase(job, "provider_call", status=RUNNING,
                                   attempts=job["phases"]["provider_call"]["attempts"] + 1)
             started = []
+            parsed = None
 
             def before(_model: Optional[str]) -> Optional[str]:
                 # ADR-087: the grant is read again before every next model of the chain.
@@ -550,12 +552,41 @@ class LibraryJobs:
                     return None
                 return self.grant_problem(self.get_grant(job["grant_id"]), paid=True)
 
+            def charge() -> Optional[str]:
+                # LIB-REORG-NOTJSON-RETRY-001: each not_json retry / next-model call pays again.
+                with self._lock:
+                    g = self.get_grant(job["grant_id"])
+                    problem = self.grant_problem(g)
+                    if problem:
+                        return problem
+                    left = int(g["max_tokens"]) - int(g["used_tokens_est"])
+                    if tokens > left:
+                        return f"token_budget: needs about {tokens}, {left} left"
+                    if g.get("max_cost_usd") is not None:
+                        cost = (int(g["used_tokens_est"]) + tokens) / 1_000_000 * float(g["price_per_mtok_usd"])
+                        if cost > float(g["max_cost_usd"]):
+                            return f"cost_budget: about {cost:.4f} USD"
+                    self._append(self.grants_file, {**g, "used_calls": int(g["used_calls"]) + 1,
+                                                    "used_tokens_est": int(g["used_tokens_est"]) + tokens,
+                                                    "at": _iso()})
+                return None
+
             try:
-                response, attempts, stop = walk(router, request, provider=provider, models=models,
-                                                task_type=PURPOSE, before=before)
+                response, attempts, stop, parsed = walk_json(
+                    router, request, provider=provider, models=models, task_type=PURPOSE,
+                    parse_fn=parse, before=before, charge=charge,
+                )
             except Exception as exc:  # noqa: BLE001 — the request may or may not have reached the provider
                 return self._save(job, state=PARTIAL, provider_call={**job["provider_call"], "status": AMBIGUOUS},
                                   reason=f"request_outcome_unknown: {type(exc).__name__}; not resent")
+            if stop == NOT_JSON:
+                call = {**job["provider_call"], "status": ANSWERED, "answered_at": _iso(), "attempts": attempts,
+                        "model": getattr(response, "model", None) or job["provider_call"].get("model")}
+                job = self._save(job, provider_call=call,
+                                 checkpoint={**job["checkpoint"], "answer": getattr(response, "text", "") or ""})
+                job = self._phase(job, "provider_call", status=SUCCEEDED)
+                job = self._phase(job, "write_proposals", status=FAILED, error=NOT_JSON)
+                return self._save(job, state=FAILED, reason=NOT_JSON)
             if stop:
                 # Every model so far refused before answering: nothing was served.
                 return self._save(job, state=WAITING_APPROVAL, reason=stop,
@@ -581,7 +612,8 @@ class LibraryJobs:
                 return stopped  # the answer is thrown away
 
         # 3. write_proposals: idempotent per job, bounded local retries.
-        parsed = parse(job["checkpoint"].get("answer", ""))
+        if parsed is None:
+            parsed = parse(job["checkpoint"].get("answer", ""))
         if parsed is None:
             job = self._phase(job, "write_proposals", status=FAILED, error="not_json")
             return self._save(job, state=FAILED, reason="not_json")
