@@ -1,9 +1,9 @@
 """AUDIT-010 — an unknown provider name must not be answered by mock, and
 growth locks stay on a fixed stripe table.
 
-Item 3 (delete /v1/runtime/shutdown) and item 4 (a capability with no chain
-uses GENERAL) are not in these tests: the route is what ui/vite.config.ts
-uses to restart the runtime, and item 4 contradicts SPEC model_chain.
+Item 3 (delete /v1/runtime/shutdown) is not in these tests: the route is what
+ui/vite.config.ts uses to restart the runtime. Item 4 (capability → GENERAL)
+is MODEL-CHAIN-002 / tests/test_model_chain_001.py.
 """
 
 from __future__ import annotations

@@ -266,7 +266,10 @@ def test_redact_and_scrub():
 
 
 def test_legacy_mock_router_still_works():
+    """MODEL-CHAIN-002: local_only without a live local endpoint is an error;
+    an explicit mock pin still answers."""
     router = ModelRouter()
     result = router.generate("hello", task_type="classification", privacy_requirement="local_only")
-    assert result.text
-    assert result.provider in router.providers
+    assert result.status == "error" and result.mock is False
+    pinned = router.generate("hello", task_type="classification", privacy_requirement="local_only", provider="mock")
+    assert pinned.text and pinned.provider == "mock"

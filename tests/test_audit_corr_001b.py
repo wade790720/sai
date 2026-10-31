@@ -272,16 +272,24 @@ def test_f09_local_only_with_no_eligible_provider_returns_normalized_failure() -
     assert "local_only" in (response.error or "")
 
 
-def test_f09_local_only_uses_an_eligible_local_provider_when_one_exists() -> None:
-    """mock is a legitimate local provider under the shipped local_only
-    allowlist, so it must still be used rather than failing."""
+def test_f09_local_only_never_calls_cloud_and_mock_is_opt_in() -> None:
+    """local_only never reaches cloud. MODEL-CHAIN-002: mock is not an automatic
+    answer when local is down — pin provider=mock (or prefer_mock) to use it."""
     router = ModelRouter()
     called = _spy_on_every_provider(router)
     response = router.generate_request(
         ModelRequest(prompt="hello"), privacy_requirement="local_only"
     )
     assert not (set(called) & CLOUD_PROVIDERS), f"cloud leak: {called}"
-    assert response.status != "error"
+    # Local endpoint typically unavailable in tests → explicit error, not silent mock.
+    assert response.status == "error" and response.mock is False
+    assert response.error_code in {c.value for c in CONFIGURATION_ERRORS}
+
+    pinned = router.generate_request(
+        ModelRequest(prompt="hello"), privacy_requirement="local_only", provider="mock"
+    )
+    assert pinned.status == "ok" and pinned.provider == "mock"
+    assert not (set(called) & CLOUD_PROVIDERS)
 
 
 def test_f09_balanced_routing_can_still_reach_cloud() -> None:

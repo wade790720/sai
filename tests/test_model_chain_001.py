@@ -84,13 +84,45 @@ def test_8_chain_is_read_per_capability_and_model_leads_general():
     r = router()
     assert r.model_chain("qwen", "GENERAL") == ["qwen-a", "qwen-b", "qwen-c"]
     assert r.model_chain("qwen", "CODING") == ["qwen-code", "qwen-a"]  # config order: the config model does not jump ahead
-    assert r.model_chain("qwen", "FAST") == ["qwen-a"]  # a capability with no chain falls back to [model]
+    # MODEL-CHAIN-002: a capability with no chain of its own uses GENERAL (primary first).
+    assert r.model_chain("qwen", "FAST") == ["qwen-a", "qwen-b", "qwen-c"]
+    assert r.model_chain("qwen", "VISUAL_DESIGN") == ["qwen-a", "qwen-b", "qwen-c"]
 
 
 def test_8_chain_entries_are_cleaned():
     r = router(chain={"GENERAL": ["qwen-b", "", "qwen-b", 7, " qwen-c "], "CODING": "not-a-list"})
     assert r.model_chain("qwen", "GENERAL") == ["qwen-a", "qwen-b", "qwen-c"]
-    assert r.model_chain("qwen", "CODING") == ["qwen-a"]
+    # Malformed CODING is not an own chain → GENERAL (MODEL-CHAIN-002).
+    assert r.model_chain("qwen", "CODING") == ["qwen-a", "qwen-b", "qwen-c"]
+
+
+def test_002_own_one_model_chain_is_not_overridden_by_general():
+    """GRANT-CHAIN N3 / MODEL-CHAIN-002: a capability that HAS a chain keeps it."""
+    r = router(chain={"GENERAL": ["qwen-a", "qwen-b", "qwen-c"], "VISUAL_DESIGN": ["only-visual"]})
+    assert r.model_chain("qwen", "VISUAL_DESIGN") == ["only-visual"]
+    assert r.model_chain("qwen", "GENERAL") == ["qwen-a", "qwen-b", "qwen-c"]
+
+
+def test_002_visual_design_without_own_chain_walks_general_then_errors_not_mock():
+    """Acceptance: VISUAL_DESIGN uses GENERAL; full-chain QUOTA is an error, not mock."""
+    r = router(
+        {"qwen": {"qwen-a": "QUOTA_EXHAUSTED", "qwen-b": "QUOTA_EXHAUSTED", "qwen-c": "QUOTA_EXHAUSTED"}},
+        chain={"GENERAL": ["qwen-a", "qwen-b", "qwen-c"]},
+    )
+    r.providers.pop("mock")
+    r.providers["local_openai_compatible"]._available = False
+    res = ask(r, capability="VISUAL_DESIGN")
+    assert r.providers["qwen"].calls == ["qwen-a", "qwen-b", "qwen-c"]
+    assert [s["to"] for s in res.metadata["model_switches"]] == ["qwen-b", "qwen-c"]
+    assert res.status == "error" and res.error_code == "QUOTA_EXHAUSTED"
+    assert res.mock is False
+
+    r2 = router({"qwen": {"qwen-a": "QUOTA_EXHAUSTED"}}, chain={"GENERAL": ["qwen-a", "qwen-b", "qwen-c"]})
+    r2.providers.pop("mock")
+    r2.providers["local_openai_compatible"]._available = False
+    ok = ask(r2, capability="VISUAL_DESIGN")
+    assert r2.providers["qwen"].calls == ["qwen-a", "qwen-b"] and ok.model == "qwen-b"
+    assert ok.status == "ok" and ok.mock is False
 
 
 # ---------------------------------------------------------------- 1-5, 10: routing
