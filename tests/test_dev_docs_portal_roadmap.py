@@ -194,7 +194,8 @@ def test_every_node_serves_a_goal_and_says_why(roadmap, state):
 
 def test_acceptance_maturity_and_tickets_have_fixed_shapes(roadmap, state):
     assert node(roadmap, "dev-docs-portal")["tickets"][0]["url"].startswith("https://app.notion.com/")
-    assert node(roadmap, "providers")["maturity"] == "prototype"
+    # providers shipped on the Owner's acceptance (2026-10-31); a shipped node carries no maturity.
+    assert node(roadmap, "providers")["status"] == "shipped" and "maturity" not in node(roadmap, "providers")
     node(roadmap, "read-now")["acceptance"] = "maybe"
     node(roadmap, "read-now")["maturity"] = "beta"
     node(roadmap, "read-now")["tickets"] = [{"url": "x"}]
