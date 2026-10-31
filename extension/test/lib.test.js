@@ -199,6 +199,29 @@ test('verifyRuntime: sends a fresh random challenge and no token', async () => {
   assert.notEqual(seen[0], seen[1]);
 });
 
+// CAPTURE-HELLO-ORIGIN-001: Chrome background GET omits Origin; a runtime that
+// still answers with the pairing HMAC must verify. A runtime that 403s without
+// Origin leaves the popup on Not verified (the pre-fix defect).
+test('verifyRuntime: Chrome background hello without Origin', async () => {
+  const calls = [];
+  const pairedToken = 'T';
+  const fixed = fakeFetch((url, init) => {
+    const u = new URL(url);
+    const origin = init.headers?.Origin ?? init.headers?.origin;
+    calls.push({ path: u.pathname, origin, token: init.headers?.['X-Sai-Capture-Token'] });
+    assert.equal(u.pathname, '/v1/capture/hello');
+    if (origin) return jsonRes(403, { ok: false, error: 'forbidden_origin' });
+    const key = createHash('sha256').update(pairedToken).digest();
+    return jsonRes(200, { ok: true, proof: createHmac('sha256', key).update(u.searchParams.get('challenge')).digest('hex') });
+  });
+  assert.deepEqual(await verifyRuntime({ runtime: RT, token: pairedToken, fetchImpl: fixed }), { ok: true });
+  assert.equal(calls[0].origin, undefined);
+  assert.equal(calls[0].token, undefined);
+
+  const broken = fakeFetch(() => jsonRes(403, { ok: false, error: 'forbidden_origin' }));
+  assert.equal((await verifyRuntime({ runtime: RT, token: pairedToken, fetchImpl: broken })).code, 'unverified');
+});
+
 test('callVerified: a squatter never receives the token and never causes a repair', async () => {
   // replays a proof it recorded earlier, then refuses like Sai would
   const squatter = fakeRuntime({ pairedToken: 'OTHER', onCall: () => jsonRes(401, { error: 'capture_unauthorized' }) });

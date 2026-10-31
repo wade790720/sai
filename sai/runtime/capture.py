@@ -163,21 +163,26 @@ class CaptureStore:
         return self._pairings.get(workspace_id)
 
     def hello_proof(self, workspace_id: str, origin: Optional[str], challenge: Any) -> Optional[str]:
-        """HMAC-SHA256(key=sha256(token) bytes, challenge) for the pairing of `origin`, else None.
-        The extension computes the same from its stored token, so it can tell this runtime from a squatter."""
+        """HMAC-SHA256(key=sha256(token) bytes, challenge) for this Workspace's pairing, else None.
+        The extension computes the same from its stored token, so it can tell this runtime from a squatter.
+        Origin may be absent (Chrome background GETs often omit it); when present it must match the pairing."""
         pair = self._pairings.get(workspace_id)
         if not (isinstance(challenge, str) and CHALLENGE.fullmatch(challenge)):
             raise CaptureError("invalid_challenge")
-        if pair is None or origin != pair["extension_origin"]:
+        if pair is None:
+            return None
+        if origin is not None and origin != pair["extension_origin"]:
             return None
         return hmac.new(bytes.fromhex(pair["token_sha256"]), challenge.encode(), hashlib.sha256).hexdigest()
 
     def check(self, workspace_id: str, token: Optional[str], origin: Optional[str]) -> Optional[tuple[int, str]]:
-        """None when the request may use a capture route, else (status, error)."""
+        """None when the request may use a capture route, else (status, error).
+        CAPTURE-HELLO-ORIGIN-001: Chrome extension GETs often omit Origin; a matching
+        token is enough when Origin is absent. A present Origin must still match."""
         pair = self._pairings.get(workspace_id)
         if pair is None or not token or not hmac.compare_digest(_sha(token), pair["token_sha256"]):
             return 401, "capture_unauthorized"
-        if origin != pair["extension_origin"]:
+        if origin is not None and origin != pair["extension_origin"]:
             return 403, "forbidden_origin"
         return None
 
