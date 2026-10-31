@@ -124,6 +124,12 @@ exempt_keys:
   systems.ui-semantic-zoom: 退役：LEGACY-ROUTES-001（2026-10-30）移除 /map 語意縮放 的程式；Owner 2026-10-26 決定舊 3D 鏡頭與架構地圖不再做
   systems.live-board: 退役：LEGACY-ROUTES-001（2026-10-30）移除 3D 電路板 的程式；Owner 2026-10-26 決定舊 3D 鏡頭與架構地圖不再做
   systems.architecture-live-visualization: 退役：LEGACY-ROUTES-001（2026-10-30）移除 架構即時視覺化 的程式；Owner 2026-10-26 決定舊 3D 鏡頭與架構地圖不再做
+  systems.runtime-circuit: 退役：LEGACY-ROUTES-001（2026-10-30）移除 首頁 3D 電路板 的程式；knowledge-views／v4-home 2026-10-31 出貨時不再列為 state_key
+  systems.knowledge-lens-3d: 退役：LEGACY-ROUTES-001（2026-10-30）移除 /knowledge 3D 鏡頭 的程式；knowledge-views／v4-home 2026-10-31 出貨時不再列為 state_key
+  systems.knowledge-3d-prototype: 退役：LEGACY-ROUTES-001（2026-10-30）移除 3D 知識原型 的程式；knowledge-views／v4-home 2026-10-31 出貨時不再列為 state_key
+  systems.knowledge-observatory-ui: 退役：LEGACY-ROUTES-001（2026-10-30）移除 /knowledge 觀測站 的程式；knowledge-views／v4-home 2026-10-31 出貨時不再列為 state_key
+  systems.personal-world-3d-visual: 退役：LEGACY-ROUTES-001（2026-10-30）移除 /knowledge 3D 場景 的程式；knowledge-views／v4-home 2026-10-31 出貨時不再列為 state_key
+  systems.personal-universe-ui: 退役：LEGACY-ROUTES-001（2026-10-30）移除 個人宇宙面板 的程式；knowledge-views／v4-home 2026-10-31 出貨時不再列為 state_key
 nodes:
   - id: conversation
     title: 對話與逐字稿
@@ -233,8 +239,7 @@ nodes:
   - id: providers
     title: 模型供應商
     layer: reasoning
-    status: in_progress
-    maturity: prototype
+    status: shipped
     depends_on:
       - model-router
     state_key:
@@ -247,9 +252,7 @@ nodes:
     serves:
       - answer
     why: 多家供應商是 fallback 的前提，也是你免費額度的來源。
-    problem: PROVIDERS-HEALTH-001 已上 main（2026-10-31）：設定頁每條路線寫出上次檢查時間、原因與冷卻到期，「測試連線」會清掉冷卻重新檢查。剩下的是 Owner 用真金鑰對各家按一次測試連線，狀態才從 exists-unverified 變 verified。
-    acceptance: owner_pending
-    acceptance_note: Owner 在設定頁對每一家按一次「測試連線」，看到「上次 HH:MM 檢查：可用」。
+    problem: 已出貨（Owner 2026-10-31 在 /?view=settings 對每一家按過「測試連線」驗收）。沒有自己鏈的能力落 mock 的洞在 MODEL-CHAIN-002；圖書館用途的路由順序在 LIB-ROUTING-RULE-001。
     horizon: v1.1
     tickets:
       - V1-1-CLOSEOUT-001
@@ -902,7 +905,7 @@ nodes:
   - id: v4-home
     title: V4 首頁與殼
     layer: surface
-    status: in_progress
+    status: shipped
     decisions:
       - ADR-043
       - ADR-064
@@ -912,41 +915,31 @@ nodes:
     state_key:
       - systems.cognitive-home-seam
       - systems.sai-core-runtime-ui
-      - systems.runtime-circuit
       - systems.sai-core-final-visual
       - ui
     serves:
       - see
     why: 球是 Sai 的存在，不住在 Chat 裡；回答、動態、計畫都圍著它。
-    problem: LEGACY-ROUTES-002（2026-10-31）之後 / 就是 V4 首頁，/next 轉回 /。剩下的是你日常使用後的回饋。
-    acceptance: owner_pending
-    acceptance_note: Owner 用 / 當首頁過幾天，說可以。
+    problem: 已出貨（Owner 2026-10-31 驗收）：/ 是 V4 首頁，/next 轉回 /。液態聲控球（sai-core-final-visual）延後，不在 v1.5。
     tickets:
       - LEGACY-ROUTES-002
     horizon: v1.1
   - id: knowledge-views
     title: 知識與個人世界視圖
     layer: surface
-    status: in_progress
+    status: shipped
     decisions:
       - ADR-058
       - ADR-041
       - ADR-037
     state_key:
-      - systems.knowledge-observatory-ui
-      - systems.knowledge-lens-3d
-      - systems.knowledge-3d-prototype
-      - systems.personal-world-3d-visual
-      - systems.personal-universe-ui
       - systems.personal-universe-review-ux
       - systems.personal-world-governance-ux
     serves:
       - see
       - feed
     why: 知識與個人世界要能看、能歸檔、能改名、能移動。
-    problem: 3D 鏡頭已隨 LEGACY-ROUTES-001（2026-10-30）移除，只剩 V4 知識視圖。剩下的是你看過 /?view=knowledge 後的回饋。
-    acceptance: owner_pending
-    acceptance_note: Owner 看過 V4 知識視圖（/?view=knowledge），說可以。
+    problem: 已出貨（Owner 2026-10-31 驗收）：V4 知識視圖的「地圖」與「圖書館」分頁。舊的 3D 鏡頭、觀測站與個人宇宙面板已隨 LEGACY-ROUTES-001 移除。
     tickets:
       - LEGACY-ROUTES-001
     horizon: v1.1
