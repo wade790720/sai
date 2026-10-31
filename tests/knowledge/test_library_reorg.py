@@ -477,7 +477,13 @@ def test_a_consent_for_another_model_is_refused(tmp_path):
 
 
 def test_the_real_router_names_the_route_chat_would_use(tmp_path, monkeypatch):
-    """A cooling anthropic is skipped, the same way the next chat turn skips it."""
+    """A cooling anthropic is skipped for library preview (same filter as chat).
+
+    Callers: pytest. Existing test file. No data schema.
+    LIB-ROUTING-RULE-001: library order differs from chat; with only
+    anthropic+openai keyed and anthropic cooling, both still land on openai.
+    User: library preview picks via library rule; chat default unchanged.
+    """
     from sai.models.routing import ModelRouter
 
     library, _s, _ids, _v = _setup(tmp_path, FILES)
@@ -488,6 +494,7 @@ def test_the_real_router_names_the_route_chat_would_use(tmp_path, monkeypatch):
     route = router.predicted_answer_route()
     reorg = LibraryReorg(library, router=router)
     assert route and route["provider"] != "anthropic"
+    assert reorg.preview()["provider"] == "openai"
     assert (reorg.preview()["provider"], reorg.preview()["model"]) == (route["provider"], route["model"])
 
 

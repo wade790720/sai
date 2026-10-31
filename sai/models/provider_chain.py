@@ -21,27 +21,46 @@ CHAIN_SWITCH = frozenset({
 })
 CHAIN_USED_UP = "model_chain_used_up"
 
+#: LIB-ROUTING-RULE-001: these purposes share routing_rules.library (qwen first).
+LIBRARY_ROUTE = "library"
+LIBRARY_USES = frozenset({
+    LIBRARY_ROUTE,
+    "library_reorg",
+    "library_activate_growth",
+    "library_understand",
+    "essence",
+})
+
+
+def routing_task_type(task_type: str) -> str:
+    """Map a library purpose onto the shared `library` routing rule; leave others alone."""
+    return LIBRARY_ROUTE if task_type in LIBRARY_USES else task_type
+
 
 def answer_route(router: Any, *, task_type: str, capability: str) -> tuple[Optional[str], Optional[str]]:
     """(provider, model) of the engine that is actually answering now.
 
-    ModelRouter.active_answer_route(chain=True): the chat route order, configured, enabled,
-    and with a model in its chain that is not cooling down and not stuck on a lasting
-    failure (payment, key, quota, model). When network engines exist but none can answer,
-    there is no engine: nothing is sent. Only when no network engine is set up at all
-    (sandbox, development) is the local mock used. A router without these methods (tests)
-    uses the first eligible one.
+    Library uses resolve via routing_rules.library (LIB-ROUTING-RULE-001). Chat and
+    other task types keep the chat / capability order. Filters: configured, enabled,
+    not cooling down, and not stuck on a lasting failure (payment, key, quota, model).
+    When network engines exist but none can answer, there is no engine: nothing is sent.
+    Only when no network engine is set up at all (sandbox, development) is the local
+    mock used. A router without these methods (tests) uses the first eligible one.
     """
     if router is None:
         return None, None
-    names = router.eligible_providers(task_type=task_type, capability=capability) \
+    route_key = routing_task_type(task_type)
+    names = router.eligible_providers(task_type=route_key, capability=capability) \
         if hasattr(router, "eligible_providers") else []
     for method in ("active_answer_route", "predicted_answer_route"):
         if not hasattr(router, method):
             continue
         # ADR-087: a provider whose first model is used up still answers from its chain.
-        found = router.active_answer_route(chain=True) if method == "active_answer_route" \
-            else getattr(router, method)()
+        # LIB-ROUTING-RULE-001: pass task_type so library order is used, not chat GENERAL.
+        if method == "active_answer_route":
+            found = router.active_answer_route(chain=True, task_type=route_key)
+        else:
+            found = getattr(router, method)()
         if found and found.get("provider"):
             return str(found["provider"]), (str(found["model"]) if found.get("model") else None)
         if any(n != "mock" for n in names):
@@ -140,5 +159,8 @@ def library_call(router: Any, request: Any, *, task_type: str) -> Any:
     return response
 
 
-__all__ = ["CHAIN_SWITCH", "CHAIN_USED_UP", "answer_route", "library_call", "provider_chain", "switches",
-           "used_up", "walk"]
+__all__ = [
+    "CHAIN_SWITCH", "CHAIN_USED_UP", "LIBRARY_ROUTE", "LIBRARY_USES",
+    "answer_route", "library_call", "provider_chain", "routing_task_type", "switches",
+    "used_up", "walk",
+]

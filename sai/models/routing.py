@@ -331,17 +331,21 @@ class ModelRouter:
         rules = self.config.get("routing_rules", {})
         order = list(rules.get(task_type) or rules.get("default") or ["mock"])
 
-        if capability and capability in CAPABILITY_ROUTES:
+        # LIB-ROUTING-RULE-001: library order is authoritative; do not prepend
+        # CAPABILITY_ROUTES (FAST would put groq ahead of qwen), latency prefer,
+        # or complex_reasoning — those exist for chat, not library consent.
+        library = task_type == "library"
+        if capability and capability in CAPABILITY_ROUTES and not library:
             order = list(CAPABILITY_ROUTES[capability]) + [p for p in order if p not in CAPABILITY_ROUTES[capability]]
 
-        if complexity == "high" and "complex_reasoning" in rules:
+        if not library and complexity == "high" and "complex_reasoning" in rules:
             order = list(rules["complex_reasoning"]) + [p for p in order if p not in rules["complex_reasoning"]]
 
         privacy = self.config.get("privacy_preference", {}).get(privacy_requirement, {})
         allow = set(privacy.get("allow") or order)
 
         latency = self.config.get("latency_preference", {}).get(latency_requirement, {})
-        prefer = list(latency.get("prefer") or [])
+        prefer = [] if library else list(latency.get("prefer") or [])
 
         # AUDIT-CORR-001 F09: privacy is a HARD constraint. `candidates` was
         # correctly filtered and then `candidates + order` appended the
@@ -1006,14 +1010,20 @@ class ModelRouter:
                     "external": host not in (None, "127.0.0.1", "localhost", "::1")}
         return None
 
-    def active_answer_route(self, *, chain: bool = False) -> Optional[dict[str, Any]]:
+    def active_answer_route(
+        self, *, chain: bool = False, task_type: Optional[str] = None,
+    ) -> Optional[dict[str, Any]]:
         """The engine that is actually answering now (Owner 2026-10-28: 哪個模型有啟動送哪個).
 
-        Same order and filters as predicted_answer_route (configured, enabled, not cooling
-        down), and it also skips a route whose latest outcome is a lasting failure that no
-        success has followed: an account that needs payment, a rejected key, a used-up
-        quota or an invalid model. Those routes come back after their cooldown and fail
-        again, so the chat really answers from the next one. Calls no provider.
+        Same filters as predicted_answer_route (configured, enabled, not cooling down), and
+        it also skips a route whose latest outcome is a lasting failure that no success has
+        followed: an account that needs payment, a rejected key, a used-up quota or an
+        invalid model. Those routes come back after their cooldown and fail again, so the
+        chat really answers from the next one. Calls no provider.
+
+        Order: with task_type, routing_rules[task_type] (else default); without task_type,
+        the chat GENERAL capability order — unchanged for ordinary chat. Library uses pass
+        task_type="library" (LIB-ROUTING-RULE-001).
 
         LIB-GRANT-CHAIN-001 (ADR-087): with chain=True a provider is usable when any model
         of its GENERAL chain is. The result names that model and the whole chain.
@@ -1030,7 +1040,17 @@ class ModelRouter:
             return not (state is not None and state.last_error_code in lasting
                         and (state.last_failure_at or 0) > (state.last_success_at or 0))
 
-        for name in CAPABILITY_ROUTES[Capability.GENERAL.value]:
+        if task_type:
+            rules = self.config.get("routing_rules", {}) or {}
+            order = list(
+                rules.get(task_type)
+                or rules.get("default")
+                or CAPABILITY_ROUTES[Capability.GENERAL.value]
+            )
+        else:
+            order = CAPABILITY_ROUTES[Capability.GENERAL.value]
+
+        for name in order:
             p = self.providers.get(name)
             if name == "mock" or p is None:
                 continue
