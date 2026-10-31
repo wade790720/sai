@@ -203,10 +203,10 @@ class LibraryJobs:
         POST /v1/library/activate-growth/preview. Every part is checked against what
         staging holds and what the router would use now, so a stale or forged consent is
         consent_mismatch. The budget is the same shape as a reorg grant: calls (one per source),
-        a token cap for the whole grant (DEFAULT_MAX_TOKENS when none is given), an optional money
-        cap that needs the Owner's price per million tokens, and the 24 hour expiry.
+        a token cap for the whole grant (count x TOKENS_PER_SOURCE when none is given; the Owner may
+        pass a lower or higher one), an optional money cap that needs the Owner's price per million
+        tokens, and the 24 hour expiry.
         """
-        max_tokens = DEFAULT_MAX_TOKENS if max_tokens is None else max_tokens
         self._check_budgets(max_calls, max_tokens, ttl_hours, max_cost_usd, price_per_mtok_usd)
         listed = consent.get("sources")
         if not isinstance(listed, list) or not all(
@@ -238,6 +238,8 @@ class LibraryJobs:
             raise ReorgError("price_required")  # Sai has no price table; the Owner states the price
         hours = min(max(float(ttl_hours or MAX_TTL_HOURS), 0.01), MAX_TTL_HOURS)
         count = len(staged)
+        if max_tokens is None:
+            max_tokens = count * activate_growth.TOKENS_PER_SOURCE
         row = {
             "id": f"grant_{uuid4().hex[:12]}",
             "purpose": activate_growth.PURPOSE,

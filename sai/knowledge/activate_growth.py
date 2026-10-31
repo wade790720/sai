@@ -25,6 +25,8 @@ from sai.knowledge.library_reorg import ReorgError
 #: The only purpose this consent covers. Not library_reorg: that one scopes shelved sources.
 PURPOSE = "library_activate_growth"
 MAX_RUNS = 500
+#: Default token budget per staged source (Owner 2026-10-31): the grant default is count x this.
+TOKENS_PER_SOURCE = 30_000
 #: Characters the prompt adds around the source text: instructions and existing context.
 PROMPT_ALLOWANCE = 4000
 
@@ -102,19 +104,22 @@ def preview(*, router: Any, sources: list[dict[str, Any]]) -> dict[str, Any]:
     """What growing from these staged sources would send, and to which provider. Sends nothing.
 
     The consent covers this provider and any model of this chain (ADR-087). One growth pass is
-    one request per source, so the budget is one call per source. max_tokens is the token cap
-    for the whole grant (the same default as a reorg grant); the Owner may lower or raise it.
+    one request per source, so the budget is one call per source. max_tokens defaults to
+    count × TOKENS_PER_SOURCE (Owner 2026-10-31); the Owner may lower it. Sai has no price
+    table, so money is shown as free_quota until the Owner states a price on the grant.
     """
-    from sai.knowledge.library_jobs import DEFAULT_MAX_TOKENS  # library_jobs imports this module
-
     provider, model, chain = route(router)
     ordered = sorted(sources, key=lambda s: s["id"])
     ids = [s["id"] for s in ordered]
+    count = len(ids)
     ok = provider is not None and bool(chain)
     return {"ok": ok, "error": None if ok else "no_model", "purpose": PURPOSE, "provider": provider,
             "model": model, "chain": chain, "sources": ordered, "run_ids": ids, "source_ids": ids,
-            "count": len(ids), "max_calls": len(ids), "max_tokens": DEFAULT_MAX_TOKENS,
-            "calls_per_source": 1, "scope": scope(ordered)}
+            "count": count, "max_calls": count, "max_tokens": count * TOKENS_PER_SOURCE,
+            "tokens_per_source": TOKENS_PER_SOURCE, "calls_per_source": 1,
+            "money": "free_quota", "max_cost_usd": None, "price_per_mtok_usd": None,
+            "scope": scope(ordered)}
 
 
-__all__ = ["PURPOSE", "estimate_run_tokens", "preview", "route", "scope", "staged_sources"]
+__all__ = ["PURPOSE", "TOKENS_PER_SOURCE", "estimate_run_tokens", "preview", "route", "scope",
+           "staged_sources"]
