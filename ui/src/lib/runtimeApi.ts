@@ -302,9 +302,16 @@ const collectionPost = async (id: string, action: string, body: object): Promise
   (await fetchJson<{ collection: Collection }>(`/v1/collections/${encodeURIComponent(id)}/${action}`, { method: 'POST', body: JSON.stringify(body) })).collection
 
 export const runtimeCollectionInventory = (id: string) => collectionPost(id, 'inventory', {})
-/** Inventory if still open, then activate every Knowledge file. Personal files stay unconfirmed. */
-export async function runtimeReleaseCollection(id: string): Promise<{ collection: Collection; failed: { path: string; error: string }[] }> {
-  return fetchJson(`/v1/collections/${encodeURIComponent(id)}/release`, { method: 'POST', body: JSON.stringify({}) })
+/**
+ * Inventory if still open, then activate every Knowledge file. Personal files stay unconfirmed.
+ * `grantId` (INTAKE-GROWTH-CONSENT-001 / LIB-ACTIVATE-GROWTH-GRANT-001): grow under that grant; omit to shelf with no growth.
+ */
+export async function runtimeReleaseCollection(
+  id: string, grantId?: string,
+): Promise<{ collection: Collection; failed: { path: string; error: string }[]; growth?: { ran: boolean; no_change_reason?: string }[] }> {
+  return fetchJson(`/v1/collections/${encodeURIComponent(id)}/release`, {
+    method: 'POST', body: JSON.stringify(grantId ? { grant_id: grantId } : {}),
+  })
 }
 export const runtimeConfirmCollection = (id: string, routes: Record<string, Route>) => collectionPost(id, 'confirm', { routes })
 /** Activation is the Owner's step (LIVING-003): all Knowledge files, or one folder. */

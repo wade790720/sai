@@ -3,8 +3,8 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 
-// INTAKE-ONEFLOW-001: drop a folder and Knowledge is shelved with no second click.
-// Personal files wait on the card. Synthetic files only. Isolated runtime only. Never :8787.
+// INTAKE-ONEFLOW-001 + INTAKE-GROWTH-CONSENT-001: drop, tick growth consent, confirm split.
+// Knowledge shelves (and may grow). Personal waits. Synthetic only. Isolated --sandbox. Never :8787.
 
 const JPEG = Buffer.from([0xff, 0xd8, 0xff, 0xe0, ...new Array(64).fill(0)])
 const filler = '這一段是測試用的正文，讓頁面有足夠的字可以讀。'.repeat(10)
@@ -46,13 +46,21 @@ test('a dropped folder shelves Knowledge and waits on Personal', async ({ page }
   await expect(card.locator('.col-row.is-personal')).toHaveCount(2)
 
   const progress = card.getByTestId('col-progress')
-  await expect(progress).toHaveAttribute('data-shelved', '3', { timeout: 30_000 })
+  // After inventory only: Knowledge is still staged until 「確認分流」 (growth consent rides with it).
+  await expect(progress).toHaveAttribute('data-staged', '3', { timeout: 30_000 })
   await expect(progress).toHaveAttribute('data-waiting', '2')
   await expect(progress).toHaveAttribute('data-unreadable', '0')
   await expect(card.getByRole('button', { name: 'Activate this folder' })).toHaveCount(0)
   await expect(card.getByRole('button', { name: 'Activate all' })).toHaveCount(0)
 
+  // INTAKE-GROWTH-CONSENT-001: tick the same growth consent beside confirm, then confirm the split.
+  const consent = card.getByTestId('activate-consent')
+  await expect(consent).toBeVisible({ timeout: 30_000 })
+  await expect(consent.getByTestId('activate-consent-disclosure')).toBeVisible({ timeout: 30_000 })
+  await consent.getByTestId('activate-consent-agree').check()
+
   await card.getByTestId('col-confirm').click()
   await expect(card.getByText('2 sent to Personal Context as candidates for you to confirm')).toBeVisible()
   await expect(card.getByTestId('col-all-active')).toHaveText('All Knowledge is active (3)', { timeout: 30_000 })
+  await expect(card.getByTestId('col-progress')).toHaveAttribute('data-shelved', '3')
 })

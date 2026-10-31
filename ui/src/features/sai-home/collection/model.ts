@@ -1,11 +1,12 @@
 /**
  * Collection intake (INTAKE-COLLECTION-001) — pure, no React, no I/O.
  *
- *   pick / drop -> uploading (n of N) -> release (inventory, then Knowledge is shelved)
- *   -> Personal files wait on the card
+ *   pick / drop -> uploading (n of N) -> inventory
+ *   -> confirm (+ optional growth consent) releases Knowledge, then confirms Personal
  *
- * The runtime decides what each file is. Knowledge is shelved with no second
- * click. Personal files wait, and the card says why.
+ * The runtime decides what each file is. Knowledge shelves on confirm (INTAKE-ONEFLOW /
+ * INTAKE-GROWTH-CONSENT-001), with an optional grant_id for growth. Personal files wait,
+ * and the card says why.
  */
 
 export type Route = 'knowledge' | 'personal'

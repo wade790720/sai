@@ -4,6 +4,7 @@ import {
   runtimeActivateCollection,
   runtimeConfirmCollection,
   runtimeReleaseCollection,
+  runtimeCollectionInventory,
   runtimeCreateCollection,
   runtimeUploadCollectionFile,
 } from '../../../lib/runtimeApi'
@@ -20,17 +21,21 @@ export type CollectionImport = {
   failedUploads: { path: string; code: string }[]
   activateFailures: { path: string; error: string }[]
   collection: Collection | null
-  /** True after an Activate that ran without a grant: growth was skipped, and the screen says so. */
+  /** True after a release/activate that ran without a grant: growth was skipped, and the screen says so. */
   growthSkipped: boolean
   error: string | null
   start: (files: Picked[]) => void
-  confirm: (routes: Record<string, Route>) => void
+  /**
+   * INTAKE-GROWTH-CONSENT-001: release Knowledge (optional grant), then confirm Personal routes.
+   * `grantId` set → grow under that grant; omit → shelf with grant_missing / no model call.
+   */
+  confirm: (routes: Record<string, Route>, grantId?: string) => void
   /** `grantId`: an Owner grant for growing from these sources (LIB-ACTIVATE-GROWTH-GRANT-001). None: activate, grow nothing. */
   activate: (folder?: string, grantId?: string) => void
   close: () => void
 }
 
-/** Upload one collection, then release: Knowledge is shelved, Personal waits on the card. */
+/** Upload one collection, inventory it; Knowledge shelves on confirm (with optional growth grant). */
 export function useCollectionImport(): CollectionImport {
   const [phase, setPhase] = useState<Phase>('idle')
   const [done, setDone] = useState(0)
@@ -68,9 +73,9 @@ export function useCollectionImport(): CollectionImport {
         await Promise.all(Array.from({ length: PARALLEL }, worker))
         if (ctl.signal.aborted) return
         setPhase('inventory')
-        const released = await runtimeReleaseCollection(created.id)
-        setActivateFailures(released.failed ?? [])
-        setCollection(released.collection)
+        // Inventory only: release waits for 「確認分流」 so growth consent can travel with it.
+        const inventoried = await runtimeCollectionInventory(created.id)
+        setCollection(inventoried)
         setPhase('ready')
       } catch (err) {
         if ((err as Error)?.name === 'AbortError') return
@@ -86,8 +91,16 @@ export function useCollectionImport(): CollectionImport {
     fn().then((c) => { setCollection(c); setPhase('ready') }).catch((err: unknown) => { setError(codeOf(err)); setPhase('ready') })
   }, [])
 
-  const confirm = useCallback((routes: Record<string, Route>) => {
-    if (collection) run('confirming', () => runtimeConfirmCollection(collection.id, routes))
+  const confirm = useCallback((routes: Record<string, Route>, grantId?: string) => {
+    if (!collection) return
+    run('confirming', async () => {
+      const released = await runtimeReleaseCollection(collection.id, grantId)
+      setActivateFailures(released.failed ?? [])
+      // Only when Knowledge was shelved without a grant (growth rows exist and none ran under consent).
+      setGrowthSkipped(!grantId && (released.growth?.length ?? 0) > 0)
+      // Personal split after Knowledge is on the shelf (same order as INTAKE-ONEFLOW release-then-confirm).
+      return runtimeConfirmCollection(collection.id, routes)
+    })
   }, [collection, run])
   const activate = useCallback((folder?: string, grantId?: string) => {
     if (!collection) return

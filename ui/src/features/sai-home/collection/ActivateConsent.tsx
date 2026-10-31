@@ -4,6 +4,13 @@ import {
   ACTIVATE_GROWTH_TOKENS_PER_SOURCE, RuntimeHttpError, runtimeActivateGrowthGrant, runtimeActivateGrowthPreview, type ActivateGrowthPreview,
 } from '../../../lib/runtimeApi'
 
+/** What the Owner has ticked on this card (INTAKE-GROWTH-CONSENT-001: parent owns the confirm button). */
+export type ActivateConsentChoice = {
+  agree: boolean
+  offer: ActivateGrowthPreview | null
+  maxTokens: number
+}
+
 /**
  * LIB-ACTIVATE-GROWTH-GRANT-001: the step before an Activate press.
  *
@@ -16,14 +23,19 @@ import {
  * the Owner may lower it, never raise it here), money (免費額度 when no price is stated), provider and chain, 24 hours.
  * `growOnly` is the later-consent entry on a source page: the source is already active, so the only
  * action is to grow (no "activate without growth"), and a source whose staging run is gone says so.
+ *
+ * `actions="none"` (INTAKE-GROWTH-CONSENT-001): same disclosure and checkbox beside 「確認分流」; the parent
+ * reads the choice and creates the grant when that button is pressed.
  */
-export function ActivateConsent({ runIds, busy, growOnly = false, onConfirm, onCancel }: {
+export function ActivateConsent({ runIds, busy, growOnly = false, actions = 'full', onConfirm, onCancel, onChoice }: {
   runIds: string[]
   busy: boolean
   growOnly?: boolean
-  /** `grantId` is set only when the Owner agreed and the grant was made. */
-  onConfirm: (grantId?: string) => void
-  onCancel: () => void
+  actions?: 'full' | 'none'
+  /** `grantId` is set only when the Owner agreed and the grant was made. Unused when `actions="none"`. */
+  onConfirm?: (grantId?: string) => void
+  onCancel?: () => void
+  onChoice?: (choice: ActivateConsentChoice) => void
 }) {
   const { t, i18n } = useTranslation('saiShell')
   const [preview, setPreview] = useState<ActivateGrowthPreview | 'unavailable' | 'staging_gone' | null>(null)
@@ -51,7 +63,13 @@ export function ActivateConsent({ runIds, busy, growOnly = false, onConfirm, onC
   const defaultCap = offer ? (offer.max_tokens ?? offer.count * ACTIVATE_GROWTH_TOKENS_PER_SOURCE) : 0
   // The Owner can only lower the default: whatever is typed is held to 1..default.
   const effectiveCap = tokenCap === null || !Number.isFinite(tokenCap) ? defaultCap : Math.min(Math.max(Math.floor(tokenCap), 1), defaultCap)
+
+  useEffect(() => {
+    onChoice?.({ agree, offer, maxTokens: effectiveCap })
+  }, [agree, offer, effectiveCap, onChoice])
+
   const confirm = async () => {
+    if (!onConfirm) return
     if (!agree || !offer) { onConfirm(); return }
     setWorking(true); setFailed(false)
     try {
@@ -95,12 +113,14 @@ export function ActivateConsent({ runIds, busy, growOnly = false, onConfirm, onC
         {t('growthConsent.agree')}
       </label>
       {failed && <p role="alert">{t('growthConsent.failed')}</p>}
-      <span className="sn-growth-consent__actions">
-        <button type="button" data-testid="activate-consent-go" disabled={busy || working || preview === null || (growOnly && !(agree && offer))} onClick={() => void confirm()}>
-          {growOnly ? t('growthConsent.goGrowOnly') : agree && offer ? t('growthConsent.goGrow') : t('growthConsent.goPlain')}
-        </button>
-        <button type="button" disabled={working} onClick={onCancel}>{t('growthConsent.cancel')}</button>
-      </span>
+      {actions === 'full' && (
+        <span className="sn-growth-consent__actions">
+          <button type="button" data-testid="activate-consent-go" disabled={busy || working || preview === null || (growOnly && !(agree && offer))} onClick={() => void confirm()}>
+            {growOnly ? t('growthConsent.goGrowOnly') : agree && offer ? t('growthConsent.goGrow') : t('growthConsent.goPlain')}
+          </button>
+          <button type="button" disabled={working} onClick={onCancel}>{t('growthConsent.cancel')}</button>
+        </span>
+      )}
     </section>
   )
 }

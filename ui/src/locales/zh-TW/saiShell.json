@@ -484,6 +484,7 @@
     "goGrowOnly": "長出知識",
     "skipped": "成長：未同意，跳過",
     "skippedHint": "想之後補同意：到「知識」的圖書館，打開這份來源的頁面，按「成長」。",
+    "batchNoGrowth": "這批沒有成長；之後可在圖書館來源頁按「成長」。",
     "growButton": "成長",
     "grown": "已為這份來源長出知識。",
     "notGrown": "這次沒有長出知識（{{reason}}）。",
