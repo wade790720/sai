@@ -1,17 +1,15 @@
 import { ArrowUp, Paperclip } from 'lucide-react'
-import { ResearchLive, ResearchSwitch } from './ResearchPanel'
+import { ResearchLive, ResearchSwitch } from '../../home/ResearchPanel'
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { AttachmentTray } from './attachments/AttachmentTray'
-import { ACCEPT } from './attachments/model'
-import { useAttachments } from './attachments/useAttachments'
+import { AttachmentTray } from '../../home/attachments/AttachmentTray'
+import { ACCEPT } from '../../home/attachments/model'
+import { useAttachments } from '../../home/attachments/useAttachments'
 
 /**
- * One composer, two placements (UI-HCI-001), multi-line since UI-HCI-002.
- *
- * `center` is the idle stage composer, `panel` the one docked inside the
- * conversation surface. Same behaviour either way — only the chrome differs,
- * so there is never a second input implementation to keep in sync.
+ * The sticky composer inside the V4 chat panel. ResearchSwitch and ResearchLive
+ * need ResearchProvider above (SaiHomeNext). Home uses HomeComposer instead.
+ * Attachments stay here so the paperclip and consent tray are not lost.
  */
 
 /** Auto-grow bounds. Beyond MAX the textarea scrolls internally rather than
@@ -35,7 +33,7 @@ function useSoftKeyboard(): boolean {
   return soft
 }
 
-export function ConversationComposer({
+export function ChatComposer({
   value,
   onChange,
   onSubmit,

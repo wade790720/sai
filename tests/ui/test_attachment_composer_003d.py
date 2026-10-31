@@ -21,6 +21,8 @@ REPO = Path(__file__).resolve().parents[2]
 UI = REPO / "ui"
 HOME = UI / "src" / "features" / "home"
 ATT = HOME / "attachments"
+# RESEARCH-UI-V4-001: sticky chat composer moved; attachment paste/gating live there.
+CHAT_COMPOSER = UI / "src" / "features" / "sai-home" / "chat" / "ChatComposer.tsx"
 
 
 def _src(p: Path) -> str:
@@ -47,7 +49,7 @@ def test_locale_parity_for_attachments_and_citations():
 def test_every_static_key_used_by_the_code_exists():
     keys = _flat(_home("zh-TW"))
     used: set[str] = set()
-    for f in [*ATT.glob("*.tsx"), HOME / "ConversationComposer.tsx", HOME / "CitationMark.tsx", HOME / "useConversation.ts"]:
+    for f in [*ATT.glob("*.tsx"), CHAT_COMPOSER, HOME / "CitationMark.tsx", HOME / "useConversation.ts"]:
         used |= set(re.findall(r"t\(\s*'((?:attachments|citation)\.[A-Za-z_.]+)'", _src(f)))
     assert used, "no keys found — the scan is broken"
     assert used <= keys, sorted(used - keys)
@@ -77,7 +79,7 @@ def test_representation_labels_match_the_runtime():
 
 
 def test_files_never_become_base64_or_persisted_bytes():
-    code = "\n".join(_src(f) for f in ATT.glob("*.ts*")) + _src(HOME / "ConversationComposer.tsx")
+    code = "\n".join(_src(f) for f in ATT.glob("*.ts*")) + _src(CHAT_COMPOSER)
     for banned in ("readAsDataURL", "btoa(", "FileReader", "data:image"):
         assert banned not in code, banned
     # the only thing kept in localStorage is the per-route approval
@@ -93,14 +95,14 @@ def test_thumbnails_come_only_from_the_server_preview():
 
 
 def test_paste_takes_files_only():
-    comp = _src(HOME / "ConversationComposer.tsx")
+    comp = _src(CHAT_COMPOSER)
     body = comp[comp.index("const onPaste"):comp.index("const dropHandlers")]
     # text paste falls through: preventDefault only after the no-files return
     assert body.index("if (!att || disabled || !files.length) return") < body.index("e.preventDefault()")
 
 
 def test_send_gating_and_double_submit_guard():
-    comp = _src(HOME / "ConversationComposer.tsx")
+    comp = _src(CHAT_COMPOSER)
     assert "!att?.busy" in comp and "att?.ids.length" in comp
     home = _src(HOME / "useConversation.ts")  # V4-M1: logic moved into the hook
     assert "inFlight.current) return" in home and "inFlight.current = false" in home
