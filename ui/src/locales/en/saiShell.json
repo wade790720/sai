@@ -200,6 +200,8 @@
     "failed": "Import failed: {{code}}",
     "uploadFailed": "{{count}} files did not upload",
     "summary": "{{readable}} readable · {{unreadable}} unreadable · {{figures}} figures · {{unsupported}} not supported",
+    "progress": "{{staged}} staged · {{shelved}} on the shelf · {{waiting}} waiting for you · {{unreadable}} unreadable",
+    "activateFailed": "{{count}} files were not shelved",
     "problems": "{{count}} files did not come in — see why",
     "folders": "Folders and topics",
     "topLevel": "Top level",
@@ -207,7 +209,7 @@
     "activateFolder": "Activate this folder",
     "activated": "Active",
     "triage": "Suggested split",
-    "triageHint": "Sai marks the files that look like your plans, preferences or methods; they go to Personal Context as candidates. The rest go to Knowledge staging. Change any before you confirm.",
+    "triageHint": "Knowledge is already on the shelf. Files marked Personal wait here, with the reason underneath. Moving a shelved file to Personal takes it off the library.",
     "route": {
       "knowledge": "Knowledge",
       "personal": "Personal Context"

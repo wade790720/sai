@@ -200,6 +200,8 @@
     "failed": "匯入失敗：{{code}}",
     "uploadFailed": "{{count}} 個檔案沒傳上去",
     "summary": "可讀 {{readable}} 份 · 不可讀 {{unreadable}} · 附圖 {{figures}} · 不支援 {{unsupported}}",
+    "progress": "已暫存 {{staged}} · 已上架 {{shelved}} · 等你決定 {{waiting}} · 讀不到 {{unreadable}}",
+    "activateFailed": "{{count}} 個檔沒有上架",
     "problems": "{{count}} 個檔案沒進來，看原因",
     "folders": "資料夾與主題",
     "topLevel": "最上層",
@@ -207,7 +209,7 @@
     "activateFolder": "啟用這個資料夾",
     "activated": "已啟用",
     "triage": "分流建議",
-    "triageHint": "Sai 標出像你的計畫、偏好或方法的檔案，它們會進個人脈絡的候選。其餘進知識暫存區。確認前可以改。",
+    "triageHint": "知識已經上架。標成個人的檔在這裡等你決定，下面寫著為什麼。把已上架的檔改成個人，會把它從圖書館拿下來。",
     "route": {
       "knowledge": "知識",
       "personal": "個人脈絡"

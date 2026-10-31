@@ -30,7 +30,12 @@ from urllib.parse import parse_qs, urlparse
 
 from sai.errors import AmbiguousReferenceError, PersistenceError
 from sai.knowledge.models import KnowledgeScope, KnowledgeScopeKind
-from sai.knowledge.workspace_store import WorkspaceKnowledgeError, promote_bundle, safe_scope_dir
+from sai.knowledge.workspace_store import (
+    WorkspaceKnowledgeError,
+    archive_promoted_bundle,
+    promote_bundle,
+    safe_scope_dir,
+)
 from sai.models import provider_settings, usage
 from sai.models.provider_keys import control_view, list_key_status, save_keys
 from sai.models.route_health import RouteHealth
@@ -1125,8 +1130,9 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
             self._json(exc.status, {"ok": False, "error": exc.code})
 
     def _collection_route(self, core: Any, method: str, path: str, data: dict[str, Any]) -> None:
-        """INTAKE-COLLECTION-001. Activation is the governance gate (LIVING-003):
-        only the explicit activate call activates, never an upload or the inventory."""
+        """INTAKE-COLLECTION-001. Upload and inventory never activate.
+        release (INTAKE-ONEFLOW-001) activates Knowledge through the same
+        activate path. activate itself still requires a confirmed split."""
         from sai.knowledge.ingestion.collection import CollectionError
 
         parts = path[len("/v1/collections"):].strip("/").split("/")
@@ -1141,8 +1147,30 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
                 self._json(200, {"ok": True, "collection": core.collections.inventory(parts[0], core.workspace_id)})
             elif len(parts) == 2 and parts[1] == "confirm":
                 routes = data.get("routes") if isinstance(data.get("routes"), dict) else {}
-                self._json(200, {"ok": True, "collection": core.collections.confirm(
-                    parts[0], core.workspace_id, {str(k): str(v) for k, v in routes.items()}, core.personal_context)})
+                normalized = {str(k): str(v) for k, v in routes.items()}
+                leaving = core.collections.runs_leaving_for_personal(parts[0], core.workspace_id, normalized)
+                view = core.collections.confirm(parts[0], core.workspace_id, normalized, core.personal_context)
+                library = getattr(core, "library", None)
+                if library is not None:
+                    for run_id in leaving:
+                        library.withdraw(f"source.ingest.{run_id}", reason="reclassified_personal")
+                # The shelf row is not the knowledge. Park the promoted bundle
+                # the same way promote parks a generation, so retrieval cannot
+                # cite a file the Owner just marked Personal.
+                if leaving:
+                    scope = KnowledgeScope(kind=KnowledgeScopeKind.WORKSPACE, id=core.workspace_id)
+                    for run_id in leaving:
+                        archive_promoted_bundle(
+                            run_id, destination_scope=scope, workspace_root=core.knowledge.root
+                        )
+                    core.knowledge.reload()
+                self._json(200, {"ok": True, "collection": view})
+            elif len(parts) == 2 and parts[1] == "release":
+                current = core.collections.get(parts[0], core.workspace_id)
+                if current["status"] == "OPEN":
+                    core.collections.inventory(parts[0], core.workspace_id)
+                targets = core.collections.knowledge_targets(parts[0], core.workspace_id)
+                self._json(200, {"ok": True, **_activate_collection(core, parts[0], targets)})
             elif len(parts) == 2 and parts[1] == "activate":
                 folder = data.get("folder")
                 targets = core.collections.activation_targets(parts[0], core.workspace_id,

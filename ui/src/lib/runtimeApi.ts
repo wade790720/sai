@@ -302,6 +302,10 @@ const collectionPost = async (id: string, action: string, body: object): Promise
   (await fetchJson<{ collection: Collection }>(`/v1/collections/${encodeURIComponent(id)}/${action}`, { method: 'POST', body: JSON.stringify(body) })).collection
 
 export const runtimeCollectionInventory = (id: string) => collectionPost(id, 'inventory', {})
+/** Inventory if still open, then activate every Knowledge file. Personal files stay unconfirmed. */
+export async function runtimeReleaseCollection(id: string): Promise<{ collection: Collection; failed: { path: string; error: string }[] }> {
+  return fetchJson(`/v1/collections/${encodeURIComponent(id)}/release`, { method: 'POST', body: JSON.stringify({}) })
+}
 export const runtimeConfirmCollection = (id: string, routes: Record<string, Route>) => collectionPost(id, 'confirm', { routes })
 /** Activation is the Owner's step (LIVING-003): all Knowledge files, or one folder. */
 export async function runtimeActivateCollection(id: string, folder?: string): Promise<{ collection: Collection; activated: string[] }> {

@@ -7,10 +7,13 @@ drop becomes one collection.
        files with a reason code, images an HTML page references kept as its
        figures, topics per folder, a triage proposal (Knowledge or Personal
        Context)
-    -> the Owner confirms the split (Personal Context CANDIDATEs are written)
-    -> the Owner activates all, or one folder at a time (the runtime route).
+    -> release activates every Knowledge file on the manual activate path
+    -> Personal files stay on the confirmation card until the Owner confirms
+       (Personal Context CANDIDATEs are written then).
 
-Nothing here activates, calls a model or reads an image. One document is one
+Nothing here calls a model or reads an image. Release does not activate by
+itself: the runtime route does, through the same promote path as a manual
+activate. One document is one
 independence group (LIB-IDEAL-004): its versions and same-bytes copies share
 the document root's key; two documents in one folder are two groups.
 """
@@ -606,6 +609,22 @@ class CollectionService:
 
     # -- triage ---------------------------------------------------------------------
 
+    def knowledge_targets(self, collection_id: str, workspace_id: str) -> list[dict[str, Any]]:
+        """Staged Knowledge not yet activated. Inventory first. Does not confirm Personal files."""
+        state = self._load(collection_id, workspace_id)
+        if state["status"] == OPEN:
+            raise CollectionError(409, "inventory_required", "build the inventory first")
+        return [i for i in state["items"] if i["status"] == STAGED and i.get("route") == KNOWLEDGE
+                and not i.get("activated")]
+
+    def runs_leaving_for_personal(self, collection_id: str, workspace_id: str,
+                                  routes: dict[str, str]) -> list[str]:
+        """Activated Knowledge the Owner is moving to Personal. The route withdraws those shelves and archives the promoted bundles."""
+        state = self._load(collection_id, workspace_id)
+        return [str(i["run_id"]) for i in state["items"]
+                if routes.get(i["path"]) == PERSONAL and i.get("activated") and i.get("run_id")
+                and i.get("route") != PERSONAL and i.get("status") == STAGED]
+
     def confirm(self, collection_id: str, workspace_id: str, routes: dict[str, str],
                 personal_context: Any) -> dict[str, Any]:
         """The Owner's split. Personal items become Personal Context CANDIDATEs
@@ -620,6 +639,8 @@ class CollectionService:
                 want = routes.get(item["path"])
                 if want not in (KNOWLEDGE, PERSONAL) or item["status"] not in (STAGED, IMAGE):
                     continue
+                if want == PERSONAL and item.get("activated"):
+                    item["activated"] = False
                 item["route"] = want
                 if want == PERSONAL and not item.get("category"):
                     item["category"] = "PREFERENCE"

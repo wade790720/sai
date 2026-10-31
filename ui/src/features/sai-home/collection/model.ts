@@ -1,10 +1,11 @@
 /**
  * Collection intake (INTAKE-COLLECTION-001) — pure, no React, no I/O.
  *
- *   pick / drop -> uploading (n of N) -> inventory -> confirm the split -> activate all | one folder
+ *   pick / drop -> uploading (n of N) -> release (inventory, then Knowledge is shelved)
+ *   -> Personal files wait on the card
  *
- * The runtime decides what each file is; the UI only shows its inventory and
- * sends the Owner's choices back. Nothing is activated without a click.
+ * The runtime decides what each file is. Knowledge is shelved with no second
+ * click. Personal files wait, and the card says why.
  */
 
 export type Route = 'knowledge' | 'personal'
@@ -83,6 +84,30 @@ export function changedRoutes(c: Collection, picks: Record<string, Route>): Reco
 /** Folders that still have Knowledge files to activate. */
 export function pendingFolders(c: Collection): CollectionFolder[] {
   return (c.summary?.folders ?? []).filter((f) => f.knowledge > f.activated)
+}
+
+export type IntakeProgress = { staged: number; shelved: number; waiting: number; unreadable: number }
+
+/** The four states of one drop: staged, on the shelf, waiting for the Owner, unreadable. */
+export function intakeProgress(c: Collection): IntakeProgress {
+  let staged = 0
+  let shelved = 0
+  let waiting = 0
+  let unreadable = 0
+  for (const item of c.items) {
+    if (item.status === 'UNREADABLE') {
+      unreadable += 1
+      continue
+    }
+    if (item.status !== 'STAGED' && item.status !== 'IMAGE') continue
+    if (item.route === 'personal') {
+      if (c.status !== 'CONFIRMED') waiting += 1
+      continue
+    }
+    if (item.activated) shelved += 1
+    else if (item.status === 'STAGED') staged += 1
+  }
+  return { staged, shelved, waiting, unreadable }
 }
 
 export type Phase = 'idle' | 'uploading' | 'inventory' | 'ready' | 'confirming' | 'activating' | 'failed'

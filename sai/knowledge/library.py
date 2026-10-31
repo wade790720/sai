@@ -243,6 +243,15 @@ class Library:
             return current
         return self._append(record.id, domain=label_domain, topic=label_topic, by="sai", reason=reason)
 
+    def withdraw(self, source_id: str, *, reason: str) -> Optional[dict[str, Any]]:
+        """The Owner took a shelved source off the library. Append-only: a later row hides it."""
+        with self._lock:
+            current = self._current(source_id)
+            if current is None or current.get("withdrawn"):
+                return current
+            return self._append(source_id, domain=str(current.get("domain") or UNCLASSIFIED),
+                                topic=str(current.get("topic") or ""), by="owner", reason=reason, withdrawn=True)
+
     def reshelve(self, source_id: str, *, domain: str, topic: str = "") -> Optional[dict[str, Any]]:
         """Owner move. Unknown here, including another Workspace's id, is None.
 
@@ -348,6 +357,8 @@ class Library:
         loose: dict[str, list[dict[str, Any]]] = {}
         index = self._lineage_index()
         for source_id, row in self._current_map().items():
+            if row.get("withdrawn"):
+                continue
             if source_id in index["hidden"]:
                 continue  # an older version or a same-bytes copy on the same shelf is not another entry
             key = (str(row["domain"]), str(row["topic"]))
@@ -386,6 +397,8 @@ class Library:
         # first copy's, which search already finds).
         index = self._lineage_index()
         for source_id, row in self._current_map().items():
+            if row.get("withdrawn"):
+                continue
             if source_id in index["superseded"] or (source_id in index["hidden"] and not query):
                 continue
             if want_domain and row["domain"] != want_domain:
@@ -692,7 +705,10 @@ class Library:
         return found.title if found is not None else text
 
     def _visible(self, source_id: str) -> bool:
-        if self._current(source_id) is not None:
+        current = self._current(source_id)
+        if current is not None and current.get("withdrawn"):
+            return False
+        if current is not None:
             return True
         return self._find_source(source_id) is not None
 
@@ -820,7 +836,7 @@ class Library:
         return latest
 
     def _append(self, source_id: str, *, domain: str, topic: str, by: str, reason: str,
-                title: Optional[str] = None) -> dict[str, Any]:
+                title: Optional[str] = None, withdrawn: bool = False) -> dict[str, Any]:
         row = {
             "source_id": source_id,
             "domain": domain,
@@ -829,6 +845,7 @@ class Library:
             "at": _now(),
             "reason": " ".join(str(reason or "").split()),
             **({"title": title} if title else {}),
+            **({"withdrawn": True} if withdrawn else {}),
         }
         line = json.dumps(row, ensure_ascii=False)
         with self._lock:

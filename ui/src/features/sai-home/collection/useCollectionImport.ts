@@ -2,8 +2,8 @@ import { useCallback, useRef, useState } from 'react'
 import {
   RuntimeHttpError,
   runtimeActivateCollection,
-  runtimeCollectionInventory,
   runtimeConfirmCollection,
+  runtimeReleaseCollection,
   runtimeCreateCollection,
   runtimeUploadCollectionFile,
 } from '../../../lib/runtimeApi'
@@ -18,6 +18,7 @@ export type CollectionImport = {
   done: number
   total: number
   failedUploads: { path: string; code: string }[]
+  activateFailures: { path: string; error: string }[]
   collection: Collection | null
   error: string | null
   start: (files: Picked[]) => void
@@ -26,12 +27,13 @@ export type CollectionImport = {
   close: () => void
 }
 
-/** Upload one collection, ask for its inventory, then send the Owner's split and activations. */
+/** Upload one collection, then release: Knowledge is shelved, Personal waits on the card. */
 export function useCollectionImport(): CollectionImport {
   const [phase, setPhase] = useState<Phase>('idle')
   const [done, setDone] = useState(0)
   const [total, setTotal] = useState(0)
   const [failedUploads, setFailed] = useState<{ path: string; code: string }[]>([])
+  const [activateFailures, setActivateFailures] = useState<{ path: string; error: string }[]>([])
   const [collection, setCollection] = useState<Collection | null>(null)
   const [error, setError] = useState<string | null>(null)
   const abort = useRef<AbortController | null>(null)
@@ -41,7 +43,7 @@ export function useCollectionImport(): CollectionImport {
     abort.current?.abort()
     const ctl = new AbortController()
     abort.current = ctl
-    setPhase('uploading'); setDone(0); setTotal(files.length); setFailed([]); setCollection(null); setError(null)
+    setPhase('uploading'); setDone(0); setTotal(files.length); setFailed([]); setActivateFailures([]); setCollection(null); setError(null)
     const name = files[0].path.includes('/') ? files[0].path.split('/')[0] : ''
     void (async () => {
       try {
@@ -62,7 +64,9 @@ export function useCollectionImport(): CollectionImport {
         await Promise.all(Array.from({ length: PARALLEL }, worker))
         if (ctl.signal.aborted) return
         setPhase('inventory')
-        setCollection(await runtimeCollectionInventory(created.id))
+        const released = await runtimeReleaseCollection(created.id)
+        setActivateFailures(released.failed ?? [])
+        setCollection(released.collection)
         setPhase('ready')
       } catch (err) {
         if ((err as Error)?.name === 'AbortError') return
@@ -86,10 +90,10 @@ export function useCollectionImport(): CollectionImport {
   }, [collection, run])
   const close = useCallback(() => {
     abort.current?.abort()
-    setPhase('idle'); setCollection(null); setError(null); setFailed([])
+    setPhase('idle'); setCollection(null); setError(null); setFailed([]); setActivateFailures([])
   }, [])
 
-  return { phase, done, total, failedUploads, collection, error, start, confirm, activate, close }
+  return { phase, done, total, failedUploads, activateFailures, collection, error, start, confirm, activate, close }
 }
 
 /** Every file of a drop, folders walked (DataTransfer entries), each with its path inside the drop. */

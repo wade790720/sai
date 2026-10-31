@@ -1,13 +1,13 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Select } from '../../../components/Listbox'
-import { changedRoutes, pendingFolders, triageRows, type Route } from './model'
+import { changedRoutes, intakeProgress, pendingFolders, triageRows, type Route } from './model'
 import type { CollectionImport } from './useCollectionImport'
 
 /**
  * INTAKE-COLLECTION-001: the drop's inventory beside the orb (the answer card's place).
- * Readable / unreadable with a reason / figures / topics per folder, then the
- * Knowledge vs Personal Context split, then activation — all or one folder.
+ * Knowledge is already on the shelf. Personal files wait here, with the reason.
+ * The four counts are staged, shelved, waiting and unreadable.
  */
 export function CollectionCard({ imp }: { imp: CollectionImport }) {
   const { t } = useTranslation('saiShell')
@@ -23,6 +23,9 @@ export function CollectionCard({ imp }: { imp: CollectionImport }) {
   ]
   const confirmed = c?.status === 'CONFIRMED'
   const pending = c ? pendingFolders(c) : []
+  const progress = c ? intakeProgress(c) : null
+  const dirty = c ? Object.keys(changedRoutes(c, picks)).length > 0 : false
+  const needsDecision = (progress?.waiting ?? 0) > 0 || dirty
 
   return (
     <aside className="sn-answer sn-collection" aria-label={t('collection.label')} data-testid="collection-card">
@@ -47,6 +50,13 @@ export function CollectionCard({ imp }: { imp: CollectionImport }) {
         )}
         {c && s && (
           <>
+            {progress && (
+              <p className="col-summary" data-testid="col-progress"
+                data-staged={progress.staged} data-shelved={progress.shelved}
+                data-waiting={progress.waiting} data-unreadable={progress.unreadable}>
+                {t('collection.progress', progress)}
+              </p>
+            )}
             <p className="col-summary" data-testid="col-summary" data-readable={s.readable} data-figures={s.figures}>
               {t('collection.summary', {
                 readable: s.readable,
@@ -55,6 +65,12 @@ export function CollectionCard({ imp }: { imp: CollectionImport }) {
                 unsupported: Object.values(s.unsupported).reduce((a, b) => a + b, 0),
               })}
             </p>
+            {imp.activateFailures.length > 0 && (
+              <details className="col-list" open>
+                <summary>{t('collection.activateFailed', { count: imp.activateFailures.length })}</summary>
+                <ul>{imp.activateFailures.map((f) => <li key={f.path}><span>{f.path}</span><b>{f.error}</b></li>)}</ul>
+              </details>
+            )}
             {s.problems.length > 0 && (
               <details className="col-list">
                 <summary>{t('collection.problems', { count: s.problems.length })}</summary>
@@ -89,8 +105,10 @@ export function CollectionCard({ imp }: { imp: CollectionImport }) {
                       onChange={(v) => setPicks((p) => ({ ...p, [i.path]: v as Route }))} className="col-route" />
                   </div>
                 ))}
-                <button type="button" className="col-btn is-primary" data-testid="col-confirm" disabled={busy}
-                  onClick={() => imp.confirm(changedRoutes(c, picks))}>{t('collection.confirm')}</button>
+                {needsDecision && (
+                  <button type="button" className="col-btn is-primary" data-testid="col-confirm" disabled={busy}
+                    onClick={() => imp.confirm(changedRoutes(c, picks))}>{t('collection.confirm')}</button>
+                )}
               </section>
             )}
             {confirmed && (
