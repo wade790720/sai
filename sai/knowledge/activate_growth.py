@@ -25,6 +25,8 @@ from sai.knowledge.library_reorg import ReorgError
 #: The only purpose this consent covers. Not library_reorg: that one scopes shelved sources.
 PURPOSE = "library_activate_growth"
 MAX_RUNS = 500
+#: Characters the prompt adds around the source text: instructions and existing context.
+PROMPT_ALLOWANCE = 4000
 
 
 def scope(sources: list[dict[str, Any]]) -> str:
@@ -65,6 +67,27 @@ def staged_sources(run_ids: list[str], *, staging_root: Optional[Any] = None) ->
     return out
 
 
+def estimate_run_tokens(run_id: str, *, staging_root: Optional[Any] = None, fallback: int = 0) -> int:
+    """An upper bound of the tokens one growth call for this staged run may use.
+
+    The same idea as library_jobs.estimate_tokens: one token per character in, plus the whole
+    answer allowance. Growth reads at most MAX_INPUT_CHARS of the run's normalized.txt, and the
+    prompt adds instructions and existing context (PROMPT_ALLOWANCE). When the text cannot be
+    read, `fallback` (a per-call slice of the grant's token cap) stands in.
+    """
+    from sai.cognition.growth_engine import EXTRACTION_MAX_OUTPUT_TOKENS, MAX_INPUT_CHARS
+
+    if staging_root is None:
+        from sai.knowledge.ingestion.pipeline import default_staging_root
+
+        staging_root = default_staging_root()
+    try:
+        chars = len((Path(staging_root) / run_id / "normalized.txt").read_text(encoding="utf-8").strip())
+    except (OSError, ValueError):
+        return max(int(fallback), 1)
+    return min(chars, MAX_INPUT_CHARS) + PROMPT_ALLOWANCE + EXTRACTION_MAX_OUTPUT_TOKENS
+
+
 def route(router: Any) -> tuple[Optional[str], Optional[str], list[str]]:
     """(provider, model, chain) of the engine actually answering now, for KNOWLEDGE_EXTRACTION."""
     from sai.models.provider_chain import answer_route, provider_chain
@@ -79,15 +102,19 @@ def preview(*, router: Any, sources: list[dict[str, Any]]) -> dict[str, Any]:
     """What growing from these staged sources would send, and to which provider. Sends nothing.
 
     The consent covers this provider and any model of this chain (ADR-087). One growth pass is
-    one request per source, so the budget is one call per source.
+    one request per source, so the budget is one call per source. max_tokens is the token cap
+    for the whole grant (the same default as a reorg grant); the Owner may lower or raise it.
     """
+    from sai.knowledge.library_jobs import DEFAULT_MAX_TOKENS  # library_jobs imports this module
+
     provider, model, chain = route(router)
     ordered = sorted(sources, key=lambda s: s["id"])
     ids = [s["id"] for s in ordered]
     ok = provider is not None and bool(chain)
     return {"ok": ok, "error": None if ok else "no_model", "purpose": PURPOSE, "provider": provider,
             "model": model, "chain": chain, "sources": ordered, "run_ids": ids, "source_ids": ids,
-            "count": len(ids), "max_calls": len(ids), "scope": scope(ordered)}
+            "count": len(ids), "max_calls": len(ids), "max_tokens": DEFAULT_MAX_TOKENS,
+            "calls_per_source": 1, "scope": scope(ordered)}
 
 
-__all__ = ["PURPOSE", "preview", "route", "scope", "staged_sources"]
+__all__ = ["PURPOSE", "estimate_run_tokens", "preview", "route", "scope", "staged_sources"]

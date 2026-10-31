@@ -202,13 +202,12 @@ class LibraryJobs:
         The consent names provider, scope and the exact sources ([{id: run_id, content_hash}]) from
         POST /v1/library/activate-growth/preview. Every part is checked against what
         staging holds and what the router would use now, so a stale or forged consent is
-        consent_mismatch. The budget is calls (one per source) and the 24 hour expiry; a token
-        or money cap is not enforced for this purpose, so asking for one is refused.
+        consent_mismatch. The budget is the same shape as a reorg grant: calls (one per source),
+        a token cap for the whole grant (DEFAULT_MAX_TOKENS when none is given), an optional money
+        cap that needs the Owner's price per million tokens, and the 24 hour expiry.
         """
-        if max_tokens is not None or max_cost_usd is not None or price_per_mtok_usd is not None:
-            self._check_budgets(max_tokens, max_cost_usd, price_per_mtok_usd)
-            raise ReorgError("budget_unsupported")
-        self._check_budgets(max_calls, ttl_hours)
+        max_tokens = DEFAULT_MAX_TOKENS if max_tokens is None else max_tokens
+        self._check_budgets(max_calls, max_tokens, ttl_hours, max_cost_usd, price_per_mtok_usd)
         listed = consent.get("sources")
         if not isinstance(listed, list) or not all(
                 isinstance(s, dict) and isinstance(s.get("id"), str) and s.get("content_hash") for s in listed):
@@ -235,6 +234,8 @@ class LibraryJobs:
             raise ReorgError("consent_mismatch", 409)  # the engine in use changed since the preview
         if not models:
             raise ReorgError("no_model")
+        if max_cost_usd is not None and not price_per_mtok_usd:
+            raise ReorgError("price_required")  # Sai has no price table; the Owner states the price
         hours = min(max(float(ttl_hours or MAX_TTL_HOURS), 0.01), MAX_TTL_HOURS)
         count = len(staged)
         row = {
@@ -248,9 +249,9 @@ class LibraryJobs:
             "chain": models,
             "egress_host": egress_host(router, preview["provider"]),
             "max_calls": min(max(int(max_calls or count), 1), count),
-            "max_tokens": None,
-            "max_cost_usd": None,
-            "price_per_mtok_usd": None,
+            "max_tokens": max(int(max_tokens), 1),
+            "max_cost_usd": max_cost_usd,
+            "price_per_mtok_usd": price_per_mtok_usd,
             "expires_at": _iso(_now() + timedelta(hours=hours)),
             "revoked_at": None,
             "used_calls": 0,
@@ -269,8 +270,10 @@ class LibraryJobs:
 
         Reasons: grant_not_found, grant_wrong_purpose, grant_revoked, grant_expired,
         grant_not_covering_run, sources_changed (staging no longer holds the covered content_hash),
-        calls_used_up, engine_changed (the provider is not eligible now or its egress host moved).
-        charge=True writes the use (one call for this run, once) before the model is asked.
+        calls_used_up, engine_changed (the provider is not eligible now or its egress host moved),
+        token_budget / cost_budget (this run's estimated tokens would pass the grant's cap, AUDIT-005).
+        charge=True writes the use (one call and its token estimate for this run, once) before the
+        model is asked; a refused charge writes nothing.
         """
         with self._lock:
             grant = self.get_grant(str(grant_id or ""))
@@ -301,8 +304,21 @@ class LibraryJobs:
             if charge and run_id not in used:
                 if len(used) >= int(grant.get("max_calls") or 0):
                     return None, "calls_used_up"
+                # Text unreadable: a conservative per-call slice of the whole token cap.
+                slice_ = int(grant.get("max_tokens") or 0) // max(int(grant.get("max_calls") or 1), 1)
+                tokens = activate_growth.estimate_run_tokens(run_id, staging_root=self.library.staging_root,
+                                                             fallback=slice_)
+                used_tokens = int(grant.get("used_tokens_est") or 0)
+                if grant.get("max_tokens") is not None and tokens > int(grant["max_tokens"]) - used_tokens:
+                    return None, "token_budget"
+                if grant.get("max_cost_usd") is not None and grant.get("price_per_mtok_usd"):
+                    # The cap is for the whole grant: what earlier calls used plus this one.
+                    cost = (used_tokens + tokens) / 1_000_000 * float(grant["price_per_mtok_usd"])
+                    if cost > float(grant["max_cost_usd"]):
+                        return None, "cost_budget"
                 used.append(run_id)
                 grant = self._append(self.grants_file, {**grant, "used_runs": used, "used_calls": len(used),
+                                                        "used_tokens_est": used_tokens + tokens,
                                                         "at": _iso()})
             return grant, None
 

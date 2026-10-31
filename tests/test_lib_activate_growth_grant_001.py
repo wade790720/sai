@@ -225,6 +225,107 @@ def test_activate_growth_grant_problems_are_named(tmp_path: Path) -> None:
     assert jobs.activate_growth_grant(grant["id"], run_ids[0]) == (None, "grant_revoked")
 
 
+def _grant_setup(tmp_path: Path, **budget: Any):
+    from sai.knowledge import activate_growth as ag
+
+    r = _router()
+    jobs, reorg = _setup(tmp_path, r)
+    run_ids = _staged(reorg)
+    sources = ag.staged_sources(run_ids, staging_root=reorg.library.staging_root)
+    view = ag.preview(router=r, sources=sources)
+    grant = jobs.grant(consent=_activate_consent(view, sources), **budget)
+    return jobs, reorg, run_ids, sources, view, grant
+
+
+def test_preview_carries_the_token_cap_and_one_call_per_source(tmp_path: Path) -> None:
+    from sai.knowledge.library_jobs import DEFAULT_MAX_TOKENS
+
+    *_, view, _grant = _grant_setup(tmp_path)
+    assert view["max_tokens"] == DEFAULT_MAX_TOKENS and view["calls_per_source"] == 1
+    assert view["max_calls"] == view["count"] == 2
+
+
+def test_grant_defaults_the_token_cap_and_stores_budgets(tmp_path: Path) -> None:
+    from sai.knowledge.library_jobs import DEFAULT_MAX_TOKENS
+
+    *_, grant = _grant_setup(tmp_path)
+    assert grant["max_tokens"] == DEFAULT_MAX_TOKENS
+    assert grant["max_cost_usd"] is None and grant["price_per_mtok_usd"] is None
+
+    *_, grant = _grant_setup(tmp_path / "b", max_tokens=50_000, max_cost_usd=0.5, price_per_mtok_usd=2.0, max_calls=1)
+    assert grant["max_tokens"] == 50_000 and grant["max_cost_usd"] == 0.5 and grant["price_per_mtok_usd"] == 2.0
+    assert grant["max_calls"] == 1
+
+
+def test_a_money_cap_without_a_price_is_refused(tmp_path: Path) -> None:
+    jobs, _reorg, _ids, sources, view, _g = _grant_setup(tmp_path)
+    with pytest.raises(ReorgError) as err:
+        jobs.grant(consent=_activate_consent(view, sources), max_cost_usd=1.0)
+    assert err.value.code == "price_required"
+
+
+@pytest.mark.parametrize("budget", [
+    {"max_tokens": 0}, {"max_tokens": -5}, {"max_tokens": float("nan")}, {"max_tokens": True},
+    {"max_cost_usd": -1.0, "price_per_mtok_usd": 1.0}, {"price_per_mtok_usd": 0}, {"max_calls": 0},
+    {"ttl_hours": float("inf")},
+])
+def test_invalid_budgets_are_budget_invalid(tmp_path: Path, budget: dict[str, Any]) -> None:
+    jobs, _reorg, _ids, sources, view, _g = _grant_setup(tmp_path)
+    with pytest.raises(ReorgError) as err:
+        jobs.grant(consent=_activate_consent(view, sources), **budget)
+    assert err.value.code == "budget_invalid"
+
+
+def test_a_charge_over_the_token_cap_is_refused_and_not_counted(tmp_path: Path) -> None:
+    jobs, _reorg, run_ids, _s, _v, _g = _grant_setup(tmp_path)
+    # One growth call is bounded by its text + the prompt and answer allowance: far above 100.
+    small = jobs.grant(consent=_activate_consent(_v, _s), max_tokens=100)
+    found, reason = jobs.activate_growth_grant(small["id"], run_ids[0], charge=True)
+    assert found is None and reason == "token_budget"
+    row = jobs.get_grant(small["id"])
+    assert row["used_calls"] == 0 and row["used_runs"] == [] and row["used_tokens_est"] == 0
+
+
+def test_a_charge_over_the_money_cap_is_refused_and_not_counted(tmp_path: Path) -> None:
+    jobs, _reorg, run_ids, sources, view, _g = _grant_setup(tmp_path)
+    grant = jobs.grant(consent=_activate_consent(view, sources), max_cost_usd=0.0001, price_per_mtok_usd=10.0)
+    found, reason = jobs.activate_growth_grant(grant["id"], run_ids[0], charge=True)
+    assert found is None and reason == "cost_budget"
+    row = jobs.get_grant(grant["id"])
+    assert row["used_calls"] == 0 and row["used_runs"] == [] and row["used_tokens_est"] == 0
+
+
+def test_a_charge_adds_the_estimate_once_and_the_cap_is_for_the_whole_grant(tmp_path: Path) -> None:
+    from sai.knowledge import activate_growth as ag
+
+    jobs, reorg, run_ids, sources, view, _g = _grant_setup(tmp_path)
+    one = ag.estimate_run_tokens(run_ids[0], staging_root=reorg.library.staging_root)
+    two = ag.estimate_run_tokens(run_ids[1], staging_root=reorg.library.staging_root)
+    # Room for the first run and not the second.
+    grant = jobs.grant(consent=_activate_consent(view, sources), max_tokens=one + two - 1)
+
+    first, reason = jobs.activate_growth_grant(grant["id"], run_ids[0], charge=True)
+    assert reason is None and first["used_calls"] == 1 and first["used_tokens_est"] == one
+    again, reason = jobs.activate_growth_grant(grant["id"], run_ids[0], charge=True)  # same run: paid once
+    assert reason is None and again["used_calls"] == 1 and again["used_tokens_est"] == one
+
+    second, reason = jobs.activate_growth_grant(grant["id"], run_ids[1], charge=True)
+    assert second is None and reason == "token_budget"
+    row = jobs.get_grant(grant["id"])
+    assert row["used_calls"] == 1 and row["used_runs"] == [run_ids[0]] and row["used_tokens_est"] == one
+
+
+def test_an_unreadable_text_charges_a_slice_of_the_token_cap(tmp_path: Path) -> None:
+    from sai.knowledge import activate_growth as ag
+
+    jobs, reorg, run_ids, sources, view, _g = _grant_setup(tmp_path)
+    grant = jobs.grant(consent=_activate_consent(view, sources), max_tokens=60_000)
+    (reorg.library.staging_root / run_ids[0] / "normalized.txt").unlink()
+    assert ag.estimate_run_tokens(run_ids[0], staging_root=reorg.library.staging_root, fallback=30_000) == 30_000
+    found, reason = jobs.activate_growth_grant(grant["id"], run_ids[0], charge=True)
+    assert reason is None and found["used_tokens_est"] == 30_000  # 60_000 // 2 calls
+
+
 # -- HTTP ------------------------------------------------------------------------------------
 
 
@@ -318,3 +419,24 @@ def test_http_a_stale_grant_id_skips_growth_and_still_activates(server) -> None:
     assert status == 200 and body["bundle_id"]
     assert body["growth"]["ran"] is False and body["growth"]["no_change_reason"] == "grant_not_found"
     assert router.providers["qwen"].calls == []
+
+
+def test_http_grant_over_the_token_cap_skips_growth_and_still_activates(server) -> None:
+    core, base, router = server
+    _cid, runs = stage(base, {"A/a.html": "甲", "B/b.html": "乙"})
+    status, view = post(base, "/v1/library/activate-growth/preview", {"run_ids": [runs["A"]]})
+    assert status == 200 and view["max_tokens"] == 30_000
+    consent = {k: view[k] for k in ("purpose", "provider", "scope", "chain", "sources")}
+    status, body = post(base, "/v1/library/grants", {"consent": consent, "max_tokens": 100, "max_calls": 1})
+    assert status == 201 and body["grant"]["max_tokens"] == 100
+    status, body = post(base, "/v1/library/grants", {"consent": consent, "max_cost_usd": 1})
+    assert status == 400 and body["error"] == "price_required"
+
+    status, body = post(base, f"/v1/knowledge/{runs['A']}/activate", {"grant_id": _first_grant(core)})
+    assert status == 200 and body["bundle_id"]
+    assert body["growth"]["ran"] is False and body["growth"]["no_change_reason"] == "token_budget"
+    assert router.providers["qwen"].calls == []
+
+
+def _first_grant(core: Any) -> str:
+    return next(iter(core.library_jobs._latest(core.library_jobs.grants_file)))
