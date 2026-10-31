@@ -1,0 +1,156 @@
+"""LIB-REORG-NOTJSON-RETRY-001: not_json retries once, then walks the chain.
+
+Mock providers only. No network, no keys, no :8787, no real data/.
+"""
+
+from __future__ import annotations
+
+import json
+from typing import Any, Optional
+
+from sai.knowledge.ingestion.collection import CollectionService
+from sai.knowledge.library import Library
+from sai.knowledge.library_jobs import FAILED, SUCCEEDED, LibraryJobs
+from sai.knowledge.library_reorg import LibraryReorg
+from sai.models.provider_chain import JSON_ONLY_HINT
+from sai.models.routing import ModelRouter
+from sai.models.schema import ModelRequest, ModelResponse
+
+WS = "workspace.local-default"
+CHAIN = ["qwen-a", "qwen-b", "qwen-c"]
+
+
+class Fake:
+    """Scripted provider: `replies` is a queue of texts; `script` maps model -> error_code."""
+
+    def __init__(self, name: str, model: str, *, replies: Optional[list[str]] = None,
+                 script: Optional[dict[str, str]] = None) -> None:
+        self.name, self.model = name, model
+        self.replies = list(replies or [])
+        self.script = dict(script or {})
+        self.calls: list[str] = []
+        self.requests: list[ModelRequest] = []
+        self.fallback = json.dumps({"proposals": []})
+
+    def available(self) -> bool:
+        return True
+
+    def configured(self) -> bool:
+        return True
+
+    def generate_request(self, req: ModelRequest, model: Optional[str] = None) -> ModelResponse:
+        m = model or self.model
+        self.calls.append(m)
+        self.requests.append(req)
+        code = self.script.get(m) if m in self.script and not self.replies else None
+        # Prefer queued replies when present (not_json sequences); else script errors.
+        if self.replies:
+            text = self.replies.pop(0)
+            return ModelResponse(text=text, provider=self.name, model=m, status="ok", latency_ms=1.0,
+                                 usage={"total_tokens": 10})
+        if m in self.script:
+            code = self.script[m]
+            return ModelResponse(text="", provider=self.name, model=m, status="error", error=f"{code} from {m}",
+                                 error_code=code, latency_ms=1.0)
+        return ModelResponse(text=self.fallback, provider=self.name, model=m, status="ok", latency_ms=1.0,
+                             usage={"total_tokens": 10})
+
+    def generate(self, prompt: str, **kw: Any) -> ModelResponse:
+        return self.generate_request(ModelRequest(prompt=prompt), **kw)
+
+
+def _router(*, replies: Optional[list[str]] = None, script: Optional[dict[str, str]] = None) -> ModelRouter:
+    cfg = {
+        "providers": {"mock": {"enabled": True}, "qwen": {"model": "qwen-a", "model_chain": {"GENERAL": CHAIN}}},
+        "routing_rules": {"default": ["qwen", "mock"]},
+        "privacy_preference": {"balanced": {"allow": ["mock", "qwen"]}},
+    }
+    r = ModelRouter(config=cfg)
+    r.providers = {"mock": Fake("mock", "mock-v0"), "qwen": Fake("qwen", "qwen-a", replies=replies, script=script)}
+    r.model_sources = {"qwen": {"env_var": "QWEN_MODEL", "env_model": None, "config_model": "qwen-a"}}
+    r.apply_settings()
+    return r
+
+
+def _html(title: str, body: str) -> bytes:
+    return f"<html><head><title>{title}</title></head><body><h1>{title}</h1><p>{body}</p></body></html>".encode()
+
+
+def _setup(tmp_path, r: ModelRouter):
+    staging = tmp_path / "staging"
+    library = Library(WS, root=tmp_path / "knowledge", staging_root=staging)
+    service = CollectionService(root=tmp_path / "col", staging_root=staging)
+    service.library = library
+    cid = service.create(WS, "c")["id"]
+    for path, data in {"d/a.html": _html("a", "血壓"), "d/b.html": _html("b", "胰島素")}.items():
+        service.add_file(cid, WS, path, lambda sink, d=data: (sink(d), len(d))[1])
+    ids = [f"source.ingest.{i['run_id']}" for i in service.inventory(cid, WS)["items"] if i["status"] == "STAGED"]
+    good = json.dumps({"proposals": [
+        {"source_id": sid, "domain": "醫學", "topic": "護理", "title": f"T{i}"} for i, sid in enumerate(ids)
+    ]}, ensure_ascii=False)
+    return LibraryJobs(LibraryReorg(library, router=r)), LibraryReorg(library, router=r), ids, good
+
+
+def _consent(reorg: LibraryReorg, **extra: Any) -> dict[str, Any]:
+    view = reorg.preview()
+    return {"purpose": view["purpose"], "provider": view["provider"], "scope": view["scope"], **extra}
+
+
+def test_first_not_json_second_json_succeeds_with_two_calls(tmp_path):
+    r = _router()
+    jobs, reorg, ids, good = _setup(tmp_path, r)
+    r.providers["qwen"].replies = ["not json at all", good]
+    grant = jobs.grant(consent=_consent(reorg, chain=CHAIN), max_calls=3)
+    done = jobs.process(jobs.create(grant["id"])["id"])
+    assert done["state"] == SUCCEEDED
+    assert r.providers["qwen"].calls == ["qwen-a", "qwen-a"]
+    assert jobs.get_grant(grant["id"])["used_calls"] == 2
+    assert JSON_ONLY_HINT in (r.providers["qwen"].requests[1].prompt or "")
+    assert len(reorg.pending()) == 2
+
+
+def test_both_not_json_switches_to_next_model(tmp_path):
+    r = _router()
+    jobs, reorg, ids, good = _setup(tmp_path, r)
+    # qwen-a twice not_json, then qwen-b succeeds
+    r.providers["qwen"].replies = ["nope", "still nope", good]
+    grant = jobs.grant(consent=_consent(reorg, chain=CHAIN), max_calls=3)
+    done = jobs.process(jobs.create(grant["id"])["id"])
+    assert done["state"] == SUCCEEDED
+    assert r.providers["qwen"].calls == ["qwen-a", "qwen-a", "qwen-b"]
+    assert done["provider_call"]["model"] == "qwen-b"
+    assert jobs.get_grant(grant["id"])["used_calls"] == 3
+    assert {p["model"] for p in reorg.pending()} == {"qwen-b"}
+
+
+def test_whole_chain_not_json_fails_and_charges(tmp_path):
+    r = _router()
+    jobs, reorg, _ids, _good = _setup(tmp_path, r)
+    # 3 models × 2 attempts; grant max_calls=3 stops after 3 billable calls
+    r.providers["qwen"].replies = ["x", "y", "z", "w", "u", "v"]
+    grant = jobs.grant(consent=_consent(reorg, chain=CHAIN), max_calls=3)
+    done = jobs.process(jobs.create(grant["id"])["id"])
+    assert done["state"] == FAILED and done["reason"] == "not_json"
+    assert r.providers["qwen"].calls == ["qwen-a", "qwen-a", "qwen-b"]
+    paid = jobs.get_grant(grant["id"])
+    assert paid["used_calls"] == 3
+    assert reorg.pending() == []
+
+
+def test_direct_reorganize_retries_then_succeeds(tmp_path):
+    r = _router()
+    _jobs, reorg, ids, good = _setup(tmp_path, r)
+    r.providers["qwen"].replies = ["plain text", good]
+    out = reorg.reorganize(consent=_consent(reorg, chain=CHAIN))
+    assert out["ok"] and len(out["proposals"]) == 2
+    assert r.providers["qwen"].calls == ["qwen-a", "qwen-a"]
+
+
+def test_timeout_still_does_not_switch_model(tmp_path):
+    """Existing ADR-087 contract: TIMEOUT ends the walk; no next model."""
+    r = _router(script={"qwen-a": "TIMEOUT"})
+    jobs, reorg, _ids, _good = _setup(tmp_path, r)
+    grant = jobs.grant(consent=_consent(reorg, chain=CHAIN), max_calls=3)
+    done = jobs.process(jobs.create(grant["id"])["id"])
+    assert done["state"] == FAILED and done["reason"] == "provider_error"
+    assert r.providers["qwen"].calls == ["qwen-a"]

@@ -20,6 +20,10 @@ CHAIN_SWITCH = frozenset({
     ProviderErrorCode.INVALID_MODEL.value,
 })
 CHAIN_USED_UP = "model_chain_used_up"
+#: LIB-REORG-NOTJSON-RETRY-001: answer arrived but was not usable JSON.
+NOT_JSON = "not_json"
+#: Same-model not_json retry when the provider has no JSON-object mode.
+JSON_ONLY_HINT = "只回 JSON"
 
 #: LIB-ROUTING-RULE-001: these purposes share routing_rules.library (qwen first).
 LIBRARY_ROUTE = "library"
@@ -100,6 +104,42 @@ def switches(response: Any) -> bool:
     return getattr(response, "error_code", None) in CHAIN_SWITCH or bool(meta.get("cooldown"))
 
 
+def supports_json_mode(router: Any, provider: str) -> bool:
+    """True when Chat Completions forwards response_format json_object (OpenAI-compatible).
+
+    Anthropic Messages and the OpenAI Responses adapter ignore it; those get a prompt hint.
+    """
+    p = (getattr(router, "providers", None) or {}).get(provider)
+    if p is None:
+        return False
+    from sai.models.providers.openai_compatible import OpenAICompatibleProvider
+
+    return isinstance(p, OpenAICompatibleProvider)
+
+
+def stricter_json_request(request: Any, *, provider: str, router: Any) -> Any:
+    """Same-model not_json retry: JSON mode when supported, else append 「只回 JSON」."""
+    from sai.models.schema import ModelRequest
+
+    meta = dict(getattr(request, "metadata", None) or {})
+    prompt = getattr(request, "prompt", "") or ""
+    if supports_json_mode(router, provider):
+        extra = dict(meta.get("extra_body") or {})
+        extra["response_format"] = {"type": "json_object"}
+        meta["extra_body"] = extra
+    elif JSON_ONLY_HINT not in prompt:
+        prompt = f"{prompt.rstrip()}\n{JSON_ONLY_HINT}"
+    return ModelRequest(
+        prompt=prompt,
+        system=getattr(request, "system", None),
+        capability=getattr(request, "capability", None) or "GENERAL",
+        temperature=getattr(request, "temperature", None),
+        max_tokens=getattr(request, "max_tokens", None),
+        metadata=meta,
+        images=list(getattr(request, "images", None) or []),
+    )
+
+
 def walk(router: Any, request: Any, *, provider: str, models: list[str], task_type: str,
          before: Optional[Callable[[Optional[str]], Optional[str]]] = None) -> tuple[Any, list[dict[str, Any]], Optional[str]]:
     """Try each model of `provider` in order. Returns (last response, attempts, stop reason).
@@ -125,6 +165,98 @@ def walk(router: Any, request: Any, *, provider: str, models: list[str], task_ty
         if ok or not switches(response):
             return response, attempts, None
     return response, attempts, None
+
+
+def _not_json_grant_stop(attempts: list[dict[str, Any]], stop: str) -> str:
+    """Budget stop mid not_json keeps reason not_json; revoke/expiry stay as themselves."""
+    if attempts and attempts[-1].get("error_code") == NOT_JSON and stop in (
+        "calls_used_up", "token_budget", "cost_budget",
+    ):
+        return NOT_JSON
+    return stop
+
+
+def walk_json(
+    router: Any,
+    request: Any,
+    *,
+    provider: str,
+    models: list[str],
+    task_type: str,
+    parse_fn: Callable[[str], Any],
+    before: Optional[Callable[[Optional[str]], Optional[str]]] = None,
+    charge: Optional[Callable[[], Optional[str]]] = None,
+) -> tuple[Any, list[dict[str, Any]], Optional[str], Any]:
+    """Library reorg walk: parse JSON; on not_json retry once, then next model (LIB-REORG-NOTJSON-RETRY-001).
+
+    Returns (last response, attempts, stop reason, parsed). `parsed` is set only on success.
+    `before(model)` runs before the first call to each model (grant revoke/expiry, ADR-087).
+    `charge()` runs before every billable call after the first (same-model not_json retry and
+    the first call of a model reached after not_json). Quota switches do not charge again.
+    timeout / 5xx / disconnect end the walk with no model switch (ADR-087).
+    """
+    response: Any = None
+    attempts: list[dict[str, Any]] = []
+    #: Next model call needs a fresh grant charge (not_json path). Quota switches stay False.
+    next_billable = False
+    chain = list(models) if models else [None]
+    i = 0
+    while i < len(chain):
+        model = chain[i]
+        if before is not None:
+            stop = before(model)
+            if stop:
+                return response, attempts, stop, None
+        if next_billable and charge is not None:
+            stop = charge()
+            if stop:
+                return response, attempts, _not_json_grant_stop(attempts, stop), None
+        response = router.generate_request(
+            request, task_type=task_type, provider=provider, allow_fallback=False,
+            only_providers=frozenset({provider}), **({"model": model} if model else {}),
+        )
+        next_billable = False
+        ok = getattr(response, "status", "ok") == "ok" and not getattr(response, "error", None)
+        attempts.append({"model": getattr(response, "model", None) or model, "ok": ok,
+                         **({} if ok else {"error_code": getattr(response, "error_code", None)})})
+        if not ok:
+            if switches(response):
+                i += 1  # quota: next model unpaid (ADR-087)
+                continue
+            return response, attempts, None, None  # timeout / 5xx / disconnect: stop
+        got = parse_fn(getattr(response, "text", "") or "")
+        if got is not None:
+            return response, attempts, None, got
+        # not_json: same model once, then next model like quota (each call billable).
+        attempts[-1]["error_code"] = NOT_JSON
+        attempts[-1]["ok"] = False
+        if charge is not None:
+            stop = charge()
+            if stop:
+                return response, attempts, _not_json_grant_stop(attempts, stop), None
+        retry_req = stricter_json_request(request, provider=provider, router=router)
+        response = router.generate_request(
+            retry_req, task_type=task_type, provider=provider, allow_fallback=False,
+            only_providers=frozenset({provider}), **({"model": model} if model else {}),
+        )
+        ok = getattr(response, "status", "ok") == "ok" and not getattr(response, "error", None)
+        attempts.append({"model": getattr(response, "model", None) or model, "ok": ok,
+                         **({} if ok else {"error_code": getattr(response, "error_code", None)})})
+        if not ok:
+            if switches(response):
+                i += 1
+                continue
+            return response, attempts, None, None
+        got = parse_fn(getattr(response, "text", "") or "")
+        if got is not None:
+            return response, attempts, None, got
+        attempts[-1]["error_code"] = NOT_JSON
+        attempts[-1]["ok"] = False
+        next_billable = True
+        i += 1
+    if response is not None and attempts and attempts[-1].get("error_code") == NOT_JSON:
+        return response, attempts, NOT_JSON, None
+    return response, attempts, None, None
 
 
 def used_up(response: Any, attempts: list[dict[str, Any]]) -> bool:
@@ -160,7 +292,7 @@ def library_call(router: Any, request: Any, *, task_type: str) -> Any:
 
 
 __all__ = [
-    "CHAIN_SWITCH", "CHAIN_USED_UP", "LIBRARY_ROUTE", "LIBRARY_USES",
-    "answer_route", "library_call", "provider_chain", "routing_task_type", "switches",
-    "used_up", "walk",
+    "CHAIN_SWITCH", "CHAIN_USED_UP", "JSON_ONLY_HINT", "LIBRARY_ROUTE", "LIBRARY_USES",
+    "NOT_JSON", "answer_route", "library_call", "provider_chain", "routing_task_type",
+    "stricter_json_request", "supports_json_mode", "switches", "used_up", "walk", "walk_json",
 ]
