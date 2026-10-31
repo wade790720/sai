@@ -145,13 +145,44 @@ def test_key_paragraphs_keep_the_words_in_the_question():
     assert picked.startswith(hit)
 
 
-def test_the_model_request_asks_for_two_thousand_tokens():
+def test_the_model_request_asks_for_the_essence_token_budget():
+    from sai.runtime.essence import ESSENCE_MAX_TOKENS
+
     router = _Router(json.dumps({
         "logic": [{"text": "One sentence.", "source_ids": ["source.a"]}],
         "stances": [],
     }))
     synthesize(router, [{"id": "source.a", "title": "A", "text": "A sentence."}])
-    assert router.calls[0].max_tokens == 2000
+    assert router.calls[0].max_tokens == ESSENCE_MAX_TOKENS
+
+
+def test_a_truncated_empty_answer_is_retried_with_a_larger_budget():
+    """gpt-oss-style models can burn the first budget on hidden tokens."""
+    from sai.models.schema import ModelResponse
+    from sai.runtime.essence import ESSENCE_MAX_TOKENS, ESSENCE_RETRY_MAX_TOKENS
+
+    good = json.dumps({
+        "logic": [{"text": "The list price is published.", "source_ids": ["source.a"]}],
+        "stances": [],
+    })
+
+    class _TruncThenOk:
+        def __init__(self) -> None:
+            self.calls = []
+
+        def generate_request(self, request, **kwargs):
+            self.calls.append(request)
+            if len(self.calls) == 1:
+                return ModelResponse(
+                    text="", provider="mock", model="mock", status="ok",
+                    finish_reason="length", truncated=True,
+                )
+            return ModelResponse(text=good, provider="mock", model="mock", status="ok")
+
+    router = _TruncThenOk()
+    result = synthesize(router, [{"id": "source.a", "title": "A", "text": "The list price is published."}])
+    assert result["ok"] is True
+    assert [call.max_tokens for call in router.calls] == [ESSENCE_MAX_TOKENS, ESSENCE_RETRY_MAX_TOKENS]
 
 
 def test_a_logic_sentence_without_a_citation_is_dropped():

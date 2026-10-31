@@ -244,8 +244,19 @@
   border: 1px solid rgba(255, 255, 255, 0.12);
   color: var(--k2-ink);
 }
-.sn-lib-actions button:disabled { opacity: 0.4; cursor: default; }
+.sn-lib-actions button:disabled,
+.sn-lib-tools button:disabled { opacity: 0.55; cursor: default; }
 .sn-lib-actions .primary { background: var(--k2-violet); color: #0a0c10; border-color: transparent; font-weight: 500; }
+.sn-lib-wait {
+  width: 12px;
+  height: 12px;
+  border: 1.5px solid rgba(255, 255, 255, 0.22);
+  border-top-color: rgba(230, 234, 236, 0.92);
+  border-radius: 50%;
+  flex: none;
+  animation: sn-lib-spin 0.7s linear infinite;
+}
+@keyframes sn-lib-spin { to { transform: rotate(360deg); } }
 .sn-lib button:focus-visible,
 .sn-lib-drawer button:focus-visible { outline: 1px dashed rgba(195, 184, 255, 0.7); outline-offset: 2px; }
 .sn-lib-err { color: #e9a1a1; font-size: 12px; }

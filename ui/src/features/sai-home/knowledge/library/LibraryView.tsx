@@ -107,7 +107,9 @@ export function LibraryView({ closeToken, onDrawer, onAsk }: {
     evidence?: SentenceEvidence[]
     conflicts?: EssenceConflict[]
   } | null>(null)
-  const [essenceError, setEssenceError] = useState(false)
+  /** API error code from POST /v1/essence, or 'failed' for a network/throw. */
+  const [essenceError, setEssenceError] = useState<string | null>(null)
+  const [essenceBusy, setEssenceBusy] = useState(false)
   const [originalFailed, setOriginalFailed] = useState(false)
   // LIB-ACTIVATE-GROWTH-GRANT-001: the later-consent entry. A source activated without consent can be grown from here.
   const [growAsking, setGrowAsking] = useState(false)
@@ -232,7 +234,7 @@ export function LibraryView({ closeToken, onDrawer, onAsk }: {
     setTopic(nextTopic)
     setPageId(null)
     setEssence(null)
-    setEssenceError(false)
+    setEssenceError(null)
     setQuery('')
     setQ('')
     setMoveError(false)
@@ -279,7 +281,7 @@ export function LibraryView({ closeToken, onDrawer, onAsk }: {
   // A saved essence shows again when its source (or, with no source open, its topic) opens.
   useEffect(() => {
     const target = pageId ? { source_ids: [pageId] } : topic ? { topic } : null
-    setEssenceError(false)
+    setEssenceError(null)
     if (!target) { setEssence(null); return }
     let live = true
     runtimeEssenceSaved({ ...target, language: i18n.language })
@@ -295,21 +297,27 @@ export function LibraryView({ closeToken, onDrawer, onAsk }: {
   }, [pageId, topic, i18n.language])
 
   const runEssence = async (body: { source_ids?: string[]; topic?: string }) => {
+    if (essenceBusy) return
     const ticket = viewTicket.current
     setEssence(null)
-    setEssenceError(false)
+    setEssenceError(null)
+    setEssenceBusy(true)
     try {
       // The answer follows the screen language, not the language of the sources.
       const result = await runtimeEssence({ ...body, language: i18n.language })
       if (ticket !== viewTicket.current) return // the person moved on; this answer is for another view
       if (!result.ok || !Array.isArray(result.logic) || result.logic.length === 0) {
-        setEssenceError(true)
+        // Prefer the runtime's error code so the message does not blame missing sources
+        // when the model failed or returned unusable logic.
+        setEssenceError(result.error || 'failed')
         return
       }
       setEssence({ summary: result.summary, logic: result.logic, stances: result.stances, at: result.at, question: result.question, stale: false,
         evidence: result.evidence, conflicts: result.conflicts })
     } catch {
-      if (ticket === viewTicket.current) setEssenceError(true)
+      if (ticket === viewTicket.current) setEssenceError('failed')
+    } finally {
+      if (ticket === viewTicket.current) setEssenceBusy(false)
     }
   }
 
@@ -536,8 +544,15 @@ export function LibraryView({ closeToken, onDrawer, onAsk }: {
         <h2>{t('library.sources')}</h2>
         <div className="sn-lib-tools">
           {topic && topicCount > 0 && (
-            <button type="button" data-testid="lib-essence-topic" onClick={() => void runEssence({ topic })}>
-              {t('library.essenceTopic', { count: topicCount })}
+            <button
+              type="button"
+              data-testid="lib-essence-topic"
+              disabled={essenceBusy}
+              aria-busy={essenceBusy}
+              onClick={() => void runEssence({ topic })}
+            >
+              {essenceBusy && <span className="sn-lib-wait" aria-hidden />}
+              {essenceBusy ? t('library.essenceRunning') : t('library.essenceTopic', { count: topicCount })}
             </button>
           )}
           <button type="button" data-testid="lib-reorg" aria-expanded={reorgOpen} onClick={() => setReorgOpen((open) => !open)}>
@@ -730,7 +745,11 @@ export function LibraryView({ closeToken, onDrawer, onAsk }: {
             )}
           </section>
         )}
-        {essenceError && <p className="sn-lib-err">{t('library.essenceFailed')}</p>}
+        {essenceError && (
+          <p className="sn-lib-err" data-testid="lib-essence-error" data-error={essenceError} role="alert">
+            {t([`library.essenceError.${essenceError}`, 'library.essenceFailed'])}
+          </p>
+        )}
         <input
           className="sn-lib-search"
           data-testid="lib-search"
@@ -964,8 +983,15 @@ export function LibraryView({ closeToken, onDrawer, onAsk }: {
                 <button type="button" data-testid="lib-move" disabled={!choice || moving} onClick={() => void move()}>
                   {t('library.moveAction')}
                 </button>
-                <button type="button" data-testid="lib-essence-source" onClick={() => void runEssence({ source_ids: [page.id] })}>
-                  {t('library.essence')}
+                <button
+                  type="button"
+                  data-testid="lib-essence-source"
+                  disabled={essenceBusy}
+                  aria-busy={essenceBusy}
+                  onClick={() => void runEssence({ source_ids: [page.id] })}
+                >
+                  {essenceBusy && <span className="sn-lib-wait" aria-hidden />}
+                  {essenceBusy ? t('library.essenceRunning') : t('library.essence')}
                 </button>
                 <button
                   type="button"

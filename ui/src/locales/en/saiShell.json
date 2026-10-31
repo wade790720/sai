@@ -289,7 +289,16 @@
     "essence": "Extract the essence",
     "logic": "Logic",
     "stances": "Stances",
-    "essenceFailed": "Nothing came back. Check that these sources are still here, then try again.",
+    "essenceRunning": "Extracting…",
+    "essenceFailed": "Nothing came back. Try again in a moment.",
+    "essenceError": {
+      "no_sources": "No readable source text was found. Check that these sources are still here and activated, then try again.",
+      "no_model": "No model service is available right now, so nothing was extracted. Check the engines in Settings, then try again.",
+      "model_chain_used_up": "Every model in this service's chain was out of quota or unavailable, so nothing was extracted. Sai did not switch to another service. Try again later.",
+      "no_logic": "The model answered, but no usable essence sentences came back. Try again in a moment.",
+      "rate_limited": "What was sent is over this service's size limit, so nothing was extracted. Try one source, or switch to an engine with a larger limit in Settings.",
+      "failed": "Nothing came back. Try again in a moment."
+    },
     "closeEssence": "Close the essence",
     "essenceAt": "Extracted on {{date}}. If the sources changed, run it again.",
     "essenceQuestion": "Question at the time: {{question}}",

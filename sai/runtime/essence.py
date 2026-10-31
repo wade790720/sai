@@ -15,11 +15,16 @@ from pathlib import Path
 from typing import Any, Optional
 
 from sai.jsonl_store import append_jsonl_line
-from sai.models.schema import Capability, ModelRequest
+from sai.models.schema import DEFAULT_MAX_OUTPUT_TOKENS, Capability, ModelRequest
 from sai.runtime.lexical_bridge import tokenize
 
 MAX_SOURCES = 8
 PASSAGE_CHARS = 1200
+#: Reasoning models (e.g. groq openai/gpt-oss-*) can spend the whole budget on
+#: hidden tokens and return empty visible text at 2000; 4096 is enough for one
+#: source, and one retry doubles it when the first answer was truncated empty.
+ESSENCE_MAX_TOKENS = DEFAULT_MAX_OUTPUT_TOKENS
+ESSENCE_RETRY_MAX_TOKENS = DEFAULT_MAX_OUTPUT_TOKENS * 2
 
 ESSENCE_SYSTEM = (
     "You read a small catalogue of the user's own sources and say what they share. "
@@ -82,8 +87,37 @@ def select_passage(text: str, query: str = "", limit: int = PASSAGE_CHARS) -> st
     return "\n\n".join(piece for _index, piece in chosen)
 
 
-def catalogue(sources: list[dict[str, Any]], query: str = "") -> list[dict[str, str]]:
-    """At most eight passages, each at most PASSAGE_CHARS. Order is the caller's."""
+def passage_limit(count: int) -> int:
+    """Per-source chars so a multi-source catalogue still fits common 8k TPM routes."""
+    n = max(1, min(int(count or 1), MAX_SOURCES))
+    if n <= 2:
+        return PASSAGE_CHARS
+    if n <= 3:
+        return 600
+    return max(280, min(PASSAGE_CHARS, 2000 // n))
+
+
+def pack_attempts(sources: list[dict[str, Any]]) -> list[tuple[list[dict[str, Any]], int, tuple[int, ...]]]:
+    """(subset, passage_chars, output_token_budgets) from generous to tight.
+
+    Same provider only (ADR-087). When a low-TPM route refuses the full set,
+    later packs send fewer or shorter passages instead of claiming no_model.
+    """
+    rows = sources[:MAX_SOURCES]
+    n = len(rows)
+    if n <= 2:
+        return [(rows, PASSAGE_CHARS, (ESSENCE_MAX_TOKENS, ESSENCE_RETRY_MAX_TOKENS))]
+    if n <= 3:
+        return [(rows, 600, (3072, ESSENCE_MAX_TOKENS))]
+    return [
+        (rows, passage_limit(n), (2048, 3072)),
+        (rows[:3], 600, (3072, ESSENCE_MAX_TOKENS)),
+        (rows[:2], PASSAGE_CHARS, (ESSENCE_MAX_TOKENS, ESSENCE_RETRY_MAX_TOKENS)),
+    ]
+
+
+def catalogue(sources: list[dict[str, Any]], query: str = "", *, limit: int = PASSAGE_CHARS) -> list[dict[str, str]]:
+    """At most eight passages, each at most `limit` characters. Order is the caller's."""
     rows: list[dict[str, str]] = []
     seen: set[str] = set()
     for source in sources:
@@ -94,7 +128,7 @@ def catalogue(sources: list[dict[str, Any]], query: str = "") -> list[dict[str, 
         rows.append({
             "id": sid,
             "title": str(source.get("title") or sid)[:200],
-            "text": select_passage(str(source.get("text") or ""), query),
+            "text": select_passage(str(source.get("text") or ""), query, limit=limit),
         })
         if len(rows) == MAX_SOURCES:
             break
@@ -176,40 +210,93 @@ def _empty(error: str, used: list[str]) -> dict[str, Any]:
     }
 
 
-def synthesize(router: Any, sources: list[dict[str, Any]], question: str = "", language: str | None = None) -> dict[str, Any]:
-    """One model call. Never writes. Never raises for a model problem."""
-    rows = catalogue(sources, question)
-    used = [row["id"] for row in rows]
-    if not rows:
-        return _empty("no_sources", [])
-    lines = "\n".join(json.dumps(row, ensure_ascii=False) for row in rows)
-    prompt = f"QUESTION:\n{question}\n\nCATALOGUE:\n{lines}"
-    request = ModelRequest(
-        prompt=prompt, system=ESSENCE_SYSTEM + language_rule(language), capability=Capability.FAST.value,
-        temperature=0, max_tokens=2000, metadata={"purpose": "essence"},
-    )
-    from sai.models.provider_chain import CHAIN_USED_UP, library_call
+def _call_essence(router: Any, request: ModelRequest) -> Any:
+    """LIB-GRANT-CHAIN-001 (ADR-087): one provider's model chain, never another provider or mock."""
+    from sai.models.provider_chain import library_call
 
-    try:
-        # LIB-GRANT-CHAIN-001 (ADR-087): one provider's model chain, never another provider or mock.
-        response = library_call(router, request, task_type="essence") if hasattr(router, "active_answer_route") \
-            else router.generate_request(request, task_type="essence")
-    except Exception:  # noqa: BLE001 — a model problem is an empty result, not a crash
-        return _empty("no_model", used)
-    if getattr(response, "status", "ok") != "ok":
-        return _empty(CHAIN_USED_UP if (getattr(response, "metadata", None) or {}).get("chain_used_up") else "no_model", used)
-    parsed = parse(getattr(response, "text", "") or "", {row["id"] for row in rows})
-    if parsed is None:
-        return _empty("no_logic", used)
-    logic, stances, dropped, logic_dropped = parsed
-    materials = materials_for(rows)
-    labels = [evidence(item.pop("_raw"), item, materials) for item in logic]
-    conflicts, conflicts_dropped = check_conflicts(getattr(response, "text", "") or "", materials)
-    return {
-        "ok": True, "error": None, "summary": summary_of(getattr(response, "text", "") or ""), "logic": logic, "stances": stances,
-        "dropped": dropped, "logic_dropped": logic_dropped, "used": used,
-        "evidence": labels, "conflicts": conflicts, "conflicts_dropped": conflicts_dropped,
-    }
+    if hasattr(router, "active_answer_route"):
+        return library_call(router, request, task_type="essence")
+    return router.generate_request(request, task_type="essence")
+
+
+def _truncated_empty(response: Any) -> bool:
+    """True when the model spent its budget without returning usable text (gpt-oss reasoning)."""
+    text = (getattr(response, "text", None) or "").strip()
+    return (not text) and bool(getattr(response, "truncated", False) or getattr(response, "finish_reason", None) == "length")
+
+
+def synthesize(router: Any, sources: list[dict[str, Any]], question: str = "", language: str | None = None) -> dict[str, Any]:
+    """One model call; shrink the catalogue on the same provider when TPM is tight. Never writes."""
+    from sai.models.provider_chain import CHAIN_USED_UP
+    from sai.models.schema import ProviderErrorCode
+
+    if not sources:
+        return _empty("no_sources", [])
+    system = ESSENCE_SYSTEM + language_rule(language)
+    last_error = "no_model"
+    used: list[str] = []
+    response: Any = None
+    rows: list[dict[str, str]] = []
+    parsed = None
+    offered = min(len(sources), MAX_SOURCES)
+
+    for subset, limit, budgets in pack_attempts(sources):
+        rows = catalogue(subset, question, limit=limit)
+        used = [row["id"] for row in rows]
+        if not rows:
+            return _empty("no_sources", [])
+        prompt = f"QUESTION:\n{question}\n\nCATALOGUE:\n" + "\n".join(
+            json.dumps(row, ensure_ascii=False) for row in rows
+        )
+        pack_refused = False
+        for index, budget in enumerate(budgets):
+            request = ModelRequest(
+                prompt=prompt, system=system, capability=Capability.FAST.value,
+                temperature=0, max_tokens=budget, metadata={"purpose": "essence"},
+            )
+            try:
+                response = _call_essence(router, request)
+            except Exception:  # noqa: BLE001 — a model problem is an empty result, not a crash
+                return _empty("no_model", used)
+            if getattr(response, "status", "ok") != "ok":
+                if (getattr(response, "metadata", None) or {}).get("chain_used_up"):
+                    return _empty(CHAIN_USED_UP, used)
+                code = getattr(response, "error_code", None)
+                # Size/TPM refusals and transient timeouts: shrink the catalogue
+                # on this same provider instead of claiming no engine is available.
+                if code in {
+                    ProviderErrorCode.RATE_LIMITED.value,
+                    ProviderErrorCode.TIMEOUT.value,
+                }:
+                    last_error = "rate_limited" if code == ProviderErrorCode.RATE_LIMITED.value else "no_model"
+                    pack_refused = True
+                    break
+                return _empty("no_model", used)
+            parsed = parse(getattr(response, "text", "") or "", {row["id"] for row in rows})
+            if parsed is not None:
+                logic, stances, dropped, logic_dropped = parsed
+                materials = materials_for(rows)
+                labels = [evidence(item.pop("_raw"), item, materials) for item in logic]
+                conflicts, conflicts_dropped = check_conflicts(getattr(response, "text", "") or "", materials)
+                return {
+                    "ok": True, "error": None,
+                    "summary": summary_of(getattr(response, "text", "") or ""),
+                    "logic": logic, "stances": stances,
+                    "dropped": dropped, "logic_dropped": logic_dropped, "used": used,
+                    "evidence": labels, "conflicts": conflicts, "conflicts_dropped": conflicts_dropped,
+                    # Fewer passages than the topic offered, to fit the route's TPM.
+                    "truncated": len(used) < offered,
+                }
+            last_error = "no_logic"
+            # Reasoning models can burn the budget on hidden tokens; try more room once.
+            if index + 1 < len(budgets) and _truncated_empty(response):
+                continue
+            pack_refused = True
+            break
+        if not pack_refused:
+            break
+
+    return _empty(last_error, used)
 
 
 # -- WS-D evidence labels (LIBRARY-EVIDENCE-001) -------------------------------------
@@ -378,7 +465,8 @@ def respond(core: Any, body: dict[str, Any]) -> dict[str, Any]:
             "text": _passage(core, sid, query),
         })
     result = synthesize(getattr(core, "router", None), sources, question or topic, body.get("language"))
-    result["truncated"] = len([sid for sid in wanted if sid]) > MAX_SOURCES
+    # Over MAX_SOURCES, or a tighter pack that dropped sources to fit the route's TPM.
+    result["truncated"] = bool(result.get("truncated")) or len([sid for sid in wanted if sid]) > MAX_SOURCES
     if result.get("ok") and library is not None:
         locate_quotes(library, result)
     if result.get("ok"):
