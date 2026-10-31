@@ -262,6 +262,7 @@ def _assert_isolated(before: dict, after: dict) -> None:
     assert before["run"]["state"] == "TIMED_OUT" and before["run"]["deadline"]["abandoned"]
 
 
+@pytest.mark.serial
 @pytest.mark.parametrize("stage", ["plan", "ledger", "answer"])
 def test_late_model_result_changes_nothing(tmp_path: Path, monkeypatch, stage: str) -> None:
     router = LateRouter(stage, ledger={"entries": [{"claim": "Culex spreads JEV.", "source": "S1",
@@ -284,6 +285,7 @@ def test_late_model_result_changes_nothing(tmp_path: Path, monkeypatch, stage: s
     assert len(router.calls) == n and len(_runs(core2)) == 1
 
 
+@pytest.mark.serial
 def test_late_fetch_result_changes_nothing_but_the_readnow_cache(tmp_path: Path, monkeypatch) -> None:
     router = LateRouter("-")
     fetcher = LateFetcher()

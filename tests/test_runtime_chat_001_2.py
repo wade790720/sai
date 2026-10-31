@@ -197,6 +197,8 @@ def _pathological(n: int = 200_000) -> dict[str, str]:
     }
 
 
+@pytest.mark.serial
+@pytest.mark.slow
 @pytest.mark.parametrize("name", list(_pathological()))
 def test_scanner_and_cleanup_are_linear(name):
     """Verifier round 2: 80 KB took 5 s. RC2: a fixed wall-clock bound flaked
@@ -235,6 +237,8 @@ def test_list_quote_indent_lines_terminate():
         assert done, f"did not terminate: {text!r}"
 
 
+@pytest.mark.serial
+@pytest.mark.slow
 def test_one_megabyte_of_inline_spans_does_not_fail():
     """RC1: the TS scanner threw RangeError at ~125k inline spans (push(...x)).
     Same input on the runtime: 1 MB, 250k spans, and the result is the whole text.

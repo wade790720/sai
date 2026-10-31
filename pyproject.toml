@@ -21,7 +21,7 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-dev = ["pytest>=8.0"]
+dev = ["pytest>=8.0", "pytest-xdist>=3.5"]
 
 [project.scripts]
 sai = "sai.interfaces.cli.main:cli"
@@ -33,3 +33,9 @@ include = ["sai*"]
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["."]
+markers = [
+  "real_provider: may call a real model provider; runs only with SAI_TEST_REAL_PROVIDERS=1",
+  "serial: timing- or contention-sensitive; schedule via xdist loadgroup",
+  "quick: developer per-ticket subset (TEST-SPEED-001); ≤ 5 minutes",
+  "slow: known multi-second cases; keep in the full suite",
+]

@@ -709,6 +709,9 @@
       "followups_2026_10_13": {
         "TEST-ISOLATION-003": "tests/knowledge/test_knowledge_scope.py export now writes to tmp_path with a byte-equality assertion on the working bundle; tests/sandbox.py protects <repo>/ui/src/generated; test_test_isolation_001 asserts the refusal. Full suite left ui/src/generated sha256 unchanged.",
         "worktree_import_routing": "tests/test_test_isolation_002.py _env() now puts this checkout on PYTHONPATH: its children run with cwd=tmp_path and otherwise imported the pip-installed (editable) checkout, so a git worktree silently tested other code (7 false failures)."
+      },
+      "followups_2026_10_31": {
+        "TEST-SPEED-001": "Branch test/test-speed-001. Full suite command is pytest -q -n 4 --dist loadgroup (not in pyproject addopts — bare pytest -q must work without xdist). Wall clock 4.00–4.22 min green with CHAT-NEW-THREAD-LEAK-001 f01 deselected (4176 passed / 1 skipped; three runs 253/240/245s). Developer subset: pytest -q -m quick ≤ 5 min (174s). Session 503 sink for SAI_LOCAL_BASE_URL only when not real_provider, after credential strip; fixed binds 8803–8806 → port 0; serial→xdist_group(tryfirst). Isolation rules unchanged; sai/ untouched. Result PARTIAL until LEAK ticket or Owner accepts deselect evidence. Report: docs/reports/test-speed-001-executor-report.md"
       }
     },
     "candidate-trace-pr-checks": {

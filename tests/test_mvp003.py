@@ -282,7 +282,8 @@ def test_http_knowledge_import_activate_search(tmp_path: Path):
         memory=MemoryStore(persist=True, persist_dir=tmp_path / "memory"),
         personal_context=PersonalContextStore(persist=True, persist_dir=tmp_path / "context"),
     )
-    httpd = ThreadingHTTPServer(("127.0.0.1", 8806), srv.SaiRuntimeHandler)
+    httpd = ThreadingHTTPServer(("127.0.0.1", 0), srv.SaiRuntimeHandler)
+    base = f"http://127.0.0.1:{httpd.server_address[1]}"
     Thread(target=httpd.serve_forever, daemon=True).start()
     time.sleep(0.15)
     # unique per test run — server.py's import handler uses the real shared staging
@@ -298,7 +299,7 @@ def test_http_knowledge_import_activate_search(tmp_path: Path):
         import urllib.error
 
         import_req = urllib.request.Request(
-            "http://127.0.0.1:8806/v1/knowledge/import",
+            f"{base}/v1/knowledge/import",
             data=json.dumps({"source_path": str(FIXTURE_TXT), "run_id": run_id}).encode(),
             headers={"Content-Type": "application/json"},
             method="POST",
@@ -321,12 +322,12 @@ def test_http_knowledge_import_activate_search(tmp_path: Path):
         )
         assert imported.status.value == "STAGED"
 
-        with urllib.request.urlopen("http://127.0.0.1:8806/v1/knowledge") as r:
+        with urllib.request.urlopen(f"{base}/v1/knowledge") as r:
             before_activate = json.loads(r.read().decode())
         assert before_activate["count"] == 0  # staged only, not yet active
 
         activate_req = urllib.request.Request(
-            f"http://127.0.0.1:8806/v1/knowledge/{run_id}/activate",
+            f"{base}/v1/knowledge/{run_id}/activate",
             data=b"{}",
             headers={"Content-Type": "application/json"},
             method="POST",
@@ -336,13 +337,13 @@ def test_http_knowledge_import_activate_search(tmp_path: Path):
         assert activated["ok"] is True
         assert activated["sources"]
 
-        with urllib.request.urlopen("http://127.0.0.1:8806/v1/knowledge") as r:
+        with urllib.request.urlopen(f"{base}/v1/knowledge") as r:
             after_activate = json.loads(r.read().decode())
         assert after_activate["count"] == 1
 
         text = FIXTURE_TXT.read_text(encoding="utf-8")
         word = text.split()[5]
-        with urllib.request.urlopen(f"http://127.0.0.1:8806/v1/knowledge/search?q={word}") as r:
+        with urllib.request.urlopen(f"{base}/v1/knowledge/search?q={word}") as r:
             searched = json.loads(r.read().decode())
         assert searched["count"] >= 1
     finally:

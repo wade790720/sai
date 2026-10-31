@@ -244,12 +244,13 @@ def test_http_runs_endpoint_compact(tmp_path: Path):
         persist_events=True,
         memory=MemoryStore(persist=True, persist_dir=tmp_path / "memory"),
     )
-    httpd = ThreadingHTTPServer(("127.0.0.1", 8804), srv.SaiRuntimeHandler)
+    httpd = ThreadingHTTPServer(("127.0.0.1", 0), srv.SaiRuntimeHandler)
+    base = f"http://127.0.0.1:{httpd.server_address[1]}"
     Thread(target=httpd.serve_forever, daemon=True).start()
     time.sleep(0.15)
     try:
         req = urllib.request.Request(
-            "http://127.0.0.1:8804/v1/chat",
+            f"{base}/v1/chat",
             data=json.dumps({"input": "hello"}).encode(),
             headers={"Content-Type": "application/json"},
             method="POST",
@@ -257,7 +258,7 @@ def test_http_runs_endpoint_compact(tmp_path: Path):
         with urllib.request.urlopen(req) as r:
             json.loads(r.read().decode())
 
-        with urllib.request.urlopen("http://127.0.0.1:8804/v1/runs?limit=5") as r:
+        with urllib.request.urlopen(f"{base}/v1/runs?limit=5") as r:
             data = json.loads(r.read().decode())
     finally:
         httpd.shutdown()
