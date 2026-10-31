@@ -1,0 +1,57 @@
+{
+  "task_id": "INTAKE-GROWTH-CONSENT-001",
+  "agent": "Cursor",
+  "model": "Composer",
+  "objective": "Import card: growth consent beside confirm; release carries grant_id when ticked; unchecked still shelves with grant_missing note",
+  "starting_state": "INTAKE-ONEFLOW auto-released after upload without grant, so drop-shelved sources never grew; LIB-ACTIVATE-GROWTH-GRANT consent existed only on Activate / library Grow",
+  "changes": [
+    "ui collection: inventory after upload; ActivateConsent actions=none beside 確認分流; confirm releases with optional grant_id then confirms Personal",
+    "runtimeApi.runtimeReleaseCollection accepts grantId",
+    "i18n growthConsent.batchNoGrowth (zh-TW/en)",
+    "tests/test_intake_growth_consent_001.py: release with/without grant (mock)",
+    "ui/e2e/m8-collection.spec.ts: tick consent before confirm",
+    "CURRENT_STATE knowledge-intake-pipeline note"
+  ],
+  "verification": [
+    {
+      "command": "pytest tests/test_intake_growth_consent_001.py -q",
+      "result": "PASS (2)"
+    },
+    {
+      "command": "pytest -q -m quick",
+      "result": "473 passed, 9 skipped"
+    },
+    {
+      "command": "pytest -q -n 4 --dist loadgroup",
+      "result": "4227 passed, 1 skipped, 3 failed (unrelated timing/isolation flaky: understand_round8, round7/isolation re-pass; round8 timing only)"
+    },
+    {
+      "command": "npx vitest run --dir src (ui)",
+      "result": "258 passed"
+    },
+    {
+      "command": "npx vite build (ui)",
+      "result": "PASS"
+    },
+    {
+      "command": "E2E_BASE_URL=http://127.0.0.1:5174 npx playwright test e2e/m8-collection.spec.ts (isolated --sandbox :8796)",
+      "result": "1 passed"
+    },
+    {
+      "command": "python scripts/validate_docs.py",
+      "result": "PASS"
+    }
+  ],
+  "result": "SUCCESS",
+  "successes": [
+    "Checked consent → release with grant_id → growth on consented provider only",
+    "Unchecked → shelf + grant_missing + zero model calls",
+    "m8 ticks consent beside confirm in isolated sandbox"
+  ],
+  "failures": [
+    "Full xdist run: 3 unrelated fails (isolation_002 + understand timing); re-run left only round8 timing (<2s budget)"
+  ],
+  "learned": "Growth consent must sit before release; inventory-only after upload preserves INTAKE-ONEFLOW shelf-on-confirm while carrying grant_id",
+  "next_action": "Owner/architect merge; update handbook 05-tester/intake.md from 測試指引",
+  "spec_impact": "none"
+}

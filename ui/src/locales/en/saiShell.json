@@ -484,6 +484,7 @@
     "goGrowOnly": "Grow Knowledge",
     "skipped": "Growth: not consented, skipped",
     "skippedHint": "To agree later: open the library under Knowledge, open this source's page and press Grow.",
+    "batchNoGrowth": "This batch did not grow; later you can press Grow on the library source page.",
     "growButton": "Grow",
     "grown": "Knowledge was grown from this source.",
     "notGrown": "No Knowledge was grown this time ({{reason}}).",

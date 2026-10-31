@@ -1,13 +1,15 @@
-import { useState } from 'react'
+import { useCallback, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Select } from '../../../components/Listbox'
-import { ActivateConsent } from './ActivateConsent'
+import { runtimeActivateGrowthGrant } from '../../../lib/runtimeApi'
+import { ActivateConsent, type ActivateConsentChoice } from './ActivateConsent'
 import { activationRunIds, changedRoutes, intakeProgress, pendingFolders, triageRows, type Route } from './model'
 import type { CollectionImport } from './useCollectionImport'
 
 /**
  * INTAKE-COLLECTION-001: the drop's inventory beside the orb (the answer card's place).
- * Knowledge is already on the shelf. Personal files wait here, with the reason.
+ * INTAKE-GROWTH-CONSENT-001: growth consent sits beside confirm; that click releases Knowledge
+ * (with grant_id when ticked) then confirms Personal. Personal files wait here, with the reason.
  * The four counts are staged, shelved, waiting and unreadable.
  */
 export function CollectionCard({ imp }: { imp: CollectionImport }) {
@@ -15,6 +17,9 @@ export function CollectionCard({ imp }: { imp: CollectionImport }) {
   const [picks, setPicks] = useState<Record<string, Route>>({})
   // LIB-ACTIVATE-GROWTH-GRANT-001: an Activate press opens the growth consent first; `folder` undefined means all.
   const [asking, setAsking] = useState<{ folder?: string } | null>(null)
+  const [consent, setConsent] = useState<ActivateConsentChoice>({ agree: false, offer: null, maxTokens: 0 })
+  const [confirmBusy, setConfirmBusy] = useState(false)
+  const onChoice = useCallback((next: ActivateConsentChoice) => setConsent(next), [])
   const c = imp.collection
   const s = c?.summary
   const busy = imp.phase !== 'ready' && imp.phase !== 'failed'
@@ -28,7 +33,27 @@ export function CollectionCard({ imp }: { imp: CollectionImport }) {
   const pending = c ? pendingFolders(c) : []
   const progress = c ? intakeProgress(c) : null
   const dirty = c ? Object.keys(changedRoutes(c, picks)).length > 0 : false
-  const needsDecision = (progress?.waiting ?? 0) > 0 || dirty
+  const growthRuns = c && !confirmed ? activationRunIds(c) : []
+  // Knowledge shelves on confirm (with optional growth), so always offer it while inventoried.
+  const showConfirm = !confirmed && (Boolean(progress && (progress.waiting > 0 || progress.staged > 0)) || dirty || growthRuns.length > 0)
+
+  const onConfirmSplit = async () => {
+    if (!c || confirmBusy) return
+    setConfirmBusy(true)
+    try {
+      let grantId: string | undefined
+      if (consent.agree && consent.offer) {
+        try {
+          grantId = (await runtimeActivateGrowthGrant(consent.offer, { max_tokens: consent.maxTokens || undefined })).id
+        } catch {
+          grantId = undefined // still shelf; card will say growth was skipped
+        }
+      }
+      imp.confirm(changedRoutes(c, picks), grantId)
+    } finally {
+      setConfirmBusy(false)
+    }
+  }
 
   return (
     <aside className="sn-answer sn-collection" aria-label={t('collection.label')} data-testid="collection-card">
@@ -108,9 +133,12 @@ export function CollectionCard({ imp }: { imp: CollectionImport }) {
                       onChange={(v) => setPicks((p) => ({ ...p, [i.path]: v as Route }))} className="col-route" />
                   </div>
                 ))}
-                {needsDecision && (
-                  <button type="button" className="col-btn is-primary" data-testid="col-confirm" disabled={busy}
-                    onClick={() => imp.confirm(changedRoutes(c, picks))}>{t('collection.confirm')}</button>
+                {growthRuns.length > 0 && (
+                  <ActivateConsent runIds={growthRuns} busy={busy || confirmBusy} actions="none" onChoice={onChoice} />
+                )}
+                {showConfirm && (
+                  <button type="button" className="col-btn is-primary" data-testid="col-confirm" disabled={busy || confirmBusy}
+                    onClick={() => void onConfirmSplit()}>{t('collection.confirm')}</button>
                 )}
               </section>
             )}
@@ -129,7 +157,7 @@ export function CollectionCard({ imp }: { imp: CollectionImport }) {
             )}
             {imp.phase === 'ready' && imp.growthSkipped && !asking && !imp.error && (
               <p className="col-note" data-testid="col-growth-skipped">
-                <b>{t('growthConsent.skipped')}</b> {t('growthConsent.skippedHint')}
+                <b>{t('growthConsent.skipped')}</b> {t('growthConsent.batchNoGrowth')}
               </p>
             )}
             {(imp.phase === 'confirming' || imp.phase === 'activating') && <p className="col-note">{t(`collection.${imp.phase}`)}</p>}
