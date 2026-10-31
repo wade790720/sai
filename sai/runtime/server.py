@@ -910,12 +910,26 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
             return
         qs = parse_qs(urlparse(self.path).query)
         if method == "GET" and path == "/v1/library/sources":
-            items = library.list_sources(
-                domain=(qs.get("domain") or [""])[0],
-                topic=(qs.get("topic") or [""])[0],
-                q=(qs.get("q") or [""])[0],
-            )
-            self._json(200, {"ok": True, "count": len(items), "sources": items})
+            # LIB-IDEAL-005: Library own search (cross-lang via QueryRewriter); not Runtime retrieval.
+            from sai.knowledge.library_search import search_sources
+
+            domain = (qs.get("domain") or [""])[0]
+            topic = (qs.get("topic") or [""])[0]
+            q = (qs.get("q") or [""])[0]
+            rewriter = getattr(getattr(core, "assembler", None), "query_rewriter", None)
+            found = search_sources(library, domain=domain, topic=topic, q=q, rewriter=rewriter)
+            items = found.sources
+            want_active = (qs.get("active") or [""])[0].strip().lower()
+            if want_active in ("1", "true", "yes", "active"):
+                items = [row for row in items if row.get("active")]
+            elif want_active in ("0", "false", "shelf", "inactive"):
+                items = [row for row in items if not row.get("active")]
+            self._json(200, {
+                "ok": True,
+                "count": len(items),
+                "sources": items,
+                "search": found.as_meta(),
+            })
             return
         prefix = "/v1/library/sources/"
         if not path.startswith(prefix):

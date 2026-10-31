@@ -378,14 +378,28 @@ export async function runtimeLibrary(): Promise<LibraryTree> {
   return { domains: body.domains }
 }
 
-export async function runtimeLibrarySources(query: { domain?: string; topic?: string; q?: string } = {}): Promise<LibrarySource[]> {
+/** LIB-IDEAL-005: how Library search resolved the query (direct / token / rewrite). */
+export interface LibrarySearchMeta {
+  q: string
+  terms: string[]
+  fallback: string
+  rewritten: boolean
+}
+
+export async function runtimeLibrarySources(
+  query: { domain?: string; topic?: string; q?: string; active?: boolean | 'shelf' } = {},
+): Promise<{ sources: LibrarySource[]; search: LibrarySearchMeta | null }> {
   const params = new URLSearchParams()
   if (query.domain) params.set('domain', query.domain)
   if (query.topic) params.set('topic', query.topic)
   if (query.q) params.set('q', query.q)
+  if (query.active === true) params.set('active', '1')
+  if (query.active === false || query.active === 'shelf') params.set('active', 'shelf')
   const qs = params.toString()
-  const body = await fetchJson<{ sources: LibrarySource[] }>(`/v1/library/sources${qs ? `?${qs}` : ''}`)
-  return body.sources
+  const body = await fetchJson<{ sources: LibrarySource[]; search?: LibrarySearchMeta }>(
+    `/v1/library/sources${qs ? `?${qs}` : ''}`,
+  )
+  return { sources: body.sources, search: body.search ?? null }
 }
 
 export async function runtimeLibrarySource(id: string): Promise<LibraryPage> {

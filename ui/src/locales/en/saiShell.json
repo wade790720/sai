@@ -257,6 +257,7 @@
     "paneLibrary": "Library",
     "tree": "Catalog",
     "search": "Search titles and text",
+    "searchExpanded": "Search expanded with synonyms or cross-language terms.",
     "empty": "Nothing on the shelves yet.",
     "noMatch": "Nothing matches.",
     "failed": "The library could not be loaded.",
