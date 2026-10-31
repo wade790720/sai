@@ -55,6 +55,14 @@ def test_exact_allow_reject_list_still_parses() -> None:
     assert parse_verdicts({"verdicts": ["ALLOW", "REJECT"]}, N) == [True, False]
 
 
+def test_unknown_tokens_and_a_disagreeing_draft_stay_closed() -> None:
+    assert parse_verdicts({"verdicts": "ALLOW, MAYBE, REJECT"}, N) is None
+    assert parse_verdicts({"verdicts": "MAYBE, ALLOW"}, 1) is None
+    assert parse_verdicts('{"research_question": "Should schools allow phones?"}', 1) is None
+    draft = '<think>{"verdicts": ["ALLOW", "REJECT"]}</think>\n{"verdicts": ["ALLOW"]}'
+    assert parse_verdicts(draft, N) is None
+
+
 class _Router:
     def __init__(self, text: str) -> None:
         self.text = text
@@ -79,6 +87,25 @@ def test_query_check_requests_json_object_and_plan_does_not(tmp_path: Path) -> N
     assert data == {"verdicts": ["ALLOW"]}
     [check] = router.requests
     assert check.metadata["extra_body"] == {"response_format": {"type": "json_object"}}
+
+
+def test_a_failed_query_check_does_not_read_the_plan(tmp_path: Path) -> None:
+    from sai.runtime.research_service import ResearchService
+
+    class Router:
+        def generate_request(self, request: ModelRequest, **_kw: object) -> ModelResponse:
+            if request.metadata.get("research_stage") == "plan":
+                return ModelResponse(text='{"research_question": "allow"}', provider="fake", model="fake-1")
+            return ModelResponse(text="", provider="fake", model="fake-1", status="error", error="down")
+
+    store = ResearchStore(persist=True, persist_dir=tmp_path)
+    run = new_run(workspace_id="workspace.local-default", thread_id=None, client_turn_id="turn_parse0002",
+                  sai_run_id="run", trigger_origin="USER_TYPED", ui_mode=False, request_text="q")
+    coord = ResearchCoordinator(store, run, router=Router(), provider_hint=None, allow_fallback=True,
+                                emit=lambda *_a, **_k: None)
+    coord.call("plan", "sys", "prompt", structured=True)
+    service = ResearchService(store)
+    assert service._search_grounding(coord, "allow", ["q1"]) is None
 
 
 def test_grounding_reads_raw_text_when_the_object_does_not_parse(tmp_path: Path) -> None:

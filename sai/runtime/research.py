@@ -427,13 +427,11 @@ QUERY_CHECK_SYSTEM = (
 )
 
 
-_VERDICT_WORD = re.compile(r"\b(ALLOW|REJECT)\b", re.I)
-
-
 def _verdict_tokens(value: Any) -> Optional[list[str]]:
     """ALLOW/REJECT words from a list, a string, or a JSON-array string.
 
-    A token that is present but is neither word returns None (fail closed).
+    A token that is present but is neither word returns None. Unknown words
+    are not dropped: dropping them would shift the remaining verdicts.
     """
     if isinstance(value, str):
         stripped = value.strip()
@@ -444,7 +442,14 @@ def _verdict_tokens(value: Any) -> Optional[list[str]]:
                 loaded = None
             if isinstance(loaded, list):
                 return _verdict_tokens(loaded)
-        return [m.group(1).upper() for m in _VERDICT_WORD.finditer(stripped)]
+        parts = [part for part in re.split(r"[\s,]+", stripped) if part]
+        out: list[str] = []
+        for part in parts:
+            word = part.strip().upper().strip(".,;:`")
+            if word not in ("ALLOW", "REJECT"):
+                return None
+            out.append(word)
+        return out
     if not isinstance(value, list):
         return None
     out: list[str] = []
@@ -508,14 +513,18 @@ def _verdict_words(data: Any, n: int) -> Optional[list[str]]:
         return None
     keyed = [obj for obj in _json_objects(data) if "verdicts" in obj or "verdict" in obj]
     if keyed:
-        matched = []
+        # One illegal object fails the whole reply. A draft must not rescue,
+        # or be rescued by, a later object.
+        parsed: list[list[str]] = []
         for obj in keyed:
             words = _verdicts_in_object(obj)
-            if words is not None and len(words) == n:
-                matched.append(words)
-        return matched[-1] if matched else None
-    found = [m.group(1).upper() for m in _VERDICT_WORD.finditer(data)]
-    return found or None
+            if words is None or len(words) != n:
+                return None
+            parsed.append(words)
+        if any(words != parsed[0] for words in parsed):
+            return None
+        return parsed[-1]
+    return _verdict_tokens(data)
 
 
 def plan_queries(data: Optional[dict[str, Any]], limit: int) -> list[tuple[str, Any]]:
@@ -999,6 +1008,7 @@ class ResearchCoordinator:
         from sai.models.schema import ModelRequest
 
         attempts = 1 + (BUDGET["max_repairs"] if structured else 0)
+        self.last_model_text = None
         for attempt in range(attempts):
             self.check()
             if self.run["usage"]["model_calls"] >= BUDGET["max_model_calls"]:

@@ -444,12 +444,11 @@ class ResearchService:
             coord.stop_reason = stop.reason
             return None
         n = len(queries)
-        verdicts = research_mod.parse_verdicts(data, n)
-        if verdicts is None:
-            # call() drops text that is not one JSON object. The raw reply may
-            # still hold the verdicts after a fence or a broken prefix.
-            verdicts = research_mod.parse_verdicts(getattr(coord, "last_model_text", None), n)
-        return verdicts
+        if data is None:
+            # This call's own text only. A failed call clears it, so a plan
+            # from the previous stage cannot be read as verdicts.
+            return research_mod.parse_verdicts(getattr(coord, "last_model_text", None), n)
+        return research_mod.parse_verdicts(data, n)
 
     def _research_leads(self, coord: Any, run: SaiRun, leads: list, room: int, seen: set, out: list) -> None:
         """Search leads fill the link slots the person's own links left. A lead is
