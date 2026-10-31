@@ -1,7 +1,8 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Select } from '../../../components/Listbox'
-import { changedRoutes, intakeProgress, pendingFolders, triageRows, type Route } from './model'
+import { ActivateConsent } from './ActivateConsent'
+import { activationRunIds, changedRoutes, intakeProgress, pendingFolders, triageRows, type Route } from './model'
 import type { CollectionImport } from './useCollectionImport'
 
 /**
@@ -12,6 +13,8 @@ import type { CollectionImport } from './useCollectionImport'
 export function CollectionCard({ imp }: { imp: CollectionImport }) {
   const { t } = useTranslation('saiShell')
   const [picks, setPicks] = useState<Record<string, Route>>({})
+  // LIB-ACTIVATE-GROWTH-GRANT-001: an Activate press opens the growth consent first; `folder` undefined means all.
+  const [asking, setAsking] = useState<{ folder?: string } | null>(null)
   const c = imp.collection
   const s = c?.summary
   const busy = imp.phase !== 'ready' && imp.phase !== 'failed'
@@ -87,7 +90,7 @@ export function CollectionCard({ imp }: { imp: CollectionImport }) {
                     {confirmed && f.knowledge > 0 && (
                       f.activated >= f.knowledge
                         ? <em>{t('collection.activated')}</em>
-                        : <button type="button" className="col-btn" disabled={busy} onClick={() => imp.activate(f.name)}>{t('collection.activateFolder')}</button>
+                        : <button type="button" className="col-btn" disabled={busy} onClick={() => setAsking({ folder: f.name })}>{t('collection.activateFolder')}</button>
                     )}
                   </div>
                   {f.topics.length > 0 && <div className="col-topics">{f.topics.slice(0, 5).map((tp) => <i key={tp}>{tp}</i>)}</div>}
@@ -115,9 +118,14 @@ export function CollectionCard({ imp }: { imp: CollectionImport }) {
               <section className="col-done">
                 {s.personal.length > 0 && <p className="col-note">{t('collection.personalSent', { count: s.personal.length })}</p>}
                 {pending.length > 0
-                  ? <button type="button" className="col-btn is-primary" data-testid="col-activate-all" disabled={busy} onClick={() => imp.activate()}>{t('collection.activateAll')}</button>
+                  ? <button type="button" className="col-btn is-primary" data-testid="col-activate-all" disabled={busy} onClick={() => setAsking({})}>{t('collection.activateAll')}</button>
                   : <p className="col-note" data-testid="col-all-active">{t('collection.allActive', { count: s.activated })}</p>}
               </section>
+            )}
+            {asking && (
+              <ActivateConsent runIds={activationRunIds(c, asking.folder)} busy={busy}
+                onConfirm={(grantId) => { imp.activate(asking.folder, grantId); setAsking(null) }}
+                onCancel={() => setAsking(null)} />
             )}
             {(imp.phase === 'confirming' || imp.phase === 'activating') && <p className="col-note">{t(`collection.${imp.phase}`)}</p>}
             {imp.phase === 'ready' && imp.error && <p className="col-error">{t('collection.failed', { code: imp.error })}</p>}

@@ -308,8 +308,41 @@ export async function runtimeReleaseCollection(id: string): Promise<{ collection
 }
 export const runtimeConfirmCollection = (id: string, routes: Record<string, Route>) => collectionPost(id, 'confirm', { routes })
 /** Activation is the Owner's step (LIVING-003): all Knowledge files, or one folder. */
-export async function runtimeActivateCollection(id: string, folder?: string): Promise<{ collection: Collection; activated: string[] }> {
-  return fetchJson(`/v1/collections/${encodeURIComponent(id)}/activate`, { method: 'POST', body: JSON.stringify(folder === undefined ? {} : { folder }) })
+export async function runtimeActivateCollection(id: string, folder?: string, grantId?: string): Promise<{ collection: Collection; activated: string[] }> {
+  const body = { ...(folder === undefined ? {} : { folder }), ...(grantId ? { grant_id: grantId } : {}) }
+  return fetchJson(`/v1/collections/${encodeURIComponent(id)}/activate`, { method: 'POST', body: JSON.stringify(body) })
+}
+
+/**
+ * LIB-ACTIVATE-GROWTH-GRANT-001 (ADR-087): what growing from these staged runs would send, and to which
+ * provider. Sends nothing. Without a grant made from this preview, activation grows no Knowledge.
+ */
+export interface ActivateGrowthPreview {
+  ok: boolean
+  error?: string | null
+  purpose: string
+  provider: string | null
+  model?: string | null
+  /** ADR-087: the grant covers this provider, any model in this chain. */
+  chain: string[]
+  /** Staging run ids with the content hash the grant covers. */
+  sources: { id: string; content_hash: string }[]
+  run_ids: string[]
+  count: number
+  /** One growth request per source. */
+  max_calls: number
+  scope: string
+}
+
+export async function runtimeActivateGrowthPreview(runIds: string[]): Promise<ActivateGrowthPreview> {
+  return fetchJson<ActivateGrowthPreview>('/v1/library/activate-growth/preview', { method: 'POST', body: JSON.stringify({ run_ids: runIds }) })
+}
+
+/** An Owner grant for growing from exactly these sources, from the preview the Owner saw. */
+export async function runtimeActivateGrowthGrant(preview: ActivateGrowthPreview): Promise<{ id: string }> {
+  const consent = { purpose: preview.purpose, provider: preview.provider, chain: preview.chain, scope: preview.scope, sources: preview.sources }
+  const body = await fetchJson<{ grant: { id: string } }>('/v1/library/grants', { method: 'POST', body: JSON.stringify({ consent, ttl_hours: 24 }) })
+  return body.grant
 }
 
 /** KNOWLEDGE-LIBRARY-002: this Workspace's shelves. Domain, then topic, then the source. */
@@ -1750,8 +1783,8 @@ export async function runtimeDriveDisconnect(): Promise<{ revoked: boolean }> {
 }
 
 /** The person's Activate: a staged run becomes Workspace Knowledge (existing MVP-003 route). */
-export async function runtimeActivateStaged(runId: string): Promise<void> {
-  await fetchJson(`/v1/knowledge/${encodeURIComponent(runId)}/activate`, { method: 'POST', body: '{}' })
+export async function runtimeActivateStaged(runId: string, grantId?: string): Promise<void> {
+  await fetchJson(`/v1/knowledge/${encodeURIComponent(runId)}/activate`, { method: 'POST', body: JSON.stringify(grantId ? { grant_id: grantId } : {}) })
 }
 
 // --- Daily Sync (SAI-V4-PRODUCTION-M4, ADR-065) -----------------------------

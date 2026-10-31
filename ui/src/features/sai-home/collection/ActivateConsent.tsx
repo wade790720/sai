@@ -1,0 +1,76 @@
+import { useEffect, useState } from 'react'
+import { useTranslation } from 'react-i18next'
+import { runtimeActivateGrowthGrant, runtimeActivateGrowthPreview, type ActivateGrowthPreview } from '../../../lib/runtimeApi'
+
+/**
+ * LIB-ACTIVATE-GROWTH-GRANT-001: the step before an Activate press.
+ *
+ * Growing Knowledge from an activated source is a model call, so it needs the Owner's grant:
+ * the purpose, the provider and its model chain, and how many sources and calls. Ticked: a grant
+ * is made from the preview shown here, then the activation runs with it. Not ticked: the sources
+ * are activated and Sai grows nothing from them. A preview that fails is the same as not ticked.
+ */
+export function ActivateConsent({ runIds, busy, onConfirm, onCancel }: {
+  runIds: string[]
+  busy: boolean
+  /** `grantId` is set only when the Owner agreed and the grant was made. */
+  onConfirm: (grantId?: string) => void
+  onCancel: () => void
+}) {
+  const { t } = useTranslation('saiShell')
+  const [preview, setPreview] = useState<ActivateGrowthPreview | 'unavailable' | null>(null)
+  const [agree, setAgree] = useState(false)
+  const [working, setWorking] = useState(false)
+  const [failed, setFailed] = useState(false)
+  const key = runIds.join('|')
+
+  useEffect(() => {
+    let live = true
+    setPreview(null); setAgree(false); setFailed(false)
+    runtimeActivateGrowthPreview(runIds).then((p) => { if (live) setPreview(p) }, () => { if (live) setPreview('unavailable') })
+    return () => { live = false }
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- runIds is compared by its content
+  }, [key])
+
+  const offer = preview && preview !== 'unavailable' && preview.ok && preview.provider && preview.count > 0 ? preview : null
+  const confirm = async () => {
+    if (!agree || !offer) { onConfirm(); return }
+    setWorking(true); setFailed(false)
+    try {
+      onConfirm((await runtimeActivateGrowthGrant(offer)).id)
+    } catch {
+      setFailed(true) // for example the sources changed: show it, and let the Owner activate without growth
+    } finally {
+      setWorking(false)
+    }
+  }
+
+  return (
+    <section className="sn-growth-consent" data-testid="activate-consent" aria-label={t('growthConsent.title')}>
+      <b>{t('growthConsent.title')}</b>
+      {preview === null && <p>{t('growthConsent.loading')}</p>}
+      {offer && (
+        <p data-testid="activate-consent-disclosure" data-provider={offer.provider} data-count={offer.count}>
+          {t('growthConsent.disclosure', {
+            count: offer.count,
+            calls: offer.max_calls,
+            provider: t('growthConsent.chain', { provider: offer.provider, chain: offer.chain.join(' → ') }),
+          })}
+        </p>
+      )}
+      {preview !== null && !offer && <p>{t('growthConsent.unavailable')}</p>}
+      <label>
+        <input type="checkbox" data-testid="activate-consent-agree" checked={agree} disabled={!offer || working}
+          onChange={(event) => { setAgree(event.target.checked); setFailed(false) }} />
+        {t('growthConsent.agree')}
+      </label>
+      {failed && <p role="alert">{t('growthConsent.failed')}</p>}
+      <span className="sn-growth-consent__actions">
+        <button type="button" data-testid="activate-consent-go" disabled={busy || working || preview === null} onClick={() => void confirm()}>
+          {agree && offer ? t('growthConsent.goGrow') : t('growthConsent.goPlain')}
+        </button>
+        <button type="button" disabled={working} onClick={onCancel}>{t('growthConsent.cancel')}</button>
+      </span>
+    </section>
+  )
+}

@@ -23,7 +23,8 @@ export type CollectionImport = {
   error: string | null
   start: (files: Picked[]) => void
   confirm: (routes: Record<string, Route>) => void
-  activate: (folder?: string) => void
+  /** `grantId`: an Owner grant for growing from these sources (LIB-ACTIVATE-GROWTH-GRANT-001). None: activate, grow nothing. */
+  activate: (folder?: string, grantId?: string) => void
   close: () => void
 }
 
@@ -85,8 +86,8 @@ export function useCollectionImport(): CollectionImport {
   const confirm = useCallback((routes: Record<string, Route>) => {
     if (collection) run('confirming', () => runtimeConfirmCollection(collection.id, routes))
   }, [collection, run])
-  const activate = useCallback((folder?: string) => {
-    if (collection) run('activating', async () => (await runtimeActivateCollection(collection.id, folder)).collection)
+  const activate = useCallback((folder?: string, grantId?: string) => {
+    if (collection) run('activating', async () => (await runtimeActivateCollection(collection.id, folder, grantId)).collection)
   }, [collection, run])
   const close = useCallback(() => {
     abort.current?.abort()

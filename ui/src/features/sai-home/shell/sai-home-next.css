@@ -310,3 +310,10 @@
 .sn-collection .col-btn:hover { color: #fff; border-color: rgba(255, 255, 255, 0.28); }
 .sn-collection .col-btn.is-primary { margin-top: 10px; background: #e6eaec; color: #05070a; border-color: transparent; }
 .sn-collection .col-btn:disabled { opacity: 0.45; cursor: default; }
+/* LIB-ACTIVATE-GROWTH-GRANT-001: the growth consent before an Activate press (collection card and Drive list). */
+.sn-growth-consent { flex-basis: 100%; display: flex; flex-direction: column; gap: 8px; margin-top: 8px; padding: 10px 12px; border: 1px solid rgba(255, 255, 255, 0.12); border-radius: 10px; font-size: 12px; line-height: 1.5; }
+.sn-growth-consent p { margin: 0; opacity: 0.8; }
+.sn-growth-consent label { display: flex; align-items: center; gap: 8px; cursor: pointer; }
+.sn-growth-consent__actions { display: flex; gap: 8px; }
+.sn-growth-consent button { cursor: pointer; font: inherit; color: inherit; background: none; padding: 5px 12px; border-radius: 8px; border: 1px solid rgba(255, 255, 255, 0.2); }
+.sn-growth-consent button:disabled { opacity: 0.45; cursor: default; }
