@@ -36,7 +36,7 @@ Agent: Cursor (engineer)
 |-------|--------|--------|
 | `pytest tests/test_job_retry_timeout_001.py` + bind/grant related | 66 passed | executor |
 | `pytest tests/test_world_001e2.py` | 19 passed | executor |
-| `pytest -q -m quick` | (developer run; see LOG) | executor |
+| `pytest -q -m quick` | 483 passed, 1 skipped, 2 failed (`test_test_isolation_002` env/net-use — unrelated to this diff) | executor |
 | `python scripts/validate_docs.py` | PASS | executor |
 | `npx vitest run --dir src` (ui) | 258 passed (45 files) | executor |
 | `npx vite build` (ui) | PASS | executor |
