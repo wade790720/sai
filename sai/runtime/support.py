@@ -13,6 +13,9 @@ local check objected"; it says nothing about the world.
   (ADR-087). Its answer may hold only claim ids and labels; nothing else from it is read or stored.
 - The final label is the lowest of the model label and every local result: CONTRADICTED < NEUTRAL < ENTAILED.
   `set_by` names the check (or "model") that set it.
+- Contrast exception (LIB-IDEAL-004-CONTRAST-001): when the quote has an "X, not Y" contrast and the claim is
+  about X (every claim clause pairs as kind K), a model CONTRADICTED with no firm local failure is treated as
+  uncertain NEUTRAL (`set_by` = contrast). Local checks still never raise a label to ENTAILED.
 """
 
 from __future__ import annotations
@@ -26,7 +29,7 @@ from sai.runtime import understand_numbers as numbers
 ENTAILED, CONTRADICTED, NEUTRAL, UNCHECKED = "ENTAILED", "CONTRADICTED", "NEUTRAL", "UNCHECKED"
 LABELS = (ENTAILED, CONTRADICTED, NEUTRAL, UNCHECKED)
 #: Bump when a check changes; a saved result with another version gets its local checks run again on read.
-SUPPORT_VERSION = "support/3"
+SUPPORT_VERSION = "support/4"
 BASIS = "local_checks_then_consented_model"
 _RANK = {CONTRADICTED: 0, NEUTRAL: 1, ENTAILED: 2}
 CHECKS = ("negation", "direction", "unit", "condition", "hedge", "numbers")
@@ -409,12 +412,21 @@ def local_checks(claim: str, quote: str, context: Optional[str] = None) -> list[
         got = _numbers(_strip_bound(y_claim), " , ".join(q_contrast + [q_text]))  # Y's numbers, or the frame's
         found.append((NEUTRAL, got[1]) if got else None)
     put("numbers", found)
+    # Marker only: the quote has "X, not Y" and every claim clause is about X. Used by combine when a model
+    # answers CONTRADICTED with no firm local failure (P66/P67). Never itself a fail, never ENTAILED.
+    if q_contrast and about_k and all(q["kind"] == "K" for _c, _p, q in pairs):
+        out.append({"check": "contrast", "result": "pass", "quote_contrast_x": True,
+                    "detail": "quote has an X, not Y contrast; the claim is about X"})
     return out
 
 
 def combine(checks: list[dict[str, Any]], model_label: Optional[str] = None) -> tuple[str, Optional[str]]:
     """(support_label, set_by). A firm local result and the model label can only lower each other; an uncertain
-    result counts only while no model label exists. ENTAILED comes only from a model that said ENTAILED."""
+    result counts only while no model label exists. ENTAILED comes only from a model that said ENTAILED.
+
+    When the quote has an X, not Y contrast, the claim is about X (`quote_contrast_x`), and there is no firm
+    local failure, a model CONTRADICTED is demoted to NEUTRAL with set_by contrast — the model may have read
+    the denied Y as a contradiction of the affirmed X. This never creates ENTAILED."""
     label, by = (model_label, "model") if model_label in _RANK else (None, None)
     for check in checks:
         got = check.get("label")
@@ -422,6 +434,9 @@ def combine(checks: list[dict[str, Any]], model_label: Optional[str] = None) -> 
             continue
         if check.get("result") == "fail" and got in (CONTRADICTED, NEUTRAL) and (label is None or _RANK[got] < _RANK[label]):
             label, by = got, check["check"]
+    if (label == CONTRADICTED and by == "model" and not firm(checks)
+            and any(c.get("quote_contrast_x") for c in checks)):
+        label, by = NEUTRAL, "contrast"
     if label is None:
         return UNCHECKED, None
     if label == ENTAILED and not (by == "model" and model_label == ENTAILED):
