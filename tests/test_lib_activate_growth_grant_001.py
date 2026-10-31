@@ -440,3 +440,23 @@ def test_http_grant_over_the_token_cap_skips_growth_and_still_activates(server) 
 
 def _first_grant(core: Any) -> str:
     return next(iter(core.library_jobs._latest(core.library_jobs.grants_file)))
+
+
+def test_http_later_consent_reactivates_an_active_source_and_grows_once(server) -> None:
+    """Owner follow-up: a source activated without consent grows later from the library source page."""
+    core, base, router = server
+    _cid, runs = stage(base, {"A/a.html": "甲", "B/b.html": "乙"})
+
+    status, body = post(base, f"/v1/knowledge/{runs['A']}/activate", {})  # no consent: activates, grows nothing
+    assert status == 200 and body["growth"]["no_change_reason"] == "grant_missing"
+    assert router.providers["qwen"].calls == []
+
+    grant = preview_and_grant(base, [runs["A"]])
+    status, body = post(base, f"/v1/knowledge/{runs['A']}/activate", {"grant_id": grant["id"]})  # later consent
+    assert status == 200 and body["growth"]["ran"] is True
+    assert router.providers["qwen"].calls == ["qwen-a"]
+
+    status, body = post(base, f"/v1/knowledge/{runs['A']}/activate", {"grant_id": grant["id"]})  # again: no second call
+    assert status == 200 and body["growth"]["already_grown"] is True
+    assert router.providers["qwen"].calls == ["qwen-a"]
+    _others_untouched(router)

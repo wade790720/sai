@@ -20,6 +20,8 @@ export type CollectionImport = {
   failedUploads: { path: string; code: string }[]
   activateFailures: { path: string; error: string }[]
   collection: Collection | null
+  /** True after an Activate that ran without a grant: growth was skipped, and the screen says so. */
+  growthSkipped: boolean
   error: string | null
   start: (files: Picked[]) => void
   confirm: (routes: Record<string, Route>) => void
@@ -36,6 +38,7 @@ export function useCollectionImport(): CollectionImport {
   const [failedUploads, setFailed] = useState<{ path: string; code: string }[]>([])
   const [activateFailures, setActivateFailures] = useState<{ path: string; error: string }[]>([])
   const [collection, setCollection] = useState<Collection | null>(null)
+  const [growthSkipped, setGrowthSkipped] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const abort = useRef<AbortController | null>(null)
 
@@ -44,7 +47,7 @@ export function useCollectionImport(): CollectionImport {
     abort.current?.abort()
     const ctl = new AbortController()
     abort.current = ctl
-    setPhase('uploading'); setDone(0); setTotal(files.length); setFailed([]); setActivateFailures([]); setCollection(null); setError(null)
+    setPhase('uploading'); setDone(0); setTotal(files.length); setFailed([]); setActivateFailures([]); setCollection(null); setError(null); setGrowthSkipped(false)
     const name = files[0].path.includes('/') ? files[0].path.split('/')[0] : ''
     void (async () => {
       try {
@@ -87,14 +90,16 @@ export function useCollectionImport(): CollectionImport {
     if (collection) run('confirming', () => runtimeConfirmCollection(collection.id, routes))
   }, [collection, run])
   const activate = useCallback((folder?: string, grantId?: string) => {
-    if (collection) run('activating', async () => (await runtimeActivateCollection(collection.id, folder, grantId)).collection)
+    if (!collection) return
+    setGrowthSkipped(!grantId)
+    run('activating', async () => (await runtimeActivateCollection(collection.id, folder, grantId)).collection)
   }, [collection, run])
   const close = useCallback(() => {
     abort.current?.abort()
-    setPhase('idle'); setCollection(null); setError(null); setFailed([]); setActivateFailures([])
+    setPhase('idle'); setCollection(null); setError(null); setFailed([]); setActivateFailures([]); setGrowthSkipped(false)
   }, [])
 
-  return { phase, done, total, failedUploads, activateFailures, collection, error, start, confirm, activate, close }
+  return { phase, done, total, failedUploads, activateFailures, collection, growthSkipped, error, start, confirm, activate, close }
 }
 
 /** Every file of a drop, folders walked (DataTransfer entries), each with its path inside the drop. */

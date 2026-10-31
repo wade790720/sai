@@ -331,6 +331,11 @@ export interface ActivateGrowthPreview {
   count: number
   /** One growth request per source. */
   max_calls: number
+  /** Token cap for the whole grant (the same default as a reorg grant). Older runtimes omit it. */
+  max_tokens?: number
+  /** Money cap and the Owner's price, when a preview carries them (the grant passes them on). */
+  max_cost_usd?: number | null
+  price_per_mtok_usd?: number | null
   scope: string
 }
 
@@ -339,9 +344,19 @@ export async function runtimeActivateGrowthPreview(runIds: string[]): Promise<Ac
 }
 
 /** An Owner grant for growing from exactly these sources, from the preview the Owner saw. */
+export const ACTIVATE_GROWTH_DEFAULT_MAX_TOKENS = 30_000
+
 export async function runtimeActivateGrowthGrant(preview: ActivateGrowthPreview): Promise<{ id: string }> {
   const consent = { purpose: preview.purpose, provider: preview.provider, chain: preview.chain, scope: preview.scope, sources: preview.sources }
-  const body = await fetchJson<{ grant: { id: string } }>('/v1/library/grants', { method: 'POST', body: JSON.stringify({ consent, ttl_hours: 24 }) })
+  // The same budget numbers the consent card showed: calls, token cap, 24 hours (and money, when the preview has it).
+  const budget = {
+    max_calls: preview.max_calls,
+    max_tokens: preview.max_tokens ?? ACTIVATE_GROWTH_DEFAULT_MAX_TOKENS,
+    ttl_hours: 24,
+    ...(preview.max_cost_usd != null && preview.price_per_mtok_usd != null
+      ? { max_cost_usd: preview.max_cost_usd, price_per_mtok_usd: preview.price_per_mtok_usd } : {}),
+  }
+  const body = await fetchJson<{ grant: { id: string } }>('/v1/library/grants', { method: 'POST', body: JSON.stringify({ consent, ...budget }) })
   return body.grant
 }
 
@@ -1783,8 +1798,14 @@ export async function runtimeDriveDisconnect(): Promise<{ revoked: boolean }> {
 }
 
 /** The person's Activate: a staged run becomes Workspace Knowledge (existing MVP-003 route). */
-export async function runtimeActivateStaged(runId: string, grantId?: string): Promise<void> {
-  await fetchJson(`/v1/knowledge/${encodeURIComponent(runId)}/activate`, { method: 'POST', body: JSON.stringify(grantId ? { grant_id: grantId } : {}) })
+export type ActivateStagedResult = { growth?: { ran?: boolean; already_grown?: boolean; no_change_reason?: string | null } }
+
+/**
+ * `grantId`: an Owner grant for growing from this run. Re-activating a run that is already active is
+ * the later-consent path: growth runs when the run has no growth event yet.
+ */
+export async function runtimeActivateStaged(runId: string, grantId?: string): Promise<ActivateStagedResult> {
+  return fetchJson<ActivateStagedResult>(`/v1/knowledge/${encodeURIComponent(runId)}/activate`, { method: 'POST', body: JSON.stringify(grantId ? { grant_id: grantId } : {}) })
 }
 
 // --- Daily Sync (SAI-V4-PRODUCTION-M4, ADR-065) -----------------------------

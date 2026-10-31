@@ -2,7 +2,9 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { TFunction } from 'i18next'
 import { Select } from '../../../../components/Listbox'
+import { ActivateConsent } from '../../collection/ActivateConsent'
 import {
+  runtimeActivateStaged,
   runtimeEssence,
   runtimeEssenceSaved,
   runtimeLibraryAcceptAll,
@@ -55,6 +57,8 @@ import {
 } from './model'
 import './library.css'
 
+const STAGED_PREFIX = 'source.ingest.'
+
 const kindLabel = (t: TFunction, kind: string | null) =>
   t(kind ? `library.kind.${kind}` : 'library.kind.FILE', { defaultValue: t('library.kind.FILE') })
 
@@ -105,6 +109,10 @@ export function LibraryView({ closeToken, onDrawer, onAsk }: {
   } | null>(null)
   const [essenceError, setEssenceError] = useState(false)
   const [originalFailed, setOriginalFailed] = useState(false)
+  // LIB-ACTIVATE-GROWTH-GRANT-001: the later-consent entry. A source activated without consent can be grown from here.
+  const [growAsking, setGrowAsking] = useState(false)
+  const [growBusy, setGrowBusy] = useState(false)
+  const [growNote, setGrowNote] = useState<{ kind: 'done' | 'none' | 'failed'; reason?: string } | null>(null)
   // LIBRARY-REORG-001: Sai's suggestions. Nothing moves until the Owner accepts.
   const [reorgOpen, setReorgOpen] = useState(false)
   const [consent, setConsent] = useState(false)
@@ -122,6 +130,8 @@ export function LibraryView({ closeToken, onDrawer, onAsk }: {
   useEffect(() => {
     viewTicket.current += 1
     setOriginalFailed(false)
+    setGrowAsking(false)
+    setGrowNote(null)
     setMoveError(false)
     setEditing(null)
     setRenameError(false)
@@ -187,6 +197,22 @@ export function LibraryView({ closeToken, onDrawer, onAsk }: {
   // is the new shelf's, not the previous source's.
   // Owner 2026-10-28: nothing from the previous shelf stays on screen. The organize panel
   // closes too (its latest job comes back when it opens), and the consent is asked again.
+  // A staged source's id is `source.ingest.<run_id>`; the run id names its staging run.
+  const growRunId = (id: string) => (id.startsWith(STAGED_PREFIX) && id.length > STAGED_PREFIX.length ? id.slice(STAGED_PREFIX.length) : null)
+  const grow = async (runId: string, grantId?: string) => {
+    setGrowAsking(false); setGrowBusy(true); setGrowNote(null)
+    try {
+      const result = await runtimeActivateStaged(runId, grantId)
+      const g = result.growth
+      if (g?.ran) setGrowNote({ kind: 'done' })
+      else setGrowNote({ kind: 'none', reason: g?.already_grown ? 'already_grown' : g?.no_change_reason ?? 'unknown' })
+      refresh()
+    } catch {
+      setGrowNote({ kind: 'failed' })
+    } finally {
+      setGrowBusy(false)
+    }
+  }
   const rename = async () => {
     if (!page || editing === null || !editing.trim()) return
     setRenameError(false)
@@ -913,6 +939,27 @@ export function LibraryView({ closeToken, onDrawer, onAsk }: {
                   </p>
                 )}
               </div>
+              {growRunId(page.id) && (
+                <div className="sn-lib-sec" data-testid="lib-grow-sec">
+                  <span>{t('growthConsent.growButton')}</span>
+                  {growAsking
+                    ? (
+                      <ActivateConsent runIds={[growRunId(page.id) as string]} busy={growBusy} growOnly
+                        onConfirm={(grantId) => { const run = growRunId(page.id); if (run && grantId) void grow(run, grantId); else setGrowAsking(false) }}
+                        onCancel={() => setGrowAsking(false)} />
+                    )
+                    : (
+                      <p>
+                        <button type="button" data-testid="lib-grow-source" disabled={growBusy} onClick={() => { setGrowNote(null); setGrowAsking(true) }}>
+                          {t('growthConsent.growButton')}
+                        </button>
+                      </p>
+                    )}
+                  {growNote?.kind === 'done' && <p className="sn-lib-note" data-testid="lib-grow-note">{t('growthConsent.grown')}</p>}
+                  {growNote?.kind === 'none' && <p className="sn-lib-note" data-testid="lib-grow-note">{t('growthConsent.notGrown', { reason: growNote.reason })}</p>}
+                  {growNote?.kind === 'failed' && <p className="sn-lib-err" data-testid="lib-grow-note">{t('growthConsent.growFailed')}</p>}
+                </div>
+              )}
               <div className="sn-lib-actions">
                 <button type="button" data-testid="lib-move" disabled={!choice || moving} onClick={() => void move()}>
                   {t('library.moveAction')}

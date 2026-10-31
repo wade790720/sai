@@ -127,6 +127,11 @@ export function CollectionCard({ imp }: { imp: CollectionImport }) {
                 onConfirm={(grantId) => { imp.activate(asking.folder, grantId); setAsking(null) }}
                 onCancel={() => setAsking(null)} />
             )}
+            {imp.phase === 'ready' && imp.growthSkipped && !asking && !imp.error && (
+              <p className="col-note" data-testid="col-growth-skipped">
+                <b>{t('growthConsent.skipped')}</b> {t('growthConsent.skippedHint')}
+              </p>
+            )}
             {(imp.phase === 'confirming' || imp.phase === 'activating') && <p className="col-note">{t(`collection.${imp.phase}`)}</p>}
             {imp.phase === 'ready' && imp.error && <p className="col-error">{t('collection.failed', { code: imp.error })}</p>}
           </>
