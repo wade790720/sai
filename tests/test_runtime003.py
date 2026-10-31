@@ -175,18 +175,19 @@ def test_http_events_endpoint_safe(tmp_path: Path):
         persist=False,
     )
     srv._CORE = SaiCore(prefer_mock=True, development_mode=True, events=pub, persist_events=False)
-    httpd = ThreadingHTTPServer(("127.0.0.1", 8803), srv.SaiRuntimeHandler)
+    httpd = ThreadingHTTPServer(("127.0.0.1", 0), srv.SaiRuntimeHandler)
+    base = f"http://127.0.0.1:{httpd.server_address[1]}"
     Thread(target=httpd.serve_forever, daemon=True).start()
     time.sleep(0.15)
     req = urllib.request.Request(
-        "http://127.0.0.1:8803/v1/chat",
+        f"{base}/v1/chat",
         data=json.dumps({"input": "Hello Sai"}).encode(),
         headers={"Content-Type": "application/json"},
         method="POST",
     )
     with urllib.request.urlopen(req) as r:
         chat = json.loads(r.read().decode())
-    with urllib.request.urlopen("http://127.0.0.1:8803/v1/events") as r:
+    with urllib.request.urlopen(f"{base}/v1/events") as r:
         data = json.loads(r.read().decode())
     httpd.shutdown()
     blob = json.dumps(data)

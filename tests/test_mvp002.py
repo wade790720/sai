@@ -263,13 +263,14 @@ def test_http_context_crud(tmp_path: Path):
         personal_context=PersonalContextStore(persist=True, persist_dir=tmp_path),
         memory=MemoryStore(persist=True, persist_dir=tmp_path / "memory"),
     )
-    httpd = ThreadingHTTPServer(("127.0.0.1", 8805), srv.SaiRuntimeHandler)
+    httpd = ThreadingHTTPServer(("127.0.0.1", 0), srv.SaiRuntimeHandler)
+    base = f"http://127.0.0.1:{httpd.server_address[1]}"
     Thread(target=httpd.serve_forever, daemon=True).start()
     time.sleep(0.15)
     try:
         # CREATE
         req = urllib.request.Request(
-            "http://127.0.0.1:8805/v1/context",
+            f"{base}/v1/context",
             data=json.dumps({"category": "GOAL", "title": "g", "content": "Ship MVP-002."}).encode(),
             headers={"Content-Type": "application/json"},
             method="POST",
@@ -279,13 +280,13 @@ def test_http_context_crud(tmp_path: Path):
         item_id = created["item"]["id"]
 
         # LIST
-        with urllib.request.urlopen("http://127.0.0.1:8805/v1/context") as r:
+        with urllib.request.urlopen(f"{base}/v1/context") as r:
             listed = json.loads(r.read().decode())
         assert any(i["id"] == item_id for i in listed["items"])
 
         # PATCH (supersede)
         patch_req = urllib.request.Request(
-            f"http://127.0.0.1:8805/v1/context/{item_id}",
+            f"{base}/v1/context/{item_id}",
             data=json.dumps({"content": "Ship MVP-002 and MVP-003."}).encode(),
             headers={"Content-Type": "application/json"},
             method="PATCH",
@@ -298,13 +299,13 @@ def test_http_context_crud(tmp_path: Path):
 
         # DELETE (tombstone)
         del_req = urllib.request.Request(
-            f"http://127.0.0.1:8805/v1/context/{new_id}", method="DELETE"
+            f"{base}/v1/context/{new_id}", method="DELETE"
         )
         with urllib.request.urlopen(del_req) as r:
             deleted = json.loads(r.read().decode())
         assert deleted["item"]["status"] == "archived"
 
-        with urllib.request.urlopen("http://127.0.0.1:8805/v1/context") as r:
+        with urllib.request.urlopen(f"{base}/v1/context") as r:
             after_delete = json.loads(r.read().decode())
         assert not any(i["id"] == new_id for i in after_delete["items"])
     finally:

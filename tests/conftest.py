@@ -3,7 +3,10 @@
 from __future__ import annotations
 
 import os
+import threading
 from collections import Counter
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
 
 import pytest
 
@@ -12,14 +15,94 @@ from tests.sandbox import SANDBOX, make_test_root
 SANDBOX.install()
 _DETECTED: list[tuple[str, str]] = []
 
+# TEST-SPEED-001: ModelRouter's local provider probes SAI_LOCAL_BASE_URL on
+# every fresh router. On this Windows host a closed port hangs for the full
+# httpx 2s timeout (twice per probe ≈ 4s). Point every test at a tiny loopback
+# sink that answers 503 immediately so available() returns False without a
+# product-code change. Each xdist worker gets its own session-scoped sink.
+_LOCAL_PROBE_BASE: str | None = None
+
+# Curated developer subset (pytest -m quick). All AUDIT-* files, all docs
+# portal / validate-adjacent tests, plus one representative file per major
+# area. Kept short enough for ≤ 5 minutes after the probe-sink speedup.
+_QUICK_RELPATHS = frozenset(
+    {
+        # docs / living docs
+        "test_dev_docs_portal_bundle.py",
+        "test_dev_docs_portal_roadmap.py",
+        "test_devlog_spec_version.py",
+        # one file per top-level area
+        "test_event_bus.py",
+        "test_interrupt.py",
+        "test_model_router.py",
+        "test_runtime002.py",
+        "test_runtime003.py",
+        "test_mvp001.py",
+        "test_mvp002.py",
+        "test_mvp003.py",
+        "test_test_isolation_001.py",
+        "test_test_isolation_002.py",
+        "test_foundation_corr001.py",
+        "test_knowledge_trust_001.py",
+        "test_home_model_switch.py",
+        "test_living_001.py",
+        "test_cors_origins_env.py",
+        "test_sec_http_host_001.py",
+        "test_core_append_integrity_001.py",
+        "knowledge/test_knowledge_scope.py",
+        "runtime/test_core_public_surface.py",
+        "ui/test_attachment_composer_003d.py",
+    }
+)
+
+
+class _LocalProbeSink(BaseHTTPRequestHandler):
+    def do_GET(self):  # noqa: N802 — BaseHTTPRequestHandler API
+        self.send_response(503)
+        self.end_headers()
+
+    def log_message(self, *_args):  # silence per-request noise
+        return
+
 
 def pytest_configure(config):
-    config.addinivalue_line("markers", "real_provider: may call a real model provider; runs only with "
-                                       "SAI_TEST_REAL_PROVIDERS=1 and still inside the sandbox")
+    config.addinivalue_line(
+        "markers",
+        "real_provider: may call a real model provider; runs only with "
+        "SAI_TEST_REAL_PROVIDERS=1 and still inside the sandbox",
+    )
+    config.addinivalue_line(
+        "markers",
+        "serial: timing- or contention-sensitive; schedule via xdist loadgroup",
+    )
+    config.addinivalue_line(
+        "markers",
+        "quick: developer per-ticket subset (TEST-SPEED-001); ≤ 5 minutes",
+    )
+    config.addinivalue_line(
+        "markers",
+        "slow: known multi-second cases; keep in the full suite",
+    )
+
+
+@pytest.fixture(scope="session", autouse=True)
+def _local_probe_sink():
+    """Session sink for SAI_LOCAL_BASE_URL (TEST-SPEED-001 clue 1)."""
+    global _LOCAL_PROBE_BASE
+    httpd = ThreadingHTTPServer(("127.0.0.1", 0), _LocalProbeSink)
+    thread = threading.Thread(target=httpd.serve_forever, daemon=True)
+    thread.start()
+    _LOCAL_PROBE_BASE = f"http://127.0.0.1:{httpd.server_address[1]}/v1"
+    try:
+        yield _LOCAL_PROBE_BASE
+    finally:
+        httpd.shutdown()
+        httpd.server_close()
+        _LOCAL_PROBE_BASE = None
 
 
 @pytest.fixture(autouse=True)
-def _sai_sandbox(tmp_path, request):
+def _sai_sandbox(tmp_path, request, _local_probe_sink):
     """Every test: its own SAI_ROOT (temp data root), writes into real data
     refused, network egress refused unless explicitly opted in.
 
@@ -37,11 +120,17 @@ def _sai_sandbox(tmp_path, request):
     if not real:
         # No real credential in a normal test, whatever the shell or an earlier
         # dotenv load put in os.environ; the sandbox root has no .env to reload.
+        # credential_env can include SAI_LOCAL_BASE_URL when it appears in
+        # .env* — strip first, then point probes at the session sink below.
         for name in SANDBOX.credential_env:
             monkeypatch.delenv(name, raising=False)
         from sai.models import secrets
 
         secrets.reset_dotenv_cache_for_tests()
+        # Fast-fail local provider probes (TEST-SPEED-001). Only for non-
+        # real_provider tests — a live probe must still hit the real local URL.
+        # After credential strip so a .env SAI_LOCAL_BASE_URL is not deleted.
+        monkeypatch.setenv("SAI_LOCAL_BASE_URL", _local_probe_sink)
     before = len(SANDBOX.violations)
     try:
         yield root
@@ -52,6 +141,29 @@ def _sai_sandbox(tmp_path, request):
     if new and SANDBOX.enforce:
         pytest.fail("sandbox violation(s): " + "; ".join(new[:5]), pytrace=False)
     _DETECTED.extend((request.node.nodeid, v) for v in new)
+
+
+@pytest.hookimpl(tryfirst=True)
+def pytest_collection_modifyitems(config, items):
+    """Apply quick / xdist_group markers from path rules (TEST-SPEED-001).
+
+    tryfirst so xdist's worker-side loadgroup rewrite (which reads
+    xdist_group and suffixes nodeid with @group) sees the mark we add
+    from @pytest.mark.serial.
+    """
+    tests_root = Path(__file__).resolve().parent
+    for item in items:
+        path = Path(str(item.fspath)).resolve()
+        try:
+            rel = path.relative_to(tests_root).as_posix()
+        except ValueError:
+            continue
+        name = path.name
+        if name.startswith("test_audit") or rel in _QUICK_RELPATHS:
+            item.add_marker(pytest.mark.quick)
+        if item.get_closest_marker("serial") is not None:
+            # Same group → one worker; within a worker they still run in series.
+            item.add_marker(pytest.mark.xdist_group(name="serial"))
 
 
 @pytest.fixture(autouse=True)

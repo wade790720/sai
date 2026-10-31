@@ -143,6 +143,7 @@ def test_11_normal_temp_writes_work(tmp_path: Path) -> None:
 # -- 12-14: each test has its own root; restart keeps only its own state ----------------------
 
 
+@pytest.mark.serial  # module _ROOTS hand-off; must share one xdist worker
 def test_12_14_first_test_writes_state() -> None:
     from sai.runtime.conversation import ConversationStore
 
@@ -150,6 +151,7 @@ def test_12_14_first_test_writes_state() -> None:
     ConversationStore(persist=True).create_thread(workspace_id="w", title="only-in-first")
 
 
+@pytest.mark.serial
 def test_12_14_second_test_gets_a_fresh_root() -> None:
     from sai.runtime.conversation import ConversationStore
 

@@ -7,4 +7,5 @@ pypdf>=6.0,<7
 click>=8.1
 rich>=13.0
 pytest>=8.0
+pytest-xdist>=3.5
 python-dotenv>=1.0
