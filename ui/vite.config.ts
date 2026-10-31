@@ -2,6 +2,7 @@ import { defineConfig, loadEnv, type Plugin } from 'vite'
 import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
 import { spawn, type ChildProcess } from 'node:child_process'
+import { randomBytes } from 'node:crypto'
 import fs from 'node:fs'
 import type { ServerResponse } from 'node:http'
 import net from 'node:net'
@@ -160,6 +161,8 @@ function autostartPolicy(env: NodeJS.ProcessEnv, api: string | undefined): Autos
 function saiAutoStartPlugin(policy: Autostart): Plugin {
   let runtime: ChildProcess | null = null
   let runtimeStarting = false
+  /** Only the child this plugin spawned knows this; used for /__sai/restart. */
+  let shutdownToken: string | null = null
   const port = policy.port
 
   type Result = { ok: boolean; detail: string }
@@ -172,33 +175,60 @@ function saiAutoStartPlugin(policy: Autostart): Plugin {
     if (runtimeStarting) return { ok: true, detail: 'starting' }
     runtimeStarting = true
     try {
-      const env: NodeJS.ProcessEnv = { ...process.env, SAI_ROOT: policy.root }
-      if (policy.mode === 'isolated') {
-        env.SAI_REQUIRE_ISOLATED_ROOT = '1'
-        env.SAI_REAL_ROOT = REPO_ROOT
+      // One retry: after /__sai/restart the port can still be half-closed on Windows.
+      for (let attempt = 0; attempt < 2; attempt++) {
+        const token = randomBytes(32).toString('hex')
+        const env: NodeJS.ProcessEnv = {
+          ...process.env,
+          SAI_ROOT: policy.root,
+          SAI_SHUTDOWN_TOKEN: token,
+        }
+        if (policy.mode === 'isolated') {
+          env.SAI_REQUIRE_ISOLATED_ROOT = '1'
+          env.SAI_REAL_ROOT = REPO_ROOT
+        }
+        const child = spawn('python', ['-m', 'sai.runtime.server', '--port', String(port)], {
+          cwd: REPO_ROOT,
+          env,
+          stdio: 'ignore',
+          windowsHide: true,
+        })
+        runtime = child
+        shutdownToken = token
+        child.on('exit', () => {
+          if (runtime === child) {
+            runtime = null
+            shutdownToken = null
+            runtimeStarting = false
+          }
+        })
+        child.on('error', () => {
+          if (runtime === child) {
+            runtime = null
+            shutdownToken = null
+            runtimeStarting = false
+          }
+        })
+        for (let i = 0; i < 40 && !(await portInUse(port)); i++) {
+          if (child.exitCode != null) break
+          await new Promise((r) => setTimeout(r, 200))
+        }
+        if (await portInUse(port)) {
+          runtimeStarting = false
+          return { ok: true, detail: 'spawned' }
+        }
+        if (!child.killed) child.kill()
+        if (runtime === child) {
+          runtime = null
+          shutdownToken = null
+        }
+        await new Promise((r) => setTimeout(r, 400))
       }
-      runtime = spawn('python', ['-m', 'sai.runtime.server', '--port', String(port)], {
-        cwd: REPO_ROOT,
-        env,
-        stdio: 'ignore',
-        windowsHide: true,
-      })
-      runtime.on('exit', () => {
-        runtime = null
-        runtimeStarting = false
-      })
-      runtime.on('error', () => {
-        runtime = null
-        runtimeStarting = false
-      })
-      // Give it a moment to bind so the caller's next status poll is not a
-      // guaranteed miss; the UI polls anyway, this just avoids one flash of
-      // "still down" right after the user asked for it.
-      await new Promise((r) => setTimeout(r, 900))
       runtimeStarting = false
-      return { ok: await portInUse(port), detail: 'spawned' }
+      return { ok: false, detail: 'spawned' }
     } catch (err) {
       runtimeStarting = false
+      shutdownToken = null
       return { ok: false, detail: err instanceof Error ? err.message : 'spawn failed' }
     }
   }
@@ -243,9 +273,14 @@ function saiAutoStartPlugin(policy: Autostart): Plugin {
           if (policy.mode === 'off') return refuse(res, policy.reason)
           void (async () => {
             try {
+              const headers: Record<string, string> = {
+                'Content-Type': 'application/json',
+                Origin: 'http://localhost:5173',
+              }
+              if (shutdownToken) headers['X-Sai-Shutdown-Token'] = shutdownToken
               await fetch(`http://127.0.0.1:${port}/v1/runtime/shutdown`, {
                 method: 'POST',
-                headers: { 'Content-Type': 'application/json', Origin: 'http://localhost:5173' },
+                headers,
                 body: '{}',
               })
             } catch {

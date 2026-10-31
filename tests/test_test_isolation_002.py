@@ -213,6 +213,7 @@ def test_vite_autostart_fails_closed(env: dict, reason: str, tmp_path: Path) -> 
 
 
 @needs_vite
+@pytest.mark.serial
 def test_isolated_opt_in_starts_only_the_scratch_runtime(tmp_path: Path) -> None:
     root, port = tmp_path / "iso", _free_port()
     vite = Vite(SAI_AUTOSTART="isolated", SAI_ROOT=str(root), SAI_RUNTIME_PORT=str(port),
@@ -229,12 +230,28 @@ def test_isolated_opt_in_starts_only_the_scratch_runtime(tmp_path: Path) -> None
             assert not any("--loop" in k for k in kids)
         assert (root / "data").is_dir()  # the runtime wrote where it was told to
         assert _get(f"http://127.0.0.1:{port}/v1/status", timeout=10)[0] == 200
+        # RUNTIME-SHUTDOWN-DEV-ONLY-001: Vite's /__sai/restart holds the token and can restart.
+        before = _children(vite.proc.pid)
+        code, body = _get(vite.url("/__sai/restart"), timeout=90)
+        assert code == 200, body
+        deadline = time.time() + 60
+        while time.time() < deadline:
+            try:
+                if _get(f"http://127.0.0.1:{port}/v1/status", timeout=5)[0] == 200:
+                    break
+            except OSError:
+                time.sleep(0.3)
+        else:
+            raise AssertionError(f"runtime did not come back after /__sai/restart: {body!r} kids_before={before!r}")
+        assert body.get("ok") is True, body
     finally:
+        # Direct shutdown without the Vite-held token is 404 (RUNTIME-SHUTDOWN-DEV-ONLY-001).
+        # Teardown still ends the tree via vite.close().
         req = urllib.request.Request(f"http://127.0.0.1:{port}/v1/runtime/shutdown", data=b"{}", method="POST",
                                      headers={"Content-Type": "application/json", "Origin": "http://localhost:5173"})
         try:
             urllib.request.urlopen(req, timeout=10).read()
-        except OSError:
+        except (OSError, urllib.error.HTTPError):
             pass
         vite.close()
     deadline = time.time() + 20

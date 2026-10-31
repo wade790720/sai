@@ -13,6 +13,7 @@ import email.errors
 import json
 import os
 import re
+import secrets
 import sys
 import threading
 import time
@@ -2285,10 +2286,20 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
                 return
 
         if path == "/v1/runtime/shutdown":
-            # Settings' restart button: this process ends, the dev server
-            # spawns a fresh one. Behind the same origin guard as every write.
-            import threading
-
+            # Only the Vite plugin that spawned this process may stop it
+            # (RUNTIME-SHUTDOWN-DEV-ONLY-001). A missing or wrong token looks
+            # like any other unknown route. The token never leaves the env /
+            # the restart header; it is not logged or returned.
+            expected = (os.environ.get("SAI_SHUTDOWN_TOKEN") or "").strip()
+            got = (self.headers.get("X-Sai-Shutdown-Token") or "").strip()
+            if (
+                not expected
+                or not got
+                or len(expected) != len(got)
+                or not secrets.compare_digest(expected, got)
+            ):
+                self._json(404, {"ok": False, "error": "not_found"})
+                return
             self._json(200, {"ok": True, "shutting_down": True})
             threading.Thread(target=self.server.shutdown, daemon=True).start()
             return
