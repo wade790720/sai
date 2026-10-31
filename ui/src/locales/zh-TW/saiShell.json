@@ -257,6 +257,7 @@
     "paneLibrary": "圖書館",
     "tree": "目錄",
     "search": "搜尋標題與全文",
+    "searchExpanded": "已用同義或跨語詞擴展搜尋。",
     "empty": "架上還沒有來源。",
     "noMatch": "沒有符合的來源。",
     "failed": "圖書館載入失敗。",

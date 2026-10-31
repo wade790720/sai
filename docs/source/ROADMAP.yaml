@@ -1019,15 +1019,17 @@ nodes:
       - feed
       - see
     why: 匯進來的東西要像圖書館一樣整整齊齊：領域、主題、來源三層以內，隨時打得開、找得到、調得出來當養分。
-    problem: 已合併：自動上架；Sai 提議架位、顯示名稱與編號，Owner 核准；模型呼叫要逐次同意，只送到指定的服務（授權綁服務與它的模型鏈，ADR-087）；同一個檔案再匯入只算一份（獨立性鍵是文件根，ADR-086）；整理以耐久工作執行；長文件主張有字面與語意兩個標籤（ADR-088）；成長與整理拿不準就不合併，樹滿了標「需要架位」。真模型基準（2026-10-30）：問答 22/40、整理單跑 domain 準確率 91.5%，成長在啟用來源時還沒拿授權所以 0/98（LIB-ACTIVATE-GROWTH-GRANT-001）。Owner 還沒在真資料上驗收（票 9）。還沒做：來源修訂沿革、PDF 頁對照、跨語言圖書館搜尋、非同步匯入、來源改版後自動重算衍生結果。
+    problem: 已合併：自動上架；Sai 提議架位、顯示名稱與編號，Owner 核准；模型呼叫要逐次同意，只送到指定的服務（授權綁服務與它的模型鏈，ADR-087）；同一個檔案再匯入只算一份（獨立性鍵是文件根，ADR-086）；整理以耐久工作執行；長文件主張有字面與語意兩個標籤（ADR-088）；成長與整理拿不準就不合併，樹滿了標「需要架位」；圖書館搜尋跨語／同義擴展（LIB-IDEAL-005，複用 ADR-071 QueryRewriter，不 embeddings）。真模型基準（2026-10-30）：問答 22/40、跨語言聊天 0/6（聊天 first-pass 擋 rewrite；005 量的是 Library 搜尋路徑）；整理單跑 domain 準確率 91.5%，成長在啟用來源時還沒拿授權所以 0/98（LIB-ACTIVATE-GROWTH-GRANT-001）。Owner 還沒在真資料上驗收（票 9）。還沒做：非同步匯入、來源改版後自動重算衍生結果。
     tickets:
       - KNOWLEDGE-LIBRARY-001
       - KNOWLEDGE-LIBRARY-002
       - LIBRARY-REORG-001
       - LIBRARY-JOBS-001
       - LIB-IDEAL-001
+      - LIB-IDEAL-002
       - LIB-IDEAL-003
       - LIB-IDEAL-004
+      - LIB-IDEAL-005
       - LIB-GRANT-CHAIN-001
       - LIB-GROWTH-DOMAIN-CAP-001
       - LIB-ACTIVATE-GROWTH-GRANT-001

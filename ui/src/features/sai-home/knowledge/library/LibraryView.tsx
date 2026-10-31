@@ -84,6 +84,7 @@ export function LibraryView({ closeToken, onDrawer, onAsk }: {
   const [query, setQuery] = useState('')
   const [q, setQ] = useState('')
   const [sources, setSources] = useState<LibrarySource[] | null>(null)
+  const [searchMeta, setSearchMeta] = useState<{ q: string; terms: string[]; fallback: string; rewritten: boolean } | null>(null)
   const [listFailed, setListFailed] = useState(false)
   const [pageId, setPageId] = useState<string | null>(null)
   const [page, setPage] = useState<LibraryPage | null>(null)
@@ -164,8 +165,12 @@ export function LibraryView({ closeToken, onDrawer, onAsk }: {
     let gone = false
     setListFailed(false)
     runtimeLibrarySources({ domain: domain || undefined, topic: topic || undefined, q: q || undefined })
-      .then((rows) => { if (!gone) setSources(rows) })
-      .catch(() => { if (!gone) setListFailed(true) })
+      .then((body) => {
+        if (gone) return
+        setSources(body.sources)
+        setSearchMeta(body.search)
+      })
+      .catch(() => { if (!gone) { setListFailed(true); setSearchMeta(null) } })
     return () => { gone = true }
   }, [domain, topic, q, revision])
 
@@ -183,7 +188,7 @@ export function LibraryView({ closeToken, onDrawer, onAsk }: {
     if (!page?.domain || !page.topic) { setSiblings([]); return }
     let gone = false
     runtimeLibrarySources({ domain: page.domain, topic: page.topic })
-      .then((rows) => { if (!gone) setSiblings(sameTopicOthers(rows, page)) })
+      .then((body) => { if (!gone) setSiblings(sameTopicOthers(body.sources, page)) })
       .catch(() => { if (!gone) setSiblings([]) })
     return () => { gone = true }
   }, [page])
@@ -759,6 +764,11 @@ export function LibraryView({ closeToken, onDrawer, onAsk }: {
           onChange={(event) => setQuery(event.target.value)}
         />
         {listFailed && <p className="sn-lib-err">{t('library.failed')}</p>}
+        {q && searchMeta && (searchMeta.fallback === 'query_rewrite' || searchMeta.fallback === 'token_match') && (
+          <p className="sn-lib-note" data-testid="lib-search-meta" data-fallback={searchMeta.fallback}>
+            {t('library.searchExpanded')}
+          </p>
+        )}
         {sources && sources.length === 0 && <p className="sn-lib-note">{q ? t('library.noMatch') : t('library.empty')}</p>}
         {sources && sources.length > 0 && (
         <div className="sn-lib-row sn-lib-cols" aria-hidden="true">

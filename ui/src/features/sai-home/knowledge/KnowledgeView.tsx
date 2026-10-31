@@ -63,7 +63,7 @@ export function KnowledgeView({ coreState, morphFrom, onHome, onCrumbs, onAskSou
     void Promise.allSettled([runtimeUniverse(), runtimeWorldGraph(), runtimeLibrarySources()]).then(([u, g, s]) => {
       if (alive) setData({
         universe: u.status === 'fulfilled' ? u.value : null, graph: g.status === 'fulfilled' ? g.value : null,
-        names: sourceNames(s.status === 'fulfilled' ? s.value : []), failed: u.status === 'rejected',
+        names: sourceNames(s.status === 'fulfilled' ? s.value.sources : []), failed: u.status === 'rejected',
       })
     })
     return () => { alive = false }
