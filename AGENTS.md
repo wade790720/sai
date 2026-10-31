@@ -67,10 +67,11 @@ For any implementation agent (Cursor, Grok, Claude) working a ticket:
 
 1. **The ticket is the contract.** Scope, 不做, acceptance and protected paths come from the Notion ticket and `docs/reports/v1-5-plan-2026-10-26.md`. Do not widen the scope; write what you did not do in the report.
 2. **One ticket, one branch** from `main`; no worktrees needed in Cursor. Never commit to `main` directly; the Owner merges.
-3. **Protected paths** (the architect's): `docs/source/ROADMAP.yaml`, `docs/handbook/00-start-here/**`, `docs/handbook/01-vision/**`, `docs/handbook/03-architecture/architecture.md`, `ui/src/features/dev-docs/**`, `scripts/validate_docs.py`. Touch them only when the ticket says so.
+3. **Protected paths** (the architect's): `docs/source/ROADMAP.yaml`, `docs/handbook/00-start-here/**`, `docs/handbook/01-vision/**`, `docs/handbook/05-tester/**`, `docs/handbook/03-architecture/architecture.md`, `ui/src/features/dev-docs/**`, `scripts/validate_docs.py`. Touch them only when the ticket says so.
 4. **No model calls in tests**; use the mock provider. **No writes to the real `data/`**; tests use a temporary root. Never stop or restart the Owner runtime on 8787.
 5. **Closing a ticket means four checks pasted in the report**: `python scripts/validate_docs.py`, `pytest -q`, `npx vitest run` (in `ui`), `npx vite build` (in `ui`); plus one `LOG.jsonl` entry, the matching `CURRENT_STATE.json` line, and an executor report (did, did not, needs a decision).
 6. **Docs rules** are in `docs/handbook/04-developer/working-with-docs.md`; Taiwan punctuation in zh-TW prose; no ADR or SPEC codes in 00/01 pages.
+7. **Tester guide steps** (Owner 2026-10-31): a ticket that changes what a person can see or do ends its report with a section `## 測試指引` listing, for the matching page under `docs/handbook/05-tester/`, the steps to add or change: click path, the UI labels exactly as shown, the expected result, and what must not be done (paid calls, real data). The architect edits the page when merging; the executor does not edit `05-tester/**`. A ticket with no visible change writes `測試指引：無`.
 
 ## Kernel / Workspace (ADR-021 / SPEC v0.3)
 
@@ -130,7 +131,8 @@ At the end of every meaningful implementation task:
 2. Update `docs/source/CURRENT_STATE.json` if system state changed.
 3. Append an execution record using `scripts/devlog.py`.
 4. Run `python scripts/validate_docs.py`.
-5. Only then report task completion to the user.
+5. Write the `## 測試指引` section of the report (executor rule 7): the tester-guide steps this change adds or alters, or `測試指引：無`.
+6. Only then report task completion to the user.
 
 ### Logging helper
 

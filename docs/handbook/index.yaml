@@ -99,3 +99,28 @@ sections:
       - id: google-drive-setup
         title: Google Drive 設定
         path: 04-developer/google-drive-setup.md
+
+  - id: tester
+    title: 測試指引
+    pages:
+      - id: tester-how-to
+        title: 怎麼用這些指引
+        path: 05-tester/how-to-test.md
+      - id: tester-library
+        title: 圖書館：匯入、整理、工作、本質
+        path: 05-tester/library.md
+      - id: tester-intake
+        title: 匯入一條線
+        path: 05-tester/intake.md
+      - id: tester-research
+        title: 研究與網路搜尋
+        path: 05-tester/research.md
+      - id: tester-reflex
+        title: Reflex 影子模式
+        path: 05-tester/reflex.md
+      - id: tester-providers
+        title: 模型供應商與測試連線
+        path: 05-tester/providers.md
+      - id: tester-home
+        title: 首頁與知識視圖
+        path: 05-tester/home-knowledge.md
