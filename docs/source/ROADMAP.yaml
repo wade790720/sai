@@ -402,7 +402,9 @@ nodes:
     serves:
       - feed
     why: 所有匯入先進暫存區再啟用，Kernel 永遠不擁有你的知識內容。
-    problem: 匯入後的啟用仍是手動步驟，拖放入口接上後要變成一條線。
+    problem: 匯入後的啟用仍是手動步驟，拖放入口接上後要變成一條線。INTAKE-ONEFLOW-001（Cursor）第一輪已做：release 先清點、知識類自動上架、個人類停確認卡；退回修四項（ADR 編號 089、改判個人要真的下架、Playwright 實跑、提交 rebase）。
+    tickets:
+      - INTAKE-ONEFLOW-001
     horizon: v1.1
   - id: semantic-extraction
     title: 語意抽取（K-003B）
@@ -484,6 +486,12 @@ nodes:
       - feed
       - trust
     why: 候選先進來，確認才算數；來源根據與獨立計數讓「長出來」的東西有證據。
+    evidence:
+      - 2026-10-31（ADR-087 擴充，Owner 定「回答那一家」）：聊天回合的成長與 world routing 都綁回答該回合的服務，只走它的鏈，不跨服務、不落 mock；mock 代答或供應商不明就跳過並記原因（GROWTH-PROVIDER-BIND-001、WORLD-ROUTE-PROVIDER-BIND-001）
+    tickets:
+      - GROWTH-PROVIDER-BIND-001
+      - WORLD-ROUTE-PROVIDER-BIND-001
+      - JOB-RETRY-TIMEOUT-001
     horizon: v1
   - id: citations
     title: 引用範圍
@@ -1017,12 +1025,19 @@ nodes:
       - feed
       - see
     why: 匯進來的東西要像圖書館一樣整整齊齊：領域、主題、來源三層以內，隨時打得開、找得到、調得出來當養分。
-    problem: 已合併：自動上架；Sai 提議架位、顯示名稱與編號，Owner 核准；模型呼叫要逐次同意，只送到指定的服務；同一個檔案再匯入只算一份；整理以耐久工作執行（授權有期限，可取消、重試、重啟後恢復）。Owner 還沒在真資料上驗收（票 9），真模型的提議品質、時間與費用也還沒測。還沒做：來源修訂沿革、PDF 頁對照、跨語言圖書館搜尋、非同步匯入、來源改版後自動重算衍生結果。
+    problem: 已合併：自動上架；Sai 提議架位、顯示名稱與編號，Owner 核准；模型呼叫要逐次同意，只送到指定的服務（授權綁服務與它的模型鏈，ADR-087）；同一個檔案再匯入只算一份（獨立性鍵是文件根，ADR-086）；整理以耐久工作執行；長文件主張有字面與語意兩個標籤（ADR-088）；成長與整理拿不準就不合併，樹滿了標「需要架位」。真模型基準（2026-10-30）：問答 22/40、整理單跑 domain 準確率 91.5%，成長在啟用來源時還沒拿授權所以 0/98（LIB-ACTIVATE-GROWTH-GRANT-001）。Owner 還沒在真資料上驗收（票 9）。還沒做：來源修訂沿革、PDF 頁對照、跨語言圖書館搜尋、非同步匯入、來源改版後自動重算衍生結果。
     tickets:
       - KNOWLEDGE-LIBRARY-001
       - KNOWLEDGE-LIBRARY-002
       - LIBRARY-REORG-001
       - LIBRARY-JOBS-001
+      - LIB-IDEAL-001
+      - LIB-IDEAL-003
+      - LIB-IDEAL-004
+      - LIB-GRANT-CHAIN-001
+      - LIB-GROWTH-DOMAIN-CAP-001
+      - LIB-ACTIVATE-GROWTH-GRANT-001
+      - LIB-GROWTH-DOMAIN-CANDIDATES-001
   - id: essence-synthesis
     title: 本質萃取
     layer: reasoning
