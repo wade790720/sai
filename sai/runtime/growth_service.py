@@ -64,6 +64,9 @@ from sai.runtime.candidate_recall import (
     retrieve_candidates,
 )
 
+#: LIB-ACTIVATE-GROWTH-GRANT-001: why an activated source was not grown when no Owner grant paid for it.
+GRANT_MISSING = "grant_missing"
+
 #: How much existing material the extractor is shown so it can reuse an id
 #: instead of inventing a second spelling.
 MAX_EXISTING_CONTEXT = 24
@@ -306,8 +309,11 @@ class GrowthService:
     ) -> GrowthOutcome:
         """A source a human explicitly activated.
 
-        GROWTH-PROVIDER-BIND-001 (ADR-087): with a library grant, growth binds to the
-        grant's provider and the chain it lists. Without one, the normal extraction routing.
+        LIB-ACTIVATE-GROWTH-GRANT-001 (ADR-087): activated-source growth is a library call. With
+        a grant, growth binds to the grant's provider and the chain it lists. Without one (no
+        grant, or a grant that names no provider or no model), growth is SKIPPED with
+        no_change_reason "grant_missing": nothing is sent, and it never falls to the normal
+        KNOWLEDGE_EXTRACTION routing or to mock. The activation itself is unaffected.
 
         `source_ref` is provider:external_id — the independence boundary. Two
         transcript variants of one video share it, so nothing downstream can
@@ -331,6 +337,8 @@ class GrowthService:
         durable landed — and that is exactly the state a retry should be
         allowed to run again through this same, ordinary path.
         """
+        provider = (grant or {}).get("provider")
+        models = grant_models(grant) if grant else []
         with self._lock_for_run(run_id):
             existing = self.growth.for_run(self.ref, run_id)
             # TRACK-A A3: a partial event (the pass raised mid-apply) is not
@@ -345,6 +353,8 @@ class GrowthService:
                     already_grown=True,
                     no_change_reason=f"already grown for run_id={run_id} (event {existing.id})",
                 )
+            if not provider or not models:
+                return GrowthOutcome(ok=True, ran=False, no_change_reason=GRANT_MISSING)
             outcome = self.run(
                 GrowthInput(
                     origin=GrowthOrigin.ACTIVATED_SOURCE,
@@ -356,8 +366,8 @@ class GrowthService:
                     source_origin=source_origin,
                     title=title,
                 ),
-                provider=(grant or {}).get("provider"),
-                models=grant_models(grant) if grant else None,
+                provider=provider,
+                models=models,
             )
             # WORLD-001B: deterministic, zero-extra-model-call domain signals
             # from the CONCEPT candidates this pass just created — never a
