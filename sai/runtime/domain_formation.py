@@ -65,6 +65,7 @@ from sai.runtime.domain_signal import (
     DomainSignal,
     DomainSignalStore,
     is_archived,
+    is_growth_candidate,
 )
 from sai.runtime.domain_signal import USER_NAMED as SIGNAL_USER_NAMED
 from sai.runtime.lexical_bridge import core_overlap, core_tokens, tokenize
@@ -263,6 +264,28 @@ class DomainFormationService:
             result.error = f"{type(exc).__name__}: {exc}"
             result.skipped.append({"reason": f"formation error: {result.error}"})
         return result
+
+    def form_from_growth_candidate(
+        self,
+        label: str,
+        *,
+        source_knowledge_ref: Optional[str] = None,
+    ) -> Optional[DomainCandidate]:
+        """LIB-GROWTH-DOMAIN-CANDIDATES-001 / ADR-086: candidate → formal DomainCandidate.
+
+        Growth only records DomainSignal candidates. Formal DomainCandidates form
+        here (the candidate/reorg promotion layer): independence keys are resolved
+        so one document's versions count once, and two independent sources are
+        required unless other support legs qualify via ``_evaluate_signal``.
+        """
+        if not self.enabled or not label:
+            return None
+        signal = self.domain_signals.find_by_label(workspace_id=self.workspace_id, label=label)
+        if signal is None or not is_growth_candidate(signal):
+            return None
+        return self._evaluate_signal(
+            signal, strong_self_ref=None, source_knowledge_ref=source_knowledge_ref
+        )
 
     def shadow_place(self, created: Optional[list[KnowledgeCandidate]], result: FormationResult, *,
                      run_id: Optional[str]) -> None:
