@@ -1,6 +1,6 @@
 # 設計草稿：LIB-GROWTH-DOMAIN-CANDIDATES-001
 
-**狀態：** 只讀設計，未改程式、未 commit（等 LIB-ACTIVATE-GROWTH-GRANT-001 上 main 後再實作）。  
+**狀態：** 已實作於分支 `fix/lib-growth-domain-candidates-001`（成長只建候選；整理定正式 domain）。  
 **Worktree：** `Sai-worktrees/lib-growth-domain-candidates-001` · 分支 `fix/lib-growth-domain-candidates-001`（目前仍追 origin/main）。  
 **作者：** Cursor session3 · 2026-10-31
 

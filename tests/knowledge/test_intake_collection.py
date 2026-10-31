@@ -182,6 +182,8 @@ def _concept(name: str) -> KnowledgeCandidate:
 
 
 def test_domain_formation_counts_one_document_once():
+    # LIB-GROWTH-DOMAIN-CANDIDATES-001: growth only records candidates; ADR-086 is
+    # enforced when form_from_growth_candidate promotes a candidate to a DomainCandidate.
     from sai.cognition.candidates import KnowledgeCandidateStore
 
     signals, domains = DomainSignalStore(persist=False), DomainCandidateStore(persist=False)
@@ -191,8 +193,10 @@ def test_domain_formation_counts_one_document_once():
     outcome = GrowthOutcome(delta=GrowthDelta(concepts_added=1), created=[_concept("AI 影片")])
     for n in range(19):  # nineteen re-imports of one handout
         formation.evaluate_source_growth(outcome, source_ref="source.ingest.col_x-0001", run_id=f"r{n}")
+    assert formation.form_from_growth_candidate("AI 影片") is None
     assert domains.list_active(workspace_id=WS) == []
     formation.evaluate_source_growth(outcome, source_ref="source.ingest.col_x-0002", run_id="r99")
+    assert formation.form_from_growth_candidate("AI 影片") is not None
     assert len(domains.list_active(workspace_id=WS)) == 1
 
 

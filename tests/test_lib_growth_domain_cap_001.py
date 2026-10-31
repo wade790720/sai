@@ -1,6 +1,7 @@
-"""LIB-GROWTH-DOMAIN-CAP-001: growth looks for an existing domain first; a shelf past the limit is merged.
+"""LIB-GROWTH-DOMAIN-CAP-001: lexical join + reorg past-limit; growth candidates (CANDIDATES-001).
 
 Mock only: in-memory stores and a fake router. No provider is called.
+Existing pytest module (collected by pytest). No real data/ IO.
 """
 
 from __future__ import annotations
@@ -38,12 +39,17 @@ WRONG_JOINS = [
 ]
 
 
+def _signal_labels(signals) -> list[str]:
+    return sorted({s.label for s in signals.list_recent(workspace_id=WORKSPACE, limit=500)})
+
+
 @pytest.mark.parametrize("first, second", WRONG_JOINS)
-def test_two_subjects_that_share_one_word_stay_two_domains(first, second):
-    _context, _signals, domains, formation = _service()
+def test_two_subjects_that_share_one_word_stay_two_candidate_labels(first, second):
+    _context, signals, domains, formation = _service()
     _grow(formation, first, "a", "b")
     _grow(formation, second, "c", "d")
-    assert _labels(domains) == sorted([first, second])
+    assert _labels(domains) == []
+    assert _signal_labels(signals) == sorted([first, second])
 
 
 @pytest.mark.parametrize("first, second", [
@@ -51,57 +57,52 @@ def test_two_subjects_that_share_one_word_stay_two_domains(first, second):
     ("Sourdough Starter", "sourdough starter feeding"),
     ("人工智慧", "AI"),  # the concept-key synonym table
 ])
-def test_a_near_synonym_grown_later_joins_the_first_domain(first, second):
-    _context, _signals, domains, formation = _service()
+def test_a_near_synonym_grown_later_joins_the_first_candidate_label(first, second):
+    _context, signals, domains, formation = _service()
     _grow(formation, first, "a", "b")
     _grow(formation, second, "c", "d")
-    assert _labels(domains) == [first]  # no new domain
-    (domain,) = domains.list_active(workspace_id=WORKSPACE)
-    assert {"doc:c", "doc:d"} <= set(domain.independence_groups)
-
-
-def test_a_domain_is_also_matched_by_the_words_of_its_member_concepts():
-    _context, _signals, domains, formation = _service()
-
-    def grow(label, *sources):
-        for source in sources:
-            concept = formation.knowledge_candidates.append(_fake_concept(label))
-            outcome = GrowthOutcome(delta=GrowthDelta(concepts_added=1), created=[concept])
-            formation.evaluate_source_growth(outcome, source_ref=f"doc:{source}", run_id=f"run_{source}")
-
-    grow("Sourdough Starter", "a", "b")
-    grow("Sourdough Starter Hydration", "c")  # joins and becomes a member
-    grow("Starter Hydration", "d", "e")  # "hydration" is only in that member
-    assert _labels(domains) == ["Sourdough Starter"]
+    assert _labels(domains) == []
+    assert _signal_labels(signals) == [first]
+    signal = signals.find_by_label(workspace_id=WORKSPACE, label=first)
+    assert {"doc:c", "doc:d"} <= set(signal.independence_keys)
 
 
 def test_a_word_that_several_domains_carry_does_not_pull_a_new_name_in():
     from sai.runtime.domain_candidate import DomainObservation, SupportKind
 
-    _context, _signals, domains, formation = _service()
+    _context, signals, domains, formation = _service()
     for label in ("Tomato grafting protocol", "Sourdough starter protocol"):
         domains.form_or_reinforce(workspace_id=WORKSPACE, label=label, observation=DomainObservation(
             support_kind=SupportKind.SOURCE_GROUNDED_SIGNAL, observation_ref=label))
     _grow(formation, "Bacterial wilt protocol", "a", "b")  # "protocol" names no subject here
-    assert "Bacterial wilt protocol" in _labels(domains)
+    assert "Bacterial wilt protocol" in _signal_labels(signals)
     _grow(formation, "Tomato grafting healing", "c", "d")
-    assert len(_labels(domains)) == 3
+    assert signals.find_by_label(workspace_id=WORKSPACE, label="Tomato grafting healing") is None
+    joined = signals.find_by_label(workspace_id=WORKSPACE, label="Tomato grafting protocol")
+    assert joined is not None and {"doc:c", "doc:d"} <= set(joined.independence_keys)
 
 
-def test_distinct_names_are_both_kept_and_a_near_one_joins_the_right_domain():
-    _context, _signals, domains, formation = _service()
+def test_distinct_names_are_both_kept_and_a_near_one_joins_the_right_candidate():
+    _context, signals, domains, formation = _service()
     _grow(formation, "酸種麵包", "a", "b")
     _grow(formation, "番茄栽培", "c", "d")
-    assert _labels(domains) == ["番茄栽培", "酸種麵包"]
+    assert _signal_labels(signals) == ["番茄栽培", "酸種麵包"]
     _grow(formation, "番茄栽培技巧", "e", "f")
-    assert _labels(domains) == ["番茄栽培", "酸種麵包"]
-    tomato = next(d for d in domains.list_active(workspace_id=WORKSPACE) if d.label == "番茄栽培")
-    assert {"doc:e", "doc:f"} <= set(tomato.independence_groups)
+    assert _signal_labels(signals) == ["番茄栽培", "酸種麵包"]
+    tomato = signals.find_by_label(workspace_id=WORKSPACE, label="番茄栽培")
+    assert {"doc:e", "doc:f"} <= set(tomato.independence_keys)
+    assert _labels(domains) == []
 
 
-def test_an_owner_confirmed_domain_gains_support_but_is_never_merged_or_renamed():
-    _context, _signals, domains, formation = _service()
-    _grow(formation, "酸種麵包", "a", "b")
+def test_an_owner_confirmed_domain_gains_a_joining_candidate_signal_but_is_never_merged_or_renamed():
+    from sai.runtime.domain_candidate import DomainObservation, SupportKind
+
+    _context, signals, domains, formation = _service()
+    domains.form_or_reinforce(
+        workspace_id=WORKSPACE,
+        label="酸種麵包",
+        observation=DomainObservation(support_kind=SupportKind.EXPLICIT_USER_NAMED, observation_ref="seed"),
+    )
     (mine,) = domains.list_active(workspace_id=WORKSPACE)
     domains.confirm(mine.id, by="owner")
     _grow(formation, "酸種麵包配方", "c", "d")
@@ -109,6 +110,7 @@ def test_an_owner_confirmed_domain_gains_support_but_is_never_merged_or_renamed(
     assert _labels(domains) == ["酸種麵包"]
     assert after.lifecycle == CONFIRMED_STATUS and after.label == "酸種麵包" and after.aliases == mine.aliases
     assert after.display_name == mine.display_name
+    assert signals.find_by_label(workspace_id=WORKSPACE, label="酸種麵包") is not None
 
 
 def test_reorganize_past_the_domain_limit_writes_a_merge_proposal_not_a_drop(tmp_path):
@@ -186,45 +188,49 @@ def test_photography_with_no_close_shelf_needs_a_shelf_and_is_never_merged_into_
     assert library._current(a)["domain"] != "健康醫療" and library._current(b)["domain"] != "健康醫療"
 
 
-def test_a_full_tree_gets_no_new_growth_domain_and_the_item_needs_a_shelf():
-    from sai.runtime.domain_formation import NEEDS_SHELF_REASON
+def test_growth_past_a_full_formal_tree_still_writes_candidates():
+    from sai.runtime.domain_candidate import DomainObservation, SupportKind
 
     _context, signals, domains, formation = _service()
     subjects = ["酸種麵包", "番茄栽培", "指數投資", "單元測試", "跑步訓練", "電子報", "曝光三角", "港口歷史"]
     for n, label in enumerate(subjects):
-        _grow(formation, label, f"s{n}a", f"s{n}b")
+        domains.form_or_reinforce(
+            workspace_id=WORKSPACE,
+            label=label,
+            observation=DomainObservation(
+                support_kind=SupportKind.EXPLICIT_USER_NAMED,
+                observation_ref=f"seed_{n}",
+            ),
+        )
     assert len(_labels(domains)) == 8
     outcome = GrowthOutcome(delta=GrowthDelta(concepts_added=1), created=[_fake_concept("睡眠衛生")])
     result = formation.evaluate_source_growth(outcome, source_ref="doc:z1", run_id="run_z1")
     formation.evaluate_source_growth(outcome, source_ref="doc:z2", run_id="run_z2")
     assert len(_labels(domains)) == 8 and "睡眠衛生" not in _labels(domains)
     assert result.formed == [] and result.placements == []
-    assert result.needs_shelf == [{"concept_id": outcome.created[0].id, "label": "睡眠衛生"}]
-    assert result.to_dict()["needs_shelf"] and {"label": "睡眠衛生", "reason": "needs_shelf"} in result.skipped
-    assert signals.find_by_label(workspace_id=WORKSPACE, label="睡眠衛生").reason == NEEDS_SHELF_REASON
-    _grow(formation, "番茄栽培技巧", "y1", "y2")  # a match still joins its domain
-    assert len(_labels(domains)) == 8
+    assert any(c["label"] == "睡眠衛生" for c in result.candidates)
+    assert signals.find_by_label(workspace_id=WORKSPACE, label="睡眠衛生") is not None
 
 
-def _fill(formation):
-    for n, label in enumerate(["酸種麵包", "番茄栽培", "指數投資", "單元測試", "跑步訓練", "電子報", "曝光三角", "港口歷史"]):
-        _grow(formation, label, f"s{n}a", f"s{n}b")
-
-
-def test_no_path_forms_a_ninth_domain_and_a_waiting_signal_forms_once_a_slot_frees():
+def test_conversation_still_cannot_form_a_ninth_formal_domain():
+    from sai.runtime.domain_candidate import DomainObservation, SupportKind
     from tests.test_world_001b import _turn_outcome
 
     _context, signals, domains, formation = _service()
-    _fill(formation)
-    _grow(formation, "睡眠衛生", "z1", "z2")  # needs a shelf
-    for run in ("t1", "t2"):  # a conversation alone, and the waiting signal through a conversation
-        for label in ("冥想", "睡眠衛生"):
-            result = formation.evaluate_turn(_turn_outcome(signals, label=label, origin="INFERRED", run_id=run),
-                                             run_id=run)
-            assert result.formed == [] and {"label": label, "reason": "needs_shelf"} in result.skipped
+    for n, label in enumerate(["酸種麵包", "番茄栽培", "指數投資", "單元測試", "跑步訓練", "電子報", "曝光三角", "港口歷史"]):
+        domains.form_or_reinforce(
+            workspace_id=WORKSPACE,
+            label=label,
+            observation=DomainObservation(
+                support_kind=SupportKind.EXPLICIT_USER_NAMED,
+                observation_ref=f"seed_{n}",
+            ),
+        )
+    for run in ("t1", "t2"):
+        result = formation.evaluate_turn(
+            _turn_outcome(signals, label="冥想", origin="INFERRED", run_id=run),
+            run_id=run,
+        )
+        assert result.formed == []
+        assert {"label": "冥想", "reason": "needs_shelf"} in result.skipped
     assert len(_labels(domains)) == 8
-    waiting = signals.find_by_label(workspace_id=WORKSPACE, label="睡眠衛生")
-    assert {"doc:z1", "doc:z2"} <= set(waiting.independence_keys)  # the evidence is kept
-    domains.reject(domains.list_active(workspace_id=WORKSPACE)[0].id, reason="owner")
-    _grow(formation, "睡眠衛生", "z3")
-    assert "睡眠衛生" in _labels(domains) and len(_labels(domains)) == 8

@@ -182,11 +182,13 @@ def test_similar_but_non_identical_labels_are_not_merged() -> None:
 
 
 def test_source_only_single_run_insufficient() -> None:
+    # ADR-086 at form_from_growth_candidate (growth only records the candidate signal).
     _context, signals, domains, formation = _service()
     outcome = GrowthOutcome(delta=GrowthDelta(concepts_added=1), created=[_fake_concept("法規縫隙創業")])
     result = formation.evaluate_source_growth(outcome, source_ref="youtube:vid1", run_id="run_a")
 
     assert result.formed == []
+    assert formation.form_from_growth_candidate("法規縫隙創業") is None
     assert domains.list_active(workspace_id=WORKSPACE) == []
 
 
@@ -200,10 +202,14 @@ def test_two_transcript_variants_of_same_video_stay_one_independence_group() -> 
 
     signal = signals.find_by_label(workspace_id=WORKSPACE, label="法規縫隙創業")
     assert len(set(signal.independence_keys)) == 1, "two variants of one video = one independence group"
+    assert formation.form_from_growth_candidate("法規縫隙創業") is None
     assert domains.list_active(workspace_id=WORKSPACE) == [], "one independence group is not enough alone"
 
 
 def test_two_genuinely_independent_source_runs_are_eligible() -> None:
+    # LIB-GROWTH-DOMAIN-CANDIDATES-001: growth writes the candidate; promotion forms the domain.
+    from sai.runtime.domain_signal import is_growth_candidate
+
     _context, signals, domains, formation = _service()
     concept = _fake_concept("法規縫隙創業")
     outcome = GrowthOutcome(delta=GrowthDelta(concepts_added=1), created=[concept])
@@ -211,7 +217,12 @@ def test_two_genuinely_independent_source_runs_are_eligible() -> None:
     formation.evaluate_source_growth(outcome, source_ref="youtube:vidA", run_id="run_a")
     result = formation.evaluate_source_growth(outcome, source_ref="youtube:vidB", run_id="run_b")
 
-    assert len(result.formed) == 1
+    assert result.formed == []
+    signal = signals.find_by_label(workspace_id=WORKSPACE, label="法規縫隙創業")
+    assert is_growth_candidate(signal)
+    assert set(signal.independence_keys) == {"youtube:vidA", "youtube:vidB"}
+    formed = formation.form_from_growth_candidate("法規縫隙創業")
+    assert formed is not None
     candidate = domains.list_active(workspace_id=WORKSPACE)[0]
     assert set(candidate.independence_groups) == {"youtube:vidA", "youtube:vidB"}
 

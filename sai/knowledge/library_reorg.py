@@ -194,17 +194,46 @@ class Codes:
                 self._append({"kind": "source", "name": source_id, "parent": t_code, "code": s_code})
             return s_code
 
+    def reuse_domain_code(self, *, old_name: str, new_name: str) -> Optional[int]:
+        """LIB-GROWTH-DOMAIN-CANDIDATES-001: map a new domain label onto an existing code.
+
+        Codes are never freed; renaming a growth-built shelf reuses its code number
+        under the new name so accept does not need a free domain slot.
+        """
+        new_name = _one_label(new_name)
+        old_name = _one_label(old_name)
+        if not new_name or not old_name or new_name == old_name:
+            return self.domain(new_name)
+        existing = self.domain(new_name)
+        if existing is not None:
+            return existing
+        old_code = self.domain(old_name)
+        if old_code is None:
+            return None
+        with self._lock:
+            if self.domain(new_name) is not None:
+                return self.domain(new_name)
+            self._append({"kind": "domain", "name": new_name, "parent": None, "code": old_code})
+            return old_code
+
     def _append(self, row: dict[str, Any]) -> None:
         self.file.parent.mkdir(parents=True, exist_ok=True)
         append_jsonl_line(self.file, json.dumps({**row, "at": _now()}, ensure_ascii=False))
 
 
 class LibraryReorg:
-    """Proposals for one Workspace's library. Owner rows always win."""
+    """Proposals for one Workspace's library. Owner rows always win.
 
-    def __init__(self, library: Any, *, router: Any = None) -> None:
+    LIB-GROWTH-DOMAIN-CANDIDATES-001: growth candidates (DomainSignals) are
+    material for proposals; formal domains stay within MAX_DOMAINS and are
+    decided here (or by the Owner). Prior growth-built domains that are not
+    Owner-confirmed may be proposed for merge/rename to free a slot.
+    """
+
+    def __init__(self, library: Any, *, router: Any = None, domain_signals: Any = None) -> None:
         self.library = library
         self.router = router
+        self.domain_signals = domain_signals if domain_signals is not None else getattr(library, "domain_signals", None)
         self.codes = Codes(library)
         self.file = library.file.parent / "proposals.jsonl"
         self._lock = threading.RLock()
@@ -318,6 +347,28 @@ class LibraryReorg:
         return self._write(parsed, rows, model=str(getattr(response, "model", "") or ""),
                            provider=provider, scope=consent["scope"])
 
+    def growth_candidates(self) -> list[dict[str, Any]]:
+        """LIB-GROWTH-DOMAIN-CANDIDATES-001: open growth domain signals for the prompt."""
+        store = self.domain_signals
+        if store is None:
+            return []
+        from sai.runtime.domain_signal import candidate_status, is_growth_candidate
+
+        workspace = getattr(self.library, "workspace_id", None)
+        out: list[dict[str, Any]] = []
+        for signal in store.list_recent(workspace_id=workspace, limit=80):
+            if not is_growth_candidate(signal):
+                continue
+            out.append({
+                "label": signal.label,
+                "status": candidate_status(signal),
+                "sources": len(set(signal.independence_keys)),
+                "observed": int(signal.observed_count or 1),
+            })
+            if len(out) >= 40:
+                break
+        return out
+
     def build_request(self, rows: list[dict[str, Any]]) -> Any:
         """The one organize request for these catalogue rows (used by the call and by LibraryJobs)."""
         from sai.models.schema import Capability, ModelRequest
@@ -327,8 +378,17 @@ class LibraryReorg:
             for d in self.library.tree()["domains"]
         ]
         lines = "\n".join(json.dumps(row, ensure_ascii=False) for row in rows)
+        prompt = f"{REORG_PROMPT_HEAD}{json.dumps(tree, ensure_ascii=False)}\n\nCATALOGUE:\n{lines}"
+        candidates = self.growth_candidates()
+        if candidates:
+            # Growth material only — not formal shelves; reorg may promote labels into TREE.
+            prompt += (
+                "\n\nDOMAIN CANDIDATES (growth material, not formal shelves; prefer these "
+                "labels when proposing a new domain):\n"
+                + "\n".join(json.dumps(row, ensure_ascii=False) for row in candidates)
+            )
         return ModelRequest(
-            prompt=f"{REORG_PROMPT_HEAD}{json.dumps(tree, ensure_ascii=False)}\n\nCATALOGUE:\n{lines}",
+            prompt=prompt,
             system=REORG_SYSTEM,
             capability=Capability.FAST.value,
             temperature=0,
@@ -401,28 +461,48 @@ class LibraryReorg:
                 if (domain, topic, title) == (row["domain"], row["topic"], row["title"]):
                     counts["unchanged"] += 1
                     continue
-                merged_from, needs_shelf = None, None
+                merged_from, needs_shelf, rename_domain = None, None, None
                 if not fits(domain, topic):
                     # LIB-GROWTH-DOMAIN-CAP-001: past a limit, merge into the nearest existing shelf that
                     # shares a concept key or words; with none, the proposal says it needs a shelf. Never dropped.
-                    target = _nearest_shelf(domain, topic, domains, topics, fits, merged_to.get(domain))
+                    # LIB-GROWTH-DOMAIN-CANDIDATES-001 (b): prefer renaming a related growth-built domain
+                    # into the proposed formal label (concept key / core overlap only); else merge; else needs_shelf.
                     named = f"{domain} / {topic}"
-                    if target is None:
-                        needs_shelf = "no_free_topic_code" if fits_domain(domain) else "no_free_domain_code"
-                        reason = _note(f"需要架位：沒有相近的架位，原名 {named}。",
-                                       f"Needs a shelf: no close shelf, originally {named}.", named, reason)
-                        counts["needs_shelf"] += 1
-                    else:
-                        merged_to.setdefault(domain, target[0])
-                        merged_from = {"domain": domain, "topic": topic}
-                        domain, topic = target
-                        if (domain, topic, title) == (row["domain"], row["topic"], row["title"]):
-                            counts["unchanged"] += 1  # counted once: the merge changes nothing
-                            continue
+                    rename_from = (
+                        self._growth_rename_target(domain, domains) if not fits_domain(domain) else None
+                    )
+                    if rename_from:
+                        # Rename the growth shelf into the proposed domain (same code, new name).
+                        rename_domain = rename_from
+                        merged_from = {"domain": rename_from, "topic": topic}
                         into = f"{domain} / {topic}"
-                        reason = _note(f"併入 {into}，原名 {named}。", f"Merged into {into}, originally {named}.",
-                                       named, reason)
+                        old = f"{rename_from} / {topic}"
+                        reason = _note(f"併入 {into}，原名 {old}。",
+                                       f"Merged into {into}, originally {old}.", old, reason)
                         counts["merged"] += 1
+                        if rename_from in domains:
+                            domains.discard(rename_from)
+                        domains.add(domain)
+                        topics.setdefault(domain, set()).update(topics.pop(rename_from, set()) or set())
+                    else:
+                        target = _nearest_shelf(domain, topic, domains, topics, fits, merged_to.get(domain))
+                        if target is None:
+                            needs_shelf = "no_free_topic_code" if fits_domain(domain) else "no_free_domain_code"
+                            reason = _note(f"需要架位：沒有相近的架位，原名 {named}。",
+                                           f"Needs a shelf: no close shelf, originally {named}.", named, reason)
+                            counts["needs_shelf"] += 1
+                            self._mark_candidate_needs_shelf(domain)
+                        else:
+                            merged_to.setdefault(domain, target[0])
+                            merged_from = {"domain": domain, "topic": topic}
+                            domain, topic = target
+                            if (domain, topic, title) == (row["domain"], row["topic"], row["title"]):
+                                counts["unchanged"] += 1  # counted once: the merge changes nothing
+                                continue
+                            into = f"{domain} / {topic}"
+                            reason = _note(f"併入 {into}，原名 {named}。", f"Merged into {into}, originally {named}.",
+                                           named, reason)
+                            counts["merged"] += 1
                 new_domain = domain not in domains and domain not in (UNCLASSIFIED, ARCHIVE)
                 code_domain = (domain != UNCLASSIFIED and domain not in coded_domains
                                and self.codes.domain(domain) is None)
@@ -435,11 +515,15 @@ class LibraryReorg:
                 seen.add(sid)
                 if needs_shelf:  # takes no slot and no code: the Owner picks the shelf
                     code_domain = code_topic = new_domain = False
+                if rename_domain:
+                    # Reuses the old growth domain's code: not a new domain code this run.
+                    code_domain = False
+                    new_domain = domain not in domains
                 if code_domain:
                     coded_domains.add(domain)
                 if code_topic:
                     coded_topics.setdefault(domain, set()).add(topic)
-                if new_domain:
+                if new_domain or rename_domain:
                     domains.add(domain)
                 if not needs_shelf:
                     topics.setdefault(domain, set()).add(topic)
@@ -460,6 +544,8 @@ class LibraryReorg:
                     "to": target,
                     # LIB-GROWTH-DOMAIN-CAP-001: the shelf the model named, when it had no free code.
                     **({"merged_from": merged_from} if merged_from else {}),
+                    # LIB-GROWTH-DOMAIN-CANDIDATES-001: growth domain renamed into the proposed label.
+                    **({"rename_domain": rename_domain} if rename_domain else {}),
                     # No slot and nothing close: accept refuses with this code and the Owner picks a shelf.
                     **({"needs_shelf": needs_shelf} if needs_shelf else {}),
                     "reason": reason,
@@ -478,6 +564,97 @@ class LibraryReorg:
                 written.append(proposal)
         return {"ok": True, "error": None, "proposals": written, "counts": counts, "request_id": request_id}
 
+    def _mark_candidate_needs_shelf(self, label: str) -> None:
+        """Needs-shelf candidates keep their own status and never take a formal slot."""
+        store = self.domain_signals
+        if store is None or not label:
+            return
+        from sai.runtime.domain_formation import CANDIDATE_KIND, CANDIDATE_STATUS_NEEDS_SHELF
+        from sai.runtime.domain_signal import GROWTH_CANDIDATE_ORIGIN, is_growth_candidate
+
+        workspace = getattr(self.library, "workspace_id", None) or ""
+        found = store.find_by_label(workspace_id=workspace, label=label)
+        if found is None or not is_growth_candidate(found):
+            # Still record a needs_shelf candidate so the state exists for this label.
+            store.record(
+                workspace_id=workspace,
+                label=label,
+                origin="INFERRED",
+                reason="needs a shelf: reorg past the domain limit with no close shelf",
+                metadata={
+                    "kind": CANDIDATE_KIND,
+                    "origin": GROWTH_CANDIDATE_ORIGIN,
+                    "status": CANDIDATE_STATUS_NEEDS_SHELF,
+                },
+            )
+            return
+        store.record(
+            workspace_id=workspace,
+            label=label,
+            origin=found.origin,
+            reason=found.reason or "needs a shelf",
+            metadata={"status": CANDIDATE_STATUS_NEEDS_SHELF},
+        )
+
+    def _growth_rename_target(self, proposed: str, domains: set[str]) -> Optional[str]:
+        """A prior growth-built domain that reorg may rename into `proposed`, or None.
+
+        Only growth-built DomainCandidates that are not Owner-confirmed, and shelves
+        the Owner never placed, may be renamed. Reorg-built shelves (no growth
+        DomainCandidate) are never chosen. Rename only when a unique concept key or
+        core-overlap match exists (same bar as CAP-001 / 「拿不準就不合併」); otherwise
+        None → needs_shelf.
+        """
+        from collections import Counter
+
+        from sai.knowledge.concept_key import concept_key
+        from sai.runtime.domain_candidate import normalize_label
+        from sai.runtime.lexical_bridge import core_overlap, core_tokens
+        from sai.vocabulary import CONFIRMED_STATUS
+
+        store = getattr(self.library, "domains", None)
+        if store is None:
+            return None
+        renamable: list[str] = []
+        workspace = getattr(self.library, "workspace_id", None)
+        for name in sorted(d for d in domains if d not in (UNCLASSIFIED, ARCHIVE)):
+            if self._domain_has_owner_shelf(name):
+                continue
+            match = None
+            for cand in store.list_active(workspace_id=workspace, limit=500):
+                labels = {getattr(cand, "normalized_label", ""), *(
+                    str(a).strip().lower() for a in (getattr(cand, "aliases", None) or [])
+                )}
+                if normalize_label(name) in labels or normalize_label(name) == getattr(cand, "normalized_label", ""):
+                    match = cand
+                    break
+            # Transition (b): growth-built only — no DomainCandidate means reorg/Owner shelf.
+            if match is None or getattr(match, "lifecycle", None) == CONFIRMED_STATUS:
+                continue
+            renamable.append(name)
+        if not renamable:
+            return None
+        key = concept_key(proposed)
+        keyed = [d for d in renamable if key and concept_key(d) == key]
+        if len(keyed) == 1:
+            return keyed[0]
+        spread = Counter(t for o in renamable for t in core_tokens(o))
+        words = {t for t in core_tokens(proposed) if spread[t] < 2}
+        scores = {o: core_overlap(words, {t for t in core_tokens(o) if spread[t] < 2}) for o in renamable}
+        best = max(scores.values(), default=0)
+        winners = [o for o, v in scores.items() if v == best]
+        if best and len(winners) == 1:
+            return winners[0]
+        return None
+
+    def _domain_has_owner_shelf(self, domain: str) -> bool:
+        """True when any visible source under this domain was placed by the Owner."""
+        for item in self.library.list_sources(domain=domain):
+            shelf = self.library._current(item["id"])
+            if shelf is not None and shelf.get("by") == "owner":
+                return True
+        return False
+
     # -- decisions ----------------------------------------------------------------
 
     def accept(self, proposal_id: str) -> dict[str, Any]:
@@ -494,6 +671,9 @@ class LibraryReorg:
                 self._append({**proposal, "status": SUPERSEDED, "at": _now(), "note": "shelf_changed"})
                 raise ReorgError("stale", 409)
             to = proposal["to"]
+            # LIB-GROWTH-DOMAIN-CANDIDATES-001: renaming a growth domain reuses its code under the new label.
+            if proposal.get("rename_domain"):
+                self.codes.reuse_domain_code(old_name=str(proposal["rename_domain"]), new_name=to["domain"])
             # Codes are never renumbered or reused: with none left, refuse before anything moves.
             no_code = proposal.get("needs_shelf") or self.codes.missing(to["domain"], to["topic"])
             if no_code:

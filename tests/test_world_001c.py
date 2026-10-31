@@ -169,7 +169,8 @@ def test_knowledge_with_zero_placement_remains_unassigned() -> None:
 # =====================================================================
 
 
-def test_source_growth_shared_run_creates_placement() -> None:
+def test_source_growth_builds_candidates_without_placement() -> None:
+    # LIB-GROWTH-DOMAIN-CANDIDATES-001: growth supplies candidate signals; reorg places formally.
     _context, signals, domains, placements, knowledge, formation, _graph = _stack()
     concept = _concept("法規縫隙創業", source_refs=["youtube:vidA"])
     outcome = GrowthOutcome(delta=GrowthDelta(concepts_added=1), created=[concept])
@@ -177,10 +178,12 @@ def test_source_growth_shared_run_creates_placement() -> None:
     formation.evaluate_source_growth(outcome, source_ref="youtube:vidA", run_id="run_a")
     result = formation.evaluate_source_growth(outcome, source_ref="youtube:vidB", run_id="run_b")
 
-    assert result.placements, "second independent source crosses the domain threshold and places"
-    placement = placements.list_all(workspace_id=WORKSPACE)[0]
-    assert placement.knowledge_ref == concept.id
-    assert set(placement.independence_groups) == {"youtube:vidA", "youtube:vidB"}
+    assert result.formed == []
+    assert result.placements == []
+    assert placements.list_all(workspace_id=WORKSPACE) == []
+    assert any(c["label"] == "法規縫隙創業" for c in result.candidates)
+    signal = signals.find_by_label(workspace_id=WORKSPACE, label="法規縫隙創業")
+    assert set(signal.independence_keys) == {"youtube:vidA", "youtube:vidB"}
 
 
 def test_same_video_variants_do_not_duplicate_independent_support() -> None:

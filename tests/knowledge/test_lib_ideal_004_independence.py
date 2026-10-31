@@ -105,6 +105,7 @@ def _formation():
 
 
 def test_domain_formation_needs_two_documents_not_two_versions(tmp_path: Path):
+    # LIB-GROWTH-DOMAIN-CANDIDATES-001: ADR-086 at form_from_growth_candidate (not growth).
     library, service = _setup(tmp_path)
     v1 = _drop(service, {"d/r.pdf": A})["d/r.pdf"]
     v2 = _drop(service, {"d/r.pdf": B})["d/r.pdf"]
@@ -113,8 +114,10 @@ def test_domain_formation_needs_two_documents_not_two_versions(tmp_path: Path):
     formation, domains, outcome = _formation()
     for n, item in enumerate((v1, v2, copy)):
         formation.evaluate_source_growth(outcome, source_ref=_key(library, item), run_id=f"r{n}")
+    assert formation.form_from_growth_candidate("季報") is None
     assert domains.list_active(workspace_id=WS) == []
     formation.evaluate_source_growth(outcome, source_ref=_key(library, other), run_id="r9")
+    assert formation.form_from_growth_candidate("季報") is not None
     assert len(domains.list_active(workspace_id=WS)) == 1
 
 
@@ -135,6 +138,7 @@ def test_domain_formation_old_signal_folder_key_plus_new_version_counts_once():
     formation.key_resolver = lambda: KeyResolver(sources)
     formation.evaluate_source_growth(outcome, source_ref=OLD, run_id="old")
     formation.evaluate_source_growth(outcome, source_ref=source_independence_key(sources[1].metadata, A2), run_id="new")
+    assert formation.form_from_growth_candidate("季報") is None
     assert domains.list_active(workspace_id=WS) == []
 
 
@@ -197,14 +201,20 @@ def test_reject_response_counts_one_document_once():
 
 
 def test_domain_groups_are_served_resolved_and_stored_raw():
-    """A domain formed before LIB-IDEAL-004 from A (folder key) and G; A's v2 then adds A's root."""
+    """A domain formed before LIB-IDEAL-004 from A (folder key) and G; A's v2 then adds A's root.
+
+    LIB-GROWTH-DOMAIN-CANDIDATES-001: promote via form_from_growth_candidate (ADR-086 layer).
+    Form once without the resolver (stores raw OLD+G1), then reinforce after A's v2 with the resolver.
+    """
     G1 = "source.ingest.g1"
     sources = [_src(A1, independence_key=OLD), _src(A2, independence_key=A1, lineage=A1), _src(G1)]
     formation, domains, outcome = _formation()
     formation.evaluate_source_growth(outcome, source_ref=OLD, run_id="old-a")  # no resolver: as before the change
     formation.evaluate_source_growth(outcome, source_ref=G1, run_id="old-g")
+    assert formation.form_from_growth_candidate("季報") is not None  # stores raw OLD + G1
     formation.key_resolver = lambda: KeyResolver(sources)
     formation.evaluate_source_growth(outcome, source_ref=source_independence_key(sources[1].metadata, A2), run_id="new")
+    assert formation.form_from_growth_candidate("季報") is not None  # reinforces with resolved A1
     [domain] = domains.list_active(workspace_id=WS)
     assert len(domain.independence_groups) == 3  # the stored row is not rewritten
     assert domain.to_safe_dict(KeyResolver(sources))["independence_groups"] == [A1, G1]

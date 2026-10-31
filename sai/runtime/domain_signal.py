@@ -107,6 +107,28 @@ def is_archived(signal: DomainSignal) -> bool:
     return isinstance(cleanup, dict) and cleanup.get("status") == "archived"
 
 
+# LIB-GROWTH-DOMAIN-CANDIDATES-001: growth writes domain signals as candidates, never formal domains.
+# Callers: domain_formation.evaluate_source_growth, library_reorg needs_shelf marking,
+# tests/test_lib_growth_domain_candidates_001.py. Extends this existing store (not a new file).
+# JSONL rows keep created_at/updated_at as ISO-8601 UTC seconds; metadata adds kind/origin/status.
+GROWTH_CANDIDATE_KIND = "candidate"
+GROWTH_CANDIDATE_ORIGIN = "growth"
+CANDIDATE_STATUS_OPEN = "open"
+CANDIDATE_STATUS_NEEDS_SHELF = "needs_shelf"
+
+
+def is_growth_candidate(signal: DomainSignal) -> bool:
+    """True when this signal is growth material for reorg, not a formal domain."""
+    meta = signal.metadata or {}
+    return meta.get("kind") == GROWTH_CANDIDATE_KIND or meta.get("origin") == GROWTH_CANDIDATE_ORIGIN
+
+
+def candidate_status(signal: DomainSignal) -> str:
+    """open | needs_shelf — needs_shelf does not consume a MAX_DOMAINS slot."""
+    status = str((signal.metadata or {}).get("status") or CANDIDATE_STATUS_OPEN)
+    return status if status else CANDIDATE_STATUS_OPEN
+
+
 def _normalize_label(label: str) -> str:
     return " ".join(str(label or "").strip().lower().split())
 
@@ -218,6 +240,7 @@ class DomainSignalStore:
         reason: str = "",
         run_id: Optional[str] = None,
         independence_key: Optional[str] = None,
+        metadata: Optional[dict[str, Any]] = None,
     ) -> DomainSignal:
         """Record one occurrence. A repeat of the same (workspace, label)
         strengthens the existing signal (observed_count, reason, run_ids)
@@ -230,10 +253,14 @@ class DomainSignalStore:
         `run_id` is deliberately NOT added to source_run_ids: that field
         stays a pure "distinct conversation turn" count, kept orthogonal to
         source independence so formation policy can tell "two conversation
-        turns" apart from "one source activation" without conflating them."""
+        turns" apart from "one source activation" without conflating them.
+
+        `metadata` (LIB-GROWTH-DOMAIN-CANDIDATES-001) merges into the row:
+        growth candidates set kind/origin/status without creating a Domain."""
         with self._write:  # Track A R7: one write lock with reset/restore
             label = str(label or "").strip()
             norm = _normalize_label(label)
+            patch = dict(metadata or {})
             existing = self._find(workspace_id=workspace_id, normalized_label=norm) if norm else None
             if existing is not None:
                 run_ids = list(existing.source_run_ids)
@@ -245,6 +272,7 @@ class DomainSignalStore:
                 # USER_NAMED is stronger signal than INFERRED — an explicit naming
                 # upgrades a previously-inferred signal, never the reverse.
                 new_origin = USER_NAMED if USER_NAMED in (existing.origin, origin) else INFERRED
+                merged_meta = {**(existing.metadata or {}), **patch}
                 return self._append_and_index(
                     replace(
                         existing,
@@ -254,6 +282,7 @@ class DomainSignalStore:
                         source_run_ids=run_ids,
                         independence_keys=independence_keys,
                         observed_count=existing.observed_count + 1,
+                        metadata=merged_meta,
                     )
                 )
             return self._append_and_index(
@@ -264,6 +293,7 @@ class DomainSignalStore:
                     reason=reason,
                     source_run_ids=[run_id] if (run_id and not independence_key) else [],
                     independence_keys=[independence_key] if independence_key else [],
+                    metadata=patch,
                 )
             )
 
@@ -293,4 +323,10 @@ __all__ = [
     "INFERRED",
     "new_signal_id",
     "is_archived",
+    "GROWTH_CANDIDATE_KIND",
+    "GROWTH_CANDIDATE_ORIGIN",
+    "CANDIDATE_STATUS_OPEN",
+    "CANDIDATE_STATUS_NEEDS_SHELF",
+    "is_growth_candidate",
+    "candidate_status",
 ]
