@@ -295,7 +295,9 @@ def test_model_level_cooldown_does_not_disable_the_provider(monkeypatch):
     qwen = Qwen()
     router = _router(monkeypatch, qwen=qwen, qwen_model="qwen-plus")
     first = router.generate("hi")
-    assert first.provider == "mock"  # nothing real answered
+    # MODEL-CHAIN-002: exhausted real routes return an error, not a silent mock.
+    assert first.status == "error" and first.mock is False
+    assert first.provider == "qwen" and first.error_code == "QUOTA_EXHAUSTED"
     assert router.health.get("qwen", "qwen-plus").health(router.health._clock()) == "BLOCKED"
 
     router.settings.update("qwen", model="qwen-plus-latest")

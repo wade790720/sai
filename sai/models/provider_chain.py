@@ -11,7 +11,7 @@ from __future__ import annotations
 
 from typing import Any, Callable, Optional
 
-from sai.models.schema import Capability, ProviderErrorCode
+from sai.models.schema import ProviderErrorCode
 
 #: The provider refused this model before answering: the next model may answer.
 CHAIN_SWITCH = frozenset({
@@ -82,18 +82,14 @@ def answer_route(router: Any, *, task_type: str, capability: str) -> tuple[Optio
 def provider_chain(router: Any, provider: Optional[str], capability: Optional[str] = None) -> list[str]:
     """The models a library request may use at this provider, in order.
 
-    The capability's own chain, else the provider's GENERAL chain (a library request
-    uses the same models the chat does). A router without chains: the provider's model.
+    Delegates to ModelRouter.model_chain (MODEL-CHAIN-002): the capability's own
+    chain, else the provider's GENERAL chain; a one-model own chain is never
+    widened by GENERAL. A router without chains: the provider's model.
     """
     if not provider:
         return []
     if hasattr(router, "model_chain"):
-        chain = list(router.model_chain(provider, capability))
-        if len(chain) < 2 and capability not in (None, Capability.GENERAL.value):
-            general = list(router.model_chain(provider, Capability.GENERAL.value))
-            if len(general) > len(chain):
-                chain = general
-        return [m for m in chain if m]
+        return [m for m in router.model_chain(provider, capability) if m]
     model = getattr((getattr(router, "providers", None) or {}).get(provider), "model", None)
     return [str(model)] if model else []
 

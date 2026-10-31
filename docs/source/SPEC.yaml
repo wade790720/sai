@@ -1,11 +1,19 @@
 system:
   name: Sai
-  version: "0.21"
+  version: "0.22"
   type: Personal Cognitive Operating System
   project_root: "C:\\Users\\Wade_TPE\\Documents\\Sai"
   status: Active
   authority: Wade + Sai Architecture Review
   change_note: >
+    2026-10-31 (MODEL-CHAIN-002 / ADR-090, proposed; Fable approved
+    this SPEC lift on the ticket): version 0.22. A capability without its
+    own model_chain uses the same provider's GENERAL chain (primary still
+    first); GENERAL missing too is [model]. A capability that HAS a chain
+    (even one model) is never overridden by GENERAL. An exhausted chain
+    returns an error (e.g. QUOTA_EXHAUSTED) with result.mock false; mock
+    answers only when the caller asked (prefer_mock / explicit provider /
+    tests). Vision routes stay unchanged. config/models.yaml unchanged.
     2026-10-31 (INTAKE-ONEFLOW-001 / ADR-089, proposed; Fable approved
     this SPEC change on the ticket): version 0.21. After inventory,
     Knowledge files are confirmed and activated onto the library with
@@ -2781,15 +2789,17 @@ test_data_cleanup:
   tool: "scripts/cleanup_test_data.py --preview (read-only, writes nothing under the data root) / --apply --from-preview FILE --groups g1,g2 --confirm CLEANUP (snapshot first, then append-only archive through each store's retire path) / --restore SNAPSHOT_ID (replaces the five files whole). A real root needs --allow-real-root; apply and restore refuse while the runtime listens on :8787."
   members: "--members id1,id2 (comma-separated item ids) archives only those items. It requires --groups, and every id must be a member of the named groups in that preview; an empty list, a duplicate id or an id outside the groups is refused. Every refusal comes before the snapshot, so a refusal writes nothing. The apply output lists `archived_ids`."
 
-# MODEL-CHAIN-001 - model chain inside a provider (merge be09a0e)
+# MODEL-CHAIN-001/002 - model chain inside a provider (merge be09a0e; 002 SPEC lift)
 model_chain:
   status: implemented
-  source_task: MODEL-CHAIN-001
-  decision: ADR-077
-  config: "providers.<name>.model_chain in config/models.yaml, keyed by Capability value (GENERAL, CODING, ...). Each value lists models of that provider, in order. Blank and repeated entries are dropped. A provider or capability without a chain is [model], as before. ModelRouter.model_chain(provider, capability) reads it."
+  source_task: MODEL-CHAIN-002
+  decision: ADR-090
+  prior: "MODEL-CHAIN-001 / ADR-077"
+  config: "providers.<name>.model_chain in config/models.yaml, keyed by Capability value (GENERAL, CODING, ...). Each value lists models of that provider, in order. Blank and repeated entries are dropped. A capability without its own chain uses that provider's GENERAL chain (primary still first). GENERAL missing too is [model]. A capability that HAS a chain (even one model) is never overridden by GENERAL (MODEL-CHAIN-002 / ADR-090). ModelRouter.model_chain(provider, capability) reads it."
   first_model: "The provider's current model (Settings > environment > config) leads the GENERAL chain. A model chosen in Settings or the environment also leads any other chain that lists it. 設為首選 and then save in Settings makes a model the first of its chain; the choice stays after a restart."
   qwen: "Only qwen has chains: model qwen3.8-max; GENERAL [qwen3.8-max, deepseek-v4-pro, glm-5.2, glm-5.1]; CODING [kimi-k2.7-code, qwen3.8-max]. qwen-plus stays in known_models only. The YAML holds model ids only; budgets and end dates are set in Settings."
   vision: "Vision routes (the vision block) do not use chains."
+  exhausted_chain: "When every model of the real providers tried for a request has refused or been skipped (quota, cooldown, failure), the router returns an error with the existing error_code (for example QUOTA_EXHAUSTED) and result.mock false. It never falls through to mock unless the caller asked for mock (provider=mock, only_providers includes mock, or SaiCore prefer_mock which pins mock). Tests that pin mock still get mock. Vision routes are unchanged."
   baseline: "The SAI_TRACKED quota of one (provider, model) in data/settings/providers.json: total (tokens), baseline_used, baseline_at, expiration (YYYY-MM-DD) and optional window. window accepts only \"allocation\": a one-time free allocation, not a monthly window. Settings sends window allocation when a free quota has an end date."
   early_switch: "quota_state is EXPIRED when the local date is on or after expiration, and NEARLY_USED when baseline_used plus Sai's observed tokens since baseline_at reach 95% of total. Either one skips the model with no call (attempt outcome SKIPPED_QUOTA, error_code QUOTA_EXHAUSTED) and moves to the next model. This applies only in a chain of 2 or more models and only when allow_fallback is true; a provider with one model still calls it. The count uses the usage ledger rows this runtime loaded; other tools on the same key are not counted, so a real quota error still switches."
   allocation_cooldown: "QUOTA_EXHAUSTED on a model whose baseline has window allocation and an expiration cools that model down until local midnight at the start of the expiration date, when that is in the future. Otherwise the cooldown stays 30 minutes (provider_control.cooldown). The rule is in the shared failure record, so a vision model with such a baseline gets it too."

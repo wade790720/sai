@@ -149,25 +149,42 @@ class ModelRouter:
         return "environment" if src.get("env_model") else "config"
 
     def model_chain(self, name: str, capability: Optional[str] = None) -> list[str]:
-        """MODEL-CHAIN-001: the models of one provider to try for a capability, in order.
+        """MODEL-CHAIN-001/002: the models of one provider to try for a capability, in order.
 
         `providers.<name>.model_chain` in config/models.yaml, keyed by Capability
-        value. A provider or capability with no chain is `[model]`, exactly as
-        before. The provider's current model (Settings > environment > config)
-        is the first model of the GENERAL chain; a model chosen in Settings or
-        the environment also moves to the front of any other chain that lists it.
+        value. A capability with no chain of its own uses that provider's GENERAL
+        chain (primary still first). GENERAL missing too is `[model]`. A capability
+        that HAS a chain — even one model — is never overridden by GENERAL
+        (MODEL-CHAIN-002 / GRANT-CHAIN N3). The provider's current model
+        (Settings > environment > config) leads the GENERAL chain (and a GENERAL
+        fallback); a model chosen in Settings or the environment also moves to
+        the front of any other chain that lists it.
         """
         p = self.providers.get(name)
         model = getattr(p, "model", name) if p is not None else name
         cap = capability or Capability.GENERAL.value
-        raw = (((self.config.get("providers") or {}).get(name) or {}).get("model_chain") or {}).get(cap)
-        chain: list[str] = []
-        for m in raw if isinstance(raw, list) else []:
-            if isinstance(m, str) and m.strip() and m.strip() not in chain:
-                chain.append(m.strip())
-        if not chain:
+        chains = ((self.config.get("providers") or {}).get(name) or {}).get("model_chain") or {}
+
+        def clean(raw: Any) -> list[str]:
+            out: list[str] = []
+            for m in raw if isinstance(raw, list) else []:
+                if isinstance(m, str) and m.strip() and m.strip() not in out:
+                    out.append(m.strip())
+            return out
+
+        own = clean(chains.get(cap))
+        used_general = False
+        if not own and cap != Capability.GENERAL.value:
+            own = clean(chains.get(Capability.GENERAL.value))
+            used_general = bool(own)
+        if not own:
             return [model]
-        if cap == Capability.GENERAL.value or (model in chain and self.model_source(name) != "config"):
+        chain = own
+        if (
+            cap == Capability.GENERAL.value
+            or used_general
+            or (model in chain and self.model_source(name) != "config")
+        ):
             chain = [model] + [m for m in chain if m != model]
         return chain
 
@@ -583,6 +600,14 @@ class ModelRouter:
         # provider is ever tried, whatever is skipped (disabled, no key, quota).
         if only_providers is not None:
             chain = [name for name in chain if name in only_providers]
+        # MODEL-CHAIN-002: mock answers only when the caller asked for it
+        # (provider="mock", only_providers includes mock, or SaiCore prefer_mock
+        # which pins provider). An exhausted real chain returns an error.
+        explicit_mock = provider == "mock" or (
+            only_providers is not None and "mock" in only_providers
+        )
+        if not explicit_mock:
+            chain = [name for name in chain if name != "mock"]
         # AUDIT-CORR-001 F09: no eligible provider is an explicit
         # unavailability, not a quiet hop to mock. Falling through here would
         # defeat the constraint the caller asked for.
@@ -858,12 +883,9 @@ class ModelRouter:
 
         if last is not None:
             return finish(last, ok=False)
-        # Every candidate was skipped as ineligible (AUDIT-CORR-001-D F09):
-        # that is the same unavailability as an empty chain, and must not
-        # become a silent hop to mock outside the allowlist.
-        if not attempted:
-            return self._no_eligible_provider(privacy_requirement, allow)
-        return self.providers["mock"].generate(request.prompt)
+        # Every candidate was skipped as ineligible (AUDIT-CORR-001-D F09), or
+        # MODEL-CHAIN-002 removed the silent mock hop: same explicit failure.
+        return self._no_eligible_provider(privacy_requirement, allow)
 
     def _record_success(self, name: str, model_name: str, result: ModelResponse) -> None:
         self.health.record_success(name, model_name, result.latency_ms)

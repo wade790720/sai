@@ -202,7 +202,9 @@ def test_three_adapters_leave_prototype_together(monkeypatch: pytest.MonkeyPatch
 
     if case == "auth":
         assert calls == [first]
-        assert result.provider == "mock" and result.status == "ok"
+        # MODEL-CHAIN-002: AUTH_FAILED ends the provider; no silent hop to mock.
+        assert result.status == "error" and result.error_code == "AUTH_FAILED"
+        assert result.provider == provider and result.mock is False
         assert "model_switches" not in result.metadata
         failed = result.metadata["attempts"][0]
         assert (failed["provider"], failed["model"], failed["outcome"], failed["error_code"]) == (
