@@ -427,12 +427,95 @@ QUERY_CHECK_SYSTEM = (
 )
 
 
-def parse_verdicts(data: Optional[dict[str, Any]], n: int) -> Optional[list[bool]]:
-    """Exactly n ALLOW/REJECT verdicts, or None (the caller fails closed)."""
-    v = (data or {}).get("verdicts")
-    if not isinstance(v, list) or len(v) != n or any(x not in ("ALLOW", "REJECT") for x in v):
+_VERDICT_WORD = re.compile(r"\b(ALLOW|REJECT)\b", re.I)
+
+
+def _verdict_tokens(value: Any) -> Optional[list[str]]:
+    """ALLOW/REJECT words from a list, a string, or a JSON-array string.
+
+    A token that is present but is neither word returns None (fail closed).
+    """
+    if isinstance(value, str):
+        stripped = value.strip()
+        if stripped.startswith("["):
+            try:
+                loaded = json.loads(stripped)
+            except ValueError:
+                loaded = None
+            if isinstance(loaded, list):
+                return _verdict_tokens(loaded)
+        return [m.group(1).upper() for m in _VERDICT_WORD.finditer(stripped)]
+    if not isinstance(value, list):
         return None
-    return [x == "ALLOW" for x in v]
+    out: list[str] = []
+    for item in value:
+        raw = item
+        if isinstance(item, dict):
+            raw = item.get("verdict", item.get("decision"))
+        if not isinstance(raw, str):
+            return None
+        word = raw.strip().upper().strip(".,;:")
+        if word not in ("ALLOW", "REJECT"):
+            return None
+        out.append(word)
+    return out
+
+
+def _verdicts_in_object(data: dict[str, Any]) -> Optional[list[str]]:
+    if "verdicts" in data:
+        return _verdict_tokens(data.get("verdicts"))
+    if "verdict" in data:
+        return _verdict_tokens(data.get("verdict"))
+    return None
+
+
+def _json_objects(text: str) -> list[dict[str, Any]]:
+    """Every JSON object in the text, including one that sits after a broken prefix."""
+    decoder = json.JSONDecoder()
+    found: list[dict[str, Any]] = []
+    start = 0
+    while True:
+        brace = text.find("{", start)
+        if brace < 0:
+            return found
+        try:
+            obj, _end = decoder.raw_decode(text, brace)
+        except json.JSONDecodeError:
+            start = brace + 1
+            continue
+        if isinstance(obj, dict):
+            found.append(obj)
+        start = brace + 1
+
+
+def parse_verdicts(data: Any, n: int) -> Optional[list[bool]]:
+    """Exactly n ALLOW/REJECT verdicts, or None (the caller fails closed).
+
+    Accepts the parsed object or the raw model text: a fenced object, prose
+    around it, a string ``verdicts`` field, and either letter case. One extra
+    or one missing verdict is still None.
+    """
+    words = _verdict_words(data, n)
+    if words is None or len(words) != n:
+        return None
+    return [word == "ALLOW" for word in words]
+
+
+def _verdict_words(data: Any, n: int) -> Optional[list[str]]:
+    if isinstance(data, dict):
+        return _verdicts_in_object(data)
+    if not isinstance(data, str):
+        return None
+    keyed = [obj for obj in _json_objects(data) if "verdicts" in obj or "verdict" in obj]
+    if keyed:
+        matched = []
+        for obj in keyed:
+            words = _verdicts_in_object(obj)
+            if words is not None and len(words) == n:
+                matched.append(words)
+        return matched[-1] if matched else None
+    found = [m.group(1).upper() for m in _VERDICT_WORD.finditer(data)]
+    return found or None
 
 
 def plan_queries(data: Optional[dict[str, Any]], limit: int) -> list[tuple[str, Any]]:
@@ -826,6 +909,7 @@ class ResearchCoordinator:
         self.synthesized = False
         self.search_consent: Any = None  # LIVING-004C SearchConsent, transient
         self.planned_queries: list[tuple[str, Any]] = []  # transient: never persisted
+        self.last_model_text: Optional[str] = None
 
     # -- bookkeeping -------------------------------------------------------------
     def state(self, state: str) -> None:
@@ -922,12 +1006,18 @@ class ResearchCoordinator:
             if attempt:
                 self.run["usage"]["repairs"] += 1
                 prompt += "\n\nYour previous output was not the required JSON object. Return ONLY that JSON."
+            meta: dict[str, Any] = {"research_stage": stage, "research_run_id": self.run["research_run_id"]}
+            # Chat Completions providers already forward an allowlisted extra_body.
+            # json_object is the one they accept; Anthropic and the Responses API ignore it.
+            if stage == "query_check":
+                meta["extra_body"] = {"response_format": {"type": "json_object"}}
             req = ModelRequest(prompt=prompt, system=system, capability="GENERAL", max_tokens=max_tokens,
-                               metadata={"research_stage": stage, "research_run_id": self.run["research_run_id"]})
+                               metadata=meta)
             resp = self.model(stage, lambda: self.router.generate_request(
                 req, provider=self.provider_hint, allow_fallback=self.allow_fallback))
             if resp.status != "ok" or resp.error:
                 return None
+            self.last_model_text = resp.text
             if not structured:
                 return resp
             data = parse_json(resp.text)
