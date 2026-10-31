@@ -159,6 +159,14 @@ routing_rules:
     - kimi
     - qwen
     - mock
+  # LIB-ROUTING-RULE-001: library uses (reorg, activate growth, understand, essence)
+  # resolve here — qwen first for free quota; chat / knowledge_extraction unchanged.
+  library:
+    - qwen
+    - groq
+    - kimi
+    - openai
+    - anthropic
   default:
     - anthropic
     - openai

@@ -45,6 +45,7 @@ _QUICK_RELPATHS = frozenset(
         "test_foundation_corr001.py",
         "test_knowledge_trust_001.py",
         "test_home_model_switch.py",
+        "test_lib_routing_rule_001.py",
         "test_living_001.py",
         "test_cors_origins_env.py",
         "test_sec_http_host_001.py",
