@@ -14,7 +14,7 @@
 - 聊天回合：`SaiCore._turn_growth`（`sai/runtime/core.py:1888`）是 inline 與背景 worker 唯一的入口（GROWTH-PROVIDER-BIND-001）。只用回答這一輪的服務與它的鏈。由 mock 代答（`prefer_mock` 關閉）時跳過，記 `skipped_mock_answer`；服務不明（舊 job、舊重播）時跳過，記 `provider_unknown`。`post_turn_provider` 在 `PRIVATE_METADATA`，不送給畫面。
 - 啟用來源：`GrowthService.from_activated_source(grant=...)`（`sai/runtime/growth_service.py:296`）已經能接授權，但 `server.py` 的 `_grow_from_activated_bundle`（:3296）沒有傳授權進去。所以啟用的成長仍走一般路由（`routing.py` 的 KNOWLEDGE_EXTRACTION 順序，帶 fallback，最後是 mock）。這就是 LIB-ACTIVATE-GROWTH-GRANT-001 要修的。
 - world routing：WORLD-ROUTE-PROVIDER-BIND-001 讓它也綁回答的服務，規則同成長（`SaiCore._turn_world`，core.py:1900；兩者共用 `_unbound_turn`（:1908）判斷要不要跳過）。
-- **已知缺口（還沒有票）**：背景 job 裡的成長或 world routing 失敗時，job 會在幾秒內重試，最多 3 次（`cognition_job.py` `MAX_ATTEMPTS`）。timeout 會讓那個模型進入冷卻；鏈上只有一個模型時，重試不會付費。鏈上有兩個以上模型時，重試會跳過冷卻中的模型，改呼叫下一個，等於在 timeout 後立刻多付一次。這和 ADR-087「timeout 就停」的精神不一致。建議改成：timeout 之後，這一批等下一輪再試，不在同一個 job 內換模型。
+- **已知缺口（JOB-RETRY-TIMEOUT-001，P2，交給 Cursor；Depends On LIB-ACTIVATE-GROWTH-GRANT-001）**：背景 job 裡的成長或 world routing 失敗時，job 會在幾秒內重試，最多 3 次（`cognition_job.py` `MAX_ATTEMPTS`）。timeout 會讓那個模型進入冷卻；鏈上只有一個模型時，重試不會付費。鏈上有兩個以上模型時，重試會跳過冷卻中的模型，改呼叫下一個，等於在 timeout 後立刻多付一次。這和 ADR-087「timeout 就停」的精神不一致。建議改成：timeout 之後，這一批等下一輪再試，不在同一個 job 內換模型。
 
 ### 領域與整理（LIB-GROWTH-DOMAIN-CAP-001）
 - 上限：`MAX_DOMAINS` = 8，計算全部 active domain，一個數字。
