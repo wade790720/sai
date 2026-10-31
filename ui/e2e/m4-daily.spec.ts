@@ -9,15 +9,35 @@ const pad = (n: number) => String(n).padStart(2, '0')
 const d = new Date()
 const today = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
 
-/** A draft needs a source: mark one existing highlight APPLY, and clear today's plan from an earlier run. */
+/** A draft needs an APPLY highlight. This test creates its own, so it does not wait for m2. */
+async function seedApplyHighlight(request: APIRequestContext) {
+  const quote = `e2eapply${Date.now().toString(36)}`
+  const sent = await request.post(`${API}/v1/chat`, {
+    headers: ORIGIN,
+    data: { input: `remember ${quote} for today`, client_turn_id: `e2e${Date.now()}` },
+  })
+  const chat = await sent.json()
+  expect(sent.ok(), JSON.stringify(chat)).toBeTruthy()
+  const threadId = chat.turn?.thread_id
+  const messageId = chat.turn?.assistant_message_id
+  expect(threadId, 'the chat did not name a thread').toBeTruthy()
+  expect(messageId, 'the chat did not name the reply').toBeTruthy()
+  const created = await request.post(`${API}/v1/highlights`, {
+    headers: ORIGIN,
+    data: {
+      quote,
+      note: 'e2e daily source',
+      intent: 'APPLY',
+      anchor: { kind: 'chat', thread_id: threadId, message_id: messageId, start: 0, end: 1, quote_hash: 'ignored' },
+    },
+  })
+  const saved = await created.json()
+  expect(created.ok(), JSON.stringify(saved)).toBeTruthy()
+}
+
+/** Seed this test's own highlight, then clear today's plan from an earlier run. */
 async function prepare(request: APIRequestContext) {
-  const list = await (await request.get(`${API}/v1/highlights?limit=20`)).json()
-  expect(list.items.length, 'the isolated Workspace needs at least one highlight (m2 creates them)').toBeGreaterThan(0)
-  const ex = list.items[0]
-  if (ex.intent !== 'APPLY') {
-    const res = await request.patch(`${API}/v1/highlights/${ex.id}`, { headers: ORIGIN, data: { expected_revision: ex.revision, intent: 'APPLY' } })
-    expect(res.ok()).toBeTruthy()
-  }
+  await seedApplyHighlight(request)
   const { plan } = await (await request.get(`${API}/v1/daily/${today}`)).json()
   if (plan) {
     // A DRAFT with no items is "no plan yet" on the island, so the draft button shows again.

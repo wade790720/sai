@@ -47,9 +47,15 @@ test('sandbox: start, banner, tour steps 1-4 on demo data, exit', async ({ page 
   await expect(page.locator('.sn-tour-spot')).toBeVisible()
   await card.getByRole('button', { name: 'Next' }).click()
 
-  // Step 2: the tour asks the demo question; the step moves on by itself when the reply lands.
+  // Step 2: the tour asks the demo question. The reply lands in the home answer panel,
+  // which is what moves the step on; the highlight step then opens the full thread.
   const ask = page.getByRole('dialog', { name: 'Ask a question' })
+  const panelSawReply = page.waitForFunction(() => {
+    const panel = document.querySelector('aside.sn-answer')
+    return !!panel && (panel.textContent ?? '').includes('Demo reply')
+  })
   await ask.getByRole('button', { name: /Ask it for me/ }).click()
+  await panelSawReply
   const reply = page.locator('.sn-chat-turn[data-message-id]').last()
   await expect(reply).toBeVisible({ timeout: 30_000 })
   await expect(reply).toContainText('Demo reply')

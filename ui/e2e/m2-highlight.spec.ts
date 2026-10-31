@@ -22,8 +22,11 @@ async function askAndHighlight(page: Page) {
   const ask = page.getByRole('textbox', { name: 'Ask Sai…' })
   await ask.fill(`e2e ${quote}`)
   await ask.press('Enter')
-  // HOME-CHAT-STAY: the answer stays on Home; highlights are made in the full thread.
-  await page.getByRole('button', { name: /See the full chat/ }).click({ timeout: 30_000 })
+  // HOME-ANSWER-RIGHT: the reply lands in the panel beside the orb.
+  const panel = page.getByRole('complementary', { name: "Sai's answer" })
+  await expect(panel.locator('.sai-msg--sai').filter({ hasText: quote })).toBeVisible({ timeout: 30_000 })
+  // A highlight needs the message id, which only the full thread renders.
+  await panel.getByRole('button', { name: /See the full chat/ }).click()
 
   // The mock provider echoes the question. The reply gets its stored id after one
   // re-read of the thread; only then is it highlightable (data-message-id).
