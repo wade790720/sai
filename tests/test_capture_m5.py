@@ -161,6 +161,17 @@ def test_token_with_wrong_origin_and_on_other_routes(served):
     assert core.excerpts.stats()["active"] == 0
 
 
+def test_capture_status_without_origin_accepts_matching_token(served):
+    """Chrome extension GETs often omit Origin; popup refresh must not wipe a good token."""
+    _, base = served
+    token = _pair(base)
+    assert _req("GET", f"{base}/v1/capture/status", origin=None, token=token) == (
+        200, {"ok": True, "paired": True, "workspace_label": "workspace.local-default"})
+    assert _req("GET", f"{base}/v1/capture/status", origin=OTHER_EXT, token=token) == (
+        403, {"ok": False, "error": "forbidden_origin"})
+    assert _req("POST", f"{base}/v1/capture/highlight", _web(), origin=None, token=token)[0] == 201
+
+
 def test_capture_highlight_web_shape_redaction_and_derived_origin(served):
     core, base = served
     token = _pair(base)

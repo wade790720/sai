@@ -2604,18 +2604,20 @@ capture_surface:
     extension exchanges it at POST /v1/capture/pair/complete {code,
     extension_origin} for a capture token (stored server-side as a hash,
     per Workspace, revocable in Settings: DELETE /v1/capture/pair). Capture
-    routes accept requests only with header X-Sai-Capture-Token and an
-    Origin of chrome-extension://<the paired id>; the token never grants any
-    other route. Before any token-bearing call the extension proves the
-    listener is Sai: GET /v1/capture/hello?challenge=<hex 32-128> (no token;
-    CAPTURE-HELLO-ORIGIN-001: absent Origin still proves with the Workspace's
-    unique pairing; a present Origin that is not a chrome-extension:// origin
-    is 403 forbidden_origin; a present chrome-extension:// Origin that is not
-    the paired id is 401 not_paired; 400 invalid_challenge; 401 not_paired when
-    unpaired) -> {ok, proof = hex HMAC-SHA256(key = the stored sha256(token)
-    bytes, msg = challenge)}. The extension sends its token only after the
-    proof matches, and clears its token on a 401 only when the listener still
-    proves the pairing.
+    routes accept requests only with header X-Sai-Capture-Token; a present
+    Origin must be chrome-extension://<the paired id>. CAPTURE-HELLO-ORIGIN-001:
+    when Origin is absent (Chrome extension GETs often omit it), a matching
+    token is enough on status/highlight/transcript; a present wrong Origin is
+    still 403. The token never grants any other route. Before any token-bearing
+    call the extension proves the listener is Sai: GET /v1/capture/hello
+    ?challenge=<hex 32-128> (no token; absent Origin still proves with the
+    Workspace's unique pairing; a present Origin that is not a
+    chrome-extension:// origin is 403 forbidden_origin; a present
+    chrome-extension:// Origin that is not the paired id is 401 not_paired;
+    400 invalid_challenge; 401 not_paired when unpaired) -> {ok, proof = hex
+    HMAC-SHA256(key = the stored sha256(token) bytes, msg = challenge)}. The
+    extension sends its token only after the proof matches, and clears its
+    token on a 401 only when the listener still proves the pairing.
   extension_permissions: "Manifest V3; host permission youtube.com/watch only (transcript sidebar); any other page only through activeTab after the person clicks the extension or its context-menu item; host permission for the configured local runtime address. No 'all sites' permission, no remote code, no analytics."
   routes: >
     POST /v1/capture/highlight {quote, note, intent, anchor} (creates an

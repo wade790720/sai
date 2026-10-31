@@ -176,11 +176,13 @@ class CaptureStore:
         return hmac.new(bytes.fromhex(pair["token_sha256"]), challenge.encode(), hashlib.sha256).hexdigest()
 
     def check(self, workspace_id: str, token: Optional[str], origin: Optional[str]) -> Optional[tuple[int, str]]:
-        """None when the request may use a capture route, else (status, error)."""
+        """None when the request may use a capture route, else (status, error).
+        CAPTURE-HELLO-ORIGIN-001: Chrome extension GETs often omit Origin; a matching
+        token is enough when Origin is absent. A present Origin must still match."""
         pair = self._pairings.get(workspace_id)
         if pair is None or not token or not hmac.compare_digest(_sha(token), pair["token_sha256"]):
             return 401, "capture_unauthorized"
-        if origin != pair["extension_origin"]:
+        if origin is not None and origin != pair["extension_origin"]:
             return 403, "forbidden_origin"
         return None
 
