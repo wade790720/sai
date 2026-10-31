@@ -76,7 +76,7 @@ npx vitest run
 npx vite build
 ```
 
-- 完整 `pytest -q`，不是只跑相關檔。約 20 到 40 分鐘，輸出存檔再看，不要用 tail 截掉前面就判斷通過。
+- pytest 分兩層（Owner 2026-10-31，AGENTS.md 第 5 條）：你自己那一次跑「這張票的測試 + 你動到的模組的測試檔 + `tests/test_dev_docs_portal_bundle.py`」，幾分鐘內；完整 `pytest -q`（約 20 到 40 分鐘）由獨立驗證者跑一次，沒有驗證者的票由你自己跑一次，Fable 在整合 HEAD 再跑一次。報告寫清楚每個數字來自哪一次。輸出存檔再看，不要用 tail 截掉前面就判斷通過。
 - `tests/ui/test_attachment_composer_003d.py` 需要 `ui/node_modules`；你在主 checkout 工作，它會通過。
 - 任何一個檢查紅的，不交。修到綠，或把紅的原因寫進報告「沒做到」，由 Fable 判斷。
 - 四個結果各貼摘要行（例如 `3415 passed, 1 skipped in 938.59s`、`Test Files 60 passed`、`✓ built in 12.3s`、`validate_docs: PASS`）。
