@@ -18,7 +18,9 @@ from sai.models.secrets import redact
 
 
 #: Request fields a caller may add through ModelRequest.metadata.extra_body.
-EXTRA_BODY_ALLOWED = frozenset({"enable_thinking"})
+#: response_format is only the JSON-object mode. Any other value is dropped.
+EXTRA_BODY_ALLOWED = frozenset({"enable_thinking", "response_format"})
+_JSON_OBJECT = {"type": "json_object"}
 
 
 class OpenAICompatibleProvider(ModelProvider):
@@ -114,8 +116,11 @@ class OpenAICompatibleProvider(ModelProvider):
         # LIB-IDEAL-003: an allowlist of provider options (DashScope enable_thinking). Any other key,
         # for example stream, tools, n or max_tokens, is dropped: it would change the call's contract.
         for key, value in (kwargs.get("extra_body") or {}).items():
-            if key in EXTRA_BODY_ALLOWED and key not in payload:
-                payload[key] = value
+            if key not in EXTRA_BODY_ALLOWED or key in payload:
+                continue
+            if key == "response_format" and value != _JSON_OBJECT:
+                continue
+            payload[key] = value
 
         # Injectable transport so the payload contract is testable offline.
         client_factory = kwargs.get("http_client_factory") or httpx.Client

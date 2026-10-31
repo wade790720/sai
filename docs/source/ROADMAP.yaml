@@ -347,8 +347,7 @@ nodes:
   - id: research
     title: 研究與網路搜尋
     layer: reasoning
-    status: in_progress
-    acceptance: live_pending
+    status: shipped
     tickets:
       - SAI-V4-PRODUCTION-C
       - RESEARCH-ORIGIN-FALLBACK-001
@@ -364,6 +363,7 @@ nodes:
     evidence:
       - OWNER-LIVE-ACCEPTANCE-001 實機試跑（Cursor，2026-10-30，Tavily 金鑰，隔離資料根）：兩種問法三次都沒有送出搜尋、沒有引用。規劃器把含有題目外詞彙的查詢標成 USER_ORIGIN，閘門以 GATEWAY_FORGED_ORIGIN 拒絕，查詢沒有離開本機；回答明說沒有可引用的來源
       - RESEARCH-ORIGIN-FALLBACK-001 之後再跑（Cursor session2，2026-10-31，Tavily 金鑰，Groq 回答）：降級生效（GATEWAY_ORIGIN_DOWNGRADED，不留查詢文字），但 grounding 的裁定回答格式對不上 parse_verdicts，全部 GATEWAY_UNVERIFIED，搜尋 0 次、沒有引用
+      - RESEARCH-GROUNDING-PARSE-001 之後第三次實機（Cursor session2，2026-10-31，Groq 回答、Tavily 搜尋，隔離資料根 port 8811）：搜尋 2 次、引用 S1 到 S5、三則原話查詢降級、一則衍生查詢 GATEWAY_UNGROUNDED
     state_key:
       - systems.research-run
       - systems.research-search
@@ -373,8 +373,7 @@ nodes:
       - feed
       - answer
     why: 問到現況與新聞時，Sai 要能在你同意下去搜尋並把證據帶回來，而不是假裝知道。
-    problem: 第二次實機搜尋仍然 0 次：降級已通，但 grounding 裁定的回答格式對不上就整批拒絕（RESEARCH-GROUNDING-PARSE-001）。解析要容忍模型寫法、解不出才拒絕，再試第三次。
-    acceptance_note: 等 RESEARCH-GROUNDING-PARSE-001 上 main，用真實金鑰再問同一題，search_calls ≥ 1 且有引用。
+    problem: 已出貨（Owner 2026-10-31 驗收，第三次實機 search_calls 2、引用 S1 到 S5）。搜尋只在你同意下、只送過閘門的查詢。
     horizon: v1.1
   - id: triggered-discovery
     title: 觸發式發現
