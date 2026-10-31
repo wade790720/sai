@@ -854,15 +854,37 @@ class Bench:
             raise RuntimeError(f"confirm: {status}")
         self.result["triage"] = triage
 
+    def _growth_grant(self, folder: str) -> dict[str, Any]:
+        """LIB-ACTIVATE-GROWTH-GRANT-001: the Owner's grant for growing from this folder's staged runs.
+
+        Without a grant, activation grows nothing, so a benchmark that cannot get one stops here instead
+        of measuring a library with no Knowledge growth. It never falls to mock or to normal routing.
+        """
+        run_ids = sorted(i["run_id"] for i in self.items
+                         if i.get("status") == "STAGED" and (i.get("folder") or "") == folder and i.get("run_id"))
+        status, view = self.rt.call("POST", "/v1/library/activate-growth/preview", {"run_ids": run_ids})
+        if status != 200 or not view.get("ok"):
+            raise RuntimeError(f"activate-growth preview {folder!r}: {status} {view.get('error')}")
+        consent = {k: view[k] for k in ("purpose", "provider", "scope", "chain", "sources")}
+        status, made = self.rt.call("POST", "/v1/library/grants", {"consent": consent})
+        if status != 201:
+            raise RuntimeError(f"activate-growth grant {folder!r}: {status} {made.get('error')}")
+        return made["grant"]
+
     def do_activate(self) -> None:
         per = []
         for folder in sorted({i.get("folder") or "" for i in self.items if i.get("status") == "STAGED"}):
             self.wait()
             start = time.perf_counter()
-            status, body = self.rt.call("POST", f"/v1/collections/{self.cid}/activate", {"folder": folder})
+            grant = self._growth_grant(folder)
+            status, body = self.rt.call("POST", f"/v1/collections/{self.cid}/activate",
+                                        {"folder": folder, "grant_id": grant["id"]})
+            growth = body.get("growth") or []
             per.append({"folder": folder, "seconds": round(time.perf_counter() - start, 1), "status": status,
                         "activated": len(body.get("activated") or []), "failed": body.get("failed"),
-                        "growth_ok": sum(1 for g in body.get("growth") or [] if g.get("ok"))})
+                        "growth_ok": sum(1 for g in growth if g.get("ok") and g.get("ran")),
+                        "growth_skipped": [g.get("no_change_reason") for g in growth if not g.get("ran")],
+                        "grant_provider": grant["provider"], "grant_chain": grant["chain"]})
         _, col = self.rt.call("GET", f"/v1/collections/{self.cid}")
         for item in col["collection"]["items"]:
             doc = self._doc(item)
