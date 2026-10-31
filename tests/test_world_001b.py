@@ -203,7 +203,10 @@ def test_two_transcript_variants_of_same_video_stay_one_independence_group() -> 
     assert domains.list_active(workspace_id=WORKSPACE) == [], "one independence group is not enough alone"
 
 
-def test_two_genuinely_independent_source_runs_are_eligible() -> None:
+def test_two_genuinely_independent_source_runs_build_a_growth_candidate_not_a_domain() -> None:
+    # LIB-GROWTH-DOMAIN-CANDIDATES-001: source growth never forms a formal DomainCandidate.
+    from sai.runtime.domain_signal import is_growth_candidate
+
     _context, signals, domains, formation = _service()
     concept = _fake_concept("法規縫隙創業")
     outcome = GrowthOutcome(delta=GrowthDelta(concepts_added=1), created=[concept])
@@ -211,9 +214,12 @@ def test_two_genuinely_independent_source_runs_are_eligible() -> None:
     formation.evaluate_source_growth(outcome, source_ref="youtube:vidA", run_id="run_a")
     result = formation.evaluate_source_growth(outcome, source_ref="youtube:vidB", run_id="run_b")
 
-    assert len(result.formed) == 1
-    candidate = domains.list_active(workspace_id=WORKSPACE)[0]
-    assert set(candidate.independence_groups) == {"youtube:vidA", "youtube:vidB"}
+    assert result.formed == []
+    assert domains.list_active(workspace_id=WORKSPACE) == []
+    assert any(c["label"] == "法規縫隙創業" for c in result.candidates)
+    signal = signals.find_by_label(workspace_id=WORKSPACE, label="法規縫隙創業")
+    assert is_growth_candidate(signal)
+    assert set(signal.independence_keys) == {"youtube:vidA", "youtube:vidB"}
 
 
 # =====================================================================

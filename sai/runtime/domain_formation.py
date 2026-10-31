@@ -57,7 +57,15 @@ from sai.runtime.domain_candidate import (
     normalize_label,
 )
 from sai.runtime.domain_placement import DomainPlacement, DomainPlacementStore, PlacementObservation
-from sai.runtime.domain_signal import DomainSignal, DomainSignalStore, is_archived
+from sai.runtime.domain_signal import (
+    CANDIDATE_STATUS_NEEDS_SHELF as _SIGNAL_NEEDS_SHELF,
+    CANDIDATE_STATUS_OPEN as _SIGNAL_OPEN,
+    GROWTH_CANDIDATE_KIND,
+    GROWTH_CANDIDATE_ORIGIN,
+    DomainSignal,
+    DomainSignalStore,
+    is_archived,
+)
 from sai.runtime.domain_signal import USER_NAMED as SIGNAL_USER_NAMED
 from sai.runtime.lexical_bridge import core_overlap, core_tokens, tokenize
 from sai.runtime.personal_context import PersonalContextStore
@@ -74,7 +82,14 @@ MAX_KNOWLEDGE_SCAN = 200
 #: LIB-GROWTH-DOMAIN-CAP-001: how many domains and signals a new label is compared with.
 MAX_DOMAIN_SCAN = 500
 #: The signal reason of a Concept that found no close domain while every domain slot was taken.
+#: Kept for conversation-path CAP-001 behaviour; source growth no longer forms domains.
 NEEDS_SHELF_REASON = "needs a shelf: no close domain, and the domain limit is reached"
+#: LIB-GROWTH-DOMAIN-CANDIDATES-001: re-export candidate constants for tests and reorg.
+#: Callers of this module: growth_service.from_activated_source → evaluate_source_growth;
+#: SaiCore / cognition_worker → evaluate_turn. Existing file (WORLD-001B), not a new store.
+CANDIDATE_KIND = GROWTH_CANDIDATE_KIND
+CANDIDATE_STATUS_OPEN = _SIGNAL_OPEN
+CANDIDATE_STATUS_NEEDS_SHELF = _SIGNAL_NEEDS_SHELF
 
 
 @dataclass
@@ -85,8 +100,11 @@ class FormationResult:
     placements: list[DomainPlacement] = field(default_factory=list)
     #: TRACK-A A4: set when the broad except fired — the pass did not complete.
     error: Optional[str] = None
-    #: LIB-GROWTH-DOMAIN-CAP-001: Concepts that matched no domain while the tree was full.
+    #: LIB-GROWTH-DOMAIN-CAP-001: Concepts that matched no domain while the tree was full
+    #: (conversation path). Source growth uses `candidates` instead.
     needs_shelf: list[dict[str, Any]] = field(default_factory=list)
+    #: LIB-GROWTH-DOMAIN-CANDIDATES-001: growth domain signals (not formal DomainCandidates).
+    candidates: list[dict[str, Any]] = field(default_factory=list)
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -94,6 +112,7 @@ class FormationResult:
             "skipped": list(self.skipped),
             "error": self.error,
             "needs_shelf": list(self.needs_shelf),
+            "candidates": list(self.candidates),
             "placements": [
                 {"id": p.id, "knowledge_ref": p.knowledge_ref, "domain_ref": p.domain_ref, "lifecycle": p.lifecycle}
                 for p in self.placements
@@ -193,17 +212,15 @@ class DomainFormationService:
     # -- source-growth entrypoint (LIVING-003 wiring) ------------------------
 
     def evaluate_source_growth(self, outcome: GrowthOutcome, *, source_ref: Optional[str], run_id: Optional[str]) -> FormationResult:
-        """Deterministic, zero-model-call domain signals from the CONCEPT
-        candidates a growth pass just created — never a rescan of the raw
-        source text (see this module's own docstring for why).
+        """Deterministic, zero-model-call domain *candidates* from CONCEPT titles.
 
-        Placement (WORLD-001C, Path B): each concept's domain signal was
-        derived from THAT concept's own title, so the resulting domain (if
-        one forms/reinforces) is specifically about that concept — placed
-        one-to-one per concept, not a cross-product across the whole run
-        the way the conversation path is (there, concepts and domains come
-        from two separately-generated model reads with no such direct
-        correspondence)."""
+        LIB-GROWTH-DOMAIN-CANDIDATES-001: source growth never forms a formal
+        DomainCandidate and never writes a placement. It only records a
+        DomainSignal marked kind=candidate / origin=growth. Formal domains
+        (within MAX_DOMAINS) are decided by library reorg; growth supplies
+        material. Labels still join existing domains or open signals via
+        existing_domain_label (CAP-001 lexical rules unchanged).
+        """
         result = FormationResult()
         if not self.enabled or not outcome.changed:
             return result
@@ -215,46 +232,32 @@ class DomainFormationService:
                 title = str(candidate.title or "").strip()
                 if not title:
                     continue
-                # LIB-GROWTH-DOMAIN-CAP-001: look before creating a domain.
                 label = self.existing_domain_label(title)
-                full = self._tree_full(label)
+                reason = "source-grounded concept from an activated source" + (
+                    "" if label == title else f" ({title} joins an existing domain)"
+                )
                 signal = self.domain_signals.record(
                     workspace_id=self.workspace_id,
                     label=label,
                     origin="INFERRED",
-                    reason=(NEEDS_SHELF_REASON if full else "source-grounded concept from an activated source"
-                            + ("" if label == title else f" ({title} joins an existing domain)")),
+                    reason=reason,
                     run_id=None,
                     independence_key=key,
+                    metadata={
+                        "kind": CANDIDATE_KIND,
+                        "origin": GROWTH_CANDIDATE_ORIGIN,
+                        "status": CANDIDATE_STATUS_OPEN,
+                    },
                 )
-                if full:
-                    # Round 2: a full tree never gets a new domain; the Concept waits for a shelf.
-                    result.needs_shelf.append({"concept_id": candidate.id, "label": label})
-                    result.skipped.append({"label": label, "reason": "needs_shelf"})
-                    continue
-                formed = self._evaluate_signal(
-                    signal, strong_self_ref=None, source_knowledge_ref=candidate.id
+                result.candidates.append(
+                    {
+                        "signal_id": signal.id,
+                        "concept_id": candidate.id,
+                        "label": label,
+                        "status": CANDIDATE_STATUS_OPEN,
+                    }
                 )
-                if formed is not None:
-                    result.formed.append(formed)
-                    if self.domain_placements is not None:
-                        result.placements.extend(
-                            self._place_shared(
-                                [candidate],
-                                [formed],
-                                observation_ref=run_id or f"source:{key}",
-                                explicit=False,
-                                support_kind=SupportKind.SOURCE_GROUNDED_SIGNAL,
-                                reason=f"Knowledge concept and its own domain support both grown from source run {run_id}",
-                                # Mirror the DOMAIN's own full independence
-                                # history, not just this call's key — the
-                                # first qualifying call already aggregated
-                                # every prior independence key onto `formed`.
-                                independence_keys=self._resolve(formed.independence_groups) or ([key] if key else None),
-                            )
-                        )
-                else:
-                    result.skipped.append({"label": label, "reason": "insufficient independent source support yet"})
+                result.skipped.append({"label": label, "reason": "growth_candidate"})
             self.shadow_place(outcome.created, result, run_id=run_id)
         except Exception as exc:  # noqa: BLE001 — source activation must survive this
             result.error = f"{type(exc).__name__}: {exc}"
@@ -552,4 +555,12 @@ class DomainFormationService:
         return None
 
 
-__all__ = ["DomainFormationService", "FormationResult", "STRONG_SELF_CATEGORIES"]
+__all__ = [
+    "DomainFormationService",
+    "FormationResult",
+    "STRONG_SELF_CATEGORIES",
+    "CANDIDATE_KIND",
+    "CANDIDATE_STATUS_OPEN",
+    "CANDIDATE_STATUS_NEEDS_SHELF",
+    "NEEDS_SHELF_REASON",
+]
