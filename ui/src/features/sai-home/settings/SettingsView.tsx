@@ -2,6 +2,7 @@ import { lazy, Suspense, useCallback, useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { LanguageSwitcher } from '../../../i18n/LanguageSwitcher'
 import { runtimeProviders, type ProviderCard } from '../../../lib/runtimeApi'
+import { ProviderControl } from '../../settings/ProviderControl'
 import { SandboxSettings } from '../sandbox/Sandbox'
 import { inSandbox } from '../sandbox/mode'
 import { useToast } from '../shell/Toast'
@@ -18,7 +19,7 @@ const EditorSetting = import.meta.env.DEV
   ? lazy(() => import('../../dev-docs/EditorSetting').then((m) => ({ default: m.EditorSetting })))
   : null
 
-/** Settings keeps only keys, language, outbound switches, the browser extension and Google Drive (plan §1; decision F: no runtime controls). */
+/** Keys, engine cards, language, outbound switches, the browser extension and Google Drive. Decision F: no runtime process controls. */
 export function SettingsView({ onReplayFirstRun }: { onReplayFirstRun: () => void }) {
   const { t } = useTranslation('saiSetup')
   const { t: ts } = useTranslation('saiSandbox')
@@ -69,6 +70,9 @@ function PersonSettings({ onReplayFirstRun }: { onReplayFirstRun: () => void }) 
         {/* Remount on a state change so a saved row closes its input. */}
         {cards?.map((card) => <KeyRow key={`${card.id}:${card.configured}`} card={card} onSaved={load} />)}
       </section>
+
+      {/* Status, models, preferred model and connection checks. The key row above stays the only key form. */}
+      <ProviderControl />
 
       <section aria-labelledby="sn-set-lang">
         <h2 id="sn-set-lang">{t('language.title')}</h2>

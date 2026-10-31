@@ -21,6 +21,7 @@ import { checkReport, formatTokens, humanStatus, reasonWord, routeSentence, stat
 import { CAPABILITY_LABEL, chainModelStatus, expiringSoon, localToday } from './modelChain'
 import { connectionErrorMessage } from '../../lib/runtimeConnection'
 import { Select } from '../../components/Listbox'
+import './settings.css'
 
 type KeyId = 'openai' | 'anthropic' | 'kimi' | 'groq' | 'qwen'
 
