@@ -33,8 +33,8 @@
   position: absolute;
   z-index: 5;
   top: 140px;
-  /* Clear of the dock on the left, like the docs and profile views. */
-  left: 80px;
+  /* Clear of the dock on the left; one page edge for every view (T-7). */
+  left: var(--sai-page-left);
   right: 16px;
   bottom: 76px;
   display: grid;

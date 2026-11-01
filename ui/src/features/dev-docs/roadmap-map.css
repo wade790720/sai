@@ -82,7 +82,7 @@ a.rm-ticket { color: #b9b0ff; }
 .rm-panel dt { color: var(--sai-text-3); }
 .rm-panel dd { margin: 0; word-break: break-word; }
 .rm-link { all: unset; cursor: pointer; display: inline; margin-right: 8px; color: #b9b0ff; text-decoration: underline; text-underline-offset: 3px; }
-.rm-link:focus-visible { outline: 2px solid rgb(var(--sai-violet-4-rgb) / 0.7); }
+.rm-link:focus-visible { outline: var(--sai-focus-ring); }
 
 .rm-dev h2 { margin: 8px 0 8px; font-size: var(--sai-fs-15); font-weight: 500; }
 .rm-dev table { width: 100%; border-collapse: collapse; font-size: var(--sai-fs-13); }

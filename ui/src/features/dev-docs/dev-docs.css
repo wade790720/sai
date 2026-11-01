@@ -87,7 +87,7 @@
 .sn-docs__src a:hover,
 .sn-docs__src button:hover { color: var(--sai-text); border-color: rgb(var(--sai-white-rgb) / 0.18); }
 .sn-docs__src a:focus-visible,
-.sn-docs__src button:focus-visible { outline: 2px solid rgb(var(--sai-violet-4-rgb) / 0.7); outline-offset: 1px; }
+.sn-docs__src button:focus-visible { outline: var(--sai-focus-ring); outline-offset: 1px; }
 /* Heading buttons show on hover or focus, so they do not crowd the text. */
 .sn-docs__main :is(h1, h2, h3, h4) .sn-docs__src { opacity: 0; transition: opacity 120ms ease; }
 .sn-docs__main :is(h1, h2, h3, h4):hover .sn-docs__src,

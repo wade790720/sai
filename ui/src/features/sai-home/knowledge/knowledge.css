@@ -49,7 +49,8 @@
 .sn-k-root .k2-node.dim { opacity: 0.16; }
 .sn-k-root .k2-node .pop { transform-box: fill-box; transform-origin: center; animation: sn-k-pop 560ms cubic-bezier(0.22, 1, 0.36, 1) both; animation-delay: var(--d, 0ms); }
 @keyframes sn-k-pop { from { opacity: 0; transform: scale(0.6); } }
-.sn-k-root .k2-node:focus-visible .pop { filter: drop-shadow(0 0 6px rgb(var(--sai-sem-cognition-soft-rgb) / 0.9)); }
+.sn-k-root .k2-node:focus-visible .pop { filter: drop-shadow(0 0 6px rgb(var(--sai-sem-cognition-soft-rgb) / 0.9)); stroke: var(--sai-sem-cognition-soft); stroke-width: 2px; }
+.sn-k-root .sn-k-hl:focus-visible .dot { stroke: var(--sai-sem-cognition-soft); stroke-width: 2px; }
 .sn-k-root .k-tag { cursor: default; }
 .sn-k-root .sel-ring { fill: none; stroke: var(--sai-white); stroke-opacity: 0.8; stroke-width: 1.2; stroke-dasharray: 3 4; }
 
@@ -127,7 +128,7 @@
 .sn-k-legend > span { display: block; }
 .sn-k-legend button { all: unset; cursor: pointer; display: flex; align-items: center; gap: var(--sai-space-8); margin-top: var(--sai-space-10); min-height: 24px; padding: var(--sai-space-6) var(--sai-space-12); border-radius: var(--sai-radius-pill); border: 1px solid rgb(var(--sai-amber-rgb) / 0.45); color: var(--sai-amber-pale); font-size: var(--sai-fs-12); }
 .sn-k-legend button:hover, .sn-k-legend button.on { background: rgb(var(--sai-amber-rgb) / 0.12); }
-.sn-k-legend button:focus-visible { outline: 1px dashed rgb(var(--sai-amber-rgb) / 0.8); outline-offset: 2px; }
+.sn-k-legend button:focus-visible { outline: var(--sai-focus-ring); outline-offset: var(--sai-focus-offset); }
 .sn-k-legend .lc { display: flex; flex-direction: column; gap: var(--sai-space-6); margin-top: var(--sai-space-10); padding-top: var(--sai-space-10); border-top: 1px solid var(--sai-border); color: var(--sai-text-2); }
 .sn-k-legend .lc span { display: flex; align-items: center; gap: var(--sai-space-6); }
 .sn-k-legend svg { width: 16px; height: 16px; flex: none; }
@@ -189,9 +190,9 @@
 .sn-k-root .sn-k-move .err { color: #cf7f7f; flex-basis: 100%; }
 .sn-k-root .sn-k-move button { all: unset; cursor: pointer; font-size: var(--sai-fs-12); padding: var(--sai-space-6) var(--sai-space-12); border-radius: var(--sai-radius-8); border: 1px solid rgb(var(--sai-white-rgb) / 0.14); }
 .sn-k-root .sn-k-move button.primary { background: var(--sai-violet-4); color: var(--sai-night-1); border-color: transparent; font-weight: 500; }
-.sn-k-root .sn-k-move button:focus-visible { outline: 1px dashed rgb(var(--sai-sem-cognition-soft-rgb) / 0.8); outline-offset: 2px; }
+.sn-k-root .sn-k-move button:focus-visible { outline: var(--sai-focus-ring); outline-offset: var(--sai-focus-offset); }
 .sn-k-root .sn-k-move button:disabled { opacity: 0.5; cursor: default; }
-.sn-k-root .k2-inspector button:focus-visible { outline: 1px dashed rgb(var(--sai-sem-cognition-soft-rgb) / 0.7); outline-offset: 2px; }
+.sn-k-root .k2-inspector button:focus-visible { outline: var(--sai-focus-ring); outline-offset: var(--sai-focus-offset); }
 .sn-k-yours { margin-top: var(--sai-space-10); padding-top: var(--sai-space-6); border-top: 1px solid var(--sai-border); }
 .sn-k-yours button { all: unset; cursor: pointer; display: block; width: 100%; box-sizing: border-box; font-size: var(--sai-fs-12); font-style: italic; color: var(--sai-amber-pale); padding: var(--sai-space-6) var(--sai-space-8); border-radius: var(--sai-radius-6); line-height: 1.4; overflow-wrap: anywhere; }
 .sn-k-yours button:hover { background: rgb(var(--sai-amber-rgb) / 0.08); }
@@ -210,4 +211,4 @@
 .sn-k-legend .note { display: block; margin-top: 7px; color: #f0dcb4; }
 .sn-k-empty button { all: unset; cursor: pointer; margin-top: var(--sai-space-6); display: inline-block; font-size: var(--sai-fs-12-5); padding: var(--sai-space-6) var(--sai-space-14); border-radius: var(--sai-radius-8); border: 1px solid rgb(var(--sai-white-rgb) / 0.2); color: var(--sai-text); }
 .sn-k-empty button:hover { border-color: rgb(var(--sai-white-rgb) / 0.4); }
-.sn-k-empty button:focus-visible { outline: 1px dashed rgb(var(--sai-sem-cognition-soft-rgb) / 0.7); outline-offset: 2px; }
+.sn-k-empty button:focus-visible { outline: var(--sai-focus-ring); outline-offset: var(--sai-focus-offset); }
