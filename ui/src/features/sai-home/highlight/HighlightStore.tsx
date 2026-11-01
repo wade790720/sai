@@ -14,7 +14,7 @@ import { buildKnowledgeIndex, HIGHLIGHT_LIMIT, UNPLACED } from '../knowledge/mod
 import { useToast } from '../shell/Toast'
 import { excerptSource, videoHref } from '../video/model'
 import { Flight, type FlightState } from './Flight'
-import { saveErrorKey, type ConceptOption, type DomainOption } from './model'
+import { onPageReturn, saveErrorKey, type ConceptOption, type DomainOption } from './model'
 import type { LiveAnchor } from './Sticky'
 
 export type { ConceptOption, DomainOption } from './model'
@@ -92,6 +92,8 @@ export function HighlightProvider({ children, openThread }: { children: ReactNod
     [],
   )
   useEffect(() => { void refresh(); void reloadConcepts() }, [refresh, reloadConcepts])
+  // Highlights saved from the extension arrive while this tab is in the background.
+  useEffect(() => onPageReturn(() => { void refresh() }), [refresh])
 
   const landed = useCallback((ex: Excerpt, from: DOMRect | null) => {
     setItems((xs) => [ex, ...xs.filter((x) => x.id !== ex.id)])

@@ -198,19 +198,20 @@ nodes:
   - id: capture
     title: 擷取與瀏覽器擴充
     layer: intake
-    status: in_progress
-    acceptance: live_pending
+    status: shipped
     tickets:
       - SAI-V4-PRODUCTION-M5
+      - CAPTURE-HELLO-ORIGIN-001
     decisions:
       - ADR-067
+    evidence:
+      - OWNER-LIVE-ACCEPTANCE-001 實機（Owner，2026-11-01，自己的 Chrome，真資料 runtime :8787）：配對成功，在一般網頁畫線按 Save，存進 Sai。先前失敗是 8787 跑著修正前（10/31）的舊程序，重啟後通過。
     state_key: capture_m5
     serves:
       - feed
       - remember
     why: 在你讀網頁與影片的當下畫線，是收集「你的碎片」成本最低的方式。
-    problem: 擴充的真實瀏覽器安裝與配對流程還沒在你機器上跑過一次。
-    acceptance_note: 測試與沙盒通過；擴充要在 Owner 的真實瀏覽器安裝並配對一次才算驗收。
+    problem: 已出貨（Owner 2026-11-01 驗收）。YouTube 字幕側欄載入失敗是另一個缺陷（CAPTURE-YT-SIDEBAR-IMPORT-001，Backlog）。
     horizon: v1.1
   - id: companion
     title: Companion 殼（暫停）
