@@ -1,0 +1,11 @@
+{
+  "id": "ADR-077",
+  "title": "Model chain: capability-ordered inside a provider; privacy stays at provider level",
+  "status": "accepted",
+  "date": "2026-10-25",
+  "spec_version": "0.17",
+  "area": "models",
+  "context": "MODEL-CHAIN-001. One DashScope key serves several models, each with its own one-time free allocation. When one model's allocation ran out, Sai moved to another provider, although the same key still had models with quota. The architect decided the executor's open questions 1-5 (question 3 by commit ca565d9). The Owner approved ADR-077 on 2026-10-25.",
+  "decision": "(1) providers.<name>.model_chain in config/models.yaml, keyed by Capability value (GENERAL, CODING); no chain = [model]. The current model leads the GENERAL chain. (2) Two levels: providers outside, the provider's models inside. QUOTA_EXHAUSTED, BILLING_REQUIRED, INVALID_MODEL, RATE_LIMITED and transient codes move to the next model; AUTH_FAILED and NOT_CONFIGURED move to the next provider; INVALID_REQUEST in a chain of 2 or more returns the error, and a one-model provider keeps the earlier behaviour. (3) The SAI_TRACKED baseline keeps total and expiration and adds window: allocation. At 95% of total, or on or after expiration, the model is skipped before a call, only in a chain of 2 or more and only with allow_fallback. An allocation QUOTA_EXHAUSTED cools the model down until the expiration date (local time). (4) The privacy allow-list stays per provider: a provider outside it is never called, nor any model of its chain. (5) allow_fallback=false is one model of one provider. (6) qwen's model is qwen3.8-max and its GENERAL chain is qwen3.8-max, deepseek-v4-pro, glm-5.2, glm-5.1.",
+  "consequences": "SPEC 0.17 model_chain. A provider without a chain routes exactly as before (240 tests and a 54-scenario snapshot identical). Every switch is visible: model_switches in metadata, run summary and message, and a line under the answer. The 95% rule counts only Sai's own usage. Not done: a run with the Owner's real keys; predicted_answer_route still names provider.model."
+}

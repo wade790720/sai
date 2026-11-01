@@ -1,0 +1,36 @@
+cognitive_plane:
+  status: implemented
+  source_task: LIVING-001
+  hard_rule: SAI_MAY_EVOLVE_KNOWLEDGE_NEVER_THE_SYSTEM_THAT_RUNS_IT
+  module: sai/cognition/capabilities.py
+  rationale: >
+    A prompt instruction not to modify the system is a suggestion. A model
+    handed a file-write tool eventually writes a file. So the boundary is
+    structural: the capability that would do it does not exist.
+  cognitive_plane_allowed:
+    - knowledge.propose_concept
+    - knowledge.propose_relation
+    - knowledge.add_evidence
+    - knowledge.strengthen
+    - universe.record_growth
+    - galaxy.propose_promotion
+  control_plane_forbidden:
+    note: >
+      Named in CONTROL_PLANE_CAPABILITIES so a test can assert they stay
+      absent — not so they can be switched on. Sai has no capability that
+      reaches any of these.
+    items:
+      - source code / repository files / git
+      - system prompts
+      - model and provider configuration
+      - security and permission policy
+      - deployment
+      - runtime configuration
+      - application architecture
+  enforcement:
+    - CognitivePlane.invoke resolves names through a frozen allow-list; an unknown name raises CapabilityDenied. No getattr on arbitrary input, no eval, no import by name.
+    - No capability accepts a filesystem path, shell string, or config key. Writes go only to the stores under data/cognition/.
+    - Ownership is bound at construction. A plane built for one universe cannot address another; a payload that tries is rejected.
+    - Everything written is a CANDIDATE. Human approval lives in candidates.py as a module function the plane does not expose.
+    - capabilities.py imports no subprocess, shutil, os.system, git, eval or exec — asserted by test.
+

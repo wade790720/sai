@@ -1,0 +1,75 @@
+workspace_knowledge_retrieval:
+  status: implemented
+  source_task: LIVING-004R.1
+  module: sai/runtime/knowledge_retriever.py
+  scope: activated Workspace Knowledge (bundles + segments) -> the current-turn [S#] catalog; separate from Candidate Recall
+  scoring: >
+    lexical_bridge.scoring_tokens (LIVING-004R's shared English stopword list; scoring only —
+    segment text, excerpts, quotes, hashes, ids and provenance unchanged; CJK bigrams unchanged)
+    + exact-phrase bonus + title/names bonus. A Concept's existing `aliases` field counts as text
+    and as names; Source has no alias field and none is inferred. SAI-MVP-A-KNOWLEDGE-CLOSEOUT-001: this retriever also
+    drops a fixed, retriever-local list of zh function tokens (什麼 / 怎麼 / 我們 / 們的 / 可以 / 一下 …
+    and single 的 / 了 / 是 …) on both sides; lexical_bridge.scoring_tokens itself is unchanged.
+  threshold: >
+    relevant = two matching terms, OR a matching term that names the item (title, heading,
+    Concept alias) or the whole request as a phrase, OR a single term that is at least half of
+    the question's content words. Not Candidate Recall's MIN_SCORE 2 (it would drop "Kubernetes").
+    Explicit selections and the knowledge-seeking fallback are unchanged; limits unchanged
+    (8 objects / 5 sources / 1500 chars). The 0.5 value is unchanged. Since SAI-MVP-A-KNOWLEDGE-CLOSEOUT-001
+    (OQ-034.1, Owner 2026-10-22): single-term coverage = matched content tokens / query content tokens, both
+    counted AFTER the retriever-local function-token filter (the pre-004R.2 rule counted before it).
+    Measured effect (synthetic, 34 queries): only queries made of function tokens alone changed (他們 /
+    如果 / 可以 / 什麼 now find nothing); every meaningful single zh word kept its result.
+  source_aliases: >
+    SAI-MVP-A-KNOWLEDGE-CLOSEOUT-001 (LIVING-004R.2; OQ-034.2, Owner 2026-10-22): an active HUMAN_SUPPLIED alias (sai/knowledge/source_alias.py) of a
+    Source in THIS Workspace is a names match for that Source's segments only when the request contains
+    every content token of the alias, in any order (unordered all-content-token subset match, not a
+    phrase or whole-string match); one shared bigram of a longer alias is not enough; an alias of only
+    function words never matches. Weight +2.0, the same as the title bonus. Scoring only: excerpt,
+    title, [S#] catalog, content hash and authority never contain or depend on the alias text. A Source
+    without an alias gains nothing (no translation, no model).
+  source_alias_scope: >
+    SAI-MVP-A-KNOWLEDGE-FINALIZATION-001: an alias hit makes EVERY segment of that Source a retrieval
+    CANDIDATE (each keeps its own text; a segment that also shares the question's terms scores higher;
+    when the alias is the only shared term all segments tie and budget order decides). This is wider
+    than a title hit: a segment with a heading is scored against its heading, so a Source-title term
+    does not reach it, but an alias hit does. An alias hit does not say a segment supports the answer:
+    catalog authority / verification are unchanged and the prompt states relevance is not authority
+    and to cite only directly supported claims. OQ-034.3 (Owner 2026-10-22, Segment Evidence Boundary):
+    a segment retrieved ONLY because its Source's alias matched (no lexical signal of its own, not an
+    explicit selection) is marked alias_only; it stays in the prompt and the [S#] catalog, but is never
+    post-turn growth material, so nothing quoting it becomes SOURCE_GROUNDED. A segment with its own
+    match is growth material as before. There check_support checks that the quote is in the retrieved
+    excerpt of the named material (every growth-material segment of the Source — so never an
+    alias_only one — when the item names the source id) and that every figure of the claim is in the quote, and (R-001) that the source's own sentence
+    does not frame the quote as a claim, myth, question or condition just before it (fixed cue list); it never checks that the quote
+    semantically supports the claim (Citation L3 not implemented). Not covered: a Source-title hit
+    still makes every unheaded segment relevant and growth material (pre-existing, not an alias path).
+  source_alias_root: >
+    SAI-MVP-A-KNOWLEDGE-FINALIZATION-001 (F1): with no alias store passed in, the retriever reads the SAI_ROOT alias file
+    only when its knowledge store is persistent at the default root; an in-memory store (SaiCore's
+    default persist_knowledge=False) or a custom root gets an empty in-memory alias store. Every read is
+    filtered by the server-side workspace_id. Refresh (F2): the chat retriever loads aliases once at
+    SaiCore start; /v1/knowledge/search builds a retriever per request. No product path writes aliases
+    while running (no route/UI, ADR-061), so the two cannot differ in normal use; the future route must
+    share one store or reload it.
+  query_rewrite: >
+    KNOWLEDGE-XLANG-QUERY-001 (ADR-071). A transient query rewrite is allowed; it is never stored and
+    never Evidence. Caller: ContextAssembler.assemble (sai/runtime/context.py) with
+    sai/runtime/query_rewrite.py; knowledge_retriever.py stays deterministic and never calls a model.
+    Flow: retrieve(question); only when that is empty, no explicit selection was made, and the C2
+    precondition holds (activated Knowledge exists AND the dominant script of the question, CJK or
+    Latin by character count, differs from that of the corpus, counted over bundle and Source titles
+    only) does the router produce expansion terms, then retrieve(question + terms) once. Input: the
+    question alone (no Knowledge, no Personal Context). Output: at most 8 terms of at most 40
+    characters, words only, each with a scoring token; the rest is dropped. Privacy: the router's
+    privacy_requirement; no rewrite when only local_only providers are allowed, and a mock answer is
+    not a rewrite. Off under prefer_mock. Every item of the second pass is discovery_only (the
+    generalised OQ-034.3 alias_only boundary): it stays in the prompt and the [S#] catalog but is never
+    post-turn growth material, so check_support cannot make anything quoting it SOURCE_GROUNDED.
+    The terms never enter request_text, the prompt, the conversation or growth input; they are
+    recorded only as run_summary.query_rewrite {rewritten, terms} (from the CORE_CONTEXT_ASSEMBLED
+    event). Known limit: a wrong first-pass hit never triggers a rewrite.
+  trust: retrieval changes relevance only — authority, verification state, independence groups, workspace scope and catalog rules are untouched
+
+

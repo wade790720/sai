@@ -1,0 +1,5 @@
+{
+  "status": "verified",
+  "maturity": "VERIFIED",
+  "note": "RUNTIME-003 RuntimeEventPublisher → EventBus; ordered per-run sequence; GET /v1/events"
+}

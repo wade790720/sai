@@ -1,0 +1,5 @@
+{
+  "status": "not-implemented",
+  "maturity": "NOT_IMPLEMENTED",
+  "note": "Only bounded in-memory ConversationSession — not Sai Memory"
+}

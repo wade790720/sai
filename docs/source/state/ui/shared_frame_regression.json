@@ -1,0 +1,12 @@
+{
+  "status": "Done",
+  "implementation": "VERIFIED_UI_FIX",
+  "trigger": "Owner screenshots: navigation compresses rail/dock",
+  "root_cause": "Lazy routes re-imported base home.css after cached homeUx.css",
+  "fix": "Global ordered stylesheet ownership; narrow language-selector specificity preserves existing values",
+  "verification": "Dev and production: 1790/1440/390, zh-TW/en, Home -> Knowledge -> Docs -> Settings -> Home;30 steps each PASS",
+  "evidence": "docs/reports/sai-ux007-008-20261013/evidence/route-frame-final-production/result.json",
+  "independent_review": "ship, named frame correction only",
+  "owner_product_pass": true,
+  "chief_final_pass": false
+}

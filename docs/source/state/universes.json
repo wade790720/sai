@@ -1,0 +1,18 @@
+{
+  "general": {
+    "status": "partial",
+    "note": "Thin fallback universe"
+  },
+  "coding": {
+    "status": "partial",
+    "note": "Thin; router validation"
+  },
+  "lol": {
+    "status": "partial",
+    "note": "API + MOCK fallback; read-only coaching"
+  },
+  "marketing": {
+    "status": "partial",
+    "note": "Thin placeholder"
+  }
+}

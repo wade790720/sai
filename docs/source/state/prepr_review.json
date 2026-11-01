@@ -1,0 +1,6 @@
+{
+  "task": "SAI-V4-PRODUCTION pre-PR review",
+  "status": "three independent reviews (security, data/architecture, regression vs main): no P0; P1 sandbox tab leak and all P2 fixed; most P3 fixed",
+  "fixed": "sandbox identity challenge-response + exclusive port; extension hello proof before sending its token; sandbox mode fixed per page load; daily plan follows edited projects; new stores in health; capture route ignores filing/links; prompt quote collapsing; linear link regex; settings write lock; review retry; drop while pending",
+  "open": "growth.conversation false also affects / (ADR-064 B2, Owner-approved); extension real-browser run; e2e on HEAD"
+}

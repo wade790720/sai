@@ -1,0 +1,37 @@
+# LIVING-001 — Personal Universe & Safe Cognitive Growth Foundation
+personal_universe:
+  status: implemented
+  source_task: LIVING-001
+  definition: >
+    The top-level cognitive container belonging to one owner/workspace. It
+    starts EMPTY (ADR-058, v0.4): no galaxy ships with Sai. Galaxies and
+    domains come only from the Owner's imported, confirmed or governed
+    Knowledge. Marketing / Psychology / Anthropology were K-002 design
+    examples; they are test fixtures (tests/prototype_galaxies.py) and never
+    part of a real Universe.
+  module: sai/cognition/universe.py
+  identity:
+    owner_id: local-user
+    workspace_id: workspace.local-default
+    universe_id: universe.personal-default
+    workspace_note: >
+      Reuses the existing DEFAULT_WORKSPACE_ID that PersonalContext, Memory
+      and Proposals already stamp. Not a second vocabulary.
+    derivation: >
+      universe_id is DERIVED from workspace_id (universe_id_for_workspace),
+      never stored beside it. Every object already on disk resolves to a
+      correct universe on read, so LIVING-001 required no migration and no
+      backfill.
+  galaxies:
+    default: []  # ADR-058: none ship; the K-002 prototype galaxies are test fixtures only
+    governance: >
+      A galaxy is created by human approval of a
+      GALAXY_PROMOTION candidate. Sai may propose; it may not promote. No
+      maturity percentage is computed, because no measurement here would
+      support one.
+  saas_boundary: >
+    The identity triple exists so that multi-owner support later is additive
+    rather than a destructive rewrite. NOT implemented and deliberately out
+    of scope: OAuth, authentication, billing, subscriptions, tenant
+    administration, multi-user UI, universe sharing or marketplace.
+

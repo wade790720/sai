@@ -1,0 +1,9 @@
+{
+  "task": "V4 wave 3: RELATION-GRID-FIX, HOME-PROPOSALS-BADGE, KNOWLEDGE-NODE-EDIT (move to domain), GROWTH-ZH-TW-001 (A12)",
+  "status": "IMPLEMENTED + ENGINEERING VERIFIED; merged to local main (merge 187a848, not pushed); OWNER ACCEPTED with real data 2026-10-24 (stated by the Owner in the Fable session)",
+  "commits": "RELATION-GRID-FIX 5089190; HOME-PROPOSALS-BADGE 5d60856; KNOWLEDGE-NODE-EDIT 403a0f3; GROWTH-ZH-TW-001 dad122b",
+  "knowledge_node_edit": "In-place rename (wave 2, 9847f36) plus 'Move to domain…' in the concept inspector behind a confirm bar: attach the new placement first, then detach the others. Drag is not done, by Fable's decision (no map level draws a concept and another domain together)",
+  "growth_zh_tw": "New CASE and PATTERN records store an allow-listed metadata (learning.SUMMARY_KEYS: kind, capability, outcome_type, feedback, learned, blocked, done, case_count); GET /v1/memory returns only those keys in metadata, workspace-scoped as before; Growth builds zh-TW / en sentences from it. Old records are not backfilled and show their stored English text",
+  "tests": "on the branch full pytest 2911 passed / 1 skipped, vitest 121/121, vite build passes, oxlint 0 errors, tsc only the 20 pre-existing \"Cannot find module 'vitest'\" errors; after merge 187a848 learning/memory, isolation, growth-loop and SaaS-stamp tests 59 passed, vite build green",
+  "open": "Adjustment Proposal observation / proposed_change still English; old memory records not backfilled; drag gesture not done"
+}

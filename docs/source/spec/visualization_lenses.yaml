@@ -1,0 +1,28 @@
+visualization_lenses:
+  architecture_lens:
+    status: partial_exists
+    medium: "2D (current Cognitive Map / scene map)"
+    suited_for:
+      - system_architecture
+      - processes
+      - data_flow
+      - implementation_status
+      - timelines
+  knowledge_lens:
+    status: retired
+    retired: "Owner 2026-10-26 (ADR-080): the 3D Knowledge Lens at /knowledge is retired; the product term 知識宇宙 is the Domain level of the V4 knowledge view. Code leaves with LEGACY-ROUTES-REMOVAL. The fields below describe the K-002 prototype as it was."
+    medium: "hybrid — 3D for Universe/Galaxy/Concept neighborhood; 2D/HTML for Claims/Evidence/Sources/Context"
+    semantic_meaning_candidates:
+      distance: curated_conceptual_proximity_not_embeddings
+      clusters: knowledge_domains
+      node_size: presentation_importance_not_evidence_strength
+      edge_strength: relationship_strength
+      opacity: focus_vs_dimmed
+      activity_pulse: current_activation
+      depth_hierarchy: abstraction_level
+    note: >
+      K-002 / K-002.1A / K-002.1B prototype. 3D answers where / related / bridges.
+      Structured 2D answers claims, evidence stance, and source provenance.
+      K-002.1B adds camera continuity, responsive strategy, HTML scene nav,
+      route code-splitting. OQ-002 spatial algorithm remains OPEN.
+

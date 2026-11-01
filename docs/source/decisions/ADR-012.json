@@ -1,0 +1,14 @@
+{
+  "id": "ADR-012",
+  "title": "Typed Knowledge Universe objects; Concept and Claim at different zoom levels",
+  "status": "accepted",
+  "date": "2026-09-13",
+  "spec_version": "0.2",
+  "context": "Treating all knowledge as generic graph nodes collapses important distinctions.",
+  "decision": "Knowledge Universe distinguishes SOURCE, EVIDENCE, CASE, CLAIM, CONCEPT, CONTEXT, BELIEF, PATTERN, HYPOTHESIS, PRINCIPLE. High-level view emphasizes Concepts/Domains/Principles; entering a Concept reveals Claims/Evidence/Cases/Sources. Progressive semantic disclosure is required.",
+  "consequences": [
+    "Future schemas must be typed, not a single Node type",
+    "Do not render every Claim at top-level universe"
+  ],
+  "area": "knowledge"
+}

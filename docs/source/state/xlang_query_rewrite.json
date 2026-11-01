@@ -1,0 +1,5 @@
+{
+  "task": "KNOWLEDGE-XLANG-QUERY-001 search-time query rewrite (ADR-071)",
+  "status": "IMPLEMENTED + ENGINEERING VERIFIED (pytest, fake provider); merged to main (PR #17, fe96ea7); ACCEPTANCE; isolated-runtime browser check not done; ACCEPTED 2026-10-25 by Fable on Owner delegation (tests + isolated sandbox): test_knowledge_xlang_query_001；31 題檢索基線雜湊不變；改寫只在空結果時觸發。",
+  "tests": "tests/test_knowledge_xlang_query_001.py 9 passed (6 ADR cases + C7 gate over the LIVING-004R.1 EVAL set)"
+}

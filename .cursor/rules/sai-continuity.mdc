@@ -1,32 +1,12 @@
 ---
-description: Sai continuity protocol — read SPEC/STATE/LOG; verify; append log
+description: Sai continuity protocol — AGENTS.md + BRIEF first; read one part at a time; verify; append log
 alwaysApply: true
 ---
 
 # Sai Continuity Rule
 
-Before editing Sai:
+Before editing Sai, read `AGENTS.md` and `docs/source/BRIEF.md`. That is all you need up front.
 
-1. Read `AGENTS.md`
-2. Read `docs/source/SPEC.yaml`
-3. Read `docs/source/CURRENT_STATE.json`
-4. Skim recent `docs/source/LOG.jsonl` entries relevant to the task
-5. Read `docs/source/DECISIONS.json` if architecture is involved
-6. Inspect actual code
+Do not open `docs/source/SPEC.yaml`, `CURRENT_STATE.json`, `DECISIONS.json` or `LOG.jsonl` whole. Read the part the task names with `python scripts/ctx.py spec|state|adr|log ...`. Product direction comes from the core layer (handbook 00/01/02); implementation detail from SPEC. On a conflict with either, stop and report `CORE CONFLICT` or `SPEC CONFLICT`. Inspect the code before changing architecture.
 
-Do not invent a competing architecture. Inspect existing code first.
-
-`docs/source/SPEC.yaml` is authoritative. If a request conflicts with SPEC, stop and report `SPEC CONFLICT`.
-
-After completing meaningful work:
-
-1. Verify (tests / build / runtime / filesystem as applicable)
-2. Update `docs/source/CURRENT_STATE.json` if state changed
-3. Append history with `python scripts/devlog.py add ...` (never rewrite LOG)
-4. Run `python scripts/validate_docs.py`
-5. Then report to the user
-
-Completion sequence: IMPLEMENT → VERIFY → UPDATE STATE → APPEND LOG → VALIDATE DOCS → REPORT
-
-Mock work must be labeled MOCK. Failures must be logged.
-Do not silently modify SPEC. Do not erase failed experiments.
+After meaningful work: verify → update the CURRENT_STATE part → `python scripts/devlog.py add ...` → `python scripts/ctx.py brief --write` → `python scripts/validate_docs.py` → report. Label mocks MOCK. Log failures.

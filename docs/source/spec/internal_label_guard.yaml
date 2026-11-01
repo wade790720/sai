@@ -1,0 +1,7 @@
+# Answer hygiene — Sai's internal type labels never reach an answer
+internal_label_guard:
+  status: implemented
+  source_task: RUNTIME-CHAT-LABEL-001
+  rule: "finalize_citations -> strip_internal_syntax removes, besides the piped '[TYPE | …]' form, bare or tagged labels of Sai's own vocabulary: [SOURCE] [EVIDENCE] [CLAIM] [CONCEPT] [CASE] [PRINCIPLE] [RELATION] [REINFORCEMENT] [GALAXY_PROMOTION] [PATTERN] [PROCEDURE] [CANDIDATE] [status=…] (upper case, with the spaces before them). Found live: a model shortened the Candidate block's '[CONCEPT | status=… | title]' into a bare '[CONCEPT]' citation"
+  kept: "a person's own bracket words ([GOAL], [Concept]), code indexing (a[CASE]) and [S#]/[n] citations"
+

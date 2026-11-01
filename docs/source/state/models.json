@@ -1,0 +1,64 @@
+{
+  "status": "verified",
+  "architecture": "Model Router + provider-neutral adapters (RUNTIME-001)",
+  "runtime_001": "PARTIAL — keys load; real external HTTP reached; SAI_OK not yet (billing/credits on paid providers)",
+  "failure_classes": {
+    "TRANSIENT": [
+      "TIMEOUT",
+      "NETWORK",
+      "RATE_LIMITED",
+      "PROVIDER_ERROR",
+      "INVALID_REQUEST"
+    ],
+    "CONFIGURATION": [
+      "NOT_CONFIGURED",
+      "AUTH_FAILED",
+      "INVALID_MODEL",
+      "QUOTA_EXHAUSTED",
+      "BILLING_REQUIRED"
+    ],
+    "MALFORMED": [
+      "MALFORMED"
+    ]
+  },
+  "providers": [
+    "mock",
+    "anthropic",
+    "openai",
+    "kimi",
+    "groq",
+    "qwen",
+    "nvidia",
+    "cerebras",
+    "local_openai_compatible",
+    "cloud_openai_compatible_optional",
+    "hermes_disabled"
+  ],
+  "api_strategy": {
+    "anthropic": "Messages API (httpx); health_model separate from main model",
+    "openai": "Responses API (httpx); health_model separate from main model; smoke omits temperature",
+    "kimi": "OpenAI-compatible Chat Completions · api.moonshot.ai · kimi-k3",
+    "local": "OpenAI-compatible Chat Completions",
+    "qwen": "OpenAI-compatible Chat Completions · DashScope · qwen-plus",
+    "groq": "OpenAI-compatible Chat Completions · Groq · openai/gpt-oss-120b (model list live from Groq /models)"
+  },
+  "secrets": "process env > .env.local > .env — never in YAML/LOG/Knowledge; Settings UI may upsert allowlisted keys to .env.local via localhost runtime only; PROVIDERS-FREE-TIER-001: extra keys NAME_2 … NAME_9 per provider, rotated on QUOTA_EXHAUSTED / RATE_LIMITED only (openai_compatible slots)",
+  "check_script": "python scripts/check_models.py [--live] [--router]",
+  "default_models": {
+    "anthropic": "claude-sonnet-5",
+    "anthropic_health": "claude-haiku-4-5-20251001",
+    "openai": "gpt-5.6-terra",
+    "openai_health": "gpt-5.6-luna",
+    "openai_high_optional": "gpt-5.6-sol",
+    "kimi": "kimi-k3",
+    "qwen": "qwen-plus",
+    "groq": "openai/gpt-oss-120b"
+  },
+  "runtime_settings_002": "Live 2026-09-18: Anthropic BILLING_REQUIRED (credit balance), OpenAI BILLING_REQUIRED (credit_balance_exhausted), Qwen qwen-plus QUOTA_EXHAUSTED (AllocationQuota.FreeTierOnly), Qwen qwen-plus-latest AVAILABLE and answering.",
+  "accepted": "ACCEPTED 2026-10-31 by Owner: every configured provider passed 測試連線 on the V4 settings page",
+  "providers_free_tier": {
+    "task": "PROVIDERS-FREE-TIER-001 multi-key rotation + NVIDIA / Cerebras free-tier providers (ADR-091)",
+    "status": "IMPLEMENTED + MOCK-TESTED on branch claude/providers-free-tier-001-dd5566; not merged; no live call",
+    "note": "secrets.get_api_keys reads NAME, NAME_2 … NAME_9. OpenAICompatibleProvider rotates keys inside one call on QUOTA_EXHAUSTED / RATE_LIMITED and keeps the key that answered first; TIMEOUT / NETWORK / PROVIDER_ERROR never rotate. nvidia and cerebras slots in config/models.yaml, provider_keys and the router fallback list; privacy balanced/any only; routing_rules.library [qwen, cerebras, nvidia, groq, kimi, openai, anthropic]. Settings key rows for nvidia/cerebras say where data goes; the control card shows key_count, never a key. Not done: live PREP rerun (needs Owner keys), multi-key for the Anthropic and OpenAI first-class adapters, UI for entering _2 keys (they go in .env.local by hand)."
+  }
+}

@@ -1,0 +1,276 @@
+# ---------------------------------------------------------------------------
+# Kernel / Workspace / Knowledge Pack / Template (K-002.2)
+# Architecture / specification only — NOT runtime implementation.
+# ---------------------------------------------------------------------------
+kernel_workspace_boundary:
+  status: designed
+  source_task: K-002.2
+  hard_rule: PERSONAL_DATA_MUST_NEVER_BECOME_KERNEL_LOGIC
+  analogy: >
+    Notion application (reusable shell) + individual workspace (personal state).
+    Sai Kernel is the reusable cognitive platform; Sai Workspace is one person's
+    evolving cognitive environment. Workspace is an architectural data boundary —
+    NOT a cloud account, NOT an auth product decision.
+  current_instance:
+    description: >
+      This repository currently behaves as Sai Kernel + one implicit Workspace
+      (the first user instance). Do not rename directories or migrate data in K-002.2.
+    conceptual_form: Kernel + Current User Workspace
+  empty_sai:
+    description: >
+      Future: Sai Kernel + Empty Workspace must produce a valid new Sai instance
+      that can gradually develop its own Knowledge Universe, Self Model, Goal Model,
+      Memory, preferences, and decision patterns — without copying the original
+      user's personal data.
+  stability:
+    kernel: evolves_slowly
+    workspace: evolves_rapidly
+    knowledge_packs: may_evolve_independently
+  scopes:
+    KERNEL:
+      definition: Reusable system logic shared by Sai instances.
+      may_include:
+        - core schemas and contracts
+        - reasoning / decision architecture
+        - Knowledge Model type definitions (SOURCE…PRINCIPLE)
+        - Context / Belief / Hypothesis / Principle semantics
+        - Model Router contracts and provider adapter interfaces
+        - Universe / Domain framework
+        - Memory architecture contracts (working/episodic/semantic/procedural)
+        - Constructive Dissent rules
+        - Triggered Discovery framework
+        - permissions / safety contracts
+        - tool interfaces
+        - import/export contracts
+        - workspace interfaces
+      must_not_include:
+        - a specific person's Knowledge Universe content
+        - Self Model content
+        - Personal Memory content
+        - Goal Model content
+        - private source documents
+        - decision / prediction / disagreement history
+        - activity history
+        - personal credentials
+    WORKSPACE:
+      definition: One person's (or persona/environment's) evolving cognitive environment.
+      note: >
+        Workspace ≠ cloud account. Future implementations may be local-only,
+        multi-local, cloud-synced, or shared — all OPEN implementation choices.
+      may_contain:
+        - Identity bindings for this environment
+        - Self Model (observed / declared / aspirational)
+        - Goal Model / Goal Stack content
+        - Personal Memory content
+        - Workspace Knowledge Universe content
+        - Projects
+        - Preferences
+        - Aspirational models and selected exemplars (selection is workspace-owned)
+        - Personal evidence and personal_observation provenance
+        - Decision / Prediction / Disagreement history
+        - Connected tools / sources configuration
+        - Installed Knowledge Packs (installation record)
+        - Workspace-specific configurations
+      owns: personalization
+    KNOWLEDGE_PACK:
+      definition: >
+        Portable curated knowledge package that may be installed into a Workspace.
+      examples_future:
+        - Marketing
+        - Psychology
+        - Programming
+        - Investment
+        - League of Legends
+        - Design
+      may_include:
+        - Concepts
+        - Claims
+        - Sources (non-private)
+        - Evidence
+        - Cases
+        - Principles
+        - domain metadata
+        - curated relations
+      must_not_silently_import:
+        - another person's Self Model
+        - Personal Memory
+        - Decision History
+        - credentials
+      pack_vs_workspace_knowledge:
+        pack_knowledge: reusable / portable knowledge
+        workspace_knowledge: >
+          Knowledge created or modified through the user's reading, projects,
+          experience, observations, decisions, experiments, or personal synthesis.
+        note: >
+          A Workspace may extend, challenge, or contextualize Pack knowledge.
+          Imported knowledge is not immutable truth.
+    TEMPLATE:
+      definition: Reusable configuration of Sai behavior / structure.
+      may_include:
+        - enabled Kernel capabilities
+        - workspace structure defaults
+        - preferred workflows
+        - UI layout configuration
+        - recommended Knowledge Packs
+        - agent/skill configuration
+        - default non-personal settings
+      must_not_implicitly_include:
+        - original user's Self Model
+        - private memory
+        - credentials
+        - private files
+        - personal decision history
+        - personal observations
+        - private conversation history
+    SHARED:
+      status: optional_future_label
+      note: >
+        Reserved for clearly published reusable knowledge after explicit review.
+        Not required for K-002.2. Do not assume automatic cross-workspace sharing.
+  ownership_matrix_knowledge_objects:
+    note: Conceptual only — K-001 schemas unchanged. Future objects should answer ownership/scope without deciding storage.
+    SOURCE:
+      pack: reusable published sources
+      workspace: private docs, personal_observation sources
+      kernel: schema/contracts only
+    EVIDENCE:
+      pack: reusable evidence attached to pack claims
+      workspace: personal observations and local experiments
+      kernel: schema/contracts only
+    CASE:
+      pack: curated illustrative cases
+      workspace: personal project cases
+    CLAIM:
+      pack: reusable propositions
+      workspace: user-authored or locally contextualized claims
+    CONCEPT:
+      pack_or_shared: normalized reusable ideas (e.g. Loss Aversion)
+      workspace: local aliases, local extensions, local bridging notes
+      nuance: >
+        Same Concept may be reusable while Beliefs about it remain Workspace-specific.
+    CONTEXT:
+      pack: reusable condition templates
+      workspace: user/business-specific conditions
+    BELIEF:
+      primary: workspace
+      note: >
+        Belief is Sai's interpretation for this Workspace. Pack/global evidence may inform
+        it; judgment under user context is Workspace-owned. Not a federation system yet.
+    PATTERN:
+      pack: reusable patterns
+      workspace: patterns discovered locally
+    HYPOTHESIS:
+      primary: workspace
+      pack: only if explicitly published for reuse
+    PRINCIPLE:
+      pack: reusable explanatory models
+      workspace: locally discovered synthesis
+      hard_rule: >
+        DISCOVERY IN ONE WORKSPACE != UNIVERSAL KERNEL KNOWLEDGE.
+        Promotion/sharing remains OPEN (see OQ-004 and OQ-017).
+    RELATION:
+      pack: curated relations inside packs
+      workspace: local / cross-pack bridges created by this Workspace
+  self_model_boundary:
+    ownership: workspace_only
+    layers: [OBSERVED_SELF, DECLARED_SELF, ASPIRATIONAL_SELF]
+    exemplars: >
+      Biographical knowledge ABOUT an exemplar may be Pack/reusable Knowledge.
+      "This is someone I want to become more like" is Workspace-specific.
+  goal_model_boundary:
+    kernel: Goal schema, Goal reasoning, Goal challenge logic
+    workspace: actual Goal Stack content
+  memory_boundary:
+    kernel: Working / Episodic / Semantic / Procedural memory contracts
+    workspace: actual episodes, personal facts, learned preferences, user history
+  model_tool_configuration:
+    kernel: provider adapter contracts and capability definitions
+    workspace: which providers the user chooses; credentials never in Template export by default
+  personal_observation:
+    ownership: workspace
+    rule: >
+      personal_observation provenance (K-001) belongs to a Workspace and must not
+      automatically enter a reusable public Knowledge Pack. Explicit inclusion /
+      transformation required for any future export.
+  privacy:
+    default: workspace_data_private
+    especially:
+      - Self Model
+      - Personal Memory
+      - Decision History
+      - Disagreement Ledger
+      - Prediction History
+      - credentials
+      - personal observations
+    sharing: must_be_explicit
+  cross_workspace_knowledge:
+    rule: no_silent_flow_between_workspaces
+    future_mechanisms_open:
+      - explicit Knowledge Pack publication
+      - reviewed shared knowledge
+      - anonymized learning
+  future_export_types_conceptual:
+    status: designed_not_implemented
+    types:
+      - id: EXPORT_TEMPLATE
+        summary: Reusable system/workspace structure; no personal data by default.
+      - id: EXPORT_KNOWLEDGE_PACK
+        summary: Selected reusable knowledge.
+      - id: EXPORT_FULL_WORKSPACE
+        summary: May include private data; requires separate privacy/security design.
+  import_principle: >
+    Future imports must preserve provenance so Pack-origin Concepts remain
+    distinguishable from personal_observation and Sai-generated Hypothesis.
+    Package format not designed in K-002.2.
+  anti_goals:
+    - current-user data hardcoded into Kernel
+    - every Sai instance sharing one mutable Knowledge Universe
+    - copying Self Model when creating a new Sai
+    - credentials inside Template export
+    - automatic promotion of personal discoveries to universal Kernel truth
+    - building multi-tenant SaaS / billing / org model / auth service prematurely
+    - introducing a database solely to support this abstraction
+  platform_analogy_caution: >
+    Structurally closer to platform / cognitive workspace than one hard-coded
+    personal assistant — but do NOT turn the current project into SaaS architecture now.
+  ingestion_consequences_for_k003:
+    status: k003a_intake_staging_verified
+    rule: >
+      Knowledge Ingestion must declare destination_scope. KnowledgeBundle.scope
+      is the machine contract (kind + id). Allowed kinds: workspace,
+      knowledge_pack, staging. Kernel and Template cannot own Knowledge content.
+    always_begins_in_staging: true
+    source_types:
+      - "TEXT: .txt"
+      - "MARKDOWN: .md / .markdown"
+      - "HTML: .html / .htm, read by the web extractor in document mode: h1-h6 kept as # headings, tables as pipe rows, lists as - items; script, style, nav, header, footer and aside dropped; an image becomes [圖：alt](src) and its src is listed in source.images (figures of the source, not Knowledge)"
+      - "PDF: .pdf, read by the attachment PDF worker (pypdf text layer, no OCR)"
+    unreadable:
+      pdf_no_text_layer: "a PDF without a usable text layer (a scan) is not staged; message 掃描檔，需要 OCR"
+    staging_first_rule: >
+      All ingestion MUST begin in STAGING. Runtime creates staging.<run_id>.
+      requested_destination_scope is the intended final home (workspace |
+      knowledge_pack only) and is recorded separately. Never write a newly
+      ingested source directly into workspace.local-default or a Knowledge Pack.
+      Commit/promote from staging → destination is a later step (not K-003A).
+    must_preserve:
+      - provenance
+      - origin scope distinction (pack vs workspace vs staging)
+      - source-segment traceability for future extraction (segments.jsonl)
+    must_not:
+      - silently update other Workspaces
+      - promote Workspace discoveries to Kernel truth
+      - silently invent a global unscoped Knowledge Universe
+      - invent Concept/Claim/Evidence during intake (K-003A)
+    conceptual_ingest: >
+      ingest(source, requested_destination_scope) → staging run artifacts +
+      staged KnowledgeBundle (Source only in K-003A). requested_destination_scope
+      examples: workspace.local-default | pack.<id>. Staging is runtime-created,
+      not the requested final destination.
+    scoping_fields_on_every_object: not_added
+    note: >
+      Object IDs are unique within a Scope/Bundle. Cross-scope refs remain OPEN.
+      Pack copy/reference/overlay remains OPEN. Default current Knowledge namespace:
+      workspace.local-default. Mention / SourceAnchor as canonical Knowledge types
+      remain undecided until after K-003B.
+

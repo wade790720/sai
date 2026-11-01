@@ -1,0 +1,5 @@
+{
+  "task": "SAI-V4-PRODUCTION Daily editing (ADR-070)",
+  "status": "IMPLEMENTED + ENGINEERING VERIFIED; ACCEPTANCE; merged to main (PR #12, 40600f4); ACCEPTED 2026-10-25 by Fable on Owner delegation (tests + isolated sandbox): test_daily_recall 9 項、相關 82 項；沙盒：卡片出現、USED 存下、重開不再問。",
+  "tests": "test_daily_edit + test_daily_m4 31 passed; vitest"
+}

@@ -1,0 +1,5 @@
+{
+  "status": "partial",
+  "maturity": "LIVING-004 Epic v0.1 integration acceptance: Executor assessment PASS (2026-09-27) — tests/test_living_004_epic_acceptance.py 8 (11 gates in one scratch Workspace + negatives), full isolated suite 1728 passed / 1 skipped, isolated desktop/mobile zh-TW/en browser smoke (MOCK models + MOCK Tavily), owner data unchanged, 0 owner :8787 requests; awaiting final Architecture/Product review — not Done",
+  "note": "Gates: trigger (explicit instruction / one-shot UI), search = Workspace permission + per-run consent, Query Gateway before egress, transient leads + SafeFetcher, [S#] only for acquired current-run sources, claim assessment (quote / support / challenge / independence / uncertainty, MODEL_DERIVED, external_verification NOT_PERFORMED), no automatic Knowledge/World/job on completion, explicit CLAIM Candidate (ADR-057), material edit -> lineage only, separate human confirm, truthful Home circuit vs structural /map. Deferred: 004R.2 Source aliases, PDF ingestion, true external fact verification (never claimed), CLAIM recall, OQ-029 (Gateway treats saved-CLAIM terms as private)."
+}

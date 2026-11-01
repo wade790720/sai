@@ -1,0 +1,5 @@
+{
+  "status": "verified",
+  "maturity": "IMPLEMENTED",
+  "note": "LIVING-001. sai/cognition/source.py. One canonical contract every future provider (Notion, Google Drive, NotebookLM, YouTube, web, conversation) must normalize into, bridging to the existing K-003A IngestionRequest pipeline. CONTRACT ONLY - zero connectors implemented."
+}

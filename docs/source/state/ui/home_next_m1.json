@@ -1,0 +1,13 @@
+{
+  "task": "SAI-V4-PRODUCTION-M1 (plan docs/reports/production-plan.md; Owner approved D, J and the M1 start 2026-10-23)",
+  "status": "IMPLEMENTED + ENGINEERING VERIFIED; OWNER ACCEPTANCE PENDING; merged to main (PR #12, 40600f4); / switch done LEGACY-ROUTES-002 2026-10-30",
+  "route": "/ is the V4 home. /next and /next/* redirect to / and keep the search and hash (LEGACY-ROUTES-002).",
+  "module": "ui/src/features/sai-home/ (shell, chat, onboarding, settings); conversation logic shared with SaiHome via ui/src/features/home/useConversation.ts (moved unchanged)",
+  "data": "real runtime only, no synthetic data: universe, world graph self items, threads, events, providers; Experience/Skills show honest empty states; no 60-day ring yet",
+  "features": "orbit + View panel + Recent activity, home question -> new conversation, thread list (groups, search, rename, delete), failure stays on the message with check/retry, one-line 'used n notes' / 'read n pages', drag-and-drop attachments, one Ctrl+K (adds conversations and /v1/knowledge/search), Settings (keys, language, outbound switches; web search default OFF via the existing permission), first run, full-page 'Sai can't start'",
+  "i18n": "namespaces saiShell/saiChat/saiSetup, en and zh-TW key-identical",
+  "tests": "vitest (threadGroups, 8 tests), Playwright E2E e2e/m1-home.spec.ts against an isolated --mock runtime (1 passed); tsc, oxlint, vite build pass",
+  "browser_verified": "isolated runtime :8795 (scratch SAI_ROOT, --mock) + vite :5173: first run, home -> chat reply, rename, delete + toast, Ctrl+K -> deep link, Settings key save (fake test key) and language switch, runtime stopped -> unsent bubble -> check again -> retry, startup page -> try again",
+  "not_verified": "attachment upload and drag-and-drop in a real browser; reduced-motion; narrow screens beyond W1's 375px check",
+  "review": "fresh-context review: 1 P1 (restore vs ?thread= race) + 4 P2 found and fixed before this record"
+}

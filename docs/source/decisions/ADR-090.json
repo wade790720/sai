@@ -1,0 +1,12 @@
+{
+  "id": "ADR-090",
+  "title": "A capability without its own model chain uses the provider's GENERAL chain; an exhausted chain returns an error, never a silent mock",
+  "status": "accepted",
+  "date": "2026-10-31",
+  "spec_version": "0.22",
+  "area": "runtime",
+  "context": "MODEL-CHAIN-001 left a capability without a chain as [model]. Qwen only declared GENERAL and CODING chains, so VISUAL_DESIGN used only the primary model and CAPABILITY_ROUTES then fell to mock (LIB-IDEAL-001 Q38). AUDIT-010 item 4 correctly refused to change SPEC. provider_chain.py (ADR-087) widened any chain shorter than GENERAL, which also overrode a deliberate one-model capability chain (GRANT-CHAIN N3). Fable approved the SPEC lift on ticket MODEL-CHAIN-002 on 2026-10-30.",
+  "decision": "(1) ModelRouter.model_chain: a capability with no chain of its own uses that provider's GENERAL chain; the current model still leads. GENERAL missing too is [model]. (2) A capability that HAS a chain — even one model — is never overridden by GENERAL. (3) When the real provider chain for a request is exhausted, return the existing error (e.g. QUOTA_EXHAUSTED) with result.mock false; never a silent hop to mock. Mock answers only when the caller asked (provider=mock, only_providers includes mock, or SaiCore prefer_mock). (4) Vision routes (the vision block) are unchanged. (5) config/models.yaml is unchanged by this ticket. Amends ADR-077's 'no chain = [model]' for missing capability keys; amends the ADR-087 provider_chain helper so it no longer widens a one-model own chain.",
+  "consequences": "VISUAL_DESIGN and other undeclared capabilities walk Qwen's GENERAL chain instead of stopping at the primary or falling to mock-v0. Library provider_chain follows the same rule through model_chain. Tests that expected an automatic mock answer after every real route failed now see an error unless they pin mock. SaiCore development_mode rescue is unchanged.",
+  "acceptance_note": "Proposed 2026-10-31 by the executor for ticket MODEL-CHAIN-002. Fable approved the SPEC lift on the ticket. Accepted 2026-10-31 by Fable (the Owner authorized the push to main)."
+}

@@ -1,0 +1,5 @@
+{
+  "status": "verified",
+  "maturity": "VERIFIED",
+  "note": "MVP-001: GET /v1/runs?limit=N returns compact run summaries (no raw event payloads) via RuntimeEventPublisher.list_runs → SaiCore.list_runs. run_summary() extended with request_id/started_at/completed_at/final_status (ok|degraded|error|in_progress), correct for both live and reloaded historical runs."
+}

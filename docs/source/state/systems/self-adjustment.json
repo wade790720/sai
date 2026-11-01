@@ -1,0 +1,5 @@
+{
+  "status": "not-implemented",
+  "maturity": "NOT_IMPLEMENTED (proposal-only by design — see adjustment-proposal)",
+  "note": "MVP-005 built the proposal side (self-review -> PROPOSED/APPROVED AdjustmentProposal, see adjustment-proposal) but deliberately no executor: nothing in the codebase can turn an APPROVED proposal into an actual source/config/ModelRouter/Personal Context/Knowledge change. status=APPLIED is schema-valid but structurally unreachable — no endpoint or function writes it. A future task would need to design that executor explicitly; it is out of scope here on purpose."
+}

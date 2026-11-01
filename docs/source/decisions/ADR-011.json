@@ -1,0 +1,14 @@
+{
+  "id": "ADR-011",
+  "title": "Retain 2D Architecture Lens; future 3D Knowledge Lens",
+  "status": "accepted",
+  "date": "2026-09-13",
+  "spec_version": "0.2",
+  "context": "Architecture diagrams and knowledge navigation have different jobs. A 3D force-graph clone would not encode semantic meaning.",
+  "decision": "Keep existing 2D Cognitive Map / scene map as Architecture Lens (systems, flows, status, timelines). Future Knowledge Lens may use 3D semantic space where distance/clusters/size/opacity convey meaning — design only until Batch 2.",
+  "consequences": [
+    "Do not replace Architecture Lens with 3D",
+    "Do not implement Three.js / 3D in documentation-only tasks"
+  ],
+  "area": "ui"
+}

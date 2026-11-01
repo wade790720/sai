@@ -1,0 +1,16 @@
+{
+  "id": "ADR-023",
+  "title": "Sai Core owns interaction semantics; ModelRouter owns providers (RUNTIME-002)",
+  "status": "accepted",
+  "date": "2026-09-13",
+  "spec_version": "0.3",
+  "context": "RUNTIME-001 delivered provider-neutral ModelRouter. Need a reusable Core conversation/task loop without becoming a vendor chatbot or dumping all Knowledge into every prompt.",
+  "decision": "Introduce sai.runtime.SaiCore with SaiRequest/SaiRun/SaiResponse, ContextAssembler (bounded turns + SelectedContext seam), deterministic capability classifier, and explicit development_fallback when MockProvider is used. Core never instantiates Anthropic/OpenAI adapters. Browser talks only to local stdlib HTTP seam (no secrets). Persistent Memory, Universe/Agent activation, and RUNTIME-003 event stream remain separate.",
+  "consequences": [
+    "CLI: python scripts/sai_chat.py / python -m sai chat",
+    "HTTP: python -m sai.runtime.server on :8787",
+    "Cloud VERIFIED only after credits + same loop",
+    "Do not present mock output as Claude/OpenAI"
+  ],
+  "area": "runtime"
+}

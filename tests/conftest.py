@@ -31,6 +31,7 @@ _QUICK_RELPATHS = frozenset(
         "test_dev_docs_portal_bundle.py",
         "test_dev_docs_portal_roadmap.py",
         "test_devlog_spec_version.py",
+        "test_docs_context_budget.py",
         # one file per top-level area
         "test_event_bus.py",
         "test_interrupt.py",

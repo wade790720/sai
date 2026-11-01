@@ -1,0 +1,5 @@
+# Large history and generated files stay out of Cursor's codebase search; they can still be opened by name.
+docs/reports/
+docs/source/LOG.jsonl
+data/dev/executions.jsonl
+ui/src/generated/

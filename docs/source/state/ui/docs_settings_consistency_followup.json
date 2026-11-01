@@ -1,0 +1,10 @@
+{
+  "status": "Done",
+  "implementation": "VERIFIED_UI_FIX",
+  "change": "Settings adopts Docs frame, tabs and heading geometry; existing Sai semantic graph palette; redundant reading guide absent on architecture/state",
+  "verification": "192 actual SPA browser checks +178 Docs +180 Settings regressions; zh-TW/en,desktop/mobile emulation,keyboard,reduced-motion; API MOCK",
+  "independent_finish": "ship at corrective consistency scope",
+  "known_limit": "Inherited mobile architecture minZoom/fitView clipping unchanged",
+  "owner_product_pass": true,
+  "evidence": "docs/reports/sai-ux007-008-20261013/evidence/docs-settings-consistency/result.json"
+}

@@ -1,0 +1,14 @@
+connector_cache:
+  status: implemented
+  source_task: LIVING-002C
+  module: sai/connectors/cache.py
+  purpose: >
+    Shared by the Notion and YouTube adapters: a stable on-disk copy of what
+    was fetched, plus a small per-item ledger for re-import detection.
+  contract: UTF-8, no BOM, LF newlines written explicitly
+  ledger_note: >
+    A sidecar rather than a scan of K-003's staging manifests. Scanning would
+    couple re-import detection to a file shape K-003 is free to change, and
+    that failure is silent — every import quietly starts looking like a first
+    import again.
+

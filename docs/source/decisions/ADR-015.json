@@ -1,0 +1,14 @@
+{
+  "id": "ADR-015",
+  "title": "Cross-domain discovery is triggered, not exhaustive",
+  "status": "accepted",
+  "date": "2026-09-13",
+  "spec_version": "0.2",
+  "context": "Exhaustive A×B AI similarity sweeps create knowledge noise.",
+  "decision": "Cross-domain discovery is triggered by real tasks, anomalies, co-activation, questions, or practical need. Prefer structural/mechanism similarity. analogous_to starts weak. Clever links need utility toward understanding, prediction, decision, action, explanation, or mechanism discovery.",
+  "consequences": [
+    "Forbidden: for-every-concept AI similarity sweeps",
+    "Utility scoring method remains OPEN"
+  ],
+  "area": "knowledge"
+}

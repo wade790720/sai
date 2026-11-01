@@ -1,0 +1,14 @@
+{
+  "id": "ADR-016",
+  "title": "Explanation and prediction are distinct epistemic axes",
+  "status": "accepted",
+  "date": "2026-09-13",
+  "spec_version": "0.2",
+  "context": "A model that explains the past may fail to predict the future.",
+  "decision": "Distinguish explanatory power, predictive power, and causal support. Do not compress all epistemic quality into one generic confidence score. Future Prediction Ledger records falsifiable predictions before outcomes (planned, not implemented).",
+  "consequences": [
+    "Calibration depends on prediction ledger later",
+    "Final confidence formula remains OPEN"
+  ],
+  "area": "epistemics"
+}

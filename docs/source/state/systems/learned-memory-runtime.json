@@ -1,0 +1,5 @@
+{
+  "status": "verified",
+  "maturity": "VERIFIED",
+  "note": "MVP-004: sai.runtime.learning.retrieve_learned_experience() — same deterministic lexical discipline as Personal Context/Knowledge (token overlap + the existing sai.runtime.lexical_bridge cross-language bridge, no embeddings, no extra model call), bounded to <=3 CASE/<=2 PATTERN/<=1 PROCEDURE and a 1200-char budget with truncation, workspace-scoped, REJECTED PATTERN/PROCEDURE never returned. ContextAssembler renders it as its own 'Learned Experience' prompt block — separate from SaiIdentity/Conversation/Personal Context/Workspace Knowledge, explicitly framed as candidate evidence, not confirmed truth. Refs only ({id,kind,status}) are recorded on CORE_CONTEXT_ASSEMBLED/run_summary()/SaiResponse.metadata as memory_used — never the memory body. Real Qwen acceptance: after two REJECTED 'broad UI redesign' outcomes formed a Pattern Candidate, a live Qwen answer to 根據你過去跟我合作的經驗... explicitly cited both CASE feedback quotes and derived '拒絕 broad、擁抱 incremental' — provider=qwen, development_fallback=false, memory_used populated with both CASEs and the Pattern."
+}

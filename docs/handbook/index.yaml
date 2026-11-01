@@ -96,6 +96,9 @@ sections:
       - id: working-with-docs
         title: 如何改文件
         path: 04-developer/working-with-docs.md
+      - id: agent-reference
+        title: 代理人參考
+        path: 04-developer/agent-reference.md
       - id: google-drive-setup
         title: Google Drive 設定
         path: 04-developer/google-drive-setup.md

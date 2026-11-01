@@ -1,0 +1,15 @@
+spec_change_policy:
+  silent_changes: forbidden
+  requires:
+    - proposed_change
+    - reason
+    - impact
+    - migration
+    - user_approval
+  after_approval:
+    - increment_spec_version
+    - update_SPEC_yaml
+    - append_decision
+    - append_log
+    - update_CURRENT_STATE
+

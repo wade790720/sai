@@ -1,0 +1,27 @@
+# DEV-DOCS-PORTAL-001 - dev-only docs portal and the ROADMAP v2 map (merge c059048)
+dev_docs_portal:
+  status: implemented
+  source_task: DEV-DOCS-PORTAL-001
+  decision: ADR-078
+  dev_only: "The docs portal exists only in a dev build (import.meta.env.DEV): /?view=docs&doc=... inside the V4 shell, the dock 文件 cell, the Ctrl+K docs rows and the Settings editor section. A production build has no docs chunk and no editor link or repo path."
+  sandbox: "Never in the sandbox: the dock cell, the docs view and the Ctrl+K docs rows check inSandbox() and stay off; ?view=docs in the sandbox stays on the home view."
+  next_routes: "/next and /next/* redirect to / and keep the search and hash, so /next?view=docs&doc=... opens /?view=docs&doc=..."
+  read_only: "The portal and the map only read ui/src/generated/docs.bundle.json. They write nothing to docs/source and call no runtime route. Map nodes cannot be dragged or connected."
+  source_refs: "scripts/build_docs_bundle.py gives each handbook page and heading, and each docs/source file and section, a repo-relative source_path and a line. The bundle carries no machine path; vite defines __SAI_REPO_ROOT__ in serve mode only."
+  editor_scheme: "在編輯器開啟 links to '<scheme><repo root>/<source_path>:<line>'. The scheme is sai.dev.editorScheme in localStorage, default cursor://file/; Settings offers cursor://file/, vscode://file/ and vscode-insiders://file/. Only a '<name>://file/' value is accepted, never http, https, javascript, data or file. 複製路徑 copies the path. Ctrl+Enter on a Ctrl+K docs row follows the editor link."
+  watcher: "ui/src/features/dev-docs/docsWatch.ts, vite serve only: a change under docs/ re-runs scripts/build_docs_bundle.py after a 500 ms debounce; a change during a rebuild gets one more rebuild. It is on only when the dev autostart policy allows it (npm run dev, or an isolated smoke); otherwise it logs that it is off."
+  roadmap_v2:
+    file: docs/source/ROADMAP.yaml
+    rule: "One node is one capability, not a ticket and not a work record."
+    layers: [intake, reasoning, knowledge, self, growth, platform, surface]
+    statuses: [shipped, in_progress, planned, future]
+    shipped: "Accepted by the Owner, verified live, or accepted by Fable on explicit Owner delegation with tests plus an isolated sandbox (acceptance: fable_verified, with accepted_on and acceptance_note; ADR-079). Built but not accepted is in_progress with acceptance: owner_pending (drawn 「待驗收」); something that needs a real key or a real browser is in_progress with acceptance: live_pending."
+    node_fields: "id, title, layer and status are required; v3 also requires serves (goal ids), why, and problem while in_progress or planned. Optional: acceptance (owner_pending, fable_verified, live_pending), accepted_on, acceptance_note, maturity (prototype, drawn 「原型」), depends_on (node ids), state_key (one dotted CURRENT_STATE path or a list), tickets (an id or {id, url}), decisions, since, evidence."
+    exempt_keys: "A map of CURRENT_STATE key to a one-line reason, for keys that are not capabilities: work records, reviews, docs content and the v0.1 core."
+  validate_rules:
+    rule_1: "Every CURRENT_STATE capability key (systems.*, universes.* and every other top-level object with a string status) that is not in exempt_keys is the state_key of exactly one node. An exempt key needs a reason, must exist in CURRENT_STATE and must not be on a node."
+    rule_2: "A shipped node never points at a CURRENT_STATE status that starts with partial or planned, says owner acceptance ... pending, or is implemented with no Owner record."
+    schema: "validate_docs also fails an unknown layer or status, a depends_on that is not a node, a state_key that does not resolve, and a wrong acceptance, maturity or ticket shape."
+  map: "RoadmapMapView (@xyflow/react) draws one band per layer, top to bottom or left to right, with the filters 全部, 只看已完善 and 只看未來, a node panel with tickets and evidence, and an in-progress table of tickets. It replaces the portal's 架構 entry."
+  not_in_scope: "section-level 在編輯器開啟 outside handbook headings and ADR titles; the ?source=1 raw view inside the V4 portal; a branch column; the /map SceneExplorer chunk still carries docs bundle data text (accepted)"
+

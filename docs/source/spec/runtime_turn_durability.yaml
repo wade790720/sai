@@ -1,0 +1,30 @@
+# RUNTIME-DURABILITY-001 — one intentional send = one durable logical turn (ADR-050)
+runtime_turn_durability:
+  status: implemented
+  source_task: RUNTIME-DURABILITY-001
+  decision: ADR-050
+  client_turn_id:
+    format: "opaque, client-generated per intentional send (a UUID fits): ^[A-Za-z0-9][A-Za-z0-9_-]{7,63}$; invalid -> 400 invalid_client_turn_id; never user text"
+    reuse: "the client reuses it only to retry that same send (same text, thread, attachment ids, approved image routes); any change is a new send with a new id; cleared on confirmed completion"
+    scope: "(workspace, thread): a key found in thread T is that turn; a send that started a new thread is found by the same request (no thread_id) and by its new thread; the same key in another thread is another turn; foreign workspaces and deleted threads see nothing"
+    equivalence: "sha256 of {input, capability, provider, selected_context (type,id), sorted attachment ids, sorted approved vision routes}; locale and other presentation hints excluded. Same key + different fingerprint -> 409 turn_idempotency_conflict, nothing changed"
+    backward_compatibility: "a request without client_turn_id behaves exactly as before (no idempotency, no turn block); the CLI and existing callers are unchanged; the 003D UI always sends one"
+  durable_record: "no new store: the USER and ASSISTANT messages carry {client_turn_id, turn_id} (USER also turn_fingerprint, turn_new_thread; ASSISTANT post_turn=async|inline and post_turn_basis = the job's knowledge_basis); the cognition job is found by the assistant run_id. The store rebuilds a (workspace, key) index from the transcript on load. turn_fingerprint and post_turn_basis are never served (ConversationMessage.to_public_dict)"
+  states:
+    USER_PERSISTED: "user message saved, no answer (pre-answer failure or crash) -> a same-key retry resumes: the session is rebuilt without that message and handle() runs once; the user message is never appended again"
+    POST_TURN_PENDING: "answer saved, cognition job queued/running"
+    POST_TURN_FAILED: "answer saved, job missing (enqueue failed or crashed before it) or job FAILED; reconciliation_needed when missing"
+    COMPLETE: "answer saved and job SUCCEEDED, or post-turn not applicable (an error answer is a saved answer and is replayed; inline cognition in sync callers)"
+  retry_semantics: "under a per-key lock (64 fixed stripes): not found -> run; USER_PERSISTED -> resume; answer saved -> replay the saved message and metadata (citations, read_sources, attachment_reads, status) with NO model call, NO vision call, NO new messages and NO runtime events (events: []), enqueueing ONLY a missing cognition job by run_id; job present -> reused. Concurrent same-key requests: one runs, the others wait and replay"
+  after_answer: "once the assistant message is written nothing turns the send into a failure (audit H5): update_thread failure is ignored (updated_at only); enqueue failure -> HTTP 200 with cognition.status ENQUEUE_FAILED and turn.state POST_TURN_FAILED; attachments are marked REFERENCED right after the user message is saved (idempotent on resume/replay)"
+  cognition_jobs: "enqueue is atomic (check + append under one lock) and keyed by run_id; job phases were already idempotent (WORLD-001E.2) — reprocessing or a replay adds no Growth/Personal World/Domain effect"
+  api:
+    chat_request: "POST /v1/chat {..., client_turn_id?}"
+    chat_response: "top-level turn {client_turn_id, turn_id, thread_id, user_message_id, assistant_message_id, run_id, state, post_turn_status (not_started|not_applicable|queued|running|succeeded|failed|missing|enqueue_failed), reconciliation_needed, cognition_job_id, cognition_job_reused, replayed}; also response.metadata.turn"
+    status: "GET /v1/turns/{client_turn_id}?thread_id= -> 200 {turn} | 404 turn_not_found (unknown, malformed, foreign, deleted); ids and states only, no text"
+    errors: "400 invalid_client_turn_id; 409 turn_idempotency_conflict; 404 thread_not_found; a pre-answer PersistenceError stays 500 (nothing answered — retry-safe with the same key)"
+  diagnostics: "the turn block and the status endpoint; no runtime events are emitted or replayed for a replay — the event stream is run-scoped and a run is finalized at its terminal event, so events on an old run would corrupt its integrity record"
+  retention: "a key lives exactly as long as its transcript messages (no separate store, nothing to expire or clean); the in-memory index is O(messages). Bound: a replay needs the turn's attachments to still resolve — REFERENCED attachments live 30 days"
+  uploads: "NOT idempotent (v0.1 decision B): a POST /v1/attachments whose response is lost and is retried makes a second record; bounded — one content-addressed blob, quota counted once, the unsent record expires after 24 h, its expiry never removes bytes a sent record uses. client_turn_id does not change this"
+  not_in_scope: "loopback transport resets (RUNTIME-NET-001), upload idempotency keys, event sourcing"
+

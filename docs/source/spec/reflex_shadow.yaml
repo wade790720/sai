@@ -1,0 +1,16 @@
+reflex_shadow: >
+  R-001 / ADR-073: sai/runtime/reflex.py. A provider-neutral DecisionProvider (Jev =
+  TypeSafe System One, POST https://api.typesafe.ai/v1/systemone, key TYPESAFE_API_KEY
+  from the environment, read per call, never stored or logged) answers two shadow
+  decisions: model_route (Capability, baseline classify_capability) and evidence
+  (SUPPORTS/CONTRADICTS/INSUFFICIENT for a ledger row with quote_found, baseline the
+  ledger relation). Shadow only: accepted is always false; the baseline routes and the
+  ledger keeps its relation. Off unless the person turns on Settings > outbound
+  "Reflex shadow check" (data/settings/providers.json reflex.jev_shadow; GET/POST
+  /v1/settings/reflex, origin-guarded, bool only) AND a key is set; inert under
+  prefer_mock. When on, the turn text and claim + quote go to TypeSafe; locally
+  data/reflex/shadow.jsonl keeps only input_hash (sha256, 16 hex), decision,
+  confidence, baseline, agreed, latency and error — never the text. One background
+  thread, queue of 64; a full queue drops the decision, never delays the turn.
+  Read-Now fetch, the research trigger and permission hard rules stay deterministic.
+

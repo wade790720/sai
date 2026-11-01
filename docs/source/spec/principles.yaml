@@ -1,0 +1,91 @@
+principles:
+  - id: model-independence
+    title: Model Independence
+    status: non-negotiable
+    summary: Sai must never depend on one model vendor. Models are replaceable engines.
+  - id: universe-isolation
+    title: Universe Isolation
+    status: non-negotiable
+    summary: >-
+      Domain expertise lives in Universes; Core routes and orchestrates.
+      The v0.1 Universes (general, coding, lol, marketing) are retired and
+      not on the runtime path (ADR-078 exempt_keys); the living form of this
+      principle is Workspace Knowledge split into Domains.
+  - id: structured-world-state
+    title: Structured World State
+    status: non-negotiable
+    summary: Perception normalizes into typed WorldState before routing.
+  - id: sai-owned-memory
+    title: Sai-owned Memory
+    status: non-negotiable
+    summary: Memory must not live only in model conversation context.
+  - id: evidence-based-learning
+    title: Evidence-Based Learning
+    status: non-negotiable
+    summary: Learn via memory, evaluation, rules, skills, and outcomes — not automatic weight training in v0.1/v0.2.
+  - id: personal-data-never-kernel-logic
+    title: Personal Data Must Never Become Kernel Logic
+    status: non-negotiable
+    source_task: K-002.2
+    summary: >
+      Sai != Current User. The current installation may be the first mature instance,
+      but personal preferences, worldview, exemplars, knowledge content, memory,
+      goals, projects, and decision patterns must not be encoded as universal Kernel
+      behavior. Personalization lives in Workspace scope.
+  - id: controlled-intervention
+    title: Controlled Intervention
+    status: non-negotiable
+    summary: Every recommendation passes Interrupt Manager before interrupting the user.
+  - id: progressive-autonomy
+    title: Progressive Autonomy
+    status: non-negotiable
+    summary: Start conservative; WRITE/EXECUTE/EXTERNAL_ACTION are restricted.
+  - id: constructive-dissent
+    title: Constructive Dissent
+    status: non-negotiable
+    summary: >
+      Sai must not automatically agree with the user. Disagreement is allowed when
+      another direction improves expected outcome. Disagreement must not be for
+      entertainment, balance, devil's advocate, or contradiction for its own sake.
+      Prefer: "I disagree because X. If condition Y exists and I missed it, I revise."
+  - id: human-ui-i18n-machine-canonical
+    title: Human UI Multilingual / Machine Canonical
+    status: non-negotiable
+    summary: >
+      Only human-facing interfaces require localization. Core and machine structures
+      use stable IDs and one canonical machine language. Do not put name_zh/name_en
+      fields on every core knowledge object. Presentation language stays separate.
+  - id: deferred-infrastructure
+    title: Deferred Infrastructure Until Justified
+    status: non-negotiable
+    summary: >
+      Do not introduce database / graph DB / vector DB / embeddings pipelines before
+      scale or query needs justify them. Files (YAML/JSON/JSONL) remain current truth
+      storage; architecture must not assume files are eternal.
+  - id: evidence-belief-separation
+    title: Evidence and Belief Are Separate
+    status: non-negotiable
+    summary: >
+      Evidence is what exists (with provenance). Belief is Sai's current interpretation.
+      Beliefs revise over time; belief history must not be conceptually overwritten.
+  - id: explanation-vs-prediction
+    title: Explanation vs Prediction Distinction
+    status: non-negotiable
+    summary: >
+      Explanatory power, predictive power, and causal support are distinct.
+      Do not compress all epistemic quality into one generic confidence score.
+  - id: triggered-discovery
+    title: Triggered Cross-Domain Discovery
+    status: non-negotiable
+    summary: >
+      Do not exhaustively compare every concept to every other via AI.
+      Cross-domain discovery is triggered by real tasks, anomalies, co-activation,
+      questions, or practical need — then structural/mechanism comparison.
+  - id: progressive-semantic-disclosure
+    title: Progressive Semantic Disclosure
+    status: non-negotiable
+    summary: >
+      Top-level Knowledge Universe shows Concepts/Domains/Principles.
+      Entering a Concept reveals Claims, Evidence, Cases, Sources, and context.
+      Do not render every Claim at the top level.
+

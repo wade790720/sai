@@ -1,0 +1,5 @@
+{
+  "status": "verified",
+  "maturity": "VERIFIED (explicit seam only — no automatic synthesis)",
+  "note": "MVP-004: sai.runtime.learning.create_procedure_candidate() / POST /v1/memory/procedure — the only way a PROCEDURE MemoryRecord (status=CANDIDATE) is ever created; requires an explicit evidence_case_ids list of real CASE ids already in the same workspace, rejects anything else. Never invoked automatically from an Outcome or a Pattern, matching the spec's 'automatic CASE, automatic Pattern Candidate, manual Procedure Candidate' hierarchy."
+}

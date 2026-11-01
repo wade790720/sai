@@ -1,0 +1,5 @@
+{
+  "status": "verified",
+  "maturity": "VERIFIED (explicit only — no approval workflow beyond one deliberate call)",
+  "note": "MVP-003: sai.knowledge.workspace_store.promote_bundle(run_id, destination_scope) explicitly activates a K-003A staged Source-only bundle into workspace/knowledge_pack scope — original Source id/content_hash/ingestion_run_id carried forward unchanged, rejects staging as a destination, never automatic. Persisted as one YAML bundle + one segments.jsonl per activation under data/knowledge/workspace/<scope_id>/ (reuses existing KnowledgeBundle YAML format, no new serialization). POST /v1/knowledge/{run_id}/activate."
+}

@@ -30,7 +30,9 @@ vd = _load("validate_docs")
 @pytest.fixture(scope="module")
 def real() -> tuple[dict, dict]:
     roadmap = yaml.safe_load((REPO / "docs/source/ROADMAP.yaml").read_text(encoding="utf-8"))
-    state = json.loads((REPO / "docs/source/CURRENT_STATE.json").read_text(encoding="utf-8"))
+    from sai.docs_source import load_state
+
+    state = load_state(REPO / "docs/source/CURRENT_STATE.json")
     return roadmap, state
 
 

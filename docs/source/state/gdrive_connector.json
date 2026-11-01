@@ -1,0 +1,8 @@
+{
+  "task": "LIVING-002B Google Drive Source Connector (ADR-072)",
+  "status": "IMPLEMENTED + ENGINEERING VERIFIED (fake Drive client) + OWNER REAL-GOOGLE RUN 2026-10-24 (connect, Picker, PDF import, Activate); MERGED via PR #18",
+  "module": "sai/connectors/gdrive/",
+  "ui": "Settings > Google Drive (ui/src/features/sai-home/settings/GoogleDriveSource.tsx)",
+  "tests": "tests/test_gdrive_connector.py",
+  "owner_real_run": "2026-10-24: own GCP project, consent screen in Testing with the Owner as test user (403 access_denied before that), drive.file granted, one PDF picked -> staged -> activated as Knowledge. Refresh token expires after 7 days while Testing."
+}

@@ -1,0 +1,5 @@
+{
+  "status": "verified",
+  "maturity": "VERIFIED",
+  "note": "FOUNDATION-CORR-001 §18: server already bound loopback-only by default (127.0.0.1) — verified, unchanged. CORS hardened: Access-Control-Allow-Origin no longer '*' — only an explicit local UI origin (http://localhost:5173, http://127.0.0.1:5173) is echoed back; any other Origin gets no CORS header (browser blocks the read). No accounts/auth — trust model stays 'this machine only', documented in sai/runtime/server.py. MVP-E2E added an optional SAI_WORKSPACE_ID env var (default unchanged: workspace.local-default) so a dedicated acceptance/demo run can point the real running server at a separate Workspace (e.g. workspace.mvp-e2e) without touching the default one — same one-runtime-one-active-workspace convention as before, just now overridable at process start instead of hardcoded. AUDIT-CORR-001 F11: mutating verbs (POST/PATCH/DELETE) reject a non-allowlisted Origin and reject browser simple-request content types. CORS headers only gate reading a response; the mutation itself was previously unprotected, so a text/plain POST from any page could rewrite Personal Context."
+}

@@ -1,0 +1,6 @@
+{
+  "status": "verified",
+  "maturity": "IMPLEMENTED",
+  "note": "OpenAI-compatible → api.moonshot.ai · model kimi-k3 · MOONSHOT_API_KEY AUDIT-CORR-001 F12: the shared OpenAI-compatible adapter now forwards ModelRequest.system as a real system message and max_tokens in the payload. Both were silently dropped, so Qwen/Kimi/Llama/local were not interchangeable with the first-class providers.",
+  "accepted": "ACCEPTED 2026-10-31 by Owner: 測試連線 on /?view=settings showed 可用 (PROVIDERS-HEALTH-001 route sentence)"
+}

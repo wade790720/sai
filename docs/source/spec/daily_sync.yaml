@@ -1,0 +1,77 @@
+# SAI-V4-PRODUCTION-M4 — Daily Sync, evening review, year of activity (ADR-065, decision E)
+daily_sync:
+  status: implemented
+  source_task: SAI-V4-PRODUCTION-M4
+  decision: ADR-065
+  module: sai/runtime/daily.py (DailyStore); HTTP in sai/runtime/server.py
+  purpose: >
+    Help the person act on what they already know, not a general to-do list
+    (charter §10). Every plan item points at one of the person's projects or
+    highlights; a day without such a source gets no draft.
+  plan: >
+    One record per local date (YYYY-MM-DD, sent by the client): items (at most
+    3) {id, text, source {kind PROJECT | EXCERPT, ref}, why, done}, status
+    DRAFT | CONFIRMED | REST, revision. Only the person confirms. REST marks a
+    rest day (no plan expected; streaks do not break).
+  editing: >
+    ADR-070. The person may edit an item's text and add their own items on a
+    DRAFT or CONFIRMED plan through PUT /v1/daily/{date} {items, status,
+    expected_revision}. Each item is checked: at most 3 (400 too_many_items);
+    source {kind PROJECT | EXCERPT, ref} present and well formed (400
+    invalid_source; an item with no source is refused); ref resolves in the
+    caller's Workspace - PROJECT an active project (DECLARED, or a CONFIRMED
+    inference in force), EXCERPT an ACTIVE highlight of any intent (400
+    source_not_found); text trimmed, non-empty (400 text_required), at most 200
+    characters (400 text_too_long); text is checked before the source; a
+    missing or null text is text_required, a non-text value text_must_be_text.
+    A PROJECT ref of an edited (superseded) project is rewritten to its live
+    id. An item equal to the stored item with the same id (kind, ref, text) is
+    kept even when its source is gone, so an old plan can still be confirmed;
+    a new or changed item must resolve. `why` is always derived by the server
+    from the source; a client value is ignored. Revisions, append-only storage and
+    409 on a stale revision are unchanged.
+  sources: >
+    GET /v1/daily/sources writes nothing -> {ok, sources: [{kind, ref, label,
+    note?}]}: eligible projects first, then the newest ACTIVE highlights, at
+    most 30 rows, labels cut to 120 characters. The add-item picker uses it.
+  draft: >
+    POST /v1/daily/{date}/draft returns a proposal and writes nothing. It is
+    deterministic: active PROJECT items of Personal Context (DECLARED, or
+    CONFIRMED INFERRED) and recent ACTIVE highlights with intent APPLY, newest
+    first, at most 3, each with its source and a one-line why. No model call.
+    No source -> {plan: null, reason: NO_SOURCES}.
+  review: >
+    POST /v1/daily/{date}/review {done[], deferred[], blocked, learned, energy 1-5}.
+    One review per date (a later save is a new revision). A non-empty learned
+    sentence records an Outcome: origin DAILY_REVIEW, review_id, outcome_type
+    REFLECTION, result = the sentence, user_confirmed true, run_id empty.
+  outcome_extension: >
+    OutcomeRecord gains origin (RUN default | DAILY_REVIEW) and review_id.
+    Only RUN outcomes enter run-based learning (CASE / PATTERN from a trusted
+    run history); DAILY_REVIEW outcomes never do, so source_run_ids
+    independence is unchanged. Turning reviews into Cases is M6 work.
+  activity: >
+    GET /v1/activity/year?days=&tz_offset_minutes= -> per local date
+    {captures (highlights created), plan_confirmed, reviewed, rest}. Derived
+    from stored timestamps; no separate check-in store.
+  streak: "computed by the client: weekdays only; weekends and REST days never break it; today not yet done does not break it; a break is never punished"
+  inferences: >
+    After a review, Sai may write at most two deterministic observations with
+    their counts (e.g. planned vs finished, the weekday with the highest
+    energy) once there are at least 4 reviews, as Personal Context items:
+    origin INFERRED, lifecycle CANDIDATE, metadata {inference_key, sources:
+    review ids}. They are visible, editable and deletable through the existing
+    /v1/context routes (ADR-060 / ADR-063); a confirmed or edited item is never
+    overwritten by a later recomputation. No model call.
+  storage: "data/daily/plans.jsonl and data/daily/reviews.jsonl, append-only, keyed by (workspace_id, date): the last row per key wins; workspace-scoped, gitignored"
+  http: >
+    GET /v1/daily/{date}; POST /v1/daily/{date}/draft; PUT /v1/daily/{date}
+    {items, status, expected_revision}; PATCH /v1/daily/{date}/items/{item_id}
+    {done, expected_revision}; POST /v1/daily/{date}/review; GET
+    /v1/daily/reviews?limit=; GET /v1/activity/year. Writes use the
+    allowed-origin guard; dates must be valid YYYY-MM-DD; a stale revision answers 409.
+  evening_prompt: "the client offers the review once after a configurable local time (default 22:30) when today has no review; no push notification"
+  recall: "DAILY-RECALL-001 (2026-10-25): GET /v1/daily/{date}/recall?tz_offset_minutes= -> {ok, recall: {recall_id, quote, note, created_at, source {kind, label}} | null}; POST /v1/daily/{date}/recall {answer USED | NOT_USED | NOT_NEEDED, recall_id?, tz_offset_minutes?}. tz_offset_minutes is -840..840 (400 invalid_tz_offset; absent = 0); dates compare as local dates. Pick rule: same Workspace, ACTIVE, last recalled (or created) at least 14 days ago; today's plan source or a word link (at least 2 shared scoring tokens with today's plan items or a project updated in 30 days) first, then unfiled, then the oldest. At most one question per (workspace, date) in data/daily/recalls.jsonl, append-only, first answer wins. The answer goes into that day's Review.metadata.recall. NOT_NEEDED deletes the highlight (tombstone). No model call. Errors: invalid_answer 400, no_recall 404, recall_already_answered 409, recall_changed 409, invalid_date 400."
+  recall_counts: "a daily-recall answer counts in growth_loop.north_star: USED and NOT_USED as recalled, USED also as used in a decision."
+  not_in_scope: "model-drafted plan text, push notifications, reminders outside the app"
+

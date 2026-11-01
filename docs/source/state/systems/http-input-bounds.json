@@ -1,0 +1,82 @@
+{
+  "status": "verified",
+  "maturity": "IMPLEMENTED + live VERIFIED on the real runtime",
+  "note": "SEC-RUNTIME-INPUT-001 (SPEC http_input_bounds). Before: _read_json read the client-declared Content-Length unbounded, with no deadline; malformed/negative/missing lengths and malformed JSON silently became {}; a non-numeric Content-Length raised an unhandled ValueError (no response). Now one bounded reader: 256 KiB JSON, 16 KiB import metadata, 20,000-char chat contract (refused, never truncated), 10 s total body deadline restored before the model phase, stable 413/411/408/400 JSON errors without body echo, origin/content-type guard still first. Live: normal chat 200 (qwen, 2.8 s); 50 MB declared -> 413 in 0.0 s; malformed JSON -> 400 without echo; foreign origin -> 403; 20,001 chars -> 413 input_too_long; half-sent body -> 408 at 10.0 s; a valid chat succeeded after every failure. Overhead ~5 us per typical request. Gap: request line/header phase has no deadline (stdlib). AUDIT-007 2026-10-30：the ten bare GET limits use _bounded_int and answer 400 invalid_limit; an unknown activate scope kind answers 400.",
+  "baseline_findings_2026_10_13": {
+    "task": "SEC-HTTP-BASELINE-001",
+    "environment": "AdGuard (AdguardSvc/Adguard.exe) proxies loopback HTTP on this host",
+    "malformed_content_length_and_half_close": "test_4_5 x5 and test_16 half-close: Sai answers 400 invalid_content_length / 400 incomplete_body when driven in-memory; over TCP the reply is AdGuard's own blocking-pages HTML (no SaiRuntime Server header). Environment, not Sai.",
+    "slow_body": "test_16 408 body_timeout is correct over TCP and in-memory",
+    "oversize_refusal_delivery": "DEFECT (non-security): declared-oversize 413 with the body still unread is lost over TCP 22-30/40 tries (status 0); 40/40 delivered when no body bytes are unread; 5/5 in-memory. Cause: Connection: close with unread request bytes resets the connection (SPEC http_input_bounds.connection). The body is never read or processed, so the refusal itself holds. Fix (bounded drain / lingering close) changes the SPEC connection contract and needs approval — proposal only, not implemented.",
+    "vite_autostart_tests": "test_vite_autostart_fails_closed: Vite refuses correctly (409 with the expected reason); random loopback resets (also against a plain stdlib Python server: 4-8/15) make the 3-request test flaky (6 or 7 of 7 cases fail per run). Environment.",
+    "smuggle_501_with_body": "tests/test_runtime_net_001.py::test_501_with_body_does_not_smuggle (501 with an unread NON-ZERO body): in the tested cases the pipelined inner POST did not run (marker count 0 after 40 TCP + 5 in-memory tries). In-memory Sai replies 501 with Connection: close; over TCP the reply is lost 40/40 (unread-bytes-at-close, SEC-HTTP-OVERSIZE-DELIVERY-001). This covers only this case; it does NOT show that request smuggling is excluded (see security_assessment).",
+    "summary": "15 full-suite failures on this host, classified per test (environment: AdGuard interception x6, loopback resets x7; reply-delivery defect: 413 and 501 with unread body). Classification is not a security clearance: see security_assessment.",
+    "security_assessment": {
+      "confirmed_behavior": [
+        "Refusals with an unread declared body (413 declared-oversize, 501 unsupported method with a body) send Connection: close in-memory; the refused body is not processed in the tested cases.",
+        "Malformed Content-Length is answered 400 invalid_content_length in-memory; over TCP on this host AdGuard answers first."
+      ],
+      "observed_limitation": [
+        "Over TCP the 413/501 reply can be lost when request bytes remain unread at close (reliability) — SEC-HTTP-OVERSIZE-DELIVERY-001.",
+        "Independent Work review reproduced, in-memory and over TCP: after a 501 that declares Connection: close, a following request on the same connection is still executed when the first request has Content-Length: 0 or no Content-Length. Pre-existing; not introduced by commits 1eb4cde/886df1d/c98a5f2."
+      ],
+      "security_impact_not_yet_established": "No Origin or authentication bypass has been shown. Request smuggling / desync is neither proven nor excluded. No statement that all security tests pass or that no vulnerability exists is made.",
+      "required_followup": {
+        "SEC-HTTP-CONNECTION-CLOSE-001": "P1 — fix implemented on branch claude/sec-http-connection-close-001, in independent review — see http-input-bounds.connection_close_fix_2026_10_14",
+        "SEC-HTTP-OVERSIZE-DELIVERY-001": "P2 Todo — separate reliability fix (bounded lingering close); SPEC change needs approval"
+      }
+    }
+  },
+  "test_runs_2026_10_13": {
+    "rule": "Separate runs with different scope, base and host. Do not add them together. None of them is a fully passing suite.",
+    "claude_final_full_suite": {
+      "result": "1718 passed, 15 failed, 1 skipped",
+      "scope": "full pytest suite (tests/)",
+      "base": "branch claude/followups-20261013 working tree = 886df1d test code + uncommitted CURRENT_STATE edits (before c98a5f2 LOG/bundle commit)",
+      "environment": "Owner's Windows host with AdGuard running; git worktree Documents/Sai-wt-followups; SAI_REAL_ROOT set to the primary checkout",
+      "failed": "test_sec_runtime_input_001 x7; test_test_isolation_002::test_vite_autostart_fails_closed x7; test_runtime_net_001::test_501_with_body_does_not_smuggle x1",
+      "evidence": "C:/Users/Wade_TPE/Documents/Sai-QA-Archive/2026-10-13-followups/pytest_full_final.txt"
+    },
+    "work_independent_http_rerun": {
+      "result": "32 passed, 8 failed",
+      "scope": "HTTP-focused subset chosen by the independent Work reviewer (exact file list not stated in the review record)",
+      "base": "candidate HEAD c98a5f2",
+      "environment": "Work reviewer's run; host details not stated in the review record",
+      "evidence": "Notion DOCS-STATE-SYNC-001, section 'Independent Work Review — full Owner-provided report, 2026-10-13'"
+    },
+    "work_independent_knowledge_sandbox": {
+      "result": "94 passed, 1 skipped",
+      "scope": "Knowledge and sandbox-guard tests (TEST-ISOLATION-003 scope)",
+      "base": "candidate HEAD c98a5f2",
+      "environment": "Work reviewer's run; knowledge.bundle.json hash unchanged before/after",
+      "evidence": "Notion DOCS-STATE-SYNC-001, section 'Independent Work Review — full Owner-provided report, 2026-10-13'"
+    },
+    "historical_closeout_full_suite": {
+      "result": "1720 passed, 13 failed, 1 skipped",
+      "scope": "full pytest suite (tests/)",
+      "base": "main 6f0f959 (primary checkout), before the TEST-ISOLATION-003 / SEC-HTTP-BASELINE-001 changes",
+      "environment": "Owner's Windows host with AdGuard running; SAI-BOARD-CLOSEOUT-001 run",
+      "failed": "test_sec_runtime_input_001 x7; test_test_isolation_002::test_vite_autostart_fails_closed x6",
+      "evidence": "C:/Users/Wade_TPE/Documents/Sai-QA-Archive/2026-10-13-followups/pytest_full_main_6f0f959_baseline.txt"
+    },
+    "not_the_same_run": "SAI-RESET-001 (2026-10-04) also reported 1718 passed / 15 failed / 1 skipped on an earlier base; that run is separate from claude_final_full_suite."
+  },
+  "connection_close_fix_2026_10_14": {
+    "task": "SEC-HTTP-CONNECTION-CLOSE-001",
+    "status": "FIX + TOKEN FOLLOW-UP IMPLEMENTED on branch claude/sec-http-connection-close-001 - awaiting independent re-review (Executor SUCCESS != Chief Architect FINAL PASS)",
+    "root_cause": "stdlib send_error (400/414/431/501/505) sends Connection: close and sets close_connection; SaiRuntimeHandler.handle_one_request then re-decided keep-alive from the body boundary alone and set close_connection = False when there was no body (no Content-Length / 0), or from the previous request's stale headers after a bad request line. The next buffered request was parsed, routed and executed.",
+    "fix": "SaiRuntimeHandler.send_header: a response header Connection: close sets _force_close, so _want_keepalive() is False and the connection ends. No other runtime change. SPEC/ADR-052 unchanged (Chief Architect bounded approval 2026-10-14).",
+    "evidence": "tests/test_sec_http_connection_close_001.py (23 tests; server-side per-connection log because AdGuard rewrites loopback TCP on this host). Before (main deff47b): 12 failed / 11 passed — 501 CL:0 / no CL / HEAD then a pipelined GET or POST /v1/context ran and persisted; GET->400->GET and GET->414->GET ran the later GET (414 left-over line bytes parsed as two new request lines). After: 23 passed. Keep-alive A/B in one process, 40 interleaved runs each: before 40/40 served 3, 0 early closes; after 40/40, 0 early closes. TCP keep-alive test 15/15 after the fix.",
+    "full_suite": "Full suite after the fix (worktree, this host): 1761 passed, 8 failed, 12 skipped, 1 deselected (the known 501-with-body TCP reply loss). The same 8 fail with the fix stashed: 7 in tests/test_sec_runtime_input_001.py (AdGuard intercepts malformed/slow requests; TCP reply loss) and tests/ui/test_attachment_composer_003d.py (ui/node_modules absent in the worktree). No new failure.",
+    "known_preexisting_failure": "tests/test_runtime_net_001.py::test_501_with_body_does_not_smuggle fails on main too: the 501 reply is lost over TCP (unread body at close, SEC-HTTP-OVERSIZE-DELIVERY-001); its no-smuggle marker assertion passes.",
+    "not_claimed": "No Origin/auth bypass was found; no claim that request smuggling is excluded or that HTTP security fully passes.",
+    "token_followup": {
+      "date": "2026-10-14",
+      "trigger": "Independent Work review: Engineering FAIL / bounded Security FAIL - the exact-value check missed outgoing Connection values 'close ' (SP), 'close<HTAB>', 'keep-alive, close', 'close, keep-alive'; injected, these let a pipelined GET/POST run and persist.",
+      "fix": "send_header latches _force_close when ANY comma-separated token of an outgoing Connection header (name any case) equals 'close' after stripping SP/HTAB, any case. No substring match ('xclose', 'closed', 'close-later' do not latch). The latch is never cleared within the request. +6/-2 lines in sai/runtime/server.py only.",
+      "tests": "tests/test_sec_http_connection_close_001.py: 44 tests (original 23 + 8 in-memory close forms + 4 TCP close forms + 6 keep-alive negative forms + 3 header-name/sticky unit). Token fix: 44 passed. Exact-match runtime (22ae3fb): 9 failed / 35 passed (the 4 reviewed forms in-memory and TCP + padded mixed case). Main deff47b runtime: 27 failed / 17 passed.",
+      "keep_alive_ab": "Same process, per-connection log, GET+GET+POST+GET, 40 interleaved runs each, twice: all 4 requests served 40/40 on both sides; 80 legit markers per run. Connection ended while the test client was still open: main 4+2 = 6/80, token fix 3+5 = 8/80; every one was req=False / force_close=False / empty request line (peer EOF on the server socket), never a Sai close decision.",
+      "full_suite_failure_ids": "Same test tree, same host, sequential. main deff47b: 8 failed, 1739 passed, 12 skipped. Token fix: 9 failed, 1782 passed, 12 skipped (+44 new). Common 8: test_runtime_net_001::test_501_with_body_does_not_smuggle; test_sec_runtime_input_001::test_16_slow_and_truncated_bodies, test_4_5_invalid_content_length[abc|-5|12x|1e3| ]; tests/ui/test_attachment_composer_003d::test_state_machine_checks_pass (ui/node_modules absent in worktrees). Only in the fix run: test_sec_runtime_input_001::test_2_3_limit_is_exact (Work saw it only in the baseline run). Repeated 20x each: test_2_3_limit_is_exact failed main 16/20, fix 12/20; test_501_with_body_does_not_smuggle failed main 19/20, fix 20/20. Both are TCP reply loss with an unread body (SEC-HTTP-OVERSIZE-DELIVERY-001); their response path already sent Connection: close with _want_keepalive False before the fix. Not attributable to this change."
+    }
+  }
+}

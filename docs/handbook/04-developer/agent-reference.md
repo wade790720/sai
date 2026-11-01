@@ -1,0 +1,84 @@
+# Agent reference
+
+Detail moved out of `AGENTS.md` by DOCS-CONTEXT-BUDGET-001 so every session does not load it. The text is unchanged from `AGENTS.md` before that ticket; `AGENTS.md` keeps the short form of each rule. Read the section a task needs.
+
+Since that ticket `SPEC.yaml`, `CURRENT_STATE.json` and `DECISIONS.json` are indexes: the content is in `docs/source/spec/`, `docs/source/state/` and `docs/source/decisions/`. Read one part with `python scripts/ctx.py`. Where the text below says "read SPEC.yaml" or "see CURRENT_STATE.json", read the section or part the task names.
+
+## Document roles (do not mix)
+
+| Source | Role |
+|--------|------|
+| `docs/source/SPEC.yaml` | What Sai **should** be |
+| `docs/source/CURRENT_STATE.json` | What Sai **currently** is |
+| `docs/source/LOG.jsonl` | What **happened** (append-only) |
+| `docs/source/DECISIONS.json` | **Why** important choices were made |
+| `docs/source/ROADMAP.yaml` | Capability map (ROADMAP v3, ADR-078 rules + goals / serves / why / problem, ADR-079): nodes with `state_key` into CURRENT_STATE, checked by validate_docs (not implementation proof) |
+| `docs/source/OPEN_QUESTIONS.json` | Explicitly **OPEN** design questions (do not invent answers) |
+| `data/dev/executions.jsonl` | Mirror of execution records |
+| `docs/source/scenes/*.yaml` | Hierarchical scene graph (ADR-008). The `/map` UI that drew it was removed by LEGACY-ROUTES-001 (2026-10-30); the files stay as validated structural data until a ticket retires them |
+| `ui/src/generated/docs.bundle.json` | Generated — **DO NOT EDIT MANUALLY** (now also carries `scenes`) |
+
+## Kernel / Workspace (ADR-021 / SPEC v0.3)
+
+The boundary. Workspace ownership is decided by the server at runtime since ADR-062; Workspace registry, Knowledge Pack install and multi-tenant are not implemented:
+
+- **Sai Kernel** — reusable cognitive contracts/schemas (user-independent).
+- **Sai Workspace** — one person's evolving cognitive environment (architectural data boundary; **not** a cloud account).
+- **Knowledge Pack** — portable curated domain knowledge installable into a Workspace.
+- **Template** — non-personal reusable configuration (never credentials / Self Model / private memory by default).
+
+Hard rule: **PERSONAL DATA MUST NEVER BECOME KERNEL LOGIC.**
+
+Current repository ≈ Kernel + one **implicit** Workspace whose ownership the runtime enforces (ADR-062). Do not assume a Workspace registry, multi-tenant SaaS, or a Knowledge Pack runtime exists.
+
+**KnowledgeBundle.scope (K-002.3 / ADR-022):** every canonical Knowledge bundle must declare `{kind, id}` with `kind ∈ {workspace, knowledge_pack, staging}`. Kernel/Template cannot own Knowledge content. Default example namespace: `workspace.local-default`. Object IDs are unique within a Scope/Bundle. Cross-scope refs remain OPEN.
+
+Discovery in one Workspace ≠ universal Kernel knowledge.
+
+**Knowledge Intake (K-003A):** all ingestion MUST begin in STAGING (`data/knowledge/staging/<run_id>/`). `requested_destination_scope` is workspace|knowledge_pack only; runtime creates `staging.<run_id>`. No AI extraction / no Workspace commit in K-003A. Entry: `sai.knowledge.ingestion.run_ingestion` / `scripts/ingest_knowledge.py`.
+
+**Model providers (RUNTIME-001):** Anthropic (`ANTHROPIC_API_KEY`), OpenAI (`OPENAI_API_KEY`), Kimi, Groq (`GROQ_API_KEY`; was the "Llama 4" slot), and Qwen via `ModelRouter` adapters. Keys from env/`.env`/`.env.local` only — never YAML, LOG, UI, or Knowledge. Smoke: `python scripts/check_models.py --live`. Conversation loop is RUNTIME-002 (VERIFIED — `sai.runtime.SaiCore`, CLI + local HTTP seam on `:8787`). RUNTIME-003 (Runtime Event Stream), MVP-001–003, and FOUNDATION-CORR-001 (persistent history/memory, Personal Context, Workspace Knowledge retrieval) are also VERIFIED — see `docs/source/CURRENT_STATE.json`.
+
+Knowledge Ingestion overall (K-003) remains PARTIAL until K-003B — do not invent an unscoped global Knowledge Universe.
+
+## Tests never touch real data (TEST-ISOLATION-001)
+
+`tests/conftest.py` sandboxes every pytest test: its own temp `SAI_ROOT`, writes into the real `data/`, `.env*` or `config/` refused, provider keys removed, non-loopback network refused. Do not work around it. A test that must call a real model provider is marked `@pytest.mark.real_provider` and only runs with `SAI_TEST_REAL_PROVIDERS=1`. Live smoke against a running runtime uses a separately launched runtime whose `SAI_ROOT` is a scratch directory, never the person's data.
+
+Vite never starts Sai unless asked (TEST-ISOLATION-002). `npm run dev` is the owner's opt-in (`SAI_AUTOSTART=real`: this checkout on :8787). Any other vite starts nothing, and its `/__sai/ensure` and `/__sai/restart` refuse. A UI smoke that needs a runtime sets `SAI_AUTOSTART=isolated` + a scratch `SAI_ROOT` + `SAI_RUNTIME_PORT` (not 8787) + matching `VITE_SAI_API`; the spawned runtime gets `SAI_REQUIRE_ISOLATED_ROOT=1` and exits before opening anything if its root is the real data (`sai.paths.assert_isolated_root`). Set that variable on any hand-launched smoke runtime too. The guardian loop is never auto-started.
+
+## Semantic navigation
+
+- Sai's architecture is presented over the **same** canonical data at `/` (V4 shell) and the dev-only docs portal `/?view=docs` (handbook, ROADMAP map, state). The legacy `/map` (Hierarchical Semantic Zoom) and the 3D Knowledge Lens at `/knowledge` were removed by LEGACY-ROUTES-001 (2026-10-30; ADR-080 retired the lens on 2026-10-26). Do not build a parallel world — extend the V4 shell or the docs portal.
+- `docs/source/scenes/*.yaml` (schema: id/name/type/scene.path/status/children/relations/flow/views) stays as structural data: `python scripts/validate_docs.py` still validates scene ids/paths/relations and `scripts/build_docs_bundle.py` still bundles them. No UI reads them now; retire them with their validator in one ticket, not piecemeal.
+
+## Evidence standard
+
+- Prefer **exists-unverified** over false SUCCESS claims.
+- Prefer **MOCK** labels over implying live backend connectivity.
+- Prefer filesystem / build / test evidence over chat history.
+- CURRENT_STATE is **IMPLEMENTATION STATE**, not live runtime telemetry, until wired.
+
+A new model with no prior chat must be able to understand Sai by reading:
+
+1. `AGENTS.md`
+2. `docs/source/SPEC.yaml`
+3. `docs/source/CURRENT_STATE.json`
+4. recent `docs/source/LOG.jsonl`
+5. `docs/source/DECISIONS.json` when necessary
+
+Humans explore the same system visually at `/?view=docs` (dev build).
+
+## Logging helper
+
+```bat
+python scripts/devlog.py add --task "TASK-ID" --agent "Cursor" --objective "..." --result SUCCESS
+```
+
+Or:
+
+```bat
+python scripts/devlog.py add --from-json path\to\report.json
+```
+
+`spec_version` defaults to `system.version` in `docs/source/SPEC.yaml`. An unreadable SPEC, or an explicit version that differs from SPEC, stops the write. Add `--allow-spec-version-override` only for a deliberate historical record.

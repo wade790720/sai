@@ -1,0 +1,14 @@
+persistence:
+  current:
+    - YAML
+    - JSON
+    - JSONL
+    - files
+  database: deferred
+  future_interfaces_may_include:
+    - SQLite
+    - graph_storage
+    - vector_storage
+    - other_persistence
+  principle: do_not_build_infrastructure_before_need
+

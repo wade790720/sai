@@ -1,0 +1,12 @@
+localization:
+  scope: human_facing_interfaces_only
+  machine_representation: canonical_single_language_plus_stable_ids
+  ui_languages_initial:
+    - zh-TW
+    - en
+  ui_languages_future_candidates:
+    - ja
+    - ko
+    - es
+  forbidden_pattern: multilingual_fields_inside_every_core_knowledge_object
+

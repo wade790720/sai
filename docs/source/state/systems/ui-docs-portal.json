@@ -1,0 +1,4 @@
+{
+  "status": "legacy",
+  "note": "Living docs /docs portal builds; data from docs.bundle.json; route lazy-loaded. LEGACY-ROUTES-002 2026-10-30: the old /docs routes are gone; the dev portal is /?view=docs."
+}

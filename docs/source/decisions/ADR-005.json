@@ -1,0 +1,14 @@
+{
+  "id": "ADR-005",
+  "title": "UI is a window into the cognitive system",
+  "status": "accepted",
+  "date": "2026-09-13",
+  "spec_version": "0.1",
+  "context": "Generic SaaS dashboards obscure Sai cognitive structure.",
+  "decision": "Human Interface philosophy is Window into Sai's mind, centered on Cognitive Map.",
+  "consequences": [
+    "Graph-first UI; progressive disclosure",
+    "React/Vite/@xyflow/react is an implementation choice, not eternal SPEC law"
+  ],
+  "area": "ui"
+}

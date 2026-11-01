@@ -1,0 +1,14 @@
+{
+  "id": "ADR-009",
+  "title": "Human UI multilingual; machine representation canonical",
+  "status": "accepted",
+  "date": "2026-09-13",
+  "spec_version": "0.2",
+  "context": "Sai must support zh-TW/en (and later more) without duplicating every knowledge field into name_zh/name_en/name_ja.",
+  "decision": "Only human-facing interfaces require localization. Core and machine-readable structures use stable IDs and one canonical machine language. Architecture data and presentation language remain separate.",
+  "consequences": [
+    "UI gets an extensible i18n layer (zh-TW, en first)",
+    "Forbidden: multilingual fields inside every core knowledge object"
+  ],
+  "area": "i18n"
+}

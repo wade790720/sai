@@ -1,0 +1,5 @@
+{
+  "status": "not-implemented",
+  "maturity": "DESIGNED boundary; runtime NOT_IMPLEMENTED",
+  "note": "Default Knowledge namespace workspace.local-default is a string contract only — no Workspace registry/auth Read isolation between Workspace identities that share one data/ dir is enforced server-side since CORE-WORKSPACE-READ-ISOLATION-001 (see workspace-read-isolation); still no registry/auth."
+}

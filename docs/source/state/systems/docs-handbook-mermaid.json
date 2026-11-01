@@ -1,0 +1,5 @@
+{
+  "status": "verified",
+  "maturity": "VERIFIED",
+  "note": "DOCS-002: Handbook Mermaid fenced blocks render as SVG in /docs/handbook via dynamic mermaid import (securityLevel:strict); per-diagram failure fallback keeps source; docs/content/philosophy.md deleted by HANDBOOK-REFRESH-001 (its pointers go to 00-start-here/what-is-sai.md)"
+}

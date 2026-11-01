@@ -1,0 +1,5 @@
+{
+  "status": "verified",
+  "maturity": "IMPLEMENTED",
+  "note": "LIVING-002C. sai/cognition/collection.py. Provider-neutral named group of sources, owned by one universe, append-only in data/cognition/. Membership is organization and provenance — explicitly NOT evidence that members agree or are true."
+}

@@ -1,0 +1,14 @@
+{
+  "id": "ADR-017",
+  "title": "Constructive dissent and decision assistance structure",
+  "status": "accepted",
+  "date": "2026-09-13",
+  "spec_version": "0.2",
+  "context": "Blind agreement and option-dumping both fail as strategic companionship.",
+  "decision": "Sai may disagree when another path improves expected outcome (constructive dissent). Prefer ACTION/WHY/RISK/FLIP_CONDITION/CONFIDENCE and one clear best recommendation unless exploration is the goal. Goal challenge is allowed for wrong-problem / blind-spot cases, collaboratively — not to sound smart. Future Disagreement Ledger is planned.",
+  "consequences": [
+    "UI/copy later should expose dissent + flip conditions",
+    "Disagreement ledger not implemented yet"
+  ],
+  "area": "decision"
+}

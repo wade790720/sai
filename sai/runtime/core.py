@@ -104,10 +104,13 @@ def _detect_git_commit() -> Optional[str]:
 
 def _detect_spec_version() -> Optional[str]:
     try:
-        from sai.paths import load_yaml
+        from sai.docs_source import load_spec
+        from sai.paths import get_sai_root
 
-        spec = load_yaml("docs/source/SPEC.yaml")
-        return spec.get("system", {}).get("version")
+        spec_path = get_sai_root() / "docs" / "source" / "SPEC.yaml"
+        if not spec_path.exists():
+            return None
+        return load_spec(spec_path).get("system", {}).get("version")
     except Exception:  # noqa: BLE001
         return None
 

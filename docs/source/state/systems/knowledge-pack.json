@@ -1,0 +1,5 @@
+{
+  "status": "not-implemented",
+  "maturity": "DESIGNED; runtime NOT_IMPLEMENTED",
+  "note": "knowledge_pack is a valid Scope kind for authored Pack YAML; install/runtime not built"
+}

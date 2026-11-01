@@ -1,0 +1,4 @@
+{
+  "status": "partial",
+  "note": "Single global data/memory store; no Workspace scoping"
+}

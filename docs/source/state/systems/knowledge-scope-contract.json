@@ -1,0 +1,5 @@
+{
+  "status": "verified",
+  "maturity": "VERIFIED",
+  "note": "ADR-022 KnowledgeBundle.scope {kind,id}; kinds workspace|knowledge_pack|staging; kernel/template forbidden AUDIT-CORR-001 F07/F08/F15: scope ids reaching the filesystem are validated by resolved-path containment (safe_scope_dir) instead of bare join; segments are keyed (scope_id, bundle_id, source_id) so two bundles reusing a source_id cannot mix or mislabel provenance; activation stages both files and publishes by rename, so a failed segment write leaves nothing active. AUDIT-CORR-001-D F15: publication was two independent replace() calls, so a REPEAT activation (same staging run id, same destination filenames) that failed between them left old bundle metadata + NEW segments live — a combination that was never activated and whose provenance is a lie. The previous generation is now moved aside before publishing and restored on any failure, so a failed activation leaves the live pair exactly as it was; a restore that itself fails raises explicitly instead of reporting success. Not a journal: a hard crash between restore renames still leaves .bak files to recover by hand."
+}

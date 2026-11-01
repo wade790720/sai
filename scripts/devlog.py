@@ -23,6 +23,10 @@ def project_root() -> Path:
     return Path(__file__).resolve().parent.parent
 
 
+sys.path.insert(0, str(project_root()))
+from sai import docs_source  # noqa: E402  (SPEC.yaml may be an index; DOCS-CONTEXT-BUDGET-001)
+
+
 def now_iso() -> str:
     return datetime.now().astimezone().isoformat(timespec="seconds")
 
@@ -56,9 +60,7 @@ def canonical_spec_version(spec_path: Path | None = None) -> str:
     """Read system.version from SPEC.yaml. Fail closed: never guess a version."""
     spec_path = spec_path or project_root() / "docs" / "source" / "SPEC.yaml"
     try:
-        import yaml
-
-        version = yaml.safe_load(spec_path.read_text(encoding="utf-8"))["system"]["version"]
+        version = docs_source.load_spec(spec_path)["system"]["version"]
     except Exception as exc:
         raise SystemExit(f"Cannot read canonical spec version from {spec_path}: {exc!r}")
     if not isinstance(version, str) or not version.strip():
@@ -170,6 +172,14 @@ def cmd_add(args: argparse.Namespace) -> None:
     append_entry(normalize_entry(raw, allow_spec_override=override))
 
 
+def cmd_tail(args: argparse.Namespace) -> None:
+    """Read the end of LOG.jsonl instead of the whole file."""
+    sys.stdout.reconfigure(encoding="utf-8")
+    log_path = project_root() / "docs" / "source" / "LOG.jsonl"
+    for row in docs_source.log_tail(log_path, n=args.n, task=args.task):
+        print(json.dumps(row, ensure_ascii=False, indent=2) if args.full else docs_source.log_line(row))
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Append Sai structured development log (append-only).")
     sub = parser.add_subparsers(dest="command", required=True)
@@ -193,6 +203,11 @@ def main(argv: list[str] | None = None) -> int:
     add.add_argument("--spec-version", help="Default: system.version from docs/source/SPEC.yaml")
     add.add_argument("--allow-spec-version-override", action="store_true", help="Accept a --spec-version / JSON spec_version that differs from SPEC.yaml")
     add.set_defaults(func=cmd_add)
+    tail = sub.add_parser("tail", help="Show the last entries (one line each) instead of reading the whole log")
+    tail.add_argument("--n", type=int, default=5)
+    tail.add_argument("--task", help="Only entries whose task_id contains this text")
+    tail.add_argument("--full", action="store_true", help="Print whole entries as JSON")
+    tail.set_defaults(func=cmd_tail)
     args = parser.parse_args(argv)
     args.func(args)
     return 0

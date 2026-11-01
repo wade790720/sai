@@ -1,0 +1,14 @@
+{
+  "id": "ADR-002",
+  "title": "Replaceable models via Model Router / Provider abstraction",
+  "status": "accepted",
+  "date": "2026-09-13",
+  "spec_version": "0.1",
+  "context": "Sai must not collapse into a single vendor wrapper.",
+  "decision": "All model access goes through Model Router → Provider Adapter with capability-based routing and MOCK fallbacks.",
+  "consequences": [
+    "Core must not hardcode vendor SDKs",
+    "Missing keys/endpoints must not prevent Sai from starting"
+  ],
+  "area": "models"
+}

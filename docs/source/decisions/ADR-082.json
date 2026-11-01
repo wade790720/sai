@@ -1,0 +1,12 @@
+{
+  "id": "ADR-082",
+  "title": "Essence evidence labels are a local quote check on a derived result, never a verification",
+  "status": "accepted",
+  "date": "2026-10-28",
+  "spec_version": "0.19",
+  "area": "knowledge",
+  "context": "SAI-INTELLIGENT-LIBRARY-001 WS-D: a valid source id on a generated sentence is not evidence that the source supports it. The Chief Architect approved implementation on 2026-10-28 with conditions: SUPPORTED is not 'verified', INFERRED never upgrades, CONFLICTED keeps both sides and their checks and an unverified declared conflict is 'to be confirmed', INSUFFICIENT keeps its reason, old essences follow the version and stale rules, and global Trust, B2, Knowledge confirmation and Self do not change.",
+  "decision": "Labels are computed in sai/runtime/essence.py with the existing grounding.check_support against the passages that were shown, never taken from the model reply. Sentence labels: SUPPORTED, INFERRED, INSUFFICIENT; declared conflicts: CONFLICTED or UNCONFIRMED. Every label records its basis (quote_in_shown_passage) and every check its reason. The pipeline version moves to essence/3, so earlier saved results show as stale.",
+  "consequences": "The essence stays a derived artifact; nothing is promoted. The UI says a quote check is not a fact check. Known limit: a sentence that merges figures from two sources shows INSUFFICIENT. Real-model label rates are part of Owner acceptance, together with the V1-5-ACCEPTANCE-001 quote ratio.",
+  "acceptance_note": "Chief Architect decision 2026-10-28 (APPROVED WITH CONDITIONS, WS-D approved to implement). Product acceptance stays with the Owner."
+}

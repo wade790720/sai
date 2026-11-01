@@ -1,0 +1,16 @@
+source_envelope:
+  status: implemented
+  source_task: LIVING-001
+  module: sai/cognition/source.py
+  purpose: >
+    One canonical ingestion contract so a connector never widens
+    IngestionRequest with a provider-shaped field. Adapters produce a
+    SourceEnvelope; the envelope bridges into the existing K-003A pipeline.
+  flow: "NotionAdapter | DriveAdapter | NotebookLMAdapter | YouTubeAdapter -> SourceEnvelope -> IngestionRequest -> existing pipeline"
+  providers_declared: [LOCAL_FILE, NOTION, GOOGLE_DRIVE, NOTEBOOKLM, YOUTUBE, WEB, CONVERSATION, OTHER]
+  connectors_implemented: none
+  invariants:
+    - exactly one of content / content_ref
+    - remote providers must carry external_id; external_scope is what a future re-sync or revocation keys on
+    - provider-specific detail stays in metadata and never enters Knowledge Core
+

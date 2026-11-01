@@ -1,0 +1,33 @@
+ui:
+  philosophy: Window into Sai's mind
+  primary_concept: Sai Cognitive Map
+  routes:
+    # / is the V4 home. /next and /next/* redirect to / and keep the search and hash.
+    - /
+  stack_current:
+    - React
+    - TypeScript
+    - Vite
+    - "@xyflow/react"
+    - motion/react
+    - Lucide
+  stack_note: Implementation choices, not eternal requirements.
+  i18n:
+    status: verified_foundation
+    source_task: UI-I18N-001
+    principle_ref: ADR-009
+    supported_locales: [zh-TW, en]
+    architecture_ready_untranslated: [ja, ko, es]
+    stack: [i18next, react-i18next]
+    persistence: localStorage key sai.ui.locale
+    default_resolution: saved → browser → zh-TW prototype fallback
+    knowledge_presentation_overlay: >
+      Stable Knowledge IDs map to display labels in
+      ui/src/locales/<locale>/knowledgeEntities.json. Canonical Knowledge YAML
+      and machine IDs remain English/unchanged. Missing overlay → canonical name.
+    forbidden: multilingual_fields_inside_core_knowledge_objects
+    not_implemented:
+      - automatic_ai_translation_of_dynamic_knowledge
+      - locale_prefixed_routes
+
+

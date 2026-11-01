@@ -1,0 +1,16 @@
+{
+  "id": "ADR-008",
+  "title": "Hierarchical Semantic Zoom — scene graph as an additive YAML layer",
+  "status": "accepted",
+  "date": "2026-09-13",
+  "spec_version": "0.1",
+  "context": "The existing Cognitive Map (/) renders the whole graph on one canvas with progressive reveal, and SPEC.yaml is flat (lists, not a navigable hierarchy). Neither gives a 'enter a system, see only its internals' experience, and duplicating architecture into a second hand-written graph-data.ts would violate the single-source-of-truth rule.",
+  "decision": "Add docs/source/scenes/*.yaml as new, additive structural truth: one file per navigable system, each with children/relations/flow/views. SPEC.yaml is untouched. scripts/validate_docs.py validates the scene graph (duplicate ids/paths, unresolved child-scene references, unresolved relation endpoints); scripts/build_docs_bundle.py bundles it (plus each file's raw YAML text) into the existing docs.bundle.json under a 'scenes' key — no new generated artifact, no new npm YAML dependency. A new /map route (ui/src/features/scene-map + ui/src/lib/sai-docs) renders one scene at a time (MAP/FLOW/STATUS/HISTORY lenses) and never expands more than one level at once. STATUS lens badges and FLOW lens playback reuse the existing docs StatusBadge/AnimatedLoop components; HISTORY lens reuses LOG.jsonl via best-effort keyword tagging instead of inventing per-scene logs.",
+  "consequences": [
+    "New systems/universes are added by writing one scene YAML file, not by editing React components",
+    "/ (live shell) and /docs (living documentation) are unchanged; /map is a third lens over the same canonical data, not a second app",
+    "Status values in scene YAML must stay evidence-based (checked against actual sai/ code before writing), same evidence standard as CURRENT_STATE.json",
+    "Only 5 scenes exist today (sai, memory, memory/episodic, universes, universes/coding); deep-linking to an undefined scene path renders a graceful PLANNED fallback rather than erroring"
+  ],
+  "area": "ui"
+}

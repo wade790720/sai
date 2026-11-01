@@ -1,0 +1,143 @@
+knowledge_universe:
+  status: designed
+  data_model_v0_1: implemented_in_sai_knowledge
+  knowledge_scope_contract: implemented_bundle_level_k002_3
+  note: >
+    Typed file-backed KnowledgeBundle exists (K-001). The 3D Knowledge Lens
+    prototype at /knowledge (K-002 / K-002.1A / K-002.1B) is retired (ADR-080);
+    this section describes the data model, not a product surface. The product
+    term 知識宇宙 is the Domain level of the V4 knowledge view (glossary).
+    K-002.3: KnowledgeBundle.scope {kind, id} is required. Allowed content
+    scopes: workspace | knowledge_pack | staging. Not kernel | template.
+    Default example namespace: workspace.local-default. Object IDs are
+    scope-local. Cross-scope references remain OPEN. Ingestion, discovery,
+    embeddings, and production runtime remain planned.
+    Status vocabulary: DESIGNED (architecture) ≠ IMPLEMENTED prototype ≠
+    VERIFIED production maturity. Knowledge content ownership is Workspace /
+    Knowledge Pack scoped (K-002.2); Kernel owns type contracts only.
+  object_types:
+    - id: SOURCE
+      role: provenance_material
+      summary: >
+        Books, papers, articles, videos, transcripts, websites, user observations,
+        experiments. Sources are provenance — not the primary semantic structure.
+    - id: EVIDENCE
+      role: supports_or_challenges_claims
+      summary: >
+        Must preserve provenance. personal_observation is valid evidence; not
+        automatically lower quality than published evidence — value is contextual.
+    - id: CASE
+      role: concrete_examples
+      summary: >
+        Prefer ~5–8 representative, diverse, useful, memorable cases per concept/
+        principle in primary view; more remain discoverable without clutter.
+    - id: CLAIM
+      role: testable_proposition
+      summary: A proposition that can be supported, contradicted, qualified, tested. Not a Concept.
+    - id: CONCEPT
+      role: normalized_semantic_idea
+      summary: >
+        Major navigation unit (e.g. loss aversion, scarcity). Merging expressions
+        must preserve original wording, mentions, sources, and provenance.
+    - id: CONTEXT
+      role: first_class_conditions
+      summary: >
+        Knowledge is conditional. Model only variables that materially affect the claim
+        (environment, population, market regime, platform, domain, timing, moderators).
+    - id: BELIEF
+      role: sai_interpretation
+      summary: Sai's current interpretation of evidence; revisable with history.
+    - id: PATTERN
+      role: recurring_structure
+      summary: Recurring structure across knowledge; may precede stronger hypotheses.
+    - id: HYPOTHESIS
+      role: provisional_proposal
+      summary: >
+        May be stored immediately when meaningful. stored != believed as truth.
+        Accumulate support, contradiction, confidence, verification.
+    - id: PRINCIPLE
+      role: higher_level_explanatory_model
+      summary: >
+        Most stable current model available — not absolute truth. Survives broader evidence.
+  concept_resolution:
+    merge_when: genuine_same_concept
+    preserve:
+      - alternative_expressions
+      - originating_sources
+      - claims
+      - provenance
+    relation_grades_future:
+      - exact_equivalent
+      - close_or_related
+      - distinct
+    warning: do_not_erase_nuance_via_aggressive_merging
+  source_relations_future:
+    - MENTIONS
+    - DEFINES
+    - SUPPORTS
+    - CONTRADICTS
+    - USES
+    - CITES
+    - DERIVED_FROM
+  provenance_rule: >
+    One original source copied by N websites is not N independent evidence sources.
+  zoom_levels:
+    high_level:
+      - CONCEPT
+      - DOMAIN
+      - PRINCIPLE
+    enter_concept:
+      - CLAIM
+      - EVIDENCE
+      - CASE
+      - SOURCE
+      - CONTEXT
+  domains:
+    role: navigation_clusters_galaxies_not_strict_ownership
+    examples:
+      - Marketing
+      - Psychology
+      - Anthropology
+      - Programming
+      - Finance
+      - Design
+      - Gaming
+    note: Concepts may cross domains; avoid hard silos.
+  analogy:
+    relation: analogous_to
+    default_strength: weak
+    prefer: structural_or_mechanism_similarity
+    avoid: superficial_word_similarity
+  discovery_process:
+    - real_context_or_need
+    - activate_relevant_knowledge
+    - search_adjacent_or_distant_candidates
+    - structural_comparison
+    - utility_evaluation
+    - weak_analogy
+    - mechanism_exploration
+    - possible_hypothesis
+  connection_utility_targets:
+    - better_understanding
+    - better_prediction
+    - better_decision
+    - better_action
+    - better_explanation
+    - useful_mechanism_discovery
+  temporal_fields_future:
+    - valid_from
+    - valid_until
+    - observed_at
+    - belief_history
+    - regime_or_context_changes
+  moderators_future:
+    - strengthen
+    - weaken
+    - reverse
+    - enable
+    - constrain
+  epistemic_axes:
+    - explanatory_power
+    - predictive_power
+    - causal_support
+
