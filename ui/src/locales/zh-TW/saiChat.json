@@ -81,9 +81,6 @@
     "asking": "正在找…",
     "error": "現在查不到，請再試一次。"
   },
-  "error": {
-    "unreachable": "現在連不上 Sai。"
-  },
   "feedback": {
     "label": "這個回答有用嗎？",
     "useful": "有用",

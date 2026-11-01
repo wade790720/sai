@@ -480,7 +480,7 @@ export function LibraryView({ closeToken, onDrawer, onAsk }: {
             {t('library.failed')} <button type="button" onClick={refresh}>{t('library.retry')}</button>
           </p>
         )}
-        {tree && tree.domains.length === 0 && <p className="sn-lib-note">{t('library.empty')}</p>}
+        {tree && tree.domains.length === 0 && <p className="sn-lib-note">{t('library.empty')} {t('library.emptyHint')}</p>}
         <ul>
           {tree?.domains.map((item) => {
             const open = !closed.has(item.domain)

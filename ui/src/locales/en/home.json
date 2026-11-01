@@ -20,7 +20,7 @@
     "responding": "Preparing the response"
   },
   "input": {
-    "placeholder": "What would you like to think through?",
+    "placeholder": "Ask Sai…",
     "send": "Send",
     "rejected": "Sai refused this request. Check the message and try again",
     "sending": "Sending. Waiting for execution records…",
@@ -28,8 +28,8 @@
     "touchHint": "Keep writing. Tap the arrow to send."
   },
   "error": {
-    "unreachable": "Cannot connect to Sai Runtime right now.",
-    "unreachableRunning": "The Runtime process is still running, but the connection is unavailable."
+    "unreachable": "Can't reach Sai. Check that Sai is running, then try again.",
+    "unreachableRunning": "Sai is running, but this page can't reach it. Reload the page."
   },
   "nav": {
     "label": "Sai sections",
@@ -108,7 +108,7 @@
     "conversationCount": "Conversation {{n}}",
     "memoryCount": "Experience {{n}}",
     "sequence": "Recorded event sequence {{n}}",
-    "recordedStep": "This step was recorded by the Runtime.",
+    "recordedStep": "Sai recorded this step.",
     "factNotice": "Recorded execution facts. Prompts, private context and hidden reasoning are never shown here. Additions remain candidates or other background items, not verified Knowledge.",
     "modelAttempts": "Recorded model attempts",
     "showDiagnostic": "3D diagnostic view",

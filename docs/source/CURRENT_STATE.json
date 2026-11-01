@@ -1090,6 +1090,12 @@
       "not_done": "two copy systems (i18next saiSetup + useSettingsCopy) not merged; mock provider shows its raw id 'mock' in 最近一次成功 (dev only)",
       "evidence": "docs/reports/uiux-fix-settings-001/ before/after at 1440, 1024, 390 on an isolated --mock runtime :8851 with fake keys"
     },
+    "uiux_fix_copy_001": {
+      "status": "IMPLEMENTED + ENGINEERING VERIFIED 2026-11-01 (UI copy + small markup only; no CSS, runtime or SPEC change); on branch for uiux-fix-integration",
+      "what": "one name per thing: runtime is 執行環境 in settings and Sai elsewhere, Router 診斷 -> 模型路由診斷, Local model -> 本機模型 everywhere on the settings page, profile page title = dock name 個人檔案, search page hits use the dock names (首頁/知識/文件), chat and home composer share 問 Sai…, shortcut written Ctrl + K; zh/en mixing removed (Reflex, Knowledge, Custom/Endpoint/id, project number); errors say what went wrong and what to do: lib/runtimeApi failureKey + common:errors.* (unreachable/forbidden/notFound/failed) used by chat (HTTP 403 no longer shown as unreachable) and the video transcript; plain-names switch shows its own no-key reason; library empty state says how to add a source; chat titles show the full title on hover; search icon is an SVG",
+      "not_done": "H-7, K-5, T-7 are CSS (left to UIUX-FIX-TOKENS-001); C-1 attachment entry still differs (buttons on home, paperclip in chat); C-5 video title fallback stays YouTube 影片 when no transcript; home orbit 來源 (counts conversations) vs library 來源 (files) needs an Owner decision; H-5 is demo-data timing, not copy",
+      "evidence": "docs/reports/uiux-fix-copy-001/ screenshots at 1440 on an isolated --mock runtime :8803; ui/src/lib/failureKey.test.ts"
+    },
     "accepted":"ACCEPTED 2026-10-31 by Owner: / is the V4 home (LEGACY-ROUTES-002), the knowledge view's 地圖 and 圖書館 tabs"
   },
   "models": {

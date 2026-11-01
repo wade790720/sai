@@ -87,7 +87,7 @@ export function OutboundSwitches() {
           key={name}
           label={t(`outbound.reflex_${name}`)}
           lead={t(`outbound.reflex_${name}Lead`)}
-          reason={unread.reflex ? t('outbound.unknown') : reflex && !reflex.key_configured ? t('outbound.reflexNoKey') : null}
+          reason={unread.reflex ? t('outbound.unknown') : reflex && !reflex.key_configured ? t(name === 'domain_names' ? 'outbound.reflexNoKeyNames' : 'outbound.reflexNoKey') : null}
           on={reflex?.[name] ?? false}
           // domain_names still proposes names without a key; only Jev's pick needs it.
           disabled={!reflex || busy !== null || (name !== 'domain_names' && !reflex.key_configured && !reflex[name])}

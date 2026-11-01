@@ -57,7 +57,7 @@
   "search": {
     "title": "Quick search",
     "placeholder": "Search pages, knowledge or proposals…",
-    "scope": "Ctrl/⌘ + K anywhere · Pages, concepts, claims and current proposals",
+    "scope": "Ctrl + K anywhere · Pages, concepts, claims and current proposals",
     "home": "Home",
     "knowledge": "Knowledge Universe",
     "map": "Architecture map",
@@ -69,7 +69,7 @@
     "choose": "select",
     "open": "open",
     "placeholderAll": "Search pages, conversations or knowledge…",
-    "scopeAll": "Ctrl/⌘ + K anywhere · Pages, conversations, concepts, claims and current proposals",
+    "scopeAll": "Ctrl + K anywhere · Pages, conversations, concepts, claims and current proposals",
     "conversation": "Conversation"
   },
   "nav": {
@@ -142,6 +142,12 @@
     "deprecated": "Deprecated",
     "superseded": "Superseded",
     "non-negotiable": "Non-negotiable"
+  },
+  "errors": {
+    "unreachable": "Can't reach Sai. Check that Sai is running, then try again.",
+    "forbidden": "Sai refused this request. Open this page again from Sai's address.",
+    "notFound": "This item was not found. It may have been deleted.",
+    "failed": "Sai did not finish this request. Try again."
   },
   "scope": {
     "workspace": "Workspace",

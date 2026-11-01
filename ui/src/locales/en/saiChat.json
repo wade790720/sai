@@ -81,9 +81,6 @@
     "asking": "Looking…",
     "error": "Could not check right now. Try again."
   },
-  "error": {
-    "unreachable": "Sai can't be reached right now."
-  },
   "feedback": {
     "label": "Was this answer useful?",
     "useful": "Useful",

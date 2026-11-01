@@ -53,10 +53,11 @@ def test_restart_does_not_fake_connected():
 def test_chat_copy_aligned():
     zh = _read(LOCALES / "zh-TW" / "home.json")
     en = _read(LOCALES / "en" / "home.json")
-    assert "目前無法連線到 Sai Runtime" in zh
-    assert "Runtime 程序仍在執行，但目前無法連線" in zh
-    assert "目前連不上本機 runtime" not in zh
-    assert "Cannot connect to Sai Runtime" in en
+    # UIUX-FIX-COPY-001: say what went wrong and what to do; no "Runtime" in zh-TW.
+    assert "連不上 Sai。請確認 Sai 已啟動，再試一次。" in zh
+    assert "Sai 正在執行，但這個頁面連不上它。請重新整理頁面。" in zh
+    assert "Runtime" not in zh.split('"error"')[1].split("}")[0]
+    assert "Can't reach Sai" in en
     # V4-M1: SaiHome's conversation logic moved unchanged into useConversation.ts.
     home = _read(UI / "features" / "home" / "useConversation.ts")
     assert "runtimeUnreachableCopy" in home

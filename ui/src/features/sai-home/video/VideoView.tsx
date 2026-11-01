@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useLocation } from 'react-router-dom'
-import { runtimeDeleteTranscript, runtimeTranscript, type Transcript, type VideoAnchor } from '../../../lib/runtimeApi'
+import { failureKey, runtimeDeleteTranscript, runtimeTranscript, type Transcript, type VideoAnchor } from '../../../lib/runtimeApi'
 import { followElement, followRange, locateQuote, quoteHash, rangeFor, textOffset } from '../highlight/anchor'
 import { useHighlights } from '../highlight/HighlightStore'
 import { MARK, paint, paintMarks, type HlName } from '../highlight/paint'
@@ -107,11 +107,12 @@ export function VideoView({ videoId, t: startAt }: { videoId: string; t: number 
 
   // ── Transcript ──
   const [tr, setTr] = useState<Transcript | null | undefined>(undefined)
-  const [trFailed, setTrFailed] = useState(false)
+  // UIUX-FIX-COPY-001: the common:errors key that says why the transcript did not load.
+  const [trFailed, setTrFailed] = useState<string | null>(null)
   const [confirmDelete, setConfirmDelete] = useState(false)
-  const fetchTranscript = useCallback(() => runtimeTranscript(videoId).then(setTr, () => setTrFailed(true)), [videoId])
+  const fetchTranscript = useCallback(() => runtimeTranscript(videoId).then(setTr, (err) => setTrFailed(failureKey(err))), [videoId])
   useEffect(() => { void fetchTranscript() }, [fetchTranscript])
-  const loadTranscript = () => { setTrFailed(false); void fetchTranscript() }
+  const loadTranscript = () => { setTrFailed(null); void fetchTranscript() }
   const lines = useMemo(() => [...(tr?.lines ?? [])].sort((a, b) => a.t - b.t), [tr])
   const now = currentLineIndex(lines, time)
 
@@ -252,7 +253,7 @@ export function VideoView({ videoId, t: startAt }: { videoId: string; t: number 
         </div>
         {tr === undefined && !trFailed && <p className="sn-v-empty">{t('transcript.loading')}</p>}
         {trFailed && (
-          <p className="sn-v-empty">{t('transcript.failed')} <button type="button" className="sn-v-link" onClick={loadTranscript}>{t('transcript.retry')}</button></p>
+          <p className="sn-v-empty">{t('transcript.failed')} {t(`common:${trFailed}`)} <button type="button" className="sn-v-link" onClick={loadTranscript}>{t('transcript.retry')}</button></p>
         )}
         {tr === null && (
           <div className="sn-v-empty">

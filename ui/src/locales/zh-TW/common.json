@@ -57,7 +57,7 @@
   "search": {
     "title": "快速搜尋",
     "placeholder": "搜尋頁面、知識或提案…",
-    "scope": "Ctrl/⌘ + K 隨時開啟 · 搜尋頁面、知識概念、主張與目前提案",
+    "scope": "Ctrl + K 隨時開啟 · 搜尋頁面、知識概念、主張與目前提案",
     "home": "主畫面",
     "knowledge": "知識宇宙",
     "map": "架構地圖",
@@ -69,7 +69,7 @@
     "choose": "選擇",
     "open": "開啟",
     "placeholderAll": "搜尋頁面、對話或知識…",
-    "scopeAll": "Ctrl/⌘ + K 隨時開啟 · 搜尋頁面、對話、知識概念、主張與目前提案",
+    "scopeAll": "Ctrl + K 隨時開啟 · 搜尋頁面、對話、知識概念、主張與目前提案",
     "conversation": "對話"
   },
   "nav": {
@@ -142,6 +142,12 @@
     "deprecated": "已棄用",
     "superseded": "已取代",
     "non-negotiable": "不可妥協"
+  },
+  "errors": {
+    "unreachable": "連不上 Sai。請確認 Sai 已啟動，再試一次。",
+    "forbidden": "Sai 拒絕了這個請求。請從 Sai 的網址重新開啟這個頁面。",
+    "notFound": "找不到這個項目。它可能已被刪除。",
+    "failed": "Sai 沒有完成這個請求。請再試一次。"
   },
   "scope": {
     "workspace": "工作區",

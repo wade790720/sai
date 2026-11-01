@@ -82,9 +82,9 @@ export function connectionErrorMessage(
       reach.connection === 'RECONNECTING' ||
       reach.connection === 'UNKNOWN')
   ) {
-    return 'Runtime 程序仍在執行，但目前無法連線。'
+    return 'Sai 正在執行，但這個頁面連不上它。請重新整理頁面。'
   }
-  return '目前無法連線到 Sai Runtime'
+  return '連不上 Sai。請確認 Sai 已啟動，再試一次。'
 }
 
 export function setProcessState(process: ProcessState) {

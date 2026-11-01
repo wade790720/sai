@@ -10,6 +10,7 @@ import {
   runtimeSearchStatus,
   runtimeTurn,
   RuntimeHttpError,
+  failureKey,
   type CognitionJobStatus,
   type ConversationThread,
   type RuntimeSelectedContext,
@@ -53,6 +54,11 @@ function runtimeUnreachableCopy(t: (key: string) => string): string {
   return getRuntimeReachability().process === 'RUNNING'
     ? t('error.unreachableRunning')
     : t('error.unreachable')
+}
+
+/** An HTTP answer (403, 404, 500…) is not "unreachable"; say what it was. */
+function failureCopy(err: unknown, t: (key: string) => string): string {
+  return err instanceof RuntimeHttpError ? t(`common:${failureKey(err)}`) : runtimeUnreachableCopy(t)
 }
 
 const chatOpts = (sent: PendingSend) => ({
@@ -437,8 +443,8 @@ export function useConversation() {
           if (el) el.scrollTop = el.scrollHeight
         })
         return true
-      } catch {
-        setError(runtimeUnreachableCopy(t))
+      } catch (err) {
+        setError(failureCopy(err, t))
         return false
       }
     },
@@ -478,8 +484,8 @@ export function useConversation() {
       if (id === threadId) setThreadTitle(updated.title)
       await refreshThreads()
       return true
-    } catch {
-      setError(runtimeUnreachableCopy(t))
+    } catch (err) {
+      setError(failureCopy(err, t))
       return false
     }
   }, [threadId, refreshThreads, t])
@@ -488,8 +494,8 @@ export function useConversation() {
     async (id: string): Promise<boolean> => {
       try {
         await runtimeDeleteThread(id)
-      } catch {
-        setError(runtimeUnreachableCopy(t))
+      } catch (err) {
+        setError(failureCopy(err, t))
         return false
       }
       if (id === threadId) {
