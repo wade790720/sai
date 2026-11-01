@@ -49,11 +49,7 @@ export function FirstRun({ onDone }: { onDone: () => void }) {
   }
 
   const finish = () => {
-    try {
-      localStorage.setItem(doneKey(), '1')
-    } catch {
-      /* storage blocked: setup shows again next visit */
-    }
+    markFirstRunDone()
     onDone()
   }
 
@@ -110,6 +106,15 @@ export function FirstRun({ onDone }: { onDone: () => void }) {
       </div>
     </div>
   )
+}
+
+// eslint-disable-next-line react-refresh/only-export-components
+export function markFirstRunDone(): void {
+  try {
+    localStorage.setItem(doneKey(), '1')
+  } catch {
+    /* storage blocked: setup shows again next visit */
+  }
 }
 
 // eslint-disable-next-line react-refresh/only-export-components

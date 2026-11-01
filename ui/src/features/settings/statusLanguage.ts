@@ -8,7 +8,7 @@ const BY_CODE: Record<string, string> = {
   BLOCKED: '暫時不可用',
   UNKNOWN: '尚未檢查',
   UNVERIFIED: '未驗證',
-  NOT_CONFIGURED: '尚未連接',
+  NOT_CONFIGURED: '未設定金鑰',
   QUOTA_EXHAUSTED: '免費額度已用完',
   BILLING_REQUIRED: '需要儲值',
   AUTH_FAILED: '金鑰無效',
@@ -66,7 +66,7 @@ const SENTENCE_REASON: Record<string, string> = {
   QUOTA_EXHAUSTED: '額度用完',
   BILLING_REQUIRED: '需要儲值',
   AUTH_FAILED: '金鑰無效',
-  NOT_CONFIGURED: '尚未連接',
+  NOT_CONFIGURED: '未設定金鑰',
 }
 
 const CHECK_BUCKET: Record<string, string> = {

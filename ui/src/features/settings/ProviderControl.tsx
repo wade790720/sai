@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
 import {
   runtimeProviderCheck,
   runtimeProviderModels,
@@ -17,7 +17,7 @@ import { useDialogFocus } from './useDialogFocus'
 import { useSettingsCopy } from './settingsCopy'
 import { hasAuthoritativeQuota } from './calmUx'
 import { ModelPicker, describeModel } from './ModelPicker'
-import { checkReport, formatTokens, humanStatus, reasonWord, routeSentence, statusTone } from './statusLanguage'
+import { checkReport, clockHm, formatTokens, humanStatus, reasonWord, routeSentence, statusTone } from './statusLanguage'
 import { CAPABILITY_LABEL, chainModelStatus, expiringSoon, localToday } from './modelChain'
 import { connectionErrorMessage } from '../../lib/runtimeConnection'
 import { Select } from '../../components/Listbox'
@@ -47,7 +47,40 @@ type DrawerMode =
   | { kind: 'add' }
   | null
 
-export function ProviderControl({ refreshToken = 0 }: { refreshToken?: number }) {
+/** Today: 14:02. Another day: 10/31 14:02. */
+function whenShort(iso: string): string {
+  const d = new Date(iso)
+  if (Number.isNaN(d.getTime())) return iso
+  const today = new Date().toDateString() === d.toDateString()
+  return today ? clockHm(iso) : `${d.getMonth() + 1}/${d.getDate()} ${clockHm(iso)}`
+}
+
+/** The newest stored success of any route. It survives a runtime restart; `view.active` does not. */
+function latestSuccess(cards: ProviderCard[]): { card: ProviderCard; model: string; at: string } | null {
+  let best: { card: ProviderCard; model: string; at: string } | null = null
+  for (const card of cards) {
+    for (const r of [card.route, ...card.other_routes]) {
+      if (r?.last_success_at && (!best || Date.parse(r.last_success_at) > Date.parse(best.at))) {
+        best = { card, model: r.model, at: r.last_success_at }
+      }
+    }
+  }
+  return best
+}
+
+/**
+ * One card per provider (UIUX-FIX-SETTINGS-001): key, model, health and the
+ * switch together. `renderKey` draws the key form inside a card.
+ */
+export function ProviderControl({
+  refreshToken = 0,
+  lead,
+  renderKey,
+}: {
+  refreshToken?: number
+  lead?: ReactNode
+  renderKey?: (card: ProviderCard, reload: () => Promise<void>) => ReactNode
+}) {
   const copy = useSettingsCopy()
   const [view, setView] = useState<ControlCenter | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -68,18 +101,33 @@ export function ProviderControl({ refreshToken = 0 }: { refreshToken?: number })
     void load()
   }, [load, refreshToken])
 
-  const cloud = useMemo(
-    () => (view?.providers || []).filter((p) => p.kind === 'cloud' && p.id !== 'mock'),
+  // Cloud first, then local; the local card keeps its own left border.
+  const cards = useMemo(
+    () => [
+      ...(view?.providers || []).filter((p) => p.kind === 'cloud' && p.id !== 'mock'),
+      ...(view?.providers || []).filter((p) => p.kind === 'local'),
+    ],
     [view],
   )
-  const local = useMemo(
-    () => (view?.providers || []).filter((p) => p.kind === 'local'),
-    [view],
+
+  const head = (
+    <>
+      <div className="sai-engines__section-head">
+        <h2 id="sai-engines-title">{copy('模型供應商')}</h2>
+        {view && (
+          <button type="button" className="sai-engines__add" onClick={() => setDrawer({ kind: 'add' })}>
+            {copy('＋ 新增供應商')}
+          </button>
+        )}
+      </div>
+      {lead && <p>{lead}</p>}
+    </>
   )
 
   if (error && !view) {
     return (
-      <section className="sai-engines">
+      <section className="sai-engines" aria-labelledby="sai-engines-title">
+        {head}
         <div className="sai-engines__inline-err" role="alert">
           <span>{copy("暫時無法取得引擎狀態")}</span>
           <button type="button" onClick={() => void load()}>
@@ -92,19 +140,24 @@ export function ProviderControl({ refreshToken = 0 }: { refreshToken?: number })
 
   if (!view) {
     return (
-      <section className="sai-engines">
+      <section className="sai-engines" aria-labelledby="sai-engines-title">
+        {head}
         <p role="status" className="sai-engines__muted">{copy("讀取中…")}</p>
       </section>
     )
   }
 
-  const activeCard = view.active
-    ? view.providers.find((p) => p.id === view.active!.provider)
-    : null
+  // S-5: `active` is cleared on each runtime restart; fall back to the stored success, then to the next route.
+  const stored = latestSuccess(view.providers)
+  const last = view.active
+    ? { card: view.providers.find((p) => p.id === view.active!.provider), provider: view.active.provider, model: view.active.model, at: view.active.at }
+    : stored && { card: stored.card, provider: stored.card.id, model: stored.model, at: stored.at }
+  const nextCard = view.next_route ? view.providers.find((p) => p.id === view.next_route!.provider) : null
   const expiring = expiringSoon(view.providers, localToday())
 
   return (
-    <section className="sai-engines">
+    <section className="sai-engines" aria-labelledby="sai-engines-title">
+      {head}
       {error && (
         <div className="sai-engines__inline-err" role="alert">
           <span>{copy("暫時無法取得引擎狀態")}</span>
@@ -115,29 +168,21 @@ export function ProviderControl({ refreshToken = 0 }: { refreshToken?: number })
       )}
 
       <div className="sai-engines__now">
-        <p className="sai-engines__label">{copy("目前使用")}</p>
-        {view.active ? (
-          <div className="sai-engines__now-body">
-            <div>
-              <strong>{activeCard?.label ?? view.active.provider}</strong>
-              <code>{view.active.model}</code>
-            </div>
-            <span
-              className={`sai-engines__pill is-${statusTone(
-                activeCard?.health ?? 'UNKNOWN',
-                activeCard?.route,
-                activeCard?.configured,
-              )}`}
-            >
-              {copy(humanStatus(
-                activeCard?.health ?? 'UNKNOWN',
-                activeCard?.route,
-                activeCard?.configured,
-              ))}
-            </span>
-          </div>
+        {last ? (
+          <p className="sai-engines__now-line">
+            <span className="sai-engines__label">{copy('最近一次成功')}</span>
+            <strong>{last.card?.label ?? last.provider}</strong>
+            <code title={last.model}>{last.model}</code>
+            <span className="sai-engines__muted">{whenShort(last.at)}</span>
+          </p>
+        ) : view.next_route ? (
+          <p className="sai-engines__now-line">
+            <span className="sai-engines__label">{copy('下一次會先用')}</span>
+            <strong>{nextCard?.label ?? view.next_route.provider}</strong>
+            <code title={view.next_route.model}>{view.next_route.model}</code>
+          </p>
         ) : (
-          <p className="sai-engines__muted">{copy("這次啟動後尚未回答 — 連線一個引擎後開始對話即可。")}</p>
+          <p className="sai-engines__muted">{copy('還沒有可用的模型供應商。先在下面的卡片加入一把金鑰。')}</p>
         )}
       </div>
 
@@ -155,19 +200,14 @@ export function ProviderControl({ refreshToken = 0 }: { refreshToken?: number })
         </div>
       )}
 
-      <div className="sai-engines__section-head">
-        <h2>{copy("已連接")}</h2>
-        <button type="button" className="sai-engines__add" onClick={() => setDrawer({ kind: 'add' })}>
-          {copy("＋ 新增引擎")}
-        </button>
-      </div>
-
       <div className="sai-engines__grid">
-        {cloud.map((card) => (
+        {cards.map((card) => (
           <EngineCard
             key={card.id}
             card={card}
+            local={card.kind === 'local'}
             active={view.active?.provider === card.id}
+            keySlot={renderKey?.(card, load)}
             onOpen={() => setDrawer({ kind: 'engine', card })}
             onToggle={async (enabled) => {
               setView(await runtimeProviderSettings(card.id, { enabled }))
@@ -175,26 +215,6 @@ export function ProviderControl({ refreshToken = 0 }: { refreshToken?: number })
           />
         ))}
       </div>
-
-      {local.length > 0 && (
-        <>
-          <h2 className="sai-engines__local-title">{copy("本機模型")}</h2>
-          <div className="sai-engines__grid">
-            {local.map((card) => (
-              <EngineCard
-                key={card.id}
-                card={card}
-                local
-                active={view.active?.provider === card.id}
-                onOpen={() => setDrawer({ kind: 'engine', card })}
-                onToggle={async (enabled) => {
-                  setView(await runtimeProviderSettings(card.id, { enabled }))
-                }}
-              />
-            ))}
-          </div>
-        </>
-      )}
 
       <details className="sai-engines__advanced-root">
         <summary>{copy("進階 · Router 診斷")}</summary>
@@ -231,12 +251,14 @@ function EngineCard({
   card,
   active,
   local,
+  keySlot,
   onOpen,
   onToggle,
 }: {
   card: ProviderCard
   active?: boolean
   local?: boolean
+  keySlot?: ReactNode
   onOpen: () => void
   /** Persist enable/disable via existing POST …/settings. Must throw on failure. */
   onToggle: (enabled: boolean) => Promise<void>
@@ -248,6 +270,9 @@ function EngineCard({
   const [toggleErr, setToggleErr] = useState<string | null>(null)
   const tone = statusTone(card.health, card.route, card.configured)
   const status = humanStatus(card.health, card.route, card.configured)
+  const modelText = card.chain_next
+    ? `${card.chain_next.model}（${copy('鏈')} ${card.chain_next.position}/${card.chain_next.length}）`
+    : card.model
   const trackedPct =
     card.usage_tracked && card.usage_tracked.total > 0
       ? card.usage_tracked.percent_remaining
@@ -287,9 +312,8 @@ function EngineCard({
         <span className="sai-engine-card__name">
           {local ? copy('本機模型') : card.label}
         </span>
-        <span className="sai-engine-card__model">
-          {card.chain_next ? `${card.chain_next.model}（${copy('鏈')} ${card.chain_next.position}/${card.chain_next.length}）` : card.model}
-        </span>
+        {/* S-4: the full name wraps; the title repeats it for a hover. */}
+        <span className="sai-engine-card__model" title={modelText}>{modelText}</span>
         <span className={`sai-engines__pill is-${tone}`}>{copy(status)}</span>
         {card.route?.last_checked_at && (
           <span className="sai-engine-card__checked">{routeSentence(card.route, copy)}</span>
@@ -300,6 +324,7 @@ function EngineCard({
           </span>
         )}
       </button>
+      {keySlot && <div className="sai-engine-card__key">{keySlot}</div>}
       <div className="sai-engine-card__foot">
         <button
           type="button"
@@ -985,10 +1010,10 @@ function AddEngineDrawer({
 
   return (
     <div className="sai-drawer-backdrop" onClick={onClose} role="presentation">
-      <aside className="sai-drawer" role="dialog" aria-modal="true" tabIndex={-1} aria-label={copy("新增引擎")} onClick={(e) => e.stopPropagation()}>
+      <aside className="sai-drawer" role="dialog" aria-modal="true" tabIndex={-1} aria-label={copy("新增供應商")} onClick={(e) => e.stopPropagation()}>
         <header className="sai-drawer__head">
           <div>
-            <h2>{copy("新增引擎")}</h2>
+            <h2>{copy("新增供應商")}</h2>
           </div>
           <button type="button" className="sai-drawer__close" onClick={onClose} aria-label={copy("關閉")}>
             ×
