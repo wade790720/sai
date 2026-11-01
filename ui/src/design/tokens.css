@@ -1,51 +1,202 @@
-/* Sai Cognitive OS — design tokens */
+/* Sai Cognitive OS — design tokens. The one source for color, type size, space, radius and shadow.
+   UIUX-FIX-TOKENS-001: the V4 sets (--sn-*, --k2-*) are merged in here. Values are what the screen shows
+   today (Owner 2026-11-01: appearance does not change). A color used with alpha is written
+   rgb(var(--sai-x-rgb) / 0.4); each color has a -rgb twin for that. Scale steps are named by their
+   current size; a later visual pass folds steps and keeps the names that remain. */
 
 :root {
-  --sai-bg: #020404;
+  /* ── Palette: channel triplets (the source) ── */
+  --sai-white-rgb: 255 255 255;
+  --sai-black-rgb: 0 0 0;
+  --sai-text-rgb: 230 234 236;
+  --sai-canvas-rgb: 4 6 10;
+  --sai-night-1-rgb: 10 13 18;
+  --sai-night-2-rgb: 10 14 15;
+  --sai-night-3-rgb: 14 17 23;
+  --sai-night-4-rgb: 21 24 32;
+  --sai-gray-1-rgb: 197 208 212;
+  --sai-gray-2-rgb: 168 176 176;
+  --sai-slate-1-rgb: 165 172 187;
+  --sai-slate-2-rgb: 154 168 174;
+  --sai-slate-3-rgb: 138 160 168;
+  --sai-sage-rgb: 143 170 165;
+  --sai-amber-rgb: 232 194 106;
+  --sai-amber-pale-rgb: 243 230 196;
+  --sai-amber-deep-rgb: 29 22 6;
+  --sai-violet-1-rgb: 227 221 255;
+  --sai-violet-2-rgb: 217 210 255;
+  --sai-violet-3-rgb: 182 166 241;
+  --sai-violet-4-rgb: 169 155 255;
+  --sai-violet-deep-rgb: 42 36 96;
+  --sai-blue-rgb: 143 178 255;
+  --sai-green-rgb: 143 209 143;
+  --sai-rose-1-rgb: 232 201 205;
+  --sai-rose-2-rgb: 240 163 163;
+  --sai-rose-3-rgb: 233 161 161;
+  --sai-rose-4-rgb: 216 154 154;
+  --sai-peach-rgb: 227 169 140;
+  --sai-accent-rgb: 87 211 196;
+  --sai-accent-soft-rgb: 155 229 218;
+  --sai-signal-rgb: 124 147 255;
+  --sai-alert-rgb: 168 137 141;
+  --sai-memory-rgb: 168 152 120;
+  --sai-sem-cognition-rgb: 155 140 255;
+  --sai-sem-cognition-soft-rgb: 195 184 255;
+  --sai-sem-confirmed-rgb: 111 174 143;
+  --sai-sem-attention-rgb: 201 162 106;
+  --sai-sem-critical-rgb: 180 106 106;
+
+  /* ── Palette: solid colors ── */
+  --sai-white: rgb(var(--sai-white-rgb));
+  --sai-black: rgb(var(--sai-black-rgb));
+  --sai-canvas: rgb(var(--sai-canvas-rgb)); /* V4 page background (was --sn-bg / --k2-bg) */
+  --sai-night-1: rgb(var(--sai-night-1-rgb));
+  --sai-night-2: rgb(var(--sai-night-2-rgb));
+  --sai-night-3: rgb(var(--sai-night-3-rgb));
+  --sai-night-4: rgb(var(--sai-night-4-rgb));
+  --sai-gray-1: rgb(var(--sai-gray-1-rgb));
+  --sai-gray-2: rgb(var(--sai-gray-2-rgb));
+  --sai-slate-1: rgb(var(--sai-slate-1-rgb));
+  --sai-slate-2: rgb(var(--sai-slate-2-rgb));
+  --sai-slate-3: rgb(var(--sai-slate-3-rgb));
+  --sai-sage: rgb(var(--sai-sage-rgb));
+  --sai-amber: rgb(var(--sai-amber-rgb)); /* V4 highlight (was --sn-hl) */
+  --sai-amber-pale: rgb(var(--sai-amber-pale-rgb));
+  --sai-amber-deep: rgb(var(--sai-amber-deep-rgb));
+  --sai-violet-1: rgb(var(--sai-violet-1-rgb));
+  --sai-violet-2: rgb(var(--sai-violet-2-rgb));
+  --sai-violet-3: rgb(var(--sai-violet-3-rgb));
+  --sai-violet-4: rgb(var(--sai-violet-4-rgb)); /* was --k2-violet */
+  --sai-violet-deep: rgb(var(--sai-violet-deep-rgb));
+  --sai-blue: rgb(var(--sai-blue-rgb));
+  --sai-green: rgb(var(--sai-green-rgb));
+  --sai-rose-1: rgb(var(--sai-rose-1-rgb));
+  --sai-rose-2: rgb(var(--sai-rose-2-rgb));
+  --sai-rose-3: rgb(var(--sai-rose-3-rgb));
+  --sai-rose-4: rgb(var(--sai-rose-4-rgb));
+  --sai-peach: rgb(var(--sai-peach-rgb));
+
+  /* ── Roles ── */
+  --sai-bg: #020404; /* older surfaces (settings, chat, docs); the V4 shell uses --sai-canvas */
   --sai-surface: #080b0b;
-  --sai-surface-2: #0d1010;
-  --sai-border: rgba(227, 232, 235, 0.07);
-  --sai-text: #e3e8eb;
+  --sai-surface-1: rgba(9, 12, 13, 0.7);
+  --sai-surface-2: rgba(10, 14, 16, 0.88); /* T-1: was also set to #0d1010 above; this later value always won */
+  --sai-panel: rgb(var(--sai-night-1-rgb) / 0.86); /* was --sn-panel / --k2-panel */
+  --sai-border: rgb(var(--sai-white-rgb) / 0.07); /* was --sn-line / --k2-line */
+  --sai-hairline: rgb(var(--sai-white-rgb) / 0.055);
+  --sai-hairline-strong: rgb(var(--sai-white-rgb) / 0.1);
+  --sai-text: rgb(var(--sai-text-rgb)); /* was #e3e8eb and --sn-ink #e6eaec (CIEDE2000 0.74, not visible) */
+  --sai-text-2: rgb(var(--sai-text-rgb) / 0.62); /* was --sn-ink-2 */
+  --sai-text-3: rgb(var(--sai-text-rgb) / 0.38); /* was --sn-ink-3 */
   --sai-text-secondary: #9ca3a3;
   --sai-muted: #4a5452;
   --sai-neutral: #7f8178;
-  --sai-accent: #57d3c4;
-  --sai-accent-soft: #9be5da;
-  --sai-accent-dim: rgba(87, 211, 196, 0.15);
-  --sai-signal: #7c93ff;
+  --sai-accent: rgb(var(--sai-accent-rgb));
+  --sai-accent-soft: rgb(var(--sai-accent-soft-rgb));
+  --sai-accent-dim: rgb(var(--sai-accent-rgb) / 0.15);
+  --sai-signal: rgb(var(--sai-signal-rgb));
   --sai-signal-soft: #b3c0ff;
 
   --sai-system: #7f9a94;
   --sai-universe: #8a849c;
-  --sai-alert: #a8898d;
-  --sai-memory: #a89878;
+  --sai-alert: rgb(var(--sai-alert-rgb));
+  --sai-memory: rgb(var(--sai-memory-rgb));
 
   /* Semantic colors (Sai Home / Ambient Cognitive Workspace) — ~90% neutral,
      these are the ~10% deliberate exceptions. Never flood a full screen. */
   --sai-sem-neutral: #7f8178; /* environment / dormant */
-  --sai-sem-knowledge: #7c93ff; /* context / knowledge */
-  --sai-sem-cognition: #9b8cff; /* reasoning / active thought */
-  --sai-sem-cognition-soft: #c3b8ff;
-  --sai-sem-confirmed: #6fae8f; /* confirmed / completed */
-  --sai-sem-attention: #c9a26a; /* inference / needs human attention */
-  --sai-sem-critical: #b46a6a; /* failure / destructive / critical only */
+  --sai-sem-knowledge: var(--sai-signal); /* context / knowledge */
+  --sai-sem-cognition: rgb(var(--sai-sem-cognition-rgb)); /* reasoning / active thought */
+  --sai-sem-cognition-soft: rgb(var(--sai-sem-cognition-soft-rgb));
+  --sai-sem-confirmed: rgb(var(--sai-sem-confirmed-rgb)); /* confirmed / completed */
+  --sai-sem-attention: rgb(var(--sai-sem-attention-rgb)); /* inference / needs human attention */
+  --sai-sem-critical: rgb(var(--sai-sem-critical-rgb)); /* failure / destructive / critical only */
 
-  /* Typography scale — starting points, not immutable (Sai Home) */
-  --sai-fs-display: 30px;
+  /* ── Type size scale (T-4). Every font size in ui/src CSS reads one of these. ── */
+  --sai-fs-9: 9px;
+  --sai-fs-9-5: 9.5px;
+  --sai-fs-10: 10px;
+  --sai-fs-10-5: 10.5px;
+  --sai-fs-11: 11px;
+  --sai-fs-11-5: 11.5px;
+  --sai-fs-12: 12px;
+  --sai-fs-12-5: 12.5px;
+  --sai-fs-13: 13px;
+  --sai-fs-13-5: 13.5px;
+  --sai-fs-14: 14px;
+  --sai-fs-14-5: 14.5px;
+  --sai-fs-15: 15px;
+  --sai-fs-15-5: 15.5px;
+  --sai-fs-16: 16px;
+  --sai-fs-17: 17px;
+  --sai-fs-18: 18px;
+  --sai-fs-19: 19px;
+  --sai-fs-20: 20px;
+  --sai-fs-21: 21px;
+  --sai-fs-22: 22px;
+  --sai-fs-24: 24px;
+  --sai-fs-26: 26px;
+  --sai-fs-28: 28px;
+  --sai-fs-30: 30px;
+  --sai-fs-32: 32px;
+  --sai-fs-36: 36px;
+
+  /* Type roles — starting points, not immutable (Sai Home) */
+  --sai-fs-display: var(--sai-fs-30);
   --sai-fw-display: 430;
-  --sai-fs-primary: 17px;
+  --sai-fs-primary: var(--sai-fs-17);
   --sai-fw-primary: 430;
-  --sai-fs-body: 14px;
+  --sai-fs-body: var(--sai-fs-14);
   --sai-fw-body: 400;
-  --sai-fs-label: 11.5px;
+  --sai-fs-label: var(--sai-fs-11-5);
   --sai-fw-label: 500;
-  --sai-fs-meta: 11.5px;
+  --sai-fs-meta: var(--sai-fs-11-5);
   --sai-fw-meta: 400;
 
-  --sai-surface-1: rgba(9, 12, 13, 0.7);
-  --sai-surface-2: rgba(10, 14, 16, 0.88);
-  --sai-hairline: rgba(255, 255, 255, 0.055);
-  --sai-hairline-strong: rgba(255, 255, 255, 0.1);
+  /* ── Space scale (T-5): padding, margin, gap. Odd px values are still literal. ── */
+  --sai-space-2: 2px;
+  --sai-space-4: 4px;
+  --sai-space-6: 6px;
+  --sai-space-8: 8px;
+  --sai-space-10: 10px;
+  --sai-space-12: 12px;
+  --sai-space-14: 14px;
+  --sai-space-16: 16px;
+  --sai-space-18: 18px;
+  --sai-space-20: 20px;
+  --sai-space-22: 22px;
+  --sai-space-24: 24px;
+  --sai-space-28: 28px;
+  --sai-space-32: 32px;
+  --sai-space-40: 40px;
+  --sai-space-48: 48px;
+
+  /* ── Radius scale (T-5) ── */
+  --sai-radius-1: 1px;
+  --sai-radius-2: 2px;
+  --sai-radius-3: 3px;
+  --sai-radius-4: 4px;
+  --sai-radius-5: 5px;
+  --sai-radius-6: 6px;
+  --sai-radius-7: 7px;
+  --sai-radius-8: 8px;
+  --sai-radius-9: 9px;
+  --sai-radius-10: 10px;
+  --sai-radius-11: 11px;
+  --sai-radius-12: 12px;
+  --sai-radius-13: 13px;
+  --sai-radius-14: 14px;
+  --sai-radius-16: 16px;
+  --sai-radius-18: 18px;
+  --sai-radius-22: 22px;
+  --sai-radius-24: 24px;
+  --sai-radius-pill: 999px;
+  --sai-radius-round: 50%;
+
+  /* ── Shadow scale (T-5): black drop shadows under raised panels ── */
+  --sai-shadow-1: 0 12px 32px rgb(var(--sai-black-rgb) / 0.4); /* menus, popovers, tooltips */
+  --sai-shadow-2: 0 18px 50px rgb(var(--sai-black-rgb) / 0.5); /* cards and sheets over the canvas */
+  --sai-shadow-3: 0 30px 80px rgb(var(--sai-black-rgb) / 0.6); /* dialogs */
 
   --sai-font: "Inter", ui-sans-serif, system-ui, sans-serif;
   --sai-mono: "JetBrains Mono", ui-monospace, monospace;

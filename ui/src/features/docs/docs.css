@@ -4,50 +4,50 @@
   height: 100%;
   overflow: auto;
   background:
-    radial-gradient(ellipse 80% 50% at 20% 0%, rgba(143, 170, 165, 0.06), transparent 55%),
-    radial-gradient(ellipse 60% 40% at 90% 10%, rgba(168, 152, 120, 0.04), transparent 50%),
+    radial-gradient(ellipse 80% 50% at 20% 0%, rgb(var(--sai-sage-rgb) / 0.06), transparent 55%),
+    radial-gradient(ellipse 60% 40% at 90% 10%, rgb(var(--sai-memory-rgb) / 0.04), transparent 50%),
     var(--sai-bg, #050707);
-  color: var(--sai-text, #e3e8eb);
-  padding: 20px 24px 48px;
+  color: var(--sai-text, var(--sai-text));
+  padding: var(--sai-space-20) var(--sai-space-24) var(--sai-space-48);
 }
 
 .docs-shell__header {
   display: flex;
   justify-content: space-between;
-  gap: 24px;
+  gap: var(--sai-space-24);
   align-items: flex-start;
-  margin-bottom: 18px;
+  margin-bottom: var(--sai-space-18);
 }
 
 .docs-shell__header h1 {
-  margin: 4px 0 2px;
-  font-size: 22px;
+  margin: var(--sai-space-4) 0 var(--sai-space-2);
+  font-size: var(--sai-fs-22);
   font-weight: 560;
   letter-spacing: 0.02em;
 }
 
 .docs-shell__header p {
   margin: 0;
-  color: var(--sai-muted, #8aa0a8);
-  font-size: 12px;
+  color: var(--sai-muted, var(--sai-slate-3));
+  font-size: var(--sai-fs-12);
 }
 
 .docs-shell__back {
-  color: var(--sai-muted, #8aa0a8);
+  color: var(--sai-muted, var(--sai-slate-3));
   text-decoration: none;
-  font-size: 12px;
+  font-size: var(--sai-fs-12);
 }
 
 .docs-shell__back:hover {
-  color: var(--sai-text, #e3e8eb);
+  color: var(--sai-text, var(--sai-text));
 }
 
 .docs-shell__meta {
   display: flex;
-  gap: 10px;
+  gap: var(--sai-space-10);
   flex-wrap: wrap;
-  font-size: 11px;
-  color: var(--sai-muted, #8aa0a8);
+  font-size: var(--sai-fs-11);
+  color: var(--sai-muted, var(--sai-slate-3));
   align-items: center;
   justify-content: flex-end;
   min-width: 0;
@@ -67,33 +67,33 @@
 }
 
 .docs-chip {
-  border: 1px solid rgba(227, 232, 235, 0.12);
-  padding: 2px 8px;
-  border-radius: 999px;
+  border: 1px solid rgb(var(--sai-text-rgb) / 0.12);
+  padding: var(--sai-space-2) var(--sai-space-8);
+  border-radius: var(--sai-radius-pill);
   letter-spacing: 0.04em;
 }
 
 .docs-shell__nav {
   display: flex;
   flex-wrap: wrap;
-  gap: 4px;
-  border-bottom: 1px solid rgba(227, 232, 235, 0.08);
-  padding-bottom: 10px;
-  margin-bottom: 18px;
+  gap: var(--sai-space-4);
+  border-bottom: 1px solid rgb(var(--sai-text-rgb) / 0.08);
+  padding-bottom: var(--sai-space-10);
+  margin-bottom: var(--sai-space-18);
 }
 
 .docs-shell__nav a {
-  color: var(--sai-muted, #8aa0a8);
+  color: var(--sai-muted, var(--sai-slate-3));
   text-decoration: none;
-  font-size: 12px;
-  padding: 6px 10px;
-  border-radius: 6px;
+  font-size: var(--sai-fs-12);
+  padding: var(--sai-space-6) var(--sai-space-10);
+  border-radius: var(--sai-radius-6);
 }
 
 .docs-shell__nav a.is-active,
 .docs-shell__nav a:hover {
-  color: var(--sai-text, #e3e8eb);
-  background: rgba(227, 232, 235, 0.05);
+  color: var(--sai-text, var(--sai-text));
+  background: rgb(var(--sai-text-rgb) / 0.05);
 }
 
 .docs-shell__main {
@@ -102,62 +102,62 @@
 
 .docs-view h2 {
   margin: 0;
-  font-size: 18px;
+  font-size: var(--sai-fs-18);
   font-weight: 550;
 }
 
 .docs-view h3 {
-  margin: 0 0 10px;
-  font-size: 13px;
+  margin: 0 0 var(--sai-space-10);
+  font-size: var(--sai-fs-13);
   font-weight: 550;
   letter-spacing: 0.04em;
   text-transform: uppercase;
-  color: var(--sai-muted, #8aa0a8);
+  color: var(--sai-muted, var(--sai-slate-3));
 }
 
 .docs-view h4 {
-  margin: 14px 0 6px;
-  font-size: 12px;
-  color: var(--sai-muted, #8aa0a8);
+  margin: var(--sai-space-14) 0 var(--sai-space-6);
+  font-size: var(--sai-fs-12);
+  color: var(--sai-muted, var(--sai-slate-3));
 }
 
 .docs-hero {
-  margin-bottom: 22px;
+  margin-bottom: var(--sai-space-22);
 }
 
 .docs-hero h2 {
-  font-size: 28px;
+  font-size: var(--sai-fs-28);
   letter-spacing: 0.02em;
 }
 
 .docs-hero > p {
-  color: var(--sai-muted, #8aa0a8);
+  color: var(--sai-muted, var(--sai-slate-3));
   max-width: 52rem;
   line-height: 1.5;
-  font-size: 13px;
+  font-size: var(--sai-fs-13);
 }
 
 .docs-chain {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
+  gap: var(--sai-space-8);
   align-items: center;
-  margin-top: 16px;
-  font-size: 11px;
+  margin-top: var(--sai-space-16);
+  font-size: var(--sai-fs-11);
   letter-spacing: 0.08em;
-  color: #c5d0d4;
+  color: var(--sai-gray-1);
 }
 
 .docs-chain em {
   font-style: normal;
-  color: rgba(143, 170, 165, 0.7);
+  color: rgb(var(--sai-sage-rgb) / 0.7);
 }
 
 .docs-grid-2 {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 20px;
-  margin-bottom: 22px;
+  gap: var(--sai-space-20);
+  margin-bottom: var(--sai-space-22);
 }
 
 @media (max-width: 900px) {
@@ -168,12 +168,12 @@
 
 
 .docs-stat {
-  font-size: 14px;
-  color: #c5d0d4;
+  font-size: var(--sai-fs-14);
+  color: var(--sai-gray-1);
 }
 
 .docs-mt {
-  margin-top: 18px !important;
+  margin-top: var(--sai-space-18) !important;
 }
 
 
@@ -181,14 +181,14 @@
   display: flex;
   justify-content: space-between;
   align-items: center;
-  gap: 12px;
+  gap: var(--sai-space-12);
   flex-wrap: wrap;
-  margin-bottom: 10px;
+  margin-bottom: var(--sai-space-10);
 }
 
 .docs-toggle {
   display: flex;
-  gap: 4px;
+  gap: var(--sai-space-4);
   flex-wrap: wrap;
 }
 
@@ -198,20 +198,20 @@
 .docs-timeline button,
 .docs-loop__controls button {
   background: transparent;
-  border: 1px solid rgba(227, 232, 235, 0.1);
-  color: var(--sai-muted, #8aa0a8);
-  font-size: 11px;
-  padding: 5px 10px;
-  border-radius: 6px;
+  border: 1px solid rgb(var(--sai-text-rgb) / 0.1);
+  color: var(--sai-muted, var(--sai-slate-3));
+  font-size: var(--sai-fs-11);
+  padding: 5px var(--sai-space-10);
+  border-radius: var(--sai-radius-6);
   cursor: pointer;
 }
 
 .docs-toggle button.is-active,
 .docs-list button.is-active,
 .docs-timeline button.is-active {
-  color: var(--sai-text, #e3e8eb);
-  border-color: rgba(143, 170, 165, 0.45);
-  background: rgba(143, 170, 165, 0.08);
+  color: var(--sai-text, var(--sai-text));
+  border-color: rgb(var(--sai-sage-rgb) / 0.45);
+  background: rgb(var(--sai-sage-rgb) / 0.08);
 }
 
 
@@ -222,7 +222,7 @@
 }
 
 .docs-list li {
-  margin-bottom: 4px;
+  margin-bottom: var(--sai-space-4);
 }
 
 .docs-list button {
@@ -230,22 +230,22 @@
   text-align: left;
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
+  gap: var(--sai-space-8);
   align-items: center;
 }
 
 .docs-chips {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
+  gap: var(--sai-space-6);
 }
 
 .docs-chips span {
-  font-size: 11px;
-  border: 1px solid rgba(227, 232, 235, 0.1);
-  padding: 3px 8px;
-  border-radius: 999px;
-  color: #c5d0d4;
+  font-size: var(--sai-fs-11);
+  border: 1px solid rgb(var(--sai-text-rgb) / 0.1);
+  padding: 3px var(--sai-space-8);
+  border-radius: var(--sai-radius-pill);
+  color: var(--sai-gray-1);
 }
 
 
@@ -255,7 +255,7 @@
      six-stage flow into ~550px, which meant rendering it at half scale —
      the labels became unreadable, which is the whole point of the diagram. */
   grid-template-columns: minmax(0, 1fr);
-  gap: 14px;
+  gap: var(--sai-space-14);
   min-height: 0;
 }
 
@@ -267,33 +267,33 @@
 
 .docs-arch__canvas {
   height: 420px;
-  border: 1px solid rgba(227, 232, 235, 0.08);
-  border-radius: 10px;
+  border: 1px solid rgb(var(--sai-text-rgb) / 0.08);
+  border-radius: var(--sai-radius-10);
   overflow: hidden;
-  background: rgba(0, 0, 0, 0.25);
+  background: rgb(var(--sai-black-rgb) / 0.25);
 }
 
 .docs-arch__detail h3 {
   text-transform: none;
   letter-spacing: 0;
-  color: var(--sai-text, #e3e8eb);
-  font-size: 16px;
+  color: var(--sai-text, var(--sai-text));
+  font-size: var(--sai-fs-16);
 }
 
 .docs-loop__controls {
   display: flex;
-  gap: 12px;
+  gap: var(--sai-space-12);
   align-items: center;
-  margin-bottom: 12px;
-  font-size: 11px;
-  color: var(--sai-muted, #8aa0a8);
+  margin-bottom: var(--sai-space-12);
+  font-size: var(--sai-fs-11);
+  color: var(--sai-muted, var(--sai-slate-3));
 }
 
 .docs-loop__list {
   list-style: none;
   margin: 0;
   padding: 0;
-  font-size: 13px;
+  font-size: var(--sai-fs-13);
 }
 
 .docs-loop__list li.is-active {
@@ -301,13 +301,13 @@
 }
 
 .docs-loop__list li.is-done {
-  color: rgba(143, 170, 165, 0.85);
+  color: rgb(var(--sai-sage-rgb) / 0.85);
 }
 
 .docs-loop__arrow {
   opacity: 0.35;
-  margin: 2px 0 2px 4px;
-  font-size: 11px;
+  margin: var(--sai-space-2) 0 var(--sai-space-2) var(--sai-space-4);
+  font-size: var(--sai-fs-11);
 }
 
 .docs-timeline-mini {
@@ -319,18 +319,18 @@
 .docs-timeline-mini li {
   display: grid;
   grid-template-columns: auto auto 1fr;
-  gap: 8px;
+  gap: var(--sai-space-8);
   align-items: center;
-  padding: 8px 0;
-  border-bottom: 1px solid rgba(227, 232, 235, 0.06);
-  font-size: 12px;
+  padding: var(--sai-space-8) 0;
+  border-bottom: 1px solid rgb(var(--sai-text-rgb) / 0.06);
+  font-size: var(--sai-fs-12);
 }
 
 
 .docs-chart {
-  border: 1px solid rgba(227, 232, 235, 0.08);
-  border-radius: 10px;
-  padding: 12px;
+  border: 1px solid rgb(var(--sai-text-rgb) / 0.08);
+  border-radius: var(--sai-radius-10);
+  padding: var(--sai-space-12);
   background: rgba(8, 11, 11, 0.4);
 }
 
@@ -343,20 +343,20 @@
 .docs-packages li {
   display: grid;
   grid-template-columns: minmax(140px, 220px) 100px 1fr;
-  gap: 10px;
-  padding: 8px 0;
-  border-bottom: 1px solid rgba(227, 232, 235, 0.06);
-  font-size: 12px;
+  gap: var(--sai-space-10);
+  padding: var(--sai-space-8) 0;
+  border-bottom: 1px solid rgb(var(--sai-text-rgb) / 0.06);
+  font-size: var(--sai-fs-12);
 }
 
 .docs-packages span {
-  color: var(--sai-muted, #8aa0a8);
+  color: var(--sai-muted, var(--sai-slate-3));
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 }
 
 .docs-packages em {
   font-style: normal;
-  color: #9aa8ae;
+  color: var(--sai-slate-2);
 }
 
 
@@ -364,7 +364,7 @@
 .handbook {
   display: grid;
   grid-template-columns: minmax(200px, 260px) 1fr;
-  gap: 28px;
+  gap: var(--sai-space-28);
   align-items: start;
 }
 
@@ -373,36 +373,36 @@
   top: 12px;
   max-height: calc(100vh - 120px);
   overflow: auto;
-  padding: 12px 14px;
-  border: 1px solid rgba(227, 232, 235, 0.08);
-  background: rgba(8, 12, 14, 0.55);
-  font-size: 13px;
+  padding: var(--sai-space-12) var(--sai-space-14);
+  border: 1px solid rgb(var(--sai-text-rgb) / 0.08);
+  background: rgb(var(--sai-night-2-rgb) / 0.55);
+  font-size: var(--sai-fs-13);
 }
 
 .handbook__eyebrow {
-  margin: 0 0 4px;
-  font-size: 11px;
+  margin: 0 0 var(--sai-space-4);
+  font-size: var(--sai-fs-11);
   letter-spacing: 0.08em;
   text-transform: uppercase;
-  color: var(--sai-muted, #8aa0a8);
+  color: var(--sai-muted, var(--sai-slate-3));
 }
 
 .handbook__note {
-  margin: 0 0 16px;
-  font-size: 11px;
-  color: var(--sai-muted, #8aa0a8);
+  margin: 0 0 var(--sai-space-16);
+  font-size: var(--sai-fs-11);
+  color: var(--sai-muted, var(--sai-slate-3));
   line-height: 1.45;
 }
 
 .handbook__note a {
-  color: var(--sai-accent, #57d3c4);
+  color: var(--sai-accent, var(--sai-accent));
 }
 
 .handbook__section h3 {
-  margin: 14px 0 6px;
-  font-size: 12px;
+  margin: var(--sai-space-14) 0 var(--sai-space-6);
+  font-size: var(--sai-fs-12);
   font-weight: 600;
-  color: #c5d0d4;
+  color: var(--sai-gray-1);
 }
 
 .handbook__section ul {
@@ -417,14 +417,14 @@
 
 .handbook__section a {
   display: block;
-  padding: 4px 0;
-  color: var(--sai-muted, #8aa0a8);
+  padding: var(--sai-space-4) 0;
+  color: var(--sai-muted, var(--sai-slate-3));
   text-decoration: none;
 }
 
 .handbook__section a:hover,
 .handbook__section a.is-active {
-  color: var(--sai-accent-soft, #9be5da);
+  color: var(--sai-accent-soft, var(--sai-accent-soft));
 }
 
 .handbook__article {
@@ -432,72 +432,72 @@
   max-width: 72ch;
   line-height: 1.65;
   color: #d5dee2;
-  font-size: 14px;
+  font-size: var(--sai-fs-14);
 }
 
 .handbook__article h1 {
   margin-top: 0;
-  font-size: 28px;
+  font-size: var(--sai-fs-28);
   letter-spacing: -0.02em;
 }
 
 .handbook__article h2 {
   margin-top: 1.6em;
-  font-size: 18px;
+  font-size: var(--sai-fs-18);
 }
 
 .handbook__article h3 {
-  font-size: 15px;
+  font-size: var(--sai-fs-15);
 }
 
 .handbook__article table {
   width: 100%;
   border-collapse: collapse;
-  font-size: 13px;
-  margin: 12px 0 20px;
+  font-size: var(--sai-fs-13);
+  margin: var(--sai-space-12) 0 var(--sai-space-20);
 }
 
 .handbook__article th,
 .handbook__article td {
-  border: 1px solid rgba(227, 232, 235, 0.1);
-  padding: 8px 10px;
+  border: 1px solid rgb(var(--sai-text-rgb) / 0.1);
+  padding: var(--sai-space-8) var(--sai-space-10);
   text-align: left;
   vertical-align: top;
 }
 
 .handbook__article th {
-  background: rgba(255, 255, 255, 0.03);
+  background: rgb(var(--sai-white-rgb) / 0.03);
 }
 
 .handbook__article blockquote {
-  margin: 12px 0;
-  padding: 8px 14px;
-  border-left: 3px solid rgba(87, 211, 196, 0.45);
+  margin: var(--sai-space-12) 0;
+  padding: var(--sai-space-8) var(--sai-space-14);
+  border-left: 3px solid rgb(var(--sai-accent-rgb) / 0.45);
   color: #b7c4c8;
 }
 
 .handbook__banner {
-  padding: 10px 12px;
-  border: 1px solid rgba(168, 137, 141, 0.4);
-  color: #e8c9cd;
-  font-size: 13px;
+  padding: var(--sai-space-10) var(--sai-space-12);
+  border: 1px solid rgb(var(--sai-alert-rgb) / 0.4);
+  color: var(--sai-rose-1);
+  font-size: var(--sai-fs-13);
 }
 
 .handbook-code {
   overflow: auto;
-  padding: 12px 14px;
-  background: rgba(0, 0, 0, 0.35);
-  border: 1px solid rgba(227, 232, 235, 0.08);
-  font-size: 12px;
+  padding: var(--sai-space-12) var(--sai-space-14);
+  background: rgb(var(--sai-black-rgb) / 0.35);
+  border: 1px solid rgb(var(--sai-text-rgb) / 0.08);
+  font-size: var(--sai-fs-12);
 }
 
 .handbook-mermaid {
-  margin: 16px 0;
-  padding: 12px 14px;
+  margin: var(--sai-space-16) 0;
+  padding: var(--sai-space-12) var(--sai-space-14);
   overflow-x: auto;
   max-width: 100%;
-  background: rgba(0, 0, 0, 0.22);
-  border: 1px solid rgba(227, 232, 235, 0.08);
+  background: rgb(var(--sai-black-rgb) / 0.22);
+  border: 1px solid rgb(var(--sai-text-rgb) / 0.08);
 }
 
 .handbook-mermaid__svg {
@@ -514,18 +514,18 @@
 
 .handbook-mermaid__loading {
   margin: 0;
-  font-size: 12px;
-  color: var(--sai-muted, #8aa0a8);
+  font-size: var(--sai-fs-12);
+  color: var(--sai-muted, var(--sai-slate-3));
 }
 
 .handbook-mermaid__fail {
   display: grid;
-  gap: 4px;
-  margin-bottom: 10px;
-  padding: 10px 12px;
-  border: 1px solid rgba(168, 137, 141, 0.4);
-  color: #e8c9cd;
-  font-size: 13px;
+  gap: var(--sai-space-4);
+  margin-bottom: var(--sai-space-10);
+  padding: var(--sai-space-10) var(--sai-space-12);
+  border: 1px solid rgb(var(--sai-alert-rgb) / 0.4);
+  color: var(--sai-rose-1);
+  font-size: var(--sai-fs-13);
 }
 
 .handbook-mermaid__fail strong {
@@ -533,38 +533,38 @@
 }
 
 .handbook-mermaid__source {
-  margin-top: 10px;
-  font-size: 12px;
-  color: var(--sai-muted, #8aa0a8);
+  margin-top: var(--sai-space-10);
+  font-size: var(--sai-fs-12);
+  color: var(--sai-muted, var(--sai-slate-3));
 }
 
 .handbook-mermaid__source summary {
   cursor: pointer;
   user-select: none;
-  color: #9aa8ae;
+  color: var(--sai-slate-2);
 }
 
 .handbook-mermaid__source summary:hover {
-  color: var(--sai-accent-soft, #9be5da);
+  color: var(--sai-accent-soft, var(--sai-accent-soft));
 }
 
 .handbook-mermaid-fallback {
   white-space: pre-wrap;
   word-break: break-word;
-  font-size: 12px;
-  color: #9aa8ae;
-  margin: 8px 0 0;
-  padding: 10px 12px;
-  background: rgba(0, 0, 0, 0.28);
-  border: 1px solid rgba(227, 232, 235, 0.06);
+  font-size: var(--sai-fs-12);
+  color: var(--sai-slate-2);
+  margin: var(--sai-space-8) 0 0;
+  padding: var(--sai-space-10) var(--sai-space-12);
+  background: rgb(var(--sai-black-rgb) / 0.28);
+  border: 1px solid rgb(var(--sai-text-rgb) / 0.06);
   max-width: 100%;
   overflow-x: auto;
 }
 
 .handbook-mermaid-error {
   display: block;
-  margin-top: 8px;
-  color: #e8c9cd;
+  margin-top: var(--sai-space-8);
+  color: var(--sai-rose-1);
 }
 
 @media (max-width: 900px) {
@@ -587,11 +587,11 @@
 .docs-shell {
   --docs-env: #0b0d0e;
   --docs-ink: #e6eaea;
-  --docs-ink-2: #a8b0b0;
+  --docs-ink-2: var(--sai-gray-2);
   --docs-ink-3: #6f7878;
-  --docs-rule: rgba(255, 255, 255, 0.07);
-  --docs-rule-soft: rgba(255, 255, 255, 0.045);
-  --docs-wash: rgba(255, 255, 255, 0.028);
+  --docs-rule: rgb(var(--sai-white-rgb) / 0.07);
+  --docs-rule-soft: rgb(var(--sai-white-rgb) / 0.045);
+  --docs-wash: rgb(var(--sai-white-rgb) / 0.028);
 
   --docs-sage: #8aa596;
   --docs-sand: #b8a481;
@@ -604,13 +604,13 @@
 /* --- header: was cramped and competing with the content ------------------- */
 
 .docs-shell__header {
-  padding: 18px 28px 0;
+  padding: var(--sai-space-18) var(--sai-space-28) 0;
   border-bottom: none;
 }
 
 .docs-shell__header h1 {
-  margin: 10px 0 4px;
-  font-size: 22px;
+  margin: var(--sai-space-10) 0 var(--sai-space-4);
+  font-size: var(--sai-fs-22);
   font-weight: 450;
   letter-spacing: -0.012em;
   color: var(--docs-ink);
@@ -625,20 +625,20 @@
 /* --- tabs: quieter, with a real active state ------------------------------ */
 
 .docs-shell__nav {
-  gap: 2px;
-  padding: 0 28px;
+  gap: var(--sai-space-2);
+  padding: 0 var(--sai-space-28);
   border-bottom: 1px solid var(--docs-rule-soft);
 }
 
 .docs-shell__nav a,
 .docs-shell__nav button {
-  padding: 9px 12px;
+  padding: 9px var(--sai-space-12);
   border: none;
   border-bottom: 1px solid transparent;
   border-radius: 0;
   background: transparent;
   color: var(--docs-ink-3);
-  font-size: 13px;
+  font-size: var(--sai-fs-13);
   letter-spacing: 0.01em;
   transition:
     color var(--sai-dur-fast) var(--sai-ease),
@@ -661,19 +661,19 @@
 /* --- reading rhythm ------------------------------------------------------- */
 
 .docs-view {
-  padding: 30px 28px 72px;
+  padding: 30px var(--sai-space-28) 72px;
   max-width: 1180px;
 }
 
 .docs-view h2 {
-  margin: 0 0 6px;
-  font-size: 24px;
+  margin: 0 0 var(--sai-space-6);
+  font-size: var(--sai-fs-24);
   font-weight: 450;
   letter-spacing: -0.014em;
 }
 
 .docs-view h3 {
-  font-size: 14px;
+  font-size: var(--sai-fs-14);
   font-weight: 500;
   letter-spacing: 0.02em;
   color: var(--docs-ink-2);
@@ -681,7 +681,7 @@
 
 .docs-panel > h3,
 .docs-view h4 {
-  font-size: 11.5px;
+  font-size: var(--sai-fs-11-5);
   font-weight: 500;
   letter-spacing: 0.12em;
   text-transform: uppercase;
@@ -694,16 +694,16 @@
 }
 
 .docs-mt {
-  margin-top: 22px;
+  margin-top: var(--sai-space-22);
 }
 
 /* --- rows: were reading as a database dump -------------------------------- */
 
 .docs-kv > div,
 .docs-list > li {
-  padding: 10px 2px;
+  padding: var(--sai-space-10) var(--sai-space-2);
   border-bottom: 1px solid var(--docs-rule-soft);
-  font-size: 13.5px;
+  font-size: var(--sai-fs-13-5);
 }
 
 .docs-kv > div:last-child,
@@ -717,12 +717,12 @@
 .docs-status {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  padding: 1px 8px;
+  gap: var(--sai-space-6);
+  padding: 1px var(--sai-space-8);
   border: 1px solid var(--docs-rule);
-  border-radius: 999px;
+  border-radius: var(--sai-radius-pill);
   background: transparent;
-  font-size: 11px;
+  font-size: var(--sai-fs-11);
   letter-spacing: 0.02em;
   color: var(--docs-ink-3);
 }
@@ -750,8 +750,8 @@
 .docs-arch__canvas {
   height: clamp(280px, 34vh, 340px);
   border: 1px solid var(--docs-rule-soft);
-  border-radius: 12px;
-  background: rgba(0, 0, 0, 0.22);
+  border-radius: var(--sai-radius-12);
+  background: rgb(var(--sai-black-rgb) / 0.22);
   overflow: hidden;
 }
 
@@ -762,7 +762,7 @@
   border: none !important;
   box-shadow: none !important;
   color: var(--docs-ink-3) !important;
-  font-size: 10.5px !important;
+  font-size: var(--sai-fs-10-5) !important;
   font-weight: 500;
   letter-spacing: 0.16em;
   text-transform: uppercase;
@@ -776,7 +776,7 @@
   /* Status also reads as a coloured edge on the leading border, so the
      distinction survives even at a zoom where the label is unreadable. */
   border-left-width: 2px;
-  border-radius: 9px;
+  border-radius: var(--sai-radius-9);
   background: rgba(14, 18, 20, 0.94);
   box-shadow: none;
   color: var(--docs-ink);
@@ -798,13 +798,13 @@
 .docs-archnode {
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: var(--sai-space-4);
   padding: 9px 11px;
   text-align: left;
 }
 
 .docs-archnode__name {
-  font-size: 13px;
+  font-size: var(--sai-fs-13);
   font-weight: 450;
   line-height: 1.3;
   color: var(--docs-ink);
@@ -814,7 +814,7 @@
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  font-size: 10.5px;
+  font-size: var(--sai-fs-10-5);
   letter-spacing: 0.04em;
   color: var(--docs-ink-3);
 }
@@ -822,7 +822,7 @@
 .docs-archnode__dot {
   width: 5px;
   height: 5px;
-  border-radius: 50%;
+  border-radius: var(--sai-radius-round);
   flex: 0 0 auto;
 }
 
@@ -836,18 +836,18 @@
   display: grid;
   grid-template-columns: minmax(180px, 240px) minmax(0, 1fr);
   align-items: start;
-  gap: 8px 22px;
-  padding: 14px 18px;
+  gap: var(--sai-space-8) var(--sai-space-22);
+  padding: var(--sai-space-14) var(--sai-space-18);
   border: 1px solid var(--docs-rule-soft);
-  border-radius: 12px;
+  border-radius: var(--sai-radius-12);
   background: var(--docs-wash);
 }
 
 .docs-arch__detail > h3 {
   grid-column: 1;
   grid-row: 1;
-  margin: 0 0 6px;
-  font-size: 15px;
+  margin: 0 0 var(--sai-space-6);
+  font-size: var(--sai-fs-15);
   font-weight: 450;
   color: var(--docs-ink);
 }
@@ -865,13 +865,13 @@
   grid-row: auto;
   margin: 0;
   max-width: 78ch;
-  font-size: 13px;
+  font-size: var(--sai-fs-13);
   line-height: 1.72;
   color: var(--docs-ink-2);
 }
 
 .docs-arch__detail p + p {
-  margin-top: 8px;
+  margin-top: var(--sai-space-8);
 }
 
 @media (max-width: 720px) {
@@ -887,15 +887,15 @@
 /* --- toolbar / toggle ----------------------------------------------------- */
 
 .docs-toolbar {
-  margin-bottom: 4px;
+  margin-bottom: var(--sai-space-4);
 }
 
 .docs-toggle button {
-  padding: 4px 11px;
+  padding: var(--sai-space-4) 11px;
   border: 1px solid var(--docs-rule-soft);
   background: transparent;
   color: var(--docs-ink-3);
-  font-size: 11px;
+  font-size: var(--sai-fs-11);
   letter-spacing: 0.08em;
 }
 
@@ -910,11 +910,11 @@
 @media (max-width: 860px) {
   .docs-header,
   .docs-shell__nav {
-    padding-left: 16px;
-    padding-right: 16px;
+    padding-left: var(--sai-space-16);
+    padding-right: var(--sai-space-16);
   }
   .docs-view {
-    padding: 22px 16px 56px;
+    padding: var(--sai-space-22) var(--sai-space-16) 56px;
   }
   .docs-arch__canvas {
     height: 320px;
@@ -927,17 +927,17 @@
    also set for CJK, which needs more leading than Latin at the same size. */
 
 .handbook__article {
-  font-size: 14.5px;
+  font-size: var(--sai-fs-14-5);
   line-height: 1.85;
-  color: var(--docs-ink-2, #a8b0b0);
+  color: var(--docs-ink-2, var(--sai-gray-2));
 }
 
 .handbook__article > * + * {
-  margin-top: 14px;
+  margin-top: var(--sai-space-14);
 }
 
 .handbook__article p {
-  margin: 0 0 14px;
+  margin: 0 0 var(--sai-space-14);
   max-width: 76ch;
 }
 
@@ -948,7 +948,7 @@
 
 .handbook__article ul,
 .handbook__article ol {
-  margin: 0 0 16px;
+  margin: 0 0 var(--sai-space-16);
   padding-left: 1.45em;
   max-width: 76ch;
 }
@@ -963,7 +963,7 @@
 
 .handbook__article li {
   margin: 0 0 7px;
-  padding-left: 2px;
+  padding-left: var(--sai-space-2);
 }
 
 .handbook__article li::marker {
@@ -980,9 +980,9 @@
 }
 
 .handbook__article h2 {
-  margin-top: 40px;
-  padding-bottom: 8px;
-  border-bottom: 1px solid var(--docs-rule-soft, rgba(255, 255, 255, 0.045));
+  margin-top: var(--sai-space-40);
+  padding-bottom: var(--sai-space-8);
+  border-bottom: 1px solid var(--docs-rule-soft, rgb(var(--sai-white-rgb) / 0.045));
   letter-spacing: -0.008em;
 }
 
@@ -993,14 +993,14 @@
 .handbook__article hr {
   margin: 30px 0;
   border: none;
-  border-top: 1px solid var(--docs-rule-soft, rgba(255, 255, 255, 0.045));
+  border-top: 1px solid var(--docs-rule-soft, rgb(var(--sai-white-rgb) / 0.045));
 }
 
 .handbook__article a {
-  color: var(--docs-ink-2, #a8b0b0);
+  color: var(--docs-ink-2, var(--sai-gray-2));
   text-decoration: underline;
   text-underline-offset: 2px;
-  text-decoration-color: rgba(255, 255, 255, 0.22);
+  text-decoration-color: rgb(var(--sai-white-rgb) / 0.22);
 }
 
 .handbook__article a:hover {
@@ -1011,9 +1011,9 @@
 /* Inline code should read as a token, not as body text. */
 .handbook__article :not(pre) > code {
   padding: 1px 5px;
-  border: 1px solid var(--docs-rule, rgba(255, 255, 255, 0.07));
-  border-radius: 5px;
-  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid var(--docs-rule, rgb(var(--sai-white-rgb) / 0.07));
+  border-radius: var(--sai-radius-5);
+  background: rgb(var(--sai-white-rgb) / 0.05);
   font-family: var(--sai-mono);
   font-size: 0.9em;
   color: var(--docs-ink, #e6eaea);

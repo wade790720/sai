@@ -1,0 +1,80 @@
+import { readdirSync, readFileSync } from 'node:fs'
+import { join, relative } from 'node:path'
+import { describe, expect, it } from 'vitest'
+
+// UIUX-FIX-TOKENS-001: colors and font sizes come from design/tokens.css.
+// LEFT counts the one-off colors still written in place (each used once or twice; folding them
+// would change how they look). A count may only go down: lower it when you move a color to a token.
+const SRC = join(__dirname, '..')
+const LEFT: Record<string, number> = {
+  'features/dev-docs/dev-docs.css': 5, // protected path: moves with UIUX-FIX-DOCS-001
+  'features/dev-docs/roadmap-map.css': 18, // protected path
+  'features/docs/docs.css': 20,
+  'features/docs/sai-flow.css': 14,
+  'features/home/home.css': 13,
+  'features/home/homeUx.css': 20,
+  'features/runtime/runtimeCircuit.css': 9,
+  'features/sai-home/daily/daily.css': 6,
+  'features/sai-home/highlight/highlight.css': 9,
+  'features/sai-home/knowledge/knowledge.css': 7,
+  'features/sai-home/knowledge/library/library.css': 3,
+  'features/sai-home/sandbox/sandbox.css': 2,
+  'features/sai-home/settings/sai-setup.css': 1,
+  'features/sai-home/shell/sai-home-next.css': 9,
+  'features/sai-home/skills/skills.css': 2,
+  'features/sai-home/video/video.css': 5,
+  'features/settings/settings.css': 1,
+  'i18n/LanguageSwitcher.css': 6,
+}
+const PROTECTED = 'features/dev-docs/'
+
+function cssFiles(dir: string): string[] {
+  return readdirSync(dir, { withFileTypes: true }).flatMap((e) => {
+    const p = join(dir, e.name)
+    return e.isDirectory() ? cssFiles(p) : e.name.endsWith('.css') ? [p] : []
+  })
+}
+
+const files = cssFiles(SRC)
+  .map((p) => ({ rel: relative(SRC, p).replace(/\\/g, '/'), text: readFileSync(p, 'utf8') }))
+  .filter((f) => f.rel !== 'design/tokens.css')
+  // comments and url() bodies (inline SVG) are not styles
+  .map((f) => ({ ...f, text: f.text.replace(/\/\*[\s\S]*?\*\//g, '').replace(/url\([^)]*\)/g, '') }))
+
+function colorLiterals(css: string): number {
+  const hex = [...css.matchAll(/#([0-9a-fA-F]{3,8})\b/g)].filter((m) => [3, 4, 6, 8].includes(m[1].length)).length
+  const rgb = (css.match(/rgba?\(\s*\d+[\s,]+\d+[\s,]+\d+/g) ?? []).length
+  return hex + rgb
+}
+
+function pxFontSizes(css: string): string[] {
+  return [...css.matchAll(/(?<![\w-])font(?:-size)?\s*:[^;{}]*?(?<![\w.-])\d+(?:\.\d+)?px/g)].map((m) => m[0])
+}
+
+describe('design tokens (UIUX-FIX-TOKENS-001)', () => {
+  it('counts color literals and px font sizes', () => {
+    expect(colorLiterals('a{color:#fff;background:rgba(0, 0, 0, .5);border-color:rgb(1 2 3 / 50%)}')).toBe(3)
+    expect(colorLiterals('a{color:var(--sai-text);background:rgb(var(--sai-black-rgb) / 0.5)}')).toBe(0)
+    expect(pxFontSizes('a{font: 500 9.5px var(--sai-mono); font-size: 12px}')).toHaveLength(2)
+    expect(pxFontSizes('a{font: 500 var(--sai-fs-9-5) var(--sai-mono); --sai-tab-font: var(--sai-fs-13)}')).toHaveLength(0)
+  })
+
+  it('adds no hard-coded color outside the token file', () => {
+    const over = files
+      .map((f) => ({ file: f.rel, now: colorLiterals(f.text), allowed: LEFT[f.rel] ?? 0 }))
+      .filter((r) => r.now > r.allowed)
+    expect(over, 'use a --sai-* color token (design/tokens.css) instead of a hex/rgb value').toEqual([])
+  })
+
+  it('writes every font size through a --sai-fs-* step', () => {
+    const raw = files.filter((f) => !f.rel.startsWith(PROTECTED)).flatMap((f) => pxFontSizes(f.text).map((d) => `${f.rel}: ${d}`))
+    expect(raw, 'use var(--sai-fs-N) from design/tokens.css').toEqual([])
+  })
+
+  it('keeps the old --sn-*/--k2-* color sets merged into --sai-*', () => {
+    const defs = files.flatMap((f) => [...f.text.matchAll(/--(?:sn|k2)-(?:bg|ink(?:-[23])?|line|panel|hl|violet|mono|ease)\s*:\s*([^;]+)/g)]
+      .filter((m) => !m[1].trim().startsWith('var(--sai-'))
+      .map((m) => `${f.rel}: ${m[0]}`))
+    expect(defs, 'define colors in design/tokens.css, not in a feature stylesheet').toEqual([])
+  })
+})

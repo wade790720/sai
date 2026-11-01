@@ -15,10 +15,10 @@
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 4px;
+  gap: var(--sai-space-4);
   width: 56px;
   flex: 0 0 56px;
-  padding: 14px 0;
+  padding: var(--sai-space-14) 0;
   border-right: 1px solid var(--sai-hairline);
 }
 
@@ -27,7 +27,7 @@
   place-items: center;
   width: 34px;
   height: 34px;
-  border-radius: 10px;
+  border-radius: var(--sai-radius-10);
   color: var(--sai-muted);
   text-decoration: none;
   transition:
@@ -38,12 +38,12 @@
 .sai-home__rail-btn:hover,
 .sai-home__rail-btn:focus-visible {
   color: var(--sai-text-secondary);
-  background: rgba(255, 255, 255, 0.04);
+  background: rgb(var(--sai-white-rgb) / 0.04);
 }
 
 .sai-home__rail-btn.is-active {
   color: var(--sai-sem-cognition-soft);
-  background: rgba(155, 140, 255, 0.12);
+  background: rgb(var(--sai-sem-cognition-rgb) / 0.12);
 }
 
 /* --- frame ---------------------------------------------------------------- */
@@ -61,12 +61,12 @@
   justify-content: space-between;
   height: 52px;
   flex: 0 0 52px;
-  padding: 0 18px;
+  padding: 0 var(--sai-space-18);
   border-bottom: 1px solid var(--sai-hairline);
 }
 
 .sai-home__brand {
-  font-size: 15px;
+  font-size: var(--sai-fs-15);
   font-weight: 500;
   letter-spacing: 0.005em;
   color: var(--sai-text);
@@ -75,7 +75,7 @@
 .sai-home__topbar-right {
   display: flex;
   align-items: center;
-  gap: 14px;
+  gap: var(--sai-space-14);
 }
 
 .sai-home__clock {
@@ -92,14 +92,14 @@
   padding: 0;
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: var(--sai-space-10);
   min-width: 232px;
 }
 
 .sai-home__phase {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: var(--sai-space-10);
   font-size: var(--sai-fs-body);
   font-weight: var(--sai-fw-body);
   color: var(--sai-muted);
@@ -109,8 +109,8 @@
 .sai-home__phase-dot {
   width: 9px;
   height: 9px;
-  border-radius: 999px;
-  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: var(--sai-radius-pill);
+  border: 1px solid rgb(var(--sai-white-rgb) / 0.16);
   background: transparent;
   flex: 0 0 auto;
   transition:
@@ -135,7 +135,7 @@
 .sai-home__phase.is-active .sai-home__phase-dot {
   background: var(--sai-sem-cognition-soft);
   border-color: var(--sai-sem-cognition-soft);
-  box-shadow: 0 0 0 4px rgba(155, 140, 255, 0.14);
+  box-shadow: 0 0 0 4px rgb(var(--sai-sem-cognition-rgb) / 0.14);
 }
 
 /* --- dev-only Core states preview ----------------------------------------- */
@@ -155,7 +155,7 @@
   display: flex;
   flex-direction: column;
   align-items: center;
-  padding: 18px 8px;
+  padding: var(--sai-space-18) var(--sai-space-8);
   min-width: 0;
   border-right: 1px solid var(--sai-hairline);
 }
@@ -168,14 +168,14 @@
 }
 
 .sai-core-preview__label {
-  margin-top: 6px;
-  font-size: 17px;
+  margin-top: var(--sai-space-6);
+  font-size: var(--sai-fs-17);
   font-weight: 450;
   color: var(--sai-text);
 }
 
 .sai-core-preview__caption {
-  margin-top: 4px;
+  margin-top: var(--sai-space-4);
   font-size: var(--sai-fs-meta);
   color: var(--sai-muted);
   text-align: center;
@@ -184,7 +184,7 @@
 .sai-core-preview__orb {
   width: 100%;
   aspect-ratio: 1;
-  margin-top: 6px;
+  margin-top: var(--sai-space-6);
 }
 
 /* --- history drawer -------------------------------------------------------- */
@@ -195,7 +195,7 @@
   display: flex;
   flex-direction: column;
   border-right: 1px solid var(--sai-hairline);
-  background: rgba(255, 255, 255, 0.012);
+  background: rgb(var(--sai-white-rgb) / 0.012);
 }
 
 .sai-home__history-head {
@@ -204,7 +204,7 @@
   justify-content: space-between;
   height: 52px;
   flex: 0 0 52px;
-  padding: 0 10px 0 16px;
+  padding: 0 var(--sai-space-10) 0 var(--sai-space-16);
   border-bottom: 1px solid var(--sai-hairline);
   font-size: var(--sai-fs-label);
   font-weight: var(--sai-fw-label);
@@ -217,14 +217,14 @@
   flex: 1;
   min-height: 0;
   overflow-y: auto;
-  padding: 8px;
+  padding: var(--sai-space-8);
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: var(--sai-space-2);
 }
 
 .sai-home__history-empty {
-  margin: 10px 8px;
+  margin: var(--sai-space-10) var(--sai-space-8);
   font-size: var(--sai-fs-meta);
   color: var(--sai-muted);
 }
@@ -232,18 +232,18 @@
 .sai-home__thread {
   display: flex;
   align-items: center;
-  gap: 4px;
-  border-radius: 9px;
+  gap: var(--sai-space-4);
+  border-radius: var(--sai-radius-9);
   color: var(--sai-text-secondary);
   transition: background var(--sai-dur-fast) var(--sai-ease);
 }
 
 .sai-home__thread:hover {
-  background: rgba(255, 255, 255, 0.04);
+  background: rgb(var(--sai-white-rgb) / 0.04);
 }
 
 .sai-home__thread.is-active {
-  background: rgba(155, 140, 255, 0.12);
+  background: rgb(var(--sai-sem-cognition-rgb) / 0.12);
   color: var(--sai-text);
 }
 
@@ -252,8 +252,8 @@
   min-width: 0; /* let the title ellipsis instead of stretching the row */
   display: flex;
   flex-direction: column;
-  gap: 2px;
-  padding: 9px 10px;
+  gap: var(--sai-space-2);
+  padding: 9px var(--sai-space-10);
   border: none;
   border-radius: inherit;
   background: transparent;
@@ -264,8 +264,8 @@
 
 .sai-home__thread-actions {
   display: flex;
-  gap: 2px;
-  padding-right: 6px;
+  gap: var(--sai-space-2);
+  padding-right: var(--sai-space-6);
   opacity: 0;
   transition: opacity var(--sai-dur-fast) var(--sai-ease);
 }
@@ -282,7 +282,7 @@
   width: 24px;
   height: 24px;
   border: none;
-  border-radius: 6px;
+  border-radius: var(--sai-radius-6);
   background: transparent;
   color: var(--sai-muted);
   cursor: pointer;
@@ -292,7 +292,7 @@
 }
 
 .sai-home__thread-action:hover {
-  background: rgba(255, 255, 255, 0.07);
+  background: rgb(var(--sai-white-rgb) / 0.07);
   color: var(--sai-text);
 }
 
@@ -304,10 +304,10 @@
 .sai-home__thread-rename {
   flex: 1;
   min-width: 0;
-  margin: 5px 6px;
-  padding: 5px 8px;
-  border: 1px solid rgba(155, 140, 255, 0.45);
-  border-radius: 7px;
+  margin: 5px var(--sai-space-6);
+  padding: 5px var(--sai-space-8);
+  border: 1px solid rgb(var(--sai-sem-cognition-rgb) / 0.45);
+  border-radius: var(--sai-radius-7);
   background: rgba(10, 10, 20, 0.55);
   color: var(--sai-text);
   font: inherit;
@@ -330,7 +330,7 @@
 .sai-home__topbar-left {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: var(--sai-space-10);
 }
 
 .sai-home__icon-btn {
@@ -339,7 +339,7 @@
   width: 28px;
   height: 28px;
   border: none;
-  border-radius: 8px;
+  border-radius: var(--sai-radius-8);
   background: transparent;
   color: var(--sai-muted);
   cursor: pointer;
@@ -351,13 +351,13 @@
 .sai-home__icon-btn:hover,
 .sai-home__icon-btn:focus-visible {
   color: var(--sai-text-secondary);
-  background: rgba(255, 255, 255, 0.05);
+  background: rgb(var(--sai-white-rgb) / 0.05);
 }
 
 .sai-msg {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: var(--sai-space-6);
   max-width: 84%;
 }
 
@@ -379,10 +379,10 @@
 }
 
 .sai-msg--user .sai-msg__body {
-  padding: 9px 14px;
-  border-radius: 14px;
-  background: rgba(155, 140, 255, 0.11);
-  border: 1px solid rgba(155, 140, 255, 0.14);
+  padding: 9px var(--sai-space-14);
+  border-radius: var(--sai-radius-14);
+  background: rgb(var(--sai-sem-cognition-rgb) / 0.11);
+  border: 1px solid rgb(var(--sai-sem-cognition-rgb) / 0.14);
 }
 
 .sai-msg.is-pending {
@@ -394,7 +394,7 @@
 }
 
 .sai-home__error {
-  margin: 4px 0 0;
+  margin: var(--sai-space-4) 0 0;
   font-size: var(--sai-fs-meta);
   color: var(--sai-sem-critical);
 }
@@ -404,7 +404,7 @@
 .sai-why {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: var(--sai-space-8);
 }
 
 .sai-why__toggle {
@@ -428,11 +428,11 @@
   overflow: hidden;
   display: flex;
   flex-direction: column;
-  gap: 10px;
-  padding: 12px 14px;
+  gap: var(--sai-space-10);
+  padding: var(--sai-space-12) var(--sai-space-14);
   border: 1px solid var(--sai-hairline);
-  border-radius: 12px;
-  background: rgba(255, 255, 255, 0.018);
+  border-radius: var(--sai-radius-12);
+  background: rgb(var(--sai-white-rgb) / 0.018);
 }
 
 .sai-why__note,
@@ -451,13 +451,13 @@
 .sai-why__group {
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: var(--sai-space-4);
 }
 
 .sai-why__group-head {
   display: flex;
   align-items: baseline;
-  gap: 8px;
+  gap: var(--sai-space-8);
 }
 
 .sai-why__group-label {
@@ -485,7 +485,7 @@
 
 .sai-why__item {
   display: flex;
-  gap: 8px;
+  gap: var(--sai-space-8);
   font-size: var(--sai-fs-meta);
   color: var(--sai-text-secondary);
 }
@@ -499,7 +499,7 @@
 }
 
 .sai-why__trace {
-  padding-top: 8px;
+  padding-top: var(--sai-space-8);
   border-top: 1px solid var(--sai-hairline);
   font-size: var(--sai-fs-meta);
   color: var(--sai-muted);
@@ -548,8 +548,8 @@
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 10px;
-  padding: 16px 24px;
+  gap: var(--sai-space-10);
+  padding: var(--sai-space-16) var(--sai-space-24);
   /* Padding is what moves the Core aside as the surface grows: the element
      itself never moves in the tree, so nothing remounts. */
   transition:
@@ -601,7 +601,7 @@
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 8px;
+  gap: var(--sai-space-8);
   text-align: center;
   max-width: min(560px, 88vw);
 }
@@ -677,10 +677,10 @@
   flex-direction: column;
   min-height: 0;
   border: 1px solid var(--sai-hairline);
-  border-radius: 16px;
+  border-radius: var(--sai-radius-16);
   background: rgba(10, 10, 16, 0.82);
   backdrop-filter: blur(18px);
-  box-shadow: 0 18px 48px rgba(0, 0, 0, 0.42);
+  box-shadow: var(--sai-shadow-2);
   overflow: hidden;
   transition:
     width var(--sai-dur) var(--sai-ease),
@@ -722,9 +722,9 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 10px;
+  gap: var(--sai-space-10);
   flex: 0 0 auto;
-  padding: 10px 10px 10px 14px;
+  padding: var(--sai-space-10) var(--sai-space-10) var(--sai-space-10) var(--sai-space-14);
   border-bottom: 1px solid var(--sai-hairline);
 }
 
@@ -739,9 +739,9 @@
   width: 13px;
   height: 13px;
   flex: 0 0 auto;
-  border-radius: 999px;
+  border-radius: var(--sai-radius-pill);
   background: radial-gradient(circle at 34% 30%, #d2c6ff, #7f6fd6 62%, #4a3f86);
-  box-shadow: 0 0 9px rgba(155, 140, 255, 0.34);
+  box-shadow: 0 0 9px rgb(var(--sai-sem-cognition-rgb) / 0.34);
 }
 
 .sai-surface__title {
@@ -755,7 +755,7 @@
 .sai-surface__actions {
   display: flex;
   align-items: center;
-  gap: 2px;
+  gap: var(--sai-space-2);
   flex: 0 0 auto;
 }
 
@@ -772,15 +772,15 @@
   flex: 1;
   min-height: 0;
   overflow-y: auto;
-  padding: 14px 16px 6px;
+  padding: var(--sai-space-14) var(--sai-space-16) var(--sai-space-6);
   scroll-behavior: smooth;
 }
 
 .sai-stream__inner {
   display: flex;
   flex-direction: column;
-  gap: 18px;
-  padding-bottom: 10px;
+  gap: var(--sai-space-18);
+  padding-bottom: var(--sai-space-10);
   margin: 0 auto;
   width: 100%;
 }
@@ -814,33 +814,33 @@
 }
 
 .sai-composer--panel {
-  padding: 10px 12px 12px;
+  padding: var(--sai-space-10) var(--sai-space-12) var(--sai-space-12);
   border-top: 1px solid var(--sai-hairline);
 }
 
 .sai-composer__inner {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: var(--sai-space-10);
   width: 100%;
-  padding: 8px 8px 8px 13px;
+  padding: var(--sai-space-8) var(--sai-space-8) var(--sai-space-8) 13px;
   border: 1px solid var(--sai-hairline);
-  border-radius: 13px;
-  background: rgba(255, 255, 255, 0.022);
+  border-radius: var(--sai-radius-13);
+  background: rgb(var(--sai-white-rgb) / 0.022);
   transition: border-color var(--sai-dur) var(--sai-ease);
 }
 
 .sai-composer__inner:focus-within {
-  border-color: rgba(155, 140, 255, 0.34);
+  border-color: rgb(var(--sai-sem-cognition-rgb) / 0.34);
 }
 
 .sai-composer__mark {
   width: 14px;
   height: 14px;
   flex: 0 0 auto;
-  border-radius: 999px;
+  border-radius: var(--sai-radius-pill);
   background: radial-gradient(circle at 34% 30%, #d2c6ff, #7f6fd6 62%, #4a3f86);
-  box-shadow: 0 0 9px rgba(155, 140, 255, 0.34);
+  box-shadow: 0 0 9px rgb(var(--sai-sem-cognition-rgb) / 0.34);
 }
 
 .sai-composer__input {
@@ -853,7 +853,7 @@
   font-family: var(--sai-font);
   font-size: var(--sai-fs-body);
   font-weight: var(--sai-fw-body);
-  padding: 4px 0;
+  padding: var(--sai-space-4) 0;
 }
 
 .sai-composer__input::placeholder {
@@ -871,7 +871,7 @@
   height: 27px;
   flex: 0 0 auto;
   border: none;
-  border-radius: 999px;
+  border-radius: var(--sai-radius-pill);
   background: var(--sai-sem-cognition);
   color: #14111f;
   cursor: pointer;
@@ -886,7 +886,7 @@
 }
 
 .sai-composer__send:disabled {
-  background: rgba(255, 255, 255, 0.07);
+  background: rgb(var(--sai-white-rgb) / 0.07);
   color: var(--sai-muted);
   cursor: default;
 }
@@ -902,7 +902,7 @@
 
 .sai-why__summary-label {
   color: var(--sai-muted);
-  margin-right: 6px;
+  margin-right: var(--sai-space-6);
 }
 
 .sai-why__summary-count {
@@ -919,7 +919,7 @@
 @media (max-width: 900px) {
   .sai-stage--compact .sai-presence,
   .sai-stage--expanded .sai-presence {
-    padding-right: 24px;
+    padding-right: var(--sai-space-24);
     padding-bottom: 58%;
   }
   /* WORLD-UI-003: stack from the top so the Core, its state line and the
@@ -927,8 +927,8 @@
      behind it (padding % is relative to width, not height). */
   .sai-stage--compact .sai-presence {
     justify-content: flex-start;
-    padding-top: 20px;
-    gap: 6px;
+    padding-top: var(--sai-space-20);
+    gap: var(--sai-space-6);
   }
   .sai-stage--compact .sai-presence__orb,
   .sai-stage--expanded .sai-presence__orb {
@@ -941,7 +941,7 @@
     bottom: 0;
     width: 100%;
     min-width: 0;
-    border-radius: 16px 16px 0 0;
+    border-radius: var(--sai-radius-16) var(--sai-radius-16) 0 0;
   }
   .sai-surface--compact {
     height: 56%;
@@ -1014,10 +1014,10 @@
   display: flex;
   flex-direction: column;
   gap: 3px;
-  margin: 0 0 10px;
+  margin: 0 0 var(--sai-space-10);
   padding: 0;
   list-style: none;
-  font-size: 11.5px;
+  font-size: var(--sai-fs-11-5);
   line-height: 1.4;
   color: var(--sai-text-secondary);
 }
@@ -1034,7 +1034,7 @@
   flex: 0 0 auto;
   width: 6px;
   height: 6px;
-  border-radius: 1px;
+  border-radius: var(--sai-radius-1);
   background: var(--sai-sem-knowledge);
   transform: translateY(-1px);
 }
@@ -1054,8 +1054,8 @@
 }
 
 .sai-msg__truncated {
-  margin: 10px 0 0;
-  font-size: 11.5px;
+  margin: var(--sai-space-10) 0 0;
+  font-size: var(--sai-fs-11-5);
   line-height: 1.4;
   color: var(--sai-sem-attention);
   opacity: 0.85;
@@ -1063,8 +1063,8 @@
 
 /* MODEL-CHAIN-001: "qwen3.8-max 額度用完，改用 deepseek-v4-pro" — same footnote register. */
 .sai-msg__switch {
-  margin: 10px 0 0;
-  font-size: 11.5px;
+  margin: var(--sai-space-10) 0 0;
+  font-size: var(--sai-fs-11-5);
   line-height: 1.4;
   color: var(--sai-muted, currentColor);
   opacity: 0.85;
@@ -1074,8 +1074,8 @@
    restrained register as .sai-msg__truncated above: a footnote, never a
    card, never anything that could read as the answer itself failing. */
 .sai-msg__cognition-status {
-  margin: 8px 0 0;
-  font-size: 11px;
+  margin: var(--sai-space-8) 0 0;
+  font-size: var(--sai-fs-11);
   line-height: 1.4;
   color: var(--sai-muted);
   opacity: 0.75;
@@ -1089,8 +1089,8 @@
 .sai-msg__actions {
   display: flex;
   align-items: center;
-  gap: 14px;
-  margin-top: 10px;
+  gap: var(--sai-space-14);
+  margin-top: var(--sai-space-10);
 }
 
 .sai-msg__action {
@@ -1134,7 +1134,7 @@
 }
 
 .sai-prose p {
-  margin: 0 0 14px;
+  margin: 0 0 var(--sai-space-14);
 }
 
 /* Conversational headings: weight and colour carry the hierarchy, not size.
@@ -1145,7 +1145,7 @@
 .sai-prose h4,
 .sai-prose h5,
 .sai-prose h6 {
-  margin: 22px 0 8px;
+  margin: var(--sai-space-22) 0 var(--sai-space-8);
   font-weight: 600;
   line-height: 1.45;
   letter-spacing: -0.004em;
@@ -1187,17 +1187,17 @@
 
 .sai-prose ul,
 .sai-prose ol {
-  margin: 0 0 14px;
+  margin: 0 0 var(--sai-space-14);
   padding-left: 1.35em;
 }
 
 .sai-prose li {
-  margin: 0 0 6px;
+  margin: 0 0 var(--sai-space-6);
 }
 
 .sai-prose li > ul,
 .sai-prose li > ol {
-  margin: 6px 0 0;
+  margin: var(--sai-space-6) 0 0;
 }
 
 .sai-prose li::marker {
@@ -1206,19 +1206,19 @@
 
 /* GFM task lists */
 .sai-prose li input[type='checkbox'] {
-  margin-right: 8px;
+  margin-right: var(--sai-space-8);
   accent-color: var(--sai-sem-cognition);
 }
 
 .sai-prose blockquote {
-  margin: 0 0 14px;
-  padding: 2px 0 2px 14px;
-  border-left: 2px solid rgba(155, 140, 255, 0.34);
+  margin: 0 0 var(--sai-space-14);
+  padding: var(--sai-space-2) 0 var(--sai-space-2) var(--sai-space-14);
+  border-left: 2px solid rgb(var(--sai-sem-cognition-rgb) / 0.34);
   color: var(--sai-text-secondary);
 }
 
 .sai-prose hr {
-  margin: 20px 0;
+  margin: var(--sai-space-20) 0;
   border: none;
   border-top: 1px solid var(--sai-hairline);
 }
@@ -1227,7 +1227,7 @@
   color: var(--sai-sem-cognition-soft);
   text-decoration: underline;
   text-underline-offset: 2px;
-  text-decoration-color: rgba(155, 140, 255, 0.4);
+  text-decoration-color: rgb(var(--sai-sem-cognition-rgb) / 0.4);
 }
 
 .sai-prose a:hover {
@@ -1269,7 +1269,7 @@
 
 .sai-cite__mark:focus-visible {
   box-shadow: 0 0 0 2px color-mix(in srgb, var(--sai-text) 18%, transparent);
-  border-radius: 2px;
+  border-radius: var(--sai-radius-2);
 }
 
 .sai-cite__panel {
@@ -1278,16 +1278,16 @@
   left: 0;
   bottom: calc(100% + 6px);
   width: min(280px, 70vw);
-  padding: 10px 12px;
+  padding: var(--sai-space-10) var(--sai-space-12);
   border: 1px solid var(--sai-hairline-strong);
   /* opaque: the answer text must not show through the preview (001.1) */
   background: var(--sai-surface);
   color: var(--sai-text);
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.28);
+  box-shadow: var(--sai-shadow-1);
   display: flex;
   flex-direction: column;
-  gap: 6px;
-  font-size: 12px;
+  gap: var(--sai-space-6);
+  font-size: var(--sai-fs-12);
   line-height: 1.45;
   text-align: left;
   white-space: normal;
@@ -1300,7 +1300,7 @@
 
 .sai-cite__title {
   font-weight: 560;
-  font-size: 12.5px;
+  font-size: var(--sai-fs-12-5);
 }
 
 .sai-cite__snippet {
@@ -1309,26 +1309,26 @@
 
 .sai-cite__meta {
   color: var(--sai-muted);
-  font-size: 11px;
+  font-size: var(--sai-fs-11);
 }
 
 .sai-cite__open {
-  margin-top: 2px;
+  margin-top: var(--sai-space-2);
   color: var(--sai-text-secondary);
-  font-size: 11.5px;
+  font-size: var(--sai-fs-11-5);
   text-decoration: underline;
   text-underline-offset: 2px;
 }
 
 .sai-cite-summary {
-  margin: 14px 0 0;
-  padding-top: 10px;
+  margin: var(--sai-space-14) 0 0;
+  padding-top: var(--sai-space-10);
   border-top: 1px solid var(--sai-hairline);
 }
 
 .sai-cite-summary__label {
-  margin: 0 0 4px;
-  font-size: 11px;
+  margin: 0 0 var(--sai-space-4);
+  font-size: var(--sai-fs-11);
   letter-spacing: 0.04em;
   text-transform: uppercase;
   color: var(--sai-muted);
@@ -1337,12 +1337,12 @@
 .sai-cite-summary ol {
   margin: 0;
   padding: 0 0 0 1.1em;
-  font-size: 12px;
+  font-size: var(--sai-fs-12);
   color: var(--sai-text-secondary);
 }
 
 .sai-cite-summary li {
-  margin: 2px 0;
+  margin: var(--sai-space-2) 0;
 }
 
 .sai-cite-summary__n {
@@ -1353,8 +1353,8 @@
 
 .sai-prose__code {
   padding: 1px 5px;
-  border-radius: 5px;
-  background: rgba(255, 255, 255, 0.06);
+  border-radius: var(--sai-radius-5);
+  background: rgb(var(--sai-white-rgb) / 0.06);
   border: 1px solid var(--sai-hairline);
   font-family: var(--sai-mono);
   font-size: 0.92em;
@@ -1364,11 +1364,11 @@
 
 /* A wide table scrolls in its own box; it must never widen the panel. */
 .sai-prose__table-scroll {
-  margin: 0 0 14px;
+  margin: 0 0 var(--sai-space-14);
   max-width: 100%;
   overflow-x: auto;
   border: 1px solid var(--sai-hairline);
-  border-radius: 9px;
+  border-radius: var(--sai-radius-9);
 }
 
 .sai-prose table {
@@ -1381,7 +1381,7 @@
 
 .sai-prose th,
 .sai-prose td {
-  padding: 8px 11px;
+  padding: var(--sai-space-8) 11px;
   text-align: left;
   border-bottom: 1px solid var(--sai-hairline);
   white-space: nowrap;
@@ -1390,7 +1390,7 @@
 .sai-prose th {
   color: var(--sai-text-secondary);
   font-weight: 600;
-  background: rgba(255, 255, 255, 0.025);
+  background: rgb(var(--sai-white-rgb) / 0.025);
 }
 
 .sai-prose tr:last-child td {
@@ -1400,12 +1400,12 @@
 /* --- code surface ---------------------------------------------------------- */
 
 .sai-code {
-  margin: 0 0 14px;
+  margin: 0 0 var(--sai-space-14);
   max-width: 100%;
   min-width: 0;
   border: 1px solid var(--sai-hairline);
-  border-radius: 10px;
-  background: rgba(0, 0, 0, 0.34);
+  border-radius: var(--sai-radius-10);
+  background: rgb(var(--sai-black-rgb) / 0.34);
   overflow: hidden;
 }
 
@@ -1413,8 +1413,8 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 10px;
-  padding: 6px 8px 6px 12px;
+  gap: var(--sai-space-10);
+  padding: var(--sai-space-6) var(--sai-space-8) var(--sai-space-6) var(--sai-space-12);
   border-bottom: 1px solid var(--sai-hairline);
 }
 
@@ -1430,9 +1430,9 @@
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  padding: 3px 8px;
+  padding: 3px var(--sai-space-8);
   border: none;
-  border-radius: 6px;
+  border-radius: var(--sai-radius-6);
   background: transparent;
   color: var(--sai-muted);
   font-family: var(--sai-font);
@@ -1446,12 +1446,12 @@
 .sai-code__copy:hover,
 .sai-code__copy:focus-visible {
   color: var(--sai-text);
-  background: rgba(255, 255, 255, 0.06);
+  background: rgb(var(--sai-white-rgb) / 0.06);
 }
 
 .sai-code__body {
   margin: 0;
-  padding: 11px 12px;
+  padding: 11px var(--sai-space-12);
   overflow-x: auto;
   font-family: var(--sai-mono);
   font-size: calc(var(--sai-fs-body) * 0.92);
@@ -1513,16 +1513,16 @@
 /* Restrained on purpose: the Universe communicates growth, not a badge. */
 
 .sai-growth {
-  margin: 14px 0 4px;
-  padding: 12px 14px;
+  margin: var(--sai-space-14) 0 var(--sai-space-4);
+  padding: var(--sai-space-12) var(--sai-space-14);
   border: 1px solid var(--sai-hairline);
   border-left: 2px solid var(--sai-sem-confirmed);
   background: var(--sai-surface-1);
 }
 
 .sai-growth__title {
-  margin: 0 0 8px;
-  font-size: 12px;
+  margin: 0 0 var(--sai-space-8);
+  font-size: var(--sai-fs-12);
   font-weight: 560;
   letter-spacing: 0.01em;
   color: var(--sai-text-secondary);
@@ -1531,8 +1531,8 @@
 .sai-growth__counts {
   display: flex;
   flex-wrap: wrap;
-  gap: 14px;
-  margin: 0 0 8px;
+  gap: var(--sai-space-14);
+  margin: 0 0 var(--sai-space-8);
   padding: 0;
   list-style: none;
 }
@@ -1541,7 +1541,7 @@
   display: flex;
   align-items: baseline;
   gap: 5px;
-  font-size: 12px;
+  font-size: var(--sai-fs-12);
 }
 
 .sai-growth__mark {
@@ -1551,7 +1551,7 @@
 
 .sai-growth__n {
   font-family: var(--sai-mono);
-  font-size: 13px;
+  font-size: var(--sai-fs-13);
   color: var(--sai-text);
 }
 
@@ -1560,7 +1560,7 @@
 }
 
 .sai-growth__items {
-  margin: 0 0 8px;
+  margin: 0 0 var(--sai-space-8);
   padding: 0;
   list-style: none;
   display: grid;
@@ -1571,7 +1571,7 @@
   display: flex;
   align-items: center;
   gap: 7px;
-  font-size: 12.5px;
+  font-size: var(--sai-fs-12-5);
   color: var(--sai-text-secondary);
 }
 
@@ -1581,12 +1581,12 @@
   height: 5px;
   flex: none;
   border: 1px solid var(--sai-sem-cognition);
-  border-radius: 50%;
+  border-radius: var(--sai-radius-round);
 }
 
 .sai-growth__caveat {
   margin: 0;
-  font-size: 11px;
+  font-size: var(--sai-fs-11);
   color: var(--sai-muted);
 }
 
@@ -1594,13 +1594,13 @@
 .sai-research__tools {
   position: relative;
   display: inline-flex;
-  gap: 4px;
+  gap: var(--sai-space-4);
 }
 
 .sai-research__tools {
   position: relative;
   display: inline-flex;
-  gap: 4px;
+  gap: var(--sai-space-4);
   align-items: center;
 }
 
@@ -1608,13 +1608,13 @@
 .sai-research__history-btn {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
-  padding: 4px 8px;
+  gap: var(--sai-space-4);
+  padding: var(--sai-space-4) var(--sai-space-8);
   border: 1px solid var(--sai-hairline-strong);
   background: transparent;
   color: var(--sai-text-secondary);
   font: inherit;
-  font-size: 12px;
+  font-size: var(--sai-fs-12);
   cursor: pointer;
 }
 
@@ -1642,9 +1642,9 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
-  margin-bottom: 6px;
-  font-size: 12px;
+  gap: var(--sai-space-8);
+  margin-bottom: var(--sai-space-6);
+  font-size: var(--sai-fs-12);
   color: var(--sai-text-secondary);
 }
 
@@ -1653,17 +1653,17 @@
   background: transparent;
   color: var(--sai-text-secondary);
   font: inherit;
-  padding: 2px 8px;
+  padding: var(--sai-space-2) var(--sai-space-8);
   cursor: pointer;
 }
 
 .sai-research__card,
 .sai-research__history {
-  margin-top: 8px;
-  padding: 8px 10px;
+  margin-top: var(--sai-space-8);
+  padding: var(--sai-space-8) var(--sai-space-10);
   border: 1px solid var(--sai-hairline);
   background: var(--sai-surface);
-  font-size: 12px;
+  font-size: var(--sai-fs-12);
   color: var(--sai-text-secondary);
 }
 
@@ -1697,14 +1697,14 @@
 .sai-research__runs,
 .sai-research__sources,
 .sai-research__limits {
-  margin: 6px 0 0;
-  padding-left: 16px;
+  margin: var(--sai-space-6) 0 0;
+  padding-left: var(--sai-space-16);
 }
 
 .sai-research__runs button {
   display: flex;
   justify-content: space-between;
-  gap: 8px;
+  gap: var(--sai-space-8);
   width: 100%;
 }
 
@@ -1729,30 +1729,30 @@
   bottom: calc(100% + 8px);
   right: 0;
   width: min(300px, 80vw);
-  padding: 8px 10px;
+  padding: var(--sai-space-8) var(--sai-space-10);
   border: 1px solid var(--sai-hairline);
   background: var(--sai-surface);
-  font-size: 12px;
+  font-size: var(--sai-fs-12);
   color: var(--sai-text-secondary);
 }
 
 .sai-research__search-option {
   display: flex;
   align-items: center;
-  gap: 6px;
-  padding: 2px 0;
+  gap: var(--sai-space-6);
+  padding: var(--sai-space-2) 0;
   cursor: pointer;
 }
 
 .sai-research__consent {
-  margin: 6px 0 0;
-  padding-left: 16px;
+  margin: var(--sai-space-6) 0 0;
+  padding-left: var(--sai-space-16);
   color: var(--sai-muted);
 }
 
 /* LIVING-004D — claim-to-evidence view and read-only proposal preview */
 .sai-research__claims ul {
-  margin: 4px 0 0;
+  margin: var(--sai-space-4) 0 0;
   padding-left: 0;
   list-style: none;
 }
@@ -1776,9 +1776,9 @@
 .sai-research__claim-head {
   display: flex;
   justify-content: space-between;
-  gap: 8px;
+  gap: var(--sai-space-8);
   width: 100%;
-  padding: 4px 0;
+  padding: var(--sai-space-4) 0;
 }
 
 .sai-research__claim-head:focus-visible,
@@ -1802,16 +1802,16 @@
 }
 
 .sai-research__claim-body {
-  padding: 2px 0 6px 10px;
+  padding: var(--sai-space-2) 0 var(--sai-space-6) var(--sai-space-10);
 }
 
 .sai-research__evidence-title {
-  margin: 6px 0 0;
+  margin: var(--sai-space-6) 0 0;
   color: var(--sai-text-secondary);
 }
 
 .sai-research__evidence {
-  padding-left: 12px !important;
+  padding-left: var(--sai-space-12) !important;
   list-style: disc !important;
 }
 
@@ -1821,8 +1821,8 @@
 }
 
 .sai-research__propose {
-  margin-top: 6px;
-  padding: 2px 8px !important;
+  margin-top: var(--sai-space-6);
+  padding: var(--sai-space-2) var(--sai-space-8) !important;
   border: 1px solid var(--sai-hairline-strong) !important;
 }
 
@@ -1835,12 +1835,12 @@
   width: min(460px, calc(100vw - 32px));
   max-height: 80vh;
   overflow: auto;
-  padding: 12px 14px;
+  padding: var(--sai-space-12) var(--sai-space-14);
   border: 1px solid var(--sai-hairline-strong);
   background: var(--sai-surface);
   color: var(--sai-text-secondary);
-  font-size: 12px;
-  box-shadow: 0 12px 40px rgb(0 0 0 / 35%);
+  font-size: var(--sai-fs-12);
+  box-shadow: var(--sai-shadow-1);
 }
 
 .sai-research__dialog header {
@@ -1851,8 +1851,8 @@
 
 .sai-research__proposal-label {
   display: grid;
-  gap: 4px;
-  margin: 6px 0;
+  gap: var(--sai-space-4);
+  margin: var(--sai-space-6) 0;
 }
 
 .sai-research__proposal-label textarea {
@@ -1860,7 +1860,7 @@
   color: var(--sai-text);
   background: transparent;
   border: 1px solid var(--sai-hairline-strong);
-  padding: 4px 6px;
+  padding: var(--sai-space-4) var(--sai-space-6);
 }
 
 .sai-research__blocked {
