@@ -97,3 +97,14 @@ export function saveErrorKey(err: unknown): string {
       return 'error.invalid'
   }
 }
+
+/**
+ * Calls `reload` each time the person comes back to this tab. Highlights saved from the browser
+ * extension land while Sai sits in the background; without this the map keeps the list it loaded first.
+ * Returns the cleanup.
+ */
+export function onPageReturn(reload: () => void, doc: Document = document): () => void {
+  const handler = () => { if (doc.visibilityState === 'visible') reload() }
+  doc.addEventListener('visibilitychange', handler)
+  return () => doc.removeEventListener('visibilitychange', handler)
+}
