@@ -30,6 +30,7 @@ from typing import Any, Optional
 from urllib.parse import parse_qs, urlparse
 
 from sai.errors import AmbiguousReferenceError, PersistenceError
+from sai.knowledge.ingestion.quality import is_low_quality
 from sai.knowledge.models import KnowledgeScope, KnowledgeScopeKind
 from sai.knowledge.workspace_store import (
     WorkspaceKnowledgeError,
@@ -3436,6 +3437,12 @@ def _activate_collection(core: Any, collection_id: str, targets: list[dict[str, 
     per run (LIB-ACTIVATE-GROWTH-GRANT-001): a run it does not cover skips growth with a reason."""
     scope = KnowledgeScope(kind=KnowledgeScopeKind.WORKSPACE, id=core.workspace_id)
     bundles, failed = [], []
+    # INGEST-CLEAN-001: garbled text is not activated in bulk. The Owner can still
+    # activate one run on purpose (POST /v1/knowledge/{run_id}/activate).
+    held = [{"path": i["path"], "run_id": i["run_id"], "reason": "low_text_quality",
+             "flags": (i.get("text_quality") or {}).get("flags", [])}
+            for i in targets if is_low_quality(i.get("text_quality"))]
+    targets = [i for i in targets if not is_low_quality(i.get("text_quality"))]
     for item in targets:
         try:
             bundles.append((item["run_id"], promote_bundle(item["run_id"], destination_scope=scope,
@@ -3451,7 +3458,8 @@ def _activate_collection(core: Any, collection_id: str, targets: list[dict[str, 
                       "created": len(growth.get("created_ids") or []),
                       "no_change_reason": growth.get("no_change_reason")})
     collection = core.collections.mark_activated(collection_id, core.workspace_id, [r for r, _ in bundles])
-    return {"collection": collection, "activated": [r for r, _ in bundles], "failed": failed, "growth": grown}
+    return {"collection": collection, "activated": [r for r, _ in bundles], "failed": failed, "growth": grown,
+            "held": held}
 
 
 class _ExclusiveHTTPServer(ThreadingHTTPServer):

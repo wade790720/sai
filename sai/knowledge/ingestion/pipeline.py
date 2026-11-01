@@ -24,7 +24,8 @@ from sai.knowledge.ingestion.models import (
     IngestionRunStatus,
     IngestionSourceRecord,
 )
-from sai.knowledge.ingestion.normalize import content_sha256, normalize_text
+from sai.knowledge.ingestion.normalize import content_sha256, normalize_text, strip_boilerplate
+from sai.knowledge.ingestion.quality import text_quality
 from sai.knowledge.ingestion.segment import segment_text
 from sai.knowledge.loader import dump_knowledge_bundle, parse_knowledge_dict
 from sai.knowledge.models import (
@@ -132,8 +133,12 @@ def run_ingestion(
         run.status = IngestionRunStatus.FAILED
         run.errors.append(str(exc))
         raise IngestionError(str(exc), code=getattr(exc, "code", None)) from exc
-    raw = loaded.text
     warnings.extend(loaded.warnings)
+    # INGEST-CLEAN-001: site chrome and PDF running headers/page numbers go before
+    # normalization; every removed line is kept in boilerplate.json.
+    raw, pages, boilerplate = strip_boilerplate(loaded.text, loaded.pages)
+    if boilerplate["skipped"]:
+        warnings.append(f"boilerplate not removed: {boilerplate['skipped']}")
 
     normalized = normalize_text(raw)
     if not normalized.strip():
@@ -152,6 +157,10 @@ def run_ingestion(
     run.staging_scope = staging_scope
     run.content_hash = content_hash
     run.status = IngestionRunStatus.NORMALIZED
+    run.boilerplate = {k: v for k, v in boilerplate.items() if k != "removed"}
+    run.text_quality = text_quality(normalized)
+    if run.text_quality["low_quality"]:
+        warnings.append("text looks garbled: " + ", ".join(run.text_quality["flags"]))
 
     artifact_dir = root / run_id
     if artifact_dir.exists():
@@ -187,8 +196,8 @@ def run_ingestion(
     # Persist normalized text
     (artifact_dir / "normalized.txt").write_text(normalized, encoding="utf-8")
     _write_json(artifact_dir / "source.json", source_record.model_dump(mode="json"))
+    _write_json(artifact_dir / "boilerplate.json", boilerplate)
 
-    pages = loaded.pages
     if pages and normalized[: len(raw)] != raw:
         # The page map holds offsets into the reader's text; normalization moved them.
         warnings.append("PDF page numbers are not available for this source")
@@ -228,6 +237,8 @@ def run_ingestion(
             "source_type": source_type.value,
             "fixture": bool(request.metadata.get("fixture")),
             **({"images": loaded.images} if loaded.images else {}),
+            # INGEST-CLEAN-001: a garbled source is flagged for the Library, not activated in bulk.
+            "text_quality": {"low_quality": run.text_quality["low_quality"], "flags": run.text_quality["flags"]},
             **{k: v for k, v in request.metadata.items() if k != "fixture"},
         },
     )
@@ -327,6 +338,8 @@ def _build_manifest(run: IngestionRun) -> dict[str, Any]:
         "normalization_version": NORMALIZATION_VERSION,
         "segmentation_version": SEGMENTATION_VERSION,
         "segment_count": run.segment_count,
+        "boilerplate": run.boilerplate,
+        "text_quality": run.text_quality,
         "warnings": run.warnings,
         "errors": run.errors,
         "extractor": run.extractor.model_dump(mode="json"),

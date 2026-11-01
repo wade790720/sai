@@ -605,7 +605,9 @@ class CollectionService:
         headings = [ln.lstrip("#").strip() for ln in text.splitlines() if ln.startswith("#")][:3]
         return {"status": STAGED, "run_id": run.run_id, "title": title, "headings": headings, **same,
                 "independence_key": key, "figures": len(figs), "route_proposed": route, "route": route,
-                "category": category, "signals": signals, "warnings": run.warnings}
+                "category": category, "signals": signals, "warnings": run.warnings,
+                # INGEST-CLEAN-001: a garbled source is held out of bulk activation.
+                "text_quality": run.text_quality}
 
     # -- triage ---------------------------------------------------------------------
 
