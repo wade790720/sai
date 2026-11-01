@@ -185,7 +185,7 @@ nodes:
       - ADR-067
     evidence:
       - OWNER-LIVE-ACCEPTANCE-001 實機（Owner，2026-11-01，自己的 Chrome，真資料 runtime :8787）：配對成功，在一般網頁畫線按 Save，存進 Sai。先前失敗是 8787 跑著修正前（10/31）的舊程序，重啟後通過。
-    state_key: capture_m5
+    state_key: capture
     serves:
       - feed
       - remember
@@ -351,7 +351,7 @@ nodes:
       - systems.research-run
       - systems.research-search
       - systems.research-evidence
-      - research_auto_c
+      - research_auto
     serves:
       - feed
       - answer
@@ -692,7 +692,7 @@ nodes:
       - SAI-V4-PRODUCTION-M6b
     decisions:
       - ADR-068
-    state_key: growth_m6b
+    state_key: skills
     serves:
       - remember
       - answer
@@ -829,7 +829,7 @@ nodes:
       - SAI-V4-PRODUCTION-M7
     decisions:
       - ADR-069
-    state_key: sandbox_m7
+    state_key: sandbox
     serves:
       - see
     why: 示範資料與腳本回覆，讓任何人不用金鑰就能走完每個流程。

@@ -217,17 +217,17 @@
   "next_priorities": {
     "$file": "state/next_priorities.json"
   },
-  "research_auto_c": {
-    "$file": "state/research_auto_c.json"
+  "research_auto": {
+    "$file": "state/research_auto.json"
   },
-  "capture_m5": {
-    "$file": "state/capture_m5.json"
+  "capture": {
+    "$file": "state/capture.json"
   },
-  "growth_m6b": {
-    "$file": "state/growth_m6b.json"
+  "skills": {
+    "$file": "state/skills.json"
   },
-  "sandbox_m7": {
-    "$file": "state/sandbox_m7.json"
+  "sandbox": {
+    "$file": "state/sandbox.json"
   },
   "daily_editing": {
     "$file": "state/daily_editing.json"
