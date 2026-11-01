@@ -7,8 +7,7 @@ import { describe, expect, it } from 'vitest'
 // would change how they look). A count may only go down: lower it when you move a color to a token.
 const SRC = join(__dirname, '..')
 const LEFT: Record<string, number> = {
-  'features/dev-docs/dev-docs.css': 5, // protected path: moves with UIUX-FIX-DOCS-001
-  'features/dev-docs/roadmap-map.css': 18, // protected path
+  'features/dev-docs/roadmap-map.css': 8, // the roadmap status colors and node fills
   'features/docs/docs.css': 20,
   'features/docs/sai-flow.css': 14,
   'features/home/home.css': 13,
@@ -26,7 +25,6 @@ const LEFT: Record<string, number> = {
   'features/settings/settings.css': 1,
   'i18n/LanguageSwitcher.css': 6,
 }
-const PROTECTED = 'features/dev-docs/'
 
 function cssFiles(dir: string): string[] {
   return readdirSync(dir, { withFileTypes: true }).flatMap((e) => {
@@ -67,7 +65,7 @@ describe('design tokens (UIUX-FIX-TOKENS-001)', () => {
   })
 
   it('writes every font size through a --sai-fs-* step', () => {
-    const raw = files.filter((f) => !f.rel.startsWith(PROTECTED)).flatMap((f) => pxFontSizes(f.text).map((d) => `${f.rel}: ${d}`))
+    const raw = files.flatMap((f) => pxFontSizes(f.text).map((d) => `${f.rel}: ${d}`))
     expect(raw, 'use var(--sai-fs-N) from design/tokens.css').toEqual([])
   })
 

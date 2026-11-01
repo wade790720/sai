@@ -1,14 +1,6 @@
 /* Base styles for the V4 home (ported from the V4 prototype k4.css). Every class starts with sn-. */
 
 .sn-root {
-  /* Old names, kept only for the protected docs-portal styles (features/dev-docs/**). Everything else reads --sai-*. */
-  --sn-ink: var(--sai-text);
-  --sn-ink-2: var(--sai-text-2);
-  --sn-ink-3: var(--sai-text-3);
-  --sn-line: var(--sai-border);
-  --sn-panel: var(--sai-panel);
-  --sn-hl: var(--sai-amber);
-  --sn-mono: var(--sai-mono);
   position: fixed;
   inset: 0;
   /* clip, not hidden: the orbit SVG overflows, and a focus or aria-live update must never scroll this fixed root. */

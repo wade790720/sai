@@ -21,7 +21,7 @@ const zh = {
   devEmpty: '目前沒有開發中的節點。',
   devCols: { node: '節點', problem: '現在在解', tickets: '票' },
   badge: { pending: '待驗收', verified: '代驗', prototype: '原型' },
-  mapTitle: 'Roadmap：目標 × 進度',
+  mapTitle: '路線圖：目標 × 進度',
   mapLead: '直欄是你要的六件事，橫列是離現在多遠：未來在上、已完善在下。箭頭從地基指向它鋪路的能力。點一個節點：實框是它建立在哪些之上，虛框是它為哪些鋪路。',
   now: '現在在解什麼',
   mapHorizon: '版本',
