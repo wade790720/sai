@@ -69,8 +69,11 @@ class AnthropicProvider(ModelProvider):
     def available(self) -> bool:
         return self._enabled and self.configured()
 
-    def _client(self) -> httpx.Client:
-        return httpx.Client(timeout=self.timeout, transport=self._transport)
+    def _client(self, timeout: float | None = None) -> httpx.Client:
+        return httpx.Client(
+            timeout=self.timeout if timeout is None else timeout,
+            transport=self._transport,
+        )
 
     def generate(self, prompt: str, **kwargs: Any) -> ModelResponse:
         req = ModelRequest(
@@ -120,8 +123,13 @@ class AnthropicProvider(ModelProvider):
             body["temperature"] = request.temperature
 
         started = time.perf_counter()
+        call_timeout = kwargs.get("timeout")
         try:
-            with self._client() as client:
+            override = float(call_timeout) if call_timeout is not None else None
+        except (TypeError, ValueError):
+            override = None
+        try:
+            with self._client(override) as client:
                 r = client.post(
                     ANTHROPIC_API_URL,
                     headers={

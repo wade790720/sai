@@ -225,14 +225,53 @@ def walk(router: Any, request: Any, *, provider: str, models: list[str], task_ty
     `before(model)` runs before every model; a non-empty answer stops the walk with that
     reason and sends nothing more. The response is None only when the first check stopped it.
     An exception from the router is raised to the caller: the request may have been served.
+
+    A model already refused by route health (lasting quota / billing / auth / invalid model,
+    or still cooling) is recorded and skipped with no network call when that refusal is a
+    CHAIN_SWITCH code, so the walk can reach an open model of the same house. Live TIMEOUT /
+    NETWORK / PROVIDER_ERROR after a real call still stop the walk (JOB-RETRY-TIMEOUT-001).
     """
+    from sai.models.schema import ModelResponse
+
     response: Any = None
     attempts: list[dict[str, Any]] = []
-    for model in models or [None]:
+    chain = list(models) if models else [None]
+    if routing_task_type(task_type) == LIBRARY_ROUTE and any(chain):
+        chain = order_models_for_library_walk(router, provider, [m for m in chain if m]) or chain
+    for model in chain:
         if before is not None:
             stop = before(model)
             if stop:
                 return response, attempts, stop
+        # Skip known-dead free-tier / account routes without paying another failed call.
+        refuse = None
+        if model and hasattr(router, "route_refusal"):
+            refuse = router.route_refusal(provider, model)
+        if refuse and refuse in CHAIN_SWITCH:
+            response = ModelResponse(
+                text="",
+                provider=provider,
+                model=model,
+                status="error",
+                error=f"{provider}:{model} skipped ({refuse})",
+                error_code=refuse,
+                metadata={"skipped_known": True},
+            )
+            attempts.append({"model": model, "ok": False, "error_code": refuse, "skipped_known": True})
+            continue
+        if refuse and refuse not in CHAIN_SWITCH:
+            # Cooling from TIMEOUT/NETWORK etc.: do not hop (may-have-been-served).
+            response = ModelResponse(
+                text="",
+                provider=provider,
+                model=model,
+                status="error",
+                error=f"{provider}:{model} is cooling down after {refuse}",
+                error_code=refuse,
+                metadata={"cooldown": True, "skipped_known": True},
+            )
+            attempts.append({"model": model, "ok": False, "error_code": refuse, "skipped_known": True})
+            return response, attempts, None
         response = router.generate_request(
             request, task_type=task_type, provider=provider, allow_fallback=False,
             only_providers=frozenset({provider}), **({"model": model} if model else {}),
@@ -344,6 +383,30 @@ def used_up(response: Any, attempts: list[dict[str, Any]]) -> bool:
     return response is not None and len(attempts) > 1 and not attempts[-1]["ok"] and switches(response)
 
 
+def order_models_for_library_walk(router: Any, provider: str, models: list[str]) -> list[str]:
+    """Prefer recently successful models of this house before never-tried / degraded ones.
+
+    LIB-LIBRARY-TIMEOUT-001: within one provider's chain, try AVAILABLE routes first so a
+    long essence call does not burn the 120s floor on an untried free-tier sibling ahead
+    of a model that already answered. Lasting refusals stay in the list; walk skips them.
+    """
+    available: list[str] = []
+    unknown: list[str] = []
+    rest: list[str] = []
+    for model in models:
+        if not model:
+            continue
+        refuse = router.route_refusal(provider, model) if hasattr(router, "route_refusal") else None
+        if refuse:
+            rest.append(model)
+            continue
+        if hasattr(router, "route_available") and router.route_available(provider, model):
+            available.append(model)
+        else:
+            unknown.append(model)
+    return available + unknown + rest
+
+
 def library_call(router: Any, request: Any, *, task_type: str) -> Any:
     """Essence: the answering provider's chain, never another provider, never a fallback to mock.
 
@@ -359,7 +422,9 @@ def library_call(router: Any, request: Any, *, task_type: str) -> Any:
     if provider is None:
         return ModelResponse(text="", provider=None, model=None, status="error", error="no engine can answer now",
                              error_code=ProviderErrorCode.NOT_CONFIGURED.value, metadata={"chain_attempts": []})
-    models = provider_chain(router, provider, request.capability)
+    models = order_models_for_library_walk(
+        router, provider, provider_chain(router, provider, request.capability),
+    )
     response, attempts, _stop = walk(router, request, provider=provider, models=models, task_type=task_type)
     meta = dict(getattr(response, "metadata", None) or {})
     meta["chain_attempts"] = attempts
@@ -372,7 +437,7 @@ def library_call(router: Any, request: Any, *, task_type: str) -> Any:
 __all__ = [
     "CHAIN_SWITCH", "CHAIN_USED_UP", "JSON_ONLY_HINT", "LIBRARY_ROUTE", "LIBRARY_USES",
     "MAY_HAVE_BEEN_SERVED", "NOT_JSON", "answer_route", "library_call", "may_have_been_served",
-    "next_round_not_before", "next_round_wait_s", "provider_chain", "routing_task_type",
-    "served_error_code", "stricter_json_request", "supports_json_mode", "switches", "used_up",
-    "walk", "walk_json",
+    "next_round_not_before", "next_round_wait_s", "order_models_for_library_walk",
+    "provider_chain", "routing_task_type", "served_error_code", "stricter_json_request",
+    "supports_json_mode", "switches", "used_up", "walk", "walk_json",
 ]
