@@ -8,13 +8,13 @@ SPEC 0.26 · CURRENT_STATE updated 2026-11-01 · IMPLEMENTATION STATE (not live 
 
 Sai v0.1 — LIVING UNIVERSE v0.1. Mode: REAL-USAGE / CONTROLLED EXPANSION. LIVING-001 established the Personal Universe and a six-verb cognitive plane; LIVING-002A/002C connected Notion, YouTube and NotebookLM as sources, each ending at STAGING with honest provenance; LIVING-003 connects both ends. Sai now proposes Knowledge Candidates from completed conversations and from sources a human activated, writes them only through the plane, counts only what was actually written, recalls them in their own clearly-unconfirmed prompt block, and shows them in a live Personal Universe with human confirm/reject. KNOWLEDGE-TRUST-001 separated retrieval relevance from epistemic authority so stored/retriev…
 
-## Next priorities (first 5 of 29; all: `python scripts/ctx.py state next_priorities`)
+## Next priorities (first 5 of 11; all: `python scripts/ctx.py state next_priorities`)
 
 - DOCS-CONTEXT-BUDGET-001 on branch claude/docs-context-budget-001 (2026-11-01, waits for Owner merge): canonical docs split behind indexes, Tier 0 ~3.5k tokens, validate_docs enforces the reading budget. Follow-ups: trim state/systems/knowledge-intake-pipeline…
-- RESEARCH-ORIGIN-FALLBACK-001 done 2026-10-30: a USER_ORIGIN query that fails the word check is re-checked as RESEARCH_DERIVED and sent only if grounding allows it. The audit records GATEWAY_ORIGIN_DOWNGRADED and does not keep the query text. Live re-run waits…
-- REFLEX-SHADOW-DIR-001 done 2026-10-30: the first shadow write creates data/reflex. A failed write increments dropped and does not stop the worker. A live three-turn file check waits until this is on main.
-- DOCS-PRUNE-001 and DOCS-PRUNE-002 merged (8807db6, c38d4f8): handbook at 21 pages; strategy memo and the LIVING-004C packet in docs/reports; report evidence out of git (1,068 files in C:/Users/Wade_TPE/Desktop/sai 資料集/reports-evidence-archive/, SHA256SUMS.txt…
-- LEGACY-ROUTES-REMOVAL (open; no code change now): /shell, the old /settings, the /knowledge RelationshipExplorer and the old /docs go away the day / switches to V4, together with their 7 dropdowns (the shell route, add-engine provider and model, candidate att…
+- E2E-HOME-PANEL-001 PARTIAL (2026-10-31): finish retargeting Playwright m1, m2, m4 and m7 to the home answer panel; they also fail on main.
+- OWNER-LIVE-ACCEPTANCE-001: capture accepted 2026-11-01. Still for the Owner in a real environment: research, reflex, and a run of MODEL-CHAIN-001 with real keys. Status not recorded for the V4 wave 4 items 'L3 recall trigger' and 'weekly review'; confirm.
+- KNOWLEDGE-XLANG-QUERY-001 (ADR-071, merged fe96ea7): Owner review; an isolated-runtime browser check that the reply shows the rewrite; the UI does not yet display run_summary.query_rewrite.
+- Retrieval quality (architecture review 2026-11-01, waits for Owner): retrieval eval set first, then hybrid lexical + multilingual embedding retrieval. Replaces the old note that the CJK tokenizer misses differently phrased Chinese queries.
 
 ## Systems
 
