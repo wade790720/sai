@@ -126,6 +126,10 @@ def _sai_sandbox(tmp_path, request, _local_probe_sink):
         # .env* — strip first, then point probes at the session sink below.
         for name in SANDBOX.credential_env:
             monkeypatch.delenv(name, raising=False)
+        # A proxy on loopback (a local Clash or company proxy, a cloud agent proxy)
+        # would carry real egress past the non-loopback guard; tests connect directly.
+        for name in ("HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY", "http_proxy", "https_proxy", "all_proxy"):
+            monkeypatch.delenv(name, raising=False)
         from sai.models import secrets
 
         secrets.reset_dotenv_cache_for_tests()

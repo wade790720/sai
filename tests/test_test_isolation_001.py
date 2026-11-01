@@ -186,6 +186,13 @@ def test_15_credentials_present_still_cause_no_egress(monkeypatch) -> None:
         router.providers["qwen"].generate("hi", max_tokens=4)
 
 
+def test_15_no_proxy_can_carry_egress_past_the_guard() -> None:
+    # A loopback proxy (local Clash, company proxy, cloud agent proxy) is a loopback
+    # connection the guard allows; the sandbox strips proxy settings so requests go direct.
+    for name in ("HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY", "http_proxy", "https_proxy", "all_proxy"):
+        assert not os.environ.get(name), name
+
+
 def test_15_loopback_stays_allowed() -> None:
     import socket
 
