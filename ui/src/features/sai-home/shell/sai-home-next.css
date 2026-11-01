@@ -22,7 +22,7 @@
   font-family: var(--sai-font, Inter, system-ui, sans-serif);
   -webkit-font-smoothing: antialiased;
 }
-.sn-root kbd { font: 500 var(--sai-fs-9-5) var(--sai-mono); border: 1px solid rgb(var(--sai-white-rgb) / 0.14); border-bottom-width: 2px; border-radius: var(--sai-radius-4); padding: 0 var(--sai-space-4); margin: 0 var(--sai-space-2); color: rgb(var(--sai-text-rgb) / 0.6); }
+.sn-root kbd { font: 500 var(--sai-fs-11) var(--sai-mono); border: 1px solid rgb(var(--sai-white-rgb) / 0.14); border-bottom-width: 2px; border-radius: var(--sai-radius-4); padding: 0 var(--sai-space-4); margin: 0 var(--sai-space-2); color: var(--sai-text-2); }
 .sn-root :focus-visible { outline: 1px dashed rgb(var(--sai-sem-cognition-soft-rgb) / 0.7); outline-offset: 2px; }
 
 /* ── Chrome: identity, breadcrumb ── */
@@ -32,7 +32,7 @@
 .sn-crumbs i { font-style: normal; color: var(--sai-text-3); margin: 0 var(--sai-space-6); }
 .sn-crumbs button { all: unset; cursor: pointer; display: inline-flex; align-items: center; min-height: 24px; padding: 0 var(--sai-space-4); color: var(--sai-text-2); }
 .sn-crumbs button:hover { color: var(--sai-white); }
-.sn-crumbs b { display: inline-flex; align-items: center; min-height: 24px; font-weight: 500; }
+.sn-crumbs b { display: inline-flex; align-items: center; min-height: 24px; font-weight: 500; color: var(--sai-text); }
 
 /* ── Dock ── */
 .sn-dock { position: absolute; z-index: 20; left: 16px; top: 50%; transform: translateY(-50%); display: flex; flex-direction: column; gap: var(--sai-space-6); padding: var(--sai-space-6); border-radius: var(--sai-radius-16); background: var(--sai-panel); border: 1px solid var(--sai-border); backdrop-filter: blur(16px); }
@@ -73,7 +73,7 @@
 .sn-composer .c-tools { display: flex; justify-content: flex-end; align-items: center; gap: var(--sai-space-8); flex-wrap: wrap; }
 .sn-composer .c-send { all: unset; cursor: pointer; width: 32px; height: 32px; border-radius: var(--sai-radius-10); display: grid; place-items: center; background: var(--sai-text); color: var(--sai-canvas); font-weight: 600; flex: none; }
 .sn-composer .c-send:disabled { background: rgb(var(--sai-white-rgb) / 0.08); color: rgb(var(--sai-white-rgb) / 0.3); cursor: default; }
-.sn-composer .c-foot { text-align: center; font-size: var(--sai-fs-10-5); color: rgb(var(--sai-text-rgb) / 0.3); margin-top: var(--sai-space-8); }
+.sn-composer .c-foot { text-align: center; font-size: var(--sai-fs-11-5); color: var(--sai-text-2); margin-top: var(--sai-space-8); }
 .sn-summon { all: unset; cursor: pointer; position: absolute; z-index: 15; left: 50%; bottom: 26px; transform: translateX(-50%); font-size: var(--sai-fs-12); color: var(--sai-text-2); background: rgb(var(--sai-night-1-rgb) / 0.6); border: 1px solid var(--sai-border); border-radius: var(--sai-radius-pill); padding: 7px var(--sai-space-14); }
 
 /* ── Orbit ── */
@@ -132,6 +132,8 @@
 .sn-badge circle { fill: var(--sai-canvas); stroke: var(--c); stroke-width: 1.5; }
 .sn-badge text { font: 600 var(--sai-fs-10) var(--sai-mono); fill: var(--c); text-anchor: middle; }
 .sn-node.k-item .body { fill: var(--c); fill-opacity: 0.85; }
+/* H-3: an invisible tap area around the small item dot. */
+.sn-node .hit { fill: transparent; }
 .sn-node.k-item .kids { fill: none; stroke: var(--c); stroke-opacity: 0.45; stroke-dasharray: 2 3; }
 .sn-node.k-item .kids.open { stroke-dasharray: none; stroke-opacity: 0.7; }
 .sn-node.k-item:hover .body, .sn-node.k-item:focus-visible .body, .sn-node.k-leaf:hover .body { filter: drop-shadow(0 0 6px var(--c)); fill-opacity: 1; }
@@ -186,8 +188,8 @@
 .sn-insp .i-guesses button:focus-visible { outline: 1px dashed var(--c); outline-offset: 2px; }
 
 /* ── View strip: under the composer, slides down out of the window when closed ── */
-.sn-panel { position: absolute; z-index: 14; left: 50%; bottom: 0; width: min(820px, calc(100vw - 140px)); box-sizing: border-box; display: flex; align-items: center; gap: var(--sai-space-10); padding: var(--sai-space-10) var(--sai-space-14); background: rgba(8, 11, 15, 0.86); border: 1px solid var(--sai-border); border-bottom: none; border-radius: var(--sai-radius-16) var(--sai-radius-16) 0 0; backdrop-filter: blur(20px); transform: translate(-50%, 110%); pointer-events: none; transition: transform 320ms var(--sai-ease); }
-.sn-panel.open { transform: translate(-50%, 0); pointer-events: auto; }
+.sn-panel { position: absolute; z-index: 14; left: 50%; bottom: 0; width: min(820px, calc(100vw - 140px)); box-sizing: border-box; display: flex; align-items: center; gap: var(--sai-space-10); padding: var(--sai-space-10) var(--sai-space-14); background: rgba(8, 11, 15, 0.86); border: 1px solid var(--sai-border); border-bottom: none; border-radius: var(--sai-radius-16) var(--sai-radius-16) 0 0; backdrop-filter: blur(20px); transform: translate(-50%, 110%); pointer-events: none; visibility: hidden; transition: transform 320ms var(--sai-ease), visibility 0s 320ms; }
+.sn-panel.open { transform: translate(-50%, 0); pointer-events: auto; visibility: visible; transition: transform 320ms var(--sai-ease); }
 .sn-panel .p-label { font: 500 var(--sai-fs-9-5) var(--sai-mono); letter-spacing: 0.16em; text-transform: uppercase; color: rgb(var(--sai-text-rgb) / 0.4); white-space: nowrap; flex: none; }
 /* The themes keep their width (their buttons cannot shrink); the model area is what gives way on a narrow strip. */
 .sn-panel .p-themes { display: flex; gap: var(--sai-space-6); flex: none; }
@@ -230,6 +232,7 @@
 /* Below this width the composer would cover Recent activity, so the panel moves up. */
 @media (max-width: 1420px) {
   .sn-activity { bottom: 132px; }
+  .sn-activity:not(:hover) li:nth-child(n + 2), .sn-activity:not(:hover) p:not(.a-empty) { display: none; }
 }
 
 @media (max-width: 640px) {
@@ -242,9 +245,15 @@
   .sn-composer .c-foot { display: none; }
   .sn-summon { bottom: 80px; }
   .sn-toast { bottom: 150px; }
-  .sn-panel { bottom: 64px; width: calc(100vw - 16px); border-radius: var(--sai-radius-16); flex-wrap: wrap; }
-  .sn-root.strip-open .sn-composer { bottom: 176px; }
-  .sn-activity { left: 16px; right: 16px; width: auto; bottom: 150px; }
+  /* H-1: the strip sits above the dock; the themes wrap to a second row instead of running off the right edge. */
+  .sn-panel { bottom: 76px; width: calc(100vw - 16px); border-radius: var(--sai-radius-16); flex-wrap: wrap; }
+  .sn-panel .p-themes { flex: 1 1 100%; flex-wrap: wrap; }
+  .sn-root.strip-open .sn-composer { bottom: 252px; }
+  .sn-root.strip-open .sn-summon { bottom: 256px; }
+  .sn-root.strip-open .sn-activity { visibility: hidden; }
+  /* H-3: the orbit is drawn larger on a phone; its counts and part names grow with it. */
+  .sn-node .count, .sn-sector .arc-label { font-size: var(--sai-fs-20); }
+  .sn-activity { left: 16px; right: 16px; width: auto; bottom: 166px; }
   .sn-insp { left: 16px; right: 16px; top: 84px; width: auto; max-height: calc(100vh - 260px); }
   .sn-answer { left: 8px; right: 8px; top: 84px; bottom: 160px; width: auto; }
 }

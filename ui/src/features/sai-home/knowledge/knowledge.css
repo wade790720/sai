@@ -30,7 +30,8 @@
 /* Rings */
 .sn-k-root .k2-ring circle { fill: none; stroke: rgb(var(--sai-white-rgb) / 0.06); stroke-width: 1; }
 .sn-k-root .k2-ring.dashed circle { stroke-dasharray: 2 7; }
-.sn-k-root .ring-label { font: 500 var(--sai-fs-10) var(--sai-mono); letter-spacing: 0.24em; fill: rgb(var(--sai-text-rgb) / 0.32); }
+/* K-3: the ring title ("Your knowledge") is readable. */
+.sn-k-root .ring-label { font: 500 var(--sai-fs-12) var(--sai-mono); letter-spacing: 0.24em; fill: var(--sai-text-2); }
 
 /* Edges. A candidate relation is dashed: it is not confirmed. */
 .sn-k-root .edge { fill: none; stroke-width: 1; transition: opacity 220ms ease, stroke-opacity 220ms ease; }
@@ -57,7 +58,8 @@
 .sn-k-root .k2-node:hover .label, .sn-k-root .k2-node.sel .label { fill: var(--sai-white); }
 .sn-k-root .in-label { font-size: var(--sai-fs-13); font-weight: 500; fill: var(--sai-white); }
 .sn-k-root .in-label.dark { fill: #120f26; font-weight: 600; }
-.sn-k-root .in-sub { font: 500 var(--sai-fs-9-5) var(--sai-mono); letter-spacing: 0.1em; fill: rgb(var(--sai-text-rgb) / 0.45); text-transform: uppercase; }
+/* K-3: the count under a domain name is readable. */
+.sn-k-root .in-sub { font: 500 var(--sai-fs-12) var(--sai-mono); letter-spacing: 0.1em; fill: var(--sai-text-2); text-transform: uppercase; }
 
 /* Domain: a confirmed domain has a solid edge; a forming one is dashed; Unplaced is dotted. */
 .sn-k-root .k-domain .body { fill: #0a0d14; stroke: rgb(var(--sai-text-rgb) / 0.2); stroke-width: 1; }

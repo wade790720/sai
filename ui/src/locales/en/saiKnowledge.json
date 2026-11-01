@@ -107,6 +107,7 @@
     "mergeInto": "Merge into…"
   },
   "hint": "Click to open · Scroll to zoom · Drag to pan · Esc to go up",
+  "hintTouch": "Tap to open · Drag to pan",
   "error": {
     "title": "Couldn't load your Knowledge",
     "body": "Sai could not read it just now. Nothing was changed.",
