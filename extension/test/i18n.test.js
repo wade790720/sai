@@ -86,16 +86,29 @@ test('substitutions work the way Chrome fills them', () => {
 });
 
 test('extension colors are Sai Home values, not a fourth palette', () => {
-  const home = readFileSync(join(ROOT, '..', 'ui', 'src', 'features', 'sai-home', 'shell', 'sai-home-next.css'), 'utf8');
+  // UIUX-FIX-TOKENS-001 moved Sai's colors into ui/src/design/tokens.css as rgb(var(--x-rgb) / a).
+  const tokens = readFileSync(join(ROOT, '..', 'ui', 'src', 'design', 'tokens.css'), 'utf8');
   const hl = readFileSync(join(ROOT, '..', 'ui', 'src', 'features', 'sai-home', 'highlight', 'highlight.css'), 'utf8');
   const tok = (src, name) => src.match(new RegExp(`--${name}:\\s*([^;]+);`))?.[1].trim();
+  // Resolve a CSS value to [r, g, b, a] through var() and rgb(var(--x-rgb) / a) indirection.
+  const rgba = (value) => {
+    let m = value?.match(/^var\(--([\w-]+)\)$/);
+    if (m) return rgba(tok(tokens, m[1]));
+    m = value?.match(/^rgb\(var\(--([\w-]+)\)(?:\s*\/\s*([\d.]+))?\)$/);
+    if (m) return [...tok(tokens, m[1]).split(/\s+/).map(Number), m[2] ? Number(m[2]) : 1];
+    m = value?.match(/^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i);
+    if (m) return [...m.slice(1).map((h) => parseInt(h, 16)), 1];
+    m = value?.match(/^rgba?\(\s*([\d.]+)\s*,\s*([\d.]+)\s*,\s*([\d.]+)\s*(?:,\s*([\d.]+))?\s*\)$/);
+    if (m) return [Number(m[1]), Number(m[2]), Number(m[3]), m[4] ? Number(m[4]) : 1];
+    return value;
+  };
   const css = read('ui.css');
-  for (const [mine, theirs] of [['bg', 'sn-bg'], ['ink', 'sn-ink'], ['ink-2', 'sn-ink-2'], ['line', 'sn-line'], ['hl', 'sn-hl']]) {
-    assert.equal(tok(css, mine), tok(home, theirs), `ui.css --${mine}`);
+  for (const [mine, theirs] of [['bg', 'sai-canvas'], ['ink', 'sai-text'], ['ink-2', 'sai-text-2'], ['line', 'sai-border'], ['hl', 'sai-amber']]) {
+    assert.deepEqual(rgba(tok(css, mine)), rgba(tok(tokens, theirs)), `ui.css --${mine}`);
   }
   for (const f of ['sticky.js', 'youtube.js']) {
     const src = read(f);
-    for (const i of ['insight', 'disagree', 'question', 'apply']) assert.equal(tok(src, `i-${i}`), tok(hl, `i-${i}`), `${f} --i-${i}`);
+    for (const i of ['insight', 'disagree', 'question', 'apply']) assert.deepEqual(rgba(tok(src, `i-${i}`)), rgba(tok(hl, `i-${i}`)), `${f} --i-${i}`);
     assert.ok(!/system-ui, -apple-system/.test(src), `${f}: uses the Sai font stack`);
   }
   assert.match(css, /--font:\s*"Inter"/);
