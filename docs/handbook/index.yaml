@@ -44,28 +44,28 @@ sections:
         title: 運作總覽
         path: 02-how-sai-works/overview.md
       - id: architecture-atlas
-        title: Sai 全貌 / Architecture Atlas
+        title: Sai 全貌
         path: 02-how-sai-works/architecture-atlas.md
       - id: cognitive-loop
         title: 認知迴圈
         path: 02-how-sai-works/cognitive-loop.md
       - id: personal-context
-        title: Personal Context
+        title: 個人情境
         path: 02-how-sai-works/personal-context.md
       - id: knowledge
-        title: Knowledge
+        title: 知識
         path: 02-how-sai-works/knowledge.md
       - id: sources-library
-        title: 圖書館 / Library
+        title: 圖書館
         path: 02-how-sai-works/sources-library.md
       - id: memory-learning
-        title: 記憶 / Memory
+        title: 記憶與學習
         path: 02-how-sai-works/memory-learning.md
       - id: model-router
-        title: Model Router
+        title: 模型路由
         path: 02-how-sai-works/model-router.md
       - id: self-review
-        title: Self Review
+        title: 自我檢視
         path: 02-how-sai-works/self-review.md
 
   - id: architecture
