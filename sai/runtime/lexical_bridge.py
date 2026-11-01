@@ -10,6 +10,11 @@ content is ever hardcoded here — only category/concept words.
 from __future__ import annotations
 
 import re
+from functools import lru_cache
+
+from sai.text_fold import fold_script
+
+
 
 # Bidirectional generic vocabulary — deliberately small. Add here only if a
 # term is a structural/category concept, never a specific user's content.
@@ -36,10 +41,7 @@ CATEGORY_HINTS: dict[str, list[str]] = {
 # Explicit "the user is asking about workspace knowledge in general" signal —
 # used only as a small bounded fallback when normal lexical scoring finds
 # nothing (see KnowledgeRetriever). Generic phrasing only.
-_KNOWLEDGE_SEEKING_RE = re.compile(
-    r"專案知識|知識庫|project\s*knowledge|workspace\s*knowledge|根據.*(知識|資料)",
-    re.IGNORECASE,
-)
+_KNOWLEDGE_SEEKING_PATTERN = r"專案知識|知識庫|project\s*knowledge|workspace\s*knowledge|根據.*(知識|資料)"
 
 
 # Scripts that are written without spaces between words. Korean is
@@ -84,7 +86,7 @@ def tokenize(text: str) -> set[str]:
     Everything else keeps exactly the behaviour it had: whole words, lowercased.
     """
     out: set[str] = set()
-    for word in _WORD_RE.findall(text or ""):
+    for word in _WORD_RE.findall(fold_script(text)):
         for run, is_spaceless in _split_runs(word):
             if not is_spaceless:
                 out.add(run.lower())
@@ -125,12 +127,12 @@ _GENERIC_LATIN = re.compile(
     r"\b(?:" + "|".join(sorted((w for w in GENERIC_HEAD_WORDS if w.isascii()), key=len, reverse=True)) + r")\b",
     re.IGNORECASE,
 )
-_GENERIC_CJK = sorted((w for w in GENERIC_HEAD_WORDS if not w.isascii()), key=len, reverse=True)
+_GENERIC_CJK = sorted({fold_script(w) for w in GENERIC_HEAD_WORDS if not w.isascii()}, key=len, reverse=True)
 
 
 def core_tokens(text: str) -> set[str]:
     """The tokens that name a subject: generic head words removed first, then no lone characters or digits."""
-    stripped = _GENERIC_LATIN.sub(" ", text or "")
+    stripped = _GENERIC_LATIN.sub(" ", fold_script(text))
     for word in _GENERIC_CJK:
         stripped = stripped.replace(word, " ")
     return {t for t in scoring_tokens(stripped) if len(t) > 1 and not t.isdigit()}
@@ -149,27 +151,33 @@ def core_overlap(left: set[str], right: set[str]) -> int:
 def expand_tokens(tokens: set[str], text: str) -> set[str]:
     """Add canonical aliases for any generic vocabulary word present in text."""
     expanded = set(tokens)
+    folded = fold_script(text)
     for en, zh_list in GENERIC_ALIASES.items():
-        hit = en in tokens or any(z in text for z in zh_list)
+        hit = en in tokens or any(fold_script(z) in folded for z in zh_list)
         if hit:
             expanded.add(en)
-            expanded.update(z.lower() for z in zh_list)
+            expanded.update(fold_script(z).lower() for z in zh_list)
     return expanded
 
 
 def detect_category_hints(request_text: str) -> set[str]:
     """Which PersonalContext categories does this request explicitly name,
     in either language? Category-level routing, not content matching."""
-    text = request_text or ""
+    text = fold_script(request_text)
     lowered = text.lower()
     hints: set[str] = set()
     for category, words in CATEGORY_HINTS.items():
         for w in words:
-            if (w.isascii() and w.lower() in lowered) or (not w.isascii() and w in text):
+            if (w.isascii() and w.lower() in lowered) or (not w.isascii() and fold_script(w) in text):
                 hints.add(category)
                 break
     return hints
 
 
+@lru_cache(maxsize=1)
+def _knowledge_seeking_re() -> re.Pattern[str]:
+    return re.compile(fold_script(_KNOWLEDGE_SEEKING_PATTERN), re.IGNORECASE)
+
+
 def has_knowledge_seeking_intent(request_text: str) -> bool:
-    return bool(_KNOWLEDGE_SEEKING_RE.search(request_text or ""))
+    return bool(_knowledge_seeking_re().search(fold_script(request_text)))

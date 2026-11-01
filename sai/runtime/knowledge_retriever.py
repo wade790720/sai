@@ -26,7 +26,7 @@ from sai.errors import AmbiguousReferenceError
 from sai.knowledge.models import KnowledgeBase, Source
 from sai.knowledge.source_alias import SourceAliasError, SourceAliasStore
 from sai.knowledge.workspace_store import WorkspaceKnowledgeStore, default_workspace_root
-from sai.runtime.lexical_bridge import expand_tokens, has_knowledge_seeking_intent
+from sai.runtime.lexical_bridge import expand_tokens, fold_script, has_knowledge_seeking_intent
 from sai.runtime.lexical_bridge import scoring_tokens as _scoring_tokens
 from sai.runtime.personal_context import DEFAULT_WORKSPACE_ID
 
@@ -45,12 +45,12 @@ _SINGLE_TERM_COVERAGE = 0.5
 #: LIVING-004R.2: zh function-word bigrams/characters — the CJK counterpart of
 #: EN_STOPWORDS, for this retriever's scoring only (shared scoring_tokens is
 #: unchanged). Without it "我們的預算" matched any text with 我們/們的.
-_CJK_FUNCTION_TOKENS = frozenset(
+_CJK_FUNCTION_TOKENS = frozenset(fold_script(w) for w in (
     "什麼 為什 麼樣 怎麼 怎樣 哪裡 哪個 哪些 這個 那個 這些 那些 這樣 那樣 這是 那是 "
     "我們 你們 他們 她們 們的 我的 你的 他的 她的 的是 是不 不是 是什 可以 應該 一下 一個 一些 "
     "已經 還是 或是 就是 但是 因為 所以 如果 然後 還有 以及 有沒 沒有 是否 是多 多少 嗎 呢 吧 啊 "
     "的 了 是 在 和 與 也 都 就 而 及 或 我 你 他 她 它".split()
-)
+))
 
 
 def _retrieval_tokens(text: str) -> set[str]:
@@ -159,8 +159,8 @@ def _score(
     matched = request_tokens & cand_tokens
     score = float(len(matched))
 
-    req_norm = (request_text or "").strip().lower()
-    cand_norm = candidate_text.lower()
+    req_norm = fold_script(request_text).strip().lower()
+    cand_norm = fold_script(candidate_text).lower()
     phrase = bool(req_norm and len(req_norm) >= _MIN_PHRASE_LEN and req_norm in cand_norm)
     if phrase:
         score += 5.0  # exact phrase bonus — the whole request appears verbatim

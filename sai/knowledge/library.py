@@ -17,6 +17,7 @@ from typing import Any, Optional
 from sai.jsonl_store import append_jsonl_line, read_jsonl_safe
 from sai.knowledge.independence import KeyResolver, source_independence_key
 from sai.knowledge.models import Source, SourceKind
+from sai.text_fold import fold_script
 from sai.knowledge.workspace_store import safe_scope_dir
 from sai.vocabulary import DEFAULT_WORKSPACE_ID, REJECTED_STATUS
 
@@ -388,7 +389,8 @@ class Library:
         """Search matches the display name, the original title, an alias (an old name), the code or the text."""
         want_domain = _one_label(domain)
         want_topic = _one_label(topic)
-        query = q.casefold().strip()
+        # INGEST-CLEAN-001: Traditional and Simplified match each other; what is shown stays as written.
+        query = fold_script(q).casefold().strip()
         active = self._active_ids()
         aliases = self._alias_map() if query else {}
         found = []
@@ -412,10 +414,10 @@ class Library:
                 if source_id in index["hidden"]:
                     names.append(str(((getattr(source, "metadata", None) or {}) if source is not None else {})
                                      .get("collection_path") or ""))
-                by_name = any(query in name.casefold() for name in names)
+                by_name = any(query in fold_script(name).casefold() for name in names)
                 if source_id in index["hidden"] and not by_name:
                     continue
-                if not by_name and query not in self._text(source_id).casefold():
+                if not by_name and query not in fold_script(self._text(source_id)).casefold():
                     continue
             found.append(item)
         found.sort(key=lambda item: (item["code"] is None, item["code"] or "", item["title"].casefold(), item["id"]))
@@ -465,6 +467,7 @@ class Library:
             "by": None if row is None else row["by"],
             "active": source_id in self._active_ids(),
             "imported_at": _imported_at(source, row),
+            "text_quality": _text_quality(source),
         }
 
     def revisions(self, source_id: str, meta: Optional[dict[str, Any]] = None) -> list[dict[str, Any]]:
@@ -867,7 +870,14 @@ class Library:
             "citation_count": self.citation_count(source_id),
             "domain": row["domain"],
             "topic": row["topic"],
+            "text_quality": _text_quality(source),
         }
+
+
+def _text_quality(source: Any) -> Optional[dict[str, Any]]:
+    """INGEST-CLEAN-001: {low_quality, flags} from intake; None for a source staged before the check."""
+    value = ((getattr(source, "metadata", None) or {}) if source is not None else {}).get("text_quality")
+    return value if isinstance(value, dict) else None
 
 
 def _kind_value(source: Any) -> Optional[str]:

@@ -14,7 +14,7 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 from sai.knowledge.models import KnowledgeScope, KnowledgeScopeKind
 
 
-NORMALIZATION_VERSION = "normalize.v1"
+NORMALIZATION_VERSION = "normalize.v2"  # v2: boilerplate step (INGEST-CLEAN-001)
 SEGMENTATION_VERSION = "segment.v1"
 
 
@@ -126,6 +126,10 @@ class IngestionRun(BaseModel):
     normalization_version: str = NORMALIZATION_VERSION
     segmentation_version: str = SEGMENTATION_VERSION
     segment_count: int = 0
+    #: INGEST-CLEAN-001: removed boilerplate (count, reasons, samples; the full list is boilerplate.json).
+    boilerplate: Optional[dict[str, Any]] = None
+    #: INGEST-CLEAN-001: garbled-text check (sai.knowledge.ingestion.quality.text_quality).
+    text_quality: Optional[dict[str, Any]] = None
     warnings: list[str] = Field(default_factory=list)
     errors: list[str] = Field(default_factory=list)
     extractor: ExtractorState = Field(default_factory=ExtractorState)
