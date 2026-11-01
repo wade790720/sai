@@ -1,6 +1,6 @@
 {
   "task": "RUNTIME-ANSWER-THEN-RELATE-001",
-  "what": "Committed retrieval evaluation baseline (architect decision 2). 31 queries: LIVING-004R.1 EVAL over tests.test_living_004r1.SOURCES (set r1), LIVING-004R.2 probes and the OQ-034 function-word probes over tests.test_living_004r2_retrieval.ZH_SOURCES with two human aliases (set r2). sha256 is over the dump made by tests/test_eval_retrieval_baseline.py; it was the same at 2d55bc0, after commits 1 and 2, and at 50c55ff.",
+  "what": "Committed retrieval evaluation baseline (architect decision 2). 31 queries: LIVING-004R.1 EVAL over tests.test_living_004r1.SOURCES (set r1), LIVING-004R.2 probes and the OQ-034 function-word probes over tests.test_living_004r2_retrieval.ZH_SOURCES with two human aliases (set r2). CHAT-KNOWLEDGE-ALWAYS-001: same 31 hits. 「什麼時候澆水」 score 9 to 8 because a bigram that crossed 什麼 no longer counts. sha256 is over the dump made by tests/test_eval_retrieval_baseline.py.",
   "base_commit": "2d55bc0",
   "r1": [
     "is it on the list",
@@ -48,5 +48,5 @@
     ]
   ],
   "query_count": 31,
-  "sha256": "cbcb6af220f759cbff2e2646761aaa95cb925752f4417491b45a231bd6287fb3"
+  "sha256": "029305efb6326887c8951be063b25ccaec3f696505a71bfe1f423e666d594c62"
 }

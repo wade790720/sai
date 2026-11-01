@@ -23,7 +23,12 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Optional
 
-from sai.cognition.candidates import CandidateKind, KnowledgeCandidateStore, grounding_status
+from sai.cognition.candidates import (
+    CandidateKind,
+    KnowledgeCandidateStore,
+    grounding_status,
+    grown_from_activated_source,
+)
 from sai.cognition.universe import UniverseRef
 from sai.runtime.epistemics import candidate_status_note
 from sai.vocabulary import CANDIDATE_STATUS, CONFIRMED_STATUS, OBSERVED_STATUS
@@ -75,6 +80,7 @@ class RecalledCandidate:
     representation: Optional[str] = None
     #: LIVING-004R: grounding_status() — UNVERIFIED reads 「來源尚未核驗」.
     grounding: Optional[str] = None
+    activated_source: bool = False
     #: Linked CHALLENGES evidence by how it is supported (only non-zero keys):
     #: source_supported / user_raised / source_unverified / sai_inference.
     challenges: dict[str, int] = field(default_factory=dict)
@@ -155,6 +161,7 @@ def retrieve_candidates(
                 source_authority=(candidate.provenance or {}).get("source_authority"),
                 representation=(candidate.provenance or {}).get("representation"),
                 grounding=grounding_status(candidate),
+                activated_source=grown_from_activated_source(candidate),
                 challenges=dict(linked.get("counts") or {}),
                 challenge_authorities=sorted(linked.get("authorities") or []),
             )

@@ -15,7 +15,7 @@ from sai.models.routing import ModelRouter
 from sai.models.schema import DEFAULT_MAX_OUTPUT_TOKENS, ModelRequest, ModelResponse
 from sai.models.secrets import scrub_secrets
 from sai.runtime.classify import classify_capability
-from sai.runtime.citations import finalize_citations
+from sai.runtime.citations import answer_has_catalog_citation, finalize_citations
 from sai.runtime.context import ContextAssembler
 from sai.knowledge.source_alias import SourceAliasStore
 from sai.knowledge.workspace_store import WorkspaceKnowledgeStore
@@ -780,13 +780,17 @@ class SaiCore:
     def _relate(self, request: SaiRequest, assembled: Any, model_resp: ModelResponse,
                 provider_hint: Optional[str]) -> Optional[dict[str, Any]]:
         """The Librarian for one turn, or None with the flag off. PERSONAL: always
-        (an empty catalogue needs no call). WORLD: only on a strong hit (§7 P2)."""
+        (an empty catalogue needs no call). WORLD: only on a strong hit."""
         qtype = getattr(assembled, "question_type", None)
         if not qtype:
             return None
         catalog = list(getattr(assembled, "relate_catalog", None) or [])
         if model_resp.status != "ok" or not (model_resp.text or "").strip():
             result = librarian.skipped("no_answer", len(catalog))
+        elif qtype == "WORLD" and answer_has_catalog_citation(
+            model_resp.text or "", list(getattr(assembled, "citation_catalog", None) or [])
+        ):
+            result = librarian.skipped("world_already_cited", len(catalog))
         elif qtype == "WORLD" and not getattr(assembled, "relate_strong", False):
             result = librarian.skipped("world_not_strong", len(catalog))
         else:
@@ -813,6 +817,12 @@ class SaiCore:
             raise PermissionError("run not found")
         catalog, _strong = self.assembler.relate_catalog(question.content)
         qtype = (answer.metadata.get("relate") or {}).get("question_type") or "WORLD"
+        stored_cites = list(answer.metadata.get("citations") or [])
+        if qtype == "WORLD" and stored_cites:
+            result = librarian.skipped("world_already_cited", len(stored_cites))
+            relate = {"question_type": qtype, "manual": True, **result}
+            self.conversations.annotate_message(answer.id, workspace_id=self.workspace_id, metadata={"relate": relate})
+            return relate
         result = librarian.judge(self.router, question.content, answer.content, catalog,
                                  provider="mock" if self.prefer_mock else None, allow_fallback=self.allow_fallback)
         relate = {"question_type": qtype, "manual": True, **result}

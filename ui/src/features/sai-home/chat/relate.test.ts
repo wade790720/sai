@@ -33,6 +33,9 @@ describe('relate layer (RUNTIME-ANSWER-THEN-RELATE-001)', () => {
   it('WORLD that did not run shows the ask button', () => {
     expect(relateView(relateOf({ question_type: 'WORLD', ran: false, reason: 'world_not_strong', related: [] })!)).toBe('ask')
   })
+  it('WORLD that already cited a library source hides the ask button', () => {
+    expect(relateView(relateOf({ question_type: 'WORLD', ran: false, reason: 'world_already_cited', related: [] })!)).toBe('hidden')
+  })
   it('a saved manual result with items stays a list', () => {
     expect(relateView(relateOf({ question_type: 'WORLD', ran: true, manual: true, related: [item] })!)).toBe('list')
   })

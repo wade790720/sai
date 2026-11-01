@@ -152,4 +152,8 @@ def test_e4_retrieval_evaluation_unchanged_with_the_flag_on(tmp_path: Path) -> N
         if b.question_type == PERSONAL:
             assert json.dumps(a.knowledge_basis, sort_keys=True) == json.dumps(b.knowledge_basis, sort_keys=True)
         else:
-            assert b.knowledge_basis == [] and b.citation_catalog == []
+            admitted = {e["object_id"] if str(e.get("object_id")).startswith("concept.") else e["source_id"]
+                        for e in b.knowledge_basis}
+            assert admitted <= expected, query
+            if not expected:
+                assert b.citation_catalog == []

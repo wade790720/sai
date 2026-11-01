@@ -25,7 +25,9 @@ export function relateView(r: Relate): RelateView {
   if (r.related.length) return 'list'
   // V1-5-FIX-003: an automatic run with no result stays hidden, so it cannot
   // contradict the highlights line. A manual run says what the Librarian did.
-  if (!r.manual) return r.question_type === 'WORLD' && !r.ran ? 'ask' : 'hidden'
+  if (!r.manual) {
+    return r.question_type === 'WORLD' && !r.ran && r.reason !== 'world_already_cited' ? 'ask' : 'hidden'
+  }
   // An empty catalogue is an answer (nothing to compare), not a failure: retrying does not help.
   return r.reason && r.reason !== 'empty_catalogue' ? 'error' : 'empty'
 }

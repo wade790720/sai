@@ -67,6 +67,34 @@ def _split_runs(word: str) -> list[tuple[str, bool]]:
     return runs
 
 
+_QUESTION_PARTICLES = ("要不要", "怎麼", "什麼", "如何")
+
+
+def straddle_bigrams(text: str) -> set[str]:
+    particles = tuple(sorted({fold_script(p) for p in _QUESTION_PARTICLES}, key=len, reverse=True))
+    out: set[str] = set()
+    for word in _WORD_RE.findall(fold_script(text or "")):
+        for run, is_spaceless in _split_runs(word):
+            if not is_spaceless or len(run) < 3:
+                continue
+            edges: set[int] = set()
+            i = 0
+            while i < len(run):
+                hit = next((p for p in particles if run.startswith(p, i)), "")
+                if not hit:
+                    i += 1
+                    continue
+                edges.add(i)
+                edges.add(i + len(hit))
+                i += len(hit)
+            if not edges:
+                continue
+            for j in range(len(run) - 1):
+                if any(j < edge < j + 2 for edge in edges):
+                    out.add(run[j : j + 2])
+    return out
+
+
 def tokenize(text: str) -> set[str]:
     """Lexical tokens for the selectors, in any of the languages Sai is used in.
 

@@ -29,9 +29,10 @@ class LibrarianFake(ModelProvider):
 
     name = "groq"
 
-    def __init__(self, verdict: Any = None) -> None:
+    def __init__(self, verdict: Any = None, answer: str = ANSWER) -> None:
         self.model = "fake-1"
         self.verdict = verdict
+        self.answer = answer
         self.answer_calls: list[ModelRequest] = []
         self.librarian_calls: list[ModelRequest] = []
 
@@ -51,7 +52,7 @@ class LibrarianFake(ModelProvider):
             return ModelResponse(text=v if isinstance(v, str) else json.dumps(v or {"related": [], "none": True}),
                                  provider=self.name, model=self.model)
         self.answer_calls.append(request)
-        return ModelResponse(text=ANSWER, provider=self.name, model=self.model)
+        return ModelResponse(text=self.answer, provider=self.name, model=self.model)
 
 
 def make_core(tmp_path: Path, fake: LibrarianFake, sources=SOURCES, **kw) -> SaiCore:
@@ -99,21 +100,33 @@ def test_c5_at_most_four_related() -> None:
 
 
 def test_c5_world_turn_without_a_strong_hit_makes_no_second_call(tmp_path: Path) -> None:
-    fake = LibrarianFake({"related": [{"id": "S1"}]})
+    fake = LibrarianFake({"related": [{"id": "S1"}]}, answer="Readiness probes gate traffic.")
     resp = make_core(tmp_path, fake).handle(SaiRequest(input="readiness"))  # relevant, not strong
     rel = resp.metadata["relate"]
     assert rel["question_type"] == WORLD and not rel["ran"] and rel["reason"] == "world_not_strong"
     assert fake.librarian_calls == [] and resp.metadata["citations"] == []
 
 
-def test_c5_world_turn_with_a_strong_hit_runs_the_librarian(tmp_path: Path) -> None:
+def test_c5_world_cited_answer_skips_the_second_layer(tmp_path: Path) -> None:
     fake = LibrarianFake({"related": [{"id": "S1", "why": "w", "supports": "s"}], "none": False})
     resp = make_core(tmp_path, fake).handle(SaiRequest(input="Kubernetes"))
     rel = resp.metadata["relate"]
+    assert rel["question_type"] == WORLD and not rel["ran"] and rel["reason"] == "world_already_cited"
+    assert fake.librarian_calls == []
+    assert [c["cite_id"] for c in resp.metadata["citations"]] == ["S1"]
+    assert "Kubernetes Operations Guide" in fake.answer_calls[0].prompt
+
+
+def test_c5_world_turn_with_a_strong_hit_runs_the_librarian(tmp_path: Path) -> None:
+    fake = LibrarianFake(
+        {"related": [{"id": "S1", "why": "w", "supports": "s"}], "none": False},
+        answer="Kubernetes rolls pods one at a time. Readiness probes gate traffic.",
+    )
+    resp = make_core(tmp_path, fake).handle(SaiRequest(input="Kubernetes"))
+    rel = resp.metadata["relate"]
     assert rel["question_type"] == WORLD and rel["ran"] and rel["related_ids"] == ["S1"]
-    # the answer itself stays uncited: the model's [S1] had no catalog to bind to
-    assert resp.metadata["citations"] == [] and "[S1]" not in resp.text and "[1]" not in resp.text
-    assert "Kubernetes Operations Guide" not in fake.answer_calls[0].prompt
+    assert resp.metadata["citations"] == []
+    assert "Kubernetes Operations Guide" in fake.answer_calls[0].prompt
 
 
 def test_c5_no_usable_model_skips(tmp_path: Path) -> None:
@@ -138,7 +151,10 @@ def test_c5_flag_off_has_no_relate_and_no_extra_call(tmp_path: Path) -> None:
 
 
 def test_c5_relate_is_kept_on_the_message_and_manual_relate_works(tmp_path: Path) -> None:
-    fake = LibrarianFake({"related": [{"id": "S1", "why": "w", "supports": "s"}], "none": False})
+    fake = LibrarianFake(
+        {"related": [{"id": "S1", "why": "w", "supports": "s"}], "none": False},
+        answer="Readiness probes gate traffic.",
+    )
     core = make_core(tmp_path, fake)
     resp, _thread = core.chat(SaiRequest(input="readiness"))
     stored = [m for m in core.conversations.all_messages(WS) if m.run_id == resp.run_id][-1]
@@ -165,7 +181,10 @@ def test_f3_manual_relate_is_kept_on_the_message_across_a_reload(tmp_path: Path)
     """Architect decision 8: after a reload the block shows, not the button."""
     from sai.runtime.conversation import ConversationStore
 
-    fake = LibrarianFake({"related": [{"id": "S1", "why": "w", "supports": "s"}], "none": False})
+    fake = LibrarianFake(
+        {"related": [{"id": "S1", "why": "w", "supports": "s"}], "none": False},
+        answer="Readiness probes gate traffic.",
+    )
     store = ConversationStore(persist=True, persist_dir=tmp_path / "conv")
     core = make_core(tmp_path, fake, conversations=store)
     resp, thread = core.chat(SaiRequest(input="readiness"))

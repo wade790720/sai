@@ -10,7 +10,12 @@ from sai.attachments import reading as file_reading
 
 from sai.core.identity import SaiIdentity
 from sai.runtime.citations import build_citation_catalog, format_knowledge_for_prompt, strip_display_markers
-from sai.runtime.knowledge_retriever import KnowledgeRetriever, RetrievedKnowledgeItem
+from sai.runtime.knowledge_retriever import (
+    KnowledgeRetriever,
+    RetrievedKnowledgeItem,
+    in_world_library_scope,
+    world_relevance_gate,
+)
 from sai.runtime.candidate_recall import RecalledCandidate, format_candidates
 from sai.runtime import excerpts as excerpts_mod
 from sai.runtime import skills as skills_mod
@@ -192,11 +197,18 @@ GROUNDING_READ_NOW = (
 )
 
 
-# RUNTIME-ANSWER-THEN-RELATE-001 §4. A WORLD question gets no user data and
-# no sources. The spec's sentence comes first; the no-sources limits still hold.
+# RUNTIME-ANSWER-THEN-RELATE-001 §4.
 GROUNDING_WORLD = (
     "GROUNDING. 這一題沒有提供任何使用者資料或來源，用你自己的知識回答，不要引用，不要假裝查過。\n"
     f"{GROUNDING_NO_SOURCES}"
+)
+
+GROUNDING_WORLD_LIBRARY = (
+    "GROUNDING. 這一題是通則。沒有個人筆記，也沒有從對話長出的知識。"
+    "上面的 Workspace Knowledge 是圖書館裡與這題相關的來源，各有 [S#]。"
+    "某個說法直接由其中一則支持時，把該 id 放在說法後面（例：…路徑。 [S1]）。"
+    "不要編造 id，不要把引用貼在你自己的推論上，也不要假裝查過網頁。\n"
+    f"{EPISTEMIC_CONTRACT}"
 )
 
 # RUNTIME-ANSWER-THEN-RELATE-001 §4: a PERSONAL question keeps today's
@@ -264,7 +276,6 @@ class AssembledContext:
     #: RUNTIME-ANSWER-THEN-RELATE-001: PERSONAL | WORLD, or None with the flag off.
     question_type: Optional[str] = None
     #: The Librarian's deterministic catalogue (at most RELATE_K citation entries).
-    #: On a WORLD turn it was computed but NOT put in the prompt.
     relate_catalog: list[dict] = field(default_factory=list)
     #: At least one retrieved item of this turn is a strong hit (spec 5).
     relate_strong: bool = False
@@ -362,7 +373,7 @@ class ContextAssembler:
         if files:
             grounding = f"{grounding}\n{GROUNDING_FILES}"
         if world:
-            grounding = GROUNDING_WORLD
+            grounding = GROUNDING_WORLD_LIBRARY if has_retrieved_sources else GROUNDING_WORLD
         return (
             f"{DEFAULT_SYSTEM}\n"
             f"Name: {self.identity.name}. Role: {self.identity.role}. "
@@ -539,15 +550,49 @@ class ContextAssembler:
             [(float(excerpts_mod.recall_score(query, h, labels)), e) for h, e in zip(hl_items, hl_entries)],
         )
 
+    def _world_library(self, request_text: str) -> list[RetrievedKnowledgeItem]:
+        admitted: list[RetrievedKnowledgeItem] = []
+        if self.knowledge_retriever is not None:
+            for item in self.knowledge_retriever.retrieve(
+                request_text=request_text, workspace_id=self.workspace_id
+            ):
+                if not in_world_library_scope(item):
+                    continue
+                gate = world_relevance_gate(
+                    request_text,
+                    title=item.title,
+                    body=item.excerpt,
+                    names=item.names,
+                    alias_hit=item.alias_only,
+                )
+                if gate.admitted:
+                    admitted.append(item)
+        if self.growth is not None:
+            seen = {(item.bundle_id, item.object_id) for item in admitted}
+            for cand in self.growth.recall(request_text):
+                if not cand.activated_source:
+                    continue
+                origin = cand.provenance_origin or ""
+                gate = world_relevance_gate(request_text, title=cand.title, body=cand.excerpt)
+                if not gate.admitted or (None, cand.id) in seen:
+                    continue
+                admitted.append(
+                    RetrievedKnowledgeItem(
+                        scope_id=self.workspace_id,
+                        bundle_id=None,
+                        object_id=cand.id,
+                        source_id=None,
+                        type="CONCEPT",
+                        title=cand.title,
+                        excerpt=cand.excerpt,
+                        score=gate.score,
+                        provenance_origin=origin,
+                    )
+                )
+        return admitted
+
     def _assemble_world(self, request: SaiRequest, session: ConversationSession) -> AssembledContext:
-        """Spec 4 WORLD: identity, tone, the conversation and the person's skills
-        (instructions on how to answer, not data; architect decision 5), plus
-        the LANGUAGE preference. No other Personal Context, no Workspace
-        Knowledge, Learned Experience, Candidates or highlights in the prompt,
-        and an empty citation catalog, so no [S#] survives."""
         blocks = self._conversation_blocks(request, session)
-        # Architect decision: the LANGUAGE preference says how to answer, like skills;
-        # every other Personal Context category stays out of a WORLD prompt.
         pc_items: list = []
         if self.personal_context is not None:
             active = self.personal_context.list_active(workspace_id=self.workspace_id)
@@ -562,15 +607,41 @@ class ContextAssembler:
             skill_block = skills_mod.format_prompt_block(listed, loaded_skills)
             if skill_block:
                 blocks.append(skill_block)
+        admitted = self._world_library(request.input)
+        kn_catalog: list[dict] = []
+        if admitted:
+            kn_catalog = self._catalog_for(admitted)
+            kn_block = format_knowledge_for_prompt(kn_catalog)
+            if kn_block:
+                blocks.append(kn_block)
         blocks.append(f"USER: {request.input}")
         catalog, strong = self.relate_catalog(request.input)
         return AssembledContext(
-            system=self._system_prompt(world=True),
+            system=self._system_prompt(world=True, has_retrieved_sources=bool(admitted)),
             prompt="\n\n".join(blocks),
             recent_turn_count=len(session.recent(self.max_recent_turns)),
             skills_used=[{"skill_id": sk.id, "name": sk.name} for sk in loaded_skills],
             personal_context_ids=[i.id for i in pc_items],
             personal_context_categories=[i.category for i in pc_items],
+            knowledge_used=[i.to_ref() for i in admitted],
+            knowledge_sources_used=sorted({i.source_id for i in admitted if i.source_id}),
+            knowledge_types_used=[i.type for i in admitted],
+            knowledge_basis=[
+                {
+                    "object_id": i.object_id,
+                    "source_id": i.source_id,
+                    "type": i.type,
+                    "title": i.title,
+                    "cite_id": kn_catalog[idx]["cite_id"] if idx < len(kn_catalog) else None,
+                    "display_id": kn_catalog[idx]["display_id"] if idx < len(kn_catalog) else None,
+                    "excerpt": i.excerpt,
+                    "authority": kn_catalog[idx].get("authority") if idx < len(kn_catalog) else None,
+                    "alias_only": bool(i.alias_only),
+                    "discovery_only": bool(i.alias_only),
+                }
+                for idx, i in enumerate(admitted)
+            ],
+            citation_catalog=kn_catalog,
             question_type=WORLD,
             relate_catalog=catalog,
             relate_strong=strong,
