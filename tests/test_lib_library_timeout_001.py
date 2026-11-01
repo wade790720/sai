@@ -1,0 +1,83 @@
+"""LIB-LIBRARY-TIMEOUT-001: library / essence calls use a 120s floor; chat does not.
+
+Callers: pytest only. No network. Synthetic router/config.
+User instruction: implement the recommended timeout + stable-model walk order.
+"""
+
+from __future__ import annotations
+
+from typing import Any, Optional
+
+import pytest
+
+from sai.models.provider_chain import order_models_for_library_walk
+from sai.models.routing import ModelRouter
+from sai.models.schema import ModelRequest, ModelResponse
+
+pytestmark = pytest.mark.quick
+
+
+class CaptureTimeout:
+    def __init__(self, name: str = "qwen", model: str = "qwen-a") -> None:
+        self.name, self.model = name, model
+        self.timeouts: list[Optional[float]] = []
+
+    def available(self) -> bool:
+        return True
+
+    def configured(self) -> bool:
+        return True
+
+    def generate_request(self, req: ModelRequest, **kwargs: Any) -> ModelResponse:
+        self.timeouts.append(kwargs.get("timeout"))
+        m = kwargs.get("model") or self.model
+        return ModelResponse(text="ok", provider=self.name, model=m, status="ok", latency_ms=1.0)
+
+    def generate(self, prompt: str, **kw: Any) -> ModelResponse:
+        return self.generate_request(ModelRequest(prompt=prompt), **kw)
+
+
+def _router(**cfg_extra: Any) -> tuple[ModelRouter, CaptureTimeout]:
+    cfg = {
+        "providers": {
+            "mock": {"enabled": True},
+            "qwen": {"model": "qwen-a", "model_chain": {"GENERAL": ["qwen-a"], "FAST": ["qwen-a"]},
+                     "timeout_seconds": 60},
+        },
+        "routing_rules": {"library": ["qwen", "mock"], "default": ["qwen", "mock"]},
+        "privacy_preference": {"balanced": {"allow": ["mock", "qwen"]}},
+        "library_call_timeout_seconds": 120,
+        **cfg_extra,
+    }
+    r = ModelRouter(config=cfg)
+    spy = CaptureTimeout()
+    r.providers = {"mock": CaptureTimeout("mock", "mock-v0"), "qwen": spy}
+    r.model_sources = {"qwen": {"env_var": "QWEN_MODEL", "env_model": None, "config_model": "qwen-a"}}
+    r.apply_settings()
+    return r, spy
+
+
+def test_library_call_timeout_floor_for_essence() -> None:
+    r, spy = _router()
+    assert r.library_call_timeout_seconds("essence") == 120.0
+    assert r.library_call_timeout_seconds("default") is None
+    assert r.library_call_timeout_seconds("chat") is None
+    r.generate_request(ModelRequest(prompt="hi"), task_type="essence", provider="qwen",
+                       allow_fallback=False, only_providers=frozenset({"qwen"}))
+    assert spy.timeouts == [120.0]
+
+
+def test_chat_keeps_adapter_default_timeout() -> None:
+    r, spy = _router()
+    r.generate_request(ModelRequest(prompt="hi"), task_type="default", provider="qwen",
+                       allow_fallback=False, only_providers=frozenset({"qwen"}))
+    assert spy.timeouts == [None]
+
+
+def test_order_models_prefers_available_before_unknown() -> None:
+    r, _spy = _router()
+    r.health.record_success("qwen", "qwen-ok", latency_ms=10.0)
+    r.health.record_failure("qwen", "qwen-dead", code="QUOTA_EXHAUSTED", message="x")
+    ordered = order_models_for_library_walk(r, "qwen", ["qwen-new", "qwen-ok", "qwen-dead"])
+    assert ordered[0] == "qwen-ok"
+    assert ordered[-1] == "qwen-dead"

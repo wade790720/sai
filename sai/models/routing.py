@@ -148,6 +148,27 @@ class ModelRouter:
         src = self.model_sources.get(name) or {}
         return "environment" if src.get("env_model") else "config"
 
+    #: Default floor for library / essence / reorg / understand long calls (seconds).
+    DEFAULT_LIBRARY_CALL_TIMEOUT_S = 120.0
+
+    def library_call_timeout_seconds(self, task_type: Optional[str] = None) -> Optional[float]:
+        """Seconds for one library-purpose provider call, else None (keep adapter default).
+
+        LIB-LIBRARY-TIMEOUT-001: config `library_call_timeout_seconds` (default 120).
+        Only LIBRARY_USES purposes (library, essence, reorg, …) get the floor; chat and
+        Settings「測試連線」keep each provider's own timeout_seconds.
+        """
+        from sai.models.provider_chain import routing_task_type
+
+        if not task_type or routing_task_type(task_type) != "library":
+            return None
+        raw = self.config.get("library_call_timeout_seconds", self.DEFAULT_LIBRARY_CALL_TIMEOUT_S)
+        try:
+            value = float(raw)
+        except (TypeError, ValueError):
+            value = self.DEFAULT_LIBRARY_CALL_TIMEOUT_S
+        return value if value > 0 else None
+
     def model_chain(self, name: str, capability: Optional[str] = None) -> list[str]:
         """MODEL-CHAIN-001/002: the models of one provider to try for a capability, in order.
 
@@ -803,11 +824,17 @@ class ModelRouter:
                     except Exception:  # noqa: BLE001
                         pass
                 try:
-                    gen_kwargs = {}
+                    gen_kwargs: dict[str, Any] = {}
                     if model:
                         gen_kwargs["model"] = model
                     elif len(models) > 1:
                         gen_kwargs["model"] = model_name  # a chain names each model; one model keeps the old call
+                    # LIB-LIBRARY-TIMEOUT-001: library / essence long JSON jobs get a floor
+                    # above the chat/ping timeout so a free-tier model that passed「測試連線」
+                    # is less likely to die mid-extract at 60s.
+                    call_timeout = self.library_call_timeout_seconds(task_type)
+                    if call_timeout is not None:
+                        gen_kwargs["timeout"] = call_timeout
                     if hasattr(p, "generate_request"):
                         result = p.generate_request(request, **gen_kwargs)
                     else:
@@ -1038,6 +1065,65 @@ class ModelRouter:
                     "external": host not in (None, "127.0.0.1", "localhost", "::1")}
         return None
 
+    #: Account / quota / model refusals that keep failing after a short cooldown.
+    LASTING_ROUTE_ERRORS = frozenset({
+        ProviderErrorCode.BILLING_REQUIRED.value,
+        ProviderErrorCode.AUTH_FAILED.value,
+        ProviderErrorCode.QUOTA_EXHAUSTED.value,
+        ProviderErrorCode.INVALID_MODEL.value,
+    })
+
+    def route_refusal(self, name: str, model: Optional[str]) -> Optional[str]:
+        """Error code when this (provider, model) must not be called now, else None.
+
+        Cooling (any prior failure still in its wait) and lasting account/quota/model
+        refusals that no success has followed. Used by active_answer_route and by the
+        library model-chain walk so a known-dead free-tier model is not hit again
+        before the walk can reach an open model (or the next house).
+        """
+        if not model:
+            return None
+        cooling = self.health.cooling(name, model)
+        if cooling is not None:
+            return cooling.last_error_code or ProviderErrorCode.PROVIDER_ERROR.value
+        state = self.health.get(name, model)
+        if (
+            state is not None
+            and state.last_error_code in self.LASTING_ROUTE_ERRORS
+            and (state.last_failure_at or 0) > (state.last_success_at or 0)
+        ):
+            return state.last_error_code
+        return None
+
+    def route_available(self, name: str, model: Optional[str]) -> bool:
+        """True when Sai last saw this route succeed (success at/after any failure)."""
+        if not model:
+            return False
+        state = self.health.get(name, model)
+        if state is None or state.last_success_at is None:
+            return False
+        return (state.last_success_at or 0) >= (state.last_failure_at or 0)
+
+    def provider_chain_depleted(self, name: str, models: list[Any]) -> bool:
+        """True when every *observed* model of this chain last failed.
+
+        Never-tried models do not keep a half-dead house preferred while another
+        configured house still has an open route (library / essence selection).
+        """
+        observed = 0
+        for model in models:
+            if not model:
+                continue
+            state = self.health.get(name, str(model))
+            if state is None:
+                continue
+            if state.last_success_at is None and state.last_failure_at is None:
+                continue
+            observed += 1
+            if (state.last_success_at or 0) >= (state.last_failure_at or 0):
+                return False
+        return observed > 0
+
     def active_answer_route(
         self, *, chain: bool = False, task_type: Optional[str] = None,
     ) -> Optional[dict[str, Any]]:
@@ -1055,18 +1141,16 @@ class ModelRouter:
 
         LIB-GRANT-CHAIN-001 (ADR-087): with chain=True a provider is usable when any model
         of its GENERAL chain is. The result names that model and the whole chain.
+
+        When chain=True, prefer a provider that still has an AVAILABLE model (last call
+        succeeded). If every observed model of a house last failed, skip that house while
+        another configured house still has an open model — never-tried siblings of
+        exhausted free-tier codes no longer trap library / essence on a dead chain.
         """
         from urllib.parse import urlsplit
 
-        lasting = {ProviderErrorCode.BILLING_REQUIRED.value, ProviderErrorCode.AUTH_FAILED.value,
-                   ProviderErrorCode.QUOTA_EXHAUSTED.value, ProviderErrorCode.INVALID_MODEL.value}
-
         def usable(name: str, model: Optional[str]) -> bool:
-            if self.health.cooling(name, model):
-                return False
-            state = self.health.get(name, model) if model else None
-            return not (state is not None and state.last_error_code in lasting
-                        and (state.last_failure_at or 0) > (state.last_success_at or 0))
+            return self.route_refusal(name, model) is None
 
         if task_type:
             rules = self.config.get("routing_rules", {}) or {}
@@ -1078,6 +1162,21 @@ class ModelRouter:
         else:
             order = CAPABILITY_ROUTES[Capability.GENERAL.value]
 
+        def make_entry(name: str, models: list[Any], found: list[Any], avail: list[Any]) -> dict[str, Any]:
+            p = self.providers[name]
+            base = getattr(p, "base_url", None) or {"anthropic": "https://api.anthropic.com"}.get(name, "")
+            host = urlsplit(str(base)).hostname
+            return {
+                "provider": name,
+                "model": (avail or found)[0],
+                "egress_host": host,
+                "external": host not in (None, "127.0.0.1", "localhost", "::1"),
+                **({"chain": list(models)} if chain else {}),
+            }
+
+        proven: Optional[dict[str, Any]] = None
+        healthy_fallback: Optional[dict[str, Any]] = None
+        depleted_fallback: Optional[dict[str, Any]] = None
         for name in order:
             p = self.providers.get(name)
             if name == "mock" or p is None:
@@ -1090,12 +1189,20 @@ class ModelRouter:
             found = [m for m in models if usable(name, m)]
             if not found:
                 continue
-            base = getattr(p, "base_url", None) or {"anthropic": "https://api.anthropic.com"}.get(name, "")
-            host = urlsplit(str(base)).hostname
-            return {"provider": name, "model": found[0], "egress_host": host,
-                    "external": host not in (None, "127.0.0.1", "localhost", "::1"),
-                    **({"chain": list(models)} if chain else {})}
-        return None
+            if not chain:
+                return make_entry(name, models, found, [])
+            avail = [m for m in found if self.route_available(name, m)]
+            entry = make_entry(name, models, found, avail)
+            if avail and proven is None:
+                proven = entry
+            if self.provider_chain_depleted(name, list(models)):
+                if depleted_fallback is None:
+                    depleted_fallback = entry
+            elif healthy_fallback is None:
+                healthy_fallback = entry
+        if not chain:
+            return None
+        return proven or healthy_fallback or depleted_fallback
 
     def generate_vision(self, request: ModelRequest, *, provider: str, model: str) -> ModelResponse:
         """One call to one declared vision route — no fallback here; the caller

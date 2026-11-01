@@ -10,6 +10,13 @@
 # the GENERAL chain. Privacy allow-lists stay per provider. Vision routes
 # (the `vision` block) do not use chains.
 
+
+# LIB-LIBRARY-TIMEOUT-001: essence / reorg / understand / activate-growth are long
+# JSON jobs. Chat and Settings「測試連線」keep each provider's timeout_seconds;
+# library walks use at least this many seconds so a free-tier model that passes a
+# ping is less likely to die at 60s mid-extract.
+library_call_timeout_seconds: 120
+
 providers:
   mock:
     type: mock
@@ -185,6 +192,7 @@ routing_rules:
     - mock
   # LIB-ROUTING-RULE-001: library uses (reorg, activate growth, understand, essence)
   # resolve here — qwen first for free quota; chat / knowledge_extraction unchanged.
+  # LIB-ROUTE-DEPLETED-001: a half-dead free-tier house yields to a later AVAILABLE one.
   library:
     - qwen
     - cerebras

@@ -42,7 +42,7 @@ class Fake:
     def configured(self) -> bool:
         return True
 
-    def generate_request(self, req: ModelRequest, model: Optional[str] = None) -> ModelResponse:
+    def generate_request(self, req: ModelRequest, model: Optional[str] = None, **_kwargs: Any) -> ModelResponse:
         m = model or self.model
         self.calls.append(m)
         if self.truncated_once:

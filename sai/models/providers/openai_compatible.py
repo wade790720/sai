@@ -167,10 +167,16 @@ class OpenAICompatibleProvider(ModelProvider):
 
         # Injectable transport so the payload contract is testable offline.
         client_factory = kwargs.get("http_client_factory") or httpx.Client
+        # LIB-LIBRARY-TIMEOUT-001: ModelRouter may pass a higher floor for library jobs.
+        call_timeout = kwargs.get("timeout")
+        try:
+            timeout = float(call_timeout) if call_timeout is not None else float(self.timeout)
+        except (TypeError, ValueError):
+            timeout = float(self.timeout)
 
         started = time.perf_counter()
         try:
-            with client_factory(timeout=self.timeout) as client:
+            with client_factory(timeout=timeout) as client:
                 r = client.post(
                     f"{self.base_url}/chat/completions",
                     headers={
