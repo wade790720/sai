@@ -1,47 +1,52 @@
 // Shared in-page UI: the sticky note (note + intent) and toasts. Classic script; safe to inject twice.
 (() => {
   if (window.__saiSticky) return;
+  const t = (key, ...subs) => chrome.i18n.getMessage(key, subs.map(String)) || key;
 
   const INTENTS = [
-    ['INSIGHT', 'Insight', '#e8c26a'],
-    ['DISAGREE', 'Disagree', '#e08b8b'],
-    ['QUESTION', 'Question', '#8fb2ff'],
-    ['APPLY', 'Apply', '#6fd3b8'],
+    ['INSIGHT', t('intent_INSIGHT'), 'var(--i-insight)'],
+    ['DISAGREE', t('intent_DISAGREE'), 'var(--i-disagree)'],
+    ['QUESTION', t('intent_QUESTION'), 'var(--i-question)'],
+    ['APPLY', t('intent_APPLY'), 'var(--i-apply)'],
   ];
 
   const CSS = `
-  :host { all: initial; }
+  /* Same values as the Sai Home tokens (--sn-*, --i-*, --sai-font) and the Sai highlight card. */
+  :host { all: initial; --ink: #e6eaec; --ink-2: rgba(230,234,236,.62); --ink-3: rgba(230,234,236,.38); --line: rgba(255,255,255,.07);
+    --hl: #e8c26a; --on-hl: #1d1606; --card: rgba(18,16,10,.97); --quote: #f3e6c4;
+    --i-insight: #e8c26a; --i-disagree: #e08b8b; --i-question: #8fb2ff; --i-apply: #6fd3b8;
+    --font: "Inter", ui-sans-serif, system-ui, "Microsoft JhengHei", "PingFang TC", sans-serif; }
   * { box-sizing: border-box; }
   .sticky { position: fixed; z-index: 2147483647; width: 360px; max-width: calc(100vw - 24px); padding: 12px 14px;
-    border-radius: 14px; background: rgba(18, 16, 10, 0.97); border: 1px solid rgba(232, 194, 106, 0.38);
-    box-shadow: 0 24px 70px -14px rgba(0,0,0,.85), 0 0 0 1px rgba(0,0,0,.4); color: #e6eaec;
-    font: 13px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; animation: in 240ms cubic-bezier(.22,1,.36,1) both; }
+    border-radius: 14px; background: var(--card); border: 1px solid color-mix(in srgb, var(--hl) 38%, transparent);
+    box-shadow: 0 24px 70px -14px rgba(0,0,0,.85), 0 0 0 1px rgba(0,0,0,.4); color: var(--ink);
+    font: 13px/1.45 var(--font); animation: in 240ms cubic-bezier(.22,1,.36,1) both; }
   @keyframes in { from { opacity: 0; transform: translateY(8px); } }
   @media (prefers-reduced-motion: reduce) { .sticky, .toast { animation: none; } }
-  .head { display: flex; align-items: center; gap: 8px; font-size: 12px; color: rgba(230,234,236,.62); }
-  .pen { width: 9px; height: 9px; border-radius: 2px; background: #e8c26a; transform: rotate(45deg); flex: none; }
-  blockquote { margin: 8px 0; font-size: 12.5px; font-style: italic; line-height: 1.45; color: #f3e6c4;
-    border-left: 2px solid #e8c26a; padding-left: 10px; max-height: 4.4em; overflow: hidden; }
+  .head { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--ink-2); }
+  .pen { width: 9px; height: 9px; border-radius: 2px; background: var(--hl); transform: rotate(45deg); flex: none; }
+  blockquote { margin: 8px 0; font-size: 12.5px; font-style: italic; line-height: 1.45; color: var(--quote);
+    border-left: 2px solid var(--hl); padding-left: 10px; max-height: 4.4em; overflow: hidden; }
   textarea { display: block; width: 100%; font: inherit; font-size: 13.5px; line-height: 1.5; min-height: 52px; resize: vertical;
-    padding: 8px 10px; border-radius: 8px; background: rgba(255,255,255,.04); border: 1px solid rgba(255,255,255,.08); color: #fff; outline: none; }
-  textarea:focus { border-color: rgba(232,194,106,.5); }
-  textarea::placeholder { color: rgba(230,234,236,.38); }
+    padding: 8px 10px; border-radius: 8px; background: rgba(255,255,255,.04); border: 1px solid var(--line); color: var(--ink); outline: none; }
+  textarea:focus { border-color: color-mix(in srgb, var(--hl) 50%, transparent); }
+  textarea::placeholder { color: var(--ink-3); }
   .intents { display: flex; gap: 4px; margin-top: 8px; }
   .intents button { flex: 1; display: flex; align-items: center; justify-content: center; gap: 6px; font: inherit; font-size: 11.5px;
-    color: rgba(230,234,236,.62); padding: 6px 4px; border-radius: 7px; border: 1px solid rgba(255,255,255,.07); background: none; cursor: pointer; }
+    color: var(--ink-2); padding: 6px 4px; border-radius: 7px; border: 1px solid var(--line); background: none; cursor: pointer; }
   .intents button i { width: 7px; height: 7px; border-radius: 50%; background: var(--m); }
-  .intents button:hover { color: #fff; }
-  .intents button[aria-pressed="true"] { color: #fff; border-color: color-mix(in srgb, var(--m) 60%, transparent); background: color-mix(in srgb, var(--m) 12%, transparent); }
+  .intents button:hover { color: var(--ink); }
+  .intents button[aria-pressed="true"] { color: var(--ink); border-color: color-mix(in srgb, var(--m) 60%, transparent); background: color-mix(in srgb, var(--m) 12%, transparent); }
   .row { display: flex; align-items: center; gap: 8px; margin-top: 10px; }
-  .err { flex: 1; font-size: 11.5px; color: #e08b8b; }
-  .act { font: inherit; font-size: 12.5px; padding: 6px 12px; border-radius: 8px; cursor: pointer; border: 1px solid rgba(255,255,255,.12); background: none; color: #e6eaec; }
-  .act.primary { background: #e8c26a; color: #1d1606; border-color: transparent; font-weight: 600; }
+  .err { flex: 1; font-size: 11.5px; color: var(--i-disagree); }
+  .act { font: inherit; font-size: 12.5px; padding: 6px 12px; border-radius: 8px; cursor: pointer; border: 1px solid rgba(255,255,255,.12); background: none; color: var(--ink); }
+  .act.primary { background: var(--hl); color: var(--on-hl); border-color: transparent; font-weight: 600; }
   .act:disabled { opacity: .55; cursor: default; }
-  button:focus-visible, textarea:focus-visible { outline: 2px solid #e8c26a; outline-offset: 2px; }
+  button:focus-visible, textarea:focus-visible { outline: 2px solid var(--hl); outline-offset: 2px; }
   .toasts { position: fixed; z-index: 2147483647; right: 16px; bottom: 16px; display: flex; flex-direction: column; gap: 8px; align-items: flex-end; }
-  .toast { max-width: 340px; padding: 10px 14px; border-radius: 10px; background: rgba(18,16,10,.97); color: #e6eaec;
-    border: 1px solid rgba(232,194,106,.38); font: 13px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; animation: in 200ms ease both; }
-  .toast.error { border-color: rgba(224,139,139,.6); }
+  .toast { max-width: 340px; padding: 10px 14px; border-radius: 10px; background: var(--card); color: var(--ink);
+    border: 1px solid color-mix(in srgb, var(--hl) 38%, transparent); font: 13px/1.4 var(--font); animation: in 200ms ease both; }
+  .toast.error { border-color: color-mix(in srgb, var(--i-disagree) 60%, transparent); }
   `;
 
   let host, root, toasts, current;
@@ -84,16 +89,16 @@
     let intent = 'INSIGHT';
     const card = el('div', 'sticky');
     card.setAttribute('role', 'dialog');
-    card.setAttribute('aria-label', 'Highlight with Sai');
+    card.setAttribute('aria-label', t('sticky_title'));
     const head = el('div', 'head');
-    head.append(el('span', 'pen'), el('span', null, 'Highlight with Sai'));
+    head.append(el('span', 'pen'), el('span', null, t('sticky_title')));
     const note = el('textarea');
-    note.placeholder = 'Why does this matter to you? (optional)';
+    note.placeholder = t('sticky_notePlaceholder');
     note.maxLength = 2000;
-    note.setAttribute('aria-label', 'Your note');
+    note.setAttribute('aria-label', t('sticky_noteLabel'));
     const chips = el('div', 'intents');
     chips.setAttribute('role', 'group');
-    chips.setAttribute('aria-label', 'Intent');
+    chips.setAttribute('aria-label', t('sticky_intentLabel'));
     for (const [value, label, color] of INTENTS) {
       const b = el('button');
       b.type = 'button';
@@ -108,8 +113,8 @@
     }
     const err = el('span', 'err');
     err.setAttribute('role', 'alert');
-    const cancel = el('button', 'act', 'Cancel');
-    const save = el('button', 'act primary', 'Save');
+    const cancel = el('button', 'act', t('sticky_cancel'));
+    const save = el('button', 'act primary', t('sticky_save'));
     cancel.type = save.type = 'button';
     cancel.addEventListener('click', close);
     save.addEventListener('click', async () => {
@@ -119,16 +124,16 @@
       try {
         res = await chrome.runtime.sendMessage({ type: 'sai:highlight', quote, note: note.value.trim(), intent, anchor });
       } catch {
-        res = { ok: false, message: 'The extension was updated. Reload this page and try again.' };
+        res = { ok: false, message: t('ext_updated') };
       }
       save.disabled = false;
       if (res?.ok) {
         close();
-        toast('Saved to Sai.');
+        toast(t('sticky_saved'));
         onSaved?.(intent);
       } else {
         // Keep the card open so the note is not lost.
-        err.textContent = res?.message || 'Sai could not save this.';
+        err.textContent = res?.message || t('sticky_failed');
         if (['unpaired', 'repair', 'unverified'].includes(res?.code)) toast(res.message, 'error');
       }
     });

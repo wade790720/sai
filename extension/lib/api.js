@@ -1,12 +1,8 @@
 // Calls to the local Sai runtime (pure: fetch is injectable, no chrome.*). Never logs the token.
+import { t } from './i18n.js';
 export const INTENTS = ['INSIGHT', 'DISAGREE', 'QUESTION', 'APPLY'];
 
-const MESSAGES = {
-  repair: 'Sai no longer accepts this connection. Connect again: Sai Settings, then the extension popup.',
-  offline: "Sai isn't running. Start Sai on this computer and try again.",
-  timeout: 'Sai did not answer in time. Try again.',
-  unverified: 'The Sai at this address does not know this connection. Connect again: Sai Settings, then the extension popup.',
-};
+const message = (code) => t(`api_${code}`); // repair | offline | timeout | unverified
 
 export async function callRuntime({ runtime, path, method = 'GET', token, body, timeoutMs = 8000, fetchImpl = globalThis.fetch }) {
   const headers = {};
@@ -22,7 +18,7 @@ export async function callRuntime({ runtime, path, method = 'GET', token, body, 
     });
   } catch (e) {
     const code = e?.name === 'AbortError' ? 'timeout' : 'offline';
-    return { ok: false, code, message: MESSAGES[code] };
+    return { ok: false, code, message: message(code) };
   } finally {
     clearTimeout(timer);
   }
@@ -33,22 +29,22 @@ export async function callRuntime({ runtime, path, method = 'GET', token, body, 
   // a Host or origin refusal) must not delete a good token.
   const errCode = typeof data?.error === 'string' ? data.error : '';
   if ((res.status === 401 || res.status === 403) && ['capture_unauthorized', 'forbidden_origin', 'origin_mismatch', 'invalid_code'].includes(errCode)) {
-    return { ok: false, code: 'repair', status: res.status, message: MESSAGES.repair };
+    return { ok: false, code: 'repair', status: res.status, message: message('repair') };
   }
   const detail = data?.error?.message || data?.error || data?.detail?.message || data?.detail?.code || data?.detail;
-  return { ok: false, code: 'refused', status: res.status, message: `Sai refused this (${typeof detail === 'string' ? detail : 'HTTP ' + res.status}).` };
+  return { ok: false, code: 'refused', status: res.status, message: t('api_refused', typeof detail === 'string' ? detail : 'HTTP ' + res.status) };
 }
 
 // null when a highlight payload is acceptable, else a sentence for the person.
 export function highlightProblem({ quote, note, intent, anchor } = {}) {
-  if (typeof quote !== 'string' || !quote.trim() || quote.length > 500) return 'The quote must be 1 to 500 characters.';
-  if (note != null && (typeof note !== 'string' || note.length > 2000)) return 'The note must be 2000 characters or fewer.';
-  if (!INTENTS.includes(intent)) return 'Choose an intent.';
+  if (typeof quote !== 'string' || !quote.trim() || quote.length > 500) return t('hl_quote');
+  if (note != null && (typeof note !== 'string' || note.length > 2000)) return t('hl_note');
+  if (!INTENTS.includes(intent)) return t('hl_intent');
   if (anchor?.kind === 'video') {
-    if (!/^youtube:[A-Za-z0-9_-]{11}$/.test(anchor.source_ref || '') || !(anchor.t_start >= 0)) return 'The video position is missing.';
+    if (!/^youtube:[A-Za-z0-9_-]{11}$/.test(anchor.source_ref || '') || !(anchor.t_start >= 0)) return t('hl_videoPos');
   } else if (anchor?.kind === 'web') {
-    if (!/^https?:\/\//.test(anchor.url || '') || !anchor.exact) return 'The page address is missing.';
-  } else return 'The highlight has no place to return to.';
+    if (!/^https?:\/\//.test(anchor.url || '') || !anchor.exact) return t('hl_pageAddr');
+  } else return t('hl_noPlace');
   return null;
 }
 
@@ -69,7 +65,7 @@ export async function verifyRuntime({ runtime, token, fetchImpl, timeoutMs, rand
   const res = await callRuntime({ runtime, path: `/v1/capture/hello?challenge=${challenge}`, fetchImpl, timeoutMs });
   if (res.code === 'offline' || res.code === 'timeout') return res;
   if (res.ok && typeof res.data?.proof === 'string' && res.data.proof === await helloProof(token, challenge)) return { ok: true };
-  return { ok: false, code: 'unverified', message: MESSAGES.unverified };
+  return { ok: false, code: 'unverified', message: message('unverified') };
 }
 
 // A token-bearing call, sent only after this runtime proved it holds the pairing. `verified` caches the

@@ -1,0 +1,296 @@
+{
+  "extName": {
+    "message": "Sai 畫重點"
+  },
+  "extDescription": {
+    "message": "在 YouTube 逐字稿和網頁上畫重點，存進你的 Sai。只和這台電腦上的 Sai，或你設定的 Sai 位址溝通。"
+  },
+  "htmlLang": {
+    "message": "zh-Hant-TW"
+  },
+  "popup_intro": {
+    "message": "把這個瀏覽器連到這台電腦上的 Sai。"
+  },
+  "popup_step1": {
+    "message": "在 Sai 打開「設定」→「瀏覽器擴充功能」，按「連線」。"
+  },
+  "popup_step2": {
+    "message": "Sai 會顯示 6 位數的配對碼。在下面輸入，再按「連線」。"
+  },
+  "popup_codeLabel": {
+    "message": "配對碼"
+  },
+  "popup_connect": {
+    "message": "連線"
+  },
+  "popup_capture": {
+    "message": "替選取的文字畫重點"
+  },
+  "popup_hint": {
+    "message": "也可以在選取的文字上按右鍵，選「用 Sai 畫重點」。在 YouTube 上，用影片旁的逐字稿。"
+  },
+  "popup_disconnect": {
+    "message": "中斷連線"
+  },
+  "popup_footerAt": {
+    "message": "Sai 位址"
+  },
+  "popup_change": {
+    "message": "變更"
+  },
+  "state_notConnected": {
+    "message": "未連線"
+  },
+  "state_checking": {
+    "message": "檢查中…"
+  },
+  "state_connected": {
+    "message": "已連線"
+  },
+  "state_notVerified": {
+    "message": "未驗證"
+  },
+  "state_offline": {
+    "message": "離線"
+  },
+  "popup_connectedTo": {
+    "message": "已連線到 $1。"
+  },
+  "popup_connectedSai": {
+    "message": "已連線到 Sai。"
+  },
+  "popup_needSixDigits": {
+    "message": "請輸入 Sai「瀏覽器擴充功能」顯示的 6 位數配對碼。"
+  },
+  "popup_connecting": {
+    "message": "連線中…"
+  },
+  "popup_codeWrong": {
+    "message": "配對碼錯誤或已失效。請在 Sai 按「取得新配對碼」，再輸入一次。"
+  },
+  "popup_noConnection": {
+    "message": "Sai 沒有回傳連線。"
+  },
+  "popup_disconnected": {
+    "message": "已中斷連線。要在 Sai 也移除這個連線，請到 Sai「設定」→「瀏覽器擴充功能」按「中斷連線」。"
+  },
+  "options_title": {
+    "message": "Sai 畫重點選項"
+  },
+  "options_addrLabel": {
+    "message": "Sai 位址"
+  },
+  "options_addrHint": {
+    "message": "這台電腦上的 Sai 用 http://127.0.0.1:<連接埠> 或 http://localhost:<連接埠>；架在別處的 Sai 用 https:// 位址。變更位址會中斷連線，需要重新配對。"
+  },
+  "options_save": {
+    "message": "儲存"
+  },
+  "options_useDefault": {
+    "message": "使用預設值"
+  },
+  "options_noChange": {
+    "message": "沒有變更。"
+  },
+  "options_denied": {
+    "message": "Chrome 沒有允許這個位址。沒有任何變更。"
+  },
+  "options_saved": {
+    "message": "已儲存。Sai 的位址現在是 $1。請從擴充功能重新連線。"
+  },
+  "addr_bad": {
+    "message": "請輸入像 http://127.0.0.1:8787 這樣的位址。"
+  },
+  "addr_noPath": {
+    "message": "只輸入位址和連接埠，不要加路徑。"
+  },
+  "addr_scheme": {
+    "message": "這台電腦上的 Sai 用 http:// 開頭；架在別處的 Sai 用 https:// 開頭。"
+  },
+  "addr_loopbackOnly": {
+    "message": "http:// 只能用在 127.0.0.1 或 localhost；其他位址請改用 https:// 開頭的位址。"
+  },
+  "addr_port": {
+    "message": "請加上連接埠，例如 :8787。"
+  },
+  "sel_empty": {
+    "message": "請先選取一段文字。"
+  },
+  "sel_tooLong": {
+    "message": "這段文字有 $1 個字元。Sai 的重點最多 $2 個字元。請選短一點的段落。"
+  },
+  "cap_badVideoId": {
+    "message": "這個頁面沒有有效的影片 ID。"
+  },
+  "cap_noLines": {
+    "message": "沒有可以送出的逐字稿。"
+  },
+  "cap_tooManyLines": {
+    "message": "這份逐字稿有 $1 行。Sai 最多接受 $2 行。"
+  },
+  "cap_tooBig": {
+    "message": "這份逐字稿超過 400 KB，Sai 無法儲存。"
+  },
+  "api_repair": {
+    "message": "Sai 不再接受這個連線。請重新連線：先到 Sai「設定」→「瀏覽器擴充功能」按「連線」，再到擴充功能輸入配對碼。"
+  },
+  "api_offline": {
+    "message": "Sai 沒有在執行。請在這台電腦啟動 Sai，再試一次。"
+  },
+  "api_timeout": {
+    "message": "Sai 沒有及時回應。請再試一次。"
+  },
+  "api_unverified": {
+    "message": "這個位址上的 Sai 不認得這個連線。請重新連線：先到 Sai「設定」→「瀏覽器擴充功能」按「連線」，再到擴充功能輸入配對碼。"
+  },
+  "api_refused": {
+    "message": "Sai 拒絕了這個要求（$1）。"
+  },
+  "hl_quote": {
+    "message": "重點文字必須是 1 到 500 個字元。"
+  },
+  "hl_note": {
+    "message": "筆記最多 2000 個字元。"
+  },
+  "hl_intent": {
+    "message": "請選一個「為什麼重要」。"
+  },
+  "hl_videoPos": {
+    "message": "缺少影片位置。"
+  },
+  "hl_pageAddr": {
+    "message": "缺少頁面位址。"
+  },
+  "hl_noPlace": {
+    "message": "這個重點沒有可以回去的位置。"
+  },
+  "bg_notPaired": {
+    "message": "請先連線 Sai。打開 Sai 擴充功能，輸入 Sai「設定」→「瀏覽器擴充功能」顯示的配對碼。"
+  },
+  "bg_menu": {
+    "message": "用 Sai 畫重點"
+  },
+  "bg_error": {
+    "message": "擴充功能出了問題。"
+  },
+  "bg_noPage": {
+    "message": "沒有開啟的頁面。"
+  },
+  "bg_unknown": {
+    "message": "無法處理這個要求。"
+  },
+  "bg_selectThenRetry": {
+    "message": "先選取要畫重點的文字，再試一次。"
+  },
+  "bg_selectFirst": {
+    "message": "請先在頁面上選取文字。"
+  },
+  "bg_httpOnly": {
+    "message": "Sai 只能在 http 和 https 頁面畫重點。"
+  },
+  "bg_blocked": {
+    "message": "Chrome 不允許擴充功能在這個頁面畫重點。"
+  },
+  "sticky_title": {
+    "message": "用 Sai 畫重點"
+  },
+  "sticky_notePlaceholder": {
+    "message": "用你自己的話寫下想法…（可不填）"
+  },
+  "sticky_noteLabel": {
+    "message": "你的筆記"
+  },
+  "sticky_intentLabel": {
+    "message": "為什麼重要"
+  },
+  "intent_INSIGHT": {
+    "message": "洞見"
+  },
+  "intent_DISAGREE": {
+    "message": "不同意"
+  },
+  "intent_QUESTION": {
+    "message": "疑問"
+  },
+  "intent_APPLY": {
+    "message": "應用"
+  },
+  "sticky_cancel": {
+    "message": "取消"
+  },
+  "sticky_save": {
+    "message": "存到知識庫"
+  },
+  "sticky_saved": {
+    "message": "已存到 Sai。"
+  },
+  "sticky_failed": {
+    "message": "Sai 無法儲存這個重點。"
+  },
+  "ext_updated": {
+    "message": "擴充功能已更新。請重新整理這個頁面，再試一次。"
+  },
+  "yt_label": {
+    "message": "Sai 逐字稿"
+  },
+  "yt_head": {
+    "message": "Sai · 逐字稿"
+  },
+  "yt_local": {
+    "message": "本機"
+  },
+  "yt_collapseTitle": {
+    "message": "收合"
+  },
+  "yt_collapse": {
+    "message": "收合 Sai 逐字稿"
+  },
+  "yt_expand": {
+    "message": "展開 Sai 逐字稿"
+  },
+  "yt_highlight": {
+    "message": "畫重點"
+  },
+  "yt_selectHint": {
+    "message": "選取逐字稿的文字，就能在 Sai 畫重點。"
+  },
+  "yt_send": {
+    "message": "把逐字稿送到 Sai"
+  },
+  "yt_storedLocal": {
+    "message": "存在這台電腦的 Sai，不會分享出去。"
+  },
+  "yt_tryAgain": {
+    "message": "再試一次"
+  },
+  "yt_loading": {
+    "message": "正在載入字幕…"
+  },
+  "yt_cantRead": {
+    "message": "Sai 讀不懂這個影片頁面。YouTube 可能改了版面。"
+  },
+  "yt_noCaptions": {
+    "message": "這部影片沒有字幕，所以沒有逐字稿。"
+  },
+  "yt_notYoutube": {
+    "message": "字幕位址不在 youtube.com，所以 Sai 沒有打開它。"
+  },
+  "yt_noText": {
+    "message": "YouTube 沒有把這部影片的字幕文字給擴充功能。"
+  },
+  "yt_loadFailed": {
+    "message": "Sai 無法載入這部影片的字幕。"
+  },
+  "yt_playFrom": {
+    "message": "從 $1 開始播放"
+  },
+  "yt_sending": {
+    "message": "傳送中…"
+  },
+  "yt_sent": {
+    "message": "已送出，存在這台電腦的 Sai。"
+  },
+  "yt_storeFailed": {
+    "message": "Sai 無法儲存這份逐字稿。"
+  }
+}

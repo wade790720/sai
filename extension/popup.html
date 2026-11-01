@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="zh-Hant-TW">
 <head>
   <meta charset="utf-8">
   <title>Sai</title>
@@ -9,28 +9,28 @@
   <header><span class="orb"></span><b>Sai</b><span id="state" class="pill">…</span></header>
 
   <section id="unpaired" hidden>
-    <p>Connect this browser to Sai on this computer.</p>
+    <p data-i18n="popup_intro"></p>
     <ol>
-      <li>In Sai, open <b>Settings</b> and choose <b>Connect browser extension</b>.</li>
-      <li>Type the 6-digit code here.</li>
+      <li data-i18n="popup_step1"></li>
+      <li data-i18n="popup_step2"></li>
     </ol>
     <form id="pair">
-      <label for="code">Code</label>
+      <label for="code" data-i18n="popup_codeLabel"></label>
       <input id="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required placeholder="000000">
-      <button class="primary" type="submit">Connect</button>
+      <button class="primary" type="submit" data-i18n="popup_connect"></button>
     </form>
   </section>
 
   <section id="paired" hidden>
     <p id="workspace"></p>
-    <button id="capture" class="primary" type="button">Highlight the selected text</button>
-    <p class="hint">Or right-click a selection and choose <b>Highlight with Sai</b>. On YouTube, use the transcript beside the video.</p>
-    <button id="disconnect" type="button">Disconnect</button>
+    <button id="capture" class="primary" type="button" data-i18n="popup_capture"></button>
+    <p class="hint" data-i18n="popup_hint"></p>
+    <button id="disconnect" type="button" data-i18n="popup_disconnect"></button>
   </section>
 
   <p id="msg" role="status"></p>
 
-  <footer>Sai at <code id="runtime"></code> · <a href="#" id="options">Change</a></footer>
+  <footer><span data-i18n="popup_footerAt"></span> <code id="runtime"></code> · <a href="#" id="options" data-i18n="popup_change"></a></footer>
   <script type="module" src="popup.js"></script>
 </body>
 </html>

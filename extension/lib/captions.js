@@ -1,4 +1,5 @@
 // YouTube caption helpers (pure, no chrome.*, no DOM).
+import { t } from './i18n.js';
 export const MAX_LINES = 4000;
 export const MAX_BYTES = 400 * 1024;
 export const MAX_LINE_CHARS = 500;
@@ -84,9 +85,9 @@ export function fmtTime(s) {
 
 // null when the transcript fits Sai's bounds, else a sentence for the person.
 export function transcriptProblem(payload) {
-  if (!/^[A-Za-z0-9_-]{11}$/.test(payload?.video_id || '')) return 'This page has no valid video id.';
-  if (!Array.isArray(payload.lines) || !payload.lines.length) return 'There is no transcript to send.';
-  if (payload.lines.length > MAX_LINES) return `This transcript has ${payload.lines.length} lines. Sai accepts up to ${MAX_LINES}.`;
-  if (new TextEncoder().encode(JSON.stringify(payload)).length > MAX_BYTES) return 'This transcript is larger than 400 KB, so Sai cannot store it.';
+  if (!/^[A-Za-z0-9_-]{11}$/.test(payload?.video_id || '')) return t('cap_badVideoId');
+  if (!Array.isArray(payload.lines) || !payload.lines.length) return t('cap_noLines');
+  if (payload.lines.length > MAX_LINES) return t('cap_tooManyLines', payload.lines.length, MAX_LINES);
+  if (new TextEncoder().encode(JSON.stringify(payload)).length > MAX_BYTES) return t('cap_tooBig');
   return null;
 }

@@ -2,47 +2,54 @@
 (async () => {
   if (window.__saiYt) return;
   window.__saiYt = true;
+  const t = (key, ...subs) => chrome.i18n.getMessage(key, subs.map(String)) || key;
   const { videoIdFromUrl, extractPlayerResponse, pickCaptionTrack, json3Url, parseJson3, currentLineIndex, fmtTime, MAX_META_CHARS } =
     await import(chrome.runtime.getURL('lib/captions.js'));
   const { collapse, MAX_QUOTE } = await import(chrome.runtime.getURL('lib/selector.js'));
 
-  const INTENT_COLOR = { INSIGHT: '#e8c26a', DISAGREE: '#e08b8b', QUESTION: '#8fb2ff', APPLY: '#6fd3b8' };
+  const INTENT_COLOR = { INSIGHT: 'var(--i-insight)', DISAGREE: 'var(--i-disagree)', QUESTION: 'var(--i-question)', APPLY: 'var(--i-apply)' };
   const CSS = `
-  :host { all: initial; display: block; margin: 0 0 12px; }
+  /* Same values as the Sai Home tokens (--sn-*, --i-*, --sai-font, --sai-mono); --cog is --sai-sem-cognition. */
+  :host { all: initial; display: block; margin: 0 0 12px;
+    --ink: #e6eaec; --ink-2: rgba(230,234,236,.62); --ink-3: rgba(230,234,236,.38); --line: rgba(255,255,255,.07);
+    --hl: #e8c26a; --on-hl: #1d1606; --cog: #9b8cff;
+    --i-insight: #e8c26a; --i-disagree: #e08b8b; --i-question: #8fb2ff; --i-apply: #6fd3b8;
+    --font: "Inter", ui-sans-serif, system-ui, "Microsoft JhengHei", "PingFang TC", sans-serif;
+    --mono: "JetBrains Mono", ui-monospace, monospace; }
   * { box-sizing: border-box; }
   .sheet { display: flex; flex-direction: column; height: min(560px, calc(100vh - 140px)); border-radius: 12px; overflow: hidden; position: relative;
-    border: 1px solid rgba(169,155,255,.22); background: linear-gradient(180deg, rgba(20,18,34,.97), rgba(10,11,16,.99));
-    color: #e6eaec; font: 14px/1.5 Roboto, system-ui, -apple-system, "Segoe UI", sans-serif; }
+    border: 1px solid color-mix(in srgb, var(--cog) 22%, transparent); background: linear-gradient(180deg, rgba(20,18,34,.97), rgba(10,11,16,.99));
+    color: var(--ink); font: 14px/1.5 var(--font); }
   .sheet.min { height: auto; }
   .sheet.min .lines, .sheet.min .foot { display: none; }
   .head { display: flex; align-items: center; gap: 8px; padding: 12px 16px; font-size: 13px; font-weight: 500; border-bottom: 1px solid rgba(255,255,255,.07); }
-  .orb { width: 9px; height: 9px; border-radius: 2px; background: #e8c26a; transform: rotate(45deg); box-shadow: 0 0 8px rgba(232,194,106,.7); }
-  .head em { margin-left: auto; font: normal 500 9.5px ui-monospace, "JetBrains Mono", monospace; color: #e8c26a; letter-spacing: .08em; text-transform: uppercase; }
-  .icon { background: none; border: 0; color: rgba(230,234,236,.62); cursor: pointer; font-size: 15px; line-height: 1; padding: 2px 4px; border-radius: 6px; }
-  .icon:hover { color: #fff; }
+  .orb { width: 9px; height: 9px; border-radius: 2px; background: var(--hl); transform: rotate(45deg); box-shadow: 0 0 8px color-mix(in srgb, var(--hl) 70%, transparent); }
+  .head em { margin-left: auto; font: normal 500 9.5px ui-monospace, "JetBrains Mono", monospace; color: var(--hl); letter-spacing: .08em; text-transform: uppercase; }
+  .icon { background: none; border: 0; color: var(--ink-2); cursor: pointer; font-size: 15px; line-height: 1; padding: 2px 4px; border-radius: 6px; }
+  .icon:hover { color: var(--ink); }
   .lines { position: relative; flex: 1; overflow: auto; padding: 8px 8px 20px; scrollbar-width: thin; scrollbar-color: rgba(255,255,255,.1) transparent; }
-  .msg { padding: 16px; color: rgba(230,234,236,.62); font-size: 13px; }
+  .msg { padding: 16px; color: var(--ink-2); font-size: 13px; }
   .msg button { margin-top: 8px; }
   .line { display: grid; grid-template-columns: 52px 1fr 12px; gap: 8px; padding: 8px; border-radius: 8px; transition: background 250ms ease; }
-  .line.active { background: rgba(169,155,255,.1); }
-  .ts { all: unset; cursor: pointer; font: 11px ui-monospace, "JetBrains Mono", monospace; color: rgba(230,234,236,.38); padding-top: 3px; }
-  .ts:hover, .ts:focus-visible { color: #fff; }
+  .line.active { background: color-mix(in srgb, var(--cog) 10%, transparent); }
+  .ts { all: unset; cursor: pointer; font: 11px var(--mono); color: var(--ink-3); padding-top: 3px; }
+  .ts:hover, .ts:focus-visible { color: var(--ink); }
   .tx { font-size: 14px; line-height: 1.6; color: rgba(230,234,236,.78); user-select: text; }
-  .line.active .tx { color: #fff; }
+  .line.active .tx { color: var(--ink); }
   .pins { display: flex; flex-direction: column; gap: 4px; margin-top: 8px; }
   .pin { width: 10px; height: 10px; border-radius: 3px 50% 50% 50%; transform: rotate(45deg); background: var(--m); box-shadow: 0 0 8px var(--m); }
-  .line.marked .tx { background: linear-gradient(transparent 62%, rgba(232,194,106,.22) 62%); }
-  .foot { padding: 10px 16px 12px; border-top: 1px solid rgba(255,255,255,.07); font-size: 11.5px; color: rgba(230,234,236,.45); }
+  .line.marked .tx { background: linear-gradient(transparent 62%, color-mix(in srgb, var(--hl) 22%, transparent) 62%); }
+  .foot { padding: 10px 16px 12px; border-top: 1px solid var(--line); font-size: 11.5px; color: rgba(230,234,236,.45); }
   .foot p { margin: 0 0 8px; }
   .send-row { display: flex; align-items: center; gap: 10px; }
-  .btn { font: inherit; font-size: 12.5px; padding: 6px 12px; border-radius: 8px; cursor: pointer; border: 1px solid rgba(232,194,106,.45); background: none; color: #e6eaec; }
-  .btn:hover { border-color: #e8c26a; }
+  .btn { font: inherit; font-size: 12.5px; padding: 6px 12px; border-radius: 8px; cursor: pointer; border: 1px solid color-mix(in srgb, var(--hl) 45%, transparent); background: none; color: var(--ink); }
+  .btn:hover { border-color: var(--hl); }
   .btn:disabled { opacity: .5; cursor: default; }
   .send-state { font-size: 11.5px; }
   .hl { position: absolute; z-index: 2; display: none; align-items: center; gap: 7px; font: inherit; font-size: 12px; font-weight: 600; padding: 6px 10px;
-    border-radius: 8px; border: 0; background: #e8c26a; color: #1d1606; cursor: pointer; box-shadow: 0 8px 24px -6px rgba(0,0,0,.7); }
-  .hl i { width: 8px; height: 8px; border-radius: 2px; background: #1d1606; transform: rotate(45deg); }
-  button:focus-visible { outline: 2px solid #e8c26a; outline-offset: 2px; }
+    border-radius: 8px; border: 0; background: var(--hl); color: var(--on-hl); cursor: pointer; box-shadow: 0 8px 24px -6px rgba(0,0,0,.7); }
+  .hl i { width: 8px; height: 8px; border-radius: 2px; background: var(--on-hl); transform: rotate(45deg); }
+  button:focus-visible { outline: 2px solid var(--hl); outline-offset: 2px; }
   @media (prefers-reduced-motion: reduce) { .line { transition: none; } }
   `;
 
@@ -79,29 +86,29 @@
     const style = el('style');
     style.textContent = CSS;
     const sheet = el('section', 'sheet');
-    sheet.setAttribute('aria-label', 'Sai transcript');
+    sheet.setAttribute('aria-label', t('yt_label'));
     const head = el('div', 'head');
     const min = el('button', 'icon', '–');
     min.type = 'button';
-    min.title = 'Collapse';
-    min.setAttribute('aria-label', 'Collapse the Sai transcript');
+    min.title = t('yt_collapseTitle');
+    min.setAttribute('aria-label', t('yt_collapse'));
     min.addEventListener('click', () => {
       const m = sheet.classList.toggle('min');
       min.textContent = m ? '+' : '–';
-      min.setAttribute('aria-label', m ? 'Expand the Sai transcript' : 'Collapse the Sai transcript');
+      min.setAttribute('aria-label', m ? t('yt_expand') : t('yt_collapse'));
     });
-    head.append(el('span', 'orb'), el('span', null, 'Sai · transcript'), el('em', null, 'local'), min);
+    head.append(el('span', 'orb'), el('span', null, t('yt_head')), el('em', null, t('yt_local')), min);
     const list = el('div', 'lines');
     const hlBtn = el('button', 'hl');
     hlBtn.type = 'button';
-    hlBtn.append(el('i'), document.createTextNode('Highlight'));
+    hlBtn.append(el('i'), document.createTextNode(t('yt_highlight')));
     const foot = el('div', 'foot');
-    foot.append(el('p', null, 'Select transcript text to highlight it in Sai.'));
+    foot.append(el('p', null, t('yt_selectHint')));
     const sendRow = el('div', 'send-row');
-    const send = el('button', 'btn', 'Send transcript to Sai');
+    const send = el('button', 'btn', t('yt_send'));
     send.type = 'button';
     send.disabled = true;
-    const sendState = el('span', 'send-state', 'Stored in your Sai on this computer. Not shared.');
+    const sendState = el('span', 'send-state', t('yt_storedLocal'));
     sendState.setAttribute('role', 'status');
     sendRow.append(send, sendState);
     foot.append(sendRow);
@@ -133,7 +140,7 @@
     s.list.replaceChildren();
     const m = el('div', 'msg', text);
     if (retry) {
-      const b = el('button', 'btn', 'Try again');
+      const b = el('button', 'btn', t('yt_tryAgain'));
       b.type = 'button';
       b.addEventListener('click', retry);
       m.append(el('br'), b);
@@ -144,26 +151,26 @@
   async function load(id, send) {
     const mine = s;
     const stale = () => s !== mine;
-    message('Loading captions…');
+    message(t('yt_loading'));
     try {
       // The watch HTML carries the player response, also after in-app navigation (the page's own copy can be stale).
       const html = await (await fetch(`/watch?v=${encodeURIComponent(id)}`, { credentials: 'same-origin' })).text();
       if (stale()) return;
       const pr = extractPlayerResponse(html);
-      if (!pr) return message('Sai could not read this video page. YouTube may have changed its layout.', () => load(id, send));
+      if (!pr) return message(t('yt_cantRead'), () => load(id, send));
       s.meta = { title: String(pr.videoDetails?.title || '').slice(0, MAX_META_CHARS), channel: String(pr.videoDetails?.author || '').slice(0, MAX_META_CHARS) };
       const track = pickCaptionTrack(pr.captions?.playerCaptionsTracklistRenderer?.captionTracks, navigator.language);
-      if (!track) return message('This video has no captions, so there is no transcript to show.');
+      if (!track) return message(t('yt_noCaptions'));
       const url = json3Url(track.baseUrl);
-      if (!url) return message('The caption address is not on youtube.com, so Sai did not open it.');
+      if (!url) return message(t('yt_notYoutube'));
       const body = await (await fetch(url, { credentials: 'same-origin' })).text();
       if (stale()) return;
       const lines = body ? parseJson3(JSON.parse(body)) : [];
-      if (!lines.length) return message('YouTube did not send the caption text to the extension for this video.', () => load(id, send));
+      if (!lines.length) return message(t('yt_noText'), () => load(id, send));
       render(lines);
       send.disabled = false;
     } catch {
-      if (!stale()) message('Sai could not load the captions for this video.', () => load(id, send));
+      if (!stale()) message(t('yt_loadFailed'), () => load(id, send));
     }
   }
 
@@ -176,7 +183,7 @@
       const ts = el('button', 'ts', fmtTime(l.t));
       ts.type = 'button';
       ts.dataset.t = String(l.t);
-      ts.setAttribute('aria-label', `Play from ${fmtTime(l.t)}`);
+      ts.setAttribute('aria-label', t('yt_playFrom', fmtTime(l.t)));
       row.append(ts, el('span', 'tx', l.text), el('span', 'pins'));
       return row;
     });
@@ -229,7 +236,7 @@
     s.hlBtn.style.display = 'none';
     if (!p) return;
     if (p.text.length > MAX_QUOTE) {
-      window.__saiSticky.toast(`That passage has ${p.text.length} characters. Sai keeps quotes up to ${MAX_QUOTE}. Select a shorter passage.`, 'error');
+      window.__saiSticky.toast(t('sel_tooLong', p.text.length, MAX_QUOTE), 'error');
       return;
     }
     const anchor = { kind: 'video', source_ref: `youtube:${s.id}`, t_start: s.lines[p.first].t };
@@ -240,7 +247,7 @@
       onSaved: (intent) => {
         const pin = el('span', 'pin');
         pin.style.setProperty('--m', INTENT_COLOR[intent]);
-        pin.title = intent.toLowerCase();
+        pin.title = t(`intent_${intent}`);
         rows[p.first].classList.add('marked');
         rows[p.first].querySelector('.pins').append(pin);
       },
@@ -249,14 +256,14 @@
 
   async function sendTranscript(btn, state) {
     btn.disabled = true;
-    state.textContent = 'Sending…';
+    state.textContent = t('yt_sending');
     let res;
     try {
       res = await chrome.runtime.sendMessage({ type: 'sai:transcript', payload: { video_id: s.id, ...s.meta, lines: s.lines } });
     } catch {
-      res = { ok: false, message: 'The extension was updated. Reload this page and try again.' };
+      res = { ok: false, message: t('ext_updated') };
     }
-    state.textContent = res?.ok ? 'Sent. Stored in your Sai on this computer.' : res?.message || 'Sai could not store the transcript.';
+    state.textContent = res?.ok ? t('yt_sent') : res?.message || t('yt_storeFailed');
     btn.disabled = false;
     if (!res?.ok) window.__saiSticky.toast(state.textContent, 'error');
   }

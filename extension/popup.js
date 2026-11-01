@@ -1,5 +1,8 @@
 import { callRuntime, callVerified } from './lib/api.js';
 import { DEFAULT_RUNTIME } from './lib/address.js';
+import { t, localize } from './lib/i18n.js';
+
+localize();
 
 const $ = (id) => document.getElementById(id);
 const say = (text) => { $('msg').textContent = text || ''; };
@@ -19,25 +22,25 @@ function show(paired, label) {
 async function refresh() {
   const { runtime, token } = await settings();
   $('runtime').textContent = runtime;
-  if (!token) { show(false, 'Not connected'); $('code').focus(); return; }
-  show(true, 'Checking…');
+  if (!token) { show(false, t('state_notConnected')); $('code').focus(); return; }
+  show(true, t('state_checking'));
   const res = await callVerified({ verified, runtime, path: '/v1/capture/status', token, timeoutMs: 4000 });
   if (res.ok) {
     const d = res.data || {};
     const ws = d.workspace_label || d.workspace?.label || d.label;
-    show(true, 'Connected');
-    $('workspace').textContent = ws ? `Connected to ${ws}.` : 'Connected to Sai.';
+    show(true, t('state_connected'));
+    $('workspace').textContent = ws ? t('popup_connectedTo', ws) : t('popup_connectedSai');
   } else if (res.code === 'repair') {
     await chrome.storage.local.remove('token');
-    show(false, 'Not connected');
+    show(false, t('state_notConnected'));
     say(res.message);
   } else if (res.code === 'unverified') {
     // Keep the token: this may be another program on the port, not the Sai we paired with.
-    show(true, 'Not verified');
+    show(true, t('state_notVerified'));
     $('workspace').textContent = '';
     say(res.message);
   } else {
-    show(true, 'Offline');
+    show(true, t('state_offline'));
     $('workspace').textContent = '';
     say(res.message);
   }
@@ -46,8 +49,8 @@ async function refresh() {
 $('pair').addEventListener('submit', async (e) => {
   e.preventDefault();
   const code = $('code').value.trim();
-  if (!/^\d{6}$/.test(code)) return say('Type the 6 digits shown in Sai Settings.');
-  say('Connecting…');
+  if (!/^\d{6}$/.test(code)) return say(t('popup_needSixDigits'));
+  say(t('popup_connecting'));
   const { runtime } = await settings();
   const res = await callRuntime({
     runtime, path: '/v1/capture/pair/complete', method: 'POST',
@@ -60,12 +63,12 @@ $('pair').addEventListener('submit', async (e) => {
     return refresh();
   }
   // On this route 401 means a wrong or expired code, not a lost connection.
-  say(res.code === 'repair' ? 'That code is wrong or expired. Ask Sai Settings for a new one.' : res.message || 'Sai did not return a connection.');
+  say(res.code === 'repair' ? t('popup_codeWrong') : res.message || t('popup_noConnection'));
 });
 
 $('disconnect').addEventListener('click', async () => {
   await chrome.storage.local.remove('token');
-  say('Disconnected. To remove the connection in Sai too, use Sai Settings.');
+  say(t('popup_disconnected'));
   refresh();
 });
 

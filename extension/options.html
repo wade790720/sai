@@ -1,21 +1,21 @@
 <!doctype html>
-<html lang="en">
+<html lang="zh-Hant-TW">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Sai Capture options</title>
+  <title>Sai</title>
   <link rel="stylesheet" href="ui.css">
 </head>
 <body class="options">
   <main>
-    <header><span class="orb"></span><b>Sai Capture</b></header>
+    <header><span class="orb"></span><b data-i18n="options_title"></b></header>
     <form id="form">
-      <label for="runtime">Sai address</label>
+      <label for="runtime" data-i18n="options_addrLabel"></label>
       <input id="runtime" spellcheck="false" autocomplete="off" placeholder="http://127.0.0.1:8787">
-      <p class="hint">http://127.0.0.1:&lt;port&gt; or http://localhost:&lt;port&gt; for a Sai on this computer; an https:// address for a hosted Sai. Changing the address disconnects the extension, so you pair again.</p>
+      <p class="hint" data-i18n="options_addrHint"></p>
       <div class="row">
-        <button class="primary" type="submit">Save</button>
-        <button id="reset" type="button">Use the default</button>
+        <button class="primary" type="submit" data-i18n="options_save"></button>
+        <button id="reset" type="button" data-i18n="options_useDefault"></button>
       </div>
     </form>
     <p id="msg" role="status"></p>

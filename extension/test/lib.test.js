@@ -1,3 +1,4 @@
+import './chrome-i18n-stub.js'; // messages come from _locales/zh_TW, as in a zh-TW Chrome
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { buildTextQuoteSelector, pageUrl } from '../lib/selector.js';
@@ -93,8 +94,8 @@ test('fmtTime', () => {
 test('transcriptProblem enforces Sai bounds', () => {
   const ok = { video_id: 'dQw4w9WgXcQ', lines: [{ t: 0, text: 'hi' }] };
   assert.equal(transcriptProblem(ok), null);
-  assert.match(transcriptProblem({ ...ok, video_id: 'x' }), /video id/);
-  assert.match(transcriptProblem({ ...ok, lines: [] }), /no transcript/);
+  assert.match(transcriptProblem({ ...ok, video_id: 'x' }), /影片 ID/);
+  assert.match(transcriptProblem({ ...ok, lines: [] }), /沒有可以送出的逐字稿/);
   assert.match(transcriptProblem({ ...ok, lines: Array.from({ length: 4001 }, (_, i) => ({ t: i, text: 'a' })) }), /4001/);
   assert.match(transcriptProblem({ ...ok, lines: Array.from({ length: 1000 }, (_, i) => ({ t: i, text: 'a'.repeat(500) })) }), /400 KB/);
 });
@@ -136,7 +137,7 @@ test('callRuntime: error mapping', async () => {
   assert.equal((await run(() => jsonRes(401, {}))).code, 'refused');
   assert.equal((await run(() => jsonRes(403, { error: 'host_not_allowed' }))).code, 'refused');
   assert.equal((await run(() => { throw new TypeError('Failed to fetch'); })).code, 'offline');
-  assert.match((await run(() => { throw new TypeError('x'); })).message, /isn't running/);
+  assert.match((await run(() => { throw new TypeError('x'); })).message, /沒有在執行/);
   const refused = await run(() => jsonRes(400, { error: 'quote_too_long' }));
   assert.equal(refused.code, 'refused');
   assert.match(refused.message, /quote_too_long/);
