@@ -14,12 +14,17 @@ Plain JS, CSS and HTML. No bundler, no npm dependencies, no build step.
 
 ## Connect to Sai
 
-1. Start Sai. By default the extension expects it at `http://127.0.0.1:8787`.
-2. In Sai, open **Settings → Connect browser extension**. Sai shows a 6-digit code (valid 5 minutes).
-3. Click the Sai toolbar button, type the code, click **Connect**.
-4. The popup shows **Connected** and the Workspace label.
+The extension speaks Chrome's UI language: Traditional Chinese (`_locales/zh_TW`, the default) or
+English (`_locales/en`). Labels below are zh-TW first, English in brackets; they match the Sai UI.
 
-**Disconnect** in the popup forgets the token in this browser. To revoke it in Sai as well, use Sai Settings.
+1. Start Sai. By default the extension expects it at `http://127.0.0.1:8787`.
+2. In Sai, open **設定 → 瀏覽器擴充功能** (Settings → Browser extension) and click **連線** (Connect).
+   Sai shows a 6-digit **配對碼** (pairing code), valid 5 minutes.
+3. Click the Sai toolbar button, type the code, click **連線** (Connect).
+4. The popup shows **已連線** (Connected) and the Workspace label.
+
+**中斷連線** (Disconnect) in the popup forgets the token in this browser. To revoke it in Sai as well,
+click **中斷連線** under **設定 → 瀏覽器擴充功能** in Sai.
 
 To use another address (a test runtime on another port, or a hosted Sai), open the extension
 options (popup → **Change**). `http://127.0.0.1:<port>` and `http://localhost:<port>` are accepted
@@ -29,13 +34,15 @@ works the same at every address.
 
 ## Use it
 
-- **YouTube** (`youtube.com/watch`): the **Sai · transcript** panel sits beside the player.
+- **YouTube** (`youtube.com/watch`): the **Sai · 逐字稿** (Sai · transcript) panel sits beside the player.
   The current line follows the video. Click a timestamp to seek. Select text in a line, click
-  **Highlight**, add a note and intent, click **Save**.
-  **Send transcript to Sai** stores the timed transcript in your Sai. It is sent only when you click.
-- **Any other page**: select text, then right-click → **Highlight with Sai**, or click the toolbar
-  button → **Highlight the selected text**. A note card opens on the page. Quotes longer than
+  **畫重點** (Highlight), add a note and pick **為什麼重要** (intent), click **存到知識庫** (Save).
+  **把逐字稿送到 Sai** (Send transcript to Sai) stores the timed transcript in your Sai. It is sent only when you click.
+- **Any other page**: select text, then right-click → **用 Sai 畫重點** (Highlight with Sai), or click the toolbar
+  button → **替選取的文字畫重點** (Highlight the selected text). A note card opens on the page. Quotes longer than
   500 characters are refused with a message.
+
+Colors and fonts copy the Sai Home tokens (`--sn-*`, `--i-*`, `--sai-font`); `test/i18n.test.js` fails if they drift.
 
 ## Permissions and why
 
@@ -85,7 +92,9 @@ node --test extension/test
 `test/lib.test.js` covers the pure logic in `lib/` (TextQuoteSelector, json3 parsing, current-line
 lookup, runtime-address rules, API error mapping, the runtime proof before any token is sent, payload checks). `test/static.test.js` checks the
 manifest permissions, that no `eval`/`new Function`/remote script exists, and that shipped code names
-only loopback and youtube.com URLs.
+only loopback and youtube.com URLs. `test/i18n.test.js` checks that zh_TW and en have the same keys,
+that every key the code uses exists, that the pairing steps name the labels in `ui/src/locales/*/saiSetup.json`,
+and that the colors match Sai Home. Tests read messages from `_locales/zh_TW` (`test/chrome-i18n-stub.js`).
 
 Manual check against a test runtime (never port 8787, which is the real one):
 

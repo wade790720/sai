@@ -3,8 +3,9 @@ import { callVerified, highlightProblem } from './lib/api.js';
 import { DEFAULT_RUNTIME } from './lib/address.js';
 import { buildTextQuoteSelector, pageUrl } from './lib/selector.js';
 import { transcriptProblem, MAX_META_CHARS } from './lib/captions.js';
+import { t } from './lib/i18n.js';
 
-const NOT_PAIRED = 'Connect Sai first. Open the Sai extension popup and enter the code from Sai Settings.';
+const NOT_PAIRED = t('bg_notPaired');
 const verified = new Set(); // runtimes that proved the pairing during this service-worker life
 
 // The token stays out of content scripts (Chrome 102+; older Chrome has no setAccessLevel).
@@ -34,7 +35,7 @@ function openConnectHint() {
 
 chrome.runtime.onInstalled.addListener(() => {
   chrome.contextMenus.removeAll(() => {
-    chrome.contextMenus.create({ id: 'sai-highlight', title: 'Highlight with Sai', contexts: ['selection'] });
+    chrome.contextMenus.create({ id: 'sai-highlight', title: t('bg_menu'), contexts: ['selection'] });
   });
 });
 
@@ -51,7 +52,7 @@ chrome.tabs.onUpdated.addListener((tabId, change) => {
 
 chrome.runtime.onMessage.addListener((msg, sender, reply) => {
   if (sender.id !== chrome.runtime.id) return false;
-  handle(msg).then(reply, () => reply({ ok: false, message: 'Something went wrong in the extension.' }));
+  handle(msg).then(reply, () => reply({ ok: false, message: t('bg_error') }));
   return true;
 });
 
@@ -76,9 +77,9 @@ async function handle(msg) {
   }
   if (msg?.type === 'sai:capture-active-tab') {
     const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
-    return tab?.id != null ? startWebCapture(tab.id) : { ok: false, message: 'No page is open.' };
+    return tab?.id != null ? startWebCapture(tab.id) : { ok: false, message: t('bg_noPage') };
   }
-  return { ok: false, message: 'Unknown request.' };
+  return { ok: false, message: t('bg_unknown') };
 }
 
 // Runs in the page (activeTab): the selection plus the text right before and after it.
@@ -121,13 +122,13 @@ async function startWebCapture(tabId) {
     }
     const got = await inPage(tabId, readSelection);
     if (!got) {
-      await toast(tabId, 'Select the text you want to highlight, then try again.', 'error');
-      return { ok: false, message: 'Select text on the page first.' };
+      await toast(tabId, t('bg_selectThenRetry'), 'error');
+      return { ok: false, message: t('bg_selectFirst') };
     }
     const sel = buildTextQuoteSelector(got.selected, got.before, got.after);
     const url = pageUrl(got.url);
     if (!sel.ok || !url) {
-      const message = sel.reason || 'Sai can highlight only http and https pages.';
+      const message = sel.reason || t('bg_httpOnly');
       await toast(tabId, message, 'error');
       return { ok: false, message };
     }
@@ -136,6 +137,6 @@ async function startWebCapture(tabId) {
     return { ok: true };
   } catch {
     // Chrome pages, the Web Store and PDFs refuse script injection.
-    return { ok: false, message: 'Chrome does not let extensions highlight this page.' };
+    return { ok: false, message: t('bg_blocked') };
   }
 }

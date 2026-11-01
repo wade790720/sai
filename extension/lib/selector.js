@@ -1,4 +1,5 @@
 // Web anchor helpers (pure, no chrome.*): a W3C TextQuoteSelector plus the page URL.
+import { t } from './i18n.js';
 export const MAX_QUOTE = 500;
 export const MAX_CONTEXT = 64;
 
@@ -7,9 +8,9 @@ export const collapse = (s) => String(s ?? '').replace(/\s+/g, ' ').trim();
 // selected: the selection text; before/after: page text right around it.
 export function buildTextQuoteSelector(selected, before = '', after = '') {
   const exact = collapse(selected);
-  if (!exact) return { ok: false, reason: 'Select some text first.' };
+  if (!exact) return { ok: false, reason: t('sel_empty') };
   if (exact.length > MAX_QUOTE) {
-    return { ok: false, reason: `That passage has ${exact.length} characters. Sai keeps quotes up to ${MAX_QUOTE}. Select a shorter passage.` };
+    return { ok: false, reason: t('sel_tooLong', exact.length, MAX_QUOTE) };
   }
   const prefix = collapse(collapse(before).slice(-MAX_CONTEXT));
   const suffix = collapse(collapse(after).slice(0, MAX_CONTEXT));
