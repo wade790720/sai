@@ -15,6 +15,7 @@ import {
 } from '../../../lib/runtimeApi'
 import { PALETTES, readTheme } from '../shell/orbitTheme'
 import { useToast } from '../shell/Toast'
+import { Evidence } from './Evidence'
 import { itemBadge, narrativeParts, sectionId, type SelfTarget } from './model'
 import '../growth/growth.css'
 import './selfDocument.css'
@@ -248,6 +249,7 @@ function Item({ item, act, guess = false }: { item: SelfDocItem; act: Act; guess
       </div>
       {item.content && item.content !== item.title && <p>{item.content}</p>}
       <p className="sn-g-meta">{sourceLine}</p>
+      <Evidence source={src} />
       {src.quote && (
         <details className="sn-self-quote">
           <summary>{t('item.quote')}</summary>

@@ -67,7 +67,13 @@
     "cancel": "取消",
     "corrected": "已改正。舊的一條保留在變更紀錄裡。",
     "archived": "已封存。",
-    "failed": "這次沒有改成。"
+    "failed": "這次沒有改成。",
+    "evidence": {
+      "said": "{{date}} 你說",
+      "open": "看原對話",
+      "daily": "來自每日回顧",
+      "missing": "原對話已不在了，看不到你當時說的話。"
+    }
   },
   "guesses": {
     "title_one": "推測（{{count}}）",

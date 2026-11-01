@@ -17,6 +17,25 @@ export function itemBadge(item: Pick<SelfDocItem, 'origin' | 'lifecycle' | 'need
   return item.lifecycle === 'CONFIRMED' && !item.needs_reconfirmation ? 'confirmed' : 'inferred'
 }
 
+export type Evidence =
+  | { kind: 'turn'; text: string; date: string; threadId: string; messageId: string }
+  | { kind: 'daily' }
+  | { kind: 'missing' }
+
+/** PC-EVIDENCE-001: why Sai holds an item — the person's words, the daily review, or a turn that is gone. null: nothing to show. */
+export function evidenceOf(src: SelfDocItem['source']): Evidence | null {
+  const turn = src.turn
+  if (turn?.state === 'found') return { kind: 'turn', text: turn.text, date: localDate(turn.at), threadId: turn.thread_id, messageId: turn.message_id }
+  if (src.daily_review) return { kind: 'daily' }
+  return turn?.state === 'missing' ? { kind: 'missing' } : null
+}
+
+/** YYYY-MM-DD in the person's own time zone. */
+export const localDate = (iso: string) => {
+  const d = new Date(iso)
+  return Number.isNaN(d.getTime()) ? iso.slice(0, 10) : `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+}
+
 export type NarrativePart = { text: string } | { cite: number; id: string }
 
 /** A narrative with its [ctx_…] markers turned into numbers: the item's place in `items`, 1-based. An id not listed (archived since) becomes 0. */

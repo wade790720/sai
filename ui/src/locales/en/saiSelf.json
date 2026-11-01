@@ -67,7 +67,13 @@
     "cancel": "Cancel",
     "corrected": "Corrected. The old line stays in the change list.",
     "archived": "Archived.",
-    "failed": "That did not save."
+    "failed": "That did not save.",
+    "evidence": {
+      "said": "You said on {{date}}",
+      "open": "Open the conversation",
+      "daily": "From your daily review",
+      "missing": "The conversation is gone, so your words from then cannot be shown."
+    }
   },
   "guesses": {
     "title_one": "Guess ({{count}})",

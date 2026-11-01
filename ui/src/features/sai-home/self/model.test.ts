@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest'
 import en from '../../../locales/en/saiSelf.json'
 import zh from '../../../locales/zh-TW/saiSelf.json'
-import { itemBadge, narrativeParts, targetForOrbitItem } from './model'
+import { evidenceOf, itemBadge, localDate, narrativeParts, targetForOrbitItem } from './model'
 
 const keys = (o: object, at = ''): string[] =>
   Object.entries(o).flatMap(([k, v]) => (v && typeof v === 'object' ? keys(v, `${at}${k}.`) : [`${at}${k}`])).sort()
@@ -35,4 +35,15 @@ it('badges say whose words an item is', () => {
   expect(itemBadge({ origin: 'INFERRED', lifecycle: 'CONFIRMED' })).toBe('confirmed')
   expect(itemBadge({ origin: 'INFERRED', lifecycle: 'CONFIRMED', needs_reconfirmation: true })).toBe('inferred')
   expect(itemBadge({ origin: 'INFERRED', lifecycle: 'CANDIDATE' })).toBe('inferred')
+})
+
+it('evidence shows the turn, the daily review, or a turn that is gone', () => {
+  const base = { provenance: 'future_inference_proposal', origin: 'INFERRED', thread_title: null, run_count: 1, quote: null, daily_review: false }
+  const turn = { state: 'found' as const, thread_id: 'thr_1', message_id: 'msg_1', at: '2026-10-30T23:30:00+00:00', text: '我每天跑步' }
+  expect(evidenceOf({ ...base, turn })).toEqual({ kind: 'turn', text: '我每天跑步', date: localDate(turn.at), threadId: 'thr_1', messageId: 'msg_1' })
+  expect(localDate(turn.at)).toMatch(/^2026-1[01]-\d\d$/)
+  expect(evidenceOf({ ...base, daily_review: true, turn: null })).toEqual({ kind: 'daily' })
+  expect(evidenceOf({ ...base, turn: { state: 'missing' } })).toEqual({ kind: 'missing' })
+  expect(evidenceOf({ ...base, origin: 'DECLARED', run_count: 0, turn: null })).toBeNull()
+  expect(localDate('not a date')).toBe('not a date')
 })

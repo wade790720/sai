@@ -1979,7 +1979,13 @@ export type SelfNarrative = {
   created_at: string
 }
 export type SelfDocItem = ContextItem & {
-  source: { provenance: string; origin: string; thread_title: string | null; run_count: number; quote: string | null }
+  source: {
+    provenance: string; origin: string; thread_title: string | null; run_count: number; quote: string | null
+    /** PC-EVIDENCE-001: an observation written by the daily review. */
+    daily_review: boolean
+    /** PC-EVIDENCE-001: the person's words in the source turn. null: no turn on record; missing: the turn or its thread is gone. */
+    turn: { state: 'found'; thread_id: string; message_id: string; at: string; text: string } | { state: 'missing' } | null
+  }
 }
 export type SelfDocSection = { category: string; narrative: SelfNarrative | null; confirmed: SelfDocItem[]; candidates: SelfDocItem[] }
 export type SelfDocChange = {

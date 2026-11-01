@@ -249,14 +249,35 @@ def is_settled(item: Any) -> bool:
 
 def _source(core: Any, item: Any) -> dict[str, Any]:
     """§6: where an item came from. Only what is on record; nothing is backfilled."""
-    thread_title = None
     tid = item.metadata.get("source_thread_id")
     thread = core.conversations.get_thread(str(tid)) if tid else None
-    if thread is not None and thread.workspace_id == core.workspace_id and thread.status != "DELETED":
-        thread_title = thread.title or None
+    if thread is not None and (thread.workspace_id != core.workspace_id or thread.status == "DELETED"):
+        thread = None
+    thread_title = (thread.title or None) if thread is not None else None
     quote = item.metadata.get("quote_span")
     return {"provenance": item.provenance, "origin": item.origin, "thread_title": thread_title,
-            "run_count": len(item.source_run_ids), "quote": quote if isinstance(quote, str) and quote else None}
+            "run_count": len(item.source_run_ids), "quote": quote if isinstance(quote, str) and quote else None,
+            "daily_review": item.metadata.get("inferred_by") == "daily_sync",
+            "turn": _source_turn(core, item, thread)}
+
+
+TURN_TEXT_MAX = 140
+
+
+def _source_turn(core: Any, item: Any, thread: Any) -> Optional[dict[str, Any]]:
+    """PC-EVIDENCE-001: the person's own words in the turn an item came from.
+    None: the item records no turn. state "missing": the turn or its thread is gone."""
+    if not item.source_run_ids:
+        return None
+    messages = core.conversations.list_messages(thread.id, workspace_id=core.workspace_id) if thread else []
+    for rid in item.source_run_ids:
+        at = next((i for i, m in enumerate(messages) if m.run_id == rid), None)
+        user = next((m for m in reversed(messages[:at]) if m.role == "USER"), None) if at is not None else None
+        if user is not None:
+            text = " ".join(user.content.split())
+            return {"state": "found", "thread_id": thread.id, "message_id": user.id, "at": user.created_at,
+                    "text": text if len(text) <= TURN_TEXT_MAX else text[: TURN_TEXT_MAX - 1] + "…"}
+    return {"state": "missing"}
 
 
 def _item_view(core: Any, item: Any) -> dict[str, Any]:
