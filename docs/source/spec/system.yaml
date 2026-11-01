@@ -1,0 +1,154 @@
+system:
+  name: Sai
+  version: "0.26"
+  type: Personal Cognitive Operating System
+  project_root: "C:\\Users\\Wade_TPE\\Documents\\Sai"
+  status: Active
+  authority: Wade + Sai Architecture Review
+  change_note: >
+    2026-11-01 (DOCS-CONTEXT-BUDGET-001 / ADR-093, Owner approved on the
+    ticket): version 0.26. SPEC, CURRENT_STATE and DECISIONS are stored one
+    part per file behind small indexes with the old file names; content is
+    unchanged and sai.docs_source loads each whole document. Every session
+    reads only AGENTS.md and the generated BRIEF.md; validate_docs enforces
+    the reading budget (docs_layout). LOG.jsonl stays one file.
+    2026-11-01 (CHAT-KNOWLEDGE-ALWAYS-001 / ADR-092, Owner ruling on the
+    ticket): version 0.25. A WORLD turn may carry library sources and
+    source-grown knowledge after a deterministic relevance gate. The gate
+    is not relate_catalog strong. CJK bigrams that cross 怎麼, 什麼, 如何
+    or 要不要 are dropped before scoring. Conversation-grown knowledge
+    stays out. Personal Context on a WORLD turn stays LANGUAGE only.
+    A conversation run labelled SOURCE_GROUNDED stays out.
+    When the answer already cites a catalog id, the Librarian does not run.
+    2026-11-01 (PROVIDERS-FREE-TIER-001 / ADR-091, Owner approved on
+    the ticket): version 0.24. Two free-tier OpenAI-compatible providers,
+    nvidia (NVIDIA API catalog) and cerebras, join the provider list on the
+    existing openai_compatible adapter; privacy balanced and any allow
+    them, local_only does not; routing_rules.library lists them, so a
+    library grant may name them. One provider may hold several keys:
+    <api_key_env>, then _2 to _9, in .env.local or the environment only. A
+    key refused with QUOTA_EXHAUSTED or RATE_LIMITED hands the same call to
+    the next key before the model chain moves; TIMEOUT, NETWORK and
+    PROVIDER_ERROR never change key.
+    2026-11-01 (CAPTURE-HELLO-ORIGIN-001, architect chose (b), Owner
+    confirmed): version 0.23. GET /v1/capture/hello with absent Origin
+    still proves with the Workspace's unique pairing HMAC; a present
+    Origin that is not chrome-extension:// stays 403; a present
+    chrome-extension:// Origin that is not the paired id stays
+    not_paired. Token still leaves the extension only after proof.
+    highlight / transcript / status keep token + paired Origin checks.
+    ADR-067 otherwise unchanged.
+    2026-10-31 (MODEL-CHAIN-002 / ADR-090, proposed; Fable approved
+    this SPEC lift on the ticket): version 0.22. A capability without its
+    own model_chain uses the same provider's GENERAL chain (primary still
+    first); GENERAL missing too is [model]. A capability that HAS a chain
+    (even one model) is never overridden by GENERAL. An exhausted chain
+    returns an error (e.g. QUOTA_EXHAUSTED) with result.mock false; mock
+    answers only when the caller asked (prefer_mock / explicit provider /
+    tests). Vision routes stay unchanged. config/models.yaml unchanged.
+    2026-10-31 (INTAKE-ONEFLOW-001 / ADR-089, proposed; Fable approved
+    this SPEC change on the ticket): version 0.21. After inventory,
+    Knowledge files are confirmed and activated onto the library with
+    no second click, on the same activate path. Personal files (GOAL,
+    PREFERENCE, PROJECT) stay on the confirmation card. auto-activation
+    leaves not_in_scope. auto-confirmed domains and stuffing a
+    collection into the prompt stay out of scope. No new settings switch.
+    2026-10-30 (LIB-GRANT-CHAIN-001 / ADR-087, proposed, needs Owner
+    confirmation): organize, Library jobs and essence may use any model
+    in their provider's chain and never another provider or a fallback to
+    mock (provider_chain). Library grants bind the provider and the listed chain.
+    2026-10-31 (LIB-ACTIVATE-GROWTH-GRANT-001, text only): growth on source
+    activation is a library call under a library_activate_growth grant. Without a
+    grant it skips with grant_missing and sends nothing: never normal routing,
+    never mock.
+    0.20 (2026-10-28, LIBRARY-JOBS-001 / ADR-083, Chief Architect
+    approval 2026-10-28): durable Library jobs under a stored, expiring
+    Owner grant (library_jobs). Checkpointed phases, budget and grant
+    checks before the provider call, ambiguous requests never resent on
+    their own, cancel, Owner retry, restart recovery. CognitionJob is
+    unchanged.
+    0.19 (2026-10-28, LIBRARY-EVIDENCE-001 / ADR-082, Chief Architect
+    approval 2026-10-28): evidence labels on an essence (essence_evidence).
+    SUPPORTED, INFERRED, INSUFFICIENT per sentence and CONFLICTED or
+    UNCONFIRMED per declared conflict, computed locally with
+    grounding.check_support on the passage that was shown. Derived result
+    only; Trust, B2, Knowledge confirmation and Self are unchanged.
+    0.18 (2026-10-28, LIBRARY-REORG-001 / ADR-081, Chief Architect
+    conditional approval 2026-10-28): library organizing (library_reorg).
+    Sai proposes shelf, display name and Johnny.Decimal-style code; the
+    Owner accepts. The one model call needs a consent that names its
+    purpose, the exact source set and one provider, per request; the
+    router gets only_providers so no other provider is tried. The same
+    bytes imported again are one witness (same_bytes_as).
+    0.17 (2026-10-25, MODEL-CHAIN-001 / ADR-077 and DEV-DOCS-PORTAL-001 /
+    ADR-078, architect decisions; accepted 2026-10-25 by Fable on Owner
+    delegation, ADR-079): a model chain
+    inside each provider, keyed by Capability, with the SAI_TRACKED
+    allocation baseline, the 95% / expiry early switch and the cooldown until
+    the end date; privacy stays at provider level (model_chain). A dev-only,
+    read-only docs portal, and ROADMAP v2 as a capability map with
+    exempt_keys and two validate rules (dev_docs_portal). 2026-10-26:
+    ROADMAP v3 adds goals, serves, why, problem and the acceptance values
+    fable_verified and live_pending (ADR-079); the 3D Knowledge Lens is
+    retired (ADR-080).
+    0.16 (2026-10-25, SELF-DOCUMENT-001 / ADR-075 and
+    RUNTIME-ANSWER-THEN-RELATE-001 / ADR-076, Owner-approved): the Self
+    document is a projection of Personal Context with cited SelfNarratives
+    and correct = supersede (self_document; narratives out of context by
+    default); answer first, then relate (answer_then_relate: PERSONAL /
+    WORLD classification, a bounded Librarian, two layers; flag ON).
+    0.15 (2026-10-24, DOMAIN-REFLEX-001 / ADR-074, Owner-approved): Jev shadow
+    placement of new Concepts into Domains (logged only) and plain-language
+    Domain names (model proposes, Jev picks, the person confirms a
+    display_name; label unchanged). Each behind its own switch, off by default.
+    0.14 (2026-10-24, R-001 / ADR-073, Owner-approved): Reflex shadow mode. Jev
+    (TypeSafe) decides beside the capability classifier and the research
+    ledger; the result is only logged (hash, decisions, timing) and never
+    changes behaviour. Off by default; Settings switch; key stays in the env.
+    0.13 (2026-10-24, LIVING-002B / ADR-072, Owner-approved scope, client and
+    file types): Google Drive Source Connector — drive.file + Google Picker,
+    loopback OAuth with PKCE, refresh token in .env.local, read-only client;
+    a picked file stages and becomes Knowledge only on the person's Activate.
+    0.12 (2026-10-24, KNOWLEDGE-XLANG-QUERY-001 / ADR-071, Chief Architect
+    conditional approval C1-C7): a transient search-time query rewrite for
+    cross-language retrieval (workspace_knowledge_retrieval.query_rewrite).
+    0.11 (2026-10-24, SAI-V4-PRODUCTION / ADR-070, Owner-approved): Daily Sync
+    plan items can be edited and added by the person; every item still needs a
+    PROJECT or EXCERPT source that resolves in the caller's Workspace; `why` is
+    server-derived; new GET /v1/daily/sources.
+    0.10 (2026-10-24, SAI-V4-PRODUCTION-M7 / ADR-069, Owner-approved decision
+    O): a sandbox Workspace for trying every flow with demo data and a guided
+    tour, run as a separate runtime process with its own root, never able to
+    reach the person's data; scripted demo replies, one-click reset.
+    0.9 (2026-10-24, SAI-V4-PRODUCTION-M6b / ADR-068, Owner-approved N1, N2,
+    N3-prime, N4, N5): Claude-compatible Skills (SKILL.md packages, installed
+    or grown, import/export, instruction-only in phase 1), a read-only memory
+    list, reply feedback through existing Outcomes, review-to-Case only by the
+    person's action (amends ADR-065), a manual Self Review, north-star counts.
+    0.8 (2026-10-24, SAI-V4-PRODUCTION-M5 / ADR-067, Owner-approved decisions
+    G (full version) and G2): a paired browser extension (capture surface)
+    for highlights on YouTube transcripts and any web page, video and web
+    anchors on Excerpts, person-sent timed transcripts, and an in-Sai video
+    page that embeds the official YouTube player and seeks to a highlight.
+    0.7 (2026-10-23, SAI-V4-PRODUCTION-C / ADR-066, Owner-approved decision C):
+    a revocable standing web-search consent the person grants once in
+    Settings or first run; with it, Sai may start a governed ResearchRun for a
+    question that needs current outside facts (AUTO_STANDING_CONSENT). Every
+    ADR-054/055 control stays; search results still never enter Knowledge.
+    0.6 (2026-10-23, SAI-V4-PRODUCTION-M4 / ADR-065, Owner-approved decision E):
+    Daily Sync (a plan of at most 3 items drafted only from the person's
+    projects and highlights, confirmed by them), the evening review, a
+    REFLECTION Outcome from a review (origin DAILY_REVIEW, no run), a year of
+    activity derived from real timestamps, and visible, deletable inferences.
+    0.5 (2026-10-23, SAI-V4-PRODUCTION-M2 / ADR-064, Owner-approved decisions
+    A, B, B2): a new Excerpt record (the person's highlight + note + anchor),
+    created CONFIRMED by its human author, kept apart from the KnowledgeBundle
+    and never Evidence; conversation-driven Knowledge growth is off by default
+    (growth.conversation), while Self extraction and activated-source growth stay.
+    0.4 (2026-10-14, KNOWLEDGE-SEED-001 / ADR-058, Owner-approved): a Personal
+    Universe starts empty; no galaxy ships with Sai. The K-002 prototype
+    domains (Marketing / Psychology / Anthropology) are test fixtures only.
+    0.3: K-002.2 — Sai Kernel / Workspace Boundary Specification.
+    Defines Kernel vs Workspace vs Knowledge Pack vs Template.
+    No runtime workspace support implemented.
+

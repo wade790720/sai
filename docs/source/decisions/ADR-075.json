@@ -1,0 +1,11 @@
+{
+  "id": "ADR-075",
+  "title": "The Self document is a projection of Personal Context; Sai's narratives cite items, and a correction supersedes",
+  "status": "accepted",
+  "date": "2026-10-25",
+  "spec_version": "0.16",
+  "area": "runtime",
+  "context": "SELF-DOCUMENT-001 「Sai 怎麼看我」. Clicking a memory group should open a document of what Sai understands about the person, which the Owner can correct in place. A separate whole-document object would create two truths that context assembly cannot choose between. The Owner approved D1-D3 on 2026-10-25.",
+  "decision": "(1) The document is a projection: GET /v1/self/document builds it from Personal Context at read time, in seven category sections; it is never stored. Items stay the only truth. (2) SelfNarrative is its own store (data/context/narratives.jsonl, append-only, workspace_id on each row, latest row per (workspace_id, category) wins); never Personal Context, growth or world material. (3) Every kept sentence must cite at least one settled item of that section; uncited sentences are dropped, unknown ids removed, nothing is stored when no sentence is cited. (4) D1: a narrative is generated only when the Owner presses the button; no automatic update. An Owner-written narrative is not overwritten without consent. (5) D2: correct = supersede: POST /v1/context/{id}/correct writes a new DECLARED / manual / CONFIRMED item with supersedes = old id, then retires the old one (archived, or REJECTED for a guess, reason owner_corrected). (6) D3: narratives stay out of context by default; self.narrative_in_context (OFF) adds only CONFIRMED narratives, at most 300 characters in total, on PERSONAL turns.",
+  "consequences": "SPEC 0.16 self_document. If the retire step fails, the new and the old item are both active until the Owner acts. Not done: source resolution to a document and page, automatic updates, a UI toggle for the flag."
+}

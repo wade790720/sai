@@ -1,0 +1,65 @@
+# LIVING-002C-LIVE-003 — Gemini as a model-derived transcript provider
+gemini_transcript_provider:
+  status: implemented
+  source_task: LIVING-002C-LIVE-003
+  module: sai/connectors/youtube/gemini.py
+  endpoint: POST https://generativelanguage.googleapis.com/v1beta/interactions
+  auth: x-goog-api-key header, GEMINI_API_KEY from .env.local
+  model_default: gemini-3.8-flash
+  central_rule: OFFICIAL_API_TRANSPORT_IS_NOT_OFFICIAL_TRANSCRIPT_AUTHORITY
+  why: >
+    The Gemini API accepts a public YouTube URL directly, which is an
+    official, documented, keyed capability. What comes back is still a
+    language model's account of what it heard — it can smooth disfluencies,
+    drop a passage, or produce a fluent sentence nobody said. Concluding that
+    an official transport confers official authority is exactly the mistake
+    LIVE-001 corrected for user-supplied files.
+  new_authority:
+    value: MODEL_DERIVED
+    meaning: a model wrote this down from the media; no human checked it
+    naming: >
+      MODEL_DERIVED over MODEL_GENERATED because the other members of the
+      enum name what happened to the text (VERIFIED, SUPPLIED), not who
+      produced it.
+    rank: third, below PLATFORM_VERIFIED and USER_SUPPLIED, above UNOFFICIAL
+    trust_order_note: >
+      AUTHORITY_TRUST_ORDER is published so a future chooser reads one place
+      instead of each caller inventing an order. Nothing in Sai selects
+      between transcripts today and this does not make it do so.
+  new_method: GEMINI_YOUTUBE
+  timestamp_policy:
+    value: NONE
+    reason: >
+      Direct YouTube-URL processing is documented and widely reported to
+      drift — a 30-minute video's timestamps running out near 17 minutes,
+      positions off by 5 to 10. A citation pointing confidently at the wrong
+      minute is worse than one pointing at the whole transcript. The provider
+      does not ask for timestamps and DISCARDS any the model volunteers, so
+      no '## [hh:mm:ss]' heading can be produced from this path.
+    segmentation_instead: real sentence boundaries, which are not guesses
+  completeness:
+    states: [COMPLETE, INCOMPLETE, UNKNOWN]
+    rule: >
+      A successful API response is NOT evidence of a complete transcript.
+      INCOMPLETE requires a finish reason reporting the output limit; COMPLETE
+      requires coverage against a known duration. Without either, UNKNOWN is
+      the correct and final answer — no confidence percentage is invented.
+    observed_live: UNKNOWN (no timestamps means no coverage denominator)
+  output_budget:
+    max_output_tokens: 65536
+    note: >
+      Sai's chat budget is 4096. Reusing it here would truncate most real
+      videos at about ten minutes. Truncation is detected through the finish
+      reason and reported as INCOMPLETE, never silently.
+  api_shape_correction: >
+    The documented example shows generation_config.maxOutputTokens; the live
+    API rejects it with a 400 naming max_output_tokens. Snake_case is used.
+  constraints:
+    - public videos only — private and unlisted are rejected
+    - preview capability; pricing and limits will change
+    - free tier has a finite daily allowance of YouTube hours
+  not_mandatory: >
+    --auto-transcript is opt-in. `sai youtube import <url>` with nothing else
+    still refuses rather than quietly spending a model call, and the manual
+    --transcript path needs no key at all.
+

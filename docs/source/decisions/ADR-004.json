@@ -1,0 +1,14 @@
+{
+  "id": "ADR-004",
+  "title": "Sai owns memory independently of the active model",
+  "status": "accepted",
+  "date": "2026-09-13",
+  "spec_version": "0.1",
+  "context": "Conversation-context-only memory would be erased when models change.",
+  "decision": "Sai memory is Sai-owned storage under project data/.",
+  "consequences": [
+    "Model swap must not erase Sai continuity",
+    "Transparent stores preferred in v0.1"
+  ],
+  "area": "memory"
+}

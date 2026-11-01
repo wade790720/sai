@@ -1,0 +1,6 @@
+intervention_levels:
+  - L0_IGNORE
+  - L1_PASSIVE
+  - L2_SUGGEST
+  - L3_INTERRUPT
+

@@ -2,14 +2,19 @@
 
 # 開發者上手
 
-## 讀這四份再改程式
+## 開工先讀兩份
 
 1. `AGENTS.md`
-2. `docs/source/SPEC.yaml`
-3. `docs/source/CURRENT_STATE.json`
-4. 最近的 `docs/source/LOG.jsonl`
+2. `docs/source/BRIEF.md`（自動產生的摘要：版本、階段、優先事項、系統狀態、各份文件在哪）
 
-架構決策在 `docs/source/DECISIONS.json`。
+SPEC、CURRENT_STATE、DECISIONS 已拆成一個部分一個檔（`docs/source/spec/`、`state/`、`decisions/`），原檔名只是索引。不要整份讀，只讀這張票要的部分：
+
+```bat
+python scripts/ctx.py spec <key>
+python scripts/ctx.py state <key>
+python scripts/ctx.py adr <id>
+python scripts/ctx.py log --task <id> --n 5
+```
 
 ## 本機常見指令
 

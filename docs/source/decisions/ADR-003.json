@@ -1,0 +1,14 @@
+{
+  "id": "ADR-003",
+  "title": "Universe isolation for domain expertise",
+  "status": "accepted",
+  "date": "2026-09-13",
+  "spec_version": "0.1",
+  "context": "Domain knowledge would otherwise pollute Core.",
+  "decision": "Specialist expertise lives inside Universes. Core routes, orchestrates, interrupts, remembers, and learns.",
+  "consequences": [
+    "New domains add Universes, not rewrite Core",
+    "Router rules remain config-driven where possible"
+  ],
+  "area": "architecture"
+}

@@ -1,0 +1,7 @@
+permissions:
+  READ: allowed
+  SUGGEST: allowed
+  WRITE: restricted
+  EXECUTE: restricted
+  EXTERNAL_ACTION: restricted
+

@@ -1,0 +1,11 @@
+{
+  "id": "ADR-067",
+  "title": "A paired, least-privilege browser extension captures highlights on YouTube transcripts and web pages; an in-Sai video page embeds the official YouTube player and seeks to them",
+  "status": "accepted",
+  "date": "2026-10-24",
+  "spec_version": "0.8",
+  "area": "source",
+  "context": "Decision G approved as the full version (video transcript sidebar + web highlighting) and G2 (in-Sai video page) approved by the Owner on 2026-10-24, so the person can stay in Sai and return to the exact second. Principle: borrow, do not build readers; store only short quotes and anchors.",
+  "decision": "(1) Pairing by a one-time code shown in Settings; a per-Workspace capture token (hashed server-side, revocable) plus the paired chrome-extension origin is required on capture routes and grants nothing else. (2) MV3 with host permission for youtube.com/watch only; other pages only via activeTab after a person action; loopback runtime only; no remote code or analytics. (3) Excerpt anchors gain video (youtube:<id> + seconds, quote_origin TRANSCRIPT) and web (redacted url + TextQuoteSelector, quote_origin WEB_PAGE); quotes stay ≤500 chars and are never Evidence. (4) A timed transcript is stored only when the person sends it, authority UNOFFICIAL, not ingested into Knowledge. (5) The in-Sai video page embeds the official player from youtube-nocookie.com, shows the transcript panel and highlights, seeks on click, and falls back to youtube.com with &t= when embedding is refused.",
+  "consequences": "SPEC 0.8 adds `capture_surface` and amends excerpt anchors/quote_origin. Opening the video page connects to YouTube (disclosed in Settings). PDF/Word, other browsers and store publishing are later steps."
+}

@@ -1,0 +1,5 @@
+{
+  "status": "verified",
+  "maturity": "VERIFIED",
+  "note": "In-process pub/sub; RUNTIME_EVENT + subscribe_all for RUNTIME-003"
+}

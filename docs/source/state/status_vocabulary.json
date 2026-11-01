@@ -1,0 +1,10 @@
+{
+  "DESIGNED": "Architecture/spec intent without claiming runtime maturity",
+  "IMPLEMENTED": "Code exists (may be prototype)",
+  "VERIFIED": "Verified against tests/build/manual acceptance for stated scope",
+  "PROTOTYPE": "Demonstrates direction; not production-complete",
+  "PARTIAL": "Incomplete relative to full SPEC capability",
+  "PLANNED": "Roadmap future work",
+  "OPEN": "Unresolved design question (see OPEN_QUESTIONS.json)",
+  "NOT_IMPLEMENTED": "Specified or imagined but no runtime"
+}

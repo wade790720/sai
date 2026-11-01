@@ -1,0 +1,16 @@
+{
+  "id": "ADR-025",
+  "title": "Home route is Sai Core live runtime UI; legacy mock shell is secondary",
+  "status": "superseded",
+  "date": "2026-09-13",
+  "spec_version": "0.3",
+  "context": "RUNTIME-002/003 delivered local HTTP + events. AppShell home was still mock Cognitive Map.",
+  "decision": "Replace `/` with SaiCorePage consuming runtimeApi (default http://127.0.0.1:8787). Keep mock AppShell at `/shell` under Developer. CoreOrb is a restrained CSS/SVG state visual preserving the contract for a future liquid orb. No browser→provider calls. SelectedContext seam retained unused.",
+  "consequences": [
+    "UI must run python -m sai.runtime.server for live Core",
+    "Vite /__sai/ensure loop is not the chat backend",
+    "zh-TW/en required for Core strings",
+    "2026-09-14: visually rejected — home rolled back to AppShell; ADR superseded pending design-led CORE-UI retry"
+  ],
+  "area": "ui"
+}

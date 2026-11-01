@@ -1,0 +1,32 @@
+# RUNTIME-CHAT-003D — composer attachments, image-egress consent, source preview (ADR-049)
+attachment_composer:
+  status: implemented
+  source_task: RUNTIME-CHAT-003D
+  decision: ADR-049
+  composer:
+    input: "attach button (native multi-select, accept = txt/md/pdf/png/jpeg/webp), drag & drop, clipboard paste of files only (a text paste is never intercepted); each file uploads at once (POST /v1/attachments, X-Sai-Filename)"
+    limits: "advisory in the UI, authoritative in the runtime: 4 files per message, 40 MB total, image 10 MB, PDF 20 MB, TXT/MD 2 MB; rejected files stay as chips that say why"
+    chips: "name, kind, size, state in words (never colour alone): 上傳中 / 已上傳・傳送後才會讀取 (uploaded is not read) / failure reason; per-chip remove and retry; retry re-sends only that file"
+    send: "text + attachments, or attachments only with a visible, editable default prompt 幫我看看這份附件 put into the box; send is disabled while any upload is in flight; a synchronous in-flight guard stops a double submit"
+    remove: "deletes on the runtime only an upload that was never sent: the chip re-reads the attachment first and DELETEs only while it is still UPLOADED (a REFERENCED handle is never deleted); network drops are retried up to 3 times; after that the runtime's 24 h expiry applies"
+    thumbnails: "only from GET /v1/attachments/{id}/preview; files are never read into base64/data URLs or stored in the browser"
+  preview_endpoint:
+    route: "GET /v1/attachments/{id}/preview"
+    rules: "Origin must be an allowed UI origin (403 otherwise); scope checked (403); images only (415); removed/expired 410; bad id 400; the body is the 003C sanitize() re-encode (pixel-only, EXIF/GPS gone) bounded to 480 px / 230 k px / 400 kB; headers nosniff, Cache-Control private no-store, CSP default-src 'none'"
+  vision_consent:
+    rule: "an image leaves this machine only for a vision route the person approved: /v1/chat carries vision_consent [{provider, model, egress_host}] and the runtime sends the image only to eligible routes that match exactly"
+    refusals: "no approval -> VISION_CONSENT_REQUIRED; approval for a route that no longer matches (model or host changed) -> VISION_ROUTE_CHANGED; both: no provider call, no image.extract event; the image is named unread on the receipt"
+    fallbacks: "each declared fallback needs its own approval (NOT_APPROVED attempt); allow_fallback stays false by default"
+    cache: "a cached derivation of the same bytes (003B snapshot) is reused without a new approval and without a new call (reused=true)"
+    ui: "per exact route approval remembered in localStorage (sai.visionConsent.v1, route keys only); the notice names the image route + host, fallbacks, and the predicted answer route for the derived text (receipt.answer_route — a prediction, a fallback engine may answer); a changed route shows 影像辨識路線變了 and needs re-approval"
+    disclosure: "receipt.vision_egress, vision_fallbacks, answer_route {provider, model, egress_host, external} — computed without any network probe"
+  delivery:
+    definite: "an HTTP 4xx answer to /v1/chat means nothing was recorded: draft and chips come back, banner 沒有送出：<reason>, resend offered"
+    ambiguous: "no answer or 5xx: banner 傳送結果待確認; the UI asks GET /v1/turns/{client_turn_id} (RUNTIME-DURABILITY-001) and either adopts the saved turn (draft and chips cleared), says the message arrived without an answer (resend resumes it), or says Sai has not received it yet and offers an explicit resend with the SAME client_turn_id. Never an automatic resend. Server-side idempotency (runtime_turn_durability) makes any same-id resend safe"
+  messages:
+    user: "metadata.attachments summaries (id, name, kind, size) persisted by the runtime and shown after reload; 再附加 re-attaches only by explicit action after the runtime re-checks scope/expiry; only an HTTP answer marks a handle gone — a dropped connection keeps the action"
+    assistant: "attachment_reads receipt: read / reused / pages cited / vision route / no visible text / unread + reason (incl. consent codes)"
+    citations: "per-message catalog only; a marker the catalog does not know renders as plain text; the runtime binds [S#] and full-width 【S#】/［S#］ alike; the preview dialog shows page, 模型文字辨識 / 模型視覺解析 and 模型推得，非原文 for MODEL_DERIVED; links only for http(s) urls (attachments have none); focus enters the dialog, Tab stays inside, Esc closes and returns focus to the mark"
+  a11y_i18n: "one polite live line for upload/remove/re-attach; aria-labels on every icon button; zh-TW/en parity enforced by tests/ui/test_attachment_composer_003d.py; reduced-motion; phone width: full-width chips, tray capped at 45vh"
+  not_in_scope: "idempotent chat turns and uploads (RUNTIME-DURABILITY-001), Knowledge/World activation of attachment-derived items (003E), cross-page reading persistence"
+

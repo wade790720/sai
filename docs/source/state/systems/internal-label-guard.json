@@ -1,0 +1,5 @@
+{
+  "status": "verified",
+  "maturity": "IMPLEMENTED + tested",
+  "note": "RUNTIME-CHAT-LABEL-001 (SPEC internal_label_guard): bare [CONCEPT]/[PATTERN]/[status=…]-style labels are stripped from answers in finalize_citations; the exact live leak ('…尚未經你確認）[CONCEPT]。') is a regression test. People's own bracket words, code indexing and [S#]/[n] citations are kept. 11 new tests; full suite 1228 passed."
+}

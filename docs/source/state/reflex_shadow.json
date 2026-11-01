@@ -1,0 +1,5 @@
+{
+  "task": "R-001 Reflex shadow mode (ADR-073)",
+  "status": "IMPLEMENTED + ENGINEERING VERIFIED; merged to main (PR #19, 3e964e6); switch OFF by default; ACCEPTANCE; ACCEPTED 2026-10-31 by Owner (live run by Cursor session2 on an isolated root with TYPESAFE_API_KEY: three turns wrote data/reflex/shadow.jsonl, one Jev model_route each, 273-304 ms, no answer changed, no turn text in the file).",
+  "tests": "tests/test_reflex_shadow.py 11 passed; full pytest 2881 passed / 1 env-only failure. REFLEX-SHADOW-DIR-001: a fresh root creates data/reflex before the first shadow.jsonl append; a write OSError increments dropped and the worker keeps draining."
+}

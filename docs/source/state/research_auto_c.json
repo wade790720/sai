@@ -1,0 +1,6 @@
+{
+  "task": "SAI-V4-PRODUCTION-C (ADR-066, decision C)",
+  "status": "ACCEPTED 2026-10-31 by Owner (third live run by Cursor session2)",
+  "what": "revocable standing web-search consent (Settings/first run switch, default OFF); AUTO_STANDING_CONSENT research only on a conservative deterministic cue; every ADR-054/055 control unchanged; permission off or route change revokes the receipt",
+  "tests": "test_research_auto_c + living_004c suites 208; security review 1 P1 (cue too broad) + 2 P2 (silent re-arm) fixed"
+}

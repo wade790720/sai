@@ -1,0 +1,12 @@
+{
+  "id": "ADR-081",
+  "title": "Library organizing: per-job consent for the one model call, and same bytes count as one source",
+  "status": "accepted",
+  "date": "2026-10-28",
+  "spec_version": "0.18",
+  "area": "knowledge",
+  "context": "The Owner decided LIBRARY-REORG-001 on 2026-10-28 (v1-5 plan section 7): Sai proposes shelves, display names and Johnny.Decimal-style codes; the Owner approves; originals never change. The SAI-INTELLIGENT-LIBRARY-001 contract (section 5.3) adds that an existing API key is not consent to send documents, and (WS-A) that a re-import must not count as an independent source. Before this, two collections holding the same file gave it two independence keys.",
+  "decision": "Chief Architect conditional approval 2026-10-28. (1) Every organize model request needs its own explicit consent, bound to its purpose (library_reorg), the exact source set (a hash of the sorted source ids from the preview the Owner saw) and one provider. The server re-checks all three before sending; any change is 409 consent_mismatch. The call goes to that provider only (ModelRouter only_providers), and an answer from another provider is discarded. Consent is per request, never stored, never a standing permission. (2) A collection file whose bytes were staged before in the same Workspace reuses the first copy's independence_key and records same_bytes_as; nothing is merged or deleted, and both sources stay visible.",
+  "consequences": "No standing permission is created; a durable or automatic Library job needs its own per-job authorization (LIBRARY-JOBS-001). Domain formation sees one witness for repeated copies. Revisions with different bytes stay separate sources; revision lineage is not built. Found while binding the provider: before only_providers, generate_request(provider=X, allow_fallback=False) could still move past a skipped X (disabled, no key, quota) to the next provider; other callers are unchanged and should be reviewed. SPEC 0.18 library_reorg records both rules.",
+  "acceptance_note": "Chief Architect review 2026-10-28: approved in principle on condition that consent binds purpose, document set and provider; implemented and tested on branch claude/sai-intelligent-library-236b56. Product acceptance stays with the Owner."
+}

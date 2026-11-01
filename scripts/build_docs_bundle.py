@@ -15,9 +15,14 @@ import re
 from datetime import datetime, timezone
 from pathlib import Path
 
+import sys
+
 import yaml
 
 ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT))
+
+from sai import docs_source  # noqa: E402  (SPEC / STATE / DECISIONS are split; see DOCS-CONTEXT-BUDGET-001)
 SOURCE = ROOT / "docs" / "source"
 HANDBOOK = ROOT / "docs" / "handbook"
 SCENES = ROOT / "docs" / "source" / "scenes"
@@ -115,9 +120,9 @@ def markdown_headings(text: str) -> list[dict]:
 
 # One pattern per canonical source: the lines a reader jumps to (top-level keys, ADR ids, roadmap nodes).
 SOURCE_HEADINGS: dict[str, re.Pattern] = {
-    "docs/source/SPEC.yaml": re.compile(r"^([A-Za-z_][\w-]*):"),
+    "docs/source/SPEC.yaml": re.compile(r"^([A-Za-z_][\w-]*):|^- spec/([\w-]+)\.yaml"),
     "docs/source/CURRENT_STATE.json": re.compile(r'^  "([^"]+)":'),
-    "docs/source/DECISIONS.json": re.compile(r'^    "id":\s*"([^"]+)"'),
+    "docs/source/DECISIONS.json": re.compile(r'^\s*\{?\s*"id":\s*"([^"]+)"'),
     "docs/source/LOG.jsonl": re.compile(r"(?!)"),
     "docs/source/ROADMAP.yaml": re.compile(r"^  - id:\s*([\w.-]+)|^([A-Za-z_][\w-]*):"),
     "docs/source/OPEN_QUESTIONS.json": re.compile(r'^  "([^"]+)":'),
@@ -198,12 +203,12 @@ def build_handbook() -> dict:
     }
 
 
-def read_or_empty(path: Path, parse) -> dict:
+def read_or_empty(path: Path, load) -> dict:
     """A checkout without docs/source (a UI-only build) gets an empty bundle, not a failed build."""
     if not path.is_file():
         print(f"missing {path.name}: writing an empty section")
         return {}
-    return parse(path.read_text(encoding="utf-8")) or {}
+    return load(path) or {}
 
 
 def main() -> int:
@@ -215,9 +220,9 @@ def main() -> int:
 
 
 def build_bundle() -> dict:
-    spec = read_or_empty(SOURCE / "SPEC.yaml", yaml.safe_load)
-    state = read_or_empty(SOURCE / "CURRENT_STATE.json", json.loads)
-    decisions = read_or_empty(SOURCE / "DECISIONS.json", json.loads)
+    spec = read_or_empty(SOURCE / "SPEC.yaml", docs_source.load_spec)
+    state = read_or_empty(SOURCE / "CURRENT_STATE.json", docs_source.load_state)
+    decisions = read_or_empty(SOURCE / "DECISIONS.json", docs_source.load_decisions)
     log = read_jsonl(SOURCE / "LOG.jsonl")
 
     packages = {

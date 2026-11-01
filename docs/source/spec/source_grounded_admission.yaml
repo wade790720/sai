@@ -1,0 +1,15 @@
+# KNOWLEDGE-TRUST-002 — Conversation-to-Knowledge self-contamination guard
+source_grounded_admission:
+  status: implemented
+  source_task: KNOWLEDGE-TRUST-002
+  module: sai/cognition/grounding.py (+ growth_engine._provenance, growth_service.source_material)
+  durable_rule: "Source presence in a turn is not sufficient for SOURCE_GROUNDED Knowledge. Source-grounded admission requires claim-level traceability to acquired source content. Assistant inference is not evidence. Citation presence is not grounding."
+  found_by: "RUNTIME-CHAT-002 live validation: a hallucinated answer (invented upload date / views for a title-only YouTube read) grew into EVIDENCE cand_a93929d26307 labelled SOURCE_GROUNDED — the extractor's own label was accepted, and Growth had only USER + SAI text, no source content to check against"
+  growth_input_classes: "an exchange is shown to the extractor as SOURCE MATERIAL [M#] (what Sai actually acquired: Read-Now text resolved by content hash, title/channel only for a title-only video, retrieved Workspace excerpts; each with kind + authority; bounded to 12,000 chars = the Read-Now prompt budget), then USER, then SAI (explicitly not evidence, even where it cites [1])"
+  admission_check: "deterministic, at write time, for a CONVERSATION item labelled SOURCE_GROUNDED: it must name a material (M#) and give a verbatim quote (≤400 chars) that occurs in that material (case/width/space/punctuation-insensitive), and every figure in the claim must occur in the quote. Pass -> SOURCE_GROUNDED with source_refs=[that material's ref] and provenance.support='M# ref: quote'. Fail -> ASSISTANT_INFERENCE (recorded in outcome.downgraded with the reason); as ever an ASSISTANT_INFERENCE may be a concept or relation but never evidence."
+  not_a_truth_check: "the check proves the claim is in what was acquired, not that the source is right; authority (UNKNOWN web page, MODEL_DERIVED transcript, USER_SUPPLIED file) travels unchanged and is never upgraded by fetch success, citation, confirmation or repetition"
+  unchanged: "USER_STATEMENT / PERSONAL_OBSERVATION semantics; ACTIVATED_SOURCE growth (its whole input is the source, source_ref set by the activation); response-first background job; per-run_id idempotency"
+  adapter_neutral: "a material is (id, ref, title, authority, kind, text) — web, YouTube transcript, title-only metadata, Workspace excerpt, and future PDF text / OCR / vision interpretation arrive the same way with their own authority"
+  recall: "Candidate Knowledge lines with origin ASSISTANT_INFERENCE carry 'Sai's own earlier inference — a hypothesis, never evidence or a source', CONFIRMED or not; candidates never enter the [S#] catalog; REJECTED never recalled"
+  cost: "no extra model call; the growth prompt grows by up to 12,000 chars on turns that acquired a source; provenance gains a ≤300-char support quote per grounded item"
+

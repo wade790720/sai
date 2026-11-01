@@ -1,0 +1,11 @@
+{
+  "id": "ADR-071",
+  "title": "Search-time query rewrite for cross-language retrieval: transient, discovery-only, never stored",
+  "status": "accepted",
+  "date": "2026-10-24",
+  "spec_version": "0.12",
+  "area": "knowledge",
+  "context": "Retrieval is purely lexical, so a zh question cannot find an English Source (快思慢想 vs Thinking, Fast and Slow). ADR-061 human aliases have no write path. Owner chose direction A on 2026-10-24; the Chief Architect approved it with conditions C1-C7 the same day (KNOWLEDGE-XLANG-QUERY-001).",
+  "decision": "(1) C1: the rewrite lives in the caller, ContextAssembler.assemble; KnowledgeRetriever stays deterministic. (2) C2: only after an empty first retrieval, with activated Knowledge, and when the question's dominant script differs from the corpus script counted over bundle and Source titles. (3) C3: second-pass items are discovery_only (generalised alias_only) and never growth material. (4) C4: terms never enter request_text, the prompt, the conversation or growth input; run_summary.query_rewrite only. (5) C5: the rewrite input is the question alone. (6) C6: at most 8 terms of at most 40 characters, words only. (7) Privacy: existing router privacy_requirement; no rewrite when only local providers are allowed. (8) The rewrite is never stored, never Evidence, never an alias.",
+  "consequences": "SPEC 0.12 workspace_knowledge_retrieval.query_rewrite. One extra model call on a qualifying turn. Not done: multilingual embeddings (B), an alias editor (C), and a wrong first-pass hit still never triggers a rewrite. The terms are in the CORE_CONTEXT_ASSEMBLED event metadata, which is what run_summary reads."
+}

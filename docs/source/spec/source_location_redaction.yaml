@@ -1,0 +1,16 @@
+# SEC-SOURCE-PATH-001 — what of a source's location may leave the runtime
+source_location_redaction:
+  status: implemented
+  source_task: SEC-SOURCE-PATH-001
+  module: sai/runtime/safe_source.py (safe_url, safe_title, outward)
+  root_cause: "build_citation_catalog copied Source.uri into url verbatim; a locally ingested Source's uri is its absolute path (e.g. C:\\Users\\<user>\\…\\note.md). It reached /v1/chat, /v1/status last_run.citation_catalog, /v1/runs, stored ASSISTANT message citations (served by /v1/conversations/{id}/messages) and /v1/knowledge sources[].uri"
+  contract: "outward, a source carries a safe display name, an opaque source ref, authority/verification, real PDF pages where applicable, and url ONLY when it is an http(s) URL with a valid host — otherwise url = null. Allowlist, so Windows/POSIX/UNC/file:/percent-encoded/relative/~ paths and javascript:/data:/vbscript:/smb:/ftp: all fall out"
+  fix_points:
+    root: "citations.build_citation_catalog: url = safe_url(uri); title = safe_title(title) (a path-like title keeps its last segment only)"
+    boundary: "server._json applies outward() to every HTTP response: values under url/uri/final_url/source_url/href/link keys that are not web links become null. Covers records stored before the fix; text (messages, snippets, quotes, user documents) is never rewritten"
+    knowledge_api: "/v1/knowledge sources[].uri is null for local files and each source gains location: WEB | LOCAL_FILE"
+    ui: "CitationMark already linked only http(s); ClaimStatement now links source.uri only when it is http(s)"
+  internal: "Source.uri, knowledge bundles and stored messages keep the exact path (provenance); nothing stored is modified"
+  generated_artifacts: "knowledge.bundle.json carries no local paths (its pending diff is only generated_at); docs.bundle.json has two path-like strings that are legitimate docs (Notion API 'GET /users/me', a test fixture 'C:/absolute/escape' in a LOG failure note) — left as is"
+  known_limit: "only URL-typed keys are redacted at the boundary; a path a person typed into a message, or one quoted inside a document, is their text and stays"
+

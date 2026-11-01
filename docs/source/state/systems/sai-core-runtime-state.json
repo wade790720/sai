@@ -1,0 +1,5 @@
+{
+  "status": "verified",
+  "maturity": "VERIFIED",
+  "note": "RuntimeState + RuntimeEvents; status derivable from event stream"
+}

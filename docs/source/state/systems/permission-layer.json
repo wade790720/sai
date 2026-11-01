@@ -1,0 +1,4 @@
+{
+  "status": "verified",
+  "note": "Policy file + Guardian restrictions AUDIT-CORR-001 F03: cross-store references are ownership-checked. Runs carry workspace_id in their event metadata, and outcome/review/memory/proposal operations verify the object's workspace before use or mutation; a foreign reference raises PermissionError rather than silently succeeding. Runs with no stamp (pre-fix data) remain readable for backward compatibility."
+}

@@ -1,0 +1,5 @@
+{
+  "status": "verified",
+  "maturity": "VERIFIED",
+  "note": "MVP-004: SaiCore.record_outcome() calls run_history_is_trustworthy(run_id) (FOUNDATION-CORR-002 seam, now actually wired) before generating anything. COMPLETE history -> sai.runtime.learning.generate_learning_from_outcome() creates exactly one MemoryRecord(kind=CASE, status=OBSERVED) per Outcome, built only from bounded run_summary() fields (capability/provider/model/personal_context_used/knowledge_used) plus the Outcome's own result/feedback (truncated) — never the raw prompt/response or hidden chain-of-thought (verified: raw request text never appears in a CASE). INCOMPLETE/UNKNOWN history -> Outcome still stored, learning_status=SKIPPED with reason INCOMPLETE_RUNTIME_HISTORY or UNTRUSTED_RUNTIME_HISTORY, no CASE/PATTERN created — mandatory trust-gate test passes. AUDIT-CORR-001 F02: Pattern evidence counts INDEPENDENT source runs, not CASE rows — a duplicate Outcome for one run can no longer cross PATTERN_MIN_EVIDENCE, and title/content/source_run_ids/confidence all derive from the deduplicated set."
+}

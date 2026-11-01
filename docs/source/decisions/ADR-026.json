@@ -1,0 +1,17 @@
+{
+  "id": "ADR-026",
+  "title": "Runtime History survives restart via startup replay of existing JSONL; Memory Records are a separate, non-automatic append-only store",
+  "status": "accepted",
+  "date": "2026-09-14",
+  "spec_version": "0.3",
+  "context": "RUNTIME-003 wrote RuntimeEvents to data/events/runtime/*.jsonl but never read them back — a process restart silently lost the ability to reconstruct any prior run, even though the file on disk still had the data. Separately, MVP-002+ (Outcome/Learning/Self Review) will eventually need a place to keep reusable knowledge distinct from raw execution history, but must not conflate that with ConversationSession (bounded in-memory) or auto-harvest every run into permanent memory before any review step exists.",
+  "decision": "RuntimeEventStore now replays its persist_dir's *.jsonl files at construction (sai.runtime.history.load_runtime_history) into the existing in-memory recent-buffer + per-run index — same JSONL files, no new format, no database (ADR-010 still holds). Malformed/short lines are skipped and counted, never raised. run_summary() gained request_id/started_at/completed_at/final_status, derived only from events actually present (never fabricated), and correctly reads the terminal event's own status field rather than assuming event *type* implies outcome (CORE_RUN_COMPLETED fires for both ok and degraded runs). A new GET /v1/runs endpoint returns compact multi-run summaries (no raw per-event payloads). Independently, sai.runtime.memory introduces MemoryRecord {id, kind∈{CASE,PATTERN,PROCEDURE}, created_at, source_run_ids, title, content, metadata, status} in its own append-only JSONL store (data/memory/records/), with the same malformed-line-safe loader (shared via sai/runtime/jsonl_store.py — moved to sai/jsonl_store.py in FOUNDATION-CORR-001 to break a circular import, see ADR-029). SaiCore now holds both self.events (history) and self.memory (records) as clearly separate concerns; nothing in this task auto-creates a MemoryRecord from a run or from ConversationSession — that remains future work (MVP-004).",
+  "consequences": [
+    "A live Sai runtime now genuinely survives kill+restart with full run reconstruction — proven against real mock and live-Qwen runs, not just unit tests",
+    "RuntimeEventStore/MemoryStore both default persist=False for bare construction (mirrors existing persist_events convention) so tests and ad-hoc SaiCore() calls never silently touch real project data; sai/runtime/server.py explicitly opts into persist_events=True and persist_memory=True for the real runtime",
+    "safe_status() exposes runtime_history/memory_store counts only — no paths, no content previews, no secrets",
+    "Startup RAM stays bounded: recent buffer capped at max_recent as before; full per-run history is kept for correctness at MVP scale — a hard cap on total disk-scan size is explicitly deferred until real volume justifies it (ADR-010 principle)",
+    "MVP-002 (Personal Context), Knowledge retrieval, and SELF-001 remain out of scope and were not started"
+  ],
+  "area": "runtime"
+}

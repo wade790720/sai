@@ -1,0 +1,5 @@
+{
+  "status": "verified",
+  "maturity": "VERIFIED",
+  "note": "FOUNDATION-CORR-001 §19: GET /v1/status now includes runtime_identity {pid, started_at, git_commit (best-effort, cached once), spec_version (from SPEC.yaml), workspace_id, port}. Lets a reviewer tell which of several running processes they're actually hitting. No process management added."
+}

@@ -1,0 +1,5 @@
+{
+  "status": "verified",
+  "maturity": "VERIFIED on the PR #5 branch; not merged or deployed",
+  "note": "PersonalContextStore._append_and_index holds the reentrant _write used by reset/restore, so direct create() and POST /v1/context cannot be lost to a reset/restore file replace, in any workspace. Citation prefix scans (runtime and UI) are linear: the column is carried forward and the thematic-break check is a one-pass table. This corrects the RC3 claims that every writer was locked and both scanners were linear."
+}

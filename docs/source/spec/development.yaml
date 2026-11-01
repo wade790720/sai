@@ -1,0 +1,16 @@
+development:
+  prefer:
+    - simple
+    - observable
+    - testable
+    - modular
+    - replaceable
+  avoid_unless_required:
+    - microservices
+    - kafka
+    - redis
+    - large-distributed-architecture
+    - premature_database
+    - premature_3d
+    - exhaustive_concept_similarity_sweeps
+

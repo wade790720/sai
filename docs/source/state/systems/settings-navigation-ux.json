@@ -1,0 +1,5 @@
+{
+  "status": "verified",
+  "maturity": "UI build and local browser smoke verified; user visual acceptance pending",
+  "note": "SETTINGS-ENGINES-V4-001 (2026-10-31): V4 settings (?view=settings) mounts ProviderControl under the model-key rows. Cards show status, the last check, models, the preferred model, tracked quota and the connection check. The key row remains the only key form. The old settings rail and RuntimeControl are not on this page."
+}

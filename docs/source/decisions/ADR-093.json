@@ -1,0 +1,12 @@
+{
+  "id": "ADR-093",
+  "title": "Canonical docs are stored one part per file behind indexes, and every session reads a bounded Tier 0",
+  "status": "accepted",
+  "date": "2026-11-01",
+  "spec_version": "0.26",
+  "area": "docs",
+  "context": "DOCS-CONTEXT-BUDGET-001. AGENTS.md and the always-on Cursor rule told every session to read SPEC.yaml (~77k tokens) and CURRENT_STATE.json (~90k), plus DECISIONS.json (~60k) for architecture work, before any change: about 170k-230k tokens per ticket, mostly unrelated to it. LOG.jsonl (~300k) had no tail command. Measured on main 982fa8b with one token per CJK character and one per 3.6 other characters.",
+  "decision": "(1) SPEC.yaml, CURRENT_STATE.json and DECISIONS.json keep their names and authority but become indexes; content lives in docs/source/spec/, state/ and decisions/, one part per file. (2) SPEC sections are cut at top-level keys and concatenate to the old text byte for byte; STATE and DECISIONS load to deep-equal objects with the same key order (scripts/split_docs_source.py --check-against REV). (3) sai/docs_source.py is the one loader; build_docs_bundle, validate_docs, devlog and the runtime spec-version read use it, and the docs bundle content is unchanged. (4) LOG.jsonl is not split, because verify_log_corrections references rows by number; ctx.py log and devlog.py tail read its end. (5) Tier 0 is AGENTS.md (short form; detail moved unchanged to docs/handbook/04-developer/agent-reference.md), the generated docs/source/BRIEF.md and always-on rules. (6) validate_docs enforces the reading budget (Tier 0 <= 8000, AGENTS.md <= 2500, BRIEF <= 3000, each part <= 8000; exemptions need a reason) and BRIEF freshness.",
+  "consequences": "SPEC 0.26 docs_layout. Tier 0 drops from ~170k to ~3.5k tokens; a typical ticket reads a few SPEC sections and STATE parts. Editing moves to part files; a new ADR or system needs an index line (ctx.py reindex for ADRs). The portal's open-in-editor for SPEC, STATE and DECISIONS lands on the index line that names the part file. state/systems/knowledge-intake-pipeline.json is exempt from the part budget until its note is trimmed. SPEC holds knowledge_growth twice; the later section wins as before, and validate_docs now warns about it. docs/reports was not moved because LOG rows and Notion tickets name its paths; .cursorindexingignore keeps it out of Cursor search instead.",
+  "acceptance_note": "Owner approved starting DOCS-CONTEXT-BUDGET-001 on 2026-11-01. Equivalence check against main passes; tests in tests/test_docs_context_budget.py."
+}

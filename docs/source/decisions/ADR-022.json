@@ -1,0 +1,16 @@
+{
+  "id": "ADR-022",
+  "title": "Knowledge ownership is Bundle-level KnowledgeScope (workspace | knowledge_pack | staging)",
+  "status": "accepted",
+  "date": "2026-09-13",
+  "spec_version": "0.3",
+  "context": "ADR-021 defined Kernel/Workspace/Pack conceptually. K-003 ingestion needs a machine-readable destination without multi-workspace runtime or per-object owner fields.",
+  "decision": "Require KnowledgeBundle.scope {kind, id}. Allowed kinds: workspace, knowledge_pack, staging. Forbid Kernel and Template as Knowledge content owners. Object IDs are unique within a Scope/Bundle (conceptual identity = scope_id + object_id). No silent default scope on parse. No per-object workspace_id. Current examples use workspace.local-default. Cross-scope references and Pack install semantics remain OPEN.",
+  "consequences": [
+    "Canonical YAML bundles must declare scope",
+    "export_knowledge_ui preserves scope in generated Knowledge bundle JSON",
+    "K-003 must pass explicit destination_scope",
+    "Principle.scope remains applicability text — not ownership"
+  ],
+  "area": "knowledge"
+}

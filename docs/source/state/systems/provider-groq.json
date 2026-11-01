@@ -1,0 +1,6 @@
+{
+  "status": "verified",
+  "maturity": "IMPLEMENTED + live VERIFIED with the user's key",
+  "note": "RUNTIME-SETTINGS-GROQ-001: the 'Llama 4' slot became the Groq provider (id groq, GROQ_API_KEY unchanged, default openai/gpt-oss-120b). Cause: Groq retired meta-llama/llama-4-scout-17b-16e-instruct; its /models for this key lists only allam-2-7b, openai/gpt-oss-120b, openai/gpt-oss-20b, qwen/qwen3.8-27b as chat models, so every call returned model_not_found. An old llama4 settings row carries only its on/off switch (never the dead model). Live: Test connection ok on openai/gpt-oss-120b in 654 ms.",
+  "accepted": "ACCEPTED 2026-10-31 by Owner: 測試連線 on /?view=settings showed 可用 (PROVIDERS-HEALTH-001 route sentence)"
+}

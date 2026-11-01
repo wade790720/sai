@@ -1,0 +1,7 @@
+permission_hard_rules: >
+  R-001: PermissionLayer.check also reads the action text. A hard rule (root or bulk destruction,
+  forced history rewrite, security weakening, purchase completion, secret exfiltration) BLOCKS at
+  any level; an action that touches a stored secret (.env, keys, credentials) is at least ask.
+  Text only tightens a level's policy, never loosens it. A fixed en/zh phrase list: paraphrases
+  fall to the level policy. Not a Reflex Layer and not automatic tool authorization.
+

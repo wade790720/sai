@@ -1,0 +1,86 @@
+# LIVING-002C — YouTube Source + NotebookLM Bridge
+youtube_connector:
+  status: implemented
+  source_task: LIVING-002C
+  module: sai/connectors/youtube/
+  mode: READ_ONLY
+  platform_reality: >
+    YouTube's official Data API can LIST a video's caption tracks, but
+    captions.download only works for a video the authorized account owns.
+    There is no official, keyed, general way to download the captions of an
+    arbitrary public video. Metadata acquisition and transcript acquisition
+    are therefore separate capabilities with separate trust stories, and this
+    connector keeps them apart instead of papering over the gap.
+  metadata:
+    official_surfaces:
+      - oEmbed (https://www.youtube.com/oembed) — no key, public, documented. Title and channel name.
+      - YouTube Data API videos.list with YOUTUBE_API_KEY — adds channel id, publish date, duration, language.
+    rule: >
+      Neither is required. Without an answer a video still imports with its id
+      and canonical URL, and the missing fields stay missing — a title invented
+      from a URL slug would be a fabricated fact about someone's video.
+    failure_policy: a metadata failure is a warning, never an import failure
+  transcript:
+    interface: TranscriptProvider (fetch(video_id) -> TranscriptResult)
+    methods:
+      USER_PROVIDED: a file the person passed with --transcript (.txt/.md)
+      LOCAL_SUBTITLE: a .vtt/.srt already on their disk
+      UNOFFICIAL_AUTO: yt-dlp, optional and import-guarded
+    authority:
+      source_task: LIVING-002C-LIVE-001
+      hard_rule: ACQUISITION_METHOD_IS_NOT_SOURCE_AUTHORITY
+      why: >
+        The first version derived a single `official` boolean from the
+        acquisition method, so "the person handed Sai a file" came out as
+        official. A user-supplied transcript may have come from YouTube's
+        panel, a paid transcription service, someone typing it out, or a file
+        edited afterwards. Sai cannot tell and must not imply that it can.
+      values:
+        PLATFORM_VERIFIED: obtained through a verifiable official platform path
+        USER_SUPPLIED: the person provided it; its origin is their claim
+        UNOFFICIAL: obtained through behaviour the platform does not support
+        UNKNOWN: nothing can be said about where it came from
+      defaults:
+        USER_PROVIDED: USER_SUPPLIED
+        LOCAL_SUBTITLE: USER_SUPPLIED
+        UNOFFICIAL_AUTO: UNOFFICIAL
+      granted_not_inferred: >
+        PLATFORM_VERIFIED is never derived from a filename, an extension or a
+        user claim. TranscriptResult refuses construction as PLATFORM_VERIFIED
+        without `verified_by` naming what performed the verification, and
+        FileTranscriptProvider rejects the value outright — reading a file off
+        a disk is not the platform verifying it. Today nothing can grant it.
+      claimed_origin: >
+        An optional free-text user claim (e.g. youtube_transcript_panel),
+        preserved through to STAGING as a claim. It never changes authority.
+      no_dual_truth: >
+        The ambiguous `official` field was removed rather than redefined.
+        `platform_verified` is derived strictly from authority.
+    unofficial_policy: >
+      yt-dlp is NOT a declared dependency, the import is guarded, and its
+      absence degrades to a clear instruction. Every transcript it produces is
+      stamped UNOFFICIAL_AUTO with a warning. Sai Knowledge must not depend on
+      unofficial platform behaviour, so it structurally does not.
+    forbidden: [browser automation, logged-in session scraping, cookie use]
+  fidelity:
+    rolling_duplicates: >
+      YouTube auto-captions scroll, repeating the tail of the previous cue.
+      Exact repeats and strict prefix-extensions are collapsed and counted; a
+      speaker who genuinely repeats a sentence keeps both.
+    timestamps: >
+      A heading every ~120s, not a stamp on every line. Per-line stamps
+      dominate retrieval; none at all leaves a citation pointing at
+      "somewhere in two hours".
+    speakers: preserved when the file has them, never inferred from turn-taking
+    completeness: >
+      coverage_ratio = last cue end / video duration. None when the duration is
+      unknown — a completeness claim without a denominator is not a
+      measurement, so `complete` is a tri-state.
+    no_summarization: >
+      A Source contains what was actually said. Once a summary is stored as the
+      Source there is nothing left to check it against.
+  identity: provider + external_id (the 11-character video id)
+  url_hosts: [youtube.com, www.youtube.com, m.youtube.com, music.youtube.com, youtu.be, youtube-nocookie.com]
+  url_forms: ["watch?v=", "youtu.be/", "/shorts/", "/live/", "/embed/", "/v/", "bare id"]
+  cli: "sai youtube import <url> --transcript <file> [--collection <id>] [--offline]"
+

@@ -1,0 +1,1 @@
+"RUNTIME-RESTORE-001 (2026-10-14): open Sai at http://localhost:5173 via `npm run dev` (Vite binds [::1]; the plugin starts the real runtime on 127.0.0.1:8787). server.strictPort is true: the runtime CORS allows only :5173, so a busy port now stops Vite instead of silently serving the UI on another port where every API call fails."

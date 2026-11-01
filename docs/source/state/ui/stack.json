@@ -1,0 +1,13 @@
+[
+  "React",
+  "TypeScript",
+  "Vite",
+  "@xyflow/react",
+  "motion",
+  "Lucide",
+  "three",
+  "@react-three/fiber",
+  "@react-three/drei",
+  "i18next",
+  "react-i18next"
+]

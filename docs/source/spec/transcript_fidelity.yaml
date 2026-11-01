@@ -1,0 +1,52 @@
+# LIVING-002C-LIVE-002 — transcript content fidelity (found by the first real import)
+transcript_fidelity:
+  status: implemented
+  source_task: LIVING-002C-LIVE-002
+  found_by: >
+    The first real import: a 32-minute Chinese interview, transcript taken
+    from NotebookLM. The import reported success and the result was unusable.
+  ideographic_spacing:
+    problem: >
+      The export put a space between every ideograph ("一 個 人"). It reads
+      normally to a person and is catastrophic for retrieval: Sai's CJK
+      tokenizer builds overlapping bigrams from ADJACENT characters, so every
+      token became a single character. Measured on the real file: 965 tokens
+      of which 874 were single characters. Single-character tokens match
+      almost everything, which is the same as matching nothing.
+    fix: >
+      Measured, then repaired, never assumed. Only ideograph-to-ideograph
+      spaces are removed, and only when they exceed 30% of adjacent pairs, so
+      ordinary typography ("年營收 4 億") and a document with one incidental
+      space are untouched. The repair is reported as a warning rather than
+      applied silently.
+    measured_after: 5009 tokens, 4986 of them multi-character
+  segmentation:
+    problem: >
+      The transcript arrived as one unbroken 18,988-character line. The K-003
+      segmenter cuts on headings and blank-line paragraphs, so the whole
+      interview staged as ONE segment — unquotable, and large enough to swamp
+      any context it was retrieved into.
+    fix: >
+      A long run is split at REAL sentence boundaries (。！？!?；;) and
+      regrouped into ~400-character paragraphs. No sentence is ever cut in
+      half. When a source has no sentence punctuation at all, hard slices are
+      used rather than leaving one unusable block, and that is reported.
+    sparse_punctuation: >
+      Regions are only ever split where the source really ends a sentence, so
+      a transcript with little punctuation produces coarse regions. That is
+      reported ("regions average N characters") instead of being hidden by
+      inventing boundaries inside somebody's sentence.
+    measured_after: 10 citable segments; four sample questions each retrieve a different one
+  title_header:
+    problem: >
+      The Notion path has always led with an H1; the YouTube path did not, so
+      the cached file opened as an anonymous wall of text and the segmenter
+      lost its first cut.
+    fix: the envelope's content carries "# <title>"
+  envelope_is_the_source_of_truth:
+    problem: >
+      import_video wrote the raw transcript to disk while the envelope carried
+      the titled version, so the file and the envelope described different
+      text and the recorded content hash belonged to neither reader's view.
+    fix: the envelope's own content is what gets written and what gets hashed
+

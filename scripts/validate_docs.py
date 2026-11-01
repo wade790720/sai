@@ -12,6 +12,9 @@ from pathlib import Path
 import yaml
 
 ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT))
+
+from sai import docs_source  # noqa: E402  (split sources + reading budget, DOCS-CONTEXT-BUDGET-001)
 _vlc_spec = importlib.util.spec_from_file_location("verify_log_corrections", ROOT / "scripts" / "verify_log_corrections.py")
 log_corrections = importlib.util.module_from_spec(_vlc_spec)
 _vlc_spec.loader.exec_module(log_corrections)
@@ -355,6 +358,22 @@ def validate_scenes() -> list[str]:
     return errors
 
 
+def validate_split_and_budget(root: Path = ROOT) -> list[str]:
+    """DOCS-CONTEXT-BUDGET-001: indexes match their files, BRIEF.md is current, reading budget holds."""
+    source = root / "docs" / "source"
+    errors, warnings = docs_source.check_layout(source)
+    for w in warnings:
+        print("WARN:", w)
+    brief = source / docs_source.BRIEF_FILE
+    if not errors:
+        if not brief.is_file():
+            errors.append("docs/source/BRIEF.md is missing: python scripts/ctx.py brief --write")
+        elif brief.read_text(encoding="utf-8") != docs_source.build_brief(source):
+            errors.append("docs/source/BRIEF.md is out of date: python scripts/ctx.py brief --write")
+    errors.extend(docs_source.check_budget(root))
+    return errors
+
+
 def main() -> int:
     errors: list[str] = []
 
@@ -373,7 +392,7 @@ def main() -> int:
         return 1
 
     try:
-        spec = yaml.safe_load(spec_path.read_text(encoding="utf-8"))
+        spec = docs_source.load_spec(spec_path)
         if not isinstance(spec, dict):
             errors.append("SPEC.yaml root must be object")
         else:
@@ -390,7 +409,7 @@ def main() -> int:
         errors.append(f"SPEC.yaml parse error: {exc}")
 
     try:
-        state = load_json(state_path)
+        state = docs_source.load_state(state_path)
         if not isinstance(state, dict):
             errors.append("CURRENT_STATE.json must be object")
         else:
@@ -408,7 +427,7 @@ def main() -> int:
         errors.append(f"CURRENT_STATE.json parse error: {exc}")
 
     try:
-        decisions = load_json(decisions_path)
+        decisions = docs_source.load_decisions(decisions_path)
         if not isinstance(decisions, list):
             errors.append("DECISIONS.json must be array")
         else:
@@ -470,10 +489,14 @@ def main() -> int:
     if roadmap_path.exists():
         try:
             roadmap = yaml.safe_load(roadmap_path.read_text(encoding="utf-8"))
-            errors.extend(validate_roadmap(roadmap, load_json(state_path)))
+            errors.extend(validate_roadmap(roadmap, docs_source.load_state(state_path)))
         except Exception as exc:  # noqa: BLE001
             errors.append(f"ROADMAP.yaml mapping check error: {exc}")
 
+    try:
+        errors.extend(validate_split_and_budget())
+    except Exception as exc:  # noqa: BLE001
+        errors.append(f"split sources / reading budget check error: {exc}")
     errors.extend(validate_scenes())
     errors.extend(validate_handbook())
     errors.extend(validate_log_corrections())

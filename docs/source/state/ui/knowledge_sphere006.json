@@ -1,0 +1,42 @@
+{
+  "task": "SAI-UX-006",
+  "status": "DONE/SUCCESS 2026-10-13 (Owner Visual/Product PASS; executor closeout; not Chief FINAL PASS)",
+  "scope": "Visual/UI UX only; genuine R3F spheres, same Home identity, on-demand inspector",
+  "composition": "Owner chose concentrated initially; manually authored sparse alternative available; no automatic organizing/growth",
+  "data": "Explicit isolated in-memory MOCK18/90 visual fixture; normal scene reuses recorded IDs/edges; no new authority store or inference",
+  "hierarchy": "Universe/Galaxy3D; original Concept2D and005 source/governance assets retained",
+  "verification": {
+    "typescript_build": "PASS; latest Vite15.92s; export prehooks skipped to preserve Knowledge bytes",
+    "scoped_lint": "PASS; zero warnings/errors",
+    "existing_regressions": "knowledge-merge, circuit-geometry, relationship-explorer147 PASS; i18n12PASS",
+    "browser": "110/110PASS from four complete desktop/mobile en/zh-TW contexts and two cold no-WebGL contexts; physical handset unverified",
+    "final_label_fix": "All four comparisons recaptured; independent second bounded verdict resolved remaining collision; original five fixes resolved",
+    "review_scope": "Original five repairs only; not whole-surface or Owner/Chief Architect acceptance",
+    "recordings": "Complete actual WebGL2 mouse/touch interaction, camera trace; desktop26.12s/mobile16.88s"
+  },
+  "delivery": {
+    "local_prototype": "http://127.0.0.1:5173/knowledge?network=mock",
+    "review_archive": "http://127.0.0.1:8796/",
+    "report": "docs/reports/sai-ux006-20261013/executor-report.md",
+    "notion_ticket": "https://app.notion.com/p/3f756cf4ab038179ae3cdb08c4bc5b11",
+    "git_head": "87986a08d6852bf934ab2b3b370434e51024d239"
+  },
+  "boundary": "No backend/API/schema/extraction/graph algorithm/governance/reset changes; Owner8787/data untouched; no provider calls; no merge/commit/push",
+  "stop_after": "SAI-UX-006",
+  "next": "Stop006; preserve Owner visual acceptance recorded separately in Notion; wait independent technical review; Claude functional scope remains a separate ticket; no004",
+  "publication": {
+    "authorization": "Owner explicitly requested commit/push on2026-10-13",
+    "branch": "codex/sai-core-contextual-hud",
+    "scope": "WORLD-UI-002/SAI-UX-005 UI dependencies plus SAI-UX-006 visual prototype and evidence",
+    "status": "Normal push succeeded; GitHub branch SHA independently read back",
+    "acceptance": "Review retained; existing Owner visual feedback in Notion preserved; independent technical review is separate",
+    "excluded": [
+      "sai/runtime/server.py",
+      "tests/test_reset_context_workspace.py",
+      "ui/src/generated/knowledge.bundle.json",
+      "pre-existing personal-context state note"
+    ],
+    "implementation_commit": "779d840bbea996511c916a934e7117920aa4a212",
+    "evidence": "docs/reports/sai-ux006-20261013/evidence/publication-remote-proof.json"
+  }
+}

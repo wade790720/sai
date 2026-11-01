@@ -1,0 +1,5 @@
+{
+  "status": "verified",
+  "maturity": "VERIFIED (local seam)",
+  "note": "RUNTIME-KEYS-001 + RUNTIME-SETTINGS-002.1: API keys only inside engine detail drawer (masked ···last4); POST /v1/providers/keys → .env.local; no duplicate key form on the page AUDIT-007 2026-10-30：a secret containing a newline or carriage return is rejected before reload, and Tavily, Brave, and Typesafe keys are redacted."
+}

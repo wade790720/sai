@@ -1,0 +1,11 @@
+universes:
+  # v0.1 legacy. Not on the runtime path; kept for the old CLI only (ADR-078 exempt_keys).
+  - id: general
+    title: General
+  - id: coding
+    title: Coding
+  - id: lol
+    title: LOL
+  - id: marketing
+    title: Marketing
+

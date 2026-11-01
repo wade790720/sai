@@ -1,0 +1,40 @@
+{
+  "source": "Notion Sai Development Tickets, full-board SQL 2026-10-13 after SAI-BOARD-CLOSEOUT-001: In Progress 0, Review 0",
+  "meaning": "Done = executor closeout with ticket-scoped evidence (Executor SUCCESS). Chief Architect FINAL PASS is a separate, not-yet-granted signature for every ticket below.",
+  "done_success": [
+    "SAI-UX-001",
+    "SAI-UX-002",
+    "SAI-UX-003",
+    "SAI-UX-006",
+    "SAI-UX-007",
+    "SAI-UX-008",
+    "SAI-UX-008-VERIFY-001",
+    "WORLD-UI-002",
+    "SAI-UX-EPIC-001 (bounded UI sprint)",
+    "SAI-RELEASE-001",
+    "SAI-RELEASE-001-FIX-001",
+    "SAI-REPO-HYGIENE-001",
+    "RUNTIME-CHAT-001 (Notion Done / SUCCESS, 2026-10-24: capped live Qwen grounding smoke verified; Owner accepted the citation UX on V4 /next)"
+  ],
+  "cancelled": [
+    "SAI-UX-005 (superseded by SAI-UX-006)",
+    "KNOWLEDGE-COUNCIL-001 (Notion Cancelled, Result PENDING: paused until the Knowledge Admission architecture is decided again; Jev as System-1 gate, a three-model Council only as conditional escalation)"
+  ],
+  "blocked": {
+    "SAI-RESET-001": "Blocked / Result PENDING (Notion, 2026-10-13). Executor preparation and scratch rehearsal reported READY YES on 2026-10-04; that is NOT Chief Architect safety acceptance. Open independent checks (Chief review 2026-10-04): full-suite failures incl. TEST-ISOLATION-002 Vite tests, path-by-path RESET/ARCHIVE-ONLY/PRESERVE inventory, live before->after counts, PRESERVE data/dev devlog change, snapshot scope, code-level spend-safety proof, workspace_id fix diff. The Owner has NOT authorized a real reset. Real data must not be reset."
+  },
+  "todo_followups": [
+    "SAI-UX-004",
+    "SAI-UX-003-DOC-001",
+    "SEC-HTTP-OVERSIZE-DELIVERY-001",
+    "SEC-HTTP-CONNECTION-CLOSE-001 (P1)"
+  ],
+  "chief_architect_final_pass": false,
+  "evidence": {
+    "repo": "docs/reports/** (report md, at most 3 key screenshots each; other evidence is not tracked since DOCS-PRUNE-001, .gitignore; exception: sai-ux-20261012 keeps its A/B deliverable design-comparison.html and its image evidence/before-core.png)",
+    "archive_docs_prune": "C:/Users/Wade_TPE/Desktop/sai 資料集/reports-evidence-archive/ (DOCS-PRUNE-001, 2026-10-25: 1,068 files from 14 report folders, sha256 verified; SHA256SUMS.txt and manifest.json in the archive root)",
+    "archive": "C:/Users/Wade_TPE/Documents/Sai-QA-Archive/2026-10-13/docs/reports/** (950 raw QA files recovered from stash; outside the repo; manifest-sha256.json)"
+  },
+  "snapshot_scope": "Statuses as of the SAI-BOARD-CLOSEOUT-001 full-board query (2026-10-13). Later tickets change the board; TEST-ISOLATION-003, SEC-HTTP-BASELINE-001 and DOCS-STATE-SYNC-001 were in Review afterwards. This ledger is not live telemetry.",
+  "status_corrections": "2026-10-24 (LIVING-DOCS-V4-WAVES): RUNTIME-CHAT-001 and KNOWLEDGE-COUNCIL-001 moved out of blocked; Notion is the authority."
+}

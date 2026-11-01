@@ -1,0 +1,14 @@
+{
+  "id": "ADR-019",
+  "title": "Four-model decision support direction",
+  "status": "accepted",
+  "date": "2026-09-13",
+  "spec_version": "0.2",
+  "context": "Sai is more than a chatbot or agent swarm; it needs coordinated models.",
+  "decision": "Future decision support combines Knowledge Model + World Model + Self Model + Goal Model → Decision/Recommendation. This is architecture direction, not current implementation truth.",
+  "consequences": [
+    "Roadmap batches sequence Knowledge → Epistemics → Self/Guidance",
+    "Do not mark four-model fusion as implemented"
+  ],
+  "area": "architecture"
+}

@@ -1,0 +1,8 @@
+{
+  "task": "V4 wave 2: KNOWLEDGE-FILE-PICKER, VIDEO-URL-ENTRY, PROJECT-LIFECYCLE, KNOWLEDGE-NODE-EDIT (in-place rename part)",
+  "status": "IMPLEMENTED; committed directly on local main, 30e35cc -> 6d87782 (not pushed)",
+  "commits": "KNOWLEDGE-FILE-PICKER da268da + fix 6d87782; KNOWLEDGE-NODE-EDIT rename 9847f36 (KNOWLEDGE-RENAME-INLINE); VIDEO-URL-ENTRY 28b7a5d; PROJECT-LIFECYCLE 0a48449",
+  "behavior": "File-under picker grouped by domain with '+ New concept' (POST /v1/growth/candidates); a link on its own offers the video page or Read into Sources (POST /v1/sources/read); projects not touched for 30 days fold into '+N archived', archive from the inspector, daily draft takes 3 active projects; rename a domain (PATCH /v1/world/domains/{id}) or a candidate concept in place",
+  "tests": "vitest, the related pytest and vite build green (no counts recorded); sandbox browser check",
+  "scope_note": "Wave 2 scope for KNOWLEDGE-NODE-EDIT was in-place rename (9847f36). 移到領域屬第三波 403a0f3"
+}

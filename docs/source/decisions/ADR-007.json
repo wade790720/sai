@@ -1,0 +1,15 @@
+{
+  "id": "ADR-007",
+  "title": "Living Documentation — structured source + visual portal",
+  "status": "accepted",
+  "date": "2026-09-13",
+  "spec_version": "0.1",
+  "context": "Markdown-only continuity is hard for humans and still insufficient for agents without structure.",
+  "decision": "Canonical truth lives in docs/source (YAML/JSON/JSONL). Humans explore via /docs Living Documentation portal. Visual UI is never source of truth.",
+  "consequences": [
+    "Agents read SPEC.yaml / CURRENT_STATE.json / LOG.jsonl / DECISIONS.json",
+    "UI consumes generated docs.bundle.json",
+    "Legacy Markdown moved to docs/legacy after migration"
+  ],
+  "area": "documentation"
+}

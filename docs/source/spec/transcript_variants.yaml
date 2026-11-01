@@ -1,0 +1,55 @@
+# LIVING-002C-LIVE-004 — transcript variants coexist
+transcript_variants:
+  status: implemented
+  source_task: LIVING-002C-LIVE-004
+  module: sai/connectors/cache.py + sai/connectors/youtube/adapter.py
+  problem: >
+    The connector cache was keyed on the external id alone. A Notion page has
+    one text, so that was right for it; a YouTube video does not. The same
+    interview can have a transcript the person typed, one from YouTube's
+    panel, and one a model wrote down. Importing the second silently destroyed
+    the first — a MODEL_DERIVED transcript overwriting a USER_SUPPLIED file,
+    with no way to see what had been there.
+  identity:
+    source: unchanged — provider YOUTUBE + external_id video_id
+    variant: >
+      the transcript lineage: acquisition method, plus the model when one
+      produced it. "USER_PROVIDED", "LOCAL_SUBTITLE",
+      "GEMINI_YOUTUBE.gemini-3.8-flash". Two models are two variants, because
+      which model wrote it down is part of what the artifact is.
+    artifact: variant + the first 12 characters of the content hash
+  layout:
+    with_variants: |
+      data/connectors/youtube/<video_id>/
+          USER_PROVIDED.<hash>.md
+          USER_PROVIDED.import.json
+          GEMINI_YOUTUBE.gemini-3.8-flash.<hash>.md
+          GEMINI_YOUTUBE.gemini-3.8-flash.import.json
+    without_variants: >
+      Unchanged flat layout — <external_id>.md beside <external_id>.import.json.
+      Notion and NotebookLM pass no variant and behave exactly as before.
+    legacy: >
+      An item cached before variants existed is still recognised: the flat
+      ledger is read as a fallback, but only when its recorded
+      transcript_method matches the variant being asked about, so an older
+      transcript is not mistaken for a different one.
+  lineage_rule: >
+    Variants must NOT become two YouTube sources. The envelope id, external
+    id and URI are identical across variants; only the cached artifact and
+    the staging run differ.
+  reimport: >
+    Each variant keeps its own answer. A model import does not make a
+    previously imported human transcript look changed, and re-importing the
+    same variant with the same content stages nothing and does not even
+    restamp the file.
+  staging_run_id: >
+    K-003 derives a run id from a timestamp plus the content hash. Two
+    variants can legitimately hold identical text — two models agreeing, or a
+    person's file matching a model's output — and those collided. The
+    connector now supplies a run id that folds in a digest of the variant.
+  no_ranking: >
+    Nothing selects between variants. Ranking and automatic selection were
+    explicitly out of scope, and a silent choice is what caused this bug in
+    the first place. AUTHORITY_TRUST_ORDER remains a published constant that
+    the adapter does not import — asserted by test.
+

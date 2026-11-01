@@ -6,9 +6,9 @@ Sai 是一套個人認知作業系統（Personal Cognitive Operating System）�
 
 1. [`AGENTS.md`](AGENTS.md)：改任何東西之前的工作規則。
 2. [`docs/README.md`](docs/README.md)：文件地圖。手冊是解說，`docs/source/*` 是機器真相。
-3. [`docs/source/SPEC.yaml`](docs/source/SPEC.yaml)：Sai 應該是什麼。
-4. [`docs/source/CURRENT_STATE.json`](docs/source/CURRENT_STATE.json)：Sai 現在做到哪。
-5. 最近的 [`docs/source/LOG.jsonl`](docs/source/LOG.jsonl)：發生過什麼。
+3. [`docs/source/BRIEF.md`](docs/source/BRIEF.md)：自動產生的現況摘要，開工只需要讀它和 `AGENTS.md`。
+4. 機器真相：[`SPEC.yaml`](docs/source/SPEC.yaml)（應該是什麼）、[`CURRENT_STATE.json`](docs/source/CURRENT_STATE.json)（現在做到哪）、[`DECISIONS.json`](docs/source/DECISIONS.json)（為什麼）。這三份是索引，內容在 `docs/source/spec/`、`state/`、`decisions/`，用 `python scripts/ctx.py` 讀需要的部分。
+5. [`docs/source/LOG.jsonl`](docs/source/LOG.jsonl)：發生過什麼。用 `python scripts/ctx.py log --n 5` 看最近幾筆，不要整份讀。
 
 ## 怎麼啟動
 

@@ -1,0 +1,65 @@
+# SAI-V4-PRODUCTION-M2 — the person's highlights (ADR-064, decisions A + B)
+excerpt:
+  status: implemented
+  source_task: SAI-V4-PRODUCTION-M2
+  decision: ADR-064
+  module: sai/runtime/excerpts.py (ExcerptStore); HTTP in sai/runtime/server.py; recall in sai/runtime/context.py
+  meaning: >
+    An Excerpt records that the person marked a passage as important, with
+    their own note and intent. It is an act of attention, not a claim about the
+    world. It is NOT a KnowledgeBundle object and NOT a Candidate. The Knowledge
+    view may show it next to a Concept (a projection); it never becomes a Claim
+    or Evidence by itself.
+  fields: "id (exc_<12 hex>), workspace_id (server-derived, ADR-062), quote (1-500 chars, the short passage only), note (<= 2000), intent (INSIGHT | DISAGREE | QUESTION | APPLY), anchor, quote_origin, source_state (AVAILABLE | SOURCE_DELETED), filing {concept_ref | null, status, origin}, links [{excerpt_id, status}], created_at, updated_at, revision, status (ACTIVE | DELETED)"
+  anchor: >
+    chat: {kind: chat, thread_id, message_id, start, end, quote_hash}. start/end
+    are offsets in the RENDERED message text (a UI hint for re-highlighting);
+    quote_hash is sha256 of the whitespace-collapsed quote. video and web
+    anchors: see capture_surface.excerpt_anchors (M5); pdf page + range is
+    still refused.
+  quote_origin: >
+    Derived server-side from the anchored message, never from the client:
+    USER message -> USER_TEXT, ASSISTANT message -> SAI_REPLY. The quote must
+    occur in that message's text or the write is refused. The comparison
+    removes, on both sides, line-start heading / blockquote / list markers
+    (including ordered and nested), bold / italic / strike / code markers,
+    citation chips ([5], [S5], 【5】), <br> tags, link syntax, table pipes and
+    ALL whitespace; a quote that is empty after this is refused. TRANSCRIPT and
+    WEB_PAGE: capture_surface.excerpt_anchors; DOCUMENT is still reserved.
+  confirmation: >
+    Decision B: an Excerpt the person creates is CONFIRMED at creation
+    (confirmation_means USER_AUTHORED). This is not the model confirming its
+    own proposal; the author is the person. CONFIRMED means the person adopted
+    it, never external verification, and raises no authority.
+  filing: >
+    The concept the person leaves selected when saving is their decision
+    (status CONFIRMED, origin USER, or SAI_ACCEPTED when they kept Sai's
+    suggestion). Unfiled (null) is allowed. A later re-file is an edit.
+  links: >
+    Sai's links to earlier Excerpts are suggestions: status CANDIDATE until the
+    person removes one (REJECTED). Sai's inference text is reserved; M2 stores
+    none (no model call writes into an Excerpt).
+  never_evidence: >
+    An Excerpt is never Evidence and never source material for Knowledge
+    growth. A SAI_REPLY quote is model text the person found useful, so it can
+    never support anything (same rule as ASSISTANT_INFERENCE).
+  storage: "data/highlights/excerpts.jsonl, append-only, last row per id wins; an edit or delete is a new row with revision + 1; delete is a tombstone (status DELETED); malformed lines skipped and counted"
+  http: >
+    GET /v1/highlights?thread_id=&concept_ref=&limit= (this Workspace, ACTIVE only);
+    POST /v1/highlights/suggest {quote, note, intent, anchor} -> {filing, links}
+    (deterministic token overlap against Concepts and earlier Excerpts; writes nothing);
+    POST /v1/highlights {quote, note, intent, anchor, filing_ref, filing_origin, link_ids};
+    PATCH /v1/highlights/{id} {expected_revision, note?, intent?, filing_ref?, remove_link?};
+    DELETE /v1/highlights/{id}?expected_revision=. Writes use the allowed-origin
+    guard; a foreign or deleted id answers 404; a stale revision answers 409.
+  conversation_delete: "deleting a thread keeps its Excerpts and marks them SOURCE_DELETED (a new row each); the anchor stays for the record"
+  recall: >
+    Each turn may include up to 4 ACTIVE Excerpts whose quote, note or filed
+    concept label overlap the request (scoring_tokens, at least 2 shared tokens).
+    They form their own prompt block, labelled as the person's highlights with
+    their note, and are citable: the citation carries excerpt: true, excerpt_id,
+    thread_id, message_id, quote_origin. A SAI_REPLY excerpt is presented as the
+    person's saved note on an earlier Sai answer, not as a source. Excerpt rows
+    are excluded from the growth knowledge basis.
+  not_in_scope: "Sai inference text, pdf anchors, Excerpt -> Claim promotion, Frontier"
+

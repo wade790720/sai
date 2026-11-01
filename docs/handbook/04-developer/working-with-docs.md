@@ -18,6 +18,23 @@
 
 只能更新 `CURRENT_STATE` / `LOG`（經 `devlog.py`）等 canonical 檔——**不要**在 handbook 發明第二份狀態資料庫。
 
+## 拆檔後怎麼改 canonical 檔
+
+`SPEC.yaml`、`CURRENT_STATE.json`、`DECISIONS.json` 是索引，內容一個部分一個檔。目的是讓每次開工只讀需要的部分，不必整份載入。
+
+| 要改什麼 | 改哪裡 |
+|----------|--------|
+| SPEC 某一段 | `docs/source/spec/<key>.yaml`；新段落＝新檔＋在 `SPEC.yaml` 的 `sections` 加一行（順序就是 SPEC 的順序） |
+| SPEC 版本 | `spec/system.yaml` 的 `system.version`，以及 `SPEC.yaml` 的 `system_version` |
+| CURRENT_STATE 某一部分 | `docs/source/state/<key>.json`；短的值直接寫在 `CURRENT_STATE.json` |
+| 新增一個 system | `state/systems/<name>.json`，並把名稱加進 `CURRENT_STATE.json` 的 `systems.order` |
+| 新增 ADR | `docs/source/decisions/ADR-NNN.json`，再跑 `python scripts/ctx.py reindex` |
+| LOG | 只用 `python scripts/devlog.py add`；不改、不搬舊列（`verify_log_corrections.py` 用列號核對） |
+
+改完跑 `python scripts/ctx.py brief --write`，再跑 `python scripts/validate_docs.py`。驗證會檢查索引和檔案是否一致、BRIEF 是不是最新，以及閱讀預算：每次開工必讀（AGENTS.md＋BRIEF＋常駐規則）不超過 8,000 token，單一檔不超過 8,000 token。`python scripts/ctx.py budget` 可看目前用量。
+
+程式要整份文件時，用 `sai.docs_source` 的 `load_spec`、`load_state`、`load_decisions`，不要自己讀索引檔。
+
 ## 變更影響檢查（提議中的慣例，尚未核准）
 
 > 狀態：提議。2026-10-28 由 SAI-INTELLIGENT-LIBRARY-CLOSEOUT-001 提出，待 Chief Architect 與 Owner 決定。AGENTS.md 沒有改。
@@ -52,6 +69,7 @@ Sai 的能力有實質改變時，執行者要做一次文件與 Roadmap 的影�
 ## 驗證
 
 ```bat
+python scripts/ctx.py brief --write
 python scripts/validate_docs.py
 python scripts/build_docs_bundle.py
 ```

@@ -1,0 +1,17 @@
+{
+  "id": "ADR-042",
+  "title": "The /map live board gets production-grade 3D fidelity from procedural parts, studio reflections and bloom that only catches what a real event lit — and renders on demand, so an idle board draws nothing",
+  "status": "accepted",
+  "date": "2026-09-23",
+  "spec_version": "0.3",
+  "context": "The user asked for the /map 3D board to reach the fidelity of merodev.net (a Three.js Journey wall-of-fame portfolio: a glowing central chip with routed traces to detailed satellite models). Research: merodev's quality comes from 11 hand-modelled GLB assets, an HDRI studio environment, a dot-grid floor, selective bloom and a near-isometric camera. SPEC live_board's core rule is 'LIT = A REAL EVENT PASSED THROUGH IT; THE PLAN NEVER LIGHTS', so merodev's always-glowing centre chip cannot be copied: idle must stay dark. Baseline: flat boxes + box pins + Edges outlines + drei Grid on a green plate, camera cropping the plate, ~174 draw calls on every frame (default frameloop).",
+  "decision": "Presentation-only rebuild of the board's look, no change to layout, engine semantics, data sources or what lights: (1) procedural parts per chip kind instead of downloaded models (stage = nickel frame around a glass core; engine = glass core + black heatsink fins; store = flat memory package + glass status strip; io = metal connector shell whose mouth lights; process = module with capacitor cans), rounded packages, gull-wing gold leads for all chips in two instanced draws, deterministic non-semantic passives (boardDecor.passivesFor, checked in check-board-engine.mjs), copper traces as flat ribbons with gold vias, matte solder-mask plate with silkscreen and plated mounting holes, a dot-grid floor, baked contact + directional shadows (rendered once); (2) light: drei Environment built from Lightformers (no HDRI download) for reflections, low diffuse; ACES tone mapping; (3) lens: three's own EffectComposer + UnrealBloomPass + OutputPass on a half-float target with threshold 1.0 — only surfaces the engine drives above 1.0 (a lit chip's glass core, an active trace's glow ribbon, packets with trails) and status LEDs bloom; skipped on canvases < 700 px; (4) camera: FOV 26 from further back (near-isometric) with presets re-placed so the whole plate is framed; (5) frameloop='demand' with a Pump that invalidates only while engine.lit (new getter: busy, lit/fading chips, packets, flashes) — the per-second 'n 秒前' clock was moved into its own <Ago/> so it no longer re-renders the canvas; (6) screen-aligned HUD bracket labels in front of each chip (never skewed onto the plate — WORLD-UI-001.2 feedback), hidden with captions below 560 px.",
+  "consequences": [
+    "No new dependency: postprocessing comes from three/examples/jsm; the lazy /map chunk grows +86.6 kB raw / +26.5 kB gzip.",
+    "An idle board renders 0 frames; a frame is ~115 scene draws + ~13 post passes and happens only while something is lit or the camera moves (previously ~174 draws on every frame).",
+    "The SPEC rule is kept structurally: idle surfaces are authored below the bloom threshold, so nothing can glow without the engine driving it.",
+    "Procedural parts, not authored GLB models: detail is bounded by what code can model; swapping in modelled assets (with a licence review) is a possible later step, not assumed.",
+    "Under swiftshader (software GL) the half-float bloom does not appear; verified with a real GPU (ANGLE D3D11)."
+  ],
+  "area": "ui"
+}

@@ -1,0 +1,7 @@
+{
+  "task": "SAI-V4-PRODUCTION-M6a (no contract change)",
+  "status": "IMPLEMENTED + ENGINEERING VERIFIED; OWNER ACCEPTANCE PENDING; merged to main (PR #12, 40600f4)",
+  "what": "orbit Experience part from real Outcomes (review reflections de-duplicated, reply outcomes) and Patterns; Growth page (from orbit Experience/Skills and Profile) with outcomes, case/pattern counts, Adjustment Proposals with Approve/Reject (records the decision only; no executor exists); Skills honestly empty",
+  "gaps_for_m6b": "no list endpoint for CASE/PATTERN/PROCEDURE memory records; no Skill object; no review -> Case path (ADR-065 forbids it today); no UI to record a reply outcome; Self Review only by manual POST",
+  "tests": "vitest 53; Playwright 9 on isolated runtime; evidence docs/reports/m6a-screens/"
+}

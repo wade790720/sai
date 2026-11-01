@@ -1,0 +1,16 @@
+{
+  "id": "ADR-024",
+  "title": "One EventBus carries RuntimeEvents; UI must not invent activity",
+  "status": "accepted",
+  "date": "2026-09-13",
+  "spec_version": "0.3",
+  "context": "RUNTIME-002 exposed on_state_change. Need observable execution facts for future Core UI, Architecture Graph, Self Review, and replay without a second competing bus.",
+  "decision": "Extend existing EventBus with EventType.RUNTIME_EVENT. SaiCore emits ordered RuntimeEvent domain facts (sequence per run) through RuntimeEventPublisher, which stores in-memory (+ optional data/events/runtime JSONL) and publishes to the bus. RuntimeState remains phase labels; events are occurrence facts. No universe/agent events until those systems activate. SSE deferred; GET /v1/events polling first.",
+  "consequences": [
+    "Observers subscribe to EventBus or RuntimeEventPublisher",
+    "safe_status may derive from recent events",
+    "run_summary supports future SELF-001",
+    "entity_is_active is the Architecture Graph seam only"
+  ],
+  "area": "runtime"
+}

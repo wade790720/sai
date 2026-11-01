@@ -1,0 +1,5 @@
+{
+  "status": "verified",
+  "maturity": "IMPLEMENTED",
+  "note": "LIVING-001. sai/cognition/capabilities.py. Six capabilities exist: knowledge.propose_concept / propose_relation / add_evidence / strengthen, universe.record_growth, galaxy.propose_promotion. Enforcement is structural, not prompt-based: invoke() resolves through a frozen allow-list, no capability accepts a path or shell string, ownership is bound at construction, everything written is a CANDIDATE, and human approval lives outside the class. The module imports no subprocess/shutil/os.system/git/eval/exec - asserted by test."
+}

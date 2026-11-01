@@ -1,0 +1,14 @@
+{
+  "status": "Done",
+  "result": "SUCCESS",
+  "owner_ui_integration_authorized": true,
+  "published": true,
+  "new_commits": 4,
+  "main_unchanged": "52f45eaafa20f6d20be1023e279a02242436477c",
+  "blocking": null,
+  "native_runtime_gate": "PASS21 +focused recovery8; actual CORS/Start/Restart/reload/retry/persistence, no real keys/providers",
+  "report": "docs/reports/sai-release-001-fix-001-20261013/PUBLICATION_AUDIT.md",
+  "chief_architect_final_pass": false,
+  "ui_publication_commit": "d4d4d191081672d8bd3cc468db6f8cdfbebdbbad",
+  "main_verified_at_publication": "d4d4d191081672d8bd3cc468db6f8cdfbebdbbad"
+}

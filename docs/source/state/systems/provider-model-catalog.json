@@ -1,0 +1,5 @@
+{
+  "status": "verified",
+  "maturity": "IMPLEMENTED + live VERIFIED (Groq)",
+  "note": "RUNTIME-SETTINGS-GROQ-001: GET /v1/providers/{id}/models lists the chat models the configured key can use from the provider's own /models (OpenAI-compatible + OpenAI with Bearer, Anthropic with x-api-key), filtering speech/TTS/guard/embedding/image ids, cached 10 min (?refresh=1), falling back to config known_models with an error code. The Settings drawer picker uses it, marks a configured model the provider no longer serves ('已不提供') and warns; also fixed a duplicate <option> for a custom model. Live Groq: 4 chat models in 0.28 s, cached call 0 ms. The Add-engine drawer still uses the config list (no key yet). RUNTIME-SETTINGS-MODELS-002: the OS-drawn <select> was replaced by ModelPicker (themed popover, search over 113 Qwen models, keyboard, groups 可用 / 尚未檢查 / 無法使用 with the observed reason and latency or tracked % left); route health now persists to data/settings/route_health.json. Live: after real checks qwen-plus showed 可用 · 632 ms and qwen-plus-latest 免費額度已用完; the other 111 stay 尚未檢查 (Sai has no API for DashScope's free-quota table)."
+}
