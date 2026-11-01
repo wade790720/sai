@@ -99,6 +99,30 @@ providers:
     api_key_env: "DASHSCOPE_API_KEY"
     timeout_seconds: 60
 
+  # PROVIDERS-FREE-TIER-001 (Owner 2026-11-01): free-tier OpenAI-compatible providers.
+  # Extra keys of any provider: <api_key_env>_2 … _9 in .env.local; a key that gets
+  # QUOTA_EXHAUSTED / RATE_LIMITED hands the same call to the next key.
+  # Model ids below are defaults, not live-verified; set another on the Settings page.
+  nvidia:
+    type: openai_compatible
+    enabled: true
+    # NVIDIA API catalog (build.nvidia.com): trial credits, evaluation use per NVIDIA's terms.
+    base_url: "https://integrate.api.nvidia.com/v1"
+    model: "meta/llama-3.3-70b-instruct"
+    known_models: ["meta/llama-3.3-70b-instruct"]
+    api_key_env: "NVIDIA_API_KEY"
+    timeout_seconds: 90
+
+  cerebras:
+    type: openai_compatible
+    enabled: true
+    # Cerebras Inference free tier (daily token limit).
+    base_url: "https://api.cerebras.ai/v1"
+    model: "gpt-oss-120b"
+    known_models: ["gpt-oss-120b", "llama-3.3-70b"]
+    api_key_env: "CEREBRAS_API_KEY"
+    timeout_seconds: 60
+
   # Legacy Chat Completions cloud path (optional compatibility)
   cloud_openai_compatible:
     type: openai_compatible
@@ -163,6 +187,8 @@ routing_rules:
   # resolve here — qwen first for free quota; chat / knowledge_extraction unchanged.
   library:
     - qwen
+    - cerebras
+    - nvidia
     - groq
     - kimi
     - openai
@@ -188,6 +214,6 @@ privacy_preference:
   local_only:
     allow: [mock, local_openai_compatible, hermes]
   balanced:
-    allow: [mock, local_openai_compatible, hermes, anthropic, openai, kimi, groq, qwen, cloud_openai_compatible]
+    allow: [mock, local_openai_compatible, hermes, anthropic, openai, kimi, groq, qwen, nvidia, cerebras, cloud_openai_compatible]
   any:
-    allow: [mock, local_openai_compatible, hermes, anthropic, openai, kimi, groq, qwen, cloud_openai_compatible]
+    allow: [mock, local_openai_compatible, hermes, anthropic, openai, kimi, groq, qwen, nvidia, cerebras, cloud_openai_compatible]

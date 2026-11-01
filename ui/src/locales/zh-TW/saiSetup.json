@@ -27,6 +27,7 @@
     "saved": "金鑰已儲存",
     "saveFailed": "金鑰沒有存成功。請再試一次。",
     "loadFailed": "讀不到你的模型金鑰。",
+    "dataTo": "免費額度。你的訊息和資料會送到 {{provider}}（{{host}}）。",
     "retry": "再試一次"
   },
   "language": {

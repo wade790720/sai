@@ -1,11 +1,21 @@
 system:
   name: Sai
-  version: "0.23"
+  version: "0.24"
   type: Personal Cognitive Operating System
   project_root: "C:\\Users\\Wade_TPE\\Documents\\Sai"
   status: Active
   authority: Wade + Sai Architecture Review
   change_note: >
+    2026-11-01 (PROVIDERS-FREE-TIER-001 / ADR-091, Owner approved on
+    the ticket): version 0.24. Two free-tier OpenAI-compatible providers,
+    nvidia (NVIDIA API catalog) and cerebras, join the provider list on the
+    existing openai_compatible adapter; privacy balanced and any allow
+    them, local_only does not; routing_rules.library lists them, so a
+    library grant may name them. One provider may hold several keys:
+    <api_key_env>, then _2 to _9, in .env.local or the environment only. A
+    key refused with QUOTA_EXHAUSTED or RATE_LIMITED hands the same call to
+    the next key before the model chain moves; TIMEOUT, NETWORK and
+    PROVIDER_ERROR never change key.
     2026-11-01 (CAPTURE-HELLO-ORIGIN-001, architect chose (b), Owner
     confirmed): version 0.23. GET /v1/capture/hello with absent Origin
     still proves with the Workspace's unique pairing HMAC; a present
@@ -293,6 +303,9 @@ core_modules:
     note: >
       RUNTIME-001 — provider-neutral ModelRequest/ModelResponse; Anthropic Messages
       + OpenAI Responses adapters; credentials via env only; check_models.py smoke.
+      PROVIDERS-FREE-TIER-001 (ADR-091): providers anthropic, openai, kimi, groq,
+      qwen, nvidia, cerebras, local_openai_compatible, mock. OpenAI-compatible
+      slots rotate keys (NAME, NAME_2 … NAME_9) on QUOTA_EXHAUSTED / RATE_LIMITED only.
   - id: permission-layer
     title: Permission Layer
   - id: guardian-engine

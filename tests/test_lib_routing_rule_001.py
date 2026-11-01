@@ -43,7 +43,8 @@ def _router_with(monkeypatch, configured: tuple[str, ...]) -> ModelRouter:
 
 def test_library_rule_order_in_config() -> None:
     rules = ModelRouter().config.get("routing_rules") or {}
-    assert rules["library"] == ["qwen", "groq", "kimi", "openai", "anthropic"]
+    # PROVIDERS-FREE-TIER-001 (ADR-091): the free-tier slots follow qwen.
+    assert rules["library"] == ["qwen", "cerebras", "nvidia", "groq", "kimi", "openai", "anthropic"]
     # chat / knowledge_extraction unchanged
     assert rules["default"][0:5] == ["anthropic", "openai", "kimi", "groq", "qwen"]
     assert rules["knowledge_extraction"] == ["anthropic", "openai", "kimi", "qwen", "mock"]

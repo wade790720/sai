@@ -25,7 +25,7 @@ from sai.models.schema import (
 )
 from sai.models.provider_settings import QUOTA_WINDOW_ALLOCATION, ProviderSettingsStore
 from sai.models.route_health import RouteHealth, check_reason
-from sai.models.secrets import get_api_key, load_dotenv_once, scrub_secrets
+from sai.models.secrets import get_api_key, get_api_keys, load_dotenv_once, scrub_secrets
 from sai.models.usage import UsageLedger, normalize_total_tokens, normalize_usage
 from sai.paths import load_models_config
 
@@ -290,20 +290,22 @@ class ModelRouter:
                 enabled=True,
             )
 
-        # Named OpenAI-compatible cloud slots (Kimi K3, Groq, Qwen / DashScope, …)
-        for name in ("kimi", "groq", "qwen"):
+        # Named OpenAI-compatible cloud slots (Kimi K3, Groq, Qwen / DashScope,
+        # NVIDIA NIM, Cerebras — PROVIDERS-FREE-TIER-001)
+        for name in ("kimi", "groq", "qwen", "nvidia", "cerebras"):
             cfg = providers_cfg.get(name) or {}
             if not cfg.get("enabled", False):
                 continue
             if cfg.get("type", "openai_compatible") != "openai_compatible":
                 continue
             key_env = str(cfg.get("api_key_env") or "")
-            api_key = get_api_key(key_env) if key_env else None
+            # PROVIDERS-FREE-TIER-001: NAME, NAME_2 … NAME_9, rotated on quota / rate limit.
+            api_keys = get_api_keys(key_env) if key_env else []
             # Aliases
-            if name == "kimi" and not api_key:
-                api_key = get_api_key("KIMI_API_KEY")
-            if name == "qwen" and not api_key:
-                api_key = get_api_key("QWEN_API_KEY")
+            if name == "kimi" and not api_keys:
+                api_keys = get_api_keys("KIMI_API_KEY")
+            if name == "qwen" and not api_keys:
+                api_keys = get_api_keys("QWEN_API_KEY")
             defaults = {
                 "kimi": ("https://api.moonshot.ai/v1", "kimi-k3"),
                 # RUNTIME-SETTINGS-GROQ-001: was the llama4 slot pinned to Llama 4
@@ -314,6 +316,8 @@ class ModelRouter:
                     "https://dashscope-intl.aliyuncs.com/compatible-mode/v1",
                     "qwen-plus",
                 ),
+                "nvidia": ("https://integrate.api.nvidia.com/v1", "meta/llama-3.3-70b-instruct"),
+                "cerebras": ("https://api.cerebras.ai/v1", "gpt-oss-120b"),
             }
             base_default, model_default = defaults[name]
             self.providers[name] = OpenAICompatibleProvider(
@@ -323,7 +327,7 @@ class ModelRouter:
                     cfg.get("base_url", base_default),
                 ),
                 model=self._pick_model(name, f"{name.upper()}_MODEL", cfg.get("model", model_default)),
-                api_key=api_key or "",
+                api_keys=api_keys,
                 timeout=float(cfg.get("timeout_seconds", 60)),
                 enabled=True,
             )
@@ -492,6 +496,8 @@ class ModelRouter:
             "kimi",
             "groq",
             "qwen",
+            "nvidia",
+            "cerebras",
             "local_openai_compatible",
             "mock",
         ):
