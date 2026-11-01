@@ -28,6 +28,7 @@ from sai.knowledge.source_alias import SourceAliasError, SourceAliasStore
 from sai.knowledge.workspace_store import WorkspaceKnowledgeStore, default_workspace_root
 from sai.runtime.lexical_bridge import expand_tokens, fold_script, has_knowledge_seeking_intent
 from sai.runtime.lexical_bridge import scoring_tokens as _scoring_tokens
+from sai.runtime.lexical_bridge import straddle_bigrams
 from sai.runtime.personal_context import DEFAULT_WORKSPACE_ID
 
 
@@ -54,7 +55,66 @@ _CJK_FUNCTION_TOKENS = frozenset(fold_script(w) for w in (
 
 
 def _retrieval_tokens(text: str) -> set[str]:
-    return _scoring_tokens(text) - _CJK_FUNCTION_TOKENS
+    return _scoring_tokens(text) - _CJK_FUNCTION_TOKENS - straddle_bigrams(text)
+
+
+# CHAT-KNOWLEDGE-ALWAYS-001. A WORLD prompt admits a library item only when
+# the score clears this bar AND (a title or concept name hits, OR the match
+# covers at least two thirds of the question). One content token is the whole
+# question, so its bar is 1. relate_catalog strong is a different flag.
+_WORLD_SCORE_MIN = 2.0
+_WORLD_SINGLE_TOKEN_SCORE_MIN = 1.0
+_SOURCE_GROWN_ORIGINS = frozenset({"SOURCE", "SOURCE_GROUNDED"})
+
+
+@dataclass(frozen=True)
+class WorldRelevance:
+    admitted: bool
+    score: float
+    title_hit: bool
+    coverage: float
+    reason: str
+
+
+def world_relevance_gate(
+    question: str,
+    *,
+    title: str,
+    body: str,
+    names: str = "",
+    alias_hit: bool = False,
+) -> WorldRelevance:
+    """Deterministic library admission for a WORLD turn. No model call."""
+    q_tokens = _retrieval_tokens(question)
+    if not q_tokens:
+        return WorldRelevance(False, 0.0, False, 0.0, "empty_question")
+    title_hit = bool(q_tokens & _retrieval_tokens(f"{title} {names}")) or alias_hit
+    matched = q_tokens & _retrieval_tokens(f"{title} {names} {body}")
+    coverage = len(matched) / len(q_tokens)
+    score = _score(body, title, question, q_tokens, names, len(q_tokens))[0]
+    if alias_hit:
+        score += 2.0
+    high_coverage = len(matched) * 3 >= len(q_tokens) * 2
+    threshold = _WORLD_SINGLE_TOKEN_SCORE_MIN if len(q_tokens) == 1 else _WORLD_SCORE_MIN
+    admitted = score >= threshold and (title_hit or high_coverage)
+    if admitted and title_hit:
+        reason = "title"
+    elif admitted:
+        reason = "coverage"
+    elif score < threshold:
+        reason = "below_score"
+    else:
+        reason = "low_coverage"
+    return WorldRelevance(admitted, score, title_hit, coverage, reason)
+
+
+def in_world_library_scope(item: "RetrievedKnowledgeItem") -> bool:
+    """Source segments, and knowledge that names a source. Conversation notes do not."""
+    if item.type == "SOURCE":
+        return True
+    if item.source_id:
+        return True
+    return (item.provenance_origin or "") in _SOURCE_GROWN_ORIGINS
 
 
 
@@ -81,6 +141,10 @@ class RetrievedKnowledgeItem:
     #: A pass on single-term coverage alone is relevant but not strong.
     #: Never changes relevance, ranking or the citation catalog.
     strong: bool = False
+    #: Concept aliases and other names. The WORLD gate treats these as the name.
+    names: str = ""
+    #: SOURCE / SOURCE_GROUNDED when this row was grown from a source. Empty on a segment.
+    provenance_origin: str = ""
 
     def to_ref(self) -> dict[str, Any]:
         return {
@@ -368,6 +432,7 @@ class KnowledgeRetriever:
                     score=score,
                     alias_only=(c.bundle_id, c.object_id) in alias_only,
                     strong=(c.bundle_id, c.object_id) in strong,
+                    names=c.names,
                 )
             )
             used_chars += item_len

@@ -1,11 +1,18 @@
 system:
   name: Sai
-  version: "0.24"
+  version: "0.25"
   type: Personal Cognitive Operating System
   project_root: "C:\\Users\\Wade_TPE\\Documents\\Sai"
   status: Active
   authority: Wade + Sai Architecture Review
   change_note: >
+    2026-11-01 (CHAT-KNOWLEDGE-ALWAYS-001 / ADR-092, Owner ruling on the
+    ticket): version 0.25. A WORLD turn may carry library sources and
+    source-grown knowledge after a deterministic relevance gate. The gate
+    is not relate_catalog strong. CJK bigrams that cross 怎麼, 什麼, 如何
+    or 要不要 are dropped before scoring. Conversation-grown knowledge
+    stays out. Personal Context on a WORLD turn stays LANGUAGE only.
+    When the answer already cites a catalog id, the Librarian does not run.
     2026-11-01 (PROVIDERS-FREE-TIER-001 / ADR-091, Owner approved on
     the ticket): version 0.24. Two free-tier OpenAI-compatible providers,
     nvidia (NVIDIA API catalog) and cerebras, join the provider list on the
@@ -2799,14 +2806,16 @@ answer_then_relate:
   source_task: RUNTIME-ANSWER-THEN-RELATE-001
   decision: ADR-076
   classification: "sai/runtime/question_type.py classify_question sorts each turn into PERSONAL or WORLD by a deterministic rule table (no model call). A short follow-up (at most 20 characters, starting with 那 / 所以 / 為什麼) after one or two PERSONAL questions stays PERSONAL."
-  world_prompt: "A WORLD turn gets GROUNDING_WORLD and none of the person's data: no Personal Context except the LANGUAGE category, no Workspace Knowledge, Candidates, learned experience or highlights. ENABLED skills stay. No ADR-071 query rewrite on WORLD turns."
+  world_prompt: "A WORLD turn keeps ENABLED skills and the LANGUAGE preference only. No other Personal Context, no conversation-grown knowledge, no learned experience, no highlights, and no ADR-071 query rewrite. GROUNDING_WORLD (no sources, do not cite) applies when the relevance gate admits nothing. When the gate admits library items, those items are the Workspace Knowledge block with [S#], and GROUNDING_WORLD_LIBRARY tells the model to cite them."
+  world_library_gate: "CHAT-KNOWLEDGE-ALWAYS-001 / ADR-092. Deterministic, no model call. Retrieval tokens drop CJK bigrams that cross the boundary of 怎麼, 什麼, 如何 or 要不要 (script-folded). An item enters the WORLD prompt only when it is a source segment, or knowledge tied to a source (a source id, or provenance SOURCE / SOURCE_GROUNDED), and its lexical score is at least 2, or 1 when the question has one content token, and either a question token hits the title or concept name (a human source alias counts) or the matched tokens cover at least two thirds of the question's content tokens. relate_catalog strong is not this gate. 問這份 stays the explicit PERSONAL selection path."
+  world_second_layer: "When the WORLD answer already marks a citation id from this turn's catalog, the Librarian does not run and the 跟我有關嗎 control stays hidden. A WORLD answer with no such citation still runs the Librarian only on a strong retrieval hit, and the button still requests it."
   personal_prompt: "A PERSONAL turn keeps the earlier context. When recalled data is in the prompt, RELEVANCE_PERSONAL ('若上面的資料與問題無關，忽略它們…') stands directly above USER; what the person asked Sai to read does not trigger it."
   librarian: "sai/runtime/librarian.py: one model call per turn that returns one JSON judgement over the turn's catalogue. The catalogue is at most 8 entries (rank_catalog: Knowledge by retrieval score, highlights by shared words, at least 2 slots for highlights when recalled); the Librarian sees the question, the first 400 characters of the answer and the catalogue; ids outside the catalogue, repeats and entries past 4 are dropped; invalid JSON is not retried; no model or an empty catalogue skips it. PERSONAL turns run it; WORLD turns run it only on a strong retrieval hit; research turns never run it. The run summary records librarian_ran, k, related_ids and dropped."
   relate_route: "POST /v1/runs/{id}/relate runs the Librarian for a finished run on request (the 跟我有關嗎 button)."
   annotations: "The relate result is kept on that answer through ConversationStore.annotate_message: one row in message_annotations.jsonl, applied on load; the transcript stays append-only. scripts/purge_records.py removes the annotations of purged messages."
   ui: "Two layers under an answer: the answer, then 跟你有關（N） with citations and why; a WORLD answer without the second layer shows 跟我有關嗎. The 用了 n 則劃線 line stays beside the layer whenever excerpts_used is not empty. An automatic run with no result shows no layer. A manual run with no result says 沒有找到其他跟你有關的資料。 (also for empty_catalogue); a manual run that failed (invalid_json, no_model) shows 現在查不到，請再試一次。 (V1-5-FIX-003, Owner decision 2026-10-27.)"
   flag: "runtime.answer_then_relate in config/sai.yaml, default ON; false = the earlier flow (every turn gets all recalled context)."
-  retrieval_baseline: "tests/eval_retrieval_baseline.json (31 queries) and its sha256 prove retrieval is unchanged."
+  retrieval_baseline: "tests/eval_retrieval_baseline.json (31 queries) and its sha256. CHAT-KNOWLEDGE-ALWAYS-001 keeps the same 31 hits. 「什麼時候澆水」 scores 8 instead of 9 because a bigram that crossed 什麼 no longer counts. sha256 029305efb6326887c8951be063b25ccaec3f696505a71bfe1f423e666d594c62."
 
 # TEST-DATA-CLEANUP-001 - test and demo data cleanup tool (V4 wave 4, merge 55cd3cd; --members 9921ad6, merge 476895d)
 test_data_cleanup:

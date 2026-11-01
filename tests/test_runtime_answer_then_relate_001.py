@@ -11,7 +11,13 @@ from pathlib import Path
 import pytest
 
 from sai.knowledge.workspace_store import WorkspaceKnowledgeStore
-from sai.runtime.context import GROUNDING_NO_SOURCES, GROUNDING_WORLD, RELEVANCE_PERSONAL, ContextAssembler
+from sai.runtime.context import (
+    GROUNDING_NO_SOURCES,
+    GROUNDING_WORLD,
+    GROUNDING_WORLD_LIBRARY,
+    RELEVANCE_PERSONAL,
+    ContextAssembler,
+)
 from sai.runtime.knowledge_retriever import KnowledgeRetriever
 from sai.runtime.question_type import PERSONAL, WORLD, classify_question
 from sai.runtime.schema import SaiRequest
@@ -136,12 +142,19 @@ def _full_assembler(tmp_path: Path, **kw) -> ContextAssembler:
 
 
 def test_c4_world_prompt_has_no_user_data_and_no_catalog(tmp_path: Path) -> None:
-    a = _full_assembler(tmp_path, answer_then_relate=True).assemble(SaiRequest(input="Kubernetes"),
-                                                                    ConversationSession())
+    asm = _full_assembler(tmp_path, answer_then_relate=True)
+    unrelated = asm.assemble(SaiRequest(input="為什麼蘋果是紅色的？"), ConversationSession())
+    assert unrelated.question_type == WORLD
+    assert SENTINEL not in unrelated.prompt and "Workspace Knowledge" not in unrelated.prompt
+    assert unrelated.prompt == "USER: 為什麼蘋果是紅色的？" and unrelated.system.endswith(GROUNDING_WORLD)
+    assert unrelated.citation_catalog == [] and unrelated.knowledge_basis == [] and unrelated.knowledge_used == []
+    a = asm.assemble(SaiRequest(input="Kubernetes"), ConversationSession())
     assert a.question_type == WORLD
-    assert SENTINEL not in a.prompt and "Kubernetes Operations Guide" not in a.prompt and "[S1]" not in a.prompt
-    assert a.prompt == "USER: Kubernetes" and a.system.endswith(GROUNDING_WORLD)
-    assert a.citation_catalog == [] and a.knowledge_basis == [] and a.personal_context_ids == []
+    assert SENTINEL not in a.prompt and "[GOAL]" not in a.prompt
+    assert "Kubernetes Operations Guide" in a.prompt and "[S1]" in a.prompt
+    assert a.system.endswith(GROUNDING_WORLD_LIBRARY)
+    assert a.citation_catalog and a.knowledge_basis and a.knowledge_used
+    assert a.personal_context_ids == []
     # the deterministic catalogue is still there for the Librarian, and it is a strong hit
     assert [e["title"] for e in a.relate_catalog] == ["Kubernetes Operations Guide"] and a.relate_strong
 

@@ -207,9 +207,9 @@ def test_sai_core_still_uses_model_router(tmp_path: Path):
     resp = core.handle(SaiRequest(input=f"what do my notes say about {word}"))  # RUNTIME-ANSWER-THEN-RELATE-001: 'my' makes it PERSONAL, so Knowledge is in context
     assert resp.provider == "mock"
     assert resp.run.knowledge_used
-    # A WORLD question answers without Knowledge; the item waits in the Librarian's catalogue.
+    # A WORLD question still cites the note when that word is the question's content.
     world = core.handle(SaiRequest(input=f"what do you know about {word}"))
-    assert world.run.knowledge_used == [] and world.metadata["relate"]["question_type"] == "WORLD"
+    assert world.run.knowledge_used and world.metadata["relate"]["question_type"] == "WORLD"
     assert world.metadata["relate"]["k"] >= 1
 
 
