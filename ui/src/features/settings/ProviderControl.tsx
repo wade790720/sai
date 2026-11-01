@@ -171,14 +171,14 @@ export function ProviderControl({
         {last ? (
           <p className="sai-engines__now-line">
             <span className="sai-engines__label">{copy('最近一次成功')}</span>
-            <strong>{last.card?.label ?? last.provider}</strong>
+            <strong>{last.card ? (last.card.kind === 'local' ? copy('本機模型') : last.card.label) : last.provider}</strong>
             <code title={last.model}>{last.model}</code>
             <span className="sai-engines__muted">{whenShort(last.at)}</span>
           </p>
         ) : view.next_route ? (
           <p className="sai-engines__now-line">
             <span className="sai-engines__label">{copy('下一次會先用')}</span>
-            <strong>{nextCard?.label ?? view.next_route.provider}</strong>
+            <strong>{nextCard ? (nextCard.kind === 'local' ? copy('本機模型') : nextCard.label) : view.next_route.provider}</strong>
             <code title={view.next_route.model}>{view.next_route.model}</code>
           </p>
         ) : (
@@ -217,7 +217,7 @@ export function ProviderControl({
       </div>
 
       <details className="sai-engines__advanced-root">
-        <summary>{copy("進階 · Router 診斷")}</summary>
+        <summary>{copy("進階 · 模型路由診斷")}</summary>
         <RouterDiagnostics view={view} />
       </details>
 
@@ -344,7 +344,7 @@ function EngineCard({
           <span className="sai-engine-switch__label">{busy ? copy('儲存中…') : copy(enabled ? '啟用' : '停用')}</span>
         </button>
         <p role="status" className="sai-settings__feedback">{saved && !toggleErr && !busy ? copy('已儲存') : ''}</p>
-        {toggleErr && <p role="alert" className="sai-engine-card__err">{copy(toggleErr)} {copy('先檢查 Runtime 程序與連線，再重試目前操作。')}</p>}
+        {toggleErr && <p role="alert" className="sai-engine-card__err">{copy(toggleErr)} {copy('請先檢查執行環境的程序與連線，再試一次。')}</p>}
       </div>
     </article>
   )
@@ -534,8 +534,8 @@ function EngineDrawer({
               className="sai-drawer__custom-model"
               value={model}
               spellCheck={false}
-              aria-label={copy("自訂模型 id")}
-              placeholder={copy("或輸入自訂模型 id")}
+              aria-label={copy("自訂模型代號")}
+              placeholder={copy("或輸入自訂模型代號")}
               onChange={(e) => setModel(e.target.value)}
             />
           </label>
@@ -585,7 +585,7 @@ function EngineDrawer({
           </div>
 
           {msg && <p role="status" className="sai-engines__ok">{copy(msg)}</p>}
-          {err && <p role="alert" className="sai-engines__bad">{copy(err)} {copy('先檢查 Runtime 程序與連線，再重試目前操作。')}</p>}
+          {err && <p role="alert" className="sai-engines__bad">{copy(err)} {copy('請先檢查執行環境的程序與連線，再試一次。')}</p>}
           {check && (
             <p role="status" className={check.ok ? 'sai-engines__ok' : 'sai-engines__bad'}>
               {checkReport(check, copy)}
@@ -955,7 +955,7 @@ const ADD_PRESETS = [
   { id: 'qwen', label: 'Qwen' },
   { id: 'kimi', label: 'Kimi' },
   { id: 'groq', label: 'Groq' },
-  { id: 'custom', label: 'Custom（本機 / OpenAI Compatible）' },
+  { id: 'custom', label: '自訂（本機／OpenAI 相容）' },
 ] as const
 
 function AddEngineDrawer({
@@ -988,7 +988,7 @@ function AddEngineDrawer({
       return
     }
     if (isCustom && !model.trim()) {
-      setErr(copy('請填寫模型 id'))
+      setErr(copy('請填寫模型代號'))
       return
     }
     setBusy(true)
@@ -1051,13 +1051,13 @@ function AddEngineDrawer({
           )}
           {isCustom ? (
             <p className="sai-engines__muted">
-              {copy("Custom 對應本機 OpenAI Compatible。Endpoint／金鑰請在環境變數設定；此處只設定模型 id。")}
+              {copy("「自訂」使用本機的 OpenAI 相容服務。服務網址和金鑰要在環境變數設定。這裡只設定模型代號。")}
             </p>
           ) : (
             <p className="sai-engines__muted">{copy("已知服務商的 endpoint 已內建，無需填寫。")}</p>
           )}
-          <p className="sai-settings__consequence">{copy('金鑰只透過原有安全流程送到 Runtime。新增模型可能呼叫供應商並產生費用。')}</p>
-          {err && <p role="alert" className="sai-engines__bad">{copy(err)} {copy('先檢查 Runtime 程序與連線，再重試目前操作。')}</p>}
+          <p className="sai-settings__consequence">{copy('金鑰只透過原有的安全流程送到執行環境。新增模型可能呼叫供應商，並產生費用。')}</p>
+          {err && <p role="alert" className="sai-engines__bad">{copy(err)} {copy('請先檢查執行環境的程序與連線，再試一次。')}</p>}
           <div className="sai-drawer__actions">
             <button type="button" disabled={busy} onClick={() => void submit()}>
               {busy ? copy('新增中…') : copy('新增')}

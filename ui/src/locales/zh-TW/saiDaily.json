@@ -65,8 +65,8 @@
     "savedNoticed": "回顧已儲存。Sai 注意到一個模式，到個人檔案查看。"
   },
   "profile": {
-    "title": "你和 Sai 的一年",
-    "subtitle": "你的重點、計畫和回顧。只有你看得到。",
+    "title": "個人檔案",
+    "subtitle": "你和 Sai 的一年：你的重點、計畫和回顧。只有你看得到。",
     "stats": {
       "highlights": "則重點",
       "streak": "目前連續（平日）",

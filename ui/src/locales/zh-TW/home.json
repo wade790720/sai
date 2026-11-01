@@ -20,7 +20,7 @@
     "responding": "準備回覆"
   },
   "input": {
-    "placeholder": "現在，有什麼想一起想清楚？",
+    "placeholder": "問 Sai…",
     "send": "送出",
     "rejected": "Sai 拒絕了這次請求。請確認訊息後再試一次",
     "sending": "傳送中，等待執行紀錄…",
@@ -28,8 +28,8 @@
     "touchHint": "換行繼續寫，按箭頭送出"
   },
   "error": {
-    "unreachable": "目前無法連線到 Sai Runtime",
-    "unreachableRunning": "Runtime 程序仍在執行，但目前無法連線。"
+    "unreachable": "連不上 Sai。請確認 Sai 已啟動，再試一次。",
+    "unreachableRunning": "Sai 正在執行，但這個頁面連不上它。請重新整理頁面。"
   },
   "nav": {
     "label": "Sai 區域",
@@ -108,7 +108,7 @@
     "conversationCount": "對話脈絡 {{n}}",
     "memoryCount": "經驗 {{n}}",
     "sequence": "已記錄的事件序號 {{n}}",
-    "recordedStep": "Runtime 已記錄這個步驟。",
+    "recordedStep": "Sai 已記錄這個步驟。",
     "factNotice": "這裡只呈現已記錄的執行事實，不顯示提示詞、私人脈絡內容或模型隱藏推理。新增項目仍是候選或其他背景項目，不代表知識已驗證。",
     "modelAttempts": "已記錄的模型嘗試",
     "showDiagnostic": "3D 診斷視圖",

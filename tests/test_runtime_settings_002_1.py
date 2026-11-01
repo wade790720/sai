@@ -56,7 +56,7 @@ def test_human_status_language():
         "BILLING_REQUIRED": "需要儲值",
         "AUTH_FAILED": "金鑰無效",
         "RATE_LIMITED": "暫時繁忙",
-        "NOT_CONFIGURED": "尚未連接",
+        "NOT_CONFIGURED": "未設定金鑰",  # UIUX-FIX-SETTINGS-001
         "NETWORK": "連線異常",
         "UNKNOWN": "尚未檢查",
     }
@@ -88,8 +88,8 @@ def test_model_switch_and_test_in_drawer():
 def test_add_engine_drawer_exists():
     ctrl = _read("ProviderControl.tsx")
     assert "function AddEngineDrawer" in ctrl
-    assert "＋ 新增引擎" in ctrl
-    assert "新增引擎" in ctrl
+    assert "＋ 新增供應商" in ctrl  # UIUX-FIX-SETTINGS-001
+    assert "新增供應商" in ctrl
 
 
 def test_local_model_visually_distinct():
@@ -111,7 +111,7 @@ def test_usage_bar_requires_authoritative_quota():
 
 def test_router_diagnostics_collapsed():
     ctrl = _read("ProviderControl.tsx")
-    assert "進階 · Router 診斷" in ctrl
+    assert "進階 · 模型路由診斷" in ctrl  # UIUX-FIX-COPY-001
     assert "<details" in ctrl
     # Fallback order not on primary now-block
     now_start = ctrl.index("sai-engines__now")

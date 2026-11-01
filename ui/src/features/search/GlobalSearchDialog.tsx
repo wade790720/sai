@@ -12,6 +12,7 @@ type Kind = 'page' | 'conversation' | 'highlight' | 'concept' | 'claim' | 'candi
 type Hit = { key: string; label: string; kind: Kind; path: string; source?: string; editor?: string }
 
 // DEV-DOCS-PORTAL-001: docs pages and headings join the Page group in a dev build only (a static condition).
+// UIUX-FIX-COPY-001: page hits use the dock's names (one name per page).
 const loadDocsIndex = import.meta.env.DEV ? () => import('../dev-docs/docsIndex') : null
 
 /** Opens an editor link the way a click on an <a> would, so it can be observed (and stopped) like any link click. */
@@ -82,10 +83,10 @@ export function GlobalSearchDialog({ onClose }: { onClose: () => void }) {
 
   const hits = useMemo(() => {
     const pages: Hit[] = [
-      { key: 'home', label: t('search.home'), kind: 'page', path: '/' },
-      { key: 'knowledge', label: t('search.knowledge'), kind: 'page', path: `${HOME_NEXT_PATH}?view=knowledge` },
+      { key: 'home', label: t('saiShell:nav.home'), kind: 'page', path: '/' },
+      { key: 'knowledge', label: t('saiShell:nav.knowledge'), kind: 'page', path: `${HOME_NEXT_PATH}?view=knowledge` },
       // The /docs portal exists in a dev build only (DEV-DOCS-PORTAL-001).
-      ...(import.meta.env.DEV ? [{ key: 'docs', label: t('nav.docsTitle'), kind: 'page' as const, path: '/docs' }] : []),
+      ...(import.meta.env.DEV ? [{ key: 'docs', label: t('saiShell:nav.docs'), kind: 'page' as const, path: '/docs' }] : []),
     ]
     const q = trimmed.toLocaleLowerCase()
     if (!q) return pages
@@ -166,7 +167,7 @@ export function GlobalSearchDialog({ onClose }: { onClose: () => void }) {
     <div className="sai-search__backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose() }}>
       <div ref={dialogRef} className="sai-search" role="dialog" aria-modal="true" aria-label={t('search.title')} onKeyDown={onKeyDown}>
         <div className="sai-search__top">
-          <span aria-hidden="true">⌕</span>
+          <span aria-hidden="true"><svg viewBox="-10 -10 20 20" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round"><path d="M-7,-2 a5,5 0 1 0 10,0 a5,5 0 1 0 -10,0 M1.6,1.6 L7,7" /></svg></span>
           <input ref={inputRef} type="search" value={query} onChange={(event) => { setQuery(event.target.value); setActive(0) }} placeholder={t('search.placeholderAll')} aria-label={t('search.title')} role="combobox" aria-autocomplete="list" aria-expanded={hits.length > 0} aria-controls="sai-search-results" aria-activedescendant={hits[activeIndex] ? `sai-search-hit-${activeIndex}` : undefined} />
           <button type="button" onClick={onClose} aria-label={t('actions.close')}>Esc</button>
         </div>

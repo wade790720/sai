@@ -259,6 +259,7 @@
     "search": "Search titles and text",
     "searchExpanded": "Search expanded with synonyms or cross-language terms.",
     "empty": "Nothing on the shelves yet.",
+    "emptyHint": "Go to Home and use Files or Folder next to the input to add a source.",
     "noMatch": "Nothing matches.",
     "failed": "The library could not be loaded.",
     "retry": "Try again",

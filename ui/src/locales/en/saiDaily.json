@@ -65,8 +65,8 @@
     "savedNoticed": "Review saved. Sai noticed a pattern. See it in Profile."
   },
   "profile": {
-    "title": "Your year with Sai",
-    "subtitle": "Your highlights, plans and reviews. Only you see this.",
+    "title": "Profile",
+    "subtitle": "Your year with Sai: your highlights, plans and reviews. Only you see this.",
     "stats": {
       "highlights": "highlights",
       "streak": "current streak (weekdays)",

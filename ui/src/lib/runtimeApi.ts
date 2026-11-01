@@ -165,6 +165,17 @@ export class RuntimeHttpError extends Error {
   }
 }
 
+/**
+ * Which common:errors.* line explains a failed request (UIUX-FIX-COPY-001).
+ * No HTTP answer means Sai is not reachable; an answer names what went wrong.
+ */
+export function failureKey(err: unknown): 'errors.unreachable' | 'errors.forbidden' | 'errors.notFound' | 'errors.failed' {
+  if (!(err instanceof RuntimeHttpError)) return 'errors.unreachable'
+  if (err.status === 403) return 'errors.forbidden'
+  if (err.status === 404) return 'errors.notFound'
+  return 'errors.failed'
+}
+
 async function httpError(res: Response): Promise<RuntimeHttpError> {
   let code: string | null = null
   try {

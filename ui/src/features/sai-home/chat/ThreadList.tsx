@@ -113,6 +113,7 @@ export function ThreadList({ conv }: { conv: Conversation }) {
                   <button
                     type="button"
                     className="sn-chat-item-title"
+                    title={title}
                     onClick={() => void conv.openThread(th.id)}
                     aria-current={th.id === conv.threadId ? 'true' : undefined}
                   >

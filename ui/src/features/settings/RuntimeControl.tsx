@@ -147,10 +147,10 @@ export function RuntimeControl({ onUp }: { onUp?: () => void }) {
         )}
       </div>
       <p className="sai-settings__consequence">{copy('程序與服務連線分開檢查；程序啟動不代表瀏覽器已連線。')}</p>
-      {(devUnavailable || reach.connection === 'DISCONNECTED' || detail) && <p role="alert" className="sai-settings__hint">{detail && copy(detail)} {copy('先檢查 Runtime 程序與連線，再重試目前操作。')}</p>}
+      {(devUnavailable || reach.connection === 'DISCONNECTED' || detail) && <p role="alert" className="sai-settings__hint">{detail && copy(detail)} {copy('請先檢查執行環境的程序與連線，再試一次。')}</p>}
       <button type="button" className="sai-settings__retry" onClick={() => { void checkProcess(); void checkConnection() }}>{copy('重新讀取')}</button>
       <details className="sai-runtime__adv">
-        <summary>{copy('進階 · Runtime 診斷')}</summary>
+        <summary>{copy('進階 · 執行環境診斷')}</summary>
         <dl>
           <dt>{copy('程序')}</dt>
           <dd>{reach.process}</dd>

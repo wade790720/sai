@@ -29,11 +29,11 @@ export function ChatView({ conv, onComposerFocusChange }: { conv: Conversation; 
   const idOf = useMessageIds(conv.threadId, messages, reasoning)
   const hl = useChatHighlights(scrollRef, conv.threadId, messages, conv.threadTitle)
 
-  // Transient (plan §1 principle 4): unreachable is a toast, in this view's own words —
-  // the shared copy names the runtime process, which the V4 screens never show.
+  // Transient (plan §1 principle 4): a failure is a toast. UIUX-FIX-COPY-001: it says what
+  // went wrong (unreachable, refused, not found), so it is the conversation's own text.
   useEffect(() => {
-    if (error) toast(t('error.unreachable'))
-  }, [error, toast, t])
+    if (error) toast(error)
+  }, [error, toast])
 
   // Follow the newest turn only when the reader is already near the bottom (as ConversationStream).
   useLayoutEffect(() => {
