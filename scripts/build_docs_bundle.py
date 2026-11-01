@@ -25,29 +25,7 @@ sys.path.insert(0, str(ROOT))
 from sai import docs_source  # noqa: E402  (SPEC / STATE / DECISIONS are split; see DOCS-CONTEXT-BUDGET-001)
 SOURCE = ROOT / "docs" / "source"
 HANDBOOK = ROOT / "docs" / "handbook"
-SCENES = ROOT / "docs" / "source" / "scenes"
 OUT = ROOT / "ui" / "src" / "generated" / "docs.bundle.json"
-
-
-def build_scenes() -> dict[str, dict]:
-    """Bundle docs/source/scenes/*.yaml keyed by scene path (e.g. 'sai/memory').
-
-    Each entry carries the parsed fields plus `raw` (original YAML source) so
-    the UI's Source View never needs a client-side YAML serializer.
-    """
-    scenes: dict[str, dict] = {}
-    if not SCENES.exists():
-        return scenes
-    for path in sorted(SCENES.glob("*.yaml")):
-        raw = path.read_text(encoding="utf-8")
-        data = yaml.safe_load(raw)
-        if not isinstance(data, dict):
-            continue
-        scene_path = str((data.get("scene") or {}).get("path") or "")
-        if not scene_path:
-            continue
-        scenes[scene_path] = {**data, "raw": raw, "file": path.name}
-    return scenes
 
 
 def read_jsonl(path: Path) -> list[dict]:
@@ -277,7 +255,8 @@ def build_bundle() -> dict:
         "lessons": lessons,
         "handbook": build_handbook(),
         "packages": packages,
-        "scenes": build_scenes(),
+        # The scene graph was retired (archived in docs/source/archive/scenes/); the key stays for the UI type.
+        "scenes": {},
         "roadmap": roadmap,
         "open_questions": open_questions,
         "sources": build_sources(),

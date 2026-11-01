@@ -1,7 +1,7 @@
 {
   "id": "ADR-011",
   "title": "Retain 2D Architecture Lens; future 3D Knowledge Lens",
-  "status": "accepted",
+  "status": "superseded",
   "date": "2026-09-13",
   "spec_version": "0.2",
   "context": "Architecture diagrams and knowledge navigation have different jobs. A 3D force-graph clone would not encode semantic meaning.",
@@ -10,5 +10,12 @@
     "Do not replace Architecture Lens with 3D",
     "Do not implement Three.js / 3D in documentation-only tasks"
   ],
-  "area": "ui"
+  "area": "ui",
+  "retired": {
+    "on": "2026-11-01",
+    "reason": "Owner review 2026-11-01 (DOCS-ARCHIVE-001): the 3D Knowledge Lens is retired (ADR-080) and the 2D scene map left with /map.",
+    "superseded_by": [
+      "ADR-080"
+    ]
+  }
 }

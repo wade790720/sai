@@ -1,11 +1,19 @@
 system:
   name: Sai
-  version: "0.26"
+  version: "0.27"
   type: Personal Cognitive Operating System
   project_root: "C:\\Users\\Wade_TPE\\Documents\\Sai"
   status: Active
   authority: Wade + Sai Architecture Review
   change_note: >
+    2026-11-01 (DOCS-ARCHIVE-001 / ADR-095, Owner review table): version
+    0.27. Retired material is archived, never deleted: 8 SPEC sections
+    (universes, visualization_lenses, live_board, runtime_circuit,
+    future_systems, four_models, core_modules, memory) move to spec/archive/;
+    principles drops universe-isolation; knowledge_universe drops zoom_levels;
+    ui describes the V4 home. 10 ADRs retire to decisions/archive/; 22 STATE
+    systems and 7 work-record keys move to state/archive/; the scene graph
+    and its validation retire (docs_layout.archive).
     2026-11-01 (DOCS-CONTEXT-BUDGET-001 / ADR-093, Owner approved on the
     ticket): version 0.26. SPEC, CURRENT_STATE and DECISIONS are stored one
     part per file behind small indexes with the old file names; content is

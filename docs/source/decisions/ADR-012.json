@@ -1,14 +1,27 @@
 {
   "id": "ADR-012",
-  "title": "Typed Knowledge Universe objects; Concept and Claim at different zoom levels",
+  "title": "Typed Knowledge Universe objects",
   "status": "accepted",
   "date": "2026-09-13",
   "spec_version": "0.2",
   "context": "Treating all knowledge as generic graph nodes collapses important distinctions.",
-  "decision": "Knowledge Universe distinguishes SOURCE, EVIDENCE, CASE, CLAIM, CONCEPT, CONTEXT, BELIEF, PATTERN, HYPOTHESIS, PRINCIPLE. High-level view emphasizes Concepts/Domains/Principles; entering a Concept reveals Claims/Evidence/Cases/Sources. Progressive semantic disclosure is required.",
+  "decision": "Knowledge Universe distinguishes SOURCE, EVIDENCE, CASE, CLAIM, CONCEPT, CONTEXT, BELIEF, PATTERN, HYPOTHESIS, PRINCIPLE.",
   "consequences": [
-    "Future schemas must be typed, not a single Node type",
-    "Do not render every Claim at top-level universe"
+    "Future schemas must be typed, not a single Node type"
   ],
-  "area": "knowledge"
+  "area": "knowledge",
+  "amended": [
+    {
+      "on": "2026-11-01",
+      "by": "Owner review (DOCS-ARCHIVE-001)",
+      "change": "kept the typed data model; removed the zoom-view half, which belonged to the retired Knowledge Lens (ADR-080)",
+      "removed": {
+        "decision": "High-level view emphasizes Concepts/Domains/Principles; entering a Concept reveals Claims/Evidence/Cases/Sources. Progressive semantic disclosure is required.",
+        "consequences": [
+          "Do not render every Claim at top-level universe"
+        ],
+        "title": "Typed Knowledge Universe objects; Concept and Claim at different zoom levels"
+      }
+    }
+  ]
 }

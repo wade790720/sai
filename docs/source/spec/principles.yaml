@@ -3,14 +3,6 @@ principles:
     title: Model Independence
     status: non-negotiable
     summary: Sai must never depend on one model vendor. Models are replaceable engines.
-  - id: universe-isolation
-    title: Universe Isolation
-    status: non-negotiable
-    summary: >-
-      Domain expertise lives in Universes; Core routes and orchestrates.
-      The v0.1 Universes (general, coding, lol, marketing) are retired and
-      not on the runtime path (ADR-078 exempt_keys); the living form of this
-      principle is Workspace Knowledge split into Domains.
   - id: structured-world-state
     title: Structured World State
     status: non-negotiable

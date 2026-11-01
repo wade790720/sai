@@ -41,12 +41,6 @@ export function SpecView() {
                 <p>{principle.summary}</p>
               </>
             )}
-            <h4 className="docs-mt">{t('reading.coreModules')}</h4>
-            <div className="docs-chips">
-              {bundle.spec.core_modules.map((m) => (
-                <span key={m.id}>{m.title}</span>
-              ))}
-            </div>
             <h4 className="docs-mt">{t('reading.permissions')}</h4>
             <ul className="docs-kv">
               {Object.entries(bundle.spec.permissions || {}).map(([k, v]) => (

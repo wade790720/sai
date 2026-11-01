@@ -96,15 +96,6 @@ exempt_keys:
   universes.coding: v0.1 的 Universe（舊），runtime 已不使用
   universes.lol: v0.1 的 Universe（舊），runtime 已不使用
   universes.marketing: v0.1 的 Universe（舊），runtime 已不使用
-  systems.universe-activation-from-chat: 建立在 v0.1 Universes 上，runtime 不用
-  systems.universe-agent-runtime-events: 建立在 v0.1 Universes 上，runtime 不用
-  prepr_review: 審查紀錄，不是能力
-  r001: 研究紀錄；結果掛在 reflex 節點的 evidence
-  v4_wave1: 工作紀錄（一批首頁修正）
-  v4_wave2: 工作紀錄（一批首頁修正）
-  v4_wave3: 工作紀錄（一批首頁修正）
-  v4_wave4: 工作紀錄（三張票的合併紀錄）
-  home_feedback: 工作紀錄（Owner 首頁回饋六項）
   systems.docs-handbook: docs-*：手冊內容，不是能力
   systems.docs-handbook-mermaid: docs-*：手冊內容，不是能力
   systems.pr5-chief-review: '審查紀錄（PR #5）'
@@ -112,24 +103,12 @@ exempt_keys:
   systems.multimodal-acceptance: 驗收紀錄（RUNTIME-CHAT-003F）
   systems.living-004-epic: epic 閘門紀錄；能力在 research 節點
   systems.universe-router: v0.1 核心模組，建立在 v0.1 Universes 上，runtime 不用
-  systems.decision-orchestrator: v0.1 核心模組，建立在 v0.1 Universes 上，runtime 不用
   systems.interrupt-manager: v0.1 核心模組，建立在 v0.1 Universes 上，runtime 不用
   systems.world-state: v0.1 核心模組，建立在 v0.1 Universes 上，runtime 不用
   systems.context-manager: v0.1 核心模組，建立在 v0.1 Universes 上，runtime 不用
   systems.learning-engine: v0.1 核心模組，建立在 v0.1 Universes 上，runtime 不用
   systems.memory-manager: v0.1 核心模組，建立在 v0.1 Universes 上，runtime 不用
-  systems.perception: 退役（Owner 2026-10-30）：v0.1 的桌面感知，不做 Companion 入口，runtime 不用
   systems.knowledge-universe: 退役：LEGACY-ROUTES-001（2026-10-30）移除 /knowledge 3D 知識宇宙 的程式；Owner 2026-10-26 決定舊 3D 鏡頭與架構地圖不再做
-  systems.ui-cognitive-map: 退役：LEGACY-ROUTES-001（2026-10-30）移除 /map 認知地圖 的程式；Owner 2026-10-26 決定舊 3D 鏡頭與架構地圖不再做
-  systems.ui-semantic-zoom: 退役：LEGACY-ROUTES-001（2026-10-30）移除 /map 語意縮放 的程式；Owner 2026-10-26 決定舊 3D 鏡頭與架構地圖不再做
-  systems.live-board: 退役：LEGACY-ROUTES-001（2026-10-30）移除 3D 電路板 的程式；Owner 2026-10-26 決定舊 3D 鏡頭與架構地圖不再做
-  systems.architecture-live-visualization: 退役：LEGACY-ROUTES-001（2026-10-30）移除 架構即時視覺化 的程式；Owner 2026-10-26 決定舊 3D 鏡頭與架構地圖不再做
-  systems.runtime-circuit: 退役：LEGACY-ROUTES-001（2026-10-30）移除 首頁 3D 電路板 的程式；knowledge-views／v4-home 2026-10-31 出貨時不再列為 state_key
-  systems.knowledge-lens-3d: 退役：LEGACY-ROUTES-001（2026-10-30）移除 /knowledge 3D 鏡頭 的程式；knowledge-views／v4-home 2026-10-31 出貨時不再列為 state_key
-  systems.knowledge-3d-prototype: 退役：LEGACY-ROUTES-001（2026-10-30）移除 3D 知識原型 的程式；knowledge-views／v4-home 2026-10-31 出貨時不再列為 state_key
-  systems.knowledge-observatory-ui: 退役：LEGACY-ROUTES-001（2026-10-30）移除 /knowledge 觀測站 的程式；knowledge-views／v4-home 2026-10-31 出貨時不再列為 state_key
-  systems.personal-world-3d-visual: 退役：LEGACY-ROUTES-001（2026-10-30）移除 /knowledge 3D 場景 的程式；knowledge-views／v4-home 2026-10-31 出貨時不再列為 state_key
-  systems.personal-universe-ui: 退役：LEGACY-ROUTES-001（2026-10-30）移除 個人宇宙面板 的程式；knowledge-views／v4-home 2026-10-31 出貨時不再列為 state_key
 nodes:
   - id: conversation
     title: 對話與逐字稿
@@ -535,7 +514,6 @@ nodes:
     title: 認識論引擎
     layer: knowledge
     status: planned
-    state_key: systems.epistemic-engine
     serves:
       - trust
     depends_on:
@@ -549,7 +527,6 @@ nodes:
     title: 預測帳本
     layer: knowledge
     status: future
-    state_key: systems.prediction-ledger
     serves:
       - remember
       - trust
@@ -646,7 +623,6 @@ nodes:
     state_key:
       - systems.self-model
       - systems.goal-model
-      - systems.disagreement-ledger
     serves:
       - trust
       - remember
@@ -702,7 +678,6 @@ nodes:
       - proposals
     state_key:
       - systems.self-review
-      - systems.self-adjustment
     serves:
       - trust
     why: 自我檢視依據的是結果證據，不是模型評模型。
@@ -729,7 +704,6 @@ nodes:
     title: 成長視覺化
     layer: growth
     status: planned
-    state_key: systems.gamified-growth
     serves:
       - see
       - remember
@@ -743,7 +717,6 @@ nodes:
     depends_on:
       - permissions
       - grant-primitive
-    state_key: systems.agent-activation-from-chat
     serves:
       - remember
       - trust
@@ -916,7 +889,6 @@ nodes:
     state_key:
       - systems.cognitive-home-seam
       - systems.sai-core-runtime-ui
-      - systems.sai-core-final-visual
       - ui
     serves:
       - see
@@ -970,7 +942,6 @@ nodes:
     title: 文件入口（/docs）
     layer: surface
     status: shipped
-    state_key: systems.ui-docs-portal
     serves:
       - see
     why: 舊的 /docs 入口；/ 切換時退役。

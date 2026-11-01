@@ -12,5 +12,9 @@
     "zh-TW/en required for Core strings",
     "2026-09-14: visually rejected — home rolled back to AppShell; ADR superseded pending design-led CORE-UI retry"
   ],
-  "area": "ui"
+  "area": "ui",
+  "retired": {
+    "on": "2026-11-01",
+    "reason": "Owner review 2026-11-01 (DOCS-ARCHIVE-001): already superseded; archived without other change."
+  }
 }

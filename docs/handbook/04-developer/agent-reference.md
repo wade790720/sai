@@ -15,8 +15,8 @@ Since that ticket `SPEC.yaml`, `CURRENT_STATE.json` and `DECISIONS.json` are ind
 | `docs/source/ROADMAP.yaml` | Capability map (ROADMAP v3, ADR-078 rules + goals / serves / why / problem, ADR-079): nodes with `state_key` into CURRENT_STATE, checked by validate_docs (not implementation proof) |
 | `docs/source/OPEN_QUESTIONS.json` | Explicitly **OPEN** design questions (do not invent answers) |
 | `data/dev/executions.jsonl` | Mirror of execution records |
-| `docs/source/scenes/*.yaml` | Hierarchical scene graph (ADR-008). The `/map` UI that drew it was removed by LEGACY-ROUTES-001 (2026-10-30); the files stay as validated structural data until a ticket retires them |
-| `ui/src/generated/docs.bundle.json` | Generated — **DO NOT EDIT MANUALLY** (now also carries `scenes`) |
+| `docs/source/archive/` | Retired material, kept for history: the scene graph (`archive/scenes/`, retired with ADR-008 by DOCS-ARCHIVE-001). Archived SPEC sections, STATE entries and ADRs sit in `spec/archive/`, `state/archive/` and `decisions/archive/` (`python scripts/ctx.py archive ...`) |
+| `ui/src/generated/docs.bundle.json` | Generated — **DO NOT EDIT MANUALLY** (`scenes` is always empty since the scene graph was retired) |
 
 ## Kernel / Workspace (ADR-021 / SPEC v0.3)
 
@@ -50,7 +50,7 @@ Vite never starts Sai unless asked (TEST-ISOLATION-002). `npm run dev` is the ow
 ## Semantic navigation
 
 - Sai's architecture is presented over the **same** canonical data at `/` (V4 shell) and the dev-only docs portal `/?view=docs` (handbook, ROADMAP map, state). The legacy `/map` (Hierarchical Semantic Zoom) and the 3D Knowledge Lens at `/knowledge` were removed by LEGACY-ROUTES-001 (2026-10-30; ADR-080 retired the lens on 2026-10-26). Do not build a parallel world — extend the V4 shell or the docs portal.
-- `docs/source/scenes/*.yaml` (schema: id/name/type/scene.path/status/children/relations/flow/views) stays as structural data: `python scripts/validate_docs.py` still validates scene ids/paths/relations and `scripts/build_docs_bundle.py` still bundles them. No UI reads them now; retire them with their validator in one ticket, not piecemeal.
+- The scene graph (`docs/source/archive/scenes/*.yaml`) was retired with its validator by DOCS-ARCHIVE-001 (2026-11-01); nothing reads it.
 
 ## Evidence standard
 

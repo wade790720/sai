@@ -1,7 +1,7 @@
 {
   "id": "ADR-005",
   "title": "UI is a window into the cognitive system",
-  "status": "accepted",
+  "status": "superseded",
   "date": "2026-09-13",
   "spec_version": "0.1",
   "context": "Generic SaaS dashboards obscure Sai cognitive structure.",
@@ -10,5 +10,12 @@
     "Graph-first UI; progressive disclosure",
     "React/Vite/@xyflow/react is an implementation choice, not eternal SPEC law"
   ],
-  "area": "ui"
+  "area": "ui",
+  "retired": {
+    "on": "2026-11-01",
+    "reason": "Owner review 2026-11-01 (DOCS-ARCHIVE-001): the home is the V4 shell (LEGACY-ROUTES-002), not a Cognitive Map; a graph as the product is an anti-goal of the core charter.",
+    "superseded_by": [
+      "ADR-080"
+    ]
+  }
 }

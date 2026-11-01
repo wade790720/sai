@@ -1,7 +1,7 @@
 {
   "id": "ADR-043",
   "title": "Architecture Graph != Runtime Trace: one module registry drives /map (structure) and a Home runtime circuit (this turn's observable execution facts), and the circuit never exposes chain-of-thought",
-  "status": "accepted",
+  "status": "deprecated",
   "date": "2026-09-23",
   "spec_version": "0.3",
   "context": "The circuit-board metaphor was meant to make Sai less of a black box during a conversation, but after MAP-3D-001/002 it lived only on /map, next to the architecture map, so both answered 'what is Sai made of' and the live part required leaving the conversation. WORLD-UI-003's docs gate found: RUNTIME-003 already emits 13 ordered, durable events per run (request, capability, context with Personal Context/Knowledge/source/memory/recent-turn counts, routing, every provider attempt incl. failures, response, run outcome) and WORLD-001E.2 records the post-answer job's phases (growth, world, domain_formation — placement runs inside domain_formation) with counts; tools and Research do not execute at all. /v1/status, which Home polled for its phase indicator, takes ~4.3 s because it probes every OpenAI-compatible provider over HTTP, so its answer usually arrived after the turn it described.",
@@ -12,5 +12,9 @@
     "Home's existing phase indicator now advances during a turn (it previously waited on a 4.3 s /v1/status); /v1/status itself is unchanged and still slow (follow-up).",
     "Home bundle: SaiHome chunk +4.2 kB gzip + 1.6 kB CSS; no three.js on Home; the circuit animates only while a step is active, and polling stops at terminal job states."
   ],
-  "area": "ui"
+  "area": "ui",
+  "retired": {
+    "on": "2026-11-01",
+    "reason": "Owner review 2026-11-01 (DOCS-ARCHIVE-001): /map was removed and RuntimeCircuit is no longer used anywhere in ui/src; the rule that only real events are shown lives in ADR-024."
+  }
 }

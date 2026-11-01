@@ -1,7 +1,7 @@
 {
   "id": "ADR-041",
   "title": "The Personal World 3D scene uses a circuit-board visual grammar that is presentation-only: every semantic edge is exactly one routed trace, the ambient circuitry is decoration that can never be selected or read as meaning",
-  "status": "accepted",
+  "status": "deprecated",
   "date": "2026-09-23",
   "spec_version": "0.3",
   "context": "WORLD-UI-001 asked for a premium, calm 'cognitive circuit board' look for /knowledge without changing any Knowledge / Domain / DomainPlacement semantics, formation logic, governance, provenance or persistence. The docs-alignment gate found: (1) OQ-002 (exact 3D spatial algorithm) is still OPEN, so node positions must stay the curated layout + the existing deterministic runtime merge; (2) the scene had no board, relations were straight 3D lines, and idle bodies glowed as much as the selected one; (3) a human-CONFIRMED DomainCandidate (WORLD-001D) was still drawn with the 形成中 treatment because the render flag ignored lifecycle; (4) the rail 'enter' button and double-click were offered on runtime Domains / Knowledge that enterSelection() cannot enter (no-op affordance); (5) the canvas rendered continuously (default frameloop) even when nothing moved.",
@@ -13,5 +13,9 @@
     "Runtime Domains / Knowledge still have no interior to enter — that remains a product decision for a follow-up (WORLD-UI-002 candidate in 創意池), not something this visual layer pretends to offer.",
     "Emerging (unconfirmed) Knowledge is still not drawn in 3D (mergeRuntime keeps CONFIRMED only), so the live scene currently shows no multi-placement fan-out; the fan-out path is verified with a labelled network FIXTURE only."
   ],
-  "area": "ui"
+  "area": "ui",
+  "retired": {
+    "on": "2026-11-01",
+    "reason": "Owner review 2026-11-01 (DOCS-ARCHIVE-001): the Personal World 3D visual is legacy (LEGACY-ROUTES-001)."
+  }
 }

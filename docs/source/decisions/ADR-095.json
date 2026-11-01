@@ -1,0 +1,12 @@
+{
+  "id": "ADR-095",
+  "title": "Retired SPEC sections, STATE entries and ADRs are archived, never deleted",
+  "status": "accepted",
+  "date": "2026-11-01",
+  "spec_version": "0.27",
+  "area": "docs",
+  "context": "DOCS-ARCHIVE-001. With the core layer as the yardstick (ADR-094), an Owner review table on 2026-11-01 marked SPEC sections, ADRs and CURRENT_STATE entries that describe removed features (v0.1 Universes, /map, the 3D lenses, the runtime circuit) or are only wishes. Only 1 of 93 ADRs was marked superseded, so readers could not tell what was still in effect.",
+  "decision": "(1) Archive, never delete: spec/archive/ (listed under SPEC.yaml archived, no longer SPEC), state/archive/ (listed under CURRENT_STATE.json _archived), decisions/archive/ (status deprecated or superseded plus retired {on, reason, superseded_by}; the index row stays). (2) An amendment that removes text keeps it under amended. (3) ROADMAP drops exempt_keys and state_key links to archived STATE entries; future nodes stay. (4) validate_docs checks archive files against the indexes and ADR status against location. (5) python scripts/ctx.py archive spec|state|adr does the move. (6) This round: ADR-003, 005, 007, 008, 011, 020, 025, 041, 042, 043 retired; ADR-087 and 089 accepted; ADR-054 partially superseded by ADR-055; ADR-012 keeps the data model only; 8 SPEC sections archived and 3 amended; 22 systems and 7 work-record keys archived; the scene graph and its validation retired; the gamified-growth idea moved to OPEN_QUESTIONS (OQ-036).",
+  "consequences": "SPEC 0.27 docs_layout.archive. ctx.py adr and BRIEF list only ADRs in effect (84 of 95). The portal still shows retired ADRs with their status. CURRENT_STATE keys named after tickets that ROADMAP nodes use as capability status (capture_m5, growth_m6b, sandbox_m7, research_auto_c, daily_editing, saas_prep) stay; renaming them is a separate task. Exempt work-record systems (pr5-chief-review and similar) were not in the review table and stay.",
+  "acceptance_note": "Owner ticked the review table under DOCS-CONTEXT-BUDGET-001 on 2026-11-01."
+}

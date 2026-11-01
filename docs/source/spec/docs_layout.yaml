@@ -38,6 +38,21 @@ docs_layout:
       Unchanged single append-only file. verify_log_corrections references rows
       by number, so rows are never moved or split. Read it with
       `python scripts/ctx.py log` or `python scripts/devlog.py tail`.
+  archive:
+    decision: ADR-095 (Owner 2026-11-01)
+    rule: >
+      Material that no longer serves the core layer is archived, never
+      deleted. SPEC sections go to spec/archive/ and are listed under
+      SPEC.yaml `archived` (no longer part of the SPEC). STATE entries go to
+      state/archive/ and are listed under CURRENT_STATE.json `_archived`
+      (keys, systems); ROADMAP drops their exempt_keys and state_key links.
+      ADRs become deprecated or superseded with `retired` {on, reason,
+      superseded_by} and move to decisions/archive/; their index row stays, so
+      the portal keeps the history. An amendment that removes text records it
+      under `amended`.
+    tool: python scripts/ctx.py archive spec|state|adr ...
+    checks: validate_docs fails on an archive file the index does not name, and on an ADR whose status and location disagree
+    scenes: docs/source/archive/scenes/ holds the retired scene graph; nothing reads it
   loader: >
     sai/docs_source.py: load_spec, load_state, load_decisions return the same
     objects the single files parsed to. build_docs_bundle, validate_docs, devlog

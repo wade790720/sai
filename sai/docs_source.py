@@ -27,6 +27,10 @@ from typing import Any, Optional
 import yaml
 
 INDEX_KEY = "_index"
+#: CURRENT_STATE.json: {"keys": [...], "systems": [...]} moved to state/archive/.
+ARCHIVED_KEY = "_archived"
+#: ADR statuses that mean "no longer in effect"; their files live in decisions/archive/.
+RETIRED_STATUSES = ("deprecated", "superseded")
 SPEC_FILE = "SPEC.yaml"
 STATE_FILE = "CURRENT_STATE.json"
 DECISIONS_FILE = "DECISIONS.json"
@@ -133,8 +137,8 @@ def load_state(state_path: Path) -> dict:
     base = state_path.parent
     out: dict[str, Any] = {}
     for key, value in data.items():
-        if key == INDEX_KEY:
-            continue
+        if key.startswith("_"):
+            continue  # _index, _archived: layout metadata, not state
         if isinstance(value, dict) and "$file" in value:
             out[key] = _load_json(base / value["$file"])
         elif isinstance(value, dict) and "$dir" in value:
@@ -153,11 +157,25 @@ def state_part_files(state_path: Path) -> dict[str, Path]:
         return files
     base = state_path.parent
     for key, value in data.items():
+        if key.startswith("_"):
+            continue
         if isinstance(value, dict) and "$file" in value:
             files[key] = base / value["$file"]
         elif isinstance(value, dict) and "$dir" in value:
             for name in value.get("order") or []:
                 files[f"{key}.{name}"] = base / value["$dir"] / f"{name}.json"
+    return files
+
+
+def state_archive_files(state_path: Path) -> dict[str, Path]:
+    """Archived STATE entries ('key' or 'systems.name') and their files in state/archive/."""
+    data = _load_json(state_path)
+    archived = data.get(ARCHIVED_KEY) if isinstance(data, dict) else None
+    if not isinstance(archived, dict):
+        return {}
+    base = state_path.parent / "state" / "archive"
+    files = {k: base / f"{k}.json" for k in archived.get("keys") or []}
+    files.update({f"systems.{n}": base / "systems" / f"{n}.json" for n in archived.get("systems") or []})
     return files
 
 
@@ -245,6 +263,13 @@ def check_layout(source: Path) -> tuple[list[str], list[str]]:
         for path in sorted((source / "spec").glob("*.yaml")):
             if path.resolve() not in named:
                 errors.append(f"spec/{path.name} is not listed in SPEC.yaml sections")
+        archived = [source / rel for rel in index.get("archived") or []]
+        for path in archived:
+            if not path.is_file():
+                errors.append(f"SPEC.yaml archived names a missing file: {_rel(path, source)}")
+        for path in sorted((source / "spec" / "archive").glob("*.yaml")):
+            if path.resolve() not in {a.resolve() for a in archived}:
+                errors.append(f"spec/archive/{path.name} is not listed in SPEC.yaml archived")
         if not errors:
             full = spec_text(spec_path)
             version = str(((yaml.safe_load(full) or {}).get("system") or {}).get("version", ""))
@@ -257,7 +282,11 @@ def check_layout(source: Path) -> tuple[list[str], list[str]]:
     data = _load_json(state_path)
     if isinstance(data, dict) and INDEX_KEY in data:
         named = set()
-        for key, path in state_part_files(state_path).items():
+        live = state_part_files(state_path)
+        archived = state_archive_files(state_path)
+        for key in set(live) & set(archived):
+            errors.append(f"CURRENT_STATE '{key}' is both live and archived")
+        for key, path in {**live, **archived}.items():
             if not path.is_file():
                 errors.append(f"CURRENT_STATE.json names a missing file for '{key}': {_rel(path, source)}")
             named.add(path.resolve())
@@ -283,9 +312,13 @@ def check_layout(source: Path) -> tuple[list[str], list[str]]:
             full = _load_json(path)
             if decision_index_row(full, row["file"]) != row:
                 errors.append(f"DECISIONS.json row {row.get('id')} differs from {row['file']} (run: python scripts/ctx.py reindex)")
-        for path in sorted((source / "decisions").glob("*.json")):
+            in_archive = row["file"].startswith("decisions/archive/")
+            if in_archive != (row.get("status") in RETIRED_STATUSES):
+                errors.append(f"{row.get('id')}: status {row.get('status')!r} and location {row['file']} disagree "
+                              "(retired ADRs live in decisions/archive/, others do not)")
+        for path in sorted((source / "decisions").rglob("*.json")):
             if path.resolve() not in named:
-                errors.append(f"decisions/{path.name} is not in DECISIONS.json (run: python scripts/ctx.py reindex)")
+                errors.append(f"{_rel(path, source)} is not in DECISIONS.json (run: python scripts/ctx.py reindex)")
 
     return errors, warnings
 
@@ -394,9 +427,11 @@ def build_brief(source: Path) -> str:
     lines.append(f"- SPEC sections ({len(keys)}), one file each in docs/source/spec/: " + ", ".join(keys) + ".")
     state_keys = [k for k in state if k not in ("systems",)]
     lines.append("- CURRENT_STATE parts: systems (docs/source/state/systems/<name>.json), " + ", ".join(state_keys) + ".")
-    if decisions:
-        last = decisions[-1]
-        lines.append(f"- Decisions: {len(decisions)} ADRs in docs/source/decisions/; latest {last.get('id')} — {_clip(last.get('title', ''), 120)}.")
+    active = [d for d in decisions if d.get("status") not in RETIRED_STATUSES]
+    if active:
+        last = active[-1]
+        lines.append(f"- Decisions: {len(active)} in effect in docs/source/decisions/ ({len(decisions) - len(active)} retired in decisions/archive/); "
+                     f"latest {last.get('id')} — {_clip(last.get('title', ''), 120)}.")
     lines.append(f"- Open questions: {len(open_questions)} in docs/source/OPEN_QUESTIONS.json.")
     lines += [
         "",
@@ -412,3 +447,91 @@ def build_brief(source: Path) -> str:
         "",
     ]
     return "\n".join(lines)
+
+
+# --- Archiving (DOCS-ARCHIVE-001): move, never delete -----------------------
+
+def archive_spec_section(source: Path, key: str) -> str:
+    """Move one SPEC section to spec/archive/ and list it under `archived`. Text edit, so comments stay."""
+    spec_path = source / SPEC_FILE
+    hits = [rel for k, rel in spec_sections(spec_path) if k == key]
+    if len(hits) != 1:
+        raise ValueError(f"SPEC section '{key}': {len(hits)} found")
+    rel = hits[0]
+    target = f"spec/archive/{Path(rel).name}"
+    (source / "spec" / "archive").mkdir(parents=True, exist_ok=True)
+    (source / rel).rename(source / target)
+    text = _read(spec_path)
+    line = f"- {rel}\n"
+    if text.count(line) != 1:
+        raise ValueError(f"SPEC.yaml lists {rel} {text.count(line)} times")
+    text = text.replace(line, "")
+    if "\narchived:\n" not in text:
+        text = text.rstrip("\n") + "\narchived:\n"
+    text = text.rstrip("\n") + f"\n- {target}\n"
+    spec_path.write_text(text, encoding="utf-8", newline="\n")
+    return target
+
+
+def archive_state(source: Path, key: str) -> str:
+    """Move one CURRENT_STATE entry ('key' or 'systems.name') to state/archive/."""
+    state_path = source / STATE_FILE
+    data = _load_json(state_path)
+    archived = data.setdefault(ARCHIVED_KEY, {"keys": [], "systems": []})
+    base = source / "state" / "archive"
+    if key.startswith("systems."):
+        name = key.split(".", 1)[1]
+        order = data["systems"]["order"]
+        if name not in order:
+            raise ValueError(f"no live system '{name}'")
+        src = source / data["systems"]["$dir"] / f"{name}.json"
+        dst = base / "systems" / f"{name}.json"
+        order.remove(name)
+        archived.setdefault("systems", []).append(name)
+    else:
+        if key not in data or key.startswith("_"):
+            raise ValueError(f"no live CURRENT_STATE key '{key}'")
+        value = data.pop(key)
+        dst = base / f"{key}.json"
+        if isinstance(value, dict) and "$file" in value:
+            src = source / value["$file"]
+        else:
+            src = None
+            dst.parent.mkdir(parents=True, exist_ok=True)
+            dst.write_text(json.dumps(value, ensure_ascii=False, indent=2) + "\n", encoding="utf-8", newline="\n")
+        archived.setdefault("keys", []).append(key)
+    if src is not None:
+        dst.parent.mkdir(parents=True, exist_ok=True)
+        src.rename(dst)
+    # keep the metadata keys first
+    ordered = {k: data[k] for k in (INDEX_KEY, ARCHIVED_KEY) if k in data}
+    ordered.update({k: v for k, v in data.items() if k not in ordered})
+    state_path.write_text(json.dumps(ordered, ensure_ascii=False, indent=2) + "\n", encoding="utf-8", newline="\n")
+    return _rel(dst, source)
+
+
+def archive_adr(source: Path, adr_id: str, status: str, reason: str, superseded_by: Optional[list[str]] = None,
+                on: str = "") -> str:
+    """Mark one ADR deprecated or superseded, record why, and move it to decisions/archive/."""
+    if status not in RETIRED_STATUSES:
+        raise ValueError(f"status must be one of {RETIRED_STATUSES}")
+    path = source / DECISIONS_FILE
+    rows = _load_json(path)
+    row = next((r for r in rows if r.get("id") == adr_id), None)
+    if row is None:
+        raise ValueError(f"no decision {adr_id}")
+    src = source / row["file"]
+    decision = _load_json(src)
+    decision["status"] = status
+    retired = {"on": on, "reason": reason}
+    if superseded_by:
+        retired["superseded_by"] = list(superseded_by)
+    decision["retired"] = retired
+    rel = f"decisions/archive/{adr_id}.json"
+    (source / "decisions" / "archive").mkdir(parents=True, exist_ok=True)
+    (source / rel).write_text(json.dumps(decision, ensure_ascii=False, indent=2) + "\n", encoding="utf-8", newline="\n")
+    if src.resolve() != (source / rel).resolve():
+        src.unlink()
+    rows = [decision_index_row(decision, rel) if r is row else r for r in rows]
+    path.write_text(dump_decision_index(rows), encoding="utf-8", newline="\n")
+    return rel

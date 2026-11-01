@@ -113,7 +113,8 @@ def test_a_new_top_level_capability_block_without_a_node_fails(roadmap, state):
 def test_the_map_is_a_capability_map_not_a_work_log(roadmap):
     assert 40 <= len(roadmap["nodes"]) <= 70
     exempt = roadmap["exempt_keys"]
-    for key in ("prepr_review", "r001", "v4_wave1", "v4_wave2", "v4_wave3", "v4_wave4", "systems.docs-handbook", "universes.general"):
+    # Work records still in CURRENT_STATE are exempt; retired ones live in state/archive/ (DOCS-ARCHIVE-001).
+    for key in ("systems.pr5-chief-review", "systems.multimodal-acceptance", "systems.living-004-epic", "systems.docs-handbook", "universes.general"):
         assert exempt[key].strip(), key
     assert any("r001" in e for e in node(roadmap, "reflex")["evidence"])
 
@@ -121,8 +122,7 @@ def test_the_map_is_a_capability_map_not_a_work_log(roadmap):
 def test_legacy_v01_core_is_exempt_not_a_node(roadmap):
     """Round 3: the v0.1 core modules sit on the v0.1 Universes, which the runtime does not use."""
     assert "legacy-core" not in {n["id"] for n in roadmap["nodes"]}
-    for key in ("universe-router", "decision-orchestrator", "interrupt-manager", "world-state", "context-manager", "learning-engine", "memory-manager",
-                "universe-activation-from-chat", "universe-agent-runtime-events"):
+    for key in ("universe-router", "interrupt-manager", "world-state", "context-manager", "learning-engine", "memory-manager"):
         assert "建立在 v0.1 Universes 上，runtime 不用" in roadmap["exempt_keys"][f"systems.{key}"], key
 
 
@@ -149,15 +149,16 @@ def test_every_ticket_in_a_mapped_block_is_on_its_node_in_full(roadmap, state):
 
 
 def test_removing_an_exempt_key_makes_it_a_missing_node(roadmap, state):
-    del roadmap["exempt_keys"]["prepr_review"]
-    assert "ROADMAP.yaml: CURRENT_STATE key 'prepr_review' has no node (state_key) and is not exempt" in vd.validate_roadmap(roadmap, state)
+    del roadmap["exempt_keys"]["systems.pr5-chief-review"]
+    assert ("ROADMAP.yaml: CURRENT_STATE key 'systems.pr5-chief-review' has no node (state_key) and is not exempt"
+            in vd.validate_roadmap(roadmap, state))
 
 
 def test_an_exempt_key_needs_a_reason_and_must_exist(roadmap, state):
-    roadmap["exempt_keys"]["prepr_review"] = " "
+    roadmap["exempt_keys"]["systems.pr5-chief-review"] = " "
     roadmap["exempt_keys"]["systems.gone"] = "old"
     errors = vd.validate_roadmap(roadmap, state)
-    assert "ROADMAP.yaml: exempt key 'prepr_review' needs a reason" in errors
+    assert "ROADMAP.yaml: exempt key 'systems.pr5-chief-review' needs a reason" in errors
     assert "ROADMAP.yaml: exempt key 'systems.gone' is not in CURRENT_STATE.json" in errors
 
 

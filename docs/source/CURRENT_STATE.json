@@ -1,7 +1,42 @@
 {
   "_index": "DOCS-CONTEXT-BUDGET-001 (ADR-093): CURRENT_STATE is this object with each $file / $dir loaded. Read one part: python scripts/ctx.py state <key> (systems.<name> for one system). Edit the part file; a new system is a file in state/systems/ plus its name in systems.order.",
+  "_archived": {
+    "keys": [
+      "prepr_review",
+      "r001",
+      "v4_wave1",
+      "v4_wave2",
+      "v4_wave3",
+      "v4_wave4",
+      "home_feedback"
+    ],
+    "systems": [
+      "perception",
+      "decision-orchestrator",
+      "architecture-live-visualization",
+      "ui-cognitive-map",
+      "ui-docs-portal",
+      "ui-semantic-zoom",
+      "knowledge-3d-prototype",
+      "knowledge-lens-3d",
+      "knowledge-observatory-ui",
+      "personal-universe-ui",
+      "live-board",
+      "personal-world-3d-visual",
+      "runtime-circuit",
+      "universe-activation-from-chat",
+      "agent-activation-from-chat",
+      "universe-agent-runtime-events",
+      "sai-core-final-visual",
+      "self-adjustment",
+      "epistemic-engine",
+      "prediction-ledger",
+      "disagreement-ledger",
+      "gamified-growth"
+    ]
+  },
   "last_updated": "2026-11-01",
-  "spec_version": "0.26",
+  "spec_version": "0.27",
   "phase": {
     "$file": "state/phase.json"
   },
@@ -14,12 +49,10 @@
     "order": [
       "pr5-chief-review",
       "identity",
-      "perception",
       "world-state",
       "context-manager",
       "universe-router",
       "event-bus",
-      "decision-orchestrator",
       "interrupt-manager",
       "memory-manager",
       "learning-engine",
@@ -52,19 +85,10 @@
       "personal-world-live-enablement",
       "personal-world-reset-recovery",
       "personal-world-cognition-pipeline",
-      "architecture-live-visualization",
-      "universe-agent-runtime-events",
       "sai-core-runtime-ui",
-      "sai-core-final-visual",
       "sai-core-persistent-conversation-memory",
-      "universe-activation-from-chat",
-      "agent-activation-from-chat",
-      "self-adjustment",
       "permission-layer",
       "guardian-engine",
-      "ui-cognitive-map",
-      "ui-docs-portal",
-      "ui-semantic-zoom",
       "continuity-docs",
       "sai-kernel",
       "sai-workspace",
@@ -78,16 +102,10 @@
       "knowledge-universe",
       "knowledge-data-model",
       "knowledge-scope-contract",
-      "knowledge-3d-prototype",
-      "knowledge-lens-3d",
       "knowledge-ingestion",
       "triggered-discovery",
-      "epistemic-engine",
-      "prediction-ledger",
-      "disagreement-ledger",
       "self-model",
       "goal-model",
-      "gamified-growth",
       "ui-i18n",
       "provider-qwen",
       "runtime-localhost-boundary",
@@ -98,7 +116,6 @@
       "conversation-session-boundary",
       "cognitive-transparency",
       "cognitive-home-seam",
-      "knowledge-observatory-ui",
       "personal-universe",
       "cognitive-plane",
       "knowledge-candidates",
@@ -109,13 +126,9 @@
       "source-collection",
       "knowledge-growth",
       "candidate-recall",
-      "personal-universe-ui",
       "provider-control-center",
       "router-health",
-      "live-board",
       "loop-heartbeat",
-      "personal-world-3d-visual",
-      "runtime-circuit",
       "read-now",
       "source-grounded-admission",
       "http-input-bounds",
@@ -219,9 +232,6 @@
   "daily_editing": {
     "$file": "state/daily_editing.json"
   },
-  "prepr_review": {
-    "$file": "state/prepr_review.json"
-  },
   "xlang_query_rewrite": {
     "$file": "state/xlang_query_rewrite.json"
   },
@@ -231,32 +241,14 @@
   "reflex_shadow": {
     "$file": "state/reflex_shadow.json"
   },
-  "r001": {
-    "$file": "state/r001.json"
-  },
   "domain_reflex": {
     "$file": "state/domain_reflex.json"
-  },
-  "v4_wave1": {
-    "$file": "state/v4_wave1.json"
-  },
-  "v4_wave2": {
-    "$file": "state/v4_wave2.json"
-  },
-  "v4_wave3": {
-    "$file": "state/v4_wave3.json"
   },
   "saas_prep": {
     "$file": "state/saas_prep.json"
   },
-  "home_feedback": {
-    "$file": "state/home_feedback.json"
-  },
   "self_document": {
     "$file": "state/self_document.json"
-  },
-  "v4_wave4": {
-    "$file": "state/v4_wave4.json"
   },
   "answer_then_relate": {
     "$file": "state/answer_then_relate.json"
