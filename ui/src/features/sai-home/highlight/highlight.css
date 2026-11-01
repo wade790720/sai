@@ -20,7 +20,7 @@
 .sn-hl-msg.is-user { display: flex; flex-direction: column; }
 .sn-hl-pins { position: absolute; top: 10px; right: -22px; display: flex; flex-direction: column; gap: 5px; }
 .sn-hl-pins .pin { all: unset; cursor: pointer; width: 11px; height: 11px; border-radius: var(--sai-radius-3) var(--sai-radius-round) var(--sai-radius-round) var(--sai-radius-round); transform: rotate(45deg); background: var(--m, var(--sai-amber)); box-shadow: 0 0 8px color-mix(in srgb, var(--m, var(--sai-amber)) 70%, transparent); }
-.sn-hl-pins .pin:focus-visible { outline: 1px dashed var(--m, var(--sai-amber)); outline-offset: 3px; }
+.sn-hl-pins .pin:focus-visible { outline: 2px solid var(--m, var(--sai-amber)); outline-offset: 3px; }
 
 /* ── Highlight button ── */
 .sn-hl-btn { all: unset; cursor: pointer; position: fixed; z-index: 88; /* above the guided tour (80-85), below the sandbox banner (90) */ display: flex; align-items: center; font-size: var(--sai-fs-12-5); font-weight: 500; color: var(--sai-amber-deep); background: var(--sai-amber); padding: 7px var(--sai-space-12); border-radius: var(--sai-radius-9); box-shadow: 0 10px 30px -6px rgb(var(--sai-black-rgb) / 0.6); animation: sn-hl-up 180ms ease both; }
@@ -137,4 +137,4 @@
   .sn-hl-btn, .sn-hl-sticky, .sn-hl-sticky.sn-hl-insp { animation: none; }
 }
 /* `all: unset` on these buttons outranks .sn-root :focus-visible, so restore the ring. */
-.sn-hl-sticky button:focus-visible, .sn-hl-sticky a:focus-visible { outline: 1px dashed rgb(var(--sai-amber-rgb) / 0.8); outline-offset: 2px; }
+.sn-hl-sticky button:focus-visible, .sn-hl-sticky a:focus-visible { outline: 2px solid var(--sai-amber); outline-offset: var(--sai-focus-offset); }

@@ -630,6 +630,13 @@
   border-color: rgb(var(--sai-accent-rgb) / 0.45);
 }
 
+.sai-drawer__field select:focus-visible,
+.sai-drawer__field input:focus-visible,
+.sai-drawer__custom-model:focus-visible {
+  outline: var(--sai-focus-ring);
+  outline-offset: var(--sai-focus-offset);
+}
+
 .sai-drawer__custom-model {
   margin-top: var(--sai-space-4);
   font-family: var(--sai-font);

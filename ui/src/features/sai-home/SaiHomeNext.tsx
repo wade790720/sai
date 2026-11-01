@@ -1,4 +1,4 @@
-import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useRef, useState, type MouseEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { HOME_NEXT_PATH } from './paths'
@@ -287,6 +287,21 @@ function HomeNextPage({ initialMode = 'home', onRuntimeMounted }: { initialMode?
       <AttachmentsProvider value={conv.attachments}>
       <ResearchProvider value={conv.research}>
         <div className={`sn-root mode-${mode} ${leaving ? 'leaving' : ''}${sandbox ? ' is-sandbox' : ''}${strip && mode === 'home' ? ' strip-open' : ''}`} style={leaving ? { ['--lx' as string]: `${leaving.x}px`, ['--ly' as string]: `${leaving.y}px` } : undefined}>
+          {/* T-9: skip link, then the top bar and dock, then the page. Positions are absolute, so DOM order sets only the Tab order. */}
+          <a className="sn-skip" href="#sn-main" onClick={skipToMain}>{t('common:app.skipMain')}</a>
+          <header className="sn-top">
+            <b className="sn-brand">Sai</b>
+            <nav className="sn-crumbs" aria-label={t('nav.label')}>
+              {crumbs.map((c, i) => (
+                <span key={`${i}:${c.label}`}>
+                  {i > 0 && <i aria-hidden>›</i>}
+                  {i < crumbs.length - 1 ? <button type="button" onClick={c.act ?? goHome}>{c.label}</button> : <b>{c.label}</b>}
+                </span>
+              ))}
+            </nav>
+          </header>
+          <Dock mode={mode} onMode={onMode} onSearch={openGlobalSearch} docs={docsOn} />
+          <main id="sn-main" className="sn-main">
           <LinkedHighlight mode={mode} />
           {mode === 'home' && selfDoc && (selfDoc.review
             ? <ReviewView onClose={() => setSelfDoc(null)} onDocument={() => setSelfDoc({})} />
@@ -324,19 +339,7 @@ function HomeNextPage({ initialMode = 'home', onRuntimeMounted }: { initialMode?
           {mode === 'video' && videoOk && <VideoView key={videoId} videoId={videoId} t={parseT(params.get('t'))} />}
           {mode === 'settings' && <SettingsView onReplayFirstRun={() => setFirstRun(true)} />}
           {mode === 'docs' && docsOn && DevDocsView && <Suspense fallback={null}><DevDocsView /></Suspense>}
-
-          <header className="sn-top">
-            <b className="sn-brand">Sai</b>
-            <nav className="sn-crumbs" aria-label={t('nav.label')}>
-              {crumbs.map((c, i) => (
-                <span key={`${i}:${c.label}`}>
-                  {i > 0 && <i aria-hidden>›</i>}
-                  {i < crumbs.length - 1 ? <button type="button" onClick={c.act ?? goHome}>{c.label}</button> : <b>{c.label}</b>}
-                </span>
-              ))}
-            </nav>
-          </header>
-          <Dock mode={mode} onMode={onMode} onSearch={openGlobalSearch} docs={docsOn} />
+          </main>
           <HighlightInspector />
           <EveningJournal />
           {firstRun && firstRunChecked && <FirstRun onDone={() => setFirstRun(false)} />}
@@ -379,4 +382,16 @@ function LinkedHighlight({ mode }: { mode: NextMode }) {
 function EveningJournal() {
   const { journal } = useDaily()
   return journal ? <ReviewJournal /> : null
+}
+
+/**
+ * T-9: the skip link moves focus to the first control of the page. <main> uses display: contents
+ * (its children are positioned against .sn-root), so it cannot take focus itself.
+ */
+function skipToMain(e: MouseEvent<HTMLAnchorElement>) {
+  e.preventDefault()
+  const first = document.getElementById('sn-main')?.querySelector<HTMLElement>(
+    'a[href], button:not([disabled]), input:not([disabled]), textarea:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])',
+  )
+  first?.focus()
 }

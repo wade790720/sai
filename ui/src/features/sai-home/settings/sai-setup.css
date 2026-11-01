@@ -38,8 +38,8 @@
 .sn-set-page :focus-visible,
 .sn-set-first :focus-visible,
 .sn-set-startup :focus-visible {
-  outline: 2px solid var(--sai-sem-cognition);
-  outline-offset: 2px;
+  outline: var(--sai-focus-ring);
+  outline-offset: var(--sai-focus-offset);
 }
 
 .sn-set-page input,
@@ -55,12 +55,12 @@
   font-size: var(--sai-fs-13);
 }
 
-/* Settings page: clear of the fixed top bar (~70px) and the left dock (~60px). */
+/* Settings page: clear of the fixed top bar (~70px) and the left dock (~60px). Content starts at --sai-page-left (T-7). */
 .sn-set-page {
   position: fixed;
   inset: 70px 0 0 60px;
   overflow-y: auto;
-  padding: var(--sai-space-24) var(--sai-space-48) 60px;
+  padding: var(--sai-space-24) var(--sai-space-48) 60px calc(var(--sai-page-left) - 60px);
   box-sizing: border-box;
 }
 
@@ -288,6 +288,13 @@
   border: 0;
   border-radius: var(--sai-radius-pill);
   background: var(--sai-hairline-strong);
+}
+
+/* T-11: the 36x20 switch keeps its look; this invisible layer makes the hit area 44x28. */
+.sn-set-switch::before {
+  content: "";
+  position: absolute;
+  inset: -4px;
 }
 
 .sn-set-switch i {
