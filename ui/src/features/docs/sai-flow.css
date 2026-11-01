@@ -1,23 +1,23 @@
 .handbook__article[data-focused-doc=true] { font-family: var(--sai-font, Inter, system-ui, sans-serif); }
 .sn-docs:has(.handbook__article[data-focused-doc=true]) .sn-docs__page { overflow-wrap: anywhere; flex-wrap: wrap; }
 @media (max-width: 900px) { .sn-docs:has(.handbook__article[data-focused-doc=true]) .sn-docs__toc { max-height: 110px; } }
-.sai-flow { margin:28px 0 36px; padding:12px; border:1px solid #34313e; border-radius:16px; background:#111116; color:#edeaf2; }
-.sai-flow figcaption { padding:8px 8px 18px; font-size:18px; font-weight:600; line-height:1.5; }
+.sai-flow { margin:var(--sai-space-28) 0 36px; padding:var(--sai-space-12); border:1px solid #34313e; border-radius:var(--sai-radius-16); background:#111116; color:#edeaf2; }
+.sai-flow figcaption { padding:var(--sai-space-8) var(--sai-space-8) var(--sai-space-18); font-size:var(--sai-fs-18); font-weight:600; line-height:1.5; }
 .handbook__article .sai-flow__stages { list-style:none; margin:0; padding:0; }
 .handbook__article .sai-flow__stages li { margin:0; padding:0; }
-.sai-flow__stage { min-height:92px; padding:18px 16px; box-sizing:border-box; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:8px; text-align:center; background:#0b0c10; border:1px solid transparent; border-radius:12px; }
+.sai-flow__stage { min-height:92px; padding:var(--sai-space-18) var(--sai-space-16); box-sizing:border-box; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:var(--sai-space-8); text-align:center; background:#0b0c10; border:1px solid transparent; border-radius:var(--sai-radius-12); }
 .sai-flow__stage.is-boundary { border-color:#45404f; background:transparent; }
-.sai-flow__stage strong,.sai-flow__continuing strong { font-size:15px; font-weight:600; line-height:1.5; }
-.sai-flow__stage span,.sai-flow__continuing span { font-size:13px; color:#c4bed0; line-height:1.6; }
+.sai-flow__stage strong,.sai-flow__continuing strong { font-size:var(--sai-fs-15); font-weight:600; line-height:1.5; }
+.sai-flow__stage span,.sai-flow__continuing span { font-size:var(--sai-fs-13); color:#c4bed0; line-height:1.6; }
 .sai-flow__stage svg { color:#d7cafa; flex-shrink:0; }
-.sai-flow__arrow { display:block; margin:10px auto; color:#a59bb6; }
-.sai-flow__continuing { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-top:8px; }
-.sai-flow__continuing > div { border:1px solid #393541; border-radius:12px; padding:16px 12px; display:flex; flex-direction:column; align-items:center; gap:6px; text-align:center; min-width:0; }
+.sai-flow__arrow { display:block; margin:var(--sai-space-10) auto; color:#a59bb6; }
+.sai-flow__continuing { display:grid; grid-template-columns:1fr 1fr; gap:var(--sai-space-8); margin-top:var(--sai-space-8); }
+.sai-flow__continuing > div { border:1px solid #393541; border-radius:var(--sai-radius-12); padding:var(--sai-space-16) var(--sai-space-12); display:flex; flex-direction:column; align-items:center; gap:var(--sai-space-6); text-align:center; min-width:0; }
 .sai-flow__continuing svg { color:#a9d4cc; }
-.docs-reading .handbook__article .sai-flow__note { margin:6px 0 0; padding:0; max-width:none; font-size:12px; line-height:1.45; letter-spacing:0; word-spacing:0; text-align:left; text-indent:0; color:#bcb4c9; }
-@media(max-width:480px) { .sai-flow__continuing { grid-template-columns:1fr; } .sai-flow__stage { padding:16px 12px; } }
+.docs-reading .handbook__article .sai-flow__note { margin:var(--sai-space-6) 0 0; padding:0; max-width:none; font-size:var(--sai-fs-12); line-height:1.45; letter-spacing:0; word-spacing:0; text-align:left; text-indent:0; color:#bcb4c9; }
+@media(max-width:480px) { .sai-flow__continuing { grid-template-columns:1fr; } .sai-flow__stage { padding:var(--sai-space-16) var(--sai-space-12); } }
 
 .sai-flow--memory .sai-flow__stages li:last-child .sai-flow__stage { background:#17231f; border-color:#394a42; }
-.handbook__article .sai-flow__feedback { box-sizing:border-box; width:100%; padding:0 12px; margin:14px 0 6px; display:flex; align-items:center; justify-content:center; gap:8px; text-align:center; font-size:13px; color:#c4bed0; }
+.handbook__article .sai-flow__feedback { box-sizing:border-box; width:100%; padding:0 var(--sai-space-12); margin:var(--sai-space-14) 0 var(--sai-space-6); display:flex; align-items:center; justify-content:center; gap:var(--sai-space-8); text-align:center; font-size:var(--sai-fs-13); color:#c4bed0; }
 .sai-flow__feedback > svg { flex:0 0 16px; }
 .sai-flow__feedback > span { min-width:0; line-height:1.6; }

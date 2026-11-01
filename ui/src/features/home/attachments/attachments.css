@@ -3,13 +3,13 @@
 /* The composer is a row for its input; with a tray it stacks tray over input. */
 .sai-composer:has(> .sai-att > :not(.sai-att__sr)) {
   flex-direction: column;
-  gap: 8px;
+  gap: var(--sai-space-8);
 }
 
 .sai-att {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: var(--sai-space-8);
   width: 100%;
   min-width: 0;
   /* 4 chips + the egress notice must never push the input off a phone screen */
@@ -33,7 +33,7 @@
 .sai-att__list {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
+  gap: var(--sai-space-6);
   margin: 0;
   padding: 0;
   list-style: none;
@@ -43,22 +43,22 @@
 .sai-att__chip {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--sai-space-8);
   min-width: 0;
   max-width: min(100%, 260px);
   padding: 5px 5px 5px 7px;
   border: 1px solid var(--sai-hairline-strong);
-  border-radius: 10px;
-  background: rgba(255, 255, 255, 0.025);
+  border-radius: var(--sai-radius-10);
+  background: rgb(var(--sai-white-rgb) / 0.025);
   transition: border-color var(--sai-dur-fast) var(--sai-ease);
 }
 
 .sai-att__chip.is-ok {
-  border-color: rgba(111, 174, 143, 0.32);
+  border-color: rgb(var(--sai-sem-confirmed-rgb) / 0.32);
 }
 
 .sai-att__chip.is-bad {
-  border-color: rgba(180, 106, 106, 0.45);
+  border-color: rgb(var(--sai-sem-critical-rgb) / 0.45);
 }
 
 .sai-att__thumb,
@@ -66,7 +66,7 @@
   width: 30px;
   height: 30px;
   flex: none;
-  border-radius: 6px;
+  border-radius: var(--sai-radius-6);
   object-fit: cover;
 }
 
@@ -74,7 +74,7 @@
   display: grid;
   place-items: center;
   color: var(--sai-text-secondary);
-  background: rgba(255, 255, 255, 0.04);
+  background: rgb(var(--sai-white-rgb) / 0.04);
 }
 
 .sai-att__text {
@@ -88,7 +88,7 @@
   text-overflow: ellipsis;
   white-space: nowrap;
   color: var(--sai-text);
-  font-size: 12.5px;
+  font-size: var(--sai-fs-12-5);
 }
 
 .sai-att__meta {
@@ -96,11 +96,11 @@
   text-overflow: ellipsis;
   white-space: nowrap;
   color: var(--sai-text-secondary);
-  font-size: 11px;
+  font-size: var(--sai-fs-11);
 }
 
 .sai-att__chip.is-bad .sai-att__status {
-  color: #d89a9a;
+  color: var(--sai-rose-4);
 }
 
 .sai-att__btn {
@@ -110,7 +110,7 @@
   height: 26px;
   flex: none;
   border: 0;
-  border-radius: 6px;
+  border-radius: var(--sai-radius-6);
   background: transparent;
   color: var(--sai-text-secondary);
   cursor: pointer;
@@ -118,7 +118,7 @@
 
 .sai-att__btn:hover,
 .sai-att__btn:focus-visible {
-  background: rgba(255, 255, 255, 0.07);
+  background: rgb(var(--sai-white-rgb) / 0.07);
   color: var(--sai-text);
   outline: none;
 }
@@ -130,11 +130,11 @@
 .sai-att__notice,
 .sai-att__delivery {
   margin: 0;
-  padding: 8px 10px;
+  padding: var(--sai-space-8) var(--sai-space-10);
   border: 1px solid var(--sai-hairline);
-  border-radius: 10px;
+  border-radius: var(--sai-radius-10);
   color: var(--sai-text-secondary);
-  font-size: 12px;
+  font-size: var(--sai-fs-12);
   line-height: 1.55;
 }
 
@@ -153,8 +153,8 @@
 .sai-att__consent {
   display: flex;
   align-items: flex-start;
-  gap: 8px;
-  margin-top: 6px;
+  gap: var(--sai-space-8);
+  margin-top: var(--sai-space-6);
   color: var(--sai-text);
   cursor: pointer;
 }
@@ -168,8 +168,8 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 8px;
-  border-color: rgba(201, 162, 106, 0.4);
+  gap: var(--sai-space-8);
+  border-color: rgb(var(--sai-sem-attention-rgb) / 0.4);
   color: var(--sai-text);
 }
 
@@ -190,7 +190,7 @@
   height: 30px;
   flex: none;
   border: 0;
-  border-radius: 8px;
+  border-radius: var(--sai-radius-8);
   background: transparent;
   color: var(--sai-text-secondary);
   cursor: pointer;
@@ -198,7 +198,7 @@
 
 .sai-att__attach:hover,
 .sai-att__attach:focus-visible {
-  background: rgba(255, 255, 255, 0.06);
+  background: rgb(var(--sai-white-rgb) / 0.06);
   color: var(--sai-text);
   outline: none;
 }
@@ -213,7 +213,7 @@
 }
 
 .sai-composer.is-dragging .sai-composer__inner {
-  outline: 1px dashed rgba(87, 211, 196, 0.55);
+  outline: 1px dashed rgb(var(--sai-accent-rgb) / 0.55);
   outline-offset: 3px;
 }
 
@@ -221,8 +221,8 @@
 .sai-msg-att {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
-  margin: 6px 0 0;
+  gap: var(--sai-space-6);
+  margin: var(--sai-space-6) 0 0;
   padding: 0;
   list-style: none;
 }
@@ -230,13 +230,13 @@
 .sai-msg-att__item {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: var(--sai-space-6);
   max-width: 100%;
-  padding: 3px 8px;
+  padding: 3px var(--sai-space-8);
   border: 1px solid var(--sai-hairline);
-  border-radius: 8px;
+  border-radius: var(--sai-radius-8);
   color: var(--sai-text-secondary);
-  font-size: 11.5px;
+  font-size: var(--sai-fs-11-5);
 }
 
 .sai-msg-att__item span {
@@ -246,16 +246,16 @@
 }
 
 .sai-att-read {
-  margin: 0 0 10px;
+  margin: 0 0 var(--sai-space-10);
   padding: 0;
   list-style: none;
   color: var(--sai-text-secondary);
-  font-size: 12px;
+  font-size: var(--sai-fs-12);
   line-height: 1.6;
 }
 
 .sai-att-read li.is-bad {
-  color: #d89a9a;
+  color: var(--sai-rose-4);
 }
 
 @media (max-width: 520px) {

@@ -6,7 +6,7 @@
   align-items: flex-start;
   justify-content: center;
   padding: min(12vh, 90px) 16px 16px;
-  background: rgba(0, 0, 0, 0.7);
+  background: rgb(var(--sai-black-rgb) / 0.7);
 }
 
 .sai-search {
@@ -16,18 +16,18 @@
   flex-direction: column;
   overflow: hidden;
   border: 1px solid var(--sai-hairline-strong);
-  border-radius: 14px;
+  border-radius: var(--sai-radius-14);
   background: var(--sai-surface-2);
   color: var(--sai-text);
-  box-shadow: 0 24px 70px rgba(0, 0, 0, 0.5);
+  box-shadow: var(--sai-shadow-3);
   font-family: var(--sai-font);
 }
 
 .sai-search__top {
   display: flex;
   align-items: center;
-  gap: 12px;
-  padding: 14px 18px;
+  gap: var(--sai-space-12);
+  padding: var(--sai-space-14) var(--sai-space-18);
   border-bottom: 1px solid var(--sai-hairline);
 }
 
@@ -39,13 +39,13 @@
   background: transparent;
   color: inherit;
   font: inherit;
-  font-size: 16px;
+  font-size: var(--sai-fs-16);
 }
 
 .sai-search__top > button {
   padding: 3px 7px;
   border: 1px solid var(--sai-hairline-strong);
-  border-radius: 5px;
+  border-radius: var(--sai-radius-5);
   background: transparent;
   color: var(--sai-muted);
   cursor: pointer;
@@ -54,9 +54,9 @@
 .sai-search__hint,
 .sai-search__footer {
   margin: 0;
-  padding: 9px 18px;
+  padding: 9px var(--sai-space-18);
   color: var(--sai-muted);
-  font-size: 11px;
+  font-size: var(--sai-fs-11);
 }
 
 .sai-search__footer {
@@ -65,7 +65,7 @@
 
 .sai-search__results {
   margin: 0;
-  padding: 0 10px 10px;
+  padding: 0 var(--sai-space-10) var(--sai-space-10);
   overflow-y: auto;
   list-style: none;
 }
@@ -73,11 +73,11 @@
 .sai-search__results button {
   width: 100%;
   display: flex;
-  gap: 14px;
+  gap: var(--sai-space-14);
   align-items: baseline;
-  padding: 10px;
+  padding: var(--sai-space-10);
   border: 0;
-  border-radius: 6px;
+  border-radius: var(--sai-radius-6);
   background: transparent;
   color: var(--sai-text);
   text-align: left;
@@ -98,19 +98,19 @@
   flex-shrink: 0;
   color: var(--sai-muted);
   font-family: var(--sai-mono);
-  font-size: 11px;
+  font-size: var(--sai-fs-11);
 }
 
 .sai-search__group {
   display: block;
-  padding: 12px 10px 4px;
+  padding: var(--sai-space-12) var(--sai-space-10) var(--sai-space-4);
   color: var(--sai-muted);
-  font-size: 11px;
+  font-size: var(--sai-fs-11);
   letter-spacing: 0.04em;
 }
 
 .sai-search__empty {
-  padding: 18px 10px;
+  padding: var(--sai-space-18) var(--sai-space-10);
   color: var(--sai-muted);
-  font-size: 13px;
+  font-size: var(--sai-fs-13);
 }

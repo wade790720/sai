@@ -30,10 +30,10 @@ body {
 }
 
 ::-webkit-scrollbar-thumb {
-  background: rgba(255, 255, 255, 0.08);
-  border-radius: 3px;
+  background: rgb(var(--sai-white-rgb) / 0.08);
+  border-radius: var(--sai-radius-3);
 }
 
 ::selection {
-  background: rgba(143, 170, 165, 0.25);
+  background: rgb(var(--sai-sage-rgb) / 0.25);
 }
