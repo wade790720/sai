@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import inspect
 import os
 import time
 from datetime import date, datetime, timezone
@@ -89,6 +90,17 @@ CAPABILITY_ROUTES: dict[str, list[str]] = {
 # MODEL-CHAIN-001: a failure that belongs to the key, not the model, skips
 # the rest of that provider's chain.
 _SKIP_PROVIDER = {ProviderErrorCode.AUTH_FAILED.value, ProviderErrorCode.NOT_CONFIGURED.value}
+
+
+def _accepts_kwarg(fn: Any, name: str) -> bool:
+    """True when `fn` takes keyword `name` (or **kwargs). Adapters that do not are called without it."""
+    if fn is None:
+        return False
+    try:
+        params = inspect.signature(fn).parameters.values()
+    except (TypeError, ValueError):
+        return False
+    return any(p.name == name or p.kind is inspect.Parameter.VAR_KEYWORD for p in params)
 
 
 class ModelRouter:
@@ -833,7 +845,7 @@ class ModelRouter:
                     # above the chat/ping timeout so a free-tier model that passed「測試連線」
                     # is less likely to die mid-extract at 60s.
                     call_timeout = self.library_call_timeout_seconds(task_type)
-                    if call_timeout is not None:
+                    if call_timeout is not None and _accepts_kwarg(getattr(p, "generate_request", None), "timeout"):
                         gen_kwargs["timeout"] = call_timeout
                     if hasattr(p, "generate_request"):
                         result = p.generate_request(request, **gen_kwargs)
@@ -1085,7 +1097,7 @@ class ModelRouter:
             return None
         cooling = self.health.cooling(name, model)
         if cooling is not None:
-            return cooling.last_error_code or ProviderErrorCode.PROVIDER_ERROR.value
+            return getattr(cooling, "last_error_code", None) or ProviderErrorCode.PROVIDER_ERROR.value
         state = self.health.get(name, model)
         if (
             state is not None
