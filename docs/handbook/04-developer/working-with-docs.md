@@ -4,8 +4,11 @@
 
 | 層 | 放什麼 | 權威？ |
 |----|--------|--------|
-| `docs/source/*` | SPEC / STATE / LOG / DECISIONS / ROADMAP | **是** |
-| `docs/handbook/*` | zh-TW 敘事手冊 | 否（解說） |
+| 手冊 `00-start-here`、`01-vision`、`02-how-sai-works` | 核心層：為什麼、是什麼、怎麼運作、什麼不該做 | **是**：產品方向（只由 Owner 修改） |
+| `docs/source/*` | SPEC / STATE / LOG / DECISIONS / ROADMAP | **是**：實作細節與紀錄 |
+| 手冊其餘頁面 | zh-TW 解說 | 否（解說） |
+
+核心層與 SPEC 衝突時，停下來交給 Owner 決定，不自行選邊。
 
 ## 改手冊
 

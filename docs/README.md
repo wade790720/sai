@@ -2,7 +2,8 @@
 
 **一句話：** Sai 是個人認知作業系統（Personal Cognitive Operating System）——不是另一個聊天機器人，也不是單一模型的外殼。
 
-> Canonical（機器權威）：`docs/source/*`  
+> 核心層（產品方向的權威，只由 Owner 修改）：手冊的 `00-start-here`、`01-vision`、`02-how-sai-works`  
+> Canonical（實作細節的權威與紀錄）：`docs/source/*`  
 > 人類可讀手冊：[`docs/handbook/`](./handbook/)  
 > 在介面裡看：開發版文件入口（`/next?view=docs`），只在開發版
 

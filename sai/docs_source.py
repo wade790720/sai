@@ -43,10 +43,7 @@ BUDGETS = {
 
 #: Files allowed over the part budget, each with the reason. Splitting them would
 #: change their content, which this layout never does. Shrink, then remove here.
-BUDGET_EXEMPT = {
-    "docs/source/state/systems/knowledge-intake-pipeline.json":
-        "one ~8.4k-token `note` string of ticket history; trimming it is a content change for its own ticket",
-}
+BUDGET_EXEMPT: dict[str, str] = {}
 
 _CJK = re.compile(r"[⺀-鿿가-힯豈-﫿＀-￯　-〿]")
 _TOP_KEY = re.compile(r"^([A-Za-z_][\w-]*):")
@@ -254,7 +251,7 @@ def check_layout(source: Path) -> tuple[list[str], list[str]]:
             if str(index.get("system_version", "")) != version:
                 errors.append(f"SPEC.yaml system_version {index.get('system_version')!r} != system.version {version!r} in spec/")
             for key in duplicate_top_keys(full):
-                warnings.append(f"SPEC has the top-level key '{key}' more than once; the later section replaces the earlier one when parsed")
+                errors.append(f"SPEC has the top-level key '{key}' more than once; the later section would silently replace the earlier one")
 
     state_path = source / STATE_FILE
     data = _load_json(state_path)

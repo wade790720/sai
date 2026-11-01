@@ -91,5 +91,6 @@
   {"id": "ADR-090", "title": "A capability without its own model chain uses the provider's GENERAL chain; an exhausted chain returns an error, never a silent mock", "status": "accepted", "date": "2026-10-31", "area": "runtime", "file": "decisions/ADR-090.json"},
   {"id": "ADR-091", "title": "Several keys per provider rotate on refusal-before-answer; NVIDIA and Cerebras join as free-tier OpenAI-compatible providers", "status": "accepted", "date": "2026-11-01", "area": "runtime", "file": "decisions/ADR-091.json"},
   {"id": "ADR-092", "title": "A WORLD turn may cite library knowledge after a deterministic relevance gate", "status": "accepted", "date": "2026-11-01", "area": "runtime", "file": "decisions/ADR-092.json"},
-  {"id": "ADR-093", "title": "Canonical docs are stored one part per file behind indexes, and every session reads a bounded Tier 0", "status": "accepted", "date": "2026-11-01", "area": "docs", "file": "decisions/ADR-093.json"}
+  {"id": "ADR-093", "title": "Canonical docs are stored one part per file behind indexes, and every session reads a bounded Tier 0", "status": "accepted", "date": "2026-11-01", "area": "docs", "file": "decisions/ADR-093.json"},
+  {"id": "ADR-094", "title": "Two authorities by layer: the core handbook for product direction, SPEC for implementation detail", "status": "accepted", "date": "2026-11-01", "area": "docs", "file": "decisions/ADR-094.json"}
 ]

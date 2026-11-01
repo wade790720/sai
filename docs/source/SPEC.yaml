@@ -34,7 +34,6 @@ sections:
 - spec/personal_universe.yaml
 - spec/cognitive_plane.yaml
 - spec/personal_universe_projection.yaml
-- spec/knowledge_growth.yaml
 - spec/source_envelope.yaml
 - spec/growth_delta.yaml
 - spec/source_connectors.yaml
@@ -46,7 +45,7 @@ sections:
 - spec/transcript_fidelity.yaml
 - spec/gemini_transcript_provider.yaml
 - spec/transcript_variants.yaml
-- spec/knowledge_growth-2.yaml
+- spec/knowledge_growth.yaml
 - spec/provider_control.yaml
 - spec/live_board.yaml
 - spec/runtime_circuit.yaml

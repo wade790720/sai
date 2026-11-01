@@ -58,3 +58,17 @@
 - `npx vite build`（ui）：成功，4.05s。既有的 500 kB chunk 警告還在。
 
 測試指引：無
+
+## 第二輪（Owner 2026-11-01 回覆後）
+
+Owner 對上面「要人決定什麼」的回覆：合併與精簡同意；next_priorities 可以整理；過時內容先出審查表；核心層加進保護路徑並改權威順序。
+
+1. **`knowledge_growth` 合併**：以 LIVING-003 那段為主體，把 LIVING-001 那段才有的 6 個欄位（`model_call`、`core_rule`、`auto_creatable`、`never_automatic`、`required_on_every_write`、`storage`）併進去，終身狀態的規則寫成 `lifecycle_terminal`。合併前，這 6 個欄位（含 10/30–10/31 的授權規則）在解析後的 SPEC 與文件入口裡都看不到。逐欄比對：兩段的內容都完整保留。SPEC 頂層鍵重複現在是 validate 錯誤，不再只是警告。
+2. **intake note 精簡**：`systems.knowledge-intake-pipeline` 從約 8,458 降到約 1,057 token，改成九項現況和一份待辦。note 裡標「未合併」的項目都已經在 main 的程式裡（逐一 grep 確認），已改正；重複的 LIB-IDEAL-004 段落只留一份。舊全文原樣保存在 LOG `DOCS-CONTEXT-BUDGET-001-INTAKE-NOTE`。預算例外清單已清空。
+3. **next_priorities**：從 29 項降到 11 項，只留還沒完成的事。拿掉的項目都先查過 LOG 或程式碼，原文保存在 LOG `DOCS-CONTEXT-BUDGET-001-PRIORITIES`。
+4. **權威順序與保護路徑**（ADR-094）：手冊 00／01／02 是核心層，決定產品方向，只由 Owner 修改；SPEC 決定實作細節；兩者衝突時以 `CORE CONFLICT` 停下來。`docs/handbook/02-how-sai-works/**` 加進保護路徑。改了 AGENTS.md、常駐規則、`docs/README.md`、`working-with-docs.md`、核心憲章開頭（受保護，Owner 同意），以及 SPEC `docs_layout.authority_layers`。
+5. 過時的 SPEC、ADR 與 STATE 審查表另外交給 Owner 勾選，這張票不封存任何東西。
+
+檢查：`python scripts/validate_docs.py` PASS（沒有警告）；`pytest -q -m quick` 539 passed、2 skipped、2 failed（同上兩個環境既有失敗）。Tier 0 約 3,600 token。
+
+測試指引：無

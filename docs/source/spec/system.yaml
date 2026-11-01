@@ -12,6 +12,11 @@ system:
     unchanged and sai.docs_source loads each whole document. Every session
     reads only AGENTS.md and the generated BRIEF.md; validate_docs enforces
     the reading budget (docs_layout). LOG.jsonl stays one file.
+    SPEC now holds knowledge_growth once (the LIVING-001 rules merged into
+    the LIVING-003 section; a repeated top-level key fails validate_docs).
+    ADR-094: two authorities by layer: handbook 00/01/02 (core layer, Owner
+    only, protected) for product direction, SPEC for implementation detail;
+    a conflict stops the work (docs_layout.authority_layers).
     2026-11-01 (CHAT-KNOWLEDGE-ALWAYS-001 / ADR-092, Owner ruling on the
     ticket): version 0.25. A WORLD turn may carry library sources and
     source-grown knowledge after a deterministic relevance gate. The gate

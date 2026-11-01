@@ -66,9 +66,8 @@ def test_split_tree_loads_like_the_single_files(split_tree):
                      "systems": {"b": {"status": "verified"}, "a": {"status": "partial"}}}
     assert list(state["systems"]) == ["b", "a"], "order comes from the index, not the file names"
     assert [d["decision"] for d in ds.load_decisions(split_tree / "DECISIONS.json")] == ["x", "x"]
-    errors, warnings = ds.check_layout(split_tree)
-    assert errors == []
-    assert any("'growth' more than once" in w for w in warnings)
+    errors, _ = ds.check_layout(split_tree)
+    assert any("'growth' more than once" in e for e in errors), "a repeated SPEC key is an error, not a warning"
 
 
 def test_single_files_still_load(tmp_path):

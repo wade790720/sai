@@ -7,6 +7,20 @@ docs_layout:
     agent rules. The canonical documents keep their authority and content; they
     are stored one part per file so a task reads the part it names instead of
     the whole document.
+  authority_layers:
+    decision: ADR-094 (Owner 2026-11-01)
+    core: >
+      docs/handbook/00-start-here/, 01-vision/, 02-how-sai-works/: product
+      direction (why Sai exists, what it is, how it works, what must not be
+      done). Changes rarely and only by the Owner; protected paths.
+    contract: >
+      SPEC (docs/source/spec/): the implementation contract per capability.
+      Changes with features; must serve the core layer.
+    records: CURRENT_STATE (what is built), LOG (what happened), DECISIONS (why), ROADMAP, OPEN_QUESTIONS
+    precedence: >
+      Product direction: core layer. Implementation detail: SPEC. A conflict
+      between them stops the work (CORE CONFLICT); the Owner decides. Neither
+      side is edited to make the conflict disappear.
   indexes:
     SPEC.yaml: >
       `sections` lists files in spec/, one top-level key each, with the comment

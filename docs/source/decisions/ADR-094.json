@@ -1,0 +1,12 @@
+{
+  "id": "ADR-094",
+  "title": "Two authorities by layer: the core handbook for product direction, SPEC for implementation detail",
+  "status": "accepted",
+  "date": "2026-11-01",
+  "spec_version": "0.26",
+  "area": "docs",
+  "context": "AGENTS.md made SPEC the single authority and called every handbook page narrative. The Owner holds that the stable core of Sai is handbook 00-start-here, 01-vision and 02-how-sai-works, and that everything else changes with iterations, features and the problems being solved. SPEC has also accumulated sections for removed features, which only a product-direction yardstick can retire.",
+  "decision": "(1) Core layer = docs/handbook/00-start-here/, 01-vision/, 02-how-sai-works/: why Sai exists, what it is, how it works, what must not be done. It is the authority for product direction, changes rarely and only by the Owner; 02-how-sai-works joins the protected paths. (2) SPEC is the authority for implementation detail and must serve the core layer. (3) A conflict between them stops the work with CORE CONFLICT; the Owner decides; neither side is edited to make it disappear. (4) CURRENT_STATE, LOG, DECISIONS, ROADMAP and OPEN_QUESTIONS stay records; other handbook pages explain. (5) The core layer is the yardstick for retiring SPEC sections and ADRs that no longer serve it.",
+  "consequences": "SPEC 0.26 docs_layout.authority_layers. AGENTS.md, the always-on Cursor rule, docs/README.md, working-with-docs.md and the core charter header say so. 02-how-sai-works should stay at concept level (no API or parameter detail) so it stays stable; detail belongs in SPEC. Pages in 02 last compared with the code on 2026-10-25 / 2026-10-28.",
+  "acceptance_note": "Owner decision in the DOCS-CONTEXT-BUDGET-001 conversation, 2026-11-01."
+}
