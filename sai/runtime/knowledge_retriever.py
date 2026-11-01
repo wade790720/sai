@@ -58,10 +58,6 @@ def _retrieval_tokens(text: str) -> set[str]:
     return _scoring_tokens(text) - _CJK_FUNCTION_TOKENS - straddle_bigrams(text)
 
 
-# CHAT-KNOWLEDGE-ALWAYS-001. A WORLD prompt admits a library item only when
-# the score clears this bar AND (a title or concept name hits, OR the match
-# covers at least two thirds of the question). One content token is the whole
-# question, so its bar is 1. relate_catalog strong is a different flag.
 _WORLD_SCORE_MIN = 2.0
 _WORLD_SINGLE_TOKEN_SCORE_MIN = 1.0
 _SOURCE_GROWN_ORIGINS = frozenset({"SOURCE", "SOURCE_GROUNDED"})
@@ -84,7 +80,6 @@ def world_relevance_gate(
     names: str = "",
     alias_hit: bool = False,
 ) -> WorldRelevance:
-    """Deterministic library admission for a WORLD turn. No model call."""
     q_tokens = _retrieval_tokens(question)
     if not q_tokens:
         return WorldRelevance(False, 0.0, False, 0.0, "empty_question")
@@ -109,7 +104,6 @@ def world_relevance_gate(
 
 
 def in_world_library_scope(item: "RetrievedKnowledgeItem") -> bool:
-    """Source segments, and knowledge that names a source. Conversation notes do not."""
     if item.type == "SOURCE":
         return True
     if item.source_id:
@@ -141,9 +135,7 @@ class RetrievedKnowledgeItem:
     #: A pass on single-term coverage alone is relevant but not strong.
     #: Never changes relevance, ranking or the citation catalog.
     strong: bool = False
-    #: Concept aliases and other names. The WORLD gate treats these as the name.
     names: str = ""
-    #: SOURCE / SOURCE_GROUNDED when this row was grown from a source. Empty on a segment.
     provenance_origin: str = ""
 
     def to_ref(self) -> dict[str, Any]:

@@ -727,6 +727,17 @@ def grounding_status(candidate: Any) -> Optional[str]:
     return "ACTIVATED_SOURCE"
 
 
+def grown_from_activated_source(candidate: Any) -> bool:
+    if isinstance(candidate, KnowledgeCandidate):
+        prov, run_id = candidate.provenance or {}, candidate.run_id
+    else:
+        prov = dict((candidate or {}).get("provenance") or {})
+        run_id = (candidate or {}).get("run_id")
+    if str(prov.get("origin") or "") not in ("SOURCE", "SOURCE_GROUNDED"):
+        return False
+    return not _CONVERSATION_RUN.match(str(prov.get("run_id") or run_id or ""))
+
+
 def revision_of(candidate: KnowledgeCandidate) -> int:
     return int(candidate.metadata.get("revision") or 0)
 

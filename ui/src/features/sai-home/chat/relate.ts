@@ -25,7 +25,6 @@ export function relateView(r: Relate): RelateView {
   if (r.related.length) return 'list'
   // V1-5-FIX-003: an automatic run with no result stays hidden, so it cannot
   // contradict the highlights line. A manual run says what the Librarian did.
-  // A WORLD answer that already cites library sources does not offer the second layer.
   if (!r.manual) {
     return r.question_type === 'WORLD' && !r.ran && r.reason !== 'world_already_cited' ? 'ask' : 'hidden'
   }

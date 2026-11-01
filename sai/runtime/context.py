@@ -197,15 +197,12 @@ GROUNDING_READ_NOW = (
 )
 
 
-# RUNTIME-ANSWER-THEN-RELATE-001 §4. A WORLD question with nothing admitted
-# gets no user data and no sources. The spec's sentence comes first.
+# RUNTIME-ANSWER-THEN-RELATE-001 §4.
 GROUNDING_WORLD = (
     "GROUNDING. 這一題沒有提供任何使用者資料或來源，用你自己的知識回答，不要引用，不要假裝查過。\n"
     f"{GROUNDING_NO_SOURCES}"
 )
 
-# CHAT-KNOWLEDGE-ALWAYS-001. Library items that passed the relevance gate are
-# in the prompt. Personal notes and conversation-grown knowledge are not.
 GROUNDING_WORLD_LIBRARY = (
     "GROUNDING. 這一題是通則。沒有個人筆記，也沒有從對話長出的知識。"
     "上面的 Workspace Knowledge 是圖書館裡與這題相關的來源，各有 [S#]。"
@@ -279,7 +276,6 @@ class AssembledContext:
     #: RUNTIME-ANSWER-THEN-RELATE-001: PERSONAL | WORLD, or None with the flag off.
     question_type: Optional[str] = None
     #: The Librarian's deterministic catalogue (at most RELATE_K citation entries).
-    #: A WORLD prompt carries only the library items the relevance gate admitted.
     relate_catalog: list[dict] = field(default_factory=list)
     #: At least one retrieved item of this turn is a strong hit (spec 5).
     relate_strong: bool = False
@@ -555,7 +551,6 @@ class ContextAssembler:
         )
 
     def _world_library(self, request_text: str) -> list[RetrievedKnowledgeItem]:
-        """Library segments and source-grown knowledge the relevance gate admits."""
         admitted: list[RetrievedKnowledgeItem] = []
         if self.knowledge_retriever is not None:
             for item in self.knowledge_retriever.retrieve(
@@ -575,9 +570,9 @@ class ContextAssembler:
         if self.growth is not None:
             seen = {(item.bundle_id, item.object_id) for item in admitted}
             for cand in self.growth.recall(request_text):
-                origin = cand.provenance_origin or ""
-                if origin not in ("SOURCE", "SOURCE_GROUNDED"):
+                if not cand.activated_source:
                     continue
+                origin = cand.provenance_origin or ""
                 gate = world_relevance_gate(request_text, title=cand.title, body=cand.excerpt)
                 if not gate.admitted or (None, cand.id) in seen:
                     continue
@@ -597,11 +592,6 @@ class ContextAssembler:
         return admitted
 
     def _assemble_world(self, request: SaiRequest, session: ConversationSession) -> AssembledContext:
-        """WORLD: LANGUAGE, skills, and library items the relevance gate admits.
-
-        No other Personal Context, no conversation-grown knowledge, no learned
-        experience and no highlights. The Librarian catalogue is still computed
-        and is not the gate."""
         blocks = self._conversation_blocks(request, session)
         pc_items: list = []
         if self.personal_context is not None:

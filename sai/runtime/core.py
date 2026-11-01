@@ -780,8 +780,7 @@ class SaiCore:
     def _relate(self, request: SaiRequest, assembled: Any, model_resp: ModelResponse,
                 provider_hint: Optional[str]) -> Optional[dict[str, Any]]:
         """The Librarian for one turn, or None with the flag off. PERSONAL: always
-        (an empty catalogue needs no call). WORLD: only on a strong hit, and not
-        when the answer already cites a library item from this turn."""
+        (an empty catalogue needs no call). WORLD: only on a strong hit."""
         qtype = getattr(assembled, "question_type", None)
         if not qtype:
             return None

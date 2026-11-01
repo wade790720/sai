@@ -560,7 +560,6 @@ def _remove(pattern: re.Pattern[str], s: str, starts_line: bool) -> str:
 
 
 def answer_has_catalog_citation(text: str, catalog: list[dict[str, Any]]) -> bool:
-    """True when the answer marks an id this turn's catalog actually defined."""
     ids = {str(e.get("cite_id") or "").upper() for e in catalog}
     ids.discard("")
     if not text or not ids:

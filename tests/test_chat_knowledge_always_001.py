@@ -112,6 +112,16 @@ def _assembler(tmp_path: Path) -> ContextAssembler:
                 provenance_origin="USER_STATEMENT",
             ),
             RecalledCandidate(
+                id="cand.quote",
+                kind="CONCEPT",
+                status="CANDIDATE",
+                title="定價",
+                excerpt="CHAT_QUOTE_SENTINEL 定價引文核過這回合",
+                score=3,
+                provenance_origin="SOURCE_GROUNDED",
+                grounding="QUOTE_CHECKED",
+            ),
+            RecalledCandidate(
                 id="cand.source",
                 kind="CONCEPT",
                 status="CONFIRMED",
@@ -119,6 +129,7 @@ def _assembler(tmp_path: Path) -> ContextAssembler:
                 excerpt="SOURCE_GROWN_SENTINEL 定價來自來源裡的結果",
                 score=3,
                 provenance_origin="SOURCE_GROUNDED",
+                activated_source=True,
             ),
         ]
     )
@@ -139,6 +150,7 @@ def test_world_prompt_keeps_library_and_drops_conversation_notes(tmp_path: Path)
     assert "SOURCE_GROWN_SENTINEL" in priced.prompt
     assert "CONVERSATION_SENTINEL" not in priced.prompt
     assert "CHAT_GROWN_SENTINEL" not in priced.prompt
+    assert "CHAT_QUOTE_SENTINEL" not in priced.prompt
     assert "GOAL_SENTINEL" not in priced.prompt
     assert "[LANGUAGE]" in priced.prompt and "[GOAL]" not in priced.prompt
     assert priced.personal_context_categories == ["LANGUAGE"]
@@ -242,3 +254,32 @@ def test_unrelated_world_answer_has_zero_citations(tmp_path: Path, question: str
     assert resp.metadata["citations"] == []
     assert resp.metadata["knowledge_basis"] == []
     assert "Workspace Knowledge" not in fake.prompts[-1]
+
+
+def test_recall_marks_activated_source_and_not_a_conversation_quote() -> None:
+    from sai.cognition.candidates import CandidateKind, KnowledgeCandidate, KnowledgeCandidateStore
+    from sai.cognition.capabilities import UniverseRef
+    from sai.runtime.candidate_recall import retrieve_candidates
+
+    owner = UniverseRef.for_workspace(WS)
+    store = KnowledgeCandidateStore(persist=False)
+    store.append(KnowledgeCandidate(
+        kind=CandidateKind.CONCEPT,
+        owner=owner,
+        title="故事行銷定價文件",
+        payload={"canonical_name": "故事行銷定價文件", "description": "故事行銷定價寫在啟用的來源裡"},
+        provenance={"origin": "SOURCE_GROUNDED", "run_id": "ingest-9"},
+        run_id="ingest-9",
+    ))
+    store.append(KnowledgeCandidate(
+        kind=CandidateKind.CONCEPT,
+        owner=owner,
+        title="故事行銷定價閒聊",
+        payload={"canonical_name": "故事行銷定價閒聊", "description": "故事行銷定價這回合引文核過"},
+        provenance={"origin": "SOURCE_GROUNDED", "support": "quoted", "run_id": "run_abc123def456"},
+        run_id="run_abc123def456",
+    ))
+    rows = retrieve_candidates(request_text="故事行銷定價", owner=owner, store=store)
+    by_title = {row.title: row.activated_source for row in rows}
+    assert by_title["故事行銷定價文件"] is True
+    assert by_title["故事行銷定價閒聊"] is False
