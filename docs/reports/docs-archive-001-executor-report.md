@@ -55,7 +55,7 @@
 ## 四項檢查
 
 - `python scripts/validate_docs.py`：PASS（沒有警告）。
-- `pytest -q -n 4 --dist loadgroup`（完整套件，執行者自己跑）：見下方結果。
+- `pytest -q -n 4 --dist loadgroup`（完整套件，執行者自己跑）：4342 passed，3 skipped，2 failed，229.56s。失敗的是 `test_test_isolation_001.py::test_15_credentials_present_still_cause_no_egress` 和 `test_test_isolation_002.py::test_runtime_server_refuses_the_real_root[upper]`，都是子行程逾時；同一個環境下，未修改的 `main` 也是這兩個失敗。
 - `npx vitest run --dir src`（ui）：266 passed，5 failed。失敗的是 `roadmapMap.test.tsx` 4 個與 `highlight/model.test.ts` 1 個，和 DOCS-CONTEXT-BUDGET-001 報告裡在未修改的 `main` 上看到的失敗相同。
 - `npx vite build`（ui）：成功。`tsc -p tsconfig.app.json --noEmit`：沒有錯誤。
 
