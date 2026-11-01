@@ -27,6 +27,7 @@ import { SandboxBanner } from './sandbox/Sandbox'
 import { inSandbox } from './sandbox/mode'
 import { SettingsView } from './settings/SettingsView'
 import type { SelfTarget } from './self/model'
+import { ReviewView } from './self/ReviewView'
 import { SelfDocumentView } from './self/SelfDocumentView'
 import { SkillsView } from './skills/SkillsView'
 import { Dock, type NextMode } from './shell/Dock'
@@ -263,7 +264,7 @@ function HomeNextPage({ initialMode = 'home', onRuntimeMounted }: { initialMode?
   // A crumb without its own action goes Home.
   const home = { label: t('nav.home') }
   const crumbs: (Omit<Crumb, 'act'> & { act?: Crumb['act'] })[] = mode === 'knowledge' ? [home, ...knowledgeCrumbs]
-    : [home, ...(mode === 'chat' ? [{ label: t('nav.chat') }] : mode === 'settings' ? [{ label: t('nav.settings') }] : mode === 'profile' ? [{ label: t('nav.profile') }] : mode === 'growth' ? [{ label: t('nav.growth') }] : mode === 'skills' ? [{ label: t('nav.skills') }] : mode === 'video' ? [{ label: t('nav.video') }] : mode === 'docs' ? [{ label: t('nav.docs') }] : selfDoc ? [{ label: tSelf('crumb') }] : [])]
+    : [home, ...(mode === 'chat' ? [{ label: t('nav.chat') }] : mode === 'settings' ? [{ label: t('nav.settings') }] : mode === 'profile' ? [{ label: t('nav.profile') }] : mode === 'growth' ? [{ label: t('nav.growth') }] : mode === 'skills' ? [{ label: t('nav.skills') }] : mode === 'video' ? [{ label: t('nav.video') }] : mode === 'docs' ? [{ label: t('nav.docs') }] : selfDoc ? [{ label: tSelf(selfDoc.review ? 'review.crumb' : 'crumb') }] : [])]
 
   return (
     <HighlightProvider openThread={openThreadForHighlight}>
@@ -272,7 +273,9 @@ function HomeNextPage({ initialMode = 'home', onRuntimeMounted }: { initialMode?
       <ResearchProvider value={conv.research}>
         <div className={`sn-root mode-${mode} ${leaving ? 'leaving' : ''}${sandbox ? ' is-sandbox' : ''}${strip && mode === 'home' ? ' strip-open' : ''}`} style={leaving ? { ['--lx' as string]: `${leaving.x}px`, ['--ly' as string]: `${leaving.y}px` } : undefined}>
           <LinkedHighlight mode={mode} />
-          {mode === 'home' && selfDoc && <SelfDocumentView target={selfDoc} onClose={() => setSelfDoc(null)} />}
+          {mode === 'home' && selfDoc && (selfDoc.review
+            ? <ReviewView onClose={() => setSelfDoc(null)} onDocument={() => setSelfDoc({})} />
+            : <SelfDocumentView target={selfDoc} onClose={() => setSelfDoc(null)} onReview={() => setSelfDoc({ review: true })} />)}
           {mode === 'home' && !selfDoc && (
             <>
               <HomeOrbit coreState={coreState} attentive={focused} panelOpen={strip} onTogglePanel={toggleStrip} sideCard={homeCard || collection.phase !== 'idle'}onOpenChat={() => setMode('chat')} onOpenKnowledge={openKnowledge} onOpenGrowth={() => onMode('growth')} onOpenProposals={() => { onMode('growth'); setGrowthSection('proposals') }} onOpenSkills={() => openSkills()} onOpenSelf={setSelfDoc} />

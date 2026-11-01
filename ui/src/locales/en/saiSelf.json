@@ -67,7 +67,13 @@
     "cancel": "Cancel",
     "corrected": "Corrected. The old line stays in the change list.",
     "archived": "Archived.",
-    "failed": "That did not save."
+    "failed": "That did not save.",
+    "evidence": {
+      "said": "You said on {{date}}",
+      "open": "Open the conversation",
+      "daily": "From your daily review",
+      "missing": "The conversation is gone, so your words from then cannot be shown."
+    }
   },
   "guesses": {
     "title_one": "Guess ({{count}})",
@@ -86,5 +92,33 @@
     "INTEREST": "interests",
     "CONSTRAINT": "limits",
     "LANGUAGE": "language habits"
+  },
+  "review": {
+    "open_one": "Review guesses ({{count}})",
+    "open_other": "Review guesses ({{count}})",
+    "crumb": "Review guesses",
+    "title": "Review guesses",
+    "subtitle": "Sai's guesses, each with what you said at the time. A guess you leave stays a guess and does not enter conversations.",
+    "toDocument": "Back to how Sai sees you",
+    "empty": "No guesses to review. New ones from conversations or the daily review will show here.",
+    "pickAll_one": "Select all ({{count}})",
+    "pickAll_other": "Select all ({{count}})",
+    "pick": "Select: {{title}}",
+    "confirmPicked_one": "Confirm selected ({{count}})",
+    "confirmPicked_other": "Confirm selected ({{count}})",
+    "keys": "Keys: ↑ ↓ move · Y confirm · N not me · E rewrite",
+    "confirm": "Confirm",
+    "rewrite": "Rewrite",
+    "notMe": "Not me",
+    "saveRewrite": "Save rewrite",
+    "rewriteNote": "Once saved, this becomes your own statement; the old guess moves to the change list.",
+    "confirmed": "Confirmed.",
+    "rejected": "Noted: not you.",
+    "rewritten": "Rewritten in your words.",
+    "batchDone_one": "Confirmed {{count}} item.",
+    "batchDone_other": "Confirmed {{count}} items.",
+    "batchPartial_one": "Confirmed {{count}} item; {{failed}} not saved.",
+    "batchPartial_other": "Confirmed {{count}} items; {{failed}} not saved.",
+    "failed": "Your decision was not saved this time."
   }
 }

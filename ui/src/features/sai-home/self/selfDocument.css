@@ -18,6 +18,11 @@
 .sn-self-quote { margin-top: 4px; font-size: 11.5px; color: var(--sn-ink-3); }
 .sn-self-quote summary { cursor: pointer; }
 .sn-self-quote blockquote { margin: 4px 0 0; padding: 6px 10px; border-left: 2px solid var(--sn-line); color: var(--sn-ink-2); font-style: normal; }
+.sn-self-ev { margin-top: 6px; }
+.sn-self-ev blockquote { margin: 0; padding: 6px 10px; border-left: 2px solid color-mix(in srgb, var(--ce) 55%, transparent); color: var(--sn-ink-2); font-size: 12px; line-height: 1.5; overflow-wrap: anywhere; }
+.sn-self-ev p.sn-g-meta { margin-top: 4px; }
+.sn-self-link { all: unset; cursor: pointer; color: var(--ce); text-decoration: underline; text-underline-offset: 2px; }
+.sn-self-link:focus-visible { outline: 2px solid var(--ce); outline-offset: 2px; }
 .sn-self-guesses { margin-top: 10px; padding-top: 8px; border-top: 1px dashed var(--sn-line); }
 .sn-self-guesses summary { cursor: pointer; font-size: 12px; color: var(--sn-ink-2); }
 .sn-self-guesses summary:focus-visible, .sn-self-quote summary:focus-visible { outline: 2px solid var(--ce); outline-offset: 2px; }
@@ -28,6 +33,20 @@
 .sn-self-change { grid-template-columns: 76px auto 1fr; }
 .sn-self-change b { white-space: nowrap; }
 .sn-self-change p small { display: inline; }
+
+/* PC-REVIEW-001 審查推測 */
+.sn-rv-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 16px; margin-top: 14px; }
+.sn-rv-bar .sn-g-actions { margin-top: 0; }
+.sn-rv-bar .sn-g-note { flex-basis: 100%; margin-top: 2px; }
+.sn-rv-check { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--sn-ink-2); cursor: pointer; }
+.sn-rv input[type='checkbox'] { accent-color: var(--ce); }
+.sn-rv input[type='checkbox']:focus-visible { outline: 2px solid var(--ce); outline-offset: 2px; }
+.sn-rv-item { padding-left: 8px; padding-right: 8px; border-left: 2px solid transparent; outline: none; }
+.sn-rv-item.is-focus { border-left-color: var(--ce); background: color-mix(in srgb, var(--ce) 6%, transparent); }
+.sn-rv-row { display: grid; grid-template-columns: auto 1fr; gap: 10px; align-items: start; }
+.sn-rv-row > input { margin-top: 3px; }
+.sn-rv-body { min-width: 0; }
+.sn-rv kbd { margin-left: 4px; padding: 0 4px; border-radius: 4px; font: 500 9.5px var(--sn-mono); color: var(--sn-ink-3); border: 1px solid var(--sn-line); }
 
 @media (max-width: 640px) {
   .sn-self-head { flex-direction: column; }

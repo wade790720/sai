@@ -171,10 +171,38 @@ def test_document_shows_the_source_and_the_change_list(cores, shared, http):
     doc = body["document"]
     src = _section(doc, "VALUE")["confirmed"][0]["source"]
     assert src == {"provenance": "manual", "origin": "DECLARED", "thread_title": "聊人類圖", "run_count": 1,
-                   "quote": "情緒權威"}
+                   "quote": "情緒權威", "daily_review": False, "turn": {"state": "missing"}}
     kinds = {(c["item_id"], c["kind"]) for c in doc["changes"]}
     assert (item.id, "added") in kinds and (gone.id, "archived") in kinds
     assert doc["route"]["provider"] == "mock"
+
+
+def test_source_turn_quotes_the_persons_own_words(cores, shared, http):  # PC-EVIDENCE-001
+    core, pc, conv = cores[A], shared["personal_context"], shared["conversations"]
+    thread = core.new_thread(title="t")
+    conv.append_message(thread_id=thread["id"], role="USER", content="我  其實每天\n早上跑步" + "。" * 200, workspace_id=A)
+    conv.append_message(thread_id=thread["id"], role="ASSISTANT", content="好", workspace_id=A, run_id="run_x")
+    said = pc.create(category="GOAL", title="跑步", content="你每天跑步", origin="INFERRED", workspace_id=A,
+                     provenance="future_inference_proposal", source_run_ids=["run_gone", "run_x"],
+                     metadata={"source_thread_id": thread["id"]})
+    lost = pc.create(category="GOAL", title="遠行", content="你想遠行", origin="INFERRED", workspace_id=A,
+                     provenance="future_inference_proposal", source_run_ids=["run_y"],
+                     metadata={"source_thread_id": "thr_missing"})
+    daily = pc.create(category="PROFILE", title="晚睡", content="你常晚睡", origin="INFERRED", workspace_id=A,
+                      provenance="future_inference_proposal", metadata={"inferred_by": "daily_sync"})
+    doc = http(core, "GET", "/v1/self/document")[1]["document"]
+    by_id = {i["id"]: i["source"] for s in doc["sections"] for i in s["candidates"]}
+    turn = by_id[said.id]["turn"]
+    assert (turn["state"], turn["thread_id"]) == ("found", thread["id"])
+    assert turn["text"].startswith("我 其實每天 早上跑步") and len(turn["text"]) == 140 and turn["text"].endswith("…")
+    assert turn["message_id"] and turn["at"]
+    assert by_id[lost.id]["turn"] == {"state": "missing"}
+    assert (by_id[daily.id]["daily_review"], by_id[daily.id]["turn"]) == (True, None)
+    # Another Workspace never reads this thread's words.
+    pc.create(category="GOAL", title="x", content="x", origin="INFERRED", workspace_id=B,
+              provenance="future_inference_proposal", source_run_ids=["run_x"], metadata={"source_thread_id": thread["id"]})
+    other = http(cores[B], "GET", "/v1/self/document")[1]["document"]
+    assert _section(other, "GOAL")["candidates"][0]["source"]["turn"] == {"state": "missing"}
 
 
 # ------------------------------------------------- c. POST /v1/context/{id}/correct

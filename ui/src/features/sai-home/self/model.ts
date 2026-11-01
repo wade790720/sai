@@ -1,7 +1,7 @@
 import type { SelfDocItem } from '../../../lib/runtimeApi'
 
 /** Where the orbit sends the person: one section, or every section's guesses ("推測"). */
-export type SelfTarget = { category?: string; guesses?: boolean }
+export type SelfTarget = { category?: string; guesses?: boolean; review?: boolean }
 
 export const sectionId = (category: string) => `self-${category}`
 
@@ -15,6 +15,25 @@ export function targetForOrbitItem(id: string): SelfTarget | null {
 export function itemBadge(item: Pick<SelfDocItem, 'origin' | 'lifecycle' | 'needs_reconfirmation'>): 'said' | 'confirmed' | 'inferred' {
   if (item.origin !== 'INFERRED') return 'said'
   return item.lifecycle === 'CONFIRMED' && !item.needs_reconfirmation ? 'confirmed' : 'inferred'
+}
+
+export type Evidence =
+  | { kind: 'turn'; text: string; date: string; threadId: string; messageId: string }
+  | { kind: 'daily' }
+  | { kind: 'missing' }
+
+/** PC-EVIDENCE-001: why Sai holds an item — the person's words, the daily review, or a turn that is gone. null: nothing to show. */
+export function evidenceOf(src: SelfDocItem['source']): Evidence | null {
+  const turn = src.turn
+  if (turn?.state === 'found') return { kind: 'turn', text: turn.text, date: localDate(turn.at), threadId: turn.thread_id, messageId: turn.message_id }
+  if (src.daily_review) return { kind: 'daily' }
+  return turn?.state === 'missing' ? { kind: 'missing' } : null
+}
+
+/** YYYY-MM-DD in the person's own time zone. */
+export const localDate = (iso: string) => {
+  const d = new Date(iso)
+  return Number.isNaN(d.getTime()) ? iso.slice(0, 10) : `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
 }
 
 export type NarrativePart = { text: string } | { cite: number; id: string }

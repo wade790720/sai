@@ -67,7 +67,13 @@
     "cancel": "取消",
     "corrected": "已改正。舊的一條保留在變更紀錄裡。",
     "archived": "已封存。",
-    "failed": "這次沒有改成。"
+    "failed": "這次沒有改成。",
+    "evidence": {
+      "said": "{{date}} 你說",
+      "open": "看原對話",
+      "daily": "來自每日回顧",
+      "missing": "原對話已不在了，看不到你當時說的話。"
+    }
   },
   "guesses": {
     "title_one": "推測（{{count}}）",
@@ -86,5 +92,33 @@
     "INTEREST": "興趣",
     "CONSTRAINT": "限制",
     "LANGUAGE": "語言習慣"
+  },
+  "review": {
+    "open_one": "審查推測（{{count}}）",
+    "open_other": "審查推測（{{count}}）",
+    "crumb": "審查推測",
+    "title": "審查推測",
+    "subtitle": "Sai 猜的，每一條附上你當時說的話。沒處理的維持推測，不會進入對話。",
+    "toDocument": "回到 Sai 怎麼看你",
+    "empty": "沒有待審的推測。Sai 從對話或每日回顧推得新的，會出現在這裡。",
+    "pickAll_one": "全選（{{count}}）",
+    "pickAll_other": "全選（{{count}}）",
+    "pick": "選取：{{title}}",
+    "confirmPicked_one": "確認勾選的（{{count}}）",
+    "confirmPicked_other": "確認勾選的（{{count}}）",
+    "keys": "快捷鍵：↑ ↓ 移動 · Y 確認 · N 不是我 · E 改寫",
+    "confirm": "確認",
+    "rewrite": "改寫",
+    "notMe": "不是我",
+    "saveRewrite": "存下改寫",
+    "rewriteNote": "存下後，這句變成你說的，舊的推測收進變更紀錄。",
+    "confirmed": "已確認。",
+    "rejected": "已記下：不是你。",
+    "rewritten": "已改寫成你說的。",
+    "batchDone_one": "已確認 {{count}} 條。",
+    "batchDone_other": "已確認 {{count}} 條。",
+    "batchPartial_one": "已確認 {{count}} 條，{{failed}} 條沒有記下。",
+    "batchPartial_other": "已確認 {{count}} 條，{{failed}} 條沒有記下。",
+    "failed": "這次沒有記下你的決定。"
   }
 }
