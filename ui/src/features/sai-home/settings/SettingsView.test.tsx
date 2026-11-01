@@ -136,6 +136,11 @@ describe('SettingsView engine cards', () => {
     await vi.waitFor(() => {
       expect(document.querySelector('.sai-engine-card')).toBeTruthy()
     })
+    // UIUX-FIX-SETTINGS-001: one card per provider, the key form inside it, no second key list.
+    expect(document.querySelector('.sai-engine-card .sn-set-key')).toBeTruthy()
+    expect(document.querySelectorAll('.sai-engines .sn-set-key')).toHaveLength(1)
+    expect(document.querySelector('[aria-label="更換 OpenAI 金鑰"]')).toBeTruthy()
+    expect(document.querySelector('section[aria-labelledby="sai-engines-title"]')).toBeTruthy()
 
     const opener = document.querySelector<HTMLButtonElement>('.sai-engine-card__main')
     expect(opener).toBeTruthy()

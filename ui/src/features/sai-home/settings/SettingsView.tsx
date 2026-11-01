@@ -1,7 +1,7 @@
-import { lazy, Suspense, useCallback, useEffect, useState } from 'react'
+import { lazy, Suspense, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { LanguageSwitcher } from '../../../i18n/LanguageSwitcher'
-import { runtimeProviders, type ProviderCard } from '../../../lib/runtimeApi'
+import type { ProviderCard } from '../../../lib/runtimeApi'
 import { ProviderControl } from '../../settings/ProviderControl'
 import { SandboxSettings } from '../sandbox/Sandbox'
 import { inSandbox } from '../sandbox/mode'
@@ -19,7 +19,7 @@ const EditorSetting = import.meta.env.DEV
   ? lazy(() => import('../../dev-docs/EditorSetting').then((m) => ({ default: m.EditorSetting })))
   : null
 
-/** Keys, engine cards, language, outbound switches, the browser extension and Google Drive. Decision F: no runtime process controls. */
+/** Provider cards (key inside each), language, outbound switches, the browser extension and Google Drive. Decision F: no runtime process controls. */
 export function SettingsView({ onReplayFirstRun }: { onReplayFirstRun: () => void }) {
   const { t } = useTranslation('saiSetup')
   const { t: ts } = useTranslation('saiSandbox')
@@ -45,34 +45,18 @@ export function SettingsView({ onReplayFirstRun }: { onReplayFirstRun: () => voi
 
 function PersonSettings({ onReplayFirstRun }: { onReplayFirstRun: () => void }) {
   const { t } = useTranslation('saiSetup')
-  const [cards, setCards] = useState<KeyCard[] | null>(null)
-  const [loadFailed, setLoadFailed] = useState(false)
-
-  const load = useCallback(() => runtimeProviders().then(
-    (view) => setCards(view.providers.filter((c): c is KeyCard => isKeyId(c.id) && c.credential !== null)),
-    () => setLoadFailed(true),
-  ), [])
-
-  useEffect(() => { void load() }, [load])
-
   return (
     <div className="sn-set-page">
       <h1>{t('settings.title')}</h1>
 
-      <section aria-labelledby="sn-set-keys">
-        <h2 id="sn-set-keys">{t('keys.title')}</h2>
-        <p>{t('keys.lead')}</p>
-        {loadFailed && (
-          <p className="sn-set-reason">
-            {t('keys.loadFailed')} <button type="button" className="sn-set-link" onClick={() => { setLoadFailed(false); void load() }}>{t('keys.retry')}</button>
-          </p>
-        )}
-        {/* Remount on a state change so a saved row closes its input. */}
-        {cards?.map((card) => <KeyRow key={`${card.id}:${card.configured}`} card={card} onSaved={load} />)}
-      </section>
-
-      {/* Status, models, preferred model and connection checks. The key row above stays the only key form. */}
-      <ProviderControl />
+      {/* UIUX-FIX-SETTINGS-001: one card per provider; the key form sits inside its card. */}
+      <ProviderControl
+        lead={t('keys.lead')}
+        renderKey={(card, reload) =>
+          isKeyId(card.id) && card.credential
+            ? <KeyRow key={`${card.id}:${card.configured}`} card={card as KeyCard} onSaved={reload} />
+            : null}
+      />
 
       <section aria-labelledby="sn-set-lang">
         <h2 id="sn-set-lang">{t('language.title')}</h2>
@@ -138,8 +122,6 @@ function KeyRow({ card, onSaved }: { card: KeyCard; onSaved: () => Promise<void>
 
   return (
     <div className="sn-set-key">
-      <span className="sn-set-key__name">{card.label}</span>
-      <span className={`sn-set-key__state${card.configured ? ' is-on' : ''}`}><i aria-hidden />{t(card.configured ? 'keys.connected' : 'keys.notSet')}</span>
       {DATA_NOTE_IDS.includes(card.id) && card.endpoint && (
         <span className="sn-set-reason">{t('keys.dataTo', { provider: card.label, host: hostOf(card.endpoint) })}</span>
       )}
@@ -151,8 +133,8 @@ function KeyRow({ card, onSaved }: { card: KeyCard; onSaved: () => Promise<void>
         </form>
       ) : (
         <span className="sn-set-key__form">
-          <span className="sn-set-key__mask" aria-hidden>••••••••</span>
-          <button type="button" onClick={() => setEditing(true)}>{t('keys.replace')}</button>
+          <span className="sn-set-key__mask">{t('keys.label')} <span aria-hidden>••••••••</span></span>
+          <button type="button" onClick={() => setEditing(true)} aria-label={t('keys.replaceLabel', { provider: card.label })}>{t('keys.replace')}</button>
         </span>
       )}
     </div>

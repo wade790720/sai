@@ -22,7 +22,6 @@
 
 .sai-engines {
   max-width: 720px;
-  margin: 0 auto;
 }
 
 .sai-engines__label {
@@ -88,51 +87,43 @@
 }
 
 .sai-engines__now {
-  margin-bottom: 28px;
-  padding: 16px 18px;
-  border: 1px solid var(--sai-hairline-strong);
-  background: var(--sai-surface-2);
+  margin: 0 0 14px;
 }
 
-.sai-engines__now-body {
+.sai-engines__now-line {
   display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 16px;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 10px;
+  margin: 0;
+  font-size: 13px;
 }
 
-.sai-engines__now-body strong {
-  display: block;
-  font-size: 17px;
+.sai-engines__now-line .sai-engines__label {
+  margin: 0;
+}
+
+.sai-engines__now-line strong {
   font-weight: 550;
-  letter-spacing: -0.01em;
 }
 
-.sai-engines__now-body code {
-  display: block;
-  margin-top: 4px;
+.sai-engines__now-line code {
   font-family: var(--sai-mono);
   font-size: 12px;
   color: var(--sai-text-secondary);
+  overflow-wrap: anywhere;
 }
 
 .sai-engines__section-head {
   display: flex;
-  align-items: baseline;
+  align-items: center;
   justify-content: space-between;
   gap: 12px;
-  margin-bottom: 12px;
+  margin-bottom: 6px;
 }
 
-.sai-engines__section-head h2,
-.sai-engines__local-title {
+.sai-engines__section-head h2 {
   margin: 0;
-  font-size: 15px;
-  font-weight: 560;
-}
-
-.sai-engines__local-title {
-  margin: 28px 0 12px;
 }
 
 .sai-engines__add {
@@ -152,17 +143,11 @@
 
 .sai-engines__grid {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 10px;
 }
 
-@media (max-width: 720px) {
-  .sai-engines__grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
-
-@media (max-width: 520px) {
+@media (max-width: 640px) {
   .sai-engines__grid {
     grid-template-columns: 1fr;
   }
@@ -170,7 +155,7 @@
 
 .sai-engine-card {
   display: grid;
-  grid-template-rows: 1fr auto;
+  grid-template-rows: 1fr auto auto;
   min-height: 108px;
   border: 1px solid var(--sai-hairline-strong);
   background: rgba(0, 0, 0, 0.22);
@@ -224,9 +209,7 @@
   font-family: var(--sai-mono);
   font-size: 11px;
   color: var(--sai-text-secondary);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
 }
 
 .sai-engine-card__main .sai-engines__pill {
@@ -251,6 +234,36 @@
   font-size: 11px;
   line-height: 1.35;
   color: var(--sai-muted);
+}
+
+/* The key form inside a card: note, then input and buttons on one line. */
+.sai-engine-card__key {
+  padding: 0 12px 8px 27px;
+}
+
+.sai-engine-card__key .sn-set-key {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 6px;
+  padding: 0;
+  border-top: 0;
+  font-size: 12px;
+}
+
+.sai-engine-card__key .sn-set-key__form {
+  grid-column: auto;
+  flex-wrap: nowrap;
+}
+
+.sai-engine-card__key .sn-set-key__form input {
+  width: 0;
+  padding: 6px 8px;
+  font-size: 12px;
+}
+
+.sai-engine-card__key .sn-set-key__mask {
+  font-size: 12px;
+  letter-spacing: 0;
 }
 
 .sai-engine-card__foot {

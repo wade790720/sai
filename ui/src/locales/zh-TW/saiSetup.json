@@ -18,17 +18,15 @@
     "lead": "Sai 至少需要一把金鑰才能對話。金鑰只會送到這台電腦上的 Sai。",
     "provider": "服務商",
     "placeholder": "貼上你的 {{provider}} API 金鑰",
-    "connected": "已連線",
-    "notSet": "未設定",
+    "label": "金鑰",
     "replace": "更換",
+    "replaceLabel": "更換 {{provider}} 金鑰",
     "cancel": "取消",
     "save": "儲存",
     "saving": "儲存中…",
     "saved": "金鑰已儲存",
     "saveFailed": "金鑰沒有存成功。請再試一次。",
-    "loadFailed": "讀不到你的模型金鑰。",
-    "dataTo": "免費額度。你的訊息和資料會送到 {{provider}}（{{host}}）。",
-    "retry": "再試一次"
+    "dataTo": "免費額度。你的訊息和資料會送到 {{provider}}（{{host}}）。"
   },
   "language": {
     "title": "語言"

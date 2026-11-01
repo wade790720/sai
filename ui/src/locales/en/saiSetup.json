@@ -18,17 +18,15 @@
     "lead": "Sai needs at least one key to talk. Keys go only to Sai on this computer.",
     "provider": "Provider",
     "placeholder": "Paste your {{provider}} API key",
-    "connected": "Connected",
-    "notSet": "Not set",
+    "label": "Key",
     "replace": "Replace",
+    "replaceLabel": "Replace {{provider}} key",
     "cancel": "Cancel",
     "save": "Save",
     "saving": "Saving…",
     "saved": "Key saved",
     "saveFailed": "Couldn't save the key. Try again.",
-    "loadFailed": "Couldn't read your model keys.",
-    "dataTo": "Free quota. Your messages and data go to {{provider}} ({{host}}).",
-    "retry": "Try again"
+    "dataTo": "Free quota. Your messages and data go to {{provider}} ({{host}})."
   },
   "language": {
     "title": "Language"
