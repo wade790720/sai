@@ -1,7 +1,7 @@
 {
   "id": "ADR-042",
   "title": "The /map live board gets production-grade 3D fidelity from procedural parts, studio reflections and bloom that only catches what a real event lit — and renders on demand, so an idle board draws nothing",
-  "status": "accepted",
+  "status": "deprecated",
   "date": "2026-09-23",
   "spec_version": "0.3",
   "context": "The user asked for the /map 3D board to reach the fidelity of merodev.net (a Three.js Journey wall-of-fame portfolio: a glowing central chip with routed traces to detailed satellite models). Research: merodev's quality comes from 11 hand-modelled GLB assets, an HDRI studio environment, a dot-grid floor, selective bloom and a near-isometric camera. SPEC live_board's core rule is 'LIT = A REAL EVENT PASSED THROUGH IT; THE PLAN NEVER LIGHTS', so merodev's always-glowing centre chip cannot be copied: idle must stay dark. Baseline: flat boxes + box pins + Edges outlines + drei Grid on a green plate, camera cropping the plate, ~174 draw calls on every frame (default frameloop).",
@@ -13,5 +13,9 @@
     "Procedural parts, not authored GLB models: detail is bounded by what code can model; swapping in modelled assets (with a licence review) is a possible later step, not assumed.",
     "Under swiftshader (software GL) the half-float bloom does not appear; verified with a real GPU (ANGLE D3D11)."
   ],
-  "area": "ui"
+  "area": "ui",
+  "retired": {
+    "on": "2026-11-01",
+    "reason": "Owner review 2026-11-01 (DOCS-ARCHIVE-001): /map and its live board were removed (LEGACY-ROUTES-001)."
+  }
 }

@@ -24,7 +24,7 @@ def test_docs_bundle_is_empty_not_failed_without_docs_source(tmp_path, monkeypat
     builder = _load("build_docs_bundle")
     empty = tmp_path / "nowhere"
     out = tmp_path / "docs.bundle.json"
-    for name in ("SOURCE", "HANDBOOK", "SCENES"):
+    for name in ("SOURCE", "HANDBOOK"):
         monkeypatch.setattr(builder, name, empty)
     monkeypatch.setattr(builder, "OUT", out)
 

@@ -1,7 +1,7 @@
 {
   "id": "ADR-020",
   "title": "Evidence-backed gamified growth is future research",
-  "status": "accepted",
+  "status": "deprecated",
   "date": "2026-09-13",
   "spec_version": "0.2",
   "context": "User wants positive-feedback progress visualization without shallow XP theater.",
@@ -10,5 +10,9 @@
     "Batch 7 deferred",
     "No XP system in Core"
   ],
-  "area": "growth"
+  "area": "growth",
+  "retired": {
+    "on": "2026-11-01",
+    "reason": "Owner review 2026-11-01 (DOCS-ARCHIVE-001): gamified growth appears nowhere in the core layer; the idea moves to OPEN_QUESTIONS."
+  }
 }

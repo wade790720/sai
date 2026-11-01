@@ -19,7 +19,6 @@ _vlc_spec = importlib.util.spec_from_file_location("verify_log_corrections", ROO
 log_corrections = importlib.util.module_from_spec(_vlc_spec)
 _vlc_spec.loader.exec_module(log_corrections)
 SOURCE = ROOT / "docs" / "source"
-SCENES = ROOT / "docs" / "source" / "scenes"
 
 ALLOWED_RESULTS = {"SUCCESS", "PARTIAL", "FAILED", "ROLLED_BACK"}
 STATUS_HINTS = {
@@ -41,7 +40,6 @@ def load_json(path: Path) -> object:
     return json.loads(path.read_text(encoding="utf-8"))
 
 
-RELATION_TYPES = {"contains", "reads", "writes", "routes-to", "invokes", "feeds", "evaluates"}
 HANDBOOK = ROOT / "docs" / "handbook"
 
 
@@ -257,107 +255,6 @@ def validate_roadmap(roadmap: object, state: object) -> list[str]:
     return errors
 
 
-def validate_scenes() -> list[str]:
-    """Validate docs/source/scenes/*.yaml — the hierarchical semantic-zoom scene graph."""
-    errors: list[str] = []
-    if not SCENES.exists():
-        return [f"Missing required directory: {SCENES}"]
-
-    files = sorted(SCENES.glob("*.yaml"))
-    if not files:
-        return [f"No scene files found in {SCENES}"]
-
-    parsed: dict[Path, dict] = {}
-    scene_paths: dict[str, Path] = {}
-    known_ids: set[str] = set()
-
-    for path in files:
-        try:
-            data = yaml.safe_load(path.read_text(encoding="utf-8"))
-        except Exception as exc:  # noqa: BLE001
-            errors.append(f"scenes/{path.name}: parse error: {exc}")
-            continue
-        if not isinstance(data, dict):
-            errors.append(f"scenes/{path.name}: root must be an object")
-            continue
-        parsed[path] = data
-
-        for key in ("id", "name", "type", "scene", "status"):
-            if key not in data:
-                errors.append(f"scenes/{path.name}: missing key '{key}'")
-        scene_path = str((data.get("scene") or {}).get("path") or "")
-        if not scene_path:
-            errors.append(f"scenes/{path.name}: missing scene.path")
-        elif scene_path in scene_paths:
-            errors.append(
-                f"scenes/{path.name}: duplicate scene.path '{scene_path}' "
-                f"(also in {scene_paths[scene_path].name})"
-            )
-        else:
-            scene_paths[scene_path] = path
-
-        status = str(data.get("status", "")).lower()
-        if status and status not in STATUS_HINTS:
-            errors.append(f"scenes/{path.name}: unknown status '{status}'")
-
-        if data.get("id"):
-            known_ids.add(str(data["id"]))
-
-        seen_children: set[str] = set()
-        for child in data.get("children") or []:
-            if not isinstance(child, dict) or not child.get("id"):
-                errors.append(f"scenes/{path.name}: child missing id")
-                continue
-            cid = str(child["id"])
-            if cid in seen_children:
-                errors.append(f"scenes/{path.name}: duplicate child id '{cid}'")
-            seen_children.add(cid)
-            known_ids.add(cid)
-            for key in ("name", "type", "status"):
-                if key not in child:
-                    errors.append(f"scenes/{path.name}: child '{cid}' missing '{key}'")
-            cstatus = str(child.get("status", "")).lower()
-            if cstatus and cstatus not in STATUS_HINTS:
-                errors.append(f"scenes/{path.name}: child '{cid}' unknown status '{cstatus}'")
-
-        for stage in data.get("flow") or []:
-            if not isinstance(stage, dict) or not stage.get("id") or not stage.get("label"):
-                errors.append(f"scenes/{path.name}: flow stage missing id/label")
-                continue
-            known_ids.add(str(stage["id"]))
-
-    # Second pass: cross-file references now that every id/path is known.
-    for path, data in parsed.items():
-        for child in data.get("children") or []:
-            if not isinstance(child, dict):
-                continue
-            child_scene = child.get("scene")
-            if child_scene and child_scene not in scene_paths:
-                errors.append(
-                    f"scenes/{path.name}: child '{child.get('id')}' references "
-                    f"unresolved scene path '{child_scene}'"
-                )
-
-        for rel in data.get("relations") or []:
-            if not isinstance(rel, dict):
-                errors.append(f"scenes/{path.name}: relation must be an object")
-                continue
-            for key in ("source", "target", "type"):
-                if key not in rel:
-                    errors.append(f"scenes/{path.name}: relation missing '{key}'")
-            if rel.get("type") and rel["type"] not in RELATION_TYPES:
-                errors.append(f"scenes/{path.name}: unknown relation type '{rel.get('type')}'")
-            for end in ("source", "target"):
-                value = rel.get(end)
-                if value and value not in known_ids:
-                    errors.append(
-                        f"scenes/{path.name}: relation {end} '{value}' does not resolve "
-                        f"to any known scene/child/flow id"
-                    )
-
-    return errors
-
-
 def validate_split_and_budget(root: Path = ROOT) -> list[str]:
     """DOCS-CONTEXT-BUDGET-001: indexes match their files, BRIEF.md is current, reading budget holds."""
     source = root / "docs" / "source"
@@ -396,7 +293,7 @@ def main() -> int:
         if not isinstance(spec, dict):
             errors.append("SPEC.yaml root must be object")
         else:
-            for key in ("system", "cognitive_loop", "principles", "core_modules"):
+            for key in ("system", "cognitive_loop", "principles"):
                 if key not in spec:
                     errors.append(f"SPEC.yaml missing key: {key}")
             ids = [p.get("id") for p in spec.get("principles", []) if isinstance(p, dict)]
@@ -497,7 +394,6 @@ def main() -> int:
         errors.extend(validate_split_and_budget())
     except Exception as exc:  # noqa: BLE001
         errors.append(f"split sources / reading budget check error: {exc}")
-    errors.extend(validate_scenes())
     errors.extend(validate_handbook())
     errors.extend(validate_log_corrections())
 

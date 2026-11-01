@@ -28,6 +28,7 @@ Read this file and `docs/source/BRIEF.md` (generated summary: version, phase, pr
 - SPEC: edit the section file in `docs/source/spec/`. A new section is a new file plus a line in `SPEC.yaml` `sections` (list order = SPEC order). A version bump changes `spec/system.yaml` `system.version` and `SPEC.yaml` `system_version`.
 - CURRENT_STATE: edit the part file in `docs/source/state/`; small values sit inline in `CURRENT_STATE.json`. A new system is `state/systems/<name>.json` plus its name in `systems.order`.
 - ADR: add `docs/source/decisions/ADR-NNN.json`, then `python scripts/ctx.py reindex`.
+- Retiring something: `python scripts/ctx.py archive spec|state|adr ...` moves it to `archive/`; never delete (ADR-095).
 - LOG: only `python scripts/devlog.py add ...`. Never rewrite or move rows (`verify_log_corrections.py` checks them by row number).
 - Then `python scripts/ctx.py brief --write` and `python scripts/validate_docs.py` (it also enforces the reading budget). `ui/src/generated/docs.bundle.json` is generated: never edit it.
 

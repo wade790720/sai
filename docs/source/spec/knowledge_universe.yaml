@@ -81,17 +81,6 @@ knowledge_universe:
     - DERIVED_FROM
   provenance_rule: >
     One original source copied by N websites is not N independent evidence sources.
-  zoom_levels:
-    high_level:
-      - CONCEPT
-      - DOMAIN
-      - PRINCIPLE
-    enter_concept:
-      - CLAIM
-      - EVIDENCE
-      - CASE
-      - SOURCE
-      - CONTEXT
   domains:
     role: navigation_clusters_galaxies_not_strict_ownership
     examples:

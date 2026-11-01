@@ -270,7 +270,7 @@ Level 3 可以委派給實作代理人，**前提是 Level 1 與 Level 2 仍然�
 Personal Context、Knowledge 檢索、對話連續性（conversation continuity）、Outcome 捕捉、CASE / Pattern candidate、Learned Experience、Self Review、Adjustment Proposal。
 
 **目前為部分完成（PARTIAL）**：
-Perception、Knowledge Observatory UI、Sai Core Runtime UI 等。（Decision Orchestrator 是 v0.1 的退役模組，不算部分完成；見 Legacy 路徑。）
+逐項看 `docs/source/CURRENT_STATE.json`，這裡不列舉，以免過時。已退役的項目（例如 v0.1 的感知與決策協調、舊的 3D 知識觀測站）不算部分完成，紀錄在封存區；見 Legacy 路徑。
 
 **長期方向（尚未實作，不得宣稱已完成）**：
 

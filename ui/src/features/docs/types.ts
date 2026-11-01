@@ -19,9 +19,6 @@ export interface DocsBundle {
     identity?: { mission?: string; not?: string[] }
     cognitive_loop: string[]
     principles: { id: string; title: string; status: string; summary?: string }[]
-    core_modules: { id: string; title: string }[]
-    universes?: { id: string; title: string }[]
-    memory?: { id: string; title: string }[]
     intervention_levels?: string[]
     permissions?: Record<string, string>
     ui?: { philosophy?: string; primary_concept?: string }

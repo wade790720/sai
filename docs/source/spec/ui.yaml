@@ -1,6 +1,10 @@
 ui:
   philosophy: Window into Sai's mind
-  primary_concept: Sai Cognitive Map
+  primary_concept: >
+    The V4 home at / (orbit and composer): the dock opens chat, knowledge
+    (with the library), profile, settings and search; growth and skills open
+    from the orbit or the profile, video from a link. A graph is never the
+    product (core charter anti-goal); the Cognitive Map was retired with /map.
   routes:
     # / is the V4 home. /next and /next/* redirect to / and keep the search and hash.
     - /
@@ -8,7 +12,7 @@ ui:
     - React
     - TypeScript
     - Vite
-    - "@xyflow/react"
+    - "@xyflow/react (dev-only Roadmap map)"
     - motion/react
     - Lucide
   stack_note: Implementation choices, not eternal requirements.

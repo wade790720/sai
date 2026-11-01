@@ -7,11 +7,14 @@
   python scripts/ctx.py state                       list CURRENT_STATE parts
   python scripts/ctx.py state <key>                 one part; systems.<name> for one system
   python scripts/ctx.py state systems               every system with its status, one line each
-  python scripts/ctx.py adr                         list decisions (id, status, title)
+  python scripts/ctx.py adr [--all]                 list decisions in effect (--all: also retired ones)
   python scripts/ctx.py adr <id>                    one decision
   python scripts/ctx.py log [--n 5] [--task ID] [--full]
   python scripts/ctx.py budget                      reading budget table
   python scripts/ctx.py reindex                     rebuild DECISIONS.json rows from decisions/*.json
+  python scripts/ctx.py archive spec <key>          move a SPEC section to spec/archive/
+  python scripts/ctx.py archive state <key>         move a CURRENT_STATE entry (or systems.<name>) to state/archive/
+  python scripts/ctx.py archive adr <id> --status deprecated|superseded --reason TEXT [--superseded-by ADR-NNN ...]
 """
 
 from __future__ import annotations
@@ -115,7 +118,8 @@ def cmd_adr(args) -> int:
     rows = json.loads((SOURCE / ds.DECISIONS_FILE).read_text(encoding="utf-8"))
     if not args.id:
         for row in rows:
-            _out(f"{row.get('id', ''):10s} {row.get('status', ''):10s} {row.get('title', '')}")
+            if args.all or row.get("status") not in ds.RETIRED_STATUSES:
+                _out(f"{row.get('id', ''):10s} {row.get('status', ''):10s} {row.get('title', '')}")
         return 0
     wanted = args.id.upper() if args.id.upper().startswith("ADR-") else f"ADR-{args.id.zfill(3)}"
     for row in rows:
@@ -167,6 +171,23 @@ def cmd_reindex(args) -> int:
     return 0
 
 
+def cmd_archive(args) -> int:
+    from datetime import date
+
+    if args.kind == "spec":
+        dst = ds.archive_spec_section(SOURCE, args.name)
+    elif args.kind == "state":
+        dst = ds.archive_state(SOURCE, args.name)
+    else:
+        if not args.status or not args.reason:
+            _out("archive adr needs --status and --reason")
+            return 1
+        dst = ds.archive_adr(SOURCE, args.name, args.status, args.reason, args.superseded_by,
+                             on=args.on or date.today().isoformat())
+    _out(f"archived {args.kind} {args.name} -> docs/source/{dst}")
+    return 0
+
+
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description="Read one part of docs/source.", usage=__doc__)
     sub = parser.add_subparsers(dest="command", required=True)
@@ -183,6 +204,7 @@ def main(argv=None) -> int:
     p.set_defaults(func=cmd_state)
     p = sub.add_parser("adr")
     p.add_argument("id", nargs="?")
+    p.add_argument("--all", action="store_true")
     p.set_defaults(func=cmd_adr)
     p = sub.add_parser("log")
     p.add_argument("--n", type=int, default=5)
@@ -194,6 +216,14 @@ def main(argv=None) -> int:
     p.set_defaults(func=cmd_budget)
     p = sub.add_parser("reindex")
     p.set_defaults(func=cmd_reindex)
+    p = sub.add_parser("archive")
+    p.add_argument("kind", choices=["spec", "state", "adr"])
+    p.add_argument("name")
+    p.add_argument("--status", choices=list(ds.RETIRED_STATUSES))
+    p.add_argument("--reason")
+    p.add_argument("--superseded-by", nargs="*")
+    p.add_argument("--on", help="date, default today")
+    p.set_defaults(func=cmd_archive)
     args = parser.parse_args(argv)
     return args.func(args)
 

@@ -1,7 +1,7 @@
 {
   "id": "ADR-008",
   "title": "Hierarchical Semantic Zoom — scene graph as an additive YAML layer",
-  "status": "accepted",
+  "status": "deprecated",
   "date": "2026-09-13",
   "spec_version": "0.1",
   "context": "The existing Cognitive Map (/) renders the whole graph on one canvas with progressive reveal, and SPEC.yaml is flat (lists, not a navigable hierarchy). Neither gives a 'enter a system, see only its internals' experience, and duplicating architecture into a second hand-written graph-data.ts would violate the single-source-of-truth rule.",
@@ -12,5 +12,9 @@
     "Status values in scene YAML must stay evidence-based (checked against actual sai/ code before writing), same evidence standard as CURRENT_STATE.json",
     "Only 5 scenes exist today (sai, memory, memory/episodic, universes, universes/coding); deep-linking to an undefined scene path renders a graceful PLANNED fallback rather than erroring"
   ],
-  "area": "ui"
+  "area": "ui",
+  "retired": {
+    "on": "2026-11-01",
+    "reason": "Owner review 2026-11-01 (DOCS-ARCHIVE-001): /map was removed (LEGACY-ROUTES-001) and no UI reads docs/source/scenes; the scenes and their validation are retired with this ADR."
+  }
 }
