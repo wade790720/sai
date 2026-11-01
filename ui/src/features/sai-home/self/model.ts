@@ -1,7 +1,7 @@
 import type { SelfDocItem } from '../../../lib/runtimeApi'
 
 /** Where the orbit sends the person: one section, or every section's guesses ("推測"). */
-export type SelfTarget = { category?: string; guesses?: boolean }
+export type SelfTarget = { category?: string; guesses?: boolean; review?: boolean }
 
 export const sectionId = (category: string) => `self-${category}`
 

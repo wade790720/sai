@@ -1373,6 +1373,13 @@
       "behavior": "GET /v1/self/document item.source gains daily_review (metadata.inferred_by == daily_sync) and turn: {state: found, thread_id, message_id, at, text<=140} = the person's USER message before the assistant message whose run_id is in source_run_ids, read from the item's source thread in this Workspace; {state: missing} when that thread is deleted, foreign or lacks the turn; null when the item records no run. Read-time view only: no stored field added. UI (Sai 怎麼看你, item row): quote + date + 看原對話 (opens the thread and scrolls to that message); 來自每日回顧; missing turn shows a sentence, not an error.",
       "tests": "tests/test_self_document_001.py 23 passed (new: source turn found / missing / daily / other Workspace); vitest self/model.test.ts evidenceOf",
       "open": "Only the first source run that still resolves is shown; no counter-examples or alternative explanations (v2 hypothesis-contract)."
+    },
+    "pc_review": {
+      "task": "PC-REVIEW-001 個人候選審查畫面（簡易版）",
+      "status": "IMPLEMENTED + ENGINEERING VERIFIED on branch claude/pc-evidence-review-001-70b142 (PR pending; not merged; Owner acceptance pending). Self-contained: v2 hypothesis-contract (ADR-084) absorbs or replaces it.",
+      "behavior": "Sai 怎麼看你 header button 審查推測（n） opens one page of lifecycle CANDIDATE items grouped by category, each with the PC-EVIDENCE quote. 確認 = PATCH /v1/context/{id} {confirm}; 改寫 = POST /v1/context/{id}/correct (new DECLARED item supersedes, old one REJECTED owner_corrected); 不是我 = PATCH {reject} (archived). Checkbox + 全選 + 確認勾選的 confirms one by one. Keys ↑ ↓ Y N E (off while typing or a rewrite form is open). Empty state. Existing APIs only; no data format change; leaving the page confirms nothing (沉默不是確認).",
+      "tests": "vitest self/review.test.ts (grouping, keys, focus); full vitest 47 files / 264 passed; isolated runtime smoke on :8801 with fake candidates (Y, N, E, batch, empty state, 看原對話) — screenshots in the session notes folder",
+      "open": "Confirmed items that need re-confirmation (needs_reconfirmation) are not listed here, only lifecycle CANDIDATE; batch confirm is sequential (one request per item); the orbit 推測 item still opens the Self document, not this screen."
     }
   },
   "v4_wave4": {

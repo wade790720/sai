@@ -16,9 +16,13 @@ import {
 import { PALETTES, readTheme } from '../shell/orbitTheme'
 import { useToast } from '../shell/Toast'
 import { Evidence } from './Evidence'
+import { reviewGroups } from './review'
 import { itemBadge, narrativeParts, sectionId, type SelfTarget } from './model'
 import '../growth/growth.css'
 import './selfDocument.css'
+
+/** PC-REVIEW-001: how many CANDIDATE items the review screen would list. */
+const candidateCount = (doc: SelfDocument | null) => (doc ? reviewGroups(doc).reduce((n, g) => n + g.items.length, 0) : 0)
 
 const codeOf = (e: unknown) => (e instanceof RuntimeHttpError ? e.code : null)
 
@@ -26,7 +30,7 @@ const codeOf = (e: unknown) => (e instanceof RuntimeHttpError ? e.code : null)
  * "Sai 怎麼看我" (SELF-DOCUMENT-001): the Self items as a document, one section per category.
  * Edits land on items (a correction is a new declared item) or on the section's narrative, never on free text.
  */
-export function SelfDocumentView({ target, onClose }: { target: SelfTarget; onClose: () => void }) {
+export function SelfDocumentView({ target, onClose, onReview }: { target: SelfTarget; onClose: () => void; onReview?: () => void }) {
   const { t } = useTranslation('saiSelf')
   const { t: ts } = useTranslation('saiShell')
   const toast = useToast()
@@ -71,6 +75,7 @@ export function SelfDocumentView({ target, onClose }: { target: SelfTarget; onCl
           <p>{t('subtitle')}</p>
         </div>
         <div className="sn-g-actions">
+          {onReview && <button type="button" className="primary" onClick={onReview}>{t('review.open', { count: candidateCount(doc) })}</button>}
           <button type="button" aria-expanded={showChanges} onClick={() => setShowChanges((s) => !s)}>{t(showChanges ? 'changes.hide' : 'changes.show')}</button>
           <button type="button" onClick={onClose} aria-label={t('close')}>×</button>
         </div>
