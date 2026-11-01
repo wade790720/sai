@@ -24,7 +24,12 @@
 .sai-picker__trigger.is-open,
 .sai-picker__trigger:focus-visible {
   border-color: rgb(var(--sai-accent-rgb) / 0.45);
-  outline: none;
+}
+
+.sai-picker__trigger:focus-visible,
+.sai-picker__search:focus-visible {
+  outline: var(--sai-focus-ring);
+  outline-offset: var(--sai-focus-offset);
 }
 
 .sai-picker__id {

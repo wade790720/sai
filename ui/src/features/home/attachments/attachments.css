@@ -124,7 +124,8 @@
 }
 
 .sai-att__btn:focus-visible {
-  box-shadow: 0 0 0 2px var(--sai-accent-dim);
+  outline: var(--sai-focus-ring);
+  outline-offset: var(--sai-focus-offset);
 }
 
 .sai-att__notice,
@@ -200,7 +201,11 @@
 .sai-att__attach:focus-visible {
   background: rgb(var(--sai-white-rgb) / 0.06);
   color: var(--sai-text);
-  outline: none;
+}
+
+.sai-att__attach:focus-visible {
+  outline: var(--sai-focus-ring);
+  outline-offset: var(--sai-focus-offset);
 }
 
 .sai-att__attach:disabled {

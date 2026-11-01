@@ -114,3 +114,9 @@
   color: var(--sai-muted);
   font-size: var(--sai-fs-13);
 }
+
+/* UIUX-FIX-A11Y-001 (T-8): the search field had no focus mark. */
+.sai-search__top input:focus-visible {
+  outline: var(--sai-focus-ring);
+  outline-offset: var(--sai-focus-offset);
+}

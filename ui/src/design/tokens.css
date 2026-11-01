@@ -87,9 +87,11 @@
   --sai-hairline-strong: rgb(var(--sai-white-rgb) / 0.1);
   --sai-text: rgb(var(--sai-text-rgb)); /* was #e3e8eb and --sn-ink #e6eaec (CIEDE2000 0.74, not visible) */
   --sai-text-2: rgb(var(--sai-text-rgb) / 0.62); /* was --sn-ink-2 */
-  --sai-text-3: rgb(var(--sai-text-rgb) / 0.38); /* was --sn-ink-3 */
+  /* UIUX-FIX-A11Y-001 (T-6): small text needs 4.5:1. 0.38 gave 3.0:1; 0.52 gives 4.9:1 on --sai-canvas and --sai-bg. */
+  --sai-text-3: rgb(var(--sai-text-rgb) / 0.52); /* was --sn-ink-3 */
   --sai-text-secondary: #9ca3a3;
-  --sai-muted: #4a5452;
+  /* UIUX-FIX-A11Y-001 (T-6): was #4a5452 (2.6:1 on --sai-bg). --sai-neutral gives 5.2:1. */
+  --sai-muted: var(--sai-neutral);
   --sai-neutral: #7f8178;
   --sai-accent: rgb(var(--sai-accent-rgb));
   --sai-accent-soft: rgb(var(--sai-accent-soft-rgb));
@@ -197,6 +199,16 @@
   --sai-shadow-1: 0 12px 32px rgb(var(--sai-black-rgb) / 0.4); /* menus, popovers, tooltips */
   --sai-shadow-2: 0 18px 50px rgb(var(--sai-black-rgb) / 0.5); /* cards and sheets over the canvas */
   --sai-shadow-3: 0 30px 80px rgb(var(--sai-black-rgb) / 0.6); /* dialogs */
+
+  /* ── Focus (UIUX-FIX-A11Y-001, T-8): one visible keyboard ring for every control ── */
+  --sai-focus-ring: 2px solid var(--sai-sem-cognition-soft);
+  --sai-focus-offset: 2px;
+
+  /* ── Hit target (T-11): WCAG 2.2 minimum for small controls ── */
+  --sai-target-min: 24px;
+
+  /* ── Page edge (T-7): every V4 page starts its content here, in line with the "Sai" mark of the top bar ── */
+  --sai-page-left: 84px;
 
   --sai-font: "Inter", ui-sans-serif, system-ui, sans-serif;
   --sai-mono: "JetBrains Mono", ui-monospace, monospace;

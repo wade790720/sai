@@ -37,3 +37,25 @@ body {
 ::selection {
   background: rgb(var(--sai-sage-rgb) / 0.25);
 }
+
+/* UIUX-FIX-A11Y-001 (T-9): V4 shell landmark and skip link. <main> adds no box: its views stay positioned against .sn-root. */
+.sn-main {
+  display: contents;
+}
+
+.sn-skip {
+  position: fixed;
+  z-index: 100;
+  top: var(--sai-space-8);
+  left: var(--sai-space-8);
+  padding: var(--sai-space-10) var(--sai-space-14);
+  border-radius: var(--sai-radius-8);
+  background: var(--sai-night-1);
+  color: var(--sai-text);
+  font-size: var(--sai-fs-13);
+  transform: translateY(-200%);
+}
+
+.sn-skip:focus {
+  transform: none;
+}
