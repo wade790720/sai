@@ -70,6 +70,25 @@ PROVIDER_KEY_SLOTS: tuple[ProviderKeySlot, ...] = (
         docs_url="https://home.qwencloud.com/",
         note="DashScope intl OpenAI-compatible (CN: set QWEN_BASE_URL)",
     ),
+    # PROVIDERS-FREE-TIER-001: free-tier OpenAI-compatible providers.
+    ProviderKeySlot(
+        id="nvidia",
+        label="NVIDIA NIM",
+        env="NVIDIA_API_KEY",
+        tier="free",
+        provider="nvidia",
+        docs_url="https://build.nvidia.com/",
+        note="Trial credits · data goes to NVIDIA (integrate.api.nvidia.com)",
+    ),
+    ProviderKeySlot(
+        id="cerebras",
+        label="Cerebras",
+        env="CEREBRAS_API_KEY",
+        tier="free",
+        provider="cerebras",
+        docs_url="https://cloud.cerebras.ai/",
+        note="Free daily tokens · data goes to Cerebras (api.cerebras.ai)",
+    ),
 )
 
 _SLOT_BY_ID = {s.id: s for s in PROVIDER_KEY_SLOTS}
@@ -117,11 +136,13 @@ _USAGE_CAPABILITY = {
     "qwen": "No documented API returns remaining free-tier allocation per key/model; see the console.",
     "kimi": "No usage API integrated.",
     "groq": "No usage API integrated.",
+    "nvidia": "No usage API integrated; trial credits are shown on build.nvidia.com.",
+    "cerebras": "No usage API integrated; the daily limit is shown in the Cerebras console.",
     "local_openai_compatible": "Local model — no provider quota.",
 }
 
 _LOCAL = {"local_openai_compatible"}
-_ORDER = ("anthropic", "openai", "kimi", "groq", "qwen", "local_openai_compatible")
+_ORDER = ("anthropic", "openai", "kimi", "groq", "qwen", "nvidia", "cerebras", "local_openai_compatible")
 
 
 def _chain_view(
@@ -224,7 +245,10 @@ def control_view(router: Any) -> dict[str, Any]:
                 "configured": configured,
                 "enabled": not router.route_disabled(name),
                 "credential": (
-                    {"env": slot.env, "hint": key_hint(slot.env), "docs_url": slot.docs_url}
+                    {"env": slot.env, "hint": key_hint(slot.env), "docs_url": slot.docs_url,
+                     # PROVIDERS-FREE-TIER-001: how many keys rotate (NAME, NAME_2 …); never the keys.
+                     "key_count": getattr(p, "key_count", 1 if configured else 0),
+                     "note": slot.note}
                     if slot
                     else None
                 ),

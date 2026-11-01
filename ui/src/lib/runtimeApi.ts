@@ -847,7 +847,7 @@ export type ProviderCard = {
   kind: 'cloud' | 'local'
   configured: boolean
   enabled: boolean
-  credential: { env: string; hint: string | null; docs_url: string } | null
+  credential: { env: string; hint: string | null; docs_url: string; key_count?: number; note?: string } | null
   model: string
   model_source: 'settings' | 'environment' | 'config'
   env_var: string | null
@@ -988,7 +988,7 @@ export async function runtimeProviderCheck(
 /** Save allowlisted keys to local `.env.local` via Sai runtime. Never store in browser. */
 export async function runtimeSaveProviderKeys(
   keys: Partial<
-    Record<'openai' | 'anthropic' | 'kimi' | 'groq' | 'qwen', string>
+    Record<'openai' | 'anthropic' | 'kimi' | 'groq' | 'qwen' | 'nvidia' | 'cerebras', string>
   >,
 ): Promise<{
   ok: boolean

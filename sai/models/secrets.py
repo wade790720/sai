@@ -45,6 +45,8 @@ _REDACT_ENV_NAMES = (
     "OPENROUTER_API_KEY",
     "DASHSCOPE_API_KEY",
     "QWEN_API_KEY",
+    "NVIDIA_API_KEY",
+    "CEREBRAS_API_KEY",
     "GOOGLE_DRIVE_CLIENT_SECRET",
     "GOOGLE_DRIVE_REFRESH_TOKEN",
     "GOOGLE_DRIVE_API_KEY",
@@ -105,6 +107,20 @@ def get_api_key(env_name: str) -> Optional[str]:
     value = os.environ.get(env_name, "")
     value = value.strip()
     return value or None
+
+
+#: PROVIDERS-FREE-TIER-001: extra keys of one provider are NAME_2 … NAME_9.
+MAX_EXTRA_KEYS = 9
+
+
+def get_api_keys(env_name: str) -> list[str]:
+    """Every key of one provider, in order: NAME, NAME_2, … NAME_9 (gaps skipped, duplicates dropped)."""
+    out: list[str] = []
+    for name in [env_name] + [f"{env_name}_{i}" for i in range(2, MAX_EXTRA_KEYS + 1)]:
+        key = get_api_key(name)
+        if key and key not in out:
+            out.append(key)
+    return out
 
 
 def is_configured(env_name: str) -> bool:
@@ -189,10 +205,11 @@ def redact(text: str) -> str:
     out = text
     for pat in _SECRET_PATTERNS:
         out = pat.sub("[REDACTED]", out)
-    for env_name in _REDACT_ENV_NAMES:
-        key = os.environ.get(env_name, "").strip()
-        if key and len(key) >= 8 and key in out:
-            out = out.replace(key, "[REDACTED]")
+    for base in _REDACT_ENV_NAMES:
+        for env_name in [base] + [f"{base}_{i}" for i in range(2, MAX_EXTRA_KEYS + 1)]:
+            key = os.environ.get(env_name, "").strip()
+            if key and len(key) >= 8 and key in out:
+                out = out.replace(key, "[REDACTED]")
     return out
 
 

@@ -6,7 +6,7 @@ import { ProviderControl } from '../../settings/ProviderControl'
 import { SandboxSettings } from '../sandbox/Sandbox'
 import { inSandbox } from '../sandbox/mode'
 import { useToast } from '../shell/Toast'
-import { isKeyId, saveModelKey, type KeyId } from './modelKeys'
+import { DATA_NOTE_IDS, isKeyId, saveModelKey, type KeyId } from './modelKeys'
 import { ExtensionPairing } from './ExtensionPairing'
 import { GoogleDriveSource } from './GoogleDriveSource'
 import { OutboundSwitches } from './OutboundSwitches'
@@ -112,6 +112,8 @@ function PersonSettings({ onReplayFirstRun }: { onReplayFirstRun: () => void }) 
   )
 }
 
+const hostOf = (url: string) => { try { return new URL(url).host } catch { return url } }
+
 function KeyRow({ card, onSaved }: { card: KeyCard; onSaved: () => Promise<void> }) {
   const { t } = useTranslation('saiSetup')
   const toast = useToast()
@@ -138,6 +140,9 @@ function KeyRow({ card, onSaved }: { card: KeyCard; onSaved: () => Promise<void>
     <div className="sn-set-key">
       <span className="sn-set-key__name">{card.label}</span>
       <span className={`sn-set-key__state${card.configured ? ' is-on' : ''}`}><i aria-hidden />{t(card.configured ? 'keys.connected' : 'keys.notSet')}</span>
+      {DATA_NOTE_IDS.includes(card.id) && card.endpoint && (
+        <span className="sn-set-reason">{t('keys.dataTo', { provider: card.label, host: hostOf(card.endpoint) })}</span>
+      )}
       {editing ? (
         <form className="sn-set-key__form" onSubmit={(e) => { e.preventDefault(); if (value.trim()) void save() }}>
           <input type="password" autoComplete="off" spellCheck={false} value={value} onChange={(e) => setValue(e.target.value)} placeholder={placeholder} aria-label={placeholder} />

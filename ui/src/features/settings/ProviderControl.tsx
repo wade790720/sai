@@ -23,7 +23,7 @@ import { connectionErrorMessage } from '../../lib/runtimeConnection'
 import { Select } from '../../components/Listbox'
 import './settings.css'
 
-type KeyId = 'openai' | 'anthropic' | 'kimi' | 'groq' | 'qwen'
+type KeyId = 'openai' | 'anthropic' | 'kimi' | 'groq' | 'qwen' | 'nvidia' | 'cerebras'
 
 function asKeyPayload(id: string, value: string): Partial<Record<KeyId, string>> {
   return { [id as KeyId]: value }

@@ -21,6 +21,13 @@ from sai.models.secrets import redact
 #: response_format is only the JSON-object mode. Any other value is dropped.
 EXTRA_BODY_ALLOWED = frozenset({"enable_thinking", "response_format"})
 _JSON_OBJECT = {"type": "json_object"}
+#: PROVIDERS-FREE-TIER-001: the provider refused this KEY before answering, so the
+#: next key of the same provider may answer. TIMEOUT / NETWORK / PROVIDER_ERROR never
+#: rotate: the request may already have been served (JOB-RETRY-TIMEOUT-001).
+KEY_ROTATE = frozenset({
+    ProviderErrorCode.QUOTA_EXHAUSTED.value,
+    ProviderErrorCode.RATE_LIMITED.value,
+})
 
 
 class OpenAICompatibleProvider(ModelProvider):
@@ -43,13 +50,31 @@ class OpenAICompatibleProvider(ModelProvider):
         timeout: float = 30.0,
         *,
         enabled: bool = True,
+        api_keys: Optional[list[str]] = None,
     ) -> None:
         self.name = name
         self.base_url = base_url.rstrip("/")
         self.model = model
-        self.api_key = api_key
+        # PROVIDERS-FREE-TIER-001: every key of this provider, in order. The
+        # first key that last answered is tried first (sticky across calls).
+        # An explicit api_keys list wins even when empty (no key = not configured).
+        self._keys: list[str] = [k for k in api_keys if k] if api_keys is not None else ([api_key] if api_key else [])
+        self._key_index = 0
         self.timeout = timeout
         self._enabled = enabled
+
+    @property
+    def api_key(self) -> str:
+        return self._keys[self._key_index] if self._keys else ""
+
+    @api_key.setter
+    def api_key(self, value: str) -> None:
+        self._keys = [value] if value else []
+        self._key_index = 0
+
+    @property
+    def key_count(self) -> int:
+        return len(self._keys)
 
     def enabled(self) -> bool:
         return self._enabled
@@ -77,6 +102,24 @@ class OpenAICompatibleProvider(ModelProvider):
             return False
 
     def generate(self, prompt: str, **kwargs: Any) -> ModelResponse:
+        """One call, rotating keys on a refusal-before-answer (KEY_ROTATE) only."""
+        n = max(1, len(self._keys))
+        start = self._key_index
+        response: Optional[ModelResponse] = None
+        for step in range(n):
+            index = (start + step) % n
+            response = self._generate_once(prompt, self._keys[index] if self._keys else "", **kwargs)
+            if response.error_code not in KEY_ROTATE:
+                if response.status == "ok":
+                    self._key_index = index
+                break
+        assert response is not None
+        if step:
+            # Which key slot answered is not a secret; the key itself never leaves here.
+            response.metadata = {**(response.metadata or {}), "key_rotations": step}
+        return response
+
+    def _generate_once(self, prompt: str, api_key: str, **kwargs: Any) -> ModelResponse:
         import time
 
         # AUDIT-CORR-001 F12: ModelRequest.system and .max_tokens arrive here
@@ -131,7 +174,7 @@ class OpenAICompatibleProvider(ModelProvider):
                 r = client.post(
                     f"{self.base_url}/chat/completions",
                     headers={
-                        "Authorization": f"Bearer {self.api_key}",
+                        "Authorization": f"Bearer {api_key}",
                         "Content-Type": "application/json",
                     },
                     json=payload,

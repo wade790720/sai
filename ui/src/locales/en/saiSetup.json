@@ -27,6 +27,7 @@
     "saved": "Key saved",
     "saveFailed": "Couldn't save the key. Try again.",
     "loadFailed": "Couldn't read your model keys.",
+    "dataTo": "Free quota. Your messages and data go to {{provider}} ({{host}}).",
     "retry": "Try again"
   },
   "language": {
