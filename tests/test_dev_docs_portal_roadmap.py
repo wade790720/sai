@@ -172,9 +172,10 @@ def test_built_but_not_accepted_is_never_shipped(roadmap, state):
             assert n["status"] != "shipped", n["id"]
         if n.get("acceptance") == "fable_verified":
             assert n.get("accepted_on") and n.get("acceptance_note"), n["id"]
-    assert node(roadmap, "capture")["acceptance"] == "live_pending"
-    node(roadmap, "capture")["status"] = "shipped"
-    assert "ROADMAP.yaml node 'capture': live_pending is never shipped" in vd.validate_roadmap(roadmap, state)
+    # No real node is live_pending since capture shipped (2026-11-01); mark one to exercise the rule.
+    node(roadmap, "knowledge-intake")["acceptance"] = "live_pending"
+    node(roadmap, "knowledge-intake")["status"] = "shipped"
+    assert "ROADMAP.yaml node 'knowledge-intake': live_pending is never shipped" in vd.validate_roadmap(roadmap, state)
     del node(roadmap, "saas-prep")["accepted_on"]
     assert "ROADMAP.yaml node 'saas-prep': fable_verified needs accepted_on and acceptance_note" in vd.validate_roadmap(roadmap, state)
 
@@ -185,11 +186,11 @@ def test_every_node_serves_a_goal_and_says_why(roadmap, state):
     assert vd.validate_roadmap(roadmap, state) == []
     node(roadmap, "read-now")["serves"] = ["nope"]
     del node(roadmap, "model-router")["why"]
-    del node(roadmap, "capture")["problem"]
+    del node(roadmap, "knowledge-intake")["problem"]
     errors = vd.validate_roadmap(roadmap, state)
     assert "ROADMAP.yaml node 'read-now': serves 'nope' is not a goal" in errors
     assert "ROADMAP.yaml node 'model-router': missing 'why'" in errors
-    assert "ROADMAP.yaml node 'capture': in_progress needs 'problem' (what it solves now)" in errors
+    assert "ROADMAP.yaml node 'knowledge-intake': in_progress needs 'problem' (what it solves now)" in errors
 
 
 def test_acceptance_maturity_and_tickets_have_fixed_shapes(roadmap, state):
