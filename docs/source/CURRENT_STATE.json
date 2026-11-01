@@ -1078,7 +1078,13 @@
       "gaps_for_m6b": "no list endpoint for CASE/PATTERN/PROCEDURE memory records; no Skill object; no review -> Case path (ADR-065 forbids it today); no UI to record a reply outcome; Self Review only by manual POST",
       "tests": "vitest 53; Playwright 9 on isolated runtime; evidence docs/reports/m6a-screens/"
     },
-    "accepted": "ACCEPTED 2026-10-31 by Owner: / is the V4 home (LEGACY-ROUTES-002), the knowledge view's 地圖 and 圖書館 tabs"
+    "uiux_audit_001": {
+      "status": "AUDITED 2026-11-01 (no code change)",
+      "report": "docs/reports/uiux-audit-2026-11-01.md; screenshots docs/reports/uiux-audit-2026-11-01/",
+      "summary": "48 issues: P1 2 (settings key card says 已連線 for a saved key while the engine card shows health; extension popup English-only and points to labels the zh UI does not have), P2 26, P3 20. Settings misalignment = settings.css .sai-engines margin:0 auto. Four parallel color sets (--sai-*, --sn-*, --k2-*, extension); ~570 hard-coded font sizes; no spacing/radius/shadow tokens. 390 px home and knowledge map not usable.",
+      "next": "seven fix tickets proposed in the report (SETTINGS after PROVIDERS-FREE-TIER-001, TOKENS, A11Y, HOME-MOBILE, COPY, EXT, DOCS)"
+    },
+    "accepted":"ACCEPTED 2026-10-31 by Owner: / is the V4 home (LEGACY-ROUTES-002), the knowledge view's 地圖 and 圖書館 tabs"
   },
   "models": {
     "status": "verified",
