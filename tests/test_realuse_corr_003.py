@@ -33,6 +33,7 @@ import yaml
 from sai.knowledge.workspace_store import WorkspaceKnowledgeStore
 from sai.runtime.knowledge_retriever import KnowledgeRetriever
 from sai.runtime.lexical_bridge import tokenize
+from sai.text_fold import fold_script
 from sai.runtime.memory import MemoryRecord, MemoryRecordKind, MemoryStore
 from sai.runtime.personal_context import PersonalContextStore, select_relevant_context
 
@@ -170,14 +171,16 @@ def test_f_every_selector_shares_one_tokenizer() -> None:
 
 def test_g_tokenizer_behaviour() -> None:
     # Chinese: overlapping character bigrams, so a sub-phrase can match.
-    assert "投資" in tokenize("我的投資原則")
-    assert "原則" in tokenize("我的投資原則")
+    # INGEST-CLEAN-001: tokens are folded to Simplified before matching.
+    assert fold_script("投資") in tokenize("我的投資原則")
+    assert fold_script("原則") in tokenize("我的投資原則")
+    assert tokenize("我的投資原則") == tokenize("我的投资原则")
     # Latin is untouched — whole words, lowercased.
     assert tokenize("Cash Flow first") == {"cash", "flow", "first"}
     # Mixed scripts keep both halves usable.
     mixed = tokenize("投資 ROI 分析")
-    assert "roi" in mixed and "投資" in mixed
+    assert "roi" in mixed and fold_script("投資") in mixed
     # Degenerate input must not explode.
     assert tokenize("") == set()
-    assert tokenize("錢") == {"錢"}
+    assert tokenize("錢") == {fold_script("錢")}
     assert tokenize("   ") == set()
