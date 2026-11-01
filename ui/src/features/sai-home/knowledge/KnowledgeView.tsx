@@ -44,6 +44,8 @@ export function KnowledgeView({ coreState, morphFrom, onHome, onCrumbs, onAskSou
   const onLibraryDrawer = useCallback((open: boolean) => { libraryDrawer.current = open }, [])
   const [data, setData] = useState<{ universe: PersonalUniverseView | null; graph: PersonalWorldGraph | null; names: Map<string, string>; failed: boolean } | null>(null)
   const [size, setSize] = useState({ w: window.innerWidth, h: window.innerHeight })
+  // K-2: a touch screen has no wheel; its legend names only what works there.
+  const touch = useMemo(() => window.matchMedia?.('(hover: none)').matches ?? false, [])
   const [level, setLevel] = useState<Level>({ kind: 'universe' })
   const [dir, setDir] = useState<'in' | 'out' | 'morph'>(morphFrom ? 'morph' : 'in')
   const [selected, setSelected] = useState<string | null>(null)
@@ -98,9 +100,11 @@ export function KnowledgeView({ coreState, morphFrom, onHome, onCrumbs, onAskSou
   const fit = useCallback((bd: Scene['bounds']): View => {
     const [x0, y0, x1, y1] = bd
     const left = selectedRef.current && size.w >= 1100 ? INSPECTOR_W : 0
-    const aw = size.w - left - 160, ah = size.h - 210
-    const k = Math.min(1.2, Math.max(0.28, Math.min(aw / (x1 - x0), ah / (y1 - y0))))
-    return { k, x: -((x0 + x1) / 2) * k + left / 2 + 40, y: -((y0 + y1) / 2) * k - 10 }
+    // K-2: on a phone the legend takes the top and the dock the bottom; the map keeps readable text (k >= 0.75) and pans instead of shrinking to fit.
+    const phone = size.w < 760
+    const aw = size.w - left - (phone ? 32 : 160), ah = size.h - (phone ? 340 : 210)
+    const k = Math.min(1.2, Math.max(phone ? 0.75 : 0.28, Math.min(aw / (x1 - x0), ah / (y1 - y0))))
+    return { k, x: -((x0 + x1) / 2) * k + left / 2 + (phone ? 0 : 40), y: -((y0 + y1) / 2) * k + (phone ? 100 : -10) }
   }, [size])
   useLayoutEffect(() => { setView(fit(scene.bounds)) }, [key, fit, data]) // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -334,7 +338,7 @@ export function KnowledgeView({ coreState, morphFrom, onHome, onCrumbs, onAskSou
         {ix.capped.knowledge && <span className="note">{t('notice.cappedKnowledge', { count: UNIVERSE_LIMIT })}</span>}
         {ix.capped.highlights && <span className="note">{t('notice.cappedHighlights', { count: HIGHLIGHT_LIMIT })}</span>}
         {data && !failed && !data.graph && <span className="note">{t('notice.noPlacement')}</span>}
-        <span className="keys">{t('hint')}</span>
+        <span className="keys">{t(touch ? 'hintTouch' : 'hint')}</span>
       </div>
 
       {hover && hoverNode && hoverNode.kind !== 'tag' && (

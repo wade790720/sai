@@ -5,7 +5,7 @@ import { runtimeConfirmSelfItem, runtimeDeleteContext, runtimeRejectSelfItem, ty
 import { SaiCore } from '../../home/SaiCore'
 import type { SaiCoreState } from '../../home/coreStateParams'
 import { useHighlights } from '../highlight/HighlightStore'
-import { COLS, DOT, R1, R2, R3, depth, fitView, litDots, toggleExpanded } from './orbitLayout'
+import { COLS, DOT, PHONE_W, R1, R2, R3, depth, fitView, litDots, toggleExpanded } from './orbitLayout'
 import { PALETTES, readTheme, writeTheme, type Theme } from './orbitTheme'
 import { cardSections } from './partCard'
 import { RecentActivity } from './RecentActivity'
@@ -195,7 +195,8 @@ export function HomeOrbit({ coreState, attentive, panelOpen, onTogglePanel, side
     window.addEventListener('pointerup', up)
   }
 
-  const lod = view.k >= 0.95 ? 2 : view.k >= 0.5 ? 1 : 0
+  // On a phone item labels show on hover or tap only: horizontal labels at the item ring would run off the screen.
+  const lod = view.k >= 0.95 ? 2 : view.k >= 0.5 && size.w >= PHONE_W ? 1 : 0
   const placed: Placed[] = []
   clusters.forEach((c, i) => {
     const a = clusterAngle(i)
@@ -345,7 +346,9 @@ export function HomeOrbit({ coreState, attentive, panelOpen, onTogglePanel, side
             })}
 
             {placed.map((p, idx) => {
-              const deg = (p.a * 180) / Math.PI, flip = Math.cos(p.a) < -0.001
+              // H-4: labels stay horizontal; they sit past the node along its ray and are anchored to the side they point to.
+              const cos = Math.cos(p.a), sin = Math.sin(p.a)
+              const anchor = cos > 0.35 ? 'start' : cos < -0.35 ? 'end' : 'middle'
               const off = p.kind === 'item' ? (p.item!.at?.length ? depth(p.item!.at.length) + 6 : 16) : 11
               const isLit = litCluster === p.cluster.id
               const show = p.kind === 'item' ? lod >= 1 || isLit : p.kind === 'leaf' ? lod >= 2 || isLit : true
@@ -372,12 +375,13 @@ export function HomeOrbit({ coreState, attentive, panelOpen, onTogglePanel, side
                     {p.kind === 'item' && (
                       <>
                         {!p.item!.open && p.item!.leaves.length > 0 && <circle r={11} className={`kids ${open ? 'open' : ''}`} />}
+                        <circle r={22} className="hit" />
                         <circle r={6.5} className="body" />
                       </>
                     )}
                     {p.kind === 'leaf' && <circle r={4} className="body" />}
                     {p.kind !== 'cluster' && (
-                      <text className={`label ${show ? '' : 'hidden'}`} transform={`rotate(${flip ? deg + 180 : deg})`} x={flip ? -off : off} textAnchor={flip ? 'end' : 'start'} dy="0.35em">
+                      <text className={`label ${show ? '' : 'hidden'}`} x={cos * off} y={sin * off} textAnchor={anchor} dy={anchor !== 'middle' ? '0.35em' : sin > 0 ? '0.9em' : '-0.2em'}>
                         {p.label}
                         {p.kind === 'item' && !p.item!.open && p.item!.leaves.length > 0 && <tspan className="sub">{open ? '  −' : `  +${p.item!.leaves.length}`}</tspan>}
                       </text>

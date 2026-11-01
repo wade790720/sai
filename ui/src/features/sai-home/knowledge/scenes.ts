@@ -85,6 +85,15 @@ export function wrap(text: string, max: number, lines = 2): string[] {
   return out
 }
 
+/** K-1: the most characters of a label that fit across a circle of radius r (CJK is about 13 units wide at 13px, Latin about 7.5). */
+export const fitChars = (label: string, r: number) => Math.max(3, Math.floor((2 * r - 16) / (/[⺀-鿿＀-￯]/.test(label) ? 13 : 7.5)))
+
+/** A domain name in its circle: a long name breaks before its parenthesis, e.g. 寫作 / （示範）. */
+const domainLines = (label: string, r: number) => {
+  const max = fitChars(label, r)
+  return wrap(label.length > max ? label.replace(/\s*([（(])/g, ' $1') : label, max)
+}
+
 const polar = (r: number, a: number) => ({ x: r * Math.cos(a), y: r * Math.sin(a) })
 const line = (a: { x: number; y: number }, b: { x: number; y: number }) => `M${a.x},${a.y}L${b.x},${b.y}`
 const hcurve = (x1: number, y1: number, x2: number, y2: number) => {
@@ -160,7 +169,7 @@ export function sceneUniverse(ix: KnowledgeIndex, moreLabel: (n: number) => stri
     const r = Math.min(rMax, Math.max(40, 30 + 4 * Math.sqrt(total)))
     const p = polar(RU, a)
     const node: GNode = {
-      id: d.id, kind: 'domain', x: p.x, y: p.y, r, label: d.label, lines: wrap(d.label, 11), sub: `${total}`,
+      id: d.id, kind: 'domain', x: p.x, y: p.y, r, label: d.label, lines: domainLines(d.label, r), sub: `${total}`,
       color: COLORS.neutral, state: d.unplaced ? 'unplaced' : d.lifecycle.toLowerCase(), navigable: true, labelMode: 'inside', angle: a, donut,
     }
     nodes.push(node)
@@ -197,7 +206,7 @@ export function sceneDomain(ix: KnowledgeIndex, domId: string, moreLabel: (n: nu
   const RC = Math.max(220, n * 9)
   const { total, donut } = donutOf(ix, domId)
   const hub: GNode = {
-    id: domId, kind: 'domain', x: 0, y: 0, r: 60, label: d.label, lines: wrap(d.label, 12), sub: `${total}`,
+    id: domId, kind: 'domain', x: 0, y: 0, r: 60, label: d.label, lines: domainLines(d.label, 60), sub: `${total}`,
     color: COLORS.neutral, state: d.unplaced ? 'unplaced' : d.lifecycle.toLowerCase(), labelMode: 'inside', donut,
   }
   const nodes: GNode[] = [hub]
