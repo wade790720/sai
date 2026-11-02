@@ -7,6 +7,7 @@
  * Every drawn node, edge and count maps to a runtime object. Large lists are
  * capped and the rest is summarised in one "+N" node, so 1,000 objects stay usable.
  */
+import { compareLabels } from '../../../i18n/collate'
 import type { Excerpt } from '../../../lib/runtimeApi'
 import { TYPE_ORDER, type KClaim, type KConcept, type KEvidence, type KnowledgeIndex, type KRelation, type KSource } from './model'
 
@@ -130,7 +131,7 @@ export function relatedConcepts(ix: KnowledgeIndex, cid: string): { other: strin
 }
 
 export function conceptsShown(ix: KnowledgeIndex, domId: string): { shown: KConcept[]; rest: KConcept[] } {
-  const all = [...(ix.domain.get(domId)?.concepts ?? [])].sort((a, b) => weight(ix, b) - weight(ix, a) || a.label.localeCompare(b.label))
+  const all = [...(ix.domain.get(domId)?.concepts ?? [])].sort((a, b) => weight(ix, b) - weight(ix, a) || compareLabels(a.label, b.label))
   return all.length <= CAP.concepts ? { shown: all, rest: [] } : { shown: all.slice(0, CAP.concepts - 1), rest: all.slice(CAP.concepts - 1) }
 }
 export function domainsShown(ix: KnowledgeIndex) {

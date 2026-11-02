@@ -1,3 +1,4 @@
+/// <reference types="vitest/config" />
 import { defineConfig, loadEnv, type Plugin } from 'vite'
 import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
@@ -344,6 +345,8 @@ export default defineConfig(({ command, mode }) => {
     ],
     // DEV-DOCS-PORTAL-001: "open in editor" needs this checkout's path; a build never gets it.
     define: command === 'serve' ? { __SAI_REPO_ROOT__: JSON.stringify(REPO_ROOT.replace(/\\/g, '/')) } : {},
+    // Tests run in the product's default UI language on every machine (src/test/setup.ts).
+    test: { setupFiles: ['./src/test/setup.ts'] },
     server: {
       port: 5173,
       // RUNTIME-RESTORE-001: the runtime's CORS allows only :5173. Falling back

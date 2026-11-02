@@ -1,3 +1,4 @@
+import { compareLabels } from '../../../i18n/collate'
 import { RuntimeHttpError, type Excerpt } from '../../../lib/runtimeApi'
 
 /** A concept the person can file a highlight under. `confirmed` false = still Sai's guess. */
@@ -48,13 +49,13 @@ export function pickerRows({ concepts, domains, suggestion, query }: {
     ? concepts
         .map((c) => ({ c, r: rank(c.label, q) }))
         .filter((x) => x.r >= 0)
-        .sort((a, b) => a.r - b.r || Number(b.c.confirmed) - Number(a.c.confirmed) || a.c.label.length - b.c.label.length || a.c.label.localeCompare(b.c.label))
+        .sort((a, b) => a.r - b.r || Number(b.c.confirmed) - Number(a.c.confirmed) || a.c.label.length - b.c.label.length || compareLabels(a.c.label, b.c.label))
         .slice(0, MATCH_MAX)
         .map((x) => x.c)
-    : [...concepts].sort((a, b) => a.label.localeCompare(b.label))
+    : [...concepts].sort((a, b) => compareLabels(a.label, b.label))
   const known = new Set(domains.map((d) => d.id))
   const groups: { id?: string; label?: string; items: ConceptOption[] }[] = [
-    ...[...domains].sort((a, b) => a.label.localeCompare(b.label)).map((d) => ({ id: d.id, label: d.label, items: shown.filter((c) => c.domainId === d.id) })),
+    ...[...domains].sort((a, b) => compareLabels(a.label, b.label)).map((d) => ({ id: d.id, label: d.label, items: shown.filter((c) => c.domainId === d.id) })),
     { items: shown.filter((c) => !c.domainId || !known.has(c.domainId)) },
   ]
   for (const g of q && shown.length ? groups.filter((x) => x.items.length) : groups) {

@@ -1,0 +1,79 @@
+name: Sai full checks
+
+# Every pull request to main gets the four closing checks from AGENTS.md
+# (validate_docs, the full pytest suite, vitest, build) plus lint, on Linux.
+# candidate-trace.yml keeps its Windows subset alongside.
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-full-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  python:
+    name: Python - validate_docs and full pytest
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      PYTHONPATH: ${{ github.workspace }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.13'
+      - name: Install Python dependencies
+        run: python -m pip install --disable-pip-version-check -e ".[dev]"
+      # Some Python tests run UI checks through node (ui/scripts/*.mjs needs ui/node_modules).
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: ui/package-lock.json
+      - name: Install UI dependencies
+        working-directory: ui
+        run: npm ci --no-audit --no-fund
+      - name: Validate living docs (layout, BRIEF, reading budget)
+        run: python scripts/validate_docs.py
+      - name: Full pytest suite
+        run: python -m pytest -q -n auto --dist loadgroup
+
+  ui:
+    name: UI - vitest, lint and build
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.13'
+      - name: Install Python dependencies (the build regenerates the docs bundle)
+        run: python -m pip install --disable-pip-version-check -e .
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: ui/package-lock.json
+      - name: Install UI dependencies
+        working-directory: ui
+        run: npm ci --no-audit --no-fund
+      - name: Vitest
+        working-directory: ui
+        run: npm test
+      - name: Lint
+        working-directory: ui
+        run: npm run lint
+      - name: Build (tsc + vite, after validate_docs and the docs bundle)
+        working-directory: ui
+        run: npm run build

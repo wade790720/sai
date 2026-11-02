@@ -87,6 +87,10 @@ def _guarded(args: list[str], root: str, tmp_path: Path) -> subprocess.Completed
 def test_runtime_server_refuses_the_real_root(variant: str, tmp_path: Path) -> None:
     root = {"exact": str(REPO), "upper": str(REPO).upper(), "trailing": str(REPO) + os.sep,
             "dot-segment": str(REPO / "ui" / "..")}[variant]
+    if variant == "upper" and not (os.path.exists(root) and os.path.samefile(root, REPO)):
+        # On a case-sensitive filesystem the upper-cased path is another (missing) directory,
+        # not the person's data, so there is nothing to refuse. Windows and macOS still run it.
+        pytest.skip("case-sensitive filesystem: an upper-cased path is a different directory")
     port = _free_port()
     r = _guarded(["-m", "sai.runtime.server", "--port", str(port)], root, tmp_path)
     assert r.returncode != 0

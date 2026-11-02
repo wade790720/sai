@@ -155,7 +155,11 @@ def test_12_14_first_test_writes_state() -> None:
 def test_12_14_second_test_gets_a_fresh_root() -> None:
     from sai.runtime.conversation import ConversationStore
 
-    assert "first" in _ROOTS and get_sai_root() != _ROOTS["first"]
+    if "first" not in _ROOTS:
+        # The hand-off is a module global, so it needs its partner to have run first in this
+        # process. Under xdist the pair can land on different workers; then there is nothing to compare.
+        pytest.skip("partner test ran in another worker process")
+    assert get_sai_root() != _ROOTS["first"]
     titles = [t.title for t in ConversationStore(persist=True).list_threads(workspace_id="w")]
     assert "only-in-first" not in titles
 
@@ -184,6 +188,13 @@ def test_15_credentials_present_still_cause_no_egress(monkeypatch) -> None:
         httpx.get("https://dashscope-intl.aliyuncs.com/compatible-mode/v1/models", timeout=5)
     with SANDBOX.expect("real network egress"):
         router.providers["qwen"].generate("hi", max_tokens=4)
+
+
+def test_15_no_proxy_can_carry_egress_past_the_guard() -> None:
+    # A loopback proxy (local Clash, company proxy, cloud agent proxy) is a loopback
+    # connection the guard allows; the sandbox strips proxy settings so requests go direct.
+    for name in ("HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY", "http_proxy", "https_proxy", "all_proxy"):
+        assert not os.environ.get(name), name
 
 
 def test_15_loopback_stays_allowed() -> None:
