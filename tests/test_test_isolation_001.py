@@ -155,7 +155,11 @@ def test_12_14_first_test_writes_state() -> None:
 def test_12_14_second_test_gets_a_fresh_root() -> None:
     from sai.runtime.conversation import ConversationStore
 
-    assert "first" in _ROOTS and get_sai_root() != _ROOTS["first"]
+    if "first" not in _ROOTS:
+        # The hand-off is a module global, so it needs its partner to have run first in this
+        # process. Under xdist the pair can land on different workers; then there is nothing to compare.
+        pytest.skip("partner test ran in another worker process")
+    assert get_sai_root() != _ROOTS["first"]
     titles = [t.title for t in ConversationStore(persist=True).list_threads(workspace_id="w")]
     assert "only-in-first" not in titles
 
