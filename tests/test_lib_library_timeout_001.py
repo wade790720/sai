@@ -81,3 +81,14 @@ def test_order_models_prefers_available_before_unknown() -> None:
     ordered = order_models_for_library_walk(r, "qwen", ["qwen-new", "qwen-ok", "qwen-dead"])
     assert ordered[0] == "qwen-ok"
     assert ordered[-1] == "qwen-dead"
+
+
+def test_domain_report_calls_get_their_own_floor() -> None:
+    # DOMAIN-REPORT-P0-001: a report article timed out at the chat timeout on a real run.
+    r, spy = _router()
+    assert r.library_call_timeout_seconds("domain_report") == 300.0
+    r2, _ = _router(domain_report_call_timeout_seconds=450)
+    assert r2.library_call_timeout_seconds("domain_report") == 450.0
+    r.generate_request(ModelRequest(prompt="hi"), task_type="domain_report", provider="qwen",
+                       allow_fallback=False, only_providers=frozenset({"qwen"}))
+    assert spy.timeouts == [300.0]

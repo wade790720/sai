@@ -465,6 +465,16 @@ class SaiCore:
         # LIBRARY-JOBS-001: jobs under an Owner grant. Recovery only reads and marks rows;
         # the worker starts from a library route, never here.
         self.library_jobs = LibraryJobs(self.library_reorg)
+        from sai.knowledge.domain_report import DomainReports
+
+        # DOMAIN-REPORT-P0-001 (ADR-096): report jobs run inside LibraryJobs under an Owner grant.
+        self.domain_reports = DomainReports(self, self.library_jobs)
+        self.library_jobs.domain_reports = self.domain_reports
+        if not prefer_mock:
+            from sai.runtime.reflex import JevProvider
+
+            # Jev ranks the models once; without a key the preview says routing order chose.
+            self.domain_reports.jev = JevProvider(timeout=30.0) if JevProvider.configured() else None
         # CORE-SPLIT-001: research, search and consent live in their own module.
         self.research_service = ResearchService(self)
         try:

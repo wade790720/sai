@@ -1,11 +1,13 @@
 system:
   name: Sai
-  version: "0.27"
+  version: "0.28"
   type: Personal Cognitive Operating System
   project_root: "C:\\Users\\Wade_TPE\\Documents\\Sai"
   status: Active
   authority: Wade + Sai Architecture Review
   change_note: >
+    2026-11-03 (DOMAIN-REPORT-P0-001 / ADR-096): version 0.28. New section
+    domain_report: a five-phase Domain research report as a Library job.
     2026-11-01 (DOCS-ARCHIVE-001 / ADR-095, Owner review table): version
     0.27. Retired material is archived, never deleted: 8 SPEC sections
     (universes, visualization_lenses, live_board, runtime_circuit,

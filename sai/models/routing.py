@@ -177,9 +177,13 @@ class ModelRouter:
         """
         from sai.models.provider_chain import routing_task_type
 
-        if not task_type or routing_task_type(task_type) != "library":
+        if task_type == "domain_report":
+            # A report article is one long answer (up to 8,000 tokens); 120 s timed out on a real run.
+            raw = self.config.get("domain_report_call_timeout_seconds", 300)
+        elif not task_type or routing_task_type(task_type) != "library":
             return None
-        raw = self.config.get("library_call_timeout_seconds", self.DEFAULT_LIBRARY_CALL_TIMEOUT_S)
+        else:
+            raw = self.config.get("library_call_timeout_seconds", self.DEFAULT_LIBRARY_CALL_TIMEOUT_S)
         try:
             value = float(raw)
         except (TypeError, ValueError):
