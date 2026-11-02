@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import logging
 import inspect
 import os
 import time
@@ -27,6 +28,7 @@ from sai.models.schema import (
 from sai.models.provider_settings import QUOTA_WINDOW_ALLOCATION, ProviderSettingsStore
 from sai.models.route_health import RouteHealth, check_reason
 from sai.models.secrets import get_api_key, get_api_keys, load_dotenv_once, scrub_secrets
+from sai.models.call_log import CallLog
 from sai.models.usage import UsageLedger, normalize_total_tokens, normalize_usage
 from sai.paths import load_models_config
 
@@ -116,6 +118,7 @@ class ModelRouter:
         settings: Optional[ProviderSettingsStore] = None,
         usage: Optional[UsageLedger] = None,
         health: Optional[RouteHealth] = None,
+        calls: Optional[CallLog] = None,
     ) -> None:
         load_dotenv_once()
         self.config = config or load_models_config()
@@ -127,6 +130,8 @@ class ModelRouter:
         self.settings = settings or ProviderSettingsStore()
         self.usage = usage or UsageLedger()
         self.health = health or RouteHealth()
+        # One row per attempt (run, stage, provider, model, ok, latency, tokens); memory-only unless the server gives a path.
+        self.calls = calls or CallLog()
         # name -> where its model came from, for the Settings page
         self.model_sources: dict[str, dict[str, Optional[str]]] = {}
         # The last route that actually answered: what "active" means.
@@ -835,6 +840,7 @@ class ModelRouter:
                         )
                     except Exception:  # noqa: BLE001
                         pass
+                call_started = time.perf_counter()
                 try:
                     gen_kwargs: dict[str, Any] = {}
                     if model:
@@ -866,6 +872,8 @@ class ModelRouter:
                 code = result.error_code
                 ok = result.status == "ok" and not result.error
                 rmeta = result.metadata or {}
+                self._log_call(name, model_name, result, ok, task_type, request,
+                               wall_ms=(time.perf_counter() - call_started) * 1000)
                 if ok:
                     self._record_success(name, model_name, result)
                     # Real traffic only — a Settings "Test" is not an answer.
@@ -931,6 +939,19 @@ class ModelRouter:
         # Every candidate was skipped as ineligible (AUDIT-CORR-001-D F09), or
         # MODEL-CHAIN-002 removed the silent mock hop: same explicit failure.
         return self._no_eligible_provider(privacy_requirement, allow)
+
+    def _log_call(self, name: str, model_name: str, result: ModelResponse, ok: bool, task_type: str,
+                  request: ModelRequest, *, wall_ms: Optional[float] = None) -> None:
+        """Bookkeeping only: a failure to record never changes the call's outcome."""
+        try:
+            cap = getattr(request, "capability", None)
+            self.calls.record(
+                provider=name, model=result.model or model_name, ok=ok, error_code=result.error_code,
+                latency_ms=result.latency_ms if result.latency_ms is not None else wall_ms, usage=result.usage, mock=bool(getattr(result, "mock", False)),
+                task_type=task_type, capability=getattr(cap, "value", cap),
+            )
+        except Exception:  # noqa: BLE001
+            logging.getLogger(__name__).warning("model call log: could not record a call", exc_info=True)
 
     def _record_success(self, name: str, model_name: str, result: ModelResponse) -> None:
         self.health.record_success(name, model_name, result.latency_ms)

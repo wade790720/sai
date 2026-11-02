@@ -22,6 +22,7 @@ from pathlib import Path
 from typing import Any, Optional
 from uuid import uuid4
 
+from sai.models.call_log import call_scope
 from sai.errors import PersistenceError
 from sai.jsonl_store import append_jsonl_line, read_jsonl_safe
 from sai.models.secrets import scrub_secrets
@@ -395,13 +396,14 @@ def generate_narrative(core: Any, category: str, *, overwrite: bool = False) -> 
     if not items:
         raise NarrativeError(409, "no_confirmed_items")
     run_id = f"selfdoc_{uuid4().hex[:12]}"
-    resp = core.router.generate_request(
-        ModelRequest(prompt=narrative_prompt(cat, items), system=NARRATIVE_SYSTEM,
-                     capability=Capability.GENERAL.value, temperature=0.2, max_tokens=900,
-                     metadata={"sai_run_id": run_id, "task": "self_narrative"}),
-        provider="mock" if core.prefer_mock else None,
-        allow_fallback=core.allow_fallback,
-    )
+    with call_scope(run_id=run_id, stage="self_narrative"):
+        resp = core.router.generate_request(
+            ModelRequest(prompt=narrative_prompt(cat, items), system=NARRATIVE_SYSTEM,
+                         capability=Capability.GENERAL.value, temperature=0.2, max_tokens=900,
+                         metadata={"sai_run_id": run_id, "task": "self_narrative"}),
+            provider="mock" if core.prefer_mock else None,
+            allow_fallback=core.allow_fallback,
+        )
     if resp.status != "ok":
         raise NarrativeError(502, "model_failed")
     scripted = bool((resp.metadata or {}).get("scripted_narrative"))

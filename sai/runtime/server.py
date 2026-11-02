@@ -38,7 +38,7 @@ from sai.knowledge.workspace_store import (
     promote_bundle,
     safe_scope_dir,
 )
-from sai.models import provider_settings, usage
+from sai.models import call_log, provider_settings, usage
 from sai.models.provider_keys import control_view, list_key_status, save_keys
 from sai.models.route_health import RouteHealth
 from sai.models.routing import ModelRouter
@@ -186,6 +186,7 @@ def _build_core(prefer_mock: bool) -> SaiCore:
             # RUNTIME-SETTINGS-MODELS-002: what each model last did survives a
             # restart, so the model picker can say which ones work.
             health=RouteHealth(path=provider_settings.default_path().with_name("route_health.json")),
+            calls=call_log.CallLog(call_log.default_path(), workspace_id=workspace_id),
         )
     return SaiCore(
         router=router,

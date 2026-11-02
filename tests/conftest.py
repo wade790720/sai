@@ -37,6 +37,7 @@ _QUICK_RELPATHS = frozenset(
         "test_event_bus.py",
         "test_interrupt.py",
         "test_model_router.py",
+        "test_turn_cost_001.py",
         "test_runtime002.py",
         "test_runtime003.py",
         "test_mvp001.py",

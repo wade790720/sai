@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import contextvars
 import os
 import threading
 import time
@@ -11,6 +12,8 @@ from typing import Any, Callable, Optional
 from sai.errors import PersistenceError
 from sai.cognition.growth_engine import GrowthOutcome
 from sai.cognition.universe import universe_id_for_workspace
+from sai.models.call_log import CallLog, bind_call_scope
+from sai.models.call_log import summarize as summarize_calls
 from sai.models.routing import ModelRouter
 from sai.models.schema import DEFAULT_MAX_OUTPUT_TOKENS, ModelRequest, ModelResponse
 from sai.models.secrets import scrub_secrets
@@ -539,9 +542,14 @@ class SaiCore:
 
     def handle(self, request: SaiRequest) -> SaiResponse:
         """Execute one Sai Core turn and emit ordered RuntimeEvents."""
+        # A copied context, so the run's model-call scope (call log) ends with the turn.
+        return contextvars.copy_context().run(self._handle_turn, request)
+
+    def _handle_turn(self, request: SaiRequest) -> SaiResponse:
         # Ownership is captured up front, not resolved at completion time (F01).
         owning_session = self.session
         run = SaiRun(request_id=request.request_id, status=RuntimeState.RECEIVING.value)
+        bind_call_scope(run_id=run.run_id, stage="answer")
         started = time.perf_counter()
         self.last_run = run
 
@@ -1412,7 +1420,12 @@ class SaiCore:
         if not self._run_visible(rid):
             # A foreign run reads exactly like one that never existed ("" has no events).
             return {**self.events.run_summary(""), "run_id": rid}
-        return self.events.run_summary(rid)
+        summary = self.events.run_summary(rid)
+        calls = getattr(self.router, "calls", None)
+        if isinstance(calls, CallLog):  # a test double may carry its own `calls` list
+            # Every model attempt this run made: the answer, rewrite, Librarian, research, post-turn phases.
+            summary["model_calls"] = summarize_calls(calls.for_run(rid))
+        return summary
 
     def list_runs(self, limit: int = 20) -> list[dict[str, Any]]:
         """Compact, safe summaries of recent runs — history drill-down stays at run_summary()."""
@@ -1935,6 +1948,27 @@ class SaiCore:
         return None
 
     def run_post_turn_cognition(
+        self,
+        *,
+        thread_id: str,
+        run_id: str,
+        user_text: str,
+        assistant_text: str,
+        knowledge_basis: Optional[list[dict[str, Any]]] = None,
+        provider: Optional[str] = None,
+    ) -> dict[str, Any]:
+        """Post-turn cognition for one run, with its model calls logged under that run."""
+
+        def scoped() -> dict[str, Any]:
+            bind_call_scope(run_id=run_id, stage="post_turn")
+            return self._run_post_turn_cognition(
+                thread_id=thread_id, run_id=run_id, user_text=user_text, assistant_text=assistant_text,
+                knowledge_basis=knowledge_basis, provider=provider,
+            )
+
+        return contextvars.copy_context().run(scoped)
+
+    def _run_post_turn_cognition(
         self,
         *,
         thread_id: str,
