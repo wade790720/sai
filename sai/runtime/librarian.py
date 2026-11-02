@@ -13,6 +13,7 @@ import json
 import re
 from typing import Any, Optional
 
+from sai.models.call_log import call_scope
 from sai.models.schema import Capability, ModelRequest
 from sai.runtime.citations import HUMAN_SOURCE_TYPES
 
@@ -107,7 +108,8 @@ def judge(
                        capability=Capability.FAST.value, temperature=0, max_tokens=600,
                        metadata={"purpose": "librarian"})
     try:
-        resp = router.generate_request(req, provider=provider, allow_fallback=allow_fallback)
+        with call_scope(stage="librarian"):
+            resp = router.generate_request(req, provider=provider, allow_fallback=allow_fallback)
     except Exception:  # noqa: BLE001 — no usable model: skip, never an error for the turn
         return skipped("no_model", len(rows))
     if resp.status != "ok":

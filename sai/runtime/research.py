@@ -981,8 +981,18 @@ class ResearchCoordinator:
     def model(self, stage: str, fn: Callable[[], Any]) -> Any:
         """A model call: counted when it starts, recorded as it actually ended."""
         self.run["usage"]["model_calls"] += 1
+        import contextvars
+
+        from sai.models.call_log import call_scope
+
+        ctx = contextvars.copy_context()  # the deadline thread keeps this turn's run id
+
+        def scoped() -> Any:
+            with call_scope(stage=f"research_{stage}"):
+                return fn()
+
         try:
-            resp = self.bounded(stage, fn)
+            resp = self.bounded(stage, lambda: ctx.run(scoped))
         except Stop:
             self.run["model_usage_refs"].append({"stage": stage, "provider": None, "model": None, "ok": None,
                                                  "outcome": "ABANDONED_AT_DEADLINE"})

@@ -11,6 +11,7 @@ from __future__ import annotations
 import re
 from typing import Any, Iterable, Optional
 
+from sai.models.call_log import call_scope
 from sai.models.schema import Capability
 from sai.runtime.lexical_bridge import _SPACELESS_SCRIPT, _WORD_RE, scoring_tokens
 
@@ -87,10 +88,11 @@ class QueryRewriter:
         """C5: the only input is the question itself — no Knowledge, no Personal Context."""
         if self.local_only():
             return []
-        resp = self.router.generate(
-            question, system=REWRITE_SYSTEM, capability=Capability.FAST.value,
-            privacy_requirement=self.privacy_requirement, max_tokens=120, temperature=0,
-        )
+        with call_scope(stage="query_rewrite"):
+            resp = self.router.generate(
+                question, system=REWRITE_SYSTEM, capability=Capability.FAST.value,
+                privacy_requirement=self.privacy_requirement, max_tokens=120, temperature=0,
+            )
         # The mock provider echoes; its text is not a rewrite.
         if resp.status != "ok" or resp.mock:
             return []
