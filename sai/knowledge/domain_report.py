@@ -471,10 +471,10 @@ class DomainReports:
         return d
 
     def retrieve(self, text: str, workspace_id: str) -> list[Any]:
-        """Activated Knowledge of this Workspace only (the chat retriever, wider budget)."""
-        from sai.runtime.knowledge_retriever import KnowledgeRetriever
-
-        retriever = KnowledgeRetriever(self.core.knowledge, aliases=getattr(self.core, "source_aliases", None))
+        """Activated Knowledge of this Workspace only: the chat's own retriever, with a wider budget."""
+        retriever = getattr(getattr(self.core, "assembler", None), "knowledge_retriever", None)
+        if retriever is None:
+            return []
         return retriever.retrieve(request_text=text, workspace_id=workspace_id, max_objects=12, max_sources=8,
                                   char_budget=LIBRARY_CHARS)
 
