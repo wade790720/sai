@@ -42,6 +42,12 @@
 
 模型：Jev 選了 qwen-max 和 cerebras gpt-oss-120b。Anthropic、OpenAI、Gemini 在設定頁沒有開，所以不在候選裡。Jev 把舊的 qwen-max（0.59）排在 qwen3.8-max（0.46）前面，它只看模型名稱，沒有實測。
 
+## 追加：付費模型與新格式（2026-11-03）
+
+- 在 scratch 打開 Anthropic（claude-sonnet-5）和 OpenAI（gpt-5.6-terra），各送一次小測試：都回 `BILLING_REQUIRED`（帳戶沒有額度）。用付費模型跑的測試做不了。
+- 依 Owner 回饋（v3 太長、抓不到重點、沒有新認知），文章改成 dr-v2 格式：一句話答案、你可能沒想過的 3 件事、已知的打法、證據互相打架的地方、先做這 3 個實驗、還不知道的。正文 1,200～1,800 字，表格移到附錄。
+- v4（ljob_bba21cd90db0）：第一次在 cross-check 失敗，因為 gpt-oss-120b 的推理用完 1,500 token，回了空答案。上限改成 4,000 後 Retry 成功。結構變清楚了，但「3 件事」仍然泛泛、衝突一節沒有內容、0 條有證據支持。結論：只改格式救不了內容，瓶頸在模型等級和 merge 偏好安全的通用主張。全文：[v4](domain-report-p0-001-skool-real-run-v4-2026-11-03.md)。
+
 ## 品質測試狀態
 
 | 測試 | 狀態 | 說明 |

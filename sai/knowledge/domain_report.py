@@ -35,7 +35,7 @@ from sai.jsonl_store import append_jsonl_line, read_jsonl_safe
 from sai.models.schema import Capability, ModelRequest
 
 PURPOSE = "domain_report"
-PROMPT_VERSION = "dr-v1"
+PROMPT_VERSION = "dr-v2"  # dr-v2: short insight-first article (Owner feedback 2026-11-03)
 REPORT_SCHEMA_VERSION = 1
 BLOCKED_PROVIDER_REQUIREMENT = "BLOCKED_PROVIDER_REQUIREMENT"
 PATHS = ("A", "B", "C")
@@ -244,7 +244,7 @@ SUPPORTS（引文直接說出主張成立，範圍與數字一致）、CHALLENGE
 
 只回 JSON：{{"verdicts": ["SUPPORTS", ...]}}，剛好 {n} 個，順序與上面相同。"""
 
-REPORT_PROMPT = """請寫一份繁體中文的領域研究報告（Markdown，不要寫 # 一級標題）。讀者是這個領域的使用者本人，要讀得懂、能行動。
+REPORT_PROMPT = """請寫一份繁體中文的領域研究簡報（Markdown，不要寫 # 一級標題）。讀者是這個領域的使用者本人。他要在 3 分鐘內抓到重點，並得到他原本沒有的新視角。
 
 領域：{domain}
 研究問題：{question}
@@ -254,10 +254,18 @@ REPORT_PROMPT = """請寫一份繁體中文的領域研究報告（Markdown，�
 {material}
 
 寫作規則：
-- 章節依序：## 研究問題與範圍、## 一頁結論、## 領域已知的核心理論與方法、## 新框架與新假說、## 多方交叉比對、## 關鍵證據與反例、## 可信與待驗證的主張、## 知識缺口、## 可以做的方法與實驗、## 結論、## 限制。
+- 正文 1,200 到 1,800 字。每一點最多 3 句。不寫開場白、不重述問題、不寫空泛的總結。
+- 章節依序，只用這 6 個：
+  ## 一句話答案：一句直接回答研究問題，接一句最重要的前提或風險。
+  ## 你可能沒想過的 3 件事：從 phase1_candidates 與 hypotheses 挑最不顯而易見、最可能改變讀者做法的 3 個。每件寫：觀點（粗體一句）、為什麼對你重要、它從哪來（既有理論／跨領域組合／第一性原理推導）、證據狀態、你可以怎麼用。
+  ## 已知的打法：最多 4 條領域內已知的方法，每條一句加狀態。
+  ## 證據互相打架的地方：最多 3 條。寫模型之間的衝突（model_conflicts）、支持與反駁並存的主張、或最強反例。
+  ## 先做這 3 個實驗：每個寫做法、看哪個數字、多久、什麼結果代表假說錯了。
+  ## 還不知道的：最多 4 條，包含知識缺口與研究限制（例如某階段 COMPLETE_WITH_LIMITATIONS 或 SKIPPED_NO_EVIDENCE）。
+- 刪掉顯而易見的建議（例如「做好內容行銷」「提升用戶滿意度」），除非它有具體數字、機制或反直覺之處。具體優先：數字、機制、條件、對象。
 - 只有 claims 裡的主張可以標狀態：照該主張的 verdict_zh 與 independent_sources 原樣寫（例如「有證據支持・3 個獨立來源」）。可證偽預測、實驗設計與新假說不是已查證的主張，後面一律寫「未經研究證實」，不可借用其他主張的狀態或來源數。不要寫信心高低或百分比。
 - 引用只能用材料裡該主張的 cite_ids 或 library_cite_ids，寫成 [S3] 或 [L2]，而且只放在那條主張的句子後面。沒有 cite_ids 的主張就不要引用。
-- 「新框架與新假說」一節的內容全部是候選，明確寫「未經研究證實」；不得稱為世界首創。
+- 新框架與新假說全部是候選，明確寫「未經研究證實」；不得稱為世界首創。
 - [L#] 是使用者自己的 Library，不算獨立佐證。
 - 研究過程的限制（例如某階段 COMPLETE_WITH_LIMITATIONS、SKIPPED_NO_EVIDENCE）要在「限制」寫明。
 - 短句，主動語態。不要在最後列來源清單（系統會附上）。"""
@@ -857,7 +865,8 @@ class _Run:
         got = self.call("phase2.crosscheck", self.p2, CROSSCHECK_PROMPT.format(pairs=listing, n=len(rows)),
                         lambda t: (lambda d: d if d is not None and isinstance(d.get("verdicts"), list)
                                    and len(d["verdicts"]) == len(rows) else None)(parse_json(t)),
-                        phase="phase2", max_tokens=1500)
+                        # Reasoning models spend hidden tokens first; 1,500 left gpt-oss-120b with an empty answer.
+                        phase="phase2", max_tokens=4000)
         disagreed: dict[str, int] = {}
         for e, v in zip(rows, got["verdicts"]):
             if str(v).strip().upper() != str(e["relation"]).upper():
@@ -923,7 +932,7 @@ class _Run:
                          phase="phase5", max_tokens=8000)
         allowed = {c for cl in claims for c in cl["cite_ids"] + cl["library_cite_ids"]}
         body, removed = link_citations(body, {s["cite_id"]: s["url"] for s in catalog}, allowed)
-        missing = [h for h in ("研究問題與範圍", "一頁結論", "限制") if h not in body]
+        missing = [h for h in ("一句話答案", "你可能沒想過", "還不知道") if h not in body]
         self._phase("phase5", COMPLETE if not missing else WITH_LIMITS, removed_citations=len(removed),
                     missing_sections=missing)
         return self._save_report(question, body, merged, claims, catalog, lib_catalog, removed, missing)
@@ -950,7 +959,9 @@ class _Run:
         domain_id = self.grant["domain_id"]
         version = 1 + max([int(r.get("version") or 0) for r in self.r.reports(domain_id)] or [0])
         title = f"{'MOCK — ' if mock else ''}{self.domain}：{question}"
-        markdown = "\n\n".join([f"# {title}", self._header(version, mock), body, self._claims_table(claims),
+        # The article first; the tables below are for checking, not for reading through.
+        markdown = "\n\n".join([f"# {title}", self._header(version, mock), body,
+                                "---\n\n**以下是查核用附錄（系統產生）。**", self._claims_table(claims),
                                 self._sources_table([c for c in catalog if c["cite_id"] in cited],
                                                     [c for c in lib_catalog if c["cite_id"] in cited]),
                                 self._settings_block()])
@@ -1008,8 +1019,10 @@ class _Run:
         lines = ["## 研究設定（系統產生）", "",
                  f"- prompt 版本：{PROMPT_VERSION}；網路來源範圍：近 12 個月（查核名稱是否存在時不限年份）",
                  f"- 模型挑選：{rk.get('method')}（{str(rk.get('at') or '')[:10]}）"]
-        lines += [f"- {step}：{s.get('provider')} / {s.get('model')}"
-                  for step, s in sorted((self.cp.get("steps") or {}).items())]
+        used: dict[str, list[str]] = {}
+        for step, s in sorted((self.cp.get("steps") or {}).items()):
+            used.setdefault(f"{s.get('provider')} / {s.get('model')}", []).append(step)
+        lines += [f"- {route}：{', '.join(steps)}" for route, steps in used.items()]
         return "\n".join(lines)
 
 

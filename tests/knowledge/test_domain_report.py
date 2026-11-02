@@ -51,7 +51,7 @@ class FakeRouter:
     def generate_request(self, request, *, provider=None, model=None, **_kw):
         p = request.prompt
         step = ("phase1" if "Independent Discovery" in p else "merge" if "請去重" in p else
-                "crosscheck" if "第二位查核員" in p else "ledger" if "你是查核員" in p else "report" if "領域研究報告" in p else "question")
+                "crosscheck" if "第二位查核員" in p else "ledger" if "你是查核員" in p else "report" if "研究簡報" in p else "question")
         self.calls.append({"provider": provider, "model": model, "step": step, "prompt": p})
         if self.on_call:
             self.on_call(len(self.calls), step)
@@ -90,8 +90,8 @@ class FakeRouter:
                                         "source_role": "PRIMARY", "period": "2026"})
             return json.dumps({"entries": entries}, ensure_ascii=False)
         if step == "report":
-            return ("## 研究問題與範圍\n問題。\n\n## 一頁結論\n- Pro 方案 99 美元 [S1] [S99]\n\n"
-                    + "內容。" * 200 + "\n\n## 限制\n- 有限制。")
+            return ("## 一句話答案\n答案。\n\n## 你可能沒想過的 3 件事\n- Pro 方案 99 美元 [S1] [S99]\n\n"
+                    + "內容。" * 200 + "\n\n## 還不知道的\n- 有限制。")
         return json.dumps({"questions": ["Q1？", "Q2？", "Q3？"], "pick": 1, "reason": "代表性"}, ensure_ascii=False)
 
 
@@ -393,6 +393,14 @@ def test_report_persists_and_regenerating_adds_a_version(tmp_path):
     again = dr.DomainReports(SimpleNamespace(), jobs)  # a fresh process reads the same files
     assert [r["version"] for r in again.reports(DOMAIN.id)] == [2, 1]
     assert again.report(first["result"]["report_id"])["markdown"].startswith(f"# {DOMAIN.display_name}")
+
+
+def test_article_sections_are_checked(tmp_path):
+    jobs, reports, _ = _setup(tmp_path, FakeRouter())
+    _, job = _run(jobs, reports)
+    rep = _report(reports, job)
+    assert rep["missing_sections"] == [] and rep["phases"]["phase5"] == dr.COMPLETE
+    assert rep["markdown"].index("一句話答案") < rep["markdown"].index("查核用附錄")
 
 
 def test_mock_answers_are_labelled(tmp_path):
