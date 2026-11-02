@@ -1,0 +1,68 @@
+最後對照程式碼：2026-11-02（DATA-SAFETY-001）
+
+# 資料安全：備份、還原與存檔格式
+
+`data/` 是你的 Workspace：對話、劃線、個人脈絡、記憶、成長、圖書館都在這裡。開始用正式資料日常使用之後，這些資料就無法重來，所以要能備份、能還原，而且日後改存檔格式時不能讓舊資料消失。
+
+## 備份
+
+```bat
+python scripts\backup_data.py create
+```
+
+- 會產生一個 zip：`sai-data-年月日-時分秒.zip`，裡面有一份清單，記錄每個檔的大小與 sha256。
+- 存放位置：環境變數 `SAI_BACKUP_DIR`；沒有設定時是 `%USERPROFILE%\SaiBackups`。這個位置在 repo 之外，所以刪掉或重新 clone 專案時，備份不會跟著不見。
+- 預設保留最新 14 份（`--keep 14`），較舊的會自動刪除。
+- 不用停 runtime 也能備份：
+  - JSONL 是只會往後追加的檔案，備份時會略過最後一行還沒寫完的部分。
+  - JSON 和 YAML 會反覆讀取，直到兩次讀到的內容一致而且能解析；仍然不行時，清單會標成 `unsettled`，畫面也會顯示警告。
+  - SQLite 檔用 SQLite 本身的線上備份，不直接複製檔案。
+  - 清單會記下備份當時 runtime 是否在執行。
+- 不備份的內容：`cache/`、`temp/`，以及 `.tmp`、`.lock`、SQLite 的 `-journal`／`-wal`／`-shm` 暫存檔。
+
+### 每天自動備份（Windows 工作排程器，由 Owner 開啟）
+
+先用 `where python` 找到 python.exe 的完整路徑，再在命令提示字元執行（路徑換成你的）：
+
+```bat
+schtasks /Create /SC DAILY /ST 03:17 /TN "Sai data backup" /TR "\"C:\Path\To\python.exe\" \"C:\Users\Wade_TPE\Documents\Sai\scripts\backup_data.py\" create --keep 14"
+```
+
+排程在電腦開著的時候才會執行。要確認有沒有在跑，可以用 `python scripts\backup_data.py list` 查看最新一份的時間。
+
+## 檢查與還原
+
+```bat
+python scripts\backup_data.py list
+python scripts\backup_data.py verify %USERPROFILE%\SaiBackups\sai-data-20261102-031700.zip
+python scripts\backup_data.py restore %USERPROFILE%\SaiBackups\sai-data-20261102-031700.zip --to C:\Temp\sai-restore-test
+python scripts\backup_data.py restore %USERPROFILE%\SaiBackups\sai-data-20261102-031700.zip --replace-live
+python scripts\backup_data.py check
+```
+
+- 還原前一定會先驗證；驗證不過就不還原。
+- `--to`：還原到一個新的空資料夾，不會動到現在的資料。建議先用這個方式確認備份內容。
+- `--replace-live`：用備份取代現在的 `data/`。runtime 還在執行時會拒絕，請先停掉 runtime。原本的資料夾會改名成 `data.before-restore-時間`，不會被刪除。
+- `check`：只讀取、不修改任何檔案。它會列出 JSONL 裡不是合法 JSON 的行，以及沒寫完的最後一行。升級之後覺得資料怪怪的，可以先跑這個。
+
+## 資料盤點（2026-11-02）
+
+| 類別 | 內容（模組 → 檔案） | 遺失時的影響 |
+|------|------------------|----------|
+| 你的資料（無法重建） | 對話（`runtime/conversation.py` → threads、messages、message_annotations）、個人脈絡（`personal_context.py` → items）、劃線（`excerpts.py`）、記憶（`runtime/memory.py` → records；`sai/memory` → episodes、`sai_memory.db`）、成果與回顧（outcomes、reviews、proposals）、Self 敘述（narratives）、技能（skills）、個人世界（domain_candidates、domain_placements、domain_signals）、成長候選（cognition → candidates、growth、collections）、來源別名（aliases）、圖書館書架與架號（shelves、codes）、設定（`settings/providers.json`）、擴充功能配對（pairing.json） | 只能從備份救回 |
+| 匯入的知識（可以從原始檔重新匯入，但很費工） | staging（manifest、source.json、`normalized.txt`、segments、staged_bundle.yaml、boilerplate.json）、Workspace 知識包與段落、合併紀錄（merges）、附件登記與原始檔（attachments → registry、blobs） | 重新匯入，或從備份救回 |
+| 衍生結果（可以重算，但要花模型呼叫） | 本質萃取（essence）、長文件理解（understand）、圖書館整理提議、工作與授權（proposals、jobs、grants）、對話後的認知工作（cognition jobs）、研究紀錄（research runs、搜尋預算）、Reflex 影子紀錄、用量紀錄（usage/observed） | 重算 |
+| 紀錄 | runtime 事件、logs、重置稽核（world_reset → audit、manifest） | 不影響功能 |
+
+**存檔格式的版本**：會存檔的格式大約有 40 種，其中只有 7 種帶版本號，而且都是衍生結果或匯入流程：`essence/3`、`understand/1`、`support/4`、整理提議與工作的 `pipeline_version`、匯入的 `segmentation_version`，以及 CLAIM 候選的 `CLAIM_SCHEMA_VERSION`。你的資料（上表第一列）全都**沒有**版本號。
+
+**讀到格式不對的資料列時**：共用的讀取方式（`sai/jsonl_store.py` 的 `read_jsonl_safe`，以及各 store 的解析）會**跳過該列並計數**，不會讓程式崩潰。JSONL 檔只會往後追加、從不改寫，所以舊資料一直留在磁碟上，不會被刪掉。但如果改了格式卻沒有遷移，舊資料會**默默從畫面上消失**。目前只有知識庫的狀態會把被跳過的列數顯示出來。
+
+**匯入可以重建**：每份匯入都保存 `normalized.txt`（完整的正規化文字）與段落檔，加上 content hash。以後檢索索引或段落規則改了，可以從 staging 重建，不必重新匯入原始檔。
+
+## 規則：新增或修改存檔格式
+
+1. 新的存檔格式要帶版本欄位，例如 `"schema": "<名稱>/1"`。
+2. 修改既有格式時，要附一個測試，證明今天寫出的資料列在新程式下仍讀得到。不能讓舊資料列落入「跳過」。
+3. 只會往後追加的檔案，永遠不改寫舊的列。要改格式，就用新版本的列，或用遷移腳本寫出新檔。遷移前先執行 `backup_data.py create`。
+4. 第 1 條適用於新格式。既有的「你的資料」補上版本號與相容性測試，屬於另一張 ticket。
