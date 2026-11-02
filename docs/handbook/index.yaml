@@ -96,6 +96,9 @@ sections:
       - id: working-with-docs
         title: 如何改文件
         path: 04-developer/working-with-docs.md
+      - id: data-safety
+        title: 資料安全：備份與還原
+        path: 04-developer/data-safety.md
       - id: agent-reference
         title: 代理人參考
         path: 04-developer/agent-reference.md
