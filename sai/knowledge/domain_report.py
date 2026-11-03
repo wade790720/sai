@@ -35,7 +35,7 @@ from sai.jsonl_store import append_jsonl_line, read_jsonl_safe
 from sai.models.schema import Capability, ModelRequest
 
 PURPOSE = "domain_report"
-PROMPT_VERSION = "dr-v2"  # dr-v2: short insight-first article (Owner feedback 2026-11-03)
+PROMPT_VERSION = "dr-v3"  # dr-v2: short insight-first article; dr-v3: scope check in ledger and cross-check
 REPORT_SCHEMA_VERSION = 1
 BLOCKED_PROVIDER_REQUIREMENT = "BLOCKED_PROVIDER_REQUIREMENT"
 PATHS = ("A", "B", "C")
@@ -220,25 +220,28 @@ MERGE_PROMPT = """以下是兩個不同模型在三條路徑（A 既有知識、
 - parents 必須列出它來自哪些 ref（至少一個；只來自一個模型也可以）。
 - agreement：shared（兩個模型都提出）、unique（只有一個）、conflicting（彼此衝突）、complementary（互補）。兩模型一致不等於被證實。
 - 可以由多個候選合成更高階的假說，但要保留全部父 ref。
-- claims：每個假說 1 到 2 條「可以用公開資料查核」的具體主張。kind = existence（某理論/方法/名稱真實存在且名稱正確）或 support（某效果/關係成立）。來自 Path A 的假說至少要有一條 existence。
+- claims：每個假說 1 到 2 條「可以用公開資料查核」的具體主張。每條只講一件事，寫出名稱、對象與情境；不用「這些」「它」指代，不把兩個名稱放在同一條。kind = existence（某理論/方法/名稱真實存在且名稱正確）或 support（某效果/關係成立）。來自 Path A 的假說至少要有一條 existence。
 - queries：每個假說給搜尋字串：existence（查是否存在、不限年份，0~1 條）、support（找支持證據，1 條）、counter（找反例或批評，1 條）。英文為主，每條 ≤ 120 字元，不含人名、電子郵件、網址。
 - conflicts：模型之間互相衝突的地方。
 只回 JSON：{{"hypotheses": [{{"statement": "...", "kind": "既有知識線索|跨學科組合假說|第一性原理新假說", "parents": ["p1.A.1"], "agreement": "shared", "notes": "...", "claims": [{{"text": "...", "kind": "existence"}}], "queries": {{"existence": ["..."], "support": ["..."], "counter": ["..."]}}}}], "conflicts": ["..."]}}"""
 
 LEDGER_PROMPT = """你是查核員。下面是要查核的主張，以及這次研究實際取得的來源節錄（只能用這些節錄）。
 
-主張：
 {claims}
 
 來源：
 {sources}
 
 對每條主張，找出直接相關的來源句子。每筆 entry：claim（照抄主張原文）、source（如 S3 或 L2）、quote（從該來源逐字複製的一段，15~300 字元）、relation（SUPPORTS 支持 / CHALLENGES 反駁或提出反例 / CONTEXT_ONLY 相關但不能判斷）、source_role（PRIMARY 原始研究或官方資料 / SECONDARY 轉述 / UNKNOWN）、period（節錄提到的年份）。
+名稱主張：引文證實這個名稱存在且意思相符，就是 SUPPORTS，不用比對範圍。
+效果主張：範圍要一致才算 SUPPORTS 或 CHALLENGES：對象（誰）、做法（什麼介入或產品）、量的指標、情境（產業、平台）。任何一項不同，例如主張講「會員創作內容」而引文講「訪客看到別人的內容」，或主張講付費社群而引文講零售業，就寫 CONTEXT_ONLY。
 找不到就不要寫；不得改寫引文；不得用來源以外的知識。最多 12 筆。
 只回 JSON：{{"entries": [{{"claim": "...", "source": "S1", "quote": "...", "relation": "SUPPORTS", "source_role": "PRIMARY", "period": ""}}]}}"""
 
 CROSSCHECK_PROMPT = """你是第二位查核員。下面每一項是一條主張和一段引文。只看引文本身，判斷它對主張的關係：
-SUPPORTS（引文直接說出主張成立，範圍與數字一致）、CHALLENGES（引文與主張衝突或提出反例）、INSUFFICIENT（相關但不能判斷，或只是背景）。
+SUPPORTS（引文直接說出主張成立，範圍與數字一致）、CHALLENGES（引文與主張衝突或提出反例）、SCOPE_MISMATCH（引文講的對象、做法、指標或情境和主張不同，例如訪客看內容 vs 會員創作內容、零售業 vs 付費社群）、INSUFFICIENT（相關但不能判斷，或只是背景）。
+「名稱」主張只看引文是否證實這個名稱存在且意思相符，不比對範圍。
+「效果」主張先比對四項範圍：對象、做法、指標、情境。任何一項不同就回 SCOPE_MISMATCH，即使方向一致。
 不要用引文以外的知識。
 
 {pairs}
@@ -355,6 +358,16 @@ def passages(text: str, wanted: set[str], budget: int = PAGE_CHARS) -> str:
             keep.append(i)
             used += len(chunks[i])
     return "\n".join(chunks[i] for i in sorted(keep))
+
+
+def claim_listing(claims: list[dict[str, Any]]) -> str:
+    """Claims grouped by kind: the scope rule is for effect claims only. A kind prefix inside
+    the line would be copied into the claim text that the quote check matches on."""
+    out: list[str] = []
+    for existence, head in ((True, "名稱主張（某理論或方法是否存在）："), (False, "效果主張：")):
+        rows = [f"- {c['text']}" for c in claims if (c.get("kind") == "existence") == existence]
+        out += [head, *rows] if rows else []
+    return "\n".join(out)
 
 
 def verdict(claim: Optional[dict[str, Any]]) -> str:
@@ -866,45 +879,55 @@ class _Run:
                     m.id in {c["cite_id"] for c in mine}]
             sources = "\n\n".join(f"[{c['cite_id']}] {c['title']}（{c['publisher']}，{c.get('published_at') or '日期不明'}）"
                                   f"\n{m.text}" for c, m in zip(mine, mats))
-            claims = "\n".join(f"- {c['text']}" for c in h["claims"])
+            claims = claim_listing(h["claims"])
             raws[h["id"]] = (mine, mats, self.call(f"phase2.ledger.{h['id']}", self.p1,
                                                    LEDGER_PROMPT.format(claims=claims, sources=sources),
                                                    _json_with("entries"), phase="phase2", max_tokens=3000))
-        disagreed = self.cross_check({k: (v[0], v[2]) for k, v in raws.items()})
+        kinds = {c["text"]: c["kind"] for h in merged["hypotheses"] for c in h["claims"]}
+        disagreed = self.cross_check({k: (v[0], v[2]) for k, v in raws.items()}, kinds)
         web: dict[str, dict[str, Any]] = {}
         for mine, mats, raw in raws.values():
             _rows, assessed = research.evaluate_ledger(raw, mine, mats, {c["cite_id"]: c["fetched_at"] for c in mine})
             for a in assessed:
-                if a["claim"] in disagreed:
-                    a["limitations"] = sorted(set(a["limitations"]) | {"CROSS_MODEL_DISAGREE"})
+                a["limitations"] = sorted(set(a["limitations"]) | disagreed.get(a["claim"], set()))
             web.update({a["claim"]: a for a in assessed})
         self._phase("phase2", WITH_LIMITS, searches=int(self.cp.get("searches_done") or 0), pages=len(catalog),
-                    window=SEARCH_WINDOW, cross_model_downgrades=sum(disagreed.values()))
+                    window=SEARCH_WINDOW, cross_model_downgrades=sum(1 for e in self._downgraded if e != "SCOPE_MISMATCH"),
+                    scope_downgrades=self._downgraded.count("SCOPE_MISMATCH"))
         self._set(catalog=catalog)
         return web, catalog
 
-    def cross_check(self, raws: dict[str, Any]) -> dict[str, int]:
+    def cross_check(self, raws: dict[str, Any], kinds: dict[str, str]) -> dict[str, set[str]]:
         """Provider 2 judges each SUPPORTS / CHALLENGES quote on its own (claim and quote only).
         Where the two models disagree, the row becomes CONTEXT_ONLY: it is no longer evidence.
-        One model's reading of a quote is never enough to count a source."""
+        One model's reading of a quote is never enough to count a source. A quote about another
+        audience, intervention, metric or setting (SCOPE_MISMATCH) is dropped the same way: true
+        sentences about retail or about viewers had passed as support for community claims.
+        Returns claim -> limitation codes."""
         def checked(e: Any) -> bool:
             return isinstance(e, dict) and str(e.get("relation") or "").upper() in ("SUPPORTS", "CHALLENGES")
 
         rows = [e for _mine, raw in raws.values() for e in (raw or {}).get("entries") or [] if checked(e)]
+        self._downgraded: list[str] = []
         if not rows:
             return {}
-        listing = "\n".join(f"{i}. 主張：{e.get('claim')}\n   引文：{e.get('quote')}" for i, e in enumerate(rows, 1))
+        listing = "\n".join(f"{i}. {'名稱' if kinds.get(str(e.get('claim'))) == 'existence' else '效果'}主張："
+                            f"{e.get('claim')}\n   引文：{e.get('quote')}" for i, e in enumerate(rows, 1))
         got = self.call("phase2.crosscheck", self.p2, CROSSCHECK_PROMPT.format(pairs=listing, n=len(rows)),
                         lambda t: (lambda d: d if d is not None and isinstance(d.get("verdicts"), list)
                                    and len(d["verdicts"]) == len(rows) else None)(parse_json(t)),
                         # Reasoning models spend hidden tokens first; 1,500 left gpt-oss-120b with an empty answer.
                         phase="phase2", max_tokens=4000)
-        disagreed: dict[str, int] = {}
+        disagreed: dict[str, set[str]] = {}
         for e, v in zip(rows, got["verdicts"]):
-            if str(v).strip().upper() != str(e["relation"]).upper():
+            v = str(v).strip().upper()
+            if v != str(e["relation"]).upper():
                 # The stored ledger keeps the first model's reading next to the downgrade.
                 e["model_relation_p1"], e["relation"] = e["relation"], "CONTEXT_ONLY"
-                disagreed[str(e.get("claim"))] = disagreed.get(str(e.get("claim")), 0) + 1
+                code = "SCOPE_MISMATCH" if v == "SCOPE_MISMATCH" else "CROSS_MODEL_DISAGREE"
+                e["downgrade"] = code
+                self._downgraded.append(code)
+                disagreed.setdefault(str(e.get("claim")), set()).add(code)
         return disagreed
 
     def phase3(self, question: str, merged: dict[str, Any]) -> tuple[dict[str, dict[str, Any]], list[dict]]:
@@ -931,7 +954,7 @@ class _Run:
                             "ownership": "UNKNOWN", "provenance_origin": i.provenance_origin or None})
             materials.append(SourceMaterial(id=cid, ref=f"library:{i.source_id}", title=i.title,
                                             authority="PERSONAL", kind="workspace", text=i.excerpt))
-        claims = "\n".join(f"- {c['text']}" for h in merged["hypotheses"] for c in h["claims"])
+        claims = claim_listing([c for h in merged["hypotheses"] for c in h["claims"]])
         sources = "\n\n".join(f"[{c['cite_id']}] {c['title']}\n{m.text}" for c, m in zip(catalog, materials))
         raw = self.call("phase3.ledger", self.p1, LEDGER_PROMPT.format(claims=claims, sources=sources),
                         _json_with("entries"), phase="phase3", max_tokens=3000)

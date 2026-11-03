@@ -322,6 +322,23 @@ def test_second_model_disagreement_removes_the_evidence(tmp_path):
     assert "http" not in check[0]["prompt"]
 
 
+def test_scope_mismatch_removes_the_evidence(tmp_path):
+    # A true sentence about another audience or setting must not count as support.
+    router = FakeRouter(second_opinion="SCOPE_MISMATCH")
+    jobs, reports, _ = _setup(tmp_path, router)
+    _, job = _run(jobs, reports)
+    rep = _report(reports, job)
+    real = next(c for c in rep["claims"] if c["text"].startswith("Skool"))
+    assert real["verdict"] == dr.UNVERIFIED and real["cite_ids"] == []
+    assert "SCOPE_MISMATCH" in real["limitations"] and "CROSS_MODEL_DISAGREE" not in real["limitations"]
+    check = next(c for c in router.calls if c["step"] == "crosscheck")
+    assert "SCOPE_MISMATCH" in check["prompt"]
+    ledger = next(c for c in router.calls if c["step"] == "ledger")
+    assert "範圍要一致" in ledger["prompt"]
+    # Existence claims are labelled so the scope rule is not applied to them.
+    assert "名稱主張：Skool" in check["prompt"] and "名稱主張（" in ledger["prompt"]
+
+
 def test_agreeing_second_model_keeps_the_evidence(tmp_path):
     router = FakeRouter()
     jobs, reports, _ = _setup(tmp_path, router)
