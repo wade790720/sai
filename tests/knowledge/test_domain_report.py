@@ -418,6 +418,14 @@ def test_article_sections_are_checked(tmp_path):
     rep = _report(reports, job)
     assert rep["missing_sections"] == [] and rep["phases"]["phase5"] == dr.COMPLETE
     assert rep["markdown"].index("一句話答案") < rep["markdown"].index("查核用附錄")
+    # Phase states are for checking a run: only in the appendix, never above the article.
+    assert rep["markdown"].index("查核用附錄") < rep["markdown"].index("階段狀態")
+
+
+def test_candidate_refs_become_names():
+    names = {"p1.A.1": "動態定價", "p2.B.1": "需求預測"}
+    out = dr.name_refs("p1.A.1 和 [p2.B.1] 不同；p1.C.9 不在清單；[S1] 不動。", names)
+    assert out == "「動態定價」 和 「需求預測」 不同；p1.C.9 不在清單；[S1] 不動。"
 
 
 def test_mock_answers_are_labelled(tmp_path):
