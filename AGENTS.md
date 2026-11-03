@@ -41,6 +41,7 @@ Read this file and `docs/source/BRIEF.md` (generated summary: version, phase, pr
 5. **Closing a ticket**: paste four checks in the report: `python scripts/validate_docs.py`, pytest, `npx vitest run --dir src` and `npx vite build` (in `ui`). Add one LOG entry, the matching CURRENT_STATE line, and a report (did, did not, needs a decision). Developer pytest: `pytest -q -m quick`. Full suite (`pytest -q -n 4 --dist loadgroup`): CI (`.github/workflows/ci.yml`) runs it with validate_docs, vitest, lint and build on every PR; a PR merges only green. The verifier and the architect read that run. Say which run each number came from.
 6. Docs rules: `docs/handbook/04-developer/working-with-docs.md`. Use Taiwan punctuation in zh-TW prose, and no ADR or SPEC codes in 00/01 pages.
 7. A ticket that changes what a person sees or does ends its report with `## 測試指引`: steps for the matching `docs/handbook/05-tester/` page (click path, exact UI labels, expected result, what not to do). The architect edits that page; the executor does not. With no visible change, write `測試指引：無`.
+8. **One ticket, one session.** Start each ticket in its own session: a new one, or one started from the current session. When the ticket's PR merges, end that session; do not take the next ticket there. The next session reads this file and BRIEF for state. Subagents for parts of the same ticket are fine.
 
 ## Hard rules
 
