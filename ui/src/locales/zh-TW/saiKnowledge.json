@@ -124,5 +124,50 @@
     "confirm": "確認",
     "cancel": "取消",
     "failed": "沒有移成功，請再試一次。"
+  },
+  "report": {
+    "title": "研究報告",
+    "none": "這個領域還沒有研究報告。",
+    "start": "產生研究報告",
+    "again": "產生新版本",
+    "question": "想研究的問題（選填）",
+    "questionHint": "留空時，Sai 會先提議幾個問題並選一個。",
+    "showPreview": "看會送出什麼",
+    "back": "返回",
+    "q": "問題",
+    "qAuto": "由 Sai 提議",
+    "models": "使用的模型",
+    "search": "網路搜尋",
+    "searchLine": "最多 {{n}} 次（{{provider}}）",
+    "limits": "上限",
+    "limitsLine": "{{calls}} 次模型呼叫、{{minutes}} 分鐘",
+    "price": "每百萬 token 單價（US$，選填）。填了才會套用 US${{usd}} 的費用上限。",
+    "agree": "同意並開始",
+    "running": "研究中，大約 5 到 10 分鐘。你可以離開這頁，回來再看。",
+    "cancel": "停止",
+    "retry": "重試",
+    "failed": "沒有成功，請再試一次。",
+    "loading": "讀取中…",
+    "version": "版本",
+    "supports": "支持",
+    "challenges": "反駁",
+    "phase": {
+      "phase1": "兩個模型各自發想",
+      "phase2": "網路查證",
+      "phase3": "比對你的 Library",
+      "phase4": "判定每條主張",
+      "phase5": "寫成文章"
+    },
+    "state": {
+      "FAILED": "這次研究失敗",
+      "PARTIAL": "研究中斷，有一步沒有收到回覆",
+      "CANCELLED": "已停止"
+    },
+    "blocked": {
+      "SEARCH_UNAVAILABLE": "網路搜尋沒有打開。請先到設定打開「網路搜尋」。",
+      "BLOCKED_PROVIDER_REQUIREMENT": "需要兩個不同供應商的模型。請先到設定多開一個供應商。"
+    },
+    "older_one": "還有 {{count}} 個舊版本，打開報告後可以切換。",
+    "older_other": "還有 {{count}} 個舊版本，打開報告後可以切換。"
   }
 }

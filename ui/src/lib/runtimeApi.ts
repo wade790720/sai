@@ -555,6 +555,59 @@ export async function runtimeLibraryJobRetry(id: string, grantId?: string): Prom
   return body.job
 }
 
+/** DOMAIN-REPORT-P0-001: what one Domain report would use and send. Sends nothing. */
+export interface DomainReportPreview {
+  purpose: 'domain_report'
+  domain_id: string
+  domain: string
+  question: string
+  question_auto: boolean
+  providers: { provider: string; models: string[]; egress_host: string }[]
+  scope: string
+  search: { provider: string | null; egress_host: string | null; max_searches: number; window: string; available: boolean }
+  budget: { max_calls: number; max_tokens: number; max_cost_usd: number; deadline_minutes: number }
+  sends: string
+  /** Non-empty: the report cannot start (for example SEARCH_UNAVAILABLE). */
+  blocked: string[]
+}
+
+export interface DomainReportSource { cite_id: string; title: string; url: string; publisher?: string; published_at?: string | null }
+export interface DomainReportClaim {
+  claim_id: string
+  text: string
+  verdict_zh: string
+  cite_ids: string[]
+  supporting: { cite_id: string; quote: string }[]
+  challenging: { cite_id: string; quote: string }[]
+}
+export interface DomainReportSummary { id: string; domain_id: string; version: number; job_id: string; question: string; created_at: string; mock: boolean }
+export interface DomainReport extends DomainReportSummary { markdown: string; claims: DomainReportClaim[]; sources: DomainReportSource[] }
+
+export async function runtimeDomainReportPreview(domainId: string, question: string): Promise<DomainReportPreview> {
+  const body = await fetchJson<{ preview: DomainReportPreview }>('/v1/domain-reports/preview', {
+    method: 'POST', body: JSON.stringify({ domain_id: domainId, question }),
+  })
+  return body.preview
+}
+
+/** The grant repeats what the Owner saw; a 409 means the preview changed. Cost cap only with a stated price. */
+export async function runtimeDomainReportStart(p: DomainReportPreview, pricePerMtok?: number): Promise<LibraryJob> {
+  const consent = { purpose: p.purpose, domain_id: p.domain_id, question: p.question, scope: p.scope, providers: p.providers, search: p.search }
+  const cost = pricePerMtok ? { max_cost_usd: p.budget.max_cost_usd, price_per_mtok_usd: pricePerMtok } : {}
+  const grant = await fetchJson<{ grant: { id: string } }>('/v1/library/grants', { method: 'POST', body: JSON.stringify({ consent, ...cost }) })
+  return runtimeLibraryJobStart(grant.grant.id)
+}
+
+export async function runtimeDomainReports(domainId: string): Promise<DomainReportSummary[]> {
+  const body = await fetchJson<{ reports: DomainReportSummary[] }>(`/v1/domain-reports?domain_id=${encodeURIComponent(domainId)}`)
+  return body.reports
+}
+
+export async function runtimeDomainReport(id: string): Promise<DomainReport> {
+  const body = await fetchJson<{ report: DomainReport }>(`/v1/domain-reports/${encodeURIComponent(id)}`)
+  return body.report
+}
+
 export async function runtimeLibraryProposals(): Promise<LibraryProposal[]> {
   const body = await fetchJson<{ proposals: LibraryProposal[] }>('/v1/library/proposals')
   return body.proposals

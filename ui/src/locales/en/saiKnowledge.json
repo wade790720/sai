@@ -124,5 +124,50 @@
     "confirm": "Confirm",
     "cancel": "Cancel",
     "failed": "The move did not save. Try again."
+  },
+  "report": {
+    "title": "Research report",
+    "none": "This Domain has no research report yet.",
+    "start": "Create research report",
+    "again": "Create a new version",
+    "question": "Question to research (optional)",
+    "questionHint": "Leave empty and Sai proposes a few questions and picks one.",
+    "showPreview": "See what will be sent",
+    "back": "Back",
+    "q": "Question",
+    "qAuto": "Sai proposes one",
+    "models": "Models",
+    "search": "Web search",
+    "searchLine": "Up to {{n}} searches ({{provider}})",
+    "limits": "Limits",
+    "limitsLine": "{{calls}} model calls, {{minutes}} minutes",
+    "price": "Price per million tokens (US$, optional). The US${{usd}} cost cap applies only when you fill it in.",
+    "agree": "Agree and start",
+    "running": "Researching, about 5 to 10 minutes. You can leave this page and come back.",
+    "cancel": "Stop",
+    "retry": "Retry",
+    "failed": "That did not work. Try again.",
+    "loading": "Loading…",
+    "version": "Version",
+    "supports": "Supports",
+    "challenges": "Challenges",
+    "phase": {
+      "phase1": "Two models think on their own",
+      "phase2": "Web check",
+      "phase3": "Compare with your Library",
+      "phase4": "Judge each claim",
+      "phase5": "Write the article"
+    },
+    "state": {
+      "FAILED": "This research failed",
+      "PARTIAL": "Research stopped: one step got no answer",
+      "CANCELLED": "Stopped"
+    },
+    "blocked": {
+      "SEARCH_UNAVAILABLE": "Web search is off. Turn on “Web search” in Settings first.",
+      "BLOCKED_PROVIDER_REQUIREMENT": "Needs models from two different providers. Turn on another provider in Settings first."
+    },
+    "older_one": "{{count}} older version. Switch in the open report.",
+    "older_other": "{{count}} older versions. Switch in the open report."
   }
 }

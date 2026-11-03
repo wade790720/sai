@@ -2,6 +2,7 @@ import { useEffect, useState, type ReactNode } from 'react'
 import type { TFunction } from 'i18next'
 import { runtimeKnowledgeMerge, runtimeReflexSettings, runtimeReviseCandidate, runtimeSetDomainDisplayName, runtimeSuggestDomainNames, type Excerpt } from '../../../lib/runtimeApi'
 import { Select } from '../../../components/Listbox'
+import { DomainReportPanel } from './DomainReport'
 import { moveTargets, TYPE_ORDER, type Counts, type KnowledgeIndex } from './model'
 import { COLORS, conceptsShown, domainsShown, MORE_DOMAINS, relatedConcepts, trunc, TYPE_COLOR } from './scenes'
 
@@ -70,6 +71,7 @@ export function KnowledgeInspector({ id, ix, here, t, onClose, onReveal, onOpen,
       maxLength = DOMAIN_NAME_MAX
       if (d.formal) body.push(<p key="formal" className="i-hint">{t('insp.formalName', { name: d.formal })}</p>)
       body.push(<DomainNames key={`names:${id}`} id={id} t={t} onChanged={onChanged} />)
+      body.push(<DomainReportPanel key={`report:${id}`} domainId={id} t={t} />)
     }
     if (d.unplaced) for (const c of ix.looseClaims) related.push({ id: c.id, label: c.statement, note: t('insp.loose'), color: COLORS.claim })
     if (here !== `domain:${id}`) actions.push(<button type="button" key="open" className="primary" onClick={() => onOpen(id)}>{t('actions.open')}</button>)

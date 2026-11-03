@@ -534,3 +534,11 @@ def test_passages_reach_evidence_deep_in_a_page_within_budget():
 def test_short_page_is_sent_whole():
     text = "First paragraph with enough words to count here.\nSecond paragraph also long enough to keep."
     assert dr.passages(text, set()) == text
+
+
+def test_public_job_row_shows_phase_states(tmp_path):
+    # The Domain page reads progress from the job row; the checkpoint stays private.
+    jobs, reports, _ = _setup(tmp_path, FakeRouter())
+    _, job = _run(jobs, reports)
+    assert job["phases"]["phase1"]["status"] == dr.COMPLETE
+    assert set(job["phases"]) >= {"phase1", "phase2", "phase3", "phase4", "phase5"}
