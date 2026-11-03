@@ -247,8 +247,8 @@
 .sn-dr-reader .dr-cite[aria-expanded='true'] { background: var(--sai-signal); color: var(--sai-night-1); }
 .sn-dr-reader .dr-detail { position: sticky; top: 36px; z-index: 1; margin: var(--sai-space-8) 0; padding: var(--sai-space-10) var(--sai-space-12); background: var(--sai-night-1); border: 1px solid rgb(var(--sai-white-rgb) / 0.16); border-radius: var(--sai-radius-8); font-size: var(--sai-fs-12); }
 .sn-dr-reader .dr-meta { color: var(--sai-text-3); margin: 2px 0 var(--sai-space-6); }
-.sn-dr-reader blockquote { margin: var(--sai-space-6) 0 0; padding-left: var(--sai-space-8); border-left: 2px solid var(--sai-text-3); }
-.sn-dr-reader blockquote.supports { border-color: var(--sai-signal); }
-.sn-dr-reader blockquote.challenges { border-color: var(--sai-amber); }
+.sn-dr-reader blockquote { margin: var(--sai-space-6) 0 0; padding: var(--sai-space-6) var(--sai-space-8); background: rgb(var(--sai-white-rgb) / 0.04); border-radius: var(--sai-radius-8); }
 .sn-dr-reader blockquote span { display: block; color: var(--sai-text-3); }
+.sn-dr-reader blockquote.supports span { color: var(--sai-signal); }
+.sn-dr-reader blockquote.challenges span { color: var(--sai-amber); }
 @media (max-width: 600px) { .sn-dr-reader { padding: 0; } .sn-dr-reader .dr-sheet { border-radius: 0; padding: var(--sai-space-12) var(--sai-space-16); } }
