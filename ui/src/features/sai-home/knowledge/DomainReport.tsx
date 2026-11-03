@@ -214,6 +214,8 @@ function Reader({ id, versions, t, onPick, onClose }: {
       }
       return <a href={href} target="_blank" rel="noopener noreferrer">{children}</a>
     },
+    // The wrapper scrolls sideways so the table itself can keep table layout.
+    table: ({ children }) => <div className="dr-table"><table>{children}</table></div>,
   }
   const detail = report && open ? citeDetail(report, open) : null
 
