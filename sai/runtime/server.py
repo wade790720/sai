@@ -1159,6 +1159,40 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
         except ReorgError as exc:
             self._json(exc.status, {"ok": False, "error": exc.code})
 
+    def _domain_report_route(self, core: Any, method: str, path: str, data: dict[str, Any]) -> None:
+        """DOMAIN-REPORT-P0-001. Preview and reading only; a report starts through
+        POST /v1/library/grants (purpose domain_report) and POST /v1/library/jobs."""
+        from sai.knowledge.library_reorg import ReorgError
+
+        reports = getattr(core, "domain_reports", None)
+        if reports is None:
+            self._json(404, {"ok": False, "error": "not_found"})
+            return
+        parts = path[len("/v1/domain-reports"):].strip("/").split("/")
+        qs = parse_qs(urlparse(self.path).query)
+        try:
+            if method == "POST" and parts == ["preview"]:
+                self._json(200, {"ok": True, "preview": reports.preview(str(data.get("domain_id") or ""),
+                                                                        str(data.get("question") or ""))})
+            elif method == "GET" and parts == [""]:
+                domain_id = (qs.get("domain_id") or [""])[0] or None
+                listed = [{k: v for k, v in r.items() if k not in ("markdown", "claims", "sources", "hypotheses",
+                                                                   "library")} for r in reports.reports(domain_id)]
+                self._json(200, {"ok": True, "reports": listed})
+            elif method == "GET" and len(parts) == 3 and parts[0] == "jobs" and parts[2] == "artifacts":
+                if core.library_jobs.get(parts[1]) is None:
+                    raise ReorgError("not_found", 404)
+                self._json(200, {"ok": True, "artifacts": reports.artifacts(parts[1])})
+            elif method == "GET" and len(parts) == 1:
+                report = reports.report(parts[0])
+                if report is None:
+                    raise ReorgError("not_found", 404)
+                self._json(200, {"ok": True, "report": report})
+            else:
+                self._json(404, {"ok": False, "error": "not_found"})
+        except ReorgError as exc:
+            self._json(exc.status, {"ok": False, "error": exc.code})
+
     def _collection_route(self, core: Any, method: str, path: str, data: dict[str, Any]) -> None:
         """INTAKE-COLLECTION-001. Upload and inventory never activate.
         release (INTAKE-ONEFLOW-001) activates Knowledge through the same
@@ -1611,6 +1645,10 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
 
         if path == "/v1/library" or path.startswith("/v1/library/"):
             self._library_route(core, "GET", path)
+            return
+
+        if path == "/v1/domain-reports" or path.startswith("/v1/domain-reports/"):
+            self._domain_report_route(core, "GET", path, {})
             return
 
         if path.startswith("/v1/attachments/") and path.endswith("/preview"):
@@ -2245,6 +2283,10 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
 
         if path.startswith("/v1/library/"):
             self._library_route(core, "POST", path, data)
+            return
+
+        if path.startswith("/v1/domain-reports/"):
+            self._domain_report_route(core, "POST", path, data)
             return
 
         if path == "/v1/sources/read":

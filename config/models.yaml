@@ -16,6 +16,8 @@
 # library walks use at least this many seconds so a free-tier model that passes a
 # ping is less likely to die at 60s mid-extract.
 library_call_timeout_seconds: 120
+# DOMAIN-REPORT-P0-001: each step of a Domain report gets at least this many seconds.
+domain_report_call_timeout_seconds: 300
 
 providers:
   mock:

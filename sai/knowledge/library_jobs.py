@@ -48,6 +48,9 @@ NOT_SENT, SENT, ANSWERED, AMBIGUOUS = "not_sent", "sent", "answered", "ambiguous
 #: ADR-087: every model of the chain refused before answering. Nothing was served; a retry resends.
 EXHAUSTED = "exhausted"
 
+#: DOMAIN-REPORT-P0-001 (ADR-096): a report job runs under its own grant purpose.
+DOMAIN_REPORT = "domain_report"
+
 MAX_TTL_HOURS = 24
 MAX_CALLS = 3
 DEFAULT_MAX_TOKENS = 30_000
@@ -99,6 +102,8 @@ class LibraryJobs:
         self._lock = threading.RLock()
         self._thread: Optional[threading.Thread] = None
         self._wake = threading.Event()
+        #: DOMAIN-REPORT-P0-001: set by SaiCore (sai.knowledge.domain_report.DomainReports).
+        self.domain_reports: Any = None
 
     # -- rows ----------------------------------------------------------------------
 
@@ -140,6 +145,9 @@ class LibraryJobs:
         LIB-ACTIVATE-GROWTH-GRANT-001: a consent for purpose library_activate_growth takes
         its own path (_grant_activate_growth): its scope is staging run ids + content hashes.
         """
+        if isinstance(consent, dict) and consent.get("purpose") == DOMAIN_REPORT:
+            return self._grant_domain_report(consent, max_cost_usd=max_cost_usd,
+                                             price_per_mtok_usd=price_per_mtok_usd, ttl_hours=ttl_hours)
         if isinstance(consent, dict) and consent.get("purpose") == activate_growth.PURPOSE:
             return self._grant_activate_growth(consent, max_calls=max_calls, max_tokens=max_tokens,
                                                ttl_hours=ttl_hours, max_cost_usd=max_cost_usd,
@@ -266,6 +274,28 @@ class LibraryJobs:
         with self._lock:
             return self._append(self.grants_file, row)
 
+    def _grant_domain_report(self, consent: dict[str, Any], *, max_cost_usd: Optional[float],
+                             price_per_mtok_usd: Optional[float], ttl_hours: float) -> dict[str, Any]:
+        """DOMAIN-REPORT-P0-001: one report for one Domain and question, two providers, governed search."""
+        if self.domain_reports is None:
+            raise ReorgError("not_available", 404)
+        self._check_budgets(ttl_hours, max_cost_usd, price_per_mtok_usd)
+        fields = self.domain_reports.grant_fields(consent, max_cost_usd=max_cost_usd,
+                                                  price_per_mtok_usd=price_per_mtok_usd)
+        hours = min(max(float(ttl_hours or MAX_TTL_HOURS), 0.01), MAX_TTL_HOURS)
+        row = {
+            "id": f"grant_{uuid4().hex[:12]}", "purpose": DOMAIN_REPORT, "workspace_id": self.library.workspace_id,
+            **fields,
+            "expires_at": _iso(_now() + timedelta(hours=hours)), "revoked_at": None,
+            "used_calls": 0, "used_tokens_est": 0,
+            "authorization": {"actor": "owner", "via": "POST /v1/library/grants", "at": _iso(),
+                              "preview": {"domain_id": fields["domain_id"], "question": fields["question"],
+                                          "providers": [p["provider"] for p in fields["providers"]]}},
+            "at": _iso(),
+        }
+        with self._lock:
+            return self._append(self.grants_file, row)
+
     def activate_growth_grant(self, grant_id: Optional[str], run_id: str, *,
                               charge: bool = False) -> tuple[Optional[dict[str, Any]], Optional[str]]:
         """(grant, None) when this grant may pay for growth from this staged run, else (None, reason).
@@ -360,6 +390,8 @@ class LibraryJobs:
         grant = self.get_grant(grant_id)
         if grant is None:
             raise ReorgError("not_found", 404)
+        if grant.get("purpose") == DOMAIN_REPORT:
+            return self._create_domain_report(grant)
         if grant.get("purpose", PURPOSE) != PURPOSE:
             raise ReorgError("grant_wrong_purpose", 409)  # an activate-growth grant never starts a reorganize job
         problem = self.grant_problem(grant)
@@ -384,6 +416,29 @@ class LibraryJobs:
             "at": _iso(),
         }
         with self._lock:
+            return self._append(self.jobs_file, job)
+
+    def _create_domain_report(self, grant: dict[str, Any]) -> dict[str, Any]:
+        problem = self.grant_problem(grant)
+        if problem:
+            raise ReorgError(problem, 409)
+        with self._lock:
+            for job in self.list(limit=10_000):
+                # One report at a time per Domain, and one job per grant: a second click
+                # returns the existing job instead of paying for a second run.
+                if job.get("grant_id") == grant["id"] or (
+                        job.get("kind") == DOMAIN_REPORT and job["state"] not in TERMINAL
+                        and job["inputs"].get("domain_id") == grant["domain_id"]):
+                    return job
+            job = {
+                "id": f"ljob_{uuid4().hex[:12]}", "workspace_id": self.library.workspace_id, "kind": DOMAIN_REPORT,
+                "grant_id": grant["id"],
+                "inputs": {"domain_id": grant["domain_id"], "question": grant["question"], "scope": grant["scope"]},
+                "pipeline_version": "domain_report-1", "state": PENDING, "reason": None, "phases": {},
+                "provider_call": {"status": NOT_SENT, "provider": grant["provider"], "model": None},
+                "checkpoint": {}, "cancel_requested_at": None, "result": None,
+                "created_at": _iso(), "at": _iso(),
+            }
             return self._append(self.jobs_file, job)
 
     def get(self, job_id: str) -> Optional[dict[str, Any]]:
@@ -430,6 +485,8 @@ class LibraryJobs:
             # no retry can work. The Owner starts a new job under fresh consent (ADR-083).
             if job.get("reason") == "sources_changed":
                 raise ReorgError("sources_changed_new_job", 409)
+            if job.get("kind") == DOMAIN_REPORT:
+                return self._retry_domain_report(job, grant_id)
             if grant_id is not None:
                 grant = self.get_grant(grant_id)
                 if grant is None:
@@ -449,12 +506,36 @@ class LibraryJobs:
             return self._save(job, state=PENDING, reason=None, phases=phases, provider_call=call,
                               cancel_requested_at=None)
 
+    def _retry_domain_report(self, job: dict[str, Any], grant_id: Optional[str]) -> dict[str, Any]:
+        """The Owner's retry continues from the last answered step. A step that was sent with no
+        recorded answer, failed or was refused is sent again and pays again from the grant."""
+        if grant_id is not None:
+            grant = self.get_grant(grant_id)
+            if grant is None:
+                raise ReorgError("not_found", 404)
+            if grant.get("purpose") != DOMAIN_REPORT or grant.get("scope") != job["inputs"]["scope"]:
+                raise ReorgError("consent_mismatch", 409)
+            job = {**job, "grant_id": grant_id}
+        cp = dict(job.get("checkpoint") or {})
+        cp["steps"] = {k: v for k, v in (cp.get("steps") or {}).items() if v.get("status") == "answered"}
+        return self._save(job, state=PENDING, reason=None, checkpoint=cp, cancel_requested_at=None)
+
     def recover(self) -> list[str]:
         """After a restart: a RUNNING job resumes, unless its request was sent and has no answer."""
         changed = []
         with self._lock:
             for job in self.list(limit=10_000):
                 if job["state"] != RUNNING:
+                    continue
+                if job.get("kind") == DOMAIN_REPORT:
+                    sent = [k for k, v in ((job.get("checkpoint") or {}).get("steps") or {}).items()
+                            if v.get("status") == "sent"]
+                    if sent:
+                        self._save(job, state=PARTIAL, reason=f"request_sent_no_answer: step {sent[0]} "
+                                                              "may have been charged; not resent")
+                    else:
+                        self._save(job, state=PENDING, reason="resumed_after_restart")
+                    changed.append(job["id"])
                     continue
                 if job["provider_call"]["status"] == SENT:
                     call = {**job["provider_call"], "status": AMBIGUOUS}
@@ -492,6 +573,10 @@ class LibraryJobs:
         if job.get("cancel_requested_at"):
             return self._save(job, state=CANCELLED, reason="cancelled")
         job = self._save(job, state=RUNNING, reason=None)
+        if job.get("kind") == DOMAIN_REPORT:
+            if self.domain_reports is None:
+                return self._save(job, state=FAILED, reason="not_available")
+            return self.domain_reports.run(job)
 
         # 1. catalogue: the sources must still be the versions the grant covers.
         rows = self.reorg.catalogue()

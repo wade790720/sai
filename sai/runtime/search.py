@@ -321,8 +321,10 @@ class BraveSearchAdapter:
     def configured(self) -> bool:
         return self._key() is not None
 
-    def search(self, query: str) -> SearchResponse:
+    def search(self, query: str, time_range: Optional[str] = None) -> SearchResponse:
         import httpx
+
+        # ponytail: Brave has no time filter wired here; a domain report on Brave searches without a window.
 
         key = self._key()
         if key is None:
@@ -371,12 +373,15 @@ class TavilySearchAdapter:
     def configured(self) -> bool:
         return self._key() is not None
 
-    def body(self, query: str) -> dict[str, Any]:
-        return {"query": query, "search_depth": self.search_depth, "max_results": self.max_results,
+    def body(self, query: str, time_range: Optional[str] = None) -> dict[str, Any]:
+        body = {"query": query, "search_depth": self.search_depth, "max_results": self.max_results,
                 "include_answer": False, "include_raw_content": False, "include_images": False,
                 "include_favicon": False, "auto_parameters": False, "include_usage": True}
+        if time_range in ("day", "week", "month", "year"):  # a filter, not a cost change
+            body["time_range"] = time_range
+        return body
 
-    def search(self, query: str) -> SearchResponse:
+    def search(self, query: str, time_range: Optional[str] = None) -> SearchResponse:
         import httpx
 
         key = self._key()
@@ -385,7 +390,7 @@ class TavilySearchAdapter:
         headers = {"Authorization": f"Bearer {key}", "Content-Type": "application/json"}
         try:
             with httpx.Client(timeout=self.timeout, transport=self.transport, follow_redirects=False) as client:
-                r = client.post(self.URL, json=self.body(query), headers=headers)
+                r = client.post(self.URL, json=self.body(query, time_range), headers=headers)
         except httpx.HTTPError as exc:
             return SearchResponse("ERROR", billed=None, error_code=type(exc).__name__)
         if r.status_code != 200:
@@ -419,8 +424,9 @@ class MockSearchAdapter:
     def configured(self) -> bool:
         return True
 
-    def search(self, query: str) -> SearchResponse:
+    def search(self, query: str, time_range: Optional[str] = None) -> SearchResponse:
         self.queries.append(query)
+        self.time_ranges = [*getattr(self, "time_ranges", []), time_range]
         if self.on_search:
             self.on_search(query)
         if self.fail:
