@@ -183,6 +183,8 @@ export function KnowledgeView({ coreState, morphFrom, onHome, onCrumbs, onAskSou
       const el = document.activeElement
       // A focused dropdown (components/Listbox Select) keeps Escape for itself, as the native <select> did.
       if (e.key !== 'Escape' || inspecting || el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement || el?.getAttribute('role') === 'combobox') return
+      // An open dialog (the report reader) owns Escape.
+      if (document.querySelector('[aria-modal="true"]')) return
       if (pane === 'library') {
         if (libraryDrawer.current) setLibraryEscape((n) => n + 1)
         else setPane('map')

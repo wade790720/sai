@@ -623,7 +623,10 @@ class _Run:
     def _phase(self, name: str, state: str, **extra: Any) -> None:
         phases = dict(self.cp.get("phases") or {})
         phases[name] = {**phases.get(name, {}), "state": state, "at": _iso(), **extra}
-        self._set(phases=phases)
+        # The public job row carries the states too (the checkpoint stays private), so the
+        # Domain page can show progress.
+        self.job = self.jobs._save(self.job, checkpoint={**self.cp, "phases": phases},
+                                   phases={k: {"status": v["state"]} for k, v in phases.items()})
 
     def _check(self) -> None:
         from sai.knowledge.library_jobs import CANCELLED, PARTIAL, WAITING_APPROVAL
