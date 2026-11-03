@@ -500,3 +500,20 @@ def test_other_workspace_cannot_read_reports(tmp_path):
 ])
 def test_verdict_is_deterministic(status, groups, expected):
     assert dr.verdict({"status": status, "challenging_groups": groups}) == expected
+
+
+# -- checker input -------------------------------------------------------------------------------
+
+
+def test_passages_reach_evidence_deep_in_a_page_within_budget():
+    filler = "\n".join(f"Navigation item {i} about cookies, newsletters and site menus." for i in range(400))
+    evidence = "Skool community churn averaged 8 percent monthly across paid groups we studied."
+    text = filler + "\n" + evidence + "\n" + filler
+    got = dr.passages(text, dr.terms("Skool paid community monthly churn"))
+    assert evidence in got  # sits far past the old 6,000-character head
+    assert len(got) <= dr.PAGE_CHARS + 50
+
+
+def test_short_page_is_sent_whole():
+    text = "First paragraph with enough words to count here.\nSecond paragraph also long enough to keep."
+    assert dr.passages(text, set()) == text

@@ -52,7 +52,8 @@ MAX_TOKENS = 900_000  # upper-bound estimate (characters in + answer allowance),
 MAX_HYPOTHESES = 6
 LEADS_PER_QUERY = 3
 MAX_PAGES = 45
-PAGE_CHARS = 6000  # ponytail: first 6,000 characters of a page; pick passages per claim if evidence sits deeper
+PAGE_STORE_CHARS = 40_000  # kept per page, so passages can come from deep in the page
+PAGE_CHARS = 1800  # sent to the checker per page and hypothesis: the best-matching passages only
 LIBRARY_CHARS = 8000
 TARGET_SOURCES = 3
 
@@ -328,6 +329,32 @@ def clean_merge(data: Optional[dict[str, Any]], refs: set[str]) -> Optional[dict
 
 
 # -- phase 4 -------------------------------------------------------------------------------------
+
+
+_TERM = re.compile(r"[a-z0-9][a-z0-9'\-]{3,}|[一-鿿]{2}")
+
+
+def terms(*texts: str) -> set[str]:
+    return set(_TERM.findall(" ".join(texts).lower()))
+
+
+def passages(text: str, wanted: set[str], budget: int = PAGE_CHARS) -> str:
+    """The chunks of a page that share the most terms with the claims and queries, in page order.
+    Sending these instead of the page head cut checker input by about two thirds and reaches
+    evidence that sits deep in a page. ponytail: word overlap, not embeddings."""
+    chunks = []
+    for para in re.split(r"\n+", text):
+        para = para.strip()
+        chunks += [para[i:i + 600] for i in range(0, len(para), 600)] if len(para) >= 40 else []
+    if sum(len(c) for c in chunks) <= budget:
+        return "\n".join(chunks) or text[:budget]
+    ranked = sorted(range(len(chunks)), key=lambda i: (-len(wanted & terms(chunks[i])), i))
+    keep, used = [], 0
+    for i in ranked:
+        if used + len(chunks[i]) <= budget:
+            keep.append(i)
+            used += len(chunks[i])
+    return "\n".join(chunks[i] for i in sorted(keep))
 
 
 def verdict(claim: Optional[dict[str, Any]]) -> str:
@@ -795,7 +822,7 @@ class _Run:
                                           "published_at": src.published_at, "fetched_at": src.fetched_at,
                                           "content_hash": src.content_hash, "hypotheses": [], "query_kind": kind}
                         self.r.save_artifact(self.job, f"page.{src.content_hash}", phase="phase2",
-                                             url=src.final_url or src.url, text=src.text[:PAGE_CHARS])
+                                             url=src.final_url or src.url, text=src.text[:PAGE_STORE_CHARS])
                     for u in urls:
                         if u in pages and h["id"] not in pages[u]["hypotheses"]:
                             pages[u]["hypotheses"].append(h["id"])
@@ -831,17 +858,22 @@ class _Run:
             mine = [c for c in catalog if h["id"] in c["hypotheses"]]
             if not mine:
                 continue
+            wanted = terms(h["statement"], *(c["text"] for c in h["claims"]),
+                           *(q for qs in h["queries"].values() for q in qs or []))
+            # The quote check runs against exactly the passages the checker saw.
+            mats = [SourceMaterial(id=m.id, ref=m.ref, title=m.title, authority=m.authority, kind=m.kind,
+                                   text=passages(m.text, wanted)) for m in materials if m.id in texts and
+                    m.id in {c["cite_id"] for c in mine}]
             sources = "\n\n".join(f"[{c['cite_id']}] {c['title']}（{c['publisher']}，{c.get('published_at') or '日期不明'}）"
-                                  f"\n{texts[c['cite_id']]}" for c in mine)
+                                  f"\n{m.text}" for c, m in zip(mine, mats))
             claims = "\n".join(f"- {c['text']}" for c in h["claims"])
-            raws[h["id"]] = (mine, self.call(f"phase2.ledger.{h['id']}", self.p1,
-                                             LEDGER_PROMPT.format(claims=claims, sources=sources),
-                                             _json_with("entries"), phase="phase2", max_tokens=3000))
-        disagreed = self.cross_check(raws)
+            raws[h["id"]] = (mine, mats, self.call(f"phase2.ledger.{h['id']}", self.p1,
+                                                   LEDGER_PROMPT.format(claims=claims, sources=sources),
+                                                   _json_with("entries"), phase="phase2", max_tokens=3000))
+        disagreed = self.cross_check({k: (v[0], v[2]) for k, v in raws.items()})
         web: dict[str, dict[str, Any]] = {}
-        for mine, raw in raws.values():
-            _rows, assessed = research.evaluate_ledger(raw, mine, [m for m in materials if m.id in {c["cite_id"] for c in mine}],
-                                                       {c["cite_id"]: c["fetched_at"] for c in mine})
+        for mine, mats, raw in raws.values():
+            _rows, assessed = research.evaluate_ledger(raw, mine, mats, {c["cite_id"]: c["fetched_at"] for c in mine})
             for a in assessed:
                 if a["claim"] in disagreed:
                     a["limitations"] = sorted(set(a["limitations"]) | {"CROSS_MODEL_DISAGREE"})
