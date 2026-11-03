@@ -455,6 +455,12 @@ def link_citations(markdown: str, urls: dict[str, str], allowed: set[str]) -> tu
     return re.sub(r"\[([SL]\d+)\](?!\()", sub, markdown), removed
 
 
+def name_refs(markdown: str, names: dict[str, str]) -> str:
+    """p1.A.1 -> 「name」. Candidate refs are internal ids that a reader cannot look up."""
+    return re.sub(r"\[?\b(p[12]\.[ABC]\.\d+)\b\]?",
+                  lambda m: f"「{names[m.group(1)]}」" if m.group(1) in names else m.group(0), markdown)
+
+
 # -- context, stores and preview -----------------------------------------------------------------
 
 
@@ -971,6 +977,7 @@ class _Run:
     def phase5(self, question: str, merged: dict[str, Any], claims: list[dict[str, Any]],
                catalog: list[dict[str, Any]], lib_catalog: list[dict[str, Any]]) -> dict[str, Any]:
         phases = self.cp.get("phases") or {}
+        digest = self._candidate_digest()
         material = {
             "phase_states": {k: v.get("state") for k, v in phases.items()},
             "hypotheses": [{k: h[k] for k in ("id", "statement", "kind", "agreement", "notes", "parents")}
@@ -981,13 +988,14 @@ class _Run:
                                           "limitations")} for c in claims],
             "sources": [{k: s.get(k) for k in ("cite_id", "title", "publisher", "published_at")} for s in catalog],
             "library": [{k: s.get(k) for k in ("cite_id", "title")} for s in lib_catalog],
-            "phase1_candidates": self._candidate_digest(),
+            "phase1_candidates": digest,
         }
         prompt = REPORT_PROMPT.format(domain=self.domain, question=question, date=_today(),
                                       material=json.dumps(material, ensure_ascii=False))
         # 8,000: under the smallest common output cap (qwen-max 8,192); 9,000 was INVALID_REQUEST.
         body = self.call("phase5", self.p1, prompt, lambda t: t.strip() if len(t.strip()) > 400 else None,
                          phase="phase5", max_tokens=8000)
+        body = name_refs(body, {c["ref"]: c["name"] for c in digest})
         allowed = {c for cl in claims for c in cl["cite_ids"] + cl["library_cite_ids"]}
         body, removed = link_citations(body, {s["cite_id"]: s["url"] for s in catalog}, allowed)
         missing = [h for h in ("一句話答案", "你可能沒想過", "還不知道") if h not in body]
@@ -1042,7 +1050,6 @@ class _Run:
         lines = [f"- 研究日期：{_today()}　版本：v{version}　run：`{self.job['id']}`",
                  f"- 問題來源：{'你提出' if q.get('origin') == 'USER' else 'Sai 提議'}"
                  + (f"（理由：{q['reason']}）" if q.get("reason") else ""),
-                 "- 階段狀態：" + "　".join(f"{k} {v.get('state')}" for k, v in (self.cp.get("phases") or {}).items()),
                  "- 主張狀態只描述來源文字怎麼說，不是 Sai 判定的真假；報告裡沒有信心機率。"]
         if mock:
             lines.insert(0, "- **MOCK：這份報告由測試用模型產生，不是研究結果。**")
@@ -1076,7 +1083,9 @@ class _Run:
         rk = self.grant.get("ranking") or {}
         lines = ["## 研究設定（系統產生）", "",
                  f"- prompt 版本：{PROMPT_VERSION}；網路來源範圍：近 12 個月（查核名稱是否存在時不限年份）",
-                 f"- 模型挑選：{rk.get('method')}（{str(rk.get('at') or '')[:10]}）"]
+                 f"- 模型挑選：{rk.get('method')}（{str(rk.get('at') or '')[:10]}）",
+                 # Phase states are for checking a run, so they sit here and not in the header.
+                 "- 階段狀態：" + "　".join(f"{k} {v.get('state')}" for k, v in (self.cp.get("phases") or {}).items())]
         used: dict[str, list[str]] = {}
         for step, s in sorted((self.cp.get("steps") or {}).items()):
             used.setdefault(f"{s.get('provider')} / {s.get('model')}", []).append(step)
