@@ -1,3 +1,9 @@
 # Vitest writes snapshots with LF and rewrites any file that differs, so a CRLF checkout
 # (core.autocrlf=true on Windows) is rewritten on every run. Keep snapshots LF everywhere.
 *.snap text eol=lf
+
+# Append-only logs: almost every branch adds rows, so every branch conflicted here.
+# union keeps the rows of both sides. Update a branch with `git rebase main` (rows on
+# main stay first); `git merge main` would put the branch's rows above them.
+docs/source/LOG.jsonl merge=union
+data/dev/executions.jsonl merge=union
