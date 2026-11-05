@@ -35,7 +35,7 @@
       "gamified-growth"
     ]
   },
-  "last_updated": "2026-11-03",
+  "last_updated": "2026-11-05",
   "spec_version": "0.27",
   "phase": {
     "$file": "state/phase.json"
