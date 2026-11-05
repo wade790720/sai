@@ -1,0 +1,293 @@
+"""Codex subscription provider: answers through the official `codex exec` CLI.
+
+The Owner signs in to Codex with their own ChatGPT account (`codex login`).
+Sai never reads, copies or forwards that login: it only starts the CLI, which
+uses it. This is a Codex *agent* run, not an OpenAI API call, so:
+
+- every call runs with the least the CLI allows: read-only sandbox, no shell,
+  no web search, no plugins/apps, ephemeral session, an empty scratch folder
+  as its workspace, and Sai's own API keys removed from its environment;
+- a Codex signed in with an API key is refused, so a "subscription" call never
+  bills the API in secret;
+- usage is what the CLI reports per turn (Codex adds its own agent prompt, so
+  input tokens are high even for short questions). The plan's remaining
+  allowance is not exposed; it is shown in ChatGPT settings → Usage.
+
+OpenAI permits ChatGPT-plan use for local, personal apps, not for hosted or
+commercial services. Keep this provider local and single-user.
+"""
+
+from __future__ import annotations
+
+import functools
+import json
+import os
+import shutil
+import subprocess
+import tempfile
+import threading
+import time
+from typing import Any, Optional
+
+from sai.models.base import ModelProvider
+from sai.models.errors import classify
+from sai.models.schema import Capability, ModelResponse, ProviderErrorCode
+from sai.models.secrets import redact
+
+E = ProviderErrorCode
+
+
+@functools.lru_cache(maxsize=1)
+def _desktop_app_codex() -> Optional[str]:
+    """The CLI the Codex desktop app bundles on Windows. Its WindowsApps folder
+    cannot be listed, so ask Windows where the package lives."""
+    if os.name != "nt":
+        return None
+    try:
+        proc = subprocess.run(
+            ["powershell", "-NoProfile", "-Command", "(Get-AppxPackage OpenAI.Codex).InstallLocation"],
+            capture_output=True, text=True, timeout=20,
+        )
+    except Exception:  # noqa: BLE001
+        return None
+    for loc in reversed([ln.strip() for ln in proc.stdout.splitlines() if ln.strip()]):
+        exe = os.path.join(loc, "app", "resources", "codex.exe")
+        if os.path.isfile(exe):
+            return exe
+    return None
+
+
+# Feature switches that would let the agent act instead of answer.
+_DISABLED_FEATURES = (
+    "shell_tool", "apps", "plugins", "multi_agent", "image_generation",
+    "browser_use", "computer_use", "hooks",
+)
+
+# Item types that mean the agent used a tool. With the flags above none should
+# appear; if one does, the answer is still returned but the call says so.
+_TOOL_ITEMS = {"command_execution", "file_change", "mcp_tool_call", "web_search"}
+
+# Checked before the generic classifier: Codex words its own failures.
+_CODEX_RULES: tuple[tuple[tuple[str, ...], E], ...] = (
+    (("usage limit", "usage_limit", "usagelimitexceeded", "subscription_sharing_usage_limit"), E.QUOTA_EXHAUSTED),
+    (("not logged in", "log in", "login", "sign in", "refresh token", "401", "unauthorized"), E.AUTH_FAILED),
+    (("rate limit", "429", "too many requests"), E.RATE_LIMITED),
+)
+
+
+def _classify(message: str) -> E:
+    text = message.lower()
+    for needles, code in _CODEX_RULES:
+        if any(n in text for n in needles):
+            return code
+    return classify(0, "", message)
+
+
+def _child_env() -> dict[str, str]:
+    """Sai's environment minus every key: Codex must not find an API key and
+    bill it, and Sai's provider keys are none of its business."""
+    drop = ("_API_KEY", "_TOKEN", "_SECRET")
+    return {k: v for k, v in os.environ.items() if not k.upper().endswith(drop) and k.upper() != "OPENAI_BASE_URL"}
+
+
+class CodexCliProvider(ModelProvider):
+    name = "codex_subscription"
+    capabilities = {
+        Capability.GENERAL.value,
+        Capability.REASONING.value,
+        Capability.CODING.value,
+        Capability.KNOWLEDGE_EXTRACTION.value,
+    }
+
+    LOGIN_CHECK_TTL_S = 60.0
+
+    def __init__(
+        self,
+        *,
+        model: str = "",
+        command: Optional[str] = None,
+        timeout: float = 180.0,
+        enabled: bool = True,
+    ) -> None:
+        # "" = whatever model the signed-in plan gives Codex by default.
+        self.model = model
+        self._command = command
+        self.timeout = timeout
+        self._enabled = enabled
+        self._login: Optional[tuple[float, bool, str]] = None  # (stamp, ok, reason)
+
+    # --- availability -----------------------------------------------------
+
+    def enabled(self) -> bool:
+        return self._enabled
+
+    def resolve_command(self) -> Optional[str]:
+        for cand in (self._command, os.environ.get("SAI_CODEX_BIN")):
+            if cand and (os.path.isfile(cand) or shutil.which(cand)):
+                return shutil.which(cand) or cand
+        return shutil.which("codex") or _desktop_app_codex()
+
+    def login_state(self, *, refresh: bool = False) -> tuple[bool, str]:
+        """(usable, reason). Usable only when Codex is signed in with ChatGPT."""
+        now = time.monotonic()
+        if not refresh and self._login and now - self._login[0] < self.LOGIN_CHECK_TTL_S:
+            return self._login[1], self._login[2]
+        cmd = self.resolve_command()
+        if not cmd:
+            ok, reason = False, "codex CLI not found"
+        else:
+            try:
+                proc = subprocess.run(
+                    [cmd, "login", "status"], capture_output=True, text=True,
+                    encoding="utf-8", errors="replace", timeout=20, env=_child_env(),
+                )
+                out = (proc.stdout + proc.stderr).strip()
+                if proc.returncode == 0 and "chatgpt" in out.lower():
+                    ok, reason = True, "signed in with ChatGPT"
+                elif proc.returncode == 0:
+                    # Signed in, but not with a plan (an API key): refuse, never bill the API here.
+                    ok, reason = False, "Codex is signed in without ChatGPT; run `codex login` with ChatGPT"
+                else:
+                    ok, reason = False, "Codex is not signed in; run `codex login`"
+            except Exception as exc:  # noqa: BLE001
+                ok, reason = False, f"login check failed: {redact(str(exc))[:200]}"
+        self._login = (now, ok, reason)
+        return ok, reason
+
+    def configured(self) -> bool:
+        return self.resolve_command() is not None and self.login_state()[0]
+
+    def available(self) -> bool:
+        return self._enabled and self.configured()
+
+    # --- generation -------------------------------------------------------
+
+    def _error(self, code: E, message: str, model: str, started: float, **meta: Any) -> ModelResponse:
+        return ModelResponse(
+            text="", provider=self.name, model=model, status="error",
+            error=redact(message)[:500], error_code=code.value,
+            latency_ms=(time.perf_counter() - started) * 1000,
+            metadata={"backend": "codex_cli_agent", **meta},
+        )
+
+    def build_command(self, cmd: str, workdir: str, model: str) -> list[str]:
+        args = [
+            cmd, "exec", "--json", "--ephemeral", "--skip-git-repo-check",
+            "--ignore-user-config", "--ignore-rules",
+            "-s", "read-only", "-C", workdir,
+            "-c", 'web_search="disabled"',
+        ]
+        for feature in _DISABLED_FEATURES:
+            args += ["--disable", feature]
+        if model:
+            args += ["-m", model]
+        return args + ["-"]  # prompt on stdin: no length limit, never in the process list
+
+    def generate(self, prompt: str, **kwargs: Any) -> ModelResponse:
+        started = time.perf_counter()
+        model = str(kwargs.get("model") or self.model or "")
+        shown_model = model or "codex-default"
+        cmd = self.resolve_command()
+        if not cmd:
+            return self._error(E.NOT_CONFIGURED, "codex CLI not found", shown_model, started)
+        ok, reason = self.login_state()
+        if not ok:
+            code = E.NOT_CONFIGURED if "not found" in reason else E.AUTH_FAILED
+            return self._error(code, reason, shown_model, started)
+
+        system = kwargs.get("system")
+        # Codex has no system slot of its own; the instructions travel first.
+        full_prompt = (
+            f"<instructions>\n{system}\n</instructions>\n\n{prompt}" if system else prompt
+        ) + "\n\nAnswer directly in text. Do not run commands, read files, or browse."
+        timeout = float(kwargs.get("timeout") or self.timeout)
+        cancel: Optional[threading.Event] = kwargs.get("cancel_event")
+
+        workdir = tempfile.mkdtemp(prefix="sai-codex-")
+        try:
+            try:
+                proc = subprocess.Popen(
+                    self.build_command(cmd, workdir, model),
+                    stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                    text=True, encoding="utf-8", errors="replace", env=_child_env(), cwd=workdir,
+                )
+            except OSError as exc:
+                return self._error(E.NOT_CONFIGURED, f"cannot start codex: {exc}", shown_model, started)
+            out, err, stopped = self._wait(proc, full_prompt, timeout, cancel)
+        finally:
+            shutil.rmtree(workdir, ignore_errors=True)
+
+        if stopped == "timeout":
+            return self._error(E.TIMEOUT, f"codex did not answer in {timeout:.0f}s", shown_model, started)
+        if stopped == "cancelled":
+            return self._error(E.UNKNOWN, "cancelled", shown_model, started, cancelled=True)
+        return self.parse(out, err, proc.returncode, shown_model, started)
+
+    @staticmethod
+    def _wait(proc: subprocess.Popen, stdin_text: str, timeout: float,
+              cancel: Optional[threading.Event]) -> tuple[str, str, Optional[str]]:
+        deadline = time.monotonic() + timeout
+        pending: Optional[str] = stdin_text
+        while True:
+            try:
+                out, err = proc.communicate(pending, timeout=0.5)
+                return out or "", err or "", None
+            except subprocess.TimeoutExpired:
+                pending = None  # input is sent once; retries only collect output
+                stopped = "cancelled" if cancel is not None and cancel.is_set() else (
+                    "timeout" if time.monotonic() >= deadline else None)
+                if stopped:
+                    proc.kill()
+                    out, err = proc.communicate()
+                    return out or "", err or "", stopped
+
+    def parse(self, stdout: str, stderr: str, returncode: Optional[int], model: str,
+              started: float) -> ModelResponse:
+        """Turn the `codex exec --json` event stream into one ModelResponse."""
+        answer = ""
+        usage: Optional[dict[str, Any]] = None
+        failure = ""
+        tools: list[str] = []
+        thread_id = None
+        for line in stdout.splitlines():
+            line = line.strip()
+            if not line.startswith("{"):
+                continue
+            try:
+                ev = json.loads(line)
+            except json.JSONDecodeError:
+                continue
+            kind = ev.get("type")
+            if kind == "thread.started":
+                thread_id = ev.get("thread_id")
+            elif kind == "item.completed":
+                item = ev.get("item") or {}
+                if item.get("type") == "agent_message":
+                    answer = str(item.get("text") or "")  # the last message is the answer
+                elif item.get("type") in _TOOL_ITEMS:
+                    tools.append(str(item.get("type")))
+            elif kind == "turn.completed":
+                u = ev.get("usage") or {}
+                usage = {
+                    "input_tokens": int(u.get("input_tokens") or 0),
+                    "output_tokens": int(u.get("output_tokens") or 0),
+                    "cache_read_input_tokens": int(u.get("cached_input_tokens") or 0),
+                    "reasoning_output_tokens": int(u.get("reasoning_output_tokens") or 0),
+                }
+            elif kind in ("turn.failed", "error"):
+                e = ev.get("error") if isinstance(ev.get("error"), dict) else ev
+                failure = str(e.get("message") or ev.get("message") or kind)
+
+        meta: dict[str, Any] = {"backend": "codex_cli_agent", "thread_id": thread_id}
+        if tools:
+            meta["tool_items"] = tools
+        if failure or (returncode not in (0, None) and not answer):
+            message = failure or stderr.strip()[-400:] or f"codex exited {returncode}"
+            return self._error(_classify(message), message, model, started, **meta)
+        if not answer:
+            return self._error(E.MALFORMED, "codex returned no answer", model, started, **meta)
+        return ModelResponse(
+            text=answer, provider=self.name, model=model, status="ok",
+            latency_ms=(time.perf_counter() - started) * 1000, usage=usage,
+            finish_reason="completed", metadata=meta,
+        )

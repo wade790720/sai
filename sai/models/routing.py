@@ -11,6 +11,7 @@ from typing import Any, Optional
 
 from sai.models.providers import (
     AnthropicProvider,
+    CodexCliProvider,
     HermesProvider,
     MockProvider,
     OpenAICompatibleProvider,
@@ -294,6 +295,18 @@ class ModelRouter:
                     enabled=True,
                 )
 
+        # Off unless config or SAI_CODEX_SUBSCRIPTION=1 turns it on. When on, it
+        # leads every chain: the point is to answer from the Owner's ChatGPT plan.
+        codex_cfg = providers_cfg.get("codex_subscription") or {}
+        codex_flag = (os.environ.get("SAI_CODEX_SUBSCRIPTION") or "").strip().lower()
+        if codex_flag in ("1", "true", "on") or (codex_flag == "" and codex_cfg.get("enabled", False)):
+            self.providers["codex_subscription"] = CodexCliProvider(
+                model=self._pick_model("codex_subscription", "SAI_CODEX_MODEL", str(codex_cfg.get("model") or "")),
+                command=codex_cfg.get("command") or None,
+                timeout=float(codex_cfg.get("timeout_seconds", 180)),
+                enabled=True,
+            )
+
         hermes_cfg = providers_cfg.get("hermes", {})
         if hermes_cfg.get("enabled", False):
             self.providers["hermes"] = HermesProvider(enabled=True)
@@ -545,6 +558,8 @@ class ModelRouter:
         ):
             if name not in chain and name in self.providers:
                 chain.append(name)
+        if "codex_subscription" in self.providers:
+            chain = ["codex_subscription"] + [n for n in chain if n != "codex_subscription"]
         if provider and provider in self.providers:
             # Explicit preference first, then remaining fallbacks
             rest = [n for n in chain if n != provider]

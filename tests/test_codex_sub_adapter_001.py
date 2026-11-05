@@ -1,0 +1,214 @@
+"""Codex subscription adapter. A fake `codex` script stands in for the CLI:
+no model is called, no login is read."""
+from __future__ import annotations
+
+import sys
+import textwrap
+import threading
+import time
+
+import pytest
+
+from sai.models.providers.codex_cli import CodexCliProvider
+from sai.models.routing import ModelRouter
+from sai.models.schema import ModelRequest, ModelResponse
+
+FAKE = textwrap.dedent(
+    r'''
+    import json, os, sys, time
+    mode = sys.argv[1]
+    prompt = sys.stdin.read()
+    def ev(**k): print(json.dumps(k), flush=True)
+    ev(type="thread.started", thread_id="t-1")
+    ev(type="turn.started")
+    if mode == "ok":
+        ev(type="item.completed", item={"id": "i0", "type": "reasoning", "text": "thinking"})
+        ev(type="item.completed", item={"id": "i1", "type": "agent_message", "text": "答：" + prompt.splitlines()[-3]})
+        ev(type="turn.completed", usage={"input_tokens": 120, "cached_input_tokens": 100, "output_tokens": 7, "reasoning_output_tokens": 2})
+    elif mode == "usage_limit":
+        ev(type="turn.failed", error={"message": "You've hit your usage limit. Try again later."})
+    elif mode == "rate_limit":
+        ev(type="error", message="stream error: 429 Too Many Requests")
+    elif mode == "logged_out":
+        ev(type="error", message="401 Unauthorized: please sign in again (refresh token expired)")
+    elif mode == "tool":
+        ev(type="item.completed", item={"id": "i1", "type": "command_execution", "command": "dir"})
+        ev(type="item.completed", item={"id": "i2", "type": "agent_message", "text": "done"})
+        ev(type="turn.completed", usage={"input_tokens": 1, "output_tokens": 1})
+    elif mode == "env":
+        leaked = [k for k in ("OPENAI_API_KEY", "ANTHROPIC_API_KEY", "CODEX_API_KEY") if k in os.environ]
+        ev(type="item.completed", item={"id": "i1", "type": "agent_message", "text": "leaked=" + ",".join(leaked)})
+        ev(type="turn.completed", usage={"input_tokens": 1, "output_tokens": 1})
+    elif mode == "empty":
+        ev(type="turn.completed", usage={"input_tokens": 1, "output_tokens": 0})
+    elif mode == "slow":
+        time.sleep(30)
+    '''
+)
+
+
+class FakeCodex(CodexCliProvider):
+    """Runs the fake script instead of codex; the login check is set by the test."""
+
+    def __init__(self, tmp_path, mode, *, login=(True, "signed in with ChatGPT"), **kw):
+        super().__init__(**kw)
+        self.script = tmp_path / "fake_codex.py"
+        self.script.write_text(FAKE, encoding="utf-8")
+        self.mode, self._fake_login, self.started = mode, login, 0
+
+    def resolve_command(self):
+        return "codex"
+
+    def login_state(self, *, refresh=False):
+        return self._fake_login
+
+    def build_command(self, cmd, workdir, model):
+        self.started += 1
+        return [sys.executable, str(self.script), self.mode]
+
+
+def test_answer_usage_and_backend_label(tmp_path):
+    r = FakeCodex(tmp_path, "ok").generate("台灣的首都？", system="用繁體中文")
+    assert r.status == "ok" and r.text.startswith("答：")
+    assert r.provider == "codex_subscription" and r.model == "codex-default"
+    assert r.usage == {"input_tokens": 120, "output_tokens": 7, "cache_read_input_tokens": 100,
+                       "reasoning_output_tokens": 2}
+    assert r.metadata["backend"] == "codex_cli_agent" and r.metadata["thread_id"] == "t-1"
+    assert "tool_items" not in r.metadata
+
+
+@pytest.mark.parametrize("mode, code", [
+    ("usage_limit", "QUOTA_EXHAUSTED"),
+    ("rate_limit", "RATE_LIMITED"),
+    ("logged_out", "AUTH_FAILED"),
+    ("empty", "MALFORMED"),
+])
+def test_failures_have_their_own_code(tmp_path, mode, code):
+    r = FakeCodex(tmp_path, mode).generate("x")
+    assert r.status == "error" and r.error_code == code and r.text == ""
+
+
+def test_timeout_kills_the_process(tmp_path):
+    t0 = time.monotonic()
+    r = FakeCodex(tmp_path, "slow").generate("x", timeout=1)
+    assert r.error_code == "TIMEOUT" and time.monotonic() - t0 < 10
+
+
+def test_cancel_stops_the_call(tmp_path):
+    cancel = threading.Event()
+    threading.Timer(0.5, cancel.set).start()
+    t0 = time.monotonic()
+    r = FakeCodex(tmp_path, "slow").generate("x", cancel_event=cancel, timeout=60)
+    assert r.status == "error" and r.metadata.get("cancelled") is True and time.monotonic() - t0 < 10
+
+
+def test_signed_out_codex_is_not_started(tmp_path):
+    p = FakeCodex(tmp_path, "ok", login=(False, "Codex is not signed in; run `codex login`"))
+    r = p.generate("x")
+    assert r.error_code == "AUTH_FAILED" and p.started == 0
+    assert not p.available()
+
+
+def test_api_key_login_is_refused(monkeypatch):
+    """A Codex signed in with an API key would bill the API: never use it here."""
+    import subprocess
+
+    p = CodexCliProvider(command=sys.executable)
+    monkeypatch.setattr(subprocess, "run", lambda *a, **k: subprocess.CompletedProcess(a, 0, "Logged in using an API key - sk-***", ""))
+    ok, reason = p.login_state(refresh=True)
+    assert not ok and "without ChatGPT" in reason
+    monkeypatch.setattr(subprocess, "run", lambda *a, **k: subprocess.CompletedProcess(a, 1, "Not logged in", ""))
+    assert p.login_state(refresh=True)[0] is False
+    monkeypatch.setattr(subprocess, "run", lambda *a, **k: subprocess.CompletedProcess(a, 0, "Logged in using ChatGPT", ""))
+    assert p.login_state(refresh=True) == (True, "signed in with ChatGPT")
+
+
+def test_sai_keys_never_reach_codex(tmp_path, monkeypatch):
+    monkeypatch.setenv("OPENAI_API_KEY", "sk-test-not-real")
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "sk-ant-test-not-real")
+    r = FakeCodex(tmp_path, "env").generate("x")
+    assert r.text == "leaked="
+
+
+def test_tool_use_is_reported(tmp_path):
+    r = FakeCodex(tmp_path, "tool").generate("x")
+    assert r.status == "ok" and r.metadata["tool_items"] == ["command_execution"]
+
+
+def test_command_is_least_privilege():
+    args = CodexCliProvider().build_command("codex", "/tmp/empty", "gpt-x")
+    joined = " ".join(args)
+    for flag in ("exec --json --ephemeral", "--ignore-user-config", "-s read-only", "-C /tmp/empty",
+                 'web_search="disabled"', "--disable shell_tool", "--disable plugins", "-m gpt-x"):
+        assert flag in joined
+    assert args[-1] == "-"  # the prompt goes on stdin, never into the process list
+    assert "danger" not in joined and "workspace-write" not in joined
+
+
+# --- Gateway -------------------------------------------------------------
+
+NAMES = ("anthropic", "openai", "local_openai_compatible", "mock")
+
+
+class Adapter:
+    def __init__(self, name, code=None):
+        self.name, self.model, self.code, self.calls = name, f"{name}-m", code, 0
+
+    def available(self):
+        return True
+
+    def generate_request(self, request, **kwargs):
+        self.calls += 1
+        return ModelResponse(text="" if self.code else f"from {self.name}", provider=self.name, model=self.model,
+                             status="error" if self.code else "ok", error=self.code, error_code=self.code)
+
+
+def _router(monkeypatch, flag):
+    if flag is None:
+        monkeypatch.delenv("SAI_CODEX_SUBSCRIPTION", raising=False)
+    else:
+        monkeypatch.setenv("SAI_CODEX_SUBSCRIPTION", flag)
+    names = NAMES + ("codex_subscription",)
+    cfg = {"providers": {n: {"enabled": False} for n in NAMES},
+           "routing_rules": {"default": list(NAMES)},
+           "privacy_preference": {"balanced": {"allow": list(names)},
+                                  "local_only": {"allow": ["local_openai_compatible", "mock"]}}}
+    return ModelRouter(config=cfg)
+
+
+def test_flag_off_leaves_the_gateway_as_it_was(monkeypatch):
+    assert "codex_subscription" not in _router(monkeypatch, None).providers
+    assert "codex_subscription" not in _router(monkeypatch, "0").providers
+
+
+def test_flag_on_leads_the_chain_but_not_local_only(monkeypatch):
+    router = _router(monkeypatch, "1")
+    assert isinstance(router.providers["codex_subscription"], CodexCliProvider)
+    chain = router._fallback_chain(provider=None, task_type="default", capability=None,
+                                   latency_requirement="medium", privacy_requirement="balanced", complexity="low")
+    assert chain[0] == "codex_subscription"
+    local = router._fallback_chain(provider=None, task_type="default", capability=None,
+                                   latency_requirement="medium", privacy_requirement="local_only", complexity="low")
+    assert "codex_subscription" not in local
+
+
+def test_codex_answers_first_and_its_failure_is_visible_on_fallback(monkeypatch):
+    router = _router(monkeypatch, "1")
+    codex = Adapter("codex_subscription")
+    router.providers = {n: Adapter(n) for n in NAMES} | {"codex_subscription": codex}
+    r = router.generate_request(ModelRequest(prompt="x"))
+    assert r.provider == "codex_subscription" and r.text == "from codex_subscription"
+
+    codex.code = "QUOTA_EXHAUSTED"
+    r = router.generate_request(ModelRequest(prompt="y"))
+    assert r.provider != "codex_subscription"
+    assert "codex_subscription" in r.metadata["attempted_providers"]
+    hop = next(h for h in r.metadata["attempts"] if h["provider"] == "codex_subscription")
+    assert hop["error_code"] == "QUOTA_EXHAUSTED"
+    assert r.metadata["degraded"] is True and r.metadata["failed_provider"] == "codex_subscription"
+
+    # Pinned with fallback off: the plan's limit is the answer, no other provider is called.
+    others = [p for n, p in router.providers.items() if n != "codex_subscription"]
+    before = sum(p.calls for p in others)
+    r = router.generate_request(ModelRequest(prompt="z"), provider="codex_subscription", allow_fallback=False)
+    assert r.status == "error" and sum(p.calls for p in others) == before
