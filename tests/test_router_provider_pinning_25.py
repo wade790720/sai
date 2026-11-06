@@ -91,20 +91,6 @@ def test_missing_pinned_provider_never_substitutes_mock(pin):
     _unavailable(router.generate_request(ModelRequest(prompt="x"), provider=pin, allow_fallback=False), called)
 
 
-@pytest.mark.parametrize("state", ["EXPIRED", "NEARLY_USED"])
-def test_over_quota_pinned_provider_calls_no_other_provider(monkeypatch, state):
-    """ADR-077: early quota switching needs fallback + 2 models. A pin tries one.
-
-    An actual quota refusal is returned without another model or provider.
-    """
-    router, called = _router()
-    monkeypatch.setattr(router, "quota_state", lambda *_: state)
-    router.providers[PINNED].code = "QUOTA_EXHAUSTED"
-    response = _pinned(router)
-    assert response.status == "error" and response.error_code == "QUOTA_EXHAUSTED"
-    assert called == [(PINNED, f"{PINNED}-first")]
-
-
 def test_cooldown_pinned_provider_calls_no_other_provider():
     router, called = _router()
     router.health.record_failure(PINNED, f"{PINNED}-first", code="QUOTA_EXHAUSTED", message="synthetic")

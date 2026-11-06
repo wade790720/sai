@@ -65,8 +65,6 @@
   "switch": {
     "line": "{{from}} {{reason}}，改用 {{to}}",
     "QUOTA_EXHAUSTED": "額度用完",
-    "QUOTA_NEARLY_USED": "額度將盡",
-    "QUOTA_EXPIRED": "額度已到期",
     "BILLING_REQUIRED": "需要付費",
     "INVALID_MODEL": "無法使用",
     "RATE_LIMITED": "請求太多",

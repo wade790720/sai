@@ -1,97 +1,40 @@
-"""RUNTIME-SETTINGS-002.4 — SAI_TRACKED usage progress (no paid calls)."""
+"""RUNTIME-SETTINGS-002.4 — observed usage rows, and settings files that still hold a quota baseline."""
 
 from __future__ import annotations
 
+import json
 from pathlib import Path
 
 from sai.models.provider_keys import control_view
 from sai.models.provider_settings import ProviderSettingsStore
-from sai.models.usage import UsageLedger, estimate_sai_tracked, row_consumption
+from sai.models.usage import UsageLedger
+from tests.test_model_chain_001 import ask, router
 
-
-def test_no_total_means_no_tracked_estimate():
-    assert estimate_sai_tracked(total=0, baseline_used=10, observed_since_baseline=5)["total"] == 0
-
-
-def test_estimate_formula_and_clamp():
-    e = estimate_sai_tracked(total=1_000_000, baseline_used=146_100, observed_since_baseline=900)
-    assert e["source"] == "SAI_TRACKED"
-    assert e["estimated_used"] == 147_000
-    assert e["estimated_remaining"] == 1_000_000 - 147_000
-    assert 0 <= e["percent_remaining"] <= 100
-    over = estimate_sai_tracked(total=100, baseline_used=90, observed_since_baseline=50)
-    assert over["exhausted"] is True
-    assert over["percent_remaining"] == 0.0
-    assert over["estimated_remaining"] == -40
-
-
-def test_observations_before_baseline_not_double_counted():
-    ledger = UsageLedger()
-    ledger._rows = [
-        {
-            "at": "2026-09-01T00:00:00+00:00",
-            "provider": "qwen",
-            "model": "qwen-plus-latest",
-            "input_tokens": 100_000,
-            "output_tokens": 0,
-            "cached_tokens": 0,
-        },
-        {
-            "at": "2026-09-18T12:00:00+00:00",
-            "provider": "qwen",
-            "model": "qwen-plus-latest",
-            "input_tokens": 50,
-            "output_tokens": 10,
-            "cached_tokens": 0,
-        },
-    ]
-    since = ledger.tokens_since("qwen", "qwen-plus-latest", "2026-09-18T11:00:00+00:00")
-    assert since == 60
-    # Pre-baseline 100k must not appear in since
-    e = estimate_sai_tracked(total=1_000_000, baseline_used=146_100, observed_since_baseline=since)
-    assert e["estimated_used"] == 146_160
-
-
-def test_row_consumption_prefers_total_and_does_not_double_count_cached():
-    # Qwen/OpenAI-compatible: cached is a subset of input — must not add again.
-    assert (
-        row_consumption(
-            {"input_tokens": 10_000, "output_tokens": 1_000, "cached_tokens": 8_000}
-        )
-        == 11_000
-    )
-    # Prefer provider total_tokens when present.
-    assert (
-        row_consumption(
-            {
-                "input_tokens": 10_000,
-                "output_tokens": 1_000,
-                "cached_tokens": 8_000,
-                "total_tokens": 11_000,
-            }
-        )
-        == 11_000
-    )
-    assert (
-        row_consumption(
-            {
-                "input_tokens": 5,
-                "output_tokens": 2,
-                "cached_tokens": 99,
-                "total_tokens": 7,
-            }
-        )
-        == 7
-    )
-    # Fallback = input + output; cached still stored separately on the row.
-    row = {"input_tokens": 3, "output_tokens": 2, "cached_tokens": 1}
-    assert row_consumption(row) == 5
-    assert row["cached_tokens"] == 1
+# What an older version wrote under providers.<name>.quotas. Nothing reads it now.
+OLD_SETTINGS = {
+    "workspace_id": "workspace.local-default",
+    "providers": {
+        "qwen": {
+            "model": "qwen-a",
+            "enabled": True,
+            "quotas": {
+                "qwen-a": {
+                    "source": "SAI_TRACKED",
+                    "label": "免費額度",
+                    "total": 1000,
+                    "baseline_used": 1000,
+                    "baseline_at": "2026-10-25T00:00:00+00:00",
+                    "expiration": "2026-10-26",
+                    "window": "allocation",
+                },
+                "qwen-b": "not a record",
+            },
+        }
+    },
+}
 
 
 def test_record_keeps_cached_and_stores_total_when_present(tmp_path: Path):
-    from sai.models.usage import UsageLedger
-
     ledger = UsageLedger(tmp_path / "observed.jsonl")
     ledger.record(
         "qwen",
@@ -108,60 +51,41 @@ def test_record_keeps_cached_and_stores_total_when_present(tmp_path: Path):
     assert row["output_tokens"] == 1_000
     assert row["cached_tokens"] == 8_000
     assert row["total_tokens"] == 11_000
-    assert ledger.tokens_since("qwen", "qwen-plus-latest", None) == 11_000
 
 
-def test_quota_per_model_and_recalibration(tmp_path: Path):
-    store = ProviderSettingsStore(tmp_path / "providers.json")
-    a = store.update_quota(
-        "qwen",
-        "qwen-plus-latest",
-        total=1_000_000,
-        baseline_used=146_100,
-        expiration="2026-10-15",
-    )
-    assert a is not None and a["source"] == "SAI_TRACKED"
-    assert "api_key" not in a and "DASHSCOPE" not in str(a)
-    store.update_quota("qwen", "qwen-plus", total=500_000, baseline_used=10)
-    assert store.get_quota("qwen", "qwen-plus-latest")["total"] == 1_000_000
-    assert store.get_quota("qwen", "qwen-plus")["total"] == 500_000
-    # Recalibrate latest
-    b = store.update_quota(
-        "qwen", "qwen-plus-latest", total=1_000_000, baseline_used=200_000, expiration="2026-10-15"
-    )
-    assert b["baseline_used"] == 200_000
-    assert b["baseline_at"] >= a["baseline_at"]
+def test_a_settings_file_with_an_old_quota_baseline_loads_and_routes(tmp_path: Path):
+    path = tmp_path / "providers.json"
+    path.write_text(json.dumps(OLD_SETTINGS, ensure_ascii=False, indent=2), encoding="utf-8")
+    before = path.read_bytes()
+
+    r = router(settings=ProviderSettingsStore(path))
+    res = ask(r)
+    # Used up and past its date in the old entry, and still called: only the provider's answer counts.
+    assert r.providers["qwen"].calls == ["qwen-a"]
+    assert (res.status, res.model) == ("ok", "qwen-a")
+    assert "model_switches" not in res.metadata
+
+    card = next(c for c in control_view(r)["providers"] if c["id"] == "qwen")
+    assert card["model"] == "qwen-a" and card["chain_next"]["model"] == "qwen-a"
+    assert "usage_tracked" not in card and "usage_tracked_models" not in card
+    assert path.read_bytes() == before  # loading and routing do not touch the person's file
 
 
-def test_control_view_tracked_and_provider_reported_distinct(monkeypatch, tmp_path: Path):
-    from tests.test_runtime_settings_002 import _router
+def test_a_real_quota_refusal_on_an_old_allocation_entry_cools_down_30_minutes(tmp_path: Path):
+    path = tmp_path / "providers.json"
+    path.write_text(json.dumps(OLD_SETTINGS), encoding="utf-8")
+    now = [1_000_000.0]
+    r = router({"qwen": {"qwen-a": "QUOTA_EXHAUSTED"}}, settings=ProviderSettingsStore(path), clock=lambda: now[0])
+    res = ask(r)
+    assert r.providers["qwen"].calls == ["qwen-a", "qwen-b"] and res.model == "qwen-b"
+    assert res.metadata["model_switches"][0]["reason"] == "QUOTA_EXHAUSTED"
+    assert r.health.get("qwen", "qwen-a").cooldown_until == now[0] + 30 * 60
 
-    store = ProviderSettingsStore(tmp_path / "providers.json")
-    store.update("qwen", model="qwen-plus-latest")
-    store.update_quota("qwen", "qwen-plus-latest", total=1_000_000, baseline_used=100)
-    store.update_quota("qwen", "qwen-plus", total=2_000_000, baseline_used=0)
-    ledger = UsageLedger()
-    ledger._rows = [
-        {
-            "at": "2099-01-01T00:00:00+00:00",
-            "provider": "qwen",
-            "model": "qwen-plus-latest",
-            "input_tokens": 40,
-            "output_tokens": 10,
-            "cached_tokens": 0,
-        }
-    ]
-    router = _router(monkeypatch, settings=store, usage=ledger, qwen_model="qwen-plus-latest")
-    # Force ledger onto router (constructor may wrap path)
-    router.usage = ledger
-    view = control_view(router)
-    qwen = next(c for c in view["providers"] if c["id"] == "qwen")
-    assert qwen["usage_provider_reported"] is None
-    assert qwen["usage_tracked"]["source"] == "SAI_TRACKED"
-    assert qwen["usage_tracked"]["estimated_used"] == 150
-    assert "qwen-plus" in qwen["usage_tracked_models"]
-    assert qwen["usage_tracked_models"]["qwen-plus"]["total"] == 2_000_000
-    # No credentials in payload
-    blob = str(qwen)
-    assert "sk-" not in blob
-    assert "DASHSCOPE_API_KEY" not in blob or qwen["credential"]["env"] == "DASHSCOPE_API_KEY"
+
+def test_a_later_save_keeps_the_old_quota_entries(tmp_path: Path):
+    path = tmp_path / "providers.json"
+    path.write_text(json.dumps(OLD_SETTINGS), encoding="utf-8")
+    ProviderSettingsStore(path).update("qwen", model="qwen-b")
+    saved = json.loads(path.read_text(encoding="utf-8"))["providers"]["qwen"]
+    assert saved["model"] == "qwen-b"
+    assert saved["quotas"] == OLD_SETTINGS["providers"]["qwen"]["quotas"]

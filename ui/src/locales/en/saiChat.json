@@ -65,8 +65,6 @@
   "switch": {
     "line": "{{from}}: {{reason}}. Switched to {{to}}",
     "QUOTA_EXHAUSTED": "quota used up",
-    "QUOTA_NEARLY_USED": "quota nearly used",
-    "QUOTA_EXPIRED": "quota expired",
     "BILLING_REQUIRED": "payment required",
     "INVALID_MODEL": "model not available",
     "RATE_LIMITED": "too many requests",

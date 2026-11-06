@@ -7,8 +7,6 @@ uses RouteHealth in memory.
 
 from __future__ import annotations
 
-from datetime import datetime
-
 import httpx
 import pytest
 
@@ -18,11 +16,10 @@ from sai.models.schema import ProviderErrorCode as E
 from tests.test_runtime_settings_002 import _router
 
 
-def test_throttling_ratequota_cools_down_for_seconds_not_the_allocation_end(monkeypatch) -> None:
+def test_throttling_ratequota_is_a_rate_limit_and_cools_down_for_seconds(monkeypatch) -> None:
     """DashScope's Throttling.RateQuota contains 'quota' but it is a rate limit.
 
-    Before the fix it is classified QUOTA_EXHAUSTED, and a one-time allocation
-    then sets the cooldown to the expiration date.
+    Before the fix it is classified QUOTA_EXHAUSTED, which blocks the route for 30 minutes.
     """
     now = [1_000_000.0]
 
@@ -35,15 +32,11 @@ def test_throttling_ratequota_cools_down_for_seconds_not_the_allocation_end(monk
         )
 
     router = _router(monkeypatch, qwen=limited, qwen_model="qwen3.8-max", clock=lambda: now[0])
-    router.settings.update_quota(
-        "qwen", "qwen3.8-max", total=1_000_000, baseline_used=0, expiration="2099-12-31", window="allocation",
-    )
     router.generate("hi")
     state = router.health.get("qwen", "qwen3.8-max")
     assert state is not None
     assert classify(429, "Throttling.RateQuota", "") == E.RATE_LIMITED
     assert state.last_error_code == E.RATE_LIMITED.value
-    assert state.cooldown_until != datetime(2099, 12, 31).timestamp()
     assert state.cooldown_until is not None
     assert state.cooldown_until - now[0] < 600
 

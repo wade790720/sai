@@ -32,7 +32,6 @@ function engineCard() {
     other_routes: [],
     usage_observed: [],
     usage_provider_reported: null,
-    usage_tracked: null,
     usage_capability: '',
     model_chain: [],
     chain_next: null,

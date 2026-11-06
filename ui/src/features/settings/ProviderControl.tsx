@@ -301,7 +301,6 @@ function EngineDrawer({
                 ...describeModel(
                   m,
                   [card.route, ...card.other_routes].filter((r): r is RouteState => !!r),
-                  card.usage_tracked_models,
                   live && m !== '' && !listed.includes(m),
                 ),
                 ...(m === '' ? { name: 'Codex 預設' } : {}),
@@ -375,7 +374,7 @@ function AdvancedPanel({ card }: { card: ProviderCard }) {
       <dt>{copy("環境變數")}</dt>
       <dd className="sai-engines__mono">{card.credential?.env || card.env_var || '—'}</dd>
       <dt>{copy("用量來源")}</dt>
-      <dd>{card.usage_tracked?.source || (card.usage_provider_reported ? 'PROVIDER_REPORTED' : '—')}</dd>
+      <dd>{card.usage_provider_reported ? 'PROVIDER_REPORTED' : '—'}</dd>
       <dt>{copy("延遲")}</dt>
       <dd>{r?.last_latency_ms != null ? `${Math.round(r.last_latency_ms)} ms` : '—'}</dd>
       <dt>{copy("上次檢查")}</dt>

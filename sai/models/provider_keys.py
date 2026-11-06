@@ -171,7 +171,7 @@ _ORDER = ("codex_subscription", "anthropic", "openai", "kimi", "groq", "qwen", "
 
 
 def _chain_view(
-    router: Any, name: str, routes: list[dict[str, Any]], tracked: dict[str, Any]
+    router: Any, name: str, routes: list[dict[str, Any]]
 ) -> tuple[list[dict[str, Any]], Optional[dict[str, Any]]]:
     """MODEL-CHAIN-001: each configured chain of one provider, model by model,
     and the GENERAL model routing would call now ({model, position, length})."""
@@ -189,20 +189,14 @@ def _chain_view(
         in_use: Optional[int] = None
         for i, m in enumerate(models):
             route = next((r for r in routes if r["provider"] == name and r["model"] == m), None)
-            state = router.quota_state(name, m) if len(models) > 1 else None
-            usable = router.health.cooling(name, m) is None and state is None
-            if usable and in_use is None:
+            if in_use is None and router.health.cooling(name, m) is None:
                 in_use = i
-            t = tracked.get(m) or {}
             rows.append({
                 "model": m,
                 "first": i == 0,
                 "health": route["health"] if route else "UNKNOWN",
                 "cooldown_until": route["cooldown_until"] if route else None,
                 "last_error_code": route["last_error_code"] if route else None,
-                "quota_state": state,
-                "percent_remaining": t.get("percent_remaining"),
-                "expiration": t.get("expiration"),
             })
         if in_use is not None:
             rows[in_use]["in_use"] = True
@@ -238,29 +232,7 @@ def control_view(router: Any) -> dict[str, Any]:
         health = current["health"] if current else "UNKNOWN"
         if not configured:
             health = "NOT_CONFIGURED"
-        model_s = str(model or "")
-        tracked_models: dict[str, Any] = {}
-        raw_quotas = (router.settings.get(name).get("quotas") or {})
-        if isinstance(raw_quotas, dict):
-            from sai.models.usage import estimate_sai_tracked
-
-            for qm, qcfg in raw_quotas.items():
-                if not isinstance(qcfg, dict) or int(qcfg.get("total") or 0) <= 0:
-                    continue
-                since = router.usage.tokens_since(name, str(qm), qcfg.get("baseline_at"))
-                tracked_models[str(qm)] = estimate_sai_tracked(
-                    total=int(qcfg["total"]),
-                    baseline_used=int(qcfg.get("baseline_used") or 0),
-                    observed_since_baseline=since,
-                    label=str(qcfg.get("label") or "免費額度"),
-                    baseline_at=qcfg.get("baseline_at"),
-                    expiration=qcfg.get("expiration"),
-                )
-                # MODEL-CHAIN-001: "EXPIRED" / "NEARLY_USED" / None, the same test routing uses.
-                tracked_models[str(qm)]["window"] = qcfg.get("window")
-                tracked_models[str(qm)]["quota_state"] = router.quota_state(name, str(qm))
-        tracked = tracked_models.get(model_s)
-        chains, chain_next = _chain_view(router, name, routes, tracked_models)
+        chains, chain_next = _chain_view(router, name, routes)
         label, kind = _CARD_META.get(name) or (slot.label if slot else name, "cloud")
         login_state = getattr(p, "login_state", None)
         cards.append(
@@ -304,8 +276,6 @@ def control_view(router: Any) -> dict[str, Any]:
                 ],
                 "usage_observed": [u for u in usage if u["provider"] == name],
                 "usage_provider_reported": None,
-                "usage_tracked": tracked,
-                "usage_tracked_models": tracked_models,
                 "usage_capability": _USAGE_CAPABILITY.get(name, "No usage API integrated."),
                 # MODEL-CHAIN-001: [] when the provider has no model_chain.
                 "model_chain": chains,
@@ -321,7 +291,7 @@ def control_view(router: Any) -> dict[str, Any]:
             return {"provider": c["id"], "model": nxt["model"], "chain_position": nxt["position"],
                     "chain_length": nxt["length"]}
         if any(ch["capability"] == "GENERAL" and len(ch["models"]) > 1 for ch in c["model_chain"]):
-            return None  # every model of the chain is cooling down or near its baseline
+            return None  # every model of the chain is cooling down
         if c["health"] in ("BLOCKED", "DEGRADED"):
             return None
         return {"provider": c["id"], "model": c["model"]}

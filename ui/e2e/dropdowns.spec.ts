@@ -126,7 +126,7 @@ async function stubProviders(page: Page, posts: unknown[]) {
       endpoint: 'http://127.0.0.1:11434/v1', known_models: [], health: 'AVAILABLE',
       route: { provider: 'local_openai_compatible', model: MODELS[0], health: 'AVAILABLE' },
       other_routes: MODELS.slice(30).map((m) => ({ provider: 'local_openai_compatible', model: m, health: 'QUOTA_EXHAUSTED' })),
-      usage_observed: [], usage_provider_reported: null, usage_tracked: null, usage_tracked_models: {},
+      usage_observed: [], usage_provider_reported: null,
       usage_capability: 'Local model - no provider quota.', model_chain: [], chain_next: null,
     })
     return v
