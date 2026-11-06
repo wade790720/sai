@@ -93,6 +93,20 @@ docs_layout:
   search: >
     .cursorindexingignore keeps docs/reports/, LOG.jsonl, data/dev/executions.jsonl
     and ui/src/generated/ out of Cursor's codebase search; they open by name.
+  reports:
+    source_task: DOCS-REPORTS-TIDY-001 (Owner 2026-11-06)
+    naming: >
+      docs/reports/ entries are named YYYY-MM-DD-topic, the date the report
+      was written. A report and its evidence folder share one name.
+    keep: >
+      A report stays while a SPEC section, STATE entry, ADR, handbook page,
+      program code or another kept report cites it, or while an open Notion
+      ticket points to it. Otherwise it is deleted; the content is in git
+      history (same rule as `retired`). Executor reports go to Notion and LOG.
+    history: >
+      LOG rows and closed Notion tickets keep the old paths. When a report is
+      renamed, live references and open tickets are updated in the same change.
+    readme: docs/reports/README.md
   not_in_scope: >
     Changing any SPEC, STATE or ADR content; moving LOG rows; moving
-    docs/reports (LOG rows and Notion tickets name those paths).
+    docs/reports (done later under `reports`).
