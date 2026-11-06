@@ -441,6 +441,8 @@
 .sai-chain__list { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--sai-space-4); }
 .sai-chain__row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sai-space-8); padding: var(--sai-space-6) var(--sai-space-10); border: 1px solid var(--sai-hairline-strong); border-radius: var(--sai-radius-10); font-size: var(--sai-fs-12-5); cursor: grab; }
 .sai-chain__row.is-dragging { opacity: 0.5; }
+.sai-chain__row.is-pinned { cursor: default; }
+.sai-chain__row.is-pinned .sai-chain__grip { visibility: hidden; }
 .sai-chain__row.is-off .sai-chain__name { color: var(--sai-muted); }
 .sai-chain__grip { color: var(--sai-muted); }
 .sai-chain__pos { color: var(--sai-muted); min-width: 1.2em; }

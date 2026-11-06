@@ -251,11 +251,18 @@ class ModelRouter:
         its first answer (the model check probes it at every round)."""
         return name == "local_openai_compatible" and not self.health.ever_succeeded(name)
 
+    def pinned_first(self, name: str) -> bool:
+        """The ChatGPT subscription leads whenever it is on: it answers on the
+        Owner's plan, and every provider after it can cost money per call."""
+        return name == "codex_subscription" and name in self.providers and not self.route_disabled(name)
+
     def _owner_sorted(self, names: list[str]) -> list[str]:
-        """The Owner's order from Settings. Providers it does not name keep their
-        built-in order after the named ones; no saved order changes nothing."""
+        """The Owner's order from Settings, after the provider that is pinned first.
+        Providers the order does not name keep their built-in order after the named
+        ones. The saved order is only read here, so a file that places the
+        subscription lower still loads and is never rewritten."""
         rank = {n: i for i, n in enumerate(self.settings.get_chain()["order"])}
-        return sorted(names, key=lambda n: rank.get(n, len(rank)))  # stable sort
+        return sorted(names, key=lambda n: (not self.pinned_first(n), rank.get(n, len(rank))))  # stable sort
 
     def fallback_allowed(self, name: str) -> bool:
         saved = self.settings.get_chain()["fallback"].get(name)
@@ -583,10 +590,10 @@ class ModelRouter:
         ):
             if name not in chain and name in self.providers:
                 chain.append(name)
-        # Built-in default: the subscription leads when on. An order the Owner
-        # saved in Settings replaces it (and everything else) on the next line.
-        if "codex_subscription" in self.providers and not self.route_disabled("codex_subscription"):
-            chain = ["codex_subscription"] + [n for n in chain if n != "codex_subscription"]
+        # The subscription is not in the built-in list: it joins only when on,
+        # and the sort puts it first.
+        if self.pinned_first("codex_subscription") and "codex_subscription" not in chain:
+            chain.append("codex_subscription")
         chain = [n for n in self._owner_sorted(chain) if not self.hidden(n)]
         if provider and provider in self.providers:
             # Explicit preference first, then remaining fallbacks

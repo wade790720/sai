@@ -130,6 +130,7 @@ const EN: Record<string, string> = {
   "由 .env.local 的 SAI_CODEX_SUBSCRIPTION 控制": "Set by SAI_CODEX_SUBSCRIPTION in .env.local",
   "模型鏈順序": "Model chain order",
   "Sai 由上往下試。拖拉調整順序；沒開「可以當備援」的供應商，只在排第一時使用。": "Sai tries from the top down. Drag to reorder. A provider without \"Can be fallback\" is used only when it is first.",
+  "ChatGPT 訂閱開啟時固定排第一，先用訂閱回答。": "While the ChatGPT subscription is on, it stays first: Sai answers on the plan first.",
   "可以當備援": "Can be fallback",
   "檢查中": "Checking",
   "開": "On",
