@@ -23,6 +23,7 @@ from sai.runtime.read_now import (
     READ,
     ReadNowService,
     ReadNowStore,
+    ReadSource,
     catalog_entries,
     detect_read_intent,
     format_read_block,
@@ -467,6 +468,35 @@ def test_v_storage_is_bounded(tmp_path: Path, monkeypatch) -> None:
     assert len(list((tmp_path / "text").glob("*.md"))) <= 3
     assert len((tmp_path / "sources.jsonl").read_text(encoding="utf-8").splitlines()) <= 6
     assert len(store.rows) <= rn.LOG_KEEP_ROWS or store.rows.maxlen == 500
+
+
+def test_v_text_cache_bound_holds_when_mtimes_tie(tmp_path: Path, monkeypatch) -> None:
+    # WSL often gives files written in quick succession the same mtime. Force
+    # that: every file, including the one just touched, gets the same stamp.
+    # Each file takes a turn as the touched one, so one turn has it first in
+    # the sort, which is the order that used to keep one file too many.
+    import os
+
+    import sai.runtime.read_now as rn
+
+    monkeypatch.setattr(rn, "TEXT_MAX_FILES", 3)
+    stamp = 1_900_000_000
+    real_utime = os.utime
+    monkeypatch.setattr(rn.os, "utime", lambda p, *a, **k: real_utime(p, (stamp, stamp)))
+    hashes = [f"{i:x}" * 24 for i in range(10, 14)]
+    store = ReadNowStore(persist=True, root=tmp_path)
+    folder = tmp_path / "text"
+    for touched in hashes:
+        folder.mkdir(parents=True, exist_ok=True)
+        for old in folder.glob("*.md"):
+            old.unlink()
+        for h in hashes:
+            (folder / f"{h[:24]}.md").write_text(h, encoding="utf-8")
+            real_utime(folder / f"{h[:24]}.md", (stamp, stamp))
+        store._write_text(ReadSource(url="u", kind="web", status="READ", host="h", text=touched, content_hash=touched))
+        left = sorted(p.stem for p in folder.glob("*.md"))
+        assert len(left) <= 3, (touched, left)
+        assert touched[:24] in left
 
 
 def test_v_read_now_storage_is_gitignored() -> None:

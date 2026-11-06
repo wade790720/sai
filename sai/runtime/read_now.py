@@ -423,11 +423,12 @@ class ReadNowStore:
             os.utime(path)  # same body read again: keep one copy, mark it recent
         else:
             path.write_text(source.text, encoding="utf-8", newline="\n")
-        files = sorted(folder.glob("*.md"), key=lambda p: p.stat().st_mtime)
+        # Keep `path` out of the sort: on equal mtimes (common on WSL) it could
+        # land in the delete slice, and skipping it there kept one file too many.
+        files = sorted((p for p in folder.glob("*.md") if p != path), key=lambda p: p.stat().st_mtime)
         cutoff = time.time() - TEXT_MAX_AGE_S
-        for old in files[: max(0, len(files) - TEXT_MAX_FILES)] + [p for p in files if p.stat().st_mtime < cutoff]:
-            if old != path:
-                old.unlink(missing_ok=True)
+        for old in files[: max(0, len(files) - (TEXT_MAX_FILES - 1))] + [p for p in files if p.stat().st_mtime < cutoff]:
+            old.unlink(missing_ok=True)
 
 
 # -- youtube ----------------------------------------------------------------------
