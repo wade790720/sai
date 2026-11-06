@@ -12,7 +12,13 @@
     {
       "on": "2026-11-06",
       "by": "ADR-TIDY-001 (ADR review of 2026-11-06)",
-      "change": "absorbed ADR-070 into point (1): the person can edit and add items, and every item keeps a source. The point numbers are unchanged, because ADR-068 and SPEC growth_loop point at (2). Point (2) now carries the amendment that ADR-068 made to it: a review becomes a case only by the person's explicit action."
+      "change": "absorbed ADR-070 into point (1): the person can edit and add items, and every item keeps a source. The point numbers are unchanged, because ADR-068 and SPEC growth_loop point at (2). Point (2) now carries the amendment that ADR-068 made to it: a review becomes a case only by the person's explicit action.",
+      "removed": {
+        "title": "Daily Sync drafts only from the person's projects and highlights; a review's learned sentence is a REFLECTION Outcome with no run; activity is derived, inferences are visible and deletable",
+        "context": "V4 production plan decision E, approved by the Owner on 2026-10-23 (A–M approved, G pending). The prototype's Daily Sync, evening review and year grid must not become a generic to-do app (charter §10) and must not infer personal traits silently.",
+        "decision": "(1) A day's plan has at most 3 items, each tied to a PROJECT item or a highlight; the draft is deterministic, writes nothing and is empty without a source; only the person confirms; REST days exist. (2) The evening review is one record per local date; a non-empty learned sentence records an Outcome with origin DAILY_REVIEW, review_id, outcome_type REFLECTION and an empty run_id. Only RUN outcomes feed run-based learning, so CASE/PATTERN independence by source_run_ids is unchanged. (3) The year grid is derived from stored timestamps; streaks are computed by the client and never punish. (4) At most two deterministic observations with counts are written as INFERRED CANDIDATE Personal Context items, editable and deletable through the existing routes; a confirmed or edited one is never overwritten. No model call anywhere in M4.",
+        "consequences": "SPEC 0.6 adds `daily_sync` and the Outcome origin/review_id extension; OutcomeType gains REFLECTION. Touches OQ-006 (growth metrics: counts only, no score) and OQ-008 (Self Model privacy: visible, traceable, deletable). Model-drafted plans and reminders outside the app are out of scope."
+      }
     }
   ]
 }

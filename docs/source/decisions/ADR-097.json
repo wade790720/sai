@@ -13,7 +13,13 @@
     {
       "on": "2026-11-06",
       "by": "ADR-TIDY-001 (ADR review of 2026-11-06)",
-      "change": "this ADR keeps only the sign-in and the switch of the ChatGPT subscription. Point (3) said that the subscription leads the chain when on, and point (6) said that a plan limit falls back to the next route; both moved to ADR-102, because ADR-098 lets a saved order decide and ADR-099 changed which providers are a fallback."
+      "change": "this ADR keeps only the sign-in and the switch of the ChatGPT subscription. Point (3) said that the subscription leads the chain when on, and point (6) said that a plan limit falls back to the next route; both moved to ADR-102, because ADR-098 lets a saved order decide and ADR-099 changed which providers are a fallback.",
+      "removed": {
+        "decision": [
+          "(3) When on, it leads the chain; when off, it is not in the automatic chain at all.",
+          "(6) A plan limit still falls back to the next route, marked degraded; MODEL-CHAIN-SETTINGS-001 gives the Owner control over that."
+        ]
+      }
     }
   ]
 }

@@ -12,7 +12,13 @@
     {
       "on": "2026-11-06",
       "by": "ADR-TIDY-001 (ADR review of 2026-11-06)",
-      "change": "absorbed ADR-074 point 1 (Jev beside Domain placement). Recorded the Owner decision of 2026-11-06 in points (7) to (10): Jev is used directly for model choice and quote support, under normal consent, with today's rules as the fallback; fetch decisions and the risk gate stay fixed rules. This replaces the earlier sentence that promotion beyond the comparison needs a real-turn evaluation first. The title now says what Jev is."
+      "change": "absorbed ADR-074 point 1 (Jev beside Domain placement). Recorded the Owner decision of 2026-11-06 in points (7) to (10): Jev is used directly for model choice and quote support, under normal consent, with today's rules as the fallback; fetch decisions and the risk gate stay fixed rules. This replaces the earlier sentence that promotion beyond the comparison needs a real-turn evaluation first. The title now says what Jev is.",
+      "removed": {
+        "title": "Reflex shadow mode: Jev decides beside model routing and evidence judging, logged only, off by default",
+        "context": "R-001 provider comparison (docs/reports/2026-10-24-r001-reflex-results.md): on synthetic fixtures Jev scored model routing 98.3% (classify_capability 25%), evidence 93.6% with SUPPORTS precision 1.0, risk 0 false-allow; Laya was not adopted. Owner (2026-10-24) chose to proceed with Jev, and chose a Settings switch that is off by default for the data boundary.",
+        "decision": "(1) sai/runtime/reflex.py: provider-neutral DecisionProvider; JevProvider reads TYPESAFE_API_KEY per call. (2) Shadow only for model_route and evidence: the provider's decision is logged with the baseline and never used (accepted=false). (3) Off unless Settings reflex.jev_shadow is true and a key is set; inert under prefer_mock. (4) Local log data/reflex/shadow.jsonl keeps a 16-hex sha256 of the input, never the text. (5) Read-Now fetch, the research trigger and the PermissionLayer hard rules stay deterministic and are not shadowed.",
+        "consequences": "When on, turn text and claim + quote leave the computer for TypeSafe. Comparison data for R-003 accumulates locally without changing answers. Promotion beyond shadow (R-004) needs a new decision, a real-turn evaluation and a fallback when Jev is unavailable."
+      }
     }
   ]
 }
