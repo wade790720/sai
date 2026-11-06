@@ -61,8 +61,8 @@ OpenAI Terms of Use 與 Service Terms 頁面回 403，沒讀到全文。商業�
 
 1. 安裝：Codex 桌面版或 `npm i -g @openai/codex`。Sai 先找 PATH 上的 `codex`，再找桌面版內附的 `codex.exe`。也可以設 `SAI_CODEX_BIN`。
 2. 登入：在終端機跑 `codex login`，選 ChatGPT。用 `codex login status` 確認。
-3. 開啟：在 `.env.local` 加 `SAI_CODEX_SUBSCRIPTION=1`，重開 runtime。
-4. 關閉：刪掉那一行，或設成 `0`。
+3. 開啟：設定頁的「ChatGPT 訂閱（Codex）」卡片打開開關（CODEX-SUB-SETTINGS-001 起）。`.env.local` 的 `SAI_CODEX_SUBSCRIPTION=1` 會強制開啟並鎖住開關。
+4. 關閉：關掉開關。`SAI_CODEX_SUBSCRIPTION=0` 會整個移除這張卡。
 5. 撤銷登入：`codex logout`。ChatGPT 網頁上的 session 也可以登出。
 
 ## 風險
