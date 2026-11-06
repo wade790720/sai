@@ -1,6 +1,6 @@
 [
   {"id": "ADR-001", "title": "Python-first Sai Core", "status": "accepted", "date": "2026-09-13", "area": "architecture", "file": "decisions/ADR-001.json"},
-  {"id": "ADR-002", "title": "Replaceable models via Model Router / Provider abstraction", "status": "accepted", "date": "2026-09-13", "area": "models", "file": "decisions/ADR-002.json"},
+  {"id": "ADR-002", "title": "Replaceable models via Model Router / Provider abstraction", "retired_on": "2026-11-06", "replaced_by": "ADR-104"},
   {"id": "ADR-003", "title": "Universe isolation for domain expertise", "retired_on": "2026-11-01", "replaced_by": "nothing"},
   {"id": "ADR-004", "title": "Sai owns memory independently of the active model", "retired_on": "2026-11-06", "replaced_by": "ADR-103"},
   {"id": "ADR-005", "title": "UI is a window into the cognitive system", "retired_on": "2026-11-01", "replaced_by": "ADR-080"},
@@ -21,7 +21,7 @@
   {"id": "ADR-020", "title": "Evidence-backed gamified growth is future research", "retired_on": "2026-11-01", "replaced_by": "open question OQ-036"},
   {"id": "ADR-021", "title": "Sai Kernel is user-independent; personal cognition lives in Workspace; portable domain knowledge may be Knowledge Packs", "status": "accepted", "date": "2026-09-13", "area": "architecture", "file": "decisions/ADR-021.json"},
   {"id": "ADR-022", "title": "Knowledge ownership is Bundle-level KnowledgeScope (workspace | knowledge_pack | staging)", "status": "accepted", "date": "2026-09-13", "area": "knowledge", "file": "decisions/ADR-022.json"},
-  {"id": "ADR-023", "title": "Sai Core owns interaction semantics; ModelRouter owns providers (RUNTIME-002)", "status": "accepted", "date": "2026-09-13", "area": "runtime", "file": "decisions/ADR-023.json"},
+  {"id": "ADR-023", "title": "Sai Core owns interaction semantics; ModelRouter owns providers (RUNTIME-002)", "retired_on": "2026-11-06", "replaced_by": "ADR-104"},
   {"id": "ADR-024", "title": "One EventBus carries RuntimeEvents; UI must not invent activity", "status": "accepted", "date": "2026-09-13", "area": "runtime", "file": "decisions/ADR-024.json"},
   {"id": "ADR-025", "title": "Home route is Sai Core live runtime UI; legacy mock shell is secondary", "retired_on": "2026-11-01", "replaced_by": "nothing"},
   {"id": "ADR-026", "title": "Runtime History survives restart via startup replay of existing JSONL; Memory Records are a separate, non-automatic append-only store", "status": "accepted", "date": "2026-09-14", "area": "runtime", "file": "decisions/ADR-026.json"},
@@ -101,5 +101,6 @@
   {"id": "ADR-100", "title": "A retired SPEC section, state part or ADR is deleted; its index keeps one line", "status": "accepted", "date": "2026-11-06", "area": "docs", "file": "decisions/ADR-100.json"},
   {"id": "ADR-103", "title": "Sai keeps its data in its own files on this computer; the storage can be replaced", "status": "accepted", "date": "2026-11-06", "area": "persistence", "file": "decisions/ADR-103.json"},
   {"id": "ADR-102", "title": "The model chain: the Owner's provider order, fallback, models and keys inside a provider, and what happens when a call fails", "status": "accepted", "date": "2026-11-06", "area": "models", "file": "decisions/ADR-102.json"},
+  {"id": "ADR-104", "title": "Sai Core owns the conversation; every model call goes through the model router", "status": "accepted", "date": "2026-11-06", "area": "models", "file": "decisions/ADR-104.json"},
   {"id": "ADR-101", "title": "Every model of an enabled provider is checked in the background when Sai opens", "status": "accepted", "date": "2026-11-06", "area": "runtime", "file": "decisions/ADR-101.json"}
 ]

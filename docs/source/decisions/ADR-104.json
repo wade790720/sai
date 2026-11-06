@@ -1,0 +1,24 @@
+{
+  "id": "ADR-104",
+  "title": "Sai Core owns the conversation; every model call goes through the model router",
+  "status": "accepted",
+  "date": "2026-11-06",
+  "spec_version": "0.32",
+  "area": "models",
+  "context": "Sai must not become a wrapper around one vendor. ADR-002 set the router and adapter rule and ADR-023 set what Sai Core owns. This ADR states both together. The order of providers and models, and what happens on an error, are in ADR-102.",
+  "decision": "(1) Every model call goes through the model router and then a provider adapter. Sai Core never uses a vendor's library directly. (2) Sai Core owns the meaning of an interaction: the request, the run and the response; a bounded context for each turn; and a fixed rule that sorts a request by the kind of work it needs. (3) The router owns providers: which one answers, in what order, and what happens when one fails (ADR-102). (4) A missing key or endpoint never stops Sai from starting. (5) A mock answer is never shown as a real model's answer. When the mock model answers, the run says so. When it may answer is in ADR-102. (6) The browser talks only to Sai's local HTTP server and never holds a key.",
+  "consequences": [
+    "A provider can be added or removed without a change to Sai Core",
+    "A cloud provider counts as verified only after a real call through this same loop"
+  ],
+  "checked_against": [
+    "ADR-002",
+    "ADR-023",
+    "ADR-102"
+  ],
+  "replaces": [
+    "ADR-002",
+    "ADR-023"
+  ],
+  "acceptance_note": "Owner asked on 2026-11-06 for the ADRs to be tidied against the review of that day (docs/reports/2026-11-06-adr-review.md) and for the merge groups to go first. This ADR joins decisions that were already accepted; it adds no new rule except where it names an Owner decision of 2026-11-06."
+}
