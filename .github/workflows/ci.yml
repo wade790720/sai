@@ -20,7 +20,9 @@ concurrency:
 jobs:
   python:
     name: Python - validate_docs and full pytest
-    runs-on: ubuntu-latest
+    # Owner-hosted runner in WSL (24 cores); GitHub's private-repo runner has 2.
+    # One runner, so a second PR's job queues until the first finishes.
+    runs-on: [self-hosted, Linux, sai-wsl]
     timeout-minutes: 30
     env:
       PYTHONPATH: ${{ github.workspace }}
@@ -28,11 +30,15 @@ jobs:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
-      - uses: actions/setup-python@v7
-        with:
-          python-version: '3.13'
-      - name: Install Python dependencies
-        run: python -m pip install --disable-pip-version-check -e ".[dev]"
+      # uv's standalone Python finds libpython by itself. setup-python's build on a
+      # self-hosted runner needs LD_LIBRARY_PATH, which the sandbox child's env drops.
+      - uses: astral-sh/setup-uv@v10.3.2
+      - name: Install Python 3.13 and dependencies
+        run: |
+          uv venv --python 3.13 "$RUNNER_TEMP/venv"
+          echo "$RUNNER_TEMP/venv/bin" >> "$GITHUB_PATH"
+          echo "VIRTUAL_ENV=$RUNNER_TEMP/venv" >> "$GITHUB_ENV"
+          VIRTUAL_ENV="$RUNNER_TEMP/venv" uv pip install -e ".[dev]"
       # Some Python tests run UI checks through node (ui/scripts/*.mjs needs ui/node_modules).
       - uses: actions/setup-node@v6
         with:
@@ -45,7 +51,11 @@ jobs:
       - name: Validate living docs (layout, BRIEF, reading budget)
         run: python scripts/validate_docs.py
       - name: Full pytest suite
-        run: python -m pytest -q -n auto --dist loadgroup
+        # A fresh temp tree per job. /tmp persists on this runner, and pytest's cleanup of old
+        # basetemp dirs uses rmdir(dir_fd=...), which tests/sandbox.py reads as a repo path.
+        env:
+          TMPDIR: ${{ runner.temp }}
+        run: python -m pytest -q -n 12 --dist loadgroup
 
   ui:
     name: UI - vitest, lint and build
