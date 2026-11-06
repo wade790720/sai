@@ -1,0 +1,226 @@
+/**
+ * @vitest-environment happy-dom
+ */
+import { act } from 'react'
+import { createRoot, type Root } from 'react-dom/client'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { i18n } from '../../i18n'
+import { ProviderControl } from './ProviderControl'
+
+;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
+
+type Login = { state: string; in_progress: boolean } | null
+
+function codexCard(login: Login, forcedBy: string | null = null) {
+  return {
+    id: 'codex_subscription',
+    label: 'ChatGPT 訂閱（Codex）',
+    kind: 'subscription',
+    billing: 'subscription',
+    fallback: true,
+    configured: login?.state === 'SIGNED_IN',
+    enabled: true,
+    enabled_forced_by: forcedBy,
+    login,
+    credential: null,
+    model: '',
+    model_source: 'config',
+    env_var: null,
+    env_model: null,
+    config_model: '',
+    env_overridden: false,
+    endpoint: null,
+    known_models: [],
+    health: 'UNKNOWN',
+    route: null,
+    other_routes: [],
+    usage_observed: [],
+    usage_provider_reported: null,
+    usage_tracked: null,
+    usage_capability: '',
+    model_chain: [{ capability: 'GENERAL', models: [] }],
+    chain_next: null,
+  }
+}
+
+const keyCard = (id = 'openai', label = 'OpenAI') => ({
+  ...codexCard(null), id, label, kind: 'cloud', billing: 'paid', configured: true, model: 'gpt-x',
+  credential: { hint: '···abcd', docs_url: 'https://example.invalid' }, known_models: ['gpt-x'],
+})
+
+const view = (...cards: unknown[]) => ({
+  active: null,
+  next_route: null,
+  fallback_order: cards.map((c) => (c as { id: string }).id),
+  unavailable_routes: 0,
+  providers: cards,
+})
+
+let root: Root | null = null
+
+afterEach(() => {
+  act(() => { root?.unmount() })
+  root = null
+  document.body.innerHTML = ''
+  vi.unstubAllGlobals()
+})
+
+type OnFetch = (url: string, method: string, body: string) => unknown
+
+/** Mount the page and open the first row's 編輯. */
+async function mount(card: unknown, onFetch: OnFetch = () => view(card)) {
+  await i18n.changeLanguage('zh-TW')
+  vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => ({
+    ok: true,
+    status: 200,
+    json: async () => onFetch(String(input), (init?.method ?? 'GET').toUpperCase(), String(init?.body ?? '')),
+  })))
+  const host = document.createElement('div')
+  document.body.appendChild(host)
+  root = createRoot(host)
+  await act(async () => { root!.render(<ProviderControl />) })
+  await vi.waitFor(() => expect(host.querySelector('.sai-chain__row')).toBeTruthy())
+  await act(async () => { host.querySelector<HTMLButtonElement>('.sai-chain__edit')!.click() })
+  return document.querySelector<HTMLElement>('.sai-drawer')!
+}
+
+const buttons = (el: HTMLElement) => [...el.querySelectorAll('button')].map((b) => b.textContent?.trim())
+const button = (el: HTMLElement, text: string) => [...el.querySelectorAll('button')].find((b) => b.textContent?.trim() === text)!
+
+describe('the page', () => {
+  it('has the chain list and no provider card grid', async () => {
+    await mount(codexCard({ state: 'SIGNED_IN', in_progress: false }))
+    expect(document.querySelector('.sai-engines__grid')).toBeNull()
+    expect(document.querySelector('.sai-engine-card')).toBeNull()
+    expect(document.querySelector('.sai-chain__row')).toBeTruthy()
+  })
+})
+
+describe('subscription sign in, in the editor', () => {
+  it('offers sign out when signed in', async () => {
+    const drawer = await mount(codexCard({ state: 'SIGNED_IN', in_progress: false }))
+    expect(drawer.textContent).toContain('已用 ChatGPT 登入')
+    expect(buttons(drawer)).toContain('登出')
+    expect(buttons(drawer)).not.toContain('登入')
+    expect(drawer.textContent).toContain('只限本機個人使用')
+  })
+
+  it('offers sign in when signed out and shows that state as the status', async () => {
+    const drawer = await mount(codexCard({ state: 'SIGNED_OUT', in_progress: false }))
+    expect(buttons(drawer)).toContain('登入')
+    expect(buttons(drawer)).not.toContain('登出')
+    expect(drawer.querySelector('.sai-engines__pill')?.textContent).toBe('尚未登入')
+    expect(drawer.textContent).not.toContain('未設定金鑰')
+  })
+
+  it('offers no sign in when Codex is missing', async () => {
+    const drawer = await mount(codexCard({ state: 'NOT_FOUND', in_progress: false }))
+    expect(drawer.textContent).toContain('找不到 Codex')
+    expect(buttons(drawer)).not.toContain('登入')
+  })
+
+  it('tells the person to finish in the browser and blocks a second sign in', async () => {
+    const drawer = await mount(codexCard({ state: 'SIGNED_OUT', in_progress: true }))
+    expect(drawer.textContent).toContain('請在瀏覽器完成 ChatGPT 登入…')
+    expect(button(drawer, '登入').disabled).toBe(true)
+  })
+
+  it('polls until the sign in finishes', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    try {
+      let signedIn = false
+      await mount(codexCard({ state: 'SIGNED_OUT', in_progress: true }), () =>
+        view(codexCard(signedIn ? { state: 'SIGNED_IN', in_progress: false } : { state: 'SIGNED_OUT', in_progress: true })),
+      )
+      signedIn = true
+      await act(async () => { await vi.advanceTimersByTimeAsync(2100) })
+      const drawer = document.querySelector<HTMLElement>('.sai-drawer')!
+      expect(buttons(drawer)).toContain('登出')
+      expect(drawer.textContent).not.toContain('請在瀏覽器完成')
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('disables the switch when the environment fixes it', async () => {
+    const drawer = await mount(codexCard({ state: 'SIGNED_IN', in_progress: false }, 'SAI_CODEX_SUBSCRIPTION'))
+    expect(drawer.querySelector<HTMLButtonElement>('[role="switch"]')?.disabled).toBe(true)
+    expect(drawer.textContent).toContain('由 .env.local 的 SAI_CODEX_SUBSCRIPTION 控制')
+  })
+})
+
+const signedIn = { state: 'SIGNED_IN', in_progress: false }
+
+async function openPicker(drawer: HTMLElement) {
+  await act(async () => { drawer.querySelector<HTMLButtonElement>('.sai-picker__trigger')!.click() })
+  return [...document.querySelectorAll('[role="option"]')].map((o) => o.querySelector('.sai-picker__id')?.textContent)
+}
+
+describe('the editor', () => {
+  it('holds the switch, fallback, moves and model, and none of the removed blocks', async () => {
+    const drawer = await mount(keyCard())
+    expect(drawer.querySelector('[role="switch"]')).toBeTruthy()
+    expect(drawer.textContent).toContain('可以當備援')
+    expect(buttons(drawer)).toEqual(expect.arrayContaining(['上移', '下移', '測試連線', '儲存']))
+    expect(drawer.querySelector('.sai-picker__trigger')).toBeTruthy()
+    for (const gone of ['設為首選', '首選', '帳戶用量', '設定追蹤額度', 'Sai 已使用', '查看主控台', 'API 費用', '目前提供']) {
+      expect(drawer.textContent).not.toContain(gone)
+    }
+    expect(drawer.querySelector('.sai-drawer__custom-model, .sai-drawer__chain')).toBeNull()
+  })
+
+  it('上移, 下移 and 可以當備援 save the whole chain', async () => {
+    const a = keyCard('openai', 'OpenAI')
+    const b = keyCard('groq', 'Groq')
+    const chains: { order: string[]; fallback: Record<string, boolean> }[] = []
+    const drawer = await mount(a, (url, _method, body) => {
+      if (url.includes('/chain')) chains.push(JSON.parse(body))
+      return view(a, b)
+    })
+    expect(button(drawer, '上移').disabled).toBe(true)
+    await act(async () => { button(drawer, '下移').click() })
+    await vi.waitFor(() => expect(chains).toHaveLength(1))
+    expect(chains[0].order).toEqual(['groq', 'openai'])
+    await act(async () => { drawer.querySelector<HTMLInputElement>('.sai-drawer__check input')!.click() })
+    await vi.waitFor(() => expect(chains).toHaveLength(2))
+    expect(chains[1].fallback).toEqual({ openai: false, groq: true })
+  })
+
+  it('lists Codex 預設 first, then the live Codex list', async () => {
+    const card = codexCard(signedIn)
+    let asked = false
+    const drawer = await mount(card, (url) => {
+      if (!url.includes('/models')) return view(card)
+      asked = true
+      return { ok: true, models: ['gpt-6.1-sol', 'gpt-6-luna'], source: 'live', error: null }
+    })
+    await vi.waitFor(() => expect(asked).toBe(true))
+    await act(async () => {})
+    expect(await openPicker(drawer)).toEqual(['Codex 預設', 'gpt-6.1-sol', 'gpt-6-luna'])
+    expect(drawer.textContent).toContain('測試連線會用掉一次 ChatGPT 方案額度，不按量計費。')
+  })
+
+  it('says when the live Codex list failed and the configured list shows', async () => {
+    const card = { ...codexCard(signedIn), known_models: ['gpt-a'] }
+    const drawer = await mount(card, (url) =>
+      url.includes('/models') ? { ok: true, models: ['gpt-a'], source: 'config', error: 'BAD_RESPONSE' } : view(card))
+    await vi.waitFor(() => expect(drawer.textContent).toContain('無法取得即時清單'))
+    expect(await openPicker(drawer)).toEqual(['Codex 預設', 'gpt-a'])
+  })
+
+  it('saves Codex 預設 as an empty model, which clears a saved one', async () => {
+    const card = { ...codexCard(signedIn), model: 'gpt-a', known_models: ['gpt-a'] }
+    const posts: string[] = []
+    const drawer = await mount(card, (url, method, body) => {
+      if (method === 'POST') posts.push(`${url} ${body}`)
+      return { ...view(card), check: null }
+    })
+    await openPicker(drawer)
+    await act(async () => {
+      ;[...document.querySelectorAll<HTMLElement>('[role="option"]')].find((o) => o.textContent?.includes('Codex 預設'))!.click()
+    })
+    await act(async () => { button(drawer, '儲存').click() })
+    await vi.waitFor(() => expect(posts).toHaveLength(1))
+    expect(posts[0]).toMatch(/\/v1\/providers\/codex_subscription\/settings \{"model":""\}/)
+  })
+})

@@ -82,17 +82,7 @@
   background: var(--sai-surface-1);
 }
 
-/* The engine card opener and its switch are not page buttons. */
-.sn-set-page .sai-engine-card__main {
-  padding: var(--sai-space-12) var(--sai-space-12) var(--sai-space-8);
-  border: 0;
-  border-radius: 0;
-  background: transparent;
-  color: inherit;
-  font: inherit;
-  text-align: left;
-}
-
+/* The provider switch is not a page button. */
 .sn-set-page .sai-engine-switch {
   padding: var(--sai-space-2) 0;
   border: 0;

@@ -206,6 +206,26 @@ class CodexCliProvider(ModelProvider):
                 pass  # the cache is dropped below; the next check reports what is true
         self._login = None
 
+    def list_models(self) -> list[str]:
+        """The models the Codex app offers, in its order. `codex debug models`
+        reads the CLI's model list; it calls no model and spends no plan quota."""
+        from sai.models.model_catalog import CatalogError
+
+        cmd = self.resolve_command()
+        if not cmd:
+            raise CatalogError("NOT_FOUND")
+        try:
+            proc = subprocess.run(
+                [cmd, "debug", "models"], stdin=subprocess.DEVNULL, capture_output=True,
+                text=True, encoding="utf-8", errors="replace", timeout=30, env=_child_env(),
+            )
+            rows = json.loads(proc.stdout).get("models") if proc.returncode == 0 else None
+        except (OSError, subprocess.SubprocessError, ValueError, AttributeError):
+            rows = None
+        if not isinstance(rows, list):
+            raise CatalogError("BAD_RESPONSE")
+        return [str(m["slug"]) for m in rows if isinstance(m, dict) and m.get("slug") and m.get("visibility") == "list"]
+
     def configured(self) -> bool:
         return self.login_state() is LoginState.SIGNED_IN
 

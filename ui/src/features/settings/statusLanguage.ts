@@ -62,10 +62,11 @@ export function statusTone(
   return 'muted'
 }
 
-export function formatTokens(n: number): string {
-  if (n >= 1_000_000) return `${(n / 1_000_000).toFixed(1)}M`
-  if (n >= 1000) return `${(n / 1000).toFixed(n >= 10000 ? 0 : 1)}K`
-  return String(n)
+/** A subscription that is not signed in says so, instead of "no key". */
+export function cardStatus(card: ProviderCard): string {
+  return card.login && card.login.state !== 'SIGNED_IN'
+    ? LOGIN_TEXT[card.login.state]
+    : humanStatus(card.health, card.route, card.configured)
 }
 
 /** Sentence words. The compact pill keeps its own shorter labels. */

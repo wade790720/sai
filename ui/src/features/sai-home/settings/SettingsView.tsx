@@ -19,7 +19,7 @@ const EditorSetting = import.meta.env.DEV
   ? lazy(() => import('../../dev-docs/EditorSetting').then((m) => ({ default: m.EditorSetting })))
   : null
 
-/** Provider cards (key inside each), language, outbound switches, the browser extension and Google Drive. Decision F: no runtime process controls. */
+/** The model chain (each key behind its 編輯), language, outbound switches, the browser extension and Google Drive. Decision F: no runtime process controls. */
 export function SettingsView({ onReplayFirstRun }: { onReplayFirstRun: () => void }) {
   const { t } = useTranslation('saiSetup')
   const { t: ts } = useTranslation('saiSandbox')
@@ -49,7 +49,7 @@ function PersonSettings({ onReplayFirstRun }: { onReplayFirstRun: () => void }) 
     <div className="sn-set-page">
       <h1>{t('settings.title')}</h1>
 
-      {/* UIUX-FIX-SETTINGS-001: one card per provider; the key form sits inside its card. */}
+      {/* The key form sits in each provider's editor, behind 編輯. */}
       <ProviderControl
         lead={t('keys.lead')}
         renderKey={(card, reload) =>

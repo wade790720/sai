@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { runtimeProviderChain, type ControlCenter, type ProviderCard } from '../../lib/runtimeApi'
 import { useSettingsCopy } from './settingsCopy'
+import { cardStatus, statusTone } from './statusLanguage'
 
 const BILLING: Record<string, string> = {
   subscription: '訂閱',
@@ -9,9 +10,30 @@ const BILLING: Record<string, string> = {
   local: '本機',
 }
 
+/** Save a whole chain: the order of `cards`, and which may stand in as fallback. */
+export function saveChain(cards: ProviderCard[]): Promise<ControlCenter> {
+  return runtimeProviderChain({
+    order: cards.map((c) => c.id),
+    fallback: Object.fromEntries(cards.map((c) => [c.id, c.fallback !== false])),
+  })
+}
+
+/** `cards` with the row at `from` moved to `to`; null when the move goes nowhere. */
+export function moved(cards: ProviderCard[], from: number, to: number): ProviderCard[] | null {
+  if (from === to || to < 0 || to >= cards.length) return null
+  const next = [...cards]
+  const [row] = next.splice(from, 1)
+  next.splice(to, 0, row)
+  return next
+}
+
 /** The Owner's provider order: Sai tries the providers top to bottom.
- *  Drag a row, or use ↑ ↓; every change saves at once. */
-export function ChainOrder({ view, onView }: { view: ControlCenter; onView: (v: ControlCenter) => void }) {
+ *  Drag a row to reorder; the change saves at once. 編輯 opens the provider. */
+export function ChainOrder({ view, onView, onEdit }: {
+  view: ControlCenter
+  onView: (v: ControlCenter) => void
+  onEdit: (card: ProviderCard) => void
+}) {
   const copy = useSettingsCopy()
   const [rows, setRows] = useState<ProviderCard[]>(view.providers)
   const [dragging, setDragging] = useState<number | null>(null)
@@ -19,27 +41,18 @@ export function ChainOrder({ view, onView }: { view: ControlCenter; onView: (v: 
   const [error, setError] = useState<string | null>(null)
   useEffect(() => setRows(view.providers), [view.providers])
 
-  async function save(next: ProviderCard[]) {
+  async function move(from: number, to: number) {
+    const next = moved(rows, from, to)
+    if (!next) return
     const previous = rows
     setRows(next)
     setError(null)
     try {
-      onView(await runtimeProviderChain({
-        order: next.map((c) => c.id),
-        fallback: Object.fromEntries(next.map((c) => [c.id, c.fallback !== false])),
-      }))
+      onView(await saveChain(next))
     } catch {
       setRows(previous)
       setError(copy('順序沒有存成功，請再試一次。'))
     }
-  }
-
-  function move(from: number, to: number) {
-    if (from === to || to < 0 || to >= rows.length) return
-    const next = [...rows]
-    const [row] = next.splice(from, 1)
-    next.splice(to, 0, row)
-    void save(next)
   }
 
   const label = (c: ProviderCard) => (c.kind === 'local' ? copy('本機模型') : c.label)
@@ -49,38 +62,29 @@ export function ChainOrder({ view, onView }: { view: ControlCenter; onView: (v: 
       <p className="sai-engines__label">{copy('模型鏈順序')}</p>
       <p className="sai-chain__hint">{copy('Sai 由上往下試。拖拉調整順序；沒勾「可以當備援」的供應商，只在排第一時使用。')}</p>
       <ol className="sai-chain__list">
-        {rows.map((c, i) => (
-          <li
-            key={c.id}
-            data-id={c.id}
-            className={`sai-chain__row${c.enabled ? '' : ' is-off'}${dragging === i ? ' is-dragging' : ''}`}
-            draggable
-            onDragStart={(e) => { dragFrom.current = i; setDragging(i); e.dataTransfer?.setData('text/plain', c.id) }}
-            onDragOver={(e) => e.preventDefault()}
-            onDrop={(e) => { e.preventDefault(); if (dragFrom.current !== null) move(dragFrom.current, i); dragFrom.current = null; setDragging(null) }}
-            onDragEnd={() => { dragFrom.current = null; setDragging(null) }}
-          >
-            <span className="sai-chain__grip" aria-hidden="true">⋮⋮</span>
-            <span className="sai-chain__pos">{i + 1}</span>
-            <strong className="sai-chain__name">{label(c)}</strong>
-            {c.billing && <span className="sai-chain__billing">{copy(BILLING[c.billing] ?? c.billing)}</span>}
-            {!c.enabled && <span className="sai-chain__off">{copy('停用')}</span>}
-            <label className="sai-chain__fallback">
-              <input
-                type="checkbox"
-                checked={c.fallback !== false}
-                onChange={(e) => void save(rows.map((r) => (r.id === c.id ? { ...r, fallback: e.target.checked } : r)))}
-              />
-              {copy('可以當備援')}
-            </label>
-            <span className="sai-chain__moves">
-              <button type="button" disabled={i === 0} onClick={() => move(i, i - 1)}
-                aria-label={`${label(c)} ${copy('上移')}`}>↑</button>
-              <button type="button" disabled={i === rows.length - 1} onClick={() => move(i, i + 1)}
-                aria-label={`${label(c)} ${copy('下移')}`}>↓</button>
-            </span>
-          </li>
-        ))}
+        {rows.map((c, i) => {
+          const tone = c.enabled ? statusTone(c.health, c.route, c.configured) : 'muted'
+          return (
+            <li
+              key={c.id}
+              data-id={c.id}
+              className={`sai-chain__row${c.enabled ? '' : ' is-off'}${dragging === i ? ' is-dragging' : ''}`}
+              draggable
+              onDragStart={(e) => { dragFrom.current = i; setDragging(i); e.dataTransfer?.setData('text/plain', c.id) }}
+              onDragOver={(e) => e.preventDefault()}
+              onDrop={(e) => { e.preventDefault(); if (dragFrom.current !== null) void move(dragFrom.current, i); dragFrom.current = null; setDragging(null) }}
+              onDragEnd={() => { dragFrom.current = null; setDragging(null) }}
+            >
+              <span className="sai-chain__grip" aria-hidden="true">⋮⋮</span>
+              <span className="sai-chain__pos">{i + 1}</span>
+              <strong className="sai-chain__name">{label(c)}</strong>
+              {c.billing && <span className="sai-chain__billing">{copy(BILLING[c.billing] ?? c.billing)}</span>}
+              <span className={`sai-engines__pill is-${tone}`}>{copy(c.enabled ? cardStatus(c) : '停用')}</span>
+              <button type="button" className="sai-chain__edit" onClick={() => onEdit(c)}
+                aria-label={`${copy('編輯')} ${label(c)}`}>{copy('編輯')}</button>
+            </li>
+          )
+        })}
       </ol>
       {error && <p className="sai-engines__inline-err" role="alert">{error}</p>}
     </div>

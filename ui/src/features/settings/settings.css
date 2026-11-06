@@ -86,34 +86,6 @@
   font-family: inherit;
 }
 
-.sai-engines__now {
-  margin: 0 0 var(--sai-space-14);
-}
-
-.sai-engines__now-line {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: var(--sai-space-4) var(--sai-space-10);
-  margin: 0;
-  font-size: var(--sai-fs-13);
-}
-
-.sai-engines__now-line .sai-engines__label {
-  margin: 0;
-}
-
-.sai-engines__now-line strong {
-  font-weight: 550;
-}
-
-.sai-engines__now-line code {
-  font-family: var(--sai-mono);
-  font-size: var(--sai-fs-12);
-  color: var(--sai-text-secondary);
-  overflow-wrap: anywhere;
-}
-
 .sai-engines__section-head {
   display: flex;
   align-items: center;
@@ -139,138 +111,6 @@
 .sai-engines__add:hover {
   color: var(--sai-accent-soft);
   border-color: rgb(var(--sai-accent-rgb) / 0.35);
-}
-
-.sai-engines__grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--sai-space-10);
-}
-
-@media (max-width: 640px) {
-  .sai-engines__grid {
-    grid-template-columns: 1fr;
-  }
-}
-
-.sai-engine-card {
-  display: grid;
-  grid-template-rows: 1fr auto auto;
-  min-height: 108px;
-  border: 1px solid var(--sai-hairline-strong);
-  background: rgb(var(--sai-black-rgb) / 0.22);
-  transition: border-color 0.15s ease, background 0.15s ease;
-}
-
-.sai-engine-card.is-active {
-  border-color: rgb(var(--sai-accent-rgb) / 0.35);
-}
-
-.sai-engine-card.is-local {
-  border-left: 2px solid var(--sai-sem-knowledge);
-}
-
-.sai-engine-card.is-off {
-  opacity: 0.55;
-}
-
-.sai-engine-card__main {
-  display: grid;
-  grid-template-columns: auto 1fr;
-  grid-template-rows: auto auto auto;
-  gap: var(--sai-space-2) var(--sai-space-8);
-  align-content: start;
-  width: 100%;
-  padding: var(--sai-space-12) var(--sai-space-12) var(--sai-space-8);
-  border: 0;
-  background: transparent;
-  color: inherit;
-  text-align: left;
-  cursor: pointer;
-  font-family: inherit;
-}
-
-.sai-engine-card__main .sai-engines__dot {
-  grid-row: 1;
-  grid-column: 1;
-  margin-top: var(--sai-space-6);
-}
-
-.sai-engine-card__name {
-  grid-row: 1;
-  grid-column: 2;
-  font-size: var(--sai-fs-14);
-  font-weight: 520;
-}
-
-.sai-engine-card__model {
-  grid-row: 2;
-  grid-column: 2;
-  font-family: var(--sai-mono);
-  font-size: var(--sai-fs-11);
-  color: var(--sai-text-secondary);
-  overflow-wrap: anywhere;
-}
-
-.sai-engine-card__main .sai-engines__pill {
-  grid-row: 3;
-  grid-column: 2;
-  margin-top: var(--sai-space-6);
-  justify-self: start;
-}
-
-.sai-engine-card__quota {
-  grid-row: 4;
-  grid-column: 2;
-  margin-top: var(--sai-space-2);
-  font-size: var(--sai-fs-11);
-  color: var(--sai-muted);
-}
-
-.sai-engine-card__checked {
-  grid-row: 5;
-  grid-column: 2;
-  margin-top: var(--sai-space-2);
-  font-size: var(--sai-fs-11);
-  line-height: 1.35;
-  color: var(--sai-muted);
-}
-
-/* The key form inside a card: note, then input and buttons on one line. */
-.sai-engine-card__key {
-  padding: 0 var(--sai-space-12) var(--sai-space-8) 27px;
-}
-
-.sai-engine-card__key .sn-set-key {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: var(--sai-space-6);
-  padding: 0;
-  border-top: 0;
-  font-size: var(--sai-fs-12);
-}
-
-.sai-engine-card__key .sn-set-key__form {
-  grid-column: auto;
-  flex-wrap: nowrap;
-}
-
-.sai-engine-card__key .sn-set-key__form input {
-  width: 0;
-  padding: var(--sai-space-6) var(--sai-space-8);
-  font-size: var(--sai-fs-12);
-}
-
-.sai-engine-card__key .sn-set-key__mask {
-  font-size: var(--sai-fs-12);
-  letter-spacing: 0;
-}
-
-.sai-engine-card__foot {
-  display: grid;
-  gap: var(--sai-space-4);
-  padding: 0 var(--sai-space-12) var(--sai-space-10);
-  justify-items: end;
 }
 
 .sai-engine-switch {
@@ -383,134 +223,6 @@
   color: var(--sai-muted);
 }
 
-.sai-engines__bar {
-  position: relative;
-  display: block;
-  height: 10px;
-  margin: var(--sai-space-8) 0 var(--sai-space-6);
-  border: 1px solid var(--sai-hairline);
-  background: rgb(var(--sai-black-rgb) / 0.25);
-  overflow: hidden;
-}
-
-.sai-engines__bar > span {
-  position: absolute;
-  inset: 0 auto 0 0;
-  background: var(--sai-accent-dim);
-  transition: width 0.2s ease;
-}
-
-.sai-engines__track.is-low .sai-engines__bar > span {
-  background: rgba(196, 168, 110, 0.45);
-}
-
-.sai-engines__track.is-exhausted .sai-engines__bar > span {
-  background: rgb(var(--sai-alert-rgb) / 0.55);
-}
-
-.sai-engines__bar em {
-  position: relative;
-  padding-left: var(--sai-space-6);
-  font-style: normal;
-  font-family: var(--sai-mono);
-  font-size: var(--sai-fs-10);
-  color: var(--sai-text-secondary);
-}
-
-.sai-engines__track-label {
-  margin: 0;
-  font-size: var(--sai-fs-13);
-  font-weight: 520;
-  color: var(--sai-text);
-}
-
-.sai-engines__track-meta,
-.sai-engines__track-pct,
-.sai-engines__track-exp,
-.sai-engines__track-src {
-  margin: var(--sai-space-2) 0 0;
-  font-size: var(--sai-fs-12);
-  color: var(--sai-text-secondary);
-}
-
-.sai-engines__track-src {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--sai-space-4);
-  margin-top: var(--sai-space-6);
-  color: var(--sai-muted);
-  font-size: var(--sai-fs-11-5);
-}
-
-.sai-engines__info {
-  cursor: help;
-  opacity: 0.8;
-}
-
-.sai-drawer__quota-link {
-  display: inline-block;
-  margin-top: var(--sai-space-8);
-  border: 0;
-  background: transparent;
-  color: var(--sai-accent);
-  font-size: var(--sai-fs-12-5);
-  font-family: inherit;
-  cursor: pointer;
-  padding: 0;
-}
-
-/* MODEL-CHAIN-001 §7: free quota that ends within 7 days. */
-.sai-engines__expiry { margin: var(--sai-space-12) 0; padding: var(--sai-space-10) var(--sai-space-12); border: 1px solid var(--sai-accent); border-radius: var(--sai-radius-10); font-size: var(--sai-fs-12-5); }
-.sai-engines__expiry ul { margin: var(--sai-space-4) 0 0; padding-left: var(--sai-space-18); }
-
-/* MODEL-CHAIN-001: a provider's model chain, one group per capability. */
-.sai-drawer__chain { margin-top: var(--sai-space-16); }
-.sai-drawer__chain-cap { margin: var(--sai-space-8) 0 var(--sai-space-4); color: var(--sai-muted); font-size: var(--sai-fs-12); }
-.sai-drawer__chain ol { margin: 0; padding-left: var(--sai-space-18); display: grid; gap: var(--sai-space-6); }
-.sai-drawer__chain li { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sai-space-6); font-size: var(--sai-fs-12-5); }
-.sai-drawer__chain li .sai-drawer__quota-link { margin-top: 0; }
-.sai-drawer__chain li.is-in-use code { font-weight: 600; }
-.sai-drawer__chain-tag { border: 1px solid currentColor; border-radius: var(--sai-radius-pill); padding: 0 var(--sai-space-6); font-size: var(--sai-fs-11); color: var(--sai-muted); }
-.sai-drawer__chain-tag.is-in-use { color: var(--sai-accent); }
-.sai-drawer__chain-meta { color: var(--sai-muted); font-size: var(--sai-fs-11-5); }
-
-.sai-drawer__quota-form {
-  display: grid;
-  gap: var(--sai-space-10);
-  margin-top: var(--sai-space-4);
-}
-
-.sai-engines__advanced-root {
-  margin-top: 36px;
-  border-top: 1px solid var(--sai-hairline);
-  padding-top: var(--sai-space-12);
-  font-size: var(--sai-fs-12-5);
-  color: var(--sai-muted);
-}
-
-.sai-engines__advanced-root summary {
-  cursor: pointer;
-  color: var(--sai-text-secondary);
-}
-
-.sai-engines__diag {
-  margin-top: var(--sai-space-10);
-  font-size: var(--sai-fs-12);
-  color: var(--sai-text-secondary);
-  line-height: 1.55;
-}
-
-.sai-engines__diag ul {
-  margin: var(--sai-space-8) 0 0;
-  padding: 0;
-  list-style: none;
-}
-
-.sai-engines__diag li {
-  margin-bottom: var(--sai-space-4);
-}
-
-
 /* Drawer */
 
 .sai-drawer-backdrop {
@@ -576,14 +288,6 @@
   color: var(--sai-text-secondary);
 }
 
-.sai-drawer__masked {
-  margin: 0;
-  font-family: var(--sai-mono);
-  font-size: var(--sai-fs-13);
-  color: var(--sai-text-secondary);
-  letter-spacing: 0.04em;
-}
-
 .sai-drawer__field {
   display: grid;
   gap: var(--sai-space-6);
@@ -592,8 +296,7 @@
 }
 
 .sai-drawer__field select,
-.sai-drawer__field input,
-.sai-drawer__custom-model {
+.sai-drawer__field input {
   width: 100%;
   box-sizing: border-box;
   border: 1px solid var(--sai-hairline-strong);
@@ -625,41 +328,14 @@
 }
 
 .sai-drawer__field select:focus,
-.sai-drawer__field input:focus,
-.sai-drawer__custom-model:focus {
+.sai-drawer__field input:focus {
   border-color: rgb(var(--sai-accent-rgb) / 0.45);
 }
 
 .sai-drawer__field select:focus-visible,
-.sai-drawer__field input:focus-visible,
-.sai-drawer__custom-model:focus-visible {
+.sai-drawer__field input:focus-visible {
   outline: var(--sai-focus-ring);
   outline-offset: var(--sai-focus-offset);
-}
-
-.sai-drawer__custom-model {
-  margin-top: var(--sai-space-4);
-  font-family: var(--sai-font);
-  font-size: var(--sai-fs-12);
-}
-
-.sai-drawer__usage {
-  padding-top: var(--sai-space-4);
-  font-size: var(--sai-fs-13);
-}
-
-.sai-drawer__usage a {
-  display: inline-block;
-  margin-top: var(--sai-space-6);
-  color: var(--sai-accent);
-  text-decoration: none;
-  font-size: var(--sai-fs-12-5);
-}
-
-.sai-drawer__obs {
-  margin: var(--sai-space-8) 0 0;
-  font-size: var(--sai-fs-13);
-  color: var(--sai-text-secondary);
 }
 
 .sai-drawer__actions {
@@ -768,7 +444,12 @@
 .sai-chain__row.is-off .sai-chain__name { color: var(--sai-muted); }
 .sai-chain__grip { color: var(--sai-muted); }
 .sai-chain__pos { color: var(--sai-muted); min-width: 1.2em; }
-.sai-chain__billing, .sai-chain__off { border: 1px solid currentColor; border-radius: var(--sai-radius-pill); padding: 0 var(--sai-space-6); font-size: var(--sai-fs-11); color: var(--sai-muted); }
-.sai-chain__fallback { margin-left: auto; display: inline-flex; align-items: center; gap: var(--sai-space-4); }
-.sai-chain__moves { display: inline-flex; gap: var(--sai-space-4); }
-.sai-chain__moves button { min-width: 28px; }
+.sai-chain__billing { border: 1px solid currentColor; border-radius: var(--sai-radius-pill); padding: 0 var(--sai-space-6); font-size: var(--sai-fs-11); color: var(--sai-muted); }
+.sai-chain__row .sai-engines__pill { margin-left: auto; }
+.sai-drawer__check { display: inline-flex; align-items: center; gap: var(--sai-space-6); font-size: var(--sai-fs-13); }
+.sai-drawer__moves { display: inline-flex; gap: var(--sai-space-6); }
+
+/* The API key form (from the Settings page) inside the editor: note, then input and buttons on one line. */
+.sai-drawer__key .sn-set-key { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--sai-space-6); padding: 0; border-top: 0; font-size: var(--sai-fs-12); }
+.sai-drawer__key .sn-set-key__form { justify-content: flex-start; flex-wrap: nowrap; }
+.sai-drawer__key .sn-set-key__form input { width: 0; flex: 1; }
