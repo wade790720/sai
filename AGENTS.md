@@ -4,7 +4,7 @@
 
 Read this file and `docs/source/BRIEF.md` (generated summary: version, phase, priorities, system status, where everything is). **Nothing else is required up front.** Detail behind each rule below: [`docs/handbook/04-developer/agent-reference.md`](docs/handbook/04-developer/agent-reference.md).
 
-## Reading budget (DOCS-CONTEXT-BUDGET-001)
+## Reading budget
 
 - **Never read `SPEC.yaml`, `CURRENT_STATE.json`, `DECISIONS.json` or `LOG.jsonl` whole.** The first three are indexes; their content is one file per part in `docs/source/spec/`, `state/`, `decisions/`. Read the part the task names:
   - `python scripts/ctx.py spec <key>`: one SPEC section (`ctx.py spec` lists them)
@@ -25,25 +25,31 @@ Read this file and `docs/source/BRIEF.md` (generated summary: version, phase, pr
 
 ## Editing canonical docs
 
-- SPEC: edit the section file in `docs/source/spec/`. A new section is a new file plus a line in `SPEC.yaml` `sections` (list order = SPEC order). A version bump changes `spec/system.yaml` `system.version` and `SPEC.yaml` `system_version`.
-- CURRENT_STATE: edit the part file in `docs/source/state/`; small values sit inline in `CURRENT_STATE.json`. A new system is `state/systems/<name>.json` plus its name in `systems.order`.
-- ADR: add `docs/source/decisions/ADR-NNN.json`, then `python scripts/ctx.py reindex`.
-- Retiring something: `python scripts/ctx.py archive spec|state|adr ...` moves it to `archive/`; never delete (ADR-095).
-- LOG: only `python scripts/devlog.py add ...`. Never rewrite or move rows (`verify_log_corrections.py` checks them by row number). `LOG.jsonl` and `executions.jsonl` merge with `merge=union` (`.gitattributes`): appended rows do not conflict, and `git rebase main` keeps the rows of `main` first. `git merge main` puts your rows above them, which moves rows.
-- Then `python scripts/ctx.py brief --write` and `python scripts/validate_docs.py` (it also enforces the reading budget). `ui/src/generated/docs.bundle.json` is generated: never edit it.
+Read [`docs/handbook/04-developer/working-with-docs.md`](docs/handbook/04-developer/working-with-docs.md) only when the ticket edits SPEC, CURRENT_STATE, an ADR or a handbook page. It says which file to edit and which command to run. Three rules apply always:
 
-## Executor rules (2026-10-26)
+- LOG: only `python scripts/devlog.py add ...`. Never rewrite or move rows.
+- Retiring a SPEC part, a state part or an ADR: `python scripts/ctx.py archive ...`. Never delete it (ADR-095).
+- `ui/src/generated/docs.bundle.json` is generated. Never edit it.
+
+## Executor rules
 
 1. **The ticket is the contract**: scope, 不做, acceptance and protected paths come from the Notion ticket. Do not widen scope; report what you did not do.
-2. **One ticket, one branch** from `main`. Never commit to `main`; the Owner merges. PRs merge by **squash only**, so `main` stays linear. Never merge a branch into `main` locally. To bring a branch up to date, use `git rebase main`, never `git merge main`.
+2. **One ticket, one branch** from `main`. Never commit to `main`; the Owner merges. PRs merge by **squash only**, so `main` stays linear. Never merge a branch into `main` locally. To bring a branch up to date, use `git rebase main`, never `git merge main` (it moves LOG rows).
 3. **Protected paths** (architect's; touch only when the ticket says so): `docs/source/ROADMAP.yaml`, `docs/handbook/00-start-here/**`, `docs/handbook/01-vision/**`, `docs/handbook/02-how-sai-works/**`, `docs/handbook/05-tester/**`, `docs/handbook/03-architecture/architecture.md`, `ui/src/features/dev-docs/**`, `scripts/validate_docs.py`.
 4. **No model calls in tests** (mock provider). **No writes to the real `data/`.** Never stop or restart the Owner runtime on 8787.
-5. **Closing a ticket**: paste four checks in the report: `python scripts/validate_docs.py`, pytest, `npx vitest run --dir src` and `npx vite build` (in `ui`). Add one LOG entry, the matching CURRENT_STATE line, and a report (did, did not, needs a decision). Developer pytest: `pytest -q -m quick`. Full suite (`pytest -q -n 4 --dist loadgroup`): CI (`.github/workflows/ci.yml`) runs it with validate_docs, vitest, lint and build on every PR; a PR merges only green. The verifier and the architect read that run. Say which run each number came from.
-6. Docs rules: `docs/handbook/04-developer/working-with-docs.md`. Use Taiwan punctuation in zh-TW prose, and no ADR or SPEC codes in 00/01 pages.
-7. A ticket that changes what a person sees or does ends its report with `## 測試指引`: steps for the matching `docs/handbook/05-tester/` page (click path, exact UI labels, expected result, what not to do). The architect edits that page; the executor does not. With no visible change, write `測試指引：無`.
-8. **One ticket, one session.** The aim is to keep each session's context small. Start each ticket in its own session: a new one, or one started from the current session. Sessions can run at the same time: a ticket does not wait for another ticket's PR, unless its `Depends On` names that ticket. Each session works on its own branch (a worktree when sessions share a checkout). When the ticket's PR merges, end that session; do not take the next ticket there. The next session reads this file and BRIEF for state. Subagents for parts of the same ticket are fine.
-9. **Replace means delete.** When a ticket replaces code, a config key, a flag or a UI path, the same PR deletes the old one and its tests. Do not leave it "for later". Canonical docs (SPEC parts, state parts, ADRs) are archived with `ctx.py archive`, not deleted (ADR-095). List what you deleted in the report.
-10. **Dead-code scan per milestone.** When a milestone closes, run `vulture sai --min-confidence 80` (Python) and `npx knip` (in `ui`). Check each hit by hand before deleting: dynamic imports, routes and test fixtures give false positives. Delete in one cleanup PR, and log the scan in LOG.
+5. **Checks before a PR: run only what the change touches.**
+   - Python (`sai/`, `tests/`, `scripts/`, `config/`): `pytest -q -m quick`.
+   - `ui/`: `npx vitest run --dir src` and `npx vite build` (in `ui`).
+   - `docs/source/`, `docs/handbook/` or this file: `python scripts/ctx.py brief --write`, then `python scripts/validate_docs.py`.
+
+   Do not run the full suite locally. CI (`.github/workflows/ci.yml`) runs validate_docs, the full pytest suite, vitest, lint and build on every PR; a PR merges only green. The verifier and the architect read that run. In the report, say which run each number came from.
+6. **Closing a ticket has two levels.**
+   - **Wording only** (typo, comment, formatting, wording of a handbook page): the checks in rule 5 and a short report. No LOG entry and no CURRENT_STATE change.
+   - **Everything else**: one LOG entry, the matching CURRENT_STATE line, and a report (did, did not, deleted, needs a decision) that ends with the test guide of rule 8.
+7. Use Taiwan punctuation in zh-TW prose, and no ADR or SPEC codes in 00/01 pages.
+8. A ticket that changes what a person sees or does ends its report with `## 測試指引`: steps for the matching `docs/handbook/05-tester/` page (click path, exact UI labels, expected result, what not to do). The architect edits that page; the executor does not. With no visible change, write `測試指引：無`.
+9. **One ticket, one session.** The aim is to keep each session's context small. Start each ticket in its own session: a new one, or one started from the current session. Sessions can run at the same time: a ticket does not wait for another ticket's PR, unless its `Depends On` names that ticket. Each session works on its own branch (a worktree when sessions share a checkout). When the ticket's PR merges, end that session; do not take the next ticket there. Subagents for parts of the same ticket are fine.
+10. **Replace means delete.** When a ticket replaces code, a config key, a flag or a UI path, the same PR deletes the old one and its tests. Do not leave it "for later". Canonical docs are archived, not deleted (see above).
 
 ## Hard rules
 
@@ -54,10 +60,10 @@ Read this file and `docs/source/BRIEF.md` (generated summary: version, phase, pr
 - Label mocks **MOCK**. Log failures; never hide them. Prefer exists-unverified over a false SUCCESS.
 - Code comments say why, not which ticket. History lives in LOG. Do not mass-rewrite old comments.
 
-## Completion sequence (mandatory)
+## Completion sequence
 
 ```
-IMPLEMENT → VERIFY → UPDATE CURRENT_STATE → APPEND LOG → BRIEF + VALIDATE DOCS → REPORT (with 測試指引)
+IMPLEMENT → VERIFY (rule 5) → CLOSE (rule 6) → REPORT
 ```
 
 Never `IMPLEMENT → CLAIM SUCCESS`.
