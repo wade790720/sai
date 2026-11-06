@@ -1,0 +1,157 @@
+"""Vector index for hybrid retrieval: derived data, never the authority.
+
+One folder per embedding model (`<provider>__<model>__<dim>`), so a model
+change starts a new index and the old one can be deleted. One file,
+`index.bin`: a JSON header line (version, provider, model, dim, one row per
+indexed item with the sha256 of the text that was embedded), then rows x dim
+float32 vectors of unit length. One file means one atomic replace: a stop in
+the middle of a write leaves the earlier index. Deleting the folder loses
+nothing: `sync` rebuilds it from the sources.
+
+Search is a brute-force dot product in plain Python.
+shortcut: about 0.1 s per 2,000 rows of 512 dimensions; past roughly 20,000
+rows a turn waits over a second, then move to numpy or an ANN index.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import math
+import os
+import re
+from array import array
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Callable, Iterable, Optional, Sequence
+
+INDEX_VERSION = 1
+#: Rows embedded per provider call.
+BATCH = 10
+#: The file is rewritten whole, so it is written every this many batches and when sync ends.
+SAVE_EVERY = 20
+_ROW_KEYS = {"bundle_id", "object_id", "source_id", "sha256"}
+
+Key = tuple[Optional[str], str]  # (bundle_id, object_id) inside one workspace
+
+
+@dataclass(frozen=True)
+class IndexItem:
+    key: Key
+    source_id: Optional[str]
+    text: str
+
+    @property
+    def sha256(self) -> str:
+        return hashlib.sha256(self.text.encode("utf-8")).hexdigest()
+
+
+@dataclass(frozen=True)
+class SyncReport:
+    embedded: int
+    kept: int
+    dropped: int
+    pending: int  # still missing: `limit` was reached
+
+
+def _unit(vec: Sequence[float]) -> list[float]:
+    norm = math.sqrt(sum(x * x for x in vec)) or 1.0
+    return [x / norm for x in vec]
+
+
+def _slug(text: str) -> str:
+    return re.sub(r"[^A-Za-z0-9._-]+", "-", text).strip("-") or "x"
+
+
+class VectorIndex:
+    def __init__(self, root: Path, *, provider: str, model: str, dim: int) -> None:
+        self.provider, self.model, self.dim = provider, model, dim
+        self.file = Path(root) / f"{_slug(provider)}__{_slug(model)}__{dim}" / "index.bin"
+        #: (rows, vectors), replaced as one value so a search never sees half an update.
+        self._data: tuple[list[dict], array] = self._load()
+
+    # -- storage ------------------------------------------------------------
+    def _header(self, rows: list[dict]) -> dict:
+        return {"version": INDEX_VERSION, "provider": self.provider, "model": self.model, "dim": self.dim, "rows": rows}
+
+    def _load(self) -> tuple[list[dict], array]:
+        """A missing, unreadable or foreign index is an empty one: it is rebuilt."""
+        vectors = array("f")
+        try:
+            head, _, raw = self.file.read_bytes().partition(b"\n")
+            header = json.loads(head)
+        except (OSError, ValueError):
+            return [], vectors
+        rows = header.get("rows") if isinstance(header, dict) else None
+        if (not isinstance(rows, list) or header != self._header(rows)
+                or len(raw) != len(rows) * self.dim * 4
+                or not all(isinstance(r, dict) and set(r) == _ROW_KEYS for r in rows)):
+            return [], vectors
+        vectors.frombytes(raw)
+        return rows, vectors
+
+    def _save(self) -> None:
+        rows, vectors = self._data
+        self.file.parent.mkdir(parents=True, exist_ok=True)
+        tmp = self.file.with_suffix(".tmp")
+        tmp.write_bytes(json.dumps(self._header(rows), ensure_ascii=False).encode("utf-8") + b"\n" + vectors.tobytes())
+        os.replace(tmp, self.file)
+
+    # -- build --------------------------------------------------------------
+    def __len__(self) -> int:
+        return len(self._data[0])
+
+    def missing(self, items: Iterable[IndexItem]) -> list[IndexItem]:
+        have = {(r["bundle_id"], r["object_id"]): r["sha256"] for r in self._data[0]}
+        return [i for i in items if have.get(i.key) != i.sha256]
+
+    def sync(self, items: Sequence[IndexItem],
+             embed: Optional[Callable[[list[str]], list[list[float]]]] = None,
+             limit: Optional[int] = None) -> SyncReport:
+        """Make the index match `items`: drop rows whose item is gone or whose
+        text changed, then embed what is missing (at most `limit` rows). When
+        `embed` raises (budget used up, provider down) the error goes to the
+        caller and the batches embedded before it are kept and written."""
+        rows, vectors = self._data
+        want = {i.key: i.sha256 for i in items}
+        keep = [n for n, r in enumerate(rows) if want.get((r["bundle_id"], r["object_id"])) == r["sha256"]]
+        dropped = len(rows) - len(keep)
+        if dropped:
+            kept_vectors = array("f")
+            for n in keep:
+                kept_vectors.extend(vectors[n * self.dim:(n + 1) * self.dim])
+            self._data = ([rows[n] for n in keep], kept_vectors)
+        missing = self.missing(items)
+        todo = missing if limit is None else missing[:limit]
+        embedded, unsaved = 0, bool(dropped)
+        try:
+            for start in range(0, len(todo) if embed else 0, BATCH):
+                batch = todo[start:start + BATCH]
+                new = embed([i.text for i in batch])
+                if len(new) != len(batch) or any(len(v) != self.dim for v in new):
+                    raise ValueError("embedding provider returned a wrong shape")
+                rows, vectors = self._data
+                grown = array("f", vectors)
+                for vec in new:
+                    grown.extend(_unit(vec))
+                self._data = (rows + [{"bundle_id": i.key[0], "object_id": i.key[1], "source_id": i.source_id,
+                                       "sha256": i.sha256} for i in batch], grown)
+                embedded, unsaved = embedded + len(batch), True
+                if (start // BATCH + 1) % SAVE_EVERY == 0:
+                    self._save()
+                    unsaved = False
+        finally:
+            if unsaved:
+                self._save()
+        return SyncReport(embedded=embedded, kept=len(keep), dropped=dropped, pending=len(missing) - embedded)
+
+    # -- search -------------------------------------------------------------
+    def search(self, query: Sequence[float], top_n: int) -> list[tuple[Key, float]]:
+        """Cosine similarity, best first."""
+        rows, vectors = self._data
+        if len(query) != self.dim or not rows:
+            return []
+        q, dim = _unit(query), self.dim
+        scored = [(sum(a * b for a, b in zip(q, vectors[n * dim:(n + 1) * dim])), n) for n in range(len(rows))]
+        scored.sort(reverse=True)
+        return [((rows[n]["bundle_id"], rows[n]["object_id"]), score) for score, n in scored[:top_n]]

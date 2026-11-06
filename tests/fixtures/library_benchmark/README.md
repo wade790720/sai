@@ -28,6 +28,20 @@ python scripts/library_benchmark.py --spawn --env-file <dotenv> --answer-provide
 
 日常用切片：`--docs N` 只用前 N 份文件，`--questions N` 只問前 N 題，`--phases` 從 classify、duplicates、conflicts、answers 選要量的階段（匯入與啟用一定會跑）。完整 100 份只在結案時跑。
 
+```bash
+python scripts/library_benchmark.py --spawn --env-file <dotenv> --answer-providers qwen --prepare
+python scripts/library_benchmark.py --spawn --env-file <dotenv> --answer-providers qwen --reuse <上一步印出的 SAI_ROOT> --phases answers
+python scripts/library_benchmark.py --spawn --env-file <dotenv> --answer-providers qwen --reuse <同一個 SAI_ROOT> --phases answers --hybrid
+```
+
+比較兩種檢索時用這三步。`--prepare` 只做匯入與啟用，留下暫存 SAI_ROOT 並印出路徑。`--reuse` 把那個 SAI_ROOT 複製一份再跑，不重新匯入與啟用，所以兩次問答面對同一個圖書館，前一次的對話也不會留到下一次。`--hybrid` 只在暫存的設定副本打開 `runtime.hybrid_retrieval`，照預覽建立檢索授權，等索引建完才開始量；索引沒建成就停，不會把詞彙檢索的結果當成混合檢索。報告多一列 index 階段，問答表下方寫每題實際用的檢索方式。
+
+```bash
+python scripts/library_retrieval_eval.py --root <--prepare 的 SAI_ROOT> --env-file <dotenv>
+```
+
+只量檢索，不呼叫聊天模型：每一題比較詞彙檢索與混合檢索放進 prompt 的段落，以及不同相關性門檻下的結果。`sai/runtime/hybrid_retriever.py` 的 `RELEVANCE_MIN` 是用這張表選的；換重排模型後要重跑。它會把測試集的合成文件與題目送到 `config/models.yaml` 的 `retrieval` 供應商。
+
 `--spawn` 跑完會刪掉暫存 SAI_ROOT，加 `--keep` 保留。子程序不繼承名稱含 KEY、SECRET、TOKEN、PASS、PAT、CRED 的環境變數（PATH、PATHEXT 與 *PATH 除外）。`--base` 拒絕本機位址上的 8787 與 5173，包含 0.0.0.0、::ffff:127.0.0.1、127.1 這類寫法。只用 mock 時也關掉本機模型路由。
 
 ```bash

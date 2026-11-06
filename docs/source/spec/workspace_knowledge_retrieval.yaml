@@ -70,6 +70,13 @@ workspace_knowledge_retrieval:
     The terms never enter request_text, the prompt, the conversation or growth input; they are
     recorded only as run_summary.query_rewrite {rewritten, terms} (from the CORE_CONTEXT_ASSEMBLED
     event). Known limit: a wrong first-pass hit never triggers a rewrite.
+  hybrid: >
+    RETRIEVAL-HYBRID-001 (ADR-108). With runtime.hybrid_retrieval on and a Library retrieval grant, this
+    retriever supplies the lexical candidates of hybrid retrieval and is its fallback (SPEC hybrid_retrieval).
+    Its scoring, threshold, aliases and limits above are unchanged. The class is split into candidates
+    (everything retrievable), rank (explicit or lexically relevant, best first) and select (the prompt
+    limits); retrieve is rank then select. On a turn where hybrid retrieval ran, the query rewrite below
+    does not run.
   trust: retrieval changes relevance only — authority, verification state, independence groups, workspace scope and catalog rules are untouched
 
 

@@ -22,6 +22,10 @@ runtime:
   # person's data; "related to you" is a separate block a Librarian fills.
   # false = the earlier flow (every turn gets all recalled context).
   answer_then_relate: true
+  # RETRIEVAL-HYBRID-001: Library retrieval adds embedding candidates and a reranker
+  # (config/models.yaml retrieval). It sends text only under a Library retrieval grant;
+  # without one, or with false here, retrieval is lexical.
+  hybrid_retrieval: false
 
 perception:
   enable_active_window: true

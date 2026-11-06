@@ -1,11 +1,17 @@
 system:
   name: Sai
-  version: "0.33"
+  version: "0.34"
   type: Personal Cognitive Operating System
   project_root: "C:\\Users\\Wade_TPE\\Documents\\Sai"
   status: Active
   authority: Wade + Sai Architecture Review
   change_note: >
+    2026-11-06 (RETRIEVAL-HYBRID-001 / ADR-108, Owner decision): version
+    0.34. Library retrieval can be hybrid: lexical and embedding
+    candidates, fused and reranked, under a Library retrieval grant; the
+    vector index is derived data. It is behind runtime.hybrid_retrieval,
+    default OFF; with the flag off or with no grant, retrieval is lexical
+    and nothing is sent (hybrid_retrieval).
     2026-11-06 (MODEL-STATUS-LIVE-001 / ADR-101): version 0.33. Every
     model of an enabled provider is checked in the background at runtime
     start and each time the UI opens (POST /v1/providers/check-all); the

@@ -51,6 +51,14 @@ EXHAUSTED = "exhausted"
 #: DOMAIN-REPORT-P0-001 (ADR-096): a report job runs under its own grant purpose.
 DOMAIN_REPORT = "domain_report"
 
+#: Hybrid retrieval (ADR-108): embedding the library and ranking passages for each question.
+RETRIEVAL = "library_retrieval"
+#: A retrieval grant is used on every chat turn, so it lasts longer than a one-job grant.
+RETRIEVAL_MAX_TTL_HOURS = 24 * 30
+#: Token estimate (one per character sent) the grant allows when the Owner names no cap.
+RETRIEVAL_DEFAULT_TOKENS = 20_000_000
+RETRIEVAL_GRANT_VERSION = 1
+
 MAX_TTL_HOURS = 24
 MAX_CALLS = 3
 DEFAULT_MAX_TOKENS = 30_000
@@ -104,6 +112,8 @@ class LibraryJobs:
         self._wake = threading.Event()
         #: DOMAIN-REPORT-P0-001: set by SaiCore (sai.knowledge.domain_report.DomainReports).
         self.domain_reports: Any = None
+        #: Set by SaiCore (sai.runtime.hybrid_retriever.HybridRetriever), or None with the flag off.
+        self.retrieval: Any = None
 
     # -- rows ----------------------------------------------------------------------
 
@@ -135,7 +145,7 @@ class LibraryJobs:
                 raise ReorgError("budget_invalid")
 
     def grant(self, *, consent: Any, max_calls: Optional[int] = None, max_tokens: Optional[int] = None,
-              ttl_hours: float = MAX_TTL_HOURS, max_cost_usd: Optional[float] = None,
+              ttl_hours: Optional[float] = None, max_cost_usd: Optional[float] = None,
               price_per_mtok_usd: Optional[float] = None) -> dict[str, Any]:
         """An Owner grant for one reorganize job, from the preview the Owner saw.
 
@@ -145,6 +155,9 @@ class LibraryJobs:
         LIB-ACTIVATE-GROWTH-GRANT-001: a consent for purpose library_activate_growth takes
         its own path (_grant_activate_growth): its scope is staging run ids + content hashes.
         """
+        if isinstance(consent, dict) and consent.get("purpose") == RETRIEVAL:
+            return self._grant_retrieval(consent, max_tokens=max_tokens, ttl_hours=ttl_hours,
+                                         max_cost_usd=max_cost_usd, price_per_mtok_usd=price_per_mtok_usd)
         if isinstance(consent, dict) and consent.get("purpose") == DOMAIN_REPORT:
             return self._grant_domain_report(consent, max_cost_usd=max_cost_usd,
                                              price_per_mtok_usd=price_per_mtok_usd, ttl_hours=ttl_hours)
@@ -203,7 +216,7 @@ class LibraryJobs:
             return self._append(self.grants_file, row)
 
     def _grant_activate_growth(self, consent: dict[str, Any], *, max_calls: Optional[int],
-                               max_tokens: Optional[int], ttl_hours: float, max_cost_usd: Optional[float],
+                               max_tokens: Optional[int], ttl_hours: Optional[float], max_cost_usd: Optional[float],
                                price_per_mtok_usd: Optional[float]) -> dict[str, Any]:
         """LIB-ACTIVATE-GROWTH-GRANT-001: a grant to read these staged sources once each and grow Knowledge.
 
@@ -275,7 +288,7 @@ class LibraryJobs:
             return self._append(self.grants_file, row)
 
     def _grant_domain_report(self, consent: dict[str, Any], *, max_cost_usd: Optional[float],
-                             price_per_mtok_usd: Optional[float], ttl_hours: float) -> dict[str, Any]:
+                             price_per_mtok_usd: Optional[float], ttl_hours: Optional[float]) -> dict[str, Any]:
         """DOMAIN-REPORT-P0-001: one report for one Domain and question, two providers, governed search."""
         if self.domain_reports is None:
             raise ReorgError("not_available", 404)
@@ -295,6 +308,98 @@ class LibraryJobs:
         }
         with self._lock:
             return self._append(self.grants_file, row)
+
+    # -- hybrid retrieval (ADR-108) ------------------------------------------------
+
+    def retrieval_preview(self) -> dict[str, Any]:
+        """What a retrieval grant would allow: which service gets the library's passages
+        (for embedding) and each question with its candidate passages (for ranking)."""
+        embedder = getattr(self.retrieval, "embedder", None)
+        if embedder is None:
+            raise ReorgError("not_available", 404)
+        scope = self.retrieval.status(self.library.workspace_id)
+        return {"purpose": RETRIEVAL, "provider": embedder.name,
+                "models": [embedder.embedding_model, embedder.rerank_model], "egress_host": embedder.host,
+                "scope": {"passages": scope["passages"], "chars": scope["chars"]},
+                "index": {"rows": scope["rows"], "pending": scope["pending"]},
+                "grant": self._retrieval_grant()}
+
+    def _retrieval_usable(self, grant: dict[str, Any]) -> Optional[str]:
+        """Why this retrieval grant cannot pay now (budget apart), or None."""
+        problem = self.grant_problem(grant, paid=True)
+        if problem:
+            return problem
+        embedder = getattr(self.retrieval, "embedder", None)
+        if (embedder is None or embedder.name != grant["provider"] or embedder.host != grant["egress_host"]
+                or [embedder.embedding_model, embedder.rerank_model] != grant["models"]):
+            return "engine_changed"
+        router = self.reorg.router
+        # Privacy and the Owner's provider switch: the same check as a chat call to this provider.
+        if router is not None and not router.provider_eligible(grant["provider"], privacy_requirement="balanced"):
+            return "provider_not_allowed"
+        return None
+
+    def _retrieval_grant(self) -> Optional[dict[str, Any]]:
+        """The newest retrieval grant of this Workspace that is not revoked or expired."""
+        mine = [g for g in self._latest(self.grants_file).values()
+                if self._mine(g) and g.get("purpose") == RETRIEVAL and not self.grant_problem(g, paid=True)]
+        return max(mine, key=lambda g: g["authorization"]["at"], default=None)
+
+    def _grant_retrieval(self, consent: dict[str, Any], *, max_tokens: Optional[int], ttl_hours: Optional[float],
+                         max_cost_usd: Optional[float], price_per_mtok_usd: Optional[float]) -> dict[str, Any]:
+        """A grant to send this Workspace's library passages, and each question with its candidate
+        passages, to one service. It covers sources activated later too, until it expires, is
+        revoked or its token cap is used. It replaces any earlier retrieval grant."""
+        self._check_budgets(max_tokens, ttl_hours, max_cost_usd, price_per_mtok_usd)
+        preview = self.retrieval_preview()
+        if any(consent.get(k) != preview[k] for k in ("provider", "models", "egress_host")):
+            raise ReorgError("consent_mismatch", 409)
+        if max_cost_usd is not None and not price_per_mtok_usd:
+            raise ReorgError("price_required")  # Sai has no price table; the Owner states the price
+        hours = min(max(float(ttl_hours or RETRIEVAL_MAX_TTL_HOURS), 0.01), RETRIEVAL_MAX_TTL_HOURS)
+        row = {
+            "id": f"grant_{uuid4().hex[:12]}", "v": RETRIEVAL_GRANT_VERSION, "purpose": RETRIEVAL,
+            "workspace_id": self.library.workspace_id,
+            "provider": preview["provider"], "models": preview["models"], "egress_host": preview["egress_host"],
+            "max_tokens": max(int(max_tokens or RETRIEVAL_DEFAULT_TOKENS), 1),
+            "max_cost_usd": max_cost_usd, "price_per_mtok_usd": price_per_mtok_usd,
+            "expires_at": _iso(_now() + timedelta(hours=hours)), "revoked_at": None,
+            "used_calls": 0, "used_tokens_est": 0,
+            "authorization": {"actor": "owner", "via": "POST /v1/library/grants", "at": _iso(),
+                              "preview": preview["scope"]},
+            "at": _iso(),
+        }
+        with self._lock:
+            # One retrieval grant at a time: with an older one left active, revoking the
+            # newest would let the older one go on paying.
+            for old in self._latest(self.grants_file).values():
+                if self._mine(old) and old.get("purpose") == RETRIEVAL and not old.get("revoked_at"):
+                    self._append(self.grants_file, {**old, "revoked_at": _iso(), "at": _iso()})
+            return self._append(self.grants_file, row)
+
+    def retrieval_permit(self, tokens: int) -> Optional[str]:
+        """None when retrieval may send `tokens` (an estimate: one per character) now, else why not.
+        The use is written before the request, like every other grant.
+
+        shortcut: one grant row per call, and each check reads grants.jsonl; past about
+        10,000 turns on one file, keep the running use in memory and write it less often.
+        """
+        with self._lock:
+            grant = self._retrieval_grant()
+            if grant is None:
+                return "no_grant"
+            problem = self._retrieval_usable(grant)
+            if problem:
+                return problem
+            used = int(grant.get("used_tokens_est") or 0) + int(tokens)
+            if used > int(grant["max_tokens"]):
+                return "token_budget"
+            if grant.get("max_cost_usd") is not None and grant.get("price_per_mtok_usd"):
+                if used / 1_000_000 * float(grant["price_per_mtok_usd"]) > float(grant["max_cost_usd"]):
+                    return "cost_budget"
+            self._append(self.grants_file, {**grant, "used_calls": int(grant.get("used_calls") or 0) + 1,
+                                            "used_tokens_est": used, "at": _iso()})
+            return None
 
     def activate_growth_grant(self, grant_id: Optional[str], run_id: str, *,
                               charge: bool = False) -> tuple[Optional[dict[str, Any]], Optional[str]]:

@@ -23,6 +23,7 @@ from sai.runtime.context import ContextAssembler
 from sai.knowledge.source_alias import SourceAliasStore
 from sai.knowledge.workspace_store import WorkspaceKnowledgeStore
 from sai.runtime.events import EntityRef, RuntimeEventType
+from sai.runtime.hybrid_retriever import HybridRetriever, hybrid_retrieval_from_config
 from sai.runtime.knowledge_retriever import KnowledgeRetriever
 from sai.runtime.query_rewrite import QueryRewriter
 from sai.runtime.question_type import answer_then_relate_from_config
@@ -186,6 +187,7 @@ class SaiCore:
         persist_narratives: bool = False,
         narrative_in_context: Optional[bool] = None,
         answer_then_relate: Optional[bool] = None,
+        hybrid_retrieval: Optional[bool] = None,
         workspace_id: str = DEFAULT_WORKSPACE_ID,
     ) -> None:
         if development_mode is None:
@@ -468,6 +470,14 @@ class SaiCore:
         from sai.knowledge.domain_report import DomainReports
 
         # DOMAIN-REPORT-P0-001 (ADR-096): report jobs run inside LibraryJobs under an Owner grant.
+        if hybrid_retrieval if hybrid_retrieval is not None else hybrid_retrieval_from_config():
+            from sai.models import embedding
+
+            # ADR-108: lexical plus embedding candidates, reranked, under a Library grant.
+            # The lexical retriever stays inside it as the fallback.
+            self.assembler.knowledge_retriever = self.library_jobs.retrieval = HybridRetriever(
+                self.assembler.knowledge_retriever, embedder=embedding.from_router(self.router),
+                index_root=self.knowledge.root.parent / "vector_index", permit=self.library_jobs.retrieval_permit)
         self.domain_reports = DomainReports(self, self.library_jobs)
         self.library_jobs.domain_reports = self.domain_reports
         if not prefer_mock:
@@ -652,6 +662,7 @@ class SaiCore:
                 knowledge_types_used=assembled.knowledge_types_used,
                 memory_used=assembled.memory_used,
                 query_rewrite=assembled.query_rewrite,
+                **({"retrieval": assembled.retrieval} if assembled.retrieval else {}),
                 **({"question_type": assembled.question_type} if getattr(assembled, "question_type", None) else {}),
                 read_sources=[
                     {"kind": s["kind"], "status": s["status"], "host": s["host"]} for s in assembled.read_sources

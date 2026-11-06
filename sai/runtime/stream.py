@@ -359,6 +359,7 @@ class RuntimeEventPublisher:
         knowledge_types_used: list[str] = []
         memory_used: list[dict[str, Any]] = []
         query_rewrite: Optional[dict[str, Any]] = None
+        retrieval: Optional[dict[str, Any]] = None
         question_type: Optional[str] = None
         answer_then_relate: Optional[dict[str, Any]] = None
         model_switches: list[dict[str, Any]] = []  # MODEL-CHAIN-001
@@ -394,6 +395,7 @@ class RuntimeEventPublisher:
                 knowledge_types_used = list(m.get("knowledge_types_used") or [])
                 memory_used = list(m.get("memory_used") or [])
                 query_rewrite = m.get("query_rewrite")
+                retrieval = m.get("retrieval")
                 question_type = m.get("question_type")
             if ev.event_type == RuntimeEventType.CORE_RUN_COMPLETED.value:
                 answer_then_relate = m.get("answer_then_relate")
@@ -439,6 +441,8 @@ class RuntimeEventPublisher:
                 "memory_used": memory_used,
                 # ADR-071 C4: the rewrite is visible here and nowhere else.
                 "query_rewrite": query_rewrite,
+                # Hybrid retrieval: {mode: hybrid | lexical, reason?}; present only with the flag on.
+                **({"retrieval": retrieval} if retrieval else {}),
                 # RUNTIME-ANSWER-THEN-RELATE-001 §6: type, whether the Librarian ran, k, ids, drops.
                 "question_type": question_type,
                 "answer_then_relate": answer_then_relate,

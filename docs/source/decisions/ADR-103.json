@@ -6,7 +6,7 @@
   "spec_version": "0.33",
   "area": "persistence",
   "context": "A memory that lives only in a model's conversation is lost when the model changes. A database, graph or vector stack chosen too early adds cost before the data model exists. These two rules were ADR-004 and ADR-010. This ADR states them together and adds what was decided since.",
-  "decision": "(1) Sai's memory and data belong to Sai, not to the model in use. They are stored under the project data folder on this computer. Changing the model never erases them. (2) Today the storage is files: YAML, JSON and JSONL. No database is in use. (3) Code reaches storage through an interface, so the storage can change without changing rule (1). Files are not assumed to be permanent. (4) The target is a governed SQLite store beside the JSONL files (ADR-059). It is not built, and the switch needs its own authorization. (5) Retrieval: the Owner decided on 2026-11-06 to add hybrid retrieval (word match together with meaning match). Its index, its storage and its design belong to its own ticket and ADR. The earlier sentence of ADR-010, no embedding infrastructure until justified, no longer applies.",
+  "decision": "(1) Sai's memory and data belong to Sai, not to the model in use. They are stored under the project data folder on this computer. Changing the model never erases them. (2) Today the storage is files: YAML, JSON and JSONL. No database is in use. (3) Code reaches storage through an interface, so the storage can change without changing rule (1). Files are not assumed to be permanent. (4) The target is a governed SQLite store beside the JSONL files (ADR-059). It is not built, and the switch needs its own authorization. (5) Retrieval: the Owner decided on 2026-11-06 to add hybrid retrieval (word match together with meaning match). Its index, its storage and its design belong to its own ticket and ADR. That ADR is ADR-108. The earlier sentence of ADR-010, no embedding infrastructure until justified, no longer applies.",
   "consequences": [
     "A model swap keeps Sai's continuity",
     "Stores that a person can open and read are preferred",
@@ -21,5 +21,12 @@
     "ADR-004",
     "ADR-010"
   ],
-  "acceptance_note": "Owner asked on 2026-11-06 for the ADRs to be tidied against the review of that day (docs/reports/2026-11-06-adr-review.md) and for the merge groups to go first. This ADR joins decisions that were already accepted; it adds no new rule except where it names an Owner decision of 2026-11-06."
+  "acceptance_note": "Owner asked on 2026-11-06 for the ADRs to be tidied against the review of that day (docs/reports/2026-11-06-adr-review.md) and for the merge groups to go first. This ADR joins decisions that were already accepted; it adds no new rule except where it names an Owner decision of 2026-11-06.",
+  "amended": [
+    {
+      "on": "2026-11-06",
+      "by": "RETRIEVAL-HYBRID-001 (ADR-108)",
+      "change": "point 5 now names the retrieval ADR (ADR-108)."
+    }
+  ]
 }

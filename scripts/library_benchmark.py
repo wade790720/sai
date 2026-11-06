@@ -60,6 +60,9 @@ PRICES = {
     ("qwen", "deepseek-v4-pro"): (0.55, 2.20),  # estimate; the DashScope list price is not confirmed
     ("qwen", "glm-5.2"): (0.60, 2.20),  # estimate
     ("qwen", "glm-5.1"): (0.60, 2.20),  # estimate
+    # Hybrid retrieval, looked up 2026-11-06. Billed on input only.
+    ("qwen", "text-embedding-v4"): (0.07, 0.0),
+    ("qwen", "qwen3-rerank"): (0.10, 0.0),  # estimate; seen on price lists, not on the DashScope page
 }
 ABSTAIN_MARKERS = (
     "不知道", "沒有提到", "沒有提及", "未提及", "沒有相關", "找不到", "沒有找到", "沒有記載", "沒有寫", "沒有資料", "無法從",
@@ -82,6 +85,8 @@ NUMBER = re.compile(r"(?:(?:US|NT)?\$\s*\d[\d,]*(?:\.\d+)?)|(?:\d[\d,]*(?:\.\d+)
                     r"|households?\b|members?\b|people\b|percent\b|degrees?\b|years?\b|days?\b|hours?\b|minutes?\b"
                     r"|seconds?\b|km\b|kg\b|ml\b|usd\b|dollars?\b))", re.I)
 STAGES = ("import", "activate", "classify", "duplicates", "conflicts", "answers")
+#: --prepare writes this in the scratch root; --reuse reads it instead of importing again.
+STATE_FILE = "benchmark_state.json"
 
 
 # -- the test set ------------------------------------------------------------------------------
@@ -688,10 +693,16 @@ def secret_name(name: str) -> bool:
     return any(w in n for w in ("KEY", "SECRET", "TOKEN", "PASS", "PAT", "CRED")) and not (n.endswith("PATH") or n == "PATHEXT")
 
 
-def spawn(root: Path, env_file: Optional[Path], log: Path) -> tuple[subprocess.Popen, str]:
+def spawn(root: Path, env_file: Optional[Path], log: Path, hybrid: bool = False) -> tuple[subprocess.Popen, str]:
     """An isolated runtime: a new SAI_ROOT with a copy of config/, an empty data/, a free port."""
     root.mkdir(parents=True, exist_ok=True)
     shutil.copytree(ROOT / "config", root / "config", dirs_exist_ok=True)
+    if hybrid:  # in the scratch copy only
+        flag = root / "config" / "sai.yaml"
+        text = flag.read_text(encoding="utf-8")
+        if "hybrid_retrieval: " not in text:
+            raise SystemExit("config/sai.yaml has no runtime.hybrid_retrieval flag")
+        flag.write_text(text.replace("hybrid_retrieval: false", "hybrid_retrieval: true"), encoding="utf-8")
     (root / "config_tuning.json").write_text(json.dumps(tune_config(root)), encoding="utf-8")
     (root / "data").mkdir(exist_ok=True)
     env = {k: v for k, v in os.environ.items() if not secret_name(k)}
@@ -812,13 +823,30 @@ class Bench:
         self.log(f"[{name}] {self.stages[name]['seconds']} s {error or ''}")
         return out
 
-    def run(self, prepare: bool = True, phases: Optional[set[str]] = None) -> dict[str, Any]:
-        """phases: the stages to measure after import and activate, which always run (the others need sources)."""
+    def run(self, prepare: bool = True, phases: Optional[set[str]] = None, reuse: bool = False,
+            hybrid: bool = False) -> dict[str, Any]:
+        """phases: the stages to measure after import and activate (None: all of them). reuse: the
+        library is already in this root (--prepare made it), so import and activate do not run.
+        hybrid: the Owner's retrieval grant and the vector index come before the measured stages."""
         self.live = prepare
         self.result["models"] = prepare_models(self.rt, self.providers) if prepare else {}
-        self.result["phases"] = sorted(phases or STAGES[2:], key=STAGES.index)
-        self.stage("import", self.do_import)
-        self.stage("activate", self.do_activate)
+        self.result["phases"] = sorted(STAGES[2:] if phases is None else phases, key=STAGES.index)
+        state = self.rt.root / STATE_FILE if self.rt.root else None
+        if reuse:
+            saved = json.loads(state.read_text(encoding="utf-8"))
+            self.source_of = saved["source_of"]
+            self.doc_of = {s: d for d, s in self.source_of.items()}
+            self.result.update(triage=saved["triage"], activate=saved["activate"])
+        else:
+            self.stage("import", self.do_import)
+            self.stage("activate", self.do_activate)
+            if state is not None:
+                state.write_text(json.dumps({"source_of": self.source_of, "triage": self.result.get("triage"),
+                                             "activate": self.result.get("activate")}, ensure_ascii=False), encoding="utf-8")
+        if hybrid:
+            self.result["hybrid"] = self.stage("index", self.do_index)
+            if self.stages["index"]["error"]:  # never measure a "hybrid" run that is lexical
+                raise RuntimeError(self.stages["index"]["error"])
         for name in self.result["phases"]:
             self.result[name] = self.stage(name, getattr(self, f"do_{name}"))
         self.result["stages"] = self.stages
@@ -892,6 +920,29 @@ class Bench:
                 self.source_of[doc] = f"source.ingest.{item['run_id']}"
         self.doc_of = {s: d for d, s in self.source_of.items()}
         self.result["activate"] = {"folders": per, "sources": len(self.source_of)}
+
+    def do_index(self) -> dict[str, Any]:
+        """The Owner's retrieval grant from the preview, then wait until every passage is embedded."""
+        status, view = self.rt.call("GET", "/v1/library/retrieval")
+        if status != 200:
+            raise RuntimeError(f"retrieval preview: {status} {view.get('error')}")
+        consent = {k: view[k] for k in ("purpose", "provider", "models", "egress_host")}
+        status, made = self.rt.call("POST", "/v1/library/grants", {"consent": consent})
+        if status != 201:
+            raise RuntimeError(f"retrieval grant: {status} {made.get('error')}")
+        pending, since = None, time.monotonic()
+        while True:
+            _, view = self.rt.call("GET", "/v1/library/retrieval")
+            now = view["index"]["pending"]
+            if not now:
+                break
+            if now != pending:
+                pending, since = now, time.monotonic()
+            elif time.monotonic() - since > 120:
+                raise RuntimeError(f"index build stopped with {now} passages left")
+            time.sleep(2)
+        return {**consent, "scope": view["scope"], "rows": view["index"]["rows"],
+                "used_tokens_est": (view.get("grant") or {}).get("used_tokens_est")}
 
     def _shelves(self) -> dict[str, dict[str, Any]]:
         _, body = self.rt.call("GET", "/v1/library/sources")
@@ -1032,6 +1083,7 @@ class Bench:
                              "seconds": seconds, "provider": r.get("provider"), "model": r.get("model"),
                              "question_type": (md.get("relate") or {}).get("question_type"),
                              "knowledge_basis": len(md.get("knowledge_basis") or []),
+                             "retrieval": (resp.get("run_summary") or {}).get("retrieval"),
                              "answer": (r.get("text") or "")[:1200], **scored})
                 self.log(f"  {provider} {q['id']} {'ok ' if scored['correct'] else 'ERR'} {seconds}s {r.get('model')}")
                 mocks = mocks + 1 if r.get("provider") == "mock" else 0
@@ -1111,7 +1163,7 @@ def report(result: dict[str, Any], meta: dict[str, Any]) -> str:
     out.append(f"| 總費用（估，USD） | {_usd(sum(c or 0 for c in costs))}{'（不含沒有列表價的 ' + '、'.join(missing) + '）' if missing else ''} |")
     out += ["", "### 各階段延遲、token、費用與模型", "",
             "| 階段 | 秒 | 其中等冷卻（秒） | 供應商/模型：呼叫數、輸入、輸出 token | 費用（估，USD） | 錯誤 |", "|---|---|---|---|---|---|"]
-    for name in STAGES:
+    for name in (*STAGES[:2], "index", *STAGES[2:]):
         s = st.get(name)
         if s:
             tok = "<br>".join(f"{k}: {v['calls']} 次、{v['input']}、{v['output']}" for k, v in s["tokens"].items()) or "沒有模型呼叫"
@@ -1131,6 +1183,12 @@ def report(result: dict[str, Any], meta: dict[str, Any]) -> str:
         out += ["", f"**問答在 {stop['question']} 停下：整條模型鏈都沒有模型回答。用完額度的路由：{'、'.join(stop['exhausted']) or '不明'}。**"]
     if result.get("phases") and len(result["phases"]) < len(STAGES) - 2:
         out += ["", f"這次只量：{'、'.join(result['phases'])}（匯入與啟用一定會跑）。"]
+    if meta.get("reuse"):
+        out += ["", "這次沿用 `--prepare` 做好的圖書館（複製一份再跑），沒有重新匯入與啟用。"]
+    hy = result.get("hybrid")
+    if hy:
+        out += ["", f"混合檢索：開啟。授權把圖書館段落與每一題的問題送到 {hy['provider']}（{hy['egress_host']}），"
+                    f"模型 {'、'.join(hy['models'])}。索引 {hy['rows']} 段（{hy['scope']['chars']} 字元）。"]
     prices = "、".join(f"{p}/{m} {i}／{o}" for (p, m), (i, o) in PRICES.items())
     out += ["", f"費用用列表價估算（USD／每百萬 token，輸入／輸出，2026-10-29 查）：{prices}。免費額度內的呼叫實際不收費。"]
     tri, act = result.get("triage") or {}, result.get("activate") or {}
@@ -1178,6 +1236,14 @@ def report(result: dict[str, Any], meta: dict[str, Any]) -> str:
         for r in block["rows"]:
             out.append(f"| {r['id']} | {r['kind']} | {'✓' if r['correct'] else '✗'} | {r['seconds']} | {r['provider']}/{r['model']} | "
                        f"{', '.join(r['cited']) or '—'} | {_cell('；'.join(r['errors']))} |")
+        modes: dict[str, int] = {}
+        for r in block["rows"]:
+            t = r.get("retrieval")
+            if t:
+                label = t["mode"] + (f"（{t['reason']}）" if t.get("reason") else "")
+                modes[label] = modes.get(label, 0) + 1
+        if modes:
+            out += ["", "檢索方式：" + "、".join(f"{k} {v} 題" for k, v in sorted(modes.items())) + "。"]
         out += ["", "<details><summary>每題回答原文</summary>", ""]
         out += [f"**{r['id']}**：{_cell(r['answer'])}\n" for r in block["rows"]]
         out += ["</details>"]
@@ -1197,8 +1263,15 @@ def main(argv: Optional[list[str]] = None) -> int:
     parser.add_argument("--questions", type=int, default=0, help="only the first N questions (a slice)")
     parser.add_argument("--phases", default="", help=f"comma list from {', '.join(STAGES[2:])}; import and activate always run")
     parser.add_argument("--keep", action="store_true", help="keep the scratch SAI_ROOT of --spawn after the run")
+    parser.add_argument("--prepare", action="store_true",
+                        help="with --spawn: import and activate only, keep the scratch SAI_ROOT and print it")
+    parser.add_argument("--reuse", default="",
+                        help="with --spawn: a SAI_ROOT that --prepare made; it is copied, and import and activate do not run")
+    parser.add_argument("--hybrid", action="store_true",
+                        help="with --spawn: turn runtime.hybrid_retrieval on, grant retrieval and build the index first")
     parser.add_argument("--rescore", default="", help="a saved run JSON: score it again with the current gold, no runtime")
-    parser.add_argument("--out", default="", help="results folder (default docs/reports); files are <date>-lib-ideal-001-baseline.md and .json")
+    parser.add_argument("--out", default="", help="results folder (default docs/reports); files are <date>-lib-ideal-001-baseline.md and .json "
+                                                 "(-lexical with --reuse, -hybrid with --hybrid)")
     args = parser.parse_args(argv)
 
     corpus, questions = load()
@@ -1236,9 +1309,15 @@ def main(argv: Optional[list[str]] = None) -> int:
         return 0
 
     proc = None
+    if (args.prepare or args.reuse or args.hybrid) and not args.spawn:
+        parser.error("--prepare, --reuse and --hybrid need --spawn")
     if args.spawn:
         root = Path(tempfile.mkdtemp(prefix="lib-ideal-001-"))
-        proc, base = spawn(root, Path(args.env_file) if args.env_file else None, root / "runtime.log")
+        if args.reuse:
+            if not (Path(args.reuse) / STATE_FILE).is_file():
+                parser.error(f"--reuse: {args.reuse} has no {STATE_FILE}; make it with --prepare")
+            shutil.copytree(args.reuse, root, dirs_exist_ok=True)
+        proc, base = spawn(root, Path(args.env_file) if args.env_file else None, root / "runtime.log", hybrid=args.hybrid)
         rt = Runtime(base, root)
         where = (f"隔離 runtime（`python -m sai.runtime.server`，SAI_ROOT 是新的暫存資料夾，"
                  f"SAI_REQUIRE_ISOLATED_ROOT=1，port {base.rsplit(':', 1)[-1]}）")
@@ -1248,28 +1327,34 @@ def main(argv: Optional[list[str]] = None) -> int:
     else:
         parser.error("give --check, --export, --spawn or --base")
     providers = [p.strip() for p in args.answer_providers.split(",") if p.strip()]
-    phases = {p.strip() for p in args.phases.split(",") if p.strip()} or None
+    phases = set() if args.prepare else ({p.strip() for p in args.phases.split(",") if p.strip()} or None)
     if phases and not phases <= set(STAGES[2:]):
         parser.error(f"--phases takes {', '.join(STAGES[2:])}")
     if providers == ["mock"]:  # no model at all, the local route included
         rt.call("POST", "/v1/providers/local_openai_compatible/settings", {"enabled": False})
     try:
-        result = Bench(rt, corpus, questions, providers).run(prepare=providers != ["mock"], phases=phases)
+        result = Bench(rt, corpus, questions, providers).run(prepare=providers != ["mock"], phases=phases,
+                                                             reuse=bool(args.reuse), hybrid=args.hybrid)
     finally:
         if proc is not None:
             proc.terminate()
             proc.wait(timeout=30)
             restore_config(root)
-            if not args.keep:
+            if not (args.keep or args.prepare):
                 shutil.rmtree(root, ignore_errors=True)
+    if args.prepare:  # nothing was measured: no report
+        print(f"prepared: {root}")
+        return 0
     today = date.today().isoformat()
     folder = Path(args.out) if args.out else ROOT / "docs" / "reports"
     folder.mkdir(parents=True, exist_ok=True)
     commit = subprocess.run(["git", "rev-parse", "--short", "HEAD"], cwd=ROOT, capture_output=True, text=True).stdout.strip()
-    meta = {"date": today, "commit": commit, "runtime": where, "docs": len(corpus["docs"]), "questions": len(questions)}
-    (folder / f"{today}-lib-ideal-001-baseline.json").write_text(
-        json.dumps({"meta": meta, **result}, ensure_ascii=False, indent=1), encoding="utf-8")
-    (folder / f"{today}-lib-ideal-001-baseline.md").write_text(report(result, meta), encoding="utf-8")
+    meta = {"date": today, "commit": commit, "runtime": where, "docs": len(corpus["docs"]), "questions": len(questions),
+            "hybrid": args.hybrid, "reuse": bool(args.reuse)}
+    # A lexical and a hybrid run of one day must not overwrite each other.
+    stem = f"{today}-lib-ideal-001-{'hybrid' if args.hybrid else 'lexical' if args.reuse else 'baseline'}"
+    (folder / f"{stem}.json").write_text(json.dumps({"meta": meta, **result}, ensure_ascii=False, indent=1), encoding="utf-8")
+    (folder / f"{stem}.md").write_text(report(result, meta), encoding="utf-8")
     print(f"results: {folder}")
     return 0
 

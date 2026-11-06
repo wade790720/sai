@@ -50,6 +50,8 @@ data/knowledge/staging/**
 data/connectors/**
 !data/knowledge/staging/.gitkeep
 data/knowledge/workspace/**
+# Derived data: the vector index of hybrid retrieval, rebuilt from the sources.
+data/knowledge/vector_index/**
 !data/knowledge/workspace/.gitkeep
 # LIVING-004R.2: human-supplied Source aliases (the person's own labels).
 data/knowledge/source_aliases/**
