@@ -15,7 +15,7 @@
     "Providers that the Settings list does not show (hermes, cloud_openai_compatible; both off in config) count as pay per use",
     "The models of each provider are listed in config/models.yaml, not in this ADR",
     "Image routes have their own rule (ADR-048) and do not use this chain",
-    "The quota baseline of ADR-077 point 3 is no longer a rule. Its code is still present and still acts on a baseline that was saved earlier; removing it is a cleanup for another ticket",
+    "The quota baseline of ADR-077 point 3 is gone: QUOTA-BASELINE-REMOVE-001 deleted its code on 2026-11-06. A model leaves the chain only when the provider refuses it or while it rests; a used-up quota rests the model for 30 minutes. Quota entries in an older providers.json are ignored and kept",
     "No spending cap and no separate chain for each kind of task"
   ],
   "checked_against": [
@@ -45,7 +45,7 @@
     {
       "on": "2026-11-06",
       "by": "Owner decision 2026-11-06, recorded by ADR-TIDY-001",
-      "change": "ADR-077 point 3 (the quota baseline: skip a model at 95% of its allocation, or on or after its end date) is not carried into this ADR. The Owner removed its Settings screen on purpose (「我移除了」). The Qwen model list of ADR-077 point 6 is not carried either: it was out of date, and config/models.yaml holds the list."
+      "change": "ADR-077 point 3 (the quota baseline: skip a model at 95% of its allocation, or on or after its end date) is not carried into this ADR. The Owner removed its Settings screen on purpose (「我移除了」). QUOTA-BASELINE-REMOVE-001 then deleted the code behind it. The Qwen model list of ADR-077 point 6 is not carried either: it was out of date, and config/models.yaml holds the list."
     }
   ]
 }
