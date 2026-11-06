@@ -54,7 +54,7 @@ Read [`docs/handbook/04-developer/working-with-docs.md`](docs/handbook/04-develo
 ## Hard rules
 
 - **PERSONAL DATA MUST NEVER BECOME KERNEL LOGIC.** Kernel = reusable contracts; Workspace = one person's data boundary. Every Knowledge bundle declares `scope {kind, id}`. Ingestion starts in STAGING. No Workspace registry, multi-tenant or Knowledge Pack runtime exists.
-- Tests are sandboxed by `tests/conftest.py` (temp `SAI_ROOT`, no keys, no network). Do not work around it. Real-provider tests need `@pytest.mark.real_provider` and `SAI_TEST_REAL_PROVIDERS=1`. UI smokes use `SAI_AUTOSTART=isolated`, a scratch `SAI_ROOT` and a port that is not 8787.
+- Tests are sandboxed by `tests/conftest.py` (temp `SAI_ROOT`, no keys, no network). Do not work around it. Real-provider tests need `@pytest.mark.real_provider` and `SAI_TEST_REAL_PROVIDERS=1`; a real-model run uses Qwen first (agent-reference). UI smokes use `SAI_AUTOSTART=isolated`, a scratch `SAI_ROOT` and a port that is not 8787.
 - Model keys come only from env, `.env` or `.env.local`; never YAML, LOG, UI or Knowledge.
 - A new stored format carries a version field; changing one ships a test that today's rows still load. Never rewrite append-only rows (`docs/handbook/04-developer/data-safety.md`).
 - Label mocks **MOCK**. Log failures; never hide them. Prefer exists-unverified over a false SUCCESS.
