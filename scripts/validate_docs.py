@@ -272,6 +272,28 @@ def validate_split_and_budget(root: Path = ROOT) -> list[str]:
     return errors
 
 
+#: The highest ADR that existed when the Owner set the rule (2026-11-06): read the ADRs in
+#: effect before adding one. Every ADR above it records what it was read against.
+ADR_SCAN_RULE_AFTER = 100
+
+
+def check_adr_scan_fields(decisions: list, known_ids: set[str]) -> list[str]:
+    """A new ADR names the ADRs it was read against and what it replaces, so two ADRs in effect do not contradict."""
+    errors: list[str] = []
+    for d in decisions:
+        m = re.fullmatch(r"ADR-(\d+)", str(d.get("id", ""))) if isinstance(d, dict) else None
+        if not m or int(m.group(1)) <= ADR_SCAN_RULE_AFTER:
+            continue
+        checked = d.get("checked_against")
+        if not (isinstance(checked, list) and checked and all(c in known_ids for c in checked)):
+            errors.append(f"{d['id']}: checked_against must list the ADR ids it was read against "
+                          "(ids in DECISIONS.json); see working-with-docs.md")
+        replaces = d.get("replaces")
+        if not (replaces == "nothing" or (isinstance(replaces, list) and replaces)):
+            errors.append(f"{d['id']}: replaces must list the ids or clauses it replaces, or be \"nothing\"")
+    return errors
+
+
 def main() -> int:
     errors: list[str] = []
 
@@ -341,6 +363,8 @@ def main() -> int:
                                   f"(to retire it: python scripts/ctx.py retire adr {d.get('id')})")
             if len(ids) != len(set(ids)):
                 errors.append("Duplicate decision IDs")
+            index = json.loads(decisions_path.read_text(encoding="utf-8"))
+            errors.extend(check_adr_scan_fields(decisions, {r.get("id") for r in index if isinstance(r, dict)}))
     except Exception as exc:  # noqa: BLE001
         errors.append(f"DECISIONS.json parse error: {exc}")
 

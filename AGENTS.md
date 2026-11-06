@@ -25,9 +25,10 @@ Read this file and `docs/source/BRIEF.md` (generated summary: version, phase, pr
 
 ## Editing canonical docs
 
-Read [`docs/handbook/04-developer/working-with-docs.md`](docs/handbook/04-developer/working-with-docs.md) only when the ticket edits SPEC, CURRENT_STATE, an ADR or a handbook page. It says which file to edit and which command to run. Three rules apply always:
+Read [`docs/handbook/04-developer/working-with-docs.md`](docs/handbook/04-developer/working-with-docs.md) only when the ticket edits SPEC, CURRENT_STATE, an ADR or a handbook page. It says which file to edit and which command to run. Four rules apply always:
 
 - LOG: only `python scripts/devlog.py add ...`. Never rewrite or move rows.
+- Adding an ADR: first read every ADR in effect on the same subject. The new ADR records `checked_against` and `replaces`; two ADRs in effect must never contradict (that page, 「新增 ADR 之前」).
 - Retiring a SPEC part, a state part or an ADR: `python scripts/ctx.py retire ...`. It deletes the file and leaves one line in the index (ADR-100). Do not keep a copy in an `archive/` folder.
 - `ui/src/generated/docs.bundle.json` is generated. Never edit it.
 

@@ -251,6 +251,16 @@ def test_validate_docs_fails_on_retired_drift(retired_tree, damage, expected):
     assert any(expected in e for e in errors), errors
 
 
+def test_an_adr_after_the_scan_rule_names_what_it_was_read_against_and_what_it_replaces():
+    check = _load_script("validate_docs").check_adr_scan_fields
+    known = {"ADR-100", "ADR-101"}
+    good = {"id": "ADR-101", "checked_against": ["ADR-100"], "replaces": "nothing"}
+    assert check([{"id": "ADR-100"}, good, {**good, "replaces": ["ADR-100 point 2"]}], known) == []
+    assert "checked_against" in check([{**good, "checked_against": []}], known)[0]
+    assert "checked_against" in check([{**good, "checked_against": ["ADR-999"]}], known)[0]
+    assert "replaces" in check([{"id": "ADR-101", "checked_against": ["ADR-100"]}], known)[0]
+
+
 def test_repo_has_no_retired_file_and_the_brief_counts_only_decisions_in_effect():
     rows = json.loads((SOURCE / ds.DECISIONS_FILE).read_text(encoding="utf-8"))
     retired = [r for r in rows if "file" not in r]
