@@ -223,6 +223,7 @@ def test_fallback_records_final_provider():
         api_key="sk-test-key-bbbbbbbb",
         transport=httpx.MockTransport(_openai_ok_handler),
     )
+    router.settings.update_chain(order=[], fallback={"anthropic": True, "openai": True})  # 可以當備援 ticked for both
     result = router.generate("hi", provider="anthropic", allow_fallback=True)
     assert result.status == "ok"
     assert result.provider == "openai"

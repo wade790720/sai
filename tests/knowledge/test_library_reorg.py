@@ -488,6 +488,7 @@ def test_the_real_router_names_the_route_chat_would_use(tmp_path, monkeypatch):
 
     library, _s, _ids, _v = _setup(tmp_path, FILES)
     router = ModelRouter()
+    router.settings.update_chain(order=[], fallback={"anthropic": True, "openai": True})  # 可以當備援 ticked for both
     for name in ("anthropic", "openai"):
         monkeypatch.setattr(router.providers[name], "configured", lambda: True, raising=False)
     monkeypatch.setattr(router.health, "cooling", lambda name, model: object() if name == "anthropic" else None)
@@ -519,6 +520,7 @@ def test_a_provider_that_needs_payment_is_not_the_engine_in_use(tmp_path, monkey
     """Owner report: anthropic answered BILLING_REQUIRED, yet organize kept naming it."""
     library, _s, _ids, _v = _setup(tmp_path, FILES)
     router = _router_with(monkeypatch)
+    router.settings.update_chain(order=[], fallback={"anthropic": True, "openai": True})  # 可以當備援 ticked for both
     _fail(router, "anthropic", "BILLING_REQUIRED")
     assert router.predicted_answer_route()["provider"] == "anthropic"  # the old prediction would pick it
     assert router.active_answer_route()["provider"] == "openai"

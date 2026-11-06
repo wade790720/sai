@@ -140,6 +140,9 @@ class ProviderSettingsStore:
         fallback = {str(k): v for k, v in (self._chain.get("fallback") or {}).items() if isinstance(v, bool)}
         return {"order": order, "fallback": fallback}
 
+    def chain_saved(self) -> bool:
+        return bool(self._chain)
+
     def update_chain(self, *, order: Any, fallback: Any) -> dict[str, Any]:
         if not isinstance(order, list) or not all(isinstance(n, str) and PROVIDER_ID.match(n) for n in order):
             raise ValueError("order must be a list of provider ids")

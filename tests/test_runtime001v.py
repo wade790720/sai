@@ -176,6 +176,7 @@ def test_invalid_model_fallback_is_degraded_not_silent():
         api_key="sk-test-key-bbbbbbbb",
         transport=httpx.MockTransport(openai_ok),
     )
+    router.settings.update_chain(order=[], fallback={"anthropic": True, "openai": True})  # 可以當備援 ticked for both
     result = router.generate("hi", provider="anthropic", allow_fallback=True)
     assert result.status == "ok"
     assert result.provider == "openai"

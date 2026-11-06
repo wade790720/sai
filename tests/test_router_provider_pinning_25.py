@@ -135,6 +135,7 @@ def test_provider_exception_never_escapes_pin():
 @pytest.mark.parametrize("skip", ["disabled", "unavailable", "failure"])
 def test_explicit_fallback_still_calls_another_provider(skip):
     router, called = _router()
+    router.settings.update_chain(order=[], fallback={"anthropic": True, "openai": True})  # 可以當備援 ticked for both
     if skip == "disabled":
         router.settings.update(PINNED, enabled=False)
     elif skip == "unavailable":
