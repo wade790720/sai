@@ -20,7 +20,7 @@
     {
       "on": "2026-11-06",
       "by": "ADR-TIDY-001 (ADR review of 2026-11-06)",
-      "change": "recorded the Owner decision of 2026-11-06 on login. 'No auth' and 'not cloud account' were written as absolutes; they now say that today is one local person and login comes later. The data boundary is unchanged."
+      "change": "recorded the Owner decision of 2026-11-06 on login. 'No auth' and 'not cloud account' were written as absolutes; they now say that today is one local person and login comes later. The data boundary is unchanged. 'Do not build multi-tenant SaaS to satisfy this abstraction' became 'No multi-tenant service exists today; this decision does not ask for one'."
     }
   ]
 }

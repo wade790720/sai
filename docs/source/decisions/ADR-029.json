@@ -17,7 +17,7 @@
     {
       "on": "2026-11-06",
       "by": "ADR-TIDY-001 (ADR review of 2026-11-06)",
-      "change": "three sentences were out of date: a confirmed inference is selected (ADR-107), a cross-language question can add a model call (ADR-071), and 'no embeddings' is no longer an absolute after the retrieval decision of 2026-11-06. The scope and budget rules are unchanged."
+      "change": "three sentences were out of date: a confirmed inference is selected (ADR-107), a cross-language question can add a model call (ADR-071), and 'no embeddings' is no longer an absolute after the retrieval decision of 2026-11-06. The scope and budget rules are unchanged. Removed from the consequences: 'MVP-004 (Outcome/Learning), Self Review, embeddings, and any UI work remain explicitly out of scope and were not started', for the same reason as in ADR-028. The review's verdict for this ADR was keep, plus one added sentence; the other changes come from the contradiction scan and the retrieval decision."
     }
   ]
 }

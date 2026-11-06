@@ -20,7 +20,7 @@
     {
       "on": "2026-11-06",
       "by": "ADR-TIDY-001 (ADR review of 2026-11-06)",
-      "change": "the title said 'never embeddings'; the Owner decided on 2026-11-06 to add hybrid retrieval, so it is no longer an absolute. Activation is automatic since ADR-089. The promotion seam and the single path into a prompt are unchanged."
+      "change": "the title said 'never embeddings'; the Owner decided on 2026-11-06 to add hybrid retrieval, so it is no longer an absolute. Activation is automatic since ADR-089. The promotion seam and the single path into a prompt are unchanged. Removed from the consequences: 'AI semantic extraction (K-003B), embeddings/vector retrieval, automatic Learning, and Self Review remain out of scope and were not started'. Learning and Self Review were built later (ADR-031, ADR-032)."
     }
   ]
 }
