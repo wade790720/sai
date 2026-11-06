@@ -2,7 +2,7 @@
   --v-bg: var(--sai-v84-dark-bg); --v-panel: var(--sai-v84-dark-panel); --v-text: var(--sai-v84-dark-text); --v-muted: var(--sai-v84-dark-muted); --v-line: var(--sai-v84-dark-line); --v-accent: var(--sai-v84-dark-accent);
   position: fixed; inset: 0; display: grid; grid-template-columns: 1fr; grid-template-rows: auto 1fr auto; background: var(--v-bg); color: var(--v-text); font: var(--sai-fs-14)/1.75 'Noto Sans TC', sans-serif; overflow: hidden;
 }
-.v84-workspace[data-theme=light] { --v-bg: var(--sai-v84-light-bg); --v-panel: var(--sai-v84-light-panel); --v-text: var(--sai-v84-light-text); --v-muted: var(--sai-v84-light-muted); --v-line: var(--sai-v84-light-line); --v-accent: var(--sai-v84-light-accent); --sai-text-1: var(--sai-v84-light-text); --sai-text-2: var(--sai-v84-light-muted); --sai-text-3: var(--sai-v84-light-muted); --sai-white: var(--sai-v84-light-text); --sai-white-rgb: 48 43 60; --sai-night-1-rgb: 240 238 245; }
+.v84-workspace[data-theme=light] { --v-bg: var(--sai-v84-light-bg); --v-panel: var(--sai-v84-light-panel); --v-text: var(--sai-v84-light-text); --v-muted: var(--sai-v84-light-muted); --v-line: var(--sai-v84-light-line); --v-accent: var(--sai-v84-light-accent); --sai-text-1: var(--sai-v84-light-text); --sai-text-2: var(--sai-v84-light-muted); --sai-text-3: var(--sai-v84-light-muted); --sai-white: var(--sai-v84-light-text);  }
 .v84-workspace button, .v84-workspace a { color: inherit; }
 .v84-workspace button { font: inherit; cursor: pointer; border: 1px solid var(--v-line); background: var(--v-panel); border-radius: 7px; padding: 6px 10px; }
 .v84-workspace a { text-decoration: none; }
@@ -64,6 +64,6 @@
 @media (prefers-reduced-motion: reduce) { .v84-workspace *, .v84-workspace *::before, .v84-workspace *::after { animation: none !important; transition: none !important; } }
 
 .v84-workspace { --sai-text: var(--v-text); --sai-text-1: var(--v-text); --sai-text-2: var(--v-muted); --sai-canvas: var(--v-bg); }
-.v84-workspace[data-theme=light] { --sai-text-rgb: 48 43 60; --sai-night-3-rgb: 246 244 250; --sai-panel: var(--v-panel); --sai-night-1: var(--v-panel); }
+.v84-workspace[data-theme=light] { --sai-night-1: var(--v-panel); }
 .v84-workspace[data-theme=light] .sn-k-root .k-domain .body { fill: var(--v-panel); }
 .v84-workspace[data-theme=light] .sn-k-root .k-concept.s-candidate .in-label.dark { fill: var(--v-text); }
