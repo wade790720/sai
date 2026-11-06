@@ -20,7 +20,9 @@ concurrency:
 jobs:
   python:
     name: Python - validate_docs and full pytest
-    runs-on: ubuntu-latest
+    # Owner-hosted runner in WSL (24 cores); GitHub's private-repo runner has 2.
+    # One runner, so a second PR's job queues until the first finishes.
+    runs-on: [self-hosted, Linux, sai-wsl]
     timeout-minutes: 30
     env:
       PYTHONPATH: ${{ github.workspace }}
@@ -45,7 +47,7 @@ jobs:
       - name: Validate living docs (layout, BRIEF, reading budget)
         run: python scripts/validate_docs.py
       - name: Full pytest suite
-        run: python -m pytest -q -n auto --dist loadgroup
+        run: python -m pytest -q -n 8 --dist loadgroup
 
   ui:
     name: UI - vitest, lint and build
