@@ -33,6 +33,11 @@
 | 新增一個 system | `state/systems/<name>.json`，並把名稱加進 `CURRENT_STATE.json` 的 `systems.order` |
 | 新增 ADR | `docs/source/decisions/ADR-NNN.json`，再跑 `python scripts/ctx.py reindex` |
 | LOG | 只用 `python scripts/devlog.py add`；不改、不搬舊列（`verify_log_corrections.py` 用列號核對） |
+| 退役 SPEC 段落、state 部分或 ADR | `python scripts/ctx.py archive spec|state|adr ...` 會搬到 `archive/`；不刪除 |
+
+`LOG.jsonl` 和 `executions.jsonl` 用 `merge=union` 合併（`.gitattributes`）：新增的列不會衝突。更新分支用 `git rebase main`，`main` 的列會排在前面。`git merge main` 會把自己的列排到上面，等於搬動舊列，所以不用。
+
+`ui/src/generated/docs.bundle.json` 是產生出來的檔，不要手改。
 
 改完跑 `python scripts/ctx.py brief --write`，再跑 `python scripts/validate_docs.py`。驗證會檢查索引和檔案是否一致、BRIEF 是不是最新，以及閱讀預算：每次開工必讀（AGENTS.md＋BRIEF＋常駐規則）不超過 8,000 token，單一檔不超過 8,000 token。`python scripts/ctx.py budget` 可看目前用量。
 

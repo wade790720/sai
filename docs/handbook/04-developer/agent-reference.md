@@ -69,6 +69,10 @@ A new model with no prior chat must be able to understand Sai by reading:
 
 Humans explore the same system visually at `/?view=docs` (dev build).
 
+## Dead-code scan when a milestone closes (architect)
+
+This is not part of a ticket. When a milestone closes, the architect runs `vulture sai --min-confidence 80` (Python) and `npx knip` (in `ui`). Check each hit by hand before deleting: dynamic imports, routes and test fixtures give false positives. Delete in one cleanup PR, and log the scan in LOG.
+
 ## Logging helper
 
 ```bat
