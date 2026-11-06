@@ -74,7 +74,7 @@
   {"id": "ADR-073", "title": "Reflex shadow mode: Jev decides beside model routing and evidence judging, logged only, off by default", "status": "accepted", "date": "2026-10-24", "area": "runtime", "file": "decisions/ADR-073.json"},
   {"id": "ADR-074", "title": "Jev shadow placement of Knowledge into Domains, and plain-language Domain names the person confirms", "status": "accepted", "date": "2026-10-24", "area": "runtime", "file": "decisions/ADR-074.json"},
   {"id": "ADR-075", "title": "The Self document is a projection of Personal Context; Sai's narratives cite items, and a correction supersedes", "status": "accepted", "date": "2026-10-25", "area": "runtime", "file": "decisions/ADR-075.json"},
-  {"id": "ADR-076", "title": "Answer first, then relate: deterministic PERSONAL / WORLD classification and a bounded Librarian", "status": "accepted", "date": "2026-10-25", "area": "runtime", "file": "decisions/ADR-076.json"},
+  {"id": "ADR-076", "title": "Answer first, then relate: deterministic PERSONAL / WORLD classification and a bounded Librarian", "retired_on": "2026-11-06", "replaced_by": "ADR-106"},
   {"id": "ADR-077", "title": "Model chain: capability-ordered inside a provider; privacy stays at provider level", "retired_on": "2026-11-06", "replaced_by": "ADR-102"},
   {"id": "ADR-078", "title": "ROADMAP v2 is a capability map; work records are exempt; shipped requires Owner or live acceptance", "status": "accepted", "date": "2026-10-25", "area": "documentation", "file": "decisions/ADR-078.json"},
   {"id": "ADR-079", "title": "ROADMAP v3: goals, serves, why, problem; acceptance may be delegated to Fable (fable_verified) or wait for a real environment (live_pending)", "status": "accepted", "date": "2026-10-26", "area": "documentation", "file": "decisions/ADR-079.json"},
@@ -90,7 +90,7 @@
   {"id": "ADR-089", "title": "Knowledge sources activate after import; Personal sources still wait for the Owner", "status": "accepted", "date": "2026-10-31", "area": "knowledge", "file": "decisions/ADR-089.json"},
   {"id": "ADR-090", "title": "A capability without its own model chain uses the provider's GENERAL chain; an exhausted chain returns an error, never a silent mock", "retired_on": "2026-11-06", "replaced_by": "ADR-102"},
   {"id": "ADR-091", "title": "Several keys per provider rotate on refusal-before-answer; NVIDIA and Cerebras join as free-tier OpenAI-compatible providers", "retired_on": "2026-11-06", "replaced_by": "ADR-102"},
-  {"id": "ADR-092", "title": "A WORLD turn may cite library knowledge after a deterministic relevance gate", "status": "accepted", "date": "2026-11-01", "area": "runtime", "file": "decisions/ADR-092.json"},
+  {"id": "ADR-092", "title": "A WORLD turn may cite library knowledge after a deterministic relevance gate", "retired_on": "2026-11-06", "replaced_by": "ADR-106"},
   {"id": "ADR-093", "title": "Canonical docs are stored one part per file behind indexes, and every session reads a bounded Tier 0", "status": "accepted", "date": "2026-11-01", "area": "docs", "file": "decisions/ADR-093.json"},
   {"id": "ADR-094", "title": "Two authorities by layer: the core handbook for product direction, SPEC for implementation detail", "status": "accepted", "date": "2026-11-01", "area": "docs", "file": "decisions/ADR-094.json"},
   {"id": "ADR-095", "title": "Retired SPEC sections, STATE entries and ADRs are archived, never deleted", "status": "accepted", "date": "2026-11-01", "area": "docs", "file": "decisions/ADR-095.json"},
@@ -104,5 +104,6 @@
   {"id": "ADR-104", "title": "Sai Core owns the conversation; every model call goes through the model router", "status": "accepted", "date": "2026-11-06", "area": "models", "file": "decisions/ADR-104.json"},
   {"id": "ADR-105", "title": "Run history: one stream of recorded events, read back after a restart, with completeness recorded separately", "status": "accepted", "date": "2026-11-06", "area": "runtime", "file": "decisions/ADR-105.json"},
   {"id": "ADR-107", "title": "What Sai knows about you: declared, inferred and confirmed statements in one store of their own", "status": "accepted", "date": "2026-11-06", "area": "self", "file": "decisions/ADR-107.json"},
+  {"id": "ADR-106", "title": "How a turn gets its context today: answer first, then relate; the PERSONAL / WORLD split is to be removed by the retrieval ticket", "status": "accepted", "date": "2026-11-06", "area": "runtime", "file": "decisions/ADR-106.json"},
   {"id": "ADR-101", "title": "Every model of an enabled provider is checked in the background when Sai opens", "status": "accepted", "date": "2026-11-06", "area": "runtime", "file": "decisions/ADR-101.json"}
 ]
