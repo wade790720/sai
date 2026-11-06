@@ -7,7 +7,7 @@
     ],
     "implementation": "implemented; internal engineering/browser verification complete",
     "acceptance": "Owner accepted initial UI 2026-10-13; DONE/SUCCESS 2026-10-13 via SAI-BOARD-CLOSEOUT-001 (executor closeout with independent rerun on main 6f0f959); NOT Chief Architect FINAL PASS (SAI-UX-001/002/003)",
-    "evidence": "docs/reports/sai-ux-20261012/",
+    "evidence": "docs/reports/2026-10-12-sai-ux/",
     "core": "one mounted SaiCore; idle/reduced-motion demand rendering; full/hidden rendering paused",
     "hud": "existing RuntimeCircuit: factual summary -> DOM timeline -> optional existing3D; unknown counts omitted; guarded async trace reads",
     "runtime": "isolated :8791 synthetic-text verification; owner :8787 untouched",

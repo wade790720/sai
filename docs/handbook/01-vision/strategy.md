@@ -252,4 +252,4 @@ Sai 的目標不是另一個聊天機器人，也不只是更漂亮的第二大�
 - [為什麼需要 Sai？](../00-start-here/why-sai-exists.md)：創辦人的問題與核心信念
 - [核心憲章](./core-charter.md)：初衷、邊界、現況與長期方向
 - [產品原則](./product-principles.md)
-- 2026-09 的策略討論紀錄：`docs/reports/strategy-2026-09.md`（歷史紀錄；定位與受眾以本頁為準）
+- 2026-09 的策略討論紀錄：`docs/reports/2026-10-25-strategy-2026-09.md`（歷史紀錄；定位與受眾以本頁為準）

@@ -8,7 +8,7 @@
   "next": "Chief Architect independent review and Owner product direction",
   "delivery": {
     "status": "STOPPED after SAI-UX-005; both tasks Review; Chief Architect/Owner pending",
-    "reports": "docs/reports/sai-ux-round2-20261013/",
+    "reports": "docs/reports/2026-10-13-sai-ux-round2/",
     "notion_readback": "evidence/notion-final-readback.json; both original parent relations retained",
     "local_prototype": "http://127.0.0.1:5173/knowledge?concept=concept.scarcity&explorer=demo",
     "review_archive": "http://127.0.0.1:8794/",

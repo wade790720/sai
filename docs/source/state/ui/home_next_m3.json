@@ -5,6 +5,6 @@
   "data": "real only: /v1/universe candidates (≤200 rows, notice shown at the cap) + /v1/world/graph domains/placements; highlights projected on their filed concept, unfiled on one amber marker; honest empty state (ADR-058); failed reads show Retry",
   "scale": "caps 24 domains / 48 concepts / 12 claims / 6 evidence / 8 sources / 6 highlight cards with +N summaries; 1,000 synthetic items stayed responsive headless",
   "routes": "/knowledge unchanged until / switches (decision D)",
-  "tests": "vitest 33 passed (adapter 14); Playwright 5 passed on isolated --mock runtime; evidence docs/reports/m3-screens/01-15",
+  "tests": "vitest 33 passed (adapter 14); Playwright 5 passed on isolated --mock runtime; evidence docs/reports/2026-10-23-m3-screens/01-15",
   "review": "fresh-context review: 1 P1 (galaxy shown as confirmed regardless of status) + 6 P2 fixed"
 }

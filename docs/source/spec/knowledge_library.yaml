@@ -2,8 +2,8 @@
 knowledge_library:
   status: implemented  # status synced 2026-10-28 (closeout): built; Owner acceptance pending (ticket 9)
   source_task: KNOWLEDGE-LIBRARY-001
-  design: docs/reports/initial-nutrition-design-2026-10-26.md#8
-  plan: docs/reports/v1-5-plan-2026-10-26.md
+  design: docs/reports/2026-10-26-initial-nutrition-design.md#8
+  plan: docs/reports/2026-10-26-v1-5-plan.md
   rule_three_levels: "domain > topic > source, never deeper; a fourth level is flattened into the third."
   rule_everything_shelved: "Every file, URL, video or excerpt ever given to Sai has a shelf position, even before activation and before any candidate grew from it."
   rule_owner_wins: "Sai shelves automatically (by: sai); the Owner re-shelves (by: owner); a later sai row never replaces an owner row; shelf rows are append-only in <workspace>/knowledge/library/shelves.jsonl."

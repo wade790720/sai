@@ -41,13 +41,13 @@ from sai.jsonl_store import append_jsonl_line
 
 KEY_ENV = "TYPESAFE_API_KEY"
 QUEUE_MAX = 64
-# ADR-074 (docs/reports/domain-reflex-design.md). R-001: confidence >= 0.90 was >= 98% accurate.
+# ADR-074 (docs/reports/2026-10-24-domain-reflex-design.md). R-001: confidence >= 0.90 was >= 98% accurate.
 YES_MIN = 0.90
 PLACEMENT_TEXT_MAX = 1200
 # shortcut: R-001 never tested more than 5 options; above this the request is skipped, raise after measuring.
 MAX_DOMAINS = 24
 
-# Same definitions the R-001 benchmark measured (docs/reports/r001-reflex-results.md).
+# Same definitions the R-001 benchmark measured (docs/reports/2026-10-24-r001-reflex-results.md).
 ROUTE_LABELS = {
     "GENERAL": "Everyday chat, simple facts, short translations, light creative writing, personal small talk.",
     "REASONING": "A decision, trade-off, plan, diagnosis or multi-step analysis the person needs thought through.",

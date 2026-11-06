@@ -11,5 +11,5 @@
   "native_hint_recovery_checks": 8,
   "backend_and_authority_changes": false,
   "chief_final_pass": false,
-  "report": "docs/reports/sai-release-001-fix-001-20261013/RELEASE_GATES.md"
+  "report": "docs/reports/2026-10-13-sai-release-001-fix-001/RELEASE_GATES.md"
 }

@@ -1,4 +1,4 @@
-"""Plain-language Domain names (ADR-074, docs/reports/domain-reflex-design.md).
+"""Plain-language Domain names (ADR-074, docs/reports/2026-10-24-domain-reflex-design.md).
 
 Domain labels come from user-named signals or source CONCEPT titles, so they
 are often academic. Here Sai's model proposes 3 everyday names, Jev (which

@@ -17,7 +17,7 @@
   "delivery": {
     "local_prototype": "http://127.0.0.1:5173/knowledge?network=mock",
     "review_archive": "http://127.0.0.1:8796/",
-    "report": "docs/reports/sai-ux006-20261013/executor-report.md",
+    "report": "docs/reports/2026-10-13-sai-ux006/executor-report.md",
     "notion_ticket": "https://app.notion.com/p/3f756cf4ab038179ae3cdb08c4bc5b11",
     "git_head": "87986a08d6852bf934ab2b3b370434e51024d239"
   },
@@ -37,6 +37,6 @@
       "pre-existing personal-context state note"
     ],
     "implementation_commit": "779d840bbea996511c916a934e7117920aa4a212",
-    "evidence": "docs/reports/sai-ux006-20261013/evidence/publication-remote-proof.json"
+    "evidence": "docs/reports/2026-10-13-sai-ux006/evidence/publication-remote-proof.json"
   }
 }

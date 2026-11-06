@@ -305,7 +305,7 @@ nodes:
       - ADR-073
       - ADR-074
     evidence:
-      - R-001 可行性研究 Done（Owner，2026-10-24）：docs/reports/r001-reflex-results.md
+      - R-001 可行性研究 Done（Owner，2026-10-24）：docs/reports/2026-10-24-r001-reflex-results.md
       - OWNER-LIVE-ACCEPTANCE-001 實機試跑（Cursor，2026-10-30，隔離資料根）：開啟 jev_shadow 後三輪都有 Jev 的 model_route 影子紀錄（257 到 305 ms），影子沒有改回答；新資料根沒有 data/reflex/，shadow.jsonl 追加時丟 FileNotFoundError，三筆只留在記憶體
       - REFLEX-SHADOW-DIR-001 之後再跑（Cursor session2，2026-10-31，隔離資料根，port 8796）：三輪都寫進 data/reflex/shadow.jsonl，各一筆 model_route（273 到 304 ms），沒有錯誤，沒有把對話文字寫進檔案，影子沒有改回答。Owner 2026-10-31 以此驗收
     state_key:

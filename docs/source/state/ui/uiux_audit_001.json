@@ -1,6 +1,6 @@
 {
   "status": "AUDITED 2026-11-01 (no code change)",
-  "report": "docs/reports/uiux-audit-2026-11-01.md; screenshots docs/reports/uiux-audit-2026-11-01/",
+  "report": "docs/reports/2026-11-01-uiux-audit.md; screenshots docs/reports/2026-11-01-uiux-audit/",
   "summary": "48 issues: P1 2 (settings key card says 已連線 for a saved key while the engine card shows health; extension popup English-only and points to labels the zh UI does not have), P2 26, P3 20. Settings misalignment = settings.css .sai-engines margin:0 auto. Four parallel color sets (--sai-*, --sn-*, --k2-*, extension); ~570 hard-coded font sizes; no spacing/radius/shadow tokens. 390 px home and knowledge map not usable.",
   "next": "seven fix tickets proposed in the report (SETTINGS after PROVIDERS-FREE-TIER-001, TOKENS, A11Y, HOME-MOBILE, COPY, EXT, DOCS)"
 }

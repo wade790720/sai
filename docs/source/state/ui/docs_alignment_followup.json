@@ -5,5 +5,5 @@
   "verification": "44 targeted browser checks +178 reading regressions, zh-TW/en desktop/mobile, API MOCK",
   "original_architecture_graph_and_statuses": "unchanged",
   "owner_product_pass": true,
-  "evidence": "docs/reports/sai-ux007-008-20261013/evidence/docs-alignment/result.json"
+  "evidence": "docs/reports/2026-10-13-sai-ux007-008/evidence/docs-alignment/result.json"
 }

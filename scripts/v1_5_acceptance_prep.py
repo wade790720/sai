@@ -4,7 +4,7 @@ Copies the Owner's data/ (read-only source) into a scratch SAI_ROOT, imports the
 LIB-IDEAL-001 corpus on top, runs organize/growth via the existing benchmark
 helpers, then writes:
 
-  docs/reports/v1-5-acceptance-prep-<date>.md   (git)
+  docs/reports/<date>-v1-5-acceptance-prep.md   (git)
   <evidence>/v1-5-acceptance-prep-<date>.json   (not git)
 
 Never touches port 8787 or the live data/. Keys come only from --env-file
@@ -657,7 +657,7 @@ def main(argv: Optional[list[str]] = None) -> int:
         evidence_json.write_text(json.dumps(result, ensure_ascii=False, indent=2, default=str), encoding="utf-8")
         result["evidence_json"] = str(evidence_json)
 
-        report_path = ROOT / "docs" / "reports" / f"v1-5-acceptance-prep-{day}.md"
+        report_path = ROOT / "docs" / "reports" / f"{day}-v1-5-acceptance-prep.md"
         write_report(report_path, result)
         log(f"report → {report_path}")
         log(f"evidence → {evidence_json}")

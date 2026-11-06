@@ -6,7 +6,7 @@
     "task": "WORLD-UI-002",
     "implementation": "implemented; internal engineering and browser gate passed",
     "acceptance": "DONE/SUCCESS 2026-10-13 via SAI-BOARD-CLOSEOUT-001 (executor closeout with independent rerun on main 6f0f959); NOT Chief Architect FINAL PASS; narrow governance re-verified in isolated MOCK runtime (Confirm->CONFIRMED, Reject->REJECTED)",
-    "evidence": "docs/reports/sai-ux-round2-20261013/",
+    "evidence": "docs/reports/2026-10-13-sai-ux-round2/",
     "runtime": "guarded scratch MOCK :8792; synthetic fixtures; no provider calls or Owner :8787 requests",
     "data_boundary": "existing shared Personal Universe and curated example; no backend/schema/governance/Source Trust change",
     "behavior": "Selected Inspector ahead of the object list; desktop disclosure and mobile sticky cue; explicit keyboard focus/return; runtime Candidate handoff to original review panel"

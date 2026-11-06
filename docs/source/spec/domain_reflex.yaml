@@ -1,5 +1,5 @@
 domain_reflex: >
-  DOMAIN-REFLEX-001 / ADR-074 (docs/reports/domain-reflex-design.md). Two more Settings
+  DOMAIN-REFLEX-001 / ADR-074 (docs/reports/2026-10-24-domain-reflex-design.md). Two more Settings
   switches in reflex, each off by default and separate from jev_shadow. (1)
   jev_domain_shadow: after formation in a turn and after a source-growth pass,
   DomainFormationService.shadow_place asks ReflexShadow.domain_placement about each new

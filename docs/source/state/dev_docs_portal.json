@@ -13,11 +13,11 @@
     "owner_acceptance": "pending",
     "branch": "docs/architecture-atlas-v3",
     "baseline": "dfb440052786d605333f5ae3e2d1ca9bb69e326a",
-    "report": "docs/reports/architecture-atlas-v3-integration-2026-10-30.md",
+    "report": "docs/reports/2026-10-30-architecture-atlas-v3-integration.md",
     "startup_independence": "Direct development-only, non-sandbox V4 Docs entry mounts no runtime-backed Home hooks and needs no backend. Ordinary startup and working conversation state are preserved.",
     "layout_validation": "Owner requested all pages use the full Overview content width, superseding the original 800px detail clamp. All 17 views have matching left/right boundaries in zh-TW/en at 320/390/768/1440/2560px. Back controls align with the same edge; the centered 1008px outer frame remains.",
     "v3_fidelity": "Original V3 narratives and all 27 invariants remain. Per latest Owner request, remove the 800px inset on detail views and remove global Current/Ideal/Gaps controls because they filtered evidence only. Related canonical capabilities, including future work and explicitly labeled Legacy, are fully available without switching modes. Owner visual/product acceptance pending.",
-    "review_report": "docs/reports/architecture-atlas-v3-fidelity-review-2026-10-30.md",
+    "review_report": "docs/reports/2026-10-30-architecture-atlas-v3-fidelity-review.md",
     "unresolved_mapping": "Canonical Roadmap currently has no LIB-IDEAL-001 through 010 ticket URL mappings. The UI retains themes, explicitly reports missing mappings and does not infer Notion status or invent URLs."
   }
 }

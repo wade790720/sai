@@ -1,5 +1,5 @@
 {
-  "task": "SAI-V4-PRODUCTION-M1 (plan docs/reports/production-plan.md; Owner approved D, J and the M1 start 2026-10-23)",
+  "task": "SAI-V4-PRODUCTION-M1 (plan docs/reports/2026-10-23-production-plan.md; Owner approved D, J and the M1 start 2026-10-23)",
   "status": "IMPLEMENTED + ENGINEERING VERIFIED; OWNER ACCEPTANCE PENDING; merged to main (PR #12, 40600f4); / switch done LEGACY-ROUTES-002 2026-10-30",
   "route": "/ is the V4 home. /next and /next/* redirect to / and keep the search and hash (LEGACY-ROUTES-002).",
   "module": "ui/src/features/sai-home/ (shell, chat, onboarding, settings); conversation logic shared with SaiHome via ui/src/features/home/useConversation.ts (moved unchanged)",

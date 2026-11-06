@@ -1198,7 +1198,7 @@ def main(argv: Optional[list[str]] = None) -> int:
     parser.add_argument("--phases", default="", help=f"comma list from {', '.join(STAGES[2:])}; import and activate always run")
     parser.add_argument("--keep", action="store_true", help="keep the scratch SAI_ROOT of --spawn after the run")
     parser.add_argument("--rescore", default="", help="a saved run JSON: score it again with the current gold, no runtime")
-    parser.add_argument("--out", default="", help="results folder (default docs/reports); files are lib-ideal-001-baseline-<date>.md and .json")
+    parser.add_argument("--out", default="", help="results folder (default docs/reports); files are <date>-lib-ideal-001-baseline.md and .json")
     args = parser.parse_args(argv)
 
     corpus, questions = load()
@@ -1267,9 +1267,9 @@ def main(argv: Optional[list[str]] = None) -> int:
     folder.mkdir(parents=True, exist_ok=True)
     commit = subprocess.run(["git", "rev-parse", "--short", "HEAD"], cwd=ROOT, capture_output=True, text=True).stdout.strip()
     meta = {"date": today, "commit": commit, "runtime": where, "docs": len(corpus["docs"]), "questions": len(questions)}
-    (folder / f"lib-ideal-001-baseline-{today}.json").write_text(
+    (folder / f"{today}-lib-ideal-001-baseline.json").write_text(
         json.dumps({"meta": meta, **result}, ensure_ascii=False, indent=1), encoding="utf-8")
-    (folder / f"lib-ideal-001-baseline-{today}.md").write_text(report(result, meta), encoding="utf-8")
+    (folder / f"{today}-lib-ideal-001-baseline.md").write_text(report(result, meta), encoding="utf-8")
     print(f"results: {folder}")
     return 0
 
