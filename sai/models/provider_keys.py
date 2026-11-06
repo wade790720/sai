@@ -154,6 +154,13 @@ _ENABLED_FORCED_BY = {"codex_subscription": "SAI_CODEX_SUBSCRIPTION"}
 def enabled_forced_by(router: Any, name: str) -> Optional[str]:
     return _ENABLED_FORCED_BY.get(name) if router.route_forced(name) else None
 
+# How each provider bills, shown beside it in the chain list.
+def _billing(name: str, kind: str, slot: Optional[ProviderKeySlot]) -> str:
+    if kind in ("subscription", "local"):
+        return kind
+    return "free" if slot is not None and slot.tier == "free" else "paid"
+
+
 _ORDER = ("codex_subscription", "anthropic", "openai", "kimi", "groq", "qwen", "nvidia", "cerebras", "local_openai_compatible")
 
 
@@ -213,7 +220,7 @@ def control_view(router: Any) -> dict[str, Any]:
     slots = {s.provider: s for s in PROVIDER_KEY_SLOTS}
 
     cards: list[dict[str, Any]] = []
-    for name in _ORDER:
+    for name in router._owner_sorted(list(_ORDER)):
         p = router.providers.get(name)
         if p is None:
             continue
@@ -256,6 +263,8 @@ def control_view(router: Any) -> dict[str, Any]:
                 "id": name,
                 "label": label,
                 "kind": kind,
+                "billing": _billing(name, kind, slot),
+                "fallback": router.fallback_allowed(name),
                 "configured": configured,
                 "enabled": not router.route_disabled(name),
                 "enabled_forced_by": enabled_forced_by(router, name),

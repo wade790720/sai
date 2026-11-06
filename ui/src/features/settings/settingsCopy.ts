@@ -173,7 +173,17 @@ const EN: Record<string, string> = {
   "登入": "Sign in",
   "登出": "Sign out",
   "用你的 ChatGPT 方案額度，不按量計費。只限本機個人使用。": "Uses your ChatGPT plan allowance, not pay-per-use. Local personal use only.",
-  "由 .env.local 的 SAI_CODEX_SUBSCRIPTION 控制": "Set by SAI_CODEX_SUBSCRIPTION in .env.local"
+  "由 .env.local 的 SAI_CODEX_SUBSCRIPTION 控制": "Set by SAI_CODEX_SUBSCRIPTION in .env.local",
+  "模型鏈順序": "Model chain order",
+  "Sai 由上往下試。拖拉調整順序；沒勾「可以當備援」的供應商，只在排第一時使用。": "Sai tries from the top down. Drag to reorder. A provider without \"Can be fallback\" is used only when it is first.",
+  "可以當備援": "Can be fallback",
+  "訂閱": "Subscription",
+  "免費額度": "Free quota",
+  "按量付費": "Pay per use",
+  "本機": "Local",
+  "上移": "move up",
+  "下移": "move down",
+  "順序沒有存成功，請再試一次。": "The order was not saved. Try again."
 }
 
 export function useSettingsCopy() {

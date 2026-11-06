@@ -1,0 +1,12 @@
+{
+  "id": "ADR-098",
+  "title": "The Owner sets the provider order and the fallback rule in Settings",
+  "status": "accepted",
+  "date": "2026-11-06",
+  "spec_version": "0.30",
+  "area": "runtime",
+  "context": "The automatic provider chain was fixed in code and config/models.yaml, and CODEX-SUB-ADAPTER-001 put codex_subscription first in code. The Owner could not choose which provider to try first, or stop a plan limit from falling back to a pay-per-use API (MODEL-CHAIN-SETTINGS-001).",
+  "decision": "(1) Settings has one drag-and-drop list of providers; its order is the automatic chain order for every task type. (2) Each provider has a 可以當備援 switch; a provider with it off is used only when it leads the chain, never as a fallback. (3) The order and switches live in data/settings/providers.json under chain, with a version field. (4) Without a saved order the built-in chain is unchanged, including codex_subscription first when on. (5) The privacy filter runs first; local_only is unaffected. (6) Each row shows how the provider bills: subscription, free quota, pay per use or local.",
+  "consequences": "SPEC 0.30 provider_control.chain_order. POST /v1/providers/chain. A default where pay-per-use providers start as not-a-fallback is not applied: today's behaviour stays the default, as the ticket requires; the Owner can untick them. No per-task-type chains.",
+  "acceptance_note": "Owner asked on 2026-11-06 for a draggable chain order in Settings and for MODEL-CHAIN-SETTINGS-001 to be implemented; the ticket's SPEC and ADR requirement is approved by that request."
+}

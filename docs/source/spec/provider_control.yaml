@@ -37,7 +37,17 @@ provider_control:
     token: never read, stored or forwarded by Sai
     switch: "off until the Owner turns it on (models.yaml default_on: false); stored in data/settings/providers.json like every route"
     env_override: "SAI_CODEX_SUBSCRIPTION=0 removes the provider (no card); =1 forces it on and POST settings {enabled} answers 409"
-    chain: "on: first in every chain; off: not in the automatic chain (no SKIPPED_DISABLED hop); local_only never allows it"
-    plan_limit: "QUOTA_EXHAUSTED falls back to the next route, marked degraded (MODEL-CHAIN-SETTINGS-001 gives the Owner control)"
+    chain: "on: first in every chain unless the Owner saved an order (chain_order); off: not in the automatic chain (no SKIPPED_DISABLED hop); local_only never allows it"
+    plan_limit: "QUOTA_EXHAUSTED falls back to the next route, marked degraded, unless the Owner unticked 可以當備援 for that route (chain_order)"
     drawer: "CODEX-SUB-DRAWER-001: the model list starts with 「Codex 預設」 (model \"\", Codex picks its own; no -m), then models.yaml known_models (the Owner fills it; Codex CLI cannot list models). A saved model goes to `codex exec -m`. POST settings {model: \"\"} clears a saved model. No tracked-quota link; the note says a test uses one plan request, not API billing"
     tests: "the sandbox sets SAI_CODEX_SUBSCRIPTION=0; codex tests opt in with a fake CLI"
+  chain_order:
+    source_task: MODEL-CHAIN-SETTINGS-001 (ADR-098)
+    store: "data/settings/providers.json key chain = {version: 1, order: [provider ids], fallback: {id: bool}}; a file without chain loads as no order"
+    write: "POST /v1/providers/chain {order, fallback}; 400 on a non-list order, a repeated id or a non-boolean fallback; replies with the Settings view"
+    order: "The automatic chain (every task type) is sorted by the saved order; providers the order does not name keep their built-in order after the named ones. No saved order = the built-in chain, unchanged. An explicit provider pin still goes first; only_providers (Library consent) still restricts."
+    fallback: "fallback false: the provider is used only when it leads, i.e. it is the first switched-on provider of the chain after the privacy filter; it is never fallen back to. Default true for every provider (same as before)."
+    privacy: "The privacy filter runs before the fallback rule; local_only still uses only local providers, whatever the order."
+    view: "control_view lists cards in the saved order (fallback_order follows) and adds billing (subscription | free | paid | local) and fallback per card. predicted_answer_route and active_answer_route use the same order and fallback rule."
+    ui: "設定 > 模型供應商 > 模型鏈順序: rows can be dragged or moved with ↑ ↓; each row shows billing and a 可以當備援 checkbox; every change saves at once and a failed save puts the old order back."
+    not_in_scope: "one chain per task type; a model search dropdown"

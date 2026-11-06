@@ -1,11 +1,15 @@
 system:
   name: Sai
-  version: "0.29"
+  version: "0.30"
   type: Personal Cognitive Operating System
   project_root: "C:\\Users\\Wade_TPE\\Documents\\Sai"
   status: Active
   authority: Wade + Sai Architecture Review
   change_note: >
+    2026-11-06 (MODEL-CHAIN-SETTINGS-001 / ADR-098, Owner asked for it):
+    version 0.30. Settings has a drag-and-drop provider order; the automatic
+    chain follows it. Each provider can be marked not-a-fallback
+    (provider_control.chain_order).
     2026-11-06 (CODEX-SUB-SETTINGS-001 / ADR-097, Owner asked to land it):
     version 0.29. The ChatGPT subscription provider (codex_subscription) has a
     Settings card: login state, sign in, sign out and an on/off switch. It is

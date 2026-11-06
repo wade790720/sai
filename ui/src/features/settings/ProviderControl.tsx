@@ -22,6 +22,7 @@ import { CAPABILITY_LABEL, chainModelStatus, expiringSoon, localToday } from './
 import { connectionErrorMessage } from '../../lib/runtimeConnection'
 import { Select } from '../../components/Listbox'
 import { SubscriptionLogin } from './SubscriptionLogin'
+import { ChainOrder } from './ChainOrder'
 import './settings.css'
 
 type KeyId = 'openai' | 'anthropic' | 'kimi' | 'groq' | 'qwen' | 'nvidia' | 'cerebras'
@@ -187,6 +188,8 @@ export function ProviderControl({
           <p className="sai-engines__muted">{copy('還沒有可用的模型供應商。先在下面的卡片加入一把金鑰。')}</p>
         )}
       </div>
+
+      <ChainOrder view={view} onView={setView} />
 
       {/* MODEL-CHAIN-001 §7: any free quota that ends within 7 days. */}
       {expiring.length > 0 && (
