@@ -7,13 +7,18 @@
   "area": "knowledge",
   "context": "knowledge-intake stayed in progress because activation after a drop was still a separate click. INTAKE-COLLECTION-001 inventories, then the Owner confirms the split, then the Owner activates. The Owner's roadmap problem is that this second step should be one line: drop a folder and Knowledge is on the shelf. Personal plans, preferences and methods are still the Owner's to accept. Fable approved the SPEC change on ticket INTAKE-ONEFLOW-001 on 2026-10-31. AUDIT-004 is on main, so an interrupted inventory already reuses its staged folders.",
   "decision": "After inventory, a file triaged as Knowledge is confirmed and activated with no second click and no new settings switch. A file triaged as Personal (GOAL, PREFERENCE, PROJECT) stays on the confirmation card, which says why, until the Owner decides. Activation does not call a model. Growth stays on ADR-064. Library organize still needs a grant.",
-  "consequences": "Automatic activation uses the same path as a manual activate: the same independence key, the same shelf write, the same events. Activation stays reversible through the existing world-reset snapshot and the existing source-archive path; those paths are unchanged. When the Owner moves a file that was already shelved to Personal on the confirmation card, that file leaves the library and the promoted bundle is parked outside the live *.yaml set (the same aside step promote uses), then the store reloads, so retrieval cannot cite it. A mistaken Knowledge file is not left on the shelf or in retrieval.",
+  "consequences": "Automatic activation uses the same path as a manual activate: the same independence key, the same shelf write, the same events. Activation stays reversible through the existing world-reset snapshot and the existing source-archive path; those paths are unchanged. 'Reversible' describes today's behaviour. The Owner decided on 2026-11-06 that a person has two actions: 收起來 (put away; it can be undone) and 刪除 (the original, what was derived from it and its index entries are really removed). The design has its own ticket and ADR. When the Owner moves a file that was already shelved to Personal on the confirmation card, that file leaves the library and the promoted bundle is parked outside the live *.yaml set (the same aside step promote uses), then the store reloads, so retrieval cannot cite it. A mistaken Knowledge file is not left on the shelf or in retrieval.",
   "acceptance_note": "Proposed 2026-10-31 for INTAKE-ONEFLOW-001. Fable approved the SPEC change on the ticket; the ADR stays proposed until the Owner accepts it.",
   "amended": [
     {
       "on": "2026-11-01",
       "by": "Owner review (DOCS-ARCHIVE-001)",
       "change": "status proposed -> accepted: implemented on main and confirmed by the Owner"
+    },
+    {
+      "on": "2026-11-06",
+      "by": "ADR-TIDY-001 (ADR review of 2026-11-06)",
+      "change": "marked 'reversible' as today's behaviour and named the Owner's delete decision of 2026-11-06."
     }
   ]
 }
