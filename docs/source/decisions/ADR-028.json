@@ -1,6 +1,6 @@
 {
   "id": "ADR-028",
-  "title": "Workspace Knowledge reaches the runtime only through an explicit promotion seam and a provider-neutral deterministic retriever — never a second bus, never embeddings",
+  "title": "Workspace Knowledge reaches the runtime only through an explicit promotion seam and a provider-neutral deterministic retriever — never a second bus",
   "status": "accepted",
   "date": "2026-09-14",
   "spec_version": "0.3",
@@ -12,7 +12,15 @@
     "One real Qwen call ended up exercising Personal Context and Workspace Knowledge together (both stores had real content by the time of the run) and both trace fields stayed independent — accidental but genuine evidence for the required coexistence case",
     "Fixed a real wiring bug found only by the live HTTP acceptance test, not by unit tests: the /v1/knowledge/{id}/activate handler was calling promote_bundle() with no workspace_root, so it always wrote to the real default directory regardless of which WorkspaceKnowledgeStore the running SaiCore actually reads from — added a public .root on the store and pass it through explicitly",
     "Closed the same real gap as MVP-001/002 for a third time: data/knowledge/workspace/ was not gitignored either — added, with .gitkeep",
-    "AI semantic extraction (K-003B), embeddings/vector retrieval, automatic Learning, and Self Review remain out of scope and were not started"
+    "Hybrid retrieval (word match together with meaning match) is decided (Owner, 2026-11-06). Its design belongs to its own ticket and ADR. Until it lands, retrieval is by word match only",
+    "Since ADR-089 a Knowledge source is activated after import with no click; the promotion step itself is the same"
   ],
-  "area": "knowledge"
+  "area": "knowledge",
+  "amended": [
+    {
+      "on": "2026-11-06",
+      "by": "ADR-TIDY-001 (ADR review of 2026-11-06)",
+      "change": "the title said 'never embeddings'; the Owner decided on 2026-11-06 to add hybrid retrieval, so it is no longer an absolute. Activation is automatic since ADR-089. The promotion seam and the single path into a prompt are unchanged. Removed from the consequences: 'AI semantic extraction (K-003B), embeddings/vector retrieval, automatic Learning, and Self Review remain out of scope and were not started'. Learning and Self Review were built later (ADR-031, ADR-032)."
+    }
+  ]
 }

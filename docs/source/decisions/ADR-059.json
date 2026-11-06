@@ -1,11 +1,18 @@
 {
   "id": "ADR-059",
-  "title": "Data Foundation target architecture is Hybrid C (governed SQLite store + JSONL); cutover is a separate authorization",
+  "title": "Data storage target: a governed SQLite store beside the JSONL files; not built, and the switch needs its own authorization",
   "status": "accepted",
   "date": "2026-10-19",
   "spec_version": "0.4",
   "area": "knowledge",
   "context": "ADR-059 decision packet (2026-10-18) compared file-only, SQLite-only and hybrid designs with crash-injection, torn-write and concurrency experiments on synthetic data. Owner approved Hybrid C on 2026-10-19 as the target, explicitly without authorizing real-data migration or production cutover.",
-  "decision": "Governed facts (statements, decisions, signals, placements, sources, aliases, receipts) live in one SQLite store with schema v2.12 (user_version 14). Groups G1–G4 each commit in one SQLite transaction with no model call, file I/O or VACUUM inside; JSONL sidecars follow the commit per RECOVERY_PROTOCOL.md. Every promotion to ACCEPTED/CONFIRMED is bound to a human decision row in the same statement; confirmed content is immutable (change = supersede + new decision); legacy rows keep a LEGACY admission label. Startup refuses on schema-fingerprint mismatch, failed content invariants, unsealed rows, a non-empty out-of-writer write log, or a decision-chain anchor mismatch.",
-  "consequences": "Synthetic proof: negative suites 55/55 and 63/63; probes r1–r12; Phase D verify 34/34, shadow 50/50, rollback 7/7; crash injection 101/101; 100k-row startup ~1.6 s; independent verification PASS for this scope (5 rounds). Before cutover: real-data shadow import, repo implementation with power-loss test, and the writer hardenings listed in the final verification (re-seal checks old seal, per-transaction fingerprint check, fsync'd single-read anchor, key-loss reseal content review). Evidence is kept outside the repo (ADR-059 synthetic proof folder)."
+  "decision": "Target, not built: today every store is a file (ADR-103) and the repository has no SQLite store; ROADMAP lists the switch as future. In the target, governed facts (statements, decisions, signals, placements, sources, aliases, receipts) live in one SQLite store with schema v2.12 (user_version 14). Groups G1–G4 each commit in one SQLite transaction with no model call, file I/O or VACUUM inside; JSONL sidecars follow the commit per RECOVERY_PROTOCOL.md. Every promotion to ACCEPTED/CONFIRMED is bound to a human decision row in the same statement; confirmed content is immutable (change = supersede + new decision); legacy rows keep a LEGACY admission label. Startup refuses on schema-fingerprint mismatch, failed content invariants, unsealed rows, a non-empty out-of-writer write log, or a decision-chain anchor mismatch.",
+  "consequences": "Synthetic proof: negative suites 55/55 and 63/63; probes r1–r12; Phase D verify 34/34, shadow 50/50, rollback 7/7; crash injection 101/101; 100k-row startup ~1.6 s; independent verification PASS for this scope (5 rounds). Before cutover: real-data shadow import, repo implementation with power-loss test, and the writer hardenings listed in the final verification (re-seal checks old seal, per-transaction fingerprint check, fsync'd single-read anchor, key-loss reseal content review). Evidence is kept outside the repo (ADR-059 synthetic proof folder).",
+  "amended": [
+    {
+      "on": "2026-11-06",
+      "by": "ADR-TIDY-001 (ADR review of 2026-11-06)",
+      "change": "the text read as if the SQLite store were in use. It now says it is the target. The name 'Hybrid C' left the title; the context still records it."
+    }
+  ]
 }

@@ -7,8 +7,14 @@
   "context": "Early Sai must not take high-risk actions autonomously.",
   "decision": "v0.1 defaults to Guardian-style conservative autonomy: observe / analyze / suggest / record.",
   "consequences": [
-    "Interrupt Manager gates interventions",
-    "No automatic game control, spending, or messaging in v0.1"
+    "No automatic spending or messaging"
   ],
-  "area": "safety"
+  "area": "safety",
+  "amended": [
+    {
+      "on": "2026-11-06",
+      "by": "ADR-TIDY-001 (ADR review of 2026-11-06)",
+      "change": "removed two sentences about parts that are retired: the Interrupt Manager and game control. The decision is unchanged."
+    }
+  ]
 }
