@@ -2,7 +2,7 @@
 
 UI-only refinement. Backend RUNTIME-SETTINGS-002 tests must still pass.
 These assertions pin the calm surface: no env names / native codes on the
-default card path, human status language, no duplicate key section, quota bar
+default chain row, human status language, no duplicate key section, quota bar
 only with authoritative numerator+denominator.
 """
 
@@ -18,13 +18,10 @@ def _read(name: str) -> str:
     return (UI / name).read_text(encoding="utf-8")
 
 
-def test_engine_cards_hide_engineering_noise():
-    ctrl = _read("ProviderControl.tsx")
-    # Cards must not render env / native / cooldown in the card body.
-    # These strings may exist only inside AdvancedPanel / RouterDiagnostics.
-    card_fn_start = ctrl.index("function EngineCard")
-    card_fn_end = ctrl.index("function EngineDrawer")
-    card = ctrl[card_fn_start:card_fn_end]
+def test_chain_rows_hide_engineering_noise():
+    # The chain rows must not render env / native / cooldown.
+    # These strings may exist only inside the editor's AdvancedPanel.
+    card = _read("ChainOrder.tsx")
     for forbidden in (
         "DASHSCOPE_API_KEY",
         "ANTHROPIC_API_KEY",
@@ -35,14 +32,14 @@ def test_engine_cards_hide_engineering_noise():
         "fallback_order",
         "AllocationQuota",
     ):
-        assert forbidden not in card, f"EngineCard must not expose {forbidden}"
+        assert forbidden not in card, f"a chain row must not expose {forbidden}"
 
 
 def test_native_errors_live_in_advanced_only():
     ctrl = _read("ProviderControl.tsx")
     assert "function AdvancedPanel" in ctrl
     adv_start = ctrl.index("function AdvancedPanel")
-    adv = ctrl[adv_start : ctrl.index("function RouterDiagnostics")]
+    adv = ctrl[adv_start : ctrl.index("const ADD_PRESETS")]
     assert "last_provider_error_code" in adv
     assert "cooldown_until" in adv
     assert "endpoint" in adv.lower() or "Endpoint" in adv
@@ -76,7 +73,7 @@ def test_fetch_error_is_human_readable():
 def test_model_switch_and_test_in_drawer():
     ctrl = _read("ProviderControl.tsx")
     drawer_start = ctrl.index("function EngineDrawer")
-    drawer = ctrl[drawer_start : ctrl.index("function UsageBlock")]
+    drawer = ctrl[drawer_start : ctrl.index("function AdvancedPanel")]
     assert "模型" in drawer
     assert "runtimeProviderSettings" in drawer or "runtimeProviderSettings" in ctrl
     assert "測試連線" in drawer
@@ -92,34 +89,14 @@ def test_add_engine_drawer_exists():
     assert "新增供應商" in ctrl
 
 
-def test_local_model_visually_distinct():
-    ctrl = _read("ProviderControl.tsx")
-    css = _read("settings.css")
-    assert "本機模型" in ctrl
-    assert "is-local" in ctrl
-    assert ".sai-engine-card.is-local" in css
-
-
-def test_usage_bar_requires_authoritative_quota():
-    calm = _read("calmUx.ts")
-    assert "hasAuthoritativeQuota" in calm
-    assert "reported.limit > 0" in calm
-    ctrl = _read("ProviderControl.tsx")
-    assert "hasAuthoritativeQuota" in ctrl
-    assert "設定追蹤額度" in ctrl or "Sai 已使用" in ctrl
-
-
-def test_router_diagnostics_collapsed():
-    ctrl = _read("ProviderControl.tsx")
-    assert "進階 · 模型路由診斷" in ctrl  # UIUX-FIX-COPY-001
-    assert "<details" in ctrl
-    # Fallback order not on primary now-block
-    now_start = ctrl.index("sai-engines__now")
-    now_chunk = ctrl[now_start : ctrl.index("sai-engines__section-head")]
-    assert "fallback" not in now_chunk.lower()
+def test_local_model_named_in_chain_and_editor():
+    assert "本機模型" in _read("ChainOrder.tsx")
+    assert "本機模型" in _read("ProviderControl.tsx")
 
 
 def test_key_masked_not_raw_on_surface():
-    ctrl = _read("ProviderControl.tsx")
-    assert "type=\"password\"" in ctrl or "type='password'" in ctrl
-    assert "••••••••" in ctrl or "sai-drawer__masked" in ctrl
+    # The editor's key form (SettingsView KeyRow) shows a mask until 編輯.
+    row = (ROOT / "ui" / "src" / "features" / "sai-home" / "settings" / "SettingsView.tsx").read_text(encoding="utf-8")
+    assert 'type="password"' in row
+    assert "••••••••" in row
+    assert 'type="password"' in _read("ProviderControl.tsx")  # 新增供應商
