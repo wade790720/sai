@@ -4,16 +4,23 @@
   "status": "accepted",
   "date": "2026-09-13",
   "spec_version": "0.3",
-  "context": "Sai must remain a personal cognitive system for the current user while becoming a reusable platform that can instantiate for another person without copying identity, memory, private knowledge, or history. Current install is Kernel + one implicit Workspace.",
-  "decision": "Separate Sai Kernel (reusable cognitive laws/contracts), Sai Workspace (personal cognitive environment — architectural data boundary, not cloud account), Knowledge Pack (portable curated domain knowledge), and Template (non-personal reusable configuration). Hard rule: PERSONAL DATA MUST NEVER BECOME KERNEL LOGIC. Belief and Self/Goal content are Workspace-owned; Principles discovered in one Workspace are not Kernel truth. Empty Kernel + Empty Workspace must be a valid future instance. No auth/SaaS/DB/runtime workspace implementation in this decision.",
+  "context": "Sai must remain a personal cognitive system for the current user while becoming a reusable platform that can instantiate for another person without copying identity, memory, private knowledge, or history. Today one person uses Sai on one computer, in one Workspace.",
+  "decision": "Separate Sai Kernel (reusable cognitive laws/contracts), Sai Workspace (personal cognitive environment; a data boundary), Knowledge Pack (portable curated domain knowledge), and Template (non-personal reusable configuration). Hard rule: PERSONAL DATA MUST NEVER BECOME KERNEL LOGIC. Belief and Self/Goal content are Workspace-owned; Principles discovered in one Workspace are not Kernel truth. Empty Kernel + Empty Workspace must be a valid future instance. Login: today Sai has one local person and no login. Login will use OAuth (Owner, 2026-11-06). It is not built now, so that it does not slow development. The data boundary above does not depend on login.",
   "consequences": [
     "SPEC v0.3 adds kernel_workspace_boundary section",
-    "K-001 schemas unchanged; ownership is conceptual until K-002.3 / later",
+    "Ownership is stored and enforced by the server (ADR-022, ADR-062)",
     "K-003 ingestion must declare destination scope (Workspace / Pack authoring / staging)",
     "K-002.3 Minimal Workspace Scoping recommended before K-003",
     "Export types Template / Pack / Full Workspace are conceptual only",
     "Copy vs reference vs overlay for Pack install remains OPEN",
-    "Do not build multi-tenant SaaS to satisfy this abstraction"
+    "No multi-tenant service exists today; this decision does not ask for one"
   ],
-  "area": "architecture"
+  "area": "architecture",
+  "amended": [
+    {
+      "on": "2026-11-06",
+      "by": "ADR-TIDY-001 (ADR review of 2026-11-06)",
+      "change": "recorded the Owner decision of 2026-11-06 on login. 'No auth' and 'not cloud account' were written as absolutes; they now say that today is one local person and login comes later. The data boundary is unchanged."
+    }
+  ]
 }
