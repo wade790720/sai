@@ -30,11 +30,15 @@ jobs:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
-      - uses: actions/setup-python@v7
-        with:
-          python-version: '3.13'
-      - name: Install Python dependencies
-        run: python -m pip install --disable-pip-version-check -e ".[dev]"
+      # uv's standalone Python finds libpython by itself. setup-python's build on a
+      # self-hosted runner needs LD_LIBRARY_PATH, which the sandbox child's env drops.
+      - uses: astral-sh/setup-uv@v10.3.2
+      - name: Install Python 3.13 and dependencies
+        run: |
+          uv venv --python 3.13 "$RUNNER_TEMP/venv"
+          echo "$RUNNER_TEMP/venv/bin" >> "$GITHUB_PATH"
+          echo "VIRTUAL_ENV=$RUNNER_TEMP/venv" >> "$GITHUB_ENV"
+          VIRTUAL_ENV="$RUNNER_TEMP/venv" uv pip install -e ".[dev]"
       # Some Python tests run UI checks through node (ui/scripts/*.mjs needs ui/node_modules).
       - uses: actions/setup-node@v6
         with:
