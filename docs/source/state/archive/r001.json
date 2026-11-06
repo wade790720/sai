@@ -1,5 +1,0 @@
-{
-  "task": "R-001 Reflex / System-1 feasibility",
-  "status": "Done (Owner, 2026-10-24). Report docs/reports/r001-reflex-results.md; root-cause fixes PR #14; Jev shadow PR #19. Follow-ups R-002 / R-003.",
-  "providers": "Jev adopted for shadow mode; Laya removed; LLM baseline Groq gpt-oss-120b (Anthropic credit too low)"
-}

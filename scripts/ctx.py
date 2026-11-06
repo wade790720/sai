@@ -9,12 +9,14 @@
   python scripts/ctx.py state systems               every system with its status, one line each
   python scripts/ctx.py adr [--all]                 list decisions in effect (--all: also retired ones)
   python scripts/ctx.py adr <id>                    one decision
+  (spec, state and adr print the index line of a retired part and where its content is in git history)
   python scripts/ctx.py log [--n 5] [--task ID] [--full]
   python scripts/ctx.py budget                      reading budget table
   python scripts/ctx.py reindex                     rebuild DECISIONS.json rows from decisions/*.json
-  python scripts/ctx.py archive spec <key>          move a SPEC section to spec/archive/
-  python scripts/ctx.py archive state <key>         move a CURRENT_STATE entry (or systems.<name>) to state/archive/
-  python scripts/ctx.py archive adr <id> --status deprecated|superseded --reason TEXT [--superseded-by ADR-NNN ...]
+  python scripts/ctx.py retire spec <key> --title TEXT [--replaced-by TEXT] [--on DATE]
+  python scripts/ctx.py retire state <key> --title TEXT [--replaced-by TEXT] [--on DATE]   (systems.<name> for one system)
+  python scripts/ctx.py retire adr <id> [--replaced-by TEXT] [--on DATE]
+      retire deletes the file and leaves one line in the index; --replaced-by defaults to "nothing"
 """
 
 from __future__ import annotations
@@ -55,6 +57,14 @@ def cmd_brief(args) -> int:
     return 0
 
 
+def _retired(kind: str, name: str) -> bool:
+    """Print the index line of a retired part. False when `name` was never retired."""
+    line = ds.retired_index(SOURCE)[kind].get(name)
+    if line is not None:
+        _out(ds.retired_note(kind, name, line))
+    return line is not None
+
+
 def cmd_spec(args) -> int:
     spec_path = SOURCE / ds.SPEC_FILE
     sections = ds.spec_sections(spec_path)
@@ -65,6 +75,8 @@ def cmd_spec(args) -> int:
         return 0
     hits = [(k, rel) for k, rel in sections if k == args.key]
     if not hits:
+        if _retired("spec", args.key):
+            return 0
         _out(f"no SPEC section '{args.key}' (python scripts/ctx.py spec lists them)")
         return 1
     for key, rel in hits:
@@ -86,7 +98,7 @@ def cmd_state(args) -> int:
     files = ds.state_part_files(state_path)
     if not args.key:
         for key, value in index.items():
-            if key == ds.INDEX_KEY:
+            if key.startswith("_"):
                 continue
             if isinstance(value, dict) and "$dir" in value:
                 _out(f"{key:28s} {len(value.get('order') or [])} files in docs/source/{value['$dir']}/")
@@ -106,9 +118,11 @@ def cmd_state(args) -> int:
         _out(f"# {path.relative_to(ROOT).as_posix()}")
         _out(path.read_text(encoding="utf-8").rstrip("\n"))
         return 0
-    if args.key in index and args.key != ds.INDEX_KEY:
+    if args.key in index and not args.key.startswith("_"):
         _out(f"# inline in docs/source/{ds.STATE_FILE}")
         _out(json.dumps(index[args.key], ensure_ascii=False, indent=2))
+        return 0
+    if _retired("state", args.key):
         return 0
     _out(f"no CURRENT_STATE part '{args.key}' (python scripts/ctx.py state lists them)")
     return 1
@@ -118,12 +132,16 @@ def cmd_adr(args) -> int:
     rows = json.loads((SOURCE / ds.DECISIONS_FILE).read_text(encoding="utf-8"))
     if not args.id:
         for row in rows:
-            if args.all or row.get("status") not in ds.RETIRED_STATUSES:
+            if "file" in row:
                 _out(f"{row.get('id', ''):10s} {row.get('status', ''):10s} {row.get('title', '')}")
+            elif args.all:
+                _out(f"{row.get('id', ''):10s} {'retired':10s} {row.get('title', '')}")
         return 0
     wanted = args.id.upper() if args.id.upper().startswith("ADR-") else f"ADR-{args.id.zfill(3)}"
     for row in rows:
         if str(row.get("id", "")).upper() == wanted:
+            if "file" not in row:
+                return 0 if _retired("adr", row["id"]) else 1
             path = SOURCE / row["file"]
             _out(f"# docs/source/{row['file']}")
             _out(path.read_text(encoding="utf-8").rstrip("\n"))
@@ -153,9 +171,12 @@ def cmd_budget(args) -> int:
 def cmd_reindex(args) -> int:
     path = SOURCE / ds.DECISIONS_FILE
     rows = json.loads(path.read_text(encoding="utf-8"))
-    by_file = {row["file"]: i for i, row in enumerate(rows)}
+    by_file = {row["file"] for row in rows if "file" in row}
     out = []
     for row in rows:
+        if "file" not in row:
+            out.append(row)  # a retired line has no file to rebuild it from
+            continue
         target = SOURCE / row["file"]
         if target.is_file():
             out.append(ds.decision_index_row(json.loads(target.read_text(encoding="utf-8")), row["file"]))
@@ -171,20 +192,20 @@ def cmd_reindex(args) -> int:
     return 0
 
 
-def cmd_archive(args) -> int:
+def cmd_retire(args) -> int:
     from datetime import date
 
-    if args.kind == "spec":
-        dst = ds.archive_spec_section(SOURCE, args.name)
-    elif args.kind == "state":
-        dst = ds.archive_state(SOURCE, args.name)
+    on = args.on or date.today().isoformat()
+    if args.kind == "adr":
+        ds.retire_adr(SOURCE, args.name, on, args.replaced_by)
+    elif not args.title:
+        _out(f"retire {args.kind} needs --title: a few plain words that say what the part was")
+        return 1
+    elif args.kind == "spec":
+        ds.retire_spec_section(SOURCE, args.name, args.title, on, args.replaced_by)
     else:
-        if not args.status or not args.reason:
-            _out("archive adr needs --status and --reason")
-            return 1
-        dst = ds.archive_adr(SOURCE, args.name, args.status, args.reason, args.superseded_by,
-                             on=args.on or date.today().isoformat())
-    _out(f"archived {args.kind} {args.name} -> docs/source/{dst}")
+        ds.retire_state(SOURCE, args.name, args.title, on, args.replaced_by)
+    _out(f"retired {args.kind} {args.name}: file deleted, one line kept in the index")
     return 0
 
 
@@ -216,14 +237,13 @@ def main(argv=None) -> int:
     p.set_defaults(func=cmd_budget)
     p = sub.add_parser("reindex")
     p.set_defaults(func=cmd_reindex)
-    p = sub.add_parser("archive")
+    p = sub.add_parser("retire")
     p.add_argument("kind", choices=["spec", "state", "adr"])
     p.add_argument("name")
-    p.add_argument("--status", choices=list(ds.RETIRED_STATUSES))
-    p.add_argument("--reason")
-    p.add_argument("--superseded-by", nargs="*")
+    p.add_argument("--title", help="spec and state only; an ADR keeps its own title")
+    p.add_argument("--replaced-by", default="nothing")
     p.add_argument("--on", help="date, default today")
-    p.set_defaults(func=cmd_archive)
+    p.set_defaults(func=cmd_retire)
     args = parser.parse_args(argv)
     return args.func(args)
 

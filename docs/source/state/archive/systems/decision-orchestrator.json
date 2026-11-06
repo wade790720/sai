@@ -1,4 +1,0 @@
-{
-  "status": "legacy",
-  "note": "v0.1 core module; not on the runtime path (ADR-078 exempt_keys). E2E previously run; UI not wired to live loop"
-}

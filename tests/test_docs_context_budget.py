@@ -152,58 +152,109 @@ def test_bundle_still_carries_whole_documents():
     assert {d["id"] for d in bundle["decisions"]} <= adr_lines, "every ADR keeps a line to open in the editor"
 
 
-# --- Archiving (DOCS-ARCHIVE-001): move, never delete -------------------------
+# --- Retiring: the file is deleted, the index keeps one line -----------------
 
-def test_archive_moves_parts_and_keeps_the_layout_valid(split_tree):
-    split_tree_spec = split_tree / "SPEC.yaml"
-    (split_tree / "spec" / "growth-2.yaml").unlink()  # one growth section, so the tree starts valid
-    text = split_tree_spec.read_text().replace("- spec/growth-2.yaml\n", "")
-    split_tree_spec.write_text(text)
-    assert ds.check_layout(split_tree)[0] == []
-
-    assert ds.archive_spec_section(split_tree, "growth") == "spec/archive/growth.yaml"
-    assert "growth" not in ds.load_spec(split_tree_spec)
-    assert "archived:\n- spec/archive/growth.yaml" in split_tree_spec.read_text()
-
-    ds.archive_state(split_tree, "systems.a")
-    ds.archive_state(split_tree, "phase")
-    ds.archive_state(split_tree, "last_updated")  # an inline value gets its own archive file
-    state = ds.load_state(split_tree / "CURRENT_STATE.json")
-    assert state == {"systems": {"b": {"status": "verified"}}}
-    assert json.loads((split_tree / "state" / "archive" / "systems" / "a.json").read_text()) == {"status": "partial"}
-    assert json.loads((split_tree / "state" / "archive" / "last_updated.json").read_text()) == "2026-11-01"
-
-    ds.archive_adr(split_tree, "ADR-001", "superseded", "replaced", ["ADR-002"], on="2026-11-01")
-    archived = json.loads((split_tree / "decisions" / "archive" / "ADR-001.json").read_text())
-    assert archived["status"] == "superseded" and archived["decision"] == "x"
-    assert archived["retired"] == {"on": "2026-11-01", "reason": "replaced", "superseded_by": ["ADR-002"]}
-    assert not (split_tree / "decisions" / "ADR-001.json").exists()
-    assert len(ds.load_decisions(split_tree / "DECISIONS.json")) == 2, "a retired ADR is still history"
-
-    assert ds.check_layout(split_tree)[0] == []
-
-
-def test_layout_check_catches_archive_drift(split_tree):
+@pytest.fixture
+def retired_tree(split_tree):
+    """split_tree with one growth section, then one SPEC section, three STATE entries and one ADR retired."""
+    spec = split_tree / "SPEC.yaml"
     (split_tree / "spec" / "growth-2.yaml").unlink()
-    (split_tree / "SPEC.yaml").write_text((split_tree / "SPEC.yaml").read_text().replace("- spec/growth-2.yaml\n", ""))
-    ds.archive_adr(split_tree, "ADR-002", "deprecated", "old", on="2026-11-01")
-    _write(split_tree / "spec" / "archive" / "stray.yaml", "stray: 1\n")
-    _write(split_tree / "state" / "archive" / "stray.json", "1\n")
-    rows = json.loads((split_tree / "DECISIONS.json").read_text())
-    rows[0]["status"] = "deprecated"  # retired status, but the file is not in archive/
-    (split_tree / "decisions" / "ADR-001.json").write_text(json.dumps({**json.loads(
-        (split_tree / "decisions" / "ADR-001.json").read_text()), "status": "deprecated"}))
-    (split_tree / "DECISIONS.json").write_text(ds.dump_decision_index(rows))
-    errors, _ = ds.check_layout(split_tree)
-    assert any("spec/archive/stray.yaml is not listed" in e for e in errors), errors
-    assert any("state/archive/stray.json is not named" in e for e in errors), errors
-    assert any("ADR-001: status 'deprecated' and location" in e for e in errors), errors
-    assert not any("ADR-002" in e for e in errors), errors
+    spec.write_text(spec.read_text().replace("- spec/growth-2.yaml\n", ""))
+    assert ds.check_layout(split_tree)[0] == []
+    ds.retire_spec_section(split_tree, "growth", "Growth rules", "2026-11-06")
+    ds.retire_state(split_tree, "systems.a", "System A", "2026-11-06", "systems.b")
+    ds.retire_state(split_tree, "phase", "Phase text", "2026-11-06")
+    ds.retire_state(split_tree, "last_updated", "An inline value", "2026-11-06")
+    ds.retire_adr(split_tree, "ADR-001", "2026-11-06", "ADR-002")
+    return split_tree
 
 
-def test_repo_retired_adrs_live_in_archive_and_the_brief_counts_only_active():
+def test_retire_deletes_the_file_and_keeps_one_index_line(retired_tree):
+    src = retired_tree
+    assert "growth" not in ds.load_spec(src / "SPEC.yaml")
+    assert ds.load_state(src / "CURRENT_STATE.json") == {"systems": {"b": {"status": "verified"}}}
+    assert [d["id"] for d in ds.load_decisions(src / "DECISIONS.json")] == ["ADR-002"]
+    left = sorted(p.relative_to(src).as_posix() for p in src.rglob("*") if p.is_file())
+    assert left == ["CURRENT_STATE.json", "DECISIONS.json", "SPEC.yaml", "decisions/ADR-002.json",
+                    "spec/system.yaml", "state/systems/b.json"], "no retired file and no archive folder is left"
+
+    retired = ds.retired_index(src)
+    assert retired["spec"] == {"growth": {"key": "growth", "title": "Growth rules", "retired_on": "2026-11-06", "replaced_by": "nothing"}}
+    assert retired["state"]["systems.a"]["replaced_by"] == "systems.b"
+    assert list(retired["state"]) == ["systems.a", "phase", "last_updated"]
+    assert retired["adr"] == {"ADR-001": {"id": "ADR-001", "title": "One", "retired_on": "2026-11-06", "replaced_by": "ADR-002"}}
+    index_lines = (src / "CURRENT_STATE.json").read_text().splitlines()
+    assert sum('"retired_on"' in line for line in index_lines) == 3, "one line per retired entry"
+
+    assert ds.check_layout(src)[0] == []
+    with pytest.raises(ValueError):
+        ds.retire_adr(src, "ADR-001", "2026-11-06")  # already retired
+    with pytest.raises(ValueError):
+        ds.retire_state(src, "systems", "Every system", "2026-11-06")  # a folder is retired entry by entry
+
+
+def test_a_retired_id_resolves_to_its_index_line(retired_tree, monkeypatch, capsys):
+    ctx = _load_script("ctx")
+    monkeypatch.setattr(ctx, "SOURCE", retired_tree)
+    for argv, title, replaced in (
+        (["adr", "ADR-001"], "One", "ADR-002"),
+        (["adr", "1"], "One", "ADR-002"),
+        (["spec", "growth"], "Growth rules", "nothing"),
+        (["state", "systems.a"], "System A", "systems.b"),
+        (["state", "phase"], "Phase text", "nothing"),
+    ):
+        assert ctx.main(argv) == 0, argv
+        out = capsys.readouterr().out
+        assert f"retired on 2026-11-06: {title}" in out and f"replaced by: {replaced}" in out, out
+        assert "git history" in out and "git log" in out, out
+    assert ctx.main(["adr", "ADR-777"]) == 1 and ctx.main(["spec", "nope"]) == 1 and ctx.main(["state", "nope"]) == 1
+    capsys.readouterr()
+
+    assert ctx.main(["adr"]) == 0
+    assert "ADR-001" not in capsys.readouterr().out, "the default list is decisions in effect"
+    assert ctx.main(["adr", "--all"]) == 0
+    assert "ADR-001    retired" in capsys.readouterr().out
+    assert ctx.main(["reindex"]) == 0
+    assert "ADR-001" in ds.retired_index(retired_tree)["adr"], "reindex keeps a retired line"
+
+
+def _restore_adr(src: Path) -> None:
+    _write(src / "decisions" / "ADR-001.json", json.dumps({"id": "ADR-001", "title": "One", "status": "accepted"}))
+
+
+def _edit_adr_line(src: Path, **changes) -> None:
+    rows = json.loads((src / "DECISIONS.json").read_text())
+    rows[0] = {k: v for k, v in {**rows[0], **changes}.items() if v is not None}
+    (src / "DECISIONS.json").write_text(ds.dump_decision_index(rows))
+
+
+@pytest.mark.parametrize("damage, expected", [
+    (lambda s: (s / "decisions" / "ADR-002.json").unlink(), "names a missing file for ADR-002"),
+    (_restore_adr, "retired adr 'ADR-001' is also live"),
+    (lambda s: _write(s / "spec" / "growth.yaml", "growth:\n  a: 1\n") and (s / "SPEC.yaml").write_text(
+        (s / "SPEC.yaml").read_text().replace("- spec/system.yaml\n", "- spec/system.yaml\n- spec/growth.yaml\n")),
+     "retired spec 'growth' is also live"),
+    (lambda s: _write(s / "state" / "systems" / "a.json", "1\n"), "state/systems/a.json is not named in CURRENT_STATE.json"),
+    (lambda s: _edit_adr_line(s, replaced_by=None), "retired adr 'ADR-001': needs 'replaced_by'"),
+    (lambda s: _edit_adr_line(s, retired_on="last week"), "retired_on must be YYYY-MM-DD"),
+    (lambda s: _edit_adr_line(s, replaced_by="ADR-009"), "replaced_by names ADR-009"),
+    (lambda s: _write(s / "spec" / "archive" / "stray.yaml", "stray: 1\n"), "spec/archive/stray.yaml is not listed"),
+    (lambda s: _write(s / "state" / "archive" / "stray.json", "1\n"), "state/archive/stray.json is not named"),
+])
+def test_validate_docs_fails_on_retired_drift(retired_tree, damage, expected):
+    validate = _load_script("validate_docs")
+    root = retired_tree.parent.parent
+    _write(retired_tree / ds.BRIEF_FILE, ds.build_brief(retired_tree))
+    assert validate.validate_split_and_budget(root) == []
+    damage(retired_tree)
+    errors = validate.validate_split_and_budget(root)
+    assert any(expected in e for e in errors), errors
+
+
+def test_repo_has_no_retired_file_and_the_brief_counts_only_decisions_in_effect():
     rows = json.loads((SOURCE / ds.DECISIONS_FILE).read_text(encoding="utf-8"))
-    retired = [r for r in rows if r["status"] in ds.RETIRED_STATUSES]
-    assert retired and all(r["file"].startswith("decisions/archive/") for r in retired)
+    retired = [r for r in rows if "file" not in r]
+    assert retired and all(not (SOURCE / "decisions" / f"{r['id']}.json").exists() for r in retired)
+    assert not [p for folder in ("spec", "state", "decisions") for p in (SOURCE / folder).rglob("archive")]
     brief = (SOURCE / ds.BRIEF_FILE).read_text(encoding="utf-8")
-    assert f"{len(rows) - len(retired)} in effect" in brief
+    assert f"{len(rows) - len(retired)} in effect" in brief and f"({len(retired)} retired" in brief

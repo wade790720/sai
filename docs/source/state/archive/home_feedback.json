@@ -1,8 +1,0 @@
-{
-  "task": "HOME-FEEDBACK: six Owner home items (1 model dropdown, 2 info cards, 4 465px answer panel, 5 same-thread panel, 6 focus outline, 7 推測) plus the check:false model switch and the orb fixes",
-  "status": "IMPLEMENTED + ENGINEERING VERIFIED; merged to local main (merge 2d55bc0, not pushed)",
-  "commits": "item 7 00b9faf; item 6 923f9d3; item 4 fe00164; item 5 c15757a, a24bf0a; item 2 b59ebf0, c7515b6; item 1 da9dc9e, 546e212, 33287f1; check:false d0c6f57; orb e9c55e6, 5839bb2",
-  "behavior": "The View strip has a model dropdown for the current route's provider; it saves with POST /v1/providers/{id}/settings {model, check: false}, which makes no provider request and marks the route UNVERIFIED until the next real call; 「更多：設定」 links to /settings. Part cards have labelled sections. The answer panel is 465px, shows the last 12 messages of the thread and continues the same thread. The orb keeps its scale beside the panel at 1400px and wider, and floors at 0.55 under 1400px",
-  "tests": "branch: home model switch + settings pytest 52 passed; full pytest 2925 passed / 1 skipped / 0 failed; vitest 132 passed; vite build passes. after merge ac7e21d (architect): related pytest 181 passed; vitest 145/145; vite build passes",
-  "open": "Item 3 not in this branch; Home switches only models of the current provider; not run end to end on a real provider"
-}

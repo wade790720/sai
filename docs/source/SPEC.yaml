@@ -4,7 +4,7 @@
 # Change a section in its file. A new section is a new file plus a line here.
 # Bumping the version: spec/system.yaml system.version and system_version below.
 _index: 'DOCS-CONTEXT-BUDGET-001 (ADR-093): SPEC split into one file per top-level key'
-system_version: '0.31'
+system_version: '0.32'
 sections:
 - spec/system.yaml
 - spec/identity.yaml
@@ -81,12 +81,12 @@ sections:
 - spec/library_jobs.yaml
 - spec/domain_report.yaml
 - spec/docs_layout.yaml
-archived:
-- spec/archive/universes.yaml
-- spec/archive/visualization_lenses.yaml
-- spec/archive/live_board.yaml
-- spec/archive/runtime_circuit.yaml
-- spec/archive/future_systems.yaml
-- spec/archive/four_models.yaml
-- spec/archive/core_modules.yaml
-- spec/archive/memory.yaml
+retired:
+- {"key": "universes", "title": "The four v0.1 Universes: general, coding, lol, marketing", "retired_on": "2026-11-01", "replaced_by": "nothing"}
+- {"key": "visualization_lenses", "title": "Visualization lenses: a 2D architecture map and a 3D knowledge view", "retired_on": "2026-11-01", "replaced_by": "nothing"}
+- {"key": "live_board", "title": "The live 3D circuit board at /map", "retired_on": "2026-11-01", "replaced_by": "nothing"}
+- {"key": "runtime_circuit", "title": "The runtime circuit on Home: what one turn used", "retired_on": "2026-11-01", "replaced_by": "nothing"}
+- {"key": "future_systems", "title": "Wish list: prediction ledger, disagreement ledger, self model, exemplar model, gamified growth", "retired_on": "2026-11-01", "replaced_by": "nothing"}
+- {"key": "four_models", "title": "The four models: knowledge, world, self, goal (designed, never built)", "retired_on": "2026-11-01", "replaced_by": "nothing"}
+- {"key": "core_modules", "title": "The list of v0.1 core modules", "retired_on": "2026-11-01", "replaced_by": "nothing"}
+- {"key": "memory", "title": "The list of memory types: working, episodic, semantic, procedural, personal model", "retired_on": "2026-11-01", "replaced_by": "nothing"}

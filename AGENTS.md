@@ -28,7 +28,7 @@ Read this file and `docs/source/BRIEF.md` (generated summary: version, phase, pr
 Read [`docs/handbook/04-developer/working-with-docs.md`](docs/handbook/04-developer/working-with-docs.md) only when the ticket edits SPEC, CURRENT_STATE, an ADR or a handbook page. It says which file to edit and which command to run. Three rules apply always:
 
 - LOG: only `python scripts/devlog.py add ...`. Never rewrite or move rows.
-- Retiring a SPEC part, a state part or an ADR: `python scripts/ctx.py archive ...`. Never delete it (ADR-095).
+- Retiring a SPEC part, a state part or an ADR: `python scripts/ctx.py retire ...`. It deletes the file and leaves one line in the index (ADR-100). Do not keep a copy in an `archive/` folder.
 - `ui/src/generated/docs.bundle.json` is generated. Never edit it.
 
 ## Executor rules
@@ -49,7 +49,7 @@ Read [`docs/handbook/04-developer/working-with-docs.md`](docs/handbook/04-develo
 7. Use Taiwan punctuation in zh-TW prose, and no ADR or SPEC codes in 00/01 pages.
 8. A ticket that changes what a person sees or does ends its report with `## 測試指引`: steps for the matching `docs/handbook/05-tester/` page (click path, exact UI labels, expected result, what not to do). The architect edits that page; the executor does not. With no visible change, write `測試指引：無`.
 9. **One ticket, one session.** The aim is to keep each session's context small. Start each ticket in its own session: a new one, or one started from the current session. Sessions can run at the same time: a ticket does not wait for another ticket's PR, unless its `Depends On` names that ticket. Each session works on its own branch (a worktree when sessions share a checkout). When the ticket's PR merges, end that session; do not take the next ticket there. Subagents for parts of the same ticket are fine.
-10. **Replace means delete.** When a ticket replaces code, a config key, a flag or a UI path, the same PR deletes the old one and its tests. Do not leave it "for later". Canonical docs are archived, not deleted (see above).
+10. **Replace means delete.** When a ticket replaces code, a config key, a flag or a UI path, the same PR deletes the old one and its tests. Do not leave it "for later". A retired canonical doc is deleted too; its index keeps one line (see above).
 
 ## Hard rules
 

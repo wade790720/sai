@@ -256,7 +256,8 @@ def validate_roadmap(roadmap: object, state: object) -> list[str]:
 
 
 def validate_split_and_budget(root: Path = ROOT) -> list[str]:
-    """DOCS-CONTEXT-BUDGET-001: indexes match their files, BRIEF.md is current, reading budget holds."""
+    """Indexes match their files, retired lines are complete and name nothing live, BRIEF.md is current,
+    reading budget holds."""
     source = root / "docs" / "source"
     errors, warnings = docs_source.check_layout(source)
     for w in warnings:
@@ -334,8 +335,10 @@ def main() -> int:
                     errors.append("DECISIONS.json entry missing id")
                     continue
                 ids.append(d["id"])
-                if d.get("status") not in {"accepted", "proposed", "deprecated", "superseded"}:
-                    errors.append(f"Invalid decision status for {d.get('id')}")
+                # A retired ADR has no file: it is deleted and DECISIONS.json keeps one line for it.
+                if d.get("status") not in {"accepted", "proposed"}:
+                    errors.append(f"Invalid decision status for {d.get('id')}: {d.get('status')!r} "
+                                  f"(to retire it: python scripts/ctx.py retire adr {d.get('id')})")
             if len(ids) != len(set(ids)):
                 errors.append("Duplicate decision IDs")
     except Exception as exc:  # noqa: BLE001

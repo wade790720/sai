@@ -15,7 +15,7 @@ Since that ticket `SPEC.yaml`, `CURRENT_STATE.json` and `DECISIONS.json` are ind
 | `docs/source/ROADMAP.yaml` | Capability map (ROADMAP v3, ADR-078 rules + goals / serves / why / problem, ADR-079): nodes with `state_key` into CURRENT_STATE, checked by validate_docs (not implementation proof) |
 | `docs/source/OPEN_QUESTIONS.json` | Explicitly **OPEN** design questions (do not invent answers) |
 | `data/dev/executions.jsonl` | Mirror of execution records |
-| `docs/source/archive/` | Retired material, kept for history: the scene graph (`archive/scenes/`, retired with ADR-008 by DOCS-ARCHIVE-001). Archived SPEC sections, STATE entries and ADRs sit in `spec/archive/`, `state/archive/` and `decisions/archive/` (`python scripts/ctx.py archive ...`) |
+| `docs/source/archive/scenes/` | The retired scene graph (retired with ADR-008 by DOCS-ARCHIVE-001). It stays because the Architecture Atlas page cites `sai.yaml` from it. A retired SPEC section, STATE entry or ADR has no folder: `python scripts/ctx.py retire ...` deletes its file and leaves one line in its index (ADR-100); the content is in git history |
 | `ui/src/generated/docs.bundle.json` | Generated — **DO NOT EDIT MANUALLY** (`scenes` is always empty since the scene graph was retired) |
 
 ## Kernel / Workspace (ADR-021 / SPEC v0.3)
@@ -54,7 +54,7 @@ When a ticket, an acceptance run or a benchmark needs a real provider, use Qwen 
 ## Semantic navigation
 
 - Sai's architecture is presented over the **same** canonical data at `/` (V4 shell) and the dev-only docs portal `/?view=docs` (handbook, ROADMAP map, state). The legacy `/map` (Hierarchical Semantic Zoom) and the 3D Knowledge Lens at `/knowledge` were removed by LEGACY-ROUTES-001 (2026-10-30; ADR-080 retired the lens on 2026-10-26). Do not build a parallel world — extend the V4 shell or the docs portal.
-- The scene graph (`docs/source/archive/scenes/*.yaml`) was retired with its validator by DOCS-ARCHIVE-001 (2026-11-01); nothing reads it.
+- The scene graph (`docs/source/archive/scenes/*.yaml`) was retired with its validator by DOCS-ARCHIVE-001 (2026-11-01). No code reads it; the Architecture Atlas page cites `sai.yaml` as evidence for its Legacy note.
 
 ## Evidence standard
 

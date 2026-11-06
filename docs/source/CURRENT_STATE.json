@@ -1,40 +1,5 @@
 {
   "_index": "DOCS-CONTEXT-BUDGET-001 (ADR-093): CURRENT_STATE is this object with each $file / $dir loaded. Read one part: python scripts/ctx.py state <key> (systems.<name> for one system). Edit the part file; a new system is a file in state/systems/ plus its name in systems.order.",
-  "_archived": {
-    "keys": [
-      "prepr_review",
-      "r001",
-      "v4_wave1",
-      "v4_wave2",
-      "v4_wave3",
-      "v4_wave4",
-      "home_feedback"
-    ],
-    "systems": [
-      "perception",
-      "decision-orchestrator",
-      "architecture-live-visualization",
-      "ui-cognitive-map",
-      "ui-docs-portal",
-      "ui-semantic-zoom",
-      "knowledge-3d-prototype",
-      "knowledge-lens-3d",
-      "knowledge-observatory-ui",
-      "personal-universe-ui",
-      "live-board",
-      "personal-world-3d-visual",
-      "runtime-circuit",
-      "universe-activation-from-chat",
-      "agent-activation-from-chat",
-      "universe-agent-runtime-events",
-      "sai-core-final-visual",
-      "self-adjustment",
-      "epistemic-engine",
-      "prediction-ledger",
-      "disagreement-ledger",
-      "gamified-growth"
-    ]
-  },
   "last_updated": "2026-11-06",
   "spec_version": "0.27",
   "phase": {
@@ -258,5 +223,36 @@
   },
   "dev_docs_portal": {
     "$file": "state/dev_docs_portal.json"
-  }
+  },
+  "_retired": [
+    {"key": "prepr_review", "title": "Work record: the review before the V4 production PR", "retired_on": "2026-11-01", "replaced_by": "nothing"},
+    {"key": "r001", "title": "Work record: the Reflex (System 1) feasibility study", "retired_on": "2026-11-01", "replaced_by": "nothing"},
+    {"key": "v4_wave1", "title": "Work record: V4 wave 1, home fixes", "retired_on": "2026-11-01", "replaced_by": "nothing"},
+    {"key": "v4_wave2", "title": "Work record: V4 wave 2, file picker, video URL, project lifecycle, rename a node", "retired_on": "2026-11-01", "replaced_by": "nothing"},
+    {"key": "v4_wave3", "title": "Work record: V4 wave 3, relation grid, proposals badge, move a node to a domain", "retired_on": "2026-11-01", "replaced_by": "nothing"},
+    {"key": "v4_wave4", "title": "Work record: V4 wave 4, zh-TW proposals, daily recall, test data cleanup", "retired_on": "2026-11-01", "replaced_by": "nothing"},
+    {"key": "home_feedback", "title": "Work record: six Owner feedback items on the home page", "retired_on": "2026-11-01", "replaced_by": "nothing"},
+    {"key": "systems.perception", "title": "v0.1 perception of Windows windows, processes and the screen", "retired_on": "2026-11-01", "replaced_by": "nothing"},
+    {"key": "systems.decision-orchestrator", "title": "v0.1 decision orchestrator", "retired_on": "2026-11-01", "replaced_by": "nothing"},
+    {"key": "systems.architecture-live-visualization", "title": "Live architecture visualization (never built)", "retired_on": "2026-11-01", "replaced_by": "nothing"},
+    {"key": "systems.ui-cognitive-map", "title": "The Cognitive Map page (mock data)", "retired_on": "2026-11-01", "replaced_by": "nothing"},
+    {"key": "systems.ui-docs-portal", "title": "The old /docs portal", "retired_on": "2026-11-01", "replaced_by": "the dev docs portal at /?view=docs (dev_docs_portal)"},
+    {"key": "systems.ui-semantic-zoom", "title": "Semantic zoom on the /map page", "retired_on": "2026-11-01", "replaced_by": "nothing"},
+    {"key": "systems.knowledge-3d-prototype", "title": "The first 3D knowledge prototype", "retired_on": "2026-11-01", "replaced_by": "nothing"},
+    {"key": "systems.knowledge-lens-3d", "title": "The 3D Knowledge Lens at /knowledge", "retired_on": "2026-11-01", "replaced_by": "nothing"},
+    {"key": "systems.knowledge-observatory-ui", "title": "The Knowledge Observatory at /knowledge", "retired_on": "2026-11-01", "replaced_by": "nothing"},
+    {"key": "systems.personal-universe-ui", "title": "The Personal Universe panel", "retired_on": "2026-11-01", "replaced_by": "nothing"},
+    {"key": "systems.live-board", "title": "The live 3D circuit board at /map", "retired_on": "2026-11-01", "replaced_by": "nothing"},
+    {"key": "systems.personal-world-3d-visual", "title": "The circuit-board look of the Personal World 3D scene", "retired_on": "2026-11-01", "replaced_by": "nothing"},
+    {"key": "systems.runtime-circuit", "title": "The runtime circuit on Home: what one turn used", "retired_on": "2026-11-01", "replaced_by": "nothing"},
+    {"key": "systems.universe-activation-from-chat", "title": "Activating a Universe from chat (never built)", "retired_on": "2026-11-01", "replaced_by": "nothing"},
+    {"key": "systems.agent-activation-from-chat", "title": "Activating an agent from chat (never built)", "retired_on": "2026-11-01", "replaced_by": "nothing"},
+    {"key": "systems.universe-agent-runtime-events", "title": "Runtime events for Universes and agents (never built)", "retired_on": "2026-11-01", "replaced_by": "nothing"},
+    {"key": "systems.sai-core-final-visual", "title": "A voice-reactive orb for Sai Core (never built)", "retired_on": "2026-11-01", "replaced_by": "nothing"},
+    {"key": "systems.self-adjustment", "title": "Sai changing itself without approval (never built; proposals stay)", "retired_on": "2026-11-01", "replaced_by": "nothing"},
+    {"key": "systems.epistemic-engine", "title": "Epistemic engine (planned, never started)", "retired_on": "2026-11-01", "replaced_by": "nothing"},
+    {"key": "systems.prediction-ledger", "title": "Prediction ledger (planned, never built)", "retired_on": "2026-11-01", "replaced_by": "nothing"},
+    {"key": "systems.disagreement-ledger", "title": "Disagreement ledger (planned, never built)", "retired_on": "2026-11-01", "replaced_by": "nothing"},
+    {"key": "systems.gamified-growth", "title": "Gamified growth (a research idea)", "retired_on": "2026-11-01", "replaced_by": "open question OQ-036"}
+  ]
 }
