@@ -33,7 +33,7 @@ Read [`docs/handbook/04-developer/working-with-docs.md`](docs/handbook/04-develo
 
 ## Executor rules
 
-1. **The ticket is the contract**: scope, 不做, acceptance and protected paths come from the Notion ticket. Do not widen scope; report what you did not do.
+1. **The ticket is the contract**: scope, 不做, acceptance and protected paths come from the Notion ticket (see Ticket format). Do not widen scope; report what you did not do.
 2. **One ticket, one branch** from `main`. Never commit to `main`; the Owner merges. PRs merge by **squash only**, so `main` stays linear. Never merge a branch into `main` locally. To bring a branch up to date, use `git rebase main`, never `git merge main` (it moves LOG rows).
 3. **Protected paths** (architect's; touch only when the ticket says so): `docs/source/ROADMAP.yaml`, `docs/handbook/00-start-here/**`, `docs/handbook/01-vision/**`, `docs/handbook/02-how-sai-works/**`, `docs/handbook/05-tester/**`, `docs/handbook/03-architecture/architecture.md`, `ui/src/features/dev-docs/**`, `scripts/validate_docs.py`.
 4. **No model calls in tests** (mock provider). **No writes to the real `data/`.** Never stop or restart the Owner runtime on 8787.
@@ -50,6 +50,36 @@ Read [`docs/handbook/04-developer/working-with-docs.md`](docs/handbook/04-develo
 8. A ticket that changes what a person sees or does ends its report with `## 測試指引`: steps for the matching `docs/handbook/05-tester/` page (click path, exact UI labels, expected result, what not to do). The architect edits that page; the executor does not. With no visible change, write `測試指引：無`.
 9. **One ticket, one session.** The aim is to keep each session's context small. Start each ticket in its own session: a new one, or one started from the current session. Sessions can run at the same time: a ticket does not wait for another ticket's PR, unless its `Depends On` names that ticket. Each session works on its own branch (a worktree when sessions share a checkout). When the ticket's PR merges, end that session; do not take the next ticket there. Subagents for parts of the same ticket are fine.
 10. **Replace means delete.** When a ticket replaces code, a config key, a flag or a UI path, the same PR deletes the old one and its tests. Do not leave it "for later". A retired canonical doc is deleted too; its index keeps one line (see above).
+
+## Ticket format
+
+Any model that opens a Notion ticket uses this body, with these seven sections in this order. Do not add other sections.
+
+```
+Repository: <專案名稱或工作目錄路徑>
+Task / Goal: <具體描述要變更或調查的系統行為>
+
+Expected Result / Done Condition:
+- <可被明確驗證、非黑即白的成功狀態（Pass/Fail）>
+
+Evidence Required:
+- <要求 AI 交付的真實執行產物、Log 日誌或驗證數據>
+
+Clues & Context:
+- <目前已知受影響的檔案、相關 Ticket ID 或錯誤訊息>
+
+Constraints:
+- <例如：必須先重現 Bug (Repro first) / 不能更改既有公開 API 簽章 / 零行為改變等>
+
+Testing Guide:
+Step1
+Step2..
+```
+
+- Acceptance goes in Expected Result / Done Condition.
+- 不做 and protected paths go in Constraints.
+- Depends On and related ticket IDs go in Clues & Context.
+- Testing Guide: the click path a person follows to check the result. With no visible change, write 「無」.
 
 ## Hard rules
 
