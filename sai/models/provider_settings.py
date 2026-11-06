@@ -113,7 +113,10 @@ class ProviderSettingsStore:
         self, provider: str, *, model: Optional[str] = None, enabled: Optional[bool] = None
     ) -> dict[str, Any]:
         entry = self._data.setdefault(provider, {})
-        if model is not None:
+        if model == "":
+            # "" drops the stored choice: the route falls back to env / config (Codex: its own default).
+            entry.pop("model", None)
+        elif model is not None:
             if not MODEL_ID.match(model):
                 raise ValueError("invalid model id")
             entry["model"] = model

@@ -402,6 +402,7 @@ function EngineDrawer({
   const [check, setCheck] = useState<RouteCheck | null>(null)
   const [advanced, setAdvanced] = useState(false)
   const [quotaOpen, setQuotaOpen] = useState(false)
+  const subscription = card.kind === 'subscription'
 
   useEffect(() => {
     setModel(card.model)
@@ -433,7 +434,7 @@ function EngineDrawer({
         await runtimeSaveProviderKeys(asKeyPayload(card.id, keyDraft.trim()))
         setKeyDraft('')
       }
-      if (model.trim() && model.trim() !== card.model) {
+      if (model.trim() !== card.model && (model.trim() || subscription)) {
         const res = await runtimeProviderSettings(card.id, { model: model.trim() })
         onView(res)
         setCheck(res.check)
@@ -527,21 +528,26 @@ function EngineDrawer({
               value={model}
               onChange={setModel}
               label={`${card.label} ${copy('模型')}`}
-              models={Array.from(new Set([...listed, card.model, model].filter(Boolean))).map((m) =>
-                describeModel(
+              models={[
+                // A subscription CLI picks its own model when none is named; that choice comes first.
+                ...(subscription ? [''] : []),
+                ...Array.from(new Set([...listed, card.model, model].filter(Boolean))),
+              ].map((m) => ({
+                ...describeModel(
                   m,
                   [card.route, ...card.other_routes].filter((r): r is RouteState => !!r),
                   card.usage_tracked_models,
                   live && !listed.includes(m),
                 ),
-              )}
+                ...(m === '' ? { name: 'Codex 預設' } : {}),
+              }))}
             />
             {live && (
               <small className="sai-drawer__hint">
                 {`${card.label} ${copy('目前提供')} ${listed.length} ${copy('個對話模型')}`}
               </small>
             )}
-            {!live && catalog?.error && (
+            {!live && catalog?.error && !subscription && (
               <small className="sai-drawer__hint">{copy("無法取得即時清單，顯示預設清單")}</small>
             )}
             {live && catalog?.current_listed === false && (
@@ -587,7 +593,7 @@ function EngineDrawer({
               selectedModel={model.trim() || card.model}
               observedTokens={observedForModel}
               configuring={quotaOpen}
-              onConfigure={() => setQuotaOpen(true)}
+              onConfigure={subscription ? undefined : () => setQuotaOpen(true)}
               onCancelConfigure={() => setQuotaOpen(false)}
               onSaveQuota={(d) => void saveQuota(d)}
               busy={busy !== null}
@@ -611,7 +617,11 @@ function EngineDrawer({
             </p>
           )}
 
-          <p className="sai-settings__consequence">{copy('儲存模型或測試連線可能呼叫模型供應商並產生 API 費用。金鑰保持遮罩；留空不變更。')}</p>
+          <p className="sai-settings__consequence">
+            {subscription
+              ? copy('測試連線會用掉一次 ChatGPT 方案額度，不按量計費。')
+              : copy('儲存模型或測試連線可能呼叫模型供應商並產生 API 費用。金鑰保持遮罩；留空不變更。')}
+          </p>
           <div className="sai-drawer__actions">
             <button type="button" className="is-ghost" disabled={busy !== null} onClick={() => void test()}>
               {busy === 'test' ? copy('測試中…') : copy('測試連線')}
@@ -685,7 +695,8 @@ function UsageBlock({
   selectedModel: string
   observedTokens: number
   configuring: boolean
-  onConfigure: () => void
+  /** Absent: no Sai-tracked quota (a subscription plan has no token allowance to track). */
+  onConfigure?: () => void
   onCancelConfigure: () => void
   onSaveQuota: (d: {
     label: string
@@ -739,9 +750,11 @@ function UsageBlock({
           expiration={tracked.expiration}
           source="SAI_TRACKED"
         />
-        <button type="button" className="sai-drawer__quota-link" onClick={onConfigure}>
-          {copy("重新校準")}
-        </button>
+        {onConfigure && (
+          <button type="button" className="sai-drawer__quota-link" onClick={onConfigure}>
+            {copy("重新校準")}
+          </button>
+        )}
       </>
     )
   }
@@ -751,9 +764,11 @@ function UsageBlock({
       <p className="sai-drawer__obs">
         {copy("Sai 已使用")} <strong>{formatTokens(observedTokens)}</strong> tokens
       </p>
-      <button type="button" className="sai-drawer__quota-link" onClick={onConfigure}>
-        {copy("設定追蹤額度")}
-      </button>
+      {onConfigure && (
+        <button type="button" className="sai-drawer__quota-link" onClick={onConfigure}>
+          {copy("設定追蹤額度")}
+        </button>
+      )}
     </>
   )
 }

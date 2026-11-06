@@ -39,4 +39,5 @@ provider_control:
     env_override: "SAI_CODEX_SUBSCRIPTION=0 removes the provider (no card); =1 forces it on and POST settings {enabled} answers 409"
     chain: "on: first in every chain; off: not in the automatic chain (no SKIPPED_DISABLED hop); local_only never allows it"
     plan_limit: "QUOTA_EXHAUSTED falls back to the next route, marked degraded (MODEL-CHAIN-SETTINGS-001 gives the Owner control)"
+    drawer: "CODEX-SUB-DRAWER-001: the model list starts with 「Codex 預設」 (model \"\", Codex picks its own; no -m), then models.yaml known_models (the Owner fills it; Codex CLI cannot list models). A saved model goes to `codex exec -m`. POST settings {model: \"\"} clears a saved model. No tracked-quota link; the note says a test uses one plan request, not API billing"
     tests: "the sandbox sets SAI_CODEX_SUBSCRIPTION=0; codex tests opt in with a fake CLI"
