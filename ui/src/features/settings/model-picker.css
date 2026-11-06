@@ -247,3 +247,21 @@
   font-size: var(--sai-fs-11-5);
   line-height: 1.5;
 }
+
+/* Waiting in the background model check: a slow pulse, not an error. */
+.sai-picker__dot.is-checking {
+  animation: sai-picker-pulse 1.2s ease-in-out infinite alternate;
+}
+
+.sai-picker__tag.is-checking {
+  color: var(--sai-muted);
+}
+
+@keyframes sai-picker-pulse {
+  from { opacity: 0.35; }
+  to { opacity: 1; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sai-picker__dot.is-checking { animation: none; }
+}

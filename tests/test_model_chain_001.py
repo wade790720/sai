@@ -62,6 +62,7 @@ def router(
     r.providers["local_openai_compatible"] = Fake("local_openai_compatible", "l1", scripts.get("local_openai_compatible"))
     r.model_sources = {"qwen": {"env_var": "QWEN_MODEL", "env_model": None, "config_model": "qwen-a"}}
     r.apply_settings()
+    r.health.record_success("local_openai_compatible", "seen", 1.0)  # a local model that has answered before
     return r
 
 

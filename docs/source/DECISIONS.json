@@ -98,5 +98,6 @@
   {"id": "ADR-097", "title": "The ChatGPT subscription is a Settings provider that is off until the Owner turns it on", "status": "accepted", "date": "2026-11-06", "area": "runtime", "file": "decisions/ADR-097.json"},
   {"id": "ADR-098", "title": "The Owner sets the provider order and the fallback rule in Settings", "status": "accepted", "date": "2026-11-06", "area": "runtime", "file": "decisions/ADR-098.json"},
   {"id": "ADR-099", "title": "A pay-per-use provider is not a fallback until the Owner allows it", "status": "accepted", "date": "2026-11-06", "area": "runtime", "file": "decisions/ADR-099.json"},
-  {"id": "ADR-100", "title": "A retired SPEC section, state part or ADR is deleted; its index keeps one line", "status": "accepted", "date": "2026-11-06", "area": "docs", "file": "decisions/ADR-100.json"}
+  {"id": "ADR-100", "title": "A retired SPEC section, state part or ADR is deleted; its index keeps one line", "status": "accepted", "date": "2026-11-06", "area": "docs", "file": "decisions/ADR-100.json"},
+  {"id": "ADR-101", "title": "Every model of an enabled provider is checked in the background when Sai opens", "status": "accepted", "date": "2026-11-06", "area": "runtime", "file": "decisions/ADR-101.json"}
 ]

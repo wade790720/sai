@@ -923,6 +923,15 @@ export type ControlCenter = {
   fallback_order: string[]
   unavailable_routes: number
   providers: ProviderCard[]
+  /** The background model check: models still waiting this round, by provider. */
+  check_all?: CheckAll | null
+}
+
+export type CheckAll = {
+  running: boolean
+  checking: Record<string, string[]>
+  started_at: string | null
+  finished_at: string | null
 }
 
 export type RouteCheck = {
@@ -1021,6 +1030,11 @@ export type ProviderModelCatalog = {
 
 export async function runtimeProviderModels(id: string, refresh = false): Promise<ProviderModelCatalog> {
   return fetchJson(`/v1/providers/${encodeURIComponent(id)}/models${refresh ? '?refresh=1' : ''}`)
+}
+
+/** Start one background round that checks every model of each enabled provider. Answers at once. */
+export async function runtimeProviderCheckAll(): Promise<ControlCenter & { started: boolean }> {
+  return fetchJson('/v1/providers/check-all', { method: 'POST', body: '{}' })
 }
 
 export async function runtimeProviderCheck(

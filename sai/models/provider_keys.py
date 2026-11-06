@@ -221,7 +221,7 @@ def control_view(router: Any) -> dict[str, Any]:
     cards: list[dict[str, Any]] = []
     for name in router._owner_sorted(list(_ORDER)):
         p = router.providers.get(name)
-        if p is None:
+        if p is None or router.hidden(name):
             continue
         slot = _SLOT_BY_PROVIDER.get(name)
         model = getattr(p, "model", None)
@@ -311,6 +311,8 @@ def control_view(router: Any) -> dict[str, Any]:
             1 for c in cards if c["enabled"] and c["health"] in ("BLOCKED", "DEGRADED")
         ),
         "providers": cards,
+        # The background model check (model_sweep): which models are still waiting this round.
+        "check_all": sweep.state() if (sweep := getattr(router, "model_sweep", None)) else None,
         "generated_at": _iso(now),
     }
 

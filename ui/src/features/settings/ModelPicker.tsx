@@ -17,13 +17,14 @@ import { humanStatus, statusTone } from './statusLanguage'
 import { useSettingsCopy } from './settingsCopy'
 import './model-picker.css'
 
-type Tone = 'ok' | 'warn' | 'bad' | 'muted'
+type Tone = 'ok' | 'warn' | 'bad' | 'muted' | 'checking'
 
 /** name: shown instead of id, for a row whose id says nothing ("" = the CLI's own default). */
 export type PickerModel = { id: string; tone: Tone; label: string; note?: string; name?: string }
 
 const GROUPS: { tone: Tone[]; title: string }[] = [
   { tone: ['ok'], title: '可用' },
+  { tone: ['checking'], title: '檢查中' },
   { tone: ['muted'], title: '尚未檢查' },
   { tone: ['warn', 'bad'], title: '無法使用' },
 ]
@@ -33,8 +34,11 @@ export function describeModel(
   id: string,
   routes: RouteState[],
   retired: boolean,
+  /** Waiting in the background check that is running now. */
+  checking = false,
 ): PickerModel {
   if (retired) return { id, tone: 'bad', label: '已不提供' }
+  if (checking) return { id, tone: 'checking', label: '檢查中' }
   const route = routes.find((r) => r.model === id)
   if (!route || route.health === 'UNKNOWN') return { id, tone: 'muted', label: '尚未檢查' }
   const tone = statusTone(route.health, route)
@@ -192,7 +196,7 @@ export function ModelPicker({
           </div>
           {foot !== null && (
             <p className="sai-picker__foot">
-              {foot ?? copy("狀態來自 Sai 實際呼叫的紀錄。「尚未檢查」的模型，選取後按「測試連線」確認。")}
+              {foot ?? copy("狀態來自 Sai 實際呼叫的紀錄。每次打開 Sai，都會在背景重新檢查啟用的供應商。")}
             </p>
           )}
         </div>,

@@ -172,7 +172,9 @@ def _router(monkeypatch, flag):
            "routing_rules": {"default": list(NAMES)},
            "privacy_preference": {"balanced": {"allow": list(names)},
                                   "local_only": {"allow": ["local_openai_compatible", "mock"]}}}
-    return ModelRouter(config=cfg)
+    r = ModelRouter(config=cfg)
+    r.health.record_success("local_openai_compatible", "seen", 1.0)  # a local model that has answered before
+    return r
 
 
 def _chain(router, privacy="balanced"):

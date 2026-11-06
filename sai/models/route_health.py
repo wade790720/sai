@@ -156,6 +156,10 @@ class RouteHealth:
         s.unverified_since = None
         self._save()
 
+    def ever_succeeded(self, provider: str) -> bool:
+        """Has any model of this provider ever answered? Survives restarts when persisted."""
+        return any(s.last_success_at for (p, _), s in list(self._routes.items()) if p == provider)
+
     def mark_unverified(self, provider: str, model: str) -> None:
         """The model was saved without a test: not failed, just not seen to work yet."""
         self._get(provider, model).unverified_since = self._clock()

@@ -179,6 +179,7 @@ def _router(
     )
     router.settings.update("local_openai_compatible", enabled=False)
     router.apply_settings()
+    router.health.record_success("local_openai_compatible", "seen", 1.0)  # a local model that has answered before
     return router
 
 

@@ -245,6 +245,12 @@ class ModelRouter:
         stored = self.settings.get(name).get("enabled")
         return (name in self._default_off) if stored is None else stored is False
 
+    def hidden(self, name: str) -> bool:
+        """A local model that has never answered is not installed: Settings does
+        not list it and the automatic chain does not try it. It appears after
+        its first answer (the model check probes it at every round)."""
+        return name == "local_openai_compatible" and not self.health.ever_succeeded(name)
+
     def _owner_sorted(self, names: list[str]) -> list[str]:
         """The Owner's order from Settings. Providers it does not name keep their
         built-in order after the named ones; no saved order changes nothing."""
@@ -581,7 +587,7 @@ class ModelRouter:
         # saved in Settings replaces it (and everything else) on the next line.
         if "codex_subscription" in self.providers and not self.route_disabled("codex_subscription"):
             chain = ["codex_subscription"] + [n for n in chain if n != "codex_subscription"]
-        chain = self._owner_sorted(chain)
+        chain = [n for n in self._owner_sorted(chain) if not self.hidden(n)]
         if provider and provider in self.providers:
             # Explicit preference first, then remaining fallbacks
             rest = [n for n in chain if n != provider]
@@ -1046,31 +1052,6 @@ class ModelRouter:
             "reason": None if ok else check_reason(result.error_code),
             "usage": _reported_tokens(result.usage),
         }
-
-    def startup_check(self, *, fresh_s: float = 600.0) -> list[dict[str, Any]]:
-        """One check per enabled provider, for its current model only. Every
-        model of every dropdown would cost minutes and free quota; the current
-        model is the one a turn will use. A route checked within `fresh_s`
-        is skipped, so restarting the runtime twice does not call twice."""
-        log = logging.getLogger(__name__)
-        if self.config.get("startup_check", True) is False:
-            return []
-        results: list[dict[str, Any]] = []
-        for name in self._owner_sorted(list(self.providers)):
-            p = self.providers[name]
-            if name == "mock" or self.route_disabled(name):
-                continue
-            if hasattr(p, "configured") and not p.configured():
-                continue
-            model = getattr(p, "model", name)
-            state = self.health.get(name, model)
-            if state is not None and state.last_checked_at and self.health._clock() - state.last_checked_at < fresh_s:
-                continue
-            result = self.check_route(name, model)
-            if not result["ok"]:
-                log.warning("startup check failed: %s/%s %s %s", name, model, result.get("error_code"), result.get("message"))
-            results.append(result)
-        return results
 
     # -- vision (RUNTIME-CHAT-003C) ---------------------------------------------------
 

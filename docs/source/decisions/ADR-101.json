@@ -1,0 +1,12 @@
+{
+  "id": "ADR-101",
+  "title": "Every model of an enabled provider is checked in the background when Sai opens",
+  "status": "accepted",
+  "date": "2026-11-06",
+  "spec_version": "0.33",
+  "area": "runtime",
+  "context": "MODEL-STARTUP-CHECK-001 checked only each provider's current model, once per runtime start. The Owner opened the Qwen dropdown and saw 73 of 84 models as 尚未檢查, and asked that every model's status be known each time Sai opens. The local model also showed 連線異常 on a machine without Ollama.",
+  "decision": "(1) One background round checks every model the Settings picker lists for each enabled, configured provider, with the 測試連線 request; the current model first. (2) At most 3 checks at once and never 2 on one provider. (3) A success under 6 h old or a failure under 30 min old is skipped. (4) A round starts at runtime start and on POST /v1/providers/check-all, which the UI sends when it opens; a running round is not doubled; no timer. (5) A disabled provider is never checked, so pay-per-use and the Codex plan cost nothing until the Owner turns them on. (6) The local model is hidden from Settings and the automatic chain until it has answered once. (7) This replaces the current-model-only scope of the startup check.",
+  "consequences": "SPEC 0.33 provider_control.model_check and local_model. The first round on the Owner's Qwen key is about 84 small requests (about 20 tokens each, free quota); later rounds check only expired models. An enabled Codex costs one plan request per model per 6 h. ModelRouter.startup_check is deleted. A round over 84 models on one provider takes minutes, because one provider has one check at a time.",
+  "acceptance_note": "Ticket MODEL-STATUS-LIVE-001 (Owner request 2026-11-06). The ticket's defaults were used: hide a local model that never connected; check paid providers and Codex only when enabled."
+}

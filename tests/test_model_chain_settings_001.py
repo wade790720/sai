@@ -43,6 +43,7 @@ def _router(store: ProviderSettingsStore | None = None, fail: tuple[str, ...] = 
         "privacy_preference": {"local_only": {"allow": ["local_openai_compatible"]},
                                "balanced": {"allow": NAMES + ["mock"]}},
     }
+    r.health.record_success("local_openai_compatible", "seen", 1.0)  # a local model that has answered before
     return r
 
 

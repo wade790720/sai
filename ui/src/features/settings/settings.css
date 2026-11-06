@@ -446,7 +446,6 @@
 .sai-chain__pos { color: var(--sai-muted); min-width: 1.2em; }
 .sai-chain__billing { border: 1px solid currentColor; border-radius: var(--sai-radius-pill); padding: 0 var(--sai-space-6); font-size: var(--sai-fs-11); color: var(--sai-muted); }
 .sai-chain__row .sai-engines__pill { margin-left: auto; }
-.sai-drawer__check { display: inline-flex; align-items: center; gap: var(--sai-space-6); font-size: var(--sai-fs-13); }
 .sai-drawer__moves { display: inline-flex; gap: var(--sai-space-6); }
 
 /* The API key form (from the Settings page) inside the editor: note, then input and buttons on one line. */

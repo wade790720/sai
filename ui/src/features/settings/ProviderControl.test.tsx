@@ -150,6 +150,17 @@ describe('subscription sign in, in the editor', () => {
 
 const signedIn = { state: 'SIGNED_IN', in_progress: false }
 
+const fallbackSwitch = (drawer: HTMLElement) =>
+  drawer.querySelector<HTMLButtonElement>('[role="switch"][aria-label$="可以當備援"]')!
+const rowStatus = () => document.querySelector('.sai-chain__row .sai-engines__pill')?.textContent
+const drawerStatus = (drawer: HTMLElement) => drawer.querySelector('.sai-engines__pill')?.textContent
+
+const available = (model: string) => ({
+  provider: 'openai', model, health: 'AVAILABLE', last_checked_at: '2026-11-06T01:00:00+00:00',
+  last_success_at: '2026-11-06T01:00:00+00:00', last_failure_at: null, cooldown_until: null,
+  last_error_code: null, last_latency_ms: 300,
+})
+
 async function openPicker(drawer: HTMLElement) {
   await act(async () => { drawer.querySelector<HTMLButtonElement>('.sai-picker__trigger')!.click() })
   return [...document.querySelectorAll('[role="option"]')].map((o) => o.querySelector('.sai-picker__id')?.textContent)
@@ -180,7 +191,7 @@ describe('the editor', () => {
     await act(async () => { button(drawer, '下移').click() })
     await vi.waitFor(() => expect(chains).toHaveLength(1))
     expect(chains[0].order).toEqual(['groq', 'openai'])
-    await act(async () => { drawer.querySelector<HTMLInputElement>('.sai-drawer__check input')!.click() })
+    await act(async () => { fallbackSwitch(drawer).click() })
     await vi.waitFor(() => expect(chains).toHaveLength(2))
     expect(chains[1].fallback).toEqual({ openai: false, groq: true })
   })
@@ -193,7 +204,7 @@ describe('the editor', () => {
       if (url.includes('/chain')) chains.push(JSON.parse(body))
       return view(a, b)
     })
-    expect(drawer.querySelector<HTMLInputElement>('.sai-drawer__check input')!.checked).toBe(false)
+    expect(fallbackSwitch(drawer).getAttribute('aria-checked')).toBe('false')
     await act(async () => { button(drawer, '下移').click() })
     await vi.waitFor(() => expect(chains).toHaveLength(1))
     expect(chains[0].fallback).toEqual({ openai: false, groq: true })
@@ -235,5 +246,52 @@ describe('the editor', () => {
     await act(async () => { button(drawer, '儲存').click() })
     await vi.waitFor(() => expect(posts).toHaveLength(1))
     expect(posts[0]).toMatch(/\/v1\/providers\/codex_subscription\/settings \{"model":""\}/)
+  })
+})
+
+describe('one status rule for the list and the editor', () => {
+  it('says 可用 in both when the provider is on and its model works', async () => {
+    const card = { ...keyCard(), health: 'AVAILABLE', route: available('gpt-x') }
+    const drawer = await mount(card)
+    expect(rowStatus()).toBe('可用')
+    expect(drawerStatus(drawer)).toBe('可用')
+  })
+
+  it('says 停用 in both when the provider is off, and the editor keeps the last check below', async () => {
+    const card = { ...codexCard(signedIn), enabled: false, configured: true, health: 'AVAILABLE', route: available('') }
+    const drawer = await mount(card)
+    expect(rowStatus()).toBe('停用')
+    expect(drawerStatus(drawer)).toBe('停用')
+    expect(drawer.querySelector('.sai-drawer__hint')?.textContent).toMatch(/檢查：可用/)
+  })
+
+  it('says Ollama 沒有執行 for a local model that lost its connection', async () => {
+    const card = {
+      ...keyCard('local_openai_compatible', '本機'), kind: 'local', billing: 'local', model: 'qwen2.5:7b', health: 'DEGRADED',
+      route: { ...available('qwen2.5:7b'), health: 'DEGRADED', last_error_code: 'NETWORK' },
+    }
+    const drawer = await mount(card)
+    expect(rowStatus()).toBe('Ollama 沒有執行')
+    expect(drawerStatus(drawer)).toBe('Ollama 沒有執行')
+  })
+})
+
+describe('the background model check', () => {
+  it('可以當備援 is a switch, like 啟用', async () => {
+    const drawer = await mount(keyCard())
+    expect(fallbackSwitch(drawer).getAttribute('aria-checked')).toBe('true')
+    expect(drawer.querySelector('input[type="checkbox"]')).toBeNull()
+  })
+
+  it('shows 檢查中 for a model still waiting, and no 尚未檢查 group', async () => {
+    const card = { ...keyCard(), health: 'AVAILABLE', route: available('gpt-x') }
+    const drawer = await mount(card, (url) => url.includes('/models')
+      ? { ok: true, models: ['gpt-x', 'gpt-y'], source: 'live', error: null }
+      : { ...view(card), check_all: { running: true, checking: { openai: ['gpt-y'] }, started_at: null, finished_at: null } })
+    await vi.waitFor(async () => expect(await openPicker(drawer)).toContain('gpt-y'))
+    const groups = [...document.querySelectorAll('[role="group"]')].map((g) => g.getAttribute('aria-label'))
+    expect(groups).toEqual(['可用', '檢查中'])
+    const row = [...document.querySelectorAll('[role="option"]')].find((o) => o.textContent?.includes('gpt-y'))!
+    expect(row.querySelector('.sai-picker__tag')?.textContent).toBe('檢查中')
   })
 })
