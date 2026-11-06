@@ -5,6 +5,7 @@ from __future__ import annotations
 import logging
 import inspect
 import os
+import threading
 import time
 from datetime import datetime, timezone
 from typing import Any, Optional
@@ -127,6 +128,10 @@ class ModelRouter:
         self.providers: dict[str, Any] = {"mock": MockProvider()}
         # name -> (monotonic stamp, provider object id, result)
         self._availability_cache: dict[str, tuple[float, int, bool]] = {}
+        # Names with a background probe running, so a burst of status calls
+        # starts one probe per provider, not one per call.
+        self._probing: set[str] = set()
+        self._probing_lock = threading.Lock()
         # name -> on/off the environment fixed; Settings cannot change it.
         self._forced: dict[str, bool] = {}
         # Providers that stay off until Settings turns them on.
@@ -500,11 +505,45 @@ class ModelRouter:
             stamped, obj_id, result = cached
             if obj_id == id(provider) and now - stamped < self.AVAILABILITY_TTL_S:
                 return result
+        return self._probe(name, provider)
+
+    def _probe(self, name: str, provider: Any) -> bool:
         try:
             result = bool(provider.available())
         except Exception:  # noqa: BLE001 — an exploding probe is not available
             result = False
-        self._availability_cache[name] = (now, id(provider), result)
+        self._availability_cache[name] = (time.monotonic(), id(provider), result)
+        return result
+
+    def cached_available(self, name: str) -> Optional[bool]:
+        """The last probe result without waiting for a new one.
+
+        For status readers that must answer at once (the startup screen waits
+        on /v1/status). Returns the cached value even when it is stale, or
+        None when there is none yet. A stale or missing value starts one probe
+        in a daemon thread; each provider gets its own thread, so the probes
+        run in parallel.
+        """
+        provider = self.providers.get(name)
+        if provider is None:
+            return None
+        cached = self._availability_cache.get(name)
+        result = cached[2] if cached is not None and cached[1] == id(provider) else None
+        fresh = result is not None and time.monotonic() - cached[0] < self.AVAILABILITY_TTL_S
+        if not fresh:
+            with self._probing_lock:
+                if name in self._probing:
+                    return result
+                self._probing.add(name)
+
+            def run() -> None:
+                try:
+                    self._probe(name, provider)
+                finally:
+                    with self._probing_lock:
+                        self._probing.discard(name)
+
+            threading.Thread(target=run, name=f"sai-probe-{name}", daemon=True).start()
         return result
 
     def _no_eligible_provider(
