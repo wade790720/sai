@@ -927,7 +927,7 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
             self._json(200, {"ok": True, **library.tree()})
             return
         if path.startswith(("/v1/library/reorganize", "/v1/library/proposals", "/v1/library/grants",
-                            "/v1/library/jobs", "/v1/library/activate-growth")):
+                            "/v1/library/jobs", "/v1/library/activate-growth", "/v1/library/retrieval")):
             self._library_reorg_route(core, method, path, data or {})
             return
         qs = parse_qs(urlparse(self.path).query)
@@ -1082,7 +1082,12 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
             # The model's raw answer stays on disk; the screen needs state, phases and reasons.
             return {k: v for k, v in job.items() if k != "checkpoint"}
 
-        if kind == "grants":
+        if kind == "retrieval":
+            if method == "GET" and not ident:
+                self._json(200, {"ok": True, **jobs.retrieval_preview()})
+            else:
+                self._json(404, {"ok": False, "error": "not_found"})
+        elif kind == "grants":
             if method == "POST" and not ident:
                 def number(key: str, cast: Any) -> Any:
                     value = data.get(key)
@@ -1097,7 +1102,11 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
                 except (TypeError, ValueError):
                     self._json(400, {"ok": False, "error": "bad_number"})
                     return
-                self._json(201, {"ok": True, "grant": jobs.grant(consent=data.get("consent"), **options)})
+                grant = jobs.grant(consent=data.get("consent"), **options)
+                if grant["purpose"] == "library_retrieval":
+                    # The first build embeds the whole library; chat turns do not wait for it.
+                    threading.Thread(target=jobs.retrieval.build, args=(core.workspace_id,), daemon=True).start()
+                self._json(201, {"ok": True, "grant": grant})
             elif method == "POST" and ident and action == "revoke":
                 self._json(200, {"ok": True, "grant": jobs.revoke(ident)})
             elif method == "GET" and ident and not action:
@@ -1146,7 +1155,7 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
                 # ADR-081: the consent names purpose, provider and source set, from the preview the Owner saw.
                 result = reorg.reorganize(consent=data.get("consent"))
                 self._json(409 if result.get("error") == "consent_mismatch" else 200, result)
-            elif path.startswith("/v1/library/grants") or path.startswith("/v1/library/jobs"):
+            elif path.startswith(("/v1/library/grants", "/v1/library/jobs", "/v1/library/retrieval")):
                 self._library_jobs_route(core, method, path, data)
             elif method == "POST" and path == "/v1/library/activate-growth/preview":
                 # LIB-ACTIVATE-GROWTH-GRANT-001: what growing from these staged runs would send. Sends nothing.

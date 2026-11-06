@@ -137,6 +137,9 @@ class RetrievedKnowledgeItem:
     strong: bool = False
     names: str = ""
     provenance_origin: str = ""
+    #: Hybrid retrieval found it by meaning; it shares no word with the question.
+    #: Like alias_only it may inform the answer and is not growth material.
+    semantic_only: bool = False
 
     def to_ref(self) -> dict[str, Any]:
         return {
@@ -161,6 +164,18 @@ class _Candidate:
     #: LIVING-004R.2: every content token of a human alias of this Source is in
     #: the request (any order). Marks the Source as a candidate, not each segment as support.
     alias_hit: bool = False
+
+
+@dataclass
+class Ranked:
+    """One candidate with its retrieval score, before the prompt budget."""
+
+    candidate: _Candidate
+    score: float
+    explicit: bool = False
+    alias_only: bool = False
+    strong: bool = False
+    semantic_only: bool = False
 
 
 def _candidates_from_object(obj: KnowledgeBase, *, scope_id: str, bundle_id: str) -> Optional[_Candidate]:
@@ -290,24 +305,14 @@ class KnowledgeRetriever:
                 return True
         return False
 
-    def retrieve(
-        self,
-        *,
-        request_text: str,
-        workspace_id: str = DEFAULT_WORKSPACE_ID,
-        explicit_ids: Optional[list[str]] = None,
-        explicit_refs: Optional[list[dict[str, Any]]] = None,
-        max_objects: int = DEFAULT_MAX_OBJECTS,
-        max_sources: int = DEFAULT_MAX_SOURCES,
-        char_budget: int = DEFAULT_CHAR_BUDGET,
-    ) -> list[RetrievedKnowledgeItem]:
-        bundles = self.store.list_bundles(scope_id=workspace_id)
-        base_tokens = _retrieval_tokens(request_text or "")
-        request_tokens = expand_tokens(base_tokens, request_text or "")
+    def candidates(self, workspace_id: str = DEFAULT_WORKSPACE_ID,
+                   base_tokens: frozenset[str] | set[str] = frozenset()) -> list[_Candidate]:
+        """Everything retrievable in one Workspace: each Source segment and each
+        text-bearing Knowledge object. `base_tokens` marks human-alias hits."""
         candidates: list[_Candidate] = []
-        for bundle in bundles:
+        for bundle in self.store.list_bundles(scope_id=workspace_id):
             for source in bundle.sources:
-                alias_hit = self._alias_hit(workspace_id, source.id, base_tokens)
+                alias_hit = bool(base_tokens) and self._alias_hit(workspace_id, source.id, set(base_tokens))
                 # AUDIT-CORR-001 F08: the candidate below is stamped with
                 # this bundle's id, so the segments must come from THIS
                 # bundle. Fetching by (scope, source) alone attached another
@@ -333,6 +338,35 @@ class KnowledgeRetriever:
                 cand = _candidates_from_object(obj, scope_id=workspace_id, bundle_id=bundle.id)
                 if cand is not None:
                     candidates.append(cand)
+        return candidates
+
+    def retrieve(
+        self,
+        *,
+        request_text: str,
+        workspace_id: str = DEFAULT_WORKSPACE_ID,
+        explicit_ids: Optional[list[str]] = None,
+        explicit_refs: Optional[list[dict[str, Any]]] = None,
+        max_objects: int = DEFAULT_MAX_OBJECTS,
+        max_sources: int = DEFAULT_MAX_SOURCES,
+        char_budget: int = DEFAULT_CHAR_BUDGET,
+    ) -> list[RetrievedKnowledgeItem]:
+        ranked = self.rank(request_text=request_text, workspace_id=workspace_id,
+                           explicit_ids=explicit_ids, explicit_refs=explicit_refs)
+        return self.select(ranked, max_objects=max_objects, max_sources=max_sources, char_budget=char_budget)
+
+    def rank(
+        self,
+        *,
+        request_text: str,
+        workspace_id: str = DEFAULT_WORKSPACE_ID,
+        explicit_ids: Optional[list[str]] = None,
+        explicit_refs: Optional[list[dict[str, Any]]] = None,
+    ) -> list[Ranked]:
+        """Every explicit or lexically relevant candidate, best first, before any budget."""
+        base_tokens = _retrieval_tokens(request_text or "")
+        request_tokens = expand_tokens(base_tokens, request_text or "")
+        candidates = self.candidates(workspace_id, base_tokens)
 
         # --- resolve explicit selections: scope-safe, ambiguity is rejected,
         # never silently widened to "all matches" (FOUNDATION-CORR-001 §7). ---
@@ -364,42 +398,50 @@ class KnowledgeRetriever:
                 )
             explicit_keys.update((m.bundle_id, m.object_id) for m in matches)
 
-        scored: list[tuple[float, bool, _Candidate]] = []
-        alias_only: set[tuple[Optional[str], str]] = set()
-        strong: set[tuple[Optional[str], str]] = set()
+        ranked: list[Ranked] = []
         for c in candidates:
             is_explicit = (c.bundle_id, c.object_id) in explicit_keys
             s, relevant, is_strong = _score(c.text, c.title, request_text, request_tokens, c.names, len(base_tokens))
+            alias_only = False
             if c.alias_hit:
-                if not (relevant or is_explicit):
-                    alias_only.add((c.bundle_id, c.object_id))
+                alias_only = not (relevant or is_explicit)
                 s, relevant, is_strong = s + 2.0, True, True  # same weight as the title/names bonus
-            if is_strong:
-                strong.add((c.bundle_id, c.object_id))
             if is_explicit or relevant:
-                scored.append((s, is_explicit, c))
+                ranked.append(Ranked(c, s, explicit=is_explicit, alias_only=alias_only, strong=is_strong))
 
         # Explicit selections first (guaranteed priority — but not unlimited
-        # size, see budget loop below), then by score desc.
-        scored.sort(key=lambda t: (t[1], t[0]), reverse=True)
+        # size, see the budget loop in select), then by score desc.
+        ranked.sort(key=lambda r: (r.explicit, r.score), reverse=True)
 
-        if not scored and has_knowledge_seeking_intent(request_text) and candidates:
+        if not ranked and has_knowledge_seeking_intent(request_text) and candidates:
             # Smallest deterministic cross-language bridge (§14): the request
             # explicitly asks about workspace knowledge in general (any
             # language) but shares no lexical signal with the stored text.
             # Surface a small, bounded, recency-ordered slice rather than
             # nothing — still fully generic, still subject to the same budget.
+            bundles = self.store.list_bundles(scope_id=workspace_id)
             newest_bundle = max(bundles, key=lambda b: b.created_at or "", default=None)
             if newest_bundle is not None:
                 fallback = [c for c in candidates if c.bundle_id == newest_bundle.id][
                     :_KNOWLEDGE_SEEKING_FALLBACK_COUNT
                 ]
-                scored = [(0.0, False, c) for c in fallback]
+                ranked = [Ranked(c, 0.0) for c in fallback]
+        return ranked
 
+    @staticmethod
+    def select(
+        ranked: list[Ranked],
+        *,
+        max_objects: int = DEFAULT_MAX_OBJECTS,
+        max_sources: int = DEFAULT_MAX_SOURCES,
+        char_budget: int = DEFAULT_CHAR_BUDGET,
+    ) -> list[RetrievedKnowledgeItem]:
+        """The first ranked candidates that fit the object, source and character limits."""
         selected: list[RetrievedKnowledgeItem] = []
         used_chars = 0
         used_sources: set[str] = set()
-        for score, _is_explicit, c in scored:
+        for r in ranked:
+            c = r.candidate
             if len(selected) >= max_objects:
                 break
             if c.source_id and c.source_id not in used_sources and len(used_sources) >= max_sources:
@@ -421,10 +463,11 @@ class KnowledgeRetriever:
                     type=c.type,
                     title=title,
                     excerpt=excerpt,
-                    score=score,
-                    alias_only=(c.bundle_id, c.object_id) in alias_only,
-                    strong=(c.bundle_id, c.object_id) in strong,
+                    score=r.score,
+                    alias_only=r.alias_only,
+                    strong=r.strong,
                     names=c.names,
+                    semantic_only=r.semantic_only,
                 )
             )
             used_chars += item_len

@@ -6,7 +6,7 @@
   "spec_version": "0.33",
   "area": "models",
   "context": "Sai must not become a wrapper around one vendor. ADR-002 set the router and adapter rule and ADR-023 set what Sai Core owns. This ADR states both together. The order of providers and models, and what happens on an error, are in ADR-102.",
-  "decision": "(1) Every model call goes through the model router and then a provider adapter. Sai Core never uses a vendor's library directly. One exception is built today: Jev, the outside decision service, is reached through its own interface in sai/runtime/reflex.py and not through the router (ADR-073). (2) Sai Core owns the meaning of an interaction: the request, the run and the response; a bounded context for each turn; and a fixed rule that sorts a request by the kind of work it needs. ADR-073 records the decision to let Jev make that choice; it is not built. (3) The router owns providers: which one answers, in what order, and what happens when one fails (ADR-102). (4) A missing key or endpoint never stops Sai from starting. (5) A mock answer is never shown as a real model's answer. When the mock model answers, the run says so. When it may answer is in ADR-102. (6) The browser talks only to Sai's local HTTP server and never holds a key.",
+  "decision": "(1) Every model call goes through the model router and then a provider adapter. Sai Core never uses a vendor's library directly. One exception is built today: Jev, the outside decision service, is reached through its own interface in sai/runtime/reflex.py and not through the router (ADR-073). A second exception: embedding and reranking for Library retrieval go through their own provider interface (sai/models/embedding.py). They use the router's provider key, privacy check, call log and usage ledger, and not its routing chain, because a retrieval grant names one provider and two models (ADR-108 point 3). (2) Sai Core owns the meaning of an interaction: the request, the run and the response; a bounded context for each turn; and a fixed rule that sorts a request by the kind of work it needs. ADR-073 records the decision to let Jev make that choice; it is not built. (3) The router owns providers: which one answers, in what order, and what happens when one fails (ADR-102). (4) A missing key or endpoint never stops Sai from starting. (5) A mock answer is never shown as a real model's answer. When the mock model answers, the run says so. When it may answer is in ADR-102. (6) The browser talks only to Sai's local HTTP server and never holds a key.",
   "consequences": [
     "A provider can be added or removed without a change to Sai Core",
     "A cloud provider counts as verified only after a real call through this same loop"
@@ -27,6 +27,11 @@
       "on": "2026-11-06",
       "by": "ADR-TIDY-001 (ADR review of 2026-11-06)",
       "change": "point (1) names Jev as an exception to 'every model call goes through the router'. ADR-002 had no exception. The sentence is new text; it only states what has been built since ADR-073 (2026-10-24, sai/runtime/reflex.py) and decides nothing."
+    },
+    {
+      "on": "2026-11-06",
+      "by": "RETRIEVAL-HYBRID-001 (ADR-108)",
+      "change": "point 1 names a second exception: embedding and rerank calls for Library retrieval use their own provider interface, with the router's key, privacy check, call log and usage ledger (ADR-108 point 3)."
     }
   ]
 }

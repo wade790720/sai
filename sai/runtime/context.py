@@ -273,6 +273,8 @@ class AssembledContext:
     attachment_reads: list[dict] = field(default_factory=list)
     #: ADR-071 C4 — {rewritten, terms} when a query rewrite was tried; run summary only.
     query_rewrite: Optional[dict] = None
+    #: Hybrid retrieval's trace {mode: hybrid | lexical, reason?, ...}; None with the flag off.
+    retrieval: Optional[dict] = None
     #: RUNTIME-ANSWER-THEN-RELATE-001: PERSONAL | WORLD, or None with the flag off.
     question_type: Optional[str] = None
     #: The Librarian's deterministic catalogue (at most RELATE_K citation entries).
@@ -287,6 +289,8 @@ RELATE_K = 8
 WORLD_PC_CATEGORY = "LANGUAGE"
 #: Architect decision 7: when highlights were recalled, at least this many of the k slots are theirs.
 RELATE_HIGHLIGHT_SLOTS = 2
+#: Added to a hybrid retrieval score in the Librarian catalogue; larger than any word count.
+HYBRID_CATALOG_LIFT = 1000.0
 
 
 def rank_catalog(knowledge: list[tuple[float, dict]], highlights: list[tuple[float, dict]],
@@ -332,6 +336,9 @@ class ContextAssembler:
         self.max_recent_turns = max_recent_turns
         self.personal_context = personal_context
         self.knowledge_retriever = knowledge_retriever
+        # Set by SaiCore with runtime.hybrid_retrieval on. Only the retrieval of a PERSONAL turn
+        # uses it; every other reader of knowledge_retriever stays lexical and sends no text.
+        self.hybrid_retriever: Optional[Any] = None
         # Learned Experience (MVP-004) — separate block, own store; None means
         # "no learning wired in yet" (bare ContextAssembler() stays behavior-
         # identical to pre-MVP-004 for any existing caller).
@@ -545,8 +552,11 @@ class ContextAssembler:
                 hl_entries: list[dict]) -> list[dict]:
         labels = self.growth.known_concepts() if (self.growth is not None and hl_items) else {}
         query = excerpts_mod.scoring_tokens(request_text or "")
+        # A hybrid score is a relevance from 0 to 1, a highlight score is a count of shared
+        # words. Passages that passed the relevance floor come before the unreserved highlights.
+        lift = HYBRID_CATALOG_LIFT if (getattr(kn_items, "trace", None) or {}).get("mode") == "hybrid" else 0.0
         return rank_catalog(
-            [(float(getattr(i, "score", 0.0)), e) for i, e in zip(kn_items, kn_catalog)],
+            [(float(getattr(i, "score", 0.0)) + lift, e) for i, e in zip(kn_items, kn_catalog)],
             [(float(excerpts_mod.recall_score(query, h, labels)), e) for h, e in zip(hl_items, hl_entries)],
         )
 
@@ -693,11 +703,13 @@ class ContextAssembler:
 
         kn_items: list[RetrievedKnowledgeItem] = []
         query_rewrite: Optional[dict] = None
+        retrieval: Optional[dict] = None
         found_by_rewrite = False
         if self.knowledge_retriever is not None:
             explicit_ids = list((request.metadata or {}).get("selected_knowledge_ids") or [])
             explicit_refs = list((request.metadata or {}).get("selected_knowledge_refs") or [])
-            kn_items = self.knowledge_retriever.retrieve(
+            retriever = self.hybrid_retriever or self.knowledge_retriever
+            kn_items = retriever.retrieve(
                 request_text=request.input,
                 workspace_id=self.workspace_id,
                 explicit_ids=explicit_ids,
@@ -705,16 +717,19 @@ class ContextAssembler:
             )
             # ADR-071 C1: the rewrite lives here, never in the retriever. Only an
             # empty first pass under the C2 precondition asks for expansion terms.
+            # Hybrid retrieval already searched across languages: its empty answer stands.
             if (not kn_items and self.query_rewriter is not None and not explicit_ids and not explicit_refs
+                    and (getattr(kn_items, "trace", None) or {}).get("mode") != "hybrid"
                     and precondition_holds(request.input, self.knowledge_retriever.store.list_bundles(
                         scope_id=self.workspace_id))):
                 terms = self.query_rewriter.rewrite(request.input)
                 query_rewrite = {"rewritten": bool(terms), "terms": terms}
                 if terms:
                     # C4: the terms reach the retriever only — never request.input or the prompt.
-                    kn_items = self.knowledge_retriever.retrieve(
+                    kn_items = retriever.retrieve(
                         request_text=f"{request.input} {' '.join(terms)}", workspace_id=self.workspace_id)
                     found_by_rewrite = bool(kn_items)
+            retrieval = getattr(kn_items, "trace", None)
         # RUNTIME-CHAT-002: what the user asked Sai to read comes first and
         # takes [S1]…; retrieved Workspace Knowledge continues the numbering.
         # RUNTIME-CHAT-003B: attached files follow, then Knowledge. Links and
@@ -847,7 +862,8 @@ class ContextAssembler:
                     # OQ-034.3: discovered by an alias only — never growth material.
                     "alias_only": bool(getattr(i, "alias_only", False)),
                     # ADR-071 C3: found by an alias or by the query rewrite — discovery, not support.
-                    "discovery_only": found_by_rewrite or bool(getattr(i, "alias_only", False)),
+                    "discovery_only": found_by_rewrite or bool(getattr(i, "alias_only", False))
+                    or bool(getattr(i, "semantic_only", False)),
                 }
                 for idx, i in enumerate(kn_items)
             ],
@@ -860,6 +876,7 @@ class ContextAssembler:
             read_sources=[s.summary() for s in read_sources],
             attachment_reads=[r.summary() for r in file_reads],
             query_rewrite=query_rewrite,
+            retrieval=retrieval,
             question_type=question_type,
             relate_catalog=self._ranked(request.input, kn_items, kn_catalog, hl_items, hl_entries)
             if question_type else [],

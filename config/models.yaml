@@ -173,6 +173,18 @@ vision:
   max_pixels: 2400000
   max_payload_bytes: 3500000
 
+# RETRIEVAL-HYBRID-001: embedding and reranking for Library retrieval. `provider` names
+# a provider above; its key and base_url are used. `rerank_path` is on the same host.
+# The vector index is kept per embedding model and dimension: a change here starts a new one.
+retrieval:
+  provider: qwen
+  embedding_model: "text-embedding-v4"
+  embedding_dim: 512
+  rerank_model: "qwen3-rerank"
+  rerank_path: "/compatible-api/v1/reranks"
+  # A call takes under a second; a turn must not wait long for a provider that hangs.
+  timeout_seconds: 10
+
 routing_rules:
   # task_type → preferred providers (fallback order)
   classification:

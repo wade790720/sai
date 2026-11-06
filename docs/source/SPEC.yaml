@@ -4,7 +4,7 @@
 # Change a section in its file. A new section is a new file plus a line here.
 # Bumping the version: spec/system.yaml system.version and system_version below.
 _index: 'DOCS-CONTEXT-BUDGET-001 (ADR-093): SPEC split into one file per top-level key'
-system_version: '0.33'
+system_version: '0.34'
 sections:
 - spec/system.yaml
 - spec/identity.yaml
@@ -56,6 +56,7 @@ sections:
 - spec/citation_scope.yaml
 - spec/multimodal_admission.yaml
 - spec/workspace_knowledge_retrieval.yaml
+- spec/hybrid_retrieval.yaml
 - spec/research_run.yaml
 - spec/research_search.yaml
 - spec/research_evidence.yaml

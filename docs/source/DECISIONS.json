@@ -105,5 +105,6 @@
   {"id": "ADR-105", "title": "Run history: one stream of recorded events, read back after a restart, with completeness recorded separately", "status": "accepted", "date": "2026-11-06", "area": "runtime", "file": "decisions/ADR-105.json"},
   {"id": "ADR-107", "title": "What Sai knows about you: declared, inferred and confirmed statements in one store of their own", "status": "accepted", "date": "2026-11-06", "area": "self", "file": "decisions/ADR-107.json"},
   {"id": "ADR-106", "title": "How a turn gets its context today: answer first, then relate; the PERSONAL / WORLD split is to be removed by the retrieval ticket", "status": "accepted", "date": "2026-11-06", "area": "runtime", "file": "decisions/ADR-106.json"},
-  {"id": "ADR-101", "title": "Every model of an enabled provider is checked in the background when Sai opens", "status": "accepted", "date": "2026-11-06", "area": "runtime", "file": "decisions/ADR-101.json"}
+  {"id": "ADR-101", "title": "Every model of an enabled provider is checked in the background when Sai opens", "status": "accepted", "date": "2026-11-06", "area": "runtime", "file": "decisions/ADR-101.json"},
+  {"id": "ADR-108", "title": "Library retrieval is hybrid: lexical and embedding candidates, fused and reranked, under a retrieval grant; the vector index is derived data", "status": "accepted", "date": "2026-11-06", "area": "knowledge", "file": "decisions/ADR-108.json"}
 ]

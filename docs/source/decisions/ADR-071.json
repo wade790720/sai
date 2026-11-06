@@ -7,12 +7,17 @@
   "area": "knowledge",
   "context": "Retrieval is purely lexical, so a zh question cannot find an English Source (快思慢想 vs Thinking, Fast and Slow). ADR-061 human aliases have no write path. Owner chose direction A on 2026-10-24; the Chief Architect approved it with conditions C1-C7 the same day (KNOWLEDGE-XLANG-QUERY-001).",
   "decision": "(1) C1: the rewrite lives in the caller, ContextAssembler.assemble; KnowledgeRetriever stays deterministic. (2) C2: only after an empty first retrieval, with activated Knowledge, and when the question's dominant script differs from the corpus script counted over bundle and Source titles. (3) C3: second-pass items are discovery_only (generalised alias_only) and never growth material. (4) C4: terms never enter request_text, the prompt, the conversation or growth input; run_summary.query_rewrite only. (5) C5: the rewrite input is the question alone. (6) C6: at most 8 terms of at most 40 characters, words only. (7) Privacy: existing router privacy_requirement; no rewrite when only local providers are allowed. (8) The rewrite never becomes Knowledge, Evidence or an alias. Its terms are recorded only in the run's event, which the run summary reads.",
-  "consequences": "SPEC 0.12 workspace_knowledge_retrieval.query_rewrite. One extra model call on a qualifying turn. Known failure, measured: the rule of point (2), rewrite only after an empty first retrieval, missed cross-language questions in chat (0 of 6 in the acceptance run), because a wrong first hit never starts a rewrite. Hybrid retrieval (word match together with meaning match) is decided (Owner, 2026-11-06). Its design belongs to its own ticket and ADR. That ADR also says what happens to this rewrite. The alias editor exists now (ADR-061). The terms are in the CORE_CONTEXT_ASSEMBLED event metadata, which is what run_summary reads.",
+  "consequences": "SPEC 0.12 workspace_knowledge_retrieval.query_rewrite. One extra model call on a qualifying turn. Known failure, measured: the rule of point (2), rewrite only after an empty first retrieval, missed cross-language questions in chat (0 of 6 in the acceptance run), because a wrong first hit never starts a rewrite. Hybrid retrieval (word match together with meaning match) is decided (Owner, 2026-11-06). Its design belongs to its own ticket and ADR. That ADR also says what happens to this rewrite. It is ADR-108: on a turn where hybrid retrieval ran, the rewrite does not run; on every other turn this ADR is unchanged. The alias editor exists now (ADR-061). The terms are in the CORE_CONTEXT_ASSEMBLED event metadata, which is what run_summary reads.",
   "amended": [
     {
       "on": "2026-11-06",
       "by": "ADR-TIDY-001 (ADR review of 2026-11-06)",
       "change": "point (8) said the rewrite is never stored, and the consequences said its terms are in a stored event; it now says exactly what is recorded. Added the measured failure of 'only after an empty first retrieval' and the retrieval decision of 2026-11-06."
+    },
+    {
+      "on": "2026-11-06",
+      "by": "RETRIEVAL-HYBRID-001 (ADR-108)",
+      "change": "the sentence on hybrid retrieval now names its ADR (ADR-108) and what it does to the rewrite: skipped on a turn where hybrid retrieval ran (ADR-108 point 9)."
     }
   ]
 }
