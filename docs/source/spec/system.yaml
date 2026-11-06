@@ -1,11 +1,14 @@
 system:
   name: Sai
-  version: "0.37"
+  version: "0.38"
   type: Personal Cognitive Operating System
   project_root: "C:\\Users\\Wade_TPE\\Documents\\Sai"
   status: Active
   authority: Wade + Sai Architecture Review
   change_note: >
+    2026-11-07 (DESKTOP-TAURI-001, ADR-111, Owner decision 2026-11-06):
+    version 0.38. Owner-only Windows desktop shell starts or attaches to
+    local Python with explicit process ownership and packaged UI resources.
     2026-11-07 (RETRIEVAL-HYBRID-001 second step / ADR-110, Owner decision):
     version 0.37. There is no question type: every chat turn looks in the
     Library and in Personal Context, and relevance decides what enters the

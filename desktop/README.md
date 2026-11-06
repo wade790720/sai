@@ -1,0 +1,61 @@
+# Build the Owner's Windows installer
+
+Sai desktop opens the existing loopback interface in one Tauri 2 window. It uses local Python and the Owner's stable Sai checkout. Python and its dependencies must already be installed. This package is unsigned and has no updater.
+
+Run these commands from the repository root in PowerShell.
+
+```powershell
+npm ci --prefix ui
+Push-Location ui
+npx vite build
+Pop-Location
+npm ci --prefix desktop
+node desktop/scripts/prepare-release.mjs 'C:/Users/Wade_TPE/Documents/Sai'
+Push-Location desktop
+npm run tauri -- build
+Pop-Location
+```
+
+The installer is under `desktop/src-tauri/target/release/bundle/nsis/`. The generated, ignored `desktop/src-tauri/resources/launch.json` points to the stable checkout. Preparation validates that this directory contains Sai, its configuration, and a main Git checkout. If the path argument is omitted, `SAI_DESKTOP_REPOSITORY` takes precedence over the confirmed Git common directory's parent. Nothing infers a repository path at runtime.
+
+The installer contains the native executable, local loading page, `launch.json`, and built UI under `ui/`. It contains no Python, data, dotenv files, or repository source. The build worktree can be archived after installation. The configured stable repository must remain available.
+
+## Configure the local runtime
+
+The installed `launch.json` sits beside the executable. `SAI_DESKTOP_CONFIG` selects a replacement JSON file for the entire configuration. Other environment variables do not merge individual fields into this file. Do not put credentials in it.
+
+```json
+{
+  "version": 1,
+  "executable": "python",
+  "args": ["-m", "sai.runtime.server"],
+  "working_directory": "C:/Users/Wade_TPE/Documents/Sai",
+  "sai_root": "C:/Users/Wade_TPE/Documents/Sai",
+  "port": 8787,
+  "ui_dist": null
+}
+```
+
+`working_directory` is the code directory. `sai_root` is the existing data and configuration root. Both must be existing absolute directories. `ui_dist: null` uses the installed UI. An explicit `ui_dist` must be an absolute directory containing `index.html`. Python receives that directory as `SAI_UI_DIST`. An attached runtime continues serving its own UI files.
+
+`executable` and `args` run directly without a shell. Use the Python executable itself, not `cmd`, PowerShell, or a process wrapper. The launcher appends `--host 127.0.0.1 --port <port>`. Do not repeat those flags in `args`. Future packaged runtimes can replace the executable and arguments through the same configuration.
+
+The shell attaches only after a valid `/v1/status` response. Only connection refusal permits a new child. A timeout, malformed response, occupied non-Sai port, missing executable, or failed startup stays visible with a correction and the selected configuration path. There is no automatic retry. Close the window, correct the configuration, and reopen Sai.
+
+Closing an attached window leaves its runtime running. Closing an owned window requests authenticated shutdown, then uses a bounded kill and wait on the retained child handle if needed. Normal close waits for cleanup. Forced termination or a native crash has no child-cleanup guarantee. A second launch focuses the existing window and does not read its new configuration.
+
+The remote interface has no native shell, filesystem, or IPC permissions. Navigation remains within its exact configured loopback origin. External windows are blocked.
+
+## Verify without touching the Owner's runtime
+
+Use a scratch data directory and a free port other than 8787. Keep `working_directory` on the code checkout. Set `sai_root` to scratch and add `--mock` to `args`. Set `SAI_DESKTOP_CONFIG` to that file, `SAI_REQUIRE_ISOLATED_ROOT=1`, and `SAI_REAL_ROOT` to the Owner's stable checkout. Disable model startup checking and credentials in the isolated environment. The desktop rejects port 8787 before probing when `SAI_REQUIRE_ISOLATED_ROOT=1` or `SAI_AUTOSTART=isolated`.
+
+```powershell
+cargo fmt --manifest-path desktop/src-tauri/Cargo.toml --check
+cargo test --manifest-path desktop/src-tauri/Cargo.toml -- --test-threads=1
+pytest -q -m quick
+python scripts/ctx.py brief --write
+python scripts/validate_docs.py
+```
+
+Rust lifecycle tests use real MOCK Python helper processes on ephemeral ports. Native installer, single-instance focus, page rendering, and close behavior also need an installed-app check with the scratch configuration. Never launch the default app or `tauri dev` as an isolated smoke.

@@ -60,7 +60,7 @@ from sai.runtime.safe_source import outward, safe_url
 from sai.runtime.schema import SaiRequest, SelectedContext
 from sai.runtime.stream import get_default_publisher
 
-UI_DIST = Path(__file__).resolve().parents[2] / "ui" / "dist"
+UI_DIST = Path(os.environ["SAI_UI_DIST"]) if os.environ.get("SAI_UI_DIST") else Path(__file__).resolve().parents[2] / "ui" / "dist"
 
 _CORE: Optional[SaiCore] = None
 _CORE_LOCK = threading.Lock()

@@ -1,4 +1,12 @@
 {
+  "desktop_shell": {
+    "task": "DESKTOP-TAURI-001",
+    "status": "exists-verified",
+    "implementation": "Owner-only Windows Tauri 2 shell with explicit attached/owned runtime lifetimes, installed UI resources, versioned deployment configuration and visible local errors. Local Python and the stable Sai checkout remain prerequisites.",
+    "verification": "Local final Rust lifecycle suite passed 12 tests; synchronized-main Python quick suite passed 695 with 1 skipped. The final unsigned NSIS installer was installed and native Today, singleton, owned exit, attached survival, packaged resources with checkout ui/dist absent, browser parity and actionable failure pages were verified on isolated roots and ports. Exact-head independent review and PR CI are recorded in the report.",
+    "evidence": "docs/reports/2026-11-07-desktop-tauri-001/report.md",
+    "acceptance": "Engineering and native acceptance are recorded separately. No Owner product acceptance or completion of the broader installer-v1-5 sidecar capability is claimed."
+  },
   "ux_sprint": {
     "tasks": [
       "SAI-UX-001",

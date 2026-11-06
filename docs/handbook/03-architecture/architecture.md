@@ -95,7 +95,7 @@ flowchart TB
 
 **為什麼是這個終點**
 
-- **一個應用程式**。你不該同時啟動 runtime 與前台。Tauri 殼帶著 Python sidecar，runtime 不重寫。RUST-TRUSTED-KERNEL-SPIKE-001 的結論是不遷 Rust：現在的痛點在測試與審查量，不在語言。
+- **一個應用程式**。Owner 用的 Windows Tauri 殼啟動或接上本機 Python runtime；打包 Python sidecar、讓第二個人安裝仍是後續工作。RUST-TRUSTED-KERNEL-SPIKE-001 的結論是不遷 Rust：現在的痛點在測試與審查量，不在語言。
 - **一個 Workspace 一個 SQLite 檔**（ADR-059、ADR-062）。隔離、查詢、備份、搬家都變成檔案操作。這是安裝版與 SaaS 共用的資料路徑，所以要在單機就切好。
 - **Reflex 從旁路變正式層的條件**：影子比對達到門檻，而且隨時能回退到規則。不達標就一直是旁路。
 - **工具迴圈前有權限、後有收據**。Sai 真的動手之前，PermissionLayer 先問；做完留一條收據。這是「錯了能改」延伸到行動上。
