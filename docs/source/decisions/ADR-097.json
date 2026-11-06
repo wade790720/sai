@@ -6,7 +6,14 @@
   "spec_version": "0.29",
   "area": "runtime",
   "context": "CODEX-SUB-ADAPTER-001 (merged in PR #59) added codex_subscription: Sai answers through the official Codex CLI with the Owner's ChatGPT plan. It was registered only when SAI_CODEX_SUBSCRIPTION=1, so Settings showed no card, no login state and no switch. The Owner wants to sign in, sign out and switch it from Settings (CODEX-SUB-SETTINGS-001).",
-  "decision": "(1) codex_subscription is registered by default and is OFF until the Owner turns it on; the switch uses the existing provider settings store. (2) SAI_CODEX_SUBSCRIPTION overrides the switch: 0 removes the provider (no card, gateway as before), 1 forces it on and the Settings switch is locked. (3) When on, it leads the chain; when off, it is not in the automatic chain at all. (4) The card shows the login state from `codex login status`: signed in, signed out, signed in with an API key (refused), CLI not found, check failed. (5) Sign in starts `codex login`, which opens the browser; sign out runs `codex logout`. Sai never reads, stores or forwards the token. (6) A plan limit still falls back to the next route, marked degraded; MODEL-CHAIN-SETTINGS-001 gives the Owner control over that.",
+  "decision": "(1) codex_subscription is registered by default and is OFF until the Owner turns it on; the switch uses the existing provider settings store. (2) SAI_CODEX_SUBSCRIPTION overrides the switch: 0 removes the provider (no card, gateway as before), 1 forces it on and the Settings switch is locked. (3) When off, it is not in the automatic chain at all. Where it stands in the chain when it is on is in ADR-102. (4) The card shows the login state from `codex login status`: signed in, signed out, signed in with an API key (refused), CLI not found, check failed. (5) Sign in starts `codex login`, which opens the browser; sign out runs `codex logout`. Sai never reads, stores or forwards the token. (6) What happens at a plan limit is in ADR-102.",
   "consequences": "SPEC 0.29 provider_control.subscription. config/models.yaml codex_subscription.enabled becomes default_on. POST /v1/providers/{id}/login and /logout exist for providers that have a login. The test sandbox sets SAI_CODEX_SUBSCRIPTION=0, so no ordinary test runs the real CLI. Signing out from Settings also signs the Codex app out, because they share one login.",
-  "acceptance_note": "Owner asked on 2026-11-06 to implement CODEX-SUB-SETTINGS-001 and land it on main; the ticket's SPEC and ADR requirement is approved by that request."
+  "acceptance_note": "Owner asked on 2026-11-06 to implement CODEX-SUB-SETTINGS-001 and land it on main; the ticket's SPEC and ADR requirement is approved by that request.",
+  "amended": [
+    {
+      "on": "2026-11-06",
+      "by": "ADR-TIDY-001 (ADR review of 2026-11-06)",
+      "change": "this ADR keeps only the sign-in and the switch of the ChatGPT subscription. Point (3) said that the subscription leads the chain when on, and point (6) said that a plan limit falls back to the next route; both moved to ADR-102, because ADR-098 lets a saved order decide and ADR-099 changed which providers are a fallback."
+    }
+  ]
 }
