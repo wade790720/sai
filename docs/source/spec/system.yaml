@@ -1,11 +1,15 @@
 system:
   name: Sai
-  version: "0.34"
+  version: "0.35"
   type: Personal Cognitive Operating System
   project_root: "C:\\Users\\Wade_TPE\\Documents\\Sai"
   status: Active
   authority: Wade + Sai Architecture Review
   change_note: >
+    2026-11-06 (SUBSCRIPTION-LEADS-001 / ADR-102 point 2, Owner decision):
+    version 0.35. The ChatGPT subscription leads the automatic chain
+    whenever it is on, whatever order is saved; the other providers follow
+    the saved order (provider_control.chain_order.pinned_first).
     2026-11-06 (RETRIEVAL-HYBRID-001 / ADR-108, Owner decision): version
     0.34. Library retrieval can be hybrid: lexical and embedding
     candidates, fused and reranked, under a Library retrieval grant; the

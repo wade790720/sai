@@ -18,7 +18,7 @@ import { checkReport, humanStatus, providerStatus, reasonWord, routeSentence } f
 import { connectionErrorMessage } from '../../lib/runtimeConnection'
 import { Select } from '../../components/Listbox'
 import { SubscriptionLogin } from './SubscriptionLogin'
-import { ChainOrder, moved, saveChain } from './ChainOrder'
+import { ChainOrder, PINNED_HINT, moved, saveChain } from './ChainOrder'
 import './settings.css'
 
 type KeyId = 'openai' | 'anthropic' | 'kimi' | 'groq' | 'qwen' | 'nvidia' | 'cerebras'
@@ -298,12 +298,13 @@ function EngineDrawer({
           <div className="sai-drawer__row">
             <span>{`${copy('模型鏈順序')} ${position + 1}/${providers.length}`}</span>
             <span className="sai-drawer__moves">
-              <button type="button" disabled={busy !== null || position <= 0}
+              <button type="button" disabled={busy !== null || !moved(providers, position, position - 1)}
                 onClick={() => void chain(moved(providers, position, position - 1))}>{copy('上移')}</button>
-              <button type="button" disabled={busy !== null || position >= providers.length - 1}
+              <button type="button" disabled={busy !== null || !moved(providers, position, position + 1)}
                 onClick={() => void chain(moved(providers, position, position + 1))}>{copy('下移')}</button>
             </span>
           </div>
+          {card.pinned_first && <p className="sai-drawer__hint">{copy(PINNED_HINT)}</p>}
 
           <label className="sai-drawer__field">
             <span>{copy("模型")}</span>

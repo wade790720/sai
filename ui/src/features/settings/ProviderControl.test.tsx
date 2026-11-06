@@ -196,6 +196,25 @@ describe('the editor', () => {
     expect(chains[1].fallback).toEqual({ openai: false, groq: true })
   })
 
+  it('the subscription cannot move while it is on, and the editor says why', async () => {
+    const codex = { ...codexCard({ state: 'SIGNED_IN', in_progress: false }), pinned_first: true }
+    const drawer = await mount(codex, () => view(codex, keyCard('openai', 'OpenAI'), keyCard('groq', 'Groq')))
+    expect(button(drawer, '上移').disabled).toBe(true)
+    expect(button(drawer, '下移').disabled).toBe(true)
+    expect(drawer.textContent).toContain('ChatGPT 訂閱開啟時固定排第一，先用訂閱回答。')
+  })
+
+  it('the provider under the subscription cannot move above it', async () => {
+    const codex = { ...codexCard({ state: 'SIGNED_IN', in_progress: false }), pinned_first: true }
+    await mount(codex, () => view(codex, keyCard('openai', 'OpenAI'), keyCard('groq', 'Groq')))
+    await act(async () => { document.querySelector<HTMLButtonElement>('.sai-drawer__close')!.click() })
+    await act(async () => { document.querySelectorAll<HTMLButtonElement>('.sai-chain__edit')[1].click() })
+    const drawer = document.querySelector<HTMLElement>('.sai-drawer')!
+    expect(button(drawer, '上移').disabled).toBe(true)
+    expect(button(drawer, '下移').disabled).toBe(false)
+    expect(drawer.textContent).not.toContain('固定排第一')
+  })
+
   it('可以當備援 is off for a pay-per-use provider reported as not a fallback, and a move keeps it off', async () => {
     const a = { ...keyCard('openai', 'OpenAI'), fallback: false }
     const b = { ...keyCard('groq', 'Groq'), billing: 'free' }

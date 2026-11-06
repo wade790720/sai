@@ -219,3 +219,99 @@ def test_settings_next_route_follows_the_fallback_rule(monkeypatch):
     assert nxt is None or nxt["provider"] != "openai"
     r.settings.update_chain(order=[], fallback={"openai": True})
     assert control_view(r)["next_route"]["provider"] == "openai"
+
+
+# --- The ChatGPT subscription leads whenever it is on -------------------------
+
+SUB = "codex_subscription"
+
+
+def _with_subscription(store: ProviderSettingsStore | None = None, signed_in: bool = True,
+                       fail: tuple[str, ...] = ()) -> ModelRouter:
+    r = _router(store, fail=fail)
+    sub = _Fake(SUB, ok=SUB not in fail)
+    sub.configured = sub.available = lambda: signed_in
+    r.providers[SUB] = sub
+    for level in r.config["privacy_preference"].values():
+        if "anthropic" in level["allow"]:
+            level["allow"] = [*level["allow"], SUB]
+    return r
+
+
+def test_subscription_on_leads_a_saved_order_that_lists_it_last():
+    r = _with_subscription()
+    r.settings.update_chain(order=["qwen", "openai", "anthropic", SUB], fallback={})
+    assert chain(r)[:4] == [SUB, "qwen", "openai", "anthropic"]
+    assert r.generate_request(ModelRequest(prompt="x")).provider == SUB
+    assert r.providers["qwen"].calls == 0
+
+
+def test_subscription_on_leads_and_the_rest_keep_the_built_in_order_with_nothing_saved():
+    """Nothing saved: the pay-per-use providers are not fallbacks, so they are not behind it."""
+    assert chain(_with_subscription())[:3] == [SUB, "qwen", "local_openai_compatible"]
+
+
+def test_subscription_off_leaves_the_saved_order_unchanged():
+    r = _with_subscription()
+    r.settings.update(SUB, enabled=False)
+    r.settings.update_chain(order=["qwen", SUB, "openai", "anthropic"], fallback={})
+    assert chain(r)[:3] == ["qwen", "openai", "anthropic"]
+    assert r.generate_request(ModelRequest(prompt="x")).provider == "qwen"
+    assert r.providers[SUB].calls == 0
+
+
+def test_subscription_is_not_used_for_local_only():
+    r = _with_subscription()
+    r.settings.update_chain(order=["qwen", SUB], fallback={})
+    assert chain(r, "local_only") == ["local_openai_compatible"]
+    out = r.generate_request(ModelRequest(prompt="x"), privacy_requirement="local_only")
+    assert out.provider == "local_openai_compatible" and r.providers[SUB].calls == 0
+
+
+def test_subscription_signed_out_lets_the_next_provider_with_a_credential_lead():
+    """On but signed out: it cannot answer, so it does not hold the lead. OpenAI
+    is not a fallback here, so it answers only because it leads."""
+    r = _with_subscription(signed_in=False)
+    r.providers["qwen"].configured = lambda: False
+    r.providers["qwen"].available = lambda: False
+    r.settings.update_chain(order=["qwen", "openai", "anthropic"], fallback={"openai": False})
+    assert chain(r)[:3] == [SUB, "qwen", "openai"]
+    assert r.generate_request(ModelRequest(prompt="x")).provider == "openai"
+    assert r.providers[SUB].calls == 0
+
+
+def test_subscription_limit_does_not_fall_back_to_a_provider_that_is_not_a_fallback():
+    r = _with_subscription(fail=(SUB,))
+    r.settings.update_chain(order=["openai", "qwen"], fallback={"openai": False})
+    assert "openai" not in chain(r)
+    assert r.generate_request(ModelRequest(prompt="x")).provider == "qwen"
+    assert r.providers["openai"].calls == 0
+
+
+def test_saved_file_with_the_subscription_lower_loads_and_is_not_rewritten(tmp_path):
+    path = tmp_path / "providers.json"
+    path.write_text(json.dumps({
+        "workspace_id": "local", "providers": {SUB: {"enabled": True}},
+        "chain": {"version": 1, "order": ["qwen", "anthropic", SUB, "openai"], "fallback": {"openai": True}},
+    }), encoding="utf-8")
+    before = path.read_bytes()
+    r = _with_subscription(ProviderSettingsStore(path))
+    assert r.settings.get_chain()["order"] == ["qwen", "anthropic", SUB, "openai"]
+    assert chain(r)[:4] == [SUB, "qwen", "anthropic", "openai"]
+    assert r.generate_request(ModelRequest(prompt="x")).provider == SUB
+    assert path.read_bytes() == before
+
+
+def test_settings_view_lists_the_subscription_first_and_says_it_is_pinned():
+    r = ModelRouter()
+    r.providers[SUB] = _Fake(SUB)  # a stand-in: the real provider would run the Codex CLI
+    r.settings.update(SUB, enabled=False)
+    names = [c["id"] for c in control_view(r)["providers"]]
+    saved = [n for n in names if n != SUB] + [SUB]
+    r.settings.update_chain(order=saved, fallback={})
+    off = control_view(r)["providers"]
+    assert [c["id"] for c in off] == saved and not any(c["pinned_first"] for c in off)
+    r.settings.update(SUB, enabled=True)
+    on = control_view(r)
+    assert [c["id"] for c in on["providers"]] == [SUB] + saved[:-1] == on["fallback_order"]
+    assert [c["id"] for c in on["providers"] if c["pinned_first"]] == [SUB]
