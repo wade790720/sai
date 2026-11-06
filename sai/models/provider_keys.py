@@ -139,10 +139,22 @@ _USAGE_CAPABILITY = {
     "nvidia": "No usage API integrated; trial credits are shown on build.nvidia.com.",
     "cerebras": "No usage API integrated; the daily limit is shown in the Cerebras console.",
     "local_openai_compatible": "Local model — no provider quota.",
+    "codex_subscription": "The plan's remaining allowance has no API; see ChatGPT settings → Usage.",
 }
 
-_LOCAL = {"local_openai_compatible"}
-_ORDER = ("anthropic", "openai", "kimi", "groq", "qwen", "nvidia", "cerebras", "local_openai_compatible")
+# id -> (label, kind) for providers with no key slot.
+_CARD_META = {
+    "local_openai_compatible": ("Local model", "local"),
+    "codex_subscription": ("ChatGPT 訂閱（Codex）", "subscription"),
+}
+# Env switches that fix a provider on or off, so Settings cannot.
+_ENABLED_FORCED_BY = {"codex_subscription": "SAI_CODEX_SUBSCRIPTION"}
+
+
+def enabled_forced_by(router: Any, name: str) -> Optional[str]:
+    return _ENABLED_FORCED_BY.get(name) if router.route_forced(name) else None
+
+_ORDER = ("codex_subscription", "anthropic", "openai", "kimi", "groq", "qwen", "nvidia", "cerebras", "local_openai_compatible")
 
 
 def _chain_view(
@@ -237,13 +249,21 @@ def control_view(router: Any) -> dict[str, Any]:
                 tracked_models[str(qm)]["quota_state"] = router.quota_state(name, str(qm))
         tracked = tracked_models.get(model_s)
         chains, chain_next = _chain_view(router, name, routes, tracked_models)
+        label, kind = _CARD_META.get(name) or (slot.label if slot else name, "cloud")
+        login_state = getattr(p, "login_state", None)
         cards.append(
             {
                 "id": name,
-                "label": slot.label if slot else "Local model",
-                "kind": "local" if name in _LOCAL else "cloud",
+                "label": label,
+                "kind": kind,
                 "configured": configured,
                 "enabled": not router.route_disabled(name),
+                "enabled_forced_by": enabled_forced_by(router, name),
+                "login": (
+                    {"state": login_state().value, "in_progress": bool(getattr(p, "login_in_progress", False))}
+                    if callable(login_state)
+                    else None
+                ),
                 "credential": (
                     {"env": slot.env, "hint": key_hint(slot.env), "docs_url": slot.docs_url,
                      # PROVIDERS-FREE-TIER-001: how many keys rotate (NAME, NAME_2 …); never the keys.

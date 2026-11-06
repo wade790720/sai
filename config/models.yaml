@@ -33,15 +33,15 @@ providers:
     api_key_env: "SAI_LOCAL_API_KEY"
     timeout_seconds: 30
 
-  # CODEX-SUB-ADAPTER-001 (PoC): answers through the official `codex exec` CLI
-  # with the Owner's own ChatGPT sign-in (`codex login`). No API key, and a
-  # Codex signed in with an API key is refused. Local, single-user only:
-  # OpenAI does not permit ChatGPT-plan access for hosted or commercial use.
-  # Off by default. SAI_CODEX_SUBSCRIPTION=1 turns it on (0 forces it off);
-  # when on it leads every chain. Model "" = the plan's Codex default.
+  # Answers through the official `codex exec` CLI with the Owner's own ChatGPT
+  # sign-in. No API key, and a Codex signed in with an API key is refused.
+  # Local, single-user only: OpenAI does not permit ChatGPT-plan access for
+  # hosted or commercial use. Settings signs in and switches it; default_on
+  # sets the switch before anything is stored. SAI_CODEX_SUBSCRIPTION=1 forces
+  # it on, =0 removes it. When on it leads every chain. Model "" = the plan's default.
   codex_subscription:
     type: codex_cli
-    enabled: false
+    default_on: false
     model: ""            # override: SAI_CODEX_MODEL
     command: null        # override: SAI_CODEX_BIN; else `codex` on PATH, else the desktop app's copy
     timeout_seconds: 180

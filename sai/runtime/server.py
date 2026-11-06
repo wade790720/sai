@@ -39,7 +39,7 @@ from sai.knowledge.workspace_store import (
     safe_scope_dir,
 )
 from sai.models import call_log, provider_settings, usage
-from sai.models.provider_keys import control_view, list_key_status, save_keys
+from sai.models.provider_keys import control_view, enabled_forced_by, list_key_status, save_keys
 from sai.models.route_health import RouteHealth
 from sai.models.routing import ModelRouter
 from sai.models.secrets import scrub_secrets
@@ -2387,7 +2387,7 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
             self._json(200, _read_now_view(core))
             return
 
-        if path.startswith("/v1/providers/") and path.rsplit("/", 1)[-1] in ("settings", "check"):
+        if path.startswith("/v1/providers/") and path.rsplit("/", 1)[-1] in ("settings", "check", "login", "logout"):
             # RUNTIME-SETTINGS-002: change a route or test it, live — the
             # next request uses the new model with no restart.
             name, action = path[len("/v1/providers/") :].rsplit("/", 1)
@@ -2395,11 +2395,25 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
             if name not in router.providers or name == "mock":
                 self._json(404, {"ok": False, "error": "unknown_provider"})
                 return
+            if action in ("login", "logout"):
+                provider = router.providers[name]
+                if not hasattr(provider, "start_login"):
+                    self._json(404, {"ok": False, "error": "unsupported"})
+                    return
+                started = provider.start_login() if action == "login" else provider.logout()
+                router._availability_cache.pop(name, None)
+                extra = {"login": started} if action == "login" else {}
+                self._json(200, {"ok": True, **extra, **scrub_secrets(control_view(router))})
+                return
             model = data.get("model")
             model = str(model).strip() if model else None
             check = None
             if action == "settings":
                 enabled = data.get("enabled")
+                forced_by = enabled_forced_by(router, name)
+                if enabled is not None and forced_by:
+                    self._json(409, {"ok": False, "error": f"controlled by {forced_by}"})
+                    return
                 quota = data.get("quota")
                 if enabled is not None and not isinstance(enabled, bool):
                     self._json(400, {"ok": False, "error": "enabled must be a JSON boolean"})  # "false" must not enable

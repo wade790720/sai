@@ -9,7 +9,7 @@ import time
 
 import pytest
 
-from sai.models.providers.codex_cli import CodexCliProvider
+from sai.models.providers.codex_cli import CodexCliProvider, LoginState
 from sai.models.routing import ModelRouter
 from sai.models.schema import ModelRequest, ModelResponse
 
@@ -50,7 +50,7 @@ FAKE = textwrap.dedent(
 class FakeCodex(CodexCliProvider):
     """Runs the fake script instead of codex; the login check is set by the test."""
 
-    def __init__(self, tmp_path, mode, *, login=(True, "signed in with ChatGPT"), **kw):
+    def __init__(self, tmp_path, mode, *, login=LoginState.SIGNED_IN, **kw):
         super().__init__(**kw)
         self.script = tmp_path / "fake_codex.py"
         self.script.write_text(FAKE, encoding="utf-8")
@@ -103,7 +103,7 @@ def test_cancel_stops_the_call(tmp_path):
 
 
 def test_signed_out_codex_is_not_started(tmp_path):
-    p = FakeCodex(tmp_path, "ok", login=(False, "Codex is not signed in; run `codex login`"))
+    p = FakeCodex(tmp_path, "ok", login=LoginState.SIGNED_OUT)
     r = p.generate("x")
     assert r.error_code == "AUTH_FAILED" and p.started == 0
     assert not p.available()
@@ -115,12 +115,11 @@ def test_api_key_login_is_refused(monkeypatch):
 
     p = CodexCliProvider(command=sys.executable)
     monkeypatch.setattr(subprocess, "run", lambda *a, **k: subprocess.CompletedProcess(a, 0, "Logged in using an API key - sk-***", ""))
-    ok, reason = p.login_state(refresh=True)
-    assert not ok and "without ChatGPT" in reason
+    assert p.login_state(refresh=True) is LoginState.NOT_CHATGPT and not p.configured()
     monkeypatch.setattr(subprocess, "run", lambda *a, **k: subprocess.CompletedProcess(a, 1, "Not logged in", ""))
-    assert p.login_state(refresh=True)[0] is False
+    assert p.login_state(refresh=True) is LoginState.SIGNED_OUT
     monkeypatch.setattr(subprocess, "run", lambda *a, **k: subprocess.CompletedProcess(a, 0, "Logged in using ChatGPT", ""))
-    assert p.login_state(refresh=True) == (True, "signed in with ChatGPT")
+    assert p.login_state(refresh=True) is LoginState.SIGNED_IN
 
 
 def test_sai_keys_never_reach_codex(tmp_path, monkeypatch):
@@ -176,9 +175,31 @@ def _router(monkeypatch, flag):
     return ModelRouter(config=cfg)
 
 
-def test_flag_off_leaves_the_gateway_as_it_was(monkeypatch):
-    assert "codex_subscription" not in _router(monkeypatch, None).providers
-    assert "codex_subscription" not in _router(monkeypatch, "0").providers
+def _chain(router, privacy="balanced"):
+    return router._fallback_chain(provider=None, task_type="default", capability=None,
+                                  latency_requirement="medium", privacy_requirement=privacy, complexity="low")
+
+
+def test_flag_zero_leaves_the_gateway_as_it_was(monkeypatch):
+    router = _router(monkeypatch, "0")
+    assert "codex_subscription" not in router.providers
+    assert "codex_subscription" not in _chain(router)
+
+
+def test_unset_flag_registers_it_off_and_outside_the_chain(monkeypatch):
+    router = _router(monkeypatch, None)
+    assert isinstance(router.providers["codex_subscription"], CodexCliProvider)
+    assert router.route_disabled("codex_subscription") and not router.route_forced("codex_subscription")
+    assert "codex_subscription" not in _chain(router)
+
+
+def test_unset_flag_follows_the_settings_switch(monkeypatch):
+    router = _router(monkeypatch, None)
+    router.settings.update("codex_subscription", enabled=True)
+    assert not router.route_disabled("codex_subscription")
+    assert _chain(router)[0] == "codex_subscription"
+    router.settings.update("codex_subscription", enabled=False)
+    assert "codex_subscription" not in _chain(router)
 
 
 def test_flag_on_leads_the_chain_but_not_local_only(monkeypatch):
@@ -186,7 +207,7 @@ def test_flag_on_leads_the_chain_but_not_local_only(monkeypatch):
     assert isinstance(router.providers["codex_subscription"], CodexCliProvider)
     chain = router._fallback_chain(provider=None, task_type="default", capability=None,
                                    latency_requirement="medium", privacy_requirement="balanced", complexity="low")
-    assert chain[0] == "codex_subscription"
+    assert chain[0] == "codex_subscription" and router.route_forced("codex_subscription")
     local = router._fallback_chain(provider=None, task_type="default", capability=None,
                                    latency_requirement="medium", privacy_requirement="local_only", complexity="low")
     assert "codex_subscription" not in local

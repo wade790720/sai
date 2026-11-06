@@ -19,6 +19,7 @@ commercial services. Keep this provider local and single-user.
 
 from __future__ import annotations
 
+import enum
 import functools
 import json
 import os
@@ -90,6 +91,23 @@ def _child_env() -> dict[str, str]:
     return {k: v for k, v in os.environ.items() if not k.upper().endswith(drop) and k.upper() != "OPENAI_BASE_URL"}
 
 
+class LoginState(str, enum.Enum):
+    SIGNED_IN = "SIGNED_IN"
+    SIGNED_OUT = "SIGNED_OUT"
+    NOT_CHATGPT = "NOT_CHATGPT"  # signed in with an API key: refused, never bill the API
+    NOT_FOUND = "NOT_FOUND"
+    CHECK_FAILED = "CHECK_FAILED"
+
+
+LOGIN_REASON = {
+    LoginState.SIGNED_IN: "signed in with ChatGPT",
+    LoginState.SIGNED_OUT: "Codex is not signed in; sign in from Settings",
+    LoginState.NOT_CHATGPT: "Codex is signed in without ChatGPT; sign in with ChatGPT",
+    LoginState.NOT_FOUND: "codex CLI not found",
+    LoginState.CHECK_FAILED: "login check failed",
+}
+
+
 class CodexCliProvider(ModelProvider):
     name = "codex_subscription"
     capabilities = {
@@ -114,7 +132,9 @@ class CodexCliProvider(ModelProvider):
         self._command = command
         self.timeout = timeout
         self._enabled = enabled
-        self._login: Optional[tuple[float, bool, str]] = None  # (stamp, ok, reason)
+        self._login: Optional[tuple[float, LoginState]] = None
+        # The `codex login` process this provider started; it opens the browser itself.
+        self._login_proc: Optional[subprocess.Popen] = None
 
     # --- availability -----------------------------------------------------
 
@@ -127,14 +147,18 @@ class CodexCliProvider(ModelProvider):
                 return shutil.which(cand) or cand
         return shutil.which("codex") or _desktop_app_codex()
 
-    def login_state(self, *, refresh: bool = False) -> tuple[bool, str]:
-        """(usable, reason). Usable only when Codex is signed in with ChatGPT."""
+    def login_state(self, *, refresh: bool = False) -> LoginState:
+        """Usable only when Codex is signed in with ChatGPT."""
         now = time.monotonic()
-        if not refresh and self._login and now - self._login[0] < self.LOGIN_CHECK_TTL_S:
-            return self._login[1], self._login[2]
+        # While a login process exists the answer may change any second: skip the cache.
+        waiting = self._login_proc is not None
+        if not refresh and not waiting and self._login and now - self._login[0] < self.LOGIN_CHECK_TTL_S:
+            return self._login[1]
+        if waiting and self._login_proc.poll() is not None:
+            self._login_proc = None  # observed finished; this check sees its result
         cmd = self.resolve_command()
         if not cmd:
-            ok, reason = False, "codex CLI not found"
+            state = LoginState.NOT_FOUND
         else:
             try:
                 proc = subprocess.run(
@@ -143,19 +167,47 @@ class CodexCliProvider(ModelProvider):
                 )
                 out = (proc.stdout + proc.stderr).strip()
                 if proc.returncode == 0 and "chatgpt" in out.lower():
-                    ok, reason = True, "signed in with ChatGPT"
+                    state = LoginState.SIGNED_IN
                 elif proc.returncode == 0:
-                    # Signed in, but not with a plan (an API key): refuse, never bill the API here.
-                    ok, reason = False, "Codex is signed in without ChatGPT; run `codex login` with ChatGPT"
+                    state = LoginState.NOT_CHATGPT
                 else:
-                    ok, reason = False, "Codex is not signed in; run `codex login`"
-            except Exception as exc:  # noqa: BLE001
-                ok, reason = False, f"login check failed: {redact(str(exc))[:200]}"
-        self._login = (now, ok, reason)
-        return ok, reason
+                    state = LoginState.SIGNED_OUT
+            except Exception:  # noqa: BLE001
+                state = LoginState.CHECK_FAILED
+        self._login = (now, state)
+        return state
+
+    @property
+    def login_in_progress(self) -> bool:
+        return self._login_proc is not None and self._login_proc.poll() is None
+
+    def start_login(self) -> str:
+        """Start `codex login`: the CLI opens the browser and keeps the token, Sai never sees it."""
+        if self.login_in_progress:
+            return "running"
+        cmd = self.resolve_command()
+        if not cmd:
+            return "not_found"
+        self._login_proc = subprocess.Popen(
+            [cmd, "login"], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL, env=_child_env(),
+        )
+        return "started"
+
+    def logout(self) -> None:
+        cmd = self.resolve_command()
+        if cmd:
+            try:
+                subprocess.run(
+                    [cmd, "logout"], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                    stderr=subprocess.DEVNULL, timeout=20, env=_child_env(),
+                )
+            except (OSError, subprocess.SubprocessError):
+                pass  # the cache is dropped below; the next check reports what is true
+        self._login = None
 
     def configured(self) -> bool:
-        return self.resolve_command() is not None and self.login_state()[0]
+        return self.login_state() is LoginState.SIGNED_IN
 
     def available(self) -> bool:
         return self._enabled and self.configured()
@@ -188,12 +240,10 @@ class CodexCliProvider(ModelProvider):
         model = str(kwargs.get("model") or self.model or "")
         shown_model = model or "codex-default"
         cmd = self.resolve_command()
-        if not cmd:
-            return self._error(E.NOT_CONFIGURED, "codex CLI not found", shown_model, started)
-        ok, reason = self.login_state()
-        if not ok:
-            code = E.NOT_CONFIGURED if "not found" in reason else E.AUTH_FAILED
-            return self._error(code, reason, shown_model, started)
+        state = self.login_state()
+        if state is not LoginState.SIGNED_IN or not cmd:
+            code = E.AUTH_FAILED if state is not LoginState.NOT_FOUND and cmd else E.NOT_CONFIGURED
+            return self._error(code, LOGIN_REASON[state], shown_model, started)
 
         system = kwargs.get("system")
         # Codex has no system slot of its own; the instructions travel first.
