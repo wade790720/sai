@@ -38,7 +38,7 @@ SPEC 0.36、ADR-109 與授權範圍內的 v4-home 說明已同步。三頁使用
 - 有資料 fixture 使用正式 store 寫入明確示範的 MOCK 資料，放在 scratch SAI_ROOT。未讀取或寫入 Owner 的 data，未操作 8787。
 - 瀏覽器實測開舊對話、跨頁返回仍保留對話、送出 MOCK 訊息與重新整理後還原 transcript。首次 smoke 錯把送出中的 phase 元件當成答案，改為等待非 phase 的答案後重新驗證通過，沒有更動產品來迎合錯誤選擇器。
 
-證據保留在 `C:/Users/Wade_TPE/Documents/Codex/2026-11-07/pstack-poteto-mode-c-users-wade/outputs/ui-evidence/`，原始檢查 log 位於同層 work。證據不進 Git。獨立流程審查在修正版本通過；PR CI run42264946801 的 Python、前端與 candidate-trace 均通過。合併結果另行回寫 Notion，不將工程驗證當成 Owner 產品驗收。
+證據保留在 `C:/Users/Wade_TPE/Documents/Codex/2026-11-07/pstack-poteto-mode-c-users-wade/outputs/ui-evidence/`，原始檢查 log 位於同層 work。證據不進 Git。獨立流程審查在修正版本通過；PR CI 的 Python 與前端由 run42264946801 通過；candidate-trace 由獨立的 run42264946832 通過，兩次都對應 241620b1。合併結果另行回寫 Notion，不將工程驗證當成 Owner 產品驗收。
 
 ## 測試指引
 
