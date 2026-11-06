@@ -94,7 +94,7 @@ export function ViewPanel({ open, onClose, onRecenter, theme, onTheme }: {
                     popWidth={340}
                     foot={null}
                     onChange={(m) => void switchModel(m)}
-                    models={choice.options.map((m) => describeModel(m, [card?.route, ...(card?.other_routes ?? [])].filter((r): r is RouteState => !!r), card?.usage_tracked_models, false))}
+                    models={choice.options.map((m) => describeModel(m, [card?.route, ...(card?.other_routes ?? [])].filter((r): r is RouteState => !!r), false))}
                   />
                 </span>
               : <output aria-label={t('view.model')} title={t(choice ? 'view.modelReadOnly' : 'view.modelNone')}>{choice?.model ?? '—'}</output>}

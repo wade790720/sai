@@ -870,28 +870,6 @@ export type ObservedUsage = {
 /** Only ever filled from an official API that returned both numbers. */
 export type ReportedUsage = { used: number; limit: number; unit: string } | null
 
-/** User-configured SAI_TRACKED estimate (RUNTIME-SETTINGS-002.4). */
-export type TrackedUsage = {
-  source: 'SAI_TRACKED' | 'PROVIDER_REPORTED' | string
-  label: string
-  total: number
-  baseline_used: number
-  baseline_at: string | null
-  expiration: string | null
-  observed_since_baseline: number
-  estimated_used: number
-  estimated_remaining: number
-  percent_remaining: number
-  exhausted: boolean
-  /** MODEL-CHAIN-001: 'allocation' is a one-time free allocation. */
-  window?: 'allocation' | null
-  /** MODEL-CHAIN-001: what routing does with this baseline now. */
-  quota_state?: QuotaState
-}
-
-/** MODEL-CHAIN-001: a model at 95% of its SAI_TRACKED baseline, or past its date. */
-export type QuotaState = 'NEARLY_USED' | 'EXPIRED' | null
-
 /** MODEL-CHAIN-001: one model in a provider's chain, as routing sees it now. */
 export type ChainModel = {
   model: string
@@ -900,9 +878,6 @@ export type ChainModel = {
   health: RouteHealthState
   cooldown_until: string | null
   last_error_code: string | null
-  quota_state: QuotaState
-  percent_remaining: number | null
-  expiration: string | null
 }
 
 export type ProviderCard = {
@@ -936,8 +911,6 @@ export type ProviderCard = {
   other_routes: RouteState[]
   usage_observed: ObservedUsage[]
   usage_provider_reported: ReportedUsage
-  usage_tracked: TrackedUsage | null
-  usage_tracked_models?: Record<string, TrackedUsage>
   usage_capability: string
   /** MODEL-CHAIN-001: one entry per configured capability; [] without a model_chain. */
   model_chain?: { capability: string; models: ChainModel[] }[]
@@ -1027,14 +1000,6 @@ export async function runtimeProviderSettings(
     model?: string
     check?: boolean
     enabled?: boolean
-    quota?: {
-      total: number
-      baseline_used: number
-      label?: string
-      expiration?: string | null
-      window?: 'allocation' | null
-      clear?: boolean
-    }
   },
 ): Promise<ControlCenter & { check: RouteCheck | null; verified?: false }> {
   return fetchJson(`/v1/providers/${encodeURIComponent(id)}/settings`, {

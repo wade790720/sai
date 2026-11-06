@@ -2427,7 +2427,6 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
                 if enabled is not None and forced_by:
                     self._json(409, {"ok": False, "error": f"controlled by {forced_by}"})
                     return
-                quota = data.get("quota")
                 if enabled is not None and not isinstance(enabled, bool):
                     self._json(400, {"ok": False, "error": "enabled must be a JSON boolean"})  # "false" must not enable
                     return
@@ -2435,24 +2434,6 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
                     router.settings.update(
                         name, model="" if raw_model == "" else model, enabled=None if enabled is None else bool(enabled)
                     )
-                    if isinstance(quota, dict):
-                        q_model = model or getattr(router.providers[name], "model", None)
-                        if not q_model:
-                            raise ValueError("model required for quota")
-                        if quota.get("clear") is True:
-                            router.settings.update_quota(
-                                name, str(q_model), total=1, baseline_used=0, clear=True
-                            )
-                        else:
-                            router.settings.update_quota(
-                                name,
-                                str(q_model),
-                                total=int(quota["total"]),
-                                baseline_used=int(quota.get("baseline_used") or 0),
-                                label=str(quota.get("label") or "免費額度"),
-                                expiration=quota.get("expiration"),
-                                window=quota.get("window"),
-                            )
                 except (ValueError, KeyError, TypeError) as exc:
                     self._json(400, {"ok": False, "error": str(exc)})
                     return

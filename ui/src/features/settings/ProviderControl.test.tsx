@@ -36,7 +36,6 @@ function codexCard(login: Login, forcedBy: string | null = null) {
     other_routes: [],
     usage_observed: [],
     usage_provider_reported: null,
-    usage_tracked: null,
     usage_capability: '',
     model_chain: [{ capability: 'GENERAL', models: [] }],
     chain_next: null,

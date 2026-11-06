@@ -6,7 +6,7 @@ import logging
 import inspect
 import os
 import time
-from datetime import date, datetime, timezone
+from datetime import datetime, timezone
 from typing import Any, Optional
 
 from sai.models.providers import (
@@ -27,7 +27,7 @@ from sai.models.schema import (
     ProviderStatus,
 )
 from sai.models.provider_keys import billing
-from sai.models.provider_settings import QUOTA_WINDOW_ALLOCATION, ProviderSettingsStore
+from sai.models.provider_settings import ProviderSettingsStore
 from sai.models.route_health import RouteHealth, check_reason
 from sai.models.secrets import get_api_key, get_api_keys, load_dotenv_once, scrub_secrets
 from sai.models.call_log import CallLog
@@ -235,33 +235,6 @@ class ModelRouter:
         ):
             chain = [model] + [m for m in chain if m != model]
         return chain
-
-    # MODEL-CHAIN-001 §5: switch before the last token, not after a failed call.
-    QUOTA_NEARLY_USED = 0.95
-
-    def quota_state(self, name: str, model: str) -> Optional[str]:
-        """"EXPIRED", "NEARLY_USED" or None, from the Owner's SAI_TRACKED baseline.
-
-        Sai's own count, all Workspaces together: other tools can share the
-        key, so this only switches early; a real quota error still switches."""
-        q = self.settings.get_quota(name, model)
-        if not q or int(q.get("total") or 0) <= 0:
-            return None
-        exp = q.get("expiration")
-        if exp and date.today().isoformat() >= str(exp):
-            return "EXPIRED"
-        used = int(q.get("baseline_used") or 0) + self.usage.tokens_since(name, model, q.get("baseline_at"))
-        return "NEARLY_USED" if used >= self.QUOTA_NEARLY_USED * int(q["total"]) else None
-
-    def _allocation_end(self, name: str, model: str) -> Optional[float]:
-        """Local midnight that starts the expiration date of a one-time allocation."""
-        q = self.settings.get_quota(name, model) or {}
-        if q.get("window") != QUOTA_WINDOW_ALLOCATION or not q.get("expiration"):
-            return None
-        try:
-            return datetime.strptime(str(q["expiration"]), "%Y-%m-%d").timestamp()
-        except ValueError:
-            return None
 
     def route_forced(self, name: str) -> bool:
         return name in self._forced
@@ -752,11 +725,7 @@ class ModelRouter:
                     and n != "mock"  # a development answer is never the route itself
                     and not self.route_disabled(n)
                     and self.provider_eligible(n, privacy_requirement=privacy_requirement)
-                    and any(
-                        self.health.cooling(n, m) is None
-                        and (len(models_of(n)) < 2 or self.quota_state(n, m) is None)
-                        for m in models_of(n)
-                    )
+                    and any(self.health.cooling(n, m) is None for m in models_of(n))
                 ),
                 chain[0],
             )
@@ -871,29 +840,6 @@ class ModelRouter:
                     if not allow_fallback:
                         return finish(last, ok=False)
                     switch(name, model_name, nxt, code)
-                    continue
-
-                # MODEL-CHAIN-001 §5: a model near the end of its SAI_TRACKED
-                # baseline, or past its date, is skipped while the chain has
-                # another model. A provider without a chain keeps calling it.
-                qstate = self.quota_state(name, model_name) if len(models) > 1 else None
-                if qstate is not None:
-                    code = ProviderErrorCode.QUOTA_EXHAUSTED.value
-                    attempts.append({**hop, "outcome": "SKIPPED_QUOTA", "error_code": code, "quota_state": qstate})
-                    if root is None:
-                        root = attempts[-1]
-                    if config_failure is None:
-                        config_failure = (name, code)
-                    last = ModelResponse(
-                        text="",
-                        provider=name,
-                        model=model_name,
-                        status="error",
-                        error=f"{name}:{model_name} SAI_TRACKED quota {qstate}",
-                        error_code=code,
-                        metadata={"quota_state": qstate},
-                    )
-                    switch(name, model_name, nxt, f"QUOTA_{qstate}")
                     continue
 
                 if name not in attempted:
@@ -1040,9 +986,6 @@ class ModelRouter:
             message=result.error,
             latency_ms=result.latency_ms,
             retry_after_s=meta.get("retry_after_s"),
-            until=self._allocation_end(name, model_name)
-            if result.error_code == ProviderErrorCode.QUOTA_EXHAUSTED.value
-            else None,
         )
 
     def check_route(self, name: str, model: Optional[str] = None) -> dict[str, Any]:

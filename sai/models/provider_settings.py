@@ -8,9 +8,6 @@ Precedence, highest first, and shown in the UI as `model_source`:
   settings (this file)  >  environment ({NAME}_MODEL)  >  config/models.yaml
 Settings win so that what the page shows is what runs. An environment value
 the page is overriding is shown beside it, not hidden.
-
-RUNTIME-SETTINGS-002.4: optional per-(provider, model) SAI_TRACKED quota
-baselines live under `quotas` in the same file — never credentials.
 """
 
 from __future__ import annotations
@@ -27,7 +24,6 @@ from typing import Any, Optional
 from sai.vocabulary import DEFAULT_WORKSPACE_ID
 
 MODEL_ID = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._:/@-]{0,127}$")
-DATE_ID = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 
 
 def default_path() -> Path:
@@ -39,9 +35,6 @@ def default_path() -> Path:
 def _now_iso() -> str:
     return datetime.now(timezone.utc).isoformat(timespec="seconds")
 
-
-# MODEL-CHAIN-001: a one-time free allocation (not a monthly window).
-QUOTA_WINDOW_ALLOCATION = "allocation"
 
 # MODEL-CHAIN-SETTINGS-001: the Owner's provider order; bump when the shape changes.
 CHAIN_VERSION = 1
@@ -209,62 +202,3 @@ class ProviderSettingsStore:
         elif isinstance(book.get(workspace_id), dict) and not book[workspace_id].get("revoked_at"):
             book[workspace_id] = {**book[workspace_id], "revoked_at": _now_iso()}
         self._persist()
-
-    def get_quota(self, provider: str, model: str) -> Optional[dict[str, Any]]:
-        quotas = (self._data.get(provider) or {}).get("quotas") or {}
-        raw = quotas.get(model)
-        return dict(raw) if isinstance(raw, dict) else None
-
-    def update_quota(
-        self,
-        provider: str,
-        model: str,
-        *,
-        total: int,
-        baseline_used: int,
-        label: str = "免費額度",
-        expiration: Optional[str] = None,
-        window: Optional[str] = None,
-        clear: bool = False,
-    ) -> Optional[dict[str, Any]]:
-        """Set or clear SAI_TRACKED quota for one (provider, model). No secrets.
-
-        MODEL-CHAIN-001: `total` is the budget in tokens and `expiration` the
-        date it ends. `window="allocation"` marks a one-time free allocation
-        (not monthly): when it runs out, the route waits until `expiration`."""
-        if not MODEL_ID.match(model):
-            raise ValueError("invalid model id")
-        entry = self._data.setdefault(provider, {})
-        quotas: dict[str, Any] = dict(entry.get("quotas") or {})
-        if clear:
-            quotas.pop(model, None)
-            if quotas:
-                entry["quotas"] = quotas
-            else:
-                entry.pop("quotas", None)
-            self._persist()
-            return None
-        total_i = int(total)
-        baseline_i = int(baseline_used)
-        if total_i <= 0:
-            raise ValueError("quota total must be > 0")
-        if baseline_i < 0:
-            raise ValueError("baseline_used must be >= 0")
-        exp = (expiration or "").strip() or None
-        if exp is not None and not DATE_ID.match(exp):
-            raise ValueError("expiration must be YYYY-MM-DD")
-        if window not in (None, "", QUOTA_WINDOW_ALLOCATION):
-            raise ValueError(f"window must be {QUOTA_WINDOW_ALLOCATION!r}")
-        record = {
-            "source": "SAI_TRACKED",
-            "label": (label or "免費額度").strip()[:64] or "免費額度",
-            "total": total_i,
-            "baseline_used": baseline_i,
-            "baseline_at": _now_iso(),
-            "expiration": exp,
-            **({"window": QUOTA_WINDOW_ALLOCATION} if window else {}),
-        }
-        quotas[model] = record
-        entry["quotas"] = quotas
-        self._persist()
-        return dict(record)

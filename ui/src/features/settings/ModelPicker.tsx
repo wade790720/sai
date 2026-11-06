@@ -12,7 +12,7 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useClickOutside, usePopStyle } from '../../components/Listbox'
-import type { RouteState, TrackedUsage } from '../../lib/runtimeApi'
+import type { RouteState } from '../../lib/runtimeApi'
 import { humanStatus, statusTone } from './statusLanguage'
 import { useSettingsCopy } from './settingsCopy'
 import './model-picker.css'
@@ -28,23 +28,18 @@ const GROUPS: { tone: Tone[]; title: string }[] = [
   { tone: ['warn', 'bad'], title: '無法使用' },
 ]
 
-/** One row's status, from observed route health, tracked quota and the live list. */
+/** One row's status, from observed route health and the live list. */
 export function describeModel(
   id: string,
   routes: RouteState[],
-  tracked: Record<string, TrackedUsage> | undefined,
   retired: boolean,
 ): PickerModel {
   if (retired) return { id, tone: 'bad', label: '已不提供' }
-  const t = tracked?.[id]
-  if (t?.exhausted) return { id, tone: 'warn', label: '追蹤額度已用完' }
   const route = routes.find((r) => r.model === id)
   if (!route || route.health === 'UNKNOWN') return { id, tone: 'muted', label: '尚未檢查' }
   const tone = statusTone(route.health, route)
-  const notes: string[] = []
-  if (tone === 'ok' && route.last_latency_ms) notes.push(`${Math.round(route.last_latency_ms)} ms`)
-  if (t) notes.push(`剩 ${Math.round(t.percent_remaining)}%`)
-  return { id, tone: tone === 'muted' ? 'warn' : tone, label: humanStatus(route.health, route), note: notes.join(' · ') || undefined }
+  const note = tone === 'ok' && route.last_latency_ms ? `${Math.round(route.last_latency_ms)} ms` : undefined
+  return { id, tone: tone === 'muted' ? 'warn' : tone, label: humanStatus(route.health, route), note }
 }
 
 export function ModelPicker({
@@ -186,7 +181,7 @@ export function ModelPicker({
                     >
                       <span className={`sai-picker__dot is-${m.tone}`} aria-hidden />
                       <span className="sai-picker__id">{m.name ? copy(m.name) : m.id}</span>
-                      {m.note && <span className="sai-picker__note">{m.note?.replace(/剩 (\d+)%/, (_, n) => `${n}% ${copy('剩餘')}`)}</span>}
+                      {m.note && <span className="sai-picker__note">{m.note}</span>}
                       <span className={`sai-picker__tag is-${m.tone}`}>{copy(m.label)}</span>
                     </div>
                   )

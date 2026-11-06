@@ -3,14 +3,10 @@
 What Sai itself saw in inference responses — request counts and the token
 figures each provider returned. It is NOT the provider account's total: other
 apps share the key, and nothing here knows the account's allocation. The UI
-labels it "Sai observed" for that reason, and never turns it into a percentage
-unless the user configured a SAI_TRACKED quota (RUNTIME-SETTINGS-002.4).
+labels it "Sai observed" for that reason, and never turns it into a percentage.
 
-Token formula for SAI_TRACKED consumption (RUNTIME-SETTINGS-002.4.1):
-  prefer provider total_tokens when present and trustworthy
-  else input_tokens + output_tokens
-Never add cached_tokens again — for OpenAI-compatible / Qwen, cached is a
-subset of prompt/input. cached_tokens stays on the row for diagnostics only.
+For OpenAI-compatible / Qwen, cached_tokens is a subset of prompt/input, so a
+total is never input + output + cached. The row keeps it for diagnostics only.
 """
 
 from __future__ import annotations
@@ -63,56 +59,6 @@ def normalize_total_tokens(usage: Optional[dict[str, Any]]) -> Optional[int]:
     return _as_nonneg_int(u.get("total_tokens"))
 
 
-def row_consumption(row: dict[str, Any]) -> int:
-    """Tokens Sai counts toward a SAI_TRACKED quota for one observed row.
-
-    Prefer stored total_tokens; otherwise input + output. Never + cached_tokens.
-    """
-    total = _as_nonneg_int(row.get("total_tokens"))
-    if total is not None:
-        return total
-    return int(row.get("input_tokens") or 0) + int(row.get("output_tokens") or 0)
-
-
-def estimate_sai_tracked(
-    *,
-    total: int,
-    baseline_used: int,
-    observed_since_baseline: int,
-    label: str = "免費額度",
-    baseline_at: Optional[str] = None,
-    expiration: Optional[str] = None,
-) -> dict[str, Any]:
-    """Estimate remaining from user baseline + Sai observations after baseline_at.
-
-    estimated_used = baseline_used + observed_since_baseline
-    Observations at/before baseline_at must already be reflected in baseline_used
-    (recalibration sets baseline_at=now so prior rows are not counted again).
-    """
-    total_i = max(0, int(total))
-    baseline_i = max(0, int(baseline_used))
-    since_i = max(0, int(observed_since_baseline))
-    estimated_used = baseline_i + since_i
-    remaining = total_i - estimated_used
-    if total_i <= 0:
-        pct = 0.0
-    else:
-        pct = max(0.0, min(100.0, (remaining / total_i) * 100.0))
-    return {
-        "source": "SAI_TRACKED",
-        "label": label or "免費額度",
-        "total": total_i,
-        "baseline_used": baseline_i,
-        "baseline_at": baseline_at,
-        "expiration": expiration,
-        "observed_since_baseline": since_i,
-        "estimated_used": estimated_used,
-        "estimated_remaining": remaining,
-        "percent_remaining": round(pct, 1),
-        "exhausted": remaining <= 0,
-    }
-
-
 class UsageLedger:
     """Append-only. `path=None` keeps it in memory."""
 
@@ -148,22 +94,6 @@ class UsageLedger:
                 append_jsonl_line(self.path, json.dumps(row))
             except OSError:
                 pass  # accounting must never fail an answer
-
-    def tokens_since(self, provider: str, model: str, since: Optional[str]) -> int:
-        """Sum consumption for (provider, model) with at >= since (ISO compare).
-
-        Rows strictly before baseline_at are excluded so recalibration does not
-        double-count tokens already folded into baseline_used.
-        """
-        total = 0
-        for r in self._rows:
-            if r.get("provider") != provider or r.get("model") != model:
-                continue
-            at = str(r.get("at") or "")
-            if since and at < since:
-                continue
-            total += row_consumption(r)
-        return total
 
     def summary(self) -> list[dict[str, Any]]:
         by: dict[tuple[str, str], dict[str, Any]] = {}
