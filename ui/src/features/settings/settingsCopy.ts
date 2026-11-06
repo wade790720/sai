@@ -161,7 +161,17 @@ const EN: Record<string, string> = {
   "限速": "rate limit",
   "額度用完": "quota used up",
   "這次檢查用了": "this check used",
-  "個 token": "tokens"
+  "個 token": "tokens",
+  "已用 ChatGPT 登入": "Signed in with ChatGPT",
+  "尚未登入": "Not signed in",
+  "Codex 用 API 金鑰登入，Sai 不會使用。請改用 ChatGPT 登入。": "Codex is signed in with an API key. Sai does not use it. Sign in with ChatGPT instead.",
+  "找不到 Codex。請先安裝 Codex 桌面版或 CLI。": "Codex not found. Install the Codex desktop app or CLI first.",
+  "無法確認登入狀態": "Can't check the sign-in state",
+  "請在瀏覽器完成 ChatGPT 登入…": "Finish the ChatGPT sign-in in your browser…",
+  "登入": "Sign in",
+  "登出": "Sign out",
+  "用你的 ChatGPT 方案額度，不按量計費。只限本機個人使用。": "Uses your ChatGPT plan allowance, not pay-per-use. Local personal use only.",
+  "由 .env.local 的 SAI_CODEX_SUBSCRIPTION 控制": "Set by SAI_CODEX_SUBSCRIPTION in .env.local"
 }
 
 export function useSettingsCopy() {

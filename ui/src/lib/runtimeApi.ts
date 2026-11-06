@@ -908,9 +908,16 @@ export type ChainModel = {
 export type ProviderCard = {
   id: string
   label: string
-  kind: 'cloud' | 'local'
+  kind: 'cloud' | 'local' | 'subscription'
   configured: boolean
   enabled: boolean
+  /** Env var that fixes the switch on or off; Settings cannot change it. */
+  enabled_forced_by?: string | null
+  /** Sign-in state of a subscription provider; null for key providers. */
+  login?: {
+    state: 'SIGNED_IN' | 'SIGNED_OUT' | 'NOT_CHATGPT' | 'NOT_FOUND' | 'CHECK_FAILED'
+    in_progress: boolean
+  } | null
   credential: { env: string; hint: string | null; docs_url: string; key_count?: number; note?: string } | null
   model: string
   model_source: 'settings' | 'environment' | 'config'
@@ -1047,6 +1054,14 @@ export async function runtimeProviderCheck(
     method: 'POST',
     body: JSON.stringify(model ? { model } : {}),
   })
+}
+
+export async function runtimeProviderLogin(id: string): Promise<ControlCenter & { login: string }> {
+  return fetchJson(`/v1/providers/${encodeURIComponent(id)}/login`, { method: 'POST', body: '{}' })
+}
+
+export async function runtimeProviderLogout(id: string): Promise<ControlCenter> {
+  return fetchJson(`/v1/providers/${encodeURIComponent(id)}/logout`, { method: 'POST', body: '{}' })
 }
 
 /** Save allowlisted keys to local `.env.local` via Sai runtime. Never store in browser. */
