@@ -702,6 +702,7 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
     _BODY_REQUIRED = frozenset(
         {"/v1/chat", "/chat", "/v1/knowledge/import", "/knowledge/import", "/v1/context", "/context",
          "/v1/providers/keys", "/providers/keys", "/v1/settings/read-now", "/v1/settings/reflex", "/v1/research/cancel",
+         "/v1/providers/chain",
          "/v1/settings/research-search", "/v1/highlights", "/v1/highlights/suggest", "/v1/sources/read",
          "/v1/capture/pair/complete", "/v1/capture/highlight", "/v1/capture/transcript",
          "/v1/skills", "/v1/skills/import", "/v1/skills/draft"}
@@ -2385,6 +2386,17 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
                 return
             core.read_now.model_transcript = youtube_transcript_setting(core.router.settings)[0]
             self._json(200, _read_now_view(core))
+            return
+
+        if path == "/v1/providers/chain":
+            # MODEL-CHAIN-SETTINGS-001: the Owner's provider order and who may be fallback.
+            router = core.router
+            try:
+                router.settings.update_chain(order=data.get("order"), fallback=data.get("fallback") or {})
+            except ValueError as exc:
+                self._json(400, {"ok": False, "error": str(exc)})
+                return
+            self._json(200, {"ok": True, **scrub_secrets(control_view(router))})
             return
 
         if path.startswith("/v1/providers/") and path.rsplit("/", 1)[-1] in ("settings", "check", "login", "logout"):

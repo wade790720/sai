@@ -909,6 +909,10 @@ export type ProviderCard = {
   id: string
   label: string
   kind: 'cloud' | 'local' | 'subscription'
+  /** How the provider bills; shown in the chain list. */
+  billing?: 'subscription' | 'free' | 'paid' | 'local'
+  /** false: used only when it leads the chain, never fallen back to. */
+  fallback?: boolean
   configured: boolean
   enabled: boolean
   /** Env var that fixes the switch on or off; Settings cannot change it. */
@@ -1009,6 +1013,14 @@ export async function runtimeProviders(): Promise<ControlCenter> {
  *  change is tested right away with the smallest real request, unless
  *  `check: false` (Home): then it is only saved and the route is UNVERIFIED
  *  until a real turn answers on it. */
+/** The Owner's provider order and who may be fallback (MODEL-CHAIN-SETTINGS-001). */
+export async function runtimeProviderChain(chain: {
+  order: string[]
+  fallback: Record<string, boolean>
+}): Promise<ControlCenter> {
+  return fetchJson('/v1/providers/chain', { method: 'POST', body: JSON.stringify(chain) })
+}
+
 export async function runtimeProviderSettings(
   id: string,
   change: {

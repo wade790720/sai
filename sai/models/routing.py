@@ -271,6 +271,21 @@ class ModelRouter:
         stored = self.settings.get(name).get("enabled")
         return (name in self._default_off) if stored is None else stored is False
 
+    def _owner_sorted(self, names: list[str]) -> list[str]:
+        """The Owner's order from Settings. Providers it does not name keep their
+        built-in order after the named ones; no saved order changes nothing."""
+        rank = {n: i for i, n in enumerate(self.settings.get_chain()["order"])}
+        return sorted(names, key=lambda n: rank.get(n, len(rank)))  # stable sort
+
+    def fallback_allowed(self, name: str) -> bool:
+        return self.settings.get_chain()["fallback"].get(name, True)
+
+    def _drop_no_fallback(self, names: list[str]) -> list[str]:
+        """A provider the Owner did not allow as fallback is used only when it
+        leads: the first provider that is switched on."""
+        lead = next((n for n in names if n != "mock" and not self.route_disabled(n)), None)
+        return [n for n in names if n == lead or self.fallback_allowed(n)]
+
     def _init_providers(self) -> None:
         providers_cfg = self.config.get("providers", {})
 
@@ -573,8 +588,11 @@ class ModelRouter:
         ):
             if name not in chain and name in self.providers:
                 chain.append(name)
+        # Built-in default: the subscription leads when on. An order the Owner
+        # saved in Settings replaces it (and everything else) on the next line.
         if "codex_subscription" in self.providers and not self.route_disabled("codex_subscription"):
             chain = ["codex_subscription"] + [n for n in chain if n != "codex_subscription"]
+        chain = self._owner_sorted(chain)
         if provider and provider in self.providers:
             # Explicit preference first, then remaining fallbacks
             rest = [n for n in chain if n != provider]
@@ -596,7 +614,8 @@ class ModelRouter:
         allow = self.privacy_allowed(privacy_requirement)
         if allow is not None:
             chain = [name for name in chain if name in allow]
-        return chain
+        # After the privacy filter, so local_only still leads with the local model.
+        return self._drop_no_fallback(chain)
 
     def eligible_providers(
         self, *, task_type: str = "default", capability: Optional[str] = None,
@@ -1117,7 +1136,7 @@ class ModelRouter:
 
         # The declared order only: no availability probe — disclosing where
         # text WOULD go must not itself reach out to any provider.
-        for name in CAPABILITY_ROUTES[Capability.GENERAL.value]:
+        for name in self._drop_no_fallback(self._owner_sorted(CAPABILITY_ROUTES[Capability.GENERAL.value])):
             p = self.providers.get(name)
             if name == "mock" or p is None:
                 continue
@@ -1228,6 +1247,7 @@ class ModelRouter:
             )
         else:
             order = CAPABILITY_ROUTES[Capability.GENERAL.value]
+        order = self._drop_no_fallback(self._owner_sorted(list(order)))
 
         def make_entry(name: str, models: list[Any], found: list[Any], avail: list[Any]) -> dict[str, Any]:
             p = self.providers[name]

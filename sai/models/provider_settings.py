@@ -43,6 +43,10 @@ def _now_iso() -> str:
 # MODEL-CHAIN-001: a one-time free allocation (not a monthly window).
 QUOTA_WINDOW_ALLOCATION = "allocation"
 
+# MODEL-CHAIN-SETTINGS-001: the Owner's provider order; bump when the shape changes.
+CHAIN_VERSION = 1
+PROVIDER_ID = re.compile(r"^[a-z][a-z0-9_]{0,63}$")
+
 # ADR-073 / ADR-074: each Reflex switch is off unless the person turns it on.
 REFLEX_SWITCHES = ("jev_shadow", "jev_domain_shadow", "domain_names")
 
@@ -65,6 +69,8 @@ class ProviderSettingsStore:
         self._research_search: dict[str, Any] = {}
         # ADR-073: Reflex shadow switch (off unless set; the key stays in the environment).
         self._reflex: dict[str, Any] = {}
+        # {version, order, fallback}; empty = no Owner order, the built-in one applies.
+        self._chain: dict[str, Any] = {}
         if path is not None and path.is_file():
             try:
                 raw = json.loads(path.read_text(encoding="utf-8"))
@@ -72,6 +78,7 @@ class ProviderSettingsStore:
                 self._read_now = dict(raw.get("read_now") or {})
                 self._research_search = dict(raw.get("research_search") or {})
                 self._reflex = dict(raw.get("reflex") or {})
+                self._chain = dict(raw.get("chain") or {})
                 self.file_workspace_id = str(raw.get("workspace_id") or DEFAULT_WORKSPACE_ID)
                 # RUNTIME-SETTINGS-GROQ-001: "llama4" became "groq". Only the
                 # on/off choice carries over — its model was the retired one.
@@ -96,6 +103,8 @@ class ProviderSettingsStore:
                 body["research_search"] = self._research_search
             if self._reflex:
                 body["reflex"] = self._reflex
+            if self._chain:
+                body["chain"] = self._chain
             text = json.dumps(body, indent=2)
             fd, tmp = tempfile.mkstemp(dir=self.path.parent, prefix=self.path.name + ".", suffix=".tmp")
             try:
@@ -124,6 +133,25 @@ class ProviderSettingsStore:
             entry["enabled"] = bool(enabled)
         self._persist()
         return dict(entry)
+
+    def get_chain(self) -> dict[str, Any]:
+        """{"order": [...], "fallback": {name: bool}}; both empty when never set."""
+        order = [str(n) for n in (self._chain.get("order") or []) if isinstance(n, str)]
+        fallback = {str(k): v for k, v in (self._chain.get("fallback") or {}).items() if isinstance(v, bool)}
+        return {"order": order, "fallback": fallback}
+
+    def update_chain(self, *, order: Any, fallback: Any) -> dict[str, Any]:
+        if not isinstance(order, list) or not all(isinstance(n, str) and PROVIDER_ID.match(n) for n in order):
+            raise ValueError("order must be a list of provider ids")
+        if len(set(order)) != len(order):
+            raise ValueError("order repeats a provider")
+        if not isinstance(fallback, dict) or not all(
+            isinstance(k, str) and PROVIDER_ID.match(k) and isinstance(v, bool) for k, v in fallback.items()
+        ):
+            raise ValueError("fallback must map provider ids to true or false")
+        self._chain = {"version": CHAIN_VERSION, "order": list(order), "fallback": dict(fallback)}
+        self._persist()
+        return self.get_chain()
 
     def get_read_now(self) -> dict[str, Any]:
         return dict(self._read_now)
