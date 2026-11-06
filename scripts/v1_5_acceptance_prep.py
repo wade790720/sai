@@ -20,6 +20,7 @@ from __future__ import annotations
 import argparse
 import json
 import shutil
+import subprocess
 import sys
 import tempfile
 import time
@@ -320,8 +321,36 @@ def measure_citations(rt: Runtime, bench: Optional[Bench]) -> list[dict[str, Any
             "tokens": tokens, "cost_usd": cost(tokens),
             "provider": r.get("provider") or md.get("provider"),
             "model": r.get("model") or md.get("model"),
+            "retrieval": (resp.get("run_summary") or {}).get("retrieval"),
         })
     return rows
+
+
+def citations_only(rt: Runtime, corpus: dict[str, Any], questions: list[dict[str, Any]], *, hybrid: bool,
+                   out: Path, meta: dict[str, Any]) -> int:
+    """Criterion 4 alone. The corpus is imported and activated without a growth grant, so
+    activation grows nothing and costs nothing; then Qwen answers the three questions."""
+    bench = Bench(rt, corpus, questions, ["qwen"], log=log)
+    bench._growth_grant = lambda folder: {"id": None, "provider": None, "chain": None}  # no grant: no growth
+    for name in ("import", "activate"):
+        bench.stage(name, getattr(bench, f"do_{name}"))
+        if bench.stages[name]["error"]:
+            raise SystemExit(f"{name}: {bench.stages[name]['error']}")
+    index = None
+    if hybrid:
+        index = bench.stage("index", bench.do_index)
+        if bench.stages["index"]["error"]:  # never report a "hybrid" run that is lexical
+            raise SystemExit(f"index: {bench.stages['index']['error']}")
+    rows = measure_citations(rt, bench)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(json.dumps({**meta, "hybrid": index, "citations": rows}, ensure_ascii=False, indent=2, default=str),
+                   encoding="utf-8")
+    for r in rows:
+        titles = [str(c.get("title") or "")[:24] for c in r["citations"]]
+        log(f"{r['id']} {r['text']} | {r['model']} | {(r.get('retrieval') or {}).get('mode')} | "
+            f"{len(r['citations'])} citations {titles} | gold hits {r['gold_hits']}")
+    log(f"evidence → {out}")
+    return 0
 
 
 def seed_root(scratch: Path, data_src: Path) -> None:
@@ -491,11 +520,22 @@ def main(argv: Optional[list[str]] = None) -> int:
                         help="reuse an existing scratch that already has the corpus")
     parser.add_argument("--scratch", default="", help="reuse this scratch root (implies keep)")
     parser.add_argument("--docs", type=int, default=0, help="limit corpus docs (0=all 100); for a dry slice")
+    parser.add_argument("--citations-only", action="store_true",
+                        help="criterion 4 alone: import the corpus with no model, then ask the three citation questions")
+    parser.add_argument("--no-owner-data", action="store_true",
+                        help="with --citations-only: start from an empty library (the corpus only)")
+    parser.add_argument("--hybrid", action="store_true",
+                        help="with --citations-only: grant retrieval and build the index first; it sends every "
+                             "library passage to the retrieval provider, so use it with the Owner's data only when "
+                             "the Owner said so")
+    parser.add_argument("--out", default="", help="with --citations-only: the JSON file to write")
     args = parser.parse_args(argv)
 
     data_src = Path(args.data_src) if args.data_src else Path(r"C:\Users\Wade_TPE\Documents\Sai\data")
     if not data_src.is_dir():
         raise SystemExit(f"data source missing: {data_src}")
+    if (args.no_owner_data or args.hybrid or args.out) and not args.citations_only:
+        parser.error("--no-owner-data, --hybrid and --out need --citations-only")
 
     day = date.today().isoformat()
     evidence_dir = EVIDENCE / f"v1-5-acceptance-prep-{day}"
@@ -507,7 +547,8 @@ def main(argv: Optional[list[str]] = None) -> int:
     else:
         scratch = Path(tempfile.mkdtemp(prefix="v15-accept-prep-"))
         keep = args.keep
-        seed_root(scratch, data_src)
+        if not args.no_owner_data:
+            seed_root(scratch, data_src)
 
     log_path = evidence_dir / "runtime.log"
     t0 = time.perf_counter()
@@ -532,6 +573,13 @@ def main(argv: Optional[list[str]] = None) -> int:
         questions = yaml.safe_load((FIXTURES / "questions.yaml").read_text(encoding="utf-8"))["questions"]
         if args.docs:
             corpus = {**corpus, "docs": corpus["docs"][: args.docs]}
+        if args.citations_only:
+            name = f"citations-{'hybrid' if args.hybrid else 'lexical'}-{'corpus' if args.no_owner_data else 'owner'}-{day}.json"
+            commit = subprocess.run(["git", "rev-parse", "--short", "HEAD"], cwd=ROOT, capture_output=True,
+                                    text=True).stdout.strip()
+            return citations_only(rt, corpus, questions, hybrid=args.hybrid,
+                                  out=Path(args.out) if args.out else evidence_dir / name,
+                                  meta={"date": day, "commit": commit, "owner_data": not args.no_owner_data})
 
         bench = Bench(rt, corpus, questions, ["qwen"], log=log)
         if not args.skip_import:

@@ -173,11 +173,10 @@ def test_a_real_turn_uses_only_relevant_workspace_sources(tmp_path: Path) -> Non
     core = SaiCore(prefer_mock=True, development_mode=True, knowledge=store, growth_enabled=False)
     noisy = core.handle(SaiRequest(input="can you help me change my password"))
     assert noisy.run.knowledge_used == [] and noisy.run.citation_catalog == []
-    # RUNTIME-ANSWER-THEN-RELATE-001: 'I' makes it PERSONAL, so Knowledge reaches the answer.
     turn = core.handle(SaiRequest(input="How do I run rolling updates in Kubernetes?"))
     assert [r["source_id"] for r in turn.run.knowledge_used] == ["source.k8s"]
     assert [e["cite_id"] for e in turn.run.citation_catalog] == ["S1"]
     world = core.handle(SaiRequest(input="How do rolling updates work in Kubernetes?"))
     assert [r["source_id"] for r in world.run.knowledge_used] == ["source.k8s"]
     assert [e["cite_id"] for e in world.run.citation_catalog] == ["S1"]
-    assert world.metadata["relate"]["question_type"] == "WORLD" and world.metadata["relate"]["k"] == 1
+    assert world.metadata["relate"]["k"] == 1

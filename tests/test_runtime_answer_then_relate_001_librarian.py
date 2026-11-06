@@ -17,7 +17,6 @@ from sai.models.routing import ModelRouter
 from sai.models.schema import ModelRequest, ModelResponse
 from sai.runtime import librarian
 from sai.runtime.core import SaiCore
-from sai.runtime.question_type import PERSONAL, WORLD
 from sai.runtime.schema import SaiRequest
 from tests.test_living_004r1 import SOURCES, WS, build_workspace
 
@@ -64,13 +63,13 @@ def make_core(tmp_path: Path, fake: LibrarianFake, sources=SOURCES, **kw) -> Sai
                    knowledge=store, workspace_id=WS, **kw)
 
 
-def test_c5_personal_turn_runs_the_librarian_and_drops_unknown_ids(tmp_path: Path) -> None:
+def test_c5_a_turn_runs_the_librarian_and_drops_unknown_ids(tmp_path: Path) -> None:
     fake = LibrarianFake({"related": [{"id": "S1", "why": "同一份指南", "supports": "Kubernetes rolls pods"},
                                       {"id": "S7", "why": "made up", "supports": ""}], "none": False})
     core = make_core(tmp_path, fake)
     resp = core.handle(SaiRequest(input="how do I scale Kubernetes"))
     rel = resp.metadata["relate"]
-    assert rel["question_type"] == PERSONAL and rel["ran"] and rel["k"] == 1
+    assert rel["ran"] and rel["k"] == 1
     assert rel["related_ids"] == ["S1"] and rel["dropped"] == 1 and rel["none"] is False
     assert rel["related"][0]["title"] == "Kubernetes Operations Guide" and rel["related"][0]["why"] == "同一份指南"
     # the Librarian saw the question, the answer's start and the catalogue only
@@ -80,9 +79,15 @@ def test_c5_personal_turn_runs_the_librarian_and_drops_unknown_ids(tmp_path: Pat
     # the top layer keeps its own [S#] citation, stored apart from the Librarian's
     assert [c["cite_id"] for c in resp.metadata["citations"]] == ["S1"]
     s = core.run_summary(resp.run_id)
-    assert s["question_type"] == PERSONAL
-    assert s["answer_then_relate"] == {"question_type": PERSONAL, "librarian_ran": True, "reason": None, "k": 1,
+    assert "question_type" not in s
+    assert s["answer_then_relate"] == {"librarian_ran": True, "reason": None, "k": 1,
                                        "related_ids": ["S1"], "dropped": 1}
+
+
+def test_a_question_that_does_not_say_i_runs_the_librarian_too(tmp_path: Path) -> None:
+    fake = LibrarianFake({"related": [{"id": "S1", "why": "同一份指南", "supports": ""}], "none": False})
+    rel = make_core(tmp_path, fake).handle(SaiRequest(input="Kubernetes rolling updates")).metadata["relate"]
+    assert rel["ran"] and rel["related_ids"] == ["S1"] and len(fake.librarian_calls) == 1
 
 
 def test_c5_invalid_json_is_none_and_not_retried(tmp_path: Path) -> None:
@@ -97,36 +102,6 @@ def test_c5_at_most_four_related() -> None:
     kept, dropped = librarian.parse(json.dumps({"related": [{"id": f"S{i}"} for i in range(1, 7)]}), ids)
     assert [k["id"] for k in kept] == ["S1", "S2", "S3", "S4"] and dropped == 2
     assert librarian.parse('{"related": "S1"}', ids) is None and librarian.parse("", ids) is None
-
-
-def test_c5_world_turn_without_a_strong_hit_makes_no_second_call(tmp_path: Path) -> None:
-    fake = LibrarianFake({"related": [{"id": "S1"}]}, answer="Readiness probes gate traffic.")
-    resp = make_core(tmp_path, fake).handle(SaiRequest(input="readiness"))  # relevant, not strong
-    rel = resp.metadata["relate"]
-    assert rel["question_type"] == WORLD and not rel["ran"] and rel["reason"] == "world_not_strong"
-    assert fake.librarian_calls == [] and resp.metadata["citations"] == []
-
-
-def test_c5_world_cited_answer_skips_the_second_layer(tmp_path: Path) -> None:
-    fake = LibrarianFake({"related": [{"id": "S1", "why": "w", "supports": "s"}], "none": False})
-    resp = make_core(tmp_path, fake).handle(SaiRequest(input="Kubernetes"))
-    rel = resp.metadata["relate"]
-    assert rel["question_type"] == WORLD and not rel["ran"] and rel["reason"] == "world_already_cited"
-    assert fake.librarian_calls == []
-    assert [c["cite_id"] for c in resp.metadata["citations"]] == ["S1"]
-    assert "Kubernetes Operations Guide" in fake.answer_calls[0].prompt
-
-
-def test_c5_world_turn_with_a_strong_hit_runs_the_librarian(tmp_path: Path) -> None:
-    fake = LibrarianFake(
-        {"related": [{"id": "S1", "why": "w", "supports": "s"}], "none": False},
-        answer="Kubernetes rolls pods one at a time. Readiness probes gate traffic.",
-    )
-    resp = make_core(tmp_path, fake).handle(SaiRequest(input="Kubernetes"))
-    rel = resp.metadata["relate"]
-    assert rel["question_type"] == WORLD and rel["ran"] and rel["related_ids"] == ["S1"]
-    assert resp.metadata["citations"] == []
-    assert "Kubernetes Operations Guide" in fake.answer_calls[0].prompt
 
 
 def test_c5_no_usable_model_skips(tmp_path: Path) -> None:
@@ -147,22 +122,7 @@ def test_c5_flag_off_has_no_relate_and_no_extra_call(tmp_path: Path) -> None:
     resp = core.handle(SaiRequest(input="how do I scale Kubernetes"))
     assert "relate" not in resp.metadata and fake.librarian_calls == []
     s = core.run_summary(resp.run_id)
-    assert s["question_type"] is None and s["answer_then_relate"] is None
-
-
-def test_c5_relate_is_kept_on_the_message_and_manual_relate_works(tmp_path: Path) -> None:
-    fake = LibrarianFake(
-        {"related": [{"id": "S1", "why": "w", "supports": "s"}], "none": False},
-        answer="Readiness probes gate traffic.",
-    )
-    core = make_core(tmp_path, fake)
-    resp, _thread = core.chat(SaiRequest(input="readiness"))
-    stored = [m for m in core.conversations.all_messages(WS) if m.run_id == resp.run_id][-1]
-    assert stored.metadata["relate"]["reason"] == "world_not_strong"
-    rel = core.relate_run(resp.run_id)
-    assert rel["manual"] and rel["question_type"] == WORLD and rel["related_ids"] == ["S1"]
-    with pytest.raises(PermissionError):
-        core.relate_run("run-that-does-not-exist")
+    assert s["answer_then_relate"] is None
 
 
 def test_c5_demo_provider_answers_the_librarian_with_scripted_json() -> None:
@@ -177,46 +137,9 @@ def test_c5_demo_provider_answers_the_librarian_with_scripted_json() -> None:
     assert [k["id"] for k in kept] == ["S1"] and dropped == 1
 
 
-def test_f3_manual_relate_is_kept_on_the_message_across_a_reload(tmp_path: Path) -> None:
-    """Architect decision 8: after a reload the block shows, not the button."""
-    from sai.runtime.conversation import ConversationStore
-
-    fake = LibrarianFake(
-        {"related": [{"id": "S1", "why": "w", "supports": "s"}], "none": False},
-        answer="Readiness probes gate traffic.",
-    )
-    store = ConversationStore(persist=True, persist_dir=tmp_path / "conv")
-    core = make_core(tmp_path, fake, conversations=store)
-    resp, thread = core.chat(SaiRequest(input="readiness"))
-    core.relate_run(resp.run_id)
-    reloaded = ConversationStore(persist=True, persist_dir=tmp_path / "conv")
-    answer = [m for m in reloaded.list_messages(thread["id"], workspace_id=WS) if m.run_id == resp.run_id][0]
-    rel = answer.metadata["relate"]
-    assert rel["manual"] and rel["related_ids"] == ["S1"] and rel["related"][0]["why"] == "w"
-    assert reloaded.stats()["skipped_lines"] == 0 and answer.content == resp.text  # transcript untouched
-    # the replayed turn carries it too
-    assert core.conversations.list_messages(thread["id"], workspace_id=WS)[-1].metadata["relate"]["manual"]
-    with pytest.raises(KeyError):
-        reloaded.annotate_message(answer.id, workspace_id="workspace.other", metadata={"relate": {}})
-
-
-def test_f3_personal_turn_with_an_empty_catalogue_skips_the_librarian(tmp_path: Path) -> None:
+def test_f3_a_turn_with_an_empty_catalogue_skips_the_librarian(tmp_path: Path) -> None:
     """Architect decision 1: the Librarian runs only when there is a catalogue."""
     fake = LibrarianFake({"related": [{"id": "S1"}]})
     rel = make_core(tmp_path, fake).handle(SaiRequest(input="what should I do about the weather")).metadata["relate"]
-    assert rel["question_type"] == PERSONAL and not rel["ran"] and rel["reason"] == "empty_catalogue"
+    assert not rel["ran"] and rel["reason"] == "empty_catalogue"
     assert rel["none"] and fake.librarian_calls == []
-
-
-def test_f1_world_turn_keeps_the_persons_skills(tmp_path: Path) -> None:
-    """Architect decision 5: skills tell Sai how to answer; they are not data."""
-    fake = LibrarianFake()
-    core = make_core(tmp_path, fake)
-    sk = core.skills.save(WS, {"SKILL.md": b"---\nname: weather-style\ndescription: Use for weather questions.\n---\n"
-                                          b"SKILL-BODY-MARKER\n"}, {"kind": "INSTALLED"})
-    core.skills.set_status(sk.id, WS, "ENABLED", install=True)
-    resp = core.handle(SaiRequest(input="/weather-style what is the weather"))
-    prompt = fake.answer_calls[-1].prompt
-    assert resp.metadata["relate"]["question_type"] == WORLD
-    assert "weather-style" in prompt and "SKILL-BODY-MARKER" in prompt
-    assert resp.metadata["skills_used"] == [{"skill_id": sk.id, "name": "weather-style"}]

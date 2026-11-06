@@ -1,6 +1,6 @@
 """TRIGGERED-DISCOVERY-001. At most two cross-domain hints.
 
-A PERSONAL question that lands clearly in one domain can point at another
+A question that lands clearly in one domain can point at another
 domain's source when they share a concept key or an alias. No model call and
 no write.
 """
@@ -13,16 +13,13 @@ from sai.cognition.candidates import CandidateKind
 from sai.cognition.universe import UniverseRef
 from sai.knowledge.concept_key import concept_key
 from sai.knowledge.independence import KeyResolver, source_independence_key
-from sai.runtime.question_type import PERSONAL, classify_question
 from sai.vocabulary import REJECTED_STATUS
 
 MAX_HINTS = 2
 
 
-def hints(question_type: str, hits: list[dict[str, Any]], catalog: list[dict[str, Any]]) -> list[dict[str, str]]:
+def hints(hits: list[dict[str, Any]], catalog: list[dict[str, Any]]) -> list[dict[str, str]]:
     """The top two sources outside the winning domain that share a concept key."""
-    if question_type != PERSONAL:
-        return []
     counts: dict[str, int] = {}
     for hit in hits:
         domain = str(hit.get("domain") or "")
@@ -141,9 +138,6 @@ def collect(core: Any, question: str, basis: list[dict[str, Any]]) -> list[dict[
     library = getattr(core, "library", None)
     if library is None:
         return []
-    question_type = classify_question(question or "")
-    if question_type != PERSONAL:
-        return []
     keys = _keys_by_source(core)
     shelves = {
         str(item.get("id") or ""): item
@@ -171,7 +165,7 @@ def collect(core: Any, question: str, basis: list[dict[str, Any]]) -> list[dict[
         }
         for sid, shelf in shelves.items()
     ]
-    return hints(question_type, hits, catalog)
+    return hints(hits, catalog)
 
 
 def safe_collect(core: Any, question: str, basis: list[dict[str, Any]]) -> list[dict[str, str]]:

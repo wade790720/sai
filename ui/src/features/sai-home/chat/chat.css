@@ -229,7 +229,6 @@
 .sn-chat-related-head { display: inline-flex; align-items: center; gap: 7px; min-height: 28px; margin: 0; font-size: var(--sai-fs-12); color: var(--sai-amber, var(--sai-sem-knowledge)); }
 .sn-chat-related-head i { width: 7px; height: 7px; border-radius: var(--sai-radius-2); background: currentColor; transform: rotate(45deg); }
 .sn-chat-related-list { border-left-color: rgb(var(--sai-amber-rgb) / 0.6); }
-.sn-chat-related-note { margin: 0; font-size: var(--sai-fs-12-5); color: var(--sai-muted); }
 .sn-chat-related-why { color: var(--sai-muted); }
 /* Useful / Not useful: quiet until chosen; the chosen one stays marked. */
 .sn-chat-fb { display: inline-flex; gap: var(--sai-space-2); }

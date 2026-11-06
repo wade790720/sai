@@ -57,18 +57,6 @@ PROVIDER_REST_SECONDS = 60
 log = logging.getLogger(__name__)
 
 
-def hybrid_retrieval_from_config() -> bool:
-    """Flag `runtime.hybrid_retrieval` in config/sai.yaml. Default OFF; an
-    unreadable config keeps the default."""
-    try:
-        from sai.paths import load_sai_config
-
-        section = (load_sai_config() or {}).get("runtime")
-    except Exception:  # noqa: BLE001 — an unreadable config never breaks a turn
-        return False
-    return isinstance(section, dict) and bool(section.get("hybrid_retrieval", False))
-
-
 class Retrieved(list):
     """The retrieved items, with how they were found: {mode, reason?, ...}."""
 
@@ -107,6 +95,7 @@ class HybridRetriever:
             if key not in self._indexes:
                 self._indexes[key] = VectorIndex(self.index_root / workspace_id, provider=e.name,
                                                  model=e.embedding_model, dim=e.dim)
+                self._indexes[key].drop_others()  # a changed model or dimension leaves no old folder
             return self._indexes[key]
 
     def _items(self, candidates: Any) -> list[IndexItem]:
@@ -230,5 +219,5 @@ class HybridRetriever:
         for i, score in self.embedder.rerank(question, passages).scores:
             found = lexical_by_key.get(pool[i])
             out.append(Ranked(candidates[pool[i]], score, alias_only=bool(found and found.alias_only),
-                              strong=bool(found and found.strong), semantic_only=found is None))
+                              semantic_only=found is None))
         return out, pending

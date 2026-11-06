@@ -3,7 +3,6 @@
 from sai.cognition.candidates import CandidateKind
 from sai.cognition.universe import UniverseRef
 from sai.runtime.discovery import _keys_by_source, collect, hints
-from sai.runtime.question_type import PERSONAL, WORLD
 from sai.vocabulary import REJECTED_STATUS
 
 
@@ -111,14 +110,13 @@ def test_no_shared_concept_yields_nothing():
     assert collect(core, "我的定價該怎麼看", [{"source_id": "source.price"}]) == []
 
 
-def test_a_world_question_yields_nothing_and_a_tie_is_not_strong():
+def test_a_tie_between_two_domains_yields_nothing():
     hits = [
         {"source_id": "a", "domain": "定價", "keys": {"定价"}},
         {"source_id": "b", "domain": "行銷", "keys": {"定价"}},
     ]
     catalog = [{"source_id": "c", "domain": "成本", "title": "成本", "keys": {"定价"}, "score": 1}]
-    assert hints(WORLD, hits, catalog) == []
-    assert hints(PERSONAL, hits, catalog) == []
+    assert hints(hits, catalog) == []
 
 
 SOURCES = [
@@ -168,4 +166,4 @@ def test_at_most_two_hints_and_the_higher_score_wins():
         {"source_id": "c", "domain": "成本", "title": "丙", "keys": {"定价"}, "score": 3},
         {"source_id": "d", "domain": "渠道", "title": "丁", "keys": {"定价"}, "score": 2},
     ]
-    assert [item["source_id"] for item in hints(PERSONAL, hits, catalog)] == ["c", "d"]
+    assert [item["source_id"] for item in hints(hits, catalog)] == ["c", "d"]

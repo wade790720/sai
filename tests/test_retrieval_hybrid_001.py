@@ -90,9 +90,9 @@ def test_a_word_match_that_the_reranker_calls_irrelevant_stays_out(tmp_path: Pat
     assert found == [] and found.trace == {"mode": "hybrid", "pool": 3, "kept": 0, "top_score": 0.05, "pending": 0}
 
 
-def test_a_lexical_hit_keeps_its_flags_and_is_not_semantic_only(tmp_path: Path) -> None:
+def test_a_lexical_hit_is_not_semantic_only(tmp_path: Path) -> None:
     found = _hybrid(tmp_path).retrieve(request_text="running shoes", workspace_id=WS)
-    assert _sources(found) == ["source.shoes"] and not found[0].semantic_only and found[0].strong
+    assert _sources(found) == ["source.shoes"] and not found[0].semantic_only
 
 
 @pytest.mark.parametrize("reason", ["no_grant", "provider_not_allowed", "token_budget", "engine_changed"])
@@ -179,7 +179,7 @@ def test_the_index_is_built_once_and_follows_the_library(tmp_path: Path) -> None
 def _core(tmp_path: Path, embedder: MockEmbedding) -> SaiCore:
     store = WorkspaceKnowledgeStore(persist_dir=build_workspace(tmp_path / "ws", concepts=[], sources=SOURCES))
     core = SaiCore(prefer_mock=True, development_mode=True, growth_enabled=False, knowledge=store,
-                   workspace_id=WS, hybrid_retrieval=True)
+                   workspace_id=WS)
     core.assembler.hybrid_retriever.embedder = embedder
     core.assembler.hybrid_retriever.index_root = tmp_path / "vector_index"
     return core
@@ -198,13 +198,14 @@ def _retrieval_of(core: SaiCore, question: str) -> tuple[dict, list[str]]:
     return summary["retrieval"], summary["knowledge_sources_used"]
 
 
-def test_with_the_flag_off_a_turn_has_no_retrieval_trace_and_no_index(tmp_path: Path) -> None:
+def test_with_no_embedding_provider_a_turn_is_lexical_and_makes_no_index(tmp_path: Path) -> None:
+    # The sandbox has no key, so SaiCore finds no embedding provider.
     store = WorkspaceKnowledgeStore(persist_dir=build_workspace(tmp_path / "ws", concepts=[], sources=SOURCES))
     core = SaiCore(prefer_mock=True, development_mode=True, growth_enabled=False, knowledge=store, workspace_id=WS)
-    assert core.assembler.hybrid_retriever is None
-    response = core.handle(SaiRequest(input="我的資料裡，running shoes 多久要換？"))
+    response = core.handle(SaiRequest(input="How often to replace running shoes?"))
     summary = core.run_summary(response.run_id)
-    assert summary["knowledge_sources_used"] == ["source.shoes"] and "retrieval" not in summary
+    assert summary["knowledge_sources_used"] == ["source.shoes"]
+    assert summary["retrieval"] == {"mode": "lexical", "reason": "no_embedding_provider"}
     assert not list(tmp_path.rglob("vector_index"))
     with pytest.raises(ReorgError):
         core.library_jobs.retrieval_preview()
@@ -231,7 +232,7 @@ def test_a_turn_under_a_grant_uses_hybrid_retrieval(tmp_path: Path) -> None:
     embedder = MockEmbedding()
     core = _core(tmp_path, embedder)
     grant = _grant(core)
-    assert grant["purpose"] == "library_retrieval" and grant["egress_host"] == "local" and grant["v"] == 1
+    assert grant["purpose"] == "library_retrieval" and grant["egress_host"] == "local" and grant["v"] == 2
     trace, sources = _retrieval_of(core, f"我的資料裡，{ZH_COMPOST}")
     assert trace["mode"] == "hybrid" and sources == ["source.compost"]
     used = core.library_jobs.retrieval_preview()["grant"]
@@ -251,17 +252,12 @@ def test_a_provider_the_privacy_setting_does_not_allow_sends_no_text(tmp_path: P
     assert embedder.sent == []
 
 
-def test_a_question_with_no_first_person_word_stays_lexical_and_sends_no_text(tmp_path: Path) -> None:
-    # The gate of such a turn is lexical in this step; a hybrid call there would send text for nothing.
-    embedder = MockEmbedding()
-    core = _core(tmp_path, embedder)
+@pytest.mark.parametrize("question", [ZH_COMPOST, f"我的資料裡，{ZH_COMPOST}"])
+def test_a_question_uses_hybrid_retrieval_whether_or_not_it_says_i(tmp_path: Path, question: str) -> None:
+    core = _core(tmp_path, MockEmbedding())
     _grant(core)
-    response = core.handle(SaiRequest(input="How often to replace running shoes?"))
-    summary = core.run_summary(response.run_id)
-    assert summary["question_type"] == "WORLD" and summary["knowledge_sources_used"] == ["source.shoes"]
-    assert "retrieval" not in summary
-    core.assembler.relate_catalog(ZH_COMPOST)
-    assert embedder.sent == []
+    trace, sources = _retrieval_of(core, question)
+    assert trace["mode"] == "hybrid" and sources == ["source.compost"]
 
 
 def test_a_new_grant_replaces_the_earlier_one_so_a_revoke_stops_retrieval(tmp_path: Path) -> None:
@@ -298,6 +294,43 @@ def test_a_revoked_or_expired_or_spent_grant_stops_paying(tmp_path: Path, monkey
     assert jobs.retrieval_permit(1) == "no_grant"
 
 
+def test_using_a_grant_adds_no_row_and_does_not_read_the_grant_file_again(tmp_path: Path, monkeypatch) -> None:
+    core = _core(tmp_path, MockEmbedding())
+    jobs = core.library_jobs
+    _grant(core)
+    rows = jobs.grants_file.read_text(encoding="utf-8").count("\n")
+    reads = []
+    real = library_jobs.read_jsonl_safe
+    monkeypatch.setattr(library_jobs, "read_jsonl_safe", lambda path: reads.append(path) or real(path))
+    for _ in range(50):
+        assert jobs.retrieval_permit(10) is None
+    assert jobs.grants_file.read_text(encoding="utf-8").count("\n") == rows
+    assert len(reads) <= 1
+    assert jobs.retrieval_preview()["grant"]["used_tokens_est"] == 500
+
+
+def test_the_use_of_a_grant_survives_a_restart(tmp_path: Path) -> None:
+    core = _core(tmp_path, MockEmbedding())
+    _grant(core, max_tokens=100)
+    assert core.library_jobs.retrieval_permit(60) is None
+    again = _core(tmp_path, MockEmbedding())
+    assert again.library_jobs.retrieval_preview()["grant"]["used_calls"] == 1
+    assert again.library_jobs.retrieval_permit(60) == "token_budget"
+
+
+def test_a_grant_row_written_before_the_use_file_keeps_its_use(tmp_path: Path) -> None:
+    # Version 1 rows carried used_calls and used_tokens_est themselves, one row per call.
+    core = _core(tmp_path, MockEmbedding())
+    jobs = core.library_jobs
+    grant = _grant(core, max_tokens=100)
+    old = {**grant, "v": 1, "used_calls": 4, "used_tokens_est": 70}
+    jobs._append(jobs.grants_file, old)
+    again = _core(tmp_path, MockEmbedding())
+    assert again.library_jobs.retrieval_preview()["grant"]["used_tokens_est"] == 70
+    assert again.library_jobs.retrieval_permit(40) == "token_budget"
+    assert again.library_jobs.retrieval_permit(20) is None
+
+
 def test_a_grant_is_for_the_service_the_owner_saw(tmp_path: Path) -> None:
     core = _core(tmp_path, MockEmbedding())
     preview = core.library_jobs.retrieval_preview()
@@ -317,6 +350,48 @@ def test_a_retrieval_grant_lasts_thirty_days_by_default_and_at_most(tmp_path: Pa
     grant = _grant(core, **options)
     lasts = library_jobs.datetime.fromisoformat(grant["expires_at"]) - library_jobs._now()
     assert timedelta(days=29, hours=23) < lasts <= timedelta(days=30)
+
+
+def test_the_grant_is_made_and_revoked_through_the_owner_routes(tmp_path: Path, monkeypatch) -> None:
+    import json
+    import threading
+    import urllib.error
+    import urllib.request
+    from http.server import ThreadingHTTPServer
+
+    from sai.runtime import server as srv
+
+    embedder = MockEmbedding()
+    core = _core(tmp_path, embedder)
+    monkeypatch.setattr(srv, "_CORE", core)
+    httpd = ThreadingHTTPServer(("127.0.0.1", 0), srv.SaiRuntimeHandler)
+    threading.Thread(target=httpd.serve_forever, daemon=True).start()
+    base = f"http://127.0.0.1:{httpd.server_address[1]}"
+
+    def call(method: str, path: str, body=None) -> tuple[int, dict]:
+        data = json.dumps(body).encode() if body is not None else None
+        request = urllib.request.Request(base + path, data=data, method=method,
+                                         headers={"Content-Type": "application/json"} if data is not None else {})
+        try:
+            with urllib.request.urlopen(request, timeout=10) as resp:
+                return resp.status, json.loads(resp.read())
+        except urllib.error.HTTPError as exc:
+            return exc.code, json.loads(exc.read() or b"{}")
+
+    try:
+        status, view = call("GET", "/v1/library/retrieval")
+        assert status == 200 and view["grant"] is None and view["scope"]["passages"] == 3
+        consent = {k: view[k] for k in ("purpose", "provider", "models", "egress_host")}
+        assert call("POST", "/v1/library/grants", {"consent": {**consent, "egress_host": "elsewhere"}})[0] == 409
+        status, made = call("POST", "/v1/library/grants", {"consent": consent})
+        assert status == 201 and call("GET", "/v1/library/retrieval")[1]["grant"]["id"] == made["grant"]["id"]
+        status, revoked = call("POST", f"/v1/library/grants/{made['grant']['id']}/revoke", {})
+        assert status == 200 and revoked["grant"]["revoked_at"]
+        assert call("GET", "/v1/library/retrieval")[1]["grant"] is None
+        assert core.library_jobs.retrieval_permit(1) == "no_grant"
+    finally:
+        httpd.shutdown()
+        httpd.server_close()
 
 
 # ------------------------------------------------------------------ provider adapter

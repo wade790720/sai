@@ -274,7 +274,6 @@ def test_new_anchors_recall_with_citation_fields_and_never_growth(tmp_path):
     web = core.create_excerpt(_web(quote="compound interest habits matter", exact="compound interest habits matter"),
                               via_capture=True)
     vid = core.create_excerpt(_video(), via_capture=True)
-    # RUNTIME-ANSWER-THEN-RELATE-001: 'my' makes it PERSONAL, so highlights are recalled into the prompt.
     assembled = core.assembler.assemble(SaiRequest(input="How do my compound interest habits help patient investors?"),
                                         core.session)
     entries = {e["excerpt_id"]: e for e in assembled.citation_catalog if e.get("excerpt")}
@@ -285,11 +284,11 @@ def test_new_anchors_recall_with_citation_fields_and_never_growth(tmp_path):
     used = {u["excerpt_id"]: u for u in assembled.excerpts_used}
     assert used[vid.id]["video_id"] == VID and used[web.id]["url"].startswith("https://example.com/")
     assert not any("excerpt:" in str(b.get("source_id")) for b in assembled.knowledge_basis)
-    # A WORLD question keeps them out of the prompt; they wait in the Librarian's catalogue.
-    world = core.assembler.assemble(SaiRequest(input="How do compound interest habits help patient investors?"),
+    # A question that does not say "my" recalls them the same way.
+    plain = core.assembler.assemble(SaiRequest(input="How do compound interest habits help patient investors?"),
                                     core.session)
-    assert world.question_type == "WORLD" and "video transcript" not in world.prompt
-    assert {e["excerpt_id"] for e in world.relate_catalog} == {vid.id, web.id}
+    assert "video transcript" in plain.prompt
+    assert {u["excerpt_id"] for u in plain.excerpts_used} == {vid.id, web.id}
     assert core.growth.source_material(assembled.knowledge_basis) == []
 
 

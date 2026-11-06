@@ -29,6 +29,7 @@ from __future__ import annotations
 
 import json
 import math
+import os
 import threading
 from datetime import datetime, timedelta, timezone
 from typing import Any, Optional
@@ -57,7 +58,8 @@ RETRIEVAL = "library_retrieval"
 RETRIEVAL_MAX_TTL_HOURS = 24 * 30
 #: Token estimate (one per character sent) the grant allows when the Owner names no cap.
 RETRIEVAL_DEFAULT_TOKENS = 20_000_000
-RETRIEVAL_GRANT_VERSION = 1
+#: 2: the running use is in retrieval_use.json. A row of version 1 carries its own use.
+RETRIEVAL_GRANT_VERSION = 2
 
 MAX_TTL_HOURS = 24
 MAX_CALLS = 3
@@ -112,8 +114,14 @@ class LibraryJobs:
         self._wake = threading.Event()
         #: DOMAIN-REPORT-P0-001: set by SaiCore (sai.knowledge.domain_report.DomainReports).
         self.domain_reports: Any = None
-        #: Set by SaiCore (sai.runtime.hybrid_retriever.HybridRetriever), or None with the flag off.
+        #: Set by SaiCore (sai.runtime.hybrid_retriever.HybridRetriever).
         self.retrieval: Any = None
+        #: The retrieval grant's running use: one small file that is replaced, so a permit
+        #: adds no row to grants.jsonl.
+        self.retrieval_use_file = base / "retrieval_use.json"
+        self._retrieval_seen: Any = ()  # (mtime, size) of grants.jsonl when the row below was read
+        self._retrieval_row: Optional[dict[str, Any]] = None
+        self._retrieval_used: Optional[dict[str, Any]] = None
 
     # -- rows ----------------------------------------------------------------------
 
@@ -340,10 +348,33 @@ class LibraryJobs:
         return None
 
     def _retrieval_grant(self) -> Optional[dict[str, Any]]:
-        """The newest retrieval grant of this Workspace that is not revoked or expired."""
-        mine = [g for g in self._latest(self.grants_file).values()
-                if self._mine(g) and g.get("purpose") == RETRIEVAL and not self.grant_problem(g, paid=True)]
-        return max(mine, key=lambda g: g["authorization"]["at"], default=None)
+        """This Workspace's retrieval grant with its running use, unless it is revoked or expired.
+        grants.jsonl is read again only after it changed."""
+        try:
+            stat = self.grants_file.stat()
+            seen: Any = (stat.st_mtime_ns, stat.st_size)
+        except OSError:
+            seen = None
+        if seen != self._retrieval_seen:
+            mine = [g for g in self._latest(self.grants_file).values()
+                    if self._mine(g) and g.get("purpose") == RETRIEVAL and not g.get("revoked_at")]
+            self._retrieval_row = max(mine, key=lambda g: g["authorization"]["at"], default=None)
+            self._retrieval_seen = seen
+        grant = self._retrieval_row
+        if grant is None or self.grant_problem(grant, paid=True):
+            return None
+        used = self._retrieval_used
+        if used is None or used.get("grant_id") != grant["id"]:
+            try:
+                used = json.loads(self.retrieval_use_file.read_text(encoding="utf-8"))
+            except (OSError, ValueError):
+                used = None
+            if not (isinstance(used, dict) and used.get("v") == 1 and used.get("grant_id") == grant["id"]):
+                # No use file for this grant: a version 1 row carries its use, a new grant starts at 0.
+                used = {"v": 1, "grant_id": grant["id"], "used_calls": int(grant.get("used_calls") or 0),
+                        "used_tokens_est": int(grant.get("used_tokens_est") or 0)}
+            self._retrieval_used = used
+        return {**grant, "used_calls": used["used_calls"], "used_tokens_est": used["used_tokens_est"]}
 
     def _grant_retrieval(self, consent: dict[str, Any], *, max_tokens: Optional[int], ttl_hours: Optional[float],
                          max_cost_usd: Optional[float], price_per_mtok_usd: Optional[float]) -> dict[str, Any]:
@@ -364,7 +395,6 @@ class LibraryJobs:
             "max_tokens": max(int(max_tokens or RETRIEVAL_DEFAULT_TOKENS), 1),
             "max_cost_usd": max_cost_usd, "price_per_mtok_usd": price_per_mtok_usd,
             "expires_at": _iso(_now() + timedelta(hours=hours)), "revoked_at": None,
-            "used_calls": 0, "used_tokens_est": 0,
             "authorization": {"actor": "owner", "via": "POST /v1/library/grants", "at": _iso(),
                               "preview": preview["scope"]},
             "at": _iso(),
@@ -379,11 +409,8 @@ class LibraryJobs:
 
     def retrieval_permit(self, tokens: int) -> Optional[str]:
         """None when retrieval may send `tokens` (an estimate: one per character) now, else why not.
-        The use is written before the request, like every other grant.
-
-        shortcut: one grant row per call, and each check reads grants.jsonl; past about
-        10,000 turns on one file, keep the running use in memory and write it less often.
-        """
+        The use is written before the request, like every other grant: to retrieval_use.json,
+        which is replaced each time, so the grant file does not grow with use."""
         with self._lock:
             grant = self._retrieval_grant()
             if grant is None:
@@ -397,8 +424,13 @@ class LibraryJobs:
             if grant.get("max_cost_usd") is not None and grant.get("price_per_mtok_usd"):
                 if used / 1_000_000 * float(grant["price_per_mtok_usd"]) > float(grant["max_cost_usd"]):
                     return "cost_budget"
-            self._append(self.grants_file, {**grant, "used_calls": int(grant.get("used_calls") or 0) + 1,
-                                            "used_tokens_est": used, "at": _iso()})
+            row = {"v": 1, "grant_id": grant["id"], "used_calls": int(grant["used_calls"]) + 1,
+                   "used_tokens_est": used, "at": _iso()}
+            self.retrieval_use_file.parent.mkdir(parents=True, exist_ok=True)
+            tmp = self.retrieval_use_file.with_suffix(".tmp")
+            tmp.write_text(json.dumps(row), encoding="utf-8")
+            os.replace(tmp, self.retrieval_use_file)
+            self._retrieval_used = row
             return None
 
     def activate_growth_grant(self, grant_id: Optional[str], run_id: str, *,

@@ -559,14 +559,6 @@ def _remove(pattern: re.Pattern[str], s: str, starts_line: bool) -> str:
     return "".join(out)
 
 
-def answer_has_catalog_citation(text: str, catalog: list[dict[str, Any]]) -> bool:
-    ids = {str(e.get("cite_id") or "").upper() for e in catalog}
-    ids.discard("")
-    if not text or not ids:
-        return False
-    return any(f"S{m.group(1)}".upper() in ids for m in CITE_TOKEN_RE.finditer(text))
-
-
 def finalize_citations(
     text: str,
     catalog: list[dict[str, Any]],

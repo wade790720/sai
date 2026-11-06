@@ -1,68 +1,30 @@
-import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { runtimeRelate } from '../../../lib/runtimeApi'
 import { CitationMark } from '../../home/CitationMark'
-import { relateOf, relateView, type Relate } from './relate'
+import { relateOf } from './relate'
 
 /**
- * RUNTIME-ANSWER-THEN-RELATE-001 §6: the lower layer under an answer. The
- * Librarian's picks, each with its citation and why; never merged into the answer.
- * The highlights line stays beside it.
+ * The lower layer under an answer: the Librarian's picks, each with its
+ * citation and why; never merged into the answer. A run with no result shows
+ * nothing, so it cannot contradict the highlights line beside it.
  */
-export function RelatedBlock({ raw, runId }: { raw: unknown; runId?: string | null }) {
+export function RelatedBlock({ raw }: { raw: unknown }) {
   const { t } = useTranslation('saiChat')
-  const [asked, setAsked] = useState<Relate | null>(null)
-  const [busy, setBusy] = useState(false)
-  const [failed, setFailed] = useState(false)
-  const relate = asked ?? relateOf(raw)
-  if (!relate) return null
-  const view = relateView(relate)
-  if (view === 'hidden') return null
-
-  const ask = async () => {
-    if (!runId || busy) return
-    setBusy(true)
-    setFailed(false)
-    try {
-      setAsked(relateOf(await runtimeRelate(runId)))
-    } catch {
-      setFailed(true)
-    }
-    setBusy(false)
-  }
-
-  if (view === 'ask') {
-    return (
-      <div className="sn-chat-used-row">
-        <button type="button" className="sn-chat-used-toggle is-hl" disabled={busy || !runId} onClick={() => void ask()}>
-          <i aria-hidden />
-          {busy ? t('relate.asking') : t('relate.ask')}
-        </button>
-        {failed && <span className="sn-chat-related-note" role="status">{t('relate.error')}</span>}
-      </div>
-    )
-  }
-
+  const relate = relateOf(raw)
+  if (!relate || !relate.related.length) return null
   return (
     <section className="sn-chat-related" aria-label={t('relate.title')}>
       <p className="sn-chat-related-head">
         <i aria-hidden />
-        {view === 'list' ? t('relate.titleCount', { count: relate.related.length }) : t('relate.title')}
+        {t('relate.titleCount', { count: relate.related.length })}
       </p>
-      {view === 'empty' ? (
-        <p className="sn-chat-related-note">{t('relate.none')}</p>
-      ) : view === 'error' ? (
-        <p className="sn-chat-related-note" role="status">{t('relate.error')}</p>
-      ) : (
-        <ul className="sn-chat-used-list sn-chat-related-list">
-          {relate.related.map((c) => (
-            <li key={c.cite_id}>
-              <CitationMark n={String(c.display_id || c.id)} citation={c} /> {c.title}
-              {c.why && <span className="sn-chat-related-why"> · {c.why}</span>}
-            </li>
-          ))}
-        </ul>
-      )}
+      <ul className="sn-chat-used-list sn-chat-related-list">
+        {relate.related.map((c) => (
+          <li key={c.cite_id}>
+            <CitationMark n={String(c.display_id || c.id)} citation={c} /> {c.title}
+            {c.why && <span className="sn-chat-related-why"> · {c.why}</span>}
+          </li>
+        ))}
+      </ul>
     </section>
   )
 }

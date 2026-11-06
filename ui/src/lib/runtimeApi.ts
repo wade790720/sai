@@ -2235,15 +2235,6 @@ export async function runtimeRecordFeedback(runId: string, useful: boolean): Pro
   return data.outcome
 }
 
-/** RUNTIME-ANSWER-THEN-RELATE-001: "跟我有關嗎" — one Librarian call for an answered run. */
-export async function runtimeRelate(runId: string): Promise<unknown> {
-  const data = await fetchJson<{ ok: boolean; relate: unknown }>(`/v1/runs/${encodeURIComponent(runId)}/relate`, {
-    method: 'POST',
-    body: '{}',
-  })
-  return data.relate
-}
-
 /** N5: a Self Review over recent RUN outcomes. It can only write a proposal. */
 export async function runtimeSelfReview(outcomeIds: string[]): Promise<{ proposal: AdjustmentProposal | null }> {
   const data = await fetchJson<{ ok: boolean; proposal: AdjustmentProposal | null }>('/v1/reviews', {

@@ -2997,16 +2997,6 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
             )
             return
 
-        if path.startswith("/v1/runs/") and path.endswith("/relate"):
-            # RUNTIME-ANSWER-THEN-RELATE-001: the "跟我有關嗎" button (one Librarian call).
-            try:
-                relate = core.relate_run(path[len("/v1/runs/") : -len("/relate")])
-            except PermissionError:  # a foreign or unknown run looks the same
-                self._json(404, {"ok": False, "error": "not_found"})
-                return
-            self._json(200, {"ok": True, "relate": scrub_secrets(relate)})
-            return
-
         if path.startswith("/v1/runs/") and path.endswith("/outcome"):
             run_id = path[len("/v1/runs/") : -len("/outcome")]
             try:

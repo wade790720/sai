@@ -15,7 +15,7 @@ PUBLIC = {
     "get_review", "get_thread", "handle", "key_resolver", "list_outcomes", "list_proposals", "list_runs",
     "list_thread_messages", "list_threads", "memory_list", "new_thread", "north_star",
     "note_event", "open_thread", "read_source", "recent_events", "record_outcome",
-    "record_review_outcome", "relate_run", "research_cancel", "research_claim_preview",
+    "record_review_outcome", "research_cancel", "research_claim_preview",
     "research_claim_propose", "run_post_turn_cognition", "run_self_review", "run_summary",
     "run_workspace_id", "safe_status", "save_daily_plan", "save_daily_review", "search_status",
     "set_daily_item_done", "set_standing_consent", "skill_create", "skill_draft", "skill_import",

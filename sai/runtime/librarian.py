@@ -128,8 +128,20 @@ def judge(
     return out
 
 
-def summary(result: dict[str, Any], question_type: Optional[str]) -> dict[str, Any]:
+def answer_then_relate_from_config() -> bool:
+    """Flag `runtime.answer_then_relate` in config/sai.yaml: the Librarian's second
+    layer. Default ON; an unreadable config keeps the default."""
+    try:
+        from sai.paths import load_sai_config
+
+        section = (load_sai_config() or {}).get("runtime")
+    except Exception:  # noqa: BLE001 — an unreadable config never breaks a turn
+        return True
+    return not isinstance(section, dict) or bool(section.get("answer_then_relate", True))
+
+
+def summary(result: dict[str, Any]) -> dict[str, Any]:
     """The run-summary fields (spec §6): no titles, no text."""
-    return {"question_type": question_type, "librarian_ran": bool(result.get("ran")),
+    return {"librarian_ran": bool(result.get("ran")),
             "reason": result.get("reason"), "k": result.get("k", 0),
             "related_ids": list(result.get("related_ids") or []), "dropped": int(result.get("dropped") or 0)}

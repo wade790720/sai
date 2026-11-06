@@ -73,11 +73,7 @@
   "relate": {
     "title": "Related to you",
     "titleCount_one": "Related to you ({{count}})",
-    "titleCount_other": "Related to you ({{count}})",
-    "none": "Nothing else in your data relates to this.",
-    "ask": "Is this related to me?",
-    "asking": "Looking…",
-    "error": "Could not check right now. Try again."
+    "titleCount_other": "Related to you ({{count}})"
   },
   "feedback": {
     "label": "Was this answer useful?",
