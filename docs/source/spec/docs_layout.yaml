@@ -51,8 +51,9 @@ docs_layout:
       the SPEC, the state or the decisions in effect. Its content is in git
       history only; no archive/ folder exists under spec/, state/ or
       decisions/. ROADMAP drops exempt_keys and state_key links to a retired
-      STATE entry. An amendment that removes text from an ADR in effect
-      records it under `amended`.
+      STATE entry. An amendment to an ADR in effect records the date,
+      what changed and why under `amended`; the text it removes is in git
+      history only.
     tool: python scripts/ctx.py retire spec|state|adr ...
     lookup: >
       python scripts/ctx.py spec|state|adr <retired id> prints the index line
