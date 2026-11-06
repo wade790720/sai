@@ -12,13 +12,7 @@
     {
       "on": "2026-11-06",
       "by": "ADR-TIDY-001 (ADR review of 2026-11-06)",
-      "change": "absorbed ADR-078 (points 1, 2, 3 and 5; its point 4 was already replaced by this ADR). The title no longer carries a version number. No rule changed.",
-      "removed": {
-        "title": "ROADMAP v3: goals, serves, why, problem; acceptance may be delegated to Fable (fable_verified) or wait for a real environment (live_pending)",
-        "context": "On 2026-10-25 the Owner said the ROADMAP must not be linear: it must show what each capability serves, what it paves the way for, what is being solved now and every future item, and that the pending acceptances should be closed by Fable (「待驗收的幫我驗收完畢」). ADR-078 only knew Owner or live acceptance.",
-        "decision": "(1) ROADMAP carries goals (the Owner's six questions). Every node has serves (goal ids) and why; a node that is in_progress or planned has problem. (2) acceptance gains two values. fable_verified: accepted by Fable on explicit Owner delegation, with tests and an isolated sandbox, recorded with accepted_on and acceptance_note; such a node may be shipped. live_pending: the capability needs a real key or a real browser; it stays in_progress until the Owner runs it once. owner_pending is unchanged. (3) validate_docs enforces the new fields and the rule that owner_pending and live_pending are never shipped. (4) ADR-078 points 1, 2, 3 and 5 stand; point 4 is amended by this ADR.",
-        "consequences": "SPEC 0.17 dev_docs_portal.roadmap_v2.shipped and node_fields updated. Nine nodes shipped as fable_verified on 2026-10-25; three (capture, research, reflex) are live_pending and listed in OWNER-LIVE-ACCEPTANCE-001. The dev-docs map draws goal columns by status rows with a chain highlight."
-      }
+      "change": "absorbed ADR-078 (points 1, 2, 3 and 5; its point 4 was already replaced by this ADR). The title no longer carries a version number. No rule changed."
     }
   ]
 }

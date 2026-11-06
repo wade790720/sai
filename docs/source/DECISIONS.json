@@ -93,7 +93,7 @@
   {"id": "ADR-092", "title": "A WORLD turn may cite library knowledge after a deterministic relevance gate", "retired_on": "2026-11-06", "replaced_by": "ADR-106"},
   {"id": "ADR-093", "title": "Canonical docs are stored one part per file behind indexes, and every session reads a bounded Tier 0", "status": "accepted", "date": "2026-11-01", "area": "docs", "file": "decisions/ADR-093.json"},
   {"id": "ADR-094", "title": "Two authorities by layer: the core handbook for product direction, SPEC for implementation detail", "status": "accepted", "date": "2026-11-01", "area": "docs", "file": "decisions/ADR-094.json"},
-  {"id": "ADR-095", "title": "Retired SPEC sections, STATE entries and ADRs are archived, never deleted", "status": "accepted", "date": "2026-11-01", "area": "docs", "file": "decisions/ADR-095.json"},
+  {"id": "ADR-095", "title": "Retired SPEC sections, STATE entries and ADRs are archived, never deleted", "retired_on": "2026-11-06", "replaced_by": "ADR-100"},
   {"id": "ADR-096", "title": "Domain research reports run as a Library job with two isolated providers and governed search", "status": "accepted", "date": "2026-11-03", "area": "knowledge", "file": "decisions/ADR-096.json"},
   {"id": "ADR-097", "title": "The ChatGPT subscription is a Settings provider that is off until the Owner turns it on", "status": "accepted", "date": "2026-11-06", "area": "runtime", "file": "decisions/ADR-097.json"},
   {"id": "ADR-098", "title": "The Owner sets the provider order and the fallback rule in Settings", "retired_on": "2026-11-06", "replaced_by": "ADR-102"},
