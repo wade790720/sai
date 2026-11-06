@@ -11,6 +11,7 @@ from __future__ import annotations
 import argparse
 import email.errors
 import json
+import logging
 import os
 import re
 import secrets
@@ -3545,6 +3546,13 @@ class _ExclusiveHTTPServer(ThreadingHTTPServer):
         super().server_bind()
 
 
+def _run_startup_check(router: Any) -> None:
+    try:
+        router.startup_check()
+    except Exception:  # noqa: BLE001 - a failed check must never stop the runtime
+        logging.getLogger(__name__).exception("startup check crashed")
+
+
 def serve(host: str = "127.0.0.1", port: int = 8787, *, prefer_mock: bool = False) -> None:
     global _CORE, _BOUND_PORT
     _BOUND_PORT = port
@@ -3561,6 +3569,9 @@ def serve(host: str = "127.0.0.1", port: int = 8787, *, prefer_mock: bool = Fals
     # _CORE directly rather than through get_core()).
     _CORE.cognition_worker.start()
     httpd = _ExclusiveHTTPServer((host, port), SaiRuntimeHandler)
+    if not _SANDBOX:
+        # Background, after the port is bound: startup never waits on a model call.
+        threading.Thread(target=_run_startup_check, args=(_CORE.router,), daemon=True).start()
     print(f"Sai Core runtime listening on http://{host}:{port}")
     print(f"prefer_mock={prefer_mock}  (set provider via POST /v1/chat body)")
     print(
