@@ -1,11 +1,14 @@
 system:
   name: Sai
-  version: "0.35"
+  version: "0.36"
   type: Personal Cognitive Operating System
   project_root: "C:\\Users\\Wade_TPE\\Documents\\Sai"
   status: Active
   authority: Wade + Sai Architecture Review
   change_note: >
+    2026-11-07 (UI-V84-001, ADR-109, Owner authorization): version 0.36.
+    The v8.4 shell replaces the default V4 entrance with Today, Chats and Map.
+    This is the UI contract; engineering verification is recorded separately.
     2026-11-06 (SUBSCRIPTION-LEADS-001 / ADR-102 point 2, Owner decision):
     version 0.35. The ChatGPT subscription leads the automatic chain
     whenever it is on, whatever order is saved; the other providers follow

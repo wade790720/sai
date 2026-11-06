@@ -37,8 +37,8 @@ def request(runtime, path, method="GET", headers=None, body=None):
         conn.close()
 
 
-@pytest.mark.parametrize("path", ["/", "/?view=settings", "/settings"])
-def test_root_query_and_spa_settings(runtime, path):
+@pytest.mark.parametrize("path", ["/", "/today", "/chats", "/map", "/next", "/library", "/nested/route"])
+def test_extensionless_ui_routes_serve_spa(runtime, path):
     status, headers, body = request(runtime, path)
     assert status == 200
     assert headers["Content-Type"].startswith("text/html")
@@ -65,7 +65,7 @@ def test_missing_build_is_actionable_and_does_not_build_core(runtime, monkeypatc
     assert "介面尚未 build" in body.decode()
 
 
-@pytest.mark.parametrize("path", ["/assets/missing.js", "/missing.css", "/missing-route", "/assets/", "/v1", "/v1/no-such-api"])
+@pytest.mark.parametrize("path", ["/assets/missing.js", "/missing.css", "/v1", "/v1/no-such-api"])
 def test_missing_assets_and_api_never_fall_back_to_html(runtime, path):
     status, headers, body = request(runtime, path)
     assert status == 404

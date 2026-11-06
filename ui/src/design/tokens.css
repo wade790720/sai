@@ -226,3 +226,18 @@
     --sai-dur-slow: 1ms;
   }
 }
+
+:root {
+  --sai-v84-dark-bg: #18171f;
+  --sai-v84-dark-panel: #1e1d27;
+  --sai-v84-dark-text: #e8e5ef;
+  --sai-v84-dark-muted: #aaa5b8;
+  --sai-v84-dark-line: #353140;
+  --sai-v84-dark-accent: #b7a6e8;
+  --sai-v84-light-bg: #faf9fc;
+  --sai-v84-light-panel: #f0eef5;
+  --sai-v84-light-text: #302b3c;
+  --sai-v84-light-muted: #71697e;
+  --sai-v84-light-line: #ded9e7;
+  --sai-v84-light-accent: #72559e;
+}

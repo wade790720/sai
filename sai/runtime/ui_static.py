@@ -64,7 +64,9 @@ class UiFiles:
             return _error(404, "not_found")
         if "%" in path or ":" in path:
             return _error(400, "invalid_path")
-        relative = "index.html" if path in ("/", "/settings", "/settings/") else path.lstrip("/")
+        relative = path.lstrip("/")
+        if not Path(relative).suffix:
+            relative = "index.html"
         try:
             root = self._root.resolve()
             if root != self._root:

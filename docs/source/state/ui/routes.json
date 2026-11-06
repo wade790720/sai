@@ -1,6 +1,9 @@
 [
   "/",
-  "/?view=knowledge",
+  "/today",
+  "/chats",
+  "/map",
+  "/?legacy=1",
   "/?view=settings",
-  "/?view=docs (dev only)"
+  "/?view=docs (dev only, retained legacy host)"
 ]

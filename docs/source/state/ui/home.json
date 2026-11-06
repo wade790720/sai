@@ -1,1 +1,1 @@
-"SaiHome — calm persistent Core, full-width composer, compact/expanded/full, zh-TW/en; SAI-UX-002 internally verified; Owner accepted initial UI; board closeout Done 2026-10-13 (not Chief FINAL PASS); SAI-UX-003 Contextual HUD from real RuntimeEvents, DOM timeline and optional3D; sprint stopped at Review"
+"UI-V84-001: v8.4 default shell with Today, Chats and Map; /?legacy=1 retains V4; existing feature query links remain usable. Local engineering checks passed; independent product-flow review and PR CI pending. Owner product acceptance not claimed."

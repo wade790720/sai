@@ -65,7 +65,7 @@ export function ThreadList({ conv }: { conv: Conversation }) {
         placeholder={t('list.search')}
         aria-label={t('list.search')}
       />
-      {conv.threads.length === 0 ? (
+      {conv.threadsState.kind !== 'ready' ? null : conv.threads.length === 0 ? (
         <p className="sn-chat-list-empty">{t('list.empty')}</p>
       ) : groups.length === 0 ? (
         <p className="sn-chat-list-empty">{t('list.noMatch')}</p>

@@ -71,9 +71,13 @@ export function KnowledgeView({ coreState, morphFrom, onHome, onCrumbs, onAskSou
     return () => { alive = false }
   }, [attempt])
   useEffect(() => {
-    const r = () => setSize({ w: window.innerWidth, h: window.innerHeight })
-    window.addEventListener('resize', r)
-    return () => window.removeEventListener('resize', r)
+    const element = vpRef.current
+    if (!element) return
+    const resize = () => setSize({ w: element.clientWidth, h: element.clientHeight })
+    const observer = new ResizeObserver(resize)
+    observer.observe(element)
+    resize()
+    return () => observer.disconnect()
   }, [])
 
   const ix: KnowledgeIndex = useMemo(
@@ -144,8 +148,10 @@ export function KnowledgeView({ coreState, morphFrom, onHome, onCrumbs, onAskSou
       setView((v) => {
         const k = Math.min(3, Math.max(0.2, v.k * Math.exp(-ev.deltaY * 0.0015)))
         const cx = size.w / 2 + v.x, cy = size.h / 2 + v.y
-        const px = (ev.clientX - cx) / v.k, py = (ev.clientY - cy) / v.k
-        return { k, x: ev.clientX - size.w / 2 - px * k, y: ev.clientY - size.h / 2 - py * k }
+        const rect = el.getBoundingClientRect()
+        const x = ev.clientX - rect.left, y = ev.clientY - rect.top
+        const px = (x - cx) / v.k, py = (y - cy) / v.k
+        return { k, x: x - size.w / 2 - px * k, y: y - size.h / 2 - py * k }
       })
     }
     el.addEventListener('wheel', onWheel, { passive: false })
@@ -293,6 +299,12 @@ export function KnowledgeView({ coreState, morphFrom, onHome, onCrumbs, onAskSou
       </div>
       {pane === 'library' && <LibraryView closeToken={libraryEscape} onDrawer={onLibraryDrawer} onAsk={onAskSource} />}
       <div className="sn-k-map" hidden={pane !== 'map'}>
+      {!data && <p role="status" className="sn-k-empty">{t('common:app.loading')}</p>}
+      <div className="sn-k-zoom" onClick={(event) => event.stopPropagation()}>
+        <button type="button" aria-label={t('zoomIn')} onClick={() => setView((v) => ({ ...v, k: Math.min(3, v.k * 1.2) }))}>＋</button>
+        <button type="button" aria-label={t('zoomOut')} onClick={() => setView((v) => ({ ...v, k: Math.max(0.2, v.k / 1.2) }))}>－</button>
+        <button type="button" onClick={() => setView(fit(scene.bounds))}>{t('fitMap')}</button>
+      </div>
       <div ref={vpRef} className="k2-viewport" tabIndex={-1} aria-label={t('label')} onPointerDown={onPointerDown} style={{ backgroundPosition: `${cx}px ${cy}px`, backgroundSize: `${40 * view.k}px ${40 * view.k}px` }}>
         <div className="k2-world" style={{ transform: `translate(${cx}px, ${cy}px) scale(${view.k})` }}>
           {data && !failed && <MapLayer scene={scene} sceneKey={key} dir={dir} focusId={hover?.id ?? null} selected={selected} lod={view.k >= 0.5 ? 1 : 0} onNode={onNode} onHover={setHover} t={t} />}

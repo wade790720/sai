@@ -1,13 +1,24 @@
 ui:
   philosophy: Window into Sai's mind
   primary_concept: >
-    The V4 home at / (orbit and composer): the dock opens chat, knowledge
-    (with the library), profile, settings and search; growth and skills open
-    from the orbit or the profile, video from a link. A graph is never the
-    product (core charter anti-goal); the Cognitive Map was retired with /map.
+    The v8.4 shell presents Today, Chats and Map, with search, browser history,
+    light/dark appearance, help and provider settings. Today reads the person's
+    activity and pending items; Chats keeps the existing durable conversation
+    and citation contracts; Map helps the person see their own knowledge.
+    Map is one of three pages, never the product itself, and does not restore
+    the retired Cognitive Map. No prototype data fills empty or failed reads.
+    A temporary explicit legacy entrance keeps existing V4 capabilities usable.
   routes:
-    # / is the V4 home. /next and /next/* redirect to / and keep the search and hash.
     - /
+    - /today
+    - /chats
+    - /map
+  compatibility:
+    root: Ordinary / opens Today; existing feature query links remain usable.
+    next: /next and /next/* redirect to / while preserving query and hash.
+    legacy: /?legacy=1 and existing feature query links redirect to the stable /legacy host; consuming a query never unmounts the legacy conversation.
+    settings: Provider settings remain reachable from the shell.
+    static_fallback: Extensionless non-API paths serve index.html; missing assets return 404.
   stack_current:
     - React
     - TypeScript

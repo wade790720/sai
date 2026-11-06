@@ -1,0 +1,69 @@
+.v84-workspace {
+  --v-bg: var(--sai-v84-dark-bg); --v-panel: var(--sai-v84-dark-panel); --v-text: var(--sai-v84-dark-text); --v-muted: var(--sai-v84-dark-muted); --v-line: var(--sai-v84-dark-line); --v-accent: var(--sai-v84-dark-accent);
+  position: fixed; inset: 0; display: grid; grid-template-columns: 1fr; grid-template-rows: auto 1fr auto; background: var(--v-bg); color: var(--v-text); font: var(--sai-fs-14)/1.75 'Noto Sans TC', sans-serif; overflow: hidden;
+}
+.v84-workspace[data-theme=light] { --v-bg: var(--sai-v84-light-bg); --v-panel: var(--sai-v84-light-panel); --v-text: var(--sai-v84-light-text); --v-muted: var(--sai-v84-light-muted); --v-line: var(--sai-v84-light-line); --v-accent: var(--sai-v84-light-accent); --sai-text-1: var(--sai-v84-light-text); --sai-text-2: var(--sai-v84-light-muted); --sai-text-3: var(--sai-v84-light-muted); --sai-white: var(--sai-v84-light-text); --sai-white-rgb: 48 43 60; --sai-night-1-rgb: 240 238 245; }
+.v84-workspace button, .v84-workspace a { color: inherit; }
+.v84-workspace button { font: inherit; cursor: pointer; border: 1px solid var(--v-line); background: var(--v-panel); border-radius: 7px; padding: 6px 10px; }
+.v84-workspace a { text-decoration: none; }
+.v84-workspace a:hover { color: var(--v-accent); }
+.v84-workspace button:focus-visible, .v84-workspace a:focus-visible { outline: 2px solid var(--v-accent); outline-offset: 3px; }
+.v84-sidebar { grid-row: 3; display: flex; align-items: center; padding: 8px; gap: 8px; background: var(--v-panel); border-top: 1px solid var(--v-line); }
+.v84-brand { display: none; }
+.v84-sidebar nav { flex: 1; display: flex; justify-content: space-around; gap: 5px; }
+.v84-sidebar nav a, .v84-sidebar button { min-height: 44px; display: flex; gap: 8px; align-items: center; padding: 8px; border: 0; border-radius: 8px; }
+.v84-sidebar nav a.active { background: color-mix(in srgb, var(--v-accent) 15%, transparent); color: var(--v-text); }
+.v84-sidebar-foot { display: flex; align-items: center; font-size: var(--sai-fs-11); }
+.v84-sidebar-foot a { display: none; }
+.v84-search kbd { display: none; }
+.v84-top { grid-row: 1; display: flex; flex-wrap: wrap; align-items: center; min-height: 52px; padding: 4px 12px; gap: 5px; border-bottom: 1px solid var(--v-line); }
+.v84-primary { flex-basis: 100%; display: flex; gap: 10px; border-top: 1px solid var(--v-line); padding-top: 4px; }
+.v84-primary button { gap: 6px; }
+.v84-primary button[aria-current=page] { color: var(--v-accent); }
+.v84-primary kbd { font-size: var(--sai-fs-10); color: var(--v-muted); }
+.v84-top button { border: 0; background: transparent; display: flex; align-items: center; justify-content: center; min-width: 32px; min-height: 36px; }
+.v84-top > span { margin-left: 10px; color: var(--v-muted); }
+.v84-top i { font-style: normal; padding: 0 8px; color: var(--v-line); }
+.v84-tools { margin-left: auto; display: flex; }
+.v84-main { grid-row: 2; position: relative; min-width: 0; min-height: 0; overflow: auto; }
+.v84-document { max-width: 800px; padding: 40px 24px 100px; margin: 0 auto; font-size: var(--sai-fs-16); }
+.v84-date { font-size: var(--sai-fs-12); color: var(--v-muted); letter-spacing: .04em; }
+.v84-document h1 { font-size: var(--sai-fs-30); line-height: 1.35; font-weight: 500; letter-spacing: -.025em; margin: 18px 0; }
+.v84-lead { color: var(--v-muted); margin-bottom: 50px; }
+.v84-document section { margin-top: 36px; }
+.v84-document h2 { font-size: var(--sai-fs-15); font-weight: 500; padding-bottom: 12px; border-bottom: 1px solid var(--v-line); }
+.v84-document section > p, .v84-document section > div > p { color: var(--v-muted); font-size: var(--sai-fs-14); }
+.v84-rows { list-style: none; margin: 0; padding: 0; }
+.v84-rows li { display: flex; gap: 20px; padding: 13px 0; border-bottom: 1px solid var(--v-line); align-items: baseline; font-size: var(--sai-fs-14); }
+.v84-rows time, .v84-rows small { font-size: var(--sai-fs-12); color: var(--v-muted); }
+.v84-rows small { display: block; }
+.v84-start { display: inline-flex; align-items: center; gap: 14px; margin-top: 32px; color: var(--v-accent) !important; }
+.v84-main .sn-chat { position: absolute; inset: 0; background: var(--v-bg); }
+.v84-main .sn-chat-main { background: var(--v-bg); }
+.v84-chat-status { position: absolute; top: 60px; left: 14px; z-index: 20; max-width: 240px; background: var(--v-panel); }
+.v84-chat-status:empty { display: none; }
+.v84-main .sn-set-page { position: relative; padding: 40px 24px; }
+.v84-dismiss { position: absolute; top: 10px; right: 16px; z-index: 25; }
+.v84-help { max-width: 480px; padding: 30px; border: 1px solid var(--v-line); border-radius: 14px; background: var(--v-panel); color: var(--v-text); margin: auto; }
+.v84-help::backdrop { background: rgb(var(--sai-black-rgb) / 0.5); }
+@media (min-width: 800px) {
+  .v84-workspace { inset: 16px; border: 1px solid var(--v-line); border-radius: 14px; grid-template-columns: 220px 1fr; grid-template-rows: auto 1fr; }
+  .v84-sidebar { grid-row: 1 / 3; flex-direction: column; align-items: stretch; border-top: 0; border-right: 1px solid var(--v-line); padding: 20px 14px; }
+  .v84-brand { display: flex; align-items: center; gap: 9px; font-weight: 600; font-size: var(--sai-fs-20); padding: 3px 7px 20px; flex-wrap: wrap; }
+  .v84-brand span { display: block; width: 100%; font-size: var(--sai-fs-11); color: var(--v-muted); font-weight: 400; }
+  .v84-sidebar nav { flex: none; flex-direction: column; }
+  .v84-sidebar nav a { padding: 5px 10px; min-height: 36px; }
+  .v84-sidebar .v84-search { border: 1px solid var(--v-line); min-height: 34px; font-size: var(--sai-fs-13); margin-bottom: 12px; }
+  .v84-search kbd { display: inline; margin-left: auto; font-size: var(--sai-fs-10); }
+  .v84-sidebar-foot { margin-top: auto; display: grid; gap: 5px; }
+  .v84-sidebar-foot a { display: block; color: var(--v-muted); padding: 8px; }
+  .v84-top { grid-column: 2; }
+  .v84-main { grid-column: 2; }
+  .v84-document { padding: 64px 64px 140px; }
+}
+@media (prefers-reduced-motion: reduce) { .v84-workspace *, .v84-workspace *::before, .v84-workspace *::after { animation: none !important; transition: none !important; } }
+
+.v84-workspace { --sai-text: var(--v-text); --sai-text-1: var(--v-text); --sai-text-2: var(--v-muted); --sai-canvas: var(--v-bg); }
+.v84-workspace[data-theme=light] { --sai-text-rgb: 48 43 60; --sai-night-3-rgb: 246 244 250; --sai-panel: var(--v-panel); --sai-night-1: var(--v-panel); }
+.v84-workspace[data-theme=light] .sn-k-root .k-domain .body { fill: var(--v-panel); }
+.v84-workspace[data-theme=light] .sn-k-root .k-concept.s-candidate .in-label.dark { fill: var(--v-text); }
