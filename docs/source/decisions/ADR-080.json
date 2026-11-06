@@ -6,6 +6,13 @@
   "spec_version": "0.17",
   "area": "product",
   "context": "The K-002 3D Knowledge Lens at /knowledge was a prototype that never carried the Owner's real knowledge well; the V4 knowledge view (Knowledge > Domain > Concept) does the same job in 2D. The Owner decided the retirement on 2026-10-26 while merging the vision pages (c38d4f8); ROADMAP node knowledge-universe, the glossary and the strategy page already say so.",
-  "decision": "The 3D Knowledge Lens and the /knowledge route are retired. The product term 知識宇宙 is the Domain level of the V4 knowledge view. SPEC visualization_lenses.knowledge_lens is marked retired and knowledge_universe describes the data model only. The code leaves the repository with LEGACY-ROUTES-REMOVAL; until then it is legacy and is not extended. OQ-002 (spatial algorithm) is closed as moot.",
-  "consequences": "CURRENT_STATE systems.knowledge-lens-3d is legacy / RETIRED. AGENTS.md and the handbook Legacy page say retired. Knowledge Frontier stays deferred (strategy §7)."
+  "decision": "The 3D Knowledge Lens and the /knowledge route are retired. The product term 知識宇宙 is the Domain level of the V4 knowledge view. SPEC visualization_lenses.knowledge_lens is marked retired and knowledge_universe describes the data model only. The 3D Lens code has left the repository (ui/src/features/knowledge-universe keeps only candidateReview.ts). OQ-002 (spatial algorithm) is closed as moot.",
+  "consequences": "The CURRENT_STATE entry knowledge-lens-3d is retired. The star map of the personal map is a new design; it does not bring the 3D Lens back. AGENTS.md and the handbook Legacy page say retired. Knowledge Frontier stays deferred (strategy §7).",
+  "amended": [
+    {
+      "on": "2026-11-06",
+      "by": "ADR-TIDY-001 (ADR review of 2026-11-06)",
+      "change": "the 3D Lens code is gone and the state entry it named is retired; added that the star map is a new design."
+    }
+  ]
 }

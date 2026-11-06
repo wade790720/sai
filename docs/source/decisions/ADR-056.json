@@ -6,6 +6,13 @@
   "spec_version": "0.3",
   "area": "research",
   "context": "LIVING-004D. The 004B ledger gave one status per claim; it could not show which source supports or challenges a claim, treated copied reports from different sites as independent, and read different periods as a contradiction. The Knowledge Candidate store has no CLAIM kind (CONCEPT, RELATION, EVIDENCE, REINFORCEMENT, GALAXY_PROMOTION) and cannot hold a claim's lineage.",
-  "decision": "Every ledger row keeps quote_found (deterministic), the model's relation (MODEL_DERIVED, downgraded to INSUFFICIENT when the quote lacks the claim's figures), and a source group; copied text (char-12-gram Jaccard >= 0.5) and one publisher each count once; periods come from the quotes. Claims carry supporting / challenging / context / unmatched evidence, independent_sources, limitations and unresolved codes; external_verification is always NOT_PERFORMED. 'Propose as Knowledge Candidate' is an explicit action that returns a read-only preview (SOURCE_GROUNDED, or USER_STATEMENT with revised_from when reworded) and cannot save until a CLAIM kind is approved (OQ-028). Research and search join the Runtime Circuit through ModuleRegistry, driven only by real research.* events.",
-  "consequences": "No automatic truth labels and no automatic Candidate. The copy-similarity threshold and year-based periods are heuristics (documented ceilings). Saving a proposed claim is ADR-057 (OQ-028 approved 2026-09-27): schema v1, COMPLETED-only, eligible current-run sources, explicit user action."
+  "decision": "Every ledger row keeps quote_found (deterministic), the model's relation (MODEL_DERIVED, downgraded to INSUFFICIENT when the quote lacks the claim's figures), and a source group; copied text (char-12-gram Jaccard >= 0.5) and one publisher each count once; periods come from the quotes. Claims carry supporting / challenging / context / unmatched evidence, independent_sources, limitations and unresolved codes; external_verification is always NOT_PERFORMED. 'Propose as Knowledge Candidate' is an explicit action that returns a read-only preview (SOURCE_GROUNDED, or USER_STATEMENT with revised_from when reworded); saving the claim is a second explicit action (ADR-057).",
+  "consequences": "No automatic truth labels and no automatic Candidate. The copy-similarity threshold and year-based periods are heuristics (documented ceilings). Saving a proposed claim is ADR-057 (OQ-028 approved 2026-09-27): schema v1, COMPLETED-only, eligible current-run sources, explicit user action.",
+  "amended": [
+    {
+      "on": "2026-11-06",
+      "by": "ADR-TIDY-001 (ADR review of 2026-11-06)",
+      "change": "removed the sentence about the Runtime Circuit and ModuleRegistry, which are retired. 'Cannot save until a CLAIM kind is approved' is no longer true: ADR-057 added it."
+    }
+  ]
 }
