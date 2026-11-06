@@ -220,3 +220,30 @@ def test_settings_switch_turns_it_on(fake_cli, monkeypatch, serve):
     status, body = _post(f"{base}/v1/providers/codex_subscription/settings", {"enabled": True, "check": False})
     assert status == 200 and body["providers"][0]["enabled"] is True
     assert not router.route_disabled("codex_subscription")
+
+
+# --- drawer model (CODEX-SUB-DRAWER-001) ------------------------------------
+
+
+def test_build_command_names_the_model_only_when_chosen():
+    p = CodexCliProvider()
+    assert p.build_command("codex", "/w", "gpt-a")[-3:] == ["-m", "gpt-a", "-"]
+    assert "-m" not in p.build_command("codex", "/w", "")
+
+
+def test_saved_model_reaches_codex_exec_and_empty_clears_it(fake_cli, monkeypatch, serve):
+    (fake_cli / "signed").write_text("")
+    router = make_router(monkeypatch, "1")
+    base = serve(router)
+    codex = router.providers["codex_subscription"]
+
+    status, _ = _post(f"{base}/v1/providers/codex_subscription/settings", {"model": "gpt-a", "check": False})
+    assert status == 200 and codex.model == "gpt-a"
+    codex.generate("hi")
+    assert "-m gpt-a" in calls(fake_cli)[-1]
+
+    status, _ = _post(f"{base}/v1/providers/codex_subscription/settings", {"model": "", "check": False})
+    assert status == 200 and codex.model == ""  # back to Codex's own default
+    assert "model" not in router.settings.get("codex_subscription")
+    codex.generate("hi")
+    assert calls(fake_cli)[-1].startswith("exec") and "-m" not in calls(fake_cli)[-1].split()

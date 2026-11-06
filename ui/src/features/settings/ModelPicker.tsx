@@ -19,7 +19,8 @@ import './model-picker.css'
 
 type Tone = 'ok' | 'warn' | 'bad' | 'muted'
 
-export type PickerModel = { id: string; tone: Tone; label: string; note?: string }
+/** name: shown instead of id, for a row whose id says nothing ("" = the CLI's own default). */
+export type PickerModel = { id: string; tone: Tone; label: string; note?: string; name?: string }
 
 const GROUPS: { tone: Tone[]; title: string }[] = [
   { tone: ['ok'], title: '可用' },
@@ -140,7 +141,7 @@ export function ModelPicker({
         onClick={() => setOpen((o) => !o)}
       >
         <span className={`sai-picker__dot is-${current?.tone ?? 'muted'}`} aria-hidden />
-        <span className="sai-picker__id">{value || copy('選擇模型')}</span>
+        <span className="sai-picker__id">{current?.name ? copy(current.name) : value || copy('選擇模型')}</span>
         {current && current.tone !== 'ok' && (
           <span className={`sai-picker__tag is-${current.tone}`}>{copy(current.label)}</span>
         )}
@@ -184,7 +185,7 @@ export function ModelPicker({
                       onClick={() => pick(m.id)}
                     >
                       <span className={`sai-picker__dot is-${m.tone}`} aria-hidden />
-                      <span className="sai-picker__id">{m.id}</span>
+                      <span className="sai-picker__id">{m.name ? copy(m.name) : m.id}</span>
                       {m.note && <span className="sai-picker__note">{m.note?.replace(/剩 (\d+)%/, (_, n) => `${n}% ${copy('剩餘')}`)}</span>}
                       <span className={`sai-picker__tag is-${m.tone}`}>{copy(m.label)}</span>
                     </div>

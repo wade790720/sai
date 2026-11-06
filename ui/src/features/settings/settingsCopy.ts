@@ -49,6 +49,8 @@ const EN: Record<string, string> = {
   "重新校準": "Recalibrate",
   "Sai 已使用": "Sai observed",
   "設定追蹤額度": "Set tracked quota",
+  "Codex 預設": "Codex default",
+  "測試連線會用掉一次 ChatGPT 方案額度，不按量計費。": "Testing the connection uses one request from your ChatGPT plan. It is not billed per use.",
   "Sai 追蹤": "Tracked by Sai",
   "依你設定的額度與 Sai 實際使用量估算；其他程式或平台使用同一 API Key 的用量不會自動包含。": "Estimated from your quota and Sai usage. Usage of the same key in other apps or platforms is not included automatically.",
   "追蹤名稱": "Tracking label",

@@ -43,6 +43,7 @@ providers:
     type: codex_cli
     default_on: false
     model: ""            # override: SAI_CODEX_MODEL
+    known_models: []     # the Owner fills this; Codex CLI cannot list its models
     command: null        # override: SAI_CODEX_BIN; else `codex` on PATH, else the desktop app's copy
     timeout_seconds: 180
 

@@ -2405,8 +2405,8 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
                 extra = {"login": started} if action == "login" else {}
                 self._json(200, {"ok": True, **extra, **scrub_secrets(control_view(router))})
                 return
-            model = data.get("model")
-            model = str(model).strip() if model else None
+            raw_model = data.get("model")
+            model = str(raw_model).strip() if raw_model else None
             check = None
             if action == "settings":
                 enabled = data.get("enabled")
@@ -2420,7 +2420,7 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
                     return
                 try:
                     router.settings.update(
-                        name, model=model, enabled=None if enabled is None else bool(enabled)
+                        name, model="" if raw_model == "" else model, enabled=None if enabled is None else bool(enabled)
                     )
                     if isinstance(quota, dict):
                         q_model = model or getattr(router.providers[name], "model", None)
