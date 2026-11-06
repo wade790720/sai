@@ -47,6 +47,10 @@ Knowledge Ingestion overall (K-003) remains PARTIAL until K-003B — do not inve
 
 Vite never starts Sai unless asked (TEST-ISOLATION-002). `npm run dev` is the owner's opt-in (`SAI_AUTOSTART=real`: this checkout on :8787). Any other vite starts nothing, and its `/__sai/ensure` and `/__sai/restart` refuse. A UI smoke that needs a runtime sets `SAI_AUTOSTART=isolated` + a scratch `SAI_ROOT` + `SAI_RUNTIME_PORT` (not 8787) + matching `VITE_SAI_API`; the spawned runtime gets `SAI_REQUIRE_ISOLATED_ROOT=1` and exits before opening anything if its root is the real data (`sai.paths.assert_isolated_root`). Set that variable on any hand-launched smoke runtime too. The guardian loop is never auto-started.
 
+## A real-model run uses Qwen first (Owner, 2026-11-06)
+
+When a ticket, an acceptance run or a benchmark needs a real provider, use Qwen first (`qwen` in `config/models.yaml`, key `DASHSCOPE_API_KEY`). Its free quota mostly expires on 2026-12-14. The account has 285 model codes for text, image, video, audio, embedding and reranking: pick the model code that fits the task. Use another provider only when Qwen has no model for the task or when it fails, and say so in the report. Unit tests do not change: they use the mock provider. After 2026-12-14, ask the Owner which provider comes first.
+
 ## Semantic navigation
 
 - Sai's architecture is presented over the **same** canonical data at `/` (V4 shell) and the dev-only docs portal `/?view=docs` (handbook, ROADMAP map, state). The legacy `/map` (Hierarchical Semantic Zoom) and the 3D Knowledge Lens at `/knowledge` were removed by LEGACY-ROUTES-001 (2026-10-30; ADR-080 retired the lens on 2026-10-26). Do not build a parallel world — extend the V4 shell or the docs portal.
