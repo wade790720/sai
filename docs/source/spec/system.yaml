@@ -1,11 +1,16 @@
 system:
   name: Sai
-  version: "0.30"
+  version: "0.31"
   type: Personal Cognitive Operating System
   project_root: "C:\\Users\\Wade_TPE\\Documents\\Sai"
   status: Active
   authority: Wade + Sai Architecture Review
   change_note: >
+    2026-11-06 (PAYG-NOT-FALLBACK-DEFAULT-001 / ADR-099, Owner decision):
+    version 0.31. With no saved chain, a pay-per-use provider is not a
+    fallback; subscription, free-quota and local providers still are. The
+    lead of a chain is the first provider that is switched on and has its
+    credential. A saved chain is unchanged (provider_control.chain_order).
     2026-11-06 (MODEL-CHAIN-SETTINGS-001 / ADR-098, Owner asked for it):
     version 0.30. Settings has a drag-and-drop provider order; the automatic
     chain follows it. Each provider can be marked not-a-fallback

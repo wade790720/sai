@@ -50,6 +50,7 @@ def test_live_fallback_is_degraded_then_stale_cooldown_is_not(monkeypatch):
     ant, ant_calls = _counting(anthropic_no_credit)
     oai, oai_calls = _counting(openai_no_quota)
     router = _router(monkeypatch, anthropic=ant, openai=oai, qwen_model="qwen-plus-latest")
+    router.settings.update_chain(order=[], fallback={"anthropic": True, "openai": True})  # 可以當備援 ticked for both
     core = _core(router)
 
     # Turn 1: the preferred route really fails on this turn -> genuine fallback.

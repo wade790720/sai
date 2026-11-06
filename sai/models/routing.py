@@ -26,6 +26,7 @@ from sai.models.schema import (
     ProviderErrorCode,
     ProviderStatus,
 )
+from sai.models.provider_keys import billing
 from sai.models.provider_settings import QUOTA_WINDOW_ALLOCATION, ProviderSettingsStore
 from sai.models.route_health import RouteHealth, check_reason
 from sai.models.secrets import get_api_key, get_api_keys, load_dotenv_once, scrub_secrets
@@ -278,13 +279,27 @@ class ModelRouter:
         return sorted(names, key=lambda n: rank.get(n, len(rank)))  # stable sort
 
     def fallback_allowed(self, name: str) -> bool:
-        return self.settings.get_chain()["fallback"].get(name, True)
+        saved = self.settings.get_chain()["fallback"].get(name)
+        if saved is not None:
+            return saved
+        # Nothing saved yet: a used-up free quota or plan must not move the person
+        # onto a pay-per-use model without asking. A saved chain keeps its old
+        # default. Mock answers only when asked for by name, so it is never billed.
+        return self.settings.chain_saved() or name == "mock" or billing(name) != "paid"
+
+    def _can_lead(self, name: str) -> bool:
+        p = self.providers.get(name)
+        if p is None or name == "mock" or self.route_disabled(name):
+            return False
+        return not hasattr(p, "configured") or bool(p.configured())
 
     def _drop_no_fallback(self, names: list[str]) -> list[str]:
-        """A provider the Owner did not allow as fallback is used only when it
-        leads: the first provider that is switched on."""
-        lead = next((n for n in names if n != "mock" and not self.route_disabled(n)), None)
-        return [n for n in names if n == lead or self.fallback_allowed(n)]
+        """A provider that is not allowed as fallback is used only when it leads:
+        the first provider that is switched on and has its credential. A provider
+        without a key cannot answer, so it must not hold the lead from one that can.
+        Providers ahead of the lead stay, so their skip is still reported."""
+        lead = next((i for i, n in enumerate(names) if self._can_lead(n)), len(names))
+        return [n for i, n in enumerate(names) if i <= lead or self.fallback_allowed(n)]
 
     def _init_providers(self) -> None:
         providers_cfg = self.config.get("providers", {})
@@ -564,6 +579,7 @@ class ModelRouter:
         latency_requirement: str,
         privacy_requirement: str,
         complexity: str,
+        fallback_rule: bool = True,
     ) -> list[str]:
         primary = self.route_model(
             task_type=task_type,
@@ -615,16 +631,19 @@ class ModelRouter:
         if allow is not None:
             chain = [name for name in chain if name in allow]
         # After the privacy filter, so local_only still leads with the local model.
-        return self._drop_no_fallback(chain)
+        return self._drop_no_fallback(chain) if fallback_rule else chain
 
     def eligible_providers(
         self, *, task_type: str = "default", capability: Optional[str] = None,
         privacy_requirement: str = "balanced",
     ) -> list[str]:
-        """The routing order of providers that could serve now (present, on, eligible). Calls nothing."""
+        """The routing order of providers that could serve now (present, on, eligible). Calls nothing.
+
+        Not the fallback rule: callers ask whether a provider the person named
+        (a Library consent, a report's model pick) can still serve."""
         chain = self._fallback_chain(
             provider=None, task_type=task_type, capability=capability, latency_requirement="medium",
-            privacy_requirement=privacy_requirement, complexity="low",
+            privacy_requirement=privacy_requirement, complexity="low", fallback_rule=False,
         )
         return [
             name for name in chain

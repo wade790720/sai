@@ -96,5 +96,6 @@
   {"id": "ADR-095", "title": "Retired SPEC sections, STATE entries and ADRs are archived, never deleted", "status": "accepted", "date": "2026-11-01", "area": "docs", "file": "decisions/ADR-095.json"},
   {"id": "ADR-096", "title": "Domain research reports run as a Library job with two isolated providers and governed search", "status": "accepted", "date": "2026-11-03", "area": "knowledge", "file": "decisions/ADR-096.json"},
   {"id": "ADR-097", "title": "The ChatGPT subscription is a Settings provider that is off until the Owner turns it on", "status": "accepted", "date": "2026-11-06", "area": "runtime", "file": "decisions/ADR-097.json"},
-  {"id": "ADR-098", "title": "The Owner sets the provider order and the fallback rule in Settings", "status": "accepted", "date": "2026-11-06", "area": "runtime", "file": "decisions/ADR-098.json"}
+  {"id": "ADR-098", "title": "The Owner sets the provider order and the fallback rule in Settings", "status": "accepted", "date": "2026-11-06", "area": "runtime", "file": "decisions/ADR-098.json"},
+  {"id": "ADR-099", "title": "A pay-per-use provider is not a fallback until the Owner allows it", "status": "accepted", "date": "2026-11-06", "area": "runtime", "file": "decisions/ADR-099.json"}
 ]

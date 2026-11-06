@@ -186,6 +186,20 @@ describe('the editor', () => {
     expect(chains[1].fallback).toEqual({ openai: false, groq: true })
   })
 
+  it('可以當備援 is off for a pay-per-use provider reported as not a fallback, and a move keeps it off', async () => {
+    const a = { ...keyCard('openai', 'OpenAI'), fallback: false }
+    const b = { ...keyCard('groq', 'Groq'), billing: 'free' }
+    const chains: { order: string[]; fallback: Record<string, boolean> }[] = []
+    const drawer = await mount(a, (url, _method, body) => {
+      if (url.includes('/chain')) chains.push(JSON.parse(body))
+      return view(a, b)
+    })
+    expect(drawer.querySelector<HTMLInputElement>('.sai-drawer__check input')!.checked).toBe(false)
+    await act(async () => { button(drawer, '下移').click() })
+    await vi.waitFor(() => expect(chains).toHaveLength(1))
+    expect(chains[0].fallback).toEqual({ openai: false, groq: true })
+  })
+
   it('lists Codex 預設 first, then the live Codex list', async () => {
     const card = codexCard(signedIn)
     let asked = false

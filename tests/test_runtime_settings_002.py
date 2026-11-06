@@ -238,6 +238,7 @@ def test_retry_after_sets_rate_limit_cooldown(monkeypatch):
 def test_attempt_chain_names_every_hop_and_the_real_root_cause(monkeypatch):
     router = _router(monkeypatch, anthropic=anthropic_no_credit, openai=openai_no_quota,
                      qwen_model="qwen-plus-latest")
+    router.settings.update_chain(order=[], fallback={"anthropic": True, "openai": True})  # 可以當備援 ticked for both
     result = router.generate("hi")
     assert result.status == "ok" and result.provider == "qwen"
     meta = result.metadata
@@ -269,6 +270,7 @@ def test_cooldown_skips_the_network_call(monkeypatch):
     ant, ant_calls = _counting(anthropic_no_credit)
     oai, oai_calls = _counting(openai_no_quota)
     router = _router(monkeypatch, anthropic=ant, openai=oai, qwen_model="qwen-plus-latest")
+    router.settings.update_chain(order=[], fallback={"anthropic": True, "openai": True})  # 可以當備援 ticked for both
     router.generate("one")
     second = router.generate("two")
     assert len(ant_calls) == 1 and len(oai_calls) == 1  # not paid again
@@ -511,6 +513,7 @@ def test_run_metadata_keeps_the_attempt_chain(monkeypatch):
     from sai.runtime.schema import SaiRequest
 
     router = _router(monkeypatch, anthropic=anthropic_no_credit, openai=openai_no_quota)
+    router.settings.update_chain(order=[], fallback={"anthropic": True, "openai": True})  # 可以當備援 ticked for both
     core = SaiCore(router=router, prefer_mock=False, development_mode=True, growth_enabled=False)
     resp = core.handle(SaiRequest(input="hi"))
     meta = resp.run.metadata

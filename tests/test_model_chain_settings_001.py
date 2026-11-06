@@ -51,8 +51,8 @@ def chain(r: ModelRouter, privacy: str = "balanced") -> list[str]:
                              latency_requirement="medium", privacy_requirement=privacy, complexity="low")
 
 
-def test_no_saved_order_keeps_todays_chain():
-    assert chain(_router())[:4] == NAMES
+def test_no_saved_order_keeps_the_built_in_order():
+    assert chain(_router())[:3] == ["anthropic", "qwen", "local_openai_compatible"]
 
 
 def test_saved_order_leads_the_chain_and_unnamed_keep_their_place():
@@ -136,3 +136,85 @@ def test_settings_view_follows_order_and_shows_billing():
         assert by_id["local_openai_compatible"]["billing"] == "local"
     if "anthropic" in by_id:
         assert by_id["anthropic"]["billing"] == "paid"
+
+
+# --- Default with nothing saved: pay-per-use is never a fallback -------------
+
+def test_nothing_saved_pay_per_use_is_not_a_fallback():
+    r = _router(fail=("anthropic",))
+    assert chain(r)[:3] == ["anthropic", "qwen", "local_openai_compatible"]
+    assert r.generate_request(ModelRequest(prompt="x")).provider == "qwen"
+    assert r.providers["openai"].calls == 0
+
+
+def test_nothing_saved_pay_per_use_still_answers_when_it_leads():
+    r = _router()
+    assert r.generate_request(ModelRequest(prompt="x")).provider == "anthropic"
+
+
+def test_nothing_saved_free_quota_subscription_and_local_stay_fallbacks():
+    r = _router()
+    r.providers["codex_subscription"] = _Fake("codex_subscription")
+    for name in ("qwen", "local_openai_compatible", "codex_subscription"):
+        assert r.fallback_allowed(name) is True
+    for name in ("anthropic", "openai"):
+        assert r.fallback_allowed(name) is False
+
+
+def test_lead_needs_a_credential_so_one_pay_per_use_key_still_answers():
+    """Anthropic is switched on but has no key; OpenAI is the only key."""
+    r = _router()
+    r.providers["anthropic"].configured = lambda: False
+    r.providers["anthropic"].available = lambda: False
+    assert r.generate_request(ModelRequest(prompt="x")).provider == "openai"
+    assert r.predicted_answer_route()["provider"] == "openai"
+    assert r.active_answer_route()["provider"] == "openai"
+
+
+def test_saved_chain_keeps_a_pay_per_use_provider_as_fallback(tmp_path):
+    path = tmp_path / "providers.json"
+    ProviderSettingsStore(path).update_chain(order=["qwen", "openai", "anthropic"], fallback={"openai": True})
+    before = path.read_bytes()
+    r = _router(ProviderSettingsStore(path), fail=("qwen",))
+    assert r.fallback_allowed("openai") is True
+    assert r.generate_request(ModelRequest(prompt="x")).provider == "openai"
+    assert path.read_bytes() == before
+
+
+def test_saved_chain_without_a_switch_for_a_provider_is_unchanged():
+    """A chain saved before this default: a provider it has no switch for stays a fallback."""
+    r = _router(fail=("qwen",))
+    r.settings.update_chain(order=["qwen"], fallback={})
+    assert r.generate_request(ModelRequest(prompt="x")).provider == "anthropic"
+
+
+def test_explicit_mock_still_answers_with_nothing_saved():
+    r = _router()
+    assert r.generate_request(ModelRequest(prompt="x"), provider="mock").provider == "mock"
+
+
+def test_settings_view_shows_pay_per_use_off_before_anything_is_saved():
+    cards = control_view(ModelRouter())["providers"]
+    assert any(c["billing"] == "paid" for c in cards)
+    for c in cards:
+        assert c["fallback"] is (c["billing"] != "paid"), c["id"]
+
+
+def test_a_named_pay_per_use_provider_is_still_eligible():
+    """Library consent and the report's model pick ask who could serve, not who is a fallback."""
+    r = _router()
+    assert r.eligible_providers()[:4] == NAMES
+    r.settings.update_chain(order=NAMES, fallback={"openai": False})
+    assert "openai" in r.eligible_providers()
+
+
+def test_settings_next_route_follows_the_fallback_rule(monkeypatch):
+    r = ModelRouter()
+    for name in ("anthropic", "openai"):
+        monkeypatch.setattr(r.providers[name], "configured", lambda: True, raising=False)
+    r.health.record_failure("anthropic", r.providers["anthropic"].model, code="BILLING_REQUIRED",
+                            native_code=None, message="no credit", latency_ms=1, retry_after_s=None)
+    nxt = control_view(r)["next_route"]
+    assert nxt is None or nxt["provider"] != "openai"
+    r.settings.update_chain(order=[], fallback={"openai": True})
+    assert control_view(r)["next_route"]["provider"] == "openai"

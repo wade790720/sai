@@ -154,10 +154,16 @@ _ENABLED_FORCED_BY = {"codex_subscription": "SAI_CODEX_SUBSCRIPTION"}
 def enabled_forced_by(router: Any, name: str) -> Optional[str]:
     return _ENABLED_FORCED_BY.get(name) if router.route_forced(name) else None
 
-# How each provider bills, shown beside it in the chain list.
-def _billing(name: str, kind: str, slot: Optional[ProviderKeySlot]) -> str:
+_SLOT_BY_PROVIDER = {s.provider: s for s in PROVIDER_KEY_SLOTS}
+
+
+def billing(name: str) -> str:
+    """How a provider bills: subscription, local, free or paid. Shown beside it in
+    the chain list; routing reads it for the fallback default."""
+    kind = _CARD_META.get(name, ("", "cloud"))[1]
     if kind in ("subscription", "local"):
         return kind
+    slot = _SLOT_BY_PROVIDER.get(name)
     return "free" if slot is not None and slot.tier == "free" else "paid"
 
 
@@ -217,14 +223,13 @@ def control_view(router: Any) -> dict[str, Any]:
     routes = router.health.snapshot()
     usage = router.usage.summary()
     cfg = router.config.get("providers", {})
-    slots = {s.provider: s for s in PROVIDER_KEY_SLOTS}
 
     cards: list[dict[str, Any]] = []
     for name in router._owner_sorted(list(_ORDER)):
         p = router.providers.get(name)
         if p is None:
             continue
-        slot = slots.get(name)
+        slot = _SLOT_BY_PROVIDER.get(name)
         model = getattr(p, "model", None)
         src = router.model_sources.get(name) or {}
         source = router.model_source(name)
@@ -263,7 +268,7 @@ def control_view(router: Any) -> dict[str, Any]:
                 "id": name,
                 "label": label,
                 "kind": kind,
-                "billing": _billing(name, kind, slot),
+                "billing": billing(name),
                 "fallback": router.fallback_allowed(name),
                 "configured": configured,
                 "enabled": not router.route_disabled(name),
@@ -321,9 +326,10 @@ def control_view(router: Any) -> dict[str, Any]:
             return None
         return {"provider": c["id"], "model": c["model"]}
 
-    # What the next ordinary request would try first: configured, on, and
-    # not cooling down. Predicted, not promised — a live call can still fail.
-    next_route = next((r for r in (predicted(c) for c in cards) if r is not None), None)
+    # What the next ordinary request would try first: configured, on, not
+    # cooling down, and allowed by the fallback rule. Predicted, not promised.
+    usable = set(router._drop_no_fallback([c["id"] for c in cards]))
+    next_route = next((r for r in (predicted(c) for c in cards if c["id"] in usable) if r is not None), None)
     last = router.last_success
     return {
         "active": (
