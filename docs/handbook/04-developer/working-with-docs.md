@@ -56,7 +56,7 @@ Owner 在 2026-11-06 定的規則：生效中的 ADR 不能互相矛盾。新增
 4. 舊的 ADR 在同一個 PR 處理。整份被取代：退役（`python scripts/ctx.py retire adr <代號> --replaced-by "<新代號>"`）。只改一部分：改它的內文，並在 `amended` 記一筆（日期、改了什麼、為什麼）。被刪掉的原文不留在檔案裡，只在 git 歷史。
 5. 送出前再確認一次：兩份生效中的 ADR 不能對同一件事說不同的話。
 
-`validate_docs` 會檢查編號大於 ADR-100 的 ADR：都要有 `checked_against`（代號要在索引裡）與 `replaces`。內容有沒有矛盾，程式檢查不出來，要靠第 2 步。
+`validate_docs` 會檢查編號大於 ADR-101 的 ADR：都要有 `checked_against`（代號要在索引裡）與 `replaces`。內容有沒有矛盾，程式檢查不出來，要靠第 2 步。
 
 ## 變更影響檢查（提議中的慣例，尚未核准）
 

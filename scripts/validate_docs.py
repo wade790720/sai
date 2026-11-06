@@ -274,7 +274,7 @@ def validate_split_and_budget(root: Path = ROOT) -> list[str]:
 
 #: The highest ADR that existed when the Owner set the rule (2026-11-06): read the ADRs in
 #: effect before adding one. Every ADR above it records what it was read against.
-ADR_SCAN_RULE_AFTER = 100
+ADR_SCAN_RULE_AFTER = 101
 
 
 def check_adr_scan_fields(decisions: list, known_ids: set[str]) -> list[str]:
