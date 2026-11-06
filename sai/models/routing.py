@@ -126,6 +126,10 @@ class ModelRouter:
         self.providers: dict[str, Any] = {"mock": MockProvider()}
         # name -> (monotonic stamp, provider object id, result)
         self._availability_cache: dict[str, tuple[float, int, bool]] = {}
+        # name -> on/off the environment fixed; Settings cannot change it.
+        self._forced: dict[str, bool] = {}
+        # Providers that stay off until Settings turns them on.
+        self._default_off: set[str] = set()
         # RUNTIME-SETTINGS-002. All three default to memory-only, so a router
         # built in a test never reads or writes the person's real settings.
         self.settings = settings or ProviderSettingsStore()
@@ -258,8 +262,14 @@ class ModelRouter:
         except ValueError:
             return None
 
+    def route_forced(self, name: str) -> bool:
+        return name in self._forced
+
     def route_disabled(self, name: str) -> bool:
-        return self.settings.get(name).get("enabled") is False
+        if name in self._forced:
+            return not self._forced[name]
+        stored = self.settings.get(name).get("enabled")
+        return (name in self._default_off) if stored is None else stored is False
 
     def _init_providers(self) -> None:
         providers_cfg = self.config.get("providers", {})
@@ -295,17 +305,22 @@ class ModelRouter:
                     enabled=True,
                 )
 
-        # Off unless config or SAI_CODEX_SUBSCRIPTION=1 turns it on. When on, it
+        # SAI_CODEX_SUBSCRIPTION: 0 = not registered (no Settings card), 1 = forced on,
+        # unset = registered and switched in Settings, off until then. When on, it
         # leads every chain: the point is to answer from the Owner's ChatGPT plan.
         codex_cfg = providers_cfg.get("codex_subscription") or {}
         codex_flag = (os.environ.get("SAI_CODEX_SUBSCRIPTION") or "").strip().lower()
-        if codex_flag in ("1", "true", "on") or (codex_flag == "" and codex_cfg.get("enabled", False)):
+        if codex_flag not in ("0", "false", "off"):
             self.providers["codex_subscription"] = CodexCliProvider(
                 model=self._pick_model("codex_subscription", "SAI_CODEX_MODEL", str(codex_cfg.get("model") or "")),
                 command=codex_cfg.get("command") or None,
                 timeout=float(codex_cfg.get("timeout_seconds", 180)),
                 enabled=True,
             )
+            if codex_flag in ("1", "true", "on"):
+                self._forced["codex_subscription"] = True
+            elif not codex_cfg.get("default_on", False):
+                self._default_off.add("codex_subscription")
 
         hermes_cfg = providers_cfg.get("hermes", {})
         if hermes_cfg.get("enabled", False):
@@ -558,7 +573,7 @@ class ModelRouter:
         ):
             if name not in chain and name in self.providers:
                 chain.append(name)
-        if "codex_subscription" in self.providers:
+        if "codex_subscription" in self.providers and not self.route_disabled("codex_subscription"):
             chain = ["codex_subscription"] + [n for n in chain if n != "codex_subscription"]
         if provider and provider in self.providers:
             # Explicit preference first, then remaining fallbacks

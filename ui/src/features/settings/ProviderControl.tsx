@@ -17,10 +17,11 @@ import { useDialogFocus } from './useDialogFocus'
 import { useSettingsCopy } from './settingsCopy'
 import { hasAuthoritativeQuota } from './calmUx'
 import { ModelPicker, describeModel } from './ModelPicker'
-import { checkReport, clockHm, formatTokens, humanStatus, reasonWord, routeSentence, statusTone } from './statusLanguage'
+import { LOGIN_TEXT, checkReport, clockHm, formatTokens, humanStatus, reasonWord, routeSentence, statusTone } from './statusLanguage'
 import { CAPABILITY_LABEL, chainModelStatus, expiringSoon, localToday } from './modelChain'
 import { connectionErrorMessage } from '../../lib/runtimeConnection'
 import { Select } from '../../components/Listbox'
+import { SubscriptionLogin } from './SubscriptionLogin'
 import './settings.css'
 
 type KeyId = 'openai' | 'anthropic' | 'kimi' | 'groq' | 'qwen' | 'nvidia' | 'cerebras'
@@ -101,9 +102,10 @@ export function ProviderControl({
     void load()
   }, [load, refreshToken])
 
-  // Cloud first, then local; the local card keeps its own left border.
+  // Subscription first, then cloud, then local; the local card keeps its own left border.
   const cards = useMemo(
     () => [
+      ...(view?.providers || []).filter((p) => p.kind === 'subscription'),
       ...(view?.providers || []).filter((p) => p.kind === 'cloud' && p.id !== 'mock'),
       ...(view?.providers || []).filter((p) => p.kind === 'local'),
     ],
@@ -208,6 +210,7 @@ export function ProviderControl({
             local={card.kind === 'local'}
             active={view.active?.provider === card.id}
             keySlot={renderKey?.(card, load)}
+            onView={setView}
             onOpen={() => setDrawer({ kind: 'engine', card })}
             onToggle={async (enabled) => {
               setView(await runtimeProviderSettings(card.id, { enabled }))
@@ -247,11 +250,19 @@ export function ProviderControl({
   )
 }
 
+/** A subscription that is not signed in says so, instead of "no key". */
+function cardStatus(card: ProviderCard): string {
+  return card.login && card.login.state !== 'SIGNED_IN'
+    ? LOGIN_TEXT[card.login.state]
+    : humanStatus(card.health, card.route, card.configured)
+}
+
 function EngineCard({
   card,
   active,
   local,
   keySlot,
+  onView,
   onOpen,
   onToggle,
 }: {
@@ -259,6 +270,7 @@ function EngineCard({
   active?: boolean
   local?: boolean
   keySlot?: ReactNode
+  onView: (view: ControlCenter) => void
   onOpen: () => void
   /** Persist enable/disable via existing POST …/settings. Must throw on failure. */
   onToggle: (enabled: boolean) => Promise<void>
@@ -269,7 +281,8 @@ function EngineCard({
   const [saved, setSaved] = useState(false)
   const [toggleErr, setToggleErr] = useState<string | null>(null)
   const tone = statusTone(card.health, card.route, card.configured)
-  const status = humanStatus(card.health, card.route, card.configured)
+  const status = cardStatus(card)
+  const forcedBy = card.enabled_forced_by
   const modelText = card.chain_next
     ? `${card.chain_next.model}（${copy('鏈')} ${card.chain_next.position}/${card.chain_next.length}）`
     : card.model
@@ -324,7 +337,11 @@ function EngineCard({
           </span>
         )}
       </button>
-      {keySlot && <div className="sai-engine-card__key">{keySlot}</div>}
+      {(keySlot || card.login) && (
+        <div className="sai-engine-card__key">
+          {keySlot ?? <SubscriptionLogin card={card} onView={onView} />}
+        </div>
+      )}
       <div className="sai-engine-card__foot">
         <button
           type="button"
@@ -332,7 +349,7 @@ function EngineCard({
           role="switch"
           aria-checked={enabled} aria-busy={busy}
           aria-label={`${local ? copy('本機模型') : card.label} ${enabled ? copy('啟用') : copy('停用')}`}
-          disabled={busy}
+          disabled={busy || !!forcedBy}
           onClick={(e) => {
             e.stopPropagation()
             void handleToggle()
@@ -343,6 +360,7 @@ function EngineCard({
           </span>
           <span className="sai-engine-switch__label">{busy ? copy('儲存中…') : copy(enabled ? '啟用' : '停用')}</span>
         </button>
+        {forcedBy && <p className="sai-settings__feedback">{copy(`由 .env.local 的 ${forcedBy} 控制`)}</p>}
         <p role="status" className="sai-settings__feedback">{saved && !toggleErr && !busy ? copy('已儲存') : ''}</p>
         {toggleErr && <p role="alert" className="sai-engine-card__err">{copy(toggleErr)} {copy('請先檢查執行環境的程序與連線，再試一次。')}</p>}
       </div>
@@ -400,7 +418,8 @@ function EngineDrawer({
   const viewingCurrent = named === card.model
   const shownHealth = known?.health ?? (viewingCurrent ? card.health : 'UNKNOWN')
   const tone = statusTone(shownHealth, known, card.configured)
-  const status = humanStatus(shownHealth, known, card.configured)
+  const status =
+    card.login && card.login.state !== 'SIGNED_IN' ? LOGIN_TEXT[card.login.state] : humanStatus(shownHealth, known, card.configured)
   const observedForModel = card.usage_observed
     .filter((u) => u.model === (model.trim() || card.model))
     .reduce((n, u) => n + u.input_tokens + u.output_tokens, 0)
@@ -938,7 +957,7 @@ function RouterDiagnostics({ view }: { view: ControlCenter }) {
             <li key={p.id}>
               <strong>{p.label}</strong>
               {' → '}
-              {copy(humanStatus(p.health, p.route, p.configured))}
+              {copy(cardStatus(p))}
               {p.route?.last_provider_error_code && (
                 <span className="sai-engines__mono"> ({p.route.last_provider_error_code})</span>
               )}

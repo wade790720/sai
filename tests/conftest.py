@@ -139,6 +139,8 @@ def _sai_sandbox(tmp_path, request, _local_probe_sink):
         # real_provider tests — a live probe must still hit the real local URL.
         # After credential strip so a .env SAI_LOCAL_BASE_URL is not deleted.
         monkeypatch.setenv("SAI_LOCAL_BASE_URL", _local_probe_sink)
+        # Codex detection runs PowerShell and `codex login status` on the host; codex tests opt back in.
+        monkeypatch.setenv("SAI_CODEX_SUBSCRIPTION", "0")
     before = len(SANDBOX.violations)
     try:
         yield root

@@ -1,11 +1,16 @@
 system:
   name: Sai
-  version: "0.28"
+  version: "0.29"
   type: Personal Cognitive Operating System
   project_root: "C:\\Users\\Wade_TPE\\Documents\\Sai"
   status: Active
   authority: Wade + Sai Architecture Review
   change_note: >
+    2026-11-06 (CODEX-SUB-SETTINGS-001 / ADR-097, Owner asked to land it):
+    version 0.29. The ChatGPT subscription provider (codex_subscription) has a
+    Settings card: login state, sign in, sign out and an on/off switch. It is
+    off until the Owner turns it on; SAI_CODEX_SUBSCRIPTION=0 removes it and
+    =1 forces it on (provider_control.subscription).
     2026-11-03 (DOMAIN-REPORT-P0-001 / ADR-096): version 0.28. New section
     domain_report: a five-phase Domain research report as a Library job.
     2026-11-01 (DOCS-ARCHIVE-001 / ADR-095, Owner review table): version
