@@ -43,6 +43,8 @@ data/capture/**
 data/skills/**
 # ADR-069: the sandbox root (demo data, reset at will).
 data/sandbox/**
+# Reflex shadow comparisons are written by the running Workspace.
+data/reflex/**
 data/knowledge/staging/**
 # Fetched connector content — the person's own material from Notion etc.
 data/connectors/**
