@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="zh-Hant">
+  <head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Sai</title>
+    <style>
+      :root { color-scheme: light dark; font-family: "Segoe UI", "Microsoft JhengHei", sans-serif; }
+      body { margin: 0; min-height: 100vh; display: grid; place-items: center; background: #faf8f4; color: #343934; }
+      main { width: min(580px, 80vw); }
+      .brand { font: 52px Georgia, serif; letter-spacing: -3px; margin-bottom: 40px; }
+      h1 { font-size: 22px; font-weight: 500; }
+      p { line-height: 1.8; white-space: pre-wrap; overflow-wrap: anywhere; }
+      #detail { font-size: 13px; color: #626a61; }
+      @media (prefers-color-scheme: dark) { body { background: #171b18; color: #e6e8df; } #detail { color: #a5ada4; } }
+    </style>
+  </head>
+  <body>
+    <main>
+      <div class="brand">Sai</div>
+      <h1 id="title">正在開啟 Sai</h1>
+      <p id="message">正在連接本機服務，請稍候。</p>
+      <p id="detail"></p>
+    </main>
+  </body>
+</html>

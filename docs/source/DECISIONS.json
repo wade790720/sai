@@ -108,5 +108,6 @@
   {"id": "ADR-101", "title": "Every model of an enabled provider is checked in the background when Sai opens", "status": "accepted", "date": "2026-11-06", "area": "runtime", "file": "decisions/ADR-101.json"},
   {"id": "ADR-108", "title": "Library retrieval is hybrid: lexical and embedding candidates, fused and reranked, under a retrieval grant; the vector index is derived data", "status": "accepted", "date": "2026-11-06", "area": "knowledge", "file": "decisions/ADR-108.json"},
   {"id": "ADR-109", "title": "The v8.4 shell replaces the default V4 entrance with Today, Chats and Map", "status": "accepted", "date": "2026-11-07", "area": "ui", "file": "decisions/ADR-109.json"},
-  {"id": "ADR-110", "title": "Every chat turn looks in the Library and in Personal Context, and relevance decides what is used; there is no question type", "status": "accepted", "date": "2026-11-06", "area": "runtime", "file": "decisions/ADR-110.json"}
+  {"id": "ADR-110", "title": "Every chat turn looks in the Library and in Personal Context, and relevance decides what is used; there is no question type", "status": "accepted", "date": "2026-11-06", "area": "runtime", "file": "decisions/ADR-110.json"},
+  {"id": "ADR-111", "title": "Owner-only Windows desktop shell starts or attaches to the existing Python runtime", "status": "accepted", "date": "2026-11-07", "area": "architecture", "file": "decisions/ADR-111.json"}
 ]

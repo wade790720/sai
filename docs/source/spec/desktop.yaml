@@ -1,0 +1,29 @@
+desktop:
+  task: DESKTOP-TAURI-001
+  decision: ADR-111
+  scope: Owner-only Windows Tauri 2 shell using local Python; unsigned NSIS installer.
+  configuration:
+    schema_version: 1
+    file: launch.json beside the installed executable, generated during release preparation.
+    override: SAI_DESKTOP_CONFIG replaces the whole JSON file.
+    fields: [version, executable, args, working_directory, sai_root, port, ui_dist]
+    defaults: Direct python -m sai.runtime.server, validated stable repository as working_directory and sai_root, port 8787.
+    ui_dist: Null selects packaged ui resources. Explicit absolute path passes through SAI_UI_DIST; Python otherwise keeps repo/ui/dist.
+    boundary: No runtime repository guessing, worktree paths, secrets, data copies, dotenv loading, or migration in the shell.
+  lifecycle:
+    instance: Register single-instance first. A second launch focuses the existing window without reconfiguration.
+    preflight: Probe 127.0.0.1 at the configured port. Only an actual refused connection permits spawn. Reject malformed, non-Sai, timed-out, or occupied endpoints visibly.
+    identity: Require ok, positive PID, matching port, started_at and workspace_id. Git commit and SPEC version are nullable metadata for valid isolated roots.
+    owned: One worker retains the direct Child handle. Readiness must match Child.id. A ready response alone never grants process ownership.
+    attached: Closing never sends shutdown and never kills the attached runtime. Its served UI and data remain authoritative.
+    shutdown: A fresh per-child token, exact Origin and X-Sai-Shutdown-Token authorize shutdown only while identity still matches. Bounded fallback kills and waits only on the retained Child handle.
+    cancellation: Close during startup cancels and cleans up any spawned child. Main-thread closing state rejects late Ready and Failed notices. Native exit waits for cleanup.
+    budgets: HTTP 3 seconds, startup 60 seconds plus the final bounded probe, graceful shutdown 5 seconds after the bounded identity probe and request, forced-exit wait 5 seconds.
+    errors: Local loading/error page shows a bounded actionable error and configuration path. No stdout, environment, key, token, or raw HTML dumps.
+    crash_limit: Forced application termination or native crash does not guarantee child cleanup.
+  security:
+    webview: No invoke handlers or remote native capabilities. Navigation is limited to the built-in page and exact configured loopback origin. New windows are denied.
+    binding: Child command appends --host 127.0.0.1 and the configured port; args cannot override them.
+    isolation: SAI_REQUIRE_ISOLATED_ROOT=1 or SAI_AUTOSTART=isolated rejects 8787 before any probe. Python retains its isolated-root guard.
+  unchanged: Existing runtime APIs, Vite development flow, data/, .env locations, and browser access on 127.0.0.1.
+  excluded: Public distribution, bundled Python/PyInstaller, login, cloud hosting, updates, signing and data migration.

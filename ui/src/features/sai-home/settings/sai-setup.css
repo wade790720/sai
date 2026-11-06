@@ -322,6 +322,8 @@
 
 .sn-set-first {
   width: min(500px, 100%);
+  max-height: calc(100dvh - 32px);
+  overflow-y: auto;
   box-sizing: border-box;
   padding: var(--sai-space-22) var(--sai-space-24);
   border: 1px solid color-mix(in srgb, var(--sai-sem-cognition) 30%, transparent);

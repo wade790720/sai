@@ -1,0 +1,24 @@
+{
+  "id": "ADR-111",
+  "title": "Owner-only Windows desktop shell starts or attaches to the existing Python runtime",
+  "status": "accepted",
+  "date": "2026-11-07",
+  "spec_version": "0.38",
+  "area": "architecture",
+  "context": "DESKTOP-TAURI-001 records the Owner's decision of 2026-11-06 to bring an installer forward from ROADMAP v3.5. This first installer is only for the Owner, uses local Python, and follows the merged runtime-served UI and v8.4 interface. The broader installer-v1-5 node promises a bundled sidecar usable by a second person, so this narrower shell does not complete that node.",
+  "decision": "(1) Add a Windows Tauri 2 shell and unsigned NSIS installer. Keep the runtime in Python. (2) Probe the configured loopback status endpoint first. Attach to a valid Sai. Only connection refusal permits spawning a direct executable with arguments. Only the retained Child handle grants cleanup authority; readiness must match its PID. Closing an attached window leaves its runtime untouched. Closing an owned window requests token-authenticated shutdown, then uses a bounded fallback on that handle. Startup cancellation follows the same ownership rule. (3) Generate one versioned deployment configuration with the validated stable repository, data root, command, port and UI path. SAI_DESKTOP_CONFIG replaces the file. Never bake the build worktree into the application or guess a runtime repository path. Bundle the built UI and pass its path through SAI_UI_DIST. (4) The interface keeps no native IPC, shell or filesystem capability. Navigation stays on the exact configured loopback origin or local loading/error page. A second desktop launch only focuses the existing window. (5) Data stays in data/, keys stay in .env or .env.local, and the web runtime stays on 127.0.0.1. There is no login, update, signing, Python packaging or data migration in this ticket. Vite development and runtime APIs are unchanged. (6) Engineering verification and native product acceptance are recorded separately in CURRENT_STATE and the ticket report.",
+  "consequences": "The Owner can open one application while browser access shares the same runtime and data. Local Python and the configured stable checkout remain prerequisites. Attaching preserves the existing runtime's UI distribution. Forced process termination or a native shell crash does not guarantee child cleanup. Public distribution and a bundled Python sidecar remain future work; installer-v1-5 stays future.",
+  "checked_against": [
+    "ADR-001",
+    "ADR-021",
+    "ADR-052",
+    "ADR-069",
+    "ADR-079",
+    "ADR-097",
+    "ADR-101",
+    "ADR-103",
+    "ADR-109"
+  ],
+  "replaces": "nothing",
+  "acceptance_note": "The Owner's 2026-11-06 approval is recorded in DESKTOP-TAURI-001. It authorizes this earlier Owner-only shell and its SPEC/ADR updates. No still-effective ADR clause is replaced, and the broader public sidecar capability is not claimed shipped."
+}
