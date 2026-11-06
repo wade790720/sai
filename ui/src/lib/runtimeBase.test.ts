@@ -84,3 +84,36 @@ it('stays on the person runtime when storage blocks the switch', () => {
   setSandboxPort(8788)
   expect(getRuntimeApiBase()).toBe(PERSON)
 })
+
+
+it('uses the page origin in production while retaining sandbox and owner launcher routing', async () => {
+  vi.resetModules()
+  vi.stubEnv('DEV', false)
+  vi.stubEnv('VITE_SAI_API', '')
+  vi.stubGlobal('window', { location: { origin: 'http://localhost:19327' } })
+  try {
+    const mod = await import('./runtimeApi')
+    expect(mod.getRuntimeApiBase()).toBe('http://localhost:19327')
+    expect(mod.isRuntimeApiConfigured()).toBe(true)
+    mod.setSandboxPort(19328)
+    await mod.runtimeStatus()
+    await mod.runtimeSandboxStatus()
+    expect(urls).toEqual(['http://127.0.0.1:19328/v1/status', 'http://localhost:19327/v1/sandbox/status'])
+  } finally {
+    vi.unstubAllEnvs()
+    vi.resetModules()
+  }
+})
+
+it('retains the Vite development runtime default', async () => {
+  vi.resetModules()
+  vi.stubEnv('DEV', true)
+  vi.stubEnv('VITE_SAI_API', '')
+  try {
+    const mod = await import('./runtimeApi')
+    expect(mod.getRuntimeApiBase()).toBe('http://127.0.0.1:8787')
+  } finally {
+    vi.unstubAllEnvs()
+    vi.resetModules()
+  }
+})

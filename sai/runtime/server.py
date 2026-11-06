@@ -27,6 +27,7 @@ from urllib.parse import quote, unquote
 from sai.attachments import AttachmentError
 from sai.models.model_catalog import ModelCatalog
 from sai.runtime import domain_names, http_input, self_document, turns
+from sai.runtime.ui_static import UiFiles, UiResponse
 from typing import Any, Optional
 from urllib.parse import parse_qs, urlparse
 
@@ -58,6 +59,8 @@ from sai.runtime.personal_context import _CONFIRMATION_KEYS, DEFAULT_WORKSPACE_I
 from sai.runtime.safe_source import outward, safe_url
 from sai.runtime.schema import SaiRequest, SelectedContext
 from sai.runtime.stream import get_default_publisher
+
+UI_DIST = Path(__file__).resolve().parents[2] / "ui" / "dist"
 
 _CORE: Optional[SaiCore] = None
 _CORE_LOCK = threading.Lock()
@@ -159,6 +162,11 @@ _LOOPBACK_HOSTS = frozenset({"127.0.0.1", "localhost", "[::1]"})
 _AUTHORITY = re.compile(
     r"(?:\[[0-9A-Za-z:._~!$&'()*+,;=-]+\]|(?:[A-Za-z0-9._~!$&'()*+,;=-]|%[0-9A-Fa-f]{2})*)(?::[0-9]+)?"
 )
+
+
+def _runtime_ui_origins(port: int) -> frozenset[str]:
+    suffix = "" if port == 80 else f":{port}"
+    return frozenset(f"http://{host}{suffix}" for host in _LOOPBACK_HOSTS)
 
 
 def _read_now_view(core: SaiCore) -> dict[str, Any]:
@@ -400,6 +408,35 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
     def log_message(self, format: str, *args: Any) -> None:  # noqa: A003
         return
 
+    def _ui_origin_allowed(self, origin: str | None) -> bool:
+        if origin is None:
+            return False
+        if origin in _ALLOWED_ORIGINS:
+            return True
+        authority = self.headers.get("Host", "").lower()
+        port = self.server.server_address[1]
+        if port == 80 and authority.endswith(":80"):
+            authority = authority[:-3]
+        return origin == f"http://{authority}" and origin in _runtime_ui_origins(port)
+
+    def _ui_request_allowed(self) -> bool:
+        origin = self.headers.get("Origin")
+        if origin is not None:
+            return self._ui_origin_allowed(origin)
+        return self.command == "GET" and self.headers.get("Sec-Fetch-Site") == "same-origin"
+
+    def _write_ui(self, response: UiResponse, *, head_only: bool = False) -> None:
+        self.send_response(response.status)
+        self.send_header("Content-Type", response.content_type)
+        self.send_header("Content-Length", str(len(response.body)))
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.send_header("Cache-Control", "no-store")
+        self._send_connection_header()
+        self.end_headers()
+        if not head_only:
+            self.wfile.write(response.body)
+        self._finish_response_lifecycle()
+
     def _cors(self) -> None:
         origin = self.headers.get("Origin")
         # Reject arbitrary Origin by default — only echo back an explicitly
@@ -408,7 +445,7 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
         # browsers, not by this server refusing the request itself.
         # M5: the paired extension only on /v1/capture/*, only after the capture check passed.
         capture_ok = self.__dict__.pop("_capture_cors", False)
-        if origin in _ALLOWED_ORIGINS or (origin and self._capture_cors_ok(origin, capture_ok)):
+        if self._ui_origin_allowed(origin) or (origin and self._capture_cors_ok(origin, capture_ok)):
             self.send_header("Access-Control-Allow-Origin", origin)
             self.send_header("Vary", "Origin")
         self.send_header("Access-Control-Allow-Methods", "GET, POST, PUT, PATCH, DELETE, OPTIONS")
@@ -758,7 +795,7 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
         plain text opens inline; anything else (HTML too) is a download, so no script
         in an uploaded file runs with the app's origin. Never cached.
         """
-        if self.headers.get("Origin") not in _ALLOWED_ORIGINS:
+        if not self._ui_request_allowed():
             self._json(403, {"ok": False, "error": "forbidden_origin"})
             return
         if not source_id or "/" in source_id or "\\" in source_id or library.page(source_id) is None:
@@ -793,7 +830,7 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
         uploaded bytes. Only for the allowed UI origin (a page elsewhere
         cannot embed it: an <img> carries no Origin), only in scope, never
         cached by the browser."""
-        if self.headers.get("Origin") not in _ALLOWED_ORIGINS:
+        if not self._ui_request_allowed():
             self._json(403, {"ok": False, "error": "forbidden_origin"})
             return
         try:
@@ -1400,13 +1437,16 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
                                                 ("POST", "stop")}:
             self._json(404, {"ok": False, "error": "not_found"})
             return
-        if method == "POST" and self.headers.get("Origin") not in _ALLOWED_ORIGINS:
+        if method == "POST" and not self._ui_request_allowed():
             self._json(403, {"ok": False, "error": "forbidden_origin"})
             return
         if _SANDBOX_LAUNCHER is None:
             from sai.paths import get_sai_root
 
-            _SANDBOX_LAUNCHER = SandboxLauncher(get_sai_root())
+            _SANDBOX_LAUNCHER = SandboxLauncher(
+                get_sai_root(),
+                parent_origins=_runtime_ui_origins(self.server.server_address[1]),
+            )
         try:
             self._json(200, {"ok": True, **getattr(_SANDBOX_LAUNCHER, action)()})
         except SandboxError as err:
@@ -1441,7 +1481,7 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
                 self._json(200, {"ok": True, "auth_url": url})
             elif method == "POST" and sub == "picker":
                 # Hands the browser a short-lived access token, so the UI origin only.
-                if self.headers.get("Origin") not in _ALLOWED_ORIGINS:
+                if not self._ui_request_allowed():
                     self._json(403, {"ok": False, "error": "forbidden_origin"})
                     return
                 self._json(200, {"ok": True, **oauth.picker_session()}, scrub=False)
@@ -1490,7 +1530,7 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
     def _reject_untrusted_mutation(self) -> bool:
         """True (and the response already sent) when this write must not run."""
         origin = self.headers.get("Origin")
-        if origin is not None and origin not in _ALLOWED_ORIGINS:
+        if origin is not None and not self._ui_origin_allowed(origin):
             self._json(403, {"ok": False, "error": "forbidden_origin"})
             return True
 
@@ -1591,7 +1631,7 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
                 "received_at": rec["received_at"]}})
             return
 
-        if origin not in _ALLOWED_ORIGINS:
+        if not self._ui_request_allowed():
             self._json(403, {"ok": False, "error": "forbidden_origin"})
             return
         if path == "/v1/capture/pair" and method == "POST":
@@ -1640,6 +1680,13 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
         self.end_headers()
         self._finish_response_lifecycle()
 
+    def do_HEAD(self) -> None:  # noqa: N802
+        response = UiFiles(UI_DIST).respond(self.path)
+        if response is None:
+            self.send_error(501, "Unsupported method ('HEAD')")
+            return
+        self._write_ui(response, head_only=True)
+
     def do_GET(self) -> None:  # noqa: N802
         parsed = urlparse(self.path)
         path = parsed.path
@@ -1649,6 +1696,10 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
         if (self.headers.get("Origin") or "").startswith("chrome-extension://"):
             # M5: an extension reads only /v1/capture/*, never the person's other data.
             self._json(403, {"ok": False, "error": "forbidden_origin"})
+            return
+        response = UiFiles(UI_DIST).respond(self.path)
+        if response is not None:
+            self._write_ui(response)
             return
         qs = parse_qs(parsed.query)
         if path.startswith("/v1/sandbox/"):

@@ -1,10 +1,10 @@
 /**
  * Sai Core local runtime client.
  *
- * Browser → http://127.0.0.1:8787 → SaiCore → ModelRouter
+ * Browser → local runtime → SaiCore → ModelRouter
  * Never send provider credentials from the browser.
  *
- * Default: http://127.0.0.1:8787
+ * Default: page origin in built UI; http://127.0.0.1:8787 in Vite development.
  * Override: VITE_SAI_API — an absolute origin, or a same-origin path such as
  * `/api` that the dev proxy (vite.config.ts) or the hosting server forwards.
  * Start: python -m sai.runtime.server --live-prefer
@@ -20,10 +20,10 @@ import type { Collection, Route } from '../features/sai-home/collection/model'
 import type { EssenceConflict, LibraryJob, LibraryPage, LibraryProposal, LibrarySource, LibraryTree, SentenceEvidence } from '../features/sai-home/knowledge/library/model'
 export type { AttachmentReceipt, EgressRoute } from '../features/home/attachments/model'
 
-const DEFAULT_BASE = 'http://127.0.0.1:8787'
+const DEFAULT_BASE = import.meta.env.DEV ? 'http://127.0.0.1:8787' : window.location.origin
 
 const BASE = (
-  (import.meta.env.VITE_SAI_API as string | undefined)?.trim() || DEFAULT_BASE
+  import.meta.env.VITE_SAI_API?.trim() || DEFAULT_BASE
 ).replace(/\/$/, '')
 
 const SANDBOX_KEY = 'sai.sandbox'

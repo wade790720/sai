@@ -64,8 +64,9 @@ class SandboxLauncher:
     """One sandbox process per machine, tracked by the runtime that started it."""
 
     def __init__(self, sai_root: Path, *, port: Optional[int] = None, spawn: Callable[..., Any] = subprocess.Popen,
-                 ready_timeout_s: float = 120.0) -> None:
+                 ready_timeout_s: float = 120.0, parent_origins: frozenset[str] | set[str] = frozenset()) -> None:
         self.sai_root = Path(sai_root)
+        self._parent_origins = frozenset(parent_origins)
         self.port = port or int(os.environ.get("SAI_SANDBOX_PORT") or DEFAULT_PORT)
         self.root = sandbox_root_for(self.sai_root)
         self._spawn = spawn
@@ -79,6 +80,9 @@ class SandboxLauncher:
 
     def env(self) -> dict[str, str]:
         env = scrub_env(os.environ)
+        env["SAI_ALLOWED_ORIGINS"] = ",".join(sorted(
+            self._parent_origins | {origin.strip() for origin in env.get("SAI_ALLOWED_ORIGINS", "").split(",") if origin.strip()}
+        ))
         env.pop("SAI_REQUIRE_ISOLATED_ROOT", None)  # the sandbox guard replaces it in the child
         # SAI_SANDBOX_PARENT_PID: the child exits when this runtime goes away.
         env.update(SAI_ROOT=str(self.root), SAI_WORKSPACE_ID=WORKSPACE_ID, SAI_REAL_ROOT=str(self.sai_root),
