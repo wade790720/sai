@@ -1,7 +1,0 @@
-{
-  "task": "V4 wave 1 home fixes: HOME-CHAT-STAY, HOME-MAP-FIT, ACTIVITY-REAL-EVENTS, DAILY-DRAFT-CLARITY; Owner feedback fixes HOME-VIEW-STRIP, HOME-ANSWER-RIGHT, HOME-COMPOSER-MULTILINE, HOME-ROOT-CLIP",
-  "status": "IMPLEMENTED; merged to local main (merge 30e35cc, not pushed). The four feedback fixes were committed directly on main after 30e35cc (f911e48, 8a52ff4, 78d6275, ee3aabe)",
-  "commits": "HOME-CHAT-STAY d639465; HOME-MAP-FIT d713c8f; ACTIVITY-REAL-EVENTS dd8e686; DAILY-DRAFT-CLARITY 4d9ad8b; HOME-VIEW-STRIP f911e48; HOME-ANSWER-RIGHT 8a52ff4; HOME-COMPOSER-MULTILINE 78d6275; HOME-ROOT-CLIP ee3aabe",
-  "behavior": "A question on the V4 home answers in a card beside the orb (no jump to Chat); the collapsed orbit fits the window and opens one item per part; Recent activity shows growth, highlight, daily and skill events from GET /v1/events; each daily plan item ends with one 'Basis:' line; View strip under the composer; answer card on the right; composer grows to eight lines (Shift+Enter); the fixed home root clips instead of scrolling",
-  "tests": "on the branch vitest, tsc and the related pytest green (no counts recorded); after merge 30e35cc Fable checked 24 files, +419/-53"
-}

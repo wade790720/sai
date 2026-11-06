@@ -10,6 +10,8 @@ loads it here; the result is the same object the single file used to parse to.
     CURRENT_STATE.json each key is inline, {"$file": path} or
                        {"$dir": dir, "order": [names]} (one JSON file per name)
     DECISIONS.json     rows {id, title, status, ..., "file"}; each file holds one ADR
+    retired parts      the file is deleted; the index keeps one line
+                       {id or key, title, retired_on, replaced_by} (see retired_index)
     LOG.jsonl          unchanged single file (row numbers are referenced by
                        scripts/verify_log_corrections.py)
 
@@ -27,10 +29,10 @@ from typing import Any, Optional
 import yaml
 
 INDEX_KEY = "_index"
-#: CURRENT_STATE.json: {"keys": [...], "systems": [...]} moved to state/archive/.
-ARCHIVED_KEY = "_archived"
-#: ADR statuses that mean "no longer in effect"; their files live in decisions/archive/.
-RETIRED_STATUSES = ("deprecated", "superseded")
+#: CURRENT_STATE.json: the list of retired lines. SPEC.yaml calls its list `retired`.
+RETIRED_KEY = "_retired"
+#: What a retired line holds besides its id or key.
+RETIRED_FIELDS = ("title", "retired_on", "replaced_by")
 SPEC_FILE = "SPEC.yaml"
 STATE_FILE = "CURRENT_STATE.json"
 DECISIONS_FILE = "DECISIONS.json"
@@ -51,6 +53,8 @@ BUDGET_EXEMPT: dict[str, str] = {}
 
 _CJK = re.compile(r"[⺀-鿿가-힯豈-﫿＀-￯　-〿]")
 _TOP_KEY = re.compile(r"^([A-Za-z_][\w-]*):")
+_DATE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
+_ADR_ID = re.compile(r"ADR-\d+")
 
 
 def estimate_tokens(text: str) -> int:
@@ -138,7 +142,7 @@ def load_state(state_path: Path) -> dict:
     out: dict[str, Any] = {}
     for key, value in data.items():
         if key.startswith("_"):
-            continue  # _index, _archived: layout metadata, not state
+            continue  # _index, _retired: layout metadata, not state
         if isinstance(value, dict) and "$file" in value:
             out[key] = _load_json(base / value["$file"])
         elif isinstance(value, dict) and "$dir" in value:
@@ -167,29 +171,28 @@ def state_part_files(state_path: Path) -> dict[str, Path]:
     return files
 
 
-def state_archive_files(state_path: Path) -> dict[str, Path]:
-    """Archived STATE entries ('key' or 'systems.name') and their files in state/archive/."""
-    data = _load_json(state_path)
-    archived = data.get(ARCHIVED_KEY) if isinstance(data, dict) else None
-    if not isinstance(archived, dict):
-        return {}
-    base = state_path.parent / "state" / "archive"
-    files = {k: base / f"{k}.json" for k in archived.get("keys") or []}
-    files.update({f"systems.{n}": base / "systems" / f"{n}.json" for n in archived.get("systems") or []})
-    return files
+def dump_state_index(data: dict) -> str:
+    """The STATE index as text: retired lines last, one per line."""
+    body = json.dumps({k: v for k, v in data.items() if k != RETIRED_KEY}, ensure_ascii=False, indent=2)
+    retired = data.get(RETIRED_KEY)
+    if not retired:
+        return body + "\n"
+    lines = ",\n".join("    " + json.dumps(row, ensure_ascii=False) for row in retired)
+    return body[: body.rindex("\n}")] + f',\n  "{RETIRED_KEY}": [\n{lines}\n  ]\n}}\n'
 
 
 # --- DECISIONS --------------------------------------------------------------
 
 def _is_decision_index(rows: Any) -> bool:
-    return isinstance(rows, list) and bool(rows) and all(isinstance(r, dict) and "file" in r for r in rows)
+    return isinstance(rows, list) and bool(rows) and all(
+        isinstance(r, dict) and ("file" in r or "retired_on" in r) for r in rows)
 
 
 def load_decisions(decisions_path: Path) -> list:
     rows = _load_json(decisions_path)
     if not _is_decision_index(rows):
         return rows
-    return [_load_json(decisions_path.parent / row["file"]) for row in rows]
+    return [_load_json(decisions_path.parent / row["file"]) for row in rows if "file" in row]
 
 
 INDEX_FIELDS = ("id", "title", "status", "date", "area")
@@ -260,16 +263,9 @@ def check_layout(source: Path) -> tuple[list[str], list[str]]:
                 errors.append(f"{rel}: a section file holds exactly one top-level key, before any other content ({len(keys)} found)")
             if not text.endswith("\n"):
                 errors.append(f"{rel}: must end with a newline")
-        for path in sorted((source / "spec").glob("*.yaml")):
+        for path in sorted((source / "spec").rglob("*.yaml")):
             if path.resolve() not in named:
-                errors.append(f"spec/{path.name} is not listed in SPEC.yaml sections")
-        archived = [source / rel for rel in index.get("archived") or []]
-        for path in archived:
-            if not path.is_file():
-                errors.append(f"SPEC.yaml archived names a missing file: {_rel(path, source)}")
-        for path in sorted((source / "spec" / "archive").glob("*.yaml")):
-            if path.resolve() not in {a.resolve() for a in archived}:
-                errors.append(f"spec/archive/{path.name} is not listed in SPEC.yaml archived")
+                errors.append(f"{_rel(path, source)} is not listed in SPEC.yaml sections")
         if not errors:
             full = spec_text(spec_path)
             version = str(((yaml.safe_load(full) or {}).get("system") or {}).get("version", ""))
@@ -282,11 +278,7 @@ def check_layout(source: Path) -> tuple[list[str], list[str]]:
     data = _load_json(state_path)
     if isinstance(data, dict) and INDEX_KEY in data:
         named = set()
-        live = state_part_files(state_path)
-        archived = state_archive_files(state_path)
-        for key in set(live) & set(archived):
-            errors.append(f"CURRENT_STATE '{key}' is both live and archived")
-        for key, path in {**live, **archived}.items():
+        for key, path in state_part_files(state_path).items():
             if not path.is_file():
                 errors.append(f"CURRENT_STATE.json names a missing file for '{key}': {_rel(path, source)}")
             named.add(path.resolve())
@@ -304,6 +296,8 @@ def check_layout(source: Path) -> tuple[list[str], list[str]]:
     if _is_decision_index(rows):
         named = set()
         for row in rows:
+            if "file" not in row:
+                continue  # a retired line: _check_retired covers it
             path = source / row["file"]
             if not path.is_file():
                 errors.append(f"DECISIONS.json names a missing file for {row.get('id')}: {row['file']}")
@@ -312,15 +306,48 @@ def check_layout(source: Path) -> tuple[list[str], list[str]]:
             full = _load_json(path)
             if decision_index_row(full, row["file"]) != row:
                 errors.append(f"DECISIONS.json row {row.get('id')} differs from {row['file']} (run: python scripts/ctx.py reindex)")
-            in_archive = row["file"].startswith("decisions/archive/")
-            if in_archive != (row.get("status") in RETIRED_STATUSES):
-                errors.append(f"{row.get('id')}: status {row.get('status')!r} and location {row['file']} disagree "
-                              "(retired ADRs live in decisions/archive/, others do not)")
         for path in sorted((source / "decisions").rglob("*.json")):
             if path.resolve() not in named:
                 errors.append(f"{_rel(path, source)} is not in DECISIONS.json (run: python scripts/ctx.py reindex)")
 
+    errors.extend(_check_retired(source))
     return errors, warnings
+
+
+def _live_names(source: Path) -> dict[str, set[str]]:
+    """Every name that still has content, per kind, as a retired line would spell it."""
+    state = _load_json(source / STATE_FILE)
+    live_state = set(state_part_files(source / STATE_FILE))
+    if isinstance(state, dict) and INDEX_KEY in state:
+        live_state |= {k for k in state if not k.startswith("_")}
+    rows = _load_json(source / DECISIONS_FILE)
+    adrs = {str(r.get("id")) for r in rows if "file" in r} if _is_decision_index(rows) else set()
+    adrs |= {p.stem for p in (source / "decisions").rglob("*.json")}
+    sections = (spec_index(source / SPEC_FILE) or {}).get("sections") or []
+    spec = {_first_key(_read(source / rel)) or "" for rel in sections if (source / rel).is_file()}
+    return {"spec": spec, "state": live_state, "adr": adrs}
+
+
+def _check_retired(source: Path) -> list[str]:
+    """A retired line is complete, names nothing that still has content, and names real ADRs."""
+    errors = []
+    retired = retired_index(source)
+    live = _live_names(source)
+    known_adrs = live["adr"] | set(retired["adr"])
+    for kind, lines in retired.items():
+        for name, line in lines.items():
+            label = f"retired {kind} '{name}'"
+            for field in RETIRED_FIELDS:
+                if not isinstance(line.get(field), str) or not line[field].strip():
+                    errors.append(f"{label}: needs '{field}' (title, retired_on, replaced_by; replaced_by may be 'nothing')")
+            if not _DATE.match(str(line.get("retired_on", ""))):
+                errors.append(f"{label}: retired_on must be YYYY-MM-DD")
+            if name in live[kind]:
+                errors.append(f"{label} is also live: a retired part has no file and no live index line")
+            for adr in _ADR_ID.findall(str(line.get("replaced_by", ""))):
+                if adr not in known_adrs:
+                    errors.append(f"{label}: replaced_by names {adr}, which is not in DECISIONS.json")
+    return errors
 
 
 def always_on_rules(root: Path) -> list[Path]:
@@ -427,10 +454,10 @@ def build_brief(source: Path) -> str:
     lines.append(f"- SPEC sections ({len(keys)}), one file each in docs/source/spec/: " + ", ".join(keys) + ".")
     state_keys = [k for k in state if k not in ("systems",)]
     lines.append("- CURRENT_STATE parts: systems (docs/source/state/systems/<name>.json), " + ", ".join(state_keys) + ".")
-    active = [d for d in decisions if d.get("status") not in RETIRED_STATUSES]
-    if active:
-        last = active[-1]
-        lines.append(f"- Decisions: {len(active)} in effect in docs/source/decisions/ ({len(decisions) - len(active)} retired in decisions/archive/); "
+    if decisions:
+        last = decisions[-1]
+        lines.append(f"- Decisions: {len(decisions)} in effect in docs/source/decisions/ "
+                     f"({len(retired_index(source)['adr'])} retired: one line each in DECISIONS.json, content in git history); "
                      f"latest {last.get('id')} — {_clip(last.get('title', ''), 120)}.")
     lines.append(f"- Open questions: {len(open_questions)} in docs/source/OPEN_QUESTIONS.json.")
     lines += [
@@ -449,89 +476,94 @@ def build_brief(source: Path) -> str:
     return "\n".join(lines)
 
 
-# --- Archiving (DOCS-ARCHIVE-001): move, never delete -----------------------
+# --- Retiring: delete the file, keep one index line -------------------------
 
-def archive_spec_section(source: Path, key: str) -> str:
-    """Move one SPEC section to spec/archive/ and list it under `archived`. Text edit, so comments stay."""
+def retired_index(source: Path) -> dict[str, dict[str, dict]]:
+    """The retired lines of the three indexes: {'spec': {key: line}, 'state': {key: line}, 'adr': {id: line}}."""
+    spec = spec_index(source / SPEC_FILE) or {}
+    state = _load_json(source / STATE_FILE)
+    rows = _load_json(source / DECISIONS_FILE)
+    return {
+        "spec": {str(r.get("key")): r for r in spec.get("retired") or []},
+        "state": {str(r.get("key")): r for r in (state.get(RETIRED_KEY) or [] if isinstance(state, dict) else [])},
+        "adr": {str(r.get("id")): r for r in rows if "file" not in r} if _is_decision_index(rows) else {},
+    }
+
+
+#: Where the deleted file of each kind was, as a git pathspec; `**/` also matches the old archive/ folders.
+_HISTORY_GLOB = {
+    "spec": "docs/source/spec/**/{name}.yaml",
+    "state": "docs/source/state/**/{name}.json",
+    "adr": "docs/source/decisions/**/{name}.json",
+}
+
+
+def retired_note(kind: str, name: str, line: dict) -> str:
+    """What a reader gets for a retired id: its index line and how to read the deleted content."""
+    glob = _HISTORY_GLOB[kind].format(name=name.rsplit(".", 1)[-1])
+    return "\n".join([
+        f"# {name} was retired on {line.get('retired_on')}: {line.get('title')}",
+        f"# replaced by: {line.get('replaced_by')}",
+        "# The file is deleted. Its content is in git history:",
+        f'#   git log -1 -p --diff-filter=D -- ":(glob){glob}"',
+    ])
+
+
+def _retired_line(name_field: str, name: str, title: str, on: str, replaced_by: str) -> dict:
+    return {name_field: name, "title": title, "retired_on": on, "replaced_by": replaced_by or "nothing"}
+
+
+def retire_spec_section(source: Path, key: str, title: str, on: str, replaced_by: str = "nothing") -> None:
+    """Delete one SPEC section file and list it under `retired`. Text edit, so comments stay."""
     spec_path = source / SPEC_FILE
     hits = [rel for k, rel in spec_sections(spec_path) if k == key]
     if len(hits) != 1:
         raise ValueError(f"SPEC section '{key}': {len(hits)} found")
     rel = hits[0]
-    target = f"spec/archive/{Path(rel).name}"
-    (source / "spec" / "archive").mkdir(parents=True, exist_ok=True)
-    (source / rel).rename(source / target)
     text = _read(spec_path)
     line = f"- {rel}\n"
     if text.count(line) != 1:
         raise ValueError(f"SPEC.yaml lists {rel} {text.count(line)} times")
     text = text.replace(line, "")
-    if "\narchived:\n" not in text:
-        text = text.rstrip("\n") + "\narchived:\n"
-    text = text.rstrip("\n") + f"\n- {target}\n"
+    if "\nretired:\n" not in text:
+        text = text.rstrip("\n") + "\nretired:\n"
+    # JSON is a YAML flow mapping, and it keeps the date a string. `retired` is the last key of the index.
+    text = text.rstrip("\n") + "\n- " + json.dumps(_retired_line("key", key, title, on, replaced_by), ensure_ascii=False) + "\n"
+    (source / rel).unlink()
     spec_path.write_text(text, encoding="utf-8", newline="\n")
-    return target
 
 
-def archive_state(source: Path, key: str) -> str:
-    """Move one CURRENT_STATE entry ('key' or 'systems.name') to state/archive/."""
+def retire_state(source: Path, key: str, title: str, on: str, replaced_by: str = "nothing") -> None:
+    """Delete one CURRENT_STATE entry ('key', or 'dir.name' such as systems.<name>) and list it under _retired."""
     state_path = source / STATE_FILE
     data = _load_json(state_path)
-    archived = data.setdefault(ARCHIVED_KEY, {"keys": [], "systems": []})
-    base = source / "state" / "archive"
-    if key.startswith("systems."):
-        name = key.split(".", 1)[1]
-        order = data["systems"]["order"]
-        if name not in order:
-            raise ValueError(f"no live system '{name}'")
-        src = source / data["systems"]["$dir"] / f"{name}.json"
-        dst = base / "systems" / f"{name}.json"
-        order.remove(name)
-        archived.setdefault("systems", []).append(name)
+    head, _, name = key.partition(".")
+    value = data.get(head)
+    if head.startswith("_") or head not in data:
+        raise ValueError(f"no live CURRENT_STATE key '{head}'")
+    is_dir = isinstance(value, dict) and "$dir" in value
+    if name:
+        if not is_dir or name not in (value.get("order") or []):
+            raise ValueError(f"no live CURRENT_STATE entry '{key}'")
+        value["order"].remove(name)
+        (source / value["$dir"] / f"{name}.json").unlink()
+    elif is_dir:
+        raise ValueError(f"'{head}' is a folder of entries: retire each as {head}.<name>")
     else:
-        if key not in data or key.startswith("_"):
-            raise ValueError(f"no live CURRENT_STATE key '{key}'")
-        value = data.pop(key)
-        dst = base / f"{key}.json"
+        data.pop(head)
         if isinstance(value, dict) and "$file" in value:
-            src = source / value["$file"]
-        else:
-            src = None
-            dst.parent.mkdir(parents=True, exist_ok=True)
-            dst.write_text(json.dumps(value, ensure_ascii=False, indent=2) + "\n", encoding="utf-8", newline="\n")
-        archived.setdefault("keys", []).append(key)
-    if src is not None:
-        dst.parent.mkdir(parents=True, exist_ok=True)
-        src.rename(dst)
-    # keep the metadata keys first
-    ordered = {k: data[k] for k in (INDEX_KEY, ARCHIVED_KEY) if k in data}
-    ordered.update({k: v for k, v in data.items() if k not in ordered})
-    state_path.write_text(json.dumps(ordered, ensure_ascii=False, indent=2) + "\n", encoding="utf-8", newline="\n")
-    return _rel(dst, source)
+            (source / value["$file"]).unlink()
+    data.setdefault(RETIRED_KEY, []).append(_retired_line("key", key, title, on, replaced_by))
+    state_path.write_text(dump_state_index(data), encoding="utf-8", newline="\n")
 
 
-def archive_adr(source: Path, adr_id: str, status: str, reason: str, superseded_by: Optional[list[str]] = None,
-                on: str = "") -> str:
-    """Mark one ADR deprecated or superseded, record why, and move it to decisions/archive/."""
-    if status not in RETIRED_STATUSES:
-        raise ValueError(f"status must be one of {RETIRED_STATUSES}")
+def retire_adr(source: Path, adr_id: str, on: str, replaced_by: str = "nothing") -> None:
+    """Delete one ADR file; its index row becomes the retired line."""
     path = source / DECISIONS_FILE
     rows = _load_json(path)
-    row = next((r for r in rows if r.get("id") == adr_id), None)
+    row = next((r for r in rows if r.get("id") == adr_id and "file" in r), None)
     if row is None:
-        raise ValueError(f"no decision {adr_id}")
-    src = source / row["file"]
-    decision = _load_json(src)
-    decision["status"] = status
-    retired = {"on": on, "reason": reason}
-    if superseded_by:
-        retired["superseded_by"] = list(superseded_by)
-    decision["retired"] = retired
-    rel = f"decisions/archive/{adr_id}.json"
-    (source / "decisions" / "archive").mkdir(parents=True, exist_ok=True)
-    (source / rel).write_text(json.dumps(decision, ensure_ascii=False, indent=2) + "\n", encoding="utf-8", newline="\n")
-    if src.resolve() != (source / rel).resolve():
-        src.unlink()
-    rows = [decision_index_row(decision, rel) if r is row else r for r in rows]
+        raise ValueError(f"no decision in effect with id {adr_id}")
+    (source / row["file"]).unlink()
+    rows = [_retired_line("id", adr_id, row.get("title", ""), on, replaced_by) if r is row else r for r in rows]
     path.write_text(dump_decision_index(rows), encoding="utf-8", newline="\n")
-    return rel
