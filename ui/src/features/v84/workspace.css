@@ -1,6 +1,9 @@
 /* Sai v8.4: the prototype (replica/replica.css) plus what this app adds to it — real-data panels and MOCK marks. Colors are tokens in design/tokens.css. */
 
 .v84r { position: fixed; inset: 0; }
+/* The prototype draws itself inside a demo window (an 8px gap, rounded corners, a framing border). The app fills the screen instead. */
+.v84r #app { inset: 0; border-radius: 0; }
+.v84r #frame { display: none; }
 
 /* MOCK marks: a function that is not wired to real data yet. "MOCK 標記" in the top bar hides them. */
 .v84r [data-mock] { outline: 1px dashed var(--v84r-mock-line); outline-offset: 4px; border-radius: 6px; }
