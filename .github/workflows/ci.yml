@@ -55,7 +55,7 @@ jobs:
         # basetemp dirs uses rmdir(dir_fd=...), which tests/sandbox.py reads as a repo path.
         env:
           TMPDIR: ${{ runner.temp }}
-        run: python -m pytest -q -n 12 --dist loadgroup
+        run: python -m pytest -q -n 16 --dist loadgroup
 
   ui:
     name: UI - vitest, lint and build
