@@ -87,7 +87,7 @@ def test_a_question_in_another_language_finds_the_source_by_meaning(tmp_path: Pa
 
 def test_a_word_match_that_the_reranker_calls_irrelevant_stays_out(tmp_path: Path) -> None:
     found = _hybrid(tmp_path).retrieve(request_text="How many days until the invoice is due?", workspace_id=WS)
-    assert found == [] and found.trace == {"mode": "hybrid", "pool": 3, "kept": 0, "top_score": 0.05}
+    assert found == [] and found.trace == {"mode": "hybrid", "pool": 3, "kept": 0, "top_score": 0.05, "pending": 0}
 
 
 def test_a_lexical_hit_keeps_its_flags_and_is_not_semantic_only(tmp_path: Path) -> None:
@@ -153,6 +153,18 @@ def test_every_charge_is_made_before_the_text_goes_out(tmp_path: Path) -> None:
     assert charged == [(passages, 0), (len(ZH_COMPOST), 3), (len(ZH_COMPOST) + passages, 4)]
 
 
+def test_the_trace_says_how_much_of_the_library_is_not_indexed_yet(tmp_path: Path, monkeypatch) -> None:
+    from sai.runtime import hybrid_retriever
+
+    monkeypatch.setattr(hybrid_retriever, "TURN_SYNC_ROWS", 1)  # a turn embeds only so many new passages
+    hybrid = _hybrid(tmp_path)
+    assert hybrid.retrieve(request_text=ZH_COMPOST, workspace_id=WS).trace["pending"] == 2
+    with hybrid._build_lock:  # a build is running: the turn does not sync, and says what is missing
+        assert hybrid.retrieve(request_text=ZH_COMPOST, workspace_id=WS).trace["pending"] == 2
+    monkeypatch.setattr(hybrid_retriever, "TURN_SYNC_ROWS", 20)
+    assert hybrid.retrieve(request_text=ZH_COMPOST, workspace_id=WS).trace["pending"] == 0
+
+
 def test_the_index_is_built_once_and_follows_the_library(tmp_path: Path) -> None:
     embedder = MockEmbedding()
     hybrid = _hybrid(tmp_path, embedder=embedder)
@@ -168,8 +180,8 @@ def _core(tmp_path: Path, embedder: MockEmbedding) -> SaiCore:
     store = WorkspaceKnowledgeStore(persist_dir=build_workspace(tmp_path / "ws", concepts=[], sources=SOURCES))
     core = SaiCore(prefer_mock=True, development_mode=True, growth_enabled=False, knowledge=store,
                    workspace_id=WS, hybrid_retrieval=True)
-    core.assembler.knowledge_retriever.embedder = embedder
-    core.assembler.knowledge_retriever.index_root = tmp_path / "vector_index"
+    core.assembler.hybrid_retriever.embedder = embedder
+    core.assembler.hybrid_retriever.index_root = tmp_path / "vector_index"
     return core
 
 
@@ -186,11 +198,25 @@ def _retrieval_of(core: SaiCore, question: str) -> tuple[dict, list[str]]:
     return summary["retrieval"], summary["knowledge_sources_used"]
 
 
-def test_the_flag_is_off_by_default(tmp_path: Path) -> None:
-    core = SaiCore(prefer_mock=True, development_mode=True, growth_enabled=False)
-    assert isinstance(core.assembler.knowledge_retriever, KnowledgeRetriever)
+def test_with_the_flag_off_a_turn_has_no_retrieval_trace_and_no_index(tmp_path: Path) -> None:
+    store = WorkspaceKnowledgeStore(persist_dir=build_workspace(tmp_path / "ws", concepts=[], sources=SOURCES))
+    core = SaiCore(prefer_mock=True, development_mode=True, growth_enabled=False, knowledge=store, workspace_id=WS)
+    assert core.assembler.hybrid_retriever is None
+    response = core.handle(SaiRequest(input="我的資料裡，running shoes 多久要換？"))
+    summary = core.run_summary(response.run_id)
+    assert summary["knowledge_sources_used"] == ["source.shoes"] and "retrieval" not in summary
+    assert not list(tmp_path.rglob("vector_index"))
     with pytest.raises(ReorgError):
         core.library_jobs.retrieval_preview()
+
+
+def test_a_domain_report_reads_the_library_by_words_and_sends_no_text(tmp_path: Path) -> None:
+    # A report's consent names its own providers, not the retrieval host.
+    embedder = MockEmbedding()
+    core = _core(tmp_path, embedder)
+    _grant(core)
+    found = core.domain_reports.retrieve(f"{ZH_COMPOST} running shoes", WS)
+    assert _sources(found) == ["source.shoes"] and embedder.sent == []
 
 
 def test_a_turn_without_a_grant_answers_and_sends_no_text(tmp_path: Path) -> None:
@@ -281,7 +307,7 @@ def test_a_grant_is_for_the_service_the_owner_saw(tmp_path: Path) -> None:
                                          "models": ["another-model", "mock-rerank"], "egress_host": "local"})
     assert wrong.value.args[0] == "consent_mismatch"
     _grant(core)
-    core.assembler.knowledge_retriever.embedder.embedding_model = "mock-embed-2"
+    core.assembler.hybrid_retriever.embedder.embedding_model = "mock-embed-2"
     assert core.library_jobs.retrieval_permit(1) == "engine_changed"
 
 

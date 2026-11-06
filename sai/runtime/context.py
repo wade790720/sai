@@ -336,6 +336,9 @@ class ContextAssembler:
         self.max_recent_turns = max_recent_turns
         self.personal_context = personal_context
         self.knowledge_retriever = knowledge_retriever
+        # Set by SaiCore with runtime.hybrid_retrieval on. Only the retrieval of a PERSONAL turn
+        # uses it; every other reader of knowledge_retriever stays lexical and sends no text.
+        self.hybrid_retriever: Optional[Any] = None
         # Learned Experience (MVP-004) — separate block, own store; None means
         # "no learning wired in yet" (bare ContextAssembler() stays behavior-
         # identical to pre-MVP-004 for any existing caller).
@@ -527,11 +530,6 @@ class ContextAssembler:
             )
         return blocks
 
-    def _lexical_retriever(self) -> Any:
-        """The lexical retriever, also when hybrid retrieval wraps it. The Librarian catalogue
-        and the WORLD library gate are lexical and send no text."""
-        return getattr(self.knowledge_retriever, "lexical", self.knowledge_retriever)
-
     def relate_catalog(self, request_text: str) -> tuple[list[dict], bool]:
         """RUNTIME-ANSWER-THEN-RELATE-001 spec 5: the deterministic catalogue for a
         question (Workspace Knowledge and recalled highlights, ranked by
@@ -539,7 +537,7 @@ class ContextAssembler:
         call (no query rewrite); nothing goes into a prompt."""
         kn_items: list[RetrievedKnowledgeItem] = []
         if self.knowledge_retriever is not None:
-            kn_items = self._lexical_retriever().retrieve(request_text=request_text, workspace_id=self.workspace_id)
+            kn_items = self.knowledge_retriever.retrieve(request_text=request_text, workspace_id=self.workspace_id)
         kn_catalog = self._catalog_for(kn_items) if kn_items else []
         hl_items: list = []
         hl_entries: list[dict] = []
@@ -565,7 +563,7 @@ class ContextAssembler:
     def _world_library(self, request_text: str) -> list[RetrievedKnowledgeItem]:
         admitted: list[RetrievedKnowledgeItem] = []
         if self.knowledge_retriever is not None:
-            for item in self._lexical_retriever().retrieve(
+            for item in self.knowledge_retriever.retrieve(
                 request_text=request_text, workspace_id=self.workspace_id
             ):
                 if not in_world_library_scope(item):
@@ -710,7 +708,8 @@ class ContextAssembler:
         if self.knowledge_retriever is not None:
             explicit_ids = list((request.metadata or {}).get("selected_knowledge_ids") or [])
             explicit_refs = list((request.metadata or {}).get("selected_knowledge_refs") or [])
-            kn_items = self.knowledge_retriever.retrieve(
+            retriever = self.hybrid_retriever or self.knowledge_retriever
+            kn_items = retriever.retrieve(
                 request_text=request.input,
                 workspace_id=self.workspace_id,
                 explicit_ids=explicit_ids,
@@ -727,7 +726,7 @@ class ContextAssembler:
                 query_rewrite = {"rewritten": bool(terms), "terms": terms}
                 if terms:
                     # C4: the terms reach the retriever only — never request.input or the prompt.
-                    kn_items = self.knowledge_retriever.retrieve(
+                    kn_items = retriever.retrieve(
                         request_text=f"{request.input} {' '.join(terms)}", workspace_id=self.workspace_id)
                     found_by_rewrite = bool(kn_items)
             retrieval = getattr(kn_items, "trace", None)

@@ -88,7 +88,6 @@ class HybridRetriever:
     def __init__(self, lexical: KnowledgeRetriever, *, embedder: Any, index_root: Path,
                  permit: Callable[[int], Optional[str]]) -> None:
         self.lexical = lexical
-        self.store, self.aliases = lexical.store, lexical.aliases
         #: sai.models.embedding.EmbeddingProvider, or None (no provider configured).
         self.embedder = embedder
         self.index_root = Path(index_root)
@@ -179,15 +178,18 @@ class HybridRetriever:
             return lexical("provider_error")
         if isinstance(scored, str):
             return lexical(scored)
+        scored, pending = scored
         kept = [r for r in scored if r.score >= RELEVANCE_MIN]
         return Retrieved(self.lexical.select(kept, **limits), {
             "mode": "hybrid", "pool": len(scored), "kept": len(kept),
             "top_score": round(scored[0].score, 3) if scored else None,
+            # Passages not in the index yet: this turn searched only a part of the library by meaning.
+            "pending": pending,
         })
 
-    def reranked(self, request_text: str, workspace_id: str, ranked: list[Ranked]) -> list[Ranked] | str:
-        """Every pooled candidate with the reranker's score, best first, before the
-        relevance floor. A string is the reason hybrid retrieval did not run."""
+    def reranked(self, request_text: str, workspace_id: str, ranked: list[Ranked]) -> tuple[list[Ranked], int] | str:
+        """(every pooled candidate with the reranker's score, best first, before the relevance
+        floor; the passages not embedded yet). A string is the reason hybrid retrieval did not run."""
         question = (request_text or "").strip()
         if self.embedder is None:
             return "no_embedding_provider"
@@ -196,14 +198,15 @@ class HybridRetriever:
         candidates = {(c.bundle_id, c.object_id): c for c in self.lexical.candidates(workspace_id)}
         if not candidates:
             return "empty_library"
-        index = self.index(workspace_id)
+        index, items = self.index(workspace_id), self._items(candidates.values())
         if self._build_lock.acquire(blocking=False):  # a running build already does this
             try:
-                stopped = self._sync(workspace_id, self._items(candidates.values()), limit=TURN_SYNC_ROWS)["stopped"]
+                stopped = self._sync(workspace_id, items, limit=TURN_SYNC_ROWS)["stopped"]
             finally:
                 self._build_lock.release()
             if stopped:
                 return stopped
+        pending = len(index.missing(items))
         reason = self.permit(len(question))
         if reason:
             return reason
@@ -218,7 +221,7 @@ class HybridRetriever:
                 fused[key] = fused.get(key, 0.0) + 1.0 / (RRF_K + rank + 1)
         pool = sorted(fused, key=lambda k: -fused[k])[:RERANK_TOP_N]
         if not pool:
-            return []
+            return [], pending
         passages = [passage(candidates[k]) for k in pool]
         reason = self.permit(len(question) + sum(len(p) for p in passages))
         if reason:
@@ -228,4 +231,4 @@ class HybridRetriever:
             found = lexical_by_key.get(pool[i])
             out.append(Ranked(candidates[pool[i]], score, alias_only=bool(found and found.alias_only),
                               strong=bool(found and found.strong), semantic_only=found is None))
-        return out
+        return out, pending

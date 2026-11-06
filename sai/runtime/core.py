@@ -475,7 +475,7 @@ class SaiCore:
 
             # ADR-108: lexical plus embedding candidates, reranked, under a Library grant.
             # The lexical retriever stays inside it as the fallback.
-            self.assembler.knowledge_retriever = self.library_jobs.retrieval = HybridRetriever(
+            self.assembler.hybrid_retriever = self.library_jobs.retrieval = HybridRetriever(
                 self.assembler.knowledge_retriever, embedder=embedding.from_router(self.router),
                 index_root=self.knowledge.root.parent / "vector_index", permit=self.library_jobs.retrieval_permit)
         self.domain_reports = DomainReports(self, self.library_jobs)

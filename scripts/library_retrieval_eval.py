@@ -70,6 +70,7 @@ def main() -> int:
         seconds = round(time.perf_counter() - start, 2)
         if isinstance(scored, str):
             raise SystemExit(f"{q['id']}: hybrid retrieval did not run: {scored}")
+        scored, _pending = scored
         row = {"id": q["id"], "kind": q["kind"], "support": sorted(support), "seconds": seconds,
                "lexical": [doc_of.get(i.source_id) for i in lexical.select(ranked)],
                "scores": [(round(r.score, 3), doc_of.get(r.candidate.source_id), r.semantic_only) for r in scored],
