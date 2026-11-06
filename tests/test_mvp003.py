@@ -204,12 +204,11 @@ def test_sai_core_still_uses_model_router(tmp_path: Path):
     core = SaiCore(prefer_mock=True, development_mode=True, knowledge=WorkspaceKnowledgeStore(persist_dir=workspace))
     text = FIXTURE_TXT.read_text(encoding="utf-8")
     word = text.split()[5]
-    resp = core.handle(SaiRequest(input=f"what do my notes say about {word}"))  # RUNTIME-ANSWER-THEN-RELATE-001: 'my' makes it PERSONAL, so Knowledge is in context
+    resp = core.handle(SaiRequest(input=f"what do my notes say about {word}"))
     assert resp.provider == "mock"
     assert resp.run.knowledge_used
-    world = core.handle(SaiRequest(input=f"what do you know about {word}"))
-    assert world.run.knowledge_used and world.metadata["relate"]["question_type"] == "WORLD"
-    assert world.metadata["relate"]["k"] >= 1
+    plain = core.handle(SaiRequest(input=f"what do you know about {word}"))
+    assert plain.run.knowledge_used and plain.metadata["relate"]["k"] >= 1
 
 
 # 14. RuntimeEvent stores IDs, not full content.
@@ -241,7 +240,7 @@ def test_run_summary_exposes_knowledge_ids(tmp_path: Path):
     core = SaiCore(prefer_mock=True, development_mode=True, knowledge=WorkspaceKnowledgeStore(persist_dir=workspace))
     text = FIXTURE_TXT.read_text(encoding="utf-8")
     word = text.split()[5]
-    resp = core.handle(SaiRequest(input=f"what do my notes say about {word}"))  # RUNTIME-ANSWER-THEN-RELATE-001: 'my' makes it PERSONAL, so Knowledge is in context
+    resp = core.handle(SaiRequest(input=f"what do my notes say about {word}"))
     summary = core.run_summary(resp.run_id)
     assert summary["knowledge_used"]
     assert summary["knowledge_sources_used"]
@@ -254,7 +253,7 @@ def test_response_metadata_exposes_knowledge_basis(tmp_path: Path):
     core = SaiCore(prefer_mock=True, development_mode=True, knowledge=WorkspaceKnowledgeStore(persist_dir=workspace))
     text = FIXTURE_TXT.read_text(encoding="utf-8")
     word = text.split()[5]
-    resp = core.handle(SaiRequest(input=f"what do my notes say about {word}"))  # RUNTIME-ANSWER-THEN-RELATE-001: 'my' makes it PERSONAL, so Knowledge is in context
+    resp = core.handle(SaiRequest(input=f"what do my notes say about {word}"))
     basis = resp.metadata["knowledge_basis"]
     assert basis
     required = {"object_id", "source_id", "type", "title"}

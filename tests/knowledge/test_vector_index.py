@@ -57,6 +57,17 @@ def test_search_returns_the_closest_item_first(tmp_path):
 def test_another_model_has_its_own_index(tmp_path):
     _index(tmp_path, "m1").sync(_items("aaa"), _embed)
     assert len(_index(tmp_path, "m2")) == 0
+    assert len(_index(tmp_path, "m1")) == 1
+
+
+def test_dropping_the_others_deletes_the_index_of_an_earlier_model(tmp_path):
+    old = _index(tmp_path, "m1")
+    old.sync(_items("aaa"), _embed)
+    (tmp_path / "not-an-index").mkdir()
+    new = _index(tmp_path, "m2")
+    new.sync(_items("aaa"), _embed)
+    new.drop_others()
+    assert not old.file.parent.exists() and new.file.exists() and (tmp_path / "not-an-index").exists()
 
 
 def _damage_bytes(data: bytes) -> bytes:

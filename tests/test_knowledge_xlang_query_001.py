@@ -38,7 +38,6 @@ XL_SOURCES = {
     "source.office": ("Office Handbook", "The printer toner is replaced every month."),
 }
 QUESTION = "快思慢想這本書在講什麼"
-#: RUNTIME-ANSWER-THEN-RELATE-001: through SaiCore the rewrite runs on a PERSONAL question only.
 PERSONAL_QUESTION = "我想知道快思慢想這本書在講什麼"
 SENTINEL = "Zqxsentinel"  # a rewrite term that matches nothing — easy to look for
 REPLY = f"Thinking, Fast and Slow\nKahneman\n{SENTINEL}"
@@ -175,13 +174,12 @@ def test_6_output_is_bounded_and_input_is_the_question_only(tmp_path: Path) -> N
     assert "pcsentinel" in fake.answer_calls[0].prompt  # it was relevant context for the answer
 
 
-def test_2b_world_question_is_not_rewritten(tmp_path: Path) -> None:
-    """RUNTIME-ANSWER-THEN-RELATE-001 (accepted): a WORLD turn skips the rewrite, so
-    the zh question does not reach the English Source and no extra call is made."""
+def test_2b_a_question_that_does_not_say_i_is_rewritten_too(tmp_path: Path) -> None:
+    """Every turn looks in the Library, so the zh question reaches the English Source."""
     fake = FakeProvider()
     resp = _core(tmp_path, fake).handle(SaiRequest(input=QUESTION))
-    assert fake.rewrite_calls == [] and resp.metadata["relate"]["question_type"] == "WORLD"
-    assert TFS_TEXT not in fake.answer_calls[0].prompt and resp.run.knowledge_used == []
+    assert len(fake.rewrite_calls) == 1
+    assert TFS_TEXT in fake.answer_calls[0].prompt and resp.run.knowledge_used
 
 
 def test_7_living_004r1_evaluation_is_bit_identical(tmp_path: Path) -> None:

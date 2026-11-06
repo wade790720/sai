@@ -58,61 +58,6 @@ def _retrieval_tokens(text: str) -> set[str]:
     return _scoring_tokens(text) - _CJK_FUNCTION_TOKENS - straddle_bigrams(text)
 
 
-_WORLD_SCORE_MIN = 2.0
-_WORLD_SINGLE_TOKEN_SCORE_MIN = 1.0
-_SOURCE_GROWN_ORIGINS = frozenset({"SOURCE", "SOURCE_GROUNDED"})
-
-
-@dataclass(frozen=True)
-class WorldRelevance:
-    admitted: bool
-    score: float
-    title_hit: bool
-    coverage: float
-    reason: str
-
-
-def world_relevance_gate(
-    question: str,
-    *,
-    title: str,
-    body: str,
-    names: str = "",
-    alias_hit: bool = False,
-) -> WorldRelevance:
-    q_tokens = _retrieval_tokens(question)
-    if not q_tokens:
-        return WorldRelevance(False, 0.0, False, 0.0, "empty_question")
-    title_hit = bool(q_tokens & _retrieval_tokens(f"{title} {names}")) or alias_hit
-    matched = q_tokens & _retrieval_tokens(f"{title} {names} {body}")
-    coverage = len(matched) / len(q_tokens)
-    score = _score(body, title, question, q_tokens, names, len(q_tokens))[0]
-    if alias_hit:
-        score += 2.0
-    high_coverage = len(matched) * 3 >= len(q_tokens) * 2
-    threshold = _WORLD_SINGLE_TOKEN_SCORE_MIN if len(q_tokens) == 1 else _WORLD_SCORE_MIN
-    admitted = score >= threshold and (title_hit or high_coverage)
-    if admitted and title_hit:
-        reason = "title"
-    elif admitted:
-        reason = "coverage"
-    elif score < threshold:
-        reason = "below_score"
-    else:
-        reason = "low_coverage"
-    return WorldRelevance(admitted, score, title_hit, coverage, reason)
-
-
-def in_world_library_scope(item: "RetrievedKnowledgeItem") -> bool:
-    if item.type == "SOURCE":
-        return True
-    if item.source_id:
-        return True
-    return (item.provenance_origin or "") in _SOURCE_GROWN_ORIGINS
-
-
-
-
 @dataclass
 class RetrievedKnowledgeItem:
     """One bounded, safe retrieval result — excerpt is bounded model input,
@@ -130,13 +75,6 @@ class RetrievedKnowledgeItem:
     #: OQ-034.3: retrieved only because its Source's alias matched — no lexical
     #: signal of its own. It may inform the answer; it is not growth material.
     alias_only: bool = False
-    #: RUNTIME-ANSWER-THEN-RELATE-001 §5: a strong hit names the item (title,
-    #: heading, Concept alias, human Source alias) or matches 2+ content words.
-    #: A pass on single-term coverage alone is relevant but not strong.
-    #: Never changes relevance, ranking or the citation catalog.
-    strong: bool = False
-    names: str = ""
-    provenance_origin: str = ""
     #: Hybrid retrieval found it by meaning; it shares no word with the question.
     #: Like alias_only it may inform the answer and is not growth material.
     semantic_only: bool = False
@@ -174,7 +112,6 @@ class Ranked:
     score: float
     explicit: bool = False
     alias_only: bool = False
-    strong: bool = False
     semantic_only: bool = False
 
 
@@ -223,8 +160,8 @@ def _score(
     request_tokens: set[str],
     names: str = "",
     content_count: int = 0,
-) -> tuple[float, bool, bool]:
-    """(score, relevant, strong). Scoring tokens drop English stopwords (LIVING-004R's
+) -> tuple[float, bool]:
+    """(score, relevant). Scoring tokens drop English stopwords (LIVING-004R's
     shared list) — the stored text, quotes and ids are never touched."""
     cand_tokens = _retrieval_tokens(f"{candidate_title} {candidate_text}")
     matched = request_tokens & cand_tokens
@@ -240,8 +177,7 @@ def _score(
     if title_hit:
         score += 2.0  # title/concept match bonus
 
-    relevant = _relevant(len(matched), title_hit or phrase, content_count)
-    return score, relevant, relevant and (title_hit or len(matched) >= 2)
+    return score, _relevant(len(matched), title_hit or phrase, content_count)
 
 
 def _relevant(matched: int, names_it: bool, content_count: int) -> bool:
@@ -401,13 +337,13 @@ class KnowledgeRetriever:
         ranked: list[Ranked] = []
         for c in candidates:
             is_explicit = (c.bundle_id, c.object_id) in explicit_keys
-            s, relevant, is_strong = _score(c.text, c.title, request_text, request_tokens, c.names, len(base_tokens))
+            s, relevant = _score(c.text, c.title, request_text, request_tokens, c.names, len(base_tokens))
             alias_only = False
             if c.alias_hit:
                 alias_only = not (relevant or is_explicit)
-                s, relevant, is_strong = s + 2.0, True, True  # same weight as the title/names bonus
+                s, relevant = s + 2.0, True  # same weight as the title/names bonus
             if is_explicit or relevant:
-                ranked.append(Ranked(c, s, explicit=is_explicit, alias_only=alias_only, strong=is_strong))
+                ranked.append(Ranked(c, s, explicit=is_explicit, alias_only=alias_only))
 
         # Explicit selections first (guaranteed priority — but not unlimited
         # size, see the budget loop in select), then by score desc.
@@ -465,8 +401,6 @@ class KnowledgeRetriever:
                     excerpt=excerpt,
                     score=r.score,
                     alias_only=r.alias_only,
-                    strong=r.strong,
-                    names=c.names,
                     semantic_only=r.semantic_only,
                 )
             )

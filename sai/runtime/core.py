@@ -18,15 +18,14 @@ from sai.models.routing import ModelRouter
 from sai.models.schema import DEFAULT_MAX_OUTPUT_TOKENS, ModelRequest, ModelResponse
 from sai.models.secrets import scrub_secrets
 from sai.runtime.classify import classify_capability
-from sai.runtime.citations import answer_has_catalog_citation, finalize_citations
+from sai.runtime.citations import finalize_citations
 from sai.runtime.context import ContextAssembler
 from sai.knowledge.source_alias import SourceAliasStore
 from sai.knowledge.workspace_store import WorkspaceKnowledgeStore
 from sai.runtime.events import EntityRef, RuntimeEventType
-from sai.runtime.hybrid_retriever import HybridRetriever, hybrid_retrieval_from_config
+from sai.runtime.hybrid_retriever import HybridRetriever
 from sai.runtime.knowledge_retriever import KnowledgeRetriever
 from sai.runtime.query_rewrite import QueryRewriter
-from sai.runtime.question_type import answer_then_relate_from_config
 from sai.runtime import learning, librarian, self_review
 from sai.runtime.growth_service import GrowthService
 from sai.runtime.domain_signal import DomainSignalStore
@@ -187,7 +186,6 @@ class SaiCore:
         persist_narratives: bool = False,
         narrative_in_context: Optional[bool] = None,
         answer_then_relate: Optional[bool] = None,
-        hybrid_retrieval: Optional[bool] = None,
         workspace_id: str = DEFAULT_WORKSPACE_ID,
     ) -> None:
         if development_mode is None:
@@ -352,9 +350,9 @@ class SaiCore:
             narratives=self.narratives,
             narrative_in_context=(narrative_in_context if narrative_in_context is not None
                                   else narrative_in_context_from_config()),
-            # RUNTIME-ANSWER-THEN-RELATE-001: config runtime.answer_then_relate, default ON.
+            # The Librarian's second layer: config runtime.answer_then_relate, default ON.
             answer_then_relate=(answer_then_relate if answer_then_relate is not None
-                                else answer_then_relate_from_config()),
+                                else librarian.answer_then_relate_from_config()),
         )
         # RUNTIME-CHAT-002: Read-Now. Off under prefer_mock (the test
         # default) so no test ever touches the network by accident; the live
@@ -470,11 +468,11 @@ class SaiCore:
         from sai.knowledge.domain_report import DomainReports
 
         # DOMAIN-REPORT-P0-001 (ADR-096): report jobs run inside LibraryJobs under an Owner grant.
-        if hybrid_retrieval if hybrid_retrieval is not None else hybrid_retrieval_from_config():
-            from sai.models import embedding
+        from sai.models import embedding
 
-            # ADR-108: lexical plus embedding candidates, reranked, under a Library grant.
-            # The lexical retriever stays inside it as the fallback.
+        # ADR-108: lexical plus embedding candidates, reranked, under a Library grant. The lexical
+        # retriever stays inside it as the fallback; with no grant it answers alone and sends nothing.
+        if getattr(self.assembler, "knowledge_retriever", None) is not None:
             self.assembler.hybrid_retriever = self.library_jobs.retrieval = HybridRetriever(
                 self.assembler.knowledge_retriever, embedder=embedding.from_router(self.router),
                 index_root=self.knowledge.root.parent / "vector_index", permit=self.library_jobs.retrieval_permit)
@@ -663,7 +661,6 @@ class SaiCore:
                 memory_used=assembled.memory_used,
                 query_rewrite=assembled.query_rewrite,
                 **({"retrieval": assembled.retrieval} if assembled.retrieval else {}),
-                **({"question_type": assembled.question_type} if getattr(assembled, "question_type", None) else {}),
                 read_sources=[
                     {"kind": s["kind"], "status": s["status"], "host": s["host"]} for s in assembled.read_sources
                 ],
@@ -811,56 +808,15 @@ class SaiCore:
 
     def _relate(self, request: SaiRequest, assembled: Any, model_resp: ModelResponse,
                 provider_hint: Optional[str]) -> Optional[dict[str, Any]]:
-        """The Librarian for one turn, or None with the flag off. PERSONAL: always
-        (an empty catalogue needs no call). WORLD: only on a strong hit."""
-        qtype = getattr(assembled, "question_type", None)
-        if not qtype:
+        """The Librarian for one turn, or None with the flag off. It judges this turn's
+        catalogue (an empty catalogue needs no call)."""
+        if not getattr(self.assembler, "answer_then_relate", False):
             return None
         catalog = list(getattr(assembled, "relate_catalog", None) or [])
         if model_resp.status != "ok" or not (model_resp.text or "").strip():
-            result = librarian.skipped("no_answer", len(catalog))
-        elif qtype == "WORLD" and answer_has_catalog_citation(
-            model_resp.text or "", list(getattr(assembled, "citation_catalog", None) or [])
-        ):
-            result = librarian.skipped("world_already_cited", len(catalog))
-        elif qtype == "WORLD" and not getattr(assembled, "relate_strong", False):
-            result = librarian.skipped("world_not_strong", len(catalog))
-        else:
-            result = librarian.judge(self.router, request.input, model_resp.text, catalog,
-                                     provider=provider_hint, allow_fallback=self.allow_fallback)
-        return {"question_type": qtype, **result}
-
-    def relate_run(self, run_id: str) -> dict[str, Any]:
-        """RUNTIME-ANSWER-THEN-RELATE-001 §5, the "跟我有關嗎" button: run the
-        Librarian for an answered turn of this Workspace. The catalogue is
-        recomputed deterministically from the question. The
-        result is kept on the answer message (an annotation row; the transcript
-        itself stays append-only). Raises PermissionError for a foreign
-        or unknown run."""
-        self._assert_run_owned(run_id)
-        answer = next((m for m in self.conversations.all_messages(self.workspace_id)
-                       if m.run_id == run_id and str(m.role).upper() == "ASSISTANT"), None)
-        if answer is None or self._visible_thread(answer.thread_id) is None:
-            raise PermissionError("run not found")
-        msgs = self.conversations.list_messages(answer.thread_id, workspace_id=self.workspace_id)
-        idx = next(i for i, m in enumerate(msgs) if m.id == answer.id)
-        question = next((m for m in reversed(msgs[:idx]) if str(m.role).upper() == "USER"), None)
-        if question is None:
-            raise PermissionError("run not found")
-        catalog, _strong = self.assembler.relate_catalog(question.content)
-        qtype = (answer.metadata.get("relate") or {}).get("question_type") or "WORLD"
-        stored_cites = list(answer.metadata.get("citations") or [])
-        if qtype == "WORLD" and stored_cites:
-            result = librarian.skipped("world_already_cited", len(stored_cites))
-            relate = {"question_type": qtype, "manual": True, **result}
-            self.conversations.annotate_message(answer.id, workspace_id=self.workspace_id, metadata={"relate": relate})
-            return relate
-        result = librarian.judge(self.router, question.content, answer.content, catalog,
-                                 provider="mock" if self.prefer_mock else None, allow_fallback=self.allow_fallback)
-        relate = {"question_type": qtype, "manual": True, **result}
-        # Decision 8: kept on that turn's message, so a reload shows the block, not the button.
-        self.conversations.annotate_message(answer.id, workspace_id=self.workspace_id, metadata={"relate": relate})
-        return relate
+            return librarian.skipped("no_answer", len(catalog))
+        return librarian.judge(self.router, request.input, model_resp.text, catalog,
+                               provider=provider_hint, allow_fallback=self.allow_fallback)
 
     # -- LIVING-004B/C/D research: public seam, body in research_service.py --
 
@@ -1254,7 +1210,7 @@ class SaiCore:
             development_fallback=development_fallback,
             degraded=degraded,
             timing_ms=run.timing_ms,
-            **({"answer_then_relate": librarian.summary(relate, relate.get("question_type"))} if relate else {}),
+            **({"answer_then_relate": librarian.summary(relate)} if relate else {}),
         )
 
         final_state = RuntimeState.DEGRADED if degraded else RuntimeState.COMPLETED

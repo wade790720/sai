@@ -693,16 +693,10 @@ def secret_name(name: str) -> bool:
     return any(w in n for w in ("KEY", "SECRET", "TOKEN", "PASS", "PAT", "CRED")) and not (n.endswith("PATH") or n == "PATHEXT")
 
 
-def spawn(root: Path, env_file: Optional[Path], log: Path, hybrid: bool = False) -> tuple[subprocess.Popen, str]:
+def spawn(root: Path, env_file: Optional[Path], log: Path) -> tuple[subprocess.Popen, str]:
     """An isolated runtime: a new SAI_ROOT with a copy of config/, an empty data/, a free port."""
     root.mkdir(parents=True, exist_ok=True)
     shutil.copytree(ROOT / "config", root / "config", dirs_exist_ok=True)
-    if hybrid:  # in the scratch copy only
-        flag = root / "config" / "sai.yaml"
-        text = flag.read_text(encoding="utf-8")
-        if "hybrid_retrieval: " not in text:
-            raise SystemExit("config/sai.yaml has no runtime.hybrid_retrieval flag")
-        flag.write_text(text.replace("hybrid_retrieval: false", "hybrid_retrieval: true"), encoding="utf-8")
     (root / "config_tuning.json").write_text(json.dumps(tune_config(root)), encoding="utf-8")
     (root / "data").mkdir(exist_ok=True)
     env = {k: v for k, v in os.environ.items() if not secret_name(k)}
@@ -803,9 +797,11 @@ class Bench:
         self.items: list[dict[str, Any]] = []
         self.result: dict[str, Any] = {}
         self.live, self.waited, self.groq_off = True, 0.0, False
+        #: False (--no-wait): ask at once and let the provider's chain pick the model that can answer.
+        self.patient = True
 
     def wait(self, provider: Optional[str] = None) -> None:
-        if self.live:
+        if self.live and self.patient:
             self.waited += self.rt.wait_ready(provider)
 
     def stage(self, name: str, fn) -> Any:
@@ -1081,7 +1077,6 @@ class Bench:
                                       texts=self.texts, corpus=self.corpus, dropped_markers=dropped)
                 rows.append({"id": q["id"], "kind": q["kind"], "lang": q["lang"], "status": status,
                              "seconds": seconds, "provider": r.get("provider"), "model": r.get("model"),
-                             "question_type": (md.get("relate") or {}).get("question_type"),
                              "knowledge_basis": len(md.get("knowledge_basis") or []),
                              "retrieval": (resp.get("run_summary") or {}).get("retrieval"),
                              "answer": (r.get("text") or "")[:1200], **scored})
@@ -1263,12 +1258,15 @@ def main(argv: Optional[list[str]] = None) -> int:
     parser.add_argument("--questions", type=int, default=0, help="only the first N questions (a slice)")
     parser.add_argument("--phases", default="", help=f"comma list from {', '.join(STAGES[2:])}; import and activate always run")
     parser.add_argument("--keep", action="store_true", help="keep the scratch SAI_ROOT of --spawn after the run")
+    parser.add_argument("--no-wait", action="store_true",
+                        help="do not wait for a cooling route before each call (the wait can be 5 minutes per "
+                             "question); the provider's chain answers with the next model that can")
     parser.add_argument("--prepare", action="store_true",
                         help="with --spawn: import and activate only, keep the scratch SAI_ROOT and print it")
     parser.add_argument("--reuse", default="",
                         help="with --spawn: a SAI_ROOT that --prepare made; it is copied, and import and activate do not run")
     parser.add_argument("--hybrid", action="store_true",
-                        help="with --spawn: turn runtime.hybrid_retrieval on, grant retrieval and build the index first")
+                        help="with --spawn: grant retrieval and build the index first; without it there is no grant and retrieval is lexical")
     parser.add_argument("--rescore", default="", help="a saved run JSON: score it again with the current gold, no runtime")
     parser.add_argument("--out", default="", help="results folder (default docs/reports); files are <date>-lib-ideal-001-baseline.md and .json "
                                                  "(-lexical with --reuse, -hybrid with --hybrid)")
@@ -1317,7 +1315,7 @@ def main(argv: Optional[list[str]] = None) -> int:
             if not (Path(args.reuse) / STATE_FILE).is_file():
                 parser.error(f"--reuse: {args.reuse} has no {STATE_FILE}; make it with --prepare")
             shutil.copytree(args.reuse, root, dirs_exist_ok=True)
-        proc, base = spawn(root, Path(args.env_file) if args.env_file else None, root / "runtime.log", hybrid=args.hybrid)
+        proc, base = spawn(root, Path(args.env_file) if args.env_file else None, root / "runtime.log")
         rt = Runtime(base, root)
         where = (f"隔離 runtime（`python -m sai.runtime.server`，SAI_ROOT 是新的暫存資料夾，"
                  f"SAI_REQUIRE_ISOLATED_ROOT=1，port {base.rsplit(':', 1)[-1]}）")
@@ -1333,8 +1331,9 @@ def main(argv: Optional[list[str]] = None) -> int:
     if providers == ["mock"]:  # no model at all, the local route included
         rt.call("POST", "/v1/providers/local_openai_compatible/settings", {"enabled": False})
     try:
-        result = Bench(rt, corpus, questions, providers).run(prepare=providers != ["mock"], phases=phases,
-                                                             reuse=bool(args.reuse), hybrid=args.hybrid)
+        bench = Bench(rt, corpus, questions, providers)
+        bench.patient = not args.no_wait
+        result = bench.run(prepare=providers != ["mock"], phases=phases, reuse=bool(args.reuse), hybrid=args.hybrid)
     finally:
         if proc is not None:
             proc.terminate()

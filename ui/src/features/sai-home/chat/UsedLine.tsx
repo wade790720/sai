@@ -77,7 +77,7 @@ export function UsedLine({ message }: { message: StreamMessage }) {
 
   return (
     <div className="sn-chat-used">
-      {relate && <RelatedBlock raw={message.metadata?.relate} runId={message.run_id} />}
+      {relate && <RelatedBlock raw={message.metadata?.relate} />}
       {discovery.length > 0 && (
         <div className="sn-chat-used-row" data-testid="discovery">
           <span>{t('used.maybe')}</span>

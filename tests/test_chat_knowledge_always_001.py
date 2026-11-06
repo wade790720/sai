@@ -1,6 +1,6 @@
-"""CHAT-KNOWLEDGE-ALWAYS-001. WORLD how-to questions cite activated library
-sources without 問這份. Conversation-grown notes and non-LANGUAGE personal
-context stay out. No model call in the gate. The answer provider is a fake.
+"""A how-to question with no first-person word looks in the Library like any other
+question and cites what it finds (CHAT-KNOWLEDGE-ALWAYS-001, then RETRIEVAL-HYBRID-001:
+one assembly path). Retrieval here is lexical: no grant. The answer provider is a fake.
 """
 
 from __future__ import annotations
@@ -18,15 +18,10 @@ from sai.models.routing import ModelRouter
 from sai.models.schema import ModelRequest, ModelResponse
 from sai.runtime import librarian
 from sai.runtime.candidate_recall import RecalledCandidate
-from sai.runtime.context import GROUNDING_WORLD, ContextAssembler
+from sai.runtime.context import GROUNDING_OWN_KNOWLEDGE, ContextAssembler
 from sai.runtime.core import SaiCore
-from sai.runtime.knowledge_retriever import (
-    KnowledgeRetriever,
-    _retrieval_tokens,
-    world_relevance_gate,
-)
+from sai.runtime.knowledge_retriever import KnowledgeRetriever, _retrieval_tokens
 from sai.runtime.personal_context import PersonalContextStore
-from sai.runtime.question_type import PERSONAL, classify_question
 from sai.runtime.schema import SaiRequest
 from sai.runtime.session import ConversationSession
 from tests.test_living_004r1 import WS, build_workspace
@@ -62,16 +57,6 @@ def test_straddle_bigrams_drop_the_particle_boundary() -> None:
     assert "么定" not in priced and "定价" in priced
 
 
-def test_two_common_tokens_do_not_open_the_gate() -> None:
-    gate = world_relevance_gate("一人公司怎麼開始？", title="其他", body="公司開始營業")
-    assert gate.admitted is False and gate.reason == "low_coverage"
-
-
-def test_title_hit_opens_the_gate() -> None:
-    gate = world_relevance_gate("故事行銷要怎麼做？", title="故事行銷", body="先找人物。")
-    assert gate.admitted and gate.title_hit and gate.reason == "title"
-
-
 class _Growth:
     def __init__(self, rows: list[RecalledCandidate]) -> None:
         self.rows = rows
@@ -95,7 +80,7 @@ def _library(tmp_path: Path) -> Path:
     return root
 
 
-def _assembler(tmp_path: Path) -> ContextAssembler:
+def _assembler(tmp_path: Path, *, candidates: bool = True) -> ContextAssembler:
     store = WorkspaceKnowledgeStore(persist_dir=_library(tmp_path))
     pc = PersonalContextStore(persist=False)
     pc.create(category="GOAL", title="目標", content="GOAL_SENTINEL 我想漲價", workspace_id=WS)
@@ -129,9 +114,8 @@ def _assembler(tmp_path: Path) -> ContextAssembler:
                 excerpt="SOURCE_GROWN_SENTINEL 定價來自來源裡的結果",
                 score=3,
                 provenance_origin="SOURCE_GROUNDED",
-                activated_source=True,
             ),
-        ]
+        ] if candidates else []
     )
     return ContextAssembler(
         knowledge_retriever=KnowledgeRetriever(store),
@@ -142,43 +126,33 @@ def _assembler(tmp_path: Path) -> ContextAssembler:
     )
 
 
-def test_world_prompt_keeps_library_and_drops_conversation_notes(tmp_path: Path) -> None:
-    asm = _assembler(tmp_path)
-    priced = asm.assemble(SaiRequest(input="怎麼定價？"), ConversationSession())
-    assert priced.question_type == "WORLD"
-    assert "定價先寫出客戶得到的結果" in priced.prompt
-    assert "SOURCE_GROWN_SENTINEL" in priced.prompt
-    assert "CONVERSATION_SENTINEL" not in priced.prompt
-    assert "CHAT_GROWN_SENTINEL" not in priced.prompt
-    assert "CHAT_QUOTE_SENTINEL" not in priced.prompt
-    assert "GOAL_SENTINEL" not in priced.prompt
-    assert "[LANGUAGE]" in priced.prompt and "[GOAL]" not in priced.prompt
-    assert priced.personal_context_categories == ["LANGUAGE"]
-    assert priced.knowledge_used and any(c["cite_id"] == "S1" for c in priced.citation_catalog)
+def test_a_how_to_question_gets_the_library_and_the_recalled_candidates(tmp_path: Path) -> None:
+    got = _assembler(tmp_path).assemble(SaiRequest(input="怎麼定價？"), ConversationSession())
+    assert "定價先寫出客戶得到的結果" in got.prompt and "請用繁體中文" in got.prompt
+    assert [e["title"] for e in got.citation_catalog] == ["定價", "定價閒聊"]
+    # Sai's own proposals are in their own block, never in the citation catalogue.
+    assert "CHAT_GROWN_SENTINEL" in got.prompt and len(got.candidates_used) == 3
+    assert not any("SENTINEL" in (e.get("snippet") or "") and "CHAT" in e["snippet"] for e in got.citation_catalog)
+    # The goal shares no word with the question, so it stays out.
+    assert "GOAL_SENTINEL" not in got.prompt
 
 
 @pytest.mark.parametrize("question", NEGATIVES)
-def test_unrelated_world_question_has_no_knowledge_block(tmp_path: Path, question: str) -> None:
-    asm = _assembler(tmp_path)
-    got = asm.assemble(SaiRequest(input=question), ConversationSession())
-    assert got.question_type == "WORLD"
+def test_an_unrelated_question_has_no_knowledge_block(tmp_path: Path, question: str) -> None:
+    got = _assembler(tmp_path, candidates=False).assemble(SaiRequest(input=question), ConversationSession())
     assert got.citation_catalog == [] and got.knowledge_used == []
-    assert "Workspace Knowledge" not in got.prompt
-    assert got.system.endswith(GROUNDING_WORLD)
+    assert "Workspace Knowledge" not in got.prompt and "GOAL_SENTINEL" not in got.prompt
+    assert got.system.endswith(GROUNDING_OWN_KNOWLEDGE)
 
 
-def test_ask_this_source_stays_on_the_personal_path(tmp_path: Path) -> None:
-    question = "故事行銷要怎麼做？"
-    assert classify_question(question, selected=True) == PERSONAL
-    asm = _assembler(tmp_path)
-    got = asm.assemble(
+def test_ask_this_source_puts_that_source_in_the_prompt(tmp_path: Path) -> None:
+    got = _assembler(tmp_path).assemble(
         SaiRequest(
-            input=question,
+            input="這份在說什麼？",
             metadata={"selected_knowledge_refs": [{"bundle_id": "bundle.eval", "object_id": "segment.0000"}]},
         ),
         ConversationSession(),
     )
-    assert got.question_type == PERSONAL
     assert "故事行銷先找一個人物" in got.prompt
 
 
@@ -229,7 +203,7 @@ def _core(tmp_path: Path) -> tuple[SaiCore, _CiteIfListed]:
 
 
 @pytest.mark.parametrize("question,needle", list(POSITIVES.items()))
-def test_world_how_to_cites_the_library_source(tmp_path: Path, question: str, needle: str) -> None:
+def test_a_how_to_question_cites_the_library_source(tmp_path: Path, question: str, needle: str) -> None:
     core, fake = _core(tmp_path)
     resp = core.handle(SaiRequest(input=question))
     assert resp.status == "ok"
@@ -243,43 +217,13 @@ def test_world_how_to_cites_the_library_source(tmp_path: Path, question: str, ne
     assert matched, cited
     assert "[1]" in resp.text or "[S1]" in resp.text
     assert fake.prompts and "Workspace Knowledge" in fake.prompts[-1]
-    assert resp.metadata["relate"]["ran"] is False
-    assert resp.metadata["relate"]["reason"] == "world_already_cited"
+    assert resp.metadata["relate"]["ran"] is True  # the second layer runs on this turn like on any other
 
 
 @pytest.mark.parametrize("question", NEGATIVES)
-def test_unrelated_world_answer_has_zero_citations(tmp_path: Path, question: str) -> None:
+def test_an_unrelated_answer_has_zero_citations(tmp_path: Path, question: str) -> None:
     core, fake = _core(tmp_path)
     resp = core.handle(SaiRequest(input=question))
     assert resp.metadata["citations"] == []
     assert resp.metadata["knowledge_basis"] == []
     assert "Workspace Knowledge" not in fake.prompts[-1]
-
-
-def test_recall_marks_activated_source_and_not_a_conversation_quote() -> None:
-    from sai.cognition.candidates import CandidateKind, KnowledgeCandidate, KnowledgeCandidateStore
-    from sai.cognition.capabilities import UniverseRef
-    from sai.runtime.candidate_recall import retrieve_candidates
-
-    owner = UniverseRef.for_workspace(WS)
-    store = KnowledgeCandidateStore(persist=False)
-    store.append(KnowledgeCandidate(
-        kind=CandidateKind.CONCEPT,
-        owner=owner,
-        title="故事行銷定價文件",
-        payload={"canonical_name": "故事行銷定價文件", "description": "故事行銷定價寫在啟用的來源裡"},
-        provenance={"origin": "SOURCE_GROUNDED", "run_id": "ingest-9"},
-        run_id="ingest-9",
-    ))
-    store.append(KnowledgeCandidate(
-        kind=CandidateKind.CONCEPT,
-        owner=owner,
-        title="故事行銷定價閒聊",
-        payload={"canonical_name": "故事行銷定價閒聊", "description": "故事行銷定價這回合引文核過"},
-        provenance={"origin": "SOURCE_GROUNDED", "support": "quoted", "run_id": "run_abc123def456"},
-        run_id="run_abc123def456",
-    ))
-    rows = retrieve_candidates(request_text="故事行銷定價", owner=owner, store=store)
-    by_title = {row.title: row.activated_source for row in rows}
-    assert by_title["故事行銷定價文件"] is True
-    assert by_title["故事行銷定價閒聊"] is False

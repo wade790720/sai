@@ -1,11 +1,18 @@
 system:
   name: Sai
-  version: "0.36"
+  version: "0.37"
   type: Personal Cognitive Operating System
   project_root: "C:\\Users\\Wade_TPE\\Documents\\Sai"
   status: Active
   authority: Wade + Sai Architecture Review
   change_note: >
+    2026-11-07 (RETRIEVAL-HYBRID-001 second step / ADR-110, Owner decision):
+    version 0.37. There is no question type: every chat turn looks in the
+    Library and in Personal Context, and relevance decides what enters the
+    prompt (answer_then_relate.one_path). Hybrid retrieval is how every chat
+    turn retrieves; the flag runtime.hybrid_retrieval is deleted, and with
+    no retrieval grant retrieval is lexical (hybrid_retrieval). ADR-106 is
+    retired.
     2026-11-07 (UI-V84-001, ADR-109, Owner authorization): version 0.36.
     The v8.4 shell replaces the default V4 entrance with Today, Chats and Map.
     This is the UI contract; engineering verification is recorded separately.

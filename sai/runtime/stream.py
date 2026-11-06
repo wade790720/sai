@@ -360,7 +360,6 @@ class RuntimeEventPublisher:
         memory_used: list[dict[str, Any]] = []
         query_rewrite: Optional[dict[str, Any]] = None
         retrieval: Optional[dict[str, Any]] = None
-        question_type: Optional[str] = None
         answer_then_relate: Optional[dict[str, Any]] = None
         model_switches: list[dict[str, Any]] = []  # MODEL-CHAIN-001
         request_id = events[0].request_id if events else None
@@ -396,7 +395,6 @@ class RuntimeEventPublisher:
                 memory_used = list(m.get("memory_used") or [])
                 query_rewrite = m.get("query_rewrite")
                 retrieval = m.get("retrieval")
-                question_type = m.get("question_type")
             if ev.event_type == RuntimeEventType.CORE_RUN_COMPLETED.value:
                 answer_then_relate = m.get("answer_then_relate")
             if ev.event_type == RuntimeEventType.MODEL_REQUEST_COMPLETED.value:
@@ -441,10 +439,9 @@ class RuntimeEventPublisher:
                 "memory_used": memory_used,
                 # ADR-071 C4: the rewrite is visible here and nowhere else.
                 "query_rewrite": query_rewrite,
-                # Hybrid retrieval: {mode: hybrid | lexical, reason?}; present only with the flag on.
+                # How this turn retrieved: {mode: hybrid | lexical, reason?, pending?}.
                 **({"retrieval": retrieval} if retrieval else {}),
-                # RUNTIME-ANSWER-THEN-RELATE-001 §6: type, whether the Librarian ran, k, ids, drops.
-                "question_type": question_type,
+                # Whether the Librarian ran, k, ids, drops.
                 "answer_then_relate": answer_then_relate,
                 # MODEL-CHAIN-001: {provider, from, to, reason}; present only when a switch happened.
                 **({"model_switches": model_switches} if model_switches else {}),

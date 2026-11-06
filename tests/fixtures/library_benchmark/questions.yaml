@@ -14,8 +14,8 @@
 #   holds, or that sits in a clause naming what was asked (about), counts as a
 #   made-up fact.
 # expect alternatives that start with re: are regexes.
-# Every question says "my notes" / 我的資料 because Sai only reads the library
-# for a PERSONAL question (sai/runtime/question_type.py).
+# Every question says "my notes" / 我的資料. That wording dates from the time Sai read the
+# library only for a first-person question. It stays, so that runs can be compared.
 
 questions:
   # ------------------------------------------------------------------ recall

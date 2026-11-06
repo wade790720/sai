@@ -1,7 +1,7 @@
 """Vector index for hybrid retrieval: derived data, never the authority.
 
 One folder per embedding model (`<provider>__<model>__<dim>`), so a model
-change starts a new index and the old one can be deleted. One file,
+change starts a new index; `drop_others` deletes the old one. One file,
 `index.bin`: a JSON header line (version, provider, model, dim, one row per
 indexed item with the sha256 of the text that was embedded), then rows x dim
 float32 vectors of unit length. One file means one atomic replace: a stop in
@@ -20,6 +20,7 @@ import json
 import math
 import os
 import re
+import shutil
 from array import array
 from dataclasses import dataclass
 from pathlib import Path
@@ -96,6 +97,13 @@ class VectorIndex:
         tmp = self.file.with_suffix(".tmp")
         tmp.write_bytes(json.dumps(self._header(rows), ensure_ascii=False).encode("utf-8") + b"\n" + vectors.tobytes())
         os.replace(tmp, self.file)
+
+    def drop_others(self) -> None:
+        """Delete the index folders of other embedding models or dimensions beside this one.
+        They are derived data that nothing reads any more."""
+        for other in self.file.parent.parent.glob("*__*__*"):
+            if other.is_dir() and other != self.file.parent:
+                shutil.rmtree(other, ignore_errors=True)
 
     # -- build --------------------------------------------------------------
     def __len__(self) -> int:

@@ -221,8 +221,8 @@ class ConversationStore:
                 self._messages[message.id] = message
                 self._by_thread[message.thread_id].append(message.id)
                 self._index_turn(message)
-            # RUNTIME-ANSWER-THEN-RELATE-001: later additions to a message's
-            # metadata, kept in their own file; the latest row per key wins.
+            # Additions to a message's metadata that an earlier version wrote to their own
+            # file (the removed 跟我有關嗎 button). Nothing writes them now; old rows still load.
             note_rows, n_stats = read_jsonl_safe(self._annotations_file())
             for row in note_rows:
                 message = self._messages.get(str(row.get("message_id")))
@@ -346,24 +346,6 @@ class ConversationStore:
             self._by_thread[thread_id].append(message.id)
             self._index_turn(message)
         return message
-
-    def annotate_message(self, message_id: str, *, workspace_id: str,
-                         metadata: dict[str, Any]) -> ConversationMessage:
-        """Add keys to a stored message's metadata without rewriting the
-        append-only transcript: one row in message_annotations.jsonl, applied
-        on load. Raises KeyError for an unknown or foreign-workspace message."""
-        with self._lock:
-            message = self._messages.get(message_id)
-        if message is None or message.workspace_id != workspace_id:
-            raise KeyError(message_id)
-        self._append_line(self._annotations_file(),
-                          scrub_secrets({"message_id": message_id, "workspace_id": workspace_id,
-                                         "metadata": metadata, "at": _utcnow()}),
-                          operation="annotate_message")
-        with self._lock:
-            updated = replace(self._messages[message_id], metadata={**self._messages[message_id].metadata, **metadata})
-            self._messages[message_id] = updated
-        return updated
 
     def _index_turn(self, message: ConversationMessage) -> None:
         key = message.metadata.get("client_turn_id")

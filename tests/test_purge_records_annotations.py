@@ -34,10 +34,13 @@ def test_removing_a_thread_removes_its_message_annotations_only(tmp_path: Path) 
     gone, kept = (store.create_thread(workspace_id=WS, title=t) for t in ("gone", "kept"))
     a = store.append_message(thread_id=gone.id, role="ASSISTANT", content="a", workspace_id=WS, run_id="run_a")
     b = store.append_message(thread_id=kept.id, role="ASSISTANT", content="b", workspace_id=WS, run_id="run_b")
-    store.annotate_message(a.id, workspace_id=WS, metadata={"relate": {"related_ids": ["S1"]}})
-    store.annotate_message(b.id, workspace_id=WS, metadata={"relate": {"related_ids": ["S2"]}})
     notes = conv / "message_annotations.jsonl"
-    with notes.open("a", encoding="utf-8") as f:  # same message id, another workspace: never touched
+    with notes.open("a", encoding="utf-8") as f:
+        # Rows an earlier version wrote (nothing writes this file now) ...
+        for message, cite in ((a, "S1"), (b, "S2")):
+            f.write(json.dumps({"message_id": message.id, "workspace_id": WS,
+                                "metadata": {"relate": {"related_ids": [cite]}}}) + "\n")
+        # ... and the same message id in another workspace: never touched.
         f.write(json.dumps({"message_id": a.id, "workspace_id": "workspace.other", "metadata": {"relate": {}}}) + "\n")
 
     purge = _purge_module()

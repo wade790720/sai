@@ -375,7 +375,7 @@ def test_web_window_is_used_except_for_existence_checks(tmp_path):
 
 def _item(type_, title, text, oid):
     return SimpleNamespace(type=type_, title=title, excerpt=text, object_id=oid, source_id=f"src_{oid}",
-                           bundle_id="b1", provenance_origin="")
+                           bundle_id="b1")
 
 
 def test_empty_library_is_skipped_honestly(tmp_path):
