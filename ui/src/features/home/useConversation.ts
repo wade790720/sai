@@ -122,6 +122,7 @@ export function useConversation() {
   const [threadId, setThreadId] = useState<string | null>(null)
   const [threadTitle, setThreadTitle] = useState('')
   const [threads, setThreads] = useState<ConversationThread[]>([])
+  const [threadsState, setThreadsState] = useState<{ kind: 'loading' } | { kind: 'ready'; value: null } | { kind: 'failed'; error: unknown }>({ kind: 'loading' })
   const [input, setInput] = useState('')
   const carried = useRef<RuntimeSelectedContext | null>(null)
   const [reasoning, setReasoning] = useState(false)
@@ -169,11 +170,12 @@ export function useConversation() {
   )
 
   const refreshThreads = useCallback(async () => {
+    setThreadsState({ kind: 'loading' })
     try {
       setThreads(await runtimeListThreads())
-    } catch {
-      // History is a convenience surface; a runtime that is down should not
-      // break the composer.
+      setThreadsState({ kind: 'ready', value: null })
+    } catch (error: unknown) {
+      setThreadsState({ kind: 'failed', error })
     }
   }, [])
 
@@ -526,6 +528,8 @@ export function useConversation() {
     threadId,
     threadTitle,
     threads,
+    threadsState,
+    refreshThreads,
     input,
     setInput,
     reasoning,

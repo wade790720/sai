@@ -169,5 +169,8 @@
     },
     "older_one": "{{count}} older version. Switch in the open report.",
     "older_other": "{{count}} older versions. Switch in the open report."
-  }
+  },
+  "zoomIn": "Zoom in",
+  "zoomOut": "Zoom out",
+  "fitMap": "Fit map"
 }

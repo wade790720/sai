@@ -893,7 +893,7 @@ nodes:
     serves:
       - see
     why: 球是 Sai 的存在，不住在 Chat 裡；回答、動態、計畫都圍著它。
-    problem: 已出貨（Owner 2026-10-31 驗收）：/ 是 V4 首頁，/next 轉回 /。液態聲控球（sai-core-final-visual）延後，不在 v1.5。
+    problem: V4 已出貨（Owner 2026-10-31 驗收）。Owner 2026-11-07 授權由 v8.4 外殼取代預設入口（UI-V84-001、ADR-109）；完成與驗收狀態另見 CURRENT_STATE。舊入口暫留，/next 仍轉回 /。液態聲控球延後，不在 v1.5。
     tickets:
       - LEGACY-ROUTES-002
     horizon: v1.1

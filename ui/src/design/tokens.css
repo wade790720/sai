@@ -226,3 +226,52 @@
     --sai-dur-slow: 1ms;
   }
 }
+
+:root {
+  --sai-v84-dark-bg: #18171f;
+  --sai-v84-dark-panel: #1e1d27;
+  --sai-v84-dark-text: #e8e5ef;
+  --sai-v84-dark-muted: #aaa5b8;
+  --sai-v84-dark-line: #353140;
+  --sai-v84-dark-accent: #b7a6e8;
+  --sai-v84-light-bg: #faf9fc;
+  --sai-v84-light-panel: #f0eef5;
+  --sai-v84-light-text: #302b3c;
+  --sai-v84-light-muted: #71697e;
+  --sai-v84-light-line: #ded9e7;
+  --sai-v84-light-accent: #72559e;
+  --sai-chat-user-surface: #252435;
+  --sai-chat-composer-surface: #181b23;
+  --sai-chat-composer-border: #333541;
+  --sai-map-tooltip-surface: rgba(8, 11, 15, 0.94);
+}
+
+.v84-workspace[data-theme=light] {
+  color-scheme: light;
+  --sai-white-rgb: 48 43 60;
+  --sai-text-rgb: 48 43 60;
+  --sai-canvas-rgb: 250 249 252;
+  --sai-night-1-rgb: 240 238 245;
+  --sai-night-2-rgb: 240 238 245;
+  --sai-night-3-rgb: 246 244 250;
+  --sai-night-4-rgb: 237 233 244;
+  --sai-bg: var(--sai-v84-light-bg);
+  --sai-surface: var(--sai-v84-light-panel);
+  --sai-surface-1: var(--sai-v84-light-panel);
+  --sai-surface-2: var(--sai-v84-light-panel);
+  --sai-panel: var(--sai-v84-light-panel);
+  --sai-text-secondary: var(--sai-v84-light-muted);
+  --sai-muted: var(--sai-v84-light-muted);
+  --sai-neutral: var(--sai-v84-light-muted);
+  --sai-sem-cognition-rgb: 114 85 158;
+  --sai-sem-cognition-soft-rgb: 97 69 143;
+  --sai-accent-rgb: 32 107 95;
+  --sai-accent-soft-rgb: 44 106 100;
+  --sai-signal-rgb: 65 80 143;
+  --sai-amber-rgb: 126 89 20;
+  --sai-amber-pale-rgb: 126 89 20;
+  --sai-chat-user-surface: var(--sai-v84-light-line);
+  --sai-chat-composer-surface: var(--sai-v84-light-panel);
+  --sai-chat-composer-border: var(--sai-v84-light-line);
+  --sai-map-tooltip-surface: var(--sai-v84-light-panel);
+}

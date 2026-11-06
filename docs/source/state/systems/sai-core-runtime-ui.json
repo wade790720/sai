@@ -43,5 +43,15 @@
     "acceptance": "Local engineering verification only; PR CI and Owner merge/product acceptance remain separate.",
     "routing": "/settings returns the shell; existing UI normalizes it to / and shows Home.",
     "api_compatibility": "/v1/status and /health return200; /v1/health remains404. Existing API resource decoding and HEAD501/close behavior are preserved."
+  },
+  "v84": {
+    "task_id": "UI-V84-001",
+    "date": "2026-11-07",
+    "status": "verified",
+    "implementation": "v8.4 shell and real-data Today, Chats and Map; persistent existing conversation owner; explicit retained legacy entry.",
+    "evidence": "docs/reports/2026-11-07-ui-v84-001/report.md",
+    "verification": "Local vitest 302 passed; quick pytest 679 passed and 1 skipped; static routes 55 passed; production build and browser checks passed. Independent PASS+NOTES at 241620b1, 302 tests and 26 contrast samples; CI run42264946801 passed on that head. Final docs-only closeout does not change application code.",
+    "acceptance": "Engineering verification passed. Independent citation evidence is a labeled MOCK fixture through the real runtime API and normal store, not live provider or retrieval verification. Owner product acceptance is not claimed.",
+    "routing": "Extensionless non-API routes serve the SPA; missing assets remain 404."
   }
 }
