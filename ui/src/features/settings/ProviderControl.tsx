@@ -14,7 +14,7 @@ import {
 import { useDialogFocus } from './useDialogFocus'
 import { useSettingsCopy } from './settingsCopy'
 import { ModelPicker, describeModel } from './ModelPicker'
-import { LOGIN_TEXT, checkReport, humanStatus, reasonWord, routeSentence, statusTone } from './statusLanguage'
+import { checkReport, humanStatus, providerStatus, reasonWord, routeSentence } from './statusLanguage'
 import { connectionErrorMessage } from '../../lib/runtimeConnection'
 import { Select } from '../../components/Listbox'
 import { SubscriptionLogin } from './SubscriptionLogin'
@@ -74,6 +74,14 @@ export function ProviderControl({
     void load()
   }, [load, refreshToken])
 
+  // While a background check runs and an editor is open, refresh every few seconds so 檢查中 turns into a result.
+  const sweeping = !!view?.check_all?.running && drawer?.kind === 'engine'
+  useEffect(() => {
+    if (!sweeping) return
+    const t = window.setInterval(() => void load(), 3000)
+    return () => window.clearInterval(t)
+  }, [sweeping, load])
+
   const head = (
     <>
       <div className="sai-engines__section-head">
@@ -119,6 +127,7 @@ export function ProviderControl({
         <EngineDrawer
           card={editing}
           providers={view.providers}
+          checking={view.check_all?.checking?.[editing.id] ?? []}
           keySlot={renderKey?.(editing, load)}
           onClose={closeDrawer}
           onView={setView}
@@ -142,6 +151,7 @@ export function ProviderControl({
 function EngineDrawer({
   card,
   providers,
+  checking,
   keySlot,
   onClose,
   onView,
@@ -149,6 +159,8 @@ function EngineDrawer({
   card: ProviderCard
   /** The whole chain, in order: 上移 / 下移 and 可以當備援 save it. */
   providers: ProviderCard[]
+  /** Models of this provider still waiting in the background check. */
+  checking: string[]
   keySlot?: ReactNode
   onClose: () => void
   onView: (v: ControlCenter) => void
@@ -192,9 +204,7 @@ function EngineDrawer({
     [card.route, ...card.other_routes].find((r): r is RouteState => !!r && r.model === named) ?? null
   const viewingCurrent = named === card.model
   const shownHealth = known?.health ?? (viewingCurrent ? card.health : 'UNKNOWN')
-  const tone = statusTone(shownHealth, known, card.configured)
-  const status =
-    card.login && card.login.state !== 'SIGNED_IN' ? LOGIN_TEXT[card.login.state] : humanStatus(shownHealth, known, card.configured)
+  const { text: status, tone } = providerStatus(card, shownHealth, known)
 
   /** Run one change; the chain and switch report through the same message lines. */
   async function run(kind: 'save' | 'test' | 'chain', change: () => Promise<ControlCenter & { check?: RouteCheck | null }>, saved: string | null) {
@@ -267,15 +277,23 @@ function EngineDrawer({
             <p className="sai-drawer__hint">{copy(`由 .env.local 的 ${card.enabled_forced_by} 控制`)}</p>
           )}
 
-          <label className="sai-drawer__check">
-            <input
-              type="checkbox"
-              checked={card.fallback !== false}
+          <div className="sai-drawer__row">
+            <span>{copy('可以當備援')}</span>
+            <button
+              type="button"
+              className={`sai-engine-switch ${card.fallback !== false ? 'is-on' : 'is-off'}`}
+              role="switch"
+              aria-checked={card.fallback !== false}
+              aria-label={`${name} ${copy('可以當備援')}`}
               disabled={busy !== null}
-              onChange={(e) => void chain(providers.map((p) => (p.id === card.id ? { ...p, fallback: e.target.checked } : p)))}
-            />
-            {copy('可以當備援')}
-          </label>
+              onClick={() => void chain(providers.map((p) => (p.id === card.id ? { ...p, fallback: card.fallback === false } : p)))}
+            >
+              <span className="sai-engine-switch__track" aria-hidden>
+                <span className="sai-engine-switch__thumb" />
+              </span>
+              <span className="sai-engine-switch__label">{copy(card.fallback !== false ? '開' : '關')}</span>
+            </button>
+          </div>
 
           <div className="sai-drawer__row">
             <span>{`${copy('模型鏈順序')} ${position + 1}/${providers.length}`}</span>
@@ -302,6 +320,7 @@ function EngineDrawer({
                   m,
                   [card.route, ...card.other_routes].filter((r): r is RouteState => !!r),
                   live && m !== '' && !listed.includes(m),
+                  checking.includes(m),
                 ),
                 ...(m === '' ? { name: 'Codex 預設' } : {}),
               }))}

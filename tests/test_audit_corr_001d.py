@@ -113,6 +113,8 @@ def test_f09_available_local_provider_is_still_used() -> None:
     cloud = _FakeProvider("anthropic", available=True)
     providers = {p.name: p for p in (local, cloud)}
     router = _router_with(providers, local_allow=["local_openai_compatible"])
+    # A local model that never answered is hidden from routing (MODEL-STATUS-LIVE-001).
+    router.health.record_success("local_openai_compatible", "local", 1.0)
 
     response = router.generate_request(ModelRequest(prompt="hello"),
                                        privacy_requirement="local_only")

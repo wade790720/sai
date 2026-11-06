@@ -1,11 +1,16 @@
 system:
   name: Sai
-  version: "0.32"
+  version: "0.33"
   type: Personal Cognitive Operating System
   project_root: "C:\\Users\\Wade_TPE\\Documents\\Sai"
   status: Active
   authority: Wade + Sai Architecture Review
   change_note: >
+    2026-11-06 (MODEL-STATUS-LIVE-001 / ADR-101): version 0.33. Every
+    model of an enabled provider is checked in the background at runtime
+    start and each time the UI opens (POST /v1/providers/check-all); the
+    local model is hidden until it has answered once
+    (provider_control.model_check, local_model).
     2026-11-06 (DOCS-DELETE-001 / ADR-100, Owner decision): version 0.32. A
     retired SPEC section, state part or ADR is deleted; its index keeps one
     line (id or key, title, date, what replaced it) and the content is in

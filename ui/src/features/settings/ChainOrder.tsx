@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { runtimeProviderChain, type ControlCenter, type ProviderCard } from '../../lib/runtimeApi'
 import { useSettingsCopy } from './settingsCopy'
-import { cardStatus, statusTone } from './statusLanguage'
+import { providerStatus } from './statusLanguage'
 
 const BILLING: Record<string, string> = {
   subscription: '訂閱',
@@ -60,10 +60,10 @@ export function ChainOrder({ view, onView, onEdit }: {
   return (
     <div className="sai-chain">
       <p className="sai-engines__label">{copy('模型鏈順序')}</p>
-      <p className="sai-chain__hint">{copy('Sai 由上往下試。拖拉調整順序；沒勾「可以當備援」的供應商，只在排第一時使用。')}</p>
+      <p className="sai-chain__hint">{copy('Sai 由上往下試。拖拉調整順序；沒開「可以當備援」的供應商，只在排第一時使用。')}</p>
       <ol className="sai-chain__list">
         {rows.map((c, i) => {
-          const tone = c.enabled ? statusTone(c.health, c.route, c.configured) : 'muted'
+          const status = providerStatus(c)
           return (
             <li
               key={c.id}
@@ -79,7 +79,7 @@ export function ChainOrder({ view, onView, onEdit }: {
               <span className="sai-chain__pos">{i + 1}</span>
               <strong className="sai-chain__name">{label(c)}</strong>
               {c.billing && <span className="sai-chain__billing">{copy(BILLING[c.billing] ?? c.billing)}</span>}
-              <span className={`sai-engines__pill is-${tone}`}>{copy(c.enabled ? cardStatus(c) : '停用')}</span>
+              <span className={`sai-engines__pill is-${status.tone}`}>{copy(status.text)}</span>
               <button type="button" className="sai-chain__edit" onClick={() => onEdit(c)}
                 aria-label={`${copy('編輯')} ${label(c)}`}>{copy('編輯')}</button>
             </li>

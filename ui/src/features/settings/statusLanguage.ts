@@ -62,11 +62,24 @@ export function statusTone(
   return 'muted'
 }
 
-/** A subscription that is not signed in says so, instead of "no key". */
-export function cardStatus(card: ProviderCard): string {
-  return card.login && card.login.state !== 'SIGNED_IN'
-    ? LOGIN_TEXT[card.login.state]
-    : humanStatus(card.health, card.route, card.configured)
+/** The one status rule for a provider, shared by the chain list and the editor, so
+ *  both always say the same thing. Order: 停用 → not signed in or no key → last check.
+ *  `health` / `route` default to the current model; the editor passes the model it shows. */
+export function providerStatus(
+  card: ProviderCard,
+  health: RouteHealthState | string = card.health,
+  route: RouteState | null = card.route,
+): { text: string; tone: 'ok' | 'warn' | 'bad' | 'muted' } {
+  if (!card.enabled) return { text: '停用', tone: 'muted' }
+  const tone = statusTone(health, route, card.configured)
+  if (card.login && card.login.state !== 'SIGNED_IN') return { text: LOGIN_TEXT[card.login.state], tone }
+  if (!card.configured) return { text: BY_CODE.NOT_CONFIGURED, tone }
+  // The local model is listed only after it has answered once, so a lost connection means Ollama stopped.
+  const code = route?.last_error_code
+  if (card.kind === 'local' && health !== 'AVAILABLE' && (code === 'NETWORK' || code === 'NETWORK_ERROR')) {
+    return { text: 'Ollama 沒有執行', tone: 'bad' }
+  }
+  return { text: humanStatus(health, route, true), tone }
 }
 
 /** Sentence words. The compact pill keeps its own shorter labels. */

@@ -230,6 +230,24 @@ def _build_core(prefer_mock: bool) -> SaiCore:
 
 
 _MODEL_CATALOG = ModelCatalog()
+
+
+def _config_models(name: str) -> list[str]:
+    from sai.paths import load_models_config
+
+    return list(((load_models_config().get("providers") or {}).get(name) or {}).get("known_models") or [])
+
+
+def _model_sweep(router: Any) -> Any:
+    """The router's background model check; it lists the same models the picker shows."""
+    sweep = getattr(router, "model_sweep", None)
+    if sweep is None:
+        from sai.models.model_sweep import ModelSweep
+
+        sweep = router.model_sweep = ModelSweep(
+            router, lambda name, p: _MODEL_CATALOG.view(name, p, _config_models(name))["models"]
+        )
+    return sweep
 _MODEL_ONLY_PROVENANCE = frozenset({PersonalContextProvenance.EXPLICIT_USER_STATEMENT.value,
                                     PersonalContextProvenance.FUTURE_INFERENCE_PROPOSAL.value})
 
@@ -1732,10 +1750,7 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
             if provider is None or name == "mock":
                 self._json(404, {"ok": False, "error": "unknown_provider"})
                 return
-            from sai.paths import load_models_config
-
-            config_models = list(((load_models_config().get("providers") or {}).get(name) or {}).get("known_models") or [])
-            view = _MODEL_CATALOG.view(name, provider, config_models, refresh=(qs.get("refresh") or ["0"])[0] == "1")
+            view = _MODEL_CATALOG.view(name, provider, _config_models(name), refresh=(qs.get("refresh") or ["0"])[0] == "1")
             self._json(200, {"ok": True, **view})
             return
 
@@ -2398,6 +2413,12 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
                 self._json(400, {"ok": False, "error": str(exc)})
                 return
             self._json(200, {"ok": True, **scrub_secrets(control_view(router))})
+            return
+
+        if path == "/v1/providers/check-all":
+            # Each time the UI opens: start one background round, answer at once.
+            started = False if _SANDBOX else _model_sweep(core.router).start()
+            self._json(200, {"ok": True, "started": started, **scrub_secrets(control_view(core.router))})
             return
 
         if path.startswith("/v1/providers/") and path.rsplit("/", 1)[-1] in ("settings", "check", "login", "logout"):
@@ -3527,13 +3548,6 @@ class _ExclusiveHTTPServer(ThreadingHTTPServer):
         super().server_bind()
 
 
-def _run_startup_check(router: Any) -> None:
-    try:
-        router.startup_check()
-    except Exception:  # noqa: BLE001 - a failed check must never stop the runtime
-        logging.getLogger(__name__).exception("startup check crashed")
-
-
 def serve(host: str = "127.0.0.1", port: int = 8787, *, prefer_mock: bool = False) -> None:
     global _CORE, _BOUND_PORT
     _BOUND_PORT = port
@@ -3550,9 +3564,9 @@ def serve(host: str = "127.0.0.1", port: int = 8787, *, prefer_mock: bool = Fals
     # _CORE directly rather than through get_core()).
     _CORE.cognition_worker.start()
     httpd = _ExclusiveHTTPServer((host, port), SaiRuntimeHandler)
-    if not _SANDBOX:
+    if not _SANDBOX and _CORE.router.config.get("startup_check", True) is not False:
         # Background, after the port is bound: startup never waits on a model call.
-        threading.Thread(target=_run_startup_check, args=(_CORE.router,), daemon=True).start()
+        _model_sweep(_CORE.router).start()
     print(f"Sai Core runtime listening on http://{host}:{port}")
     print(f"prefer_mock={prefer_mock}  (set provider via POST /v1/chat body)")
     print(

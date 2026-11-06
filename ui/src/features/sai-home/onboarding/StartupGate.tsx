@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
-import { runtimeStatus } from '../../../lib/runtimeApi'
+import { runtimeProviderCheckAll, runtimeStatus } from '../../../lib/runtimeApi'
 import { SaiCore } from '../../home/SaiCore'
 import { HOME_NEXT_PATH } from '../paths'
 import { StartupExitSandbox } from '../sandbox/Sandbox'
@@ -36,7 +36,12 @@ export function StartupGate({ children }: { children: ReactNode }) {
           if (!up) throw e
         })
       })
-      .then(() => { if (alive) setState('ready') })
+      .then(() => {
+        if (!alive) return
+        // Each time Sai opens: the runtime checks every model in the background, so no picker says 尚未檢查.
+        void runtimeProviderCheckAll().catch(() => undefined)
+        setState('ready')
+      })
       .catch((e: unknown) => { if (alive) setState(e instanceof Error && e.message === 'sandbox_dropped' ? 'sandboxDropped' : 'failed') })
       .finally(() => window.clearTimeout(slow))
     return () => { alive = false; window.clearTimeout(slow) }

@@ -17,10 +17,23 @@ provider_control:
     blocking_s: {AUTH_FAILED: 21600, QUOTA_EXHAUSTED: 1800, BILLING_REQUIRED: 1800, INVALID_MODEL: 3600}
     transient: "exponential from 15-20s, capped 2-5 min; Retry-After wins for RATE_LIMITED"
     cleared_by: [Test on that route, a settings change to that route, runtime restart]
-  startup_check:
-    source_task: MODEL-STARTUP-CHECK-001
-    switch: "config/models.yaml startup_check (default true); false = no call at startup"
-    behavior: "after the port is bound, one background thread runs ModelRouter.startup_check: for each provider in the Owner's chain order that is enabled and configured (mock never), it calls check_route on that provider's current model only — the same request as Settings 測試連線. Paid and Codex subscription routes are checked too when enabled. A route whose last_checked_at is under 600 s old is skipped. Failures go to route health and a WARNING log; startup never waits and a crash in the check never stops the runtime. Not in --sandbox. No repeat: once per process."
+  model_check:
+    source_task: MODEL-STATUS-LIVE-001 (ADR-101; replaces MODEL-STARTUP-CHECK-001's current-model-only check)
+    module: sai/models/model_sweep.py (ModelSweep; the runtime keeps one per router)
+    scope: "every model the Settings picker lists (the same list as GET /v1/providers/{id}/models) for every provider that is enabled and configured; mock never. A disabled provider is never checked, so a pay-per-use or Codex subscription provider is checked only when the Owner switched it on."
+    request: "check_route, the same request as Settings 測試連線 (one short prompt, max_tokens 16). A failure, including a model that cannot chat, is a route-health failure, never a success."
+    order: "each provider's current model first, then the rest"
+    concurrency: "at most 3 checks at once; one provider never has two at once"
+    skip: "a model that answered under 6 h ago, or failed under 30 min ago, is not checked; a model saved without a test (UNVERIFIED) is checked"
+    when: "(1) runtime start: after the port is bound, in the background; config/models.yaml startup_check: false turns this off. (2) Each time the UI opens: after StartupGate is ready the UI sends POST /v1/providers/check-all. Never on a timer. Not in --sandbox."
+    endpoint: "POST /v1/providers/check-all: starts one round in the background and answers at once with {started, ...Settings view}; started false when a round is already running (no second round). Behind the usual mutation origin guard."
+    state: "GET /v1/providers (and every reply carrying the Settings view) has check_all = {running, checking: {provider: [models still waiting this round]}, started_at, finished_at}"
+    failures: "a crash in one check or one model list never stops the round; a crash in the round never reaches the runtime; nothing waits on it"
+  local_model:
+    source_task: MODEL-STATUS-LIVE-001
+    rule: "local_openai_compatible is hidden until any of its models has answered once (route health has a success for it): Settings does not list it and the automatic chain does not include it. An explicit provider pin still reaches it."
+    first_connection: "every model-check round asks the local endpoint whether it is up (available()); a never-connected local model that is down gets no check and no failure row. Once up, its models are checked and it appears."
+    status: "after it has appeared, a NETWORK failure shows 「Ollama 沒有執行」 instead of 「連線異常」"
   model_preference:
     store: data/settings/providers.json (gitignored; also holds the read_now preference, RUNTIME-SETTINGS-003)
     precedence: [settings, environment, models.yaml]
@@ -55,5 +68,5 @@ provider_control:
     named_provider: "The fallback rule governs automatic movement only. ModelRouter.eligible_providers (Library consent checks, the Domain report model pick) lists every provider that could serve, whether or not it is a fallback: the person named it."
     privacy: "The privacy filter runs before the fallback rule; local_only still uses only local providers, whatever the order."
     view: "control_view lists cards in the saved order (fallback_order follows) and adds billing (subscription | free | paid | local) and fallback per card; with no saved chain a paid card reports fallback false. Routing reads the same billing (provider_keys.billing). predicted_answer_route, active_answer_route and the view's next_route use the same order and fallback rule."
-    ui: "SETTINGS-CHAIN-UI-001: 設定 > 模型供應商 shows only 模型鏈順序 and ＋ 新增供應商. Each row: drag handle, number, name, billing, status (停用 when switched off), 編輯. Dragging saves at once; a failed save puts the old order back. 編輯 opens the provider editor, top to bottom: status and last check, 啟用, 可以當備援 (off for a 按量付費 provider until the Owner ticks it), 上移 / 下移, 模型 picker, API Key (masked; 編輯 shows the input with 儲存 / 取消), Codex sign-in, 測試連線 / 儲存, 進階設定. There is no provider card grid, per-capability chain, custom model input, account usage block or API-cost note."
+    ui: "SETTINGS-CHAIN-UI-001: 設定 > 模型供應商 shows only 模型鏈順序 and ＋ 新增供應商. Each row: drag handle, number, name, billing, status, 編輯. The row and the editor compute the status with one function (statusLanguage.providerStatus), in this order: 停用 (switched off) → 尚未登入 / 未設定金鑰 → the last check of the model shown; a switched-off provider's editor keeps the last check on the line below. Dragging saves at once; a failed save puts the old order back. 編輯 opens the provider editor, top to bottom: status and last check, 啟用, 可以當備援 (a switch like 啟用, role switch; off for a 按量付費 provider until the Owner turns it on), 上移 / 下移, 模型 picker (groups 可用 / 檢查中 / 尚未檢查 / 無法使用; a model waiting in the running model check shows 檢查中, and the open editor refreshes every 3 s until the round ends), API Key (masked; 編輯 shows the input with 儲存 / 取消), Codex sign-in, 測試連線 / 儲存, 進階設定. There is no provider card grid, per-capability chain, custom model input, account usage block or API-cost note."
     not_in_scope: "one chain per task type; a model search dropdown"
