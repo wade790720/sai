@@ -51,7 +51,7 @@ jobs:
       - name: Validate living docs (layout, BRIEF, reading budget)
         run: python scripts/validate_docs.py
       - name: Full pytest suite
-        run: python -m pytest -q -n 8 --dist loadgroup
+        run: python -m pytest -q -n 12 --dist loadgroup
 
   ui:
     name: UI - vitest, lint and build
