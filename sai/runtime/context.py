@@ -260,7 +260,7 @@ class AssembledContext:
     attachment_reads: list[dict] = field(default_factory=list)
     #: ADR-071 C4 — {rewritten, terms} when a query rewrite was tried; run summary only.
     query_rewrite: Optional[dict] = None
-    #: Hybrid retrieval's trace {mode: hybrid | lexical, reason?, ...}; None with the flag off.
+    #: Hybrid retrieval's trace {mode: hybrid | lexical, reason?, ...}; None for an assembler with no hybrid retriever.
     retrieval: Optional[dict] = None
     #: The Librarian's deterministic catalogue (at most RELATE_K citation entries).
     relate_catalog: list[dict] = field(default_factory=list)

@@ -410,13 +410,14 @@ class LibraryJobs:
     def retrieval_permit(self, tokens: int) -> Optional[str]:
         """None when retrieval may send `tokens` (an estimate: one per character) now, else why not.
         The use is written before the request, like every other grant: to retrieval_use.json,
-        which is replaced each time, so the grant file does not grow with use."""
+        which is replaced each time, so the grant file does not grow with use. With 0 tokens it
+        is a check only: nothing is sent, so nothing is written."""
         with self._lock:
             grant = self._retrieval_grant()
             if grant is None:
                 return "no_grant"
             problem = self._retrieval_usable(grant)
-            if problem:
+            if problem or not tokens:
                 return problem
             used = int(grant.get("used_tokens_est") or 0) + int(tokens)
             if used > int(grant["max_tokens"]):

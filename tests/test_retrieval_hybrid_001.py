@@ -96,14 +96,18 @@ def test_a_lexical_hit_is_not_semantic_only(tmp_path: Path) -> None:
 
 
 @pytest.mark.parametrize("reason", ["no_grant", "provider_not_allowed", "token_budget", "engine_changed"])
-def test_without_permission_the_answer_is_the_lexical_one_and_nothing_is_sent(tmp_path: Path, reason: str) -> None:
+def test_without_permission_the_answer_is_the_lexical_one_and_nothing_is_sent(tmp_path: Path, reason: str, monkeypatch) -> None:
     embedder = MockEmbedding()
     hybrid = _hybrid(tmp_path, embedder=embedder, permit=lambda tokens: reason)
+    touched = []
+    # No grant is the usual state: such a turn must not open the index or hash the library.
+    monkeypatch.setattr(hybrid, "index", lambda workspace_id: touched.append("index"))
+    monkeypatch.setattr(hybrid, "_items", lambda candidates: touched.append("hash"))
     for question in (ZH_COMPOST, "running shoes"):
         found = hybrid.retrieve(request_text=question, workspace_id=WS)
         assert found == hybrid.lexical.retrieve(request_text=question, workspace_id=WS)
         assert found.trace == {"mode": "lexical", "reason": reason}
-    assert embedder.sent == []
+    assert embedder.sent == [] and touched == []
     assert not (tmp_path / "vector_index").exists()
 
 
@@ -149,8 +153,8 @@ def test_every_charge_is_made_before_the_text_goes_out(tmp_path: Path) -> None:
 
     _hybrid(tmp_path, embedder=embedder, permit=permit).retrieve(request_text=ZH_COMPOST, workspace_id=WS)
     passages = sum(len(t) for t in embedder.sent[:3])
-    # the index build, the question, then the question with the passages to rank
-    assert charged == [(passages, 0), (len(ZH_COMPOST), 3), (len(ZH_COMPOST) + passages, 4)]
+    # a check that charges nothing, the index build, the question, then the question with the passages to rank
+    assert charged == [(0, 0), (passages, 0), (len(ZH_COMPOST), 3), (len(ZH_COMPOST) + passages, 4)]
 
 
 def test_the_trace_says_how_much_of_the_library_is_not_indexed_yet(tmp_path: Path, monkeypatch) -> None:
@@ -302,11 +306,13 @@ def test_using_a_grant_adds_no_row_and_does_not_read_the_grant_file_again(tmp_pa
     reads = []
     real = library_jobs.read_jsonl_safe
     monkeypatch.setattr(library_jobs, "read_jsonl_safe", lambda path: reads.append(path) or real(path))
+    assert jobs.retrieval_permit(0) is None  # a check: it is not a use
     for _ in range(50):
         assert jobs.retrieval_permit(10) is None
     assert jobs.grants_file.read_text(encoding="utf-8").count("\n") == rows
     assert len(reads) <= 1
-    assert jobs.retrieval_preview()["grant"]["used_tokens_est"] == 500
+    used = jobs.retrieval_preview()["grant"]
+    assert (used["used_calls"], used["used_tokens_est"]) == (50, 500)
 
 
 def test_the_use_of_a_grant_survives_a_restart(tmp_path: Path) -> None:

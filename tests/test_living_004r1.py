@@ -176,7 +176,7 @@ def test_a_real_turn_uses_only_relevant_workspace_sources(tmp_path: Path) -> Non
     turn = core.handle(SaiRequest(input="How do I run rolling updates in Kubernetes?"))
     assert [r["source_id"] for r in turn.run.knowledge_used] == ["source.k8s"]
     assert [e["cite_id"] for e in turn.run.citation_catalog] == ["S1"]
-    world = core.handle(SaiRequest(input="How do rolling updates work in Kubernetes?"))
-    assert [r["source_id"] for r in world.run.knowledge_used] == ["source.k8s"]
-    assert [e["cite_id"] for e in world.run.citation_catalog] == ["S1"]
-    assert world.metadata["relate"]["k"] == 1
+    plain = core.handle(SaiRequest(input="How do rolling updates work in Kubernetes?"))
+    assert [r["source_id"] for r in plain.run.knowledge_used] == ["source.k8s"]
+    assert [e["cite_id"] for e in plain.run.citation_catalog] == ["S1"]
+    assert plain.metadata["relate"]["k"] == 1

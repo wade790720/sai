@@ -960,7 +960,7 @@ class _Run:
                             "independence_key": f"library:{i.source_id}", "authority": "PERSONAL",
                             "verification_state": "UNVERIFIED", "origin": "LIBRARY_ORIGINAL",
                             # Own experience or collected material: the segment does not say, so neither do we.
-                            "ownership": "UNKNOWN", "provenance_origin": i.provenance_origin or None})
+                            "ownership": "UNKNOWN"})
             materials.append(SourceMaterial(id=cid, ref=f"library:{i.source_id}", title=i.title,
                                             authority="PERSONAL", kind="workspace", text=i.excerpt))
         claims = claim_listing([c for h in merged["hypotheses"] for c in h["claims"]])

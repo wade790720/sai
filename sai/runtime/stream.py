@@ -439,7 +439,7 @@ class RuntimeEventPublisher:
                 "memory_used": memory_used,
                 # ADR-071 C4: the rewrite is visible here and nowhere else.
                 "query_rewrite": query_rewrite,
-                # Hybrid retrieval: {mode: hybrid | lexical, reason?}; present only with the flag on.
+                # How this turn retrieved: {mode: hybrid | lexical, reason?, pending?}.
                 **({"retrieval": retrieval} if retrieval else {}),
                 # Whether the Librarian ran, k, ids, drops.
                 "answer_then_relate": answer_then_relate,

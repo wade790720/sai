@@ -75,7 +75,6 @@ class RetrievedKnowledgeItem:
     #: OQ-034.3: retrieved only because its Source's alias matched — no lexical
     #: signal of its own. It may inform the answer; it is not growth material.
     alias_only: bool = False
-    provenance_origin: str = ""
     #: Hybrid retrieval found it by meaning; it shares no word with the question.
     #: Like alias_only it may inform the answer and is not growth material.
     semantic_only: bool = False

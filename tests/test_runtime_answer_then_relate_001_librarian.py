@@ -125,6 +125,21 @@ def test_c5_flag_off_has_no_relate_and_no_extra_call(tmp_path: Path) -> None:
     assert s["answer_then_relate"] is None
 
 
+def test_the_second_layer_is_kept_with_the_message_across_a_reload(tmp_path: Path) -> None:
+    from sai.runtime.conversation import ConversationStore
+
+    fake = LibrarianFake({"related": [{"id": "S1", "why": "同一份指南", "supports": "s"}], "none": False})
+    store = ConversationStore(persist=True, persist_dir=tmp_path / "conv")
+    core = make_core(tmp_path, fake, conversations=store)
+    resp, thread = core.chat(SaiRequest(input="Kubernetes rolling updates"))
+    assert resp.metadata["relate"]["related_ids"] == ["S1"]
+    reloaded = ConversationStore(persist=True, persist_dir=tmp_path / "conv")
+    answer = [m for m in reloaded.list_messages(thread["id"], workspace_id=WS) if m.run_id == resp.run_id][-1]
+    assert answer.metadata["relate"]["related_ids"] == ["S1"]
+    assert answer.metadata["relate"]["related"][0]["why"] == "同一份指南"
+    assert reloaded.stats()["skipped_lines"] == 0 and answer.content == resp.text
+
+
 def test_c5_demo_provider_answers_the_librarian_with_scripted_json() -> None:
     from sai.sandbox.provider import DemoProvider
 

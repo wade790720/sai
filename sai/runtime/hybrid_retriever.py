@@ -80,7 +80,8 @@ class HybridRetriever:
         self.embedder = embedder
         self.index_root = Path(index_root)
         #: permit(tokens) charges the Library grant before text is sent. It returns
-        #: None when the call may go out, else the reason it may not.
+        #: None when the call may go out, else the reason it may not. permit(0) only
+        #: asks whether a usable grant exists; it charges nothing.
         self.permit = permit
         self._indexes: dict[str, VectorIndex] = {}
         self._index_lock = threading.Lock()
@@ -184,6 +185,11 @@ class HybridRetriever:
             return "no_embedding_provider"
         if not question:
             return "empty_question"
+        # Without a usable grant nothing below may run: it opens the index and hashes every
+        # passage, and no grant is the usual state until a person gives one.
+        reason = self.permit(0)
+        if reason:
+            return reason
         candidates = {(c.bundle_id, c.object_id): c for c in self.lexical.candidates(workspace_id)}
         if not candidates:
             return "empty_library"
