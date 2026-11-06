@@ -1,6 +1,14 @@
 /** Human-facing status language for AI Engines (RUNTIME-SETTINGS-002.1). */
 
-import type { RouteHealthState, RouteState } from '../../lib/runtimeApi'
+import type { ProviderCard, RouteHealthState, RouteState } from '../../lib/runtimeApi'
+
+export const LOGIN_TEXT: Record<NonNullable<ProviderCard['login']>['state'], string> = {
+  SIGNED_IN: '已用 ChatGPT 登入',
+  SIGNED_OUT: '尚未登入',
+  NOT_CHATGPT: 'Codex 用 API 金鑰登入，Sai 不會使用。請改用 ChatGPT 登入。',
+  NOT_FOUND: '找不到 Codex。請先安裝 Codex 桌面版或 CLI。',
+  CHECK_FAILED: '無法確認登入狀態',
+}
 
 const BY_CODE: Record<string, string> = {
   AVAILABLE: '可用',

@@ -7,16 +7,7 @@ import {
   type ProviderCard,
 } from '../../lib/runtimeApi'
 import { useSettingsCopy } from './settingsCopy'
-
-type LoginState = NonNullable<ProviderCard['login']>['state']
-
-export const LOGIN_TEXT: Record<LoginState, string> = {
-  SIGNED_IN: '已用 ChatGPT 登入',
-  SIGNED_OUT: '尚未登入',
-  NOT_CHATGPT: 'Codex 用 API 金鑰登入，Sai 不會使用。請改用 ChatGPT 登入。',
-  NOT_FOUND: '找不到 Codex。請先安裝 Codex 桌面版或 CLI。',
-  CHECK_FAILED: '無法確認登入狀態',
-}
+import { LOGIN_TEXT } from './statusLanguage'
 
 const POLL_MS = 2000
 const POLL_LIMIT_MS = 5 * 60 * 1000
