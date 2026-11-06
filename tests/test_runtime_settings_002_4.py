@@ -165,19 +165,3 @@ def test_control_view_tracked_and_provider_reported_distinct(monkeypatch, tmp_pa
     blob = str(qwen)
     assert "sk-" not in blob
     assert "DASHSCOPE_API_KEY" not in blob or qwen["credential"]["env"] == "DASHSCOPE_API_KEY"
-
-
-def test_ui_marks_sai_tracked_and_no_bar_without_total():
-    ui = (
-        Path(__file__).resolve().parents[1]
-        / "ui"
-        / "src"
-        / "features"
-        / "settings"
-        / "ProviderControl.tsx"
-    ).read_text(encoding="utf-8")
-    assert 'data-usage-source={source}' in ui or 'data-usage-source=' in ui
-    assert "SAI_TRACKED" in ui
-    assert "設定追蹤額度" in ui
-    assert "重新校準" in ui
-    assert "Sai 追蹤" in ui

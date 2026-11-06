@@ -27,11 +27,8 @@ def test_qwen_console_url_is_qwencloud_home():
     slot = next(s for s in PROVIDER_KEY_SLOTS if s.id == "qwen")
     assert slot.docs_url == "https://home.qwencloud.com/"
     assert "bailian.console.aliyun.com" not in KEYS.read_text(encoding="utf-8")
-    ctrl = _read_ui("ProviderControl.tsx")
-    assert 'rel="noopener noreferrer"' in ctrl
-    assert "查看主控台" in ctrl
-    # Link comes from credential.docs_url metadata, not a hard-coded Qwen URL in JSX.
-    assert "home.qwencloud.com" not in ctrl
+    # The URL comes from credential.docs_url metadata, never hard-coded in the UI.
+    assert "home.qwencloud.com" not in _read_ui("ProviderControl.tsx")
 
 
 def test_model_select_arrow_css_centered():
@@ -44,37 +41,32 @@ def test_model_select_arrow_css_centered():
 
 def test_toggle_calls_existing_settings_endpoint():
     ctrl = _read_ui("ProviderControl.tsx")
-    assert "runtimeProviderSettings(card.id, { enabled })" in ctrl
+    assert "runtimeProviderSettings(card.id, { enabled: !card.enabled })" in ctrl
     assert 'role="switch"' in ctrl
     assert "sai-engine-switch" in ctrl
-    # Failure path restores previous visual state and surfaces an error.
-    assert "setEnabled(previous)" in ctrl
-    assert "setToggleErr" in ctrl
+    # Failure path surfaces an error; the switch shows the saved state (card.enabled).
     assert "softError" in ctrl
 
 
 def test_toggle_ui_reflects_saved_and_busy_state():
     ctrl = _read_ui("ProviderControl.tsx")
-    assert "setEnabled(next)" in ctrl
-    assert "card.enabled" in ctrl
-    assert "disabled={busy}" in ctrl
+    assert "aria-checked={card.enabled}" in ctrl
+    assert "disabled={busy !== null || !!card.enabled_forced_by}" in ctrl
     css = _read_ui("settings.css")
     assert ".sai-engine-switch.is-on" in css
     assert ".sai-engine-switch:focus-visible" in css
 
 
-def test_engine_card_remains_keyboard_accessible():
-    ctrl = _read_ui("ProviderControl.tsx")
-    card = ctrl[ctrl.index("function EngineCard") : ctrl.index("function EngineDrawer")]
-    assert 'type="button"' in card
-    assert "aria-checked={enabled}" in card
-    assert "aria-label" in card
-    assert "onOpen" in card
+def test_chain_row_edit_remains_keyboard_accessible():
+    row = _read_ui("ChainOrder.tsx")
+    assert '<button type="button"' in row
+    assert "aria-label" in row
+    assert "onEdit(c)" in row
 
 
 def test_model_selector_still_in_drawer():
     ctrl = _read_ui("ProviderControl.tsx")
-    drawer = ctrl[ctrl.index("function EngineDrawer") : ctrl.index("function UsageBlock")]
+    drawer = ctrl[ctrl.index("function EngineDrawer") : ctrl.index("function AdvancedPanel")]
     assert "模型" in drawer
     # RUNTIME-SETTINGS-MODELS-002: the OS-drawn <select> became ModelPicker.
     assert "<ModelPicker" in drawer

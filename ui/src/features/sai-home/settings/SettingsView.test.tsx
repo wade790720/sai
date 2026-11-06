@@ -63,8 +63,8 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-describe('SettingsView engine cards', () => {
-  it('renders a card and posts a connection check whose report is shown', async () => {
+describe('SettingsView model providers', () => {
+  it('opens a provider from the chain and posts a connection check whose report is shown', async () => {
     await i18n.changeLanguage('zh-TW')
     const view = controlView()
     const calls: Call[] = []
@@ -134,17 +134,31 @@ describe('SettingsView engine cards', () => {
     })
 
     await vi.waitFor(() => {
-      expect(document.querySelector('.sai-engine-card')).toBeTruthy()
+      expect(document.querySelector('.sai-chain__row')).toBeTruthy()
     })
-    // UIUX-FIX-SETTINGS-001: one card per provider, the key form inside it, no second key list.
-    expect(document.querySelector('.sai-engine-card .sn-set-key')).toBeTruthy()
-    expect(document.querySelectorAll('.sai-engines .sn-set-key')).toHaveLength(1)
-    expect(document.querySelector('[aria-label="更換 OpenAI 金鑰"]')).toBeTruthy()
+    // The page is the chain list only: the key form sits behind each row's 編輯.
+    expect(document.querySelector('.sai-engine-card')).toBeNull()
+    expect(document.querySelector('.sai-engines .sn-set-key')).toBeNull()
     expect(document.querySelector('section[aria-labelledby="sai-engines-title"]')).toBeTruthy()
 
-    const opener = document.querySelector<HTMLButtonElement>('.sai-engine-card__main')
-    expect(opener).toBeTruthy()
-    await act(async () => { opener!.click() })
+    await act(async () => { document.querySelector<HTMLButtonElement>('.sai-chain__edit')!.click() })
+    const drawer = document.querySelector<HTMLElement>('.sai-drawer')!
+    expect(drawer.querySelectorAll('.sn-set-key')).toHaveLength(1)
+
+    // API Key: masked until 編輯; 取消 hides the input again and sends nothing.
+    expect(drawer.querySelector('.sn-set-key input')).toBeNull()
+    const editKey = drawer.querySelector<HTMLButtonElement>('[aria-label="編輯 OpenAI 金鑰"]')!
+    expect(editKey.textContent).toBe('編輯')
+    await act(async () => { editKey.click() })
+    const input = drawer.querySelector<HTMLInputElement>('.sn-set-key input[type="password"]')!
+    expect(input).toBeTruthy()
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(input, 'sk-not-saved')
+      input.dispatchEvent(new Event('input', { bubbles: true }))
+    })
+    await act(async () => { [...drawer.querySelectorAll('button')].find((b) => b.textContent === '取消')!.click() })
+    expect(drawer.querySelector('.sn-set-key input')).toBeNull()
+    expect(calls.some((c) => c.method === 'POST' && c.url.includes('/keys'))).toBe(false)
 
     const testButton = () => [...document.querySelectorAll('button')].find((b) => b.textContent?.includes('測試連線'))
     await vi.waitFor(() => { expect(testButton()).toBeTruthy() })

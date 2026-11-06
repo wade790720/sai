@@ -41,6 +41,9 @@ def _key(provider: Any) -> str:
 
 def fetch_models(provider: Any, *, timeout: float = 8.0) -> list[str]:
     """Chat model ids the provider says this key can use. Raises CatalogError."""
+    lister = getattr(provider, "list_models", None)
+    if callable(lister):  # a CLI provider lists its own models; it has no key or /models URL
+        return lister()
     key = _key(provider)
     if not key:
         raise CatalogError("NOT_CONFIGURED")
@@ -89,8 +92,9 @@ class ModelCatalog:
             "models": models,
             "source": source,
             "current_model": current,
-            # live list without the configured model = the provider no longer serves it
-            "current_listed": current in models if source == "live" else None,
+            # live list without the configured model = the provider no longer serves it;
+            # "" (the CLI's own default) is never in a list
+            "current_listed": current in models if source == "live" and current else None,
             "error": error,
         }
 

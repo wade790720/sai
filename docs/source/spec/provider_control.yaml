@@ -36,14 +36,14 @@ provider_control:
     card: "kind subscription, first in the list; login {state, in_progress}; credential null"
     login_states: [SIGNED_IN, SIGNED_OUT, NOT_CHATGPT, NOT_FOUND, CHECK_FAILED]
     usable_only_when: "SIGNED_IN; a Codex signed in with an API key (NOT_CHATGPT) is refused, so the plan never bills the API in secret"
-    sign_in: "POST /v1/providers/{id}/login starts `codex login`, which opens the browser; the card polls every 2 s up to 5 min"
+    sign_in: "POST /v1/providers/{id}/login starts `codex login`, which opens the browser; the editor polls every 2 s up to 5 min"
     sign_out: "POST /v1/providers/{id}/logout runs `codex logout`; it also signs the Codex app out (one shared login)"
     token: never read, stored or forwarded by Sai
     switch: "off until the Owner turns it on (models.yaml default_on: false); stored in data/settings/providers.json like every route"
     env_override: "SAI_CODEX_SUBSCRIPTION=0 removes the provider (no card); =1 forces it on and POST settings {enabled} answers 409"
     chain: "on: first in every chain unless the Owner saved an order (chain_order); off: not in the automatic chain (no SKIPPED_DISABLED hop); local_only never allows it"
     plan_limit: "QUOTA_EXHAUSTED falls back to the next route, marked degraded, unless the Owner unticked 可以當備援 for that route (chain_order)"
-    drawer: "CODEX-SUB-DRAWER-001: the model list starts with 「Codex 預設」 (model \"\", Codex picks its own; no -m), then models.yaml known_models (the Owner fills it; Codex CLI cannot list models). A saved model goes to `codex exec -m`. POST settings {model: \"\"} clears a saved model. No tracked-quota link; the note says a test uses one plan request, not API billing"
+    drawer: "CODEX-SUB-DRAWER-001: the model list starts with 「Codex 預設」 (model \"\", Codex picks its own; no -m), then the models `codex debug models` reports with visibility list, in the Codex app order (SETTINGS-CHAIN-UI-001; reads the CLI model list, calls no model, spends no plan quota; cached like every catalog); on failure models.yaml known_models and 「無法取得即時清單」. A saved model goes to `codex exec -m`. POST settings {model: \"\"} clears a saved model. No tracked-quota link; the note says a test uses one plan request, not API billing"
     tests: "the sandbox sets SAI_CODEX_SUBSCRIPTION=0; codex tests opt in with a fake CLI"
   chain_order:
     source_task: MODEL-CHAIN-SETTINGS-001 (ADR-098)
@@ -53,5 +53,5 @@ provider_control:
     fallback: "fallback false: the provider is used only when it leads, i.e. it is the first switched-on provider of the chain after the privacy filter; it is never fallen back to. Default true for every provider (same as before)."
     privacy: "The privacy filter runs before the fallback rule; local_only still uses only local providers, whatever the order."
     view: "control_view lists cards in the saved order (fallback_order follows) and adds billing (subscription | free | paid | local) and fallback per card. predicted_answer_route and active_answer_route use the same order and fallback rule."
-    ui: "設定 > 模型供應商 > 模型鏈順序: rows can be dragged or moved with ↑ ↓; each row shows billing and a 可以當備援 checkbox; every change saves at once and a failed save puts the old order back."
+    ui: "SETTINGS-CHAIN-UI-001: 設定 > 模型供應商 shows only 模型鏈順序 and ＋ 新增供應商. Each row: drag handle, number, name, billing, status (停用 when switched off), 編輯. Dragging saves at once; a failed save puts the old order back. 編輯 opens the provider editor, top to bottom: status and last check, 啟用, 可以當備援, 上移 / 下移, 模型 picker, API Key (masked; 編輯 shows the input with 儲存 / 取消), Codex sign-in, 測試連線 / 儲存, 進階設定. There is no provider card grid, per-capability chain, custom model input, account usage block or API-cost note."
     not_in_scope: "one chain per task type; a model search dropdown"
