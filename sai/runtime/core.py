@@ -1322,13 +1322,18 @@ class SaiCore:
         )
 
     def safe_status(self) -> dict[str, Any]:
-        """Safe runtime status — prefer derivation from RuntimeEvents when available."""
+        """Safe runtime status — prefer derivation from RuntimeEvents when available.
+
+        Never waits on a provider probe: `available` is the router's last probe
+        result (None until the first one finishes), refreshed in the background.
+        """
         providers = {}
         for name, p in self.router.providers.items():
             try:
                 configured = p.configured() if hasattr(p, "configured") else False
-                available = p.available() if hasattr(p, "available") else False
                 enabled = p.enabled() if hasattr(p, "enabled") else True
+                # Off or keyless providers answer False without a probe.
+                available = self.router.cached_available(name) if configured and enabled else False
             except Exception:  # noqa: BLE001
                 configured, available, enabled = False, False, False
             entry = {
@@ -1337,7 +1342,7 @@ class SaiCore:
                 "available": available,
                 "model": getattr(p, "model", None),
             }
-            if name in CLOUD_PROVIDERS and configured and not available:
+            if name in CLOUD_PROVIDERS and configured and available is False:
                 entry["note"] = "configured_but_may_be_unavailable"
             providers[name] = entry
 

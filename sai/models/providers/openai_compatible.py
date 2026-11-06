@@ -85,19 +85,15 @@ class OpenAICompatibleProvider(ModelProvider):
     def available(self) -> bool:
         if not self._enabled or not self.configured():
             return False
+        # One path only: when the host does not answer, a second path just
+        # waits out a second timeout.
         try:
             with httpx.Client(timeout=2.0) as client:
-                for path in ("/models", ""):
-                    try:
-                        r = client.get(
-                            f"{self.base_url}{path}",
-                            headers={"Authorization": f"Bearer {self.api_key}"},
-                        )
-                        if r.status_code < 500:
-                            return True
-                    except Exception:
-                        continue
-            return False
+                r = client.get(
+                    f"{self.base_url}/models",
+                    headers={"Authorization": f"Bearer {self.api_key}"},
+                )
+            return r.status_code < 500
         except Exception:
             return False
 
