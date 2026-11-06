@@ -2,13 +2,13 @@
   {"id": "ADR-001", "title": "Python-first Sai Core", "status": "accepted", "date": "2026-09-13", "area": "architecture", "file": "decisions/ADR-001.json"},
   {"id": "ADR-002", "title": "Replaceable models via Model Router / Provider abstraction", "status": "accepted", "date": "2026-09-13", "area": "models", "file": "decisions/ADR-002.json"},
   {"id": "ADR-003", "title": "Universe isolation for domain expertise", "retired_on": "2026-11-01", "replaced_by": "nothing"},
-  {"id": "ADR-004", "title": "Sai owns memory independently of the active model", "status": "accepted", "date": "2026-09-13", "area": "memory", "file": "decisions/ADR-004.json"},
+  {"id": "ADR-004", "title": "Sai owns memory independently of the active model", "retired_on": "2026-11-06", "replaced_by": "ADR-103"},
   {"id": "ADR-005", "title": "UI is a window into the cognitive system", "retired_on": "2026-11-01", "replaced_by": "ADR-080"},
   {"id": "ADR-006", "title": "Conservative autonomy in v0.1", "status": "accepted", "date": "2026-09-13", "area": "safety", "file": "decisions/ADR-006.json"},
   {"id": "ADR-007", "title": "Living Documentation — structured source + visual portal", "retired_on": "2026-11-01", "replaced_by": "ADR-093, ADR-094"},
   {"id": "ADR-008", "title": "Hierarchical Semantic Zoom — scene graph as an additive YAML layer", "retired_on": "2026-11-01", "replaced_by": "nothing"},
   {"id": "ADR-009", "title": "Human UI multilingual; machine representation canonical", "status": "accepted", "date": "2026-09-13", "area": "i18n", "file": "decisions/ADR-009.json"},
-  {"id": "ADR-010", "title": "Database deferred until justified", "status": "accepted", "date": "2026-09-13", "area": "persistence", "file": "decisions/ADR-010.json"},
+  {"id": "ADR-010", "title": "Database deferred until justified", "retired_on": "2026-11-06", "replaced_by": "ADR-103"},
   {"id": "ADR-011", "title": "Retain 2D Architecture Lens; future 3D Knowledge Lens", "retired_on": "2026-11-01", "replaced_by": "ADR-080"},
   {"id": "ADR-012", "title": "Knowledge objects have types; evidence and belief are separate; a hypothesis can be stored without being believed", "status": "accepted", "date": "2026-09-13", "area": "knowledge", "file": "decisions/ADR-012.json"},
   {"id": "ADR-013", "title": "Context is first-class; Evidence and Belief are separate", "retired_on": "2026-11-06", "replaced_by": "ADR-012"},
@@ -99,5 +99,6 @@
   {"id": "ADR-098", "title": "The Owner sets the provider order and the fallback rule in Settings", "status": "accepted", "date": "2026-11-06", "area": "runtime", "file": "decisions/ADR-098.json"},
   {"id": "ADR-099", "title": "A pay-per-use provider is not a fallback until the Owner allows it", "status": "accepted", "date": "2026-11-06", "area": "runtime", "file": "decisions/ADR-099.json"},
   {"id": "ADR-100", "title": "A retired SPEC section, state part or ADR is deleted; its index keeps one line", "status": "accepted", "date": "2026-11-06", "area": "docs", "file": "decisions/ADR-100.json"},
+  {"id": "ADR-103", "title": "Sai keeps its data in its own files on this computer; the storage can be replaced", "status": "accepted", "date": "2026-11-06", "area": "persistence", "file": "decisions/ADR-103.json"},
   {"id": "ADR-101", "title": "Every model of an enabled provider is checked in the background when Sai opens", "status": "accepted", "date": "2026-11-06", "area": "runtime", "file": "decisions/ADR-101.json"}
 ]
