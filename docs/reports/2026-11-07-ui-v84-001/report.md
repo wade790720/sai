@@ -38,11 +38,11 @@ SPEC 0.36、ADR-109 與授權範圍內的 v4-home 說明已同步。三頁使用
 - 有資料 fixture 使用正式 store 寫入明確示範的 MOCK 資料，放在 scratch SAI_ROOT。未讀取或寫入 Owner 的 data，未操作 8787。
 - 瀏覽器實測開舊對話、跨頁返回仍保留對話、送出 MOCK 訊息與重新整理後還原 transcript。首次 smoke 錯把送出中的 phase 元件當成答案，改為等待非 phase 的答案後重新驗證通過，沒有更動產品來迎合錯誤選擇器。
 
-證據保留在 `C:/Users/Wade_TPE/Documents/Codex/2026-11-07/pstack-poteto-mode-c-users-wade/outputs/ui-evidence/`，原始檢查 log 位於同層 work。證據不進 Git。獨立流程審查、PR CI 與合併結果另行回寫，未完成前不宣稱全票完成。
+證據保留在 `C:/Users/Wade_TPE/Documents/Codex/2026-11-07/pstack-poteto-mode-c-users-wade/outputs/ui-evidence/`，原始檢查 log 位於同層 work。證據不進 Git。獨立流程審查在修正版本通過；PR CI run42264946801 的 Python、前端與 candidate-trace 均通過。合併結果另行回寫 Notion，不將工程驗證當成 Owner 產品驗收。
 
 ## 測試指引
 
-獨立指定版本檢查在 `9d7bb2cd` 找出淺色聊天泡泡、地圖提示框與設定面板的背景對比問題，判定 FAIL，阻止合併。修正將舊固定背景移到共用語意 tokens，並完整定義淺色表面，不再只覆寫前景文字。本機重新建置後以實際 computed style 驗證聊天泡泡、歷史搜尋、輸入框、地圖提示與設定標題，五個樣本均超過 4.5 的檢查門檻；結果來自 `outputs/ui-evidence/light-contrast.json` 的本機執行。新的獨立驗證仍需覆蓋修正版本。
+獨立指定版本檢查在 `9d7bb2cd` 找出淺色聊天泡泡、地圖提示框與設定面板的背景對比問題，判定 FAIL，阻止合併。修正將舊固定背景移到共用語意 tokens，並完整定義淺色表面，不再只覆寫前景文字。本機重新建置後以實際 computed style 驗證聊天泡泡、歷史搜尋、輸入框、地圖提示與設定標題，五個樣本均超過 4.5 的檢查門檻；結果來自 `outputs/ui-evidence/light-contrast.json` 的本機執行。[新的獨立 PASS+NOTES](https://github.com/wade790720/sai/pull/82#issuecomment-6691624252) 覆蓋 `241620b1`，確認 302 個前端測試、26 個實際對比樣本與操作流程通過。引用證據使用明確標示 MOCK 的本機文字 fixture，經正常 ConversationStore 與 finalize_citations、實際 API 載入後，驗證來源預覽、鍵盤操作與重新整理持久化；不宣稱真模型或即時檢索驗證。
 
 1. 在隔離 runtime 開啟 `/today`，確認本週動態、計畫與待確認項目。無紀錄時應顯示空狀態。
 2. 點「對話」，開一個舊對話，再送訊息。檢查回答與既有來源說明，重新整理後對話仍在。

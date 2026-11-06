@@ -1,1 +1,1 @@
-"UI-V84-001: v8.4 default shell with Today, Chats and Map; /?legacy=1 retains V4; existing feature query links remain usable. Local engineering checks passed; independent product-flow review and PR CI pending. Owner product acceptance not claimed."
+"UI-V84-001: v8.4 default shell with Today, Chats and Map; explicit stable /legacy retains V4 and consumed feature query links. Local and independent engineering verification passed; Owner product acceptance remains separate."
