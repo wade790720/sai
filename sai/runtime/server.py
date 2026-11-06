@@ -1683,7 +1683,8 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
     def do_HEAD(self) -> None:  # noqa: N802
         response = UiFiles(UI_DIST).respond(self.path)
         if response is None:
-            response = UiResponse(404, "application/json", b'{"ok":false,"error":"not_found"}')
+            self.send_error(501, "Unsupported method ('HEAD')")
+            return
         self._write_ui(response, head_only=True)
 
     def do_GET(self) -> None:  # noqa: N802

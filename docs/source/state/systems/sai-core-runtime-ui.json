@@ -34,13 +34,14 @@
     "implementation": "Runtime serves checkout ui/dist and the existing API from one origin; Vite development remains supported.",
     "evidence": "docs/reports/2026-11-07-runtime-serve-ui-001/report.md",
     "verification": {
-      "local_quick": "673 passed, 1 skipped, 3891 deselected in 233.19s (0:03:53)",
+      "local_quick": "673 passed, 1 skipped, 3891 deselected in 246.09s (0:04:06)",
       "local_vitest": "51 files, 302 tests passed",
       "local_build": "npx vite build passed",
-      "isolated_browser": "MOCK chat on 127.0.0.1:19327; no Vite"
+      "isolated_browser": "MOCK chat on 127.0.0.1:19327; no Vite",
+      "local_api_compatibility": "130 passed after CI regressions were reproduced and fixed."
     },
     "acceptance": "Local engineering verification only; PR CI and Owner merge/product acceptance remain separate.",
     "routing": "/settings returns the shell; existing UI normalizes it to / and shows Home.",
-    "api_compatibility": "/v1/health remains JSON 404; existing /health remains 200."
+    "api_compatibility": "/v1/status and /health return200; /v1/health remains404. Existing API resource decoding and HEAD501/close behavior are preserved."
   }
 }

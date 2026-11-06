@@ -49,6 +49,8 @@ class UiFiles:
         """
         try:
             raw = urlsplit(request_target).path
+            if raw.startswith("/") and raw.split("/", 2)[1].lower() in _API_ROOTS:
+                return None
             if _BAD_ESCAPE.search(raw):
                 return _error(400, "invalid_path")
             path = unquote(raw, encoding="utf-8", errors="strict")
@@ -59,9 +61,7 @@ class UiFiles:
                 or any(part in (".", "..") for part in path.split("/"))):
             return _error(400, "invalid_path")
         if path.split("/", 2)[1].lower() in _API_ROOTS:
-            if raw.split("/", 2)[1].lower() != path.split("/", 2)[1].lower():
-                return _error(404, "not_found")
-            return None
+            return _error(404, "not_found")
         if "%" in path or ":" in path:
             return _error(400, "invalid_path")
         relative = "index.html" if path in ("/", "/settings", "/settings/") else path.lstrip("/")

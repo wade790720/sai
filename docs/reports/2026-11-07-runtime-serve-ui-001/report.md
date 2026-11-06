@@ -17,7 +17,7 @@
 
 | 執行 | 本機結果 | 證據 |
 |---|---|---|
-| `pytest -q -m quick`，最後程式版本 | 673 passed, 1 skipped, 3891 deselected in 233.19s (0:03:53) | `work/pytest-quick-final.log` |
+| `pytest -q -m quick`，最後程式版本 | 673 passed, 1 skipped, 3891 deselected in 246.09s (0:04:06) | `work/ci-fix-quick.log` |
 | `npx vitest run --dir src` | 51 個檔案、302 項通過 | `work/vitest.log` |
 | `npx vite build` | 通過；既有大 chunk 提示仍在 | `work/vite-build.log` |
 | 新增 HTTP 安全與來源回歸測試 | 53 項通過 | `work/http-final.log` |
@@ -26,9 +26,17 @@
 
 所有證據位於本機 `C:/Users/Wade_TPE/Documents/Codex/2026-11-06/new-chat-2`。首頁與回答截圖為 `outputs/browser/homepage.png` 與 `outputs/browser/chat-response.png`。瀏覽器的來源與 API 請求紀錄保存在同一證據資料夾，未使用 8787。對話為 MOCK，不宣稱測試了真實模型。
 
-指定的 curl 使用 `--path-as-is`。`/` 為 200，`/settings` 為 200，`/v1/health` 為 404 JSON，`/../secret` 為 400。`/v1/health` 原本就不存在，本次維持既有 API，另外確認 `/health` 為 200。詳細回應保存在 `outputs/browser/curl-results.json` 與對應 headers、body 檔。
+指定的 curl 使用 `--path-as-is`。依工單更新後的端點，`/` 為 200，`/settings` 為 200，`/v1/status` 為 200，`/../secret` 為 400。工單初版的 `/v1/health` 原本就不存在，仍為 404 JSON；既有 `/health` 為 200。詳細回應保存在 `outputs/browser/curl-results.json`、`status.headers`、`status.body` 與對應 headers、body 檔。
 
 舊版基準產生 6 個預期 HTTP 失敗與 1 個預期前端 base 失敗，證明測試能區別修改前後，見 `work/baseline.log`。獨立審查找到 HTTP 80 埠的 origin 正規化問題，已修正並補上測試；後續獨立審查沒有發現待修正問題，見 `work/review-astra.md` 與 `work/final-review.md`。Prove It Works 原則促使驗證直接使用 build 產物與瀏覽器；Model the Domain 原則使靜態檔案規則集中在單一 responder 與不可變回應型別。
+
+## CI 回歸修正
+
+第一次 CI 在提交 `bad44409` 發現 3 個回歸。Python full suite 為 4568 passed、3 failed、4 skipped，candidate-trace 為 178 passed、3 failed。兩個工作遇到相同問題，並非兩組不同缺陷。
+
+靜態 responder 現在先將原始、明確的 API namespace 交回既有 dispatcher，保留非法 turn ID 原有的 404。API HEAD 重新使用既有 `send_error(501)`，保留關閉連線與不執行後續 pipeline 的契約。沒有放寬靜態路徑檢查，也沒有修改既有測試的預期值。
+
+本機先重現 3 個失敗，修正後完整相關測試檔 130 項通過，quick suite 結果已列在上表。獨立審查通過，見 `work/ci-fix-review.md`。CI 證據分別為 [初次 full suite](https://github.com/wade790720/sai/actions/runs/42250631702) 與 [初次 candidate-trace](https://github.com/wade790720/sai/actions/runs/42250631593)。修正提交的 CI 結果另列於 Notion 報告。
 
 ## 未做與刪除
 
