@@ -17,6 +17,10 @@ provider_control:
     blocking_s: {AUTH_FAILED: 21600, QUOTA_EXHAUSTED: 1800, BILLING_REQUIRED: 1800, INVALID_MODEL: 3600}
     transient: "exponential from 15-20s, capped 2-5 min; Retry-After wins for RATE_LIMITED"
     cleared_by: [Test on that route, a settings change to that route, runtime restart]
+  startup_check:
+    source_task: MODEL-STARTUP-CHECK-001
+    switch: "config/models.yaml startup_check (default true); false = no call at startup"
+    behavior: "after the port is bound, one background thread runs ModelRouter.startup_check: for each provider in the Owner's chain order that is enabled and configured (mock never), it calls check_route on that provider's current model only — the same request as Settings 測試連線. Paid and Codex subscription routes are checked too when enabled. A route whose last_checked_at is under 600 s old is skipped. Failures go to route health and a WARNING log; startup never waits and a crash in the check never stops the runtime. Not in --sandbox. No repeat: once per process."
   model_preference:
     store: data/settings/providers.json (gitignored; also holds the read_now preference, RUNTIME-SETTINGS-003)
     precedence: [settings, environment, models.yaml]
