@@ -22,7 +22,7 @@ describe('the 「顯示 MOCK」 switch', () => {
   })
 
   it('never shows demo content in a production build, whatever was saved', async () => {
-    localStorage.setItem('sai.v84.mock', 'on')
+    localStorage.setItem('sai.v84.showmock', 'on')
     vi.stubEnv('DEV', false)
     const m = await import('./mock')
     expect(m.MOCK_AVAILABLE).toBe(false)

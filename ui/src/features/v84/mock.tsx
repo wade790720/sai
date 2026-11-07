@@ -1,7 +1,7 @@
 import { createContext, useContext, type ReactNode } from 'react'
 
 /** The v8.4 screens show real data only. Demo content exists for developers, behind this one switch. */
-const MOCK_KEY = 'sai.v84.mock'
+const MOCK_KEY = 'sai.v84.showmock'
 
 /** A production build never shows the switch and never shows demo content. */
 export const MOCK_AVAILABLE = import.meta.env.DEV

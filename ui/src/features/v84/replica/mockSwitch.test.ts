@@ -84,6 +84,7 @@ describe('「顯示 MOCK」 off, empty SAI_ROOT', () => {
   const screens: [string, string][] = [
     ['今天', 'doc:letter'],
     ['對話', 'doc:chats'],
+    ['對話內容', 'chat:c4'],
     ['週回顧', 'doc:review'],
     ['Sai 眼中的你', 'doc:self'],
     ['星圖', 'city'],

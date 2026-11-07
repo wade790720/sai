@@ -995,7 +995,7 @@ const THREADS=[
  {id:'c3',q:'漸進揭露跟敘事節奏有什麼關係？',when:'上週',meta:'5 個來源',ans:'兩件事都在控制「什麼時候給多少」：寫作裡是一段一段放出資訊，介面裡是等你往下走才出現細節。'},
  {id:'c4',q:'今年報稅要準備什麼？',when:'10/28',meta:'1 個來源 · 是去年的規定',ans:'我只有去年的規定可以參考：扣繳憑單、保險和醫療收據、房租或房貸證明。今年有沒有改，我還不確定。'}];
 const FUA={c1:'如果只是同一台電腦、不同時間用，現在就可以，因為每次請求都由伺服器判斷屬於哪個 Workspace。如果要兩個人的資料完全分開，就要等多個 Workspace 的支援，現在還沒有。'};
-function openThread(id){const t=THREADS.find(x=>x.id===id);if(!t)return;
+function openThread(id){if(!MOCK){openDoc('chats');return}const t=THREADS.find(x=>x.id===id);if(!t)return;
  if(id==='c1'){if(!CONVO||CONVO.mock||CONVO.q!==t.q)CONVO={q:t.q,done:true,shown:new Set(),more:[],when:t.when,tid:'c1'}}
  else CONVO={q:t.q,done:true,shown:new Set(),more:[],when:t.when,tid:id,mock:1,ans:t.ans,meta:t.meta};
  DOC='';openDoc('convo')}
@@ -1335,7 +1335,7 @@ async function v84Go(route){v84CloseIndex();if(!route)return;
 const V84PAGES=[
  {title:'圖書館（8.5 新增）',rows:[['doc:lib','圖書館','原件、書架編號、搜尋與需要你的事','8.5','real'],['doc:intake','新進來源','尚未啟用的來源與啟用同意；架位建議與分流是 MOCK','8.5','part'],['doc:reorg','整理提議','移架、開新主題、改名稱，接受了才會動','8.5','real']]},
  {title:'接上真資料',rows:[['panel:knowledge','知識地圖','概念、主張、重點與歸檔','8.4','real'],['panel:settings','設定','模型供應商、金鑰與外送開關','8.4','real']]},
- {title:'日常與對話',rows:[['doc:letter','今天的信','日期、問候、本週動態、計畫與待確認是真資料；信的內容是示範','8.1','part'],['doc:chats','對話列表','你的對話是真資料；有來源的示範對話是 MOCK','8.3','part'],['chat:c1','有來源的對話','來源比例條、回答小圖、接著問','8.3','mock'],['doc:review','週回顧','集中整理未決問題與規則','8.1','mock'],['doc:self','Sai 眼中的你','可確認、劃掉的個人理解','8.1','mock']]},
+ {title:'日常與對話',rows:[['doc:letter','今天的信','日期、問候、本週動態、計畫與待確認是真資料；信的內容是示範','8.1','part'],['doc:chats','對話列表','你的對話是真資料；有來源的示範對話是 MOCK','8.3','part'],...(MOCK?[['chat:c1','有來源的對話','來源比例條、回答小圖、接著問','8.3','mock']]:[]),['doc:review','週回顧','集中整理未決問題與規則','8.1','mock'],['doc:self','Sai 眼中的你','可確認、劃掉的個人理解','8.1','mock']]},
  {title:'知識與星圖',rows:!MOCK?[['city','完整星圖','區域與概念是真資料；軌道、連結、邊界、你這一側是 MOCK','8.1','part'],['district:'+(FD||'none'),'區域頁','概念是真資料；成長、連結、自動化是 MOCK','8.1','part'],['topic:'+(FT||'none'),'主題頁','描述與來源是真資料；版本、主張與矛盾是 MOCK','8.1','part']]:[['city','完整星圖','區域與概念是真資料；軌道、連結、邊界、你這一側是 MOCK','8.1','part'],['district:d_arch',D('d_arch').l+' 區域','概念是真資料；成長、連結、自動化是 MOCK','8.1','part'],['topic:t_boundary','系統邊界主題','摘要版本、主張、原始來源','8.1','mock'],['topic:t_test','測試隔離','保留相反證據的例子','8.1','mock'],['district:d_design',D('d_design').l+' 區域','從地圖深入一個區域','8.3','part']]},
  {title:'首次使用與導覽',rows:[['day1','第一天','從空白畫面開始累積第一份資料','8.2','mock'],['tour:all','v8.4 完整旅程','三代導覽合一：第一天 → 成長八個月 → 智慧導航','8.4','mock'],['tour:short','v8.4 精華導覽','對話、選取／走進、顏色與可及性','8.4','mock'],['tour:full','v8.1 深度功能導覽','主題、星圖、來源與個人理解','8.1','mock'],['tour:first','v8.2 第一天導覽','體驗第一次認識 Sai','8.2','mock']]}
 ];
@@ -1358,7 +1358,7 @@ const STEPS_V84=[
  {t:'完整的 Sai v8.4',b:'這次保留 v8.1 的知識與星圖、v8.2 的第一天、v8.3 的對話與漸進揭露，並讓所有畫面能相互找到。接下來可以自由探索。',run:async()=>{await openDoc('letter');await wait(2400)}}
 ];
 function v84StartTour(type){v84CloseIndex();if(TR.on)stopTour();
- if(!MOCK){$('#tour').classList.add('on');$('#v84tourTitle').textContent='Sai v8.4 · 導覽';$('#tn').textContent='';$('#tt').textContent='導覽';$('#tb').innerHTML='<span class="v84r-todo" data-mock="導覽">這一塊還沒做</span>';$('#tp').style.width='0%';$('#tPause').hidden=true;$('#tNext').hidden=true;return}
+ if(!MOCK){TR.on=true;$('#tour').classList.add('on');$('#v84tourTitle').textContent='Sai v8.4 · 導覽';$('#tn').textContent='';$('#tt').textContent='導覽';$('#tb').innerHTML='<span class="v84r-todo" data-mock="導覽">這一塊還沒做</span>';$('#tp').style.width='0%';$('#tPause').hidden=true;$('#tNext').hidden=true;return}
  STEPS=type==='all'?STEPS_V84:type==='first'?STEPS_D1:type==='full'?STEPS_FULL:STEPS_83;
  $('#v84tourTitle').textContent='Sai v8.4 · '+(type==='all'?'三代完整旅程':type==='first'?'第一天':type==='full'?'深度功能':'精華')+'導覽中';
  $('#tPause').disabled=false;$('#tPause').innerHTML='暫停<kbd>Space</kbd>';

@@ -39,6 +39,8 @@ type Loaded = {
   pending: { id: string; title: string }[] | null
   /** A source key a concept cites → its library source id. */
   refs: Map<string, string>
+  /** False only when the library answered and holds no source. */
+  libraryEmpty: boolean
 }
 
 function greetingFor(hour: number) {
@@ -53,14 +55,13 @@ function when(iso: string) {
 /** The real sections of today's letter, as escaped HTML in the prototype's own classes. */
 function todayHTML(data: Loaded, topics: Set<string>) {
   const section = (title: string, inner: string) => `<h3 class="sh">${title} ${REAL}</h3>${inner}`
-  const rows = (items: string[], empty: string, next: string) => items.length ? `<ul class="srcs">${items.join('')}</ul>` : `<p class="empty">${empty}</p>${next ? `<p class="empty">${next}</p>` : ''}`
-  const importFirst = '<a class="lnk" data-go="doc:lib">到圖書館匯入第一份來源 →</a>'
+  const rows = (items: string[], empty: string, next = '') => items.length ? `<ul class="srcs">${items.join('')}</ul>` : `<p class="empty">${empty}</p>${next ? `<p class="empty">${next}</p>` : ''}`
   const failed = '<p class="empty">讀取失敗。請確認 Sai 已啟動。</p>'
   const week = data.week === null ? failed : rows(
     data.week.filter((d) => d.captures || d.plan_confirmed || d.reviewed || d.rest).map((d) => {
       const what = [d.captures ? `收錄 ${d.captures}` : '', d.plan_confirmed ? '計畫已確認' : '', d.reviewed ? '已回顧' : '', d.rest ? '休息日' : ''].filter(Boolean).join(' · ')
       return `<li><b>${esc(what)}</b><span>${esc(d.date)}</span></li>`
-    }), '這一週還沒有紀錄。', importFirst)
+    }), '這一週還沒有紀錄。')
   const plan = data.daily === null ? failed : rows(
     (data.daily.plan?.items ?? []).map((item) => `<li><b>${item.done ? '✓ ' : ''}${esc(item.text)}</b><span>${esc(item.why ?? '')}</span></li>`),
     data.daily.plan?.status === 'REST' ? '今天是休息日。' : '今天還沒有計畫。',
@@ -69,8 +70,9 @@ function todayHTML(data: Loaded, topics: Set<string>) {
     data.pending.map((p) => topics.has(p.id)
       ? `<li><a data-go="topic:rc_${esc(p.id)}">${esc(p.title)}</a><span>候選</span></li>`
       : `<li><b>${esc(p.title)}</b><span>候選</span></li>`),
-    '目前沒有待確認的知識。', importFirst)
-  return `<div class="v84r-real">${section('本週動態', week)}${section('今天的計畫', plan)}${section('待確認的知識', pending)}</div>`
+    '目前沒有待確認的知識。')
+  const importFirst = data.libraryEmpty ? '<p class="empty"><a class="lnk" data-go="doc:lib">到圖書館匯入第一份來源 →</a></p>' : ''
+  return `<div class="v84r-real">${section('本週動態', week)}${section('今天的計畫', plan)}${section('待確認的知識', pending)}${importFirst}</div>`
 }
 
 function Frame() {
@@ -121,6 +123,7 @@ function Frame() {
         week: w.status === 'fulfilled' ? w.value : null,
         daily: d.status === 'fulfilled' ? d.value : null,
         refs: refIndex(libSources),
+        libraryEmpty: s.status === 'fulfilled' && libSources.length === 0,
         pending: universe ? universe.candidates.filter((c) => isKnowledge(c) && c.status === 'PROPOSED').map((c) => ({ id: c.id, title: c.display_title || c.title })) : null,
       })
     })
