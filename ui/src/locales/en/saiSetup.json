@@ -6,7 +6,7 @@
     "retry": "Try again"
   },
   "first": {
-    "title": "Welcome to Sai",
+    "title": "Getting started with Sai",
     "steps": "Step {{n}} of {{total}}",
     "keyTitle": "Add one model key",
     "skip": "Skip",

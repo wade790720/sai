@@ -112,7 +112,7 @@ function HomeNextPage({ initialMode = 'home', onRuntimeMounted }: { initialMode?
   }
   const [focused, setFocused] = useState(false)
   // The sandbox has no first run: it is the try-first path, and the person's own setup waits for their return.
-  const [firstRun, setFirstRun] = useFirstRun(!sandbox)
+  const [firstRun, setFirstRun, firstRunChecked] = useFirstRun(!sandbox)
   // The guided tour is offered only in the sandbox, until it is finished or skipped; the banner restarts it.
   const [tour, setTour] = useState(() => (sandbox && !loadTour().done ? 1 : 0))
   const restartTour = useCallback(() => { saveTour({ step: 0, done: false }); setTour((n) => n + 1) }, [])
@@ -269,7 +269,7 @@ function HomeNextPage({ initialMode = 'home', onRuntimeMounted }: { initialMode?
 
   return (
     <HighlightProvider openThread={openThreadForHighlight}>
-      <DailyProvider offerEvening={mode === 'home' && !firstRun}>
+      <DailyProvider offerEvening={mode === 'home' && firstRunChecked && !firstRun}>
       <AttachmentsProvider value={conv.attachments}>
       <ResearchProvider value={conv.research}>
         <div className={`sn-root mode-${mode} ${leaving ? 'leaving' : ''}${sandbox ? ' is-sandbox' : ''}${strip && mode === 'home' ? ' strip-open' : ''}`} style={leaving ? { ['--lx' as string]: `${leaving.x}px`, ['--ly' as string]: `${leaving.y}px` } : undefined}>

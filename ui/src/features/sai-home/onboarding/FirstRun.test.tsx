@@ -155,7 +155,36 @@ describe('first run', () => {
   })
 })
 
+describe('model key step', () => {
+  it('is skipped when a key is already configured: the last step finishes the flow', async () => {
+    stub((url) => (url.endsWith('/v1/providers') ? json({ ok: true, providers: [{ id: 'anthropic', label: 'Claude', credential: true, configured: true }] }) : undefined))
+    const done = vi.fn()
+    await draw(done)
+    await click('下一步')
+    await click('略過')
+    await click('略過')
+    expect(heading()).not.toBe('加入一把模型金鑰')
+    expect(done).toHaveBeenCalledTimes(1)
+  })
+})
+
 describe('連結社群', () => {
+  it('keeps 「放進個人脈絡候選」 for a retry when confirming failed', async () => {
+    let fail = true
+    stub((url) => (url.endsWith('/release') && fail ? json({ ok: false, error: 'x' }, 500) : undefined))
+    await draw()
+    await click('下一步')
+    await pickZip()
+    await click('放進個人脈絡候選')
+    await settle()
+    expect(button('放進個人脈絡候選')).toBeTruthy()
+    expect(button('選擇匯出檔')).toBeUndefined()
+    fail = false
+    await click('放進個人脈絡候選')
+    await settle()
+    expect(document.querySelector('[data-testid="first-social-done"]')).toBeTruthy()
+  })
+
   it('sends the zip as an Instagram export, shows the count, and adds candidates only after the button', async () => {
     stub()
     await draw()

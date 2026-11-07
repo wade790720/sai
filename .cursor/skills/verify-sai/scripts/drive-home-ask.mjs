@@ -53,8 +53,11 @@ const title = `Verify ${Date.now()}`
 
 const browser = await chromium.launch({ channel: 'msedge', headless: true })
 const page = await browser.newPage({ viewport: { width: 1440, height: 900 } })
+// The first-run flow belongs to an empty Workspace; stub the check so it never blocks the ask box.
+await page.route('**/v1/first-run', (route) => route.request().method() === 'GET'
+  ? route.fulfill({ json: { ok: true, tenant_id: 'verify', done: true, empty: false, needed: false }, headers: { 'access-control-allow-origin': '*' } })
+  : route.continue())
 await page.addInitScript(() => {
-  localStorage.setItem('sai.firstRun.done', '1')
   localStorage.setItem('sai.ui.locale', 'en')
   localStorage.setItem('sai.daily.eveningOffered', new Date().toLocaleDateString('sv'))
   localStorage.removeItem('sai.lastThreadId')

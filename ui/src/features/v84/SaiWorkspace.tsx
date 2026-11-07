@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useTranslation } from 'react-i18next'
-import { runtimeActivityYear, runtimeDaily, runtimeLetter, runtimeLibrarySources, runtimeProviderCheckAll, runtimeProviders, runtimeUniverse, runtimeWeeklyReview, runtimeWorldGraph, runtimeWorldLinks, runtimeWorldUnknowns, runtimeWriteWeeklySummary, type ConversationThread, type WorldLink, type WorldUnknown } from '../../lib/runtimeApi'
+import { runtimeActivityYear, runtimeDaily, runtimeLetter, runtimeLibrarySources, runtimeProviderCheckAll, runtimeUniverse, runtimeWeeklyReview, runtimeWorldGraph, runtimeWorldLinks, runtimeWorldUnknowns, runtimeWriteWeeklySummary, type ConversationThread, type WorldLink, type WorldUnknown } from '../../lib/runtimeApi'
 import { useConversation } from '../home/useConversation'
 import { AttachmentsProvider } from '../home/attachments/useAttachments'
 import { ResearchProvider } from '../home/ResearchPanel'
@@ -89,6 +89,8 @@ function Frame() {
   const [panel, setPanel] = useState<ReplicaPanel | null>(null)
   const [host, setHost] = useState<HTMLElement | null>(null)
   const [firstRun, setFirstRun] = useFirstRun()
+  // First run writes context and sources; bumping this reloads what 今天 shows.
+  const [reloadData, setReloadData] = useState(0)
   const [showMock, setShowMock] = useState(readShowMock)
   // The letter may wait on a model, so it loads apart from the page and is patched in when it arrives.
   const [letter, setLetter] = useState<LetterState>('loading')
@@ -128,7 +130,7 @@ function Frame() {
       })
     })
     return () => { alive = false }
-  }, [t])
+  }, [t, reloadData])
 
   const loadLetter = useCallback((retry: boolean) => {
     setLetter('loading')
@@ -307,7 +309,7 @@ function Frame() {
         <div className="v84r-panelbody">{panelBody}</div>
       </div>, host)}
     {libHost && libRoute && <LibraryHost host={libHost} route={libRoute} ctx={{ lib, atlas, onAsk: askSource }} onDrawn={libraryDrawn} />}
-    {firstRun && <FirstRun onDone={() => setFirstRun(false)} />}
+    {firstRun && <FirstRun onDone={() => { setFirstRun(false); setReloadData((n) => n + 1) }} />}
     <HighlightInspector />
   </ResearchProvider></AttachmentsProvider></HighlightProvider></ShowMockContext.Provider>
 }

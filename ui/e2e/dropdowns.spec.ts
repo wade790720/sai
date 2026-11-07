@@ -196,9 +196,9 @@ for (const viewport of [{ width: 1440, height: 900 }, { width: 1300, height: 850
       await setFirstRun(page, true)
       await page.goto('/')
       // The provider list is the last of the four steps: tour, 連結社群, 個人脈絡, key.
-      await page.getByRole('button', { name: 'Next' }).click({ timeout: 15_000 })
-      await page.getByRole('button', { name: 'Skip' }).click()
-      await page.getByRole('button', { name: 'Skip' }).click()
+      await page.getByRole('button', { name: 'Next', exact: true }).click({ timeout: 15_000 })
+      await page.getByRole('button', { name: 'Skip', exact: true }).click()
+      await page.getByRole('button', { name: 'Skip', exact: true }).click()
       const trigger = page.getByRole('combobox', { name: 'Provider' })
       await expect(trigger).toBeVisible({ timeout: 15_000 })
       await exercise(page, trigger, 'first-run-provider', corner)

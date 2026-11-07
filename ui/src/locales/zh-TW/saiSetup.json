@@ -6,7 +6,7 @@
     "retry": "再試一次"
   },
   "first": {
-    "title": "歡迎使用 Sai",
+    "title": "開始使用 Sai",
     "steps": "第 {{n}} 步，共 {{total}} 步",
     "keyTitle": "加入一把模型金鑰",
     "skip": "略過",

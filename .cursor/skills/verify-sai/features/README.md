@@ -6,7 +6,7 @@ Maintained source for verifying user-facing Sai behavior. Read this index, then 
 
 - Launch with `.cursor/skills/verify-sai/scripts/launch.sh` (isolated `SAI_ROOT`, runtime ≠ `8787`, UI on `VERIFY_UI_PORT`).
 - Run `.cursor/skills/verify-sai/scripts/doctor.sh` and require pass.
-- Seed browser: `localStorage.sai.firstRun.done=1`, `sai.ui.locale=en`, set `sai.daily.eveningOffered` to today's `sv` date string so the evening review offer stays away, clear `sai.lastThreadId` for a clean ask.
+- Seed browser: `localStorage.sai.ui.locale=en`, stub `GET **/v1/first-run` to `needed:false`, set `sai.daily.eveningOffered` to today's `sv` date string so the evening review offer stays away, clear `sai.lastThreadId` for a clean ask.
 - Never drive the Owner instance on `:8787` or any runtime whose `SAI_ROOT` is this checkout's real data.
 - English ARIA names below match `sai.ui.locale=en` (same as `ui/e2e`).
 

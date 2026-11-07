@@ -12,6 +12,7 @@ import { FirstRunSocial } from './FirstRunSocial'
 import '../settings/sai-setup.css'
 
 const STEPS = ['tour', 'social', 'context', 'key'] as const
+type Step = (typeof STEPS)[number]
 const TOUR_POINTS = ['library', 'chat', 'map', 'today', 'privacy'] as const
 
 /** First run, once per Workspace: tour, 連結社群, 個人脈絡, then a model key. Every step can be skipped. */
@@ -26,8 +27,11 @@ export function FirstRun({ onDone }: { onDone: () => void }) {
   const [value, setValue] = useState('')
   const [busy, setBusy] = useState(false)
   const modalRef = useRef<HTMLDivElement>(null)
-  const name = STEPS[step]
-  const next = () => setStep((n) => Math.min(n + 1, STEPS.length - 1))
+  // A key already set (this tenant's, or the runtime's) needs no key step.
+  const hasKey = cards.some((c) => c.credential && c.configured)
+  const steps: readonly Step[] = hasKey ? STEPS.slice(0, -1) : STEPS
+  const name = steps[Math.min(step, steps.length - 1)]
+  const next = () => (step >= steps.length - 1 ? finish() : setStep((n) => n + 1))
 
   useEffect(() => {
     let alive = true
@@ -78,8 +82,8 @@ export function FirstRun({ onDone }: { onDone: () => void }) {
           <b>{t('first.title')}</b>
           <LanguageSwitcher className="sn-set-lang" />
         </div>
-        <div className="sn-set-steps" role="img" aria-label={t('first.steps', { n: step + 1, total: STEPS.length })}>
-          {STEPS.map((id, i) => <i key={id} className={i <= step ? 'is-on' : ''} />)}
+        <div className="sn-set-steps" role="img" aria-label={t('first.steps', { n: step + 1, total: steps.length })}>
+          {steps.map((id, i) => <i key={id} className={i <= step ? 'is-on' : ''} />)}
         </div>
         {name === 'tour' && (
           <form onSubmit={(e) => e.preventDefault()}>

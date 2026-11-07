@@ -14,6 +14,8 @@ export function FirstRunSocial({ onNext }: { onNext: () => void }) {
   const confirmed = imp.collection?.status === 'CONFIRMED'
   const busy = imp.phase === 'uploading' || imp.phase === 'inventory' || imp.phase === 'confirming'
   const code = imp.failedUploads[0]?.code ?? imp.error
+  // A failed confirm leaves the inventory in place, so retry confirms it again instead of asking for the zip.
+  const canConfirm = imp.phase === 'ready' && months > 0 && !confirmed && !imp.failedUploads.length
   const failed = Boolean(code) || (imp.phase === 'ready' && months === 0 && !confirmed)
 
   return (
@@ -32,11 +34,11 @@ export function FirstRunSocial({ onNext }: { onNext: () => void }) {
           {code ? t(KNOWN.includes(code) ? `first.social.error.${code}` : 'first.social.error.other', { code }) : t('first.social.error.empty')}
         </p>
       )}
-      {imp.phase === 'ready' && !failed && !confirmed && <p role="status">{t('first.social.found', { count: months })}</p>}
+      {canConfirm && !failed && <p role="status">{t('first.social.found', { count: months })}</p>}
       {confirmed && <p role="status" data-testid="first-social-done">{t('first.social.done', { count: summary?.personal.length ?? 0 })}</p>}
       <div className="sn-set-actions">
         <button type="button" disabled={imp.phase === 'confirming'} onClick={onNext}>{confirmed ? t('first.next') : t('first.skip')}</button>
-        {imp.phase === 'ready' && !failed && !confirmed
+        {canConfirm
           ? <button type="button" className="is-primary" onClick={() => imp.confirm({})}>{t('first.social.confirm')}</button>
           : !confirmed && <button type="button" className="is-primary" disabled={busy} onClick={() => input.current?.click()}>{t('first.social.pick')}</button>}
       </div>

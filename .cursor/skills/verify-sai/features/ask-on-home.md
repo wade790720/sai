@@ -38,7 +38,7 @@ Or run the packaged helper:
 
 ## Gotchas
 
-- Without `sai.firstRun.done=1`, onboarding can block the ask box.
+- Unless `GET /v1/first-run` is stubbed to `needed:false` (an empty Workspace needs it), the first-run flow can block the ask box.
 - `localhost` vs `127.0.0.1` can hit a different Vite (Owner on `[::1]:5173`). Always use `127.0.0.1` and the verify UI port.
 - A visible spinner is not proof; wait for panel Sai content and the conversations mutations.
 - Do not use the Owner `:8787` stack for this journey.
