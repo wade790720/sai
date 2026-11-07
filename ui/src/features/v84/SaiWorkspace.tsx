@@ -39,7 +39,7 @@ type Loaded = {
   pending: { id: string; title: string }[] | null
   /** A source key a concept cites → its library source id. */
   refs: Map<string, string>
-  /** False only when the library answered and holds no source. */
+  /** True only when the library answered and holds no source. */
   libraryEmpty: boolean
 }
 

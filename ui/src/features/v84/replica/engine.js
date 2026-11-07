@@ -1104,7 +1104,7 @@ $('#bFind').onclick=()=>TR.on?openPal():ADAPT.search();
 /* ───────── 鍵盤 ───────── */
 __on(window,'keydown',e=>{
  if((e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==='k'){if(TR.on){e.preventDefault();openPal()}return}
- if(e.key==='Escape'){if($('#help').classList.contains('on'))return toggleHelp(false);if($('#hint').classList.contains('on'))return dismissHint();if(CSEL)return clearCsel();if($('#pal').classList.contains('on'))return closePal();if(popEl)return closePop();if(TR.on)return stopTour()}
+ if(e.key==='Escape'){if($('#help').classList.contains('on'))return toggleHelp(false);if($('#hint').classList.contains('on'))return dismissHint();if(CSEL)return clearCsel();if($('#pal').classList.contains('on'))return closePal();if(popEl)return closePop();if(TR.on||$('#tour').classList.contains('on'))return stopTour()}
  if(e.target.matches('input'))return;
  if(TR.on&&e.key===' '){e.preventDefault();togglePause();return}
  if(TR.on&&e.key==='ArrowRight'){TR.fast=true;return}
@@ -1358,7 +1358,7 @@ const STEPS_V84=[
  {t:'完整的 Sai v8.4',b:'這次保留 v8.1 的知識與星圖、v8.2 的第一天、v8.3 的對話與漸進揭露，並讓所有畫面能相互找到。接下來可以自由探索。',run:async()=>{await openDoc('letter');await wait(2400)}}
 ];
 function v84StartTour(type){v84CloseIndex();if(TR.on)stopTour();
- if(!MOCK){TR.on=true;$('#tour').classList.add('on');$('#v84tourTitle').textContent='Sai v8.4 · 導覽';$('#tn').textContent='';$('#tt').textContent='導覽';$('#tb').innerHTML='<span class="v84r-todo" data-mock="導覽">這一塊還沒做</span>';$('#tp').style.width='0%';$('#tPause').hidden=true;$('#tNext').hidden=true;return}
+ if(!MOCK){$('#tour').classList.add('on');$('#v84tourTitle').textContent='Sai v8.4 · 導覽';$('#tn').textContent='';$('#tt').textContent='導覽';$('#tb').innerHTML='<span class="v84r-todo" data-mock="導覽">這一塊還沒做</span>';$('#tp').style.width='0%';$('#tPause').hidden=true;$('#tNext').hidden=true;return}
  STEPS=type==='all'?STEPS_V84:type==='first'?STEPS_D1:type==='full'?STEPS_FULL:STEPS_83;
  $('#v84tourTitle').textContent='Sai v8.4 · '+(type==='all'?'三代完整旅程':type==='first'?'第一天':type==='full'?'深度功能':'精華')+'導覽中';
  $('#tPause').disabled=false;$('#tPause').innerHTML='暫停<kbd>Space</kbd>';
