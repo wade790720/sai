@@ -443,7 +443,7 @@ const dayNo=t=>Math.floor(new Date(t.getFullYear(),t.getMonth(),t.getDate()).get
 function agoText(iso){const t=new Date(iso);if(isNaN(t))return '';const n=dayNo(new Date())-dayNo(t);return n<1?'今天':n<31?`${n} 天前`:`${Math.floor(n/30)} 個月前`}
 function monthsText(iso){const t=new Date(iso);if(isNaN(t))return '';const n=Math.floor((dayNo(new Date())-dayNo(t))/30);return n<1?'這個月開始':`已 ${n} 個月`}
 const monthName=m=>`${+m.slice(5,7)} 月`;
-function districtMeta(d,P){return [`${d.src} ${d.unit}`,`${P.sources} 份來源`,monthsText(P.since),P.last_seen?`上次來：${agoText(P.last_seen)}`:''].filter(Boolean).join(' · ')}
+function districtMeta(d,P){return [`${d.src} ${d.unit}`,`${P.sources} 份來源`,monthsText(P.since),P.last_seen?`上次有新內容：${agoText(P.last_seen)}`:''].filter(Boolean).join(' · ')}
 /* Five blocks of one real domain. A block with nothing stored behind it is left out. */
 function districtBlocks(d,P,links){
  const m=P.month,ms=P.months,bits=[],now=new Date(),cur=`${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,'0')}`;
@@ -456,7 +456,7 @@ ${P.goals.length?`<h4>它在幫你</h4><div class="chips">${P.goals.map(x=>`<spa
 ${links}
 ${P.opens.length?`<h4>還沒解決</h4><ul class="rec opens">${P.opens.map(o=>`<li ${o.ref&&TOP['rc_'+o.ref]?`data-go="topic:rc_${esc(o.ref)}"`:''}><span class="ok-${OPEN_CLS[o.k]}"><i></i>${esc(OPEN_TXT[o.k](o))}</span></li>`).join('')}${P.opens_more>0?`<li class="expl">還有 ${P.opens_more} 件</li>`:''}</ul>`:''}
 <h4>Sai 在這裡可以</h4><div class="seg" id="auto">${AUTO.map((a,i)=>`<button data-a="${i}" aria-pressed="${ai===i}">${a}</button>`).join('')}</div>
-<p class="expl">${AUTO_EXPL[ai]}</p><p class="expl">${d.autoErr?'沒有存成，再按一次。':'目前只記下你的選擇，整理的方式還沒照它改。'}</p>
+<p class="expl">${d.autoErr?'沒有存成，再按一次。':'已存下你的選擇。目前還沒有任何功能照它動作。'}</p>
 ${P.tidy>0&&ai===0&&!NUDGED?`<div class="nudge"><p>過去 30 天這個領域有 ${P.tidy} 次整理（合併概念）。要讓 Sai 以後「做了再告訴我」嗎？</p><div class="opts"><button class="opt" data-nd="yes">好，做了再告訴我</button><button class="opt quiet" data-nd="no">維持只建議</button></div></div>`:''}`}
 function demoBlocks(d){const g=growthOf(d);return `<div class="v84r-mockblock" data-mock="區域的成長、未解決的事與自動化">
 <h4>它怎麼長大的${MK}</h4>${spark(g)}<p class="expl">${esc(d.story||`這個月多了 ${g[g.length-1]} 份。`)}</p>
@@ -469,7 +469,7 @@ function setAuto(d,i){NUDGED=true;
  if(!d.real){d.auto=i;renderSide();log('you',`把「${d.l}」改成「${AUTO[i]}」`);return}
  const P=ADAPT.districts&&ADAPT.districts[d.rid];if(!P)return;
  const prev=P.automation;P.automation=AUTO_KEYS[i];d.autoErr=false;renderSide();
- Promise.resolve(ADAPT.setAutomation(d.rid,AUTO_KEYS[i])).catch(()=>{P.automation=prev;d.autoErr=true;renderSide()})}
+ Promise.resolve(ADAPT.setAutomation(d.rid,AUTO_KEYS[i])).catch(()=>{if(P.automation!==AUTO_KEYS[i])return;P.automation=prev;d.autoErr=true;renderSide()})}
 function renderSide(){const s=$('#mapside');if(YSEL&&LV==='city'){s.innerHTML=selfSide();return}if(TRAIL&&LV==='city'){s.innerHTML=trailSide();return}if(FSEL&&LV==='city'){s.innerHTML=frontierSide();return}
  if(LV==='city'&&!CSEL){const list=Y10?ALL:DIST,you=list.filter(d=>d.side==='you').length;
   s.innerHTML=`<small class="over">${VIEWMODE==='terrain'?'地形':'星圖'}</small><h2>${Y10?'10 年後':'現在'}</h2><p class="meta">${MOCK?`${list.length} 個區域 · 你這一側 ${you} 區`:`${list.length} 個區域`}</p>

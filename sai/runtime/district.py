@@ -7,6 +7,8 @@ and unconfirmed knowledge) and the unknowns of sai/runtime/world_links.py. No mo
 
 from __future__ import annotations
 
+import re
+import unicodedata
 from datetime import datetime, timedelta, timezone
 from typing import Any, Optional
 
@@ -16,13 +18,28 @@ from sai.runtime import world_links
 from sai.runtime.domain_candidate import AUTOMATION_LEVELS, DEFAULT_AUTOMATION
 from sai.runtime.letter import confirmed_context
 from sai.runtime.versions import _shape, ensure_today_snapshot, history
+from sai.text_fold import fold_script
 
 MAX_MONTHS = 8
 MAX_GOALS = 5
 MAX_OPENS = 6
 TIDY_DAYS = 30
-MIN_KEY = 2  # a one-character concept name would match almost any goal
+MIN_CJK_KEY = 3  # a 2-character CJK name (目標, 計畫) appears in almost any goal
 GOAL_CATEGORIES = ("GOAL", "PROJECT")
+
+
+def _words(text: str) -> str:
+    folded = fold_script(unicodedata.normalize("NFKC", text).casefold())
+    return " " + " ".join(re.findall(r"[\w+#]+", folded)) + " "
+
+
+def _mentions(goal: str, name: str) -> bool:
+    """ASCII names must match whole words; CJK names need 3 or more characters."""
+    if name.isascii():
+        words = _words(name).strip()
+        return bool(words) and f" {words} " in _words(goal)
+    key = concept_key(name)
+    return len(key) >= MIN_CJK_KEY and key in concept_key(goal)
 
 
 def _local_day(at: str, offset_minutes: int) -> str:
@@ -41,7 +58,10 @@ def _month_ends(core: Any) -> dict[str, dict[str, int]]:
     """Month -> domain id -> source count, from the last snapshot of each month."""
     out: dict[str, dict[str, int]] = {}
     for snap in sorted(history(core), key=lambda r: str(r.get("date", ""))):
-        out[str(snap["date"])[:7]] = {str(d["id"]): int(d["source_count"]) for d in snap.get("domains", [])}
+        try:
+            out[str(snap["date"])[:7]] = {str(d["id"]): int(d["source_count"]) for d in snap.get("domains", [])}
+        except (KeyError, TypeError, ValueError):
+            continue
     return out
 
 
@@ -86,7 +106,7 @@ def districts(core: Any, offset_minutes: int = 0, now: Optional[datetime] = None
         did = str(dom["id"])
         mine = placed.get(did, set())
         titles = [str(nodes[i].get("title") or "") for i in mine if i in nodes]
-        names = {k for k in map(concept_key, [*titles, str(dom.get("display_name") or dom.get("label") or "")]) if len(k) >= MIN_KEY}
+        names = [t for t in [*titles, str(dom.get("display_name") or dom.get("label") or "")] if t.strip()]
         sources = current.get(did, {}).get("source_count", 0)
         before = ends.get(_prev_month(month), {}).get(did)
         months = [{"month": m, "sources": by[did]} for m, by in sorted(ends.items()) if did in by][-MAX_MONTHS:]
@@ -102,7 +122,7 @@ def districts(core: Any, offset_minutes: int = 0, now: Optional[datetime] = None
                 "concepts_new": sum(1 for c, d in days if c["kind"] == CONCEPT_CREATED and c["subject_id"] in mine and d[:7] == month),
             },
             "tidy": sum(1 for c, d in days if c["kind"] == CONCEPTS_MERGED and c["subject_id"] in mine and tidy_from <= d <= today),
-            "goals": [i.title for i in goals if any(k in concept_key(f"{i.title} {i.content}") for k in names)][:MAX_GOALS],
+            "goals": [i.title for i in goals if any(_mentions(f"{i.title} {i.content}", n) for n in names)][:MAX_GOALS],
             "opens": opens,
             "opens_more": more,
             "automation": level if level in AUTOMATION_LEVELS else DEFAULT_AUTOMATION,

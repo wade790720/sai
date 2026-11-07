@@ -113,8 +113,33 @@ def test_goals_are_confirmed_goals_that_share_a_concept_name_with_the_domain(tmp
     ctx.create(category="PROJECT", title="年底半馬訓練", content="", workspace_id="ws1")
     ctx.create(category="GOAL", title="還沒確認的配速目標", content="", origin="INFERRED", workspace_id="ws1")
     out = districts(core, now=NOW)
-    assert sorted(out["d1"]["goals"]) == ["年底半馬訓練", "把配速練到 6 分"]
+    assert out["d1"]["goals"] == ["年底半馬訓練"]  # 配速 has 2 characters, too short to claim a goal
     assert out["d2"]["goals"] == []
+
+
+def test_a_short_or_partial_name_does_not_claim_a_goal(tmp_path):
+    graph = {
+        "domains": [{"id": "d1", "label": "UI"}, {"id": "d2", "label": "目標"}, {"id": "d3", "label": "Web Design"}],
+        "knowledge_nodes": [], "placements": [],
+    }
+    ctx = (core := _core(tmp_path, graph)).personal_context
+    ctx.create(category="GOAL", title="build a quiet room", content="", workspace_id="ws1")
+    ctx.create(category="GOAL", title="我的目標是睡飽", content="", workspace_id="ws1")
+    ctx.create(category="GOAL", title="Learn web design basics", content="", workspace_id="ws1")
+    out = districts(core, now=NOW)
+    assert out["d1"]["goals"] == [] and out["d2"]["goals"] == []
+    assert out["d3"]["goals"] == ["Learn web design basics"]
+    ctx.create(category="GOAL", title="Polish the UI", content="", workspace_id="ws1")
+    assert districts(core, now=NOW)["d1"]["goals"] == ["Polish the UI"]
+
+
+def test_snapshot_rows_without_a_date_or_with_bad_domains_are_skipped(tmp_path):
+    core = _core(tmp_path)
+    with (tmp_path / "world_snapshots.jsonl").open("a", encoding="utf-8") as f:
+        f.write(json.dumps({"id": "a", "tenant_id": "ws1", "version": 1, "links": [], "domains": []}) + "\n")
+        f.write(json.dumps({"id": "b", "tenant_id": "ws1", "version": 1, "date": "2026-10-30", "links": [], "domains": [{"id": "d1"}, {"id": "d2", "source_count": "x"}]}) + "\n")
+    _snap(tmp_path, "2026-10-31", 2)
+    assert districts(core, now=NOW)["d1"]["month"]["sources_added"] is not None
 
 
 def test_opens_list_challenged_concepts_unanswered_questions_and_unconfirmed_claims_only(tmp_path):

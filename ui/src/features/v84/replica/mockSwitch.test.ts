@@ -260,8 +260,10 @@ describe('區域頁 with stored facts', () => {
     const side = root.querySelector('#mapside')?.textContent ?? ''
     expect(side).toContain('5 份來源')
     expect(side).toContain('已 2 個月')
-    expect(side).toContain('上次來：今天')
+    expect(side).toContain('上次有新內容：今天')
     expect(side).toContain('這個月多了 2 份來源，新增 4 個概念。')
+    expect(side).toContain('目前還沒有任何功能照它動作')
+    expect(side).not.toContain('我直接整理')
     expect(root.querySelectorAll('#mapside .spark rect')).toHaveLength(3)
     expect(side).not.toContain('MOCK')
     expect(root.querySelector('#mapside [data-mock]')).toBeNull()
@@ -320,6 +322,20 @@ describe('區域頁 with stored facts', () => {
     await settle()
     expect(pressed()).toEqual(['false', 'false', 'true'])
     expect(root.querySelector('#mapside')?.textContent).toContain('沒有存成')
+  })
+
+  it('a late failure of an older save does not undo a newer choice', async () => {
+    const rejects: Array<() => void> = []
+    const h = start({ ...one, districts: { d1: district({ automation: 'suggest' }) }, setAutomation: () => new Promise<void>((_, rej) => { rejects.push(() => rej(new Error('x'))) }) })
+    await h.go('district:r_0')
+    await settle()
+    const pressed = () => Array.from(root.querySelectorAll('#auto button')).map((b) => b.getAttribute('aria-pressed'))
+    ;(root.querySelectorAll('#auto button')[2] as HTMLElement).click()
+    ;(root.querySelectorAll('#auto button')[1] as HTMLElement).click()
+    rejects[0]()
+    await settle()
+    expect(pressed()).toEqual(['false', 'true', 'false'])
+    expect(root.querySelector('#mapside')?.textContent).not.toContain('沒有存成')
   })
 
   it('asks about 做了再告訴我 only with a real number, and the answer saves the level', async () => {
