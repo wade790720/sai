@@ -10,6 +10,8 @@ from __future__ import annotations
 import re
 from typing import Any
 
+from sai.runtime.citations import code_spans
+
 FOLLOW_UPS_MARKER = "FOLLOW_UPS:"
 FOLLOW_UPS_PROMPT = (
     f"FOLLOW-UPS. After the answer, add one last line that starts with {FOLLOW_UPS_MARKER} "
@@ -18,23 +20,48 @@ FOLLOW_UPS_PROMPT = (
     "Skip the line when the answer is an error, a refusal or a plain greeting."
 )
 
-_LINE_RE = re.compile(r"^[ \t]*" + re.escape(FOLLOW_UPS_MARKER) + r"[ \t]*(.*)$", re.MULTILINE)
+# The marker as models write it: bare, bold, in a list or quote, any case, ASCII or full-width colon.
+_MARKER_RE = re.compile(
+    r"(?:^[ \t]*(?:[-*+>•]+[ \t]+)*)?\**follow_ups\**[ \t]*[:：]\**[ \t]*", re.IGNORECASE | re.MULTILINE
+)
+_BULLET_RE = re.compile(r"^\s*(?:[-*+•]|\d+[.)、])\s+")
 _CITE_RE = re.compile(r"[\[【［]\s*S?\d+\s*[\]】］]", re.IGNORECASE)
 MAX_FOLLOW_UPS = 3
 MAX_QUESTION_CHARS = 60
 
 
 def split_follow_ups(text: str) -> tuple[str, list[str]]:
-    """(answer without the trailer, questions). A malformed trailer gives no questions."""
-    lines = list(_LINE_RE.finditer(text or ""))
-    if not lines:
+    """(answer without the trailer, questions). A malformed trailer gives no questions.
+
+    Only the last marker outside code counts. It cuts the marker and the lines
+    that continue it (bullets under it) and nothing else. If the cut would
+    leave no answer, the text stays as it was.
+    """
+    text = text or ""
+    spans = code_spans(text)
+    marks = [m for m in _MARKER_RE.finditer(text) if not any(a <= m.start() < b for a, b in spans)]
+    if not marks:
+        return text, []
+    m = marks[-1]
+    end = text.find("\n", m.end())
+    end = len(text) if end == -1 else end
+    while end < len(text):  # a following line that is not blank belongs to the trailer
+        nxt = text.find("\n", end + 1)
+        nxt = len(text) if nxt == -1 else nxt
+        if not text[end + 1 : nxt].strip():
+            break
+        end = nxt
+    after = text[end:].strip()
+    kept = text[: m.start()].rstrip() + (f"\n\n{after}" if after else "")
+    if not kept.strip():
         return text, []
     questions: list[str] = []
-    for part in re.split(r"[|｜]", lines[-1].group(1)):
-        q = part.strip()
-        if 2 <= len(q) <= MAX_QUESTION_CHARS and not _CITE_RE.search(q) and q not in questions:
-            questions.append(q)
-    return _LINE_RE.sub("", text).rstrip(), questions[:MAX_FOLLOW_UPS]
+    for line in text[m.end() : end].split("\n"):
+        for part in re.split(r"[|｜]", _BULLET_RE.sub("", line)):
+            q = part.strip(" \t*")
+            if 2 <= len(q) <= MAX_QUESTION_CHARS and not _CITE_RE.search(q) and q not in questions:
+                questions.append(q)
+    return kept, questions[:MAX_FOLLOW_UPS]
 
 
 def _kind(citation: dict[str, Any]) -> str:
@@ -63,7 +90,14 @@ def source_mix(citations: list[dict[str, Any]]) -> dict[str, Any]:
         counts = {"model": 1}
     total = sum(counts.values())
     order = ("library", "personal", "web", "model")
+    # Whole percents that add up to 100 (largest remainder), so the legend never reads 99 or 101.
+    pct = {k: counts[k] * 100 // total for k in counts}
+    for k in sorted(counts, key=lambda k: (-(counts[k] * 100 % total), order.index(k)))[: 100 - sum(pct.values())]:
+        pct[k] += 1
     return {
         "total": total,
-        "parts": [{"kind": k, "count": counts[k], "share": round(counts[k] / total, 3)} for k in order if k in counts],
+        "parts": [
+            {"kind": k, "count": counts[k], "share": round(counts[k] / total, 3), "percent": pct[k]}
+            for k in order if k in counts
+        ],
     }

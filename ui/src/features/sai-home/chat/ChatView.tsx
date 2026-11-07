@@ -12,6 +12,7 @@ import { DemoReplyLabel } from '../sandbox/Sandbox'
 import { useToast } from '../shell/Toast'
 import { ThreadList } from './ThreadList'
 import { AnswerShape } from './AnswerShape'
+import { canAskFollowUp } from './answerMix'
 import { UsedLine } from './UsedLine'
 import './chat.css'
 
@@ -85,7 +86,7 @@ export function ChatView({ conv, onComposerFocusChange }: { conv: Conversation; 
                 <div key={m.id} className="sn-chat-turn sn-hl-msg" data-message-id={sid ?? undefined}>
                   <AssistantMessage message={m} mode="full" onWhyOpenChange={noop} onTraceReplay={noop} minimal />
                   {sid && hl.pins(sid)}
-                  <AnswerShape message={m} onAsk={i === messages.length - 1 && !reasoning ? (q) => void conv.submit(q) : undefined} />
+                  <AnswerShape message={m} onAsk={i === messages.length - 1 && canAskFollowUp(conv) ? (q) => void conv.submit(q) : undefined} />
                   <UsedLine message={m} />
                   <DemoReplyLabel />
                 </div>

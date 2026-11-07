@@ -823,7 +823,7 @@ class SaiCore:
         deadline = getattr(self.router, "librarian_deadline_seconds", None)
         self._emit_event(run, RuntimeEventType.LIBRARIAN_STARTED, status="ok")
         t0 = time.perf_counter()
-        result = librarian.judge(self.router, request.input, model_resp.text, catalog,
+        result = librarian.judge(self.router, request.input, split_follow_ups(model_resp.text)[0], catalog,
                                  provider=provider_hint, allow_fallback=self.allow_fallback,
                                  deadline_s=deadline() if deadline else None)
         self._emit_event(run, RuntimeEventType.LIBRARIAN_COMPLETED,
@@ -1174,6 +1174,8 @@ class SaiCore:
                 + ", ".join(f"{m['from']}(p.{m['page_from']})->{m['to']}(p.{m['page_to']})" for m in repointed[:8])
             )
         text, follow_ups = split_follow_ups(text)
+        if model_resp.truncated:  # a cut-off trailer is not a question list
+            follow_ups = []
         text, citations, rejected_cites = finalize_citations(
             text, list(run.citation_catalog or [])
         )
@@ -1279,8 +1281,9 @@ class SaiCore:
                     "excerpts_used": run.excerpts_used,
                     "skills_used": run.skills_used,
                     "citations": citations,
-                    "source_mix": source_mix(citations),
-                    **({"follow_ups": follow_ups} if follow_ups else {}),
+                    # A mock fallback answer cites nothing real, so it has no mix to show.
+                    **({} if development_fallback else {"source_mix": source_mix(citations)}),
+                    **({"follow_ups": follow_ups} if follow_ups and not development_fallback else {}),
                     "read_sources": run.read_sources,
                     "attachment_reads": run.attachment_reads,
                     # RUNTIME-ANSWER-THEN-RELATE-001: the "related to you" layer, kept apart
@@ -1867,6 +1870,8 @@ class SaiCore:
             "skills_used": list(md.get("skills_used") or []),
             "read_sources": list(md.get("read_sources") or []),
             "attachment_reads": list(md.get("attachment_reads") or []),
+            **({"source_mix": md["source_mix"]} if md.get("source_mix") else {}),
+            **({"follow_ups": md["follow_ups"]} if md.get("follow_ups") else {}),
             **({"relate": md["relate"]} if md.get("relate") else {}),
             **({"discovery": md["discovery"]} if md.get("discovery") else {}),
             **({"model_switches": md["model_switches"]} if md.get("model_switches") else {}),

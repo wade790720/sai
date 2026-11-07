@@ -128,6 +128,7 @@ export function useConversation() {
   const [threadsState, setThreadsState] = useState<{ kind: 'loading' } | { kind: 'ready'; value: null } | { kind: 'failed'; error: unknown }>({ kind: 'loading' })
   const [input, setInput] = useState('')
   const carried = useRef<RuntimeSelectedContext | null>(null)
+  const [contextStaged, setContextStaged] = useState(false)
   const [reasoning, setReasoning] = useState(false)
   const [phase, setPhase] = useState(-1)
   const [error, setError] = useState<string | null>(null)
@@ -320,6 +321,7 @@ export function useConversation() {
       attachments.markSent()
       lastSend.current = null
       carried.current = null
+      setContextStaged(false)
       // The answer is saved but its background job is not: one same-id call
       // lets the runtime add just the job (it cannot answer or save twice).
       if (result.turn?.reconciliation_needed && result.turn.assistant_message_id) finishPostTurn(sent)
@@ -460,11 +462,13 @@ export function useConversation() {
   // "new" repeatedly cannot litter the history with empty conversations.
   const askAbout = useCallback((ctx: RuntimeSelectedContext, draft: string) => {
     carried.current = ctx
+    setContextStaged(true)
     setInput(draft)
   }, [])
 
   const startNewThread = useCallback(() => {
     carried.current = null
+    setContextStaged(false)
     setError(null)
     // The null -> null case: the blank conversation being abandoned and the
     // blank conversation being created are indistinguishable by thread id,
@@ -543,6 +547,7 @@ export function useConversation() {
     attachments,
     research: { armed: researchArmed, setArmed: setResearchArmed, activeKey: researchKey, searchChoice, setSearchChoice, searchStatus },
     submit,
+    contextStaged,
     askAbout,
     reconcile,
     openThread,

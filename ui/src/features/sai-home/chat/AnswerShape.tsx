@@ -17,7 +17,7 @@ export function AnswerShape({ message, onAsk }: { message: StreamMessage; onAsk?
           </div>
           <ul className="sn-chat-mix-legend">
             {mix.parts.map((p) => (
-              <li key={p.kind}><i className={`is-${p.kind}`} aria-hidden />{t(`mix.${p.kind}`)} {Math.round(p.share * 100)}%</li>
+              <li key={p.kind}><i className={`is-${p.kind}`} aria-hidden />{t(`mix.${p.kind}`)} {p.percent}%</li>
             ))}
           </ul>
         </div>

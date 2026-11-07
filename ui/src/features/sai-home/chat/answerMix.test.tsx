@@ -2,7 +2,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import type { StreamMessage } from '../../home/types'
 import { AnswerShape } from './AnswerShape'
-import { followUpsOf, mixOf } from './answerMix'
+import { canAskFollowUp, followUpsOf, mixOf } from './answerMix'
 
 vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (k: string) => k }) }))
 
@@ -17,7 +17,7 @@ describe('answer shape', () => {
   })
 
   it('draws the runtime mix and the follow-ups', () => {
-    const mix = { total: 3, parts: [{ kind: 'library', count: 2, share: 0.667 }, { kind: 'web', count: 1, share: 0.333 }] }
+    const mix = { total: 3, parts: [{ kind: 'library', count: 2, share: 0.667, percent: 67 }, { kind: 'web', count: 1, share: 0.333, percent: 33 }] }
     const out = html({ source_mix: mix, follow_ups: ['下一步呢？'] }, () => undefined)
     expect(out).toContain('mix.library 67%')
     expect(out).toContain('mix.web 33%')
@@ -29,6 +29,25 @@ describe('answer shape', () => {
   })
 
   it('says the answer rests on the model when nothing was cited', () => {
-    expect(html({ source_mix: { total: 1, parts: [{ kind: 'model', count: 1, share: 1 }] } })).toContain('mix.model 100%')
+    expect(html({ source_mix: { total: 1, parts: [{ kind: 'model', count: 1, share: 1, percent: 100 }] } })).toContain('mix.model 100%')
+  })
+})
+
+describe('follow-up click', () => {
+  const idle = { input: '', reasoning: false, contextStaged: false, research: { armed: false }, attachments: { chips: [], delivery: null } }
+
+  it('is offered when the composer holds nothing a send would carry', () => {
+    expect(canAskFollowUp(idle)).toBe(true)
+  })
+
+  it.each([
+    ['a draft', { input: '還沒寫完' }],
+    ['a reply pending', { reasoning: true }],
+    ['a selected context', { contextStaged: true }],
+    ['research armed', { research: { armed: true } }],
+    ['a staged attachment', { attachments: { chips: [{}], delivery: null } }],
+    ['an unsent message', { attachments: { chips: [], delivery: { kind: 'failed' } } }],
+  ])('is not offered with %s', (_name, patch) => {
+    expect(canAskFollowUp({ ...idle, ...patch })).toBe(false)
   })
 })
