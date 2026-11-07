@@ -28,12 +28,17 @@ export function RetrievalConsent() {
   const preview = view !== null && typeof view === 'object' ? view : null
   const on = preview !== null && preview.grant !== null && preview.problem === null
   const pending = on ? preview.index.pending : 0
-  // The first build runs in the background after the grant: show it filling, and stop once a poll adds nothing.
+  // The first build runs in the background after the grant: show it filling, and stop after three polls
+  // in a row add nothing (one embed batch can outlast a single poll).
   const lastPending = useRef<number | null>(null)
+  const idlePolls = useRef(0)
   const [stalled, setStalled] = useState(false)
   useEffect(() => {
-    if (pending === 0) { lastPending.current = null; setStalled(false); return }
-    if (lastPending.current !== null && pending >= lastPending.current) setStalled(true)
+    if (pending === 0) { lastPending.current = null; idlePolls.current = 0; setStalled(false); return }
+    if (lastPending.current !== null) {
+      idlePolls.current = pending >= lastPending.current ? idlePolls.current + 1 : 0
+      if (idlePolls.current >= 3) setStalled(true)
+    }
     lastPending.current = pending
   }, [pending, preview])
   const building = pending > 0 && !stalled

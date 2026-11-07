@@ -118,7 +118,7 @@ describe('用語意找資料', () => {
     expect(calls.some((c) => c.url.endsWith('/v1/library/grants/grant_r1/revoke'))).toBe(true)
   })
 
-  it('stops polling the index when a poll shows no progress', async () => {
+  it('stops polling the index after three polls in a row show no progress', async () => {
     vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] })
     try {
       const calls: Call[] = []
@@ -127,7 +127,7 @@ describe('用語意找資料', () => {
       expect(q(el, 'on')).toBeTruthy()
       const reads = () => calls.filter((c) => c.url.endsWith('/v1/library/retrieval')).length
       for (let i = 0; i < 6; i++) await act(async () => { await vi.advanceTimersByTimeAsync(4000) })
-      expect(reads()).toBe(2)
+      expect(reads()).toBe(4)
     } finally { vi.useRealTimers() }
   })
 
