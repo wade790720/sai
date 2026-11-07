@@ -15,6 +15,7 @@
     "check:review-ux": "node scripts/check-review-ux.mjs",
     "check:attachments": "node scripts/check-attachments.mjs",
     "check:citations": "node scripts/check-citations.mjs",
+    "pretest": "npm run docs:bundle",
     "test": "vitest run --dir src",
     "test:e2e": "playwright test"
   },

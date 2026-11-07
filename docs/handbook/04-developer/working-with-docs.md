@@ -14,8 +14,7 @@
 
 1. 編輯 `docs/handbook/**/*.md`  
 2. 若新頁：更新 `docs/handbook/index.yaml`  
-3. `python scripts/build_docs_bundle.py`  
-4. 在開發版文件入口（`/next?view=docs`）查看  
+3. 在開發版文件入口（`/next?view=docs`）查看  
 
 ## 改狀態真相
 
@@ -38,7 +37,7 @@
 
 `LOG.jsonl` 和 `executions.jsonl` 用 `merge=union` 合併（`.gitattributes`）：新增的列不會衝突。更新分支用 `git rebase main`，`main` 的列會排在前面。`git merge main` 會把自己的列排到上面，等於搬動舊列，所以不用。
 
-`ui/src/generated/docs.bundle.json` 是產生出來的檔，不要手改。
+`ui/src/generated/docs.bundle.json` 是產生出來的檔，不進 git，不要手改。`npm test`、`npm run dev`、`npm run build` 之前會自動產生它；dev server 開著時，`docs/` 一改就重新產生。要手動產生：在 `ui` 執行 `npm run docs:bundle`。
 
 改完跑 `python scripts/ctx.py brief --write`，再跑 `python scripts/validate_docs.py`。驗證會檢查索引和檔案是否一致、BRIEF 是不是最新，以及閱讀預算：每次開工必讀（AGENTS.md＋BRIEF＋常駐規則）不超過 8,000 token，單一檔不超過 8,000 token。`python scripts/ctx.py budget` 可看目前用量。
 
@@ -94,5 +93,4 @@ Sai 的能力有實質改變時，執行者要做一次文件與 Roadmap 的影�
 ```bat
 python scripts/ctx.py brief --write
 python scripts/validate_docs.py
-python scripts/build_docs_bundle.py
 ```

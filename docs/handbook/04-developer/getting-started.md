@@ -20,7 +20,6 @@ python scripts/ctx.py log --task <id> --n 5
 
 ```bat
 python scripts/validate_docs.py
-python scripts/build_docs_bundle.py
 python -m sai.runtime.server --live-prefer
 cd ui && npm run dev
 ```

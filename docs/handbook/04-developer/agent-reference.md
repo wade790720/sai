@@ -16,7 +16,7 @@ Since that ticket `SPEC.yaml`, `CURRENT_STATE.json` and `DECISIONS.json` are ind
 | `docs/source/OPEN_QUESTIONS.json` | Explicitly **OPEN** design questions (do not invent answers) |
 | `data/dev/executions.jsonl` | Mirror of execution records |
 | `docs/source/archive/scenes/` | The retired scene graph (retired with ADR-008 by DOCS-ARCHIVE-001). It stays because the Architecture Atlas page cites `sai.yaml` from it. A retired SPEC section, STATE entry or ADR has no folder: `python scripts/ctx.py retire ...` deletes its file and leaves one line in its index (ADR-100); the content is in git history |
-| `ui/src/generated/docs.bundle.json` | Generated — **DO NOT EDIT MANUALLY** (`scenes` is always empty since the scene graph was retired) |
+| `ui/src/generated/docs.bundle.json` | Generated, not tracked by git; `npm test`, `npm run dev` and `npm run build` regenerate it — **DO NOT EDIT MANUALLY** (`scenes` is always empty since the scene graph was retired) |
 
 ## Kernel / Workspace (ADR-021 / SPEC v0.3)
 
