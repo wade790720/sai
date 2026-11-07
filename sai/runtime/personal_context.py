@@ -463,7 +463,13 @@ class PersonalContextStore:
             old = self.get(item_id)
             if old is None:
                 return None
-            return self._append_and_index(replace(old, status="archived", updated_at=_utcnow()))
+            stored = self._append_and_index(replace(old, status="archived", updated_at=_utcnow()))
+            if self._persist:
+                record_change(
+                    PERSONAL_CONTEXT_CHANGED, subject_kind="personal_context", subject_id=stored.id,
+                    summary=f"Deleted {stored.category}: {stored.title}", tenant_id=stored.workspace_id,
+                )
+            return stored
 
     def confirm(self, item_id: str, *, by: str = "user") -> Optional[PersonalContextItem]:
         """WORLD-001D. A human said "對，這是我" to a CANDIDATE-lifecycle

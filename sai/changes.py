@@ -19,6 +19,7 @@ from typing import Any, Iterable, Optional
 from uuid import uuid4
 
 from sai.jsonl_store import append_jsonl_line, read_jsonl_safe
+from sai.models.secrets import scrub_secrets
 from sai.paths import get_data_dir
 from sai.vocabulary import DEFAULT_WORKSPACE_ID
 
@@ -47,16 +48,19 @@ def _now() -> str:
     return datetime.now(timezone.utc).isoformat(timespec="seconds")
 
 
-def _moment(text: str, *, end_of_day: bool = False) -> datetime:
-    """ISO date or datetime to an aware UTC moment. A bare date as `until` covers that whole day."""
+def _moment(text: str, *, end_of_day: bool = False, offset_minutes: int = 0) -> datetime:
+    """ISO date or datetime to an aware UTC moment. A bare date is a local day (UTC plus
+    `offset_minutes`, as in sai/runtime/daily.py) and as `until` covers that whole day."""
     raw = text.strip()
     if not raw:
         raise ValueError("empty time")
     when = datetime.fromisoformat(raw[:-1] + "+00:00" if raw.endswith("Z") else raw)
     if when.tzinfo is None:
         when = when.replace(tzinfo=timezone.utc)
-    if end_of_day and len(raw) == 10:
-        when += timedelta(days=1)
+    if len(raw) == 10:
+        when -= timedelta(minutes=offset_minutes)
+        if end_of_day:
+            when += timedelta(days=1)
     return when
 
 
@@ -73,13 +77,15 @@ class ChangeLogStore:
         append_jsonl_line(self.path, json.dumps(row, ensure_ascii=False))
         return row
 
-    def query(self, *, since: str = "", until: str = "", kind: str = "") -> dict[str, Any]:
+    def query(self, *, since: str = "", until: str = "", kind: str = "", tenant_id: str = "",
+              offset_minutes: int = 0) -> dict[str, Any]:
         """Rows by time, oldest first, with a count per kind. `kind` may list several, comma separated.
 
-        Raises ValueError for a time that is not ISO. A row without `at` or `kind` is skipped.
+        `tenant_id` keeps one Workspace's rows. Raises ValueError for a time that is not ISO
+        and OverflowError for one past year 9999. A row without `at` or `kind` is skipped.
         """
-        lo = _moment(since) if since else None
-        hi = _moment(until, end_of_day=True) if until else None
+        lo = _moment(since, offset_minutes=offset_minutes) if since else None
+        hi = _moment(until, end_of_day=True, offset_minutes=offset_minutes) if until else None
         kinds = {k.strip() for k in kind.split(",") if k.strip()}
         rows, stats = read_jsonl_safe(self.path)
         found: list[tuple[datetime, dict[str, Any]]] = []
@@ -91,6 +97,8 @@ class ChangeLogStore:
                     raise ValueError("kind")
             except (KeyError, ValueError):
                 skipped += 1
+                continue
+            if tenant_id and row.get("tenant_id") != tenant_id:
                 continue
             if (lo and at < lo) or (hi and at >= hi) or (kinds and row["kind"] not in kinds):
                 continue
@@ -127,7 +135,7 @@ def record_change(
             "summary": " ".join(str(summary).split())[:_MAX_SUMMARY],
             "refs": [str(r) for r in refs],
         }
-        return ChangeLogStore().append(row)
+        return ChangeLogStore().append(scrub_secrets(row))  # same scrub as the other stores
     except Exception:  # noqa: BLE001 — the change log must never block the write it describes
         _log.exception("change log write failed: %s %s", kind, subject_id)
         return None

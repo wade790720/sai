@@ -273,9 +273,11 @@ class Library:
             no_code = Codes(self).missing(label_domain, label_topic)
             if no_code:  # codes are never reused, so a new shelf past the limit cannot be numbered
                 raise ValueError(no_code)
+            before = self._current(source_id)
             # Owner 2026-10-28: a moved source gets its number at once, like an accepted proposal.
             row = self._coded(self._append(source_id, domain=label_domain, topic=label_topic, by="owner", reason="owner"))
-            self._record_move(row)
+            if not before or (before.get("domain"), before.get("topic")) != (label_domain, label_topic):
+                self._record_move(row)
             return row
 
     def rename(self, source_id: str, title: str) -> Optional[dict[str, Any]]:

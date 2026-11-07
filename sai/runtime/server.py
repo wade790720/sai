@@ -1855,11 +1855,15 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
         if path == "/v1/changes":
             from sai.changes import ChangeLogStore
 
+            offset = self._bounded_int(qs, "tz_offset_minutes", 0, -840, 840)
+            if offset is None:
+                self._json(400, {"ok": False, "error": "invalid_tz_offset"})
+                return
             try:
                 result = ChangeLogStore().query(
                     since=(qs.get("since") or [""])[0], until=(qs.get("until") or [""])[0],
-                    kind=(qs.get("kind") or [""])[0])
-            except ValueError:
+                    kind=(qs.get("kind") or [""])[0], tenant_id=core.workspace_id, offset_minutes=offset)
+            except (ValueError, OverflowError):
                 self._json(400, {"ok": False, "error": "invalid_time"})
                 return
             self._json(200, {"ok": True, **result})

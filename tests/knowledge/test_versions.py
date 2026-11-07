@@ -82,5 +82,4 @@ def test_a_broken_version_file_never_loses_the_answer(tmp_path, monkeypatch):
     core.library.page = lambda sid: None
     monkeypatch.setattr(essence, "synthesize", lambda *a, **k: {"ok": True, "summary": "x", "used": []})
     monkeypatch.setattr(versions, "_rows", lambda path: (_ for _ in ()).throw(ValueError("torn")))
-    monkeypatch.setattr(essence, "add_version", versions.add_version)
     assert essence.respond(core, {"topic": "t"})["ok"] is True

@@ -9,14 +9,17 @@ snapshot, which is a full backup for restore.
 from __future__ import annotations
 
 import json
+import logging
 import threading
 import uuid
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Optional
 
+from sai.changes import SUMMARY_REVISED, record_change
 from sai.jsonl_store import append_jsonl_line
 
+_log = logging.getLogger(__name__)
 FORMAT_VERSION = 1
 _LOCK = threading.Lock()
 
@@ -80,11 +83,15 @@ def add_version(core: Any, subject_id: str, text: str, why: str, source_ids: lis
             if rows and rows[-1].get("text") == text:
                 return None
             row = {"id": "ver." + uuid.uuid4().hex[:12], "tenant_id": core.workspace_id, "version": FORMAT_VERSION,
-                   "subject_id": subject_id, "language": language, "n": len(rows) + 1, "text": text, "why": why,
+                   "subject_id": subject_id, "language": language, "n": len(rows) + 1, "text": text,
+                   "why": why if rows else "first",
                    "source_ids": list(source_ids), "at": _now().isoformat(timespec="seconds")}
             _append(path / "summary_versions.jsonl", row)
     except OSError:
+        _log.warning("summary version not saved: %s", subject_id, exc_info=True)
         return None
+    record_change(SUMMARY_REVISED, subject_kind="essence", subject_id=subject_id, summary=f"Summary revised: {subject_id}"[:120],
+                  refs=[row["id"], str(row["n"]), *row["source_ids"]], tenant_id=core.workspace_id)
     return row
 
 

@@ -12,7 +12,7 @@ from sai.cognition.candidates import CandidateKind, KnowledgeCandidate, Knowledg
 from sai.cognition.universe import UniverseRef
 from sai.knowledge.models import KnowledgeScope, KnowledgeScopeKind
 from sai.knowledge.workspace_store import promote_bundle
-from sai.runtime import essence
+from sai.runtime.versions import add_version
 from sai.runtime.domain_candidate import DomainCandidateStore, DomainObservation, SupportKind
 from sai.runtime.personal_context import PersonalContextStore
 from tests.knowledge.test_library_reorg import FILES, WS, _setup
@@ -41,7 +41,7 @@ def test_each_of_the_eight_change_points_writes_one_row(tmp_path):
     keep, drop = store.append(_concept("Alpha")), store.append(_concept("Zebra"))
     store.merge(keep.id, [drop.id], workspace_id=WS)
     core = SimpleNamespace(library=library, workspace_id=WS)
-    essence._save(core, "topic:評估", "zh-TW", {"summary": "s"}, deps={"members": [source_id]})
+    add_version(core, "topic:評估", "s", "first", [source_id], "zh-TW")
     DomainCandidateStore(persist=True, persist_dir=tmp_path / "dom").form_or_reinforce(
         workspace_id=WS, label="烘焙",
         observation=DomainObservation(support_kind=SupportKind.EXPLICIT_USER_NAMED, observation_ref="r1"))
@@ -53,6 +53,8 @@ def test_each_of_the_eight_change_points_writes_one_row(tmp_path):
     assert set(result["counts"]) == set(KINDS)
     assert result["counts"][changes.CONCEPT_CREATED] == 2
     assert result["counts"][changes.PERSONAL_CONTEXT_CHANGED] == 2
+    context.deactivate(first.id)
+    assert ChangeLogStore().query()["counts"][changes.PERSONAL_CONTEXT_CHANGED] == 3
     row = _rows(kind=changes.CONCEPTS_MERGED)[0]
     assert (row["tenant_id"], row["version"], row["subject_id"], row["refs"]) == (WS, 1, keep.id, [drop.id])
     assert result["skipped_lines"] == 0
@@ -106,5 +108,60 @@ def test_changes_route_returns_rows_and_counts(monkeypatch):
         assert body["changes"][0]["subject_id"] == "d1"
         assert _call("GET", f"{base}/v1/changes?since=nope")[0] == 400
         assert _call("GET", f"{base}/v1/changes")[1]["counts"] == {"domain_created": 1, "source_imported": 1}
+    finally:
+        httpd.shutdown()
+
+
+def test_summary_revised_fires_only_for_a_real_new_version(tmp_path):
+    core = SimpleNamespace(library=SimpleNamespace(file=tmp_path / "library.jsonl"), workspace_id=WS)
+    assert add_version(core, "topic:a", "one", "regenerated", ["s1"], "en")["why"] == "first"
+    assert add_version(core, "topic:a", "one", "regenerated", ["s1"], "en") is None
+    row = add_version(core, "topic:a", "two", "source_changed", ["s1"], "en")
+    assert row["why"] == "source_changed"
+    logged = _rows(kind=changes.SUMMARY_REVISED)
+    assert [r["refs"][1] for r in logged] == ["1", "2"] and logged[1]["refs"][0] == row["id"]
+    assert logged[0]["subject_id"] == "topic:a"
+
+
+def test_a_secret_in_a_title_never_reaches_the_log(tmp_path):
+    key = "sk-proj-" + "A1b2C3d4E5f6G7h8I9j0"
+    PersonalContextStore(persist=True, persist_dir=tmp_path / "ctx").create(
+        category="PROJECT", title=f"Use {key}", content="x", workspace_id=WS)
+    assert key not in ChangeLogStore().path.read_text(encoding="utf-8")
+    assert key not in str(_rows())
+
+
+def test_reshelve_to_the_same_shelf_logs_nothing(tmp_path):
+    library, _service, _ids, view = _setup(tmp_path, FILES)
+    source_id = f"source.ingest.{next(i['run_id'] for i in view['items'] if i['status'] == 'STAGED')}"
+    library.reshelve(source_id, domain="護理", topic="評估")
+    library.reshelve(source_id, domain="護理", topic="評估")
+    assert len(_rows(kind=changes.LIBRARY_RESTRUCTURED)) == 1
+    library.reshelve(source_id, domain="護理", topic="其他")
+    assert len(_rows(kind=changes.LIBRARY_RESTRUCTURED)) == 2
+
+
+def test_a_bare_date_follows_the_local_day_offset(tmp_path):
+    store = ChangeLogStore(tmp_path / "c.jsonl")
+    for at in ("2026-11-02T17:00:00+00:00", "2026-11-02T15:59:00+00:00"):
+        store.append({"id": at, "at": at, "kind": "source_imported"})
+    # UTC+8: local 11-03 starts at 11-02 16:00 UTC.
+    assert [r["id"][11:16] for r in store.query(since="2026-11-03", offset_minutes=480)["changes"]] == ["17:00"]
+    assert [r["id"][11:16] for r in store.query(until="2026-11-02", offset_minutes=480)["changes"]] == ["15:59"]
+    assert len(store.query(since="2026-11-03")["changes"]) == 0
+
+
+def test_changes_route_scopes_to_the_workspace_and_rejects_bad_times(monkeypatch):
+    from sai.runtime.core import SaiCore
+
+    core = SaiCore(prefer_mock=True, development_mode=True)
+    changes.record_change(changes.DOMAIN_CREATED, subject_kind="domain", subject_id="mine", summary="a", tenant_id=core.workspace_id)
+    changes.record_change(changes.DOMAIN_CREATED, subject_kind="domain", subject_id="theirs", summary="b", tenant_id="other-ws")
+    httpd, base = _serve(monkeypatch, core)
+    try:
+        assert [r["subject_id"] for r in _call("GET", f"{base}/v1/changes")[1]["changes"]] == ["mine"]
+        assert _call("GET", f"{base}/v1/changes?until=9999-12-31")[0] == 400
+        assert _call("GET", f"{base}/v1/changes?since=2026-11-01&tz_offset_minutes=480")[0] == 200
+        assert _call("GET", f"{base}/v1/changes?tz_offset_minutes=9999")[0] == 400
     finally:
         httpd.shutdown()
