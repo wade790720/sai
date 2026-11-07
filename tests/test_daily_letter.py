@@ -136,6 +136,9 @@ def test_http_route_with_mock_provider_shows_counts_and_not_written(monkeypatch)
         assert status == 200 and body["letter"]["status"] == "failed" and body["letter"]["counts"] == {"source_imported": 1}
         assert body["letter"]["error"] and body["letter"]["paragraphs"] == []
         assert _call("GET", f"{base}/v1/letter/today?tz_offset_minutes=9999")[0] == 400
+        assert _call("GET", f"{base}/v1/letter/today", origin="https://evil.example") == (
+            403, {"ok": False, "error": "forbidden_origin"})
+        assert _call("GET", f"{base}/v1/letter/today", origin=None)[0] == 403
     finally:
         httpd.shutdown()
     assert ChangeLogStore().query()["counts"] == {"source_imported": 1}
@@ -151,3 +154,41 @@ def test_only_confirmed_context_reaches_the_prompt(tmp_path):
     candidate = store.create(category="PREFERENCE", title="guess", content="z", workspace_id=WS, origin="INFERRED")
     got = [i.id for i in confirmed_context(store, WS)]
     assert mine.id in got and candidate.id not in got and len(got) == 1
+
+
+def _pc_change(subject_id, summary):
+    return ChangeLogStore().append({"id": f"chg_{subject_id}", "tenant_id": WS, "version": 1,
+                                    "at": (datetime.now(timezone.utc) - timedelta(minutes=5)).isoformat(timespec="seconds"),
+                                    "kind": changes.PERSONAL_CONTEXT_CHANGED, "subject_kind": "personal_context",
+                                    "subject_id": subject_id, "summary": summary, "refs": []})
+
+
+def test_candidate_and_deleted_context_changes_count_but_never_reach_the_model_or_storage():
+    kept = _pc_change("pc_ok", "Added GOAL: 跑半馬")
+    _pc_change("pc_guess", "Added GOAL: 秘密猜測")
+    _pc_change("pc_gone", "Deleted GOAL: 已刪標題")
+    item = SimpleNamespace(id="pc_ok", category="GOAL", title="跑半馬", content="x")
+    body = {"paragraphs": [[{"text": "你加了目標。", "refs": [kept["id"]]},
+                            {"text": "有猜測。", "refs": ["chg_pc_guess"]}]]}
+    writer = Writer(json.dumps(body, ensure_ascii=False))
+    letter = _letter(writer, context=[item])
+    assert "跑半馬" in writer.calls[0] and "秘密猜測" not in writer.calls[0] and "已刪標題" not in writer.calls[0]
+    assert letter["counts"] == {"personal_context_changed": 3} and letter["total"] == 3
+    assert [s["text"] for p in letter["paragraphs"] for s in p] == ["你加了目標。"]
+    stored = LetterStore().path.read_text("utf-8")
+    assert "秘密猜測" not in stored and "已刪標題" not in stored
+
+
+def test_only_unconfirmed_context_changes_make_no_call():
+    _pc_change("pc_guess", "Added GOAL: 猜測")
+    writer = Writer("{}")
+    letter = _letter(writer)
+    assert (letter["status"], letter["total"]) == ("empty", 1) and writer.calls == []
+
+
+def test_sentence_with_a_number_missing_from_its_evidence_is_dropped():
+    row = _change(summary="Imported notes-2024.md")
+    body = {"paragraphs": [[{"text": "讀了 notes-2024.md。", "refs": [row["id"]]},
+                            {"text": "共讀了 37 份。", "refs": [row["id"]]}]]}
+    letter = _letter(Writer(json.dumps(body, ensure_ascii=False)))
+    assert [s["text"] for p in letter["paragraphs"] for s in p] == ["讀了 notes-2024.md。"]

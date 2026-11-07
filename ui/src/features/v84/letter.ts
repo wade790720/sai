@@ -55,8 +55,8 @@ export function renderLetter(state: LetterState): { props: string; html: string 
   const insight = letter.insight
     ? `<div class="insight"><small>我注意到</small><p>${sentence(letter.insight)}</p><div class="v84r-basis" hidden></div></div>` : ''
   const asks = letter.questions.length
-    ? `<p class="lead2">想問你 ${letter.questions.length} 件事。</p>${letter.questions.map((q, i) =>
-      `<div class="ask"><p>${sentence(q)}</p><div class="v84r-basis" hidden></div><div class="opts"><button class="opt" data-letter-ask="${i}">在對話裡回答</button></div></div>`).join('')}`
+    ? `<p class="lead2">想問你 ${letter.questions.length} 件事。</p>${letter.questions.map((q) =>
+      `<div class="ask"><p>${sentence(q)}</p><div class="v84r-basis" hidden></div></div>`).join('')}`
     : ''
   return { props: chips(letter), html: `${paragraphs}${insight}${asks}<p class="sign">— Sai</p>` }
 }

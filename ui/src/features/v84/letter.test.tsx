@@ -21,7 +21,7 @@ const base: DailyLetter = {
 }
 const written: DailyLetter = {
   ...base, status: 'written', total: 2, counts: { source_imported: 1, summary_revised: 2 },
-  paragraphs: [[{ text: '讀了一份 <筆記>。', refs: ['chg_1'] }]],
+  paragraphs: [[{ text: '讀了一份 <筆記>。', refs: ['chg_1'] }, { text: '你記下了偏好。', refs: ['pc_1'] }]],
   insight: { text: '你在意測試。', refs: ['pc_1'] },
   questions: [{ text: '這份筆記屬於哪個主題？', refs: ['chg_1'] }],
   evidence: {
@@ -113,6 +113,22 @@ describe('今天 letter on the page', () => {
     expect(basis.hidden).toBe(true)
     expect(host.querySelector('#v84r-lprops')?.textContent).toContain('讀了 1 份新來源')
     expect(host.querySelectorAll('#doc .para')).toHaveLength(1)
+    expect(host.querySelector('[data-letter-ask]')).toBeNull()
+    await close()
+  }, 30_000)
+
+  it('swaps the basis when another sentence of the paragraph is clicked and closes it only on the same one', async () => {
+    vi.stubEnv('DEV', false)
+    stub(written)
+    const { host, close } = await open()
+    const [a, b] = Array.from(host.querySelectorAll<HTMLElement>('#v84r-letter .para .v84r-lsent'))
+    const basis = a.closest('.para')!.nextElementSibling as HTMLElement
+    await act(async () => { a.click() })
+    await act(async () => { b.click() })
+    expect(basis.hidden).toBe(false)
+    expect(basis.textContent).toContain('測試優先')
+    await act(async () => { b.click() })
+    expect(basis.hidden).toBe(true)
     await close()
   }, 30_000)
 

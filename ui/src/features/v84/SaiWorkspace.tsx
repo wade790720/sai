@@ -231,16 +231,18 @@ function Frame() {
     const onLetterClick = (e: Event) => {
       const target = e.target as HTMLElement
       if (target.closest('[data-letter-retry]')) { loadLetter(true); return }
-      const ask = target.closest<HTMLElement>('[data-letter-ask]')
-      if (ask) { adapter.send(ask.closest('.ask')?.querySelector('.v84r-lsent')?.textContent ?? ''); return }
       const sent = target.closest<HTMLElement>('.v84r-lsent')
       const state = letterRef.current
       if (!sent || typeof state === 'string') return
       const holder = sent.closest('.para, .insight, .ask')
       const basis = holder?.matches('.para') ? holder.nextElementSibling : holder?.querySelector('.v84r-basis')
       if (!(basis instanceof HTMLElement)) return
-      basis.innerHTML = basisHTML((sent.dataset.refs ?? '').split(' ').filter(Boolean), state.evidence, when)
-      basis.hidden = !basis.hidden && basis.innerHTML !== ''
+      const refs = sent.dataset.refs ?? ''
+      // The panel closes only when the same sentence is clicked again; another sentence swaps its basis in.
+      const same = !basis.hidden && basis.dataset.refs === refs
+      basis.dataset.refs = refs
+      basis.innerHTML = basisHTML(refs.split(' ').filter(Boolean), state.evidence, when)
+      basis.hidden = same || basis.innerHTML === ''
     }
     const onLetterKey = (e: KeyboardEvent) => {
       if ((e.key === 'Enter' || e.key === ' ') && (e.target as HTMLElement).closest('.v84r-lsent')) { e.preventDefault(); onLetterClick(e) }

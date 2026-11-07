@@ -1854,6 +1854,9 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
             return
 
         if path == "/v1/letter/today":
+            if not self._ui_request_allowed():
+                self._json(403, {"ok": False, "error": "forbidden_origin"})
+                return
             offset = self._bounded_int(qs, "tz_offset_minutes", 0, -840, 840)
             if offset is None:
                 self._json(400, {"ok": False, "error": "invalid_tz_offset"})
