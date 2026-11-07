@@ -363,6 +363,7 @@ function renderTopic(){closePop();$('#tdoc').innerHTML=topicHTML();__mark($('#td
 
 /* ───────── 星圖 ───────── */
 const NS='http://www.w3.org/2000/svg',SV=$('#map'),WORLD=$('#world');
+let TLRESET=null;
 function el(tag,at,par){const e=document.createElementNS(NS,tag);for(const k in at)e.setAttribute(k,at[k]);if(par)par.appendChild(e);return e}
 let MAPT=0;
 const ORBITS=[[300,'近 · 這週常來'],[430,'中 · 這個月'],[565,'遠 · 很久沒來']],ORBITS10=[[780,''],[1000,'更遠 · 好幾年沒來']];
@@ -406,35 +407,41 @@ function buildMap(){
 /* ───────── 星圖的時間軸：只重播存下來的每日快照 ───────── */
 function buildGrowthTL(){
  const H=ADAPT.history;if(MOCK)return;
- const last=H?H.length-1:-1,box=document.createElement('div');box.className='v84r-tl';box.id='gtl';box.setAttribute('role','group');box.setAttribute('aria-label','星圖的時間軸');
- const md=s=>{const [y,m,d]=String(s).split('-');return (y===String(H[last].date).slice(0,4)?'':y+'/')+(+m)+'/'+(+d)};
+ const now=new Date(),today=now.getFullYear()+'-'+String(now.getMonth()+1).padStart(2,'0')+'-'+String(now.getDate()).padStart(2,'0');
+ const U=H?[...new Map(H.map(x=>[x.date,x])).values()]:[];
+ const S=U.slice();if(S.length&&S[S.length-1].date===today)S[S.length-1]=null;else S.push(null);
+ const last=S.length-1,box=document.createElement('div');box.className='v84r-tl';box.id='gtl';box.setAttribute('role','group');box.setAttribute('aria-label','星圖的時間軸');
+ const md=s=>{const [y,m,d]=String(s).split('-');return (y===today.slice(0,4)?'':y+'/')+(+m)+'/'+(+d)};
  if(!H)box.innerHTML='<p class="empty">讀不到每日紀錄，暫時不能回看。</p>';
- else if(last<1){if(!DIST.length)return;box.innerHTML=last<0?'<p class="empty">還沒有每日紀錄。星圖開著的每一天，Sai 會留下一份。</p>':`<p class="empty">從 ${md(H[0].date)} 開始記錄。再過一天，就能回看星圖怎麼長。</p>`}
+ else if(last<1){if(!DIST.length)return;box.innerHTML=!U.length?'<p class="empty">還沒有每日紀錄。星圖開著的每一天，Sai 會留下一份。</p>':`<p class="empty">從 ${md(U[0].date)} 開始記錄。再過一天，就能回看星圖怎麼長。</p>`}
  else{
   box.innerHTML=`<button class="opt" id="gtlPlay" aria-pressed="false">播放</button><input id="gtlRange" type="range" min="0" max="${last}" step="1" value="${last}" aria-label="選一份每日快照"><span id="gtlLab" aria-live="polite"></span>`;
   const RREV={};for(const k in RID)RREV[RID[k]]=k;
+  const KNOWN=new Set(U.flatMap(x=>x.domains.map(y=>y.id)));
   const range=box.querySelector('#gtlRange'),play=box.querySelector('#gtlPlay'),lab=box.querySelector('#gtlLab');
   for(const d of DIST){d.n0=d.src;d.r0=d.r;d.circ=[['halo',16],['body',0]].map(([c,o])=>[d.g.querySelector('.'+c),o]);d.lx0=[d.lab,d.sub]}
   for(const b of BRIDGES)b.bw0=b.p.style.getPropertyValue('--bw');
   const pair=(a,b)=>a<b?a+'|'+b:b+'|'+a;
   let timer=0;
   const show=i=>{
-   const snap=i===last?null:H[i],dom=snap&&new Map(snap.domains.map(x=>[x.id,x])),links=snap&&new Map(snap.links.map(l=>[pair(l.a,l.b),l.count]));
-   SV.classList.toggle('tl',!!snap);let nd=0,nb=0;
-   for(const d of DIST){const s=snap&&dom.get(RREV[d.id]),gone=!!snap&&!s;
+   const snap=S[i],dom=snap&&new Map(snap.domains.map(x=>[x.id,x])),links=snap&&new Map(snap.links.map(l=>[pair(l.a,l.b),l.count]));
+   SV.classList.toggle('tl',!!snap);let nd=0,nb=0,off=0;
+   for(const d of DIST){const s=snap&&dom.get(RREV[d.id]),unrec=!!snap&&!KNOWN.has(RREV[d.id]),gone=!!snap&&!s;
+    if(unrec)off++;
     d.g.style.display=gone?'none':'';if(d.sp)d.sp.style.display=gone?'none':'';if(gone)continue;nd++;
     d.src=snap?s.concept_count:d.n0;d.r=snap?16+Math.sqrt(Math.max(1,d.src))*1.9:d.r0;
     for(const [c,o] of d.circ)c.setAttribute('r',(d.r+o).toFixed(1));
     for(const t of d.lx0)t.setAttribute('x',(d.r+12).toFixed(1))}
    for(const b of BRIDGES){const c=snap?links.get(pair(RREV[b.a],RREV[b.b])):b.w,on=!!c;b.p.style.display=b.t.style.display=on?'':'none';if(on){nb++;if(snap)b.p.style.setProperty('--bw',Math.min(1.2+c*.5,4).toFixed(1)+'px');else b.p.style.setProperty('--bw',b.bw0)}}
    layout();range.value=i;range.setAttribute('aria-valuetext',snap?md(snap.date):'今天');
-   lab.textContent=`${snap?md(snap.date):'今天'} · ${nd} 個領域 · ${nb} 條連結`};
-  const stop=()=>{clearInterval(timer);timer=0;play.textContent='播放';play.setAttribute('aria-pressed','false')};
+   lab.textContent=`${snap?md(snap.date):'今天'} · ${nd} 個領域 · ${nb} 條連結`+(snap?' · 大小是當天記錄的概念數':'')+(off?` · 未分類與星系不在每日紀錄，先不畫（${off} 個）`:'')};
+  const stop=()=>{if(!timer)return;clearInterval(timer);timer=0;play.textContent='播放';play.setAttribute('aria-pressed','false');lab.setAttribute('aria-live','polite');lab.textContent=lab.textContent};
   __on(range,'input',()=>{stop();show(+range.value)});
   __on(play,'click',()=>{if(timer){stop();return}
-   let i=0;show(0);play.textContent='停止';play.setAttribute('aria-pressed','true');
+   let i=0;show(0);play.textContent='停止';play.setAttribute('aria-pressed','true');lab.setAttribute('aria-live','off');
    timer=setInterval(()=>{show(++i);if(i>=last)stop()},Math.max(40,Math.min(600,6000/last)))});
   __ac.signal.addEventListener('abort',stop);
+  TLRESET=()=>{if(!timer&&!SV.classList.contains('tl'))return;stop();show(last)};
   show(last)}
  $('#mapView').appendChild(box)}
 function layout(){
@@ -538,7 +545,7 @@ $('#mapside').addEventListener('click',e=>{
 
 /* ───────── 縮放 ───────── */
 function setFD(id){FD=id;if(TOP[FT].d!==id)FT=D(id).topics[0][0]}
-function setFocusClasses(){if(LV!=='city')CSEL=null;SV.classList.toggle('csel',!!CSEL&&LV==='city');if(LV!=='city'&&YSEL)clearYsel();if(LV!=='city'){if(TRAIL)clearTrail();if(FSEL){FSEL=null;$$('.neb').forEach(n=>n.classList.remove('sel'));FRONTIER.forEach(f=>f.path.classList.remove('on'))}}for(const d of ALL)d.g.classList.toggle('foc',d.id===FD&&(LV!=='city'||!!CSEL));$$('.top').forEach(t=>t.classList.toggle('ft',t.dataset.t===FT));const on=LV!=='city'||!!CSEL;BRIDGES.forEach(b=>{const x=on&&(b.a===FD||b.b===FD);b.p.classList.toggle('on',x);b.t.classList.toggle('on',x)});SERVES.forEach(v=>{const x=on&&(v.a===FD||v.b===FD);v.p.classList.toggle('on',x);v.t.classList.toggle('on',x)})}
+function setFocusClasses(){if(LV!=='city'){CSEL=null;TLRESET&&TLRESET()}SV.classList.toggle('csel',!!CSEL&&LV==='city');if(LV!=='city'&&YSEL)clearYsel();if(LV!=='city'){if(TRAIL)clearTrail();if(FSEL){FSEL=null;$$('.neb').forEach(n=>n.classList.remove('sel'));FRONTIER.forEach(f=>f.path.classList.remove('on'))}}for(const d of ALL)d.g.classList.toggle('foc',d.id===FD&&(LV!=='city'||!!CSEL));$$('.top').forEach(t=>t.classList.toggle('ft',t.dataset.t===FT));const on=LV!=='city'||!!CSEL;BRIDGES.forEach(b=>{const x=on&&(b.a===FD||b.b===FD);b.p.classList.toggle('on',x);b.t.classList.toggle('on',x)});SERVES.forEach(v=>{const x=on&&(v.a===FD||v.b===FD);v.p.classList.toggle('on',x);v.t.classList.toggle('on',x)})}
 function updateUI(){
  const names=[DOCNAME[DOC],TOP[FT]?.l,D(FD)?.l,'星圖'],kinds=['文件','主題','區域','星圖'],i=ORDER.indexOf(LV);
  $('#ladder').innerHTML=v84Breadcrumb();
@@ -773,11 +780,11 @@ $('#mapside').addEventListener('click',e=>{const y=e.target.closest('[data-ys]')
 /* ───────── 地形：星圖的另一種畫法 ───────── */
 let VIEWMODE='star';
 function starMode(){if(VIEWMODE!=='star'){VIEWMODE='star';syncTerrain()}}
-function setMode(m){if(m===VIEWMODE)return;if(m==='terrain'){if(TRAIL)clearTrail();if(YSEL)clearYsel();if(FSEL){FSEL=null;$$('.neb').forEach(n=>n.classList.remove('sel'));FRONTIER.forEach(f=>f.path.classList.remove('on'))}}
+function setMode(m){if(m===VIEWMODE)return;TLRESET&&TLRESET();if(m==='terrain'){if(TRAIL)clearTrail();if(YSEL)clearYsel();if(FSEL){FSEL=null;$$('.neb').forEach(n=>n.classList.remove('sel'));FRONTIER.forEach(f=>f.path.classList.remove('on'))}}
  VIEWMODE=m;if(m==='star'){Object.assign(cam,camCity());applyCam()}$('#terrain').dataset.ok='';updateUI()}
 function syncTerrain(redraw){const t=$('#terrain');if(!t)return;const on=VIEWMODE==='terrain'&&LV==='city';t.classList.toggle('on',on);SV.classList.toggle('dimmed',on);
  if(on){Object.assign(cam,camCity());applyCam();if(redraw||!t.dataset.ok)drawTerrainV8()}}
-function drawTerrainV8(){const box=$('#terrain'),W=box.clientWidth,H=box.clientHeight;if(!W||!H)return;box.dataset.ok=1;
+function drawTerrainV8(){TLRESET&&TLRESET();const box=$('#terrain'),W=box.clientWidth,H=box.clientHeight;if(!W||!H)return;box.dataset.ok=1;
  const light=ROOT.dataset.theme==='light',list=(Y10?ALL:DIST).filter(d=>d.side==='k'&&!d.star);
  let x0=-80,x1=80,y0=-80,y1=80;for(const p of [...list,...(Y10?[]:FRONTIER.filter(f=>f.state!=='hidden').map(f=>({...fpos(f),r:50})))]){x0=Math.min(x0,p.x-p.r-50);x1=Math.max(x1,p.x+p.r+130);y0=Math.min(y0,p.y-p.r-50);y1=Math.max(y1,p.y+p.r+50)}
  const kk=Math.min((W-90)/(x1-x0),(H-190)/(y1-y0)),c={x:(x0+x1)/2,y:(y0+y1)/2+30/kk,k:kk},tx=x=>(x-c.x)*c.k+W/2,ty=y=>(y-c.y)*c.k+H/2;

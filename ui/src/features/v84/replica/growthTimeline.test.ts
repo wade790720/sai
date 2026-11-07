@@ -22,7 +22,7 @@ const adapter = (over: Partial<ReplicaAdapter>): ReplicaAdapter => ({
   mock: false, dateline: '', greeting: '', todayHTML: '', letter: () => ({ props: '', html: '' }),
   domains, links: [{ a: 'a', b: 'b', count: 2, since: '2026-10-05', concepts: [{ id: 'x', label: 'X' }] }], unknowns: [], history: HISTORY,
   concept: () => undefined, threads: () => [], openChat: () => undefined, send: () => undefined, search: () => undefined,
-  openPanel: () => undefined, onView: () => undefined, onTheme: () => undefined,
+  openPanel: () => undefined, startTour: () => undefined, onView: () => undefined, onTheme: () => undefined,
   weekly: { load: () => Promise.reject(new Error('not used')), write: () => Promise.reject(new Error('not used')) },
   library: { mount: () => undefined, crumbs: () => [], domainShelf: () => null, palette: () => [], staged: () => 0 },
   ...over,
@@ -31,6 +31,8 @@ const adapter = (over: Partial<ReplicaAdapter>): ReplicaAdapter => ({
 let root: HTMLElement
 let handle: ReplicaHandle | null = null
 function start(over: Partial<ReplicaAdapter> = {}) {
+  if (!vi.isFakeTimers()) vi.useFakeTimers({ toFake: ['Date'] })
+  vi.setSystemTime(new Date(2026, 10, 8, 12))
   root = document.createElement('div')
   root.innerHTML = MARKUP
   document.body.append(root)
@@ -50,10 +52,10 @@ describe('star map timeline', () => {
     expect(root.querySelector('#gtlRange')).toBeNull()
   })
 
-  it('shows no slider for one snapshot and says when recording began', () => {
-    start({ history: HISTORY.slice(0, 1) })
+  it('shows no slider when only today is recorded and says when recording began', () => {
+    start({ history: HISTORY.slice(2).map((h) => ({ ...h, date: '2026-11-08' })) })
     expect(root.querySelector('#gtlRange')).toBeNull()
-    expect(root.querySelector('#gtl')?.textContent).toContain('從 10/1 開始記錄')
+    expect(root.querySelector('#gtl')?.textContent).toContain('從 11/8 開始記錄')
   })
 
   it('draws nothing on an empty map with no history', () => {
@@ -67,13 +69,55 @@ describe('star map timeline', () => {
     expect(label()).toBe('今天 · 3 個領域 · 1 條連結')
     drag(0)
     expect(shown()).toBe(1)
-    expect(label()).toBe('10/1 · 1 個領域 · 0 條連結')
+    expect(label()).toContain('10/1 · 1 個領域 · 0 條連結')
     drag(1)
     expect(shown()).toBe(2)
-    expect(label()).toBe('10/5 · 2 個領域 · 1 條連結')
+    expect(label()).toContain('10/5 · 2 個領域 · 1 條連結')
     drag(2)
     expect(shown()).toBe(3)
     expect(root.querySelector('#map')?.classList.contains('tl')).toBe(false)
+  })
+
+  it('keeps a domain no snapshot ever recorded out of the rewound map and says why', () => {
+    start({ domains: [...domains, { id: 'z', label: 'Z', count: 4, unit: '個概念', concepts: [concept('z')] }] })
+    expect(shown()).toBe(4)
+    drag(1)
+    expect(shown()).toBe(2)
+    expect(label()).toContain('未分類與星系不在每日紀錄')
+    expect(label()).toContain('大小是當天記錄的概念數')
+    drag(2)
+    expect(shown()).toBe(4)
+    expect(label()).not.toContain('不在每日紀錄')
+  })
+
+  it('counts one step per day and adds today when the last snapshot is older', () => {
+    start({ history: [HISTORY[0], { ...HISTORY[0], domains: [dom('a', 5)] }, HISTORY[1]] })
+    expect(range().max).toBe('2')
+    drag(1)
+    expect(label()).toContain('10/5')
+    drag(2)
+    expect(label()).toBe('今天 · 3 個領域 · 1 條連結')
+  })
+
+  it('puts the live map back when the view leaves the star map', async () => {
+    start()
+    drag(0)
+    expect(root.querySelector('#map')?.classList.contains('tl')).toBe(true)
+    await handle!.go('district:r_0')
+    expect(root.querySelector('#map')?.classList.contains('tl')).toBe(false)
+    expect(shown()).toBe(3)
+    expect(range().value).toBe('2')
+    expect(root.querySelector('#mapside')?.textContent).toContain('9')
+  })
+
+  it('mutes the live label while playing', () => {
+    vi.useFakeTimers()
+    start()
+    const play = root.querySelector<HTMLButtonElement>('#gtlPlay')!
+    play.click()
+    expect(root.querySelector('#gtlLab')?.getAttribute('aria-live')).toBe('off')
+    play.click()
+    expect(root.querySelector('#gtlLab')?.getAttribute('aria-live')).toBe('polite')
   })
 
   it('plays from the first snapshot to today and stops on the current day when asked', () => {
