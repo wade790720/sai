@@ -69,6 +69,15 @@ describe('design tokens (UIUX-FIX-TOKENS-001)', () => {
     expect(raw, 'use var(--sai-fs-N) from design/tokens.css').toEqual([])
   })
 
+  it('draws every keyboard focus ring solid, never dashed', () => {
+    const dashed = (css: string) => [...css.matchAll(/([^{}]*:focus-visible[^{}]*)\{([^}]*)\}/g)]
+      .filter((m) => /outline\s*:[^;]*dashed/.test(m[2]))
+      .map((m) => m[1].trim())
+    expect(dashed('a:focus-visible { outline: 1px dashed red; } b.is-dragging { outline: 1px dashed red; }')).toEqual(['a:focus-visible'])
+    const bad = files.flatMap((f) => dashed(f.text).map((sel) => `${f.rel}: ${sel}`))
+    expect(bad, 'use outline: var(--sai-focus-ring) (design/tokens.css)').toEqual([])
+  })
+
   it('keeps the old --sn-*/--k2-* color sets merged into --sai-*', () => {
     const defs = files.flatMap((f) => [...f.text.matchAll(/--(?:sn|k2)-(?:bg|ink(?:-[23])?|line|panel|hl|violet|mono|ease)\s*:\s*([^;]+)/g)]
       .filter((m) => !m[1].trim().startsWith('var(--sai-'))
