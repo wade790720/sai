@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Excerpt } from '../../../lib/runtimeApi'
-import { currentLineIndex, excerptSource, fmtTime, isVideoId, parseT, textFragmentUrl, videoHighlights, videoHref, youtubeWatchUrl } from './model'
+import { currentLineIndex, excerptSource, fmtTime, isVideoId, parseT, textFragmentUrl, videoHighlights, videoHref, videoTitle, youtubeWatchUrl } from './model'
 
 describe('time', () => {
   it('formats seconds', () => {
@@ -77,5 +77,18 @@ describe('anchors', () => {
     expect(videoHighlights(items, 'dQw4w9WgXcQ').map((e) => e.id)).toEqual(['c', 'a'])
     expect(isVideoId('dQw4w9WgXcQ')).toBe(true)
     expect(isVideoId('dQw4w9WgXc')).toBe(false)
+  })
+})
+
+describe('video title', () => {
+  it('uses the transcript title first', () => {
+    expect(videoTitle('From transcript', 'From player', 'YouTube video')).toBe('From transcript')
+  })
+  it('uses the player title when there is no transcript', () => {
+    expect(videoTitle(undefined, 'From player', 'YouTube video')).toBe('From player')
+    expect(videoTitle('  ', 'From player', 'YouTube video')).toBe('From player')
+  })
+  it('falls back to the generic title only when neither is known', () => {
+    expect(videoTitle(null, '', 'YouTube video')).toBe('YouTube video')
   })
 })

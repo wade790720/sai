@@ -44,6 +44,7 @@ import {
   shelfDomains,
   shelfMove,
   shelfTopics,
+  sourceListNote,
   toggleCollapsed,
   withCode,
   withoutDecided,
@@ -769,7 +770,10 @@ export function LibraryView({ closeToken, onDrawer, onAsk }: {
             {t('library.searchExpanded')}
           </p>
         )}
-        {sources && sources.length === 0 && <p className="sn-lib-note">{q ? t('library.noMatch') : t('library.empty')}</p>}
+        {sources && sources.length === 0 && (() => {
+          const note = sourceListNote(q, tree?.domains.length === 0)
+          return note && <p className="sn-lib-note" data-testid="lib-list-note">{t(note)}</p>
+        })()}
         {sources && sources.length > 0 && (
         <div className="sn-lib-row sn-lib-cols" aria-hidden="true">
           <span>{t('library.colTitle')}</span>
