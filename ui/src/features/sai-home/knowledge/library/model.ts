@@ -309,3 +309,12 @@ export function proposalChanges(proposal: Pick<LibraryProposal, 'from' | 'to'>):
 export function withoutDecided(list: readonly LibraryProposal[], decided: ReadonlySet<string>): LibraryProposal[] {
   return list.filter((item) => !decided.has(item.id))
 }
+
+/**
+ * The note under the source list when it is empty. A search with no hits says
+ * so. An empty shelf says nothing here: the tree already says it, with the hint.
+ */
+export function sourceListNote(query: string, shelfEmpty: boolean): 'library.noMatch' | 'library.empty' | null {
+  if (query) return 'library.noMatch'
+  return shelfEmpty ? null : 'library.empty'
+}

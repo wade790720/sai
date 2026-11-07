@@ -84,3 +84,8 @@ export const videoHighlights = (items: Excerpt[], videoId: string) =>
   items
     .filter((e) => e.anchor?.kind === 'video' && e.anchor.source_ref === `youtube:${videoId}`)
     .sort((a, b) => (a.anchor as { t_start: number }).t_start - (b.anchor as { t_start: number }).t_start)
+
+/** The page title: the transcript's title, else the player's, else the generic fallback. */
+export function videoTitle(transcriptTitle: string | null | undefined, playerTitle: string | null | undefined, fallback: string): string {
+  return transcriptTitle?.trim() || playerTitle?.trim() || fallback
+}

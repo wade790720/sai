@@ -7,7 +7,7 @@ import { useHighlights } from '../highlight/HighlightStore'
 import { MARK, paint, paintMarks, type HlName } from '../highlight/paint'
 import { StickyEditor, type PendingHighlight } from '../highlight/Sticky'
 import { useToast } from '../shell/Toast'
-import { currentLineIndex, fmtTime, videoHighlights, youtubeWatchUrl } from './model'
+import { currentLineIndex, fmtTime, videoHighlights, videoTitle, youtubeWatchUrl } from './model'
 import { loadYouTubeApi, PLAYER_HOST, PLAYING, type YTPlayer } from './youtube'
 import '../highlight/highlight.css'
 import './video.css'
@@ -40,6 +40,7 @@ export function VideoView({ videoId, t: startAt }: { videoId: string; t: number 
   const [time, setTime] = useState(startAt)
   const [duration, setDuration] = useState(0)
   const [playing, setPlaying] = useState(false)
+  const [playerTitle, setPlayerTitle] = useState('')
   const startRef = useRef(startAt)
   useEffect(() => { startRef.current = startAt })
 
@@ -63,6 +64,7 @@ export function VideoView({ videoId, t: startAt }: { videoId: string; t: number 
             if (!alive) return
             playerRef.current = e.target
             setDuration(e.target.getDuration() || 0)
+            try { setPlayerTitle(e.target.getVideoData?.().title ?? '') } catch { /* no title: keep the fallback */ }
             setPlayer('ready')
           },
           onStateChange: (e) => {
@@ -202,7 +204,7 @@ export function VideoView({ videoId, t: startAt }: { videoId: string; t: number 
   }
 
   const tooLong = (pending?.quote.length ?? 0) > QUOTE_MAX
-  const title = tr?.title || t('title')
+  const title = videoTitle(tr?.title, playerTitle, t('title'))
   const scale = duration || 0
 
   return (

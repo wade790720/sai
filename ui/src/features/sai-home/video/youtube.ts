@@ -9,6 +9,8 @@ export interface YTPlayer {
   getCurrentTime(): number
   getDuration(): number
   getPlayerState(): number
+  /** Not in the documented API, but every player has it; a missing one means no title. */
+  getVideoData?(): { title?: string }
   seekTo(seconds: number, allowSeekAhead: boolean): void
   destroy(): void
 }

@@ -13,6 +13,7 @@ import {
   reasonKey,
   withCode,
   withoutDecided,
+  sourceListNote,
   type LibraryProposal,
   sameTopicOthers,
   searchQuery,
@@ -199,5 +200,18 @@ describe('relation candidates (Owner 2026-10-28)', () => {
     expect(grownLabel(rel, t)).toBe('三步驟週期 與 漏斗 有關')
     expect(grownLabel({ ...rel, relation: { ...rel.relation, type: 'NEW_KIND' } }, t)).toBe('三步驟週期 與 漏斗 有關')
     expect(grownLabel({ id: 'e', title: '一則證據', kind: 'EVIDENCE', status: 'PENDING' }, t)).toBe('一則證據')
+  })
+})
+
+describe('source list note', () => {
+  it('says the shelf is empty once: the tree note carries it, the list stays quiet', () => {
+    expect(sourceListNote('', true)).toBeNull()
+  })
+  it('says nothing matches for a search with no hits, even on an empty shelf', () => {
+    expect(sourceListNote('rust', true)).toBe('library.noMatch')
+    expect(sourceListNote('rust', false)).toBe('library.noMatch')
+  })
+  it('says the list is empty when the shelf has sources but this domain has none', () => {
+    expect(sourceListNote('', false)).toBe('library.empty')
   })
 })
