@@ -492,7 +492,7 @@ nodes:
     serves:
       - trust
       - answer
-    why: 引用標記要說清楚它證明的是「在場」還是「支持」。
+    why: 引用標記要說清楚它證明的是「在場」還是「支持」。回答下方的來源比例與「接著問」由這一輪真的引用和回答算出（SAI-307）。
     horizon: v1
   - id: personal-world
     title: 個人世界形成

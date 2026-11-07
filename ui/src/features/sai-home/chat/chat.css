@@ -217,6 +217,20 @@
   font-size: var(--sai-fs-12-5);
   color: var(--sai-text-secondary);
 }
+.sn-chat-shape { display: flex; flex-direction: column; gap: var(--sai-space-6); margin-top: var(--sai-space-6); }
+.sn-chat-mix-bar { display: flex; gap: 2px; height: 5px; max-width: 320px; }
+.sn-chat-mix-bar i { flex-basis: 0; min-width: 4px; border-radius: var(--sai-radius-2); }
+.sn-chat-mix-legend { display: flex; flex-wrap: wrap; gap: var(--sai-space-4) var(--sai-space-14); margin: var(--sai-space-4) 0 0; padding: 0; list-style: none; font-size: var(--sai-fs-12); color: var(--sai-text-secondary); }
+.sn-chat-mix-legend li { display: inline-flex; align-items: center; gap: 6px; }
+.sn-chat-mix-legend i { width: 7px; height: 7px; border-radius: var(--sai-radius-2); }
+.sn-chat-mix i.is-library { background: var(--sai-sem-knowledge); }
+.sn-chat-mix i.is-personal { background: var(--sai-sem-attention); }
+.sn-chat-mix i.is-web { background: var(--sai-text-secondary); }
+.sn-chat-mix i.is-model { background: var(--sai-muted); }
+.sn-chat-asks { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sai-space-6) var(--sai-space-10); font-size: var(--sai-fs-12-5); }
+.sn-chat-asks span { color: var(--sai-muted); }
+.sn-chat-asks button { padding: var(--sai-space-4) var(--sai-space-10); border: 1px solid var(--sai-hairline-strong); border-radius: var(--sai-radius-pill); background: none; color: var(--sai-text-secondary); font: inherit; cursor: pointer; }
+.sn-chat-asks button:hover { color: var(--sai-text); }
 .sn-chat-used-list .is-failed { color: var(--sai-muted); }
 .sn-chat-used .sai-why__body { flex-basis: 100%; }
 /* M6b: skills keep their own calm color (--cs, the orbit's Skills color); amber stays for highlights. */

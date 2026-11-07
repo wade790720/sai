@@ -9,6 +9,7 @@ from typing import Any, Optional
 from sai.attachments import reading as file_reading
 
 from sai.core.identity import SaiIdentity
+from sai.runtime.answer_shape import FOLLOW_UPS_PROMPT
 from sai.runtime.citations import build_citation_catalog, format_knowledge_for_prompt, strip_display_markers
 from sai.runtime.knowledge_retriever import KnowledgeRetriever, RetrievedKnowledgeItem
 from sai.runtime.candidate_recall import RecalledCandidate, format_candidates
@@ -369,6 +370,7 @@ class ContextAssembler:
             f"Principles: {principles}.\n"
             f"{IDENTITY_CONTRACT}\n"
             f"{ZH_TW_PROSE_STYLE}\n"
+            f"{FOLLOW_UPS_PROMPT}\n"
             f"{grounding}"
         )
 

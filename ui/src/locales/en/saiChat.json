@@ -46,6 +46,13 @@
     "retry": "Retry",
     "check": "Check again"
   },
+  "mix": {
+    "library": "Library",
+    "personal": "Personal context",
+    "web": "Web",
+    "model": "The model's own knowledge, no cited source",
+    "next": "Ask next"
+  },
   "used": {
     "notes_one": "Used {{count}} of your notes",
     "notes_other": "Used {{count}} of your notes",
