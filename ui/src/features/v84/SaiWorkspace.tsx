@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useTranslation } from 'react-i18next'
-import { runtimeActivityYear, runtimeDaily, runtimeLibrarySources, runtimeProviderCheckAll, runtimeProviders, runtimeUniverse, runtimeWorldGraph, runtimeWorldLinks, runtimeWorldUnknowns, type ConversationThread, type WorldLink, type WorldUnknown } from '../../lib/runtimeApi'
+import { runtimeActivityYear, runtimeDaily, runtimeLetter, runtimeLibrarySources, runtimeProviderCheckAll, runtimeProviders, runtimeUniverse, runtimeWorldGraph, runtimeWorldLinks, runtimeWorldUnknowns, type ConversationThread, type WorldLink, type WorldUnknown } from '../../lib/runtimeApi'
 import { useConversation } from '../home/useConversation'
 import { AttachmentsProvider } from '../home/attachments/useAttachments'
 import { ResearchProvider } from '../home/ResearchPanel'
@@ -22,6 +22,7 @@ import { MOCK_AVAILABLE, readShowMock, saveShowMock, ShowMockContext } from './m
 import { crumbs, domainKey, refIndex, sourceKey } from './library/model'
 import { useLibraryData, type LibraryStore } from './library/useLibraryData'
 import { MARKUP } from './replica/markup'
+import { basisHTML, renderLetter, type LetterState } from './letter'
 import '../sai-home/shell/sai-home-next.css'
 import './replica/replica.css'
 import './workspace.css'
@@ -88,6 +89,10 @@ function Frame() {
   const [host, setHost] = useState<HTMLElement | null>(null)
   const [firstRun, setFirstRun] = useState(false)
   const [showMock, setShowMock] = useState(readShowMock)
+  // The letter may wait on a model, so it loads apart from the page and is patched in when it arrives.
+  const [letter, setLetter] = useState<LetterState>('loading')
+  const letterRef = useRef<LetterState>(letter)
+  letterRef.current = letter
   const threads = useRef<ConversationThread[]>([])
   threads.current = conv.threads
   const lib = useLibraryData(i18n.language)
@@ -134,6 +139,19 @@ function Frame() {
     return () => { alive = false }
   }, [t])
 
+  const loadLetter = useCallback((retry: boolean) => {
+    setLetter('loading')
+    runtimeLetter(retry).then(setLetter, () => setLetter('error'))
+  }, [])
+  useEffect(() => { loadLetter(false) }, [loadLetter])
+  useEffect(() => {
+    const parts = renderLetter(letter)
+    const props = rootRef.current?.querySelector('#v84r-lprops')
+    const body = rootRef.current?.querySelector('#v84r-letter')
+    if (props) props.innerHTML = parts.props
+    if (body) body.innerHTML = parts.html
+  }, [letter])
+
   // Text typed in the prototype's composer is sent once the new, empty conversation is in place, so it never lands in the previous thread.
   const [pendingSend, setPendingSend] = useState<string | null>(null)
   useEffect(() => {
@@ -166,6 +184,10 @@ function Frame() {
       dateline: now.toLocaleDateString('zh-TW', { month: 'long', day: 'numeric', weekday: 'long' }),
       greeting: greetingFor(now.getHours()),
       todayHTML: todayHTML(data, topics),
+      letter: () => {
+        const parts = renderLetter(letterRef.current)
+        return { props: `<div id="v84r-lprops">${parts.props}</div>`, html: `<div id="v84r-letter">${parts.html}</div>` }
+      },
       domains,
       links: data.links,
       unknowns: data.unknowns,
@@ -206,6 +228,27 @@ function Frame() {
       },
     }
     const handle = startReplica(root, adapter)
+    const onLetterClick = (e: Event) => {
+      const target = e.target as HTMLElement
+      if (target.closest('[data-letter-retry]')) { loadLetter(true); return }
+      const sent = target.closest<HTMLElement>('.v84r-lsent')
+      const state = letterRef.current
+      if (!sent || typeof state === 'string') return
+      const holder = sent.closest('.para, .insight, .ask')
+      const basis = holder?.matches('.para') ? holder.nextElementSibling : holder?.querySelector('.v84r-basis')
+      if (!(basis instanceof HTMLElement)) return
+      const refs = sent.dataset.refs ?? ''
+      // The panel closes only when the same sentence is clicked again; another sentence swaps its basis in.
+      const same = !basis.hidden && basis.dataset.refs === refs
+      basis.dataset.refs = refs
+      basis.innerHTML = basisHTML(refs.split(' ').filter(Boolean), state.evidence, when)
+      basis.hidden = same || basis.innerHTML === ''
+    }
+    const onLetterKey = (e: KeyboardEvent) => {
+      if ((e.key === 'Enter' || e.key === ' ') && (e.target as HTMLElement).closest('.v84r-lsent')) { e.preventDefault(); onLetterClick(e) }
+    }
+    root.addEventListener('click', onLetterClick)
+    root.addEventListener('keydown', onLetterKey)
     engine.current = handle
     setHost(root.querySelector<HTMLElement>('#v84r-panel'))
 
@@ -232,12 +275,14 @@ function Frame() {
     if (new URLSearchParams(location.search).get('view') === 'settings') setPanel('settings')
     return () => {
       root.removeEventListener('click', closeOnNav, true)
+      root.removeEventListener('click', onLetterClick)
+      root.removeEventListener('keydown', onLetterKey)
       handle.destroy()
       engine.current = null
       setHost(null)
       setLibHost(null)
     }
-  }, [data, showMock])
+  }, [data, showMock, loadLetter])
 
   useEffect(() => {
     if (host) host.hidden = panel === null

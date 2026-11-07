@@ -48,7 +48,7 @@
 .v84r .v84r-real .sh { display: flex; align-items: center; }
 .v84r .v84r-real .srcs li { justify-content: space-between; }
 .v84r .v84r-real .srcs a { color: var(--accent-2); text-decoration: none; }
-.v84r .v84r-real .empty { margin: 10px 0 0; font-size: var(--sai-fs-13-5); color: var(--t3); }
+.v84r .v84r-real .empty, .v84r #v84r-letter .empty { margin: 10px 0 0; font-size: var(--sai-fs-13-5); color: var(--t3); }
 
 /* Real-data panels (conversation, settings, library, knowledge map) over the stage */
 .v84r #v84r-panel { position: absolute; inset: 0; z-index: 12; display: flex; flex-direction: column; background: var(--glow), var(--bg); }

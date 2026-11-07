@@ -40,6 +40,8 @@ export interface ReplicaAdapter {
   greeting: string
   /** Escaped HTML for the real sections of today's letter. */
   todayHTML: string
+  /** Today's letter as escaped HTML: the summary chips and the body. Read on every draw, so a late answer shows. */
+  letter(): { props: string; html: string }
   /** Largest first. They replace the knowledge-side districts of the prototype, in order. */
   domains: { id: string; label: string; count: number; unit: string; concepts: { id: string; label: string; n: number }[] }[]
   /** Domain pairs that share a concept (a domain id is a `domains[].id`). */

@@ -203,14 +203,14 @@ function askHTML(id){
  const rule=!Q.rule?`<div class="rule"><p>以後只要一個主題三週內超過 30 筆，我可以直接成立區域嗎？</p><div class="opts"><button class="opt" data-r="auto">可以，信裡告訴我就好</button><button class="opt quiet" data-r="ask">每次都問我</button></div></div>`
   :`<div class="res" style="margin-top:8px">✓ ${Q.rule==='auto'?'記下這條規則。以後同類的事不會再出現在問題裡，只會在信裡提一句。':'好，每次都問你。'}</div>`;
  return `<div class="ask ${Q.rule?'done':''}" id="q2" data-n="q2"><p>${q}</p><div class="res">✓ 「個人財務」成立為區域。</div>${rule}</div>`}
-function propsHTML(){const n=(Q.q1?0:1)+(Q.q2?0:1);return `<div class="props" data-mock="信的摘要數字"><span><i></i>讀了 3 份新文件</span><span><i></i>改了 1 個理解</span>${n?`<span class="p-attn"><i></i>${n} 個問題</span>`:'<span><i></i>問題都回答了</span>'}<span class="p-red"><i></i>1 個矛盾</span><span><i></i>2 件背景工作</span></div>`}
+function propsHTML(){if(!MOCK)return ADAPT.letter().props;const n=(Q.q1?0:1)+(Q.q2?0:1);return `<div class="props" data-mock="信的摘要數字"><span><i></i>讀了 3 份新文件</span><span><i></i>改了 1 個理解</span>${n?`<span class="p-attn"><i></i>${n} 個問題</span>`:'<span><i></i>問題都回答了</span>'}<span class="p-red"><i></i>1 個矛盾</span><span><i></i>2 件背景工作</span></div>`}
 const DOCS={
  lib:()=>'<div id="v85lib" class="v85lib"></div>',shelf:()=>'<div id="v85lib" class="v85lib"></div>',src:()=>'<div id="v85lib" class="v85lib"></div>',intake:()=>'<div id="v85lib" class="v85lib"></div>',reorg:()=>'<div id="v85lib" class="v85lib"></div>',
  letter:()=>`<div class="ghead">${orbHTML('m')}<div><div class="dateline">${esc(ADAPT.dateline)}</div>
 <h1 class="greet">${esc(ADAPT.greeting)}</h1></div></div>
 <p class="hstat" id="hstat" data-s="${ORB}">${esc($('#pstat').textContent)}</p>
 ${MOCK?'<p class="sub">你離開的 8 小時裡，我做了這些。</p>':''}
-${propsHTML()}${ADAPT.todayHTML}<div class="v84r-mockblock" data-mock="今天的信：Sai 寫的段落、洞察、提問與規則">
+${propsHTML()}${ADAPT.todayHTML}${MOCK?`<div class="v84r-mockblock" data-mock="今天的信：Sai 寫的段落、洞察、提問與規則">
 <p class="para"><span class="s ink focus" data-n="s_spec" data-topic="t_boundary">你離開後，我讀完了 3 份新文件。其中 SPEC.yaml 第 13 版讓我把<a class="tl" data-topic="t_boundary">系統邊界</a>的理解改了一句：Workspace 現在由伺服器決定，不再由設定檔指定。</span><span class="s ${sk('s_guess','pencil')}" data-n="s_guess" data-topic="t_boundary">我猜你這週會回頭看 Workspace 的部分，所以先把相關的兩份來源放在一起。</span></p>
 <p class="para"><span class="s ink" data-n="s_run" data-topic="t_run">你上週說想在年底前跑完第一場半馬，我把 3 份訓練筆記放進<a class="tl" data-topic="t_run">半馬訓練</a>，沒有動你的計畫。</span></p>
 <p class="para"><span class="s red" data-n="s_conf" data-topic="t_test">有一件事我拿不準：<a class="tl" data-topic="t_test">測試隔離</a>裡，AGENTS.md 和你 10/31 說的話剛好相反。我先兩邊都留著。</span></p>
@@ -219,7 +219,7 @@ ${propsHTML()}${ADAPT.todayHTML}<div class="v84r-mockblock" data-mock="今天的
 <p class="lead2">想問你兩件事，其他的我自己處理。</p>
 <div class="asks" data-n="asks">${askHTML('q1')}${askHTML('q2')}</div>
 <p class="para small" style="margin-top:28px"><span class="s ink" data-n="s_jobs">背景有兩件工作在跑：整理昨晚的對話，以及 SPEC 第 13 版的分段更新，大約還要 4 分鐘。</span></p>
-<p class="sign">— Sai</p></div>`,
+<p class="sign">— Sai</p></div>`:ADAPT.letter().html}`,
  chats:()=>chatsHTML(),
  convo:()=>CONVO.mock?`<div class="dateline">對話 · ${CONVO.when}</div><div class="qq"><small title="你問">你</small><p>${esc(CONVO.q)}</p></div><p class="para"><span class="s ${/推論|不確定/.test(CONVO.ans)?'pencil':'ink'}" data-n="m1">${esc(CONVO.ans)}</span></p><p class="used">${esc(CONVO.meta)}。（MOCK：這一則只做了第一個回答。）</p>${fuHTML()}`:`<div class="dateline">對話 · ${CONVO.when||'剛剛'}</div>
 <div class="qq"><small title="你問">你</small><p>${esc(CONVO.q)}</p></div>

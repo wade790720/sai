@@ -23,6 +23,7 @@ const adapter = (over: Partial<ReplicaAdapter> = {}): ReplicaAdapter => ({
   dateline: '11 月 8 日 星期日',
   greeting: '早安。',
   todayHTML: '<div class="v84r-real"><h3 class="sh">本週動態</h3><p class="empty">這一週還沒有紀錄。</p><p class="empty"><a class="lnk" data-go="doc:lib">到圖書館匯入第一份來源 →</a></p></div>',
+  letter: () => ({ props: '', html: '<p class="empty">Sai 還沒有記到任何變化。</p>' }),
   domains: [],
   links: [],
   unknowns: [],
@@ -116,13 +117,15 @@ describe('「顯示 MOCK」 off, empty SAI_ROOT', () => {
     expect(root.querySelector('#mapside [data-go="doc:lib"]')?.textContent).toContain('到圖書館匯入第一份來源')
   })
 
-  it('今天 keeps the real sections and shows 這一塊還沒做 for the letter', async () => {
+  it('今天 draws the letter the adapter gives and no demo letter', async () => {
     const h = start()
     await h.go('doc:letter')
     await settle()
-    expect(root.querySelector('#doc')?.textContent).toContain('這一週還沒有紀錄')
-    const blocks = visibleMockBlocks(root).map((el) => el.dataset.mock)
-    expect(blocks.some((label) => label?.startsWith('今天的信'))).toBe(true)
+    const doc = root.querySelector('#doc')?.textContent ?? ''
+    expect(doc).toContain('這一週還沒有紀錄')
+    expect(doc).toContain('Sai 還沒有記到任何變化')
+    for (const word of DEMO) expect(doc, word).not.toContain(word)
+    expect(visibleMockBlocks(root).some((el) => el.dataset.mock?.startsWith('今天的信'))).toBe(false)
   })
 
   it('星圖 draws a real domain and nothing from the demo', async () => {
