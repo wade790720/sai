@@ -154,6 +154,8 @@ def _activate(stores: dict[str, Any], source_ids: list[str], every: int) -> int:
 
 
 def _write_concepts(rng: random.Random, count: int, source_ids: list[str]) -> None:
+    """Writes the bundle file directly: WorkspaceKnowledgeStore has no public add-concept call.
+    Same shape as its _write_bundle; these concepts write no change-log rows."""
     import yaml
 
     from sai.knowledge.models import Concept, KnowledgeBundle, KnowledgeScope, KnowledgeScopeKind
@@ -212,6 +214,8 @@ def generate(scenario: str, root: Path, *, force: bool = False) -> dict[str, Any
             raise SystemExit(f"refusing: {root / 'data'} exists and is not a fixture root (no {MARKER})")
         shutil.rmtree(root / "data")
     root.mkdir(parents=True, exist_ok=True)
+    # An interrupted run leaves this partial stamp, so the next run rebuilds instead of refusing.
+    marker.write_text(json.dumps({**stamp, "incomplete": True}), encoding="utf-8")
     os.environ["SAI_ROOT"] = str(root)
     os.environ["SAI_REQUIRE_ISOLATED_ROOT"] = "1"
 

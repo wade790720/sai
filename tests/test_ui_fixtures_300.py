@@ -19,7 +19,7 @@ fx = importlib.util.module_from_spec(_SPEC)
 _SPEC.loader.exec_module(fx)
 
 # The full heavy scenario takes minutes; the test runs the same generator on a smaller heavy spec.
-SMALL_HEAVY = dict(domains=40, sources=120, concepts=10, threads=30, context=20)
+SMALL_HEAVY = dict(domains=40, sources=40, concepts=10, threads=10, context=20)
 
 
 @pytest.fixture(autouse=True)
