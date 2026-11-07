@@ -34,6 +34,7 @@
       "runtime-history-integrity",
       "runtime-history-api",
       "change-log",
+      "daily-letter",
       "memory-record-store",
       "outcome-capture",
       "case-learning",

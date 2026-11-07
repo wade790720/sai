@@ -1997,6 +1997,34 @@ export async function runtimeDaily(date: string): Promise<{ plan: DailyPlan | nu
   return { plan: data.plan, review: data.review }
 }
 
+export type LetterSentence = { text: string; refs: string[] }
+export type LetterEvidence = {
+  kind: 'change' | 'context'
+  label: string
+  at?: string
+  change_kind?: string
+  category?: string
+}
+export type DailyLetter = {
+  date: string
+  since: string
+  total: number
+  /** Change-log rows since the last letter, by kind. Never from a model. */
+  counts: Record<string, number>
+  status: 'written' | 'failed' | 'empty'
+  paragraphs: LetterSentence[][]
+  insight: LetterSentence | null
+  questions: LetterSentence[]
+  evidence: Record<string, LetterEvidence>
+}
+
+/** Today's letter. The server writes it once per local day; `retry` asks again only after a failed attempt. */
+export async function runtimeLetter(retry = false): Promise<DailyLetter> {
+  const offset = -new Date().getTimezoneOffset()
+  const data = await fetchJson<{ ok: boolean; letter: DailyLetter }>(`/v1/letter/today?tz_offset_minutes=${offset}${retry ? '&retry=1' : ''}`)
+  return data.letter
+}
+
 /** Writes nothing. `null` means NO_SOURCES: no project and no APPLY highlight to draft from. */
 export async function runtimeDailyDraft(date: string): Promise<DailyItemDraft[] | null> {
   const data = await fetchJson<{ ok: boolean; plan: { items: DailyItemDraft[] } | null }>(`${dayPath(date)}/draft`, { method: 'POST', body: '{}' })

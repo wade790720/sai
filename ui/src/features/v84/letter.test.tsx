@@ -1,0 +1,147 @@
+/**
+ * @vitest-environment happy-dom
+ *
+ * Today's letter: the page shows what the server wrote and nothing else. fetch is stubbed; no model is called.
+ */
+import { act } from 'react'
+import { createRoot } from 'react-dom/client'
+import { MemoryRouter } from 'react-router-dom'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import '../../i18n'
+import type { DailyLetter } from '../../lib/runtimeApi'
+import { renderLetter } from './letter'
+
+;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
+
+const json = (body: unknown) => ({ ok: true, status: 200, json: async () => body })
+
+const base: DailyLetter = {
+  date: '2026-11-08', since: '2026-11-07T01:00:00+00:00', total: 0, counts: {}, status: 'empty',
+  paragraphs: [], insight: null, questions: [], evidence: {},
+}
+const written: DailyLetter = {
+  ...base, status: 'written', total: 2, counts: { source_imported: 1, summary_revised: 2 },
+  paragraphs: [[{ text: '讀了一份 <筆記>。', refs: ['chg_1'] }]],
+  insight: { text: '你在意測試。', refs: ['pc_1'] },
+  questions: [{ text: '這份筆記屬於哪個主題？', refs: ['chg_1'] }],
+  evidence: {
+    chg_1: { kind: 'change', label: 'Imported notes.md', at: '2026-11-08T01:00:00+00:00', change_kind: 'source_imported' },
+    pc_1: { kind: 'context', label: '測試優先', category: 'PREFERENCE' },
+  },
+}
+
+function stub(letter: DailyLetter | 'down') {
+  const calls: string[] = []
+  vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => {
+    const url = String(input)
+    calls.push(url)
+    if (url.includes('/v1/letter/today')) return letter === 'down' ? { ok: false, status: 500, json: async () => ({}), text: async () => '' } : json({ ok: true, letter })
+    if (url.includes('/v1/universe')) return json({ ok: true, candidates: [], galaxies: [], totals: {}, growth_enabled: false })
+    if (url.endsWith('/v1/library')) return json({ domains: [] })
+    if (url.includes('/v1/library/sources')) return json({ sources: [] })
+    if (url.includes('/v1/providers')) return json({ providers: [] })
+    if (url.includes('/v1/activity')) return json({ days: [] })
+    if (url.includes('/v1/daily')) return json({ plan: null, review: null })
+    if (url.includes('/v1/conversations')) return json({ threads: [] })
+    return json({})
+  }))
+  return calls
+}
+
+async function open() {
+  const { SaiWorkspace } = await import('./SaiWorkspace')
+  const host = document.createElement('div')
+  document.body.append(host)
+  const root = createRoot(host)
+  await act(async () => { root.render(<MemoryRouter><SaiWorkspace /></MemoryRouter>) })
+  await act(async () => { await new Promise((r) => setTimeout(r, 80)) })
+  return { host, close: async () => { await act(async () => { root.unmount() }); host.remove() } }
+}
+
+afterEach(() => {
+  vi.unstubAllEnvs()
+  vi.unstubAllGlobals()
+  vi.resetModules()
+  localStorage.clear()
+  location.hash = ''
+})
+
+describe('renderLetter', () => {
+  it('counts only what the change log counted and omits zero chips', () => {
+    const { props } = renderLetter(written)
+    expect(props).toContain('讀了 1 份新來源')
+    expect(props).toContain('改了 2 個理解')
+    expect(props).toContain('1 個問題')
+    expect(props).not.toContain('合併')
+  })
+
+  it('escapes the model text', () => {
+    const { html } = renderLetter(written)
+    expect(html).toContain('讀了一份 &lt;筆記&gt;。')
+    expect(html).not.toContain('<筆記>')
+  })
+
+  it('keeps the empty state to one sentence and one next step, with no second import link', () => {
+    const { props, html } = renderLetter(base)
+    expect(props).toBe('')
+    expect(html).toContain('上次的信之後，沒有新的變化。')
+    expect(html).toContain('匯入一份來源，明天的信就會有內容。')
+    expect(renderLetter({ ...base, since: '' }).html).toContain('Sai 還沒有記到任何變化。')
+  })
+
+  it('shows the numbers and 「信還沒寫好」 when the model failed', () => {
+    const { props, html } = renderLetter({ ...base, status: 'failed', counts: { source_imported: 3 } })
+    expect(props).toContain('讀了 3 份新來源')
+    expect(html).toContain('信還沒寫好。')
+    expect(html).toContain('data-letter-retry')
+  })
+})
+
+describe('今天 letter on the page', () => {
+  it('opens the basis of a sentence on click and closes it on a second click', async () => {
+    vi.stubEnv('DEV', false)
+    stub(written)
+    const { host, close } = await open()
+    const sentence = host.querySelector<HTMLElement>('#v84r-letter .v84r-lsent')
+    expect(sentence?.textContent).toBe('讀了一份 <筆記>。')
+    const basis = sentence!.closest('.para')!.nextElementSibling as HTMLElement
+    expect(basis.hidden).toBe(true)
+    await act(async () => { sentence!.click() })
+    expect(basis.hidden).toBe(false)
+    expect(basis.textContent).toContain('Imported notes.md')
+    await act(async () => { sentence!.click() })
+    expect(basis.hidden).toBe(true)
+    expect(host.querySelector('#v84r-lprops')?.textContent).toContain('讀了 1 份新來源')
+    expect(host.querySelectorAll('#doc .para')).toHaveLength(1)
+    await close()
+  }, 30_000)
+
+  it('shows the empty state and no demo text when nothing changed', async () => {
+    vi.stubEnv('DEV', false)
+    stub(base)
+    const { host, close } = await open()
+    const doc = host.querySelector('#doc')!
+    expect(doc.textContent).toContain('上次的信之後，沒有新的變化。')
+    for (const demo of ['讀了 3 份', 'SPEC.yaml', '半馬', '我注意到']) expect(doc.textContent).not.toContain(demo)
+    await close()
+  }, 30_000)
+
+  it('says the read failed when the runtime is down', async () => {
+    vi.stubEnv('DEV', false)
+    stub('down')
+    const { host, close } = await open()
+    expect(host.querySelector('#v84r-letter')?.textContent).toContain('讀取失敗')
+    await close()
+  }, 30_000)
+
+  it('retry asks the server again with retry=1', async () => {
+    vi.stubEnv('DEV', false)
+    const calls = stub({ ...base, status: 'failed', counts: { source_imported: 1 } })
+    const { host, close } = await open()
+    await act(async () => { host.querySelector<HTMLElement>('[data-letter-retry]')!.click() })
+    await act(async () => { await new Promise((r) => setTimeout(r, 30)) })
+    expect(calls.filter((u) => u.includes('/v1/letter/today'))).toHaveLength(2)
+    expect(calls.some((u) => u.includes('retry=1'))).toBe(true)
+    await close()
+  }, 30_000)
+})

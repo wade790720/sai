@@ -1853,6 +1853,19 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
                 self._json(200, {"ok": True, "outcome": outcome})
             return
 
+        if path == "/v1/letter/today":
+            offset = self._bounded_int(qs, "tz_offset_minutes", 0, -840, 840)
+            if offset is None:
+                self._json(400, {"ok": False, "error": "invalid_tz_offset"})
+                return
+            from sai.runtime import letter
+
+            self._json(200, {"ok": True, "letter": letter.today_letter(
+                tenant_id=core.workspace_id, offset_minutes=offset, writer=letter.router_writer(core.router),
+                context=letter.confirmed_context(core.personal_context, core.workspace_id),
+                retry=(qs.get("retry") or [""])[0] == "1")})
+            return
+
         if path == "/v1/changes":
             from sai.changes import ChangeLogStore
 

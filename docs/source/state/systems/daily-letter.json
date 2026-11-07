@@ -1,0 +1,5 @@
+{
+  "status": "partial",
+  "maturity": "PARTIAL",
+  "note": "SAI-305: today's letter. GET /v1/letter/today?tz_offset_minutes=&retry=1 (sai/runtime/letter.py). Counts come from the change log since the last written letter and never from a model. With no change there is no model call and nothing is stored. Otherwise one router call per local day over the changes and the confirmed Personal Context; a sentence is kept only when it cites an id the call was given, and a letter with no such sentence is stored as failed. Stored in data/letter/letters.jsonl (version 1, tenant_id, date, since, through, counts, paragraphs, insight, questions, evidence), last row per tenant and date wins; a failed call is stored so a reload does not pay again, and retry=1 is the only way to call again. The mock provider is never taken for a letter. UI: ui/src/features/v84/letter.ts draws chips, sentences that open their basis on click, at most three questions, an empty state and 信還沒寫好. Not done: a real Qwen letter run, the 矛盾 and 背景工作 counts (no source), an answer to a question becoming a Personal Context candidate."
+}
