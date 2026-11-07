@@ -452,7 +452,7 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
         # X-Sai-Filename: the upload's display name (RUNTIME-CHAT-003A). Being
         # a non-safelisted header, it also forces a CORS preflight.
         self.send_header("Access-Control-Allow-Headers",
-                         "Content-Type, X-Sai-Filename, X-Sai-Capture-Token, X-Sai-Collection, X-Sai-Path")
+                         "Content-Type, X-Sai-Filename, X-Sai-Capture-Token, X-Sai-Collection, X-Sai-Path, X-Sai-Source")
 
     def _capture_cors_ok(self, origin: str, capture_ok: bool) -> bool:
         """A preflight has no token: it may pass for the paired origin (or, for
@@ -942,7 +942,8 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
             declared = http_input.declared_length(self.headers)
             if declared is None or self.headers.get("Transfer-Encoding"):
                 stream(lambda _chunk: None)  # raises the precise 411/400, reads nothing
-            result = core.collections.add_file(self.headers.get("X-Sai-Collection", ""), core.workspace_id, rel, stream)
+            result = core.collections.add_file(self.headers.get("X-Sai-Collection", ""), core.workspace_id, rel, stream,
+                                              source=self.headers.get("X-Sai-Source", ""))
         except http_input.BodyError as exc:
             if exc.code == "body_too_large":
                 self._json(413, {"ok": False, "error": "file_too_large", "message": "the file is too large"})

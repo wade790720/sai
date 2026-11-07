@@ -161,6 +161,7 @@ nodes:
     status: shipped
     tickets:
       - LIVING-002B
+      - SAI-313
     decisions:
       - ADR-072
     state_key:
@@ -172,7 +173,7 @@ nodes:
       - gdrive_connector
     serves:
       - feed
-    why: Notion、YouTube、Drive 是你知識真正住的地方；連接器把它們變成有出處的來源。
+    why: Notion、YouTube、Drive 是你知識真正住的地方；連接器把它們變成有出處的來源。Instagram 官方匯出檔也走同一條路：先進暫存，再由你分流。
     horizon: v1
   - id: capture
     title: 擷取與瀏覽器擴充

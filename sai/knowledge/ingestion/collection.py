@@ -39,6 +39,7 @@ from typing import Any, Callable, Optional
 from urllib.parse import unquote, urlsplit
 
 from sai.attachments.store import AttachmentStore
+from sai.knowledge.ingestion import instagram
 from sai.knowledge.ingestion.models import IngestionRequest, IngestionRun, IngestionRunStatus, IngestionSourceType
 from sai.knowledge.ingestion.pipeline import IngestionError, default_staging_root, run_ingestion
 from sai.knowledge.independence import is_folder_key
@@ -286,9 +287,14 @@ class CollectionService:
     # -- upload -----------------------------------------------------------------
 
     def add_file(self, collection_id: str, workspace_id: str, raw_path: str,
-                 stream: Callable[[Callable[[bytes], None]], int]) -> dict[str, Any]:
-        """One uploaded file. A zip is expanded into the collection here."""
+                 stream: Callable[[Callable[[bytes], None]], int], *, source: str = "") -> dict[str, Any]:
+        """One uploaded file. A zip is expanded into the collection here; with
+        source="instagram" it is an Instagram export and its posts become documents."""
         path = clean_path(raw_path)
+        if source == "instagram":
+            return self._add_instagram(collection_id, workspace_id, path, stream)
+        if source:
+            raise CollectionError(400, "source_unsupported", "this import source is not supported")
         with self._lock:
             state = self._load(collection_id, workspace_id)
             if state["status"] != OPEN:
@@ -307,6 +313,30 @@ class CollectionService:
             self._record(collection_id, workspace_id, entries)
             return {"path": path, "archive": True, "files": len(entries)}
         return self._record(collection_id, workspace_id, {path: {"sha": sha, "size": size}})[path] | {"path": path}
+
+    def _add_instagram(self, collection_id: str, workspace_id: str, path: str,
+                       stream: Callable[[Callable[[bytes], None]], int]) -> dict[str, Any]:
+        if _ext(path) != ZIP_EXT:
+            raise CollectionError(400, "archive_invalid", "an Instagram export is a .zip file")
+        with self._lock:
+            state = self._load(collection_id, workspace_id)
+            if state["status"] != OPEN:
+                raise CollectionError(409, "collection_closed", "this collection already has its inventory")
+        sha, _size = self._store(stream, ZIP_BYTES)
+        try:
+            posts = instagram.parse_export(self.blobs.blob_path(sha))
+        except instagram.InstagramImportError as exc:
+            raise CollectionError(exc.status, exc.code, exc.message) from None
+        entries: dict[str, dict[str, Any]] = {}
+        for name, data in instagram.to_documents(posts).items():
+            def feed(sink: Callable[[bytes], None], data: bytes = data) -> int:
+                sink(data)
+                return len(data)
+
+            doc_sha, size = self._store(feed, FILE_BYTES)
+            entries[f"instagram/{name}"] = {"sha": doc_sha, "size": size}
+        self._record(collection_id, workspace_id, entries)
+        return {"path": path, "archive": True, "files": len(entries), "posts": len(posts)}
 
     def _record(self, collection_id: str, workspace_id: str, entries: dict[str, dict[str, Any]]) -> dict[str, Any]:
         with self._lock:
