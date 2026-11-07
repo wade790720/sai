@@ -128,3 +128,86 @@ def test_a_heavy_week_counts_every_change_but_sends_only_the_newest_evidence(api
     view = _get(base)
     assert view["numbers"]["changes"] == 60
     assert len(view["evidence"]) == 40 and view["evidence"][-1]["at"].endswith("10:59:00+00:00")
+
+
+def test_personal_context_titles_never_reach_the_model_or_the_response(api):
+    core, base = api
+    _change(core, "2026-11-03T10:00:00+00:00", summary="Deleted HEALTH: 我的祕密病名", kind="personal_context_changed")
+    _change(core, "2026-11-04T10:00:00+00:00", summary="Added GOAL: 未確認的推論", kind="personal_context_changed")
+    prompts = []
+    core.router.generate_request = lambda request, **_kw: (prompts.append(request.prompt), ModelResponse(
+        text="這週改過個人脈絡。[E1]", provider="fake", model="m1", status="ok"))[1]
+    status, body = _call("POST", f"{base}/v1/reviews/weekly", {"week": "2026-11-04"})
+    assert status == 200 and body["numbers"]["changes"] == 2
+    assert "祕密" not in prompts[0] and "未確認" not in prompts[0] and "改過個人脈絡" in prompts[0]
+    assert "祕密" not in json.dumps(body, ensure_ascii=False) and "未確認" not in json.dumps(body, ensure_ascii=False)
+
+
+def test_a_sentence_with_a_count_the_evidence_lacks_is_dropped(api):
+    core, base = api
+    _change(core, "2026-11-03T10:00:00+00:00", summary="Imported: 睡眠筆記")
+    core.router.text = "這週匯入了 7 份筆記。[E1]這週共有 1 項變動。[E1]"
+    body = _call("POST", f"{base}/v1/reviews/weekly", {"week": "2026-11-04"})[1]
+    assert [s["text"] for s in body["summary"]["sentences"]] == ["這週共有 1 項變動。"]
+
+
+def test_an_edited_day_review_marks_the_summary_stale(api):
+    core, base = api
+    ws = core.workspace_id
+    save = lambda learned, rev: core.daily.save_review(ws, "2026-11-03", {"done": ["a"], "deferred": [], "blocked": "", "learned": learned,
+                                                                         "energy": 3}, expected_revision=rev, record_learned=lambda *_: "out_1")
+    save("first", None)
+    core.router.text = "這週寫了每日回顧。[E1]"
+    assert _call("POST", f"{base}/v1/reviews/weekly", {"week": "2026-11-04"})[1]["summary"]["stale"] is False
+    rev = core.daily.list_reviews(ws)[0]
+    save("second", getattr(rev, "revision", None))
+    assert _get(base)["summary"]["stale"] is True
+
+
+def test_observations_count_only_this_weeks_reviews(api):
+    core, base = api
+    ws = core.workspace_id
+    for d in ("2026-10-26", "2026-10-27", "2026-10-28", "2026-10-29", "2026-11-03"):
+        core.daily.save_review(ws, d, {"done": ["a"], "deferred": [], "blocked": "", "learned": "", "energy": 3},
+                               expected_revision=None, record_learned=lambda *_: "out_1")
+    view = _get(base)
+    assert view["numbers"]["reviews"] == 1 and view["numbers"]["observations"] == 0
+
+
+def test_a_week_at_the_edge_of_the_calendar_is_a_400_not_a_500(api):
+    _, base = api
+    seen: dict[int, int] = {}
+    for week in ("9999-12-30", "0001-01-01"):
+        for offset in (-840, 840):
+            got = _call("GET", f"{base}/v1/reviews/weekly?week={week}&tz_offset_minutes={offset}")[0]
+            assert got in (200, 400), (week, offset, got)  # was a 500 (OverflowError) at the edges
+            seen[got] = seen.get(got, 0) + 1
+    assert seen.get(400)
+
+
+def test_two_concurrent_posts_pay_once(api):
+    import threading
+    import time
+    core, base = api
+    _change(core, "2026-11-03T10:00:00+00:00")
+    slow = core.router.generate_request
+
+    def delayed(request, **kw):
+        time.sleep(0.3)
+        return slow(request, **kw)
+    core.router.generate_request = delayed
+    core.router.text = "這週共有 1 項變動。[E1]"
+    out = []
+    threads = [threading.Thread(target=lambda: out.append(_call("POST", f"{base}/v1/reviews/weekly", {"week": "2026-11-04"})[0])) for _ in range(2)]
+    [t.start() for t in threads]
+    [t.join() for t in threads]
+    assert out == [200, 200] and core.router.calls == 1
+
+
+def test_a_foreign_origin_is_refused_on_both_routes(api):
+    core, base = api
+    _change(core, "2026-11-03T10:00:00+00:00")
+    assert _call("GET", f"{base}/v1/reviews/weekly", origin="https://evil.example") == (403, {"ok": False, "error": "forbidden_origin"})
+    assert _call("POST", f"{base}/v1/reviews/weekly", {"week": "2026-11-04"}, origin="https://evil.example")[0] == 403
+    assert core.router.calls == 0
+    assert _get(base)["numbers"]["changes"] == 1  # the UI origin still works

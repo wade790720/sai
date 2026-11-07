@@ -16,12 +16,13 @@ import hashlib
 import json
 import logging
 import re
+import threading
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any, Optional
 from uuid import uuid4
 
-from sai.changes import ChangeLogStore
+from sai.changes import PERSONAL_CONTEXT_CHANGED, ChangeLogStore
 from sai.jsonl_store import append_jsonl_line, read_jsonl_safe
 from sai.models.call_log import call_scope
 from sai.models.secrets import scrub_secrets
@@ -37,11 +38,13 @@ SCHEMA_VERSION = 1
 MAX_EVIDENCE = 40
 MAX_SUMMARY_CHARS = 600
 _CITE = re.compile(r"\[(E\d+)\]")
+_LOCK = threading.Lock()  # one summary write at a time: two POSTs must not both pay
+_DIGITS = re.compile(r"\d+")
 _RECALL_WORDS = {"USED": "用上了", "NOT_USED": "沒用上", "NOT_NEEDED": "不需要"}
 
 SYSTEM = (
     "You write a short weekly review for one person, in Traditional Chinese (Taiwan), plain and short. "
-    "Use only the numbered evidence. Write 2 to 5 sentences. End every sentence with its evidence ids "
+    "Use only the numbered evidence. Write counts as digits, never as Chinese numerals. Write 2 to 5 sentences. End every sentence with its evidence ids "
     "in square brackets, like [E1][E4]. Never state a fact that is not in the evidence. No advice, no praise."
 )
 
@@ -52,7 +55,12 @@ def monday_of(week: Optional[str], offset_minutes: int) -> date:
         day = daily_mod.parse_date(week)
     else:
         day = (datetime.now(timezone.utc) + timedelta(minutes=offset_minutes)).date()
-    return day - timedelta(days=day.weekday())
+    monday = day - timedelta(days=day.weekday())
+    try:
+        monday + timedelta(days=6)
+    except OverflowError:
+        raise DailyError("invalid_date") from None
+    return monday
 
 
 class WeeklyStore:
@@ -80,18 +88,22 @@ def _evidence(core: Any, monday: date, offset_minutes: int) -> tuple[dict[str, A
     sunday = monday + timedelta(days=6)
     first, last = monday.isoformat(), sunday.isoformat()
     ws = core.workspace_id
-    log = ChangeLogStore().query(since=first, until=last, tenant_id=ws, offset_minutes=offset_minutes)
+    try:
+        log = ChangeLogStore().query(since=first, until=last, tenant_id=ws, offset_minutes=offset_minutes)
+    except (ValueError, OverflowError):
+        raise DailyError("invalid_date") from None
     in_week = lambda d: first <= str(d) <= last  # noqa: E731 — local dates compare as ISO text
     reviews = [r for r in core.daily.list_reviews(ws) if in_week(r.date)]
     plans = {p.date: p for p in core.daily.list_plans(ws)}
     confirmed = [plans[d] for d in sorted(plans) if in_week(d) and plans[d].status == "CONFIRMED"]
     recalls = [r for r in core.daily.list_recalls(ws) if in_week(r.get("date"))]
-    ids = {r.id for r in reviews}
-    observed = [o for o in daily_mod.observations(core.daily.list_reviews(ws), plans) if ids & set(o["sources"])]
+    observed = daily_mod.observations(reviews, {d: p for d, p in plans.items() if in_week(d)})
 
     evidence: list[dict[str, str]] = []
     for row in log["changes"]:
-        evidence.append({"id": str(row.get("id")), "kind": "change", "at": str(row["at"]), "text": str(row.get("summary") or row["kind"])})
+        # A personal-context summary carries a title the person may have deleted or never confirmed.
+        text = "改過個人脈絡" if row["kind"] == PERSONAL_CONTEXT_CHANGED else str(row.get("summary") or row["kind"])
+        evidence.append({"id": str(row.get("id")), "kind": "change", "at": str(row["at"]), "text": text})
     for r in sorted(reviews, key=lambda r: r.date):
         said = "；".join(x for x in (r.learned and f"學到：{r.learned}", r.blocked and f"卡住：{r.blocked}") if x)
         evidence.append({"id": f"review:{r.date}", "kind": "review", "at": r.date,
@@ -115,7 +127,7 @@ def _evidence(core: Any, monday: date, offset_minutes: int) -> tuple[dict[str, A
 
 
 def _digest(evidence: list[dict[str, str]]) -> str:
-    return hashlib.sha1("\n".join(e["id"] for e in evidence).encode()).hexdigest()[:16]
+    return hashlib.sha1("\n".join(f"{e['id']}\t{e['text']}" for e in evidence).encode()).hexdigest()[:16]
 
 
 def weekly_view(core: Any, week: Optional[str], offset_minutes: int = 0, *, store: Optional[WeeklyStore] = None) -> dict[str, Any]:
@@ -136,15 +148,27 @@ def weekly_view(core: Any, week: Optional[str], offset_minutes: int = 0, *, stor
             "evidence": [e for e in evidence if e["id"] in shown or e["kind"] == "observation"]}
 
 
+def _flat(value: Any):
+    if isinstance(value, dict):
+        for v in value.values():
+            yield from _flat(v)
+    elif isinstance(value, int) and not isinstance(value, bool):
+        yield value
+
+
 def _prompt(keyed: list[tuple[str, dict[str, str]]]) -> str:
     return "Evidence of the week:\n" + "\n".join(f"[{k}] {e['text']}" for k, e in keyed)
 
 
 def write_summary(core: Any, week: Optional[str], offset_minutes: int = 0, *, store: Optional[WeeklyStore] = None) -> dict[str, Any]:
     """Run only when the person asks. One model call per set of evidence: the same set returns the stored summary."""
+    with _LOCK:
+        return _write_summary(core, week, offset_minutes, store or WeeklyStore())
+
+
+def _write_summary(core: Any, week: Optional[str], offset_minutes: int, store: WeeklyStore) -> dict[str, Any]:
     from sai.models.schema import Capability, ModelRequest
 
-    store = store or WeeklyStore()
     monday = monday_of(week, offset_minutes)
     numbers, evidence = _evidence(core, monday, offset_minutes)
     if numbers["empty"] or not evidence:
@@ -169,12 +193,15 @@ def write_summary(core: Any, week: Optional[str], offset_minutes: int = 0, *, st
     if resp.mock:  # the mock echoes its prompt, so its sentences would pass the cite check
         raise DailyError("no_model_available", 503)
     by_key = {k: e["id"] for k, e in keyed}
+    texts = {e["id"]: e["text"] for _, e in keyed}
+    known = {str(v) for v in _flat(numbers)}
     sentences: list[dict[str, Any]] = []
     used = dropped = 0
     for raw in split_sentences(resp.text or ""):
         cites = list(dict.fromkeys(by_key[k] for k in _CITE.findall(raw) if k in by_key))
         text = _CITE.sub("", raw).strip()
-        if not cites or not text or used + len(text) > MAX_SUMMARY_CHARS:
+        shown = known.union(*(_DIGITS.findall(texts[c]) for c in cites))
+        if not cites or not text or used + len(text) > MAX_SUMMARY_CHARS or not set(_DIGITS.findall(text)) <= shown:
             dropped += 1
             continue
         used += len(text)

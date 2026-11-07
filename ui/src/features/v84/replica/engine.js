@@ -245,8 +245,8 @@ function wkWrite(){const week=WK.data.week.start;WK.writing=true;WK.msg='';rende
  return ADAPT.weekly.write(week).then(d=>{if(WK.data.week.start===week)WK.data=d}).catch(e=>{WK.msg=/no_model_available/.test(String(e&&e.message))?'現在沒有可用的模型，這一週先只列數字。':'這次沒有寫成，這一週先只列數字。請稍後再試。'})
   .then(()=>{WK.writing=false;if(!__dead&&DOC==='review'&&LV==='doc')renderDoc()})}
 function wkHTML(){const d=WK.data;
- if(!d)return `<div class="dateline">週回顧</div><h1 class="greet">這一週</h1><p class="empty">${WK.state==='failed'?'讀不到這一週。請確認 Sai 已啟動，再重新打開這一頁。':'正在讀這一週…'}</p>`;
- const n=d.numbers,w=d.week,ev=Object.fromEntries(d.evidence.map(e=>[e.id,e]));
+ if(!d||(WK.week&&d.week.start!==WK.week))return `<div class="dateline">週回顧</div><h1 class="greet">這一週</h1><p class="empty">${WK.state==='failed'?'讀不到這一週。請確認 Sai 已啟動，再重新打開這一頁。':'正在讀這一週…'}</p>`;
+ const n=d.numbers,w=d.week;
  const nav=`<div class="rvbar"><button class="opt" data-wk="-1">← 上一週</button><button class="opt" data-wk="1"${w.start===WK.cur?' disabled':''}>下一週 →</button></div>`;
  const head=`<div class="dateline">週回顧 · ${wkDay(w.start)}–${wkDay(w.end)}</div><h1 class="greet">這一週</h1>${nav}`;
  if(n.empty)return head+`<p class="empty">這一週沒有紀錄。</p><p class="empty"><a class="lnk" data-go="doc:lib">到圖書館匯入一份來源 →</a></p>`;

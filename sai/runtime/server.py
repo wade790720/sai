@@ -1937,6 +1937,9 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
         if path == "/v1/reviews/weekly":
             from sai.runtime import weekly
 
+            if not self._ui_request_allowed():
+                self._json(403, {"ok": False, "error": "forbidden_origin"})
+                return
             offset = self._bounded_int(qs, "tz_offset_minutes", 0, -840, 840)
             if offset is None:
                 self._json(400, {"ok": False, "error": "invalid_tz_offset"})
@@ -3096,6 +3099,9 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
         if path == "/v1/reviews/weekly":
             from sai.runtime import weekly
 
+            if not self._ui_request_allowed():
+                self._json(403, {"ok": False, "error": "forbidden_origin"})
+                return
             self._daily(200, lambda: weekly.write_summary(
                 core, data.get("week") or None, core._tz_offset(data.get("tz_offset_minutes"))))
             return
