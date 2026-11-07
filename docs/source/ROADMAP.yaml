@@ -1062,7 +1062,7 @@ nodes:
       - trust
       - remember
     why: 本人陳述的推論、經驗裡的模式、領域候選，今天是三套欄位。它們都是「候選 → 確認 → 更正」的假說，應該只學一次。
-    problem: 定一份契約（claim、scope、support、counter、version、lifecycle）與一個審查畫面；Self、PATTERN、PROCEDURE、Domain 各自儲存。支持與反例只是計數，不是信心。v2 的審查畫面是主題頁，也顯示跨文件找出的矛盾與相反證據（LIB-IDEAL-006）。
+    problem: 定一份契約（claim、scope、support、counter、version、lifecycle）與一個審查畫面；Self、PATTERN、PROCEDURE、Domain 各自儲存。支持與反例只是計數，不是信心。版本已有（主題摘要每版、星圖每日快照，SAI-303）。v2 的審查畫面是主題頁，也顯示跨文件找出的矛盾與相反證據（LIB-IDEAL-006）。
   - id: task-continuity
     title: 任務連續性
     layer: self

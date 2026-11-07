@@ -1,0 +1,142 @@
+"""Append-only history: topic-summary versions and daily world-graph snapshots.
+
+Two JSONL files next to the library. Rows are never rewritten. Both carry a
+`tenant_id` and a format `version` so they map onto Postgres tables later.
+A snapshot holds numbers and ids only, never text. It is not a world_reset
+snapshot, which is a full backup for restore.
+"""
+
+from __future__ import annotations
+
+import json
+import threading
+import uuid
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Any, Optional
+
+from sai.jsonl_store import append_jsonl_line
+
+FORMAT_VERSION = 1
+_LOCK = threading.Lock()
+
+
+def _now() -> datetime:
+    return datetime.now(timezone.utc)
+
+
+def _local_day() -> str:
+    """A snapshot belongs to the Owner's calendar day, not the UTC one."""
+    return datetime.now().astimezone().date().isoformat()
+
+
+def _dir(core: Any) -> Optional[Path]:
+    shelves = getattr(getattr(core, "library", None), "file", None)
+    return Path(shelves).parent if shelves else None
+
+
+def _rows(path: Path) -> list[dict[str, Any]]:
+    if not path.is_file():
+        return []
+    rows = []
+    for line in path.read_text(encoding="utf-8", errors="replace").splitlines():
+        try:
+            row = json.loads(line)
+        except ValueError:
+            continue
+        if isinstance(row, dict):
+            rows.append(row)
+    return rows
+
+
+def _append(path: Path, row: dict[str, Any]) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    append_jsonl_line(path, json.dumps(row, ensure_ascii=False))
+
+
+def list_versions(core: Any, subject_id: str, language: str = "") -> list[dict[str, Any]]:
+    path = _dir(core)
+    if path is None:
+        return []
+    with _LOCK:
+        rows = _rows(path / "summary_versions.jsonl")
+    tenant = core.workspace_id
+    return [r for r in rows if r.get("subject_id") == subject_id and r.get("tenant_id") == tenant
+            and (not language or r.get("language", "") == language)]
+
+
+def add_version(core: Any, subject_id: str, text: str, why: str, source_ids: list[str],
+                language: str = "") -> Optional[dict[str, Any]]:
+    """The one place a summary version is added. Returns the new row, or None
+    when the text is unchanged or the write failed (a lost version never loses the answer)."""
+    path = _dir(core)
+    if path is None or not subject_id or not text:
+        return None
+    try:
+        with _LOCK:
+            rows = [r for r in _rows(path / "summary_versions.jsonl")
+                    if r.get("subject_id") == subject_id and r.get("tenant_id") == core.workspace_id
+                    and r.get("language", "") == language]
+            if rows and rows[-1].get("text") == text:
+                return None
+            row = {"id": "ver." + uuid.uuid4().hex[:12], "tenant_id": core.workspace_id, "version": FORMAT_VERSION,
+                   "subject_id": subject_id, "language": language, "n": len(rows) + 1, "text": text, "why": why,
+                   "source_ids": list(source_ids), "at": _now().isoformat(timespec="seconds")}
+            _append(path / "summary_versions.jsonl", row)
+    except OSError:
+        return None
+    return row
+
+
+def _shape(graph: dict[str, Any]) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
+    """Per domain: sources and concepts placed in it. Per domain pair: concepts placed in both."""
+    concepts: dict[str, set[str]] = {}
+    sources: dict[str, set[str]] = {}
+    by_concept: dict[str, set[str]] = {}
+    for d in graph.get("domains", []):
+        concepts[str(d["id"])] = set()
+        sources[str(d["id"])] = set()
+    for p in graph.get("placements", []):
+        dom, know = str(p["domain_ref"]), str(p["knowledge_ref"])
+        concepts.setdefault(dom, set()).add(know)
+        sources.setdefault(dom, set()).update(str(s) for s in p.get("support_refs") or [])
+        by_concept.setdefault(know, set()).add(dom)
+    pairs: dict[tuple[str, str], int] = {}
+    for doms in by_concept.values():
+        ordered = sorted(doms)
+        for i, a in enumerate(ordered):
+            for b in ordered[i + 1:]:
+                pairs[(a, b)] = pairs.get((a, b), 0) + 1
+    domains = [{"id": k, "source_count": len(sources[k]), "concept_count": len(concepts[k])} for k in sorted(concepts)]
+    links = [{"a": a, "b": b, "count": n} for (a, b), n in sorted(pairs.items())]
+    return domains, links
+
+
+def ensure_today_snapshot(core: Any) -> None:
+    """Add today's snapshot when none exists. Called on a world-graph read."""
+    path = _dir(core)
+    if path is None:
+        return
+    today = _local_day()
+    file = path / "world_snapshots.jsonl"
+    try:
+        with _LOCK:
+            if any(r.get("date") == today and r.get("tenant_id") == core.workspace_id for r in _rows(file)):
+                return
+            domains, links = _shape(core.world_graph.build())
+            _append(file, {"id": "snap." + today, "tenant_id": core.workspace_id, "version": FORMAT_VERSION,
+                           "date": today, "domains": domains, "links": links,
+                           "at": _now().isoformat(timespec="seconds")})
+    except Exception:
+        # shortcut: the lock is per process, so two runtimes on one SAI_ROOT can both
+        # add a snapshot for the same day; a unique (tenant_id, date) fixes it with Postgres.
+        return
+
+
+def history(core: Any, since: str = "") -> list[dict[str, Any]]:
+    path = _dir(core)
+    if path is None:
+        return []
+    with _LOCK:
+        rows = _rows(path / "world_snapshots.jsonl")
+    return [r for r in rows if r.get("tenant_id") == core.workspace_id and r.get("date", "") >= since]
