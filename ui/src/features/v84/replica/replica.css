@@ -725,7 +725,7 @@
 .v84r #d1{position:absolute;inset:0;z-index:8;display:none;background:var(--glow),var(--bg)}
 .v84r.day1 #d1{display:block}
 .v84r.day1 #ladder,.v84r.day1 #zoom{visibility:hidden}
-.v84r.day1 #bReview,.v84r.day1 #bSelf,.v84r.day1 #bMap,.v84r.day1 #bChats{opacity:.38;pointer-events:none}
+.v84r.day1 #bReview,.v84r.day1 #bLib,.v84r.day1 #bSelf,.v84r.day1 #bMap,.v84r.day1 #bChats{opacity:.38;pointer-events:none}
 .v84r .d1grid{position:absolute;inset:0;display:grid;grid-template-columns:minmax(0,1fr) 340px;overflow:auto;scrollbar-width:thin}
 .v84r .d1main{padding:40px 64px 220px;display:flex;justify-content:center}
 .v84r .d1art{width:100%;max-width:620px}

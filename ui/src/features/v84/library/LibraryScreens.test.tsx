@@ -1,0 +1,230 @@
+/**
+ * @vitest-environment happy-dom
+ *
+ * The v8.5 library screens on runtime data (MOCK runtime: fetch is stubbed, no model is called).
+ * What is sent to a model goes through a consent the Owner ticks; nothing here sends without it.
+ */
+import { act } from 'react'
+import { createRoot, type Root } from 'react-dom/client'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import '../../../i18n'
+import type { EssenceResult } from '../../../lib/runtimeApi'
+import type { LibraryProposal, LibrarySource, LibraryTree } from '../../sai-home/knowledge/library/model'
+import { LibraryHost, type LibraryContext } from './LibraryScreens'
+import type { LibraryRoute } from './model'
+import type { LibraryStore } from './useLibraryData'
+
+;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
+
+type Call = { method: string; url: string; body: Record<string, unknown> | null }
+const json = (body: unknown, status = 200) => ({ ok: status < 400, status, json: async () => body })
+
+const tree: LibraryTree = { domains: [{ domain: '系統', code: 10, count: 2, topics: [{ topic: '邊界', count: 2, code: 11 }] }] }
+const sources: LibrarySource[] = [
+  { id: 'a', title: 'SPEC.yaml', code: '11.01', source_kind: 'FILE', imported_at: '2026-11-05T00:00:00Z', active: true, citation_count: 12, domain: '系統', topic: '邊界' },
+  { id: 'source.ingest.run1', title: '新筆記.md', code: '11.02', source_kind: 'FILE', imported_at: '2026-11-06T00:00:00Z', active: false, citation_count: 0, domain: '系統', topic: '邊界' },
+]
+const saved: EssenceResult = {
+  ok: true, summary: 'Kernel 是契約。', at: '2026-11-05T00:00:00Z', stances: [], dropped: 0, used: ['a'],
+  logic: [{ text: '有引文的一句。', source_ids: ['a'] }, { text: '推論的一句。', source_ids: ['a'] }, { text: '證據不足的一句。', source_ids: ['a'] }],
+  evidence: [
+    { label: 'SUPPORTED', kind: 'stated', basis: 'quote_in_shown_passage', checks: [{ source_id: 'a', quote: 'decided by the server', ok: true, reason: null, segment_id: 'segment.4' }] },
+    { label: 'INFERRED', kind: 'inferred', basis: 'quote_in_shown_passage', checks: [] },
+    { label: 'INSUFFICIENT', kind: 'stated', basis: 'quote_in_shown_passage', checks: [{ source_id: 'a', quote: null, ok: false, reason: 'no supporting quote given' }] },
+  ],
+  conflicts: [{ about: '能不能用真實資料？', status: 'CONFLICTED', basis: 'quote_in_shown_passage', sides: [
+    { source_id: 'a', quote: 'scratch directory', ok: true, reason: null, position: '不行' },
+    { source_id: 'source.ingest.run1', quote: '可以直接用', ok: true, reason: null, position: '可以' },
+  ] }],
+}
+
+function stub(calls: Call[], opts: { essence?: EssenceResult | null; proposals?: LibraryProposal[] } = {}) {
+  vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+    const url = String(input)
+    const method = (init?.method ?? 'GET').toUpperCase()
+    calls.push({ method, url, body: init?.body ? JSON.parse(String(init.body)) : null })
+    if (url.includes('/v1/essence') && method === 'GET') return json({ essence: opts.essence ?? null })
+    if (url.includes('/v1/essence') && method === 'POST') return json({ ...saved, at: '2026-11-07T00:00:00Z' })
+    if (url.includes('/v1/library/reorganize/preview')) return json({ ok: true, purpose: 'library_reorganize', provider: 'qwen', model: 'qwen-a', chain: ['qwen-a'], source_ids: ['a'], count: 1, head_chars: 300, scope: 's' })
+    if (url.endsWith('/v1/library/jobs') && method === 'GET') return json({ jobs: [] })
+    if (url.endsWith('/v1/library/grants')) return json({ grant: { id: 'grant_1' } }, 201)
+    if (url.endsWith('/v1/library/jobs') && method === 'POST') return json({ job: { id: 'job_1', state: 'RUNNING', reason: null, grant_id: 'grant_1', phases: {}, provider_call: { status: 'pending', provider: 'qwen', model: '' }, result: null } })
+    if (url.includes('/v1/library/proposals/') && url.endsWith('/accept')) return json({ ok: true })
+    if (url.includes('/v1/library/proposals')) return json({ proposals: opts.proposals ?? [] })
+    if (url.includes('/v1/library/sources?')) return json({ sources: [sources[0]], search: { q: 'Workspace', terms: ['Workspace', '工作區'], fallback: 'query_rewrite', rewritten: true } })
+    if (url.includes('/v1/library/sources/')) return json({ source: {
+      id: 'a', title: 'SPEC.yaml', code: '11.01', source_kind: 'FILE', summary: '開頭', original: { uri: null, location: 'LOCAL_FILE', file: true, inline: true },
+      concepts: [{ id: 'c1', title: '系統邊界', kind: 'concept', status: 'CONFIRMED' }], candidates: [], citation_count: 12, figures: [],
+      domain: '系統', topic: '邊界', by: 'sai', active: true, imported_at: '2026-11-05T00:00:00Z', aliases: ['規格書'],
+      revisions: [{ id: 'a0', revision: 1, content_hash: 'h0', imported_at: '2026-10-01T00:00:00Z', current: false }, { id: 'a', revision: 2, content_hash: 'h1', imported_at: '2026-11-05T00:00:00Z', current: true }],
+    } })
+    return json({ ok: true })
+  }))
+}
+
+function store(over: Partial<LibraryStore> = {}): LibraryStore {
+  return {
+    tree, sources, proposals: [], essences: new Map(), failed: false,
+    refresh: vi.fn(), setProposals: vi.fn(), setEssence: vi.fn(), notePage: vi.fn(),
+    source: (id) => { const s = sources.find((x) => x.id === id); return s && { title: s.title, domain: s.domain, topic: s.topic } },
+    ...over,
+  }
+}
+
+let root: Root | null = null
+let host: HTMLElement | null = null
+afterEach(() => {
+  act(() => root?.unmount())
+  host?.remove()
+  root = null
+  vi.unstubAllGlobals()
+})
+
+async function draw(route: Partial<LibraryRoute>, lib: LibraryStore, onAsk = vi.fn()) {
+  const ctx: LibraryContext = { lib, atlas: new Set(['系統']), onAsk }
+  host = document.createElement('div')
+  document.body.appendChild(host)
+  const shell = document.createElement('div')
+  document.body.appendChild(shell)
+  root = createRoot(shell)
+  await act(async () => { root?.render(<LibraryHost host={host!} route={{ view: 'lib', shelf: null, source: null, domain: null, ...route }} ctx={ctx} onDrawn={() => undefined} />) })
+  await act(async () => { await new Promise((r) => setTimeout(r, 0)) })
+  return host
+}
+
+const click = async (el: Element | null | undefined) => {
+  expect(el).toBeTruthy()
+  await act(async () => { (el as HTMLElement).click(); await new Promise((r) => setTimeout(r, 0)) })
+}
+const byText = (el: HTMLElement, sel: string, text: string) => [...el.querySelectorAll(sel)].find((x) => x.textContent?.includes(text))
+
+describe('library home', () => {
+  it('shows totals, shelves in code order with spines, what needs the Owner, and links that the engine routes', async () => {
+    const el = await draw({}, store({ proposals: [{ id: 'p1' } as LibraryProposal], essences: new Map([['邊界', { ...saved, stale: true }]]) }))
+    expect(el.querySelector('[data-testid="v85-lib-stats"]')?.textContent).toBe('2 份來源1 個領域1 個主題12 次被回答引用')
+    const shelf = el.querySelector('[data-testid="v85-lib-shelf"]')
+    expect(shelf?.getAttribute('data-go')).toBe('shelf:11')
+    expect(shelf?.querySelectorAll('.spines i')).toHaveLength(2)
+    expect(shelf?.querySelectorAll('.spines i.stg')).toHaveLength(1)
+    expect(shelf?.querySelector('.etag')?.textContent).toBe('精華過時')
+    expect([...el.querySelectorAll('[data-testid="v85-lib-need"] .pin')].map((p) => p.textContent)).toEqual([
+      '1 份新來源，等你決定要不要長出知識', 'Sai 有 1 筆整理提議，什麼都還沒動', '「邊界」的精華裡有 1 個矛盾', '「邊界」的精華過時了',
+    ])
+    expect(el.querySelector('[data-testid="v85-lib-need"] .pin')?.getAttribute('data-go')).toBe('doc:intake')
+    expect(el.querySelector('.ldh .lnk')?.getAttribute('data-go')).toBe('atlas:%E7%B3%BB%E7%B5%B1')
+    expect(el.querySelector('[data-testid="v85-source-row"]')?.getAttribute('data-go')).toBe('src:source.ingest.run1')
+  })
+
+  it('searches titles and full text and says when synonyms widened it', async () => {
+    const calls: Call[] = []
+    stub(calls)
+    const el = await draw({}, store())
+    const input = el.querySelector<HTMLInputElement>('#libq')!
+    await act(async () => {
+      const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set
+      set?.call(input, 'Workspace')
+      input.dispatchEvent(new Event('input', { bubbles: true }))
+    })
+    await act(async () => { await new Promise((r) => setTimeout(r, 260)) })
+    expect(calls.some((c) => c.url.includes('/v1/library/sources?q=Workspace'))).toBe(true)
+    expect(el.querySelector('[data-testid="v85-lib-search-meta"]')?.textContent).toBe('找到 1 份 · 已用同義詞擴展搜尋：Workspace → 工作區')
+  })
+})
+
+describe('shelf essence', () => {
+  it('labels each sentence with its evidence and shows conflicts with both sides', async () => {
+    stub([], { essence: saved })
+    const el = await draw({ view: 'shelf', shelf: '11' }, store())
+    const labels = [...el.querySelectorAll('[data-testid="v85-essence-sentence"] .lev')].map((x) => x.textContent)
+    expect(labels).toEqual(['有引文', '推論', '證據不足'])
+    expect(el.querySelector('[data-testid="v85-essence-sentence"] blockquote')?.textContent).toContain('SPEC.yaml · 第 4 段「decided by the server」')
+    expect(el.querySelectorAll('[data-testid="v85-essence-sentence"]')[2].textContent).toContain('沒有提供引文')
+    const conflict = el.querySelector('[data-testid="v85-essence-conflict"]')
+    expect(conflict?.textContent).toContain('來源之間的矛盾：能不能用真實資料？')
+    expect(conflict?.textContent).toContain('新筆記.md · 可以')
+    await click(el.querySelector('[data-testid="v85-essence-sentence"]'))
+    expect(el.querySelector('[data-testid="v85-essence-sentence"]')?.classList.contains('open')).toBe(true)
+  })
+
+  it('sends nothing to a model until the Owner ticks the consent', async () => {
+    const calls: Call[] = []
+    stub(calls, { essence: null })
+    const lib = store()
+    const el = await draw({ view: 'shelf', shelf: '11' }, lib)
+    await click(el.querySelector('[data-testid="v85-essence-ask"]'))
+    await click(el.querySelector('[data-testid="v85-essence-go"]'))
+    expect(calls.filter((c) => c.method === 'POST')).toEqual([])
+    expect(el.textContent).toContain('要先勾選同意，我才會送出。')
+    await click(el.querySelector('[data-testid="v85-essence-agree"]'))
+    await click(el.querySelector('[data-testid="v85-essence-go"]'))
+    const posts = calls.filter((c) => c.method === 'POST')
+    expect(posts).toHaveLength(1)
+    expect(posts[0].url).toContain('/v1/essence')
+    expect(posts[0].body).toMatchObject({ topic: '邊界' })
+    expect(lib.setEssence).toHaveBeenCalled()
+    expect(el.querySelectorAll('[data-testid="v85-essence-sentence"]')).toHaveLength(3)
+  })
+})
+
+describe('source page', () => {
+  it('shows versions newest first, aliases, grown concepts, and hands the source to the conversation', async () => {
+    stub([])
+    const onAsk = vi.fn()
+    const el = await draw({ view: 'src', source: 'a' }, store(), onAsk)
+    expect(el.querySelector('.over')?.textContent).toBe('圖書館 · 11 邊界 · 11.01')
+    expect(el.querySelector('.meta')?.textContent).toContain('第 2 版 · 被引用 12 次 · 已啟用')
+    expect([...el.querySelectorAll('.lrev li')].map((li) => li.textContent)).toEqual(['第 2 版11/5 · 目前', '第 1 版10/1'])
+    expect(el.querySelector('.lrev a')?.getAttribute('data-go')).toBe('src:a0')
+    expect(byText(el, '.lc', '規格書')).toBeTruthy()
+    expect(byText(el, '.lc.ok', '系統邊界')).toBeTruthy()
+    await click(el.querySelector('[data-testid="v85-ask"]'))
+    expect(onAsk).toHaveBeenCalledWith({ id: 'a', title: 'SPEC.yaml', summary: '開頭' })
+  })
+
+  it('adds an alias through the runtime', async () => {
+    const calls: Call[] = []
+    stub(calls)
+    const el = await draw({ view: 'src', source: 'a' }, store())
+    await click(el.querySelector('[data-testid="v85-alias-add"]'))
+    const input = el.querySelector<HTMLInputElement>('[data-testid="v85-alias-input"]')!
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set?.call(input, 'Spec')
+      input.dispatchEvent(new Event('input', { bubbles: true }))
+    })
+    await act(async () => { input.form?.requestSubmit(); await new Promise((r) => setTimeout(r, 0)) })
+    expect(calls.find((c) => c.url.endsWith('/v1/library/sources/a/aliases'))?.body).toEqual({ alias: 'Spec' })
+    expect(byText(el, '.lc', 'Spec')).toBeTruthy()
+  })
+})
+
+describe('reorganize', () => {
+  it('needs the consent tick before the grant and the job, and accepts one proposal at a time', async () => {
+    const calls: Call[] = []
+    const proposal: LibraryProposal = {
+      id: 'p1', source_id: 'a', status: 'PENDING', reason: '在講 LOG 的分工。',
+      from: { domain: '系統', topic: '邊界', title: '對話 10/19' }, to: { domain: '系統', topic: '活文件', title: '對話 10/19' },
+    }
+    stub(calls)
+    const lib = store({ proposals: [proposal] })
+    const el = await draw({ view: 'reorg' }, lib)
+    expect(el.querySelector('[data-testid="v85-reorg-disclosure"]')?.getAttribute('data-provider')).toBe('qwen')
+    expect(el.querySelector<HTMLButtonElement>('[data-testid="v85-reorg-go"]')?.disabled).toBe(true)
+    expect(calls.some((c) => c.url.endsWith('/v1/library/grants'))).toBe(false)
+    const row = el.querySelector('[data-testid="v85-proposal"]')
+    expect(row?.textContent).toContain('系統 / 邊界→系統 / 活文件')
+    await click(row?.querySelector('[data-testid="v85-proposal-accept"]'))
+    expect(calls.some((c) => c.method === 'POST' && c.url.endsWith('/v1/library/proposals/p1/accept'))).toBe(true)
+    expect(lib.setProposals).toHaveBeenCalledWith([])
+  })
+})
+
+describe('intake', () => {
+  it('lists the sources not yet activated and marks the shelf suggestions as MOCK', async () => {
+    stub([])
+    const el = await draw({ view: 'intake' }, store())
+    expect(el.querySelector('.greet')?.textContent).toBe('1 份新來源，等你看一眼')
+    expect(el.querySelectorAll('[data-testid="v85-source-row"]')).toHaveLength(1)
+    expect(el.querySelector('[data-testid="v85-intake-consent"] [data-testid="activate-consent"]')).toBeTruthy()
+    expect(el.querySelector('[data-testid="v85-intake-mock"]')?.getAttribute('data-mock')).toContain('runtime 還沒有')
+  })
+})

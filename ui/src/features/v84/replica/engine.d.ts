@@ -1,10 +1,35 @@
-export type ReplicaPanel = 'chat' | 'settings' | 'library' | 'knowledge'
+export type ReplicaPanel = 'chat' | 'settings' | 'knowledge'
 
 export interface ReplicaConcept {
   label: string
   description: string
   confirmed: boolean
-  sources: string[]
+  /** `go` opens that source's library page (`src:<key>`) when the source is in the library. */
+  sources: { label: string; go?: string }[]
+}
+
+export type LibraryView = 'lib' | 'shelf' | 'src' | 'intake' | 'reorg'
+
+/** Where the library is. `shelf` and `source` are URL-safe keys (see features/v84/library/model.ts). */
+export interface LibraryRoute {
+  view: LibraryView
+  shelf: string | null
+  source: string | null
+  /** A domain key to scroll to on the library home (from the star map). */
+  domain: string | null
+}
+
+/** The v8.5 library. The engine routes; React draws each screen into the element it is given. */
+export interface ReplicaLibrary {
+  mount(el: HTMLElement, route: LibraryRoute): void
+  /** Breadcrumb steps after 「圖書館」, the last one current. */
+  crumbs(route: LibraryRoute): { label: string; route: string }[]
+  /** The library domain with the same name as a star-map domain, if any. */
+  domainShelf(label: string): { key: string; count: number } | null
+  /** ⌘K rows: `go` is a route such as `src:<key>`. */
+  palette(): { go: string; label: string; meta: string }[]
+  /** Sources that are not activated yet. */
+  staged(): number
 }
 
 /** What the prototype engine reads from the runtime. Everything not listed here is the prototype's MOCK data. */
@@ -23,10 +48,13 @@ export interface ReplicaAdapter {
   openPanel(kind: Exclude<ReplicaPanel, 'chat'>): void
   onView(): void
   onTheme(theme: 'light' | 'dark'): void
+  library: ReplicaLibrary
 }
 
 export interface ReplicaHandle {
   go(route: string): Promise<void>
+  /** A library screen finished drawing: redraw the breadcrumb and the margin notes. */
+  libraryDrawn(): void
   destroy(): void
 }
 

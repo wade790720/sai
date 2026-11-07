@@ -1,0 +1,264 @@
+/**
+ * The v8.5 library in the v8.4 workspace. Pure: runtime calls stay in runtimeApi and useLibraryData.
+ *
+ * The engine routes by plain strings (`shelf:<key>`, `src:<key>`, `#/library/shelf/<key>`), split on ':'
+ * and '/'. So every id handed to it is a key made here, with neither character in it.
+ */
+import type { EssenceResult, LibrarySearchMeta } from '../../../lib/runtimeApi'
+import type { EvidenceLabel, LibraryDomain, LibrarySource, LibraryTree } from '../../sai-home/knowledge/library/model'
+
+export type LibraryView = 'lib' | 'shelf' | 'src' | 'intake' | 'reorg'
+
+export interface LibraryRoute {
+  view: LibraryView
+  shelf: string | null
+  source: string | null
+  domain: string | null
+}
+
+const STAGED_PREFIX = 'source.ingest.'
+
+function b64(text: string): string {
+  const bytes = new TextEncoder().encode(text)
+  let bin = ''
+  for (const byte of bytes) bin += String.fromCharCode(byte)
+  return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')
+}
+
+function unb64(text: string): string | null {
+  try {
+    const bin = atob(text.replace(/-/g, '+').replace(/_/g, '/'))
+    return new TextDecoder('utf-8', { fatal: true }).decode(Uint8Array.from(bin, (c) => c.charCodeAt(0)))
+  } catch {
+    return null
+  }
+}
+
+/** A coded shelf is keyed by its code (codes are never reused); one without a code by its names. */
+export function shelfKey(domain: string, topic: string, code?: number | null): string {
+  return code !== null && code !== undefined ? String(code) : `s.${b64(domain)}.${b64(topic)}`
+}
+
+export function domainKey(domain: string, code?: number | null): string {
+  return code !== null && code !== undefined ? String(code) : `d.${b64(domain)}`
+}
+
+/** Source ids are opaque; encodeURIComponent leaves no ':' or '/' in them. */
+export function sourceKey(id: string): string {
+  return encodeURIComponent(id)
+}
+
+export function sourceIdOf(key: string): string {
+  try { return decodeURIComponent(key) } catch { return key }
+}
+
+/** The staging run behind a source, for activation and growth; null for a source that has none. */
+export function stagedRunId(id: string): string | null {
+  return id.startsWith(STAGED_PREFIX) && id.length > STAGED_PREFIX.length ? id.slice(STAGED_PREFIX.length) : null
+}
+
+export interface Shelf {
+  key: string
+  domain: string
+  /** '' for sources directly under the domain. */
+  topic: string
+  code: string | null
+  count: number
+}
+
+/** The shelf a key names, in today's tree. */
+export function findShelf(tree: LibraryTree | null, key: string | null): Shelf | null {
+  if (!tree || !key) return null
+  for (const d of tree.domains) {
+    for (const t of d.topics) {
+      if (shelfKey(d.domain, t.topic, t.code) === key) return { key, domain: d.domain, topic: t.topic, code: t.code == null ? null : String(t.code), count: t.count }
+    }
+  }
+  if (key.startsWith('s.')) {
+    const [, d, t] = key.split('.')
+    const domain = unb64(d ?? '')
+    const topic = unb64(t ?? '')
+    if (domain !== null && topic !== null) return { key, domain, topic, code: null, count: 0 }
+  }
+  return null
+}
+
+export function shelfOfSource(tree: LibraryTree | null, source: { domain: string | null; topic: string | null }): Shelf | null {
+  if (!tree || !source.domain) return null
+  const d = tree.domains.find((x) => x.domain === source.domain)
+  const t = d?.topics.find((x) => x.topic === (source.topic ?? ''))
+  if (!d || !t) return null
+  return { key: shelfKey(d.domain, t.topic, t.code), domain: d.domain, topic: t.topic, code: t.code == null ? null : String(t.code), count: t.count }
+}
+
+export const codeLabel = (code: string | number | null | undefined, label: string) =>
+  code === null || code === undefined || code === '' ? label : `${code} ${label}`
+
+/** One thin line per source on a shelf row: taller = cited more often, dashed = not activated. */
+export interface Spine { h: number; active: boolean }
+
+export const MAX_SPINES = 16
+
+export function spines(sources: readonly Pick<LibrarySource, 'citation_count' | 'active'>[]): Spine[] {
+  return sources.slice(0, MAX_SPINES).map((s) => ({ h: Math.round(6 + Math.min(16, Math.max(0, s.citation_count) * 1.2)), active: s.active }))
+}
+
+export interface ShelfRow extends Shelf {
+  spines: Spine[]
+}
+
+export interface DomainRow {
+  key: string
+  domain: string
+  code: string | null
+  count: number
+  shelves: ShelfRow[]
+  direct: { id: string; title: string; code: string | null }[]
+}
+
+const byCode = (a: { code?: number | null; name: string }, b: { code?: number | null; name: string }) => {
+  if (a.code != null && b.code != null) return a.code - b.code
+  if (a.code != null) return -1
+  if (b.code != null) return 1
+  return a.name.localeCompare(b.name, 'zh-Hant')
+}
+
+/** The shelves in code order (shelves without a code after, by name), each with its spines. */
+export function catalog(tree: LibraryTree, sources: readonly LibrarySource[]): DomainRow[] {
+  const on = new Map<string, LibrarySource[]>()
+  for (const s of sources) {
+    const k = `${s.domain}\u0000${s.topic}`
+    const list = on.get(k)
+    if (list) list.push(s)
+    else on.set(k, [s])
+  }
+  const domains = [...tree.domains].sort((a, b) => byCode({ code: a.code, name: a.domain }, { code: b.code, name: b.domain }))
+  return domains.map((d: LibraryDomain) => ({
+    key: domainKey(d.domain, d.code),
+    domain: d.domain,
+    code: d.code == null ? null : String(d.code),
+    count: d.count,
+    shelves: [...d.topics]
+      .sort((a, b) => byCode({ code: a.code, name: a.topic }, { code: b.code, name: b.topic }))
+      .map((t) => ({
+        key: shelfKey(d.domain, t.topic, t.code),
+        domain: d.domain,
+        topic: t.topic,
+        code: t.code == null ? null : String(t.code),
+        count: t.count,
+        spines: spines(on.get(`${d.domain}\u0000${t.topic}`) ?? []),
+      })),
+    direct: (d.direct_sources ?? []).map((x) => ({ id: x.id, title: x.title, code: x.code ?? null })),
+  }))
+}
+
+export function totals(tree: LibraryTree, sources: readonly LibrarySource[]) {
+  return {
+    sources: sources.length,
+    domains: tree.domains.length,
+    shelves: tree.domains.reduce((n, d) => n + d.topics.length, 0),
+    cited: sources.reduce((n, s) => n + Math.max(0, s.citation_count || 0), 0),
+  }
+}
+
+export function recent(sources: readonly LibrarySource[], n = 6): LibrarySource[] {
+  return [...sources].filter((s) => s.imported_at).sort((a, b) => (b.imported_at ?? '').localeCompare(a.imported_at ?? '')).slice(0, n)
+}
+
+export function onShelf(sources: readonly LibrarySource[], shelf: Pick<Shelf, 'domain' | 'topic'>): LibrarySource[] {
+  return sources.filter((s) => s.domain === shelf.domain && s.topic === shelf.topic)
+}
+
+/** 「11/5」 from an ISO day; '' when there is none. */
+export function monthDay(iso: string | null | undefined): string {
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(iso ?? '')
+  return m ? `${Number(m[2])}/${Number(m[3])}` : ''
+}
+
+export type EssenceState = 'none' | 'stale' | 'conflict' | 'ok'
+
+export function essenceState(e: EssenceResult | null | undefined): EssenceState {
+  if (!e || !e.logic?.length) return 'none'
+  if (e.stale) return 'stale'
+  if ((e.conflicts ?? []).some((c) => c.status === 'CONFLICTED')) return 'conflict'
+  return 'ok'
+}
+
+export const ESSENCE_TAG: Record<EssenceState, [string, string]> = {
+  none: ['還沒萃取', 'none'],
+  stale: ['精華過時', 'stale'],
+  conflict: ['有矛盾', 'conf'],
+  ok: ['有精華', 'ok'],
+}
+
+/** The prototype's three evidence looks: 有引文 (ok), 推論 (pen), 證據不足 (no). */
+export const EVIDENCE: Record<EvidenceLabel, { label: string; tone: 'ok' | 'pen' | 'no'; hint: string }> = {
+  SUPPORTED: { label: '有引文', tone: 'ok', hint: '每份引用的來源裡，都找得到這句的引文。這只是引文檢查，不代表內容已經查證為真。' },
+  INFERRED: { label: '推論', tone: 'pen', hint: '這是我的推論，來源沒有直接這樣說。' },
+  INSUFFICIENT: { label: '證據不足', tone: 'no', hint: '引文不夠，所以不能說來源支持這句話。' },
+}
+
+export type NeedTone = 'attn' | 'red' | 'pen'
+export interface Need { tone: NeedTone; text: string; go: string }
+
+/** 「需要你」: what waits for the Owner in the library, and only that. */
+export function needs(input: {
+  staged: number
+  proposals: number
+  essences: { shelf: Pick<Shelf, 'key' | 'topic'>; essence: EssenceResult | null }[]
+}): Need[] {
+  const out: Need[] = []
+  if (input.staged > 0) out.push({ tone: 'attn', text: `${input.staged} 份新來源，等你決定要不要長出知識`, go: 'doc:intake' })
+  if (input.proposals > 0) out.push({ tone: 'attn', text: `Sai 有 ${input.proposals} 筆整理提議，什麼都還沒動`, go: 'doc:reorg' })
+  // A saved essence is keyed by topic name, so two shelves with one name share it: list it once, on the first shelf.
+  const once = new Map<string, (typeof input.essences)[number]>()
+  for (const row of input.essences) if (!once.has(row.shelf.topic)) once.set(row.shelf.topic, row)
+  for (const { shelf, essence } of once.values()) {
+    const n = (essence?.conflicts ?? []).filter((c) => c.status === 'CONFLICTED').length
+    if (n > 0) out.push({ tone: 'red', text: `「${shelf.topic}」的精華裡有 ${n} 個矛盾`, go: `shelf:${shelf.key}` })
+  }
+  for (const { shelf, essence } of once.values()) {
+    if (essenceState(essence) === 'stale') out.push({ tone: 'pen', text: `「${shelf.topic}」的精華過時了`, go: `shelf:${shelf.key}` })
+  }
+  return out
+}
+
+/** 「找到 3 份 · 已用同義詞擴展搜尋：Workspace → 工作區」 */
+export function searchLine(found: number, meta: LibrarySearchMeta | null): string {
+  const head = `找到 ${found} 份`
+  if (!meta || (meta.fallback !== 'query_rewrite' && meta.fallback !== 'token_match')) return head
+  const extra = meta.terms.filter((term) => term && term !== meta.q)
+  return extra.length ? `${head} · 已用同義詞擴展搜尋：${meta.q} → ${extra.join('、')}` : `${head} · 已用同義詞擴展搜尋`
+}
+
+/** Breadcrumb steps after 「圖書館」. */
+export function crumbs(route: LibraryRoute, ctx: {
+  tree: LibraryTree | null
+  source: (id: string) => { title: string; domain: string | null; topic: string | null } | undefined
+}): { label: string; route: string }[] {
+  if (route.view === 'intake') return [{ label: '新進來源', route: 'doc:intake' }]
+  if (route.view === 'reorg') return [{ label: '整理提議', route: 'doc:reorg' }]
+  if (route.view === 'shelf') {
+    const shelf = findShelf(ctx.tree, route.shelf)
+    return [{ label: shelf ? codeLabel(shelf.code, shelf.topic || shelf.domain) : '書架', route: `shelf:${route.shelf ?? ''}` }]
+  }
+  if (route.view === 'src' && route.source) {
+    const found = ctx.source(sourceIdOf(route.source))
+    const shelf = found ? shelfOfSource(ctx.tree, found) : null
+    return [
+      ...(shelf ? [{ label: codeLabel(shelf.code, shelf.topic || shelf.domain), route: `shelf:${shelf.key}` }] : []),
+      { label: found?.title ?? '來源', route: `src:${route.source}` },
+    ]
+  }
+  return []
+}
+
+/** Source keys (its id and, for an upload, its folder key) to the library source id. */
+export function refIndex(sources: readonly Pick<LibrarySource, 'id' | 'refs'>[]): Map<string, string> {
+  const out = new Map<string, string>()
+  for (const s of sources) {
+    out.set(s.id, s.id)
+    for (const ref of s.refs ?? []) if (!out.has(ref)) out.set(ref, s.id)
+  }
+  return out
+}
