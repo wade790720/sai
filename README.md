@@ -37,10 +37,12 @@ pytest -q
 
 ```bat
 cd C:\Users\Wade_TPE\Documents\Sai\ui
-npx vitest run
+npm test
 ```
 
-改了 `docs/` 之後：`python scripts/validate_docs.py` 與 `python scripts/build_docs_bundle.py`。
+`npm test`、`npm run dev`、`npm run build` 會先自動產生 `ui/src/generated/docs.bundle.json`。這個檔不進 git。
+
+改了 `docs/` 之後：`python scripts/validate_docs.py`。
 
 ## 資料在哪
 

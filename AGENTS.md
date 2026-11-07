@@ -30,7 +30,7 @@ Read [`docs/handbook/04-developer/working-with-docs.md`](docs/handbook/04-develo
 - LOG: only `python scripts/devlog.py add ...`. Never rewrite or move rows.
 - Adding an ADR: first read every ADR in effect on the same subject. The new ADR records `checked_against` and `replaces`; two ADRs in effect must never contradict (that page, 「新增 ADR 之前」).
 - Retiring a SPEC part, a state part or an ADR: `python scripts/ctx.py retire ...`. It deletes the file and leaves one line in the index (ADR-100). Do not keep a copy in an `archive/` folder.
-- `ui/src/generated/docs.bundle.json` is generated. Never edit it.
+- `ui/src/generated/docs.bundle.json` is generated and not tracked by git. Never edit or commit it.
 
 ## Executor rules
 
@@ -40,7 +40,7 @@ Read [`docs/handbook/04-developer/working-with-docs.md`](docs/handbook/04-develo
 4. **No model calls in tests** (mock provider). **No writes to the real `data/`.** Never stop or restart the Owner runtime on 8787.
 5. **Checks before a PR: run only what the change touches.**
    - Python (`sai/`, `tests/`, `scripts/`, `config/`): `pytest -q -m quick`.
-   - `ui/`: `npx vitest run --dir src` and `npx vite build` (in `ui`).
+   - `ui/`: `npm test` and `npm run build` (in `ui`). Both regenerate the docs bundle first.
    - `docs/source/`, `docs/handbook/` or this file: `python scripts/ctx.py brief --write`, then `python scripts/validate_docs.py`.
 
    Do not run the full suite locally. CI (`.github/workflows/ci.yml`) runs validate_docs, the full pytest suite, vitest, lint and build on every PR; a PR merges only green. The verifier and the architect read that run. In the report, say which run each number came from.

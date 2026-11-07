@@ -117,3 +117,7 @@ docs/reports/*/**
 graphify-out/
 sai/graphify-out/
 .archify/
+
+# Generated before dev, build and test by scripts/build_docs_bundle.py; its generated_at
+# changes every run, so tracking it only made diffs and merge conflicts.
+ui/src/generated/docs.bundle.json
