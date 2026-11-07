@@ -1,4 +1,6 @@
 @import "tailwindcss";
+/* The v8.4 prototype engine names classes like "ring" and "grow"; they must not become Tailwind utilities. */
+@source not "./features/v84/replica";
 @import "./design/tokens.css";
 @import "./features/home/home.css";
 /* Shared Home/Knowledge/Docs/Settings frame: base then refinement, once.

@@ -1,125 +1,86 @@
-import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { useTranslation } from 'react-i18next'
-import { Link, NavLink, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
-import { ArrowLeft, ArrowRight, CircleHelp, MessageSquare, Moon, Search, Settings, Sparkles, Sun } from 'lucide-react'
-import { runtimeActivityYear, runtimeDaily, runtimeUniverse, runtimeProviders, runtimeProviderCheckAll, RuntimeHttpError } from '../../lib/runtimeApi'
+import { runtimeActivityYear, runtimeDaily, runtimeLibrarySources, runtimeProviderCheckAll, runtimeProviders, runtimeUniverse, runtimeWorldGraph, type ConversationThread } from '../../lib/runtimeApi'
 import { useConversation } from '../home/useConversation'
 import { AttachmentsProvider } from '../home/attachments/useAttachments'
 import { ResearchProvider } from '../home/ResearchPanel'
 import { ChatView } from '../sai-home/chat/ChatView'
 import { HighlightProvider } from '../sai-home/highlight/HighlightStore'
 import { HighlightInspector } from '../sai-home/highlight/Inspector'
-import { KnowledgeView, type Crumb } from '../sai-home/knowledge/KnowledgeView'
+import { KnowledgeView } from '../sai-home/knowledge/KnowledgeView'
+import { LibraryView } from '../sai-home/knowledge/library/LibraryView'
+import { buildKnowledgeIndex, sourceNames, type KnowledgeIndex } from '../sai-home/knowledge/model'
 import { SettingsView } from '../sai-home/settings/SettingsView'
 import { FirstRun, markFirstRunDone, needsFirstRun } from '../sai-home/onboarding/FirstRun'
 import { ToastProvider } from '../sai-home/shell/Toast'
 import { localDate } from '../sai-home/daily/model'
 import { isKnowledge } from '../sai-home/shell/useHomeLive'
 import { openGlobalSearch } from '../search/openGlobalSearch'
+import { startReplica, type ReplicaAdapter, type ReplicaHandle, type ReplicaPanel } from './replica/engine'
+import { MARKUP } from './replica/markup'
 import '../sai-home/shell/sai-home-next.css'
+import './replica/replica.css'
 import './workspace.css'
 
-type Read<T> = { kind: 'loading' } | { kind: 'ready'; value: T } | { kind: 'failed'; error: unknown }
+const PANEL_TITLE: Record<ReplicaPanel, string> = { chat: '對話', settings: '設定', library: '圖書館', knowledge: '知識地圖' }
+const MOCK_KEY = 'sai.v84.mock'
+const TOPICS_PER_DOMAIN = 5
 
-const copy = {
-  'zh-TW': {
-    skip: '跳到主要內容',
-    today: '今天', chats: '對話', map: '地圖', search: '搜尋', settings: '設定', help: '使用說明',
-    back: '上一頁', forward: '下一頁', theme: '切換深淺色', legacy: '舊版介面', close: '關閉',
-    loading: '正在讀取⋯', offline: '無法連上 runtime。請確認 Sai 已啟動，再重試。', failed: '讀取失敗，請重試。', retry: '重試',
-    greeting: '回到自己的思考裡。', lead: '從今天開始，接著聊，或看看累積的知識。',
-    week: '本週動態', emptyWeek: '這一週還沒有紀錄。有新的收錄、計畫或回顧時，會出現在這裡。',
-    captures: '收錄', plan: '計畫已確認', reviewed: '已回顧', rest: '休息日',
-    daily: '今天的計畫', emptyPlan: '今天還沒有計畫。你可以從舊版介面建立與專案或重點相連的計畫。',
-    pending: '待確認的知識', emptyPending: '目前沒有待確認的知識。', pendingNote: '這些內容還是候選，不代表已確認的事實。到地圖查看來源與內容。',
-    newChat: '開始新對話', helpText: '今天整理真實紀錄；對話保留歷史與回答的來源；地圖讓你走進自己的知識領域。搜尋可用 Ctrl＋K。設定中可調整模型供應商。沒有資料時會顯示空狀態，不會填入原型資料。',
-  },
-  en: {
-    skip: 'Skip to main content',
-    today: 'Today', chats: 'Chats', map: 'Map', search: 'Search', settings: 'Settings', help: 'Help',
-    back: 'Back', forward: 'Forward', theme: 'Switch appearance', legacy: 'Previous interface', close: 'Close',
-    loading: 'Loading…', offline: 'Cannot reach the runtime. Check that Sai is running, then retry.', failed: 'Could not load this section. Please retry.', retry: 'Retry',
-    greeting: 'A little room to think.', lead: 'Start with today, continue a conversation, or explore your knowledge.',
-    week: 'This week', emptyWeek: 'No activity this week. New captures, plans and reviews will appear here.',
-    captures: 'Captures', plan: 'Plan confirmed', reviewed: 'Reviewed', rest: 'Rest day',
-    daily: "Today's plan", emptyPlan: 'No plan today. The previous interface can create a plan linked to your projects or highlights.',
-    pending: 'Knowledge awaiting confirmation', emptyPending: 'No knowledge awaiting confirmation.', pendingNote: 'These are candidates, not confirmed facts. Open the map to inspect their content and sources.',
-    newChat: 'New conversation', helpText: 'Today shows recorded activity. Chats preserve history and answer sources. Map lets you enter your knowledge domains. Use Ctrl+K to search, and Settings to configure providers. Empty states never contain prototype data.',
-  },
-}
-const PAGES = ['today', 'chats', 'map'] as const
+const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c] ?? c)
+const REAL = '<em class="v84r-realchip">真資料</em>'
 
-function useCopy() {
-  const { i18n } = useTranslation()
-  return copy[i18n.resolvedLanguage?.startsWith('zh') ? 'zh-TW' : 'en']
+type Loaded = {
+  ix: KnowledgeIndex | null
+  week: Awaited<ReturnType<typeof runtimeActivityYear>> | null
+  daily: Awaited<ReturnType<typeof runtimeDaily>> | null
+  pending: { id: string; title: string }[] | null
 }
 
-function useRead<T>(load: () => Promise<T>, attempt: number): Read<T> {
-  const [state, setState] = useState<Read<T>>({ kind: 'loading' })
-  useEffect(() => {
-    let active = true
-    setState({ kind: 'loading' })
-    void load().then(
-      (value) => { if (active) setState({ kind: 'ready', value }) },
-      (error: unknown) => { if (active) setState({ kind: 'failed', error }) },
-    )
-    return () => { active = false }
-  }, [load, attempt])
-  return state
+function greetingFor(hour: number) {
+  return hour < 11 ? '早安。' : hour < 18 ? '午安。' : '晚安。'
 }
 
-function ReadPanel<T>({ state, retry, children }: { state: Read<T>; retry: () => void; children: (value: T) => ReactNode }) {
-  const c = useCopy()
-  if (state.kind === 'loading') return <p role="status">{c.loading}</p>
-  if (state.kind === 'failed') return <div role="alert"><p>{state.error instanceof RuntimeHttpError ? c.failed : c.offline}</p><button onClick={retry}>{c.retry}</button></div>
-  return children(state.value)
+function when(iso: string) {
+  const d = new Date(iso)
+  return Number.isNaN(d.getTime()) ? '' : d.toLocaleString('zh-TW', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' })
 }
 
-const readWeek = () => runtimeActivityYear(7)
-
-function Today({ onNewChat }: { onNewChat: () => void }) {
-  const c = useCopy()
-  const { i18n } = useTranslation()
-  const [attempt, setAttempt] = useState(0)
-  const retry = () => setAttempt((n) => n + 1)
-  const date = localDate(new Date())
-  const readDaily = useCallback(() => runtimeDaily(date), [date])
-  const week = useRead(readWeek, attempt)
-  const daily = useRead(readDaily, attempt)
-  const universe = useRead(runtimeUniverse, attempt)
-  return <article className="v84-document">
-    <p className="v84-date">{new Date().toLocaleDateString(i18n.resolvedLanguage, { year: 'numeric', month: 'long', day: 'numeric', weekday: 'long' })}</p>
-    <h1>{c.greeting}</h1><p className="v84-lead">{c.lead}</p>
-    <section><h2>{c.week}</h2><ReadPanel state={week} retry={retry}>{(days) => {
-      const active = days.filter((d) => d.captures || d.plan_confirmed || d.reviewed || d.rest)
-      return active.length ? <ul className="v84-rows">{active.map((d) => <li key={d.date}><time>{d.date}</time><span>{[d.captures ? `${c.captures} ${d.captures}` : '', d.plan_confirmed ? c.plan : '', d.reviewed ? c.reviewed : '', d.rest ? c.rest : ''].filter(Boolean).join(' · ')}</span></li>)}</ul> : <p>{c.emptyWeek}</p>
-    }}</ReadPanel></section>
-    <section><h2>{c.daily}</h2><ReadPanel state={daily} retry={retry}>{({ plan }) => plan?.items.length ? <ul className="v84-rows">{plan.items.map((item) => <li key={item.id}><span aria-hidden>{item.done ? '✓' : '○'}</span><span>{item.text}<small>{item.why}</small></span></li>)}</ul> : <p>{plan?.status === 'REST' ? c.rest : c.emptyPlan}</p>}</ReadPanel></section>
-    <section><h2>{c.pending}</h2><ReadPanel state={universe} retry={retry}>{(u) => {
-      const pending = u.candidates.filter((item) => isKnowledge(item) && item.status === 'PROPOSED')
-      return pending.length ? <><p>{c.pendingNote}</p><ul className="v84-rows">{pending.map((item) => <li key={item.id}><Link to="/map">{item.display_title || item.title}</Link><small>{item.status}</small></li>)}</ul></> : <p>{c.emptyPending}</p>
-    }}</ReadPanel></section>
-    <button className="v84-start" onClick={onNewChat}>{c.newChat}<ArrowRight size={16} /></button>
-  </article>
+/** The real sections of today's letter, as escaped HTML in the prototype's own classes. */
+function todayHTML(data: Loaded, topics: Set<string>) {
+  const section = (title: string, inner: string) => `<h3 class="sh">${title} ${REAL}</h3>${inner}`
+  const rows = (items: string[], empty: string) => items.length ? `<ul class="srcs">${items.join('')}</ul>` : `<p class="empty">${empty}</p>`
+  const failed = '<p class="empty">讀取失敗。請確認 Sai 已啟動。</p>'
+  const week = data.week === null ? failed : rows(
+    data.week.filter((d) => d.captures || d.plan_confirmed || d.reviewed || d.rest).map((d) => {
+      const what = [d.captures ? `收錄 ${d.captures}` : '', d.plan_confirmed ? '計畫已確認' : '', d.reviewed ? '已回顧' : '', d.rest ? '休息日' : ''].filter(Boolean).join(' · ')
+      return `<li><b>${esc(what)}</b><span>${esc(d.date)}</span></li>`
+    }), '這一週還沒有紀錄。')
+  const plan = data.daily === null ? failed : rows(
+    (data.daily.plan?.items ?? []).map((item) => `<li><b>${item.done ? '✓ ' : ''}${esc(item.text)}</b><span>${esc(item.why ?? '')}</span></li>`),
+    data.daily.plan?.status === 'REST' ? '今天是休息日。' : '今天還沒有計畫。')
+  const pending = data.pending === null ? failed : rows(
+    data.pending.map((p) => topics.has(p.id)
+      ? `<li><a data-go="topic:rc_${esc(p.id)}">${esc(p.title)}</a><span>候選</span></li>`
+      : `<li><b>${esc(p.title)}</b><span>候選</span></li>`),
+    '目前沒有待確認的知識。')
+  return `<div class="v84r-real">${section('本週動態', week)}${section('今天的計畫', plan)}${section('待確認的知識', pending)}</div>`
 }
 
 function Frame() {
-  const c = useCopy()
+  const { t } = useTranslation('saiKnowledge')
   const conv = useConversation()
-  const openConversation = conv.openThread
-  useEffect(() => { void runtimeProviderCheckAll().catch(() => undefined) }, [])
-  const location = useLocation()
-  const navigate = useNavigate()
-  const [params, setParams] = useSearchParams()
-  const [help, setHelp] = useState(false)
-  const helpDialog = useRef<HTMLDialogElement>(null)
-  useEffect(() => {
-    if (!help) return
-    const dialog = helpDialog.current
-    dialog?.showModal()
-    return () => dialog?.close()
-  }, [help])
+  const { openThread, startNewThread, submit, threadId } = conv
+  const rootRef = useRef<HTMLDivElement>(null)
+  const engine = useRef<ReplicaHandle | null>(null)
+  const [data, setData] = useState<Loaded | null>(null)
+  const [panel, setPanel] = useState<ReplicaPanel | null>(null)
+  const [host, setHost] = useState<HTMLElement | null>(null)
   const [firstRun, setFirstRun] = useState(false)
+  const threads = useRef<ConversationThread[]>([])
+  threads.current = conv.threads
+
+  useEffect(() => { void runtimeProviderCheckAll().catch(() => undefined) }, [])
   useEffect(() => {
     if (!needsFirstRun()) return
     let active = true
@@ -129,37 +90,142 @@ function Frame() {
       else setFirstRun(true)
     }).catch(() => undefined)
     return () => { active = false }
-  }, [location.pathname])
-  const [crumbs, setCrumbs] = useState<Crumb[]>([])
-  const [theme, setTheme] = useState(() => {
-    try { return localStorage.getItem('sai.v84.theme') ?? (window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark') } catch { return 'dark' }
-  })
-  useEffect(() => { try { localStorage.setItem('sai.v84.theme', theme) } catch {} }, [theme])
-  const page = location.pathname === '/chats' ? 'chats' : location.pathname === '/map' ? 'map' : 'today'
-  const openThread = useCallback(async (id: string) => {
-    navigate('/chats')
-    return openConversation(id)
-  }, [navigate, openConversation])
-  const settings = params.get('view') === 'settings'
-  return <HighlightProvider openThread={openThread}><AttachmentsProvider value={conv.attachments}><ResearchProvider value={conv.research}>
-    <div className="v84-workspace sn-root" data-theme={theme}>
-      <a href="#v84-main" className="sn-skip">{c.skip}</a>
-      <aside className="v84-sidebar"><Link className="v84-brand" to="/today"><Sparkles size={21} />Sai<span>個人認知空間</span></Link>
-        <nav aria-label="Sai">{PAGES.map((key) => <NavLink key={key} to={`/${key}`} className={({ isActive }) => isActive || (key === 'today' && location.pathname === '/') ? 'active' : ''}>{key === 'chats' ? <MessageSquare size={16} /> : <Sparkles size={16} />}{c[key]}</NavLink>)}</nav>
-        <div className="v84-sidebar-foot"><button onClick={() => setParams({ view: 'settings' })}><Settings size={16} />{c.settings}</button><a href="/?legacy=1">{c.legacy}</a></div>
-      </aside>
-      <header className="v84-top"><button aria-label={c.back} onClick={() => navigate(-1)}><ArrowLeft size={17} /></button><button aria-label={c.forward} onClick={() => navigate(1)}><ArrowRight size={17} /></button><span>Sai <i>/</i> {settings ? c.settings : c[page]}</span>
-        {page === 'map' && !settings && crumbs.map((crumb, i) => <button key={`${i}-${crumb.label}`} onClick={crumb.act}>{crumb.label}</button>)}
-        <div className="v84-tools"><button aria-label={c.help} onClick={() => setHelp(true)}><CircleHelp size={17} /></button><button aria-label={c.theme} onClick={() => setTheme((t) => t === 'dark' ? 'light' : 'dark')}>{theme === 'dark' ? <Sun size={17} /> : <Moon size={17} />}</button></div>
-        <nav className="v84-primary" aria-label="Primary"><button onClick={openGlobalSearch}><Search size={15} />{c.search}<kbd>Ctrl K</kbd></button>{PAGES.map((key) => <button key={key} aria-current={page === key ? 'page' : undefined} onClick={() => navigate(`/${key}`)}>{c[key]}</button>)}</nav>
-      </header>
-      <main id="v84-main" className={`v84-main page-${page}`}>
-        {settings ? <><button className="v84-dismiss" onClick={() => setParams({})}>{c.close}</button><SettingsView onReplayFirstRun={() => setFirstRun(true)} /></> : page === 'today' ? <Today onNewChat={() => { conv.startNewThread(); navigate('/chats') }} /> : page === 'chats' ? <><div className="v84-chat-status"><ReadPanel state={conv.threadsState} retry={() => void conv.refreshThreads()}>{() => null}</ReadPanel></div><ChatView conv={conv} onComposerFocusChange={() => undefined} /></> : <KnowledgeView coreState="idle" morphFrom={null} onHome={() => navigate('/today')} onCrumbs={setCrumbs} onAskSource={(source) => { conv.askAbout({ type: 'source', id: source.id, label: source.title, summary: source.summary }, source.title); navigate('/chats') }} />}
-      </main>
-      {help && <dialog ref={helpDialog} className="v84-help" aria-label={c.help} onCancel={() => setHelp(false)}><h2>{c.help}</h2><p>{c.helpText}</p><button autoFocus onClick={() => setHelp(false)}>{c.close}</button></dialog>}
-      {firstRun && <FirstRun onDone={() => setFirstRun(false)} />}
-      <HighlightInspector />
-    </div>
+  }, [])
+
+  useEffect(() => {
+    let alive = true
+    const today = localDate(new Date())
+    void Promise.allSettled([runtimeUniverse(), runtimeWorldGraph(), runtimeLibrarySources(), runtimeActivityYear(7), runtimeDaily(today)]).then(([u, g, s, w, d]) => {
+      if (!alive) return
+      const universe = u.status === 'fulfilled' ? u.value : null
+      const ix = universe ? buildKnowledgeIndex({
+        universe, graph: g.status === 'fulfilled' ? g.value : null, highlights: [], unplacedLabel: t('unplaced'),
+        sourceNames: sourceNames(s.status === 'fulfilled' ? s.value.sources : []),
+      }) : null
+      setData({
+        ix,
+        week: w.status === 'fulfilled' ? w.value : null,
+        daily: d.status === 'fulfilled' ? d.value : null,
+        pending: universe ? universe.candidates.filter((c) => isKnowledge(c) && c.status === 'PROPOSED').map((c) => ({ id: c.id, title: c.display_title || c.title })) : null,
+      })
+    })
+    return () => { alive = false }
+  }, [t])
+
+  // Text typed in the prototype's composer is sent once the new, empty conversation is in place, so it never lands in the previous thread.
+  const [pendingSend, setPendingSend] = useState<string | null>(null)
+  useEffect(() => {
+    if (pendingSend === null || threadId !== null) return
+    setPendingSend(null)
+    void submit(pendingSend)
+  }, [pendingSend, threadId, submit])
+
+  const actions = useRef({ openThread, startNewThread })
+  actions.current = { openThread, startNewThread }
+
+  useLayoutEffect(() => {
+    const root = rootRef.current
+    if (!data || !root) return
+    // The engine changes its markup as it runs, so every start begins from a fresh copy.
+    root.innerHTML = MARKUP
+    if (!location.hash) {
+      const hash = location.pathname === '/chats' ? '#/conversations' : location.pathname === '/map' ? '#/atlas' : '#/today'
+      history.replaceState(history.state, '', location.pathname + location.search + hash)
+    }
+    const ix = data.ix
+    const domains = (ix?.domains ?? []).map((d) => ({
+      id: d.id, label: d.label, count: d.concepts.length, unit: '個概念',
+      concepts: [...d.concepts].sort((a, b) => b.sources.length - a.sources.length).slice(0, TOPICS_PER_DOMAIN).map((c) => ({ id: c.id, label: c.label, n: c.sources.length })),
+    }))
+    const topics = new Set(domains.flatMap((d) => d.concepts.map((c) => c.id)))
+    const now = new Date()
+    const adapter: ReplicaAdapter = {
+      dateline: now.toLocaleDateString('zh-TW', { month: 'long', day: 'numeric', weekday: 'long' }),
+      greeting: greetingFor(now.getHours()),
+      todayHTML: todayHTML(data, topics),
+      domains,
+      concept: (id) => {
+        const c = ix?.concept.get(id)
+        return c && { label: c.label, description: c.description, confirmed: c.lifecycle === 'CONFIRMED', sources: c.sources.map((s) => s.label) }
+      },
+      threads: () => threads.current.map((th) => ({ id: th.id, title: th.title || '未命名的對話', when: when(th.updated_at) })),
+      openChat: (id) => { void actions.current.openThread(id); setPanel('chat') },
+      send: (text) => {
+        void engine.current?.go('doc:chats').then(() => {
+          actions.current.startNewThread()
+          setPendingSend(text)
+          setPanel('chat')
+        })
+      },
+      search: openGlobalSearch,
+      openPanel: (kind) => setPanel(kind),
+      onView: () => setPanel(null),
+      onTheme: () => undefined,
+    }
+    const handle = startReplica(root, adapter)
+    engine.current = handle
+    setHost(root.querySelector<HTMLElement>('#v84r-panel'))
+
+    let mockOn = true
+    try { mockOn = localStorage.getItem(MOCK_KEY) !== 'off' } catch { /* the marks stay on */ }
+    const mockButton = root.querySelector<HTMLButtonElement>('#bMock')
+    const showMock = (on: boolean) => {
+      root.classList.toggle('nomock', !on)
+      mockButton?.setAttribute('aria-pressed', String(on))
+      try { localStorage.setItem(MOCK_KEY, on ? 'on' : 'off') } catch { /* per-viewer convenience only */ }
+    }
+    showMock(mockOn)
+    if (mockButton) mockButton.onclick = () => showMock(root.classList.contains('nomock'))
+    const realNav = root.querySelector<HTMLElement>('.v84r-realnav')
+    if (realNav) realNav.onclick = (e) => {
+      const button = (e.target as HTMLElement).closest<HTMLElement>('[data-panel]')
+      if (button) setPanel(button.dataset.panel as ReplicaPanel)
+    }
+    // The engine does not redraw when its page is already showing, so a click on its own navigation closes the panel here.
+    const closeOnNav = (e: Event) => {
+      const target = e.target as HTMLElement
+      if (target.closest('#side .navs:not(.v84r-realnav) .nav, #ladder button, #v84history button')) setPanel(null)
+    }
+    root.addEventListener('click', closeOnNav, true)
+    if (new URLSearchParams(location.search).get('view') === 'settings') setPanel('settings')
+    return () => {
+      root.removeEventListener('click', closeOnNav, true)
+      handle.destroy()
+      engine.current = null
+      setHost(null)
+    }
+  }, [data])
+
+  useEffect(() => {
+    if (host) host.hidden = panel === null
+  }, [host, panel])
+
+  const openFromHighlight = useCallback(async (id: string) => {
+    setPanel('chat')
+    return openThread(id)
+  }, [openThread])
+  const askSource = (source: { id: string; title: string; summary: string }) => {
+    conv.askAbout({ type: 'source', id: source.id, label: source.title, summary: source.summary }, source.title)
+    setPanel('chat')
+  }
+
+  const panelBody = panel === 'chat' ? <ChatView conv={conv} onComposerFocusChange={() => undefined} />
+    : panel === 'settings' ? <SettingsView onReplayFirstRun={() => setFirstRun(true)} />
+    : panel === 'library' ? <LibraryView closeToken={0} onDrawer={() => undefined} onAsk={askSource} />
+    : panel === 'knowledge' ? <KnowledgeView coreState="idle" morphFrom={null} onHome={() => setPanel(null)} onCrumbs={() => undefined} onAskSource={askSource} />
+    : null
+
+  return <HighlightProvider openThread={openFromHighlight}><AttachmentsProvider value={conv.attachments}><ResearchProvider value={conv.research}>
+    {data
+      ? <div ref={rootRef} className="v84r v84-workspace" />
+      : <div className="v84r v84-workspace v84r-loading" role="status"><span className="orbx m"><i className="core" /></span><p>正在讀取你的資料⋯</p></div>}
+    {host && panel && createPortal(
+      <div className="v84r-panelwrap" onKeyDown={(e) => { if (e.key === 'Escape') setPanel(null) }}>
+        <div className="v84r-panelbar"><b>{PANEL_TITLE[panel]}</b><em className="v84r-realchip">真資料</em><button type="button" className="tb" onClick={() => setPanel(null)}>關閉</button></div>
+        <div className="v84r-panelbody">{panelBody}</div>
+      </div>, host)}
+    {firstRun && <FirstRun onDone={() => setFirstRun(false)} />}
+    <HighlightInspector />
   </ResearchProvider></AttachmentsProvider></HighlightProvider>
 }
 
