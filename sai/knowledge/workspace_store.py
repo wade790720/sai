@@ -37,6 +37,7 @@ from sai.knowledge.loader import (
 )
 from sai.knowledge.concept_key import concept_key
 from sai.knowledge.models import Concept, KnowledgeBundle, KnowledgeScope, KnowledgeScopeKind, Source
+from sai.changes import CONCEPTS_MERGED, SOURCE_ACTIVATED, record_change
 from sai.paths import get_sai_root
 from sai.jsonl_store import append_jsonl_line, read_jsonl_safe
 
@@ -226,6 +227,11 @@ def promote_bundle(
         raise
 
     _discard(backup_bundle, backup_segments)
+    record_change(
+        SOURCE_ACTIVATED, subject_kind="bundle", subject_id=promoted.id,
+        summary=f"Activated {len(promoted.sources)} source(s)",
+        refs=[f"run:{stage_dir.name}", *(s.id for s in promoted.sources)], tenant_id=destination_scope.id,
+    )
     return promoted
 
 
@@ -561,6 +567,10 @@ class WorkspaceKnowledgeStore:
                 path = self._root / scope_id / "merges.jsonl"
                 path.parent.mkdir(parents=True, exist_ok=True)
                 append_jsonl_line(path, json.dumps(row, ensure_ascii=False))
+                record_change(
+                    CONCEPTS_MERGED, subject_kind="concept", subject_id=keep_id,
+                    summary=f"Merged {len(drop)} concept(s) into {keep_id}", refs=list(drop), tenant_id=scope_id,
+                )
             return {
                 "keep": keep_id,
                 "drop": list(drop),

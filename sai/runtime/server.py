@@ -1852,6 +1852,19 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
                 self._json(200, {"ok": True, "outcome": outcome})
             return
 
+        if path == "/v1/changes":
+            from sai.changes import ChangeLogStore
+
+            try:
+                result = ChangeLogStore().query(
+                    since=(qs.get("since") or [""])[0], until=(qs.get("until") or [""])[0],
+                    kind=(qs.get("kind") or [""])[0])
+            except ValueError:
+                self._json(400, {"ok": False, "error": "invalid_time"})
+                return
+            self._json(200, {"ok": True, **result})
+            return
+
         if path in ("/v1/outcomes", "/outcomes"):
             limit = self._bounded_int(qs, "limit", 20, 1, 500)
             if limit is None:
@@ -3648,7 +3661,7 @@ def serve(host: str = "127.0.0.1", port: int = 8787, *, prefer_mock: bool = Fals
         "GET /v1/knowledge  GET /v1/knowledge/search  POST /v1/knowledge/import  "
         "GET|POST /v1/growth/candidates  POST /v1/sources/read  "
         "POST /v1/knowledge/{run_id}/activate  "
-        "GET|POST /v1/runs/{run_id}/outcome  GET /v1/outcomes  "
+        "GET|POST /v1/runs/{run_id}/outcome  GET /v1/outcomes  GET /v1/changes  "
         "PATCH /v1/memory/{id}  POST /v1/memory/procedure  "
         "POST /v1/reviews  GET /v1/reviews/{id}  "
         "GET /v1/proposals  GET /v1/proposals/{id}  PATCH /v1/proposals/{id}  "

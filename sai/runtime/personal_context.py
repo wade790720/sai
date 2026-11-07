@@ -28,6 +28,7 @@ from pathlib import Path
 from typing import Any, Optional
 from uuid import uuid4
 
+from sai.changes import PERSONAL_CONTEXT_CHANGED, record_change
 from sai.errors import PersistenceError
 from sai.models.secrets import scrub_secrets
 from sai.paths import get_sai_root
@@ -334,7 +335,14 @@ class PersonalContextStore:
             metadata=dict(metadata or {}),
             lifecycle=lifecycle or _default_lifecycle(origin_norm),
         )
-        return self._append_and_index(item)
+        stored = self._append_and_index(item)
+        if self._persist:
+            record_change(
+                PERSONAL_CONTEXT_CHANGED, subject_kind="personal_context", subject_id=stored.id,
+                summary=f"{'Updated' if supersedes else 'Added'} {stored.category}: {stored.title}",
+                refs=[supersedes] if supersedes else [], tenant_id=workspace_id,
+            )
+        return stored
 
     def get(self, item_id: str) -> Optional[PersonalContextItem]:
         with self._lock:

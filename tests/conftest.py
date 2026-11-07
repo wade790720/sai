@@ -53,6 +53,7 @@ _QUICK_RELPATHS = frozenset(
         "test_cors_origins_env.py",
         "test_sec_http_host_001.py",
         "test_core_append_integrity_001.py",
+        "test_change_log.py",
         "knowledge/test_knowledge_scope.py",
         "runtime/test_core_public_surface.py",
         "ui/test_attachment_composer_003d.py",

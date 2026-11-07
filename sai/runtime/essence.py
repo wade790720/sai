@@ -14,10 +14,12 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Optional
 
+from sai.changes import SUMMARY_REVISED, record_change
 from sai.jsonl_store import append_jsonl_line
 from sai.runtime.versions import add_version
 from sai.models.schema import DEFAULT_MAX_OUTPUT_TOKENS, Capability, ModelRequest
 from sai.runtime.lexical_bridge import tokenize
+from sai.vocabulary import DEFAULT_WORKSPACE_ID
 
 MAX_SOURCES = 8
 PASSAGE_CHARS = 1200
@@ -607,6 +609,10 @@ def _save(core: Any, key: Optional[str], language: Any, result: dict[str, Any], 
             append_jsonl_line(path, json.dumps(row, ensure_ascii=False))
     except OSError:
         return None
+    record_change(
+        SUMMARY_REVISED, subject_kind="essence", subject_id=key, summary=f"Summary saved: {key}"[:120],
+        refs=deps.get("members", []) if deps else [], tenant_id=getattr(core, "workspace_id", "") or DEFAULT_WORKSPACE_ID,
+    )
     return at
 
 
