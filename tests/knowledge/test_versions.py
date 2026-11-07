@@ -83,3 +83,19 @@ def test_a_broken_version_file_never_loses_the_answer(tmp_path, monkeypatch):
     monkeypatch.setattr(essence, "synthesize", lambda *a, **k: {"ok": True, "summary": "x", "used": []})
     monkeypatch.setattr(versions, "_rows", lambda path: (_ for _ in ()).throw(ValueError("torn")))
     assert essence.respond(core, {"topic": "t"})["ok"] is True
+
+
+def test_history_route_answers_only_the_app_origin(monkeypatch):
+    from sai.runtime.core import SaiCore
+    from tests.test_excerpts_m2 import _call
+    from tests.test_reset_context_workspace import _serve
+
+    httpd, base = _serve(monkeypatch, SaiCore(prefer_mock=True, development_mode=True))
+    try:
+        status, body = _call("GET", f"{base}/v1/world/history")
+        assert status == 200 and len(body["snapshots"]) == 1
+        assert _call("GET", f"{base}/v1/world/history", origin="https://evil.example") == (
+            403, {"ok": False, "error": "forbidden_origin"})
+        assert _call("GET", f"{base}/v1/world/history", origin=None)[0] == 403
+    finally:
+        httpd.shutdown()

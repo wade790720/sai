@@ -403,6 +403,40 @@ function buildMap(){
  const og=el('g',{class:'orb'},gH);el('circle',{r:104,fill:'url(#og2)',class:'oglow'},og);el('circle',{r:80,class:'oring'},og);el('circle',{r:57,fill:'url(#og)',class:'ocore'},og);
  el('circle',{cx:YOU.x,cy:YOU.y,r:24,class:'youhub'},gH);el('text',{x:YOU.x,y:YOU.y,class:'youl'},gH).textContent='你';
  layout()}
+/* ───────── 星圖的時間軸：只重播存下來的每日快照 ───────── */
+function buildGrowthTL(){
+ const H=ADAPT.history;if(MOCK)return;
+ const last=H?H.length-1:-1,box=document.createElement('div');box.className='v84r-tl';box.id='gtl';box.setAttribute('role','group');box.setAttribute('aria-label','星圖的時間軸');
+ const md=s=>{const [y,m,d]=String(s).split('-');return (y===String(H[last].date).slice(0,4)?'':y+'/')+(+m)+'/'+(+d)};
+ if(!H)box.innerHTML='<p class="empty">讀不到每日紀錄，暫時不能回看。</p>';
+ else if(last<1){if(!DIST.length)return;box.innerHTML=last<0?'<p class="empty">還沒有每日紀錄。星圖開著的每一天，Sai 會留下一份。</p>':`<p class="empty">從 ${md(H[0].date)} 開始記錄。再過一天，就能回看星圖怎麼長。</p>`}
+ else{
+  box.innerHTML=`<button class="opt" id="gtlPlay" aria-pressed="false">播放</button><input id="gtlRange" type="range" min="0" max="${last}" step="1" value="${last}" aria-label="選一份每日快照"><span id="gtlLab" aria-live="polite"></span>`;
+  const RREV={};for(const k in RID)RREV[RID[k]]=k;
+  const range=box.querySelector('#gtlRange'),play=box.querySelector('#gtlPlay'),lab=box.querySelector('#gtlLab');
+  for(const d of DIST){d.n0=d.src;d.r0=d.r;d.circ=[['halo',16],['body',0]].map(([c,o])=>[d.g.querySelector('.'+c),o]);d.lx0=[d.lab,d.sub]}
+  for(const b of BRIDGES)b.bw0=b.p.style.getPropertyValue('--bw');
+  const pair=(a,b)=>a<b?a+'|'+b:b+'|'+a;
+  let timer=0;
+  const show=i=>{
+   const snap=i===last?null:H[i],dom=snap&&new Map(snap.domains.map(x=>[x.id,x])),links=snap&&new Map(snap.links.map(l=>[pair(l.a,l.b),l.count]));
+   SV.classList.toggle('tl',!!snap);let nd=0,nb=0;
+   for(const d of DIST){const s=snap&&dom.get(RREV[d.id]),gone=!!snap&&!s;
+    d.g.style.display=gone?'none':'';if(d.sp)d.sp.style.display=gone?'none':'';if(gone)continue;nd++;
+    d.src=snap?s.concept_count:d.n0;d.r=snap?16+Math.sqrt(Math.max(1,d.src))*1.9:d.r0;
+    for(const [c,o] of d.circ)c.setAttribute('r',(d.r+o).toFixed(1));
+    for(const t of d.lx0)t.setAttribute('x',(d.r+12).toFixed(1))}
+   for(const b of BRIDGES){const c=snap?links.get(pair(RREV[b.a],RREV[b.b])):b.w,on=!!c;b.p.style.display=b.t.style.display=on?'':'none';if(on){nb++;if(snap)b.p.style.setProperty('--bw',Math.min(1.2+c*.5,4).toFixed(1)+'px');else b.p.style.setProperty('--bw',b.bw0)}}
+   layout();range.value=i;range.setAttribute('aria-valuetext',snap?md(snap.date):'今天');
+   lab.textContent=`${snap?md(snap.date):'今天'} · ${nd} 個領域 · ${nb} 條連結`};
+  const stop=()=>{clearInterval(timer);timer=0;play.textContent='播放';play.setAttribute('aria-pressed','false')};
+  __on(range,'input',()=>{stop();show(+range.value)});
+  __on(play,'click',()=>{if(timer){stop();return}
+   let i=0;show(0);play.textContent='停止';play.setAttribute('aria-pressed','true');
+   timer=setInterval(()=>{show(++i);if(i>=last)stop()},Math.max(40,Math.min(600,6000/last)))});
+  __ac.signal.addEventListener('abort',stop);
+  show(last)}
+ $('#mapView').appendChild(box)}
 function layout(){
  for(const d of ALL){pos(d);d.g.setAttribute('transform',`translate(${d.x.toFixed(1)} ${d.y.toFixed(1)})`);d.g.style.setProperty('--att',att(d).toFixed(2));
   for(const t of d.topics){TOP[t[0]].x=d.x+TOP[t[0]].lx;TOP[t[0]].y=d.y+TOP[t[0]].ly}for(const t of d.mockTopics||[]){TOP[t[0]].x=d.x;TOP[t[0]].y=d.y}
@@ -1428,7 +1462,7 @@ __on(window,'popstate',e=>{const s=e.state?.saiV84?e.state.snapshot:v84FromUrl()
 
 /* ───────── 啟動 ───────── */
 (function(){let t=null;try{t=localStorage.getItem('sai-theme')}catch(e){}setTheme(t||(matchMedia('(prefers-color-scheme: light)').matches?'light':'dark'))})();
-setRM(RM);buildMap();buildFrontier();if(MOCK)buildYou();renderTL();renderDoc();initMapOrb();initGLOrb();d1init();if(DAY1)setOrb('idle','在這裡，等你開始');else if(MOCK){setOrb('think','正在整理昨晚的對話…');setTimeout(()=>{if(ORB==='think')ambient()},6500)}else ambient();
+setRM(RM);buildMap();buildGrowthTL();buildFrontier();if(MOCK)buildYou();renderTL();renderDoc();initMapOrb();initGLOrb();d1init();if(DAY1)setOrb('idle','在這裡，等你開始');else if(MOCK){setOrb('think','正在整理昨晚的對話…');setTimeout(()=>{if(ORB==='think')ambient()},6500)}else ambient();
 ['#topicView','#mapView'].forEach(s=>{const v=$(s);v.style.opacity=0;v.style.pointerEvents='none'});
 updateUI();Object.assign(cam,camCity());applyCam();
 document.fonts&&document.fonts.ready.then(()=>renderNotes('doc'));

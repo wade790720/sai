@@ -1286,6 +1286,18 @@ export async function runtimeWorldLinks(): Promise<WorldLink[]> {
   return (await fetchJson<{ links: WorldLink[] }>('/v1/world/links')).links
 }
 
+export interface WorldSnapshot {
+  date: string
+  domains: { id: string; source_count: number; concept_count: number }[]
+  links: { a: string; b: string; count: number }[]
+}
+
+/** One stored snapshot per day, oldest first: numbers and ids only. The star map's timeline replays these. */
+export async function runtimeWorldHistory(): Promise<WorldSnapshot[]> {
+  const rows = (await fetchJson<{ snapshots: WorldSnapshot[] }>('/v1/world/history')).snapshots
+  return [...rows].sort((x, y) => x.date.localeCompare(y.date))
+}
+
 /** Questions whose stored answer cited nothing, grouped, with how often they were asked. */
 export async function runtimeWorldUnknowns(): Promise<WorldUnknown[]> {
   return (await fetchJson<{ unknowns: WorldUnknown[] }>('/v1/world/unknowns')).unknowns

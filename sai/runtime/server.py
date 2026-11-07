@@ -2108,6 +2108,9 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
             return
 
         if path == "/v1/world/history":
+            if not self._ui_request_allowed():
+                self._json(403, {"ok": False, "error": "forbidden_origin"})
+                return
             from sai.runtime.versions import ensure_today_snapshot, history
 
             ensure_today_snapshot(core)
