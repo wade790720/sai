@@ -46,6 +46,13 @@
     "retry": "重試",
     "check": "再確認一次"
   },
+  "mix": {
+    "library": "圖書館",
+    "personal": "個人脈絡",
+    "web": "網路",
+    "model": "模型自己的知識，沒有引用來源",
+    "next": "接著問"
+  },
   "used": {
     "notes_one": "用了你 {{count}} 個筆記",
     "notes_other": "用了你 {{count}} 個筆記",

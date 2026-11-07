@@ -11,6 +11,7 @@ import { useMessageIds } from '../highlight/useMessageIds'
 import { DemoReplyLabel } from '../sandbox/Sandbox'
 import { useToast } from '../shell/Toast'
 import { ThreadList } from './ThreadList'
+import { AnswerShape } from './AnswerShape'
 import { UsedLine } from './UsedLine'
 import './chat.css'
 
@@ -72,7 +73,7 @@ export function ChatView({ conv, onComposerFocusChange }: { conv: Conversation; 
           </header>
           <div className="sn-chat-stream">
             {messages.length === 0 && !reasoning && !attachments.delivery && <p className="sn-chat-empty">{t('main.empty')}</p>}
-            {messages.map((m) => {
+            {messages.map((m, i) => {
               // Only a message with its server id can be highlighted (the anchor stores that id).
               const sid = idOf(m)
               return m.role === 'USER' ? (
@@ -84,6 +85,7 @@ export function ChatView({ conv, onComposerFocusChange }: { conv: Conversation; 
                 <div key={m.id} className="sn-chat-turn sn-hl-msg" data-message-id={sid ?? undefined}>
                   <AssistantMessage message={m} mode="full" onWhyOpenChange={noop} onTraceReplay={noop} minimal />
                   {sid && hl.pins(sid)}
+                  <AnswerShape message={m} onAsk={i === messages.length - 1 && !reasoning ? (q) => void conv.submit(q) : undefined} />
                   <UsedLine message={m} />
                   <DemoReplyLabel />
                 </div>

@@ -106,6 +106,9 @@ export function replyMetadata(meta: Record<string, unknown> | undefined): Record
     model_switches: meta?.model_switches,
     // TRIGGERED-DISCOVERY-001: the cross-domain "maybe related" hints.
     discovery: Array.isArray(meta?.discovery) ? meta.discovery : [],
+    // SAI-307: what the cited sources add up to, and the questions to ask next.
+    source_mix: meta?.source_mix,
+    follow_ups: Array.isArray(meta?.follow_ups) ? meta.follow_ups : [],
   }
 }
 

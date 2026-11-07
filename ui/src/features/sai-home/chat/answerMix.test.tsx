@@ -1,0 +1,34 @@
+﻿import { renderToStaticMarkup } from 'react-dom/server'
+import { describe, expect, it, vi } from 'vitest'
+import type { StreamMessage } from '../../home/types'
+import { AnswerShape } from './AnswerShape'
+import { followUpsOf, mixOf } from './answerMix'
+
+vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (k: string) => k }) }))
+
+const msg = (metadata: Record<string, unknown>) => ({ id: 'm', role: 'ASSISTANT', content: 'x', metadata }) as unknown as StreamMessage
+const html = (metadata: Record<string, unknown>, onAsk?: (q: string) => void) => renderToStaticMarkup(<AnswerShape message={msg(metadata)} onAsk={onAsk} />)
+
+describe('answer shape', () => {
+  it('reads nothing from a message saved before the fields existed', () => {
+    expect(mixOf(undefined)).toBeNull()
+    expect(followUpsOf(undefined)).toEqual([])
+    expect(html({}, () => undefined)).toBe('')
+  })
+
+  it('draws the runtime mix and the follow-ups', () => {
+    const mix = { total: 3, parts: [{ kind: 'library', count: 2, share: 0.667 }, { kind: 'web', count: 1, share: 0.333 }] }
+    const out = html({ source_mix: mix, follow_ups: ['下一步呢？'] }, () => undefined)
+    expect(out).toContain('mix.library 67%')
+    expect(out).toContain('mix.web 33%')
+    expect(out).toContain('下一步呢？')
+  })
+
+  it('shows no follow-up on a message that cannot be asked from (not the newest)', () => {
+    expect(html({ follow_ups: ['下一步呢？'] })).toBe('')
+  })
+
+  it('says the answer rests on the model when nothing was cited', () => {
+    expect(html({ source_mix: { total: 1, parts: [{ kind: 'model', count: 1, share: 1 }] } })).toContain('mix.model 100%')
+  })
+})
