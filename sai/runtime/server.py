@@ -2020,7 +2020,27 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
         # separately: Self + Domains + Knowledge + Placements, already
         # cross-referenced and REJECTED-filtered.
         if path in ("/v1/world/graph", "/world/graph"):
+            from sai.runtime.versions import ensure_today_snapshot
+
+            ensure_today_snapshot(core)
             self._json(200, {"ok": True, "graph": core.world_graph.build()})
+            return
+
+        if path == "/v1/world/history":
+            from sai.runtime.versions import ensure_today_snapshot, history
+
+            ensure_today_snapshot(core)
+            since = (parse_qs(urlparse(self.path).query).get("since") or [""])[0]
+            self._json(200, {"ok": True, "snapshots": history(core, since)})
+            return
+
+        if path.startswith("/v1/versions/"):
+            from urllib.parse import unquote
+
+            from sai.runtime.versions import list_versions
+
+            subject_id = unquote(path[len("/v1/versions/"):])
+            self._json(200, {"ok": True, "subject_id": subject_id, "versions": list_versions(core, subject_id)})
             return
 
         # WORLD-001E: heavy-use observability. Every count/list below already

@@ -15,6 +15,7 @@ from pathlib import Path
 from typing import Any, Optional
 
 from sai.jsonl_store import append_jsonl_line
+from sai.runtime.versions import add_version
 from sai.models.schema import DEFAULT_MAX_OUTPUT_TOKENS, Capability, ModelRequest
 from sai.runtime.lexical_bridge import tokenize
 
@@ -510,10 +511,13 @@ def respond(core: Any, body: dict[str, Any]) -> dict[str, Any]:
         locate_quotes(library, result)
     if result.get("ok"):
         deps = dependencies(core, body)
+        prev = saved(core, body)
         result["at"] = _save(core, target_key(body), body.get("language"), result,
                              question=question, deps=deps)
         result["question"] = question
         result["stale"] = False
+        why = "first" if prev is None else (prev.get("stale_reason") or "regenerated")
+        add_version(core, target_key(body), str(result.get("summary") or ""), why, list(result.get("used") or []))
     return result
 
 
