@@ -8,6 +8,7 @@ catalogue is dropped.
 from __future__ import annotations
 
 import json
+import logging
 import re
 import threading
 from datetime import datetime, timezone
@@ -18,6 +19,8 @@ from sai.jsonl_store import append_jsonl_line
 from sai.runtime.versions import add_version
 from sai.models.schema import DEFAULT_MAX_OUTPUT_TOKENS, Capability, ModelRequest
 from sai.runtime.lexical_bridge import tokenize
+
+_log = logging.getLogger(__name__)
 
 MAX_SOURCES = 8
 PASSAGE_CHARS = 1200
@@ -529,6 +532,7 @@ def _quietly(fn: Any, *args: Any) -> Any:
     try:
         return fn(*args)
     except Exception:
+        _log.warning("%s failed; the answer is kept", getattr(fn, "__name__", "step"), exc_info=True)
         return None
 
 

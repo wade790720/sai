@@ -36,6 +36,7 @@ from pathlib import Path
 from typing import Any, Optional
 from uuid import uuid4
 
+from sai.changes import DOMAIN_CREATED, record_change
 from sai.cognition.universe import DEFAULT_OWNER_ID, universe_id_for_workspace
 from sai.errors import PersistenceError
 from sai.jsonl_store import append_jsonl_line, read_jsonl_safe
@@ -332,7 +333,13 @@ class DomainCandidateStore:
                     return existing  # TRACK-A A5: nothing new to support it — no row, no count change
                 return self._append_and_index(merged)
 
-            return self._append_and_index(self._new(workspace_id=workspace_id, label=label, observation=observation))
+            created = self._append_and_index(self._new(workspace_id=workspace_id, label=label, observation=observation))
+            if self._persist:
+                record_change(
+                    DOMAIN_CREATED, subject_kind="domain", subject_id=created.id,
+                    summary=f"New domain: {label}", tenant_id=workspace_id,
+                )
+            return created
 
     def _new(self, *, workspace_id: str, label: str, observation: DomainObservation) -> DomainCandidate:
         now = _utcnow()

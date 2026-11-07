@@ -36,6 +36,7 @@ from sai.knowledge.models import (
     Source,
     SourceKind,
 )
+from sai.changes import SOURCE_IMPORTED, record_change
 from sai.paths import get_sai_root
 
 PathLike = Union[str, Path]
@@ -296,6 +297,10 @@ def run_ingestion(
     manifest = _build_manifest(run)
     _write_json(manifest_path, manifest)
     run.manifest_path = str(manifest_path)
+    record_change(
+        SOURCE_IMPORTED, subject_kind="source", subject_id=knowledge_source_id, summary=f"Imported: {title}",
+        refs=[f"run:{run_id}"], tenant_id=request.requested_destination_scope.id,
+    )
     return run
 
 

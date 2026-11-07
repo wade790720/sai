@@ -33,6 +33,7 @@
       "runtime-event-history",
       "runtime-history-integrity",
       "runtime-history-api",
+      "change-log",
       "memory-record-store",
       "outcome-capture",
       "case-learning",

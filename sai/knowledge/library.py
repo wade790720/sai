@@ -14,6 +14,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Optional
 
+from sai.changes import LIBRARY_RESTRUCTURED, record_change
 from sai.jsonl_store import append_jsonl_line, read_jsonl_safe
 from sai.knowledge.independence import KeyResolver, source_independence_key
 from sai.knowledge.models import Source, SourceKind
@@ -272,8 +273,12 @@ class Library:
             no_code = Codes(self).missing(label_domain, label_topic)
             if no_code:  # codes are never reused, so a new shelf past the limit cannot be numbered
                 raise ValueError(no_code)
+            before = self._current(source_id)
             # Owner 2026-10-28: a moved source gets its number at once, like an accepted proposal.
-            return self._coded(self._append(source_id, domain=label_domain, topic=label_topic, by="owner", reason="owner"))
+            row = self._coded(self._append(source_id, domain=label_domain, topic=label_topic, by="owner", reason="owner"))
+            if not before or (before.get("domain"), before.get("topic")) != (label_domain, label_topic):
+                self._record_move(row)
+            return row
 
     def rename(self, source_id: str, title: str) -> Optional[dict[str, Any]]:
         """Owner rename of the display name. The shelf stays; the original title is untouched.
@@ -314,8 +319,16 @@ class Library:
         with self._lock:
             if not self._visible(source_id):
                 return None
-            return self._append(source_id, domain=label_domain, topic=label_topic, by="owner",
-                                reason=reason, title=label_title or None)
+            row = self._append(source_id, domain=label_domain, topic=label_topic, by="owner",
+                               reason=reason, title=label_title or None)
+            self._record_move(row)
+            return row
+
+    def _record_move(self, row: dict[str, Any]) -> None:
+        record_change(
+            LIBRARY_RESTRUCTURED, subject_kind="source", subject_id=str(row["source_id"]),
+            summary=f"Moved to {row['domain']} / {row['topic']}".rstrip(" /"), tenant_id=self.workspace_id,
+        )
 
     def display_title(self, source_id: str, source: Any = None) -> str:
         """The last Owner-approved display name, else the source title. Later moves keep it."""

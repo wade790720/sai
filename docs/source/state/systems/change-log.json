@@ -1,0 +1,5 @@
+{
+  "status": "verified",
+  "maturity": "VERIFIED",
+  "note": "SAI-302: append-only knowledge change log in data/changes/changes.jsonl (sai/changes.py; fields id, tenant_id, version, at, kind, subject_kind, subject_id, summary, refs). record_change() writes one row at each of eight points: source_imported (run_ingestion), source_activated (promote_bundle), concept_created (KnowledgeCandidateStore.append), concepts_merged (KnowledgeCandidateStore.merge, WorkspaceKnowledgeStore.merge_concepts), library_restructured (Library.reshelve, Library.place), summary_revised (essence._save), domain_created (DomainCandidateStore.form_or_reinforce), personal_context_changed (PersonalContextStore.create, so add and edit). A failed log write is logged and never blocks the original write. GET /v1/changes?since=&until=&kind= returns rows oldest first and a count per kind. Not RuntimeEvent history; no UI yet."
+}

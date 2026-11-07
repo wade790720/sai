@@ -753,10 +753,11 @@ nodes:
       - systems.runtime-history-integrity
       - systems.runtime-history-api
       - systems.loop-heartbeat
+      - systems.change-log
     serves:
       - see
       - own
-    why: 每一件發生過的事都有一列，首頁的動態與球的脈衝從這裡來。
+    why: 每一件發生過的事都有一列，首頁的動態與球的脈衝從這裡來。這裡記一輪執行做了什麼；知識變了什麼記在變更紀錄（change-log），兩份不混。
     horizon: v1
   - id: runtime-safety
     title: 本機邊界與資料完整性

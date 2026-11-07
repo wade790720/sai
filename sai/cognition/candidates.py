@@ -42,6 +42,7 @@ from uuid import uuid4
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
+from sai.changes import CONCEPT_CREATED, CONCEPTS_MERGED, record_change
 from sai.cognition.universe import UniverseRef
 from sai.errors import PersistenceError
 from sai.knowledge.concept_key import concept_key
@@ -389,7 +390,14 @@ class KnowledgeCandidateStore:
                     if hit.status == CONFIRMED_STATUS:
                         return hit
                     candidate = self._reinforced(hit, candidate)
+            is_new_concept = candidate.kind is CandidateKind.CONCEPT and candidate.id not in self._by_id
             self._write_row(candidate)
+            if is_new_concept and self._persist:
+                record_change(
+                    CONCEPT_CREATED, subject_kind="concept", subject_id=candidate.id,
+                    summary=f"New concept: {candidate.title}", refs=list(candidate.source_refs),
+                    tenant_id=candidate.owner.workspace_id,
+                )
         return candidate
 
     def _write_row(self, candidate: KnowledgeCandidate) -> None:
@@ -510,6 +518,12 @@ class KnowledgeCandidateStore:
                 self._write_row(drop.model_copy(update={"metadata": meta}))
                 if placements is not None:
                     copied.extend(_copy_placements(placements, workspace_id or keep.owner.workspace_id, keep_id, drop.id))
+        if self._persist:
+            record_change(
+                CONCEPTS_MERGED, subject_kind="concept", subject_id=keep_id,
+                summary=f"Merged {len(drop_ids)} concept(s) into {keep_id}", refs=list(drop_ids),
+                tenant_id=workspace_id or keep.owner.workspace_id,
+            )
         return {
             "keep": keep_id,
             "drop": list(drop_ids),
