@@ -39,11 +39,16 @@ _BLOCKING = {
 # Transient: exponential from the base, capped.
 _TRANSIENT = {
     E.RATE_LIMITED.value: (20, 300),
-    E.TIMEOUT.value: (15, 120),
     E.NETWORK.value: (15, 120),
     E.PROVIDER_ERROR.value: (15, 120),
     E.UNKNOWN.value: (15, 120),
 }
+# A model that hung until the timeout will most likely hang again, and each
+# retry costs a whole timeout (60 s for a cloud call). A short exponential
+# cooldown had already expired by the next call of the same turn, so the
+# Librarian waited for the model the answer had just given up on. Flat and
+# long instead; config `timeout_cooldown_seconds` sets it.
+DEFAULT_TIMEOUT_COOLDOWN_S = 300.0
 # INVALID_REQUEST, MALFORMED, NOT_CONFIGURED: no cooldown. The first two are
 # about one request, not the route; the last never made a network call.
 
@@ -113,6 +118,7 @@ class RouteState:
 class RouteHealth:
     def __init__(self, clock: Callable[[], float] = time.time, *, path: Optional[Path] = None) -> None:
         self._clock = clock
+        self.timeout_cooldown_s = DEFAULT_TIMEOUT_COOLDOWN_S
         self._routes: dict[tuple[str, str], RouteState] = {}
         self.path = path
         self._lock = threading.Lock()
@@ -190,6 +196,8 @@ class RouteHealth:
         wait: Optional[float] = None
         if code in _BLOCKING:
             wait = _BLOCKING[code]
+        elif code == E.TIMEOUT.value:
+            wait = self.timeout_cooldown_s
         elif code in _TRANSIENT:
             base, cap = _TRANSIENT[code]
             wait = min(cap, base * 2 ** (s.consecutive_failures - 1))

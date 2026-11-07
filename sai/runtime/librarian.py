@@ -99,6 +99,7 @@ def judge(
     *,
     provider: Optional[str] = None,
     allow_fallback: bool = True,
+    deadline_s: Optional[float] = None,
 ) -> dict[str, Any]:
     """One model call through the turn's router. Never raises for a model problem."""
     rows = catalogue_rows(catalog)
@@ -109,11 +110,13 @@ def judge(
                        metadata={"purpose": "librarian"})
     try:
         with call_scope(stage="librarian"):
-            resp = router.generate_request(req, provider=provider, allow_fallback=allow_fallback)
+            # The answer is already written; the Librarian may only delay it by deadline_s.
+            bound = {"deadline_s": deadline_s} if deadline_s is not None else {}
+            resp = router.generate_request(req, provider=provider, allow_fallback=allow_fallback, **bound)
     except Exception:  # noqa: BLE001 — no usable model: skip, never an error for the turn
         return skipped("no_model", len(rows))
     if resp.status != "ok":
-        return skipped("no_model", len(rows))
+        return skipped("timeout" if resp.error_code == "TIMEOUT" else "no_model", len(rows))
     by_id = {str(e["cite_id"]).upper(): e for e in catalog if e.get("cite_id")}
     parsed = parse(resp.text, set(by_id))
     out = {"ran": True, "reason": None if parsed else "invalid_json", "k": len(rows),

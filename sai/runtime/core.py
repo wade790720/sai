@@ -770,14 +770,16 @@ class SaiCore:
                     model_req, provider=provider_hint, allow_fallback=self.allow_fallback, on_attempt=live_attempt))
                 self.research_service._research_finish(research, request, model_resp)
             else:
+                deadline = getattr(self.router, "chat_deadline_seconds", None)
                 model_resp = self.router.generate_request(
                     model_req,
                     provider=provider_hint,
                     allow_fallback=self.allow_fallback,
                     on_attempt=on_attempt,
+                    **({"deadline_s": deadline()} if deadline else {}),
                 )
             # RUNTIME-ANSWER-THEN-RELATE-001 §5: after the answer, before finalize.
-            relate = None if research is not None else self._relate(request, assembled, model_resp, provider_hint)
+            relate = None if research is not None else self._relate(run, request, assembled, model_resp, provider_hint)
             response = self._finalize(request, run, model_resp, started, owning_session, relate=relate)
             if research is not None:
                 response.metadata["research"] = self.research_service._research_summary(research, response)
@@ -806,7 +808,7 @@ class SaiCore:
                 run=run,
             )
 
-    def _relate(self, request: SaiRequest, assembled: Any, model_resp: ModelResponse,
+    def _relate(self, run: Any, request: SaiRequest, assembled: Any, model_resp: ModelResponse,
                 provider_hint: Optional[str]) -> Optional[dict[str, Any]]:
         """The Librarian for one turn, or None with the flag off. It judges this turn's
         catalogue (an empty catalogue needs no call)."""
@@ -815,8 +817,20 @@ class SaiCore:
         catalog = list(getattr(assembled, "relate_catalog", None) or [])
         if model_resp.status != "ok" or not (model_resp.text or "").strip():
             return librarian.skipped("no_answer", len(catalog))
-        return librarian.judge(self.router, request.input, model_resp.text, catalog,
-                               provider=provider_hint, allow_fallback=self.allow_fallback)
+        if not librarian.catalogue_rows(catalog):
+            return librarian.skipped("empty_catalogue")
+        deadline = getattr(self.router, "librarian_deadline_seconds", None)
+        self._emit_event(run, RuntimeEventType.LIBRARIAN_STARTED, status="ok")
+        t0 = time.perf_counter()
+        result = librarian.judge(self.router, request.input, model_resp.text, catalog,
+                                 provider=provider_hint, allow_fallback=self.allow_fallback,
+                                 deadline_s=deadline() if deadline else None)
+        self._emit_event(run, RuntimeEventType.LIBRARIAN_COMPLETED,
+                         status="ok" if result.get("ran") else "skipped",
+                         provider=result.get("provider"), model=result.get("model"),
+                         latency_ms=round((time.perf_counter() - t0) * 1000),
+                         outcome="ran" if result.get("ran") else "skipped", reason=result.get("reason"))
+        return result
 
     # -- LIVING-004B/C/D research: public seam, body in research_service.py --
 

@@ -26,6 +26,10 @@ class RuntimeEventType(str, Enum):
     MODEL_REQUEST_STARTED = "model.request.started"
     MODEL_REQUEST_COMPLETED = "model.request.completed"
     MODEL_REQUEST_FAILED = "model.request.failed"
+    # After the answer: the Librarian looks for related notes. Provider, model,
+    # latency and outcome only, never text.
+    LIBRARIAN_STARTED = "librarian.started"
+    LIBRARIAN_COMPLETED = "librarian.completed"
     CORE_RESPONSE_STARTED = "core.response.started"
     CORE_RESPONSE_COMPLETED = "core.response.completed"
     CORE_RUN_DEGRADED = "core.run.degraded"
@@ -130,6 +134,8 @@ EVENT_TO_STATE: dict[str, str] = {
     RuntimeEventType.MODEL_REQUEST_STARTED.value: "WAITING_MODEL",
     RuntimeEventType.MODEL_REQUEST_COMPLETED.value: "WAITING_MODEL",
     RuntimeEventType.MODEL_REQUEST_FAILED.value: "WAITING_MODEL",
+    RuntimeEventType.LIBRARIAN_STARTED.value: "RELATING",
+    RuntimeEventType.LIBRARIAN_COMPLETED.value: "RELATING",
     RuntimeEventType.CORE_RESPONSE_STARTED.value: "RESPONDING",
     RuntimeEventType.CORE_RESPONSE_COMPLETED.value: "RESPONDING",
     RuntimeEventType.CORE_RUN_DEGRADED.value: "DEGRADED",

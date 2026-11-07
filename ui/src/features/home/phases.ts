@@ -3,6 +3,7 @@ export const PHASES = [
   { key: 'understanding', states: ['RECEIVING', 'UNDERSTANDING'] },
   { key: 'routing', states: ['ROUTING'] },
   { key: 'model', states: ['WAITING_MODEL'] },
+  { key: 'relating', states: ['RELATING'] },
   { key: 'responding', states: ['RESPONDING', 'COMPLETED', 'DEGRADED'] },
 ] as const
 
@@ -28,6 +29,8 @@ const EVENT_TO_STATE: Record<string, string> = {
   'model.request.started': 'WAITING_MODEL',
   'model.request.completed': 'WAITING_MODEL',
   'model.request.failed': 'WAITING_MODEL',
+  'librarian.started': 'RELATING',
+  'librarian.completed': 'RELATING',
   'core.response.started': 'RESPONDING',
   'core.response.completed': 'RESPONDING',
   'core.run.degraded': 'DEGRADED',

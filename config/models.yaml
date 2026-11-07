@@ -18,6 +18,13 @@
 library_call_timeout_seconds: 120
 # DOMAIN-REPORT-P0-001: each step of a Domain report gets at least this many seconds.
 domain_report_call_timeout_seconds: 300
+# RUNTIME-CHAT-LATENCY-001: a stuck model must not hold a turn for minutes.
+# A model that timed out is skipped for this many seconds (not retried in the same turn).
+timeout_cooldown_seconds: 300
+# Total wait for a chat answer across the whole model chain; past it the turn fails clearly.
+chat_deadline_seconds: 180
+# Most the Librarian (related notes, after the answer) may add to a turn; past it relate is skipped.
+librarian_deadline_seconds: 20
 # MODEL-STARTUP-CHECK-001: after startup, check once in the background each enabled
 # provider's current model (one short request each; skipped if checked < 10 min ago).
 # false = no check at startup.

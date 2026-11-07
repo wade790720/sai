@@ -33,6 +33,7 @@
     "understanding": "Reading your question…",
     "routing": "Getting ready to answer…",
     "model": "Thinking…",
+    "relating": "Finding related notes…",
     "responding": "Writing the reply…",
     "failed": "This reply did not finish."
   },

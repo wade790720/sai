@@ -1,11 +1,17 @@
 system:
   name: Sai
-  version: "0.38"
+  version: "0.39"
   type: Personal Cognitive Operating System
   project_root: "C:\\Users\\Wade_TPE\\Documents\\Sai"
   status: Active
   authority: Wade + Sai Architecture Review
   change_note: >
+    2026-11-07 (RUNTIME-CHAT-LATENCY-001, Owner ticket): version 0.39. A
+    stuck model no longer holds a turn for minutes: TIMEOUT cools a model for
+    timeout_cooldown_seconds (300) instead of 15 s, the answer chain has a
+    total deadline (chat_deadline_seconds, 180) and the Librarian may add at
+    most librarian_deadline_seconds (20), then relate is skipped with reason
+    timeout. New events librarian.started and librarian.completed.
     2026-11-07 (DESKTOP-TAURI-001, ADR-111, Owner decision 2026-11-06):
     version 0.38. Owner-only Windows desktop shell starts or attaches to
     local Python with explicit process ownership and packaged UI resources.
