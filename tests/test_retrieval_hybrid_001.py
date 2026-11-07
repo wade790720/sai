@@ -350,6 +350,25 @@ def test_a_grant_is_for_the_service_the_owner_saw(tmp_path: Path) -> None:
     assert core.library_jobs.retrieval_permit(1) == "engine_changed"
 
 
+def test_the_preview_says_why_a_given_consent_no_longer_works(tmp_path: Path, monkeypatch) -> None:
+    core = _core(tmp_path, MockEmbedding())
+    jobs = core.library_jobs
+    assert jobs.retrieval_preview()["problem"] is None
+    grant = _grant(core, max_tokens=10, ttl_hours=1)
+    assert jobs.retrieval_preview()["problem"] is None
+    assert jobs.retrieval_permit(10) is None
+    assert jobs.retrieval_preview()["problem"] == "token_budget"
+    core.assembler.hybrid_retriever.embedder.embedding_model = "mock-embed-2"
+    assert jobs.retrieval_preview()["problem"] == "engine_changed"
+    core.assembler.hybrid_retriever.embedder.embedding_model = "mock-embed"
+    later = library_jobs._now() + timedelta(hours=2)
+    monkeypatch.setattr(library_jobs, "_now", lambda: later)
+    preview = jobs.retrieval_preview()
+    assert preview["grant"] is None and preview["problem"] == "grant_expired"
+    jobs.revoke(grant["id"])
+    assert jobs.retrieval_preview()["problem"] is None  # a revoke is the person's own choice, not a problem
+
+
 @pytest.mark.parametrize("options", [{}, {"ttl_hours": 10_000}])
 def test_a_retrieval_grant_lasts_thirty_days_by_default_and_at_most(tmp_path: Path, options: dict) -> None:
     core = _core(tmp_path, MockEmbedding())

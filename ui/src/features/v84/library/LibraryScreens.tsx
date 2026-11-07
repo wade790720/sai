@@ -21,6 +21,7 @@ import {
 } from './model'
 import type { LibraryStore } from './useLibraryData'
 import { MockBlock } from '../mock'
+import { RetrievalConsent } from './RetrievalConsent'
 import './library.css'
 
 type Ask = (source: { id: string; title: string; summary: string }) => void
@@ -153,6 +154,7 @@ function HomeScreen({ ctx, domain }: { ctx: LibraryContext; domain: string | nul
           ? need.map((n) => <div key={n.go + n.text} className={`pin c-${n.tone}`} data-go={n.go}><p>{n.text}</p></div>)
           : <p className="lnone">現在沒有需要你決定的事。</p>}
       </div>
+      <RetrievalConsent />
       <h3 className="sh" data-n="lshelves">書架</h3>
       {rows.length === 0 && <p className="lnone">架上還沒有來源。到首頁，用輸入框旁的「檔案」或「資料夾」加入來源。</p>}
       {rows.map((d) => (

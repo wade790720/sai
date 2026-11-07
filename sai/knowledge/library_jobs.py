@@ -326,11 +326,29 @@ class LibraryJobs:
         if embedder is None:
             raise ReorgError("not_available", 404)
         scope = self.retrieval.status(self.library.workspace_id)
+        grant = self._retrieval_grant()
         return {"purpose": RETRIEVAL, "provider": embedder.name,
                 "models": [embedder.embedding_model, embedder.rerank_model], "egress_host": embedder.host,
                 "scope": {"passages": scope["passages"], "chars": scope["chars"]},
                 "index": {"rows": scope["rows"], "pending": scope["pending"]},
-                "grant": self._retrieval_grant()}
+                "grant": grant, "problem": self._retrieval_problem(grant)}
+
+    def _retrieval_problem(self, grant: Optional[dict[str, Any]]) -> Optional[str]:
+        """Why turns stay lexical although a person gave consent, or None: the grant ran out
+        (grant_expired, token_budget, cost_budget) or no longer matches the configured service
+        (engine_changed, provider_not_allowed). None as well when no grant was ever made or it was revoked."""
+        if grant is None:
+            row = self._retrieval_row  # set by _retrieval_grant(); revoked rows never get here
+            return self.grant_problem(row, paid=True) if row is not None else None
+        problem = self._retrieval_usable(grant)
+        if problem:
+            return problem
+        used = int(grant.get("used_tokens_est") or 0)
+        if used >= int(grant["max_tokens"]):
+            return "token_budget"
+        if grant.get("max_cost_usd") is not None and grant.get("price_per_mtok_usd")                 and used / 1_000_000 * float(grant["price_per_mtok_usd"]) >= float(grant["max_cost_usd"]):
+            return "cost_budget"
+        return None
 
     def _retrieval_usable(self, grant: dict[str, Any]) -> Optional[str]:
         """Why this retrieval grant cannot pay now (budget apart), or None."""
