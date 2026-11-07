@@ -11,11 +11,11 @@ const RID={};
 const MK='<em class="v84r-mockchip">MOCK · 待補</em>',REAL='<em class="v84r-realchip">真資料</em>';
 const __mark=(el,label)=>{if(!el)return;if(label)el.dataset.mock=label;else{delete el.dataset.mock;el.querySelectorAll(':scope>.v84r-todo').forEach(x=>x.remove())}};
 function __applyReal(DIST,mk){const R=ADAPT.domains||[];
- if(!MOCK){DIST.length=0;R.forEach((r,i)=>{RID[r.id]='r_'+i;DIST.push(mk({id:'r_'+i,l:r.label,ang:R.length===1?0:-70+i*140/(R.length-1),orb:i%2?420:340,src:r.count,unit:r.unit,conf:null,q:0,real:1,r:16+Math.sqrt(Math.max(1,r.count))*1.9,last:'',since:'',
+ if(!MOCK){DIST.length=0;R.forEach((r,i)=>{RID[r.id]='r_'+i;DIST.push(mk({id:'r_'+i,l:r.label,ang:R.length===1?0:-70+i*140/(R.length-1),orb:i%2?420:340,src:r.count,unit:r.unit,conf:null,q:0,real:1,rid:r.id,r:16+Math.sqrt(Math.max(1,r.count))*1.9,last:'',since:'',
    topics:r.concepts.length?r.concepts.map(c=>['rc_'+c.id,c.label,c.n]):[['re_'+i,'（還沒有概念）',0]]}))});return}
  const slots=DIST.filter(d=>d.side==='k');
  R.forEach((r,i)=>{let d=slots[i];if(!d){d=mk({id:'r_'+i,l:'',ang:-80+((i*47)%160),orb:470,src:1});DIST.push(d)}
-  d.real=1;d.l=r.label;d.src=r.count;d.unit=r.unit;d.r=16+Math.sqrt(Math.max(1,r.count))*1.9;d.forming=0;delete d.fog;d.last='待補';d.since='';
+  d.real=1;d.rid=r.id;d.l=r.label;d.src=r.count;d.unit=r.unit;d.r=16+Math.sqrt(Math.max(1,r.count))*1.9;d.forming=0;delete d.fog;d.last='待補';d.since='';
   d.mockTopics=d.topics;d.topics=r.concepts.length?r.concepts.map(c=>['rc_'+c.id,c.label,c.n]):[['re_'+i,'（還沒有概念）',0]]});
  slots.slice(R.length).forEach(d=>{d.l=d.l+'（MOCK）'})}
 function __realThreads(){const R=ADAPT.threads();return `<h3 class="sh">你的對話 ${REAL}</h3><div class="thrs">${R.length?R.map(t=>`<button class="thr" data-real="${esc(t.id)}"><b>${esc(t.title)}</b><span>${esc(t.when)}</span><i>→</i></button>`).join(''):'<p class="sub">還沒有對話。在下方輸入，就會開始第一個。</p>'}</div>`}
@@ -434,8 +434,42 @@ function tweenT(to,dur){if(RM)dur=1;return new Promise(res=>{const f=MAPT,t0=per
 
 /* ───────── 側欄（星圖） ───────── */
 function growthOf(d){if(d.growth)return d.growth;const R=rng(hash(d.id)),w=[...Array(8)].map(()=>.3+R()),s=w.reduce((a,b)=>a+b);return d.growth=w.map(x=>Math.round(x/s*d.src))}
-function spark(arr){const W=272,H=48,m=Math.max(1,...arr),bw=W/arr.length;
- return `<svg class="spark" viewBox="0 0 ${W} ${H}">${arr.map((v,i)=>{const h=Math.max(2,(v/m)*(H-8));return `<rect x="${(i*bw+4).toFixed(1)}" y="${(H-h).toFixed(1)}" width="${(bw-8).toFixed(1)}" height="${h.toFixed(1)}" rx="3" class="${i===arr.length-1?'cur':''}"/>`}).join('')}</svg><div class="sparkx"><span>${D(FD)&&D(FD).ex?'剛開始':'3 月'}</span><span>這個月</span></div>`}
+function spark(arr,left,right){const W=272,H=48,m=Math.max(1,...arr),bw=W/arr.length;
+ return `<svg class="spark" viewBox="0 0 ${W} ${H}">${arr.map((v,i)=>{const h=Math.max(2,(v/m)*(H-8));return `<rect x="${(i*bw+4).toFixed(1)}" y="${(H-h).toFixed(1)}" width="${(bw-8).toFixed(1)}" height="${h.toFixed(1)}" rx="3" class="${i===arr.length-1?'cur':''}"/>`}).join('')}</svg><div class="sparkx"><span>${left||(D(FD)&&D(FD).ex?'剛開始':'3 月')}</span><span>${right||'這個月'}</span></div>`}
+const AUTO_KEYS=['suggest','tell','do'];
+const OPEN_TXT={red:o=>`「${o.title}」被挑戰過 ${o.n} 次`,ask:o=>`問過 ${o.n} 次，沒有找到來源：${o.title}`,pen:o=>`主張「${o.title}」還沒確認`};
+const OPEN_CLS={red:'red',ask:'attn',pen:'pen'};
+const dayNo=t=>Math.floor(new Date(t.getFullYear(),t.getMonth(),t.getDate()).getTime()/864e5+.5);
+function agoText(iso){const t=new Date(iso);if(isNaN(t))return '';const n=dayNo(new Date())-dayNo(t);return n<1?'今天':n<31?`${n} 天前`:`${Math.floor(n/30)} 個月前`}
+function monthsText(iso){const t=new Date(iso);if(isNaN(t))return '';const n=Math.floor((dayNo(new Date())-dayNo(t))/30);return n<1?'這個月開始':`已 ${n} 個月`}
+const monthName=m=>`${+m.slice(5,7)} 月`;
+function districtMeta(d,P){return [`${d.src} ${d.unit}`,`${P.sources} 份來源`,monthsText(P.since),P.last_seen?`上次來：${agoText(P.last_seen)}`:''].filter(Boolean).join(' · ')}
+/* Five blocks of one real domain. A block with nothing stored behind it is left out. */
+function districtBlocks(d,P,links){
+ const m=P.month,ms=P.months,bits=[],now=new Date(),cur=`${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,'0')}`;
+ if(m.sources_added>0)bits.push(`這個月多了 ${m.sources_added} 份來源`);
+ if(m.concepts_new>0)bits.push(`新增 ${m.concepts_new} 個概念`);
+ const story=bits.length?bits.join('，')+'。':m.sources_added==null?'這個月還沒有新增概念。':m.sources_added===0?'這個月沒有新變化。':'這個月沒有新增。';
+ const ai=Math.max(0,AUTO_KEYS.indexOf(P.automation));
+ return `<h4>它怎麼長大的</h4>${ms.length>1?spark(ms.map(x=>x.sources),monthName(ms[0].month),ms[ms.length-1].month===cur?'這個月':monthName(ms[ms.length-1].month)):'<p class="empty">每天記一次來源數，過一個月就看得到它長大的樣子。</p>'}<p class="expl">${esc(story)}</p>
+${P.goals.length?`<h4>它在幫你</h4><div class="chips">${P.goals.map(x=>`<span>${esc(x)}</span>`).join('')}</div>`:''}
+${links}
+${P.opens.length?`<h4>還沒解決</h4><ul class="rec opens">${P.opens.map(o=>`<li ${o.ref&&TOP['rc_'+o.ref]?`data-go="topic:rc_${esc(o.ref)}"`:''}><span class="ok-${OPEN_CLS[o.k]}"><i></i>${esc(OPEN_TXT[o.k](o))}</span></li>`).join('')}${P.opens_more>0?`<li class="expl">還有 ${P.opens_more} 件</li>`:''}</ul>`:''}
+<h4>Sai 在這裡可以</h4><div class="seg" id="auto">${AUTO.map((a,i)=>`<button data-a="${i}" aria-pressed="${ai===i}">${a}</button>`).join('')}</div>
+<p class="expl">${AUTO_EXPL[ai]}</p><p class="expl">${d.autoErr?'沒有存成，再按一次。':'目前只記下你的選擇，整理的方式還沒照它改。'}</p>
+${P.tidy>0&&ai===0&&!NUDGED?`<div class="nudge"><p>過去 30 天這個領域有 ${P.tidy} 次整理（合併概念）。要讓 Sai 以後「做了再告訴我」嗎？</p><div class="opts"><button class="opt" data-nd="yes">好，做了再告訴我</button><button class="opt quiet" data-nd="no">維持只建議</button></div></div>`:''}`}
+function demoBlocks(d){const g=growthOf(d);return `<div class="v84r-mockblock" data-mock="區域的成長、未解決的事與自動化">
+<h4>它怎麼長大的${MK}</h4>${spark(g)}<p class="expl">${esc(d.story||`這個月多了 ${g[g.length-1]} 份。`)}</p>
+${d.goals?`<h4>它在幫你${MK}</h4><div class="chips">${d.goals.map(x=>`<span>${esc(x)}</span>`).join('')}</div>`:''}
+${d.opens?`<h4>還沒解決${MK}</h4><ul class="rec opens">${d.opens.map(o=>`<li ${o.go?`data-go="${o.go}"`:''}><span class="ok-${o.k}"><i></i>${esc(o.t)}</span></li>`).join('')}</ul>`:''}
+<h4>Sai 在這裡可以${MK}</h4><div class="seg" id="auto">${AUTO.map((a,i)=>`<button data-a="${i}" aria-pressed="${d.auto===i}">${a}</button>`).join('')}</div>
+<p class="expl">${AUTO_EXPL[d.auto]}</p>
+${d.id==='d_arch'&&d.auto===0&&!NUDGED?`<div class="nudge"><p>過去 30 天我在這裡整理了 14 次，你改回 0 次。要讓我「做了再告訴你」嗎？</p><div class="opts"><button class="opt" data-nd="yes">好，做了再告訴我</button><button class="opt quiet" data-nd="no">維持只建議</button></div></div>`:''}</div>`}
+function setAuto(d,i){NUDGED=true;
+ if(!d.real){d.auto=i;renderSide();log('you',`把「${d.l}」改成「${AUTO[i]}」`);return}
+ const P=ADAPT.districts&&ADAPT.districts[d.rid];if(!P)return;
+ const prev=P.automation;P.automation=AUTO_KEYS[i];d.autoErr=false;renderSide();
+ Promise.resolve(ADAPT.setAutomation(d.rid,AUTO_KEYS[i])).catch(()=>{P.automation=prev;d.autoErr=true;renderSide()})}
 function renderSide(){const s=$('#mapside');if(YSEL&&LV==='city'){s.innerHTML=selfSide();return}if(TRAIL&&LV==='city'){s.innerHTML=trailSide();return}if(FSEL&&LV==='city'){s.innerHTML=frontierSide();return}
  if(LV==='city'&&!CSEL){const list=Y10?ALL:DIST,you=list.filter(d=>d.side==='you').length;
   s.innerHTML=`<small class="over">${VIEWMODE==='terrain'?'地形':'星圖'}</small><h2>${Y10?'10 年後':'現在'}</h2><p class="meta">${MOCK?`${list.length} 個區域 · 你這一側 ${you} 區`:`${list.length} 個區域`}</p>
@@ -448,19 +482,13 @@ ${!MOCK&&!list.length?'<p class="empty">星圖上還沒有區域。</p><p class=
 ${Y10?'<p class="expl">寫作變成你每天的事，往內靠了；半馬跑完了，慢慢退到遠處。遠方的小點是好幾年沒去的區域，它們還在，只是安靜了。</p>':''}
 </div>${frontierList()}${BRIDGES.length?`<h4>${MOCK?'最近長出的連結'+MK:'領域之間的連結'}</h4><ul class="rec">${BRIDGES.map(b=>`<li data-b="${b.id}"><span class="bl"><i class="${b.isnew?'nw':''}"></i>${esc(D(b.a).l)} ↔ ${esc(D(b.b).l)}</span><span>${MOCK?b.when:b.w+' 個共用概念 · '+b.when+' 起'}</span></li>${MOCK?'':bridgeNames(b)}`).join('')}</ul>`:''}
 <p class="expl" style="margin-top:26px">不確定某個顏色或標記的意思？按右上角的 <b>?</b>。</p>`;return}
- const d=D(FD),g=growthOf(d),brs=BRIDGES.filter(b=>b.a===d.id||b.b===d.id);
+ const d=D(FD),brs=BRIDGES.filter(b=>b.a===d.id||b.b===d.id),P=d.real&&ADAPT.districts?ADAPT.districts[d.rid]:null,
+  realLinks=!MOCK&&brs.length?`<h4>它連到</h4><ul class="rec">${brs.map(b=>`<li data-b="${b.id}"><span class="bl"><i></i>${esc(D(b.a===d.id?b.b:b.a).l)}</span><span>${b.w} 個共用概念</span></li>${bridgeNames(b)}`).join('')}</ul>`:'',
+  demoLinks=MOCK&&brs.length?`<div class="v84r-mockblock" data-mock="示範的連結"><h4>它連到${MK}</h4><ul class="rec">${brs.map(b=>`<li data-b="${b.id}"><span class="bl"><i class="${b.isnew?'nw':''}"></i>${esc(b.l)}</span><span>${b.when}</span></li>`).join('')}</ul></div>`:'';
  s.innerHTML=`${LV==='city'?'<div class="zrow"><button class="opt pri" data-zin>走進這一區 ＋</button><button class="opt quiet" data-cclose>← 回到星圖</button></div>':''}<small class="over">${d.side==='you'?'你這一側':'區域'}</small><h2>${esc(d.l)}</h2>
-<p class="meta">${MOCK?`${d.ex?d.year+' 年開始':esc(d.since||'')} · ${d.src} ${d.unit||(d.side==='you'?'則':'份來源')} · 上次來：${esc(d.last)}${d.real?MK:''}`:`${d.src} ${d.unit}`}</p>
+<p class="meta">${P?esc(districtMeta(d,P)):MOCK?`${d.ex?d.year+' 年開始':esc(d.since||'')} · ${d.src} ${d.unit||(d.side==='you'?'則':'份來源')} · 上次來：${esc(d.last)}${d.real?MK:''}`:`${d.src} ${d.unit}`}</p>
 ${d.forming?`<div class="nudge"><p>這是我提議的區域：三週內出現 41 筆。要成立嗎？</p><div class="opts"><button class="opt" data-f="yes">成立</button><button class="opt quiet" data-f="no">先不要</button></div></div>`:''}
-${!MOCK&&brs.length?`<h4>它連到</h4><ul class="rec">${brs.map(b=>`<li data-b="${b.id}"><span class="bl"><i></i>${esc(D(b.a===d.id?b.b:b.a).l)}</span><span>${b.w} 個共用概念</span></li>${bridgeNames(b)}`).join('')}</ul>`:''}
-<div class="v84r-mockblock" data-mock="區域的成長、未解決的事與自動化">
-<h4>它怎麼長大的${MK}</h4>${spark(g)}<p class="expl">${esc(d.story||`這個月多了 ${g[g.length-1]} 份。`)}</p>
-${d.goals?`<h4>它在幫你${MK}</h4><div class="chips">${d.goals.map(x=>`<span>${esc(x)}</span>`).join('')}</div>`:''}
-${MOCK&&brs.length?`<h4>它連到${MK}</h4><ul class="rec">${brs.map(b=>`<li data-b="${b.id}"><span class="bl"><i class="${b.isnew?'nw':''}"></i>${esc(b.l)}</span><span>${b.when}</span></li>`).join('')}</ul>`:''}
-${d.opens?`<h4>還沒解決${MK}</h4><ul class="rec opens">${d.opens.map(o=>`<li ${o.go?`data-go="${o.go}"`:''}><span class="ok-${o.k}"><i></i>${esc(o.t)}</span></li>`).join('')}</ul>`:''}
-<h4>Sai 在這裡可以${MK}</h4><div class="seg" id="auto">${AUTO.map((a,i)=>`<button data-a="${i}" aria-pressed="${d.auto===i}">${a}</button>`).join('')}</div>
-<p class="expl">${AUTO_EXPL[d.auto]}</p>
-${d.id==='d_arch'&&d.auto===0&&!NUDGED?`<div class="nudge"><p>過去 30 天我在這裡整理了 14 次，你改回 0 次。要讓我「做了再告訴你」嗎？</p><div class="opts"><button class="opt" data-nd="yes">好，做了再告訴我</button><button class="opt quiet" data-nd="no">維持只建議</button></div></div>`:''}</div>
+${d.real?(P?districtBlocks(d,P,realLinks):`${realLinks}<p class="empty">這個領域的細節讀不到，重新整理再試一次。</p>`):''}${demoLinks}${d.real?'':demoBlocks(d)}
 ${d.side==='k'?(x=>x?`<h4>原件</h4><ul class="rec"><li data-go="lib:${esc(x.key)}">在圖書館看這個領域的書架<span>${x.count} 份 →</span></li></ul>`:'')(ADAPT.library.domainShelf(d.l)):''}<h4>${d.real?'概念 '+REAL:'主題'}</h4><ul class="rec">${d.topics.map(t=>`<li data-t="${t[0]}">${esc(t[1])}<span>${t[2]} ${d.real?'個來源':'份'}</span></li>`).join('')}</ul>`}
 $('#mapside').addEventListener('click',e=>{
  if(e.target.closest('[data-zin]')){CSEL=null;go('district');return}
@@ -469,8 +497,8 @@ $('#mapside').addEventListener('click',e=>{
  const y=e.target.closest('[data-y]');if(y){setY10(y.dataset.y==='1');return}
  const b=e.target.closest('[data-b]');if(b){hlBridge(b.dataset.b);return}
  const d=D(FD);
- const a=e.target.closest('#auto button');if(a){d.auto=+a.dataset.a;NUDGED=true;renderSide();log('you',`把「${d.l}」改成「${AUTO[d.auto]}」`);return}
- const nd=e.target.closest('[data-nd]');if(nd){NUDGED=true;if(nd.dataset.nd==='yes'){d.auto=1;log('you',`讓 Sai 在「${d.l}」做了再告訴你`)}renderSide();return}
+ const a=e.target.closest('#auto button');if(a){setAuto(d,+a.dataset.a);return}
+ const nd=e.target.closest('[data-nd]');if(nd){if(nd.dataset.nd==='yes')setAuto(d,1);else{NUDGED=true;renderSide()}return}
  const f=e.target.closest('[data-f]');if(f){if(f.dataset.f==='yes'){d.forming=0;Q.q2=Q.q2||'好';refreshDist(d);log('you','讓「個人財務」成為正式區域')}renderSide();return}
  const t=e.target.closest('[data-t]');if(t){FT=t.dataset.t;go('topic')}});
 

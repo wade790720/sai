@@ -1291,6 +1291,30 @@ export async function runtimeWorldUnknowns(): Promise<WorldUnknown[]> {
   return (await fetchJson<{ unknowns: WorldUnknown[] }>('/v1/world/unknowns')).unknowns
 }
 
+export type DistrictAutomation = 'suggest' | 'tell' | 'do'
+export interface DistrictOpen { k: 'red' | 'ask' | 'pen'; title: string; n?: number; ref?: string }
+/** What the star-map panel of one domain shows. Every field is a stored fact. */
+export interface WorldDistrict {
+  sources: number
+  since: string
+  last_seen: string
+  months: { month: string; sources: number }[]
+  month: { sources_added: number | null; concepts_new: number }
+  tidy: number
+  goals: string[]
+  opens: DistrictOpen[]
+  opens_more: number
+  automation: DistrictAutomation
+}
+
+export async function runtimeWorldDistricts(): Promise<Record<string, WorldDistrict>> {
+  return (await fetchJson<{ districts: Record<string, WorldDistrict> }>(`/v1/world/districts?tz_offset_minutes=${-new Date().getTimezoneOffset()}`)).districts
+}
+
+export async function runtimeSetDomainAutomation(id: string, automation: DistrictAutomation): Promise<void> {
+  await fetchJson(`/v1/world/domains/${encodeURIComponent(id)}`, { method: 'PATCH', body: JSON.stringify({ automation }) })
+}
+
 export async function runtimeWorldGraph(): Promise<PersonalWorldGraph> {
   const data = await fetchJson<{ ok: boolean; graph: PersonalWorldGraph }>('/v1/world/graph')
   return data.graph
