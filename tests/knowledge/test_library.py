@@ -216,6 +216,39 @@ def test_domain_placement_concept_and_citations(tmp_path: Path):
     assert library.page(via.id)["citation_count"] == 1
 
 
+def test_the_source_list_reads_each_shelf_file_once(tmp_path: Path, monkeypatch):
+    import sai.knowledge.library as library_module
+    import sai.knowledge.library_reorg as reorg_module
+
+    library, _service, _cid, staged = _stage(tmp_path)
+    library.conversations = ConversationStore(persist=False)
+    note = f"source.ingest.{staged['課/週/章/note.html']['run_id']}"
+    loose = f"source.ingest.{next(item for path, item in staged.items() if path.endswith('loose.html'))['run_id']}"
+    library.reshelve(note, domain="自訂領域", topic="自訂主題")
+    library.rename(loose, "新名字")
+    library.conversations.append_message(
+        thread_id="t", role="assistant", content="答", workspace_id=WS,
+        metadata={"citations": [{"source_id": note}], "post_turn_basis": [{"source_ref": note}]},
+    )
+    library.list_sources()  # the document index is cached per shelf state; this request builds it
+
+    reads: dict[str, int] = {}
+    real = library_module.read_jsonl_safe
+
+    def counting(path):
+        reads[Path(path).name] = reads.get(Path(path).name, 0) + 1
+        return real(path)
+
+    monkeypatch.setattr(library_module, "read_jsonl_safe", counting)
+    monkeypatch.setattr(reorg_module, "read_jsonl_safe", counting)
+    items = {item["id"]: item for item in library.list_sources()}
+
+    assert reads == {"shelves.jsonl": 1, "codes.jsonl": 1}
+    assert items[note]["code"] is not None and items[note]["code"] == library.code(note)
+    assert items[loose]["title"] == "新名字"
+    assert (items[note]["citation_count"], items[loose]["citation_count"]) == (1, 0)
+
+
 def test_other_workspace_cannot_see_the_shelf_or_the_text(tmp_path: Path):
     staging = tmp_path / "staging"
     root = tmp_path / "knowledge"
