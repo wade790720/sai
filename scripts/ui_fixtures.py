@@ -26,15 +26,15 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
 SEED = 300
-VERSION = 1
+VERSION = 2
 MARKER = ".sai-ui-fixture"
 WS = "workspace.local-default"
 
 #: scenario -> counts. Heavy asks for at least these numbers (SAI-300).
 SCENARIOS: dict[str, dict[str, int]] = {
-    "empty": dict(domains=0, sources=0, concepts=0, threads=0, context=0),
-    "sparse": dict(domains=1, sources=3, concepts=2, threads=1, context=1),
-    "heavy": dict(domains=40, sources=2000, concepts=120, threads=300, context=200),
+    "empty": dict(domains=0, sources=0, concepts=0, threads=0, context=0, world_domains=0, unknowns=0),
+    "sparse": dict(domains=1, sources=3, concepts=2, threads=1, context=1, world_domains=2, unknowns=0),
+    "heavy": dict(domains=40, sources=2000, concepts=120, threads=300, context=200, world_domains=40, unknowns=3),
 }
 BATCH = 100  # CollectionService saves its whole state per staged file, so one big collection is quadratic.
 
@@ -175,7 +175,8 @@ def _write_concepts(rng: random.Random, count: int, source_ids: list[str]) -> No
         yaml.safe_dump(bundle.model_dump(mode="json"), allow_unicode=True, sort_keys=False), encoding="utf-8")
 
 
-def _write_threads(rng: random.Random, count: int, heavy: bool, store: Any) -> None:
+def _write_threads(rng: random.Random, count: int, heavy: bool, store: Any, unknowns: int) -> None:
+    """Answers cite a source, except the first message pair of the first `unknowns` threads: those stay unanswered."""
     for t in range(count):
         zh = rng.choice(_WORDS_ZH)
         title = f"關於{zh}的討論 {t}" if t % 7 else "很長的對話標題" * 15
@@ -183,9 +184,13 @@ def _write_threads(rng: random.Random, count: int, heavy: bool, store: Any) -> N
         for m in range(2 + t % 5):
             role = "user" if m % 2 == 0 else "assistant"
             text = f"第 {m} 句：{rng.choice(_WORDS_EN)} {zh} {rng.choice(_EMOJI)}。"
+            unanswered = t < unknowns and m < 2
+            if unanswered and role == "user":
+                text = f"我該怎麼把{zh}做好？（第 {t} 題）"
             if heavy and t % 20 == 0 and role == "assistant":
                 text += "很長的回答" * 600
-            store.append_message(thread_id=thread.id, workspace_id=WS, role=role, content=text)
+            meta = {"citations": [{"source_id": "fixture"}]} if role == "assistant" and not unanswered else None
+            store.append_message(thread_id=thread.id, workspace_id=WS, role=role, content=text, metadata=meta)
 
 
 def _write_context(rng: random.Random, count: int, store: Any) -> None:
@@ -195,6 +200,51 @@ def _write_context(rng: random.Random, count: int, store: Any) -> None:
         title = f"{zh}偏好 {n}" if n % 9 else f"{zh}" * 30
         store.create(category=cats[n % len(cats)], title=title, content=f"我在{zh}上的第 {n} 條脈絡。" * (1 + n % 6),
                      workspace_id=WS)
+
+
+def _world_plan(concepts: int, domains: int) -> list[list[int]]:
+    """Per concept, the domain indexes it is placed in. Every 4th concept sits in two domains, which makes a link."""
+    plan = []
+    for n in range(concepts):
+        own = n % domains
+        placed = [own]
+        if n % 4 == 0 and domains > 1:
+            partner = (own + 1 + n // 4) % domains
+            placed.append(partner if partner != own else (own + 1) % domains)
+        plan.append(placed)
+    return plan
+
+
+def _write_world(spec: dict[str, int]) -> dict[str, int]:
+    """Star-map domains, concepts and placements, through the stores the runtime writes them with."""
+    from sai.cognition.candidates import CandidateKind, KnowledgeCandidate, KnowledgeCandidateStore
+    from sai.cognition.universe import UniverseRef
+    from sai.runtime.domain_candidate import DomainCandidateStore, DomainObservation, SupportKind
+    from sai.runtime.domain_placement import DomainPlacementStore, PlacementObservation
+
+    names = _domain_names(spec["world_domains"])
+    domain_store, placement_store = DomainCandidateStore(persist=True), DomainPlacementStore(persist=True)
+    candidates = KnowledgeCandidateStore(persist=True)
+    domain_ids = [
+        domain_store.form_or_reinforce(
+            workspace_id=WS, label=name, observation=DomainObservation(
+                SupportKind.EXPLICIT_USER_NAMED, f"fixture:{name}", reason="fixture", explicit_user_named=True)).id
+        for name in names
+    ]
+    rng = random.Random(SEED + 1)
+    plan = _world_plan(spec["concepts"], len(names)) if names else []
+    for n, placed in enumerate(plan):
+        title = f"{rng.choice(_WORDS_ZH)}{rng.choice(_WORDS_EN)} {n}"
+        concept = candidates.append(KnowledgeCandidate(
+            id=f"cand_fixture{n:04d}", kind=CandidateKind.CONCEPT, owner=UniverseRef.for_workspace(WS), title=title,
+            payload={"canonical_name": title}, provenance={"origin": "USER_STATEMENT", "source_refs": []}))
+        for d in placed:
+            placement_store.record_or_reinforce(
+                workspace_id=WS, knowledge_ref=concept.id, domain_ref=domain_ids[d],
+                observation=PlacementObservation(SupportKind.EXPLICIT_USER_NAMED, f"fixture:{n}:{d}", reason="fixture",
+                                                 explicit=True))
+    links = {tuple(sorted(p)) for p in plan if len(p) > 1}
+    return {"world_domains": len(names), "placements": sum(len(p) for p in plan), "links": len(links)}
 
 
 def _size(path: Path) -> int:
@@ -251,8 +301,9 @@ def generate(scenario: str, root: Path, *, force: bool = False) -> dict[str, Any
         library.shelve(sid, by="sai", reason="fixture", domain=domain, topic=topic)
     if spec["concepts"]:
         _write_concepts(rng, spec["concepts"], source_ids)
-    _write_threads(rng, spec["threads"], heavy, conversations)
+    _write_threads(rng, spec["threads"], heavy, conversations, spec["unknowns"])
     _write_context(rng, spec["context"], PersonalContextStore(persist=True))
+    world = _write_world(spec)
 
     marker.write_text(json.dumps(stamp), encoding="utf-8")
     data = root / "data"
@@ -261,7 +312,8 @@ def generate(scenario: str, root: Path, *, force: bool = False) -> dict[str, Any
         digest.update(f.read_bytes())
     return {"scenario": scenario, "root": str(root), "skipped": False, "sources": len(source_ids),
             "active_sources": active, "domains": spec["domains"], "concepts": spec["concepts"],
-            "threads": spec["threads"], "context": spec["context"], "bytes": _size(data),
+            "threads": spec["threads"], "context": spec["context"], "world": world, "unknowns": spec["unknowns"],
+            "bytes": _size(data),
             "seconds": round(time.perf_counter() - started, 1), "text_sha256": digest.hexdigest()[:16]}
 
 

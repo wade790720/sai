@@ -19,7 +19,7 @@ fx = importlib.util.module_from_spec(_SPEC)
 _SPEC.loader.exec_module(fx)
 
 # The full heavy scenario takes minutes; the test runs the same generator on a smaller heavy spec.
-SMALL_HEAVY = dict(domains=40, sources=40, concepts=10, threads=10, context=20)
+SMALL_HEAVY = dict(domains=40, sources=40, concepts=10, threads=10, context=20, world_domains=40, unknowns=3)
 
 
 @pytest.fixture(autouse=True)
@@ -39,7 +39,7 @@ def _counts(root: Path, monkeypatch) -> dict:
 
     monkeypatch.setenv("SAI_ROOT", str(root))
     core = SaiCore(prefer_mock=True, development_mode=True, persist_knowledge=True,
-                   persist_conversations=True, persist_personal_context=True)
+                   persist_conversations=True, persist_personal_context=True, persist_world=True)
     monkeypatch.setattr(srv, "_CORE", core)
     httpd = ThreadingHTTPServer(("127.0.0.1", 0), srv.SaiRuntimeHandler)
     threading.Thread(target=httpd.serve_forever, daemon=True).start()
@@ -48,8 +48,13 @@ def _counts(root: Path, monkeypatch) -> dict:
         tree = _get(base, "/v1/library")
         sources = _get(base, "/v1/library/sources")
         threads = _get(base, "/v1/conversations?limit=500")
+        graph = _get(base, "/v1/world/graph")["graph"]["metadata"]
         return {"domains": len(tree["domains"]), "sources": sources["count"], "threads": threads["count"],
-                "context": len(core.personal_context.list_active(limit=500))}
+                "context": len(core.personal_context.list_active(limit=500)),
+                "world_domains": graph["domain_count"], "placements": graph["placement_count"],
+                "concepts": graph["knowledge_node_count"],
+                "links": len(_get(base, "/v1/world/links")["links"]),
+                "unknowns": len(_get(base, "/v1/world/unknowns")["unknowns"])}
     finally:
         httpd.shutdown()
         httpd.server_close()
@@ -63,9 +68,14 @@ def test_runtime_reports_the_scenario(scenario, tmp_path, monkeypatch):
     root = tmp_path / scenario
     monkeypatch.setenv("SAI_ROOT", str(root))
     monkeypatch.setenv("SAI_REQUIRE_ISOLATED_ROOT", "1")
-    fx.generate(scenario, root)
+    world = fx.generate(scenario, root)["world"]
     got = _counts(root, monkeypatch)
-    assert got == {k: spec[k] for k in ("domains", "sources", "threads", "context")}
+    assert got == {**{k: spec[k] for k in ("domains", "sources", "threads", "context", "world_domains", "unknowns")},
+                   "concepts": spec["concepts"], "placements": world["placements"], "links": world["links"]}
+    if scenario == "sparse":
+        assert (got["placements"], got["links"]) == (3, 1)
+    if scenario == "heavy":
+        assert got["links"] > 0 and got["placements"] > got["concepts"]
 
 
 def test_same_arguments_give_the_same_content(tmp_path, monkeypatch):
