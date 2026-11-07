@@ -10,6 +10,7 @@ from __future__ import annotations
 import json
 import posixpath
 import threading
+from collections import Counter
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Optional
@@ -127,14 +128,15 @@ def topic_for(source: Any) -> str:
     return kind_topic(source)
 
 
-def _mentions(obj: Any, source_id: str) -> bool:
+def _mentioned(obj: Any, found: set[str]) -> None:
+    """Add every source id this citation structure names, at any depth."""
     if isinstance(obj, dict):
-        if obj.get("source_id") == source_id or obj.get("source_ref") == source_id:
-            return True
-        return any(_mentions(v, source_id) for v in obj.values())
-    if isinstance(obj, list):
-        return any(_mentions(v, source_id) for v in obj)
-    return False
+        found.update(v for v in (obj.get("source_id"), obj.get("source_ref")) if isinstance(v, str))
+        for v in obj.values():
+            _mentioned(v, found)
+    elif isinstance(obj, list):
+        for v in obj:
+            _mentioned(v, found)
 
 
 class Library:
@@ -330,22 +332,27 @@ class Library:
             summary=f"Moved to {row['domain']} / {row['topic']}".rstrip(" /"), tenant_id=self.workspace_id,
         )
 
-    def display_title(self, source_id: str, source: Any = None) -> str:
+    def display_title(self, source_id: str, source: Any = None, titles: Optional[dict[str, Any]] = None) -> str:
         """The last Owner-approved display name, else the source title. Later moves keep it."""
-        for row in reversed(self._rows()):
-            if row.get("source_id") == source_id and row.get("by") == "owner" and row.get("title"):
-                return str(row["title"])
+        titles = self._owner_titles() if titles is None else titles
+        if source_id in titles:
+            return str(titles[source_id])
         if source is None:
             source = self._find_source(source_id)
         return source.title if source is not None else source_id
 
-    def code(self, source_id: str, row: Optional[dict[str, Any]] = None) -> Optional[str]:
+    def _owner_titles(self, rows: Optional[list[dict[str, Any]]] = None) -> dict[str, Any]:
+        """source id -> its last Owner-approved display name."""
+        return {row["source_id"]: row["title"] for row in (self._rows() if rows is None else rows)
+                if isinstance(row["source_id"], str) and row.get("by") == "owner" and row.get("title")}
+
+    def code(self, source_id: str, row: Optional[dict[str, Any]] = None, codes: Any = None) -> Optional[str]:
         from sai.knowledge.library_reorg import Codes
 
         row = row if row is not None else self._current(source_id)
         if row is None:
             return None
-        codes = Codes(self)
+        codes = Codes(self).index() if codes is None else codes
         return codes.source(source_id, codes.topic(str(row["domain"]), str(row["topic"])))
 
     def _alias_map(self) -> dict[str, list[str]]:
@@ -364,7 +371,8 @@ class Library:
     def tree(self) -> dict[str, Any]:
         from sai.knowledge.library_reorg import Codes
 
-        codes = Codes(self)
+        codes = Codes(self).index()
+        titles = self._owner_titles()
         # LIB-IDEAL-002: counts are document roots, so one document counts once on a topic and
         # once in a domain, even when the Owner keeps a copy on another shelf of it.
         groups: dict[tuple[str, str], set[str]] = {}
@@ -377,8 +385,8 @@ class Library:
                 continue  # an older version or a same-bytes copy on the same shelf is not another entry
             key = (str(row["domain"]), str(row["topic"]))
             if not key[1]:  # Owner 2026-10-28: a source directly under a domain shows in the tree like a file
-                loose.setdefault(key[0], []).append({"id": source_id, "title": self.display_title(source_id),
-                                                     "code": self.code(source_id, row)})
+                loose.setdefault(key[0], []).append({"id": source_id, "title": self.display_title(source_id, titles=titles),
+                                                     "code": self.code(source_id, row, codes)})
             groups.setdefault(key, set()).add(index["roots"].get(source_id, source_id))
         by_domain: dict[str, list[dict[str, Any]]] = {}
         direct: dict[str, int] = {}
@@ -410,8 +418,11 @@ class Library:
         # LIB-IDEAL-002: the latest version of each document only; older versions open from its page.
         # Search also finds a hidden same-bytes copy, by its own name or path only (its text is the
         # first copy's, which search already finds).
+        rows = self._rows()
+        shelves = self._current_map(rows)
         index = self._lineage_index()
-        for source_id, row in self._current_map().items():
+        shared = self._list_context(rows)
+        for source_id, row in shelves.items():
             if row.get("withdrawn"):
                 continue
             if source_id in index["superseded"] or (source_id in index["hidden"] and not query):
@@ -421,7 +432,7 @@ class Library:
             if want_topic and row["topic"] != want_topic:
                 continue
             source = self._find_source(source_id)
-            item = self._list_item(source_id, row, source, active)
+            item = self._list_item(source_id, row, source, active, shared)
             if query:
                 names = [item["title"], item["original_title"], item["code"] or "", *aliases.get(source_id, [])]
                 if source_id in index["hidden"]:
@@ -613,16 +624,21 @@ class Library:
 
     def citation_count(self, source_id: str) -> int:
         """Assistant messages in this Workspace that cite the source, one per message."""
+        return self._citation_counts()[source_id]
+
+    def _citation_counts(self) -> Counter[str]:
+        counts: Counter[str] = Counter()
         if self.conversations is None:
-            return 0
-        count = 0
+            return counts
         for message in self.conversations.all_messages(self.workspace_id):
             if str(message.role).upper() != "ASSISTANT":
                 continue
             meta = message.metadata or {}
-            if _mentions(meta.get("citations"), source_id) or _mentions(meta.get("post_turn_basis"), source_id):
-                count += 1
-        return count
+            cited: set[str] = set()
+            _mentioned(meta.get("citations"), cited)
+            _mentioned(meta.get("post_turn_basis"), cited)
+            counts.update(cited)
+        return counts
 
     def domain_name(self, source_id: str, source: Any = None) -> str:
         """Placement for this source, else a linked concept's placement, else 未分類.
@@ -840,10 +856,10 @@ class Library:
             return owners[-1]
         return rows[-1] if rows else None
 
-    def _current_map(self) -> dict[str, dict[str, Any]]:
+    def _current_map(self, rows: Optional[list[dict[str, Any]]] = None) -> dict[str, dict[str, Any]]:
         latest: dict[str, dict[str, Any]] = {}
         owners: dict[str, dict[str, Any]] = {}
-        for row in self._rows():
+        for row in self._rows() if rows is None else rows:
             source_id = str(row["source_id"])
             latest[source_id] = row
             if row.get("by") == "owner":
@@ -869,18 +885,25 @@ class Library:
             append_jsonl_line(self.file, line)
         return row
 
-    def _list_item(self, source_id: str, row: dict[str, Any], source: Optional[Source], active: set[str]) -> dict[str, Any]:
+    def _list_context(self, rows: list[dict[str, Any]]) -> dict[str, Any]:
+        """What every list item needs, read once per list: shelf titles, codes, citation counts."""
+        from sai.knowledge.library_reorg import Codes
+
+        return {"titles": self._owner_titles(rows), "codes": Codes(self).index(), "citations": self._citation_counts()}
+
+    def _list_item(self, source_id: str, row: dict[str, Any], source: Optional[Source], active: set[str],
+                   shared: dict[str, Any]) -> dict[str, Any]:
         return {
             "id": source_id,
-            "title": self.display_title(source_id, source),
+            "title": self.display_title(source_id, source, shared["titles"]),
             "original_title": source.title if source is not None else source_id,
-            "code": self.code(source_id, row),
+            "code": self.code(source_id, row, shared["codes"]),
             # The keys a Knowledge object cites this source by (its id and, for an upload, its folder key).
             "refs": _refs(source_id, source),
             "source_kind": _kind_value(source),
             "imported_at": _imported_at(source, row),
             "active": source_id in active,
-            "citation_count": self.citation_count(source_id),
+            "citation_count": shared["citations"][source_id],
             "domain": row["domain"],
             "topic": row["topic"],
             "text_quality": _text_quality(source),

@@ -102,6 +102,41 @@ class ReorgError(ValueError):
         self.status = status
 
 
+class CodeIndex:
+    """Shelf codes as read once from codes.jsonl."""
+
+    def __init__(self, rows: list[dict[str, Any]]) -> None:
+        # Keyed by (kind, parent, name). The first domain or topic row wins; a later source row
+        # wins, because it is the number the source got last on that topic.
+        self._rows: dict[tuple[Any, Any, Any], dict[str, Any]] = {}
+        for row in rows:
+            key = (row["kind"], row.get("parent") if row["kind"] != "domain" else None, row.get("name"))
+            try:
+                if row["kind"] == "source" or key not in self._rows:
+                    self._rows[key] = row
+            except TypeError:  # a hand-edited row with a list or object name can never match a lookup
+                continue
+
+    def domain(self, name: str) -> Optional[int]:
+        if name == ARCHIVE:
+            return ARCHIVE_CODE
+        row = self._rows.get(("domain", None, name))
+        return None if row is None else int(row["code"])
+
+    def topic(self, domain: str, name: str) -> Optional[int]:
+        if not name:  # a source directly under the domain is numbered on the domain: 10.01
+            return self.domain(domain)
+        row = self._rows.get(("topic", domain, name))
+        return None if row is None else int(row["code"])
+
+    def source(self, source_id: str, topic_code: Optional[int]) -> Optional[str]:
+        """The source's number on that topic; a source that moved keeps its old number there."""
+        if topic_code is None:
+            return None
+        row = self._rows.get(("source", topic_code, source_id))
+        return None if row is None else str(row["code"])
+
+
 class Codes:
     """Shelf codes of one Workspace. Read on every call: the file is small."""
 
@@ -113,31 +148,18 @@ class Codes:
         rows, _stats = read_jsonl_safe(self.file)
         return [r for r in rows if isinstance(r, dict) and r.get("kind") in ("domain", "topic", "source")]
 
+    def index(self) -> CodeIndex:
+        """One read of the file, for a caller that looks up many codes."""
+        return CodeIndex(self._rows())
+
     def domain(self, name: str) -> Optional[int]:
-        if name == ARCHIVE:
-            return ARCHIVE_CODE
-        for row in self._rows():
-            if row["kind"] == "domain" and row.get("name") == name:
-                return int(row["code"])
-        return None
+        return self.index().domain(name)
 
     def topic(self, domain: str, name: str) -> Optional[int]:
-        if not name:  # a source directly under the domain is numbered on the domain: 10.01
-            return self.domain(domain)
-        for row in self._rows():
-            if row["kind"] == "topic" and row.get("parent") == domain and row.get("name") == name:
-                return int(row["code"])
-        return None
+        return self.index().topic(domain, name)
 
     def source(self, source_id: str, topic_code: Optional[int]) -> Optional[str]:
-        """The source's number on that topic; a source that moved keeps its old number there."""
-        if topic_code is None:
-            return None
-        found = None
-        for row in self._rows():
-            if row["kind"] == "source" and row.get("name") == source_id and row.get("parent") == topic_code:
-                found = str(row["code"])
-        return found
+        return self.index().source(source_id, topic_code)
 
     def free_domains(self) -> int:
         """Domain codes not given yet. Codes are never freed, so an emptied domain still holds one."""
