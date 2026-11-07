@@ -42,6 +42,36 @@
       ],
       "port": 5181,
       "autoPort": false
+    },
+    {
+      "name": "sai-ui-empty",
+      "runtimeExecutable": "cmd",
+      "runtimeArgs": [
+        "/c",
+        "python scripts/ui_fixtures.py --scenario empty --root %CD%\\.sai-fixtures\\empty && set SAI_AUTOSTART=isolated&& set SAI_ROOT=%CD%\\.sai-fixtures\\empty&& set SAI_RUNTIME_PORT=8801&& set SAI_ALLOWED_ORIGINS=http://localhost:5191,http://127.0.0.1:5191&& set SAI_VITE_CACHE_DIR=%CD%\\.sai-fixtures\\empty\\vite-cache&& set VITE_SAI_API=http://127.0.0.1:8801&& node ui/node_modules/vite/bin/vite.js ui --config ui/vite.fixtures.config.mts --port 5191 --strictPort"
+      ],
+      "port": 5191,
+      "autoPort": false
+    },
+    {
+      "name": "sai-ui-sparse",
+      "runtimeExecutable": "cmd",
+      "runtimeArgs": [
+        "/c",
+        "python scripts/ui_fixtures.py --scenario sparse --root %CD%\\.sai-fixtures\\sparse && set SAI_AUTOSTART=isolated&& set SAI_ROOT=%CD%\\.sai-fixtures\\sparse&& set SAI_RUNTIME_PORT=8802&& set SAI_ALLOWED_ORIGINS=http://localhost:5192,http://127.0.0.1:5192&& set SAI_VITE_CACHE_DIR=%CD%\\.sai-fixtures\\sparse\\vite-cache&& set VITE_SAI_API=http://127.0.0.1:8802&& node ui/node_modules/vite/bin/vite.js ui --config ui/vite.fixtures.config.mts --port 5192 --strictPort"
+      ],
+      "port": 5192,
+      "autoPort": false
+    },
+    {
+      "name": "sai-ui-heavy",
+      "runtimeExecutable": "cmd",
+      "runtimeArgs": [
+        "/c",
+        "python scripts/ui_fixtures.py --scenario heavy --root %CD%\\.sai-fixtures\\heavy && set SAI_AUTOSTART=isolated&& set SAI_ROOT=%CD%\\.sai-fixtures\\heavy&& set SAI_RUNTIME_PORT=8803&& set SAI_ALLOWED_ORIGINS=http://localhost:5193,http://127.0.0.1:5193&& set SAI_VITE_CACHE_DIR=%CD%\\.sai-fixtures\\heavy\\vite-cache&& set VITE_SAI_API=http://127.0.0.1:8803&& node ui/node_modules/vite/bin/vite.js ui --config ui/vite.fixtures.config.mts --port 5193 --strictPort"
+      ],
+      "port": 5193,
+      "autoPort": false
     }
   ]
 }

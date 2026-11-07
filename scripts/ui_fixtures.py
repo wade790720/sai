@@ -1,0 +1,275 @@
+"""Write one of three data scenarios (empty, sparse, heavy) into an isolated SAI_ROOT, for checking the UI.
+
+    python scripts/ui_fixtures.py --scenario sparse --root .sai-fixtures/sparse
+    python scripts/ui_fixtures.py --scenario heavy  --root .sai-fixtures/heavy --force
+
+Everything goes through the real stores, so the files have the real format. No model is called and no key is written.
+The text comes from a fixed seed; the same arguments give the same titles, text and shelves. Only timestamps
+and message ids differ between runs. A root that already holds the same scenario is left alone unless --force.
+"""
+
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import os
+import random
+import shutil
+import sys
+import time
+import types
+from pathlib import Path
+from typing import Any, Callable
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT))
+
+SEED = 300
+VERSION = 1
+MARKER = ".sai-ui-fixture"
+WS = "workspace.local-default"
+
+#: scenario -> counts. Heavy asks for at least these numbers (SAI-300).
+SCENARIOS: dict[str, dict[str, int]] = {
+    "empty": dict(domains=0, sources=0, concepts=0, threads=0, context=0),
+    "sparse": dict(domains=1, sources=3, concepts=2, threads=1, context=1),
+    "heavy": dict(domains=40, sources=2000, concepts=120, threads=300, context=200),
+}
+BATCH = 100  # CollectionService saves its whole state per staged file, so one big collection is quadratic.
+
+_WORDS_ZH = "行銷 心理學 設計 資料 模型 學習 專案 習慣 閱讀 研究 寫作 時間 預算 健康 旅行 語言 投資 流程 團隊 品牌".split()
+_WORDS_EN = "growth habit roadmap retention onboarding pricing feedback writing sprint ledger archive taste".split()
+_WORDS_JA = "設計 学習 習慣 企画 読書 振り返り 計画 仕組み".split()
+_EMOJI = "🌱 📚 🚀 🔥 🧠 ✍️ 🎯 🇹🇼 👩‍💻".split()
+
+
+def _guard(root: Path) -> None:
+    """The generator writes into root/data, so it must never be the person's own data."""
+    from sai.paths import _canonical, _inside, real_data_dirs
+
+    data = _canonical(root / "data")
+    for real in real_data_dirs():
+        if _inside(data, real) or _inside(real, data):
+            raise SystemExit(f"refusing: {root} resolves to the person's real Sai data")
+
+
+def _title(rng: random.Random, i: int, heavy: bool) -> str:
+    pick = i % 10 if heavy else 0
+    zh, en, ja = rng.choice(_WORDS_ZH), rng.choice(_WORDS_EN), rng.choice(_WORDS_JA)
+    if pick == 1:
+        return f"{en} 與 {zh} の{ja} {rng.choice(_EMOJI)}"
+    if pick == 2:
+        return f"{zh}" * 40 + f"（第 {i} 版）"  # one unbroken CJK run, the worst case for wrapping
+    if pick == 3:
+        return " ".join(rng.choice(_WORDS_EN) for _ in range(30)) + f" #{i}"
+    if pick == 4:
+        return "年度回顧"  # the same title on many sources
+    if pick == 5:
+        return f"{rng.choice(_EMOJI)}{rng.choice(_EMOJI)} {zh}筆記"
+    return f"{zh}{en} {i:04d}"
+
+
+def _body(rng: random.Random, i: int, heavy: bool) -> str:
+    sentences = [f"這是第 {i} 份來源的第 {n} 段，談到{rng.choice(_WORDS_ZH)}與{rng.choice(_WORDS_ZH)}。"
+                 f" About {rng.choice(_WORDS_EN)} and {rng.choice(_WORDS_EN)}。{rng.choice(_WORDS_JA)}についてのメモ。"
+                 for n in range(1 + (i % 4))]
+    if heavy and i % 25 == 0:
+        sentences.append("很長的一段文字" * 400)  # one paragraph of ~2,800 characters
+    return "".join(f"<p>{s}</p>" for s in sentences)
+
+
+def _html(title: str, body: str) -> bytes:
+    safe = title.replace("&", "&amp;").replace("<", "&lt;")
+    return f"<html><head><title>{safe}</title></head><body><h1>{safe}</h1>{body}</body></html>".encode("utf-8")
+
+
+def _feed(data: bytes) -> Callable[[Callable[[bytes], None]], int]:
+    def stream(sink: Callable[[bytes], None]) -> int:
+        sink(data)
+        return len(data)
+
+    return stream
+
+
+def _domain_names(count: int) -> list[str]:
+    return [f"{_WORDS_ZH[i % len(_WORDS_ZH)]}{i + 1:02d}" for i in range(count)]
+
+
+def _write_sources(rng: random.Random, spec: dict[str, int], heavy: bool, stores: dict[str, Any]) -> dict[str, tuple[str, str]]:
+    """Stage the sources; returns source id -> (domain, topic) to shelve."""
+    from sai.knowledge.ingestion import collection as col_mod
+
+    # Collection ids come from secrets; seed them so source ids repeat between runs.
+    real_secrets = col_mod.secrets
+    col_mod.secrets = types.SimpleNamespace(token_hex=lambda n: rng.randbytes(n).hex())
+    try:
+        return _stage_all(rng, spec, heavy, stores)
+    finally:
+        col_mod.secrets = real_secrets
+
+
+def _stage_all(rng: random.Random, spec: dict[str, int], heavy: bool, stores: dict[str, Any]) -> dict[str, tuple[str, str]]:
+    service, library = stores["collections"], stores["library"]
+    domains = _domain_names(spec["domains"])
+    total = spec["sources"]
+    shelves: dict[str, tuple[str, str]] = {}
+    done = 0
+    while done < total:
+        count = min(BATCH, total - done)
+        cid = service.create(WS, f"fixture-{done // BATCH:03d}")["id"]
+        planned = []
+        for k in range(count):
+            i = done + k
+            domain = domains[i % len(domains)]
+            topic = f"主題{(i // len(domains)) % 5 + 1}"
+            title = _title(rng, i, heavy)
+            path = f"{domain}/{topic}/{i:05d}.html"
+            service.add_file(cid, WS, path, _feed(_html(title, _body(rng, i, heavy))))
+            planned.append((domain, topic))
+        view = service.inventory(cid, WS)
+        by_path = {item["original_path"]: item for item in view["items"] if item["status"] == "STAGED"}
+        for k, (domain, topic) in enumerate(planned):
+            item = by_path.get(f"{domain}/{topic}/{done + k:05d}.html")
+            if item is None:
+                continue
+            sid = f"source.ingest.{item['run_id']}"
+            shelves[sid] = (domain, topic)
+        done += count
+    return shelves
+
+
+def _activate(stores: dict[str, Any], source_ids: list[str], every: int) -> int:
+    """Promote every n-th staged source, so the library shows both active and shelved sources."""
+    from sai.knowledge.models import KnowledgeScope, KnowledgeScopeKind
+    from sai.knowledge.workspace_store import promote_bundle
+
+    scope = KnowledgeScope(kind=KnowledgeScopeKind.WORKSPACE, id=WS)
+    n = 0
+    for sid in source_ids[::every]:
+        bundle = promote_bundle(sid.removeprefix("source.ingest."), destination_scope=scope)
+        stores["library"].on_promoted(bundle)
+        n += 1
+    return n
+
+
+def _write_concepts(rng: random.Random, count: int, source_ids: list[str]) -> None:
+    import yaml
+
+    from sai.knowledge.models import Concept, KnowledgeBundle, KnowledgeScope, KnowledgeScopeKind
+    from sai.knowledge.workspace_store import default_workspace_root, safe_scope_dir
+
+    scope = KnowledgeScope(kind=KnowledgeScopeKind.WORKSPACE, id=WS)
+    concepts = [
+        Concept(id=f"concept.fixture.{n:04d}", canonical_name=f"{rng.choice(_WORDS_ZH)}{rng.choice(_WORDS_EN)} {n}",
+                description=f"測試概念 {n}", source_refs=source_ids[n:n + 1])
+        for n in range(count)
+    ]
+    bundle = KnowledgeBundle(id="bundle.workspace.fixture-concepts", scope=scope, title="fixture concepts",
+                             concepts=concepts)
+    folder = safe_scope_dir(default_workspace_root(), WS)
+    folder.mkdir(parents=True, exist_ok=True)
+    (folder / f"{bundle.id}.yaml").write_text(
+        yaml.safe_dump(bundle.model_dump(mode="json"), allow_unicode=True, sort_keys=False), encoding="utf-8")
+
+
+def _write_threads(rng: random.Random, count: int, heavy: bool, store: Any) -> None:
+    for t in range(count):
+        zh = rng.choice(_WORDS_ZH)
+        title = f"關於{zh}的討論 {t}" if t % 7 else "很長的對話標題" * 15
+        thread = store.create_thread(workspace_id=WS, title=title)
+        for m in range(2 + t % 5):
+            role = "user" if m % 2 == 0 else "assistant"
+            text = f"第 {m} 句：{rng.choice(_WORDS_EN)} {zh} {rng.choice(_EMOJI)}。"
+            if heavy and t % 20 == 0 and role == "assistant":
+                text += "很長的回答" * 600
+            store.append_message(thread_id=thread.id, workspace_id=WS, role=role, content=text)
+
+
+def _write_context(rng: random.Random, count: int, store: Any) -> None:
+    cats = ["PREFERENCE", "GOAL", "PROJECT", "VALUE", "CONSTRAINT", "INTEREST", "PROFILE", "LANGUAGE"]
+    for n in range(count):
+        zh = rng.choice(_WORDS_ZH)
+        title = f"{zh}偏好 {n}" if n % 9 else f"{zh}" * 30
+        store.create(category=cats[n % len(cats)], title=title, content=f"我在{zh}上的第 {n} 條脈絡。" * (1 + n % 6),
+                     workspace_id=WS)
+
+
+def _size(path: Path) -> int:
+    return sum(f.stat().st_size for f in path.rglob("*") if f.is_file())
+
+
+def generate(scenario: str, root: Path, *, force: bool = False) -> dict[str, Any]:
+    spec = SCENARIOS[scenario]
+    root = root.resolve()
+    _guard(root)
+    marker = root / MARKER
+    stamp = {"scenario": scenario, "seed": SEED, "version": VERSION}
+    if marker.is_file() and json.loads(marker.read_text(encoding="utf-8")) == stamp and not force:
+        return {"scenario": scenario, "root": str(root), "skipped": True}
+    if (root / "data").exists():
+        if not marker.is_file():
+            raise SystemExit(f"refusing: {root / 'data'} exists and is not a fixture root (no {MARKER})")
+        shutil.rmtree(root / "data")
+    root.mkdir(parents=True, exist_ok=True)
+    os.environ["SAI_ROOT"] = str(root)
+    os.environ["SAI_REQUIRE_ISOLATED_ROOT"] = "1"
+
+    from sai.knowledge.ingestion.collection import CollectionService
+    from sai.knowledge.ingestion.pipeline import default_staging_root
+    from sai.knowledge.library import Library
+    from sai.knowledge.workspace_store import WorkspaceKnowledgeStore
+    from sai.models import provider_settings
+    from sai.paths import ensure_data_dirs
+    from sai.runtime.conversation import ConversationStore
+    from sai.runtime.personal_context import PersonalContextStore
+
+    started = time.perf_counter()
+    rng = random.Random(SEED)
+    heavy = scenario == "heavy"
+    ensure_data_dirs()
+    # The provider shell: the settings file exists with no key and nothing enabled.
+    provider_settings.ProviderSettingsStore(provider_settings.default_path(), workspace_id=WS).update_chain(
+        order=[], fallback={})
+    knowledge = WorkspaceKnowledgeStore(persist=True)
+    conversations = ConversationStore(persist=True)
+    library = Library(WS, root=knowledge.root, knowledge=knowledge, conversations=conversations,
+                      staging_root=default_staging_root())
+    collections = CollectionService(persist=True)
+    collections.library = library
+    stores = {"collections": collections, "library": library}
+
+    shelves = _write_sources(rng, spec, heavy, stores) if spec["sources"] else {}
+    source_ids = list(shelves)
+    active = _activate(stores, source_ids, 10 if heavy else 2) if source_ids else 0
+    # Last, because activating a source shelves it again under its computed domain.
+    for sid, (domain, topic) in shelves.items():
+        library.shelve(sid, by="sai", reason="fixture", domain=domain, topic=topic)
+    if spec["concepts"]:
+        _write_concepts(rng, spec["concepts"], source_ids)
+    _write_threads(rng, spec["threads"], heavy, conversations)
+    _write_context(rng, spec["context"], PersonalContextStore(persist=True))
+
+    marker.write_text(json.dumps(stamp), encoding="utf-8")
+    data = root / "data"
+    digest = hashlib.sha256()
+    for f in sorted((data / "knowledge" / "staging").rglob("normalized.txt")):
+        digest.update(f.read_bytes())
+    return {"scenario": scenario, "root": str(root), "skipped": False, "sources": len(source_ids),
+            "active_sources": active, "domains": spec["domains"], "concepts": spec["concepts"],
+            "threads": spec["threads"], "context": spec["context"], "bytes": _size(data),
+            "seconds": round(time.perf_counter() - started, 1), "text_sha256": digest.hexdigest()[:16]}
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("--scenario", required=True, choices=sorted(SCENARIOS))
+    parser.add_argument("--root", required=True, type=Path, help="an isolated folder; its data/ is replaced")
+    parser.add_argument("--force", action="store_true", help="regenerate even when the root already holds this scenario")
+    args = parser.parse_args()
+    print(json.dumps(generate(args.scenario, args.root, force=args.force), ensure_ascii=False))
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

@@ -45,6 +45,7 @@ _QUICK_RELPATHS = frozenset(
         "test_mvp003.py",
         "test_test_isolation_001.py",
         "test_test_isolation_002.py",
+        "test_ui_fixtures_300.py",
         "test_foundation_corr001.py",
         "test_knowledge_trust_001.py",
         "test_home_model_switch.py",
