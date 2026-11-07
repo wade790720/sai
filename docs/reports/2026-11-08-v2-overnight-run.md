@@ -31,7 +31,8 @@ Owner 的目標：睡醒時，Notion 上 v2 的 Todo 工單都做完、各自一
 | SAI-301 初始養分 | | | Todo | Owner 親自做 |
 | SAI-308、SAI-200、SAI-311 | | | Todo | 等 SAI-304 批准 |
 | SAI-314 第二段 | | | Todo | 等第一段批准 |
-| SAI-182、SAI-315 | | | Todo | 之後／最後 |
+| SAI-182 v1.5 驗收 | | | Backlog | Owner 說之後再做 |
+| SAI-315 v2 驗收 | | | Todo | 等以上全部 |
 
 ## 等 Owner 決定
 
