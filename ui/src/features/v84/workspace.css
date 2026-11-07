@@ -84,4 +84,21 @@
 .v84r .v84r-panelbody .sn-lib { top: 64px; left: 20px; right: 20px; }
 
 .v84r .v84r-panelwrap { display: flex; flex-direction: column; height: 100%; }
+
+/* Narrow screens. The prototype only collapses the sidebar; its 340px margin column then squeezes the page to zero width. One column instead, without the margin notes. */
+.v84r #top .tb { white-space: nowrap; }
+@media (max-width: 760px) {
+  /* shortcut: the map's side panel (#mapside is also .margin) is hidden too; make it a bottom sheet if the map is used on phones */
+  .v84r .grid, .v84r .mgrid { grid-template-columns: minmax(0, 1fr); }
+  .v84r .margin { display: none; }
+  .v84r .wrap { padding: 40px 20px 200px; }
+  .v84r #stage::after { right: 0; }
+  .v84r #composer { right: 48px; }
+  .v84r #zoom { right: 12px; }
+  .v84r .v84r-navh, .v84r #bTour { display: none; }
+  .v84r .sn-chat { grid-template-columns: minmax(0, 1fr); }
+  .v84r .sn-chat-list { display: none; }
+  .v84r .sn-chat-scroll { padding: 0 18px; }
+  .v84r .v84r-panelbody .sn-set-page { padding: 20px; }
+}
 .v84r.v84r-loading { display: grid; place-content: center; justify-items: center; gap: 18px; background: var(--outer); color: var(--t3); font-size: var(--sai-fs-13); }
