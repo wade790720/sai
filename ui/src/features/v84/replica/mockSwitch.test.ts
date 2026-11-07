@@ -5,6 +5,7 @@
  * 「這一塊還沒做」, and carries data-mock so the switch and these tests can find it.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import type { WorldDistrict } from '../../../lib/runtimeApi'
 import type { ReplicaAdapter, ReplicaHandle } from './engine'
 import { startReplica } from './engine'
 import type { WeeklyReview } from '../../../lib/runtimeApi'
@@ -35,6 +36,8 @@ const adapter = (over: Partial<ReplicaAdapter> = {}): ReplicaAdapter => ({
   domains: [],
   links: [],
   unknowns: [],
+  districts: null,
+  setAutomation: async () => undefined,
   concept: () => undefined,
   threads: () => [],
   openChat: () => undefined,
@@ -222,7 +225,7 @@ describe('「顯示 MOCK」 off, empty SAI_ROOT', () => {
     expect(side).not.toContain('一起去探索')
   })
 
-  it('a click on the domain panel shows only real header facts', async () => {
+  it('a domain panel whose facts could not be read says so and shows no demo block', async () => {
     const h = start({
       domains: [{ id: 'd1', label: '我的領域', count: 3, unit: '個概念', concepts: [] }],
     })
@@ -231,8 +234,126 @@ describe('「顯示 MOCK」 off, empty SAI_ROOT', () => {
     const side = root.querySelector('#mapside')?.textContent ?? ''
     expect(side).toContain('3 個概念')
     expect(side).not.toContain('上次來')
-    expect(side).not.toContain('個月')
-    expect(side).toContain(TODO)
+    expect(side).toContain('細節讀不到')
+    expect(side).not.toContain('Sai 在這裡可以')
+    expect(root.querySelector('#mapside [data-mock]')).toBeNull()
+  })
+})
+
+const month = (offset: number) => {
+  const d = new Date()
+  d.setMonth(d.getMonth() - offset, 1)
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`
+}
+const iso = (daysAgo: number) => new Date(Date.now() - daysAgo * 864e5).toISOString()
+const district = (over: Partial<WorldDistrict> = {}): WorldDistrict => ({
+  sources: 5, since: iso(70), last_seen: iso(0), months: [{ month: month(2), sources: 1 }, { month: month(1), sources: 3 }, { month: month(0), sources: 5 }],
+  month: { sources_added: 2, concepts_new: 4 }, tidy: 0, goals: [], opens: [], opens_more: 0, automation: 'suggest', ...over,
+})
+const one = { domains: [{ id: 'd1', label: '我的領域', count: 3, unit: '個概念', concepts: [{ id: 'c1', label: '第一個概念', n: 2 }] }] }
+
+describe('區域頁 with stored facts', () => {
+  it('draws growth from the months, the header from the dates, and no MOCK mark', async () => {
+    const h = start({ ...one, districts: { d1: district() } })
+    await h.go('district:r_0')
+    await settle()
+    const side = root.querySelector('#mapside')?.textContent ?? ''
+    expect(side).toContain('5 份來源')
+    expect(side).toContain('已 2 個月')
+    expect(side).toContain('上次有新內容：今天')
+    expect(side).toContain('這個月多了 2 份來源，新增 4 個概念。')
+    expect(side).toContain('目前還沒有任何功能照它動作')
+    expect(side).not.toContain('我直接整理')
+    expect(root.querySelectorAll('#mapside .spark rect')).toHaveLength(3)
+    expect(side).not.toContain('MOCK')
+    expect(root.querySelector('#mapside [data-mock]')).toBeNull()
+    const text = visibleText(root).join('\n')
+    for (const word of DEMO) expect(text, word).not.toContain(word)
+  })
+
+  it('leaves out goals and open items when none are stored, and says growth needs time with one month', async () => {
+    const h = start({ ...one, districts: { d1: district({ months: [{ month: month(0), sources: 5 }], month: { sources_added: null, concepts_new: 0 } }) } })
+    await h.go('district:r_0')
+    await settle()
+    const side = root.querySelector('#mapside')?.textContent ?? ''
+    expect(side).not.toContain('它在幫你')
+    expect(side).not.toContain('還沒解決')
+    expect(root.querySelector('#mapside .spark')).toBeNull()
+    expect(side).toContain('過一個月就看得到它長大的樣子')
+    expect(side).toContain('這個月還沒有新增概念。')
+    expect(side).toContain('Sai 在這裡可以')
+  })
+
+  it('lists goals and open items, and links an item to its concept only when the concept has a page', async () => {
+    const h = start({
+      ...one,
+      districts: { d1: district({
+        goals: ['一個目標'],
+        opens: [{ k: 'red', title: '第一個概念', n: 2, ref: 'c1' }, { k: 'ask', title: '一個沒答案的問題', n: 3 }, { k: 'pen', title: '另一個主張', ref: 'gone' }],
+        opens_more: 4,
+      }) },
+    })
+    await h.go('district:r_0')
+    await settle()
+    const side = root.querySelector('#mapside')?.textContent ?? ''
+    expect(side).toContain('一個目標')
+    expect(side).toContain('「第一個概念」被挑戰過 2 次')
+    expect(side).toContain('問過 3 次，沒有找到來源：一個沒答案的問題')
+    expect(side).toContain('主張「另一個主張」還沒確認')
+    expect(side).toContain('還有 4 件')
+    expect(Array.from(root.querySelectorAll('#mapside .opens [data-go]')).map((e) => e.getAttribute('data-go'))).toEqual(['topic:rc_c1'])
+  })
+
+  it('saves the automation level and keeps it; a failed save puts the old level back and says so', async () => {
+    const saved: string[] = []
+    const facts = district({ automation: 'tell' })
+    let fail = false
+    const h = start({ ...one, districts: { d1: facts }, setAutomation: async (id, level) => { if (fail) throw new Error('x'); saved.push(`${id}:${level}`) } })
+    await h.go('district:r_0')
+    await settle()
+    const pressed = () => Array.from(root.querySelectorAll('#auto button')).map((b) => b.getAttribute('aria-pressed'))
+    expect(pressed()).toEqual(['false', 'true', 'false'])
+    ;(root.querySelectorAll('#auto button')[2] as HTMLElement).click()
+    await settle()
+    expect(saved).toEqual(['d1:do'])
+    expect(pressed()).toEqual(['false', 'false', 'true'])
+    fail = true
+    ;(root.querySelectorAll('#auto button')[0] as HTMLElement).click()
+    await settle()
+    expect(pressed()).toEqual(['false', 'false', 'true'])
+    expect(root.querySelector('#mapside')?.textContent).toContain('沒有存成')
+  })
+
+  it('a late failure of an older save does not undo a newer choice', async () => {
+    const rejects: Array<() => void> = []
+    const h = start({ ...one, districts: { d1: district({ automation: 'suggest' }) }, setAutomation: () => new Promise<void>((_, rej) => { rejects.push(() => rej(new Error('x'))) }) })
+    await h.go('district:r_0')
+    await settle()
+    const pressed = () => Array.from(root.querySelectorAll('#auto button')).map((b) => b.getAttribute('aria-pressed'))
+    ;(root.querySelectorAll('#auto button')[2] as HTMLElement).click()
+    ;(root.querySelectorAll('#auto button')[1] as HTMLElement).click()
+    rejects[0]()
+    await settle()
+    expect(pressed()).toEqual(['false', 'true', 'false'])
+    expect(root.querySelector('#mapside')?.textContent).not.toContain('沒有存成')
+  })
+
+  it('asks about 做了再告訴我 only with a real number, and the answer saves the level', async () => {
+    const saved: string[] = []
+    const none = start({ ...one, districts: { d1: district({ tidy: 0 }) } })
+    await none.go('district:r_0')
+    await settle()
+    expect(root.querySelector('#mapside .nudge')).toBeNull()
+    none.destroy()
+    root.remove()
+    const h = start({ ...one, districts: { d1: district({ tidy: 3 }) }, setAutomation: async (id, level) => { saved.push(`${id}:${level}`) } })
+    await h.go('district:r_0')
+    await settle()
+    expect(root.querySelector('#mapside .nudge')?.textContent).toContain('3 次整理')
+    ;(root.querySelector('[data-nd="yes"]') as HTMLElement).click()
+    await settle()
+    expect(saved).toEqual(['d1:tell'])
+    expect(root.querySelector('#mapside .nudge')).toBeNull()
   })
 })
 

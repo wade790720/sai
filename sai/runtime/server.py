@@ -2094,6 +2094,19 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
                 self._json(200, {"ok": True, "unknowns": world_links.unknowns(core)})
             return
 
+        if path == "/v1/world/districts":
+            if not self._ui_request_allowed():
+                self._json(403, {"ok": False, "error": "forbidden_origin"})
+                return
+            offset = self._bounded_int(qs, "tz_offset_minutes", 0, -840, 840)
+            if offset is None:
+                self._json(400, {"ok": False, "error": "invalid_tz_offset"})
+                return
+            from sai.runtime import district
+
+            self._json(200, {"ok": True, "districts": district.districts(core, offset)})
+            return
+
         if path == "/v1/world/history":
             from sai.runtime.versions import ensure_today_snapshot, history
 
@@ -3409,9 +3422,15 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
                 except ValueError as exc:
                     self._json(400, {"ok": False, "error": str(exc)})
                     return
+            elif "automation" in data:
+                try:
+                    domain = core.domain_candidates.set_automation(domain_id, level=str(data.get("automation")))
+                except ValueError as exc:
+                    self._json(400, {"ok": False, "error": str(exc)})
+                    return
             else:
                 self._json(400, {"ok": False, "error": "expected one of {reject: true}, {confirm: true}, {rename: '...'}, "
-                                                       "{display_name: '...' | null}"})
+                                                       "{display_name: '...' | null}, {automation: 'suggest' | 'tell' | 'do'}"})
                 return
             if domain is None:
                 self._json(404, {"ok": False, "error": "not_found"})
@@ -3741,7 +3760,7 @@ def serve(host: str = "127.0.0.1", port: int = 8787, *, prefer_mock: bool = Fals
         "GET /v1/world  GET /v1/world/domain-signals  "
         "GET /v1/world/domains  GET /v1/world/domains/{id}  PATCH /v1/world/domains/{id}  "
         "POST /v1/world/domains/{id}/name-suggestions  "
-        "GET /v1/world/graph  POST /v1/world/placements  PATCH /v1/world/placements/{id}  "
+        "GET /v1/world/graph  GET /v1/world/districts  POST /v1/world/placements  PATCH /v1/world/placements/{id}  "
         "POST /v1/world/reset/preview  POST /v1/world/reset  POST /v1/world/reset/restore  "
         "GET /v1/world/reset/snapshots  "
         "GET /v1/cognition/jobs  GET /v1/cognition/jobs/{id}  POST /v1/cognition/jobs/{id}/retry  "

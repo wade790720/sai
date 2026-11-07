@@ -1,4 +1,4 @@
-import type { WeeklyReview } from '../../../lib/runtimeApi'
+import type { DistrictAutomation, WeeklyReview, WorldDistrict } from '../../../lib/runtimeApi'
 
 export type ReplicaPanel = 'chat' | 'settings' | 'knowledge'
 
@@ -50,6 +50,10 @@ export interface ReplicaAdapter {
   links: { a: string; b: string; count: number; since: string; concepts: { id: string; label: string }[] }[]
   /** Questions answered with no citation, grouped; `near` is a domain id or empty. */
   unknowns: { id: string; question: string; asked: number; near: string }[]
+  /** The district panel's stored facts per domain id. Null when they could not be read. */
+  districts: Record<string, WorldDistrict> | null
+  /** Saves the person's automation level for a domain. A rejected promise puts the old level back. */
+  setAutomation(domainId: string, level: DistrictAutomation): Promise<void>
   concept(id: string): ReplicaConcept | undefined
   threads(): { id: string; title: string; when: string }[]
   openChat(id: string): void
