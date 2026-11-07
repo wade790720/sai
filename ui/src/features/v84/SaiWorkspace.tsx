@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useTranslation } from 'react-i18next'
-import { runtimeActivityYear, runtimeDaily, runtimeLibrarySources, runtimeProviderCheckAll, runtimeProviders, runtimeUniverse, runtimeWorldGraph, type ConversationThread } from '../../lib/runtimeApi'
+import { runtimeActivityYear, runtimeDaily, runtimeLibrarySources, runtimeProviderCheckAll, runtimeProviders, runtimeUniverse, runtimeWorldGraph, runtimeWorldLinks, runtimeWorldUnknowns, type ConversationThread, type WorldLink, type WorldUnknown } from '../../lib/runtimeApi'
 import { useConversation } from '../home/useConversation'
 import { AttachmentsProvider } from '../home/attachments/useAttachments'
 import { ResearchProvider } from '../home/ResearchPanel'
@@ -37,6 +37,8 @@ type Loaded = {
   week: Awaited<ReturnType<typeof runtimeActivityYear>> | null
   daily: Awaited<ReturnType<typeof runtimeDaily>> | null
   pending: { id: string; title: string }[] | null
+  links: WorldLink[]
+  unknowns: WorldUnknown[]
   /** A source key a concept cites → its library source id. */
   refs: Map<string, string>
   /** True only when the library answered and holds no source. */
@@ -110,7 +112,7 @@ function Frame() {
   useEffect(() => {
     let alive = true
     const today = localDate(new Date())
-    void Promise.allSettled([runtimeUniverse(), runtimeWorldGraph(), runtimeLibrarySources(), runtimeActivityYear(7), runtimeDaily(today)]).then(([u, g, s, w, d]) => {
+    void Promise.allSettled([runtimeUniverse(), runtimeWorldGraph(), runtimeLibrarySources(), runtimeActivityYear(7), runtimeDaily(today), runtimeWorldLinks(), runtimeWorldUnknowns()]).then(([u, g, s, w, d, k, q]) => {
       if (!alive) return
       const universe = u.status === 'fulfilled' ? u.value : null
       const libSources = s.status === 'fulfilled' ? s.value.sources : []
@@ -122,6 +124,8 @@ function Frame() {
         ix,
         week: w.status === 'fulfilled' ? w.value : null,
         daily: d.status === 'fulfilled' ? d.value : null,
+        links: k.status === 'fulfilled' ? k.value : [],
+        unknowns: q.status === 'fulfilled' ? q.value : [],
         refs: refIndex(libSources),
         libraryEmpty: s.status === 'fulfilled' && libSources.length === 0,
         pending: universe ? universe.candidates.filter((c) => isKnowledge(c) && c.status === 'PROPOSED').map((c) => ({ id: c.id, title: c.display_title || c.title })) : null,
@@ -163,6 +167,8 @@ function Frame() {
       greeting: greetingFor(now.getHours()),
       todayHTML: todayHTML(data, topics),
       domains,
+      links: data.links,
+      unknowns: data.unknowns,
       concept: (id) => {
         const c = ix?.concept.get(id)
         return c && {

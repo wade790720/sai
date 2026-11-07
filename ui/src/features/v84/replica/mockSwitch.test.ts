@@ -24,6 +24,8 @@ const adapter = (over: Partial<ReplicaAdapter> = {}): ReplicaAdapter => ({
   greeting: '早安。',
   todayHTML: '<div class="v84r-real"><h3 class="sh">本週動態</h3><p class="empty">這一週還沒有紀錄。</p><p class="empty"><a class="lnk" data-go="doc:lib">到圖書館匯入第一份來源 →</a></p></div>',
   domains: [],
+  links: [],
+  unknowns: [],
   concept: () => undefined,
   threads: () => [],
   openChat: () => undefined,
@@ -133,6 +135,52 @@ describe('「顯示 MOCK」 off, empty SAI_ROOT', () => {
     expect(root.querySelector('#map .dist')?.textContent).toContain('我的領域')
     const text = visibleText(root).join('\n')
     for (const word of DEMO) expect(text, word).not.toContain(word)
+  })
+
+  it('星圖 draws a link only between domains that share a concept, and a ？ for an unanswered question', async () => {
+    const dom = (id: string, label: string) => ({ id, label, count: 3, unit: '個概念', concepts: [] })
+    const h = start({
+      domains: [dom('d1', '甲'), dom('d2', '乙'), dom('d3', '丙')],
+      links: [
+        { a: 'd1', b: 'd2', count: 2, since: '2026-03-05', concepts: [{ id: 'k1', label: '共用概念一' }, { id: 'k2', label: '共用概念二' }] },
+        { a: 'd1', b: 'gone', count: 1, since: '2026-03-05', concepts: [{ id: 'k3', label: '不該畫' }] },
+      ],
+      unknowns: [{ id: 'u.x', question: '兩個人能不能共用一台電腦', asked: 2, near: 'd3' }],
+    })
+    await h.go('city')
+    await settle()
+    expect(root.querySelectorAll('#map .bridge')).toHaveLength(1)
+    expect(root.querySelectorAll('#map .neb')).toHaveLength(1)
+    const side = root.querySelector('#mapside')?.textContent ?? ''
+    expect(side).toContain('甲 ↔ 乙')
+    expect(side).toContain('2 個共用概念')
+    expect(side).toContain('共用概念一、共用概念二')
+    expect(side).toContain('還沒走到的地方')
+    expect(side).toContain('問過 2 次')
+    expect(side).not.toContain('不該畫')
+    const text = visibleText(root).join('\n')
+    for (const word of DEMO) expect(text, word).not.toContain(word)
+    for (const block of visibleMockBlocks(root)) expect(block.textContent?.trim()).toBe(TODO)
+  })
+
+  it('星圖 with no links and no unknowns draws neither', async () => {
+    const h = start({ domains: [{ id: 'd1', label: '甲', count: 1, unit: '個概念', concepts: [] }] })
+    await h.go('city')
+    await settle()
+    expect(root.querySelectorAll('#map .bridge, #map .neb')).toHaveLength(0)
+    expect(root.querySelector('#mapside')?.textContent).not.toContain('還沒走到的地方')
+  })
+
+  it('an unknown with no matching domain hangs from the centre and opens a real panel', async () => {
+    const h = start({ unknowns: [{ id: 'u.x', question: '完全沒有的主題', asked: 3, near: '' }] })
+    await h.go('city')
+    await settle()
+    ;(root.querySelector('#map .neb') as SVGElement).dispatchEvent(new MouseEvent('click', { bubbles: true }))
+    await settle()
+    const side = root.querySelector('#mapside')?.textContent ?? ''
+    expect(side).toContain('你問過 3 次')
+    expect(side).toContain('把相關資料匯入圖書館')
+    expect(side).not.toContain('一起去探索')
   })
 
   it('a click on the domain panel shows only real header facts', async () => {

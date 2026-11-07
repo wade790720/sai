@@ -1275,6 +1275,19 @@ export type PersonalWorldGraph = {
   }
 }
 
+export interface WorldLink { a: string; b: string; count: number; since: string; concepts: { id: string; label: string }[] }
+export interface WorldUnknown { id: string; question: string; asked: number; last_at: string; near: string }
+
+/** Domain pairs that share a concept. Stored data only, no model. */
+export async function runtimeWorldLinks(): Promise<WorldLink[]> {
+  return (await fetchJson<{ links: WorldLink[] }>('/v1/world/links')).links
+}
+
+/** Questions whose stored answer cited nothing, grouped, with how often they were asked. */
+export async function runtimeWorldUnknowns(): Promise<WorldUnknown[]> {
+  return (await fetchJson<{ unknowns: WorldUnknown[] }>('/v1/world/unknowns')).unknowns
+}
+
 export async function runtimeWorldGraph(): Promise<PersonalWorldGraph> {
   const data = await fetchJson<{ ok: boolean; graph: PersonalWorldGraph }>('/v1/world/graph')
   return data.graph
