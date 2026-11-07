@@ -45,19 +45,25 @@ def unknowns(core: Any) -> list[dict[str, Any]]:
         if m.thread_id in live:
             by_thread.setdefault(m.thread_id, []).append(m)
     groups: dict[str, dict[str, Any]] = {}
+    grounded_at: dict[str, str] = {}
     for msgs in by_thread.values():
         for q, a in zip(msgs, msgs[1:]):
             md = a.metadata or {}
             if q.role != MessageRole.USER.value or a.role != MessageRole.ASSISTANT.value:
                 continue
-            if md.get("status") == "error" or md.get("research") or md.get("citations"):
+            if md.get("status") == "error" or md.get("research"):
                 continue
             key = concept_key(q.content)
             if len(key) < MIN_QUESTION_KEY:
                 continue
+            # An answer read from the person's own file, link or excerpt was answered, cited or not.
+            if md.get("citations") or md.get("attachment_reads") or md.get("excerpts_used") or md.get("read_sources"):
+                grounded_at[key] = max(grounded_at.get(key, ""), a.created_at)
+                continue
             g = groups.setdefault(key, {"key": key, "question": q.content.strip(), "asked": 0, "last_at": ""})
             g["asked"] += 1
             g["question"], g["last_at"] = q.content.strip(), a.created_at
+    groups = {k: g for k, g in groups.items() if grounded_at.get(k, "") < g["last_at"]}
     if not groups:
         return []
     graph = core.world_graph.build()
@@ -66,6 +72,6 @@ def unknowns(core: Any) -> list[dict[str, Any]]:
     for p in graph.get("placements", []):
         if names.get(str(p["knowledge_ref"])):
             domain_keys.setdefault(str(p["domain_ref"]), set()).add(names[str(p["knowledge_ref"])])
-    ranked = sorted(groups.values(), key=lambda g: (-g["asked"], g["last_at"]))
+    ranked = sorted(groups.values(), key=lambda g: (g["asked"], g["last_at"]), reverse=True)
     return [{"id": "u." + g["key"][:40], "question": g["question"][:120], "asked": g["asked"], "last_at": g["last_at"],
              "near": _near_domain(g["key"], domain_keys)} for g in ranked[:MAX_UNKNOWNS]]

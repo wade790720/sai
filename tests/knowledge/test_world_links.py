@@ -1,5 +1,6 @@
 """SAI-310: star-map links and unanswered-question groups come from stored data only."""
 
+import time
 from types import SimpleNamespace
 
 from sai.runtime.conversation import ConversationStore
@@ -67,3 +68,29 @@ def test_deleted_thread_questions_do_not_count():
     _ask(core, t, "完全沒有的主題問題")
     core.conversations.update_thread(t, status="DELETED")
     assert unknowns(core) == []
+
+
+def test_an_answer_read_from_an_attachment_is_not_an_unknown():
+    core = _core(GRAPH)
+    t = core.conversations.create_thread(workspace_id="ws1").id
+    _ask(core, t, "這份合約的付款條件是什麼", attachment_reads=[{"id": "att1"}])
+    assert unknowns(core) == []
+
+
+def test_an_unknown_leaves_once_a_later_answer_cites_a_source():
+    core = _core(GRAPH)
+    t = core.conversations.create_thread(workspace_id="ws1").id
+    _ask(core, t, "完全沒有的主題問題")
+    _ask(core, t, "完全沒有的主題問題")
+    assert unknowns(core)[0]["asked"] == 2
+    _ask(core, t, "完全沒有的主題問題", citations=[{"cite_id": "S1"}])
+    assert unknowns(core) == []
+
+
+def test_equal_counts_list_the_newest_question_first():
+    core = _core(GRAPH)
+    t = core.conversations.create_thread(workspace_id="ws1").id
+    _ask(core, t, "第一個沒有答案的問題")
+    time.sleep(1.1)  # stored times have one-second resolution
+    _ask(core, t, "第二個沒有答案的問題")
+    assert [u["question"] for u in unknowns(core)] == ["第二個沒有答案的問題", "第一個沒有答案的問題"]
