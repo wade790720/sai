@@ -25,6 +25,11 @@ def _now() -> datetime:
     return datetime.now(timezone.utc)
 
 
+def _local_day() -> str:
+    """A snapshot belongs to the Owner's calendar day, not the UTC one."""
+    return datetime.now().astimezone().date().isoformat()
+
+
 def _dir(core: Any) -> Optional[Path]:
     shelves = getattr(getattr(core, "library", None), "file", None)
     return Path(shelves).parent if shelves else None
@@ -34,7 +39,7 @@ def _rows(path: Path) -> list[dict[str, Any]]:
     if not path.is_file():
         return []
     rows = []
-    for line in path.read_text(encoding="utf-8").splitlines():
+    for line in path.read_text(encoding="utf-8", errors="replace").splitlines():
         try:
             row = json.loads(line)
         except ValueError:
@@ -49,17 +54,19 @@ def _append(path: Path, row: dict[str, Any]) -> None:
     append_jsonl_line(path, json.dumps(row, ensure_ascii=False))
 
 
-def list_versions(core: Any, subject_id: str) -> list[dict[str, Any]]:
+def list_versions(core: Any, subject_id: str, language: str = "") -> list[dict[str, Any]]:
     path = _dir(core)
     if path is None:
         return []
     with _LOCK:
         rows = _rows(path / "summary_versions.jsonl")
     tenant = core.workspace_id
-    return [r for r in rows if r.get("subject_id") == subject_id and r.get("tenant_id") == tenant]
+    return [r for r in rows if r.get("subject_id") == subject_id and r.get("tenant_id") == tenant
+            and (not language or r.get("language", "") == language)]
 
 
-def add_version(core: Any, subject_id: str, text: str, why: str, source_ids: list[str]) -> Optional[dict[str, Any]]:
+def add_version(core: Any, subject_id: str, text: str, why: str, source_ids: list[str],
+                language: str = "") -> Optional[dict[str, Any]]:
     """The one place a summary version is added. Returns the new row, or None
     when the text is unchanged or the write failed (a lost version never loses the answer)."""
     path = _dir(core)
@@ -68,11 +75,12 @@ def add_version(core: Any, subject_id: str, text: str, why: str, source_ids: lis
     try:
         with _LOCK:
             rows = [r for r in _rows(path / "summary_versions.jsonl")
-                    if r.get("subject_id") == subject_id and r.get("tenant_id") == core.workspace_id]
+                    if r.get("subject_id") == subject_id and r.get("tenant_id") == core.workspace_id
+                    and r.get("language", "") == language]
             if rows and rows[-1].get("text") == text:
                 return None
             row = {"id": "ver." + uuid.uuid4().hex[:12], "tenant_id": core.workspace_id, "version": FORMAT_VERSION,
-                   "subject_id": subject_id, "n": len(rows) + 1, "text": text, "why": why,
+                   "subject_id": subject_id, "language": language, "n": len(rows) + 1, "text": text, "why": why,
                    "source_ids": list(source_ids), "at": _now().isoformat(timespec="seconds")}
             _append(path / "summary_versions.jsonl", row)
     except OSError:
@@ -109,7 +117,7 @@ def ensure_today_snapshot(core: Any) -> None:
     path = _dir(core)
     if path is None:
         return
-    today = _now().date().isoformat()
+    today = _local_day()
     file = path / "world_snapshots.jsonl"
     try:
         with _LOCK:
@@ -119,7 +127,9 @@ def ensure_today_snapshot(core: Any) -> None:
             _append(file, {"id": "snap." + today, "tenant_id": core.workspace_id, "version": FORMAT_VERSION,
                            "date": today, "domains": domains, "links": links,
                            "at": _now().isoformat(timespec="seconds")})
-    except OSError:
+    except Exception:
+        # shortcut: the lock is per process, so two runtimes on one SAI_ROOT can both
+        # add a snapshot for the same day; a unique (tenant_id, date) fixes it with Postgres.
         return
 
 

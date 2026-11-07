@@ -2040,7 +2040,9 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
             from sai.runtime.versions import list_versions
 
             subject_id = unquote(path[len("/v1/versions/"):])
-            self._json(200, {"ok": True, "subject_id": subject_id, "versions": list_versions(core, subject_id)})
+            language = (parse_qs(urlparse(self.path).query).get("language") or [""])[0]
+            self._json(200, {"ok": True, "subject_id": subject_id,
+                             "versions": list_versions(core, subject_id, language)})
             return
 
         # WORLD-001E: heavy-use observability. Every count/list below already

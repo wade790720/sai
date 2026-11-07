@@ -57,3 +57,30 @@ def test_essence_respond_adds_a_version_only_when_the_summary_changes(tmp_path, 
         essence.respond(core, {"topic": "t"})
     assert [v["text"] for v in list_versions(core, "topic:t")] == ["alpha", "beta"]
     assert list_versions(core, "topic:t")[0]["why"] == "first"
+
+
+def test_versions_count_per_language_and_skip_question_answers(tmp_path, monkeypatch):
+    from sai.runtime import essence
+
+    core = _core(tmp_path)
+    core.library.list_sources = lambda topic="": []
+    core.library.page = lambda sid: None
+    summaries = iter(["A", "甲", "A", "answer"])
+    monkeypatch.setattr(essence, "synthesize", lambda *a, **k: {"ok": True, "summary": next(summaries), "used": []})
+    for body in ({"topic": "t", "language": "en"}, {"topic": "t", "language": "zh-TW"},
+                 {"topic": "t", "language": "en"}, {"topic": "t", "language": "en", "question": "why?"}):
+        essence.respond(core, body)
+    assert [v["text"] for v in list_versions(core, "topic:t", "en")] == ["A"]
+    assert [(v["n"], v["why"]) for v in list_versions(core, "topic:t", "zh-TW")] == [(1, "first")]
+
+
+def test_a_broken_version_file_never_loses_the_answer(tmp_path, monkeypatch):
+    from sai.runtime import essence, versions
+
+    core = _core(tmp_path)
+    core.library.list_sources = lambda topic="": []
+    core.library.page = lambda sid: None
+    monkeypatch.setattr(essence, "synthesize", lambda *a, **k: {"ok": True, "summary": "x", "used": []})
+    monkeypatch.setattr(versions, "_rows", lambda path: (_ for _ in ()).throw(ValueError("torn")))
+    monkeypatch.setattr(essence, "add_version", versions.add_version)
+    assert essence.respond(core, {"topic": "t"})["ok"] is True

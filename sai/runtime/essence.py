@@ -511,14 +511,25 @@ def respond(core: Any, body: dict[str, Any]) -> dict[str, Any]:
         locate_quotes(library, result)
     if result.get("ok"):
         deps = dependencies(core, body)
-        prev = saved(core, body)
+        prev = _quietly(saved, core, body) if not question else None
         result["at"] = _save(core, target_key(body), body.get("language"), result,
                              question=question, deps=deps)
         result["question"] = question
         result["stale"] = False
-        why = "first" if prev is None else (prev.get("stale_reason") or "regenerated")
-        add_version(core, target_key(body), str(result.get("summary") or ""), why, list(result.get("used") or []))
+        if not question:
+            # A question-driven answer is not a rewrite of the summary.
+            why = "first" if prev is None else (prev.get("stale_reason") or "regenerated")
+            _quietly(add_version, core, target_key(body), str(result.get("summary") or ""), why,
+                     list(result.get("used") or []), str(body.get("language") or ""))
     return result
+
+
+def _quietly(fn: Any, *args: Any) -> Any:
+    """A lost version never loses the answer the model already paid for."""
+    try:
+        return fn(*args)
+    except Exception:
+        return None
 
 
 # -- saved results (Owner 2026-10-28: an essence shows again when its topic or source opens) --
