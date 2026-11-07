@@ -43,13 +43,14 @@ Read [`docs/handbook/04-developer/working-with-docs.md`](docs/handbook/04-develo
    - `ui/`: `npm test` and `npm run build` (in `ui`). Both regenerate the docs bundle first.
    - `docs/source/`, `docs/handbook/` or this file: `python scripts/ctx.py brief --write`, then `python scripts/validate_docs.py`.
 
-   Do not run the full suite locally. CI (`.github/workflows/ci.yml`) runs validate_docs, the full pytest suite, vitest, lint and build on every PR; a PR merges only green. The verifier and the architect read that run. In the report, say which run each number came from.
+   Do not run the full suite locally. CI (`.github/workflows/ci.yml`) runs everything on every PR; a PR merges only green. In the report, say which run each number came from.
 6. **Closing a ticket has two levels.**
    - **Wording only** (typo, comment, formatting, wording of a handbook page): the checks in rule 5 and a short report. No LOG entry and no CURRENT_STATE change.
    - **Everything else**: one LOG entry, the matching CURRENT_STATE line, and a report (did, did not, deleted, needs a decision) that ends with the test guide of rule 8.
+   - **Notion status follows the work.** Start: In Progress. PR open: Review. The PR also updates the ticket's ROADMAP node and runs `python docs/atlas/sync_progress.py`. After the merge: Done, and append the report to the ticket.
 7. Use Taiwan punctuation in zh-TW prose, and no ADR or SPEC codes in 00/01 pages.
 8. A ticket that changes what a person sees or does ends its report with `## 測試指引`: steps for the matching `docs/handbook/05-tester/` page (click path, exact UI labels, expected result, what not to do). The architect edits that page; the executor does not. With no visible change, write `測試指引：無`.
-9. **One ticket, one session.** The aim is to keep each session's context small. Start each ticket in its own session: a new one, or one started from the current session. Sessions can run at the same time: a ticket does not wait for another ticket's PR, unless its `Depends On` names that ticket. Each session works on its own branch (a worktree when sessions share a checkout). When the ticket's PR merges, end that session; do not take the next ticket there. Subagents for parts of the same ticket are fine.
+9. **One ticket, one session**, to keep context small. Sessions can run at the same time; a ticket waits for another ticket's PR only when its `Depends On` names it. Each session works on its own branch (a worktree when sessions share a checkout). When the ticket's PR merges, end that session; do not take the next ticket there. Subagents for parts of the same ticket are fine.
 10. **Replace means delete.** When a ticket replaces code, a config key, a flag or a UI path, the same PR deletes the old one and its tests. Do not leave it "for later". A retired canonical doc is deleted too; its index keeps one line (see above).
 
 ## Ticket format
