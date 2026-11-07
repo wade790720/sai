@@ -7,6 +7,7 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import type { ReplicaAdapter, ReplicaHandle } from './engine'
 import { startReplica } from './engine'
+import type { WeeklyReview } from '../../../lib/runtimeApi'
 import { MARKUP } from './markup'
 
 const TODO = '這一塊還沒做'
@@ -17,6 +18,13 @@ const DEMO = [
   '讀了 3 份', '8 個月', '1,204', 'NT$', '昨晚', '有 2 件事想問你', '示範對話', '待歸架', '這週常來', '10 年後', '地形',
   'MOCK · 待補',
 ]
+
+const emptyWeek: WeeklyReview = {
+  week: { start: '2026-11-02', end: '2026-11-08' },
+  numbers: { changes: 0, changes_by_kind: {}, reviews: 0, plans_confirmed: 0, plan_items: 0, plan_items_done: 0, recall_answers: 0, observations: 0, empty: true },
+  evidence: [],
+  summary: null,
+}
 
 const adapter = (over: Partial<ReplicaAdapter> = {}): ReplicaAdapter => ({
   mock: false,
@@ -35,6 +43,7 @@ const adapter = (over: Partial<ReplicaAdapter> = {}): ReplicaAdapter => ({
   openPanel: () => undefined,
   onView: () => undefined,
   onTheme: () => undefined,
+  weekly: { load: () => Promise.resolve(emptyWeek), write: () => Promise.reject(new Error('runtime HTTP 502')) },
   library: { mount: () => undefined, crumbs: () => [], domainShelf: () => null, palette: () => [], staged: () => 0 },
   ...over,
 })
@@ -214,5 +223,57 @@ describe('「顯示 MOCK」 on', () => {
     expect(root.querySelector('#map')?.textContent).toContain('這週常來')
     // The same check that passes with the switch off finds the demo here, so it can fail.
     expect(DEMO.filter((word) => visibleText(root).join('\n').includes(word)).length).toBeGreaterThan(5)
+  })
+})
+
+describe('週回顧 reads the runtime', () => {
+  const week: WeeklyReview = {
+    week: { start: '2026-11-02', end: '2026-11-08' },
+    numbers: { ...emptyWeek.numbers, changes: 2, changes_by_kind: { source_imported: 2 }, reviews: 1, empty: false },
+    evidence: [
+      { id: 'chg_1', kind: 'change', at: '2026-11-03T10:00:00+00:00', text: 'Imported: 睡眠筆記' },
+      { id: 'review:2026-11-03', kind: 'review', at: '2026-11-03', text: '2026-11-03 的每日回顧：完成 2 件' },
+    ],
+    summary: { sentences: [{ text: '這週匯入了兩份來源。', cites: ['chg_1', 'review:2026-11-03'] }], at: null, route: 'fake/m1', stale: false },
+  }
+  const never = () => Promise.reject(new Error('unused'))
+
+  it('shows one sentence and one next step for a quiet week, and steps back a week', async () => {
+    const loaded: (string | undefined)[] = []
+    const h = start({ weekly: { load: (w) => { loaded.push(w); return Promise.resolve(emptyWeek) }, write: never } })
+    await h.go('doc:review')
+    await settle()
+    const doc = root.querySelector('#doc')!
+    expect(doc.textContent).toContain('這一週沒有紀錄')
+    expect(doc.querySelector('[data-go="doc:lib"]')).not.toBeNull()
+    expect(doc.textContent).not.toContain('其餘照 Sai 的建議')
+    expect(root.querySelector<HTMLButtonElement>('[data-wk="1"]')!.disabled).toBe(true)
+    root.querySelector<HTMLElement>('[data-wk="-1"]')!.click()
+    await settle()
+    expect(loaded).toEqual([undefined, '2026-10-26'])
+  })
+
+  it('draws the numbers, the cited summary and its evidence beside the sentence', async () => {
+    const h = start({ weekly: { load: () => Promise.resolve(week), write: never } })
+    await h.go('doc:review')
+    await settle()
+    const doc = root.querySelector('#doc')!
+    expect(doc.textContent).toContain('知識有 2 項變動')
+    expect(doc.textContent).toContain('匯入來源 2')
+    expect(doc.textContent).toContain('這週匯入了兩份來源。')
+    const note = root.querySelector('#margin .note[data-for="w0"]')!
+    expect(note.textContent).toContain('Imported: 睡眠筆記')
+    expect(note.textContent).toContain('每日回顧：完成 2 件')
+  })
+
+  it('keeps the numbers and says so when the summary cannot be written', async () => {
+    const h = start({ weekly: { load: () => Promise.resolve({ ...week, summary: null }), write: () => Promise.reject(new Error('runtime HTTP 502 model_failed')) } })
+    await h.go('doc:review')
+    await settle()
+    root.querySelector<HTMLElement>('#wkwrite')!.click()
+    await settle()
+    const doc = root.querySelector('#doc')!
+    expect(doc.textContent).toContain('這次沒有寫成')
+    expect(doc.textContent).toContain('知識有 2 項變動')
   })
 })

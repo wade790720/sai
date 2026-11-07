@@ -19,7 +19,7 @@ function __applyReal(DIST,mk){const R=ADAPT.domains||[];
   d.mockTopics=d.topics;d.topics=r.concepts.length?r.concepts.map(c=>['rc_'+c.id,c.label,c.n]):[['re_'+i,'（還沒有概念）',0]]});
  slots.slice(R.length).forEach(d=>{d.l=d.l+'（MOCK）'})}
 function __realThreads(){const R=ADAPT.threads();return `<h3 class="sh">你的對話 ${REAL}</h3><div class="thrs">${R.length?R.map(t=>`<button class="thr" data-real="${esc(t.id)}"><b>${esc(t.title)}</b><span>${esc(t.when)}</span><i>→</i></button>`).join(''):'<p class="sub">還沒有對話。在下方輸入，就會開始第一個。</p>'}</div>`}
-function __docMock(){if(DOC==='review')return '週回顧（整頁示範）';if(DOC==='self')return 'Sai 眼中的你（整頁示範）';if(DOC==='convo')return '有來源的對話（整頁示範）';return ''}
+function __docMock(){if(DOC==='self')return 'Sai 眼中的你（整頁示範）';if(DOC==='convo')return '有來源的對話（整頁示範）';return ''}
 function __realTopic(c,d){return `<div class="over">${esc(d.l)} 區域 · 概念 ${REAL}</div><h1 class="ttl">${esc(c.label)}</h1><div class="meta">${c.confirmed?'你已確認':'候選，你還沒確認'} · ${c.sources.length} 個來源</div>
 <section class="sec" data-n="ess"><h3>描述</h3><p class="ess">${c.description?esc(c.description):'這個概念還沒有描述。'}</p></section>
 <section class="sec" data-n="srcs"><h3>根據</h3><ul class="srcs">${c.sources.length?c.sources.map(s=>s.go?`<li data-go="${esc(s.go)}"><b>${esc(s.label)}</b></li>`:`<li><b>${esc(s.label)}</b></li>`).join(''):'<li class="muted">沒有來源</li>'}</ul></section>
@@ -149,17 +149,12 @@ const ANSWER=[
  {n:'a2',k:'ink',t:'這是 ADR-062 補上的規則：每一次請求屬於哪個 Workspace，都由伺服器判斷。'},
  {n:'a3',k:'pencil',t:'我猜你問這個，是想讓兩個人共用一台電腦；如果是，目前還不支援多個 Workspace。'},
  {n:'a4',k:'red',t:'另外提醒：AGENTS.md 和你 10/31 的對話，對「測試能不能碰真實資料」說法不一致。'}];
-const RVS=[
- {r:'r1',p:'把 3 份訓練筆記放進「半馬訓練」',s:'3 份都提到配速和週跑量。',o:['照建議','換個地方'],sug:0,al:'以後這類直接歸架'},
- {r:'r2',p:'「測試隔離」裡兩份來源說法相反',s:'AGENTS.md：一律用暫存根目錄　對話 10/31：煙霧測試可用真實資料',o:['以 AGENTS.md 為準','以對話為準','兩邊都留'],sug:0,al:null},
- {r:'r3',p:'推論：你習慣先看結論，再決定要不要看細節',s:'從 23 次對話的模式推論。',o:['對','不對'],sug:0,al:null},
- {r:'r4',p:'「日語」7 個月沒來，要收起來嗎？',s:'收起來不會刪除，只是一般回答不會用到。',o:['收起來','留著'],sug:0,al:'以後半年沒來就直接收起'}];
 
 /* ───────── 狀態 ───────── */
 const ORDER=['doc','topic','district','city'];
 let LV='doc',DOC='letter',FT='t_boundary',FD='d_arch',Y10=false,busy=false,VSEL=4,SPENT=38;
 if(!MOCK){FD=DIST[0]?DIST[0].id:null;FT=DIST[0]?DIST[0].topics[0][0]:null}
-const ST={},OVR={},Q={q1:null,q2:null,rule:null},RV={};
+const ST={},OVR={},Q={q1:null,q2:null,rule:null},WK={week:undefined,cur:null,data:null,state:'idle',writing:false,msg:''};
 let CONVO=null,NUDGED=false;
 
 /* ───────── 時間線 ───────── */
@@ -230,26 +225,43 @@ ${propsHTML()}${ADAPT.todayHTML}${MOCK?`<div class="v84r-mockblock" data-mock="�
 <div class="prov ${CONVO.done?'on':''}" data-n="prov"><div class="bar"><span class="b-lib" style="width:58%"></span><span class="b-mem" style="width:12%"></span><span class="b-inf" style="width:30%"></span></div>
 <div class="lg"><span><i class="b-lib"></i>你的書架 58%</span><span><i class="b-mem"></i>你的記憶 12%</span><span><i class="b-inf"></i>模型推論 30%</span><span class="z">網路 0%</span></div>
 <p class="used">用了：SPEC.yaml、ADR-062、AGENTS.md，和 1 則你的記憶。送出 3 段文字給 Claude（1.4k tokens · NT$0.6）。</p><a class="lnk" data-go="trail:q1" style="margin-top:10px">在星圖上看思考軌跡 →</a></div>${fuHTML()}`,
- review:()=>{const n=Object.keys(RV).length;return `<div class="dateline">週回顧 · 11 月第 1 週 · 大約 6 分鐘</div>
-<h1 class="greet">這一週</h1>
-<p class="para small">看完這頁，這週就清空了。平常我不用紅點或數字催你。</p>
-<details class="donegrp" data-n="done"><summary>我已經做了，看一眼就好 · 14 件</summary><ul><li>把 6 份新來源歸到既有主題</li><li>合併重複的概念「Kernel」和「核心」</li><li>SPEC.yaml 第 12 → 13 版，更新 4 個主題的理解</li><li>收起 2 份過期筆記</li><li>另外 10 件小整理</li></ul></details>
-<h3 class="sh">需要你決定</h3>
-${RVS.map(rvHTML).join('')}
-<div class="rvbar">${RVS.some(x=>!RV[x.r]&&x.r!=='r2')?'<button class="opt pri" id="rvall">其餘照 Sai 的建議（矛盾除外）</button>':''}<span class="prog"><i style="width:${n*25}%"></i></span><span>${n} / 4</span></div>
-${n===4?'<p class="cleared">這週清空了。下一次週回顧：11/8（週日）。</p>':''}`},
+ review:()=>{if(WK.state==='idle')queueMicrotask(()=>wkLoad(WK.week));return wkHTML()},
  self:()=>`<div class="dateline">Sai 眼中的你 · 第 9 版 · 任何一句都可以劃掉</div>
 <h1 class="greet">你</h1>
 <h3 class="sh">在做的事</h3>
 <p class="para"><span class="s sx ${sk('p1','ink')}" data-n="p1">你在做一個叫 Sai 的個人系統，已經持續八個月。</span><span class="s sx ${sk('p2','ink')}" data-n="p2">你想在年底前跑完第一場半馬。</span></p>
 <h3 class="sh">習慣</h3>
-<p class="para"><span class="s sx ${RV.r3&&RV.r3.v==='對'?'ink':sk('p3','pencil')}" data-n="p3">你習慣先看結論，再決定要不要看細節。</span><span class="s sx ${Q.q1==='平日都是'?sk('p4','ink'):sk('p4','pencil')}" data-n="p4">${Q.q1==='平日都是'?'你平日晚上比較有空讀長文。':'你晚上比較有空讀長文。'}</span></p>
+<p class="para"><span class="s sx ${sk('p3','pencil')}" data-n="p3">你習慣先看結論，再決定要不要看細節。</span><span class="s sx ${Q.q1==='平日都是'?sk('p4','ink'):sk('p4','pencil')}" data-n="p4">${Q.q1==='平日都是'?'你平日晚上比較有空讀長文。':'你晚上比較有空讀長文。'}</span></p>
 <h3 class="sh">界線</h3>
 <p class="para"><span class="s sx ${sk('p5','ink')}" data-n="p5">你重視資料的邊界，寧可慢，也不要個人資料外流。</span><span class="s sx ${sk('p6','pencil')}" data-n="p6">你對財務的興趣是最近才出現的，可能跟年底的計畫有關。</span></p>
 <p class="foot">Sai 只用你沒劃掉的句子。劃掉的句子，之後也不會再從別的線索推論出來。<br><a class="lnk" data-go="you:y_jp">在星圖上看你這陣子、今年、以前各在意什麼 →</a></p>`};
-function rvHTML(x){const d=RV[x.r];
- if(d)return `<div class="rv done" data-n="${x.r}" data-r="${x.r}"><p>${x.p}</p><div class="res">✓ ${esc(d.v)}${d.al?' · 以後這類直接做':''}</div></div>`;
- return `<div class="rv" data-n="${x.r}" data-r="${x.r}"><p>${x.p}</p><small>${x.s}</small><div class="opts">${x.o.map(o=>`<button class="opt" data-v="${o}">${o}</button>`).join('')}${x.al?`<label class="always"><input type="checkbox">${x.al}</label>`:''}</div></div>`}
+const WKIND={source_imported:'匯入來源',source_activated:'啟用來源',concept_created:'新增概念',concepts_merged:'合併概念',library_restructured:'整理圖書館',summary_revised:'改寫理解',domain_created:'新增區域',personal_context_changed:'改過個人脈絡'};
+const wkShift=(iso,n)=>{const d=new Date(iso+'T00:00:00Z');d.setUTCDate(d.getUTCDate()+n);return d.toISOString().slice(0,10)};
+const wkDay=iso=>`${+iso.slice(5,7)}/${+iso.slice(8)}`;
+function wkLoad(week){WK.week=week;WK.state='loading';WK.msg='';if(DOC==='review'&&LV==='doc')renderDoc();
+ return ADAPT.weekly.load(week).then(d=>{if(__dead||WK.week!==week)return;WK.data=d;if(!week)WK.cur=d.week.start;WK.state='ready'}).catch(()=>{if(!__dead&&WK.week===week)WK.state='failed'})
+  .then(()=>{if(!__dead&&WK.week===week&&DOC==='review'&&LV==='doc')renderDoc()})}
+function wkWrite(){const week=WK.data.week.start;WK.writing=true;WK.msg='';renderDoc();
+ return ADAPT.weekly.write(week).then(d=>{if(WK.data.week.start===week)WK.data=d}).catch(e=>{WK.msg=/no_model_available/.test(String(e&&e.message))?'現在沒有可用的模型，這一週先只列數字。':'這次沒有寫成，這一週先只列數字。請稍後再試。'})
+  .then(()=>{WK.writing=false;if(!__dead&&DOC==='review'&&LV==='doc')renderDoc()})}
+function wkHTML(){const d=WK.data;
+ if(!d||(WK.week&&d.week.start!==WK.week))return `<div class="dateline">週回顧</div><h1 class="greet">這一週</h1><p class="empty">${WK.state==='failed'?'讀不到這一週。請確認 Sai 已啟動，再重新打開這一頁。':'正在讀這一週…'}</p>`;
+ const n=d.numbers,w=d.week;
+ const nav=`<div class="rvbar"><button class="opt" data-wk="-1">← 上一週</button><button class="opt" data-wk="1"${w.start===WK.cur?' disabled':''}>下一週 →</button></div>`;
+ const head=`<div class="dateline">週回顧 · ${wkDay(w.start)}–${wkDay(w.end)}</div><h1 class="greet">這一週</h1>${nav}`;
+ if(n.empty)return head+`<p class="empty">這一週沒有紀錄。</p><p class="empty"><a class="lnk" data-go="doc:lib">到圖書館匯入一份來源 →</a></p>`;
+ const rows=[];
+ if(n.changes)rows.push(`<li><b>知識有 ${n.changes} 項變動</b><span>${Object.entries(n.changes_by_kind).map(([k,c])=>`${esc(WKIND[k]||k)} ${c}`).join(' · ')}</span></li>`);
+ if(n.plans_confirmed)rows.push(`<li><b>確認了 ${n.plans_confirmed} 天的計畫</b><span>完成 ${n.plan_items_done} / ${n.plan_items} 件</span></li>`);
+ if(n.reviews)rows.push(`<li><b>寫了 ${n.reviews} 天的每日回顧</b></li>`);
+ if(n.recall_answers)rows.push(`<li><b>回答了 ${n.recall_answers} 個每日提問</b></li>`);
+ const obs=d.evidence.filter(e=>e.kind==='observation');
+ const s=d.summary;
+ const sum=s?`<p class="para">${s.sentences.map((x,i)=>`<span class="s ink" data-n="w${i}">${esc(x.text)}</span>`).join('')}</p>${s.stale?'<p class="para small">這週之後又有新紀錄，上面的摘要還沒包含它們。</p>':''}`:'';
+ const ask=(!s||s.stale)?`<p class="para small"><button class="opt pri" id="wkwrite"${WK.writing?' disabled':''}>${WK.writing?'正在寫…':s?'重寫這週的摘要':'請 Sai 寫這週的摘要'}</button></p>`:'';
+ return head+`<h3 class="sh">數字</h3><ul class="srcs">${rows.join('')}</ul>${obs.length?`<h3 class="sh">新的觀察</h3><ul class="srcs">${obs.map(o=>`<li><b>${esc(o.text)}</b></li>`).join('')}</ul>`:''}<h3 class="sh">摘要</h3>${sum}${WK.msg?`<p class="empty">${esc(WK.msg)}</p>`:''}${ask}`}
+function wkNotes(){const d=WK.data,s=d&&d.summary;if(!s)return[];const ev=Object.fromEntries(d.evidence.map(e=>[e.id,e]));
+ return s.sentences.map((x,i)=>({f:'w'+i,h:'<b>根據</b>　'+x.cites.map(c=>ev[c]?esc(ev[c].text):'').filter(Boolean).join('<br>')}))}
 const undo=n=>` <a class="lnk" data-undo="${n}">復原</a>`;
 const NOTES={
  lib:()=>[{f:'libsearch',h:'搜尋標題和全文。我也會試同義詞和別的語言，例如 Workspace 和「工作區」。'},
@@ -284,14 +296,11 @@ const NOTES={
   {f:'a4',k:'red',h:'<b>矛盾</b>　兩份來源互相矛盾，我沒有替你選。<br><a class="lnk" data-go="topic:t_test">看兩邊 →</a>'},
   {f:'agraph',h:'<b>回答小圖</b>　只畫這一題用到的東西。形狀就是訊息：左邊越粗，根據越強；虛線越多，猜的越多。'},
   {f:'prov',h:'這條比例條說明回答有多少來自你、有多少是模型自己補的。斜線的部分越多，越該自己查證。'}].filter(n=>CONVO.done||CONVO.shown.has(n.f)),
- review:()=>[
-  {f:'done',h:'這些是你已經授權 Sai 直接做的。每一件都能復原。'},
-  {f:'r1',h:'勾「以後這類直接歸架」，給的就是一條規則，不是一次核准。規則越多，週回顧越短。'},
-  {f:'r2',k:'red',h:'這題沒有「以後都這樣」：矛盾每次都該由你看過，也不會被「其餘照建議」帶過。'}],
+ review:()=>wkNotes(),
  self:()=>[
   {f:'p1',h:'<b>根據</b>　214 份「Sai 架構」的文件，最早一份在 2026/03/14。'},
   {f:'p2',h:'<b>根據</b>　你 10/03 在對話裡親口說的。'},
-  RV.r3&&RV.r3.v==='對'?{f:'p3',h:'<b>確認</b>　你在週回顧確認了。'}:{f:'p3',k:'pencil',h:'<b>推論</b>　從 23 次對話的模式推論。'},
+  {f:'p3',k:'pencil',h:'<b>推論</b>　從 23 次對話的模式推論。'},
   Q.q1==='平日都是'?{f:'p4',h:'<b>確認</b>　今天早上你在信裡確認的。'}:{f:'p4',k:'pencil',h:'<b>推論</b>　從你晚上傳檔案的時間推論。'},
   {f:'p5',h:'<b>根據</b>　AGENTS.md「測試不碰真實資料」，以及你設的每月上限。'},
   {f:'p6',k:'pencil',h:'<b>推論</b>　只有 3 週的資料，可能太早下結論。'}]};
@@ -315,7 +324,7 @@ function align(a,m){const top=el=>{let y=0,e=el;while(e&&e!==a){y+=e.offsetTop;e
  for(const o of os){const y=Math.max(o.y,last+14);o.n.style.top=y+'px';last=y+o.n.offsetHeight}}
 function setNote(f,h,k,w){OVR[nkey(w,f)]={h,k:k||''};renderNotes(w);const n=$(`${w==='topic'?'#tmargin':'#margin'} .note[data-for="${f}"]`);if(n){n.classList.remove('flash');n.offsetWidth;n.classList.add('flash')}}
 function hot(f){$$('.note').forEach(x=>x.classList.toggle('hot',!!f&&x.dataset.for===f))}
-function renderDoc(){closePop();$('#doc').innerHTML=DOCS[DOC]();if(LIBDOCS.has(DOC))__libMount();__mark($('#doc'),__docMock());__mark($('#margin'),DOC==='chats'||LIBDOCS.has(DOC)?'':'旁註（示範）');renderNotes('doc');markTL()}
+function renderDoc(){closePop();$('#doc').innerHTML=DOCS[DOC]();if(LIBDOCS.has(DOC))__libMount();__mark($('#doc'),__docMock());__mark($('#margin'),DOC==='chats'||DOC==='review'||LIBDOCS.has(DOC)?'':'旁註（示範）');renderNotes('doc');markTL()}
 
 /* ───────── 主題頁 ───────── */
 function diff(a,b){a=[...a];b=[...b];const n=a.length,m=b.length,dp=Array.from({length:n+1},()=>new Int16Array(m+1));
@@ -1039,14 +1048,11 @@ function onOpt(o){
   ask.outerHTML=askHTML(ask.id);const pr=$('#doc .props');if(pr)pr.outerHTML=propsHTML();renderNotes('doc');if(!TRANS)ambient();else renderTL();return}
  if(ask&&o.dataset.r){Q.rule=o.dataset.r;if(Q.rule==='auto')log('you','定了一條規則：主題三週超過 30 筆，直接成立區域');ask.outerHTML=askHTML('q2');
   setNote('asks',Q.rule==='auto'?'這是一條規則了。之後在「個人財務」這類地方，我會直接做、在信裡告訴你。<br>要改回來，到該區域的「Sai 在這裡可以」。':'好，同類的事每次都會問你。','');return}
- const rv=o.closest('.rv');
- if(rv){const r=rv.dataset.r,x=RVS.find(q=>q.r===r),cb=$('input',rv),al=!!(cb&&cb.checked);RV[r]={v:o.dataset.v,al};
-  if(al)log('you','定了一條規則：'+x.al);
-  renderDoc();if(al)setNote(r,'這是一條規則了：以後同類會直接做，寫進信裡告訴你。','');return}}
+}
 function wireArticle(a){a.addEventListener('click',e=>{
  if(e.target.closest('.pop'))return;
  const tl=e.target.closest('a.tl');if(tl){focusSent(tl.closest('.s'));FT=tl.dataset.topic;go('topic');return}
- if(e.target.id==='rvall'){RVS.forEach(x=>{if(!RV[x.r]&&x.r!=='r2')RV[x.r]={v:x.o[x.sug],al:false}});log('you','週回顧：其餘照 Sai 的建議（矛盾除外）');renderDoc();return}
+ const wk=e.target.closest('[data-wk]');if(wk){if(!wk.disabled)wkLoad(wkShift(WK.data.week.start,7*+wk.dataset.wk));return}if(e.target.id==='wkwrite'){wkWrite();return}
  const o=e.target.closest('.opt');if(o){onOpt(o);return}
  const v=e.target.closest('.vers button');if(v){VSEL=+v.dataset.v;renderEss();return}
  const s=e.target.closest('.s.pencil,.claim.pencil,.sx');if(s&&!s.classList.contains('struck')&&!s.classList.contains('erased')){if(s.classList.contains('s'))focusSent(s);pop(s);return}
@@ -1069,7 +1075,7 @@ async function goTo(spec){if(spec==='topic:t_test')setTimeout(()=>hint('red','�
  if(LV==='topic'){const g=$('#topicView .grid');g.style.opacity=0;await sleep(220);renderTopic();g.scrollTop=0;g.style.opacity=1;updateUI()}
  else if(LV==='doc')go('topic');else{LV==='city'?await go('district'):(updateUI(),await tween(camDist(D(FD)),600));go('topic')}}
 async function fadeDoc(fn){const g=$('#docView .grid');g.style.opacity=0;await sleep(230);fn();g.scrollTop=0;g.style.opacity=1}
-async function openDoc(kind){if(kind==='review'&&MOCK)setTimeout(()=>hint('review','我們一起整理滿一週了，所以現在才有週回顧。平常我不會用數字或紅點催你，要你決定的事都放在這裡。'),700);if(kind==='lib')setTimeout(()=>hint('lib','圖書館放原件；星圖放你從原件長出來的理解。同一個主題，兩邊都找得到。'),700);if(kind===DOC&&LV==='doc'&&!LIBDOCS.has(kind))return;DOC=kind;if(LV==='doc'){await fadeDoc(renderDoc);updateUI()}else{renderDoc();await go('doc')}}
+async function openDoc(kind){if(kind==='review')WK.state='idle';if(kind==='lib')setTimeout(()=>hint('lib','圖書館放原件；星圖放你從原件長出來的理解。同一個主題，兩邊都找得到。'),700);if(kind===DOC&&LV==='doc'&&!LIBDOCS.has(kind))return;DOC=kind;if(LV==='doc'){await fadeDoc(renderDoc);updateUI()}else{renderDoc();await go('doc')}}
 $('#bReview').onclick=()=>openDoc('review');$('#bLib').onclick=()=>libOpen('lib');$('#bMap').onclick=()=>go('city');
 const curTheme=()=>ROOT.dataset.theme||'dark';
 function setTheme(t){ROOT.dataset.theme=t;{const tr=$('#terrain');if(tr){tr.dataset.ok='';if(typeof VIEWMODE!=='undefined'&&VIEWMODE==='terrain'&&LV==='city')setTimeout(drawTerrainV8,30)}}try{localStorage.setItem('sai-theme',t)}catch(e){}ADAPT.onTheme&&ADAPT.onTheme(t);$('#bTheme').innerHTML=t==='light'?ICON.moon:ICON.sun}
@@ -1171,8 +1177,8 @@ const STEPS_FULL=[
   run:async()=>{await point($('#doc .agraph'));await wait(1400);for(const n of ['a1','a3','a4']){await point(sent(n));hlAG(n,true);await wait(1700)}hlAG(null,false)}},
  {t:'在星圖上看思考軌跡',b:'想看大一點的版本，就到星圖上：用到的地方亮起來，光流進 Sai；沒用到的暗下來；往右延伸的虛線，是離開這台電腦、送到雲端模型的文字。',
   run:async()=>{await click($('#doc .prov [data-go^="trail"]'));await wait(4600);await click($('#mapside .steps li:nth-child(4)'));await wait(2000);await point($('#flabel'));await wait(1600)}},
- {t:'週回顧',b:'要你決定的事，平常不顯示數字，集中到每週一次。勾「以後這類直接做」就是一條規則。「其餘照建議」不會帶過矛盾。',
-  run:async()=>{await click($('#bReview'));await wait(1200);const r=$('.rv[data-r=r1]');await click($('input',r));await wait(400);await click($('.opt',$('.rv[data-r=r1]')));await wait(1000);await click($('#rvall'));await wait(1200);await click($('.rv[data-r=r2] .opt:last-child'));await wait(1500)}},
+ {t:'週回顧',b:'一週的變化、回答與觀察，照你的本地時間從週一算到週日。摘要的每一句都對得回當週的紀錄。',
+  run:async()=>{await click($('#bReview'));await wait(1800)}},
  {t:'Sai 眼中的你',b:'Sai 怎麼看你，寫成一段可以編輯的文字，不對就劃掉。最下面可以直接到星圖，看你這陣子、今年、以前各在意什麼。',
   run:async()=>{await click($('#bSelf'));await wait(1200);await click(sent('p6'));await wait(600);await click($('.pop [data-x=strike]'));await wait(1400);await point($('[data-go^="you"]'));await wait(1600)}},
  {t:'夜晚或早晨',b:'右上角或按 T 切換。顏色規則兩套一樣：紫色是 Sai 和焦點，青色是你長出的連結，琥珀是 Sai 想問你，紅色是矛盾。',
@@ -1202,7 +1208,7 @@ const STEPS_83=[
   run:async()=>{await click($('#rmTg'));await wait(2200);await click($('#rmTg'));await wait(600);toggleHelp(false);await wait(600)}},
  {t:'區域多了，才建議地形',b:'10 年後區域超過 20 個時，Sai 才建議換成地形。地形現在也能拖曳、用滾輪縮放；點山頂選取，按兩下走進去。',
   run:async()=>{await click($('#y10 [data-y="1"]'));await wait(2400);await click($('#hint [data-hb]'));await wait(2200);const r=$('#terrain').getBoundingClientRect();terrainZoom(1.5,r.width*.5,r.height*.45);await wait(1400);TZ.x-=120;applyTZ();await wait(1600);setMode('star');setY10(false,true);await wait(800)}},
- {t:'概念在發生時才介紹',b:'第一次打開週回顧，Sai 說明為什麼現在才有它；第一次遇到矛盾，才說明紅色標記。每個概念只說一次。',
+ {t:'概念在發生時才介紹',b:'第一次遇到矛盾，才說明紅色標記。每個概念只說一次。',
   run:async()=>{await click($('#bReview'));await wait(2600);await goTo('topic:t_test');await wait(2800)}},
  {t:'看得清楚',b:'地圖上的字最小 12px，灰字的對比度提高了。狀態也不只靠顏色：矛盾是菱形、需要你決定是空心圈、推論是虛線。',
   run:async()=>{await click($('#ladder [data-l=doc]'));await wait(800);await openDoc('letter');await wait(600);await point($('#tl .tlpin'));await wait(2800)}},
@@ -1343,7 +1349,7 @@ async function v84Go(route){v84CloseIndex();if(!route)return;
 const V84PAGES=[
  {title:'圖書館（8.5 新增）',rows:[['doc:lib','圖書館','原件、書架編號、搜尋與需要你的事','8.5','real'],['doc:intake','新進來源','尚未啟用的來源與啟用同意；架位建議與分流是 MOCK','8.5','part'],['doc:reorg','整理提議','移架、開新主題、改名稱，接受了才會動','8.5','real']]},
  {title:'接上真資料',rows:[['panel:knowledge','知識地圖','概念、主張、重點與歸檔','8.4','real'],['panel:settings','設定','模型供應商、金鑰與外送開關','8.4','real']]},
- {title:'日常與對話',rows:[['doc:letter','今天的信','日期、問候、本週動態、計畫與待確認是真資料；信的內容是示範','8.1','part'],['doc:chats','對話列表','你的對話是真資料；有來源的示範對話是 MOCK','8.3','part'],...(MOCK?[['chat:c1','有來源的對話','來源比例條、回答小圖、接著問','8.3','mock']]:[]),['doc:review','週回顧','集中整理未決問題與規則','8.1','mock'],['doc:self','Sai 眼中的你','可確認、劃掉的個人理解','8.1','mock']]},
+ {title:'日常與對話',rows:[['doc:letter','今天的信','日期、問候、本週動態、計畫與待確認是真資料；信的內容是示範','8.1','part'],['doc:chats','對話列表','你的對話是真資料；有來源的示範對話是 MOCK','8.3','part'],...(MOCK?[['chat:c1','有來源的對話','來源比例條、回答小圖、接著問','8.3','mock']]:[]),['doc:review','週回顧','一週的數字來自變更紀錄與每日紀錄；摘要由模型寫，每句有依據','8.6','real'],['doc:self','Sai 眼中的你','可確認、劃掉的個人理解','8.1','mock']]},
  {title:'知識與星圖',rows:!MOCK?[['city','完整星圖','區域與概念是真資料；軌道、連結、邊界、你這一側是 MOCK','8.1','part'],['district:'+(FD||'none'),'區域頁','概念是真資料；成長、連結、自動化是 MOCK','8.1','part'],['topic:'+(FT||'none'),'主題頁','描述與來源是真資料；版本、主張與矛盾是 MOCK','8.1','part']]:[['city','完整星圖','區域與概念是真資料；軌道、連結、邊界、你這一側是 MOCK','8.1','part'],['district:d_arch',D('d_arch').l+' 區域','概念是真資料；成長、連結、自動化是 MOCK','8.1','part'],['topic:t_boundary','系統邊界主題','摘要版本、主張、原始來源','8.1','mock'],['topic:t_test','測試隔離','保留相反證據的例子','8.1','mock'],['district:d_design',D('d_design').l+' 區域','從地圖深入一個區域','8.3','part']]},
  {title:'首次使用與導覽',rows:[['day1','第一天','從空白畫面開始累積第一份資料','8.2','mock'],['tour:all','v8.4 完整旅程','三代導覽合一：第一天 → 成長八個月 → 智慧導航','8.4','mock'],['tour:short','v8.4 精華導覽','對話、選取／走進、顏色與可及性','8.4','mock'],['tour:full','v8.1 深度功能導覽','主題、星圖、來源與個人理解','8.1','mock'],['tour:first','v8.2 第一天導覽','體驗第一次認識 Sai','8.2','mock']]}
 ];

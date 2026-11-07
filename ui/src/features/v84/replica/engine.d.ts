@@ -1,3 +1,5 @@
+import type { WeeklyReview } from '../../../lib/runtimeApi'
+
 export type ReplicaPanel = 'chat' | 'settings' | 'knowledge'
 
 export interface ReplicaConcept {
@@ -56,6 +58,11 @@ export interface ReplicaAdapter {
   openPanel(kind: Exclude<ReplicaPanel, 'chat'>): void
   onView(): void
   onTheme(theme: 'light' | 'dark'): void
+  /** The weekly review (週回顧). `load` never calls a model; `write` asks for the summary and rejects when the model fails. */
+  weekly: {
+    load(week?: string): Promise<WeeklyReview>
+    write(week: string): Promise<WeeklyReview>
+  }
   library: ReplicaLibrary
 }
 

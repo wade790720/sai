@@ -1934,6 +1934,19 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
             self._json(200, {"ok": True, "home": core.cognitive_home_state()})
             return
 
+        if path == "/v1/reviews/weekly":
+            from sai.runtime import weekly
+
+            if not self._ui_request_allowed():
+                self._json(403, {"ok": False, "error": "forbidden_origin"})
+                return
+            offset = self._bounded_int(qs, "tz_offset_minutes", 0, -840, 840)
+            if offset is None:
+                self._json(400, {"ok": False, "error": "invalid_tz_offset"})
+                return
+            self._daily(200, lambda: weekly.weekly_view(core, (qs.get("week") or [""])[0] or None, offset))
+            return
+
         if path.startswith("/v1/reviews/") or path.startswith("/reviews/"):
             prefix = "/v1/reviews/" if path.startswith("/v1/reviews/") else "/reviews/"
             review_id = path[len(prefix):]
@@ -3083,6 +3096,16 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
             self._json(200, {"ok": True, **result})
             return
 
+        if path == "/v1/reviews/weekly":
+            from sai.runtime import weekly
+
+            if not self._ui_request_allowed():
+                self._json(403, {"ok": False, "error": "forbidden_origin"})
+                return
+            self._daily(200, lambda: weekly.write_summary(
+                core, data.get("week") or None, core._tz_offset(data.get("tz_offset_minutes"))))
+            return
+
         if path in ("/v1/reviews", "/reviews"):
             try:
                 result = core.run_self_review(
@@ -3693,7 +3716,7 @@ def serve(host: str = "127.0.0.1", port: int = 8787, *, prefer_mock: bool = Fals
         "POST /v1/knowledge/{run_id}/activate  "
         "GET|POST /v1/runs/{run_id}/outcome  GET /v1/outcomes  GET /v1/changes  "
         "PATCH /v1/memory/{id}  POST /v1/memory/procedure  "
-        "POST /v1/reviews  GET /v1/reviews/{id}  "
+        "POST /v1/reviews  GET /v1/reviews/{id}  GET|POST /v1/reviews/weekly  "
         "GET /v1/proposals  GET /v1/proposals/{id}  PATCH /v1/proposals/{id}  "
         "GET|POST /v1/conversations  GET|PATCH /v1/conversations/{id}  "
         "GET /v1/conversations/{id}/messages  POST /v1/conversations/{id}/open  "

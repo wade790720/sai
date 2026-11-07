@@ -641,7 +641,9 @@ nodes:
   - id: weekly-review
     title: 每週回顧
     layer: self
-    status: future
+    status: shipped
+    state_key:
+      - systems.weekly-review
     tickets:
       - SAI-306
     depends_on:
