@@ -21,7 +21,8 @@ from html.parser import HTMLParser
 from typing import Any, Optional
 
 MB = 1024 * 1024
-MEMBER_BYTES = 20 * MB
+MEMBER_BYTES = 8 * MB
+HTML_BYTES = 2 * MB  # html.parser is super-linear on hostile input
 TOTAL_BYTES = 100 * MB
 MAX_MEMBERS = 200_000
 MAX_POSTS = 50_000
@@ -74,6 +75,8 @@ def _json_posts(raw: Any, origin: str) -> list[dict[str, Any]]:
         raw = next((v for v in raw.values() if isinstance(v, list)), [])
     if not isinstance(raw, list):
         raise InstagramImportError(400, "instagram_json_invalid", f"{origin} is not a list of posts")
+    if len(raw) > MAX_POSTS:
+        raise InstagramImportError(413, "instagram_too_many_posts", f"an import holds at most {MAX_POSTS} posts")
     posts = []
     for entry in raw:
         if not isinstance(entry, dict):
@@ -82,6 +85,8 @@ def _json_posts(raw: Any, origin: str) -> list[dict[str, Any]]:
         first = media[0] if media else {}
         # A one-photo post keeps its caption on the media; a multi-photo post, on the post.
         caption = entry.get("title") or first.get("title")
+        if not _clean(caption):
+            continue
         ts = entry.get("creation_timestamp") or first.get("creation_timestamp")
         posts.append(_post(caption, ts, first.get("uri"), origin))
     return posts
@@ -99,6 +104,8 @@ class _HtmlPosts(HTMLParser):
 
     def _flush(self) -> None:
         if self._cur:
+            if len(self.posts) >= MAX_POSTS:
+                raise InstagramImportError(413, "instagram_too_many_posts", f"an import holds at most {MAX_POSTS} posts")
             self.posts.append(self._cur)
         self._cur = {}
 
@@ -144,10 +151,10 @@ def _html_posts(data: bytes, origin: str) -> list[dict[str, Any]]:
     return posts
 
 
-def _read_member(archive: zipfile.ZipFile, info: zipfile.ZipInfo, budget: int) -> bytes:
+def _read_member(archive: zipfile.ZipFile, info: zipfile.ZipInfo, budget: int, cap: int) -> bytes:
     if info.flag_bits & 0x1:
         raise InstagramImportError(400, "archive_encrypted", "the zip is password protected")
-    limit = min(MEMBER_BYTES, budget)
+    limit = min(cap, budget)
     with archive.open(info) as fh:
         data = fh.read(limit + 1)  # the header's size is not trusted
     if len(data) > limit:
@@ -175,16 +182,18 @@ def parse_export(blob: Any) -> list[dict[str, Any]]:
             if not found:
                 continue
             try:
-                data = _read_member(archive, info, TOTAL_BYTES - spent)
+                origin = _clean(name)
+                data = _read_member(archive, info, TOTAL_BYTES - spent,
+                                    MEMBER_BYTES if found.group(2) == "json" else HTML_BYTES)
                 spent += len(data)
                 if found.group(2) == "json":
                     try:
                         raw = json.loads(data.decode("utf-8"))
                     except (UnicodeDecodeError, ValueError):
                         raise InstagramImportError(400, "instagram_json_invalid", f"{name} is not valid JSON") from None
-                    posts += _json_posts(raw, name)
+                    posts += _json_posts(raw, origin)
                 else:
-                    posts += _html_posts(data, name)
+                    posts += _html_posts(data, origin)
             except (zipfile.BadZipFile, OSError, EOFError, RuntimeError, NotImplementedError):
                 raise InstagramImportError(400, "archive_invalid", f"{name} cannot be read from the zip") from None
             if len(posts) > MAX_POSTS:

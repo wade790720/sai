@@ -102,15 +102,62 @@ def test_import_stages_documents_and_confirm_keeps_provenance(tmp_path: Path):
     assert view["status"] == "INVENTORIED" and view["summary"]["readable"] == 3
     assert all(i["status"] == "STAGED" for i in view["items"])
     assert not any(i.get("activated") for i in view["items"])  # staging only
+    assert all(i["route_proposed"] == i["route"] == "personal" and "instagram_export" in i["signals"]
+               for i in view["items"])
+    assert svc.knowledge_targets(cid, WS) == []  # /release has nothing to activate
     march = next(i for i in view["items"] if "2024-05" in i["path"])
     text = (tmp_path / "staging" / march["run_id"] / "normalized.txt").read_text(encoding="utf-8")
     assert "來源：Instagram 匯出檔 your_instagram_activity/media/posts_1.json" in text and "2024-05-07" in text
 
     pc = PersonalContextStore(persist=False)
-    svc.confirm(cid, WS, {march["path"]: "personal"}, pc)
+    svc.confirm(cid, WS, {}, pc)  # the Owner changes nothing: every month is already a candidate
     made = pc.list_active(workspace_id=WS)
-    assert len(made) == 1 and made[0].lifecycle == "CANDIDATE" and made[0].provenance == "imported"
-    assert made[0].metadata["collection_path"] == march["path"]
+    assert len(made) == 3 and {m.lifecycle for m in made} == {"CANDIDATE"} and {m.provenance for m in made} == {"imported"}
+    assert march["path"] in {m.metadata["collection_path"] for m in made}
+    assert not any(zipfile.is_zipfile(f) for f in svc.blobs.root.glob("blobs/*/*"))  # the export zip is not kept
+
+
+def test_hostile_members_are_refused_cheaply(monkeypatch):
+    many = b"[" + b",".join([b"{}"] * (instagram.MAX_POSTS + 1)) + b"]"
+    with pytest.raises(instagram.InstagramImportError) as err:
+        parse(make_zip(only=("nothing-matches",), extra={"content/posts_1.json": many}))
+    assert err.value.code == "instagram_too_many_posts"
+    html = b"<html>" + b"<x>" * (instagram.HTML_BYTES // 3 + 1)
+    with pytest.raises(instagram.InstagramImportError) as err:
+        parse(make_zip(only=("nothing-matches",), extra={"content/posts_1.html": html}))
+    assert err.value.code == "archive_too_large"
+    monkeypatch.setattr(instagram, "MAX_POSTS", 2)
+    rows = b"".join(b"<h2>c</h2>" for _ in range(3))
+    with pytest.raises(instagram.InstagramImportError) as err:
+        parse(make_zip(only=("nothing-matches",), extra={"content/posts_1.html": rows}))
+    assert err.value.code == "instagram_too_many_posts"
+
+
+def test_origin_is_stripped_of_control_characters():
+    name = "your_instagram_activity/media/posts_1.json"
+    posts = parse(make_zip(only=("nothing-matches",), extra={name: b'[{"title":"hi","creation_timestamp":1}]'}))
+    assert posts[0]["origin"] == name
+    bad = "content/[31mposts_2.json"
+    assert instagram._clean(bad) == "content/[31mposts_2.json"
+
+
+def test_failed_import_keeps_no_blob(tmp_path: Path, monkeypatch):
+    svc = CollectionService(root=tmp_path / "col", staging_root=tmp_path / "staging")
+    cid = svc.create(WS)["id"]
+    def blobs():
+        return list(svc.blobs.root.glob("blobs/*/*"))
+
+    with pytest.raises(CollectionError):
+        svc.add_file(cid, WS, "a.zip", feed(make_zip(only=("other.json",))), source="instagram")
+    assert blobs() == []
+    from sai.knowledge.ingestion import collection as col
+    monkeypatch.setattr(col, "FILE_BYTES", 1500)  # the 2023 month fits, a later one does not
+    big = json.dumps([{"title": "a" * 1000, "creation_timestamp": 1_700_000_000},
+                      {"title": "b" * 2000, "creation_timestamp": 1_720_000_000}]).encode()
+    with pytest.raises(CollectionError) as err:
+        svc.add_file(cid, WS, "a.zip", feed(make_zip(only=("nothing-matches",), extra={"content/posts_1.json": big})),
+                     source="instagram")
+    assert err.value.code == "file_too_large" and blobs() == [] and svc.get(cid, WS)["file_count"] == 0
 
 
 def test_import_errors_leave_the_collection_open(tmp_path: Path):
@@ -150,5 +197,7 @@ def test_http_upload_with_source_header(server):
     assert status == 400 and body["error"] == "archive_invalid"
     status, body = put(make_zip(only=("posts_1.json",)))
     assert status == 201 and body["collection_file"]["posts"] == 3
-    status, body = http("POST", f"{base}/v1/collections/{cid}/inventory", b"{}", {"Content-Type": "application/json"})
+    status, body = http("POST", f"{base}/v1/collections/{cid}/release", b"{}", {"Content-Type": "application/json"})
     assert status == 200 and body["collection"]["summary"]["readable"] == 2
+    assert not any(i.get("activated") for i in body["collection"]["items"])
+    assert all(i["route"] == "personal" for i in body["collection"]["items"])
