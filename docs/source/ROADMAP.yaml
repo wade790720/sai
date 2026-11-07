@@ -324,6 +324,8 @@ nodes:
       - SAI-314
     depends_on:
       - reflex
+    evidence:
+      - SAI-314 第一段分歧量測（2026-11-08）：備份只有 3 筆影子紀錄（model_route 3 筆全同意，evidence 0，domain_placement 0），量不出一致率；提議的上線條件等 Owner 批示。docs/reports/2026-11-08-sai-314-reflex-divergence.md，重跑 scripts/reflex_agreement.py
     serves:
       - trust
       - answer

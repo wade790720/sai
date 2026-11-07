@@ -1,5 +1,6 @@
 {
   "task": "R-001 Reflex shadow mode (ADR-073)",
   "status": "IMPLEMENTED + ENGINEERING VERIFIED; merged to main (PR #19, 3e964e6); switch OFF by default; ACCEPTANCE; ACCEPTED 2026-10-31 by Owner (live run by Cursor session2 on an isolated root with TYPESAFE_API_KEY: three turns wrote data/reflex/shadow.jsonl, one Jev model_route each, 273-304 ms, no answer changed, no turn text in the file).",
-  "tests": "tests/test_reflex_shadow.py 11 passed; full pytest 2881 passed / 1 env-only failure. REFLEX-SHADOW-DIR-001: a fresh root creates data/reflex before the first shadow.jsonl append; a write OSError increments dropped and the worker keeps draining."
+  "tests": "tests/test_reflex_shadow.py 11 passed; full pytest 2881 passed / 1 env-only failure. REFLEX-SHADOW-DIR-001: a fresh root creates data/reflex before the first shadow.jsonl append; a write OSError increments dropped and the worker keeps draining.",
+  "divergence": "SAI-314 part one (2026-11-08): scripts/reflex_agreement.py measures every shadow type (agreement + Wilson 95% interval, disagreement shapes, errors, latency, high-confidence coverage, evidence promotions to SUPPORTS) and checks the proposed go-live gate for model_route and evidence; tests/test_reflex_divergence.py. The 2026-11-08 reset backup has 3 records (model_route 3/3 agreed, interval 43.8-100%; evidence 0; domain_placement 0): gate not met. Formal mode not built; conditions await Owner approval (docs/reports/2026-11-08-sai-314-reflex-divergence.md)."
 }
