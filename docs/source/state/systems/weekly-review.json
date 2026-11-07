@@ -1,0 +1,5 @@
+{
+  "status": "verified",
+  "maturity": "VERIFIED",
+  "note": "SAI-306: weekly review of one local week (Monday to Sunday, tz_offset_minutes). GET /v1/reviews/weekly?week=&tz_offset_minutes= returns numbers from the change log and the daily records (changes by kind, plans confirmed, daily reviews, recall answers, observations), the evidence rows and the stored summary; it never calls a model. POST /v1/reviews/weekly writes the summary only when the person asks: every sentence must cite evidence ids, a sentence without a valid cite is dropped, the mock provider is refused, a failed call leaves the numbers and is logged. One summary per set of evidence, stored append-only in data/reviews/weekly.jsonl (version, tenant_id, week, digest, sentences with cites). A quiet week is empty and never calls a model. UI: v8.4 週回顧 reads it, with previous and next week; the old demo decision list is deleted. Not the self-review record (/v1/reviews/{id}). Predictions ledger is not built (v2.5)."
+}

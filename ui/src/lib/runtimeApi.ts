@@ -2097,6 +2097,34 @@ export async function runtimeActivityYear(days = 371): Promise<ActivityDay[]> {
   return data.days || []
 }
 
+export interface WeeklyEvidence { id: string; kind: 'change' | 'review' | 'recall' | 'observation'; at: string; text: string }
+
+/** One local week (Monday to Sunday). Numbers and evidence are records; the summary is a model's text, every sentence citing evidence ids. */
+export interface WeeklyReview {
+  week: { start: string; end: string }
+  numbers: {
+    changes: number; changes_by_kind: Record<string, number>; reviews: number; plans_confirmed: number
+    plan_items: number; plan_items_done: number; recall_answers: number; observations: number; empty: boolean
+  }
+  evidence: WeeklyEvidence[]
+  summary: { sentences: { text: string; cites: string[] }[]; at: string | null; route: string | null; stale: boolean } | null
+}
+
+/** `week` is any local date inside the week; omitted means the current local week. Never calls a model. */
+export async function runtimeWeeklyReview(week?: string): Promise<WeeklyReview> {
+  const q = `${week ? `week=${week}&` : ''}tz_offset_minutes=${-new Date().getTimezoneOffset()}`
+  const data = await fetchJson<{ ok: boolean } & WeeklyReview>(`/v1/reviews/weekly?${q}`)
+  return data
+}
+
+/** Asks the model for the week's summary. Rejects when the model fails; the numbers stay. */
+export async function runtimeWriteWeeklySummary(week: string): Promise<WeeklyReview> {
+  return fetchJson<{ ok: boolean } & WeeklyReview>('/v1/reviews/weekly', {
+    method: 'POST',
+    body: JSON.stringify({ week, tz_offset_minutes: -new Date().getTimezoneOffset() }),
+  })
+}
+
 export async function runtimeContext(category: string): Promise<ContextItem[]> {
   const data = await fetchJson<{ ok: boolean; items: ContextItem[] }>(`/v1/context?category=${encodeURIComponent(category)}`)
   return data.items || []

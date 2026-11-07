@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useTranslation } from 'react-i18next'
-import { runtimeActivityYear, runtimeDaily, runtimeLetter, runtimeLibrarySources, runtimeProviderCheckAll, runtimeProviders, runtimeUniverse, runtimeWorldGraph, runtimeWorldLinks, runtimeWorldUnknowns, type ConversationThread, type WorldLink, type WorldUnknown } from '../../lib/runtimeApi'
+import { runtimeActivityYear, runtimeDaily, runtimeLetter, runtimeLibrarySources, runtimeProviderCheckAll, runtimeProviders, runtimeUniverse, runtimeWeeklyReview, runtimeWorldGraph, runtimeWorldLinks, runtimeWorldUnknowns, runtimeWriteWeeklySummary, type ConversationThread, type WorldLink, type WorldUnknown } from '../../lib/runtimeApi'
 import { useConversation } from '../home/useConversation'
 import { AttachmentsProvider } from '../home/attachments/useAttachments'
 import { ResearchProvider } from '../home/ResearchPanel'
@@ -214,6 +214,7 @@ function Frame() {
       openPanel: (kind) => setPanel(kind),
       onView: () => setPanel(null),
       onTheme: () => undefined,
+      weekly: { load: (week) => runtimeWeeklyReview(week), write: runtimeWriteWeeklySummary },
       library: {
         mount: (el, route) => { setLibHost(el); setLibRoute(route) },
         crumbs: (route) => crumbs(route, { tree: libRef.current.tree, source: libRef.current.source }),
