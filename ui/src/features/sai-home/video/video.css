@@ -19,7 +19,7 @@
 .sn-v-timeline .track { position: relative; flex: 1; height: 6px; border-radius: var(--sai-radius-3); background: rgb(var(--sai-white-rgb) / 0.12); }
 .sn-v-timeline .fill { position: absolute; left: 0; top: 0; bottom: 0; border-radius: var(--sai-radius-3); background: rgb(var(--sai-text-rgb) / 0.75); }
 .sn-v-timeline .tmark { all: unset; cursor: pointer; position: absolute; top: 50%; width: 11px; height: 11px; margin-left: -5px; transform: translateY(-50%) rotate(45deg); border-radius: var(--sai-radius-2); background: var(--m); box-shadow: 0 0 8px var(--m); }
-.sn-v-timeline .tmark:focus-visible { outline: 1px dashed var(--m); outline-offset: 3px; }
+.sn-v-timeline .tmark:focus-visible { outline: var(--sai-focus-ring); outline-offset: 3px; }
 .sn-v-timeline .time { flex: none; font: var(--sai-fs-11) var(--sai-mono); color: var(--sai-text-3); }
 
 /* Transcript sheet */
@@ -32,18 +32,18 @@
 .sn-v-sheet .x-line.is-now { background: rgb(var(--sai-violet-4-rgb) / 0.1); }
 .sn-v-sheet .x-line .ts { all: unset; cursor: pointer; font: var(--sai-fs-11) var(--sai-mono); color: var(--sai-text-3); padding-top: 3px; }
 .sn-v-sheet .x-line .ts:hover { color: var(--sai-white); }
-.sn-v-sheet .x-line .ts:focus-visible { outline: 1px dashed rgb(var(--sai-sem-cognition-soft-rgb) / 0.7); outline-offset: 2px; }
+.sn-v-sheet .x-line .ts:focus-visible { outline: var(--sai-focus-ring); outline-offset: var(--sai-focus-offset); }
 .sn-v-sheet .x-line .tx { font-size: var(--sai-fs-14); line-height: 1.6; color: rgb(var(--sai-text-rgb) / 0.78); user-select: text; overflow-wrap: anywhere; }
 .sn-v-sheet .x-line.is-now .tx { color: var(--sai-white); }
 .sn-v-sheet .x-line .pins { display: flex; flex-direction: column; gap: 5px; padding-top: var(--sai-space-6); }
 .sn-v-sheet .x-line .pin { all: unset; cursor: pointer; width: 10px; height: 10px; border-radius: var(--sai-radius-3) var(--sai-radius-round) var(--sai-radius-round) var(--sai-radius-round); transform: rotate(45deg); background: var(--m, var(--sai-amber)); box-shadow: 0 0 8px color-mix(in srgb, var(--m, var(--sai-amber)) 70%, transparent); }
-.sn-v-sheet .x-line .pin:focus-visible { outline: 1px dashed var(--m, var(--sai-amber)); outline-offset: 3px; }
+.sn-v-sheet .x-line .pin:focus-visible { outline: var(--sai-focus-ring); outline-offset: 3px; }
 .sn-v-sheet .x-foot { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sai-space-8); padding: var(--sai-space-10) var(--sai-space-16); font-size: var(--sai-fs-11); color: var(--sai-text-3); border-top: 1px solid var(--sai-border); }
 .sn-v-sheet .x-foot .pen { display: inline-block; width: 9px; height: 9px; border-radius: var(--sai-radius-2); background: var(--sai-amber); transform: rotate(45deg); }
 .sn-v-sheet .x-foot button { all: unset; cursor: pointer; margin-left: auto; font-size: var(--sai-fs-11-5); padding: var(--sai-space-4) 9px; border-radius: var(--sai-radius-7); color: var(--sai-text-2); border: 1px solid var(--sai-border); }
 .sn-v-sheet .x-foot button + button { margin-left: 0; }
 .sn-v-sheet .x-foot button.danger { color: var(--sai-white); background: rgba(220, 80, 80, 0.85); border-color: transparent; }
-.sn-v-sheet .x-foot button:focus-visible { outline: 1px dashed rgb(var(--sai-amber-rgb) / 0.8); outline-offset: 2px; }
+.sn-v-sheet .x-foot button:focus-visible { outline: var(--sai-focus-ring); outline-offset: var(--sai-focus-offset); }
 .sn-v-empty { margin: 0; padding: var(--sai-space-20) var(--sai-space-18); font-size: var(--sai-fs-12-5); line-height: 1.55; color: var(--sai-text-2); }
 .sn-v-empty b { display: block; margin-bottom: var(--sai-space-6); font-size: var(--sai-fs-13-5); font-weight: 500; color: var(--sai-text); }
 .sn-v-empty p { margin: 0; }

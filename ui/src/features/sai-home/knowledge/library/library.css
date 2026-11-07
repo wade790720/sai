@@ -25,8 +25,8 @@
   color: var(--sai-text);
 }
 .sn-k-tabs button:focus-visible {
-  outline: 1px dashed rgb(var(--sai-sem-cognition-soft-rgb) / 0.7);
-  outline-offset: 2px;
+  outline: var(--sai-focus-ring);
+  outline-offset: var(--sai-focus-offset);
 }
 
 .sn-lib {
@@ -73,7 +73,7 @@
   color: var(--sai-text);
   font-size: var(--sai-fs-13);
 }
-.sn-lib-search:focus-visible { outline: 1px dashed rgb(var(--sai-sem-cognition-soft-rgb) / 0.7); outline-offset: 2px; }
+.sn-lib-search:focus-visible { outline: var(--sai-focus-ring); outline-offset: var(--sai-focus-offset); }
 .sn-lib-tree ul,
 .sn-lib-list ul,
 .sn-lib-drawer ul { list-style: none; margin: 0; padding: 0; }
@@ -169,7 +169,7 @@
   font-size: var(--sai-fs-13);
 }
 .sn-lib-alias input::placeholder { color: var(--sai-text-3); }
-.sn-lib-alias input:focus-visible { outline: 1px dashed rgb(var(--sai-sem-cognition-soft-rgb) / 0.7); outline-offset: 2px; }
+.sn-lib-alias input:focus-visible { outline: var(--sai-focus-ring); outline-offset: var(--sai-focus-offset); }
 .sn-lib-alias button {
   all: unset;
   cursor: pointer;
@@ -258,7 +258,7 @@
 }
 @keyframes sn-lib-spin { to { transform: rotate(360deg); } }
 .sn-lib button:focus-visible,
-.sn-lib-drawer button:focus-visible { outline: 1px dashed rgb(var(--sai-sem-cognition-soft-rgb) / 0.7); outline-offset: 2px; }
+.sn-lib-drawer button:focus-visible { outline: var(--sai-focus-ring); outline-offset: var(--sai-focus-offset); }
 .sn-lib-err { color: var(--sai-rose-3); font-size: var(--sai-fs-12); }
 
 @media (max-width: 760px) {

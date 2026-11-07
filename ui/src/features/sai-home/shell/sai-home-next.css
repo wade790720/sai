@@ -139,11 +139,11 @@
 
 /* Sai Core: a button outside the scaled layer. */
 .sn-core { all: unset; position: absolute; z-index: 2; cursor: pointer; border-radius: var(--sai-radius-round); }
-.sn-core:focus-visible { outline: 1px dashed rgb(var(--sai-sem-cognition-soft-rgb) / 0.6); outline-offset: -20%; }
+.sn-core:focus-visible { outline: var(--sai-focus-ring); outline-offset: -20%; }
 .sn-core-canvas { width: 100% !important; height: 100% !important; }
 .sn-proposals { all: unset; position: absolute; z-index: 3; transform: translateX(-50%); cursor: pointer; white-space: nowrap; font-size: var(--sai-fs-12); color: var(--sai-violet-1); padding: var(--sai-space-4) 11px; border-radius: var(--sai-radius-pill); border: 1px solid rgb(var(--sai-sem-cognition-rgb) / 0.45); background: rgba(20, 18, 40, 0.78); backdrop-filter: blur(10px); }
 .sn-proposals:hover { border-color: rgb(var(--sai-sem-cognition-rgb) / 0.85); }
-.sn-proposals:focus-visible { outline: 1px dashed rgb(var(--sai-sem-cognition-soft-rgb) / 0.8); outline-offset: 2px; }
+.sn-proposals:focus-visible { outline: var(--sai-focus-ring); outline-offset: var(--sai-focus-offset); }
 
 .sn-tip { position: fixed; z-index: 20; pointer-events: none; max-width: 240px; background: rgba(8, 11, 15, 0.92); border: 1px solid rgb(var(--sai-white-rgb) / 0.08); border-radius: var(--sai-radius-8); padding: 7px var(--sai-space-10); backdrop-filter: blur(10px); }
 .sn-tip .t-kind { font: 500 var(--sai-fs-9) var(--sai-mono); letter-spacing: 0.14em; text-transform: uppercase; color: var(--c); }
@@ -177,7 +177,7 @@
 .sn-insp .i-guesses button { all: unset; cursor: pointer; font-size: var(--sai-fs-11-5); padding: var(--sai-space-4) 9px; border-radius: var(--sai-radius-7); border: 1px solid rgb(var(--sai-white-rgb) / 0.1); color: rgb(var(--sai-text-rgb) / 0.8); }
 .sn-insp .i-guesses button.primary { background: var(--c); color: var(--sai-canvas); border-color: transparent; font-weight: 500; }
 .sn-insp .i-guesses button:disabled { opacity: 0.55; cursor: default; }
-.sn-insp .i-guesses button:focus-visible { outline: 1px dashed var(--c); outline-offset: 2px; }
+.sn-insp .i-guesses button:focus-visible { outline: var(--sai-focus-ring); outline-offset: var(--sai-focus-offset); }
 
 /* ── View strip: under the composer, slides down out of the window when closed ── */
 .sn-panel { position: absolute; z-index: 14; left: 50%; bottom: 0; width: min(820px, calc(100vw - 140px)); box-sizing: border-box; display: flex; align-items: center; gap: var(--sai-space-10); padding: var(--sai-space-10) var(--sai-space-14); background: rgba(8, 11, 15, 0.86); border: 1px solid var(--sai-border); border-bottom: none; border-radius: var(--sai-radius-16) var(--sai-radius-16) 0 0; backdrop-filter: blur(20px); transform: translate(-50%, 110%); pointer-events: none; visibility: hidden; transition: transform 320ms var(--sai-ease), visibility 0s 320ms; }
