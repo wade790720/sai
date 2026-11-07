@@ -76,3 +76,27 @@ def test_markdown_headings_skip_fences_and_match_the_ui_outline():
         {"title": "A link and code", "level": 2, "line": 6},
         {"title": "Third", "level": 3, "line": 7},
     ]
+
+
+# Product names and version numbers (v1) may stay in Latin letters; every other nav word is Chinese.
+_NAV_PRODUCT_NAMES = ("Sai", "Google Drive")
+
+
+def test_nav_titles_do_not_mix_chinese_and_english():
+    import re
+
+    import yaml
+
+    index = yaml.safe_load((REPO / "docs" / "handbook" / "index.yaml").read_text(encoding="utf-8"))
+    titles = [index["title"]]
+    for section in index["sections"]:
+        titles.append(section["title"])
+        titles.extend(page["title"] for page in section.get("pages", []))
+    mixed = []
+    for title in titles:
+        rest = title
+        for name in _NAV_PRODUCT_NAMES:
+            rest = rest.replace(name, "")
+        if re.search(r"[A-Za-z]", re.sub(r"v[0-9][0-9.]*", "", rest)):
+            mixed.append(title)
+    assert mixed == [], f"nav titles mix Chinese and English: {mixed}"

@@ -81,7 +81,7 @@ sections:
         title: 信任與完整性
         path: 03-architecture/trust-integrity.md
       - id: legacy
-        title: Legacy 路徑
+        title: 舊路徑
         path: 03-architecture/legacy.md
 
   - id: developer
@@ -122,7 +122,7 @@ sections:
         title: 研究與網路搜尋
         path: 05-tester/research.md
       - id: tester-reflex
-        title: Reflex 影子模式
+        title: 影子比對
         path: 05-tester/reflex.md
       - id: tester-providers
         title: 模型供應商與測試連線
