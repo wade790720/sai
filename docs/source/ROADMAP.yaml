@@ -7,8 +7,8 @@
 # state_key points into CURRENT_STATE.json, which stays the implementation truth.
 
 spec_version: '0.17'
-last_updated: '2026-10-30'
-source_task: ROADMAP-V3 + horizons (Owner approved the version plan 2026-10-26); atlas decisions 2026-10-29 (ADR-084, ADR-085)
+last_updated: '2026-11-08'
+source_task: ROADMAP-V3 + horizons (Owner approved the version plan 2026-10-26); atlas decisions 2026-10-29 (ADR-084, ADR-085); v2 replanned 2026-11-08 (Owner, every screen real)
 goals:
   - id: feed
     title: 丟進去就會長
@@ -47,13 +47,13 @@ horizons:
     proves: 丟進去的碎片，出來的是體系與本質，不是摘要。
     criterion: 十題「三篇同題」測試 Owner 認可七題；重複概念低於 5%；圖書館一頁讀完、三層以內。
   - id: v2
-    title: v2 不問自來
-    proves: 連要搜尋什麼都不記得的時候，對的東西自己出現。
-    criterion: 每週至少三次「對，我忘了這個」；被喚回的六成以上有用。
+    title: v2 都是真的
+    proves: 畫面上的每樣東西都是真的：每個畫面讀這個人自己的資料，沒有資料時顯示空狀態。
+    criterion: Private Beta Release Gate（SAI-315）：UI 沒有 data-mock；每個畫面在空、少、多三種資料下檢查過；全新使用者走完第一次使用；Owner 用真資料驗過每個畫面；資料可匯出、可整個刪除；安裝、更新、備份還原可靠。
   - id: v2.5
     title: v2.5 變強
-    proves: 結果真的變成做法。
-    criterion: 至少三條模式經 Owner 確認並被引用；每月一個被批准的提案；Reflex 一致率有數字。
+    proves: 結果真的變成做法；連要搜尋什麼都不記得的時候，對的東西自己出現。
+    criterion: 至少三條模式經 Owner 確認並被引用；每月一個被批准的提案；每週至少三次「對，我忘了這個」，被喚回的六成以上有用。
   - id: v3
     title: v3 動手
     proves: Sai 可以替人做一件真實的事，每一步有權限、有收據、可回退。
@@ -320,13 +320,15 @@ nodes:
     title: Reflex／Jev 正式模式
     layer: reasoning
     status: future
+    tickets:
+      - SAI-314
     depends_on:
       - reflex
     serves:
       - trust
       - answer
     why: 分歧累積到可信時，Reflex 才從旁路變成會影響路由與引用的正式層。
-    horizon: v2.5
+    horizon: v2
   - id: research
     title: 研究與網路搜尋
     layer: reasoning
@@ -532,7 +534,7 @@ nodes:
       - trust
     why: 你在覆盤時寫下的預測，隔天回訪，是「漸漸更貼切的決策」唯一的校準資料。
     problem: 預測只在每日想起與每週回顧裡順帶產生，不開新觸發，每週有上限；你標「重大決定」的才進帳本。
-    horizon: v2
+    horizon: v2.5
   - id: knowledge-merge
     title: 知識合併
     layer: knowledge
@@ -582,7 +584,7 @@ nodes:
     serves:
       - remember
     why: 跨對話的連續性，不靠把整段歷史塞回 prompt。
-    horizon: v2
+    horizon: v2.5
   - id: self-document
     title: 自我文件
     layer: self
@@ -620,6 +622,8 @@ nodes:
     title: 分層自我模型
     layer: self
     status: planned
+    tickets:
+      - SAI-311
     state_key:
       - systems.self-model
       - systems.goal-model
@@ -635,6 +639,8 @@ nodes:
     title: 每週回顧
     layer: self
     status: future
+    tickets:
+      - SAI-306
     depends_on:
       - daily
     serves:
@@ -704,11 +710,15 @@ nodes:
     title: 成長視覺化
     layer: growth
     status: planned
+    tickets:
+      - SAI-309
+      - SAI-310
+      - IDEA-GROWTH-003
     serves:
       - see
       - remember
     why: 成長要看得見，但沒有證據的淺層 XP 不做。
-    problem: 指標已有（被想起、用在決定裡），缺的是在首頁的呈現。
+    problem: 指標已有（被想起、用在決定裡），缺的是呈現：區域頁的成長、跨區域連結與「還沒走到的地方」、星圖時間軸。
     horizon: v2
   - id: tool-loop
     title: 工具執行迴圈（MVP-B，含 PermissionLayer 重寫）
@@ -729,7 +739,7 @@ nodes:
     serves:
       - remember
     why: 建議要連到目標，並在之後的回合依結果重新評估。
-    horizon: v2
+    horizon: v2.5
   - id: runtime-events
     title: 執行事件與歷史
     layer: platform
@@ -1028,7 +1038,7 @@ nodes:
     title: 情境喚回
     layer: self
     status: future
-    horizon: v2
+    horizon: v2.5
     depends_on:
       - daily
       - knowledge-retrieval
@@ -1039,6 +1049,10 @@ nodes:
     title: 假說共用契約
     layer: self
     status: planned
+    tickets:
+      - SAI-304
+      - SAI-308
+      - LIB-IDEAL-006
     horizon: v2
     depends_on:
       - personal-context
@@ -1048,12 +1062,12 @@ nodes:
       - trust
       - remember
     why: 本人陳述的推論、經驗裡的模式、領域候選，今天是三套欄位。它們都是「候選 → 確認 → 更正」的假說，應該只學一次。
-    problem: 定一份契約（claim、scope、support、counter、version、lifecycle）與一個審查畫面；Self、PATTERN、PROCEDURE、Domain 各自儲存。支持與反例只是計數，不是信心。
+    problem: 定一份契約（claim、scope、support、counter、version、lifecycle）與一個審查畫面；Self、PATTERN、PROCEDURE、Domain 各自儲存。支持與反例只是計數，不是信心。v2 的審查畫面是主題頁，也顯示跨文件找出的矛盾與相反證據（LIB-IDEAL-006）。
   - id: task-continuity
     title: 任務連續性
     layer: self
     status: planned
-    horizon: v2
+    horizon: v2.5
     depends_on:
       - personal-context
     serves:
@@ -1095,3 +1109,91 @@ nodes:
     serves:
       - own
     why: 同一套機制放大到組織：團隊唯讀共享一個 Workspace，任何人都能讀創辦人的思路，開會只確認分歧。
+  - id: ui-real-data
+    title: 介面只顯示真資料與空狀態
+    layer: surface
+    status: planned
+    horizon: v2
+    tickets:
+      - SAI-299
+      - SAI-300
+    depends_on:
+      - v4-home
+    serves:
+      - see
+      - trust
+    why: 資料為空時要看見空狀態，才知道每種資料量下的介面該長什麼樣子；MOCK 只是開發時看還缺什麼的開關。
+    problem: 預設只顯示真資料，沒有後端的區塊顯示「這一塊還沒做」；空、少、多三種資料情境可以一鍵切換。
+  - id: change-log
+    title: 變更紀錄、版本與快照
+    layer: platform
+    status: planned
+    horizon: v2
+    tickets:
+      - SAI-302
+      - SAI-303
+    depends_on:
+      - runtime-events
+    serves:
+      - remember
+      - see
+    why: 今天的信、週回顧、星圖時間軸都要讀「什麼時候變了什麼」；記一次，不讓每個畫面各記一份。
+    problem: 只追加的變更紀錄、主題摘要的版本、星圖的每日快照，各有查詢 API；欄位照未來的 Postgres 表設計，每筆帶 tenant_id 與 version。
+  - id: daily-letter
+    title: 今天的信
+    layer: self
+    status: planned
+    horizon: v2
+    tickets:
+      - SAI-305
+    depends_on:
+      - change-log
+      - daily
+      - personal-context
+    serves:
+      - remember
+      - see
+    why: 打開 Sai 第一眼看到的，是它這段時間真的讀了什麼、改了什麼、想問什麼，每句可以點回依據。
+    problem: 數字只讀變更紀錄；段落由模型寫且每句有依據；沒有變化時顯示空狀態。
+  - id: answer-shape
+    title: 來源比例與接著問
+    layer: reasoning
+    status: planned
+    horizon: v2
+    tickets:
+      - SAI-307
+    depends_on:
+      - citations
+    serves:
+      - answer
+      - trust
+    why: 每個回答都要看得出用了圖書館、個人脈絡、網路，還是模型自己的知識。
+    problem: 來源比例由引用目錄算，不呼叫模型；接著問由模型產生，失敗不擋回答。
+  - id: first-run
+    title: 第一次使用
+    layer: surface
+    status: planned
+    horizon: v2
+    tickets:
+      - SAI-312
+    depends_on:
+      - personal-context
+      - ui-real-data
+    serves:
+      - see
+      - feed
+    why: 新使用者走真的流程：導覽、連結社群、寫個人脈絡，而不是看示範。
+    problem: 空資料時自動進入導覽 → 連結社群（可跳過）→ 個人脈絡；示範導覽只留在 MOCK 開關後面。登入先做單一使用者。
+  - id: social-archive
+    title: 社群封存檔匯入
+    layer: intake
+    status: planned
+    horizon: v2
+    tickets:
+      - SAI-313
+    depends_on:
+      - knowledge-intake
+    serves:
+      - feed
+    why: 你在社群上寫過的東西，是 Sai 認識你最快的來源。
+    problem: 先支援一個平台的官方匯出檔，走整包匯入進暫存並分流；官方 API 與持續同步等雲端上線前。

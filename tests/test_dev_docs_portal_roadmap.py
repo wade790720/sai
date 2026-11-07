@@ -111,7 +111,7 @@ def test_a_new_top_level_capability_block_without_a_node_fails(roadmap, state):
 
 
 def test_the_map_is_a_capability_map_not_a_work_log(roadmap):
-    assert 40 <= len(roadmap["nodes"]) <= 70
+    assert 40 <= len(roadmap["nodes"]) <= 75  # 2026-11-08 v2 replan added six capabilities (72)
     exempt = roadmap["exempt_keys"]
     # Work records still in CURRENT_STATE are exempt; retired ones are deleted and keep one line in CURRENT_STATE.json.
     for key in ("systems.pr5-chief-review", "systems.multimodal-acceptance", "systems.living-004-epic", "systems.docs-handbook", "universes.general"):
