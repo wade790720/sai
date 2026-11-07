@@ -55,6 +55,7 @@ _QUICK_RELPATHS = frozenset(
         "test_core_append_integrity_001.py",
         "test_change_log.py",
         "knowledge/test_knowledge_scope.py",
+        "knowledge/test_instagram_import.py",
         "runtime/test_core_public_surface.py",
         "ui/test_attachment_composer_003d.py",
     }
