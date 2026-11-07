@@ -1,0 +1,91 @@
+import { useCallback, useEffect, useState } from 'react'
+import { useTranslation } from 'react-i18next'
+import {
+  RuntimeHttpError, runtimeLibraryGrantRevoke, runtimeLibraryRetrieval, runtimeLibraryRetrievalGrant, type LibraryRetrieval,
+} from '../../../lib/runtimeApi'
+
+type View = LibraryRetrieval | 'missing' | 'failed' | null
+const PROBLEMS = ['grant_expired', 'token_budget', 'cost_budget', 'engine_changed', 'provider_not_allowed']
+
+/**
+ * 用語意找資料: the consent for hybrid retrieval. Everything shown (service, host, models, counts) comes from
+ * GET /v1/library/retrieval, and the grant sends exactly those values back.
+ */
+export function RetrievalConsent() {
+  const { t, i18n } = useTranslation('saiShell')
+  const [view, setView] = useState<View>(null)
+  const [agree, setAgree] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const [note, setNote] = useState<'changed' | 'failed' | null>(null)
+
+  const load = useCallback(async () => {
+    try { setView(await runtimeLibraryRetrieval()) } catch (err) {
+      setView(err instanceof RuntimeHttpError && err.code === 'not_available' ? 'missing' : 'failed')
+    }
+  }, [])
+  useEffect(() => { void load() }, [load])
+
+  const preview = view !== null && typeof view === 'object' ? view : null
+  const on = preview !== null && preview.grant !== null && preview.problem === null
+  const building = on && preview.index.pending > 0
+  // The first build runs in the background after the grant: show it filling.
+  useEffect(() => {
+    if (!building) return
+    const id = window.setInterval(() => void load(), 4000)
+    return () => window.clearInterval(id)
+  }, [building, load])
+
+  const turnOn = async () => {
+    if (!preview) return
+    setBusy(true); setNote(null)
+    try { await runtimeLibraryRetrievalGrant(preview); setAgree(false); await load() } catch (err) {
+      // The service changed since the person read it: show the new details and ask again, never resend.
+      if (err instanceof RuntimeHttpError && err.code === 'consent_mismatch') { setNote('changed'); setAgree(false); await load() } else setNote('failed')
+    } finally { setBusy(false) }
+  }
+  const turnOff = async () => {
+    if (!preview?.grant) return
+    setBusy(true); setNote(null)
+    try { await runtimeLibraryGrantRevoke(preview.grant.id); await load() } catch { setNote('failed') } finally { setBusy(false) }
+  }
+
+  const n = (value: number) => value.toLocaleString(i18n.language)
+  const grant = preview?.grant ?? null
+  const problem = preview?.problem ? (PROBLEMS.includes(preview.problem) ? preview.problem : 'other') : null
+  const state = on ? 'on' : preview ? (problem ? 'lapsed' : 'off') : String(view)
+
+  return (
+    <section className="lconsent" data-testid="v85-retrieval" data-state={state} aria-label={t('library.retrieval.title')}>
+      <h4>{t('library.retrieval.title')}</h4>
+      {view === null && <p>{t('library.retrieval.loading')}</p>}
+      {view === 'missing' && <p data-testid="v85-retrieval-missing">{t('library.retrieval.missing')}</p>}
+      {view === 'failed' && <p className="lerr" role="alert">{t('library.retrieval.failed')} <button type="button" className="lnk" onClick={() => void load()}>{t('library.retrieval.retry')}</button></p>}
+      {preview && <>
+        <p>{t('library.retrieval.lead')}</p>
+        <p data-testid="v85-retrieval-sent" data-provider={preview.provider} data-host={preview.egress_host}>
+          {t('library.retrieval.sent', {
+            provider: preview.provider, host: preview.egress_host, passages: n(preview.scope.passages), chars: n(preview.scope.chars),
+            embed: preview.models[0], rerank: preview.models[1],
+          })}
+        </p>
+        <p>{t('library.retrieval.notSent')}</p>
+        <p data-testid="v85-retrieval-index">{t('library.retrieval.index', { rows: n(preview.index.rows), pending: n(preview.index.pending) })}</p>
+        {problem && <p className="lerr" role="alert" data-testid="v85-retrieval-problem" data-problem={preview.problem}>{t(`library.retrieval.problem.${problem}`, { provider: preview.provider })}</p>}
+        {on && grant && <>
+          <p data-testid="v85-retrieval-on">{t('library.retrieval.on', {
+            date: new Date(grant.expires_at).toLocaleDateString(i18n.language), used: n(grant.used_tokens_est), max: n(grant.max_tokens),
+          })}</p>
+          <p className="why">{t('library.retrieval.onNote')}</p>
+          <div className="opts"><button type="button" className="opt" data-testid="v85-retrieval-close" disabled={busy} onClick={() => void turnOff()}>{t('library.retrieval.close')}</button></div>
+        </>}
+      </>}
+      {!on && (preview || view === 'missing') && <>
+        <label className="tg"><input type="checkbox" data-testid="v85-retrieval-agree" checked={agree} disabled={busy || !preview}
+          onChange={(e) => { setAgree(e.target.checked); setNote(null) }} /> {t('library.retrieval.agree', { provider: preview?.provider ?? '' })}</label>
+        <div className="opts"><button type="button" className="opt pri" data-testid="v85-retrieval-open" disabled={busy || !preview || !agree} onClick={() => void turnOn()}>
+          {busy ? t('library.retrieval.opening') : t('library.retrieval.open')}</button></div>
+      </>}
+      {note && <p className="lerr" role="alert" data-testid="v85-retrieval-note">{t(`library.retrieval.${note}`)}</p>}
+    </section>
+  )
+}

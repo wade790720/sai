@@ -1,0 +1,132 @@
+/**
+ * @vitest-environment happy-dom
+ *
+ * The 用語意找資料 consent block (MOCK runtime: fetch is stubbed, nothing is sent anywhere).
+ */
+import { act } from 'react'
+import { createRoot, type Root } from 'react-dom/client'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import '../../../i18n'
+import type { LibraryRetrieval } from '../../../lib/runtimeApi'
+import { RetrievalConsent } from './RetrievalConsent'
+
+;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
+
+type Call = { method: string; url: string; body: Record<string, unknown> | null }
+const json = (body: unknown, status = 200) => ({ ok: status < 400, status, json: async () => body })
+
+const grant = { id: 'grant_r1', expires_at: '2026-12-07T00:00:00+00:00', max_tokens: 20_000_000, used_calls: 3, used_tokens_est: 4200 }
+const offer: LibraryRetrieval = {
+  purpose: 'library_retrieval', provider: 'qwen', models: ['text-embedding-v4', 'qwen3-rerank'], egress_host: 'dashscope.aliyuncs.com',
+  scope: { passages: 673, chars: 410_000 }, index: { rows: 0, pending: 673 }, grant: null, problem: null,
+}
+
+let root: Root | null = null
+let host: HTMLElement | null = null
+
+/** `previews` are served in order, the last one repeating; every other route is recorded in `calls`. */
+async function draw(previews: (LibraryRetrieval | { error: string; status: number })[], calls: Call[], post: { status: number; body: unknown } = { status: 201, body: { grant } }) {
+  let served = 0
+  vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+    const url = String(input)
+    const method = (init?.method ?? 'GET').toUpperCase()
+    calls.push({ method, url, body: init?.body ? JSON.parse(String(init.body)) : null })
+    if (url.endsWith('/v1/library/retrieval')) {
+      const next = previews[Math.min(served++, previews.length - 1)]
+      return 'error' in next ? json({ ok: false, error: next.error }, next.status) : json({ ok: true, ...next })
+    }
+    if (url.endsWith('/v1/library/grants')) return json(post.body, post.status)
+    return json({ ok: true, grant: null })
+  }))
+  host = document.createElement('div')
+  document.body.appendChild(host)
+  root = createRoot(host)
+  await act(async () => { root?.render(<RetrievalConsent />); await new Promise((r) => setTimeout(r, 0)) })
+  return host
+}
+
+afterEach(async () => {
+  await act(async () => { root?.unmount() })
+  host?.remove()
+  root = null; host = null
+  vi.unstubAllGlobals()
+})
+
+const q = (el: HTMLElement, id: string) => el.querySelector<HTMLElement>(`[data-testid="v85-retrieval-${id}"]`)
+const click = async (el: Element | null | undefined) => {
+  expect(el).toBeTruthy()
+  await act(async () => { (el as HTMLElement).click(); await new Promise((r) => setTimeout(r, 0)) })
+}
+
+describe('用語意找資料', () => {
+  it('without a grant says what is sent and to whom, and turns on only after the box is ticked, sending what it shows', async () => {
+    const calls: Call[] = []
+    const el = await draw([offer, { ...offer, grant, index: { rows: 10, pending: 663 } }], calls)
+    expect(q(el, 'sent')?.textContent).toContain('qwen（dashscope.aliyuncs.com）')
+    expect(q(el, 'sent')?.textContent).toContain('673 段')
+    expect(q(el, 'sent')?.textContent).toContain('text-embedding-v4')
+    expect(q(el, 'sent')?.textContent).toContain('qwen3-rerank')
+    expect(el.textContent).toContain('最多 20 個候選段落')
+    expect(el.textContent).toContain('不會送出：回答、個人脈絡、對話紀錄。')
+    expect(q(el, 'index')?.textContent).toBe('索引已建 0 筆，還有 673 筆沒建。')
+    expect(q(el, 'open')?.hasAttribute('disabled')).toBe(true)
+    expect(el.querySelector('label.tg')?.textContent).toContain('我同意')
+
+    await click(q(el, 'agree'))
+    expect(q(el, 'open')?.hasAttribute('disabled')).toBe(false)
+    await click(q(el, 'open'))
+
+    const post = calls.find((c) => c.method === 'POST')
+    expect(post?.url).toMatch(/\/v1\/library\/grants$/)
+    expect(post?.body).toEqual({ consent: { purpose: 'library_retrieval', provider: 'qwen', models: ['text-embedding-v4', 'qwen3-rerank'], egress_host: 'dashscope.aliyuncs.com' } })
+    expect(q(el, 'on')?.textContent).toContain('已開啟')
+    expect(q(el, 'close')).toBeTruthy()
+    expect(q(el, 'open')).toBeNull()
+  })
+
+  it('under a valid grant shows on, the expiry day, the use, and revokes through the route when turned off', async () => {
+    const calls: Call[] = []
+    const el = await draw([{ ...offer, grant, index: { rows: 673, pending: 0 } }, offer], calls)
+    expect(q(el, 'on')?.textContent).toContain('已開啟')
+    expect(q(el, 'on')?.textContent).toContain('4,200')
+    expect(q(el, 'on')?.textContent).toContain(new Date(grant.expires_at).toLocaleDateString('zh-TW'))
+    await click(q(el, 'close'))
+    const revoke = calls.find((c) => c.url.endsWith('/v1/library/grants/grant_r1/revoke'))
+    expect(revoke?.method).toBe('POST')
+    expect(q(el, 'on')).toBeNull()
+    expect(q(el, 'open')).toBeTruthy()
+  })
+
+  it.each([
+    ['grant_expired', '已到期'],
+    ['token_budget', '用完額度'],
+    ['engine_changed', '和你同意的不同'],
+    ['provider_not_allowed', '隱私設定不允許送給 qwen'],
+  ])('says in plain words why %s stopped it, with no code on screen, and lets the person agree again', async (problem, words) => {
+    const el = await draw([{ ...offer, problem }], [])
+    expect(q(el, 'problem')?.textContent).toContain(words)
+    expect(q(el, 'problem')?.textContent).not.toContain(problem)
+    await click(q(el, 'agree'))
+    expect(q(el, 'open')?.hasAttribute('disabled')).toBe(false)
+  })
+
+  it('without an embedding service or a key explains what is missing and cannot turn on', async () => {
+    const el = await draw([{ error: 'not_available', status: 404 }], [])
+    expect(q(el, 'missing')?.textContent).toContain('缺少金鑰')
+    expect(q(el, 'open')?.hasAttribute('disabled')).toBe(true)
+    expect(q(el, 'agree')?.hasAttribute('disabled')).toBe(true)
+  })
+
+  it('on consent_mismatch reads the preview again, asks the person to look again and does not resend', async () => {
+    const calls: Call[] = []
+    const changed = { ...offer, egress_host: 'other.example.com' }
+    const el = await draw([offer, changed], calls, { status: 409, body: { ok: false, error: 'consent_mismatch' } })
+    await click(q(el, 'agree'))
+    await click(q(el, 'open'))
+    expect(calls.filter((c) => c.method === 'POST')).toHaveLength(1)
+    expect(q(el, 'note')?.textContent).toContain('剛剛變了')
+    expect(q(el, 'sent')?.getAttribute('data-host')).toBe('other.example.com')
+    expect((q(el, 'agree') as HTMLInputElement).checked).toBe(false)
+    expect(q(el, 'open')?.hasAttribute('disabled')).toBe(true)
+  })
+})

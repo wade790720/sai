@@ -47,6 +47,7 @@ function stub(calls: Call[], opts: { essence?: EssenceResult | null; proposals?:
     if (url.includes('/v1/essence') && method === 'GET') return json({ essence: opts.essence ?? null })
     if (url.includes('/v1/essence') && method === 'POST') return json({ ...saved, at: '2026-11-07T00:00:00Z' })
     if (url.includes('/v1/library/reorganize/preview')) return json({ ok: true, purpose: 'library_reorganize', provider: 'qwen', model: 'qwen-a', chain: ['qwen-a'], source_ids: ['a'], count: 1, head_chars: 300, scope: 's' })
+    if (url.endsWith('/v1/library/retrieval')) return json({ ok: false, error: 'not_available' }, 404)
     if (url.endsWith('/v1/library/jobs') && method === 'GET') return json({ jobs: [] })
     if (url.endsWith('/v1/library/grants')) return json({ grant: { id: 'grant_1' } }, 201)
     if (url.endsWith('/v1/library/jobs') && method === 'POST') return json({ job: { id: 'job_1', state: 'RUNNING', reason: null, grant_id: 'grant_1', phases: {}, provider_call: { status: 'pending', provider: 'qwen', model: '' }, result: null } })
@@ -101,6 +102,7 @@ const byText = (el: HTMLElement, sel: string, text: string) => [...el.querySelec
 
 describe('library home', () => {
   it('shows totals, shelves in code order with spines, what needs the Owner, and links that the engine routes', async () => {
+    stub([])
     const el = await draw({}, store({ proposals: [{ id: 'p1' } as LibraryProposal], essences: new Map([['邊界', { ...saved, stale: true }]]) }))
     expect(el.querySelector('[data-testid="v85-lib-stats"]')?.textContent).toBe('2 份來源1 個領域1 個主題12 次被回答引用')
     const shelf = el.querySelector('[data-testid="v85-lib-shelf"]')
@@ -114,6 +116,7 @@ describe('library home', () => {
     expect(el.querySelector('[data-testid="v85-lib-need"] .pin')?.getAttribute('data-go')).toBe('doc:intake')
     expect(el.querySelector('.ldh .lnk')?.getAttribute('data-go')).toBe('atlas:%E7%B3%BB%E7%B5%B1')
     expect(el.querySelector('[data-testid="v85-source-row"]')?.getAttribute('data-go')).toBe('src:source.ingest.run1')
+    expect(el.querySelector('[data-testid="v85-retrieval"]')?.getAttribute('data-state')).toBe('missing')
   })
 
   it('searches titles and full text and says when synonyms widened it', async () => {

@@ -383,6 +383,44 @@ export async function runtimeActivateGrowthGrant(
   return body.grant
 }
 
+export interface RetrievalGrant {
+  id: string
+  expires_at: string
+  max_tokens: number
+  used_calls: number
+  used_tokens_est: number
+}
+
+/** What a semantic-retrieval grant would allow, and the state of the one the person gave (GET /v1/library/retrieval). */
+export interface LibraryRetrieval {
+  purpose: string
+  provider: string
+  models: string[]
+  egress_host: string
+  scope: { passages: number; chars: number }
+  index: { rows: number; pending: number }
+  grant: RetrievalGrant | null
+  /** Why turns stay lexical although a grant was given (expired, spent, or the service changed); null otherwise. */
+  problem: string | null
+}
+
+export async function runtimeLibraryRetrieval(): Promise<LibraryRetrieval> {
+  return fetchJson<LibraryRetrieval>('/v1/library/retrieval')
+}
+
+/** The consent is exactly what the preview showed; a 409 consent_mismatch means the service changed since. */
+export async function runtimeLibraryRetrievalGrant(preview: LibraryRetrieval): Promise<RetrievalGrant> {
+  const { purpose, provider, models, egress_host } = preview
+  const body = await fetchJson<{ grant: RetrievalGrant }>('/v1/library/grants', {
+    method: 'POST', body: JSON.stringify({ consent: { purpose, provider, models, egress_host } }),
+  })
+  return body.grant
+}
+
+export async function runtimeLibraryGrantRevoke(id: string): Promise<void> {
+  await fetchJson(`/v1/library/grants/${encodeURIComponent(id)}/revoke`, { method: 'POST', body: '{}' })
+}
+
 /** KNOWLEDGE-LIBRARY-002: this Workspace's shelves. Domain, then topic, then the source. */
 export async function runtimeLibrary(): Promise<LibraryTree> {
   const body = await fetchJson<{ domains: LibraryTree['domains'] }>('/v1/library')
