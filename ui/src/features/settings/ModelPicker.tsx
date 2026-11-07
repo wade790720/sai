@@ -137,6 +137,7 @@ export function ModelPicker({
         aria-expanded={open}
         aria-controls={listId}
         aria-label={label}
+        title={value || undefined}
         onClick={() => setOpen((o) => !o)}
       >
         <span className={`sai-picker__dot is-${current?.tone ?? 'muted'}`} aria-hidden />

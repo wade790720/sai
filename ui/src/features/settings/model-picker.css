@@ -35,9 +35,8 @@
 .sai-picker__id {
   flex: 1;
   min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  /* A model id is key information: wrap it, never cut it. */
+  overflow-wrap: anywhere;
   font-family: var(--sai-mono);
   font-size: var(--sai-fs-13);
 }
