@@ -7,7 +7,7 @@ import { AttachmentsProvider } from '../home/attachments/useAttachments'
 import type { SaiCoreState } from '../home/coreStateParams'
 import { ResearchProvider } from '../home/ResearchPanel'
 import { useConversation } from '../home/useConversation'
-import { runtimeProviders, runtimeReadSource } from '../../lib/runtimeApi'
+import { runtimeReadSource } from '../../lib/runtimeApi'
 import { openGlobalSearch } from '../search/openGlobalSearch'
 import { ChatView } from './chat/ChatView'
 import { CollectionCard } from './collection/CollectionCard'
@@ -20,7 +20,8 @@ import { HighlightProvider, useHighlights } from './highlight/HighlightStore'
 import { HighlightInspector } from './highlight/Inspector'
 import { KnowledgeView, type Crumb } from './knowledge/KnowledgeView'
 import { GrowthView } from './growth/GrowthView'
-import { FirstRun, markFirstRunDone, needsFirstRun } from './onboarding/FirstRun'
+import { FirstRun } from './onboarding/FirstRun'
+import { useFirstRun } from './onboarding/useFirstRun'
 import { StartupGate } from './onboarding/StartupGate'
 import { ProfileView } from './profile/ProfileView'
 import { SandboxBanner } from './sandbox/Sandbox'
@@ -111,22 +112,7 @@ function HomeNextPage({ initialMode = 'home', onRuntimeMounted }: { initialMode?
   }
   const [focused, setFocused] = useState(false)
   // The sandbox has no first run: it is the try-first path, and the person's own setup waits for their return.
-  const [firstRun, setFirstRun] = useState(() => !sandbox && needsFirstRun())
-  // S-7: a new browser still has the runtime's keys. Skip the key step when one is set; Settings can replay it.
-  // The dialog waits for this check, so it does not flash open and shut.
-  const [firstRunChecked, setFirstRunChecked] = useState(!firstRun)
-  useEffect(() => {
-    if (!firstRun) return
-    let alive = true
-    runtimeProviders().then((view) => {
-      if (alive && view.providers.some((p) => p.credential && p.configured)) {
-        markFirstRunDone()
-        setFirstRun(false)
-      }
-    }).catch(() => { /* no runtime yet: first run stays */ }).finally(() => { if (alive) setFirstRunChecked(true) })
-    return () => { alive = false }
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- once, on load; a replay later is the person's choice
-  }, [])
+  const [firstRun, setFirstRun, firstRunChecked] = useFirstRun(!sandbox)
   // The guided tour is offered only in the sandbox, until it is finished or skipped; the banner restarts it.
   const [tour, setTour] = useState(() => (sandbox && !loadTour().done ? 1 : 0))
   const restartTour = useCallback(() => { saveTour({ step: 0, done: false }); setTour((n) => n + 1) }, [])
@@ -283,7 +269,7 @@ function HomeNextPage({ initialMode = 'home', onRuntimeMounted }: { initialMode?
 
   return (
     <HighlightProvider openThread={openThreadForHighlight}>
-      <DailyProvider offerEvening={mode === 'home' && !firstRun}>
+      <DailyProvider offerEvening={mode === 'home' && firstRunChecked && !firstRun}>
       <AttachmentsProvider value={conv.attachments}>
       <ResearchProvider value={conv.research}>
         <div className={`sn-root mode-${mode} ${leaving ? 'leaving' : ''}${sandbox ? ' is-sandbox' : ''}${strip && mode === 'home' ? ' strip-open' : ''}`} style={leaving ? { ['--lx' as string]: `${leaving.x}px`, ['--ly' as string]: `${leaving.y}px` } : undefined}>
@@ -342,7 +328,7 @@ function HomeNextPage({ initialMode = 'home', onRuntimeMounted }: { initialMode?
           </main>
           <HighlightInspector />
           <EveningJournal />
-          {firstRun && firstRunChecked && <FirstRun onDone={() => setFirstRun(false)} />}
+          {firstRun && <FirstRun onDone={() => setFirstRun(false)} />}
           {sandbox && <SandboxBanner onRestartTour={restartTour} />}
           {tour > 0 && (
             <GuidedTour key={tour} onMode={onMode} onAsk={askFromHome} onVideo={(id) => setParams({ video: id })} onClose={() => setTour(0)} />

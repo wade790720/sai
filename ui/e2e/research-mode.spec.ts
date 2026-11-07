@@ -1,8 +1,9 @@
 import { expect, test } from '@playwright/test'
+import { skipFirstRun } from './firstRun'
 
 test('home research mode shows a live banner and a research card', async ({ page }) => {
+  await skipFirstRun(page)
   await page.addInitScript(() => {
-    localStorage.setItem('sai.firstRun.done', '1')
     localStorage.setItem('sai.ui.locale', 'zh-TW')
     localStorage.setItem('sai.daily.eveningOffered', new Date().toLocaleDateString('sv'))
     localStorage.removeItem('sai.lastThreadId')

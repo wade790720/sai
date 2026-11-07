@@ -1,4 +1,5 @@
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test'
+import { skipFirstRun } from './firstRun'
 
 // M6b (ADR-068): import a skill zip → full preview → install → turn off → export → delete;
 // "Useful" on an answer is recorded and shown again after a reload; Growth shows the north-star tiles.
@@ -8,8 +9,8 @@ import { expect, test, type APIRequestContext, type Page } from '@playwright/tes
 const API = process.env.E2E_API ?? 'http://127.0.0.1:8795'
 
 test.beforeEach(async ({ page }) => {
+  await skipFirstRun(page)
   await page.addInitScript(() => {
-    localStorage.setItem('sai.firstRun.done', '1')
     localStorage.setItem('sai.ui.locale', 'en')
     localStorage.setItem('sai.daily.eveningOffered', new Date().toLocaleDateString('sv')) // keep the 22:30 offer away
   })

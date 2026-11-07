@@ -55,7 +55,7 @@ If anything looks off, run doctor before driving. Do not fall back to `:8787`.
 ## Drive
 
 1. Read `features/README.md`, then the feature file for the journey.
-2. Seed browser localStorage as the feature says (usually `sai.firstRun.done=1`, `sai.ui.locale=en` for stable English ARIA names used in e2e).
+2. Seed browser localStorage as the feature says (usually `sai.ui.locale=en` for stable English ARIA names used in e2e).
 3. Prefer Playwright with **role + accessible name** (see `ui/e2e/*.spec.ts`). Helper for the seeded home-ask journey:
 
 ```bash

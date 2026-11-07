@@ -2,6 +2,7 @@ import { expect, test } from '@playwright/test'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
+import { skipFirstRun } from './firstRun'
 
 // INTAKE-ONEFLOW-001 + INTAKE-GROWTH-CONSENT-001: drop, tick growth consent, confirm split.
 // Knowledge shelves (and may grow). Personal waits. Synthetic only. Isolated --sandbox. Never :8787.
@@ -26,8 +27,8 @@ function fixture(): string {
 }
 
 test('a dropped folder shelves Knowledge and waits on Personal', async ({ page }) => {
+  await skipFirstRun(page)
   await page.addInitScript(() => {
-    localStorage.setItem('sai.firstRun.done', '1')
     localStorage.setItem('sai.ui.locale', 'en')
     localStorage.setItem('sai.daily.eveningOffered', new Date().toLocaleDateString('sv')) // no 22:30 review offer mid-test
   })

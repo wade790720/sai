@@ -6,12 +6,59 @@
     "retry": "Try again"
   },
   "first": {
-    "title": "Welcome to Sai",
-    "steps": "Step {{n}} of 2",
+    "title": "Getting started with Sai",
+    "steps": "Step {{n}} of {{total}}",
     "keyTitle": "Add one model key",
-    "outTitle": "What leaves your computer",
     "skip": "Skip",
-    "start": "Start"
+    "skipAll": "Skip all",
+    "next": "Next",
+    "tour": {
+      "title": "What Sai is",
+      "lead": "Sai helps you organise what you read and remembers what you tell it. Today it has:",
+      "library": "Library",
+      "libraryBody": "Import documents. The original stays, and each source gets a code and a shelf.",
+      "chat": "Chat",
+      "chatBody": "Ask Sai directly. Answers cite their sources.",
+      "map": "Star map",
+      "mapBody": "Your sources grow into domains and concepts, so you can see where you have material and where you do not.",
+      "today": "Today",
+      "todayBody": "This week's activity, today's plan, and knowledge waiting for your decision.",
+      "privacy": "Your data",
+      "privacyBody": "Your data stays on this computer. Sai asks before it searches the web or uses a model on your data."
+    },
+    "social": {
+      "title": "Connect social",
+      "lead": "Upload your official Instagram export (.zip, JSON format). Sai puts your posts in Personal Context candidates. Sai does not connect to your account, and candidates are never activated automatically.",
+      "pick": "Choose export file",
+      "reading": "Reading the export…",
+      "saving": "Adding candidates…",
+      "found": "Found posts in {{count}} months. After you add them as candidates, you still confirm before they are used.",
+      "confirm": "Add as Personal Context candidates",
+      "done": "Added {{count}} candidates. They are not active, and Sai does not use them in answers.",
+      "error": {
+        "archive_invalid": "This is not a readable zip file. Download the export again.",
+        "not_instagram_export": "This zip has no Instagram posts. Check that it is an Instagram export.",
+        "instagram_json_invalid": "A posts file in the export is broken. Request the export again.",
+        "archive_too_large": "This export is too large. Export posts only and try again.",
+        "file_too_large": "This file is too large. Export posts only and try again.",
+        "other": "The import did not work ({{code}}). Try again, or skip.",
+        "empty": "The export has no posts."
+      }
+    },
+    "context": {
+      "title": "Personal Context",
+      "lead": "Write a few things about you. Sai uses them when it answers. You can leave any line empty.",
+      "profile": "Who I am, what I do",
+      "profileExample": "For example: I am a product designer in Taipei",
+      "project": "What I am working on",
+      "projectExample": "For example: I am building a personal knowledge tool",
+      "goal": "A goal I want to reach",
+      "goalExample": "For example: run my first half marathon by year end",
+      "preference": "A preference or limit",
+      "preferenceExample": "For example: keep answers short",
+      "save": "Save and continue",
+      "failed": "{{count}} lines did not save. Try again."
+    }
   },
   "keys": {
     "title": "Model keys",

@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test'
+import { skipFirstRun } from './firstRun'
 
 // M7 (ADR-069): start the sandbox from Settings → banner and demo data → tour steps 1-4 → exit.
 // Runs LATER against an isolated setup only (see playwright.config.ts): the person's runtime on
@@ -7,8 +8,8 @@ import { expect, test } from '@playwright/test'
 const API = process.env.E2E_API ?? 'http://127.0.0.1:8795'
 
 test.beforeEach(async ({ page }) => {
+  await skipFirstRun(page)
   await page.addInitScript(() => {
-    localStorage.setItem('sai.firstRun.done', '1')
     localStorage.setItem('sai.ui.locale', 'en')
     localStorage.setItem('sai.daily.eveningOffered', new Date().toLocaleDateString('sv')) // keep the 22:30 offer away
     // A clean start on the first load only; later loads must keep sandbox mode and the tour step.

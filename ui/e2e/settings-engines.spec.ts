@@ -1,9 +1,10 @@
 import { expect, test } from '@playwright/test'
+import { skipFirstRun } from './firstRun'
 
 // SETTINGS-ENGINES-V4-001: one card per cloud provider, with the unset status words.
 test('settings lists one engine card per provider', async ({ page }) => {
+  await skipFirstRun(page)
   await page.addInitScript(() => {
-    localStorage.setItem('sai.firstRun.done', '1')
     localStorage.setItem('sai.ui.locale', 'zh-TW')
   })
   await page.goto('/?view=settings')

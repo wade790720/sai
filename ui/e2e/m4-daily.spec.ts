@@ -1,4 +1,5 @@
 import { expect, test, type APIRequestContext } from '@playwright/test'
+import { skipFirstRun } from './firstRun'
 
 // M4 main flow (production plan §5 M4): Home → island → draft → confirm → tick →
 // evening review with a learned sentence → Profile shows today's square and the sentence.
@@ -48,8 +49,8 @@ async function prepare(request: APIRequestContext) {
 
 test('plan, tick and review today; Profile shows the day and the sentence', async ({ page, request }) => {
   await prepare(request)
+  await skipFirstRun(page)
   await page.addInitScript((date) => {
-    localStorage.setItem('sai.firstRun.done', '1')
     localStorage.setItem('sai.ui.locale', 'en')
     localStorage.setItem('sai.daily.eveningOffered', date) // keep the 22:30 offer out of this flow
   }, today)

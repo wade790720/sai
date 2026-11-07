@@ -1,9 +1,10 @@
 import { expect, test } from '@playwright/test'
+import { skipFirstRun } from './firstRun'
 
 // M1 main flow (production plan §5): ask on the home → new conversation → reply → rename → delete.
 test('home question opens a new conversation that can be renamed and deleted', async ({ page }) => {
+  await skipFirstRun(page)
   await page.addInitScript(() => {
-    localStorage.setItem('sai.firstRun.done', '1')
     localStorage.setItem('sai.ui.locale', 'en')
     localStorage.setItem('sai.daily.eveningOffered', new Date().toLocaleDateString('sv')) // no 22:30 review offer mid-test
     localStorage.removeItem('sai.lastThreadId')

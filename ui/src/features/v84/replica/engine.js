@@ -892,7 +892,7 @@ function pinHTML2(){const n=pendingAsks(),f=FRONTIER.find(x=>x.id==='f3'),items=
  return `<div class="tlpin"><h5>還開著的<span>${items.length}</span></h5>${items.map(([k,t,g])=>`<div class="pin c-${k}" data-go="${g}"><p>${esc(t)}</p></div>`).join('')}</div>`}
 
 /* ───────── 第一天 ───────── */
-let DAY1=/day1/.test(location.search);
+let DAY1=MOCK&&/day1/.test(location.search);
 const D1={doc:false,asked:false,ans:null,goal:null,tl:[['今天','mile','我們第一次見面',null,0,'mile']]};
 function d1log(who,text,kind){D1.tl.unshift(['剛剛',who,text,null,1,kind||'key']);renderTL()}
 function d1ambient(){TRANS=false;if(D1.asked&&!D1.ans)setOrb('ask','有 1 件事想問你');else setOrb('idle',D1.doc||D1.goal?'在這裡，一切都很安靜':'在這裡，等你開始');TRANS=false;renderTL()}
@@ -1223,7 +1223,7 @@ async function playTour(){TR.on=true;TR.paused=false;$('#tour').classList.add('o
  for(TR.i=0;TR.i<STEPS.length;TR.i++){TR.fast=false;showStep();try{await STEPS[TR.i].run();await wait(500)}catch(e){if(e.message==='stop')return;console.error(e)}}
  $('#tt').textContent='導覽結束';$('#tb').textContent='接下來可以自己玩：點句子、按 − 往外縮、在地圖上捲動、按 ⌘K 找東西。右上角「▶ 導覽」可以重看一次。';$('#cur').style.opacity=0;TR.on=false;$('#tPause').textContent='完成';$('#tPause').disabled=true}
 $('#tPause').onclick=togglePause;$('#tNext').onclick=()=>TR.fast=true;$('#tEnd').onclick=stopTour;
-$('#bTour').onclick=()=>v84OpenIndex('導覽');
+$('#bTour').onclick=()=>MOCK?v84OpenIndex('導覽'):ADAPT.startTour();
 
 
 /* ─────────────────────────────────────────────────────────────
@@ -1308,7 +1308,7 @@ function v84Commit(){if(!V84.ready||V84.restoring||busy)return;const s=v84Snapsh
 async function v84WaitIdle(){let x=0;while(busy&&x++<70)await sleep(30)}
 async function v84Restore(s){if(!s)return;V84.restoring=true;clearTimeout(V84.queue);v84CloseIndex();toggleHelp(false);closePal();
  try{
-  if(s.kind==='day1'){if(!DAY1)setDay(true);return}
+  if(s.kind==='day1'){if(MOCK&&!DAY1)setDay(true);return}
   if(DAY1)setDay(false);
   await v84WaitIdle();
   if(s.kind==='doc'){if(s.lt)LIB.T=s.lt;if(s.ls)LIB.S=s.ls;LIB.D=null;
@@ -1332,7 +1332,7 @@ function v84Move(direction){const i=V84.index+direction;if(i<0||i>=V84.items.len
 function v84Back(){v84Move(-1)}
 function v84Forward(){v84Move(1)}
 async function v84Go(route){v84CloseIndex();if(!route)return;
- if(route==='day1'){setDay(true);v84QueueSync();return}
+ if(route==='day1'){if(MOCK){setDay(true);v84QueueSync()}return}
  if(DAY1)setDay(false);
  await v84WaitIdle();
  const [kind,id]=route.split(':');
@@ -1351,7 +1351,7 @@ const V84PAGES=[
  {title:'接上真資料',rows:[['panel:knowledge','知識地圖','概念、主張、重點與歸檔','8.4','real'],['panel:settings','設定','模型供應商、金鑰與外送開關','8.4','real']]},
  {title:'日常與對話',rows:[['doc:letter','今天的信','日期、問候、本週動態、計畫與待確認是真資料；信的內容是示範','8.1','part'],['doc:chats','對話列表','你的對話是真資料；有來源的示範對話是 MOCK','8.3','part'],...(MOCK?[['chat:c1','有來源的對話','來源比例條、回答小圖、接著問','8.3','mock']]:[]),['doc:review','週回顧','一週的數字來自變更紀錄與每日紀錄；摘要由模型寫，每句有依據','8.6','real'],['doc:self','Sai 眼中的你','可確認、劃掉的個人理解','8.1','mock']]},
  {title:'知識與星圖',rows:!MOCK?[['city','完整星圖','區域與概念是真資料；軌道、連結、邊界、你這一側是 MOCK','8.1','part'],['district:'+(FD||'none'),'區域頁','概念是真資料；成長、連結、自動化是 MOCK','8.1','part'],['topic:'+(FT||'none'),'主題頁','描述與來源是真資料；版本、主張與矛盾是 MOCK','8.1','part']]:[['city','完整星圖','區域與概念是真資料；軌道、連結、邊界、你這一側是 MOCK','8.1','part'],['district:d_arch',D('d_arch').l+' 區域','概念是真資料；成長、連結、自動化是 MOCK','8.1','part'],['topic:t_boundary','系統邊界主題','摘要版本、主張、原始來源','8.1','mock'],['topic:t_test','測試隔離','保留相反證據的例子','8.1','mock'],['district:d_design',D('d_design').l+' 區域','從地圖深入一個區域','8.3','part']]},
- {title:'首次使用與導覽',rows:[['day1','第一天','從空白畫面開始累積第一份資料','8.2','mock'],['tour:all','v8.4 完整旅程','三代導覽合一：第一天 → 成長八個月 → 智慧導航','8.4','mock'],['tour:short','v8.4 精華導覽','對話、選取／走進、顏色與可及性','8.4','mock'],['tour:full','v8.1 深度功能導覽','主題、星圖、來源與個人理解','8.1','mock'],['tour:first','v8.2 第一天導覽','體驗第一次認識 Sai','8.2','mock']]}
+ {title:'首次使用與導覽',rows:!MOCK?[['tour:first','第一次導覽','Sai 是什麼、連結社群、寫幾條個人脈絡','8.4','real']]:[['day1','第一天','從空白畫面開始累積第一份資料','8.2','mock'],['tour:all','v8.4 完整旅程','三代導覽合一：第一天 → 成長八個月 → 智慧導航','8.4','mock'],['tour:short','v8.4 精華導覽','對話、選取／走進、顏色與可及性','8.4','mock'],['tour:full','v8.1 深度功能導覽','主題、星圖、來源與個人理解','8.1','mock'],['tour:first','v8.2 第一天導覽','體驗第一次認識 Sai','8.2','mock']]}
 ];
 function v84OpenIndex(group){V84.indexGroup=group||null;$('#v84index').classList.add('on');$('#v84index').setAttribute('aria-hidden','false');v84DrawIndex();$('#v84close').focus()}
 function v84CloseIndex(){$('#v84index').classList.remove('on');$('#v84index').setAttribute('aria-hidden','true');V84.indexGroup=null}
@@ -1372,7 +1372,7 @@ const STEPS_V84=[
  {t:'完整的 Sai v8.4',b:'這次保留 v8.1 的知識與星圖、v8.2 的第一天、v8.3 的對話與漸進揭露，並讓所有畫面能相互找到。接下來可以自由探索。',run:async()=>{await openDoc('letter');await wait(2400)}}
 ];
 function v84StartTour(type){v84CloseIndex();if(TR.on)stopTour();
- if(!MOCK){$('#tour').classList.add('on');$('#v84tourTitle').textContent='Sai v8.4 · 導覽';$('#tn').textContent='';$('#tt').textContent='導覽';$('#tb').innerHTML='<span class="v84r-todo" data-mock="導覽">這一塊還沒做</span>';$('#tp').style.width='0%';$('#tPause').hidden=true;$('#tNext').hidden=true;return}
+ if(!MOCK){ADAPT.startTour();return}
  STEPS=type==='all'?STEPS_V84:type==='first'?STEPS_D1:type==='full'?STEPS_FULL:STEPS_83;
  $('#v84tourTitle').textContent='Sai v8.4 · '+(type==='all'?'三代完整旅程':type==='first'?'第一天':type==='full'?'深度功能':'精華')+'導覽中';
  $('#tPause').disabled=false;$('#tPause').innerHTML='暫停<kbd>Space</kbd>';

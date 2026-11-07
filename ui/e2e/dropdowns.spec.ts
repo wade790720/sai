@@ -1,4 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
+import { setFirstRun, skipFirstRun } from './firstRun'
 
 // Every dropdown is a themed list, not the OS-drawn <select> popup, and its
 // open list is inside the viewport and on top of everything over its whole area.
@@ -11,8 +12,8 @@ const API = process.env.E2E_API ?? 'http://127.0.0.1:8802'
 const SHOTS = process.env.E2E_SHOTS
 
 test.beforeEach(async ({ page }) => {
+  await skipFirstRun(page)
   await page.addInitScript(() => {
-    if (!sessionStorage.getItem('e2e.firstRun')) localStorage.setItem('sai.firstRun.done', '1')
     localStorage.setItem('sai.ui.locale', 'en')
     localStorage.setItem('sai.daily.eveningOffered', new Date().toLocaleDateString('sv')) // keep the 22:30 offer away
   })
@@ -192,8 +193,12 @@ for (const viewport of [{ width: 1440, height: 900 }, { width: 1300, height: 850
     })
 
     test('First run: the provider', async ({ page }) => {
-      await page.addInitScript(() => { sessionStorage.setItem('e2e.firstRun', '1'); localStorage.removeItem('sai.firstRun.done') })
+      await setFirstRun(page, true)
       await page.goto('/')
+      // The provider list is the last of the four steps: tour, 連結社群, 個人脈絡, key.
+      await page.getByRole('button', { name: 'Next', exact: true }).click({ timeout: 15_000 })
+      await page.getByRole('button', { name: 'Skip', exact: true }).click()
+      await page.getByRole('button', { name: 'Skip', exact: true }).click()
       const trigger = page.getByRole('combobox', { name: 'Provider' })
       await expect(trigger).toBeVisible({ timeout: 15_000 })
       await exercise(page, trigger, 'first-run-provider', corner)

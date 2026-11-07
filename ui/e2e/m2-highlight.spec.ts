@@ -1,10 +1,11 @@
 import { expect, test, type Page } from '@playwright/test'
+import { skipFirstRun } from './firstRun'
 
 // M2 main flow (production plan §5 M2): ask → reply → select text in the reply → Highlight → save → mark after reload.
 
 async function askAndHighlight(page: Page) {
+  await skipFirstRun(page)
   await page.addInitScript(() => {
-    localStorage.setItem('sai.firstRun.done', '1')
     localStorage.setItem('sai.ui.locale', 'en')
     localStorage.setItem('sai.daily.eveningOffered', new Date().toLocaleDateString('sv')) // no 22:30 review offer mid-test
     // A clean start on the first load only: the reload below must reopen this thread.

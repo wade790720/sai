@@ -406,6 +406,41 @@
   color: var(--sai-text-secondary);
 }
 
+.sn-set-first form > p[role] {
+  color: var(--sai-text);
+}
+
+.sn-set-first__points {
+  margin: 0 0 var(--sai-space-12);
+  padding-left: var(--sai-space-18);
+  font-size: var(--sai-fs-13);
+  line-height: 1.55;
+  color: var(--sai-text-secondary);
+}
+
+.sn-set-first__points li + li {
+  margin-top: var(--sai-space-6);
+}
+
+.sn-set-first__points b {
+  color: var(--sai-text);
+  font-weight: 500;
+}
+
+.sn-set-first__field {
+  display: block;
+  margin-bottom: var(--sai-space-10);
+  font-size: var(--sai-fs-12-5);
+  color: var(--sai-text-secondary);
+}
+
+.sn-set-first__field input {
+  display: block;
+  width: 100%;
+  margin-top: var(--sai-space-4);
+  box-sizing: border-box;
+}
+
 .sn-set-first__key {
   display: flex;
   gap: var(--sai-space-8);
