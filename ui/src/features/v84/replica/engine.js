@@ -17,9 +17,15 @@ function __realThreads(){const R=ADAPT.threads();return `<h3 class="sh">你的�
 function __docMock(){if(DOC==='review')return '週回顧（整頁示範）';if(DOC==='self')return 'Sai 眼中的你（整頁示範）';if(DOC==='convo')return '有來源的對話（整頁示範）';return ''}
 function __realTopic(c,d){return `<div class="over">${esc(d.l)} 區域 · 概念 ${REAL}</div><h1 class="ttl">${esc(c.label)}</h1><div class="meta">${c.confirmed?'你已確認':'候選，你還沒確認'} · ${c.sources.length} 個來源</div>
 <section class="sec" data-n="ess"><h3>描述</h3><p class="ess">${c.description?esc(c.description):'這個概念還沒有描述。'}</p></section>
-<section class="sec" data-n="srcs"><h3>根據</h3><ul class="srcs">${c.sources.length?c.sources.map(s=>`<li><b>${esc(s)}</b></li>`).join(''):'<li class="muted">沒有來源</li>'}</ul></section>
+<section class="sec" data-n="srcs"><h3>根據</h3><ul class="srcs">${c.sources.length?c.sources.map(s=>s.go?`<li data-go="${esc(s.go)}"><b>${esc(s.label)}</b></li>`:`<li><b>${esc(s.label)}</b></li>`).join(''):'<li class="muted">沒有來源</li>'}</ul></section>
 <section class="sec" data-mock="版本、主張與矛盾：概念的版本歷史還沒接上"><h3>你的理解 · 版本</h3><p class="why">每次改寫都留版本，可以跟上一版比較；主張和相反的證據也會列在這裡。</p></section>`}
 function __mapStatus(){return `<p class="v84r-status">${REAL} 區域名稱、概念數與概念。<br>${MK} 軌道距離（多常來）、進度弧、連結線、未知的邊界、你這一側、收件、10 年後、地形。</p>`}
+/* v8.5 library: the engine owns navigation, routes and breadcrumbs; the five screens are React,
+   mounted into #v85lib through ADAPT.library. Ids are already URL-safe keys made on the React side. */
+const LIBDOCS=new Set(['lib','shelf','src','intake','reorg']);
+const LIB={T:null,S:null,D:null};
+function __libMount(){const el=$('#v85lib');if(el)ADAPT.library.mount(el,{view:DOC,shelf:LIB.T,source:LIB.S,domain:LIB.D})}
+async function libOpen(k,id){LIB.D=null;if(k==='shelf'){LIB.T=id;await openDoc('shelf')}else if(k==='src'){LIB.S=id;await openDoc('src')}else{LIB.D=id||null;await openDoc('lib')}}
 const __ST={real:['真資料','v84r-realchip'],part:['部分真資料','v84r-partchip'],mock:['MOCK · 待補','v84r-mockchip']};
 const __st=s=>s&&__ST[s]?`<em class="${__ST[s][1]}">${__ST[s][0]}</em>`:'';
 function __statusSummary(){const c={real:0,part:0,mock:0};V84PAGES.forEach(s=>s.rows.forEach(r=>c[r[4]]++));return `<p class="v84r-summary">${__st('real')} ${c.real} 個　${__st('part')} ${c.part} 個　${__st('mock')} ${c.mock} 個</p>`}
@@ -107,12 +113,14 @@ const VERS={t_boundary:[
 const TL=[
  ['今天','讀了 3 份 · 改了 1 個理解',[
   ['07:12','sai','讀完 SPEC.yaml 第 13 版，改了「系統邊界」一句','topic:t_boundary',0,'key'],
+  ['07:10','sai','提出 4 筆圖書館整理建議','doc:reorg',0,'key'],
   ['07:08','sai','把 3 份訓練筆記放進「半馬訓練」','topic:t_run',0,'minor'],
   ['07:05','sai','整理昨晚的對話，留下 3 則筆記',null,0,'minor'],
   ['07:02','sai','合併兩個重複的概念',null,0,'minor'],
   ['06:58','sai','寫了今天的信','doc:letter',0,'key']]],
  ['昨天','你問了 1 個問題 · 上傳 3 份',[
   ['23:40','you','問「Workspace 是誰決定的？」','chat:c1',0,'key'],
+  ['22:30','you','從 Downloads 加了 4 個檔案','doc:intake',0,'key'],
   ['21:15','you','上傳 3 份半馬訓練筆記','topic:t_run',0,'minor'],
   ['21:12','you','把一份筆記改名',null,0,'minor'],
   ['20:02','sai','發現「測試隔離」兩份來源說法相反','topic:t_test',0,'key']]],
@@ -125,7 +133,7 @@ const TL=[
  ['十月','',[['10/20','sai','「系統邊界」改到第 3 版','topic:t_boundary',0,'key'],['10/12','you','第一次提到 Workspace',null,0,'key']]],
  ['更早','',[['09/18','sai','「系統邊界」第 1 版','topic:t_boundary',0,'key'],['03/14','mile','我們第一次見面',null,0,'mile']]],
 ];
-const DOCNAME={letter:'今天的信',convo:'對話',chats:'對話',review:'週回顧',self:'Sai 眼中的你'};
+const DOCNAME={letter:'今天的信',convo:'對話',chats:'對話',review:'週回顧',self:'Sai 眼中的你',lib:'圖書館',shelf:'書架',src:'來源',intake:'新進來源',reorg:'整理提議'};
 const AUTO=['只建議','做了告訴我','直接做'];
 const AUTO_EXPL=['每件事都先問你。最安全，也最吵。','我直接整理，寫進每天的信。你隨時可以復原。','安靜處理，只在週回顧列一行。'];
 const ANSWER=[
@@ -169,7 +177,7 @@ function renderTL(){if(DAY1){renderTL1();return}
  $('#tl').innerHTML=h;TL.forEach(g=>g[2].forEach(it=>it[4]=0));markTL()}
 $('#tl').addEventListener('click',e=>{const f=e.target.closest('[data-f]');if(f){TLF=f.dataset.f;renderTL()}});
 function log(who,text,go){const key=/規則|正式區域|問「/.test(text);TL[0][2].unshift(['剛剛',who,text,go||null,1,key?'key':'minor']);renderTL()}
-function markTL(){const nv=(id,on)=>{const b=$(id);if(b)b.classList.toggle('on',on)};nv('#bChats',LV==='doc'&&(DOC==='chats'||DOC==='convo'));{const ci=$('#cin');if(ci)ci.placeholder=LV==='doc'&&DOC==='convo'&&CONVO&&CONVO.done?'接著問…':'跟 Sai 說說…'}nv('#bToday',LV==='doc'&&DOC==='letter');nv('#bReview',LV==='doc'&&DOC==='review');nv('#bSelf',LV==='doc'&&DOC==='self');nv('#bMap',LV==='city'||LV==='district');
+function markTL(){const nv=(id,on)=>{const b=$(id);if(b)b.classList.toggle('on',on)};nv('#bChats',LV==='doc'&&(DOC==='chats'||DOC==='convo'));{const ci=$('#cin');if(ci)ci.placeholder=LV==='doc'&&DOC==='convo'&&CONVO&&CONVO.done?'接著問…':'跟 Sai 說說…'}nv('#bToday',LV==='doc'&&DOC==='letter');nv('#bLib',LV==='doc'&&LIBDOCS.has(DOC));nv('#bReview',LV==='doc'&&DOC==='review');nv('#bSelf',LV==='doc'&&DOC==='self');nv('#bMap',LV==='city'||LV==='district');
  $$('.te').forEach(t=>t.classList.toggle('cur',(LV==='doc'&&t.dataset.go==='doc:'+DOC)||(LV==='topic'&&t.dataset.go==='topic:'+FT)))}
 function setBusy(text,on){if(on)setOrb('think',text);else ambient()}
 
@@ -188,6 +196,7 @@ function askHTML(id){
  return `<div class="ask ${Q.rule?'done':''}" id="q2" data-n="q2"><p>${q}</p><div class="res">✓ 「個人財務」成立為區域。</div>${rule}</div>`}
 function propsHTML(){const n=(Q.q1?0:1)+(Q.q2?0:1);return `<div class="props" data-mock="信的摘要數字"><span><i></i>讀了 3 份新文件</span><span><i></i>改了 1 個理解</span>${n?`<span class="p-attn"><i></i>${n} 個問題</span>`:'<span><i></i>問題都回答了</span>'}<span class="p-red"><i></i>1 個矛盾</span><span><i></i>2 件背景工作</span></div>`}
 const DOCS={
+ lib:()=>'<div id="v85lib" class="v85lib"></div>',shelf:()=>'<div id="v85lib" class="v85lib"></div>',src:()=>'<div id="v85lib" class="v85lib"></div>',intake:()=>'<div id="v85lib" class="v85lib"></div>',reorg:()=>'<div id="v85lib" class="v85lib"></div>',
  letter:()=>`<div class="ghead">${orbHTML('m')}<div><div class="dateline">${esc(ADAPT.dateline)}</div>
 <h1 class="greet">${esc(ADAPT.greeting)}</h1></div></div>
 <p class="hstat" id="hstat" data-s="${ORB}">${esc($('#pstat').textContent)}</p>
@@ -234,6 +243,20 @@ function rvHTML(x){const d=RV[x.r];
  return `<div class="rv" data-n="${x.r}" data-r="${x.r}"><p>${x.p}</p><small>${x.s}</small><div class="opts">${x.o.map(o=>`<button class="opt" data-v="${o}">${o}</button>`).join('')}${x.al?`<label class="always"><input type="checkbox">${x.al}</label>`:''}</div></div>`}
 const undo=n=>` <a class="lnk" data-undo="${n}">復原</a>`;
 const NOTES={
+ lib:()=>[{f:'libsearch',h:'搜尋標題和全文。我也會試同義詞和別的語言，例如 Workspace 和「工作區」。'},
+  {f:'libneed',h:'圖書館裡需要你決定的事，只放在這裡。平常不會用紅點催你。'},
+  {f:'lshelves',h:'<b>編號固定</b>　主題改名，編號不變；用過的編號不會再給別的架位。<br><br>每一根細線是一份來源：越高，代表越常被回答引用；虛線是還沒啟用的來源。<br><br>圖書館放原件，星圖放你從原件長出來的理解。'}],
+ shelf:()=>[{f:'less',h:'<b>精華</b>　我讀完這個書架的所有來源寫的。每一句都標出依據：有引文、推論，或證據不足。<br>「有引文」只代表來源裡找得到這句，不代表內容一定是對的。<br>點一句，看引文在哪裡。'},
+  {f:'lconf',k:'red',h:'<b>矛盾</b>　兩份來源說法相反。我不替你選邊。'},
+  {f:'lsrcs',h:'「尚未啟用」的來源已經暫存，但我還不會在回答裡用它。'}],
+ src:()=>[{f:'lacts',h:'「開啟原件」用這台電腦的程式打開。我讀的是副本，原件一個字都沒改。'},
+  {f:'lgrow',h:'實心是你確認過的概念，虛線是候選，你點頭之前不算數。'},
+  {f:'lrev',h:'來源更新時，舊版保留不動；回答引用的是當時那一版。'},
+  {f:'lcite',h:'被引用越多，代表這份越常幫你回答問題。'}],
+ intake:()=>[{f:'i_health',h:'像你自己的紀錄，所以我建議放到「你」那一側，而不是書架。書架上的東西會被當成一般知識用。'},
+  {f:'i_scan',h:'掃描檔裡沒有文字層。要讀它，需要 OCR，之後可以在設定裡打開。'},
+  {f:'lgrowc',h:'這是唯一會把內容送出這台電腦的步驟，所以一定先問你。只啟用、不長知識，也完全沒問題。'}],
+ reorg:()=>[{f:'ljob',h:'整理是一個有授權的工作：只送到上面寫的服務、只能呼叫一次。它停在「等你決定」，什麼都還沒動。'}],
  chats:()=>[{f:'thr-c2',k:'pencil',h:'<b>推論</b>　這一則沒有任何來源，全靠推論。所以它也出現在星圖外緣「還沒走到的地方」。'}],
  letter:()=>[
   {f:'s_spec',h:'<b>根據</b>　SPEC.yaml 第 13 版 §workspace、ADR-062。<br>改的是「你的理解」第 4 版，原始檔案沒有動。<br><a class="lnk" data-go="topic:t_boundary">看差異 →</a>'},
@@ -283,7 +306,7 @@ function align(a,m){const top=el=>{let y=0,e=el;while(e&&e!==a){y+=e.offsetTop;e
  for(const o of os){const y=Math.max(o.y,last+14);o.n.style.top=y+'px';last=y+o.n.offsetHeight}}
 function setNote(f,h,k,w){OVR[nkey(w,f)]={h,k:k||''};renderNotes(w);const n=$(`${w==='topic'?'#tmargin':'#margin'} .note[data-for="${f}"]`);if(n){n.classList.remove('flash');n.offsetWidth;n.classList.add('flash')}}
 function hot(f){$$('.note').forEach(x=>x.classList.toggle('hot',!!f&&x.dataset.for===f))}
-function renderDoc(){closePop();$('#doc').innerHTML=DOCS[DOC]();__mark($('#doc'),__docMock());__mark($('#margin'),DOC==='chats'?'':'旁註（示範）');renderNotes('doc');markTL()}
+function renderDoc(){closePop();$('#doc').innerHTML=DOCS[DOC]();if(LIBDOCS.has(DOC))__libMount();__mark($('#doc'),__docMock());__mark($('#margin'),DOC==='chats'?'':'旁註（示範）');renderNotes('doc');markTL()}
 
 /* ───────── 主題頁 ───────── */
 function diff(a,b){a=[...a];b=[...b];const n=a.length,m=b.length,dp=Array.from({length:n+1},()=>new Int16Array(m+1));
@@ -414,7 +437,7 @@ ${d.opens?`<h4>還沒解決${MK}</h4><ul class="rec opens">${d.opens.map(o=>`<li
 <h4>Sai 在這裡可以${MK}</h4><div class="seg" id="auto">${AUTO.map((a,i)=>`<button data-a="${i}" aria-pressed="${d.auto===i}">${a}</button>`).join('')}</div>
 <p class="expl">${AUTO_EXPL[d.auto]}</p>
 ${d.id==='d_arch'&&d.auto===0&&!NUDGED?`<div class="nudge"><p>過去 30 天我在這裡整理了 14 次，你改回 0 次。要讓我「做了再告訴你」嗎？</p><div class="opts"><button class="opt" data-nd="yes">好，做了再告訴我</button><button class="opt quiet" data-nd="no">維持只建議</button></div></div>`:''}
-<h4>${d.real?'概念 '+REAL:'主題'}</h4><ul class="rec">${d.topics.map(t=>`<li data-t="${t[0]}">${esc(t[1])}<span>${t[2]} ${d.real?'個來源':'份'}</span></li>`).join('')}</ul>`}
+${d.side==='k'?(x=>x?`<h4>原件</h4><ul class="rec"><li data-go="lib:${esc(x.key)}">在圖書館看這個領域的書架<span>${x.count} 份 →</span></li></ul>`:'')(ADAPT.library.domainShelf(d.l)):''}<h4>${d.real?'概念 '+REAL:'主題'}</h4><ul class="rec">${d.topics.map(t=>`<li data-t="${t[0]}">${esc(t[1])}<span>${t[2]} ${d.real?'個來源':'份'}</span></li>`).join('')}</ul>`}
 $('#mapside').addEventListener('click',e=>{
  if(e.target.closest('[data-zin]')){CSEL=null;go('district');return}
  if(e.target.closest('[data-cclose]')){clearCsel();return}
@@ -836,7 +859,7 @@ function glLoop(now){__raf(glLoop);if(document.hidden)return;
 /* ───────── 時間線：更安靜的樣式 ───────── */
 const tcol=it=>{const s=tsub(it);return s==='red'?'red':s==='rule'?'attn':'acc'};
 function pinHTML2(){const n=pendingAsks(),f=FRONTIER.find(x=>x.id==='f3'),items=[];
- if(n)items.push(['attn',`Sai 有 ${n} 件事想問你`,'doc:letter']);
+ if(n)items.push(['attn',`Sai 有 ${n} 件事想問你`,'doc:letter']);{const s=ADAPT.library.staged();if(s)items.push(['attn',`${s} 份新來源等你決定`,'doc:intake'])}
  items.push(['red','「測試隔離」兩份來源說法相反','topic:t_test']);
  items.push(['teal',f&&f.state==='exploring'?'正在探索「心率區間」':'「心率區間」還沒走到','fr:f3']);
  return `<div class="tlpin"><h5>還開著的<span>${items.length}</span></h5>${items.map(([k,t,g])=>`<div class="pin c-${k}" data-go="${g}"><p>${esc(t)}</p></div>`).join('')}</div>`}
@@ -1015,6 +1038,8 @@ __on(document,'click',e=>{
  const g=e.target.closest('[data-go]');if(g&&!e.target.closest('.opt')){goTo(g.dataset.go);return}
  const u=e.target.closest('[data-undo]');if(u){const n=u.dataset.undo;delete ST[n];for(const k in OVR)if(k.endsWith(':'+n))delete OVR[k];LV==='topic'?renderTopic():renderDoc()}});
 async function goTo(spec){if(spec==='topic:t_test')setTimeout(()=>hint('red','紅底和 ◆：兩份來源說法相反。我不會替你選邊，等你看過再決定。'),900);const[k,id]=spec.split(':');
+ if(k==='shelf'||k==='src'||k==='lib'){await libOpen(k,id);return}
+ if(k==='atlas'){const d=DIST.find(x=>x.real&&x.l===decodeURIComponent(id));if(d)await v84Go('district:'+d.id);return}
  if(k==='chat'){openThread(id);return}
  if(k==='trail'){await showTrail();return}
  if(k==='you'){if(LV!=='city')await go('city');selSelf(id||'y_jp');return}
@@ -1025,8 +1050,8 @@ async function goTo(spec){if(spec==='topic:t_test')setTimeout(()=>hint('red','�
  if(LV==='topic'){const g=$('#topicView .grid');g.style.opacity=0;await sleep(220);renderTopic();g.scrollTop=0;g.style.opacity=1;updateUI()}
  else if(LV==='doc')go('topic');else{LV==='city'?await go('district'):(updateUI(),await tween(camDist(D(FD)),600));go('topic')}}
 async function fadeDoc(fn){const g=$('#docView .grid');g.style.opacity=0;await sleep(230);fn();g.scrollTop=0;g.style.opacity=1}
-async function openDoc(kind){if(kind==='review')setTimeout(()=>hint('review','我們一起整理滿一週了，所以現在才有週回顧。平常我不會用數字或紅點催你，要你決定的事都放在這裡。'),700);if(kind===DOC&&LV==='doc')return;DOC=kind;if(LV==='doc'){await fadeDoc(renderDoc);updateUI()}else{renderDoc();await go('doc')}}
-$('#bReview').onclick=()=>openDoc('review');$('#bMap').onclick=()=>go('city');
+async function openDoc(kind){if(kind==='review')setTimeout(()=>hint('review','我們一起整理滿一週了，所以現在才有週回顧。平常我不會用數字或紅點催你，要你決定的事都放在這裡。'),700);if(kind==='lib')setTimeout(()=>hint('lib','圖書館放原件；星圖放你從原件長出來的理解。同一個主題，兩邊都找得到。'),700);if(kind===DOC&&LV==='doc'&&!LIBDOCS.has(kind))return;DOC=kind;if(LV==='doc'){await fadeDoc(renderDoc);updateUI()}else{renderDoc();await go('doc')}}
+$('#bReview').onclick=()=>openDoc('review');$('#bLib').onclick=()=>libOpen('lib');$('#bMap').onclick=()=>go('city');
 const curTheme=()=>ROOT.dataset.theme||'dark';
 function setTheme(t){ROOT.dataset.theme=t;{const tr=$('#terrain');if(tr){tr.dataset.ok='';if(typeof VIEWMODE!=='undefined'&&VIEWMODE==='terrain'&&LV==='city')setTimeout(drawTerrainV8,30)}}try{localStorage.setItem('sai-theme',t)}catch(e){}ADAPT.onTheme&&ADAPT.onTheme(t);$('#bTheme').innerHTML=t==='light'?ICON.moon:ICON.sun}
 function toggleTheme(){setTheme(curTheme()==='light'?'dark':'light')}
@@ -1053,7 +1078,7 @@ function egress(){const c=$('.cbox').getBoundingClientRect(),d=$('#edot'),tag=$(
 
 /* ───────── ⌘K ───────── */
 function palItems(){const ds=Y10?ALL:DIST,out=[];for(const d of ds){out.push({k:'d',id:d.id,l:d.l,m:`區域${d.ex?` · ${d.year} 年成立`:''}${d.fog?' · '+d.fog:''}`});for(const t of d.topics)out.push({k:'t',id:t[0],l:t[1],m:`主題 · ${d.l}`})}
- out.push({k:'g',id:'topic:t_boundary',l:'SPEC.yaml',m:'來源 · 系統邊界'},{k:'g',id:'doc:review',l:'週回顧',m:'文件'},{k:'g',id:'doc:self',l:'Sai 眼中的你',m:'文件'});return out}
+ out.push(...ADAPT.library.palette().map(x=>({k:'g',id:x.go,l:x.label,m:x.meta})),{k:'g',id:'doc:lib',l:'圖書館',m:'所有原件'},{k:'g',id:'doc:review',l:'週回顧',m:'文件'},{k:'g',id:'doc:self',l:'Sai 眼中的你',m:'文件'});return out}
 function renderPal(q){const it=palItems().filter(x=>!q||x.l.includes(q)||x.m.includes(q)).slice(0,9);
  $('#palList').innerHTML=it.length?it.map(x=>`<li data-k="${x.k}" data-id="${x.id}">${esc(x.l)}<span>${esc(x.m)}</span></li>`).join(''):'<li class="empty">找不到。試試別的字。</li>'}
 function openPal(){$('#pal').classList.add('on');const i=$('#palIn');i.value='';renderPal('');setTimeout(()=>i.focus(),20)}
@@ -1188,7 +1213,7 @@ function v84Snapshot(){
  if(LV==='city')return{kind:'city',d:FD,selected:CSEL||null,y10:!!Y10,mode:VIEWMODE};
  if(LV==='district')return{kind:'district',d:FD,y10:!!Y10,mode:VIEWMODE};
  if(LV==='topic')return{kind:'topic',t:FT,y10:!!Y10};
- return{kind:'doc',doc:DOC,tid:DOC==='convo'&&CONVO?.tid||null};
+ return{kind:'doc',doc:DOC,tid:DOC==='convo'&&CONVO?.tid||null,lt:DOC==='shelf'?LIB.T:null,ls:DOC==='src'?LIB.S:null};
 }
 function v84Url(s){
  if(s.kind==='day1')return '#/first-day';
@@ -1199,6 +1224,7 @@ function v84Url(s){
  if(s.doc==='chats')return '#/conversations';
  if(s.doc==='convo')return '#/conversations/'+encodeURIComponent(s.tid||'new');
  if(s.doc==='review')return '#/review';
+ if(s.doc==='lib')return '#/library';if(s.doc==='shelf')return '#/library/shelf/'+encodeURIComponent(s.lt);if(s.doc==='src')return '#/library/source/'+encodeURIComponent(s.ls);if(s.doc==='intake')return '#/library/intake';if(s.doc==='reorg')return '#/library/reorg';
  if(s.doc==='self')return '#/self';
  return '#/today';
 }
@@ -1207,6 +1233,7 @@ function v84FromUrl(){const v=decodeURIComponent(location.hash.slice(1));
  if(v==='/first-day')return{kind:'day1'};
  if(v==='/today')return{kind:'doc',doc:'letter'};
  if(v==='/review')return{kind:'doc',doc:'review'};
+ if(v==='/library')return{kind:'doc',doc:'lib'};if(v==='/library/intake')return{kind:'doc',doc:'intake'};if(v==='/library/reorg')return{kind:'doc',doc:'reorg'};if(v.startsWith('/library/shelf/')&&v.split('/')[3])return{kind:'doc',doc:'shelf',lt:v.split('/')[3]};if(v.startsWith('/library/source/')&&v.split('/')[3])return{kind:'doc',doc:'src',ls:v.split('/')[3]};
  if(v==='/self')return{kind:'doc',doc:'self'};
  if(v==='/conversations')return{kind:'doc',doc:'chats'};
  if(v.startsWith('/conversations/'))return{kind:'doc',doc:'convo',tid:v.split('/')[2]};
@@ -1221,6 +1248,7 @@ function v84Breadcrumb(){const isD1=typeof DAY1!=='undefined'&&DAY1;
  else if(LV==='city'){add('星圖','city',ICON.city,!CSEL);if(CSEL)add(D(CSEL).l+' · 已選取','district:'+CSEL,ICON.district,true)}
  else if(LV==='district'){add('星圖','city',ICON.city,false);add(D(FD).l,'district:'+FD,ICON.district,true)}
  else if(LV==='topic'){add('星圖','city',ICON.city,false);add(D(TOP[FT].d).l,'district:'+TOP[FT].d,ICON.district,false);add(TOP[FT].l,'topic:'+FT,ICON.topic,true)}
+ else if(LIBDOCS.has(DOC)){const c=ADAPT.library.crumbs({view:DOC,shelf:LIB.T,source:LIB.S,domain:LIB.D});add('圖書館','doc:lib',ICON.doc,!c.length);c.forEach((x,i)=>add(x.label,x.route,ICON.doc,i===c.length-1))}
  else if(DOC==='convo'){add('對話','doc:chats',ICON.doc,false);add(CONVO?.q||'新對話','doc:convo',ICON.doc,true)}
  else add(DOCNAME[DOC]||'今天','doc:'+DOC,ICON.doc,true);
  return b.join('')+'<span class="v84label">− / + 縮放層級</span>';
@@ -1236,7 +1264,7 @@ function v84RouteLabel(s){
 function v84RenderNav(){
  $('#ladder').innerHTML=v84Breadcrumb();
  const s=v84Snapshot();
- const target=DAY1?'bToday':LV==='city'||LV==='district'||LV==='topic'?'bMap':DOC==='review'?'bReview':DOC==='self'?'bSelf':DOC==='chats'||DOC==='convo'?'bChats':'bToday';
+ const target=DAY1?'bToday':LV==='city'||LV==='district'||LV==='topic'?'bMap':DOC==='review'?'bReview':DOC==='self'?'bSelf':DOC==='chats'||DOC==='convo'?'bChats':LIBDOCS.has(DOC)?'bLib':'bToday';
  $$('#side .navs .nav').forEach(b=>{b.classList.toggle('on',b.id===target);if(b.id===target)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current')});
  $('#v84back').disabled=V84.index<=0;
  $('#v84forward').disabled=V84.index<0||V84.index>=V84.items.length-1;
@@ -1258,7 +1286,7 @@ async function v84Restore(s){if(!s)return;V84.restoring=true;clearTimeout(V84.qu
   if(s.kind==='day1'){if(!DAY1)setDay(true);return}
   if(DAY1)setDay(false);
   await v84WaitIdle();
-  if(s.kind==='doc'){
+  if(s.kind==='doc'){if(s.lt)LIB.T=s.lt;if(s.ls)LIB.S=s.ls;LIB.D=null;
    if(s.doc==='convo'&&s.tid&&s.tid!=='new'){openThread(s.tid);await v84WaitIdle()}
    else {await openDoc(s.doc||'letter');await v84WaitIdle()}
   } else {
@@ -1287,19 +1315,21 @@ async function v84Go(route){v84CloseIndex();if(!route)return;
  if(kind==='district'&&D(id)){setFD(id);if(LV==='district'){updateUI();await tween(camDist(D(FD)),600)}else await go('district');return}
  if(kind==='topic'&&TOP[id]){await goTo('topic:'+id);return}
  if(kind==='doc'){if(id==='convo'&&CONVO){await openDoc('convo')}else await openDoc(id||'letter');return}
+ if(kind==='shelf'||kind==='src'||kind==='lib'){await libOpen(kind,id);return}
  if(kind==='chat'){openThread(id);return}
  if(kind==='panel'){ADAPT.openPanel(id);return}
  if(kind==='tour'){v84StartTour(id);return}
 }
 const V84PAGES=[
- {title:'接上真資料',rows:[['panel:library','圖書館','你的來源、精華與領域報告','8.4','real'],['panel:knowledge','知識地圖','概念、主張、重點與歸檔','8.4','real'],['panel:settings','設定','模型供應商、金鑰與外送開關','8.4','real']]},
+ {title:'圖書館（8.5 新增）',rows:[['doc:lib','圖書館','原件、書架編號、搜尋與需要你的事','8.5','real'],['doc:intake','新進來源','尚未啟用的來源與啟用同意；架位建議與分流是 MOCK','8.5','part'],['doc:reorg','整理提議','移架、開新主題、改名稱，接受了才會動','8.5','real']]},
+ {title:'接上真資料',rows:[['panel:knowledge','知識地圖','概念、主張、重點與歸檔','8.4','real'],['panel:settings','設定','模型供應商、金鑰與外送開關','8.4','real']]},
  {title:'日常與對話',rows:[['doc:letter','今天的信','日期、問候、本週動態、計畫與待確認是真資料；信的內容是示範','8.1','part'],['doc:chats','對話列表','你的對話是真資料；有來源的示範對話是 MOCK','8.3','part'],['chat:c1','有來源的對話','來源比例條、回答小圖、接著問','8.3','mock'],['doc:review','週回顧','集中整理未決問題與規則','8.1','mock'],['doc:self','Sai 眼中的你','可確認、劃掉的個人理解','8.1','mock']]},
  {title:'知識與星圖',rows:[['city','完整星圖','區域與概念是真資料；軌道、連結、邊界、你這一側是 MOCK','8.1','part'],['district:d_arch',D('d_arch').l+' 區域','概念是真資料；成長、連結、自動化是 MOCK','8.1','part'],['topic:t_boundary','系統邊界主題','摘要版本、主張、原始來源','8.1','mock'],['topic:t_test','測試隔離','保留相反證據的例子','8.1','mock'],['district:d_design',D('d_design').l+' 區域','從地圖深入一個區域','8.3','part']]},
  {title:'首次使用與導覽',rows:[['day1','第一天','從空白畫面開始累積第一份資料','8.2','mock'],['tour:all','v8.4 完整旅程','三代導覽合一：第一天 → 成長八個月 → 智慧導航','8.4','mock'],['tour:short','v8.4 精華導覽','對話、選取／走進、顏色與可及性','8.4','mock'],['tour:full','v8.1 深度功能導覽','主題、星圖、來源與個人理解','8.1','mock'],['tour:first','v8.2 第一天導覽','體驗第一次認識 Sai','8.2','mock']]}
 ];
 function v84OpenIndex(group){V84.indexGroup=group||null;$('#v84index').classList.add('on');$('#v84index').setAttribute('aria-hidden','false');v84DrawIndex();$('#v84close').focus()}
 function v84CloseIndex(){$('#v84index').classList.remove('on');$('#v84index').setAttribute('aria-hidden','true');V84.indexGroup=null}
-function v84DrawIndex(){const s=v84Snapshot();const active=s.kind==='doc'?'doc:'+s.doc:s.kind==='topic'?'topic:'+s.t:s.kind==='district'?'district:'+s.d:s.kind==='day1'?'day1':'city';const sections=V84.indexGroup==='導覽'?V84PAGES.slice(3):V84PAGES;
+function v84DrawIndex(){const s=v84Snapshot();const active=s.kind==='doc'?'doc:'+s.doc:s.kind==='topic'?'topic:'+s.t:s.kind==='district'?'district:'+s.d:s.kind==='day1'?'day1':'city';const sections=V84.indexGroup==='導覽'?V84PAGES.slice(4):V84PAGES;
  $('#v84indexList').innerHTML=__statusSummary()+sections.map(s=>`<section class="v84section"><div class="v84sectiontitle">${s.title}<em>${s.rows.length} 個入口</em></div>${s.rows.map(([route,title,desc,ver,st],i)=>`<button class="v84entry${active===route?' current':''}" data-v84nav="${route}"><span class="num">${String(i+1).padStart(2,'0')}</span><span class="entryBody"><strong>${title}</strong><small>${desc} · v${ver}</small>${__st(st)}</span><span class="arrow">›</span></button>`).join('')}</section>`).join('')}
 /* The canonical 8.4 journey is a coherent concatenation of the historical
    scripts, plus new navigation-specific chapters. The 3 originals remain
@@ -1349,5 +1379,5 @@ updateUI();Object.assign(cam,camCity());applyCam();
 document.fonts&&document.fonts.ready.then(()=>renderNotes('doc'));
 v84Init(); // 8.4: the tour is opt-in so navigation is immediately usable.
 
-return { go: v84Go, destroy() { __dead = true; __ac.abort(); if (TR.on) stopTour() } }
+return { go: v84Go, libraryDrawn() { if (__dead || !LIBDOCS.has(DOC) || LV !== 'doc') return; v84RenderNav(); renderNotes('doc') }, destroy() { __dead = true; __ac.abort(); if (TR.on) stopTour() } }
 }

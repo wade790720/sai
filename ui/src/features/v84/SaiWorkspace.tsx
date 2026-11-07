@@ -9,7 +9,6 @@ import { ChatView } from '../sai-home/chat/ChatView'
 import { HighlightProvider } from '../sai-home/highlight/HighlightStore'
 import { HighlightInspector } from '../sai-home/highlight/Inspector'
 import { KnowledgeView } from '../sai-home/knowledge/KnowledgeView'
-import { LibraryView } from '../sai-home/knowledge/library/LibraryView'
 import { buildKnowledgeIndex, sourceNames, type KnowledgeIndex } from '../sai-home/knowledge/model'
 import { SettingsView } from '../sai-home/settings/SettingsView'
 import { FirstRun, markFirstRunDone, needsFirstRun } from '../sai-home/onboarding/FirstRun'
@@ -17,13 +16,16 @@ import { ToastProvider } from '../sai-home/shell/Toast'
 import { localDate } from '../sai-home/daily/model'
 import { isKnowledge } from '../sai-home/shell/useHomeLive'
 import { openGlobalSearch } from '../search/openGlobalSearch'
-import { startReplica, type ReplicaAdapter, type ReplicaHandle, type ReplicaPanel } from './replica/engine'
+import { startReplica, type LibraryRoute, type ReplicaAdapter, type ReplicaHandle, type ReplicaPanel } from './replica/engine'
+import { LibraryHost } from './library/LibraryScreens'
+import { crumbs, domainKey, refIndex, sourceKey } from './library/model'
+import { useLibraryData, type LibraryStore } from './library/useLibraryData'
 import { MARKUP } from './replica/markup'
 import '../sai-home/shell/sai-home-next.css'
 import './replica/replica.css'
 import './workspace.css'
 
-const PANEL_TITLE: Record<ReplicaPanel, string> = { chat: '對話', settings: '設定', library: '圖書館', knowledge: '知識地圖' }
+const PANEL_TITLE: Record<ReplicaPanel, string> = { chat: '對話', settings: '設定', knowledge: '知識地圖' }
 const MOCK_KEY = 'sai.v84.mock'
 const TOPICS_PER_DOMAIN = 5
 
@@ -35,6 +37,8 @@ type Loaded = {
   week: Awaited<ReturnType<typeof runtimeActivityYear>> | null
   daily: Awaited<ReturnType<typeof runtimeDaily>> | null
   pending: { id: string; title: string }[] | null
+  /** A source key a concept cites → its library source id. */
+  refs: Map<string, string>
 }
 
 function greetingFor(hour: number) {
@@ -68,7 +72,7 @@ function todayHTML(data: Loaded, topics: Set<string>) {
 }
 
 function Frame() {
-  const { t } = useTranslation('saiKnowledge')
+  const { t, i18n } = useTranslation('saiKnowledge')
   const conv = useConversation()
   const { openThread, startNewThread, submit, threadId } = conv
   const rootRef = useRef<HTMLDivElement>(null)
@@ -79,6 +83,12 @@ function Frame() {
   const [firstRun, setFirstRun] = useState(false)
   const threads = useRef<ConversationThread[]>([])
   threads.current = conv.threads
+  const lib = useLibraryData(i18n.language)
+  // The engine reads the library synchronously (breadcrumb, ⌘K, star map), so it reads the latest copy.
+  const libRef = useRef<LibraryStore>(lib)
+  libRef.current = lib
+  const [libHost, setLibHost] = useState<HTMLElement | null>(null)
+  const [libRoute, setLibRoute] = useState<LibraryRoute | null>(null)
 
   useEffect(() => { void runtimeProviderCheckAll().catch(() => undefined) }, [])
   useEffect(() => {
@@ -98,14 +108,16 @@ function Frame() {
     void Promise.allSettled([runtimeUniverse(), runtimeWorldGraph(), runtimeLibrarySources(), runtimeActivityYear(7), runtimeDaily(today)]).then(([u, g, s, w, d]) => {
       if (!alive) return
       const universe = u.status === 'fulfilled' ? u.value : null
+      const libSources = s.status === 'fulfilled' ? s.value.sources : []
       const ix = universe ? buildKnowledgeIndex({
         universe, graph: g.status === 'fulfilled' ? g.value : null, highlights: [], unplacedLabel: t('unplaced'),
-        sourceNames: sourceNames(s.status === 'fulfilled' ? s.value.sources : []),
+        sourceNames: sourceNames(libSources),
       }) : null
       setData({
         ix,
         week: w.status === 'fulfilled' ? w.value : null,
         daily: d.status === 'fulfilled' ? d.value : null,
+        refs: refIndex(libSources),
         pending: universe ? universe.candidates.filter((c) => isKnowledge(c) && c.status === 'PROPOSED').map((c) => ({ id: c.id, title: c.display_title || c.title })) : null,
       })
     })
@@ -146,7 +158,13 @@ function Frame() {
       domains,
       concept: (id) => {
         const c = ix?.concept.get(id)
-        return c && { label: c.label, description: c.description, confirmed: c.lifecycle === 'CONFIRMED', sources: c.sources.map((s) => s.label) }
+        return c && {
+          label: c.label, description: c.description, confirmed: c.lifecycle === 'CONFIRMED',
+          sources: c.sources.map((s) => {
+            const id = data.refs.get(s.id)
+            return id ? { label: s.label, go: `src:${sourceKey(id)}` } : { label: s.label }
+          }),
+        }
       },
       threads: () => threads.current.map((th) => ({ id: th.id, title: th.title || '未命名的對話', when: when(th.updated_at) })),
       openChat: (id) => { void actions.current.openThread(id); setPanel('chat') },
@@ -161,6 +179,18 @@ function Frame() {
       openPanel: (kind) => setPanel(kind),
       onView: () => setPanel(null),
       onTheme: () => undefined,
+      library: {
+        mount: (el, route) => { setLibHost(el); setLibRoute(route) },
+        crumbs: (route) => crumbs(route, { tree: libRef.current.tree, source: libRef.current.source }),
+        domainShelf: (label) => {
+          const d = libRef.current.tree?.domains.find((x) => x.domain === label)
+          return d ? { key: domainKey(d.domain, d.code), count: d.count } : null
+        },
+        palette: () => (libRef.current.sources ?? []).map((x) => ({
+          go: `src:${sourceKey(x.id)}`, label: x.title, meta: `來源 · ${[x.code, x.topic || x.domain].filter(Boolean).join(' ')}`,
+        })),
+        staged: () => (libRef.current.sources ?? []).filter((x) => !x.active).length,
+      },
     }
     const handle = startReplica(root, adapter)
     engine.current = handle
@@ -193,6 +223,7 @@ function Frame() {
       handle.destroy()
       engine.current = null
       setHost(null)
+      setLibHost(null)
     }
   }, [data])
 
@@ -208,10 +239,11 @@ function Frame() {
     conv.askAbout({ type: 'source', id: source.id, label: source.title, summary: source.summary }, source.title)
     setPanel('chat')
   }
+  const atlas = new Set((data?.ix?.domains ?? []).map((d) => d.label))
+  const libraryDrawn = useCallback(() => engine.current?.libraryDrawn(), [])
 
   const panelBody = panel === 'chat' ? <ChatView conv={conv} onComposerFocusChange={() => undefined} />
     : panel === 'settings' ? <SettingsView onReplayFirstRun={() => setFirstRun(true)} />
-    : panel === 'library' ? <LibraryView closeToken={0} onDrawer={() => undefined} onAsk={askSource} />
     : panel === 'knowledge' ? <KnowledgeView coreState="idle" morphFrom={null} onHome={() => setPanel(null)} onCrumbs={() => undefined} onAskSource={askSource} />
     : null
 
@@ -224,6 +256,7 @@ function Frame() {
         <div className="v84r-panelbar"><b>{PANEL_TITLE[panel]}</b><em className="v84r-realchip">真資料</em><button type="button" className="tb" onClick={() => setPanel(null)}>關閉</button></div>
         <div className="v84r-panelbody">{panelBody}</div>
       </div>, host)}
+    {libHost && libRoute && <LibraryHost host={libHost} route={libRoute} ctx={{ lib, atlas, onAsk: askSource }} onDrawn={libraryDrawn} />}
     {firstRun && <FirstRun onDone={() => setFirstRun(false)} />}
     <HighlightInspector />
   </ResearchProvider></AttachmentsProvider></HighlightProvider>
