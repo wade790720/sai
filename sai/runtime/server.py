@@ -169,6 +169,15 @@ def _runtime_ui_origins(port: int) -> frozenset[str]:
     return frozenset(f"http://{host}{suffix}" for host in _LOOPBACK_HOSTS)
 
 
+def _first_run_view(core: Any) -> dict[str, Any]:
+    """The first-run flow is needed only for a Workspace that never finished it and holds nothing yet."""
+    tenant = core.workspace_id
+    done = core.router.settings.first_run_done(tenant)
+    empty = (not core.library.list_sources() and not core.personal_context.has_any(tenant)
+             and not core.list_threads(limit=1))
+    return {"ok": True, "tenant_id": tenant, "done": done, "empty": empty, "needed": empty and not done}
+
+
 def _read_now_view(core: SaiCore) -> dict[str, Any]:
     on, source = youtube_transcript_setting(core.router.settings)
     return {"ok": True, "youtube_model_transcript": on, "source": source,
@@ -1782,6 +1791,9 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
         if path == "/v1/settings/read-now":
             self._json(200, _read_now_view(core))
             return
+        if path == "/v1/first-run":
+            self._json(200, _first_run_view(core))
+            return
         if path == "/v1/settings/research-search":
             self._json(200, {"ok": True, **core.search_status()})
             return
@@ -2527,6 +2539,11 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
                 self._json(400, {"ok": False, "error": str(exc)})
                 return
             self._json(200, {"ok": True, **core.reflex.status()})
+            return
+
+        if path == "/v1/first-run":
+            core.router.settings.mark_first_run_done(core.workspace_id)
+            self._json(200, _first_run_view(core))
             return
 
         if path == "/v1/settings/read-now":

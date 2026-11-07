@@ -4,7 +4,7 @@
  * With 「顯示 MOCK」 off the v8.4 screens draw real data only. A block with no backend is one line,
  * 「這一塊還沒做」, and carries data-mock so the switch and these tests can find it.
  */
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { ReplicaAdapter, ReplicaHandle } from './engine'
 import { startReplica } from './engine'
 import type { WeeklyReview } from '../../../lib/runtimeApi'
@@ -40,6 +40,7 @@ const adapter = (over: Partial<ReplicaAdapter> = {}): ReplicaAdapter => ({
   openChat: () => undefined,
   send: () => undefined,
   search: () => undefined,
+  startTour: () => undefined,
   openPanel: () => undefined,
   onView: () => undefined,
   onTheme: () => undefined,
@@ -115,6 +116,32 @@ describe('「顯示 MOCK」 off, empty SAI_ROOT', () => {
     const text = visibleText(root).join('\n')
     for (const word of DEMO) expect(text, word).not.toContain(word)
     for (const block of visibleMockBlocks(root)) expect(block.textContent?.trim()).toBe(TODO)
+  })
+
+  it('導覽 button opens the real first-run flow, and the demo tour and 第一天 never start', async () => {
+    const startTour = vi.fn()
+    history.replaceState(null, '', '/?day1')
+    const h = start({ startTour })
+    await settle()
+    expect(root.classList.contains('day1')).toBe(false)
+    root.querySelector<HTMLElement>('#bTour')!.click()
+    expect(startTour).toHaveBeenCalledTimes(1)
+    expect(root.querySelector('#tour')?.classList.contains('on')).toBe(false)
+    await h.go('tour:all')
+    await h.go('day1')
+    expect(startTour).toHaveBeenCalledTimes(2)
+    expect(root.classList.contains('day1')).toBe(false)
+    history.replaceState(null, '', '/')
+  })
+
+  it('所有畫面 lists one real 導覽 entry and no demo journey', async () => {
+    start()
+    await settle()
+    ;(root.querySelector('#v84indexOpen') as HTMLElement).click()
+    await settle()
+    const entries = Array.from(root.querySelectorAll('#v84indexList [data-v84nav^="tour:"], #v84indexList [data-v84nav="day1"]')).map((e) => e.getAttribute('data-v84nav'))
+    expect(entries).toEqual(['tour:first'])
+    expect(root.querySelector('#v84indexList')?.textContent).toContain('第一次導覽')
   })
 
   it('星圖 has no districts, only 「你」 and the empty-state step', async () => {
@@ -217,6 +244,7 @@ describe('「顯示 MOCK」 on', () => {
     expect(text).toContain('今天的信') // sidebar entry and demo letter
     expect(root.querySelector('#doc')?.textContent).toContain('SPEC.yaml')
     expect(root.querySelectorAll('[data-mock]').length).toBeGreaterThan(3)
+    expect(root.querySelector('#dayseg')?.hasAttribute('hidden')).toBe(false)
     await h.go('city')
     await settle()
     expect(root.querySelectorAll('#map .dist').length).toBeGreaterThan(5)

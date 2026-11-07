@@ -64,6 +64,8 @@ class ProviderSettingsStore:
         self._reflex: dict[str, Any] = {}
         # {version, order, fallback}; empty = no Owner order, the built-in one applies.
         self._chain: dict[str, Any] = {}
+        # {tenant_id: {version, tenant_id, done_at}}: which Workspaces finished the first-run flow.
+        self._first_run: dict[str, Any] = {}
         if path is not None and path.is_file():
             try:
                 raw = json.loads(path.read_text(encoding="utf-8"))
@@ -72,6 +74,7 @@ class ProviderSettingsStore:
                 self._research_search = dict(raw.get("research_search") or {})
                 self._reflex = dict(raw.get("reflex") or {})
                 self._chain = dict(raw.get("chain") or {})
+                self._first_run = dict(raw.get("first_run") or {})
                 self.file_workspace_id = str(raw.get("workspace_id") or DEFAULT_WORKSPACE_ID)
                 # RUNTIME-SETTINGS-GROQ-001: "llama4" became "groq". Only the
                 # on/off choice carries over — its model was the retired one.
@@ -98,6 +101,8 @@ class ProviderSettingsStore:
                 body["reflex"] = self._reflex
             if self._chain:
                 body["chain"] = self._chain
+            if self._first_run:
+                body["first_run"] = self._first_run
             text = json.dumps(body, indent=2)
             fd, tmp = tempfile.mkstemp(dir=self.path.parent, prefix=self.path.name + ".", suffix=".tmp")
             try:
@@ -148,6 +153,16 @@ class ProviderSettingsStore:
         self._chain = {"version": CHAIN_VERSION, "order": list(order), "fallback": dict(fallback)}
         self._persist()
         return self.get_chain()
+
+    def first_run_done(self, tenant_id: str) -> bool:
+        return isinstance(self._first_run.get(tenant_id), dict)
+
+    def mark_first_run_done(self, tenant_id: str) -> None:
+        if self.first_run_done(tenant_id):
+            return  # idempotent: the first completion time stays
+        self._first_run[tenant_id] = {"version": 1, "tenant_id": tenant_id,
+                                      "done_at": datetime.now(timezone.utc).isoformat(timespec="seconds")}
+        self._persist()
 
     def get_read_now(self) -> dict[str, Any]:
         return dict(self._read_now)

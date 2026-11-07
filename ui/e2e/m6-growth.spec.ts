@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test'
+import { skipFirstRun } from './firstRun'
 
 // M6a (production plan §5 M6): Growth opens from the orbit's Experience part and from Profile,
 // shows only real data, and says plainly that nothing changes Sai.
@@ -6,8 +7,8 @@ import { expect, test } from '@playwright/test'
 const API = process.env.E2E_API ?? 'http://127.0.0.1:8795'
 
 test.beforeEach(async ({ page }) => {
+  await skipFirstRun(page)
   await page.addInitScript(() => {
-    localStorage.setItem('sai.firstRun.done', '1')
     localStorage.setItem('sai.ui.locale', 'en')
     localStorage.setItem('sai.daily.eveningOffered', new Date().toLocaleDateString('sv')) // keep the 22:30 offer away
   })

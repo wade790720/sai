@@ -2,6 +2,7 @@ import { expect, test } from '@playwright/test'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
+import { skipFirstRun } from './firstRun'
 
 // KNOWLEDGE-LIBRARY-002: drop a synthetic folder, open the library tab, see domain → topic,
 // move one source onto the other topic, reload, and find it still there.
@@ -29,8 +30,8 @@ test('a dropped folder shows two catalog levels, and a move survives reload', as
   page.on('request', (req) => {
     if (/:8787\//.test(req.url())) throw new Error(`isolated runtime only, refused ${req.url()}`)
   })
+  await skipFirstRun(page)
   await page.addInitScript(() => {
-    localStorage.setItem('sai.firstRun.done', '1')
     localStorage.setItem('sai.ui.locale', 'en')
     localStorage.setItem('sai.daily.eveningOffered', new Date().toLocaleDateString('sv'))
   })
@@ -86,8 +87,8 @@ test('organize the library: accept all, reload, find by code', async ({ page }) 
   page.on('request', (req) => {
     if (/:8787\//.test(req.url())) throw new Error(`isolated runtime only, refused ${req.url()}`)
   })
+  await skipFirstRun(page)
   await page.addInitScript(() => {
-    localStorage.setItem('sai.firstRun.done', '1')
     localStorage.setItem('sai.ui.locale', 'en')
     localStorage.setItem('sai.daily.eveningOffered', new Date().toLocaleDateString('sv'))
   })
@@ -134,8 +135,8 @@ test('essence sentences carry evidence labels', async ({ page }) => {
   page.on('request', (req) => {
     if (/:8787\//.test(req.url())) throw new Error(`isolated runtime only, refused ${req.url()}`)
   })
+  await skipFirstRun(page)
   await page.addInitScript(() => {
-    localStorage.setItem('sai.firstRun.done', '1')
     localStorage.setItem('sai.ui.locale', 'en')
     localStorage.setItem('sai.daily.eveningOffered', new Date().toLocaleDateString('sv'))
   })
@@ -163,8 +164,8 @@ test('essence sentences carry evidence labels', async ({ page }) => {
 
 // Owner 2026-10-28: switching shelves leaves nothing from the previous view on screen.
 test('switching shelves clears the previous view', async ({ page }) => {
+  await skipFirstRun(page)
   await page.addInitScript(() => {
-    localStorage.setItem('sai.firstRun.done', '1')
     localStorage.setItem('sai.ui.locale', 'en')
     localStorage.setItem('sai.daily.eveningOffered', new Date().toLocaleDateString('sv'))
   })
@@ -194,8 +195,8 @@ test('switching shelves clears the previous view', async ({ page }) => {
 
 // Owner 2026-10-28: the Owner changes a source's display name; the original title stays.
 test('rename a source by hand', async ({ page }) => {
+  await skipFirstRun(page)
   await page.addInitScript(() => {
-    localStorage.setItem('sai.firstRun.done', '1')
     localStorage.setItem('sai.ui.locale', 'en')
     localStorage.setItem('sai.daily.eveningOffered', new Date().toLocaleDateString('sv'))
   })

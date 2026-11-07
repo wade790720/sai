@@ -24,7 +24,8 @@ export type CollectionImport = {
   /** True after a release/activate that ran without a grant: growth was skipped, and the screen says so. */
   growthSkipped: boolean
   error: string | null
-  start: (files: Picked[]) => void
+  /** `source: 'instagram'` marks one zip as an Instagram export; the runtime then reads its posts. */
+  start: (files: Picked[], source?: 'instagram') => void
   /**
    * INTAKE-GROWTH-CONSENT-001: release Knowledge (optional grant), then confirm Personal routes.
    * `grantId` set → grow under that grant; omit → shelf with grant_missing / no model call.
@@ -47,7 +48,7 @@ export function useCollectionImport(): CollectionImport {
   const [error, setError] = useState<string | null>(null)
   const abort = useRef<AbortController | null>(null)
 
-  const start = useCallback((files: Picked[]) => {
+  const start = useCallback((files: Picked[], source?: 'instagram') => {
     if (!files.length) return
     abort.current?.abort()
     const ctl = new AbortController()
@@ -62,7 +63,7 @@ export function useCollectionImport(): CollectionImport {
           while (next < files.length && !ctl.signal.aborted) {
             const f = files[next++]
             try {
-              await runtimeUploadCollectionFile(created.id, f.path, f.file, ctl.signal)
+              await runtimeUploadCollectionFile(created.id, f.path, f.file, ctl.signal, source)
             } catch (err) {
               if ((err as Error)?.name === 'AbortError') return
               setFailed((p) => [...p, { path: f.path, code: codeOf(err) }])

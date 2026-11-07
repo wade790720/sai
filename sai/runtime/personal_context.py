@@ -356,6 +356,11 @@ class PersonalContextStore:
         items.sort(key=lambda i: i.updated_at, reverse=True)
         return items[:limit]
 
+    def has_any(self, workspace_id: str) -> bool:
+        """True when this Workspace holds an item in any state (candidate, active or removed)."""
+        with self._lock:
+            return any(i.workspace_id == workspace_id for i in self._current.values())
+
     def list_by_category(
         self,
         category: str,

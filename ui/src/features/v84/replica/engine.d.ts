@@ -55,6 +55,8 @@ export interface ReplicaAdapter {
   openChat(id: string): void
   send(text: string): void
   search(): void
+  /** Opens the first-run flow again (the real tour). */
+  startTour(): void
   openPanel(kind: Exclude<ReplicaPanel, 'chat'>): void
   onView(): void
   onTheme(theme: 'light' | 'dark'): void

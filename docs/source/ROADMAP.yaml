@@ -848,7 +848,7 @@ nodes:
     state_key: sandbox
     serves:
       - see
-    why: 示範資料與腳本回覆，讓任何人不用金鑰就能走完每個流程。
+    why: 示範資料與腳本回覆，讓任何人不用金鑰就能走完每個流程。示範導覽與「第一天」只在「顯示 MOCK」時出現；新使用者第一次打開走真的流程：導覽、連結社群、個人脈絡（SAI-312）。
     accepted_on: '2026-10-25'
     acceptance_note: test_sandbox_m7；Fable 的隔離 E2E 多次以 --sandbox 啟動並走完首次設定、首頁、知識、成長、技能、設定。
     horizon: v1

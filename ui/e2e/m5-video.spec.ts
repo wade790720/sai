@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
+import { skipFirstRun } from './firstRun'
 
 // M5 video page (decision G2). No real network to YouTube: the IFrame API script and the
 // nocookie player are stubbed, and so is the transcript. Highlight writes are stubbed too,
@@ -35,8 +36,8 @@ const YT_STUB = `(() => {
 })()`
 
 async function openVideo(page: Page, transcript: 'stub' | 'none' = 'stub') {
+  await skipFirstRun(page)
   await page.addInitScript(() => {
-    localStorage.setItem('sai.firstRun.done', '1')
     localStorage.setItem('sai.ui.locale', 'en')
     localStorage.setItem('sai.daily.eveningOffered', new Date().toLocaleDateString('sv'))
   })

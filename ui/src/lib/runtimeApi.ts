@@ -292,12 +292,15 @@ export async function runtimeCreateCollection(name: string): Promise<Collection>
 }
 
 /** One file of a collection, through the attachment upload path. `path` is its place inside the collection, never a disk path. */
-export async function runtimeUploadCollectionFile(collectionId: string, path: string, file: Blob, signal?: AbortSignal): Promise<void> {
+export async function runtimeUploadCollectionFile(collectionId: string, path: string, file: Blob, signal?: AbortSignal, source?: 'instagram'): Promise<void> {
   let res: Response
   try {
     res = await fetch(`${getRuntimeApiBase()}/v1/attachments`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/octet-stream', 'X-Sai-Collection': collectionId, 'X-Sai-Path': encodeURIComponent(path) },
+      headers: {
+        'Content-Type': 'application/octet-stream', 'X-Sai-Collection': collectionId, 'X-Sai-Path': encodeURIComponent(path),
+        ...(source ? { 'X-Sai-Source': source } : {}),
+      },
       body: file,
       signal,
     })
@@ -2123,6 +2126,19 @@ export async function runtimeWriteWeeklySummary(week: string): Promise<WeeklyRev
     method: 'POST',
     body: JSON.stringify({ week, tz_offset_minutes: -new Date().getTimezoneOffset() }),
   })
+}
+
+/** Whether this Workspace still owes the first-run flow: never finished, and holds nothing yet. */
+export const runtimeFirstRun = () => fetchJson<{ tenant_id: string; done: boolean; empty: boolean; needed: boolean }>('/v1/first-run')
+
+export const runtimeFirstRunDone = () => fetchJson<{ done: boolean }>('/v1/first-run', { method: 'POST', body: '{}' })
+
+/** One declared Personal Context item the person typed. */
+export async function runtimeAddContext(category: 'PROFILE' | 'PROJECT' | 'GOAL' | 'PREFERENCE', title: string, content: string): Promise<ContextItem> {
+  const data = await fetchJson<{ ok: boolean; item: ContextItem }>('/v1/context', {
+    method: 'POST', body: JSON.stringify({ category, title, content }),
+  })
+  return data.item
 }
 
 export async function runtimeContext(category: string): Promise<ContextItem[]> {

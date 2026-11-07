@@ -1,10 +1,11 @@
 import { expect, test } from '@playwright/test'
+import { skipFirstRun } from './firstRun'
 
 // M3 main flow (production plan §5 M3): Home → Knowledge zoom → honest empty state or domain view →
 // the highlight count equals the runtime's → Esc returns Home.
 test('Knowledge opens as a zoom level of the home, on real data', async ({ page, request }) => {
+  await skipFirstRun(page)
   await page.addInitScript(() => {
-    localStorage.setItem('sai.firstRun.done', '1')
     localStorage.setItem('sai.ui.locale', 'en')
     localStorage.setItem('sai.daily.eveningOffered', new Date().toLocaleDateString('sv')) // no 22:30 review offer mid-test
   })
@@ -33,8 +34,8 @@ test('Knowledge opens as a zoom level of the home, on real data', async ({ page,
 })
 
 test('/?view=knowledge opens Knowledge directly', async ({ page }) => {
+  await skipFirstRun(page)
   await page.addInitScript(() => {
-    localStorage.setItem('sai.firstRun.done', '1')
     localStorage.setItem('sai.ui.locale', 'en')
     localStorage.setItem('sai.daily.eveningOffered', new Date().toLocaleDateString('sv')) // no 22:30 review offer mid-test
   })

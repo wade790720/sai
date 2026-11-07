@@ -2,6 +2,7 @@ import { expect, test } from '@playwright/test'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
+import { skipFirstRun } from './firstRun'
 
 // LIB-IDEAL-002 (written by the independent tester, made self-contained by the executor):
 // a PDF re-imported at the same path with new bytes is one catalog entry, its source page
@@ -47,8 +48,8 @@ test('one entry per document, a version list, and a page and paragraph locator',
   page.on('request', (req) => {
     if (/:8787\/|\[::1\]:5173/.test(req.url())) throw new Error(`isolated runtime only, refused ${req.url()}`)
   })
+  await skipFirstRun(page)
   await page.addInitScript(() => {
-    localStorage.setItem('sai.firstRun.done', '1')
     if (!localStorage.getItem('sai.ui.locale')) localStorage.setItem('sai.ui.locale', 'en')
     localStorage.setItem('sai.daily.eveningOffered', new Date().toLocaleDateString('sv'))
   })

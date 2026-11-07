@@ -1,29 +1,33 @@
 import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { LanguageSwitcher } from '../../../i18n/LanguageSwitcher'
-import { modeKey, runtimeProviders, type ProviderCard } from '../../../lib/runtimeApi'
+import { runtimeFirstRunDone, runtimeProviders, type ProviderCard } from '../../../lib/runtimeApi'
 import { KEY_IDS, saveModelKey, type KeyId } from '../settings/modelKeys'
 import { SandboxStart } from '../sandbox/Sandbox'
 import { inSandbox } from '../sandbox/mode'
-import { OutboundSwitches } from '../settings/OutboundSwitches'
 import { useToast } from '../shell/Toast'
 import { Select } from '../../../components/Listbox'
+import { FirstRunContext } from './FirstRunContext'
+import { FirstRunSocial } from './FirstRunSocial'
 import '../settings/sai-setup.css'
 
-const doneKey = () => modeKey('sai.firstRun.done')
+const STEPS = ['tour', 'social', 'context', 'key'] as const
+const TOUR_POINTS = ['library', 'chat', 'map', 'today', 'privacy'] as const
 
-/** First run: one model key (optional), then the outbound switches. Shown once. */
+/** First run, once per Workspace: tour, 連結社群, 個人脈絡, then a model key. Every step can be skipped. */
 export function FirstRun({ onDone }: { onDone: () => void }) {
   const { t } = useTranslation('saiSetup')
   const { t: ts } = useTranslation('saiSandbox')
   const sandbox = inSandbox()
   const toast = useToast()
-  const [step, setStep] = useState<1 | 2>(1)
+  const [step, setStep] = useState(0)
   const [cards, setCards] = useState<ProviderCard[]>([])
   const [provider, setProvider] = useState<KeyId>('anthropic')
   const [value, setValue] = useState('')
   const [busy, setBusy] = useState(false)
   const modalRef = useRef<HTMLDivElement>(null)
+  const name = STEPS[step]
+  const next = () => setStep((n) => Math.min(n + 1, STEPS.length - 1))
 
   useEffect(() => {
     let alive = true
@@ -40,7 +44,7 @@ export function FirstRun({ onDone }: { onDone: () => void }) {
       const ok = await saveModelKey(provider, value)
       setValue('')
       toast(t(ok ? 'keys.saved' : 'keys.saveFailed'))
-      if (ok) setStep(2)
+      if (ok) finish()
     } catch {
       toast(t('keys.saveFailed'))
     } finally {
@@ -49,7 +53,7 @@ export function FirstRun({ onDone }: { onDone: () => void }) {
   }
 
   const finish = () => {
-    markFirstRunDone()
+    void runtimeFirstRunDone().catch(() => { /* unreachable runtime: the flow asks again next visit */ })
     onDone()
   }
 
@@ -63,7 +67,7 @@ export function FirstRun({ onDone }: { onDone: () => void }) {
     return () => behind.forEach((el) => { el.inert = false })
   }, [])
   useEffect(() => {
-    modalRef.current?.querySelector<HTMLElement>('input, select, button')?.focus()
+    modalRef.current?.querySelector<HTMLElement>('input:not([hidden]), select, button')?.focus()
   }, [step])
 
   return (
@@ -74,11 +78,25 @@ export function FirstRun({ onDone }: { onDone: () => void }) {
           <b>{t('first.title')}</b>
           <LanguageSwitcher className="sn-set-lang" />
         </div>
-        <div className="sn-set-steps" role="img" aria-label={t('first.steps', { n: step })}>
-          <i className="is-on" />
-          <i className={step === 2 ? 'is-on' : ''} />
+        <div className="sn-set-steps" role="img" aria-label={t('first.steps', { n: step + 1, total: STEPS.length })}>
+          {STEPS.map((id, i) => <i key={id} className={i <= step ? 'is-on' : ''} />)}
         </div>
-        {step === 1 ? (
+        {name === 'tour' && (
+          <form onSubmit={(e) => e.preventDefault()}>
+            <h2 id="sn-set-first-title">{t('first.tour.title')}</h2>
+            <p>{t('first.tour.lead')}</p>
+            <ul className="sn-set-first__points">
+              {TOUR_POINTS.map((id) => <li key={id}><b>{t(`first.tour.${id}`)}</b> {t(`first.tour.${id}Body`)}</li>)}
+            </ul>
+            <div className="sn-set-actions">
+              <button type="button" onClick={finish}>{t('first.skipAll')}</button>
+              <button type="button" className="is-primary" onClick={next}>{t('first.next')}</button>
+            </div>
+          </form>
+        )}
+        {name === 'social' && <FirstRunSocial onNext={next} />}
+        {name === 'context' && <FirstRunContext onNext={next} />}
+        {name === 'key' && (
           <form onSubmit={(e) => { e.preventDefault(); if (!sandbox && value.trim()) void save() }}>
             <h2 id="sn-set-first-title">{t('first.keyTitle')}</h2>
             <p>{t('keys.lead')}</p>
@@ -90,38 +108,12 @@ export function FirstRun({ onDone }: { onDone: () => void }) {
               </div>
             )}
             <div className="sn-set-actions">
-              <button type="button" onClick={() => { setValue(''); setStep(2) }}>{t('first.skip')}</button>
+              <button type="button" onClick={() => { setValue(''); finish() }}>{t('first.skip')}</button>
               {!sandbox && <button type="submit" className="is-primary" disabled={busy || !value.trim()}>{busy ? t('keys.saving') : t('keys.save')}</button>}
             </div>
           </form>
-        ) : (
-          <>
-            <h2 id="sn-set-first-title">{t('first.outTitle')}</h2>
-            {sandbox ? <p>{ts('personOnly')}</p> : <OutboundSwitches />}
-            <div className="sn-set-actions">
-              <button type="button" className="is-primary" onClick={finish}>{t('first.start')}</button>
-            </div>
-          </>
         )}
       </div>
     </div>
   )
-}
-
-// eslint-disable-next-line react-refresh/only-export-components
-export function markFirstRunDone(): void {
-  try {
-    localStorage.setItem(doneKey(), '1')
-  } catch {
-    /* storage blocked: setup shows again next visit */
-  }
-}
-
-// eslint-disable-next-line react-refresh/only-export-components
-export function needsFirstRun(): boolean {
-  try {
-    return localStorage.getItem(doneKey()) === null
-  } catch {
-    return true
-  }
 }
