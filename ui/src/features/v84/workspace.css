@@ -5,9 +5,9 @@
 .v84r #app { inset: 0; border-radius: 0; }
 .v84r #frame { display: none; }
 
-/* MOCK marks: a function that is not wired to real data yet. "MOCK 標記" in the top bar hides them. */
-.v84r [data-mock] { outline: 1px dashed var(--v84r-mock-line); outline-offset: 4px; border-radius: 6px; }
-.v84r [data-mock]::before {
+/* MOCK marks: a function that is not wired to real data yet. They show only while the developer switch 「顯示 MOCK」 is on. */
+.v84r.showmock [data-mock] { outline: 1px dashed var(--v84r-mock-line); outline-offset: 4px; border-radius: 6px; }
+.v84r.showmock [data-mock]::before {
   content: 'MOCK · 待補：' attr(data-mock);
   position: absolute; z-index: 7; top: 4px; right: 4px; max-width: 240px;
   padding: 1px 7px; border-radius: 5px; background: var(--v84r-mock-bg); color: var(--v84r-mock-text);
@@ -19,8 +19,12 @@
 .v84r #tl[data-mock] { outline-offset: -2px; }
 .v84r #tl[data-mock]::before { position: sticky; display: block; top: 0; margin: 0 0 4px auto; width: max-content; }
 .v84r .dseg[data-mock]::before, .v84r .since[data-mock]::before, .v84r #margin[data-mock]::before, .v84r #tmargin[data-mock]::before { display: none; }
-.v84r.nomock [data-mock] { outline: none; }
-.v84r.nomock [data-mock]::before, .v84r.nomock .v84r-mockchip, .v84r.nomock .v84r-status { display: none; }
+.v84r:not(.showmock) .v84r-mockchip { display: none; }
+/* With the switch off, a block that has no backend yet is one quiet line. */
+.v84r .v84r-todo { margin: 10px 0; font-size: var(--sai-fs-13); color: var(--t3); }
+.v84r #d1 .v84r-todo { margin: 28px 32px; }
+.v84r #mapside .v84r-mockblock { margin-top: 28px; }
+.v84r [hidden] { display: none !important; }
 
 .v84r .v84r-mockchip, .v84r .v84r-realchip, .v84r .v84r-partchip {
   display: inline-block; margin-left: 6px; padding: 0 6px; border-radius: 5px; vertical-align: 1px;

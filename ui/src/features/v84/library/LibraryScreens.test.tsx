@@ -10,6 +10,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import '../../../i18n'
 import type { EssenceResult } from '../../../lib/runtimeApi'
 import type { LibraryProposal, LibrarySource, LibraryTree } from '../../sai-home/knowledge/library/model'
+import { ShowMockContext } from '../mock'
 import { LibraryHost, type LibraryContext } from './LibraryScreens'
 import type { LibraryRoute } from './model'
 import type { LibraryStore } from './useLibraryData'
@@ -80,14 +81,14 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-async function draw(route: Partial<LibraryRoute>, lib: LibraryStore, onAsk = vi.fn()) {
+async function draw(route: Partial<LibraryRoute>, lib: LibraryStore, onAsk = vi.fn(), showMock = false) {
   const ctx: LibraryContext = { lib, atlas: new Set(['系統']), onAsk }
   host = document.createElement('div')
   document.body.appendChild(host)
   const shell = document.createElement('div')
   document.body.appendChild(shell)
   root = createRoot(shell)
-  await act(async () => { root?.render(<LibraryHost host={host!} route={{ view: 'lib', shelf: null, source: null, domain: null, ...route }} ctx={ctx} onDrawn={() => undefined} />) })
+  await act(async () => { root?.render(<ShowMockContext.Provider value={showMock}><LibraryHost host={host!} route={{ view: 'lib', shelf: null, source: null, domain: null, ...route }} ctx={ctx} onDrawn={() => undefined} /></ShowMockContext.Provider>) })
   await act(async () => { await new Promise((r) => setTimeout(r, 0)) })
   return host
 }
@@ -219,12 +220,21 @@ describe('reorganize', () => {
 })
 
 describe('intake', () => {
-  it('lists the sources not yet activated and marks the shelf suggestions as MOCK', async () => {
+  it('lists the sources not yet activated; the shelf suggestions are one line until the MOCK switch is on', async () => {
     stub([])
     const el = await draw({ view: 'intake' }, store())
     expect(el.querySelector('.greet')?.textContent).toBe('1 份新來源，等你看一眼')
     expect(el.querySelectorAll('[data-testid="v85-source-row"]')).toHaveLength(1)
     expect(el.querySelector('[data-testid="v85-intake-consent"] [data-testid="activate-consent"]')).toBeTruthy()
+    expect(el.querySelector('[data-testid="v85-intake-mock"]')).toBeNull()
+    expect(el.querySelector('p.v84r-todo[data-mock]')?.textContent).toBe('這一塊還沒做')
+    expect(el.textContent).not.toContain('可及性設計指引.pdf')
+  })
+
+  it('shows the shelf suggestions with their MOCK mark when the switch is on', async () => {
+    stub([])
+    const el = await draw({ view: 'intake' }, store(), vi.fn(), true)
     expect(el.querySelector('[data-testid="v85-intake-mock"]')?.getAttribute('data-mock')).toContain('runtime 還沒有')
+    expect(el.textContent).toContain('可及性設計指引.pdf')
   })
 })

@@ -18,6 +18,7 @@ import { isKnowledge } from '../sai-home/shell/useHomeLive'
 import { openGlobalSearch } from '../search/openGlobalSearch'
 import { startReplica, type LibraryRoute, type ReplicaAdapter, type ReplicaHandle, type ReplicaPanel } from './replica/engine'
 import { LibraryHost } from './library/LibraryScreens'
+import { MOCK_AVAILABLE, readShowMock, saveShowMock, ShowMockContext } from './mock'
 import { crumbs, domainKey, refIndex, sourceKey } from './library/model'
 import { useLibraryData, type LibraryStore } from './library/useLibraryData'
 import { MARKUP } from './replica/markup'
@@ -26,7 +27,6 @@ import './replica/replica.css'
 import './workspace.css'
 
 const PANEL_TITLE: Record<ReplicaPanel, string> = { chat: '對話', settings: '設定', knowledge: '知識地圖' }
-const MOCK_KEY = 'sai.v84.mock'
 const TOPICS_PER_DOMAIN = 5
 
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c] ?? c)
@@ -53,21 +53,23 @@ function when(iso: string) {
 /** The real sections of today's letter, as escaped HTML in the prototype's own classes. */
 function todayHTML(data: Loaded, topics: Set<string>) {
   const section = (title: string, inner: string) => `<h3 class="sh">${title} ${REAL}</h3>${inner}`
-  const rows = (items: string[], empty: string) => items.length ? `<ul class="srcs">${items.join('')}</ul>` : `<p class="empty">${empty}</p>`
+  const rows = (items: string[], empty: string, next: string) => items.length ? `<ul class="srcs">${items.join('')}</ul>` : `<p class="empty">${empty}</p>${next ? `<p class="empty">${next}</p>` : ''}`
+  const importFirst = '<a class="lnk" data-go="doc:lib">到圖書館匯入第一份來源 →</a>'
   const failed = '<p class="empty">讀取失敗。請確認 Sai 已啟動。</p>'
   const week = data.week === null ? failed : rows(
     data.week.filter((d) => d.captures || d.plan_confirmed || d.reviewed || d.rest).map((d) => {
       const what = [d.captures ? `收錄 ${d.captures}` : '', d.plan_confirmed ? '計畫已確認' : '', d.reviewed ? '已回顧' : '', d.rest ? '休息日' : ''].filter(Boolean).join(' · ')
       return `<li><b>${esc(what)}</b><span>${esc(d.date)}</span></li>`
-    }), '這一週還沒有紀錄。')
+    }), '這一週還沒有紀錄。', importFirst)
   const plan = data.daily === null ? failed : rows(
     (data.daily.plan?.items ?? []).map((item) => `<li><b>${item.done ? '✓ ' : ''}${esc(item.text)}</b><span>${esc(item.why ?? '')}</span></li>`),
-    data.daily.plan?.status === 'REST' ? '今天是休息日。' : '今天還沒有計畫。')
+    data.daily.plan?.status === 'REST' ? '今天是休息日。' : '今天還沒有計畫。',
+    data.daily.plan?.status === 'REST' ? '' : '<a class="lnk" href="/legacy">到舊版介面排今天的計畫 →</a>')
   const pending = data.pending === null ? failed : rows(
     data.pending.map((p) => topics.has(p.id)
       ? `<li><a data-go="topic:rc_${esc(p.id)}">${esc(p.title)}</a><span>候選</span></li>`
       : `<li><b>${esc(p.title)}</b><span>候選</span></li>`),
-    '目前沒有待確認的知識。')
+    '目前沒有待確認的知識。', importFirst)
   return `<div class="v84r-real">${section('本週動態', week)}${section('今天的計畫', plan)}${section('待確認的知識', pending)}</div>`
 }
 
@@ -81,6 +83,7 @@ function Frame() {
   const [panel, setPanel] = useState<ReplicaPanel | null>(null)
   const [host, setHost] = useState<HTMLElement | null>(null)
   const [firstRun, setFirstRun] = useState(false)
+  const [showMock, setShowMock] = useState(readShowMock)
   const threads = useRef<ConversationThread[]>([])
   threads.current = conv.threads
   const lib = useLibraryData(i18n.language)
@@ -152,6 +155,7 @@ function Frame() {
     const topics = new Set(domains.flatMap((d) => d.concepts.map((c) => c.id)))
     const now = new Date()
     const adapter: ReplicaAdapter = {
+      mock: showMock,
       dateline: now.toLocaleDateString('zh-TW', { month: 'long', day: 'numeric', weekday: 'long' }),
       greeting: greetingFor(now.getHours()),
       todayHTML: todayHTML(data, topics),
@@ -196,16 +200,15 @@ function Frame() {
     engine.current = handle
     setHost(root.querySelector<HTMLElement>('#v84r-panel'))
 
-    let mockOn = true
-    try { mockOn = localStorage.getItem(MOCK_KEY) !== 'off' } catch { /* the marks stay on */ }
-    const mockButton = root.querySelector<HTMLButtonElement>('#bMock')
-    const showMock = (on: boolean) => {
-      root.classList.toggle('nomock', !on)
-      mockButton?.setAttribute('aria-pressed', String(on))
-      try { localStorage.setItem(MOCK_KEY, on ? 'on' : 'off') } catch { /* per-viewer convenience only */ }
+    root.classList.toggle('showmock', showMock)
+    if (MOCK_AVAILABLE) {
+      // The engine is built once per setting, so changing it restarts the engine on the same address.
+      const mockButton = root.querySelector<HTMLButtonElement>('#bMock')
+      mockButton?.setAttribute('aria-pressed', String(showMock))
+      if (mockButton) mockButton.onclick = () => { saveShowMock(!showMock); setShowMock(!showMock) }
+    } else {
+      root.querySelectorAll('[data-dev-only]').forEach((el) => el.remove())
     }
-    showMock(mockOn)
-    if (mockButton) mockButton.onclick = () => showMock(root.classList.contains('nomock'))
     const realNav = root.querySelector<HTMLElement>('.v84r-realnav')
     if (realNav) realNav.onclick = (e) => {
       const button = (e.target as HTMLElement).closest<HTMLElement>('[data-panel]')
@@ -225,7 +228,7 @@ function Frame() {
       setHost(null)
       setLibHost(null)
     }
-  }, [data])
+  }, [data, showMock])
 
   useEffect(() => {
     if (host) host.hidden = panel === null
@@ -247,7 +250,7 @@ function Frame() {
     : panel === 'knowledge' ? <KnowledgeView coreState="idle" morphFrom={null} onHome={() => setPanel(null)} onCrumbs={() => undefined} onAskSource={askSource} />
     : null
 
-  return <HighlightProvider openThread={openFromHighlight}><AttachmentsProvider value={conv.attachments}><ResearchProvider value={conv.research}>
+  return <ShowMockContext.Provider value={showMock}><HighlightProvider openThread={openFromHighlight}><AttachmentsProvider value={conv.attachments}><ResearchProvider value={conv.research}>
     {data
       ? <div ref={rootRef} className="v84r v84-workspace" />
       : <div className="v84r v84-workspace v84r-loading" role="status"><span className="orbx m"><i className="core" /></span><p>正在讀取你的資料⋯</p></div>}
@@ -259,7 +262,7 @@ function Frame() {
     {libHost && libRoute && <LibraryHost host={libHost} route={libRoute} ctx={{ lib, atlas, onAsk: askSource }} onDrawn={libraryDrawn} />}
     {firstRun && <FirstRun onDone={() => setFirstRun(false)} />}
     <HighlightInspector />
-  </ResearchProvider></AttachmentsProvider></HighlightProvider>
+  </ResearchProvider></AttachmentsProvider></HighlightProvider></ShowMockContext.Provider>
 }
 
 export function SaiWorkspace() { return <ToastProvider><Frame /></ToastProvider> }
