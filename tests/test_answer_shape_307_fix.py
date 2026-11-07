@@ -102,3 +102,38 @@ def test_the_librarian_judges_the_text_without_the_trailer(tmp_path, monkeypatch
     monkeypatch.setattr(librarian, "catalogue_rows", lambda catalog: [1])
     t.send("問", "答案。\nFOLLOW_UPS: 一二三|四五六")
     assert seen == ["答案。"]
+
+
+
+import pytest as _pytest
+
+
+@_pytest.mark.parametrize("text", [
+    "Set the key follow_ups: 3 in the config.\nThen restart.\nDone.",
+    "the field my_follow_ups: true is ignored.",
+    "Config:\nfollow_ups_x: true\nsource_mix: false\n\nThat is all.",
+])
+def test_prose_that_mentions_the_word_is_left_alone(text):
+    from sai.runtime.answer_shape import split_follow_ups
+
+    assert split_follow_ups(text) == (text, [])
+
+
+def test_text_after_the_trailer_stays_in_the_answer():
+    from sai.runtime.answer_shape import split_follow_ups
+
+    kept, qs = split_follow_ups("答案。\nFOLLOW_UPS: 甲甲？|乙乙？\n補充一句。")
+    assert qs == ["甲甲？", "乙乙？"] and "補充一句。" in kept and "FOLLOW_UPS" not in kept
+
+
+def test_bullets_under_a_bare_marker_are_the_questions():
+    from sai.runtime.answer_shape import split_follow_ups
+
+    kept, qs = split_follow_ups("答案。\n\nFOLLOW_UPS:\n- 甲甲？\n- 乙乙？\n")
+    assert kept == "答案。" and qs == ["甲甲？", "乙乙？"]
+
+
+def test_windows_line_endings_leave_no_stray_character():
+    from sai.runtime.answer_shape import split_follow_ups
+
+    assert split_follow_ups("答案。\r\nFOLLOW_UPS: 甲甲？|乙乙？\r\n")[1] == ["甲甲？", "乙乙？"]

@@ -21,8 +21,10 @@ FOLLOW_UPS_PROMPT = (
 )
 
 # The marker as models write it: bare, bold, in a list or quote, any case, ASCII or full-width colon.
+# It must open a line or follow the end of a sentence, so `my_follow_ups:` inside prose never matches.
 _MARKER_RE = re.compile(
-    r"(?:^[ \t]*(?:[-*+>•]+[ \t]+)*)?\**follow_ups\**[ \t]*[:：]\**[ \t]*", re.IGNORECASE | re.MULTILINE
+    r"(?:^[ \t]*(?:[-*+>•]+[ \t]+)*|(?<=[。！？.!?])[ \t]*)\**(?<![\w])follow_ups\**[ \t]*[:：]\**[ \t]*",
+    re.IGNORECASE | re.MULTILINE,
 )
 _BULLET_RE = re.compile(r"^\s*(?:[-*+•]|\d+[.)、])\s+")
 _CITE_RE = re.compile(r"[\[【［]\s*S?\d+\s*[\]】］]", re.IGNORECASE)
@@ -45,12 +47,20 @@ def split_follow_ups(text: str) -> tuple[str, list[str]]:
     m = marks[-1]
     end = text.find("\n", m.end())
     end = len(text) if end == -1 else end
-    while end < len(text):  # a following line that is not blank belongs to the trailer
+    # Only a bare marker owns the bullet lines under it; any other line stays in the answer.
+    while not text[m.end() : end].strip() and end < len(text):
         nxt = text.find("\n", end + 1)
         nxt = len(text) if nxt == -1 else nxt
-        if not text[end + 1 : nxt].strip():
+        if not _BULLET_RE.match(text[end + 1 : nxt]):
             break
         end = nxt
+        while end < len(text):
+            nxt = text.find("\n", end + 1)
+            nxt = len(text) if nxt == -1 else nxt
+            if not _BULLET_RE.match(text[end + 1 : nxt]):
+                break
+            end = nxt
+        break
     after = text[end:].strip()
     kept = text[: m.start()].rstrip() + (f"\n\n{after}" if after else "")
     if not kept.strip():
@@ -58,7 +68,7 @@ def split_follow_ups(text: str) -> tuple[str, list[str]]:
     questions: list[str] = []
     for line in text[m.end() : end].split("\n"):
         for part in re.split(r"[|｜]", _BULLET_RE.sub("", line)):
-            q = part.strip(" \t*")
+            q = part.strip().strip("*").strip()
             if 2 <= len(q) <= MAX_QUESTION_CHARS and not _CITE_RE.search(q) and q not in questions:
                 questions.append(q)
     return kept, questions[:MAX_FOLLOW_UPS]
