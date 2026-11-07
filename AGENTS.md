@@ -81,6 +81,7 @@ Step2..
 - 不做 and protected paths go in Constraints.
 - Depends On and related ticket IDs go in Clues & Context.
 - Testing Guide: the click path a person follows to check the result. With no visible change, write 「無」.
+- Name branches, commits and PRs by the Notion ID (SAI-n). Fill Type, Layer, Feature, Atlas Card.
 
 ## Hard rules
 
