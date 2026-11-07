@@ -7,11 +7,12 @@ const __ac=new AbortController();let __dead=false;
 const __on=(t,ty,fn,o)=>t.addEventListener(ty,fn,Object.assign(typeof o==='boolean'?{capture:o}:(o||{}),{signal:__ac.signal}));
 const __raf=f=>__dead?0:requestAnimationFrame(f);
 const MOCK=!!ADAPT.mock;
+const RID={};
 const MK='<em class="v84r-mockchip">MOCK · 待補</em>',REAL='<em class="v84r-realchip">真資料</em>';
 const __mark=(el,label)=>{if(!el)return;if(label)el.dataset.mock=label;else{delete el.dataset.mock;el.querySelectorAll(':scope>.v84r-todo').forEach(x=>x.remove())}};
 function __applyReal(DIST,mk){const R=ADAPT.domains||[];
- if(!MOCK){DIST.length=0;R.forEach((r,i)=>DIST.push(mk({id:'r_'+i,l:r.label,ang:R.length===1?0:-70+i*140/(R.length-1),orb:i%2?420:340,src:r.count,unit:r.unit,conf:null,q:0,real:1,r:16+Math.sqrt(Math.max(1,r.count))*1.9,last:'',since:'',
-   topics:r.concepts.length?r.concepts.map(c=>['rc_'+c.id,c.label,c.n]):[['re_'+i,'（還沒有概念）',0]]})));return}
+ if(!MOCK){DIST.length=0;R.forEach((r,i)=>{RID[r.id]='r_'+i;DIST.push(mk({id:'r_'+i,l:r.label,ang:R.length===1?0:-70+i*140/(R.length-1),orb:i%2?420:340,src:r.count,unit:r.unit,conf:null,q:0,real:1,r:16+Math.sqrt(Math.max(1,r.count))*1.9,last:'',since:'',
+   topics:r.concepts.length?r.concepts.map(c=>['rc_'+c.id,c.label,c.n]):[['re_'+i,'（還沒有概念）',0]]}))});return}
  const slots=DIST.filter(d=>d.side==='k');
  R.forEach((r,i)=>{let d=slots[i];if(!d){d=mk({id:'r_'+i,l:'',ang:-80+((i*47)%160),orb:470,src:1});DIST.push(d)}
   d.real=1;d.l=r.label;d.src=r.count;d.unit=r.unit;d.r=16+Math.sqrt(Math.max(1,r.count))*1.9;d.forming=0;delete d.fog;d.last='待補';d.since='';
@@ -23,7 +24,7 @@ function __realTopic(c,d){return `<div class="over">${esc(d.l)} 區域 · 概念
 <section class="sec" data-n="ess"><h3>描述</h3><p class="ess">${c.description?esc(c.description):'這個概念還沒有描述。'}</p></section>
 <section class="sec" data-n="srcs"><h3>根據</h3><ul class="srcs">${c.sources.length?c.sources.map(s=>s.go?`<li data-go="${esc(s.go)}"><b>${esc(s.label)}</b></li>`:`<li><b>${esc(s.label)}</b></li>`).join(''):'<li class="muted">沒有來源</li>'}</ul></section>
 <section class="sec" data-mock="版本、主張與矛盾：概念的版本歷史還沒接上"><h3>你的理解 · 版本</h3><p class="why">每次改寫都留版本，可以跟上一版比較；主張和相反的證據也會列在這裡。</p></section>`}
-function __mapStatus(){return `<p class="v84r-status">${REAL} 區域名稱、概念數與概念。<br>${MK} 軌道距離（多常來）、進度弧、連結線、未知的邊界、你這一側、收件、10 年後、地形。</p>`}
+function __mapStatus(){return `<p class="v84r-status">${REAL} 區域名稱、概念數與概念、連結線、未知的邊界。<br>${MK} 軌道距離（多常來）、進度弧、你這一側、收件、10 年後、地形。</p>`}
 /* v8.5 library: the engine owns navigation, routes and breadcrumbs; the five screens are React,
    mounted into #v85lib through ADAPT.library. Ids are already URL-safe keys made on the React side. */
 const LIBDOCS=new Set(['lib','shelf','src','intake','reorg']);
@@ -86,7 +87,10 @@ const DIST=[
   hist:[['2026/09','我推論你晚上比較有空','infer'],['今天','你在信裡確認：平日晚上','done']],eff:'長文會排在晚上給你。',topics:[['t_p2','傳檔時間',8]]}),
 ];
 __applyReal(DIST,mk);
-const BRIDGES=!MOCK?[]:[
+const SINCE=t=>{const d=new Date(t);return isNaN(d)?'':d.getFullYear()+'/'+String(d.getMonth()+1).padStart(2,'0')};
+/* Only the 200 strongest links are drawn, so 40 busy domains stay fast. */
+const BRIDGES=!MOCK?(ADAPT.links||[]).filter(l=>RID[l.a]&&RID[l.b]).sort((x,y)=>y.count-x.count).slice(0,200).map((l,i)=>({id:'b'+i,a:RID[l.a],b:RID[l.b],w:l.count,when:SINCE(l.since),names:l.concepts.map(c=>c.label),
+  l:(l.concepts[0]?l.concepts[0].label:'')+(l.count>1?` 等 ${l.count} 個`:'')})):[
  {id:'b2',a:'d_design',b:'d_write',l:'漸進揭露 ↔ 敘事節奏',isnew:1,when:'這週'},
  {id:'b1',a:'d_arch',b:'d_design',l:'Workspace 邊界 ↔ 設定頁面',when:'10 月'},
  {id:'b3',a:'d_arch',b:'d_model',l:'資料不外流 ↔ 路由策略',when:'9 月'}];
@@ -367,7 +371,7 @@ function buildMap(){
  el('text',{x:330,y:-360,class:'cap'},gO).textContent='知識';
  el('line',{x1:YOU.x,y1:0,x2:0,y2:0,class:'spoke main'},gS);
  for(const d of ALL){if(!d.ex||d.side==='you')d.sp=el('line',{class:'spoke'+(d.side==='you'?' you':'')+(d.ex?' ex':'')},gS)}
- for(const b of BRIDGES){b.p=el('path',{class:'bridge'+(b.isnew?' new':''),'data-b':b.id},gB);b.t=el('text',{class:'blab'+(b.isnew?' new':''),'data-b':b.id},gB);b.t.textContent=b.l}
+ for(const b of BRIDGES){b.p=el('path',{class:'bridge'+(b.isnew?' new':''),'data-b':b.id,style:b.w?`--bw:${Math.min(1.2+b.w*.5,4).toFixed(1)}px`:''},gB);b.t=el('text',{class:'blab'+(b.isnew?' new':''),'data-b':b.id},gB);b.t.textContent=b.l}
  for(const s of SERVES){s.p=el('path',{class:'serve','data-a':s.a,'data-b2':s.b},gB);s.t=el('text',{class:'slab','data-a':s.a,'data-b2':s.b},gB);s.t.textContent='幫你：'+s.l}
  if(MOCK){const ig=el('g',{class:'intake',transform:`translate(${(Math.cos(-68*Math.PI/180)*228).toFixed(1)} ${(Math.sin(-68*Math.PI/180)*228*.92).toFixed(1)})`},gD);
  el('circle',{r:19,class:'ibody'},ig);el('text',{class:'inum'},ig).textContent='3';el('text',{x:29,y:-3,class:'dl'},ig).textContent='待歸架';el('text',{x:29,y:14,class:'dsub'},ig).textContent='3 份新來源 · 有建議位置'}
@@ -415,6 +419,7 @@ function camDist(d){const W=SV.clientWidth||1000,H=SV.clientHeight||700,R=d.r+82
  return{x:d.x+Math.cos(a)*R*.3,y:d.y+Math.sin(a)*R*.3+30/k,k}}
 function camTopic(t){return{x:t.x,y:t.y,k:9}}
 function ripple(id){if(RM)return;const d=D(id);if(!d)return;const c=el('circle',{cx:d.x.toFixed(1),cy:d.y.toFixed(1),r:(d.r+6).toFixed(1),class:'ripple'},$('#fx'));setTimeout(()=>c.remove(),2000)}
+const bridgeNames=b=>`<li class="expl">${b.names.slice(0,5).map(esc).join('、')}${b.w>5?' …':''}</li>`;
 function hlBridge(id){starMode();$$('.bridge,.blab').forEach(x=>x.classList.toggle('hl',x.dataset.b===id));const b=BRIDGES.find(x=>x.id===id);if(b){ripple(b.a);setTimeout(()=>ripple(b.b),350)}}
 function tweenT(to,dur){if(RM)dur=1;return new Promise(res=>{const f=MAPT,t0=performance.now();const step=now=>{const p=Math.min(1,(now-t0)/dur),e=p<.5?4*p*p*p:1-Math.pow(-2*p+2,3)/2;MAPT=f+(to-f)*e;layout();if(p<1)__raf(step);else res()};__raf(step)})}
 
@@ -426,22 +431,23 @@ function renderSide(){const s=$('#mapside');if(YSEL&&LV==='city'){s.innerHTML=se
  if(LV==='city'&&!CSEL){const list=Y10?ALL:DIST,you=list.filter(d=>d.side==='you').length;
   s.innerHTML=`<small class="over">${VIEWMODE==='terrain'?'地形':'星圖'}</small><h2>${Y10?'10 年後':'現在'}</h2><p class="meta">${MOCK?`${list.length} 個區域 · 你這一側 ${you} 區`:`${list.length} 個區域`}</p>
 ${!MOCK&&!list.length?'<p class="empty">星圖上還沒有區域。</p><p class="expl"><a class="lnk" data-go="doc:lib">到圖書館匯入第一份來源 →</a></p>':''}
-<div class="v84r-mockblock" data-mock="星圖的軌道距離、連結線、未知的邊界、你這一側、畫法與 10 年後">
+<div class="v84r-mockblock" data-mock="星圖的軌道距離、你這一側、畫法與 10 年後">
 <p class="lead">方向代表它是什麼，永遠不會變；離 Sai 越近，代表你最近越常來。左邊是你：越靠近你，越是這陣子的你。</p>${__mapStatus()}
 <h4>畫法${MK}</h4><div class="seg" id="vmode"><button data-vm="star" aria-pressed="${VIEWMODE==='star'}">星圖</button><button data-vm="terrain" aria-pressed="${VIEWMODE==='terrain'}">地形</button></div>
 <p class="expl">${VIEWMODE==='terrain'?'地形：越高代表理解越深，山谷是空白，青色的霧是還沒走到的地方。區域很多時特別好讀。':'星圖：方向是它是什麼，距離是你最近多常來。'}</p>
 <h4>時間${MK}</h4><div class="seg" id="y10"><button data-y="0" aria-pressed="${!Y10}">現在</button><button data-y="1" aria-pressed="${Y10}">10 年後<em>MOCK</em></button></div>
 ${Y10?'<p class="expl">寫作變成你每天的事，往內靠了；半馬跑完了，慢慢退到遠處。遠方的小點是好幾年沒去的區域，它們還在，只是安靜了。</p>':''}
-${frontierList()}<h4>最近長出的連結${MK}</h4><ul class="rec">${BRIDGES.map(b=>`<li data-b="${b.id}"><span class="bl"><i class="${b.isnew?'nw':''}"></i>${esc(D(b.a).l)} ↔ ${esc(D(b.b).l)}</span><span>${b.when}</span></li>`).join('')}</ul></div>
+</div>${frontierList()}${BRIDGES.length?`<h4>${MOCK?'最近長出的連結'+MK:'領域之間的連結'}</h4><ul class="rec">${BRIDGES.map(b=>`<li data-b="${b.id}"><span class="bl"><i class="${b.isnew?'nw':''}"></i>${esc(D(b.a).l)} ↔ ${esc(D(b.b).l)}</span><span>${MOCK?b.when:b.w+' 個共用概念 · '+b.when+' 起'}</span></li>${MOCK?'':bridgeNames(b)}`).join('')}</ul>`:''}
 <p class="expl" style="margin-top:26px">不確定某個顏色或標記的意思？按右上角的 <b>?</b>。</p>`;return}
  const d=D(FD),g=growthOf(d),brs=BRIDGES.filter(b=>b.a===d.id||b.b===d.id);
  s.innerHTML=`${LV==='city'?'<div class="zrow"><button class="opt pri" data-zin>走進這一區 ＋</button><button class="opt quiet" data-cclose>← 回到星圖</button></div>':''}<small class="over">${d.side==='you'?'你這一側':'區域'}</small><h2>${esc(d.l)}</h2>
 <p class="meta">${MOCK?`${d.ex?d.year+' 年開始':esc(d.since||'')} · ${d.src} ${d.unit||(d.side==='you'?'則':'份來源')} · 上次來：${esc(d.last)}${d.real?MK:''}`:`${d.src} ${d.unit}`}</p>
 ${d.forming?`<div class="nudge"><p>這是我提議的區域：三週內出現 41 筆。要成立嗎？</p><div class="opts"><button class="opt" data-f="yes">成立</button><button class="opt quiet" data-f="no">先不要</button></div></div>`:''}
-<div class="v84r-mockblock" data-mock="區域的成長、連結、未解決的事與自動化">
+${!MOCK&&brs.length?`<h4>它連到</h4><ul class="rec">${brs.map(b=>`<li data-b="${b.id}"><span class="bl"><i></i>${esc(D(b.a===d.id?b.b:b.a).l)}</span><span>${b.w} 個共用概念</span></li>${bridgeNames(b)}`).join('')}</ul>`:''}
+<div class="v84r-mockblock" data-mock="區域的成長、未解決的事與自動化">
 <h4>它怎麼長大的${MK}</h4>${spark(g)}<p class="expl">${esc(d.story||`這個月多了 ${g[g.length-1]} 份。`)}</p>
 ${d.goals?`<h4>它在幫你${MK}</h4><div class="chips">${d.goals.map(x=>`<span>${esc(x)}</span>`).join('')}</div>`:''}
-${brs.length?`<h4>它連到${MK}</h4><ul class="rec">${brs.map(b=>`<li data-b="${b.id}"><span class="bl"><i class="${b.isnew?'nw':''}"></i>${esc(b.l)}</span><span>${b.when}</span></li>`).join('')}</ul>`:''}
+${MOCK&&brs.length?`<h4>它連到${MK}</h4><ul class="rec">${brs.map(b=>`<li data-b="${b.id}"><span class="bl"><i class="${b.isnew?'nw':''}"></i>${esc(b.l)}</span><span>${b.when}</span></li>`).join('')}</ul>`:''}
 ${d.opens?`<h4>還沒解決${MK}</h4><ul class="rec opens">${d.opens.map(o=>`<li ${o.go?`data-go="${o.go}"`:''}><span class="ok-${o.k}"><i></i>${esc(o.t)}</span></li>`).join('')}</ul>`:''}
 <h4>Sai 在這裡可以${MK}</h4><div class="seg" id="auto">${AUTO.map((a,i)=>`<button data-a="${i}" aria-pressed="${d.auto===i}">${a}</button>`).join('')}</div>
 <p class="expl">${AUTO_EXPL[d.auto]}</p>
@@ -501,7 +507,7 @@ __on(window,'mouseup',()=>{drag=null;setTimeout(()=>dragMoved=false,0)});
 SV.addEventListener('click',e=>{if(dragMoved||busy)return;if(e.target.closest('.intake')){openDoc('review');return}const t=e.target.closest('.top'),d=e.target.closest('.dist');
  if(t&&LV==='district'&&TOP[t.dataset.t].d===FD){FT=t.dataset.t;go('topic');return}
  if(d&&D(d.dataset.id).side==='you'&&!D(d.dataset.id).ex){if(LV==='city')selSelf(d.dataset.id);return}
- if(d){if(LV==='city'){CSEL=d.dataset.id;setFD(CSEL);updateUI();const dd=D(CSEL);hint('select','點一下只會選取，右邊是它的故事。按兩下、按 +，或按「走進這一區」才會放大。');if(BRIDGES.some(b=>b.a===dd.id||b.b===dd.id))hint('bridge','白色的線：你把兩個區域想在一起的地方。只在你選到相關區域時出現。');return}setFD(d.dataset.id);updateUI();tween(camDist(D(FD)),800);return}
+ if(d){if(LV==='city'){CSEL=d.dataset.id;setFD(CSEL);updateUI();const dd=D(CSEL);hint('select','點一下只會選取，右邊是它的故事。按兩下、按 +，或按「走進這一區」才會放大。');if(BRIDGES.some(b=>b.a===dd.id||b.b===dd.id))hint('bridge','白色的線：兩個區域共用同一個概念的地方。只在你選到相關區域時出現。');return}setFD(d.dataset.id);updateUI();tween(camDist(D(FD)),800);return}
  if(LV==='city'&&CSEL&&!e.target.closest('.neb'))clearCsel()});
 SV.addEventListener('dblclick',e=>{const d=e.target.closest('.dist');if(!d||busy)return;const dd=D(d.dataset.id);if(dd.side==='you'&&!dd.ex)return;CSEL=null;setFD(dd.id);if(LV==='city')go('district');else{updateUI();tween(camDist(dd),800)}});
 SV.addEventListener('mouseover',e=>{if(e.target.closest('.neb'))hint('frontier','外緣的霧：你問過、但我還答不好的地方。點開看我們可以怎麼往前走。')});
@@ -517,7 +523,9 @@ const TRAIL_STEPS=[
  {t:'t_p1',src:'你的偏好：先看結論',role:'決定回答的順序',w:.12,k:'mem',pa:200,pd:70},
  {t:'t_test',src:'AGENTS.md',role:'發現矛盾，提醒你',w:.1,k:'red',pa:40,pd:150}];
 const spos=s=>{const d=D(TOP[s.t].d),a=s.pa*Math.PI/180;return{x:d.x+Math.cos(a)*s.pd,y:d.y+Math.sin(a)*s.pd}};
-const FRONTIER=!MOCK?[]:[
+const NEAR=f=>D(f.near)||{x:0,y:0,l:'Sai'};
+const FRONTIER=!MOCK?(ADAPT.unknowns||[]).map((u,i,a)=>({id:'u'+i,l:u.question.length>14?u.question.slice(0,14)+'…':u.question,ang:a.length===1?0:-60+i*120/(a.length-1),orb:560,near:RID[u.near]||null,asked:u.asked,net:false,q:u.question,
+  why:`你問過 ${u.asked} 次，我的回答都沒有引用任何來源。`,help:[]})):[
  {id:'f1',l:'多人共用一台電腦',ang:-31,orb:650,near:'d_arch',asked:2,net:false,q:'兩個人能共用同一台電腦嗎？',
   why:'你問過 2 次，我都只能用推論回答。書架裡沒有關於多個 Workspace 的資料。',help:['把相關的規劃文件丟給我','或讓我讀 ROADMAP 和 OPEN_QUESTIONS（在這台電腦上，不用連網）']},
  {id:'f2',l:'今年的報稅規定',ang:4,orb:655,near:'d_fin',asked:1,net:true,q:'今年報稅要準備什麼？',
@@ -530,7 +538,7 @@ function fpos(f){const a=f.ang*Math.PI/180;return{x:Math.cos(a)*f.orb,y:Math.sin
 function buildFrontier(){
  SV.querySelector('defs').insertAdjacentHTML('beforeend',`<radialGradient id="nebG"><stop offset="0" stop-color="#9d8cff" stop-opacity=".32"/><stop offset=".5" stop-color="#6fd3c4" stop-opacity=".11"/><stop offset="1" stop-color="#6fd3c4" stop-opacity="0"/></radialGradient>`);
  const g=el('g',{id:'frL'});WORLD.insertBefore(g,WORLD.firstChild);const R=rng(5);
- for(const f of FRONTIER){const p=fpos(f),n=D(f.near);f.x=p.x;f.y=p.y;
+ for(const f of FRONTIER){const p=fpos(f),n=NEAR(f);f.x=p.x;f.y=p.y;
   f.path=el('path',{class:'fpath',d:`M${n.x.toFixed(1)} ${n.y.toFixed(1)}L${p.x.toFixed(1)} ${p.y.toFixed(1)}`},g);
   const ng=el('g',{class:'neb','data-fr':f.id,transform:`translate(${p.x.toFixed(1)} ${p.y.toFixed(1)})`},g);f.g=ng;
   el('circle',{r:80,fill:'url(#nebG)',class:'nglow'},ng);
@@ -576,18 +584,18 @@ function trailSide(){return `<small class="over">思考軌跡</small><h2>這個�
 function frontierList(){const fs=FRONTIER.filter(f=>f.state!=='hidden');if(!fs.length||Y10)return '';
  return `<h4>還沒走到的地方</h4><ul class="rec">${fs.map(f=>`<li data-fr="${f.id}"><span class="bl"><i class="nb"></i>${esc(f.l)}</span><span>${f.state==='exploring'?'探索中':'問過 '+f.asked+' 次'}</span></li>`).join('')}</ul>`}
 function frontierSide(){const f=FRONTIER.find(x=>x.id===FSEL);let act='';
- if(!f.state)act=`<div class="opts" style="margin-top:22px"><button class="opt pri" data-fx="go">一起去探索</button><button class="opt" data-fx="add">我來補資料</button><button class="opt quiet" data-fx="hide">不重要</button></div>`;
+ if(!MOCK)act='';else if(!f.state)act=`<div class="opts" style="margin-top:22px"><button class="opt pri" data-fx="go">一起去探索</button><button class="opt" data-fx="add">我來補資料</button><button class="opt quiet" data-fx="hide">不重要</button></div>`;
  else if(f.state==='asknet')act=`<div class="nudge"><p>這件事需要連網：我會用 Claude 讀 3 到 5 個網站，預估 NT$1.2，在本月上限內。可以嗎？</p><div class="opts"><button class="opt pri" data-fx="net">可以</button><button class="opt quiet" data-fx="local">只用這台電腦的資料</button></div></div>`;
  else if(f.state==='exploring')act=`<div class="nudge ok"><p>${f.netok?'好，我會去讀幾篇可靠的資料，預估 NT$1.2。':'好，我只用這台電腦上的資料，不會連網。'}找到的東西會先放進待歸架，結果寫在明天的信裡。</p></div>`;
  else if(f.state==='waiting')act=`<div class="nudge ok"><p>好，丟給我就好。檔案會先進待歸架，我整理好再跟你說。</p></div>`;
- return `<small class="over">未知的邊界</small><h2>${esc(f.l)}</h2><p class="meta">靠近「${esc(D(f.near).l)}」 · 你問過 ${f.asked} 次</p>
+ return `<small class="over">未知的邊界</small><h2>${esc(f.l)}</h2><p class="meta">${f.near?`靠近「${esc(NEAR(f).l)}」 · `:''}你問過 ${f.asked} 次</p>
 <p class="lead">我們還沒走到這裡。要不要一起去？</p>
 <h4>你問過</h4><p class="qline2">「${esc(f.q)}」</p>
 <h4>為什麼我答不好</h4><p class="expl">${esc(f.why)}</p>
-<h4>怎麼往前走</h4><ul class="rec">${f.help.map(h=>`<li>${esc(h)}</li>`).join('')}</ul>
+<h4>怎麼往前走</h4><ul class="rec">${MOCK?f.help.map(h=>`<li>${esc(h)}</li>`).join(''):'<li><a class="lnk" data-go="doc:lib">把相關資料匯入圖書館 →</a></li>'}</ul>
 ${act}<div class="opts" style="margin-top:20px"><button class="opt quiet" data-fx="close">← 回到星圖</button></div>`}
 function selFrontier(id){CSEL=null;starMode();hint('frontier','外緣的霧：你問過、但我還答不好的地方。點開看我們可以怎麼往前走。');clearYsel();FSEL=id;if(TRAIL)clearTrail();$$('.neb').forEach(n=>n.classList.toggle('sel',n.dataset.fr===id));
- const f=FRONTIER.find(x=>x.id===id),n=D(f.near);FRONTIER.forEach(x=>x.path.classList.toggle('on',x.id===id));updateUI();
+ const f=FRONTIER.find(x=>x.id===id),n=NEAR(f);FRONTIER.forEach(x=>x.path.classList.toggle('on',x.id===id));updateUI();
  const W=SV.clientWidth,H=SV.clientHeight,x0=Math.min(0,n.x,f.x)-140,x1=Math.max(n.x,f.x)+260,y0=Math.min(0,n.y,f.y)-130,y1=Math.max(0,n.y,f.y)+130,k=Math.min(1.25,(W-80)/(x1-x0),(H-220)/(y1-y0));
  tween({x:(x0+x1)/2,y:(y0+y1)/2+40/k,k},900)}
 function startExplore(f,net){setTimeout(ambient,0);f.state='exploring';f.netok=net;f.g.classList.add('exploring');f.sub.textContent='探索中 · 明天告訴你';log('sai',`開始探索「${f.l}」${net?'（你同意連網）':''}`);ripple(f.near)}

@@ -42,6 +42,10 @@ export interface ReplicaAdapter {
   todayHTML: string
   /** Largest first. They replace the knowledge-side districts of the prototype, in order. */
   domains: { id: string; label: string; count: number; unit: string; concepts: { id: string; label: string; n: number }[] }[]
+  /** Domain pairs that share a concept (a domain id is a `domains[].id`). */
+  links: { a: string; b: string; count: number; since: string; concepts: { id: string; label: string }[] }[]
+  /** Questions answered with no citation, grouped; `near` is a domain id or empty. */
+  unknowns: { id: string; question: string; asked: number; near: string }[]
   concept(id: string): ReplicaConcept | undefined
   threads(): { id: string; title: string; when: string }[]
   openChat(id: string): void

@@ -2044,6 +2044,15 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
             self._json(200, {"ok": True, "graph": core.world_graph.build()})
             return
 
+        if path in ("/v1/world/links", "/v1/world/unknowns"):
+            from sai.runtime import world_links
+
+            if path.endswith("links"):
+                self._json(200, {"ok": True, "links": world_links.links(core)})
+            else:
+                self._json(200, {"ok": True, "unknowns": world_links.unknowns(core)})
+            return
+
         if path == "/v1/world/history":
             from sai.runtime.versions import ensure_today_snapshot, history
 

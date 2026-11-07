@@ -362,7 +362,7 @@
 .v84r .spoke{stroke:var(--accent);stroke-opacity:.13;stroke-width:1;vector-effect:non-scaling-stroke}
 .v84r .spoke.you{stroke:var(--t3);stroke-opacity:.18}
 .v84r .spoke.main{stroke:var(--accent);stroke-opacity:.28}
-.v84r .bridge{fill:none;stroke:var(--teal);stroke-opacity:.38;stroke-width:1.2;stroke-dasharray:2 5;vector-effect:non-scaling-stroke;transition:stroke-opacity .3s,stroke-width .3s}
+.v84r .bridge{fill:none;stroke:var(--teal);stroke-opacity:.38;stroke-width:var(--bw,1.2px);stroke-dasharray:2 5;vector-effect:non-scaling-stroke;transition:stroke-opacity .3s,stroke-width .3s}
 .v84r .bridge.new{stroke-opacity:.7;stroke-dasharray:6 6;animation:v84r-flow 2.4s linear infinite}
 @keyframes v84r-flow{to{stroke-dashoffset:-24}}
 .v84r .bridge.hl{stroke-opacity:1;stroke-width:2.4;stroke-dasharray:none}

@@ -95,11 +95,24 @@ def add_version(core: Any, subject_id: str, text: str, why: str, source_ids: lis
     return row
 
 
+def shared_concepts(graph: dict[str, Any]) -> dict[tuple[str, str], list[str]]:
+    """Per domain pair (sorted): the concepts placed in both. This is what a star-map link is."""
+    by_concept: dict[str, set[str]] = {}
+    for p in graph.get("placements", []):
+        by_concept.setdefault(str(p["knowledge_ref"]), set()).add(str(p["domain_ref"]))
+    pairs: dict[tuple[str, str], list[str]] = {}
+    for know in sorted(by_concept):
+        ordered = sorted(by_concept[know])
+        for i, a in enumerate(ordered):
+            for b in ordered[i + 1:]:
+                pairs.setdefault((a, b), []).append(know)
+    return pairs
+
+
 def _shape(graph: dict[str, Any]) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
     """Per domain: sources and concepts placed in it. Per domain pair: concepts placed in both."""
     concepts: dict[str, set[str]] = {}
     sources: dict[str, set[str]] = {}
-    by_concept: dict[str, set[str]] = {}
     for d in graph.get("domains", []):
         concepts[str(d["id"])] = set()
         sources[str(d["id"])] = set()
@@ -107,15 +120,8 @@ def _shape(graph: dict[str, Any]) -> tuple[list[dict[str, Any]], list[dict[str, 
         dom, know = str(p["domain_ref"]), str(p["knowledge_ref"])
         concepts.setdefault(dom, set()).add(know)
         sources.setdefault(dom, set()).update(str(s) for s in p.get("support_refs") or [])
-        by_concept.setdefault(know, set()).add(dom)
-    pairs: dict[tuple[str, str], int] = {}
-    for doms in by_concept.values():
-        ordered = sorted(doms)
-        for i, a in enumerate(ordered):
-            for b in ordered[i + 1:]:
-                pairs[(a, b)] = pairs.get((a, b), 0) + 1
     domains = [{"id": k, "source_count": len(sources[k]), "concept_count": len(concepts[k])} for k in sorted(concepts)]
-    links = [{"a": a, "b": b, "count": n} for (a, b), n in sorted(pairs.items())]
+    links = [{"a": a, "b": b, "count": len(ks)} for (a, b), ks in sorted(shared_concepts(graph).items())]
     return domains, links
 
 
