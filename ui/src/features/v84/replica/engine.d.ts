@@ -34,6 +34,8 @@ export interface ReplicaLibrary {
 
 /** What the prototype engine reads from the runtime. Everything not listed here is the prototype's MOCK data. */
 export interface ReplicaAdapter {
+  /** Developer switch: false draws only real data and, for a block with no backend, one line saying it is not built. */
+  mock: boolean
   dateline: string
   greeting: string
   /** Escaped HTML for the real sections of today's letter. */

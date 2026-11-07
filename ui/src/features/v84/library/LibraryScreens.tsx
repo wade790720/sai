@@ -20,6 +20,7 @@ import {
   shelfOfSource, sourceIdOf, sourceKey, stagedRunId, totals, type LibraryRoute, type Shelf, type Spine,
 } from './model'
 import type { LibraryStore } from './useLibraryData'
+import { MockBlock } from '../mock'
 import './library.css'
 
 type Ask = (source: { id: string; title: string; summary: string }) => void
@@ -256,7 +257,7 @@ function Essence({ shelf, count, ctx }: { shelf: Shelf; count: number; ctx: Libr
     <div className="lconsent" data-testid="v85-essence-consent">
       <small>要送出這台電腦</small>
       <p>Sai 會把這個書架 {count} 份來源的內容，送給你目前使用的模型服務。只用在這一次萃取，不會改用其他服務。</p>
-      <p className="why" data-mock="萃取的預估量與費用：萃取還沒有預覽 API">預估 token 與費用：還沒有預覽，這裡先不寫數字。</p>
+      <MockBlock as="p" className="why" label="萃取的預估量與費用：萃取還沒有預覽 API">預估 token 與費用：還沒有預覽，這裡先不寫數字。</MockBlock>
       <label className="tg"><input type="checkbox" data-testid="v85-essence-agree" checked={agree} onChange={(e) => { setAgree(e.target.checked); setNeedAgree(false) }} /> 我同意把上面寫的內容送給模型</label>
       {needAgree && <p className="lerr" role="alert">要先勾選同意，我才會送出。</p>}
       <div className="opts">
@@ -582,7 +583,7 @@ function SourceScreen({ sourceKey: key, ctx }: { sourceKey: string | null; ctx: 
       <section className="sec" data-n="lcite">
         <h3>引用過它的回答 · {page.citation_count} 則</h3>
         {page.citation_count > 0
-          ? <p className="lnone" data-mock="引用過它的回答列表：runtime 只給次數">回答的列表還沒接上，這裡只有次數。</p>
+          ? <MockBlock as="p" className="lnone" label="引用過它的回答列表：runtime 只給次數">回答的列表還沒接上，這裡只有次數。</MockBlock>
           : <p className="lnone">還沒有回答引用這份。</p>}
       </section>
       <section className="sec" data-n="lalias">
@@ -661,7 +662,7 @@ function IntakeScreen({ ctx }: { ctx: LibraryContext }) {
             : <div className="opts"><button type="button" className="opt" onClick={() => setAsking(true)}>再看一次</button></div>}
         </div>
       )}
-      <div className="v84r-mockblock" data-mock="架位建議、分流到「你」那一側、讀不到的原因：runtime 還沒有" data-testid="v85-intake-mock">
+      <MockBlock className="v84r-mockblock" label="架位建議、分流到「你」那一側、讀不到的原因：runtime 還沒有" testId="v85-intake-mock">
         <h3 className="sh">放到哪裡</h3>
         <div className="libstats"><span>可讀 <b>3</b> 份</span><span>附圖 <b>1</b></span><span>讀不到 <b>1</b></span><span>只在這台電腦上讀</span></div>
         {MOCK_INTAKE.map((row) => {
@@ -679,7 +680,7 @@ function IntakeScreen({ ctx }: { ctx: LibraryContext }) {
             </div>
           )
         })}
-      </div>
+      </MockBlock>
     </div>
   )
 }
