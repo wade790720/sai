@@ -310,7 +310,7 @@
     "retrieval": {
       "title": "Find by meaning",
       "lead": "When on, Sai finds library passages by meaning before it answers, not only by exact words. When off, it matches words only and sends no text.",
-      "sent": "Sent to {{provider}} ({{host}}). Each library passage is sent once: {{passages}} passages, about {{chars}} characters, turned into vectors by {{embed}}. Each question is sent once with up to 20 candidate passages, ranked by {{rerank}}.",
+      "sent": "Sent to {{provider}} ({{host}}). Each library passage is sent once: {{passages}} passages, about {{chars}} characters, turned into vectors by {{embed}}. Each question is sent once with up to 20 candidate passages, ranked by {{rerank}}. Sources activated later are sent too. The consent lasts at most 30 days, and you can turn it off at any time.",
       "notSent": "Not sent: answers, personal context, conversation history.",
       "index": "{{rows}} passages are indexed. {{pending}} are not yet.",
       "agree": "I agree to send what is written above to {{provider}}",
@@ -320,7 +320,7 @@
       "on": "On, valid until {{date}}. About {{used}} characters sent, limit about {{max}}.",
       "onNote": "Valid until it expires. To stop, press Turn off. The next chat turn sends no text.",
       "loading": "Checking what would be sent...",
-      "missing": "No embedding service is set up, or the service has no key, so this cannot be turned on yet. Once that is added, you can turn it on here.",
+      "missing": "No embedding service is set up, or the service has no key, so this cannot be turned on yet. Once that is added, restart Sai, then you can turn it on here.",
       "problem": {
         "grant_expired": "Your earlier consent has expired, so Sai matches words only. To find by meaning again, agree once more.",
         "token_budget": "Your earlier consent has used up its limit, so Sai matches words only. To continue, agree once more.",

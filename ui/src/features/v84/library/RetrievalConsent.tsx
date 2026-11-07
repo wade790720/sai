@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import {
   RuntimeHttpError, runtimeLibraryGrantRevoke, runtimeLibraryRetrieval, runtimeLibraryRetrievalGrant, type LibraryRetrieval,
@@ -27,8 +27,16 @@ export function RetrievalConsent() {
 
   const preview = view !== null && typeof view === 'object' ? view : null
   const on = preview !== null && preview.grant !== null && preview.problem === null
-  const building = on && preview.index.pending > 0
-  // The first build runs in the background after the grant: show it filling.
+  const pending = on ? preview.index.pending : 0
+  // The first build runs in the background after the grant: show it filling, and stop once a poll adds nothing.
+  const lastPending = useRef<number | null>(null)
+  const [stalled, setStalled] = useState(false)
+  useEffect(() => {
+    if (pending === 0) { lastPending.current = null; setStalled(false); return }
+    if (lastPending.current !== null && pending >= lastPending.current) setStalled(true)
+    lastPending.current = pending
+  }, [pending, preview])
+  const building = pending > 0 && !stalled
   useEffect(() => {
     if (!building) return
     const id = window.setInterval(() => void load(), 4000)
@@ -76,8 +84,8 @@ export function RetrievalConsent() {
             date: new Date(grant.expires_at).toLocaleDateString(i18n.language), used: n(grant.used_tokens_est), max: n(grant.max_tokens),
           })}</p>
           <p className="why">{t('library.retrieval.onNote')}</p>
-          <div className="opts"><button type="button" className="opt" data-testid="v85-retrieval-close" disabled={busy} onClick={() => void turnOff()}>{t('library.retrieval.close')}</button></div>
         </>}
+        {grant && <div className="opts"><button type="button" className="opt" data-testid="v85-retrieval-close" disabled={busy} onClick={() => void turnOff()}>{t('library.retrieval.close')}</button></div>}
       </>}
       {!on && (preview || view === 'missing') && <>
         <label className="tg"><input type="checkbox" data-testid="v85-retrieval-agree" checked={agree} disabled={busy || !preview}

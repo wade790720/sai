@@ -110,6 +110,27 @@ describe('用語意找資料', () => {
     expect(q(el, 'open')?.hasAttribute('disabled')).toBe(false)
   })
 
+  it('still offers 關閉 when the backend keeps a grant that it will not use (engine_changed)', async () => {
+    const calls: Call[] = []
+    const el = await draw([{ ...offer, grant, problem: 'engine_changed' }, offer], calls)
+    expect(q(el, 'problem')?.textContent).toContain('和你同意的不同')
+    await click(q(el, 'close'))
+    expect(calls.some((c) => c.url.endsWith('/v1/library/grants/grant_r1/revoke'))).toBe(true)
+  })
+
+  it('stops polling the index when a poll shows no progress', async () => {
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] })
+    try {
+      const calls: Call[] = []
+      const stuck = { ...offer, grant, index: { rows: 5, pending: 10 } }
+      const el = await draw([stuck], calls)
+      expect(q(el, 'on')).toBeTruthy()
+      const reads = () => calls.filter((c) => c.url.endsWith('/v1/library/retrieval')).length
+      for (let i = 0; i < 6; i++) await act(async () => { await vi.advanceTimersByTimeAsync(4000) })
+      expect(reads()).toBe(2)
+    } finally { vi.useRealTimers() }
+  })
+
   it('without an embedding service or a key explains what is missing and cannot turn on', async () => {
     const el = await draw([{ error: 'not_available', status: 404 }], [])
     expect(q(el, 'missing')?.textContent).toContain('缺少金鑰')
