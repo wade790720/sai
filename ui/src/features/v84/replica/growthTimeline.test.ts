@@ -23,6 +23,7 @@ const adapter = (over: Partial<ReplicaAdapter>): ReplicaAdapter => ({
   domains, links: [{ a: 'a', b: 'b', count: 2, since: '2026-10-05', concepts: [{ id: 'x', label: 'X' }] }], unknowns: [], history: HISTORY,
   concept: () => undefined, threads: () => [], openChat: () => undefined, send: () => undefined, search: () => undefined,
   openPanel: () => undefined, onView: () => undefined, onTheme: () => undefined,
+  weekly: { load: () => Promise.reject(new Error('not used')), write: () => Promise.reject(new Error('not used')) },
   library: { mount: () => undefined, crumbs: () => [], domainShelf: () => null, palette: () => [], staged: () => 0 },
   ...over,
 })
