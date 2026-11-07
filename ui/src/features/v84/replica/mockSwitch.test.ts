@@ -36,12 +36,9 @@ const adapter = (over: Partial<ReplicaAdapter> = {}): ReplicaAdapter => ({
   domains: [],
   links: [],
   unknowns: [],
-<<<<<<< HEAD
   districts: null,
   setAutomation: async () => undefined,
-=======
   history: null,
->>>>>>> 29b87a85 (feat(map): star map timeline replays the stored daily snapshots (SAI-52))
   concept: () => undefined,
   threads: () => [],
   openChat: () => undefined,
