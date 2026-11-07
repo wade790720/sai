@@ -38,6 +38,7 @@ const adapter = (over: Partial<ReplicaAdapter> = {}): ReplicaAdapter => ({
   unknowns: [],
   districts: null,
   setAutomation: async () => undefined,
+  history: null,
   concept: () => undefined,
   threads: () => [],
   openChat: () => undefined,

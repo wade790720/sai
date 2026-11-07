@@ -944,3 +944,10 @@
 .v84r.day1 #v84context{display:none}
 @media(max-width:1120px){.v84r #ladder .v84label{display:none}.v84r #ladder .v84crumb{max-width:135px}.v84r #top{gap:5px}}
 @media(max-width:760px){.v84r #app{grid-template-columns:65px minmax(0,1fr)}.v84r #side{padding-left:6px;padding-right:6px}.v84r #side .nav{justify-content:center}.v84r #side .nav span,.v84r #side .nav kbd,.v84r #side .since,.v84r #side #tl,.v84r #side #v84context,.v84r #side .presence>div{display:none}.v84r #side .presence{justify-content:center;padding:8px 0 16px}.v84r #side .navs{gap:7px}.v84r #ladder .v84crumb{max-width:112px}.v84r #ladder .v84crumb span{max-width:85px}.v84r .tools .dseg{display:none}.v84r .tools #bHelp{display:none}}
+.v84r .v84r-tl{display:none;position:absolute;left:24px;bottom:92px;width:min(520px,calc(100% - 440px));min-width:min(360px,calc(100% - 48px));z-index:6;align-items:center;flex-wrap:wrap;gap:8px 12px;padding:8px 12px;border-radius:12px;background:var(--surface);border:1px solid var(--line2);box-shadow:var(--shadow)}
+.v84r #stage.lv-city .v84r-tl{display:flex}
+.v84r .v84r-tl input[type=range]{flex:1;min-width:8em;accent-color:var(--accent-2)}
+.v84r .v84r-tl span{flex:1 1 100%;order:3;min-width:0;font-size:var(--sai-fs-12-5);color:var(--t2);font-variant-numeric:tabular-nums}
+.v84r .v84r-tl .empty{margin:0;font-size:var(--sai-fs-12-5);color:var(--t3)}
+.v84r #map.tl .dist{pointer-events:none}
+.v84r #map.tl .sats,.v84r #map.tl .neb{display:none}
