@@ -17,7 +17,7 @@
 
 ## 量測方法
 
-- 工具：`python scripts/reflex_agreement.py [shadow.jsonl]`。只讀，不寫任何檔案。可以重跑。
+- 工具：`python scripts/reflex_agreement.py --divergence [shadow.jsonl]`（不加 `--divergence` 時，輸出和以前一樣，只有 Domain 配對一致率）。只讀，不寫任何檔案。可以重跑。
 - 測試：`tests/test_reflex_divergence.py`，用假資料，不呼叫模型。
 - 每種影子判斷都算：筆數、有判斷的筆數、錯誤種類、一致率與 95% 信賴區間（Wilson）、有資料的天數、延遲 p50／p95、信心 ≥ 0.90 的比例與一致率、分歧的形狀（基準 → Jev）。
 - `evidence` 另外算「Jev 把非 SUPPORTS 改成 SUPPORTS」的次數。這個方向會多加一條引用，風險最高。
@@ -55,7 +55,7 @@
 
 ## 提議的上線條件
 
-這些條件寫在 `scripts/reflex_agreement.py` 的 `GATE`。批准後，跑一次腳本就知道過了沒有。每種判斷各自上線，各自檢查。
+這些條件寫在 `scripts/reflex_agreement.py` 的 `GATE`。批准後，加 `--divergence` 跑一次腳本，就知道過了沒有。每種判斷各自上線，各自檢查。
 
 | 條件 | 數值 | 為什麼 |
 |---|---|---|

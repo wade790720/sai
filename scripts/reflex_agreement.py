@@ -123,5 +123,10 @@ def report(path: Path) -> dict[str, Any]:
 
 
 if __name__ == "__main__":
-    print(json.dumps(report(Path(sys.argv[1]) if len(sys.argv) > 1 else default_path()), indent=2,
-                     ensure_ascii=False, default=str))
+    args = [a for a in sys.argv[1:] if a != "--divergence"]
+    path = Path(args[0]) if args else default_path()
+    if "--divergence" in sys.argv[1:]:
+        print(json.dumps(report(path), indent=2, ensure_ascii=False, default=str))
+    else:
+        rows, _stats = read_jsonl_safe(path)
+        print(json.dumps(placement_agreement(rows), indent=2))
