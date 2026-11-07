@@ -17,6 +17,7 @@
     "understanding": "Understanding your request",
     "routing": "Choosing how to answer",
     "model": "Waiting for the model response",
+    "relating": "Finding related notes",
     "responding": "Preparing the response"
   },
   "input": {

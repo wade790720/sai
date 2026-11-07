@@ -29,7 +29,7 @@ from sai.models.schema import (
 )
 from sai.models.provider_keys import billing
 from sai.models.provider_settings import ProviderSettingsStore
-from sai.models.route_health import RouteHealth, check_reason
+from sai.models.route_health import DEFAULT_TIMEOUT_COOLDOWN_S, RouteHealth, check_reason
 from sai.models.secrets import get_api_key, get_api_keys, load_dotenv_once, scrub_secrets
 from sai.models.call_log import CallLog
 from sai.models.usage import UsageLedger, normalize_total_tokens, normalize_usage
@@ -141,6 +141,9 @@ class ModelRouter:
         self.settings = settings or ProviderSettingsStore()
         self.usage = usage or UsageLedger()
         self.health = health or RouteHealth()
+        self.health.timeout_cooldown_s = self._seconds("timeout_cooldown_seconds", DEFAULT_TIMEOUT_COOLDOWN_S)
+        # Wall time for deadlines; a test swaps in a fake clock.
+        self.clock: Any = time.monotonic
         # One row per attempt (run, stage, provider, model, ok, latency, tokens); memory-only unless the server gives a path.
         self.calls = calls or CallLog()
         # name -> where its model came from, for the Settings page
@@ -200,6 +203,21 @@ class ModelRouter:
         except (TypeError, ValueError):
             value = self.DEFAULT_LIBRARY_CALL_TIMEOUT_S
         return value if value > 0 else None
+
+    def _seconds(self, key: str, default: float) -> float:
+        try:
+            value = float(self.config.get(key, default))
+        except (TypeError, ValueError):
+            return default
+        return value if value > 0 else default
+
+    def chat_deadline_seconds(self) -> float:
+        """Total wait for a turn's answer across the whole model chain (config `chat_deadline_seconds`)."""
+        return self._seconds("chat_deadline_seconds", 180.0)
+
+    def librarian_deadline_seconds(self) -> float:
+        """Most the Librarian may add after an answer (config `librarian_deadline_seconds`)."""
+        return self._seconds("librarian_deadline_seconds", 20.0)
 
     def model_chain(self, name: str, capability: Optional[str] = None) -> list[str]:
         """MODEL-CHAIN-001/002: the models of one provider to try for a capability, in order.
@@ -723,7 +741,9 @@ class ModelRouter:
         model: Optional[str] = None,
         on_attempt: Optional[Any] = None,
         only_providers: Optional[frozenset[str]] = None,
+        deadline_s: Optional[float] = None,
     ) -> ModelResponse:
+        started_at = self.clock()
         chain = self._fallback_chain(
             provider=provider,
             task_type=task_type,
@@ -894,6 +914,22 @@ class ModelRouter:
                     switch(name, model_name, nxt, code)
                     continue
 
+                remaining: Optional[float] = None
+                if deadline_s is not None:
+                    remaining = deadline_s - (self.clock() - started_at)
+                    if remaining <= 0:
+                        attempts.append({**hop, "outcome": "SKIPPED_DEADLINE", "error_code": ProviderErrorCode.TIMEOUT.value})
+                        last = ModelResponse(
+                            text="",
+                            provider=name,
+                            model=model_name,
+                            status="error",
+                            error=f"no answer within the {deadline_s:.0f}s deadline",
+                            error_code=ProviderErrorCode.TIMEOUT.value,
+                            metadata={"deadline_exceeded": True, "deadline_s": deadline_s},
+                        )
+                        return finish(last, ok=False)
+
                 if name not in attempted:
                     attempted.append(name)
                 if on_attempt is not None:
@@ -911,6 +947,7 @@ class ModelRouter:
                     except Exception:  # noqa: BLE001
                         pass
                 call_started = time.perf_counter()
+                cut_short = False
                 try:
                     gen_kwargs: dict[str, Any] = {}
                     if model:
@@ -921,6 +958,11 @@ class ModelRouter:
                     # above the chat/ping timeout so a free-tier model that passed「測試連線」
                     # is less likely to die mid-extract at 60s.
                     call_timeout = self.library_call_timeout_seconds(task_type)
+                    # The deadline shortens a call to what is left of it.
+                    if remaining is not None:
+                        full = call_timeout if call_timeout is not None else getattr(p, "timeout", None)
+                        if full is None or remaining < float(full):
+                            call_timeout, cut_short = remaining, True
                     if call_timeout is not None and _accepts_kwarg(getattr(p, "generate_request", None), "timeout"):
                         gen_kwargs["timeout"] = call_timeout
                     if hasattr(p, "generate_request"):
@@ -955,7 +997,10 @@ class ModelRouter:
                     }
                     attempts.append({**hop, "outcome": "SUCCESS", "latency_ms": result.latency_ms})
                 else:
-                    self._record_failure(name, model_name, result)
+                    # A timeout our deadline caused says nothing about the model:
+                    # cooling it would skip a healthy model for minutes.
+                    if not (cut_short and code == ProviderErrorCode.TIMEOUT.value):
+                        self._record_failure(name, model_name, result)
                     attempts.append(
                         {
                             **hop,

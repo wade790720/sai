@@ -33,6 +33,7 @@
     "understanding": "正在讀你的問題…",
     "routing": "準備回答…",
     "model": "思考中…",
+    "relating": "正在找關聯…",
     "responding": "正在寫回覆…",
     "failed": "這則回覆沒有完成。"
   },
