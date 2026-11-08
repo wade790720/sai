@@ -86,7 +86,7 @@ SAI-314 正式模式繼續 Blocked。本報告每個數字都是**候選門檻**
 | 延遲 p95 上限 | 750 ms | 288 到 297 ms，最大 576 ms | 候選門檻：維持 750 ms | 和錯誤率同理：一次短時間的重播不足以收緊。R-001 用同一個版本量到 p95 432 到 726 ms。要降到 500 ms，需要跨多天重複量測 |
 | 信心 ≥ 0.90 的比例 | 至少 70% | model_route 94.8%；evidence 82.9% | 候選門檻：model_route 75%；evidence 70% | 合成題比真實流量乾淨，所以要留空間。R-001 量到 82% 與 77% |
 | 一致率下限（只有 evidence） | 80% | 未量 | 候選門檻：暫留 80%，無法修正 | 現行路徑需要 DashScope 金鑰，這次環境沒有 |
-| Owner 標註的分歧中 Jev 對的比例 | 至少 90% | 尚未標註 | 候選門檻：維持 90%，每種至少標 50 筆 | 50 筆 90% 的下限是 78.6%，100 筆是 82.6%。`labels.csv` 用雜湊排序，標前面 50 筆就是公平抽樣 |
+| Owner 標註的分歧中 Jev 對的比例 | 至少 90% | 尚未標註 | 候選門檻：維持 90%，`model_route` 與 `evidence` 各至少標 50 筆 | 50 筆 90% 的下限是 78.6%，100 筆是 82.6%。`labels.csv` 用雜湊排序，標前面 50 筆就是公平抽樣 |
 
 第一段另外兩題的證據：
 
@@ -100,7 +100,7 @@ SAI-314 正式模式繼續 Blocked。本報告每個數字都是**候選門檻**
 1. 補量 evidence 現行路徑。合併後在主資料夾、`.env.local` 有 `TYPESAFE_API_KEY` 與 `DASHSCOPE_API_KEY` 時執行：
    `python scripts/reflex_agreement.py --replay --out docs/reports/2026-11-08-sai-319/replay-qwen`
    這次沒有讀 `.env.local`，所以不確定裡面有沒有 DashScope 金鑰。這會再花約 US$0.014，並用 210 次 Qwen 免費額度。量到的是近似值，報告會標 `baseline: approximate`：prompt、重試與模型鏈第一個模型都和正式路徑相同，但直接呼叫 Qwen，不經路由與備援，每題只有一個主張和一個來源。
-2. 跑完後在那個資料夾的 `labels.csv` 填 `who_right`（`jev`、`current`、`both`、`neither`），每種至少 50 筆。再跑 `python scripts/reflex_agreement.py --replay-report <同一個資料夾>`。
+2. 跑完後在那個資料夾的 `labels.csv` 填 `who_right`（`jev`、`current`、`both`、`neither`），`model_route` 與 `evidence` 各至少 50 筆。domain 那幾列比對的是模擬欄位，不用標。再跑 `python scripts/reflex_agreement.py --replay-report <同一個資料夾>`。
 3. 決定上表的候選門檻。
 
 ## 沒做的事
