@@ -553,23 +553,35 @@ class ClaimStore:
         """One piece of evidence on the claim's current wording. The store records `quote_check` as the caller
         passes it. A support quote is checked with essence's check_support; a counter quote with
         `counter_quote_check` in this module (in the source, not framed, no figure match against the claim)."""
-        if side not in ("support", "counter"):
+        with self._lock:
+            self.add_evidence_many([(claim_id, side, ref, quote_check)])
+            return self._view(claim_id, self._load())
+
+    def add_evidence_many(self, items: list[tuple[str, str, EvidenceRef, dict[str, Any]]]) -> list[str]:
+        """add_evidence for several (claim_id, side, ref, quote_check) in one read and one op line. Returns the
+        ids of the evidence rows actually written; rows already in the store are left out."""
+        if any(side not in ("support", "counter") for _c, side, _r, _q in items):
             raise ClaimError("bad_side", 400)
         with self._lock:
             state = self._load()
-            cur = state.current(claim_id)
-            if cur is None:
-                raise ClaimError("not_found", 404)
-            keys = (cur.text_key, cur.guard_key)
-            op_id = _sha(self.tenant_id, "add_evidence", claim_id, self._evidence_id(claim_id, side, keys, ref))[:24]
-            if op_id in state.op_ids:
-                return self._view(claim_id, state)
-            evidence, supports, links = self._evidence_rows(state, claim_id, cur.text, keys, side, [ref], [quote_check],
-                                                            _now())
-            if not evidence and not links:
-                return self._view(claim_id, state)
+            at, ids, evidence, supports, links = _now(), [], [], [], []
+            for claim_id, side, ref, quote_check in items:
+                cur = state.current(claim_id)
+                if cur is None:
+                    raise ClaimError("not_found", 404)
+                keys = (cur.text_key, cur.guard_key)
+                ids += [claim_id, self._evidence_id(claim_id, side, keys, ref)]
+                ev, sup, link = self._evidence_rows(state, claim_id, cur.text, keys, side, [ref], [quote_check], at)
+                for e, s in zip(ev, sup):
+                    if all(e.id != x.id for x in evidence):
+                        evidence.append(e)
+                        supports.append(s)
+                links += [k for k in link if all((k.claim_id, k.topic_id) != (x.claim_id, x.topic_id) for x in links)]
+            op_id = _sha(self.tenant_id, "add_evidence", *ids)[:24]
+            if op_id in state.op_ids or (not evidence and not links):
+                return []
             self._commit("add_evidence", op_id, evidence=evidence, supports=supports, topics=links)
-            return self._view(claim_id, self._load())
+            return [e.id for e in evidence]
 
     def set_support(self, evidence_id: str, model_label: str, model: str, support_version: str) -> Claim:
         """A consented model's semantic label on one piece of evidence. The local checks stay as they were,

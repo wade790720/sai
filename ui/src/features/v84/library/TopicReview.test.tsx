@@ -250,7 +250,7 @@ describe('semantic support check', () => {
 })
 
 describe('contradictions', () => {
-  const counter = ev({ id: 'e2', side: 'counter', counted: 'counter', support_label: 'CONTRADICTED',
+  const counter = ev({ id: 'e2', side: 'counter', counted: 'counter', support_label: 'CONTRADICTED', set_by: 'numbers',
     ref: { source_id: 'b', segment_id: null, quote: '成本增加 10%', independence_key: 'b', source_rev: null, context: '去年的報告說：成本增加 10%。', origin: 'contradiction' } })
 
   it('lists each undecided contradiction with both quotes, and nothing the Owner already decided', async () => {
@@ -267,6 +267,7 @@ describe('contradictions', () => {
     expect(quotes[0]).toContain('SPEC.yaml · 來源版本 abcdef12「成本降低 30%」')
     expect(quotes[1]).toContain('b「成本增加 10%」')
     expect(quotes[1]).toContain('反例')
+    expect(rows[0].querySelector('[data-testid="v85-contradiction-by"]')?.textContent).toBe('本機比對：數字不同')
     expect(rows[0].querySelector('[data-testid="v85-contradiction-context"]')?.textContent).toBe('原文：去年的報告說：成本增加 10%。')
     expect(rows[0].textContent).toContain('我不替你選邊')
   })

@@ -2516,6 +2516,8 @@ export interface ClaimEvidenceView {
   ref: { source_id: string; segment_id: string | null; quote: string; independence_key: string; source_rev: string | null; context?: string | null; origin: string }
   quote_check: { label?: string }
   support_label: 'ENTAILED' | 'CONTRADICTED' | 'NEUTRAL' | 'UNCHECKED'
+  /** Which check set the label: a local check name (numbers, negation, ...), model or contrast. */
+  set_by?: string | null
   model: string | null
   /** False: written for an earlier wording, kept as history and not counted. */
   current: boolean

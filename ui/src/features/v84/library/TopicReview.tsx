@@ -273,6 +273,12 @@ function SupportCheck({ topicId, onChecked, kind = 'support' }: { topicId: strin
   )
 }
 
+/** Why a counter counts: the local check that found the two sides opposite, or the model. */
+const COUNTER_BY: Record<string, string> = {
+  numbers: '本機比對：數字不同', negation: '本機比對：否定', direction: '本機比對：方向相反', unit: '本機比對：單位不同',
+  condition: '本機比對：條件不同', hedge: '本機比對：語氣不同', model: '模型比對',
+}
+
 /** A counted counter the Owner has not decided on: a candidate, or a confirmed claim disputed since its review. */
 const unresolved = (c: TopicClaim) => c.counter_count > 0 && (c.status === 'candidate' || c.review === 'disputed')
 
@@ -291,6 +297,7 @@ function Contradiction(props: CardProps) {
         <small>另一邊</small>
         {theirs.map((e) => <div key={e.id}>
           <Evidence e={e} title={title} />
+          {e.set_by && COUNTER_BY[e.set_by] && <small data-testid="v85-contradiction-by">{COUNTER_BY[e.set_by]}</small>}
           {e.ref.context && e.ref.context.replace(e.ref.quote, '').replace(/[\s。．.!?！？]/g, '') && <small data-testid="v85-contradiction-context">原文：{e.ref.context}</small>}
         </div>)}
       </div>
@@ -317,7 +324,7 @@ function Contradictions({ topicId, claims, title, onDone, onStale }: {
       <h3>矛盾與相反證據</h3>
       {open.length
         ? <>
-          <p className="why">兩份來源對同一件事說法相反。反例只算檢查結果是「相反」的引文；時期或條件不同的，不算矛盾。</p>
+          <p className="why">兩份來源對同一件事的說法看起來相反。本機比對只記下用字相同、只差數字或否定的兩句，寫明的時期或條件不同時不記。兩邊也可能都成立，請你看過兩邊再決定。</p>
           {open.map((c) => <Contradiction key={`${c.id}:${c.version}`} c={c} title={title} onDone={onDone} onStale={onStale} />)}
         </>
         : <p className="lnone">沒有待你決定的矛盾。Sai 萃取精華時，會把每條主張和其他主題的主張比對；找到說法相反的來源，就列在這裡。</p>}

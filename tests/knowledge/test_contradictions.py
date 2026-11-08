@@ -42,7 +42,7 @@ def _two(tmp_path, a="老苔酵種每 12 小時餵一次。", b="老苔酵種每
 
 def test_the_local_pass_records_each_side_as_the_others_counter_evidence(tmp_path):
     library, store, ids, x, y = _two(tmp_path)
-    assert contradictions.record_local(library) == {"written": 2, "time": 0, "condition": 0}
+    assert contradictions.record_local(library) == {"written": 2, "time": 0, "condition": 0, "wording": 0}
     got = {c.id: c for c in store.list()}
     for claim, other in ((got[x.id], ids[1]), (got[y.id], ids[0])):
         assert claim.counter_count == 1 and claim.status == "candidate"
@@ -77,6 +77,60 @@ def test_another_period_or_condition_is_not_a_contradiction(tmp_path, a, why):
     out = contradictions.record_local(library)
     assert out["written"] == 0 and out[why] == 2
     assert all(c.counter_count == 0 for c in store.list())
+
+
+@pytest.mark.parametrize("a, b", [("這套方法適合小團隊。", "這套方法不適合大團隊。"),
+                                  ("老苔酵種在冬天每 12 小時餵一次。", "老苔酵種在夏天每 24 小時餵一次。"),
+                                  ("跑步每週 3 次可以改善心肺。", "每週 5 次。")])
+def test_wordings_that_differ_beyond_a_number_or_a_negation_are_not_written(tmp_path, a, b):
+    library, store, _ids, _x, _y = _two(tmp_path, a=a, b=b)
+    assert contradictions.record_local(library)["written"] == 0
+    assert all(c.counter == [] for c in store.list())
+
+
+@pytest.mark.parametrize("a, b", [("冬天", "夏天"), ("早上", "晚上"), ("on weekdays", "on weekends"), ("週一", "週末")])
+def test_another_season_part_of_day_or_weekday_is_another_period(a, b):
+    assert contradictions.differs(f"老苔酵種 {a} 要餵", f"老苔酵種 {b} 要餵") == "time"
+    assert contradictions.differs(f"老苔酵種 {a} 要餵", f"老苔酵種 {a} 要餵") is None
+
+
+def test_the_local_pass_reads_once_and_writes_one_op_for_every_hit(tmp_path, monkeypatch):
+    texts = ("老苔酵種每 12 小時餵一次。", "老苔酵種每 24 小時餵一次。", "老苔酵種每 36 小時餵一次。")
+
+    def build(root):
+        library, ids = _library(root, *texts)
+        store = ClaimStore.for_library(library)
+        for sid, t in zip(ids, texts):
+            _claim(store, sid, t.rstrip("。"), t.rstrip("。"))
+        return library, store
+
+    def counters(store):
+        return sorted((c.text, e.ref.quote, e.support_label)
+                      for c in store.list() for e in c.counter)
+
+    library, store = build(tmp_path / "one")
+    before = len(store.file.read_text(encoding="utf-8").splitlines())
+    loads = []
+    real = ClaimStore._load
+    monkeypatch.setattr(ClaimStore, "_load", lambda self: loads.append(1) or real(self))
+    assert contradictions.record_local(library)["written"] == 6
+    assert len(loads) == 2  # one list, one batch write: not one reload per hit
+    assert len(store.file.read_text(encoding="utf-8").splitlines()) == before + 1
+    monkeypatch.setattr(ClaimStore, "_load", real)
+
+    ref_library, ref_store = build(tmp_path / "each")
+    for _near, a, _b, ev in contradictions._pairs(ref_store.list()):
+        contradictions._add(ref_store, ref_library, a.id, ev)
+    assert counters(store) == counters(ref_store) and len(counters(store)) == 6
+
+
+def test_a_batch_counts_only_rows_it_writes(tmp_path):
+    library, store, ids, x, y = _two(tmp_path)
+    ref = EvidenceRef(source_id=ids[1], quote="老苔酵種每 24 小時餵一次", independence_key=ids[1], origin="contradiction")
+    check = {"label": "SUPPORTED", "basis": "quote_in_source"}
+    assert len(store.add_evidence_many([(x.id, "counter", ref, check), (x.id, "counter", ref, check)])) == 1
+    assert store.add_evidence_many([(x.id, "counter", ref, check)]) == []
+    assert store.verify()["ok"]
 
 
 def test_one_source_never_counters_a_claim_it_supports(tmp_path):
@@ -134,6 +188,32 @@ def test_the_model_check_previews_without_sending_and_needs_consent(tmp_path):
                         "contradictions")
     assert err.value.code == "consent_mismatch"
     assert router.requests == [] and all(c.counter == [] for c in store.list())
+
+
+def test_pairs_about_another_period_are_never_sent_to_a_model(tmp_path):
+    a, b = "老苔酵種在冬天適合放在冰箱保存。", "老苔酵種在夏天最好放在室溫保存。"
+    library, ids = _library(tmp_path, a, b)
+    store = ClaimStore.for_library(library)
+    x = _claim(store, ids[0], a.rstrip("。"), a.rstrip("。"))
+    _claim(store, ids[1], b.rstrip("。"), b.rstrip("。"))
+    assert contradictions.to_ask(store, x.topic_ids[0]) == []
+    assert claim_check.preview(store, FakeRouter(_labels("CONTRADICTED")), ROUTE, x.topic_ids[0],
+                               "contradictions")["error"] == "nothing_to_check"
+
+
+def test_a_correction_after_the_preview_breaks_the_consent(tmp_path):
+    _library, store, topic_id = _open_pair(tmp_path)
+    x = next(c for c in store.list() if "冰箱" in c.text)
+    router = FakeRouter(_labels("CONTRADICTED"))
+    view = claim_check.preview(store, router, ROUTE, topic_id, "contradictions")
+    before = {r["pair"][1].id: r["id"] for r in contradictions.to_ask(store, topic_id) if r["pair"][0] == x.id}
+    store.act(x.id, "correct", x.version, "老苔酵種適合放在冰箱裡保存")
+    after = {r["pair"][1].id: r["id"] for r in contradictions.to_ask(store, topic_id) if r["pair"][0] == x.id}
+    assert before.keys() == after.keys() and set(before.values()).isdisjoint(after.values())
+    with pytest.raises(ClaimError) as err:
+        claim_check.run(store, router, ROUTE, {"topic_id": topic_id, "consent": _consent(view)}, "contradictions")
+    assert (err.value.code, err.value.extra["reason"]) == ("consent_mismatch", "scope_changed")
+    assert router.requests == []
 
 
 @pytest.mark.parametrize("label, counted", [("CONTRADICTED", 1), ("NEUTRAL", 0)])
