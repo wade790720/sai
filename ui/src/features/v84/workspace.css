@@ -28,11 +28,6 @@
 .v84r.showmock g[data-mock] { outline: none; }
 .v84r .v84r-mockframe rect { fill: none; stroke: var(--v84r-mock-line); stroke-dasharray: 5 4; vector-effect: non-scaling-stroke; }
 .v84r .v84r-mockframe > text:first-of-type { fill: var(--v84r-mock-text); font-size: calc(var(--sai-fs-12) * var(--ik)); }
-/* The 待歸架 box scales as one piece with the camera, so its text keeps the same place inside it at every zoom. */
-.v84r .intake > .v84r-mockframe { transform: scale(var(--ik)); }
-.v84r .intake > .v84r-mockframe > text:first-of-type { font-size: var(--sai-fs-12); }
-.v84r .intake > .v84r-mockframe .dl { font-size: var(--sai-fs-14); }
-.v84r .intake > .v84r-mockframe .dsub, .v84r .intake > .v84r-mockframe .inum { font-size: var(--sai-fs-12); }
 .v84r [hidden] { display: none !important; }
 
 .v84r .v84r-mockchip, .v84r .v84r-realchip, .v84r .v84r-partchip {

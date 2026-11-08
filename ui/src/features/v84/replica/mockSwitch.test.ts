@@ -553,6 +553,7 @@ describe('「顯示 MOCK」 on', () => {
     const topic = side.querySelector<HTMLElement>('[data-t]')!.dataset.t!
     await h.go(`topic:${topic}`)
     await settle()
+    await vi.waitFor(() => expect(root.querySelector('#tdoc')?.textContent).toContain('這個區域還沒有概念'))
     expect(root.querySelector('#tdoc')?.textContent).not.toContain('真資料')
   })
 
