@@ -8,7 +8,7 @@ const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&l
 const CHIPS: [string[], (n: number) => string][] = [
   [['source_imported'], (n) => `讀了 ${n} 份新來源`],
   [['summary_revised'], (n) => `改了 ${n} 個理解`],
-  [['concept_created'], (n) => `新增 ${n} 個概念`],
+  [['concept_created'], (n) => `提出 ${n} 個概念`],
   [['concepts_merged'], (n) => `合併了 ${n} 組概念`],
   [['personal_context_changed'], (n) => `更新了 ${n} 項個人脈絡`],
   [['library_restructured', 'domain_created'], (n) => `整理了 ${n} 次書架`],

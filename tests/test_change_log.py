@@ -9,7 +9,7 @@ import pytest
 from sai import changes
 from sai.knowledge.claims import ClaimStore, EvidenceRef
 from sai.changes import KINDS, ChangeLogStore
-from sai.cognition.candidates import CandidateKind, KnowledgeCandidate, KnowledgeCandidateStore
+from sai.cognition.candidates import CandidateError, CandidateKind, KnowledgeCandidate, KnowledgeCandidateStore
 from sai.cognition.universe import UniverseRef
 from sai.knowledge.models import KnowledgeScope, KnowledgeScopeKind
 from sai.knowledge.workspace_store import promote_bundle
@@ -29,7 +29,7 @@ def _concept(title: str) -> KnowledgeCandidate:
     return KnowledgeCandidate(kind=CandidateKind.CONCEPT, owner=UniverseRef.for_workspace(WS), title=title)
 
 
-def test_each_of_the_eight_change_points_writes_one_row(tmp_path):
+def test_each_change_point_writes_one_row(tmp_path):
     library, _service, ids, view = _setup(tmp_path, FILES)
     run_id = next(i["run_id"] for i in view["items"] if i["status"] == "STAGED")
     source_id = f"source.ingest.{run_id}"
@@ -50,9 +50,16 @@ def test_each_of_the_eight_change_points_writes_one_row(tmp_path):
     store.merge(keep.id, [drop.id], workspace_id=WS)
     core = SimpleNamespace(library=library, workspace_id=WS)
     add_version(core, "topic:評估", "s", "first", [source_id], "zh-TW")
-    DomainCandidateStore(persist=True, persist_dir=tmp_path / "dom").form_or_reinforce(
+    domains = DomainCandidateStore(persist=True, persist_dir=tmp_path / "dom")
+    baking = domains.form_or_reinforce(
         workspace_id=WS, label="烘焙",
         observation=DomainObservation(support_kind=SupportKind.EXPLICIT_USER_NAMED, observation_ref="r1"))
+    domains.confirm(baking.id)
+    store.set_status(keep.id, "CONFIRMED")
+    store.set_status(drop.id, "REJECTED")
+    domains.reject(domains.form_or_reinforce(
+        workspace_id=WS, label="園藝",
+        observation=DomainObservation(support_kind=SupportKind.EXPLICIT_USER_NAMED, observation_ref="r2")).id)
     context = PersonalContextStore(persist=True, persist_dir=tmp_path / "ctx")
     first = context.create(category="PROJECT", title="Site", content="ship it", workspace_id=WS)
     context.update_supersede(first.id, content="ship it in May")
@@ -173,3 +180,42 @@ def test_changes_route_scopes_to_the_workspace_and_rejects_bad_times(monkeypatch
         assert _call("GET", f"{base}/v1/changes?tz_offset_minutes=9999")[0] == 400
     finally:
         httpd.shutdown()
+
+
+def test_decisions_are_logged_apart_from_proposals_and_never_twice(tmp_path):
+    store = KnowledgeCandidateStore(persist=True, persist_dir=tmp_path / "cand")
+    accepted, refused = store.append(_concept("Alpha")), store.append(_concept("Zebra"))
+    store.set_status(accepted.id, "CONFIRMED")
+    store.set_status(refused.id, "REJECTED")
+    with pytest.raises(CandidateError):
+        store.set_status(accepted.id, "CONFIRMED")  # a resent confirm changes nothing
+    domains = DomainCandidateStore(persist=True, persist_dir=tmp_path / "dom")
+    obs = DomainObservation(support_kind=SupportKind.EXPLICIT_USER_NAMED, observation_ref="r1")
+    domain = domains.form_or_reinforce(workspace_id=WS, label="烘焙", observation=obs)
+    for _ in range(2):
+        domains.confirm(domain.id)
+    other = domains.form_or_reinforce(workspace_id=WS, label="園藝", observation=obs)
+    for _ in range(2):
+        domains.reject(other.id)
+
+    def line(kind):
+        return [(r["subject_id"], r["summary"]) for r in _rows(kind=kind)]
+
+    assert line(changes.CONCEPT_CREATED)[0] == (accepted.id, "New concept: Alpha")
+    assert line(changes.CONCEPT_ACCEPTED) == [(accepted.id, "Accepted concept: Alpha")]
+    assert line(changes.CONCEPT_REJECTED) == [(refused.id, "Rejected concept: Zebra")]
+    assert line(changes.DOMAIN_ACCEPTED) == [(domain.id, "Accepted domain: 烘焙")]
+    assert line(changes.DOMAIN_REJECTED) == [(other.id, "Rejected domain: 園藝")]
+    assert len(_rows(kind="concept_created,domain_created")) == 4  # proposals stay
+    both = ChangeLogStore().query(kind="concept_accepted,concept_rejected")
+    assert both["counts"] == {"concept_accepted": 1, "concept_rejected": 1}
+
+
+def test_an_unpersisted_store_logs_no_decision():
+    store = KnowledgeCandidateStore(persist=False)
+    store.set_status(store.append(_concept("Quiet")).id, "CONFIRMED")
+    domains = DomainCandidateStore(persist=False)
+    domains.confirm(domains.form_or_reinforce(
+        workspace_id=WS, label="靜",
+        observation=DomainObservation(support_kind=SupportKind.EXPLICIT_USER_NAMED, observation_ref="r")).id)
+    assert _rows() == []

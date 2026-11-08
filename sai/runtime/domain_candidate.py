@@ -36,7 +36,7 @@ from pathlib import Path
 from typing import Any, Optional
 from uuid import uuid4
 
-from sai.changes import DOMAIN_CREATED, record_change
+from sai.changes import DOMAIN_ACCEPTED, DOMAIN_CREATED, DOMAIN_REJECTED, record_change
 from sai.cognition.universe import DEFAULT_OWNER_ID, universe_id_for_workspace
 from sai.errors import PersistenceError
 from sai.jsonl_store import append_jsonl_line, read_jsonl_safe
@@ -410,7 +410,15 @@ class DomainCandidateStore:
             meta = dict(old.metadata)
             if reason:
                 meta["rejection_reason"] = reason
-            return self._append_and_index(replace(old, lifecycle=REJECTED_STATUS, updated_at=_utcnow(), metadata=meta))
+            saved = self._append_and_index(replace(old, lifecycle=REJECTED_STATUS, updated_at=_utcnow(), metadata=meta))
+            if old.lifecycle != REJECTED_STATUS:  # a repeated reject appends a row but decides nothing new
+                self._record_decision(DOMAIN_REJECTED, "Rejected", saved)
+            return saved
+
+    def _record_decision(self, kind: str, verb: str, saved: DomainCandidate) -> None:
+        if self._persist:
+            record_change(kind, subject_kind="domain", subject_id=saved.id,
+                          summary=f"{verb} domain: {saved.label}", tenant_id=saved.workspace_id)
 
     def confirm(self, candidate_id: str, *, by: str = "user") -> Optional[DomainCandidate]:
         """WORLD-001D. Lifecycle-only: the SAME DomainCandidate id survives —
@@ -427,7 +435,9 @@ class DomainCandidateStore:
             meta = dict(old.metadata)
             meta["confirmed_by"] = by
             meta["confirmed_at"] = _utcnow()
-            return self._append_and_index(replace(old, lifecycle=CONFIRMED_STATUS, updated_at=_utcnow(), metadata=meta))
+            saved = self._append_and_index(replace(old, lifecycle=CONFIRMED_STATUS, updated_at=_utcnow(), metadata=meta))
+            self._record_decision(DOMAIN_ACCEPTED, "Accepted", saved)
+            return saved
 
     def rename(self, candidate_id: str, *, new_label: str, by: str = "user") -> Optional[DomainCandidate]:
         """WORLD-001D. Same id, same normalized-label-identity discipline

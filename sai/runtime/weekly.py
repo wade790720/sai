@@ -22,7 +22,7 @@ from pathlib import Path
 from typing import Any, Optional
 from uuid import uuid4
 
-from sai.changes import PERSONAL_CONTEXT_CHANGED, ChangeLogStore
+from sai.changes import CONCEPT_REJECTED, DOMAIN_REJECTED, PERSONAL_CONTEXT_CHANGED, ChangeLogStore
 from sai.jsonl_store import append_jsonl_line, read_jsonl_safe
 from sai.models.call_log import call_scope
 from sai.models.secrets import scrub_secrets
@@ -99,10 +99,19 @@ def _evidence(core: Any, monday: date, offset_minutes: int) -> tuple[dict[str, A
     recalls = [r for r in core.daily.list_recalls(ws) if in_week(r.get("date"))]
     observed = daily_mod.observations(reviews, {d: p for d, p in plans.items() if in_week(d)})
 
+    # A rejection can come after the week; its subject's earlier rows must stay nameless too.
+    later = ChangeLogStore().query(since=first, tenant_id=ws, offset_minutes=offset_minutes)["changes"]
+    rejected = {c.get("subject_id") for c in later if c["kind"] in (CONCEPT_REJECTED, DOMAIN_REJECTED)}
     evidence: list[dict[str, str]] = []
     for row in log["changes"]:
         # A personal-context summary carries a title the person may have deleted or never confirmed.
-        text = "改過個人脈絡" if row["kind"] == PERSONAL_CONTEXT_CHANGED else str(row.get("summary") or row["kind"])
+        # A rejected name is not something the person wants Sai to talk about.
+        if row["kind"] == PERSONAL_CONTEXT_CHANGED:
+            text = "改過個人脈絡"
+        elif row.get("subject_id") in rejected:
+            text = "退回了一項提案"
+        else:
+            text = str(row.get("summary") or row["kind"])
         evidence.append({"id": str(row.get("id")), "kind": "change", "at": str(row["at"]), "text": text})
     for r in sorted(reviews, key=lambda r: r.date):
         said = "；".join(x for x in (r.learned and f"學到：{r.learned}", r.blocked and f"卡住：{r.blocked}") if x)

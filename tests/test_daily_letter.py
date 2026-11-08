@@ -192,3 +192,27 @@ def test_sentence_with_a_number_missing_from_its_evidence_is_dropped():
                             {"text": "共讀了 37 份。", "refs": [row["id"]]}]]}
     letter = _letter(Writer(json.dumps(body, ensure_ascii=False)))
     assert [s["text"] for p in letter["paragraphs"] for s in p] == ["讀了 notes-2024.md。"]
+
+
+def _decision(kind, subject_id, summary, minutes_ago):
+    return ChangeLogStore().append({"id": f"chg_{kind}_{subject_id}", "tenant_id": WS, "version": 1,
+                                    "at": (datetime.now(timezone.utc) - timedelta(minutes=minutes_ago)).isoformat(timespec="seconds"),
+                                    "kind": kind, "subject_kind": "concept", "subject_id": subject_id,
+                                    "summary": summary, "refs": []})
+
+
+def test_a_day_with_only_a_rejection_makes_no_call():
+    _decision(changes.CONCEPT_REJECTED, "c_zed", "Rejected concept: 被拒的名字", 5)
+    writer = Writer("{}")
+    letter = _letter(writer)
+    assert (letter["status"], letter["total"]) == ("empty", 1) and writer.calls == []
+
+
+def test_a_rejected_name_is_gone_with_its_proposal_but_an_accepted_one_stays():
+    _decision(changes.CONCEPT_CREATED, "c_zed", "New concept: 被拒的名字", 20)
+    _decision(changes.CONCEPT_REJECTED, "c_zed", "Rejected concept: 被拒的名字", 5)
+    kept = _decision(changes.CONCEPT_ACCEPTED, "c_ok", "Accepted concept: 採納的名字", 6)
+    writer = Writer(json.dumps({"paragraphs": [[{"text": "採納了一個概念。", "refs": [kept["id"]]}]]}, ensure_ascii=False))
+    letter = _letter(writer)
+    assert "採納的名字" in writer.calls[0] and "被拒的名字" not in writer.calls[0]
+    assert letter["total"] == 3 and "被拒的名字" not in LetterStore().path.read_text("utf-8")

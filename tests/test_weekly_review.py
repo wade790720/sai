@@ -211,3 +211,21 @@ def test_a_foreign_origin_is_refused_on_both_routes(api):
     assert _call("POST", f"{base}/v1/reviews/weekly", {"week": "2026-11-04"}, origin="https://evil.example")[0] == 403
     assert core.router.calls == 0
     assert _get(base)["numbers"]["changes"] == 1  # the UI origin still works
+
+
+def test_a_rejected_name_never_reaches_the_model_but_an_accepted_one_does(api):
+    core, base = api
+    for at, kind, sid, name in (("2026-11-03T10:00:00+00:00", "concept_created", "c_zed", "New concept: 被拒的名字"),
+                                ("2026-11-04T10:00:00+00:00", "concept_rejected", "c_zed", "Rejected concept: 被拒的名字"),
+                                ("2026-11-06T10:00:00+00:00", "concept_created", "c_late", "New concept: 晚到的名字"),
+                                ("2026-11-05T10:00:00+00:00", "concept_accepted", "c_ok", "Accepted concept: 採納的名字"),
+                                ("2026-11-12T10:00:00+00:00", "concept_rejected", "c_late", "Rejected concept: 晚到的名字")):
+        ChangeLogStore().append({"id": f"chg_{at}", "tenant_id": core.workspace_id, "version": 1, "at": at, "kind": kind,
+                                 "subject_kind": "concept", "subject_id": sid, "summary": name, "refs": []})
+    prompts = []
+    core.router.generate_request = lambda request, **_kw: (prompts.append(request.prompt), ModelResponse(
+        text="這週有變動。[E1]", provider="fake", model="m1", status="ok"))[1]
+    status, body = _call("POST", f"{base}/v1/reviews/weekly", {"week": "2026-11-04"})
+    assert status == 200 and "採納的名字" in prompts[0]
+    assert "被拒的名字" not in prompts[0] and "晚到的名字" not in prompts[0]
+    assert "被拒的名字" not in json.dumps(body, ensure_ascii=False)

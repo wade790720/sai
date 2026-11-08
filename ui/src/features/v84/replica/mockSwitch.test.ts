@@ -280,7 +280,7 @@ describe('區域頁 with stored facts', () => {
     expect(side).toContain('5 份來源')
     expect(side).toContain('已 2 個月')
     expect(side).toContain('上次有新內容：今天')
-    expect(side).toContain('這個月多了 2 份來源，新增 4 個概念。')
+    expect(side).toContain('這個月多了 2 份來源，提出 4 個概念。')
     expect(side).toContain('目前還沒有任何功能照它動作')
     expect(side).not.toContain('我直接整理')
     expect(root.querySelectorAll('#mapside .spark rect')).toHaveLength(3)
@@ -432,6 +432,37 @@ describe('週回顧 reads the runtime', () => {
     const note = root.querySelector('#margin .note[data-for="w0"]')!
     expect(note.textContent).toContain('Imported: 睡眠筆記')
     expect(note.textContent).toContain('每日回顧：完成 2 件')
+  })
+
+  it('filters the change counts by what Sai proposed and what the Owner decided', async () => {
+    const mixed: WeeklyReview = {
+      ...week,
+      numbers: { ...week.numbers, changes: 6, changes_by_kind: { source_imported: 1, concept_created: 3, concept_accepted: 1, domain_rejected: 1 } },
+    }
+    const h = start({ weekly: { load: () => Promise.resolve(mixed), write: never } })
+    await h.go('doc:review')
+    await settle()
+    const doc = () => root.querySelector('#doc')!.textContent
+    expect(doc()).toContain('知識有 6 項變動')
+    root.querySelector<HTMLElement>('[data-wkf="made"]')!.click()
+    expect(doc()).toContain('知識有 3 項變動')
+    expect(doc()).toContain('提出概念 3')
+    expect(doc()).not.toContain('匯入來源')
+    root.querySelector<HTMLElement>('[data-wkf="yes"]')!.click()
+    expect(doc()).toContain('採納概念 1')
+    expect(doc()).not.toContain('提出概念')
+    root.querySelector<HTMLElement>('[data-wkf="no"]')!.click()
+    expect(doc()).toContain('拒絕區域 1')
+    root.querySelector<HTMLElement>('[data-wkf="all"]')!.click()
+    expect(doc()).toContain('知識有 6 項變動')
+  })
+
+  it('says so when the chosen event type has no change this week', async () => {
+    const h = start({ weekly: { load: () => Promise.resolve(week), write: never } })
+    await h.go('doc:review')
+    await settle()
+    root.querySelector<HTMLElement>('[data-wkf="yes"]')!.click()
+    expect(root.querySelector('#doc')!.textContent).toContain('這一類這週沒有變動')
   })
 
   it('keeps the numbers and says so when the summary cannot be written', async () => {

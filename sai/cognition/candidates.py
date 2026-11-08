@@ -42,7 +42,7 @@ from uuid import uuid4
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
-from sai.changes import CONCEPT_CREATED, CONCEPTS_MERGED, record_change
+from sai.changes import CONCEPT_ACCEPTED, CONCEPT_CREATED, CONCEPT_REJECTED, CONCEPTS_MERGED, record_change
 from sai.cognition.universe import UniverseRef
 from sai.errors import PersistenceError
 from sai.knowledge.concept_key import concept_key
@@ -621,7 +621,15 @@ class KnowledgeCandidateStore:
             update: dict[str, Any] = {"status": new_status}
             if extra_metadata:
                 update["metadata"] = {**dict(current.metadata), **extra_metadata}
-            return self.append(current.model_copy(update=update))
+            saved = self.append(current.model_copy(update=update))
+            decided = {CONFIRMED_STATUS: (CONCEPT_ACCEPTED, "Accepted"), REJECTED_STATUS: (CONCEPT_REJECTED, "Rejected")}.get(new_status)
+            if decided and self._persist and saved.kind is CandidateKind.CONCEPT:
+                record_change(
+                    decided[0], subject_kind="concept", subject_id=saved.id,
+                    summary=f"{decided[1]} concept: {saved.title}", refs=list(saved.source_refs),
+                    tenant_id=saved.owner.workspace_id,
+                )
+            return saved
 
     def revise(
         self,

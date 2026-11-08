@@ -168,7 +168,7 @@ const ANSWER=[
 const ORDER=['doc','topic','district','city'];
 let LV='doc',DOC='letter',FT='t_boundary',FD='d_arch',Y10=false,busy=false,VSEL=4,SPENT=38;
 if(!MOCK){FD=DIST[0]?DIST[0].id:null;FT=DIST[0]?DIST[0].topics[0][0]:null}
-const ST={},OVR={},Q={q1:null,q2:null,rule:null},WK={week:undefined,cur:null,data:null,state:'idle',writing:false,msg:''};
+const ST={},OVR={},Q={q1:null,q2:null,rule:null},WK={week:undefined,cur:null,data:null,state:'idle',writing:false,msg:'',f:'all'};
 let CONVO=null,NUDGED=false;
 
 /* ───────── 時間線 ───────── */
@@ -241,7 +241,8 @@ ${propsHTML()}${ADAPT.todayHTML}${MOCK?`<div class="v84r-mockblock" data-mock="�
 <p class="used">用了：SPEC.yaml、ADR-062、AGENTS.md，和 1 則你的記憶。送出 3 段文字給 Claude（1.4k tokens · NT$0.6）。</p><a class="lnk" data-go="trail:q1" style="margin-top:10px">在星圖上看思考軌跡 →</a></div>${fuHTML()}`,
  review:()=>{if(WK.state==='idle')queueMicrotask(()=>wkLoad(WK.week));return wkHTML()},
  self:()=>'<div id="v84self"></div>'};
-const WKIND={source_imported:'匯入來源',source_activated:'啟用來源',concept_created:'新增概念',concepts_merged:'合併概念',library_restructured:'整理圖書館',summary_revised:'改寫理解',domain_created:'新增區域',personal_context_changed:'改過個人脈絡'};
+const WKIND={source_imported:'匯入來源',source_activated:'啟用來源',concept_created:'提出概念',concept_accepted:'採納概念',concept_rejected:'拒絕概念',concepts_merged:'合併概念',library_restructured:'整理圖書館',summary_revised:'改寫理解',domain_created:'提出區域',domain_accepted:'採納區域',domain_rejected:'拒絕區域',personal_context_changed:'改過個人脈絡',claim_changed:'改過主張'};
+const WKFILTER=[['all','全部',null],['made','提出',['concept_created','domain_created']],['yes','採納',['concept_accepted','domain_accepted']],['no','拒絕',['concept_rejected','domain_rejected']]];
 const wkShift=(iso,n)=>{const d=new Date(iso+'T00:00:00Z');d.setUTCDate(d.getUTCDate()+n);return d.toISOString().slice(0,10)};
 const wkDay=iso=>`${+iso.slice(5,7)}/${+iso.slice(8)}`;
 function wkLoad(week){WK.week=week;WK.state='loading';WK.msg='';if(DOC==='review'&&LV==='doc')renderDoc();
@@ -256,8 +257,10 @@ function wkHTML(){const d=WK.data;
  const nav=`<div class="rvbar"><button class="opt" data-wk="-1">← 上一週</button><button class="opt" data-wk="1"${w.start===WK.cur?' disabled':''}>下一週 →</button></div>`;
  const head=`<div class="dateline">週回顧 · ${wkDay(w.start)}–${wkDay(w.end)}</div><h1 class="greet">這一週</h1>${nav}`;
  if(n.empty)return head+`<p class="empty">這一週沒有紀錄。</p><p class="empty"><a class="lnk" data-go="doc:lib">到圖書館匯入一份來源 →</a></p>`;
- const rows=[];
- if(n.changes)rows.push(`<li><b>知識有 ${n.changes} 項變動</b><span>${Object.entries(n.changes_by_kind).map(([k,c])=>`${esc(WKIND[k]||k)} ${c}`).join(' · ')}</span></li>`);
+ const rows=[];let bar="";
+ if(n.changes){const only=WKFILTER.find(x=>x[0]===WK.f)[2],ent=Object.entries(n.changes_by_kind).filter(([k])=>!only||only.includes(k)),sum=ent.reduce((a,[,c])=>a+c,0);
+  bar=`<div class="rvbar" role="group" aria-label="依事件類型過濾">${WKFILTER.map(([id,l])=>`<button class="opt${id===WK.f?' pri':''}" data-wkf="${id}" aria-pressed="${id===WK.f}">${l}</button>`).join('')}</div>`;
+  rows.push(sum?`<li><b>知識有 ${sum} 項變動</b><span>${ent.map(([k,c])=>`${esc(WKIND[k]||k)} ${c}`).join(' · ')}</span></li>`:`<li><b>這一類這週沒有變動</b><span>選「全部」看這週所有的變動。</span></li>`)}
  if(n.plans_confirmed)rows.push(`<li><b>確認了 ${n.plans_confirmed} 天的計畫</b><span>完成 ${n.plan_items_done} / ${n.plan_items} 件</span></li>`);
  if(n.reviews)rows.push(`<li><b>寫了 ${n.reviews} 天的每日回顧</b></li>`);
  if(n.recall_answers)rows.push(`<li><b>回答了 ${n.recall_answers} 個每日提問</b></li>`);
@@ -265,7 +268,7 @@ function wkHTML(){const d=WK.data;
  const s=d.summary;
  const sum=s?`<p class="para">${s.sentences.map((x,i)=>`<span class="s ink" data-n="w${i}">${esc(x.text)}</span>`).join('')}</p>${s.stale?'<p class="para small">這週之後又有新紀錄，上面的摘要還沒包含它們。</p>':''}`:'';
  const ask=(!s||s.stale)?`<p class="para small"><button class="opt pri" id="wkwrite"${WK.writing?' disabled':''}>${WK.writing?'正在寫…':s?'重寫這週的摘要':'請 Sai 寫這週的摘要'}</button></p>`:'';
- return head+`<h3 class="sh">數字</h3><ul class="srcs">${rows.join('')}</ul>${obs.length?`<h3 class="sh">新的觀察</h3><ul class="srcs">${obs.map(o=>`<li><b>${esc(o.text)}</b></li>`).join('')}</ul>`:''}<h3 class="sh">摘要</h3>${sum}${WK.msg?`<p class="empty">${esc(WK.msg)}</p>`:''}${ask}`}
+ return head+`<h3 class="sh">數字</h3>${bar}<ul class="srcs">${rows.join('')}</ul>${obs.length?`<h3 class="sh">新的觀察</h3><ul class="srcs">${obs.map(o=>`<li><b>${esc(o.text)}</b></li>`).join('')}</ul>`:''}<h3 class="sh">摘要</h3>${sum}${WK.msg?`<p class="empty">${esc(WK.msg)}</p>`:''}${ask}`}
 function wkNotes(){const d=WK.data,s=d&&d.summary;if(!s)return[];const ev=Object.fromEntries(d.evidence.map(e=>[e.id,e]));
  return s.sentences.map((x,i)=>({f:'w'+i,h:'<b>根據</b>　'+x.cites.map(c=>ev[c]?esc(ev[c].text):'').filter(Boolean).join('<br>')}))}
 const undo=n=>` <a class="lnk" data-undo="${n}">復原</a>`;
@@ -478,7 +481,7 @@ function districtMeta(d,P){return [`${d.src} ${d.unit}`,`${P.sources} 份來源`
 function districtBlocks(d,P,links){
  const m=P.month,ms=P.months,bits=[],now=new Date(),cur=`${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,'0')}`;
  if(m.sources_added>0)bits.push(`這個月多了 ${m.sources_added} 份來源`);
- if(m.concepts_new>0)bits.push(`新增 ${m.concepts_new} 個概念`);
+ if(m.concepts_new>0)bits.push(`提出 ${m.concepts_new} 個概念`);
  const story=bits.length?bits.join('，')+'。':m.sources_added==null?'這個月還沒有新增概念。':m.sources_added===0?'這個月沒有新變化。':'這個月沒有新增。';
  const ai=Math.max(0,AUTO_KEYS.indexOf(P.automation));
  return `<h4>它怎麼長大的</h4>${ms.length>1?spark(ms.map(x=>x.sources),monthName(ms[0].month),ms[ms.length-1].month===cur?'這個月':monthName(ms[ms.length-1].month)):'<p class="empty">每天記一次來源數，過一個月就看得到它長大的樣子。</p>'}<p class="expl">${esc(story)}</p>
@@ -1109,7 +1112,7 @@ function onOpt(o){
 function wireArticle(a){a.addEventListener('click',e=>{
  if(e.target.closest('.pop'))return;
  const tl=e.target.closest('a.tl');if(tl){focusSent(tl.closest('.s'));FT=tl.dataset.topic;go('topic');return}
- const wk=e.target.closest('[data-wk]');if(wk){if(!wk.disabled)wkLoad(wkShift(WK.data.week.start,7*+wk.dataset.wk));return}if(e.target.id==='wkwrite'){wkWrite();return}
+ const wk=e.target.closest('[data-wk]');if(wk){if(!wk.disabled)wkLoad(wkShift(WK.data.week.start,7*+wk.dataset.wk));return}const wf=e.target.closest('[data-wkf]');if(wf){WK.f=wf.dataset.wkf;renderDoc();return}if(e.target.id==='wkwrite'){wkWrite();return}
  const o=e.target.closest('.opt');if(o){onOpt(o);return}
  const v=e.target.closest('.vers button');if(v){VSEL=+v.dataset.v;renderEss();return}
  const s=e.target.closest('.s.pencil,.claim.pencil,.sx');if(s&&!s.classList.contains('struck')&&!s.classList.contains('erased')){if(s.classList.contains('s'))focusSent(s);pop(s);return}
