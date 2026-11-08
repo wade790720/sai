@@ -23,9 +23,9 @@ BODIES = {
     "strategy.md": ("商業策略", "# 策略\n\n長期護城河來自使用者自己的資料。護城河 MOATTOKEN4410。\n"),
     "pricing.md": ("商業策略", "# 定價\n\n訂閱定價分三級。\n"),
     "architecture.md": ("整體架構", "# 架構\n\n資料各自存放在自己的邊界內。\n"),
-    # The triage reads a plan in the name and a first-person voice as Personal; the manifest decides.
-    "home/plan.md": ("開發流程", "# 計畫\n\n" + "我先寫測試，我再改程式，我會跑完整套。" * 8 + "\n"),
 }
+# The triage reads a plan in the name and a first-person voice as Personal; the Owner decides on the card.
+PERSONAL_FILE = {"home/plan.md": ("開發流程", "# 計畫\n\n" + "我先寫測試，我再改程式，我會跑完整套。" * 8 + "\n")}
 
 
 @pytest.fixture()
@@ -86,8 +86,50 @@ def test_a_secret_stops_the_run_and_the_report_has_no_value(tmp_path, capsys):
     manifest = write_manifest(tmp_path, bodies)
     assert imp.main(["--manifest", str(manifest), "--port", UNUSED_PORT]) == 2
     err = capsys.readouterr().err
-    assert "leaky.md (openai_style_key)" in err and key not in err and "a1B2c3D4" not in err
+    assert "leaky.md (runtime_key_shape_1)" in err and key not in err and "a1B2c3D4" not in err
     assert imp.main(["--manifest", str(manifest), "--check"]) == 2
+
+
+# Built from parts so this file never holds a working-looking secret.
+LEAKS = {
+    "short password": "password: Sai2026" + "x!",
+    "upper short password": "PASSWORD=abcd1234" + "efgh",
+    "zh password": "密碼：Sai2026" + "x!",
+    "zh key": "金鑰: abcd1234" + "efgh",
+    "full width colon": "api_key：abcd1234" + "efgh5678",
+    "backticked": "token = `abcd1234" + "efgh5678`",
+    "quoted json": '{"secret": "abcd1234' + 'efgh5678"}',
+    "google api key": "AIza" + "Sy" + "A" * 33,
+    "google refresh": "1//" + "0g" + "B" * 30,
+    "nvidia": "nvapi-" + "C" * 30,
+    "cerebras": "csk-" + "d" * 30,
+    "notion": "ntn_" + "E" * 30,
+    "notion legacy": "secret_" + "F" * 30,
+    "slack": "xoxb-" + "1234567890-" + "abcdef",
+    "bearer": "Authorization: Bearer " + "g" * 30,
+    "jwt": "eyJ" + "hbGciOiJIUzI1" + ".eyJzdWIiOiIxMjM0" + ".SflKxwRJSMeKKF2QT4",
+}
+
+
+@pytest.mark.parametrize("text", LEAKS.values(), ids=LEAKS.keys())
+def test_every_credential_format_stops_the_run_with_the_rule_name_only(tmp_path, capsys, text):
+    manifest = write_manifest(tmp_path, {**BODIES, "leaky.md": ("整體架構", f"# 設定\n\n{text}\n")})
+    assert imp.main(["--manifest", str(manifest), "--check"]) == 2
+    err = capsys.readouterr().err
+    assert "leaky.md (" in err and text.split()[-1].strip("`\"}") not in err
+
+
+def test_a_utf16_file_is_decoded_before_the_scan_and_binary_is_refused(tmp_path, capsys):
+    manifest = write_manifest(tmp_path)
+    leaky = tmp_path / "src" / "strategy.md"
+    leaky.write_bytes(("# x\n\npassword: Sai2026" + "x!\n").encode("utf-16"))
+    assert imp.main(["--manifest", str(manifest), "--check"]) == 2
+    assert "strategy.md (credential_assignment)" in capsys.readouterr().err
+    leaky.write_bytes(b"\x00\x01\x02 not text")
+    assert imp.main(["--manifest", str(manifest), "--check"]) == 2
+    assert "cannot scan" in capsys.readouterr().err
+    leaky.write_bytes("# 策略\n\n乾淨的內容。\n".encode("utf-16"))
+    assert imp.main(["--manifest", str(manifest), "--check"]) == 0
 
 
 def test_check_passes_a_clean_manifest_without_a_port(tmp_path, capsys):
@@ -101,21 +143,21 @@ def test_import_shelves_by_owner_and_a_rerun_changes_nothing(server, tmp_path, c
     argv = ["--manifest", str(manifest), "--port", str(port)]
 
     assert imp.main(argv) == 0
-    assert sai_topics(port) == {"商業策略": 2, "整體架構": 1, "開發流程": 1}
+    assert sai_topics(port) == {"商業策略": 2, "整體架構": 1}
     listed = get(port, "/v1/library/sources?domain=Sai")["sources"]
     assert len(listed) == len(BODIES)
     assert {get(port, f"/v1/library/sources/{s['id']}")["source"]["by"] for s in listed} == {"owner"}
-    assert all(s["active"] for s in listed)  # the plan-named, first-person file was activated too
+    assert all(s["active"] for s in listed)
 
     state_files = sorted((core.collections.root / "state").glob("*.json"))
     shelf_rows = core.library.file.read_text(encoding="utf-8")
     capsys.readouterr()
 
     assert imp.main(argv) == 0
-    assert "already imported: 4, to import: 0" in capsys.readouterr().out
+    assert "already imported: 3, to import: 0" in capsys.readouterr().out
     assert sorted((core.collections.root / "state").glob("*.json")) == state_files
     assert core.library.file.read_text(encoding="utf-8") == shelf_rows
-    assert sai_topics(port) == {"商業策略": 2, "整體架構": 1, "開發流程": 1}
+    assert sai_topics(port) == {"商業策略": 2, "整體架構": 1}
 
 
 def test_a_changed_file_is_imported_again_and_the_rest_are_not(server, tmp_path, capsys):
@@ -126,7 +168,7 @@ def test_a_changed_file_is_imported_again_and_the_rest_are_not(server, tmp_path,
     (tmp_path / "src" / "pricing.md").write_text("# 定價\n\n訂閱定價改成兩級。\n", encoding="utf-8")
     capsys.readouterr()
     assert imp.main(argv) == 0
-    assert "already imported: 3, to import: 1" in capsys.readouterr().out
+    assert "already imported: 2, to import: 1" in capsys.readouterr().out
     assert sai_topics(port)["商業策略"] == 2  # a new version of one document, not a third document
 
 
@@ -137,3 +179,20 @@ def test_questions_report_whether_the_expected_source_is_in_the_top_five(server,
     assert imp.main(["--manifest", str(manifest), "--port", str(port)]) == 0
     row = next(line for line in capsys.readouterr().out.splitlines() if line.startswith("| 護城河"))
     assert row.split(" | ")[2] == "yes"
+
+
+def test_a_personal_file_stays_on_its_card_and_the_others_are_shelved_once(server, tmp_path, capsys):
+    _core, port = server
+    manifest = write_manifest(tmp_path, {**BODIES, **PERSONAL_FILE})
+    argv = ["--manifest", str(manifest), "--port", str(port)]
+
+    assert imp.main(argv) == 1
+    err = capsys.readouterr().err
+    assert "home/plan.md (Personal signals: " in err and "first_person" in err
+    assert sai_topics(port) == {"商業策略": 2, "整體架構": 1}  # the activated files were shelved before the stop
+    assert len(get(port, "/v1/library/sources?domain=Sai")["sources"]) == len(BODIES)
+
+    assert imp.main(argv) == 1
+    assert "already imported: 3, to import: 1" in capsys.readouterr().out
+    assert sai_topics(port) == {"商業策略": 2, "整體架構": 1}
+    assert len(get(port, "/v1/library/sources?domain=Sai")["sources"]) == len(BODIES)

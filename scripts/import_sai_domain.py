@@ -13,6 +13,7 @@ Exit codes: 0 done, 1 the runtime failed or refused, 2 the manifest or a file is
 from __future__ import annotations
 
 import argparse
+import codecs
 import hashlib
 import json
 import re
@@ -28,16 +29,26 @@ REPO = Path(__file__).resolve().parents[1]
 ORIGIN = "http://localhost:5173"
 RUN_PREFIX = "source.ingest."
 
+sys.path.insert(0, str(REPO))
+from sai.models.secrets import _SECRET_PATTERNS  # noqa: E402  the key shapes the runtime already redacts
+
+_TAIL = r"[A-Za-z0-9_\-]{16,}"
+_LABEL = r"(?:api[_-]?key|secret|passw(?:or)?d|token|密碼|金鑰|密鑰|憑證|令牌)\w*"
 SECRET_RULES = {
-    "openai_style_key": re.compile(r"\bsk-[A-Za-z0-9_\-]{20,}"),
-    "groq_key": re.compile(r"\bgsk_[A-Za-z0-9]{20,}"),
-    "tavily_key": re.compile(r"\btvly-[A-Za-z0-9_\-]{16,}"),
-    "google_oauth_token": re.compile(r"\bya29\.[A-Za-z0-9_\-.]{20,}"),
+    **{f"runtime_key_shape_{n}": re.compile(r"\b" + p.pattern) for n, p in enumerate(_SECRET_PATTERNS, 1)},
+    "google_api_key": re.compile(r"\bAIza" + _TAIL),
+    "nvidia_key": re.compile(r"\bnvapi-" + _TAIL),
+    "cerebras_key": re.compile(r"\bcsk-" + _TAIL),
+    "notion_token": re.compile(r"\b(?:ntn_|secret_)" + _TAIL),
+    "slack_token": re.compile(r"\bxox[abprs]-[A-Za-z0-9\-]{10,}"),
+    "bearer_token": re.compile(r"(?i)\bbearer\s+[A-Za-z0-9._~+/=\-]{16,}"),
+    "jwt": re.compile(r"\beyJ[\w\-]{8,}\.[\w\-]{8,}\.[\w\-]{8,}"),
     "aws_access_key": re.compile(r"\bAKIA[0-9A-Z]{16}\b"),
     "github_token": re.compile(r"\bgh[pousr]_[A-Za-z0-9]{30,}"),
     "private_key_block": re.compile(r"-----BEGIN [A-Z ]*PRIVATE KEY-----"),
+    # A label, a colon or equals (half or full width), then 8 or more printable ASCII characters.
     "credential_assignment": re.compile(
-        r"(?i)(api[_-]?key|secret|passw(?:or)?d|token)\w*[\"']?\s*[:=]\s*[\"']?[A-Za-z0-9_\-/+=.]{16,}"),
+        r"(?i)" + _LABEL + r"[\"'`*]*\s*[:：=]\s*[\"'`]*[\x21\x23-\x26\x28-\x7e]{8,}"),
 }
 
 
@@ -50,9 +61,9 @@ class Entry(NamedTuple):
 
 
 class Failure(Exception):
-    def __init__(self, message: str, code: int) -> None:
+    def __init__(self, message: str, code: int, http: int = 0) -> None:
         super().__init__(message)
-        self.code = code
+        self.code, self.http = code, http
 
 
 def _label(given: str) -> str:
@@ -94,11 +105,21 @@ def load_manifest(manifest: Path, repo: Path = REPO) -> tuple[list[Entry], list[
     return entries, questions
 
 
+def _decode(entry: Entry) -> str:
+    """A UTF-16 file would hide every rule from a byte-wise scan, so decode it or refuse a file with NUL bytes."""
+    raw = entry.file.read_bytes()
+    if raw.startswith((codecs.BOM_UTF16_LE, codecs.BOM_UTF16_BE)):
+        return raw.decode("utf-16", errors="replace")
+    if b"\0" in raw:
+        raise Failure(f"cannot scan {entry.label}: it has NUL bytes and no UTF-16 mark, nothing was sent", 2)
+    return raw.decode("utf-8", errors="replace")
+
+
 def scan_secrets(entries: list[Entry]) -> list[tuple[str, str]]:
     """(label, rule name) for each file that matches a rule. Never the matched text."""
     hits = []
     for entry in entries:
-        text = entry.file.read_bytes().decode("utf-8", errors="replace")
+        text = _decode(entry)
         hits += [(entry.label, name) for name, rule in SECRET_RULES.items() if rule.search(text)]
     return hits
 
@@ -110,7 +131,7 @@ def _request(base: str, method: str, path: str, body: Optional[bytes] = None,
         with urllib.request.urlopen(req, timeout=300) as resp:
             return resp.read()
     except urllib.error.HTTPError as exc:
-        raise Failure(f"{method} {path} -> {exc.code} {exc.read()[:200].decode('utf-8', 'replace')}", 1) from None
+        raise Failure(f"{method} {path} -> {exc.code} {exc.read()[:200].decode('utf-8', 'replace')}", 1, exc.code) from None
     except urllib.error.URLError as exc:
         raise Failure(f"cannot reach the runtime at {base}: {exc.reason}", 1) from None
 
@@ -136,7 +157,9 @@ def already_imported(base: str, entries: list[Entry]) -> dict[str, str]:
             if sid not in hashes:
                 try:
                     hashes[sid] = hashlib.sha256(_request(base, "GET", f"/v1/library/sources/{urllib.parse.quote(sid, safe='')}/original")).hexdigest()
-                except Failure:
+                except Failure as exc:
+                    if exc.http != 404:  # only "no original stored" means not imported; anything else is a real fault
+                        raise
                     hashes[sid] = None
             if hashes[sid] == want:
                 found[entry.label] = sid
@@ -144,28 +167,44 @@ def already_imported(base: str, entries: list[Entry]) -> dict[str, str]:
     return found
 
 
+def _why(label: str, item: dict[str, Any]) -> str:
+    if item.get("route") == "personal" and item.get("signals"):
+        return f"{label} (Personal signals: {', '.join(item['signals'])}; the Owner decides on its card)"
+    return f"{label} ({item.get('reason') or item.get('status') or 'missing'})"
+
+
+def check_shelf_room(base: str, entries: list[Entry]) -> None:
+    """Codes are never reused, so a shelf past the limit fails on the move, after the uploads. Count first."""
+    domains = {d["domain"]: d for d in api(base, "GET", "/v1/library")["domains"]}
+    new_domains = {e.domain for e in entries if e.domain not in domains}
+    if len(new_domains) + sum(1 for d in domains.values() if d["code"] and d["code"] < 90) > 8:
+        raise Failure("no free domain code for: " + ", ".join(sorted(new_domains)), 1)
+    for domain in sorted({e.domain for e in entries}):
+        have = {t["topic"] for t in domains.get(domain, {}).get("topics", [])}
+        if len(have | {e.topic for e in entries if e.domain == domain}) > 9:
+            raise Failure(f"no free topic code on {domain}", 1)
+
+
 def import_new(base: str, entries: list[Entry]) -> dict[str, str]:
     """Upload, release, then the Owner shelf move. Returns label -> source id."""
+    check_shelf_room(base, entries)
     cid = api(base, "POST", "/v1/collections", {"name": "Sai domain import"})["collection"]["id"]
     for entry in entries:
         _request(base, "POST", "/v1/attachments", entry.file.read_bytes(), {
             "Content-Type": "application/octet-stream", "X-Sai-Collection": cid,
             "X-Sai-Path": urllib.parse.quote(entry.label)})
-    items = api(base, "POST", f"/v1/collections/{cid}/release", {})["collection"]["items"]
-    # The triage guesses Personal from a file name or a first-person voice. The manifest is the Owner's call.
-    waiting = [i["path"] for i in items if i["status"] == "STAGED" and not i.get("activated")]
-    if waiting:
-        api(base, "POST", f"/v1/collections/{cid}/confirm", {"routes": {p: "knowledge" for p in waiting}})
-        api(base, "POST", f"/v1/collections/{cid}/activate", {})
+    api(base, "POST", f"/v1/collections/{cid}/release", {})
     by_label = {i["original_path"]: i for i in api(base, "GET", f"/v1/collections/{cid}")["collection"]["items"]}
-    bad = [f"{e.label} ({by_label.get(e.label, {}).get('reason') or by_label.get(e.label, {}).get('status') or 'missing'})"
-           for e in entries if not by_label.get(e.label, {}).get("activated")]
-    if bad:
-        raise Failure("not activated: " + ", ".join(bad), 1)
-    ids = {e.label: RUN_PREFIX + by_label[e.label]["run_id"] for e in entries}
-    for entry in entries:  # after activation: promote shelves the source again as Sai
+    kept = [e for e in entries if not by_label.get(e.label, {}).get("activated")]
+    ids = {e.label: RUN_PREFIX + by_label[e.label]["run_id"] for e in entries if e not in kept}
+    for entry in entries:
+        if entry in kept:
+            continue
+        # after activation: promote shelves the source again as Sai
         api(base, "POST", f"/v1/library/sources/{urllib.parse.quote(ids[entry.label], safe='')}/shelf",
             {"domain": entry.domain, "topic": entry.topic})
+    if kept:  # the Owner decides a Personal file on its card; shelve the rest first so a rerun adds nothing twice
+        raise Failure("not activated: " + ", ".join(_why(e.label, by_label.get(e.label, {})) for e in kept), 1)
     return ids
 
 
