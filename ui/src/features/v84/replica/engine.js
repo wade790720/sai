@@ -1188,7 +1188,7 @@ $('#bFind').onclick=()=>TR.on?openPal():ADAPT.search();
 __on(window,'keydown',e=>{
  if((e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==='k'){if(TR.on){e.preventDefault();openPal()}return}
  if(e.key==='Escape'){if($('#help').classList.contains('on'))return toggleHelp(false);if($('#hint').classList.contains('on'))return dismissHint();if(CSEL)return clearCsel();if($('#pal').classList.contains('on'))return closePal();if(popEl)return closePop();if(TR.on||$('#tour').classList.contains('on'))return stopTour()}
- if(e.target.matches('input'))return;
+ if(e.target.closest('input,textarea,select,[contenteditable]'))return;
  if(TR.on&&e.key===' '){e.preventDefault();togglePause();return}
  if(TR.on&&e.key==='ArrowRight'){TR.fast=true;return}
  if(e.key==='-'||e.key==='_')zoomOut();else if(e.key==='='||e.key==='+')zoomIn();

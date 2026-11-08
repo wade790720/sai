@@ -1,4 +1,7 @@
-import type { SelfDocItem, SelfDocument } from '../../../lib/runtimeApi'
+import {
+  runtimeConfirmSelfItem, runtimeCorrectContext, runtimeDeleteContext, runtimeRejectSelfItem, runtimeSelfDocument,
+  type SelfDocItem, type SelfDocument,
+} from '../../../lib/runtimeApi'
 
 /**
  * PC-REVIEW-001: the simple review screen for Personal Context candidates.
@@ -11,6 +14,26 @@ export function reviewGroups(doc: SelfDocument): ReviewGroup[] {
   return doc.sections
     .map((s) => ({ category: s.category, items: s.candidates.filter((i) => i.lifecycle === 'CANDIDATE') }))
     .filter((g) => g.items.length > 0)
+}
+
+/**
+ * What the review list reads and writes. The default is the Personal Context API;
+ * the claims contract (SAI-311) can supply another source without a change to the screen.
+ */
+export type ReviewSource = {
+  load(): Promise<ReviewGroup[]>
+  confirm(id: string): Promise<unknown>
+  reject(id: string): Promise<unknown>
+  correct(id: string, content: string, title?: string): Promise<unknown>
+  putAway(id: string): Promise<unknown>
+}
+
+export const personalContextSource: ReviewSource = {
+  load: async () => reviewGroups(await runtimeSelfDocument()),
+  confirm: (id) => runtimeConfirmSelfItem(id),
+  reject: (id) => runtimeRejectSelfItem(id),
+  correct: (id, content, title) => runtimeCorrectContext(id, content, title),
+  putAway: (id) => runtimeDeleteContext(id),
 }
 
 export type ReviewKey = 'up' | 'down' | 'confirm' | 'reject' | 'rewrite'

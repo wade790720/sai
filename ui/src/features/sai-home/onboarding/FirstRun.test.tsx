@@ -204,6 +204,27 @@ describe('連結社群', () => {
     expect(heading()).toBe('個人脈絡')
   })
 
+  it('ends by pointing at the candidate list after an import, and not after a skip', async () => {
+    stub()
+    const done = vi.fn()
+    await draw(done)
+    await click('下一步')
+    await pickZip()
+    await click('放進個人脈絡候選')
+    await settle()
+    await click('下一步')
+    await click('略過')
+    await click('略過')
+    expect(done).toHaveBeenCalledWith(true)
+
+    const skipped = vi.fn()
+    await act(async () => { root?.unmount() })
+    host?.remove()
+    await draw(skipped)
+    await click('全部略過')
+    expect(skipped).toHaveBeenCalledWith(false)
+  })
+
   it('says clearly when the zip is not an Instagram export, and can still be skipped', async () => {
     stub((url) => (url.endsWith('/v1/attachments') ? json({ ok: false, error: 'not_instagram_export' }, 400) : undefined))
     await draw()

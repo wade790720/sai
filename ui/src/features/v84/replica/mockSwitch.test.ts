@@ -427,3 +427,24 @@ describe('週回顧 reads the runtime', () => {
     expect(doc.textContent).toContain('知識有 2 項變動')
   })
 })
+
+describe('global shortcuts', () => {
+  const press = (target: Element, key: string) => target.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true }))
+
+  it('ignore keys typed in a textarea, and still fire elsewhere', async () => {
+    const onTheme = vi.fn()
+    const load = vi.fn(() => Promise.resolve(emptyWeek))
+    start({ onTheme, weekly: { load, write: () => Promise.reject(new Error('x')) } })
+    await settle()
+    onTheme.mockClear(); load.mockClear()
+    const area = document.createElement('textarea')
+    root.append(area)
+    for (const k of ['t', 'r', '/']) press(area, k)
+    await settle()
+    expect(onTheme).not.toHaveBeenCalled()
+    expect(load).not.toHaveBeenCalled()
+    expect(root.querySelector('#pal')?.classList.contains('on')).toBe(false)
+    press(document.body, 't')
+    expect(onTheme).toHaveBeenCalledTimes(1)
+  })
+})

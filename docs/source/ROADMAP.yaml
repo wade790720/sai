@@ -1183,6 +1183,7 @@ nodes:
     horizon: v2
     tickets:
       - SAI-312
+      - SAI-317
     depends_on:
       - personal-context
       - ui-real-data

@@ -33,7 +33,7 @@ WS = "workspace.local-default"
 #: scenario -> counts. Heavy asks for at least these numbers (SAI-300).
 SCENARIOS: dict[str, dict[str, int]] = {
     "empty": dict(domains=0, sources=0, concepts=0, threads=0, context=0, world_domains=0, unknowns=0),
-    "sparse": dict(domains=1, sources=3, concepts=2, threads=1, context=1, world_domains=2, unknowns=0),
+    "sparse": dict(domains=1, sources=3, concepts=2, threads=1, context=3, world_domains=2, unknowns=0),
     "heavy": dict(domains=40, sources=2000, concepts=120, threads=300, context=200, world_domains=40, unknowns=3),
 }
 BATCH = 100  # CollectionService saves its whole state per staged file, so one big collection is quadratic.
@@ -198,8 +198,14 @@ def _write_context(rng: random.Random, count: int, store: Any) -> None:
     for n in range(count):
         zh = rng.choice(_WORDS_ZH)
         title = f"{zh}偏好 {n}" if n % 9 else f"{zh}" * 30
-        store.create(category=cats[n % len(cats)], title=title, content=f"我在{zh}上的第 {n} 條脈絡。" * (1 + n % 6),
-                     workspace_id=WS)
+        content = f"我在{zh}上的第 {n} 條脈絡。" * (1 + n % 6)
+        if n % 3 == 2:
+            # What an Instagram import writes: an inference waiting for the person's decision.
+            store.create(category=("INTEREST", "VALUE", "PREFERENCE")[n // 3 % 3], title=title, content=content, origin="INFERRED", provenance="imported",
+                         workspace_id=WS, metadata={"source": "collection_intake", "signals": ["instagram_export"],
+                                                    "collection_path": f"instagram/instagram-2024-{1 + n % 12:02d}.md"})
+        else:
+            store.create(category=cats[n % len(cats)], title=title, content=content, workspace_id=WS)
 
 
 def _world_plan(concepts: int, domains: int) -> list[list[int]]:

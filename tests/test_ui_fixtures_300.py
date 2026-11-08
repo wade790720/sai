@@ -51,6 +51,7 @@ def _counts(root: Path, monkeypatch) -> dict:
         graph = _get(base, "/v1/world/graph")["graph"]["metadata"]
         return {"domains": len(tree["domains"]), "sources": sources["count"], "threads": threads["count"],
                 "context": len(core.personal_context.list_active(limit=500)),
+                "candidates": sum(i.lifecycle == "CANDIDATE" for i in core.personal_context.list_active(limit=500)),
                 "world_domains": graph["domain_count"], "placements": graph["placement_count"],
                 "concepts": graph["knowledge_node_count"],
                 "links": len(_get(base, "/v1/world/links")["links"]),
@@ -70,8 +71,10 @@ def test_runtime_reports_the_scenario(scenario, tmp_path, monkeypatch):
     monkeypatch.setenv("SAI_REQUIRE_ISOLATED_ROOT", "1")
     world = fx.generate(scenario, root)["world"]
     got = _counts(root, monkeypatch)
+    candidates = got.pop("candidates")
     assert got == {**{k: spec[k] for k in ("domains", "sources", "threads", "context", "world_domains", "unknowns")},
                    "concepts": spec["concepts"], "placements": world["placements"], "links": world["links"]}
+    assert (candidates > 0) == (scenario != "empty"), "sparse and heavy hold CANDIDATE items for the review list"
     if scenario == "sparse":
         assert (got["placements"], got["links"]) == (3, 1)
     if scenario == "heavy":
