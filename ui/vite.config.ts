@@ -79,6 +79,8 @@ function apiProxy(env: NodeJS.ProcessEnv, api: string | undefined, policy: Autos
   return { [prefix]: { target: `http://127.0.0.1:${port}`, changeOrigin: true, rewrite: (p: string) => p.slice(prefix.length) } }
 }
 
+const DATA_VOLUMES = [['empty', '空'], ['1m', '1 個月'], ['3m', '3 個月'], ['3y', '3 年'], ['10y', '10 年']]
+
 type Autostart =
   | { mode: 'off'; reason: string; port: number }
   | { mode: 'real' | 'isolated'; root: string; port: number }
@@ -165,6 +167,9 @@ function saiAutoStartPlugin(policy: Autostart): Plugin {
   /** Only the child this plugin spawned knows this; used for /__sai/restart. */
   let shutdownToken: string | null = null
   const port = policy.port
+  const volumesOn = policy.mode === 'isolated' && process.env.SAI_DATA_VOLUMES === '1'
+  let activeRoot = policy.mode === 'off' ? '' : policy.root
+  let switching = false
 
   type Result = { ok: boolean; detail: string }
 
@@ -181,7 +186,7 @@ function saiAutoStartPlugin(policy: Autostart): Plugin {
         const token = randomBytes(32).toString('hex')
         const env: NodeJS.ProcessEnv = {
           ...process.env,
-          SAI_ROOT: policy.root,
+          SAI_ROOT: activeRoot,
           SAI_SHUTDOWN_TOKEN: token,
         }
         if (policy.mode === 'isolated') {
@@ -210,7 +215,7 @@ function saiAutoStartPlugin(policy: Autostart): Plugin {
             runtimeStarting = false
           }
         })
-        for (let i = 0; i < 40 && !(await portInUse(port)); i++) {
+        for (let i = 0; i < (volumesOn ? 900 : 40) && !(await portInUse(port)); i++) {
           if (child.exitCode != null) break
           await new Promise((r) => setTimeout(r, 200))
         }
@@ -234,6 +239,28 @@ function saiAutoStartPlugin(policy: Autostart): Plugin {
     }
   }
 
+  async function switchVolume(id: string): Promise<Result> {
+    const root = path.join(path.dirname(activeRoot), id)
+    const code = await new Promise<number | null>((resolve) => {
+      const child = spawn('python', ['scripts/ui_fixtures.py', '--scenario', id, '--root', root], {
+        cwd: REPO_ROOT,
+        env: { ...process.env, SAI_ROOT: root, SAI_REQUIRE_ISOLATED_ROOT: '1', SAI_REAL_ROOT: REPO_ROOT },
+        stdio: 'inherit',
+        windowsHide: true,
+      })
+      child.on('error', () => resolve(null))
+      child.on('exit', resolve)
+    })
+    if (code !== 0) return { ok: false, detail: `writing ${id} failed (exit ${code})` }
+    stopSai()
+    for (let i = 0; i < 25 && (await portInUse(port)); i++) {
+      await new Promise((r) => setTimeout(r, 200))
+    }
+    if (await portInUse(port)) return { ok: false, detail: `:${port} is held by a runtime this vite did not start` }
+    activeRoot = root
+    return ensureRuntime()
+  }
+
   function stopSai() {
     // Only what this plugin started. A runtime someone launched in their own
     // terminal is theirs to stop.
@@ -255,6 +282,23 @@ function saiAutoStartPlugin(policy: Autostart): Plugin {
 
       server.middlewares.use((req, res, next) => {
         if (!req.url?.startsWith('/__sai/')) return next()
+
+        if (req.url.startsWith('/__sai/volume')) {
+          if (!volumesOn) return refuse(res, 'data volumes are off')
+          const id = req.url.split('/')[3]
+          res.setHeader('Content-Type', 'application/json')
+          if (req.method !== 'POST') {
+            res.end(JSON.stringify({ volumes: DATA_VOLUMES, current: path.basename(activeRoot) }))
+            return
+          }
+          if (switching || !DATA_VOLUMES.some(([v]) => v === id)) return refuse(res, switching ? 'already switching' : 'unknown volume')
+          switching = true
+          void switchVolume(id).then((runtimeResult) => {
+            switching = false
+            res.end(JSON.stringify({ ok: runtimeResult.ok, runtime: runtimeResult, port }))
+          })
+          return
+        }
 
         if (req.url.startsWith('/__sai/ensure')) {
           if (policy.mode === 'off') return refuse(res, policy.reason)

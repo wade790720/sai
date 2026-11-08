@@ -115,3 +115,7 @@
   .v84r .v84r-panelbody .sn-set-page { padding: 20px; }
 }
 .v84r.v84r-loading { display: grid; place-content: center; justify-items: center; gap: 18px; background: var(--outer); color: var(--t3); font-size: var(--sai-fs-13); }
+
+.v84-volumes { position: fixed; bottom: 10px; left: 50%; transform: translateX(-50%); z-index: 100; display: flex; align-items: center; gap: 4px; padding: 4px 8px; border: 1px dashed var(--sai-border); border-radius: 8px; background: var(--sai-surface); color: var(--sai-text-2); font-size: var(--sai-fs-12); }
+.v84-volumes button { padding: 2px 8px; border-radius: 6px; }
+.v84-volumes button[aria-pressed='true'] { font-weight: 600; text-decoration: underline; }

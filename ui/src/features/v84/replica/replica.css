@@ -347,8 +347,6 @@
 .v84r #map{--ik:1;width:100%;height:100%;display:block;cursor:grab;background:none}
 .v84r #map:active{cursor:grabbing}
 .v84r .orbit{fill:none;stroke:var(--accent);stroke-opacity:.16;stroke-width:1;vector-effect:non-scaling-stroke}
-.v84r .orbit.o10,.v84r .orbl.o10{display:none}
-.v84r #map.y10 .orbit.o10,.v84r #map.y10 .orbl.o10{display:inline}
 .v84r .orbl{fill:var(--t4);font-family:var(--mono);font-size:calc(var(--sai-fs-10-5)*var(--ik));letter-spacing:.18em}
 .v84r .cap{fill:var(--t4);font-family:var(--mono);font-size:calc(var(--sai-fs-11)*var(--ik));letter-spacing:.4em;text-anchor:middle}
 .v84r .spoke{stroke:var(--accent);stroke-opacity:.13;stroke-width:1;vector-effect:non-scaling-stroke}
@@ -366,7 +364,6 @@
 .v84r .serve.on{stroke-opacity:.6}
 .v84r .slab{fill:var(--teal);font-size:calc(var(--sai-fs-11-5)*var(--ik));text-anchor:middle;opacity:0;transition:opacity .3s;paint-order:stroke;stroke:var(--bg);stroke-width:calc(4px*var(--ik))}
 .v84r .slab.on{opacity:.95}
-.v84r #map.y10 .serve,.v84r #map.y10 .slab{opacity:0}
 .v84r .dist{cursor:pointer;opacity:var(--att,1);transition:opacity .5s}
 .v84r .dist .body{fill:var(--v84r-c11);stroke:var(--accent);stroke-opacity:.28;stroke-width:1;vector-effect:non-scaling-stroke;transition:stroke-opacity .2s}
 .v84r[data-theme=light] .dist .body{fill:var(--v84r-c12)}
@@ -385,13 +382,6 @@
 .v84r .dist .dl{fill:var(--t1);font-family:var(--font);font-weight:500;font-size:calc(var(--sai-fs-14)*var(--ik));dominant-baseline:central;paint-order:stroke;stroke:var(--bg);stroke-width:calc(4px*var(--ik));stroke-linejoin:round;pointer-events:none}
 .v84r .dist .dsub{fill:var(--t3);font-family:var(--mono);font-size:calc(var(--sai-fs-10)*var(--ik));letter-spacing:.04em;dominant-baseline:central;paint-order:stroke;stroke:var(--bg);stroke-width:calc(4px*var(--ik));pointer-events:none}
 .v84r .dist.forming .dsub{fill:var(--attn)}
-.v84r .dist.nolab .dl,.v84r .dist.nolab .dsub{display:none}
-.v84r #map:not(.y10) .dist.ex{opacity:0!important;pointer-events:none}
-.v84r #map.y10.lv-city .dsub{display:none}
-.v84r #map:not(.y10) .spoke.ex{display:none}
-.v84r .dist.star .body{fill:var(--accent);fill-opacity:.55;stroke:none}
-.v84r .dist.star .prog,.v84r .dist.star .ptrack,.v84r .dist.star .grow,.v84r .dist.star .halo{display:none}
-.v84r .ex{transition:opacity .9s}
 .v84r #map.lv-district .dist:not(.foc){opacity:calc(var(--att,1) * .28)}
 .v84r #map.lv-district .intake{opacity:.25}
 .v84r .sats{opacity:0;pointer-events:none;transition:opacity .35s}
@@ -463,7 +453,7 @@
 @keyframes v84r-spin{to{transform:rotate(360deg)}}
 .v84r .neb.exploring .nq,.v84r .neb.exploring .ns{fill:var(--accent-2)}
 .v84r .neb.hidden,.v84r .fpath.hidden{display:none}
-.v84r #map.y10 #frL,.v84r #map.lv-district #frL{display:none}
+.v84r #map.lv-district #frL{display:none}
 .v84r #map.trail #frL{opacity:.12}
 .v84r #map.trail .dist:not(.used){opacity:calc(var(--att,1) * .18)}
 .v84r #map.trail .bridge,.v84r #map.trail .serve,.v84r #map.trail .blab,.v84r #map.trail .slab,.v84r #map.trail .spoke,.v84r #map.trail .intake,.v84r #map.trail .orbit,.v84r #map.trail .orbl,.v84r #map.trail .cap{opacity:.1}
