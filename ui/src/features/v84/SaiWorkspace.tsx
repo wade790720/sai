@@ -164,6 +164,7 @@ function Frame() {
   }, [reloadData])
 
   useEffect(() => { engine.current?.relabelDomain(UNPLACED, unplacedLabel) }, [unplacedLabel])
+  useEffect(() => { engine.current?.redrawTimeline() }, [lib.sources])
 
   const loadLetter = useCallback((retry: boolean) => {
     setLetter('loading')

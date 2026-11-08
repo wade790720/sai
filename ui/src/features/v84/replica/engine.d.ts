@@ -94,6 +94,8 @@ export interface ReplicaHandle {
   relabelDomain(domainId: string, label: string): void
   /** A library screen finished drawing: redraw the breadcrumb and the margin notes. */
   libraryDrawn(): void
+  /** The library's sources changed: draw the timeline again so its rows pick up their names. */
+  redrawTimeline(): void
   destroy(): void
 }
 

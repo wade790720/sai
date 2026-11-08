@@ -114,6 +114,27 @@ describe('the sidebar timeline', () => {
     expect(tl().querySelector('a[data-go="doc:lib"]')?.textContent).toBe('emptyNext')
   })
 
+  it('shows older changes when the last 30 days have none, and asks for them only once', async () => {
+    const loads: string[] = []
+    start({ timeline: { ...adapter().timeline, load: (part) => { loads.push(part); return Promise.resolve(part === 'recent' ? [] : [row('o1', 'concept_created', {}, 40 * DAY)]) } } })
+    await settle()
+    expect(loads).toEqual(['recent', 'older'])
+    expect(entries()).toHaveLength(1)
+    expect(tl().textContent).not.toContain('empty')
+  })
+
+  it('does not claim there are no changes when only the older rows could not be read', async () => {
+    let ok = false
+    start({ timeline: { ...adapter().timeline, load: (part) => (part === 'recent' ? Promise.resolve([]) : ok ? Promise.resolve([row('o1', 'concept_created', {}, 40 * DAY)]) : Promise.reject(new Error('runtime HTTP 502'))) } })
+    await settle()
+    expect(tl().textContent).toContain('olderFailed')
+    expect(tl().textContent).not.toContain('empty')
+    ok = true
+    tl().querySelector<HTMLElement>('[data-tl-more]')!.click()
+    await settle()
+    expect(entries()).toHaveLength(1)
+  })
+
   it('shows a failure with a retry, and the retry loads the rows', async () => {
     let ok = false
     start({ timeline: { ...adapter().timeline, load: () => (ok ? Promise.resolve([row('c1', 'concept_created')]) : Promise.reject(new Error('runtime HTTP 502'))) } })
@@ -146,6 +167,38 @@ describe('the sidebar timeline', () => {
     await new Promise((r) => setTimeout(r, 900))
     expect(root.querySelector('#v84self')).not.toBeNull()
     expect(entries()[0].classList.contains('cur')).toBe(true)
+  })
+
+  it('opens the star-map domain a change links to', async () => {
+    start({
+      domains: [{ id: 'd1', label: '區域一', count: 2, unit: '份', concepts: [] }],
+      timeline: { ...adapter().timeline, load: () => Promise.resolve([row('d1', 'domain_accepted')]) },
+    })
+    await settle()
+    expect(entries()[0].getAttribute('data-go')).toBe('district:r_0')
+    entries()[0].dispatchEvent(new MouseEvent('click', { bubbles: true }))
+    await new Promise((r) => setTimeout(r, 1500))
+    expect(root.querySelector('#ctx')?.textContent).toContain('區域一')
+  })
+
+  it('leaves a change as plain text when its domain is gone', async () => {
+    start({
+      domains: [{ id: 'd1', label: '區域一', count: 2, unit: '份', concepts: [] }],
+      timeline: { ...adapter().timeline, load: () => Promise.resolve([row('gone', 'domain_accepted')]) },
+    })
+    await settle()
+    expect(entries()[0].hasAttribute('data-go')).toBe(false)
+    expect(entries()[0].classList.contains('go')).toBe(false)
+  })
+
+  it('names a source once the library arrives after the first draw', async () => {
+    let name = ''
+    start({ timeline: { ...adapter().timeline, load: () => Promise.resolve([row('s1', 'source_imported')]), resolve: (rows) => resolveChanges(rows, { ...look, source: () => ({ name, go: 'src:s1' }) }) } })
+    await settle()
+    expect(entries()[0].querySelector('p')!.textContent).toBe('匯入來源')
+    name = '晚到的標題'
+    handle!.redrawTimeline()
+    expect(entries()[0].querySelector('p')!.textContent).toContain('晚到的標題')
   })
 
   it('never shows a rejected proposal by name', async () => {
@@ -192,10 +245,15 @@ describe('the sidebar timeline', () => {
 
   it('keeps the rows it has when the older rows cannot be read, and tries again on request', async () => {
     let ok = false
+    let asked = 0
     start({
       timeline: {
         ...adapter().timeline,
-        load: (part) => (part === 'recent' ? Promise.resolve([row('r1', 'concept_created')]) : ok ? Promise.resolve([row('o1', 'concept_created', {}, 40 * DAY)]) : Promise.reject(new Error('runtime HTTP 502'))),
+        load: (part) => {
+          if (part === 'recent') return Promise.resolve([row('r1', 'concept_created')])
+          asked += 1
+          return ok ? Promise.resolve([row('o1', 'concept_created', {}, 40 * DAY)]) : Promise.reject(new Error('runtime HTTP 502'))
+        },
       },
     })
     await settle()
@@ -203,7 +261,19 @@ describe('the sidebar timeline', () => {
     await settle()
     expect(entries()).toHaveLength(1)
     expect(tl().textContent).toContain('olderFailed')
+    tl().dispatchEvent(new Event('scroll'))
+    await settle()
+    expect(asked).toBe(1)
     ok = true
+    tl().querySelector<HTMLElement>('[data-tl-more]')!.click()
+    await settle()
+    expect(entries()).toHaveLength(2)
+  })
+
+  it('shows a change once when the older rows overlap the recent rows', async () => {
+    const same = row('c1', 'concept_created')
+    start({ timeline: { ...adapter().timeline, load: (part) => Promise.resolve(part === 'recent' ? [same] : [same, row('o1', 'concept_created', {}, 40 * DAY)]) } })
+    await settle()
     tl().querySelector<HTMLElement>('[data-tl-more]')!.click()
     await settle()
     expect(entries()).toHaveLength(2)

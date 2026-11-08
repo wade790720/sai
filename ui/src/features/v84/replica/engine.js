@@ -138,7 +138,7 @@ function tlBody(){
 
  if(TLS.state==='failed')return `<p class="empty">${tlT('failed')}</p><p class="empty"><button class="opt" data-tl-retry>${tlT('retry')}</button></p>`;
 
- if(!TLS.rows.length)return `<p class="empty">${tlT('empty')}</p><p class="empty"><a class="lnk" data-go="doc:lib">${tlT('emptyNext')}</a></p>`;
+ if(!TLS.rows.length&&TLS.older==='done')return `<p class="empty">${tlT('empty')}</p><p class="empty"><a class="lnk" data-go="doc:lib">${tlT('emptyNext')}</a></p>`;
 
  const items=ADAPT.timeline.resolve(TLS.rows).slice(0,TLS.shown),now=new Date();let h='',day='';
 
@@ -168,7 +168,7 @@ function renderTL(){
 
 function tlLoad(){TLS.state='loading';renderTL();
 
- ADAPT.timeline.load('recent').then(r=>{if(__dead)return;TLS.rows=r.reverse();TLS.state='ready'}).catch(()=>{if(!__dead)TLS.state='failed'}).then(()=>{if(!__dead)renderTL()})}
+ ADAPT.timeline.load('recent').then(r=>{if(__dead)return;TLS.rows=r.reverse();TLS.state='ready';if(!r.length)tlMore()}).catch(()=>{if(!__dead)TLS.state='failed'}).then(()=>{if(!__dead)renderTL()})}
 
 function tlMore(){if(TLS.state!=='ready'||TLS.older==='loading')return;
 
@@ -178,11 +178,12 @@ function tlMore(){if(TLS.state!=='ready'||TLS.older==='loading')return;
 
  TLS.older='loading';renderTL();
 
- ADAPT.timeline.load('older').then(r=>{if(__dead)return;TLS.rows=TLS.rows.concat(r.reverse());TLS.older='done';TLS.shown+=TLCHUNK}).catch(()=>{if(!__dead)TLS.older='failed'}).then(()=>{if(!__dead)renderTL()})}
+ /* A page left open past midnight asks for a window that overlaps the first one. */
+ ADAPT.timeline.load('older').then(r=>{if(__dead)return;const have=new Set(TLS.rows.map(x=>x.id));TLS.rows=TLS.rows.concat(r.reverse().filter(x=>!have.has(x.id)));TLS.older='done';TLS.shown+=TLCHUNK}).catch(()=>{if(!__dead)TLS.older='failed'}).then(()=>{if(!__dead)renderTL()})}
 
 $('#tl').addEventListener('click',e=>{if(e.target.closest('[data-tl-retry]')){tlLoad();return}if(e.target.closest('[data-tl-more]'))tlMore()});
 
-$('#tl').addEventListener('scroll',e=>{const t=e.currentTarget;if(t.scrollTop+t.clientHeight>=t.scrollHeight-80)tlMore()});
+$('#tl').addEventListener('scroll',e=>{const t=e.currentTarget;if(TLS.older!=='failed'&&t.scrollTop+t.clientHeight>=t.scrollHeight-80)tlMore()});
 
 function markTL(){const nv=(id,on)=>{const b=$(id);if(b)b.classList.toggle('on',on)};nv('#bChats',LV==='doc'&&DOC==='chats');nv('#bToday',LV==='doc'&&DOC==='letter');nv('#bLib',LV==='doc'&&LIBDOCS.has(DOC));nv('#bReview',LV==='doc'&&DOC==='review');nv('#bSelf',LV==='doc'&&DOC==='self');nv('#bMap',LV==='city'||LV==='district');
  $$('.te').forEach(t=>t.classList.toggle('cur',(LV==='doc'&&t.dataset.go==='doc:'+DOC)||(LV==='topic'&&t.dataset.go==='topic:'+FT)))}
@@ -550,8 +551,6 @@ function orbLoop(now){const T=now/1000,rot=-18*Math.PI/180,cr=Math.cos(rot),sr=M
 __raf(orbLoop);
 
 /* ───────── 時間線：重要的事要突出 ───────── */
-const TICON={red:'◆',change:'改',bridge:'連',frontier:'?',rule:'定',ask:'問',letter:'信',plain:'·',mile:'✦'};
-const TKIND={red:'矛盾',change:'理解改了',bridge:'新連結',frontier:'未知',rule:'你定的',ask:'你問的',letter:'信',plain:'',mile:'里程碑'};
 
 
 /* ───────── 你那一側的近、中、遠 ───────── */
@@ -808,12 +807,12 @@ wireArticle($('#doc'));wireArticle($('#tdoc'));
 __on(document,'click',e=>{
  const g=e.target.closest('[data-go]');if(g&&!e.target.closest('.opt'))goTo(g.dataset.go)});
 async function goTo(spec){const[k,id]=spec.split(':');
- /* The boxed demo timeline still names demo pages; those routes lead nowhere now. */
- if(['trail','you','fr','map'].includes(k)||(k==='topic'&&!TOP[id]))return;
  if(k==='shelf'||k==='src'||k==='lib'){await libOpen(k,id);return}
  if(k==='atlas'){const d=DIST.find(x=>x.real&&x.l===decodeURIComponent(id));if(d)await v84Go('district:'+d.id);return}
+ if(k==='district'){await v84Go(spec);return}
  if(k==='chat'){openThread(id);return}
  if(k==='doc')return openDoc(id);
+ if(k!=='topic'||!TOP[id])return;
  FT=id;FD=TOP[id].d;
  if(LV==='topic'){const g=$('#topicView .grid');g.style.opacity=0;await sleep(220);renderTopic();g.scrollTop=0;g.style.opacity=1;updateUI()}
  else if(LV==='doc')go('topic');else{LV==='city'?await go('district'):(updateUI(),await tween(camDist(D(FD)),600));go('topic')}}
@@ -1012,5 +1011,5 @@ function __gate(){
 const __mo=MOCK?null:new MutationObserver(__gate);
 if(__mo){__mo.observe(ROOT,{childList:true,subtree:true,attributes:true,attributeFilter:['data-mock']});__gate()}
 
-return { go: v84Go, relabelDomain(id,label) { const d=D(RID[id]); if (!d) return; d.l=label; d.lab.textContent=label; const peak=$(`.tpeak[data-dist="${d.id}"] .tpk`); if (peak) peak.textContent='▲ '+label; if (LV==='city'||LV==='district') renderSide(); else if (LV==='topic'&&FD===d.id) renderTopic(); if (LV==='district'&&FD===d.id) $('#ctx').textContent='關於：'+label; v84RenderNav() }, libraryDrawn() { if (__dead || !LIBDOCS.has(DOC) || LV !== 'doc') return; v84RenderNav(); renderNotes('doc') }, destroy() { __dead = true; __ac.abort(); if (__mo) __mo.disconnect() } }
+return { go: v84Go, relabelDomain(id,label) { const d=D(RID[id]); if (!d) return; d.l=label; d.lab.textContent=label; const peak=$(`.tpeak[data-dist="${d.id}"] .tpk`); if (peak) peak.textContent='▲ '+label; if (LV==='city'||LV==='district') renderSide(); else if (LV==='topic'&&FD===d.id) renderTopic(); if (LV==='district'&&FD===d.id) $('#ctx').textContent='關於：'+label; v84RenderNav() }, libraryDrawn() { if (__dead || !LIBDOCS.has(DOC) || LV !== 'doc') return; v84RenderNav(); renderNotes('doc') }, redrawTimeline() { if (!__dead) renderTL() }, destroy() { __dead = true; __ac.abort(); if (__mo) __mo.disconnect() } }
 }
