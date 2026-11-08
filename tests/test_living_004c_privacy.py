@@ -16,6 +16,7 @@ from typing import Any
 import httpx
 import pytest
 
+from sai.knowledge.claims import Claim, ClaimStore, EvidenceRef
 from sai.knowledge.workspace_store import WorkspaceKnowledgeStore
 from sai.models.base import ModelProvider
 from sai.models.routing import ModelRouter
@@ -267,3 +268,80 @@ def test_no_real_network_is_possible_from_the_adapter_under_test(monkeypatch) ->
     monkeypatch.setenv("BRAVE_SEARCH_API_KEY", "k")
     S.BraveSearchAdapter(transport=httpx.MockTransport(wire)).search("JEV")
     assert [r.url.host for r in wire.requests] == ["api.search.brave.com"]
+
+
+CLAIM ="Zqclaim 能改善 Marshwick 睡眠"
+SUPPORTED = {"label": "SUPPORTED", "basis": "quote_in_shown_passage"}
+LEAK = {"query": "JEV Marshwick", "origin": "RESEARCH_DERIVED"}
+OWN_WORDS = {"query": "JEV Culex", "origin": "USER_ORIGIN"}
+
+
+def _propose(store: ClaimStore, text: str = CLAIM) -> Claim:
+    return store.propose(text, [EvidenceRef(source_id="s1", quote=text, independence_key="s1", origin="essence")],
+                         [SUPPORTED])
+
+
+def _refusals(core: SaiCore) -> list[str]:
+    run = next(r for r in core.research.store.list(workspace_id=WS) if r.get("client_turn_id") == "k-priv-0001")
+    return [a["error_code"] for a in run["search"]["audit"] if a["status"] == "REFUSED"]
+
+
+@pytest.mark.parametrize("actions", [(), ("confirm",), ("reject",), ("confirm", "retire"), ("archive",)],
+                         ids=["candidate", "confirmed", "rejected", "retired", "archived"])
+def test_a_term_only_in_a_claim_never_leaves_whatever_the_status(tmp_path: Path, monkeypatch, actions) -> None:
+    core, rec, wire, thread = _world(tmp_path, monkeypatch, [LEAK, OWN_WORDS])
+    store = ClaimStore.for_library(core.library)
+    claim = _propose(store)
+    for action in actions:
+        claim = store.act(claim.id, action, claim.version)
+    _research(core, thread)
+    assert wire.queries() == ["JEV Culex"]
+    assert _refusals(core) == ["GATEWAY_PRIVATE_TERM"]
+    assert not any("Marshwick" in _blob(req) for req in rec.requests)
+
+
+def test_a_claims_old_wording_stays_blocked_after_a_correction(tmp_path: Path, monkeypatch) -> None:
+    queries = [LEAK, {"query": "JEV Peatmoor", "origin": "NORMALIZED"}, OWN_WORDS]
+    core, rec, wire, thread = _world(tmp_path, monkeypatch, queries)
+    store = ClaimStore.for_library(core.library)
+    claim = _propose(store)
+    store.act(claim.id, "correct", claim.version, "Zqclaim 能改善 Peatmoor 睡眠")
+    _research(core, thread)
+    assert wire.queries() == ["JEV Culex"]
+    assert _refusals(core) == ["GATEWAY_PRIVATE_TERM", "GATEWAY_PRIVATE_TERM"]
+
+
+def test_a_claim_term_the_person_wrote_in_this_question_may_leave(tmp_path: Path, monkeypatch) -> None:
+    core, rec, wire, thread = _world(tmp_path, monkeypatch, [{"query": "JEV Marshwick", "origin": "USER_ORIGIN"}])
+    _propose(ClaimStore.for_library(core.library))
+    core.chat(SaiRequest(input=f"{QUESTION} Marshwick", metadata={"provider": "anthropic", "_search_consent": GRANT}),
+              thread_id=thread["id"], client_turn_id="k-priv-0001", async_cognition=True)
+    assert wire.queries() == ["JEV Marshwick"]
+
+
+def test_another_workspaces_claim_does_not_block_a_term(tmp_path: Path, monkeypatch) -> None:
+    queries = [{"query": "JEV Fenwright", "origin": "RESEARCH_DERIVED"}, LEAK]
+    core, rec, wire, thread = _world(tmp_path, monkeypatch, queries, verdicts=["ALLOW"])
+    mine = ClaimStore.for_library(core.library)
+    _propose(mine)
+    _propose(ClaimStore(mine.file, "workspace.other", topics=mine.topics), "Zqother Fenwright 睡眠")
+    _research(core, thread)
+    assert wire.queries() == ["JEV Fenwright"]
+    assert _refusals(core) == ["GATEWAY_PRIVATE_TERM"]
+
+
+def test_a_failed_claim_read_only_shrinks_the_block_list(tmp_path: Path, monkeypatch, caplog) -> None:
+    queries = [LEAK, {"query": "JEV Heronfield", "origin": "NORMALIZED"}, OWN_WORDS]
+    core, rec, wire, thread = _world(tmp_path, monkeypatch, queries, verdicts=["REJECT"])
+    _propose(ClaimStore.for_library(core.library))
+
+    def unreadable(self: ClaimStore) -> None:
+        raise OSError("claim_ops.jsonl is locked")
+
+    monkeypatch.setattr(ClaimStore, "_load", unreadable)
+    _research(core, thread)
+    assert wire.queries() == ["JEV Culex"]
+    assert _refusals(core) == ["GATEWAY_PRIVATE_TERM", "GATEWAY_UNGROUNDED"]
+    [check] = rec.stage("query_check")
+    assert "JEV Marshwick" in check.prompt and "Zqclaim" not in check.prompt
+    assert any("OSError" in r.getMessage() for r in caplog.records if r.name == "sai.runtime.research_service")

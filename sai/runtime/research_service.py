@@ -7,6 +7,7 @@ test that swaps ``core.search_adapter`` after start still takes effect.
 
 from __future__ import annotations
 
+import logging
 from typing import Any, Callable, Optional
 
 from sai.cognition.universe import UniverseRef
@@ -16,6 +17,8 @@ from sai.runtime import search as search_mod
 from sai.runtime.events import EntityRef, RuntimeEventType
 from sai.runtime.read_now import find_urls, link_kind
 from sai.runtime.schema import SaiRequest, SaiResponse, SaiRun
+
+_log = logging.getLogger(__name__)
 
 
 class ResearchService:
@@ -331,6 +334,12 @@ class ResearchService:
                 texts += [c.title for c in self.core.growth.candidates.list(owner=self.core.growth.ref, limit=2000)]
             except Exception:  # noqa: BLE001
                 pass
+        try:
+            from sai.knowledge.claims import ClaimStore
+
+            texts += ClaimStore.for_library(self.core.library).all_wordings()
+        except Exception as exc:  # noqa: BLE001
+            _log.warning("claim store unreadable; its terms are not on this run's search block list: %s", type(exc).__name__)
         texts += [str(r.get("request") or "") for r in self.core.research.store.list(workspace_id=self.core.workspace_id, limit=500)
                   if r.get("client_turn_id") != (request.metadata or {}).get("_client_turn_id")]
         for fr in file_reads:
