@@ -361,6 +361,11 @@ class PersonalContextStore:
         with self._lock:
             return any(i.workspace_id == workspace_id for i in self._current.values())
 
+    def list_all(self, *, workspace_id: str) -> list[PersonalContextItem]:
+        """Every item of the Workspace in any state, in first-seen order (the claim reader walks supersedes chains)."""
+        with self._lock:
+            return [self._current[i] for i in self._order if self._current[i].workspace_id == workspace_id]
+
     def list_by_category(
         self,
         category: str,
@@ -436,11 +441,16 @@ class PersonalContextStore:
         DECLARED / manual / CONFIRMED item supersedes it."""
         with self._write:
             old = self.get(item_id)
-            if old is None or old.status != "active":
+            # ADR-112: a rejected head may be corrected too; it is already archived, so only the new item is written.
+            rejected_head = (old is not None and old.status == "archived" and old.lifecycle == REJECTED_STATUS
+                             and not any(i.supersedes == item_id for i in self._current.values()))
+            if old is None or (old.status != "active" and not rejected_head):
                 raise KeyError(item_id)
             meta = dict(old.metadata)
-            # A guess: not confirmed, or confirmed about an earlier claim (the orbit's isSettled rule).
-            if old.lifecycle != CONFIRMED_STATUS or old.needs_reconfirmation:
+            if rejected_head:
+                retired = None
+            elif old.lifecycle != CONFIRMED_STATUS or old.needs_reconfirmation:
+                # A guess: not confirmed, or confirmed about an earlier claim (the orbit's isSettled rule).
                 meta.update(reason="owner_corrected", rejection_reason="owner_corrected")
                 retired = replace(old, status="archived", lifecycle=REJECTED_STATUS, updated_at=_utcnow(), metadata=meta)
             else:
@@ -458,7 +468,8 @@ class PersonalContextStore:
                 supersedes=old.id,
                 lifecycle=CONFIRMED_STATUS,
             )
-            self._append_and_index(retired)
+            if retired is not None:
+                self._append_and_index(retired)
             return new
 
     def deactivate(self, item_id: str) -> Optional[PersonalContextItem]:

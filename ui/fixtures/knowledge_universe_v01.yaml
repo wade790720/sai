@@ -67,7 +67,6 @@ concepts:
     aliases: ["people fear losing things", "losses loom larger than gains"]
     domains: [Psychology, Marketing]
     source_refs: [source.kahneman_tversky_1979, source.blog_loss_fear_copy]
-    claim_refs: [claim.loss_aversion_decision_weight]
     status: active
 
   - id: concept.scarcity
@@ -77,7 +76,6 @@ concepts:
     aliases: [limited availability, running out soon]
     domains: [Marketing, Psychology]
     source_refs: [source.cialdini_influence]
-    claim_refs: [claim.scarcity_purchase_intention]
     status: active
 
   - id: concept.purchase_intention
@@ -93,7 +91,6 @@ concepts:
     description: Resistance when freedom of choice feels threatened or manipulated.
     domains: [Psychology, Marketing]
     source_refs: [source.scarcity_skeptics_review]
-    claim_refs: [claim.manipulation_reduces_trust]
     status: active
 
   - id: concept.positioning
@@ -180,39 +177,6 @@ concepts:
     status: prototype
     metadata: { prototype: true }
 
-claims:
-  - id: claim.loss_aversion_decision_weight
-    type: CLAIM
-    statement: Losses tend to weigh more heavily than equivalent gains in decisions.
-    subject_ref: concept.loss_aversion
-    predicate: weighs_more_than
-    object_value: equivalent_gains
-    evidence_refs: [evidence.kahneman_supports_loss_aversion, evidence.blog_mentions_loss_fear]
-    status: active
-
-  - id: claim.scarcity_purchase_intention
-    type: CLAIM
-    statement: Scarcity may increase purchase intention under supportive conditions.
-    subject_ref: concept.scarcity
-    predicate: may_increase
-    object_ref: concept.purchase_intention
-    context_refs: [context.credible_existing_demand]
-    evidence_refs:
-      - evidence.cialdini_supports_scarcity
-      - evidence.review_challenges_broad_scarcity
-      - evidence.personal_flash_sale_mixed
-    status: active
-
-  - id: claim.manipulation_reduces_trust
-    type: CLAIM
-    statement: High manipulation perception may reduce trust and reverse scarcity effects.
-    subject_ref: concept.psychological_reactance
-    predicate: may_reduce
-    object_value: trust_and_scarcity_effect
-    context_refs: [context.high_manipulation_perception]
-    evidence_refs: [evidence.review_challenges_broad_scarcity, evidence.personal_flash_sale_mixed]
-    status: active
-
 contexts:
   - id: context.credible_existing_demand
     type: CONTEXT
@@ -237,51 +201,6 @@ contexts:
       - { variable: trust, effect: WEAKENS }
     valid_from: "2015-01-01"
 
-evidence:
-  - id: evidence.kahneman_supports_loss_aversion
-    type: EVIDENCE
-    claim_ref: claim.loss_aversion_decision_weight
-    source_ref: source.kahneman_tversky_1979
-    stance: SUPPORTS
-    evidence_type: theoretical_empirical_foundation
-    summary: Prospect theory documents asymmetric valuation of losses vs gains.
-
-  - id: evidence.blog_mentions_loss_fear
-    type: EVIDENCE
-    claim_ref: claim.loss_aversion_decision_weight
-    source_ref: source.blog_loss_fear_copy
-    stance: SUPPORTS
-    evidence_type: secondary_popularization
-    summary: Blog restates that people fear losing things more than gaining.
-
-  - id: evidence.cialdini_supports_scarcity
-    type: EVIDENCE
-    claim_ref: claim.scarcity_purchase_intention
-    source_ref: source.cialdini_influence
-    stance: SUPPORTS
-    evidence_type: persuasion_principle_account
-    summary: Scarcity described as increasing perceived value and urgency.
-    context_refs: [context.credible_existing_demand]
-
-  - id: evidence.review_challenges_broad_scarcity
-    type: EVIDENCE
-    claim_ref: claim.scarcity_purchase_intention
-    source_ref: source.scarcity_skeptics_review
-    stance: CHALLENGES
-    evidence_type: critical_review
-    summary: Overly broad scarcity claims fail when manipulation cues are salient.
-    context_refs: [context.high_manipulation_perception]
-
-  - id: evidence.personal_flash_sale_mixed
-    type: EVIDENCE
-    claim_ref: claim.manipulation_reduces_trust
-    source_ref: source.personal_flash_sale_obs
-    stance: QUALIFIES
-    evidence_type: personal_observation
-    summary: Fake-feeling countdown reduced trust and aborted checkout.
-    observed_at: "2024-11-02"
-    context_refs: [context.high_manipulation_perception]
-
 cases:
   - id: case.limited_edition_drop
     type: CASE
@@ -289,26 +208,13 @@ cases:
     summary: Announced limited stock increased early interest among fans.
     source_refs: [source.cialdini_influence]
     concept_refs: [concept.scarcity, concept.purchase_intention]
-    claim_refs: [claim.scarcity_purchase_intention]
     context_refs: [context.credible_existing_demand]
-
-beliefs:
-  - id: belief.scarcity_context_dependent
-    type: BELIEF
-    claim_ref: claim.scarcity_purchase_intention
-    judgment: CONTEXT_DEPENDENT
-    confidence: 0.62
-    assessed_at: "2026-09-13T15:00:00+08:00"
-    context_refs: [context.credible_existing_demand, context.high_manipulation_perception]
-    supporting_evidence_refs: [evidence.cialdini_supports_scarcity]
-    challenging_evidence_refs: [evidence.review_challenges_broad_scarcity, evidence.personal_flash_sale_mixed]
 
 patterns:
   - id: pattern.persuasion_cue_backfire
     type: PATTERN
     name: Persuasion cue backfire under distrust
     description: Persuasion devices can reverse when perceived as manipulative.
-    observed_in_refs: [claim.manipulation_reduces_trust, evidence.personal_flash_sale_mixed]
     context_refs: [context.high_manipulation_perception]
     confidence: 0.55
 
@@ -332,7 +238,6 @@ principles:
     statement: >
       Persuasion effects such as scarcity are not unconditional; moderators including
       credibility and manipulation perception can enable, weaken, or reverse outcomes.
-    supporting_claim_refs: [claim.scarcity_purchase_intention, claim.manipulation_reduces_trust]
     context_refs: [context.credible_existing_demand, context.high_manipulation_perception]
     explanatory_power: 0.6
     predictive_power: 0.4
@@ -352,13 +257,6 @@ relations:
     source_ref: source.kahneman_tversky_1979
     target_ref: concept.loss_aversion
     relation_type: DEFINES
-    status: VERIFIED
-
-  - id: relation.claim_about_scarcity
-    type: RELATION
-    source_ref: claim.scarcity_purchase_intention
-    target_ref: concept.scarcity
-    relation_type: ABOUT
     status: VERIFIED
 
   - id: relation.scarcity_related_loss_aversion

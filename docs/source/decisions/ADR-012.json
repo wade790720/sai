@@ -5,7 +5,7 @@
   "date": "2026-09-13",
   "spec_version": "0.2",
   "context": "Treating all knowledge as one kind of node hides important differences. Knowledge is conditional, and the fact that evidence exists is not the same as Sai's reading of it. Useful ideas would be lost if Sai waited for certainty before it stored them.",
-  "decision": "(1) Knowledge objects are typed: SOURCE, EVIDENCE, CASE, CLAIM, CONCEPT, CONTEXT, BELIEF, PATTERN, HYPOTHESIS, PRINCIPLE. (2) CONTEXT is a part of knowledge in its own right. It holds only the conditions that change the meaning. (3) EVIDENCE (what exists, and where it came from) is separate from BELIEF (Sai's reading of it, which can be revised and keeps its history). (4) A meaningful hypothesis may be stored at once. It stays marked as provisional, with its support, contradiction, confidence and verification state. Stored does not mean believed. (5) A principle is a higher and more stable model. It is still not absolute truth.",
+  "decision": "(1) Knowledge objects are typed: SOURCE, CASE, CONCEPT, CONTEXT, PATTERN, HYPOTHESIS, PRINCIPLE. Claims and their evidence are not bundle objects; they live in the claim store (ADR-112). (2) CONTEXT is a part of knowledge in its own right. It holds only the conditions that change the meaning. (3) What exists (evidence, with where it came from) is separate from the Owner's adoption of a claim, which is revised in versions and keeps its history (ADR-112). (4) A meaningful hypothesis may be stored at once. It stays marked as provisional, with its support, contradiction and verification state; for a claim, support and counter are counts, not a confidence. Stored does not mean believed. (5) A principle is a higher and more stable model. It is still not absolute truth.",
   "consequences": [
     "Schemas are typed; there is no single node type",
     "The history of a belief is not overwritten",
@@ -24,6 +24,11 @@
       "on": "2026-11-06",
       "by": "ADR-TIDY-001 (ADR review of 2026-11-06)",
       "change": "absorbed ADR-013 (context, evidence and belief) and ADR-014 (hypotheses), so the knowledge data model is one decision; the title no longer says Knowledge Universe. No rule changed."
+    },
+    {
+      "on": "2026-11-08",
+      "by": "ADR-112 (SAI-304, Owner approved design r3)",
+      "change": "CLAIM, EVIDENCE and BELIEF are no longer KnowledgeBundle types (point 1); evidence apart from belief is now evidence apart from the Owner's adoption state (point 3); a claim's confidence is carried by its adoption state and counts (point 4). The typed data model otherwise stands."
     }
   ]
 }

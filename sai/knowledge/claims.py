@@ -1,0 +1,705 @@
+"""The claim store (ADR-112): one claim contract shared by the topic page, contradictions and Sai's view of you.
+
+A claim has its own id and belongs to no topic; it is linked to the topics its evidence was found in. The
+Owner's adoption (status) and the checks on evidence (labels) are kept apart. Every write is one `ClaimOp`
+line in `claim_ops.jsonl`, all or nothing: the four row kinds it carries are the four tables a database
+would hold. Counts are of independent sources, never a confidence.
+
+Reading rebuilds the state from the file under the store lock; so does every write, before it appends.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import logging
+import os
+import threading
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Any, Literal, Optional
+from uuid import uuid4
+
+from pydantic import BaseModel, ConfigDict
+
+from sai.changes import CLAIM_CHANGED, record_change
+from sai.jsonl_store import append_jsonl_line, read_jsonl_safe
+from sai.knowledge.topics import TopicRegistry
+from sai.runtime import support
+from sai.vocabulary import CANDIDATE_STATUS, CONFIRMED_STATUS, REJECTED_STATUS
+
+_log = logging.getLogger(__name__)
+
+FILE_NAME = "claim_ops.jsonl"
+MAX_TEXT = 400
+MAX_QUOTE = 300
+CANDIDATE, CONFIRMED, REJECTED, RETIRED, ARCHIVED = "candidate", "confirmed", "rejected", "retired", "archived"
+ClaimStatus = Literal["candidate", "confirmed", "rejected", "retired", "archived"]
+ClaimEvent = Literal["proposed", "confirmed", "corrected", "rejected", "retired", "archived", "restored", "reviewed"]
+SupportLabel = Literal["ENTAILED", "CONTRADICTED", "NEUTRAL", "UNCHECKED"]
+ACTIONS = ("confirm", "correct", "reject", "retire", "archive", "restore")
+#: The op events after which "disputed" starts over; archive and restore are not among them.
+REVIEW_EVENTS = frozenset({"confirmed", "reviewed", "corrected", "rejected", "retired"})
+SUPPORTED, FAILED = "SUPPORTED", "FAILED"
+
+_locks: dict[str, threading.RLock] = {}
+_locks_guard = threading.Lock()
+
+
+def _lock_for(path: Path) -> threading.RLock:
+    key = os.path.normcase(str(Path(path).resolve()))
+    with _locks_guard:
+        lock = _locks.get(key)
+        if lock is None:
+            lock = _locks[key] = threading.RLock()
+        return lock
+
+
+def _now() -> str:
+    return datetime.now(timezone.utc).isoformat(timespec="seconds")
+
+
+def _sha(*parts: Any) -> str:
+    return hashlib.sha256("|".join("" if p is None else str(p) for p in parts).encode("utf-8")).hexdigest()
+
+
+class _Model(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+
+class ClaimGuard(_Model):
+    quantities: list[tuple[str, Optional[str]]]
+    negated: bool
+    directions: dict[str, list[str]]
+    conditions: list[str]
+    hedged: bool
+    times: list[str]
+    ok: bool
+
+
+class EvidenceRef(_Model):
+    source_id: str
+    segment_id: Optional[str] = None
+    quote: str
+    independence_key: str
+    source_rev: Optional[str] = None
+    context: Optional[str] = None
+    origin: Literal["essence", "contradiction", "conversation"]
+
+
+class ClaimVersion(_Model):
+    id: str
+    tenant_id: str
+    version: int
+    text: str
+    text_key: str
+    guard: ClaimGuard
+    guard_key: str
+    status: ClaimStatus
+    prior_status: Optional[ClaimStatus] = None
+    event: ClaimEvent
+    by: Literal["sai", "owner"]
+    at: str
+
+
+class ClaimEvidence(_Model):
+    id: str
+    tenant_id: str
+    claim_id: str
+    side: Literal["support", "counter"]
+    text_key: str
+    guard_key: str
+    ref: EvidenceRef
+    quote_check: dict[str, Any]
+    at: str
+
+
+class ClaimSupport(_Model):
+    evidence_id: str
+    tenant_id: str
+    checks: list[dict[str, Any]]
+    model_label: Optional[SupportLabel] = None
+    model: Optional[str] = None
+    support_version: str
+    at: str
+
+
+class ClaimTopic(_Model):
+    tenant_id: str
+    claim_id: str
+    topic_id: str
+    basis: Literal["evidence"]
+    evidence_id: str
+    at: str
+
+
+class ClaimOp(_Model):
+    format: Literal[1] = 1
+    op_id: str
+    tenant_id: str
+    kind: Literal["propose", "add_evidence", "set_support", "owner_event"]
+    claims: list[ClaimVersion] = []
+    claim_evidence: list[ClaimEvidence] = []
+    claim_support: list[ClaimSupport] = []
+    claim_topics: list[ClaimTopic] = []
+    at: str
+
+
+class EvidenceView(_Model):
+    id: str
+    side: Literal["support", "counter"]
+    ref: EvidenceRef
+    quote_check: dict[str, Any]
+    support_label: SupportLabel
+    set_by: Optional[str]
+    model_label: Optional[SupportLabel]
+    model: Optional[str]
+    support_version: str
+    source_rev: Optional[str]
+    current: bool
+    counted: Optional[Literal["support", "quote_only", "mismatch", "counter"]]
+    at: str
+
+
+class Claim(_Model):
+    id: str
+    tenant_id: str
+    version: int
+    text: str
+    status: ClaimStatus
+    review: Literal["none", "disputed"]
+    topic_ids: list[str]
+    conditions: list[str]
+    support: list[EvidenceView]
+    counter: list[EvidenceView]
+    support_count: int
+    quote_only_count: int
+    mismatch_count: int
+    counter_count: int
+    at: str
+    evidence_at: Optional[str]
+
+
+class ClaimError(Exception):
+    def __init__(self, code: str, status: int, **extra: Any) -> None:
+        super().__init__(code)
+        self.code, self.status, self.extra = code, status, extra
+
+    def payload(self) -> dict[str, Any]:
+        return {"ok": False, "error": self.code, **self.extra}
+
+
+def claim_keys(text: str) -> tuple[str, ClaimGuard, str]:
+    """(text_key, guard, guard_key). Two wordings are one claim when both keys match (§7)."""
+    from sai.cognition.candidates import claim_text_key
+
+    guard = ClaimGuard.model_validate(support.claim_guard(text))
+    if guard.ok:
+        body = guard.model_dump(mode="json", exclude={"ok"})
+        key = _sha(json.dumps(body, sort_keys=True, ensure_ascii=False))[:16]
+    else:
+        key = "raw:" + _sha(text)
+    return claim_text_key(text), guard, key
+
+
+def _clean_text(text: Any) -> str:
+    plain = " ".join(str(text or "").split())
+    if not plain:
+        raise ClaimError("text_empty", 400)
+    if len(plain) > MAX_TEXT:
+        raise ClaimError("text_too_long", 400)
+    return plain
+
+
+class _State:
+    def __init__(self) -> None:
+        self.versions: dict[str, list[ClaimVersion]] = {}
+        self.version_op: dict[tuple[str, int], int] = {}
+        self.evidence: dict[str, ClaimEvidence] = {}
+        self.evidence_op: dict[str, int] = {}
+        self.support: dict[str, list[tuple[int, ClaimSupport]]] = {}
+        self.topics: dict[str, list[ClaimTopic]] = {}
+        self.op_ids: set[str] = set()
+        self.invalid: list[dict[str, str]] = []
+        self.integrity = {"skipped_lines": 0, "duplicate_ops": 0, "invalid_ops": 0}
+        self.count = 0
+
+    def current(self, claim_id: str) -> Optional[ClaimVersion]:
+        rows = self.versions.get(claim_id)
+        return rows[-1] if rows else None
+
+    def latest_support(self, evidence_id: str, upto: Optional[int] = None) -> Optional[ClaimSupport]:
+        rows = [row for idx, row in self.support.get(evidence_id, []) if upto is None or idx <= upto]
+        return rows[-1] if rows else None
+
+
+class ClaimStore:
+    def __init__(self, path: Path, tenant_id: str, *, topics: TopicRegistry, library: Any = None) -> None:
+        self.file = Path(path)
+        self.tenant_id = tenant_id
+        self.topics = topics
+        self.library = library
+        self._lock = _lock_for(self.file)
+
+    @classmethod
+    def for_library(cls, library: Any) -> "ClaimStore":
+        return cls(Path(library.file).parent / FILE_NAME, str(library.workspace_id),
+                   topics=TopicRegistry.for_library(library), library=library)
+
+    # -- reading -------------------------------------------------------------------------------------------
+
+    def _load(self) -> _State:
+        state = _State()
+        raw, stats = read_jsonl_safe(self.file)
+        state.integrity["skipped_lines"] = stats["skipped_lines"]
+        topic_ids = self.topics.ids()
+        for row in raw:
+            try:
+                op = ClaimOp.model_validate(row)
+            except Exception as exc:  # noqa: BLE001 — a row that is not an op is counted, never raised
+                state.integrity["invalid_ops"] += 1
+                state.invalid.append({"op_id": str(row.get("op_id") or "?"), "reason": f"not an op: {type(exc).__name__}"})
+                continue
+            if op.op_id in state.op_ids:
+                state.integrity["duplicate_ops"] += 1
+                continue
+            reason = self._check(op, state, topic_ids)
+            if reason:
+                state.integrity["invalid_ops"] += 1
+                state.invalid.append({"op_id": op.op_id, "reason": reason})
+                continue
+            self._apply(op, state)
+        return state
+
+    def _check(self, op: ClaimOp, state: _State, topic_ids: set[str]) -> Optional[str]:
+        rows = [*op.claims, *op.claim_evidence, *op.claim_support, *op.claim_topics]
+        if op.tenant_id != self.tenant_id or any(r.tenant_id != self.tenant_id for r in rows):
+            return "tenant_id mismatch"
+        seen_versions: dict[str, int] = {}
+        for cv in op.claims:
+            expected = len(state.versions.get(cv.id, [])) + seen_versions.get(cv.id, 0) + 1
+            if cv.version != expected:
+                return f"claim {cv.id} version {cv.version}, expected {expected}"
+            seen_versions[cv.id] = seen_versions.get(cv.id, 0) + 1
+        claim_ids = set(state.versions) | set(seen_versions)
+        evidence_ids = set(state.evidence) | {e.id for e in op.claim_evidence}
+        for ev in op.claim_evidence:
+            if ev.claim_id not in claim_ids:
+                return f"evidence {ev.id} names unknown claim {ev.claim_id}"
+            if ev.id in state.evidence:
+                return f"evidence {ev.id} already exists"
+        for sup in op.claim_support:
+            if sup.evidence_id not in evidence_ids:
+                return f"support names unknown evidence {sup.evidence_id}"
+        for link in op.claim_topics:
+            if link.claim_id not in claim_ids or link.evidence_id not in evidence_ids:
+                return f"link {link.topic_id} names an unknown claim or evidence"
+            if link.topic_id not in topic_ids:
+                return f"link names unknown topic {link.topic_id}"
+        return None
+
+    @staticmethod
+    def _apply(op: ClaimOp, state: _State) -> None:
+        idx = state.count
+        state.count += 1
+        state.op_ids.add(op.op_id)
+        for cv in op.claims:
+            state.versions.setdefault(cv.id, []).append(cv)
+            state.version_op[(cv.id, cv.version)] = idx
+        for ev in op.claim_evidence:
+            state.evidence[ev.id] = ev
+            state.evidence_op[ev.id] = idx
+        for sup in op.claim_support:
+            state.support.setdefault(sup.evidence_id, []).append((idx, sup))
+        for link in op.claim_topics:
+            state.topics.setdefault(link.claim_id, []).append(link)
+
+    def _label(self, ev: ClaimEvidence, sup: Optional[ClaimSupport], state: _State) -> tuple[str, Optional[str], bool]:
+        """(support_label, set_by, uncertain). Local checks from an older SUPPORT_VERSION run again in memory."""
+        checks = list(sup.checks) if sup else []
+        model_label = sup.model_label if sup else None
+        if sup and sup.support_version != support.SUPPORT_VERSION:
+            wording = next((v.text for v in state.versions.get(ev.claim_id, [])
+                            if (v.text_key, v.guard_key) == (ev.text_key, ev.guard_key)), None)
+            if wording is not None:
+                checks = support.local_checks(wording, ev.ref.quote, ev.ref.context)
+        label, by = support.combine(checks, model_label)
+        uncertain = (label == support.NEUTRAL and model_label is None
+                     and any(c.get("check") == by and c.get("uncertain") for c in checks))
+        return label, by, uncertain
+
+    def _bucket(self, ev: ClaimEvidence, label: str, uncertain: bool) -> Optional[str]:
+        if str(ev.quote_check.get("label")) != SUPPORTED:
+            return None
+        if label == support.CONTRADICTED:
+            return "counter"
+        if ev.side != "support":
+            return None
+        if label == support.ENTAILED:
+            return "support"
+        if label == support.UNCHECKED or (label == support.NEUTRAL and uncertain):
+            return "quote_only"
+        return "mismatch"
+
+    def _counter_ids(self, claim_id: str, state: _State, keys: tuple[str, str], upto: Optional[int]) -> set[str]:
+        out = set()
+        for ev in state.evidence.values():
+            if ev.claim_id != claim_id or (ev.text_key, ev.guard_key) != keys:
+                continue
+            if upto is not None and state.evidence_op[ev.id] > upto:
+                continue
+            label, _by, uncertain = self._label(ev, state.latest_support(ev.id, upto), state)
+            if self._bucket(ev, label, uncertain) == "counter":
+                out.add(ev.id)
+        return out
+
+    def _review(self, claim_id: str, state: _State) -> str:
+        cur = state.current(claim_id)
+        if cur is None or cur.status != CONFIRMED:
+            return "none"
+        points = [v for v in state.versions[claim_id] if v.event in REVIEW_EVENTS]
+        if not points:
+            return "none"
+        point = points[-1]
+        then = self._counter_ids(claim_id, state, (point.text_key, point.guard_key),
+                                 state.version_op[(claim_id, point.version)])
+        now = self._counter_ids(claim_id, state, (cur.text_key, cur.guard_key), None)
+        return "disputed" if now - then else "none"
+
+    def _view(self, claim_id: str, state: _State) -> Claim:
+        cur = state.current(claim_id)
+        if cur is None:
+            raise ClaimError("not_found", 404)
+        keys = (cur.text_key, cur.guard_key)
+        views: list[EvidenceView] = []
+        buckets: dict[str, set[str]] = {"support": set(), "quote_only": set(), "mismatch": set(), "counter": set()}
+        evs = sorted((e for e in state.evidence.values() if e.claim_id == claim_id), key=lambda e: state.evidence_op[e.id])
+        for ev in evs:
+            sup = state.latest_support(ev.id)
+            label, by, uncertain = self._label(ev, sup, state)
+            current = (ev.text_key, ev.guard_key) == keys
+            bucket = self._bucket(ev, label, uncertain) if current else None
+            if bucket:
+                buckets[bucket].add(ev.ref.independence_key)
+            views.append(EvidenceView(
+                id=ev.id, side=ev.side, ref=ev.ref, quote_check=ev.quote_check, support_label=label, set_by=by,
+                model_label=sup.model_label if sup else None, model=sup.model if sup else None,
+                support_version=sup.support_version if sup else support.SUPPORT_VERSION,
+                source_rev=ev.ref.source_rev, current=current, counted=bucket, at=ev.at))
+        return Claim(
+            id=claim_id, tenant_id=self.tenant_id, version=cur.version, text=cur.text, status=cur.status,
+            review=self._review(claim_id, state), topic_ids=[t.topic_id for t in state.topics.get(claim_id, [])],
+            conditions=list(cur.guard.conditions), support=[v for v in views if v.side == "support"],
+            counter=[v for v in views if v.side == "counter"], support_count=len(buckets["support"]),
+            quote_only_count=len(buckets["quote_only"]), mismatch_count=len(buckets["mismatch"]),
+            counter_count=len(buckets["counter"]), at=cur.at, evidence_at=max((v.at for v in views), default=None))
+
+    def list(self, *, topic_id: Optional[str] = None, scope: Optional[str] = None,
+             status: Optional[set[str]] = None, review: Optional[str] = None) -> list[Claim]:
+        wanted = status if status is not None else {CANDIDATE, CONFIRMED}
+        with self._lock:
+            state = self._load()
+            ids = [cid for cid in state.versions
+                   if topic_id is None or any(t.topic_id == topic_id for t in state.topics.get(cid, []))]
+            out = [self._view(cid, state) for cid in ids]
+        out = [c for c in out if c.status in wanted]
+        if review:
+            out = [c for c in out if c.review == review]
+        return out
+
+    def get(self, claim_id: str) -> tuple[Claim, list[ClaimVersion]]:
+        with self._lock:
+            state = self._load()
+            return self._view(claim_id, state), list(state.versions.get(claim_id, []))
+
+    def integrity(self) -> dict[str, int]:
+        with self._lock:
+            return dict(self._load().integrity)
+
+    def verify(self) -> dict[str, Any]:
+        with self._lock:
+            state = self._load()
+        return {"ok": not any(state.integrity.values()), "integrity": state.integrity, "invalid": state.invalid,
+                "ops": state.count, "claims": len(state.versions), "evidence": len(state.evidence),
+                "links": sum(len(v) for v in state.topics.values()), "topics": len(self.topics.ids())}
+
+    # -- writing -------------------------------------------------------------------------------------------
+
+    def _commit(self, kind: str, op_id: str, *, claims: list[ClaimVersion] = (), evidence: list[ClaimEvidence] = (),
+                supports: list[ClaimSupport] = (), topics: list[ClaimTopic] = (), summary: str = "") -> None:
+        op = ClaimOp(op_id=op_id, tenant_id=self.tenant_id, kind=kind, claims=list(claims),
+                     claim_evidence=list(evidence), claim_support=list(supports), claim_topics=list(topics), at=_now())
+        self.file.parent.mkdir(parents=True, exist_ok=True)
+        append_jsonl_line(self.file, json.dumps(op.model_dump(mode="json"), ensure_ascii=False))
+        subject = claims[0].id if claims else (evidence[0].claim_id if evidence else supports[0].evidence_id)
+        # The op is the truth; a lost change-log row is only logged (same as versions.py).
+        record_change(CLAIM_CHANGED, subject_kind="claim", subject_id=subject, summary=summary or kind,
+                      refs=[op_id], tenant_id=self.tenant_id)
+
+    def _match(self, state: _State, text_key: str, guard_key: str, *, exclude: Optional[str] = None) -> Optional[str]:
+        """The id of a claim whose current wording is this one and whose status is not rejected."""
+        for cid, rows in state.versions.items():
+            cur = rows[-1]
+            if cid != exclude and cur.status != REJECTED and (cur.text_key, cur.guard_key) == (text_key, guard_key):
+                return cid
+        return None
+
+    @staticmethod
+    def _rejected_keys(state: _State) -> set[tuple[str, str]]:
+        return {(v.text_key, v.guard_key) for rows in state.versions.values() for v in rows if v.status == REJECTED}
+
+    def _evidence_id(self, claim_id: str, side: str, keys: tuple[str, str], ref: EvidenceRef) -> str:
+        return _sha(claim_id, side, keys[0], keys[1], ref.source_id, ref.segment_id or "", ref.quote)[:16]
+
+    def _evidence_rows(self, state: _State, claim_id: str, claim_text: str, keys: tuple[str, str], side: str,
+                       refs: list[EvidenceRef], quote_checks: list[dict[str, Any]], at: str,
+                       ) -> tuple[list[ClaimEvidence], list[ClaimSupport], list[ClaimTopic]]:
+        """New evidence, its local support row and the topic links it adds. Existing rows are left out.
+        The registry row of a new topic is written here, before the op that points at it."""
+        evidence, supports, links = [], [], []
+        linked = {t.topic_id for t in state.topics.get(claim_id, [])}
+        for ref, check in zip(refs, quote_checks):
+            ev_id = self._evidence_id(claim_id, side, keys, ref)
+            if ev_id in state.evidence or any(e.id == ev_id for e in evidence):
+                continue
+            ref = ref.model_copy(update={"quote": ref.quote[:MAX_QUOTE]})
+            evidence.append(ClaimEvidence(id=ev_id, tenant_id=self.tenant_id, claim_id=claim_id, side=side,
+                                          text_key=keys[0], guard_key=keys[1], ref=ref, quote_check=dict(check), at=at))
+            supports.append(ClaimSupport(evidence_id=ev_id, tenant_id=self.tenant_id,
+                                         checks=support.local_checks(claim_text, ref.quote, ref.context),
+                                         support_version=support.SUPPORT_VERSION, at=at))
+            topic_id = self._topic_of(ref.source_id)
+            if topic_id and topic_id not in linked:
+                linked.add(topic_id)
+                links.append(ClaimTopic(tenant_id=self.tenant_id, claim_id=claim_id, topic_id=topic_id,
+                                        basis="evidence", evidence_id=ev_id, at=at))
+        return evidence, supports, links
+
+    def _topic_of(self, source_id: str) -> Optional[str]:
+        """The topic id of the shelf the source sits on now; None without a library or a topic name."""
+        if self.library is None:
+            return None
+        shelf = self.library._current(source_id) or {}
+        if shelf.get("withdrawn") or not shelf.get("topic"):
+            return None
+        return self.topics.resolve(str(shelf.get("domain") or ""), str(shelf["topic"]), create=True)
+
+    def propose(self, text: str, refs: list[EvidenceRef], quote_checks: list[dict[str, Any]], *,
+                by: Literal["sai", "owner"] = "sai") -> Optional[Claim]:
+        """Sai's proposal. Equivalent to a live claim: evidence joins it. Equivalent to a rejected wording:
+        None, nothing written. Otherwise a new candidate."""
+        text = _clean_text(text)
+        text_key, guard, guard_key = claim_keys(text)
+        with self._lock:
+            state = self._load()
+            at = _now()
+            claim_id = self._match(state, text_key, guard_key)
+            versions: list[ClaimVersion] = []
+            if claim_id is None:
+                if (text_key, guard_key) in self._rejected_keys(state):
+                    _log.info("claim proposal matches a rejected wording; not written")
+                    return None
+                claim_id = f"clm_{uuid4().hex[:12]}"
+                versions = [ClaimVersion(id=claim_id, tenant_id=self.tenant_id, version=1, text=text, text_key=text_key,
+                                         guard=guard, guard_key=guard_key, status=CANDIDATE, event="proposed", by=by, at=at)]
+                keys, claim_text, ref_key = (text_key, guard_key), text, f"{text_key}|{guard_key}"
+            else:
+                cur = state.current(claim_id)
+                keys, claim_text, ref_key = (cur.text_key, cur.guard_key), cur.text, claim_id
+            ev_ids = sorted(self._evidence_id(claim_id, "support", keys, r) for r in refs)
+            op_id = _sha(self.tenant_id, "propose", ref_key, *ev_ids)[:24]
+            if op_id in state.op_ids:
+                return self._view(claim_id, state)
+            evidence, supports, links = self._evidence_rows(state, claim_id, claim_text, keys, "support", refs,
+                                                            quote_checks, at)
+            if not versions and not evidence and not links:
+                return self._view(claim_id, state)
+            self._commit("propose", op_id, claims=versions, evidence=evidence, supports=supports, topics=links,
+                         summary=f"{'Proposed' if versions else 'Evidence for'}: {text[:120]}")
+            return self._view(claim_id, self._load())
+
+    def add_evidence(self, claim_id: str, side: str, ref: EvidenceRef, quote_check: dict[str, Any]) -> Claim:
+        if side not in ("support", "counter"):
+            raise ClaimError("bad_side", 400)
+        with self._lock:
+            state = self._load()
+            cur = state.current(claim_id)
+            if cur is None:
+                raise ClaimError("not_found", 404)
+            keys = (cur.text_key, cur.guard_key)
+            op_id = _sha(self.tenant_id, "add_evidence", claim_id, self._evidence_id(claim_id, side, keys, ref))[:24]
+            if op_id in state.op_ids:
+                return self._view(claim_id, state)
+            evidence, supports, links = self._evidence_rows(state, claim_id, cur.text, keys, side, [ref], [quote_check],
+                                                            _now())
+            if not evidence and not links:
+                return self._view(claim_id, state)
+            self._commit("add_evidence", op_id, evidence=evidence, supports=supports, topics=links,
+                         summary=f"{side} evidence: {cur.text[:120]}")
+            return self._view(claim_id, self._load())
+
+    def set_support(self, evidence_id: str, model_label: str, model: str, support_version: str) -> Claim:
+        """A consented model's semantic label on one piece of evidence. The local checks stay as they were."""
+        if model_label not in support.LABELS:
+            raise ClaimError("bad_label", 400)
+        with self._lock:
+            state = self._load()
+            ev = state.evidence.get(evidence_id)
+            if ev is None:
+                raise ClaimError("not_found", 404)
+            cur = state.latest_support(evidence_id)
+            if cur is not None and (cur.model_label, cur.model, cur.support_version) == (model_label, model, support_version):
+                return self._view(ev.claim_id, state)
+            current_hash = _sha(json.dumps(cur.model_dump(mode="json"), sort_keys=True)) if cur else ""
+            op_id = _sha(self.tenant_id, "set_support", evidence_id, model_label, model, support_version, current_hash)[:24]
+            if op_id in state.op_ids:
+                return self._view(ev.claim_id, state)
+            row = ClaimSupport(evidence_id=evidence_id, tenant_id=self.tenant_id, checks=list(cur.checks) if cur else [],
+                               model_label=model_label, model=model, support_version=support_version, at=_now())
+            self._commit("set_support", op_id, supports=[row], summary=f"Semantic check {model_label}: {evidence_id}")
+            return self._view(ev.claim_id, self._load())
+
+    def act(self, claim_id: str, action: str, version: int, text: Optional[str] = None, *,
+            by: Literal["sai", "owner"] = "owner") -> Claim:
+        """One Owner decision (§5). A resend with the same version is the same op and writes nothing."""
+        if action not in ACTIONS:
+            raise ClaimError("bad_action", 400)
+        new_text = _clean_text(text) if action == "correct" else None
+        with self._lock:
+            state = self._load()
+            cur = state.current(claim_id)
+            if cur is None:
+                raise ClaimError("not_found", 404)
+            op_id = _sha(self.tenant_id, "owner_event", claim_id, version, action, new_text or "")[:24]
+            if op_id in state.op_ids:
+                return self._view(claim_id, state)
+            if version != cur.version:
+                raise ClaimError("stale_version", 409, version=cur.version)
+            status, prior, event = cur.status, None, None
+            text_key, guard, guard_key = cur.text_key, cur.guard, cur.guard_key
+            if action == "confirm":
+                if cur.status == CANDIDATE:
+                    status, event = CONFIRMED, "confirmed"
+                elif cur.status == CONFIRMED:
+                    if self._review(claim_id, state) != "disputed":
+                        return self._view(claim_id, state)
+                    event = "reviewed"
+            elif action == "correct" and cur.status in (CANDIDATE, CONFIRMED, REJECTED, RETIRED):
+                text_key, guard, guard_key = claim_keys(new_text)
+                twin = self._match(state, text_key, guard_key, exclude=claim_id)
+                if twin is not None:
+                    raise ClaimError("duplicate_of", 409, duplicate_of=twin)
+                status, event = CONFIRMED, "corrected"
+            elif action == "reject" and cur.status in (CANDIDATE, CONFIRMED):
+                status, event = REJECTED, "rejected"
+            elif action == "retire" and cur.status == CONFIRMED:
+                status, event = RETIRED, "retired"
+            elif action == "archive" and cur.status in (CANDIDATE, CONFIRMED, REJECTED, RETIRED):
+                status, prior, event = ARCHIVED, cur.status, "archived"
+            elif action == "restore" and cur.status == ARCHIVED and cur.prior_status:
+                status, event = cur.prior_status, "restored"
+            elif action == "restore" and cur.status == RETIRED:
+                status, event = CONFIRMED, "restored"
+            if event is None:
+                raise ClaimError("bad_transition", 409, current=cur.status)
+            row = ClaimVersion(id=claim_id, tenant_id=self.tenant_id, version=cur.version + 1,
+                               text=new_text if new_text is not None else cur.text, text_key=text_key, guard=guard,
+                               guard_key=guard_key, status=status, prior_status=prior, event=event, by=by, at=_now())
+            self._commit("owner_event", op_id, claims=[row], summary=f"{action}: {row.text[:120]}")
+            return self._view(claim_id, self._load())
+
+
+# -- Personal Context, read as claims (ADR-107; nothing is stored here) ----------------------------------------
+
+PERSONAL_SCOPE = "personal_context"
+_PC_STATUS = {CANDIDATE_STATUS: CANDIDATE, CONFIRMED_STATUS: CONFIRMED, REJECTED_STATUS: REJECTED}
+
+
+def _pc_chains(store: Any, workspace_id: str) -> dict[str, list[Any]]:
+    """{root id: [root, ..., head]} over every item of the workspace. An item another item supersedes is
+    history; the chain's head carries the claim."""
+    items = {i.id: i for i in store.list_all(workspace_id=workspace_id)}
+    superseded = {i.supersedes for i in items.values() if i.supersedes in items}
+    chains: dict[str, list[Any]] = {}
+    for head in items.values():
+        if head.id in superseded:
+            continue
+        chain, item, seen = [head], head, {head.id}
+        while item.supersedes in items and item.supersedes not in seen:
+            item = items[item.supersedes]
+            seen.add(item.id)
+            chain.append(item)
+        chain.reverse()
+        chains[chain[0].id] = chain
+    return chains
+
+
+def _pc_status(head: Any) -> str:
+    if head.lifecycle == REJECTED_STATUS:
+        return REJECTED
+    if head.status != "active":
+        return ARCHIVED
+    return _PC_STATUS.get(head.lifecycle, CANDIDATE)
+
+
+def _pc_claim(root_id: str, chain: list[Any], tenant_id: str) -> Claim:
+    head = chain[-1]
+    refs = [EvidenceView(
+        id=_sha(root_id, run)[:16], side="support",
+        ref=EvidenceRef(source_id=str(run), quote="", independence_key=str(run), origin="conversation"),
+        quote_check={"label": support.UNCHECKED, "basis": "conversation"}, support_label=support.UNCHECKED, set_by=None,
+        model_label=None, model=None, support_version=support.SUPPORT_VERSION, source_rev=None, current=True,
+        counted=None, at=head.updated_at) for run in head.source_run_ids]
+    return Claim(id=root_id, tenant_id=tenant_id, version=len(chain), text=head.content, status=_pc_status(head),
+                 review="none", topic_ids=[], conditions=[], support=refs, counter=[], support_count=0,
+                 quote_only_count=0, mismatch_count=0, counter_count=0, at=head.updated_at,
+                 evidence_at=head.updated_at if refs else None)
+
+
+def personal_context_claims(store: Any, workspace_id: str, category: Optional[str] = None) -> list[Claim]:
+    cat = str(category or "").upper()
+    return [_pc_claim(root, chain, workspace_id) for root, chain in _pc_chains(store, workspace_id).items()
+            if not cat or chain[-1].category == cat]
+
+
+def personal_context_get(store: Any, workspace_id: str, claim_id: str) -> Claim:
+    chain = _pc_chains(store, workspace_id).get(claim_id)
+    if chain is None:
+        raise ClaimError("not_found", 404)
+    return _pc_claim(claim_id, chain, workspace_id)
+
+
+def personal_context_act(store: Any, workspace_id: str, claim_id: str, action: str, version: int,
+                         text: Optional[str] = None) -> Claim:
+    """The Owner's action, checked against the chain length, then handed to the existing store path."""
+    if action not in ACTIONS:
+        raise ClaimError("bad_action", 400)
+    if action in ("retire", "restore"):
+        raise ClaimError("not_supported_for_personal_context", 400)
+    new_text = _clean_text(text) if action == "correct" else None
+    with store._write:  # the version check and the store write are one step, as in the claim store
+        chain = _pc_chains(store, workspace_id).get(claim_id)
+        if chain is None:
+            raise ClaimError("not_found", 404)
+        if version != len(chain):
+            raise ClaimError("stale_version", 409, version=len(chain))
+        head = chain[-1]
+        if action == "confirm":
+            store.confirm(head.id)
+        elif action == "correct":
+            try:
+                store.correct(head.id, content=new_text)
+            except KeyError:
+                raise ClaimError("bad_transition", 409, current=_pc_status(head)) from None
+        elif action == "reject":
+            store.reject(head.id)
+        elif action == "archive":
+            if head.lifecycle == REJECTED_STATUS:
+                raise ClaimError("not_supported_for_personal_context", 400)
+            store.deactivate(head.id)
+    return personal_context_get(store, workspace_id, claim_id)
+
+
+__all__ = ["ACTIONS", "Claim", "ClaimError", "ClaimEvidence", "ClaimGuard", "ClaimOp", "ClaimStore", "ClaimSupport",
+           "ClaimTopic", "ClaimVersion", "EvidenceRef", "EvidenceView", "FILE_NAME", "PERSONAL_SCOPE", "claim_keys",
+           "personal_context_act", "personal_context_claims", "personal_context_get"]

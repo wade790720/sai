@@ -14,8 +14,6 @@ from sai.knowledge import (
 )
 from sai.knowledge.loader import dump_knowledge_bundle, parse_knowledge_dict
 from sai.knowledge.models import (
-    BeliefJudgment,
-    EvidenceStance,
     HypothesisStatus,
     KnowledgeObjectType,
     RelationStatus,
@@ -38,7 +36,6 @@ def test_valid_bundle_parses():
     assert bundle.id == "bundle.psych_marketing_v01"
     assert len(bundle.sources) >= 5
     assert len(bundle.concepts) == 4
-    assert len(bundle.claims) == 3
     assert any(s.source_kind == SourceKind.PERSONAL_OBSERVATION for s in bundle.sources)
     assert any(c.id == "concept.loss_aversion" for c in bundle.concepts)
 
@@ -57,20 +54,6 @@ def test_broken_reference_rejected():
         parse_knowledge_dict(data)
 
 
-def test_invalid_evidence_source_rejected():
-    data = _raw_example()
-    data["evidence"][0]["source_ref"] = "claim.scarcity_purchase_intention"
-    with pytest.raises(KnowledgeLoadError, match="is not a SOURCE"):
-        parse_knowledge_dict(data)
-
-
-def test_invalid_belief_claim_rejected():
-    data = _raw_example()
-    data["beliefs"][0]["claim_ref"] = "source.cialdini_influence"
-    with pytest.raises(KnowledgeLoadError, match="is not a CLAIM"):
-        parse_knowledge_dict(data)
-
-
 def test_temporal_range_error_rejected():
     data = _raw_example()
     for ctx in data["contexts"]:
@@ -86,9 +69,6 @@ def test_personal_observation_accepted():
     bundle = load_knowledge_bundle(EXAMPLE)
     personal = next(s for s in bundle.sources if s.id == "source.personal_flash_sale_obs")
     assert personal.source_kind == SourceKind.PERSONAL_OBSERVATION
-    ev = next(e for e in bundle.evidence if e.id == "evidence.personal_flash_sale_mixed")
-    assert ev.source_ref == personal.id
-    assert ev.stance == EvidenceStance.QUALIFIES
 
 
 def test_two_sources_map_to_one_concept():
@@ -97,18 +77,6 @@ def test_two_sources_map_to_one_concept():
     assert "source.kahneman_tversky_1979" in concept.source_refs
     assert "source.blog_loss_fear_copy" in concept.source_refs
     assert "people fear losing things" in concept.aliases
-
-
-def test_supporting_and_challenging_evidence_coexist():
-    bundle = load_knowledge_bundle(EXAMPLE)
-    claim = next(c for c in bundle.claims if c.id == "claim.scarcity_purchase_intention")
-    stances = {
-        e.stance
-        for e in bundle.evidence
-        if e.id in claim.evidence_refs or e.claim_ref == claim.id
-    }
-    assert EvidenceStance.SUPPORTS in stances
-    assert EvidenceStance.CHALLENGES in stances
 
 
 def test_weak_analogous_to_parses():
@@ -147,23 +115,8 @@ def test_mentions_is_not_auto_supports():
         if r.relation_type == RelationType.MENTIONS
     ]
     assert mentions
-    # No code path converts MENTIONS → Evidence SUPPORTS automatically
-    auto = [
-        e
-        for e in bundle.evidence
-        if e.source_ref == "source.blog_loss_fear_copy" and e.stance == EvidenceStance.SUPPORTS
-    ]
-    # Explicit evidence may SUPPORTS; relation MENTIONS remains a separate typed edge
     assert any(r.target_ref == "concept.loss_aversion" for r in mentions)
-    assert isinstance(auto, list)
-
-
-def test_belief_context_dependent():
-    bundle = load_knowledge_bundle(EXAMPLE)
-    belief = bundle.beliefs[0]
-    assert belief.judgment == BeliefJudgment.CONTEXT_DEPENDENT
-    assert belief.supporting_evidence_refs
-    assert belief.challenging_evidence_refs
+    assert all(r.relation_type != RelationType.SUPPORTS for r in mentions)
 
 
 def test_analogous_to_same_as_notes_rejected():

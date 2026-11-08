@@ -15,12 +15,9 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 class KnowledgeObjectType(str, Enum):
     SOURCE = "SOURCE"
-    EVIDENCE = "EVIDENCE"
     CASE = "CASE"
-    CLAIM = "CLAIM"
     CONCEPT = "CONCEPT"
     CONTEXT = "CONTEXT"
-    BELIEF = "BELIEF"
     PATTERN = "PATTERN"
     HYPOTHESIS = "HYPOTHESIS"
     PRINCIPLE = "PRINCIPLE"
@@ -44,15 +41,6 @@ class EvidenceStance(str, Enum):
     CHALLENGES = "CHALLENGES"
     NEUTRAL = "NEUTRAL"
     QUALIFIES = "QUALIFIES"
-
-
-class BeliefJudgment(str, Enum):
-    LIKELY_TRUE = "LIKELY_TRUE"
-    LIKELY_FALSE = "LIKELY_FALSE"
-    UNCERTAIN = "UNCERTAIN"
-    DISPUTED = "DISPUTED"
-    CONTEXT_DEPENDENT = "CONTEXT_DEPENDENT"
-    UNKNOWN = "UNKNOWN"
 
 
 class HypothesisOrigin(str, Enum):
@@ -179,33 +167,7 @@ class Concept(KnowledgeBase):
     aliases: list[str] = Field(default_factory=list)
     domains: list[str] = Field(default_factory=list)
     source_refs: list[str] = Field(default_factory=list)
-    claim_refs: list[str] = Field(default_factory=list)
     status: Optional[str] = None
-
-
-class Claim(KnowledgeBase):
-    type: KnowledgeObjectType = KnowledgeObjectType.CLAIM
-    statement: str
-    subject_ref: Optional[str] = None
-    predicate: Optional[str] = None
-    object_ref: Optional[str] = None
-    object_value: Optional[str] = None
-    context_refs: list[str] = Field(default_factory=list)
-    evidence_refs: list[str] = Field(default_factory=list)
-    status: Optional[str] = None
-
-
-class Evidence(KnowledgeBase):
-    type: KnowledgeObjectType = KnowledgeObjectType.EVIDENCE
-    claim_ref: str
-    source_ref: str
-    stance: EvidenceStance
-    evidence_type: str
-    summary: str
-    observed_at: Optional[str] = None
-    context_refs: list[str] = Field(default_factory=list)
-    independence_group: Optional[str] = None
-    notes: Optional[str] = None
 
 
 class Case(KnowledgeBase):
@@ -214,7 +176,6 @@ class Case(KnowledgeBase):
     summary: str
     source_refs: list[str] = Field(default_factory=list)
     concept_refs: list[str] = Field(default_factory=list)
-    claim_refs: list[str] = Field(default_factory=list)
     context_refs: list[str] = Field(default_factory=list)
     why_representative: Optional[str] = None
 
@@ -241,28 +202,6 @@ class Context(KnowledgeBase):
     valid_from: Optional[str] = None
     valid_until: Optional[str] = None
     observed_at: Optional[str] = None
-
-
-class Belief(KnowledgeBase):
-    type: KnowledgeObjectType = KnowledgeObjectType.BELIEF
-    claim_ref: str
-    judgment: BeliefJudgment
-    confidence: Optional[float] = None
-    assessed_at: str
-    context_refs: list[str] = Field(default_factory=list)
-    uncertainty_flags: list[str] = Field(default_factory=list)
-    reason_summary: Optional[str] = None
-    supporting_evidence_refs: list[str] = Field(default_factory=list)
-    challenging_evidence_refs: list[str] = Field(default_factory=list)
-
-    @field_validator("confidence")
-    @classmethod
-    def confidence_range(cls, v: Optional[float]) -> Optional[float]:
-        if v is None:
-            return v
-        if not 0.0 <= float(v) <= 1.0:
-            raise ValueError("confidence must be between 0 and 1 inclusive")
-        return float(v)
 
 
 class Pattern(KnowledgeBase):
@@ -294,8 +233,6 @@ class Principle(KnowledgeBase):
     statement: str
     # Applicability domain text — NOT KnowledgeScope ownership (see KnowledgeBundle.scope).
     scope: Optional[str] = None
-    supporting_claim_refs: list[str] = Field(default_factory=list)
-    challenging_claim_refs: list[str] = Field(default_factory=list)
     known_exceptions: list[str] = Field(default_factory=list)
     context_refs: list[str] = Field(default_factory=list)
     explanatory_power: Optional[float] = None
@@ -334,11 +271,8 @@ class KnowledgeBundle(BaseModel):
     scope: KnowledgeScope
     sources: list[Source] = Field(default_factory=list)
     concepts: list[Concept] = Field(default_factory=list)
-    claims: list[Claim] = Field(default_factory=list)
-    evidence: list[Evidence] = Field(default_factory=list)
     cases: list[Case] = Field(default_factory=list)
     contexts: list[Context] = Field(default_factory=list)
-    beliefs: list[Belief] = Field(default_factory=list)
     patterns: list[Pattern] = Field(default_factory=list)
     hypotheses: list[Hypothesis] = Field(default_factory=list)
     principles: list[Principle] = Field(default_factory=list)
@@ -348,11 +282,8 @@ class KnowledgeBundle(BaseModel):
         out: list[KnowledgeBase] = []
         out.extend(self.sources)
         out.extend(self.concepts)
-        out.extend(self.claims)
-        out.extend(self.evidence)
         out.extend(self.cases)
         out.extend(self.contexts)
-        out.extend(self.beliefs)
         out.extend(self.patterns)
         out.extend(self.hypotheses)
         out.extend(self.principles)

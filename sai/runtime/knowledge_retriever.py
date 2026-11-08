@@ -127,14 +127,6 @@ def _candidates_from_object(obj: KnowledgeBase, *, scope_id: str, bundle_id: str
         text = f"{getattr(obj, 'canonical_name', '')} {names} {getattr(obj, 'description', '') or ''}"
         title = getattr(obj, "canonical_name", obj.id)
         source_id = (getattr(obj, "source_refs", None) or [None])[0]
-    elif t == "CLAIM":
-        text = getattr(obj, "statement", "")
-        title = text[:80]
-        source_id = None
-    elif t == "EVIDENCE":
-        text = getattr(obj, "summary", "")
-        title = text[:80]
-        source_id = getattr(obj, "source_ref", None)
     elif t == "CASE":
         title = getattr(obj, "title", obj.id)
         text = f"{title} {getattr(obj, 'summary', '')}"

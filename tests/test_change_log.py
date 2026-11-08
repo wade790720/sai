@@ -7,6 +7,7 @@ from types import SimpleNamespace
 import pytest
 
 from sai import changes
+from sai.knowledge.claims import ClaimStore, EvidenceRef
 from sai.changes import KINDS, ChangeLogStore
 from sai.cognition.candidates import CandidateKind, KnowledgeCandidate, KnowledgeCandidateStore
 from sai.cognition.universe import UniverseRef
@@ -37,6 +38,7 @@ def test_each_of_the_eight_change_points_writes_one_row(tmp_path):
     promote_bundle(run_id, destination_scope=KnowledgeScope(kind=KnowledgeScopeKind.WORKSPACE, id=WS),
                    staging_root=tmp_path / "staging", workspace_root=tmp_path / "knowledge")
     library.reshelve(source_id, domain="護理", topic="評估")
+    ClaimStore.for_library(library).propose("評估很重要", [EvidenceRef(source_id=source_id, quote="評估", independence_key=source_id, origin="essence")], [{"label": "SUPPORTED"}])
     store = KnowledgeCandidateStore(persist=True, persist_dir=tmp_path / "cand")
     keep, drop = store.append(_concept("Alpha")), store.append(_concept("Zebra"))
     store.merge(keep.id, [drop.id], workspace_id=WS)

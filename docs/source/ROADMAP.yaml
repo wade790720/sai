@@ -1054,7 +1054,9 @@ nodes:
   - id: hypothesis-contract
     title: 假說共用契約
     layer: self
-    status: planned
+    status: in_progress
+    state_key:
+      - systems.claim-store
     tickets:
       - SAI-304
       - SAI-308
@@ -1064,6 +1066,7 @@ nodes:
       - personal-context
     decisions:
       - ADR-084
+      - ADR-112
     serves:
       - trust
       - remember

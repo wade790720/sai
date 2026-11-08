@@ -560,5 +560,35 @@ def counts(claims: list[dict[str, Any]]) -> dict[str, int]:
     return {label.lower(): sum(1 for c in claims if c.get("support_label") == label) for label in LABELS}
 
 
+# -- the claim guard: what two wordings must share before the claim store reads them as one claim ------------
+
+#: Time words and date shapes. A year or a date is read as written (2024 年 is not 2025 年).
+_TIME_WORDS = re.compile(
+    r"目前|現在|如今|過去|以前|從前|以後|之後|當時|曾經|未來|今年|去年|明年|前年|上個月|這個月|下個月|"
+    r"\b(?:currently|now|nowadays|previously|formerly|once|today|yesterday|tomorrow|this year|last year|next year|"
+    r"in the past|in the future)\b", re.I)
+_DATE_SHAPES = re.compile(r"\b(?:1[89]|20)\d{2}\b|\b\d{1,2}[/-]\d{1,2}(?:[/-]\d{2,4})?\b|\d{1,4}\s*年|\d{1,2}\s*月|\d{1,2}\s*[日號]")
+_FULLWIDTH_DIGITS = {ord(ch): chr(ord("0") + i) for i, ch in enumerate("０１２３４５６７８９")} | {ord("％"): "%"}
+
+
+def claim_guard(text: str) -> dict[str, Any]:
+    """The parts of one sentence that make another wording a different claim: numbers and units, negation,
+    directions, conditions, hedging and time words. Only full-width digits are folded (３０％ is 30%); nothing
+    else is normalized, so 10² stays 10². `ok` is False only when a helper raised: the caller then keys the claim
+    by its exact text."""
+    plain = str(text or "").translate(_FULLWIDTH_DIGITS)
+    try:
+        quantities = [(v, u) for v, u in _quantities(plain)]
+        directions = {g: sorted(sides) for g, sides in sorted(_directions(plain).items())}
+        times = sorted({m.group(0).lower() for m in _TIME_WORDS.finditer(plain)}
+                       | {"".join(m.group(0).split()) for m in _DATE_SHAPES.finditer(plain)})
+        return {"quantities": quantities, "negated": _negated(plain), "directions": directions,
+                "conditions": _conditions(plain), "hedged": bool(_HEDGE.search(plain)), "times": times, "ok": True}
+    except Exception:  # noqa: BLE001 — a guard that cannot be computed keys the claim by its raw text instead
+        return {"quantities": [], "negated": False, "directions": {}, "conditions": [], "hedged": False,
+                "times": [], "ok": False}
+
+
 __all__ = ["BASIS", "CHECKS", "CONTRADICTED", "ENTAILED", "LABELS", "NEUTRAL", "SUPPORT_VERSION", "UNCHECKED",
-           "apply", "assess", "combine", "local_checks", "model_check", "parse_labels", "sentence_around"]
+           "apply", "assess", "claim_guard", "combine", "local_checks", "model_check", "parse_labels",
+           "sentence_around"]

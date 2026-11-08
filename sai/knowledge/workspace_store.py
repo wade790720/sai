@@ -503,7 +503,6 @@ class WorkspaceKnowledgeStore:
 
             aliases = list(keep_concept.aliases)
             refs = list(keep_concept.source_refs)
-            claims = list(keep_concept.claim_refs)
             domains = list(keep_concept.domains)
             citations = _concept_citations(keep_concept)
             copied: list[str] = []
@@ -527,7 +526,6 @@ class WorkspaceKnowledgeStore:
             for drop_id, (bundle, index, concept) in located_drops:
                 citations += _concept_citations(concept)
                 refs = list(dict.fromkeys([*refs, *concept.source_refs]))
-                claims = list(dict.fromkeys([*claims, *concept.claim_refs]))
                 domains = list(dict.fromkeys([*domains, *concept.domains]))
                 for name in [*concept.aliases, concept.canonical_name]:
                     if name and name != keep_concept.canonical_name and name not in aliases:
@@ -545,7 +543,6 @@ class WorkspaceKnowledgeStore:
             keep_bundle.concepts[keep_index] = keep_concept.model_copy(update={
                 "aliases": aliases,
                 "source_refs": refs,
-                "claim_refs": claims,
                 "domains": domains,
                 "metadata": keep_meta,
             })

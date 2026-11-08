@@ -1,11 +1,18 @@
 system:
   name: Sai
-  version: "0.39"
+  version: "0.40"
   type: Personal Cognitive Operating System
   project_root: "C:\\Users\\Wade_TPE\\Documents\\Sai"
   status: Active
   authority: Wade + Sai Architecture Review
   change_note: >
+    2026-11-08 (SAI-304, ADR-112, Owner approved design r3 2026-11-08): version
+    0.40. A claim store (claims) and a topic registry (topics): a claim has its
+    own id, is linked to the topics its evidence came from, keeps the Owner's
+    adoption apart from the checks on evidence, counts only ENTAILED support,
+    and writes one operation per line. CLAIM, EVIDENCE and BELIEF leave the
+    KnowledgeBundle types (ADR-012 amended; ADR-084 points 1 and 2 and ADR-088
+    point 6 amended).
     2026-11-07 (RUNTIME-CHAT-LATENCY-001, Owner ticket): version 0.39. A
     stuck model no longer holds a turn for minutes: TIMEOUT cools a model for
     timeout_cooldown_seconds (300) instead of 15 s, the answer chain has a

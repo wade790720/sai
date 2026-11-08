@@ -9,6 +9,8 @@ knowledge_universe:
     term 知識宇宙 is the Domain level of the V4 knowledge view (glossary).
     K-002.3: KnowledgeBundle.scope {kind, id} is required. Allowed content
     scopes: workspace | knowledge_pack | staging. Not kernel | template.
+    ADR-112 (SPEC 0.40): CLAIM, EVIDENCE and BELIEF are no longer bundle
+    types; claims and their evidence live in the claim store (claims, topics).
     Default example namespace: workspace.local-default. Object IDs are
     scope-local. Cross-scope references remain OPEN. Ingestion, discovery,
     embeddings, and production runtime remain planned.
@@ -21,19 +23,11 @@ knowledge_universe:
       summary: >
         Books, papers, articles, videos, transcripts, websites, user observations,
         experiments. Sources are provenance — not the primary semantic structure.
-    - id: EVIDENCE
-      role: supports_or_challenges_claims
-      summary: >
-        Must preserve provenance. personal_observation is valid evidence; not
-        automatically lower quality than published evidence — value is contextual.
     - id: CASE
       role: concrete_examples
       summary: >
         Prefer ~5–8 representative, diverse, useful, memorable cases per concept/
         principle in primary view; more remain discoverable without clutter.
-    - id: CLAIM
-      role: testable_proposition
-      summary: A proposition that can be supported, contradicted, qualified, tested. Not a Concept.
     - id: CONCEPT
       role: normalized_semantic_idea
       summary: >
@@ -44,9 +38,6 @@ knowledge_universe:
       summary: >
         Knowledge is conditional. Model only variables that materially affect the claim
         (environment, population, market regime, platform, domain, timing, moderators).
-    - id: BELIEF
-      role: sai_interpretation
-      summary: Sai's current interpretation of evidence; revisable with history.
     - id: PATTERN
       role: recurring_structure
       summary: Recurring structure across knowledge; may precede stronger hypotheses.
