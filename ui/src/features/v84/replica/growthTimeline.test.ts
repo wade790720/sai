@@ -19,7 +19,7 @@ const HISTORY: Snap[] = [
 ]
 
 const adapter = (over: Partial<ReplicaAdapter>): ReplicaAdapter => ({
-  mock: false, dateline: '', greeting: '', todayHTML: '', letter: () => ({ props: '', html: '' }),
+  mock: false, dev: true, dateline: '', greeting: '', todayHTML: '', letter: () => ({ props: '', html: '' }),
   domains, links: [{ a: 'a', b: 'b', count: 2, since: '2026-10-05', concepts: [{ id: 'x', label: 'X' }] }], unknowns: [], districts: null, setAutomation: async () => undefined, history: HISTORY,
   concept: () => undefined, threads: () => [], openChat: () => undefined, send: () => undefined, search: () => undefined,
   openPanel: () => undefined, startTour: () => undefined, onView: () => undefined, onTheme: () => undefined,

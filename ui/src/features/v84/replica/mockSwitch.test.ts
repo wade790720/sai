@@ -24,11 +24,13 @@ const emptyWeek: WeeklyReview = {
   week: { start: '2026-11-02', end: '2026-11-08' },
   numbers: { changes: 0, changes_by_kind: {}, reviews: 0, plans_confirmed: 0, plan_items: 0, plan_items_done: 0, recall_answers: 0, observations: 0, empty: true },
   evidence: [],
+  latest_ended_week: null,
   summary: null,
 }
 
 const adapter = (over: Partial<ReplicaAdapter> = {}): ReplicaAdapter => ({
   mock: false,
+  dev: true,
   dateline: '11 月 8 日 星期日',
   greeting: '早安。',
   todayHTML: '<div class="v84r-real"><h3 class="sh">本週動態</h3><p class="empty">這一週還沒有紀錄。</p><p class="empty"><a class="lnk" data-go="doc:lib">到圖書館匯入第一份來源 →</a></p></div>',
@@ -94,7 +96,7 @@ function start(over: Partial<ReplicaAdapter> = {}) {
 
 const settle = () => new Promise((r) => setTimeout(r, 30))
 
-beforeEach(() => { location.hash = '' })
+beforeEach(() => { location.hash = ''; history.replaceState(null, '', '/'); localStorage.clear() })
 afterEach(() => { handle?.destroy(); handle = null; root?.remove() })
 
 describe('「顯示 MOCK」 off, empty SAI_ROOT', () => {
@@ -552,6 +554,7 @@ describe('週回顧 reads the runtime', () => {
   const week: WeeklyReview = {
     week: { start: '2026-11-02', end: '2026-11-08' },
     numbers: { ...emptyWeek.numbers, changes: 2, changes_by_kind: { source_imported: 2 }, reviews: 1, empty: false },
+    latest_ended_week: null,
     evidence: [
       { id: 'chg_1', kind: 'change', at: '2026-11-03T10:00:00+00:00', text: 'Imported: 睡眠筆記' },
       { id: 'review:2026-11-03', kind: 'review', at: '2026-11-03', text: '2026-11-03 的每日回顧：完成 2 件' },
@@ -572,7 +575,7 @@ describe('週回顧 reads the runtime', () => {
     expect(root.querySelector<HTMLButtonElement>('[data-wk="1"]')!.disabled).toBe(true)
     root.querySelector<HTMLElement>('[data-wk="-1"]')!.click()
     await settle()
-    expect(loaded).toEqual([undefined, '2026-10-26'])
+    expect(loaded).toEqual([undefined, undefined, '2026-10-26'])
   })
 
   it('draws the numbers, the cited summary and its evidence beside the sentence', async () => {
@@ -649,5 +652,169 @@ describe('global shortcuts', () => {
     expect(root.querySelector('#pal')?.classList.contains('on')).toBe(false)
     press(document.body, 't')
     expect(onTheme).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('週回顧 appears after a finished week', () => {
+  const ended = { ...emptyWeek, latest_ended_week: '2026-11-02' }
+  const loads = (data: WeeklyReview) => ({ load: () => Promise.resolve(data), write: () => Promise.reject(new Error('x')) })
+  const entries = () => ({
+    side: root.querySelector<HTMLElement>('#bReview')!,
+    hint: root.querySelector<HTMLElement>('#composer .hint')!,
+    keys: Array.from(root.querySelectorAll<HTMLElement>('#help .keys')).at(-1)!,
+  })
+  const press = (key: string) => document.body.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true }))
+  const hasReview = async () => {
+    root.querySelector<HTMLElement>('#bFind')!.click()
+    const input = root.querySelector<HTMLInputElement>('#palIn')!
+    input.value = '週回顧'
+    input.dispatchEvent(new Event('input', { bubbles: true }))
+    await settle()
+    return Array.from(root.querySelectorAll('#palList li')).some((li) => li.textContent?.startsWith('週回顧'))
+  }
+
+  it('hides every entry in a production build until the runtime reports a finished week', async () => {
+    start({ dev: false, weekly: loads(emptyWeek) })
+    await settle()
+    const { side, hint, keys } = entries()
+    expect(side.hidden).toBe(true)
+    expect(hint.querySelector<HTMLElement>('[data-weekly]')!.hidden).toBe(true)
+    expect(keys.querySelector<HTMLElement>('[data-weekly]')!.hidden).toBe(true)
+    expect(Array.from(root.querySelectorAll<HTMLElement>('#help li[data-weekly]')).every((li) => li.hidden)).toBe(true)
+    press('r')
+    await settle()
+    expect(root.querySelector('#doc')!.textContent).not.toContain('週回顧 ·')
+    expect(await hasReview()).toBe(false)
+    expect(root.querySelector('#v84indexList')!.textContent).not.toContain('週回顧')
+  })
+
+  it('opens the finished week and drops NEW once the person has looked', async () => {
+    const loaded: (string | undefined)[] = []
+    start({ dev: false, weekly: { load: (w) => { loaded.push(w); return Promise.resolve(ended) }, write: () => Promise.reject(new Error('x')) } })
+    await settle()
+    const { side } = entries()
+    expect(side.hidden).toBe(false)
+    expect(side.querySelector<HTMLElement>('.v84r-newchip')!.hidden).toBe(false)
+    expect(side.classList.contains('v84r-reveal')).toBe(true)
+    side.click()
+    await new Promise((r) => setTimeout(r, 400))
+    expect(loaded.at(-1)).toBe('2026-11-02')
+    expect(side.querySelector<HTMLElement>('.v84r-newchip')!.hidden).toBe(true)
+    expect(await hasReview()).toBe(true)
+  })
+
+  it('plays the entrance once per new week and keeps NEW after a reload', async () => {
+    start({ dev: false, weekly: loads(ended) })
+    await settle()
+    handle!.destroy(); root.remove()
+    start({ dev: false, weekly: loads(ended) })
+    await settle()
+    const { side } = entries()
+    expect(side.querySelector<HTMLElement>('.v84r-newchip')!.hidden).toBe(false)
+    expect(side.classList.contains('v84r-reveal')).toBe(false)
+  })
+
+  it('keeps 週回顧 once a week has ended, and shows NEW again for a newer week', async () => {
+    localStorage.setItem('sai-weekly-seen', '2026-11-02')
+    start({ dev: false, weekly: loads(ended) })
+    await settle()
+    expect(entries().side.hidden).toBe(false)
+    expect(entries().side.querySelector<HTMLElement>('.v84r-newchip')!.hidden).toBe(true)
+    handle!.destroy(); root.remove()
+    start({ dev: false, weekly: loads({ ...ended, latest_ended_week: '2026-11-09' }) })
+    await settle()
+    expect(entries().side.querySelector<HTMLElement>('.v84r-newchip')!.hidden).toBe(false)
+  })
+
+  it('leaves the page alone when R or the map intake is used while the week is hidden', async () => {
+    history.replaceState(null, '', '/?weekly=locked')
+    start({ dev: true, weekly: loads(ended) })
+    await settle()
+    root.querySelector<HTMLElement>('#bLib')!.click()
+    await new Promise((r) => setTimeout(r, 400))
+    const doc = () => root.querySelector('#doc')!.innerHTML
+    const before = doc()
+    press('r')
+    await new Promise((r) => setTimeout(r, 400))
+    expect(doc()).toBe(before)
+  })
+
+  it('lets 下一週 reach the current week from NEW and stops there', async () => {
+    const loaded: (string | undefined)[] = []
+    const load = (w?: string) => {
+      loaded.push(w)
+      const start = w ?? '2026-11-09'
+      return Promise.resolve({ ...ended, week: { start, end: start === '2026-11-09' ? '2026-11-15' : '2026-11-08' } })
+    }
+    start({ dev: false, weekly: { load, write: () => Promise.reject(new Error('x')) } })
+    await settle()
+    entries().side.click()
+    await new Promise((r) => setTimeout(r, 400))
+    const next = () => root.querySelector<HTMLButtonElement>('[data-wk="1"]')!
+    expect(root.querySelector('#doc')!.textContent).toContain('週回顧 · 11/2–11/8')
+    expect(next().disabled).toBe(false)
+    next().click()
+    await new Promise((r) => setTimeout(r, 400))
+    expect(root.querySelector('#doc')!.textContent).toContain('週回顧 · 11/9–11/15')
+    expect(next().disabled).toBe(true)
+    next().click()
+    await new Promise((r) => setTimeout(r, 400))
+    expect(loaded.at(-1)).toBe('2026-11-09')
+  })
+
+  it.each([
+    ['fails', () => Promise.reject(new Error('down'))],
+    ['has no week', () => Promise.resolve({} as WeeklyReview)],
+  ])('keeps 下一週 out of the future when the start-up response %s', async (_, boot) => {
+    history.replaceState(null, '', '/?weekly=new')
+    let first = true
+    const load = (w?: string) => {
+      if (first) { first = false; return boot() }
+      return Promise.resolve({ ...emptyWeek, week: { start: w!, end: w! } })
+    }
+    start({ dev: true, weekly: { load, write: () => Promise.reject(new Error('x')) } })
+    await settle()
+    entries().side.click()
+    await new Promise((r) => setTimeout(r, 400))
+    expect(root.querySelector('#doc')!.textContent).toContain('週回顧 ·')
+    expect(root.querySelector<HTMLButtonElement>('[data-wk="1"]')!.disabled).toBe(true)
+  })
+
+  it('opens #/review on today while the week is hidden', async () => {
+    location.hash = '#/review'
+    start({ dev: false, weekly: loads(emptyWeek) })
+    await settle()
+    await settle()
+    expect(location.hash).toBe('#/today')
+  })
+
+  it('always shows in development and simulates the two states with ?weekly', async () => {
+    start({ dev: true, weekly: loads(emptyWeek) })
+    await settle()
+    expect(entries().side.hidden).toBe(false)
+    expect(entries().side.querySelector<HTMLElement>('.v84r-newchip')!.hidden).toBe(true)
+    handle!.destroy(); root.remove()
+    history.replaceState(null, '', '/?weekly=locked')
+    start({ dev: true, weekly: loads(ended) })
+    await settle()
+    expect(entries().side.hidden).toBe(true)
+    handle!.destroy(); root.remove()
+    history.replaceState(null, '', '/?weekly=new')
+    start({ dev: true, weekly: loads(emptyWeek) })
+    await settle()
+    expect(entries().side.hidden).toBe(false)
+    expect(entries().side.querySelector<HTMLElement>('.v84r-newchip')!.hidden).toBe(false)
+  })
+
+  it('ignores ?weekly in a production build', async () => {
+    history.replaceState(null, '', '/?weekly=locked')
+    start({ dev: false, weekly: loads(ended) })
+    await settle()
+    expect(entries().side.hidden).toBe(false)
+    handle!.destroy(); root.remove()
+    history.replaceState(null, '', '/?weekly=new')
+    start({ dev: false, weekly: loads(emptyWeek) })
+    await settle()
+    expect(entries().side.hidden).toBe(true)
   })
 })

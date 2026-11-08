@@ -40,6 +40,8 @@ export interface ReplicaLibrary {
 export interface ReplicaAdapter {
   /** Developer switch. Real data shows either way; true adds the demo of each unfinished part in a dashed box, false shows one line for it. */
   mock: boolean
+  /** Development build: 週回顧 always shows, and `?weekly=locked` or `?weekly=new` simulates the two states. A production build passes false. */
+  dev: boolean
   dateline: string
   greeting: string
   /** Escaped HTML for the real sections of today's letter. */

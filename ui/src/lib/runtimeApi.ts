@@ -2157,6 +2157,8 @@ export interface WeeklyReview {
     plan_items: number; plan_items_done: number; recall_answers: number; observations: number; empty: boolean
   }
   evidence: WeeklyEvidence[]
+  /** Monday of the newest finished week that holds a record; null until there is one. */
+  latest_ended_week: string | null
   summary: { sentences: { text: string; cites: string[] }[]; at: string | null; route: string | null; stale: boolean } | null
 }
 

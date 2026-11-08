@@ -49,12 +49,16 @@ SYSTEM = (
 )
 
 
+def _now() -> datetime:
+    return datetime.now(timezone.utc)
+
+
 def monday_of(week: Optional[str], offset_minutes: int) -> date:
     """The Monday of the local week that holds `week` (YYYY-MM-DD); default is the current local week."""
     if week:
         day = daily_mod.parse_date(week)
     else:
-        day = (datetime.now(timezone.utc) + timedelta(minutes=offset_minutes)).date()
+        day = (_now() + timedelta(minutes=offset_minutes)).date()
     monday = day - timedelta(days=day.weekday())
     try:
         monday + timedelta(days=6)
@@ -139,6 +143,30 @@ def _digest(evidence: list[dict[str, str]]) -> str:
     return hashlib.sha1("\n".join(f"{e['id']}\t{e['text']}" for e in evidence).encode()).hexdigest()[:16]
 
 
+def latest_ended_week(core: Any, offset_minutes: int = 0) -> Optional[str]:
+    """Monday of the newest finished local week that holds a record, or None. One pass over each store.
+
+    A week is empty exactly when `numbers.empty` is true, and observations need reviews, so the dates
+    of changes, reviews, confirmed plans and recall answers decide it.
+    """
+    this_monday = monday_of(None, offset_minutes)
+    ws = core.workspace_id
+    days: list[date] = []
+    changes = ChangeLogStore().query(until=(this_monday - timedelta(days=1)).isoformat(), tenant_id=ws,
+                                     offset_minutes=offset_minutes)["changes"]
+    days += [d for d in (daily_mod.local_date(str(c["at"]), offset_minutes) for c in changes) if d]
+    texts = [r.date for r in core.daily.list_reviews(ws)]
+    texts += [p.date for p in core.daily.list_plans(ws) if p.status == "CONFIRMED"]
+    texts += [str(r.get("date")) for r in core.daily.list_recalls(ws)]
+    for t in texts:
+        try:
+            days.append(daily_mod.parse_date(t))
+        except DailyError:
+            continue
+    ended = [d for d in days if d < this_monday]
+    return monday_of(max(ended).isoformat(), 0).isoformat() if ended else None
+
+
 def weekly_view(core: Any, week: Optional[str], offset_minutes: int = 0, *, store: Optional[WeeklyStore] = None) -> dict[str, Any]:
     """Numbers, evidence and the stored summary of one week. Never calls a model."""
     monday = monday_of(week, offset_minutes)
@@ -153,7 +181,7 @@ def weekly_view(core: Any, week: Optional[str], offset_minutes: int = 0, *, stor
     cited = {c for s in (summary or {"sentences": []})["sentences"] for c in s["cites"]}
     shown = {e["id"] for e in evidence[-MAX_EVIDENCE:]} | cited
     return {"week": {"start": monday.isoformat(), "end": (monday + timedelta(days=6)).isoformat()},
-            "numbers": numbers, "summary": summary,
+            "numbers": numbers, "summary": summary, "latest_ended_week": latest_ended_week(core, offset_minutes),
             "evidence": [e for e in evidence if e["id"] in shown or e["kind"] == "observation"]}
 
 

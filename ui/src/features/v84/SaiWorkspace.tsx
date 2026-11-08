@@ -200,6 +200,7 @@ function Frame() {
     const now = new Date()
     const adapter: ReplicaAdapter = {
       mock: showMock,
+      dev: import.meta.env.DEV,
       dateline: now.toLocaleDateString('zh-TW', { month: 'long', day: 'numeric', weekday: 'long' }),
       greeting: greetingFor(now.getHours()),
       todayHTML: todayHTML(data, topics),
