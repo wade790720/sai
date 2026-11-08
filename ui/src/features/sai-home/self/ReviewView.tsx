@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState, type KeyboardEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { SelfDocItem } from '../../../lib/runtimeApi'
 import { PALETTES, readTheme } from '../shell/orbitTheme'
@@ -62,7 +62,6 @@ export function ReviewView({ onClose, onDocument, source = personalContextSource
       toast(t(done))
       return true
     } catch {
-      toast(t('review.failed'))
       setActionFailed(true)
       return false
     } finally {
@@ -92,26 +91,19 @@ export function ReviewView({ onClose, onDocument, source = personalContextSource
     toast(failures ? t('review.batchPartial', { count: chosen.length - failures, failed: failures }) : t('review.batchDone', { count: chosen.length }))
   }
 
-  // Keyboard: ↑ ↓ move, Y confirm, N not me, E rewrite. Off while a rewrite form is open or an action runs.
-  const keyRef = useRef<(e: KeyboardEvent) => void>(() => undefined)
-  useEffect(() => {
-    keyRef.current = (e) => {
-      if (draft || busy || !current) return
-      const k = reviewKey(e)
-      if (!k) return
-      e.preventDefault()
-      const item = shown.flatMap((g) => g.items).find((i) => i.id === current)
-      if (k === 'up' || k === 'down') setFocus(moveFocus(ids, current, k === 'up' ? -1 : 1))
-      else if (k === 'confirm') void confirm(current)
-      else if (k === 'reject') void reject(current)
-      else if (item) startRewrite(item)
-    }
-  })
-  useEffect(() => {
-    const on = (e: KeyboardEvent) => keyRef.current(e)
-    window.addEventListener('keydown', on)
-    return () => window.removeEventListener('keydown', on)
-  }, [])
+  // Keyboard on the view root, so keys act only while focus is inside it: ↑ ↓ move, Y confirm, N 劃掉, E 更正.
+  // Off while a 更正 form is open or an action runs.
+  const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
+    if (draft || busy || !current) return
+    const k = reviewKey(e)
+    if (!k) return
+    e.preventDefault()
+    const item = shown.flatMap((g) => g.items).find((i) => i.id === current)
+    if (k === 'up' || k === 'down') setFocus(moveFocus(ids, current, k === 'up' ? -1 : 1))
+    else if (k === 'confirm') void confirm(current)
+    else if (k === 'reject') void reject(current)
+    else if (item) startRewrite(item)
+  }
 
   // Keep the focused row on screen and in the browser's focus, so a screen reader follows it.
   useEffect(() => {
@@ -125,7 +117,7 @@ export function ReviewView({ onClose, onDocument, source = personalContextSource
   const allPicked = ids.length > 0 && ids.every((id) => picked.has(id))
 
   return (
-    <div className="sn-g sn-self sn-rv" style={{ ['--ce' as string]: pal.memory }}>
+    <div className="sn-g sn-self sn-rv" onKeyDown={onKeyDown} style={{ ['--ce' as string]: pal.memory }}>
       <header className="sn-g-head sn-self-head">
         <div>
           <h1>{t('review.title')}</h1>

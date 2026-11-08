@@ -7,7 +7,7 @@
 import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { MemoryRouter } from 'react-router-dom'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import '../../../i18n'
 import type { SelfDocItem } from '../../../lib/runtimeApi'
 import { HighlightProvider } from '../highlight/HighlightStore'
@@ -43,7 +43,6 @@ function fakeSource(initial: SelfDocItem[]) {
   return src
 }
 
-vi.stubGlobal('fetch', vi.fn(async () => ({ ok: true, status: 200, json: async () => ({ ok: true }) })))
 let root: Root | null = null
 let host: HTMLElement | null = null
 
@@ -56,6 +55,7 @@ async function draw(source: ReviewSource) {
     await new Promise((r) => setTimeout(r, 0))
   })
 }
+beforeEach(() => { vi.stubGlobal('fetch', vi.fn(async () => ({ ok: true, status: 200, json: async () => ({ ok: true }) }))) })
 afterEach(async () => {
   vi.unstubAllGlobals()
   await act(async () => { root?.unmount() })
@@ -105,7 +105,7 @@ describe('ReviewView', () => {
       Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')!.set!.call(area, '我其實喜歡茶')
       area.dispatchEvent(new Event('input', { bubbles: true }))
     })
-    await click('存下改寫')
+    await click('存下更正')
     expect(src.correct).toHaveBeenCalledWith('a', '我其實喜歡茶', undefined)
     expect(titles()).toEqual(['標題 b'])
   })
@@ -122,7 +122,22 @@ describe('ReviewView', () => {
     await draw(src)
     await click('確認')
     expect(titles()).toEqual(['標題 a'])
-    expect(document.querySelector('[role="alert"]')?.textContent).toContain('沒有記下')
+    expect(document.querySelectorAll('[role="alert"]')).toHaveLength(1)
+    expect(document.body.textContent?.split('這次沒有記下你的決定').length).toBe(2)
+  })
+
+  it('acts on keys only while focus is inside the list', async () => {
+    const src = fakeSource([item('a'), item('b')])
+    await draw(src)
+    const outside = document.createElement('button')
+    document.body.append(outside)
+    outside.focus()
+    await act(async () => { outside.dispatchEvent(new KeyboardEvent('keydown', { key: 'n', bubbles: true })) })
+    expect(src.reject).not.toHaveBeenCalled()
+    const row = document.querySelector<HTMLElement>('[data-review-id="a"]')!
+    await act(async () => { row.dispatchEvent(new KeyboardEvent('keydown', { key: 'n', bubbles: true })); await new Promise((r) => setTimeout(r, 0)) })
+    expect(src.reject).toHaveBeenCalledWith('a')
+    outside.remove()
   })
 
   it('shows the Instagram source and the date, and never the confidence number', async () => {
