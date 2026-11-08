@@ -572,11 +572,7 @@ class ResearchService:
                                or str(e.get("snippet") or ""))
                 for e in catalog])
             plan = rec.get("plan") or {}
-            prompt = ("RESEARCH QUESTION: " + str(plan.get("research_question") or "") +
-                      "\nCLAIMS TO EXAMINE: " + "; ".join(plan.get("claims_to_examine") or []) +
-                      "\n\nSOURCE MATERIAL:\n" + "\n\n".join(
-                          f"[{m.id}] {m.title} (authority={m.authority})\n<<<{m.id}\n{m.text}\n{m.id}>>>"
-                          for m in materials))
+            prompt = research_mod.ledger_prompt(plan, materials)
             data, analysed = None, False
             try:
                 data = coord.call("ledger", research_mod.LEDGER_SYSTEM, prompt, structured=True, max_tokens=1800)

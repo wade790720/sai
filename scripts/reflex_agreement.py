@@ -141,8 +141,20 @@ def report(path: Path) -> dict[str, Any]:
 SET_DIR = Path(__file__).resolve().parents[1] / "tests" / "fixtures" / "reflex_replay"
 WHO_RIGHT = ("jev", "current", "both", "neither")
 LABEL_COLUMNS = ("kind", "id", "input", "current_path", "jev", "jev_confidence", "who_right", "note")
-# R-001 paid US$0.0048 for 115k input tokens. An estimate: TypeSafe's invoice is the real figure.
+# R-001 paid US$0.0048 for 115k input tokens and published no output rate, so output tokens are priced
+# at the input rate too. An estimate: TypeSafe's invoice is the real figure.
 USD_PER_INPUT_TOKEN = 0.0048 / 115_000
+USD_PER_TOKEN_NOTE = "US$0.0048 / 115k input tokens (R-001), applied to input and output tokens alike"
+DOMAIN_SIMULATED = "模擬（由 turn_shape 決定）：現行路徑的答案是題目作者寫的 touched 欄位，沒有執行現行的放置程式，不是量測值"
+EVIDENCE_BASELINE = {
+    "baseline": "approximate",
+    "same_as_production": "LEDGER_SYSTEM, the ledger prompt and <<<S1 wrapper (research.ledger_prompt), the repair retry, "
+                          "the qwen chain head from config/models.yaml, max_tokens 1800, the figure downgrade",
+    "differs": "called on the qwen provider directly (no router, no fallback chain, no deadline or call budget); "
+               "one claim and one source with an empty title and UNKNOWN authority; the quote is the whole source, "
+               "so the quote-found check is not exercised",
+}
+GENERAL_SHARES = (0.5, 0.7)
 EXAMPLES_PER_TYPE = 12
 
 
@@ -152,14 +164,21 @@ def load_set(set_dir: Path = SET_DIR) -> dict[str, list[dict[str, Any]]]:
 
 
 def ledger_relation(claim: str, quote: str, generate: Callable[[str, str], str]) -> Optional[str]:
-    """What the research ledger would record for one claim and quote: its own prompt, then its figure downgrade.
+    """What the research ledger would record for one claim and quote (EVIDENCE_BASELINE says what differs)."""
+    from sai.cognition.grounding import SourceMaterial
+    from sai.runtime.research import (BUDGET, LEDGER_SYSTEM, REPAIR_NOTE, _RELATIONS, _detail_in_quote,
+                                      ledger_prompt, parse_json)
 
-    Every eval quote is the whole source, so the ledger's quote-found check has nothing to reject here."""
-    from sai.runtime.research import _RELATIONS, _detail_in_quote, LEDGER_SYSTEM, parse_json
-
-    prompt = f"RESEARCH QUESTION: Is this claim true?\nCLAIMS TO EXAMINE:\n- {claim}\n\nSOURCE MATERIAL:\n[S1]\n{quote}"
-    entries = (parse_json(generate(LEDGER_SYSTEM, prompt)) or {}).get("entries") or []
-    said = str(entries[0].get("relation") or "").strip().upper() if entries and isinstance(entries[0], dict) else ""
+    prompt = ledger_prompt({"research_question": "Is this claim true?", "claims_to_examine": [claim]},
+                           [SourceMaterial(id="S1", ref="S1", title="", authority="UNKNOWN", kind="web", text=quote)])
+    data = None
+    for _ in range(1 + BUDGET["max_repairs"]):
+        data = parse_json(generate(LEDGER_SYSTEM, prompt))
+        if data is not None:
+            break
+        prompt += REPAIR_NOTE
+    entries = [e for e in (data or {}).get("entries") or [] if isinstance(e, dict) and str(e.get("claim") or "").strip()]
+    said = str(entries[0].get("relation") or "").strip().upper() if entries else ""
     said = "CONTEXT_ONLY" if said == "CONTEXT" else said
     if said not in _RELATIONS:
         return None
@@ -169,11 +188,13 @@ def ledger_relation(claim: str, quote: str, generate: Callable[[str, str], str])
 def _qwen_generate() -> Optional[Callable[[str, str], str]]:
     from sai.models.providers.openai_compatible import OpenAICompatibleProvider
     from sai.models.secrets import get_api_keys
+    from sai.paths import load_models_config
 
+    head = load_models_config()["providers"]["qwen"]["model"]  # first of the GENERAL chain
     keys = get_api_keys("DASHSCOPE_API_KEY") or get_api_keys("QWEN_API_KEY")
     if not keys:
         return None
-    provider = OpenAICompatibleProvider("qwen", "https://dashscope-intl.aliyuncs.com/compatible-mode/v1", "qwen-plus",
+    provider = OpenAICompatibleProvider("qwen", "https://dashscope-intl.aliyuncs.com/compatible-mode/v1", head,
                                         api_keys=keys)
     return lambda system, prompt: provider.generate(prompt, system=system, max_tokens=1800).text or ""
 
@@ -199,6 +220,8 @@ def replay(out_dir: Path, provider: DecisionProvider, ledger: Optional[Callable[
            set_dir: Path = SET_DIR, limit: Optional[int] = None) -> list[dict[str, Any]]:
     """Each item once through the current path and once through the production shadow request."""
     out_dir.mkdir(parents=True, exist_ok=True)
+    if (out_dir / "replay.jsonl").exists():
+        raise SystemExit(f"{out_dir / 'replay.jsonl'} exists: move it away first (labels.csv marks carry over)")
     shadow = ReflexShadow(settings=_AllSwitchesOn(), provider=provider, configured=lambda: True)
     path = out_dir / "replay.jsonl"
     rows: list[dict[str, Any]] = []
@@ -331,6 +354,31 @@ def _placement_accuracy(decided: list[dict[str, Any]], with_base: list[dict[str,
             "current_pairs": pairs([r for r in with_base if r.get("confidence")], lambda r, d: d in r["baseline"])}
 
 
+def _class_mix(decided: list[dict[str, Any]]) -> dict[str, Any]:
+    """model_route accuracy by class. The set is 20% GENERAL; the current path answers GENERAL for almost
+    everything, so its overall share moves with the mix. Reweighting changes the share, never a recall."""
+    from sai.models.routing import CAPABILITY_ROUTES
+
+    out: dict[str, Any] = {}
+    for name, pick in (("jev", lambda r: r["decision"]), ("current_path", lambda r: r["baseline"])):
+        recs = [r for r in decided if pick(r) is not None]
+        general = [r for r in recs if r["expected"] == "GENERAL"]
+        other = [r for r in recs if r["expected"] != "GENERAL"]
+        g, o = (_share(sum(pick(r) == r["expected"] for r in part), len(part)) for part in (general, other))
+        misses = [r for r in recs if pick(r) != r["expected"]]
+        out[name] = {
+            "general_share_in_set": round(len(general) / len(recs), 3) if recs else None,
+            "general_recall": g, "non_general_recall": o,
+            **{f"accuracy_at_{round(w * 100)}pct_general": round(w * g["share"] + (1 - w) * o["share"], 3)
+               for w in GENERAL_SHARES if g["share"] is not None and o["share"] is not None},
+            "label_misses": len(misses),
+            # REASONING and GENERAL share one provider order: such a miss changes no provider choice.
+            "label_misses_same_provider_order": sum(
+                pick(r) in CAPABILITY_ROUTES and r["expected"] in CAPABILITY_ROUTES
+                and CAPABILITY_ROUTES[pick(r)] == CAPABILITY_ROUTES[r["expected"]] for r in misses)}
+    return out
+
+
 def accuracy(rows: list[dict[str, Any]]) -> dict[str, Any]:
     """Against the set's expected labels. Item accuracy for placement means the exact set of Domains."""
     out: dict[str, Any] = {}
@@ -353,6 +401,13 @@ def accuracy(rows: list[dict[str, Any]]) -> dict[str, Any]:
                             for lang in sorted({r["lang"] for r in decided})},
         }
         s.update(_placement_accuracy(decided, with_base) if kind == "domain_placement" else _choice_accuracy(decided))
+        if kind == "model_route":
+            s["class_mix"] = _class_mix(decided)
+        if kind == "domain_placement":
+            # No current-path code ran: the baseline is the item's own touched field, so it is not a measurement.
+            s["current_simulated_from_turn_shape"] = s.pop("current_path")
+            s["current_pairs_simulated_from_turn_shape"] = s.pop("current_pairs")
+            s["current_path_note"] = DOMAIN_SIMULATED
         out[kind] = s
     return out
 
@@ -360,19 +415,25 @@ def accuracy(rows: list[dict[str, Any]]) -> dict[str, Any]:
 def replay_report(out_dir: Path, set_dir: Path = SET_DIR) -> dict[str, Any]:
     rows, stats = read_jsonl_safe(out_dir / "replay.jsonl")
     items = {(k, i["id"]): i for k, lst in load_set(set_dir).items() for i in lst}
-    tokens = [(r.get("usage") or {}).get("input_tokens", 0) for r in rows]
+    usage = [r.get("usage") or {} for r in rows]
+    tin, tout = sum(u.get("input_tokens", 0) for u in usage), sum(u.get("output_tokens", 0) for u in usage)
+    agreement = summarize([r for r in rows if r.get("baseline") is not None])
+    # Agreement with an authored field is not agreement with a path.
+    agreement["domain_placement_vs_simulated"] = agreement.pop("domain_placement")
     examples = {kind: [{"id": r["item_id"], "input": _input_text(kind, items[(kind, r["item_id"])]),
-                        "current_path": r["baseline"], "jev": r["decision"], "expected": r["expected"]}
+                        ("current_simulated" if kind == "domain_placement" else "current_path"): r["baseline"],
+                        "jev": r["decision"], "expected": r["expected"]}
                        for r in rows if r.get("reflex_type") == kind and r.get("agreed") is False][:EXAMPLES_PER_TYPE]
                 for kind in TYPES}
     return {"status": "候選門檻的量測，不是已批准的放行標準",
             "rows": len(rows), "read_stats": stats, "models": sorted({str(r.get("model")) for r in rows}),
             # Rows with no current-path answer are left out: agreement on them would be invented.
-            "agreement": summarize([r for r in rows if r.get("baseline") is not None]),
+            "agreement": agreement, "evidence_baseline": EVIDENCE_BASELINE,
             "accuracy": accuracy(rows), "divergence_examples": examples,
             "owner_labels": owner_labels(out_dir / "labels.csv"),
-            "spend": {"calls": len(rows), "input_tokens": sum(tokens),
-                      "estimated_usd_at_r001_rate": round(sum(tokens) * USD_PER_INPUT_TOKEN, 5)}}
+            "spend": {"calls": len(rows), "input_tokens": tin, "output_tokens": tout,
+                      "rate": USD_PER_TOKEN_NOTE,
+                      "estimated_usd_at_r001_rate": round((tin + tout) * USD_PER_INPUT_TOKEN, 5)}}
 
 
 def _replay_main(argv: list[str]) -> None:
@@ -396,6 +457,8 @@ def _replay_main(argv: list[str]) -> None:
         ledger = _qwen_generate()
         if ledger is None:
             print("No DashScope key: evidence gets no current-path answer, so no evidence agreement.", file=sys.stderr)
+        else:
+            print("evidence current-path baseline: approximate; " + EVIDENCE_BASELINE["differs"], file=sys.stderr)
         replay(args.out, JevProvider(), ledger, limit=args.limit)
     sys.stdout.reconfigure(encoding="utf-8")  # the report holds Chinese; a Windows redirect defaults to cp950
     print(json.dumps(replay_report(args.out if args.replay else args.replay_report), indent=2, ensure_ascii=False))

@@ -51,12 +51,14 @@ class FakeJev:
     def __init__(self, fail_on: str = "") -> None:
         self.fail_on = fail_on
         self.states: list = []
-        self.last_usage = {"input_tokens": 100}
+        self.last_usage = None
 
     def ask(self, state, questions):
         self.states.append(state)
+        self.last_usage = None  # as JevProvider: a failed call leaves no usage behind
         if self.fail_on and self.fail_on in str(state):
             raise TimeoutError("down")
+        self.last_usage = {"input_tokens": 100, "output_tokens": 10}
         if "route" in questions:
             return {"route": {"choice": "VISUAL_DESIGN" if "logo" in state else "CODING", "confidence": 0.95}}
         if "relation" in questions:
@@ -67,7 +69,7 @@ class FakeJev:
 def test_replay_measures_jev_and_current_path_against_expected(tmp_path):
     s = write_set(tmp_path)
     out = tmp_path / "out"
-    ledger = lambda system, prompt: '{"entries": [{"relation": "CHALLENGES"}]}'  # noqa: E731
+    ledger = lambda system, prompt: '{"entries": [{"claim": "c", "relation": "CHALLENGES"}]}'  # noqa: E731
     jev = FakeJev()
     ra.replay(out, jev, ledger, set_dir=s)
     r = ra.replay_report(out, set_dir=s)
@@ -85,9 +87,20 @@ def test_replay_measures_jev_and_current_path_against_expected(tmp_path):
     assert ev["jev_by_lang"]["zh-TW"]["n"] == 1
 
     dp = r["accuracy"]["domain_placement"]
-    assert dp["jev"]["correct"] == 1 and dp["current_path"]["correct"] == 0, "b was touched but is not relevant"
-    assert dp["jev_pairs"]["correct"] == 2 and dp["current_pairs"]["wrong_add"] == 1
-    assert r["spend"] == {"calls": 6, "input_tokens": 600, "estimated_usd_at_r001_rate": round(600 * ra.USD_PER_INPUT_TOKEN, 5)}
+    sim = dp["current_simulated_from_turn_shape"]
+    assert dp["jev"]["correct"] == 1 and sim["correct"] == 0, "b was touched but is not relevant"
+    assert "current_path" not in dp and "current_pairs" not in dp, "an authored field is never called the current path"
+    assert dp["jev_pairs"]["correct"] == 2 and dp["current_pairs_simulated_from_turn_shape"]["wrong_add"] == 1
+    assert "模擬" in dp["current_path_note"] and "domain_placement_vs_simulated" in r["agreement"]
+    assert "domain_placement" not in r["agreement"]
+    assert r["divergence_examples"]["domain_placement"][0]["current_simulated"] == ["a", "b"]
+    assert r["spend"]["input_tokens"] == 600 and r["spend"]["output_tokens"] == 60
+    assert r["spend"]["estimated_usd_at_r001_rate"] == round(660 * ra.USD_PER_INPUT_TOKEN, 5)
+    assert "input and output" in r["spend"]["rate"]
+    mix = acc["class_mix"]
+    assert mix["current_path"]["general_recall"]["correct"] == 1 and mix["current_path"]["non_general_recall"]["n"] == 2
+    assert mix["current_path"]["label_misses"] == 1 and mix["current_path"]["label_misses_same_provider_order"] == 0
+    assert mix["jev"]["accuracy_at_50pct_general"] == 0.5 * 0 + 0.5 * 1.0, "mr-2 GENERAL is Jev's miss; CODING and design recall 1/2"
     assert r["divergence_examples"]["model_route"][0]["id"] == "mr-2"
     assert "fix this python bug" not in (out / "replay.jsonl").read_text(encoding="utf-8"), "only hashes in the run log"
 
@@ -112,8 +125,42 @@ def test_a_failed_jev_call_is_a_counted_error_and_the_run_continues(tmp_path):
     assert acc["error_rate"] == round(1 / 3, 3)
 
 
+def test_replay_refuses_an_existing_run_instead_of_truncating_it(tmp_path):
+    s = write_set(tmp_path)
+    out = tmp_path / "out"
+    ra.replay(out, FakeJev(), None, set_dir=s)
+    before = (out / "replay.jsonl").read_text(encoding="utf-8")
+    with pytest.raises(SystemExit, match="exists"):
+        ra.replay(out, FakeJev(), None, set_dir=s)
+    assert (out / "replay.jsonl").read_text(encoding="utf-8") == before
+
+
+def test_a_failed_call_leaves_no_usage_to_count_twice(tmp_path):
+    out, s = tmp_path / "out", write_set(tmp_path)
+    ra.replay(out, FakeJev(fail_on="hello"), None, set_dir=s)
+    rows = {r["item_id"]: r for r in map(json.loads, (out / "replay.jsonl").read_text(encoding="utf-8").splitlines())}
+    assert rows["mr-2"]["usage"] is None and rows["mr-1"]["usage"]["input_tokens"] == 100
+    assert ra.replay_report(out, set_dir=s)["spend"]["input_tokens"] == 500
+
+
+def test_ledger_relation_uses_the_production_prompt_and_retries_once():
+    from sai.runtime.research import BUDGET, LEDGER_SYSTEM, REPAIR_NOTE
+
+    seen = []
+
+    def flaky(system, prompt):
+        seen.append((system, prompt))
+        return "not json" if len(seen) == 1 else '{"entries": [{"claim": "A has 5", "relation": "CHALLENGES"}]}'
+
+    assert ra.ledger_relation("A has 5", "A has 9", flaky) == "CHALLENGES"
+    assert len(seen) == 1 + BUDGET["max_repairs"] and seen[0][0] == LEDGER_SYSTEM
+    assert "<<<S1\nA has 9\nS1>>>" in seen[0][1] and "(authority=UNKNOWN)" in seen[0][1]
+    assert seen[1][1] == seen[0][1] + REPAIR_NOTE
+    assert ra.ledger_relation("c", "q", lambda s_, p: "not json") is None
+
+
 def test_ledger_relation_applies_the_ledger_figure_downgrade():
-    answer = lambda system, prompt: '{"entries": [{"relation": "SUPPORTS"}]}'  # noqa: E731
+    answer = lambda system, prompt: '{"entries": [{"claim": "c", "relation": "SUPPORTS"}]}'  # noqa: E731
     assert ra.ledger_relation("A has 5 rooms", "A has 5 rooms", answer) == "SUPPORTS"
     assert ra.ledger_relation("A has 5 rooms", "A has several rooms", answer) == "INSUFFICIENT"
     assert ra.ledger_relation("c", "q", lambda s, p: "not json") is None, "an unusable answer is no answer"
@@ -137,7 +184,7 @@ def mark(path, marks):
 def test_labels_file_is_blind_and_computes_jev_share_from_owner_marks(tmp_path):
     s = write_set(tmp_path)
     out = tmp_path / "out"
-    ra.replay(out, FakeJev(), lambda system, prompt: '{"entries": [{"relation": "CHALLENGES"}]}', set_dir=s)
+    ra.replay(out, FakeJev(), lambda system, prompt: '{"entries": [{"claim": "c", "relation": "CHALLENGES"}]}', set_dir=s)
     path = out / "labels.csv"
     rows = read_csv(path)
     assert {r["kind"] for r in rows} == {"model_route", "evidence", "domain_placement"}
@@ -156,6 +203,7 @@ def test_rerun_keeps_owner_marks_and_backs_the_file_up(tmp_path):
     out = tmp_path / "out"
     ra.replay(out, FakeJev(), None, set_dir=s)
     mark(out / "labels.csv", {"mr-2": "current"})
+    (out / "replay.jsonl").rename(out / "replay.first.jsonl")
     ra.replay(out, FakeJev(), None, set_dir=s)
     by_id = {r["id"]: r for r in read_csv(out / "labels.csv")}
     assert by_id["mr-2"]["who_right"] == "current"

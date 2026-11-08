@@ -70,7 +70,7 @@
       "disagreements": {},
       "jev_promotes_to_supports": 0
     },
-    "domain_placement": {
+    "domain_placement_vs_simulated": {
       "records": 210,
       "decided": 210,
       "errors": {},
@@ -99,6 +99,11 @@
         }
       }
     }
+  },
+  "evidence_baseline": {
+    "baseline": "approximate",
+    "same_as_production": "LEDGER_SYSTEM, the ledger prompt and <<<S1 wrapper (research.ledger_prompt), the repair retry, the qwen chain head from config/models.yaml, max_tokens 1800, the figure downgrade",
+    "differs": "called on the qwen provider directly (no router, no fallback chain, no deadline or call budget); one claim and one source with an empty title and UNKNOWN authority; the quote is the whole source, so the quote-found check is not exercised"
   },
   "accuracy": {
     "model_route": {
@@ -164,6 +169,58 @@
       },
       "jev_wrong": {
         "CODING->REASONING": 1
+      },
+      "class_mix": {
+        "jev": {
+          "general_share_in_set": 0.2,
+          "general_recall": {
+            "n": 42,
+            "correct": 42,
+            "share": 1.0,
+            "ci95": [
+              0.916,
+              1.0
+            ]
+          },
+          "non_general_recall": {
+            "n": 168,
+            "correct": 167,
+            "share": 0.994,
+            "ci95": [
+              0.967,
+              0.999
+            ]
+          },
+          "accuracy_at_50pct_general": 0.997,
+          "accuracy_at_70pct_general": 0.998,
+          "label_misses": 1,
+          "label_misses_same_provider_order": 0
+        },
+        "current_path": {
+          "general_share_in_set": 0.2,
+          "general_recall": {
+            "n": 42,
+            "correct": 37,
+            "share": 0.881,
+            "ci95": [
+              0.75,
+              0.948
+            ]
+          },
+          "non_general_recall": {
+            "n": 168,
+            "correct": 25,
+            "share": 0.149,
+            "ci95": [
+              0.103,
+              0.21
+            ]
+          },
+          "accuracy_at_50pct_general": 0.515,
+          "accuracy_at_70pct_general": 0.661,
+          "label_misses": 148,
+          "label_misses_same_provider_order": 38
+        }
       }
     },
     "evidence": {
@@ -252,15 +309,6 @@
           0.832
         ]
       },
-      "current_path": {
-        "n": 210,
-        "correct": 84,
-        "share": 0.4,
-        "ci95": [
-          0.336,
-          0.467
-        ]
-      },
       "latency_ms": {
         "p50": 253.9,
         "p90": 277.7,
@@ -299,7 +347,16 @@
         "wrong_add": 3,
         "wrong_miss": 53
       },
-      "current_pairs": {
+      "current_simulated_from_turn_shape": {
+        "n": 210,
+        "correct": 84,
+        "share": 0.4,
+        "ci95": [
+          0.336,
+          0.467
+        ]
+      },
+      "current_pairs_simulated_from_turn_shape": {
         "n": 630,
         "correct": 468,
         "share": 0.743,
@@ -309,7 +366,8 @@
         ],
         "wrong_add": 104,
         "wrong_miss": 58
-      }
+      },
+      "current_path_note": "模擬（由 turn_shape 決定）：現行路徑的答案是題目作者寫的 touched 欄位，沒有執行現行的放置程式，不是量測值"
     }
   },
   "divergence_examples": {
@@ -404,7 +462,7 @@
       {
         "id": "dp-001",
         "input": "報稅時的扶養親屬認定\n直系尊親屬年滿六十歲且無謀生能力，可列為扶養親屬，申報免稅額。\n可選分類：d-tax（稅務）、d-finance（個人理財）、d-career（職涯發展）",
-        "current_path": [
+        "current_simulated": [
           "d-finance",
           "d-tax"
         ],
@@ -418,7 +476,7 @@
       {
         "id": "dp-004",
         "input": "限制螢幕時間的約定\n和孩子一起訂規則，平日每天三十分鐘，週末一小時，並由大人以身作則。\n可選分類：d-parenting（親子教養）、d-sleep（睡眠與健康）、d-language（語言學習）",
-        "current_path": [
+        "current_simulated": [
           "d-parenting",
           "d-sleep"
         ],
@@ -432,7 +490,7 @@
       {
         "id": "dp-009",
         "input": "青少年需要九小時睡眠\n國中生每晚需要八到十小時睡眠，家長協助固定就寢時間，白天專注力才好。\n可選分類：d-parenting（親子教養）、d-sleep（睡眠與健康）、d-music（音樂）",
-        "current_path": [
+        "current_simulated": [
           "d-parenting"
         ],
         "jev": [
@@ -447,7 +505,7 @@
       {
         "id": "dp-013",
         "input": "Strides after easy runs\nAfter an easy run do four to six 20-second strides; they sharpen form without adding fatigue.\n可選分類：d-running（Running）、d-cycling（Cycling）、d-sleep（Sleep and Health）",
-        "current_path": [
+        "current_simulated": [
           "d-cycling",
           "d-running"
         ],
@@ -461,7 +519,7 @@
       {
         "id": "dp-014",
         "input": "模特兒肖像授權書\n拍人像商業用途時要簽模特兒（model）肖像授權書，寫清用途、期限與地區。\n可選分類：d-photo（攝影）、d-ml（機器學習）、d-career（職涯發展）",
-        "current_path": [
+        "current_simulated": [
           "d-ml"
         ],
         "jev": [],
@@ -472,7 +530,7 @@
       {
         "id": "dp-015",
         "input": "Library branch opening hours\nThe Elm Street branch opens at nine on weekdays and closes at noon on Saturday; it is shut on Sundays.\n可選分類：d-language（Language Learning）、d-history（History）、d-parenting（Parenting）",
-        "current_path": [
+        "current_simulated": [
           "d-history",
           "d-language"
         ],
@@ -482,7 +540,7 @@
       {
         "id": "dp-016",
         "input": "電鍋蒸魚三分鐘關火燜\n魚放進電鍋外鍋半杯水，跳起後燜五分鐘，肉質嫩不乾。\n可選分類：d-cooking（烹飪）、d-finance（個人理財）、d-running（跑步）",
-        "current_path": [
+        "current_simulated": [
           "d-cooking",
           "d-finance"
         ],
@@ -496,7 +554,7 @@
       {
         "id": "dp-017",
         "input": "Prepare a coding take-home\nTimebox to the stated hours, write a short README explaining trade-offs, and add a few tests.\n可選分類：d-career（Career）、d-programming（Programming）、d-running（Running）",
-        "current_path": [
+        "current_simulated": [
           "d-career"
         ],
         "jev": [
@@ -511,7 +569,7 @@
       {
         "id": "dp-018",
         "input": "Filing a tax return\nGather income statements first, file before the deadline even if you cannot pay in full, and keep a copy of the filed return.\n可選分類：d-tax（Tax）、d-programming（Programming）、d-career（Career）",
-        "current_path": [
+        "current_simulated": [
           "d-programming"
         ],
         "jev": [
@@ -524,7 +582,7 @@
       {
         "id": "dp-020",
         "input": "Check passport validity before booking\nSome countries require six months of passport validity; check before buying tickets, not after.\n可選分類：d-travel（Travel）、d-photo（Photography）、d-cycling（Cycling）",
-        "current_path": [
+        "current_simulated": [
           "d-photo",
           "d-travel"
         ],
@@ -538,7 +596,7 @@
       {
         "id": "dp-022",
         "input": "Wind-down hour before bed\nDim the lights, put the phone away and do something quiet for an hour; the body reads this as a signal to sleep.\n可選分類：d-sleep（Sleep and Health）、d-coffee（Coffee）、d-career（Career）",
-        "current_path": [
+        "current_simulated": [
           "d-coffee",
           "d-sleep"
         ],
@@ -552,7 +610,7 @@
       {
         "id": "dp-023",
         "input": "定期定額買 ETF 的紀律\n不看盤，每月固定日期投入，跌的時候買到更多股數，長期平均成本比較低。\n可選分類：d-finance（個人理財）、d-tax（稅務）、d-career（職涯發展）",
-        "current_path": [
+        "current_simulated": [
           "d-finance",
           "d-tax"
         ],
@@ -600,6 +658,8 @@
   "spend": {
     "calls": 630,
     "input_tokens": 301405,
-    "estimated_usd_at_r001_rate": 0.01258
+    "output_tokens": 37197,
+    "rate": "US$0.0048 / 115k input tokens (R-001), applied to input and output tokens alike",
+    "estimated_usd_at_r001_rate": 0.01413
   }
 }

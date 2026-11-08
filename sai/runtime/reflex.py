@@ -91,6 +91,7 @@ class JevProvider:
     def ask(self, state: Any, questions: dict[str, Any]) -> dict[str, Any]:
         import httpx
 
+        self.last_usage = None  # a failed call must not leave the previous call's tokens to be counted again
         key = os.environ.get(KEY_ENV, "").strip()
         if not key:
             raise RuntimeError("no key")
