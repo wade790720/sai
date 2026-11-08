@@ -2194,10 +2194,10 @@ export async function runtimeContext(category: string): Promise<ContextItem[]> {
 }
 
 /** An edit supersedes: the answer is a new item with a new id. */
-export async function runtimeEditContext(id: string, content: string): Promise<ContextItem> {
+export async function runtimeEditContext(id: string, content: string, title?: string): Promise<ContextItem> {
   const data = await fetchJson<{ ok: boolean; item: ContextItem }>(`/v1/context/${encodeURIComponent(id)}`, {
     method: 'PATCH',
-    body: JSON.stringify({ content }),
+    body: JSON.stringify(title === undefined ? { content } : { title, content }),
   })
   return data.item
 }
