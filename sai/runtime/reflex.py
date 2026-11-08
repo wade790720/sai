@@ -91,6 +91,7 @@ class JevProvider:
     def ask(self, state: Any, questions: dict[str, Any]) -> dict[str, Any]:
         import httpx
 
+        self.last_usage = None  # a failed call must not leave the previous call's tokens to be counted again
         key = os.environ.get(KEY_ENV, "").strip()
         if not key:
             raise RuntimeError("no key")
@@ -99,6 +100,7 @@ class JevProvider:
         r.raise_for_status()
         out = r.json()
         self.model = out.get("model", self.model)
+        self.last_usage = out.get("usage")  # read by the replay's spend figure, never logged in a turn
         return out["answers"]
 
 

@@ -550,6 +550,18 @@ LEDGER_SYSTEM = (
     f"with at most {MAX_LEDGER_ENTRIES} entries. No explanations."
 )
 
+REPAIR_NOTE = "\n\nYour previous output was not the required JSON object. Return ONLY that JSON."
+
+
+def ledger_prompt(plan: dict[str, Any], materials: list) -> str:
+    """The ledger call's user prompt: the plan, then each source wrapped in its delimiters."""
+    return ("RESEARCH QUESTION: " + str(plan.get("research_question") or "") +
+            "\nCLAIMS TO EXAMINE: " + "; ".join(plan.get("claims_to_examine") or []) +
+            "\n\nSOURCE MATERIAL:\n" + "\n\n".join(
+                f"[{m.id}] {m.title} (authority={m.authority})\n<<<{m.id}\n{m.text}\n{m.id}>>>"
+                for m in materials))
+
+
 SYNTHESIS_RULES = (
     "RESEARCH ANSWER RULES (LIVING-004B). This is a research answer built from the RESEARCH LEDGER and "
     "the sources acquired in THIS run. Cite only the [S#] ids listed for this run. Keep separate: what "
@@ -1025,7 +1037,7 @@ class ResearchCoordinator:
                 raise Stop("MODEL_CALL_LIMIT")
             if attempt:
                 self.run["usage"]["repairs"] += 1
-                prompt += "\n\nYour previous output was not the required JSON object. Return ONLY that JSON."
+                prompt += REPAIR_NOTE
             meta: dict[str, Any] = {"research_stage": stage, "research_run_id": self.run["research_run_id"]}
             # Chat Completions providers already forward an allowlisted extra_body.
             # json_object is the one they accept; Anthropic and the Responses API ignore it.
