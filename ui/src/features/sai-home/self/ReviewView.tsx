@@ -5,15 +5,17 @@ import { PALETTES, readTheme } from '../shell/orbitTheme'
 import { useToast } from '../shell/Toast'
 import { Evidence } from './Evidence'
 import { localDate } from './model'
-import { focusAfter, moveFocus, personalContextSource, reviewKey, type ReviewGroup, type ReviewSource } from './review'
+import { claimErrorKey } from './claims'
+import { claimsSource, focusAfter, moveFocus, reviewKey, type ReviewGroup, type ReviewSource } from './review'
 import '../growth/growth.css'
 import './selfDocument.css'
 
-type Draft = { id: string; title: string; content: string }
+type Draft = { id: string; content: string }
+const defaultSource = claimsSource()
 const idsOf = (groups: ReviewGroup[]) => groups.flatMap((g) => g.items.map((i) => i.id))
 
 /** An import's own words for where the item came from, or null: the item is not from an import. */
-function importOrigin(item: SelfDocItem): { month: string | null } | null {
+export function importOrigin(item: SelfDocItem): { month: string | null } | null {
   const path = item.metadata?.collection_path
   const signals = item.metadata?.signals
   if (item.metadata?.source !== 'collection_intake' || !Array.isArray(signals) || !signals.includes('instagram_export')) return null
@@ -24,7 +26,7 @@ function importOrigin(item: SelfDocItem): { month: string | null } | null {
  * PC-REVIEW-001 審查推測: every Personal Context CANDIDATE on one page.
  * Only the person's own action changes an item: leaving the page confirms nothing (沉默不是確認).
  */
-export function ReviewView({ onClose, onDocument, source = personalContextSource }: { onClose?: () => void; onDocument?: () => void; source?: ReviewSource }) {
+export function ReviewView({ onClose, onDocument, source = defaultSource }: { onClose?: () => void; onDocument?: () => void; source?: ReviewSource }) {
   const { t } = useTranslation('saiSelf')
   const { t: ts } = useTranslation('saiShell')
   const toast = useToast()
@@ -34,7 +36,7 @@ export function ReviewView({ onClose, onDocument, source = personalContextSource
   const [picked, setPicked] = useState<Set<string>>(new Set())
   const [draft, setDraft] = useState<Draft | null>(null)
   const [busy, setBusy] = useState(false)
-  const [actionFailed, setActionFailed] = useState(false)
+  const [actionError, setActionError] = useState<string | null>(null)
   const listRef = useRef<HTMLDivElement>(null)
 
   const load = useCallback(async () => {
@@ -57,12 +59,14 @@ export function ReviewView({ onClose, onDocument, source = personalContextSource
       const before = ids
       const d = await load()
       setFocus(focusAfter(before, idsOf(d), id))
-      setActionFailed(false)
+      setActionError(null)
       setPicked((p) => { const n = new Set(p); n.delete(id); return n })
       toast(t(done))
       return true
-    } catch {
-      setActionFailed(true)
+    } catch (e) {
+      setActionError(claimErrorKey(e))
+      // The list moved on elsewhere: show what is there now.
+      await load().catch(() => undefined)
       return false
     } finally {
       setBusy(false)
@@ -71,10 +75,9 @@ export function ReviewView({ onClose, onDocument, source = personalContextSource
   const confirm = (id: string) => act(id, () => source.confirm(id), 'review.confirmed')
   const reject = (id: string) => act(id, () => source.reject(id), 'review.rejected')
   const putAway = (id: string) => act(id, () => source.putAway(id), 'review.putAwayDone')
-  const startRewrite = (item: SelfDocItem) => setDraft({ id: item.id, title: item.title, content: item.content })
-  const saveRewrite = async (d: Draft, old: SelfDocItem) => {
-    const title = d.title.trim()
-    const ok = await act(d.id, () => source.correct(d.id, d.content.trim(), title && title !== old.title ? title : undefined), 'review.rewritten')
+  const startRewrite = (item: SelfDocItem) => setDraft({ id: item.id, content: item.content })
+  const saveRewrite = async (d: Draft) => {
+    const ok = await act(d.id, () => source.correct(d.id, d.content.trim()), 'review.rewritten')
     if (ok) setDraft(null)
   }
 
@@ -153,7 +156,7 @@ export function ReviewView({ onClose, onDocument, source = personalContextSource
         </div>
       )}
 
-      {actionFailed && <p className="sn-g-empty" role="alert">{t('review.failed')}</p>}
+      {actionError && <p className="sn-g-empty" role="alert">{t(actionError)}</p>}
 
       <div ref={listRef}>
         {shown.map((g) => (
@@ -171,12 +174,9 @@ export function ReviewView({ onClose, onDocument, source = personalContextSource
                 >
                   {draft?.id === item.id ? (
                     <form
-                      onSubmit={(e) => { e.preventDefault(); void saveRewrite(draft, item) }}
+                      onSubmit={(e) => { e.preventDefault(); void saveRewrite(draft) }}
                       onKeyDown={(e) => { if (e.key === 'Escape') setDraft(null) }}
                     >
-                      <label className="sn-self-field">{t('item.titleField')}
-                        <input className="sn-self-input" value={draft.title} onChange={(e) => setDraft({ ...draft, title: e.target.value })} />
-                      </label>
                       <label className="sn-self-field">{t('item.contentField')}
                         <textarea className="sn-self-input" rows={3} autoFocus value={draft.content} onChange={(e) => setDraft({ ...draft, content: e.target.value })} />
                       </label>
@@ -219,7 +219,7 @@ export function ReviewView({ onClose, onDocument, source = personalContextSource
 }
 
 /** When Sai wrote the item down, and the import it came from. The confidence number is never shown (a count is not confidence). */
-function ItemOrigin({ item }: { item: SelfDocItem }) {
+export function ItemOrigin({ item }: { item: SelfDocItem }) {
   const { t } = useTranslation('saiSelf')
   const from = importOrigin(item)
   return (

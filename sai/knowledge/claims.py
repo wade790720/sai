@@ -687,6 +687,8 @@ def _pc_status(head: Any) -> str:
         return REJECTED
     if head.status != "active":
         return ARCHIVED
+    if head.needs_reconfirmation:  # its confirmation is about an earlier text, so confirm must record a fresh one
+        return CANDIDATE
     return _PC_STATUS.get(head.lifecycle, CANDIDATE)
 
 
@@ -717,6 +719,11 @@ def personal_context_get(store: Any, workspace_id: str, claim_id: str) -> Claim:
     return _pc_claim(claim_id, chain, workspace_id)
 
 
+def personal_context_claim_ids(store: Any, workspace_id: str) -> dict[str, tuple[str, int]]:
+    """{current item id: (claim id, version)}, so a view of the items can act through the claim contract."""
+    return {chain[-1].id: (root, len(chain)) for root, chain in _pc_chains(store, workspace_id).items()}
+
+
 def personal_context_act(store: Any, workspace_id: str, claim_id: str, action: str, version: int,
                          text: Optional[str] = None) -> Claim:
     """The Owner's action, checked against the chain length, then handed to the existing store path."""
@@ -742,7 +749,7 @@ def personal_context_act(store: Any, workspace_id: str, claim_id: str, action: s
                 store.confirm(head.id)
         elif action == "correct":
             try:
-                store.correct(head.id, content=new_text)
+                store.correct(head.id, content=new_text, title=new_text)  # a claim is its text
             except KeyError:
                 raise ClaimError("bad_transition", 409, current=status) from None
         elif action == "reject":
@@ -755,4 +762,4 @@ def personal_context_act(store: Any, workspace_id: str, claim_id: str, action: s
 __all__ = ["ACTIONS", "Claim", "ClaimError", "ClaimEvidence", "ClaimGuard", "ClaimOp", "ClaimStore", "ClaimSupport",
            "ClaimTopic", "ClaimVersion", "EvidenceRef", "EvidenceView", "FILE_NAME", "PERSONAL_SCOPE", "claim_keys",
            "counter_quote_check",
-           "personal_context_act", "personal_context_claims", "personal_context_get"]
+           "personal_context_act", "personal_context_claim_ids", "personal_context_claims", "personal_context_get"]

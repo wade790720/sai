@@ -106,7 +106,7 @@ describe('ReviewView', () => {
       area.dispatchEvent(new Event('input', { bubbles: true }))
     })
     await click('存下更正')
-    expect(src.correct).toHaveBeenCalledWith('a', '我其實喜歡茶', undefined)
+    expect(src.correct).toHaveBeenCalledWith('a', '我其實喜歡茶')
     expect(titles()).toEqual(['標題 b'])
   })
 

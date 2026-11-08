@@ -125,5 +125,35 @@
     "fromInstagram": "From an Instagram post",
     "fromInstagramMonth": "From Instagram posts of {{month}}",
     "createdAt": "Added {{date}}"
+  },
+  "model": {
+    "title": "You, as Sai sees you",
+    "subtitle": "Each sentence is one thing Sai holds about you, with its source. Correct or cross out what is wrong. Changed sentences stay in the change list for 30 days.",
+    "changes": "Change list",
+    "layer": {
+      "self": "Self",
+      "goal": "Goals",
+      "other": "Other context"
+    },
+    "layerEmpty": {
+      "self": "Nothing yet about what you value, prefer or care about.",
+      "goal": "No goals yet. Tell Sai what you want to achieve."
+    },
+    "period": {
+      "recent": "You lately",
+      "year": "You this year",
+      "earlier": "You before"
+    },
+    "empty": "Sai does not know you yet. Write your first piece of personal context and it shows here.",
+    "start": "Write your first personal context"
+  },
+  "claim": {
+    "rejected": "Crossed out. Sai no longer uses this sentence. It stays in the change list for 30 days.",
+    "error": {
+      "stale": "This sentence changed elsewhere. It has been read again; please look once more.",
+      "duplicate": "A sentence with the same meaning already exists.",
+      "text": "A correction needs 1 to 400 characters.",
+      "notSupported": "This sentence cannot do that."
+    }
   }
 }

@@ -1,4 +1,5 @@
 {
-  "status": "planned",
-  "note": "Workspace-owned when implemented; designed only"
+  "status": "verified",
+  "maturity": "IMPLEMENTED + engineering VERIFIED (pytest, vitest, isolated sandbox: empty, sparse, heavy); Owner has not accepted it yet",
+  "note": "SAI-311: 「Sai 眼中的你」 in v8.4 is real. The minimal layered self model is a reading of Personal Context categories, nothing stored: Self = VALUE, PREFERENCE, INTEREST; Goal = GOAL; PROFILE, CONSTRAINT, LANGUAGE show as other context. Every sentence is a Personal Context claim read with GET /v1/claims?scope=personal_context:<category> (id = root of the correction chain, version = chain length) and acted on with POST /v1/claims/{id}/{confirm|correct|reject|archive} and the version the person saw. Time layers 這陣子的你 (30 days), 今年的你, 以前的你 come from the later of the item's creation and confirmation. Items in GET /v1/self/document carry claim {id, version}; narratives and the change list come from that document. The review list (PC-REVIEW-001) reads the same claims. No confidence shown, no new model path. Tests: test_self_document_001 (claim ids), vitest SelfModelView.test.tsx, ReviewView.test.tsx."
 }

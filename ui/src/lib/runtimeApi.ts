@@ -2218,6 +2218,8 @@ export type SelfDocItem = ContextItem & {
     /** PC-EVIDENCE-001: the person's words in the source turn. null: no turn on record; missing: the turn or its thread is gone. */
     turn: { state: 'found'; thread_id: string; message_id: string; at: string; text: string } | { state: 'missing' } | null
   }
+  /** Where this item sits in the claim contract: the claim id (root of its correction chain) and the version. */
+  claim: { id: string; version: number } | null
 }
 export type SelfDocSection = { category: string; narrative: SelfNarrative | null; confirmed: SelfDocItem[]; candidates: SelfDocItem[] }
 export type SelfDocChange = {
@@ -2252,6 +2254,25 @@ export async function runtimeCorrectContext(id: string, content: string, title?:
     method: 'POST',
     body: JSON.stringify(title ? { content, title } : { content }),
   })).item
+}
+
+// --- Personal Context read as claims (ADR-112 §5): one claim per correction chain ---
+
+export type PersonalContextClaimStatus = 'candidate' | 'confirmed' | 'rejected' | 'archived'
+export type PersonalContextClaim = { id: string; version: number; text: string; status: PersonalContextClaimStatus; at: string }
+export type PersonalContextClaimAction = 'confirm' | 'correct' | 'reject' | 'archive'
+
+/** One category's claims; `status` is a comma list (default candidate,confirmed). */
+export async function runtimePersonalContextClaims(category: string, status?: string): Promise<PersonalContextClaim[]> {
+  const q = new URLSearchParams({ scope: `personal_context:${category}`, ...(status ? { status } : {}) })
+  return (await fetchJson<{ ok: boolean; claims: PersonalContextClaim[] }>(`/v1/claims?${q}`)).claims
+}
+
+/** `version` is the one the person saw: 409 stale_version or bad_transition when it moved on, 409 duplicate_of, 400 text_empty, text_too_long or not_supported_for_personal_context. */
+export async function runtimePersonalContextClaimAct(id: string, action: PersonalContextClaimAction, version: number, text?: string): Promise<PersonalContextClaim> {
+  return (await fetchJson<{ ok: boolean; claim: PersonalContextClaim }>(`/v1/claims/${encodeURIComponent(id)}/${action}`, {
+    method: 'POST', body: JSON.stringify(action === 'correct' ? { version, text } : { version }),
+  })).claim
 }
 
 // --- Growth (SAI-V4-PRODUCTION-M6a): MVP-004 Outcomes and MVP-005 Proposals, existing contracts only ---

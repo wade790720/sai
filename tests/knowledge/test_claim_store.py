@@ -479,6 +479,7 @@ def test_personal_context_corrections_keep_the_root_id_and_count_versions(tmp_pa
     c = personal_context_act(store, WS, root.id, "correct", 1, "想學韓文")
     c = personal_context_act(store, WS, c.id, "correct", 2, "想學法文")
     assert c.id == root.id and c.version == 3 and c.text == "想學法文" and c.status == "confirmed"
+    assert [i.title for i in store.list_all(workspace_id=WS) if i.status == "active"] == ["想學法文"]
     assert [x.id for x in personal_context_claims(store, WS)] == [root.id]  # superseded items are history
     with pytest.raises(ClaimError) as exc:
         personal_context_act(store, WS, root.id, "confirm", 1)
@@ -600,6 +601,19 @@ def test_a_personal_context_action_outside_the_table_is_409_and_writes_nothing(t
         personal_context_act(store, WS, item.id, action, 1, "想學韓文" if action == "correct" else None)
     assert (exc.value.code, exc.value.status, exc.value.extra["current"]) == ("bad_transition", 409, status)
     assert [repr(i) for i in store.list_all(workspace_id=WS)] == before
+
+
+def test_an_inference_whose_confirmation_lapsed_lists_as_candidate_until_confirmed_again(tmp_path):
+    from sai.knowledge.claims import personal_context_act, personal_context_claims
+
+    store = _pc(tmp_path)
+    item = store.create(category="GOAL", title="g", content="想學日文", origin="INFERRED", lifecycle="CONFIRMED",
+                        workspace_id=WS)
+    assert store.get(item.id).needs_reconfirmation
+    assert [c.status for c in personal_context_claims(store, WS)] == ["candidate"]
+    assert personal_context_act(store, WS, item.id, "confirm", 1).status == "confirmed"
+    assert not store.get(item.id).needs_reconfirmation
+    assert [c.status for c in personal_context_claims(store, WS)] == ["confirmed"]
 
 
 def test_confirming_a_confirmed_personal_context_item_writes_nothing(tmp_path, monkeypatch):

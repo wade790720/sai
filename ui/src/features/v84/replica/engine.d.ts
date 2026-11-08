@@ -72,6 +72,8 @@ export interface ReplicaAdapter {
     write(week: string): Promise<WeeklyReview>
   }
   library: ReplicaLibrary
+  /** 「Sai 眼中的你」: the engine routes to it; React draws it into the element it is given. */
+  self: { mount(el: HTMLElement): void }
 }
 
 export interface ReplicaHandle {

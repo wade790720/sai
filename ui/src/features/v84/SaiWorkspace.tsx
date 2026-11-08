@@ -12,6 +12,7 @@ import { KnowledgeView } from '../sai-home/knowledge/KnowledgeView'
 import { buildKnowledgeIndex, sourceNames, type KnowledgeIndex } from '../sai-home/knowledge/model'
 import { SettingsView } from '../sai-home/settings/SettingsView'
 import { ReviewView } from '../sai-home/self/ReviewView'
+import { SelfModelView } from '../sai-home/self/SelfModelView'
 import { FirstRun } from '../sai-home/onboarding/FirstRun'
 import { useFirstRun } from '../sai-home/onboarding/useFirstRun'
 import { ToastProvider } from '../sai-home/shell/Toast'
@@ -107,6 +108,7 @@ function Frame() {
   libRef.current = lib
   const [libHost, setLibHost] = useState<HTMLElement | null>(null)
   const [libRoute, setLibRoute] = useState<LibraryRoute | null>(null)
+  const [selfHost, setSelfHost] = useState<HTMLElement | null>(null)
 
   useEffect(() => { void runtimeProviderCheckAll().catch(() => undefined) }, [])
 
@@ -229,6 +231,7 @@ function Frame() {
         })),
         staged: () => (libRef.current.sources ?? []).filter((x) => !x.active).length,
       },
+      self: { mount: setSelfHost },
     }
     const handle = startReplica(root, adapter)
     const onLetterClick = (e: Event) => {
@@ -284,6 +287,7 @@ function Frame() {
       engine.current = null
       setHost(null)
       setLibHost(null)
+      setSelfHost(null)
     }
   }, [data, showMock, loadLetter, setFirstRun])
 
@@ -317,6 +321,7 @@ function Frame() {
         <div className="v84r-panelbar"><b>{PANEL_TITLE[panel]}</b><em className="v84r-realchip">真資料</em><button type="button" className="tb" onClick={() => setPanel(null)}>關閉</button></div>
         <div className="v84r-panelbody">{panelBody}</div>
       </div>, host)}
+    {selfHost && createPortal(<SelfModelView onStart={() => setFirstRun(true)} />, selfHost)}
     {libHost && libRoute && <LibraryHost host={libHost} route={libRoute} ctx={{ lib, atlas, onAsk: askSource }} onDrawn={libraryDrawn} />}
     {firstRun && <FirstRun onDone={(review) => { setFirstRun(false); setReloadData((n) => n + 1); if (review) setPanel('review') }} />}
     <HighlightInspector />

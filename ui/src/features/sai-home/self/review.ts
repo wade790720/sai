@@ -1,12 +1,7 @@
-import {
-  runtimeConfirmSelfItem, runtimeCorrectContext, runtimeDeleteContext, runtimeRejectSelfItem, runtimeSelfDocument,
-  type SelfDocItem, type SelfDocument,
-} from '../../../lib/runtimeApi'
+import { runtimePersonalContextClaimAct, type PersonalContextClaimAction, type SelfDocItem, type SelfDocument } from '../../../lib/runtimeApi'
+import { loadSelfModel, SELF_CATEGORIES } from './claims'
 
-/**
- * PC-REVIEW-001: the simple review screen for Personal Context candidates.
- * Self-contained on purpose: the v2 hypothesis contract (ADR-084) will absorb or replace it.
- */
+/** PC-REVIEW-001: the simple review screen for Personal Context candidates. */
 export type ReviewGroup = { category: string; items: SelfDocItem[] }
 
 /** CANDIDATE items only, in the document's category order; empty categories are left out. */
@@ -16,24 +11,39 @@ export function reviewGroups(doc: SelfDocument): ReviewGroup[] {
     .filter((g) => g.items.length > 0)
 }
 
-/**
- * What the review list reads and writes. The default is the Personal Context API;
- * the claims contract (SAI-311) can supply another source without a change to the screen.
- */
+/** What the review list reads and writes; ids are claim ids. */
 export type ReviewSource = {
   load(): Promise<ReviewGroup[]>
   confirm(id: string): Promise<unknown>
   reject(id: string): Promise<unknown>
-  correct(id: string, content: string, title?: string): Promise<unknown>
+  correct(id: string, content: string): Promise<unknown>
   putAway(id: string): Promise<unknown>
 }
 
-export const personalContextSource: ReviewSource = {
-  load: async () => reviewGroups(await runtimeSelfDocument()),
-  confirm: (id) => runtimeConfirmSelfItem(id),
-  reject: (id) => runtimeRejectSelfItem(id),
-  correct: (id, content, title) => runtimeCorrectContext(id, content, title),
-  putAway: (id) => runtimeDeleteContext(id),
+/**
+ * The candidates through the claim contract. Each action carries the version the person saw;
+ * the versions are the ones of the last load.
+ */
+export function claimsSource(): ReviewSource {
+  let seen = new Map<string, number>()
+  const act = (id: string, action: PersonalContextClaimAction, text?: string) => runtimePersonalContextClaimAct(id, action, seen.get(id) ?? 0, text)
+  return {
+    async load() {
+      const { statements } = await loadSelfModel('candidate')
+      seen = new Map(statements.map((s) => [s.claim.id, s.claim.version]))
+      return SELF_CATEGORIES
+        .map((category) => ({
+          category,
+          // The claim's text is the statement; the item gives its evidence and dates.
+          items: statements.filter((s) => s.category === category && s.item).map((s) => ({ ...s.item!, id: s.claim.id, title: s.claim.text, content: s.claim.text })),
+        }))
+        .filter((g) => g.items.length > 0)
+    },
+    confirm: (id) => act(id, 'confirm'),
+    reject: (id) => act(id, 'reject'),
+    correct: (id, content) => act(id, 'correct', content),
+    putAway: (id) => act(id, 'archive'),
+  }
 }
 
 export type ReviewKey = 'up' | 'down' | 'confirm' | 'reject' | 'rewrite'

@@ -19,7 +19,7 @@ function __applyReal(DIST,mk){const R=ADAPT.domains||[];
   d.mockTopics=d.topics;d.topics=r.concepts.length?r.concepts.map(c=>['rc_'+c.id,c.label,c.n]):[['re_'+i,'（還沒有概念）',0]]});
  slots.slice(R.length).forEach(d=>{d.l=d.l+'（MOCK）'})}
 function __realThreads(){const R=ADAPT.threads();return `<h3 class="sh">你的對話 ${REAL}</h3><div class="thrs">${R.length?R.map(t=>`<button class="thr" data-real="${esc(t.id)}"><b>${esc(t.title)}</b><span>${esc(t.when)}</span><i>→</i></button>`).join(''):'<p class="sub">還沒有對話。在下方輸入，就會開始第一個。</p>'}</div>`}
-function __docMock(){if(DOC==='self')return 'Sai 眼中的你（整頁示範）';if(DOC==='convo')return '有來源的對話（整頁示範）';return ''}
+function __docMock(){if(DOC==='convo')return '有來源的對話（整頁示範）';return ''}
 function __realTopic(c,d){return `<div class="over">${esc(d.l)} 區域 · 概念 ${REAL}</div><h1 class="ttl">${esc(c.label)}</h1><div class="meta">${c.confirmed?'你已確認':'候選，你還沒確認'} · ${c.sources.length} 個來源</div>
 <section class="sec" data-n="ess"><h3>描述</h3><p class="ess">${c.description?esc(c.description):'這個概念還沒有描述。'}</p></section>
 <section class="sec" data-n="srcs"><h3>根據</h3><ul class="srcs">${c.sources.length?c.sources.map(s=>s.go?`<li data-go="${esc(s.go)}"><b>${esc(s.label)}</b></li>`:`<li><b>${esc(s.label)}</b></li>`).join(''):'<li class="muted">沒有來源</li>'}</ul></section>
@@ -226,15 +226,7 @@ ${propsHTML()}${ADAPT.todayHTML}${MOCK?`<div class="v84r-mockblock" data-mock="�
 <div class="lg"><span><i class="b-lib"></i>你的書架 58%</span><span><i class="b-mem"></i>你的記憶 12%</span><span><i class="b-inf"></i>模型推論 30%</span><span class="z">網路 0%</span></div>
 <p class="used">用了：SPEC.yaml、ADR-062、AGENTS.md，和 1 則你的記憶。送出 3 段文字給 Claude（1.4k tokens · NT$0.6）。</p><a class="lnk" data-go="trail:q1" style="margin-top:10px">在星圖上看思考軌跡 →</a></div>${fuHTML()}`,
  review:()=>{if(WK.state==='idle')queueMicrotask(()=>wkLoad(WK.week));return wkHTML()},
- self:()=>`<div class="dateline">Sai 眼中的你 · 第 9 版 · 任何一句都可以劃掉</div>
-<h1 class="greet">你</h1>
-<h3 class="sh">在做的事</h3>
-<p class="para"><span class="s sx ${sk('p1','ink')}" data-n="p1">你在做一個叫 Sai 的個人系統，已經持續八個月。</span><span class="s sx ${sk('p2','ink')}" data-n="p2">你想在年底前跑完第一場半馬。</span></p>
-<h3 class="sh">習慣</h3>
-<p class="para"><span class="s sx ${sk('p3','pencil')}" data-n="p3">你習慣先看結論，再決定要不要看細節。</span><span class="s sx ${Q.q1==='平日都是'?sk('p4','ink'):sk('p4','pencil')}" data-n="p4">${Q.q1==='平日都是'?'你平日晚上比較有空讀長文。':'你晚上比較有空讀長文。'}</span></p>
-<h3 class="sh">界線</h3>
-<p class="para"><span class="s sx ${sk('p5','ink')}" data-n="p5">你重視資料的邊界，寧可慢，也不要個人資料外流。</span><span class="s sx ${sk('p6','pencil')}" data-n="p6">你對財務的興趣是最近才出現的，可能跟年底的計畫有關。</span></p>
-<p class="foot">Sai 只用你沒劃掉的句子。劃掉的句子，之後也不會再從別的線索推論出來。<br><a class="lnk" data-go="you:y_jp">在星圖上看你這陣子、今年、以前各在意什麼 →</a></p>`};
+ self:()=>'<div id="v84self"></div>'};
 const WKIND={source_imported:'匯入來源',source_activated:'啟用來源',concept_created:'新增概念',concepts_merged:'合併概念',library_restructured:'整理圖書館',summary_revised:'改寫理解',domain_created:'新增區域',personal_context_changed:'改過個人脈絡'};
 const wkShift=(iso,n)=>{const d=new Date(iso+'T00:00:00Z');d.setUTCDate(d.getUTCDate()+n);return d.toISOString().slice(0,10)};
 const wkDay=iso=>`${+iso.slice(5,7)}/${+iso.slice(8)}`;
@@ -297,13 +289,7 @@ const NOTES={
   {f:'agraph',h:'<b>回答小圖</b>　只畫這一題用到的東西。形狀就是訊息：左邊越粗，根據越強；虛線越多，猜的越多。'},
   {f:'prov',h:'這條比例條說明回答有多少來自你、有多少是模型自己補的。斜線的部分越多，越該自己查證。'}].filter(n=>CONVO.done||CONVO.shown.has(n.f)),
  review:()=>wkNotes(),
- self:()=>[
-  {f:'p1',h:'<b>根據</b>　214 份「Sai 架構」的文件，最早一份在 2026/03/14。'},
-  {f:'p2',h:'<b>根據</b>　你 10/03 在對話裡親口說的。'},
-  {f:'p3',k:'pencil',h:'<b>推論</b>　從 23 次對話的模式推論。'},
-  Q.q1==='平日都是'?{f:'p4',h:'<b>確認</b>　今天早上你在信裡確認的。'}:{f:'p4',k:'pencil',h:'<b>推論</b>　從你晚上傳檔案的時間推論。'},
-  {f:'p5',h:'<b>根據</b>　AGENTS.md「測試不碰真實資料」，以及你設的每月上限。'},
-  {f:'p6',k:'pencil',h:'<b>推論</b>　只有 3 週的資料，可能太早下結論。'}]};
+ self:()=>[]};
 function topicNotes(){if(!MOCK&&!FT.startsWith('rc_'))return[];if(FT.startsWith('rc_'))return[{f:'srcs',h:'<b>真資料</b>　描述與來源來自你的知識庫。版本與主張還沒接上。'}];
  if(FT==='t_boundary')return[
   {f:'ess',h:'「你的理解」是 Sai 幫你寫的摘要，每次改都留版本。<br>點版本，看它跟上一版差在哪裡。原始檔案不會被改。'},
@@ -324,7 +310,7 @@ function align(a,m){const top=el=>{let y=0,e=el;while(e&&e!==a){y+=e.offsetTop;e
  for(const o of os){const y=Math.max(o.y,last+14);o.n.style.top=y+'px';last=y+o.n.offsetHeight}}
 function setNote(f,h,k,w){OVR[nkey(w,f)]={h,k:k||''};renderNotes(w);const n=$(`${w==='topic'?'#tmargin':'#margin'} .note[data-for="${f}"]`);if(n){n.classList.remove('flash');n.offsetWidth;n.classList.add('flash')}}
 function hot(f){$$('.note').forEach(x=>x.classList.toggle('hot',!!f&&x.dataset.for===f))}
-function renderDoc(){closePop();$('#doc').innerHTML=DOCS[DOC]();if(LIBDOCS.has(DOC))__libMount();__mark($('#doc'),__docMock());__mark($('#margin'),DOC==='chats'||DOC==='review'||LIBDOCS.has(DOC)?'':'旁註（示範）');renderNotes('doc');markTL()}
+function renderDoc(){closePop();$('#doc').innerHTML=DOCS[DOC]();if(LIBDOCS.has(DOC))__libMount();if(DOC==='self')ADAPT.self.mount($('#v84self'));__mark($('#doc'),__docMock());__mark($('#margin'),DOC==='chats'||DOC==='review'||DOC==='self'||LIBDOCS.has(DOC)?'':'旁註（示範）');renderNotes('doc');markTL()}
 
 /* ───────── 主題頁 ───────── */
 function diff(a,b){a=[...a];b=[...b];const n=a.length,m=b.length,dp=Array.from({length:n+1},()=>new Int16Array(m+1));
@@ -1099,14 +1085,13 @@ $('#bChats').onclick=()=>openDoc('chats');
 let popEl=null;
 function closePop(){if(popEl){popEl.remove();popEl=null}}
 function pop(t){closePop();const a=t.closest('article'),rs=t.getClientRects(),r=rs[rs.length-1],ar=a.getBoundingClientRect();
- const self=DOC==='self'&&!t.closest('#tdoc'),pen=t.classList.contains('pencil');
- const html=(pen?'<button data-x="ok">確認</button>':'')+(self?'<button data-x="strike">劃掉這句</button>':pen?'<button data-x="erase">擦掉</button>':'');if(!html)return;
+ const pen=t.classList.contains('pencil');
+ const html=pen?'<button data-x="ok">確認</button><button data-x="erase">擦掉</button>':'';if(!html)return;
  const p=document.createElement('div');p.className='pop';p.innerHTML=html;p.style.left=Math.max(0,Math.min(r.left-ar.left,ar.width-260))+'px';p.style.top=(r.bottom-ar.top+6)+'px';a.appendChild(p);popEl=p;
  p.addEventListener('click',e=>{const x=e.target.closest('[data-x]');if(x){e.stopPropagation();act(t,x.dataset.x);closePop()}})}
 function act(t,x){const n=t.dataset.n,w=t.closest('#tdoc')?'topic':'doc';ST[n]=x;
  if(x==='ok'){flashLearn('記下了：這一句現在是確認過的');t.classList.remove('pencil');t.classList.add('ink','ink-in');setNote(n,'已確認。Sai 之後會把它當成事實使用。'+undo(n),'',w);log('you','確認了一個推論')}
  if(x==='erase'){t.classList.add('erased');setNote(n,'已擦掉。我不會再用這句，也不會再推論出同一件事。'+undo(n),'pencil',w);log('you','擦掉了一個推論')}
- if(x==='strike'){t.classList.add('struck');setNote(n,'劃掉了。Sai 之後不會用這句，也不會從別的線索再推論出來。'+undo(n),'red',w);log('you','劃掉「Sai 眼中的你」裡的一句','doc:self')}
  if(w==='topic'&&n==='c3')renderTopic()}
 function focusSent(s){if(!s||!s.dataset.topic)return;$$('#doc .s.focus').forEach(x=>x.classList.remove('focus'));s.classList.add('focus');FT=s.dataset.topic;FD=TOP[FT].d;if(LV==='doc')updateUI()}
 function onOpt(o){
@@ -1248,8 +1233,8 @@ const STEPS_FULL=[
   run:async()=>{await click($('#doc .prov [data-go^="trail"]'));await wait(4600);await click($('#mapside .steps li:nth-child(4)'));await wait(2000);await point($('#flabel'));await wait(1600)}},
  {t:'週回顧',b:'一週的變化、回答與觀察，照你的本地時間從週一算到週日。摘要的每一句都對得回當週的紀錄。',
   run:async()=>{await click($('#bReview'));await wait(1800)}},
- {t:'Sai 眼中的你',b:'Sai 怎麼看你，寫成一段可以編輯的文字，不對就劃掉。最下面可以直接到星圖，看你這陣子、今年、以前各在意什麼。',
-  run:async()=>{await click($('#bSelf'));await wait(1200);await click(sent('p6'));await wait(600);await click($('.pop [data-x=strike]'));await wait(1400);await point($('[data-go^="you"]'));await wait(1600)}},
+ {t:'Sai 眼中的你',b:'Sai 怎麼看你，分成自我和目標兩層，每一句附上來源。對的就確認，不對就更正或劃掉。改過的句子列在變更紀錄裡。',
+  run:async()=>{await click($('#bSelf'));await wait(1200);await point($('#v84self'));await wait(1600)}},
  {t:'夜晚或早晨',b:'右上角或按 T 切換。顏色規則兩套一樣：紫色是 Sai 和焦點，青色是你長出的連結，琥珀是 Sai 想問你，紅色是矛盾。',
   run:async()=>{await click($('#bTheme'));await wait(800);await click($('#bToday'));await wait(2600)}},
  {t:'這就是 Sai v8',b:'一封信開始一天；一路往外縮，從句子到主題、區域、星圖；你和知識兩側都有近、中、遠；回答看得到從哪裡來；還沒走到的地方，等你一起去。按「自己玩」或 Esc 結束。',
@@ -1418,7 +1403,7 @@ async function v84Go(route){v84CloseIndex();if(!route)return;
 const V84PAGES=[
  {title:'圖書館（8.5 新增）',rows:[['doc:lib','圖書館','原件、書架編號、搜尋與需要你的事','8.5','real'],['doc:intake','新進來源','尚未啟用的來源與啟用同意；架位建議與分流是 MOCK','8.5','part'],['doc:reorg','整理提議','移架、開新主題、改名稱，接受了才會動','8.5','real']]},
  {title:'接上真資料',rows:[['panel:knowledge','知識地圖','概念、主張、重點與歸檔','8.4','real'],['panel:settings','設定','模型供應商、金鑰與外送開關','8.4','real']]},
- {title:'日常與對話',rows:[['doc:letter','今天的信','日期、問候、本週動態、計畫與待確認是真資料；信的內容是示範','8.1','part'],['doc:chats','對話列表','你的對話是真資料；有來源的示範對話是 MOCK','8.3','part'],...(MOCK?[['chat:c1','有來源的對話','來源比例條、回答小圖、接著問','8.3','mock']]:[]),['doc:review','週回顧','一週的數字來自變更紀錄與每日紀錄；摘要由模型寫，每句有依據','8.6','real'],['doc:self','Sai 眼中的你','可確認、劃掉的個人理解','8.1','mock']]},
+ {title:'日常與對話',rows:[['doc:letter','今天的信','日期、問候、本週動態、計畫與待確認是真資料；信的內容是示範','8.1','part'],['doc:chats','對話列表','你的對話是真資料；有來源的示範對話是 MOCK','8.3','part'],...(MOCK?[['chat:c1','有來源的對話','來源比例條、回答小圖、接著問','8.3','mock']]:[]),['doc:review','週回顧','一週的數字來自變更紀錄與每日紀錄；摘要由模型寫，每句有依據','8.6','real'],['doc:self','Sai 眼中的你','個人脈絡的主張，分自我與目標兩層；每句附來源，可確認、更正、劃掉、收起來','8.1','real']]},
  {title:'知識與星圖',rows:!MOCK?[['city','完整星圖','區域與概念是真資料；軌道、連結、邊界、你這一側是 MOCK','8.1','part'],['district:'+(FD||'none'),'區域頁','概念是真資料；成長、連結、自動化是 MOCK','8.1','part'],['topic:'+(FT||'none'),'主題頁','描述與來源是真資料；版本、主張與矛盾是 MOCK','8.1','part']]:[['city','完整星圖','區域與概念是真資料；軌道、連結、邊界、你這一側是 MOCK','8.1','part'],['district:d_arch',D('d_arch').l+' 區域','概念是真資料；成長、連結、自動化是 MOCK','8.1','part'],['topic:t_boundary','系統邊界主題','摘要版本、主張、原始來源','8.1','mock'],['topic:t_test','測試隔離','保留相反證據的例子','8.1','mock'],['district:d_design',D('d_design').l+' 區域','從地圖深入一個區域','8.3','part']]},
  {title:'首次使用與導覽',rows:!MOCK?[['tour:first','第一次導覽','Sai 是什麼、連結社群、寫幾條個人脈絡','8.4','real']]:[['day1','第一天','從空白畫面開始累積第一份資料','8.2','mock'],['tour:all','v8.4 完整旅程','三代導覽合一：第一天 → 成長八個月 → 智慧導航','8.4','mock'],['tour:short','v8.4 精華導覽','對話、選取／走進、顏色與可及性','8.4','mock'],['tour:full','v8.1 深度功能導覽','主題、星圖、來源與個人理解','8.1','mock'],['tour:first','v8.2 第一天導覽','體驗第一次認識 Sai','8.2','mock']]}
 ];

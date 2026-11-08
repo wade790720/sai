@@ -624,7 +624,8 @@ nodes:
   - id: self-model
     title: 分層自我模型
     layer: self
-    status: planned
+    status: in_progress
+    acceptance: owner_pending
     tickets:
       - SAI-311
     state_key:
@@ -636,7 +637,8 @@ nodes:
     depends_on:
       - hypothesis-contract
     why: 分層的自我與目標模型讓建議能連到你的長期約束，而不只是當下的問題。
-    problem: MVP-B 的範圍；Self 的每一層都是假說契約的一種，先定最小的 Self／Goal 結構。
+    problem: 「Sai 眼中的你」已接上真資料：每句話是一條個人脈絡主張，可確認、更正、劃掉、封存，測試與隔離沙盒都過了。等 Owner 用自己的資料看一次。
+    acceptance_note: Owner 打開「Sai 眼中的你」，每句話都能點到來源、確認或更正，說可以。
     horizon: v2
   - id: weekly-review
     title: 每週回顧
