@@ -16,7 +16,7 @@ type Step = (typeof STEPS)[number]
 const TOUR_POINTS = ['library', 'chat', 'map', 'today', 'privacy'] as const
 
 /** First run, once per Workspace: tour, 連結社群, 個人脈絡, then a model key. Every step can be skipped. */
-export function FirstRun({ onDone }: { onDone: () => void }) {
+export function FirstRun({ onDone }: { onDone: (review?: boolean) => void }) {
   const { t } = useTranslation('saiSetup')
   const { t: ts } = useTranslation('saiSandbox')
   const sandbox = inSandbox()
@@ -26,6 +26,8 @@ export function FirstRun({ onDone }: { onDone: () => void }) {
   const [provider, setProvider] = useState<KeyId>('anthropic')
   const [value, setValue] = useState('')
   const [busy, setBusy] = useState(false)
+  // An import that left candidates ends in the list where the person decides on them.
+  const [imported, setImported] = useState(0)
   const modalRef = useRef<HTMLDivElement>(null)
   // A key already set (this tenant's, or the runtime's) needs no key step.
   const hasKey = cards.some((c) => c.credential && c.configured)
@@ -58,7 +60,7 @@ export function FirstRun({ onDone }: { onDone: () => void }) {
 
   const finish = () => {
     void runtimeFirstRunDone().catch(() => { /* unreachable runtime: the flow asks again next visit */ })
-    onDone()
+    onDone(imported > 0)
   }
 
   // A real modal for keyboard and screen-reader users: the page behind is inert,
@@ -98,7 +100,7 @@ export function FirstRun({ onDone }: { onDone: () => void }) {
             </div>
           </form>
         )}
-        {name === 'social' && <FirstRunSocial onNext={next} />}
+        {name === 'social' && <FirstRunSocial onNext={next} onImported={setImported} />}
         {name === 'context' && <FirstRunContext onNext={next} />}
         {name === 'key' && (
           <form onSubmit={(e) => { e.preventDefault(); if (!sandbox && value.trim()) void save() }}>

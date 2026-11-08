@@ -1,11 +1,11 @@
-import { useRef } from 'react'
+import { useEffect, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useCollectionImport } from '../collection/useCollectionImport'
 
 const KNOWN = ['archive_invalid', 'not_instagram_export', 'instagram_json_invalid', 'archive_too_large', 'file_too_large']
 
 /** 連結社群: one Instagram export zip becomes Personal Context candidates. Nothing is activated and no model is called. */
-export function FirstRunSocial({ onNext }: { onNext: () => void }) {
+export function FirstRunSocial({ onNext, onImported }: { onNext: () => void; onImported?: (candidates: number) => void }) {
   const { t } = useTranslation('saiSetup')
   const imp = useCollectionImport()
   const input = useRef<HTMLInputElement>(null)
@@ -17,6 +17,8 @@ export function FirstRunSocial({ onNext }: { onNext: () => void }) {
   // A failed confirm leaves the inventory in place, so retry confirms it again instead of asking for the zip.
   const canConfirm = imp.phase === 'ready' && months > 0 && !confirmed && !imp.failedUploads.length
   const failed = Boolean(code) || (imp.phase === 'ready' && months === 0 && !confirmed)
+  const candidates = summary?.personal.length ?? 0
+  useEffect(() => { if (confirmed) onImported?.(candidates) }, [confirmed, candidates, onImported])
 
   return (
     <form onSubmit={(e) => e.preventDefault()}>

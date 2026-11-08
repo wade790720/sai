@@ -11,6 +11,7 @@ import { HighlightInspector } from '../sai-home/highlight/Inspector'
 import { KnowledgeView } from '../sai-home/knowledge/KnowledgeView'
 import { buildKnowledgeIndex, sourceNames, type KnowledgeIndex } from '../sai-home/knowledge/model'
 import { SettingsView } from '../sai-home/settings/SettingsView'
+import { ReviewView } from '../sai-home/self/ReviewView'
 import { FirstRun } from '../sai-home/onboarding/FirstRun'
 import { useFirstRun } from '../sai-home/onboarding/useFirstRun'
 import { ToastProvider } from '../sai-home/shell/Toast'
@@ -28,7 +29,7 @@ import '../sai-home/shell/sai-home-next.css'
 import './replica/replica.css'
 import './workspace.css'
 
-const PANEL_TITLE: Record<ReplicaPanel, string> = { chat: '對話', settings: '設定', knowledge: '知識地圖' }
+const PANEL_TITLE: Record<ReplicaPanel, string> = { chat: '對話', settings: '設定', knowledge: '知識地圖', review: '待你確認' }
 const TOPICS_PER_DOMAIN = 5
 
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c] ?? c)
@@ -302,6 +303,7 @@ function Frame() {
   const libraryDrawn = useCallback(() => engine.current?.libraryDrawn(), [])
 
   const panelBody = panel === 'chat' ? <ChatView conv={conv} onComposerFocusChange={() => undefined} />
+    : panel === 'review' ? <ReviewView />
     : panel === 'settings' ? <SettingsView onReplayFirstRun={() => setFirstRun(true)} />
     : panel === 'knowledge' ? <KnowledgeView coreState="idle" morphFrom={null} onHome={() => setPanel(null)} onCrumbs={() => undefined} onAskSource={askSource} />
     : null
@@ -316,7 +318,7 @@ function Frame() {
         <div className="v84r-panelbody">{panelBody}</div>
       </div>, host)}
     {libHost && libRoute && <LibraryHost host={libHost} route={libRoute} ctx={{ lib, atlas, onAsk: askSource }} onDrawn={libraryDrawn} />}
-    {firstRun && <FirstRun onDone={() => { setFirstRun(false); setReloadData((n) => n + 1) }} />}
+    {firstRun && <FirstRun onDone={(review) => { setFirstRun(false); setReloadData((n) => n + 1); if (review) setPanel('review') }} />}
     <HighlightInspector />
   </ResearchProvider></AttachmentsProvider></HighlightProvider></ShowMockContext.Provider>
 }

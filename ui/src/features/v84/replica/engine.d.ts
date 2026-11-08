@@ -1,6 +1,6 @@
 import type { DistrictAutomation, WeeklyReview, WorldDistrict } from '../../../lib/runtimeApi'
 
-export type ReplicaPanel = 'chat' | 'settings' | 'knowledge'
+export type ReplicaPanel = 'chat' | 'settings' | 'knowledge' | 'review'
 
 export interface ReplicaConcept {
   label: string
