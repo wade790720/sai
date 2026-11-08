@@ -182,7 +182,7 @@ function wkWrite(){const week=WK.data.week.start;WK.writing=true;WK.msg='';rende
 function wkHTML(){const d=WK.data;
  if(!d||(WK.week&&d.week.start!==WK.week))return `<div class="dateline">週回顧</div><h1 class="greet">這一週</h1><p class="empty">${WK.state==='failed'?'讀不到這一週。請確認 Sai 已啟動，再重新打開這一頁。':'正在讀這一週…'}</p>`;
  const n=d.numbers,w=d.week;
- const nav=`<div class="rvbar"><button class="opt" data-wk="-1">← 上一週</button><button class="opt" data-wk="1"${w.start===WK.cur?' disabled':''}>下一週 →</button></div>`;
+ const nav=`<div class="rvbar"><button class="opt" data-wk="-1">← 上一週</button><button class="opt" data-wk="1"${w.start===(WK.cur||wkEnded())?' disabled':''}>下一週 →</button></div>`;
  const head=`<div class="dateline">週回顧 · ${wkDay(w.start)}–${wkDay(w.end)}</div><h1 class="greet">這一週</h1>${nav}`;
  if(n.empty)return head+`<p class="empty">這一週沒有紀錄。</p><p class="empty"><a class="lnk" data-go="doc:lib">到圖書館匯入一份來源 →</a></p>`;
  const rows=[];let bar="";
@@ -438,7 +438,7 @@ $('#stage').addEventListener('wheel',e=>{if(!e.ctrlKey||LV==='city'||LV==='distr
 SV.addEventListener('mousedown',e=>{drag={x:e.clientX,y:e.clientY,cx:cam.x,cy:cam.y};dragMoved=false});
 __on(window,'mousemove',e=>{if(!drag)return;const dx=e.clientX-drag.x,dy=e.clientY-drag.y;if(Math.abs(dx)+Math.abs(dy)>4)dragMoved=true;if(dragMoved){cam.x=drag.cx-dx/cam.k;cam.y=drag.cy-dy/cam.k;applyCam()}});
 __on(window,'mouseup',()=>{drag=null;setTimeout(()=>dragMoved=false,0)});
-SV.addEventListener('click',e=>{if(dragMoved||busy)return;if(e.target.closest('.intake')){openDoc('review');return}const t=e.target.closest('.top'),d=e.target.closest('.dist');
+SV.addEventListener('click',e=>{if(dragMoved||busy)return;if(e.target.closest('.intake')){openReview();return}const t=e.target.closest('.top'),d=e.target.closest('.dist');
  if(t&&LV==='district'&&TOP[t.dataset.t].d===FD){FT=t.dataset.t;go('topic');return}
  if(d&&D(d.dataset.id).side==='you'){if(LV==='city')selSelf(d.dataset.id);return}
  if(d){if(LV==='city'){CSEL=d.dataset.id;setFD(CSEL);updateUI();const dd=D(CSEL);hint('select','點一下只會選取，右邊是它的故事。按兩下、按 +，或按「走進這一區」才會放大。');if(BRIDGES.some(b=>b.a===dd.id||b.b===dd.id))hint('bridge','白色的線：兩個區域共用同一個概念的地方。只在你選到相關區域時出現。');return}setFD(d.dataset.id);updateUI();tween(camDist(D(FD)),800);return}
@@ -800,7 +800,8 @@ async function goTo(spec){const[k,id]=spec.split(':');
  else if(LV==='doc')go('topic');else{LV==='city'?await go('district'):(updateUI(),await tween(camDist(D(FD)),600));go('topic')}}
 async function fadeDoc(fn){const g=$('#docView .grid');g.style.opacity=0;await sleep(230);fn();g.scrollTop=0;g.style.opacity=1}
 async function openDoc(kind){if(kind==='review'&&!wkShown())kind='letter';if(kind==='review'){WK.state='idle';if(wkNew()){WK.week=wkEnded();wkStore.set(WKSEEN,wkEnded());wkSide()}}if(kind==='lib')setTimeout(()=>hint('lib','圖書館放原件；星圖放你從原件長出來的理解。同一個主題，兩邊都找得到。'),700);if(kind===DOC&&LV==='doc'&&!LIBDOCS.has(kind))return;DOC=kind;if(LV==='doc'){await fadeDoc(renderDoc);updateUI()}else{renderDoc();await go('doc')}}
-$('#bReview').onclick=()=>openDoc('review');$('#bLib').onclick=()=>libOpen('lib');$('#bMap').onclick=()=>go('city');
+const openReview=()=>{if(wkShown())openDoc('review')};
+$('#bReview').onclick=openReview;$('#bLib').onclick=()=>libOpen('lib');$('#bMap').onclick=()=>go('city');
 const curTheme=()=>ROOT.dataset.theme||'dark';
 function setTheme(t){ROOT.dataset.theme=t;{const tr=$('#terrain');if(tr){tr.dataset.ok='';if(typeof VIEWMODE!=='undefined'&&VIEWMODE==='terrain'&&LV==='city')setTimeout(drawTerrainV8,30)}}try{localStorage.setItem('sai-theme',t)}catch(e){}ADAPT.onTheme&&ADAPT.onTheme(t);$('#bTheme').innerHTML=t==='light'?ICON.moon:ICON.sun}
 function toggleTheme(){setTheme(curTheme()==='light'?'dark':'light')}
@@ -830,7 +831,7 @@ __on(window,'keydown',e=>{
  if(e.key==='Escape'){if($('#help').classList.contains('on'))return toggleHelp(false);if($('#hint').classList.contains('on'))return dismissHint();if(CSEL)return clearCsel();if($('#pal').classList.contains('on'))return closePal();}
  if(e.target.closest('input,textarea,select,[contenteditable]'))return;
  if(e.key==='-'||e.key==='_')zoomOut();else if(e.key==='='||e.key==='+')zoomIn();
- else if(e.key==='/'){e.preventDefault();openPal()}else if(e.key==='?'){toggleHelp()}else if(e.key.toLowerCase()==='t')toggleTheme();else if(e.key.toLowerCase()==='r')openDoc('review')});
+ else if(e.key==='/'){e.preventDefault();openPal()}else if(e.key==='?'){toggleHelp()}else if(e.key.toLowerCase()==='t')toggleTheme();else if(e.key.toLowerCase()==='r')openReview()});
 __on(window,'resize',()=>{applyCam();renderNotes('doc');if(LV==='topic')renderNotes('topic')});
 
 $('#bTour').onclick=()=>ADAPT.startTour();

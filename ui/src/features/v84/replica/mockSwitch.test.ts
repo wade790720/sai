@@ -726,6 +726,28 @@ describe('週回顧 appears after a finished week', () => {
     expect(entries().side.querySelector<HTMLElement>('.v84r-newchip')!.hidden).toBe(false)
   })
 
+  it('leaves the page alone when R or the map intake is used while the week is hidden', async () => {
+    history.replaceState(null, '', '/?weekly=locked')
+    start({ dev: true, weekly: loads(ended) })
+    await settle()
+    root.querySelector<HTMLElement>('#bLib')!.click()
+    await new Promise((r) => setTimeout(r, 400))
+    const doc = () => root.querySelector('#doc')!.innerHTML
+    const before = doc()
+    press('r')
+    await new Promise((r) => setTimeout(r, 400))
+    expect(doc()).toBe(before)
+  })
+
+  it('stops 下一週 at the finished week when the person opens it through NEW', async () => {
+    const byWeek = (w?: string) => Promise.resolve({ ...ended, week: { start: w ?? '2026-11-02', end: '2026-11-08' } })
+    start({ dev: false, weekly: { load: byWeek, write: () => Promise.reject(new Error('x')) } })
+    await settle()
+    entries().side.click()
+    await new Promise((r) => setTimeout(r, 400))
+    expect(root.querySelector<HTMLButtonElement>('[data-wk="1"]')!.disabled).toBe(true)
+  })
+
   it('opens #/review on today while the week is hidden', async () => {
     location.hash = '#/review'
     start({ dev: false, weekly: loads(emptyWeek) })
