@@ -237,6 +237,16 @@ describe('連結社群', () => {
   })
 })
 
+describe('initial focus', () => {
+  it('never starts on a skip button, where a stray Enter would end the flow', async () => {
+    stub()
+    await draw()
+    expect(document.activeElement?.textContent).not.toBe('全部略過')
+    await click('下一步')
+    expect(document.activeElement?.textContent).not.toBe('略過')
+  })
+})
+
 describe('going back', () => {
   const fields = () => [...document.querySelectorAll<HTMLInputElement>('.sn-set-first__field input')]
   const posts = (method: string) => calls.filter((c) => c.url.includes('/v1/context') && c.method === method)
@@ -293,7 +303,7 @@ describe('going back', () => {
     await type(fields()[0], '我是工程師')
     await click('寫入並繼續')
     await settle()
-    expect(posts('PATCH').map((c) => [c.url.split('/').pop(), (c.body as { content: string }).content])).toEqual([['ctx_1', '我是工程師']])
+    expect(posts('PATCH').map((c) => [c.url.split('/').pop(), c.body])).toEqual([['ctx_1', { title: '我是工程師', content: '我是工程師' }]])
     await click('上一步')
     await type(fields()[0], '')
     await click('寫入並繼續')
@@ -348,6 +358,18 @@ describe('going back', () => {
     await click('略過')
     await type(fields()[0], '我是設計師')
     await click('寫入並繼續')
+    expect(button('上一步')?.hasAttribute('disabled')).toBe(true)
+    release()
+    await settle()
+  })
+
+  it('disables 上一步 while a social export uploads', async () => {
+    let release: () => void = () => undefined
+    const gate = new Promise<void>((r) => { release = r })
+    stub((url) => (url.endsWith('/v1/attachments') ? (gate.then(() => json({ ok: true }, 201)) as unknown as ReturnType<typeof json>) : undefined))
+    await draw()
+    await click('下一步')
+    await pickZip()
     expect(button('上一步')?.hasAttribute('disabled')).toBe(true)
     release()
     await settle()

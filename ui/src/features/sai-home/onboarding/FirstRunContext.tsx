@@ -40,7 +40,7 @@ export function FirstRunContext({ onNext, text, setText, saved, setSaved, onBusy
           await runtimeDeleteContext(saved[f.key].id)
           delete next[f.key]
         } else if (saved[f.key]) {
-          const item = await runtimeEditContext(saved[f.key].id, content)
+          const item = await runtimeEditContext(saved[f.key].id, content, content.slice(0, 40))
           next[f.key] = { id: item.id, content }
         } else {
           const item = await runtimeAddContext(f.category, content.slice(0, 40), content)

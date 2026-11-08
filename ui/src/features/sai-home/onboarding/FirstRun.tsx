@@ -78,7 +78,7 @@ export function FirstRun({ onDone }: { onDone: (review?: boolean) => void }) {
     return () => behind.forEach((el) => { el.inert = false })
   }, [])
   useEffect(() => {
-    modalRef.current?.querySelector<HTMLElement>('form input:not([hidden]), form select, form button')?.focus()
+    modalRef.current?.querySelector<HTMLElement>('input:not([hidden]), select, button')?.focus()
   }, [step])
 
   return (
