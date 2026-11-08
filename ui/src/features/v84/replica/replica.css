@@ -385,10 +385,11 @@
 .v84r .top .tlb{fill:var(--t2);font-size:calc(var(--sai-fs-12-5)*var(--ik));dominant-baseline:central;paint-order:stroke;stroke:var(--bg);stroke-width:calc(4px*var(--ik))}
 .v84r .top:hover .tlb{fill:var(--t1)}
 .v84r .intake{cursor:pointer}
-.v84r .ibody{fill:none;stroke:var(--attn);stroke-opacity:.7;stroke-dasharray:2 4;stroke-width:1.2;vector-effect:non-scaling-stroke}
-.v84r .inum{fill:var(--attn);font-family:var(--mono);font-weight:600;font-size:calc(var(--sai-fs-12)*var(--ik));text-anchor:middle;dominant-baseline:central}
-.v84r .intake .dl{fill:var(--t1);font-weight:500;font-size:calc(var(--sai-fs-14)*var(--ik));dominant-baseline:central}
-.v84r .intake .dsub{fill:var(--attn);font-family:var(--mono);font-size:calc(var(--sai-fs-10)*var(--ik));dominant-baseline:central}
+.v84r .ibody{fill:none;stroke:var(--attn);stroke-opacity:.7;stroke-width:1.2;vector-effect:non-scaling-stroke}
+.v84r .inum{fill:var(--attn);font-family:var(--mono);font-weight:600;font-size:var(--sai-fs-12);text-anchor:middle;dominant-baseline:central}
+.v84r .intake .dl{fill:var(--t1);font-weight:500;font-size:var(--sai-fs-14);dominant-baseline:central}
+.v84r .intake .dsub{fill:var(--attn);font-family:var(--mono);font-size:var(--sai-fs-12);dominant-baseline:central}
+.v84r .ihit{fill:transparent}
 .v84r .ocore{transform-box:fill-box;transform-origin:center;animation:v84r-breathe2 5s ease-in-out infinite}
 .v84r.busy .ocore{animation-duration:1.5s}
 @keyframes v84r-breathe2{50%{transform:scale(1.04)}}
@@ -737,7 +738,7 @@
 .v84r .dist.you .dsub{font-size:calc(var(--sai-fs-12)*var(--ik))}
 .v84r .orbl{font-size:calc(var(--sai-fs-12)*var(--ik))}
 .v84r .cap{font-size:calc(var(--sai-fs-12)*var(--ik))}
-.v84r .ns,.v84r .tps,.v84r .inum,.v84r .intake .dsub{font-size:calc(var(--sai-fs-12)*var(--ik))}
+.v84r .ns,.v84r .tps{font-size:calc(var(--sai-fs-12)*var(--ik))}
 .v84r .tps{font-size:var(--sai-fs-12)}
 .v84r .te time,.v84r #tl .te time,.v84r .tgrp summary time,.v84r .tlh span,.v84r #tl h4 span,.v84r .sparkx,.v84r .hint,.v84r .mcap,.v84r .tk{font-size:var(--sai-fs-12)!important}
 .v84r .ag-h{font-size:var(--sai-fs-12)}

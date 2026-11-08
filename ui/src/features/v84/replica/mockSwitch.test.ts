@@ -16,7 +16,7 @@ const TODO = '這一塊還沒做'
 // Words that only the prototype's demo data contains.
 const DEMO = [
   'Sai 架構', '半馬', 'SPEC.yaml', 'ADR-', '測試隔離', '系統邊界', '產品設計', '個人財務', '日語', '心率', '報稅',
-  '讀了 3 份', '8 個月', '1,204', 'NT$', '昨晚', '有 2 件事想問你', '示範對話', '待歸架', '這週常來', '地形',
+  '讀了 3 份', '8 個月', '1,204', 'NT$', '昨晚', '有 2 件事想問你', '示範對話', '這週常來', '地形',
   'MOCK · 待補',
 ]
 
@@ -463,9 +463,8 @@ describe('「顯示 MOCK」 on', () => {
     await settle()
     await h.go('city')
     await settle()
-    expect(Array.from(root.querySelectorAll('#map g[data-mock]')).map((g) => g.getAttribute('data-mock'))).toEqual(['軌道距離', '你這一側', '待歸架'])
+    expect(Array.from(root.querySelectorAll('#map g[data-mock]')).map((g) => g.getAttribute('data-mock'))).toEqual(['軌道距離', '你這一側'])
     expect(root.querySelector('#map g[data-mock="你這一側"]')?.textContent).toContain('這陣子的你')
-    expect(root.querySelector('#map g[data-mock="待歸架"]')?.textContent).toContain('待歸架')
     expect(root.querySelector('#map g[data-mock="軌道距離"]')?.textContent).toContain('這週常來')
     expect(root.querySelector('#mapside .v84r-mockblock[data-mock]')?.textContent).toContain('畫法')
     expect(root.querySelector('#tl')?.hasAttribute('data-mock')).toBe(false)

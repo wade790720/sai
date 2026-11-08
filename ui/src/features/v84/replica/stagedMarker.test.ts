@@ -1,0 +1,109 @@
+/**
+ * @vitest-environment happy-dom
+ *
+ * The star map's 待歸架 marker shows how many sources wait to be activated, goes to 新進來源, and is gone at zero.
+ */
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import type { LibraryRoute, ReplicaAdapter, ReplicaHandle } from './engine'
+import { startReplica } from './engine'
+import { MARKUP } from './markup'
+
+const adapter = (over: Partial<ReplicaAdapter> = {}): ReplicaAdapter => ({
+  mock: false, dev: true, dateline: '', greeting: '', todayHTML: '', letter: () => ({ props: '', html: '' }),
+  domains: [], links: [], unknowns: [], districts: null, setAutomation: async () => undefined, history: null,
+  concept: () => undefined, threads: () => [], openChat: () => undefined, send: () => undefined, search: () => undefined,
+  openPanel: () => undefined, startTour: () => undefined, onView: () => undefined, onTheme: () => undefined,
+  weekly: { load: () => Promise.reject(new Error('not used')), write: () => Promise.reject(new Error('not used')) },
+  library: { mount: () => undefined, crumbs: () => [], domainShelf: () => null, palette: () => [], staged: () => 0 },
+  self: { mount: () => undefined },
+  timeline: { load: () => Promise.resolve([]), resolve: () => [], text: (key) => key, lang: () => 'zh-TW' },
+  ...over,
+})
+
+const domains = (n: number): ReplicaAdapter['domains'] =>
+  Array.from({ length: n }, (_, i) => ({ id: `d${i}`, label: `區域${i}`, count: 5 + i * 7, unit: '個概念', concepts: [] }))
+
+let root: HTMLElement
+let handle: ReplicaHandle | null = null
+const library = (staged: () => number, mount: ReplicaAdapter['library']['mount'] = () => undefined) =>
+  ({ mount, crumbs: () => [], domainShelf: () => null, palette: () => [], staged })
+
+function start(over: Partial<ReplicaAdapter> = {}) {
+  root = document.createElement('div')
+  root.innerHTML = MARKUP
+  document.body.append(root)
+  handle = startReplica(root, adapter(over))
+  return handle
+}
+const settle = () => new Promise((r) => setTimeout(r, 30))
+const marker = () => root.querySelector<SVGGElement>('#map .intake')
+
+beforeEach(() => { location.hash = ''; history.replaceState(null, '', '/'); localStorage.clear() })
+afterEach(() => { handle?.destroy(); handle = null; root?.remove() })
+
+describe('星圖的待歸架', () => {
+  it.each([false, true])('is absent when nothing is staged (mock %s)', async (mock) => {
+    start({ mock, domains: domains(3), library: library(() => 0) })
+    await settle()
+    expect(marker()).toBeNull()
+  })
+
+  it.each([false, true])('shows the staged count with no mock box (mock %s)', async (mock) => {
+    start({ mock, domains: domains(3), library: library(() => 7) })
+    await settle()
+    expect(marker()?.textContent).toContain('待歸架')
+    expect(marker()?.textContent).toContain('7 份新來源')
+    expect(marker()?.querySelector('.inum')?.textContent).toBe('7')
+    expect(root.querySelector('#map .intake [data-mock], #map .intake.v84r-mockframe, #map [data-mock="待歸架"]')).toBeNull()
+  })
+
+  it('caps the number inside the circle at 99+', async () => {
+    start({ library: library(() => 240) })
+    await settle()
+    expect(marker()?.querySelector('.inum')?.textContent).toBe('99+')
+    expect(marker()?.textContent).toContain('240 份新來源')
+  })
+
+  it('opens 新進來源 when clicked', async () => {
+    const mount = vi.fn<(el: HTMLElement, route: LibraryRoute) => void>()
+    start({ domains: domains(2), library: library(() => 2, mount) })
+    await settle()
+    marker()!.querySelector('.ihit')!.dispatchEvent(new MouseEvent('click', { bubbles: true }))
+    await new Promise((r) => setTimeout(r, 700))
+    expect(mount).toHaveBeenCalled()
+    expect(mount.mock.calls.at(-1)![1].view).toBe('intake')
+    expect(root.querySelector('#doc')?.textContent ?? '').not.toContain('週回顧')
+  })
+
+  it('follows the count when the library changes, and disappears at zero', async () => {
+    let n = 0
+    const h = start({ library: library(() => n) })
+    await settle()
+    expect(marker()).toBeNull()
+    n = 4
+    h.redrawTimeline()
+    expect(marker()?.textContent).toContain('4 份新來源')
+    n = 5
+    h.redrawTimeline()
+    expect(root.querySelectorAll('#map .intake')).toHaveLength(1)
+    expect(marker()?.textContent).toContain('5 份新來源')
+    n = 0
+    h.redrawTimeline()
+    expect(marker()).toBeNull()
+  })
+
+  it('keeps its anchor away from every real domain, even with 40 of them', async () => {
+    start({ domains: domains(40), library: library(() => 3) })
+    await settle()
+    const at = (g: Element) => {
+      const m = /translate\(([-\d.]+)[ ,]+([-\d.]+)\)/.exec(g.getAttribute('transform') ?? '')!
+      return { x: +m[1], y: +m[2] }
+    }
+    const a = at(marker()!)
+    const near = Array.from(root.querySelectorAll('#map .dist')).filter((g) => {
+      const b = at(g)
+      return Math.hypot(a.x - b.x, a.y - b.y) < 200
+    })
+    expect(near).toHaveLength(0)
+  })
+})
