@@ -1,0 +1,162 @@
+{
+ "version": 1,
+ "entries": [
+  {
+   "path": "docs/handbook/01-vision/strategy.md",
+   "domain": "Sai",
+   "topic": "商業策略"
+  },
+  {
+   "path": "docs/reports/2026-10-25-strategy-2026-09.md",
+   "domain": "Sai",
+   "topic": "商業策略"
+  },
+  {
+   "path": "docs/reports/2026-10-26-idea-pool-2026-09.md",
+   "domain": "Sai",
+   "topic": "商業策略"
+  },
+  {
+   "path": "docs/reports/2026-11-06-retrieval-hybrid-001-measurement.md",
+   "domain": "Sai",
+   "topic": "檢索"
+  },
+  {
+   "path": "docs/reports/2026-10-30-lib-ideal-001-baseline.md",
+   "domain": "Sai",
+   "topic": "檢索"
+  },
+  {
+   "path": "docs/handbook/03-architecture/architecture.md",
+   "domain": "Sai",
+   "topic": "整體架構"
+  },
+  {
+   "path": "docs/handbook/03-architecture/data-boundaries.md",
+   "domain": "Sai",
+   "topic": "整體架構"
+  },
+  {
+   "path": "docs/handbook/03-architecture/legacy.md",
+   "domain": "Sai",
+   "topic": "整體架構"
+  },
+  {
+   "path": "docs/handbook/03-architecture/trust-integrity.md",
+   "domain": "Sai",
+   "topic": "整體架構"
+  },
+  {
+   "path": "docs/handbook/02-how-sai-works/overview.md",
+   "domain": "Sai",
+   "topic": "整體架構"
+  },
+  {
+   "path": "docs/handbook/02-how-sai-works/architecture-atlas.md",
+   "domain": "Sai",
+   "topic": "整體架構"
+  },
+  {
+   "path": "docs/source/BRIEF.md",
+   "domain": "Sai",
+   "topic": "整體架構"
+  },
+  {
+   "path": "docs/reports/2026-11-06-adr-review.md",
+   "domain": "Sai",
+   "topic": "整體架構"
+  },
+  {
+   "path": "AGENTS.md",
+   "domain": "Sai",
+   "topic": "開發流程"
+  },
+  {
+   "path": "docs/handbook/04-developer/agent-reference.md",
+   "domain": "Sai",
+   "topic": "開發流程"
+  },
+  {
+   "path": "docs/handbook/04-developer/data-safety.md",
+   "domain": "Sai",
+   "topic": "開發流程"
+  },
+  {
+   "path": "docs/handbook/04-developer/getting-started.md",
+   "domain": "Sai",
+   "topic": "開發流程"
+  },
+  {
+   "path": "docs/handbook/04-developer/repository-map.md",
+   "domain": "Sai",
+   "topic": "開發流程"
+  },
+  {
+   "path": "docs/handbook/04-developer/working-with-docs.md",
+   "domain": "Sai",
+   "topic": "開發流程"
+  },
+  {
+   "path": "docs/reports/2026-10-31-handover-sai-engineering.md",
+   "domain": "Sai",
+   "topic": "開發流程"
+  },
+  {
+   "path": "docs/reports/2026-10-31-cursor-executor-prompt-library.md",
+   "domain": "Sai",
+   "topic": "開發流程"
+  },
+  {
+   "path": "~/.claude/pstack-models.md",
+   "domain": "Sai",
+   "topic": "開發工具"
+  },
+  {
+   "path": "~/.claude/CLAUDE.md",
+   "domain": "Sai",
+   "topic": "開發工具"
+  }
+ ],
+ "questions": [
+  {
+   "q": "Sai 的商業模式與定價怎麼規劃？",
+   "expect": "docs/reports/2026-10-25-strategy-2026-09.md"
+  },
+  {
+   "q": "Sai 的長期護城河是什麼？",
+   "expect": "docs/handbook/01-vision/strategy.md"
+  },
+  {
+   "q": "Universe Marketplace 這個想法是什麼？",
+   "expect": "docs/reports/2026-10-26-idea-pool-2026-09.md"
+  },
+  {
+   "q": "混合檢索和詞彙檢索的基準測試結果差多少？",
+   "expect": "docs/reports/2026-11-06-retrieval-hybrid-001-measurement.md"
+  },
+  {
+   "q": "圖書館真模型品質基準的新舊比較結果如何？",
+   "expect": "docs/reports/2026-10-30-lib-ideal-001-baseline.md"
+  },
+  {
+   "q": "Sai 預計的最終架構長什麼樣？",
+   "expect": "docs/handbook/03-architecture/architecture.md"
+  },
+  {
+   "q": "每一種資料各自存放在哪裡？",
+   "expect": "docs/handbook/03-architecture/data-boundaries.md"
+  },
+  {
+   "q": "開工單要用什麼格式？",
+   "expect": "AGENTS.md"
+  },
+  {
+   "q": "Sai 的資料要怎麼備份與還原？",
+   "expect": "docs/handbook/04-developer/data-safety.md"
+  },
+  {
+   "q": "pstack 的 bug-fix 角色用什麼模型？",
+   "expect": "~/.claude/pstack-models.md"
+  }
+ ]
+}
