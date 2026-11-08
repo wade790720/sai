@@ -2258,21 +2258,12 @@ export async function runtimeCorrectContext(id: string, content: string, title?:
 
 // --- Personal Context read as claims (ADR-112 §5): one claim per correction chain ---
 
-export type PersonalContextClaimStatus = 'candidate' | 'confirmed' | 'rejected' | 'archived'
-export type PersonalContextClaim = { id: string; version: number; text: string; status: PersonalContextClaimStatus; at: string }
-export type PersonalContextClaimAction = 'confirm' | 'correct' | 'reject' | 'archive'
+export type PersonalContextClaim = Pick<TopicClaim, 'id' | 'version' | 'text' | 'status' | 'at'>
 
 /** One category's claims; `status` is a comma list (default candidate,confirmed). */
 export async function runtimePersonalContextClaims(category: string, status?: string): Promise<PersonalContextClaim[]> {
   const q = new URLSearchParams({ scope: `personal_context:${category}`, ...(status ? { status } : {}) })
   return (await fetchJson<{ ok: boolean; claims: PersonalContextClaim[] }>(`/v1/claims?${q}`)).claims
-}
-
-/** `version` is the one the person saw: 409 stale_version or bad_transition when it moved on, 409 duplicate_of, 400 text_empty, text_too_long or not_supported_for_personal_context. */
-export async function runtimePersonalContextClaimAct(id: string, action: PersonalContextClaimAction, version: number, text?: string): Promise<PersonalContextClaim> {
-  return (await fetchJson<{ ok: boolean; claim: PersonalContextClaim }>(`/v1/claims/${encodeURIComponent(id)}/${action}`, {
-    method: 'POST', body: JSON.stringify(action === 'correct' ? { version, text } : { version }),
-  })).claim
 }
 
 // --- Growth (SAI-V4-PRODUCTION-M6a): MVP-004 Outcomes and MVP-005 Proposals, existing contracts only ---
@@ -2562,7 +2553,7 @@ export async function runtimeClaimVersions(id: string): Promise<ClaimVersionRow[
   return (await fetchJson<{ versions: ClaimVersionRow[] }>(`/v1/claims/${encodeURIComponent(id)}`)).versions ?? []
 }
 
-/** One Owner decision on the version the Owner saw. 409 stale_version, bad_transition or duplicate_of when it no longer fits. */
+/** One Owner decision on the version the Owner saw, for library and Personal Context claims alike. 409 stale_version, bad_transition or duplicate_of when it no longer fits; 400 text_empty, text_too_long or not_supported_for_personal_context. */
 export async function runtimeClaimAct(id: string, action: ClaimAction, version: number, text?: string): Promise<TopicClaim> {
   const body = action === 'correct' ? { version, text } : { version }
   return (await fetchJson<{ claim: TopicClaim }>(`/v1/claims/${encodeURIComponent(id)}/${action}`, { method: 'POST', body: JSON.stringify(body) })).claim

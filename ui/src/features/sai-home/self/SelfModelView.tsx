@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { runtimePersonalContextClaimAct, type PersonalContextClaimAction } from '../../../lib/runtimeApi'
+import { runtimeClaimAct, type ClaimAction } from '../../../lib/runtimeApi'
 import { PALETTES, readTheme } from '../shell/orbitTheme'
 import { useToast } from '../shell/Toast'
 import { claimErrorKey, LAYERS, loadSelfModel, PERIODS, type SelfModel, type Statement } from './claims'
@@ -110,8 +110,8 @@ export function SelfModelView({ onStart }: { onStart?: () => void }) {
 function StatementRow({ statement: { claim, item }, act }: { statement: Statement; act: Act }) {
   const { t } = useTranslation('saiSelf')
   const [editing, setEditing] = useState<string | null>(null)
-  const run = (action: PersonalContextClaimAction, done: string, text?: string) =>
-    act(() => runtimePersonalContextClaimAct(claim.id, action, claim.version, text), done)
+  const run = (action: ClaimAction, done: string, text?: string) =>
+    act(() => runtimeClaimAct(claim.id, action, claim.version, text), done)
   const badge = item ? itemBadge(item) : claim.status === 'candidate' ? 'inferred' : 'confirmed'
 
   if (editing !== null) return (
