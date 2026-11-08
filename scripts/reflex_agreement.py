@@ -6,19 +6,35 @@ Usage: python scripts/reflex_agreement.py [shadow.jsonl]   (default: data/reflex
 Read-only. Agreement with the baseline is not accuracy: the model_route baseline (classify_capability)
 was 25% accurate in R-001, so a high agreement there would mean Jev adds little, not that it is right.
 The gate only checks what the log can show; the reviewed-disagreement condition needs a labelled set.
+
+Replay (manual, paid, never in CI): sends only tests/fixtures/reflex_replay text to TypeSafe.
+
+  python scripts/reflex_agreement.py --replay --out DIR [--limit N]   writes replay.jsonl, labels.csv; prints the report
+  python scripts/reflex_agreement.py --replay-report DIR              recomputes the report; no model calls
+
+The evidence baseline is a model (the ledger prompt on Qwen). Without a DashScope key the replay still
+measures Jev against the expected labels and leaves evidence agreement empty rather than inventing it.
 """
 
 from __future__ import annotations
 
+import argparse
+import csv
+import hashlib
 import json
 import math
+import os
+import shutil
 import sys
 from collections import Counter
+from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any
+from types import SimpleNamespace
+from typing import Any, Callable, Optional
 
 from sai.jsonl_store import read_jsonl_safe
-from sai.runtime.reflex import YES_MIN, default_path, placement_agreement
+from sai.runtime.reflex import (YES_MIN, DecisionProvider, JevProvider, ReflexShadow, default_path,
+                                placement_agreement)
 
 TYPES = ("model_route", "evidence", "domain_placement")
 
@@ -122,7 +138,273 @@ def report(path: Path) -> dict[str, Any]:
             "gate": GATE, "go_live": gate(summary)}
 
 
+SET_DIR = Path(__file__).resolve().parents[1] / "tests" / "fixtures" / "reflex_replay"
+WHO_RIGHT = ("jev", "current", "both", "neither")
+LABEL_COLUMNS = ("kind", "id", "input", "current_path", "jev", "jev_confidence", "who_right", "note")
+# R-001 paid US$0.0048 for 115k input tokens. An estimate: TypeSafe's invoice is the real figure.
+USD_PER_INPUT_TOKEN = 0.0048 / 115_000
+EXAMPLES_PER_TYPE = 12
+
+
+def load_set(set_dir: Path = SET_DIR) -> dict[str, list[dict[str, Any]]]:
+    return {kind: [json.loads(line) for line in (set_dir / f"{kind}.jsonl").read_text(encoding="utf-8").splitlines()
+                   if line.strip()] for kind in TYPES}
+
+
+def ledger_relation(claim: str, quote: str, generate: Callable[[str, str], str]) -> Optional[str]:
+    """What the research ledger would record for one claim and quote: its own prompt, then its figure downgrade.
+
+    Every eval quote is the whole source, so the ledger's quote-found check has nothing to reject here."""
+    from sai.runtime.research import _RELATIONS, _detail_in_quote, LEDGER_SYSTEM, parse_json
+
+    prompt = f"RESEARCH QUESTION: Is this claim true?\nCLAIMS TO EXAMINE:\n- {claim}\n\nSOURCE MATERIAL:\n[S1]\n{quote}"
+    entries = (parse_json(generate(LEDGER_SYSTEM, prompt)) or {}).get("entries") or []
+    said = str(entries[0].get("relation") or "").strip().upper() if entries and isinstance(entries[0], dict) else ""
+    said = "CONTEXT_ONLY" if said == "CONTEXT" else said
+    if said not in _RELATIONS:
+        return None
+    return "INSUFFICIENT" if said == "SUPPORTS" and not _detail_in_quote(claim, quote) else said
+
+
+def _qwen_generate() -> Optional[Callable[[str, str], str]]:
+    from sai.models.providers.openai_compatible import OpenAICompatibleProvider
+    from sai.models.secrets import get_api_keys
+
+    keys = get_api_keys("DASHSCOPE_API_KEY") or get_api_keys("QWEN_API_KEY")
+    if not keys:
+        return None
+    provider = OpenAICompatibleProvider("qwen", "https://dashscope-intl.aliyuncs.com/compatible-mode/v1", "qwen-plus",
+                                        api_keys=keys)
+    return lambda system, prompt: provider.generate(prompt, system=system, max_tokens=1800).text or ""
+
+
+def _input_text(kind: str, item: dict[str, Any]) -> str:
+    if kind == "model_route":
+        return item["text"]
+    if kind == "evidence":
+        return f"主張：{item['claim']}\n引文：{item['evidence']}"
+    groups = "、".join(f"{d['id']}（{d['label']}）" for d in item["domains"])
+    return f"{item['title']}\n{item['summary']}\n可選分類：{groups}"
+
+
+class _AllSwitchesOn:
+    """The Settings switches gate real turns. This run is explicit, and sends only the evaluation set."""
+
+    @staticmethod
+    def get_reflex() -> dict[str, bool]:
+        return {"jev_shadow": True, "jev_domain_shadow": True}
+
+
+def replay(out_dir: Path, provider: DecisionProvider, ledger: Optional[Callable[[str, str], str]],
+           set_dir: Path = SET_DIR, limit: Optional[int] = None) -> list[dict[str, Any]]:
+    """Each item once through the current path and once through the production shadow request."""
+    out_dir.mkdir(parents=True, exist_ok=True)
+    shadow = ReflexShadow(settings=_AllSwitchesOn(), provider=provider, configured=lambda: True)
+    path = out_dir / "replay.jsonl"
+    rows: list[dict[str, Any]] = []
+    with path.open("w", encoding="utf-8", newline="\n") as stream:
+        for kind, items in load_set(set_dir).items():
+            for item in items[:limit]:
+                baseline = _replay_one(shadow, kind, item, ledger)
+                shadow.flush()
+                rec = dict(shadow.records[-1])
+                if kind == "evidence" and baseline is None:
+                    rec.update(baseline=None, agreed=None)
+                row = {**rec, "item_id": item["id"], "lang": item["lang"],
+                       "expected": sorted(item["expected"]) if kind == "domain_placement" else item["expected"],
+                       "shape": item.get("shape") or item.get("turn_shape"),
+                       "usage": getattr(provider, "last_usage", None)}
+                rows.append(row)
+                stream.write(json.dumps(row, ensure_ascii=False) + "\n")
+                stream.flush()
+    write_labels(out_dir, rows, set_dir)
+    return rows
+
+
+def _replay_one(shadow: ReflexShadow, kind: str, item: dict[str, Any],
+                ledger: Optional[Callable[[str, str], str]]) -> Any:
+    from sai.runtime.classify import classify_capability
+
+    if kind == "model_route":
+        baseline = classify_capability(item["text"])
+        shadow.model_route(item["text"], baseline)
+    elif kind == "evidence":
+        baseline = ledger_relation(item["claim"], item["evidence"], ledger) if ledger else None
+        shadow.evidence(item["claim"], item["evidence"], baseline or "INSUFFICIENT")  # cleared by the caller when None
+    else:
+        baseline = sorted(item["touched"])  # the current path places a Concept in every Domain its turn touched
+        shadow.domain_placement(item["title"], item["summary"],
+                                [SimpleNamespace(display_name=d["label"], **d) for d in item["domains"]], baseline)
+    return baseline
+
+
+def _read_label_rows(path: Path) -> list[dict[str, str]]:
+    if not path.exists():
+        return []
+    with path.open(encoding="utf-8-sig", newline="") as stream:
+        return list(csv.DictReader(stream))
+
+
+def _label_key(row: dict[str, str]) -> tuple[str, str, str, str]:
+    return row["kind"], row["id"], row["current_path"], row["jev"]
+
+
+def _plain(value: Any) -> str:
+    return "；".join(value) if isinstance(value, list) else str(value)
+
+
+def write_labels(out_dir: Path, rows: list[dict[str, Any]], set_dir: Path = SET_DIR) -> Path:
+    """One row per divergence for the Owner, without the expected label so the review stays blind.
+
+    Hashed order: a partly filled file is still a fair sample. Marks carry over only while the
+    divergence is unchanged, and any file holding marks is copied aside before it is rewritten."""
+    path = out_dir / "labels.csv"
+    old = _read_label_rows(path)
+    if any(r.get("who_right", "").strip() for r in old):
+        shutil.copy2(path, out_dir / f"labels.{datetime.now(timezone.utc):%Y%m%dT%H%M%S}.bak.csv")
+    marks = {_label_key(r): (r.get("who_right", ""), r.get("note", "")) for r in old}
+    items = {(k, i["id"]): i for k, lst in load_set(set_dir).items() for i in lst}
+    new = []
+    for r in sorted((r for r in rows if r.get("agreed") is False),
+                    key=lambda r: hashlib.sha256(r["item_id"].encode()).hexdigest()):
+        row = {"kind": r["reflex_type"], "id": r["item_id"], "input": _input_text(r["reflex_type"],
+                                                                                 items[(r["reflex_type"], r["item_id"])]),
+               "current_path": _plain(r["baseline"]), "jev": _plain(r["decision"]),
+               "jev_confidence": "" if r["reflex_type"] == "domain_placement" else r["confidence"]}
+        row["who_right"], row["note"] = marks.get(_label_key(row), ("", ""))
+        new.append(row)
+    tmp = path.with_suffix(".tmp")
+    with tmp.open("w", encoding="utf-8-sig", newline="") as stream:  # BOM: Excel otherwise garbles Chinese
+        writer = csv.DictWriter(stream, LABEL_COLUMNS)
+        writer.writeheader()
+        writer.writerows(new)
+    os.replace(tmp, path)
+    return path
+
+
+def owner_labels(path: Path) -> dict[str, Any]:
+    """Jev's correct share among divergences the Owner marked. `both` counts for Jev; `neither` against."""
+    out: dict[str, Any] = {}
+    rows = _read_label_rows(path)
+    for kind in TYPES:
+        recs = [r for r in rows if r["kind"] == kind]
+        marks = [r.get("who_right", "").strip().lower() for r in recs]
+        valid = [m for m in marks if m in WHO_RIGHT]
+        right = sum(m in ("jev", "both") for m in valid)
+        out[kind] = {"divergences": len(recs), "labelled": len(valid), "unlabelled": marks.count(""),
+                     "invalid": len(marks) - len(valid) - marks.count(""), "marks": dict(Counter(valid)),
+                     "jev_right": right, "jev_right_share": round(right / len(valid), 3) if valid else None,
+                     "jev_right_ci95": wilson(right, len(valid))}
+    return out
+
+
+def _share(k: int, n: int) -> dict[str, Any]:
+    return {"n": n, "correct": k, "share": round(k / n, 3) if n else None, "ci95": wilson(k, n)}
+
+
+def _choice_accuracy(decided: list[dict[str, Any]]) -> dict[str, Any]:
+    high = [r for r in decided if float(r.get("confidence") or 0) >= YES_MIN]
+    s: dict[str, Any] = {
+        "high_conf": {**_share(sum(r["decision"] == r["expected"] for r in high), len(high)),
+                      "coverage": round(len(high) / len(decided), 3) if decided else None},
+        "jev_wrong": dict(Counter(f"{r['expected']}->{r['decision']}" for r in decided
+                                  if r["decision"] != r["expected"])),
+    }
+    said_supports = [r for r in decided if r["decision"] == "SUPPORTS"]
+    if said_supports:
+        s["supports_precision"] = _share(sum(r["expected"] == "SUPPORTS" for r in said_supports), len(said_supports))
+    return s
+
+
+def _placement_accuracy(decided: list[dict[str, Any]], with_base: list[dict[str, Any]]) -> dict[str, Any]:
+    def pairs(recs: list[dict[str, Any]], placed: Callable[[dict[str, Any], str], bool]) -> dict[str, Any]:
+        n = wrong_add = wrong_miss = 0
+        for r in recs:
+            for d in r["confidence"]:
+                hit = placed(r, d)
+                n += 1
+                wrong_add += hit and d not in r["expected"]
+                wrong_miss += not hit and d in r["expected"]
+        return {**_share(n - wrong_add - wrong_miss, n), "wrong_add": wrong_add, "wrong_miss": wrong_miss}
+
+    return {"jev_pairs": pairs(decided, lambda r, d: r["confidence"][d] >= YES_MIN),
+            "current_pairs": pairs([r for r in with_base if r.get("confidence")], lambda r, d: d in r["baseline"])}
+
+
+def accuracy(rows: list[dict[str, Any]]) -> dict[str, Any]:
+    """Against the set's expected labels. Item accuracy for placement means the exact set of Domains."""
+    out: dict[str, Any] = {}
+    for kind in TYPES:
+        recs = [r for r in rows if r.get("reflex_type") == kind]
+        decided = [r for r in recs if r.get("decision") is not None]
+        with_base = [r for r in recs if r.get("baseline") is not None]
+        latency = [r["latency_ms"] for r in decided]
+        s: dict[str, Any] = {
+            "items": len(recs), "decided": len(decided),
+            "errors": dict(Counter(r.get("error") or "no_decision" for r in recs if r.get("decision") is None)),
+            "error_rate": round((len(recs) - len(decided)) / len(recs), 3) if recs else None,
+            "current_path_missing": len(recs) - len(with_base),
+            "jev": _share(sum(r["decision"] == r["expected"] for r in decided), len(decided)),
+            "current_path": _share(sum(r["baseline"] == r["expected"] for r in with_base), len(with_base)),
+            "latency_ms": {name: _pct(latency, q) for name, q in
+                           (("p50", 0.5), ("p90", 0.9), ("p95", 0.95), ("p99", 0.99), ("max", 1.0))},
+            "jev_by_lang": {lang: _share(sum(r["decision"] == r["expected"] for r in decided if r["lang"] == lang),
+                                         sum(r["lang"] == lang for r in decided))
+                            for lang in sorted({r["lang"] for r in decided})},
+        }
+        s.update(_placement_accuracy(decided, with_base) if kind == "domain_placement" else _choice_accuracy(decided))
+        out[kind] = s
+    return out
+
+
+def replay_report(out_dir: Path, set_dir: Path = SET_DIR) -> dict[str, Any]:
+    rows, stats = read_jsonl_safe(out_dir / "replay.jsonl")
+    items = {(k, i["id"]): i for k, lst in load_set(set_dir).items() for i in lst}
+    tokens = [(r.get("usage") or {}).get("input_tokens", 0) for r in rows]
+    examples = {kind: [{"id": r["item_id"], "input": _input_text(kind, items[(kind, r["item_id"])]),
+                        "current_path": r["baseline"], "jev": r["decision"], "expected": r["expected"]}
+                       for r in rows if r.get("reflex_type") == kind and r.get("agreed") is False][:EXAMPLES_PER_TYPE]
+                for kind in TYPES}
+    return {"status": "候選門檻的量測，不是已批准的放行標準",
+            "rows": len(rows), "read_stats": stats, "models": sorted({str(r.get("model")) for r in rows}),
+            # Rows with no current-path answer are left out: agreement on them would be invented.
+            "agreement": summarize([r for r in rows if r.get("baseline") is not None]),
+            "accuracy": accuracy(rows), "divergence_examples": examples,
+            "owner_labels": owner_labels(out_dir / "labels.csv"),
+            "spend": {"calls": len(rows), "input_tokens": sum(tokens),
+                      "estimated_usd_at_r001_rate": round(sum(tokens) * USD_PER_INPUT_TOKEN, 5)}}
+
+
+def _replay_main(argv: list[str]) -> None:
+    from sai.models.secrets import load_dotenv_once
+    from sai.paths import get_data_dir
+
+    parser = argparse.ArgumentParser(description="Replay the labeled set through the current path and Jev.")
+    parser.add_argument("--replay", action="store_true")
+    parser.add_argument("--replay-report", type=Path)
+    parser.add_argument("--out", type=Path)
+    parser.add_argument("--limit", type=int)
+    args = parser.parse_args(argv)
+    if args.replay:
+        if args.out is None:
+            parser.error("--replay needs --out DIR")
+        if args.out.resolve().is_relative_to(get_data_dir().resolve()):
+            raise SystemExit("--out must be outside the real data folder")
+        load_dotenv_once()
+        if not JevProvider.configured():
+            raise SystemExit("TYPESAFE_API_KEY is not set: nothing was sent")
+        ledger = _qwen_generate()
+        if ledger is None:
+            print("No DashScope key: evidence gets no current-path answer, so no evidence agreement.", file=sys.stderr)
+        replay(args.out, JevProvider(), ledger, limit=args.limit)
+    sys.stdout.reconfigure(encoding="utf-8")  # the report holds Chinese; a Windows redirect defaults to cp950
+    print(json.dumps(replay_report(args.out if args.replay else args.replay_report), indent=2, ensure_ascii=False))
+
+
 if __name__ == "__main__":
+    if {"--replay", "--replay-report"} & set(sys.argv[1:]):
+        _replay_main(sys.argv[1:])
+        raise SystemExit(0)
     args = [a for a in sys.argv[1:] if a != "--divergence"]
     path = Path(args[0]) if args else default_path()
     if "--divergence" in sys.argv[1:]:
