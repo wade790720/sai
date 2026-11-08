@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useTranslation } from 'react-i18next'
-import { runtimeActivityYear, runtimeDaily, runtimeLetter, runtimeLibrarySources, runtimeProviderCheckAll, runtimeSetDomainAutomation, runtimeUniverse, runtimeWeeklyReview, runtimeWorldDistricts, runtimeWorldGraph, runtimeWorldHistory, runtimeWorldLinks, runtimeWorldUnknowns, runtimeWriteWeeklySummary, type ConversationThread, type WorldDistrict, type WorldLink, type WorldSnapshot, type WorldUnknown } from '../../lib/runtimeApi'
+import { runtimeActivityYear, runtimeChanges, runtimeDaily, runtimeLetter, runtimeLibrarySources, runtimeProviderCheckAll, runtimeSetDomainAutomation, runtimeUniverse, runtimeWeeklyReview, runtimeWorldDistricts, runtimeWorldGraph, runtimeWorldHistory, runtimeWorldLinks, runtimeWorldUnknowns, runtimeWriteWeeklySummary, type ConversationThread, type WorldDistrict, type WorldLink, type WorldSnapshot, type WorldUnknown } from '../../lib/runtimeApi'
 import { useConversation } from '../home/useConversation'
 import { AttachmentsProvider } from '../home/attachments/useAttachments'
 import { ResearchProvider } from '../home/ResearchPanel'
@@ -26,6 +26,7 @@ import { MOCK_AVAILABLE, readShowMock, saveShowMock, ShowMockContext } from './m
 import { crumbs, domainKey, refIndex, shelfOfSource, sourceKey } from './library/model'
 import { useLibraryData, type LibraryStore } from './library/useLibraryData'
 import { MARKUP } from './replica/markup'
+import { resolveChanges } from './timeline'
 import { basisHTML, renderLetter, submitAnswer, type LetterState } from './letter'
 import '../sai-home/shell/sai-home-next.css'
 import './replica/replica.css'
@@ -33,6 +34,8 @@ import './workspace.css'
 
 const PANEL_TITLE: Record<ReplicaPanel, string> = { chat: '對話', settings: '設定', knowledge: '知識地圖', review: '待你確認' }
 const TOPICS_PER_DOMAIN = 5
+/** The timeline first loads this many local days, today included. */
+const TIMELINE_DAYS = 30
 
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c] ?? c)
 const REAL = '<em class="v84r-realchip">真資料</em>'
@@ -101,6 +104,10 @@ function Frame() {
   const unplacedLabel = t('unplaced')
   const unplacedRef = useRef(unplacedLabel)
   unplacedRef.current = unplacedLabel
+  const tRef = useRef(t)
+  tRef.current = t
+  const langRef = useRef(i18n.language)
+  langRef.current = i18n.language
   const conv = useConversation()
   const { openThread, startNewThread, submit, threadId } = conv
   const rootRef = useRef<HTMLDivElement>(null)
@@ -157,6 +164,7 @@ function Frame() {
   }, [reloadData])
 
   useEffect(() => { engine.current?.relabelDomain(UNPLACED, unplacedLabel) }, [unplacedLabel])
+  useEffect(() => { engine.current?.redrawTimeline() }, [lib.sources])
 
   const loadLetter = useCallback((retry: boolean) => {
     setLetter('loading')
@@ -253,6 +261,29 @@ function Frame() {
         staged: () => (libRef.current.sources ?? []).filter((x) => !x.active).length,
       },
       self: { mount: setSelfHost },
+      timeline: {
+        load: (part) => {
+          const day = (ago: number) => { const d = new Date(); d.setDate(d.getDate() - ago); return localDate(d) }
+          return part === 'recent' ? runtimeChanges({ since: day(TIMELINE_DAYS - 1) }) : runtimeChanges({ until: day(TIMELINE_DAYS) })
+        },
+        resolve: (rows) => resolveChanges(rows, {
+          concept: (id) => {
+            const c = ix?.concept.get(id)
+            return c && { name: c.label, go: topics.has(id) ? `topic:rc_${id}` : null }
+          },
+          domain: (id) => {
+            const d = ix?.domain.get(id)
+            return d && !d.unplaced ? { name: d.label, go: `district:${id}` } : undefined
+          },
+          source: (ref) => {
+            const id = data.refs.get(ref)
+            const src = id ? libRef.current.sources?.find((x) => x.id === id) : undefined
+            return id ? { name: src?.title ?? '', go: `src:${sourceKey(id)}` } : undefined
+          },
+        }),
+        text: (key, vars) => tRef.current(`timeline.${key}`, vars) as string,
+        lang: () => langRef.current,
+      },
     }
     const handle = startReplica(root, adapter)
     const onLetterClick = (e: Event) => {

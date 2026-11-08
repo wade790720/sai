@@ -172,5 +172,19 @@
   },
   "zoomIn": "Zoom in",
   "zoomOut": "Zoom out",
-  "fitMap": "Fit map"
+  "fitMap": "Fit map",
+  "timeline": {
+    "today": "Today",
+    "yesterday": "Yesterday",
+    "loading": "Loading…",
+    "failed": "The timeline could not be read. Check that Sai is running.",
+    "retry": "Try again",
+    "empty": "Sai has not recorded any change yet.",
+    "emptyNext": "Import your first source in the library →",
+    "more": "Load earlier changes",
+    "olderFailed": "Earlier changes could not be read.",
+    "end": "No earlier changes.",
+    "open": "Still open",
+    "staged": "{{count}} new sources wait for your decision"
+  }
 }

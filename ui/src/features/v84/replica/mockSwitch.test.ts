@@ -53,6 +53,7 @@ const adapter = (over: Partial<ReplicaAdapter> = {}): ReplicaAdapter => ({
   weekly: { load: () => Promise.resolve(emptyWeek), write: () => Promise.reject(new Error('runtime HTTP 502')) },
   library: { mount: () => undefined, crumbs: () => [], domainShelf: () => null, palette: () => [], staged: () => 0 },
   self: { mount: () => undefined },
+  timeline: { load: () => Promise.resolve([]), resolve: () => [], text: (key) => key, lang: () => 'zh-TW' },
   ...over,
 })
 
@@ -467,7 +468,7 @@ describe('「顯示 MOCK」 on', () => {
     expect(root.querySelector('#map g[data-mock="待歸架"]')?.textContent).toContain('待歸架')
     expect(root.querySelector('#map g[data-mock="軌道距離"]')?.textContent).toContain('這週常來')
     expect(root.querySelector('#mapside .v84r-mockblock[data-mock]')?.textContent).toContain('畫法')
-    expect(root.querySelector('#tl')?.hasAttribute('data-mock')).toBe(true)
+    expect(root.querySelector('#tl')?.hasAttribute('data-mock')).toBe(false)
     expect(root.querySelector('#tl')?.textContent).toContain('我們的時間線')
     expect(root.querySelector<HTMLElement>('.since')?.hidden).toBe(false)
     expect(root.querySelector('#terrain')?.getAttribute('data-mock')).toBeTruthy()
@@ -522,16 +523,6 @@ describe('「顯示 MOCK」 on', () => {
     root.querySelector<HTMLElement>('#bTour')!.click()
     expect(startTour).toHaveBeenCalledTimes(1)
     expect(root.classList.contains('day1')).toBe(false)
-  })
-
-  it('the demo timeline does not send a click to a page that is gone', async () => {
-    const h = start({ ...real, mock: true })
-    await settle()
-    await h.go('doc:letter')
-    await settle()
-    root.querySelector<HTMLElement>('#tl [data-go^="topic:t_"]')!.click()
-    await settle()
-    expect(root.querySelector('#doc')?.textContent).toContain('真的一句信')
   })
 
   it('the screen index marks what this page shows', async () => {

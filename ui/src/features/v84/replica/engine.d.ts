@@ -1,4 +1,5 @@
-import type { DistrictAutomation, WeeklyReview, WorldDistrict } from '../../../lib/runtimeApi'
+import type { ChangeRow, DistrictAutomation, WeeklyReview, WorldDistrict } from '../../../lib/runtimeApi'
+import type { TimelineItem } from '../timeline'
 
 export type ReplicaPanel = 'chat' | 'settings' | 'knowledge' | 'review'
 
@@ -76,6 +77,14 @@ export interface ReplicaAdapter {
     write(week: string): Promise<WeeklyReview>
   }
   library: ReplicaLibrary
+  /** The sidebar timeline. `recent` is the last 30 local days and `older` everything before them, both oldest first; a rejected promise shows the failure state. */
+  timeline: {
+    load(part: 'recent' | 'older'): Promise<ChangeRow[]>
+    /** Names and routes for the rows, read at draw time so a late library still names its sources. */
+    resolve(rows: readonly ChangeRow[]): TimelineItem[]
+    text(key: string, vars?: Record<string, unknown>): string
+    lang(): string
+  }
   /** 「Sai 眼中的你」: the engine routes to it; React draws it into the element it is given. */
   self: { mount(el: HTMLElement): void }
 }
@@ -85,6 +94,8 @@ export interface ReplicaHandle {
   relabelDomain(domainId: string, label: string): void
   /** A library screen finished drawing: redraw the breadcrumb and the margin notes. */
   libraryDrawn(): void
+  /** The library's sources changed: draw the timeline again so its rows pick up their names. */
+  redrawTimeline(): void
   destroy(): void
 }
 

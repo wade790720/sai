@@ -86,30 +86,6 @@ const BRIDGES=(ADAPT.links||[]).filter(l=>RID[l.a]&&RID[l.b]).sort((x,y)=>y.coun
 const ALL=DIST.concat(YOU_SIDE);
 const D=id=>ALL.find(d=>d.id===id);
 const TOP={};for(const d of ALL){for(const t of d.topics)TOP[t[0]]={id:t[0],l:t[1],n:t[2],d:d.id}}
-/* 時間線：[時間, 誰, 內容, 去哪, 剛加入, 重要性 key|minor|mile] */
-const TL=[
- ['今天','讀了 3 份 · 改了 1 個理解',[
-  ['07:12','sai','讀完 SPEC.yaml 第 13 版，改了「系統邊界」一句','topic:t_boundary',0,'key'],
-  ['07:10','sai','提出 4 筆圖書館整理建議','doc:reorg',0,'key'],
-  ['07:08','sai','把 3 份訓練筆記放進「半馬訓練」','topic:t_run',0,'minor'],
-  ['07:05','sai','整理昨晚的對話，留下 3 則筆記',null,0,'minor'],
-  ['07:02','sai','合併兩個重複的概念',null,0,'minor'],
-  ['06:58','sai','寫了今天的信','doc:letter',0,'key']]],
- ['昨天','你問了 1 個問題 · 上傳 3 份',[
-  ['23:40','you','問「Workspace 是誰決定的？」','chat:c1',0,'key'],
-  ['22:30','you','從 Downloads 加了 4 個檔案','doc:intake',0,'key'],
-  ['21:15','you','上傳 3 份半馬訓練筆記','topic:t_run',0,'minor'],
-  ['21:12','you','把一份筆記改名',null,0,'minor'],
-  ['20:02','sai','發現「測試隔離」兩份來源說法相反','topic:t_test',0,'key']]],
- ['這週','',[
-  ['週三','sai','在星圖外緣標了「多人共用一台電腦」','fr:f1',0,'key'],
-  ['週二','sai','發現「產品設計」和「寫作」之間長出新連結','map:b2',0,'key'],
-  ['週一','mile','我們一起整理滿 8 個月',null,0,'mile'],
-  ['週一','you','確認了 4 個推論',null,0,'minor'],
-  ['週一','sai','收起 2 份過期筆記',null,0,'minor']]],
- ['十月','',[['10/20','sai','「系統邊界」改到第 3 版','topic:t_boundary',0,'key'],['10/12','you','第一次提到 Workspace',null,0,'key']]],
- ['更早','',[['09/18','sai','「系統邊界」第 1 版','topic:t_boundary',0,'key'],['03/14','mile','我們第一次見面',null,0,'mile']]],
-];
 const DOCNAME={letter:'今天的信',chats:'對話',review:'週回顧',self:'Sai 眼中的你',lib:'圖書館',shelf:'書架',src:'來源',intake:'新進來源',reorg:'整理提議'};
 const AUTO=['只建議','做了告訴我','直接做'];
 const AUTO_EXPL=['每件事都先問你。最安全，也最吵。','我直接整理，寫進每天的信。你隨時可以復原。','安靜處理，只在週回顧列一行。'];
@@ -133,29 +109,82 @@ const WK={week:undefined,cur:null,data:null,state:'idle',writing:false,msg:'',f:
 let NUDGED=false;
 
 /* ───────── 時間線 ───────── */
-let TLF='全部';
-const whoName=w=>w==='sai'?'Sai':'你';
-const teHTML=it=>{const k=it[5],go=it[3]?`data-go="${it[3]}"`:'',cls=`${it[3]?'go':''} ${it[4]?'new':''}`;
- if(k==='mile')return `<div class="te mile ${cls}" ${go}><p>${esc(it[2])}</p><time>${it[0]}</time></div>`;
- if(k==='key')return `<div class="te key c-${tcol(it)} ${it[1]} ${cls}" ${go}><p><em>${whoName(it[1])}</em> ${esc(it[2])}</p><time>${it[0]}</time></div>`;
- return `<div class="te minor ${it[1]} ${cls}" ${go}><p><em>${whoName(it[1])}</em> ${esc(it[2])}</p><time>${it[0]}</time></div>`};
+
+const TLCHUNK=100;
+
+const TLS={rows:[],state:'loading',older:'idle',shown:TLCHUNK};
+
+const tlT=(k,v)=>ADAPT.timeline.text(k,v);
+
+const tlDay=d=>`${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`;
+
+function tlHead(d,now){const k=tlDay(d);if(k===tlDay(now))return tlT('today');const y=new Date(now);y.setDate(y.getDate()-1);if(k===tlDay(y))return tlT('yesterday');
+
+ return d.toLocaleDateString(ADAPT.timeline.lang(),{year:d.getFullYear()===now.getFullYear()?undefined:'numeric',month:'numeric',day:'numeric',weekday:'short'})}
+
+const tlGo=g=>{if(!g)return '';if(g.startsWith('district:')){const r=RID[g.slice(9)];return r?`district:${r}`:''}return g};
+
+const teHTML=it=>{const go=tlGo(it.go),dec=/_(accepted|rejected)$/.test(it.kind),
+
+ text=esc(WKIND[it.kind]||it.kind)+(it.name?` 「${esc(it.name)}」`:''),
+
+ time=new Date(it.at).toLocaleTimeString(ADAPT.timeline.lang(),{hour:'2-digit',minute:'2-digit',hour12:false});
+
+ return `<div class="te ${dec?'key c-acc':'minor'} ${go?'go':''}" ${go?`data-go="${esc(go)}"`:''}><p>${text}</p><time>${time}</time></div>`};
+
+function tlBody(){
+
+ if(TLS.state==='loading')return `<p class="empty">${tlT('loading')}</p>`;
+
+ if(TLS.state==='failed')return `<p class="empty">${tlT('failed')}</p><p class="empty"><button class="opt" data-tl-retry>${tlT('retry')}</button></p>`;
+
+ if(!TLS.rows.length&&TLS.older==='done')return `<p class="empty">${tlT('empty')}</p><p class="empty"><a class="lnk" data-go="doc:lib">${tlT('emptyNext')}</a></p>`;
+
+ const items=ADAPT.timeline.resolve(TLS.rows).slice(0,TLS.shown),now=new Date();let h='',day='';
+
+ for(const it of items){const d=new Date(it.at);if(isNaN(d))continue;const k=tlDay(d);
+
+  if(k!==day){if(day)h+='</div>';day=k;h+=`<h4>${esc(tlHead(d,now))}</h4><div class="tday">`}
+
+  h+=teHTML(it)}
+
+ if(day)h+='</div>';
+
+ if(TLS.shown<TLS.rows.length||TLS.older==='idle')h+=`<p class="tlend"><button class="opt quiet" data-tl-more>${tlT('more')}</button></p>`;
+
+ else if(TLS.older==='loading')h+=`<p class="tlend">${tlT('loading')}</p>`;
+
+ else if(TLS.older==='failed')h+=`<p class="tlend">${tlT('olderFailed')} <button class="opt quiet" data-tl-more>${tlT('retry')}</button></p>`;
+
+ else h+=`<p class="tlend">${tlT('end')}</p>`;
+
+ return h}
+
 function renderTL(){
- const open=new Set($$('#tl details[open]').map(d=>d.dataset.k));
- let h=`<div class="tlh"><b>我們的時間線</b><div class="tlf">${['全部','重要','Sai','你'].map(f=>`<button data-f="${f}" aria-pressed="${TLF===f}">${f}</button>`).join('')}</div></div>`;
- if(TLF==='全部'||TLF==='重要')h+=pinHTML2();
- for(const[g,sum,items]of TL){
-  const vis=items.filter(it=>TLF==='全部'||(TLF==='重要'&&it[5]!=='minor')||(TLF==='Sai'&&it[1]==='sai')||(TLF==='你'&&it[1]==='you'));
-  if(!vis.length)continue;
-  h+=`<h4>${g}${sum&&TLF==='全部'?`<span>${sum}</span>`:''}</h4><div class="tday">`;
-  for(let i=0;i<vis.length;){const it=vis[i];
-   if(it[5]==='minor'){let j=i;while(j<vis.length&&vis[j][5]==='minor'&&vis[j][1]===it[1])j++;
-    if(j-i>=2){const k=g+i;h+=`<details class="tgrp ${it[1]}" data-k="${k}" ${open.has(k)?'open':''}><summary><p><em>${whoName(it[1])}</em> 做了 ${j-i} 件小事</p><time>${vis[j-1][0]===it[0]?it[0]:vis[j-1][0]+'–'+it[0]}</time></summary><div>${vis.slice(i,j).map(teHTML).join('')}</div></details>`;i=j;continue}}
-   h+=teHTML(it);i++}
-  h+='</div>'}
- h+=`<div class="tlend">2026/03/14 · 我們第一次見面</div>`;
- $('#tl').innerHTML=h;TL.forEach(g=>g[2].forEach(it=>it[4]=0));markTL()}
-$('#tl').addEventListener('click',e=>{const f=e.target.closest('[data-f]');if(f){TLF=f.dataset.f;renderTL()}});
-function log(who,text,go){const key=/規則|正式區域|問「/.test(text);TL[0][2].unshift(['剛剛',who,text,go||null,1,key?'key':'minor']);renderTL()}
+
+ const staged=ADAPT.library.staged(),pin=staged?`<div class="tlpin"><h5>${tlT('open')}<span>1</span></h5><div class="pin c-attn" data-go="doc:intake"><p>${tlT('staged',{count:staged})}</p></div></div>`:'';
+
+ $('#tl').innerHTML=`<div class="tlh"><b>我們的時間線</b></div>${pin}${tlBody()}`;markTL()}
+
+function tlLoad(){TLS.state='loading';renderTL();
+
+ ADAPT.timeline.load('recent').then(r=>{if(__dead)return;TLS.rows=r.reverse();TLS.state='ready';if(!r.length)tlMore()}).catch(()=>{if(!__dead)TLS.state='failed'}).then(()=>{if(!__dead)renderTL()})}
+
+function tlMore(){if(TLS.state!=='ready'||TLS.older==='loading')return;
+
+ if(TLS.shown<TLS.rows.length){TLS.shown+=TLCHUNK;renderTL();return}
+
+ if(TLS.older==='done')return;
+
+ TLS.older='loading';renderTL();
+
+ /* A page left open past midnight asks for a window that overlaps the first one. */
+ ADAPT.timeline.load('older').then(r=>{if(__dead)return;const have=new Set(TLS.rows.map(x=>x.id));TLS.rows=TLS.rows.concat(r.reverse().filter(x=>!have.has(x.id)));TLS.older='done';TLS.shown+=TLCHUNK}).catch(()=>{if(!__dead)TLS.older='failed'}).then(()=>{if(!__dead)renderTL()})}
+
+$('#tl').addEventListener('click',e=>{if(e.target.closest('[data-tl-retry]')){tlLoad();return}if(e.target.closest('[data-tl-more]'))tlMore()});
+
+$('#tl').addEventListener('scroll',e=>{const t=e.currentTarget;if(TLS.older!=='failed'&&t.scrollTop+t.clientHeight>=t.scrollHeight-80)tlMore()});
+
 function markTL(){const nv=(id,on)=>{const b=$(id);if(b)b.classList.toggle('on',on)};nv('#bChats',LV==='doc'&&DOC==='chats');nv('#bToday',LV==='doc'&&DOC==='letter');nv('#bLib',LV==='doc'&&LIBDOCS.has(DOC));nv('#bReview',LV==='doc'&&DOC==='review');nv('#bSelf',LV==='doc'&&DOC==='self');nv('#bMap',LV==='city'||LV==='district');
  $$('.te').forEach(t=>t.classList.toggle('cur',(LV==='doc'&&t.dataset.go==='doc:'+DOC)||(LV==='topic'&&t.dataset.go==='topic:'+FT)))}
 
@@ -481,13 +510,13 @@ function selFrontier(id){CSEL=null;starMode();hint('frontier','外緣的霧：�
  const f=FRONTIER.find(x=>x.id===id),n=NEAR(f);FRONTIER.forEach(x=>x.path.classList.toggle('on',x.id===id));updateUI();
  const W=SV.clientWidth,H=SV.clientHeight,x0=Math.min(0,n.x,f.x)-140,x1=Math.max(n.x,f.x)+260,y0=Math.min(0,n.y,f.y)-130,y1=Math.max(0,n.y,f.y)+130,k=Math.min(1.25,(W-80)/(x1-x0),(H-220)/(y1-y0));
  tween({x:(x0+x1)/2,y:(y0+y1)/2+40/k,k},900)}
-function startExplore(f,net){setTimeout(ambient,0);f.state='exploring';f.netok=net;f.g.classList.add('exploring');f.sub.textContent='探索中 · 明天告訴你';log('sai',`開始探索「${f.l}」${net?'（你同意連網）':''}`);ripple(f.near)}
+function startExplore(f,net){setTimeout(ambient,0);f.state='exploring';f.netok=net;f.g.classList.add('exploring');f.sub.textContent='探索中 · 明天告訴你';ripple(f.near)}
 function frAct(a){const f=FRONTIER.find(x=>x.id===FSEL);if(!f)return;
  if(a==='close'){FSEL=null;$$('.neb').forEach(n=>n.classList.remove('sel'));FRONTIER.forEach(x=>x.path.classList.remove('on'));updateUI();tween(camCity(),900);return}
  if(a==='go'){if(f.net){f.state='asknet';setOrb('ask','想問你：這件事可以連網嗎？')}else startExplore(f,false)}
  else if(a==='net')startExplore(f,true);else if(a==='local')startExplore(f,false);
- else if(a==='add'){f.state='waiting';f.sub.textContent='等你的資料';log('you',`說要幫「${f.l}」補資料`)}
- else if(a==='hide'){f.state='hidden';f.g.classList.add('hidden');f.path.classList.add('hidden');FSEL=null;updateUI();tween(camCity(),900);log('you',`把「${f.l}」收起來`);return}
+ else if(a==='add'){f.state='waiting';f.sub.textContent='等你的資料'}
+ else if(a==='hide'){f.state='hidden';f.g.classList.add('hidden');f.path.classList.add('hidden');FSEL=null;updateUI();tween(camCity(),900);return}
  renderSide()}
 SV.addEventListener('click',e=>{const n=e.target.closest('.neb');if(n&&!dragMoved)selFrontier(n.dataset.fr)});
 $('#mapside').addEventListener('click',e=>{
@@ -522,9 +551,6 @@ function orbLoop(now){const T=now/1000,rot=-18*Math.PI/180,cr=Math.cos(rot),sr=M
 __raf(orbLoop);
 
 /* ───────── 時間線：重要的事要突出 ───────── */
-const tsub=it=>{const t=it[2];if(it[5]==='mile')return 'mile';if(/矛盾|相反/.test(t))return 'red';if(/改了|改到|第 \d 版/.test(t))return 'change';if(/連結/.test(t))return 'bridge';if(/外緣|探索|未知/.test(t))return 'frontier';if(/規則|正式區域|放下|價值觀/.test(t))return 'rule';if(/^問/.test(t))return 'ask';if(/信/.test(t))return 'letter';return 'plain'};
-const TICON={red:'◆',change:'改',bridge:'連',frontier:'?',rule:'定',ask:'問',letter:'信',plain:'·',mile:'✦'};
-const TKIND={red:'矛盾',change:'理解改了',bridge:'新連結',frontier:'未知',rule:'你定的',ask:'你問的',letter:'信',plain:'',mile:'里程碑'};
 
 
 /* ───────── 你那一側的近、中、遠 ───────── */
@@ -563,11 +589,11 @@ ${d.eff?`<h4>它在影響</h4><p class="expl">${esc(d.eff)}</p>`:''}
 <div class="opts" style="margin-top:22px"><button class="opt quiet" data-ys="close">← 回到星圖</button></div>`}
 async function ysAct(a){const d=D(YSEL);if(!d)return;
  if(a==='close'){clearYsel();updateUI();tween(camCity(),900);return}
- if(d.id==='y_jp'){d.res=a;if(a==='let'){d.stt='放下了 · 今天';d.g.classList.add('st-let');log('you','放下了「學日語」這個目標');renderSide();tweenOrb(d,440);return}
-  if(a==='keep'){d.stt='還想學 · 你說的';d.g.classList.remove('st-fade');log('you','說還想學日語');renderSide();tweenOrb(d,280);return}}
- if(d.id==='y_val2'){d.res=a;if(a==='yes'){d.stt='確認 · 今天';d.g.classList.remove('st-infer');log('you','確認了一個價值觀：慢慢來也沒關係');renderSide();tweenOrb(d,208);return}
-  d.stt='劃掉了';d.g.classList.add('st-let');log('you','劃掉一個推論的價值觀')}
- if(d.id==='y_fin'){d.res=a;if(a==='stay'){d.stt='新的興趣 · 你確認了';log('you','確認了新的興趣：個人財務');renderSide();tweenOrb(d,170);return}
+ if(d.id==='y_jp'){d.res=a;if(a==='let'){d.stt='放下了 · 今天';d.g.classList.add('st-let');renderSide();tweenOrb(d,440);return}
+  if(a==='keep'){d.stt='還想學 · 你說的';d.g.classList.remove('st-fade');renderSide();tweenOrb(d,280);return}}
+ if(d.id==='y_val2'){d.res=a;if(a==='yes'){d.stt='確認 · 今天';d.g.classList.remove('st-infer');renderSide();tweenOrb(d,208);return}
+  d.stt='劃掉了';d.g.classList.add('st-let')}
+ if(d.id==='y_fin'){d.res=a;if(a==='stay'){d.stt='新的興趣 · 你確認了';renderSide();tweenOrb(d,170);return}
   d.stt='暫時的 · 你說的';renderSide();tweenOrb(d,280);return}
  renderSide()}
 $('#mapside').addEventListener('click',e=>{const y=e.target.closest('[data-ys]');if(y)ysAct(y.dataset.ys)});
@@ -741,14 +767,6 @@ function glLoop(now){__raf(glLoop);if(document.hidden)return;
   const px=Math.round(d*2*dpr);if(c.width!==px){c.width=c.height=px}glTarget(c,px,P,el,sc)}
  const mc=document.getElementById('morbcv');if(mc&&(LV==='city'||LV==='district'))glTarget(mc,mc.width,P,el,sc)}
 
-/* ───────── 時間線：更安靜的樣式 ───────── */
-const tcol=it=>{const s=tsub(it);return s==='red'?'red':s==='rule'?'attn':'acc'};
-function pinHTML2(){const f=FRONTIER.find(x=>x.id==='f3'),items=[];
- {const s=ADAPT.library.staged();if(s)items.push(['attn',`${s} 份新來源等你決定`,'doc:intake'])}
- items.push(['red','「測試隔離」兩份來源說法相反','topic:t_test']);
- items.push(['teal',f&&f.state==='exploring'?'正在探索「心率區間」':'「心率區間」還沒走到','fr:f3']);
- return `<div class="tlpin"><h5>還開著的<span>${items.length}</span></h5>${items.map(([k,t,g])=>`<div class="pin c-${k}" data-go="${g}"><p>${esc(t)}</p></div>`).join('')}</div>`}
-
 /* ───────── v8.3：選取、提示、對話、減少動態 ───────── */
 let CSEL=null,RM=matchMedia('(prefers-reduced-motion: reduce)').matches;
 function setRM(v){RM=v;ROOT.classList.toggle('rm',v);const t=$('#rmTg');if(t)t.checked=v}
@@ -789,12 +807,12 @@ wireArticle($('#doc'));wireArticle($('#tdoc'));
 __on(document,'click',e=>{
  const g=e.target.closest('[data-go]');if(g&&!e.target.closest('.opt'))goTo(g.dataset.go)});
 async function goTo(spec){const[k,id]=spec.split(':');
- /* The boxed demo timeline still names demo pages; those routes lead nowhere now. */
- if(['trail','you','fr','map'].includes(k)||(k==='topic'&&!TOP[id]))return;
  if(k==='shelf'||k==='src'||k==='lib'){await libOpen(k,id);return}
  if(k==='atlas'){const d=DIST.find(x=>x.real&&x.l===decodeURIComponent(id));if(d)await v84Go('district:'+d.id);return}
+ if(k==='district'){await v84Go(spec);return}
  if(k==='chat'){openThread(id);return}
  if(k==='doc')return openDoc(id);
+ if(k!=='topic'||!TOP[id])return;
  FT=id;FD=TOP[id].d;
  if(LV==='topic'){const g=$('#topicView .grid');g.style.opacity=0;await sleep(220);renderTopic();g.scrollTop=0;g.style.opacity=1;updateUI()}
  else if(LV==='doc')go('topic');else{LV==='city'?await go('district'):(updateUI(),await tween(camDist(D(FD)),600));go('topic')}}
@@ -973,7 +991,7 @@ __on(window,'popstate',e=>{const s=e.state?.saiV84?e.state.snapshot:v84FromUrl()
 
 /* ───────── 啟動 ───────── */
 (function(){let t=null;try{t=localStorage.getItem('sai-theme')}catch(e){}setTheme(t||(matchMedia('(prefers-color-scheme: light)').matches?'light':'dark'))})();
-setRM(RM);buildMap();buildGrowthTL();buildFrontier();if(MOCK)buildYou();renderTL();renderDoc();initMapOrb();initGLOrb();ambient();
+setRM(RM);buildMap();buildGrowthTL();buildFrontier();if(MOCK)buildYou();tlLoad();renderDoc();initMapOrb();initGLOrb();ambient();
 ['#topicView','#mapView'].forEach(s=>{const v=$(s);v.style.opacity=0;v.style.pointerEvents='none'});
 updateUI();Object.assign(cam,camCity());applyCam();
 document.fonts&&document.fonts.ready.then(()=>renderNotes('doc'));
@@ -993,5 +1011,5 @@ function __gate(){
 const __mo=MOCK?null:new MutationObserver(__gate);
 if(__mo){__mo.observe(ROOT,{childList:true,subtree:true,attributes:true,attributeFilter:['data-mock']});__gate()}
 
-return { go: v84Go, relabelDomain(id,label) { const d=D(RID[id]); if (!d) return; d.l=label; d.lab.textContent=label; const peak=$(`.tpeak[data-dist="${d.id}"] .tpk`); if (peak) peak.textContent='▲ '+label; if (LV==='city'||LV==='district') renderSide(); else if (LV==='topic'&&FD===d.id) renderTopic(); if (LV==='district'&&FD===d.id) $('#ctx').textContent='關於：'+label; v84RenderNav() }, libraryDrawn() { if (__dead || !LIBDOCS.has(DOC) || LV !== 'doc') return; v84RenderNav(); renderNotes('doc') }, destroy() { __dead = true; __ac.abort(); if (__mo) __mo.disconnect() } }
+return { go: v84Go, relabelDomain(id,label) { const d=D(RID[id]); if (!d) return; d.l=label; d.lab.textContent=label; const peak=$(`.tpeak[data-dist="${d.id}"] .tpk`); if (peak) peak.textContent='▲ '+label; if (LV==='city'||LV==='district') renderSide(); else if (LV==='topic'&&FD===d.id) renderTopic(); if (LV==='district'&&FD===d.id) $('#ctx').textContent='關於：'+label; v84RenderNav() }, libraryDrawn() { if (__dead || !LIBDOCS.has(DOC) || LV !== 'doc') return; v84RenderNav(); renderNotes('doc') }, redrawTimeline() { if (!__dead) renderTL() }, destroy() { __dead = true; __ac.abort(); if (__mo) __mo.disconnect() } }
 }

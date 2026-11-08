@@ -172,5 +172,19 @@
   },
   "zoomIn": "放大地圖",
   "zoomOut": "縮小地圖",
-  "fitMap": "顯示全圖"
+  "fitMap": "顯示全圖",
+  "timeline": {
+    "today": "今天",
+    "yesterday": "昨天",
+    "loading": "正在讀取…",
+    "failed": "讀不到時間線。請確認 Sai 已啟動。",
+    "retry": "再試一次",
+    "empty": "Sai 還沒有記到任何變化。",
+    "emptyNext": "到圖書館匯入第一份來源 →",
+    "more": "載入更早的紀錄",
+    "olderFailed": "讀不到更早的紀錄。",
+    "end": "沒有更早的紀錄了。",
+    "open": "還開著的",
+    "staged": "有 {{count}} 份新來源等你決定"
+  }
 }
