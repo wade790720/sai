@@ -52,7 +52,12 @@
 .v84r .v84r-real .sh { display: flex; align-items: center; }
 .v84r .v84r-real .srcs li { justify-content: space-between; }
 .v84r .v84r-real .srcs a { color: var(--accent-2); text-decoration: none; }
-.v84r .v84r-real .empty, .v84r #v84r-letter .empty { margin: 10px 0 0; font-size: var(--sai-fs-13-5); color: var(--t3); }
+.v84r #doc .empty, .v84r #tdoc .empty, .v84r #mapside .empty { margin: 10px 0 0; font-size: var(--sai-fs-13-5); color: var(--t3); }
+.v84r #doc .rvbar + .empty { margin-top: 40px; }
+
+.v84r #v84self .sn-g { position: static; overflow: visible; padding: 0; }
+.v84r #v84self::before { content: '\00a0'; display: block; font-size: var(--sai-fs-12-5); }
+.v84r #v84self .sn-g-head h1 { margin: 10px 0 6px; font-size: var(--sai-fs-30); font-weight: 500; line-height: 1.35; letter-spacing: 0; }
 
 /* Real-data panels (conversation, settings, library, knowledge map) over the stage */
 .v84r #v84r-panel { position: absolute; inset: 0; z-index: 12; display: flex; flex-direction: column; background: var(--glow), var(--bg); }
