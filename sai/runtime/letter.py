@@ -20,7 +20,7 @@ import threading
 from datetime import datetime, timedelta, timezone
 from typing import Any, Callable, Iterable, Optional
 
-from sai.changes import PERSONAL_CONTEXT_CHANGED, ChangeLogStore
+from sai.changes import CONCEPT_REJECTED, DOMAIN_REJECTED, PERSONAL_CONTEXT_CHANGED, ChangeLogStore
 from sai.jsonl_store import append_jsonl_line, read_jsonl_safe
 from sai.models.schema import Capability
 from sai.models.call_log import call_scope
@@ -170,7 +170,9 @@ def today_letter(*, tenant_id: str, offset_minutes: int, writer: Writer, context
         # Counts keep every change. The model only sees a Personal Context change whose item is confirmed
         # and still active, so a candidate or a deleted title never reaches a prompt or a stored label.
         confirmed = {i.id for i in context}
-        window = [c for c in changes if c["kind"] != PERSONAL_CONTEXT_CHANGED or c.get("subject_id") in confirmed]
+        rejected = {c.get("subject_id") for c in changes if c["kind"] in (CONCEPT_REJECTED, DOMAIN_REJECTED)}
+        window = [c for c in changes if c.get("subject_id") not in rejected
+                  and (c["kind"] != PERSONAL_CONTEXT_CHANGED or c.get("subject_id") in confirmed)]
         window = window[-MAX_CHANGES:]
         if not window:
             return {**base, "status": EMPTY, "paragraphs": [], "insight": None, "questions": [], "evidence": {}}

@@ -280,7 +280,7 @@ describe('區域頁 with stored facts', () => {
     expect(side).toContain('5 份來源')
     expect(side).toContain('已 2 個月')
     expect(side).toContain('上次有新內容：今天')
-    expect(side).toContain('這個月多了 2 份來源，新增 4 個概念。')
+    expect(side).toContain('這個月多了 2 份來源，提出 4 個概念。')
     expect(side).toContain('目前還沒有任何功能照它動作')
     expect(side).not.toContain('我直接整理')
     expect(root.querySelectorAll('#mapside .spark rect')).toHaveLength(3)

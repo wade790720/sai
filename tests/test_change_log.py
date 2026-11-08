@@ -9,7 +9,7 @@ import pytest
 from sai import changes
 from sai.knowledge.claims import ClaimStore, EvidenceRef
 from sai.changes import KINDS, ChangeLogStore
-from sai.cognition.candidates import CandidateKind, KnowledgeCandidate, KnowledgeCandidateStore
+from sai.cognition.candidates import CandidateError, CandidateKind, KnowledgeCandidate, KnowledgeCandidateStore
 from sai.cognition.universe import UniverseRef
 from sai.knowledge.models import KnowledgeScope, KnowledgeScopeKind
 from sai.knowledge.workspace_store import promote_bundle
@@ -187,7 +187,7 @@ def test_decisions_are_logged_apart_from_proposals_and_never_twice(tmp_path):
     accepted, refused = store.append(_concept("Alpha")), store.append(_concept("Zebra"))
     store.set_status(accepted.id, "CONFIRMED")
     store.set_status(refused.id, "REJECTED")
-    with pytest.raises(Exception):
+    with pytest.raises(CandidateError):
         store.set_status(accepted.id, "CONFIRMED")  # a resent confirm changes nothing
     domains = DomainCandidateStore(persist=True, persist_dir=tmp_path / "dom")
     obs = DomainObservation(support_kind=SupportKind.EXPLICIT_USER_NAMED, observation_ref="r1")

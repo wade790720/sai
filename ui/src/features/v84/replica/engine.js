@@ -241,7 +241,7 @@ ${propsHTML()}${ADAPT.todayHTML}${MOCK?`<div class="v84r-mockblock" data-mock="�
 <p class="used">用了：SPEC.yaml、ADR-062、AGENTS.md，和 1 則你的記憶。送出 3 段文字給 Claude（1.4k tokens · NT$0.6）。</p><a class="lnk" data-go="trail:q1" style="margin-top:10px">在星圖上看思考軌跡 →</a></div>${fuHTML()}`,
  review:()=>{if(WK.state==='idle')queueMicrotask(()=>wkLoad(WK.week));return wkHTML()},
  self:()=>'<div id="v84self"></div>'};
-const WKIND={source_imported:'匯入來源',source_activated:'啟用來源',concept_created:'提出概念',concept_accepted:'採納概念',concept_rejected:'拒絕概念',concepts_merged:'合併概念',library_restructured:'整理圖書館',summary_revised:'改寫理解',domain_created:'提出區域',domain_accepted:'採納區域',domain_rejected:'拒絕區域',personal_context_changed:'改過個人脈絡'};
+const WKIND={source_imported:'匯入來源',source_activated:'啟用來源',concept_created:'提出概念',concept_accepted:'採納概念',concept_rejected:'拒絕概念',concepts_merged:'合併概念',library_restructured:'整理圖書館',summary_revised:'改寫理解',domain_created:'提出區域',domain_accepted:'採納區域',domain_rejected:'拒絕區域',personal_context_changed:'改過個人脈絡',claim_changed:'改過主張'};
 const WKFILTER=[['all','全部',null],['made','提出',['concept_created','domain_created']],['yes','採納',['concept_accepted','domain_accepted']],['no','拒絕',['concept_rejected','domain_rejected']]];
 const wkShift=(iso,n)=>{const d=new Date(iso+'T00:00:00Z');d.setUTCDate(d.getUTCDate()+n);return d.toISOString().slice(0,10)};
 const wkDay=iso=>`${+iso.slice(5,7)}/${+iso.slice(8)}`;
@@ -481,7 +481,7 @@ function districtMeta(d,P){return [`${d.src} ${d.unit}`,`${P.sources} 份來源`
 function districtBlocks(d,P,links){
  const m=P.month,ms=P.months,bits=[],now=new Date(),cur=`${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,'0')}`;
  if(m.sources_added>0)bits.push(`這個月多了 ${m.sources_added} 份來源`);
- if(m.concepts_new>0)bits.push(`新增 ${m.concepts_new} 個概念`);
+ if(m.concepts_new>0)bits.push(`提出 ${m.concepts_new} 個概念`);
  const story=bits.length?bits.join('，')+'。':m.sources_added==null?'這個月還沒有新增概念。':m.sources_added===0?'這個月沒有新變化。':'這個月沒有新增。';
  const ai=Math.max(0,AUTO_KEYS.indexOf(P.automation));
  return `<h4>它怎麼長大的</h4>${ms.length>1?spark(ms.map(x=>x.sources),monthName(ms[0].month),ms[ms.length-1].month===cur?'這個月':monthName(ms[ms.length-1].month)):'<p class="empty">每天記一次來源數，過一個月就看得到它長大的樣子。</p>'}<p class="expl">${esc(story)}</p>
