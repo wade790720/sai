@@ -1056,7 +1056,7 @@ nodes:
   - id: hypothesis-contract
     title: 假說共用契約
     layer: self
-    status: in_progress
+    status: shipped
     state_key:
       - systems.claim-store
     tickets:

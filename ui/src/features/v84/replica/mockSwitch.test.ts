@@ -149,6 +149,23 @@ describe('「顯示 MOCK」 off, empty SAI_ROOT', () => {
     expect(root.querySelector('#v84indexList')?.textContent).toContain('第一次導覽')
   })
 
+  it('a concept page links to the library topics that hold its versions and claims, with no mock block', async () => {
+    const domains = [{ id: 'd1', label: '我的領域', count: 1, unit: '個概念', concepts: [{ id: 'c1', label: '第一個概念', n: 1 }] }]
+    const page = (shelves: { label: string; go: string }[] | null) => ({ label: '第一個概念', description: '', confirmed: false, sources: [], shelves })
+    let h = start({ domains, concept: () => page([{ label: '邊界', go: 'shelf:11' }]) })
+    await h.go('topic:rc_c1')
+    await settle()
+    const sec = root.querySelector('#tdoc [data-n="vers"]')
+    expect(sec?.querySelector('[data-go]')?.getAttribute('data-go')).toBe('shelf:11')
+    expect(sec?.textContent).toContain('邊界')
+    expect(root.querySelector('#tdoc [data-mock]')).toBeNull()
+    h.destroy(); root.remove()
+    h = start({ domains, concept: () => page([]) })
+    await h.go('topic:rc_c1')
+    await settle()
+    expect(root.querySelector('#tdoc [data-n="vers"]')?.textContent).toContain('不在任何圖書館主題上')
+  })
+
   it('星圖 has no districts, only 「你」 and the empty-state step', async () => {
     const h = start()
     await h.go('city')

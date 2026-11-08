@@ -21,6 +21,7 @@ import {
 } from './model'
 import type { LibraryStore } from './useLibraryData'
 import { MockBlock } from '../mock'
+import { SummaryVersions, TopicClaims } from './TopicReview'
 import { RetrievalConsent } from './RetrievalConsent'
 import './library.css'
 
@@ -208,12 +209,31 @@ function ShelfScreen({ shelfKey, ctx }: { shelfKey: string | null; ctx: LibraryC
       <div className="meta">{list.length} 份來源 · {active === list.length ? '全部已啟用' : `${active} 份已啟用`} · 被回答引用 {cited} 次</div>
       {atlas.has(shelf.domain) && <div className="libacts"><a className="lnk" data-go={`atlas:${encodeURIComponent(shelf.domain)}`}>在星圖上看「你的理解」 →</a></div>}
       {shelf.topic && <Essence shelf={shelf} count={list.length} ctx={ctx} />}
+      {shelf.topic && <TopicRecord shelf={shelf} topicId={domain?.topics.find((t) => t.topic === shelf.topic)?.topic_id ?? null} ctx={ctx} />}
       <section className="sec" data-n="lsrcs">
         <h3>這個書架上的來源</h3>
         {list.length ? <div className="lrows">{list.map((s) => <SourceRow key={s.id} s={s} />)}</div> : <p className="lnone">這個書架上沒有來源。</p>}
       </section>
     </div>
   )
+}
+
+/** A new essence run writes a version and may propose claims, so both reload when its time changes. */
+function TopicRecord({ shelf, topicId, ctx }: { shelf: Shelf; topicId: string | null; ctx: LibraryContext }) {
+  const { i18n } = useTranslation('saiShell')
+  const stamp = ctx.lib.essences.get(shelf.topic)?.at ?? undefined
+  const seen = useRef(stamp)
+  const { refresh } = ctx.lib
+  useEffect(() => {
+    // The first claims of a topic give it a topic_id, which only a fresh library tree carries.
+    if (stamp === seen.current) return
+    seen.current = stamp
+    if (!topicId) refresh()
+  }, [stamp, topicId, refresh])
+  return <>
+    <SummaryVersions topic={shelf.topic} language={i18n.language} stamp={stamp} />
+    <TopicClaims topicId={topicId} title={(id) => ctx.lib.source(id)?.title ?? id} stamp={stamp} />
+  </>
 }
 
 type Ess = EssenceResult | null

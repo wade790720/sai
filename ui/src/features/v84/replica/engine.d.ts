@@ -8,6 +8,8 @@ export interface ReplicaConcept {
   confirmed: boolean
   /** `go` opens that source's library page (`src:<key>`) when the source is in the library. */
   sources: { label: string; go?: string }[]
+  /** The library topic pages its sources sit on (`go` is `shelf:<key>`); null while the library is still loading. */
+  shelves: { label: string; go: string }[] | null
 }
 
 export type LibraryView = 'lib' | 'shelf' | 'src' | 'intake' | 'reorg'
@@ -84,3 +86,6 @@ export interface ReplicaHandle {
 }
 
 export function startReplica(root: HTMLElement, adapter: ReplicaAdapter): ReplicaHandle
+
+/** Character diff of two texts as escaped HTML with `<del>` and `<ins>`. */
+export function diff(a: string, b: string): string
