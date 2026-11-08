@@ -24,12 +24,16 @@
 
 1. 兩個新數字用「上一封信之後」，不是本地日曆日。日曆日會漏掉沒開信那天發現的矛盾。
 2. 回答的類別固定是偏好（PREFERENCE）。問題本身沒有類別。
+3. 回答的來源是 DECLARED（Owner 親口說的），但以候選存放，等 Owner 確認。這和 ADR-107 第 4 點「直接寫入的條目立刻算確認」不同，是工單要求的做法。確認時顯示「問：…／答：…」，標題只放問題，因為所有條目的標題都可能送給模型。
+
+## 修正輪
+
+獨立審查發現：圖書館工作讀錯欄位（`status` 應為 `state`），數字永遠是 0；回答被標成 Sai 的推論；確認時看不到問題；存一個回答會清掉其他草稿。都已修正。
 
 ## 檢查
 
-- 完整 pytest（rebase 前，main 只動了文件）：4746 passed，1 skipped，exit 0。
-- rebase 後的信與矛盾測試：55 passed，exit 0。
-- 完整 UI vitest：66 個檔案，454 passed，exit 0。`tsc -b` exit 0。`vite build` exit 0。
+- 完整 pytest：4770 passed，1 skipped，exit 0。
+- 完整 UI vitest：66 個檔案，460 passed，exit 0。`tsc -b` exit 0。`vite build` exit 0。
 - `validate_docs`：PASS，exit 0。
 
 ## 證據
@@ -40,6 +44,7 @@
 - `sparse.jpg`：1 個矛盾，完成了 2 件背景工作。
 - `sparse-answer-typed.jpg`、`sparse-answer-saved.jpg`：回答流程。重新整理後仍是已回答。回答出現在 `GET /v1/claims?scope=personal_context`，狀態是候選。
 - `heavy.jpg`：2000 份來源，11 個矛盾，完成了 12 件背景工作。
+- 截圖裡的背景工作都是對話工作，fixtures 沒有圖書館工作；圖書館工作由真的 `LibraryJobs` 測試涵蓋。截圖沒有拍到「問：…／答：…」，那段文字只出現在審查畫面。
 
 ## 測試指引
 
