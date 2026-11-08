@@ -5,7 +5,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import {
   RuntimeHttpError, runtimeClaimAct, runtimeClaimVersions, runtimeSummaryVersions, runtimeSupportCheck, runtimeSupportCheckPreview, runtimeTopicClaims,
-  type ClaimAction, type ClaimEvidenceView, type ClaimVersionRow, type ClaimIntegrity, type ClaimStatus, type SummaryVersion, type SupportCheckPreview,
+  type ClaimAction, type ClaimCheckKind, type ClaimEvidenceView, type ClaimVersionRow, type ClaimIntegrity, type ClaimStatus, type SummaryVersion, type SupportCheckPreview,
   type SupportCheckResult, type TopicClaim,
 } from '../../../lib/runtimeApi'
 import { diff } from '../replica/engine'
@@ -92,6 +92,7 @@ const BUCKETS = [
 function evidenceNote(e: ClaimEvidenceView): string {
   if (!e.current) return '寫給舊的寫法，不再計數'
   if (e.quote_check.label !== 'SUPPORTED') return '引文檢查沒有通過，不計數'
+  if (e.side === 'counter' && e.model && !e.counted) return '模型檢查過，不算反例'
   const hit = BUCKETS.find(([, , key]) => key === e.counted)
   return hit ? hit[1] : '不計數'
 }
@@ -126,30 +127,40 @@ function History({ id }: { id: string }) {
   </>
 }
 
-function ClaimCard({ c, title, onDone, onStale }: {
+interface CardProps {
   c: TopicClaim
   title: (id: string) => string
   onDone: (next: TopicClaim) => void
   onStale: () => void
-}) {
-  const [open, setOpen] = useState(false)
-  const [editing, setEditing] = useState(false)
-  const [text, setText] = useState(c.text)
+}
+
+function useClaimAct({ c, onDone, onStale }: CardProps) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const act = async (action: ClaimAction) => {
+  const act = async (action: ClaimAction, text?: string): Promise<boolean> => {
     setBusy(true); setError(null)
     try {
       onDone(await runtimeClaimAct(c.id, action, c.version, action === 'correct' ? text : undefined))
-      setEditing(false)
+      return true
     } catch (err) {
       const code = err instanceof RuntimeHttpError ? err.code ?? '' : ''
       setError(ACT_ERROR[code] ?? '沒有存成功。請再試一次。')
       if (code === 'stale_version' || code === 'bad_transition') onStale()
+      return false
     } finally {
       setBusy(false)
     }
   }
+  return { busy, error, act }
+}
+
+function ClaimCard(props: CardProps) {
+  const { c, title } = props
+  const [open, setOpen] = useState(false)
+  const [editing, setEditing] = useState(false)
+  const [text, setText] = useState(c.text)
+  const { busy, error, act: send } = useClaimAct(props)
+  const act = async (action: ClaimAction) => { if (await send(action, text)) setEditing(false) }
   const disputed = c.status === 'confirmed' && c.review === 'disputed'
   return (
     <div className={`claim${disputed ? ' red' : c.status === 'candidate' ? ' pencil' : ' ink'}`} data-testid="v85-claim" data-status={c.status} data-review={c.review}>
@@ -189,7 +200,21 @@ function ClaimCard({ c, title, onDone, onStale }: {
   )
 }
 
-function SupportCheck({ topicId, onChecked }: { topicId: string; onChecked: () => void }) {
+const CHECK_TEXT: Record<ClaimCheckKind, { id: string; ask: string; title: string; what: (n: number, to: string | null) => string; none: string; done: (asked: number, got: number) => string }> = {
+  support: {
+    id: 'v85-support', ask: '檢查語意支持…', title: '檢查語意支持', done: (n, got) => `檢查了 ${n} 段引文，${got} 段有結果。`,
+    what: (n, to) => `Sai 會把 ${n} 段引文和它們的主張，送給 ${to}，問引文的意思是否支持主張。只用在這一次檢查。`,
+    none: '沒有要檢查的引文：每一段都檢查過了，或本機檢查已經有結論。',
+  },
+  contradiction: {
+    id: 'v85-contra', ask: '請模型找可能的矛盾…', title: '找可能的矛盾', done: (n, got) => `檢查了 ${n} 組，${got} 組有結果。`,
+    what: (n, to) => `Sai 會把 ${n} 組「主張和另一份來源的引文」送給 ${to}，問兩邊是否互相矛盾。只用在這一次檢查。`,
+    none: '沒有要檢查的配對：相關的主張都檢查過了，或本機檢查已經有結論。',
+  },
+}
+
+function SupportCheck({ topicId, onChecked, kind = 'support' }: { topicId: string; onChecked: () => void; kind?: ClaimCheckKind }) {
+  const T = CHECK_TEXT[kind]
   const [shown, setShown] = useState<SupportCheckPreview | null | undefined>(undefined)
   const [asking, setAsking] = useState(false)
   const [agree, setAgree] = useState(false)
@@ -198,13 +223,13 @@ function SupportCheck({ topicId, onChecked }: { topicId: string; onChecked: () =
   const [error, setError] = useState<string | null>(null)
   const look = useCallback(() => {
     setShown(undefined); setAgree(false)
-    runtimeSupportCheckPreview(topicId).then(setShown, () => setShown(null))
-  }, [topicId])
+    runtimeSupportCheckPreview(topicId, kind).then(setShown, () => setShown(null))
+  }, [topicId, kind])
   const send = async () => {
     if (!shown) return
     setBusy(true); setError(null)
     try {
-      const result = await runtimeSupportCheck(topicId, shown)
+      const result = await runtimeSupportCheck(topicId, shown, kind)
       setDone(result); setAsking(false)
       onChecked()
     } catch (err) {
@@ -219,32 +244,85 @@ function SupportCheck({ topicId, onChecked }: { topicId: string; onChecked: () =
   }
   if (!asking) return (
     <div className="opts">
-      <button type="button" className="opt" data-testid="v85-support-ask" onClick={() => { setAsking(true); setDone(null); look() }}>檢查語意支持…</button>
-      {done && <p className="why" data-testid="v85-support-done" role="status">用 {done.provider}/{done.model} 檢查了 {done.asked} 段引文，{done.labelled} 段有結果。</p>}
+      <button type="button" className="opt" data-testid={`${T.id}-ask`} onClick={() => { setAsking(true); setDone(null); look() }}>{T.ask}</button>
+      {done && <p className="why" data-testid={`${T.id}-done`} role="status">用 {done.provider}/{done.model} {T.done(done.asked, done.labelled)}</p>}
     </div>
   )
   const body = () => {
     if (shown === undefined) return <p className="lnone" role="status">正在準備預覽⋯</p>
     if (shown === null) return <p className="lerr" role="alert">讀取預覽失敗。請確認 Sai 已啟動。</p>
-    if (shown.error === 'no_model') return <p className="why" data-testid="v85-support-nomodel">現在沒有可以回答的模型服務，所以不能檢查。到「設定 → 模型」加上一個服務商的金鑰，再回來這裡。</p>
-    if (shown.error === 'nothing_to_check') return <p className="why">沒有要檢查的引文：每一段都檢查過了，或本機檢查已經有結論。</p>
+    if (shown.error === 'no_model') return <p className="why" data-testid={`${T.id}-nomodel`}>現在沒有可以回答的模型服務，所以不能檢查。到「設定 → 模型」加上一個服務商的金鑰，再回來這裡。</p>
+    if (shown.error === 'nothing_to_check') return <p className="why">{T.none}</p>
     return <>
-      <p>Sai 會把 {shown.evidence} 段引文和它們的主張，送給 {shown.provider}，問引文的意思是否支持主張。只用在這一次檢查。</p>
+      <p>{T.what(shown.evidence, shown.provider)}</p>
       <p className="why">模型依序：{shown.models.length ? shown.models.join(' → ') : `${shown.provider} 的預設模型`}。呼叫 {shown.calls} 次，預估最多約 {shown.tokens_est.toLocaleString()} token。Sai 沒有價格表，實際費用依服務商計價。</p>
-      <label className="tg"><input type="checkbox" data-testid="v85-support-agree" checked={agree} onChange={(e) => setAgree(e.target.checked)} /> 我同意把上面寫的內容送給 {shown.provider}</label>
+      <label className="tg"><input type="checkbox" data-testid={`${T.id}-agree`} checked={agree} onChange={(e) => setAgree(e.target.checked)} /> 我同意把上面寫的內容送給 {shown.provider}</label>
     </>
   }
   const ready = Boolean(shown && shown.ok && agree && !busy)
   return (
-    <div className="lconsent" data-testid="v85-support-consent">
-      <small>檢查語意支持</small>
+    <div className="lconsent" data-testid={`${T.id}-consent`}>
+      <small>{T.title}</small>
       {body()}
       {error && <p className="lerr" role="alert">{error}</p>}
       <div className="opts">
-        <button type="button" className="opt pri" data-testid="v85-support-go" disabled={!ready} onClick={() => void send()}>{busy ? '檢查中⋯' : '送出並檢查'}</button>
+        <button type="button" className="opt pri" data-testid={`${T.id}-go`} disabled={!ready} onClick={() => void send()}>{busy ? '檢查中⋯' : '送出並檢查'}</button>
         <button type="button" className="opt quiet" onClick={() => { setAsking(false); setAgree(false) }}>取消</button>
       </div>
     </div>
+  )
+}
+
+/** A counted counter the Owner has not decided on: a candidate, or a confirmed claim disputed since its review. */
+const unresolved = (c: TopicClaim) => c.counter_count > 0 && (c.status === 'candidate' || c.review === 'disputed')
+
+function Contradiction(props: CardProps) {
+  const { c, title } = props
+  const { busy, error, act } = useClaimAct(props)
+  const mine = c.support.filter((e) => e.current && e.quote_check.label === 'SUPPORTED')
+  const theirs = c.counter.filter((e) => e.counted === 'counter')
+  return (
+    <div className="claim red" data-testid="v85-contradiction" data-status={c.status}>
+      <p>{c.text}</p>
+      <small>{STATUS[c.status]} · 反例 {c.counter_count}{c.conditions.length > 0 && ` · 成立條件：${c.conditions.join('、')}`}</small>
+      <div className="lwhy">
+        <small>這一邊</small>
+        {mine.map((e) => <Evidence key={e.id} e={e} title={title} />)}
+        <small>另一邊</small>
+        {theirs.map((e) => <div key={e.id}>
+          <Evidence e={e} title={title} />
+          {e.ref.context && e.ref.context.replace(e.ref.quote, '').replace(/[\s。．.!?！？]/g, '') && <small data-testid="v85-contradiction-context">原文：{e.ref.context}</small>}
+        </div>)}
+      </div>
+      <small>我不替你選邊。看過兩邊之後，由你決定這句主張：</small>
+      <div className="opts">
+        <button type="button" className="opt" data-action="confirm" disabled={busy} onClick={() => void act('confirm')}>主張成立</button>
+        <button type="button" className="opt" data-action="reject" disabled={busy} onClick={() => void act('reject')}>主張不成立</button>
+      </div>
+      {error && <p className="lerr" role="alert">{error}</p>}
+    </div>
+  )
+}
+
+function Contradictions({ topicId, claims, title, onDone, onStale }: {
+  topicId: string
+  claims: TopicClaim[]
+  title: (id: string) => string
+  onDone: (next: TopicClaim) => void
+  onStale: () => void
+}) {
+  const open = claims.filter(unresolved)
+  return (
+    <section className="sec" data-n="lcontra" data-testid="v85-contradictions">
+      <h3>矛盾與相反證據</h3>
+      {open.length
+        ? <>
+          <p className="why">兩份來源對同一件事說法相反。反例只算檢查結果是「相反」的引文；時期或條件不同的，不算矛盾。</p>
+          {open.map((c) => <Contradiction key={`${c.id}:${c.version}`} c={c} title={title} onDone={onDone} onStale={onStale} />)}
+        </>
+        : <p className="lnone">沒有待你決定的矛盾。Sai 萃取精華時，會把每條主張和其他主題的主張比對；找到說法相反的來源，就列在這裡。</p>}
+      {claims.length > 0 && <SupportCheck topicId={topicId} onChecked={onStale} kind="contradiction" />}
+    </section>
   )
 }
 
@@ -265,7 +343,8 @@ export function TopicClaims({ topicId, title, stamp }: { topicId: string | null;
   if (data === undefined) return <section className="sec" data-n="lclaims" data-testid="v85-claims">{head}<p className="lnone" role="status">正在讀取主張⋯</p></section>
   if (data === null) return <section className="sec" data-n="lclaims" data-testid="v85-claims">{head}<p className="lerr" role="alert">讀取主張失敗。請確認 Sai 已啟動。</p><div className="opts"><button type="button" className="opt" onClick={load}>再試一次</button></div></section>
   const lost = data.integrity.skipped_lines + data.integrity.invalid_ops
-  return (
+  return (<>
+    <Contradictions topicId={topicId} claims={data.claims} title={title} onDone={replace} onStale={load} />
     <section className="sec" data-n="lclaims" data-testid="v85-claims">
       {head}
       <p className="why">「支持」只算模型檢查過意思的引文。另外三種分開列，不算支持。</p>
@@ -280,5 +359,5 @@ export function TopicClaims({ topicId, title, stamp }: { topicId: string | null;
       </div>
       {data.claims.length > 0 && <SupportCheck topicId={topicId} onChecked={load} />}
     </section>
-  )
+  </>)
 }
