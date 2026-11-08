@@ -2,7 +2,7 @@
  * The topic page's own record: every version of its summary, and its claims for the Owner to review (ADR-112).
  * Reading this page never calls a model. The semantic support check runs only when the Owner sends it.
  */
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import {
   RuntimeHttpError, runtimeClaimAct, runtimeClaimVersions, runtimeSummaryVersions, runtimeSupportCheck, runtimeSupportCheckPreview, runtimeTopicClaims,
   type ClaimAction, type ClaimEvidenceView, type ClaimVersionRow, type ClaimIntegrity, type ClaimStatus, type SummaryVersion, type SupportCheckPreview,
@@ -150,7 +150,7 @@ function ClaimCard({ c, title, onDone, onStale }: {
       setBusy(false)
     }
   }
-  const disputed = c.review === 'disputed'
+  const disputed = c.status === 'confirmed' && c.review === 'disputed'
   return (
     <div className={`claim${disputed ? ' red' : c.status === 'candidate' ? ' pencil' : ' ink'}`} data-testid="v85-claim" data-status={c.status} data-review={c.review}>
       <p>{c.text}</p>
@@ -251,9 +251,11 @@ function SupportCheck({ topicId, onChecked }: { topicId: string; onChecked: () =
 export function TopicClaims({ topicId, title, stamp }: { topicId: string | null; title: (id: string) => string; stamp?: string }) {
   const [all, setAll] = useState(false)
   const [data, setData] = useState<{ claims: TopicClaim[]; integrity: ClaimIntegrity } | null | undefined>(undefined)
+  const latest = useRef(0)
   const load = useCallback(() => {
     if (!topicId) return
-    runtimeTopicClaims(topicId, all).then(setData, () => setData(null))
+    const mine = ++latest.current
+    runtimeTopicClaims(topicId, all).then((d) => { if (mine === latest.current) setData(d) }, () => { if (mine === latest.current) setData(null) })
   }, [topicId, all])
   useEffect(() => { load() }, [load, stamp])
   const replace = (next: TopicClaim) => setData((prev) => prev && { ...prev, claims: prev.claims.map((c) => c.id === next.id ? next : c) })

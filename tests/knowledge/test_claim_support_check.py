@@ -101,6 +101,26 @@ def test_a_model_failure_writes_nothing(tmp_path):
     assert store.list(topic_id=topic_id)[0].quote_only_count == 1
 
 
+@pytest.mark.parametrize("models, saved", [(["m1"], "fakeprov/m1"), ([], None)])
+def test_a_label_never_saves_with_an_empty_model_name(tmp_path, monkeypatch, models, saved):
+    _library, store, topic_id = _topic_with_claim(tmp_path)
+    router = FakeRouter(_labels("ENTAILED"))
+    real_plan, real_check = claim_check._plan, claim_check.support.model_check
+    monkeypatch.setattr(claim_check, "_plan", lambda *a: ({**real_plan(*a)[0], "models": models}, real_plan(*a)[1]))
+    monkeypatch.setattr(claim_check.support, "model_check",
+                        lambda *a, **kw: (lambda r: (r[0], {**r[1], "answered_model": None}))(real_check(*a, **kw)))
+    body = {"topic_id": topic_id, "consent": _consent({**real_plan(store, router, ROUTE, topic_id)[0], "models": models})}
+    if saved:
+        out = claim_check.run(store, router, ROUTE, body)
+        assert out["claims"][0]["support"][0]["model"] == saved
+    else:
+        with pytest.raises(ClaimError) as err:
+            claim_check.run(store, router, ROUTE, body)
+        assert (err.value.code, err.value.status) == ("model_failed", 502)
+        assert err.value.extra["reason"] == "no_model_name"
+        assert store.list(topic_id=topic_id)[0].quote_only_count == 1
+
+
 def test_http_support_check_routes(tmp_path, monkeypatch):
     library, store, topic_id = _topic_with_claim(tmp_path)
     router = FakeRouter(_labels("ENTAILED"))
@@ -118,6 +138,9 @@ def test_http_support_check_routes(tmp_path, monkeypatch):
                      origin="http://evil.example")[0] == 403
         status, body = _post(f"{base}/v1/claims/support-check", {"topic_id": topic_id})
         assert (status, body["error"]) == (400, "consent_required")
+        assert router.requests == []
+        status, body = _post(f"{base}/v1/claims/support-check", {"topic_id": topic_id, "consent": consent, "x": 1})
+        assert (status, body["error"]) == (400, "field_not_allowed")
         assert router.requests == []
         status, body = _post(f"{base}/v1/claims/support-check", {"topic_id": topic_id, "consent": consent})
         assert status == 200 and body["labelled"] == 1 and body["claims"][0]["support_count"] == 1

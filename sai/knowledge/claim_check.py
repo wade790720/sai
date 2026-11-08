@@ -43,6 +43,9 @@ def preview(store: ClaimStore, router: Any, route: tuple[Optional[str], Optional
 
 
 def run(store: ClaimStore, router: Any, route: tuple[Optional[str], Optional[str]], body: dict[str, Any]) -> dict[str, Any]:
+    extra = sorted(set(body) - {"consent", "topic_id"})
+    if extra:
+        raise ClaimError("field_not_allowed", 400, fields=extra)
     consent = body.get("consent")
     if not isinstance(consent, dict) or consent.get("purpose") != PURPOSE:
         raise ClaimError("consent_required", 400)
@@ -59,7 +62,9 @@ def run(store: ClaimStore, router: Any, route: tuple[Optional[str], Optional[str
         metadata={"extra_body": {"enable_thinking": False}} if understand.thinking_off(provider, model, router) else None)
     if record.get("error"):
         raise ClaimError("model_failed", 502, reason=record["error"], asked=record.get("asked", 0))
-    answered = record.get("answered_model") or model or ""
+    answered = record.get("answered_model") or model or (shown["models"][0] if shown["models"] else "")
+    if not answered:
+        raise ClaimError("model_failed", 502, reason="no_model_name", asked=record.get("asked", 0))
     for evidence_id, label in labels.items():
         store.set_support(evidence_id, label, f"{provider}/{answered}", support.SUPPORT_VERSION)
     claims, integrity = store.read(topic_id=topic_id)

@@ -144,6 +144,37 @@ describe('claims', () => {
     expect(el.querySelector('[data-testid="v85-claim"]')?.getAttribute('data-review')).toBe('none')
   })
 
+  it('a rejected claim with an old disputed flag shows no red mark and no new-counter line', async () => {
+    stub([], { claims: [claim({ status: 'rejected', review: 'disputed' })] })
+    const el = await draw(<TopicClaims topicId="tpc_1" title={title} />)
+    const card = el.querySelector('[data-testid="v85-claim"]')
+    expect(card?.classList.contains('red')).toBe(false)
+    expect(el.textContent).not.toContain('確認之後出現了新的反例')
+  })
+
+  it('keeps only the latest read: a slow earlier answer does not overwrite it', async () => {
+    const empty = { skipped_lines: 0, duplicate_ops: 0, invalid_ops: 0 }
+    let releaseFirst: (v: unknown) => void = () => {}
+    let n = 0
+    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input)
+      if (url.includes('/v1/versions/')) return json({ versions: [] })
+      if (url.includes('/v1/claims?')) {
+        n += 1
+        if (n === 1) return new Promise((r) => { releaseFirst = r })
+        return json({ claims: [claim({ id: 'clm_new', text: '新的讀取' })], count: 1, integrity: empty })
+      }
+      return json({ ok: false }, 404)
+    }))
+    const el = await draw(<TopicClaims topicId="tpc_1" title={title} />)
+    await act(async () => { root?.render(<TopicClaims topicId="tpc_1" title={title} stamp="2" />) })
+    await tick()
+    expect(el.textContent).toContain('新的讀取')
+    await act(async () => { releaseFirst(json({ claims: [claim({ id: 'clm_old', text: '舊的讀取' })], count: 1, integrity: empty })); await new Promise((r) => setTimeout(r, 0)) })
+    expect(el.textContent).toContain('新的讀取')
+    expect(el.textContent).not.toContain('舊的讀取')
+  })
+
   it('a correction sends the new text, and a stale version says so and reads again', async () => {
     const calls: Call[] = []
     stub(calls, { claims: [claim({})], act: () => json({ ok: false, error: 'stale_version', version: 2 }, 409) })
