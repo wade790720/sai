@@ -77,6 +77,8 @@ export interface ReplicaAdapter {
     write(week: string): Promise<WeeklyReview>
   }
   library: ReplicaLibrary
+  /** The sidebar line 「我們一起走了…」 and its tooltip. null while the Workspace has no record or the read failed: the line stays hidden. */
+  together: { label: string; title: string } | null
   /** The sidebar timeline. `recent` is the last 30 local days and `older` everything before them, both oldest first; a rejected promise shows the failure state. */
   timeline: {
     load(part: 'recent' | 'older'): Promise<ChangeRow[]>

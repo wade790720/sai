@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useTranslation } from 'react-i18next'
-import { runtimeActivityYear, runtimeChanges, runtimeDaily, runtimeLetter, runtimeLibrarySources, runtimeProviderCheckAll, runtimeSetDomainAutomation, runtimeUniverse, runtimeWeeklyReview, runtimeWorldDistricts, runtimeWorldGraph, runtimeWorldHistory, runtimeWorldLinks, runtimeWorldUnknowns, runtimeWriteWeeklySummary, type ConversationThread, type WorldDistrict, type WorldLink, type WorldSnapshot, type WorldUnknown } from '../../lib/runtimeApi'
+import { runtimeActivityYear, runtimeChanges, runtimeDaily, runtimeLetter, runtimeLibrarySources, runtimeProviderCheckAll, runtimeSetDomainAutomation, runtimeTogether, runtimeUniverse, runtimeWeeklyReview, runtimeWorldDistricts, runtimeWorldGraph, runtimeWorldHistory, runtimeWorldLinks, runtimeWorldUnknowns, runtimeWriteWeeklySummary, type ConversationThread, type Together, type WorldDistrict, type WorldLink, type WorldSnapshot, type WorldUnknown } from '../../lib/runtimeApi'
 import { useConversation } from '../home/useConversation'
 import { AttachmentsProvider } from '../home/attachments/useAttachments'
 import { ResearchProvider } from '../home/ResearchPanel'
@@ -27,6 +27,7 @@ import { crumbs, domainKey, refIndex, shelfOfSource, sourceKey } from './library
 import { useLibraryData, type LibraryStore } from './library/useLibraryData'
 import { MARKUP } from './replica/markup'
 import { resolveChanges } from './timeline'
+import { togetherLabel } from './together'
 import { basisHTML, renderLetter, submitAnswer, type LetterState } from './letter'
 import '../sai-home/shell/sai-home-next.css'
 import './replica/replica.css'
@@ -49,6 +50,7 @@ type Loaded = {
   unknowns: WorldUnknown[]
   districts: Record<string, WorldDistrict> | null
   history: WorldSnapshot[] | null
+  together: Together | null
   /** A source key a concept cites → its library source id. */
   refs: Map<string, string>
   /** True only when the library answered and holds no source. */
@@ -139,7 +141,7 @@ function Frame() {
   useEffect(() => {
     let alive = true
     const today = localDate(new Date())
-    void Promise.allSettled([runtimeUniverse(), runtimeWorldGraph(), runtimeLibrarySources(), runtimeActivityYear(7), runtimeDaily(today), runtimeWorldLinks(), runtimeWorldUnknowns(), runtimeWorldDistricts(), runtimeWorldHistory()]).then(([u, g, s, w, d, k, q, z, h]) => {
+    void Promise.allSettled([runtimeUniverse(), runtimeWorldGraph(), runtimeLibrarySources(), runtimeActivityYear(7), runtimeDaily(today), runtimeWorldLinks(), runtimeWorldUnknowns(), runtimeWorldDistricts(), runtimeWorldHistory(), runtimeTogether()]).then(([u, g, s, w, d, k, q, z, h, o]) => {
       if (!alive) return
       const universe = u.status === 'fulfilled' ? u.value : null
       const libSources = s.status === 'fulfilled' ? s.value.sources : []
@@ -155,6 +157,7 @@ function Frame() {
         unknowns: q.status === 'fulfilled' ? q.value : [],
         districts: z.status === 'fulfilled' ? z.value : null,
         history: h.status === 'fulfilled' ? h.value : null,
+        together: o.status === 'fulfilled' ? o.value : null,
         refs: refIndex(libSources),
         libraryEmpty: s.status === 'fulfilled' && libSources.length === 0,
         pending: universe ? universe.candidates.filter((c) => isKnowledge(c) && c.status === 'PROPOSED').map((c) => ({ id: c.id, title: c.display_title || c.title })) : null,
@@ -220,6 +223,7 @@ function Frame() {
       links: data.links,
       unknowns: data.unknowns,
       districts: data.districts,
+      together: togetherLabel(data.together, tRef.current),
       setAutomation: runtimeSetDomainAutomation,
       history: data.history,
       concept: (id) => {

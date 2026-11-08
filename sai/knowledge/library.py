@@ -411,6 +411,11 @@ class Library:
                             "direct_sources": direct_sources, "count": len(roots_in[domain]), "topics": topics})
         return {"domains": domains}
 
+    def first_placed_at(self) -> Optional[str]:
+        """When the first source was placed on a shelf, withdrawn ones included; None while the library is empty."""
+        stamps = [str(row["at"]) for row in self._rows() if row.get("at")]
+        return min(stamps) if stamps else None
+
     def list_sources(self, *, domain: str = "", topic: str = "", q: str = "") -> list[dict[str, Any]]:
         """Search matches the display name, the original title, an alias (an old name), the code or the text."""
         want_domain = _one_label(domain)

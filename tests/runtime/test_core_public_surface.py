@@ -19,7 +19,7 @@ PUBLIC = {
     "research_claim_propose", "run_post_turn_cognition", "run_self_review", "run_summary",
     "run_workspace_id", "safe_status", "save_daily_plan", "save_daily_review", "search_status",
     "set_daily_item_done", "set_standing_consent", "skill_create", "skill_draft", "skill_import",
-    "skill_trial", "staging_run_visible", "standing_receipt", "suggest_excerpt", "turn_status",
+    "skill_trial", "staging_run_visible", "standing_receipt", "suggest_excerpt", "together", "turn_status",
     "update_excerpt", "update_proposal_status", "update_thread",
 }
 

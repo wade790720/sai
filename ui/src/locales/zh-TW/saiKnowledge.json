@@ -185,6 +185,19 @@
     "olderFailed": "讀不到更早的紀錄。",
     "end": "沒有更早的紀錄了。",
     "open": "還開著的",
-    "staged": "有 {{count}} 份新來源等你決定"
+    "staged": "有 {{count}} 份新來源等你決定",
+    "together": {
+      "today": "我們今天剛認識",
+      "walked": "我們一起走了 {{span}}",
+      "days_one": "{{count}} 天",
+      "days_other": "{{count}} 天",
+      "months_one": "{{count}} 個月",
+      "months_other": "{{count}} 個月",
+      "years_one": "{{count}} 年",
+      "years_other": "{{count}} 年",
+      "join": "{{a}} {{b}}",
+      "conversations_one": "{{count}} 則對話",
+      "conversations_other": "{{count}} 則對話"
+    }
   }
 }

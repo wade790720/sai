@@ -997,6 +997,7 @@ __on(window,'popstate',e=>{const s=e.state?.saiV84?e.state.snapshot:v84FromUrl()
 
 /* ───────── 啟動 ───────── */
 (function(){let t=null;try{t=localStorage.getItem('sai-theme')}catch(e){}setTheme(t||(matchMedia('(prefers-color-scheme: light)').matches?'light':'dark'))})();
+{const since=$('.since');if(ADAPT.together){since.textContent=ADAPT.together.label;since.title=ADAPT.together.title;since.hidden=false}}
 setRM(RM);buildMap();buildGrowthTL();buildFrontier();if(MOCK)buildYou();tlLoad();renderDoc();initMapOrb();initGLOrb();ambient();
 ['#topicView','#mapView'].forEach(s=>{const v=$(s);v.style.opacity=0;v.style.pointerEvents='none'});
 updateUI();Object.assign(cam,camCity());applyCam();
