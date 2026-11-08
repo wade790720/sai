@@ -14,6 +14,8 @@ const CHIPS: [string[], (n: number) => string][] = [
   [['library_restructured', 'domain_created'], (n) => `整理了 ${n} 次書架`],
 ]
 
+const IMPORT_NEXT = '匯入一份來源，明天的信就會有內容。'
+
 const row = (spans: string[]) => (spans.length ? `<div class="props">${spans.join('')}</div>` : '')
 
 function storeChips(letter: DailyLetter) {
@@ -48,11 +50,14 @@ export function basisHTML(refs: string[], evidence: Record<string, LetterEvidenc
   return rows.length ? `<ul class="srcs">${rows.join('')}</ul>` : ''
 }
 
-function askHTML(q: DailyLetter['questions'][number], index: number) {
+/** What the Owner has typed but not saved, by question index. The letter's HTML is replaced on every render. */
+export type LetterDrafts = ReadonlyMap<number, string>
+
+function askHTML(q: DailyLetter['questions'][number], index: number, draft: string) {
   const head = `<p>${sentence(q)}</p><div class="v84r-basis" hidden></div>`
   if (q.context_id) return `<div class="ask done">${head}<p>已記成候選。到「Sai 眼中的你」確認後，Sai 才會用它。</p></div>`
-  return `<div class="ask">${head}<textarea class="v84r-lanswer" rows="2" maxlength="1000" aria-label="回答這個問題"></textarea>`
-    + `<p class="v84r-lnote" role="status" hidden></p><button class="opt pri" data-letter-answer="${index}">記下來</button></div>`
+  return `<div class="ask">${head}<textarea class="v84r-lanswer" rows="2" maxlength="1000" aria-label="回答這個問題" data-letter-draft="${index}">${esc(draft)}</textarea>`
+    + `<div class="v84r-lnote" role="status"></div><button class="opt pri" data-letter-answer="${index}">記下來</button></div>`
 }
 
 /** Sends the answer next to `button`. Returns the updated letter, or null after showing why it was not saved. */
@@ -60,7 +65,7 @@ export async function submitAnswer(button: HTMLButtonElement, date: string): Pro
   const box = button.closest('.ask')
   const say = (text: string) => {
     const note = box?.querySelector<HTMLElement>('.v84r-lnote')
-    if (note) { note.textContent = text; note.hidden = false }
+    if (note) note.textContent = text
     return null
   }
   const text = box?.querySelector('textarea')?.value.trim() ?? ''
@@ -74,18 +79,18 @@ export async function submitAnswer(button: HTMLButtonElement, date: string): Pro
   }
 }
 
-export function renderLetter(state: LetterState): { props: string; html: string } {
+export function renderLetter(state: LetterState, drafts: LetterDrafts = new Map()): { props: string; html: string } {
   if (state === 'loading') return { props: '', html: '<p class="empty">正在讀取信⋯</p>' }
   if (state === 'error') return { props: '', html: '<p class="empty">讀取失敗。請確認 Sai 已啟動。</p>' }
   const letter = state
   if (letter.status === 'empty') {
     const found = storeChips(letter)
     if (found.length) {
-      const next = letter.contradictions ? '到圖書館的主題頁，看矛盾的兩邊。' : '背景工作都做完了，你不用動手。'
+      const next = letter.contradictions ? '到圖書館的主題頁，看矛盾的兩邊。' : IMPORT_NEXT
       return { props: row(found), html: `<p class="empty">今天沒有新內容可以寫成信。</p><p class="empty">${next}</p>` }
     }
     const said = letter.since ? '上次的信之後，沒有新的變化。' : 'Sai 還沒有記到任何變化。'
-    return { props: '', html: `<p class="empty">${said}</p><p class="empty">匯入一份來源，明天的信就會有內容。</p>` }
+    return { props: '', html: `<p class="empty">${said}</p><p class="empty">${IMPORT_NEXT}</p>` }
   }
   if (letter.status === 'failed') {
     return {
@@ -97,5 +102,6 @@ export function renderLetter(state: LetterState): { props: string; html: string 
   const insight = letter.insight
     ? `<div class="insight"><small>我注意到</small><p>${sentence(letter.insight)}</p><div class="v84r-basis" hidden></div></div>` : ''
   const lead = open(letter) ? `<p class="lead2">想問你 ${open(letter)} 件事。</p>` : ''
-  return { props: chips(letter), html: `${paragraphs}${insight}${lead}${letter.questions.map(askHTML).join('')}<p class="sign">— Sai</p>` }
+  const asks = letter.questions.map((q, i) => askHTML(q, i, drafts.get(i) ?? '')).join('')
+  return { props: chips(letter), html: `${paragraphs}${insight}${lead}${asks}<p class="sign">— Sai</p>` }
 }

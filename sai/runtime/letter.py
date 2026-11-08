@@ -28,14 +28,14 @@ from typing import Any, Callable, Iterable, Optional
 from sai.changes import CONCEPT_REJECTED, DOMAIN_REJECTED, PERSONAL_CONTEXT_CHANGED, ChangeLogStore, _moment
 from sai.jsonl_store import append_jsonl_line, read_jsonl_safe
 from sai.knowledge.claims import CANDIDATE, ClaimStore
-from sai.knowledge.library_jobs import PARTIAL, SUCCEEDED
+from sai.knowledge.library_jobs import SUCCEEDED
 from sai.models.schema import Capability
 from sai.models.call_log import call_scope
 from sai.models.secrets import scrub_secrets
 from sai.paths import get_data_dir
 from sai.runtime.cognition_job import JOB_SUCCEEDED, PHASE_SUCCEEDED
 from sai.runtime.personal_context import PersonalContextCategory, PersonalContextOrigin, PersonalContextProvenance
-from sai.vocabulary import CONFIRMED_STATUS
+from sai.vocabulary import CANDIDATE_STATUS, CONFIRMED_STATUS
 
 _log = logging.getLogger(__name__)
 
@@ -173,11 +173,26 @@ def _contradictions(library: Any, since: str, until: str) -> int:
     window. A model can turn old evidence into a counter, so the label's time decides, not the evidence's. Two
     claims that counter each other hold one counter each and are one contradiction."""
     claims, _integrity = ClaimStore.for_library(library).read()
-    owners = {(e.ref.source_id, e.ref.quote): c.id for c in claims for e in c.support}
-    return len({frozenset({c.id, owners.get((e.ref.source_id, e.ref.quote), e.id)})
+    supporters: dict[tuple[str, str], set[str]] = {}
+    for c in claims:
+        for e in c.support:
+            supporters.setdefault((e.ref.source_id, e.ref.quote), set()).add(c.id)
+
+    def holders(e: Any) -> set[str]:
+        return supporters.get((e.ref.source_id, e.ref.quote), set())
+
+    def counters(c: Any) -> list[Any]:
+        return [e for e in (*c.support, *c.counter) if e.counted == "counter"]
+
+    against = {c.id: {h for e in counters(c) for h in holders(e)} for c in claims}
+
+    def other_side(c: Any, e: Any) -> str:
+        # One quote can support several claims; the other side is the one that counters this claim back.
+        return min({h for h in holders(e) if c.id in against[h]} or holders(e) or {e.id})
+
+    return len({frozenset({c.id, other_side(c, e)})
                 for c in claims if c.status == CANDIDATE or c.review == "disputed"
-                for e in (*c.support, *c.counter)
-                if e.counted == "counter" and _within(e.labeled_at or e.at, since, until)})
+                for e in counters(c) if _within(e.labeled_at or e.at, since, until)})
 
 
 def _background_jobs(cognition_jobs: Any, library_jobs: Any, workspace_id: str, since: str, until: str) -> int:
@@ -186,7 +201,7 @@ def _background_jobs(cognition_jobs: Any, library_jobs: Any, workspace_id: str, 
             if j.status == JOB_SUCCEEDED and any(p.get("status") == PHASE_SUCCEEDED for p in j.phases.values())
             and _within(j.completed_at, since, until)]
     library = [j for j in library_jobs.list(limit=1_000_000)
-               if j.get("status") in (SUCCEEDED, PARTIAL) and _within(j.get("at"), since, until)]
+               if j.get("state") == SUCCEEDED and _within(j.get("at"), since, until)]
     return len(chat) + len(library)
 
 
@@ -213,9 +228,9 @@ class AnswerError(Exception):
 
 
 def answer_question(*, tenant_id: str, date: str, index: Any, text: Any, context_store: Any) -> dict[str, Any]:
-    """The Owner's answer becomes a Personal Context candidate. The Owner confirms it elsewhere; until then
-    nothing reads it into a prompt. Answering the same question again writes nothing."""
-    answer = str(text or "").strip()
+    """The Owner's answer becomes a Personal Context candidate in the Owner's own words. The Owner confirms it
+    elsewhere; until then nothing reads it into a prompt. Answering the same question again writes nothing."""
+    answer = text.strip() if isinstance(text, str) else ""
     if not answer:
         raise AnswerError("answer_empty", 400)
     if len(answer) > MAX_ANSWER:
@@ -230,9 +245,12 @@ def answer_question(*, tenant_id: str, date: str, index: Any, text: Any, context
         question = questions[index]
         if question.get("context_id"):
             return public(row)
+        # The title goes to a model even for a candidate (world routing), so the answer stays in the content only.
         item = context_store.create(
-            category=PersonalContextCategory.PREFERENCE.value, title=question["text"], content=scrub_secrets(answer),
-            origin=PersonalContextOrigin.INFERRED.value, provenance=PersonalContextProvenance.FUTURE_INFERENCE_PROPOSAL.value,
+            category=PersonalContextCategory.PREFERENCE.value, title=question["text"],
+            content=scrub_secrets(f"問：{question['text']}／答：{answer}"),
+            origin=PersonalContextOrigin.DECLARED.value, provenance=PersonalContextProvenance.EXPLICIT_USER_STATEMENT.value,
+            lifecycle=CANDIDATE_STATUS,
             workspace_id=tenant_id, metadata={"source": "daily_letter", "letter_date": date, "refs": question["refs"]})
         questions[index] = {**question, "context_id": item.id}
         return public(store.append({**row, "questions": questions}))

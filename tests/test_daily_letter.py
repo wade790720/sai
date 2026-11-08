@@ -10,11 +10,13 @@ import pytest
 
 from sai import changes
 from sai.changes import ChangeLogStore
+from sai.knowledge.library_jobs import FAILED, PARTIAL, SUCCEEDED
+from sai.runtime.context import ContextAssembler
 from sai.runtime.core import SaiCore
 from sai.runtime import letter as letter_mod
 from sai.runtime.cognition_job import PHASE_SKIPPED, PHASE_SUCCEEDED, CognitionJobStore
 from sai.runtime.letter import AnswerError, LetterStore, answer_question, confirmed_context, store_tally, today_letter
-from sai.runtime.personal_context import PersonalContextStore
+from sai.runtime.personal_context import PersonalContextStore, select_relevant_context
 from tests.test_excerpts_m2 import _call
 from tests.test_reset_context_workspace import _serve
 
@@ -230,9 +232,9 @@ FAR = "2999-01-01T00:00:00+00:00"
 PAST = "2000-01-01T00:00:00+00:00"
 
 
-def _core(library=None, cognition=None, library_rows=()):
-    return SimpleNamespace(library=library, cognition_jobs=cognition or CognitionJobStore(persist=False),
-                           library_jobs=SimpleNamespace(list=lambda limit: list(library_rows)), workspace_id=WS)
+def _core(library=None):
+    return SimpleNamespace(library=library, cognition_jobs=CognitionJobStore(persist=False),
+                           library_jobs=SimpleNamespace(list=lambda limit: []), workspace_id=WS)
 
 
 def _contradiction(tmp_path):
@@ -250,6 +252,16 @@ def test_two_claims_that_counter_each_other_are_one_contradiction_in_the_window_
     assert letter_mod._contradictions(library, "", FAR) == 1
     assert letter_mod._contradictions(library, FAR, FAR) == 0
     assert letter_mod._contradictions(library, "", PAST) == 0
+
+
+def test_a_pair_that_counters_each_other_is_one_when_a_quote_also_supports_a_third_claim(tmp_path):
+    from sai.knowledge import contradictions
+    from tests.knowledge.test_contradictions import _claim, _two
+
+    library, store, ids, _x, y = _two(tmp_path)
+    _claim(store, ids[1], "老苔酵種的餵養時間", y.text)
+    assert contradictions.record_local(library)["written"] == 2
+    assert letter_mod._contradictions(library, "", FAR) == 1
 
 
 def test_a_decided_contradiction_is_not_counted(tmp_path):
@@ -292,19 +304,37 @@ def _job(store, run, phase=PHASE_SUCCEEDED, workspace=WS):
     return store.mark_succeeded(job.id)
 
 
-def test_background_count_is_finished_work_of_this_workspace_in_the_window():
+def _library_job(tmp_path, **router_kw):
+    """A real job in the real store, waiting to be run."""
+    from tests.knowledge import test_library_jobs as lib
+
+    router = lib.FakeRouter(**router_kw)
+    jobs, reorg, _service, ids = lib._setup(tmp_path, router)
+    router.reply = lib._reply(ids)
+    return jobs, lib._job(jobs, reorg)[1]
+
+
+def test_background_count_is_finished_work_of_this_workspace_in_the_window(tmp_path):
     chat = CognitionJobStore(persist=False)
     _job(chat, "did-work")
     _job(chat, "all-switched-off", phase=PHASE_SKIPPED)
     _job(chat, "other-workspace", workspace="workspace.other")
     chat.enqueue(run_id="still-pending", thread_id="t", workspace_id=WS, universe_id="u", user_text="q", assistant_text="a")
-    rows = [{"status": "SUCCEEDED", "at": "2026-11-08T01:00:00+00:00"}, {"status": "PARTIAL", "at": "2026-11-08T02:00:00+00:00"},
-            {"status": "FAILED", "at": "2026-11-08T03:00:00+00:00"}, {"status": "RUNNING", "at": "2026-11-08T03:00:00+00:00"},
-            {"status": "SUCCEEDED", "at": "not a time"}]
-    jobs = SimpleNamespace(list=lambda limit: rows)
-    assert letter_mod._background_jobs(chat, jobs, WS, "", FAR) == 3
+    jobs, job = _library_job(tmp_path)
+    assert jobs.process(job["id"])["state"] == SUCCEEDED
+    assert letter_mod._background_jobs(chat, jobs, WS, "", FAR) == 2
     assert letter_mod._background_jobs(chat, jobs, WS, FAR, FAR) == 0
-    assert letter_mod._background_jobs(chat, SimpleNamespace(list=lambda limit: []), WS, "", PAST) == 0
+    assert letter_mod._background_jobs(chat, jobs, WS, "", PAST) == 0
+    assert not letter_mod._within("not a time", "", FAR)
+
+
+@pytest.mark.parametrize("router_kw, state", [({"raises": RuntimeError("timeout")}, PARTIAL), ({"status": "error"}, FAILED)])
+def test_a_library_job_that_did_not_succeed_is_not_counted(tmp_path, router_kw, state):
+    chat = CognitionJobStore(persist=False)
+    jobs, job = _library_job(tmp_path, **router_kw)
+    assert letter_mod._background_jobs(chat, jobs, WS, "", FAR) == 0  # still pending
+    assert jobs.process(job["id"])["state"] == state
+    assert letter_mod._background_jobs(chat, jobs, WS, "", FAR) == 0
 
 
 def test_a_store_that_cannot_be_read_shows_no_number_and_the_letter_is_still_written():
@@ -332,15 +362,40 @@ def _reply(store, letter, **kw):
                               "context_store": store, **kw})
 
 
-def test_an_answer_becomes_a_candidate_that_no_prompt_reads():
+def _model_block(store):
+    """What a model would be told: the store's active items through the real selection and format."""
+    picked = select_relevant_context(store.list_active(workspace_id=WS), request_text="這份筆記屬於哪個主題 跑步")
+    return ContextAssembler._format_personal_context(None, picked)
+
+
+def test_an_answer_is_the_owners_own_statement_held_as_a_candidate_that_no_prompt_reads():
     letter = _written()
     store = PersonalContextStore(persist=False)
     after = _reply(store, letter)
     item = store.get(after["questions"][0]["context_id"])
-    assert (item.lifecycle, item.origin, item.content, item.workspace_id) == ("CANDIDATE", "INFERRED", "放在跑步主題", WS)
-    assert item.title == letter["questions"][0]["text"] and item.metadata["letter_date"] == letter["date"]
-    assert confirmed_context(store, WS) == []
+    assert (item.lifecycle, item.origin, item.provenance, item.workspace_id) == (
+        "CANDIDATE", "DECLARED", "explicit_user_statement", WS)
+    assert item.metadata["letter_date"] == letter["date"]
+    assert confirmed_context(store, WS) == [] and _model_block(store) == ""
     assert "放在跑步主題" not in LetterStore().path.read_text("utf-8")
+
+
+def test_the_owner_reviews_the_question_with_the_answer_and_the_title_stays_the_question():
+    letter = _written()
+    store = PersonalContextStore(persist=False)
+    item = store.get(_reply(store, letter)["questions"][0]["context_id"])
+    question = letter["questions"][0]["text"]
+    assert item.content == f"問：{question}／答：放在跑步主題"
+    assert item.title == question  # titles of candidates are sent to a model, so the answer stays out of them
+
+
+def test_a_confirmed_answer_reaches_the_model_as_the_owners_words_not_as_an_inference():
+    letter = _written()
+    store = PersonalContextStore(persist=False)
+    item = store.confirm(_reply(store, letter)["questions"][0]["context_id"])
+    assert [i.id for i in confirmed_context(store, WS)] == [item.id]
+    block = _model_block(store)
+    assert "放在跑步主題" in block and "Sai inferred" not in block
 
 
 def test_the_stored_letter_remembers_the_answer_and_a_second_click_writes_nothing():
@@ -354,6 +409,7 @@ def test_the_stored_letter_remembers_the_answer_and_a_second_click_writes_nothin
 
 @pytest.mark.parametrize("kw, code, status", [
     ({"text": "  "}, "answer_empty", 400), ({"text": "x" * 1001}, "answer_too_long", 400),
+    ({"text": 123}, "answer_empty", 400), ({"text": ["放在跑步主題"]}, "answer_empty", 400), ({"text": None}, "answer_empty", 400),
     ({"index": 9}, "not_found", 404), ({"index": True}, "not_found", 404), ({"index": "0"}, "not_found", 404),
     ({"date": "1999-01-01"}, "not_found", 404), ({"tenant_id": "workspace.other"}, "not_found", 404),
 ])
