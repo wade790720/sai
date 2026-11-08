@@ -25,7 +25,7 @@ import { MOCK_AVAILABLE, readShowMock, saveShowMock, ShowMockContext } from './m
 import { crumbs, domainKey, refIndex, shelfOfSource, sourceKey } from './library/model'
 import { useLibraryData, type LibraryStore } from './library/useLibraryData'
 import { MARKUP } from './replica/markup'
-import { basisHTML, renderLetter, type LetterState } from './letter'
+import { basisHTML, renderLetter, submitAnswer, type LetterState } from './letter'
 import '../sai-home/shell/sai-home-next.css'
 import './replica/replica.css'
 import './workspace.css'
@@ -112,6 +112,7 @@ function Frame() {
   const [letter, setLetter] = useState<LetterState>('loading')
   const letterRef = useRef<LetterState>(letter)
   letterRef.current = letter
+  const letterDrafts = useRef(new Map<number, string>())
   const threads = useRef<ConversationThread[]>([])
   threads.current = conv.threads
   const lib = useLibraryData(i18n.language)
@@ -157,7 +158,7 @@ function Frame() {
   }, [])
   useEffect(() => { loadLetter(false) }, [loadLetter])
   useEffect(() => {
-    const parts = renderLetter(letter)
+    const parts = renderLetter(letter, letterDrafts.current)
     const props = rootRef.current?.querySelector('#v84r-lprops')
     const body = rootRef.current?.querySelector('#v84r-letter')
     if (props) props.innerHTML = parts.props
@@ -197,7 +198,7 @@ function Frame() {
       greeting: greetingFor(now.getHours()),
       todayHTML: todayHTML(data, topics),
       letter: () => {
-        const parts = renderLetter(letterRef.current)
+        const parts = renderLetter(letterRef.current, letterDrafts.current)
         return { props: `<div id="v84r-lprops">${parts.props}</div>`, html: `<div id="v84r-letter">${parts.html}</div>` }
       },
       domains,
@@ -252,6 +253,8 @@ function Frame() {
       if (target.closest('[data-letter-retry]')) { loadLetter(true); return }
       const sent = target.closest<HTMLElement>('.v84r-lsent')
       const state = letterRef.current
+      const answer = target.closest<HTMLButtonElement>('[data-letter-answer]')
+      if (answer && typeof state !== 'string') { void submitAnswer(answer, state.date).then((next) => { if (next) setLetter(next) }); return }
       if (!sent || typeof state === 'string') return
       const holder = sent.closest('.para, .insight, .ask')
       const basis = holder?.matches('.para') ? holder.nextElementSibling : holder?.querySelector('.v84r-basis')
@@ -263,11 +266,16 @@ function Frame() {
       basis.innerHTML = basisHTML(refs.split(' ').filter(Boolean), state.evidence, when)
       basis.hidden = same || basis.innerHTML === ''
     }
+    const onLetterDraft = (e: Event) => {
+      const box = e.target as HTMLTextAreaElement
+      if (box.dataset?.letterDraft) letterDrafts.current.set(Number(box.dataset.letterDraft), box.value)
+    }
     const onLetterKey = (e: KeyboardEvent) => {
       if ((e.key === 'Enter' || e.key === ' ') && (e.target as HTMLElement).closest('.v84r-lsent')) { e.preventDefault(); onLetterClick(e) }
     }
     root.addEventListener('click', onLetterClick)
     root.addEventListener('keydown', onLetterKey)
+    root.addEventListener('input', onLetterDraft)
     engine.current = handle
     setHost(root.querySelector<HTMLElement>('#v84r-panel'))
 
@@ -296,6 +304,7 @@ function Frame() {
       root.removeEventListener('click', closeOnNav, true)
       root.removeEventListener('click', onLetterClick)
       root.removeEventListener('keydown', onLetterKey)
+      root.removeEventListener('input', onLetterDraft)
       handle.destroy()
       engine.current = null
       setHost(null)

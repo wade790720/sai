@@ -1161,6 +1161,7 @@ nodes:
     title: 今天的信
     layer: self
     status: in_progress
+    acceptance: owner_pending
     state_key: systems.daily-letter
     horizon: v2
     tickets:
@@ -1173,7 +1174,7 @@ nodes:
       - remember
       - see
     why: 打開 Sai 第一眼看到的，是它這段時間真的讀了什麼、改了什麼、想問什麼，每句可以點回依據。
-    problem: 數字只讀變更紀錄；段落由模型寫且每句有依據；沒有變化時顯示空狀態。還沒做：真模型（Qwen）寫一封信的驗收、矛盾與背景工作的數字、提問的回答寫成個人脈絡候選。
+    problem: 數字來自變更紀錄、主張與背景工作的存檔，不來自模型；段落由模型寫且每句有依據；提問的回答寫成個人脈絡候選；沒有變化時顯示空狀態。還沒做：Owner 驗收。
   - id: answer-shape
     title: 來源比例與接著問
     layer: reasoning

@@ -1982,7 +1982,7 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
             self._json(200, {"ok": True, "letter": letter.today_letter(
                 tenant_id=core.workspace_id, offset_minutes=offset, writer=letter.router_writer(core.router),
                 context=letter.confirmed_context(core.personal_context, core.workspace_id),
-                retry=(qs.get("retry") or [""])[0] == "1")})
+                tally=letter.store_tally(core), retry=(qs.get("retry") or [""])[0] == "1")})
             return
 
         if path == "/v1/changes":
@@ -2893,6 +2893,22 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
                     "turn": turn,
                 },
             )
+            return
+
+        if path == "/v1/letter/answer":
+            if not self._ui_request_allowed():
+                self._json(403, {"ok": False, "error": "forbidden_origin"})
+                return
+            from sai.runtime import letter
+
+            try:
+                self._json(200, {"ok": True, "letter": letter.answer_question(
+                    tenant_id=core.workspace_id, date=str(data.get("date") or ""), index=data.get("index"),
+                    text=data.get("text"), context_store=core.personal_context)})
+            except letter.AnswerError as exc:
+                self._json(exc.status, {"ok": False, "error": exc.code})
+            except PersistenceError as exc:
+                self._json(500, {"ok": False, "error": str(exc), "durable": False})
             return
 
         if path in ("/v1/context", "/context"):

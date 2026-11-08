@@ -2051,11 +2051,21 @@ export type DailyLetter = {
   total: number
   /** Change-log rows since the last letter, by kind. Never from a model. */
   counts: Record<string, number>
+  /** From the claim store and the job stores, for the same window. Missing on a letter stored before they existed; null when the store could not be read. */
+  contradictions?: number | null
+  background_jobs?: number | null
   status: 'written' | 'failed' | 'empty'
   paragraphs: LetterSentence[][]
   insight: LetterSentence | null
-  questions: LetterSentence[]
+  /** `context_id` is the Personal Context candidate the Owner's answer became. */
+  questions: (LetterSentence & { context_id?: string })[]
   evidence: Record<string, LetterEvidence>
+}
+
+/** Writes the answer as a Personal Context candidate and returns the letter with that question answered. */
+export async function runtimeLetterAnswer(date: string, index: number, text: string): Promise<DailyLetter> {
+  const data = await fetchJson<{ ok: boolean; letter: DailyLetter }>('/v1/letter/answer', { method: 'POST', body: JSON.stringify({ date, index, text }) })
+  return data.letter
 }
 
 /** Today's letter. The server writes it once per local day; `retry` asks again only after a failed attempt. */

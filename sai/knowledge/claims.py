@@ -159,6 +159,7 @@ class EvidenceView(_Model):
     current: bool
     counted: Optional[Literal["support", "quote_only", "mismatch", "counter"]]
     at: str
+    labeled_at: Optional[str] = None
 
 
 class Claim(_Model):
@@ -390,7 +391,8 @@ class ClaimStore:
                 id=ev.id, side=ev.side, ref=ev.ref, quote_check=ev.quote_check, support_label=label, set_by=by,
                 model_label=sup.model_label if sup else None, model=sup.model if sup else None,
                 support_version=sup.support_version if sup else support.SUPPORT_VERSION,
-                source_rev=ev.ref.source_rev, current=current, counted=bucket, at=ev.at))
+                source_rev=ev.ref.source_rev, current=current, counted=bucket, at=ev.at,
+                labeled_at=sup.at if sup else None))
         return Claim(
             id=claim_id, tenant_id=self.tenant_id, version=cur.version, text=cur.text, status=cur.status,
             review=self._review(claim_id, state), topic_ids=[t.topic_id for t in state.topics.get(claim_id, [])],
