@@ -1,8 +1,8 @@
 /**
  * @vitest-environment happy-dom
  *
- * With 「顯示 MOCK」 off the v8.4 screens draw real data only. A block with no backend is one line,
- * 「這一塊還沒做」, and carries data-mock so the switch and these tests can find it.
+ * The v8.4 screens draw real data whatever the switch says. With 「顯示 MOCK」 on, the demo of an unfinished part
+ * sits inside a dashed box; with it off, that part is one line, 「這一塊還沒做」. Both carry data-mock.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { WorldDistrict } from '../../../lib/runtimeApi'
@@ -54,15 +54,14 @@ const adapter = (over: Partial<ReplicaAdapter> = {}): ReplicaAdapter => ({
   ...over,
 })
 
-const OFF_SCREEN = '[hidden], #frame, #help, #pal, #cur, #edot, #etag, #hint, #v84index:not(.on), #tour:not(.on), #terrain:not(.on), defs'
+const OFF_SCREEN = '[hidden], #frame, #help, #pal, #hint, #v84index:not(.on), #terrain:not(.on), defs'
 
 /** The text a person can read: skips what the engine hides with a class, the hidden attribute or inline style. */
-function visibleText(root: HTMLElement): string[] {
+function visibleText(root: HTMLElement, skip = OFF_SCREEN): string[] {
   const out: string[] = []
   const walk = (el: Element) => {
     const style = (el as HTMLElement).style
-    if (el.matches(OFF_SCREEN) || style?.display === 'none' || style?.opacity === '0') return
-    if (el.id === 'd1' && !root.classList.contains('day1')) return
+    if (el.matches(skip) || style?.display === 'none' || style?.opacity === '0') return
     for (const node of Array.from(el.childNodes)) {
       if (node.nodeType === 3 && node.textContent?.trim()) out.push(node.textContent.trim())
     }
@@ -78,7 +77,7 @@ function visibleMockBlocks(root: HTMLElement): HTMLElement[] {
       const style = (e as HTMLElement).style
       if (e.matches(OFF_SCREEN) || style.display === 'none' || style.opacity === '0') return false
     }
-    return !(el.id === 'd1' && !root.classList.contains('day1'))
+    return true
   })
 }
 
@@ -131,7 +130,6 @@ describe('「顯示 MOCK」 off, empty SAI_ROOT', () => {
     expect(root.classList.contains('day1')).toBe(false)
     root.querySelector<HTMLElement>('#bTour')!.click()
     expect(startTour).toHaveBeenCalledTimes(1)
-    expect(root.querySelector('#tour')?.classList.contains('on')).toBe(false)
     await h.go('tour:all')
     await h.go('day1')
     expect(startTour).toHaveBeenCalledTimes(2)
@@ -377,20 +375,172 @@ describe('區域頁 with stored facts', () => {
 })
 
 describe('「顯示 MOCK」 on', () => {
-  it('brings the demo content back with its MOCK marks', async () => {
-    const h = start({ mock: true })
+  const dom = (id: string, label: string) => ({ id, label, count: 3, unit: '個概念', concepts: [{ id: `c-${id}`, label: `${label}的概念`, n: 2 }] })
+  const real: Partial<ReplicaAdapter> = {
+    domains: [dom('d1', '我的領域'), dom('d2', '另一個領域')],
+    links: [{ a: 'd1', b: 'd2', count: 2, since: '2026-03-05', concepts: [{ id: 'k1', label: '共用概念' }] }],
+    unknowns: [{ id: 'u.x', question: '還答不好的問題', asked: 2, near: 'd2' }],
+    districts: { d1: district(), d2: district() },
+    concept: () => ({ label: '我的領域的概念', description: '真的描述', confirmed: true, sources: [{ label: '真的來源' }], shelves: [{ label: '邊界', go: 'shelf:11' }] }),
+    threads: () => [{ id: 't1', title: '真的對話', when: '今天' }],
+    letter: () => ({ props: '<div class="props"><span>讀了 1 份新來源</span></div>', html: '<p class="para">真的一句信。</p>' }),
+  }
+  // The demo of an unfinished part always sits under one of these, so the rest must match the switch-off page.
+  const FINISHED_ONLY = `${OFF_SCREEN}, [data-mock], .dist.you, .dist.ex`
+  const finishedText = () => visibleText(root, FINISHED_ONLY)
+  const finished: [string, string][] = [
+    ['今天', 'doc:letter'],
+    ['對話', 'doc:chats'],
+    ['週回顧', 'doc:review'],
+    ['Sai 眼中的你', 'doc:self'],
+    ['星圖', 'city'],
+    ['區域頁', 'district:r_0'],
+    ['主題頁', 'topic:rc_c-d1'],
+    ['圖書館', 'doc:lib'],
+    ['第一次導覽', 'tour:first'],
+  ]
+
+  it.each(finished)('%s shows the same real data as with the switch off', async (_name, route) => {
+    let h = start({ ...real, mock: false })
     await settle()
-    const text = visibleText(root).join('\n')
-    expect(text).toContain('今天的信') // sidebar entry and demo letter
-    expect(root.querySelector('#doc')?.textContent).toContain('SPEC.yaml')
-    expect(root.querySelectorAll('[data-mock]').length).toBeGreaterThan(3)
-    expect(root.querySelector('#dayseg')?.hasAttribute('hidden')).toBe(false)
+    await h.go(route)
+    await settle()
+    const off = finishedText()
+    h.destroy(); root.remove()
+    location.hash = ''
+    h = start({ ...real, mock: true })
+    await settle()
+    await h.go(route)
+    await settle()
+    expect(finishedText()).toEqual(off)
+    for (const word of DEMO) expect(finishedText().join('\n'), word).not.toContain(word)
+  })
+
+  it.each([
+    ['#doc', 'doc:letter'], ['#doc', 'doc:review'], ['#doc', 'doc:self'], ['#tdoc', 'topic:rc_c-d1'], ['#margin', 'doc:letter'], ['#tmargin', 'topic:rc_c-d1'],
+  ])('%s on %s has no dashed box', async (selector, route) => {
+    const h = start({ ...real, mock: true })
+    await settle()
+    await h.go(route)
+    await settle()
+    expect(root.querySelector(`${selector}[data-mock]`)).toBeNull()
+    expect(root.querySelector(`${selector} [data-mock]`)).toBeNull()
+  })
+
+  it('星圖 draws only real knowledge-side domains, links and unknowns, each with no box', async () => {
+    const h = start({ ...real, mock: true })
+    await settle()
     await h.go('city')
     await settle()
-    expect(root.querySelectorAll('#map .dist').length).toBeGreaterThan(5)
-    expect(root.querySelector('#map')?.textContent).toContain('這週常來')
-    // The same check that passes with the switch off finds the demo here, so it can fail.
-    expect(DEMO.filter((word) => visibleText(root).join('\n').includes(word)).length).toBeGreaterThan(5)
+    expect(Array.from(root.querySelectorAll('#map .dist:not(.you):not(.ex)')).map((d) => d.querySelector('.dl')?.textContent)).toEqual(['我的領域', '另一個領域'])
+    expect(root.querySelectorAll('#map .bridge')).toHaveLength(1)
+    expect(root.querySelectorAll('#map .neb')).toHaveLength(1)
+    expect(root.querySelectorAll('#map .serve')).toHaveLength(0)
+  })
+
+  it('an empty workspace still says so, with the unfinished overlays around it', async () => {
+    const h = start({ mock: true })
+    await settle()
+    await h.go('city')
+    await settle()
+    expect(root.querySelector('#mapside')?.textContent).toContain('星圖上還沒有區域')
+    expect(root.querySelectorAll('#map g[data-mock]').length).toBeGreaterThan(0)
+  })
+
+  it('keeps each unfinished part in a dashed box with its demo', async () => {
+    const h = start({ ...real, mock: true })
+    await settle()
+    await h.go('city')
+    await settle()
+    expect(Array.from(root.querySelectorAll('#map g[data-mock]')).map((g) => g.getAttribute('data-mock'))).toEqual(['軌道距離', '你這一側', '待歸架'])
+    expect(root.querySelector('#map g[data-mock="你這一側"]')?.textContent).toContain('這陣子的你')
+    expect(root.querySelector('#map g[data-mock="待歸架"]')?.textContent).toContain('待歸架')
+    expect(root.querySelector('#map g[data-mock="軌道距離"]')?.textContent).toContain('這週常來')
+    expect(root.querySelector('#mapside .v84r-mockblock[data-mock]')?.textContent).toContain('10 年後')
+    expect(root.querySelector('#tl')?.hasAttribute('data-mock')).toBe(true)
+    expect(root.querySelector('#tl')?.textContent).toContain('我們的時間線')
+    expect(root.querySelector<HTMLElement>('.since')?.hidden).toBe(false)
+    expect(root.querySelector('#terrain')?.getAttribute('data-mock')).toBeTruthy()
+    await h.go('doc:chats')
+    await settle()
+    const box = root.querySelector('#doc [data-mock]')
+    expect(box?.textContent).toContain('這個回答怎麼來的')
+    expect(box?.textContent).toContain('思考軌跡')
+  })
+
+  it('a click on a 你這一側 node opens a boxed panel that touches no real domain', async () => {
+    const h = start({ ...real, mock: true })
+    await settle()
+    await h.go('city')
+    await settle()
+    ;(root.querySelector('.dist[data-id="y_jp"]') as SVGElement).dispatchEvent(new MouseEvent('click', { bubbles: true }))
+    await settle()
+    expect(root.querySelector('#mapside > [data-mock]')?.textContent).toContain('學日語')
+    ;(root.querySelector('[data-ys="let"]') as HTMLElement).click()
+    await settle()
+    expect(root.querySelector('#mapside > [data-mock]')?.textContent).toContain('先放下')
+  })
+
+  it('區域頁 boxes only the part of automation that does nothing yet', async () => {
+    const h = start({ ...real, mock: true })
+    await settle()
+    await h.go('district:r_0')
+    await settle()
+    const boxes = Array.from(root.querySelectorAll('#mapside [data-mock]'))
+    expect(boxes).toHaveLength(1)
+    expect(boxes[0].getAttribute('data-mock')).toContain('自動化')
+    expect(root.querySelector('#auto')?.closest('[data-mock]')).toBeNull()
+  })
+
+  it('未知的邊界 shows the real question and boxes only 一起去探索', async () => {
+    const h = start({ ...real, mock: true })
+    await settle()
+    await h.go('city')
+    await settle()
+    ;(root.querySelector('#map .neb') as SVGElement).dispatchEvent(new MouseEvent('click', { bubbles: true }))
+    await settle()
+    const side = root.querySelector('#mapside')!
+    expect(side.textContent).toContain('你問過 2 次')
+    expect(side.querySelector('[data-mock]')?.textContent).toContain('一起去探索')
+    expect(side.querySelector('[data-mock] .lnk')).toBeNull()
+  })
+
+  it('10 年後 frames the whole map and gives the real domains back', async () => {
+    const h = start({ ...real, mock: true })
+    await settle()
+    await h.go('city')
+    await settle()
+    ;(root.querySelector('#y10 [data-y="1"]') as HTMLElement).click()
+    await settle()
+    expect(root.querySelector('#map')?.getAttribute('data-mock')).toContain('10 年後')
+    ;(root.querySelector('#y10 [data-y="0"]') as HTMLElement).click()
+    await settle()
+    expect(root.querySelector('#map')?.hasAttribute('data-mock')).toBe(false)
+  })
+
+  it('the demo timeline does not send a click to a page that is gone', async () => {
+    const h = start({ ...real, mock: true })
+    await settle()
+    await h.go('doc:letter')
+    await settle()
+    root.querySelector<HTMLElement>('#tl [data-go^="topic:t_"]')!.click()
+    await settle()
+    expect(root.querySelector('#doc')?.textContent).toContain('真的一句信')
+  })
+
+  it('the screen index marks what this page shows', async () => {
+    start({ ...real, mock: true })
+    await settle()
+    ;(root.querySelector('#v84indexOpen') as HTMLElement).click()
+    await settle()
+    const row = (route: string) => root.querySelector(`#v84indexList [data-v84nav="${route}"]`)?.textContent ?? ''
+    expect(row('doc:letter')).toContain('真資料')
+    expect(row('doc:letter')).not.toContain('部分')
+    expect(row('doc:chats')).toContain('部分真資料')
+    expect(row('city')).toContain('部分真資料')
+    expect(row('topic:r_0')).toBe('')
+    expect(root.querySelector('#v84indexList [data-v84nav="day1"]')).toBeNull()
+    expect(root.querySelector('#v84indexList [data-v84nav^="chat:"]')).toBeNull()
   })
 })
 

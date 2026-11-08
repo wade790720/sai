@@ -852,7 +852,7 @@ nodes:
     state_key: sandbox
     serves:
       - see
-    why: 示範資料與腳本回覆，讓任何人不用金鑰就能走完每個流程。示範導覽與「第一天」只在「顯示 MOCK」時出現；新使用者第一次打開走真的流程：導覽、連結社群、個人脈絡（SAI-312）。
+    why: 示範資料與腳本回覆，讓任何人不用金鑰就能走完每個流程。新使用者第一次打開走真的流程：導覽、連結社群、個人脈絡（SAI-312）。
     accepted_on: '2026-10-25'
     acceptance_note: test_sandbox_m7；Fable 的隔離 E2E 多次以 --sandbox 啟動並走完首次設定、首頁、知識、成長、技能、設定。
     horizon: v1
@@ -1204,7 +1204,7 @@ nodes:
       - see
       - feed
     why: 新使用者走真的流程：導覽、連結社群、寫個人脈絡，而不是看示範。
-    problem: 空資料時自動進入導覽 → 連結社群（可跳過）→ 個人脈絡；示範導覽只留在 MOCK 開關後面。登入先做單一使用者。
+    problem: 空資料時自動進入導覽 → 連結社群（可跳過）→ 個人脈絡；登入先做單一使用者。
   - id: social-archive
     title: 社群封存檔匯入
     layer: intake

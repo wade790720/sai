@@ -1,6 +1,6 @@
 import { createContext, useContext, type ReactNode } from 'react'
 
-/** The v8.4 screens show real data only. Demo content exists for developers, behind this one switch. */
+/** The v8.4 screens show real data. A dashed box marks a part that is not finished, and its demo exists for developers, behind this one switch. */
 const MOCK_KEY = 'sai.v84.showmock'
 
 /** A production build never shows the switch and never shows demo content. */
