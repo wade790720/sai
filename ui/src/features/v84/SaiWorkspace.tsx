@@ -25,7 +25,7 @@ import { MOCK_AVAILABLE, readShowMock, saveShowMock, ShowMockContext } from './m
 import { crumbs, domainKey, refIndex, shelfOfSource, sourceKey } from './library/model'
 import { useLibraryData, type LibraryStore } from './library/useLibraryData'
 import { MARKUP } from './replica/markup'
-import { basisHTML, renderLetter, type LetterState } from './letter'
+import { basisHTML, renderLetter, submitAnswer, type LetterState } from './letter'
 import '../sai-home/shell/sai-home-next.css'
 import './replica/replica.css'
 import './workspace.css'
@@ -252,6 +252,8 @@ function Frame() {
       if (target.closest('[data-letter-retry]')) { loadLetter(true); return }
       const sent = target.closest<HTMLElement>('.v84r-lsent')
       const state = letterRef.current
+      const answer = target.closest<HTMLButtonElement>('[data-letter-answer]')
+      if (answer && typeof state !== 'string') { void submitAnswer(answer, state.date).then((next) => { if (next) setLetter(next) }); return }
       if (!sent || typeof state === 'string') return
       const holder = sent.closest('.para, .insight, .ask')
       const basis = holder?.matches('.para') ? holder.nextElementSibling : holder?.querySelector('.v84r-basis')

@@ -75,6 +75,32 @@ describe('renderLetter', () => {
     expect(props).not.toContain('合併')
   })
 
+  it('shows contradictions and finished background jobs when the stores counted some', () => {
+    const { props } = renderLetter({ ...written, contradictions: 2, background_jobs: 3 })
+    expect(props).toContain('2 個矛盾')
+    expect(props).toContain('完成了 3 件背景工作')
+    const none = renderLetter({ ...written, contradictions: 0, background_jobs: null }).props
+    expect(none).not.toContain('矛盾')
+    expect(none).not.toContain('背景工作')
+  })
+
+  it('does not say nothing changed when a store counted something, and gives one next step', () => {
+    const { props, html } = renderLetter({ ...base, contradictions: 1 })
+    expect(props).toContain('1 個矛盾')
+    expect(html).not.toContain('沒有新的變化')
+    expect(html).toContain('看矛盾的兩邊')
+    expect(renderLetter({ ...base, background_jobs: 2 }).html).toContain('你不用動手')
+  })
+
+  it('an answered question stops counting and offers no second answer', () => {
+    const { props, html } = renderLetter({ ...written, questions: [{ ...written.questions[0], context_id: 'ctx_1' }] })
+    expect(props).not.toContain('個問題')
+    expect(html).toContain('ask done')
+    expect(html).toContain('已記成候選')
+    expect(html).not.toContain('data-letter-answer')
+    expect(html).not.toContain('想問你')
+  })
+
   it('escapes the model text', () => {
     const { html } = renderLetter(written)
     expect(html).toContain('讀了一份 &lt;筆記&gt;。')
@@ -147,6 +173,50 @@ describe('今天 letter on the page', () => {
     stub('down')
     const { host, close } = await open()
     expect(host.querySelector('#v84r-letter')?.textContent).toContain('讀取失敗')
+    await close()
+  }, 30_000)
+
+  it('saves an answer as a candidate and shows the question answered', async () => {
+    vi.stubEnv('DEV', false)
+    const calls = stub(written)
+    const posts: string[] = []
+    const inner = globalThis.fetch
+    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      if (String(input).includes('/v1/letter/answer')) {
+        posts.push(String(init?.body))
+        return json({ ok: true, letter: { ...written, questions: [{ ...written.questions[0], context_id: 'ctx_1' }] } })
+      }
+      return inner(input, init)
+    }))
+    const { host, close } = await open()
+    const button = () => host.querySelector<HTMLButtonElement>('[data-letter-answer]')
+    await act(async () => { button()!.click() })
+    expect(posts).toEqual([])
+    expect(host.querySelector('.v84r-lnote')?.textContent).toBe('先寫下你的回答。')
+    host.querySelector('textarea')!.value = '放在跑步主題'
+    await act(async () => { button()!.click() })
+    await act(async () => { await new Promise((r) => setTimeout(r, 30)) })
+    expect(JSON.parse(posts[0])).toEqual({ date: '2026-11-08', index: 0, text: '放在跑步主題' })
+    expect(button()).toBeNull()
+    expect(host.querySelector('#v84r-letter .ask.done')?.textContent).toContain('已記成候選')
+    expect(calls.filter((u) => u.includes('/v1/letter/today'))).toHaveLength(1)
+    await close()
+  }, 30_000)
+
+  it('keeps the draft and says so when the answer is not saved', async () => {
+    vi.stubEnv('DEV', false)
+    stub(written)
+    const inner = globalThis.fetch
+    const refused = { ok: false, status: 500, json: async () => ({}), text: async () => '' }
+    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL, init?: RequestInit): Promise<unknown> => (
+      String(input).includes('/v1/letter/answer') ? refused : inner(input, init))))
+    const { host, close } = await open()
+    host.querySelector('textarea')!.value = '放在跑步主題'
+    await act(async () => { host.querySelector<HTMLButtonElement>('[data-letter-answer]')!.click() })
+    await act(async () => { await new Promise((r) => setTimeout(r, 30)) })
+    expect(host.querySelector('.v84r-lnote')?.textContent).toBe('沒有記下來。請再試一次。')
+    expect(host.querySelector('textarea')!.value).toBe('放在跑步主題')
+    expect(host.querySelector<HTMLButtonElement>('[data-letter-answer]')!.disabled).toBe(false)
     await close()
   }, 30_000)
 

@@ -6,10 +6,15 @@ import json
 from datetime import datetime, timedelta, timezone
 from types import SimpleNamespace
 
+import pytest
+
 from sai import changes
 from sai.changes import ChangeLogStore
 from sai.runtime.core import SaiCore
-from sai.runtime.letter import LetterStore, today_letter
+from sai.runtime import letter as letter_mod
+from sai.runtime.cognition_job import PHASE_SKIPPED, PHASE_SUCCEEDED, CognitionJobStore
+from sai.runtime.letter import AnswerError, LetterStore, answer_question, confirmed_context, store_tally, today_letter
+from sai.runtime.personal_context import PersonalContextStore
 from tests.test_excerpts_m2 import _call
 from tests.test_reset_context_workspace import _serve
 
@@ -35,6 +40,7 @@ def _change(kind=changes.SOURCE_IMPORTED, summary="Imported notes.md", tenant=WS
 
 def _letter(writer, **kw):
     return today_letter(tenant_id=WS, offset_minutes=kw.pop("offset", 0), writer=writer, context=kw.pop("context", []),
+                        tally=kw.pop("tally", lambda since, until: {}),
                         now=kw.pop("now", datetime.now(timezone.utc) + timedelta(seconds=2)), **kw)
 
 
@@ -216,3 +222,167 @@ def test_a_rejected_name_is_gone_with_its_proposal_but_an_accepted_one_stays():
     letter = _letter(writer)
     assert "採納的名字" in writer.calls[0] and "被拒的名字" not in writer.calls[0]
     assert letter["total"] == 3 and "被拒的名字" not in LetterStore().path.read_text("utf-8")
+
+
+# -- numbers from other stores -------------------------------------------------------------------------------
+
+FAR = "2999-01-01T00:00:00+00:00"
+PAST = "2000-01-01T00:00:00+00:00"
+
+
+def _core(library=None, cognition=None, library_rows=()):
+    return SimpleNamespace(library=library, cognition_jobs=cognition or CognitionJobStore(persist=False),
+                           library_jobs=SimpleNamespace(list=lambda limit: list(library_rows)), workspace_id=WS)
+
+
+def _contradiction(tmp_path):
+    from sai.knowledge import contradictions
+    from tests.knowledge.test_contradictions import _two
+
+    library, store, _ids, x, y = _two(tmp_path)
+    assert letter_mod._contradictions(library, "", FAR) == 0
+    assert contradictions.record_local(library)["written"] == 2
+    return library, store, x, y
+
+
+def test_two_claims_that_counter_each_other_are_one_contradiction_in_the_window_only(tmp_path):
+    library, _store, _x, _y = _contradiction(tmp_path)
+    assert letter_mod._contradictions(library, "", FAR) == 1
+    assert letter_mod._contradictions(library, FAR, FAR) == 0
+    assert letter_mod._contradictions(library, "", PAST) == 0
+
+
+def test_a_decided_contradiction_is_not_counted(tmp_path):
+    library, store, x, y = _contradiction(tmp_path)
+    store.act(x.id, "reject", x.version)
+    assert letter_mod._contradictions(library, "", FAR) == 1  # the other side still waits for the Owner
+    store.act(y.id, "reject", y.version)
+    assert letter_mod._contradictions(library, "", FAR) == 0
+
+
+def test_another_tenants_claim_ops_are_not_read(tmp_path):
+    library, store, _x, _y = _contradiction(tmp_path)
+    lines = store.file.read_text("utf-8").replace(str(library.workspace_id), "workspace.other")
+    store.file.write_text(lines, "utf-8")
+    assert letter_mod._contradictions(library, "", FAR) == 0
+
+
+def test_counts_reach_the_letter_but_claim_text_never_reaches_the_prompt_or_storage(tmp_path):
+    library, _store, x, _y = _contradiction(tmp_path)
+    row = _change()
+    writer = Writer(_answer(row))
+    letter = _letter(writer, tally=store_tally(_core(library)))
+    assert letter["status"] == "written" and (letter["contradictions"], letter["background_jobs"]) == (1, 0)
+    assert x.text not in writer.calls[0]
+    assert x.text not in LetterStore().path.read_text("utf-8")
+
+
+def test_contradiction_only_day_shows_the_number_with_no_model_call_and_nothing_stored(tmp_path):
+    library, _store, _x, _y = _contradiction(tmp_path)
+    ChangeLogStore().path.unlink()  # building the library logged its imports
+    writer = Writer("{}")
+    letter = _letter(writer, tally=store_tally(_core(library)))
+    assert (letter["status"], letter["contradictions"]) == ("empty", 1) and writer.calls == []
+    assert not LetterStore().path.exists()
+
+
+def _job(store, run, phase=PHASE_SUCCEEDED, workspace=WS):
+    job = store.enqueue(run_id=run, thread_id="t", workspace_id=workspace, universe_id="u", user_text="q", assistant_text="a")
+    store.update_phase(job.id, "growth", status=phase)
+    return store.mark_succeeded(job.id)
+
+
+def test_background_count_is_finished_work_of_this_workspace_in_the_window():
+    chat = CognitionJobStore(persist=False)
+    _job(chat, "did-work")
+    _job(chat, "all-switched-off", phase=PHASE_SKIPPED)
+    _job(chat, "other-workspace", workspace="workspace.other")
+    chat.enqueue(run_id="still-pending", thread_id="t", workspace_id=WS, universe_id="u", user_text="q", assistant_text="a")
+    rows = [{"status": "SUCCEEDED", "at": "2026-11-08T01:00:00+00:00"}, {"status": "PARTIAL", "at": "2026-11-08T02:00:00+00:00"},
+            {"status": "FAILED", "at": "2026-11-08T03:00:00+00:00"}, {"status": "RUNNING", "at": "2026-11-08T03:00:00+00:00"},
+            {"status": "SUCCEEDED", "at": "not a time"}]
+    jobs = SimpleNamespace(list=lambda limit: rows)
+    assert letter_mod._background_jobs(chat, jobs, WS, "", FAR) == 3
+    assert letter_mod._background_jobs(chat, jobs, WS, FAR, FAR) == 0
+    assert letter_mod._background_jobs(chat, SimpleNamespace(list=lambda limit: []), WS, "", PAST) == 0
+
+
+def test_a_store_that_cannot_be_read_shows_no_number_and_the_letter_is_still_written():
+    row = _change()
+
+    def broken(limit):
+        raise OSError("disk")
+
+    core = SimpleNamespace(library=None, cognition_jobs=CognitionJobStore(persist=False),
+                           library_jobs=SimpleNamespace(list=broken), workspace_id=WS)
+    letter = _letter(Writer(_answer(row)), tally=store_tally(core))
+    assert letter["status"] == "written" and letter["contradictions"] is None and letter["background_jobs"] is None
+
+
+# -- answering a question ------------------------------------------------------------------------------------
+
+
+def _written():
+    row = _change()
+    return _letter(Writer(_answer(row)))
+
+
+def _reply(store, letter, **kw):
+    return answer_question(**{"tenant_id": WS, "date": letter["date"], "index": 0, "text": "放在跑步主題",
+                              "context_store": store, **kw})
+
+
+def test_an_answer_becomes_a_candidate_that_no_prompt_reads():
+    letter = _written()
+    store = PersonalContextStore(persist=False)
+    after = _reply(store, letter)
+    item = store.get(after["questions"][0]["context_id"])
+    assert (item.lifecycle, item.origin, item.content, item.workspace_id) == ("CANDIDATE", "INFERRED", "放在跑步主題", WS)
+    assert item.title == letter["questions"][0]["text"] and item.metadata["letter_date"] == letter["date"]
+    assert confirmed_context(store, WS) == []
+    assert "放在跑步主題" not in LetterStore().path.read_text("utf-8")
+
+
+def test_the_stored_letter_remembers_the_answer_and_a_second_click_writes_nothing():
+    letter = _written()
+    store = PersonalContextStore(persist=False)
+    first = _reply(store, letter)
+    assert _reply(store, letter, text="另一個答案") == first
+    assert len(store.list_active(workspace_id=WS)) == 1
+    assert _letter(Writer("{}"))["questions"][0]["context_id"] == first["questions"][0]["context_id"]
+
+
+@pytest.mark.parametrize("kw, code, status", [
+    ({"text": "  "}, "answer_empty", 400), ({"text": "x" * 1001}, "answer_too_long", 400),
+    ({"index": 9}, "not_found", 404), ({"index": True}, "not_found", 404), ({"index": "0"}, "not_found", 404),
+    ({"date": "1999-01-01"}, "not_found", 404), ({"tenant_id": "workspace.other"}, "not_found", 404),
+])
+def test_a_bad_answer_writes_nothing(kw, code, status):
+    letter = _written()
+    store = PersonalContextStore(persist=False)
+    with pytest.raises(AnswerError) as err:
+        _reply(store, letter, **kw)
+    assert (err.value.code, err.value.status) == (code, status) and store.list_active(workspace_id=WS) == []
+
+
+def test_a_secret_in_an_answer_is_scrubbed():
+    secret = "sk-" + "a" * 40
+    letter = _written()
+    store = PersonalContextStore(persist=False)
+    after = _reply(store, letter, text=f"key {secret}")
+    assert secret not in store.get(after["questions"][0]["context_id"]).content
+
+
+def test_http_answer_route_is_for_the_local_ui_only(monkeypatch):
+    letter = _written()
+    core = SaiCore(prefer_mock=True, development_mode=True)
+    httpd, base = _serve(monkeypatch, core)
+    body = {"date": letter["date"], "index": 0, "text": "放在跑步主題"}
+    try:
+        assert _call("POST", f"{base}/v1/letter/answer", body, origin="https://evil.example")[0] == 403
+        assert core.personal_context.list_active(workspace_id=core.workspace_id) == []
+        assert _call("POST", f"{base}/v1/letter/answer", {**body, "index": 7})[0] == 404
+        status, got = _call("POST", f"{base}/v1/letter/answer", body)
+        assert status == 200 and got["letter"]["questions"][0]["context_id"]
+    finally:
+        httpd.shutdown()

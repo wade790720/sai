@@ -6,9 +6,14 @@ Context. A sentence is kept only when it cites an id the call was given, so a
 sentence with no basis never reaches the person. With no change since the last
 letter there is no call and nothing is stored.
 
+Contradictions and finished background jobs are counted from their own stores, over
+the same window as the change-log counts. Only the numbers leave those stores: a
+candidate claim's text never reaches a prompt or a stored letter.
+
 Storage: data/letter/letters.jsonl, append-only, last row per (tenant_id, date) wins.
 A failed call is stored as status "failed" so a reload does not pay for another call;
-`retry` is the only way to call again.
+`retry` is the only way to call again. An answer to a question becomes a Personal
+Context candidate; the letter keeps only that candidate's id.
 """
 
 from __future__ import annotations
@@ -20,12 +25,16 @@ import threading
 from datetime import datetime, timedelta, timezone
 from typing import Any, Callable, Iterable, Optional
 
-from sai.changes import CONCEPT_REJECTED, DOMAIN_REJECTED, PERSONAL_CONTEXT_CHANGED, ChangeLogStore
+from sai.changes import CONCEPT_REJECTED, DOMAIN_REJECTED, PERSONAL_CONTEXT_CHANGED, ChangeLogStore, _moment
 from sai.jsonl_store import append_jsonl_line, read_jsonl_safe
+from sai.knowledge.claims import CANDIDATE, ClaimStore
+from sai.knowledge.library_jobs import PARTIAL, SUCCEEDED
 from sai.models.schema import Capability
 from sai.models.call_log import call_scope
 from sai.models.secrets import scrub_secrets
 from sai.paths import get_data_dir
+from sai.runtime.cognition_job import JOB_SUCCEEDED, PHASE_SUCCEEDED
+from sai.runtime.personal_context import PersonalContextCategory, PersonalContextOrigin, PersonalContextProvenance
 from sai.vocabulary import CONFIRMED_STATUS
 
 _log = logging.getLogger(__name__)
@@ -36,11 +45,14 @@ MAX_QUESTIONS = 3
 MAX_SENTENCE = 240
 MAX_REFS = 4
 MAX_CONTEXT = 20
+MAX_ANSWER = 1000
 
 WRITTEN, FAILED, EMPTY = "written", "failed", "empty"
 
 #: text, error code, provider and model used; text is None when the call did not produce a real answer
 Writer = Callable[[str, str], tuple[Optional[str], str, dict[str, Any]]]
+#: (since, until) to the numbers other stores hold for that window; a number is None when its store could not be read
+Tally = Callable[[str, str], dict[str, Optional[int]]]
 
 _LOCK = threading.Lock()
 
@@ -147,7 +159,86 @@ def public(row: dict[str, Any]) -> dict[str, Any]:
     return {k: v for k, v in row.items() if k not in ("tenant_id", "version")}
 
 
-def today_letter(*, tenant_id: str, offset_minutes: int, writer: Writer, context: list[Any],
+def _within(at: Any, since: str, until: str) -> bool:
+    """`until` is exclusive and the next window starts there, so nothing is counted twice."""
+    try:
+        when = _moment(str(at))
+    except ValueError:
+        return False
+    return (not since or _moment(since) <= when) and when < _moment(until)
+
+
+def _contradictions(library: Any, since: str, until: str) -> int:
+    """Contradictions the Owner still has to decide (the topic page's list) whose counter became counted in the
+    window. A model can turn old evidence into a counter, so the label's time decides, not the evidence's. Two
+    claims that counter each other hold one counter each and are one contradiction."""
+    claims, _integrity = ClaimStore.for_library(library).read()
+    owners = {(e.ref.source_id, e.ref.quote): c.id for c in claims for e in c.support}
+    return len({frozenset({c.id, owners.get((e.ref.source_id, e.ref.quote), e.id)})
+                for c in claims if c.status == CANDIDATE or c.review == "disputed"
+                for e in (*c.support, *c.counter)
+                if e.counted == "counter" and _within(e.labeled_at or e.at, since, until)})
+
+
+def _background_jobs(cognition_jobs: Any, library_jobs: Any, workspace_id: str, since: str, until: str) -> int:
+    """Jobs that finished their work in the window. A chat job whose every phase was switched off did no work."""
+    chat = [j for j in cognition_jobs.list_recent(workspace_id=workspace_id, limit=1_000_000)
+            if j.status == JOB_SUCCEEDED and any(p.get("status") == PHASE_SUCCEEDED for p in j.phases.values())
+            and _within(j.completed_at, since, until)]
+    library = [j for j in library_jobs.list(limit=1_000_000)
+               if j.get("status") in (SUCCEEDED, PARTIAL) and _within(j.get("at"), since, until)]
+    return len(chat) + len(library)
+
+
+def _count(read: Callable[[], int]) -> Optional[int]:
+    try:
+        return read()
+    except Exception as exc:  # noqa: BLE001 — a store that cannot be read shows no number, not a false zero or an error page
+        _log.warning("daily letter count not read: %s", exc)
+        return None
+
+
+def store_tally(core: Any) -> Tally:
+    def tally(since: str, until: str) -> dict[str, Optional[int]]:
+        return {"contradictions": _count(lambda: _contradictions(core.library, since, until)),
+                "background_jobs": _count(lambda: _background_jobs(
+                    core.cognition_jobs, core.library_jobs, core.workspace_id, since, until))}
+    return tally
+
+
+class AnswerError(Exception):
+    def __init__(self, code: str, status: int) -> None:
+        super().__init__(code)
+        self.code, self.status = code, status
+
+
+def answer_question(*, tenant_id: str, date: str, index: Any, text: Any, context_store: Any) -> dict[str, Any]:
+    """The Owner's answer becomes a Personal Context candidate. The Owner confirms it elsewhere; until then
+    nothing reads it into a prompt. Answering the same question again writes nothing."""
+    answer = str(text or "").strip()
+    if not answer:
+        raise AnswerError("answer_empty", 400)
+    if len(answer) > MAX_ANSWER:
+        raise AnswerError("answer_too_long", 400)
+    store = LetterStore()
+    with _LOCK:
+        mine = [r for r in store.rows(tenant_id) if r.get("date") == date]
+        row = mine[-1] if mine else None
+        questions = list(row.get("questions") or []) if row else []
+        if not isinstance(index, int) or isinstance(index, bool) or not 0 <= index < len(questions):
+            raise AnswerError("not_found", 404)
+        question = questions[index]
+        if question.get("context_id"):
+            return public(row)
+        item = context_store.create(
+            category=PersonalContextCategory.PREFERENCE.value, title=question["text"], content=scrub_secrets(answer),
+            origin=PersonalContextOrigin.INFERRED.value, provenance=PersonalContextProvenance.FUTURE_INFERENCE_PROPOSAL.value,
+            workspace_id=tenant_id, metadata={"source": "daily_letter", "letter_date": date, "refs": question["refs"]})
+        questions[index] = {**question, "context_id": item.id}
+        return public(store.append({**row, "questions": questions}))
+
+
+def today_letter(*, tenant_id: str, offset_minutes: int, writer: Writer, context: list[Any], tally: Tally,
                  retry: bool = False, now: Optional[datetime] = None) -> dict[str, Any]:
     """Today's letter for the local day `offset_minutes` east of UTC. Never raises for a model failure."""
     now = now or _now()
@@ -164,7 +255,8 @@ def today_letter(*, tenant_id: str, offset_minutes: int, writer: Writer, context
         through = _iso(now)
         found = ChangeLogStore().query(since=since, until=through, tenant_id=tenant_id)
         changes = found["changes"]
-        base = {"date": day, "since": since, "through": through, "counts": found["counts"], "total": len(changes)}
+        base = {"date": day, "since": since, "through": through, "counts": found["counts"], "total": len(changes),
+                **tally(since, through)}
         if not changes:
             return {**base, "status": EMPTY, "paragraphs": [], "insight": None, "questions": [], "evidence": {}}
         # Counts keep every change. The model only sees a Personal Context change whose item is confirmed
