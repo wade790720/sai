@@ -650,6 +650,7 @@ nodes:
       - systems.weekly-review
     tickets:
       - SAI-306
+      - SAI-328
     depends_on:
       - daily
     serves:

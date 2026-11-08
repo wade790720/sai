@@ -40,7 +40,7 @@ function __libMount(){const el=$('#v85lib');if(el)ADAPT.library.mount(el,{view:D
 async function libOpen(k,id){LIB.D=null;if(k==='shelf'){LIB.T=id;await openDoc('shelf')}else if(k==='src'){LIB.S=id;await openDoc('src')}else{LIB.D=id||null;await openDoc('lib')}}
 const __ST={real:['真資料','v84r-realchip'],part:['部分真資料','v84r-partchip'],mock:['MOCK · 待補','v84r-mockchip']};
 const __st=s=>s&&__ST[s]?`<em class="${__ST[s][1]}">${__ST[s][0]}</em>`:'';
-function __statusSummary(){const c={real:0,part:0,mock:0};V84PAGES.forEach(s=>s.rows.forEach(r=>c[r[4]]++));return `<p class="v84r-summary">${__st('real')} ${c.real} 個　${__st('part')} ${c.part} 個　${__st('mock')} ${c.mock} 個</p>`}
+function __statusSummary(){const c={real:0,part:0,mock:0};v84Pages().forEach(s=>s.rows.forEach(r=>c[r[4]]++));return `<p class="v84r-summary">${__st('real')} ${c.real} 個　${__st('part')} ${c.part} 個　${__st('mock')} ${c.mock} 個</p>`}
 
 const ICON={"doc": "<svg class=\"i\" viewBox=\"0 0 16 16\"><path d=\"M4 2.5h5l3 3v8H4z\"/><path d=\"M9 2.5v3h3M6 8.5h4M6 11h3\"/></svg>", "topic": "<svg class=\"i\" viewBox=\"0 0 16 16\"><path d=\"M6.2 2.5 5 13.5M11 2.5l-1.2 11M3 6h10.5M2.5 10H13\"/></svg>", "district": "<svg class=\"i\" viewBox=\"0 0 16 16\"><path d=\"M8 2 13.2 5v6L8 14 2.8 11V5z\"/></svg>", "city": "<svg class=\"i\" viewBox=\"0 0 16 16\"><circle cx=\"8\" cy=\"8\" r=\"5.5\"/><path d=\"M2.5 8h11M8 2.5c1.8 1.8 1.8 9.2 0 11M8 2.5c-1.8 1.8-1.8 9.2 0 11\"/></svg>", "sun": "<svg class=\"i\" viewBox=\"0 0 16 16\"><circle cx=\"8\" cy=\"8\" r=\"3\"/><path d=\"M8 1.5V3M8 13v1.5M1.5 8H3M13 8h1.5M3.4 3.4l1 1M11.6 11.6l1 1M3.4 12.6l1-1M11.6 4.4l1-1\"/></svg>", "moon": "<svg class=\"i\" viewBox=\"0 0 16 16\"><path d=\"M13 9.6A5.5 5.5 0 0 1 6.4 3 5.5 5.5 0 1 0 13 9.6z\"/></svg>"};
 const $=(s,r=ROOT)=>r.querySelector(s),$$=(s,r=ROOT)=>[...r.querySelectorAll(s)];
@@ -117,6 +117,18 @@ const AUTO_EXPL=['每件事都先問你。最安全，也最吵。','我直接�
 /* ───────── 狀態 ───────── */
 const ORDER=['doc','topic','district','city'];
 let LV='doc',DOC='letter',FT=DIST[0]?DIST[0].topics[0][0]:null,FD=DIST[0]?DIST[0].id:null,busy=false;
+/* The runtime decides when a week has ended; the browser only remembers which week the person last opened. */
+const WKSEEN='sai-weekly-seen',WKANIM='sai-weekly-anim';
+const wkStore={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
+const WKFORCE=ADAPT.dev?new URLSearchParams(location.search).get('weekly'):null;
+let LEW=null;
+const wkLastMonday=()=>{const d=new Date();d.setDate(d.getDate()-(d.getDay()+6)%7-7);return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`};
+const wkEnded=()=>WKFORCE==='new'?LEW||wkLastMonday():LEW;
+const wkShown=()=>WKFORCE==='locked'?false:WKFORCE==='new'||!!ADAPT.dev||!!LEW;
+const wkNew=()=>{const e=wkEnded(),seen=wkStore.get(WKSEEN);return wkShown()&&!!e&&(!seen||e>seen)};
+function wkSide(){const on=wkShown(),n=wkNew(),b=$('#bReview');$$('[data-weekly]').forEach(x=>{x.hidden=!on});
+ b.querySelector('.v84r-newchip').hidden=!n;
+ if(n&&wkStore.get(WKANIM)!==wkEnded()){wkStore.set(WKANIM,wkEnded());b.classList.add('v84r-reveal')}else if(!n)b.classList.remove('v84r-reveal')}
 const WK={week:undefined,cur:null,data:null,state:'idle',writing:false,msg:'',f:'all'};
 let NUDGED=false;
 
@@ -787,7 +799,7 @@ async function goTo(spec){const[k,id]=spec.split(':');
  if(LV==='topic'){const g=$('#topicView .grid');g.style.opacity=0;await sleep(220);renderTopic();g.scrollTop=0;g.style.opacity=1;updateUI()}
  else if(LV==='doc')go('topic');else{LV==='city'?await go('district'):(updateUI(),await tween(camDist(D(FD)),600));go('topic')}}
 async function fadeDoc(fn){const g=$('#docView .grid');g.style.opacity=0;await sleep(230);fn();g.scrollTop=0;g.style.opacity=1}
-async function openDoc(kind){if(kind==='review')WK.state='idle';if(kind==='lib')setTimeout(()=>hint('lib','圖書館放原件；星圖放你從原件長出來的理解。同一個主題，兩邊都找得到。'),700);if(kind===DOC&&LV==='doc'&&!LIBDOCS.has(kind))return;DOC=kind;if(LV==='doc'){await fadeDoc(renderDoc);updateUI()}else{renderDoc();await go('doc')}}
+async function openDoc(kind){if(kind==='review'&&!wkShown())kind='letter';if(kind==='review'){WK.state='idle';if(wkNew()){WK.week=wkEnded();wkStore.set(WKSEEN,wkEnded());wkSide()}}if(kind==='lib')setTimeout(()=>hint('lib','圖書館放原件；星圖放你從原件長出來的理解。同一個主題，兩邊都找得到。'),700);if(kind===DOC&&LV==='doc'&&!LIBDOCS.has(kind))return;DOC=kind;if(LV==='doc'){await fadeDoc(renderDoc);updateUI()}else{renderDoc();await go('doc')}}
 $('#bReview').onclick=()=>openDoc('review');$('#bLib').onclick=()=>libOpen('lib');$('#bMap').onclick=()=>go('city');
 const curTheme=()=>ROOT.dataset.theme||'dark';
 function setTheme(t){ROOT.dataset.theme=t;{const tr=$('#terrain');if(tr){tr.dataset.ok='';if(typeof VIEWMODE!=='undefined'&&VIEWMODE==='terrain'&&LV==='city')setTimeout(drawTerrainV8,30)}}try{localStorage.setItem('sai-theme',t)}catch(e){}ADAPT.onTheme&&ADAPT.onTheme(t);$('#bTheme').innerHTML=t==='light'?ICON.moon:ICON.sun}
@@ -800,7 +812,7 @@ $('#cin').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();
 
 /* ───────── ⌘K ───────── */
 function palItems(){const ds=DIST,out=[];for(const d of ds){out.push({k:'d',id:d.id,l:d.l,m:'區域'});for(const t of d.topics)out.push({k:'t',id:t[0],l:t[1],m:`主題 · ${d.l}`})}
- out.push(...ADAPT.library.palette().map(x=>({k:'g',id:x.go,l:x.label,m:x.meta})),{k:'g',id:'doc:lib',l:'圖書館',m:'所有原件'},{k:'g',id:'doc:review',l:'週回顧',m:'文件'},{k:'g',id:'doc:self',l:'Sai 眼中的你',m:'文件'});return out}
+ out.push(...ADAPT.library.palette().map(x=>({k:'g',id:x.go,l:x.label,m:x.meta})),{k:'g',id:'doc:lib',l:'圖書館',m:'所有原件'},...(wkShown()?[{k:'g',id:'doc:review',l:'週回顧',m:'文件'}]:[]),{k:'g',id:'doc:self',l:'Sai 眼中的你',m:'文件'});return out}
 function renderPal(q){const it=palItems().filter(x=>!q||x.l.includes(q)||x.m.includes(q)).slice(0,9);
  $('#palList').innerHTML=it.length?it.map(x=>`<li data-k="${x.k}" data-id="${x.id}">${esc(x.l)}<span>${esc(x.m)}</span></li>`).join(''):'<li class="empty">找不到。試試別的字。</li>'}
 function openPal(){$('#pal').classList.add('on');const i=$('#palIn');i.value='';renderPal('');setTimeout(()=>i.focus(),20)}
@@ -930,6 +942,7 @@ async function v84Go(route){v84CloseIndex();if(!route)return;
  if(kind==='tour'){ADAPT.startTour();return}
  if(kind==='district'||kind==='topic')await go('city');
 }
+const v84Pages=()=>V84PAGES.map(s=>({...s,rows:s.rows.filter(r=>r[0]!=='doc:review'||wkShown())}));
 const V84PAGES=[
  {title:'圖書館（8.5 新增）',rows:[['doc:lib','圖書館','原件、書架編號、搜尋與需要你的事；書架與來源頁各有未完成的格子','8.5','part'],['doc:intake','新進來源','尚未啟用的來源與啟用同意；架位建議與分流是 MOCK','8.5','part'],['doc:reorg','整理提議','移架、開新主題、改名稱，接受了才會動','8.5','real']]},
  {title:'接上真資料',rows:[['panel:knowledge','知識地圖','概念、主張、重點與歸檔','8.4','real'],['panel:settings','設定','模型供應商、金鑰與外送開關','8.4','real']]},
@@ -940,11 +953,11 @@ const V84PAGES=[
 function v84OpenIndex(){$('#v84index').classList.add('on');$('#v84index').setAttribute('aria-hidden','false');v84DrawIndex();$('#v84close').focus()}
 function v84CloseIndex(){$('#v84index').classList.remove('on');$('#v84index').setAttribute('aria-hidden','true')}
 function v84DrawIndex(){const s=v84Snapshot();const active=s.kind==='doc'?'doc:'+s.doc:s.kind==='topic'?'topic:'+s.t:s.kind==='district'?'district:'+s.d:'city';
- $('#v84indexList').innerHTML=__statusSummary()+V84PAGES.map(s=>`<section class="v84section"><div class="v84sectiontitle">${s.title}<em>${s.rows.length} 個入口</em></div>${s.rows.map(([route,title,desc,ver,st],i)=>`<button class="v84entry${active===route?' current':''}" data-v84nav="${route}"><span class="num">${String(i+1).padStart(2,'0')}</span><span class="entryBody"><strong>${title}</strong><small>${desc} · v${ver}</small>${__st(st)}</span><span class="arrow">›</span></button>`).join('')}</section>`).join('')}
+ $('#v84indexList').innerHTML=__statusSummary()+v84Pages().map(s=>`<section class="v84section"><div class="v84sectiontitle">${s.title}<em>${s.rows.length} 個入口</em></div>${s.rows.map(([route,title,desc,ver,st],i)=>`<button class="v84entry${active===route?' current':''}" data-v84nav="${route}"><span class="num">${String(i+1).padStart(2,'0')}</span><span class="entryBody"><strong>${title}</strong><small>${desc} · v${ver}</small>${__st(st)}</span><span class="arrow">›</span></button>`).join('')}</section>`).join('')}
 function v84Init(){V84.ready=true;const first=v84FromUrl();const initial=v84Snapshot();V84.items=[initial];V84.index=0;
  try{history.replaceState({saiV84:true,index:0,snapshot:initial},'',v84Url(initial))}catch(e){}
  v84RenderNav();
- if(first&&!v84Match(first,initial)){setTimeout(()=>v84Restore(first).then(()=>{V84.items=[v84Snapshot()];V84.index=0;try{history.replaceState({saiV84:true,index:0,snapshot:V84.items[0]},'',v84Url(V84.items[0]))}catch(e){}v84RenderNav()}),80)}
+ if(first&&!v84Match(first,initial)){setTimeout(()=>(first.doc==='review'?WKBOOT:Promise.resolve()).then(()=>v84Restore(first)).then(()=>{V84.items=[v84Snapshot()];V84.index=0;try{history.replaceState({saiV84:true,index:0,snapshot:V84.items[0]},'',v84Url(V84.items[0]))}catch(e){}v84RenderNav()}),80)}
 }
 $('#ladder').addEventListener('click',e=>{const c=e.target.closest('[data-v84route]');if(c)v84Go(c.dataset.v84route)});
 $('#v84back').onclick=v84Back;$('#v84forward').onclick=v84Forward;
@@ -963,6 +976,8 @@ setRM(RM);buildMap();buildGrowthTL();buildFrontier();if(MOCK)buildYou();renderTL
 ['#topicView','#mapView'].forEach(s=>{const v=$(s);v.style.opacity=0;v.style.pointerEvents='none'});
 updateUI();Object.assign(cam,camCity());applyCam();
 document.fonts&&document.fonts.ready.then(()=>renderNotes('doc'));
+wkSide();
+const WKBOOT=ADAPT.weekly.load().then(d=>{LEW=(d&&d.latest_ended_week)||null}).catch(()=>{}).then(()=>{if(!__dead)wkSide()});
 v84Init(); // 8.4: the tour is opt-in so navigation is immediately usable.
 
 /* With MOCK off, every block marked data-mock (no backend yet) keeps one line instead of its demo content.
