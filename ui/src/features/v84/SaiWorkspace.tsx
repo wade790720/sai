@@ -22,7 +22,7 @@ import { openGlobalSearch } from '../search/openGlobalSearch'
 import { startReplica, type LibraryRoute, type ReplicaAdapter, type ReplicaHandle, type ReplicaPanel } from './replica/engine'
 import { LibraryHost } from './library/LibraryScreens'
 import { MOCK_AVAILABLE, readShowMock, saveShowMock, ShowMockContext } from './mock'
-import { crumbs, domainKey, refIndex, sourceKey } from './library/model'
+import { crumbs, domainKey, refIndex, shelfOfSource, sourceKey } from './library/model'
 import { useLibraryData, type LibraryStore } from './library/useLibraryData'
 import { MARKUP } from './replica/markup'
 import { basisHTML, renderLetter, type LetterState } from './letter'
@@ -81,6 +81,18 @@ function todayHTML(data: Loaded, topics: Set<string>) {
     '目前沒有待確認的知識。')
   const importFirst = data.libraryEmpty ? '<p class="empty"><a class="lnk" data-go="doc:lib">到圖書館匯入第一份來源 →</a></p>' : ''
   return `<div class="v84r-real">${section('本週動態', week)}${section('今天的計畫', plan)}${section('待確認的知識', pending)}${importFirst}</div>`
+}
+
+/** The library topic shelves a concept's sources sit on, once each; null until the library has loaded. */
+function conceptShelves(sourceIds: (string | undefined)[], lib: LibraryStore) {
+  if (!lib.tree || !lib.sources) return null
+  const shelves = new Map<string, string>()
+  for (const id of sourceIds) {
+    const src = id ? lib.sources.find((x) => x.id === id) : undefined
+    const shelf = src?.topic ? shelfOfSource(lib.tree, src) : null
+    if (shelf) shelves.set(shelf.key, shelf.topic)
+  }
+  return [...shelves].map(([key, label]) => ({ label, go: `shelf:${key}` }))
 }
 
 function Frame() {
@@ -202,6 +214,7 @@ function Frame() {
             const id = data.refs.get(s.id)
             return id ? { label: s.label, go: `src:${sourceKey(id)}` } : { label: s.label }
           }),
+          shelves: conceptShelves(c.sources.map((s) => data.refs.get(s.id)), libRef.current),
         }
       },
       threads: () => threads.current.map((th) => ({ id: th.id, title: th.title || '未命名的對話', when: when(th.updated_at) })),

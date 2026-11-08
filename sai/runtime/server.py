@@ -973,6 +973,9 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
         parts = [p for p in path.split("/") if p]  # ['v1', 'claims', id, action]
         zero = {"skipped_lines": 0, "duplicate_ops": 0, "invalid_ops": 0}
         try:
+            if len(parts) == 3 and parts[2] == "support-check":
+                self._claims_support_check(core, method, (qs.get("topic_id") or [""])[0].strip(), data or {})
+                return
             if method == "GET" and len(parts) == 2:
                 topic_id = (qs.get("topic_id") or [""])[0].strip()
                 scope = (qs.get("scope") or [""])[0].strip()
@@ -1037,6 +1040,22 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
             self._json(exc.status, exc.payload())
         except PersistenceError as exc:
             self._json(500, {"ok": False, "error": str(exc), "durable": False})
+
+    def _claims_support_check(self, core: Any, method: str, topic_id: str, body: dict[str, Any]) -> None:
+        """GET: what a semantic check of this topic would send (no model call). POST: run it under that consent."""
+        from sai.knowledge import claim_check
+        from sai.knowledge.claims import ClaimStore
+
+        store = ClaimStore.for_library(core.library)
+        reorg = getattr(core, "library_reorg", None)
+        if reorg is not None:
+            reorg.router = getattr(core, "router", None)
+        route = reorg.route() if reorg is not None else (None, None)  # the engine answering now, as understand uses
+        router = getattr(reorg, "router", None)
+        if method == "GET":
+            self._json(200, {"ok": True, "preview": claim_check.preview(store, router, route, topic_id)})
+        else:
+            self._json(200, claim_check.run(store, router, route, body))
 
     @staticmethod
     def _claims_integrity(integrity: dict[str, int]) -> None:

@@ -10,6 +10,8 @@ export interface LibraryTopic {
   count: number
   /** Johnny.Decimal-style code (21), once the Owner accepted a shelf there. */
   code?: number | null
+  /** The claim store's topic id; null while the topic has no claim yet (ADR-112). */
+  topic_id?: string | null
 }
 
 export interface LibraryDomain {

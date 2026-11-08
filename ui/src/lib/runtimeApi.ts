@@ -2258,21 +2258,12 @@ export async function runtimeCorrectContext(id: string, content: string, title?:
 
 // --- Personal Context read as claims (ADR-112 §5): one claim per correction chain ---
 
-export type PersonalContextClaimStatus = 'candidate' | 'confirmed' | 'rejected' | 'archived'
-export type PersonalContextClaim = { id: string; version: number; text: string; status: PersonalContextClaimStatus; at: string }
-export type PersonalContextClaimAction = 'confirm' | 'correct' | 'reject' | 'archive'
+export type PersonalContextClaim = Pick<TopicClaim, 'id' | 'version' | 'text' | 'status' | 'at'>
 
 /** One category's claims; `status` is a comma list (default candidate,confirmed). */
 export async function runtimePersonalContextClaims(category: string, status?: string): Promise<PersonalContextClaim[]> {
   const q = new URLSearchParams({ scope: `personal_context:${category}`, ...(status ? { status } : {}) })
   return (await fetchJson<{ ok: boolean; claims: PersonalContextClaim[] }>(`/v1/claims?${q}`)).claims
-}
-
-/** `version` is the one the person saw: 409 stale_version or bad_transition when it moved on, 409 duplicate_of, 400 text_empty, text_too_long or not_supported_for_personal_context. */
-export async function runtimePersonalContextClaimAct(id: string, action: PersonalContextClaimAction, version: number, text?: string): Promise<PersonalContextClaim> {
-  return (await fetchJson<{ ok: boolean; claim: PersonalContextClaim }>(`/v1/claims/${encodeURIComponent(id)}/${action}`, {
-    method: 'POST', body: JSON.stringify(action === 'correct' ? { version, text } : { version }),
-  })).claim
 }
 
 // --- Growth (SAI-V4-PRODUCTION-M6a): MVP-004 Outcomes and MVP-005 Proposals, existing contracts only ---
@@ -2503,4 +2494,94 @@ export function runtimeSandboxStatus(): Promise<SandboxStatus> {
 
 export async function runtimeSandboxAction(action: 'start' | 'reset' | 'stop'): Promise<void> {
   await fetchJson(`/v1/sandbox/${action}`, { method: 'POST', body: '{}' }, BASE)
+}
+
+// ── Topic page: summary versions and the claim store (ADR-112) ──
+
+export interface SummaryVersion { id: string; n: number; text: string; why: string; source_ids: string[]; at: string }
+
+/** Every version of one summary, oldest first. `subjectId` is the essence key, such as `topic:<name>`. */
+export async function runtimeSummaryVersions(subjectId: string, language = ''): Promise<SummaryVersion[]> {
+  const q = language ? `?language=${encodeURIComponent(language)}` : ''
+  return (await fetchJson<{ versions: SummaryVersion[] }>(`/v1/versions/${encodeURIComponent(subjectId)}${q}`)).versions ?? []
+}
+
+export type ClaimStatus = 'candidate' | 'confirmed' | 'rejected' | 'retired' | 'archived'
+export type ClaimAction = 'confirm' | 'correct' | 'reject' | 'retire' | 'archive' | 'restore'
+export type ClaimBucket = 'support' | 'quote_only' | 'mismatch' | 'counter'
+
+export interface ClaimEvidenceView {
+  id: string
+  side: 'support' | 'counter'
+  ref: { source_id: string; segment_id: string | null; quote: string; independence_key: string; source_rev: string | null; origin: string }
+  quote_check: { label?: string }
+  support_label: 'ENTAILED' | 'CONTRADICTED' | 'NEUTRAL' | 'UNCHECKED'
+  model: string | null
+  /** False: written for an earlier wording, kept as history and not counted. */
+  current: boolean
+  counted: ClaimBucket | null
+  at: string
+}
+
+export interface TopicClaim {
+  id: string
+  version: number
+  text: string
+  status: ClaimStatus
+  review: 'none' | 'disputed'
+  conditions: string[]
+  support: ClaimEvidenceView[]
+  counter: ClaimEvidenceView[]
+  /** Only ENTAILED evidence; the other three are never support. */
+  support_count: number
+  quote_only_count: number
+  mismatch_count: number
+  counter_count: number
+  at: string
+}
+
+export interface ClaimIntegrity { skipped_lines: number; duplicate_ops: number; invalid_ops: number }
+
+export async function runtimeTopicClaims(topicId: string, all = false): Promise<{ claims: TopicClaim[]; integrity: ClaimIntegrity }> {
+  return fetchJson(`/v1/claims?topic_id=${encodeURIComponent(topicId)}${all ? '&status=all' : ''}`)
+}
+
+export interface ClaimVersionRow { version: number; text: string; status: ClaimStatus; event: string; by: 'sai' | 'owner'; at: string }
+
+/** Every version of one claim, oldest first. */
+export async function runtimeClaimVersions(id: string): Promise<ClaimVersionRow[]> {
+  return (await fetchJson<{ versions: ClaimVersionRow[] }>(`/v1/claims/${encodeURIComponent(id)}`)).versions ?? []
+}
+
+/** One Owner decision on the version the Owner saw, for library and Personal Context claims alike. 409 stale_version, bad_transition or duplicate_of when it no longer fits; 400 text_empty, text_too_long or not_supported_for_personal_context. */
+export async function runtimeClaimAct(id: string, action: ClaimAction, version: number, text?: string): Promise<TopicClaim> {
+  const body = action === 'correct' ? { version, text } : { version }
+  return (await fetchJson<{ claim: TopicClaim }>(`/v1/claims/${encodeURIComponent(id)}/${action}`, { method: 'POST', body: JSON.stringify(body) })).claim
+}
+
+export interface SupportCheckPreview {
+  ok: boolean
+  error: 'no_model' | 'nothing_to_check' | null
+  purpose: string
+  provider: string | null
+  models: string[]
+  evidence: number
+  calls: number
+  /** Upper bound, one token per character. Sai has no price table, so `price` stays null. */
+  tokens_est: number
+  price: null
+  scope: string
+}
+
+/** What a semantic check of this topic would send. Calls no model. */
+export async function runtimeSupportCheckPreview(topicId: string): Promise<SupportCheckPreview> {
+  return (await fetchJson<{ preview: SupportCheckPreview }>(`/v1/claims/support-check?topic_id=${encodeURIComponent(topicId)}`)).preview
+}
+
+export interface SupportCheckResult { provider: string; model: string; asked: number; labelled: number; claims: TopicClaim[] }
+
+/** Runs the check under the consent built from the preview the Owner saw. */
+export async function runtimeSupportCheck(topicId: string, shown: SupportCheckPreview): Promise<SupportCheckResult> {
+  const consent = { purpose: shown.purpose, provider: shown.provider, models: shown.models, scope: shown.scope }
+  return fetchJson('/v1/claims/support-check', { method: 'POST', body: JSON.stringify({ topic_id: topicId, consent }) })
 }

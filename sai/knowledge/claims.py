@@ -424,6 +424,23 @@ class ClaimStore:
             return (self._view(claim_id, state), list(state.versions.get(claim_id, [])),
                     list(state.topics.get(claim_id, [])), dict(state.integrity))
 
+    def to_check(self, topic_id: str) -> list[dict[str, Any]]:
+        """The evidence a consented model may label now, in support.model_check's shape: on a listed claim's
+        current wording, quote check passed, still quote-only, no model label yet, and kept by support.to_ask."""
+        with self._lock:
+            state = self._load()
+            claims = [c for c in (self._view(cid, state) for cid in state.versions
+                                  if any(t.topic_id == topic_id for t in state.topics.get(cid, [])))
+                      if c.status in (CANDIDATE, CONFIRMED)]
+            rows = []
+            for c in claims:
+                for ev in c.support:
+                    if ev.current and ev.counted == "quote_only" and ev.model_label is None:
+                        sup = state.latest_support(ev.id)
+                        rows.append({"id": ev.id, "text": c.text, "citations": [{"quote": ev.ref.quote}],
+                                     "support": {"checks": list(sup.checks) if sup else []}})
+        return support.to_ask(rows)
+
     def integrity(self) -> dict[str, int]:
         with self._lock:
             return dict(self._load().integrity)

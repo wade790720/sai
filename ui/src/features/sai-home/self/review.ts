@@ -1,4 +1,4 @@
-import { runtimePersonalContextClaimAct, type PersonalContextClaimAction, type SelfDocItem, type SelfDocument } from '../../../lib/runtimeApi'
+import { runtimeClaimAct, type ClaimAction, type SelfDocItem, type SelfDocument } from '../../../lib/runtimeApi'
 import { loadSelfModel, SELF_CATEGORIES } from './claims'
 
 /** PC-REVIEW-001: the simple review screen for Personal Context candidates. */
@@ -26,7 +26,7 @@ export type ReviewSource = {
  */
 export function claimsSource(): ReviewSource {
   let seen = new Map<string, number>()
-  const act = (id: string, action: PersonalContextClaimAction, text?: string) => runtimePersonalContextClaimAct(id, action, seen.get(id) ?? 0, text)
+  const act = (id: string, action: ClaimAction, text?: string) => runtimeClaimAct(id, action, seen.get(id) ?? 0, text)
   return {
     async load() {
       const { statements } = await loadSelfModel('candidate')

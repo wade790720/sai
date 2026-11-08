@@ -26,16 +26,19 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
 SEED = 300
-VERSION = 2
+VERSION = 3
 MARKER = ".sai-ui-fixture"
 WS = "workspace.local-default"
 
 #: scenario -> counts. Heavy asks for at least these numbers (SAI-300).
 SCENARIOS: dict[str, dict[str, int]] = {
-    "empty": dict(domains=0, sources=0, concepts=0, threads=0, context=0, world_domains=0, unknowns=0),
-    "sparse": dict(domains=1, sources=3, concepts=2, threads=1, context=3, world_domains=2, unknowns=0),
-    "heavy": dict(domains=40, sources=2000, concepts=120, threads=300, context=200, world_domains=40, unknowns=3),
+    "empty": dict(domains=0, sources=0, concepts=0, threads=0, context=0, world_domains=0, unknowns=0, claims=0),
+    "sparse": dict(domains=1, sources=3, concepts=2, threads=1, context=3, world_domains=2, unknowns=0, claims=2),
+    "heavy": dict(domains=40, sources=2000, concepts=120, threads=300, context=200, world_domains=40, unknowns=3, claims=60),
 }
+#: The label a fixture writes where a consented model would. Named so nobody reads it as a real model's answer.
+FIXTURE_MODEL = "fixture/no-model"
+LANGUAGE = "zh-TW"
 BATCH = 100  # CollectionService saves its whole state per staged file, so one big collection is quadratic.
 
 _WORDS_ZH = "行銷 心理學 設計 資料 模型 學習 專案 習慣 閱讀 研究 寫作 時間 預算 健康 旅行 語言 投資 流程 團隊 品牌".split()
@@ -253,6 +256,64 @@ def _write_world(spec: dict[str, int]) -> dict[str, int]:
     return {"world_domains": len(names), "placements": sum(len(p) for p in plan), "links": len(links)}
 
 
+def _write_topic_record(count: int, library: Any, shelves: dict[str, tuple[str, str]]) -> dict[str, int]:
+    """Summary versions and claims on the first topic shelf, through the real stores. Claim n takes the n % 6-th
+    state: candidate, confirmed with a fixture ENTAILED, disputed, rejected, archived, a 400-character candidate."""
+    from sai.knowledge.claims import MAX_TEXT, ClaimStore, EvidenceRef, counter_quote_check
+    from sai.runtime.support import SUPPORT_VERSION
+    from sai.runtime.versions import add_version
+
+    if not count or not shelves:
+        return {"claims": 0, "versions": 0}
+    first = next(iter(shelves.values()))
+    same = [sid for sid, shelf in shelves.items() if shelf == first]
+    others = [sid for sid, shelf in shelves.items() if shelf != first] or same
+    core = types.SimpleNamespace(library=library, workspace_id=WS)
+    texts = ["這個主題的來源談到學習與習慣。", "這個主題的來源談到學習、習慣與閱讀，第二次萃取多了閱讀。",
+             "這個主題的來源談到學習、習慣與閱讀。新加入的來源補上寫作。", "四份來源都談到學習與習慣；閱讀與寫作各有一份。"]
+    whys = ["first", "membership_changed", "source_changed", "regenerated"]
+    versions = 0
+    for n in range(2 if count < 10 else 4):
+        versions += add_version(core, f"topic:{first[1]}", texts[n], whys[n], same, LANGUAGE) is not None
+
+    def ref(sid: str, origin: str) -> tuple[EvidenceRef, str]:
+        # Staged segments are dicts, active ones objects. The first segment with a comma is a body sentence.
+        texts = [str((s.get("text") if isinstance(s, dict) else getattr(s, "text", "")) or "") for s in library.segments(sid)]
+        text = next((t for t in texts if "，" in t), texts[-1])
+        quote = text.split("，")[0][:60]
+        page = library.page(sid) or {}
+        return EvidenceRef(source_id=sid, quote=quote, independence_key=sid, source_rev=page.get("content_hash"),
+                           context=text[:400], origin=origin), text
+
+    store = ClaimStore.for_library(library)
+    made = 0
+    for n in range(count):
+        evidence, _text = ref(same[n % len(same)], "essence")
+        mark = "".join("甲乙丙丁戊己庚辛壬癸"[int(d)] for d in str(n))  # a numeral would fail the figure check
+        text = f"{evidence.quote}（{mark}）"
+        if n % 6 == 5:
+            text = (text + "，" + "這是一條很長的主張" * 60)[:MAX_TEXT]
+        claim = store.propose(text, [evidence], [{"label": "SUPPORTED", "basis": "fixture"}])
+        if claim is None:
+            continue
+        made += 1
+        kind = n % 6
+        if kind in (1, 2):
+            claim = store.act(claim.id, "confirm", claim.version)
+            if kind == 1:
+                store.set_support(claim.support[0].id, "ENTAILED", FIXTURE_MODEL, SUPPORT_VERSION)
+            else:
+                counter, source_text = ref(others[n % len(others)], "contradiction")
+                claim = store.add_evidence(claim.id, "counter", counter,
+                                           counter_quote_check(source_text, counter.quote, source_id=counter.source_id))
+                store.set_support(claim.counter[-1].id, "CONTRADICTED", FIXTURE_MODEL, SUPPORT_VERSION)
+        elif kind == 3:
+            store.act(claim.id, "reject", claim.version)
+        elif kind == 4:
+            store.act(claim.id, "archive", claim.version)
+    return {"claims": made, "versions": versions}
+
+
 def _size(path: Path) -> int:
     return sum(f.stat().st_size for f in path.rglob("*") if f.is_file())
 
@@ -305,6 +366,7 @@ def generate(scenario: str, root: Path, *, force: bool = False) -> dict[str, Any
     # Last, because activating a source shelves it again under its computed domain.
     for sid, (domain, topic) in shelves.items():
         library.shelve(sid, by="sai", reason="fixture", domain=domain, topic=topic)
+    topic_record = _write_topic_record(spec["claims"], library, shelves)
     if spec["concepts"]:
         _write_concepts(rng, spec["concepts"], source_ids)
     _write_threads(rng, spec["threads"], heavy, conversations, spec["unknowns"])
@@ -319,6 +381,7 @@ def generate(scenario: str, root: Path, *, force: bool = False) -> dict[str, Any
     return {"scenario": scenario, "root": str(root), "skipped": False, "sources": len(source_ids),
             "active_sources": active, "domains": spec["domains"], "concepts": spec["concepts"],
             "threads": spec["threads"], "context": spec["context"], "world": world, "unknowns": spec["unknowns"],
+            **topic_record,
             "bytes": _size(data),
             "seconds": round(time.perf_counter() - started, 1), "text_sha256": digest.hexdigest()[:16]}
 

@@ -19,7 +19,7 @@ fx = importlib.util.module_from_spec(_SPEC)
 _SPEC.loader.exec_module(fx)
 
 # The full heavy scenario takes minutes; the test runs the same generator on a smaller heavy spec.
-SMALL_HEAVY = dict(domains=40, sources=40, concepts=10, threads=10, context=20, world_domains=40, unknowns=3)
+SMALL_HEAVY = dict(domains=40, sources=40, concepts=10, threads=10, context=20, world_domains=40, unknowns=3, claims=12)
 
 
 @pytest.fixture(autouse=True)
@@ -55,7 +55,10 @@ def _counts(root: Path, monkeypatch) -> dict:
                 "world_domains": graph["domain_count"], "placements": graph["placement_count"],
                 "concepts": graph["knowledge_node_count"],
                 "links": len(_get(base, "/v1/world/links")["links"]),
-                "unknowns": len(_get(base, "/v1/world/unknowns")["unknowns"])}
+                "unknowns": len(_get(base, "/v1/world/unknowns")["unknowns"]),
+                "claims": _get(base, "/v1/claims?scope=library&status=all")["count"],
+                "disputed": _get(base, "/v1/claims?scope=library&review=disputed")["count"],
+                "topic_ids": sum(1 for d in tree["domains"] for t in d["topics"] if t.get("topic_id"))}
     finally:
         httpd.shutdown()
         httpd.server_close()
@@ -69,10 +72,15 @@ def test_runtime_reports_the_scenario(scenario, tmp_path, monkeypatch):
     root = tmp_path / scenario
     monkeypatch.setenv("SAI_ROOT", str(root))
     monkeypatch.setenv("SAI_REQUIRE_ISOLATED_ROOT", "1")
-    world = fx.generate(scenario, root)["world"]
+    made = fx.generate(scenario, root)
+    world = made["world"]
     got = _counts(root, monkeypatch)
     candidates = got.pop("candidates")
-    assert got == {**{k: spec[k] for k in ("domains", "sources", "threads", "context", "world_domains", "unknowns")},
+    disputed, topic_ids = got.pop("disputed"), got.pop("topic_ids")
+    assert (disputed > 0) == (scenario == "heavy"), "heavy holds a disputed claim for the review marks"
+    assert (topic_ids > 0) == bool(spec["claims"]), "a topic with claims carries its topic_id in the library tree"
+    assert made["versions"] == (0 if scenario == "empty" else 2 if scenario == "sparse" else 4)
+    assert got == {**{k: spec[k] for k in ("domains", "sources", "threads", "context", "world_domains", "unknowns", "claims")},
                    "concepts": spec["concepts"], "placements": world["placements"], "links": world["links"]}
     assert (candidates > 0) == (scenario != "empty"), "sparse and heavy hold CANDIDATE items for the review list"
     if scenario == "sparse":
