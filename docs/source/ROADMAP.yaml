@@ -624,7 +624,7 @@ nodes:
   - id: self-model
     title: 分層自我模型
     layer: self
-    status: planned
+    status: shipped
     tickets:
       - SAI-311
     state_key:

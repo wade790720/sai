@@ -25,6 +25,7 @@ const adapter = (over: Partial<ReplicaAdapter>): ReplicaAdapter => ({
   openPanel: () => undefined, startTour: () => undefined, onView: () => undefined, onTheme: () => undefined,
   weekly: { load: () => Promise.reject(new Error('not used')), write: () => Promise.reject(new Error('not used')) },
   library: { mount: () => undefined, crumbs: () => [], domainShelf: () => null, palette: () => [], staged: () => 0 },
+  self: { mount: () => undefined },
   ...over,
 })
 

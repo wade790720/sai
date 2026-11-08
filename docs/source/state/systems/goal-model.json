@@ -1,4 +1,5 @@
 {
-  "status": "planned",
-  "note": "Workspace content + Kernel schema when implemented"
+  "status": "verified",
+  "maturity": "VERIFIED",
+  "note": "SAI-311: the Goal layer of 「Sai 眼中的你」: Personal Context GOAL items read as claims, same contract and actions as the Self layer (see systems.self-model). No goal-led suggestions yet (v2.5)."
 }

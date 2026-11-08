@@ -717,6 +717,11 @@ def personal_context_get(store: Any, workspace_id: str, claim_id: str) -> Claim:
     return _pc_claim(claim_id, chain, workspace_id)
 
 
+def personal_context_claim_ids(store: Any, workspace_id: str) -> dict[str, tuple[str, int]]:
+    """{current item id: (claim id, version)}, so a view of the items can act through the claim contract."""
+    return {chain[-1].id: (root, len(chain)) for root, chain in _pc_chains(store, workspace_id).items()}
+
+
 def personal_context_act(store: Any, workspace_id: str, claim_id: str, action: str, version: int,
                          text: Optional[str] = None) -> Claim:
     """The Owner's action, checked against the chain length, then handed to the existing store path."""
@@ -755,4 +760,4 @@ def personal_context_act(store: Any, workspace_id: str, claim_id: str, action: s
 __all__ = ["ACTIONS", "Claim", "ClaimError", "ClaimEvidence", "ClaimGuard", "ClaimOp", "ClaimStore", "ClaimSupport",
            "ClaimTopic", "ClaimVersion", "EvidenceRef", "EvidenceView", "FILE_NAME", "PERSONAL_SCOPE", "claim_keys",
            "counter_quote_check",
-           "personal_context_act", "personal_context_claims", "personal_context_get"]
+           "personal_context_act", "personal_context_claim_ids", "personal_context_claims", "personal_context_get"]

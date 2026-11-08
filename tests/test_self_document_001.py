@@ -247,6 +247,34 @@ def test_correcting_a_guess_rejects_it(cores, shared, http):  # §10 test 4
     assert changes["corrected"]["previous"]["content"] == "你想跑馬拉松"
 
 
+def test_document_items_name_their_claim_and_act_through_it(cores, shared, http):
+    """Sai's view of you reads the items and acts on them as claims: the id is the chain's root, the version its length."""
+    pc = shared["personal_context"]
+    root = pc.create(category="VALUE", title="慢", content="你寧可慢，也不要資料外流", workspace_id=A)
+    guess = pc.create(category="GOAL", title="半馬", content="你想跑半馬", origin="INFERRED",
+                      provenance="future_inference_proposal", workspace_id=A)
+
+    def doc_claim(category: str) -> dict:
+        section = _section(http(cores[A], "GET", "/v1/self/document")[1]["document"], category)
+        (item,) = section["confirmed"] + section["candidates"]
+        return item["claim"]
+
+    assert doc_claim("VALUE") == {"id": root.id, "version": 1}
+    status, body = http(cores[A], "POST", f"/v1/claims/{root.id}/correct", {"version": 1, "text": "你重視資料的邊界"})
+    assert status == 200 and body["claim"]["version"] == 2
+    assert doc_claim("VALUE") == {"id": root.id, "version": 2}
+    _, listed = http(cores[A], "GET", "/v1/claims?scope=personal_context:VALUE")
+    assert [(c["id"], c["version"], c["text"]) for c in listed["claims"]] == [(root.id, 2, "你重視資料的邊界")]
+    # The version the person saw is checked before anything is written.
+    assert http(cores[A], "POST", f"/v1/claims/{root.id}/reject", {"version": 1})[1]["error"] == "stale_version"
+    status, _ = http(cores[A], "POST", f"/v1/claims/{guess.id}/reject", {"version": doc_claim("GOAL")["version"]})
+    assert status == 200
+    gone = {c["item_id"]: c["kind"] for c in http(cores[A], "GET", "/v1/self/document")[1]["document"]["changes"]}
+    assert gone[guess.id] == "rejected"  # crossed out, and the old version stays readable in the change list
+    # Another Workspace sees none of it.
+    assert http(cores[B], "GET", "/v1/claims?scope=personal_context")[1]["claims"] == []
+
+
 @pytest.mark.parametrize("failing_step", ["write_new", "retire_old"])
 def test_correct_leaves_the_old_item_unchanged_when_a_step_fails(shared, monkeypatch, failing_step):
     """P3: the new item is written first, the old one retired second. If either append

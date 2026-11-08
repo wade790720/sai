@@ -125,5 +125,35 @@
     "fromInstagram": "來自 Instagram 貼文",
     "fromInstagramMonth": "來自 {{month}} 的 Instagram 貼文",
     "createdAt": "建立於 {{date}}"
+  },
+  "model": {
+    "title": "Sai 眼中的你",
+    "subtitle": "每一句都是 Sai 對你的一個看法，附上來源。不對就劃掉，舊版留在更正紀錄裡。",
+    "changes": "更正紀錄",
+    "layer": {
+      "self": "自我",
+      "goal": "目標",
+      "other": "其他脈絡"
+    },
+    "layerEmpty": {
+      "self": "還沒有你重視、偏好或感興趣的事。",
+      "goal": "還沒有目標。跟 Sai 說說你想做到的事。"
+    },
+    "period": {
+      "recent": "這陣子的你",
+      "year": "今年的你",
+      "earlier": "以前的你"
+    },
+    "empty": "Sai 還不認識你。寫下第一條個人脈絡，這裡就會出現 Sai 眼中的你。",
+    "start": "寫下第一條個人脈絡"
+  },
+  "claim": {
+    "rejected": "已劃掉。舊版留在更正紀錄裡。",
+    "error": {
+      "stale": "這一句剛在別處改過。已重新讀取，請再看一次。",
+      "duplicate": "已經有一句意思一樣的。",
+      "text": "更正的文字要有 1 到 400 字。",
+      "notSupported": "這一句不能這樣做。"
+    }
   }
 }

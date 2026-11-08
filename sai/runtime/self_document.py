@@ -281,8 +281,10 @@ def _source_turn(core: Any, item: Any, thread: Any) -> Optional[dict[str, Any]]:
     return {"state": "missing"}
 
 
-def _item_view(core: Any, item: Any) -> dict[str, Any]:
-    return {**item.to_safe_dict(), "source": _source(core, item)}
+def _item_view(core: Any, item: Any, claims: dict[str, tuple[str, int]]) -> dict[str, Any]:
+    claim = claims.get(item.id)
+    return {**item.to_safe_dict(), "source": _source(core, item),
+            "claim": {"id": claim[0], "version": claim[1]} if claim else None}
 
 
 def _changes(items: list[Any], now: datetime) -> list[dict[str, Any]]:
@@ -320,7 +322,10 @@ def generation_route(core: Any) -> Optional[dict[str, Any]]:
 
 def build_document(core: Any) -> dict[str, Any]:
     """Built on each read for this runtime's Workspace only (W1 contract); never stored."""
+    from sai.knowledge.claims import personal_context_claim_ids
+
     ws = core.workspace_id
+    claims = personal_context_claim_ids(core.personal_context, ws)
     every: list[Any] = []
     sections = []
     for cat in CATEGORIES:
@@ -331,8 +336,8 @@ def build_document(core: Any) -> dict[str, Any]:
         sections.append({
             "category": cat,
             "narrative": narrative.to_safe_dict() if narrative else None,
-            "confirmed": [_item_view(core, i) for i in active if is_settled(i)],
-            "candidates": [_item_view(core, i) for i in active if not is_settled(i)],
+            "confirmed": [_item_view(core, i, claims) for i in active if is_settled(i)],
+            "candidates": [_item_view(core, i, claims) for i in active if not is_settled(i)],
         })
     return {"sections": sections, "changes": _changes(every, datetime.now(timezone.utc)),
             "route": generation_route(core)}

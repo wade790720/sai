@@ -18,9 +18,9 @@ Sai v0.1 — LIVING UNIVERSE v0.1. Mode: REAL-USAGE / CONTROLLED EXPANSION. LIVI
 
 ## Systems
 
-111 systems: 94 verified, 8 partial, 5 not-implemented, 3 planned, 1 exists-unverified.
+111 systems: 96 verified, 8 partial, 5 not-implemented, 1 exists-unverified, 1 planned.
 
-Not verified: context-manager (exists-unverified), memory-manager (partial), learning-engine (partial), daily-letter (partial), self-review (not-implemented), sai-core-persistent-conversation-memory (not-implemented), guardian-engine (partial), sai-kernel (planned), sai-workspace (not-implemented), knowledge-pack (not-implemented), sai-template (not-implemented), knowledge-universe (partial), knowledge-ingestion (partial), triggered-discovery (partial), self-model (planned), goal-model (planned), living-004-epic (partial).
+Not verified: context-manager (exists-unverified), memory-manager (partial), learning-engine (partial), daily-letter (partial), self-review (not-implemented), sai-core-persistent-conversation-memory (not-implemented), guardian-engine (partial), sai-kernel (planned), sai-workspace (not-implemented), knowledge-pack (not-implemented), sai-template (not-implemented), knowledge-universe (partial), knowledge-ingestion (partial), triggered-discovery (partial), living-004-epic (partial).
 
 ## Where the rest is
 
