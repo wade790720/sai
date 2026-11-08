@@ -43,6 +43,7 @@ export interface ReplicaAdapter {
   mock: boolean
   /** Development build: 週回顧 always shows, and `?weekly=locked` or `?weekly=new` simulates the two states. A production build passes false. */
   dev: boolean
+  text(key: string, vars?: Record<string, unknown>): string
   dateline: string
   greeting: string
   /** Escaped HTML for the real sections of today's letter. */
@@ -50,7 +51,7 @@ export interface ReplicaAdapter {
   /** Today's letter as escaped HTML: the summary chips and the body. Read on every draw, so a late answer shows. */
   letter(): { props: string; html: string }
   /** Largest first. */
-  domains: { id: string; label: string; count: number; unit: string; concepts: { id: string; label: string; n: number }[] }[]
+  domains: { id: string; label: string; count: number; concepts: { id: string; label: string; n: number }[] }[]
   /** Domain pairs that share a concept (a domain id is a `domains[].id`). */
   links: { a: string; b: string; count: number; since: string; concepts: { id: string; label: string }[] }[]
   /** One stored snapshot per day, oldest first. null when the history could not be read. */
@@ -96,6 +97,7 @@ export interface ReplicaHandle {
   relabelDomain(domainId: string, label: string): void
   /** A library screen finished drawing: redraw the breadcrumb and the margin notes. */
   libraryDrawn(): void
+  relabel(): void
   /** The library's sources changed: draw the timeline again so its rows pick up their names, and the star map's 待歸架 with the new count. */
   redrawTimeline(): void
   destroy(): void

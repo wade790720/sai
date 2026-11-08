@@ -3,13 +3,14 @@
  *
  * The star map's 待歸架 marker shows how many sources wait to be activated, goes to 新進來源, and is gone at zero.
  */
+import { zhText } from './zhText.testing'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { LibraryRoute, ReplicaAdapter, ReplicaHandle } from './engine'
 import { startReplica } from './engine'
 import { MARKUP } from './markup'
 
 const adapter = (over: Partial<ReplicaAdapter> = {}): ReplicaAdapter => ({
-  mock: false, dev: true, dateline: '', greeting: '', todayHTML: '', letter: () => ({ props: '', html: '' }),
+  mock: false, dev: true, text: zhText, dateline: '', greeting: '', todayHTML: '', letter: () => ({ props: '', html: '' }),
   domains: [], links: [], unknowns: [], districts: null, setAutomation: async () => undefined, history: null,
   concept: () => undefined, threads: () => [], openChat: () => undefined, send: () => undefined, search: () => undefined,
   openPanel: () => undefined, startTour: () => undefined, onView: () => undefined, onTheme: () => undefined,
@@ -22,7 +23,7 @@ const adapter = (over: Partial<ReplicaAdapter> = {}): ReplicaAdapter => ({
 })
 
 const domains = (n: number): ReplicaAdapter['domains'] =>
-  Array.from({ length: n }, (_, i) => ({ id: `d${i}`, label: `區域${i}`, count: 5 + i * 7, unit: '個概念', concepts: [] }))
+  Array.from({ length: n }, (_, i) => ({ id: `d${i}`, label: `區域${i}`, count: 5 + i * 7, concepts: [] }))
 
 let root: HTMLElement
 let handle: ReplicaHandle | null = null

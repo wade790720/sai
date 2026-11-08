@@ -1,0 +1,483 @@
+{
+  "chip": {
+    "real": "Real data",
+    "partial": "Partly real data",
+    "mock": "MOCK · to do"
+  },
+  "map": {
+    "noConcepts": "(no concepts yet)",
+    "bridgeMore_one": "{{name}} and {{count}} shared",
+    "bridgeMore_other": "{{name}} and {{count}} shared",
+    "intake": "To shelve",
+    "intakeCount_one": "{{count}} new source",
+    "intakeCount_other": "{{count}} new sources",
+    "knowledge": "Knowledge",
+    "you": "You",
+    "concepts_one": "{{count}} concept",
+    "concepts_other": "{{count}} concepts",
+    "terrain": "Terrain",
+    "starMap": "Star map",
+    "now": "Now",
+    "areas_one": "{{count}} area",
+    "areas_other": "{{count}} areas",
+    "noAreas": "The star map has no areas yet.",
+    "importFirst": "Import your first source in the library →",
+    "linksHeading": "Links between domains",
+    "sharedSince_one": "{{count}} shared · since {{when}}",
+    "sharedSince_other": "{{count}} shared · since {{when}}",
+    "helpHint": "Not sure what a color or mark means? Press <b>?</b> at the top right.",
+    "connectsTo": "It connects to",
+    "shared_one": "{{count}} shared concept",
+    "shared_other": "{{count}} shared concepts",
+    "enter": "Enter this area +",
+    "back": "← Back to the star map",
+    "area": "Area",
+    "detailsFailed": "Could not read this domain's details. Refresh and try again.",
+    "originals": "Originals",
+    "seeShelf": "See this domain's shelf in the library",
+    "shelfCount": "{{count}} →",
+    "conceptsHeading": "Concepts",
+    "nameSep": ", "
+  },
+  "chats": {
+    "yours": "Your conversations",
+    "none": "No conversations yet. Type below to start the first one.",
+    "title": "What we have talked about",
+    "sub": "Click one to keep talking. Each remembers which sources it used.",
+    "untitled": "Untitled conversation"
+  },
+  "topic": {
+    "over": "{{domain}} area · Concept",
+    "confirmed": "You confirmed this",
+    "candidate": "Candidate, not confirmed yet",
+    "sources_one": "{{count}} source",
+    "sources_other": "{{count}} sources",
+    "description": "Description",
+    "noDescription": "This concept has no description yet.",
+    "basis": "Based on",
+    "noSources": "No sources",
+    "versions": "Your understanding · Versions and claims",
+    "libraryLoading": "Still reading the library. Open this page again in a moment.",
+    "versionsOn": "Versions and claims are kept on these library topic pages:",
+    "noShelf": "This concept's sources are not on any library topic, so it has no versions or claims yet. Put a source on a topic shelf in the library, then extract its essence.",
+    "basisNote": "<b>Based on</b>",
+    "overEmpty": "Area · Concept",
+    "areaEmpty": "This area has no concepts yet.",
+    "areaImport": "Import a source in the library. Concepts grow once Sai has read it →",
+    "youAreHere": "You are here:",
+    "zoomOut": "− Zoom out"
+  },
+  "index": {
+    "count": "{{count}}",
+    "section": {
+      "library": "Library (new in 8.5)",
+      "real": "Connected to real data",
+      "daily": "Daily use and conversations",
+      "map": "Knowledge and the star map",
+      "tour": "First use and the tour"
+    },
+    "row": {
+      "lib": {
+        "title": "Library",
+        "desc": "Originals, shelf numbers, search, and what needs you. Shelf and source pages each have unfinished slots"
+      },
+      "intake": {
+        "title": "New sources",
+        "desc": "Sources not activated yet and activation consent. Shelf suggestions and routing are MOCK"
+      },
+      "reorg": {
+        "title": "Reorganize proposals",
+        "desc": "Moves, new topics, and renames. Nothing changes until you accept"
+      },
+      "knowledge": {
+        "title": "Knowledge map",
+        "desc": "Concepts, claims, highlights, and filing"
+      },
+      "settings": {
+        "title": "Settings",
+        "desc": "Model providers, keys, and sending switches"
+      },
+      "letter": {
+        "title": "Today's letter",
+        "desc": "The date, greeting, this week's activity, numbers, letter content, and questions are all real data"
+      },
+      "chats": {
+        "title": "Conversation list",
+        "desc": "Your conversations, source shares, and follow-ups are real data. Answer diagrams and thought trails are MOCK"
+      },
+      "review": {
+        "title": "Weekly review",
+        "desc": "The week's numbers come from the change and daily records. A model writes the summary, and each sentence has a basis"
+      },
+      "self": {
+        "title": "Sai's view of you",
+        "desc": "Personal context claims in two layers, self and goals. Each sentence has a source and can be confirmed, corrected, struck out, or put away"
+      },
+      "city": {
+        "title": "Full star map",
+        "desc": "Areas, concepts, links, the timeline, and unreached places are real data. Orbit distance, your side, and terrain are MOCK"
+      },
+      "district": {
+        "title": "Area page",
+        "desc": "Growth, goals, unsettled items, and links are real data. Automation only saves your choice and does not act yet"
+      },
+      "topic": {
+        "title": "Topic page",
+        "desc": "The description and sources are real data. Versions and claims link to the library's topic page"
+      },
+      "tour": {
+        "title": "First tour",
+        "desc": "What Sai is, connecting communities, and writing some personal context"
+      }
+    },
+    "entries_one": "{{count}} entry",
+    "entries_other": "{{count}} entries",
+    "aria": "Sai full screen guide",
+    "lead": "Start from any page and explore Sai along clear paths.",
+    "closeAria": "Close the screen index",
+    "foot": "Real data and MOCK mixed · Features marked MOCK are still to do",
+    "esc": "Esc to close"
+  },
+  "docName": {
+    "today": "Today",
+    "letter": "Today's letter",
+    "chats": "Conversations",
+    "review": "Weekly review",
+    "self": "Sai's view of you",
+    "lib": "Library",
+    "shelf": "Shelf",
+    "src": "Source",
+    "intake": "New sources",
+    "reorg": "Reorganize proposals"
+  },
+  "auto": {
+    "suggest": "Only suggest",
+    "tell": "Do it, then tell me",
+    "do": "Just do it"
+  },
+  "timeline": {
+    "heading": "Our timeline",
+    "named": " “{{name}}”"
+  },
+  "kind": {
+    "source_imported": "Imported a source",
+    "source_activated": "Activated a source",
+    "concept_created": "Proposed a concept",
+    "concept_accepted": "Adopted a concept",
+    "concept_rejected": "Rejected a concept",
+    "concepts_merged": "Merged concepts",
+    "library_restructured": "Reorganized the library",
+    "summary_revised": "Rewrote an understanding",
+    "domain_created": "Proposed an area",
+    "domain_accepted": "Adopted an area",
+    "domain_rejected": "Rejected an area",
+    "personal_context_changed": "Changed personal context",
+    "claim_changed": "Changed a claim"
+  },
+  "wk": {
+    "filter": {
+      "all": "All",
+      "made": "Proposed",
+      "yes": "Adopted",
+      "no": "Rejected"
+    },
+    "noModel": "No model is available now, so this week shows only the numbers.",
+    "writeFailed": "The summary was not written, so this week shows only the numbers. Try again later.",
+    "thisWeek": "This week",
+    "failed": "Could not read this week. Check that Sai is running, then open this page again.",
+    "loading": "Reading this week…",
+    "prev": "← Previous week",
+    "next": "Next week →",
+    "empty": "Nothing was recorded this week.",
+    "importOne": "Import a source in the library →",
+    "filterAria": "Filter by event type",
+    "changes_one": "{{count}} Knowledge change",
+    "changes_other": "{{count}} Knowledge changes",
+    "noneOfKind": "Nothing of this type changed this week",
+    "pickAll": "Choose All to see every change this week.",
+    "plans_one": "Plan confirmed on {{count}} day",
+    "plans_other": "Plan confirmed on {{count}} days",
+    "planItems": "{{done}} / {{total}} items done",
+    "reviews_one": "Wrote a daily review on {{count}} day",
+    "reviews_other": "Wrote a daily review on {{count}} days",
+    "recall_one": "Answered {{count}} daily question",
+    "recall_other": "Answered {{count}} daily questions",
+    "staleNote": "New records came in after this week. The summary above does not include them yet.",
+    "writing": "Writing…",
+    "rewrite": "Rewrite this week's summary",
+    "write": "Ask Sai to write this week's summary",
+    "numbers": "Numbers",
+    "observations": "New observations",
+    "summary": "Summary"
+  },
+  "note": {
+    "libsearch": "Searches titles and full text. I also try synonyms and other languages.",
+    "libneed": "What the library needs you to decide is only here. No red dots will rush you.",
+    "lshelves": "<b>Fixed numbers</b>  Renaming a topic keeps its number, and a used number never goes to another shelf.<br><br>Each thin line is one source. The taller it is, the more often answers cite it. A dashed line is a source not activated yet.<br><br>The library holds the originals. The star map holds the understanding you grew from them.",
+    "less": "<b>Essence</b>  I wrote this after reading every source on this shelf. Each sentence shows its basis: quoted, inferred, or not enough evidence.<br>\"Quoted\" only means the sentence can be found in a source. It does not mean the content is right.<br>Click a sentence to see where the quote is.",
+    "lconf": "<b>Contradiction</b>  Two sources say opposite things. I do not pick a side for you.",
+    "lsrcs": "A source marked \"not activated\" is stored, but I will not use it in answers yet.",
+    "lacts": "\"Open original\" uses an app on this computer. I read a copy and never change the original.",
+    "lgrow": "Solid means a concept you confirmed. Dashed means a candidate, which does not count until you agree.",
+    "lrev": "When a source updates, the old version stays. An answer cites the version it used at the time.",
+    "lcite": "The more it is cited, the more often it helps answer your questions.",
+    "i_health": "This looks like your own record, so I suggest the \"you\" side, not a shelf. Anything on a shelf is used as general knowledge.",
+    "i_scan": "This scan has no text layer. Reading it needs OCR, which you can turn on in Settings later.",
+    "lgrowc": "This is the only step that sends content off this computer, so I always ask first. Activating without growing Knowledge is fine too.",
+    "ljob": "Reorganizing is an authorized job. It goes only to the service named above and can call it once. It is waiting for you, and nothing has moved.",
+    "topicReal": "<b>Real data</b>  The description and sources come from your Knowledge. Versions and claims are on the library's topic page."
+  },
+  "growth": {
+    "unread": "Could not read the daily records, so you cannot look back for now.",
+    "none": "No daily records yet. Sai keeps one for each day the star map is open.",
+    "since": "Recording since {{date}}. After one more day you can look back at how the star map grew.",
+    "domains_one": "{{count}} domain",
+    "domains_other": "{{count}} domains",
+    "links_one": "{{count}} link",
+    "links_other": "{{count}} links",
+    "sized": " · Size is the concept count recorded that day",
+    "off_one": " · Unplaced items and galaxies are not in the daily record, so they are not drawn ({{count}})",
+    "off_other": " · Unplaced items and galaxies are not in the daily record, so they are not drawn ({{count}})",
+    "play": "Play",
+    "stop": "Stop",
+    "aria": "Star map timeline",
+    "rangeAria": "Choose a daily snapshot"
+  },
+  "district": {
+    "thisMonth": "This month",
+    "openRed_one": "“{{title}}” was challenged {{count}} time",
+    "openRed_other": "“{{title}}” was challenged {{count}} times",
+    "openAsk_one": "Asked {{count}} time with no source found: {{title}}",
+    "openAsk_other": "Asked {{count}} times with no source found: {{title}}",
+    "openPen": "Claim “{{title}}” is not confirmed yet",
+    "daysAgo_one": "{{count}} day ago",
+    "daysAgo_other": "{{count}} days ago",
+    "monthsAgo_one": "{{count}} month ago",
+    "monthsAgo_other": "{{count}} months ago",
+    "startedThisMonth": "Started this month",
+    "forMonths_one": "{{count}} month so far",
+    "forMonths_other": "{{count}} months so far",
+    "month": "{{name}}",
+    "sources_one": "{{count}} source",
+    "sources_other": "{{count}} sources",
+    "lastSeen": "Last new content: {{ago}}",
+    "addedSources_one": "{{count}} more source this month",
+    "addedSources_other": "{{count}} more sources this month",
+    "proposed_one": "proposed {{count}} concept",
+    "proposed_other": "proposed {{count}} concepts",
+    "joiner": ",",
+    "period": ".",
+    "noNewConcepts": "No new concepts this month.",
+    "noChange": "Nothing new this month.",
+    "noAdditions": "Nothing added this month.",
+    "howGrew": "How it grew",
+    "growthPending": "Sai records the source count each day. After a month you can see it grow.",
+    "helping": "It helps you with",
+    "unresolved": "Not settled yet",
+    "moreOpen_one": "{{count}} more",
+    "moreOpen_other": "{{count}} more",
+    "saiCan": "Here Sai can",
+    "autoFailed": "Not saved. Press it again.",
+    "autoSaved": "Your choice is saved. No feature acts on it yet.",
+    "nudge_one": "This domain was tidied {{count}} time in the past 30 days (merged concepts). Should Sai \"do it, then tell you\" from now on?",
+    "nudge_other": "This domain was tidied {{count}} times in the past 30 days (merged concepts). Should Sai \"do it, then tell you\" from now on?",
+    "nudgeYes": "Yes, do it and tell me",
+    "nudgeNo": "Keep it to suggestions"
+  },
+  "ctx": {
+    "about": "About: {{name}}"
+  },
+  "hint": {
+    "select": "One click only selects, and its story is on the right. Double-click, press +, or choose Enter this area to zoom in.",
+    "bridge": "A white line shows where two areas share a concept. It appears only when you select one of them.",
+    "frontier": "The fog at the edge is what you asked and I cannot answer well yet. Open it to see how we can move forward.",
+    "first": "First time here",
+    "gotIt": "Got it",
+    "lib": "The library holds the originals. The star map holds the understanding you grew from them. You can find a topic in both."
+  },
+  "frontier": {
+    "why_one": "You asked {{count}} time, and my answer cited no source.",
+    "why_other": "You asked {{count}} times, and my answers cited no source.",
+    "sub_one": "Unknown · asked {{count}} time",
+    "sub_other": "Unknown · asked {{count}} times",
+    "heading": "Places not reached yet",
+    "asked_one": "asked {{count}} time",
+    "asked_other": "asked {{count}} times",
+    "over": "Edge of the unknown",
+    "near": "Near “{{name}}” ·",
+    "youAsked_one": "You asked {{count}} time",
+    "youAsked_other": "You asked {{count}} times",
+    "lead": "We have not reached this place. Shall we go together?",
+    "asked2": "You asked",
+    "question": "“{{q}}”",
+    "whyHeading": "Why I cannot answer well",
+    "forward": "How to move forward",
+    "import": "Import related material into the library →"
+  },
+  "orb": {
+    "idle": "Here, and all is quiet",
+    "think": "Thinking…",
+    "ctx": "Using 3 sources",
+    "learn": "I learned something",
+    "ask": "I have something to ask",
+    "here": "Here"
+  },
+  "pal": {
+    "topic": "Topic · {{name}}",
+    "originals": "All originals",
+    "doc": "Document",
+    "none": "Nothing found. Try other words.",
+    "source": "Source · {{where}}",
+    "placeholder": "Find areas, topics, sources…"
+  },
+  "crumb": {
+    "selected": "{{name}} · selected",
+    "zoomLevels": "− / + zoom level",
+    "select": "Selected",
+    "topic": "Topic",
+    "startHere": "Start exploring from here"
+  },
+  "todo": "Not built yet",
+  "css": {
+    "ask": "Sai wants to ask",
+    "asked": "Answered"
+  },
+  "letter": {
+    "read_one": "Read {{count}} new source",
+    "read_other": "Read {{count}} new sources",
+    "revised_one": "Revised {{count}} understanding",
+    "revised_other": "Revised {{count}} understandings",
+    "proposed_one": "Proposed {{count}} concept",
+    "proposed_other": "Proposed {{count}} concepts",
+    "merged_one": "Merged {{count}} set of concepts",
+    "merged_other": "Merged {{count}} sets of concepts",
+    "context_one": "Updated {{count}} personal context item",
+    "context_other": "Updated {{count}} personal context items",
+    "shelves_one": "Tidied the shelves {{count}} time",
+    "shelves_other": "Tidied the shelves {{count}} times",
+    "importNext": "Import a source and tomorrow's letter will have content.",
+    "contradictions_one": "{{count}} contradiction",
+    "contradictions_other": "{{count}} contradictions",
+    "jobs_one": "Finished {{count}} background job",
+    "jobs_other": "Finished {{count}} background jobs",
+    "questions_one": "{{count}} question",
+    "questions_other": "{{count}} questions",
+    "personalContext": "Personal context",
+    "change": "Change · {{when}}",
+    "recorded": "Saved as a candidate. Sai uses it only after you confirm it in Sai's view of you.",
+    "answerAria": "Answer this question",
+    "save": "Save",
+    "writeFirst": "Write your answer first.",
+    "saveFailed": "Not saved. Please try again.",
+    "loading": "Reading the letter…",
+    "failed": "Could not read it. Check that Sai is running.",
+    "seeContradiction": "See both sides on the library's topic page.",
+    "nothingToday": "Nothing new to write a letter about today.",
+    "noChangeSince": "Nothing has changed since the last letter.",
+    "noChangeYet": "Sai has not recorded any change yet.",
+    "notReady": "The letter is not ready yet.",
+    "retry": "Try again",
+    "noticed": "I noticed",
+    "lead_one": "I want to ask you {{count}} thing.",
+    "lead_other": "I want to ask you {{count}} things."
+  },
+  "greeting": {
+    "morning": "Good morning.",
+    "afternoon": "Good afternoon.",
+    "evening": "Good evening."
+  },
+  "today": {
+    "captures_one": "Saved {{count}}",
+    "captures_other": "Saved {{count}}",
+    "planConfirmed": "Plan confirmed",
+    "reviewed": "Reviewed",
+    "restDay": "Rest day",
+    "noWeek": "Nothing recorded this week yet.",
+    "rest": "Today is a rest day.",
+    "noPlan": "No plan for today yet.",
+    "planInLegacy": "Plan today in the old interface →",
+    "candidate": "Candidate",
+    "noPending": "No Knowledge is waiting for you.",
+    "thisWeek": "This week",
+    "plan": "Today's plan",
+    "pending": "Knowledge to confirm"
+  },
+  "workspace": {
+    "loading": "Reading your data…",
+    "close": "Close"
+  },
+  "nav": {
+    "search": "Search",
+    "today": "Today",
+    "indexTitle": "Open the full screen index (G)",
+    "allScreens": "All screens",
+    "realAria": "Real data entries",
+    "pendingReview": "Waiting for you",
+    "legacy": "Old interface",
+    "recent": "Recently visited",
+    "historyAria": "Navigation history",
+    "back": "Back",
+    "backTitle": "Back (Alt + ←)",
+    "forward": "Forward",
+    "forwardTitle": "Forward (Alt + →)",
+    "ladderAria": "Current location and path"
+  },
+  "tools": {
+    "mockTitle": "Show or hide demo content and MOCK marks (development only)",
+    "mock": "Show MOCK",
+    "helpTitle": "Colors, settings, and keyboard (?)",
+    "themeTitle": "Switch dark or light (T)",
+    "tourTitle": "Choose a tour topic",
+    "tour": "▶ Tour"
+  },
+  "mini": {
+    "title": "Zoom out to the area"
+  },
+  "zoom": {
+    "in": "Zoom in (+)",
+    "out": "Zoom out (−)"
+  },
+  "composer": {
+    "placeholder": "Say something to Sai…",
+    "send": "Send (Enter)",
+    "hint": "− zoom out   + zoom in   ⌘K find",
+    "hintWeekly": "   R weekly review"
+  },
+  "help": {
+    "aria": "Help",
+    "colorsTitle": "Colors and marks: each has one meaning",
+    "purple": "Purple",
+    "purpleDesc": "Sai, and confirmed Knowledge",
+    "blue": "Blue",
+    "blueDesc": "Data in use",
+    "green": "Green",
+    "greenDesc": "Learned and grown",
+    "amber": "Amber",
+    "amberDesc": "Needs your decision",
+    "red": "Red ◆",
+    "redDesc": "Two sources say opposite things",
+    "teal": "Teal dashes",
+    "tealDesc": "Places not reached yet",
+    "white": "White line",
+    "whiteDesc": "You thought about two areas together",
+    "pen": "Dashed base",
+    "penDesc": "Sai inferred it and you have not confirmed",
+    "whenTitle": "When things appear",
+    "starWhen": "With the first area",
+    "links": "Link lines",
+    "linksWhen": "The first time you think about two areas together",
+    "redConflict": "Red contradictions",
+    "redWhen": "The first time two sources disagree",
+    "reviewWhen": "After a full week",
+    "selfWhen": "When I remember 10 or more things about you",
+    "terrainWhen": "I suggest it past 20 areas",
+    "mockTitle": "MOCK marks",
+    "mockBody": "Unfinished parts say only \"Not built yet\" by default. Turn on Show MOCK at the top to see demo content with a dashed frame and \"MOCK · to do\". The dashed frame stays only on unfinished parts, and finished features show real data with the switch on or off. The full list is in All screens.",
+    "reduceMotion": "Reduce motion",
+    "reduceMotionDesc": "The orb only fades, lines do not flow, and screen transitions are skipped",
+    "keyboardTitle": "Keyboard",
+    "keys1": "− + zoom · ⌘K search ·",
+    "keysWeekly": "R weekly review ·",
+    "keys2": "T dark or light · ? this page · Esc close"
+  }
+}

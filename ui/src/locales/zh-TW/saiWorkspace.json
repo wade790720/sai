@@ -1,0 +1,483 @@
+{
+  "chip": {
+    "real": "真資料",
+    "partial": "部分真資料",
+    "mock": "MOCK · 待補"
+  },
+  "map": {
+    "noConcepts": "（還沒有概念）",
+    "bridgeMore_one": "{{name}} 等 {{count}} 個",
+    "bridgeMore_other": "{{name}} 等 {{count}} 個",
+    "intake": "待歸架",
+    "intakeCount_one": "{{count}} 份新來源",
+    "intakeCount_other": "{{count}} 份新來源",
+    "knowledge": "知識",
+    "you": "你",
+    "concepts_one": "{{count}} 個概念",
+    "concepts_other": "{{count}} 個概念",
+    "terrain": "地形",
+    "starMap": "星圖",
+    "now": "現在",
+    "areas_one": "{{count}} 個區域",
+    "areas_other": "{{count}} 個區域",
+    "noAreas": "星圖上還沒有區域。",
+    "importFirst": "到圖書館匯入第一份來源 →",
+    "linksHeading": "領域之間的連結",
+    "sharedSince_one": "{{count}} 個共用概念 · {{when}} 起",
+    "sharedSince_other": "{{count}} 個共用概念 · {{when}} 起",
+    "helpHint": "不確定某個顏色或標記的意思？按右上角的 <b>?</b>。",
+    "connectsTo": "它連到",
+    "shared_one": "{{count}} 個共用概念",
+    "shared_other": "{{count}} 個共用概念",
+    "enter": "走進這一區 ＋",
+    "back": "← 回到星圖",
+    "area": "區域",
+    "detailsFailed": "這個領域的細節讀不到，重新整理再試一次。",
+    "originals": "原件",
+    "seeShelf": "在圖書館看這個領域的書架",
+    "shelfCount": "{{count}} 份 →",
+    "conceptsHeading": "概念",
+    "nameSep": "、"
+  },
+  "chats": {
+    "yours": "你的對話",
+    "none": "還沒有對話。在下方輸入，就會開始第一個。",
+    "title": "我們聊過的事",
+    "sub": "點一則就能接著聊。每一則都記得它用了哪些來源。",
+    "untitled": "未命名的對話"
+  },
+  "topic": {
+    "over": "{{domain}} area · Concept",
+    "confirmed": "你已確認",
+    "candidate": "候選，你還沒確認",
+    "sources_one": "{{count}} 個來源",
+    "sources_other": "{{count}} 個來源",
+    "description": "描述",
+    "noDescription": "這個概念還沒有描述。",
+    "basis": "根據",
+    "noSources": "沒有來源",
+    "versions": "你的理解 · 版本與主張",
+    "libraryLoading": "還在讀取圖書館。稍後再打開這一頁。",
+    "versionsOn": "版本與主張記在這些圖書館主題頁：",
+    "noShelf": "這個概念的來源不在任何圖書館主題上，所以還沒有版本與主張。到圖書館把來源放上主題書架，再萃取精華。",
+    "basisNote": "<b>根據</b>　",
+    "overEmpty": "區域 · 概念",
+    "areaEmpty": "這個區域還沒有概念。",
+    "areaImport": "到圖書館匯入來源，Sai 讀完後會長出概念 →",
+    "youAreHere": "你在這裡：",
+    "zoomOut": "− 往外縮"
+  },
+  "index": {
+    "count": "{{count}} 個",
+    "section": {
+      "library": "圖書館（8.5 新增）",
+      "real": "接上真資料",
+      "daily": "日常與對話",
+      "map": "知識與星圖",
+      "tour": "首次使用與導覽"
+    },
+    "row": {
+      "lib": {
+        "title": "圖書館",
+        "desc": "原件、書架編號、搜尋與需要你的事；書架與來源頁各有未完成的格子"
+      },
+      "intake": {
+        "title": "新進來源",
+        "desc": "尚未啟用的來源與啟用同意；架位建議與分流是 MOCK"
+      },
+      "reorg": {
+        "title": "整理提議",
+        "desc": "移架、開新主題、改名稱，接受了才會動"
+      },
+      "knowledge": {
+        "title": "知識地圖",
+        "desc": "概念、主張、重點與歸檔"
+      },
+      "settings": {
+        "title": "設定",
+        "desc": "模型供應商、金鑰與外送開關"
+      },
+      "letter": {
+        "title": "今天的信",
+        "desc": "日期、問候、本週動態、數字、信的內容與問題都是真資料"
+      },
+      "chats": {
+        "title": "對話列表",
+        "desc": "你的對話、來源比例與接著問是真資料；回答小圖與思考軌跡是 MOCK"
+      },
+      "review": {
+        "title": "週回顧",
+        "desc": "一週的數字來自變更紀錄與每日紀錄；摘要由模型寫，每句有依據"
+      },
+      "self": {
+        "title": "Sai 眼中的你",
+        "desc": "個人脈絡的主張，分自我與目標兩層；每句附來源，可確認、更正、劃掉、收起來"
+      },
+      "city": {
+        "title": "完整星圖",
+        "desc": "區域、概念、連結、時間軸與還沒走到的地方是真資料；軌道距離、你這一側、地形是 MOCK"
+      },
+      "district": {
+        "title": "區域頁",
+        "desc": "成長、目標、未解決的事與連結是真資料；自動化只存下選擇，還不會動作"
+      },
+      "topic": {
+        "title": "主題頁",
+        "desc": "描述與來源是真資料；版本與主張連到圖書館的主題頁"
+      },
+      "tour": {
+        "title": "第一次導覽",
+        "desc": "Sai 是什麼、連結社群、寫幾條個人脈絡"
+      }
+    },
+    "entries_one": "{{count}} 個入口",
+    "entries_other": "{{count}} 個入口",
+    "aria": "Sai 完整畫面導覽",
+    "lead": "從任何頁面出發，沿著清楚的路徑探索 Sai。",
+    "closeAria": "關閉畫面索引",
+    "foot": "真資料與 MOCK 混合 · 標示 MOCK 的功能待補",
+    "esc": "Esc 關閉"
+  },
+  "docName": {
+    "today": "今天",
+    "letter": "今天的信",
+    "chats": "對話",
+    "review": "週回顧",
+    "self": "Sai 眼中的你",
+    "lib": "圖書館",
+    "shelf": "書架",
+    "src": "來源",
+    "intake": "新進來源",
+    "reorg": "整理提議"
+  },
+  "auto": {
+    "suggest": "只建議",
+    "tell": "做了告訴我",
+    "do": "直接做"
+  },
+  "timeline": {
+    "heading": "我們的時間線",
+    "named": " 「{{name}}」"
+  },
+  "kind": {
+    "source_imported": "匯入來源",
+    "source_activated": "啟用來源",
+    "concept_created": "提出概念",
+    "concept_accepted": "採納概念",
+    "concept_rejected": "拒絕概念",
+    "concepts_merged": "合併概念",
+    "library_restructured": "整理圖書館",
+    "summary_revised": "改寫理解",
+    "domain_created": "提出區域",
+    "domain_accepted": "採納區域",
+    "domain_rejected": "拒絕區域",
+    "personal_context_changed": "改過個人脈絡",
+    "claim_changed": "改過主張"
+  },
+  "wk": {
+    "filter": {
+      "all": "全部",
+      "made": "提出",
+      "yes": "採納",
+      "no": "拒絕"
+    },
+    "noModel": "現在沒有可用的模型，這一週先只列數字。",
+    "writeFailed": "這次沒有寫成，這一週先只列數字。請稍後再試。",
+    "thisWeek": "這一週",
+    "failed": "讀不到這一週。請確認 Sai 已啟動，再重新打開這一頁。",
+    "loading": "正在讀這一週…",
+    "prev": "← 上一週",
+    "next": "下一週 →",
+    "empty": "這一週沒有紀錄。",
+    "importOne": "到圖書館匯入一份來源 →",
+    "filterAria": "依事件類型過濾",
+    "changes_one": "知識有 {{count}} 項變動",
+    "changes_other": "知識有 {{count}} 項變動",
+    "noneOfKind": "這一類這週沒有變動",
+    "pickAll": "選「全部」看這週所有的變動。",
+    "plans_one": "確認了 {{count}} 天的計畫",
+    "plans_other": "確認了 {{count}} 天的計畫",
+    "planItems": "完成 {{done}} / {{total}} 件",
+    "reviews_one": "寫了 {{count}} 天的每日回顧",
+    "reviews_other": "寫了 {{count}} 天的每日回顧",
+    "recall_one": "回答了 {{count}} 個每日提問",
+    "recall_other": "回答了 {{count}} 個每日提問",
+    "staleNote": "這週之後又有新紀錄，上面的摘要還沒包含它們。",
+    "writing": "正在寫…",
+    "rewrite": "重寫這週的摘要",
+    "write": "請 Sai 寫這週的摘要",
+    "numbers": "數字",
+    "observations": "新的觀察",
+    "summary": "摘要"
+  },
+  "note": {
+    "libsearch": "搜尋標題和全文。我也會試同義詞和別的語言，例如 Workspace 和「工作區」。",
+    "libneed": "圖書館裡需要你決定的事，只放在這裡。平常不會用紅點催你。",
+    "lshelves": "<b>編號固定</b>　主題改名，編號不變；用過的編號不會再給別的架位。<br><br>每一根細線是一份來源：越高，代表越常被回答引用；虛線是還沒啟用的來源。<br><br>圖書館放原件，星圖放你從原件長出來的理解。",
+    "less": "<b>精華</b>　我讀完這個書架的所有來源寫的。每一句都標出依據：有引文、推論，或證據不足。<br>「有引文」只代表來源裡找得到這句，不代表內容一定是對的。<br>點一句，看引文在哪裡。",
+    "lconf": "<b>矛盾</b>　兩份來源說法相反。我不替你選邊。",
+    "lsrcs": "「尚未啟用」的來源已經暫存，但我還不會在回答裡用它。",
+    "lacts": "「開啟原件」用這台電腦的程式打開。我讀的是副本，原件一個字都沒改。",
+    "lgrow": "實心是你確認過的概念，虛線是候選，你點頭之前不算數。",
+    "lrev": "來源更新時，舊版保留不動；回答引用的是當時那一版。",
+    "lcite": "被引用越多，代表這份越常幫你回答問題。",
+    "i_health": "像你自己的紀錄，所以我建議放到「你」那一側，而不是書架。書架上的東西會被當成一般知識用。",
+    "i_scan": "掃描檔裡沒有文字層。要讀它，需要 OCR，之後可以在設定裡打開。",
+    "lgrowc": "這是唯一會把內容送出這台電腦的步驟，所以一定先問你。只啟用、不長知識，也完全沒問題。",
+    "ljob": "整理是一個有授權的工作：只送到上面寫的服務、只能呼叫一次。它停在「等你決定」，什麼都還沒動。",
+    "topicReal": "<b>真資料</b>　描述與來源來自你的知識庫。版本與主張在圖書館的主題頁。"
+  },
+  "growth": {
+    "unread": "讀不到每日紀錄，暫時不能回看。",
+    "none": "還沒有每日紀錄。星圖開著的每一天，Sai 會留下一份。",
+    "since": "從 {{date}} 開始記錄。再過一天，就能回看星圖怎麼長。",
+    "domains_one": "{{count}} 個領域",
+    "domains_other": "{{count}} 個領域",
+    "links_one": "{{count}} 條連結",
+    "links_other": "{{count}} 條連結",
+    "sized": " · 大小是當天記錄的概念數",
+    "off_one": " · 未分類與星系不在每日紀錄，先不畫（{{count}} 個）",
+    "off_other": " · 未分類與星系不在每日紀錄，先不畫（{{count}} 個）",
+    "play": "播放",
+    "stop": "停止",
+    "aria": "星圖的時間軸",
+    "rangeAria": "選一份每日快照"
+  },
+  "district": {
+    "thisMonth": "這個月",
+    "openRed_one": "「{{title}}」被挑戰過 {{count}} 次",
+    "openRed_other": "「{{title}}」被挑戰過 {{count}} 次",
+    "openAsk_one": "問過 {{count}} 次，沒有找到來源：{{title}}",
+    "openAsk_other": "問過 {{count}} 次，沒有找到來源：{{title}}",
+    "openPen": "主張「{{title}}」還沒確認",
+    "daysAgo_one": "{{count}} 天前",
+    "daysAgo_other": "{{count}} 天前",
+    "monthsAgo_one": "{{count}} 個月前",
+    "monthsAgo_other": "{{count}} 個月前",
+    "startedThisMonth": "這個月開始",
+    "forMonths_one": "已 {{count}} 個月",
+    "forMonths_other": "已 {{count}} 個月",
+    "month": "{{month}} 月",
+    "sources_one": "{{count}} 份來源",
+    "sources_other": "{{count}} 份來源",
+    "lastSeen": "上次有新內容：{{ago}}",
+    "addedSources_one": "這個月多了 {{count}} 份來源",
+    "addedSources_other": "這個月多了 {{count}} 份來源",
+    "proposed_one": "提出 {{count}} 個概念",
+    "proposed_other": "提出 {{count}} 個概念",
+    "joiner": "，",
+    "period": "。",
+    "noNewConcepts": "這個月還沒有新增概念。",
+    "noChange": "這個月沒有新變化。",
+    "noAdditions": "這個月沒有新增。",
+    "howGrew": "它怎麼長大的",
+    "growthPending": "每天記一次來源數，過一個月就看得到它長大的樣子。",
+    "helping": "它在幫你",
+    "unresolved": "還沒解決",
+    "moreOpen_one": "還有 {{count}} 件",
+    "moreOpen_other": "還有 {{count}} 件",
+    "saiCan": "Sai 在這裡可以",
+    "autoFailed": "沒有存成，再按一次。",
+    "autoSaved": "已存下你的選擇。目前還沒有任何功能照它動作。",
+    "nudge_one": "過去 30 天這個領域有 {{count}} 次整理（合併概念）。要讓 Sai 以後「做了再告訴我」嗎？",
+    "nudge_other": "過去 30 天這個領域有 {{count}} 次整理（合併概念）。要讓 Sai 以後「做了再告訴我」嗎？",
+    "nudgeYes": "好，做了再告訴我",
+    "nudgeNo": "維持只建議"
+  },
+  "ctx": {
+    "about": "關於：{{name}}"
+  },
+  "hint": {
+    "select": "點一下只會選取，右邊是它的故事。按兩下、按 +，或按「走進這一區」才會放大。",
+    "bridge": "白色的線：兩個區域共用同一個概念的地方。只在你選到相關區域時出現。",
+    "frontier": "外緣的霧：你問過、但我還答不好的地方。點開看我們可以怎麼往前走。",
+    "first": "第一次看到",
+    "gotIt": "知道了",
+    "lib": "圖書館放原件；星圖放你從原件長出來的理解。同一個主題，兩邊都找得到。"
+  },
+  "frontier": {
+    "why_one": "你問過 {{count}} 次，我的回答都沒有引用任何來源。",
+    "why_other": "你問過 {{count}} 次，我的回答都沒有引用任何來源。",
+    "sub_one": "未知 · 問過 {{count}} 次",
+    "sub_other": "未知 · 問過 {{count}} 次",
+    "heading": "還沒走到的地方",
+    "asked_one": "問過 {{count}} 次",
+    "asked_other": "問過 {{count}} 次",
+    "over": "未知的邊界",
+    "near": "靠近「{{name}}」 · ",
+    "youAsked_one": "你問過 {{count}} 次",
+    "youAsked_other": "你問過 {{count}} 次",
+    "lead": "我們還沒走到這裡。要不要一起去？",
+    "asked2": "你問過",
+    "question": "「{{q}}」",
+    "whyHeading": "為什麼我答不好",
+    "forward": "怎麼往前走",
+    "import": "把相關資料匯入圖書館 →"
+  },
+  "orb": {
+    "idle": "在這裡，一切都很安靜",
+    "think": "正在想…",
+    "ctx": "正在用 3 個來源",
+    "learn": "我學到一件事",
+    "ask": "有事想問你",
+    "here": "在這裡"
+  },
+  "pal": {
+    "topic": "主題 · {{name}}",
+    "originals": "所有原件",
+    "doc": "文件",
+    "none": "找不到。試試別的字。",
+    "source": "來源 · {{where}}",
+    "placeholder": "找區域、主題、來源…"
+  },
+  "crumb": {
+    "selected": "{{name}} · 已選取",
+    "zoomLevels": "− / + 縮放層級",
+    "select": "選取",
+    "topic": "主題",
+    "startHere": "從這裡開始探索"
+  },
+  "todo": "這一塊還沒做",
+  "css": {
+    "ask": "Sai 想問你",
+    "asked": "已回答"
+  },
+  "letter": {
+    "read_one": "讀了 {{count}} 份新來源",
+    "read_other": "讀了 {{count}} 份新來源",
+    "revised_one": "改了 {{count}} 個理解",
+    "revised_other": "改了 {{count}} 個理解",
+    "proposed_one": "提出 {{count}} 個概念",
+    "proposed_other": "提出 {{count}} 個概念",
+    "merged_one": "合併了 {{count}} 組概念",
+    "merged_other": "合併了 {{count}} 組概念",
+    "context_one": "更新了 {{count}} 項個人脈絡",
+    "context_other": "更新了 {{count}} 項個人脈絡",
+    "shelves_one": "整理了 {{count}} 次書架",
+    "shelves_other": "整理了 {{count}} 次書架",
+    "importNext": "匯入一份來源，明天的信就會有內容。",
+    "contradictions_one": "{{count}} 個矛盾",
+    "contradictions_other": "{{count}} 個矛盾",
+    "jobs_one": "完成了 {{count}} 件背景工作",
+    "jobs_other": "完成了 {{count}} 件背景工作",
+    "questions_one": "{{count}} 個問題",
+    "questions_other": "{{count}} 個問題",
+    "personalContext": "個人脈絡",
+    "change": "變更 · {{when}}",
+    "recorded": "已記成候選。到「Sai 眼中的你」確認後，Sai 才會用它。",
+    "answerAria": "回答這個問題",
+    "save": "記下來",
+    "writeFirst": "先寫下你的回答。",
+    "saveFailed": "沒有記下來。請再試一次。",
+    "loading": "正在讀取信⋯",
+    "failed": "讀取失敗。請確認 Sai 已啟動。",
+    "seeContradiction": "到圖書館的主題頁，看矛盾的兩邊。",
+    "nothingToday": "今天沒有新內容可以寫成信。",
+    "noChangeSince": "上次的信之後，沒有新的變化。",
+    "noChangeYet": "Sai 還沒有記到任何變化。",
+    "notReady": "信還沒寫好。",
+    "retry": "再試一次",
+    "noticed": "我注意到",
+    "lead_one": "想問你 {{count}} 件事。",
+    "lead_other": "想問你 {{count}} 件事。"
+  },
+  "greeting": {
+    "morning": "早安。",
+    "afternoon": "午安。",
+    "evening": "晚安。"
+  },
+  "today": {
+    "captures_one": "收錄 {{count}}",
+    "captures_other": "收錄 {{count}}",
+    "planConfirmed": "計畫已確認",
+    "reviewed": "已回顧",
+    "restDay": "休息日",
+    "noWeek": "這一週還沒有紀錄。",
+    "rest": "今天是休息日。",
+    "noPlan": "今天還沒有計畫。",
+    "planInLegacy": "到舊版介面排今天的計畫 →",
+    "candidate": "候選",
+    "noPending": "目前沒有待確認的知識。",
+    "thisWeek": "本週動態",
+    "plan": "今天的計畫",
+    "pending": "待確認的知識"
+  },
+  "workspace": {
+    "loading": "正在讀取你的資料⋯",
+    "close": "關閉"
+  },
+  "nav": {
+    "search": "搜尋",
+    "today": "今天",
+    "indexTitle": "開啟完整畫面索引（G）",
+    "allScreens": "所有畫面",
+    "realAria": "真資料入口",
+    "pendingReview": "待你確認",
+    "legacy": "舊版介面",
+    "recent": "最近造訪",
+    "historyAria": "導覽歷史",
+    "back": "返回上一頁",
+    "backTitle": "返回上一頁（Alt + ←）",
+    "forward": "前往下一頁",
+    "forwardTitle": "前往下一頁（Alt + →）",
+    "ladderAria": "目前位置與導覽路徑"
+  },
+  "tools": {
+    "mockTitle": "顯示或隱藏示範內容與 MOCK 標記（只有開發環境有）",
+    "mock": "顯示 MOCK",
+    "helpTitle": "顏色規則、設定、鍵盤（?）",
+    "themeTitle": "切換深色／淺色（T）",
+    "tourTitle": "選擇導覽主題",
+    "tour": "▶ 導覽"
+  },
+  "mini": {
+    "title": "往外縮到區域"
+  },
+  "zoom": {
+    "in": "往內（+）",
+    "out": "往外縮（−）"
+  },
+  "composer": {
+    "placeholder": "跟 Sai 說說…",
+    "send": "送出（Enter）",
+    "hint": "− 往外縮　+ 往內　⌘K 找",
+    "hintWeekly": "　R 週回顧"
+  },
+  "help": {
+    "aria": "說明",
+    "colorsTitle": "顏色和標記：每一種只有一個意思",
+    "purple": "紫",
+    "purpleDesc": "Sai，以及確認過的知識",
+    "blue": "藍",
+    "blueDesc": "正在用的資料",
+    "green": "綠",
+    "greenDesc": "學到、成長",
+    "amber": "琥珀",
+    "amberDesc": "需要你決定",
+    "red": "紅 ◆",
+    "redDesc": "兩份來源說法相反",
+    "teal": "青 虛線",
+    "tealDesc": "還沒走到的地方",
+    "white": "白線",
+    "whiteDesc": "你把兩個區域想在一起",
+    "pen": "虛線底",
+    "penDesc": "Sai 推論的，你還沒確認",
+    "whenTitle": "什麼時候會出現",
+    "starWhen": "有第一個區域",
+    "links": "連結線",
+    "linksWhen": "你第一次把兩個區域想在一起",
+    "redConflict": "紅色矛盾",
+    "redWhen": "第一次發現兩份來源說法相反",
+    "reviewWhen": "滿一週",
+    "selfWhen": "我記得你 10 件事以上",
+    "terrainWhen": "超過 20 個區域時，我會建議",
+    "mockTitle": "MOCK 標記",
+    "mockBody": "還沒做的部分預設只寫「這一塊還沒做」。打開頂部的「顯示 MOCK」，那些部分會出現示範內容，並帶虛線框和「MOCK · 待補」。虛線框只留在還沒做的地方；已完成的功能不管開關都是真資料。完整清單在「所有畫面」。",
+    "reduceMotion": "減少動態",
+    "reduceMotionDesc": "光球只淡入淡出，線條不流動，畫面切換直接跳過",
+    "keyboardTitle": "鍵盤",
+    "keys1": "− ＋ 縮放 · ⌘K 搜尋 · ",
+    "keysWeekly": "R 週回顧 · ",
+    "keys2": "T 深淺色 · ? 這一頁 · Esc 關閉"
+  }
+}

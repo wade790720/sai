@@ -3,6 +3,7 @@
  *
  * The star map's timeline replays stored daily snapshots only. Fewer than two snapshots means no slider.
  */
+import { zhText } from './zhText.testing'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { ReplicaAdapter, ReplicaHandle } from './engine'
 import { startReplica } from './engine'
@@ -11,7 +12,7 @@ import { MARKUP } from './markup'
 type Snap = NonNullable<ReplicaAdapter['history']>[number]
 const dom = (id: string, n: number) => ({ id, source_count: n, concept_count: n })
 const concept = (id: string) => ({ id: 'c' + id, label: id, n: 1 })
-const domains = ['a', 'b', 'c'].map((id) => ({ id, label: id.toUpperCase(), count: 9, unit: '個概念', concepts: [concept(id)] }))
+const domains = ['a', 'b', 'c'].map((id) => ({ id, label: id.toUpperCase(), count: 9, concepts: [concept(id)] }))
 const HISTORY: Snap[] = [
   { date: '2026-10-01', domains: [dom('a', 2)], links: [] },
   { date: '2026-10-05', domains: [dom('a', 4), dom('b', 3)], links: [{ a: 'a', b: 'b', count: 1 }] },
@@ -19,7 +20,7 @@ const HISTORY: Snap[] = [
 ]
 
 const adapter = (over: Partial<ReplicaAdapter>): ReplicaAdapter => ({
-  mock: false, dev: true, dateline: '', greeting: '', todayHTML: '', letter: () => ({ props: '', html: '' }),
+  mock: false, dev: true, text: zhText, dateline: '', greeting: '', todayHTML: '', letter: () => ({ props: '', html: '' }),
   domains, links: [{ a: 'a', b: 'b', count: 2, since: '2026-10-05', concepts: [{ id: 'x', label: 'X' }] }], unknowns: [], districts: null, setAutomation: async () => undefined, history: HISTORY,
   concept: () => undefined, threads: () => [], openChat: () => undefined, send: () => undefined, search: () => undefined,
   openPanel: () => undefined, startTour: () => undefined, onView: () => undefined, onTheme: () => undefined,
@@ -82,7 +83,7 @@ describe('star map timeline', () => {
   })
 
   it('keeps a domain no snapshot ever recorded out of the rewound map and says why', () => {
-    start({ domains: [...domains, { id: 'z', label: 'Z', count: 4, unit: '個概念', concepts: [concept('z')] }] })
+    start({ domains: [...domains, { id: 'z', label: 'Z', count: 4, concepts: [concept('z')] }] })
     expect(shown()).toBe(4)
     drag(1)
     expect(shown()).toBe(2)

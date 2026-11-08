@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useTranslation } from 'react-i18next'
+import i18n from '../../i18n'
 import { runtimeActivityYear, runtimeChanges, runtimeDaily, runtimeLetter, runtimeLibrarySources, runtimeProviderCheckAll, runtimeSetDomainAutomation, runtimeTogether, runtimeUniverse, runtimeWeeklyReview, runtimeWorldDistricts, runtimeWorldGraph, runtimeWorldHistory, runtimeWorldLinks, runtimeWorldUnknowns, runtimeWriteWeeklySummary, type ConversationThread, type Together, type WorldDistrict, type WorldLink, type WorldSnapshot, type WorldUnknown } from '../../lib/runtimeApi'
 import { useConversation } from '../home/useConversation'
 import { AttachmentsProvider } from '../home/attachments/useAttachments'
@@ -33,13 +34,16 @@ import '../sai-home/shell/sai-home-next.css'
 import './replica/replica.css'
 import './workspace.css'
 
-const PANEL_TITLE: Record<ReplicaPanel, string> = { chat: '對話', settings: '設定', knowledge: '知識地圖', review: '待你確認' }
+const T = (key: string, vars?: Record<string, unknown>) => i18n.t(`saiWorkspace:${key}`, vars ?? {}) as string
+const shellT = i18n.getFixedT(null, 'saiShell')
+const currentLanguage = () => i18n.language
+const PANEL_TITLE: Record<ReplicaPanel, string> = { chat: 'docName.chats', settings: 'index.row.settings.title', knowledge: 'index.row.knowledge.title', review: 'nav.pendingReview' }
 const TOPICS_PER_DOMAIN = 5
 /** The timeline first loads this many local days, today included. */
 const TIMELINE_DAYS = 30
 
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c] ?? c)
-const REAL = '<em class="v84r-realchip">真資料</em>'
+const real = () => `<em class="v84r-realchip">${T('chip.real')}</em>`
 
 type Loaded = {
   ix: KnowledgeIndex | null
@@ -57,36 +61,38 @@ type Loaded = {
   libraryEmpty: boolean
 }
 
+const dateline = (now: Date) => now.toLocaleDateString(i18n.language, { month: 'long', day: 'numeric', weekday: 'long' })
+
 function greetingFor(hour: number) {
-  return hour < 11 ? '早安。' : hour < 18 ? '午安。' : '晚安。'
+  return T(hour < 11 ? 'greeting.morning' : hour < 18 ? 'greeting.afternoon' : 'greeting.evening')
 }
 
 function when(iso: string) {
   const d = new Date(iso)
-  return Number.isNaN(d.getTime()) ? '' : d.toLocaleString('zh-TW', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' })
+  return Number.isNaN(d.getTime()) ? '' : d.toLocaleString(i18n.language, { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' })
 }
 
 /** The real sections of today's letter, as escaped HTML in the prototype's own classes. */
 function todayHTML(data: Loaded, topics: Set<string>) {
-  const section = (title: string, inner: string) => `<h3 class="sh">${title} ${REAL}</h3>${inner}`
+  const section = (title: string, inner: string) => `<h3 class="sh">${title} ${real()}</h3>${inner}`
   const rows = (items: string[], empty: string, next = '') => items.length ? `<ul class="srcs">${items.join('')}</ul>` : `<p class="empty">${empty}</p>${next ? `<p class="empty">${next}</p>` : ''}`
-  const failed = '<p class="empty">讀取失敗。請確認 Sai 已啟動。</p>'
+  const failed = `<p class="empty">${T('letter.failed')}</p>`
   const week = data.week === null ? failed : rows(
     data.week.filter((d) => d.captures || d.plan_confirmed || d.reviewed || d.rest).map((d) => {
-      const what = [d.captures ? `收錄 ${d.captures}` : '', d.plan_confirmed ? '計畫已確認' : '', d.reviewed ? '已回顧' : '', d.rest ? '休息日' : ''].filter(Boolean).join(' · ')
+      const what = [d.captures ? T('today.captures', { count: d.captures }) : '', d.plan_confirmed ? T('today.planConfirmed') : '', d.reviewed ? T('today.reviewed') : '', d.rest ? T('today.restDay') : ''].filter(Boolean).join(' · ')
       return `<li><b>${esc(what)}</b><span>${esc(d.date)}</span></li>`
-    }), '這一週還沒有紀錄。')
+    }), T('today.noWeek'))
   const plan = data.daily === null ? failed : rows(
     (data.daily.plan?.items ?? []).map((item) => `<li><b>${item.done ? '✓ ' : ''}${esc(item.text)}</b><span>${esc(item.why ?? '')}</span></li>`),
-    data.daily.plan?.status === 'REST' ? '今天是休息日。' : '今天還沒有計畫。',
-    data.daily.plan?.status === 'REST' ? '' : '<a class="lnk" href="/legacy">到舊版介面排今天的計畫 →</a>')
+    data.daily.plan?.status === 'REST' ? T('today.rest') : T('today.noPlan'),
+    data.daily.plan?.status === 'REST' ? '' : `<a class="lnk" href="/legacy">${T('today.planInLegacy')}</a>`)
   const pending = data.pending === null ? failed : rows(
     data.pending.map((p) => topics.has(p.id)
-      ? `<li><a data-go="topic:rc_${esc(p.id)}">${esc(p.title)}</a><span>候選</span></li>`
-      : `<li><b>${esc(p.title)}</b><span>候選</span></li>`),
-    '目前沒有待確認的知識。')
-  const importFirst = data.libraryEmpty ? '<p class="empty"><a class="lnk" data-go="doc:lib">到圖書館匯入第一份來源 →</a></p>' : ''
-  return `<div class="v84r-real">${section('本週動態', week)}${section('今天的計畫', plan)}${section('待確認的知識', pending)}${importFirst}</div>`
+      ? `<li><a data-go="topic:rc_${esc(p.id)}">${esc(p.title)}</a><span>${T('today.candidate')}</span></li>`
+      : `<li><b>${esc(p.title)}</b><span>${T('today.candidate')}</span></li>`),
+    T('today.noPending'))
+  const importFirst = data.libraryEmpty ? `<p class="empty"><a class="lnk" data-go="doc:lib">${T('map.importFirst')}</a></p>` : ''
+  return `<div class="v84r-real">${section(T('today.thisWeek'), week)}${section(T('today.plan'), plan)}${section(T('today.pending'), pending)}${importFirst}</div>`
 }
 
 /** The library topic shelves a concept's sources sit on, once each; null until the library has loaded. */
@@ -108,8 +114,8 @@ function Frame() {
   unplacedRef.current = unplacedLabel
   const tRef = useRef(t)
   tRef.current = t
-  const langRef = useRef(i18n.language)
-  langRef.current = i18n.language
+
+
   const conv = useConversation()
   const { openThread, startNewThread, submit, threadId } = conv
   const rootRef = useRef<HTMLDivElement>(null)
@@ -166,7 +172,7 @@ function Frame() {
     return () => { alive = false }
   }, [reloadData])
 
-  useEffect(() => { engine.current?.relabelDomain(UNPLACED, unplacedLabel) }, [unplacedLabel])
+  useLayoutEffect(() => { engine.current?.relabelDomain(UNPLACED, unplacedLabel); engine.current?.relabel() }, [unplacedLabel, i18n.language])
   useEffect(() => { engine.current?.redrawTimeline() }, [lib.sources])
 
   const loadLetter = useCallback((retry: boolean) => {
@@ -204,7 +210,7 @@ function Frame() {
     }
     const ix = data.ix
     const domains = (ix?.domains ?? []).map((d) => ({
-      id: d.id, label: d.unplaced ? unplacedRef.current : d.label, count: d.concepts.length, unit: '個概念',
+      id: d.id, label: d.unplaced ? unplacedRef.current : d.label, count: d.concepts.length,
       concepts: [...d.concepts].sort((a, b) => b.sources.length - a.sources.length).slice(0, TOPICS_PER_DOMAIN).map((c) => ({ id: c.id, label: c.label, n: c.sources.length })),
     }))
     const topics = new Set(domains.flatMap((d) => d.concepts.map((c) => c.id)))
@@ -212,9 +218,10 @@ function Frame() {
     const adapter: ReplicaAdapter = {
       mock: showMock,
       dev: import.meta.env.DEV,
-      dateline: now.toLocaleDateString('zh-TW', { month: 'long', day: 'numeric', weekday: 'long' }),
-      greeting: greetingFor(now.getHours()),
-      todayHTML: todayHTML(data, topics),
+      text: T,
+      get dateline() { return dateline(now) },
+      get greeting() { return greetingFor(now.getHours()) },
+      get todayHTML() { return todayHTML(data, topics) },
       letter: () => {
         const parts = renderLetter(letterRef.current, letterDrafts.current)
         return { props: `<div id="v84r-lprops">${parts.props}</div>`, html: `<div id="v84r-letter">${parts.html}</div>` }
@@ -223,7 +230,7 @@ function Frame() {
       links: data.links,
       unknowns: data.unknowns,
       districts: data.districts,
-      together: togetherLabel(data.together, tRef.current),
+      get together() { return togetherLabel(data.together, tRef.current) },
       setAutomation: runtimeSetDomainAutomation,
       history: data.history,
       concept: (id) => {
@@ -237,7 +244,7 @@ function Frame() {
           shelves: conceptShelves(c.sources.map((s) => data.refs.get(s.id)), libRef.current),
         }
       },
-      threads: () => threads.current.map((th) => ({ id: th.id, title: th.title || '未命名的對話', when: when(th.updated_at) })),
+      threads: () => threads.current.map((th) => ({ id: th.id, title: th.title || T('chats.untitled'), when: when(th.updated_at) })),
       openChat: (id) => { void actions.current.openThread(id); setPanel('chat') },
       send: (text) => {
         void engine.current?.go('doc:chats').then(() => {
@@ -254,13 +261,13 @@ function Frame() {
       weekly: { load: (week) => runtimeWeeklyReview(week), write: runtimeWriteWeeklySummary },
       library: {
         mount: (el, route) => { setLibHost(el); setLibRoute(route) },
-        crumbs: (route) => crumbs(route, { tree: libRef.current.tree, source: libRef.current.source }),
+        crumbs: (route) => crumbs(route, { tree: libRef.current.tree, source: libRef.current.source }, shellT),
         domainShelf: (label) => {
           const d = libRef.current.tree?.domains.find((x) => x.domain === label)
           return d ? { key: domainKey(d.domain, d.code), count: d.count } : null
         },
         palette: () => (libRef.current.sources ?? []).map((x) => ({
-          go: `src:${sourceKey(x.id)}`, label: x.title, meta: `來源 · ${[x.code, x.topic || x.domain].filter(Boolean).join(' ')}`,
+          go: `src:${sourceKey(x.id)}`, label: x.title, meta: T('pal.source', { where: [x.code, x.topic || x.domain].filter(Boolean).join(' ') }),
         })),
         staged: () => (libRef.current.sources ?? []).filter((x) => !x.active).length,
       },
@@ -286,7 +293,7 @@ function Frame() {
           },
         }),
         text: (key, vars) => tRef.current(`timeline.${key}`, vars) as string,
-        lang: () => langRef.current,
+        lang: () => currentLanguage(),
       },
     }
     const handle = startReplica(root, adapter)
@@ -379,10 +386,10 @@ function Frame() {
   return <ShowMockContext.Provider value={showMock}><HighlightProvider openThread={openFromHighlight}><AttachmentsProvider value={conv.attachments}><ResearchProvider value={conv.research}>
     {data
       ? <div ref={rootRef} className="v84r v84-workspace" />
-      : <div className="v84r v84-workspace v84r-loading" role="status"><span className="orbx m"><i className="core" /></span><p>正在讀取你的資料⋯</p></div>}
+      : <div className="v84r v84-workspace v84r-loading" role="status"><span className="orbx m"><i className="core" /></span><p>{T('workspace.loading')}</p></div>}
     {host && panel && createPortal(
       <div className="v84r-panelwrap" onKeyDown={(e) => { if (e.key === 'Escape') setPanel(null) }}>
-        <div className="v84r-panelbar"><b>{PANEL_TITLE[panel]}</b><em className="v84r-realchip">真資料</em><button type="button" className="tb" onClick={() => setPanel(null)}>關閉</button></div>
+        <div className="v84r-panelbar"><b>{T(PANEL_TITLE[panel])}</b><em className="v84r-realchip">{T('chip.real')}</em><button type="button" className="tb" onClick={() => setPanel(null)}>{T('workspace.close')}</button></div>
         <div className="v84r-panelbody">{panelBody}</div>
       </div>, host)}
     {selfHost && createPortal(<SelfModelView onStart={() => setFirstRun(true)} />, selfHost)}

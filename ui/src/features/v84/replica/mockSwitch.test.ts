@@ -4,6 +4,7 @@
  * The v8.4 screens draw real data whatever the switch says. With 「顯示 MOCK」 on, the demo of an unfinished part
  * sits inside a dashed box; with it off, that part is one line, 「這一塊還沒做」. Both carry data-mock.
  */
+import { zhText } from './zhText.testing'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { WorldDistrict } from '../../../lib/runtimeApi'
 import type { ReplicaAdapter, ReplicaHandle } from './engine'
@@ -31,7 +32,7 @@ const emptyWeek: WeeklyReview = {
 const adapter = (over: Partial<ReplicaAdapter> = {}): ReplicaAdapter => ({
   mock: false,
   dev: true,
-  dateline: '11 月 8 日 星期日',
+  text: zhText, dateline: '11 月 8 日 星期日',
   greeting: '早安。',
   todayHTML: '<div class="v84r-real"><h3 class="sh">本週動態</h3><p class="empty">這一週還沒有紀錄。</p><p class="empty"><a class="lnk" data-go="doc:lib">到圖書館匯入第一份來源 →</a></p></div>',
   letter: () => ({ props: '', html: '<p class="empty">Sai 還沒有記到任何變化。</p>' }),
@@ -160,7 +161,7 @@ describe('「顯示 MOCK」 off, empty SAI_ROOT', () => {
   })
 
   it('a concept page links to the library topics that hold its versions and claims, with no mock block', async () => {
-    const domains = [{ id: 'd1', label: '我的領域', count: 1, unit: '個概念', concepts: [{ id: 'c1', label: '第一個概念', n: 1 }] }]
+    const domains = [{ id: 'd1', label: '我的領域', count: 1, concepts: [{ id: 'c1', label: '第一個概念', n: 1 }] }]
     const page = (shelves: { label: string; go: string }[] | null) => ({ label: '第一個概念', description: '', confirmed: false, sources: [], shelves })
     let h = start({ domains, concept: () => page([{ label: '邊界', go: 'shelf:11' }]) })
     await h.go('topic:rc_c1')
@@ -198,7 +199,7 @@ describe('「顯示 MOCK」 off, empty SAI_ROOT', () => {
 
   it('星圖 draws a real domain and nothing from the demo', async () => {
     const h = start({
-      domains: [{ id: 'd1', label: '我的領域', count: 3, unit: '個概念', concepts: [{ id: 'c1', label: '第一個概念', n: 2 }] }],
+      domains: [{ id: 'd1', label: '我的領域', count: 3, concepts: [{ id: 'c1', label: '第一個概念', n: 2 }] }],
     })
     await h.go('city')
     await settle()
@@ -209,7 +210,7 @@ describe('「顯示 MOCK」 off, empty SAI_ROOT', () => {
   })
 
   it('星圖 draws a link only between domains that share a concept, and a ？ for an unanswered question', async () => {
-    const dom = (id: string, label: string) => ({ id, label, count: 3, unit: '個概念', concepts: [] })
+    const dom = (id: string, label: string) => ({ id, label, count: 3, concepts: [] })
     const h = start({
       domains: [dom('d1', '甲'), dom('d2', '乙'), dom('d3', '丙')],
       links: [
@@ -235,7 +236,7 @@ describe('「顯示 MOCK」 off, empty SAI_ROOT', () => {
   })
 
   it('星圖 with no links and no unknowns draws neither', async () => {
-    const h = start({ domains: [{ id: 'd1', label: '甲', count: 1, unit: '個概念', concepts: [] }] })
+    const h = start({ domains: [{ id: 'd1', label: '甲', count: 1, concepts: [] }] })
     await h.go('city')
     await settle()
     expect(root.querySelectorAll('#map .bridge, #map .neb')).toHaveLength(0)
@@ -256,7 +257,7 @@ describe('「顯示 MOCK」 off, empty SAI_ROOT', () => {
 
   it('a domain panel whose facts could not be read says so and shows no demo block', async () => {
     const h = start({
-      domains: [{ id: 'd1', label: '我的領域', count: 3, unit: '個概念', concepts: [] }],
+      domains: [{ id: 'd1', label: '我的領域', count: 3, concepts: [] }],
     })
     await h.go('district:r_0')
     await settle()
@@ -279,7 +280,7 @@ const district = (over: Partial<WorldDistrict> = {}): WorldDistrict => ({
   sources: 5, since: iso(70), last_seen: iso(0), months: [{ month: month(2), sources: 1 }, { month: month(1), sources: 3 }, { month: month(0), sources: 5 }],
   month: { sources_added: 2, concepts_new: 4 }, tidy: 0, goals: [], opens: [], opens_more: 0, automation: 'suggest', ...over,
 })
-const one = { domains: [{ id: 'd1', label: '我的領域', count: 3, unit: '個概念', concepts: [{ id: 'c1', label: '第一個概念', n: 2 }] }] }
+const one = { domains: [{ id: 'd1', label: '我的領域', count: 3, concepts: [{ id: 'c1', label: '第一個概念', n: 2 }] }] }
 
 describe('區域頁 with stored facts', () => {
   it('draws growth from the months, the header from the dates, and no MOCK mark', async () => {
@@ -387,7 +388,7 @@ describe('區域頁 with stored facts', () => {
 })
 
 describe('「顯示 MOCK」 on', () => {
-  const dom = (id: string, label: string) => ({ id, label, count: 3, unit: '個概念', concepts: [{ id: `c-${id}`, label: `${label}的概念`, n: 2 }] })
+  const dom = (id: string, label: string) => ({ id, label, count: 3, concepts: [{ id: `c-${id}`, label: `${label}的概念`, n: 2 }] })
   const real: Partial<ReplicaAdapter> = {
     domains: [dom('d1', '我的領域'), dom('d2', '另一個領域')],
     links: [{ a: 'd1', b: 'd2', count: 2, since: '2026-03-05', concepts: [{ id: 'k1', label: '共用概念' }] }],

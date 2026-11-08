@@ -4,6 +4,7 @@
  * The engine routes by plain strings (`shelf:<key>`, `src:<key>`, `#/library/shelf/<key>`), split on ':'
  * and '/'. So every id handed to it is a key made here, with neither character in it.
  */
+import type { TFunction } from 'i18next'
 import type { EssenceResult, LibrarySearchMeta } from '../../../lib/runtimeApi'
 import type { EvidenceLabel, LibraryDomain, LibrarySource, LibraryTree } from '../../sai-home/knowledge/library/model'
 
@@ -185,17 +186,16 @@ export function essenceState(e: EssenceResult | null | undefined): EssenceState 
 }
 
 export const ESSENCE_TAG: Record<EssenceState, [string, string]> = {
-  none: ['還沒萃取', 'none'],
-  stale: ['精華過時', 'stale'],
-  conflict: ['有矛盾', 'conf'],
-  ok: ['有精華', 'ok'],
+  none: ['library.ess.tag.none', 'none'],
+  stale: ['library.ess.tag.stale', 'stale'],
+  conflict: ['library.ess.tag.conflict', 'conf'],
+  ok: ['library.ess.tag.ok', 'ok'],
 }
 
-/** The prototype's three evidence looks: 有引文 (ok), 推論 (pen), 證據不足 (no). */
-export const EVIDENCE: Record<EvidenceLabel, { label: string; tone: 'ok' | 'pen' | 'no'; hint: string }> = {
-  SUPPORTED: { label: '有引文', tone: 'ok', hint: '每份引用的來源裡，都找得到這句的引文。這只是引文檢查，不代表內容已經查證為真。' },
-  INFERRED: { label: '推論', tone: 'pen', hint: '這是我的推論，來源沒有直接這樣說。' },
-  INSUFFICIENT: { label: '證據不足', tone: 'no', hint: '引文不夠，所以不能說來源支持這句話。' },
+export const EVIDENCE: Record<EvidenceLabel, { labelKey: string; tone: 'ok' | 'pen' | 'no'; hintKey: string }> = {
+  SUPPORTED: { labelKey: 'library.evidence.SUPPORTED', tone: 'ok', hintKey: 'library.evidence.hintSUPPORTED' },
+  INFERRED: { labelKey: 'library.evidence.INFERRED', tone: 'pen', hintKey: 'library.ess.hintInferred' },
+  INSUFFICIENT: { labelKey: 'library.evidence.INSUFFICIENT', tone: 'no', hintKey: 'library.ess.hintInsufficient' },
 }
 
 export type NeedTone = 'attn' | 'red' | 'pen'
@@ -206,48 +206,48 @@ export function needs(input: {
   staged: number
   proposals: number
   essences: { shelf: Pick<Shelf, 'key' | 'topic'>; essence: EssenceResult | null }[]
-}): Need[] {
+}, t: TFunction): Need[] {
   const out: Need[] = []
-  if (input.staged > 0) out.push({ tone: 'attn', text: `${input.staged} 份新來源，等你決定要不要長出知識`, go: 'doc:intake' })
-  if (input.proposals > 0) out.push({ tone: 'attn', text: `Sai 有 ${input.proposals} 筆整理提議，什麼都還沒動`, go: 'doc:reorg' })
+  if (input.staged > 0) out.push({ tone: 'attn', text: t('library.need.staged', { count: input.staged }), go: 'doc:intake' })
+  if (input.proposals > 0) out.push({ tone: 'attn', text: t('library.need.proposals', { count: input.proposals }), go: 'doc:reorg' })
   // A saved essence is keyed by topic name, so two shelves with one name share it: list it once, on the first shelf.
   const once = new Map<string, (typeof input.essences)[number]>()
   for (const row of input.essences) if (!once.has(row.shelf.topic)) once.set(row.shelf.topic, row)
   for (const { shelf, essence } of once.values()) {
     const n = (essence?.conflicts ?? []).filter((c) => c.status === 'CONFLICTED').length
-    if (n > 0) out.push({ tone: 'red', text: `「${shelf.topic}」的精華裡有 ${n} 個矛盾`, go: `shelf:${shelf.key}` })
+    if (n > 0) out.push({ tone: 'red', text: t('library.need.conflicts', { topic: shelf.topic, count: n }), go: `shelf:${shelf.key}` })
   }
   for (const { shelf, essence } of once.values()) {
-    if (essenceState(essence) === 'stale') out.push({ tone: 'pen', text: `「${shelf.topic}」的精華過時了`, go: `shelf:${shelf.key}` })
+    if (essenceState(essence) === 'stale') out.push({ tone: 'pen', text: t('library.need.stale', { topic: shelf.topic }), go: `shelf:${shelf.key}` })
   }
   return out
 }
 
 /** 「找到 3 份 · 已用同義詞擴展搜尋：Workspace → 工作區」 */
-export function searchLine(found: number, meta: LibrarySearchMeta | null): string {
-  const head = `找到 ${found} 份`
+export function searchLine(found: number, meta: LibrarySearchMeta | null, t: TFunction): string {
+  const head = t('library.searchLine.found', { count: found })
   if (!meta || (meta.fallback !== 'query_rewrite' && meta.fallback !== 'token_match')) return head
   const extra = meta.terms.filter((term) => term && term !== meta.q)
-  return extra.length ? `${head} · 已用同義詞擴展搜尋：${meta.q} → ${extra.join('、')}` : `${head} · 已用同義詞擴展搜尋`
+  return extra.length ? `${head} · ${t('library.searchLine.widenedWith', { q: meta.q, terms: extra.join(t('library.listSep')) })}` : `${head} · ${t('library.searchLine.widened')}`
 }
 
 /** Breadcrumb steps after 「圖書館」. */
 export function crumbs(route: LibraryRoute, ctx: {
   tree: LibraryTree | null
   source: (id: string) => { title: string; domain: string | null; topic: string | null } | undefined
-}): { label: string; route: string }[] {
-  if (route.view === 'intake') return [{ label: '新進來源', route: 'doc:intake' }]
-  if (route.view === 'reorg') return [{ label: '整理提議', route: 'doc:reorg' }]
+}, t: TFunction): { label: string; route: string }[] {
+  if (route.view === 'intake') return [{ label: t('library.crumb.intake'), route: 'doc:intake' }]
+  if (route.view === 'reorg') return [{ label: t('library.crumb.reorg'), route: 'doc:reorg' }]
   if (route.view === 'shelf') {
     const shelf = findShelf(ctx.tree, route.shelf)
-    return [{ label: shelf ? codeLabel(shelf.code, shelf.topic || shelf.domain) : '書架', route: `shelf:${route.shelf ?? ''}` }]
+    return [{ label: shelf ? codeLabel(shelf.code, shelf.topic || shelf.domain) : t('library.crumb.shelf'), route: `shelf:${route.shelf ?? ''}` }]
   }
   if (route.view === 'src' && route.source) {
     const found = ctx.source(sourceIdOf(route.source))
     const shelf = found ? shelfOfSource(ctx.tree, found) : null
     return [
       ...(shelf ? [{ label: codeLabel(shelf.code, shelf.topic || shelf.domain), route: `shelf:${shelf.key}` }] : []),
-      { label: found?.title ?? '來源', route: `src:${route.source}` },
+      { label: found?.title ?? t('library.crumb.source'), route: `src:${route.source}` },
     ]
   }
   return []

@@ -7,6 +7,7 @@
 import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { setAppLocale } from '../../../i18n'
 import type { ClaimEvidenceView, SupportCheckPreview, TopicClaim } from '../../../lib/runtimeApi'
 import { SummaryVersions, TopicClaims } from './TopicReview'
 
@@ -310,5 +311,17 @@ describe('contradictions', () => {
     expect(sent?.body).toEqual({ topic_id: 'tpc_1', consent: { purpose: 'library_understand', provider: 'qwen', models: ['qwen-a', 'qwen-b'], scope: 'sc1' } })
     await tick()
     expect(el.querySelector('[data-testid="v85-contra-done"]')?.textContent).toBe('用 qwen/qwen-a 檢查了 1 組，1 組有結果。')
+  })
+})
+
+describe('topic record on a language switch', () => {
+  afterEach(async () => { await setAppLocale('zh-TW') })
+
+  it('shows English empty states for versions and claims', async () => {
+    await setAppLocale('en')
+    stub([])
+    const el = await draw(<><SummaryVersions topic="邊界" language="en" /><TopicClaims topicId={null} title={title} /></>)
+    expect(el.textContent).toContain('No version yet.')
+    expect(el.textContent).toContain('This topic has no claims yet.')
   })
 })
