@@ -340,7 +340,7 @@ def test_wordings_that_are_different_claims(a, b):
     assert claim_keys(a)[:1] + claim_keys(a)[2:] != claim_keys(b)[:1] + claim_keys(b)[2:]
 
 
-@pytest.mark.parametrize("a, b", [("成本降低 30%。", "成本降低 30%"), ("３０％", "30%"), ("成本，降低", "成本 降低")])
+@pytest.mark.parametrize("a, b", [("成本降低 30%。", "成本降低 30%"), ("３０％", "30%"), ("３．５％", "3.5%"), ("成本，降低", "成本 降低")])
 def test_wordings_that_are_one_claim(a, b):
     assert (claim_keys(a)[0], claim_keys(a)[2]) == (claim_keys(b)[0], claim_keys(b)[2])
 
@@ -520,3 +520,92 @@ def test_a_rejected_personal_context_item_can_be_corrected_once_and_not_archived
     claim = personal_context_get(store, WS, root.id)
     assert claim.status == "confirmed" and claim.version == 2
     assert store.get(root.id).lifecycle == "REJECTED"  # the old row is not rewritten
+
+
+# -- fix round: counter quote check, set_support recheck, carry, links -------------------------------------------
+
+
+def test_counter_quote_check_locates_the_quote_and_skips_the_figure_match(tmp_path):
+    from sai.knowledge.claims import counter_quote_check
+
+    source = "導入一年後，成本增加 10%。部分廠商宣稱成本增加 50%。"
+    passed = counter_quote_check(source, "成本增加 10%", source_id="s2")
+    assert passed["label"] == "SUPPORTED" and passed["checks"][0]["ok"] and passed["checks"][0]["source_id"] == "s2"
+    assert set(passed) == {"label", "basis", "checks"}
+    framed = counter_quote_check(source, "成本增加 50%")
+    assert framed["label"] == "FAILED" and "framed" in framed["checks"][0]["reason"]
+    missing = counter_quote_check(source, "成本增加 20%")
+    assert missing["label"] == "FAILED" and missing["checks"][0]["reason"] == "the quote is not in the source"
+    store = _store(tmp_path)
+    c = store.add_evidence(_candidate(store).id, "counter", _ref("s2", "成本增加 10%", origin="contradiction"), passed)
+    assert c.counter_count == 1
+    c = store.add_evidence(c.id, "counter", _ref("s1", "成本增加 50%", origin="contradiction"), framed)
+    assert c.counter_count == 1 and c.counter[-1].counted is None
+
+
+def test_set_support_reruns_local_checks_from_an_older_support_version(tmp_path, monkeypatch):
+    store = _store(tmp_path)
+    with monkeypatch.context() as patch:
+        patch.setattr(support, "SUPPORT_VERSION", "support/0")
+        patch.setattr(support, "local_checks", lambda *_a, **_k: [])  # the old version found nothing
+        c = store.propose("成本降低 30%", [_ref("s1", "成本增加 30%", context="導入後成本增加 30%。")], [OK])
+    ev = c.support[0].id
+    c = store.set_support(ev, "ENTAILED", "prov/model", support.SUPPORT_VERSION)
+    row = json.loads(_lines(store)[-1])["claim_support"][0]
+    assert row["checks"] and row["support_version"] == support.SUPPORT_VERSION
+    assert c.support[0].support_label == "CONTRADICTED" and c.support_count == 0
+
+
+def test_carry_strips_names_like_resolve(tmp_path):
+    registry = TopicRegistry(tmp_path / "topics.jsonl", WS)
+    moved = registry.resolve("舊", "T", create=True)
+    assert registry.carry(" 舊 ", "T ", " 新") == moved
+    assert registry.rows()[moved].domain == "新" and registry.resolve("新", "T", create=False) == moved
+
+
+def test_get_returns_the_links_and_integrity_of_the_same_read(tmp_path):
+    store = _store(tmp_path)
+    c = _candidate(store)
+    claim, versions, links, integrity = store.get(c.id)
+    assert claim.id == c.id and len(versions) == 1 and integrity == {"skipped_lines": 0, "duplicate_ops": 0, "invalid_ops": 0}
+    assert [(t.topic_id, t.basis, t.evidence_id) for t in links] == [(c.topic_ids[0], "evidence", c.support[0].id)]
+
+
+# -- fix round: the §5 table for Personal Context ----------------------------------------------------------------
+
+
+def _pc_item(store, status: str):
+    item = store.create(category="GOAL", title="g", content="想學日文", origin="INFERRED", workspace_id=WS)
+    if status == "confirmed":
+        store.confirm(item.id)
+    elif status == "rejected":
+        store.reject(item.id)
+    elif status == "archived":
+        store.deactivate(item.id)
+    return item
+
+
+@pytest.mark.parametrize("status, action", [
+    ("rejected", "confirm"), ("archived", "confirm"), ("archived", "correct"),
+    ("rejected", "reject"), ("archived", "reject"), ("archived", "archive"),
+])
+def test_a_personal_context_action_outside_the_table_is_409_and_writes_nothing(tmp_path, status, action):
+    from sai.knowledge.claims import personal_context_act, personal_context_get
+
+    store = _pc(tmp_path)
+    item = _pc_item(store, status)
+    assert personal_context_get(store, WS, item.id).status == status
+    before = [repr(i) for i in store.list_all(workspace_id=WS)]
+    with pytest.raises(ClaimError) as exc:
+        personal_context_act(store, WS, item.id, action, 1, "想學韓文" if action == "correct" else None)
+    assert (exc.value.code, exc.value.status, exc.value.extra["current"]) == ("bad_transition", 409, status)
+    assert [repr(i) for i in store.list_all(workspace_id=WS)] == before
+
+
+def test_confirming_a_confirmed_personal_context_item_writes_nothing(tmp_path, monkeypatch):
+    from sai.knowledge.claims import personal_context_act
+
+    store = _pc(tmp_path)
+    item = _pc_item(store, "confirmed")
+    monkeypatch.setattr(store, "confirm", lambda *_a, **_k: pytest.fail("confirm reached the store"))
+    assert personal_context_act(store, WS, item.id, "confirm", 1).status == "confirmed"

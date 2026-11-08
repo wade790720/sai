@@ -374,6 +374,7 @@ class Library:
 
         codes = Codes(self).index()
         registry = TopicRegistry.for_library(self)
+        topic_rows = registry.rows()
         titles = self._owner_titles()
         # LIB-IDEAL-002: counts are document roots, so one document counts once on a topic and
         # once in a domain, even when the Owner keeps a copy on another shelf of it.
@@ -401,7 +402,7 @@ class Library:
                 continue
             # A read-only lookup: a topic with no registry row yet shows null and gets no id here.
             by_domain[domain].append({"topic": topic, "count": len(roots), "code": codes.topic(domain, topic),
-                                      "topic_id": registry.resolve(domain, topic, create=False)})
+                                      "topic_id": registry.lookup(topic_rows, domain, topic)})
         domains = []
         for domain in sorted(by_domain, key=lambda name: (name == UNCLASSIFIED, codes.domain(name) or 999, name)):
             topics = sorted(by_domain[domain], key=lambda item: (item["code"] or 999, item["topic"]))

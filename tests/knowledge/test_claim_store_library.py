@@ -187,13 +187,14 @@ def test_http_claims_routes(monkeypatch):
     try:
         status, body = _get(f"{base}/v1/claims")
         assert (status, body["error"]) == (400, "scope_required")
-        assert _get(f"{base}/v1/claims?scope=nowhere")[1]["error"] == "bad_scope"
+        for scope in ("nowhere", "personal_contextual", "personal_context:nope", "library:x"):
+            assert _get(f"{base}/v1/claims?scope={scope}")[1]["error"] == "bad_scope", scope
         status, body = _get(f"{base}/v1/claims?scope=library")
         assert status == 200 and body["count"] == 1 and body["claims"][0]["id"] == claim.id
         assert body["integrity"] == {"skipped_lines": 0, "duplicate_ops": 0, "invalid_ops": 0}
         assert _get(f"{base}/v1/claims?topic_id=tpc_none")[1]["count"] == 0
         status, body = _get(f"{base}/v1/claims/{claim.id}")
-        assert status == 200 and len(body["versions"]) == 1 and "integrity" in body
+        assert status == 200 and len(body["versions"]) == 1 and "integrity" in body and body["links"] == []
         assert _get(f"{base}/v1/claims/clm_nope")[0] == 404
         status, body = _post(f"{base}/v1/claims/{claim.id}/confirm", {"version": 1, "status": "confirmed"})
         assert (status, body["error"], body["fields"]) == (400, "field_not_allowed", ["status"])
@@ -221,5 +222,18 @@ def test_http_claims_routes(monkeypatch):
         status, body = _post(f"{base}/v1/claims/{item.id}/correct", {"version": 1, "text": "想學韓文"})
         assert status == 200 and body["claim"]["version"] == 2 and body["claim"]["id"] == item.id
         assert _get(f"{base}/v1/claims/{item.id}")[1]["claim"]["text"] == "想學韓文"
+        monkeypatch.setattr(core, "library", None)  # a Personal Context request never needs the library
+        assert _get(f"{base}/v1/claims?scope=personal_context")[0] == 200
+        assert _get(f"{base}/v1/claims/{item.id}")[0] == 200
     finally:
         httpd.shutdown()
+
+
+def test_one_refused_sentence_does_not_end_the_essence_batch(tmp_path):
+    library, _s, ids, _v = _setup(tmp_path, FILES)
+    a = ids["note.html"]
+    check = {"source_id": a, "quote": "血壓 高血壓 護理 評估", "ok": True, "reason": None}
+    label = {"label": "SUPPORTED", "kind": "stated", "checks": [check]}
+    result = {"logic": [{"text": "長" * 401}, {"text": "評估血壓很重要"}], "evidence": [label, label]}
+    assert essence.write_claims(library, result) == 1
+    assert [c.text for c in ClaimStore.for_library(library).list(scope="library")] == ["評估血壓很重要"]

@@ -133,29 +133,22 @@ kernel_workspace_boundary:
       pack: reusable published sources
       workspace: private docs, personal_observation sources
       kernel: schema/contracts only
-    EVIDENCE:
-      pack: reusable evidence attached to pack claims
-      workspace: personal observations and local experiments
-      kernel: schema/contracts only
     CASE:
       pack: curated illustrative cases
       workspace: personal project cases
-    CLAIM:
-      pack: reusable propositions
-      workspace: user-authored or locally contextualized claims
+    claims_and_evidence:
+      note: >
+        CLAIM, EVIDENCE and BELIEF are no longer knowledge object types (ADR-112). Claims and their
+        evidence live in the per-Workspace claim store (spec claims); Sai's view of the user is read
+        from Personal Context as claims.
     CONCEPT:
       pack_or_shared: normalized reusable ideas (e.g. Loss Aversion)
       workspace: local aliases, local extensions, local bridging notes
       nuance: >
-        Same Concept may be reusable while Beliefs about it remain Workspace-specific.
+        Same Concept may be reusable while claims about it remain Workspace-specific.
     CONTEXT:
       pack: reusable condition templates
       workspace: user/business-specific conditions
-    BELIEF:
-      primary: workspace
-      note: >
-        Belief is Sai's interpretation for this Workspace. Pack/global evidence may inform
-        it; judgment under user context is Workspace-owned. Not a federation system yet.
     PATTERN:
       pack: reusable patterns
       workspace: patterns discovered locally

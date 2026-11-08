@@ -558,8 +558,11 @@ def write_claims(library: Any, result: dict[str, Any]) -> int:
             checks.append({"label": SUPPORTED, "basis": LABEL_BASIS, "checks": [dict(check)]})
         if not refs:
             continue
-        if store.propose(str(item.get("text") or ""), refs, checks) is not None:
-            made += 1
+        try:
+            if store.propose(str(item.get("text") or ""), refs, checks) is not None:
+                made += 1
+        except Exception:  # noqa: BLE001 — one sentence the store refuses must not cost the rest of the batch
+            _log.warning("claim proposal failed; the next sentence is still proposed", exc_info=True)
     return made
 
 

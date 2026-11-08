@@ -458,7 +458,7 @@ def test_y_youtube_reaches_staging_with_provenance(
     bundle = yaml.safe_load(Path(result.run.staged_bundle_path).read_text(encoding="utf-8"))
     source = bundle["sources"][0]
     assert source["metadata"]["source_envelope"]["external_ref"] == f"youtube:{VIDEO_ID}"
-    assert bundle["concepts"] == [] and bundle["claims"] == []
+    assert bundle["concepts"] == [] and "claims" not in bundle
     assert result.envelope.uri == canonical_url(VIDEO_ID)
     assert result.envelope.source_kind.value == "TRANSCRIPT"
 
@@ -1404,7 +1404,7 @@ def test_ci_a_model_derived_transcript_reaches_staging(tmp_path: Path) -> None:
     assert "MODEL_DERIVED" in blob
     assert "gemini-3.8-flash" in blob
     assert "NONE" in blob
-    assert bundle["concepts"] == [] and bundle["claims"] == []
+    assert bundle["concepts"] == [] and "claims" not in bundle
 
 
 def test_cj_chinese_survives_the_gemini_path(tmp_path: Path) -> None:

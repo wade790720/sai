@@ -568,14 +568,14 @@ _TIME_WORDS = re.compile(
     r"\b(?:currently|now|nowadays|previously|formerly|once|today|yesterday|tomorrow|this year|last year|next year|"
     r"in the past|in the future)\b", re.I)
 _DATE_SHAPES = re.compile(r"\b(?:1[89]|20)\d{2}\b|\b\d{1,2}[/-]\d{1,2}(?:[/-]\d{2,4})?\b|\d{1,4}\s*年|\d{1,2}\s*月|\d{1,2}\s*[日號]")
-_FULLWIDTH_DIGITS = {ord(ch): chr(ord("0") + i) for i, ch in enumerate("０１２３４５６７８９")} | {ord("％"): "%"}
+_FULLWIDTH_DIGITS = {ord(ch): chr(ord("0") + i) for i, ch in enumerate("０１２３４５６７８９")} | {ord("％"): "%", ord("．"): "."}
 
 
 def claim_guard(text: str) -> dict[str, Any]:
     """The parts of one sentence that make another wording a different claim: numbers and units, negation,
-    directions, conditions, hedging and time words. Only full-width digits are folded (３０％ is 30%); nothing
-    else is normalized, so 10² stays 10². `ok` is False only when a helper raised: the caller then keys the claim
-    by its exact text."""
+    directions, conditions, hedging and time words. Only full-width digits, ． and ％ are folded (３．５％ is
+    3.5%); nothing else is normalized, so 10² stays 10². `ok` is False only when a helper raised: the caller then
+    keys the claim by its exact text."""
     plain = str(text or "").translate(_FULLWIDTH_DIGITS)
     try:
         quantities = [(v, u) for v, u in _quantities(plain)]

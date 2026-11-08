@@ -77,7 +77,7 @@ class TopicRegistry:
         return set(self.rows())
 
     def _find(self, rows: dict[str, TopicRow], domain: str, name: str) -> Optional[TopicRow]:
-        key = (domain, name)
+        key = (str(domain or "").strip(), str(name or "").strip())
         for row in rows.values():
             if (row.domain, row.name) == key:
                 return row
@@ -85,6 +85,11 @@ class TopicRegistry:
             if key in {tuple(a) for a in row.aliases}:
                 return row
         return None
+
+    def lookup(self, rows: dict[str, TopicRow], domain: str, name: str) -> Optional[str]:
+        """A read-only resolve against rows the caller already read, for callers that look up many topics."""
+        found = self._find(rows, domain, name)
+        return found.id if found else None
 
     def resolve(self, domain: str, name: str, *, create: bool) -> Optional[str]:
         """The id of the current (domain, name), else of an alias, else a new id when `create`."""
@@ -105,6 +110,9 @@ class TopicRegistry:
     def carry(self, from_domain: str, name: str, to_domain: str) -> Optional[str]:
         """Reorg moved one source's topic to another domain: the same id follows it, the old place becomes an
         alias. Nothing happens when the old place has no id or the new place already has one."""
+        from_domain, name, to_domain = (str(v or "").strip() for v in (from_domain, name, to_domain))
+        if not from_domain or not name or not to_domain:
+            return None
         with self._lock:
             rows = self.rows()
             old = self._find(rows, from_domain, name)

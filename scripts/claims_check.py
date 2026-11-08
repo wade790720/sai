@@ -1,5 +1,10 @@
 """Read-only check of one workspace's claim store (ADR-112 §8). With --backfill, proposes the claims a saved
-topic essence should have produced; the proposal op ids are fixed, so rerunning writes nothing twice.
+topic essence should have produced, through the normal propose path.
+
+A new claim's propose op_id includes its random claim id, so the op id alone does not make a rerun safe. A rerun
+writes nothing because the proposal first matches the claim already written and then adds no new row (a no-op).
+Run --backfill only with the runtime stopped: the store lock is per process, so a live runtime writing the same
+file at the same time is not serialized against this script.
 
     python scripts/claims_check.py [--root <SAI_ROOT>] [--workspace <id>] [--backfill]
 """

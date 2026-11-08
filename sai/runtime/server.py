@@ -972,7 +972,6 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
         qs = parse_qs(urlparse(self.path).query)
         parts = [p for p in path.split("/") if p]  # ['v1', 'claims', id, action]
         zero = {"skipped_lines": 0, "duplicate_ops": 0, "invalid_ops": 0}
-        store = claim_mod.ClaimStore.for_library(core.library)
         try:
             if method == "GET" and len(parts) == 2:
                 topic_id = (qs.get("topic_id") or [""])[0].strip()
@@ -986,16 +985,20 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
                     {s.strip() for s in raw_status.split(",") if s.strip()} if raw_status else {claim_mod.CANDIDATE, claim_mod.CONFIRMED})
                 if statuses - every:
                     raise claim_mod.ClaimError("bad_status", 400)
-                if scope.startswith(claim_mod.PERSONAL_SCOPE):
-                    rows = claim_mod.personal_context_claims(core.personal_context, core.workspace_id,
-                                                             scope.partition(":")[2] or None)
+                head, colon, category = scope.partition(":")
+                if head == claim_mod.PERSONAL_SCOPE:
+                    from sai.runtime.personal_context import PersonalContextCategory
+
+                    if colon and category.upper() not in {c.value for c in PersonalContextCategory}:
+                        raise claim_mod.ClaimError("bad_scope", 400)
+                    rows = claim_mod.personal_context_claims(core.personal_context, core.workspace_id, category or None)
                     rows = [c for c in rows if c.status in statuses and (review is None or c.review == review)]
                     integrity = zero
                 elif scope and scope != "library":
                     raise claim_mod.ClaimError("bad_scope", 400)
                 else:
-                    rows = store.list(topic_id=topic_id or None, status=statuses, review=review)
-                    integrity = store.integrity()
+                    rows, integrity = claim_mod.ClaimStore.for_library(core.library).read(
+                        topic_id=topic_id or None, status=statuses, review=review)
                 self._claims_integrity(integrity)
                 self._json(200, {"ok": True, "claims": [c.model_dump(mode="json") for c in rows], "count": len(rows),
                                  "integrity": integrity})
@@ -1003,13 +1006,15 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
             if method == "GET" and len(parts) == 3:
                 if parts[2].startswith("ctx_"):
                     claim = claim_mod.personal_context_get(core.personal_context, core.workspace_id, parts[2])
-                    versions, integrity = [], zero
+                    versions, links, integrity = [], [], zero
                 else:
-                    claim, rows = store.get(parts[2])
-                    versions, integrity = [v.model_dump(mode="json") for v in rows], store.integrity()
+                    claim, rows, topic_rows, integrity = claim_mod.ClaimStore.for_library(core.library).get(parts[2])
+                    versions = [v.model_dump(mode="json") for v in rows]
+                    links = [t.model_dump(mode="json", include={"topic_id", "basis", "evidence_id", "at"})
+                             for t in topic_rows]
                 self._claims_integrity(integrity)
                 self._json(200, {"ok": True, "claim": claim.model_dump(mode="json"), "versions": versions,
-                                 "integrity": integrity})
+                                 "links": links, "integrity": integrity})
                 return
             if method == "POST" and len(parts) == 4:
                 body = data or {}
@@ -1023,7 +1028,8 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
                     claim = claim_mod.personal_context_act(core.personal_context, core.workspace_id, parts[2], parts[3],
                                                            version, body.get("text"))
                 else:
-                    claim = store.act(parts[2], parts[3], version, body.get("text"))
+                    claim = claim_mod.ClaimStore.for_library(core.library).act(parts[2], parts[3], version,
+                                                                               body.get("text"))
                 self._json(200, {"ok": True, "claim": claim.model_dump(mode="json")})
                 return
             self._json(404, {"ok": False, "error": "not_found"})
