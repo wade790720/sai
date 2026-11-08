@@ -30,6 +30,7 @@ describe('Atlas canonical projection', () => {
     const changed=structuredClone(bundle)
     if(!isRoadmapV2(changed.roadmap)) throw new Error('Roadmap missing')
     const node=changed.roadmap.nodes.find(n=>n.id==='hypothesis-contract')!
+    node.status='planned'
     expect(visibleCapability(changed,node,'current')).toBe(false)
     node.status='shipped'; node.acceptance='owner_pending'
     expect(visibleCapability(changed,node,'current')).toBe(true)
