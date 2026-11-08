@@ -338,6 +338,12 @@
   gap: var(--sai-space-10);
 }
 
+.sn-set-first .sn-set-first__back {
+  margin-bottom: var(--sai-space-10);
+  padding-left: 0;
+  border-color: transparent;
+}
+
 .sn-set-first__top b {
   font-size: var(--sai-fs-15);
   font-weight: 500;
@@ -467,15 +473,6 @@
   justify-content: flex-end;
   gap: var(--sai-space-8);
   margin-top: var(--sai-space-18);
-}
-
-.sn-set-orb {
-  width: 22px;
-  height: 22px;
-  flex: none;
-  border-radius: var(--sai-radius-round);
-  background: radial-gradient(circle at 35% 35%, var(--sai-violet-1), var(--sai-sem-cognition) 60%, var(--sai-violet-deep));
-  box-shadow: 0 0 14px color-mix(in srgb, var(--sai-sem-cognition) 60%, transparent);
 }
 
 /* Startup page (Sai not answering) */

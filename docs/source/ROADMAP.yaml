@@ -1197,6 +1197,7 @@ nodes:
     tickets:
       - SAI-312
       - SAI-317
+      - SAI-323
     depends_on:
       - personal-context
       - ui-real-data

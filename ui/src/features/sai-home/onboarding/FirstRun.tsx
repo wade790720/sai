@@ -7,7 +7,7 @@ import { SandboxStart } from '../sandbox/Sandbox'
 import { inSandbox } from '../sandbox/mode'
 import { useToast } from '../shell/Toast'
 import { Select } from '../../../components/Listbox'
-import { FirstRunContext } from './FirstRunContext'
+import { FirstRunContext, type SavedContext } from './FirstRunContext'
 import { FirstRunSocial } from './FirstRunSocial'
 import '../settings/sai-setup.css'
 
@@ -27,13 +27,18 @@ export function FirstRun({ onDone }: { onDone: (review?: boolean) => void }) {
   const [value, setValue] = useState('')
   const [busy, setBusy] = useState(false)
   // An import that left candidates ends in the list where the person decides on them.
-  const [imported, setImported] = useState(0)
+  const [imported, setImported] = useState<number | null>(null)
+  // Lifted here because each step unmounts when the person goes back.
+  const [contextText, setContextText] = useState<Record<string, string>>({})
+  const [contextSaved, setContextSaved] = useState<Record<string, SavedContext>>({})
+  const [stepBusy, setStepBusy] = useState(false)
   const modalRef = useRef<HTMLDivElement>(null)
   // A key already set (this tenant's, or the runtime's) needs no key step.
   const hasKey = cards.some((c) => c.credential && c.configured)
   const steps: readonly Step[] = hasKey ? STEPS.slice(0, -1) : STEPS
   const name = steps[Math.min(step, steps.length - 1)]
   const next = () => (step >= steps.length - 1 ? finish() : setStep((n) => n + 1))
+  const back = () => { setValue(''); setStep((n) => n - 1) }
 
   useEffect(() => {
     let alive = true
@@ -60,7 +65,7 @@ export function FirstRun({ onDone }: { onDone: (review?: boolean) => void }) {
 
   const finish = () => {
     void runtimeFirstRunDone().catch(() => { /* unreachable runtime: the flow asks again next visit */ })
-    onDone(imported > 0)
+    onDone((imported ?? 0) > 0)
   }
 
   // A real modal for keyboard and screen-reader users: the page behind is inert,
@@ -73,20 +78,20 @@ export function FirstRun({ onDone }: { onDone: (review?: boolean) => void }) {
     return () => behind.forEach((el) => { el.inert = false })
   }, [])
   useEffect(() => {
-    modalRef.current?.querySelector<HTMLElement>('input:not([hidden]), select, button')?.focus()
+    modalRef.current?.querySelector<HTMLElement>('form input:not([hidden]), form select, form button')?.focus()
   }, [step])
 
   return (
     <div ref={modalRef} className="sn-set-modal" onKeyDown={(e) => { if (e.key === 'Escape') finish() }}>
       <div className="sn-set-first" role="dialog" aria-modal="true" aria-labelledby="sn-set-first-title">
         <div className="sn-set-first__top">
-          <span className="sn-set-orb" aria-hidden />
           <b>{t('first.title')}</b>
           <LanguageSwitcher className="sn-set-lang" />
         </div>
         <div className="sn-set-steps" role="img" aria-label={t('first.steps', { n: step + 1, total: steps.length })}>
           {steps.map((id, i) => <i key={id} className={i <= step ? 'is-on' : ''} />)}
         </div>
+        {step > 0 && <button type="button" className="sn-set-first__back" disabled={busy || stepBusy} onClick={back}>{t('first.back')}</button>}
         {name === 'tour' && (
           <form onSubmit={(e) => e.preventDefault()}>
             <h2 id="sn-set-first-title">{t('first.tour.title')}</h2>
@@ -100,8 +105,8 @@ export function FirstRun({ onDone }: { onDone: (review?: boolean) => void }) {
             </div>
           </form>
         )}
-        {name === 'social' && <FirstRunSocial onNext={next} onImported={setImported} />}
-        {name === 'context' && <FirstRunContext onNext={next} />}
+        {name === 'social' && <FirstRunSocial onNext={next} imported={imported} onImported={setImported} onBusy={setStepBusy} />}
+        {name === 'context' && <FirstRunContext onNext={next} text={contextText} setText={setContextText} saved={contextSaved} setSaved={setContextSaved} onBusy={setStepBusy} />}
         {name === 'key' && (
           <form onSubmit={(e) => { e.preventDefault(); if (!sandbox && value.trim()) void save() }}>
             <h2 id="sn-set-first-title">{t('first.keyTitle')}</h2>
