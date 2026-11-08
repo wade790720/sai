@@ -320,9 +320,10 @@ nodes:
   - id: reflex-formal
     title: Reflex／Jev 正式模式
     layer: reasoning
-    status: future
+    status: in_progress
     tickets:
       - SAI-314
+      - SAI-319
     depends_on:
       - reflex
     evidence:
@@ -331,6 +332,7 @@ nodes:
       - trust
       - answer
     why: 分歧累積到可信時，Reflex 才從旁路變成會影響路由與引用的正式層。
+    problem: 第一段分歧報告只有 3 筆影子紀錄，量不出一致率；SAI-319 用標註過的問題量完，Owner 才決定要不要開第二段（SAI-314 Blocked）。
     horizon: v2
   - id: research
     title: 研究與網路搜尋
@@ -716,7 +718,7 @@ nodes:
   - id: gamified-growth
     title: 成長視覺化
     layer: growth
-    status: planned
+    status: in_progress
     tickets:
       - SAI-309
       - SAI-310
@@ -1065,6 +1067,8 @@ nodes:
       - SAI-304
       - SAI-308
       - LIB-IDEAL-006
+      - SAI-320
+      - SAI-321
     horizon: v2
     depends_on:
       - personal-context
@@ -1125,7 +1129,7 @@ nodes:
   - id: ui-real-data
     title: 介面只顯示真資料與空狀態
     layer: surface
-    status: planned
+    status: in_progress
     horizon: v2
     tickets:
       - SAI-299
@@ -1140,11 +1144,12 @@ nodes:
   - id: change-log
     title: 變更紀錄、版本與快照
     layer: platform
-    status: planned
+    status: in_progress
     horizon: v2
     tickets:
       - SAI-302
       - SAI-303
+      - SAI-318
     depends_on:
       - runtime-events
     serves:
@@ -1172,7 +1177,7 @@ nodes:
   - id: answer-shape
     title: 來源比例與接著問
     layer: reasoning
-    status: planned
+    status: shipped
     horizon: v2
     tickets:
       - SAI-307
@@ -1186,7 +1191,7 @@ nodes:
   - id: first-run
     title: 第一次使用
     layer: surface
-    status: planned
+    status: shipped
     horizon: v2
     tickets:
       - SAI-312
@@ -1202,7 +1207,7 @@ nodes:
   - id: social-archive
     title: 社群封存檔匯入
     layer: intake
-    status: planned
+    status: in_progress
     horizon: v2
     tickets:
       - SAI-313
