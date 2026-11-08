@@ -128,8 +128,8 @@
   },
   "model": {
     "title": "You, as Sai sees you",
-    "subtitle": "Each sentence is one thing Sai holds about you, with its source. Cross out what is wrong; the old version stays in the correction record.",
-    "changes": "Correction record",
+    "subtitle": "Each sentence is one thing Sai holds about you, with its source. Correct or cross out what is wrong. Changed sentences stay in the change list for 30 days.",
+    "changes": "Change list",
     "layer": {
       "self": "Self",
       "goal": "Goals",
@@ -148,7 +148,7 @@
     "start": "Write your first personal context"
   },
   "claim": {
-    "rejected": "Crossed out. The old version stays in the correction record.",
+    "rejected": "Crossed out. Sai no longer uses this sentence. It stays in the change list for 30 days.",
     "error": {
       "stale": "This sentence changed elsewhere. It has been read again; please look once more.",
       "duplicate": "A sentence with the same meaning already exists.",

@@ -687,6 +687,8 @@ def _pc_status(head: Any) -> str:
         return REJECTED
     if head.status != "active":
         return ARCHIVED
+    if head.needs_reconfirmation:  # its confirmation is about an earlier text, so confirm must record a fresh one
+        return CANDIDATE
     return _PC_STATUS.get(head.lifecycle, CANDIDATE)
 
 
@@ -747,7 +749,7 @@ def personal_context_act(store: Any, workspace_id: str, claim_id: str, action: s
                 store.confirm(head.id)
         elif action == "correct":
             try:
-                store.correct(head.id, content=new_text)
+                store.correct(head.id, content=new_text, title=new_text)  # a claim is its text
             except KeyError:
                 raise ClaimError("bad_transition", 409, current=status) from None
         elif action == "reject":

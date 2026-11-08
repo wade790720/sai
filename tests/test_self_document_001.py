@@ -263,6 +263,8 @@ def test_document_items_name_their_claim_and_act_through_it(cores, shared, http)
     status, body = http(cores[A], "POST", f"/v1/claims/{root.id}/correct", {"version": 1, "text": "你重視資料的邊界"})
     assert status == 200 and body["claim"]["version"] == 2
     assert doc_claim("VALUE") == {"id": root.id, "version": 2}
+    assert [i.title for i in pc.list_all(workspace_id=A) if i.status == "active" and i.category == "VALUE"] == [
+        "你重視資料的邊界"]  # chat matches and renders the title, so the old one must not stay live
     _, listed = http(cores[A], "GET", "/v1/claims?scope=personal_context:VALUE")
     assert [(c["id"], c["version"], c["text"]) for c in listed["claims"]] == [(root.id, 2, "你重視資料的邊界")]
     # The version the person saw is checked before anything is written.
