@@ -182,7 +182,7 @@ function wkWrite(){const week=WK.data.week.start;WK.writing=true;WK.msg='';rende
 function wkHTML(){const d=WK.data;
  if(!d||(WK.week&&d.week.start!==WK.week))return `<div class="dateline">週回顧</div><h1 class="greet">這一週</h1><p class="empty">${WK.state==='failed'?'讀不到這一週。請確認 Sai 已啟動，再重新打開這一頁。':'正在讀這一週…'}</p>`;
  const n=d.numbers,w=d.week;
- const nav=`<div class="rvbar"><button class="opt" data-wk="-1">← 上一週</button><button class="opt" data-wk="1"${w.start===(WK.cur||wkEnded())?' disabled':''}>下一週 →</button></div>`;
+ const nav=`<div class="rvbar"><button class="opt" data-wk="-1">← 上一週</button><button class="opt" data-wk="1"${w.start>=(WK.cur||wkEnded())?' disabled':''}>下一週 →</button></div>`;
  const head=`<div class="dateline">週回顧 · ${wkDay(w.start)}–${wkDay(w.end)}</div><h1 class="greet">這一週</h1>${nav}`;
  if(n.empty)return head+`<p class="empty">這一週沒有紀錄。</p><p class="empty"><a class="lnk" data-go="doc:lib">到圖書館匯入一份來源 →</a></p>`;
  const rows=[];let bar="";
@@ -978,7 +978,7 @@ setRM(RM);buildMap();buildGrowthTL();buildFrontier();if(MOCK)buildYou();renderTL
 updateUI();Object.assign(cam,camCity());applyCam();
 document.fonts&&document.fonts.ready.then(()=>renderNotes('doc'));
 wkSide();
-const WKBOOT=ADAPT.weekly.load().then(d=>{LEW=(d&&d.latest_ended_week)||null}).catch(()=>{}).then(()=>{if(!__dead)wkSide()});
+const WKBOOT=ADAPT.weekly.load().then(d=>{LEW=(d&&d.latest_ended_week)||null;if(d?.week)WK.cur=d.week.start}).catch(()=>{}).then(()=>{if(!__dead)wkSide()});
 v84Init(); // 8.4: the tour is opt-in so navigation is immediately usable.
 
 /* With MOCK off, every block marked data-mock (no backend yet) keeps one line instead of its demo content.

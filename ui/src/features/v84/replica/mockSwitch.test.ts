@@ -739,12 +739,44 @@ describe('週回顧 appears after a finished week', () => {
     expect(doc()).toBe(before)
   })
 
-  it('stops 下一週 at the finished week when the person opens it through NEW', async () => {
-    const byWeek = (w?: string) => Promise.resolve({ ...ended, week: { start: w ?? '2026-11-02', end: '2026-11-08' } })
-    start({ dev: false, weekly: { load: byWeek, write: () => Promise.reject(new Error('x')) } })
+  it('lets 下一週 reach the current week from NEW and stops there', async () => {
+    const loaded: (string | undefined)[] = []
+    const load = (w?: string) => {
+      loaded.push(w)
+      const start = w ?? '2026-11-09'
+      return Promise.resolve({ ...ended, week: { start, end: start === '2026-11-09' ? '2026-11-15' : '2026-11-08' } })
+    }
+    start({ dev: false, weekly: { load, write: () => Promise.reject(new Error('x')) } })
     await settle()
     entries().side.click()
     await new Promise((r) => setTimeout(r, 400))
+    const next = () => root.querySelector<HTMLButtonElement>('[data-wk="1"]')!
+    expect(root.querySelector('#doc')!.textContent).toContain('週回顧 · 11/2–11/8')
+    expect(next().disabled).toBe(false)
+    next().click()
+    await new Promise((r) => setTimeout(r, 400))
+    expect(root.querySelector('#doc')!.textContent).toContain('週回顧 · 11/9–11/15')
+    expect(next().disabled).toBe(true)
+    next().click()
+    await new Promise((r) => setTimeout(r, 400))
+    expect(loaded.at(-1)).toBe('2026-11-09')
+  })
+
+  it.each([
+    ['fails', () => Promise.reject(new Error('down'))],
+    ['has no week', () => Promise.resolve({} as WeeklyReview)],
+  ])('keeps 下一週 out of the future when the start-up response %s', async (_, boot) => {
+    history.replaceState(null, '', '/?weekly=new')
+    let first = true
+    const load = (w?: string) => {
+      if (first) { first = false; return boot() }
+      return Promise.resolve({ ...emptyWeek, week: { start: w!, end: w! } })
+    }
+    start({ dev: true, weekly: { load, write: () => Promise.reject(new Error('x')) } })
+    await settle()
+    entries().side.click()
+    await new Promise((r) => setTimeout(r, 400))
+    expect(root.querySelector('#doc')!.textContent).toContain('週回顧 ·')
     expect(root.querySelector<HTMLButtonElement>('[data-wk="1"]')!.disabled).toBe(true)
   })
 
