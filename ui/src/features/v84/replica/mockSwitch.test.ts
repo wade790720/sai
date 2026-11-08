@@ -122,6 +122,14 @@ describe('「顯示 MOCK」 off, empty SAI_ROOT', () => {
     for (const block of visibleMockBlocks(root)) expect(block.textContent?.trim()).toBe(TODO)
   })
 
+  it('今天 puts no 還沒做 mark beside the finished letter', async () => {
+    start()
+    await settle()
+    const margin = root.querySelector('#margin')!
+    expect(margin.hasAttribute('data-mock')).toBe(false)
+    expect(margin.textContent).not.toContain(TODO)
+  })
+
   it('導覽 button opens the real first-run flow, and the demo tour and 第一天 never start', async () => {
     const startTour = vi.fn()
     history.replaceState(null, '', '/?day1')
@@ -512,10 +520,40 @@ describe('「顯示 MOCK」 on', () => {
     await settle()
     ;(root.querySelector('#y10 [data-y="1"]') as HTMLElement).click()
     await settle()
-    expect(root.querySelector('#map')?.getAttribute('data-mock')).toContain('10 年後')
+    expect(root.querySelector('#mapView')?.getAttribute('data-mock')).toContain('10 年後')
     ;(root.querySelector('#y10 [data-y="0"]') as HTMLElement).click()
     await settle()
-    expect(root.querySelector('#map')?.hasAttribute('data-mock')).toBe(false)
+    expect(root.querySelector('#mapView')?.hasAttribute('data-mock')).toBe(false)
+  })
+
+  it('with 「顯示 MOCK」 on the 導覽 button opens the real first-run flow too', async () => {
+    const startTour = vi.fn()
+    start({ mock: true, startTour })
+    await settle()
+    root.querySelector<HTMLElement>('#bTour')!.click()
+    expect(startTour).toHaveBeenCalledTimes(1)
+    expect(root.classList.contains('day1')).toBe(false)
+  })
+
+  it('a 10 年後 demo district keeps all its panel text and its topic page inside a dashed box, with no 真資料 chip', async () => {
+    const h = start({ ...real, mock: true })
+    await settle()
+    await h.go('city')
+    await settle()
+    ;(root.querySelector('#y10 [data-y="1"]') as HTMLElement).click()
+    await settle()
+    root.querySelector<SVGElement>('#map .dist.ex:not(.you)')!.dispatchEvent(new MouseEvent('click', { bubbles: true }))
+    await settle()
+    const side = root.querySelector('#mapside')!
+    expect(side.textContent).toContain('年開始')
+    const walker = document.createTreeWalker(side, NodeFilter.SHOW_TEXT)
+    for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+      if (n.textContent?.trim()) expect(n.parentElement?.closest('[data-mock]'), n.textContent).not.toBeNull()
+    }
+    const topic = side.querySelector<HTMLElement>('[data-t]')!.dataset.t!
+    await h.go(`topic:${topic}`)
+    await settle()
+    expect(root.querySelector('#tdoc')?.textContent).not.toContain('真資料')
   })
 
   it('the demo timeline does not send a click to a page that is gone', async () => {

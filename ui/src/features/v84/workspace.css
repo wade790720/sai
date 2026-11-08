@@ -17,6 +17,8 @@
 .v84r .v84r-mockblock[data-mock]::before, .v84r .sec[data-mock]::before, .v84r .props[data-mock]::before { top: -22px; right: 0; }
 .v84r #doc[data-mock]::before, .v84r #tdoc[data-mock]::before { top: -30px; right: 0; }
 .v84r #tl[data-mock] { outline-offset: -2px; }
+.v84r #mapView[data-mock] { outline-offset: -2px; }
+.v84r #mapView[data-mock]::before { left: 12px; right: auto; top: 8px; }
 .v84r #tl[data-mock]::before { position: sticky; display: block; top: 0; margin: 0 0 4px auto; width: max-content; }
 .v84r .since[data-mock]::before, .v84r #margin[data-mock]::before, .v84r #tmargin[data-mock]::before { display: none; }
 .v84r:not(.showmock) .v84r-mockchip { display: none; }
@@ -25,7 +27,12 @@
 .v84r #mapside .v84r-mockblock { margin-top: 28px; }
 .v84r.showmock g[data-mock] { outline: none; }
 .v84r .v84r-mockframe rect { fill: none; stroke: var(--v84r-mock-line); stroke-dasharray: 5 4; vector-effect: non-scaling-stroke; }
-.v84r .v84r-mockframe > text:first-of-type { fill: var(--v84r-mock-text); font-size: var(--sai-fs-12); }
+.v84r .v84r-mockframe > text:first-of-type { fill: var(--v84r-mock-text); font-size: calc(var(--sai-fs-12) * var(--ik)); }
+/* The 待歸架 box scales as one piece with the camera, so its text keeps the same place inside it at every zoom. */
+.v84r .intake > .v84r-mockframe { transform: scale(var(--ik)); }
+.v84r .intake > .v84r-mockframe > text:first-of-type { font-size: var(--sai-fs-12); }
+.v84r .intake > .v84r-mockframe .dl { font-size: var(--sai-fs-14); }
+.v84r .intake > .v84r-mockframe .dsub, .v84r .intake > .v84r-mockframe .inum { font-size: var(--sai-fs-12); }
 .v84r [hidden] { display: none !important; }
 
 .v84r .v84r-mockchip, .v84r .v84r-realchip, .v84r .v84r-partchip {

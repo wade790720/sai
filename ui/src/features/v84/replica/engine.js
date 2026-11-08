@@ -200,7 +200,6 @@ function wkHTML(){const d=WK.data;
  return head+`<h3 class="sh">數字</h3>${bar}<ul class="srcs">${rows.join('')}</ul>${obs.length?`<h3 class="sh">新的觀察</h3><ul class="srcs">${obs.map(o=>`<li><b>${esc(o.text)}</b></li>`).join('')}</ul>`:''}<h3 class="sh">摘要</h3>${sum}${WK.msg?`<p class="empty">${esc(WK.msg)}</p>`:''}${ask}`}
 function wkNotes(){const d=WK.data,s=d&&d.summary;if(!s)return[];const ev=Object.fromEntries(d.evidence.map(e=>[e.id,e]));
  return s.sentences.map((x,i)=>({f:'w'+i,h:'<b>根據</b>　'+x.cites.map(c=>ev[c]?esc(ev[c].text):'').filter(Boolean).join('<br>')}))}
-const undo=n=>` <a class="lnk" data-undo="${n}">復原</a>`;
 const NOTES={
  lib:()=>[{f:'libsearch',h:'搜尋標題和全文。我也會試同義詞和別的語言，例如 Workspace 和「工作區」。'},
   {f:'libneed',h:'圖書館裡需要你決定的事，只放在這裡。平常不會用紅點催你。'},
@@ -220,7 +219,7 @@ const NOTES={
  letter:()=>[],
  review:()=>wkNotes(),
  self:()=>[]};
-function topicNotes(){return FT.startsWith('rc_')?[{f:'srcs',h:'<b>真資料</b>　描述與來源來自你的知識庫。版本與主張還沒接上。'}]:[]}
+function topicNotes(){return FT.startsWith('rc_')?[{f:'srcs',h:'<b>真資料</b>　描述與來源來自你的知識庫。版本與主張在圖書館的主題頁。'}]:[]}
 function renderNotes(w){const T=w==='topic',a=T?$('#tdoc'):$('#doc'),m=T?$('#tmargin'):$('#margin');
  const list=T?topicNotes():NOTES[DOC]();
  $$('.note',m).forEach(x=>x.remove());
@@ -230,11 +229,11 @@ function align(a,m){const top=el=>{let y=0,e=el;while(e&&e!==a){y+=e.offsetTop;e
  const os=$$('.note',m).map(n=>({n,t:a.querySelector(`[data-n="${n.dataset.for}"]`)})).filter(o=>{if(!o.t){o.n.style.display='none';return false}return true});
  os.forEach(o=>o.y=a.offsetTop+top(o.t));os.sort((p,q)=>p.y-q.y);let last=-1e9;
  for(const o of os){const y=Math.max(o.y,last+14);o.n.style.top=y+'px';last=y+o.n.offsetHeight}}
-function renderDoc(){$('#doc').innerHTML=DOCS[DOC]();if(LIBDOCS.has(DOC))__libMount();if(DOC==='self')ADAPT.self.mount($('#v84self'));__mark($('#margin'),!MOCK&&DOC==='letter'?'旁註':'');renderNotes('doc');markTL()}
+function renderDoc(){$('#doc').innerHTML=DOCS[DOC]();if(LIBDOCS.has(DOC))__libMount();if(DOC==='self')ADAPT.self.mount($('#v84self'));renderNotes('doc');markTL()}
 
 /* ───────── 主題頁 ───────── */
 function topicHTML(){const t=TOP[FT],d=D(t.d);if(FT.startsWith('rc_')){const c=ADAPT.concept(FT.slice(3));if(c)return __realTopic(c,d)}
- return `<div class="over">區域 · 概念 ${REAL}</div><h1 class="ttl">${esc(d.l)}</h1><p class="empty">這個區域還沒有概念。</p><p class="expl"><a class="lnk" data-go="doc:lib">到圖書館匯入來源，Sai 讀完後會長出概念 →</a></p>`}
+ return `<div class="over">區域 · 概念 ${d.real?REAL:''}</div><h1 class="ttl">${esc(d.l)}</h1><p class="empty">這個區域還沒有概念。</p><p class="expl"><a class="lnk" data-go="doc:lib">到圖書館匯入來源，Sai 讀完後會長出概念 →</a></p>`}
 function renderMini(){const t=TOP[FT],d=D(t.d),list=d.ex?ALL:DIST;let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;
  for(const q of list){x0=Math.min(x0,q.x-q.r);y0=Math.min(y0,q.y-q.r);x1=Math.max(x1,q.x+q.r);y1=Math.max(y1,q.y+q.r)}
  const p=30,sw=(x1-x0)/260;
@@ -463,7 +462,7 @@ SV.addEventListener('click',e=>{if(dragMoved||busy)return;if(e.target.closest('.
  if(LV==='city'&&CSEL&&!e.target.closest('.neb'))clearCsel()});
 SV.addEventListener('dblclick',e=>{const d=e.target.closest('.dist');if(!d||busy)return;const dd=D(d.dataset.id);if(dd.side==='you'&&!dd.ex)return;CSEL=null;setFD(dd.id);if(LV==='city')go('district');else{updateUI();tween(camDist(dd),800)}});
 SV.addEventListener('mouseover',e=>{if(e.target.closest('.neb'))hint('frontier','外緣的霧：你問過、但我還答不好的地方。點開看我們可以怎麼往前走。')});
-function setY10(v,silent){if(v&&!silent&&VIEWMODE==='star')setTimeout(()=>hint('terrain','區域超過 20 個了。換成地形會比較好讀：哪裡深、哪裡空白，一眼就看得出來。',['換成地形',()=>setMode('terrain')]),900);Y10=v;SV.classList.toggle('y10',v);__mark(SV,v?'10 年後（示範）':'');if(!v&&D(FD)?.ex)FD=DIST[0]?DIST[0].id:null;if(!v&&TOP[FT]&&D(TOP[FT].d).ex)FT=DIST[0]?DIST[0].topics[0][0]:null;
+function setY10(v,silent){if(v&&!silent&&VIEWMODE==='star')setTimeout(()=>hint('terrain','區域超過 20 個了。換成地形會比較好讀：哪裡深、哪裡空白，一眼就看得出來。',['換成地形',()=>setMode('terrain')]),900);Y10=v;SV.classList.toggle('y10',v);__mark($('#mapView'),MOCK&&v?'10 年後（示範）':'');if(!v&&D(FD)?.ex)FD=DIST[0]?DIST[0].id:null;if(!v&&TOP[FT]&&D(TOP[FT].d).ex)FT=DIST[0]?DIST[0].topics[0][0]:null;
  if(silent){MAPT=v?1:0;layout();$('#terrain').dataset.ok='';Object.assign(cam,camCity());applyCam();updateUI();return}
  updateUI();const keep=MAPT;MAPT=v?1:0;for(const d of ALL)pos(d);const c=camCity();MAPT=keep;for(const d of ALL)pos(d);tweenT(v?1:0,1700);const tr=$('#terrain');tr.dataset.ok='';if(VIEWMODE==='terrain'&&LV==='city'){tr.classList.add('fade');setTimeout(()=>{tr.classList.remove('fade');syncTerrain(true)},1750)}else if(LV==='city')tween(c,1700)}
 
@@ -484,7 +483,7 @@ function buildFrontier(){
   el('circle',{r:28,class:'nring'},ng);el('text',{class:'nq'},ng).textContent='?';
   f.lab=el('text',{x:40,y:-7,class:'nl'},ng);f.lab.textContent=f.l;
   f.sub=el('text',{x:40,y:11,class:'ns'},ng);f.sub.textContent=`未知 · 問過 ${f.asked} 次`}
- const tl=el('g',{id:'trailL'});WORLD.insertBefore(tl,$('.orb').parentNode)}
+}
 function frontierList(){const fs=FRONTIER.filter(f=>f.state!=='hidden');if(!fs.length||Y10)return '';
  return `<h4>還沒走到的地方</h4><ul class="rec">${fs.map(f=>`<li data-fr="${f.id}"><span class="bl"><i class="nb"></i>${esc(f.l)}</span><span>${f.state==='exploring'?'探索中':'問過 '+f.asked+' 次'}</span></li>`).join('')}</ul>`}
 function frontierSide(){const f=FRONTIER.find(x=>x.id===FSEL);let act='';
@@ -826,7 +825,6 @@ const curTheme=()=>ROOT.dataset.theme||'dark';
 function setTheme(t){ROOT.dataset.theme=t;{const tr=$('#terrain');if(tr){tr.dataset.ok='';if(typeof VIEWMODE!=='undefined'&&VIEWMODE==='terrain'&&LV==='city')setTimeout(drawTerrainV8,30)}}try{localStorage.setItem('sai-theme',t)}catch(e){}ADAPT.onTheme&&ADAPT.onTheme(t);$('#bTheme').innerHTML=t==='light'?ICON.moon:ICON.sun}
 function toggleTheme(){setTheme(curTheme()==='light'?'dark':'light')}
 $('#bTheme').onclick=toggleTheme;$('#bSelf').onclick=()=>openDoc('self');
-$('#tl').addEventListener('mouseover',()=>{});
 
 /* ───────── 問答 ───────── */
 async function submitAsk(){const i=$('#cin'),q=i.value.trim();if(!q)return;i.value='';i.blur();ADAPT.send(q)}
@@ -953,7 +951,6 @@ function v84Move(direction){const i=V84.index+direction;if(i<0||i>=V84.items.len
 function v84Back(){v84Move(-1)}
 function v84Forward(){v84Move(1)}
 async function v84Go(route){v84CloseIndex();if(!route)return;
- if(route==='day1')return;
  await v84WaitIdle();
  const [kind,id]=route.split(':');
  if(kind==='city'){await go('city');return}
@@ -967,7 +964,7 @@ async function v84Go(route){v84CloseIndex();if(!route)return;
  if(kind==='district'||kind==='topic')await go('city');
 }
 const V84PAGES=[
- {title:'圖書館（8.5 新增）',rows:[['doc:lib','圖書館','原件、書架編號、搜尋與需要你的事','8.5','real'],['doc:intake','新進來源','尚未啟用的來源與啟用同意；架位建議與分流是 MOCK','8.5','part'],['doc:reorg','整理提議','移架、開新主題、改名稱，接受了才會動','8.5','real']]},
+ {title:'圖書館（8.5 新增）',rows:[['doc:lib','圖書館','原件、書架編號、搜尋與需要你的事；書架與來源頁各有未完成的格子','8.5','part'],['doc:intake','新進來源','尚未啟用的來源與啟用同意；架位建議與分流是 MOCK','8.5','part'],['doc:reorg','整理提議','移架、開新主題、改名稱，接受了才會動','8.5','real']]},
  {title:'接上真資料',rows:[['panel:knowledge','知識地圖','概念、主張、重點與歸檔','8.4','real'],['panel:settings','設定','模型供應商、金鑰與外送開關','8.4','real']]},
  {title:'日常與對話',rows:[['doc:letter','今天的信','日期、問候、本週動態、數字、信的內容與問題都是真資料','8.1','real'],['doc:chats','對話列表','你的對話、來源比例與接著問是真資料；回答小圖與思考軌跡是 MOCK','8.3','part'],['doc:review','週回顧','一週的數字來自變更紀錄與每日紀錄；摘要由模型寫，每句有依據','8.6','real'],['doc:self','Sai 眼中的你','個人脈絡的主張，分自我與目標兩層；每句附來源，可確認、更正、劃掉、收起來','8.1','real']]},
  {title:'知識與星圖',rows:[['city','完整星圖','區域、概念、連結、時間軸與還沒走到的地方是真資料；軌道距離、你這一側、待歸架、10 年後、地形是 MOCK','8.1','part'],['district:'+(FD||'none'),'區域頁','成長、目標、未解決的事與連結是真資料；自動化只存下選擇，還不會動作','8.1','part'],['topic:'+(FT||'none'),'主題頁','描述與來源是真資料；版本與主張連到圖書館的主題頁','8.1','real']]},
