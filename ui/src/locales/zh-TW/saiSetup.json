@@ -50,15 +50,107 @@
       "title": "個人脈絡",
       "lead": "寫幾條關於你的事，Sai 回答時會參考。每一條都可以不寫。",
       "profile": "我是誰、做什麼",
-      "profileExample": "例如：我是產品設計師，住在台北",
       "project": "我現在在做的事",
-      "projectExample": "例如：我在做一個個人知識工具",
       "goal": "我想達成的目標",
       "goalExample": "例如：年底前跑完第一場半馬",
       "preference": "我的偏好或限制",
-      "preferenceExample": "例如：回答請簡短，用繁體中文",
       "save": "寫入並繼續",
-      "failed": "有 {{count}} 條沒有存成功。請再試一次。"
+      "failed": "有 {{count}} 條沒有存成功。請再試一次。",
+      "profileSentence": "我是{{list}}",
+      "projectSentence": "我現在在做：{{list}}",
+      "preferenceSentence": "回答時請{{list}}",
+      "join": "、",
+      "other": "其他",
+      "otherLabel": "{{question}}：其他",
+      "otherExample": "請寫下你的答案",
+      "options": {
+        "profile": {
+          "engineer": {
+            "label": "工程師",
+            "fragment": "工程師"
+          },
+          "designer": {
+            "label": "設計師",
+            "fragment": "設計師"
+          },
+          "pm": {
+            "label": "產品經理",
+            "fragment": "產品經理"
+          },
+          "marketer": {
+            "label": "行銷",
+            "fragment": "行銷"
+          },
+          "sales": {
+            "label": "業務",
+            "fragment": "業務"
+          },
+          "founder": {
+            "label": "創業者",
+            "fragment": "創業者"
+          },
+          "researcher": {
+            "label": "研究者",
+            "fragment": "研究者"
+          },
+          "teacher": {
+            "label": "老師",
+            "fragment": "老師"
+          },
+          "student": {
+            "label": "學生",
+            "fragment": "學生"
+          }
+        },
+        "project": {
+          "work": {
+            "label": "工作專案",
+            "fragment": "工作專案"
+          },
+          "venture": {
+            "label": "創業或副業",
+            "fragment": "創業或副業"
+          },
+          "learning": {
+            "label": "學習新技能",
+            "fragment": "學習新技能"
+          },
+          "exam": {
+            "label": "準備考試",
+            "fragment": "準備考試"
+          },
+          "writing": {
+            "label": "研究或寫作",
+            "fragment": "研究或寫作"
+          },
+          "creating": {
+            "label": "內容創作",
+            "fragment": "內容創作"
+          }
+        },
+        "preference": {
+          "short": {
+            "label": "回答簡短",
+            "fragment": "簡短作答"
+          },
+          "conclusion": {
+            "label": "先講結論",
+            "fragment": "先講結論"
+          },
+          "examples": {
+            "label": "多舉例",
+            "fragment": "多舉例"
+          },
+          "plain": {
+            "label": "用白話解釋",
+            "fragment": "用白話解釋"
+          },
+          "direct": {
+            "label": "直接指出問題",
+            "fragment": "直接指出問題"
+          }
+        }
+      }
     }
   },
   "keys": {

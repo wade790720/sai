@@ -7,7 +7,7 @@ import { SandboxStart } from '../sandbox/Sandbox'
 import { inSandbox } from '../sandbox/mode'
 import { useToast } from '../shell/Toast'
 import { Select } from '../../../components/Listbox'
-import { FirstRunContext, type SavedContext } from './FirstRunContext'
+import { FirstRunContext, emptyContextDraft, type ContextDraft, type SavedContext } from './FirstRunContext'
 import { FirstRunSocial } from './FirstRunSocial'
 import '../settings/sai-setup.css'
 
@@ -29,7 +29,7 @@ export function FirstRun({ onDone }: { onDone: (review?: boolean) => void }) {
   // An import that left candidates ends in the list where the person decides on them.
   const [imported, setImported] = useState<number | null>(null)
   // Lifted here because each step unmounts when the person goes back.
-  const [contextText, setContextText] = useState<Record<string, string>>({})
+  const [contextDraft, setContextDraft] = useState<ContextDraft>(emptyContextDraft)
   const [contextSaved, setContextSaved] = useState<Record<string, SavedContext>>({})
   const [stepBusy, setStepBusy] = useState(false)
   const modalRef = useRef<HTMLDivElement>(null)
@@ -106,7 +106,7 @@ export function FirstRun({ onDone }: { onDone: (review?: boolean) => void }) {
           </form>
         )}
         {name === 'social' && <FirstRunSocial onNext={next} imported={imported} onImported={setImported} onBusy={setStepBusy} />}
-        {name === 'context' && <FirstRunContext onNext={next} text={contextText} setText={setContextText} saved={contextSaved} setSaved={setContextSaved} onBusy={setStepBusy} />}
+        {name === 'context' && <FirstRunContext onNext={next} draft={contextDraft} setDraft={setContextDraft} saved={contextSaved} setSaved={setContextSaved} onBusy={setStepBusy} />}
         {name === 'key' && (
           <form onSubmit={(e) => { e.preventDefault(); if (!sandbox && value.trim()) void save() }}>
             <h2 id="sn-set-first-title">{t('first.keyTitle')}</h2>

@@ -50,15 +50,107 @@
       "title": "Personal Context",
       "lead": "Write a few things about you. Sai uses them when it answers. You can leave any line empty.",
       "profile": "Who I am, what I do",
-      "profileExample": "For example: I am a product designer in Taipei",
       "project": "What I am working on",
-      "projectExample": "For example: I am building a personal knowledge tool",
       "goal": "A goal I want to reach",
       "goalExample": "For example: run my first half marathon by year end",
       "preference": "A preference or limit",
-      "preferenceExample": "For example: keep answers short",
       "save": "Save and continue",
-      "failed": "{{count}} lines did not save. Try again."
+      "failed": "{{count}} lines did not save. Try again.",
+      "profileSentence": "I am {{list}}",
+      "projectSentence": "Right now I am working on: {{list}}",
+      "preferenceSentence": "When you answer, please {{list}}",
+      "join": ", ",
+      "other": "Other",
+      "otherLabel": "{{question}}: other",
+      "otherExample": "Write your answer",
+      "options": {
+        "profile": {
+          "engineer": {
+            "label": "Engineer",
+            "fragment": "an engineer"
+          },
+          "designer": {
+            "label": "Designer",
+            "fragment": "a designer"
+          },
+          "pm": {
+            "label": "Product manager",
+            "fragment": "a product manager"
+          },
+          "marketer": {
+            "label": "Marketing",
+            "fragment": "in marketing"
+          },
+          "sales": {
+            "label": "Sales",
+            "fragment": "in sales"
+          },
+          "founder": {
+            "label": "Founder",
+            "fragment": "a founder"
+          },
+          "researcher": {
+            "label": "Researcher",
+            "fragment": "a researcher"
+          },
+          "teacher": {
+            "label": "Teacher",
+            "fragment": "a teacher"
+          },
+          "student": {
+            "label": "Student",
+            "fragment": "a student"
+          }
+        },
+        "project": {
+          "work": {
+            "label": "Work projects",
+            "fragment": "Work projects"
+          },
+          "venture": {
+            "label": "A startup or side business",
+            "fragment": "A startup or side business"
+          },
+          "learning": {
+            "label": "Learning a new skill",
+            "fragment": "Learning a new skill"
+          },
+          "exam": {
+            "label": "Preparing for an exam",
+            "fragment": "Preparing for an exam"
+          },
+          "writing": {
+            "label": "Research or writing",
+            "fragment": "Research or writing"
+          },
+          "creating": {
+            "label": "Creating content",
+            "fragment": "Creating content"
+          }
+        },
+        "preference": {
+          "short": {
+            "label": "Short answers",
+            "fragment": "keep it short"
+          },
+          "conclusion": {
+            "label": "Conclusion first",
+            "fragment": "give the conclusion first"
+          },
+          "examples": {
+            "label": "More examples",
+            "fragment": "give more examples"
+          },
+          "plain": {
+            "label": "Plain words",
+            "fragment": "explain in plain words"
+          },
+          "direct": {
+            "label": "Point out problems",
+            "fragment": "point out problems directly"
+          }
+        }
+      }
     }
   },
   "keys": {
