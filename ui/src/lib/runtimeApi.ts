@@ -2177,6 +2177,17 @@ export async function runtimeWriteWeeklySummary(week: string): Promise<WeeklyRev
   })
 }
 
+/** One row of the change log (GET /v1/changes). `summary` is English and carries titles, so the screen builds its own sentence. */
+export interface ChangeRow { id: string; at: string; kind: string; subject_kind: string; subject_id: string; summary: string; refs: string[] }
+
+/** Rows between two local dates (inclusive, either may be omitted), oldest first. */
+export async function runtimeChanges(range: { since?: string; until?: string }): Promise<ChangeRow[]> {
+  const q = new URLSearchParams({ tz_offset_minutes: String(-new Date().getTimezoneOffset()) })
+  if (range.since) q.set('since', range.since)
+  if (range.until) q.set('until', range.until)
+  return (await fetchJson<{ ok: boolean; changes: ChangeRow[] }>(`/v1/changes?${q}`)).changes
+}
+
 /** Whether this Workspace still owes the first-run flow: never finished, and holds nothing yet. */
 export const runtimeFirstRun = () => fetchJson<{ tenant_id: string; done: boolean; empty: boolean; needed: boolean }>('/v1/first-run')
 

@@ -1152,6 +1152,7 @@ nodes:
       - SAI-302
       - SAI-303
       - SAI-318
+      - SAI-332
     depends_on:
       - runtime-events
     serves:
