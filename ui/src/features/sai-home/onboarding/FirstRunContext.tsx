@@ -9,25 +9,56 @@ const FIELDS = [
   { key: 'preference', category: 'PREFERENCE' },
 ] as const
 
+type ChoiceKey = 'profile' | 'project' | 'preference'
+const CHOICES: Record<ChoiceKey, { options: readonly string[]; multiple: boolean }> = {
+  profile: { options: ['engineer', 'designer', 'pm', 'marketer', 'sales', 'founder', 'researcher', 'teacher', 'student'], multiple: false },
+  project: { options: ['work', 'venture', 'learning', 'exam', 'writing', 'creating'], multiple: true },
+  preference: { options: ['short', 'conclusion', 'examples', 'plain', 'direct'], multiple: true },
+}
+const OTHER = 'other'
+
+export type Pick = { ids: string[]; other: string }
+export type ContextDraft = { goal: string; picks: Record<ChoiceKey, Pick> }
+export const emptyContextDraft = (): ContextDraft => ({
+  goal: '',
+  picks: { profile: { ids: [], other: '' }, project: { ids: [], other: '' }, preference: { ids: [], other: '' } },
+})
+
 export type SavedContext = { id: string; content: string }
 type Props = {
   onNext: () => void
-  text: Record<string, string>
-  setText: Dispatch<SetStateAction<Record<string, string>>>
+  draft: ContextDraft
+  setDraft: Dispatch<SetStateAction<ContextDraft>>
   saved: Record<string, SavedContext>
   setSaved: Dispatch<SetStateAction<Record<string, SavedContext>>>
   onBusy: (busy: boolean) => void
 }
 
-/** 個人脈絡: each line becomes declared Personal Context through the same API as every other write. Coming back and continuing again edits or deletes what was written, never adds it twice. */
-export function FirstRunContext({ onNext, text, setText, saved, setSaved, onBusy }: Props) {
+/** 個人脈絡: each question becomes one declared Personal Context line through the same API as every other write. Coming back and continuing again edits or deletes what was written, never adds it twice. */
+export function FirstRunContext({ onNext, draft, setDraft, saved, setSaved, onBusy }: Props) {
   const { t } = useTranslation('saiSetup')
   const [busy, setBusy] = useState(false)
   const [failed, setFailed] = useState(0)
   useEffect(() => { onBusy(busy); return () => onBusy(false) }, [busy, onBusy])
-  const value = (key: string) => (text[key] ?? '').trim()
+
+  // The picks hold option ids, so the sentence is rebuilt in the current language.
+  const sentence = (key: ChoiceKey) => {
+    const { ids, other } = draft.picks[key]
+    const parts = CHOICES[key].options.filter((id) => ids.includes(id)).map((id) => t(`first.context.options.${key}.${id}.fragment`))
+    if (ids.includes(OTHER) && other.trim()) parts.push(other.trim())
+    return parts.length ? t(`first.context.${key}Sentence`, { list: parts.join(t('first.context.join')) }) : ''
+  }
+  const value = (key: string) => (key === 'goal' ? draft.goal.trim() : sentence(key as ChoiceKey))
   const dirty = FIELDS.filter((f) => value(f.key) !== (saved[f.key]?.content ?? ''))
   const hasSaved = Object.keys(saved).length > 0
+
+  const setPick = (key: ChoiceKey, change: (p: Pick) => Pick) =>
+    setDraft((d) => ({ ...d, picks: { ...d.picks, [key]: change(d.picks[key]) } }))
+  const choose = (key: ChoiceKey, id: string) => setPick(key, (p) => {
+    const on = p.ids.includes(id)
+    if (!CHOICES[key].multiple) return { ...p, ids: on ? [] : [id] }
+    return { ...p, ids: on ? p.ids.filter((x) => x !== id) : [...p.ids, id] }
+  })
 
   const save = async () => {
     setBusy(true)
@@ -60,13 +91,39 @@ export function FirstRunContext({ onNext, text, setText, saved, setSaved, onBusy
     <form onSubmit={(e) => { e.preventDefault(); if (busy) return; if (dirty.length) void save(); else if (hasSaved) onNext() }}>
       <h2 id="sn-set-first-title">{t('first.context.title')}</h2>
       <p>{t('first.context.lead')}</p>
-      {FIELDS.map((f) => (
-        <label key={f.key} className="sn-set-first__field">
-          <span>{t(`first.context.${f.key}`)}</span>
-          <input value={text[f.key] ?? ''} maxLength={200} autoComplete="off" disabled={busy}
-            placeholder={t(`first.context.${f.key}Example`)} onChange={(e) => setText((p) => ({ ...p, [f.key]: e.target.value }))} />
-        </label>
-      ))}
+      {FIELDS.map((f) => {
+        if (f.key === 'goal') {
+          return (
+            <label key={f.key} className="sn-set-first__field">
+              <span>{t('first.context.goal')}</span>
+              <input value={draft.goal} maxLength={200} autoComplete="off" disabled={busy}
+                placeholder={t('first.context.goalExample')} onChange={(e) => setDraft((d) => ({ ...d, goal: e.target.value }))} />
+            </label>
+          )
+        }
+        const key = f.key
+        const { options, multiple } = CHOICES[key]
+        const pick = draft.picks[key]
+        return (
+          <fieldset key={key} className="sn-set-first__group" disabled={busy}>
+            <legend>{t(`first.context.${key}`)}</legend>
+            <div className="sn-set-first__choices">
+              {[...options, OTHER].map((id) => (
+                <label key={id} className="sn-set-first__choice">
+                  <input type={multiple ? 'checkbox' : 'radio'} name={`ctx-${key}`} checked={pick.ids.includes(id)}
+                    onChange={() => undefined} onClick={() => choose(key, id)} />
+                  <span>{t(id === OTHER ? 'first.context.other' : `first.context.options.${key}.${id}.label`)}</span>
+                </label>
+              ))}
+            </div>
+            {pick.ids.includes(OTHER) && (
+              <input className="sn-set-first__other" value={pick.other} maxLength={200} autoComplete="off"
+                aria-label={t('first.context.otherLabel', { question: t(`first.context.${key}`) })}
+                placeholder={t('first.context.otherExample')} onChange={(e) => setPick(key, (p) => ({ ...p, other: e.target.value }))} />
+            )}
+          </fieldset>
+        )
+      })}
       {failed > 0 && <p role="alert">{t('first.context.failed', { count: failed })}</p>}
       <div className="sn-set-actions">
         <button type="button" disabled={busy} onClick={onNext}>{t('first.skip')}</button>

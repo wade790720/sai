@@ -6,7 +6,7 @@
 import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import '../../../i18n'
+import i18n from '../../../i18n'
 import { ToastProvider } from '../shell/Toast'
 import { FirstRun } from './FirstRun'
 
@@ -74,6 +74,15 @@ async function type(input: HTMLInputElement, value: string) {
   })
 }
 
+const choiceInput = (text: string) => {
+  const l = [...document.querySelectorAll<HTMLLabelElement>('.sn-set-first__choice')].find((el) => el.textContent === text)
+  expect(l, text).toBeTruthy()
+  return l!.querySelector('input')!
+}
+const choose = async (text: string) => { await act(async () => { choiceInput(text).click() }) }
+const goalInput = () => document.querySelector<HTMLInputElement>('.sn-set-first__field input')!
+const otherInput = () => document.querySelector<HTMLInputElement>('.sn-set-first__other')
+
 async function pickZip() {
   const input = document.querySelector<HTMLInputElement>('input[type="file"]')!
   const file = new File(['PK'], 'instagram-someone.zip', { type: 'application/zip' })
@@ -119,21 +128,72 @@ describe('first run', () => {
     expect(calls.some((c) => c.url.endsWith('/v1/first-run') && c.method === 'POST')).toBe(true)
   })
 
-  it('writes the typed lines as Personal Context, one item per filled line', async () => {
+  it('writes one Personal Context line per answered question, merging multiple choices', async () => {
     stub()
     await draw()
     await click('下一步')
     await click('略過')
     expect(button('寫入並繼續')?.hasAttribute('disabled')).toBe(true)
-    const inputs = [...document.querySelectorAll<HTMLInputElement>('.sn-set-first__field input')]
-    await type(inputs[1], '我在做一個個人知識工具')
-    await type(inputs[2], '年底前跑完第一場半馬')
+    expect(button('略過')?.hasAttribute('disabled')).toBe(false)
+    expect(document.querySelectorAll('.sn-set-first__field input')).toHaveLength(1)
+    await choose('設計師')
+    await choose('先講結論')
+    await choose('多舉例')
+    await type(goalInput(), '年底前跑完第一場半馬')
     await click('寫入並繼續')
     await settle()
     const posts = calls.filter((c) => c.url.endsWith('/v1/context') && c.method === 'POST')
-    expect(posts.map((c) => (c.body as { category: string }).category)).toEqual(['PROJECT', 'GOAL'])
-    expect((posts[1].body as { content: string }).content).toBe('年底前跑完第一場半馬')
+    expect(posts.map((c) => (c.body as { category: string }).category)).toEqual(['PROFILE', 'GOAL', 'PREFERENCE'])
+    expect(posts.map((c) => (c.body as { content: string }).content)).toEqual(['我是設計師', '年底前跑完第一場半馬', '回答時請先講結論、多舉例'])
     expect(heading()).toBe('加入一把模型金鑰')
+  })
+
+  it('lets the single question hold one choice at a time, and clears it by choosing it again', async () => {
+    stub()
+    await draw()
+    await click('下一步')
+    await click('略過')
+    await choose('設計師')
+    await choose('工程師')
+    expect(document.querySelectorAll('input[name="ctx-profile"]:checked')).toHaveLength(1)
+    expect(choiceInput('工程師').checked).toBe(true)
+    await choose('工程師')
+    expect(document.querySelectorAll('input[name="ctx-profile"]:checked')).toHaveLength(0)
+  })
+
+  it('shows the free-text box only for 其他, and an empty 其他 counts as unanswered', async () => {
+    stub()
+    await draw()
+    await click('下一步')
+    await click('略過')
+    expect(otherInput()).toBeNull()
+    await choose('其他')
+    expect(otherInput()).not.toBeNull()
+    expect(otherInput()!.maxLength).toBe(200)
+    expect(button('寫入並繼續')?.hasAttribute('disabled')).toBe(true)
+    await type(otherInput()!, '園藝師')
+    expect(button('寫入並繼續')?.hasAttribute('disabled')).toBe(false)
+    await click('寫入並繼續')
+    await settle()
+    const posts = calls.filter((c) => c.url.endsWith('/v1/context') && c.method === 'POST')
+    expect(posts.map((c) => (c.body as { content: string }).content)).toEqual(['我是園藝師'])
+  })
+
+  it('keeps what was picked when the language changes, and writes the sentence in the new language', async () => {
+    stub()
+    await draw()
+    await click('下一步')
+    await click('略過')
+    await choose('先講結論')
+    await choose('多舉例')
+    await act(async () => { await i18n.changeLanguage('en') })
+    expect(choiceInput('Conclusion first').checked).toBe(true)
+    expect(choiceInput('More examples').checked).toBe(true)
+    await click('Save and continue')
+    await settle()
+    const posts = calls.filter((c) => c.url.endsWith('/v1/context') && c.method === 'POST')
+    expect(posts.map((c) => (c.body as { content: string }).content)).toEqual(['When you answer, please give the conclusion first, give more examples'])
+    await act(async () => { await i18n.changeLanguage('zh-TW') })
   })
 
   it('a line that did not save stays, and a retry writes only that line', async () => {
@@ -142,8 +202,7 @@ describe('first run', () => {
     await draw()
     await click('下一步')
     await click('略過')
-    const inputs = [...document.querySelectorAll<HTMLInputElement>('.sn-set-first__field input')]
-    await type(inputs[0], '我是設計師')
+    await choose('設計師')
     await click('寫入並繼續')
     await settle()
     expect(heading()).toBe('個人脈絡')
@@ -248,7 +307,6 @@ describe('initial focus', () => {
 })
 
 describe('going back', () => {
-  const fields = () => [...document.querySelectorAll<HTMLInputElement>('.sn-set-first__field input')]
   const posts = (method: string) => calls.filter((c) => c.url.includes('/v1/context') && c.method === method)
 
   it('has no 上一步 on the first step, and goes back one step with one less bar lit', async () => {
@@ -268,10 +326,12 @@ describe('going back', () => {
     await draw()
     await click('下一步')
     await click('略過')
-    await type(fields()[0], '我是設計師')
+    await choose('其他')
+    await type(otherInput()!, '外加')
     await click('上一步')
     await click('略過')
-    expect(fields()[0].value).toBe('我是設計師')
+    expect(choiceInput('其他').checked).toBe(true)
+    expect(otherInput()!.value).toBe('外加')
     expect(posts('POST')).toHaveLength(0)
   })
 
@@ -280,11 +340,11 @@ describe('going back', () => {
     await draw()
     await click('下一步')
     await click('略過')
-    await type(fields()[0], '我是設計師')
+    await choose('設計師')
     await click('寫入並繼續')
     await settle()
     await click('上一步')
-    expect(fields()[0].value).toBe('我是設計師')
+    expect(choiceInput('設計師').checked).toBe(true)
     await click('下一步')
     expect(heading()).toBe('加入一把模型金鑰')
     expect(posts('POST')).toHaveLength(1)
@@ -296,16 +356,16 @@ describe('going back', () => {
     await draw()
     await click('下一步')
     await click('略過')
-    await type(fields()[0], '我是設計師')
+    await choose('設計師')
     await click('寫入並繼續')
     await settle()
     await click('上一步')
-    await type(fields()[0], '我是工程師')
+    await choose('工程師')
     await click('寫入並繼續')
     await settle()
     expect(posts('PATCH').map((c) => [c.url.split('/').pop(), c.body])).toEqual([['ctx_1', { title: '我是工程師', content: '我是工程師' }]])
     await click('上一步')
-    await type(fields()[0], '')
+    await choose('工程師')
     await click('寫入並繼續')
     await settle()
     expect(posts('DELETE').map((c) => c.url.split('/').pop())).toEqual(['ctx_2'])
@@ -317,11 +377,11 @@ describe('going back', () => {
     await draw()
     await click('下一步')
     await click('略過')
-    await type(fields()[1], '做個人知識工具')
+    await type(goalInput(), '做個人知識工具')
     await click('寫入並繼續')
     await settle()
     await click('上一步')
-    await type(fields()[1], '')
+    await type(goalInput(), '')
     await click('寫入並繼續')
     await settle()
     expect(posts('DELETE')).toHaveLength(1)
@@ -356,7 +416,7 @@ describe('going back', () => {
     await draw()
     await click('下一步')
     await click('略過')
-    await type(fields()[0], '我是設計師')
+    await choose('設計師')
     await click('寫入並繼續')
     expect(button('上一步')?.hasAttribute('disabled')).toBe(true)
     release()

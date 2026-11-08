@@ -1198,6 +1198,7 @@ nodes:
       - SAI-312
       - SAI-317
       - SAI-323
+      - SAI-324
     depends_on:
       - personal-context
       - ui-real-data
