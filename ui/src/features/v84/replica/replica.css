@@ -271,7 +271,7 @@
 .v84r .presence b{display:block;font-size:var(--sai-fs-14-5);font-weight:500;line-height:1.3}
 .v84r #pstat{display:block;font-size:var(--sai-fs-12);color:var(--t3);line-height:1.45}
 .v84r.busy #pstat{color:var(--accent-2)}
-.v84r .since{font-size:var(--sai-fs-11-5);color:var(--t4);padding:2px 8px 16px 50px;white-space:nowrap}
+.v84r .since{font-size:var(--sai-fs-11-5);color:var(--t4);padding:2px 8px 16px 50px}
 .v84r .nav{height:36px;font-size:var(--sai-fs-13-5);padding:0 10px;border-radius:9px;gap:11px}
 .v84r .nav.search{margin:0 0 12px;background:var(--hover);border-color:var(--line)}
 .v84r .navs{gap:2px}

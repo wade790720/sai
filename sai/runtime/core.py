@@ -2404,10 +2404,12 @@ class SaiCore:
         `since` is None while the Workspace holds none, so the UI shows no span rather than a made-up one."""
         from datetime import datetime as _dt, timedelta as _td, timezone as _tz
 
-        ws, every = self.workspace_id, 1_000_000
-        threads = self.conversations.list_threads(workspace_id=ws, limit=every)
-        stamps = [t.created_at for t in threads] + [i.created_at for i in self.personal_context.list_all(workspace_id=ws)]
-        stamps.append(self.library.first_placed_at())
+        from sai.knowledge.claims import _pc_chains
+
+        threads = self.list_threads(limit=1_000_000)
+        items = [chain[0].created_at for chain in _pc_chains(self.personal_context, self.workspace_id).values()
+                 if chain[-1].status == "active"]
+        stamps = [t["created_at"] for t in threads] + items + [self.library.earliest_shelved_at()]
         days = [d for d in (daily_mod.local_date(str(s), offset_minutes) for s in stamps if s) if d]
         today = (_dt.now(_tz.utc) + _td(minutes=offset_minutes)).date()
         return {"since": min(days).isoformat() if days else None, "today": today.isoformat(),

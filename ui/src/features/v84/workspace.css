@@ -18,7 +18,7 @@
 .v84r #doc[data-mock]::before, .v84r #tdoc[data-mock]::before { top: -30px; right: 0; }
 .v84r #mapView[data-mock] { outline-offset: -2px; }
 .v84r #mapView[data-mock]::before { left: 12px; right: auto; top: 8px; }
-.v84r .since[data-mock]::before, .v84r #margin[data-mock]::before, .v84r #tmargin[data-mock]::before { display: none; }
+.v84r #margin[data-mock]::before, .v84r #tmargin[data-mock]::before { display: none; }
 .v84r:not(.showmock) .v84r-mockchip { display: none; }
 /* With the switch off, a block that has no backend yet is one quiet line. */
 .v84r .v84r-todo { margin: 10px 0; font-size: var(--sai-fs-13); color: var(--t3); }
