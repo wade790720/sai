@@ -60,11 +60,11 @@
     "libraryLoading": "Still reading the library. Open this page again in a moment.",
     "versionsOn": "Versions and claims are kept on these library topic pages:",
     "noShelf": "This concept's sources are not on any library topic, so it has no versions or claims yet. Put a source on a topic shelf in the library, then extract its essence.",
-    "basisNote": "<b>Based on</b>",
+    "basisNote": "<b>Based on</b> ",
     "overEmpty": "Area · Concept",
     "areaEmpty": "This area has no concepts yet.",
     "areaImport": "Import a source in the library. Concepts grow once Sai has read it →",
-    "youAreHere": "You are here:",
+    "youAreHere": "You are here: ",
     "zoomOut": "− Zoom out"
   },
   "index": {

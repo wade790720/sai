@@ -1009,10 +1009,11 @@ function relabel(){applyText();setOrb(ORB);drawSince();
  for(const f of FRONTIER)if(!f.state)f.sub.textContent=frontierSub(f);
  for(const d of DIST)for(const t of d.topics)if(t[0].startsWith('re_')){t[1]=TOP[t[0]].l=T('map.noConcepts');const lb=d.g.querySelector(`[data-t="${t[0]}"] .tlb`);if(lb)lb.textContent=`${t[1]} · ${t[2]}`}
  layout();drawIntake();GTLTEXT&&GTLTEXT();renderTL();
- if(LV==='topic')renderTopic();else if(LV==='doc'){if(LIBDOCS.has(DOC)||DOC==='self')renderNotes('doc');else renderDoc()}else renderSide();
+ if(LV==='topic')renderTopic();else if(LV!=='doc')renderSide();
+ if(LIBDOCS.has(DOC)||DOC==='self')renderNotes('doc');else renderDoc(); // a topic or map exit shows #doc without redrawing it
  $('#ctx').textContent=ctxText();v84RenderNav();
  if($('#hint').classList.contains('on'))hintDraw();
- if($('#pal').classList.contains('on'))filterPal();
+ if($('#pal').classList.contains('on'))renderPal($('#palIn').value.trim());
  $$('.v84r-todo').forEach(p=>{p.textContent=T('todo');todoTitle(p,p.parentElement)})}
 /* ───────── 啟動 ───────── */
 (function(){let t=null;try{t=localStorage.getItem('sai-theme')}catch(e){}setTheme(t||(matchMedia('(prefers-color-scheme: light)').matches?'light':'dark'))})();

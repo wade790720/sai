@@ -47,7 +47,7 @@
     "untitled": "未命名的對話"
   },
   "topic": {
-    "over": "{{domain}} area · Concept",
+    "over": "{{domain}} 區域 · 概念",
     "confirmed": "你已確認",
     "candidate": "候選，你還沒確認",
     "sources_one": "{{count}} 個來源",
