@@ -426,6 +426,10 @@ class ClaimStore:
             return (self._view(claim_id, state), list(state.versions.get(claim_id, [])),
                     list(state.topics.get(claim_id, [])), dict(state.integrity))
 
+    def all_wordings(self) -> list[str]:
+        with self._lock:
+            return [v.text for rows in self._load().versions.values() for v in rows]
+
     def to_check(self, topic_id: str) -> list[dict[str, Any]]:
         """The evidence a consented model may label now, in support.model_check's shape: on a listed claim's
         current wording, quote check passed, still quote-only, no model label yet, and kept by support.to_ask."""

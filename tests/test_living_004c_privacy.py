@@ -270,10 +270,7 @@ def test_no_real_network_is_possible_from_the_adapter_under_test(monkeypatch) ->
     assert [r.url.host for r in wire.requests] == ["api.search.brave.com"]
 
 
-# ------------------------------------------------------------------ 4. claim store text is on the block list
-
-
-CLAIM = "Zqclaim 能改善 Marshwick 睡眠"
+CLAIM ="Zqclaim 能改善 Marshwick 睡眠"
 SUPPORTED = {"label": "SUPPORTED", "basis": "quote_in_shown_passage"}
 LEAK = {"query": "JEV Marshwick", "origin": "RESEARCH_DERIVED"}
 OWN_WORDS = {"query": "JEV Culex", "origin": "USER_ORIGIN"}
