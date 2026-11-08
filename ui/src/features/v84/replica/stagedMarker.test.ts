@@ -92,7 +92,8 @@ describe('星圖的待歸架', () => {
     expect(marker()).toBeNull()
   })
 
-  it('keeps its anchor away from every real domain, even with 40 of them', async () => {
+  // The marker and domain labels are drawn at 1/k world units; domain circles are not.
+  it.each([0.1, 0.18, 0.27, 0.5, 1, 2.6])('stays clear of 40 real domains at zoom %s', async (k) => {
     start({ domains: domains(40), library: library(() => 3) })
     await settle()
     const at = (g: Element) => {
@@ -100,10 +101,21 @@ describe('星圖的待歸架', () => {
       return { x: +m[1], y: +m[2] }
     }
     const a = at(marker()!)
-    const near = Array.from(root.querySelectorAll('#map .dist')).filter((g) => {
-      const b = at(g)
-      return Math.hypot(a.x - b.x, a.y - b.y) < 200
+    const hit = marker()!.querySelector('.ihit')!
+    const num = (name: string) => +hit.getAttribute(name)!
+    const box = { l: a.x + num('x') / k, r: a.x + (num('x') + num('width')) / k, t: a.y + num('y') / k, b: a.y + (num('y') + num('height')) / k }
+    const hits = Array.from(root.querySelectorAll('#map .dist')).filter((g) => {
+      const d = at(g)
+      const r = +g.querySelector('.halo')!.getAttribute('r')!
+      const label = +g.querySelector('.dl')!.getAttribute('x')! + (g.querySelector('.dl')!.textContent!.length * 14) / k
+      return box.l < d.x + Math.max(r, label) && d.x - r < box.r && box.t < d.y + Math.max(r, 20 / k) && d.y - Math.max(r, 20 / k) < box.b
     })
-    expect(near).toHaveLength(0)
+    expect(hits).toHaveLength(0)
+  })
+
+  it('paints under the domains, so a click on a domain reaches the domain', async () => {
+    start({ domains: domains(3), library: library(() => 3) })
+    await settle()
+    expect(root.querySelector('#gdist')!.firstElementChild).toBe(marker())
   })
 })

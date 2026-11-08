@@ -278,14 +278,13 @@ function pos(d){const o=d.orb,a=d.ang*Math.PI/180,h=d.side==='you'?YOU:SAI;d.o=o
 function att(d){if(d.side==='you')return 1;return Math.max(.26,Math.min(1,1.3-(d.o-300)/480))}
 /* SVG has no ::before, so a demo overlay on the map draws its own dashed frame and label. */
 function mockFrame(par,x,y,w,h,label){const g=el('g',{class:'v84r-mockframe','data-mock':label},par);el('rect',{x,y,width:w,height:h,rx:12},g);el('text',{x:x+6,y:y-8},g).textContent='MOCK · 待補：'+label;return g}
-/* The marker keeps its screen size, so its own lines never collide at any zoom. It sits left of the Sai orb, below the spoke to 你,
-   where the real domains (right side, angles -70 to 70) never reach. */
+/* The marker keeps its screen size while the world shrinks, so it can only grow into space that stays empty at every zoom. Real domains never cross to the left of this point, so it grows left and down from it. */
 function drawIntake(){
  const n=ADAPT.library.staged();if(INTAKE){INTAKE.remove();INTAKE=null}
  if(!n)return;
- const g=INTAKE=el('g',{class:'intake',transform:'translate(-250 190)'},$('#gdist')),s=el('g',{},g);
- el('rect',{x:-24,y:-26,width:170,height:52,class:'ihit'},s);el('circle',{r:19,class:'ibody'},s);
- el('text',{class:'inum'},s).textContent=n>99?'99+':n;el('text',{x:29,y:-8,class:'dl'},s).textContent='待歸架';el('text',{x:29,y:12,class:'dsub'},s).textContent=`${n} 份新來源`;
+ const g=INTAKE=el('g',{class:'intake',transform:'translate(-250 190)'}),s=el('g',{},g);$('#gdist').prepend(g);
+ el('rect',{x:-170,y:0,width:170,height:52,class:'ihit'},s);el('circle',{cx:-24,cy:26,r:19,class:'ibody'},s);
+ el('text',{x:-24,y:26,class:'inum'},s).textContent=n>99?'99+':n;el('text',{x:-53,y:18,class:'dl','text-anchor':'end'},s).textContent='待歸架';el('text',{x:-53,y:38,class:'dsub','text-anchor':'end'},s).textContent=`${n} 份新來源`;
  s.setAttribute('transform',`scale(${1/cam.k})`)}
 function buildMap(){
  const defs=el('defs',{});SV.insertBefore(defs,WORLD);
