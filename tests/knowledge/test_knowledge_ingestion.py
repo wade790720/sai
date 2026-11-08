@@ -143,11 +143,8 @@ def test_staged_bundle_contains_no_semantic_objects(tmp_path: Path):
     run = run_ingestion(_req(FIXTURE_MD, run_id="no-sem-001"), staging_root=tmp_path)
     bundle = load_knowledge_bundle(Path(run.staged_bundle_path))
     assert bundle.concepts == []
-    assert bundle.claims == []
-    assert bundle.evidence == []
     assert bundle.cases == []
     assert bundle.contexts == []
-    assert bundle.beliefs == []
     assert bundle.patterns == []
     assert bundle.hypotheses == []
     assert bundle.principles == []
@@ -155,11 +152,8 @@ def test_staged_bundle_contains_no_semantic_objects(tmp_path: Path):
     raw = yaml.safe_load(Path(run.staged_bundle_path).read_text(encoding="utf-8"))
     for key in (
         "concepts",
-        "claims",
-        "evidence",
         "cases",
         "contexts",
-        "beliefs",
         "patterns",
         "hypotheses",
         "principles",

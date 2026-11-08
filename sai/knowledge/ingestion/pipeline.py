@@ -101,7 +101,7 @@ def run_ingestion(
     """Run SOURCE → normalize → segment → staging KnowledgeBundle.
 
     Never writes into the requested destination scope. Always stages first.
-    No AI / Concept / Claim extraction.
+    No AI / Concept extraction.
     """
     root = Path(staging_root) if staging_root else default_staging_root()
     root.mkdir(parents=True, exist_ok=True)
@@ -253,11 +253,8 @@ def run_ingestion(
         "scope": staging_scope.model_dump(mode="json"),
         "sources": [staged_source.model_dump(mode="json")],
         "concepts": [],
-        "claims": [],
-        "evidence": [],
         "cases": [],
         "contexts": [],
-        "beliefs": [],
         "patterns": [],
         "hypotheses": [],
         "principles": [],
@@ -308,11 +305,8 @@ def _assert_source_only_bundle(bundle: KnowledgeBundle) -> None:
     forbidden = []
     for field in (
         "concepts",
-        "claims",
-        "evidence",
         "cases",
         "contexts",
-        "beliefs",
         "patterns",
         "hypotheses",
         "principles",

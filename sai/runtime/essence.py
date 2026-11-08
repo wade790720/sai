@@ -346,9 +346,10 @@ def synthesize(router: Any, sources: list[dict[str, Any]], question: str = "", l
 #
 # A label says what a local check found, nothing more. SUPPORTED means every cited
 # source has a quote that passes grounding.check_support against the passage that was
-# shown. It is not entailment and not an external fact check. Labels live only on this
-# derived result: they never write Knowledge, Claims, Evidence or Self, and they do not
-# read or change the B2 flag.
+# shown. It is not entailment and not an external fact check. Labels live on this
+# derived result; a SUPPORTED stated sentence of a topic essence also becomes a
+# candidate claim with its quotes as evidence (ADR-112, write_claims below). Nothing
+# here writes Knowledge or Self, and nothing reads or changes the B2 flag.
 
 SUPPORTED, INFERRED, INSUFFICIENT = "SUPPORTED", "INFERRED", "INSUFFICIENT"
 CONFLICTED, CONFLICT_UNCONFIRMED = "CONFLICTED", "UNCONFIRMED"
@@ -524,7 +525,45 @@ def respond(core: Any, body: dict[str, Any]) -> dict[str, Any]:
             why = "first" if prev is None else (prev.get("stale_reason") or "regenerated")
             _quietly(add_version, core, target_key(body), str(result.get("summary") or ""), why,
                      list(result.get("used") or []), str(body.get("language") or ""))
+            if library is not None and str(target_key(body) or "").startswith("topic:"):
+                _quietly(write_claims, library, result)
     return result
+
+
+def write_claims(library: Any, result: dict[str, Any]) -> int:
+    """ADR-112 §9: every stated, SUPPORTED sentence of a topic essence is proposed as a claim, each passing
+    quote as evidence. Returns how many proposals were made. An answer to a question never reaches here."""
+    from sai.knowledge.claims import ClaimStore, EvidenceRef
+    from sai.knowledge.independence import source_independence_key
+    from sai.runtime.support import sentence_around
+
+    store = ClaimStore.for_library(library)
+    made = 0
+    for item, label in zip(result.get("logic") or [], result.get("evidence") or []):
+        if label.get("label") != SUPPORTED or label.get("kind") != "stated":
+            continue
+        refs, checks = [], []
+        for check in label.get("checks") or []:
+            if not check.get("ok") or not check.get("quote"):
+                continue
+            sid = str(check["source_id"])
+            source = library._find_source(sid)
+            page = library.page(sid) or {}
+            quote = str(check["quote"])
+            refs.append(EvidenceRef(
+                source_id=sid, segment_id=check.get("segment_id"), quote=quote,
+                independence_key=str(source_independence_key(getattr(source, "metadata", None), sid,
+                                                              root=library.document_root(sid)) or sid),
+                source_rev=page.get("content_hash"), context=sentence_around(library._text(sid), quote), origin="essence"))
+            checks.append({"label": SUPPORTED, "basis": LABEL_BASIS, "checks": [dict(check)]})
+        if not refs:
+            continue
+        try:
+            if store.propose(str(item.get("text") or ""), refs, checks) is not None:
+                made += 1
+        except Exception:  # noqa: BLE001 — one sentence the store refuses must not cost the rest of the batch
+            _log.warning("claim proposal failed; the next sentence is still proposed", exc_info=True)
+    return made
 
 
 def _quietly(fn: Any, *args: Any) -> Any:

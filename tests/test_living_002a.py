@@ -680,7 +680,7 @@ def test_ad_a_notion_page_reaches_staging(adapter: NotionAdapter, fake: FakeNoti
     assert bundle["scope"]["kind"] == "staging"
     source = bundle["sources"][0]
     assert source["metadata"]["source_envelope"]["external_ref"] == f"notion:{PAGE_ID}"
-    assert bundle["concepts"] == [] and bundle["claims"] == []
+    assert bundle["concepts"] == [] and "claims" not in bundle
 
 
 def test_ae_import_never_activates(adapter: NotionAdapter, fake: FakeNotion, tmp_path: Path) -> None:

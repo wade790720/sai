@@ -964,6 +964,85 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
             return
         self._json(201, {"ok": True, "collection_file": result})
 
+    def _claims_route(self, core: Any, method: str, path: str, data: Optional[dict[str, Any]] = None) -> None:
+        """ADR-112: the claim store. A read names its scope; a write carries the version the client saw.
+        Personal Context claims (ctx_ ids, scope personal_context) are read-time views of that store."""
+        from sai.knowledge import claims as claim_mod
+
+        qs = parse_qs(urlparse(self.path).query)
+        parts = [p for p in path.split("/") if p]  # ['v1', 'claims', id, action]
+        zero = {"skipped_lines": 0, "duplicate_ops": 0, "invalid_ops": 0}
+        try:
+            if method == "GET" and len(parts) == 2:
+                topic_id = (qs.get("topic_id") or [""])[0].strip()
+                scope = (qs.get("scope") or [""])[0].strip()
+                raw_status = (qs.get("status") or [""])[0].strip()
+                review = (qs.get("review") or [""])[0].strip() or None
+                if not topic_id and not scope:
+                    raise claim_mod.ClaimError("scope_required", 400)
+                every = {claim_mod.CANDIDATE, claim_mod.CONFIRMED, claim_mod.REJECTED, claim_mod.RETIRED, claim_mod.ARCHIVED}
+                statuses = every if raw_status == "all" else (
+                    {s.strip() for s in raw_status.split(",") if s.strip()} if raw_status else {claim_mod.CANDIDATE, claim_mod.CONFIRMED})
+                if statuses - every:
+                    raise claim_mod.ClaimError("bad_status", 400)
+                head, colon, category = scope.partition(":")
+                if head == claim_mod.PERSONAL_SCOPE:
+                    from sai.runtime.personal_context import PersonalContextCategory
+
+                    if colon and category.upper() not in {c.value for c in PersonalContextCategory}:
+                        raise claim_mod.ClaimError("bad_scope", 400)
+                    rows = claim_mod.personal_context_claims(core.personal_context, core.workspace_id, category or None)
+                    rows = [c for c in rows if c.status in statuses and (review is None or c.review == review)]
+                    integrity = zero
+                elif scope and scope != "library":
+                    raise claim_mod.ClaimError("bad_scope", 400)
+                else:
+                    rows, integrity = claim_mod.ClaimStore.for_library(core.library).read(
+                        topic_id=topic_id or None, status=statuses, review=review)
+                self._claims_integrity(integrity)
+                self._json(200, {"ok": True, "claims": [c.model_dump(mode="json") for c in rows], "count": len(rows),
+                                 "integrity": integrity})
+                return
+            if method == "GET" and len(parts) == 3:
+                if parts[2].startswith("ctx_"):
+                    claim = claim_mod.personal_context_get(core.personal_context, core.workspace_id, parts[2])
+                    versions, links, integrity = [], [], zero
+                else:
+                    claim, rows, topic_rows, integrity = claim_mod.ClaimStore.for_library(core.library).get(parts[2])
+                    versions = [v.model_dump(mode="json") for v in rows]
+                    links = [t.model_dump(mode="json", include={"topic_id", "basis", "evidence_id", "at"})
+                             for t in topic_rows]
+                self._claims_integrity(integrity)
+                self._json(200, {"ok": True, "claim": claim.model_dump(mode="json"), "versions": versions,
+                                 "links": links, "integrity": integrity})
+                return
+            if method == "POST" and len(parts) == 4:
+                body = data or {}
+                extra = sorted(set(body) - {"version", "text"})
+                if extra:
+                    raise claim_mod.ClaimError("field_not_allowed", 400, fields=extra)
+                version = body.get("version")
+                if not isinstance(version, int) or isinstance(version, bool):
+                    raise claim_mod.ClaimError("version_required", 400)
+                if parts[2].startswith("ctx_"):
+                    claim = claim_mod.personal_context_act(core.personal_context, core.workspace_id, parts[2], parts[3],
+                                                           version, body.get("text"))
+                else:
+                    claim = claim_mod.ClaimStore.for_library(core.library).act(parts[2], parts[3], version,
+                                                                               body.get("text"))
+                self._json(200, {"ok": True, "claim": claim.model_dump(mode="json")})
+                return
+            self._json(404, {"ok": False, "error": "not_found"})
+        except claim_mod.ClaimError as exc:
+            self._json(exc.status, exc.payload())
+        except PersistenceError as exc:
+            self._json(500, {"ok": False, "error": str(exc), "durable": False})
+
+    @staticmethod
+    def _claims_integrity(integrity: dict[str, int]) -> None:
+        if any(integrity.values()):
+            logging.getLogger(__name__).warning("claim store integrity: %s", integrity)
+
     def _library_route(self, core: Any, method: str, path: str, data: Optional[dict[str, Any]] = None) -> None:
         """KNOWLEDGE-LIBRARY-001. This Workspace only; another Workspace's id is not found."""
         library = getattr(core, "library", None)
@@ -1733,6 +1812,10 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
             self._json(200, {"ok": True, "essence": found})
             return
 
+        if path == "/v1/claims" or path.startswith("/v1/claims/"):
+            self._claims_route(core, "GET", path)
+            return
+
         if path == "/v1/library" or path.startswith("/v1/library/"):
             self._library_route(core, "GET", path)
             return
@@ -2462,6 +2545,10 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
 
         if path == "/v1/collections" or path.startswith("/v1/collections/"):
             self._collection_route(core, "POST", path, data)
+            return
+
+        if path.startswith("/v1/claims/"):
+            self._claims_route(core, "POST", path, data)
             return
 
         if path.startswith("/v1/library/"):

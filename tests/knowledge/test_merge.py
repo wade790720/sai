@@ -8,7 +8,6 @@ import yaml
 from sai.cognition.candidates import CandidateKind, KnowledgeCandidate, KnowledgeCandidateStore
 from sai.cognition.universe import UniverseRef
 from sai.knowledge.models import (
-    Claim,
     Concept,
     KnowledgeBundle,
     KnowledgeScope,
@@ -30,7 +29,6 @@ def _bundle(root: Path, scope_id: str) -> None:
             Source(id="s1", source_kind=SourceKind.ARTICLE, title="One"),
             Source(id="s2", source_kind=SourceKind.ARTICLE, title="Two"),
         ],
-        claims=[Claim(id="claim.one", statement="A claim that stays with the concept.")],
         concepts=[
             Concept(
                 id="concept.keep", canonical_name="定價", aliases=["甲"], source_refs=["s1"],
@@ -38,7 +36,7 @@ def _bundle(root: Path, scope_id: str) -> None:
             ),
             Concept(
                 id="concept.drop", canonical_name="定价", aliases=["丙"], source_refs=["s2"],
-                claim_refs=["claim.one"], metadata={"citation_count": 3},
+                metadata={"citation_count": 3},
             ),
         ],
     )
@@ -70,7 +68,6 @@ def test_workspace_merge_keeps_citations_placements_and_the_log(tmp_path: Path):
     assert keep is not None and keep.id == "concept.keep"
     assert keep.metadata["citation_count"] == 5
     assert "丙" in keep.aliases and "定价" in keep.aliases
-    assert keep.claim_refs == ["claim.one"]
     assert store.suggest_merges(scope_id=scope) == []
     domains = [p.domain_ref for p in placements.for_knowledge(workspace_id=scope, knowledge_ref="concept.keep")]
     assert domains == ["domain.books"]

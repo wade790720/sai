@@ -29,8 +29,6 @@ def _minimal_workspace_bundle(**overrides) -> dict:
         "scope": {"kind": "workspace", "id": "workspace.local-default"},
         "sources": [],
         "concepts": [],
-        "claims": [],
-        "evidence": [],
     }
     base.update(overrides)
     return base

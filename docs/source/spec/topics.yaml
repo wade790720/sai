@@ -1,0 +1,10 @@
+# SAI-304 - the topic registry (ADR-112 section 4)
+topics:
+  status: implemented
+  source_task: SAI-304
+  decision: ADR-112
+  identity: "A topic is one topic name under one domain of the library and has a fixed topic_id (tpc_ + 12 hex). topics.jsonl sits next to shelves.jsonl; the latest row per id wins: {format, id, tenant_id, domain, name, aliases [(domain, name) used before], by, at}. codes.jsonl keeps only the display numbers."
+  resolve: "TopicRegistry.resolve(domain, name, create) compares the current (domain, name), then the aliases, then mints an id only when create is true. Lookup and append happen under one lock per file, so one current (domain, name) has at most one id. GET /v1/library lists each topic with topic_id, null when none exists; a read never mints."
+  carry: "LibraryReorg.accept calls TopicRegistry.carry(from_domain, name, to_domain) after place succeeded, only when the proposal has rename_domain, from.domain equals rename_domain, from.topic equals to.topic, the old place has an id and the new place has none. The row keeps the id, takes the new domain and adds the old (domain, name) to aliases, so sources still on the old shelf resolve to the same id until their own proposals are decided. A failing hook is logged and never fails the accept; scripts/claims_check.py lists accepted rename proposals whose target id differs."
+  unchanged_by: "Moving a source (reshelve, place), emptying and refilling a topic, restarts, PIPELINE_VERSION changes. A star-map domain rename (ADR-074) only affects later shelving: new sources get a new id under the new name, existing shelves keep theirs."
+  not_done: "No topic rename or merge entry; the pattern for it is DomainCandidateStore.rename (same id, old name into aliases)."

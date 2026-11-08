@@ -1,0 +1,35 @@
+{
+  "id": "ADR-112",
+  "title": "Claim store: a claim has its own id and is linked to the topics its evidence came from; adoption and evidence are kept apart; counts only semantic support; equivalence passes the guard; one operation per line",
+  "status": "accepted",
+  "date": "2026-11-08",
+  "spec_version": "0.40",
+  "area": "knowledge",
+  "context": "ROADMAP hypothesis-contract (ADR-084) asked for one claim contract shared by the topic page, contradictions and Sai's view of you. The old Claim, Evidence and Belief types in sai/knowledge/models.py were never created by running code; they lived in two example YAML files and their tests, and Belief carried a confidence (against ADR-084 point 4). The essence pipeline labels a sentence SUPPORTED after a literal quote check (ADR-088), which is not semantic support. The Owner approved the formal design r3 on 2026-11-08 after an independent architecture review (13 fixes, three rounds, APPROVE).",
+  "decision": "(1) A claim has its own id (clm_) and belongs to no topic. It is linked to a topic through the shelf (domain, topic) its evidence source sits on when the evidence is written; topics have fixed ids (tpc_) in a registry (topics.jsonl) whose names are only a first lookup. Same-named topics in other domains are not linked. Links do not move when a source is reshelved. (2) Adoption and evidence are separate. Five statuses: candidate, confirmed, rejected, retired, archived; only the Owner changes them, through confirm, correct, reject, retire, archive and restore with the version the Owner saw. correct is a version event, not a status: a corrected claim is confirmed with new text, and its old version stays. A rejected claim may be corrected; its rejected wording stays on the rejected list. (3) Evidence carries two checks read apart (ADR-088): quote_check (located, not framed; on the support side also the figures) and the semantic label from support.combine(local checks, model label), computed at read time so a model ENTAILED never beats a firm local CONTRADICTED. support_count counts only ENTAILED from a consented model; quote_only_count, mismatch_count and counter_count are shown as what they are. Every count is of independent sources (ADR-086) on the current wording. No confidence, no weighting. (4) disputed is derived, not stored: a confirmed claim whose counted counter evidence includes one not counted at the last review point (confirm, reviewed, correct, reject or retire), by op position. archive and restore do not clear it. (5) Two wordings are one claim only when claim_text_key and the guard key (quantities with units, negation, directions, conditions, hedge, time words; full-width digits folded, nothing else) agree. A guard that cannot be computed keys the claim by its exact text. Rather one candidate too many than a wrong merge. (6) Every write is one operation line in claim_ops.jsonl holding every row it adds, with an idempotent op_id; a write that adds no row is a no-op; state is rebuilt from the file under the store lock before each write and read; readers report integrity and never fail on it. The registry row is written before the op that points at it. (7) The essence writes a stated, SUPPORTED sentence of a topic (never of a question) as a candidate claim with its quotes as evidence. Personal Context is read as claims through its supersedes chains and acted on through its existing store; nothing is copied. Chat does not read claims. (8) CLAIM, EVIDENCE and BELIEF leave the KnowledgeBundle types, with KnowledgeBundle.claims, evidence, beliefs, the claim_refs fields, their validator branches and the example rows. EvidenceStance stays for the EVIDENCE candidate.",
+  "consequences": "SAI-308 (topic page), SAI-200 (contradictions) and SAI-311 (Sai's view of you) read one store: GET /v1/claims by topic_id, by scope=library, or by scope=personal_context. New candidates start with support_count 0 and quote_only_count n; the topic page offers a user-triggered semantic check that writes back through set_support (Owner decision 2026-11-08, SAI-308); page open never calls a model. The same meaning in two languages, or a reworded essence, becomes two candidates; merging is a later stage. A reorg rename carries the topic id of the moved source only; scripts/claims_check.py shows renames that did not carry. Research CLAIM candidates (ADR-057) are untouched (SAI-320); Personal Context confidence is not read (SAI-321).",
+  "checked_against": [
+    "ADR-012",
+    "ADR-029",
+    "ADR-056",
+    "ADR-057",
+    "ADR-059",
+    "ADR-064",
+    "ADR-074",
+    "ADR-075",
+    "ADR-084",
+    "ADR-085",
+    "ADR-086",
+    "ADR-087",
+    "ADR-088",
+    "ADR-103",
+    "ADR-107",
+    "ADR-110"
+  ],
+  "replaces": [
+    "ADR-012 point 1 (CLAIM, EVIDENCE, BELIEF as bundle types) and point 3 (EVIDENCE apart from BELIEF)",
+    "ADR-084 points 1 and 2 (lifecycle candidate | confirmed | corrected)",
+    "ADR-088 point 6 (nothing is promoted to Knowledge)"
+  ],
+  "acceptance_note": "Owner 2026-11-08: Approve r3 (SAI-304), including the six items of section 13; item 1 changed by the Owner to a user-triggered semantic check. Design history on the ticket. ADR-012, ADR-084 and ADR-088 are amended in the same PR; no ADR is retired."
+}

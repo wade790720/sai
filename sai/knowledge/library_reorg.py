@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import logging
 import re
 import threading
 from datetime import datetime, timezone
@@ -27,6 +28,8 @@ from uuid import uuid4
 
 from sai.jsonl_store import append_jsonl_line, read_jsonl_safe
 from sai.knowledge.library import UNCLASSIFIED, _one_label
+
+_log = logging.getLogger(__name__)
 
 ARCHIVE = "封存"
 ARCHIVE_CODE = 90
@@ -705,12 +708,28 @@ class LibraryReorg:
                                      title=to["title"], reason=f"proposal {proposal_id}")
             if row is None:
                 raise ReorgError("not_found", 404)
+            if proposal.get("rename_domain"):
+                self._carry_topic(proposal)
             # The old name becomes an alias, written by the HTTP route: the route is the one alias writer.
             rename = {"source_id": sid, "old_title": old_title} if old_title and old_title != to["title"] else None
             code = self.codes.ensure(to["domain"], to["topic"], sid)
             done = {**proposal, "status": ACCEPTED, "at": _now(), "code": code}
             self._append(done)
             return {"proposal": done, "shelf": row, "rename": rename, "code": code}
+
+    def _carry_topic(self, proposal: dict[str, Any]) -> None:
+        """ADR-112 §4: a renamed growth domain carries this one source's topic id to the new domain, only when
+        the source came from the renamed domain under the same topic name. A failure here is logged; the
+        accept already happened."""
+        frm, to = proposal.get("from") or {}, proposal.get("to") or {}
+        if frm.get("domain") != proposal.get("rename_domain") or not to.get("topic") or frm.get("topic") != to.get("topic"):
+            return
+        from sai.knowledge.topics import TopicRegistry
+
+        try:
+            TopicRegistry.for_library(self.library).carry(str(frm["domain"]), str(to["topic"]), str(to["domain"]))
+        except Exception:  # noqa: BLE001 — the shelf moved; the registry row can be redone by claims_check
+            _log.warning("topic id not carried for proposal %s", proposal.get("id"), exc_info=True)
 
     def reject(self, proposal_id: str) -> dict[str, Any]:
         with self._lock:
