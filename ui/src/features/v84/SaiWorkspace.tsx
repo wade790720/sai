@@ -9,7 +9,7 @@ import { ChatView } from '../sai-home/chat/ChatView'
 import { HighlightProvider } from '../sai-home/highlight/HighlightStore'
 import { HighlightInspector } from '../sai-home/highlight/Inspector'
 import { KnowledgeView } from '../sai-home/knowledge/KnowledgeView'
-import { buildKnowledgeIndex, sourceNames, type KnowledgeIndex } from '../sai-home/knowledge/model'
+import { buildKnowledgeIndex, sourceNames, UNPLACED, type KnowledgeIndex } from '../sai-home/knowledge/model'
 import { SettingsView } from '../sai-home/settings/SettingsView'
 import { ReviewView } from '../sai-home/self/ReviewView'
 import { SelfModelView } from '../sai-home/self/SelfModelView'
@@ -97,6 +97,9 @@ function conceptShelves(sourceIds: (string | undefined)[], lib: LibraryStore) {
 
 function Frame() {
   const { t, i18n } = useTranslation('saiKnowledge')
+  const unplacedLabel = t('unplaced')
+  const unplacedRef = useRef(unplacedLabel)
+  unplacedRef.current = unplacedLabel
   const conv = useConversation()
   const { openThread, startNewThread, submit, threadId } = conv
   const rootRef = useRef<HTMLDivElement>(null)
@@ -133,7 +136,7 @@ function Frame() {
       const universe = u.status === 'fulfilled' ? u.value : null
       const libSources = s.status === 'fulfilled' ? s.value.sources : []
       const ix = universe ? buildKnowledgeIndex({
-        universe, graph: g.status === 'fulfilled' ? g.value : null, highlights: [], unplacedLabel: t('unplaced'),
+        universe, graph: g.status === 'fulfilled' ? g.value : null, highlights: [], unplacedLabel: '',
         sourceNames: sourceNames(libSources),
       }) : null
       setData({
@@ -150,7 +153,9 @@ function Frame() {
       })
     })
     return () => { alive = false }
-  }, [t, reloadData])
+  }, [reloadData])
+
+  useEffect(() => { engine.current?.relabelDomain(UNPLACED, unplacedLabel) }, [unplacedLabel])
 
   const loadLetter = useCallback((retry: boolean) => {
     setLetter('loading')
@@ -187,7 +192,7 @@ function Frame() {
     }
     const ix = data.ix
     const domains = (ix?.domains ?? []).map((d) => ({
-      id: d.id, label: d.label, count: d.concepts.length, unit: '個概念',
+      id: d.id, label: d.unplaced ? unplacedRef.current : d.label, count: d.concepts.length, unit: '個概念',
       concepts: [...d.concepts].sort((a, b) => b.sources.length - a.sources.length).slice(0, TOPICS_PER_DOMAIN).map((c) => ({ id: c.id, label: c.label, n: c.sources.length })),
     }))
     const topics = new Set(domains.flatMap((d) => d.concepts.map((c) => c.id)))
@@ -325,7 +330,7 @@ function Frame() {
     conv.askAbout({ type: 'source', id: source.id, label: source.title, summary: source.summary }, source.title)
     setPanel('chat')
   }
-  const atlas = new Set((data?.ix?.domains ?? []).map((d) => d.label))
+  const atlas = new Set((data?.ix?.domains ?? []).map((d) => d.unplaced ? unplacedLabel : d.label))
   const libraryDrawn = useCallback(() => engine.current?.libraryDrawn(), [])
 
   const panelBody = panel === 'chat' ? <ChatView conv={conv} onComposerFocusChange={() => undefined} />
