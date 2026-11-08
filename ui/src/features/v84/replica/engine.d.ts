@@ -38,7 +38,7 @@ export interface ReplicaLibrary {
 
 /** What the prototype engine reads from the runtime. Everything not listed here is the prototype's MOCK data. */
 export interface ReplicaAdapter {
-  /** Developer switch: false draws only real data and, for a block with no backend, one line saying it is not built. */
+  /** Developer switch. Real data shows either way; true adds the demo of each unfinished part in a dashed box, false shows one line for it. */
   mock: boolean
   dateline: string
   greeting: string
@@ -46,7 +46,7 @@ export interface ReplicaAdapter {
   todayHTML: string
   /** Today's letter as escaped HTML: the summary chips and the body. Read on every draw, so a late answer shows. */
   letter(): { props: string; html: string }
-  /** Largest first. They replace the knowledge-side districts of the prototype, in order. */
+  /** Largest first. */
   domains: { id: string; label: string; count: number; unit: string; concepts: { id: string; label: string; n: number }[] }[]
   /** Domain pairs that share a concept (a domain id is a `domains[].id`). */
   links: { a: string; b: string; count: number; since: string; concepts: { id: string; label: string }[] }[]
