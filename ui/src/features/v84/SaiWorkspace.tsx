@@ -21,6 +21,7 @@ import { isKnowledge } from '../sai-home/shell/useHomeLive'
 import { openGlobalSearch } from '../search/openGlobalSearch'
 import { startReplica, type LibraryRoute, type ReplicaAdapter, type ReplicaHandle, type ReplicaPanel } from './replica/engine'
 import { LibraryHost } from './library/LibraryScreens'
+import { DataVolumeSwitch } from './DataVolumeSwitch'
 import { MOCK_AVAILABLE, readShowMock, saveShowMock, ShowMockContext } from './mock'
 import { crumbs, domainKey, refIndex, shelfOfSource, sourceKey } from './library/model'
 import { useLibraryData, type LibraryStore } from './library/useLibraryData'
@@ -352,6 +353,7 @@ function Frame() {
     {libHost && libRoute && <LibraryHost host={libHost} route={libRoute} ctx={{ lib, atlas, onAsk: askSource }} onDrawn={libraryDrawn} />}
     {firstRun && <FirstRun onDone={(review) => { setFirstRun(false); setReloadData((n) => n + 1); if (review) setPanel('review') }} />}
     <HighlightInspector />
+    {import.meta.env.DEV && <DataVolumeSwitch />}
   </ResearchProvider></AttachmentsProvider></HighlightProvider></ShowMockContext.Provider>
 }
 

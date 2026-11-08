@@ -16,7 +16,7 @@ const TODO = '這一塊還沒做'
 // Words that only the prototype's demo data contains.
 const DEMO = [
   'Sai 架構', '半馬', 'SPEC.yaml', 'ADR-', '測試隔離', '系統邊界', '產品設計', '個人財務', '日語', '心率', '報稅',
-  '讀了 3 份', '8 個月', '1,204', 'NT$', '昨晚', '有 2 件事想問你', '示範對話', '待歸架', '這週常來', '10 年後', '地形',
+  '讀了 3 份', '8 個月', '1,204', 'NT$', '昨晚', '有 2 件事想問你', '示範對話', '待歸架', '這週常來', '地形',
   'MOCK · 待補',
 ]
 
@@ -394,7 +394,7 @@ describe('「顯示 MOCK」 on', () => {
     letter: () => ({ props: '<div class="props"><span>讀了 1 份新來源</span></div>', html: '<p class="para">真的一句信。</p>' }),
   }
   // The demo of an unfinished part always sits under one of these, so the rest must match the switch-off page.
-  const FINISHED_ONLY = `${OFF_SCREEN}, [data-mock], .dist.you, .dist.ex`
+  const FINISHED_ONLY = `${OFF_SCREEN}, [data-mock], .dist.you`
   const finishedText = () => visibleText(root, FINISHED_ONLY)
   const finished: [string, string][] = [
     ['今天', 'doc:letter'],
@@ -440,7 +440,7 @@ describe('「顯示 MOCK」 on', () => {
     await settle()
     await h.go('city')
     await settle()
-    expect(Array.from(root.querySelectorAll('#map .dist:not(.you):not(.ex)')).map((d) => d.querySelector('.dl')?.textContent)).toEqual(['我的領域', '另一個領域'])
+    expect(Array.from(root.querySelectorAll('#map .dist:not(.you)')).map((d) => d.querySelector('.dl')?.textContent)).toEqual(['我的領域', '另一個領域'])
     expect(root.querySelectorAll('#map .bridge')).toHaveLength(1)
     expect(root.querySelectorAll('#map .neb')).toHaveLength(1)
     expect(root.querySelectorAll('#map .serve')).toHaveLength(0)
@@ -464,7 +464,7 @@ describe('「顯示 MOCK」 on', () => {
     expect(root.querySelector('#map g[data-mock="你這一側"]')?.textContent).toContain('這陣子的你')
     expect(root.querySelector('#map g[data-mock="待歸架"]')?.textContent).toContain('待歸架')
     expect(root.querySelector('#map g[data-mock="軌道距離"]')?.textContent).toContain('這週常來')
-    expect(root.querySelector('#mapside .v84r-mockblock[data-mock]')?.textContent).toContain('10 年後')
+    expect(root.querySelector('#mapside .v84r-mockblock[data-mock]')?.textContent).toContain('畫法')
     expect(root.querySelector('#tl')?.hasAttribute('data-mock')).toBe(true)
     expect(root.querySelector('#tl')?.textContent).toContain('我們的時間線')
     expect(root.querySelector<HTMLElement>('.since')?.hidden).toBe(false)
@@ -513,19 +513,6 @@ describe('「顯示 MOCK」 on', () => {
     expect(side.querySelector('[data-mock] .lnk')).toBeNull()
   })
 
-  it('10 年後 frames the whole map and gives the real domains back', async () => {
-    const h = start({ ...real, mock: true })
-    await settle()
-    await h.go('city')
-    await settle()
-    ;(root.querySelector('#y10 [data-y="1"]') as HTMLElement).click()
-    await settle()
-    expect(root.querySelector('#mapView')?.getAttribute('data-mock')).toContain('10 年後')
-    ;(root.querySelector('#y10 [data-y="0"]') as HTMLElement).click()
-    await settle()
-    expect(root.querySelector('#mapView')?.hasAttribute('data-mock')).toBe(false)
-  })
-
   it('with 「顯示 MOCK」 on the 導覽 button opens the real first-run flow too', async () => {
     const startTour = vi.fn()
     start({ mock: true, startTour })
@@ -533,28 +520,6 @@ describe('「顯示 MOCK」 on', () => {
     root.querySelector<HTMLElement>('#bTour')!.click()
     expect(startTour).toHaveBeenCalledTimes(1)
     expect(root.classList.contains('day1')).toBe(false)
-  })
-
-  it('a 10 年後 demo district keeps all its panel text and its topic page inside a dashed box, with no 真資料 chip', async () => {
-    const h = start({ ...real, mock: true })
-    await settle()
-    await h.go('city')
-    await settle()
-    ;(root.querySelector('#y10 [data-y="1"]') as HTMLElement).click()
-    await settle()
-    root.querySelector<SVGElement>('#map .dist.ex:not(.you)')!.dispatchEvent(new MouseEvent('click', { bubbles: true }))
-    await settle()
-    const side = root.querySelector('#mapside')!
-    expect(side.textContent).toContain('年開始')
-    const walker = document.createTreeWalker(side, NodeFilter.SHOW_TEXT)
-    for (let n = walker.nextNode(); n; n = walker.nextNode()) {
-      if (n.textContent?.trim()) expect(n.parentElement?.closest('[data-mock]'), n.textContent).not.toBeNull()
-    }
-    const topic = side.querySelector<HTMLElement>('[data-t]')!.dataset.t!
-    await h.go(`topic:${topic}`)
-    await settle()
-    await vi.waitFor(() => expect(root.querySelector('#tdoc')?.textContent).toContain('這個區域還沒有概念'))
-    expect(root.querySelector('#tdoc')?.textContent).not.toContain('真資料')
   })
 
   it('the demo timeline does not send a click to a page that is gone', async () => {

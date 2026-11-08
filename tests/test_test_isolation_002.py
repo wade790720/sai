@@ -218,6 +218,19 @@ def test_vite_autostart_fails_closed(env: dict, reason: str, tmp_path: Path) -> 
 
 @needs_vite
 @pytest.mark.serial
+def test_data_volume_route_is_off_without_the_fixtures_launch(tmp_path: Path) -> None:
+    root, port = tmp_path / "iso", _free_port()
+    vite = Vite(SAI_AUTOSTART="isolated", SAI_ROOT=str(root), SAI_RUNTIME_PORT=str(port),
+                VITE_SAI_API=f"http://127.0.0.1:{port}")
+    try:
+        code, body = _get(vite.url("/__sai/volume"), timeout=10)
+        assert code == 409 and body["disabled"] is True, body
+    finally:
+        vite.close()
+
+
+@needs_vite
+@pytest.mark.serial
 def test_isolated_opt_in_starts_only_the_scratch_runtime(tmp_path: Path) -> None:
     root, port = tmp_path / "iso", _free_port()
     vite = Vite(SAI_AUTOSTART="isolated", SAI_ROOT=str(root), SAI_RUNTIME_PORT=str(port),

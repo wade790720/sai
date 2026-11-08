@@ -1,12 +1,13 @@
-"""The three UI data scenarios: what the runtime reports matches what each scenario defines."""
-
 from __future__ import annotations
 
+import hashlib
 import importlib.util
 import json
 import os
+import re
 import threading
 import urllib.request
+from datetime import date, datetime, timedelta, timezone
 from http.server import ThreadingHTTPServer
 from pathlib import Path
 
@@ -18,8 +19,8 @@ _SPEC = importlib.util.spec_from_file_location("ui_fixtures", Path(__file__).res
 fx = importlib.util.module_from_spec(_SPEC)
 _SPEC.loader.exec_module(fx)
 
-# The full heavy scenario takes minutes; the test runs the same generator on a smaller heavy spec.
-SMALL_HEAVY = dict(domains=40, sources=40, concepts=10, threads=10, context=20, world_domains=40, unknowns=3, claims=12)
+SMALL_10Y = dict(days=3650, domains=40, sources=40, concepts=10, threads=10, context=20, unknowns=3, claims=12)
+AS_OF = datetime(2026, 6, 15, 12, tzinfo=timezone.utc)
 
 
 @pytest.fixture(autouse=True)
@@ -52,7 +53,8 @@ def _counts(root: Path, monkeypatch) -> dict:
         return {"domains": len(tree["domains"]), "sources": sources["count"], "threads": threads["count"],
                 "context": len(core.personal_context.list_active(limit=500)),
                 "candidates": sum(i.lifecycle == "CANDIDATE" for i in core.personal_context.list_active(limit=500)),
-                "world_domains": graph["domain_count"], "placements": graph["placement_count"],
+                "world_domains": graph["domain_count"],
+                "placements": graph["placement_count"],
                 "concepts": graph["knowledge_node_count"],
                 "links": len(_get(base, "/v1/world/links")["links"]),
                 "unknowns": len(_get(base, "/v1/world/unknowns")["unknowns"]),
@@ -64,10 +66,10 @@ def _counts(root: Path, monkeypatch) -> dict:
         httpd.server_close()
 
 
-@pytest.mark.parametrize("scenario", ["empty", "sparse", "heavy"])
+@pytest.mark.parametrize("scenario", ["empty", "1m", "10y"])
 def test_runtime_reports_the_scenario(scenario, tmp_path, monkeypatch):
-    if scenario == "heavy":
-        monkeypatch.setitem(fx.SCENARIOS, "heavy", SMALL_HEAVY)
+    if scenario == "10y":
+        monkeypatch.setitem(fx.SCENARIOS, "10y", SMALL_10Y)
     spec = fx.SCENARIOS[scenario]
     root = tmp_path / scenario
     monkeypatch.setenv("SAI_ROOT", str(root))
@@ -77,24 +79,78 @@ def test_runtime_reports_the_scenario(scenario, tmp_path, monkeypatch):
     got = _counts(root, monkeypatch)
     candidates = got.pop("candidates")
     disputed, topic_ids = got.pop("disputed"), got.pop("topic_ids")
-    assert (disputed > 0) == (scenario == "heavy"), "heavy holds a disputed claim for the review marks"
+    assert (disputed > 0) == (scenario != "empty"), "every non-empty volume holds a disputed claim for the review marks"
     assert (topic_ids > 0) == bool(spec["claims"]), "a topic with claims carries its topic_id in the library tree"
-    assert made["versions"] == (0 if scenario == "empty" else 2 if scenario == "sparse" else 4)
-    assert got == {**{k: spec[k] for k in ("domains", "sources", "threads", "context", "world_domains", "unknowns", "claims")},
-                   "concepts": spec["concepts"], "placements": world["placements"], "links": world["links"]}
-    assert (candidates > 0) == (scenario != "empty"), "sparse and heavy hold CANDIDATE items for the review list"
-    if scenario == "sparse":
-        assert (got["placements"], got["links"]) == (3, 1)
-    if scenario == "heavy":
+    assert made["versions"] == (0 if scenario == "empty" else 2 if scenario == "1m" else 4)
+    assert got == {**{k: spec[k] for k in ("domains", "sources", "threads", "context", "unknowns", "claims")},
+                   "world_domains": spec["domains"], "concepts": spec["concepts"], "placements": world["placements"], "links": world["links"]}
+    assert (candidates > 0) == (scenario != "empty"), "every non-empty volume holds CANDIDATE items for the review list"
+    if scenario == "10y":
         assert got["links"] > 0 and got["placements"] > got["concepts"]
+
+
+SPREAD_STORES = [
+    "conversations/threads.jsonl", "context/items.jsonl", "changes/changes.jsonl", "letter/letters.jsonl",
+    "knowledge/staging/*/source.json", "knowledge/workspace/*/library/claim_ops.jsonl",
+    "knowledge/workspace/*/library/world_snapshots.jsonl",
+]
+
+
+def _dates(root: Path, pattern: str) -> list[date]:
+    found = [m for f in (root / "data").glob(pattern) for m in re.findall(r"(20\d\d-\d\d-\d\d)T\d\d:", f.read_text(encoding="utf-8"))]
+    return sorted(date.fromisoformat(d) for d in found)
+
+
+@pytest.mark.parametrize("pattern", SPREAD_STORES)
+def test_dates_spread_across_the_span_and_end_today(pattern, tmp_path, monkeypatch):
+    monkeypatch.setenv("SAI_REQUIRE_ISOLATED_ROOT", "1")
+    monkeypatch.setitem(fx.SCENARIOS, "1m", dict(days=300, domains=3, sources=12, concepts=6, threads=8, context=6, unknowns=1, claims=8))
+    root = tmp_path / "volume"
+    fx.generate("1m", root, as_of=AS_OF)
+    dates = _dates(root, pattern)
+    assert dates, pattern
+    today = AS_OF.date()
+    assert today - timedelta(days=301) <= dates[0] <= today - timedelta(days=200), f"{pattern} starts near the span's start"
+    assert dates[-1] >= today - timedelta(days=30), f"{pattern} reaches recent days"
+    assert dates[-1] <= today + timedelta(days=1), f"{pattern} has no future date"
+    assert len({(d.year, d.month) for d in dates}) >= 5, f"{pattern} covers many months, not one"
+
+
+def test_generating_leaves_the_real_clock_in_place(tmp_path, monkeypatch):
+    import sai.changes
+
+    monkeypatch.setenv("SAI_REQUIRE_ISOLATED_ROOT", "1")
+    fx.generate("empty", tmp_path / "a", as_of=AS_OF)
+    assert sai.changes.datetime is datetime
+    assert abs(sai.changes.datetime.now(timezone.utc) - datetime.now(timezone.utc)) < timedelta(minutes=1)
+
+
+def _tree(root: Path) -> dict[str, str]:
+    forms = [str(root).replace("\\", "\\\\"), str(root), root.as_posix()]
+
+    def clean(raw: bytes) -> bytes:
+        for form in forms:
+            raw = raw.replace(form.encode(), b"ROOT")
+        return raw
+
+    return {f.relative_to(root).as_posix(): hashlib.sha256(clean(f.read_bytes())).hexdigest()
+            for f in (root / "data").rglob("*") if f.is_file()}
 
 
 def test_same_arguments_give_the_same_content(tmp_path, monkeypatch):
     monkeypatch.setenv("SAI_REQUIRE_ISOLATED_ROOT", "1")
-    first = fx.generate("sparse", tmp_path / "a")
-    second = fx.generate("sparse", tmp_path / "b")
+    first = fx.generate("1m", tmp_path / "a", as_of=AS_OF)
+    second = fx.generate("1m", tmp_path / "b", as_of=AS_OF)
     assert first["text_sha256"] == second["text_sha256"]
-    assert fx.generate("sparse", tmp_path / "a")["skipped"] is True
+    a, b = _tree(tmp_path / "a"), _tree(tmp_path / "b")
+    assert {k: (v, b.get(k)) for k, v in a.items() if b.get(k) != v} == {}, "same files, same bytes, including dates and ids"
+    assert fx.generate("1m", tmp_path / "a")["skipped"] is True
+
+
+def test_the_dev_switch_lists_exactly_these_volumes():
+    config = (fx.ROOT / "ui" / "vite.config.ts").read_text(encoding="utf-8")
+    listed = re.search(r"const DATA_VOLUMES = \[(.*)\]", config).group(1)
+    assert re.findall(r"\['([^']+)',", listed) == list(fx.SCENARIOS)
 
 
 def test_refuses_a_folder_that_holds_other_data(tmp_path, monkeypatch):

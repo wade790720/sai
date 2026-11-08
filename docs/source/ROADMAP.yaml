@@ -1134,13 +1134,14 @@ nodes:
     tickets:
       - SAI-299
       - SAI-300
+      - SAI-339
     depends_on:
       - v4-home
     serves:
       - see
       - trust
     why: 資料為空時要看見空狀態，才知道每種資料量下的介面該長什麼樣子；MOCK 只是開發時看還缺什麼的開關。
-    problem: 預設只顯示真資料，沒有後端的區塊顯示「這一塊還沒做」；空、少、多三種資料情境可以一鍵切換。
+    problem: 預設只顯示真資料，沒有後端的區塊顯示「這一塊還沒做」；開發模式可以切換空、1 個月、3 個月、3 年、10 年五種資料量，資料走真的 Store。
   - id: change-log
     title: 變更紀錄、版本與快照
     layer: platform
