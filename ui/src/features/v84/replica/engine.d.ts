@@ -80,6 +80,7 @@ export interface ReplicaAdapter {
 
 export interface ReplicaHandle {
   go(route: string): Promise<void>
+  relabelDomain(domainId: string, label: string): void
   /** A library screen finished drawing: redraw the breadcrumb and the margin notes. */
   libraryDrawn(): void
   destroy(): void

@@ -33,26 +33,31 @@ export function useLibraryData(language: string): LibraryStore {
     let alive = true
     void Promise.allSettled([runtimeLibrary(), runtimeLibrarySources(), runtimeLibraryProposals()]).then(([tree, list, props]) => {
       if (!alive) return
-      const nextTree = tree.status === 'fulfilled' ? tree.value : null
       setData((prev) => ({
         ...prev,
-        tree: nextTree,
+        tree: tree.status === 'fulfilled' ? tree.value : null,
         sources: list.status === 'fulfilled' ? list.value.sources : null,
         proposals: props.status === 'fulfilled' ? props.value : [],
         failed: tree.status === 'rejected' || list.status === 'rejected',
       }))
-      if (!nextTree) return
-      // The saved essence of each topic, for its tag on the shelf row and for 「需要你」. Never a model call.
-      const topics = [...new Set(nextTree.domains.flatMap((d) => d.topics.map((t) => t.topic)).filter(Boolean))]
-      void Promise.allSettled(topics.map((topic) => runtimeEssenceSaved({ topic, language }))).then((rows) => {
-        if (!alive) return
-        const essences = new Map<string, EssenceResult | null>()
-        rows.forEach((row, i) => { if (row.status === 'fulfilled') essences.set(topics[i], row.value) })
-        setData((prev) => ({ ...prev, essences }))
-      })
     })
     return () => { alive = false }
-  }, [revision, language])
+  }, [revision])
+
+  const tree = data.tree
+  useEffect(() => {
+    if (!tree) return
+    let alive = true
+    // The saved essence of each topic, for its tag on the shelf row and for 「需要你」. Never a model call.
+    const topics = [...new Set(tree.domains.flatMap((d) => d.topics.map((t) => t.topic)).filter(Boolean))]
+    void Promise.allSettled(topics.map((topic) => runtimeEssenceSaved({ topic, language }))).then((rows) => {
+      if (!alive) return
+      const essences = new Map<string, EssenceResult | null>()
+      rows.forEach((row, i) => { if (row.status === 'fulfilled') essences.set(topics[i], row.value) })
+      setData((prev) => ({ ...prev, essences }))
+    })
+    return () => { alive = false }
+  }, [tree, language])
 
   const refresh = useCallback(() => setRevision((n) => n + 1), [])
   const setProposals = useCallback((rows: LibraryProposal[]) => setData((prev) => ({ ...prev, proposals: rows })), [])

@@ -1010,5 +1010,5 @@ function __gate(){
 const __mo=MOCK?null:new MutationObserver(__gate);
 if(__mo){__mo.observe(ROOT,{childList:true,subtree:true,attributes:true,attributeFilter:['data-mock']});__gate()}
 
-return { go: v84Go, libraryDrawn() { if (__dead || !LIBDOCS.has(DOC) || LV !== 'doc') return; v84RenderNav(); renderNotes('doc') }, destroy() { __dead = true; __ac.abort(); if (__mo) __mo.disconnect() } }
+return { go: v84Go, relabelDomain(id,label) { const d=D(RID[id]); if (!d) return; d.l=label; d.lab.textContent=label; const peak=$(`.tpeak[data-dist="${d.id}"] .tpk`); if (peak) peak.textContent='▲ '+label; if (LV==='city'||LV==='district') renderSide(); else if (LV==='topic'&&FD===d.id) renderTopic(); if (LV==='district'&&FD===d.id) $('#ctx').textContent='關於：'+label; v84RenderNav() }, libraryDrawn() { if (__dead || !LIBDOCS.has(DOC) || LV !== 'doc') return; v84RenderNav(); renderNotes('doc') }, destroy() { __dead = true; __ac.abort(); if (__mo) __mo.disconnect() } }
 }

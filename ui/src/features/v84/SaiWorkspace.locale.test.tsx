@@ -1,8 +1,5 @@
 /**
  * @vitest-environment happy-dom
- *
- * A language switch changes wording only: the screen stays up and the data is not read again.
- * fetch is stubbed; no model is called.
  */
 import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
@@ -40,6 +37,7 @@ function stubRuntime({ firstRun = false, concepts = () => [] as unknown[], tree 
 }
 
 const settle = () => act(async () => { await new Promise((r) => setTimeout(r, 60)) })
+const openingTransition = () => act(async () => { await new Promise((r) => setTimeout(r, 800)) })
 const switchTo = async (locale: 'en' | 'zh-TW') => {
   await act(async () => { await setAppLocale(locale) })
   await settle()
@@ -83,8 +81,7 @@ describe('SaiWorkspace on a language switch', () => {
   it('keeps the settings panel open', async () => {
     stubRuntime()
     await open()
-    // The engine's opening transition ends by closing any panel, so the click waits for it.
-    await act(async () => { await new Promise((r) => setTimeout(r, 800)) })
+    await openingTransition()
     await act(async () => { host.querySelector<HTMLElement>('.v84r-realnav [data-panel="settings"]')?.click() })
     await settle()
     expect(host.querySelector('.v84r-panelwrap'), 'panel opened').not.toBeNull()
