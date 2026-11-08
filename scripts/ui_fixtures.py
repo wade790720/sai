@@ -26,7 +26,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
 SEED = 300
-VERSION = 3
+VERSION = 4
 MARKER = ".sai-ui-fixture"
 WS = "workspace.local-default"
 
@@ -38,6 +38,8 @@ SCENARIOS: dict[str, dict[str, int]] = {
 }
 #: The label a fixture writes where a consented model would. Named so nobody reads it as a real model's answer.
 FIXTURE_MODEL = "fixture/no-model"
+#: Sources 0 and 1 (on two topics) disagree on a figure; the local contradiction pass finds it, no model involved.
+CONTRADICTION = ("老苔酵種每 12 小時餵一次", "老苔酵種每 24 小時餵一次")
 LANGUAGE = "zh-TW"
 BATCH = 100  # CollectionService saves its whole state per staged file, so one big collection is quadratic.
 
@@ -79,6 +81,8 @@ def _body(rng: random.Random, i: int, heavy: bool) -> str:
                  for n in range(1 + (i % 4))]
     if heavy and i % 25 == 0:
         sentences.append("很長的一段文字" * 400)  # one paragraph of ~2,800 characters
+    if i < len(CONTRADICTION):
+        sentences.append(CONTRADICTION[i] + "。")
     return "".join(f"<p>{s}</p>" for s in sentences)
 
 
@@ -258,8 +262,10 @@ def _write_world(spec: dict[str, int]) -> dict[str, int]:
 
 def _write_topic_record(count: int, library: Any, shelves: dict[str, tuple[str, str]]) -> dict[str, int]:
     """Summary versions and claims on the first topic shelf, through the real stores. Claim n takes the n % 6-th
-    state: candidate, confirmed with a fixture ENTAILED, disputed, rejected, archived, a 400-character candidate."""
+    state: candidate, confirmed with a fixture ENTAILED, disputed, rejected, archived, a 400-character candidate.
+    The first two claims are the CONTRADICTION pair of sources 0 and 1, countered by the local pass."""
     from sai.knowledge.claims import MAX_TEXT, ClaimStore, EvidenceRef, counter_quote_check
+    from sai.knowledge.contradictions import record_local
     from sai.runtime.support import SUPPORT_VERSION
     from sai.runtime.versions import add_version
 
@@ -287,7 +293,12 @@ def _write_topic_record(count: int, library: Any, shelves: dict[str, tuple[str, 
 
     store = ClaimStore.for_library(library)
     made = 0
-    for n in range(count):
+    for sid, text in zip(list(shelves)[:len(CONTRADICTION)] if count >= len(CONTRADICTION) else [], CONTRADICTION):
+        page = library.page(sid) or {}
+        made += store.propose(text, [EvidenceRef(source_id=sid, quote=text, independence_key=sid, context=text + "。",
+                                                 source_rev=page.get("content_hash"), origin="essence")],
+                              [{"label": "SUPPORTED", "basis": "fixture"}]) is not None
+    for n in range(count - made):
         evidence, _text = ref(same[n % len(same)], "essence")
         mark = "".join("甲乙丙丁戊己庚辛壬癸"[int(d)] for d in str(n))  # a numeral would fail the figure check
         text = f"{evidence.quote}（{mark}）"
@@ -311,6 +322,7 @@ def _write_topic_record(count: int, library: Any, shelves: dict[str, tuple[str, 
             store.act(claim.id, "reject", claim.version)
         elif kind == 4:
             store.act(claim.id, "archive", claim.version)
+    record_local(library)
     return {"claims": made, "versions": versions}
 
 

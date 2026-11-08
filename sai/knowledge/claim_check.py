@@ -4,6 +4,9 @@
 never calls a model. `run` checks the consent against a fresh preview (ADR-085 point 2: purpose, the exact
 evidence set, one provider and its model chain), makes one support.model_check call on what support.to_ask
 selects, and writes each label with ClaimStore.set_support.
+
+The contradiction check (`kind="contradictions"`) is the same flow over the pairs contradictions.to_ask selects;
+each answer is written as counter evidence and its label.
 """
 
 from __future__ import annotations
@@ -11,6 +14,7 @@ from __future__ import annotations
 import hashlib
 from typing import Any, Optional
 
+from sai.knowledge import contradictions
 from sai.knowledge.claims import ClaimError, ClaimStore
 from sai.runtime import support, understand
 
@@ -22,11 +26,11 @@ def _scope(evidence_ids: list[str]) -> str:
 
 
 def _plan(store: ClaimStore, router: Any, route: tuple[Optional[str], Optional[str]], topic_id: str,
-          ) -> tuple[dict[str, Any], list[dict[str, Any]]]:
+          kind: str = "support") -> tuple[dict[str, Any], list[dict[str, Any]]]:
     if not topic_id:
         raise ClaimError("scope_required", 400)
     provider, model = route
-    asked = store.to_check(topic_id)
+    asked = contradictions.to_ask(store, topic_id) if kind == "contradictions" else store.to_check(topic_id)
     models = ([model] if model else understand.support_models(router, provider)) if provider else []
     error = "no_model" if not provider else ("nothing_to_check" if not asked else None)
     # Sai has no price table (ADR-085 point 7): the estimate is in tokens, one per character, an upper bound.
@@ -37,12 +41,14 @@ def _plan(store: ClaimStore, router: Any, route: tuple[Optional[str], Optional[s
     return view, asked
 
 
-def preview(store: ClaimStore, router: Any, route: tuple[Optional[str], Optional[str]], topic_id: str) -> dict[str, Any]:
+def preview(store: ClaimStore, router: Any, route: tuple[Optional[str], Optional[str]], topic_id: str,
+            kind: str = "support") -> dict[str, Any]:
     """What a check would send and to whom. Sends nothing."""
-    return _plan(store, router, route, topic_id)[0]
+    return _plan(store, router, route, topic_id, kind)[0]
 
 
-def run(store: ClaimStore, router: Any, route: tuple[Optional[str], Optional[str]], body: dict[str, Any]) -> dict[str, Any]:
+def run(store: ClaimStore, router: Any, route: tuple[Optional[str], Optional[str]], body: dict[str, Any],
+        kind: str = "support") -> dict[str, Any]:
     extra = sorted(set(body) - {"consent", "topic_id"})
     if extra:
         raise ClaimError("field_not_allowed", 400, fields=extra)
@@ -50,7 +56,7 @@ def run(store: ClaimStore, router: Any, route: tuple[Optional[str], Optional[str
     if not isinstance(consent, dict) or consent.get("purpose") != PURPOSE:
         raise ClaimError("consent_required", 400)
     topic_id = str(body.get("topic_id") or "").strip()
-    shown, asked = _plan(store, router, route, topic_id)
+    shown, asked = _plan(store, router, route, topic_id, kind)
     if shown["error"]:
         raise ClaimError(shown["error"], 409)
     for field in ("provider", "models", "scope"):
@@ -65,8 +71,13 @@ def run(store: ClaimStore, router: Any, route: tuple[Optional[str], Optional[str
     answered = record.get("answered_model") or model or (shown["models"][0] if shown["models"] else "")
     if not answered:
         raise ClaimError("model_failed", 502, reason="no_model_name", asked=record.get("asked", 0))
-    for evidence_id, label in labels.items():
-        store.set_support(evidence_id, label, f"{provider}/{answered}", support.SUPPORT_VERSION)
+    write = contradictions.writer(store, store.library) if kind == "contradictions" else None
+    rows = {r["id"]: r for r in asked}
+    for row_id, label in labels.items():
+        if write:
+            write(rows[row_id], label, f"{provider}/{answered}")
+        else:
+            store.set_support(row_id, label, f"{provider}/{answered}", support.SUPPORT_VERSION)
     claims, integrity = store.read(topic_id=topic_id)
     return {"ok": True, "provider": provider, "model": answered, "asked": record.get("asked", 0),
             "labelled": len(labels), "claims": [c.model_dump(mode="json") for c in claims], "integrity": integrity}

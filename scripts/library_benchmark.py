@@ -797,6 +797,7 @@ class Bench:
         self.items: list[dict[str, Any]] = []
         self.result: dict[str, Any] = {}
         self.live, self.waited, self.groq_off = True, 0.0, False
+        self.contradiction_check = False
         #: False (--no-wait): ask at once and let the provider's chain pick the model that can answer.
         self.patient = True
 
@@ -1048,7 +1049,8 @@ class Bench:
         place = {d: f"{s.get('domain')}›{s.get('topic')}" for d, s in self._shelves().items()}
         reachable = [p for p in gold if place.get(p[0]) and place.get(p[0]) == place.get(p[1])]
         hits = [p for p in found if p in gold]
-        return {
+        claims = self.claim_conflicts(gold)
+        return {"claims": claims,
             "calls": calls, "labels": dict(labels),
             "found": [{"docs": list(p), "status": s, "gold": gold[p]["id"] if p in gold else None} for p, s in found.items()],
             "gold_total": len(gold), "reachable": len(reachable), "hits": len(hits),
@@ -1056,6 +1058,38 @@ class Bench:
             "recall": len(hits) / len(gold) if gold else 0.0,
             "missed": [{"id": gold[p]["id"], "docs": list(p), "same_shelf": p in reachable} for p in gold if p not in found],
         }
+
+    def claim_conflicts(self, gold: dict[tuple, dict[str, Any]]) -> dict[str, Any]:
+        """Cross-topic contradictions on the claim contract: the local pass ran with each essence; with
+        --contradiction-check the consented model check runs once per topic, from the preview the runtime shows."""
+        _, tree = self.rt.call("GET", "/v1/library")  # a topic gets its topic_id with its first claim
+        topic_ids = [t["topic_id"] for d in tree.get("domains") or [] for t in d.get("topics") or [] if t.get("topic_id")]
+        checks = []
+        for topic_id in topic_ids if self.contradiction_check else []:
+            _, shown = self.rt.call("GET", f"/v1/claims/contradiction-check?topic_id={topic_id}")
+            view = shown.get("preview") or {}
+            if not view.get("ok"):
+                checks.append({"topic_id": topic_id, "error": view.get("error")})
+                continue
+            consent = {k: view[k] for k in ("purpose", "provider", "models", "scope")}
+            status, out = self.rt.call("POST", "/v1/claims/contradiction-check", {"topic_id": topic_id, "consent": consent})
+            checks.append({"topic_id": topic_id, "status": status, "asked": out.get("asked"),
+                           "labelled": out.get("labelled"), "model": out.get("model"), "error": out.get("error")})
+        _, body = self.rt.call("GET", "/v1/claims?scope=library&status=all")
+        found: dict[tuple, str] = {}
+        for c in body.get("claims") or []:
+            mine = {self.doc_of.get(e["ref"]["source_id"]) for e in c.get("support") or [] if e.get("current")}
+            for e in c.get("counter") or []:
+                other = self.doc_of.get(e["ref"]["source_id"])
+                if e.get("counted") != "counter" or not other:
+                    continue
+                for doc in mine - {None, other}:
+                    found[tuple(sorted((doc, other)))] = "model" if e.get("model") else "local"
+        hits = [p for p in found if p in gold]
+        return {"checks": checks, "claims": len(body.get("claims") or []), "hits": len(hits), "gold_total": len(gold),
+                "precision": len(hits) / len(found) if found else 0.0,
+                "found": [{"docs": list(p), "by": by, "gold": gold[p]["id"] if p in gold else None} for p, by in found.items()],
+                "missed": [gold[p]["id"] for p in gold if p not in found]}
 
     def do_answers(self) -> dict[str, Any]:
         out = {}
@@ -1221,6 +1255,14 @@ def report(result: dict[str, Any], meta: dict[str, Any]) -> str:
         out.append(f"| {' + '.join(f['docs'])} | {f['status']} | {f['gold'] or '✗ 不在金標'} |")
     missed = "、".join(f"{m['id']}（{'+'.join(m['docs'])}，{'同一主題' if m['same_shelf'] else '不在同一主題'}）" for m in co.get("missed") or [])
     out += ["", f"沒找到的金標衝突：{missed or '無'}。"]
+    cl = co.get("claims") or {}
+    if cl:
+        out += ["", "#### 主張上的矛盾（跨主題）", "",
+                f"- 主張 {cl.get('claims')} 條；金標 {cl.get('gold_total')} 組，找到 {cl.get('hits')} 組，精確率 {_pct(cl.get('precision'))}。",
+                f"- 模型檢查（需同意）：{len(cl.get('checks') or [])} 個主題。", "",
+                "| 找到的矛盾 | 由誰判定 | 對應金標 |", "|---|---|---|"]
+        out += [f"| {' + '.join(f['docs'])} | {f['by']} | {f['gold'] or '✗ 不在金標'} |" for f in cl.get("found") or []]
+        out += ["", f"沒找到：{'、'.join(cl.get('missed') or []) or '無'}。"]
     for provider, block in an.items():
         s = block["summary"]
         out += ["", f"### 問答逐題（{provider}）", "",
@@ -1267,6 +1309,8 @@ def main(argv: Optional[list[str]] = None) -> int:
                         help="with --spawn: a SAI_ROOT that --prepare made; it is copied, and import and activate do not run")
     parser.add_argument("--hybrid", action="store_true",
                         help="with --spawn: grant retrieval and build the index first; without it there is no grant and retrieval is lexical")
+    parser.add_argument("--contradiction-check", action="store_true",
+                        help="conflicts phase: also run the consented model contradiction check on every topic (model calls)")
     parser.add_argument("--rescore", default="", help="a saved run JSON: score it again with the current gold, no runtime")
     parser.add_argument("--out", default="", help="results folder (default docs/reports); files are <date>-lib-ideal-001-baseline.md and .json "
                                                  "(-lexical with --reuse, -hybrid with --hybrid)")
@@ -1332,6 +1376,7 @@ def main(argv: Optional[list[str]] = None) -> int:
         rt.call("POST", "/v1/providers/local_openai_compatible/settings", {"enabled": False})
     try:
         bench = Bench(rt, corpus, questions, providers)
+        bench.contradiction_check = args.contradiction_check
         bench.patient = not args.no_wait
         result = bench.run(prepare=providers != ["mock"], phases=phases, reuse=bool(args.reuse), hybrid=args.hybrid)
     finally:

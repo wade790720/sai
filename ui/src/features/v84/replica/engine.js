@@ -309,9 +309,8 @@ function topicNotes(){if(!MOCK&&!FT.startsWith('rc_'))return[];if(FT.startsWith(
   {f:'ess',h:'「你的理解」是 Sai 幫你寫的摘要，每次改都留版本。<br>點版本，看它跟上一版差在哪裡。原始檔案不會被改。'},
   {f:'c1',h:'3 份來源裡，對話 10/19 是轉述 AGENTS.md，不算獨立。'},
   {f:'c3',k:'pencil',h:'<b>推論</b>　只有 1 份來源，而且是我推論的。點一下可以確認或擦掉。'},
-  {f:'c4',k:'red',h:'<b>矛盾</b>　兩邊都留著。到週回顧再決定，或現在去「測試隔離」看兩邊。'},
   {f:'srcs',h:'SPEC.yaml 正在分段更新，舊版本的段落還能用。'}];
- const t=TOP[FT];return[{f:'ess',h:ESS[FT]?'MOCK：只有「系統邊界」做了完整內容（版本、主張、來源）。':`MOCK：「${esc(t.l)}」的內容沒有做。只有「系統邊界」是完整的。`},...(FT==='t_test'?[{f:'c4',k:'red',h:'<b>矛盾</b>　這就是信裡提到的那個矛盾。'}]:[])]}
+ const t=TOP[FT];return[{f:'ess',h:ESS[FT]?'MOCK：只有「系統邊界」做了完整內容（版本、主張、來源）。':`MOCK：「${esc(t.l)}」的內容沒有做。只有「系統邊界」是完整的。`},]}
 const nkey=(w,f)=>w==='topic'?`topic:${FT}:${f}`:`${DOC}:${f}`;
 function renderNotes(w){const T=w==='topic',a=T?$('#tdoc'):$('#doc'),m=T?$('#tmargin'):$('#margin');
  const list=(T?topicNotes():NOTES[DOC]()).map(n=>OVR[nkey(w,n.f)]?{...n,...OVR[nkey(w,n.f)]}:n);
@@ -339,18 +338,17 @@ function topicHTML(){const t=TOP[FT],d=D(t.d),V=VERS[FT];if(FT.startsWith('rc_')
 <section class="sec"><h3>主張</h3>
 <div class="claim ink" data-n="c1"><p>個人資料永遠不進 Kernel。</p><small>確認 · 3 份來源，其中 2 份獨立</small></div>
 <div class="claim ink" data-n="c2"><p>每一筆知識都要宣告屬於哪個 scope。</p><small>確認 · 2 份來源，都是獨立的</small></div>
-<div class="claim ${sk('c3','pencil')}" data-n="c3"><p>Template 也不該帶任何個人預設值。</p><small>${ST.c3==='ok'?'你剛確認 · 1 份來源':'Sai 推論 · 1 份來源 · 還沒經你確認'}</small></div>
-<div class="claim red" data-n="c4"><p>煙霧測試可以使用真實資料。</p><small>有矛盾 · 對話 10/31 說可以，AGENTS.md 說不行</small></div></section>
+<div class="claim ${sk('c3','pencil')}" data-n="c3"><p>Template 也不該帶任何個人預設值。</p><small>${ST.c3==='ok'?'你剛確認 · 1 份來源':'Sai 推論 · 1 份來源 · 還沒經你確認'}</small></div></section>
 <section class="sec" data-n="srcs"><h3>根據</h3><ul class="srcs">
 <li><b>SPEC.yaml</b><span>第 13 版 · 分段更新中</span></li><li><b>AGENTS.md</b><span>第 3 版</span></li><li><b>ADR-021</b><span>第 1 版</span></li><li><b>ADR-062</b><span>第 1 版</span></li><li><b>對話 10/12</b><span>你第一次提到 Workspace</span></li><li><b>對話 10/19</b><span>轉述 AGENTS.md，不算獨立</span></li><li class="muted">另有 1 份已收起，一般回答不會用到</li></ul></section>`;
  return `<div class="over">${esc(d.l)} 區域 · 主題</div><h1 class="ttl">${esc(t.l)}</h1><div class="meta">${t.n} 份來源${d.ex?` · ${d.year} 年成立`:''}</div>
 <section class="sec" data-n="ess"><h3>你的理解</h3><p class="ess">${esc(ESS[FT]||`這裡會是 Sai 為「${t.l}」寫的摘要，有版本，可以跟上一版比較。`)}</p></section>
-${FT==='t_test'?`<section class="sec"><h3>主張</h3><div class="claim ink" data-n="c1"><p>測試只在暫存根目錄裡跑。</p><small>確認 · AGENTS.md、tests/conftest.py</small></div><div class="claim red" data-n="c4"><p>煙霧測試可以使用真實資料。</p><small>有矛盾 · 對話 10/31 說可以，AGENTS.md 說不行</small></div></section>`:''}`}
+${FT==='t_test'?`<section class="sec"><h3>主張</h3><div class="claim ink" data-n="c1"><p>測試只在暫存根目錄裡跑。</p><small>確認 · AGENTS.md、tests/conftest.py</small></div></section>`:''}`}
 function renderMini(){const t=TOP[FT],d=D(t.d),list=d.ex?ALL:DIST;let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;
  for(const q of list){x0=Math.min(x0,q.x-q.r);y0=Math.min(y0,q.y-q.r);x1=Math.max(x1,q.x+q.r);y1=Math.max(y1,q.y+q.r)}
  const p=30,sw=(x1-x0)/260;
  $('#mini').innerHTML=`<div class="mcap"><span>你在這裡：<b>${esc(d.l)} › ${esc(t.l)}</b></span><span>− 往外縮</span></div><svg viewBox="${x0-p} ${y0-p} ${x1-x0+2*p} ${y1-y0+2*p}">${list.map(q=>`<circle cx="${q.x}" cy="${q.y}" r="${q.r}" class="mc${q.id===d.id?' foc':''}" stroke-width="${sw*1.1}"/>`).join('')}<circle cx="${SAI.x}" cy="${SAI.y}" r="${sw*7}" class="mh" stroke-width="${sw}"/><circle cx="${t.x}" cy="${t.y}" r="${sw*5}" class="mt"/></svg>`}
-function renderTopic(){closePop();$('#tdoc').innerHTML=topicHTML();__mark($('#tdoc'),!MOCK||FT.startsWith('rc_')?'':'主題頁：版本、主張與矛盾都是示範內容');__mark($('#tmargin'),!MOCK||FT.startsWith('rc_')?'':'旁註（示範）');if(VERS[FT]){VSEL=VERS[FT].length;renderEss()}renderMini();renderNotes('topic');markTL()}
+function renderTopic(){closePop();$('#tdoc').innerHTML=topicHTML();__mark($('#tdoc'),!MOCK||FT.startsWith('rc_')?'':'主題頁：版本與主張都是示範內容');__mark($('#tmargin'),!MOCK||FT.startsWith('rc_')?'':'旁註（示範）');if(VERS[FT]){VSEL=VERS[FT].length;renderEss()}renderMini();renderNotes('topic');markTL()}
 
 /* ───────── 星圖 ───────── */
 const NS='http://www.w3.org/2000/svg',SV=$('#map'),WORLD=$('#world');

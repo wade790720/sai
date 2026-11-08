@@ -2513,9 +2513,11 @@ export type ClaimBucket = 'support' | 'quote_only' | 'mismatch' | 'counter'
 export interface ClaimEvidenceView {
   id: string
   side: 'support' | 'counter'
-  ref: { source_id: string; segment_id: string | null; quote: string; independence_key: string; source_rev: string | null; origin: string }
+  ref: { source_id: string; segment_id: string | null; quote: string; independence_key: string; source_rev: string | null; context?: string | null; origin: string }
   quote_check: { label?: string }
   support_label: 'ENTAILED' | 'CONTRADICTED' | 'NEUTRAL' | 'UNCHECKED'
+  /** Which check set the label: a local check name (numbers, negation, ...), model or contrast. */
+  set_by?: string | null
   model: string | null
   /** False: written for an earlier wording, kept as history and not counted. */
   current: boolean
@@ -2574,14 +2576,17 @@ export interface SupportCheckPreview {
 }
 
 /** What a semantic check of this topic would send. Calls no model. */
-export async function runtimeSupportCheckPreview(topicId: string): Promise<SupportCheckPreview> {
-  return (await fetchJson<{ preview: SupportCheckPreview }>(`/v1/claims/support-check?topic_id=${encodeURIComponent(topicId)}`)).preview
+/** support: the semantic check of the topic's quotes. contradiction: claims and other claims' quotes that may disagree. */
+export type ClaimCheckKind = 'support' | 'contradiction'
+
+export async function runtimeSupportCheckPreview(topicId: string, kind: ClaimCheckKind = 'support'): Promise<SupportCheckPreview> {
+  return (await fetchJson<{ preview: SupportCheckPreview }>(`/v1/claims/${kind}-check?topic_id=${encodeURIComponent(topicId)}`)).preview
 }
 
 export interface SupportCheckResult { provider: string; model: string; asked: number; labelled: number; claims: TopicClaim[] }
 
 /** Runs the check under the consent built from the preview the Owner saw. */
-export async function runtimeSupportCheck(topicId: string, shown: SupportCheckPreview): Promise<SupportCheckResult> {
+export async function runtimeSupportCheck(topicId: string, shown: SupportCheckPreview, kind: ClaimCheckKind = 'support'): Promise<SupportCheckResult> {
   const consent = { purpose: shown.purpose, provider: shown.provider, models: shown.models, scope: shown.scope }
-  return fetchJson('/v1/claims/support-check', { method: 'POST', body: JSON.stringify({ topic_id: topicId, consent }) })
+  return fetchJson(`/v1/claims/${kind}-check`, { method: 'POST', body: JSON.stringify({ topic_id: topicId, consent }) })
 }

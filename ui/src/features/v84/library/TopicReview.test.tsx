@@ -34,8 +34,8 @@ function stub(calls: Call[], opts: { claims?: TopicClaim[]; act?: (url: string) 
     const method = (init?.method ?? 'GET').toUpperCase()
     calls.push({ method, url, body: init?.body ? JSON.parse(String(init.body)) : null })
     if (url.includes('/v1/versions/')) return json({ versions: opts.versions ?? [] })
-    if (url.includes('/v1/claims/support-check') && method === 'GET') return json({ preview: opts.preview ?? preview() })
-    if (url.includes('/v1/claims/support-check')) return json({ ok: true, provider: 'qwen', model: 'qwen-a', asked: 1, labelled: 1, claims: [] })
+    if (/\/v1\/claims\/(support|contradiction)-check/.test(url) && method === 'GET') return json({ preview: opts.preview ?? preview() })
+    if (/\/v1\/claims\/(support|contradiction)-check/.test(url)) return json({ ok: true, provider: 'qwen', model: 'qwen-a', asked: 1, labelled: 1, claims: [] })
     if (url.includes('/v1/claims?')) return json({ claims: opts.claims ?? [], count: 0, integrity: { skipped_lines: 0, duplicate_ops: 0, invalid_ops: 0 } })
     if (url.includes('/v1/claims/') && opts.act) return opts.act(url)
     return json({ ok: false, error: 'not_found' }, 404)
@@ -246,5 +246,69 @@ describe('semantic support check', () => {
     expect(sent?.body).toEqual({ topic_id: 'tpc_1', consent: { purpose: 'library_understand', provider: 'qwen', models: ['qwen-a', 'qwen-b'], scope: 'sc1' } })
     await tick()
     expect(el.querySelector('[data-testid="v85-support-done"]')?.textContent).toBe('用 qwen/qwen-a 檢查了 1 段引文，1 段有結果。')
+  })
+})
+
+describe('contradictions', () => {
+  const counter = ev({ id: 'e2', side: 'counter', counted: 'counter', support_label: 'CONTRADICTED', set_by: 'numbers',
+    ref: { source_id: 'b', segment_id: null, quote: '成本增加 10%', independence_key: 'b', source_rev: null, context: '去年的報告說：成本增加 10%。', origin: 'contradiction' } })
+
+  it('lists each undecided contradiction with both quotes, and nothing the Owner already decided', async () => {
+    stub([], { claims: [
+      claim({ counter: [counter], counter_count: 1, conditions: ['如果流程標準化'] }),
+      claim({ id: 'clm_2', status: 'confirmed', review: 'none', counter: [counter], counter_count: 1 }),
+      claim({ id: 'clm_3', counter: [ev({ id: 'e3', side: 'counter', counted: null, model: 'qwen/qwen-a', support_label: 'NEUTRAL' })] }),
+    ] })
+    const el = await draw(<TopicClaims topicId="tpc_1" title={title} />)
+    const rows = el.querySelectorAll('[data-testid="v85-contradiction"]')
+    expect(rows).toHaveLength(1)
+    expect(rows[0].textContent).toContain('成立條件：如果流程標準化')
+    const quotes = [...rows[0].querySelectorAll('[data-testid="v85-claim-evidence"]')].map((q) => q.textContent)
+    expect(quotes[0]).toContain('SPEC.yaml · 來源版本 abcdef12「成本降低 30%」')
+    expect(quotes[1]).toContain('b「成本增加 10%」')
+    expect(quotes[1]).toContain('反例')
+    expect(rows[0].querySelector('[data-testid="v85-contradiction-by"]')?.textContent).toBe('本機比對：數字不同')
+    expect(rows[0].querySelector('[data-testid="v85-contradiction-context"]')?.textContent).toBe('原文：去年的報告說：成本增加 10%。')
+    expect(rows[0].textContent).toContain('我不替你選邊')
+  })
+
+  it('with nothing to decide the block is a real empty state', async () => {
+    stub([], { claims: [] })
+    const el = await draw(<TopicClaims topicId="tpc_1" title={title} />)
+    expect(el.querySelector('[data-testid="v85-contradictions"]')?.textContent).toContain('沒有待你決定的矛盾')
+    expect(el.querySelector('[data-testid="v85-contra-ask"]')).toBeNull()
+  })
+
+  it('the Owner decides: the claim holds, the version goes with it, and the entry leaves the block', async () => {
+    const calls: Call[] = []
+    stub(calls, {
+      claims: [claim({ status: 'confirmed', review: 'disputed', version: 3, counter: [counter], counter_count: 1 })],
+      act: () => json({ claim: claim({ status: 'confirmed', review: 'none', version: 4, counter: [counter], counter_count: 1 }) }),
+    })
+    const el = await draw(<TopicClaims topicId="tpc_1" title={title} />)
+    const row = el.querySelector('[data-testid="v85-contradiction"]')
+    expect([...row!.querySelectorAll('[data-action]')].map((b) => b.textContent)).toEqual(['主張成立', '主張不成立'])
+    await click(row?.querySelector('[data-action="confirm"]'))
+    const sent = calls.find((c) => c.method === 'POST')
+    expect(sent?.url).toContain('/v1/claims/clm_1/confirm')
+    expect(sent?.body).toEqual({ version: 3 })
+    expect(el.querySelector('[data-testid="v85-contradiction"]')).toBeNull()
+  })
+
+  it('a model is asked about contradictions only after the Owner agrees to the preview', async () => {
+    const calls: Call[] = []
+    stub(calls, { claims: [claim({})], preview: preview({ evidence: 2 }) })
+    const el = await draw(<TopicClaims topicId="tpc_1" title={title} />)
+    expect(calls.some((c) => c.url.includes('contradiction-check'))).toBe(false)
+    await click(el.querySelector('[data-testid="v85-contra-ask"]'))
+    expect(calls.filter((c) => c.url.includes('contradiction-check')).map((c) => c.method)).toEqual(['GET'])
+    expect(el.querySelector('[data-testid="v85-contra-consent"]')?.textContent).toContain('2 組「主張和另一份來源的引文」')
+    await click(el.querySelector('[data-testid="v85-contra-agree"]'))
+    await click(el.querySelector('[data-testid="v85-contra-go"]'))
+    const sent = calls.find((c) => c.method === 'POST')
+    expect(sent?.url).toContain('/v1/claims/contradiction-check')
+    expect(sent?.body).toEqual({ topic_id: 'tpc_1', consent: { purpose: 'library_understand', provider: 'qwen', models: ['qwen-a', 'qwen-b'], scope: 'sc1' } })
+    await tick()
+    expect(el.querySelector('[data-testid="v85-contra-done"]')?.textContent).toBe('用 qwen/qwen-a 檢查了 1 組，1 組有結果。')
   })
 })
