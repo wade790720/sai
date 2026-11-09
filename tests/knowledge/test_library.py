@@ -388,7 +388,9 @@ def test_http_routes_promote_and_foreign_id(monkeypatch, tmp_path: Path):
     try:
         status, tree = _get(f"{base}/v1/library")
         assert status == 200
-        assert tree["domains"][0]["topics"] == [{"topic": "課/週/章", "count": 1, "topic_id": None}]
+        assert tree["domains"][0]["topics"] == [
+            {"topic": "課/週/章", "count": 1, "topic_id": None, "refined": {"done": 0, "total": 1}},
+        ]
         status, found = _get(f"{base}/v1/library/sources?q={urllib.parse.quote('獨特全文標記')}")
         assert status == 200 and found["count"] == 1 and found["sources"][0]["title"] == "章節筆記"
         status, titled = _get(f"{base}/v1/library/sources?q={urllib.parse.quote('章節筆記')}")
