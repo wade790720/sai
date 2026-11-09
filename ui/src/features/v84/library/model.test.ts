@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 import { i18n, setAppLocale } from '../../../i18n'
 import type { LibrarySource, LibraryTree } from '../../sai-home/knowledge/library/model'
 import {
-  catalog, crumbs, domainKey, essenceState, findShelf, monthDay, needs, recent, refIndex, searchLine, shelfKey, shelfOfSource,
+  catalog, crumbs, domainKey, essenceState, findShelf, mapSkeleton, monthDay, needs, recent, refIndex, searchLine, shelfKey, shelfOfSource,
   sourceIdOf, sourceKey, spines, stagedRunId, totals,
 } from './model'
 
@@ -183,5 +183,54 @@ describe('on a language switch', () => {
       'Sai has 1 organizing suggestion. Nothing has moved yet',
     ])
     expect(crumbs({ view: 'reorg', shelf: null, source: null, domain: null }, { tree, source: () => undefined }, t)).toEqual([{ label: 'Suggestions', route: 'doc:reorg' }])
+  })
+})
+
+describe('map skeleton', () => {
+  const shelf = {
+    domains: [
+      {
+        domain: 'Sai', code: 10, count: 23,
+        topics: [
+          { topic: '商業策略', count: 3, code: 11 },
+          { topic: '檢索', count: 2, code: 12 },
+        ],
+        direct_sources: [{ id: 'direct', title: '直接放的檔', code: '10.01' }],
+      },
+      { domain: '未分類', code: null, count: 1, topics: [{ topic: '雜', count: 1, code: null }] },
+    ],
+  }
+
+  it('draws each shelf domain and its topics, and skips 未分類 and single sources', () => {
+    const nodes = mapSkeleton([], shelf)
+    expect(nodes.map((d) => d.label)).toEqual(['Sai'])
+    expect(nodes[0]).toMatchObject({ count: 23, unit: 'sources' })
+    expect(nodes[0].concepts.map((t) => [t.label, t.n, t.shelf])).toEqual([
+      ['商業策略', 3, '11'],
+      ['檢索', 2, '12'],
+    ])
+    expect(JSON.stringify(nodes)).not.toContain('直接放的檔')
+    expect(JSON.stringify(nodes)).not.toContain('未分類')
+  })
+
+  it('keeps one node when a shelf domain and a formal domain share a name', () => {
+    const nodes = mapSkeleton([
+      { id: 'dom-sai', label: 'Sai', count: 1, concepts: [{ id: 'c-old', label: '檢索', n: 4 }, { id: 'c-keep', label: '另一概念', n: 1 }] },
+      { id: 'dom-other', label: '另一領域', count: 1, concepts: [{ id: 'c2', label: '一個概念', n: 1 }] },
+    ], shelf)
+    expect(nodes.map((d) => d.label)).toEqual(['Sai', '另一領域'])
+    const sai = nodes[0]
+    expect(sai.id).toBe('dom-sai')
+    expect(sai.unit).toBe('sources')
+    expect(sai.count).toBe(23)
+    expect(sai.concepts.map((t) => t.label)).toEqual(['商業策略', '檢索', '另一概念'])
+    expect(sai.concepts.find((t) => t.label === '檢索')?.shelf).toBe('12')
+    expect(sai.concepts.find((t) => t.label === '另一概念')?.shelf).toBeUndefined()
+    expect(nodes[1].unit).toBe('concepts')
+  })
+
+  it('stays empty when the library and the concepts are both empty', () => {
+    expect(mapSkeleton([], null)).toEqual([])
+    expect(mapSkeleton([], { domains: [] })).toEqual([])
   })
 })

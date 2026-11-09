@@ -37,6 +37,8 @@
     "seeShelf": "See this domain's shelf in the library",
     "shelfCount": "{{count}} →",
     "conceptsHeading": "Concepts",
+    "topicsHeading": "Topics",
+    "undrafted": "Not distilled yet",
     "nameSep": ", "
   },
   "chats": {

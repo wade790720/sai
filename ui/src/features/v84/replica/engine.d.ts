@@ -50,8 +50,8 @@ export interface ReplicaAdapter {
   todayHTML: string
   /** Today's letter as escaped HTML: the summary chips and the body. Read on every draw, so a late answer shows. */
   letter(): { props: string; html: string }
-  /** Largest first. */
-  domains: { id: string; label: string; count: number; concepts: { id: string; label: string; n: number }[] }[]
+  /** Largest first. `unit: 'sources'` is a shelf skeleton (份來源). Omitted means distilled concepts. */
+  domains: { id: string; label: string; count: number; unit?: 'sources' | 'concepts'; concepts: { id: string; label: string; n: number; /** Library shelf key. The topic is not distilled yet and opens that source list. */ shelf?: string }[] }[]
   /** Domain pairs that share a concept (a domain id is a `domains[].id`). */
   links: { a: string; b: string; count: number; since: string; concepts: { id: string; label: string }[] }[]
   /** One stored snapshot per day, oldest first. null when the history could not be read. */

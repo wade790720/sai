@@ -37,6 +37,8 @@
     "seeShelf": "在圖書館看這個領域的書架",
     "shelfCount": "{{count}} 份 →",
     "conceptsHeading": "概念",
+    "topicsHeading": "主題",
+    "undrafted": "還沒提煉",
     "nameSep": "、"
   },
   "chats": {

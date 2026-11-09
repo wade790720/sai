@@ -6,7 +6,7 @@
  */
 import type { TFunction } from 'i18next'
 import type { EssenceResult, LibrarySearchMeta } from '../../../lib/runtimeApi'
-import type { EvidenceLabel, LibraryDomain, LibrarySource, LibraryTree } from '../../sai-home/knowledge/library/model'
+import { UNCLASSIFIED, type EvidenceLabel, type LibraryDomain, type LibrarySource, type LibraryTree } from '../../sai-home/knowledge/library/model'
 
 export type LibraryView = 'lib' | 'shelf' | 'src' | 'intake' | 'reorg'
 
@@ -51,6 +51,82 @@ export function sourceKey(id: string): string {
 
 export function sourceIdOf(key: string): string {
   try { return decodeURIComponent(key) } catch { return key }
+}
+
+/** A distilled concept, or a shelf topic that is not distilled yet. */
+export interface MapTopic {
+  id: string
+  label: string
+  /** Source count for a shelf topic, concept's source count otherwise. */
+  n: number
+  /** Set only for a shelf topic. Opening it shows that shelf's source list. */
+  shelf?: string
+}
+
+/** One star-map domain. A shelf and a formal domain with the same name are one of these. */
+export interface MapDomain {
+  id: string
+  label: string
+  count: number
+  /** `sources` counts library sources (份來源). `concepts` counts distilled concepts. */
+  unit: 'sources' | 'concepts'
+  concepts: MapTopic[]
+}
+
+export interface KnowledgeMapDomain {
+  id: string
+  label: string
+  /** Concept count, before the topic list is trimmed for the map. */
+  count: number
+  concepts: { id: string; label: string; n: number }[]
+}
+
+/**
+ * Star-map domains from the knowledge index plus the library shelves.
+ * A source is never a node. 「未分類」 is not a domain. A shelf topic is marked
+ * by `shelf` so the map can say it is not distilled yet.
+ */
+export function mapSkeleton(knowledge: readonly KnowledgeMapDomain[], tree: LibraryTree | null): MapDomain[] {
+  const out: MapDomain[] = knowledge.map((d) => ({
+    id: d.id,
+    label: d.label,
+    count: d.count,
+    unit: 'concepts',
+    concepts: d.concepts.map((c) => ({ id: c.id, label: c.label, n: c.n })),
+  }))
+  const byLabel = new Map(out.map((d) => [d.label, d]))
+  if (!tree) return out
+  for (const domain of tree.domains) {
+    if (domain.domain === UNCLASSIFIED) continue
+    const topics: MapTopic[] = domain.topics.filter((t) => t.topic).map((t) => {
+      const key = shelfKey(domain.domain, t.topic, t.code)
+      return { id: key, label: t.topic, n: t.count, shelf: key }
+    })
+    const existing = byLabel.get(domain.domain)
+    if (existing) {
+      existing.count = domain.count
+      existing.unit = 'sources'
+      const names = new Set(topics.map((t) => t.label))
+      existing.concepts = [...topics, ...existing.concepts.filter((c) => !names.has(c.label))]
+      continue
+    }
+    const row: MapDomain = {
+      id: domainKey(domain.domain, domain.code),
+      label: domain.domain,
+      count: domain.count,
+      unit: 'sources',
+      concepts: topics,
+    }
+    out.push(row)
+    byLabel.set(domain.domain, row)
+  }
+  return out
+}
+
+/** Changes when a shelf is added, renamed, or moved. The map restarts on a new value. */
+export function shelfSignature(tree: LibraryTree | null): string {
+  if (!tree) return ''
+  return tree.domains.map((d) => `${d.domain}\u0000${d.count}\u0000${d.code ?? ''}\u0000${d.topics.map((t) => `${t.topic}\u0000${t.count}\u0000${t.code ?? ''}`).join('\u0001')}`).join('\u0002')
 }
 
 /** The staging run behind a source, for activation and growth; null for a source that has none. */
