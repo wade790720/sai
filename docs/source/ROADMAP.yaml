@@ -49,7 +49,7 @@ horizons:
   - id: v2
     title: v2 都是真的
     proves: 畫面上的每樣東西都是真的：每個畫面讀這個人自己的資料，沒有資料時顯示空狀態。
-    criterion: Private Beta Release Gate（SAI-315）：UI 沒有 data-mock；每個畫面在空、少、多三種資料下檢查過；全新使用者走完第一次使用；Owner 用真資料驗過每個畫面；資料可匯出、可整個刪除；安裝、更新、備份還原可靠。
+    criterion: Private Beta Release Gate（SAI-315）：UI 沒有 data-mock；每個畫面在空、1 個月、3 個月、3 年、10 年五種資料量下檢查過；全新使用者走完第一次使用；Owner 用真資料驗過每個畫面；資料可匯出、可整個刪除；安裝、更新、備份還原可靠。
   - id: v2.5
     title: v2.5 變強
     proves: 結果真的變成做法；連要搜尋什麼都不記得的時候，對的東西自己出現。
@@ -645,7 +645,7 @@ nodes:
   - id: weekly-review
     title: 每週回顧
     layer: self
-    status: shipped
+    status: in_progress
     state_key:
       - systems.weekly-review
     tickets:
@@ -657,6 +657,7 @@ nodes:
       - remember
       - see
     why: 一週的回顧把 L3 從每天一則擴成趨勢：答了幾題、預測對了幾個、新增了哪些觀察。
+    problem: 回顧已是真資料；SAI-328（滿一週才出現、NEW 提示與動畫）的動畫錄影還沒產出，停在 Review。
     horizon: v2
   - id: outcome-learning
     title: 結果與案例學習
@@ -1148,7 +1149,7 @@ nodes:
   - id: change-log
     title: 變更紀錄、版本與快照
     layer: platform
-    status: in_progress
+    status: shipped
     horizon: v2
     tickets:
       - SAI-302
